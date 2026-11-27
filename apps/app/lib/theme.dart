@@ -1,0 +1,122 @@
+import 'package:flutter/material.dart';
+
+class NahbarColors {
+  static const teal = Color(0xFF0F766E);
+  static const tealDark = Color(0xFF0B3B36);
+  static const tealSoft = Color(0xFFE3F1EE);
+  static const amber = Color(0xFFB45309);
+  static const amberSoft = Color(0xFFFBEBD7);
+  static const rose = Color(0xFFBE123C);
+  static const roseSoft = Color(0xFFFCE7EC);
+  static const blue = Color(0xFF1D4ED8);
+  static const blueSoft = Color(0xFFE6EDFC);
+  static const green = Color(0xFF15803D);
+  static const greenSoft = Color(0xFFE5F4EA);
+  static const sand = Color(0xFFF7F5F0);
+  static const surface = Colors.white;
+  static const ink = Color(0xFF17211F);
+  static const muted = Color(0xFF68766F);
+  static const border = Color(0xFFE4E0D7);
+  static const violet = Color(0xFF6D28D9);
+}
+
+ThemeData buildNahbarTheme() {
+  final scheme =
+      ColorScheme.fromSeed(
+        seedColor: NahbarColors.teal,
+        brightness: Brightness.light,
+      ).copyWith(
+        primary: NahbarColors.teal,
+        secondary: NahbarColors.amber,
+        surface: NahbarColors.surface,
+        error: NahbarColors.rose,
+      );
+
+  return ThemeData(
+    useMaterial3: true,
+    colorScheme: scheme,
+    scaffoldBackgroundColor: NahbarColors.sand,
+    visualDensity: VisualDensity.standard,
+    textTheme: Typography.material2021().black.apply(
+      bodyColor: NahbarColors.ink,
+      displayColor: NahbarColors.ink,
+    ),
+    dividerColor: NahbarColors.border,
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: Colors.white,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      hintStyle: const TextStyle(color: NahbarColors.muted, fontSize: 14),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: NahbarColors.border),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: NahbarColors.border),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: NahbarColors.teal, width: 1.4),
+      ),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        backgroundColor: NahbarColors.teal,
+        foregroundColor: Colors.white,
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: NahbarColors.ink,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+        side: const BorderSide(color: NahbarColors.border),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        foregroundColor: NahbarColors.teal,
+        textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+      ),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: NahbarColors.tealDark,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    ),
+  );
+}
+
+class AppText {
+  static const h1 = TextStyle(
+    fontSize: 26,
+    fontWeight: FontWeight.w700,
+    letterSpacing: -0.4,
+  );
+  static const h2 = TextStyle(
+    fontSize: 19,
+    fontWeight: FontWeight.w700,
+    letterSpacing: -0.2,
+  );
+  static const h3 = TextStyle(fontSize: 15, fontWeight: FontWeight.w700);
+  static const body = TextStyle(fontSize: 14, height: 1.45);
+  static const small = TextStyle(
+    fontSize: 12.5,
+    color: NahbarColors.muted,
+    height: 1.4,
+  );
+  static const label = TextStyle(
+    fontSize: 12.5,
+    fontWeight: FontWeight.w600,
+    color: NahbarColors.muted,
+  );
+  static const mono = TextStyle(
+    fontSize: 13,
+    fontFeatures: [FontFeature.tabularFigures()],
+  );
+}

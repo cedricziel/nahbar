@@ -1,0 +1,139 @@
+package api
+
+import (
+	"encoding/json"
+	"net/http"
+	"time"
+
+	"matthias/api/internal/auth"
+)
+
+type loginRequest struct {
+	Email    string `json:"email"`
+	Password string `json:"password"`
+}
+
+func (s *Server) login(w http.ResponseWriter, r *http.Request) {
+	var req loginRequest
+	if err := decode(r, &req); err != nil || req.Email == "" || req.Password == "" {
+		fail(w, http.StatusBadRequest, "email and password are required")
+		return
+	}
+
+	var (
+		userID, tenantID, tenantName, name, email, role, team, employeeID, clientID, hash string
+	)
+	err := s.db.QueryRow(r.Context(), `
+		SELECT u.id::text, u.tenant_id::text, t.name, u.name, u.email, u.role, u.team,
+		       COALESCE(u.employee_id::text,''), COALESCE(u.client_id::text,''), u.password_hash
+		FROM users u JOIN tenants t ON t.id = u.tenant_id
+		WHERE lower(u.email) = lower($1) AND u.active = true
+		ORDER BY u.created_at LIMIT 1`, req.Email).
+		Scan(&userID, &tenantID, &tenantName, &name, &email, &role, &team, &employeeID, &clientID, &hash)
+	if err != nil || !auth.CheckPassword(hash, req.Password) {
+		fail(w, http.StatusUnauthorized, "invalid credentials")
+		return
+	}
+
+	claims := auth.Claims{
+		UserID: userID, TenantID: tenantID, TenantName: tenantName,
+		Name: name, Email: email, Role: role, Team: team,
+		EmployeeID: employeeID, ClientID: clientID,
+	}
+	token, err := auth.NewToken(s.cfg.JWTSecret, claims, time.Duration(s.cfg.TokenTTLHours)*time.Hour)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not create token")
+		return
+	}
+
+	user := User{
+		ID: userID, TenantID: tenantID, TenantName: tenantName, Name: name,
+		Email: email, Role: role, Team: team,
+	}
+	if employeeID != "" {
+		user.EmployeeID = &employeeID
+	}
+	if clientID != "" {
+		user.ClientID = &clientID
+	}
+	writeJSON(w, http.StatusOK, LoginResponse{Token: token, User: user})
+}
+
+func (s *Server) me(w http.ResponseWriter, r *http.Request) {
+	c := claimsFrom(r.Context())
+	user := User{
+		ID: c.UserID, TenantID: c.TenantID, TenantName: c.TenantName, Name: c.Name,
+		Email: c.Email, Role: c.Role, Team: c.Team,
+	}
+	if c.EmployeeID != "" {
+		user.EmployeeID = &c.EmployeeID
+	}
+	if c.ClientID != "" {
+		user.ClientID = &c.ClientID
+	}
+	writeJSON(w, http.StatusOK, user)
+}
+
+func (s *Server) getTenant(w http.ResponseWriter, r *http.Request) {
+	c := claimsFrom(r.Context())
+	var t Tenant
+	err := s.q(r).QueryRow(r.Context(), `
+		SELECT id::text, name, slug, street, zip, city, phone, email, tax_id, ik_number,
+		       logo_url, office_address, office_lat, office_lng
+		FROM tenants WHERE id = $1`, c.TenantID).
+		Scan(&t.ID, &t.Name, &t.Slug, &t.Street, &t.Zip, &t.City, &t.Phone, &t.Email,
+			&t.TaxID, &t.IKNumber, &t.LogoURL, &t.OfficeAddress, &t.OfficeLat, &t.OfficeLng)
+	if err != nil {
+		fail(w, http.StatusNotFound, "tenant not found")
+		return
+	}
+	writeJSON(w, http.StatusOK, t)
+}
+
+func (s *Server) updateTenant(w http.ResponseWriter, r *http.Request) {
+	c := claimsFrom(r.Context())
+	var t Tenant
+	if err := decode(r, &t); err != nil {
+		fail(w, http.StatusBadRequest, "invalid payload")
+		return
+	}
+	_, err := s.q(r).Exec(r.Context(), `
+		UPDATE tenants SET name=$1, street=$2, zip=$3, city=$4, phone=$5, email=$6,
+		       tax_id=$7, ik_number=$8, logo_url=$9, office_address=$10, office_lat=$11, office_lng=$12
+		WHERE id=$13`,
+		t.Name, t.Street, t.Zip, t.City, t.Phone, t.Email, t.TaxID, t.IKNumber,
+		t.LogoURL, t.OfficeAddress, t.OfficeLat, t.OfficeLng, c.TenantID)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not update tenant")
+		return
+	}
+	s.audit(r, "update", "tenant", c.TenantID, nil, t)
+	writeJSON(w, http.StatusOK, t)
+}
+
+func (s *Server) audit(r *http.Request, action, entity, entityID string, before, after any) {
+	c := claimsFrom(r.Context())
+	if c == nil {
+		return
+	}
+	b, _ := json.Marshal(before)
+	a, _ := json.Marshal(after)
+	_, _ = s.q(r).Exec(r.Context(), `
+		INSERT INTO audit_log (tenant_id, user_id, action, entity, entity_id, before, after)
+		VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+		c.TenantID, c.UserID, action, entity, nilIfEmpty(entityID), nullJSON(b), nullJSON(a))
+}
+
+func nullJSON(b []byte) any {
+	if len(b) == 0 || string(b) == "null" {
+		return nil
+	}
+	return string(b)
+}
+
+func nilIfEmpty(s string) any {
+	if s == "" {
+		return nil
+	}
+	return s
+}

@@ -1,0 +1,580 @@
+import 'package:flutter/material.dart';
+
+import '../app_state.dart';
+import '../models.dart';
+import '../theme.dart';
+import '../widgets.dart';
+
+class SchedulePage extends StatefulWidget {
+  const SchedulePage({super.key});
+
+  @override
+  State<SchedulePage> createState() => _SchedulePageState();
+}
+
+class _SchedulePageState extends State<SchedulePage> {
+  int _weekOffset = 0;
+
+  DateTime get _monday {
+    final now = DateTime.now();
+    final d = DateTime(now.year, now.month, now.day);
+    return d.add(Duration(days: -(d.weekday - 1) + _weekOffset * 7));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final monday = _monday;
+    final days = List.generate(7, (i) => monday.add(Duration(days: i)));
+    final weekNumber = _isoWeek(monday);
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          PageHeader(
+            title: 'Dienstplan',
+            subtitle:
+                'KW $weekNumber · ${dateShort(days.first)} – ${dateShort(days.last)} ${days.last.year}',
+            actions: [
+              OutlinedButton.icon(
+                onPressed: () => _showAssignmentDialog(context),
+                icon: const Icon(Icons.add, size: 16),
+                label: const Text('Einsatz'),
+              ),
+              FilledButton.icon(
+                onPressed: () {},
+                icon: const Icon(Icons.check_circle_outline, size: 18),
+                label: const Text('Woche veröffentlichen'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: BoxDecoration(
+              color: NahbarColors.amberSoft,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: NahbarColors.amber.withValues(alpha: 0.25),
+              ),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.warning_amber_rounded,
+                  size: 19,
+                  color: NahbarColors.amber,
+                ),
+                const SizedBox(width: 10),
+                const Expanded(
+                  child: Text(
+                    '2 Konflikte in dieser Woche: Julia Sommer ist krankgemeldet, Sabine Vogt hat Urlaub beantragt. Vertretungen prüfen.',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: Color(0xFF6B3A08),
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => _showConflicts(context),
+                  child: const Text('Konflikte ansehen'),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          SectionCard(
+            title: 'Wochenansicht',
+            subtitle:
+                '${appState.employees.length} Mitarbeitende · ${appState.assignments.where((a) => a.weekday <= 5).length} Einsätze',
+            action: Row(
+              children: [
+                _Legend(color: NahbarColors.teal, label: 'Betreuung'),
+                const SizedBox(width: 12),
+                _Legend(color: NahbarColors.amber, label: 'Hauswirtschaft'),
+                const SizedBox(width: 12),
+                _Legend(color: NahbarColors.rose, label: 'Abwesend'),
+                const SizedBox(width: 8),
+                IconButton(
+                  onPressed: () => setState(() => _weekOffset--),
+                  icon: const Icon(Icons.chevron_left, size: 20),
+                ),
+                TextButton(
+                  onPressed: () => setState(() => _weekOffset = 0),
+                  child: const Text('Heute'),
+                ),
+                IconButton(
+                  onPressed: () => setState(() => _weekOffset++),
+                  icon: const Icon(Icons.chevron_right, size: 20),
+                ),
+              ],
+            ),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    const SizedBox(
+                      width: 166,
+                      child: Text('MITARBEITENDE', style: AppText.label),
+                    ),
+                    for (final d in days)
+                      Expanded(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          decoration: BoxDecoration(
+                            color: d.weekday == DateTime.now().weekday
+                                ? NahbarColors.tealSoft
+                                : const Color(0xFFFBFAF7),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Column(
+                            children: [
+                              Text(
+                                [
+                                  'MO',
+                                  'DI',
+                                  'MI',
+                                  'DO',
+                                  'FR',
+                                  'SA',
+                                  'SO',
+                                ][d.weekday - 1],
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  color: d.weekday == DateTime.now().weekday
+                                      ? NahbarColors.teal
+                                      : NahbarColors.muted,
+                                ),
+                              ),
+                              Text(
+                                '${d.day}',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: d.weekday == DateTime.now().weekday
+                                      ? NahbarColors.teal
+                                      : NahbarColors.ink,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                for (final e in appState.employees)
+                  Container(
+                    height: 104,
+                    decoration: const BoxDecoration(
+                      border: Border(
+                        bottom: BorderSide(color: NahbarColors.border),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        SizedBox(
+                          width: 166,
+                          child: Row(
+                            children: [
+                              Avatar(
+                                initials: initials(e.firstName, e.lastName),
+                                size: 30,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      e.name,
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    Text(
+                                      '${e.weeklyHours.toStringAsFixed(0)} h · ${e.team}',
+                                      style: const TextStyle(
+                                        fontSize: 10,
+                                        color: NahbarColors.muted,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        for (final d in days)
+                          Expanded(
+                            child: _DayCell(
+                              employee: e,
+                              weekday: d.weekday,
+                              assignments: appState.assignments
+                                  .where(
+                                    (a) =>
+                                        a.employeeId == e.id &&
+                                        a.weekday == d.weekday,
+                                  )
+                                  .toList(),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showConflicts(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Konflikte diese Woche'),
+        content: SizedBox(
+          width: 460,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _ConflictRow(
+                icon: Icons.sick_outlined,
+                title: 'Julia Sommer ist krankgemeldet',
+                detail: '2 Einsätze am Dienstag und Mittwoch brauchen eine Vertretung.',
+                action: 'Vertretung vorschlagen',
+              ),
+              _ConflictRow(
+                icon: Icons.beach_access_outlined,
+                title: 'Sabine Vogt hat Urlaub beantragt',
+                detail: '5 Einsätze in der kommenden Woche sind betroffen.',
+                action: 'Antrag prüfen',
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Schließen'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showAssignmentDialog(BuildContext context) {
+    var employee = appState.employees.first;
+    var client = appState.clients.first;
+    var weekday = 1;
+    var start = '09:00';
+    var end = '10:30';
+
+    showDialog(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Einsatz planen'),
+          content: SizedBox(
+            width: 460,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DropdownButtonFormField<Employee>(
+                  value: employee,
+                  decoration: const InputDecoration(labelText: 'Mitarbeiter'),
+                  items: [
+                    for (final e in appState.employees)
+                      DropdownMenuItem(value: e, child: Text(e.name)),
+                  ],
+                  onChanged: (v) =>
+                      setDialogState(() => employee = v ?? employee),
+                ),
+                const SizedBox(height: 10),
+                DropdownButtonFormField<Client>(
+                  value: client,
+                  decoration: const InputDecoration(labelText: 'Kunde'),
+                  items: [
+                    for (final c in appState.clients.where(
+                      (c) => c.status == 'active',
+                    ))
+                      DropdownMenuItem(value: c, child: Text(c.name)),
+                  ],
+                  onChanged: (v) => setDialogState(() => client = v ?? client),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: DropdownButtonFormField<int>(
+                        value: weekday,
+                        decoration: const InputDecoration(
+                          labelText: 'Wochentag',
+                        ),
+                        items: [
+                          for (var i = 1; i <= 5; i++)
+                            DropdownMenuItem(
+                              value: i,
+                              child: Text(
+                                [
+                                  'Montag',
+                                  'Dienstag',
+                                  'Mittwoch',
+                                  'Donnerstag',
+                                  'Freitag',
+                                ][i - 1],
+                              ),
+                            ),
+                        ],
+                        onChanged: (v) =>
+                            setDialogState(() => weekday = v ?? 1),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextFormField(
+                        initialValue: start,
+                        decoration: const InputDecoration(labelText: 'Von'),
+                        onChanged: (v) => start = v,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextFormField(
+                        initialValue: end,
+                        decoration: const InputDecoration(labelText: 'Bis'),
+                        onChanged: (v) => end = v,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: NahbarColors.greenSoft,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Row(
+                    children: [
+                      Icon(
+                        Icons.check_circle_outline,
+                        size: 16,
+                        color: NahbarColors.green,
+                      ),
+                      SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Keine Überschneidung, Qualifikation vorhanden, Budget im Rahmen.',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: NahbarColors.green,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Abbrechen'),
+            ),
+            FilledButton(
+              onPressed: () {
+                appState.addAssignment(
+                  Assignment(
+                    id: 'a${appState.assignments.length + 1}',
+                    clientName: client.name,
+                    employeeId: employee.id,
+                    weekday: weekday,
+                    start: start,
+                    end: end,
+                    serviceName: 'Einzelbetreuung',
+                    color: 0xFF0F766E,
+                  ),
+                );
+                Navigator.pop(dialogContext);
+                setState(() {});
+              },
+              child: const Text('Einsatz speichern'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  int _isoWeek(DateTime date) {
+    final thursday = date.add(Duration(days: 3 - (date.weekday - 1)));
+    final firstJan = DateTime(thursday.year, 1, 1);
+    return ((thursday.difference(firstJan).inDays) / 7).floor() + 1;
+  }
+}
+
+class _DayCell extends StatelessWidget {
+  const _DayCell({
+    required this.employee,
+    required this.weekday,
+    required this.assignments,
+  });
+  final Employee employee;
+  final int weekday;
+  final List<Assignment> assignments;
+
+  @override
+  Widget build(BuildContext context) {
+    final absent =
+        (employee.firstName == 'Julia' && weekday == 2) ||
+        (employee.firstName == 'Sabine' && weekday >= 2 && weekday <= 3);
+    return Container(
+      margin: const EdgeInsets.all(3),
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: absent ? NahbarColors.roseSoft.withValues(alpha: 0.5) : null,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Column(
+        children: [
+          if (absent)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              decoration: BoxDecoration(
+                color: NahbarColors.rose,
+                borderRadius: BorderRadius.circular(5),
+              ),
+              child: const Text(
+                'ABWESEND',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 8,
+                  color: Colors.white,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          for (final a in assignments.take(2))
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(bottom: 3),
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
+              decoration: BoxDecoration(
+                color: Color(a.color).withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(6),
+                border: Border(
+                  left: BorderSide(color: Color(a.color), width: 3),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${a.start} ${a.clientName.split(' ').last}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w700,
+                      color: Color(a.color),
+                    ),
+                  ),
+                  Text(
+                    a.serviceName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 8.5,
+                      color: NahbarColors.muted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          if (assignments.length > 2)
+            Text(
+              '+${assignments.length - 2}',
+              style: const TextStyle(fontSize: 9, color: NahbarColors.muted),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Legend extends StatelessWidget {
+  const _Legend({required this.color, required this.label});
+  final Color color;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Container(
+          width: 7,
+          height: 7,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 5),
+        Text(
+          label,
+          style: const TextStyle(fontSize: 10.5, color: NahbarColors.muted),
+        ),
+      ],
+    );
+  }
+}
+
+class _ConflictRow extends StatelessWidget {
+  const _ConflictRow({
+    required this.icon,
+    required this.title,
+    required this.detail,
+    required this.action,
+  });
+  final IconData icon;
+  final String title;
+  final String detail;
+  final String action;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 20, color: NahbarColors.amber),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                Text(detail, style: AppText.small),
+                TextButton(onPressed: () {}, child: Text(action)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

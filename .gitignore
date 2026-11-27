@@ -28,3 +28,5 @@ tmp/
 deploy/hive/artifacts/
 deploy/hive/releases/
 deploy/hive/current
+deploy/hive/bin/
+deploy/hive/web/

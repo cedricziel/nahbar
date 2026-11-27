@@ -1,0 +1,587 @@
+package api
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"math"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+
+	"matthias/api/internal/pdf"
+)
+
+const invoiceSelect = `
+	SELECT i.id::text, COALESCE(i.number,''), i.client_id::text, c.first_name || ' ' || c.last_name,
+	       COALESCE(i.payer_id::text,''), COALESCE(p.name,''),
+	       to_char(i.period_start,'YYYY-MM-DD'), to_char(i.period_end,'YYYY-MM-DD'),
+	       i.status, i.subtotal_cents, i.total_cents, i.issued_at, i.due_date, i.paid_at, i.notes
+	FROM invoices i
+	JOIN clients c ON c.id=i.client_id
+	LEFT JOIN payers p ON p.id=i.payer_id`
+
+type generateInvoiceRequest struct {
+	ClientID    string  `json:"clientId"`
+	PayerID     *string `json:"payerId"`
+	PeriodStart string  `json:"periodStart"`
+	PeriodEnd   string  `json:"periodEnd"`
+}
+
+type issueInvoiceRequest struct {
+	OverrideBudget bool `json:"overrideBudget"`
+}
+
+type cancelInvoiceRequest struct {
+	Reason string `json:"reason"`
+}
+
+type payInvoiceRequest struct {
+	PaidAt *time.Time `json:"paidAt"`
+}
+
+func (s *Server) listInvoices(w http.ResponseWriter, r *http.Request) {
+	c := claimsFrom(r.Context())
+	where := []string{"i.tenant_id=$1"}
+	args := []any{c.TenantID}
+	if v := strings.TrimSpace(r.URL.Query().Get("status")); v != "" && v != "all" {
+		args = append(args, v)
+		where = append(where, "i.status=$"+itoa(len(args)))
+	}
+	if v := strings.TrimSpace(r.URL.Query().Get("month")); v != "" {
+		if start, err := time.Parse("2006-01", v); err == nil {
+			args = append(args, start, start.AddDate(0, 1, 0))
+			where = append(where, fmt.Sprintf("i.period_start < $%d AND i.period_end >= $%d", len(args), len(args)-1))
+		}
+	}
+	if v := strings.TrimSpace(r.URL.Query().Get("clientId")); v != "" {
+		args = append(args, v)
+		where = append(where, "i.client_id=$"+itoa(len(args)))
+	}
+	if c.Role == "client" && c.ClientID != "" {
+		args = append(args, c.ClientID)
+		where = append(where, "i.client_id=$"+itoa(len(args)))
+	}
+
+	rows, err := s.q(r).Query(r.Context(), invoiceSelect+" WHERE "+strings.Join(where, " AND ")+
+		" ORDER BY i.period_start DESC, i.created_at DESC", args...)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not load invoices")
+		return
+	}
+	defer rows.Close()
+	items := make([]Invoice, 0, 32)
+	for rows.Next() {
+		item, err := scanInvoice(rows)
+		if err != nil {
+			fail(w, http.StatusInternalServerError, "could not read invoice")
+			return
+		}
+		items = append(items, item)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": items, "total": len(items)})
+}
+
+func (s *Server) getInvoice(w http.ResponseWriter, r *http.Request) {
+	c := claimsFrom(r.Context())
+	id := chi.URLParam(r, "id")
+	if !mustUUID(id) {
+		fail(w, http.StatusBadRequest, "invalid invoice id")
+		return
+	}
+	item, err := scanInvoice(s.q(r).QueryRow(r.Context(), invoiceSelect+" WHERE i.tenant_id=$1 AND i.id=$2", c.TenantID, id))
+	if err != nil {
+		fail(w, http.StatusNotFound, "invoice not found")
+		return
+	}
+	if c.Role == "client" && c.ClientID != item.ClientID {
+		fail(w, http.StatusForbidden, "invoice is not yours")
+		return
+	}
+	lines, _ := s.invoiceLines(r, c.TenantID, id)
+	item.Lines = lines
+	writeJSON(w, http.StatusOK, item)
+}
+
+func (s *Server) generateInvoice(w http.ResponseWriter, r *http.Request) {
+	c := claimsFrom(r.Context())
+	var req generateInvoiceRequest
+	if err := decode(r, &req); err != nil {
+		fail(w, http.StatusBadRequest, "invalid payload")
+		return
+	}
+	if !mustUUID(req.ClientID) {
+		fail(w, http.StatusBadRequest, "clientId is required")
+		return
+	}
+	start, err1 := parseDate(req.PeriodStart)
+	end, err2 := parseDate(req.PeriodEnd)
+	if err1 != nil || err2 != nil || end.Before(start) {
+		fail(w, http.StatusBadRequest, "periodStart and periodEnd must be a valid date range")
+		return
+	}
+	if end.Sub(start) > 366*24*time.Hour {
+		fail(w, http.StatusBadRequest, "period is too long")
+		return
+	}
+
+	var (
+		payerID  *string
+		billing  string
+		budgets  int
+		clientOK bool
+	)
+	err := s.q(r).QueryRow(r.Context(), `
+		SELECT payer_id, billing_mode, budget_cents, true
+		FROM clients WHERE tenant_id=$1 AND id=$2`, c.TenantID, req.ClientID).
+		Scan(&payerID, &billing, &budgets, &clientOK)
+	if err != nil {
+		fail(w, http.StatusNotFound, "client not found")
+		return
+	}
+	if req.PayerID != nil && *req.PayerID != "" {
+		payerID = req.PayerID
+	}
+	if billing == "assignment" && (payerID == nil || *payerID == "") {
+		fail(w, http.StatusBadRequest, "client has assignment billing but no payer")
+		return
+	}
+	if billing == "private" {
+		payerID = nil
+	}
+
+	rows, err := s.q(r).Query(r.Context(), `
+		SELECT v.service_type_id::text, s.name, v.price_cents,
+		       ROUND(SUM(EXTRACT(EPOCH FROM (v.actual_end - v.actual_start)) / 60.0))::int AS minutes,
+		       COUNT(*)::int
+		FROM visits v JOIN service_types s ON s.id=v.service_type_id
+		WHERE v.tenant_id=$1 AND v.client_id=$2 AND v.status='completed' AND v.invoice_id IS NULL
+		  AND v.actual_end IS NOT NULL AND v.actual_start IS NOT NULL AND v.actual_end > v.actual_start
+		  AND v.planned_start >= $3 AND v.planned_start < $4
+		GROUP BY v.service_type_id, s.name, v.price_cents
+		ORDER BY s.name, v.price_cents`, c.TenantID, req.ClientID, start, end.AddDate(0, 0, 1))
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not load billable visits")
+		return
+	}
+	type group struct {
+		ServiceID string
+		Name      string
+		Price     int
+		Minutes   int
+		Count     int
+	}
+	groups := make([]group, 0, 8)
+	for rows.Next() {
+		var g group
+		if err := rows.Scan(&g.ServiceID, &g.Name, &g.Price, &g.Minutes, &g.Count); err != nil {
+			rows.Close()
+			fail(w, http.StatusInternalServerError, "could not read billable visits")
+			return
+		}
+		groups = append(groups, g)
+	}
+	rows.Close()
+	if len(groups) == 0 {
+		fail(w, http.StatusBadRequest, "no billable visits in this period")
+		return
+	}
+
+	total := 0
+	for _, g := range groups {
+		total += int(math.Round(float64(g.Minutes) * float64(g.Price) / 60.0))
+	}
+	var invoiceID string
+	err = s.q(r).QueryRow(r.Context(), `
+		INSERT INTO invoices (tenant_id, client_id, payer_id, period_start, period_end, status, subtotal_cents, total_cents)
+		VALUES ($1,$2,$3,$4,$5,'draft',$6,$7) RETURNING id::text`,
+		c.TenantID, req.ClientID, payerID, start, end, total, total).Scan(&invoiceID)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not create invoice")
+		return
+	}
+	for i, g := range groups {
+		amount := int(math.Round(float64(g.Minutes) * float64(g.Price) / 60.0))
+		_, err = s.q(r).Exec(r.Context(), `
+			INSERT INTO invoice_lines (tenant_id, invoice_id, service_type_id, description, quantity_minutes,
+				unit_price_cents, amount_cents, line_no)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+			c.TenantID, invoiceID, g.ServiceID, g.Name, g.Minutes, g.Price, amount, i+1)
+		if err != nil {
+			fail(w, http.StatusInternalServerError, "could not create invoice line")
+			return
+		}
+	}
+	_, err = s.q(r).Exec(r.Context(), `
+		UPDATE visits SET invoice_id=$1
+		WHERE tenant_id=$2 AND client_id=$3 AND status='completed' AND invoice_id IS NULL
+		  AND actual_end IS NOT NULL AND actual_start IS NOT NULL AND actual_end > actual_start
+		  AND planned_start >= $4 AND planned_start < $5`,
+		invoiceID, c.TenantID, req.ClientID, start, end.AddDate(0, 0, 1))
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not link visits to invoice")
+		return
+	}
+	s.audit(r, "generate", "invoice", invoiceID, nil, map[string]any{
+		"clientId": req.ClientID, "periodStart": req.PeriodStart, "periodEnd": req.PeriodEnd, "totalCents": total,
+	})
+	item, _ := scanInvoice(s.q(r).QueryRow(r.Context(), invoiceSelect+" WHERE i.tenant_id=$1 AND i.id=$2", c.TenantID, invoiceID))
+	item.Lines, _ = s.invoiceLines(r, c.TenantID, invoiceID)
+	writeJSON(w, http.StatusCreated, item)
+}
+
+func (s *Server) issueInvoice(w http.ResponseWriter, r *http.Request) {
+	c := claimsFrom(r.Context())
+	id := chi.URLParam(r, "id")
+	if !mustUUID(id) {
+		fail(w, http.StatusBadRequest, "invalid invoice id")
+		return
+	}
+	var req issueInvoiceRequest
+	if err := decodeOptional(r, &req); err != nil {
+		fail(w, http.StatusBadRequest, "invalid payload")
+		return
+	}
+	var (
+		status, clientID string
+		total, budget    int
+		lineCount        int
+	)
+	err := s.q(r).QueryRow(r.Context(), `
+		SELECT i.status, i.client_id::text, i.total_cents, cl.budget_cents,
+		       (SELECT count(*) FROM invoice_lines l WHERE l.invoice_id=i.id)
+		FROM invoices i JOIN clients cl ON cl.id=i.client_id
+		WHERE i.tenant_id=$1 AND i.id=$2`, c.TenantID, id).
+		Scan(&status, &clientID, &total, &budget, &lineCount)
+	if err != nil {
+		fail(w, http.StatusNotFound, "invoice not found")
+		return
+	}
+	if status != "draft" {
+		fail(w, http.StatusConflict, "only draft invoices can be issued")
+		return
+	}
+	if lineCount == 0 {
+		fail(w, http.StatusConflict, "invoice has no lines")
+		return
+	}
+	if budget > 0 && total > budget && !req.OverrideBudget {
+		fail(w, http.StatusConflict, fmt.Sprintf("invoice total %s exceeds monthly budget %s; confirmation required",
+			centsText(total), centsText(budget)))
+		return
+	}
+
+	year := time.Now().Year()
+	if _, err := s.q(r).Exec(r.Context(), `SELECT pg_advisory_xact_lock(hashtext($1))`,
+		fmt.Sprintf("%s:invoice:%d", c.TenantID, year)); err != nil {
+		fail(w, http.StatusInternalServerError, "could not lock invoice numbering")
+		return
+	}
+	number := nextInvoiceNumber(r, s.q(r), c.TenantID, "RE", year)
+	_, err = s.q(r).Exec(r.Context(), `
+		UPDATE invoices SET status='issued', number=$1, issued_at=now(), due_date=CURRENT_DATE + 14
+		WHERE tenant_id=$2 AND id=$3 AND status='draft'`, number, c.TenantID, id)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not issue invoice")
+		return
+	}
+	s.audit(r, "issue", "invoice", id, map[string]any{"status": "draft"}, map[string]any{"status": "issued", "number": number})
+	item, _ := scanInvoice(s.q(r).QueryRow(r.Context(), invoiceSelect+" WHERE i.tenant_id=$1 AND i.id=$2", c.TenantID, id))
+	item.Lines, _ = s.invoiceLines(r, c.TenantID, id)
+	writeJSON(w, http.StatusOK, item)
+}
+
+func (s *Server) payInvoice(w http.ResponseWriter, r *http.Request) {
+	c := claimsFrom(r.Context())
+	id := chi.URLParam(r, "id")
+	if !mustUUID(id) {
+		fail(w, http.StatusBadRequest, "invalid invoice id")
+		return
+	}
+	var req payInvoiceRequest
+	if err := decodeOptional(r, &req); err != nil {
+		fail(w, http.StatusBadRequest, "invalid payload")
+		return
+	}
+	paidAt := time.Now()
+	if req.PaidAt != nil {
+		paidAt = *req.PaidAt
+	}
+	tag, err := s.q(r).Exec(r.Context(), `
+		UPDATE invoices SET status='paid', paid_at=$1
+		WHERE tenant_id=$2 AND id=$3 AND status='issued'`, paidAt, c.TenantID, id)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not record payment")
+		return
+	}
+	if tag.RowsAffected() == 0 {
+		var status string
+		if err := s.q(r).QueryRow(r.Context(), `SELECT status FROM invoices WHERE tenant_id=$1 AND id=$2`, c.TenantID, id).Scan(&status); err != nil {
+			fail(w, http.StatusNotFound, "invoice not found")
+			return
+		}
+		if status != "paid" {
+			fail(w, http.StatusConflict, "only issued invoices can be paid")
+			return
+		}
+	}
+	s.audit(r, "pay", "invoice", id, nil, map[string]any{"status": "paid", "paidAt": paidAt})
+	item, _ := scanInvoice(s.q(r).QueryRow(r.Context(), invoiceSelect+" WHERE i.tenant_id=$1 AND i.id=$2", c.TenantID, id))
+	item.Lines, _ = s.invoiceLines(r, c.TenantID, id)
+	writeJSON(w, http.StatusOK, item)
+}
+
+func (s *Server) cancelInvoice(w http.ResponseWriter, r *http.Request) {
+	c := claimsFrom(r.Context())
+	id := chi.URLParam(r, "id")
+	if !mustUUID(id) {
+		fail(w, http.StatusBadRequest, "invalid invoice id")
+		return
+	}
+	var req cancelInvoiceRequest
+	if err := decodeOptional(r, &req); err != nil {
+		fail(w, http.StatusBadRequest, "invalid payload")
+		return
+	}
+	reason := strings.TrimSpace(req.Reason)
+	if reason == "" {
+		reason = "Storno"
+	}
+	var (
+		status, number         string
+		clientID               string
+		payerID                *string
+		subtotal, total        int
+		periodStart, periodEnd time.Time
+	)
+	err := s.q(r).QueryRow(r.Context(), `
+		SELECT status, COALESCE(number,''), client_id::text, payer_id, subtotal_cents, total_cents,
+		       period_start, period_end
+		FROM invoices WHERE tenant_id=$1 AND id=$2`, c.TenantID, id).
+		Scan(&status, &number, &clientID, &payerID, &subtotal, &total, &periodStart, &periodEnd)
+	if err != nil {
+		fail(w, http.StatusNotFound, "invoice not found")
+		return
+	}
+	if status != "issued" && status != "paid" {
+		fail(w, http.StatusConflict, "only issued or paid invoices can be cancelled")
+		return
+	}
+
+	year := time.Now().Year()
+	if _, err := s.q(r).Exec(r.Context(), `SELECT pg_advisory_xact_lock(hashtext($1))`,
+		fmt.Sprintf("%s:invoice:%d", c.TenantID, year)); err != nil {
+		fail(w, http.StatusInternalServerError, "could not lock invoice numbering")
+		return
+	}
+	stornoNumber := nextInvoiceNumber(r, s.q(r), c.TenantID, "ST", year)
+	var stornoID string
+	note := fmt.Sprintf("Storno zu %s: %s", number, reason)
+	err = s.q(r).QueryRow(r.Context(), `
+		INSERT INTO invoices (tenant_id, number, client_id, payer_id, period_start, period_end, status,
+			subtotal_cents, total_cents, issued_at, due_date, notes)
+		VALUES ($1,$2,$3,$4,$5,$6,'issued',$7,$8,now(),CURRENT_DATE + 14,$9) RETURNING id::text`,
+		c.TenantID, stornoNumber, clientID, payerID, periodStart, periodEnd, -subtotal, -total, note).Scan(&stornoID)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not create credit note")
+		return
+	}
+	lines, _ := s.invoiceLines(r, c.TenantID, id)
+	for i, l := range lines {
+		_, err = s.q(r).Exec(r.Context(), `
+			INSERT INTO invoice_lines (tenant_id, invoice_id, description, quantity_minutes, unit_price_cents,
+				amount_cents, line_no)
+			VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+			c.TenantID, stornoID, "Storno: "+l.Description, -l.QuantityMinutes, l.UnitPriceCents, -l.AmountCents, i+1)
+		if err != nil {
+			fail(w, http.StatusInternalServerError, "could not create credit note line")
+			return
+		}
+	}
+	if _, err := s.q(r).Exec(r.Context(), `UPDATE invoices SET status='cancelled' WHERE tenant_id=$1 AND id=$2`, c.TenantID, id); err != nil {
+		fail(w, http.StatusInternalServerError, "could not cancel invoice")
+		return
+	}
+	// Release the visits so a corrected invoice can be generated.
+	if _, err := s.q(r).Exec(r.Context(), `UPDATE visits SET invoice_id=NULL WHERE tenant_id=$1 AND invoice_id=$2`, c.TenantID, id); err != nil {
+		fail(w, http.StatusInternalServerError, "could not release visits")
+		return
+	}
+	s.audit(r, "cancel", "invoice", id, map[string]any{"status": status},
+		map[string]any{"status": "cancelled", "reason": reason, "creditNoteId": stornoID, "creditNoteNumber": stornoNumber})
+	item, _ := scanInvoice(s.q(r).QueryRow(r.Context(), invoiceSelect+" WHERE i.tenant_id=$1 AND i.id=$2", c.TenantID, stornoID))
+	item.Lines, _ = s.invoiceLines(r, c.TenantID, stornoID)
+	writeJSON(w, http.StatusCreated, item)
+}
+
+func (s *Server) invoicePDF(w http.ResponseWriter, r *http.Request) {
+	c := claimsFrom(r.Context())
+	id := chi.URLParam(r, "id")
+	if !mustUUID(id) {
+		fail(w, http.StatusBadRequest, "invalid invoice id")
+		return
+	}
+	inv, err := scanInvoice(s.q(r).QueryRow(r.Context(), invoiceSelect+" WHERE i.tenant_id=$1 AND i.id=$2", c.TenantID, id))
+	if err != nil {
+		fail(w, http.StatusNotFound, "invoice not found")
+		return
+	}
+	if c.Role == "client" && c.ClientID != inv.ClientID {
+		fail(w, http.StatusForbidden, "invoice is not yours")
+		return
+	}
+	lines, err := s.invoiceLines(r, c.TenantID, id)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not load invoice lines")
+		return
+	}
+	inv.Lines = lines
+
+	var t Tenant
+	if err := s.q(r).QueryRow(r.Context(), `
+		SELECT id::text, name, slug, street, zip, city, phone, email, tax_id, ik_number,
+		       logo_url, office_address, office_lat, office_lng
+		FROM tenants WHERE id=$1`, c.TenantID).
+		Scan(&t.ID, &t.Name, &t.Slug, &t.Street, &t.Zip, &t.City, &t.Phone, &t.Email,
+			&t.TaxID, &t.IKNumber, &t.LogoURL, &t.OfficeAddress, &t.OfficeLat, &t.OfficeLng); err != nil {
+		fail(w, http.StatusInternalServerError, "could not load provider")
+		return
+	}
+
+	rec := pdf.Recipient{Name: inv.ClientName}
+	if inv.PayerID != nil && *inv.PayerID != "" {
+		if err := s.q(r).QueryRow(r.Context(), `SELECT name, street, zip, city FROM payers WHERE tenant_id=$1 AND id=$2`,
+			c.TenantID, *inv.PayerID).Scan(&rec.Name, &rec.Street, &rec.Zip, &rec.City); err != nil {
+			fail(w, http.StatusInternalServerError, "could not load payer")
+			return
+		}
+	} else {
+		_ = s.q(r).QueryRow(r.Context(), `SELECT street, zip, city FROM clients WHERE tenant_id=$1 AND id=$2`,
+			c.TenantID, inv.ClientID).Scan(&rec.Street, &rec.Zip, &rec.City)
+	}
+
+	docLines := make([]pdf.Line, 0, len(lines))
+	for _, l := range lines {
+		docLines = append(docLines, pdf.Line{
+			Description:    l.Description,
+			Hours:          float64(l.QuantityMinutes) / 60.0,
+			UnitPriceCents: l.UnitPriceCents,
+			AmountCents:    l.AmountCents,
+		})
+	}
+	invDate := ""
+	if inv.IssuedAt != nil {
+		invDate = inv.IssuedAt.Format("02.01.2006")
+	}
+	due := ""
+	if inv.DueDate != nil {
+		due = deDate(*inv.DueDate)
+	}
+	body, err := pdf.InvoicePDF(
+		pdf.Provider{Name: t.Name, Street: t.Street, Zip: t.Zip, City: t.City, Phone: t.Phone,
+			Email: t.Email, TaxID: t.TaxID, IKNumber: t.IKNumber},
+		rec,
+		pdf.Invoice{
+			Number: inv.Number, Status: inv.Status, Date: invDate, DueDate: due,
+			PeriodStart: deDate(inv.PeriodStart), PeriodEnd: deDate(inv.PeriodEnd),
+			Lines: docLines, TotalCents: inv.TotalCents, Note: inv.Notes,
+		})
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not render pdf")
+		return
+	}
+	filename := "Rechnung"
+	if inv.Number != "" {
+		filename = "Rechnung_" + inv.Number
+	} else {
+		filename = "Rechnungsentwurf"
+	}
+	w.Header().Set("Content-Type", "application/pdf")
+	w.Header().Set("Content-Disposition", `attachment; filename="`+filename+`.pdf"`)
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(body)
+}
+
+func (s *Server) invoiceLines(r *http.Request, tenantID, invoiceID string) ([]InvoiceLine, error) {
+	rows, err := s.q(r).Query(r.Context(), `
+		SELECT id::text, description, quantity_minutes, unit_price_cents, amount_cents, line_no
+		FROM invoice_lines WHERE tenant_id=$1 AND invoice_id=$2 ORDER BY line_no`, tenantID, invoiceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	lines := make([]InvoiceLine, 0, 8)
+	for rows.Next() {
+		var l InvoiceLine
+		if err := rows.Scan(&l.ID, &l.Description, &l.QuantityMinutes, &l.UnitPriceCents, &l.AmountCents, &l.LineNo); err != nil {
+			return nil, err
+		}
+		lines = append(lines, l)
+	}
+	return lines, nil
+}
+
+func scanInvoice(row interface{ Scan(...any) error }) (Invoice, error) {
+	var item Invoice
+	var dueDate *time.Time
+	err := row.Scan(&item.ID, &item.Number, &item.ClientID, &item.ClientName, &item.PayerID, &item.PayerName,
+		&item.PeriodStart, &item.PeriodEnd, &item.Status, &item.SubtotalCents, &item.TotalCents,
+		&item.IssuedAt, &dueDate, &item.PaidAt, &item.Notes)
+	if err != nil {
+		return item, err
+	}
+	if dueDate != nil {
+		v := dueDate.Format("2006-01-02")
+		item.DueDate = &v
+	}
+	return item, nil
+}
+
+// nextInvoiceNumber must be called inside the tenant transaction while the
+// advisory lock is held.
+func nextInvoiceNumber(r *http.Request, q Querier, tenantID, prefix string, year int) string {
+	var seq int
+	_ = q.QueryRow(r.Context(), `
+		SELECT COALESCE(MAX(NULLIF(regexp_replace(number, '^`+prefix+`-[0-9]{4}-', ''), '')::int), 0) + 1
+		FROM invoices
+		WHERE tenant_id=$1 AND number LIKE $2`,
+		tenantID, fmt.Sprintf("%s-%d-%%", prefix, year)).Scan(&seq)
+	if seq < 1 {
+		seq = 1
+	}
+	return fmt.Sprintf("%s-%d-%04d", prefix, year, seq)
+}
+
+func decodeOptional(r *http.Request, v any) error {
+	defer r.Body.Close()
+	dec := json.NewDecoder(io.LimitReader(r.Body, 1<<20))
+	dec.DisallowUnknownFields()
+	err := dec.Decode(v)
+	if err == io.EOF {
+		return nil
+	}
+	return err
+}
+
+func deDate(s string) string {
+	if s == "" {
+		return ""
+	}
+	if t, err := parseDate(s); err == nil {
+		return t.Format("02.01.2006")
+	}
+	return s
+}
+
+func centsText(cents int) string {
+	return fmt.Sprintf("%d,%02d EUR", cents/100, absInt(cents%100))
+}
+
+func absInt(v int) int {
+	if v < 0 {
+		return -v
+	}
+	return v
+}

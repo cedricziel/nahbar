@@ -1,0 +1,532 @@
+package api
+
+import (
+	"encoding/json"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+)
+
+const clientSelect = `
+	SELECT c.id::text, c.first_name, c.last_name, c.birth_date, c.care_level,
+	       c.street, c.zip, c.city, c.lat, c.lng, c.phone, c.email,
+	       COALESCE(c.payer_id::text,''), COALESCE(p.name,''), c.billing_mode, c.assignment_signed,
+	       c.budget_cents, c.verhinderung_budget_cents, c.status, c.start_date, c.end_date,
+	       c.notes, c.contacts::text,
+	       COALESCE((SELECT ROUND(SUM(v.price_cents * EXTRACT(EPOCH FROM (v.actual_end - v.actual_start)) / 3600.0))::int
+	                 FROM visits v WHERE v.client_id=c.id AND v.tenant_id=c.tenant_id
+	                 AND v.status='completed' AND v.actual_end IS NOT NULL
+	                 AND date_trunc('month', v.planned_start)=date_trunc('month', CURRENT_DATE)),0),
+	       COALESCE((SELECT ROUND(SUM(EXTRACT(EPOCH FROM (v.planned_end - v.planned_start)) / 3600.0))
+	                 FROM visits v WHERE v.client_id=c.id AND v.tenant_id=c.tenant_id
+	                 AND v.status IN ('planned','in_progress','completed')
+	                 AND date_trunc('month', v.planned_start)=date_trunc('month', CURRENT_DATE)),0),
+	       COALESCE((SELECT ROUND(SUM(EXTRACT(EPOCH FROM (v.actual_end - v.actual_start)) / 3600.0))
+	                 FROM visits v WHERE v.client_id=c.id AND v.tenant_id=c.tenant_id
+	                 AND v.status='completed' AND v.actual_end IS NOT NULL
+	                 AND date_trunc('month', v.planned_start)=date_trunc('month', CURRENT_DATE)),0)
+	FROM clients c LEFT JOIN payers p ON p.id=c.payer_id`
+
+type clientRequest struct {
+	FirstName               string    `json:"firstName"`
+	LastName                string    `json:"lastName"`
+	BirthDate               string    `json:"birthDate"`
+	CareLevel               int       `json:"careLevel"`
+	Street                  string    `json:"street"`
+	Zip                     string    `json:"zip"`
+	City                    string    `json:"city"`
+	Lat                     float64   `json:"lat"`
+	Lng                     float64   `json:"lng"`
+	Phone                   string    `json:"phone"`
+	Email                   string    `json:"email"`
+	PayerID                 *string   `json:"payerId"`
+	BillingMode             string    `json:"billingMode"`
+	AssignmentSigned        bool      `json:"assignmentSigned"`
+	BudgetCents             int       `json:"budgetCents"`
+	VerhinderungBudgetCents int       `json:"verhinderungBudgetCents"`
+	Status                  string    `json:"status"`
+	StartDate               string    `json:"startDate"`
+	EndDate                 *string   `json:"endDate"`
+	Notes                   string    `json:"notes"`
+	Contacts                []Contact `json:"contacts"`
+}
+
+func (s *Server) listClients(w http.ResponseWriter, r *http.Request) {
+	c := claimsFrom(r.Context())
+	if c.Role == "field" {
+		fail(w, http.StatusForbidden, "field users do not manage client master data")
+		return
+	}
+
+	var (
+		where = []string{"c.tenant_id=$1"}
+		args  = []any{c.TenantID}
+	)
+	if c.Role == "client" {
+		where = append(where, "c.id=$2")
+		args = append(args, c.ClientID)
+	}
+	if q := strings.TrimSpace(r.URL.Query().Get("query")); q != "" {
+		args = append(args, "%"+strings.ToLower(q)+"%")
+		where = append(where, "(lower(c.first_name) LIKE $"+itoa(len(args))+" OR lower(c.last_name) LIKE $"+itoa(len(args))+" OR lower(c.city) LIKE $"+itoa(len(args))+")")
+	}
+	if status := r.URL.Query().Get("status"); status != "" && status != "all" {
+		args = append(args, status)
+		where = append(where, "c.status=$"+itoa(len(args)))
+	}
+	if level := r.URL.Query().Get("careLevel"); level != "" && level != "all" {
+		args = append(args, level)
+		where = append(where, "c.care_level=$"+itoa(len(args)))
+	}
+	if payer := r.URL.Query().Get("payerId"); payer != "" {
+		args = append(args, payer)
+		where = append(where, "c.payer_id=$"+itoa(len(args)))
+	}
+
+	rows, err := s.q(r).Query(r.Context(), clientSelect+" WHERE "+strings.Join(where, " AND ")+" ORDER BY c.last_name, c.first_name", args...)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not load clients")
+		return
+	}
+	defer rows.Close()
+
+	items := make([]Client, 0, 64)
+	for rows.Next() {
+		item, err := scanClient(rows)
+		if err != nil {
+			fail(w, http.StatusInternalServerError, "could not read client")
+			return
+		}
+		items = append(items, item)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": items, "total": len(items)})
+}
+
+func (s *Server) getClient(w http.ResponseWriter, r *http.Request) {
+	c := claimsFrom(r.Context())
+	id := chi.URLParam(r, "id")
+	if !mustUUID(id) {
+		fail(w, http.StatusBadRequest, "invalid client id")
+		return
+	}
+	item, err := scanClient(s.q(r).QueryRow(r.Context(), clientSelect+" WHERE c.tenant_id=$1 AND c.id=$2", c.TenantID, id))
+	if err != nil {
+		fail(w, http.StatusNotFound, "client not found")
+		return
+	}
+	writeJSON(w, http.StatusOK, item)
+}
+
+func (s *Server) createClient(w http.ResponseWriter, r *http.Request) {
+	c := claimsFrom(r.Context())
+	var req clientRequest
+	if err := decode(r, &req); err != nil {
+		fail(w, http.StatusBadRequest, "invalid payload")
+		return
+	}
+	if err := validateClient(req); err != nil {
+		fail(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	start := parseDateOrToday(req.StartDate)
+	end, _ := parseOptionalDate(req.EndDate)
+	contacts, _ := json.Marshal(defaultContacts(req.Contacts))
+
+	var id string
+	err := s.q(r).QueryRow(r.Context(), `
+		INSERT INTO clients (tenant_id, first_name, last_name, birth_date, care_level, street, zip, city, lat, lng,
+			phone, email, payer_id, billing_mode, assignment_signed, budget_cents, verhinderung_budget_cents,
+			status, start_date, end_date, notes, contacts)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)
+		RETURNING id::text`,
+		c.TenantID, req.FirstName, req.LastName, req.BirthDate, req.CareLevel, req.Street, req.Zip, req.City,
+		req.Lat, req.Lng, req.Phone, req.Email, req.PayerID, req.BillingMode, req.AssignmentSigned,
+		req.BudgetCents, req.VerhinderungBudgetCents, req.Status, start, end, req.Notes, string(contacts)).Scan(&id)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not create client")
+		return
+	}
+	s.audit(r, "create", "client", id, nil, req)
+	item, _ := scanClient(s.q(r).QueryRow(r.Context(), clientSelect+" WHERE c.tenant_id=$1 AND c.id=$2", c.TenantID, id))
+	writeJSON(w, http.StatusCreated, item)
+}
+
+func (s *Server) updateClient(w http.ResponseWriter, r *http.Request) {
+	c := claimsFrom(r.Context())
+	id := chi.URLParam(r, "id")
+	var req clientRequest
+	if err := decode(r, &req); err != nil {
+		fail(w, http.StatusBadRequest, "invalid payload")
+		return
+	}
+	if err := validateClient(req); err != nil {
+		fail(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	start := parseDateOrToday(req.StartDate)
+	end, _ := parseOptionalDate(req.EndDate)
+	contacts, _ := json.Marshal(defaultContacts(req.Contacts))
+	tag, err := s.q(r).Exec(r.Context(), `
+		UPDATE clients SET first_name=$1, last_name=$2, birth_date=$3, care_level=$4, street=$5, zip=$6, city=$7,
+			lat=$8, lng=$9, phone=$10, email=$11, payer_id=$12, billing_mode=$13, assignment_signed=$14,
+			budget_cents=$15, verhinderung_budget_cents=$16, status=$17, start_date=$18, end_date=$19,
+			notes=$20, contacts=$21
+		WHERE tenant_id=$22 AND id=$23`,
+		req.FirstName, req.LastName, req.BirthDate, req.CareLevel, req.Street, req.Zip, req.City,
+		req.Lat, req.Lng, req.Phone, req.Email, req.PayerID, req.BillingMode, req.AssignmentSigned,
+		req.BudgetCents, req.VerhinderungBudgetCents, req.Status, start, end, req.Notes, string(contacts),
+		c.TenantID, id)
+	if err != nil || tag.RowsAffected() == 0 {
+		fail(w, http.StatusNotFound, "client not found")
+		return
+	}
+	s.audit(r, "update", "client", id, nil, req)
+	item, _ := scanClient(s.q(r).QueryRow(r.Context(), clientSelect+" WHERE c.tenant_id=$1 AND c.id=$2", c.TenantID, id))
+	writeJSON(w, http.StatusOK, item)
+}
+
+func scanClient(row interface{ Scan(...any) error }) (Client, error) {
+	var item Client
+	var contacts string
+	err := row.Scan(
+		&item.ID, &item.FirstName, &item.LastName, &item.BirthDate, &item.CareLevel,
+		&item.Street, &item.Zip, &item.City, &item.Lat, &item.Lng, &item.Phone, &item.Email,
+		&item.PayerID, &item.PayerName, &item.BillingMode, &item.AssignmentSigned,
+		&item.BudgetCents, &item.VerhinderungBudgetCents, &item.Status, &item.StartDate, &item.EndDate,
+		&item.Notes, &contacts, &item.BudgetUsedCents, &item.PlannedHours, &item.ActualHours,
+	)
+	if err != nil {
+		return item, err
+	}
+	_ = json.Unmarshal([]byte(contacts), &item.Contacts)
+	if item.Contacts == nil {
+		item.Contacts = []Contact{}
+	}
+	if item.BudgetCents > 0 {
+		item.BudgetRemainingCents = item.BudgetCents - item.BudgetUsedCents
+		item.BudgetPercent = float64(item.BudgetUsedCents) / float64(item.BudgetCents) * 100
+	}
+	return item, nil
+}
+
+func validateClient(req clientRequest) error {
+	if strings.TrimSpace(req.FirstName) == "" || strings.TrimSpace(req.LastName) == "" {
+		return errText("first and last name are required")
+	}
+	if req.CareLevel < 0 || req.CareLevel > 5 {
+		return errText("care level must be between 0 and 5")
+	}
+	if req.BillingMode != "assignment" && req.BillingMode != "private" {
+		return errText("billing mode must be assignment or private")
+	}
+	if req.Status != "active" && req.Status != "paused" && req.Status != "ended" {
+		return errText("invalid client status")
+	}
+	if req.BillingMode == "assignment" && !req.AssignmentSigned {
+		return errText("assignment mode requires a signed assignment declaration")
+	}
+	if req.BudgetCents <= 0 || req.VerhinderungBudgetCents < 0 {
+		return errText("invalid budget")
+	}
+	return nil
+}
+
+const employeeSelect = `
+	SELECT e.id::text, e.first_name, e.last_name, e.email, e.phone, e.employment_type,
+	       e.weekly_hours, e.vacation_days, e.vacation_carryover, e.qualifications::text,
+	       e.team, e.location, e.home_address, e.home_lat, e.home_lng, e.start_date, e.active,
+	       COALESCE((SELECT SUM(a.days) FROM absences a WHERE a.employee_id=e.id AND a.tenant_id=e.tenant_id
+	                 AND a.type='vacation' AND a.status='approved'
+	                 AND EXTRACT(YEAR FROM a.start_date)=EXTRACT(YEAR FROM CURRENT_DATE)),0),
+	       COALESCE((SELECT ROUND(SUM(EXTRACT(EPOCH FROM (v.planned_end-v.planned_start))/3600.0))
+	                 FROM visits v WHERE v.employee_id=e.id AND v.tenant_id=e.tenant_id
+	                 AND v.status IN ('planned','in_progress','completed')
+	                 AND date_trunc('month', v.planned_start)=date_trunc('month', CURRENT_DATE)),0),
+	       COALESCE((SELECT ROUND(SUM(EXTRACT(EPOCH FROM (v.actual_end-v.actual_start))/3600.0))
+	                 FROM visits v WHERE v.employee_id=e.id AND v.tenant_id=e.tenant_id
+	                 AND v.status='completed' AND v.actual_end IS NOT NULL
+	                 AND date_trunc('month', v.planned_start)=date_trunc('month', CURRENT_DATE)),0)
+	FROM employees e`
+
+type employeeRequest struct {
+	FirstName         string          `json:"firstName"`
+	LastName          string          `json:"lastName"`
+	Email             string          `json:"email"`
+	Phone             string          `json:"phone"`
+	EmploymentType    string          `json:"employmentType"`
+	WeeklyHours       float64         `json:"weeklyHours"`
+	VacationDays      float64         `json:"vacationDays"`
+	VacationCarryover float64         `json:"vacationCarryover"`
+	Qualifications    []Qualification `json:"qualifications"`
+	Team              string          `json:"team"`
+	Location          string          `json:"location"`
+	HomeAddress       string          `json:"homeAddress"`
+	HomeLat           float64         `json:"homeLat"`
+	HomeLng           float64         `json:"homeLng"`
+	StartDate         string          `json:"startDate"`
+	Active            bool            `json:"active"`
+}
+
+func (s *Server) listEmployees(w http.ResponseWriter, r *http.Request) {
+	c := claimsFrom(r.Context())
+	if c.Role == "field" || c.Role == "client" {
+		fail(w, http.StatusForbidden, "not allowed for this role")
+		return
+	}
+	var (
+		where = []string{"e.tenant_id=$1"}
+		args  = []any{c.TenantID}
+	)
+	if q := strings.TrimSpace(r.URL.Query().Get("query")); q != "" {
+		args = append(args, "%"+strings.ToLower(q)+"%")
+		where = append(where, "(lower(e.first_name) LIKE $"+itoa(len(args))+" OR lower(e.last_name) LIKE $"+itoa(len(args))+")")
+	}
+	if team := r.URL.Query().Get("team"); team != "" && team != "all" {
+		args = append(args, team)
+		where = append(where, "e.team=$"+itoa(len(args)))
+	}
+	if r.URL.Query().Get("active") != "all" {
+		where = append(where, "e.active=true")
+	}
+	rows, err := s.q(r).Query(r.Context(), employeeSelect+" WHERE "+strings.Join(where, " AND ")+" ORDER BY e.last_name, e.first_name", args...)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not load employees")
+		return
+	}
+	defer rows.Close()
+	items := make([]Employee, 0, 48)
+	for rows.Next() {
+		item, err := scanEmployee(rows)
+		if err != nil {
+			fail(w, http.StatusInternalServerError, "could not read employee")
+			return
+		}
+		items = append(items, item)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": items, "total": len(items)})
+}
+
+func (s *Server) getEmployee(w http.ResponseWriter, r *http.Request) {
+	c := claimsFrom(r.Context())
+	id := chi.URLParam(r, "id")
+	item, err := scanEmployee(s.q(r).QueryRow(r.Context(), employeeSelect+" WHERE e.tenant_id=$1 AND e.id=$2", c.TenantID, id))
+	if err != nil {
+		fail(w, http.StatusNotFound, "employee not found")
+		return
+	}
+	writeJSON(w, http.StatusOK, item)
+}
+
+func (s *Server) createEmployee(w http.ResponseWriter, r *http.Request) {
+	c := claimsFrom(r.Context())
+	var req employeeRequest
+	if err := decode(r, &req); err != nil {
+		fail(w, http.StatusBadRequest, "invalid payload")
+		return
+	}
+	if err := validateEmployee(req); err != nil {
+		fail(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	start := parseDateOrToday(req.StartDate)
+	quals, _ := json.Marshal(defaultQualifications(req.Qualifications))
+	var id string
+	err := s.q(r).QueryRow(r.Context(), `
+		INSERT INTO employees (tenant_id, first_name, last_name, email, phone, employment_type, weekly_hours,
+			vacation_days, vacation_carryover, qualifications, team, location, home_address, home_lat, home_lng,
+			start_date, active)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) RETURNING id::text`,
+		c.TenantID, req.FirstName, req.LastName, req.Email, req.Phone, req.EmploymentType, req.WeeklyHours,
+		req.VacationDays, req.VacationCarryover, string(quals), req.Team, req.Location, req.HomeAddress,
+		req.HomeLat, req.HomeLng, start, req.Active).Scan(&id)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not create employee")
+		return
+	}
+	s.audit(r, "create", "employee", id, nil, req)
+	item, _ := scanEmployee(s.q(r).QueryRow(r.Context(), employeeSelect+" WHERE e.tenant_id=$1 AND e.id=$2", c.TenantID, id))
+	writeJSON(w, http.StatusCreated, item)
+}
+
+func (s *Server) updateEmployee(w http.ResponseWriter, r *http.Request) {
+	c := claimsFrom(r.Context())
+	id := chi.URLParam(r, "id")
+	var req employeeRequest
+	if err := decode(r, &req); err != nil {
+		fail(w, http.StatusBadRequest, "invalid payload")
+		return
+	}
+	if err := validateEmployee(req); err != nil {
+		fail(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	start := parseDateOrToday(req.StartDate)
+	quals, _ := json.Marshal(defaultQualifications(req.Qualifications))
+	tag, err := s.q(r).Exec(r.Context(), `
+		UPDATE employees SET first_name=$1, last_name=$2, email=$3, phone=$4, employment_type=$5,
+			weekly_hours=$6, vacation_days=$7, vacation_carryover=$8, qualifications=$9, team=$10,
+			location=$11, home_address=$12, home_lat=$13, home_lng=$14, start_date=$15, active=$16
+		WHERE tenant_id=$17 AND id=$18`,
+		req.FirstName, req.LastName, req.Email, req.Phone, req.EmploymentType, req.WeeklyHours,
+		req.VacationDays, req.VacationCarryover, string(quals), req.Team, req.Location, req.HomeAddress,
+		req.HomeLat, req.HomeLng, start, req.Active, c.TenantID, id)
+	if err != nil || tag.RowsAffected() == 0 {
+		fail(w, http.StatusNotFound, "employee not found")
+		return
+	}
+	s.audit(r, "update", "employee", id, nil, req)
+	item, _ := scanEmployee(s.q(r).QueryRow(r.Context(), employeeSelect+" WHERE e.tenant_id=$1 AND e.id=$2", c.TenantID, id))
+	writeJSON(w, http.StatusOK, item)
+}
+
+func scanEmployee(row interface{ Scan(...any) error }) (Employee, error) {
+	var item Employee
+	var quals string
+	var used float64
+	err := row.Scan(&item.ID, &item.FirstName, &item.LastName, &item.Email, &item.Phone, &item.EmploymentType,
+		&item.WeeklyHours, &item.VacationDays, &item.VacationCarryover, &quals, &item.Team, &item.Location,
+		&item.HomeAddress, &item.HomeLat, &item.HomeLng, &item.StartDate, &item.Active, &used,
+		&item.PlannedHours, &item.ActualHours)
+	if err != nil {
+		return item, err
+	}
+	_ = json.Unmarshal([]byte(quals), &item.Qualifications)
+	if item.Qualifications == nil {
+		item.Qualifications = []Qualification{}
+	}
+	item.VacationUsed = used
+	item.VacationRemaining = item.VacationDays + item.VacationCarryover - used
+	item.TargetHours = round1(item.WeeklyHours * 4.33)
+	if item.TargetHours > 0 {
+		item.Utilization = round1(item.ActualHours / item.TargetHours * 100)
+	}
+	return item, nil
+}
+
+func validateEmployee(req employeeRequest) error {
+	if strings.TrimSpace(req.FirstName) == "" || strings.TrimSpace(req.LastName) == "" {
+		return errText("first and last name are required")
+	}
+	switch req.EmploymentType {
+	case "full_time", "part_time", "minijob", "honorary":
+	default:
+		return errText("invalid employment type")
+	}
+	if req.WeeklyHours < 0 || req.WeeklyHours > 60 {
+		return errText("weekly hours must be between 0 and 60")
+	}
+	return nil
+}
+
+func (s *Server) listServiceTypes(w http.ResponseWriter, r *http.Request) {
+	c := claimsFrom(r.Context())
+	rows, err := s.q(r).Query(r.Context(), `
+		SELECT id::text, code, name, category, price_cents, unit, active
+		FROM service_types WHERE tenant_id=$1 ORDER BY category, name`, c.TenantID)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not load service types")
+		return
+	}
+	defer rows.Close()
+	items := make([]ServiceType, 0, 12)
+	for rows.Next() {
+		var item ServiceType
+		if err := rows.Scan(&item.ID, &item.Code, &item.Name, &item.Category, &item.PriceCents, &item.Unit, &item.Active); err != nil {
+			fail(w, http.StatusInternalServerError, "could not read service type")
+			return
+		}
+		items = append(items, item)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": items})
+}
+
+func (s *Server) listPayers(w http.ResponseWriter, r *http.Request) {
+	c := claimsFrom(r.Context())
+	rows, err := s.q(r).Query(r.Context(), `
+		SELECT id::text, name, type, ik_number, email, phone, street, zip, city
+		FROM payers WHERE tenant_id=$1 ORDER BY name`, c.TenantID)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not load payers")
+		return
+	}
+	defer rows.Close()
+	items := make([]Payer, 0, 12)
+	for rows.Next() {
+		var item Payer
+		if err := rows.Scan(&item.ID, &item.Name, &item.Type, &item.IKNumber, &item.Email, &item.Phone, &item.Street, &item.Zip, &item.City); err != nil {
+			fail(w, http.StatusInternalServerError, "could not read payer")
+			return
+		}
+		items = append(items, item)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": items})
+}
+
+func parseDate(s string) (time.Time, error) {
+	return time.Parse("2006-01-02", s)
+}
+
+func parseDateOrToday(s string) time.Time {
+	if s == "" {
+		return truncateDay(time.Now())
+	}
+	t, err := parseDate(s)
+	if err != nil {
+		return truncateDay(time.Now())
+	}
+	return t
+}
+
+func truncateDay(t time.Time) time.Time {
+	return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, t.Location())
+}
+
+func parseOptionalDate(s *string) (*time.Time, error) {
+	if s == nil || *s == "" {
+		return nil, nil
+	}
+	t, err := parseDate(*s)
+	if err != nil {
+		return nil, err
+	}
+	return &t, nil
+}
+
+func defaultContacts(c []Contact) []Contact {
+	if c == nil {
+		return []Contact{}
+	}
+	return c
+}
+
+func defaultQualifications(q []Qualification) []Qualification {
+	if q == nil {
+		return []Qualification{}
+	}
+	return q
+}
+
+func round1(v float64) float64 {
+	return float64(int(v*10+0.5)) / 10
+}
+
+type textError string
+
+func (e textError) Error() string { return string(e) }
+func errText(s string) error      { return textError(s) }
+
+func itoa(v int) string {
+	if v == 0 {
+		return "0"
+	}
+	var buf [8]byte
+	i := len(buf)
+	for v > 0 {
+		i--
+		buf[i] = byte('0' + v%10)
+		v /= 10
+	}
+	return string(buf[i:])
+}

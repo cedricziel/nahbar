@@ -1,0 +1,634 @@
+// Package seed fills a fresh database with a realistic demo dataset. It is
+// idempotent: if the demo tenants already exist, it does nothing.
+package seed
+
+import (
+	"context"
+	"fmt"
+	"math"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"matthias/api/internal/auth"
+)
+
+type tenantSpec struct {
+	Name, Slug, Street, Zip, City string
+	OfficeAddress                 string
+	Lat, Lng                      float64
+	TaxID, IK                     string
+}
+
+type employee struct {
+	ID, First, Last, Team, Home string
+	Lat, Lng                    float64
+	Weekly                      float64
+}
+
+type client struct {
+	ID, First, Last, Billing, PayerID string
+	Lat, Lng                          float64
+}
+
+type assignment struct {
+	ID, ClientID, EmployeeID, ServiceID, StartTime, EndTime string
+	Weekday                                                 int
+	Price                                                   int
+}
+
+var specs = []tenantSpec{
+	{
+		Name: "Nahbar Düsseldorf", Slug: "nahbar-duesseldorf", Street: "Bilker Allee 12",
+		Zip: "40217", City: "Düsseldorf", OfficeAddress: "Bilker Allee 12, 40217 Düsseldorf",
+		Lat: 51.2194, Lng: 6.7780, TaxID: "106/5817/3901", IK: "510321234",
+	},
+	{
+		Name: "Nahbar Essen", Slug: "nahbar-essen", Street: "Rüttenscheider Straße 88",
+		Zip: "45130", City: "Essen", OfficeAddress: "Rüttenscheider Straße 88, 45130 Essen",
+		Lat: 51.4393, Lng: 7.0110, TaxID: "111/5822/4402", IK: "510321235",
+	},
+	{
+		Name: "Nahbar Münster", Slug: "nahbar-muenster", Street: "Hafenweg 22",
+		Zip: "48155", City: "Münster", OfficeAddress: "Hafenweg 22, 48155 Münster",
+		Lat: 51.9580, Lng: 7.6360, TaxID: "337/5901/2203", IK: "510321236",
+	},
+}
+
+var firstNames = []string{
+	"Anna", "Maria", "Ursula", "Klaus", "Jürgen", "Monika", "Gisela", "Helga",
+	"Werner", "Karl", "Ingrid", "Renate", "Peter", "Wolfgang", "Brigitte", "Erika",
+	"Dieter", "Manfred", "Ute", "Christa", "Günter", "Heinz", "Helmut", "Andrea",
+	"Susanne", "Thomas", "Sabine", "Michael", "Petra", "Frank", "Birgit", "Rainer",
+	"Karin", "Stefan", "Anja", "Bernd", "Claudia", "Andreas", "Silke", "Martin",
+}
+
+var lastNames = []string{
+	"Müller", "Schmidt", "Schneider", "Fischer", "Weber", "Meyer", "Wagner", "Becker",
+	"Schulz", "Hoffmann", "Schäfer", "Koch", "Bauer", "Richter", "Klein", "Wolf",
+	"Schröder", "Neumann", "Schwarz", "Zimmermann", "Braun", "Krüger", "Hofmann", "Hartmann",
+	"Lange", "Schmitt", "Werner", "Schmitz", "Krause", "Meier", "Lehmann", "Köhler",
+	"Herrmann", "König", "Walter", "Mayer", "Huber", "Kaiser", "Fuchs", "Peters",
+}
+
+var streets = []string{
+	"Lindenstraße", "Rheinallee", "Gartenweg", "Hauptstraße", "Schulstraße", "Bergstraße",
+	"Birkenweg", "Am Markt", "Kirchstraße", "Rosenweg", "Ahornstraße", "Goethestraße",
+}
+
+type serviceType struct {
+	Code, Name, Category string
+	Price                int
+}
+
+var services = []serviceType{
+	{"EB", "Einzelbetreuung", "einzelbetreuung", 3500},
+	{"GB", "Gruppenbetreuung", "gruppenbetreuung", 1800},
+	{"HW", "Hauswirtschaft", "hauswirtschaft", 3000},
+	{"BG", "Begleitung", "begleitung", 3200},
+	{"EL", "Entlastung", "entlastung", 3400},
+	{"IH", "Individuelle Hilfe", "individuelle_hilfe", 3300},
+	{"VP", "Verhinderungspflege", "verhinderungspflege", 3600},
+}
+
+// Run seeds three demo tenants with 40 clients and 12 employees each. It
+// returns false when the demo data already exists.
+func Run(ctx context.Context, pool *pgxpool.Pool) (bool, error) {
+	var exists bool
+	if err := pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM tenants WHERE slug=$1)`, specs[0].Slug).Scan(&exists); err != nil {
+		return false, err
+	}
+	if exists {
+		return false, nil
+	}
+
+	hash, err := auth.HashPassword("demo1234")
+	if err != nil {
+		return false, err
+	}
+
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return false, err
+	}
+	defer func() { _ = tx.Rollback(context.Background()) }()
+
+	for i, spec := range specs {
+		if err := seedTenant(ctx, tx, spec, i, hash); err != nil {
+			return false, fmt.Errorf("seed %s: %w", spec.Slug, err)
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+func seedTenant(ctx context.Context, tx pgx.Tx, spec tenantSpec, index int, hash string) error {
+	var tenantID string
+	if err := tx.QueryRow(ctx, `
+		INSERT INTO tenants (name, slug, street, zip, city, phone, email, tax_id, ik_number,
+			office_address, office_lat, office_lng)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id::text`,
+		spec.Name, spec.Slug, spec.Street, spec.Zip, spec.City,
+		"0211 "+fmt.Sprintf("%08d", 20000000+index*1111), "kontakt@"+spec.Slug+".de",
+		spec.TaxID, spec.IK, spec.OfficeAddress, spec.Lat, spec.Lng).Scan(&tenantID); err != nil {
+		return err
+	}
+
+	// Payers.
+	payerIDs := make([]string, 0, 3)
+	payerDefs := []struct {
+		Name, Type, IK string
+	}{
+		{spec.City + " Pflegekasse", "pflegekasse", "10" + fmt.Sprintf("%08d", 432100+index)},
+		{"Gesundheitskasse Rheinland", "pflegekasse", "10" + fmt.Sprintf("%08d", 432200+index)},
+		{"Sozialamt " + spec.City, "social_welfare", "10" + fmt.Sprintf("%08d", 432300+index)},
+	}
+	for i, p := range payerDefs {
+		var id string
+		if err := tx.QueryRow(ctx, `
+			INSERT INTO payers (tenant_id, name, type, ik_number, email, phone, street, zip, city)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id::text`,
+			tenantID, p.Name, p.Type, p.IK, "abrechnung@"+spec.Slug+".de",
+			"0211 555-"+fmt.Sprintf("%04d", 1000+i), streets[(i+2)%len(streets)]+" "+(fmt.Sprint(20+i)),
+			spec.Zip, spec.City).Scan(&id); err != nil {
+			return err
+		}
+		payerIDs = append(payerIDs, id)
+	}
+
+	// Service catalogue.
+	serviceIDs := make([]string, 0, len(services))
+	for _, sv := range services {
+		var id string
+		if err := tx.QueryRow(ctx, `
+			INSERT INTO service_types (tenant_id, code, name, category, price_cents, unit, active)
+			VALUES ($1,$2,$3,$4,$5,'hour',true) RETURNING id::text`,
+			tenantID, sv.Code, sv.Name, sv.Category, sv.Price).Scan(&id); err != nil {
+			return err
+		}
+		serviceIDs = append(serviceIDs, id)
+	}
+
+	// Employees.
+	employees := make([]employee, 0, 12)
+	for i := 0; i < 12; i++ {
+		first := firstNames[(i*3+index)%len(firstNames)]
+		last := lastNames[(i*5+index*2)%len(lastNames)]
+		team := "Team A"
+		if i%2 == 1 {
+			team = "Team B"
+		}
+		weekly := 40.0
+		employment := "full_time"
+		vacation := 30.0
+		switch i % 3 {
+		case 1:
+			weekly, employment, vacation = 30, "part_time", 28
+		case 2:
+			weekly, employment, vacation = 12, "minijob", 24
+		}
+		home := fmt.Sprintf("%s %d, %s %s", streets[(i+4)%len(streets)], 4+i*3, spec.Zip, spec.City)
+		lat := coord(spec.Lat, i, 0.7)
+		lng := coord(spec.Lng, i*2, 1.9)
+		quals := `[{"name":"Betreuungskraft § 43b SGB XI","validUntil":"2027-12-31"},{"name":"Erste Hilfe","validUntil":"2027-06-30"}]`
+		var id string
+		if err := tx.QueryRow(ctx, `
+			INSERT INTO employees (tenant_id, first_name, last_name, email, phone, employment_type,
+				weekly_hours, vacation_days, vacation_carryover, qualifications, team, location,
+				home_address, home_lat, home_lng, start_date, active)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,true) RETURNING id::text`,
+			tenantID, first, last, fmt.Sprintf("%s.%s%d@example.de", strings.ToLower(ascii(first)), strings.ToLower(ascii(last)), i),
+			"0170 "+fmt.Sprintf("%08d", 1234000+i), employment, weekly, vacation, 2.0, quals, team, spec.City,
+			home, lat, lng, time.Now().AddDate(-1, 0, 0)).Scan(&id); err != nil {
+			return err
+		}
+		employees = append(employees, employee{
+			ID: id, First: first, Last: last, Team: team, Home: home, Lat: lat, Lng: lng, Weekly: weekly,
+		})
+	}
+
+	// Users for each role. Demo credentials exist only in the first tenant.
+	for i, role := range []string{"office", "pdl", "teamlead", "field"} {
+		email := fmt.Sprintf("%s@%s.de", role, spec.Slug)
+		name := "Büro " + spec.City
+		team := ""
+		var empID any
+		switch role {
+		case "office":
+			name = "Büro " + spec.City
+		case "pdl":
+			name = "Pflegedienstleitung " + spec.City
+		case "teamlead":
+			name = "Teamleitung " + spec.City
+			team = "Team A"
+		case "field":
+			name = employees[0].First + " " + employees[0].Last
+			empID = employees[0].ID
+			team = employees[0].Team
+		}
+		if index == 0 {
+			switch role {
+			case "office":
+				email = "demo@matthias.de"
+				name = "Demo Büro"
+			case "pdl":
+				email = "pdl@matthias.de"
+				name = "Petra Pflegedienstleitung"
+			case "teamlead":
+				email = "team@matthias.de"
+				name = "Thomas Teamleitung"
+			case "field":
+				email = "feld@matthias.de"
+				name = employees[0].First + " " + employees[0].Last
+			}
+		}
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO users (tenant_id, email, password_hash, name, role, employee_id, team)
+			VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+			tenantID, email, hash, name, role, empID, team); err != nil {
+			return fmt.Errorf("insert user %s: %w", email, err)
+		}
+		_ = i
+	}
+
+	// Clients.
+	clients := make([]client, 0, 40)
+	for i := 0; i < 40; i++ {
+		first := firstNames[(i*7+1)%len(firstNames)]
+		last := lastNames[(i*11+3)%len(lastNames)]
+		billing := "assignment"
+		if i%10 == 9 {
+			billing = "private"
+		}
+		payer := payerIDs[i%len(payerIDs)]
+		lat := coord(spec.Lat, i, 2.4)
+		lng := coord(spec.Lng, i*3, 0.4)
+		birth := fmt.Sprintf("%d-%02d-%02d", 1938+(i*3)%35, 1+(i*5)%12, 1+(i*7)%27)
+		street := fmt.Sprintf("%s %d", streets[i%len(streets)], 2+(i*4)%97)
+		budget := 13100 + (i%6)*2500
+		contacts := fmt.Sprintf(`[{"name":"%s %s","relation":"Angehörige/r","phone":"0171 %08d","email":"angehoerige%d@example.de","authorized":true}]`,
+			firstNames[(i+5)%len(firstNames)], lastNames[(i+9)%len(lastNames)], 2000000+i, i)
+		var id string
+		if err := tx.QueryRow(ctx, `
+			INSERT INTO clients (tenant_id, first_name, last_name, birth_date, care_level, street, zip, city,
+				lat, lng, phone, email, payer_id, billing_mode, assignment_signed, budget_cents,
+				verhinderung_budget_cents, status, start_date, notes, contacts)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,'active',$18,$19,$20)
+			RETURNING id::text`,
+			tenantID, first, last, birth, 1+i%4, street, spec.Zip, spec.City, lat, lng,
+			"0211 "+fmt.Sprintf("%08d", 3000000+i), fmt.Sprintf("kunde%d@example.de", i),
+			payer, billing, true, budget, 161200, time.Now().AddDate(0, -6, 0),
+			"Betreuung nach § 45b SGB XI", contacts).Scan(&id); err != nil {
+			return err
+		}
+		clients = append(clients, client{
+			ID: id, First: first, Last: last, Billing: billing, PayerID: payer, Lat: lat, Lng: lng,
+		})
+	}
+
+	// Assignments: each employee works three consecutive weekdays.
+	today := truncateDay(time.Now())
+	todayWeekday := int(time.Now().Weekday())
+	if todayWeekday == 0 {
+		todayWeekday = 7
+	}
+	slots := [][2]string{{"08:00", "10:00"}, {"10:30", "12:30"}, {"14:00", "16:00"}}
+	assignments := make([]assignment, 0, 36)
+	for ei, emp := range employees {
+		for k := 0; k < 3; k++ {
+			weekday := ((todayWeekday-1+ei*2+k)%7+7)%7 + 1
+			svc := (ei + k) % len(services)
+			cl := clients[(ei*3+k)%len(clients)]
+			var id string
+			if err := tx.QueryRow(ctx, `
+				INSERT INTO assignments (tenant_id, client_id, employee_id, service_type_id, weekday,
+					start_time, end_time, valid_from, valid_to, active, notes)
+				VALUES ($1,$2,$3,$4,$5,$6,$7,$8,NULL,true,'') RETURNING id::text`,
+				tenantID, cl.ID, emp.ID, serviceIDs[svc], weekday,
+				slots[k][0], slots[k][1], today.AddDate(0, 0, -56)).Scan(&id); err != nil {
+				return err
+			}
+			assignments = append(assignments, assignment{
+				ID: id, ClientID: cl.ID, EmployeeID: emp.ID, ServiceID: serviceIDs[svc],
+				StartTime: slots[k][0], EndTime: slots[k][1], Weekday: weekday,
+				Price: services[svc].Price,
+			})
+		}
+	}
+
+	// Visits for six past weeks and two future weeks.
+	clientByID := make(map[string]client, len(clients))
+	for _, cl := range clients {
+		clientByID[cl.ID] = cl
+	}
+	for _, a := range assignments {
+		for d := today.AddDate(0, 0, -42); !d.After(today.AddDate(0, 0, 14)); d = d.AddDate(0, 0, 1) {
+			wd := int(d.Weekday())
+			if wd == 0 {
+				wd = 7
+			}
+			if wd != a.Weekday {
+				continue
+			}
+			start, err := time.ParseInLocation("2006-01-02 15:04", d.Format("2006-01-02")+" "+a.StartTime, time.Local)
+			if err != nil {
+				continue
+			}
+			end, err := time.ParseInLocation("2006-01-02 15:04", d.Format("2006-01-02")+" "+a.EndTime, time.Local)
+			if err != nil {
+				continue
+			}
+			status := "planned"
+			var actualStart, actualEnd any
+			notes := ""
+			if end.Before(time.Now()) {
+				status = "completed"
+				as := start.Add(2 * time.Minute)
+				ae := end.Add(time.Duration(2+len(a.ID)%6) * time.Minute)
+				actualStart, actualEnd = as, ae
+				notes = "Leistung erbracht, Kunde war anwesend."
+			}
+			if _, err := tx.Exec(ctx, `
+				INSERT INTO visits (tenant_id, assignment_id, client_id, employee_id, service_type_id,
+					planned_start, planned_end, actual_start, actual_end, status, price_cents, notes, photo_urls)
+				VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'[]')`,
+				tenantID, a.ID, a.ClientID, a.EmployeeID, a.ServiceID, start, end,
+				actualStart, actualEnd, status, a.Price, notes); err != nil {
+				return err
+			}
+		}
+	}
+
+	// One running visit for the demo field employee today, when one exists.
+	_, _ = tx.Exec(ctx, `
+		UPDATE visits SET status='in_progress', actual_start=now() - interval '25 minutes', actual_end=NULL
+		WHERE id = (
+			SELECT id FROM visits
+			WHERE tenant_id=$1 AND employee_id=$2 AND planned_start >= $3 AND planned_start < $4
+			ORDER BY planned_start LIMIT 1
+		)`, tenantID, employees[0].ID, today, today.AddDate(0, 0, 1))
+
+	// Absences: approved vacation, sick today and one pending request.
+	nextMonday := today.AddDate(0, 0, -(todayWeekday-1)).AddDate(0, 0, 7)
+	absenceDefs := []struct {
+		emp    int
+		typ    string
+		status string
+		start  time.Time
+		end    time.Time
+		days   float64
+		note   string
+	}{
+		{1, "vacation", "approved", today.AddDate(0, 0, -21), today.AddDate(0, 0, -17), 5, "Erholungsurlaub"},
+		{2, "vacation", "approved", nextMonday, nextMonday.AddDate(0, 0, 2), 3, "Familienurlaub"},
+		{3, "sick", "approved", today, today.AddDate(0, 0, 1), 2, "Krankmeldung liegt vor"},
+		{4, "vacation", "requested", today.AddDate(0, 0, 14), today.AddDate(0, 0, 16), 3, "Kurzurlaub"},
+		{5, "other", "approved", today, today, 1, "Arzttermin"},
+	}
+	for _, a := range absenceDefs {
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO absences (tenant_id, employee_id, type, start_date, end_date, days, status, note, decided_at)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+			tenantID, employees[a.emp].ID, a.typ, a.start, a.end, a.days, a.status, a.note,
+			decisionTime(a.status)); err != nil {
+			return err
+		}
+	}
+
+	// Invoices for the previous month from completed visits.
+	prevStart := time.Date(today.Year(), today.Month(), 1, 0, 0, 0, 0, time.Local).AddDate(0, -1, 0)
+	prevEnd := prevStart.AddDate(0, 1, 0)
+	issueDate := prevEnd.Add(9 * time.Hour)
+	seq := 0
+	for _, cl := range clients {
+		seq++
+		rows, err := tx.Query(ctx, `
+			SELECT v.service_type_id::text, s.name, v.price_cents,
+			       ROUND(SUM(EXTRACT(EPOCH FROM (v.actual_end-v.actual_start))/60.0))::int
+			FROM visits v JOIN service_types s ON s.id=v.service_type_id
+			WHERE v.tenant_id=$1 AND v.client_id=$2 AND v.status='completed'
+			  AND v.actual_end IS NOT NULL AND v.actual_start IS NOT NULL
+			  AND v.planned_start >= $3 AND v.planned_start < $4
+			GROUP BY v.service_type_id, s.name, v.price_cents
+			ORDER BY s.name`, tenantID, cl.ID, prevStart, prevEnd)
+		if err != nil {
+			return err
+		}
+		type line struct {
+			ServiceID, Name string
+			Price, Minutes  int
+		}
+		lines := make([]line, 0, 4)
+		for rows.Next() {
+			var l line
+			if err := rows.Scan(&l.ServiceID, &l.Name, &l.Price, &l.Minutes); err != nil {
+				rows.Close()
+				return err
+			}
+			lines = append(lines, l)
+		}
+		rows.Close()
+		if len(lines) == 0 {
+			seq--
+			continue
+		}
+		total := 0
+		for _, l := range lines {
+			total += int(math.Round(float64(l.Minutes) * float64(l.Price) / 60.0))
+		}
+		status := "issued"
+		var paidAt any
+		if seq == 1 {
+			status = "paid"
+			paidAt = issueDate.AddDate(0, 0, 7)
+		}
+		payerID := any(nil)
+		if cl.Billing == "assignment" {
+			payerID = cl.PayerID
+		}
+		number := fmt.Sprintf("RE-%d-%04d", issueDate.Year(), seq)
+		var invoiceID string
+		if err := tx.QueryRow(ctx, `
+			INSERT INTO invoices (tenant_id, number, client_id, payer_id, period_start, period_end, status,
+				subtotal_cents, total_cents, issued_at, due_date, paid_at, notes)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$8,$9,$10,$11,$12) RETURNING id::text`,
+			tenantID, number, cl.ID, payerID, prevStart, prevEnd.AddDate(0, 0, -1), status,
+			total, issueDate, issueDate.AddDate(0, 0, 14), paidAt,
+			"Sammelrechnung "+prevStart.Format("01/2006")).Scan(&invoiceID); err != nil {
+			return err
+		}
+		for i, l := range lines {
+			amount := int(math.Round(float64(l.Minutes) * float64(l.Price) / 60.0))
+			if _, err := tx.Exec(ctx, `
+				INSERT INTO invoice_lines (tenant_id, invoice_id, service_type_id, description, quantity_minutes,
+					unit_price_cents, amount_cents, line_no)
+				VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+				tenantID, invoiceID, l.ServiceID, l.Name, l.Minutes, l.Price, amount, i+1); err != nil {
+				return err
+			}
+		}
+		if _, err := tx.Exec(ctx, `
+			UPDATE visits SET invoice_id=$1
+			WHERE tenant_id=$2 AND client_id=$3 AND status='completed' AND invoice_id IS NULL
+			  AND planned_start >= $4 AND planned_start < $5`,
+			invoiceID, tenantID, cl.ID, prevStart, prevEnd); err != nil {
+			return err
+		}
+	}
+
+	// Trips for completed visits from the previous month onwards.
+	empByID := make(map[string]employee, len(employees))
+	for _, e := range employees {
+		empByID[e.ID] = e
+	}
+	type dayVisit struct {
+		ID, EmployeeID, ClientName string
+		Lat, Lng                   float64
+		Start                      time.Time
+	}
+	rows, err := tx.Query(ctx, `
+		SELECT v.id::text, v.employee_id::text, c.first_name || ' ' || c.last_name, c.lat, c.lng, v.planned_start
+		FROM visits v JOIN clients c ON c.id=v.client_id
+		WHERE v.tenant_id=$1 AND v.status='completed' AND v.actual_end IS NOT NULL
+		  AND v.planned_start >= $2 AND v.planned_start < $3
+		ORDER BY v.employee_id, v.planned_start`, tenantID, prevStart, today.AddDate(0, 0, 1))
+	if err != nil {
+		return err
+	}
+	visits := make([]dayVisit, 0, 512)
+	for rows.Next() {
+		var v dayVisit
+		if err := rows.Scan(&v.ID, &v.EmployeeID, &v.ClientName, &v.Lat, &v.Lng, &v.Start); err != nil {
+			rows.Close()
+			return err
+		}
+		visits = append(visits, v)
+	}
+	rows.Close()
+
+	for i := 0; i < len(visits); {
+		j := i
+		day := visits[i].Start
+		for j < len(visits) && visits[j].EmployeeID == visits[i].EmployeeID &&
+			sameDay(visits[j].Start, day) {
+			j++
+		}
+		emp := empByID[visits[i].EmployeeID]
+		if emp.ID != "" {
+			first := visits[i]
+			if err := insertSeedTrip(ctx, tx, tenantID, emp, first.ID, day, emp.Home, emp.Lat, emp.Lng,
+				first.ClientName, first.Lat, first.Lng); err != nil {
+				return err
+			}
+			for k := i; k < j-1; k++ {
+				from, to := visits[k], visits[k+1]
+				if from.ClientName == to.ClientName {
+					continue
+				}
+				if err := insertSeedTrip(ctx, tx, tenantID, emp, to.ID, day,
+					from.ClientName, from.Lat, from.Lng, to.ClientName, to.Lat, to.Lng); err != nil {
+					return err
+				}
+			}
+			last := visits[j-1]
+			if err := insertSeedTrip(ctx, tx, tenantID, emp, last.ID, day,
+				last.ClientName, last.Lat, last.Lng, emp.Home, emp.Lat, emp.Lng); err != nil {
+				return err
+			}
+		}
+		i = j
+	}
+
+	// One approved travel statement for the demo employee, previous month.
+	if index == 0 {
+		var (
+			totalKm    float64
+			totalCents int
+			count      int
+		)
+		if err := tx.QueryRow(ctx, `
+			SELECT COALESCE(SUM(distance_km),0), COALESCE(SUM(amount_cents),0), count(*)
+			FROM trips WHERE tenant_id=$1 AND employee_id=$2 AND trip_date >= $3 AND trip_date < $4`,
+			tenantID, employees[0].ID, prevStart, prevEnd).Scan(&totalKm, &totalCents, &count); err != nil {
+			return err
+		}
+		if count > 0 {
+			approvedAt := issueDate.AddDate(0, 0, 10)
+			var statementID string
+			if err := tx.QueryRow(ctx, `
+				INSERT INTO travel_statements (tenant_id, employee_id, period_start, period_end, total_km,
+					total_cents, status, submitted_at, approved_at, note)
+				VALUES ($1,$2,$3,$4,$5,$6,'approved',$7,$8,'Geprüft und freigegeben') RETURNING id::text`,
+				tenantID, employees[0].ID, prevStart, prevEnd.AddDate(0, 0, -1), round1(totalKm), totalCents,
+				approvedAt.AddDate(0, 0, -1), approvedAt).Scan(&statementID); err != nil {
+				return err
+			}
+			if _, err := tx.Exec(ctx, `
+				UPDATE trips SET statement_id=$1
+				WHERE tenant_id=$2 AND employee_id=$3 AND trip_date >= $4 AND trip_date < $5`,
+				statementID, tenantID, employees[0].ID, prevStart, prevEnd); err != nil {
+				return err
+			}
+		}
+	}
+
+	return nil
+}
+
+func insertSeedTrip(ctx context.Context, tx pgx.Tx, tenantID string, emp employee, visitID string,
+	day time.Time, fromLabel string, fromLat, fromLng float64, toLabel string, toLat, toLng float64) error {
+	km := round1(haversine(fromLat, fromLng, toLat, toLng) * 1.3)
+	if km <= 0 {
+		return nil
+	}
+	amount := int(math.Round(km * 30))
+	_, err := tx.Exec(ctx, `
+		INSERT INTO trips (tenant_id, employee_id, visit_id, trip_date, from_label, from_lat, from_lng,
+			to_label, to_lat, to_lng, distance_km, distance_source, rate_cents, amount_cents, status)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'haversine',30,$12,'complete')`,
+		tenantID, emp.ID, visitID, truncateDay(day), fromLabel, fromLat, fromLng,
+		toLabel, toLat, toLng, km, amount)
+	return err
+}
+
+func haversine(lat1, lng1, lat2, lng2 float64) float64 {
+	const radius = 6371.0
+	rad := func(v float64) float64 { return v * math.Pi / 180 }
+	dLat := rad(lat2 - lat1)
+	dLng := rad(lng2 - lng1)
+	a := math.Sin(dLat/2)*math.Sin(dLat/2) +
+		math.Cos(rad(lat1))*math.Cos(rad(lat2))*math.Sin(dLng/2)*math.Sin(dLng/2)
+	return 2 * radius * math.Atan2(math.Sqrt(a), math.Sqrt(1-a))
+}
+
+func coord(base float64, i int, salt float64) float64 {
+	return base + math.Sin(float64(i)*1.7+salt)*0.016
+}
+
+func truncateDay(t time.Time) time.Time {
+	return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.Local)
+}
+
+func sameDay(a, b time.Time) bool {
+	return a.Year() == b.Year() && a.YearDay() == b.YearDay()
+}
+
+func decisionTime(status string) any {
+	if status == "approved" {
+		return time.Now()
+	}
+	return nil
+}
+
+func round1(v float64) float64 {
+	return math.Round(v*10) / 10
+}
+
+func ascii(s string) string {
+	replacer := strings.NewReplacer("ä", "ae", "ö", "oe", "ü", "ue", "Ä", "Ae", "Ö", "Oe", "Ü", "Ue", "ß", "ss")
+	return replacer.Replace(s)
+}

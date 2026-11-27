@@ -1,0 +1,247 @@
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"log/slog"
+	"net/http"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/go-chi/chi/v5/middleware"
+	"github.com/go-chi/cors"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"matthias/api/internal/auth"
+	"matthias/api/internal/config"
+)
+
+type Querier interface {
+	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
+	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+}
+
+type ctxKey string
+
+const (
+	claimsKey ctxKey = "claims"
+	txKey     ctxKey = "tx"
+)
+
+type Server struct {
+	cfg config.Config
+	db  *pgxpool.Pool
+}
+
+func New(cfg config.Config, pool *pgxpool.Pool) *Server {
+	return &Server{cfg: cfg, db: pool}
+}
+
+func (s *Server) Handler() http.Handler {
+	r := chi.NewRouter()
+	r.Use(middleware.RequestID)
+	r.Use(middleware.RealIP)
+	r.Use(middleware.Logger)
+	r.Use(middleware.Recoverer)
+	r.Use(middleware.Timeout(30 * time.Second))
+
+	origins := strings.Split(s.cfg.CORSOrigins, ",")
+	if len(origins) == 1 && strings.TrimSpace(origins[0]) == "*" {
+		origins = []string{"*"}
+	}
+	r.Use(cors.Handler(cors.Options{
+		AllowedOrigins:   origins,
+		AllowedMethods:   []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
+		AllowedHeaders:   []string{"Accept", "Authorization", "Content-Type", "Idempotency-Key"},
+		ExposedHeaders:   []string{"Content-Disposition"},
+		AllowCredentials: false,
+		MaxAge:           300,
+	}))
+
+	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+	})
+	r.Get("/readyz", s.readyz)
+
+	r.Route("/api/v1", func(r chi.Router) {
+		r.Post("/auth/login", s.login)
+
+		r.Group(func(r chi.Router) {
+			r.Use(s.authenticate)
+			r.Use(s.tenantTx)
+
+			r.Get("/me", s.me)
+
+			r.Get("/dashboard", s.dashboard)
+
+			r.Get("/clients", s.listClients)
+			r.With(s.requireRoles("office", "pdl")).Post("/clients", s.createClient)
+			r.Get("/clients/{id}", s.getClient)
+			r.With(s.requireRoles("office", "pdl")).Put("/clients/{id}", s.updateClient)
+
+			r.Get("/employees", s.listEmployees)
+			r.With(s.requireRoles("office", "pdl")).Post("/employees", s.createEmployee)
+			r.Get("/employees/{id}", s.getEmployee)
+			r.With(s.requireRoles("office", "pdl")).Put("/employees/{id}", s.updateEmployee)
+
+			r.Get("/service-types", s.listServiceTypes)
+			r.Get("/payers", s.listPayers)
+			r.Get("/tenant", s.getTenant)
+			r.With(s.requireRoles("office")).Put("/tenant", s.updateTenant)
+
+			r.Get("/schedule", s.schedule)
+			r.Get("/assignments", s.listAssignments)
+			r.With(s.requireRoles("office", "pdl", "teamlead")).Post("/assignments", s.createAssignment)
+			r.With(s.requireRoles("office", "pdl", "teamlead")).Put("/assignments/{id}", s.updateAssignment)
+			r.With(s.requireRoles("office", "pdl", "teamlead")).Delete("/assignments/{id}", s.deleteAssignment)
+
+			r.Get("/utilization", s.utilization)
+
+			r.Get("/absences", s.listAbsences)
+			r.Post("/absences", s.createAbsence)
+			r.With(s.requireRoles("office", "pdl", "teamlead")).Post("/absences/{id}/approve", s.approveAbsence)
+			r.With(s.requireRoles("office", "pdl", "teamlead")).Post("/absences/{id}/reject", s.rejectAbsence)
+
+			r.Get("/invoices", s.listInvoices)
+			r.With(s.requireRoles("office", "pdl")).Post("/invoices/generate", s.generateInvoice)
+			r.Get("/invoices/{id}", s.getInvoice)
+			r.Get("/invoices/{id}/pdf", s.invoicePDF)
+			r.With(s.requireRoles("office", "pdl")).Post("/invoices/{id}/issue", s.issueInvoice)
+			r.With(s.requireRoles("office", "pdl")).Post("/invoices/{id}/pay", s.payInvoice)
+			r.With(s.requireRoles("office", "pdl")).Post("/invoices/{id}/cancel", s.cancelInvoice)
+
+			r.Get("/visits", s.listVisits)
+			r.Get("/visits/{id}", s.getVisit)
+			r.Post("/visits/{id}/checkin", s.checkIn)
+			r.Post("/visits/{id}/checkout", s.checkOut)
+
+			r.Get("/trips", s.listTrips)
+			r.With(s.requireRoles("office", "pdl", "teamlead")).Post("/trips/{id}/correct", s.correctTrip)
+			r.Get("/travel-statements", s.listTravelStatements)
+			r.With(s.requireRoles("office", "pdl")).Post("/travel-statements/generate", s.generateTravelStatement)
+			r.Post("/travel-statements/{id}/submit", s.submitTravelStatement)
+			r.With(s.requireRoles("office", "pdl", "teamlead")).Post("/travel-statements/{id}/approve", s.approveTravelStatement)
+			r.With(s.requireRoles("office", "pdl", "teamlead")).Post("/travel-statements/{id}/reject", s.rejectTravelStatement)
+			r.Get("/travel-statements/{id}/export.csv", s.exportTravelStatementCSV)
+		})
+	})
+	return r
+}
+
+func (s *Server) readyz(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+	defer cancel()
+	if err := s.db.Ping(ctx); err != nil {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"status": "database unavailable"})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"status": "ready"})
+}
+
+func (s *Server) authenticate(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		header := r.Header.Get("Authorization")
+		if !strings.HasPrefix(header, "Bearer ") {
+			fail(w, http.StatusUnauthorized, "missing bearer token")
+			return
+		}
+		claims, err := auth.ParseToken(s.cfg.JWTSecret, strings.TrimSpace(strings.TrimPrefix(header, "Bearer ")))
+		if err != nil {
+			fail(w, http.StatusUnauthorized, "invalid or expired token")
+			return
+		}
+		ctx := context.WithValue(r.Context(), claimsKey, claims)
+		next.ServeHTTP(w, r.WithContext(ctx))
+	})
+}
+
+func (s *Server) tenantTx(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		claims := claimsFrom(r.Context())
+		if claims == nil {
+			fail(w, http.StatusUnauthorized, "missing claims")
+			return
+		}
+		tx, err := s.db.Begin(r.Context())
+		if err != nil {
+			fail(w, http.StatusInternalServerError, "could not start transaction")
+			return
+		}
+		defer func() { _ = tx.Rollback(context.Background()) }()
+		if _, err := tx.Exec(r.Context(), `SELECT set_config('app.tenant_id', $1, true)`, claims.TenantID); err != nil {
+			fail(w, http.StatusInternalServerError, "could not set tenant context")
+			return
+		}
+		ctx := context.WithValue(r.Context(), txKey, tx)
+		next.ServeHTTP(w, r.WithContext(ctx))
+		if err := tx.Commit(context.Background()); err != nil {
+			slog.Error("commit failed", "error", err)
+		}
+	})
+}
+
+func (s *Server) requireRoles(roles ...string) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			claims := claimsFrom(r.Context())
+			if claims == nil || !slices.Contains(roles, claims.Role) {
+				fail(w, http.StatusForbidden, "not allowed for this role")
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
+func (s *Server) q(r *http.Request) Querier {
+	if tx, ok := r.Context().Value(txKey).(pgx.Tx); ok {
+		return tx
+	}
+	return s.db
+}
+
+func claimsFrom(ctx context.Context) *auth.Claims {
+	c, _ := ctx.Value(claimsKey).(*auth.Claims)
+	return c
+}
+
+func decode(r *http.Request, v any) error {
+	defer r.Body.Close()
+	dec := json.NewDecoder(io.LimitReader(r.Body, 4<<20))
+	dec.DisallowUnknownFields()
+	return dec.Decode(v)
+}
+
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+func fail(w http.ResponseWriter, status int, message string) {
+	writeJSON(w, status, map[string]string{"error": message})
+}
+
+func mustUUID(s string) bool {
+	if len(s) != 36 {
+		return false
+	}
+	for i, c := range s {
+		if i == 8 || i == 13 || i == 18 || i == 23 {
+			if c != '-' {
+				return false
+			}
+			continue
+		}
+		if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')) {
+			return false
+		}
+	}
+	return true
+}

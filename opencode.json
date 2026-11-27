@@ -1,0 +1,10 @@
+{
+  "mcp": {
+    "servers": {
+      "hive": {
+        "type": "remote",
+        "url": "https://hive-mcp.58lab.org/mcp"
+      }
+    }
+  }
+}

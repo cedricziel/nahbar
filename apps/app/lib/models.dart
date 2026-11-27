@@ -1,0 +1,322 @@
+import 'package:intl/intl.dart';
+
+final _euro = NumberFormat.currency(
+  locale: 'de_DE',
+  symbol: '€',
+  decimalDigits: 0,
+);
+final _euro2 = NumberFormat.currency(
+  locale: 'de_DE',
+  symbol: '€',
+  decimalDigits: 2,
+);
+final _date = DateFormat('dd.MM.yyyy', 'de_DE');
+final _dateShort = DateFormat('dd.MM.', 'de_DE');
+final _month = DateFormat('MMMM yyyy', 'de_DE');
+final _weekday = DateFormat('EEEE', 'de_DE');
+
+String euro(int cents, {bool precise = false}) =>
+    (precise ? _euro2 : _euro).format(cents / 100);
+String dateDe(DateTime d) => _date.format(d);
+String dateShort(DateTime d) => _dateShort.format(d);
+String monthDe(DateTime d) => _month.format(d);
+String weekdayDe(DateTime d) => _weekday.format(d);
+String hours(double h) => '${h.toStringAsFixed(1).replaceAll('.', ',')} h';
+String percent(double p) => '${p.toStringAsFixed(0)} %';
+String initials(String first, String last) =>
+    '${first.isEmpty ? '' : first[0]}${last.isEmpty ? '' : last[0]}'
+        .toUpperCase();
+
+class Client {
+  Client({
+    required this.id,
+    required this.firstName,
+    required this.lastName,
+    required this.birthDate,
+    required this.careLevel,
+    required this.street,
+    required this.zip,
+    required this.city,
+    required this.phone,
+    required this.payer,
+    required this.billingMode,
+    required this.budgetCents,
+    required this.usedCents,
+    required this.status,
+    this.plannedHours = 0,
+    this.actualHours = 0,
+    this.notes = '',
+  });
+
+  final String id;
+  final String firstName;
+  final String lastName;
+  final DateTime birthDate;
+  final int careLevel;
+  final String street;
+  final String zip;
+  final String city;
+  final String phone;
+  final String payer;
+  final String billingMode;
+  final int budgetCents;
+  final int usedCents;
+  final String status;
+  final double plannedHours;
+  final double actualHours;
+  final String notes;
+
+  String get name => '$firstName $lastName';
+  double get budgetPercent =>
+      budgetCents == 0 ? 0 : usedCents / budgetCents * 100;
+  int get remainingCents => budgetCents - usedCents;
+  String get address => '$street, $zip $city';
+}
+
+class Employee {
+  Employee({
+    required this.id,
+    required this.firstName,
+    required this.lastName,
+    required this.team,
+    required this.employmentType,
+    required this.weeklyHours,
+    required this.targetHours,
+    required this.plannedHours,
+    required this.actualHours,
+    required this.vacationDays,
+    required this.vacationUsed,
+    required this.qualifications,
+    this.active = true,
+  });
+
+  final String id;
+  final String firstName;
+  final String lastName;
+  final String team;
+  final String employmentType;
+  final double weeklyHours;
+  final double targetHours;
+  final double plannedHours;
+  final double actualHours;
+  final double vacationDays;
+  final double vacationUsed;
+  final List<String> qualifications;
+  final bool active;
+
+  String get name => '$firstName $lastName';
+  double get utilization =>
+      targetHours == 0 ? 0 : actualHours / targetHours * 100;
+  double get planPercent =>
+      targetHours == 0 ? 0 : plannedHours / targetHours * 100;
+  double get vacationRemaining => vacationDays - vacationUsed;
+  String get employmentLabel => switch (employmentType) {
+    'full_time' => 'Vollzeit',
+    'part_time' => 'Teilzeit',
+    'minijob' => 'Minijob',
+    'honorary' => 'Ehrenamt',
+    _ => employmentType,
+  };
+}
+
+class ServiceType {
+  ServiceType(
+    this.id,
+    this.name,
+    this.category,
+    this.priceCents, {
+    this.active = true,
+  });
+  final String id;
+  final String name;
+  final String category;
+  final int priceCents;
+  final bool active;
+}
+
+class Payer {
+  Payer(this.id, this.name, this.type, this.ik);
+  final String id;
+  final String name;
+  final String type;
+  final String ik;
+  String get typeLabel => switch (type) {
+    'pflegekasse' => 'Pflegekasse',
+    'private_insurance' => 'Private Pflegeversicherung',
+    'social_welfare' => 'Sozialamt',
+    'municipality' => 'Kommune',
+    'self_payer' => 'Selbstzahler',
+    _ => 'Sonstiger',
+  };
+}
+
+class Assignment {
+  Assignment({
+    required this.id,
+    required this.clientName,
+    required this.employeeId,
+    required this.weekday,
+    required this.start,
+    required this.end,
+    required this.serviceName,
+    required this.color,
+  });
+  final String id;
+  final String clientName;
+  final String employeeId;
+  final int weekday;
+  final String start;
+  final String end;
+  final String serviceName;
+  final int color;
+}
+
+class Visit {
+  Visit({
+    required this.id,
+    required this.clientName,
+    required this.address,
+    required this.serviceName,
+    required this.employeeName,
+    required this.start,
+    required this.end,
+    this.status = 'planned',
+    this.signature = false,
+    this.notes = '',
+  });
+  final String id;
+  final String clientName;
+  final String address;
+  final String serviceName;
+  final String employeeName;
+  final DateTime start;
+  final DateTime end;
+  String status;
+  bool signature;
+  String notes;
+}
+
+class Absence {
+  Absence({
+    required this.id,
+    required this.employeeName,
+    required this.type,
+    required this.start,
+    required this.end,
+    required this.days,
+    required this.status,
+    this.note = '',
+  });
+  final String id;
+  final String employeeName;
+  final String type;
+  final DateTime start;
+  final DateTime end;
+  final double days;
+  String status;
+  final String note;
+
+  String get typeLabel => switch (type) {
+    'vacation' => 'Urlaub',
+    'sick' => 'Krankmeldung',
+    _ => 'Sonstige Abwesenheit',
+  };
+}
+
+class InvoiceLine {
+  InvoiceLine(this.description, this.minutes, this.unitPriceCents);
+  final String description;
+  final int minutes;
+  final int unitPriceCents;
+  int get amountCents => (unitPriceCents * minutes / 60).round();
+  double get quantity => minutes / 60;
+}
+
+class Invoice {
+  Invoice({
+    required this.id,
+    required this.number,
+    required this.clientName,
+    required this.payerName,
+    required this.periodStart,
+    required this.periodEnd,
+    required this.status,
+    required this.lines,
+    this.issuedAt,
+    this.paidAt,
+  });
+  final String id;
+  String number;
+  final String clientName;
+  final String payerName;
+  final DateTime periodStart;
+  final DateTime periodEnd;
+  String status;
+  final List<InvoiceLine> lines;
+  DateTime? issuedAt;
+  DateTime? paidAt;
+
+  int get totalCents => lines.fold(0, (sum, l) => sum + l.amountCents);
+  String get statusLabel => switch (status) {
+    'draft' => 'Entwurf',
+    'issued' => 'Offen',
+    'paid' => 'Bezahlt',
+    'cancelled' => 'Storniert',
+    _ => status,
+  };
+}
+
+class Trip {
+  Trip({
+    required this.id,
+    required this.employeeName,
+    required this.date,
+    required this.from,
+    required this.to,
+    required this.km,
+    required this.source,
+    this.status = 'complete',
+  });
+  final String id;
+  final String employeeName;
+  final DateTime date;
+  final String from;
+  final String to;
+  final double km;
+  final String source;
+  String status;
+  int get amountCents => (km * 30).round();
+}
+
+class TravelStatement {
+  TravelStatement({
+    required this.id,
+    required this.employeeName,
+    required this.period,
+    required this.km,
+    required this.status,
+    this.note = '',
+  });
+  final String id;
+  final String employeeName;
+  final String period;
+  final double km;
+  final String status;
+  final String note;
+  int get amountCents => (km * 30).round();
+  String get statusLabel => switch (status) {
+    'draft' => 'Entwurf',
+    'submitted' => 'Eingereicht',
+    'approved' => 'Genehmigt',
+    'rejected' => 'Abgelehnt',
+    _ => status,
+  };
+}
+
+class BudgetWarning {
+  BudgetWarning(this.clientName, this.budgetCents, this.usedCents);
+  final String clientName;
+  final int budgetCents;
+  final int usedCents;
+  double get percent => usedCents / budgetCents * 100;
+}

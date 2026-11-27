@@ -1,0 +1,318 @@
+package api
+
+import "time"
+
+type User struct {
+	ID         string  `json:"id"`
+	TenantID   string  `json:"tenantId"`
+	TenantName string  `json:"tenantName"`
+	Name       string  `json:"name"`
+	Email      string  `json:"email"`
+	Role       string  `json:"role"`
+	Team       string  `json:"team"`
+	EmployeeID *string `json:"employeeId,omitempty"`
+	ClientID   *string `json:"clientId,omitempty"`
+}
+
+type LoginResponse struct {
+	Token string `json:"token"`
+	User  User   `json:"user"`
+}
+
+type Tenant struct {
+	ID            string  `json:"id"`
+	Name          string  `json:"name"`
+	Slug          string  `json:"slug"`
+	Street        string  `json:"street"`
+	Zip           string  `json:"zip"`
+	City          string  `json:"city"`
+	Phone         string  `json:"phone"`
+	Email         string  `json:"email"`
+	TaxID         string  `json:"taxId"`
+	IKNumber      string  `json:"ikNumber"`
+	LogoURL       string  `json:"logoUrl"`
+	OfficeAddress string  `json:"officeAddress"`
+	OfficeLat     float64 `json:"officeLat"`
+	OfficeLng     float64 `json:"officeLng"`
+}
+
+type Payer struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Type     string `json:"type"`
+	IKNumber string `json:"ikNumber"`
+	Email    string `json:"email"`
+	Phone    string `json:"phone"`
+	Street   string `json:"street"`
+	Zip      string `json:"zip"`
+	City     string `json:"city"`
+}
+
+type ServiceType struct {
+	ID         string `json:"id"`
+	Code       string `json:"code"`
+	Name       string `json:"name"`
+	Category   string `json:"category"`
+	PriceCents int    `json:"priceCents"`
+	Unit       string `json:"unit"`
+	Active     bool   `json:"active"`
+}
+
+type Qualification struct {
+	Name       string  `json:"name"`
+	ValidUntil *string `json:"validUntil,omitempty"`
+}
+
+type Contact struct {
+	Name       string `json:"name"`
+	Relation   string `json:"relation"`
+	Phone      string `json:"phone"`
+	Email      string `json:"email"`
+	Authorized bool   `json:"authorized"`
+}
+
+type Employee struct {
+	ID                string          `json:"id"`
+	FirstName         string          `json:"firstName"`
+	LastName          string          `json:"lastName"`
+	Email             string          `json:"email"`
+	Phone             string          `json:"phone"`
+	EmploymentType    string          `json:"employmentType"`
+	WeeklyHours       float64         `json:"weeklyHours"`
+	VacationDays      float64         `json:"vacationDays"`
+	VacationCarryover float64         `json:"vacationCarryover"`
+	VacationUsed      float64         `json:"vacationUsed"`
+	VacationRemaining float64         `json:"vacationRemaining"`
+	Qualifications    []Qualification `json:"qualifications"`
+	Team              string          `json:"team"`
+	Location          string          `json:"location"`
+	HomeAddress       string          `json:"homeAddress"`
+	HomeLat           float64         `json:"homeLat"`
+	HomeLng           float64         `json:"homeLng"`
+	StartDate         time.Time       `json:"startDate"`
+	Active            bool            `json:"active"`
+	TargetHours       float64         `json:"targetHours"`
+	PlannedHours      float64         `json:"plannedHours"`
+	ActualHours       float64         `json:"actualHours"`
+	Utilization       float64         `json:"utilization"`
+}
+
+type Client struct {
+	ID                      string     `json:"id"`
+	FirstName               string     `json:"firstName"`
+	LastName                string     `json:"lastName"`
+	BirthDate               time.Time  `json:"birthDate"`
+	CareLevel               int        `json:"careLevel"`
+	Street                  string     `json:"street"`
+	Zip                     string     `json:"zip"`
+	City                    string     `json:"city"`
+	Lat                     float64    `json:"lat"`
+	Lng                     float64    `json:"lng"`
+	Phone                   string     `json:"phone"`
+	Email                   string     `json:"email"`
+	PayerID                 *string    `json:"payerId,omitempty"`
+	PayerName               string     `json:"payerName"`
+	BillingMode             string     `json:"billingMode"`
+	AssignmentSigned        bool       `json:"assignmentSigned"`
+	BudgetCents             int        `json:"budgetCents"`
+	VerhinderungBudgetCents int        `json:"verhinderungBudgetCents"`
+	Status                  string     `json:"status"`
+	StartDate               time.Time  `json:"startDate"`
+	EndDate                 *time.Time `json:"endDate,omitempty"`
+	Notes                   string     `json:"notes"`
+	Contacts                []Contact  `json:"contacts"`
+	BudgetUsedCents         int        `json:"budgetUsedCents"`
+	BudgetRemainingCents    int        `json:"budgetRemainingCents"`
+	BudgetPercent           float64    `json:"budgetPercent"`
+	PlannedHours            float64    `json:"plannedHours"`
+	ActualHours             float64    `json:"actualHours"`
+}
+
+type Assignment struct {
+	ID            string `json:"id"`
+	ClientID      string `json:"clientId"`
+	ClientName    string `json:"clientName"`
+	EmployeeID    string `json:"employeeId"`
+	EmployeeName  string `json:"employeeName"`
+	ServiceTypeID string `json:"serviceTypeId"`
+	ServiceName   string `json:"serviceName"`
+	Weekday       int    `json:"weekday"`
+	StartTime     string `json:"startTime"`
+	EndTime       string `json:"endTime"`
+	ValidFrom     string `json:"validFrom"`
+	ValidTo       string `json:"validTo"`
+	Active        bool   `json:"active"`
+	Notes         string `json:"notes"`
+}
+
+type ScheduleEmployee struct {
+	ID             string  `json:"id"`
+	Name           string  `json:"name"`
+	Team           string  `json:"team"`
+	EmploymentType string  `json:"employmentType"`
+	WeeklyHours    float64 `json:"weeklyHours"`
+	Color          string  `json:"color"`
+}
+
+type ScheduleAssignment struct {
+	ID            string `json:"id"`
+	ClientID      string `json:"clientId"`
+	ClientName    string `json:"clientName"`
+	EmployeeID    string `json:"employeeId"`
+	ServiceTypeID string `json:"serviceTypeId"`
+	ServiceName   string `json:"serviceName"`
+	Weekday       int    `json:"weekday"`
+	StartTime     string `json:"startTime"`
+	EndTime       string `json:"endTime"`
+	Status        string `json:"status"`
+	Notes         string `json:"notes"`
+}
+
+type ScheduleResponse struct {
+	WeekStart   string               `json:"weekStart"`
+	Employees   []ScheduleEmployee   `json:"employees"`
+	Assignments []ScheduleAssignment `json:"assignments"`
+}
+
+type UtilizationItem struct {
+	EmployeeID     string  `json:"employeeId"`
+	Name           string  `json:"name"`
+	Team           string  `json:"team"`
+	EmploymentType string  `json:"employmentType"`
+	TargetHours    float64 `json:"targetHours"`
+	PlannedHours   float64 `json:"plannedHours"`
+	ActualHours    float64 `json:"actualHours"`
+	PlanPercent    float64 `json:"planPercent"`
+	Utilization    float64 `json:"utilization"`
+	Variance       float64 `json:"variance"`
+	Status         string  `json:"status"`
+}
+
+type UtilizationResponse struct {
+	Month        string            `json:"month"`
+	Items        []UtilizationItem `json:"items"`
+	TotalTarget  float64           `json:"totalTarget"`
+	TotalPlanned float64           `json:"totalPlanned"`
+	TotalActual  float64           `json:"totalActual"`
+	Average      float64           `json:"average"`
+}
+
+type Absence struct {
+	ID           string  `json:"id"`
+	EmployeeID   string  `json:"employeeId"`
+	EmployeeName string  `json:"employeeName"`
+	Type         string  `json:"type"`
+	StartDate    string  `json:"startDate"`
+	EndDate      string  `json:"endDate"`
+	Days         float64 `json:"days"`
+	Status       string  `json:"status"`
+	Note         string  `json:"note"`
+	RequestedAt  string  `json:"requestedAt"`
+}
+
+type Invoice struct {
+	ID            string        `json:"id"`
+	Number        string        `json:"number"`
+	ClientID      string        `json:"clientId"`
+	ClientName    string        `json:"clientName"`
+	PayerID       *string       `json:"payerId,omitempty"`
+	PayerName     string        `json:"payerName"`
+	PeriodStart   string        `json:"periodStart"`
+	PeriodEnd     string        `json:"periodEnd"`
+	Status        string        `json:"status"`
+	SubtotalCents int           `json:"subtotalCents"`
+	TotalCents    int           `json:"totalCents"`
+	IssuedAt      *time.Time    `json:"issuedAt,omitempty"`
+	DueDate       *string       `json:"dueDate,omitempty"`
+	PaidAt        *time.Time    `json:"paidAt,omitempty"`
+	Notes         string        `json:"notes"`
+	Lines         []InvoiceLine `json:"lines,omitempty"`
+}
+
+type InvoiceLine struct {
+	ID              string `json:"id"`
+	Description     string `json:"description"`
+	QuantityMinutes int    `json:"quantityMinutes"`
+	UnitPriceCents  int    `json:"unitPriceCents"`
+	AmountCents     int    `json:"amountCents"`
+	LineNo          int    `json:"lineNo"`
+}
+
+type Visit struct {
+	ID            string     `json:"id"`
+	ClientID      string     `json:"clientId"`
+	ClientName    string     `json:"clientName"`
+	ClientStreet  string     `json:"clientStreet"`
+	ClientZip     string     `json:"clientZip"`
+	ClientCity    string     `json:"clientCity"`
+	ClientPhone   string     `json:"clientPhone"`
+	EmployeeID    string     `json:"employeeId"`
+	EmployeeName  string     `json:"employeeName"`
+	ServiceTypeID string     `json:"serviceTypeId"`
+	ServiceName   string     `json:"serviceName"`
+	PlannedStart  time.Time  `json:"plannedStart"`
+	PlannedEnd    time.Time  `json:"plannedEnd"`
+	ActualStart   *time.Time `json:"actualStart,omitempty"`
+	ActualEnd     *time.Time `json:"actualEnd,omitempty"`
+	Status        string     `json:"status"`
+	PriceCents    int        `json:"priceCents"`
+	Notes         string     `json:"notes"`
+	SignatureData string     `json:"signatureData,omitempty"`
+	PhotoURLs     []string   `json:"photoUrls"`
+	VoiceNoteURL  string     `json:"voiceNoteUrl"`
+	InvoiceID     *string    `json:"invoiceId,omitempty"`
+}
+
+type Trip struct {
+	ID             string  `json:"id"`
+	EmployeeID     string  `json:"employeeId"`
+	EmployeeName   string  `json:"employeeName"`
+	TripDate       string  `json:"tripDate"`
+	FromLabel      string  `json:"fromLabel"`
+	ToLabel        string  `json:"toLabel"`
+	DistanceKm     float64 `json:"distanceKm"`
+	DistanceSource string  `json:"distanceSource"`
+	RateCents      int     `json:"rateCents"`
+	AmountCents    int     `json:"amountCents"`
+	Status         string  `json:"status"`
+	StatementID    *string `json:"statementId,omitempty"`
+}
+
+type TravelStatement struct {
+	ID           string  `json:"id"`
+	EmployeeID   string  `json:"employeeId"`
+	EmployeeName string  `json:"employeeName"`
+	PeriodStart  string  `json:"periodStart"`
+	PeriodEnd    string  `json:"periodEnd"`
+	TotalKm      float64 `json:"totalKm"`
+	TotalCents   int     `json:"totalCents"`
+	Status       string  `json:"status"`
+	SubmittedAt  *string `json:"submittedAt,omitempty"`
+	ApprovedAt   *string `json:"approvedAt,omitempty"`
+	Note         string  `json:"note"`
+}
+
+type Dashboard struct {
+	Month              string          `json:"month"`
+	ActiveClients      int             `json:"activeClients"`
+	ActiveEmployees    int             `json:"activeEmployees"`
+	PlannedHours       float64         `json:"plannedHours"`
+	ActualHours        float64         `json:"actualHours"`
+	AverageUtilization float64         `json:"averageUtilization"`
+	OpenInvoices       int             `json:"openInvoices"`
+	OpenInvoiceCents   int             `json:"openInvoiceCents"`
+	PendingAbsences    int             `json:"pendingAbsences"`
+	BudgetWarnings     []BudgetWarning `json:"budgetWarnings"`
+	TodayVisits        int             `json:"todayVisits"`
+	RunningVisits      int             `json:"runningVisits"`
+	AbsentToday        int             `json:"absentToday"`
+	RevenueCents       int             `json:"revenueCents"`
+}
+
+type BudgetWarning struct {
+	ClientID    string  `json:"clientId"`
+	ClientName  string  `json:"clientName"`
+	BudgetCents int     `json:"budgetCents"`
+	UsedCents   int     `json:"usedCents"`
+	Percent     float64 `json:"percent"`
+}

@@ -1,0 +1,528 @@
+import 'package:flutter/material.dart';
+
+import '../app_state.dart';
+import '../theme.dart';
+import '../widgets.dart';
+
+class SettingsPage extends StatelessWidget {
+  const SettingsPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return DefaultTabController(
+      length: 4,
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            PageHeader(
+              title: 'Einstellungen',
+              subtitle:
+                  '${appState.tenant} · Leistungen, Preise, Kostenträger und Rollen',
+              actions: [
+                OutlinedButton.icon(
+                  onPressed: () {},
+                  icon: const Icon(Icons.history, size: 16),
+                  label: const Text('Änderungsprotokoll'),
+                ),
+                FilledButton.icon(
+                  onPressed: () {},
+                  icon: const Icon(Icons.save_outlined, size: 18),
+                  label: const Text('Speichern'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 18),
+            Container(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: NahbarColors.border),
+              ),
+              child: const TabBar(
+                isScrollable: true,
+                tabAlignment: TabAlignment.start,
+                labelColor: NahbarColors.teal,
+                unselectedLabelColor: NahbarColors.muted,
+                indicatorColor: NahbarColors.teal,
+                dividerColor: NahbarColors.border,
+                tabs: [
+                  Tab(text: 'Leistungen & Preise'),
+                  Tab(text: 'Kostenträger'),
+                  Tab(text: 'Mandant'),
+                  Tab(text: 'Rollen & Rechte'),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            SizedBox(
+              height: 560,
+              child: TabBarView(
+                children: [
+                  _ServicesTab(),
+                  _PayersTab(),
+                  _TenantTab(),
+                  _RolesTab(),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ServicesTab extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      child: SectionCard(
+        title: 'Leistungskatalog',
+        subtitle:
+            'Musterpreise · pro Stunde, umsatzsteuerfrei nach § 4 Nr. 16g UStG',
+        action: TextButton.icon(
+          onPressed: () {},
+          icon: const Icon(Icons.add, size: 16),
+          label: const Text('Leistung'),
+        ),
+        child: Column(
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFBFAF7),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Row(
+                children: [
+                  Cell(Text('LEISTUNG', style: AppText.label), flex: 3),
+                  Cell(Text('KATEGORIE', style: AppText.label), flex: 2),
+                  Cell(Text('EINHEIT', style: AppText.label)),
+                  Cell(Text('PREIS', style: AppText.label)),
+                  Cell(Text('AKTIV', style: AppText.label)),
+                  SizedBox(width: 40),
+                ],
+              ),
+            ),
+            for (final s in appState.serviceTypes)
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                decoration: const BoxDecoration(
+                  border: Border(
+                    bottom: BorderSide(color: NahbarColors.border),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      flex: 3,
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 30,
+                            height: 30,
+                            decoration: BoxDecoration(
+                              color: NahbarColors.tealSoft,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: const Icon(
+                              Icons.volunteer_activism_outlined,
+                              size: 16,
+                              color: NahbarColors.teal,
+                            ),
+                          ),
+                          const SizedBox(width: 9),
+                          Text(
+                            s.name,
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Expanded(
+                      flex: 2,
+                      child: Text(
+                        s.category,
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                    ),
+                    const Cell(Text('Stunde', style: TextStyle(fontSize: 12))),
+                    Cell(
+                      Text(
+                        '${(s.priceCents / 100).toStringAsFixed(2)} €',
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    const Cell(StatusChip('Aktiv', NahbarColors.green)),
+                    const SizedBox(
+                      width: 40,
+                      child: Icon(
+                        Icons.more_horiz,
+                        size: 18,
+                        color: NahbarColors.muted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PayersTab extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      child: SectionCard(
+        title: 'Kostenträger',
+        subtitle: 'Pflegekassen, Selbstzahler und öffentliche Stellen',
+        action: TextButton.icon(
+          onPressed: () {},
+          icon: const Icon(Icons.add, size: 16),
+          label: const Text('Kostenträger'),
+        ),
+        child: Column(
+          children: [
+            for (final p in appState.payers)
+              Container(
+                padding: const EdgeInsets.symmetric(vertical: 11),
+                decoration: const BoxDecoration(
+                  border: Border(
+                    bottom: BorderSide(color: NahbarColors.border),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: NahbarColors.blueSoft,
+                        borderRadius: BorderRadius.circular(9),
+                      ),
+                      child: const Icon(
+                        Icons.account_balance_outlined,
+                        size: 18,
+                        color: NahbarColors.blue,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            p.name,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          Text(
+                            '${p.typeLabel}${p.ik.isEmpty ? '' : ' · IK ${p.ik}'}',
+                            style: AppText.small,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const StatusChip('Aktiv', NahbarColors.green),
+                    const SizedBox(width: 8),
+                    const Icon(
+                      Icons.chevron_right,
+                      size: 18,
+                      color: NahbarColors.muted,
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TenantTab extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      child: SectionCard(
+        title: 'Mandantenstammdaten',
+        subtitle: 'Erscheinen auf Rechnungen und Leistungsnachweisen',
+        child: Column(
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: _Field(label: 'Name', value: appState.tenant),
+                ),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: _Field(label: 'Kürzel', value: 'lebensnah-dus'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                const Expanded(
+                  child: _Field(label: 'Straße', value: 'Aachener Straße 12'),
+                ),
+                const SizedBox(width: 12),
+                const SizedBox(
+                  width: 120,
+                  child: _Field(label: 'PLZ', value: '40223'),
+                ),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: _Field(label: 'Ort', value: 'Düsseldorf'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                const Expanded(
+                  child: _Field(label: 'Steuernummer', value: '123/456/789'),
+                ),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: _Field(label: 'IK-Nummer', value: '123456789'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                const Expanded(
+                  child: _Field(label: 'Telefon', value: '0211 334 8800'),
+                ),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: _Field(
+                    label: 'E-Mail',
+                    value: 'kontakt@lebensnah-dus.de',
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            const _Field(
+              label: 'Büroadresse für Fahrtkosten',
+              value: 'Aachener Straße 12, 40223 Düsseldorf',
+            ),
+            const Divider(height: 30),
+            Row(
+              children: [
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: NahbarColors.tealSoft,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Fahrtkosten',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: NahbarColors.teal,
+                          ),
+                        ),
+                        SizedBox(height: 4),
+                        Text(
+                          '0,30 € je Kilometer · erste und letzte Fahrt: kürzere Strecke zwischen Büro und Wohnort',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: NahbarColors.muted,
+                            height: 1.4,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: NahbarColors.amberSoft,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Entlastungsbetrag',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: NahbarColors.amber,
+                          ),
+                        ),
+                        SizedBox(height: 4),
+                        Text(
+                          '131,00 € monatlich · Verhinderungspflege 1.612,00 € jährlich, beides pro Kunde überschreibbar',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: NahbarColors.muted,
+                            height: 1.4,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Field extends StatelessWidget {
+  const _Field({required this.label, required this.value});
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: AppText.label),
+        const SizedBox(height: 5),
+        Container(
+          height: 38,
+          alignment: Alignment.centerLeft,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(9),
+            border: Border.all(color: NahbarColors.border),
+          ),
+          child: Text(value, style: const TextStyle(fontSize: 12.5)),
+        ),
+      ],
+    );
+  }
+}
+
+class _RolesTab extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    const roles = [
+      'Büro / Verwaltung',
+      'Pflegedienstleitung',
+      'Teamleitung',
+      'Feldkraft',
+      'Kunde / Angehörige',
+    ];
+    const rights = [
+      ('Kundenstammdaten', [true, true, true, false, false]),
+      ('Budgets & Freigaben', [true, true, false, false, false]),
+      ('Dienstplanung', [true, true, true, false, false]),
+      ('Auslastung', [true, true, true, false, false]),
+      ('Urlaub genehmigen', [true, true, true, false, false]),
+      ('Rechnungen', [true, true, false, false, false]),
+      ('Fahrtkosten freigeben', [true, true, true, false, false]),
+      ('Eigene Einsätze', [false, false, false, true, false]),
+      ('Eigene Rechnungen', [false, false, false, false, true]),
+    ];
+    return SingleChildScrollView(
+      child: SectionCard(
+        title: 'Rollen und Rechte',
+        subtitle: 'Mandantenfähig · objektbezogene Prüfung in der API',
+        child: Column(
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFBFAF7),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Row(
+                children: [
+                  const Expanded(
+                    flex: 2,
+                    child: Text('RECHT', style: AppText.label),
+                  ),
+                  for (final r in roles)
+                    Expanded(
+                      child: Text(
+                        r,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w700,
+                          color: NahbarColors.muted,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            for (final row in rights)
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 9,
+                ),
+                decoration: const BoxDecoration(
+                  border: Border(
+                    bottom: BorderSide(color: NahbarColors.border),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      flex: 2,
+                      child: Text(
+                        row.$1,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                    for (final allowed in row.$2)
+                      Expanded(
+                        child: Icon(
+                          allowed
+                              ? Icons.check_circle
+                              : Icons.remove_circle_outline,
+                          size: 16,
+                          color: allowed
+                              ? NahbarColors.green
+                              : NahbarColors.border,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}

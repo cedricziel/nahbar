@@ -1,0 +1,38 @@
+.PHONY: help dev api web test lint build deploy seed db
+
+help:
+	@echo "make api     – Go-API lokal starten (Port 8080)"
+	@echo "make web     – Flutter-App im Chrome starten"
+	@echo "make test    – Go- und Flutter-Tests"
+	@echo "make lint    – go vet + flutter analyze"
+	@echo "make build   – API und Flutter-Web bauen"
+	@echo "make deploy  – aktuellen Stand auf Hive deployen"
+	@echo "make seed    – Demo-Daten in die lokale DB schreiben"
+
+api:
+	cd apps/api && go run ./cmd/server
+
+web:
+	cd apps/app && flutter run -d chrome --web-port 8081
+
+test:
+	cd apps/api && go test ./...
+	cd apps/app && flutter test
+
+lint:
+	cd apps/api && go vet ./...
+	cd apps/app && flutter analyze
+
+build:
+	cd apps/api && go build ./...
+	cd apps/app && flutter build web --release
+
+seed:
+	cd apps/api && go run ./cmd/seed
+
+deploy:
+	bash deploy/hive/deploy.sh
+
+db:
+	@echo "Lokale DB: postgres://matthias@localhost:55432/matthias?sslmode=disable"
+	@echo "App-Rolle: matthias_app / matthias_app_dev"

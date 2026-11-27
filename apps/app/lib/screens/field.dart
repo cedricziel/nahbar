@@ -1,0 +1,1142 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:signature/signature.dart';
+
+import '../app_state.dart';
+import '../models.dart';
+import '../theme.dart';
+import '../widgets.dart';
+
+class FieldShell extends StatefulWidget {
+  const FieldShell({super.key});
+
+  @override
+  State<FieldShell> createState() => _FieldShellState();
+}
+
+class _FieldShellState extends State<FieldShell> {
+  int _index = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFF0B3B36),
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final phone = Container(
+            width: 430,
+            constraints: BoxConstraints(maxHeight: constraints.maxHeight - 32),
+            decoration: BoxDecoration(
+              color: NahbarColors.sand,
+              borderRadius: BorderRadius.circular(30),
+              border: Border.all(color: const Color(0xFF082B27), width: 8),
+              boxShadow: const [
+                BoxShadow(
+                  color: Colors.black26,
+                  blurRadius: 30,
+                  offset: Offset(0, 16),
+                ),
+              ],
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: _FieldContent(
+              index: _index,
+              onIndex: (i) => setState(() => _index = i),
+            ),
+          );
+          if (constraints.maxWidth < 760) {
+            return phone;
+          }
+          return Center(
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                phone,
+                const SizedBox(width: 48),
+                SizedBox(
+                  width: 320,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const NahbarMark(),
+                      const SizedBox(height: 20),
+                      const Text(
+                        'Die Feld-App für unterwegs.',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 26,
+                          fontWeight: FontWeight.w700,
+                          height: 1.15,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'Tagesplan, Check-in per GPS, Unterschrift, Fotos und Sprachmemo – auch ohne Netz. Beim nächsten Funkloch-Ende synchronisiert die App automatisch.',
+                        style: TextStyle(
+                          color: Colors.white60,
+                          fontSize: 13,
+                          height: 1.55,
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                      for (final item in [
+                        ('Offline-Warteschlange', Icons.cloud_off_outlined),
+                        ('Digitale Unterschrift', Icons.draw_outlined),
+                        ('Nur Check-in/Check-out', Icons.my_location_outlined),
+                        ('Navigation in Karten-App', Icons.map_outlined),
+                      ])
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: Row(
+                            children: [
+                              Icon(
+                                item.$2,
+                                color: const Color(0xFF9FE3D6),
+                                size: 18,
+                              ),
+                              const SizedBox(width: 10),
+                              Text(
+                                item.$1,
+                                style: const TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      const SizedBox(height: 24),
+                      OutlinedButton.icon(
+                        onPressed: () => Navigator.of(context).pop(),
+                        icon: const Icon(Icons.arrow_back, size: 16),
+                        label: const Text('Zurück zum Büro'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Colors.white,
+                          side: const BorderSide(color: Colors.white24),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _FieldContent extends StatelessWidget {
+  const _FieldContent({required this.index, required this.onIndex});
+  final int index;
+  final ValueChanged<int> onIndex;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: appState,
+      builder: (context, _) {
+        return Column(
+          children: [
+            Container(
+              padding: const EdgeInsets.fromLTRB(18, 16, 18, 12),
+              color: Colors.white,
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      Avatar(initials: 'SV', size: 38),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              appState.userName,
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Text(
+                              appState.role,
+                              style: const TextStyle(
+                                fontSize: 11,
+                                color: NahbarColors.muted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      InkWell(
+                        onTap: () {
+                          appState.setOnline(!appState.online);
+                        },
+                        borderRadius: BorderRadius.circular(10),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: appState.online
+                                ? NahbarColors.greenSoft
+                                : NahbarColors.amberSoft,
+                            borderRadius: BorderRadius.circular(9),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                appState.online ? Icons.wifi : Icons.wifi_off,
+                                size: 13,
+                                color: appState.online
+                                    ? NahbarColors.green
+                                    : NahbarColors.amber,
+                              ),
+                              const SizedBox(width: 5),
+                              Text(
+                                appState.online ? 'Online' : 'Offline',
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  color: appState.online
+                                      ? NahbarColors.green
+                                      : NahbarColors.amber,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          const Icon(
+                            Icons.sync,
+                            size: 20,
+                            color: NahbarColors.muted,
+                          ),
+                          if (appState.pendingSync > 0)
+                            Positioned(
+                              right: -5,
+                              top: -5,
+                              child: Container(
+                                padding: const EdgeInsets.all(3),
+                                decoration: const BoxDecoration(
+                                  color: NahbarColors.amber,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Text(
+                                  '${appState.pendingSync}',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 8,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            if (!appState.online)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 9,
+                ),
+                color: NahbarColors.amberSoft,
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.cloud_off,
+                      size: 15,
+                      color: NahbarColors.amber,
+                    ),
+                    const SizedBox(width: 7),
+                    Expanded(
+                      child: Text(
+                        '${appState.pendingSync} Erfassungen warten auf Verbindung',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: Color(0xFF6B3A08),
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () {
+                        appState.setOnline(true);
+                        appState.syncNow();
+                      },
+                      child: const Text('Sync', style: TextStyle(fontSize: 11)),
+                    ),
+                  ],
+                ),
+              ),
+            Expanded(
+              child: switch (index) {
+                0 => _TodayTab(),
+                1 => _WeekTab(),
+                _ => _ProfileTab(),
+              },
+            ),
+            Container(
+              color: Colors.white,
+              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 18),
+              child: Row(
+                children: [
+                  _BottomNavItem(
+                    icon: Icons.today_outlined,
+                    label: 'Heute',
+                    selected: index == 0,
+                    onTap: () => onIndex(0),
+                  ),
+                  _BottomNavItem(
+                    icon: Icons.calendar_view_week_outlined,
+                    label: 'Woche',
+                    selected: index == 1,
+                    onTap: () => onIndex(1),
+                  ),
+                  _BottomNavItem(
+                    icon: Icons.person_outline,
+                    label: 'Profil',
+                    selected: index == 2,
+                    onTap: () => onIndex(2),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _BottomNavItem extends StatelessWidget {
+  const _BottomNavItem({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = selected ? NahbarColors.teal : NahbarColors.muted;
+    return Expanded(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Column(
+            children: [
+              Icon(icon, size: 20, color: color),
+              const SizedBox(height: 3),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  color: color,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TodayTab extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final visits = appState.visits;
+    final done = visits.where((v) => v.status == 'completed').length;
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Heute',
+                    style: TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.4,
+                    ),
+                  ),
+                  SizedBox(height: 2),
+                  Text(
+                    '6 Einsätze · 8,5 Stunden',
+                    style: TextStyle(fontSize: 12, color: NahbarColors.muted),
+                  ),
+                ],
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: NahbarColors.tealSoft,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                '$done / ${visits.length} erledigt',
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: NahbarColors.teal,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        for (final v in visits) ...[
+          _FieldVisitCard(visit: v),
+          const SizedBox(height: 10),
+        ],
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: NahbarColors.border),
+          ),
+          child: const Row(
+            children: [
+              Icon(Icons.route_outlined, size: 18, color: NahbarColors.teal),
+              SizedBox(width: 9),
+              Expanded(
+                child: Text(
+                  'Nächster Weg: 3,8 km · ca. 9 Minuten mit dem Rad',
+                  style: TextStyle(fontSize: 11.5, color: NahbarColors.muted),
+                ),
+              ),
+              Icon(Icons.chevron_right, size: 18, color: NahbarColors.muted),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _FieldVisitCard extends StatelessWidget {
+  const _FieldVisitCard({required this.visit});
+  final Visit visit;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = switch (visit.status) {
+      'completed' => NahbarColors.green,
+      'in_progress' => NahbarColors.amber,
+      _ => NahbarColors.blue,
+    };
+    final label = switch (visit.status) {
+      'completed' => 'Abgeschlossen',
+      'in_progress' => 'Läuft',
+      _ => 'Geplant',
+    };
+    return InkWell(
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => VisitDetailPage(visitId: visit.id)),
+      ),
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: NahbarColors.border),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    '${visit.start.hour.toString().padLeft(2, '0')}:${visit.start.minute.toString().padLeft(2, '0')} – ${visit.end.hour.toString().padLeft(2, '0')}:${visit.end.minute.toString().padLeft(2, '0')}',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      color: color,
+                    ),
+                  ),
+                ),
+                const Spacer(),
+                StatusChip(label, color),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Avatar(
+                  initials: initials(
+                    visit.clientName.split(' ').first,
+                    visit.clientName.split(' ').last,
+                  ),
+                  size: 36,
+                ),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        visit.clientName,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      Text(
+                        visit.serviceName,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: NahbarColors.muted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                const Icon(
+                  Icons.location_on_outlined,
+                  size: 14,
+                  color: NahbarColors.muted,
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    visit.address,
+                    style: const TextStyle(
+                      fontSize: 10.5,
+                      color: NahbarColors.muted,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            if (visit.status != 'completed')
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: () {
+                    if (visit.status == 'planned') {
+                      appState.startVisit(visit.id);
+                    } else {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => VisitDetailPage(visitId: visit.id),
+                        ),
+                      );
+                    }
+                  },
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 11),
+                    backgroundColor: visit.status == 'in_progress'
+                        ? NahbarColors.amber
+                        : NahbarColors.teal,
+                  ),
+                  child: Text(
+                    visit.status == 'in_progress'
+                        ? 'Einsatz beenden'
+                        : 'Einsatz starten',
+                  ),
+                ),
+              )
+            else
+              Row(
+                children: [
+                  const Icon(
+                    Icons.check_circle,
+                    size: 15,
+                    color: NahbarColors.green,
+                  ),
+                  const SizedBox(width: 5),
+                  const Text(
+                    'Unterschrieben und synchronisiert',
+                    style: TextStyle(fontSize: 10.5, color: NahbarColors.green),
+                  ),
+                  const Spacer(),
+                  TextButton(
+                    onPressed: () {},
+                    child: const Text(
+                      'Details',
+                      style: TextStyle(fontSize: 10.5),
+                    ),
+                  ),
+                ],
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _WeekTab extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        const Text(
+          'Diese Woche',
+          style: TextStyle(
+            fontSize: 22,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.4,
+          ),
+        ),
+        const SizedBox(height: 2),
+        const Text(
+          '24. – 30. November · 28 Einsätze',
+          style: TextStyle(fontSize: 12, color: NahbarColors.muted),
+        ),
+        const SizedBox(height: 14),
+        for (final day in [
+          'Montag',
+          'Dienstag',
+          'Mittwoch',
+          'Donnerstag',
+          'Freitag',
+        ])
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: NahbarColors.border),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: NahbarColors.tealSoft,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      day.substring(0, 2).toUpperCase(),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        color: NahbarColors.teal,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          day,
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const Text(
+                          '3 Einsätze · 5,5 h',
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            color: NahbarColors.muted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(
+                    Icons.chevron_right,
+                    size: 18,
+                    color: NahbarColors.muted,
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _ProfileTab extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: NahbarColors.border),
+          ),
+          child: Column(
+            children: [
+              const Avatar(initials: 'SV', size: 58),
+              const SizedBox(height: 8),
+              Text(
+                appState.userName,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const Text(
+                'Betreuungskraft · Team Düsseldorf',
+                style: TextStyle(fontSize: 11, color: NahbarColors.muted),
+              ),
+              const Divider(height: 24),
+              const InfoRow(
+                label: 'Wochenstunden',
+                value: '30,0 h',
+                icon: Icons.schedule_outlined,
+              ),
+              const InfoRow(
+                label: 'Resturlaub',
+                value: '22 Tage',
+                icon: Icons.beach_access_outlined,
+              ),
+              const InfoRow(
+                label: 'Qualifikation',
+                value: 'Basisqualifikation, § 53c',
+                icon: Icons.workspace_premium_outlined,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: NahbarColors.border),
+          ),
+          child: Row(
+            children: [
+              const Icon(
+                Icons.security_outlined,
+                size: 18,
+                color: NahbarColors.teal,
+              ),
+              const SizedBox(width: 9),
+              const Expanded(
+                child: Text(
+                  'Standort nur bei Check-in und Check-out. Keine Hintergrundverfolgung.',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: NahbarColors.muted,
+                    height: 1.4,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          onPressed: () => Navigator.of(context).pop(),
+          icon: const Icon(Icons.arrow_back, size: 16),
+          label: const Text('Zurück zum Büro'),
+        ),
+      ],
+    );
+  }
+}
+
+class VisitDetailPage extends StatefulWidget {
+  const VisitDetailPage({super.key, required this.visitId});
+  final String visitId;
+
+  @override
+  State<VisitDetailPage> createState() => _VisitDetailPageState();
+}
+
+class _VisitDetailPageState extends State<VisitDetailPage> {
+  late final Visit visit;
+  final _notes = TextEditingController();
+  final _signature = SignatureController(
+    penStrokeWidth: 3,
+    penColor: NahbarColors.ink,
+  );
+  Timer? _timer;
+  Duration _elapsed = const Duration(minutes: 42, seconds: 18);
+
+  @override
+  void initState() {
+    super.initState();
+    visit = appState.visits.firstWhere((v) => v.id == widget.visitId);
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() => _elapsed += const Duration(seconds: 1));
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _notes.dispose();
+    _signature.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final running = visit.status == 'in_progress';
+    return Scaffold(
+      backgroundColor: NahbarColors.sand,
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        elevation: 0,
+        leading: IconButton(
+          onPressed: () => Navigator.pop(context),
+          icon: const Icon(Icons.arrow_back),
+        ),
+        title: Text(
+          visit.clientName,
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+        ),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 14),
+            child: StatusChip(
+              running
+                  ? 'Läuft'
+                  : visit.status == 'completed'
+                  ? 'Abgeschlossen'
+                  : 'Geplant',
+              running
+                  ? NahbarColors.amber
+                  : visit.status == 'completed'
+                  ? NahbarColors.green
+                  : NahbarColors.blue,
+            ),
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [NahbarColors.tealDark, NahbarColors.teal],
+              ),
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Column(
+              children: [
+                Text(
+                  running
+                      ? 'Einsatz läuft'
+                      : visit.status == 'completed'
+                      ? 'Einsatz abgeschlossen'
+                      : 'Bereit zum Start',
+                  style: const TextStyle(
+                    color: Colors.white70,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  _formatDuration(_elapsed),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 38,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '${visit.serviceName} · Check-in 10:30 Uhr',
+                  style: const TextStyle(color: Colors.white60, fontSize: 11),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () {},
+                        icon: const Icon(Icons.map_outlined, size: 16),
+                        label: const Text('Navigation'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Colors.white,
+                          side: const BorderSide(color: Colors.white30),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: () {
+                          if (!running) {
+                            appState.startVisit(visit.id);
+                            setState(() {});
+                          }
+                        },
+                        icon: Icon(
+                          running ? Icons.pause : Icons.play_arrow,
+                          size: 18,
+                        ),
+                        label: Text(running ? 'Läuft' : 'Starten'),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: Colors.white,
+                          foregroundColor: NahbarColors.teal,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: NahbarColors.border),
+            ),
+            child: Column(
+              children: [
+                InfoRow(
+                  label: 'Adresse',
+                  value: visit.address,
+                  icon: Icons.location_on_outlined,
+                ),
+                InfoRow(
+                  label: 'Zeitfenster',
+                  value:
+                      '${dateDe(visit.start)} · ${visit.start.hour}:${visit.start.minute.toString().padLeft(2, '0')} – ${visit.end.hour}:${visit.end.minute.toString().padLeft(2, '0')}',
+                  icon: Icons.schedule_outlined,
+                ),
+                InfoRow(
+                  label: 'Leistung',
+                  value: visit.serviceName,
+                  icon: Icons.volunteer_activism_outlined,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: NahbarColors.border),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Notizen zum Einsatz', style: AppText.label),
+                const SizedBox(height: 6),
+                TextField(
+                  controller: _notes,
+                  maxLines: 3,
+                  decoration: const InputDecoration(
+                    hintText: 'Beobachtungen, Stimmung, Besonderheiten …',
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    _AttachButton(
+                      icon: Icons.photo_camera_outlined,
+                      label: 'Foto',
+                      onTap: () => _toast(context, 'Foto aufnehmen (Demo)'),
+                    ),
+                    const SizedBox(width: 8),
+                    _AttachButton(
+                      icon: Icons.mic_none_outlined,
+                      label: 'Sprachmemo',
+                      onTap: () =>
+                          _toast(context, 'Sprachmemo aufnehmen (Demo)'),
+                    ),
+                    const SizedBox(width: 8),
+                    _AttachButton(
+                      icon: Icons.attach_file,
+                      label: 'Datei',
+                      onTap: () => _toast(context, 'Datei anhängen (Demo)'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: NahbarColors.border),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Row(
+                  children: [
+                    Text('Unterschrift', style: AppText.label),
+                    Spacer(),
+                    Text(
+                      'Kunde oder bevollmächtigte Person',
+                      style: TextStyle(fontSize: 10, color: NahbarColors.muted),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Container(
+                  height: 150,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFBFAF7),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: NahbarColors.border),
+                  ),
+                  child: Signature(
+                    controller: _signature,
+                    backgroundColor: Colors.transparent,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    TextButton.icon(
+                      onPressed: () => _signature.clear(),
+                      icon: const Icon(Icons.refresh, size: 14),
+                      label: const Text(
+                        'Löschen',
+                        style: TextStyle(fontSize: 11),
+                      ),
+                    ),
+                    const Spacer(),
+                    const Text(
+                      'Mit dem Finger unterschreiben',
+                      style: TextStyle(fontSize: 10, color: NahbarColors.muted),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          FilledButton.icon(
+            onPressed: visit.status == 'completed'
+                ? null
+                : () {
+                    appState.completeVisit(visit.id, notes: _notes.text);
+                    _toast(
+                      context,
+                      'Einsatz abgeschlossen und zur Synchronisation vorgemerkt.',
+                    );
+                    Navigator.pop(context);
+                  },
+            icon: const Icon(Icons.check_circle_outline, size: 19),
+            label: Text(
+              visit.status == 'completed'
+                  ? 'Bereits abgeschlossen'
+                  : 'Einsatz abschließen',
+            ),
+            style: FilledButton.styleFrom(
+              padding: const EdgeInsets.symmetric(vertical: 15),
+            ),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Beim Abschluss werden Zeitstempel und – falls verfügbar – der aktuelle Standort gespeichert. Es findet keine dauerhafte Standortverfolgung statt.',
+            style: TextStyle(
+              fontSize: 10,
+              color: NahbarColors.muted,
+              height: 1.4,
+            ),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 20),
+        ],
+      ),
+    );
+  }
+
+  String _formatDuration(Duration d) {
+    final h = d.inHours.toString().padLeft(2, '0');
+    final m = (d.inMinutes % 60).toString().padLeft(2, '0');
+    final s = (d.inSeconds % 60).toString().padLeft(2, '0');
+    return '$h:$m:$s';
+  }
+
+  void _toast(BuildContext context, String message) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+}
+
+class _AttachButton extends StatelessWidget {
+  const _AttachButton({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return OutlinedButton.icon(
+      onPressed: onTap,
+      icon: Icon(icon, size: 15),
+      label: Text(label),
+      style: OutlinedButton.styleFrom(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        textStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+      ),
+    );
+  }
+}
