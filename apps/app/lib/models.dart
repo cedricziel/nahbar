@@ -71,6 +71,15 @@ class Client {
       budgetCents == 0 ? 0 : usedCents / budgetCents * 100;
   int get remainingCents => budgetCents - usedCents;
   String get address => '$street, $zip $city';
+  int get age {
+    final now = DateTime.now();
+    var years = now.year - birthDate.year;
+    if (now.month < birthDate.month ||
+        (now.month == birthDate.month && now.day < birthDate.day)) {
+      years--;
+    }
+    return years;
+  }
 }
 
 class Employee {
@@ -244,6 +253,8 @@ class Invoice {
     required this.lines,
     this.issuedAt,
     this.paidAt,
+    this.dunningLevel = 0,
+    this.lastReminderAt,
   });
   final String id;
   String number;
@@ -255,8 +266,34 @@ class Invoice {
   final List<InvoiceLine> lines;
   DateTime? issuedAt;
   DateTime? paidAt;
+  int dunningLevel;
+  DateTime? lastReminderAt;
 
   int get totalCents => lines.fold(0, (sum, l) => sum + l.amountCents);
+
+  DateTime? get dueDate => issuedAt?.add(const Duration(days: 14));
+
+  int get daysOverdue {
+    final due = dueDate;
+    if (status != 'issued' || due == null) return 0;
+    final diff = DateTime.now().difference(due).inDays;
+    return diff > 0 ? diff : 0;
+  }
+
+  int get suggestedDunningLevel {
+    if (daysOverdue >= 30) return 3;
+    if (daysOverdue >= 15) return 2;
+    if (daysOverdue >= 1) return 1;
+    return 0;
+  }
+
+  int get dunningFeeCents => switch (dunningLevel) {
+    1 => 500,
+    2 => 1000,
+    3 => 1500,
+    _ => 0,
+  };
+
   String get statusLabel => switch (status) {
     'draft' => 'Entwurf',
     'issued' => 'Offen',

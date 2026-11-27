@@ -1,0 +1,914 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../app_state.dart';
+import '../models.dart';
+import '../theme.dart';
+import '../widgets.dart';
+
+class AssistantPage extends StatefulWidget {
+  const AssistantPage({super.key});
+
+  @override
+  State<AssistantPage> createState() => _AssistantPageState();
+}
+
+class _AssistantPageState extends State<AssistantPage> {
+  final _input = TextEditingController();
+  final _scroll = ScrollController();
+  late final List<ChatMessage> _messages;
+
+  @override
+  void initState() {
+    super.initState();
+    _messages = [
+      ChatMessage.assistant(
+        'Guten Morgen, ${appState.userName.split(' ').first}. Ich arbeite mit deinen Rechten und kann Kunden, Einsätze, Budgets, Urlaub, Rechnungen und Fahrtkosten prüfen. Was möchtest du wissen?',
+      ),
+      ChatMessage.user('Zeige mir die Budget-Warnungen.'),
+      _run('Zeige mir die Budget-Warnungen.'),
+      ChatMessage.user('Welche Einsätze sind heute geplant?'),
+      _run('Welche Einsätze sind heute geplant?'),
+    ];
+  }
+
+  @override
+  void dispose() {
+    _input.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _send([String? prompt]) {
+    final text = (prompt ?? _input.text).trim();
+    if (text.isEmpty) return;
+    setState(() {
+      _messages.add(ChatMessage.user(text));
+      _messages.add(_run(text));
+      _input.clear();
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scroll.hasClients) {
+        _scroll.animateTo(
+          _scroll.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOut,
+        );
+      }
+    });
+  }
+
+  ChatMessage _run(String text) {
+    final reply = AssistantEngine().handle(text);
+    return ChatMessage.assistant(reply.text, call: reply.call);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.all(24),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final wide = constraints.maxWidth > 1050;
+          final chat = Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: NahbarColors.border),
+            ),
+            child: Column(
+              children: [
+                _ChatHeader(),
+                const Divider(height: 1),
+                Expanded(
+                  child: ListView.builder(
+                    controller: _scroll,
+                    padding: const EdgeInsets.all(20),
+                    itemCount: _messages.length,
+                    itemBuilder: (context, i) =>
+                        _MessageBubble(message: _messages[i]),
+                  ),
+                ),
+                _Suggestions(onPick: _send),
+                _Composer(controller: _input, onSend: _send),
+              ],
+            ),
+          );
+          final aside = _AssistantAside();
+          if (!wide) {
+            return Column(
+              children: [
+                Expanded(child: chat),
+                const SizedBox(height: 16),
+                aside,
+              ],
+            );
+          }
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(flex: 3, child: chat),
+              const SizedBox(width: 16),
+              SizedBox(width: 340, child: aside),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _ChatHeader extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.all(18),
+      child: Row(
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [NahbarColors.tealDark, NahbarColors.teal],
+              ),
+              borderRadius: BorderRadius.circular(13),
+            ),
+            child: const Icon(
+              Icons.auto_awesome,
+              color: Colors.white,
+              size: 21,
+            ),
+          ),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Row(
+                  children: [
+                    Text(
+                      'Nahbar Assistent',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    SizedBox(width: 8),
+                    StatusChip('Rollenbewusst', NahbarColors.teal),
+                  ],
+                ),
+                Text(
+                  '${roleLabel(roleCode())} · ${allowedTools().length} von ${assistantTools.length} Tools freigegeben',
+                  style: AppText.small,
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            tooltip: 'Neue Unterhaltung',
+            onPressed: () {},
+            icon: const Icon(
+              Icons.refresh,
+              size: 18,
+              color: NahbarColors.muted,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MessageBubble extends StatelessWidget {
+  const _MessageBubble({required this.message});
+  final ChatMessage message;
+
+  @override
+  Widget build(BuildContext context) {
+    final isUser = message.isUser;
+    return Align(
+      alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 720),
+        margin: const EdgeInsets.only(bottom: 12),
+        child: Column(
+          crossAxisAlignment: isUser
+              ? CrossAxisAlignment.end
+              : CrossAxisAlignment.start,
+          children: [
+            if (!isUser)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 5),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.auto_awesome,
+                      size: 13,
+                      color: NahbarColors.teal,
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      'Assistent',
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                        color: NahbarColors.teal,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+              decoration: BoxDecoration(
+                color: isUser ? NahbarColors.teal : const Color(0xFFF4F2EC),
+                borderRadius: BorderRadius.only(
+                  topLeft: const Radius.circular(14),
+                  topRight: const Radius.circular(14),
+                  bottomLeft: Radius.circular(isUser ? 14 : 4),
+                  bottomRight: Radius.circular(isUser ? 4 : 14),
+                ),
+              ),
+              child: Text(
+                message.text,
+                style: TextStyle(
+                  fontSize: 13,
+                  height: 1.5,
+                  color: isUser ? Colors.white : NahbarColors.ink,
+                ),
+              ),
+            ),
+            if (message.call != null) ...[
+              const SizedBox(height: 7),
+              _ToolCallCard(call: message.call!),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ToolCallCard extends StatelessWidget {
+  const _ToolCallCard({required this.call});
+  final AssistantToolCall call;
+
+  @override
+  Widget build(BuildContext context) {
+    final ok = call.error == null;
+    final color = ok ? NahbarColors.teal : NahbarColors.rose;
+    return Container(
+      constraints: const BoxConstraints(maxWidth: 560),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color.withValues(alpha: 0.18)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 26,
+                height: 26,
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(7),
+                ),
+                child: Icon(
+                  ok ? Icons.bolt : Icons.block,
+                  size: 15,
+                  color: color,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                call.name,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: color,
+                ),
+              ),
+              const SizedBox(width: 8),
+              StatusChip(ok ? 'ausgeführt' : 'blockiert', color),
+            ],
+          ),
+          const SizedBox(height: 7),
+          Text(
+            ok ? call.summary : call.error!,
+            style: const TextStyle(
+              fontSize: 11.5,
+              color: NahbarColors.muted,
+              height: 1.4,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Suggestions extends StatelessWidget {
+  const _Suggestions({required this.onPick});
+  final ValueChanged<String> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+      decoration: const BoxDecoration(
+        border: Border(top: BorderSide(color: NahbarColors.border)),
+      ),
+      child: Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        children: [
+          for (final s in [
+            'Wie ist die Auslastung?',
+            'Zeige offene Rechnungen',
+            'Zeige Urlaubsanträge',
+            'Zeige Fahrtkosten',
+            'Was kannst du?',
+          ])
+            ActionChip(
+              label: Text(s),
+              onPressed: () => onPick(s),
+              labelStyle: const TextStyle(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w600,
+              ),
+              backgroundColor: Colors.white,
+              side: const BorderSide(color: NahbarColors.border),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Composer extends StatelessWidget {
+  const _Composer({required this.controller, required this.onSend});
+  final TextEditingController controller;
+  final VoidCallback onSend;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
+      child: Row(
+        children: [
+          Expanded(
+            child: TextField(
+              controller: controller,
+              onSubmitted: (_) => onSend(),
+              decoration: const InputDecoration(
+                hintText: 'Frage den Assistenten … z. B. „Genehmige den Urlaub von Sabine Vogt“',
+                prefixIcon: Icon(Icons.chat_bubble_outline, size: 17),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          IconButton.filled(
+            onPressed: onSend,
+            icon: const Icon(Icons.arrow_upward, size: 18),
+            style: IconButton.styleFrom(
+              backgroundColor: NahbarColors.teal,
+              foregroundColor: Colors.white,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AssistantAside extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final role = roleCode();
+    final allowed = allowedTools();
+    return SingleChildScrollView(
+      child: Column(
+        children: [
+          SectionCard(
+            title: 'Verfügbare Tools',
+            subtitle: '${allowed.length} für ${roleLabel(role)} freigegeben',
+            child: Column(
+              children: [
+                for (final t in assistantTools)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Row(
+                      children: [
+                        Icon(
+                          t.roles.contains(role)
+                              ? Icons.check_circle
+                              : Icons.lock_outline,
+                          size: 15,
+                          color: t.roles.contains(role)
+                              ? NahbarColors.green
+                              : NahbarColors.muted,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                t.name,
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              Text(
+                                t.description,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 10,
+                                  color: NahbarColors.muted,
+                                  height: 1.35,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          SectionCard(
+            title: 'MCP-Zugang',
+            subtitle: 'Für Claude, ChatGPT oder eigene Assistenten',
+            action: const StatusChip('Bearer', NahbarColors.violet),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Endpunkt', style: AppText.label),
+                const SizedBox(height: 5),
+                _CodeBox('https://mcsoft.58lab.org/mcp'),
+                const SizedBox(height: 10),
+                const Text('Authentifizierung', style: AppText.label),
+                const SizedBox(height: 5),
+                _CodeBox('Authorization: Bearer nk_…'),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: () => _showKeyDialog(context),
+                    icon: const Icon(Icons.key_outlined, size: 16),
+                    label: const Text('API-Schlüssel erzeugen'),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Der Schlüssel erbt die Rolle des Benutzers. Werkzeuge werden im MCP-Server nach denselben Rechten gefiltert.',
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    color: NahbarColors.muted,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: NahbarColors.tealSoft,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: NahbarColors.teal.withValues(alpha: 0.18),
+              ),
+            ),
+            child: const Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  Icons.verified_user_outlined,
+                  size: 18,
+                  color: NahbarColors.teal,
+                ),
+                SizedBox(width: 9),
+                Expanded(
+                  child: Text(
+                    'Jeder Tool-Aufruf wird mit Benutzer, Rolle und Argumenten im Audit-Trail protokolliert.',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: Color(0xFF0B4F49),
+                      height: 1.45,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showKeyDialog(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('MCP-Schlüssel erzeugen'),
+        content: SizedBox(
+          width: 480,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Der Schlüssel wird nur einmal angezeigt. Er erbt deine Rolle und kann jederzeit widerrufen werden.',
+                style: AppText.small,
+              ),
+              const SizedBox(height: 12),
+              _CodeBox('nk_demo_7f3a9c2e8b1d4f6a0c5e9b2d8a4f1c7e'),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      Clipboard.setData(
+                        const ClipboardData(
+                          text: 'nk_demo_7f3a9c2e8b1d4f6a0c5e9b2d8a4f1c7e',
+                        ),
+                      );
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Schlüssel kopiert.')),
+                      );
+                    },
+                    icon: const Icon(Icons.copy, size: 15),
+                    label: const Text('Kopieren'),
+                  ),
+                  const SizedBox(width: 8),
+                  const StatusChip('90 Tage', NahbarColors.amber),
+                ],
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Schließen'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CodeBox extends StatelessWidget {
+  const _CodeBox(this.value);
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFBFAF7),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: NahbarColors.border),
+      ),
+      child: SelectableText(
+        value,
+        style: const TextStyle(
+          fontFamily: 'monospace',
+          fontSize: 10.5,
+          color: NahbarColors.ink,
+        ),
+      ),
+    );
+  }
+}
+
+// --- Assistant engine (demo, mirrors the backend tool registry) ---
+
+class ChatMessage {
+  ChatMessage._(this.isUser, this.text, {this.call});
+  factory ChatMessage.user(String text) => ChatMessage._(true, text);
+  factory ChatMessage.assistant(String text, {AssistantToolCall? call}) =>
+      ChatMessage._(false, text, call: call);
+
+  final bool isUser;
+  final String text;
+  final AssistantToolCall? call;
+}
+
+class AssistantToolCall {
+  AssistantToolCall(this.name, this.summary, {this.error});
+  final String name;
+  final String summary;
+  final String? error;
+}
+
+class AssistantTool {
+  const AssistantTool(this.name, this.description, this.roles);
+  final String name;
+  final String description;
+  final List<String> roles;
+}
+
+const assistantTools = [
+  AssistantTool('dashboard_summary', 'Kennzahlen und Auslastung', [
+    'office',
+    'pdl',
+    'teamlead',
+  ]),
+  AssistantTool('list_clients', 'Kunden und Budgets', [
+    'office',
+    'pdl',
+    'teamlead',
+  ]),
+  AssistantTool('budget_warnings', 'Kunden ab 80 % Verbrauch', [
+    'office',
+    'pdl',
+    'teamlead',
+  ]),
+  AssistantTool('list_today_visits', 'Heutige Einsätze', [
+    'office',
+    'pdl',
+    'teamlead',
+    'field',
+  ]),
+  AssistantTool('list_pending_absences', 'Offene Urlaubsanträge', [
+    'office',
+    'pdl',
+    'teamlead',
+  ]),
+  AssistantTool('approve_absence', 'Urlaub genehmigen', [
+    'office',
+    'pdl',
+    'teamlead',
+  ]),
+  AssistantTool('list_open_invoices', 'Offene Rechnungen', ['office', 'pdl']),
+  AssistantTool('list_trips', 'Fahrtkosten', ['office', 'pdl', 'teamlead']),
+  AssistantTool('approve_travel_statement', 'Fahrtkosten freigeben', [
+    'office',
+    'pdl',
+    'teamlead',
+  ]),
+  AssistantTool('plan_visit', 'Einsatz planen', ['office', 'pdl', 'teamlead']),
+  AssistantTool('create_client', 'Kunde anlegen', ['office', 'pdl']),
+  AssistantTool('whoami', 'Eigene Rolle', [
+    'office',
+    'pdl',
+    'teamlead',
+    'field',
+    'client',
+  ]),
+];
+
+String roleCode() {
+  final r = appState.role.toLowerCase();
+  if (r.contains('pflegedienst')) return 'pdl';
+  if (r.contains('team')) return 'teamlead';
+  if (r.contains('betreuung')) return 'field';
+  if (r.contains('kunde')) return 'client';
+  return 'office';
+}
+
+String roleLabel(String code) => switch (code) {
+  'pdl' => 'Pflegedienstleitung',
+  'teamlead' => 'Teamleitung',
+  'field' => 'Feldkraft',
+  'client' => 'Kunde',
+  _ => 'Büro / Verwaltung',
+};
+
+List<AssistantTool> allowedTools() {
+  final role = roleCode();
+  return assistantTools.where((t) => t.roles.contains(role)).toList();
+}
+
+class AssistantReply {
+  AssistantReply(this.text, this.call);
+  final String text;
+  final AssistantToolCall? call;
+}
+
+class AssistantEngine {
+  AssistantReply handle(String message) {
+    final msg = message.toLowerCase();
+    final role = roleCode();
+    final call = _route(msg, message, role);
+    return AssistantReply(call.$1, call.$2);
+  }
+
+  (String, AssistantToolCall?) _route(
+    String msg,
+    String original,
+    String role,
+  ) {
+    if (msg.contains('hilfe') || msg.contains('was kannst du')) {
+      final names = allowedTools().map((t) => t.name).join(', ');
+      return (
+        'Ich arbeite mit deinen Rechten als ${roleLabel(role)}. Verfügbar sind: $names. Frag z. B. „Zeige die Budget-Warnungen“, „Welche Einsätze sind heute?“ oder „Genehmige den Urlaub von Sabine Vogt“.',
+        null,
+      );
+    }
+
+    if (msg.contains('budget')) {
+      if (!_allowed('budget_warnings', role))
+        return _blocked('budget_warnings');
+      final warnings =
+          appState.clients
+              .where((c) => c.status == 'active' && c.budgetPercent >= 80)
+              .toList()
+            ..sort((a, b) => b.budgetPercent.compareTo(a.budgetPercent));
+      if (warnings.isEmpty) {
+        return (
+          'Alle Budgets sind im grünen Bereich – keine Warnungen über 80 %.',
+          AssistantToolCall('budget_warnings', '0 Warnungen'),
+        );
+      }
+      final top = warnings
+          .take(4)
+          .map((c) => '${c.name} (${c.budgetPercent.toStringAsFixed(0)} %)')
+          .join(', ');
+      return (
+        '${warnings.length} Kunden liegen über 80 % Budget. Am höchsten: $top. Zusammen sind ${euro(warnings.fold<int>(0, (s, c) => s + c.usedCents))} von ${euro(warnings.fold<int>(0, (s, c) => s + c.budgetCents))} verbraucht.',
+        AssistantToolCall(
+          'budget_warnings',
+          '${warnings.length} Warnungen, höchster Wert ${warnings.first.budgetPercent.toStringAsFixed(0)} %',
+        ),
+      );
+    }
+
+    if (msg.contains('urlaub') &&
+        (msg.contains('genehm') || msg.contains('freig'))) {
+      if (!_allowed('approve_absence', role))
+        return _blocked('approve_absence');
+      var name = '';
+      for (final marker in ['von ', 'für ', 'fuer ']) {
+        final i = msg.indexOf(marker);
+        if (i >= 0) {
+          name = original.substring(i + marker.length).trim();
+          break;
+        }
+      }
+      final pending = appState.absences
+          .where((a) => a.status == 'requested')
+          .toList();
+      Absence? target;
+      for (final a in pending) {
+        if (name.isEmpty ||
+            a.employeeName.toLowerCase().contains(name.toLowerCase())) {
+          target = a;
+          break;
+        }
+      }
+      if (target == null) {
+        return (
+          'Ich habe keinen passenden offenen Urlaubsantrag gefunden.',
+          AssistantToolCall(
+            'approve_absence',
+            'kein Antrag',
+            error: 'Kein offener Antrag für „$name“',
+          ),
+        );
+      }
+      appState.approveAbsence(target.id);
+      return (
+        'Der Urlaub von ${target.employeeName} (${dateDe(target.start)} – ${dateDe(target.end)}, ${target.days.toStringAsFixed(0)} Tage) wurde genehmigt. Der Saldo wurde aktualisiert.',
+        AssistantToolCall(
+          'approve_absence',
+          '${target.employeeName} genehmigt',
+        ),
+      );
+    }
+
+    if (msg.contains('urlaub') || msg.contains('abwesen')) {
+      if (!_allowed('list_pending_absences', role))
+        return _blocked('list_pending_absences');
+      final pending = appState.absences
+          .where((a) => a.status == 'requested')
+          .toList();
+      if (pending.isEmpty)
+        return (
+          'Es liegen keine offenen Urlaubsanträge vor.',
+          AssistantToolCall('list_pending_absences', '0 Anträge'),
+        );
+      final text = pending
+          .map(
+            (a) => '${a.employeeName} (${dateDe(a.start)} – ${dateDe(a.end)})',
+          )
+          .join(', ');
+      return (
+        '${pending.length} offene Anträge: $text.',
+        AssistantToolCall('list_pending_absences', '${pending.length} Anträge'),
+      );
+    }
+
+    if (msg.contains('rechnung') || msg.contains('mahn')) {
+      if (!_allowed('list_open_invoices', role))
+        return _blocked('list_open_invoices');
+      final open = appState.invoices
+          .where((i) => i.status == 'issued')
+          .toList();
+      final overdue = open.where((i) => i.daysOverdue > 0).toList();
+      return (
+        '${open.length} Rechnungen sind offen, davon ${overdue.length} überfällig. Gesamt offen: ${euro(open.fold<int>(0, (s, i) => s + i.totalCents))}. Die älteste ist ${overdue.isEmpty ? 'nicht überfällig' : '${overdue.first.daysOverdue} Tage überfällig'}.',
+        AssistantToolCall(
+          'list_open_invoices',
+          '${open.length} offen, ${overdue.length} überfällig',
+        ),
+      );
+    }
+
+    if (msg.contains('fahrt') || msg.contains('kilometer')) {
+      if (!_allowed('list_trips', role)) return _blocked('list_trips');
+      final km = appState.trips.fold<double>(0, (s, t) => s + t.km);
+      final cents = appState.trips.fold<int>(0, (s, t) => s + t.amountCents);
+      return (
+        'Im laufenden Monat sind ${appState.trips.length} Fahrten mit ${km.toStringAsFixed(1).replaceAll('.', ',')} km erfasst. Erstattung: ${euro(cents)}.',
+        AssistantToolCall(
+          'list_trips',
+          '${appState.trips.length} Fahrten, ${km.toStringAsFixed(1)} km',
+        ),
+      );
+    }
+
+    if (msg.contains('kunde') || msg.contains('klient')) {
+      if (!_allowed('list_clients', role)) return _blocked('list_clients');
+      final active = appState.clients
+          .where((c) => c.status == 'active')
+          .toList();
+      return (
+        '${active.length} aktive Kunden. Beispiele: ${active.take(4).map((c) => '${c.name} (PG ${c.careLevel})').join(', ')}.',
+        AssistantToolCall('list_clients', '${active.length} aktive Kunden'),
+      );
+    }
+
+    if (msg.contains('termin') ||
+        msg.contains('heute') ||
+        msg.contains('einsatz')) {
+      if (!_allowed('list_today_visits', role))
+        return _blocked('list_today_visits');
+      final visits = appState.visits;
+      final running = visits.where((v) => v.status == 'in_progress').length;
+      return (
+        'Heute stehen ${visits.length} Einsätze an, $running davon läuft gerade. Nächster Termin: ${visits.first.start.hour}:${visits.first.start.minute.toString().padLeft(2, '0')} bei ${visits.first.clientName}.',
+        AssistantToolCall(
+          'list_today_visits',
+          '${visits.length} Einsätze, $running laufend',
+        ),
+      );
+    }
+
+    if (msg.contains('auslastung') ||
+        msg.contains('dashboard') ||
+        msg.contains('überblick') ||
+        msg.contains('ueberblick')) {
+      if (!_allowed('dashboard_summary', role))
+        return _blocked('dashboard_summary');
+      return (
+        'Aktuell: ${appState.clients.where((c) => c.status == 'active').length} aktive Kunden, ${appState.employees.length} Mitarbeitende, ${percent(appState.averageUtilization)} Auslastung, ${appState.openInvoices} offene Rechnungen über ${euro(appState.openInvoiceCents)} und ${appState.pendingAbsences} offene Urlaubsanträge.',
+        AssistantToolCall(
+          'dashboard_summary',
+          'Auslastung ${percent(appState.averageUtilization)}, ${appState.openInvoices} offene Rechnungen',
+        ),
+      );
+    }
+
+    if (!_allowed('whoami', role)) return _blocked('whoami');
+    return (
+      'Du bist ${appState.userName} (${roleLabel(role)}) im Mandanten ${appState.tenant}. Ich kann dir bei Kunden, Einsätzen, Budgets, Urlaub, Rechnungen und Fahrtkosten helfen.',
+      AssistantToolCall('whoami', '${appState.userName} · ${roleLabel(role)}'),
+    );
+  }
+
+  bool _allowed(String name, String role) {
+    final tool = assistantTools.firstWhere((t) => t.name == name);
+    return tool.roles.contains(role);
+  }
+
+  (String, AssistantToolCall?) _blocked(String name) {
+    return (
+      'Diese Aktion ist für deine Rolle nicht freigegeben. Der Assistent kann niemals mehr als du selbst.',
+      AssistantToolCall(
+        name,
+        'blockiert',
+        error:
+            'Tool „$name“ ist für ${roleLabel(roleCode())} nicht freigegeben.',
+      ),
+    );
+  }
+}

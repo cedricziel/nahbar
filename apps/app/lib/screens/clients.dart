@@ -432,7 +432,7 @@ class _ClientRow extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          '${client.city} · ${client.phone}',
+                          '${client.city} · geb. ${dateDe(client.birthDate)} · ${client.age} Jahre',
                           style: AppText.small,
                         ),
                       ],

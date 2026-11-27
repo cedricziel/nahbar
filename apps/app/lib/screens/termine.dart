@@ -1,0 +1,548 @@
+import 'package:flutter/material.dart';
+
+import '../app_state.dart';
+import '../models.dart';
+import '../theme.dart';
+import '../widgets.dart';
+
+class TerminePage extends StatefulWidget {
+  const TerminePage({super.key});
+
+  @override
+  State<TerminePage> createState() => _TerminePageState();
+}
+
+class _TerminePageState extends State<TerminePage> {
+  late int _weekday = DateTime.now().weekday;
+
+  DateTime get _monday {
+    final now = DateTime.now();
+    final d = DateTime(now.year, now.month, now.day);
+    return d.add(Duration(days: -(d.weekday - 1)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final days = List.generate(7, (i) => _monday.add(Duration(days: i)));
+    final todayVisits = appState.visits;
+    final selectedAssignments = appState.assignments
+        .where((a) => a.weekday == _weekday)
+        .toList();
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          PageHeader(
+            title: 'Termine',
+            subtitle:
+                '${dateDe(DateTime.now())} · Einsätze, Zeiten und offene Nachweise',
+            actions: [
+              OutlinedButton.icon(
+                onPressed: () {},
+                icon: const Icon(Icons.file_download_outlined, size: 16),
+                label: const Text('Export'),
+              ),
+              FilledButton.icon(
+                onPressed: () => _showNewAppointment(context),
+                icon: const Icon(Icons.add, size: 18),
+                label: const Text('Termin anlegen'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          Wrap(
+            spacing: 14,
+            runSpacing: 14,
+            children: [
+              SizedBox(
+                width: 250,
+                child: KpiCard(
+                  label: 'Heute',
+                  value: '${todayVisits.length}',
+                  icon: Icons.today_outlined,
+                  color: NahbarColors.teal,
+                  footnote:
+                      '${todayVisits.where((v) => v.status == 'completed').length} abgeschlossen',
+                ),
+              ),
+              SizedBox(
+                width: 250,
+                child: KpiCard(
+                  label: 'Diese Woche',
+                  value: '${appState.assignments.length}',
+                  icon: Icons.event_note_outlined,
+                  color: NahbarColors.blue,
+                  footnote:
+                      '${appState.assignments.where((a) => a.weekday <= 5).length} Werktagstermine',
+                ),
+              ),
+              SizedBox(
+                width: 250,
+                child: KpiCard(
+                  label: 'Läuft gerade',
+                  value:
+                      '${todayVisits.where((v) => v.status == 'in_progress').length}',
+                  icon: Icons.play_circle_outline,
+                  color: NahbarColors.amber,
+                  footnote: 'Check-in erfasst',
+                ),
+              ),
+              SizedBox(
+                width: 250,
+                child: KpiCard(
+                  label: 'Offene Nachweise',
+                  value:
+                      '${todayVisits.where((v) => v.status != 'completed').length}',
+                  icon: Icons.draw_outlined,
+                  color: NahbarColors.rose,
+                  footnote: 'Unterschrift ausstehend',
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          SectionCard(
+            title: 'Woche',
+            subtitle:
+                '${dateShort(days.first)} – ${dateShort(days.last)} ${days.last.year}',
+            action: const StatusChip('KW 48', NahbarColors.teal),
+            child: Row(
+              children: [
+                for (final d in days)
+                  Expanded(
+                    child: InkWell(
+                      onTap: () => setState(() => _weekday = d.weekday),
+                      borderRadius: BorderRadius.circular(12),
+                      child: Container(
+                        margin: const EdgeInsets.symmetric(horizontal: 3),
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        decoration: BoxDecoration(
+                          color: _weekday == d.weekday
+                              ? NahbarColors.teal
+                              : d.weekday == DateTime.now().weekday
+                              ? NahbarColors.tealSoft
+                              : const Color(0xFFFBFAF7),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Column(
+                          children: [
+                            Text(
+                              [
+                                'MO',
+                                'DI',
+                                'MI',
+                                'DO',
+                                'FR',
+                                'SA',
+                                'SO',
+                              ][d.weekday - 1],
+                              style: TextStyle(
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w700,
+                                color: _weekday == d.weekday
+                                    ? Colors.white70
+                                    : NahbarColors.muted,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              '${d.day}',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                                color: _weekday == d.weekday
+                                    ? Colors.white
+                                    : NahbarColors.ink,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              '${appState.assignments.where((a) => a.weekday == d.weekday).length} Termine',
+                              style: TextStyle(
+                                fontSize: 9.5,
+                                color: _weekday == d.weekday
+                                    ? Colors.white60
+                                    : NahbarColors.muted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final wide = constraints.maxWidth > 1000;
+              final dayCard = SectionCard(
+                title: _weekday == DateTime.now().weekday
+                    ? 'Heute, ${dateDe(DateTime.now())}'
+                    : '${weekdayDe(_monday.add(Duration(days: _weekday - 1)))}, ${dateDe(_monday.add(Duration(days: _weekday - 1)))}',
+                subtitle: _weekday == DateTime.now().weekday
+                    ? '${todayVisits.length} Einsätze · Check-in und Unterschrift'
+                    : '${selectedAssignments.length} wiederkehrende Termine',
+                action: TextButton(
+                  onPressed: () {},
+                  child: const Text('Dienstplan öffnen'),
+                ),
+                child: Column(
+                  children: [
+                    if (_weekday == DateTime.now().weekday)
+                      for (final v in todayVisits) _AppointmentRow(visit: v)
+                    else
+                      for (final a in selectedAssignments)
+                        _AssignmentRow(assignment: a),
+                    if ((_weekday == DateTime.now().weekday
+                            ? todayVisits
+                            : selectedAssignments)
+                        .isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.all(24),
+                        child: Text(
+                          'Keine Termine an diesem Tag.',
+                          style: AppText.small,
+                        ),
+                      ),
+                  ],
+                ),
+              );
+              final next = SectionCard(
+                title: 'Nächste Termine',
+                subtitle: 'Aus dem veröffentlichten Plan',
+                child: Column(
+                  children: [
+                    for (var i = 0; i < 5; i++)
+                      _NextRow(
+                        assignment: appState
+                            .assignments[i % appState.assignments.length],
+                        date: _monday.add(
+                          Duration(
+                            days:
+                                appState
+                                    .assignments[i %
+                                        appState.assignments.length]
+                                    .weekday -
+                                1,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              );
+              if (!wide)
+                return Column(
+                  children: [dayCard, const SizedBox(height: 16), next],
+                );
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(flex: 3, child: dayCard),
+                  const SizedBox(width: 16),
+                  Expanded(flex: 2, child: next),
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showNewAppointment(BuildContext context) {
+    var client = appState.clients.first;
+    var employee = appState.employees.first;
+    var time = '09:00';
+    showDialog(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Termin anlegen'),
+          content: SizedBox(
+            width: 460,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DropdownButtonFormField<Client>(
+                  value: client,
+                  decoration: const InputDecoration(labelText: 'Kunde'),
+                  items: [
+                    for (final c in appState.clients.where(
+                      (c) => c.status == 'active',
+                    ))
+                      DropdownMenuItem(value: c, child: Text(c.name)),
+                  ],
+                  onChanged: (v) => setDialogState(() => client = v ?? client),
+                ),
+                const SizedBox(height: 10),
+                DropdownButtonFormField<Employee>(
+                  value: employee,
+                  decoration: const InputDecoration(labelText: 'Mitarbeiter'),
+                  items: [
+                    for (final e in appState.employees)
+                      DropdownMenuItem(value: e, child: Text(e.name)),
+                  ],
+                  onChanged: (v) =>
+                      setDialogState(() => employee = v ?? employee),
+                ),
+                const SizedBox(height: 10),
+                TextFormField(
+                  initialValue: time,
+                  decoration: const InputDecoration(labelText: 'Uhrzeit'),
+                  onChanged: (v) => time = v,
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'Konfliktprüfung: keine Überschneidung, Qualifikation vorhanden, Budget im Rahmen.',
+                  style: TextStyle(fontSize: 11, color: NahbarColors.green),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Abbrechen'),
+            ),
+            FilledButton(
+              onPressed: () {
+                appState.addAssignment(
+                  Assignment(
+                    id: 'a${appState.assignments.length + 1}',
+                    clientName: client.name,
+                    employeeId: employee.id,
+                    weekday: _weekday,
+                    start: time,
+                    end: '11:00',
+                    serviceName: 'Einzelbetreuung',
+                    color: 0xFF0F766E,
+                  ),
+                );
+                Navigator.pop(dialogContext);
+                setState(() {});
+              },
+              child: const Text('Termin speichern'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AppointmentRow extends StatelessWidget {
+  const _AppointmentRow({required this.visit});
+  final Visit visit;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = switch (visit.status) {
+      'completed' => NahbarColors.green,
+      'in_progress' => NahbarColors.amber,
+      _ => NahbarColors.blue,
+    };
+    final label = switch (visit.status) {
+      'completed' => 'Abgeschlossen',
+      'in_progress' => 'Läuft',
+      _ => 'Geplant',
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: NahbarColors.border)),
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 92,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${visit.start.hour.toString().padLeft(2, '0')}:${visit.start.minute.toString().padLeft(2, '0')} – ${visit.end.hour.toString().padLeft(2, '0')}:${visit.end.minute.toString().padLeft(2, '0')}',
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                Text(
+                  hours(visit.end.difference(visit.start).inMinutes / 60),
+                  style: const TextStyle(
+                    fontSize: 10,
+                    color: NahbarColors.muted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Avatar(
+            initials: initials(
+              visit.clientName.split(' ').first,
+              visit.clientName.split(' ').last,
+            ),
+            size: 32,
+          ),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  visit.clientName,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                Text(
+                  '${visit.serviceName} · ${visit.employeeName} · ${visit.address}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.small,
+                ),
+              ],
+            ),
+          ),
+          StatusChip(label, color),
+          const SizedBox(width: 8),
+          IconButton(
+            onPressed: () {},
+            icon: const Icon(
+              Icons.chevron_right,
+              size: 18,
+              color: NahbarColors.muted,
+            ),
+            visualDensity: VisualDensity.compact,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AssignmentRow extends StatelessWidget {
+  const _AssignmentRow({required this.assignment});
+  final Assignment assignment;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: NahbarColors.border)),
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 92,
+            child: Text(
+              '${assignment.start} – ${assignment.end}',
+              style: const TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          Container(
+            width: 3,
+            height: 32,
+            decoration: BoxDecoration(
+              color: Color(assignment.color),
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  assignment.clientName,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                Text(assignment.serviceName, style: AppText.small),
+              ],
+            ),
+          ),
+          StatusChip('Geplant', NahbarColors.blue),
+        ],
+      ),
+    );
+  }
+}
+
+class _NextRow extends StatelessWidget {
+  const _NextRow({required this.assignment, required this.date});
+  final Assignment assignment;
+  final DateTime date;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 7),
+      child: Row(
+        children: [
+          Container(
+            width: 42,
+            height: 42,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: NahbarColors.tealSoft,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  ['MO', 'DI', 'MI', 'DO', 'FR'][assignment.weekday - 1],
+                  style: const TextStyle(
+                    fontSize: 8.5,
+                    fontWeight: FontWeight.w700,
+                    color: NahbarColors.teal,
+                  ),
+                ),
+                Text(
+                  '${date.day}',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: NahbarColors.teal,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  assignment.clientName,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                Text(
+                  '${assignment.start} · ${assignment.serviceName}',
+                  style: const TextStyle(
+                    fontSize: 10.5,
+                    color: NahbarColors.muted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

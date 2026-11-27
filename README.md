@@ -18,10 +18,34 @@ Mandantenfähige Software für **niedrigschwellige Betreuungsdienste** nach § 4
 - **Fahrtkosten** – 0,30 €/km, Geotagging nur bei Check-in/Check-out, Routing, Freigabe und Lohnexport.
 - **Feld-App** – Tagesplan, Check-in/Out, Unterschrift, Fotos, Sprachmemo, Offline-Warteschlange.
 - **Dashboard** – Kennzahlen, Budgetwarnungen, Tagesübersicht und Drilldowns.
+- **Termine** – Tages- und Wochenansicht, offene Nachweise, direkter Sprung in den Dienstplan.
+- **Budgetsteuerung** – Verbrauch, Restbudget, Warnschwellen und Freigaben je Kunde.
+- **Mahnwesen** – überfällige Rechnungen, Mahnstufen, Gebühren und Mahnverlauf.
+- **Assistent** – rollenbewusster Chat mit Tool-Karten und MCP-Zugang für eigene Assistenten.
 
 | Kunden                              | Dienstplan                               | Feld-App                            |
 | ----------------------------------- | ---------------------------------------- | ----------------------------------- |
 | ![Kunden](docs/screens/clients.png) | ![Dienstplan](docs/screens/schedule.png) | ![Feld-App](docs/screens/field.png) |
+
+## Assistent & MCP
+
+Der eingebaute Assistent und der MCP-Server nutzen dieselbe Tool-Registry und dieselben Rollenprüfungen. Eine Feldkraft sieht im MCP nur `whoami` und `list_today_visits`; ein Büro-Benutzer sieht alle freigegebenen Tools. Jeder Aufruf landet im Audit-Trail.
+
+```bash
+# API-Schlüssel erzeugen (Büro/PDL)
+curl -X POST https://mcsoft.58lab.org/api/v1/api-keys \
+  -H "Authorization: Bearer <JWT>" -H "Content-Type: application/json" \
+  -d '{"name":"Claude Desktop","expiresInDays":90}'
+
+# MCP initialisieren
+curl -X POST https://mcsoft.58lab.org/mcp \
+  -H "Authorization: Bearer nk_…" -H "Content-Type: application/json" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}'
+```
+
+Der MCP-Endpunkt unterstützt `initialize`, `tools/list`, `tools/call` und `ping`.
+
+![Assistent](docs/screens/assistant.png)
 
 ## Architektur
 
@@ -99,7 +123,9 @@ Ziel-URL: `https://mcsoft.58lab.org` (Pangolin → Hive:8088). Details in [deplo
 
 ## Bekannte Lücken
 
-- UI-Anbindung an die API (aktuell Demo-Daten in der Oberfläche).
+- UI-Anbindung an die API (aktuell Demo-Daten in der Oberfläche); der Assistent nutzt im UI eine lokale Demo-Engine, die Backend-API ist bereits implementiert.
+- Rate-Limiting und Gerätebindung für MCP-Schlüssel.
+- Optionaler LLM-Modus für den eingebauten Assistenten.
 - Offline-Sync mit Idempotenzschlüsseln und Konfliktliste.
 - 90-Tage-Löschjob für Rohstandortdaten.
 - DTA-/Kassen-Schnittstellen, Lohn- und Finanzbuchhaltung, rechtlich qualifizierte Signatur.

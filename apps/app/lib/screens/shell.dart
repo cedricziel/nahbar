@@ -4,14 +4,18 @@ import '../app_state.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'assistant.dart';
+import 'budgets.dart';
 import 'clients.dart';
 import 'dashboard.dart';
+import 'dunning.dart';
 import 'employees.dart';
 import 'field.dart';
 import 'invoices.dart';
 import 'login.dart';
 import 'schedule.dart';
 import 'settings.dart';
+import 'termine.dart';
 import 'travel.dart';
 import 'utilization.dart';
 import 'vacation.dart';
@@ -26,30 +30,38 @@ class AdminShell extends StatefulWidget {
 }
 
 class _AdminShellState extends State<AdminShell> {
-  late int _index = widget.initialIndex.clamp(0, 8);
+  late int _index = widget.initialIndex.clamp(0, 12);
 
   static const _titles = [
     ('Übersicht', 'Alles im Blick – heute und diesen Monat'),
-    ('Kunden', 'Stammdaten, Budgets und Kostenträger'),
+    ('Termine', 'Einsätze, Zeiten und offene Nachweise'),
+    ('Kunden', 'Stammdaten, Geburtsdaten, Budgets und Kostenträger'),
+    ('Budgetsteuerung', 'Entlastungsbetrag, Verbrauch und Freigaben'),
     ('Mitarbeitende', 'Verträge, Qualifikationen und Urlaub'),
     ('Dienstplan', 'Woche planen, Konflikte erkennen, Vertretung sichern'),
     ('Auslastung', 'Soll, Plan und Ist je Mitarbeiter'),
     ('Urlaub & Abwesenheit', 'Anträge, Salden und Kalender'),
     ('Rechnungen', 'Abrechnung je Kostenträger'),
+    ('Mahnwesen', 'Überfällige Rechnungen und Mahnstufen'),
     ('Fahrtkosten', 'Kilometer, Freigaben und Lohnexport'),
     ('Einstellungen', 'Leistungen, Preise und Mandant'),
+    ('Assistent', 'Rollenbewusster Zugriff auf deine Tools'),
   ];
 
   final _pages = const [
     DashboardPage(),
+    TerminePage(),
     ClientsPage(),
+    BudgetsPage(),
     EmployeesPage(),
     SchedulePage(),
     UtilizationPage(),
     VacationPage(),
     InvoicesPage(),
+    DunningPage(),
     TravelPage(),
     SettingsPage(),
+    AssistantPage(),
   ];
 
   void _openField() {
@@ -160,62 +172,94 @@ class _Sidebar extends StatelessWidget {
                   onTap: () => onSelect(0),
                 ),
                 _NavItem(
-                  icon: Icons.people_outline,
-                  label: 'Kunden',
+                  icon: Icons.event_note_outlined,
+                  label: 'Termine',
                   selected: index == 1,
                   compact: compact,
                   onTap: () => onSelect(1),
                 ),
                 _NavItem(
-                  icon: Icons.badge_outlined,
-                  label: 'Mitarbeitende',
+                  icon: Icons.people_outline,
+                  label: 'Kunden',
                   selected: index == 2,
                   compact: compact,
                   onTap: () => onSelect(2),
                 ),
                 _NavItem(
-                  icon: Icons.calendar_month_outlined,
-                  label: 'Dienstplan',
+                  icon: Icons.account_balance_wallet_outlined,
+                  label: 'Budgetsteuerung',
                   selected: index == 3,
                   compact: compact,
                   onTap: () => onSelect(3),
                 ),
                 _NavItem(
-                  icon: Icons.insights_outlined,
-                  label: 'Auslastung',
+                  icon: Icons.badge_outlined,
+                  label: 'Mitarbeitende',
                   selected: index == 4,
                   compact: compact,
                   onTap: () => onSelect(4),
                 ),
                 _NavItem(
-                  icon: Icons.beach_access_outlined,
-                  label: 'Urlaub',
+                  icon: Icons.calendar_month_outlined,
+                  label: 'Dienstplan',
                   selected: index == 5,
                   compact: compact,
-                  badge: appState.pendingAbsences,
                   onTap: () => onSelect(5),
+                ),
+                _NavItem(
+                  icon: Icons.insights_outlined,
+                  label: 'Auslastung',
+                  selected: index == 6,
+                  compact: compact,
+                  onTap: () => onSelect(6),
+                ),
+                _NavItem(
+                  icon: Icons.beach_access_outlined,
+                  label: 'Urlaub',
+                  selected: index == 7,
+                  compact: compact,
+                  badge: appState.pendingAbsences,
+                  onTap: () => onSelect(7),
                 ),
                 _NavItem(
                   icon: Icons.receipt_long_outlined,
                   label: 'Rechnungen',
-                  selected: index == 6,
+                  selected: index == 8,
                   compact: compact,
                   badge: appState.openInvoices,
-                  onTap: () => onSelect(6),
+                  onTap: () => onSelect(8),
+                ),
+                _NavItem(
+                  icon: Icons.gavel_outlined,
+                  label: 'Mahnwesen',
+                  selected: index == 9,
+                  compact: compact,
+                  badge: appState.invoices
+                      .where((i) => i.daysOverdue > 0)
+                      .length,
+                  onTap: () => onSelect(9),
                 ),
                 _NavItem(
                   icon: Icons.route_outlined,
                   label: 'Fahrtkosten',
-                  selected: index == 7,
+                  selected: index == 10,
                   compact: compact,
-                  onTap: () => onSelect(7),
+                  onTap: () => onSelect(10),
                 ),
                 _NavItem(
                   icon: Icons.tune_outlined,
                   label: 'Einstellungen',
-                  selected: index == 8,
+                  selected: index == 11,
                   compact: compact,
-                  onTap: () => onSelect(8),
+                  onTap: () => onSelect(11),
+                ),
+                _NavItem(
+                  icon: Icons.auto_awesome_outlined,
+                  label: 'Assistent',
+                  selected: index == 12,
+                  compact: compact,
+                  highlight: true,
+                  onTap: () => onSelect(12),
                 ),
               ],
             ),

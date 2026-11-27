@@ -1,0 +1,95 @@
+# Spec Delta
+
+## Purpose
+
+Ein MCP-Endpunkt, über den eigene Assistenten der Nutzer Workflows auslösen können – mit denselben Rollen- und Mandantenrechten wie der jeweilige Benutzer.
+
+## ADDED Requirements
+
+### Requirement: MCP-Endpunkt
+
+Das System SHALL unter `POST /mcp` einen MCP-Server gemäß JSON-RPC 2.0 bereitstellen, der mindestens `initialize`, `tools/list`, `tools/call` und `ping` unterstützt. Antworten MUST als JSON mit `application/json` erfolgen.
+
+#### Scenario: Initialisierung
+
+- **WHEN** ein MCP-Client `initialize` mit gültigem Bearer-Token aufruft
+- **THEN** erhält er Protokollversion, Serverinfo und die Capability `tools`
+
+#### Scenario: Unbekannte Methode
+
+- **WHEN** ein Client eine nicht unterstützte Methode aufruft
+- **THEN** antwortet der Server mit JSON-RPC-Fehler `-32601`
+
+### Requirement: Authentifizierung
+
+Der MCP-Server SHALL Bearer-Token von Benutzern (JWT) und persönliche API-Schlüssel (`nk_…`) akzeptieren. Ein API-Schlüssel MUST Mandant, Benutzer und Rolle erben und bei Ablauf oder Widerruf abgelehnt werden.
+
+#### Scenario: Gültiger API-Schlüssel
+
+- **WHEN** ein Client einen gültigen, nicht abgelaufenen Schlüssel sendet
+- **THEN** werden die Tool-Aufrufe im Mandanten und mit der Rolle des Schlüsselinhabers ausgeführt
+
+#### Scenario: Abgelaufener Schlüssel
+
+- **WHEN** ein Client einen abgelaufenen Schlüssel sendet
+- **THEN** antwortet der Server mit `401 Unauthorized`
+
+### Requirement: Rollenabhängige Tool-Liste
+
+Der MCP-Server SHALL in `tools/list` ausschließlich die Tools zurückgeben, die die Rolle des authentifizierten Benutzers ausführen darf. Jedes Tool MUST Name, Beschreibung und JSON-Schema enthalten.
+
+#### Scenario: Feldkraft listet Tools
+
+- **WHEN** eine Feldkraft `tools/list` aufruft
+- **THEN** enthält die Antwort ausschließlich `whoami` und `list_today_visits`
+
+#### Scenario: Büro listet Tools
+
+- **WHEN** ein Benutzer der Rolle `office` `tools/list` aufruft
+- **THEN** enthält die Antwort alle für Büro freigegebenen Tools
+
+### Requirement: Erneute Rechteprüfung bei Ausführung
+
+Der MCP-Server SHALL bei `tools/call` die Rolle erneut prüfen und nicht freigegebene Aufrufe ablehnen, auch wenn das Tool zuvor gelistet wurde. Der Fehler MUST als Tool-Ergebnis mit `isError: true` zurückkommen.
+
+#### Scenario: Verbotener Aufruf
+
+- **WHEN** eine Feldkraft `budget_warnings` aufruft
+- **THEN** antwortet der Server mit `isError: true` und dem Hinweis, dass das Tool für die Rolle nicht verfügbar ist
+
+### Requirement: API-Schlüsselverwaltung
+
+Das System SHALL API-Schlüssel für einen Benutzer erzeugen, auflisten und widerrufen können. Der Klartextschlüssel MUST nur einmal bei der Erzeugung angezeigt und ausschließlich als Hash gespeichert werden. Erstellung und Widerruf MUST der Rolle `office` oder `pdl` vorbehalten sein.
+
+#### Scenario: Schlüssel erzeugen
+
+- **WHEN** ein Büro-Benutzer einen Schlüssel mit Namen und Laufzeit erzeugt
+- **THEN** erhält er einmalig den Klartextschlüssel und der Server speichert nur dessen Hash
+
+#### Scenario: Schlüssel widerrufen
+
+- **WHEN** ein Büro-Benutzer einen Schlüssel widerruft
+- **THEN** werden weitere Aufrufe mit diesem Schlüssel mit `401` abgelehnt
+
+### Requirement: Audit und Missbrauchsschutz
+
+Das System SHALL jeden MCP-Aufruf mit Schlüssel-ID, Benutzer, Rolle, Tool und Ergebnis protokollieren. Fehlgeschlagene Authentifizierungen MUST ohne Preisgabe von Schlüssel- oder Benutzerdaten beantwortet werden.
+
+#### Scenario: Aufruf protokollieren
+
+- **WHEN** ein externer Assistent `list_clients` aufruft
+- **THEN** enthält der Audit-Trail den Schlüssel, den Benutzer und das Ergebnis
+
+#### Scenario: Ungültiger Schlüssel
+
+- **WHEN** ein Client einen unbekannten Schlüssel sendet
+- **THEN** antwortet der Server mit `401` und ohne Hinweis, ob der Schlüssel existiert
+
+### Requirement: Workflow-Auslösung
+
+Der MCP-Server SHALL Schreib-Workflows wie Urlaubsgenehmigung, Einsatzplanung, Kundenanlage und Fahrtkostenfreigabe als Tools bereitstellen. Jedes Schreib-Tool MUST dieselben Validierungen und Audit-Regeln wie die entsprechende API-Aktion verwenden.
+
+#### Scenario: Urlaub über MCP genehmigen
+
+- **WHEN** ein berechtigter Assistent `approve_absence` mit einem offenen Antrag aufruft
+- **THEN** wird der Antrag genehmigt, der Saldo aktualisiert und der Aufruf protokolliert

@@ -582,9 +582,16 @@ List<Invoice> demoInvoices(List<Client> clients) {
     'paid',
     'cancelled',
   ];
+  final issuedDaysAgo = [38, 52, 22, 0, 47, 61, 30, 0];
   return List.generate(8, (i) {
     final c = clients[i % clients.length];
     final status = statuses[i];
+    final issued = status == 'draft'
+        ? null
+        : now.subtract(Duration(days: issuedDaysAgo[i]));
+    final overdue = issued == null
+        ? 0
+        : now.difference(issued.add(const Duration(days: 14))).inDays;
     return Invoice(
       id: 'inv$i',
       number: status == 'draft'
@@ -596,8 +603,18 @@ List<Invoice> demoInvoices(List<Client> clients) {
       periodEnd: last,
       status: status,
       lines: _linesFor(c),
-      issuedAt: status == 'draft' ? null : DateTime(now.year, now.month, 1),
-      paidAt: status == 'paid' ? DateTime(now.year, now.month, 12) : null,
+      issuedAt: issued,
+      paidAt: status == 'paid' ? issued : null,
+      dunningLevel: status == 'issued' && overdue >= 30
+          ? 3
+          : status == 'issued' && overdue >= 15
+          ? 2
+          : status == 'issued' && overdue > 0
+          ? 1
+          : 0,
+      lastReminderAt: status == 'issued' && overdue >= 15
+          ? now.subtract(const Duration(days: 6))
+          : null,
     );
   });
 }

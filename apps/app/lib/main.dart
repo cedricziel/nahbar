@@ -3,7 +3,9 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
 import 'app_state.dart';
+import 'screens/clients.dart';
 import 'screens/field.dart';
+import 'screens/invoices.dart';
 import 'screens/login.dart';
 import 'screens/shell.dart';
 import 'theme.dart';
@@ -42,6 +44,9 @@ class NahbarApp extends StatelessWidget {
       appState.role = 'Betreuungskraft';
       return const FieldShell();
     }
+    if (demo == 'client') return const ClientDetailPage(clientId: 'c1');
+    if (demo == 'invoice') return const InvoiceDetailPage(invoiceId: 'inv0');
+    if (demo == 'visit') return const VisitDetailPage(visitId: 'v3');
     return AdminShell(initialIndex: int.tryParse(demo) ?? 0);
   }
 }

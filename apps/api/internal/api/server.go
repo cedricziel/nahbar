@@ -68,6 +68,7 @@ func (s *Server) Handler() http.Handler {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
 	r.Get("/readyz", s.readyz)
+	r.With(s.authenticateAny, s.tenantTx).Post("/mcp", s.mcp)
 
 	r.Route("/api/v1", func(r chi.Router) {
 		r.Post("/auth/login", s.login)
@@ -77,6 +78,11 @@ func (s *Server) Handler() http.Handler {
 			r.Use(s.tenantTx)
 
 			r.Get("/me", s.me)
+			r.Post("/assistant/chat", s.assistantChat)
+
+			r.Get("/api-keys", s.listAPIKeys)
+			r.With(s.requireRoles("office", "pdl")).Post("/api-keys", s.createAPIKey)
+			r.With(s.requireRoles("office", "pdl")).Delete("/api-keys/{id}", s.deleteAPIKey)
 
 			r.Get("/dashboard", s.dashboard)
 
