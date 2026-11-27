@@ -1,36 +1,39 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../app_state.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
-import 'assistant.dart';
-import 'budgets.dart';
-import 'clients.dart';
-import 'dashboard.dart';
-import 'dunning.dart';
-import 'employees.dart';
-import 'field.dart';
-import 'invoices.dart';
-import 'login.dart';
-import 'schedule.dart';
-import 'settings.dart';
-import 'termine.dart';
-import 'travel.dart';
-import 'utilization.dart';
-import 'vacation.dart';
 
-class AdminShell extends StatefulWidget {
-  const AdminShell({super.key, this.initialIndex = 0});
+class AdminShell extends StatelessWidget {
+  const AdminShell({super.key, required this.location, required this.child});
 
-  final int initialIndex;
+  final String location;
+  final Widget child;
 
-  @override
-  State<AdminShell> createState() => _AdminShellState();
-}
+  static const _paths = [
+    '/dashboard',
+    '/termine',
+    '/clients',
+    '/budgets',
+    '/employees',
+    '/schedule',
+    '/utilization',
+    '/vacation',
+    '/invoices',
+    '/dunning',
+    '/travel',
+    '/settings',
+    '/assistant',
+  ];
 
-class _AdminShellState extends State<AdminShell> {
-  late int _index = widget.initialIndex.clamp(0, 12);
+  int get _index {
+    final i = _paths.indexWhere(
+      (p) => location == p || location.startsWith('$p/'),
+    );
+    return i < 0 ? 0 : i;
+  }
 
   static const _titles = [
     ('Übersicht', 'Alles im Blick – heute und diesen Monat'),
@@ -48,33 +51,11 @@ class _AdminShellState extends State<AdminShell> {
     ('Assistent', 'Rollenbewusster Zugriff auf deine Tools'),
   ];
 
-  final _pages = const [
-    DashboardPage(),
-    TerminePage(),
-    ClientsPage(),
-    BudgetsPage(),
-    EmployeesPage(),
-    SchedulePage(),
-    UtilizationPage(),
-    VacationPage(),
-    InvoicesPage(),
-    DunningPage(),
-    TravelPage(),
-    SettingsPage(),
-    AssistantPage(),
-  ];
+  void _openField(BuildContext context) => context.push('/field');
 
-  void _openField() {
-    Navigator.of(context)
-        .push(MaterialPageRoute(builder: (_) => const FieldShell()));
-  }
-
-  void _logout() {
+  void _logout(BuildContext context) {
     appState.openDemo();
-    Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute(builder: (_) => const LoginPage()),
-      (_) => false,
-    );
+    context.go('/login');
   }
 
   @override
@@ -92,9 +73,9 @@ class _AdminShellState extends State<AdminShell> {
                   _Sidebar(
                     compact: compact,
                     index: _index,
-                    onSelect: (i) => setState(() => _index = i),
-                    onField: _openField,
-                    onLogout: _logout,
+                    onSelect: (i) => context.go(_paths[i]),
+                    onField: () => _openField(context),
+                    onLogout: () => _logout(context),
                   ),
                   Expanded(
                     child: Column(
@@ -104,9 +85,7 @@ class _AdminShellState extends State<AdminShell> {
                           subtitle: _titles[_index].$2,
                           compact: compact,
                         ),
-                        Expanded(
-                          child: IndexedStack(index: _index, children: _pages),
-                        ),
+                        Expanded(child: child),
                       ],
                     ),
                   ),

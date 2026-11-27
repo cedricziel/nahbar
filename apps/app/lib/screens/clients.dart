@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../app_state.dart';
 import '../models.dart';
@@ -507,11 +508,7 @@ class _ClientRow extends StatelessWidget {
         ? NahbarColors.amber
         : NahbarColors.teal;
     return InkWell(
-      onTap: () => Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => ClientDetailPage(clientId: client.id),
-        ),
-      ),
+      onTap: () => context.push('/clients/${client.id}'),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
         decoration: const BoxDecoration(
@@ -653,7 +650,8 @@ class ClientDetailPage extends StatelessWidget {
             child: Row(
               children: [
                 IconButton(
-                  onPressed: () => Navigator.pop(context),
+                  onPressed: () =>
+                      context.canPop() ? context.pop() : context.go('/clients'),
                   icon: const Icon(Icons.arrow_back),
                 ),
                 const SizedBox(width: 4),

@@ -2,16 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
-import 'app_state.dart';
-import 'screens/clients.dart';
-import 'screens/field.dart';
-import 'screens/invoices.dart';
-import 'screens/login.dart';
-import 'screens/shell.dart';
+import 'router.dart';
 import 'theme.dart';
+import 'url_strategy_stub.dart'
+    if (dart.library.js_interop) 'url_strategy_web.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  configureUrlStrategy();
   await initializeDateFormatting('de_DE', null);
   runApp(const NahbarApp());
 }
@@ -21,7 +19,7 @@ class NahbarApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+    return MaterialApp.router(
       title: 'Nahbar',
       debugShowCheckedModeBanner: false,
       theme: buildNahbarTheme(),
@@ -32,21 +30,7 @@ class NahbarApp extends StatelessWidget {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      home: _home(),
+      routerConfig: appRouter,
     );
-  }
-
-  Widget _home() {
-    final demo = Uri.base.queryParameters['demo'];
-    if (demo == null || demo.isEmpty) return const LoginPage();
-    if (demo == 'field') {
-      appState.userName = 'Sabine Vogt';
-      appState.role = 'Betreuungskraft';
-      return const FieldShell();
-    }
-    if (demo == 'client') return const ClientDetailPage(clientId: 'c1');
-    if (demo == 'invoice') return const InvoiceDetailPage(invoiceId: 'inv0');
-    if (demo == 'visit') return const VisitDetailPage(visitId: 'v3');
-    return AdminShell(initialIndex: int.tryParse(demo) ?? 0);
   }
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../app_state.dart';
 import '../models.dart';
@@ -176,11 +177,7 @@ class _EmployeeCard extends StatelessWidget {
         ? NahbarColors.rose
         : NahbarColors.teal;
     return InkWell(
-      onTap: () => Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => EmployeeDetailPage(employeeId: employee.id),
-        ),
-      ),
+      onTap: () => context.push('/employees/${employee.id}'),
       borderRadius: BorderRadius.circular(18),
       child: Container(
         padding: const EdgeInsets.all(18),
@@ -340,7 +337,9 @@ class EmployeeDetailPage extends StatelessWidget {
             child: Row(
               children: [
                 IconButton(
-                  onPressed: () => Navigator.pop(context),
+                  onPressed: () => context.canPop()
+                      ? context.pop()
+                      : context.go('/employees'),
                   icon: const Icon(Icons.arrow_back),
                 ),
                 Avatar(initials: initials(e.firstName, e.lastName)),

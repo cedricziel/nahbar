@@ -1,0 +1,104 @@
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import 'app_state.dart';
+import 'screens/assistant.dart';
+import 'screens/budgets.dart';
+import 'screens/clients.dart';
+import 'screens/dashboard.dart';
+import 'screens/dunning.dart';
+import 'screens/employees.dart';
+import 'screens/field.dart';
+import 'screens/invoices.dart';
+import 'screens/login.dart';
+import 'screens/schedule.dart';
+import 'screens/settings.dart';
+import 'screens/shell.dart';
+import 'screens/termine.dart';
+import 'screens/travel.dart';
+import 'screens/utilization.dart';
+import 'screens/vacation.dart';
+
+const adminPaths = [
+  '/dashboard',
+  '/termine',
+  '/clients',
+  '/budgets',
+  '/employees',
+  '/schedule',
+  '/utilization',
+  '/vacation',
+  '/invoices',
+  '/dunning',
+  '/travel',
+  '/settings',
+  '/assistant',
+];
+
+String initialRoute() {
+  final demo = Uri.base.queryParameters['demo'];
+  if (demo == null || demo.isEmpty) {
+    final path = Uri.base.path;
+    return (path.isEmpty || path == '/') ? '/login' : path;
+  }
+  if (demo == 'field') {
+    appState.openDemo(name: 'Sabine Vogt', demoRole: 'Betreuungskraft');
+    return '/field';
+  }
+  if (demo == 'client') return '/clients/c1';
+  if (demo == 'invoice') return '/invoices/inv0';
+  if (demo == 'visit') return '/visits/v3';
+  final index = (int.tryParse(demo) ?? 0).clamp(0, adminPaths.length - 1);
+  return adminPaths[index];
+}
+
+final appRouter = GoRouter(
+  initialLocation: initialRoute(),
+  routes: [
+    GoRoute(path: '/', redirect: (_, _) => '/login'),
+    GoRoute(path: '/login', builder: (_, _) => const LoginPage()),
+    GoRoute(path: '/field', builder: (_, _) => const FieldShell()),
+    GoRoute(
+      path: '/visits/:id',
+      builder: (_, state) =>
+          VisitDetailPage(visitId: state.pathParameters['id']!),
+    ),
+    GoRoute(
+      path: '/clients/:id',
+      builder: (_, state) =>
+          ClientDetailPage(clientId: state.pathParameters['id']!),
+    ),
+    GoRoute(
+      path: '/employees/:id',
+      builder: (_, state) =>
+          EmployeeDetailPage(employeeId: state.pathParameters['id']!),
+    ),
+    GoRoute(
+      path: '/invoices/:id',
+      builder: (_, state) =>
+          InvoiceDetailPage(invoiceId: state.pathParameters['id']!),
+    ),
+    ShellRoute(
+      builder: (context, state, child) =>
+          AdminShell(location: state.uri.path, child: child),
+      routes: [
+        GoRoute(path: '/dashboard', builder: (_, _) => const DashboardPage()),
+        GoRoute(path: '/termine', builder: (_, _) => const TerminePage()),
+        GoRoute(path: '/clients', builder: (_, _) => const ClientsPage()),
+        GoRoute(path: '/budgets', builder: (_, _) => const BudgetsPage()),
+        GoRoute(path: '/employees', builder: (_, _) => const EmployeesPage()),
+        GoRoute(path: '/schedule', builder: (_, _) => const SchedulePage()),
+        GoRoute(
+          path: '/utilization',
+          builder: (_, _) => const UtilizationPage(),
+        ),
+        GoRoute(path: '/vacation', builder: (_, _) => const VacationPage()),
+        GoRoute(path: '/invoices', builder: (_, _) => const InvoicesPage()),
+        GoRoute(path: '/dunning', builder: (_, _) => const DunningPage()),
+        GoRoute(path: '/travel', builder: (_, _) => const TravelPage()),
+        GoRoute(path: '/settings', builder: (_, _) => const SettingsPage()),
+        GoRoute(path: '/assistant', builder: (_, _) => const AssistantPage()),
+      ],
+    ),
+  ],
+);

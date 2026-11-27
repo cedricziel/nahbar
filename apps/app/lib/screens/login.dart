@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../app_state.dart';
 import '../theme.dart';
 import '../widgets.dart';
-import 'field.dart';
-import 'shell.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -49,11 +48,7 @@ class _LoginPageState extends State<LoginPage> {
       _enterDemo(name: 'Sabine Vogt', role: 'Betreuungskraft', field: true);
 
   void _openShell({required bool field}) {
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(
-        builder: (_) => field ? const FieldShell() : const AdminShell(),
-      ),
-    );
+    context.go(field ? '/field' : '/dashboard');
   }
 
   @override

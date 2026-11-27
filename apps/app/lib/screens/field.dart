@@ -4,23 +4,20 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:go_router/go_router.dart';
 import 'package:signature/signature.dart';
 
 import '../app_state.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
-import 'login.dart';
 
 void _leaveField(BuildContext context) {
-  final navigator = Navigator.of(context);
-  if (navigator.canPop()) {
-    navigator.pop();
+  if (context.canPop()) {
+    context.pop();
   } else {
     appState.openDemo();
-    navigator.pushReplacement(
-      MaterialPageRoute(builder: (_) => const LoginPage()),
-    );
+    context.go('/login');
   }
 }
 
@@ -165,9 +162,7 @@ class _FieldShellState extends State<FieldShell> {
                         onPressed: () => _leaveField(context),
                         icon: const Icon(Icons.arrow_back, size: 16),
                         label: Text(
-                          Navigator.of(context).canPop()
-                              ? 'Zurück zum Büro'
-                              : 'Abmelden',
+                          context.canPop() ? 'Zurück zum Büro' : 'Abmelden',
                         ),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: Colors.white,
@@ -542,9 +537,7 @@ class _FieldVisitCardState extends State<_FieldVisitCard> {
       _ => 'Geplant',
     };
     return InkWell(
-      onTap: () => Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => VisitDetailPage(visitId: visit.id)),
-      ),
+      onTap: () => context.push('/visits/${visit.id}'),
       borderRadius: BorderRadius.circular(16),
       child: Container(
         padding: const EdgeInsets.all(14),
@@ -647,12 +640,7 @@ class _FieldVisitCardState extends State<_FieldVisitCard> {
                             await _checkIn(context, visit.id);
                             if (mounted) setState(() => _checkingIn = false);
                           } else {
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) =>
-                                    VisitDetailPage(visitId: visit.id),
-                              ),
-                            );
+                            context.push('/visits/${visit.id}');
                           }
                         },
                   style: FilledButton.styleFrom(
@@ -869,9 +857,7 @@ class _ProfileTab extends StatelessWidget {
         OutlinedButton.icon(
           onPressed: () => _leaveField(context),
           icon: const Icon(Icons.arrow_back, size: 16),
-          label: Text(
-            Navigator.of(context).canPop() ? 'Zurück zum Büro' : 'Abmelden',
-          ),
+          label: Text(context.canPop() ? 'Zurück zum Büro' : 'Abmelden'),
         ),
       ],
     );
@@ -931,7 +917,8 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
         backgroundColor: Colors.white,
         elevation: 0,
         leading: IconButton(
-          onPressed: () => Navigator.pop(context),
+          onPressed: () =>
+              context.canPop() ? context.pop() : context.go('/field'),
           icon: const Icon(Icons.arrow_back),
         ),
         title: Text(
@@ -1205,7 +1192,7 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
                         context,
                         live ? 'Einsatz abgeschlossen.' : 'Einsatz abgeschlossen und zur Synchronisation vorgemerkt.',
                       );
-                      Navigator.pop(context);
+                      context.canPop() ? context.pop() : context.go('/field');
                     }
                   },
             icon: const Icon(Icons.check_circle_outline, size: 19),

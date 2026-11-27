@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../app_state.dart';
 import '../models.dart';
@@ -334,11 +335,7 @@ class _InvoiceRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return InkWell(
-      onTap: () => Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => InvoiceDetailPage(invoiceId: invoice.id),
-        ),
-      ),
+      onTap: () => context.push('/invoices/${invoice.id}'),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
         decoration: const BoxDecoration(
@@ -492,7 +489,9 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
             child: Row(
               children: [
                 IconButton(
-                  onPressed: () => Navigator.pop(context),
+                  onPressed: () => context.canPop()
+                      ? context.pop()
+                      : context.go('/invoices'),
                   icon: const Icon(Icons.arrow_back),
                 ),
                 const SizedBox(width: 6),
