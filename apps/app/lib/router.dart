@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -38,8 +39,11 @@ const adminPaths = [
 String initialRoute() {
   final demo = Uri.base.queryParameters['demo'];
   if (demo == null || demo.isEmpty) {
-    final path = Uri.base.path;
-    return (path.isEmpty || path == '/') ? '/login' : path;
+    if (kIsWeb) {
+      final path = Uri.base.path;
+      if (path.isNotEmpty && path != '/') return path;
+    }
+    return '/login';
   }
   if (demo == 'field') {
     appState.openDemo(name: 'Sabine Vogt', demoRole: 'Betreuungskraft');

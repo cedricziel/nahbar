@@ -98,6 +98,17 @@ Demo-Logins (Passwort jeweils `demo1234`):
 
 Direkte Demo-URLs für Screenshots: `?demo=0` (Dashboard) bis `?demo=8` (Einstellungen), `?demo=field` (Feld-App).
 
+## URLs & Routing
+
+Die App nutzt `go_router` mit echten Pfad-URLs statt Hash-Navigation:
+
+- `/dashboard`, `/termine`, `/clients`, `/clients/:id`
+- `/employees`, `/employees/:id`, `/schedule`, `/utilization`
+- `/vacation`, `/invoices`, `/invoices/:id`, `/dunning`
+- `/travel`, `/settings`, `/assistant`, `/field`
+
+Deep Links benötigen einen SPA-Fallback (`try_files $uri $uri/ /index.html`); die nginx-Konfiguration unter `deploy/hive/nginx.conf` bringt ihn mit. Die Demo-Einstiege `?demo=0` bis `?demo=12` bleiben für Screenshots erhalten.
+
 ## Tests
 
 ```bash
