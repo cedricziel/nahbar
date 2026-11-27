@@ -1,0 +1,156 @@
+# Spec Delta
+
+## Purpose
+
+Fahrtkosten der Mitarbeitenden transparent und prüfbar erstatten: Kilometerpauschale, automatische Fahrtenermittlung per Geotagging und Routing, Freigabe und Lohnexport.
+
+## ADDED Requirements
+
+### Requirement: Kilometerpauschale
+
+Das System SHALL je Mandant einen Fahrtkostensatz pro Kilometer mit Gültigkeitsdatum verwalten. Der Standardwert MUST 0,30 € betragen; Änderungen MUST nur für Fahrten ab dem Gültigkeitsdatum gelten.
+
+#### Scenario: Standardpauschale anwenden
+
+- **WHEN** ein Mandant keinen eigenen Satz hinterlegt hat
+- **THEN** rechnet das System mit 0,30 € je Kilometer
+
+#### Scenario: Satz erhöhen
+
+- **WHEN** der Satz zum 1. Juli auf 0,35 € erhöht wird
+- **THEN** bleiben Fahrten bis 30. Juni bei 0,30 € und ab 1. Juli bei 0,35 €
+
+### Requirement: Fahrtenlogik
+
+Das System SHALL je Arbeitstag die Fahrt vom Wohnort oder Büro zum ersten Kunden, die Fahrten zwischen Kunden und die Fahrt vom letzten Kunden zurück zum Wohnort oder Büro ermitteln. Für die erste und letzte Fahrt MUST jeweils die kürzere der beiden Varianten – Büro oder Wohnort – abgerechnet werden.
+
+#### Scenario: Büro liegt näher
+
+- **WHEN** die Strecke Büro → erster Kunde 4 km und Wohnort → erster Kunde 9 km beträgt
+- **THEN** rechnet das System 4 km für die erste Fahrt ab
+
+#### Scenario: Wohnort liegt näher
+
+- **WHEN** die Strecke Wohnort → erster Kunde 3 km und Büro → erster Kunde 7 km beträgt
+- **THEN** rechnet das System 3 km für die erste Fahrt ab
+
+#### Scenario: Rückfahrt
+
+- **WHEN** der letzte Kunde 5 km vom Büro und 11 km vom Wohnort entfernt ist
+- **THEN** rechnet das System 5 km für die Rückfahrt ab
+
+#### Scenario: Fahrt zwischen zwei Kunden
+
+- **WHEN** zwei Einsätze mit unterschiedlichen Kunden am selben Tag abgeschlossen werden
+- **THEN** wird die direkte Strecke zwischen den beiden Kunden abgerechnet
+
+### Requirement: Geotagging nur bei Check-in und Check-out
+
+Das System SHALL die Geoposition ausschließlich beim Check-in und Check-out eines Einsatzes erfassen. Eine dauerhafte oder fahrtbegleitende Standortaufzeichnung MUST NOT erfolgen.
+
+#### Scenario: Position bei Einsatzbeginn
+
+- **WHEN** eine Feldkraft den Einsatz startet
+- **THEN** speichert das System Breiten- und Längengrad, Genauigkeit und Zeitpunkt als Startposition
+
+#### Scenario: Keine Daueraufzeichnung
+
+- **WHEN** sich die Feldkraft zwischen zwei Einsätzen bewegt
+- **THEN** werden außerhalb von Check-in und Check-out keine Standortpunkte gespeichert
+
+### Requirement: Distanzberechnung
+
+Das System SHALL die Fahrdistanz über einen Routing-Dienst auf Basis der gespeicherten Start- und Endpunkte berechnen. Ist der Dienst nicht verfügbar, MUST die Luftlinie mit einem konfigurierbaren Umwegfaktor als Ersatzwert verwendet und als solche gekennzeichnet werden.
+
+#### Scenario: Routing erfolgreich
+
+- **WHEN** Start- und Endpunkt vorliegen und der Routing-Dienst antwortet
+- **THEN** speichert das System die geroutete Distanz in Kilometern mit einer Nachkommastelle
+
+#### Scenario: Routing nicht verfügbar
+
+- **WHEN** der Routing-Dienst nicht erreichbar ist
+- **THEN** verwendet das System die Luftlinie mal Umwegfaktor und markiert den Wert als Schätzung
+
+#### Scenario: Fehlende Position
+
+- **WHEN** für eine Fahrt keine Geoposition vorliegt
+- **THEN** erscheint die Fahrt als unvollständig und muss manuell ergänzt oder verworfen werden
+
+### Requirement: Manuelle Korrektur
+
+Das System SHALL es berechtigten Benutzern ermöglichen, eine automatisch ermittelte Fahrt zu korrigieren. Jede Korrektur MUST Grund, Benutzer und alten sowie neuen Wert protokollieren.
+
+#### Scenario: Fahrt korrigieren
+
+- **WHEN** eine Teamleitung die Kilometer einer Fahrt von 4,2 auf 3,8 korrigiert und einen Grund angibt
+- **THEN** wird die Fahrt mit dem neuen Wert gespeichert und die Korrektur im Audit-Trail festgehalten
+
+### Requirement: Monatsabrechnung
+
+Das System SHALL je Mitarbeiter und Monat eine Fahrtkostenabrechnung mit allen Fahrten, Summe der Kilometer und Erstattungsbetrag erzeugen. Die Abrechnung MUST die Status `draft`, `submitted`, `approved` und `rejected` unterstützen.
+
+#### Scenario: Monatsabrechnung erstellen
+
+- **WHEN** das Büro die Fahrtkosten für einen Mitarbeiter für den Vormonat erzeugt
+- **THEN** enthält die Abrechnung alle vollständigen Fahrten und den berechneten Betrag
+
+#### Scenario: Abrechnung einreichen
+
+- **WHEN** der Mitarbeiter die Monatsabrechnung einreicht
+- **THEN** wechselt der Status auf `submitted` und die Abrechnung ist für Korrekturen gesperrt
+
+### Requirement: Freigabe
+
+Das System SHALL Fahrtkostenabrechnungen durch `teamlead`, `pdl` oder `office` genehmigen oder mit Begründung ablehnen. Nur genehmigte Abrechnungen MUST exportiert werden dürfen.
+
+#### Scenario: Abrechnung genehmigen
+
+- **WHEN** eine Teamleitung eine eingereichte Abrechnung prüft und genehmigt
+- **THEN** wechselt der Status auf `approved` und die Abrechnung wird für den Lohnexport freigegeben
+
+#### Scenario: Abrechnung ablehnen
+
+- **WHEN** eine Teamleitung eine Abrechnung mit Begründung ablehnt
+- **THEN** wechselt der Status auf `rejected` und der Mitarbeiter kann die Fahrtkosten korrigieren und erneut einreichen
+
+### Requirement: Lohnexport
+
+Das System SHALL genehmigte Fahrtkostenabrechnungen als CSV und PDF exportieren. Der Export MUST Mitarbeiter, Zeitraum, Kilometer, Kilometersatz, Betrag und Freigabedatum enthalten und im Audit-Trail vermerkt werden.
+
+#### Scenario: CSV für die Lohnabrechnung
+
+- **WHEN** das Büro genehmigte Abrechnungen eines Monats als CSV exportiert
+- **THEN** enthält die Datei je Mitarbeiter eine Zeile mit Summen und Kostenstelle
+
+### Requirement: Nur interne Erstattung
+
+Das System SHALL Fahrtkosten ausschließlich intern gegenüber Mitarbeitenden erstatten. Fahrtkosten MUST nicht automatisch in Kunden- oder Kostenträgerrechnungen übernommen werden.
+
+#### Scenario: Rechnung ohne Fahrtkosten
+
+- **WHEN** eine Kundenrechnung aus abgeschlossenen Einsätzen erstellt wird
+- **THEN** enthält sie keine Fahrtkostenposition
+
+### Requirement: Datenschutz und Aufbewahrung
+
+Das System SHALL Standortdaten zweckgebunden speichern, nur autorisierten Rollen anzeigen und nach Ablauf der konfigurierten Frist löschen. Rohstandortpunkte MUST spätestens 90 Tage nach Freigabe der Abrechnung gelöscht werden, sofern keine gesetzliche Aufbewahrungspflicht entgegensteht.
+
+#### Scenario: Standortdaten löschen
+
+- **WHEN** eine Fahrtkostenabrechnung freigegeben und die 90-Tage-Frist überschritten ist
+- **THEN** löscht das System die Rohkoordinaten und behält nur Distanz und Betrag
+
+#### Scenario: Unbefugter Zugriff
+
+- **WHEN** eine Feldkraft die Fahrtkosten einer Kollegin aufruft
+- **THEN** antwortet die API mit `403 Forbidden`
+
+### Requirement: Nachvollziehbarkeit
+
+Das System SHALL jede Fahrt mit Start-, Endpunkt, Distanz, Berechnungsart, Kilometersatz und Status speichern. Die Daten MUST für autorisierte Rollen prüfbar bleiben, auch nachdem Rohkoordinaten gelöscht wurden.
+
+#### Scenario: Fahrt prüfen
+
+- **WHEN** die Teamleitung eine Fahrt öffnet
+- **THEN** sieht sie Datum, Von, Nach, Distanz, Berechnungsart, Betrag und Korrekturhistorie

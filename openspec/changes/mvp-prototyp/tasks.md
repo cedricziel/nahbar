@@ -1,0 +1,76 @@
+# Tasks
+
+## 1. Projektfundament
+
+- [ ] 1.1 Monorepo-Struktur `apps/api`, `apps/app`, `deploy/hive`, `docs` anlegen; `find . -maxdepth 2 -type d` zeigt die erwarteten Verzeichnisse
+- [ ] 1.2 Go-Modul und API-Skelett mit `chi`, `pgx`, Konfiguration und `/healthz` anlegen; `go build ./...` und `go vet ./...` laufen fehlerfrei
+- [ ] 1.3 Flutter-Projekt mit Riverpod, go_router und Dio anlegen; `flutter analyze` ist fehlerfrei
+- [ ] 1.4 Makefile mit `dev`, `test`, `lint`, `build`, `deploy` und README mit Schnellstart; `make help` listet alle Ziele
+- [ ] 1.5 `.gitignore`, `.env.example` und Secret-Handling dokumentieren; `git status` zeigt keine Secrets oder Build-Artefakte
+
+## 2. Phase 0 – Deploy-Pipeline auf Hive
+
+- [ ] 2.1 SSH-Zugang, Zielverzeichnis, App-Domain und TLS für Hive bestätigen; `ssh hive 'docker --version'` und DNS-Auflösung der Domain funktionieren
+- [ ] 2.2 Compose-Stack mit Caddy, Postgres, MinIO, Gotenberg und Statussseite schreiben; `docker compose config` validiert ohne Fehler
+- [ ] 2.3 `deploy/hive/deploy.sh` implementieren: Build, rsync, Migration, `compose up`, Healthcheck; ein Deploy der Statussseite liefert HTTP 200
+- [ ] 2.4 Release-Verzeichnis, `current`-Symlink und Rollback dokumentieren; ein absichtlicher Fehlschlag lässt die vorherige Version aktiv
+- [ ] 2.5 Ersten Stand auf Hive deployen und URL melden; `curl -f https://<domain>/healthz` liefert 200
+
+## 3. Phase 1 – Datenmodell, Mandanten und Zugriff
+
+- [ ] 3.1 Migration für Mandanten, Benutzer, Kunden, Kostenträger, Leistungen, Mitarbeiter, Einsätze, Abwesenheiten, Rechnungen und Fahrten schreiben; `migrate` läuft auf leerer Datenbank fehlerfrei
+- [ ] 3.2 `tenant_id` und RLS-Policies für alle fachlichen Tabellen ergänzen; Integrationstest mit zwei Mandanten liefert keine fremden Datensätze
+- [ ] 3.3 Login, JWT, Passwort-Hashing und Rate-Limit implementieren; Tests für gültige, falsche und abgelaufene Anmeldung bestehen
+- [ ] 3.4 RBAC-Middleware und objektbezogene Prüfungen für die fünf Rollen implementieren; Tests für Feldkraft, Teamleitung und Kunde bestehen
+- [ ] 3.5 Kunden-CRUD inkl. Pflegegrad, Kontakten, Kostenträger, Abtretung und Budget implementieren; API-Tests für Anlage, Validierung und Fremdzugriff bestehen
+- [ ] 3.6 Mitarbeiter-CRUD inkl. Beschäftigungsart, Wochenstunden, Qualifikationen und Urlaubsanspruch implementieren; API-Tests bestehen
+- [ ] 3.7 Leistungskatalog und Kostenträger-CRUD inkl. Preis-Gültigkeitsdatum implementieren; Tests für Preis-Snapshot und doppelten Code bestehen
+- [ ] 3.8 Idempotenten Seed mit drei Trägern, ~120 Kunden, ~35 Mitarbeitern und Demo-Logins schreiben; zweimaliges Ausführen erzeugt keine Duplikate
+- [ ] 3.9 Flutter-Admin-Shell, Login, Kundenliste, Kundendetail, Mitarbeiterliste und Einstellungen bauen; Widget-Tests und `flutter analyze` bestehen
+- [ ] 3.10 Phase 1 auf Hive deployen, Demo-Login prüfen und URL melden; Login und Kundenliste funktionieren in der gehosteten App
+
+## 4. Phase 2 – Planung, Auslastung und Urlaub
+
+- [ ] 4.1 Einsatz-Serien und Einzeltermine im Backend implementieren; Tests für Anlage, Gültigkeitszeitraum und Serienende bestehen
+- [ ] 4.2 Konfliktprüfung für Überschneidung, Abwesenheit, Qualifikation, inaktiven Kunden und Wochenstunden implementieren; Tests für harte und weiche Konflikte bestehen
+- [ ] 4.3 Wochenansicht der Dienstplanung mit Anlegen, Verschieben und Filtern bauen; Widget-Test deckt Wochenwechsel und Einsatzanlage ab
+- [ ] 4.4 Veröffentlichung und Vertretungszuweisung implementieren; Feldkraft sieht nur veröffentlichte eigene Einsätze, Test besteht
+- [ ] 4.5 Soll-, Plan- und Ist-Stunden sowie Auslastungsgrad berechnen; Unit-Tests für Teilzeit, Eintritt im Monat und Überauslastung bestehen
+- [ ] 4.6 Auslastungsansicht mit Filter, Drilldown und Warnschwellen bauen; Widget-Test zeigt 60 % als Unterauslastung
+- [ ] 4.7 Urlaubsantrag, Genehmigung, Saldo, Krankmeldung und Storno im Backend implementieren; Tests für Wochenende, Feiertag NRW und Saldo bestehen
+- [ ] 4.8 Urlaubs- und Abwesenheitsansicht inkl. Kalender und Konfliktanzeige bauen; Widget-Test deckt Antrag und Genehmigung ab
+- [ ] 4.9 Dashboard-Endpoint und -Ansicht mit Kennzahlen, Filtern und Drilldown bauen; API-Test prüft Kennzahlen und Mandantentrennung
+- [ ] 4.10 Phase 2 auf Hive deployen und URL melden; Dienstplan, Auslastung, Urlaub und Dashboard funktionieren mit Demo-Daten
+
+## 5. Phase 3 – Rechnungen und Fahrtkosten
+
+- [ ] 5.1 Rechnungserzeugung aus abgeschlossenen Einsätzen inkl. Gruppierung und Preis-Snapshot implementieren; Tests für zwei Leistungsarten und bereits abgerechnete Einsätze bestehen
+- [ ] 5.2 Lückenlosen Nummernkreis je Mandant und Jahr mit Advisory Lock implementieren; Parallel-Test erzeugt keine doppelten Nummern
+- [ ] 5.3 PDF-Template mit allen Pflichtangaben und Gotenberg-Anbindung bauen; Test prüft Pflichtfelder im erzeugten PDF
+- [ ] 5.4 Rechnungsstatus, Zahlungserfassung und Storno mit Gegenrechnung implementieren; Tests für Unveränderbarkeit und Storno bestehen
+- [ ] 5.5 Rechnungsliste, Erstellungsdialog, Detailansicht und PDF-Vorschau bauen; Widget-Test deckt Erstellung und Download ab
+- [ ] 5.6 Fahrtenerfassung aus Check-in/Check-out, Routenberechnung, Fallback und manuelle Korrektur implementieren; Tests für Routing, Schätzung und Audit bestehen
+- [ ] 5.7 Fahrtenkette je Arbeitstag mit Kürzere-Strecke-Regel für erste und letzte Fahrt implementieren; Tests für Büro näher, Wohnort näher und Rückfahrt bestehen
+- [ ] 5.8 Monatsabrechnung, Freigabe, Ablehnung und CSV-/PDF-Lohnexport implementieren; Tests für Statusübergänge und Export bestehen
+- [ ] 5.9 Fahrtkostenansicht für Büro und Feldkraft bauen; Widget-Test zeigt Fahrten, Kilometer und Betrag
+- [ ] 5.10 Phase 3 auf Hive deployen und URL melden; Rechnung als PDF und genehmigte Fahrtkostenabrechnung funktionieren
+
+## 6. Phase 4 – Feld-App und Offline
+
+- [ ] 6.1 Mobile Shell, Login und Tagesplan der Feldkraft bauen; Widget-Test zeigt ausschließlich eigene veröffentlichte Einsätze
+- [ ] 6.2 Lokalen Cache und Offline-Warteschlange mit Hive und Idempotenzschlüsseln implementieren; Test für Offline-Anlage und doppelte Übertragung besteht
+- [ ] 6.3 Check-in/Check-out mit Zeitstempel und GPS-Punkt implementieren; Test deckt fehlendes GPS und Zeiterfassung ab
+- [ ] 6.4 Unterschrift, Notizen, Fotos und Sprachmemo erfassen und übertragen; Widget-Test deckt Signatur und Anhang-Upload ab
+- [ ] 6.5 Navigation zur Kundenadresse über externe Karten-App anbinden; manueller Test auf Android und iOS öffnet die Route
+- [ ] 6.6 Sync-Konflikte anzeigen und nach Rechnungsstellung ablehnen; Test für Konfliktfall und Konfliktliste besteht
+- [ ] 6.7 PWA-Manifest, Installation und Sitzungssperre konfigurieren; `flutter build web` erzeugt installierbare App ohne externe Fonts
+- [ ] 6.8 Phase 4 auf Hive deployen und URL melden; Tagesplan, Check-in/Out und Offline-Sync funktionieren auf einem echten Gerät
+
+## 7. Härtung und Abnahme
+
+- [ ] 7.1 Mandantentrennung, Rollen und Objektzugriffe in einem Security-Test gegen die laufende API prüfen; kein Test ermöglicht Fremdzugriff
+- [ ] 7.2 Löschjob für Rohstandortdaten und Aufbewahrungsfristen implementieren; Test bestätigt Löschung nach 90 Tagen und Erhalt der Abrechnung
+- [ ] 7.3 Indizes und langsame Abfragen für Listen, Auslastung und Dashboard prüfen; `EXPLAIN ANALYZE` bleibt unter 100 ms bei Seed-Daten
+- [ ] 7.4 Datenschutz- und Betriebsdokumentation ergänzen: AVV, Verarbeitungsverzeichnis, Backup, Rollback, Notfallkontakte; Dokumente liegen unter `docs/`
+- [ ] 7.5 End-to-End-Smoke-Test auf Hive: Login, Kunde, Dienstplan, Urlaub, Rechnung, Fahrtkosten, Feld-Sync; alle Schritte bestehen
+- [ ] 7.6 Abschlussdeploy auf Hive und URL melden; `curl -f https://<domain>/healthz` und `/readyz` liefern 200

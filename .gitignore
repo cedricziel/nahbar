@@ -1,0 +1,30 @@
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+
+# Go
+apps/api/bin/
+apps/api/matthias-api
+apps/api/*.test
+coverage.out
+
+# Flutter / Dart
+apps/app/.dart_tool/
+apps/app/.flutter-plugins
+apps/app/.flutter-plugins-dependencies
+apps/app/build/
+apps/app/.packages
+apps/app/ios/Flutter/ephemeral/
+apps/app/macos/Flutter/ephemeral/
+apps/app/android/.gradle/
+apps/app/android/local.properties
+.DS_Store
+
+# Local runtime
+.tmp/
+tmp/
+*.log
+deploy/hive/artifacts/
+deploy/hive/releases/
+deploy/hive/current

@@ -1,0 +1,86 @@
+# Spec Delta
+
+## Purpose
+
+Wiederkehrende Einsatzplanung für Betreuungskräfte: wer betreut welchen Kunden wann, mit Konfliktprüfung, Vertretung und veröffentlichtem Wochenplan.
+
+## ADDED Requirements
+
+### Requirement: Wiederkehrende Einsätze
+
+Das System SHALL Einsätze als Serie mit Kunde, Mitarbeiter, Wochentag, Startzeit, Endzeit, Leistungsart, Gültigkeitszeitraum und Aktivstatus verwalten. Eine Serie MUST mehrere Wochentage umfassen können.
+
+#### Scenario: Wöchentliche Betreuung anlegen
+
+- **WHEN** ein Benutzer für einen Kunden montags und donnerstags von 09:00 bis 11:00 Uhr eine Einzelbetreuung anlegt
+- **THEN** erscheinen beide Termine in jeder Woche des Gültigkeitszeitraums
+
+#### Scenario: Serie beenden
+
+- **WHEN** eine Serie zum 31. des Monats beendet wird
+- **THEN** werden danach keine neuen Termine mehr erzeugt, bestehende Historieneinträge bleiben erhalten
+
+### Requirement: Wochenansicht
+
+Das System SHALL eine Wochenansicht mit Mitarbeitern als Zeilen und Kalendertagen als Spalten bereitstellen. Einsätze MUST mit Kunde, Zeitraum und Leistungsart sichtbar sein und per Formular angelegt, geändert oder verschoben werden können.
+
+#### Scenario: Einsatz verschieben
+
+- **WHEN** ein Benutzer einen Einsatz von 09:00 auf 10:00 Uhr verschiebt
+- **THEN** wird die Änderung gespeichert und die Auslastung neu berechnet
+
+#### Scenario: Woche wechseln
+
+- **WHEN** ein Benutzer zur nächsten Woche navigiert
+- **THEN** zeigt die Ansicht die Einsätze der neuen Woche ohne Vermischung mit der alten
+
+### Requirement: Konfliktprüfung
+
+Das System SHALL vor dem Speichern eines Einsatzes auf Überschneidungen, Abwesenheiten, fehlende Qualifikationen, inaktive Kunden und überschrittene Wochenstunden prüfen. Harte Konflikte MUST das Speichern blockieren; weiche Konflikte MUST als Warnung erscheinen.
+
+#### Scenario: Doppelbelegung
+
+- **WHEN** ein Mitarbeiter zur gleichen Zeit bereits einem anderen Kunden zugeordnet ist
+- **THEN** blockiert das System den zweiten Einsatz mit einem Überschneidungshinweis
+
+#### Scenario: Urlaub
+
+- **WHEN** ein Einsatz in den genehmigten Urlaub eines Mitarbeiters fällt
+- **THEN** blockiert das System den Einsatz und schlägt eine Vertretung vor
+
+#### Scenario: Wochenstunden überschritten
+
+- **WHEN** ein Einsatz die vertraglichen Wochenstunden um mehr als 10 % überschreitet
+- **THEN** speichert das System nur nach Bestätigung einer weichen Warnung
+
+### Requirement: Vertretung
+
+Das System SHALL bei Ausfall eines Mitarbeiters die betroffenen Einsätze anzeigen und verfügbare, qualifizierte Kollegen als Vertretung vorschlagen. Eine Vertretungszuweisung MUST den ursprünglichen Mitarbeiter historisch erhalten.
+
+#### Scenario: Vertretung übernehmen
+
+- **WHEN** eine Teamleitung für einen erkrankten Mitarbeiter eine Vertretung auswählt
+- **THEN** wird der Einsatz der Vertretung zugewiesen und der Ausfall dokumentiert
+
+### Requirement: Veröffentlichung
+
+Das System SHALL zwischen Entwurf und veröffentlichtem Plan unterscheiden. Feldkräfte MUST ausschließlich veröffentlichte Einsätze sehen; Änderungen nach der Veröffentlichung MUST als Änderung markiert werden.
+
+#### Scenario: Plan veröffentlichen
+
+- **WHEN** die Teamleitung die Woche veröffentlicht
+- **THEN** erscheinen die Einsätze in der Feld-App der zugeordneten Mitarbeiter
+
+#### Scenario: Nach Veröffentlichung ändern
+
+- **WHEN** ein veröffentlichter Einsatz nachträglich verschoben wird
+- **THEN** markiert das System ihn als geändert und zeigt den Mitarbeitern einen Hinweis
+
+### Requirement: Änderungshistorie
+
+Das System SHALL Änderungen an Einsätzen mit Benutzer, Zeitpunkt und geänderten Feldern dokumentieren. Die Historie MUST für Teamleitung und PDL einsehbar sein.
+
+#### Scenario: Einsatzänderung nachvollziehen
+
+- **WHEN** ein Einsatz nachträglich einem anderen Kunden zugeordnet wird
+- **THEN** zeigt die Historie alten und neuen Kunden sowie den auslösenden Benutzer

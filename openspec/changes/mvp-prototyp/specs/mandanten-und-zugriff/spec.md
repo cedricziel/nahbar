@@ -1,0 +1,82 @@
+# Spec Delta
+
+## Purpose
+
+Mandantenfähige Basis für mehrere Betreuungsträger: Jeder Datensatz gehört zu genau einem Träger, Zugriff gibt es nur nach Anmeldung und passender Rolle.
+
+## ADDED Requirements
+
+### Requirement: Mandantentrennung
+
+Das System SHALL jeden fachlichen Datensatz genau einem Mandanten zuordnen. Die API MUST den Mandanten ausschließlich aus der authentifizierten Sitzung ableiten und niemals aus einem vom Client übergebenen `tenant_id`.
+
+#### Scenario: Fremden Kunden abrufen
+
+- **WHEN** ein Benutzer von Träger A einen Kunden von Träger B über die API abruft
+- **THEN** antwortet die API mit `404 Not Found` und gibt keine Daten des anderen Trägers preis
+
+#### Scenario: Mandant beim Anlegen ignorieren
+
+- **WHEN** ein Client beim Anlegen eines Kunden eine fremde `tenant_id` mitschickt
+- **THEN** wird der Datensatz dem Mandanten der Sitzung zugeordnet
+
+### Requirement: Anmeldung und Sitzung
+
+Das System SHALL eine Anmeldung per E-Mail und Passwort bereitstellen. Nach erfolgreicher Anmeldung MUST ein zeitlich begrenztes Zugriffstoken ausgegeben werden; abgelaufene oder ungültige Token MUST zu `401 Unauthorized` führen.
+
+#### Scenario: Erfolgreiche Anmeldung
+
+- **WHEN** ein aktiver Benutzer gültige Zugangsdaten eingibt
+- **THEN** erhält er ein Zugriffstoken, seine Rolle und seinen Mandanten
+
+#### Scenario: Falsches Passwort
+
+- **WHEN** ein Benutzer ein falsches Passwort eingibt
+- **THEN** antwortet das System mit `401 Unauthorized` und ohne Hinweis, ob die E-Mail existiert
+
+#### Scenario: Abgelaufenes Token
+
+- **WHEN** ein Client ein abgelaufenes Token verwendet
+- **THEN** antwortet die API mit `401 Unauthorized`
+
+### Requirement: Rollen und Berechtigungen
+
+Das System SHALL die Rollen `office`, `pdl`, `teamlead`, `field` und `client` unterscheiden. Jede Rolle MUST nur die für sie vorgesehenen Aktionen ausführen dürfen; insbesondere MUST Feldkräfte ausschließlich ihre eigenen Einsätze und Kunden sehen und Kunden MUST ausschließlich ihre eigenen Daten sehen.
+
+#### Scenario: Feldkraft öffnet Rechnungen
+
+- **WHEN** eine Feldkraft die Rechnungsliste aufruft
+- **THEN** antwortet die API mit `403 Forbidden`
+
+#### Scenario: Teamleitung genehmigt Urlaub
+
+- **WHEN** eine Teamleitung einen Urlaubsantrag eines Mitarbeiters ihres Teams genehmigt
+- **THEN** wird der Antrag genehmigt und der Urlaubssaldo aktualisiert
+
+#### Scenario: Kunde sieht fremde Rechnung
+
+- **WHEN** ein Kundenbenutzer eine Rechnung eines anderen Kunden abruft
+- **THEN** antwortet die API mit `404 Not Found`
+
+### Requirement: Mandantenstammdaten
+
+Das System SHALL Mandanten mit Name, eindeutigem Kürzel, Anschrift, Steuernummer, IK-Nummer, Logo und Zeitzone verwalten. Das Kürzel MUST innerhalb der Installation eindeutig sein.
+
+#### Scenario: Neuen Träger anlegen
+
+- **WHEN** ein Benutzer mit der Rolle `office` einen neuen Träger mit bereits vergebenem Kürzel anlegt
+- **THEN** lehnt das System die Anlage mit einem Validierungsfehler ab
+
+### Requirement: Audit-Trail
+
+Das System SHALL Änderungen an abrechnungsrelevanten Daten – Kundenbudget, Leistungspreise, Einsätze, Rechnungen und Fahrtkostensätzen – mit Benutzer, Zeitpunkt und Vorher-/Nachher-Wert protokollieren. Der Audit-Trail MUST unveränderbar sein.
+
+#### Scenario: Preisänderung nachvollziehen
+
+- **WHEN** ein Benutzer den Stundensatz einer Leistungsart ändert
+- **THEN** enthält der Audit-Trail einen Eintrag mit altem und neuem Preis sowie dem auslösenden Benutzer
+
+#### Scenario: Rechnung stornieren
+
+- **WHEN** eine ausgestellte Rechnung storniert wird
+- **THEN** protokolliert das System Storno, Grund und Benutzer
