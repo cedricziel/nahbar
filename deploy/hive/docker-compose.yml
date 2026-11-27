@@ -21,7 +21,7 @@ services:
       dockerfile: api.Dockerfile
     command: ["/app/migrate"]
     environment:
-      DATABASE_URL: postgres://matthias:${POSTGRES_PASSWORD}@postgres:5432/matthias?sslmode=disable
+      MIGRATE_DATABASE_URL: postgres://matthias:${POSTGRES_PASSWORD}@postgres:5432/matthias?sslmode=disable
     depends_on:
       postgres:
         condition: service_healthy
@@ -34,7 +34,7 @@ services:
       dockerfile: api.Dockerfile
     command: ["/app/seed"]
     environment:
-      DATABASE_URL: postgres://matthias:${POSTGRES_PASSWORD}@postgres:5432/matthias?sslmode=disable
+      MIGRATE_DATABASE_URL: postgres://matthias:${POSTGRES_PASSWORD}@postgres:5432/matthias?sslmode=disable
     depends_on:
       migrate:
         condition: service_completed_successfully

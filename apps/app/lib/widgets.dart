@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'api_client.dart';
 import 'theme.dart';
 
 class NahbarMark extends StatelessWidget {
@@ -435,5 +436,21 @@ class Cell extends StatelessWidget {
       flex: flex,
       child: Align(alignment: align, child: child),
     );
+  }
+}
+
+Future<bool> runApiAction(
+  BuildContext context,
+  Future<void> Function() action,
+) async {
+  try {
+    await action();
+    return true;
+  } on ApiError catch (error) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.message)));
+    }
+    return false;
   }
 }

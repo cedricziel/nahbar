@@ -41,7 +41,9 @@ class _BudgetsPageState extends State<BudgetsPage> {
                 label: const Text('Export'),
               ),
               FilledButton.icon(
-                onPressed: () => _showRelease(context),
+                onPressed: appState.connected
+                    ? null
+                    : () => _showRelease(context),
                 icon: const Icon(Icons.verified_outlined, size: 18),
                 label: const Text('Freigabe erteilen'),
               ),

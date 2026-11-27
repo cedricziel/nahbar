@@ -1,0 +1,237 @@
+import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
+
+import 'api_mapping.dart';
+import 'models.dart';
+
+class ApiError implements Exception {
+  const ApiError(this.message, {this.status});
+
+  final String message;
+  final int? status;
+
+  @override
+  String toString() => message;
+
+  factory ApiError.fromDio(DioException error) {
+    final status = error.response?.statusCode;
+    final body = error.response?.data;
+    final detail = body is Map ? body['error'] : null;
+    final message = switch (status) {
+      401 when error.requestOptions.path.endsWith('/auth/login') =>
+        'E-Mail oder Passwort ist falsch.',
+      401 => 'Die Sitzung ist abgelaufen. Bitte melde dich erneut an.',
+      403 => 'Deine Rolle ist für diese Aktion nicht berechtigt.',
+      404 when error.requestOptions.path.endsWith('/auth/login') =>
+        'Die API ist unter dieser Adresse nicht erreichbar.',
+      int code when code >= 500 =>
+        'Der Server konnte die Anfrage nicht verarbeiten.',
+      _ when status == null && error.error is! FormatException =>
+        'Der Server ist nicht erreichbar. Bitte prüfe die Verbindung.',
+      _ =>
+        (detail is String ? detail : null) ??
+            'Die API hat eine unerwartete Antwort gesendet.',
+    };
+    return ApiError(message, status: status);
+  }
+}
+
+class ApiUser {
+  ApiUser.fromJson(Json data)
+    : id = data['id'] as String,
+      name = data['name'] as String,
+      email = data['email'] as String,
+      role = data['role'] as String,
+      tenantId = data['tenantId'] as String,
+      tenantName = data['tenantName'] as String,
+      team = data['team'] as String,
+      employeeId = data['employeeId'] as String?;
+
+  final String id;
+  final String name;
+  final String email;
+  final String role;
+  final String tenantId;
+  final String tenantName;
+  final String team;
+  final String? employeeId;
+}
+
+class ApiKey {
+  ApiKey.fromJson(Json data)
+    : id = data['id'] as String,
+      name = data['name'] as String,
+      createdAt = DateTime.parse(data['createdAt'] as String).toLocal();
+
+  final String id;
+  final String name;
+  final DateTime createdAt;
+}
+
+class ApiClient {
+  ApiClient({
+    Dio? dio,
+    String baseUrl = const String.fromEnvironment(
+      'API_URL',
+      defaultValue: '/api/v1',
+    ),
+  }) : _dio = dio ?? Dio() {
+    final origin = kIsWeb ? Uri.base : Uri.parse('http://localhost:8080');
+    final base = origin.resolve(baseUrl);
+    _dio.options = BaseOptions(
+      baseUrl: base.toString().replaceFirst(RegExp(r'/+$'), ''),
+      connectTimeout: const Duration(seconds: 5),
+      receiveTimeout: const Duration(seconds: 10),
+      headers: {'Accept': 'application/json'},
+    );
+    _dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (request, handler) {
+          if (token case final token?) {
+            request.headers['Authorization'] = 'Bearer $token';
+          }
+          handler.next(request);
+        },
+        onError: (error, handler) =>
+            handler.next(error.copyWith(error: ApiError.fromDio(error))),
+      ),
+    );
+  }
+
+  final Dio _dio;
+  String? token;
+
+  Future<Json> _request(String path, {Json? data, Json? query}) async {
+    try {
+      final response = data == null
+          ? await _dio.get<Json>(path, queryParameters: query)
+          : await _dio.post<Json>(path, data: data);
+      final body = response.data;
+      if (body == null) {
+        throw const ApiError('Die API hat eine leere Antwort gesendet.');
+      }
+      return body;
+    } on DioException catch (error) {
+      throw error.error is ApiError ? error.error! : ApiError.fromDio(error);
+    }
+  }
+
+  Future<List<T>> _list<T>(String path, T Function(Json) parse) async =>
+      jsonRows((await _request(path))['items']).map(parse).toList();
+
+  Future<String> login(String email, String password) async {
+    final data = await _request(
+      '/auth/login',
+      data: {'email': email, 'password': password},
+    );
+    return data['token'] as String;
+  }
+
+  Future<ApiUser> me() async => ApiUser.fromJson(await _request('/me'));
+  Future<List<Client>> clients() => _list('/clients', clientFromJson);
+  Future<List<Employee>> employees() => _list('/employees', employeeFromJson);
+  Future<List<ServiceType>> serviceTypes() =>
+      _list('/service-types', serviceTypeFromJson);
+  Future<List<Payer>> payers() => _list('/payers', payerFromJson);
+  Future<List<Absence>> absences() => _list('/absences', absenceFromJson);
+  Future<List<Invoice>> invoices() => _list('/invoices', invoiceFromJson);
+  Future<List<Visit>> visits() => _list('/visits', visitFromJson);
+  Future<List<Trip>> trips() => _list('/trips', tripFromJson);
+  Future<List<TravelStatement>> statements() =>
+      _list('/travel-statements', statementFromJson);
+
+  Future<List<Assignment>> schedule([DateTime? monday]) async =>
+      assignmentsFromSchedule(
+        await _request(
+          '/schedule',
+          query: monday == null ? null : {'weekStart': apiDate(monday)},
+        ),
+      );
+
+  Future<Invoice> invoice(String id) async =>
+      invoiceFromJson(await _request('/invoices/$id'));
+
+  Future<Absence> decideAbsence(String id, {required bool approve}) async =>
+      absenceFromJson(
+        await _request(
+          '/absences/$id/${approve ? 'approve' : 'reject'}',
+          data: {},
+        ),
+      );
+
+  Future<Invoice> issueInvoice(String id) async =>
+      invoiceFromJson(await _request('/invoices/$id/issue', data: {}));
+
+  Future<Invoice> payInvoice(String id) async =>
+      invoiceFromJson(await _request('/invoices/$id/pay', data: {}));
+
+  Future<Visit> startVisit(
+    String id, {
+    double? lat,
+    double? lng,
+    double? accuracy,
+  }) async => visitFromJson(
+    await _request(
+      '/visits/$id/checkin',
+      data: {
+        'timestamp': DateTime.now().toUtc().toIso8601String(),
+        'lat': ?lat,
+        'lng': ?lng,
+        'accuracy': ?accuracy,
+      },
+    ),
+  );
+
+  Future<Visit> completeVisit(
+    String id, {
+    required String notes,
+    String? signatureData,
+    double? lat,
+    double? lng,
+    double? accuracy,
+  }) async => visitFromJson(
+    await _request(
+      '/visits/$id/checkout',
+      data: {
+        'timestamp': DateTime.now().toUtc().toIso8601String(),
+        'lat': ?lat,
+        'lng': ?lng,
+        'accuracy': ?accuracy,
+        'notes': notes,
+        'signatureData': ?signatureData,
+      },
+    ),
+  );
+
+  Future<Client> createClient(Client client) async =>
+      clientFromJson(await _request('/clients', data: clientToJson(client)));
+
+  Future<Assignment> createAssignment(
+    Assignment assignment,
+    DateTime validFrom,
+  ) async => assignmentFromJson(
+    await _request(
+      '/assignments',
+      data: assignmentToJson(assignment, validFrom),
+    ),
+    color: assignment.color,
+  );
+
+  Future<Json> chat(String message, List<Json> history) => _request(
+    '/assistant/chat',
+    data: {'message': message, 'history': history},
+  );
+
+  Future<List<ApiKey>> apiKeys() => _list('/api-keys', ApiKey.fromJson);
+
+  Future<String> createApiKey(String name) async =>
+      (await _request('/api-keys', data: {'name': name}))['key'] as String;
+
+  Future<void> deleteApiKey(String id) async {
+    try {
+      await _dio.delete<void>('/api-keys/$id');
+    } on DioException catch (error) {
+      throw error.error is ApiError ? error.error! : ApiError.fromDio(error);
+    }
+  }
+}

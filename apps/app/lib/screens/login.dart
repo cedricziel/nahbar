@@ -25,21 +25,35 @@ class _LoginPageState extends State<LoginPage> {
     super.dispose();
   }
 
-  void _enter({
-    String name = 'Sabine Weber',
-    String role = 'Büro / Verwaltung',
-  }) {
-    appState.userName = name;
-    appState.role = role;
-    Navigator.of(context)
-        .pushReplacement(MaterialPageRoute(builder: (_) => const AdminShell()));
+  Future<void> _signIn() async {
+    if (appState.loading) return;
+    final login = appState.connect(_email.text, _password.text);
+    setState(() {});
+    final connected = await login;
+    if (!mounted) return;
+    setState(() {});
+    if (connected) _openShell(field: appState.currentUser?.role == 'field');
   }
 
-  void _enterField() {
-    appState.userName = 'Sabine Vogt';
-    appState.role = 'Betreuungskraft';
-    Navigator.of(context)
-        .pushReplacement(MaterialPageRoute(builder: (_) => const FieldShell()));
+  void _enterDemo({
+    String name = 'Sabine Weber',
+    String role = 'Büro / Verwaltung',
+    bool field = false,
+  }) {
+    if (appState.loading) return;
+    appState.openDemo(name: name, demoRole: role);
+    _openShell(field: field);
+  }
+
+  void _enterField() =>
+      _enterDemo(name: 'Sabine Vogt', role: 'Betreuungskraft', field: true);
+
+  void _openShell({required bool field}) {
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(
+        builder: (_) => field ? const FieldShell() : const AdminShell(),
+      ),
+    );
   }
 
   @override
@@ -90,7 +104,7 @@ class _LoginPageState extends State<LoginPage> {
                           TextField(
                             controller: _password,
                             obscureText: !_showPassword,
-                            onSubmitted: (_) => _enter(),
+                            onSubmitted: (_) => _signIn(),
                             decoration: InputDecoration(
                               prefixIcon: const Icon(
                                 Icons.lock_outline,
@@ -110,48 +124,30 @@ class _LoginPageState extends State<LoginPage> {
                             ),
                           ),
                           const SizedBox(height: 12),
-                          Row(
-                            children: [
-                              Checkbox(
-                                value: true,
-                                onChanged: (_) {},
-                                materialTapTargetSize:
-                                    MaterialTapTargetSize.shrinkWrap,
-                                visualDensity: VisualDensity.compact,
-                              ),
-                              const Expanded(
-                                child: Text(
-                                  'Angemeldet bleiben',
-                                  style: AppText.small,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              TextButton(
-                                onPressed: () {},
-                                style: TextButton.styleFrom(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 4,
-                                  ),
-                                  minimumSize: Size.zero,
-                                  tapTargetSize:
-                                      MaterialTapTargetSize.shrinkWrap,
-                                ),
-                                child: const Text('Passwort vergessen?'),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 14),
                           FilledButton(
-                            onPressed: () => _enter(),
-                            child: const Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Text('Anmelden'),
-                                SizedBox(width: 8),
-                                Icon(Icons.arrow_forward, size: 18),
-                              ],
+                            onPressed: appState.loading ? null : _signIn,
+                            child: Text(
+                              appState.loading
+                                  ? 'Anmeldung läuft …'
+                                  : 'Anmelden',
                             ),
                           ),
+                          if (appState.error case final error?) ...[
+                            const SizedBox(height: 10),
+                            Semantics(
+                              liveRegion: true,
+                              child: Text(
+                                error,
+                                style: const TextStyle(
+                                  color: NahbarColors.rose,
+                                ),
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: _enterDemo,
+                              child: const Text('Demo öffnen'),
+                            ),
+                          ],
                           const SizedBox(height: 26),
                           Row(
                             children: [
@@ -176,12 +172,12 @@ class _LoginPageState extends State<LoginPage> {
                               _DemoButton(
                                 icon: Icons.badge_outlined,
                                 label: 'Büro',
-                                onTap: () => _enter(),
+                                onTap: () => _enterDemo(),
                               ),
                               _DemoButton(
                                 icon: Icons.health_and_safety_outlined,
                                 label: 'PDL',
-                                onTap: () => _enter(
+                                onTap: () => _enterDemo(
                                   name: 'Dr. Miriam Roth',
                                   role: 'Pflegedienstleitung',
                                 ),
@@ -189,7 +185,7 @@ class _LoginPageState extends State<LoginPage> {
                               _DemoButton(
                                 icon: Icons.groups_outlined,
                                 label: 'Teamleitung',
-                                onTap: () => _enter(
+                                onTap: () => _enterDemo(
                                   name: 'Thomas Klein',
                                   role: 'Teamleitung Düsseldorf',
                                 ),

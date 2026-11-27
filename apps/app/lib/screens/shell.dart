@@ -70,6 +70,7 @@ class _AdminShellState extends State<AdminShell> {
   }
 
   void _logout() {
+    appState.openDemo();
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const LoginPage()),
       (_) => false,
@@ -303,6 +304,7 @@ class _TenantSwitcher extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return PopupMenuButton<String>(
+      enabled: !appState.connected,
       onSelected: (v) => appState.setTenant(v),
       itemBuilder: (_) => const [
         PopupMenuItem(
@@ -450,12 +452,18 @@ class _NavItem extends StatelessWidget {
                 ),
                 if (!compact) ...[
                   const SizedBox(width: 11),
-                  Text(
-                    label,
-                    style: TextStyle(
-                      color: color,
-                      fontSize: 13,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: color,
+                        fontSize: 13,
+                        fontWeight: selected
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                      ),
                     ),
                   ),
                 ],
@@ -547,22 +555,31 @@ class _TopBar extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -0.2,
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.2,
+                  ),
                 ),
-              ),
-              Text(subtitle, style: AppText.small),
-            ],
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.small,
+                ),
+              ],
+            ),
           ),
-          const Spacer(),
+          const SizedBox(width: 12),
           if (!compact)
             Container(
               width: 240,
@@ -625,6 +642,11 @@ class _TopBar extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 10),
+          StatusChip(
+            appState.connected ? 'Live' : 'Demo',
+            appState.connected ? NahbarColors.teal : NahbarColors.muted,
+          ),
+          const SizedBox(width: 8),
           _IconBadge(
             icon: Icons.sync,
             color: appState.online ? NahbarColors.green : NahbarColors.amber,

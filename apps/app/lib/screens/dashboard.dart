@@ -11,6 +11,16 @@ class DashboardPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final live = appState.connected;
+    final today = DateTime.now();
+    final visits = live
+        ? appState.visits
+              .where((v) => DateUtils.isSameDay(v.start, today))
+              .toList()
+        : appState.visits;
+    final running = live
+        ? visits.where((v) => v.status == 'in_progress').length
+        : 1;
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
       child: Column(
@@ -42,22 +52,30 @@ class DashboardPage extends StatelessWidget {
                 width: 255,
                 child: KpiCard(
                   label: 'Aktive Kunden',
-                  value: '118',
+                  value: live
+                      ? '${appState.clients.where((c) => c.status == 'active').length}'
+                      : '118',
                   icon: Icons.people_outline,
                   color: NahbarColors.teal,
-                  delta: '+3',
-                  footnote: '2 pausiert · 1 beendet',
+                  delta: live ? null : '+3',
+                  footnote: live
+                      ? '${appState.clients.where((c) => c.status == 'paused').length} pausiert · ${appState.clients.where((c) => c.status == 'ended').length} beendet'
+                      : '2 pausiert · 1 beendet',
                 ),
               ),
               SizedBox(
                 width: 255,
                 child: KpiCard(
                   label: 'Mitarbeitende',
-                  value: '34',
+                  value: live
+                      ? '${appState.employees.where((e) => e.active).length}'
+                      : '34',
                   icon: Icons.badge_outlined,
                   color: NahbarColors.blue,
-                  delta: '+2',
-                  footnote: '28 in Voll- oder Teilzeit',
+                  delta: live ? null : '+2',
+                  footnote: live
+                      ? '${appState.employees.where((e) => e.active && (e.employmentType == 'full_time' || e.employmentType == 'part_time')).length} in Voll- oder Teilzeit'
+                      : '28 in Voll- oder Teilzeit',
                 ),
               ),
               SizedBox(
@@ -67,7 +85,7 @@ class DashboardPage extends StatelessWidget {
                   value: percent(appState.averageUtilization),
                   icon: Icons.insights_outlined,
                   color: NahbarColors.violet,
-                  delta: '−4 %',
+                  delta: live ? null : '−4 %',
                   footnote: 'Zielkorridor 80–95 %',
                 ),
               ),
@@ -90,7 +108,10 @@ class DashboardPage extends StatelessWidget {
               final chart = SectionCard(
                 title: 'Auslastung im Team',
                 subtitle: 'Ist-Stunden im Verhältnis zum Monats-Soll',
-                action: const StatusChip('November', NahbarColors.teal),
+                action: StatusChip(
+                  live ? monthDe(today) : 'November',
+                  NahbarColors.teal,
+                ),
                 child: SizedBox(height: 230, child: _UtilizationChart()),
               );
               final warnings = SectionCard(
@@ -133,14 +154,21 @@ class DashboardPage extends StatelessWidget {
               final wide = constraints.maxWidth > 1000;
               final today = SectionCard(
                 title: 'Heute im Einsatz',
-                subtitle: '${appState.visits.length} Einsätze · 1 läuft gerade',
+                subtitle: live
+                    ? '${visits.length} Einsätze · $running in Arbeit'
+                    : '${visits.length} Einsätze · 1 läuft gerade',
                 action: TextButton(
                   onPressed: () {},
                   child: const Text('Dienstplan'),
                 ),
                 child: Column(
                   children: [
-                    for (final v in appState.visits.take(5)) _VisitRow(v),
+                    if (visits.isEmpty)
+                      const Text(
+                        'Für heute sind keine Einsätze geplant.',
+                        style: AppText.small,
+                      ),
+                    for (final v in visits.take(5)) _VisitRow(v),
                   ],
                 ),
               );

@@ -12,8 +12,10 @@ mkdir -p "$ROOT/deploy/hive/bin"
 cd "$ROOT/apps/api"
 go mod tidy
 for cmd in server migrate seed; do
+  output="$cmd"
+  if [[ "$cmd" == server ]]; then output=api; fi
   CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" \
-    -o "$ROOT/deploy/hive/bin/$cmd" "./cmd/$cmd"
+    -o "$ROOT/deploy/hive/bin/$output" "./cmd/$cmd"
 done
 
 echo "==> Build Flutter web"

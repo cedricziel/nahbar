@@ -1,6 +1,10 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../api_client.dart';
+import '../api_mapping.dart';
 import '../app_state.dart';
 import '../models.dart';
 import '../theme.dart';
@@ -17,6 +21,7 @@ class _AssistantPageState extends State<AssistantPage> {
   final _input = TextEditingController();
   final _scroll = ScrollController();
   late final List<ChatMessage> _messages;
+  bool _sending = false;
 
   @override
   void initState() {
@@ -25,10 +30,12 @@ class _AssistantPageState extends State<AssistantPage> {
       ChatMessage.assistant(
         'Guten Morgen, ${appState.userName.split(' ').first}. Ich arbeite mit deinen Rechten und kann Kunden, Einsätze, Budgets, Urlaub, Rechnungen und Fahrtkosten prüfen. Was möchtest du wissen?',
       ),
-      ChatMessage.user('Zeige mir die Budget-Warnungen.'),
-      _run('Zeige mir die Budget-Warnungen.'),
-      ChatMessage.user('Welche Einsätze sind heute geplant?'),
-      _run('Welche Einsätze sind heute geplant?'),
+      if (!appState.connected) ...[
+        ChatMessage.user('Zeige mir die Budget-Warnungen.'),
+        _run('Zeige mir die Budget-Warnungen.'),
+        ChatMessage.user('Welche Einsätze sind heute geplant?'),
+        _run('Welche Einsätze sind heute geplant?'),
+      ],
     ];
   }
 
@@ -39,14 +46,57 @@ class _AssistantPageState extends State<AssistantPage> {
     super.dispose();
   }
 
-  void _send([String? prompt]) {
+  Future<void> _send([String? prompt]) async {
     final text = (prompt ?? _input.text).trim();
-    if (text.isEmpty) return;
+    if (text.isEmpty || _sending) return;
+    final live = appState.connected;
+    final history = [
+      for (final message in _messages)
+        {
+          'role': message.isUser ? 'user' : 'assistant',
+          'content': message.text,
+        },
+    ];
+    final userMessage = ChatMessage.user(text);
     setState(() {
-      _messages.add(ChatMessage.user(text));
-      _messages.add(_run(text));
+      _messages.add(userMessage);
       _input.clear();
+      _sending = live;
     });
+    if (live) {
+      final sent = await runApiAction(context, () async {
+        final response = await appState.assistantChat(text, history);
+        if (!mounted) return;
+        setState(
+          () => _messages.add(
+            ChatMessage.assistant(
+              response['reply'] as String,
+              calls: jsonRows(response['toolCalls'])
+                  .map(
+                    (call) => AssistantToolCall(
+                      call['name'] as String,
+                      const JsonEncoder.withIndent('  ')
+                          .convert(call['result']),
+                      error: call['error'] as String?,
+                    ),
+                  )
+                  .toList(),
+            ),
+          ),
+        );
+      });
+      if (!mounted) return;
+      setState(() {
+        _sending = false;
+        if (!sent) {
+          _messages.remove(userMessage);
+          if (_input.text.isEmpty) _input.text = text;
+        }
+      });
+    } else {
+      final answer = _run(text);
+      setState(() => _messages.add(answer));
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scroll.hasClients) {
         _scroll.animateTo(
@@ -89,8 +139,9 @@ class _AssistantPageState extends State<AssistantPage> {
                         _MessageBubble(message: _messages[i]),
                   ),
                 ),
+                if (_sending) const LinearProgressIndicator(),
                 _Suggestions(onPick: _send),
-                _Composer(controller: _input, onSend: _send),
+                _Composer(controller: _input, onSend: _sending ? null : _send),
               ],
             ),
           );
@@ -100,7 +151,23 @@ class _AssistantPageState extends State<AssistantPage> {
               children: [
                 Expanded(child: chat),
                 const SizedBox(height: 16),
-                aside,
+                OutlinedButton.icon(
+                  onPressed: () => showDialog<void>(
+                    context: context,
+                    builder: (context) => Dialog(
+                      child: SizedBox(
+                        width: 440,
+                        height: 520,
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: aside,
+                        ),
+                      ),
+                    ),
+                  ),
+                  icon: const Icon(Icons.settings_outlined),
+                  label: const Text('Tools und MCP-Zugang'),
+                ),
               ],
             );
           }
@@ -145,17 +212,20 @@ class _ChatHeader extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Row(
+                Row(
                   children: [
-                    Text(
+                    const Text(
                       'Nahbar Assistent',
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    SizedBox(width: 8),
-                    StatusChip('Rollenbewusst', NahbarColors.teal),
+                    const SizedBox(width: 8),
+                    StatusChip(
+                      appState.connected ? 'Live' : 'Demo',
+                      NahbarColors.teal,
+                    ),
                   ],
                 ),
                 Text(
@@ -240,9 +310,9 @@ class _MessageBubble extends StatelessWidget {
                 ),
               ),
             ),
-            if (message.call != null) ...[
+            for (final call in message.calls) ...[
               const SizedBox(height: 7),
-              _ToolCallCard(call: message.call!),
+              _ToolCallCard(call: call),
             ],
           ],
         ),
@@ -286,12 +356,15 @@ class _ToolCallCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              Text(
-                call.name,
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
-                  color: color,
+              Flexible(
+                child: Text(
+                  call.name,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: color,
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
@@ -357,7 +430,7 @@ class _Suggestions extends StatelessWidget {
 class _Composer extends StatelessWidget {
   const _Composer({required this.controller, required this.onSend});
   final TextEditingController controller;
-  final VoidCallback onSend;
+  final VoidCallback? onSend;
 
   @override
   Widget build(BuildContext context) {
@@ -368,7 +441,7 @@ class _Composer extends StatelessWidget {
           Expanded(
             child: TextField(
               controller: controller,
-              onSubmitted: (_) => onSend(),
+              onSubmitted: (_) => onSend?.call(),
               decoration: const InputDecoration(
                 hintText: 'Frage den Assistenten … z. B. „Genehmige den Urlaub von Sabine Vogt“',
                 prefixIcon: Icon(Icons.chat_bubble_outline, size: 17),
@@ -458,7 +531,7 @@ class _AssistantAside extends StatelessWidget {
               children: [
                 const Text('Endpunkt', style: AppText.label),
                 const SizedBox(height: 5),
-                _CodeBox('https://mcsoft.58lab.org/mcp'),
+                const _CodeBox(_mcpEndpoint),
                 const SizedBox(height: 10),
                 const Text('Authentifizierung', style: AppText.label),
                 const SizedBox(height: 5),
@@ -467,9 +540,11 @@ class _AssistantAside extends StatelessWidget {
                 SizedBox(
                   width: double.infinity,
                   child: FilledButton.icon(
-                    onPressed: () => _showKeyDialog(context),
+                    onPressed: appState.connected
+                        ? () => showMcpKeys(context)
+                        : null,
                     icon: const Icon(Icons.key_outlined, size: 16),
-                    label: const Text('API-Schlüssel erzeugen'),
+                    label: const Text('API-Schlüssel verwalten'),
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -520,57 +595,182 @@ class _AssistantAside extends StatelessWidget {
       ),
     );
   }
+}
 
-  void _showKeyDialog(BuildContext context) {
-    showDialog(
+const _mcpEndpoint = 'https://mcsoft.58lab.org/mcp';
+
+void showMcpKeys(BuildContext context) {
+  showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => const _McpKeysDialog(),
+  );
+}
+
+class _McpKeysDialog extends StatefulWidget {
+  const _McpKeysDialog();
+
+  @override
+  State<_McpKeysDialog> createState() => _McpKeysDialogState();
+}
+
+class _McpKeysDialogState extends State<_McpKeysDialog> {
+  final _name = TextEditingController();
+  late Future<List<ApiKey>> _keys = appState.getApiKeys();
+  String? _newKey;
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  Future<void> _create() async {
+    final name = _name.text.trim();
+    if (name.isEmpty || _saving) return;
+    setState(() => _saving = true);
+    await runApiAction(context, () async {
+      final key = await appState.createApiKey(name);
+      if (!mounted) return;
+      setState(() {
+        _newKey = key;
+        _keys = appState.getApiKeys();
+        _name.clear();
+      });
+    });
+    if (mounted) setState(() => _saving = false);
+  }
+
+  Future<void> _revoke(ApiKey key) async {
+    final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('MCP-Schlüssel erzeugen'),
-        content: SizedBox(
-          width: 480,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Der Schlüssel wird nur einmal angezeigt. Er erbt deine Rolle und kann jederzeit widerrufen werden.',
-                style: AppText.small,
-              ),
-              const SizedBox(height: 12),
-              _CodeBox('nk_demo_7f3a9c2e8b1d4f6a0c5e9b2d8a4f1c7e'),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  OutlinedButton.icon(
-                    onPressed: () {
-                      Clipboard.setData(
-                        const ClipboardData(
-                          text: 'nk_demo_7f3a9c2e8b1d4f6a0c5e9b2d8a4f1c7e',
-                        ),
-                      );
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Schlüssel kopiert.')),
-                      );
-                    },
-                    icon: const Icon(Icons.copy, size: 15),
-                    label: const Text('Kopieren'),
-                  ),
-                  const SizedBox(width: 8),
-                  const StatusChip('90 Tage', NahbarColors.amber),
-                ],
-              ),
-            ],
-          ),
-        ),
+        title: const Text('API-Schlüssel widerrufen?'),
+        content: Text('Verbindungen mit „${key.name}“ verlieren den Zugriff.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Schließen'),
+            child: const Text('Abbrechen'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Widerrufen'),
           ),
         ],
       ),
     );
+    if (!mounted || confirmed != true) return;
+    setState(() => _saving = true);
+    await runApiAction(context, () async {
+      await appState.deleteApiKey(key.id);
+      if (mounted) setState(() => _keys = appState.getApiKeys());
+    });
+    if (mounted) setState(() => _saving = false);
   }
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+    canPop: !_saving,
+    child: AlertDialog(
+      title: const Text('MCP-Zugang'),
+      scrollable: true,
+      content: SizedBox(
+        width: 480,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const _CodeBox(_mcpEndpoint),
+            const SizedBox(height: 14),
+            if (_newKey case final key?) ...[
+              const Text(
+                'Kopiere den Schlüssel jetzt. Er wird nur einmal angezeigt.',
+              ),
+              const SizedBox(height: 6),
+              _CodeBox(key),
+              TextButton.icon(
+                onPressed: () => Clipboard.setData(ClipboardData(text: key)),
+                icon: const Icon(Icons.copy, size: 15),
+                label: const Text('Schlüssel kopieren'),
+              ),
+            ],
+            const Text('API-Schlüssel', style: AppText.label),
+            FutureBuilder<List<ApiKey>>(
+              future: _keys,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState != ConnectionState.done) {
+                  return const LinearProgressIndicator();
+                }
+                if (snapshot.hasError) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('${snapshot.error}'),
+                      TextButton(
+                        onPressed: () =>
+                            setState(() => _keys = appState.getApiKeys()),
+                        child: const Text('Erneut laden'),
+                      ),
+                    ],
+                  );
+                }
+                final keys = snapshot.data ?? const [];
+                if (keys.isEmpty) {
+                  return const Text('Keine API-Schlüssel vorhanden.');
+                }
+                return Column(
+                  children: [
+                    for (final key in keys)
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(key.name),
+                        subtitle: Text('Erstellt am ${dateDe(key.createdAt)}'),
+                        trailing: appState.canManageOffice
+                            ? IconButton(
+                                onPressed: _saving ? null : () => _revoke(key),
+                                tooltip: 'Schlüssel widerrufen',
+                                icon: const Icon(Icons.delete_outline),
+                              )
+                            : null,
+                      ),
+                  ],
+                );
+              },
+            ),
+            if (appState.canManageOffice) ...[
+              const SizedBox(height: 12),
+              TextField(
+                controller: _name,
+                enabled: !_saving,
+                decoration: const InputDecoration(
+                  labelText: 'Name des neuen Schlüssels',
+                ),
+                onChanged: (_) => setState(() {}),
+                onSubmitted: (_) => _create(),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                onPressed: _saving || _name.text.trim().isEmpty
+                    ? null
+                    : _create,
+                icon: const Icon(Icons.key_outlined, size: 16),
+                label: Text(
+                  _saving ? 'Bitte warten …' : 'API-Schlüssel erzeugen',
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _saving ? null : () => Navigator.pop(context),
+          child: const Text('Schließen'),
+        ),
+      ],
+    ),
+  );
 }
 
 class _CodeBox extends StatelessWidget {
@@ -602,14 +802,17 @@ class _CodeBox extends StatelessWidget {
 // --- Assistant engine (demo, mirrors the backend tool registry) ---
 
 class ChatMessage {
-  ChatMessage._(this.isUser, this.text, {this.call});
+  ChatMessage._(this.isUser, this.text, {this.calls = const []});
   factory ChatMessage.user(String text) => ChatMessage._(true, text);
-  factory ChatMessage.assistant(String text, {AssistantToolCall? call}) =>
-      ChatMessage._(false, text, call: call);
+  factory ChatMessage.assistant(
+    String text, {
+    AssistantToolCall? call,
+    List<AssistantToolCall>? calls,
+  }) => ChatMessage._(false, text, calls: calls ?? [?call]);
 
   final bool isUser;
   final String text;
-  final AssistantToolCall? call;
+  final List<AssistantToolCall> calls;
 }
 
 class AssistantToolCall {
@@ -677,6 +880,7 @@ const assistantTools = [
 ];
 
 String roleCode() {
+  if (appState.currentUser case final user?) return user.role;
   final r = appState.role.toLowerCase();
   if (r.contains('pflegedienst')) return 'pdl';
   if (r.contains('team')) return 'teamlead';
@@ -785,7 +989,7 @@ class AssistantEngine {
           ),
         );
       }
-      appState.approveAbsence(target.id);
+      appState.updateDemoAbsence(target.id, true);
       return (
         'Der Urlaub von ${target.employeeName} (${dateDe(target.start)} – ${dateDe(target.end)}, ${target.days.toStringAsFixed(0)} Tage) wurde genehmigt. Der Saldo wurde aktualisiert.',
         AssistantToolCall(

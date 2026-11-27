@@ -4,6 +4,7 @@ import '../app_state.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'schedule.dart' show showAssignmentDialog;
 
 class TerminePage extends StatefulWidget {
   const TerminePage({super.key});
@@ -24,7 +25,25 @@ class _TerminePageState extends State<TerminePage> {
   @override
   Widget build(BuildContext context) {
     final days = List.generate(7, (i) => _monday.add(Duration(days: i)));
-    final todayVisits = appState.visits;
+    final live = appState.connected;
+    final today = DateTime.now();
+    final selectedDate = days[_weekday - 1];
+    final todayVisits = live
+        ? appState.visits
+              .where((v) => DateUtils.isSameDay(v.start, today))
+              .toList()
+        : appState.visits;
+    final weekVisits = appState.visits.where(
+      (v) =>
+          !v.start.isBefore(_monday) &&
+          v.start.isBefore(days.last.add(const Duration(days: 1))),
+    );
+    final selectedVisits = live
+        ? weekVisits
+              .where((v) => DateUtils.isSameDay(v.start, selectedDate))
+              .toList()
+        : todayVisits;
+    final showVisits = live || _weekday == today.weekday;
     final selectedAssignments = appState.assignments
         .where((a) => a.weekday == _weekday)
         .toList();
@@ -45,7 +64,23 @@ class _TerminePageState extends State<TerminePage> {
                 label: const Text('Export'),
               ),
               FilledButton.icon(
-                onPressed: () => _showNewAppointment(context),
+                onPressed:
+                    !appState.canPlan ||
+                        appState.saving('schedule') ||
+                        appState.clients.isEmpty ||
+                        appState.employees.isEmpty
+                    ? null
+                    : () {
+                        if (appState.connected) {
+                          showAssignmentDialog(
+                            context,
+                            monday: _monday,
+                            initialWeekday: _weekday,
+                          );
+                        } else {
+                          _showNewAppointment(context);
+                        }
+                      },
                 icon: const Icon(Icons.add, size: 18),
                 label: const Text('Termin anlegen'),
               ),
@@ -71,11 +106,12 @@ class _TerminePageState extends State<TerminePage> {
                 width: 250,
                 child: KpiCard(
                   label: 'Diese Woche',
-                  value: '${appState.assignments.length}',
+                  value:
+                      '${live ? weekVisits.length : appState.assignments.length}',
                   icon: Icons.event_note_outlined,
                   color: NahbarColors.blue,
                   footnote:
-                      '${appState.assignments.where((a) => a.weekday <= 5).length} Werktagstermine',
+                      '${live ? weekVisits.where((v) => v.start.weekday <= 5).length : appState.assignments.where((a) => a.weekday <= 5).length} Termine von Montag bis Freitag',
                 ),
               ),
               SizedBox(
@@ -183,8 +219,8 @@ class _TerminePageState extends State<TerminePage> {
                 title: _weekday == DateTime.now().weekday
                     ? 'Heute, ${dateDe(DateTime.now())}'
                     : '${weekdayDe(_monday.add(Duration(days: _weekday - 1)))}, ${dateDe(_monday.add(Duration(days: _weekday - 1)))}',
-                subtitle: _weekday == DateTime.now().weekday
-                    ? '${todayVisits.length} Einsätze · Check-in und Unterschrift'
+                subtitle: showVisits
+                    ? '${selectedVisits.length} Einsätze · Check-in und Unterschrift'
                     : '${selectedAssignments.length} wiederkehrende Termine',
                 action: TextButton(
                   onPressed: () {},
@@ -192,15 +228,14 @@ class _TerminePageState extends State<TerminePage> {
                 ),
                 child: Column(
                   children: [
-                    if (_weekday == DateTime.now().weekday)
-                      for (final v in todayVisits) _AppointmentRow(visit: v)
+                    if (showVisits)
+                      for (final v in selectedVisits) _AppointmentRow(visit: v)
                     else
                       for (final a in selectedAssignments)
                         _AssignmentRow(assignment: a),
-                    if ((_weekday == DateTime.now().weekday
-                            ? todayVisits
-                            : selectedAssignments)
-                        .isEmpty)
+                    if (showVisits
+                        ? selectedVisits.isEmpty
+                        : selectedAssignments.isEmpty)
                       const Padding(
                         padding: EdgeInsets.all(24),
                         child: Text(
@@ -321,6 +356,7 @@ class _TerminePageState extends State<TerminePage> {
                     serviceName: 'Einzelbetreuung',
                     color: 0xFF0F766E,
                   ),
+                  validFrom: _monday,
                 );
                 Navigator.pop(dialogContext);
                 setState(() {});

@@ -1,9 +1,186 @@
 import 'package:flutter/foundation.dart';
 
+import 'api_client.dart';
+import 'api_mapping.dart';
 import 'demo_data.dart';
 import 'models.dart';
 
 class AppState extends ChangeNotifier {
+  AppState({ApiClient? api}) : _api = api ?? ApiClient();
+
+  final ApiClient _api;
+  ApiUser? currentUser;
+  bool get connected => currentUser != null;
+  String? get token => connected ? _api.token : null;
+  bool loading = false;
+  DateTime? scheduleWeek;
+
+  static DateTime currentMonday() {
+    final now = DateTime.now();
+    return DateTime(now.year, now.month, now.day - now.weekday + 1);
+  }
+
+  String? error;
+  final _pending = <String>{};
+  bool saving(String id) => _pending.contains(id);
+
+  bool get canManageOffice =>
+      !connected || const {'office', 'pdl'}.contains(currentUser?.role);
+
+  bool get canPlan => canManageOffice || currentUser?.role == 'teamlead';
+
+  Future<bool> connect(String email, String password) async {
+    if (loading) return false;
+    if (connected) openDemo();
+    loading = true;
+    error = null;
+    notifyListeners();
+    try {
+      _api.token = await _api.login(email.trim(), password);
+      final user = await _api.me();
+
+      final updates = <void Function()>[];
+      Future<void> load<T>(
+        List<T> target,
+        Future<List<T>> Function()? fetch,
+      ) async {
+        final items = fetch == null ? <T>[] : await fetch();
+        updates.add(() => _replaceAll(target, items));
+      }
+
+      final field = user.role == 'field';
+      final client = user.role == 'client';
+      final monday = currentMonday();
+      await Future.wait([
+        load(clients, field ? null : _api.clients),
+        load(employees, field || client ? null : _api.employees),
+        load(serviceTypes, _api.serviceTypes),
+        load(payers, field || client ? null : _api.payers),
+        load(absences, client ? null : _api.absences),
+        load(invoices, field ? null : _api.invoices),
+        load(visits, client ? null : _api.visits),
+        load(trips, client ? null : _api.trips),
+        load(statements, client ? null : _api.statements),
+        load(assignments, field || client ? null : () => _api.schedule(monday)),
+      ]);
+      for (final update in updates) {
+        update();
+      }
+
+      currentUser = user;
+      scheduleWeek = monday;
+      userName = user.name;
+      tenant = user.tenantName;
+      role = switch (user.role) {
+        'office' => _demoRole,
+        'pdl' => 'Pflegedienstleitung',
+        'teamlead' => 'Teamleitung',
+        'field' => 'Betreuungskraft',
+        'client' => 'Kunde',
+        _ => user.role,
+      };
+      online = true;
+      pendingSync = 0;
+      return true;
+    } catch (failure) {
+      _api.token = null;
+      error = failure is ApiError
+          ? failure.message
+          : 'Die API hat eine unerwartete Antwort gesendet.';
+      return false;
+    } finally {
+      loading = false;
+      notifyListeners();
+    }
+  }
+
+  static const _demoName = 'Sabine Weber';
+  static const _demoRole = 'Büro / Verwaltung';
+  static const _demoTenant = 'Lebensnah Betreuung Düsseldorf';
+
+  void openDemo({String name = _demoName, String demoRole = _demoRole}) {
+    if (loading) return;
+    if (connected) {
+      _replaceAll(clients, demoClients());
+      _replaceAll(employees, demoEmployees());
+      _replaceAll(serviceTypes, demoServiceTypes());
+      _replaceAll(payers, demoPayers());
+      _replaceAll(assignments, demoAssignments(clients));
+      _replaceAll(visits, demoVisits());
+      _replaceAll(absences, demoAbsences());
+      _replaceAll(invoices, demoInvoices(clients));
+      _replaceAll(trips, demoTrips());
+      _replaceAll(statements, demoStatements());
+      pendingSync = 2;
+      online = true;
+    }
+    currentUser = null;
+    scheduleWeek = null;
+    _api.token = null;
+    error = null;
+    _pending.clear();
+    tenant = _demoTenant;
+    userName = name;
+    role = demoRole;
+    notifyListeners();
+  }
+
+  void _replaceAll<T>(List<T> target, List<T> items) {
+    target
+      ..clear()
+      ..addAll(items);
+  }
+
+  void _replace<T>(List<T> list, bool Function(T) match, T value) {
+    final index = list.indexWhere(match);
+    if (index >= 0) list[index] = value;
+  }
+
+  Future<void> _save<T>(
+    String id,
+    Future<T> Function() request,
+    void Function(T) apply,
+  ) async {
+    if (!_pending.add(id)) {
+      throw const ApiError('Diese Änderung wird bereits gespeichert.');
+    }
+    final session = currentUser;
+    notifyListeners();
+    try {
+      final result = await request();
+      if (identical(currentUser, session)) apply(result);
+    } finally {
+      if (identical(currentUser, session)) {
+        _pending.remove(id);
+        notifyListeners();
+      }
+    }
+  }
+
+  Future<Json> assistantChat(String message, List<Json> history) async {
+    final session = currentUser;
+    final response = await _api.chat(message, history);
+    if (identical(currentUser, session)) {
+      for (final call in jsonRows(response['toolCalls'])) {
+        final result = call['result'];
+        if (call['name'] == 'approve_absence' &&
+            result is Map &&
+            result['approved'] == true) {
+          final absence = absences
+              .where((item) => item.id == result['id'])
+              .firstOrNull;
+          absence?.status = 'approved';
+          notifyListeners();
+        }
+      }
+    }
+    return response;
+  }
+
+  Future<List<ApiKey>> getApiKeys() => _api.apiKeys();
+  Future<String> createApiKey(String name) => _api.createApiKey(name);
+  Future<void> deleteApiKey(String id) => _api.deleteApiKey(id);
+
   final List<Client> clients = demoClients();
   final List<Employee> employees = demoEmployees();
   final List<ServiceType> serviceTypes = demoServiceTypes();
@@ -15,9 +192,9 @@ class AppState extends ChangeNotifier {
   final List<Trip> trips = demoTrips();
   final List<TravelStatement> statements = demoStatements();
 
-  String userName = 'Sabine Weber';
-  String role = 'Büro / Verwaltung';
-  String tenant = 'Lebensnah Betreuung Düsseldorf';
+  String userName = _demoName;
+  String role = _demoRole;
+  String tenant = _demoTenant;
   int pendingSync = 2;
   bool online = true;
 
@@ -40,19 +217,53 @@ class AppState extends ChangeNotifier {
         active.length;
   }
 
-  void approveAbsence(String id) {
-    final a = absences.firstWhere((x) => x.id == id);
-    a.status = 'approved';
+  Future<void> approveAbsence(String id) => _decideAbsence(id, true);
+  Future<void> rejectAbsence(String id) => _decideAbsence(id, false);
+
+  Future<void> _decideAbsence(String id, bool approve) async {
+    if (connected) {
+      return _save(
+        id,
+        () => _api.decideAbsence(id, approve: approve),
+        (updated) => _replace(absences, (a) => a.id == id, updated),
+      );
+    }
+    updateDemoAbsence(id, approve);
+  }
+
+  void updateDemoAbsence(String id, bool approve) {
+    if (connected) return;
+    final absence = absences.firstWhere((a) => a.id == id);
+    absence.status = approve ? 'approved' : 'rejected';
     notifyListeners();
   }
 
-  void rejectAbsence(String id) {
-    final a = absences.firstWhere((x) => x.id == id);
-    a.status = 'rejected';
-    notifyListeners();
+  Future<void> loadInvoice(String id) async {
+    if (!connected) return;
+    await _save(
+      id,
+      () => _api.invoice(id),
+      (updated) => _replace(invoices, (i) => i.id == id, updated),
+    );
   }
 
-  void issueInvoice(String id) {
+  Future<void> loadSchedule(DateTime monday) async {
+    if (!connected) return;
+    await _save('schedule', () => _api.schedule(monday), (items) {
+      _replaceAll(assignments, items);
+      scheduleWeek = monday;
+    });
+  }
+
+  Future<void> issueInvoice(String id) async {
+    if (connected) {
+      return _save(
+        id,
+        () => _api.issueInvoice(id),
+        (updated) => _replace(invoices, (i) => i.id == id, updated),
+      );
+    }
+
     final inv = invoices.firstWhere((x) => x.id == id);
     if (inv.status != 'draft') return;
     inv.issuedAt = DateTime.now();
@@ -65,20 +276,60 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  void payInvoice(String id) {
+  Future<void> payInvoice(String id) async {
+    if (connected) {
+      return _save(
+        id,
+        () => _api.payInvoice(id),
+        (updated) => _replace(invoices, (i) => i.id == id, updated),
+      );
+    }
     final inv = invoices.firstWhere((x) => x.id == id);
     inv.status = 'paid';
     inv.paidAt = DateTime.now();
     notifyListeners();
   }
 
-  void startVisit(String id) {
+  Future<void> startVisit(
+    String id, {
+    double? lat,
+    double? lng,
+    double? accuracy,
+  }) async {
+    if (connected) {
+      return _save(
+        id,
+        () => _api.startVisit(id, lat: lat, lng: lng, accuracy: accuracy),
+        (updated) => _replace(visits, (v) => v.id == id, updated),
+      );
+    }
     final v = visits.firstWhere((x) => x.id == id);
     v.status = 'in_progress';
     notifyListeners();
   }
 
-  void completeVisit(String id, {String notes = ''}) {
+  Future<void> completeVisit(
+    String id, {
+    String notes = '',
+    String? signatureData,
+    double? lat,
+    double? lng,
+    double? accuracy,
+  }) async {
+    if (connected) {
+      return _save(
+        id,
+        () => _api.completeVisit(
+          id,
+          notes: notes,
+          signatureData: signatureData,
+          lat: lat,
+          lng: lng,
+          accuracy: accuracy,
+        ),
+        (updated) => _replace(visits, (v) => v.id == id, updated),
+      );
+    }
     final v = visits.firstWhere((x) => x.id == id);
     v.status = 'completed';
     v.signature = true;
@@ -86,12 +337,38 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  void addAssignment(Assignment a) {
+  Future<void> loadNewVisits() async {
+    if (!connected) return;
+    await _save('visits', _api.visits, (items) {
+      final knownIds = visits.map((visit) => visit.id).toSet();
+      visits.addAll(items.where((visit) => !knownIds.contains(visit.id)));
+      visits.sort((first, second) => first.start.compareTo(second.start));
+    });
+  }
+
+  Future<void> addAssignment(
+    Assignment a, {
+    required DateTime validFrom,
+  }) async {
+    if (connected) {
+      return _save('schedule', () => _api.createAssignment(a, validFrom), (
+        assignment,
+      ) {
+        final week = scheduleWeek;
+        if (week != null &&
+            validFrom.isBefore(DateTime(week.year, week.month, week.day + 7))) {
+          assignments.add(assignment);
+        }
+      });
+    }
     assignments.add(a);
     notifyListeners();
   }
 
-  void addClient(Client c) {
+  Future<void> addClient(Client c) async {
+    if (connected) {
+      return _save('new-client', () => _api.createClient(c), clients.add);
+    }
     clients.add(c);
     notifyListeners();
   }

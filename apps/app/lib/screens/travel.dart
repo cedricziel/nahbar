@@ -313,19 +313,23 @@ class _StatementRow extends StatelessWidget {
           const SizedBox(width: 12),
           if (statement.status == 'submitted')
             FilledButton(
-              onPressed: () {
-                appState.statements.removeWhere((s) => s.id == statement.id);
-                appState.statements.add(
-                  TravelStatement(
-                    id: statement.id,
-                    employeeName: statement.employeeName,
-                    period: statement.period,
-                    km: statement.km,
-                    status: 'approved',
-                  ),
-                );
-                appState.refresh();
-              },
+              onPressed: appState.connected
+                  ? null
+                  : () {
+                      appState.statements.removeWhere(
+                        (s) => s.id == statement.id,
+                      );
+                      appState.statements.add(
+                        TravelStatement(
+                          id: statement.id,
+                          employeeName: statement.employeeName,
+                          period: statement.period,
+                          km: statement.km,
+                          status: 'approved',
+                        ),
+                      );
+                      appState.refresh();
+                    },
               style: FilledButton.styleFrom(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 12,

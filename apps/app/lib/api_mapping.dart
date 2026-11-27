@@ -1,0 +1,239 @@
+import 'package:intl/intl.dart';
+
+import 'models.dart';
+
+typedef Json = Map<String, dynamic>;
+
+List<Json> jsonRows(Object? value) =>
+    (value as List<dynamic>? ?? const []).cast<Json>();
+
+String apiDate(DateTime date) => DateFormat('yyyy-MM-dd').format(date);
+
+extension _Fields on Json {
+  String text(String key) => this[key] as String? ?? '';
+  int integer(String key) => (this[key] as num?)?.toInt() ?? 0;
+  double decimal(String key) => (this[key] as num?)?.toDouble() ?? 0;
+  DateTime day(String key) => DateTime.parse(text(key).split('T').first);
+  DateTime? optionalDay(String key) => text(key).isEmpty ? null : day(key);
+  DateTime? timestamp(String key) => DateTime.tryParse(text(key))?.toLocal();
+  List<Json> rows(String key) => jsonRows(this[key]);
+}
+
+Client clientFromJson(Json row) => Client(
+  id: row.text('id'),
+  firstName: row.text('firstName'),
+  lastName: row.text('lastName'),
+  birthDate: row.day('birthDate'),
+  careLevel: row.integer('careLevel'),
+  street: row.text('street'),
+  zip: row.text('zip'),
+  city: row.text('city'),
+  phone: row.text('phone'),
+  payerId: row['payerId'] as String?,
+  payer: row.text('payerName'),
+  billingMode: row.text('billingMode') == 'assignment'
+      ? 'Abtretung'
+      : 'Privatrechnung',
+  assignmentSigned: row['assignmentSigned'] == true,
+  budgetCents: row.integer('budgetCents'),
+  usedCents: row.integer('budgetUsedCents'),
+  status: row.text('status'),
+  plannedHours: row.decimal('plannedHours'),
+  actualHours: row.decimal('actualHours'),
+  notes: row.text('notes'),
+  contacts: row
+      .rows('contacts')
+      .map(
+        (contact) => ClientContact(
+          name: contact.text('name'),
+          relation: contact.text('relation'),
+          phone: contact.text('phone'),
+          email: contact.text('email'),
+          authorized: contact['authorized'] == true,
+        ),
+      )
+      .toList(),
+);
+
+Json clientToJson(Client client) => {
+  'firstName': client.firstName,
+  'lastName': client.lastName,
+  'birthDate': apiDate(client.birthDate),
+  'careLevel': client.careLevel,
+  'street': client.street,
+  'zip': client.zip,
+  'city': client.city,
+  'phone': client.phone,
+  'payerId': client.payerId,
+  'billingMode': client.assignmentSigned ? 'assignment' : 'private',
+  'assignmentSigned': client.assignmentSigned,
+  'budgetCents': client.budgetCents,
+  'status': client.status,
+  'notes': client.notes,
+  'contacts': [
+    for (final contact in client.contacts)
+      {
+        'name': contact.name,
+        'relation': contact.relation,
+        'phone': contact.phone,
+        'email': contact.email,
+        'authorized': contact.authorized,
+      },
+  ],
+};
+
+Employee employeeFromJson(Json row) => Employee(
+  id: row.text('id'),
+  firstName: row.text('firstName'),
+  lastName: row.text('lastName'),
+  team: row.text('team'),
+  employmentType: row.text('employmentType'),
+  weeklyHours: row.decimal('weeklyHours'),
+  targetHours: row.decimal('targetHours'),
+  plannedHours: row.decimal('plannedHours'),
+  actualHours: row.decimal('actualHours'),
+  vacationDays: row.decimal('vacationDays'),
+  vacationCarryover: row.decimal('vacationCarryover'),
+  vacationUsed: row.decimal('vacationUsed'),
+  qualifications: row
+      .rows('qualifications')
+      .map((q) => q.text('name'))
+      .toList(),
+  active: row['active'] == true,
+);
+
+ServiceType serviceTypeFromJson(Json row) => ServiceType(
+  row.text('id'),
+  row.text('name'),
+  row.text('category'),
+  row.integer('priceCents'),
+  active: row['active'] == true,
+);
+
+Payer payerFromJson(Json row) => Payer(
+  row.text('id'),
+  row.text('name'),
+  row.text('type'),
+  row.text('ikNumber'),
+);
+
+Assignment assignmentFromJson(Json row, {int color = 0xFF0F766E}) => Assignment(
+  id: row.text('id'),
+  clientId: row.text('clientId'),
+  clientName: row.text('clientName'),
+  employeeId: row.text('employeeId'),
+  weekday: row.integer('weekday'),
+  start: row.text('startTime'),
+  end: row.text('endTime'),
+  serviceTypeId: row.text('serviceTypeId'),
+  serviceName: row.text('serviceName'),
+  color: color,
+);
+
+List<Assignment> assignmentsFromSchedule(Json row) {
+  final colors = {
+    for (final employee in row.rows('employees'))
+      employee.text('id'): int.tryParse(
+        employee.text('color').replaceFirst('#', 'FF'),
+        radix: 16,
+      ),
+  };
+  return row
+      .rows('assignments')
+      .map(
+        (assignment) => assignmentFromJson(
+          assignment,
+          color: colors[assignment.text('employeeId')] ?? 0xFF0F766E,
+        ),
+      )
+      .toList();
+}
+
+Json assignmentToJson(Assignment assignment, DateTime validFrom) => {
+  'clientId': assignment.clientId,
+  'employeeId': assignment.employeeId,
+  'serviceTypeId': assignment.serviceTypeId,
+  'weekday': assignment.weekday,
+  'startTime': assignment.start,
+  'endTime': assignment.end,
+  'validFrom': apiDate(validFrom),
+  'active': true,
+};
+
+Absence absenceFromJson(Json row) => Absence(
+  id: row.text('id'),
+  employeeId: row['employeeId'] as String?,
+  employeeName: row.text('employeeName'),
+  type: row.text('type'),
+  start: row.day('startDate'),
+  end: row.day('endDate'),
+  days: row.decimal('days'),
+  status: row.text('status'),
+  note: row.text('note'),
+);
+
+Invoice invoiceFromJson(Json row) => Invoice(
+  id: row.text('id'),
+  number: row.text('number').isEmpty ? '—' : row.text('number'),
+  clientName: row.text('clientName'),
+  payerName: row.text('payerName'),
+  periodStart: row.day('periodStart'),
+  periodEnd: row.day('periodEnd'),
+  status: row.text('status'),
+  serverTotalCents: row.integer('totalCents'),
+  issuedAt: row.timestamp('issuedAt'),
+  serverDueDate: row.optionalDay('dueDate'),
+  paidAt: row.timestamp('paidAt'),
+  lines: row
+      .rows('lines')
+      .map(
+        (line) => InvoiceLine(
+          line.text('description'),
+          line.integer('quantityMinutes'),
+          line.integer('unitPriceCents'),
+          serverAmountCents: line.integer('amountCents'),
+        ),
+      )
+      .toList(),
+);
+
+Visit visitFromJson(Json row) => Visit(
+  id: row.text('id'),
+  clientId: row.text('clientId'),
+  clientName: row.text('clientName'),
+  address: [
+    row.text('clientStreet'),
+    "${row.text('clientZip')} ${row.text('clientCity')}".trim(),
+  ].where((part) => part.isNotEmpty).join(', '),
+  serviceName: row.text('serviceName'),
+  employeeName: row.text('employeeName'),
+  start: DateTime.parse(row.text('plannedStart')).toLocal(),
+  end: DateTime.parse(row.text('plannedEnd')).toLocal(),
+  actualStart: row.timestamp('actualStart'),
+  actualEnd: row.timestamp('actualEnd'),
+  status: row.text('status'),
+  signature: row.text('signatureData').isNotEmpty,
+  notes: row.text('notes'),
+);
+
+Trip tripFromJson(Json row) => Trip(
+  id: row.text('id'),
+  employeeName: row.text('employeeName'),
+  date: row.day('tripDate'),
+  from: row.text('fromLabel'),
+  to: row.text('toLabel'),
+  km: row.decimal('distanceKm'),
+  source: row.text('distanceSource'),
+  status: row.text('status'),
+  serverAmountCents: row.integer('amountCents'),
+);
+
+TravelStatement statementFromJson(Json row) => TravelStatement(
+  id: row.text('id'),
+  employeeName: row.text('employeeName'),
+  period: monthDe(row.day('periodStart')),
+  km: row.decimal('totalKm'),
+  serverAmountCents: row.integer('totalCents'),
+  status: row.text('status'),
+  note: row.text('note'),
+);

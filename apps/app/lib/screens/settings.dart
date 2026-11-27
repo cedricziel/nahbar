@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../app_state.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'assistant.dart' show showMcpKeys;
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
@@ -21,6 +22,12 @@ class SettingsPage extends StatelessWidget {
               subtitle:
                   '${appState.tenant} · Leistungen, Preise, Kostenträger und Rollen',
               actions: [
+                if (appState.connected)
+                  OutlinedButton.icon(
+                    onPressed: () => showMcpKeys(context),
+                    icon: const Icon(Icons.key_outlined, size: 16),
+                    label: const Text('MCP-Zugang'),
+                  ),
                 OutlinedButton.icon(
                   onPressed: () {},
                   icon: const Icon(Icons.history, size: 16),

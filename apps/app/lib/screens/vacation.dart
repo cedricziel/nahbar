@@ -79,7 +79,7 @@ class VacationPage extends StatelessWidget {
                 child: KpiCard(
                   label: 'Ø Resturlaub',
                   value:
-                      '${(appState.employees.fold<double>(0, (s, e) => s + e.vacationRemaining) / appState.employees.length).toStringAsFixed(0)} Tage',
+                      '${(appState.employees.fold<double>(0, (s, e) => s + e.vacationRemaining) / (appState.employees.isEmpty ? 1 : appState.employees.length)).toStringAsFixed(0)} Tage',
                   icon: Icons.beach_access_outlined,
                   color: NahbarColors.teal,
                 ),
@@ -198,7 +198,12 @@ class _RequestRow extends StatelessWidget {
           ),
           if (absence.status == 'requested') ...[
             OutlinedButton(
-              onPressed: () => appState.rejectAbsence(absence.id),
+              onPressed: !appState.canPlan || appState.saving(absence.id)
+                  ? null
+                  : () => runApiAction(
+                      context,
+                      () => appState.rejectAbsence(absence.id),
+                    ),
               style: OutlinedButton.styleFrom(
                 foregroundColor: NahbarColors.rose,
                 padding: const EdgeInsets.symmetric(
@@ -210,7 +215,12 @@ class _RequestRow extends StatelessWidget {
             ),
             const SizedBox(width: 6),
             FilledButton(
-              onPressed: () => appState.approveAbsence(absence.id),
+              onPressed: !appState.canPlan || appState.saving(absence.id)
+                  ? null
+                  : () => runApiAction(
+                      context,
+                      () => appState.approveAbsence(absence.id),
+                    ),
               style: FilledButton.styleFrom(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 12,

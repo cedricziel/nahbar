@@ -37,22 +37,24 @@ class DunningPage extends StatelessWidget {
                 label: const Text('Mahnliste'),
               ),
               FilledButton.icon(
-                onPressed: () {
-                  for (final inv in overdue) {
-                    if (inv.dunningLevel == 0) {
-                      inv.dunningLevel = inv.suggestedDunningLevel;
-                      inv.lastReminderAt = DateTime.now();
-                    }
-                  }
-                  appState.refresh();
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text(
-                        'Mahnlauf gestartet: Mahnstufen aktualisiert.',
-                      ),
-                    ),
-                  );
-                },
+                onPressed: appState.connected
+                    ? null
+                    : () {
+                        for (final inv in overdue) {
+                          if (inv.dunningLevel == 0) {
+                            inv.dunningLevel = inv.suggestedDunningLevel;
+                            inv.lastReminderAt = DateTime.now();
+                          }
+                        }
+                        appState.refresh();
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'Mahnlauf gestartet: Mahnstufen aktualisiert.',
+                            ),
+                          ),
+                        );
+                      },
                 icon: const Icon(Icons.play_arrow, size: 18),
                 label: const Text('Mahnlauf starten'),
               ),
@@ -367,7 +369,9 @@ class _DunningRow extends StatelessWidget {
           SizedBox(
             width: 100,
             child: TextButton(
-              onPressed: () => _showReminder(context, invoice),
+              onPressed: appState.connected
+                  ? null
+                  : () => _showReminder(context, invoice),
               child: const Text('Mahnung', style: TextStyle(fontSize: 11)),
             ),
           ),

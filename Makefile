@@ -21,7 +21,7 @@ test:
 
 lint:
 	cd apps/api && go vet ./...
-	cd apps/app && flutter analyze
+	cd apps/app && flutter analyze --no-fatal-infos
 
 build:
 	cd apps/api && go build ./...

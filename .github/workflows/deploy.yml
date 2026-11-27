@@ -1,0 +1,78 @@
+name: Deploy
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Deployment environment
+        type: choice
+        options:
+          - hive
+        required: true
+concurrency:
+  group: deploy-${{ inputs.environment }}
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    env:
+      HIVE_HOST: ${{ secrets.HIVE_HOST }}
+      HIVE_USER: ${{ secrets.HIVE_USER }}
+      HIVE_DEST: ${{ secrets.HIVE_DEST }}
+      APP_URL: ${{ secrets.APP_URL }}
+      WEB_PORT: ${{ secrets.WEB_PORT }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27'
+          cache-dependency-path: apps/api/go.sum
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          cache: true
+      - name: Build API
+        working-directory: apps/api
+        run: |
+          mkdir -p ../../deploy/hive/bin
+          for cmd in server migrate seed; do
+            output="$cmd"
+            if [ "$cmd" = server ]; then output=api; fi
+            CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags='-s -w' -o "../../deploy/hive/bin/$output" "./cmd/$cmd"
+          done
+      - name: Build web
+        working-directory: apps/app
+        run: |
+          flutter pub get
+          flutter build web --release
+          mkdir -p ../../deploy/hive/web
+          cp -R build/web/. ../../deploy/hive/web/
+      - name: Configure SSH
+        env:
+          HIVE_SSH_KEY: ${{ secrets.HIVE_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$HIVE_SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -H "$HIVE_HOST" >> ~/.ssh/known_hosts
+      - name: Deploy and check health
+        run: |
+          set -euo pipefail
+          [[ "$HIVE_DEST" =~ ^/[a-zA-Z0-9_./-]+$ ]]
+          [[ "$WEB_PORT" =~ ^[0-9]+$ ]]
+          remote="$HIVE_USER@$HIVE_HOST"
+          check_env="test -f '$HIVE_DEST/.env'"
+          # shellcheck disable=SC2029
+          ssh "$remote" "$check_env"
+          rsync -az --exclude '.env' --exclude 'data' --exclude 'releases' deploy/hive/ "$remote:$HIVE_DEST/"
+          rsync -az --delete deploy/hive/web/ "$remote:$HIVE_DEST/web/"
+          deploy_cmd="cd '$HIVE_DEST' && docker compose --env-file .env up -d --build --remove-orphans && docker compose ps"
+          # shellcheck disable=SC2029
+          ssh "$remote" "$deploy_cmd"
+          health_cmd="curl --retry 12 --retry-delay 5 --retry-connrefused -fsS 'http://127.0.0.1:$WEB_PORT/healthz' >/dev/null"
+          # shellcheck disable=SC2029
+          ssh "$remote" "$health_cmd"
+          echo "Deployed: $APP_URL"

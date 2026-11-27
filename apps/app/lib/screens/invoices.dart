@@ -41,7 +41,9 @@ class _InvoicesPageState extends State<InvoicesPage> {
                 label: const Text('Export'),
               ),
               FilledButton.icon(
-                onPressed: () => _showCreateDialog(context),
+                onPressed: appState.connected
+                    ? null
+                    : () => _showCreateDialog(context),
                 icon: const Icon(Icons.add, size: 18),
                 label: const Text('Rechnung erstellen'),
               ),
@@ -449,13 +451,36 @@ class _InvoiceRow extends StatelessWidget {
   }
 }
 
-class InvoiceDetailPage extends StatelessWidget {
+class InvoiceDetailPage extends StatefulWidget {
   const InvoiceDetailPage({super.key, required this.invoiceId});
   final String invoiceId;
 
   @override
-  Widget build(BuildContext context) {
-    final inv = appState.invoices.firstWhere((i) => i.id == invoiceId);
+  State<InvoiceDetailPage> createState() => _InvoiceDetailPageState();
+}
+
+class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
+  @override
+  void initState() {
+    super.initState();
+    if (appState.connected) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _loadDetails();
+      });
+    }
+  }
+
+  Future<void> _loadDetails() =>
+      runApiAction(context, () => appState.loadInvoice(widget.invoiceId));
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: appState,
+    builder: (context, _) => _buildDetail(context),
+  );
+
+  Widget _buildDetail(BuildContext context) {
+    final inv = appState.invoices.firstWhere((i) => i.id == widget.invoiceId);
     return Scaffold(
       backgroundColor: NahbarColors.sand,
       body: Column(
@@ -499,17 +524,37 @@ class InvoiceDetailPage extends StatelessWidget {
                 const SizedBox(width: 8),
                 if (inv.status == 'draft')
                   FilledButton(
-                    onPressed: () => appState.issueInvoice(inv.id),
+                    onPressed:
+                        !appState.canManageOffice || appState.saving(inv.id)
+                        ? null
+                        : () => runApiAction(
+                            context,
+                            () => appState.issueInvoice(inv.id),
+                          ),
                     child: const Text('Ausstellen'),
                   )
                 else if (inv.status == 'issued')
                   FilledButton(
-                    onPressed: () => appState.payInvoice(inv.id),
+                    onPressed:
+                        !appState.canManageOffice || appState.saving(inv.id)
+                        ? null
+                        : () => runApiAction(
+                            context,
+                            () => appState.payInvoice(inv.id),
+                          ),
                     child: const Text('Zahlung erfassen'),
                   ),
               ],
             ),
           ),
+          if (appState.saving(inv.id)) const LinearProgressIndicator(),
+          if (appState.connected &&
+              inv.lines.isEmpty &&
+              !appState.saving(inv.id))
+            TextButton(
+              onPressed: _loadDetails,
+              child: const Text('Positionen laden'),
+            ),
           Expanded(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(24),
@@ -532,28 +577,32 @@ class InvoiceDetailPage extends StatelessWidget {
                             Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Expanded(
+                                Expanded(
                                   child: Column(
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                      NahbarMark(color: NahbarColors.teal),
-                                      SizedBox(height: 12),
+                                      const NahbarMark(
+                                        color: NahbarColors.teal,
+                                      ),
+                                      const SizedBox(height: 12),
                                       Text(
-                                        'Lebensnah Betreuung Düsseldorf',
+                                        appState.tenant,
                                         style: TextStyle(
                                           fontSize: 14,
                                           fontWeight: FontWeight.w700,
                                         ),
                                       ),
-                                      Text(
-                                        'Aachener Straße 12 · 40223 Düsseldorf',
-                                        style: AppText.small,
-                                      ),
-                                      Text(
-                                        'Steuernummer 123/456/789 · IK 123456789',
-                                        style: AppText.small,
-                                      ),
+                                      if (!appState.connected)
+                                        const Text(
+                                          'Aachener Straße 12 · 40223 Düsseldorf',
+                                          style: AppText.small,
+                                        ),
+                                      if (!appState.connected)
+                                        const Text(
+                                          'Steuernummer 123/456/789 · IK 123456789',
+                                          style: AppText.small,
+                                        ),
                                     ],
                                   ),
                                 ),

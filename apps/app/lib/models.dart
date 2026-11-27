@@ -46,6 +46,9 @@ class Client {
     this.plannedHours = 0,
     this.actualHours = 0,
     this.notes = '',
+    this.payerId,
+    this.assignmentSigned = false,
+    this.contacts = const [],
   });
 
   final String id;
@@ -70,6 +73,10 @@ class Client {
   double get budgetPercent =>
       budgetCents == 0 ? 0 : usedCents / budgetCents * 100;
   int get remainingCents => budgetCents - usedCents;
+  final String? payerId;
+  final bool assignmentSigned;
+  final List<ClientContact> contacts;
+
   String get address => '$street, $zip $city';
   int get age {
     final now = DateTime.now();
@@ -80,6 +87,22 @@ class Client {
     }
     return years;
   }
+}
+
+class ClientContact {
+  const ClientContact({
+    required this.name,
+    required this.relation,
+    required this.phone,
+    required this.email,
+    required this.authorized,
+  });
+
+  final String name;
+  final String relation;
+  final String phone;
+  final String email;
+  final bool authorized;
 }
 
 class Employee {
@@ -97,6 +120,7 @@ class Employee {
     required this.vacationUsed,
     required this.qualifications,
     this.active = true,
+    this.vacationCarryover = 0,
   });
 
   final String id;
@@ -118,7 +142,9 @@ class Employee {
       targetHours == 0 ? 0 : actualHours / targetHours * 100;
   double get planPercent =>
       targetHours == 0 ? 0 : plannedHours / targetHours * 100;
-  double get vacationRemaining => vacationDays - vacationUsed;
+  final double vacationCarryover;
+  double get vacationRemaining =>
+      vacationDays + vacationCarryover - vacationUsed;
   String get employmentLabel => switch (employmentType) {
     'full_time' => 'Vollzeit',
     'part_time' => 'Teilzeit',
@@ -169,6 +195,8 @@ class Assignment {
     required this.end,
     required this.serviceName,
     required this.color,
+    this.clientId,
+    this.serviceTypeId,
   });
   final String id;
   final String clientName;
@@ -178,6 +206,8 @@ class Assignment {
   final String end;
   final String serviceName;
   final int color;
+  final String? clientId;
+  final String? serviceTypeId;
 }
 
 class Visit {
@@ -192,8 +222,14 @@ class Visit {
     this.status = 'planned',
     this.signature = false,
     this.notes = '',
+    this.clientId,
+    this.actualStart,
+    this.actualEnd,
   });
   final String id;
+  final String? clientId;
+  final DateTime? actualStart;
+  final DateTime? actualEnd;
   final String clientName;
   final String address;
   final String serviceName;
@@ -208,6 +244,7 @@ class Visit {
 class Absence {
   Absence({
     required this.id,
+    this.employeeId,
     required this.employeeName,
     required this.type,
     required this.start,
@@ -217,6 +254,7 @@ class Absence {
     this.note = '',
   });
   final String id;
+  final String? employeeId;
   final String employeeName;
   final String type;
   final DateTime start;
@@ -233,11 +271,18 @@ class Absence {
 }
 
 class InvoiceLine {
-  InvoiceLine(this.description, this.minutes, this.unitPriceCents);
+  InvoiceLine(
+    this.description,
+    this.minutes,
+    this.unitPriceCents, {
+    this.serverAmountCents,
+  });
   final String description;
   final int minutes;
   final int unitPriceCents;
-  int get amountCents => (unitPriceCents * minutes / 60).round();
+  final int? serverAmountCents;
+  int get amountCents =>
+      serverAmountCents ?? (unitPriceCents * minutes / 60).round();
   double get quantity => minutes / 60;
 }
 
@@ -255,6 +300,8 @@ class Invoice {
     this.paidAt,
     this.dunningLevel = 0,
     this.lastReminderAt,
+    this.serverTotalCents,
+    this.serverDueDate,
   });
   final String id;
   String number;
@@ -269,9 +316,13 @@ class Invoice {
   int dunningLevel;
   DateTime? lastReminderAt;
 
-  int get totalCents => lines.fold(0, (sum, l) => sum + l.amountCents);
+  final int? serverTotalCents;
+  int get totalCents =>
+      serverTotalCents ?? lines.fold(0, (sum, l) => sum + l.amountCents);
 
-  DateTime? get dueDate => issuedAt?.add(const Duration(days: 14));
+  final DateTime? serverDueDate;
+  DateTime? get dueDate =>
+      serverDueDate ?? issuedAt?.add(const Duration(days: 14));
 
   int get daysOverdue {
     final due = dueDate;
@@ -313,6 +364,7 @@ class Trip {
     required this.km,
     required this.source,
     this.status = 'complete',
+    this.serverAmountCents,
   });
   final String id;
   final String employeeName;
@@ -322,7 +374,8 @@ class Trip {
   final double km;
   final String source;
   String status;
-  int get amountCents => (km * 30).round();
+  final int? serverAmountCents;
+  int get amountCents => serverAmountCents ?? (km * 30).round();
 }
 
 class TravelStatement {
@@ -333,6 +386,7 @@ class TravelStatement {
     required this.km,
     required this.status,
     this.note = '',
+    this.serverAmountCents,
   });
   final String id;
   final String employeeName;
@@ -340,7 +394,8 @@ class TravelStatement {
   final double km;
   final String status;
   final String note;
-  int get amountCents => (km * 30).round();
+  final int? serverAmountCents;
+  int get amountCents => serverAmountCents ?? (km * 30).round();
   String get statusLabel => switch (status) {
     'draft' => 'Entwurf',
     'submitted' => 'Eingereicht',

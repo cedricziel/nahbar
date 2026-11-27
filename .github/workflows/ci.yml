@@ -1,0 +1,84 @@
+name: CI
+on:
+  push:
+  pull_request:
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: matthias
+          POSTGRES_PASSWORD: matthias
+          POSTGRES_DB: matthias
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U matthias -d matthias"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    defaults:
+      run:
+        working-directory: apps/api
+    env:
+      DATABASE_URL: postgres://matthias_app:matthias_app_dev@localhost:5432/matthias?sslmode=disable
+      MIGRATE_DATABASE_URL: postgres://matthias:matthias@localhost:5432/matthias?sslmode=disable
+      TEST_DATABASE_URL: postgres://matthias:matthias@localhost:5432/matthias?sslmode=disable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.27"
+          cache-dependency-path: apps/api/go.sum
+      - run: go run ./cmd/migrate
+      - run: go run ./cmd/seed
+      - run: go build ./...
+      - run: go vet ./...
+      - run: go test ./...
+  flutter:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.1"
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos
+      - run: flutter test
+      - run: flutter build web --release
+  openspec:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npx -y @fission-ai/openspec@2.2.0 validate --all
+  docker:
+    needs: backend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.27"
+          cache-dependency-path: apps/api/go.sum
+      - name: Build Linux binaries
+        working-directory: apps/api
+        run: |
+          mkdir -p ../../deploy/hive/bin
+          for cmd in server migrate seed; do
+            output="$cmd"
+            if [ "$cmd" = server ]; then output=api; fi
+            CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags='-s -w' -o "../../deploy/hive/bin/$output" "./cmd/$cmd"
+          done
+      - run: docker build -f deploy/hive/api.Dockerfile deploy/hive

@@ -1,8 +1,10 @@
 # Nahbar – Projekt Matthias
 
+![CI](https://github.com/cedricziel/matthias/actions/workflows/ci.yml/badge.svg)
+
 Mandantenfähige Software für **niedrigschwellige Betreuungsdienste** nach § 45a/45b SGB XI und AnFöVO NRW. „Matthias" ist der Auftraggeber, **Nahbar** der vorläufige Produktname.
 
-> **Stand:** klickbarer Prototyp mit vollständiger Flutter-Oberfläche und lauffähiger Go/Postgres-API inkl. Seed. Die UI nutzt aktuell Demo-Daten; die Anbindung an die API ist der nächste Schritt.
+> **Stand:** API-integrierter Prototyp mit vollständiger Flutter-Oberfläche, Go/Postgres-API, Assistent und MCP. Die UI nutzt live die API; der Demo-Modus bleibt als Fallback. Der Hive-Stack läuft im LAN, die öffentliche Pangolin-Route ist noch einzurichten.
 
 ![Dashboard](docs/screens/dashboard.png)
 
@@ -112,6 +114,10 @@ openspec show mvp-prototyp
 openspec validate mvp-prototyp --strict
 ```
 
+## CI & Deployment
+
+[CI](.github/workflows/ci.yml) prüft API, Flutter, OpenSpec und das Docker-Image. [Deploy](.github/workflows/deploy.yml) startet manuell für das GitHub-Environment `hive`. Dafür sind die Secrets `HIVE_HOST`, `HIVE_USER`, `HIVE_SSH_KEY`, `HIVE_DEST`, `APP_URL` und `WEB_PORT` erforderlich. Auf Hive muss unter `HIVE_DEST` bereits eine konfigurierte `.env` liegen.
+
 ## Deployment
 
 ```bash
@@ -120,6 +126,8 @@ HIVE_HOST=hive HIVE_DEST=/mnt/tank/apps/matthias ./deploy/hive/deploy.sh
 ```
 
 Ziel-URL: `https://mcsoft.58lab.org` (Pangolin → Hive:8088). Details in [deploy/hive/README.md](deploy/hive/README.md).
+
+Aktueller Stand: `http://192.168.178.6:8088` (LAN, Healthchecks 200). Die öffentliche Pangolin-Route für `mcsoft.58lab.org` ist noch nicht gesetzt.
 
 ## Bekannte Lücken
 

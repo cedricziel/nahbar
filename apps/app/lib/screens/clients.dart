@@ -45,7 +45,9 @@ class _ClientsPageState extends State<ClientsPage> {
                 label: const Text('Export'),
               ),
               FilledButton.icon(
-                onPressed: () => _showNewClient(context),
+                onPressed: appState.canManageOffice
+                    ? () => _showNewClient(context)
+                    : null,
                 icon: const Icon(Icons.add, size: 18),
                 label: const Text('Neuer Kunde'),
               ),
@@ -77,7 +79,9 @@ class _ClientsPageState extends State<ClientsPage> {
                 label: 'Ø Pflegegrad',
                 value:
                     (appState.clients.fold<int>(0, (s, c) => s + c.careLevel) /
-                            appState.clients.length)
+                            (appState.clients.isEmpty
+                                ? 1
+                                : appState.clients.length))
                         .toStringAsFixed(1),
                 color: NahbarColors.violet,
               ),
@@ -169,19 +173,28 @@ class _ClientsPageState extends State<ClientsPage> {
     );
   }
 
-  void _showNewClient(BuildContext context) {
+  Future<void> _showNewClient(BuildContext context) async {
+    final live = appState.connected;
     final first = TextEditingController();
     final last = TextEditingController();
     final city = TextEditingController(text: 'Düsseldorf');
     var level = 2;
-    var payer = appState.payers.first.name;
+    var payer = appState.payers.firstOrNull;
+    DateTime? birthDate;
+    var signed = false;
+    var saving = false;
+    var street = '';
+    var zip = '';
+    var phone = '';
+    String? error;
     final budget = TextEditingController(text: '131');
 
-    showDialog(
+    final route = DialogRoute<void>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
           title: const Text('Neuen Kunden anlegen'),
+          scrollable: true,
           content: SizedBox(
             width: 460,
             child: Column(
@@ -207,6 +220,49 @@ class _ClientsPageState extends State<ClientsPage> {
                   ],
                 ),
                 const SizedBox(height: 12),
+                if (live) ...[
+                  OutlinedButton.icon(
+                    onPressed: saving
+                        ? null
+                        : () async {
+                            final selected = await showDatePicker(
+                              context: context,
+                              initialDate: birthDate ?? DateTime(1950, 1, 1),
+                              firstDate: DateTime(1900),
+                              lastDate: DateTime.now(),
+                            );
+                            if (context.mounted && selected != null) {
+                              setDialogState(() => birthDate = selected);
+                            }
+                          },
+                    icon: const Icon(Icons.calendar_today_outlined, size: 16),
+                    label: Text(
+                      birthDate == null
+                          ? 'Geburtsdatum auswählen'
+                          : dateDe(birthDate!),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    onChanged: (value) => street = value,
+                    decoration: const InputDecoration(
+                      labelText: 'Straße und Hausnummer',
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    onChanged: (value) => zip = value,
+                    decoration: const InputDecoration(
+                      labelText: 'Postleitzahl',
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    onChanged: (value) => phone = value,
+                    decoration: const InputDecoration(labelText: 'Telefon'),
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 TextField(
                   controller: city,
                   decoration: const InputDecoration(labelText: 'Ort'),
@@ -216,7 +272,7 @@ class _ClientsPageState extends State<ClientsPage> {
                   children: [
                     Expanded(
                       child: DropdownButtonFormField<int>(
-                        value: level,
+                        initialValue: level,
                         decoration: const InputDecoration(
                           labelText: 'Pflegegrad',
                         ),
@@ -233,20 +289,16 @@ class _ClientsPageState extends State<ClientsPage> {
                     ),
                     const SizedBox(width: 10),
                     Expanded(
-                      child: DropdownButtonFormField<String>(
-                        value: payer,
+                      child: DropdownButtonFormField<Payer>(
+                        initialValue: payer,
                         decoration: const InputDecoration(
                           labelText: 'Kostenträger',
                         ),
                         items: [
                           for (final p in appState.payers)
-                            DropdownMenuItem(
-                              value: p.name,
-                              child: Text(p.name),
-                            ),
+                            DropdownMenuItem(value: p, child: Text(p.name)),
                         ],
-                        onChanged: (v) =>
-                            setDialogState(() => payer = v ?? payer),
+                        onChanged: (v) => setDialogState(() => payer = v),
                       ),
                     ),
                   ],
@@ -258,46 +310,99 @@ class _ClientsPageState extends State<ClientsPage> {
                     labelText: 'Monatsbudget in €',
                   ),
                 ),
+                if (live)
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text(
+                      'Abtretungserklärung liegt unterschrieben vor',
+                    ),
+                    subtitle: const Text(
+                      'Ohne Abtretung wird privat abgerechnet.',
+                    ),
+                    value: signed,
+                    onChanged: saving
+                        ? null
+                        : (value) =>
+                              setDialogState(() => signed = value ?? false),
+                  ),
+                if (error case final message?)
+                  Text(
+                    message,
+                    style: const TextStyle(color: NahbarColors.rose),
+                  ),
               ],
             ),
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
+              onPressed: saving ? null : () => Navigator.pop(dialogContext),
               child: const Text('Abbrechen'),
             ),
             FilledButton(
-              onPressed: () {
-                if (first.text.isEmpty || last.text.isEmpty) return;
-                appState.addClient(
-                  Client(
-                    id: 'c${appState.clients.length + 1}',
-                    firstName: first.text,
-                    lastName: last.text,
-                    birthDate: DateTime(1945, 1, 1),
-                    careLevel: level,
-                    street: 'Neue Straße 1',
-                    zip: '40210',
-                    city: city.text,
-                    phone: '0211 000 000',
-                    payer: payer,
-                    billingMode: payer == 'Selbstzahler'
-                        ? 'Privatrechnung'
-                        : 'Abtretung',
-                    budgetCents: ((int.tryParse(budget.text) ?? 131) * 100),
-                    usedCents: 0,
-                    status: 'active',
-                  ),
-                );
-                Navigator.pop(dialogContext);
-                setState(() {});
-              },
-              child: const Text('Anlegen'),
+              onPressed: saving
+                  ? null
+                  : () async {
+                      final amount = double.tryParse(
+                        budget.text.replaceAll(',', '.'),
+                      );
+                      if (first.text.trim().isEmpty ||
+                          last.text.trim().isEmpty ||
+                          (live && birthDate == null) ||
+                          amount == null ||
+                          !amount.isFinite ||
+                          amount <= 0) {
+                        setDialogState(
+                          () => error = live
+                              ? 'Gib Vorname, Nachname, Geburtsdatum und ein gültiges Budget an.'
+                              : 'Gib Vorname, Nachname und ein gültiges Budget an.',
+                        );
+                        return;
+                      }
+                      final client = Client(
+                        id: 'c${appState.clients.length + 1}',
+                        firstName: first.text.trim(),
+                        lastName: last.text.trim(),
+                        birthDate: birthDate ?? DateTime(1945, 1, 1),
+                        careLevel: level,
+                        street: live ? street.trim() : 'Neue Straße 1',
+                        zip: live ? zip.trim() : '40210',
+                        city: city.text.trim(),
+                        phone: live ? phone.trim() : '0211 000 000',
+                        payer: payer?.name ?? '',
+                        payerId: payer?.id,
+                        assignmentSigned: signed,
+                        billingMode:
+                            (live ? signed : payer?.type != 'self_payer')
+                            ? 'Abtretung'
+                            : 'Privatrechnung',
+                        budgetCents: (amount * 100).round(),
+                        usedCents: 0,
+                        status: 'active',
+                      );
+                      setDialogState(() => saving = true);
+                      final saved = await runApiAction(
+                        context,
+                        () => appState.addClient(client),
+                      );
+                      if (!dialogContext.mounted) return;
+                      if (saved) {
+                        Navigator.pop(dialogContext);
+                      } else {
+                        setDialogState(() => saving = false);
+                      }
+                    },
+              child: Text(saving ? 'Wird angelegt …' : 'Anlegen'),
             ),
           ],
         ),
       ),
     );
+    await Navigator.of(context, rootNavigator: true).push(route);
+    await route.completed;
+    first.dispose();
+    last.dispose();
+    city.dispose();
+    budget.dispose();
   }
 }
 
@@ -637,11 +742,21 @@ class ClientDetailPage extends StatelessWidget {
                               value: client.billingMode,
                               icon: Icons.receipt_outlined,
                             ),
-                            InfoRow(
-                              label: 'Vertragsbeginn',
-                              value: '01.03.2025',
-                              icon: Icons.event_outlined,
-                            ),
+                            if (!appState.connected)
+                              const InfoRow(
+                                label: 'Vertragsbeginn',
+                                value: '01.03.2025',
+                                icon: Icons.event_outlined,
+                              ),
+                            for (final contact in client.contacts)
+                              InfoRow(
+                                label: '${contact.name} · ${contact.relation}',
+                                value: [
+                                  contact.phone,
+                                  contact.email,
+                                ].where((text) => text.isNotEmpty).join(' · '),
+                                icon: Icons.contact_phone_outlined,
+                              ),
                             const Divider(height: 24),
                             Text(
                               client.notes.isEmpty
@@ -710,23 +825,29 @@ class ClientDetailPage extends StatelessWidget {
                               style: AppText.label,
                             ),
                             const SizedBox(height: 8),
-                            _ServiceLine(
-                              name: 'Einzelbetreuung',
-                              detail:
-                                  '${hours(client.plannedHours)} geplant · ${hours(client.actualHours)} erbracht',
-                              amount: 7800,
-                            ),
-                            _ServiceLine(
-                              name: 'Hauswirtschaft',
-                              detail: '4,0 h geplant · 4,0 h erbracht',
-                              amount: 2600,
-                            ),
-                            const Divider(height: 24),
-                            InfoRow(
-                              label: 'Verhinderungspflege',
-                              value: '1.612,00 € Jahresbudget · 420,00 € verbraucht',
-                              icon: Icons.shield_outlined,
-                            ),
+                            if (appState.connected)
+                              Text(
+                                '${hours(client.plannedHours)} geplant · ${hours(client.actualHours)} erbracht',
+                              )
+                            else ...[
+                              _ServiceLine(
+                                name: 'Einzelbetreuung',
+                                detail:
+                                    '${hours(client.plannedHours)} geplant · ${hours(client.actualHours)} erbracht',
+                                amount: 7800,
+                              ),
+                              _ServiceLine(
+                                name: 'Hauswirtschaft',
+                                detail: '4,0 h geplant · 4,0 h erbracht',
+                                amount: 2600,
+                              ),
+                              const Divider(height: 24),
+                              InfoRow(
+                                label: 'Verhinderungspflege',
+                                value: '1.612,00 € Jahresbudget · 420,00 € verbraucht',
+                                icon: Icons.shield_outlined,
+                              ),
+                            ],
                           ],
                         ),
                       );
@@ -756,11 +877,19 @@ class ClientDetailPage extends StatelessWidget {
                       children: [
                         for (final v
                             in appState.visits
-                                .where((v) => v.clientName == client.name)
+                                .where(
+                                  (v) => v.clientId == null
+                                      ? v.clientName == client.name
+                                      : v.clientId == client.id,
+                                )
                                 .take(4))
                           _VisitHistory(v),
                         if (appState.visits
-                            .where((v) => v.clientName == client.name)
+                            .where(
+                              (v) => v.clientId == null
+                                  ? v.clientName == client.name
+                                  : v.clientId == client.id,
+                            )
                             .isEmpty)
                           const Padding(
                             padding: EdgeInsets.all(18),

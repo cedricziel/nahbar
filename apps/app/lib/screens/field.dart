@@ -1,12 +1,65 @@
 import 'dart:async';
+import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:signature/signature.dart';
 
 import '../app_state.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'login.dart';
+
+void _leaveField(BuildContext context) {
+  final navigator = Navigator.of(context);
+  if (navigator.canPop()) {
+    navigator.pop();
+  } else {
+    appState.openDemo();
+    navigator.pushReplacement(
+      MaterialPageRoute(builder: (_) => const LoginPage()),
+    );
+  }
+}
+
+Future<Position?> _visitPosition() async {
+  if (!appState.connected) return null;
+  try {
+    if (!kIsWeb) {
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        return null;
+      }
+    }
+    return await Geolocator.getCurrentPosition(
+      locationSettings: const LocationSettings(
+        accuracy: LocationAccuracy.high,
+        timeLimit: Duration(seconds: 5),
+      ),
+    );
+  } catch (_) {
+    return null;
+  }
+}
+
+Future<bool> _checkIn(BuildContext context, String id) =>
+    runApiAction(context, () async {
+      final session = appState.currentUser;
+      final position = await _visitPosition();
+      if (!context.mounted || !identical(session, appState.currentUser)) return;
+      await appState.startVisit(
+        id,
+        lat: position?.latitude,
+        lng: position?.longitude,
+        accuracy: position?.accuracy,
+      );
+    });
 
 class FieldShell extends StatefulWidget {
   const FieldShell({super.key});
@@ -109,9 +162,13 @@ class _FieldShellState extends State<FieldShell> {
                         ),
                       const SizedBox(height: 24),
                       OutlinedButton.icon(
-                        onPressed: () => Navigator.of(context).pop(),
+                        onPressed: () => _leaveField(context),
                         icon: const Icon(Icons.arrow_back, size: 16),
-                        label: const Text('Zurück zum Büro'),
+                        label: Text(
+                          Navigator.of(context).canPop()
+                              ? 'Zurück zum Büro'
+                              : 'Abmelden',
+                        ),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: Colors.white,
                           side: const BorderSide(color: Colors.white24),
@@ -172,9 +229,11 @@ class _FieldContent extends StatelessWidget {
                         ),
                       ),
                       InkWell(
-                        onTap: () {
-                          appState.setOnline(!appState.online);
-                        },
+                        onTap: appState.connected
+                            ? null
+                            : () {
+                                appState.setOnline(!appState.online);
+                              },
                         borderRadius: BorderRadius.circular(10),
                         child: Container(
                           padding: const EdgeInsets.symmetric(
@@ -198,7 +257,9 @@ class _FieldContent extends StatelessWidget {
                               ),
                               const SizedBox(width: 5),
                               Text(
-                                appState.online ? 'Online' : 'Offline',
+                                appState.connected
+                                    ? 'Live'
+                                    : (appState.online ? 'Online' : 'Offline'),
                                 style: TextStyle(
                                   fontSize: 10,
                                   fontWeight: FontWeight.w700,
@@ -366,7 +427,15 @@ class _BottomNavItem extends StatelessWidget {
 class _TodayTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final visits = appState.visits;
+    final visits = appState.connected
+        ? appState.visits
+              .where(
+                (visit) =>
+                    DateUtils.isSameDay(visit.start, DateTime.now()) ||
+                    visit.status == 'in_progress',
+              )
+              .toList()
+        : appState.visits;
     final done = visits.where((v) => v.status == 'completed').length;
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -412,39 +481,53 @@ class _TodayTab extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 14),
+        if (visits.isEmpty)
+          const Text(
+            'Für heute sind keine Einsätze geplant.',
+            style: AppText.small,
+          ),
         for (final v in visits) ...[
-          _FieldVisitCard(visit: v),
+          _FieldVisitCard(key: ValueKey(v.id), visit: v),
           const SizedBox(height: 10),
         ],
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: NahbarColors.border),
-          ),
-          child: const Row(
-            children: [
-              Icon(Icons.route_outlined, size: 18, color: NahbarColors.teal),
-              SizedBox(width: 9),
-              Expanded(
-                child: Text(
-                  'Nächster Weg: 3,8 km · ca. 9 Minuten mit dem Rad',
-                  style: TextStyle(fontSize: 11.5, color: NahbarColors.muted),
+        if (!appState.connected)
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: NahbarColors.border),
+            ),
+            child: const Row(
+              children: [
+                Icon(Icons.route_outlined, size: 18, color: NahbarColors.teal),
+                SizedBox(width: 9),
+                Expanded(
+                  child: Text(
+                    'Nächster Weg: 3,8 km · ca. 9 Minuten mit dem Rad',
+                    style: TextStyle(fontSize: 11.5, color: NahbarColors.muted),
+                  ),
                 ),
-              ),
-              Icon(Icons.chevron_right, size: 18, color: NahbarColors.muted),
-            ],
+                Icon(Icons.chevron_right, size: 18, color: NahbarColors.muted),
+              ],
+            ),
           ),
-        ),
       ],
     );
   }
 }
 
-class _FieldVisitCard extends StatelessWidget {
-  const _FieldVisitCard({required this.visit});
+class _FieldVisitCard extends StatefulWidget {
+  const _FieldVisitCard({super.key, required this.visit});
   final Visit visit;
+
+  @override
+  State<_FieldVisitCard> createState() => _FieldVisitCardState();
+}
+
+class _FieldVisitCardState extends State<_FieldVisitCard> {
+  Visit get visit => widget.visit;
+  bool _checkingIn = false;
 
   @override
   Widget build(BuildContext context) {
@@ -552,21 +635,26 @@ class _FieldVisitCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 10),
-            if (visit.status != 'completed')
+            if (visit.status == 'planned' || visit.status == 'in_progress')
               SizedBox(
                 width: double.infinity,
                 child: FilledButton(
-                  onPressed: () {
-                    if (visit.status == 'planned') {
-                      appState.startVisit(visit.id);
-                    } else {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => VisitDetailPage(visitId: visit.id),
-                        ),
-                      );
-                    }
-                  },
+                  onPressed: _checkingIn || appState.saving(visit.id)
+                      ? null
+                      : () async {
+                          if (visit.status == 'planned') {
+                            setState(() => _checkingIn = true);
+                            await _checkIn(context, visit.id);
+                            if (mounted) setState(() => _checkingIn = false);
+                          } else {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) =>
+                                    VisitDetailPage(visitId: visit.id),
+                              ),
+                            );
+                          }
+                        },
                   style: FilledButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 11),
                     backgroundColor: visit.status == 'in_progress'
@@ -779,9 +867,11 @@ class _ProfileTab extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         OutlinedButton.icon(
-          onPressed: () => Navigator.of(context).pop(),
+          onPressed: () => _leaveField(context),
           icon: const Icon(Icons.arrow_back, size: 16),
-          label: const Text('Zurück zum Büro'),
+          label: Text(
+            Navigator.of(context).canPop() ? 'Zurück zum Büro' : 'Abmelden',
+          ),
         ),
       ],
     );
@@ -797,7 +887,8 @@ class VisitDetailPage extends StatefulWidget {
 }
 
 class _VisitDetailPageState extends State<VisitDetailPage> {
-  late final Visit visit;
+  Visit get visit => appState.visits.firstWhere((v) => v.id == widget.visitId);
+  bool _saving = false;
   final _notes = TextEditingController();
   final _signature = SignatureController(
     penStrokeWidth: 3,
@@ -809,7 +900,8 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
   @override
   void initState() {
     super.initState();
-    visit = appState.visits.firstWhere((v) => v.id == widget.visitId);
+    _notes.text = visit.notes;
+    if (appState.connected) _elapsed = Duration.zero;
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) setState(() => _elapsed += const Duration(seconds: 1));
     });
@@ -825,6 +917,13 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
 
   @override
   Widget build(BuildContext context) {
+    final elapsed = appState.connected
+        ? (visit.actualStart == null
+              ? Duration.zero
+              : (visit.actualEnd ?? DateTime.now()).difference(
+                  visit.actualStart!,
+                ))
+        : _elapsed;
     final running = visit.status == 'in_progress';
     return Scaffold(
       backgroundColor: NahbarColors.sand,
@@ -884,7 +983,7 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  _formatDuration(_elapsed),
+                  _formatDuration(elapsed),
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 38,
@@ -914,12 +1013,13 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: FilledButton.icon(
-                        onPressed: () {
-                          if (!running) {
-                            appState.startVisit(visit.id);
-                            setState(() {});
-                          }
-                        },
+                        onPressed: _saving || visit.status != 'planned'
+                            ? null
+                            : () async {
+                                setState(() => _saving = true);
+                                await _checkIn(context, visit.id);
+                                if (mounted) setState(() => _saving = false);
+                              },
                         icon: Icon(
                           running ? Icons.pause : Icons.play_arrow,
                           size: 18,
@@ -1068,19 +1168,51 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
           ),
           const SizedBox(height: 16),
           FilledButton.icon(
-            onPressed: visit.status == 'completed'
+            onPressed:
+                _saving ||
+                    (appState.connected
+                        ? !running
+                        : visit.status == 'completed')
                 ? null
-                : () {
-                    appState.completeVisit(visit.id, notes: _notes.text);
-                    _toast(
-                      context,
-                      'Einsatz abgeschlossen und zur Synchronisation vorgemerkt.',
-                    );
-                    Navigator.pop(context);
+                : () async {
+                    setState(() => _saving = true);
+                    final live = appState.connected;
+                    final session = appState.currentUser;
+                    final saved = await runApiAction(context, () async {
+                      final signature = live && _signature.isNotEmpty
+                          ? await _signature.toPngBytes()
+                          : null;
+                      final position = await _visitPosition();
+                      if (!mounted ||
+                          !identical(session, appState.currentUser)) {
+                        return;
+                      }
+                      await appState.completeVisit(
+                        visit.id,
+                        notes: _notes.text,
+                        signatureData: signature == null
+                            ? null
+                            : 'data:image/png;base64,${base64Encode(signature)}',
+                        lat: position?.latitude,
+                        lng: position?.longitude,
+                        accuracy: position?.accuracy,
+                      );
+                    });
+                    if (!context.mounted) return;
+                    setState(() => _saving = false);
+                    if (saved) {
+                      _toast(
+                        context,
+                        live ? 'Einsatz abgeschlossen.' : 'Einsatz abgeschlossen und zur Synchronisation vorgemerkt.',
+                      );
+                      Navigator.pop(context);
+                    }
                   },
             icon: const Icon(Icons.check_circle_outline, size: 19),
             label: Text(
-              visit.status == 'completed'
+              _saving
+                  ? 'Wird gespeichert …'
+                  : visit.status == 'completed'
                   ? 'Bereits abgeschlossen'
                   : 'Einsatz abschließen',
             ),
