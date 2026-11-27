@@ -1,7 +1,7 @@
 # Hive deployment
 
 Ziel: Docker Compose auf TrueNAS Scale, erreichbar über Pangolin unter
-`https://mcsoft.58lab.org`.
+`https://nahbar.58lab.org`.
 
 ## Einmalig
 
@@ -9,11 +9,11 @@ Ziel: Docker Compose auf TrueNAS Scale, erreichbar über Pangolin unter
 2. `.env` aus `.env.example` kopieren und echte Werte setzen:
    `POSTGRES_PASSWORD`, `JWT_SECRET` (mindestens 32 Zeichen), `CORS_ORIGINS`.
 3. Pangolin-Ressource anlegen:
-   - Domain: `mcsoft.58lab.org`
+   - Domain: `nahbar.58lab.org`
    - Ziel: `http://<hive-lan-ip>:8088`
    - Die App bringt ihre eigene Anmeldung mit; Pangolin-SSO kann aus bleiben.
      Wenn SSO an bleibt, muss die App trotzdem erreichbar sein (Healthcheck).
-4. DNS für `mcsoft.58lab.org` auf Pangolin zeigen lassen.
+4. DNS für `nahbar.58lab.org` auf Pangolin zeigen lassen.
 
 ## Deploy
 

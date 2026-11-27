@@ -35,12 +35,12 @@ Der eingebaute Assistent und der MCP-Server nutzen dieselbe Tool-Registry und di
 
 ```bash
 # API-Schlüssel erzeugen (Büro/PDL)
-curl -X POST https://mcsoft.58lab.org/api/v1/api-keys \
+curl -X POST https://nahbar.58lab.org/api/v1/api-keys \
   -H "Authorization: Bearer <JWT>" -H "Content-Type: application/json" \
   -d '{"name":"Claude Desktop","expiresInDays":90}'
 
 # MCP initialisieren
-curl -X POST https://mcsoft.58lab.org/mcp \
+curl -X POST https://nahbar.58lab.org/mcp \
   -H "Authorization: Bearer nk_…" -H "Content-Type: application/json" \
   -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}'
 ```
@@ -133,16 +133,16 @@ openspec validate mvp-prototyp --strict
 
 ```bash
 cp deploy/hive/.env.example deploy/hive/.env   # Werte eintragen
-HIVE_HOST=hive HIVE_DEST=/mnt/tank/apps/matthias ./deploy/hive/deploy.sh
+HIVE_HOST=hive HIVE_DEST=/mnt/hive/apps/matthias ./deploy/hive/deploy.sh
 ```
 
-Ziel-URL: `https://mcsoft.58lab.org` (Pangolin → Hive:8088). Details in [deploy/hive/README.md](deploy/hive/README.md).
+Ziel-URL: `https://nahbar.58lab.org` (Pangolin → Hive:8088). Details in [deploy/hive/README.md](deploy/hive/README.md).
 
-Aktueller Stand: `http://192.168.178.6:8088` (LAN, Healthchecks 200). Die öffentliche Pangolin-Route für `mcsoft.58lab.org` ist noch nicht gesetzt.
+Aktueller Stand: `https://nahbar.58lab.org` ist live; im LAN zusätzlich `http://192.168.178.6:8088`.
 
 ## Bekannte Lücken
 
-- UI-Anbindung an die API (aktuell Demo-Daten in der Oberfläche); der Assistent nutzt im UI eine lokale Demo-Engine, die Backend-API ist bereits implementiert.
+- Offline-Synchronisierung, PDF-Export, Rechnungserstellung und Medien-Uploads sind im UI noch Prototypfunktionen.
 - Rate-Limiting und Gerätebindung für MCP-Schlüssel.
 - Optionaler LLM-Modus für den eingebauten Assistenten.
 - Offline-Sync mit Idempotenzschlüsseln und Konfliktliste.

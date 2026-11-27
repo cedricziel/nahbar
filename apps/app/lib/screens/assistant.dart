@@ -597,7 +597,7 @@ class _AssistantAside extends StatelessWidget {
   }
 }
 
-const _mcpEndpoint = 'https://mcsoft.58lab.org/mcp';
+const _mcpEndpoint = 'https://nahbar.58lab.org/mcp';
 
 void showMcpKeys(BuildContext context) {
   showDialog<void>(

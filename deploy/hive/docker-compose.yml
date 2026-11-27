@@ -50,7 +50,7 @@ services:
       PORT: "8080"
       DATABASE_URL: postgres://matthias_app:matthias_app_dev@postgres:5432/matthias?sslmode=disable
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
-      CORS_ORIGINS: ${CORS_ORIGINS:-https://mcsoft.58lab.org}
+      CORS_ORIGINS: ${CORS_ORIGINS:-https://nahbar.58lab.org}
       OSRM_URL: ${OSRM_URL:-}
       MIGRATE_ON_START: "false"
       TOKEN_TTL_HOURS: "24"
