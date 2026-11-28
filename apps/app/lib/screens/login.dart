@@ -67,8 +67,8 @@ class _LoginPageState extends State<LoginPage> {
                 child: Center(
                   child: SingleChildScrollView(
                     padding: const EdgeInsets.all(32),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 420),
+                    child: SizedBox(
+                      width: 420,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [

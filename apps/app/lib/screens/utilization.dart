@@ -104,6 +104,9 @@ class UtilizationPage extends StatelessWidget {
           const SizedBox(height: 16),
           SectionCard(
             title: 'Mitarbeiter im Detail',
+            table: true,
+            tableMinWidth: 900,
+            mobileChild: _MobileUtilizationList(employees: employees),
             subtitle: 'Über- und Unterstunden im Monat',
             child: Column(
               children: [
@@ -440,6 +443,55 @@ class _SignalCard extends StatelessWidget {
             Text('Keine Auffälligkeiten.', style: AppText.small),
         ],
       ),
+    );
+  }
+}
+
+class _MobileUtilizationList extends StatelessWidget {
+  const _MobileUtilizationList({required this.employees});
+  final List<Employee> employees;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        for (final e in employees)
+          MobileCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Avatar(initials: initials(e.firstName, e.lastName), size: 30),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(e.name, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                          Text(e.team, style: AppText.small),
+                        ],
+                      ),
+                    ),
+                    Text(percent(e.utilization), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: e.utilization < 70 ? NahbarColors.amber : e.utilization > 100 ? NahbarColors.rose : NahbarColors.teal)),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Text('Soll ${hours(e.targetHours)}', style: AppText.small),
+                    const Spacer(),
+                    Text('Plan ${hours(e.plannedHours)}', style: AppText.small),
+                    const Spacer(),
+                    Text('Ist ${hours(e.actualHours)}', style: AppText.small),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                SoftProgress(value: e.utilization, color: e.utilization < 70 ? NahbarColors.amber : e.utilization > 100 ? NahbarColors.rose : NahbarColors.teal, height: 6),
+              ],
+            ),
+          ),
+      ],
     );
   }
 }

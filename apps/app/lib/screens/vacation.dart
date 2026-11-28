@@ -92,6 +92,9 @@ class VacationPage extends StatelessWidget {
               final wide = constraints.maxWidth > 1000;
               final requests = SectionCard(
                 title: 'Offene Anträge',
+                table: true,
+                tableMinWidth: 800,
+                mobileChild: _MobileAbsenceList(absences: pending),
                 subtitle: 'Nach Eingang sortiert',
                 action: const StatusChip('Zu prüfen', NahbarColors.amber),
                 child: Column(
@@ -142,6 +145,9 @@ class VacationPage extends StatelessWidget {
           const SizedBox(height: 16),
           SectionCard(
             title: 'Urlaubssalden',
+            table: true,
+            tableMinWidth: 720,
+            mobileChild: _MobileBalanceList(employees: appState.employees),
             subtitle: 'Anspruch, Übertrag und Verbrauch',
             child: Column(
               children: [
@@ -419,6 +425,164 @@ class _BalanceRow extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _MobileAbsenceList extends StatelessWidget {
+  const _MobileAbsenceList({required this.absences});
+  final List<Absence> absences;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        for (final a in absences)
+          MobileCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Avatar(
+                      initials: initials(
+                        a.employeeName.split(' ').first,
+                        a.employeeName.split(' ').last,
+                      ),
+                      color: a.type == 'sick'
+                          ? NahbarColors.rose
+                          : NahbarColors.amber,
+                    ),
+                    const SizedBox(width: 9),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            a.employeeName,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          Text(
+                            '${a.typeLabel} · ${a.days.toStringAsFixed(0)} Tage',
+                            style: AppText.small,
+                          ),
+                        ],
+                      ),
+                    ),
+                    StatusChip(
+                      a.status == 'approved'
+                          ? 'Genehmigt'
+                          : a.status == 'requested'
+                          ? 'Offen'
+                          : 'Abgelehnt',
+                      a.status == 'approved'
+                          ? NahbarColors.green
+                          : a.status == 'requested'
+                          ? NahbarColors.amber
+                          : NahbarColors.rose,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  '${dateDe(a.start)} – ${dateDe(a.end)}',
+                  style: AppText.small,
+                ),
+                if (a.status == 'requested') ...[
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      OutlinedButton(
+                        onPressed: () => appState.rejectAbsence(a.id),
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                        ),
+                        child: const Text('Ablehnen'),
+                      ),
+                      FilledButton(
+                        onPressed: () => appState.approveAbsence(a.id),
+                        style: FilledButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                        ),
+                        child: const Text('Genehmigen'),
+                      ),
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _MobileBalanceList extends StatelessWidget {
+  const _MobileBalanceList({required this.employees});
+  final List<Employee> employees;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        for (final e in employees)
+          MobileCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Avatar(
+                      initials: initials(e.firstName, e.lastName),
+                      size: 30,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            e.name,
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          Text(e.team, style: AppText.small),
+                        ],
+                      ),
+                    ),
+                    Text(
+                      '${e.vacationRemaining.toStringAsFixed(0)} Tage',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: NahbarColors.teal,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                SoftProgress(
+                  value: e.vacationDays == 0
+                      ? 0
+                      : e.vacationUsed / e.vacationDays * 100,
+                  height: 5,
+                ),
+              ],
+            ),
+          ),
+      ],
     );
   }
 }

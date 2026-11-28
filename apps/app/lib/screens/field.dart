@@ -75,8 +75,12 @@ class _FieldShellState extends State<FieldShell> {
       body: LayoutBuilder(
         builder: (context, constraints) {
           final phone = Container(
-            width: 430,
-            constraints: BoxConstraints(maxHeight: constraints.maxHeight - 32),
+            width: constraints.maxWidth < 430 ? constraints.maxWidth : 430,
+            constraints: BoxConstraints(
+              maxHeight: constraints.maxHeight > 32
+                  ? constraints.maxHeight - 32
+                  : constraints.maxHeight,
+            ),
             decoration: BoxDecoration(
               color: NahbarColors.sand,
               borderRadius: BorderRadius.circular(30),

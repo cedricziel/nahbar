@@ -137,6 +137,9 @@ class DunningPage extends StatelessWidget {
           const SizedBox(height: 16),
           SectionCard(
             title: 'Überfällige Rechnungen',
+            table: true,
+            tableMinWidth: 1040,
+            mobileChild: _MobileDunningList(invoices: overdue),
             subtitle: 'Nach Tagen überfällig sortiert',
             action: Row(
               children: [
@@ -371,7 +374,7 @@ class _DunningRow extends StatelessWidget {
             child: TextButton(
               onPressed: appState.connected
                   ? null
-                  : () => _showReminder(context, invoice),
+                  : () => _DunningRow._showReminder(context, invoice),
               child: const Text('Mahnung', style: TextStyle(fontSize: 11)),
             ),
           ),
@@ -380,7 +383,7 @@ class _DunningRow extends StatelessWidget {
     );
   }
 
-  void _showReminder(BuildContext context, Invoice invoice) {
+  static void _showReminder(BuildContext context, Invoice invoice) {
     var level = invoice.dunningLevel == 0
         ? invoice.suggestedDunningLevel
         : invoice.dunningLevel;
@@ -389,8 +392,8 @@ class _DunningRow extends StatelessWidget {
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
           title: Text('Mahnung zu ${invoice.number}'),
-          content: SizedBox(
-            width: 440,
+          content: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 440),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -533,6 +536,49 @@ class _DunningEvent extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _MobileDunningList extends StatelessWidget {
+  const _MobileDunningList({required this.invoices});
+  final List<Invoice> invoices;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        for (final inv in invoices)
+          MobileCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Text(inv.number, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                    const Spacer(),
+                    Text('${inv.daysOverdue} Tage', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: NahbarColors.rose)),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(inv.clientName, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                Text(inv.payerName, style: AppText.small),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Text(euro(inv.totalCents), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                    if (inv.dunningFeeCents > 0) Text(' + ${euro(inv.dunningFeeCents)}', style: const TextStyle(fontSize: 10.5, color: NahbarColors.muted)),
+                    const Spacer(),
+                    TextButton(
+                      onPressed: () => _DunningRow._showReminder(context, inv),
+                      child: const Text('Mahnung', style: TextStyle(fontSize: 11)),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+      ],
     );
   }
 }

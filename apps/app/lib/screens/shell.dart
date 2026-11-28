@@ -60,41 +60,74 @@ class AdminShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: NahbarColors.sand,
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final compact = constraints.maxWidth < 1180;
-          return AnimatedBuilder(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final mobile = constraints.maxWidth < 900;
+        final compact = constraints.maxWidth < 1180;
+        return Scaffold(
+          backgroundColor: NahbarColors.sand,
+          drawer: mobile
+              ? Drawer(
+                  width: 276,
+                  backgroundColor: NahbarColors.tealDark,
+                  child: Builder(
+                    builder: (drawerContext) => SafeArea(
+                      child: _Sidebar(
+                        compact: false,
+                        index: _index,
+                        onSelect: (i) {
+                          context.go(_paths[i]);
+                          Navigator.of(drawerContext).pop();
+                        },
+                        onField: () {
+                          Navigator.of(drawerContext).pop();
+                          _openField(context);
+                        },
+                        onLogout: () {
+                          Navigator.of(drawerContext).pop();
+                          _logout(context);
+                        },
+                      ),
+                    ),
+                  ),
+                )
+              : null,
+          body: AnimatedBuilder(
             animation: appState,
             builder: (context, _) {
               return Row(
                 children: [
-                  _Sidebar(
-                    compact: compact,
-                    index: _index,
-                    onSelect: (i) => context.go(_paths[i]),
-                    onField: () => _openField(context),
-                    onLogout: () => _logout(context),
-                  ),
+                  if (!mobile)
+                    _Sidebar(
+                      compact: compact,
+                      index: _index,
+                      onSelect: (i) => context.go(_paths[i]),
+                      onField: () => _openField(context),
+                      onLogout: () => _logout(context),
+                    ),
                   Expanded(
-                    child: Column(
-                      children: [
-                        _TopBar(
-                          title: _titles[_index].$1,
-                          subtitle: _titles[_index].$2,
-                          compact: compact,
-                        ),
-                        Expanded(child: child),
-                      ],
+                    child: Builder(
+                      builder: (innerContext) => Column(
+                        children: [
+                          _TopBar(
+                            title: _titles[_index].$1,
+                            subtitle: _titles[_index].$2,
+                            compact: compact || mobile,
+                            onMenu: mobile
+                                ? () => Scaffold.of(innerContext).openDrawer()
+                                : null,
+                          ),
+                          Expanded(child: child),
+                        ],
+                      ),
                     ),
                   ),
                 ],
               );
             },
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
   }
 }
@@ -518,22 +551,30 @@ class _TopBar extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.compact,
+    this.onMenu,
   });
   final String title;
   final String subtitle;
   final bool compact;
+  final VoidCallback? onMenu;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 78,
-      padding: const EdgeInsets.symmetric(horizontal: 24),
+      height: compact ? 68 : 78,
+      padding: EdgeInsets.symmetric(horizontal: compact ? 10 : 24),
       decoration: const BoxDecoration(
         color: Colors.white,
         border: Border(bottom: BorderSide(color: NahbarColors.border)),
       ),
       child: Row(
         children: [
+          if (onMenu != null)
+            IconButton(
+              onPressed: onMenu,
+              tooltip: 'Navigation',
+              icon: const Icon(Icons.menu, size: 22),
+            ),
           Expanded(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -543,22 +584,23 @@ class _TopBar extends StatelessWidget {
                   title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 18,
+                  style: TextStyle(
+                    fontSize: compact ? 16 : 18,
                     fontWeight: FontWeight.w700,
                     letterSpacing: -0.2,
                   ),
                 ),
-                Text(
-                  subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppText.small,
-                ),
+                if (!compact)
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.small,
+                  ),
               ],
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 8),
           if (!compact)
             Container(
               width: 240,
@@ -588,43 +630,45 @@ class _TopBar extends StatelessWidget {
                 ],
               ),
             ),
-          const SizedBox(width: 14),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
-            decoration: BoxDecoration(
-              color: NahbarColors.sand,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: NahbarColors.border),
-            ),
-            child: Row(
-              children: [
-                const Icon(
-                  Icons.calendar_today_outlined,
-                  size: 14,
-                  color: NahbarColors.muted,
-                ),
-                const SizedBox(width: 7),
-                Text(
-                  monthDe(DateTime.now()),
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
+          if (!compact) ...[
+            const SizedBox(width: 14),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+              decoration: BoxDecoration(
+                color: NahbarColors.sand,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: NahbarColors.border),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.calendar_today_outlined,
+                    size: 14,
+                    color: NahbarColors.muted,
                   ),
-                ),
-                const SizedBox(width: 4),
-                const Icon(
-                  Icons.keyboard_arrow_down,
-                  size: 15,
-                  color: NahbarColors.muted,
-                ),
-              ],
+                  const SizedBox(width: 7),
+                  Text(
+                    monthDe(DateTime.now()),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  const Icon(
+                    Icons.keyboard_arrow_down,
+                    size: 15,
+                    color: NahbarColors.muted,
+                  ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(width: 10),
-          StatusChip(
-            appState.connected ? 'Live' : 'Demo',
-            appState.connected ? NahbarColors.teal : NahbarColors.muted,
-          ),
+            const SizedBox(width: 10),
+            StatusChip(
+              appState.connected ? 'Live' : 'Demo',
+              appState.connected ? NahbarColors.teal : NahbarColors.muted,
+            ),
+          ],
           const SizedBox(width: 8),
           _IconBadge(
             icon: Icons.sync,

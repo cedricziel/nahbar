@@ -117,6 +117,9 @@ class TravelPage extends StatelessWidget {
           const SizedBox(height: 16),
           SectionCard(
             title: 'Fahrten im Monat',
+            table: true,
+            tableMinWidth: 1040,
+            mobileChild: _MobileTripList(trips: appState.trips),
             subtitle:
                 'Automatisch aus Check-in/Check-out und Routing ermittelt',
             action: Row(
@@ -351,6 +354,49 @@ class _StatementRow extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+class _MobileTripList extends StatelessWidget {
+  const _MobileTripList({required this.trips});
+  final List<Trip> trips;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        for (final t in trips)
+          MobileCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Text(t.employeeName, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                    const Spacer(),
+                    Text(dateShort(t.date), style: AppText.small),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text('${t.from} → ${t.to}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Text('${t.km.toStringAsFixed(1).replaceAll('.', ',')} km', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                    const SizedBox(width: 8),
+                    Text(euro(t.amountCents), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                    const Spacer(),
+                    StatusChip(
+                      t.source == 'routing' ? 'Routing' : 'Schätzung',
+                      t.source == 'routing' ? NahbarColors.teal : NahbarColors.amber,
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+      ],
     );
   }
 }

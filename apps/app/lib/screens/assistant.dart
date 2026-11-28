@@ -156,7 +156,9 @@ class _AssistantPageState extends State<AssistantPage> {
                     context: context,
                     builder: (context) => Dialog(
                       child: SizedBox(
-                        width: 440,
+                        width: MediaQuery.sizeOf(context).width > 480
+                            ? 440
+                            : MediaQuery.sizeOf(context).width - 48,
                         height: 520,
                         child: Padding(
                           padding: const EdgeInsets.all(16),
@@ -221,11 +223,13 @@ class _ChatHeader extends StatelessWidget {
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    StatusChip(
-                      appState.connected ? 'Live' : 'Demo',
-                      NahbarColors.teal,
-                    ),
+                    if (MediaQuery.sizeOf(context).width > 500) ...[
+                      const SizedBox(width: 8),
+                      StatusChip(
+                        appState.connected ? 'Live' : 'Demo',
+                        NahbarColors.teal,
+                      ),
+                    ],
                   ],
                 ),
                 Text(
@@ -675,8 +679,8 @@ class _McpKeysDialogState extends State<_McpKeysDialog> {
     child: AlertDialog(
       title: const Text('MCP-Zugang'),
       scrollable: true,
-      content: SizedBox(
-        width: 480,
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 480),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,

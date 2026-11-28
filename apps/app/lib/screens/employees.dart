@@ -101,13 +101,23 @@ class _EmployeesPageState extends State<EmployeesPage> {
             ],
           ),
           const SizedBox(height: 16),
-          Wrap(
-            spacing: 14,
-            runSpacing: 14,
-            children: [
-              for (final e in employees)
-                SizedBox(width: 340, child: _EmployeeCard(employee: e)),
-            ],
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final cardWidth = constraints.maxWidth < 340
+                  ? constraints.maxWidth
+                  : 340.0;
+              return Wrap(
+                spacing: 14,
+                runSpacing: 14,
+                children: [
+                  for (final e in employees)
+                    SizedBox(
+                      width: cardWidth,
+                      child: _EmployeeCard(employee: e),
+                    ),
+                ],
+              );
+            },
           ),
         ],
       ),
@@ -331,49 +341,76 @@ class EmployeeDetailPage extends StatelessWidget {
       body: Column(
         children: [
           Container(
-            height: 70,
-            padding: const EdgeInsets.symmetric(horizontal: 20),
+            padding: const EdgeInsets.symmetric(horizontal: 12),
             color: Colors.white,
-            child: Row(
-              children: [
-                IconButton(
-                  onPressed: () => context.canPop()
-                      ? context.pop()
-                      : context.go('/employees'),
-                  icon: const Icon(Icons.arrow_back),
-                ),
-                Avatar(initials: initials(e.firstName, e.lastName)),
-                const SizedBox(width: 10),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      e.name,
-                      style: const TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w700,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final wide = constraints.maxWidth >= 760;
+                return SizedBox(
+                  height: 70,
+                  child: Row(
+                    children: [
+                      IconButton(
+                        onPressed: () => context.canPop()
+                            ? context.pop()
+                            : context.go('/employees'),
+                        icon: const Icon(Icons.arrow_back),
                       ),
-                    ),
-                    Text(
-                      '${e.team} · ${e.employmentLabel} · ${e.weeklyHours.toStringAsFixed(0)} h/Woche',
-                      style: AppText.small,
-                    ),
-                  ],
-                ),
-                const Spacer(),
-                OutlinedButton.icon(
-                  onPressed: () {},
-                  icon: const Icon(Icons.edit_outlined, size: 16),
-                  label: const Text('Bearbeiten'),
-                ),
-                const SizedBox(width: 8),
-                FilledButton.icon(
-                  onPressed: () {},
-                  icon: const Icon(Icons.add, size: 18),
-                  label: const Text('Einsatz zuweisen'),
-                ),
-              ],
+                      Avatar(initials: initials(e.firstName, e.lastName)),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              e.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Text(
+                              '${e.team} · ${e.employmentLabel} · ${e.weeklyHours.toStringAsFixed(0)} h/Woche',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppText.small,
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (wide) ...[
+                        OutlinedButton.icon(
+                          onPressed: () {},
+                          icon: const Icon(Icons.edit_outlined, size: 16),
+                          label: const Text('Bearbeiten'),
+                        ),
+                        const SizedBox(width: 8),
+                        FilledButton.icon(
+                          onPressed: () {},
+                          icon: const Icon(Icons.add, size: 18),
+                          label: const Text('Einsatz zuweisen'),
+                        ),
+                      ] else
+                        PopupMenuButton<String>(
+                          icon: const Icon(Icons.more_vert),
+                          itemBuilder: (_) => const [
+                            PopupMenuItem(
+                              value: 'edit',
+                              child: Text('Bearbeiten'),
+                            ),
+                            PopupMenuItem(
+                              value: 'plan',
+                              child: Text('Einsatz zuweisen'),
+                            ),
+                          ],
+                        ),
+                    ],
+                  ),
+                );
+              },
             ),
           ),
           Expanded(

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
+import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'assistant.dart' show showMcpKeys;
@@ -87,6 +88,9 @@ class _ServicesTab extends StatelessWidget {
     return SingleChildScrollView(
       child: SectionCard(
         title: 'Leistungskatalog',
+        table: true,
+        tableMinWidth: 860,
+        mobileChild: _MobileServiceList(services: appState.serviceTypes),
         subtitle:
             'Musterpreise · pro Stunde, umsatzsteuerfrei nach § 4 Nr. 16g UStG',
         action: TextButton.icon(
@@ -269,6 +273,9 @@ class _TenantTab extends StatelessWidget {
     return SingleChildScrollView(
       child: SectionCard(
         title: 'Mandantenstammdaten',
+        table: true,
+        tableMinWidth: 680,
+        mobileChild: _MobileTenantForm(),
         subtitle: 'Erscheinen auf Rechnungen und Leistungsnachweisen',
         child: Column(
           children: [
@@ -459,6 +466,8 @@ class _RolesTab extends StatelessWidget {
     return SingleChildScrollView(
       child: SectionCard(
         title: 'Rollen und Rechte',
+        table: true,
+        tableMinWidth: 720,
         subtitle: 'Mandantenfähig · objektbezogene Prüfung in der API',
         child: Column(
           children: [
@@ -530,6 +539,106 @@ class _RolesTab extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _MobileServiceList extends StatelessWidget {
+  const _MobileServiceList({required this.services});
+  final List<ServiceType> services;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        for (final s in services)
+          MobileCard(
+            child: Row(
+              children: [
+                Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    color: NahbarColors.tealSoft,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: const Icon(
+                    Icons.volunteer_activism_outlined,
+                    size: 16,
+                    color: NahbarColors.teal,
+                  ),
+                ),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        s.name,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      Text(s.category, style: AppText.small),
+                    ],
+                  ),
+                ),
+                Text(
+                  '${(s.priceCents / 100).toStringAsFixed(2)} €',
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _MobileTenantForm extends StatelessWidget {
+  const _MobileTenantForm();
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: const [
+        _Field(label: 'Name', value: 'Lebensnah Betreuung Düsseldorf'),
+        SizedBox(height: 10),
+        _Field(label: 'Kürzel', value: 'lebensnah-dus'),
+        SizedBox(height: 10),
+        _Field(label: 'Straße', value: 'Aachener Straße 12'),
+        SizedBox(height: 10),
+        Row(
+          children: [
+            SizedBox(
+              width: 100,
+              child: _Field(label: 'PLZ', value: '40223'),
+            ),
+            SizedBox(width: 10),
+            Expanded(
+              child: _Field(label: 'Ort', value: 'Düsseldorf'),
+            ),
+          ],
+        ),
+        SizedBox(height: 10),
+        _Field(label: 'Steuernummer', value: '123/456/789'),
+        SizedBox(height: 10),
+        _Field(label: 'IK-Nummer', value: '123456789'),
+        SizedBox(height: 10),
+        _Field(label: 'Telefon', value: '0211 334 8800'),
+        SizedBox(height: 10),
+        _Field(label: 'E-Mail', value: 'kontakt@lebensnah-dus.de'),
+        SizedBox(height: 10),
+        _Field(
+          label: 'Büroadresse für Fahrtkosten',
+          value: 'Aachener Straße 12, 40223 Düsseldorf',
+        ),
+      ],
     );
   }
 }

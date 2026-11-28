@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../app_state.dart';
 import '../models.dart';
@@ -100,6 +101,9 @@ class _BudgetsPageState extends State<BudgetsPage> {
           const SizedBox(height: 16),
           SectionCard(
             title: 'Kundenbudgets',
+            table: true,
+            tableMinWidth: 1040,
+            mobileChild: _MobileBudgetList(clients: visible),
             subtitle: 'Verbrauch aus abgeschlossenen Einsätzen · Limit 131,00 € je Monat',
             action: Row(
               children: [
@@ -247,8 +251,8 @@ class _BudgetsPageState extends State<BudgetsPage> {
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
           title: const Text('Budgetüberschreitung freigeben'),
-          content: SizedBox(
-            width: 440,
+          content: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 440),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -551,6 +555,79 @@ class _ReleaseRow extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _MobileBudgetList extends StatelessWidget {
+  const _MobileBudgetList({required this.clients});
+  final List<Client> clients;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        for (final c in clients)
+          MobileCard(
+            onTap: () => context.push('/clients/${c.id}'),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            c.name,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          Text(
+                            'geb. ${dateDe(c.birthDate)} · ${c.age} Jahre',
+                            style: AppText.small,
+                          ),
+                        ],
+                      ),
+                    ),
+                    CareLevelChip(c.careLevel),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Text(
+                      '${euro(c.usedCents)} von ${euro(c.budgetCents)}',
+                      style: const TextStyle(fontSize: 11.5),
+                    ),
+                    const Spacer(),
+                    Text(
+                      '${c.budgetPercent.toStringAsFixed(0)} %',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: c.budgetPercent >= 80
+                            ? NahbarColors.amber
+                            : NahbarColors.teal,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 5),
+                SoftProgress(
+                  value: c.budgetPercent,
+                  color: c.budgetPercent >= 80
+                      ? NahbarColors.amber
+                      : NahbarColors.teal,
+                  height: 5,
+                ),
+              ],
+            ),
+          ),
+      ],
     );
   }
 }

@@ -195,7 +195,7 @@ class _TerminePageState extends State<TerminePage> {
                             ),
                             const SizedBox(height: 3),
                             Text(
-                              '${appState.assignments.where((a) => a.weekday == d.weekday).length} Termine',
+                              '${appState.assignments.where((a) => a.weekday == d.weekday).length}',
                               style: TextStyle(
                                 fontSize: 9.5,
                                 color: _weekday == d.weekday
@@ -297,8 +297,8 @@ class _TerminePageState extends State<TerminePage> {
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
           title: const Text('Termin anlegen'),
-          content: SizedBox(
-            width: 460,
+          content: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -386,75 +386,144 @@ class _AppointmentRow extends StatelessWidget {
       'in_progress' => 'Läuft',
       _ => 'Geplant',
     };
+    final time =
+        '${visit.start.hour.toString().padLeft(2, '0')}:${visit.start.minute.toString().padLeft(2, '0')} – '
+        '${visit.end.hour.toString().padLeft(2, '0')}:${visit.end.minute.toString().padLeft(2, '0')}';
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 10),
       decoration: const BoxDecoration(
         border: Border(bottom: BorderSide(color: NahbarColors.border)),
       ),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 92,
-            child: Column(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxWidth < 560) {
+            return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  '${visit.start.hour.toString().padLeft(2, '0')}:${visit.start.minute.toString().padLeft(2, '0')} – ${visit.end.hour.toString().padLeft(2, '0')}:${visit.end.minute.toString().padLeft(2, '0')}',
-                  style: const TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
-                  ),
+                Row(
+                  children: [
+                    Text(
+                      time,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const Spacer(),
+                    StatusChip(label, color),
+                  ],
                 ),
-                Text(
-                  hours(visit.end.difference(visit.start).inMinutes / 60),
-                  style: const TextStyle(
-                    fontSize: 10,
-                    color: NahbarColors.muted,
-                  ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Avatar(
+                      initials: initials(
+                        visit.clientName.split(' ').first,
+                        visit.clientName.split(' ').last,
+                      ),
+                      size: 32,
+                    ),
+                    const SizedBox(width: 9),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            visit.clientName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          Text(
+                            '${visit.serviceName} · ${visit.employeeName}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppText.small,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          ),
-          Avatar(
-            initials: initials(
-              visit.clientName.split(' ').first,
-              visit.clientName.split(' ').last,
-            ),
-            size: 32,
-          ),
-          const SizedBox(width: 9),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+                const SizedBox(height: 4),
                 Text(
-                  visit.clientName,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                Text(
-                  '${visit.serviceName} · ${visit.employeeName} · ${visit.address}',
-                  maxLines: 1,
+                  visit.address,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: AppText.small,
                 ),
               ],
-            ),
-          ),
-          StatusChip(label, color),
-          const SizedBox(width: 8),
-          IconButton(
-            onPressed: () {},
-            icon: const Icon(
-              Icons.chevron_right,
-              size: 18,
-              color: NahbarColors.muted,
-            ),
-            visualDensity: VisualDensity.compact,
-          ),
-        ],
+            );
+          }
+          return Row(
+            children: [
+              SizedBox(
+                width: 92,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      time,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      hours(visit.end.difference(visit.start).inMinutes / 60),
+                      style: const TextStyle(
+                        fontSize: 10,
+                        color: NahbarColors.muted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Avatar(
+                initials: initials(
+                  visit.clientName.split(' ').first,
+                  visit.clientName.split(' ').last,
+                ),
+                size: 32,
+              ),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      visit.clientName,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      '${visit.serviceName} · ${visit.employeeName} · ${visit.address}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.small,
+                    ),
+                  ],
+                ),
+              ),
+              StatusChip(label, color),
+              const SizedBox(width: 8),
+              IconButton(
+                onPressed: () {},
+                icon: const Icon(
+                  Icons.chevron_right,
+                  size: 18,
+                  color: NahbarColors.muted,
+                ),
+                visualDensity: VisualDensity.compact,
+              ),
+            ],
+          );
+        },
       ),
     );
   }

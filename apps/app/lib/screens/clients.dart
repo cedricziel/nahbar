@@ -91,6 +91,9 @@ class _ClientsPageState extends State<ClientsPage> {
           const SizedBox(height: 16),
           SectionCard(
             title: 'Kundenliste',
+            table: true,
+            tableMinWidth: 980,
+            mobileChild: _MobileClientList(clients: clients),
             subtitle: 'Nach Name, Ort oder Pflegegrad filtern',
             action: Row(
               children: [
@@ -196,29 +199,19 @@ class _ClientsPageState extends State<ClientsPage> {
         builder: (context, setDialogState) => AlertDialog(
           title: const Text('Neuen Kunden anlegen'),
           scrollable: true,
-          content: SizedBox(
-            width: 460,
+          content: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: first,
-                        decoration: const InputDecoration(labelText: 'Vorname'),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: TextField(
-                        controller: last,
-                        decoration: const InputDecoration(
-                          labelText: 'Nachname',
-                        ),
-                      ),
-                    ),
-                  ],
+                TextField(
+                  controller: first,
+                  decoration: const InputDecoration(labelText: 'Vorname'),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: last,
+                  decoration: const InputDecoration(labelText: 'Nachname'),
                 ),
                 const SizedBox(height: 12),
                 if (live) ...[
@@ -269,40 +262,28 @@ class _ClientsPageState extends State<ClientsPage> {
                   decoration: const InputDecoration(labelText: 'Ort'),
                 ),
                 const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: DropdownButtonFormField<int>(
-                        initialValue: level,
-                        decoration: const InputDecoration(
-                          labelText: 'Pflegegrad',
-                        ),
-                        items: [
-                          for (var i = 1; i <= 5; i++)
-                            DropdownMenuItem(
-                              value: i,
-                              child: Text('Pflegegrad $i'),
-                            ),
-                        ],
-                        onChanged: (v) =>
-                            setDialogState(() => level = v ?? level),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: DropdownButtonFormField<Payer>(
-                        initialValue: payer,
-                        decoration: const InputDecoration(
-                          labelText: 'Kostenträger',
-                        ),
-                        items: [
-                          for (final p in appState.payers)
-                            DropdownMenuItem(value: p, child: Text(p.name)),
-                        ],
-                        onChanged: (v) => setDialogState(() => payer = v),
-                      ),
-                    ),
+                DropdownButtonFormField<int>(
+                  initialValue: level,
+                  decoration: const InputDecoration(labelText: 'Pflegegrad'),
+                  items: [
+                    for (var i = 1; i <= 5; i++)
+                      DropdownMenuItem(value: i, child: Text('Pflegegrad $i')),
                   ],
+                  onChanged: (v) => setDialogState(() => level = v ?? level),
+                ),
+                const SizedBox(height: 10),
+                DropdownButtonFormField<Payer>(
+                  initialValue: payer,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Kostenträger'),
+                  items: [
+                    for (final p in appState.payers)
+                      DropdownMenuItem(
+                        value: p,
+                        child: Text(p.name, overflow: TextOverflow.ellipsis),
+                      ),
+                  ],
+                  onChanged: (v) => setDialogState(() => payer = v),
                 ),
                 const SizedBox(height: 12),
                 TextField(
@@ -644,62 +625,92 @@ class ClientDetailPage extends StatelessWidget {
       body: Column(
         children: [
           Container(
-            height: 70,
-            padding: const EdgeInsets.symmetric(horizontal: 20),
+            padding: const EdgeInsets.symmetric(horizontal: 12),
             color: Colors.white,
-            child: Row(
-              children: [
-                IconButton(
-                  onPressed: () =>
-                      context.canPop() ? context.pop() : context.go('/clients'),
-                  icon: const Icon(Icons.arrow_back),
-                ),
-                const SizedBox(width: 4),
-                Avatar(initials: initials(client.firstName, client.lastName)),
-                const SizedBox(width: 10),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      client.name,
-                      style: const TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w700,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final wide = constraints.maxWidth >= 760;
+                final statusLabel = client.status == 'active'
+                    ? 'Aktiv'
+                    : client.status == 'paused'
+                    ? 'Pausiert'
+                    : 'Beendet';
+                return SizedBox(
+                  height: 70,
+                  child: Row(
+                    children: [
+                      IconButton(
+                        onPressed: () => context.canPop()
+                            ? context.pop()
+                            : context.go('/clients'),
+                        icon: const Icon(Icons.arrow_back),
                       ),
-                    ),
-                    Text(
-                      '${client.address} · ${client.phone}',
-                      style: AppText.small,
-                    ),
-                  ],
-                ),
-                const Spacer(),
-                CareLevelChip(client.careLevel),
-                const SizedBox(width: 8),
-                StatusChip(
-                  client.status == 'active'
-                      ? 'Aktiv'
-                      : client.status == 'paused'
-                      ? 'Pausiert'
-                      : 'Beendet',
-                  client.status == 'active'
-                      ? NahbarColors.green
-                      : NahbarColors.amber,
-                ),
-                const SizedBox(width: 12),
-                OutlinedButton.icon(
-                  onPressed: () {},
-                  icon: const Icon(Icons.edit_outlined, size: 16),
-                  label: const Text('Bearbeiten'),
-                ),
-                const SizedBox(width: 8),
-                FilledButton.icon(
-                  onPressed: () {},
-                  icon: const Icon(Icons.add, size: 18),
-                  label: const Text('Einsatz planen'),
-                ),
-              ],
+                      Avatar(
+                        initials: initials(client.firstName, client.lastName),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              client.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Text(
+                              '${client.address} · ${client.phone}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppText.small,
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (wide) ...[
+                        CareLevelChip(client.careLevel),
+                        const SizedBox(width: 8),
+                        StatusChip(
+                          statusLabel,
+                          client.status == 'active'
+                              ? NahbarColors.green
+                              : NahbarColors.amber,
+                        ),
+                        const SizedBox(width: 12),
+                        OutlinedButton.icon(
+                          onPressed: () {},
+                          icon: const Icon(Icons.edit_outlined, size: 16),
+                          label: const Text('Bearbeiten'),
+                        ),
+                        const SizedBox(width: 8),
+                        FilledButton.icon(
+                          onPressed: () {},
+                          icon: const Icon(Icons.add, size: 18),
+                          label: const Text('Einsatz planen'),
+                        ),
+                      ] else
+                        PopupMenuButton<String>(
+                          icon: const Icon(Icons.more_vert),
+                          itemBuilder: (_) => const [
+                            PopupMenuItem(
+                              value: 'edit',
+                              child: Text('Bearbeiten'),
+                            ),
+                            PopupMenuItem(
+                              value: 'plan',
+                              child: Text('Einsatz planen'),
+                            ),
+                          ],
+                        ),
+                    ],
+                  ),
+                );
+              },
             ),
           ),
           Expanded(
@@ -1006,6 +1017,110 @@ class _VisitHistory extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _MobileClientList extends StatelessWidget {
+  const _MobileClientList({required this.clients});
+  final List<Client> clients;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        for (final c in clients)
+          MobileCard(
+            onTap: () => context.push('/clients/${c.id}'),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Avatar(initials: initials(c.firstName, c.lastName)),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            c.name,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          Text(
+                            '${c.city} · ${c.age} Jahre',
+                            style: AppText.small,
+                          ),
+                        ],
+                      ),
+                    ),
+                    CareLevelChip(c.careLevel),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        c.payer,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: NahbarColors.muted,
+                        ),
+                      ),
+                    ),
+                    StatusChip(
+                      c.status == 'active'
+                          ? 'Aktiv'
+                          : c.status == 'paused'
+                          ? 'Pausiert'
+                          : 'Beendet',
+                      c.status == 'active'
+                          ? NahbarColors.green
+                          : NahbarColors.amber,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Text(
+                      '${euro(c.usedCents)} / ${euro(c.budgetCents)}',
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const Spacer(),
+                    Text(
+                      '${c.budgetPercent.toStringAsFixed(0)} %',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: c.budgetPercent >= 80
+                            ? NahbarColors.amber
+                            : NahbarColors.teal,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 5),
+                SoftProgress(
+                  value: c.budgetPercent,
+                  color: c.budgetPercent >= 80
+                      ? NahbarColors.amber
+                      : NahbarColors.teal,
+                  height: 5,
+                ),
+              ],
+            ),
+          ),
+      ],
     );
   }
 }

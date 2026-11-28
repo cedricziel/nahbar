@@ -50,24 +50,86 @@ class PageHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: Column(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final heading = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: AppText.h1),
+            const SizedBox(height: 5),
+            Text(subtitle, style: AppText.small),
+          ],
+        );
+        final actionRow = Wrap(spacing: 10, runSpacing: 10, children: actions);
+        if (constraints.maxWidth < 720) {
+          return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: AppText.h1),
-              const SizedBox(height: 5),
-              Text(subtitle, style: AppText.small),
+              heading,
+              if (actions.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                actionRow,
+              ],
             ],
-          ),
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: heading),
+            if (actions.isNotEmpty) ...[const SizedBox(width: 16), actionRow],
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// Keeps dense admin tables usable on narrow screens: below [minWidth] the
+/// table scrolls horizontally instead of squeezing its columns.
+class MobileCard extends StatelessWidget {
+  const MobileCard({super.key, required this.child, this.onTap});
+
+  final Widget child;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFBFAF7),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: NahbarColors.border),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: Padding(padding: const EdgeInsets.all(12), child: child),
         ),
-        if (actions.isNotEmpty) ...[
-          const SizedBox(width: 16),
-          Wrap(spacing: 10, children: actions),
-        ],
-      ],
+      ),
+    );
+  }
+}
+
+class ResponsiveTable extends StatelessWidget {
+  const ResponsiveTable({super.key, required this.child, this.minWidth = 900});
+
+  final Widget child;
+  final double minWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth >= minWidth) return child;
+        return SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: SizedBox(width: minWidth, child: child),
+        );
+      },
     );
   }
 }
@@ -80,12 +142,18 @@ class SectionCard extends StatelessWidget {
     this.action,
     required this.child,
     this.padding = const EdgeInsets.all(20),
+    this.table = false,
+    this.tableMinWidth = 900,
+    this.mobileChild,
   });
   final String title;
   final String? subtitle;
   final Widget? action;
   final Widget child;
   final EdgeInsets padding;
+  final bool table;
+  final double tableMinWidth;
+  final Widget? mobileChild;
 
   @override
   Widget build(BuildContext context) {
@@ -100,25 +168,55 @@ class SectionCard extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 18, 16, 0),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(title, style: AppText.h3),
-                      if (subtitle != null) ...[
-                        const SizedBox(height: 2),
-                        Text(subtitle!, style: AppText.small),
-                      ],
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final heading = Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: AppText.h3),
+                    if (subtitle != null) ...[
+                      const SizedBox(height: 2),
+                      Text(subtitle!, style: AppText.small),
                     ],
-                  ),
-                ),
-                if (action != null) action!,
-              ],
+                  ],
+                );
+                if (action == null) return heading;
+                if (constraints.maxWidth < 720) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      heading,
+                      const SizedBox(height: 10),
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: action!,
+                      ),
+                    ],
+                  );
+                }
+                return Row(
+                  children: [
+                    Expanded(child: heading),
+                    action!,
+                  ],
+                );
+              },
             ),
           ),
-          Padding(padding: padding, child: child),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final useMobile =
+                  table && mobileChild != null && constraints.maxWidth < 1000;
+              return Padding(
+                padding: padding,
+                child: useMobile
+                    ? mobileChild!
+                    : table
+                    ? ResponsiveTable(minWidth: tableMinWidth, child: child)
+                    : child,
+              );
+            },
+          ),
         ],
       ),
     );
