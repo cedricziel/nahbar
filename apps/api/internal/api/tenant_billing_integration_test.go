@@ -107,3 +107,18 @@ func TestTenantUpdateRejectsUnknownFields(t *testing.T) {
 	body["slug"] = "hijacked"
 	e.expect(t, 400, "PUT", "/api/v1/tenant", fx.Tokens["office"], body)
 }
+
+func TestOnlyBillingReadersSeeThePaymentAccount(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	e.expect(t, 200, "PUT", "/api/v1/tenant", fx.Tokens["office"], billingBody())
+
+	for role, sees := range map[string]bool{"office": true, "pdl": true, "client": true, "teamlead": false, "field": false} {
+		got := e.expect(t, 200, "GET", "/api/v1/tenant", fx.Tokens[role], nil)
+		for _, field := range []string{"accountHolder", "iban", "bic", "bankName"} {
+			if shown := got[field] != ""; shown != sees {
+				t.Errorf("%s: %s shown = %v, want %v", role, field, shown, sees)
+			}
+		}
+	}
+}

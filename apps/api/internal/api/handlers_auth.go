@@ -117,10 +117,15 @@ func (s *Server) loadTenant(r *http.Request, id string) (Tenant, error) {
 }
 
 func (s *Server) getTenant(w http.ResponseWriter, r *http.Request) {
-	t, err := s.loadTenant(r, claimsFrom(r.Context()).TenantID)
+	c := claimsFrom(r.Context())
+	t, err := s.loadTenant(r, c.TenantID)
 	if err != nil {
 		fail(w, http.StatusNotFound, "tenant not found")
 		return
+	}
+	// Roles that may not read invoices must not learn the payee account either.
+	if !isBillingRole(c.Role) && c.Role != "client" {
+		t.AccountHolder, t.IBAN, t.BIC, t.BankName = "", "", "", ""
 	}
 	writeJSON(w, http.StatusOK, t)
 }
