@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/exaring/otelpgx"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -22,6 +23,8 @@ func Open(ctx context.Context, url string) (*pgxpool.Pool, error) {
 	// Simple protocol lets a migration file contain multiple statements and
 	// keeps pgx from holding prepared statements across RLS settings.
 	cfg.ConnConfig.DefaultQueryExecMode = pgx.QueryExecModeSimpleProtocol
+	// Statements are recorded without their parameters, which carry client data.
+	cfg.ConnConfig.Tracer = otelpgx.NewTracer()
 	cfg.MaxConns = 12
 	cfg.MinConns = 1
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)

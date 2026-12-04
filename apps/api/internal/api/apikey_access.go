@@ -4,11 +4,9 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"math"
 	"net"
 	"net/http"
 	"net/netip"
-	"strconv"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -110,8 +108,7 @@ func (s *Server) guardAPIKey(w http.ResponseWriter, r *http.Request, keyID strin
 		return false
 	}
 	if ok, retry := s.limiter.Allow(keyID); !ok {
-		w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(retry.Seconds()))))
-		fail(w, http.StatusTooManyRequests, "rate limit exceeded")
+		failRateLimited(w, retry, "rate limit exceeded")
 		return false
 	}
 	return true

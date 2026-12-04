@@ -6,9 +6,11 @@ import (
 	"io"
 	"log"
 	"log/slog"
+	"math"
 	"net/http"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -18,11 +20,15 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
+	semconv "go.opentelemetry.io/otel/semconv/v1.40.0"
+	"go.opentelemetry.io/otel/trace"
 
 	"matthias/api/internal/auth"
 	"matthias/api/internal/config"
 	"matthias/api/internal/llm"
 	"matthias/api/internal/ratelimit"
+	"matthias/api/internal/telemetry"
 )
 
 type Querier interface {
@@ -46,12 +52,17 @@ type Server struct {
 	// loginFailures counts failed logins per client address and per email.
 	loginFailures *ratelimit.FailureLimiter
 	llm           *llm.Client // nil unless the assistant LLM mode is configured
+	// telemetryLimiter caps relayed app exports per client address.
+	telemetryLimiter *ratelimit.Limiter
+	telemetryRelay   http.Handler
 }
 
 func New(cfg config.Config, pool *pgxpool.Pool) *Server {
 	s := &Server{
 		cfg: cfg, db: pool, limiter: ratelimit.New(cfg.APIKeyRateLimitPerMinute, nil),
-		loginFailures: ratelimit.NewFailureLimiter(cfg.LoginMaxFailures, time.Duration(cfg.LoginWindowMinutes)*time.Minute, nil),
+		loginFailures:    ratelimit.NewFailureLimiter(cfg.LoginMaxFailures, time.Duration(cfg.LoginWindowMinutes)*time.Minute, nil),
+		telemetryLimiter: ratelimit.New(cfg.TelemetryRateLimitPerMinute, nil),
+		telemetryRelay:   telemetry.NewRelayFromEnv(),
 	}
 	if cfg.AssistantLLMBaseURL != "" && cfg.AssistantLLMModel != "" {
 		s.llm = llm.New(cfg.AssistantLLMBaseURL, cfg.AssistantLLMAPIKey, cfg.AssistantLLMModel)
@@ -73,8 +84,38 @@ func withoutQueryInLog(next http.Handler) http.Handler {
 	})
 }
 
+// traced leaves out health probes and the relay of the app's own telemetry.
+func traced(r *http.Request) bool {
+	return r.URL.Path != "/healthz" && r.URL.Path != "/readyz" && !strings.HasPrefix(r.URL.Path, "/api/v1/telemetry/")
+}
+
+// withRouteName names the span and labels the metrics after the route pattern
+// (/api/v1/clients/{id}), never the raw path with its ids.
+func withRouteName(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		next.ServeHTTP(w, r)
+		pattern := chi.RouteContext(r.Context()).RoutePattern()
+		if pattern == "" {
+			return
+		}
+		route := semconv.HTTPRoute(pattern)
+		span := trace.SpanFromContext(r.Context())
+		span.SetName(r.Method + " " + pattern)
+		span.SetAttributes(route)
+		if labeler, ok := otelhttp.LabelerFromContext(r.Context()); ok {
+			labeler.Add(route)
+		}
+	})
+}
+
+// Handler serves the API. Every request except the telemetry relay gets a
+// server span and HTTP metrics, named after the matched chi route.
 func (s *Server) Handler() http.Handler {
 	r := chi.NewRouter()
+	r.Use(otelhttp.NewMiddleware("http.server",
+		otelhttp.WithFilter(traced),
+	))
+	r.Use(withRouteName)
 	r.Use(middleware.RequestID)
 	r.Use(s.clientAddr)
 	r.Use(withoutQueryInLog)
@@ -89,7 +130,7 @@ func (s *Server) Handler() http.Handler {
 	r.Use(cors.Handler(cors.Options{
 		AllowedOrigins:   origins,
 		AllowedMethods:   []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
-		AllowedHeaders:   []string{"Accept", "Authorization", "Content-Type", "Idempotency-Key"},
+		AllowedHeaders:   []string{"Accept", "Authorization", "Content-Type", "Idempotency-Key", "traceparent", "tracestate"},
 		ExposedHeaders:   []string{"Content-Disposition"},
 		AllowCredentials: false,
 		MaxAge:           300,
@@ -104,6 +145,8 @@ func (s *Server) Handler() http.Handler {
 	r.Route("/api/v1", func(r chi.Router) {
 		r.Post("/auth/login", s.login)
 		r.Post("/auth/set-password", s.setPassword)
+		// Unauthenticated so the app can report errors before sign-in.
+		r.With(s.limitTelemetry).Post("/telemetry/v1/{signal}", s.telemetryRelay.ServeHTTP)
 
 		r.Group(func(r chi.Router) {
 			r.Use(s.authenticate)
@@ -327,6 +370,11 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 
+func failRateLimited(w http.ResponseWriter, retry time.Duration, message string) {
+	w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(retry.Seconds()))))
+	fail(w, http.StatusTooManyRequests, message)
+}
+
 func fail(w http.ResponseWriter, status int, message string) {
 	writeJSON(w, status, map[string]string{"error": message})
 }
@@ -347,4 +395,14 @@ func mustUUID(s string) bool {
 		}
 	}
 	return true
+}
+
+func (s *Server) limitTelemetry(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if ok, retry := s.telemetryLimiter.Allow(s.clientIP(r).String()); !ok {
+			failRateLimited(w, retry, "rate limit exceeded")
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
