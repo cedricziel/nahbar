@@ -353,6 +353,13 @@ class _ConflictPanelState extends State<_ConflictPanel> {
       child: FutureBuilder<List<AffectedVisit>>(
         future: visits,
         builder: (context, snapshot) {
+          // A retry keeps the previous error until it completes.
+          if (snapshot.connectionState != ConnectionState.done) {
+            return const Text(
+              'Einsätze werden geprüft …',
+              style: AppText.small,
+            );
+          }
           if (snapshot.hasError) {
             return Row(
               children: [
@@ -370,13 +377,7 @@ class _ConflictPanelState extends State<_ConflictPanel> {
               ],
             );
           }
-          final items = snapshot.data;
-          if (items == null) {
-            return const Text(
-              'Einsätze werden geprüft …',
-              style: AppText.small,
-            );
-          }
+          final items = snapshot.data!;
           if (items.isEmpty) {
             return const Text('Keine Einsätze betroffen', style: AppText.small);
           }
