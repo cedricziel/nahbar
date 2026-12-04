@@ -70,6 +70,7 @@ dev_dependencies:
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
+  dart_pre_commit: ^6.1.5
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -121,3 +122,13 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+
+# Pre-commit hook (.githooks/pre-commit, enabled with `make hooks`): formats the
+# staged files and fails on analyzer warnings, which include the nahbar_lints
+# rules against dead buttons. Infos stay allowed, as in CI.
+dart_pre_commit:
+  analyze:
+    error-level: warning
+  outdated: false
+  pull-up-dependencies: false
+  osv-scanner: false

@@ -117,10 +117,10 @@ Deep Links benötigen einen SPA-Fallback (`try_files $uri $uri/ /index.html`); d
 ```bash
 make test    # Go + Flutter + Analyzer-Plugin
 make lint    # go vet + flutter analyze
-make hooks   # Pre-commit-Hook aktivieren: dart format + flutter analyze
+make hooks   # Pre-commit-Hook aktivieren (dart_pre_commit)
 ```
 
-`flutter analyze` lädt das Plugin `tools/nahbar_lints`. Es meldet Bedienelemente, die nichts tun: leere oder immer `null` gesetzte Handler (`onPressed: () {}`) und `IconButton`s ohne `tooltip`. Beides lässt CI und den Pre-commit-Hook scheitern.
+`flutter analyze` lädt das Plugin `tools/nahbar_lints`. Es meldet Bedienelemente, die nichts tun: leere oder immer `null` gesetzte Handler (`onPressed: () {}`) und `IconButton`s ohne `tooltip`. Beides lässt CI und den Pre-commit-Hook scheitern. Der Hook nutzt [`dart_pre_commit`](https://pub.dev/packages/dart_pre_commit): Er formatiert die gestagten Dateien und bricht bei Analyzer-Warnungen ab. Die Konfiguration steht in `apps/app/pubspec.yaml`. T3-Worktrees aktivieren ihn über das Setup-Skript des Projekts.
 
 ## OpenSpec
 

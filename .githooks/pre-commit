@@ -1,20 +1,5 @@
-#!/usr/bin/env bash
-# Rejects commits whose Flutter code fails formatting or the analyzer, which
-# includes the nahbar_lints rules against dead buttons. Install with `make hooks`.
-set -euo pipefail
-
-root=$(git rev-parse --show-toplevel)
-staged=$(git diff --cached --name-only --diff-filter=ACMR -- 'apps/app/*.dart' 'tools/nahbar_lints/*.dart')
-[ -z "$staged" ] && exit 0
-
-cd "$root"
-# shellcheck disable=SC2086
-dart format --output=none --set-exit-if-changed $staged || {
-  echo "pre-commit: run 'dart format' on the files above." >&2
-  exit 1
-}
-
-make --no-print-directory analyze || {
-  echo "pre-commit: fix the analyzer findings above (dead buttons fail here)." >&2
-  exit 1
-}
+#!/bin/sh
+# Runs dart_pre_commit for the Flutter app (config: apps/app/pubspec.yaml).
+# Install with `make hooks`.
+git diff --cached --quiet -- apps/app && exit 0
+cd apps/app && exec dart run dart_pre_commit

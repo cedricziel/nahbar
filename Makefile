@@ -6,7 +6,7 @@ help:
 	@echo "make web     – Flutter-App im Chrome starten"
 	@echo "make test    – Go- und Flutter-Tests"
 	@echo "make lint    – go vet + flutter analyze"
-	@echo "make hooks   – Git-Hooks aktivieren (Format und Analyzer vor jedem Commit)"
+	@echo "make hooks   – Pre-commit-Hook aktivieren (dart_pre_commit: Format und Analyzer)"
 	@echo "make perf    – Antwortzeiten der Listen-Endpunkte gegen 100 ms prüfen (Seed- und Großmandant)"
 	@echo "make security – Mandanten-, Rollen- und Objektzugriffe gegen eine laufende API prüfen (SECURITY_BASE_URL)"
 	@echo "make e2e     – Kernabläufe als Rauchtest gegen eine laufende API durchspielen (E2E_BASE_URL)"
@@ -68,6 +68,7 @@ analyze:
 
 hooks:
 	git config core.hooksPath .githooks
+	cd apps/app && flutter pub get
 
 build:
 	cd apps/api && go build ./...
