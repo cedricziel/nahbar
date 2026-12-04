@@ -115,6 +115,17 @@ func hasBankDetails(holder, iban string) bool {
 	return holder != "" && iban != ""
 }
 
+// failMissingInsuranceNumber answers 422 for an invoice to a payer whose
+// client has no Versichertennummer; the payer could not assign the invoice.
+func failMissingInsuranceNumber(w http.ResponseWriter) {
+	writeJSON(w, http.StatusUnprocessableEntity, map[string]any{
+		"error": "Die Rechnung kann nicht ausgestellt werden: Für die Abrechnung mit der Pflegekasse fehlt die " +
+			"Versichertennummer. Bitte im Kundenstamm ergänzen.",
+		"reason": "insurance_number_missing",
+		"fields": fieldErrors{"insuranceNumber": "required"},
+	})
+}
+
 // failMissingBankDetails answers 422 with a German message and a reason the app
 // can react to; there is no field map so clients show the message as is.
 func failMissingBankDetails(w http.ResponseWriter) {

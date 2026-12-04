@@ -331,14 +331,16 @@ func (s *Server) issueInvoice(w http.ResponseWriter, r *http.Request) {
 		total, budget    int
 		lineCount        int
 		holder, iban     string
+		toPayer          bool
+		insuranceNumber  string
 	)
 	err := s.q(r).QueryRow(r.Context(), `
 		SELECT i.status, i.client_id::text, i.total_cents, cl.budget_cents,
 		       (SELECT count(*) FROM invoice_lines l WHERE l.invoice_id=i.id),
-		       t.account_holder, t.iban
+		       t.account_holder, t.iban, i.payer_id IS NOT NULL, cl.insurance_number
 		FROM invoices i JOIN clients cl ON cl.id=i.client_id JOIN tenants t ON t.id=i.tenant_id
 		WHERE i.tenant_id=$1 AND i.id=$2`, c.TenantID, id).
-		Scan(&status, &clientID, &total, &budget, &lineCount, &holder, &iban)
+		Scan(&status, &clientID, &total, &budget, &lineCount, &holder, &iban, &toPayer, &insuranceNumber)
 	if err != nil {
 		fail(w, http.StatusNotFound, "invoice not found")
 		return
@@ -353,6 +355,10 @@ func (s *Server) issueInvoice(w http.ResponseWriter, r *http.Request) {
 	}
 	if !hasBankDetails(holder, iban) {
 		failMissingBankDetails(w)
+		return
+	}
+	if toPayer && insuranceNumber == "" {
+		failMissingInsuranceNumber(w)
 		return
 	}
 	if budget > 0 && total > budget && !req.OverrideBudget {
@@ -533,6 +539,12 @@ func (s *Server) invoicePDF(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	insured, err := s.insuredPerson(r, c.TenantID, inv)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not load insured person")
+		return
+	}
+
 	docLines := make([]pdf.Line, 0, len(lines))
 	for _, l := range lines {
 		docLines = append(docLines, pdf.Line{
@@ -553,7 +565,7 @@ func (s *Server) invoicePDF(w http.ResponseWriter, r *http.Request) {
 	body, err := pdf.InvoicePDF(provider, rec, pdf.Invoice{
 		Number: inv.Number, Status: inv.Status, Date: invDate, DueDate: due,
 		PeriodStart: deDate(inv.PeriodStart), PeriodEnd: deDate(inv.PeriodEnd),
-		Lines: docLines, TotalCents: inv.TotalCents, Note: inv.Notes,
+		Lines: docLines, TotalCents: inv.TotalCents, Note: inv.Notes, Insured: insured,
 	})
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not render pdf")
@@ -656,6 +668,25 @@ func (s *Server) letterParties(r *http.Request, tenantID string, inv Invoice) (p
 	_ = s.q(r).QueryRow(r.Context(), `SELECT street, zip, city FROM clients WHERE tenant_id=$1 AND id=$2`,
 		tenantID, inv.ClientID).Scan(&rec.Street, &rec.Zip, &rec.City)
 	return p, rec, nil
+}
+
+// insuredPerson identifies the client on an invoice to a payer, which bills
+// on the client's behalf; private invoices have none.
+func (s *Server) insuredPerson(r *http.Request, tenantID string, inv Invoice) (*pdf.Insured, error) {
+	if inv.PayerID == nil || *inv.PayerID == "" {
+		return nil, nil
+	}
+	var p pdf.Insured
+	var born time.Time
+	err := s.q(r).QueryRow(r.Context(), `
+		SELECT first_name || ' ' || last_name, birth_date, insurance_number, care_level
+		FROM clients WHERE tenant_id=$1 AND id=$2`, tenantID, inv.ClientID).
+		Scan(&p.Name, &born, &p.InsuranceNumber, &p.CareLevel)
+	if err != nil {
+		return nil, err
+	}
+	p.BirthDate = deDay(born)
+	return &p, nil
 }
 
 func deDate(s string) string {
