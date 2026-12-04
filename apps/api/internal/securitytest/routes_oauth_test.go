@@ -30,3 +30,9 @@ func init() {
 		route{Method: "POST", Pattern: "/oauth/revoke", Public: true},
 	)
 }
+func init() {
+	routes = append(routes,
+		route{Method: "GET", Pattern: "/api/v1/oauth/grants"},
+		route{Method: "DELETE", Pattern: "/api/v1/oauth/grants/{id}", Kind: "oauthGrant"},
+	)
+}

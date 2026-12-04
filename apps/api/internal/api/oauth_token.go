@@ -119,7 +119,7 @@ func (s *Server) exchangeCode(ctx context.Context, form url.Values) (map[string]
 		}
 		if used != nil {
 			// A second redemption means the code leaked: everything issued from it goes.
-			s.revokeGrant(ctx, tx, tenantID, grantID, userID, "code_reuse")
+			s.revokeGrant(ctx, tx, grantActor(tenantID, userID, grantID), grantID, "code_reuse")
 			failure = invalidGrant("the code was already used")
 			return nil
 		}
@@ -190,7 +190,7 @@ func (s *Server) exchangeRefreshToken(ctx context.Context, form url.Values) (map
 		}
 		if used != nil {
 			// A rotated token came back: the family is compromised (RFC 9700 4.14).
-			s.revokeGrant(ctx, tx, tenantID, grantID, userID, "refresh_reuse")
+			s.revokeGrant(ctx, tx, grantActor(tenantID, userID, grantID), grantID, "refresh_reuse")
 			failure = invalidGrant("the refresh token was already used")
 			return nil
 		}
@@ -262,12 +262,20 @@ func (s *Server) oauthUserClaims(ctx context.Context, tx pgx.Tx, tenantID, userI
 }
 
 // revokeGrant ends a grant: it can no longer refresh, and its tokens stop
-// working at once. The row stays so the audit trail can still name it. Errors
-// are not returned because every caller is already on a refusal path.
-func (s *Server) revokeGrant(ctx context.Context, tx pgx.Tx, tenantID, grantID, userID, reason string) {
-	_, _ = tx.Exec(ctx, `UPDATE oauth_grants SET revoked_at = now(), revoked_reason = $2 WHERE id = $1 AND revoked_at IS NULL`, grantID, reason)
-	_, _ = tx.Exec(ctx, `DELETE FROM oauth_tokens WHERE grant_id = $1`, grantID)
-	s.auditAs(ctx, tx, &auth.Claims{UserID: userID, TenantID: tenantID, OAuthGrantID: grantID}, "oauth.revoke", "oauth_grant", grantID, nil, map[string]any{"reason": reason})
+// working at once. The row stays so the audit trail can still name it. actor is
+// who ended it. Errors are not returned because every caller is already on a
+// refusal path or has nothing to undo.
+func (s *Server) revokeGrant(ctx context.Context, q Querier, actor *auth.Claims, grantID, reason string) {
+	_, _ = q.Exec(ctx, `UPDATE oauth_grants SET revoked_at = now(), revoked_reason = $2 WHERE id = $1 AND revoked_at IS NULL`, grantID, reason)
+	_, _ = q.Exec(ctx, `DELETE FROM oauth_tokens WHERE grant_id = $1`, grantID)
+	_, _ = q.Exec(ctx, `DELETE FROM oauth_codes WHERE grant_id = $1`, grantID)
+	s.auditAs(ctx, q, actor, "oauth.revoke", "oauth_grant", grantID, nil, map[string]any{"reason": reason})
+}
+
+// grantActor is the audit identity for token endpoint events, where the grant's
+// own user acts through the client.
+func grantActor(tenantID, userID, grantID string) *auth.Claims {
+	return &auth.Claims{UserID: userID, TenantID: tenantID, OAuthGrantID: grantID}
 }
 
 func equalStrings(a, b string) bool { return subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1 }
@@ -304,7 +312,7 @@ func (s *Server) revoke(w http.ResponseWriter, r *http.Request) {
 				return nil // a code, or a token that just vanished
 			}
 			if clientID == "" || equalStrings(grantClient, clientID) {
-				s.revokeGrant(r.Context(), tx, tenantID, grantID, userID, "revoked_by_client")
+				s.revokeGrant(r.Context(), tx, grantActor(tenantID, userID, grantID), grantID, "revoked_by_client")
 			}
 			return nil
 		})
