@@ -228,8 +228,8 @@ Nur Maßnahmen, die im Code, in der Compose-Datei oder den Deploy-Dateien belegt
 
 ### Bekannte Lücken in den Maßnahmen
 
-1. Das Passwort der Datenbankrolle `matthias_app` ist `matthias_app_dev`. Es steht in Migration 001 und fest in der `DATABASE_URL` der Compose-Datei. Schutz bietet nur, dass Postgres keinen Host-Port hat.
-2. Die Seed-Daten (drei Demo-Mandanten, Passwort `demo1234`) werden vom Compose-Dienst `seed` bei jedem Start angelegt, sofern der Mandant `nahbar-duesseldorf` fehlt.
+1. Das Passwort der Datenbankrolle `matthias_app` kommt auf Hive aus `APP_DB_PASSWORD` (Pflicht in Compose, der Dienst `migrate` setzt es). Migration 001 legt die Rolle weiterhin mit dem Entwicklungspasswort `matthias_app_dev` an, bis `migrate` es ersetzt; lokal und in CI gilt es ohne die Variable weiter. Zusätzlichen Schutz bietet, dass Postgres keinen Host-Port hat.
+2. Die Seed-Daten (drei Demo-Mandanten, Passwort `demo1234`) legt der Compose-Dienst `seed` nur an, wenn `SEED_DEMO=true` gesetzt ist (Standard: `false`). Bereits angelegte Demo-Mandanten und ihre Benutzer bleiben bestehen und müssen vor dem Echtbetrieb aus der Datenbank entfernt werden.
 3. Keine Verschlüsselung der Daten im Ruhezustand auf Anwendungsebene. Ob das TrueNAS-Dataset verschlüsselt ist, wurde nicht geprüft.
 4. Kein Protokoll lesender Zugriffe und keine Anmelde-Ereignisse im Audit-Trail.
 5. Kein Mechanismus für Auskunft, Berichtigung durch Betroffene, Löschung oder Datenübertragbarkeit. Auskunft und Löschung wären heute Handarbeit in der Datenbank.
@@ -239,7 +239,7 @@ Nur Maßnahmen, die im Code, in der Compose-Datei oder den Deploy-Dateien belegt
 
 ## 7. Offene Punkte für den Verantwortlichen
 
-1. Demo-Daten und Demo-Konten vor dem Echtbetrieb entfernen oder deaktivieren. Der `seed`-Dienst steht in `docker-compose.yml` und läuft bei jedem Deploy.
+1. Bereits vorhandene Demo-Daten und Demo-Konten vor dem Echtbetrieb entfernen oder deaktivieren. Der `seed`-Dienst legt sie nur noch mit `SEED_DEMO=true` an; `APP_DB_PASSWORD` muss in der `.env` auf Hive gesetzt sein.
 2. Rechtsgrundlagen je Verarbeitungstätigkeit festlegen, besonders für Art. 9 (Pflegegrad, Notizen, Krankmeldungen).
 3. Prüfen, ob eine Datenschutz-Folgenabschätzung nach Art. 35 nötig ist (Gesundheitsdaten, Geotagging von Beschäftigten, KI-Assistent).
 4. Betriebsvereinbarung oder Information der Beschäftigten zu Check-in-Geotags (Design-Entscheidung im Projekt).

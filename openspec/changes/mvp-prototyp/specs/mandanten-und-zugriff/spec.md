@@ -124,3 +124,22 @@ Das System SHALL in den Zugriffsprotokollen von API und Reverse Proxy Methode, P
 
 - **WHEN** ein Benutzer Kunden mit `GET /api/v1/clients?query=Mustermann` sucht
 - **THEN** enthalten die Zugriffsprotokolle von nginx und API den Pfad `/api/v1/clients`, aber nicht den Suchbegriff
+
+### Requirement: Betriebsgeheimnisse und Demo-Daten
+
+Das System SHALL das Passwort der Datenbankrolle der API aus der Betreiberkonfiguration (`APP_DB_PASSWORD`) beziehen und beim Migrieren setzen, sodass kein im Repository veröffentlichtes Passwort im Produktivbetrieb gilt. Der Compose-Stack MUST ohne diese Variable den Start verweigern. Demo-Mandanten mit bekannten Zugangsdaten MUST nur angelegt werden, wenn der Betreiber dies ausdrücklich mit `SEED_DEMO=true` verlangt; der Standard ist, keine Demo-Daten anzulegen.
+
+#### Scenario: Produktivstart ohne Demo-Daten
+
+- **WHEN** der Stack ohne `SEED_DEMO` startet und kein Demo-Mandant existiert
+- **THEN** legt der Seed-Dienst keinen Mandanten an
+
+#### Scenario: Passwort der App-Rolle gesetzt
+
+- **WHEN** `migrate` mit `APP_DB_PASSWORD` läuft
+- **THEN** meldet sich die API-Rolle nur noch mit diesem Passwort an, auch bei Sonderzeichen im Wert
+
+#### Scenario: Fehlende Variable
+
+- **WHEN** `APP_DB_PASSWORD` in der `.env` fehlt
+- **THEN** bricht `docker compose` mit einem Hinweis auf die Variable ab
