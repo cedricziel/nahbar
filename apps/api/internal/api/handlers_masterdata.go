@@ -370,7 +370,7 @@ func validateClient(req clientRequest) fieldErrors {
 const employeeSelect = `
 	SELECT e.id::text, e.first_name, e.last_name, e.email, e.phone, e.employment_type,
 	       e.weekly_hours, e.vacation_days, e.vacation_carryover, e.qualifications::text,
-	       e.team, e.location, e.home_address, e.home_lat, e.home_lng, e.start_date, e.active,
+	       e.team, e.location, e.home_address, e.home_lat, e.home_lng, e.start_date, e.exit_date, e.active,
 	       COALESCE((SELECT SUM(a.days) FROM absences a WHERE a.employee_id=e.id AND a.tenant_id=e.tenant_id
 	                 AND a.type='vacation' AND a.status='approved'
 	                 AND EXTRACT(YEAR FROM a.start_date)=EXTRACT(YEAR FROM CURRENT_DATE)),0),
@@ -400,6 +400,7 @@ type employeeRequest struct {
 	HomeLat           float64         `json:"homeLat"`
 	HomeLng           float64         `json:"homeLng"`
 	StartDate         string          `json:"startDate"`
+	ExitDate          *string         `json:"exitDate"`
 	Active            bool            `json:"active"`
 }
 
@@ -473,16 +474,17 @@ func (s *Server) createEmployee(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	start := parseDateOrToday(req.StartDate)
+	exit, _ := parseOptionalDate(req.ExitDate)
 	quals, _ := json.Marshal(defaultQualifications(req.Qualifications))
 	var id string
 	err := s.q(r).QueryRow(r.Context(), `
 		INSERT INTO employees (tenant_id, first_name, last_name, email, phone, employment_type, weekly_hours,
 			vacation_days, vacation_carryover, qualifications, team, location, home_address, home_lat, home_lng,
-			start_date, active)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) RETURNING id::text`,
+			start_date, exit_date, active)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18) RETURNING id::text`,
 		c.TenantID, req.FirstName, req.LastName, req.Email, req.Phone, req.EmploymentType, req.WeeklyHours,
 		req.VacationDays, req.VacationCarryover, string(quals), req.Team, req.Location, req.HomeAddress,
-		req.HomeLat, req.HomeLng, start, req.Active).Scan(&id)
+		req.HomeLat, req.HomeLng, start, exit, req.Active).Scan(&id)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not create employee")
 		return
@@ -523,15 +525,16 @@ func (s *Server) updateEmployee(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	start := parseDateOrToday(req.StartDate)
+	exit, _ := parseOptionalDate(req.ExitDate)
 	quals, _ := json.Marshal(defaultQualifications(req.Qualifications))
 	tag, err := s.q(r).Exec(r.Context(), `
 		UPDATE employees SET first_name=$1, last_name=$2, email=$3, phone=$4, employment_type=$5,
 			weekly_hours=$6, vacation_days=$7, vacation_carryover=$8, qualifications=$9, team=$10,
-			location=$11, home_address=$12, home_lat=$13, home_lng=$14, start_date=$15, active=$16
-		WHERE tenant_id=$17 AND id=$18`,
+			location=$11, home_address=$12, home_lat=$13, home_lng=$14, start_date=$15, exit_date=$16, active=$17
+		WHERE tenant_id=$18 AND id=$19`,
 		req.FirstName, req.LastName, req.Email, req.Phone, req.EmploymentType, req.WeeklyHours,
 		req.VacationDays, req.VacationCarryover, string(quals), req.Team, req.Location, req.HomeAddress,
-		req.HomeLat, req.HomeLng, start, req.Active, c.TenantID, id)
+		req.HomeLat, req.HomeLng, start, exit, req.Active, c.TenantID, id)
 	if err != nil || tag.RowsAffected() == 0 {
 		fail(w, http.StatusInternalServerError, "could not update employee")
 		return
@@ -548,7 +551,7 @@ func (e Employee) request() employeeRequest {
 		EmploymentType: e.EmploymentType, WeeklyHours: e.WeeklyHours, VacationDays: e.VacationDays,
 		VacationCarryover: e.VacationCarryover, Qualifications: e.Qualifications, Team: e.Team,
 		Location: e.Location, HomeAddress: e.HomeAddress, HomeLat: e.HomeLat, HomeLng: e.HomeLng,
-		StartDate: e.StartDate.Format(dayLayout), Active: e.Active,
+		StartDate: e.StartDate.Format(dayLayout), ExitDate: formatOptionalDate(e.ExitDate), Active: e.Active,
 	}
 }
 
@@ -558,7 +561,7 @@ func scanEmployee(row interface{ Scan(...any) error }, factor float64) (Employee
 	var used float64
 	err := row.Scan(&item.ID, &item.FirstName, &item.LastName, &item.Email, &item.Phone, &item.EmploymentType,
 		&item.WeeklyHours, &item.VacationDays, &item.VacationCarryover, &quals, &item.Team, &item.Location,
-		&item.HomeAddress, &item.HomeLat, &item.HomeLng, &item.StartDate, &item.Active, &used,
+		&item.HomeAddress, &item.HomeLat, &item.HomeLng, &item.StartDate, &item.ExitDate, &item.Active, &used,
 		&item.PlannedHours, &item.ActualHours)
 	if err != nil {
 		return item, err
@@ -596,6 +599,11 @@ func validateEmployee(req employeeRequest) fieldErrors {
 	errs.ensure(req.VacationCarryover >= 0 && req.VacationCarryover <= 60, "vacationCarryover", "out_of_range")
 	errs.coordinates("homeLat", req.HomeLat, "homeLng", req.HomeLng)
 	errs.optionalDate("startDate", req.StartDate)
+	if req.ExitDate != nil && *req.ExitDate != "" {
+		exit, err := parseDate(*req.ExitDate)
+		errs.ensure(err == nil, "exitDate", "invalid")
+		errs.ensure(err != nil || !exit.Before(parseDateOrToday(req.StartDate)), "exitDate", "before_start")
+	}
 	for i, q := range req.Qualifications {
 		prefix := "qualifications[" + itoa(i) + "]."
 		errs.require(prefix+"name", q.Name)
@@ -634,6 +642,14 @@ func parseOptionalDate(s *string) (*time.Time, error) {
 		return nil, err
 	}
 	return &t, nil
+}
+
+func formatOptionalDate(t *time.Time) *string {
+	if t == nil {
+		return nil
+	}
+	s := t.Format(dayLayout)
+	return &s
 }
 
 func defaultContacts(c []Contact) []Contact {

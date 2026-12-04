@@ -101,6 +101,7 @@ type Employee struct {
 	HomeLat           float64         `json:"homeLat"`
 	HomeLng           float64         `json:"homeLng"`
 	StartDate         time.Time       `json:"startDate"`
+	ExitDate          *time.Time      `json:"exitDate"`
 	Active            bool            `json:"active"`
 	TargetHours       float64         `json:"targetHours"`
 	PlannedHours      float64         `json:"plannedHours"`
