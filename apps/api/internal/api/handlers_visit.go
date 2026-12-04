@@ -19,7 +19,8 @@ const visitSelect = `
 	       v.planned_start, v.planned_end, v.actual_start, v.actual_end, v.status,
 	       v.price_cents, v.notes, v.signature_data, v.photo_urls::text, v.voice_note_url,
 	       COALESCE(v.invoice_id::text,''),
-	       ` + publishStateSQL + `, v.original_employee_id::text, oe.first_name || ' ' || oe.last_name
+	       ` + publishStateSQL + `, v.original_employee_id::text, oe.first_name || ' ' || oe.last_name,
+	       v.actual_start IS NOT NULL AND v.start_lat IS NULL, v.actual_end IS NOT NULL AND v.end_lat IS NULL
 	FROM visits v
 	JOIN clients c ON c.id=v.client_id
 	JOIN employees e ON e.id=v.employee_id
@@ -163,36 +164,35 @@ func (s *Server) checkIn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req checkInRequest
-	if err := decode(r, &req); err != nil && err != io.EOF {
+	if err := decode(r, &req); err != nil && err != io.EOF || !validPosition(req.Lat, req.Lng, req.Accuracy) {
 		fail(w, http.StatusBadRequest, "invalid payload")
 		return
 	}
 
 	var (
-		employeeID, clientID, status, invoiceID string
-		plannedStart                            time.Time
-		published                               bool
+		employeeID, clientID, status, invoiceID, originalID string
+		published                                           bool
 	)
 	err := s.q(r).QueryRow(r.Context(), `
 		SELECT v.employee_id::text, v.client_id::text, v.status, COALESCE(v.invoice_id::text,''),
-		       v.planned_start, v.published_at IS NOT NULL
+		       COALESCE(v.original_employee_id::text,''), v.published_at IS NOT NULL
 		FROM visits v
 		WHERE v.tenant_id=$1 AND v.id=$2`, c.TenantID, id).
-		Scan(&employeeID, &clientID, &status, &invoiceID, &plannedStart, &published)
+		Scan(&employeeID, &clientID, &status, &invoiceID, &originalID, &published)
 	if err != nil || (c.Role == "field" && !published) {
 		fail(w, http.StatusNotFound, "visit not found")
 		return
 	}
 	if !visitScopeOK(c.Role, c.EmployeeID, c.ClientID, employeeID, clientID) {
-		fail(w, http.StatusForbidden, "visit is not yours")
+		rejectForeignVisit(w, c.Role, c.EmployeeID, originalID)
 		return
 	}
 	if invoiceID != "" {
-		fail(w, http.StatusConflict, "visit is already invoiced")
+		failSyncConflict(w, "invoiced", "visit is already invoiced")
 		return
 	}
 	if status == "completed" || status == "cancelled" || status == "missed" {
-		fail(w, http.StatusConflict, "visit cannot be started from status "+status)
+		failSyncConflict(w, status, "visit cannot be started from status "+status)
 		return
 	}
 
@@ -230,33 +230,33 @@ func (s *Server) checkOut(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req checkOutRequest
-	if err := decode(r, &req); err != nil && err != io.EOF {
+	if err := decode(r, &req); err != nil && err != io.EOF || !validPosition(req.Lat, req.Lng, req.Accuracy) {
 		fail(w, http.StatusBadRequest, "invalid payload")
 		return
 	}
 
 	var (
-		employeeID, clientID, status, invoiceID string
-		priceCents                              float64
-		published                               bool
-		plannedStart                            time.Time
+		employeeID, clientID, status, invoiceID, originalID string
+		actualStart                                         *time.Time
+		plannedStart                                        time.Time
+		published                                           bool
 	)
 	err := s.q(r).QueryRow(r.Context(), `
 		SELECT v.employee_id::text, v.client_id::text, v.status, COALESCE(v.invoice_id::text,''),
-		       v.price_cents, v.published_at IS NOT NULL, v.planned_start
+		       COALESCE(v.original_employee_id::text,''), v.actual_start, v.planned_start, v.published_at IS NOT NULL
 		FROM visits v
 		WHERE v.tenant_id=$1 AND v.id=$2`, c.TenantID, id).
-		Scan(&employeeID, &clientID, &status, &invoiceID, &priceCents, &published, &plannedStart)
+		Scan(&employeeID, &clientID, &status, &invoiceID, &originalID, &actualStart, &plannedStart, &published)
 	if err != nil || (c.Role == "field" && !published) {
 		fail(w, http.StatusNotFound, "visit not found")
 		return
 	}
 	if !visitScopeOK(c.Role, c.EmployeeID, c.ClientID, employeeID, clientID) {
-		fail(w, http.StatusForbidden, "visit is not yours")
+		rejectForeignVisit(w, c.Role, c.EmployeeID, originalID)
 		return
 	}
 	if invoiceID != "" {
-		fail(w, http.StatusConflict, "visit is already invoiced")
+		failSyncConflict(w, "invoiced", "visit is already invoiced")
 		return
 	}
 	if status != "in_progress" {
@@ -265,11 +265,18 @@ func (s *Server) checkOut(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusOK, item)
 			return
 		}
-		fail(w, http.StatusConflict, "visit is not in progress")
+		reason := status
+		if status == "planned" {
+			reason = "not_started"
+		}
+		failSyncConflict(w, reason, "visit is not in progress")
 		return
 	}
 
 	end := s.checkTime(r.Context(), s.q(r), c.TenantID, id, req.Timestamp)
+	if actualStart != nil && end.Before(*actualStart) {
+		end = *actualStart
+	}
 	photos, _ := json.Marshal(defaultStrings(req.PhotoURLs))
 	_, err = s.q(r).Exec(r.Context(), `
 		UPDATE visits SET status='completed', actual_end=$1, end_lat=$2, end_lng=$3, end_accuracy=$4,
@@ -298,6 +305,31 @@ func (s *Server) checkOut(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, item)
 }
 
+// failSyncConflict rejects a change the visit's current state no longer allows. The
+// reason is a stable code the field app maps to its conflict list.
+func failSyncConflict(w http.ResponseWriter, reason, message string) {
+	writeJSON(w, http.StatusConflict, map[string]string{"error": message, "reason": reason})
+}
+
+// rejectForeignVisit answers 403, except for a field user whose visit was
+// handed to a substitute: that is a sync conflict, not a permission problem.
+func rejectForeignVisit(w http.ResponseWriter, role, employeeID, originalEmployeeID string) {
+	if role == "field" && employeeID != "" && employeeID == originalEmployeeID {
+		failSyncConflict(w, "reassigned", "visit was reassigned to a colleague")
+		return
+	}
+	fail(w, http.StatusForbidden, "visit is not yours")
+}
+
+// validPosition accepts no position at all (GPS unavailable) or a complete,
+// plausible one; half a position is a malformed request.
+func validPosition(lat, lng, accuracy *float64) bool {
+	if lat == nil || lng == nil {
+		return lat == nil && lng == nil && accuracy == nil
+	}
+	return *lat >= -90 && *lat <= 90 && *lng >= -180 && *lng <= 180 && (accuracy == nil || *accuracy >= 0)
+}
+
 func scanVisit(row interface{ Scan(...any) error }) (Visit, error) {
 	var item Visit
 	var photos string
@@ -306,7 +338,8 @@ func scanVisit(row interface{ Scan(...any) error }) (Visit, error) {
 		&item.ServiceTypeID, &item.ServiceName, &item.PlannedStart, &item.PlannedEnd,
 		&item.ActualStart, &item.ActualEnd, &item.Status, &item.PriceCents, &item.Notes,
 		&item.SignatureData, &photos, &item.VoiceNoteURL, &item.InvoiceID,
-		&item.PublishState, &item.OriginalEmployeeID, &item.OriginalEmployeeName)
+		&item.PublishState, &item.OriginalEmployeeID, &item.OriginalEmployeeName,
+		&item.StartPositionMissing, &item.EndPositionMissing)
 	if err != nil {
 		return item, err
 	}
