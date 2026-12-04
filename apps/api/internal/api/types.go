@@ -276,6 +276,10 @@ type Visit struct {
 	PublishState         string  `json:"publishState"`
 	OriginalEmployeeID   *string `json:"originalEmployeeId,omitempty"`
 	OriginalEmployeeName *string `json:"originalEmployeeName,omitempty"`
+	// A started or finished visit whose check-in or check-out carried no GPS
+	// position; the time was still recorded.
+	StartPositionMissing bool `json:"startPositionMissing"`
+	EndPositionMissing   bool `json:"endPositionMissing"`
 }
 
 type Trip struct {
