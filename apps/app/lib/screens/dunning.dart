@@ -164,7 +164,7 @@ class DunningPage extends StatelessWidget {
                       Cell(Text('TAGE', style: AppText.label)),
                       Cell(Text('BETRAG', style: AppText.label)),
                       Cell(Text('MAHNSTUFE', style: AppText.label)),
-                      SizedBox(width: 100),
+                      SizedBox(width: 130),
                     ],
                   ),
                 ),
@@ -373,15 +373,47 @@ class _DunningRow extends StatelessWidget {
           ),
           Cell(StatusChip(label, color)),
           SizedBox(
-            width: 100,
-            child: TextButton(
-              onPressed: _canEscalate(invoice)
-                  ? () => _showReminder(context, invoice)
-                  : null,
-              child: const Text('Mahnung', style: TextStyle(fontSize: 11)),
+            width: 130,
+            child: Row(
+              children: [
+                TextButton(
+                  onPressed: _canEscalate(invoice)
+                      ? () => _showReminder(context, invoice)
+                      : null,
+                  child: const Text('Mahnung', style: TextStyle(fontSize: 11)),
+                ),
+                DunningLetterButton(item: invoice),
+              ],
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Downloads the letter of the level an invoice has reached. Letters exist
+/// only on the server, so the demo mode and level 0 show no button.
+class DunningLetterButton extends StatelessWidget {
+  const DunningLetterButton({super.key, required this.item, this.state});
+  final DunningItem item;
+
+  /// Defaults to the global app state.
+  final AppState? state;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = state ?? appState;
+    if (!app.connected || item.level < 1) return const SizedBox.shrink();
+    return IconButton(
+      tooltip: 'Mahnschreiben als PDF',
+      visualDensity: VisualDensity.compact,
+      icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
+      onPressed: () => runApiAction(
+        context,
+        () => app.download(
+          '/invoices/${item.invoiceId}/dunning/${item.level}/pdf',
+        ),
       ),
     );
   }
@@ -659,6 +691,7 @@ class _MobileDunningList extends StatelessWidget {
                         style: TextStyle(fontSize: 11),
                       ),
                     ),
+                    DunningLetterButton(item: inv),
                   ],
                 ),
               ],
