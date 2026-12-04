@@ -5,8 +5,10 @@ import (
 	"time"
 )
 
-// FailureLimiter blocks a key once it caused max failures within a sliding
-// window, e.g. failed logins. State lives in process memory and is lost on
+// FailureLimiter allows a key max attempts within a sliding window, e.g.
+// logins. An attempt is reserved before the work starts, so concurrent
+// requests cannot overshoot the limit, and refunded when the work succeeds, so
+// only failures stay on the books. State lives in process memory and is lost on
 // restart; with several API instances each one counts on its own.
 type FailureLimiter struct {
 	max    int
@@ -14,7 +16,7 @@ type FailureLimiter struct {
 	now    func() time.Time
 
 	mu        sync.Mutex
-	failures  map[string][]time.Time
+	attempts  map[string][]time.Time
 	lastSweep time.Time
 }
 
@@ -23,67 +25,73 @@ func NewFailureLimiter(max int, window time.Duration, now func() time.Time) *Fai
 	if now == nil {
 		now = time.Now
 	}
-	return &FailureLimiter{max: max, window: window, now: now, failures: map[string][]time.Time{}}
+	return &FailureLimiter{max: max, window: window, now: now, attempts: map[string][]time.Time{}}
 }
 
-// Blocked reports whether key reached the failure limit and, if so, how long
-// until its oldest failure leaves the window and one more attempt is allowed.
-func (l *FailureLimiter) Blocked(key string) (bool, time.Duration) {
+// Take reserves one attempt for key. When the budget is used up it reports
+// ok=false and how long until the oldest attempt leaves the window. Otherwise
+// the returned refund gives the attempt back, for work that succeeded.
+func (l *FailureLimiter) Take(key string) (refund func(), retry time.Duration, ok bool) {
 	if l.max <= 0 {
-		return false, 0
-	}
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	now := l.now()
-	recent := l.prune(key, now)
-	if len(recent) < l.max {
-		return false, 0
-	}
-	return true, recent[0].Add(l.window).Sub(now)
-}
-
-// Fail records one failure for key.
-func (l *FailureLimiter) Fail(key string) {
-	if l.max <= 0 {
-		return
+		return func() {}, 0, true
 	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	now := l.now()
 	l.sweep(now)
-	l.failures[key] = append(l.prune(key, now), now)
+	recent := l.prune(key, now)
+	if len(recent) >= l.max {
+		return nil, recent[0].Add(l.window).Sub(now), false
+	}
+	l.attempts[key] = append(recent, now)
+	return func() { l.refund(key, now) }, 0, true
 }
 
-// Reset forgets the failures of key, e.g. after a successful login.
+// Reset forgets all attempts of key, e.g. after a successful login.
 func (l *FailureLimiter) Reset(key string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	delete(l.failures, key)
+	delete(l.attempts, key)
 }
 
-// prune drops failures older than the window and returns the remaining ones.
+func (l *FailureLimiter) refund(key string, at time.Time) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	times := l.attempts[key]
+	for i, t := range times {
+		if t.Equal(at) {
+			l.attempts[key] = append(times[:i:i], times[i+1:]...)
+			break
+		}
+	}
+	if len(l.attempts[key]) == 0 {
+		delete(l.attempts, key)
+	}
+}
+
+// prune drops attempts older than the window and returns the remaining ones.
 func (l *FailureLimiter) prune(key string, now time.Time) []time.Time {
-	times := l.failures[key]
+	times := l.attempts[key]
 	keep := 0
 	for keep < len(times) && now.Sub(times[keep]) >= l.window {
 		keep++
 	}
 	if keep == len(times) {
-		delete(l.failures, key)
+		delete(l.attempts, key)
 		return nil
 	}
 	times = times[keep:]
-	l.failures[key] = times
+	l.attempts[key] = times
 	return times
 }
 
-// sweep drops keys whose failures all left the window.
+// sweep drops keys whose attempts all left the window.
 func (l *FailureLimiter) sweep(now time.Time) {
 	if now.Sub(l.lastSweep) < sweepInterval {
 		return
 	}
 	l.lastSweep = now
-	for key := range l.failures {
+	for key := range l.attempts {
 		l.prune(key, now)
 	}
 }
@@ -91,5 +99,5 @@ func (l *FailureLimiter) sweep(now time.Time) {
 func (l *FailureLimiter) size() int {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	return len(l.failures)
+	return len(l.attempts)
 }

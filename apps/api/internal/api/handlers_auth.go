@@ -23,17 +23,24 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// The address comes from clientIP, which only trusts CLIENT_IP_HEADER when
-	// the operator configured it; the email is normalised so case tricks do not
+	// Both budgets are reserved before the password check so parallel requests
+	// cannot overshoot them; a successful login refunds the address slot. The
+	// address comes from clientIP, which only trusts CLIENT_IP_HEADER when the
+	// operator configured it; the email is normalised so case tricks do not
 	// create fresh counters.
 	ipKey := "ip:" + s.clientIP(r).String()
 	emailKey := "email:" + strings.ToLower(strings.TrimSpace(req.Email))
-	for _, key := range []string{ipKey, emailKey} {
-		if blocked, retry := s.loginFailures.Blocked(key); blocked {
-			w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(retry.Seconds()))))
-			fail(w, http.StatusTooManyRequests, "too many failed login attempts, try again later")
-			return
+	refundIP, retry, ok := s.loginFailures.Take(ipKey)
+	if ok {
+		_, retry, ok = s.loginFailures.Take(emailKey)
+		if !ok {
+			refundIP()
 		}
+	}
+	if !ok {
+		w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(retry.Seconds()))))
+		fail(w, http.StatusTooManyRequests, "too many failed login attempts, try again later")
+		return
 	}
 
 	var (
@@ -47,13 +54,12 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		ORDER BY u.created_at LIMIT 1`, req.Email).
 		Scan(&userID, &tenantID, &tenantName, &name, &email, &role, &team, &employeeID, &clientID, &hash)
 	if err != nil || !auth.CheckPassword(hash, req.Password) {
-		s.loginFailures.Fail(ipKey)
-		s.loginFailures.Fail(emailKey)
 		fail(w, http.StatusUnauthorized, "invalid credentials")
 		return
 	}
-	// Only the account counter is cleared: resetting the address counter would
-	// let an attacker with one valid login erase the failures of their guesses.
+	// Only this request's address slot is refunded: clearing the address counter
+	// would let an attacker with one valid login erase the failures of their guesses.
+	refundIP()
 	s.loginFailures.Reset(emailKey)
 
 	claims := auth.Claims{

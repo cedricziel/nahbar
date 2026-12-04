@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"net/http/httptest"
 	"strconv"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -139,11 +141,35 @@ func TestLoginRateLimit(t *testing.T) {
 		}
 	})
 
+	t.Run("parallel guesses cannot overshoot the budget", func(t *testing.T) {
+		email := "client@" + fx.Slug + ".test"
+		const burst = 4 * maxFailures
+		var wg sync.WaitGroup
+		var rejected, denied atomic.Int32
+		for i := 0; i < burst; i++ {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				switch code, _ := e.loginFrom(t, "192.0.2.70", email, "wrong"); code {
+				case 401:
+					rejected.Add(1)
+				case 429:
+					denied.Add(1)
+				}
+			}()
+		}
+		wg.Wait()
+		if rejected.Load() != maxFailures || denied.Load() != burst-maxFailures {
+			t.Fatalf("%d password checks and %d rejections out of %d parallel logins, want %d and %d",
+				rejected.Load(), denied.Load(), burst, maxFailures, burst-maxFailures)
+		}
+	})
+
 	t.Run("malformed requests do not count", func(t *testing.T) {
 		for i := 0; i < maxFailures+2; i++ {
-			e.expect(t, 400, "POST", "/api/v1/auth/login", "", map[string]string{"email": "client@" + fx.Slug + ".test"})
+			e.expect(t, 400, "POST", "/api/v1/auth/login", "", map[string]string{"email": "teamlead@" + fx.Slug + ".test"})
 		}
-		if code, _ := e.loginFrom(t, "192.0.2.60", "client@"+fx.Slug+".test", testPassword); code != 200 {
+		if code, _ := e.loginFrom(t, "192.0.2.60", "teamlead@"+fx.Slug+".test", testPassword); code != 200 {
 			t.Fatalf("status %d, want 200", code)
 		}
 	})
