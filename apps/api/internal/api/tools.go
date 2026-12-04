@@ -379,6 +379,9 @@ func runPendingAbsences(tc *ToolContext, _ map[string]any) (any, error) {
 func runApproveAbsence(tc *ToolContext, args map[string]any) (any, error) {
 	name := argString(args, "employeeName")
 	absenceID := argString(args, "absenceId")
+	if name == "" && absenceID == "" {
+		return nil, fmt.Errorf("employeeName oder absenceId ist erforderlich")
+	}
 	var (
 		id, employee, start, end string
 	)
@@ -443,6 +446,9 @@ func runListTrips(tc *ToolContext, _ map[string]any) (any, error) {
 
 func runApproveTravelStatement(tc *ToolContext, args map[string]any) (any, error) {
 	name := argString(args, "employeeName")
+	if name == "" {
+		return nil, fmt.Errorf("employeeName ist erforderlich")
+	}
 	var employee, start, end string
 	var cents int
 	err := tc.Q.QueryRow(tc.Ctx, `
