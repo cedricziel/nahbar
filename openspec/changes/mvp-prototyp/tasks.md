@@ -74,7 +74,7 @@
 
 - [ ] 7.1 Mandantentrennung, Rollen und Objektzugriffe in einem Security-Test gegen die laufende API prüfen; kein Test ermöglicht Fremdzugriff
 - [x] 7.2 Löschjob für Rohstandortdaten und Aufbewahrungsfristen implementieren; Test bestätigt Löschung nach 90 Tagen und Erhalt der Abrechnung (`internal/retention`, `cmd/retention`)
-- [ ] 7.3 Indizes und langsame Abfragen für Listen, Auslastung und Dashboard prüfen; `EXPLAIN ANALYZE` bleibt unter 100 ms bei Seed-Daten
+- [x] 7.3 Indizes und langsame Abfragen für Listen, Auslastung und Dashboard prüfen; `EXPLAIN ANALYZE` bleibt unter 100 ms bei Seed-Daten (Migration `008_query_indexes.sql`, `make perf`)
 - [ ] 7.4 Datenschutz- und Betriebsdokumentation ergänzen: AVV, Verarbeitungsverzeichnis, Backup, Rollback, Notfallkontakte; Dokumente liegen unter `docs/`
 - [ ] 7.5 End-to-End-Smoke-Test auf Hive: Login, Kunde, Dienstplan, Urlaub, Rechnung, Fahrtkosten, Feld-Sync; alle Schritte bestehen
 - [ ] 7.6 Abschlussdeploy auf Hive und URL melden; `curl -f https://<domain>/healthz` und `/readyz` liefern 200
