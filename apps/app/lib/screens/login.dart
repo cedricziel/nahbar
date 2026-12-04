@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../access.dart';
 import '../app_state.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -39,25 +40,23 @@ class _LoginPageState extends State<LoginPage> {
     final connected = await login;
     if (!mounted) return;
     setState(() {});
-    if (connected) _openShell(field: appState.currentUser?.role == 'field');
+    if (connected) _openHome();
   }
 
   void _enterDemo({
     String name = 'Sabine Weber',
     String role = 'Büro / Verwaltung',
-    bool field = false,
+    String access = 'office',
   }) {
     if (appState.loading) return;
-    appState.openDemo(name: name, demoRole: role);
-    _openShell(field: field);
+    appState.openDemo(name: name, demoRole: role, access: access);
+    _openHome();
   }
 
   void _enterField() =>
-      _enterDemo(name: 'Sabine Vogt', role: 'Betreuungskraft', field: true);
+      _enterDemo(name: 'Sabine Vogt', role: 'Betreuungskraft', access: 'field');
 
-  void _openShell({required bool field}) {
-    context.go(field ? '/field' : '/dashboard');
-  }
+  void _openHome() => context.go(homeFor(appState.accessRole));
 
   @override
   Widget build(BuildContext context) {
@@ -186,6 +185,7 @@ class _LoginPageState extends State<LoginPage> {
                                 onTap: () => _enterDemo(
                                   name: 'Dr. Miriam Roth',
                                   role: 'Pflegedienstleitung',
+                                  access: 'pdl',
                                 ),
                               ),
                               _DemoButton(
@@ -194,6 +194,16 @@ class _LoginPageState extends State<LoginPage> {
                                 onTap: () => _enterDemo(
                                   name: 'Thomas Klein',
                                   role: 'Teamleitung Düsseldorf',
+                                  access: 'teamlead',
+                                ),
+                              ),
+                              _DemoButton(
+                                icon: Icons.home_outlined,
+                                label: 'Kunde',
+                                onTap: () => _enterDemo(
+                                  name: 'Anna Berger',
+                                  role: 'Kunde',
+                                  access: 'client',
                                 ),
                               ),
                               _DemoButton(

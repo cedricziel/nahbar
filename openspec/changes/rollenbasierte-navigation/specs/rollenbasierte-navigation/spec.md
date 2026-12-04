@@ -13,7 +13,7 @@ Die App SHALL für jede Seite festlegen, welche Rollen sie öffnen dürfen, und 
 #### Scenario: Teamleitung öffnet das Menü
 
 - **WHEN** eine Teamleitung angemeldet ist
-- **THEN** zeigt das Menü weder „Rechnungen“ noch „Mahnwesen“ noch „Einstellungen“
+- **THEN** zeigt das Menü weder „Rechnungen“ noch „Mahnwesen“
 
 #### Scenario: Teamleitung folgt einem Link auf Rechnungen
 

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../access.dart';
 import '../app_state.dart';
 import '../models.dart';
 import '../sign_out.dart';
@@ -14,44 +15,12 @@ class AdminShell extends StatelessWidget {
   final String location;
   final Widget child;
 
-  static const _paths = [
-    '/dashboard',
-    '/termine',
-    '/clients',
-    '/budgets',
-    '/employees',
-    '/schedule',
-    '/utilization',
-    '/vacation',
-    '/invoices',
-    '/dunning',
-    '/travel',
-    '/settings',
-    '/assistant',
-  ];
-
-  int get _index {
-    final i = _paths.indexWhere(
-      (p) => location == p || location.startsWith('$p/'),
+  int _indexIn(List<NavEntry> entries) {
+    final i = entries.indexWhere(
+      (e) => location == e.path || location.startsWith('${e.path}/'),
     );
     return i < 0 ? 0 : i;
   }
-
-  static const _titles = [
-    ('Übersicht', 'Alles im Blick – heute und diesen Monat'),
-    ('Termine', 'Einsätze, Zeiten und offene Nachweise'),
-    ('Kunden', 'Stammdaten, Geburtsdaten, Budgets und Kostenträger'),
-    ('Budgetsteuerung', 'Entlastungsbetrag, Verbrauch und Freigaben'),
-    ('Mitarbeitende', 'Verträge, Qualifikationen und Urlaub'),
-    ('Dienstplan', 'Woche planen, Konflikte erkennen, Vertretung sichern'),
-    ('Auslastung', 'Soll, Plan und Ist je Mitarbeiter'),
-    ('Urlaub & Abwesenheit', 'Anträge, Salden und Kalender'),
-    ('Rechnungen', 'Abrechnung je Kostenträger'),
-    ('Mahnwesen', 'Überfällige Rechnungen und Mahnstufen'),
-    ('Fahrtkosten', 'Kilometer, Freigaben und Lohnexport'),
-    ('Einstellungen', 'Leistungen, Preise und Mandant'),
-    ('Assistent', 'Rollenbewusster Zugriff auf deine Tools'),
-  ];
 
   void _openField(BuildContext context) => context.push('/field');
 
@@ -61,6 +30,8 @@ class AdminShell extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
+        final entries = navEntriesFor(appState.accessRole);
+        final index = _indexIn(entries);
         final mobile = constraints.maxWidth < 900;
         final compact = constraints.maxWidth < 1180;
         return Scaffold(
@@ -73,9 +44,10 @@ class AdminShell extends StatelessWidget {
                     builder: (drawerContext) => SafeArea(
                       child: _Sidebar(
                         compact: false,
-                        index: _index,
+                        entries: entries,
+                        index: index,
                         onSelect: (i) {
-                          context.go(_paths[i]);
+                          context.go(entries[i].path);
                           Navigator.of(drawerContext).pop();
                         },
                         onField: () {
@@ -99,8 +71,9 @@ class AdminShell extends StatelessWidget {
                   if (!mobile)
                     _Sidebar(
                       compact: compact,
-                      index: _index,
-                      onSelect: (i) => context.go(_paths[i]),
+                      entries: entries,
+                      index: index,
+                      onSelect: (i) => context.go(entries[i].path),
                       onField: () => _openField(context),
                       onLogout: () => _logout(context),
                     ),
@@ -109,8 +82,8 @@ class AdminShell extends StatelessWidget {
                       builder: (innerContext) => Column(
                         children: [
                           _TopBar(
-                            title: _titles[_index].$1,
-                            subtitle: _titles[_index].$2,
+                            title: entries[index].title,
+                            subtitle: entries[index].subtitle,
                             compact: compact || mobile,
                             onMenu: mobile
                                 ? () => Scaffold.of(innerContext).openDrawer()
@@ -131,9 +104,121 @@ class AdminShell extends StatelessWidget {
   }
 }
 
+/// A page in the office navigation.
+class NavEntry {
+  const NavEntry(
+    this.path,
+    this.label,
+    this.icon,
+    this.subtitle, {
+    String? title,
+    this.badge,
+    this.highlight = false,
+  }) : title = title ?? label;
+
+  final String path;
+  final String label;
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final int Function()? badge;
+  final bool highlight;
+}
+
+final navEntries = [
+  NavEntry(
+    '/dashboard',
+    'Übersicht',
+    Icons.space_dashboard_outlined,
+    'Alles im Blick – heute und diesen Monat',
+  ),
+  NavEntry(
+    '/termine',
+    'Termine',
+    Icons.event_note_outlined,
+    'Einsätze, Zeiten und offene Nachweise',
+  ),
+  NavEntry(
+    '/clients',
+    'Kunden',
+    Icons.people_outline,
+    'Stammdaten, Geburtsdaten, Budgets und Kostenträger',
+  ),
+  NavEntry(
+    '/budgets',
+    'Budgetsteuerung',
+    Icons.account_balance_wallet_outlined,
+    'Entlastungsbetrag, Verbrauch und Freigaben',
+  ),
+  NavEntry(
+    '/employees',
+    'Mitarbeitende',
+    Icons.badge_outlined,
+    'Verträge, Qualifikationen und Urlaub',
+  ),
+  NavEntry(
+    '/schedule',
+    'Dienstplan',
+    Icons.calendar_month_outlined,
+    'Woche planen, Konflikte erkennen, Vertretung sichern',
+  ),
+  NavEntry(
+    '/utilization',
+    'Auslastung',
+    Icons.insights_outlined,
+    'Soll, Plan und Ist je Mitarbeiter',
+  ),
+  NavEntry(
+    '/vacation',
+    'Urlaub',
+    Icons.beach_access_outlined,
+    'Anträge, Salden und Kalender',
+    title: 'Urlaub & Abwesenheit',
+    badge: () => appState.pendingAbsences,
+  ),
+  NavEntry(
+    '/invoices',
+    'Rechnungen',
+    Icons.receipt_long_outlined,
+    'Abrechnung je Kostenträger',
+    badge: () => appState.openInvoices,
+  ),
+  NavEntry(
+    '/dunning',
+    'Mahnwesen',
+    Icons.gavel_outlined,
+    'Überfällige Rechnungen und Mahnstufen',
+    badge: () => appState.invoices.where((i) => i.daysOverdue > 0).length,
+  ),
+  NavEntry(
+    '/travel',
+    'Fahrtkosten',
+    Icons.route_outlined,
+    'Kilometer, Freigaben und Lohnexport',
+  ),
+  NavEntry(
+    '/settings',
+    'Einstellungen',
+    Icons.tune_outlined,
+    'Leistungen, Preise und Mandant',
+  ),
+  NavEntry(
+    '/assistant',
+    'Assistent',
+    Icons.auto_awesome_outlined,
+    'Rollenbewusster Zugriff auf deine Tools',
+    highlight: true,
+  ),
+];
+
+/// The entries [role] may open, in menu order.
+List<NavEntry> navEntriesFor(String role) =>
+    navEntries.where((e) => mayOpen(role, e.path)).toList();
+
 class _Sidebar extends StatelessWidget {
   const _Sidebar({
     required this.compact,
+    required this.entries,
     required this.index,
     required this.onSelect,
     required this.onField,
@@ -141,6 +226,7 @@ class _Sidebar extends StatelessWidget {
   });
 
   final bool compact;
+  final List<NavEntry> entries;
   final int index;
   final ValueChanged<int> onSelect;
   final VoidCallback onField;
@@ -174,103 +260,16 @@ class _Sidebar extends StatelessWidget {
             child: ListView(
               padding: const EdgeInsets.symmetric(horizontal: 10),
               children: [
-                _NavItem(
-                  icon: Icons.space_dashboard_outlined,
-                  label: 'Übersicht',
-                  selected: index == 0,
-                  compact: compact,
-                  onTap: () => onSelect(0),
-                ),
-                _NavItem(
-                  icon: Icons.event_note_outlined,
-                  label: 'Termine',
-                  selected: index == 1,
-                  compact: compact,
-                  onTap: () => onSelect(1),
-                ),
-                _NavItem(
-                  icon: Icons.people_outline,
-                  label: 'Kunden',
-                  selected: index == 2,
-                  compact: compact,
-                  onTap: () => onSelect(2),
-                ),
-                _NavItem(
-                  icon: Icons.account_balance_wallet_outlined,
-                  label: 'Budgetsteuerung',
-                  selected: index == 3,
-                  compact: compact,
-                  onTap: () => onSelect(3),
-                ),
-                _NavItem(
-                  icon: Icons.badge_outlined,
-                  label: 'Mitarbeitende',
-                  selected: index == 4,
-                  compact: compact,
-                  onTap: () => onSelect(4),
-                ),
-                _NavItem(
-                  icon: Icons.calendar_month_outlined,
-                  label: 'Dienstplan',
-                  selected: index == 5,
-                  compact: compact,
-                  onTap: () => onSelect(5),
-                ),
-                _NavItem(
-                  icon: Icons.insights_outlined,
-                  label: 'Auslastung',
-                  selected: index == 6,
-                  compact: compact,
-                  onTap: () => onSelect(6),
-                ),
-                _NavItem(
-                  icon: Icons.beach_access_outlined,
-                  label: 'Urlaub',
-                  selected: index == 7,
-                  compact: compact,
-                  badge: appState.pendingAbsences,
-                  onTap: () => onSelect(7),
-                ),
-                _NavItem(
-                  icon: Icons.receipt_long_outlined,
-                  label: 'Rechnungen',
-                  selected: index == 8,
-                  compact: compact,
-                  badge: appState.openInvoices,
-                  onTap: () => onSelect(8),
-                ),
-                _NavItem(
-                  icon: Icons.gavel_outlined,
-                  label: 'Mahnwesen',
-                  selected: index == 9,
-                  compact: compact,
-                  badge: appState.invoices
-                      .where((i) => i.daysOverdue > 0)
-                      .length,
-                  onTap: () => onSelect(9),
-                ),
-                _NavItem(
-                  icon: Icons.route_outlined,
-                  label: 'Fahrtkosten',
-                  selected: index == 10,
-                  compact: compact,
-                  onTap: () => onSelect(10),
-                ),
-                _NavItem(
-                  icon: Icons.tune_outlined,
-                  label: 'Einstellungen',
-                  selected: index == 11,
-                  compact: compact,
-                  onTap: () => onSelect(11),
-                ),
-                _NavItem(
-                  icon: Icons.auto_awesome_outlined,
-                  label: 'Assistent',
-                  selected: index == 12,
-                  compact: compact,
-                  highlight: true,
-                  onTap: () => onSelect(12),
-                ),
+                for (final (i, entry) in entries.indexed)
+                  _NavItem(
+                    icon: entry.icon,
+                    label: entry.label,
+                    selected: index == i,
+                    compact: compact,
+                    highlight: entry.highlight,
+                    badge: entry.badge?.call() ?? 0,
+                    onTap: () => onSelect(i),
+                  ),
               ],
             ),
           ),
@@ -278,15 +277,17 @@ class _Sidebar extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 10),
             child: Column(
               children: [
-                _NavItem(
-                  icon: Icons.smartphone_outlined,
-                  label: 'Feld-App',
-                  selected: false,
-                  compact: compact,
-                  highlight: true,
-                  onTap: onField,
-                ),
-                const SizedBox(height: 6),
+                if (mayOpen(appState.accessRole, '/field')) ...[
+                  _NavItem(
+                    icon: Icons.smartphone_outlined,
+                    label: 'Feld-App',
+                    selected: false,
+                    compact: compact,
+                    highlight: true,
+                    onTap: onField,
+                  ),
+                  const SizedBox(height: 6),
+                ],
                 if (compact && appState.connected)
                   IconButton(
                     onPressed: () => showChangePassword(context),

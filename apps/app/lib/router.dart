@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 
+import 'access.dart';
 import 'app_state.dart';
 import 'screens/assistant.dart';
 import 'screens/budgets.dart';
@@ -69,8 +70,13 @@ String initialRoute() {
   return adminPaths[index];
 }
 
-final appRouter = GoRouter(
-  initialLocation: initialRoute(),
+final appRouter = createRouter(initialRoute());
+
+/// The app's routes. Every navigation passes [redirectFor], so a deep link to
+/// a page the role may not open lands on the role's home instead.
+GoRouter createRouter(String initialLocation) => GoRouter(
+  initialLocation: initialLocation,
+  redirect: (_, state) => redirectFor(appState.accessRole, state.uri.path),
   routes: [
     GoRoute(path: '/', redirect: (_, _) => '/login'),
     GoRoute(path: '/login', builder: (_, _) => const LoginPage()),
