@@ -72,6 +72,11 @@ Das System SHALL je Einsatz eine digitale Unterschrift des Kunden oder einer bev
 - **WHEN** der Kunde nach dem Einsatz auf dem Gerät unterschreibt
 - **THEN** wird die Signatur als Bild gespeichert und dem Einsatz zugeordnet
 
+#### Scenario: Unterschrift ansehen
+
+- **WHEN** jemand einen abgeschlossenen Einsatz öffnet
+- **THEN** zeigt die Einsatzansicht die erfasste Unterschrift als Bild oder den Hinweis „Nicht unterschrieben“
+
 #### Scenario: Sprachmemo aufnehmen
 
 - **WHEN** die Feldkraft eine Sprachaufnahme startet und beendet
