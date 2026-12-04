@@ -13,6 +13,7 @@ import (
 type AffectedVisit struct {
 	ID           string    `json:"id"`
 	ClientName   string    `json:"clientName"`
+	EmployeeName string    `json:"employeeName,omitempty"`
 	ServiceName  string    `json:"serviceName"`
 	PlannedStart time.Time `json:"plannedStart"`
 	PlannedEnd   time.Time `json:"plannedEnd"`

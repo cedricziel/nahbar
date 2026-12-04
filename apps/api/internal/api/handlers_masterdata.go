@@ -147,6 +147,7 @@ func (s *Server) createClient(w http.ResponseWriter, r *http.Request) {
 		failValidation(w, errs)
 		return
 	}
+	req.settleContractEnd()
 	start := parseDateOrToday(req.StartDate)
 	end, _ := parseOptionalDate(req.EndDate)
 	contacts, _ := json.Marshal(defaultContacts(req.Contacts))
@@ -207,6 +208,7 @@ func (s *Server) updateClient(w http.ResponseWriter, r *http.Request) {
 		failValidation(w, errs)
 		return
 	}
+	req.settleContractEnd()
 	start := parseDateOrToday(req.StartDate)
 	end, _ := parseOptionalDate(req.EndDate)
 	contacts, _ := json.Marshal(defaultContacts(req.Contacts))
@@ -225,8 +227,16 @@ func (s *Server) updateClient(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.audit(r, "update", "client", id, before, req)
-	item, _ := scanClient(s.q(r).QueryRow(r.Context(), clientSelect+" WHERE c.tenant_id=$1 AND c.id=$2", c.TenantID, id))
-	writeJSON(w, http.StatusOK, item)
+	resp := clientResponse{}
+	if end != nil && (current.EndDate == nil || !current.EndDate.Equal(*end)) {
+		if resp.ContractEnd, err = s.endPlanningAtContractEnd(r, id, *end); err != nil {
+			fail(w, http.StatusInternalServerError, "could not end planning at the contract end")
+			return
+		}
+		s.audit(r, "end_planning_at_contract_end", "client", id, nil, resp.ContractEnd)
+	}
+	resp.Client, _ = scanClient(s.q(r).QueryRow(r.Context(), clientSelect+" WHERE c.tenant_id=$1 AND c.id=$2", c.TenantID, id))
+	writeJSON(w, http.StatusOK, resp)
 }
 
 // request converts a stored client back into the shape accepted by PUT.
@@ -338,6 +348,20 @@ func (r *clientRequest) applyDefaults() {
 // normalize accepts an insurance number in lower case or with surrounding spaces.
 func (r *clientRequest) normalize() {
 	r.InsuranceNumber = strings.ToUpper(strings.TrimSpace(r.InsuranceNumber))
+}
+
+// settleContractEnd ends a client whose contract ends today or earlier, and
+// gives a client set to ended without an end date today's date (or its start,
+// if that lies ahead). Dates must be validated first.
+func (req *clientRequest) settleContractEnd() {
+	now := today()
+	switch {
+	case req.EndDate != nil && *req.EndDate != "" && *req.EndDate <= now:
+		req.Status = "ended"
+	case req.Status == "ended" && (req.EndDate == nil || *req.EndDate == ""):
+		end := max(now, req.StartDate)
+		req.EndDate = &end
+	}
 }
 
 func validateClient(req clientRequest) fieldErrors {
