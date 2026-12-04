@@ -43,6 +43,17 @@ Das System SHALL je Kunde mindestens einen Kostenträger mit Art, IK-Nummer, Abr
 - **WHEN** ein Benutzer die Abrechnungsart `assignment` wählt, aber keine Abtretungserklärung hinterlegt
 - **THEN** verhindert das System das Speichern und fordert die Erklärung an
 
+#### Scenario: Gültigkeit der Abtretung
+
+- **WHEN** ein Benutzer für die Abtretungserklärung „gültig ab“ und optional „gültig bis“ einträgt
+- **THEN** speichert das System den Zeitraum, und ein Ende vor dem Beginn wird mit einer Feldvalidierung abgelehnt
+
+#### Scenario: Rechnung außerhalb der Abtretung
+
+- **WHEN** eine Rechnung an die Pflegekasse für einen Zeitraum ausgestellt wird, den die Abtretungserklärung nicht vollständig abdeckt
+- **THEN** lehnt das System das Ausstellen mit einem deutschen Hinweis ab, bis der Benutzer bestätigt, dass die Rechnung trotzdem an die Pflegekasse geht
+- **AND** die Bestätigung wird mit Gültigkeit und Rechnungszeitraum im Audit-Trail protokolliert
+
 #### Scenario: Privatrechnung
 
 - **WHEN** ein Kunde die Abrechnungsart `private` hat
