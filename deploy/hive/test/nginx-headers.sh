@@ -53,4 +53,11 @@ for path in / /index.html /main.dart.js /clients/42 /api/v1/ping /healthz; do
   expect "$path Server hides the version" "$(header "$path" Server)" "nginx"
 done
 
+for path in / /index.html /main.dart.js /sw.js /manifest.json /clients/42; do
+  expect "$path Cache-Control" "$(header "$path" Cache-Control)" "no-cache"
+done
+for path in /api/v1/ping /healthz; do
+  expect "$path leaves Cache-Control to the API" "$(header "$path" Cache-Control)" ""
+done
+
 exit "$failures"
