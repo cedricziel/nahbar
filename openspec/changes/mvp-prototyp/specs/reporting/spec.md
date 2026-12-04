@@ -43,6 +43,11 @@ Das System SHALL von jeder Kennzahl in die zugehörige Liste führen. Ein Klick 
 - **WHEN** ein Benutzer auf die Kachel „offene Rechnungen" klickt
 - **THEN** öffnet sich die Rechnungsliste mit Filter `issued`, gewähltem Team und Standort
 
+#### Scenario: Rechnungsliste nach Team und Standort filtern
+
+- **WHEN** das Büro in der Rechnungsliste das Team „Team B" wählt
+- **THEN** zeigen Liste, Belegzahl und Kennzahlen nur Rechnungen mit Einsätzen von Mitarbeitenden aus Team B, und „Alle" hebt den Filter wieder auf
+
 Offene Rechnungen werden unabhängig vom gewählten Monat gezählt, weil unbezahlte Rechnungen früherer Monate offen bleiben. Mit Team- oder Standortfilter zählen Rechnungen, die Einsätze der gewählten Mitarbeitenden enthalten.
 
 ### Requirement: Budgetwarnungen

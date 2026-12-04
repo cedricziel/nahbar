@@ -268,7 +268,16 @@ class ApiClient {
   Future<Map<String, String>> holidays(int year) async =>
       holidaysFromJson(await _request('/holidays', query: {'year': year}));
 
-  Future<List<Invoice>> invoices() => _list('/invoices', invoiceFromJson);
+  /// Invoices, narrowed to those with visits of [team] and [location] when set.
+  Future<List<Invoice>> invoices({String team = '', String location = ''}) =>
+      _list(
+        '/invoices',
+        invoiceFromJson,
+        query: {
+          if (team.isNotEmpty) 'team': team,
+          if (location.isNotEmpty) 'location': location,
+        },
+      );
 
   /// Issued invoices of the dashboard's team and location.
   Future<List<Invoice>> openInvoices(DashboardQuery query) => _list(
