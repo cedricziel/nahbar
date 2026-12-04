@@ -109,6 +109,7 @@ func (s *Server) Handler() http.Handler {
 			r.Use(s.tenantTx)
 
 			r.Get("/me", s.me)
+			r.Get("/assistant/capabilities", s.assistantCapabilities)
 			r.Post("/assistant/chat", s.assistantChat)
 			r.Post("/assistant/confirm", s.assistantConfirm)
 

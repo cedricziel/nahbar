@@ -140,6 +140,21 @@ class ApiKey {
   final List<String> allowedCidrs;
 }
 
+/// What the assistant can do for the signed-in user: whether a language model
+/// answers ([llm]) or the built-in keyword router, and the role's tool names.
+class AssistantCapabilities {
+  const AssistantCapabilities({required this.llm, required this.tools});
+
+  AssistantCapabilities.fromJson(Json data)
+    : llm = data['mode'] == 'llm',
+      tools = [
+        for (final tool in jsonRows(data['tools'])) tool['name'] as String,
+      ];
+
+  final bool llm;
+  final List<String> tools;
+}
+
 class ApiClient {
   ApiClient({
     Dio? dio,
@@ -690,6 +705,9 @@ class ApiClient {
     '/assistant/chat',
     data: {'message': message, 'history': history},
   );
+
+  Future<AssistantCapabilities> assistantCapabilities() async =>
+      AssistantCapabilities.fromJson(await _request('/assistant/capabilities'));
 
   Future<Json> confirmAssistantAction(String id) =>
       _request('/assistant/confirm', data: {'id': id});

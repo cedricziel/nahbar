@@ -206,7 +206,7 @@ Auf Hive die drei Variablen in die `.env` neben `docker-compose.yml` eintragen u
 docker compose up -d api
 ```
 
-Die Antwort des Chats enthält das Feld `mode`. Es ist `llm` oder `rules`.
+Die Antwort des Chats enthält das Feld `mode`. Es ist `llm` oder `rules`. `GET /api/v1/assistant/capabilities` liefert `mode` und die Tools der eigenen Rolle, ohne eine Nachricht zu senden. Die App zeigt damit vor dem ersten Chat, ob ein Sprachmodell eingerichtet ist.
 
 ### Verhalten
 
