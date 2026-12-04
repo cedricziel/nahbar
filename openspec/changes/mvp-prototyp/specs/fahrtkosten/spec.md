@@ -20,6 +20,21 @@ Das System SHALL je Mandant einen Fahrtkostensatz pro Kilometer mit Gültigkeits
 - **WHEN** der Satz zum 1. Juli auf 0,35 € erhöht wird
 - **THEN** bleiben Fahrten bis 30. Juni bei 0,30 € und ab 1. Juli bei 0,35 €
 
+#### Scenario: Satz verwalten
+
+- **WHEN** das Büro (`office` oder `pdl`) einen Satz mit Gültigkeitsdatum festlegt
+- **THEN** speichert die API ihn je Mandant und protokolliert die Änderung im Audit-Trail; Teamleitung, Feldkraft und Kunden dürfen ihn nicht ändern (`403`), Sätze außerhalb von 0,01 € bis 5,00 € oder ein ungültiges Datum führen zu `400`
+
+#### Scenario: Satzwechsel mitten im Monat
+
+- **WHEN** der Satz zum 15. Mai auf 0,35 € steigt und die Monatsabrechnung Fahrten vom 10. und vom 20. Mai (je 10 km) enthält
+- **THEN** werden die Fahrten mit 3,00 € und 3,50 € abgerechnet, und Export und PDF weisen den Kilometersatz als „gemischt“ aus
+
+#### Scenario: Bestehende Abrechnungen bleiben unverändert
+
+- **WHEN** ein Satz rückwirkend für einen Zeitraum festgelegt wird, für den bereits eine Monatsabrechnung existiert
+- **THEN** behalten die Fahrten dieser Abrechnung ihren Satz und Betrag, während noch nicht abgerechnete Fahrten ab dem Gültigkeitsdatum neu bewertet werden
+
 ### Requirement: Fahrtenlogik
 
 Das System SHALL je Arbeitstag die Fahrt vom Wohnort oder Büro zum ersten Kunden, die Fahrten zwischen Kunden und die Fahrt vom letzten Kunden zurück zum Wohnort oder Büro ermitteln. Für die erste und letzte Fahrt MUST jeweils die kürzere der beiden Varianten – Büro oder Wohnort – abgerechnet werden.
