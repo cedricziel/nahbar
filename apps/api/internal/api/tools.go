@@ -7,7 +7,6 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"fmt"
-	"maps"
 	"net/http"
 	"strings"
 	"time"
@@ -85,20 +84,6 @@ func allTools() []Tool {
 	num := func(desc string) map[string]any {
 		return map[string]any{"type": "number", "description": desc}
 	}
-	// with merges schema keywords into an object schema.
-	with := func(schema, extra map[string]any) map[string]any {
-		maps.Copy(schema, extra)
-		return schema
-	}
-	// needsOneOf states that at least one of the keys must be given; the tool
-	// accepts a name or an ID for the same record.
-	needsOneOf := func(keys ...string) map[string]any {
-		alternatives := make([]map[string]any, 0, len(keys))
-		for _, k := range keys {
-			alternatives = append(alternatives, map[string]any{"required": []string{k}})
-		}
-		return map[string]any{"anyOf": alternatives}
-	}
 	return []Tool{
 		{
 			Name:        "whoami",
@@ -158,14 +143,14 @@ func allTools() []Tool {
 			Name:        "approve_absence",
 			Title:       "Urlaubsantrag genehmigen",
 			Idempotent:  true,
-			Description: "Genehmigt einen offenen Urlaubsantrag über die ID des Antrags oder den Mitarbeiter (Name oder ID). Bei mehreren Treffen werden die Kandidaten mit IDs gelistet.",
+			Description: "Genehmigt einen offenen Urlaubsantrag. Angeben: Antrags-ID, Mitarbeiter-ID oder Mitarbeitername (mindestens eines). Bei mehreren Treffen werden die Kandidaten mit IDs gelistet.",
 			Roles:       []string{"office", "pdl", "teamlead"},
 			Write:       true,
-			InputSchema: with(object(map[string]any{
-				"absenceId":    str("ID des Antrags, siehe list_pending_absences"),
-				"employeeId":   str("ID des Mitarbeiters"),
-				"employeeName": str("Name des Mitarbeiters, z. B. Sabine Vogt"),
-			}), needsOneOf("absenceId", "employeeId", "employeeName")),
+			InputSchema: object(map[string]any{
+				"absenceId":    str("ID des Antrags, siehe list_pending_absences. Antrags-ID, Mitarbeiter-ID oder Name angeben."),
+				"employeeId":   str("ID des Mitarbeiters. Antrags-ID, Mitarbeiter-ID oder Name angeben."),
+				"employeeName": str("Name des Mitarbeiters, z. B. Sabine Vogt. Antrags-ID, Mitarbeiter-ID oder Name angeben."),
+			}),
 			Run: runApproveAbsence,
 		},
 		{
@@ -188,33 +173,31 @@ func allTools() []Tool {
 			Name:        "approve_travel_statement",
 			Title:       "Fahrtkostenabrechnung genehmigen",
 			Idempotent:  true,
-			Description: "Genehmigt die eingereichte Monatsabrechnung über die ID der Abrechnung oder den Mitarbeiter (Name oder ID). Bei mehreren Treffen werden die Kandidaten mit IDs gelistet.",
+			Description: "Genehmigt die eingereichte Monatsabrechnung. Angeben: Abrechnungs-ID, Mitarbeiter-ID oder Mitarbeitername (mindestens eines). Bei mehreren Treffen werden die Kandidaten mit IDs gelistet.",
 			Roles:       []string{"office", "pdl", "teamlead"},
 			Write:       true,
-			InputSchema: with(object(map[string]any{
-				"statementId":  str("ID der Abrechnung"),
-				"employeeId":   str("ID des Mitarbeiters"),
-				"employeeName": str("Name des Mitarbeiters"),
-			}), needsOneOf("statementId", "employeeId", "employeeName")),
+			InputSchema: object(map[string]any{
+				"statementId":  str("ID der Abrechnung. Abrechnungs-ID, Mitarbeiter-ID oder Name angeben."),
+				"employeeId":   str("ID des Mitarbeiters. Abrechnungs-ID, Mitarbeiter-ID oder Name angeben."),
+				"employeeName": str("Name des Mitarbeiters. Abrechnungs-ID, Mitarbeiter-ID oder Name angeben."),
+			}),
 			Run: runApproveTravelStatement,
 		},
 		{
 			Name:        "plan_visit",
 			Title:       "Wiederkehrenden Einsatz planen",
-			Description: "Plant einen wiederkehrenden Einsatz für Kunde und Mitarbeiter an einem Wochentag. Kunde und Mitarbeiter lassen sich über Name oder ID angeben; bei mehreren Treffen werden die Kandidaten mit IDs gelistet.",
+			Description: "Plant einen wiederkehrenden Einsatz für Kunde und Mitarbeiter an einem Wochentag. Für Kunde und für Mitarbeiter je Name oder ID angeben; bei mehreren Treffen werden die Kandidaten mit IDs gelistet.",
 			Roles:       []string{"office", "pdl", "teamlead"},
 			Write:       true,
-			InputSchema: with(object(map[string]any{
-				"clientId":     str("ID des Kunden"),
-				"clientName":   str("Name des Kunden"),
-				"employeeId":   str("ID des Mitarbeiters"),
-				"employeeName": str("Name des Mitarbeiters"),
+			InputSchema: object(map[string]any{
+				"clientId":     str("ID des Kunden. Kunden-ID oder Name angeben."),
+				"clientName":   str("Name des Kunden. Kunden-ID oder Name angeben."),
+				"employeeId":   str("ID des Mitarbeiters. Mitarbeiter-ID oder Name angeben."),
+				"employeeName": str("Name des Mitarbeiters. Mitarbeiter-ID oder Name angeben."),
 				"weekday":      num("Wochentag 1=Montag bis 7=Sonntag"),
 				"startTime":    str("Startzeit HH:MM"),
 				"endTime":      str("Endzeit HH:MM"),
-			}, "weekday", "startTime", "endTime"), map[string]any{"allOf": []any{
-				needsOneOf("clientId", "clientName"), needsOneOf("employeeId", "employeeName"),
-			}}),
+			}, "weekday", "startTime", "endTime"),
 			Run: runPlanVisit,
 		},
 		{

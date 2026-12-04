@@ -20,15 +20,37 @@ func TestEveryToolHasAGermanTitle(t *testing.T) {
 	}
 }
 
-func TestToolsThatTakeANameOrAnIDSayThatOneIsNeeded(t *testing.T) {
-	for _, name := range []string{"approve_absence", "approve_travel_statement", "plan_visit"} {
-		tool, err := findTool(name, "office")
-		if err != nil {
-			t.Fatal(err)
+// Anthropic and OpenAI reject tool schemas with a combinator at the root, and
+// MCP clients pass the schema on, so every root must be a plain object.
+func TestToolSchemasAreAPlainObjectAtTheRoot(t *testing.T) {
+	for _, tool := range allTools() {
+		if tool.InputSchema["type"] != "object" {
+			t.Errorf("%s: root type is %v, want object", tool.Name, tool.InputSchema["type"])
 		}
-		if tool.InputSchema["anyOf"] == nil && tool.InputSchema["allOf"] == nil {
-			t.Errorf("%s: the schema does not say that a name or an ID is needed", name)
+		for _, keyword := range []string{"anyOf", "oneOf", "allOf", "not", "enum"} {
+			if _, has := tool.InputSchema[keyword]; has {
+				t.Errorf("%s: root inputSchema must not use %s", tool.Name, keyword)
+			}
 		}
+	}
+}
+
+func TestWriteToolsNeedANameOrAnID(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	plan := map[string]any{"weekday": 3, "startTime": "08:00", "endTime": "09:00"}
+	for tool, args := range map[string]map[string]any{
+		"approve_absence":          {},
+		"approve_travel_statement": {},
+		"plan_visit":               merge(plan, map[string]any{"employeeName": teamAName}),
+	} {
+		text, isErr := e.mcpTool(t, fx.Tokens["office"], tool, args)
+		if !isErr || !strings.Contains(text, "erforderlich") {
+			t.Errorf("%s without a name or ID: err=%v %s", tool, isErr, text)
+		}
+	}
+	if text, isErr := e.mcpTool(t, fx.Tokens["office"], "plan_visit", merge(plan, map[string]any{"clientName": "Kunde"})); !isErr || !strings.Contains(text, "employeeId") {
+		t.Errorf("plan_visit without an employee: err=%v %s", isErr, text)
 	}
 }
 

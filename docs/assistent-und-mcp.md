@@ -287,7 +287,7 @@ Im LLM-Modus laufen die vier schreibenden Tools nur nach Bestätigung. Über MCP
 
 ### Name oder ID
 
-Die schreibenden Tools nehmen Personen und Datensätze wahlweise per Name oder per ID entgegen. Das Eingabe-Schema verlangt mindestens eine der Angaben (`anyOf`), nicht den Namen allein.
+Die schreibenden Tools nehmen Personen und Datensätze wahlweise per Name oder per ID entgegen. Im Eingabe-Schema sind alle diese Felder optional, denn Claude und OpenAI lehnen Schemas mit `anyOf`, `oneOf` oder `allOf` auf oberster Ebene ab. Die Beschreibungen sagen „Name oder ID angeben“. Fehlt jede Angabe, antwortet das Tool mit `isError: true` und nennt die Felder, etwa `employeeId oder employeeName ist erforderlich`.
 
 | Tool                       | Angaben                                                                                  |
 | -------------------------- | ---------------------------------------------------------------------------------------- |
