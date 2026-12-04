@@ -176,6 +176,8 @@ jobs:
         run: WEB_IMAGE="$WEB_IMAGE:ci" deploy/hive/test/nginx-headers.sh
       - name: Check nginx starts quickly without the API
         run: WEB_IMAGE="$WEB_IMAGE:ci" deploy/hive/test/nginx-startup.sh
+      - name: Check the versioned web build layout
+        run: deploy/hive/test/version-web.sh
       - name: Check nginx access log hides query strings
         run: deploy/hive/test/nginx-log.sh
       - name: Check compose settings

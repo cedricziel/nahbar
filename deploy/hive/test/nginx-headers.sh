@@ -42,7 +42,10 @@ header() {
 
 csp="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; media-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 
-for path in / /index.html /main.dart.js /clients/42 /api/v1/ping /healthz; do
+build=$(docker exec "$name-web" ls /usr/share/nginx/html/v)
+entry="/v/$build/main.dart.js"
+
+for path in / /index.html "$entry" /clients/42 /api/v1/ping /healthz; do
   expect "$path Strict-Transport-Security" "$(header "$path" Strict-Transport-Security)" "max-age=31536000"
   expect "$path Content-Security-Policy" "$(header "$path" Content-Security-Policy)" "$csp"
   expect "$path X-Frame-Options" "$(header "$path" X-Frame-Options)" "DENY"
@@ -53,9 +56,18 @@ for path in / /index.html /main.dart.js /clients/42 /api/v1/ping /healthz; do
   expect "$path Server hides the version" "$(header "$path" Server)" "nginx"
 done
 
-for path in / /index.html /main.dart.js /sw.js /manifest.json /clients/42; do
+for path in / /index.html /login /flutter_bootstrap.js /sw.js /manifest.json /clients/42; do
   expect "$path Cache-Control" "$(header "$path" Cache-Control)" "no-cache"
 done
+for path in "$entry" "/v/$build/canvaskit/canvaskit.wasm" "/v/$build/assets/FontManifest.json"; do
+  expect "$path Cache-Control" "$(header "$path" Cache-Control)" "public, max-age=31536000, immutable"
+done
+
+status() {
+  docker exec "$name-client" curl -s -o /dev/null -w '%{http_code}' "http://$name-web$1"
+}
+expect "$entry is served" "$(status "$entry")" "200"
+expect "a build no longer deployed answers 404" "$(status /v/0000000000000000/main.dart.js)" "404"
 for path in /api/v1/ping /healthz; do
   expect "$path leaves Cache-Control to the API" "$(header "$path" Cache-Control)" ""
 done
