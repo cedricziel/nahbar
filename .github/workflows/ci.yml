@@ -74,6 +74,52 @@ jobs:
           path: apps/app/build/web
           retention-days: 1
           if-no-files-found: error
+  stories:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: matthias
+          POSTGRES_PASSWORD: matthias
+          POSTGRES_DB: matthias
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U matthias -d matthias"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      DATABASE_URL: postgres://matthias_app:matthias_app_dev@localhost:5432/matthias?sslmode=disable
+      MIGRATE_DATABASE_URL: postgres://matthias:matthias@localhost:5432/matthias?sslmode=disable
+      SEED_DEMO: "true"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: "1.27"
+          cache-dependency-path: apps/api/go.sum
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.1"
+          cache: true
+      - name: UI stories in headless Chrome against a seeded API
+        env:
+          PORT: "18080"
+          JWT_SECRET: ci-stories-jwt-secret-0123456789abcdef
+          CORS_ORIGINS: http://localhost:18081
+        run: |
+          (cd apps/api && go run ./cmd/migrate && go run ./cmd/seed && go build -o "$RUNNER_TEMP/api" ./cmd/server)
+          "$RUNNER_TEMP/api" > "$RUNNER_TEMP/api.log" 2>&1 &
+          for _ in $(seq 30); do curl -sf http://127.0.0.1:18080/readyz >/dev/null && break; sleep 1; done
+          "$CHROMEWEBDRIVER/chromedriver" --port=4444 > "$RUNNER_TEMP/chromedriver.log" 2>&1 &
+          cd apps/app
+          flutter pub get
+          for story in integration_test/*_test.dart; do
+            flutter drive -d web-server --browser-name=chrome --headless --web-port=18081 \
+              --dart-define=API_URL=http://127.0.0.1:18080/api/v1 --dart-define=OTEL=false \
+              --driver=test_driver/integration_test.dart --target="$story" \
+              || { tail -n 100 "$RUNNER_TEMP/api.log"; exit 1; }
+          done
   openspec:
     runs-on: ubuntu-latest
     steps:
