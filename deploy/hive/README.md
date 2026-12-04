@@ -64,6 +64,16 @@ selbst (`--no-web-resources-cdn`, `fontFallbackBaseUrl`). Wer neue externe
 Quellen einbindet, muss die CSP in `nginx.conf` erweitern.
 Prüfen: `deploy/hive/test/nginx-headers.sh`.
 
+## Start des Web-Containers
+
+nginx löst `api` erst bei jeder Anfrage über Dockers DNS (`127.0.0.11`) auf.
+Der Web-Container startet deshalb in wenigen Sekunden und liefert die App aus,
+auch wenn der API-Container fehlt oder gerade ersetzt wird; `/api`, `/mcp`,
+`/healthz` und `/readyz` antworten bis dahin mit 502. Das Web-Image enthält das
+IPv6-Skript des nginx-Images nicht mehr: Im IPv6-Netz auf Hive hielt es den
+Start rund 90 Sekunden auf. Der Healthcheck des Dienstes `web` prüft `/`.
+Prüfen: `deploy/hive/test/nginx-startup.sh`.
+
 ## Installation und Updates der Web-App
 
 Die Web-App ist auf Android, iOS und am Desktop als „Nahbar“ installierbar. Ein
