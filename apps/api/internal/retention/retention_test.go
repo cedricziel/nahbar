@@ -1,0 +1,275 @@
+package retention
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"net/url"
+	"os"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"matthias/api/internal/db"
+)
+
+// Fixtures are dated relative to the real clock: other test packages share the
+// database, and their rows dated in the future must stay out of reach.
+var now = time.Now()
+
+func days(n int) time.Time { return now.AddDate(0, 0, -n) }
+
+type env struct {
+	owner, app *pgxpool.Pool
+}
+
+func newEnv(t *testing.T) *env {
+	t.Helper()
+	ownerURL := os.Getenv("TEST_DATABASE_URL")
+	if ownerURL == "" {
+		t.Skip("TEST_DATABASE_URL is unset")
+	}
+	u, err := url.Parse(ownerURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	u.User = url.UserPassword("matthias_app", "matthias_app_dev")
+	ctx := context.Background()
+	owner, err := db.Open(ctx, ownerURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	app, err := db.Open(ctx, u.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { owner.Close(); app.Close() })
+	return &env{owner: owner, app: app}
+}
+
+func (e *env) scalar(t *testing.T, sql string, args ...any) string {
+	t.Helper()
+	var v string
+	if err := e.owner.QueryRow(context.Background(), sql, args...).Scan(&v); err != nil {
+		t.Fatalf("%v\n%s", err, sql)
+	}
+	return v
+}
+
+type tenant struct{ id, employee, client, service string }
+
+func (e *env) newTenant(t *testing.T) tenant {
+	t.Helper()
+	b := make([]byte, 6)
+	_, _ = rand.Read(b)
+	slug := "ret-" + hex.EncodeToString(b)
+	var tn tenant
+	tn.id = e.scalar(t, `INSERT INTO tenants (name, slug) VALUES ($1,$1) RETURNING id::text`, slug)
+	t.Cleanup(func() { _, _ = e.owner.Exec(context.Background(), `DELETE FROM tenants WHERE id=$1`, tn.id) })
+	tn.service = e.scalar(t, `INSERT INTO service_types (tenant_id, code, name, category, price_cents)
+		VALUES ($1,'EB','Einzelbetreuung','einzelbetreuung',3000) RETURNING id::text`, tn.id)
+	tn.employee = e.scalar(t, `INSERT INTO employees (tenant_id, first_name, last_name, employment_type)
+		VALUES ($1,'Erika','Muster','part_time') RETURNING id::text`, tn.id)
+	tn.client = e.scalar(t, `INSERT INTO clients (tenant_id, first_name, last_name, birth_date)
+		VALUES ($1,'Karl','Kunde','1940-01-01') RETURNING id::text`, tn.id)
+	return tn
+}
+
+// geotaggedVisit inserts a completed, invoiced-priced visit with both geotags.
+func (e *env) geotaggedVisit(t *testing.T, tn tenant, start time.Time) string {
+	t.Helper()
+	return e.scalar(t, `INSERT INTO visits (tenant_id, client_id, employee_id, service_type_id, planned_start, planned_end,
+			actual_start, actual_end, start_lat, start_lng, start_accuracy, end_lat, end_lng, end_accuracy,
+			status, price_cents)
+		VALUES ($1,$2,$3,$4,$5,$5::timestamptz + interval '1 hour',$5,$5::timestamptz + interval '1 hour',
+			51.2,6.7,12.5,51.3,6.8,9.5,'completed',3000)
+		RETURNING id::text`, tn.id, tn.client, tn.employee, tn.service, start)
+}
+
+func (e *env) geotaggedTrip(t *testing.T, tn tenant, date time.Time) string {
+	t.Helper()
+	return e.scalar(t, `INSERT INTO trips (tenant_id, employee_id, trip_date, from_label, from_lat, from_lng,
+			to_label, to_lat, to_lng, distance_km, rate_cents, amount_cents)
+		VALUES ($1,$2,$3,'Büro',51.2,6.7,'Karl Kunde',51.3,6.8,4.2,30,126) RETURNING id::text`,
+		tn.id, tn.employee, date.Format("2006-01-02"))
+}
+
+type visitRow struct {
+	startLat, startLng, startAcc, endLat, endLng, endAcc *float64
+	actualStart                                          *time.Time
+	status                                               string
+	price                                                int
+}
+
+func (e *env) visit(t *testing.T, id string) visitRow {
+	t.Helper()
+	var v visitRow
+	err := e.owner.QueryRow(context.Background(), `
+		SELECT start_lat, start_lng, start_accuracy, end_lat, end_lng, end_accuracy, actual_start, status, price_cents
+		FROM visits WHERE id=$1`, id).Scan(&v.startLat, &v.startLng, &v.startAcc, &v.endLat, &v.endLng, &v.endAcc,
+		&v.actualStart, &v.status, &v.price)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return v
+}
+
+func (v visitRow) hasCoordinates() bool {
+	return v.startLat != nil || v.startLng != nil || v.startAcc != nil ||
+		v.endLat != nil || v.endLng != nil || v.endAcc != nil
+}
+
+type tripRow struct {
+	fromLat, fromLng, toLat, toLng *float64
+	fromLabel, toLabel             string
+	km                             string
+	amount                         int
+}
+
+func (e *env) trip(t *testing.T, id string) tripRow {
+	t.Helper()
+	var r tripRow
+	err := e.owner.QueryRow(context.Background(), `
+		SELECT from_lat, from_lng, to_lat, to_lng, from_label, to_label, distance_km::text, amount_cents
+		FROM trips WHERE id=$1`, id).Scan(&r.fromLat, &r.fromLng, &r.toLat, &r.toLng, &r.fromLabel, &r.toLabel, &r.km, &r.amount)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return r
+}
+
+func (r tripRow) hasCoordinates() bool {
+	return r.fromLat != nil || r.fromLng != nil || r.toLat != nil || r.toLng != nil
+}
+
+func TestPurgeRemovesOldCoordinatesAndKeepsBilling(t *testing.T) {
+	e := newEnv(t)
+	a, b := e.newTenant(t), e.newTenant(t)
+
+	oldVisit := e.geotaggedVisit(t, a, days(100))
+	newVisit := e.geotaggedVisit(t, a, days(10))
+	boundaryKept := e.geotaggedVisit(t, a, days(89))
+	otherTenantOld := e.geotaggedVisit(t, b, days(200))
+	oldTrip := e.geotaggedTrip(t, a, days(100))
+	newTrip := e.geotaggedTrip(t, a, days(10))
+	otherTenantTrip := e.geotaggedTrip(t, b, days(200))
+	invoice := e.scalar(t, `INSERT INTO invoices (tenant_id, client_id, period_start, period_end, status, subtotal_cents, total_cents)
+		VALUES ($1,$2,'2030-01-01','2030-01-31','issued',3000,3000) RETURNING id::text`, a.id, a.client)
+	e.scalar(t, `UPDATE visits SET invoice_id=$1 WHERE id=$2 RETURNING id::text`, invoice, oldVisit)
+	statement := e.scalar(t, `INSERT INTO travel_statements (tenant_id, employee_id, period_start, period_end, total_km, total_cents, status)
+		VALUES ($1,$2,'2030-01-01','2030-01-31',4.2,126,'approved') RETURNING id::text`, a.id, a.employee)
+	e.scalar(t, `UPDATE trips SET statement_id=$1 WHERE id=$2 RETURNING id::text`, statement, oldTrip)
+
+	res, err := Purge(context.Background(), e.app, now, 90)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Visits < 2 || res.Trips < 2 {
+		t.Fatalf("result %+v, want at least both tenants' old rows counted", res)
+	}
+
+	old := e.visit(t, oldVisit)
+	if old.hasCoordinates() {
+		t.Fatalf("old visit still holds coordinates: %+v", old)
+	}
+	if old.status != "completed" || old.price != 3000 || old.actualStart == nil {
+		t.Fatalf("billing data of old visit changed: %+v", old)
+	}
+	if e.scalar(t, `SELECT invoice_id::text FROM visits WHERE id=$1`, oldVisit) != invoice {
+		t.Fatal("invoice link lost")
+	}
+	if e.visit(t, otherTenantOld).hasCoordinates() {
+		t.Fatal("other tenant's old visit was not purged")
+	}
+	for name, id := range map[string]string{"new": newVisit, "89 days": boundaryKept} {
+		v := e.visit(t, id)
+		if v.startLat == nil || v.endLng == nil || v.startAcc == nil {
+			t.Fatalf("%s visit lost coordinates: %+v", name, v)
+		}
+	}
+
+	ot := e.trip(t, oldTrip)
+	if ot.hasCoordinates() {
+		t.Fatalf("old trip still holds coordinates: %+v", ot)
+	}
+	if ot.km != "4.2" || ot.amount != 126 || ot.fromLabel != "Büro" || ot.toLabel != "Karl Kunde" {
+		t.Fatalf("billing data of old trip changed: %+v", ot)
+	}
+	if e.scalar(t, `SELECT statement_id::text FROM trips WHERE id=$1`, oldTrip) != statement {
+		t.Fatal("statement link lost")
+	}
+	if e.trip(t, otherTenantTrip).hasCoordinates() {
+		t.Fatal("other tenant's old trip was not purged")
+	}
+	nt := e.trip(t, newTrip)
+	if nt.fromLat == nil || nt.toLng == nil {
+		t.Fatalf("new trip lost coordinates: %+v", nt)
+	}
+
+	again, err := Purge(context.Background(), e.app, now, 90)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again.Visits != 0 || again.Trips != 0 {
+		t.Fatalf("second run changed rows: %+v", again)
+	}
+}
+
+func TestPurgeUsesPlannedStartWhenVisitNeverStarted(t *testing.T) {
+	e := newEnv(t)
+	tn := e.newTenant(t)
+	id := e.scalar(t, `INSERT INTO visits (tenant_id, client_id, employee_id, service_type_id, planned_start, planned_end,
+			start_lat, start_lng, status)
+		VALUES ($1,$2,$3,$4,$5,$5::timestamptz + interval '1 hour',51.2,6.7,'missed') RETURNING id::text`,
+		tn.id, tn.client, tn.employee, tn.service, days(120))
+	if _, err := Purge(context.Background(), e.app, now, 90); err != nil {
+		t.Fatal(err)
+	}
+	if e.visit(t, id).hasCoordinates() {
+		t.Fatal("never-started visit kept its coordinates")
+	}
+}
+
+func TestPurgeIgnoresNonPositiveRetention(t *testing.T) {
+	e := newEnv(t)
+	tn := e.newTenant(t)
+	id := e.geotaggedVisit(t, tn, days(500))
+	for _, d := range []int{0, -1} {
+		res, err := Purge(context.Background(), e.app, now, d)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res.Visits != 0 || res.Trips != 0 {
+			t.Fatalf("days=%d purged rows: %+v", d, res)
+		}
+	}
+	if !e.visit(t, id).hasCoordinates() {
+		t.Fatal("coordinates removed although retention is disabled")
+	}
+}
+
+func TestScheduleRunsImmediatelyAndOnEveryTick(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	var runs atomic.Int32
+	done := make(chan struct{})
+	go func() {
+		Schedule(ctx, 5*time.Millisecond, func(context.Context) { runs.Add(1) })
+		close(done)
+	}()
+	deadline := time.After(2 * time.Second)
+	for runs.Load() < 3 {
+		select {
+		case <-deadline:
+			t.Fatalf("only %d runs", runs.Load())
+		case <-time.After(time.Millisecond):
+		}
+	}
+	cancel()
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("Schedule did not stop after cancel")
+	}
+}

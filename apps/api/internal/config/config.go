@@ -21,6 +21,10 @@ type Config struct {
 	MigrateOnStart    bool
 	TokenTTLHours     int
 
+	// RetentionLocationDays is the age in days after which check-in/out geotags
+	// and trip coordinates are deleted; 0 disables the retention job.
+	RetentionLocationDays int
+
 	// APIKeyRateLimitPerMinute is the per-key request budget on /mcp; 0 disables it.
 	APIKeyRateLimitPerMinute int
 	// LoginMaxFailures failed logins per client address and per email within
@@ -51,6 +55,8 @@ func Load() Config {
 		DemoMode:          envBool("DEMO_MODE", true),
 		MigrateOnStart:    envBool("MIGRATE_ON_START", false),
 		TokenTTLHours:     envInt("TOKEN_TTL_HOURS", 24),
+
+		RetentionLocationDays: envInt("RETENTION_LOCATION_DAYS", 90),
 
 		APIKeyRateLimitPerMinute: envInt("API_KEY_RATE_LIMIT_PER_MINUTE", 60),
 		ClientIPHeader:           env("CLIENT_IP_HEADER", ""),
