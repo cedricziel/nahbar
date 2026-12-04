@@ -136,6 +136,11 @@ Version, zieht die Images und startet die App neu (oder
 GitHub oder ein früherer Wert von `IMAGE_TAG`. Danach `IMAGE_TAG` auf `main`
 zurückzustellen, holt wieder den neuesten Stand.
 
+Ein Rollback reicht nur bis zum ersten Commit mit den Image-Namen
+`nahbar-api` und `nahbar-web` zurück. Ältere Stände wurden als `matthias-api`
+und `matthias-web` veröffentlicht; diese Pakete sind nach der Umbenennung
+gelöscht. Für einen älteren Stand baut man das Image aus dem Commit neu.
+
 Die Datenbank liegt im Volume `pgdata` und ist vom Image-Wechsel nicht
 betroffen. Vor einem riskanten Deploy:
 
