@@ -1,12 +1,17 @@
 package api
 
 import (
+	"bytes"
+	"encoding/json"
+	"net/http/httptest"
+	"strconv"
 	"testing"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
 
 	"matthias/api/internal/auth"
+	"matthias/api/internal/config"
 )
 
 func TestLogin(t *testing.T) {
@@ -57,8 +62,98 @@ func TestTokenValidation(t *testing.T) {
 	e.expect(t, 200, "GET", "/api/v1/me", sign(testSecret, time.Hour), nil)
 }
 
-// The login endpoint has no throttling yet (task 3.3 still lists a rate limit),
-// so brute-force attempts are never rejected with 429.
+// loginFrom posts a login as if it came from ip (via the trusted proxy header)
+// and returns the status and the Retry-After header.
+func (e *itEnv) loginFrom(t *testing.T, ip, email, password string) (int, string) {
+	t.Helper()
+	body, err := json.Marshal(map[string]string{"email": email, "password": password})
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest("POST", "/api/v1/auth/login", bytes.NewReader(body))
+	req.Header.Set("X-Real-IP", ip)
+	rec := httptest.NewRecorder()
+	e.handler.ServeHTTP(rec, req)
+	return rec.Code, rec.Header().Get("Retry-After")
+}
+
 func TestLoginRateLimit(t *testing.T) {
-	t.Skip("login rate limit is not implemented")
+	const maxFailures = 3
+	e := newEnvWith(t, func(c *config.Config) {
+		c.LoginMaxFailures = maxFailures
+		c.LoginWindowMinutes = 15
+		c.ClientIPHeader = "X-Real-IP"
+	})
+	fx := e.newTenant(t)
+	office := "office@" + fx.Slug + ".test"
+	field := "field@" + fx.Slug + ".test"
+	fail := func(ip, email string) {
+		t.Helper()
+		if code, _ := e.loginFrom(t, ip, email, "wrong"); code != 401 {
+			t.Fatalf("failed login from %s: status %d, want 401", ip, code)
+		}
+	}
+
+	t.Run("per email: repeated failures block even the right password", func(t *testing.T) {
+		for i := 0; i < maxFailures; i++ {
+			fail("198.51.100.1"+itoa(i), office) // spread over IPs so only the email counts
+		}
+		code, retry := e.loginFrom(t, "198.51.100.99", office, testPassword)
+		if code != 429 {
+			t.Fatalf("status %d, want 429", code)
+		}
+		if seconds, err := strconv.Atoi(retry); err != nil || seconds < 1 || seconds > 15*60 {
+			t.Fatalf("Retry-After %q, want 1..900 seconds", retry)
+		}
+		// Other accounts are unaffected.
+		if code, _ := e.loginFrom(t, "198.51.100.99", field, testPassword); code != 200 {
+			t.Fatalf("other email blocked: status %d", code)
+		}
+	})
+
+	t.Run("per IP: one address cannot spray many accounts", func(t *testing.T) {
+		for i := 0; i < maxFailures; i++ {
+			fail("203.0.113.7", "nobody"+itoa(i)+"@"+fx.Slug+".test")
+		}
+		if code, _ := e.loginFrom(t, "203.0.113.7", "teamlead@"+fx.Slug+".test", testPassword); code != 429 {
+			t.Fatalf("status %d, want 429", code)
+		}
+		if code, _ := e.loginFrom(t, "203.0.113.8", "teamlead@"+fx.Slug+".test", testPassword); code != 200 {
+			t.Fatalf("other IP blocked: status %d", code)
+		}
+	})
+
+	t.Run("a successful login clears the email counter", func(t *testing.T) {
+		email := "pdl@" + fx.Slug + ".test"
+		for i := 0; i < maxFailures-1; i++ {
+			fail("192.0.2.50", email)
+		}
+		if code, _ := e.loginFrom(t, "192.0.2.50", email, testPassword); code != 200 {
+			t.Fatalf("status %d, want 200", code)
+		}
+		for i := 0; i < maxFailures-1; i++ {
+			fail("192.0.2.51", email)
+		}
+		if code, _ := e.loginFrom(t, "192.0.2.51", email, testPassword); code != 200 {
+			t.Fatalf("counter was not cleared: status %d", code)
+		}
+	})
+
+	t.Run("malformed requests do not count", func(t *testing.T) {
+		for i := 0; i < maxFailures+2; i++ {
+			e.expect(t, 400, "POST", "/api/v1/auth/login", "", map[string]string{"email": "client@" + fx.Slug + ".test"})
+		}
+		if code, _ := e.loginFrom(t, "192.0.2.60", "client@"+fx.Slug+".test", testPassword); code != 200 {
+			t.Fatalf("status %d, want 200", code)
+		}
+	})
+}
+
+func TestLoginRateLimitIsOffWithoutConfig(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	for i := 0; i < 25; i++ {
+		e.expect(t, 401, "POST", "/api/v1/auth/login", "", map[string]string{"email": "office@" + fx.Slug + ".test", "password": "wrong"})
+	}
+	e.expect(t, 200, "POST", "/api/v1/auth/login", "", map[string]string{"email": "office@" + fx.Slug + ".test", "password": testPassword})
 }

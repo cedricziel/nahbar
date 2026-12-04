@@ -19,6 +19,10 @@ type Config struct {
 
 	// APIKeyRateLimitPerMinute is the per-key request budget on /mcp; 0 disables it.
 	APIKeyRateLimitPerMinute int
+	// LoginMaxFailures failed logins per client address and per email within
+	// LoginWindowMinutes block further attempts with 429; 0 disables the limit.
+	LoginMaxFailures   int
+	LoginWindowMinutes int
 	// ClientIPHeader names a header set by the trusted reverse proxy that carries
 	// the client address, e.g. X-Real-IP. Empty means the TCP peer address is used.
 	ClientIPHeader string
@@ -45,6 +49,8 @@ func Load() Config {
 
 		APIKeyRateLimitPerMinute: envInt("API_KEY_RATE_LIMIT_PER_MINUTE", 60),
 		ClientIPHeader:           env("CLIENT_IP_HEADER", ""),
+		LoginMaxFailures:         envInt("LOGIN_MAX_FAILURES", 10),
+		LoginWindowMinutes:       envInt("LOGIN_WINDOW_MINUTES", 15),
 
 		AssistantLLMBaseURL: env("ASSISTANT_LLM_BASE_URL", ""),
 		AssistantLLMAPIKey:  env("ASSISTANT_LLM_API_KEY", ""),
