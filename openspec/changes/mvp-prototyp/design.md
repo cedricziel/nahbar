@@ -168,7 +168,7 @@ Jede fachliche Tabelle erhält `tenant_id UUID NOT NULL`. Die API setzt pro Tran
 
 ## Abweichungen vom gebauten Stand (Vorschlag)
 
-Der gebaute Stack weicht in vier Punkten vom Plan ab. Die Aufgaben 2.2 und 5.3 bleiben offen, bis die Formulierung entschieden ist.
+Der gebaute Stack weicht in vier Punkten vom Plan ab. Aufgabe 2.2 bleibt offen, bis die Formulierung entschieden ist; Aufgabe 5.3 ist mit der fpdf-Formulierung erledigt.
 
 | Plan | Gebaut | Beleg |
 | --- | --- | --- |
@@ -180,6 +180,6 @@ Der gebaute Stack weicht in vier Punkten vom Plan ab. Die Aufgaben 2.2 und 5.3 b
 Vorgeschlagene Formulierung für die Aufgaben:
 
 - 2.2: „Compose-Stack mit nginx, Postgres, API, Migration und Statusseite schreiben; `docker compose config` validiert ohne Fehler". Die Prüfung besteht bereits: `docker compose --env-file deploy/hive/.env.example -f deploy/hive/docker-compose.yml config` endet ohne Fehler.
-- 5.3: „PDF-Template mit allen Pflichtangaben in Go (fpdf) bauen; Test prüft Pflichtfelder im erzeugten PDF". Offen bleibt der Test für die Rechnung; für Fahrtkosten und Mahnschreiben existieren Tests, die den Text im PDF prüfen.
+- 5.3: „PDF-Template mit allen Pflichtangaben in Go (fpdf) bauen; Test prüft Pflichtfelder im erzeugten PDF". Erledigt: Tests lesen den Text aus dem erzeugten PDF für Rechnung (Pflichtangaben nach Spec, Umlaute, €), Fahrtkostenabrechnung und Mahnschreiben.
 - Decision 8 und 9 und `proposal.md` nennen Gotenberg, MinIO und Caddy weiterhin als Ziel. Wird die Abweichung bestätigt, wandern sie dort nach „Später" und der Absatz „Alternative verworfen" in Decision 8 dreht sich um.
 
