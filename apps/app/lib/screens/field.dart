@@ -15,6 +15,7 @@ import '../navigation.dart';
 import '../sign_out.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'password.dart';
 import 'sync_conflicts.dart';
 
 void _leaveField(BuildContext context) {
@@ -1018,6 +1019,14 @@ class _ProfileTab extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
+        if (appState.connected) ...[
+          OutlinedButton.icon(
+            onPressed: () => showChangePassword(context),
+            icon: const Icon(Icons.key_outlined, size: 16),
+            label: const Text('Passwort ändern'),
+          ),
+          const SizedBox(height: 8),
+        ],
         OutlinedButton.icon(
           onPressed: () => _leaveField(context),
           icon: const Icon(Icons.arrow_back, size: 16),

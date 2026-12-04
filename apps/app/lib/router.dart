@@ -11,6 +11,7 @@ import 'screens/employees.dart';
 import 'screens/field.dart';
 import 'screens/invoices.dart';
 import 'screens/login.dart';
+import 'screens/password.dart';
 import 'screens/schedule.dart';
 import 'screens/settings.dart';
 import 'screens/shell.dart';
@@ -40,7 +41,11 @@ String initialRoute() {
   if (demo == null || demo.isEmpty) {
     if (kIsWeb) {
       final path = Uri.base.path;
-      if (path.isNotEmpty && path != '/') return path;
+      // Keeps the query, e.g. the token of a set-password link.
+      final query = Uri.base.query;
+      if (path.isNotEmpty && path != '/') {
+        return query.isEmpty ? path : '$path?$query';
+      }
     }
     return '/login';
   }
@@ -60,6 +65,11 @@ final appRouter = GoRouter(
   routes: [
     GoRoute(path: '/', redirect: (_, _) => '/login'),
     GoRoute(path: '/login', builder: (_, _) => const LoginPage()),
+    GoRoute(
+      path: '/passwort-festlegen',
+      builder: (_, state) =>
+          SetPasswordPage(token: state.uri.queryParameters['token'] ?? ''),
+    ),
     GoRoute(path: '/field', builder: (_, _) => const FieldShell()),
     GoRoute(
       path: '/visits/:id',

@@ -323,6 +323,28 @@ class ApiClient {
     return data['token'] as String;
   }
 
+  /// Redeems an invitation or reset link; needs no session.
+  Future<void> setPasswordWithLink(String token, String password) async {
+    try {
+      await _dio.post<void>(
+        '/auth/set-password',
+        data: {'token': token, 'password': password},
+      );
+    } on DioException catch (error) {
+      throw error.error is ApiError ? error.error! : ApiError.fromDio(error);
+    }
+  }
+
+  /// Changes the own password and switches to the fresh token the API
+  /// returns, because the change ends every earlier session.
+  Future<void> changePassword(String current, String next) async {
+    final data = await _request(
+      '/auth/password',
+      data: {'currentPassword': current, 'newPassword': next},
+    );
+    token = data['token'] as String;
+  }
+
   Future<ApiUser> me() async => ApiUser.fromJson(await _request('/me'));
   Future<List<Client>> clients() => _list('/clients', clientFromJson);
   Future<List<Employee>> employees() => _list('/employees', employeeFromJson);
