@@ -424,14 +424,8 @@ func (s *Server) utilization(w http.ResponseWriter, r *http.Request) {
 	month := parseMonth(r.URL.Query().Get("month"))
 	monthEnd := month.AddDate(0, 1, 0)
 
-	args := []any{c.TenantID, month, monthEnd}
-	where := "e.tenant_id=$1 AND e.active=true"
-	if c.Role == "teamlead" {
-		args = append(args, c.Team)
-		where += " AND e.team=$4"
-	}
 	rows, err := s.q(r).Query(r.Context(), `
-		SELECT e.id::text, e.first_name || ' ' || e.last_name, e.team, e.employment_type, e.weekly_hours,
+		SELECT e.id::text, e.first_name || ' ' || e.last_name, e.team, e.employment_type, e.weekly_hours, e.start_date,
 		       COALESCE(SUM(CASE WHEN v.status IN ('planned','in_progress','completed')
 		                    THEN EXTRACT(EPOCH FROM (v.planned_end-v.planned_start))/3600.0 END),0) AS planned,
 		       COALESCE(SUM(CASE WHEN v.status='completed' AND v.actual_end IS NOT NULL
@@ -439,9 +433,9 @@ func (s *Server) utilization(w http.ResponseWriter, r *http.Request) {
 		FROM employees e
 		LEFT JOIN visits v ON v.employee_id=e.id AND v.tenant_id=e.tenant_id
 		     AND v.planned_start >= $2 AND v.planned_start < $3
-		WHERE `+where+`
-		GROUP BY e.id, e.first_name, e.last_name, e.team, e.employment_type, e.weekly_hours
-		ORDER BY e.last_name`, args...)
+		WHERE e.tenant_id=$1 AND e.active=true AND `+teamScopeCond("e.team", 4)+`
+		GROUP BY e.id, e.first_name, e.last_name, e.team, e.employment_type, e.weekly_hours, e.start_date
+		ORDER BY e.last_name`, append([]any{c.TenantID, month, monthEnd}, teamScopeParams(c)...)...)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not load utilization")
 		return
@@ -452,29 +446,18 @@ func (s *Server) utilization(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var item UtilizationItem
 		var weekly float64
+		var start time.Time
 		if err := rows.Scan(&item.EmployeeID, &item.Name, &item.Team, &item.EmploymentType,
-			&weekly, &item.PlannedHours, &item.ActualHours); err != nil {
+			&weekly, &start, &item.PlannedHours, &item.ActualHours); err != nil {
 			fail(w, http.StatusInternalServerError, "could not read utilization")
 			return
 		}
-		item.TargetHours = round1(weekly * 4.33)
+		item.TargetHours = round2(monthlyTarget(weekly, s.targetFactor(), start, month))
 		item.PlannedHours = round1(item.PlannedHours)
 		item.ActualHours = round1(item.ActualHours)
-		if item.TargetHours > 0 {
-			item.PlanPercent = round1(item.PlannedHours / item.TargetHours * 100)
-			item.Utilization = round1(item.ActualHours / item.TargetHours * 100)
-		}
+		item.Utilization, item.Status = utilizationStatus(item.ActualHours, item.TargetHours)
+		item.PlanPercent, _ = utilizationStatus(item.PlannedHours, item.TargetHours)
 		item.Variance = round1(item.ActualHours - item.TargetHours)
-		switch {
-		case item.TargetHours == 0:
-			item.Status = "informativ"
-		case item.Utilization < 70:
-			item.Status = "unterausgelastet"
-		case item.Utilization > 100:
-			item.Status = "ueberausgelastet"
-		default:
-			item.Status = "ok"
-		}
 		resp.TotalTarget += item.TargetHours
 		resp.TotalPlanned += item.PlannedHours
 		resp.TotalActual += item.ActualHours
@@ -483,9 +466,7 @@ func (s *Server) utilization(w http.ResponseWriter, r *http.Request) {
 	resp.TotalTarget = round1(resp.TotalTarget)
 	resp.TotalPlanned = round1(resp.TotalPlanned)
 	resp.TotalActual = round1(resp.TotalActual)
-	if resp.TotalTarget > 0 {
-		resp.Average = round1(resp.TotalActual / resp.TotalTarget * 100)
-	}
+	resp.Average, _ = utilizationStatus(resp.TotalActual, resp.TotalTarget)
 	writeJSON(w, http.StatusOK, resp)
 }
 

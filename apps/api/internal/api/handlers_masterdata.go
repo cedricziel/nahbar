@@ -3,6 +3,7 @@ package api
 import (
 	"encoding/json"
 	"errors"
+	"math"
 	"net/http"
 	"strings"
 	"time"
@@ -568,7 +569,7 @@ func scanEmployee(row interface{ Scan(...any) error }) (Employee, error) {
 	}
 	item.VacationUsed = used
 	item.VacationRemaining = item.VacationDays + item.VacationCarryover - used
-	item.TargetHours = round1(item.WeeklyHours * 4.33)
+	item.TargetHours = round1(item.WeeklyHours * defaultTargetFactor)
 	if item.TargetHours > 0 {
 		item.Utilization = round1(item.ActualHours / item.TargetHours * 100)
 	}
@@ -649,9 +650,9 @@ func defaultQualifications(q []Qualification) []Qualification {
 	return q
 }
 
-func round1(v float64) float64 {
-	return float64(int(v*10+0.5)) / 10
-}
+func round1(v float64) float64 { return math.Round(v*10) / 10 }
+
+func round2(v float64) float64 { return math.Round(v*100) / 100 }
 
 type textError string
 

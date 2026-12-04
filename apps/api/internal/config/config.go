@@ -16,6 +16,8 @@ type Config struct {
 	OSRMURL          string
 	// RouteDetourFactor scales straight-line distance when routing is unavailable.
 	RouteDetourFactor float64
+	// TargetHoursFactor turns contractual weekly hours into monthly target hours.
+	TargetHoursFactor float64
 	UploadDir         string
 	DemoMode          bool
 	MigrateOnStart    bool
@@ -59,6 +61,7 @@ func Load() Config {
 		CORSOrigins:       env("CORS_ORIGINS", "http://localhost:3000,http://localhost:8081,http://localhost:5173"),
 		OSRMURL:           env("OSRM_URL", ""),
 		RouteDetourFactor: envFloat("ROUTE_DETOUR_FACTOR", travel.DefaultDetourFactor),
+		TargetHoursFactor: envFloat("TARGET_HOURS_FACTOR", 4.33),
 		UploadDir:         env("UPLOAD_DIR", "./data/uploads"),
 		DemoMode:          envBool("DEMO_MODE", true),
 		MigrateOnStart:    envBool("MIGRATE_ON_START", false),

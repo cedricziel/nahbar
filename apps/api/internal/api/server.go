@@ -147,7 +147,7 @@ func (s *Server) Handler() http.Handler {
 
 			r.With(s.requireRoles("office", "pdl", "teamlead")).Post("/schedule/publish", s.publishSchedule)
 
-			r.Get("/utilization", s.utilization)
+			r.With(s.requireRoles("office", "pdl", "teamlead")).Get("/utilization", s.utilization)
 
 			r.Get("/holidays", s.listHolidays)
 
