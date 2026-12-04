@@ -35,5 +35,5 @@
 ## 6. Qualität und Auslieferung
 
 - [ ] 6.1 Leistungstest: Serienbearbeitung über 200 Einsätze höchstens 20 % langsamer als ohne Erfassung
-- [ ] 6.2 `verify`-Skill um einen Protokoll-Smoke ergänzen; Sicherheitssuite und E2E-Lauf bestehen
+- [x] 6.2 `verify`-Skill um einen Protokoll-Smoke ergänzen; Sicherheitssuite und E2E-Lauf bestehen
 - [ ] 6.3 Auf Hive deployen; `https://nahbar.58lab.org` zeigt „Änderungsprotokoll“ und einen Verlauf an einer Kundin
