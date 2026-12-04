@@ -1,13 +1,14 @@
 // Package retention removes personal data once its retention period is
-// over: raw location data after RETENTION_LOCATION_DAYS (this file), and the
-// care records and identity of archived clients and employees after the
-// tenant's periods (erasure.go).
+// over: raw location data after RETENTION_LOCATION_DAYS and the change history
+// after ten years (this file), and the care records and identity of archived
+// clients and employees after the tenant's periods (erasure.go).
 //
 // For location data, distances, amounts, visit times, statements and
 // invoices are billing records and stay untouched; only coordinates and their accuracy are nulled.
 // The from/to labels of trips name clients and employees' home addresses; they
 // are generalised to "Wohnung", "Büro" and "Kunde" unless the trip belongs to a
 // statement that is submitted or approved and still needs them as evidence.
+// The history entries of those trips are generalised in the same transaction.
 //
 // The job also deletes webhook deliveries from the log once they are
 // WebhookDeliveryDays old; they hold no payload, but they name the events a
@@ -33,33 +34,42 @@ import (
 // WebhookDeliveryDays is how long the webhook delivery log is kept.
 const WebhookDeliveryDays = 30
 
-// Result counts the rows that lost their coordinates (Visits, Trips) and the
-// trips whose labels were generalised (Labels).
+// HistoryYears is how long the change history and the business events are kept,
+// like invoices (§ 147 AO).
+const HistoryYears = 10
+
+// Result counts the rows that lost their coordinates (Visits, Trips), the
+// trips whose labels were generalised (Labels) and the history rows deleted
+// after HistoryYears (HistoryChanges, HistoryEvents).
 type Result struct {
-	Tenants int
-	Visits  int
-	Trips   int
-	Labels  int
+	Tenants        int
+	Visits         int
+	Trips          int
+	Labels         int
+	HistoryChanges int
+	HistoryEvents  int
 }
 
 // Purge nulls the check-in/out geotags of visits and the coordinates of trips
 // that are older than the given number of days at now. Visits age from their
 // actual start (planned start if never started), trips from their trip date.
-// Zero or negative days purge nothing. It is idempotent: rows without
-// coordinates are not selected again.
+// Zero or negative days leave coordinates and labels alone. Change history and
+// business events older than HistoryYears are deleted either way. It is
+// idempotent: rows without coordinates are not selected again.
 func Purge(ctx context.Context, pool *pgxpool.Pool, now time.Time, days int) (Result, error) {
 	var res Result
-	if days <= 0 {
-		return res, nil
-	}
 	cutoff := now.AddDate(0, 0, -days)
+	if days <= 0 {
+		cutoff = time.Time{}
+	}
+	historyCutoff := now.AddDate(-HistoryYears, 0, 0)
 
 	ids, err := tenantIDs(ctx, pool)
 	if err != nil {
 		return res, err
 	}
 	for _, id := range ids {
-		tenant, err := purgeTenant(ctx, pool, id, cutoff)
+		tenant, err := purgeTenant(ctx, pool, id, cutoff, historyCutoff)
 		if err != nil {
 			return res, fmt.Errorf("tenant %s: %w", id, err)
 		}
@@ -67,6 +77,8 @@ func Purge(ctx context.Context, pool *pgxpool.Pool, now time.Time, days int) (Re
 		res.Visits += tenant.Visits
 		res.Trips += tenant.Trips
 		res.Labels += tenant.Labels
+		res.HistoryChanges += tenant.HistoryChanges
+		res.HistoryEvents += tenant.HistoryEvents
 	}
 	return res, nil
 }
@@ -120,14 +132,15 @@ func tenantIDs(ctx context.Context, pool *pgxpool.Pool) ([]string, error) {
 }
 
 // inTenant runs fn in one transaction with the tenant context set, so
-// row-level security applies as it does for requests.
+// row-level security applies as it does for requests. Changes the job makes to
+// tracked rows appear in the change history on the system channel.
 func inTenant(ctx context.Context, pool *pgxpool.Pool, tenantID string, fn func(pgx.Tx) error) error {
 	tx, err := pool.Begin(ctx)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	if _, err := tx.Exec(ctx, `SELECT set_config('app.tenant_id', $1, true)`, tenantID); err != nil {
+	if _, err := tx.Exec(ctx, `SELECT set_config('app.tenant_id', $1, true), set_config('app.channel', 'system', true)`, tenantID); err != nil {
 		return err
 	}
 	if err := fn(tx); err != nil {
@@ -136,41 +149,74 @@ func inTenant(ctx context.Context, pool *pgxpool.Pool, tenantID string, fn func(
 	return tx.Commit(ctx)
 }
 
-func purgeTenant(ctx context.Context, pool *pgxpool.Pool, tenantID string, cutoff time.Time) (res Result, err error) {
-	err = inTenant(ctx, pool, tenantID, func(tx pgx.Tx) (err error) {
-		res.Visits, err = exec(ctx, tx, `
-			UPDATE visits SET start_lat=NULL, start_lng=NULL, start_accuracy=NULL,
-			                  end_lat=NULL, end_lng=NULL, end_accuracy=NULL
-			WHERE tenant_id=$1 AND COALESCE(actual_start, planned_start) < $2
-			  AND (start_lat IS NOT NULL OR start_lng IS NOT NULL OR start_accuracy IS NOT NULL
-			    OR end_lat IS NOT NULL OR end_lng IS NOT NULL OR end_accuracy IS NOT NULL)`,
-			tenantID, cutoff)
-		if err != nil {
-			return err
+// purgeTenant runs the retention of one tenant in one transaction. A zero
+// cutoff skips coordinates and labels.
+func purgeTenant(ctx context.Context, pool *pgxpool.Pool, tenantID string, cutoff, historyCutoff time.Time) (res Result, err error) {
+	err = inTenant(ctx, pool, tenantID, func(tx pgx.Tx) error {
+		if !cutoff.IsZero() {
+			if err := purgeLocations(ctx, tx, tenantID, cutoff, &res); err != nil {
+				return err
+			}
 		}
-		res.Trips, err = exec(ctx, tx, `
-			UPDATE trips SET from_lat=NULL, from_lng=NULL, to_lat=NULL, to_lng=NULL
-			WHERE tenant_id=$1 AND trip_date < ($2::timestamptz)::date
-			  AND (from_lat IS NOT NULL OR from_lng IS NOT NULL OR to_lat IS NOT NULL OR to_lng IS NOT NULL)`,
-			tenantID, cutoff)
-		if err != nil {
-			return err
-		}
-		res.Labels, err = exec(ctx, tx, `
-			UPDATE trips t SET from_label=`+erasure.GeneralLabel("t.from_label")+`, to_label=`+erasure.GeneralLabel("t.to_label")+`
-			FROM employees e, tenants tn
-			WHERE e.id=t.employee_id AND tn.id=t.tenant_id
-			  AND t.tenant_id=$1 AND t.trip_date < ($2::timestamptz)::date
-			  AND (t.from_label <> `+erasure.GeneralLabel("t.from_label")+` OR t.to_label <> `+erasure.GeneralLabel("t.to_label")+`)
-			  AND NOT EXISTS (SELECT 1 FROM travel_statements s
-			                  WHERE s.id=t.statement_id AND s.status IN ('submitted','approved'))`,
-			tenantID, cutoff)
-		if err != nil {
-			return err
-		}
-		return nil
+		return tx.QueryRow(ctx, `SELECT changes, events FROM purge_expired_history($1, $2)`, tenantID, historyCutoff).
+			Scan(&res.HistoryChanges, &res.HistoryEvents)
 	})
 	return res, err
+}
+
+func purgeLocations(ctx context.Context, tx pgx.Tx, tenantID string, cutoff time.Time, res *Result) (err error) {
+	res.Visits, err = exec(ctx, tx, `
+		UPDATE visits SET start_lat=NULL, start_lng=NULL, start_accuracy=NULL,
+		                  end_lat=NULL, end_lng=NULL, end_accuracy=NULL
+		WHERE tenant_id=$1 AND COALESCE(actual_start, planned_start) < $2
+		  AND (start_lat IS NOT NULL OR start_lng IS NOT NULL OR start_accuracy IS NOT NULL
+		    OR end_lat IS NOT NULL OR end_lng IS NOT NULL OR end_accuracy IS NOT NULL)`,
+		tenantID, cutoff)
+	if err != nil {
+		return err
+	}
+	res.Trips, err = exec(ctx, tx, `
+		UPDATE trips SET from_lat=NULL, from_lng=NULL, to_lat=NULL, to_lng=NULL
+		WHERE tenant_id=$1 AND trip_date < ($2::timestamptz)::date
+		  AND (from_lat IS NOT NULL OR from_lng IS NOT NULL OR to_lat IS NOT NULL OR to_lng IS NOT NULL)`,
+		tenantID, cutoff)
+	if err != nil {
+		return err
+	}
+	// The generalisation and the history of the same trips go in one transaction,
+	// so no entry keeps an address the trip itself has given up.
+	rows, err := tx.Query(ctx, `
+		UPDATE trips t SET from_label=`+erasure.GeneralLabel("t.from_label")+`, to_label=`+erasure.GeneralLabel("t.to_label")+`
+		FROM employees e, tenants tn
+		WHERE e.id=t.employee_id AND tn.id=t.tenant_id
+		  AND t.tenant_id=$1 AND t.trip_date < ($2::timestamptz)::date
+		  AND (t.from_label <> `+erasure.GeneralLabel("t.from_label")+` OR t.to_label <> `+erasure.GeneralLabel("t.to_label")+`)
+		  AND NOT EXISTS (SELECT 1 FROM travel_statements s
+		                  WHERE s.id=t.statement_id AND s.status IN ('submitted','approved'))
+		RETURNING t.id::text`,
+		tenantID, cutoff)
+	if err != nil {
+		return err
+	}
+	var generalised []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return err
+		}
+		generalised = append(generalised, id)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	res.Labels = len(generalised)
+	if len(generalised) == 0 {
+		return nil
+	}
+	_, err = tx.Exec(ctx, `SELECT redact_trip_labels_in_history($1, $2::uuid[])`, tenantID, generalised)
+	return err
 }
 
 func exec(ctx context.Context, tx pgx.Tx, sql string, args ...any) (int, error) {
@@ -192,8 +238,9 @@ func Schedule(ctx context.Context, interval time.Duration, run func(context.Cont
 	}
 }
 
-// RunAndLog is the scheduled unit of work: the location purge, unless days
-// switches it off, then the webhook delivery log purge and the erasure of archived records. Outcomes are logged.
+// RunAndLog is the scheduled unit of work: the purge of location data and
+// history, then the webhook delivery log purge and the erasure of archived
+// records. Outcomes are logged.
 func RunAndLog(pool *pgxpool.Pool, days int) func(context.Context) {
 	return func(ctx context.Context) {
 		_ = PurgeAndLog(ctx, pool, days)
@@ -202,18 +249,19 @@ func RunAndLog(pool *pgxpool.Pool, days int) func(context.Context) {
 	}
 }
 
-// PurgeAndLog runs one location purge; days <= 0 skips it.
+// PurgeAndLog runs one purge. days <= 0 skips the location data but not the
+// change history, which expires after HistoryYears in any case.
 func PurgeAndLog(ctx context.Context, pool *pgxpool.Pool, days int) error {
 	if days <= 0 {
-		slog.Info("location retention disabled", "RETENTION_LOCATION_DAYS", days)
-		return nil
+		slog.Info("location retention disabled; the change history is still purged after ten years", "RETENTION_LOCATION_DAYS", days)
 	}
 	res, err := Purge(ctx, pool, time.Now(), days)
 	if err != nil {
-		slog.Error("location retention failed", "error", err)
+		slog.Error("retention failed", "error", err)
 		return err
 	}
-	slog.Info("location retention finished", "days", days, "tenants", res.Tenants, "visits", res.Visits, "trips", res.Trips, "tripLabels", res.Labels)
+	slog.Info("retention finished", "locationDays", days, "tenants", res.Tenants, "visits", res.Visits, "trips", res.Trips,
+		"tripLabels", res.Labels, "historyChanges", res.HistoryChanges, "historyEvents", res.HistoryEvents)
 	return nil
 }
 

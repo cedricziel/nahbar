@@ -330,13 +330,10 @@ func eraseCareRecords(ctx context.Context, db DB, tenantID, clientID string, now
 // GeneralLabel maps a stored trip label (column col of trips, joined with
 // employees e and tenants tn) to its generic form: the employee's home
 // address to "Wohnung", the tenant's office to "Büro", anything else, which
-// can only be a client, to "Kunde". Empty and already generic labels stay.
+// can only be a client, to "Kunde". Empty and already generic labels stay. The
+// SQL function is shared with the generalisation of the change history.
 func GeneralLabel(col string) string {
-	return `CASE
-			WHEN ` + col + ` = ANY (ARRAY['','Wohnung','Büro','Kunde']) THEN ` + col + `
-			WHEN ` + col + ` = COALESCE(NULLIF(e.home_address,''),'Wohnort') THEN 'Wohnung'
-			WHEN ` + col + ` = COALESCE(NULLIF(tn.office_address,''),'Büro') THEN 'Büro'
-			ELSE 'Kunde' END`
+	return "general_trip_label(" + col + ", e.home_address, tn.office_address)"
 }
 
 func anonymize(ctx context.Context, db DB, tenantID string, p Plan, now time.Time) error {
