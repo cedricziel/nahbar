@@ -161,12 +161,17 @@ func (e *itEnv) addClient(t *testing.T, fx tenantFx) string {
 		VALUES ($1,'Karl','Kunde','1940-01-01',$2,100000,'A123456780') RETURNING id::text`, fx.ID, fx.PayerID)
 }
 
+// testSignature is a 1×1 PNG as the field app sends it at check-out.
+const testSignature = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII="
+
 // addVisit inserts a visit that ran for the given minutes starting at start.
+// Completed visits carry a client signature.
 func (e *itEnv) addVisit(t *testing.T, fx tenantFx, clientID, status string, start time.Time, minutes int) string {
 	return e.scalar(t, `INSERT INTO visits (tenant_id, client_id, employee_id, service_type_id, planned_start, planned_end,
-			actual_start, actual_end, status, price_cents)
-		VALUES ($1,$2,$3,$4,$5,$5::timestamptz + make_interval(mins => $6),$5,$5::timestamptz + make_interval(mins => $6),$7,3000)
-		RETURNING id::text`, fx.ID, clientID, fx.EmployeeID, fx.ServiceID, start, minutes, status)
+			actual_start, actual_end, status, price_cents, signature_data)
+		VALUES ($1,$2,$3,$4,$5,$5::timestamptz + make_interval(mins => $6),$5,$5::timestamptz + make_interval(mins => $6),$7,3000,
+			CASE WHEN $7='completed' THEN $8 ELSE '' END)
+		RETURNING id::text`, fx.ID, clientID, fx.EmployeeID, fx.ServiceID, start, minutes, status, testSignature)
 }
 
 // inTenant runs fn in a rolled-back transaction on the app role with the given

@@ -69,6 +69,8 @@
 - [x] 5.14 Einstellungsansicht für den Kilometersatz mit Gültigkeitsdatum bauen und in der Fahrtkostenansicht anzeigen; Widget-Tests prüfen Validierung, Speichern und 320 px
 - [x] 5.15 Team- und Standortfilter des Dashboards in der Rechnungsliste anwenden und vom Dashboard übernehmen; Widget-Tests für Filter, Kennzahlen und 320 px bestehen
 - [x] 5.16 Versichertennummer im Kundenstamm (Migration, API, Kundendialog, Kundenakte) erfassen und auf Rechnungen an Kostenträger die versicherte Person drucken; Ausstellen ohne Versichertennummer scheitert mit `422`; Go-Integrations-, PDF- und Widget-Tests bestehen
+- [x] 5.17 Leistungsnachweis als PDF je Rechnung und je Kunde und Monat mit Unterschrift je Einsatz erzeugen; Ausstellen mit nicht unterschriebenen Einsätzen scheitert ohne Bestätigung mit `409 unsigned_visits`; Go-Integrations- und PDF-Tests bestehen
+- [ ] 5.18 Leistungsnachweis in Rechnungs- und Kundendetail herunterladen, Unterschrift im Einsatzdetail zeigen und vor dem Ausstellen nicht unterschriebene Einsätze bestätigen lassen; Widget-Tests bestehen
 - [x] 5.10 Phase 3 auf Hive deployen und URL melden; Rechnung als PDF und genehmigte Fahrtkostenabrechnung funktionieren
 
 ## 6. Phase 4 – Feld-App und Offline

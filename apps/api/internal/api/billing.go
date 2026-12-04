@@ -6,6 +6,8 @@ import (
 	"regexp"
 	"strings"
 	"unicode/utf8"
+
+	"matthias/api/internal/pdf"
 )
 
 var (
@@ -146,5 +148,17 @@ func failBudgetExceeded(w http.ResponseWriter, total, budget int) {
 		"reason":      "budget_exceeded",
 		"totalCents":  total,
 		"budgetCents": budget,
+	})
+}
+
+// failUnsignedVisits answers 409 when an invoice bills visits without the
+// client's signature, so the app can ask before resending with
+// confirmUnsigned.
+func failUnsignedVisits(w http.ResponseWriter, n int) {
+	writeJSON(w, http.StatusConflict, map[string]any{
+		"error": pdf.Einsaetze(n) + " ohne Unterschrift der versicherten Person. " +
+			"Die Pflegekasse kann die Erstattung ablehnen. Bitte bestätige, dass die Rechnung trotzdem ausgestellt werden soll.",
+		"reason":        "unsigned_visits",
+		"unsignedCount": n,
 	})
 }

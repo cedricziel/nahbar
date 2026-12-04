@@ -304,8 +304,5 @@ func (s *Server) dunningLetterPDF(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not render pdf")
 		return
 	}
-	w.Header().Set("Content-Type", "application/pdf")
-	w.Header().Set("Content-Disposition", `attachment; filename="Mahnung_`+inv.Number+`_Stufe`+strconv.Itoa(level)+`.pdf"`)
-	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write(body)
+	writePDF(w, "Mahnung_"+inv.Number+"_Stufe"+strconv.Itoa(level), body)
 }
