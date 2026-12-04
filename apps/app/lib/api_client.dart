@@ -444,6 +444,25 @@ class ApiClient {
         ),
       );
 
+  /// Ends the series of [assignment] the day before [from] and continues it
+  /// from [from] with the employee, weekday and time of [assignment]. Returns
+  /// the soft warnings.
+  Future<List<String>> splitAssignment(
+    Assignment assignment,
+    DateTime from,
+  ) async => _warningsOf(
+    await _request(
+      '/assignments/${assignment.id}/split',
+      data: {
+        'from': apiDate(from),
+        'employeeId': assignment.employeeId,
+        'weekday': assignment.weekday,
+        'startTime': assignment.start,
+        'endTime': assignment.end,
+      },
+    ),
+  );
+
   static List<String> _warningsOf(Json data) => [
     for (final w in data['warnings'] as List? ?? []) '$w',
   ];

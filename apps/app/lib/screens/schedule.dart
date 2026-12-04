@@ -1498,6 +1498,22 @@ void showMoveDialog(
   var end = slot.end;
   // Without a visit in the loaded week only the series can change.
   var scope = live && slot.visitId == null ? MoveScope.series : MoveScope.visit;
+  // A split starts after the series began and not in the past.
+  final today = DateUtils.dateOnly(DateTime.now());
+  final seriesStart = DateTime.tryParse(slot.validFrom);
+  var firstSplit = seriesStart == null
+      ? today
+      : seriesStart.add(const Duration(days: 1));
+  if (firstSplit.isBefore(today)) firstSplit = today;
+  final seriesEnd = DateTime.tryParse(slot.validTo);
+  final lastSplit = seriesEnd ?? DateTime(today.year + 2, 12, 31);
+  final slotDay = DateTime(
+    monday.year,
+    monday.month,
+    monday.day + slot.weekday - 1,
+  );
+  var splitFrom = slotDay.isBefore(firstSplit) ? firstSplit : slotDay;
+  final canSplit = !firstSplit.isAfter(lastSplit);
   var saving = false;
   String? problem;
 
@@ -1597,10 +1613,38 @@ void showMoveDialog(
                           'Ändert die Serie: alle geplanten Termine ab jetzt werden neu erzeugt, bereits gelaufene bleiben.',
                         ),
                       ),
+                      RadioListTile<MoveScope>(
+                        value: MoveScope.fromDate,
+                        enabled: canSplit && !saving,
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('Ab Datum ändern'),
+                        subtitle: const Text(
+                          'Die Serie endet am Vortag, ab dem Datum gilt eine neue Serie. Einzeln geänderte Termine bleiben.',
+                        ),
+                      ),
                     ],
                   ),
                 ),
               ],
+              if (scope == MoveScope.fromDate)
+                OutlinedButton.icon(
+                  onPressed: saving
+                      ? null
+                      : () async {
+                          final picked = await showDatePicker(
+                            context: context,
+                            initialDate: splitFrom,
+                            firstDate: firstSplit,
+                            lastDate: lastSplit,
+                            helpText: 'Ändern ab',
+                          );
+                          if (picked != null) {
+                            setDialogState(() => splitFrom = picked);
+                          }
+                        },
+                  icon: const Icon(Icons.calendar_today_outlined, size: 16),
+                  label: Text('Ab ${dateDe(splitFrom)}'),
+                ),
               if (problem != null) ...[
                 const SizedBox(height: 10),
                 Text(
@@ -1644,6 +1688,7 @@ void showMoveDialog(
                         end: end,
                         employeeId: employeeId,
                         scope: scope,
+                        splitFrom: splitFrom,
                       );
                       if (!dialogContext.mounted) return;
                       Navigator.pop(dialogContext);

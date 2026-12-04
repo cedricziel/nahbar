@@ -13,8 +13,9 @@ import 'offline_queue.dart';
 import 'dashboard_model.dart';
 import 'utilization_model.dart';
 
-/// What a move changes: only the visit of the loaded week, or the series.
-enum MoveScope { visit, series }
+/// What a move changes: only the visit of the loaded week, the whole series,
+/// or the series from a date on, which splits it there.
+enum MoveScope { visit, series, fromDate }
 
 class AppState extends ChangeNotifier {
   AppState({ApiClient? api, FileSaver? saver, OfflineStore? store})
@@ -1378,6 +1379,7 @@ class AppState extends ChangeNotifier {
     required String end,
     required String employeeId,
     MoveScope scope = MoveScope.visit,
+    DateTime? splitFrom,
   }) async {
     final moved = slot.movedTo(
       weekday: date.weekday,
@@ -1394,10 +1396,12 @@ class AppState extends ChangeNotifier {
     }
     final session = currentUser;
     var warnings = <String>[];
-    if (scope == MoveScope.series) {
+    if (scope != MoveScope.visit) {
       await _save(
         'schedule',
-        () => _api.updateAssignment(moved),
+        () => scope == MoveScope.fromDate
+            ? _api.splitAssignment(moved, splitFrom!)
+            : _api.updateAssignment(moved),
         (result) => warnings = result,
       );
       // The server regenerated the future visits of the series.
