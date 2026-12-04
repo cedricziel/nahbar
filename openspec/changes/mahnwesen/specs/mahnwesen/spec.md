@@ -66,7 +66,7 @@ Das System SHALL Benutzern der Rolle `office` erlauben, die Gebühr je Mahnstufe
 
 ### Requirement: Mahnschreiben als PDF
 
-Das System SHALL zu jeder erfassten Mahnstufe ein Mahnschreiben als PDF liefern, abrufbar nur für `office` und `pdl`. Die Überschrift MUST der Stufe entsprechen: „Zahlungserinnerung", „1. Mahnung" oder „2. Mahnung". Gebühr und Datum MUST aus dem erfassten Eintrag stammen, damit eine spätere Gebührenänderung ein versendetes Schreiben nicht verändert.
+Das System SHALL zu jeder erfassten Mahnstufe ein Mahnschreiben als PDF liefern, abrufbar nur für `office` und `pdl`. Die Überschrift MUST der Stufe entsprechen: „Zahlungserinnerung", „1. Mahnung" oder „2. Mahnung". Gebühr und Datum MUST aus dem erfassten Eintrag stammen, damit eine spätere Gebührenänderung ein versendetes Schreiben nicht verändert. Das Schreiben MUST die Bankverbindung und den Fußtext aus den Rechnungsdaten des Mandanten nennen; fehlt die Bankverbindung, MUST es „Bankverbindung nicht hinterlegt" ausweisen.
 
 #### Scenario: Inhalt
 
