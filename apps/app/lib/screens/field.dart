@@ -577,7 +577,7 @@ class _FieldVisitCardState extends State<_FieldVisitCard> {
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(
-                    '${visit.start.hour.toString().padLeft(2, '0')}:${visit.start.minute.toString().padLeft(2, '0')} – ${visit.end.hour.toString().padLeft(2, '0')}:${visit.end.minute.toString().padLeft(2, '0')}',
+                    '${timeDe(visit.start)} – ${timeDe(visit.end)}',
                     style: TextStyle(
                       fontSize: 10.5,
                       fontWeight: FontWeight.w700,
@@ -1337,7 +1337,7 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
                   Container(
                     height: 150,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFFBFAF7),
+                      color: NahbarColors.paper,
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(color: NahbarColors.border),
                     ),
@@ -1588,7 +1588,7 @@ class _CapturedSignatureState extends State<CapturedSignature> {
       width: double.infinity,
       padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(
-        color: const Color(0xFFFBFAF7),
+        color: NahbarColors.paper,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: NahbarColors.border),
       ),

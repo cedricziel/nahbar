@@ -147,7 +147,7 @@ class _BudgetsPageState extends State<BudgetsPage> {
                     vertical: 9,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFBFAF7),
+                    color: NahbarColors.paper,
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: const Row(

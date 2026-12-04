@@ -424,7 +424,7 @@ Future<void> showPasswordLink(
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: const Color(0xFFFBFAF7),
+                color: NahbarColors.paper,
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(color: NahbarColors.border),
               ),

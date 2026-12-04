@@ -304,7 +304,7 @@ class _InvoicesPageState extends State<InvoicesPage> {
                     vertical: 9,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFBFAF7),
+                    color: NahbarColors.paper,
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: const Row(
@@ -762,7 +762,7 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                               Container(
                                 padding: const EdgeInsets.all(14),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFFBFAF7),
+                                  color: NahbarColors.paper,
                                   borderRadius: BorderRadius.circular(10),
                                 ),
                                 child: Column(

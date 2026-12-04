@@ -195,7 +195,7 @@ class _SchedulePageState extends State<SchedulePage> {
                                 decoration: BoxDecoration(
                                   color: d.weekday == DateTime.now().weekday
                                       ? NahbarColors.tealSoft
-                                      : const Color(0xFFFBFAF7),
+                                      : NahbarColors.paper,
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: Column(
@@ -618,7 +618,7 @@ class _MobileSchedule extends StatelessWidget {
           margin: const EdgeInsets.only(bottom: 10),
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: const Color(0xFFFBFAF7),
+            color: NahbarColors.paper,
             borderRadius: BorderRadius.circular(12),
             border: Border.all(color: NahbarColors.border),
           ),
@@ -751,7 +751,7 @@ class _MobileSchedule extends StatelessWidget {
                         decoration: BoxDecoration(
                           color: selectedDay == d.weekday
                               ? NahbarColors.teal
-                              : const Color(0xFFFBFAF7),
+                              : NahbarColors.paper,
                           borderRadius: BorderRadius.circular(9),
                           border: Border.all(
                             color: selectedDay == d.weekday
@@ -1294,7 +1294,7 @@ class _FilterBar extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 14),
       child: Container(
         decoration: BoxDecoration(
-          color: const Color(0xFFFBFAF7),
+          color: NahbarColors.paper,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: NahbarColors.border),
         ),

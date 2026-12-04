@@ -1031,7 +1031,7 @@ class _CodeBox extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
       decoration: BoxDecoration(
-        color: const Color(0xFFFBFAF7),
+        color: NahbarColors.paper,
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: NahbarColors.border),
       ),

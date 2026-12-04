@@ -159,7 +159,7 @@ class MobileCard extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
-        color: const Color(0xFFFBFAF7),
+        color: NahbarColors.paper,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: NahbarColors.border),
       ),
@@ -567,7 +567,7 @@ class DataTableShell extends StatelessWidget {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
           decoration: BoxDecoration(
-            color: const Color(0xFFFBFAF7),
+            color: NahbarColors.paper,
             borderRadius: BorderRadius.circular(10),
           ),
           child: Row(children: header),

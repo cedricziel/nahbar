@@ -691,14 +691,14 @@ class _VisitRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '${visit.start.hour.toString().padLeft(2, '0')}:${visit.start.minute.toString().padLeft(2, '0')}',
+                  '${timeDe(visit.start)}',
                   style: const TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
                 Text(
-                  '${visit.end.hour.toString().padLeft(2, '0')}:${visit.end.minute.toString().padLeft(2, '0')}',
+                  '${timeDe(visit.end)}',
                   style: const TextStyle(
                     fontSize: 10.5,
                     color: NahbarColors.muted,

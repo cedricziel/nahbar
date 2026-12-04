@@ -160,7 +160,7 @@ class _ClientsPageState extends State<ClientsPage> {
                     vertical: 9,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFBFAF7),
+                    color: NahbarColors.paper,
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: const Row(
@@ -930,7 +930,7 @@ class _VisitHistory extends StatelessWidget {
             ),
           ),
           Text(
-            '${visit.start.hour.toString().padLeft(2, '0')}:${visit.start.minute.toString().padLeft(2, '0')}–${visit.end.hour.toString().padLeft(2, '0')}:${visit.end.minute.toString().padLeft(2, '0')}',
+            '${timeDe(visit.start)}–${timeDe(visit.end)}',
             style: AppText.small,
           ),
           const SizedBox(width: 14),
