@@ -84,3 +84,5 @@ jobs:
       - run: docker build -f deploy/hive/api.Dockerfile deploy/hive
       - name: Check nginx client-address trust
         run: deploy/hive/test/nginx-trust.sh
+      - name: Check nginx access log hides query strings
+        run: deploy/hive/test/nginx-log.sh

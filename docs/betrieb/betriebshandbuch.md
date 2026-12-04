@@ -243,7 +243,7 @@ docker compose logs --tail=200 web    # nginx-Zugriffe
 docker compose logs migrate seed
 ```
 
-Was in den Logs steht: Die API protokolliert mit dem Request-Logger von chi Methode, Pfad, Status und Client-Adresse. Anfrage-Bodys und Header stehen nicht darin. nginx schreibt im Standardformat Client-Adresse und die vollständige Anfragezeile einschließlich Query-String. Die Kundensuche (`?query=`) landet damit mit dem Suchbegriff im Log. Behandle die Logs als personenbezogen. Aufbewahrung und Rotation der Docker-Logs auf Hive sind nicht geprüft.
+Was in den Logs steht: Die API protokolliert mit dem Request-Logger von chi Methode, Pfad ohne Query-String, Status und Client-Adresse. Anfrage-Bodys und Header stehen nicht darin. nginx schreibt Client-Adresse, Methode, Pfad (`$uri`), Status, Größe und User-Agent, aber weder Query-String noch Referer (`log_format privacy` in `nginx.conf`, geprüft von `deploy/hive/test/nginx-log.sh`). Die Kundensuche (`?query=`) steht damit nicht mehr im Log. Das Fehlerprotokoll von nginx kann bei Upstream-Fehlern die Anfragezeile samt Query-String enthalten. Behandle die Logs weiter als personenbezogen: Sie enthalten Client-Adressen und Datensatz-IDs in Pfaden. Aufbewahrung und Rotation der Docker-Logs auf Hive sind nicht geprüft.
 
 Weitere Meldungen der API: `api key rejected: address not allowed` (Schlüssel-ID und Adresse), `assistant LLM failed`, `could not derive trips`, `commit failed`.
 

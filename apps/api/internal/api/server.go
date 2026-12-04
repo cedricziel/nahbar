@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"log"
 	"log/slog"
 	"net/http"
+	"os"
 	"slices"
 	"strings"
 	"time"
@@ -57,11 +59,26 @@ func New(cfg config.Config, pool *pgxpool.Pool) *Server {
 	return s
 }
 
+// accessLog receives one line per request.
+var accessLog = log.New(os.Stdout, "", log.LstdFlags)
+
+// withoutQueryInLog hides the query string from the request logger, which
+// prints RequestURI: search terms such as ?query=<client name> are personal
+// data and must not end up in the logs. No handler reads RequestURI.
+func withoutQueryInLog(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r2 := *r
+		r2.RequestURI = r.URL.Path
+		next.ServeHTTP(w, &r2)
+	})
+}
+
 func (s *Server) Handler() http.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID)
 	r.Use(s.clientAddr)
-	r.Use(middleware.Logger)
+	r.Use(withoutQueryInLog)
+	r.Use(middleware.RequestLogger(&middleware.DefaultLogFormatter{Logger: accessLog, NoColor: true}))
 	r.Use(middleware.Recoverer)
 	r.Use(middleware.Timeout(30 * time.Second))
 
