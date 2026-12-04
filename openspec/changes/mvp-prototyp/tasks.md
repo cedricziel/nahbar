@@ -32,7 +32,7 @@
 ## 4. Phase 2 – Planung, Auslastung und Urlaub
 
 - [ ] 4.1 Einsatz-Serien und Einzeltermine im Backend implementieren; Tests für Anlage, Gültigkeitszeitraum und Serienende bestehen
-- [ ] 4.2 Konfliktprüfung für Überschneidung, Abwesenheit, Qualifikation, inaktiven Kunden und Wochenstunden implementieren; Tests für harte und weiche Konflikte bestehen
+- [x] 4.2 Konfliktprüfung für Überschneidung, Abwesenheit, Qualifikation, inaktiven Kunden und Wochenstunden implementieren; Tests für harte und weiche Konflikte bestehen
 - [ ] 4.3 Wochenansicht der Dienstplanung mit Anlegen, Verschieben und Filtern bauen; Widget-Test deckt Wochenwechsel und Einsatzanlage ab
 - [x] 4.4 Veröffentlichung und Vertretungszuweisung implementieren; Feldkraft sieht nur veröffentlichte eigene Einsätze, Test besteht
 - [ ] 4.5 Soll-, Plan- und Ist-Stunden sowie Auslastungsgrad berechnen; Unit-Tests für Teilzeit, Eintritt im Monat und Überauslastung bestehen

@@ -232,7 +232,7 @@ func TestPublishAndSubstituteIntegration(t *testing.T) {
 			m := e.(map[string]any)
 			id := m["id"].(string)
 			switch {
-			case m["team"] == leadTeam && own == "" && !hasAbsence[id] && id != fieldEmp:
+			case m["team"] == leadTeam && own == "" && !hasAbsence[id] && id != fieldEmp && id != free[0]:
 				own = id
 			case m["team"] != leadTeam && absentToday[id] && foreignAbsent == "":
 				foreignAbsent = id
