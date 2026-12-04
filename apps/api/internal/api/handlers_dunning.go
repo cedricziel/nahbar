@@ -37,7 +37,9 @@ type DunningEntry struct {
 }
 
 type escalateDunningRequest struct {
-	Note string `json:"note"`
+	// FromLevel is the level the caller saw; the escalation only applies while it is still current.
+	FromLevel *int   `json:"fromLevel"`
+	Note      string `json:"note"`
 }
 
 // dunningFees returns the fee in cents for levels 1..3 from the tenant settings.
@@ -126,7 +128,9 @@ func (s *Server) listInvoiceDunning(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"items": items, "total": len(items)})
 }
 
-// escalateDunning records the next dunning level for an overdue invoice.
+// escalateDunning records the next dunning level for an overdue invoice. The
+// request names the level it escalates from, so a retried or duplicated request
+// is refused with 409 instead of adding another reminder and fee.
 func (s *Server) escalateDunning(w http.ResponseWriter, r *http.Request) {
 	c := claimsFrom(r.Context())
 	id := chi.URLParam(r, "id")
@@ -139,6 +143,10 @@ func (s *Server) escalateDunning(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "invalid payload")
 		return
 	}
+	if req.FromLevel == nil || *req.FromLevel < 0 || *req.FromLevel > maxDunningLevel {
+		fail(w, http.StatusBadRequest, "fromLevel must be between 0 and 3")
+		return
+	}
 	note := strings.TrimSpace(req.Note)
 	if len([]rune(note)) > 500 {
 		fail(w, http.StatusBadRequest, "note is too long")
@@ -149,18 +157,28 @@ func (s *Server) escalateDunning(w http.ResponseWriter, r *http.Request) {
 		status  string
 		total   int
 		overdue bool
-		level   int
 	)
 	err := s.q(r).QueryRow(r.Context(), `
-		SELECT i.status, i.total_cents, COALESCE(i.due_date < CURRENT_DATE, false),
-		       (SELECT COALESCE(MAX(e.level),0) FROM dunning_entries e WHERE e.tenant_id=i.tenant_id AND e.invoice_id=i.id)
-		FROM invoices i WHERE i.tenant_id=$1 AND i.id=$2 FOR UPDATE OF i`, c.TenantID, id).
-		Scan(&status, &total, &overdue, &level)
+		SELECT i.status, i.total_cents, COALESCE(i.due_date < CURRENT_DATE, false)
+		FROM invoices i WHERE i.tenant_id=$1 AND i.id=$2 FOR UPDATE`, c.TenantID, id).
+		Scan(&status, &total, &overdue)
 	if err != nil {
 		fail(w, http.StatusNotFound, "invoice not found")
 		return
 	}
+	// Read the level only after the lock is held: a statement that waited for the
+	// lock would otherwise still see the level from before the competing escalation.
+	var level int
+	if err := s.q(r).QueryRow(r.Context(), `
+		SELECT COALESCE(MAX(level),0) FROM dunning_entries WHERE tenant_id=$1 AND invoice_id=$2`,
+		c.TenantID, id).Scan(&level); err != nil {
+		fail(w, http.StatusInternalServerError, "could not load dunning")
+		return
+	}
 	switch {
+	case level != *req.FromLevel:
+		fail(w, http.StatusConflict, "dunning level changed, reload and try again")
+		return
 	case status != "issued":
 		fail(w, http.StatusConflict, "only issued, unpaid invoices can be dunned")
 		return

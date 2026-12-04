@@ -2,6 +2,7 @@ package api
 
 import (
 	"fmt"
+	"sync"
 	"testing"
 	"time"
 )
@@ -47,7 +48,7 @@ func TestDunningEscalation(t *testing.T) {
 	fees := []float64{0, 500, 1000}
 	for level := 1; level <= 3; level++ {
 		entry := e.expect(t, 201, "POST", "/api/v1/invoices/"+id+"/dunning", office,
-			map[string]any{"note": "Brief verschickt"})
+			map[string]any{"fromLevel": level - 1, "note": "Brief verschickt"})
 		if entry["level"] != float64(level) || entry["feeCents"] != fees[level-1] || entry["note"] != "Brief verschickt" {
 			t.Fatalf("level %d entry: %v", level, entry)
 		}
@@ -69,10 +70,10 @@ func TestDunningRefusedBeyondLevelThree(t *testing.T) {
 	fx := e.newTenant(t)
 	office := fx.Tokens["office"]
 	id := e.overdueInvoice(t, fx, "issued", 5000, 10)
-	for range 3 {
-		e.expect(t, 201, "POST", "/api/v1/invoices/"+id+"/dunning", office, nil)
+	for level := range 3 {
+		e.expect(t, 201, "POST", "/api/v1/invoices/"+id+"/dunning", office, map[string]any{"fromLevel": level})
 	}
-	e.expect(t, 409, "POST", "/api/v1/invoices/"+id+"/dunning", office, nil)
+	e.expect(t, 409, "POST", "/api/v1/invoices/"+id+"/dunning", office, map[string]any{"fromLevel": 3})
 	if history := dunningHistory(t, e, office, id); len(history) != 3 {
 		t.Fatalf("refused escalation must not add history: %v", history)
 	}
@@ -90,7 +91,7 @@ func TestDunningRefusedForNonOverdueInvoices(t *testing.T) {
 		"credit note": e.overdueInvoice(t, fx, "issued", -5000, 10),
 	} {
 		t.Run(name, func(t *testing.T) {
-			e.expect(t, 409, "POST", "/api/v1/invoices/"+id+"/dunning", office, nil)
+			e.expect(t, 409, "POST", "/api/v1/invoices/"+id+"/dunning", office, map[string]any{"fromLevel": 0})
 			if item := dunningItem(e.expect(t, 200, "GET", "/api/v1/dunning", office, nil), id); item != nil {
 				t.Fatalf("listed as overdue: %v", item)
 			}
@@ -103,13 +104,13 @@ func TestDunningEndsWhenInvoiceIsPaid(t *testing.T) {
 	fx := e.newTenant(t)
 	office := fx.Tokens["office"]
 	id := e.overdueInvoice(t, fx, "issued", 5000, 10)
-	e.expect(t, 201, "POST", "/api/v1/invoices/"+id+"/dunning", office, nil)
+	e.expect(t, 201, "POST", "/api/v1/invoices/"+id+"/dunning", office, map[string]any{"fromLevel": 0})
 	e.expect(t, 200, "POST", "/api/v1/invoices/"+id+"/pay", office, nil)
 
 	if item := dunningItem(e.expect(t, 200, "GET", "/api/v1/dunning", office, nil), id); item != nil {
 		t.Fatalf("paid invoice still in dunning list: %v", item)
 	}
-	e.expect(t, 409, "POST", "/api/v1/invoices/"+id+"/dunning", office, nil)
+	e.expect(t, 409, "POST", "/api/v1/invoices/"+id+"/dunning", office, map[string]any{"fromLevel": 1})
 	if history := dunningHistory(t, e, office, id); len(history) != 1 {
 		t.Fatalf("history must stay available after payment: %v", history)
 	}
@@ -121,7 +122,7 @@ func TestDunningUsesTenantFeeSettings(t *testing.T) {
 	office := fx.Tokens["office"]
 	e.exec(t, `UPDATE tenants SET dunning_fee1_cents=250, dunning_fee2_cents=750, dunning_fee3_cents=1250 WHERE id=$1`, fx.ID)
 	id := e.overdueInvoice(t, fx, "issued", 5000, 10)
-	entry := e.expect(t, 201, "POST", "/api/v1/invoices/"+id+"/dunning", office, nil)
+	entry := e.expect(t, 201, "POST", "/api/v1/invoices/"+id+"/dunning", office, map[string]any{"fromLevel": 0})
 	if entry["feeCents"] != 250.0 {
 		t.Fatalf("tenant fee ignored: %v", entry)
 	}
@@ -138,22 +139,99 @@ func TestDunningRoles(t *testing.T) {
 	field := fx.Tokens["field"]
 	e.expect(t, 403, "GET", "/api/v1/dunning", field, nil)
 	e.expect(t, 403, "GET", "/api/v1/invoices/"+id+"/dunning", field, nil)
-	e.expect(t, 403, "POST", "/api/v1/invoices/"+id+"/dunning", field, nil)
-	e.expect(t, 400, "POST", "/api/v1/invoices/not-a-uuid/dunning", fx.Tokens["office"], nil)
+	e.expect(t, 403, "POST", "/api/v1/invoices/"+id+"/dunning", field, map[string]any{"fromLevel": 0})
+	e.expect(t, 400, "POST", "/api/v1/invoices/not-a-uuid/dunning", fx.Tokens["office"], map[string]any{"fromLevel": 0})
 }
 
 func TestDunningTenantIsolation(t *testing.T) {
 	e := newEnv(t)
 	a, b := e.newTenant(t), e.newTenant(t)
 	id := e.overdueInvoice(t, a, "issued", 5000, 10)
-	e.expect(t, 201, "POST", "/api/v1/invoices/"+id+"/dunning", a.Tokens["office"], nil)
+	e.expect(t, 201, "POST", "/api/v1/invoices/"+id+"/dunning", a.Tokens["office"], map[string]any{"fromLevel": 0})
 
 	if item := dunningItem(e.expect(t, 200, "GET", "/api/v1/dunning", b.Tokens["office"], nil), id); item != nil {
 		t.Fatalf("tenant B sees tenant A invoice: %v", item)
 	}
-	e.expect(t, 404, "POST", "/api/v1/invoices/"+id+"/dunning", b.Tokens["office"], nil)
+	e.expect(t, 404, "POST", "/api/v1/invoices/"+id+"/dunning", b.Tokens["office"], map[string]any{"fromLevel": 0})
 	e.expect(t, 404, "GET", "/api/v1/invoices/"+id+"/dunning", b.Tokens["office"], nil)
 	if got := dunningItem(e.expect(t, 200, "GET", "/api/v1/dunning", a.Tokens["office"], nil), id); got == nil || got["level"] != 1.0 {
 		t.Fatalf("tenant A lost its entry: %v", got)
+	}
+}
+
+func TestDunningRejectsStaleLevel(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	office := fx.Tokens["office"]
+	id := e.overdueInvoice(t, fx, "issued", 5000, 10)
+	path := "/api/v1/invoices/" + id + "/dunning"
+	e.expect(t, 201, "POST", path, office, map[string]any{"fromLevel": 0})
+
+	// A retry of the same request must not add a second reminder or fee.
+	e.expect(t, 409, "POST", path, office, map[string]any{"fromLevel": 0})
+	// Escalating from a level that is ahead of the stored one is refused as well.
+	e.expect(t, 409, "POST", path, office, map[string]any{"fromLevel": 2})
+
+	if history := dunningHistory(t, e, office, id); len(history) != 1 {
+		t.Fatalf("stale escalation must not add history: %v", history)
+	}
+	item := dunningItem(e.expect(t, 200, "GET", "/api/v1/dunning", office, nil), id)
+	if item["level"] != 1.0 || item["feesCents"] != 0.0 {
+		t.Fatalf("level or fees changed by stale escalation: %v", item)
+	}
+}
+
+func TestDunningRequiresValidFromLevel(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	office := fx.Tokens["office"]
+	id := e.overdueInvoice(t, fx, "issued", 5000, 10)
+	path := "/api/v1/invoices/" + id + "/dunning"
+	for name, body := range map[string]any{
+		"missing":       map[string]any{"note": "x"},
+		"negative":      map[string]any{"fromLevel": -1},
+		"above maximum": map[string]any{"fromLevel": 4},
+		"not a number":  map[string]any{"fromLevel": "0"},
+	} {
+		t.Run(name, func(t *testing.T) { e.expect(t, 400, "POST", path, office, body) })
+	}
+	if history := dunningHistory(t, e, office, id); len(history) != 0 {
+		t.Fatalf("invalid request must not add history: %v", history)
+	}
+}
+
+func TestDunningConcurrentEscalationAppliesOnce(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	office := fx.Tokens["office"]
+	id := e.overdueInvoice(t, fx, "issued", 5000, 10)
+
+	const attempts = 6
+	statuses := make([]int, attempts)
+	var wg sync.WaitGroup
+	for i := range attempts {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			statuses[i], _ = e.call(t, "POST", "/api/v1/invoices/"+id+"/dunning", office, map[string]any{"fromLevel": 0})
+		}()
+	}
+	wg.Wait()
+
+	created := 0
+	for _, status := range statuses {
+		switch status {
+		case 201:
+			created++
+		case 409:
+		default:
+			t.Fatalf("unexpected status %d in %v", status, statuses)
+		}
+	}
+	if created != 1 {
+		t.Fatalf("want exactly one escalation, got %d: %v", created, statuses)
+	}
+	if history := dunningHistory(t, e, office, id); len(history) != 1 {
+		t.Fatalf("concurrent escalation left %d entries", len(history))
 	}
 }
