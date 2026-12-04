@@ -167,3 +167,71 @@ mixin SaveFlow<T extends StatefulWidget> on State<T> {
     });
   }
 }
+
+/// Picks or clears an optional day such as an exit or contract end. [label]
+/// names the empty button, the picker and the clear action.
+class OptionalDateField extends StatelessWidget {
+  const OptionalDateField({
+    super.key,
+    required this.value,
+    required this.label,
+    required this.valueText,
+    required this.icon,
+    required this.onChanged,
+    this.errorText,
+  });
+
+  final DateTime? value;
+  final String label;
+  final String Function(DateTime) valueText;
+  final IconData icon;
+  final ValueChanged<DateTime?> onChanged;
+  final String? errorText;
+
+  @override
+  Widget build(BuildContext context) {
+    final today = DateTime.now();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () async {
+                  final selected = await showDatePicker(
+                    context: context,
+                    initialDate: value ?? today,
+                    firstDate: DateTime(2000),
+                    lastDate: DateTime(today.year + 10, 12, 31),
+                    helpText: label,
+                  );
+                  if (selected != null) onChanged(selected);
+                },
+                icon: Icon(icon, size: 16),
+                label: Text(
+                  value == null ? '$label festlegen' : valueText(value!),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ),
+            if (value != null)
+              IconButton(
+                tooltip: '$label entfernen',
+                onPressed: () => onChanged(null),
+                icon: const Icon(Icons.clear),
+              ),
+          ],
+        ),
+        if (errorText case final text?)
+          Padding(
+            padding: const EdgeInsets.only(top: 4, left: 12),
+            child: Text(
+              text,
+              style: const TextStyle(color: NahbarColors.rose, fontSize: 12),
+            ),
+          ),
+      ],
+    );
+  }
+}
