@@ -84,8 +84,10 @@ go run ./cmd/server
 
 # App (zweites Terminal)
 cd apps/app
-flutter run -d chrome --web-port 8081
+flutter run -d chrome --web-port 8081 --dart-define=DEMO=true
 ```
+
+`--dart-define=DEMO=true` füllt die Anmeldung mit dem Demo-Konto vor und zeigt dessen Zugangsdaten an. Ohne den Schalter bleibt die Anmeldung leer; so baut auch die CI das veröffentlichte Web-Image, damit eine Mandanteninstanz keine Demo-Zugangsdaten anbietet.
 
 Der Seed legt die Demo-Mandanten nur mit `SEED_DEMO=true` an (Standard: aus). Demo-Logins (Passwort jeweils `demo1234`):
 

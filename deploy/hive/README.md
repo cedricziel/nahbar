@@ -52,6 +52,22 @@ auf `main`, nachdem Backend- und Flutter-Job bestanden haben.
    gehört nicht in Repository oder `.env`. Sind die Pakete öffentlich, ist
    kein Zugang nötig.
 
+## Sicherheits-Header
+
+nginx setzt auf jede Antwort, auch auf die durchgereichte API, HSTS, eine
+Content-Security-Policy mit `frame-ancestors 'none'`, `X-Frame-Options: DENY`,
+`X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` und eine
+`Permissions-Policy`, die Kamera, Mikrofon und Standort nur der App selbst
+erlaubt. `server_tokens off` blendet die nginx-Version aus. Die CSP lässt nur
+Quellen dieser Origin zu; die Web-App lädt deshalb CanvasKit und Schriften
+selbst (`--no-web-resources-cdn`, `fontFallbackBaseUrl`). Wer neue externe
+Quellen einbindet, muss die CSP in `nginx.conf` erweitern.
+Prüfen: `deploy/hive/test/nginx-headers.sh`.
+
+Das veröffentlichte Web-Image wird ohne `--dart-define=DEMO=true` gebaut: Die
+Anmeldung ist leer, auch wenn der Stack mit `SEED_DEMO=true` Demo-Mandanten
+anlegt. Die Demo-Zugangsdaten stehen in der `README.md` im Wurzelverzeichnis.
+
 ## Deploy
 
 Der Standardweg läuft über die TrueNAS-App `matthias` (Web-Oberfläche oder API):

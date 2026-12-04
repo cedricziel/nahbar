@@ -6,15 +6,23 @@ import '../theme.dart';
 import '../widgets.dart';
 
 class LoginPage extends StatefulWidget {
-  const LoginPage({super.key});
+  const LoginPage({super.key, this.demo = const bool.fromEnvironment('DEMO')});
+
+  /// Fills in and shows the public demo account; only builds made with
+  /// `--dart-define=DEMO=true` do, so a tenant instance starts empty.
+  final bool demo;
 
   @override
   State<LoginPage> createState() => _LoginPageState();
 }
 
 class _LoginPageState extends State<LoginPage> {
-  final _email = TextEditingController(text: 'demo@matthias.de');
-  final _password = TextEditingController(text: 'demo1234');
+  late final _email = TextEditingController(
+    text: widget.demo ? 'demo@matthias.de' : '',
+  );
+  late final _password = TextEditingController(
+    text: widget.demo ? 'demo1234' : '',
+  );
   bool _showPassword = false;
 
   @override
@@ -147,13 +155,16 @@ class _LoginPageState extends State<LoginPage> {
                           Row(
                             children: [
                               const Expanded(child: Divider()),
-                              Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                ),
-                                child: Text(
-                                  'oder Demo-Rolle öffnen',
-                                  style: AppText.small,
+                              Flexible(
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                  ),
+                                  child: Text(
+                                    'oder Demo-Rolle öffnen',
+                                    style: AppText.small,
+                                    textAlign: TextAlign.center,
+                                  ),
                                 ),
                               ),
                               const Expanded(child: Divider()),
@@ -192,12 +203,14 @@ class _LoginPageState extends State<LoginPage> {
                               ),
                             ],
                           ),
-                          const SizedBox(height: 28),
-                          Text(
-                            'Demo-Zugang: demo@matthias.de · Passwort: demo1234',
-                            style: AppText.small,
-                            textAlign: TextAlign.center,
-                          ),
+                          if (widget.demo) ...[
+                            const SizedBox(height: 28),
+                            Text(
+                              'Demo-Zugang: demo@matthias.de · Passwort: demo1234',
+                              style: AppText.small,
+                              textAlign: TextAlign.center,
+                            ),
+                          ],
                         ],
                       ),
                     ),

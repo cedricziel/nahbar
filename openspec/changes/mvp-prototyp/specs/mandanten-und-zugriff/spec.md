@@ -158,3 +158,31 @@ Das System SHALL das Passwort der Datenbankrolle der API aus der Betreiberkonfig
 
 - **WHEN** `APP_DB_PASSWORD` in der `.env` fehlt
 - **THEN** bricht `docker compose` mit einem Hinweis auf die Variable ab
+
+### Requirement: Sicherheits-Header im Web-Frontend
+
+Der Web-Server SHALL auf jede Antwort, auch auf die durchgereichte API, `Strict-Transport-Security: max-age=31536000`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY` und eine `Permissions-Policy` setzen, die Kamera, Mikrofon und Standort nur der eigenen Origin erlaubt. Eine Content-Security-Policy MUST nur Quellen der eigenen Origin zulassen, WebAssembly für CanvasKit erlauben und `frame-ancestors 'none'` enthalten. Der Server MUST seine Version nicht preisgeben.
+
+#### Scenario: App mit Sicherheits-Headern
+
+- **WHEN** ein Browser die Web-App lädt
+- **THEN** tragen HTML, Skripte und API-Antworten die Sicherheits-Header, und die App startet ohne CSP-Verstöße
+
+#### Scenario: Einbettung in fremde Seite
+
+- **WHEN** eine fremde Seite die App in einem Frame lädt
+- **THEN** verweigert der Browser die Anzeige
+
+### Requirement: Anmeldung ohne vorbelegte Zugangsdaten
+
+Die Anmeldemaske SHALL leer starten. Demo-Zugangsdaten MUST nur vorbelegt und angezeigt werden, wenn die App mit `--dart-define=DEMO=true` gebaut wurde.
+
+#### Scenario: Regulärer Build
+
+- **WHEN** die Anmeldemaske eines regulären Builds geöffnet wird
+- **THEN** sind E-Mail und Passwort leer und kein Demo-Zugang wird angezeigt
+
+#### Scenario: Demo-Build
+
+- **WHEN** die App mit `--dart-define=DEMO=true` gebaut wurde
+- **THEN** sind E-Mail und Passwort des Demo-Kontos vorbelegt

@@ -21,7 +21,7 @@ api:
 	cd apps/api && go run ./cmd/server
 
 web:
-	cd apps/app && flutter run -d chrome --web-port 8081
+	cd apps/app && flutter run -d chrome --web-port 8081 --dart-define=DEMO=true
 
 test:
 	cd apps/api && go test ./...
