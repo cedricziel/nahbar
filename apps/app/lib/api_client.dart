@@ -148,6 +148,33 @@ class ApiClient {
         ),
       );
 
+  Future<({int published, int republished})> publishWeek(
+    DateTime monday,
+  ) async {
+    final data = await _request(
+      '/schedule/publish',
+      data: {'weekStart': apiDate(monday)},
+    );
+    return (
+      published: (data['published'] as num).toInt(),
+      republished: (data['republished'] as num).toInt(),
+    );
+  }
+
+  Future<({Visit visit, List<String> warnings})> substituteVisit(
+    String visitId,
+    String employeeId,
+  ) async {
+    final data = await _request(
+      '/visits/$visitId/substitute',
+      data: {'employeeId': employeeId},
+    );
+    return (
+      visit: visitFromJson(data['visit'] as Json),
+      warnings: [for (final w in data['warnings'] as List? ?? []) '$w'],
+    );
+  }
+
   Future<Invoice> invoice(String id) async =>
       invoiceFromJson(await _request('/invoices/$id'));
 

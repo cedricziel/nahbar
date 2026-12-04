@@ -426,15 +426,16 @@ class _BottomNavItem extends StatelessWidget {
 class _TodayTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
+    final published = appState.visits.where((v) => v.publishState != 'draft');
     final visits = appState.connected
-        ? appState.visits
+        ? published
               .where(
                 (visit) =>
                     DateUtils.isSameDay(visit.start, DateTime.now()) ||
                     visit.status == 'in_progress',
               )
               .toList()
-        : appState.visits;
+        : published.toList();
     final done = visits.where((v) => v.status == 'completed').length;
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -573,8 +574,19 @@ class _FieldVisitCardState extends State<_FieldVisitCard> {
                     ),
                   ),
                 ),
-                const Spacer(),
-                StatusChip(label, color),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Wrap(
+                    alignment: WrapAlignment.end,
+                    spacing: 6,
+                    runSpacing: 4,
+                    children: [
+                      if (visit.publishState == 'changed')
+                        const StatusChip('Geändert', NahbarColors.amber),
+                      StatusChip(label, color),
+                    ],
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: 10),

@@ -351,18 +351,68 @@ class AppState extends ChangeNotifier {
     required DateTime validFrom,
   }) async {
     if (connected) {
-      return _save('schedule', () => _api.createAssignment(a, validFrom), (
-        assignment,
-      ) {
-        final week = scheduleWeek;
-        if (week != null &&
-            validFrom.isBefore(DateTime(week.year, week.month, week.day + 7))) {
-          assignments.add(assignment);
-        }
-      });
+      await _save(
+        'schedule',
+        () => _api.createAssignment(a, validFrom),
+        (_) {},
+      );
+      final week = scheduleWeek;
+      if (week != null) await loadSchedule(week);
+      return;
     }
     assignments.add(a);
     notifyListeners();
+  }
+
+  /// Publishes all draft and changed visits of the week. Returns how many
+  /// visits were published for the first time and how many were re-published.
+  Future<({int published, int republished})> publishWeek(
+    DateTime monday,
+  ) async {
+    if (!connected) {
+      var published = 0;
+      var republished = 0;
+      for (final a in assignments.where((a) => a.needsPublishing)) {
+        a.publishState == 'draft' ? published++ : republished++;
+        a.publishState = 'published';
+      }
+      notifyListeners();
+      return (published: published, republished: republished);
+    }
+    var counts = (published: 0, republished: 0);
+    await _save('schedule', () => _api.publishWeek(monday), (r) => counts = r);
+    await loadSchedule(monday);
+    return counts;
+  }
+
+  /// Hands the visit behind [slot] to [substitute]. Returns the soft-conflict
+  /// warnings; hard conflicts surface as an [ApiError].
+  Future<List<String>> substituteVisit(
+    Assignment slot,
+    Employee substitute,
+  ) async {
+    if (!connected) {
+      slot.originalEmployeeId ??= slot.employeeId;
+      slot.employeeId = substitute.id;
+      if (slot.originalEmployeeId == substitute.id) {
+        slot.originalEmployeeId = null;
+      }
+      if (slot.publishState == 'published') slot.publishState = 'changed';
+      notifyListeners();
+      return const [];
+    }
+    var warnings = <String>[];
+    await _save(
+      'schedule',
+      () => _api.substituteVisit(slot.visitId!, substitute.id),
+      (result) {
+        warnings = result.warnings;
+        _replace(visits, (v) => v.id == slot.visitId, result.visit);
+      },
+    );
+    final week = scheduleWeek;
+    if (week != null) await loadSchedule(week);
+    return warnings;
   }
 
   Future<void> addClient(Client c) async {
