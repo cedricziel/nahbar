@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import 'api_client.dart';
+import 'app_state.dart';
+import 'download.dart';
 import 'theme.dart';
 
 class NahbarMark extends StatelessWidget {
@@ -609,6 +611,38 @@ Future<bool> runApiAction(
           .showSnackBar(SnackBar(content: Text(error.message)));
     }
     return false;
+  }
+}
+
+/// Saves the CSV of a list as the screen shows it; [file] builds it on tap.
+/// A null [file] disables the button.
+class ExportButton extends StatelessWidget {
+  const ExportButton({
+    super.key,
+    required this.file,
+    this.label = 'Export',
+    this.state,
+  });
+
+  final Download Function()? file;
+  final String label;
+
+  /// Defaults to the global app state.
+  final AppState? state;
+
+  @override
+  Widget build(BuildContext context) {
+    final make = file;
+    return OutlinedButton.icon(
+      onPressed: make == null
+          ? null
+          : () => runApiAction(
+              context,
+              () => (state ?? appState).saveFile(make()),
+            ),
+      icon: const Icon(Icons.file_download_outlined, size: 16),
+      label: Text(label),
+    );
   }
 }
 
