@@ -1,6 +1,7 @@
 .PHONY: help dev api web test lint build deploy seed db retention
 
 help:
+	@echo "make dev     – API und Web-App gemeinsam starten"
 	@echo "make api     – Go-API lokal starten (Port 8080)"
 	@echo "make web     – Flutter-App im Chrome starten"
 	@echo "make test    – Go- und Flutter-Tests"
@@ -9,6 +10,9 @@ help:
 	@echo "make deploy  – aktuellen Stand auf Hive deployen"
 	@echo "make seed    – Demo-Daten in die lokale DB schreiben"
 	@echo "make retention – Standortdaten-Löschjob einmalig ausführen"
+
+dev:
+	$(MAKE) -j2 api web
 
 api:
 	cd apps/api && go run ./cmd/server
