@@ -34,7 +34,7 @@ void main() {
 
     await tester.sendKeyEvent(LogicalKeyboardKey.slash);
     await pumpUntilFound(tester, find.byType(PalettePanel));
-    await tester.enterText(find.byType(TextField).last, client.lastName);
+    await tester.enterText(find.byType(TextField).last, client.name);
     await tester.pump(const Duration(milliseconds: 300));
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await pumpUntil(
