@@ -104,8 +104,10 @@ func TestClientServiceProofCoversTheMonth(t *testing.T) {
 		t.Errorf("teamlead: status %d, want 403", got)
 	}
 	other := e.newTenant(t)
-	if got := e.raw("GET", path, other.Tokens["office"]).Code; got != 404 {
-		t.Errorf("other tenant: status %d, want 404", got)
+	for _, probe := range []string{path, "/api/v1/clients/" + fx.ClientID + "/proof.pdf"} {
+		if got := e.raw("GET", probe, other.Tokens["office"]).Code; got != 404 {
+			t.Errorf("other tenant %s: status %d, want 404", probe, got)
+		}
 	}
 }
 

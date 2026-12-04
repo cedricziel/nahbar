@@ -25,22 +25,27 @@ func (s *Server) invoiceProofPDF(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "invoice not found")
 		return
 	}
+	insured, _, err := s.clientInsured(r, c.TenantID, inv.ClientID)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not load client")
+		return
+	}
 	visits, err := s.proofVisits(r, "v.invoice_id=$2", c.TenantID, id)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not load visits")
 		return
 	}
-	proof := pdf.ServiceProof{
-		PayerName:     inv.PayerName,
-		Period:        deDate(inv.PeriodStart) + " – " + deDate(inv.PeriodEnd),
-		InvoiceNumber: inv.Number,
-		Visits:        visits,
-	}
 	name := "Leistungsnachweis"
 	if inv.Number != "" {
 		name += "_" + inv.Number
 	}
-	s.writeProof(w, r, inv.ClientID, proof, name)
+	s.writeProof(w, r, pdf.ServiceProof{
+		Insured:       insured,
+		PayerName:     inv.PayerName,
+		Period:        deDate(inv.PeriodStart) + " – " + deDate(inv.PeriodEnd),
+		InvoiceNumber: inv.Number,
+		Visits:        visits,
+	}, name)
 }
 
 // clientProofPDF renders the Leistungsnachweis of a client's completed visits
@@ -52,7 +57,8 @@ func (s *Server) clientProofPDF(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "invalid client id")
 		return
 	}
-	if c.Role == "client" && c.ClientID != id {
+	insured, payer, err := s.clientInsured(r, c.TenantID, id)
+	if err != nil || (c.Role == "client" && c.ClientID != id) {
 		fail(w, http.StatusNotFound, "client not found")
 		return
 	}
@@ -69,27 +75,16 @@ func (s *Server) clientProofPDF(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not load visits")
 		return
 	}
-	proof := pdf.ServiceProof{
-		Period: deDay(start) + " – " + deDay(end.AddDate(0, 0, -1)),
-		Visits: visits,
-	}
-	s.writeProof(w, r, id, proof, "Leistungsnachweis_"+month)
+	s.writeProof(w, r, pdf.ServiceProof{
+		Insured:   insured,
+		PayerName: payer,
+		Period:    deDay(start) + " – " + deDay(end.AddDate(0, 0, -1)),
+		Visits:    visits,
+	}, "Leistungsnachweis_"+month)
 }
 
-// writeProof fills in the letterhead and the insured client and sends the
-// PDF. The payer defaults to the one on file.
-func (s *Server) writeProof(w http.ResponseWriter, r *http.Request, clientID string, proof pdf.ServiceProof, filename string) {
-	tenantID := claimsFrom(r.Context()).TenantID
-	insured, payer, err := s.clientInsured(r, tenantID, clientID)
-	if err != nil {
-		fail(w, http.StatusNotFound, "client not found")
-		return
-	}
-	proof.Insured = insured
-	if proof.PayerName == "" {
-		proof.PayerName = payer
-	}
-	provider, err := s.letterhead(r, tenantID)
+func (s *Server) writeProof(w http.ResponseWriter, r *http.Request, proof pdf.ServiceProof, filename string) {
+	provider, err := s.letterhead(r, claimsFrom(r.Context()).TenantID)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not load provider")
 		return
