@@ -28,6 +28,11 @@ func TestRBACForbiddenWrites(t *testing.T) {
 		{"client", "GET", "/api/v1/visits", nil},
 		{"client", "GET", "/api/v1/absences", nil},
 		{"client", "POST", "/api/v1/absences", map[string]string{"type": "sick", "startDate": "2030-06-11", "endDate": "2030-06-11"}},
+		// Series and the week plan show every employee's and client's schedule.
+		{"field", "GET", "/api/v1/assignments", nil},
+		{"field", "GET", "/api/v1/schedule", nil},
+		{"client", "GET", "/api/v1/assignments", nil},
+		{"client", "GET", "/api/v1/schedule", nil},
 	} {
 		t.Run(tc.role+" "+tc.method+" "+tc.path, func(t *testing.T) {
 			e.expect(t, 403, tc.method, tc.path, fx.Tokens[tc.role], tc.body)
