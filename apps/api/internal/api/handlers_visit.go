@@ -239,13 +239,14 @@ func (s *Server) checkOut(w http.ResponseWriter, r *http.Request) {
 		employeeID, clientID, status, invoiceID string
 		priceCents                              float64
 		published                               bool
+		plannedStart                            time.Time
 	)
 	err := s.q(r).QueryRow(r.Context(), `
 		SELECT v.employee_id::text, v.client_id::text, v.status, COALESCE(v.invoice_id::text,''),
-		       v.price_cents, v.published_at IS NOT NULL
+		       v.price_cents, v.published_at IS NOT NULL, v.planned_start
 		FROM visits v
 		WHERE v.tenant_id=$1 AND v.id=$2`, c.TenantID, id).
-		Scan(&employeeID, &clientID, &status, &invoiceID, &priceCents, &published)
+		Scan(&employeeID, &clientID, &status, &invoiceID, &priceCents, &published, &plannedStart)
 	if err != nil || (c.Role == "field" && !published) {
 		fail(w, http.StatusNotFound, "visit not found")
 		return
@@ -277,11 +278,11 @@ func (s *Server) checkOut(w http.ResponseWriter, r *http.Request) {
 		       photo_urls=CASE WHEN $7::jsonb <> '[]'::jsonb THEN $7::jsonb ELSE photo_urls END,
 		       voice_note_url=CASE WHEN $8 <> '' THEN $8 ELSE voice_note_url END,
 		       price_cents=CASE WHEN price_cents=0 THEN
-		           COALESCE((SELECT price_cents FROM service_types WHERE id=visits.service_type_id),0)
+		           service_price_at(service_type_id, $11::date)
 		           ELSE price_cents END
 		WHERE tenant_id=$9 AND id=$10 AND status='in_progress'`,
 		end, req.Lat, req.Lng, req.Accuracy, req.Notes, req.SignatureData, string(photos), req.VoiceNoteURL,
-		c.TenantID, id)
+		c.TenantID, id, plannedStart.In(time.Local).Format(dayLayout))
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not check out")
 		return

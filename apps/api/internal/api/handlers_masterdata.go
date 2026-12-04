@@ -2,11 +2,13 @@ package api
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5"
 )
 
 const clientSelect = `
@@ -130,8 +132,14 @@ func (s *Server) createClient(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "invalid payload")
 		return
 	}
-	if err := validateClient(req); err != nil {
-		fail(w, http.StatusBadRequest, err.Error())
+	req.applyDefaults()
+	errs := validateClient(req)
+	if err := s.checkPayer(r, req.PayerID, "", errs); err != nil {
+		fail(w, http.StatusInternalServerError, "could not check payer")
+		return
+	}
+	if len(errs) > 0 {
+		failValidation(w, errs)
 		return
 	}
 	start := parseDateOrToday(req.StartDate)
@@ -157,16 +165,40 @@ func (s *Server) createClient(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, item)
 }
 
+// updateClient applies the sent fields on top of the stored client, so
+// clients that only know a subset of the fields cannot blank the others.
 func (s *Server) updateClient(w http.ResponseWriter, r *http.Request) {
 	c := claimsFrom(r.Context())
 	id := chi.URLParam(r, "id")
-	var req clientRequest
+	if !mustUUID(id) {
+		fail(w, http.StatusNotFound, "client not found")
+		return
+	}
+	if !s.lockRow(w, r, "clients", id, "client") {
+		return
+	}
+	current, err := scanClient(s.q(r).QueryRow(r.Context(), clientSelect+" WHERE c.tenant_id=$1 AND c.id=$2", c.TenantID, id))
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not load client")
+		return
+	}
+	before := current.request()
+	req := current.request() // separate copy: decoding writes through pointer fields
+	req.Contacts = nil       // a decoded array must not inherit fields of the stored elements
 	if err := decode(r, &req); err != nil {
 		fail(w, http.StatusBadRequest, "invalid payload")
 		return
 	}
-	if err := validateClient(req); err != nil {
-		fail(w, http.StatusBadRequest, err.Error())
+	if req.Contacts == nil {
+		req.Contacts = current.Contacts
+	}
+	errs := validateClient(req)
+	if err := s.checkPayer(r, req.PayerID, derefString(current.PayerID), errs); err != nil {
+		fail(w, http.StatusInternalServerError, "could not check payer")
+		return
+	}
+	if len(errs) > 0 {
+		failValidation(w, errs)
 		return
 	}
 	start := parseDateOrToday(req.StartDate)
@@ -183,12 +215,84 @@ func (s *Server) updateClient(w http.ResponseWriter, r *http.Request) {
 		req.BudgetCents, req.VerhinderungBudgetCents, req.Status, start, end, req.Notes, string(contacts),
 		c.TenantID, id)
 	if err != nil || tag.RowsAffected() == 0 {
-		fail(w, http.StatusNotFound, "client not found")
+		fail(w, http.StatusInternalServerError, "could not update client")
 		return
 	}
-	s.audit(r, "update", "client", id, nil, req)
+	s.audit(r, "update", "client", id, before, req)
 	item, _ := scanClient(s.q(r).QueryRow(r.Context(), clientSelect+" WHERE c.tenant_id=$1 AND c.id=$2", c.TenantID, id))
 	writeJSON(w, http.StatusOK, item)
+}
+
+// request converts a stored client back into the shape accepted by PUT.
+func (c Client) request() clientRequest {
+	req := clientRequest{
+		FirstName: c.FirstName, LastName: c.LastName, BirthDate: c.BirthDate.Format(dayLayout),
+		CareLevel: c.CareLevel, Street: c.Street, Zip: c.Zip, City: c.City, Lat: c.Lat, Lng: c.Lng,
+		Phone: c.Phone, Email: c.Email, BillingMode: c.BillingMode,
+		AssignmentSigned: c.AssignmentSigned, BudgetCents: c.BudgetCents,
+		VerhinderungBudgetCents: c.VerhinderungBudgetCents, Status: c.Status,
+		StartDate: c.StartDate.Format(dayLayout), Notes: c.Notes, Contacts: c.Contacts,
+	}
+	if c.PayerID != nil && *c.PayerID != "" {
+		payer := *c.PayerID
+		req.PayerID = &payer
+	}
+	if c.EndDate != nil {
+		end := c.EndDate.Format(dayLayout)
+		req.EndDate = &end
+	}
+	return req
+}
+
+// checkPayer verifies that a client's payer belongs to the tenant and is
+// active. A payer the client already has stays valid after deactivation. The
+// row stays locked until the client write commits, so deletePayer cannot
+// deactivate it in between.
+func (s *Server) checkPayer(r *http.Request, payerID *string, currentID string, errs fieldErrors) error {
+	if payerID == nil || *payerID == "" || *payerID == currentID {
+		return nil
+	}
+	if !mustUUID(*payerID) {
+		errs.add("payerId", "invalid")
+		return nil
+	}
+	var active bool
+	err := s.q(r).QueryRow(r.Context(), `SELECT active FROM payers WHERE tenant_id=$1 AND id=$2 FOR SHARE`,
+		claimsFrom(r.Context()).TenantID, *payerID).Scan(&active)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		errs.add("payerId", "unknown_reference")
+	case err != nil:
+		return err
+	case !active:
+		errs.add("payerId", "inactive")
+	}
+	return nil
+}
+
+// lockRow takes a row lock on a tenant's record so that concurrent partial
+// updates serialize instead of overwriting each other. It answers the request
+// and returns false when the record is missing or the lookup fails.
+func (s *Server) lockRow(w http.ResponseWriter, r *http.Request, table, id, noun string) bool {
+	var found int
+	err := s.q(r).QueryRow(r.Context(), `SELECT 1 FROM `+table+` WHERE tenant_id=$1 AND id=$2 FOR UPDATE`,
+		claimsFrom(r.Context()).TenantID, id).Scan(&found)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		fail(w, http.StatusNotFound, noun+" not found")
+	case err != nil:
+		fail(w, http.StatusInternalServerError, "could not load "+noun)
+	default:
+		return true
+	}
+	return false
+}
+
+func derefString(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }
 
 func scanClient(row interface{ Scan(...any) error }) (Client, error) {
@@ -215,26 +319,51 @@ func scanClient(row interface{ Scan(...any) error }) (Client, error) {
 	return item, nil
 }
 
-func validateClient(req clientRequest) error {
-	if strings.TrimSpace(req.FirstName) == "" || strings.TrimSpace(req.LastName) == "" {
-		return errText("first and last name are required")
+const defaultBudgetCents = 13100
+
+// applyDefaults fills what the spec defines as default (131,00 € Entlastungsbetrag).
+func (r *clientRequest) applyDefaults() {
+	if r.BudgetCents == 0 {
+		r.BudgetCents = defaultBudgetCents
 	}
-	if req.CareLevel < 0 || req.CareLevel > 5 {
-		return errText("care level must be between 0 and 5")
+}
+
+func validateClient(req clientRequest) fieldErrors {
+	errs := fieldErrors{}
+	errs.require("firstName", req.FirstName)
+	errs.require("lastName", req.LastName)
+	errs.ensure(len(req.FirstName) <= 100, "firstName", "invalid")
+	errs.ensure(len(req.LastName) <= 100, "lastName", "invalid")
+	if req.BirthDate == "" {
+		errs.add("birthDate", "required")
+	} else if born, err := parseDate(req.BirthDate); err != nil || isFutureDay(born) {
+		errs.add("birthDate", "invalid")
 	}
-	if req.BillingMode != "assignment" && req.BillingMode != "private" {
-		return errText("billing mode must be assignment or private")
+	errs.ensure(req.CareLevel >= 0 && req.CareLevel <= 5, "careLevel", "out_of_range")
+	errs.zip("zip", req.Zip)
+	errs.email("email", req.Email)
+	errs.coordinates("lat", req.Lat, "lng", req.Lng)
+	errs.ensure(req.BillingMode == "assignment" || req.BillingMode == "private", "billingMode", "invalid")
+	errs.ensure(req.Status == "active" || req.Status == "paused" || req.Status == "ended", "status", "invalid")
+	if req.BillingMode == "assignment" {
+		errs.ensure(req.AssignmentSigned, "assignmentSigned", "required")
+		errs.ensure(req.PayerID != nil && *req.PayerID != "", "payerId", "required")
 	}
-	if req.Status != "active" && req.Status != "paused" && req.Status != "ended" {
-		return errText("invalid client status")
+	errs.ensure(req.BudgetCents >= 0, "budgetCents", "out_of_range")
+	errs.ensure(req.VerhinderungBudgetCents >= 0, "verhinderungBudgetCents", "out_of_range")
+	errs.optionalDate("startDate", req.StartDate)
+	if req.EndDate != nil {
+		errs.optionalDate("endDate", *req.EndDate)
+		if start, end := parseDateOrToday(req.StartDate), parseDateOrToday(*req.EndDate); *req.EndDate != "" && end.Before(start) {
+			errs.add("endDate", "out_of_range")
+		}
 	}
-	if req.BillingMode == "assignment" && !req.AssignmentSigned {
-		return errText("assignment mode requires a signed assignment declaration")
+	for i, contact := range req.Contacts {
+		prefix := "contacts[" + itoa(i) + "]."
+		errs.require(prefix+"name", contact.Name)
+		errs.email(prefix+"email", contact.Email)
 	}
-	if req.BudgetCents <= 0 || req.VerhinderungBudgetCents < 0 {
-		return errText("invalid budget")
-	}
-	return nil
+	return errs
 }
 
 const employeeSelect = `
@@ -319,6 +448,10 @@ func (s *Server) getEmployee(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusForbidden, "not allowed for this role")
 		return
 	}
+	if !mustUUID(id) {
+		fail(w, http.StatusBadRequest, "invalid employee id")
+		return
+	}
 	item, err := scanEmployee(s.q(r).QueryRow(r.Context(), employeeSelect+" WHERE e.tenant_id=$1 AND e.id=$2", c.TenantID, id))
 	if err != nil {
 		fail(w, http.StatusNotFound, "employee not found")
@@ -334,8 +467,8 @@ func (s *Server) createEmployee(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "invalid payload")
 		return
 	}
-	if err := validateEmployee(req); err != nil {
-		fail(w, http.StatusBadRequest, err.Error())
+	if errs := validateEmployee(req); len(errs) > 0 {
+		failValidation(w, errs)
 		return
 	}
 	start := parseDateOrToday(req.StartDate)
@@ -358,16 +491,34 @@ func (s *Server) createEmployee(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, item)
 }
 
+// updateEmployee applies the sent fields on top of the stored employee.
 func (s *Server) updateEmployee(w http.ResponseWriter, r *http.Request) {
 	c := claimsFrom(r.Context())
 	id := chi.URLParam(r, "id")
-	var req employeeRequest
+	if !mustUUID(id) {
+		fail(w, http.StatusNotFound, "employee not found")
+		return
+	}
+	if !s.lockRow(w, r, "employees", id, "employee") {
+		return
+	}
+	current, err := scanEmployee(s.q(r).QueryRow(r.Context(), employeeSelect+" WHERE e.tenant_id=$1 AND e.id=$2", c.TenantID, id))
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not load employee")
+		return
+	}
+	before := current.request()
+	req := before
+	req.Qualifications = nil // a decoded array must not inherit fields of the stored elements
 	if err := decode(r, &req); err != nil {
 		fail(w, http.StatusBadRequest, "invalid payload")
 		return
 	}
-	if err := validateEmployee(req); err != nil {
-		fail(w, http.StatusBadRequest, err.Error())
+	if req.Qualifications == nil {
+		req.Qualifications = current.Qualifications
+	}
+	if errs := validateEmployee(req); len(errs) > 0 {
+		failValidation(w, errs)
 		return
 	}
 	start := parseDateOrToday(req.StartDate)
@@ -381,12 +532,23 @@ func (s *Server) updateEmployee(w http.ResponseWriter, r *http.Request) {
 		req.VacationDays, req.VacationCarryover, string(quals), req.Team, req.Location, req.HomeAddress,
 		req.HomeLat, req.HomeLng, start, req.Active, c.TenantID, id)
 	if err != nil || tag.RowsAffected() == 0 {
-		fail(w, http.StatusNotFound, "employee not found")
+		fail(w, http.StatusInternalServerError, "could not update employee")
 		return
 	}
-	s.audit(r, "update", "employee", id, nil, req)
+	s.audit(r, "update", "employee", id, before, req)
 	item, _ := scanEmployee(s.q(r).QueryRow(r.Context(), employeeSelect+" WHERE e.tenant_id=$1 AND e.id=$2", c.TenantID, id))
 	writeJSON(w, http.StatusOK, item)
+}
+
+// request converts a stored employee back into the shape accepted by PUT.
+func (e Employee) request() employeeRequest {
+	return employeeRequest{
+		FirstName: e.FirstName, LastName: e.LastName, Email: e.Email, Phone: e.Phone,
+		EmploymentType: e.EmploymentType, WeeklyHours: e.WeeklyHours, VacationDays: e.VacationDays,
+		VacationCarryover: e.VacationCarryover, Qualifications: e.Qualifications, Team: e.Team,
+		Location: e.Location, HomeAddress: e.HomeAddress, HomeLat: e.HomeLat, HomeLng: e.HomeLng,
+		StartDate: e.StartDate.Format(dayLayout), Active: e.Active,
+	}
 }
 
 func scanEmployee(row interface{ Scan(...any) error }) (Employee, error) {
@@ -413,67 +575,38 @@ func scanEmployee(row interface{ Scan(...any) error }) (Employee, error) {
 	return item, nil
 }
 
-func validateEmployee(req employeeRequest) error {
-	if strings.TrimSpace(req.FirstName) == "" || strings.TrimSpace(req.LastName) == "" {
-		return errText("first and last name are required")
-	}
+func validateEmployee(req employeeRequest) fieldErrors {
+	errs := fieldErrors{}
+	errs.require("firstName", req.FirstName)
+	errs.require("lastName", req.LastName)
+	errs.ensure(len(req.FirstName) <= 100, "firstName", "invalid")
+	errs.ensure(len(req.LastName) <= 100, "lastName", "invalid")
+	errs.email("email", req.Email)
+	minHours := 1.0
 	switch req.EmploymentType {
-	case "full_time", "part_time", "minijob", "honorary":
+	case "honorary":
+		minHours = 0
+	case "full_time", "part_time", "minijob":
 	default:
-		return errText("invalid employment type")
+		errs.add("employmentType", "invalid")
 	}
-	if req.WeeklyHours < 0 || req.WeeklyHours > 60 {
-		return errText("weekly hours must be between 0 and 60")
-	}
-	return nil
-}
-
-func (s *Server) listServiceTypes(w http.ResponseWriter, r *http.Request) {
-	c := claimsFrom(r.Context())
-	rows, err := s.q(r).Query(r.Context(), `
-		SELECT id::text, code, name, category, price_cents, unit, active
-		FROM service_types WHERE tenant_id=$1 ORDER BY category, name`, c.TenantID)
-	if err != nil {
-		fail(w, http.StatusInternalServerError, "could not load service types")
-		return
-	}
-	defer rows.Close()
-	items := make([]ServiceType, 0, 12)
-	for rows.Next() {
-		var item ServiceType
-		if err := rows.Scan(&item.ID, &item.Code, &item.Name, &item.Category, &item.PriceCents, &item.Unit, &item.Active); err != nil {
-			fail(w, http.StatusInternalServerError, "could not read service type")
-			return
+	errs.ensure(req.WeeklyHours >= minHours && req.WeeklyHours <= 60, "weeklyHours", "out_of_range")
+	errs.ensure(req.VacationDays >= 0 && req.VacationDays <= 60, "vacationDays", "out_of_range")
+	errs.ensure(req.VacationCarryover >= 0 && req.VacationCarryover <= 60, "vacationCarryover", "out_of_range")
+	errs.coordinates("homeLat", req.HomeLat, "homeLng", req.HomeLng)
+	errs.optionalDate("startDate", req.StartDate)
+	for i, q := range req.Qualifications {
+		prefix := "qualifications[" + itoa(i) + "]."
+		errs.require(prefix+"name", q.Name)
+		if q.ValidUntil != nil {
+			errs.optionalDate(prefix+"validUntil", *q.ValidUntil)
 		}
-		items = append(items, item)
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"items": items})
-}
-
-func (s *Server) listPayers(w http.ResponseWriter, r *http.Request) {
-	c := claimsFrom(r.Context())
-	rows, err := s.q(r).Query(r.Context(), `
-		SELECT id::text, name, type, ik_number, email, phone, street, zip, city
-		FROM payers WHERE tenant_id=$1 ORDER BY name`, c.TenantID)
-	if err != nil {
-		fail(w, http.StatusInternalServerError, "could not load payers")
-		return
-	}
-	defer rows.Close()
-	items := make([]Payer, 0, 12)
-	for rows.Next() {
-		var item Payer
-		if err := rows.Scan(&item.ID, &item.Name, &item.Type, &item.IKNumber, &item.Email, &item.Phone, &item.Street, &item.Zip, &item.City); err != nil {
-			fail(w, http.StatusInternalServerError, "could not read payer")
-			return
-		}
-		items = append(items, item)
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"items": items})
+	return errs
 }
 
 func parseDate(s string) (time.Time, error) {
-	return time.Parse("2006-01-02", s)
+	return time.Parse(dayLayout, s)
 }
 
 func parseDateOrToday(s string) time.Time {

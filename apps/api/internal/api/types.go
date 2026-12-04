@@ -46,16 +46,22 @@ type Payer struct {
 	Street   string `json:"street"`
 	Zip      string `json:"zip"`
 	City     string `json:"city"`
+	Active   bool   `json:"active"`
 }
 
+// ServiceType carries the price valid on the requested day plus the next
+// scheduled price change, if any.
 type ServiceType struct {
-	ID         string `json:"id"`
-	Code       string `json:"code"`
-	Name       string `json:"name"`
-	Category   string `json:"category"`
-	PriceCents int    `json:"priceCents"`
-	Unit       string `json:"unit"`
-	Active     bool   `json:"active"`
+	ID             string  `json:"id"`
+	Code           string  `json:"code"`
+	Name           string  `json:"name"`
+	Category       string  `json:"category"`
+	PriceCents     int     `json:"priceCents"`
+	ValidFrom      string  `json:"validFrom"`
+	NextPriceCents *int    `json:"nextPriceCents,omitempty"`
+	NextValidFrom  *string `json:"nextValidFrom,omitempty"`
+	Unit           string  `json:"unit"`
+	Active         bool    `json:"active"`
 }
 
 type Qualification struct {
