@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:nahbar/api_client.dart';
 import 'package:nahbar/app_state.dart';
+import 'package:nahbar/demo_data.dart';
 import 'package:nahbar/screens/schedule.dart';
 import 'package:nahbar/theme.dart';
 
@@ -281,6 +282,83 @@ void main() {
     expect(
       tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
       isNotNull,
+    );
+  });
+
+  testWidgets('a failed drop explains itself', (tester) async {
+    final state = makeState((request) {
+      switch (request.path) {
+        case '/auth/login':
+          return {'token': 'test-token'};
+        case '/me':
+          return {
+            'id': 'user',
+            'name': 'Sabine Weber',
+            'email': 'demo@matthias.de',
+            'role': 'office',
+            'tenantId': 'tenant',
+            'tenantName': 'Testbetrieb',
+            'team': '',
+          };
+        case '/schedule':
+          return {
+            'assignments': [
+              {
+                'id': 'a1',
+                'clientId': 'c1',
+                'clientName': 'Anna Müller',
+                'employeeId': 'e1',
+                'serviceName': 'Einzelbetreuung',
+                'weekday': 1,
+                'startTime': '09:00',
+                'endTime': '10:00',
+                'visitId': 'v1',
+                'publishState': 'draft',
+              },
+            ],
+          };
+        case '/visits/v1/reschedule':
+          return {'unexpected': true};
+        default:
+          return {'items': []};
+      }
+    });
+    addTearDown(state.dispose);
+    expect(
+      await tester.runAsync(
+        () => state.connect('demo@matthias.de', 'demo1234'),
+      ),
+      isTrue,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildNahbarTheme(),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => dropSlot(
+                context,
+                state,
+                state.assignments.single,
+                demoEmployees().first,
+                DateTime(2026, 12, 2),
+              ),
+              child: const Text('ablegen'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('ablegen'));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 200)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Der Termin konnte nicht verschoben werden.'),
+      findsOneWidget,
     );
   });
 

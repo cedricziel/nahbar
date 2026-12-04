@@ -869,7 +869,7 @@ class _DayCell extends StatelessWidget {
           details.data.employeeId != employee.id ||
           details.data.weekday != weekday,
       onAcceptWithDetails: (details) =>
-          _dropSlot(context, details.data, employee, date),
+          dropSlot(context, appState, details.data, employee, date),
       builder: (context, candidates, _) => Container(
         margin: const EdgeInsets.all(3),
         padding: const EdgeInsets.all(3),
@@ -1006,36 +1006,38 @@ class _Draggable extends StatelessWidget {
 
 /// Moves the visit behind [slot] to the day and employee it was dropped on and
 /// keeps its time; the time itself changes in the edit dialog.
-Future<void> _dropSlot(
+@visibleForTesting
+Future<void> dropSlot(
   BuildContext context,
+  AppState app,
   Assignment slot,
   Employee employee,
   DateTime date,
 ) async {
   final messenger = ScaffoldMessenger.of(context);
-  if (appState.connected && slot.visitId == null) {
-    messenger.showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Für diesen Einsatz gibt es in dieser Woche noch keinen Termin. '
-          'Ändere die Serie über „Bearbeiten/Verschieben“.',
-        ),
-      ),
+  void say(String message) =>
+      messenger.showSnackBar(SnackBar(content: Text(message)));
+  if (app.connected && slot.visitId == null) {
+    say(
+      'Für diesen Einsatz gibt es in dieser Woche noch keinen Termin. '
+      'Ändere die Serie über „Bearbeiten/Verschieben“.',
     );
     return;
   }
-  var warnings = <String>[];
-  final moved = await runApiAction(
-    context,
-    () async => warnings = await appState.moveAssignment(
+  try {
+    final warnings = await app.moveAssignment(
       slot,
       date: date,
       start: slot.start,
       end: slot.end,
       employeeId: employee.id,
-    ),
-  );
-  if (moved) _showWithWarnings(messenger, 'Termin verschoben.', warnings);
+    );
+    _showWithWarnings(messenger, 'Termin verschoben.', warnings);
+  } on ApiError catch (error) {
+    say(error.message);
+  } catch (_) {
+    say('Der Termin konnte nicht verschoben werden.');
+  }
 }
 
 class _Legend extends StatelessWidget {
