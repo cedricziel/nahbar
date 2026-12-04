@@ -64,6 +64,18 @@ selbst (`--no-web-resources-cdn`, `fontFallbackBaseUrl`). Wer neue externe
 Quellen einbindet, muss die CSP in `nginx.conf` erweitern.
 Prüfen: `deploy/hive/test/nginx-headers.sh`.
 
+## Installation und Updates der Web-App
+
+Die Web-App ist auf Android, iOS und am Desktop als „Nahbar“ installierbar. Ein
+Service Worker (`apps/app/web/sw.js`) lädt die App-Dateien zuerst aus dem Netz
+und greift nur ohne Netz auf die zuletzt geladene Kopie zurück. API, `/mcp`,
+`/healthz` und `/readyz` laufen nie über seinen Cache. nginx sendet für die
+App-Dateien `Cache-Control: no-cache`, weil Flutter die Dateinamen nicht pro
+Build ändert. Ein Neustart der App lädt deshalb sofort den neuen Build. Eine
+offene App fragt das ETag von `main.dart.js` beim Start, bei der Rückkehr in den
+Vordergrund und alle 15 Minuten ab und bietet „Neu laden“ an, sobald es sich
+ändert. Ein Deployment braucht dafür keinen zusätzlichen Schritt.
+
 Das veröffentlichte Web-Image wird ohne `--dart-define=DEMO=true` gebaut: Die
 Anmeldung ist leer, auch wenn der Stack mit `SEED_DEMO=true` Demo-Mandanten
 anlegt. Die Demo-Zugangsdaten stehen in der `README.md` im Wurzelverzeichnis.
