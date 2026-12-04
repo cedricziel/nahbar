@@ -54,29 +54,32 @@ class ClientHomePage extends StatelessWidget {
             alignment: Alignment.topCenter,
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 760),
-              child: ListView(
-                padding: const EdgeInsets.all(16),
-                children: [
-                  Text('Hallo ${client.firstName}', style: AppText.h1),
-                  const SizedBox(height: 4),
-                  Text(app.tenant, style: AppText.small),
-                  const SizedBox(height: 16),
-                  _Budget(client),
-                  const SizedBox(height: 16),
-                  _VisitList(
-                    title: 'Nächste Termine',
-                    empty: 'Zurzeit sind keine Termine geplant.',
-                    visits: upcoming.take(10).toList(),
-                  ),
-                  const SizedBox(height: 16),
-                  _VisitList(
-                    title: 'Vergangene Termine',
-                    empty: 'Noch keine vergangenen Termine.',
-                    visits: past.take(10).toList(),
-                  ),
-                  const SizedBox(height: 16),
-                  _Invoices(app),
-                ],
+              child: PullToRefresh(
+                onRefresh: app.refresh,
+                child: ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    Text('Hallo ${client.firstName}', style: AppText.h1),
+                    const SizedBox(height: 4),
+                    Text(app.tenant, style: AppText.small),
+                    const SizedBox(height: 16),
+                    _Budget(client),
+                    const SizedBox(height: 16),
+                    _VisitList(
+                      title: 'Nächste Termine',
+                      empty: 'Zurzeit sind keine Termine geplant.',
+                      visits: upcoming.take(10).toList(),
+                    ),
+                    const SizedBox(height: 16),
+                    _VisitList(
+                      title: 'Vergangene Termine',
+                      empty: 'Noch keine vergangenen Termine.',
+                      visits: past.take(10).toList(),
+                    ),
+                    const SizedBox(height: 16),
+                    _Invoices(app),
+                  ],
+                ),
               ),
             ),
           );

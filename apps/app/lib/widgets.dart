@@ -647,3 +647,42 @@ class WarningNotice extends StatelessWidget {
     ),
   );
 }
+
+/// Reloads through [onRefresh] when a vertical scroll view in [child] is
+/// pulled down past its top. Scroll views inside scroll even when their
+/// content fits, so short pages can be pulled too.
+class PullToRefresh extends StatelessWidget {
+  const PullToRefresh({
+    super.key,
+    required this.onRefresh,
+    required this.child,
+    this.enabled = true,
+  });
+
+  final Future<void> Function() onRefresh;
+  final Widget child;
+
+  /// Kept in the tree when false, so toggling it keeps [child]'s state.
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final inherited = ScrollConfiguration.of(context);
+    return RefreshIndicator(
+      color: NahbarColors.teal,
+      notificationPredicate: (notification) =>
+          enabled && notification.metrics.axis == Axis.vertical,
+      onRefresh: () => runApiAction(context, onRefresh),
+      child: enabled
+          ? ScrollConfiguration(
+              behavior: inherited.copyWith(
+                physics: AlwaysScrollableScrollPhysics(
+                  parent: inherited.getScrollPhysics(context),
+                ),
+              ),
+              child: child,
+            )
+          : child,
+    );
+  }
+}
