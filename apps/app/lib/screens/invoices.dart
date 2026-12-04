@@ -51,9 +51,18 @@ class _InvoicesPageState extends State<InvoicesPage> {
 
   AppState get _state => widget.state ?? appState;
 
+  bool get _scopable =>
+      _state.connected && _state.currentUser?.role != 'client';
+
   @override
   void initState() {
     super.initState();
+    // Client logins only ever see their own invoices; a team or location
+    // carried in the URL would not apply, so it is dropped.
+    if (!_scopable) {
+      _team = '';
+      _location = '';
+    }
     _loadScope();
   }
 
@@ -185,10 +194,7 @@ class _InvoicesPageState extends State<InvoicesPage> {
               ),
             ],
           ),
-          if (_state.connected && _state.currentUser?.role != 'client') ...[
-            const SizedBox(height: 14),
-            _scopeFilters(),
-          ],
+          if (_scopable) ...[const SizedBox(height: 14), _scopeFilters()],
           if (_scoping) ...[
             const SizedBox(height: 10),
             const LinearProgressIndicator(minHeight: 2),

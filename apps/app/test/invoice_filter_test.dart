@@ -33,7 +33,10 @@ Map<String, dynamic> _employee(String id, String team, String location) => {
 final _a = _invoice('1', 'Karl Kunde', 10000);
 final _b = _invoice('2', 'Berta Beispiel', 30000);
 
-Map<String, dynamic> _respond(RequestOptions request) {
+Map<String, dynamic> _respond(RequestOptions request) =>
+    _respondAs('office', request);
+
+Map<String, dynamic> _respondAs(String role, RequestOptions request) {
   final q = request.queryParameters;
   return switch (request.uri.path.replaceFirst('/api/v1', '')) {
     '/auth/login' => {'token': 'token'},
@@ -41,7 +44,7 @@ Map<String, dynamic> _respond(RequestOptions request) {
       'id': 'user',
       'name': 'Sabine Weber',
       'email': 'demo@matthias.de',
-      'role': 'office',
+      'role': role,
       'tenantId': 'tenant',
       'tenantName': 'Testbetrieb',
       'team': '',
@@ -133,6 +136,18 @@ void main() {
     expect(find.text('Karl Kunde'), findsNothing);
     expect(find.text('Berta Beispiel'), findsWidgets);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a client login ignores a team carried in the URL', (
+    tester,
+  ) async {
+    final api = FakeApi((r) => _respondAs('client', r));
+    final state = api.state();
+    await tester.runAsync(() => state.connect('kunde@matthias.de', 'demo1234'));
+    await pump(tester, state, team: 'Team B');
+    expect(find.byKey(const Key('team-filter')), findsNothing);
+    expect(api.calls, isNot(contains('GET /api/v1/invoices?team=Team B')));
+    expect(find.text('2 Belege · Abrechnung je Kostenträger'), findsOneWidget);
   });
 
   testWidgets('demo mode has no team filter for invoices', (tester) async {
