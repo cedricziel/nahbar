@@ -161,6 +161,7 @@ func (s *Server) Handler() http.Handler {
 
 			r.With(s.requireRoles("office", "pdl", "client")).Get("/invoices", s.listInvoices)
 			r.With(s.requireRoles("office", "pdl")).Post("/invoices/generate", s.generateInvoice)
+			r.With(s.requireRoles("office", "pdl")).Get("/invoices/billable", s.billablePreview)
 			r.With(s.requireRoles("office", "pdl", "client")).Get("/invoices/{id}", s.getInvoice)
 			r.With(s.requireRoles("office", "pdl", "client")).Get("/invoices/{id}/pdf", s.invoicePDF)
 			r.With(s.requireRoles("office", "pdl")).Post("/invoices/{id}/issue", s.issueInvoice)
