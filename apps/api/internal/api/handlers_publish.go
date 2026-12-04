@@ -107,11 +107,11 @@ func (s *Server) substituteVisit(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var active bool
-	var subQuals, currentQuals string
+	var subTeam, subQuals, currentQuals string
 	err = s.q(r).QueryRow(r.Context(), `
-		SELECT e.active, e.qualifications::text, (SELECT qualifications::text FROM employees WHERE tenant_id=$1 AND id=$3)
+		SELECT e.active, e.team, e.qualifications::text, (SELECT qualifications::text FROM employees WHERE tenant_id=$1 AND id=$3)
 		FROM employees e WHERE e.tenant_id=$1 AND e.id=$2`, c.TenantID, req.EmployeeID, currentID).
-		Scan(&active, &subQuals, &currentQuals)
+		Scan(&active, &subTeam, &subQuals, &currentQuals)
 	if err != nil {
 		fail(w, http.StatusNotFound, "employee not found")
 		return
@@ -121,7 +121,9 @@ func (s *Server) substituteVisit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	conflicts, warnings, err := s.substituteConflicts(r, req.EmployeeID, id, start, end, day, currentQuals, subQuals)
+	// Absence details of another team stay hidden from team leads, as in the absence endpoints.
+	detailed := c.Role != "teamlead" || subTeam == c.Team
+	conflicts, warnings, err := s.substituteConflicts(r, req.EmployeeID, id, start, end, day, currentQuals, subQuals, detailed)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not check conflicts")
 		return
@@ -153,7 +155,7 @@ func (s *Server) substituteVisit(w http.ResponseWriter, r *http.Request) {
 
 // substituteConflicts checks overlap and approved absence (hard) as well as
 // pending absence requests and missing qualifications (soft).
-func (s *Server) substituteConflicts(r *http.Request, employeeID, visitID string, start, end, day time.Time, currentQuals, subQuals string) (conflicts, warnings []string, err error) {
+func (s *Server) substituteConflicts(r *http.Request, employeeID, visitID string, start, end, day time.Time, currentQuals, subQuals string, detailed bool) (conflicts, warnings []string, err error) {
 	conflicts, warnings = []string{}, []string{}
 	c := claimsFrom(r.Context())
 
@@ -182,9 +184,12 @@ func (s *Server) substituteConflicts(r *http.Request, employeeID, visitID string
 		if err = rows.Scan(&typ, &status); err != nil {
 			return nil, nil, err
 		}
-		if status == "approved" {
+		switch {
+		case !detailed:
+			conflicts = append(conflicts, "Vertretung ist an diesem Tag nicht verfügbar")
+		case status == "approved":
 			conflicts = append(conflicts, fmt.Sprintf("Vertretung ist am %s abwesend (%s)", day.Format("02.01.2006"), labels[typ]))
-		} else {
+		default:
 			warnings = append(warnings, fmt.Sprintf("Für die Vertretung liegt am %s ein offener Antrag vor (%s)", day.Format("02.01.2006"), labels[typ]))
 		}
 	}

@@ -224,6 +224,39 @@ func TestPublishAndSubstituteIntegration(t *testing.T) {
 		}
 	})
 
+	t.Run("team leads do not see absence details of other teams", func(t *testing.T) {
+		teamlead := api.login("team@matthias.de")
+		leadTeam := api.do("GET", "/api/v1/me", teamlead, "", 200)["team"].(string)
+		var own, foreignAbsent string
+		for _, e := range employees {
+			m := e.(map[string]any)
+			id := m["id"].(string)
+			switch {
+			case m["team"] == leadTeam && own == "" && !hasAbsence[id] && id != fieldEmp:
+				own = id
+			case m["team"] != leadTeam && absentToday[id] && foreignAbsent == "":
+				foreignAbsent = id
+			}
+		}
+		if own == "" || foreignAbsent == "" {
+			t.Skip("seed has no own-team employee or absent foreign employee")
+		}
+		ownAssignment := createAssignment(own, "23:20", "23:40")
+		_ = ownAssignment
+		var ownVisit string
+		for _, v := range api.visitsOf(office, "date="+todayStr+"&limit=2000") {
+			if v["employeeId"] == own && pubStartsAt(v, "23:20") {
+				ownVisit = v["id"].(string)
+			}
+		}
+		out := api.do("POST", "/api/v1/visits/"+ownVisit+"/substitute", teamlead, `{"employeeId":"`+foreignAbsent+`"}`, 409)
+		for _, word := range []string{"Krankheit", "Urlaub", "Abwesenheit", "abwesend"} {
+			if strings.Contains(out["error"].(string), word) {
+				t.Fatalf("absence detail leaked to team lead: %v", out)
+			}
+		}
+	})
+
 	t.Run("substitution reassigns and keeps history", func(t *testing.T) {
 		out := substitute(office, free[1], 200)
 		got := out["visit"].(map[string]any)
