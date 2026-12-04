@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 
 import '../api_mapping.dart';
 import '../app_state.dart';
+import '../csv_export.dart';
+import '../download.dart';
 import '../models.dart';
 import 'client_dialog.dart';
 import 'client_documents.dart';
@@ -43,6 +45,9 @@ class _ClientsPageState extends State<ClientsPage> {
             subtitle:
                 '${clients.length} von ${appState.clients.length} Kunden · Stammdaten und Budgets',
             actions: [
+              ExportButton(
+                file: clients.isEmpty ? null : () => _clientsCsv(clients),
+              ),
               FilledButton.icon(
                 onPressed: appState.canManageOffice
                     ? () => showClientDialog(context)
@@ -175,6 +180,38 @@ class _ClientsPageState extends State<ClientsPage> {
     );
   }
 }
+
+Download _clientsCsv(List<Client> clients) => csvDownload('kunden', [
+  CsvTable(
+    [
+      'Name',
+      'Ort',
+      'Geburtsdatum',
+      'Alter',
+      'Pflegegrad',
+      'Kostenträger',
+      'Abrechnung',
+      'Budget (€)',
+      'Verbraucht (€)',
+      'Status',
+    ],
+    [
+      for (final c in clients)
+        [
+          c.name,
+          c.city,
+          c.birthDate,
+          c.age,
+          c.careLevel,
+          c.payer,
+          c.billingMode,
+          CsvNumber.cents(c.budgetCents),
+          CsvNumber.cents(c.usedCents),
+          c.statusLabel,
+        ],
+    ],
+  ),
+]);
 
 class _FilterChip extends StatelessWidget {
   const _FilterChip({required this.label, required this.active});
@@ -374,11 +411,7 @@ class _ClientRow extends StatelessWidget {
             ),
             Cell(
               StatusChip(
-                client.status == 'active'
-                    ? 'Aktiv'
-                    : client.status == 'paused'
-                    ? 'Pausiert'
-                    : 'Beendet',
+                client.statusLabel,
                 client.status == 'active'
                     ? NahbarColors.green
                     : client.status == 'paused'
