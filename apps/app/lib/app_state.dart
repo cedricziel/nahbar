@@ -57,6 +57,7 @@ class AppState extends ChangeNotifier {
       final client = user.role == 'client';
       final monday = currentMonday();
       final dunningAccess = const {'office', 'pdl'}.contains(user.role);
+      final invoiceAccess = client || dunningAccess;
       await Future.wait([
         if (dunningAccess)
           _api.dunning().then(
@@ -77,7 +78,7 @@ class AppState extends ChangeNotifier {
         load(serviceTypes, _api.serviceTypes),
         load(payers, field || client ? null : _api.payers),
         load(absences, client ? null : _api.absences),
-        load(invoices, field ? null : _api.invoices),
+        load(invoices, invoiceAccess ? _api.invoices : null),
         load(visits, client ? null : _api.visits),
         load(trips, client ? null : _api.trips),
         load(statements, client ? null : _api.statements),

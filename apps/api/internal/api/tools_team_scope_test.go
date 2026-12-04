@@ -224,6 +224,14 @@ func TestToolsEnforceTeamScopeForTeamLeads(t *testing.T) {
 		if office["activeEmployees"].(float64) != 2 || office["pendingAbsences"].(float64) != 2 {
 			t.Fatalf("office dashboard: %v", office)
 		}
+		for _, key := range []string{"openInvoices", "openInvoiceCents"} {
+			if _, leaked := lead[key]; leaked {
+				t.Fatalf("team lead dashboard exposes %s: %v", key, lead)
+			}
+			if _, ok := office[key]; !ok {
+				t.Fatalf("office dashboard lacks %s: %v", key, office)
+			}
+		}
 		// Business-wide numbers stay visible, as on GET /dashboard.
 		if lead["activeClients"] != office["activeClients"] {
 			t.Fatalf("clients differ: %v vs %v", lead["activeClients"], office["activeClients"])

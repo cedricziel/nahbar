@@ -139,10 +139,10 @@ func (s *Server) Handler() http.Handler {
 			r.With(s.requireRoles("office", "pdl", "teamlead")).Post("/absences/{id}/approve", s.approveAbsence)
 			r.With(s.requireRoles("office", "pdl", "teamlead")).Post("/absences/{id}/reject", s.rejectAbsence)
 
-			r.Get("/invoices", s.listInvoices)
+			r.With(s.requireRoles("office", "pdl", "client")).Get("/invoices", s.listInvoices)
 			r.With(s.requireRoles("office", "pdl")).Post("/invoices/generate", s.generateInvoice)
-			r.Get("/invoices/{id}", s.getInvoice)
-			r.Get("/invoices/{id}/pdf", s.invoicePDF)
+			r.With(s.requireRoles("office", "pdl", "client")).Get("/invoices/{id}", s.getInvoice)
+			r.With(s.requireRoles("office", "pdl", "client")).Get("/invoices/{id}/pdf", s.invoicePDF)
 			r.With(s.requireRoles("office", "pdl")).Post("/invoices/{id}/issue", s.issueInvoice)
 			r.With(s.requireRoles("office", "pdl")).Post("/invoices/{id}/pay", s.payInvoice)
 			r.With(s.requireRoles("office", "pdl")).Post("/invoices/{id}/cancel", s.cancelInvoice)
@@ -243,6 +243,9 @@ func (s *Server) requireRoles(roles ...string) func(http.Handler) http.Handler {
 		})
 	}
 }
+
+// isBillingRole reports whether the role may see business-wide billing figures.
+func isBillingRole(role string) bool { return role == "office" || role == "pdl" }
 
 func (s *Server) q(r *http.Request) Querier {
 	if tx, ok := r.Context().Value(txKey).(pgx.Tx); ok {

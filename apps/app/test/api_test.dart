@@ -118,6 +118,23 @@ void main() {
     },
   );
 
+  test('team leads load without fetching invoices they may not read', () async {
+    final requested = <String>[];
+    final state = makeState((request) {
+      requested.add(request.path);
+      if (request.path == '/auth/login') return {'token': 'test-token'};
+      if (request.path == '/me') return user('teamlead');
+      if (request.path == '/invoices')
+        throw StateError('invoices are forbidden');
+      return {'items': []};
+    });
+    addTearDown(state.dispose);
+
+    expect(await state.connect('team@matthias.de', 'demo1234'), isTrue);
+    expect(requested, isNot(contains('/invoices')));
+    expect(state.invoices, isEmpty);
+  });
+
   test('live absence approval updates the list from the server', () async {
     final state = stateWithAbsence((request) {
       expect(request.method, 'POST');

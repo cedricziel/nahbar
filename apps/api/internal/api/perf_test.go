@@ -73,9 +73,13 @@ func (e *itEnv) measure(t *testing.T, path, token string) time.Duration {
 	return durations[len(durations)/2]
 }
 
-func (e *itEnv) assertWithinBudget(t *testing.T, label, token string) {
+// assertWithinBudget skips the invoice endpoints unless the role may read invoices.
+func (e *itEnv) assertWithinBudget(t *testing.T, label, token string, billing bool) {
 	t.Helper()
 	for _, c := range perfCases(time.Now()) {
+		if !billing && strings.HasPrefix(c.path, "/api/v1/invoices") {
+			continue
+		}
 		got := e.measure(t, c.path, token)
 		t.Logf("PERF %-12s %-20s %6.1f ms", label, c.name, float64(got.Microseconds())/1000)
 		if got >= perfBudget {
@@ -89,12 +93,15 @@ func TestEndpointLatencyOnSeedData(t *testing.T) {
 	if _, err := seed.Run(context.Background(), e.owner); err != nil {
 		t.Fatal(err)
 	}
-	for _, login := range []struct{ label, email string }{
-		{"seed-office", "demo@matthias.de"},
-		{"seed-teamlead", "team@matthias.de"},
+	for _, login := range []struct {
+		label, email string
+		billing      bool
+	}{
+		{"seed-office", "demo@matthias.de", true},
+		{"seed-teamlead", "team@matthias.de", false},
 	} {
 		out := e.expect(t, 200, "POST", "/api/v1/auth/login", "", map[string]string{"email": login.email, "password": "demo1234"})
-		e.assertWithinBudget(t, login.label, out["token"].(string))
+		e.assertWithinBudget(t, login.label, out["token"].(string), login.billing)
 	}
 }
 
@@ -108,8 +115,8 @@ func TestEndpointLatencyAtScale(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
 	e.bulkLoad(t, fx)
-	e.assertWithinBudget(t, "scale-office", fx.Tokens["office"])
-	e.assertWithinBudget(t, "scale-teamlead", fx.Tokens["teamlead"])
+	e.assertWithinBudget(t, "scale-office", fx.Tokens["office"], true)
+	e.assertWithinBudget(t, "scale-teamlead", fx.Tokens["teamlead"], false)
 }
 
 // bulkLoad adds 60 employees in five teams, 400 clients, 1500 weekly

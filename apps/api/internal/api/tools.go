@@ -275,12 +275,16 @@ func runDashboardSummary(tc *ToolContext, _ map[string]any) (any, error) {
 		FROM visits v JOIN employees e ON e.id=v.employee_id
 		WHERE v.tenant_id=$1 AND v.status='completed'
 		AND date_trunc('month',v.planned_start)=date_trunc('month',CURRENT_DATE) AND `+scope, params...).Scan(&actual)
-	return map[string]any{
+	summary := map[string]any{
 		"activeClients": clients, "activeEmployees": employees,
-		"actualHours": round1(actual), "openInvoices": openInvoices,
-		"openInvoiceCents": openCents, "pendingAbsences": pending,
+		"actualHours": round1(actual), "pendingAbsences": pending,
 		"budgetWarnings": warnings,
-	}, nil
+	}
+	if isBillingRole(tc.Claims.Role) {
+		summary["openInvoices"] = openInvoices
+		summary["openInvoiceCents"] = openCents
+	}
+	return summary, nil
 }
 
 func runListClients(tc *ToolContext, args map[string]any) (any, error) {
