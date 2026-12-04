@@ -75,7 +75,7 @@ Das System SHALL jedes Ereignis einer abgeschlossenen Transaktion an jedes aktiv
 
 ### Requirement: Wiederholung und Zustellprotokoll
 
-Das System SHALL eine Zustellung nur bei einer 2xx-Antwort als erfolgreich werten und sie sonst bis zu acht Mal mit wachsendem Abstand über etwa zwei Tage wiederholen. Danach MUST die Zustellung als fehlgeschlagen gelten. `office` MUST das Zustellprotokoll je Abonnement mit Status, Versuchen, letztem HTTP-Status und Zeitpunkt sehen und eine Zustellung erneut auslösen können. Nach 50 aufeinanderfolgenden fehlgeschlagenen Zustellungen MUST das System das Abonnement pausieren. Das Protokoll MUST keine Nutzlast speichern und MUST nach 30 Tagen gelöscht werden.
+Das System SHALL eine Zustellung nur bei einer 2xx-Antwort als erfolgreich werten und sie sonst mit wachsendem Abstand über etwa zwei Tage wiederholen, insgesamt höchstens acht Versuche einschließlich des ersten. Danach MUST die Zustellung als fehlgeschlagen gelten. `office` MUST das Zustellprotokoll je Abonnement mit Status, Versuchen, letztem HTTP-Status und Zeitpunkt sehen und eine Zustellung erneut auslösen können. Nach 50 aufeinanderfolgenden fehlgeschlagenen Zustellungen MUST das System das Abonnement pausieren. Beim Pausieren, automatisch wie von Hand, MUST das System die noch wartenden Zustellungen des Abonnements als fehlgeschlagen markieren, damit `office` sie nach dem Fortsetzen von Hand erneut auslösen kann. Das Protokoll MUST keine Nutzlast speichern und MUST nach 30 Tagen gelöscht werden.
 
 #### Scenario: Empfänger vorübergehend nicht erreichbar
 
