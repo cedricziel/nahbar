@@ -294,13 +294,17 @@ class AppState extends ChangeNotifier {
   /// Utilization per employee: from the API when connected, from the local
   /// employees in demo mode.
   Future<UtilizationReport> utilizationReport(UtilizationQuery query) async =>
-      connected ? _api.utilization(query) : demoUtilization(employees, query);
+      _staffApi ? _api.utilization(query) : demoUtilization(employees, query);
+
+  /// Tenant-wide figures come from the API only for staff; a client login
+  /// works with the lists it may read and a demo session with local data.
+  bool get _staffApi => connected && currentUser?.role != 'client';
 
   /// Dashboard figures: from the API when connected, derived from the local
   /// lists in demo mode, where only the team and location filters apply to
   /// employees, hours and utilization.
   Future<DashboardSummary> dashboardSummary(DashboardQuery query) async {
-    if (connected) return _api.dashboard(query);
+    if (_staffApi) return _api.dashboard(query);
     final report = demoUtilization(employees, query.utilization);
     return DashboardSummary(
       activeClients: clients.where((c) => c.status == 'active').length,
@@ -320,7 +324,7 @@ class AppState extends ChangeNotifier {
   /// Issued invoices, narrowed to the dashboard's team and location when
   /// connected. Only billing roles may read invoices; others get none.
   Future<List<Invoice>> openInvoiceList(DashboardQuery query) async {
-    if (!connected) return invoices.where((i) => i.status == 'issued').toList();
+    if (!_staffApi) return invoices.where((i) => i.status == 'issued').toList();
     return canManageOffice ? _api.openInvoices(query) : const [];
   }
 

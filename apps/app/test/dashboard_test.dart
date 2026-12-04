@@ -129,6 +129,23 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a client login never asks for tenant-wide dashboard figures', (
+    tester,
+  ) async {
+    final env = (await tester.runAsync(() => _connect(role: 'client')))!;
+    env.requests.clear();
+    await _pump(tester, env.state, 1280);
+
+    expect(
+      env.requests.where(
+        (r) =>
+            const {'/dashboard', '/utilization', '/invoices'}.contains(r.path),
+      ),
+      isEmpty,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   for (final width in [320.0, 1280.0]) {
     group('at ${width.toInt()} px', () {
       testWidgets('shows the figures of the API', (tester) async {
