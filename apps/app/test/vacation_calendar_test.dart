@@ -210,4 +210,47 @@ void main() {
       });
     });
   }
+
+  testWidgets('a day with every absence kind fits a 320 px cell', (
+    tester,
+  ) async {
+    appState.absences.addAll([
+      _absence(
+        'a5',
+        anna,
+        'sick',
+        'approved',
+        DateTime(2027, 3, 24),
+        DateTime(2027, 3, 24),
+      ),
+      _absence(
+        'a6',
+        guenther,
+        'other',
+        'approved',
+        DateTime(2027, 3, 24),
+        DateTime(2027, 3, 24),
+      ),
+    ]);
+    await pump(tester, const Size(320, 900));
+
+    for (final kind in ['vacation', 'pending', 'sick', 'other']) {
+      expect(_mark(kind, 24), findsOneWidget);
+    }
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'the month survives a switch between the wide and narrow layout',
+    (tester) async {
+      await pump(tester, const Size(1280, 900));
+      await tapKey(tester, 'cal-next');
+      expect(find.text(monthDe(DateTime(2027, 4))), findsOneWidget);
+
+      tester.view.physicalSize = const Size(800, 900);
+      await tester.pumpAndSettle();
+
+      expect(find.text(monthDe(DateTime(2027, 4))), findsOneWidget);
+    },
+  );
 }

@@ -5,11 +5,20 @@ import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
-class VacationPage extends StatelessWidget {
+class VacationPage extends StatefulWidget {
   /// [month] is the month the absence calendar opens at (default: the current one).
   const VacationPage({super.key, this.month});
 
   final DateTime? month;
+
+  @override
+  State<VacationPage> createState() => _VacationPageState();
+}
+
+class _VacationPageState extends State<VacationPage> {
+  /// Keeps the calendar's month, selection and filter when the layout switches
+  /// between the stacked and the side-by-side arrangement.
+  final _calendarKey = GlobalKey();
 
   @override
   Widget build(BuildContext context) {
@@ -117,7 +126,10 @@ class VacationPage extends StatelessWidget {
                   ],
                 ),
               );
-              final calendar = _CalendarCard(initialMonth: month);
+              final calendar = _CalendarCard(
+                key: _calendarKey,
+                initialMonth: widget.month,
+              );
               if (!wide)
                 return Column(
                   children: [requests, const SizedBox(height: 16), calendar],
@@ -292,7 +304,7 @@ class _CancelButton extends StatelessWidget {
 DateTime _firstOfMonth(DateTime d) => DateTime(d.year, d.month);
 
 class _CalendarCard extends StatefulWidget {
-  const _CalendarCard({this.initialMonth});
+  const _CalendarCard({super.key, this.initialMonth});
   final DateTime? initialMonth;
 
   @override
@@ -563,15 +575,20 @@ class _AbsenceMark extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = _kindColor(kind);
     final pending = kind == 'pending';
-    return Container(
-      key: ValueKey('cal-mark-$kind'),
-      width: 7,
-      height: 5,
-      margin: const EdgeInsets.symmetric(horizontal: 1),
-      decoration: BoxDecoration(
-        color: pending ? Colors.transparent : color,
-        borderRadius: BorderRadius.circular(2),
-        border: pending ? Border.all(color: color, width: 1.2) : null,
+    // Up to 7 px wide, shrinking so four markers fit the narrowest cell.
+    return Flexible(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 7),
+        child: Container(
+          key: ValueKey('cal-mark-$kind'),
+          height: 5,
+          margin: const EdgeInsets.symmetric(horizontal: 1),
+          decoration: BoxDecoration(
+            color: pending ? Colors.transparent : color,
+            borderRadius: BorderRadius.circular(2),
+            border: pending ? Border.all(color: color, width: 1.2) : null,
+          ),
+        ),
       ),
     );
   }
