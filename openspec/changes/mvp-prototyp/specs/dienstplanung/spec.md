@@ -36,7 +36,7 @@ Das System SHALL eine Wochenansicht mit Mitarbeitern als Zeilen und Kalendertage
 
 ### Requirement: Konfliktprüfung
 
-Das System SHALL vor dem Speichern eines Einsatzes auf Überschneidungen, Abwesenheiten, fehlende Qualifikationen, inaktive Kunden und überschrittene Wochenstunden prüfen. Harte Konflikte MUST das Speichern blockieren; weiche Konflikte MUST als Warnung erscheinen.
+Das System SHALL vor dem Speichern eines Einsatzes auf Überschneidungen, Abwesenheiten, inaktive Kunden, Einsätze außerhalb des Kundenzeitraums und überschrittene Wochenstunden prüfen; bei einer Vertretung zusätzlich auf fehlende Qualifikationen. Harte Konflikte MUST das Speichern blockieren; weiche Konflikte MUST als deutschsprachige Warnung zusammen mit dem gespeicherten Ergebnis zurückgegeben werden.
 
 #### Scenario: Doppelbelegung
 
@@ -50,8 +50,23 @@ Das System SHALL vor dem Speichern eines Einsatzes auf Überschneidungen, Abwese
 
 #### Scenario: Wochenstunden überschritten
 
-- **WHEN** ein Einsatz die vertraglichen Wochenstunden um mehr als 10 % überschreitet
-- **THEN** speichert das System nur nach Bestätigung einer weichen Warnung
+- **WHEN** die geplanten Stunden eines Mitarbeiters in der ISO-Kalenderwoche seine vertraglichen Wochenstunden überschreiten
+- **THEN** speichert das System den Einsatz und gibt eine weiche Warnung mit geplanten und vertraglichen Stunden zurück
+
+#### Scenario: Wochenstunden deutlich überschritten
+
+- **WHEN** die geplanten Stunden mehr als 120 % der vertraglichen Wochenstunden betragen
+- **THEN** speichert das System den Einsatz weiterhin und gibt eine Warnung mit eigener, deutlicherer Formulierung und dem Prozentwert zurück
+
+#### Scenario: Inaktiver Kunde
+
+- **WHEN** ein Einsatz für einen pausierten oder beendeten Kunden angelegt oder geändert wird
+- **THEN** blockiert das System das Speichern mit dem Hinweis, dass der Kunde nicht aktiv ist
+
+#### Scenario: Einsatz außerhalb des Kundenzeitraums
+
+- **WHEN** ein Einsatz vor dem Startdatum oder, bei gesetztem Enddatum des Kunden, nach dessen Ende liegt oder offen endet
+- **THEN** blockiert das System das Speichern und nennt das Start- bzw. Enddatum des Kunden
 
 ### Requirement: Vertretung
 
@@ -69,7 +84,7 @@ Das System SHALL bei Ausfall eines Mitarbeiters die betroffenen Einsätze anzeig
 
 #### Scenario: Vertretung mit weichem Konflikt
 
-- **WHEN** der Vertretung eine Qualifikation des ursprünglichen Mitarbeiters fehlt oder ein Abwesenheitsantrag noch offen ist
+- **WHEN** der Vertretung eine Qualifikation des ursprünglichen Mitarbeiters fehlt, ein Abwesenheitsantrag noch offen ist oder ihre Wochenstunden durch den Einsatz überschritten werden
 - **THEN** weist das System den Einsatz zu und gibt eine Warnung zurück
 
 ### Requirement: Veröffentlichung
