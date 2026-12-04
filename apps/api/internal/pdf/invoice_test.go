@@ -71,3 +71,32 @@ func TestInvoicePDFDraftKeepsTitleAndLongDescriptionsIntact(t *testing.T) {
 		t.Errorf("description must be cut at 46 characters, not bytes:\n%s", text)
 	}
 }
+
+func TestInvoicePDFNamesTheInsuredPersonForPayers(t *testing.T) {
+	p, r, inv := invoiceFixture()
+	inv.Insured = &Insured{Name: "Maria Fischer", BirthDate: "17.05.1938", InsuranceNumber: "M123456789", CareLevel: 3}
+	out, err := InvoicePDF(p, r, inv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := pdftest.Text(out)
+	for _, want := range []string{
+		"Versicherte Person", "Maria Fischer", "17.05.1938", "M123456789", "Pflegegrad 3",
+		"Abrechnung nach § 45b SGB XI aufgrund Abtretungserklärung",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("PDF text is missing %q\n%s", want, text)
+		}
+	}
+}
+
+func TestInvoicePDFWithoutInsuredOmitsTheBlock(t *testing.T) {
+	p, r, inv := invoiceFixture()
+	out, err := InvoicePDF(p, r, inv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text := pdftest.Text(out); strings.Contains(text, "Versicherte Person") || strings.Contains(text, "§ 45b") {
+		t.Errorf("private invoice shows the insured block:\n%s", text)
+	}
+}

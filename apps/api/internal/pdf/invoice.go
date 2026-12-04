@@ -32,6 +32,14 @@ type Recipient struct {
 	City   string
 }
 
+// Insured is the client a payer is billed for under § 45b SGB XI.
+type Insured struct {
+	Name            string
+	BirthDate       string
+	InsuranceNumber string
+	CareLevel       int
+}
+
 type Line struct {
 	Description    string
 	Hours          float64
@@ -49,6 +57,7 @@ type Invoice struct {
 	Lines       []Line
 	TotalCents  int
 	Note        string
+	Insured     *Insured // nil on private invoices
 }
 
 func InvoicePDF(p Provider, r Recipient, inv Invoice) ([]byte, error) {
@@ -78,6 +87,18 @@ func InvoicePDF(p Provider, r Recipient, inv Invoice) ([]byte, error) {
 	text(width, 5, r.Street, "L", 1)
 	text(width, 5, strings.TrimSpace(r.Zip+" "+r.City), "L", 1)
 	doc.Ln(9)
+
+	if in := inv.Insured; in != nil {
+		set("B", 10)
+		text(width, 6, "Versicherte Person", "L", 1)
+		set("", 10)
+		text(width, 5, in.Name+", geb. "+in.BirthDate, "L", 1)
+		text(width, 5, "Versichertennummer: "+in.InsuranceNumber, "L", 1)
+		text(width, 5, fmt.Sprintf("Pflegegrad %d", in.CareLevel), "L", 1)
+		set("", 9)
+		text(width, 5, "Abrechnung nach § 45b SGB XI aufgrund Abtretungserklärung", "L", 1)
+		doc.Ln(6)
+	}
 
 	set("B", 15)
 	title := "Rechnung"

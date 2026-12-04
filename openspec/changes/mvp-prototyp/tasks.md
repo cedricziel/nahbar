@@ -68,6 +68,7 @@
 - [x] 5.13 Korrekturdialog für Fahrten (Kilometer, Grund, Historie) für Büro und Teamleitung bauen; Widget-Tests prüfen Pflichtgrund, gesperrte Abrechnung und 320 px
 - [x] 5.14 Einstellungsansicht für den Kilometersatz mit Gültigkeitsdatum bauen und in der Fahrtkostenansicht anzeigen; Widget-Tests prüfen Validierung, Speichern und 320 px
 - [x] 5.15 Team- und Standortfilter des Dashboards in der Rechnungsliste anwenden und vom Dashboard übernehmen; Widget-Tests für Filter, Kennzahlen und 320 px bestehen
+- [x] 5.16 Versichertennummer im Kundenstamm (Migration, API, Kundendialog, Kundenakte) erfassen und auf Rechnungen an Kostenträger die versicherte Person drucken; Ausstellen ohne Versichertennummer scheitert mit `422`; Go-Integrations-, PDF- und Widget-Tests bestehen
 - [x] 5.10 Phase 3 auf Hive deployen und URL melden; Rechnung als PDF und genehmigte Fahrtkostenabrechnung funktionieren
 
 ## 6. Phase 4 – Feld-App und Offline

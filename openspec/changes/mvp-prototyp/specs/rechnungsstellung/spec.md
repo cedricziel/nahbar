@@ -81,6 +81,26 @@ Das System SHALL zu jeder Rechnung ein PDF mit Name und Anschrift des Leistungse
 - **WHEN** ein Benutzer das PDF eines Entwurfs abruft und der Mandant keine Bankverbindung hinterlegt hat
 - **THEN** weist das PDF „Bankverbindung nicht hinterlegt" aus
 
+### Requirement: Versicherte Person auf Rechnungen an Kostenträger
+
+Das System SHALL auf Rechnungen an einen Kostenträger einen Block „Versicherte Person“ mit Name, Geburtsdatum, Versichertennummer und Pflegegrad des Kunden sowie den Hinweis „Abrechnung nach § 45b SGB XI aufgrund Abtretungserklärung“ drucken. Ohne Versichertennummer MUST das Ausstellen scheitern. Privatrechnungen MUST unverändert bleiben.
+
+#### Scenario: Rechnung an die Pflegekasse
+
+- **WHEN** ein Benutzer das PDF einer Rechnung an einen Kostenträger abruft
+- **THEN** nennt das PDF Name, Geburtsdatum, Versichertennummer und Pflegegrad des Kunden
+
+#### Scenario: Versichertennummer fehlt
+
+- **WHEN** ein Benutzer eine Rechnung an einen Kostenträger für einen Kunden ohne Versichertennummer ausstellt
+- **THEN** lehnt das System mit `422`, dem Grund `insurance_number_missing` und einem Feldhinweis auf `insuranceNumber` ab
+- **AND** die App zeigt die deutsche Meldung des Servers
+
+#### Scenario: Privatrechnung
+
+- **WHEN** ein Benutzer das PDF einer Privatrechnung abruft
+- **THEN** enthält es keinen Block „Versicherte Person“
+
 ### Requirement: Rechnungsstatus
 
 Das System SHALL die Status `draft`, `issued`, `paid` und `cancelled` führen. Der Übergang nach `issued` MUST die Rechnungsnummer vergeben und das PDF erzeugen; `paid` MUST Zahlungsdatum und Zahlungsart erfassen.

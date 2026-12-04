@@ -531,6 +531,12 @@ class ClientDetailPage extends StatelessWidget {
                               value: dateDe(client.birthDate),
                               icon: Icons.cake_outlined,
                             ),
+                            if (client.insuranceNumber.isNotEmpty)
+                              InfoRow(
+                                label: 'Versichertennummer',
+                                value: client.insuranceNumber,
+                                icon: Icons.badge_outlined,
+                              ),
                             InfoRow(
                               label: 'Anschrift',
                               value: client.address,

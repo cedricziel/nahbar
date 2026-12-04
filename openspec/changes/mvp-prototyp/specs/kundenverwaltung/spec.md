@@ -48,6 +48,20 @@ Das System SHALL je Kunde mindestens einen Kostenträger mit Art, IK-Nummer, Abr
 - **WHEN** ein Kunde die Abrechnungsart `private` hat
 - **THEN** wird eine Rechnung an den Kunden und nicht an die Pflegekasse adressiert
 
+### Requirement: Versichertennummer
+
+Das System SHALL je Kunde die Krankenversichertennummer (Versichertennummer) erfassen und in der Kundenakte anzeigen. Sie MUST aus einem Großbuchstaben und neun Ziffern bestehen; Kleinbuchstaben und umgebende Leerzeichen MUST beim Speichern normalisiert werden. Für Selbstzahler ist sie optional.
+
+#### Scenario: Ungültige Versichertennummer
+
+- **WHEN** ein Benutzer die Versichertennummer `12345` speichert
+- **THEN** lehnt das System das Speichern mit einer Feldvalidierung für die Versichertennummer ab
+
+#### Scenario: Versichertennummer normalisieren
+
+- **WHEN** ein Benutzer die Versichertennummer ` a123456780 ` speichert
+- **THEN** speichert das System `A123456780`
+
 ### Requirement: Budgetverbrauch und Warnschwellen
 
 Das System SHALL den Verbrauch des Monatsbudgets aus abgeschlossenen Einsätzen berechnen und Restbudget sowie Verbrauchsprozent anzeigen. Bei 80 % MUST eine Warnung, bei 100 % MUST eine Sperre mit Freigabemöglichkeit greifen.

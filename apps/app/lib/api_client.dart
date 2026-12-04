@@ -64,6 +64,8 @@ class ApiError implements Exception {
     final fieldTexts = rawTexts is Map
         ? rawTexts.map((key, value) => MapEntry('$key', '$value'))
         : const <String, String>{};
+    // A reason marks a refusal the server explains itself, even with fields.
+    final reason = body is Map ? body['reason'] : null;
     final message = switch (status) {
       401 when error.requestOptions.path.endsWith('/auth/login') =>
         'E-Mail oder Passwort ist falsch.',
@@ -71,7 +73,8 @@ class ApiError implements Exception {
       403 => 'Deine Rolle ist für diese Aktion nicht berechtigt.',
       404 when error.requestOptions.path.endsWith('/auth/login') =>
         'Die API ist unter dieser Adresse nicht erreichbar.',
-      409 || 422 when fields.isNotEmpty => 'Bitte prüfe die markierten Felder.',
+      409 || 422 when fields.isNotEmpty && reason is! String =>
+        'Bitte prüfe die markierten Felder.',
       int code when code >= 500 =>
         'Der Server konnte die Anfrage nicht verarbeiten.',
       _ when status == null && error.error is! FormatException =>
@@ -80,7 +83,6 @@ class ApiError implements Exception {
         (detail is String ? detail : null) ??
             'Die API hat eine unerwartete Antwort gesendet.',
     };
-    final reason = body is Map ? body['reason'] : null;
     return ApiError(
       message,
       status: status,

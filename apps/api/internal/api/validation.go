@@ -57,6 +57,8 @@ var (
 	emailPattern = regexp.MustCompile(`^[^@\s]+@[^@\s]+\.[^@\s]+$`)
 	zipPattern   = regexp.MustCompile(`^\d{5}$`)
 	ikPattern    = regexp.MustCompile(`^\d{9}$`)
+	// Krankenversichertennummer: a letter followed by nine digits.
+	insuranceNumberPattern = regexp.MustCompile(`^[A-Z]\d{9}$`)
 )
 
 func failValidation(w http.ResponseWriter, fields fieldErrors) {

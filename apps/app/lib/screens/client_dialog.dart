@@ -55,6 +55,9 @@ class _ClientDialogState extends State<ClientDialog>
   );
   late final phone = TextEditingController(text: widget.existing?.phone);
   late final notes = TextEditingController(text: widget.existing?.notes);
+  late final insuranceNumber = TextEditingController(
+    text: widget.existing?.insuranceNumber,
+  );
   late final budget = TextEditingController(
     text: decimalText((widget.existing?.budgetCents ?? 13100) / 100),
   );
@@ -85,6 +88,7 @@ class _ClientDialogState extends State<ClientDialog>
       phone,
       notes,
       budget,
+      insuranceNumber,
     ]) {
       controller.dispose();
     }
@@ -94,8 +98,14 @@ class _ClientDialogState extends State<ClientDialog>
     super.dispose();
   }
 
+  String get normalizedInsuranceNumber =>
+      insuranceNumber.text.trim().toUpperCase();
+
   Map<String, String> get missing {
+    final kvnr = normalizedInsuranceNumber;
     return {
+      if (kvnr.isNotEmpty && !_kvnrPattern.hasMatch(kvnr))
+        'insuranceNumber': 'Ein Buchstabe und neun Ziffern, z. B. A123456780.',
       if (first.text.trim().isEmpty) 'firstName': 'Pflichtfeld',
       if (last.text.trim().isEmpty) 'lastName': 'Pflichtfeld',
       if (birthDate == null) 'birthDate': 'Pflichtfeld',
@@ -126,6 +136,7 @@ class _ClientDialogState extends State<ClientDialog>
       plannedHours: widget.existing?.plannedHours ?? 0,
       actualHours: widget.existing?.actualHours ?? 0,
       notes: notes.text.trim(),
+      insuranceNumber: normalizedInsuranceNumber,
       contacts: [
         for (final contact in contacts)
           ClientContact(
@@ -202,6 +213,11 @@ class _ClientDialogState extends State<ClientDialog>
           options: const {true: 'Abtretung', false: 'Privatrechnung'},
           onChanged: (v) => setState(() => assignment = v ?? assignment),
         ),
+        textField(
+          insuranceNumber,
+          'Versichertennummer',
+          errorText: fieldError('insuranceNumber'),
+        ),
         if (assignment)
           CheckboxListTile(
             contentPadding: EdgeInsets.zero,
@@ -255,6 +271,8 @@ class _ClientDialogState extends State<ClientDialog>
     );
   }
 }
+
+final _kvnrPattern = RegExp(r'^[A-Z]\d{9}$');
 
 class _BirthDateButton extends StatelessWidget {
   const _BirthDateButton({

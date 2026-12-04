@@ -154,6 +154,43 @@ void main() {
     expect(state.billing.bic, 'COBADEFFXXX');
   });
 
+  test('the insurance number travels with the client', () {
+    final client = clientFromJson({
+      'id': 'c1',
+      'firstName': 'Maria',
+      'lastName': 'Fischer',
+      'birthDate': '1938-05-17',
+      'billingMode': 'assignment',
+      'insuranceNumber': 'M123456789',
+    });
+    expect(client.insuranceNumber, 'M123456789');
+    expect(clientToJson(client)['insuranceNumber'], 'M123456789');
+  });
+
+  test('a refused invoice says which master data is missing', () {
+    const message =
+        'Die Rechnung kann nicht ausgestellt werden: Für die Abrechnung mit der '
+        'Pflegekasse fehlt die Versichertennummer. Bitte im Kundenstamm ergänzen.';
+    final error = ApiError.fromDio(
+      DioException(
+        requestOptions: RequestOptions(path: '/invoices/i1/issue'),
+        response: Response(
+          requestOptions: RequestOptions(path: '/invoices/i1/issue'),
+          statusCode: 422,
+          data: {
+            'error': message,
+            'reason': 'insurance_number_missing',
+            'fields': {'insuranceNumber': 'required'},
+          },
+        ),
+      ),
+    );
+
+    expect(error.message, message);
+    expect(error.reason, 'insurance_number_missing');
+    expect(error.fieldMessage('insuranceNumber'), 'Pflichtfeld');
+  });
+
   test('the API wording of a field error reaches the form', () {
     final error = ApiError.fromDio(
       DioException(
