@@ -56,6 +56,7 @@
 - [x] 5.11 Kilometersatz je Mandant mit Gültigkeitsdatum (Migration, API, Neubewertung offener Fahrten) implementieren; Tests für Satzwechsel im Monat und unveränderte Abrechnungen bestehen
 - [x] 5.12 Authentifizierten Datei-Download (Web und Mobil) für Rechnungs-PDF, Abrechnungs-PDF/-CSV und Lohnexport in der App implementieren; Widget-Tests prüfen Token, Dateiname und Fehlermeldung
 - [x] 5.13 Korrekturdialog für Fahrten (Kilometer, Grund, Historie) für Büro und Teamleitung bauen; Widget-Tests prüfen Pflichtgrund, gesperrte Abrechnung und 320 px
+- [x] 5.14 Einstellungsansicht für den Kilometersatz mit Gültigkeitsdatum bauen und in der Fahrtkostenansicht anzeigen; Widget-Tests prüfen Validierung, Speichern und 320 px
 - [ ] 5.10 Phase 3 auf Hive deployen und URL melden; Rechnung als PDF und genehmigte Fahrtkostenabrechnung funktionieren
 
 ## 6. Phase 4 – Feld-App und Offline

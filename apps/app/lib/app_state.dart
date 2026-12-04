@@ -65,6 +65,13 @@ class AppState extends ChangeNotifier {
               dunningFees = overview.fees;
             }),
           ),
+        if (!client)
+          _api.mileageRates().then(
+            (rates) => updates.add(() {
+              _replaceAll(mileageRates, rates.items);
+              mileageRateCents = rates.current;
+            }),
+          ),
         load(clients, field ? null : _api.clients),
         load(employees, field || client ? null : _api.employees),
         load(serviceTypes, _api.serviceTypes),
@@ -124,6 +131,8 @@ class AppState extends ChangeNotifier {
       _replaceAll(invoices, demoInvoices(clients));
       _replaceAll(trips, demoTrips());
       _replaceAll(statements, demoStatements());
+      _replaceAll(mileageRates, const []);
+      mileageRateCents = defaultMileageRateCents;
       _replaceAll(dunning, const []);
       dunningFees = defaultDunningFees;
       pendingSync = 2;
@@ -225,6 +234,8 @@ class AppState extends ChangeNotifier {
   final List<TravelStatement> statements = demoStatements();
   final List<DunningItem> dunning = [];
   List<int> dunningFees = defaultDunningFees;
+  final List<MileageRate> mileageRates = [];
+  int mileageRateCents = defaultMileageRateCents;
 
   String userName = _demoName;
   String role = _demoRole;
@@ -379,6 +390,38 @@ class AppState extends ChangeNotifier {
     } on Exception {
       throw const ApiError('Die Datei konnte nicht gespeichert werden.');
     }
+  }
+
+  /// Stores the rate valid from [validFrom]. The server reprices trips that are
+  /// not on a statement yet, so the trips are reloaded as well.
+  Future<void> setMileageRate(DateTime validFrom, int rateCents) async {
+    if (!connected) {
+      mileageRates
+        ..removeWhere((r) => r.validFrom == validFrom)
+        ..add(MileageRate(validFrom: validFrom, rateCents: rateCents))
+        ..sort((a, b) => b.validFrom.compareTo(a.validFrom));
+      final today = DateTime.now();
+      mileageRateCents =
+          mileageRates
+              .where((r) => !r.validFrom.isAfter(today))
+              .firstOrNull
+              ?.rateCents ??
+          defaultMileageRateCents;
+      notifyListeners();
+      return;
+    }
+    await _save(
+      'mileage-rate',
+      () async {
+        await _api.setMileageRate(validFrom, rateCents);
+        return (await _api.mileageRates(), await _api.trips());
+      },
+      (reloaded) {
+        _replaceAll(mileageRates, reloaded.$1.items);
+        mileageRateCents = reloaded.$1.current;
+        _replaceAll(trips, reloaded.$2);
+      },
+    );
   }
 
   final Map<String, List<TripCorrection>> _demoCorrections = {};

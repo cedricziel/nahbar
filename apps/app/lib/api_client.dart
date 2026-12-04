@@ -199,6 +199,21 @@ class ApiClient {
     query: {'from': apiDate(first), 'to': apiDate(last)},
   );
   Future<List<Trip>> trips() => _list('/trips', tripFromJson);
+  Future<({List<MileageRate> items, int current})> mileageRates() async {
+    final body = await _request('/mileage-rates');
+    return (
+      items: jsonRows(body['items']).map(mileageRateFromJson).toList(),
+      current:
+          (body['currentRateCents'] as num?)?.toInt() ??
+          defaultMileageRateCents,
+    );
+  }
+
+  Future<void> setMileageRate(DateTime validFrom, int rateCents) => _request(
+    '/mileage-rates',
+    data: {'validFrom': apiDate(validFrom), 'rateCents': rateCents},
+  );
+
   Future<List<TripCorrection>> tripCorrections(String id) =>
       _list('/trips/$id/corrections', tripCorrectionFromJson);
 
