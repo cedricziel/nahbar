@@ -62,11 +62,11 @@
 ## 6. Phase 4 – Feld-App und Offline
 
 - [ ] 6.1 Mobile Shell, Login und Tagesplan der Feldkraft bauen; Widget-Test zeigt ausschließlich eigene veröffentlichte Einsätze
-- [ ] 6.2 Lokalen Cache und Offline-Warteschlange mit Hive und Idempotenzschlüsseln implementieren; Test für Offline-Anlage und doppelte Übertragung besteht
-- [ ] 6.3 Check-in/Check-out mit Zeitstempel und GPS-Punkt implementieren; Test deckt fehlendes GPS und Zeiterfassung ab
+- [x] 6.2 Lokale Offline-Warteschlange (Browser-/Gerätespeicher) mit Idempotenzschlüsseln implementieren; Test für Offline-Anlage und doppelte Übertragung besteht
+- [x] 6.3 Check-in/Check-out mit Zeitstempel und GPS-Punkt implementieren; Test deckt fehlendes GPS und Zeiterfassung ab
 - [ ] 6.4 Unterschrift, Notizen, Fotos und Sprachmemo erfassen und übertragen; Widget-Test deckt Signatur und Anhang-Upload ab
 - [ ] 6.5 Navigation zur Kundenadresse über externe Karten-App anbinden; manueller Test auf Android und iOS öffnet die Route
-- [ ] 6.6 Sync-Konflikte anzeigen und nach Rechnungsstellung ablehnen; Test für Konfliktfall und Konfliktliste besteht
+- [x] 6.6 Sync-Konflikte anzeigen und nach Rechnungsstellung ablehnen; Test für Konfliktfall und Konfliktliste besteht
 - [ ] 6.7 PWA-Manifest, Installation und Sitzungssperre konfigurieren; `flutter build web` erzeugt installierbare App ohne externe Fonts
 - [ ] 6.8 Phase 4 auf Hive deployen und URL melden; Tagesplan, Check-in/Out und Offline-Sync funktionieren auf einem echten Gerät
 

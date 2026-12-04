@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
@@ -871,6 +873,25 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> _persist(ApiUser user) => _store.save(user.id, queue, conflicts);
+
+  StreamSubscription<bool>? _network;
+
+  /// Follows the device's connectivity: the online flag mirrors it, and
+  /// regaining the network sends the queue.
+  void watchConnectivity(Stream<bool> reachable) {
+    _network?.cancel();
+    _network = reachable.listen((up) {
+      online = up;
+      notifyListeners();
+      if (up && connected) syncNow();
+    });
+  }
+
+  @override
+  void dispose() {
+    _network?.cancel();
+    super.dispose();
+  }
 
   Future<void>? _draining;
 
