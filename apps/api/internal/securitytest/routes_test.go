@@ -105,6 +105,8 @@ var routes = []route{
 	{Method: "GET", Pattern: "/api/v1/invoices", Roles: []string{"office", "pdl", "client"}},
 	{Method: "POST", Pattern: "/api/v1/invoices/generate", Roles: officePDL},
 	{Method: "GET", Pattern: "/api/v1/invoices/billable", Roles: officePDL},
+	{Method: "GET", Pattern: "/api/v1/invoices/export/settings", Roles: officePDL},
+	{Method: "PUT", Pattern: "/api/v1/invoices/export/settings", Roles: []string{"office"}},
 	{Method: "GET", Pattern: "/api/v1/invoices/{id}", Roles: []string{"office", "pdl", "client"}, Kind: "invoice"},
 	{Method: "GET", Pattern: "/api/v1/invoices/{id}/pdf", Roles: []string{"office", "pdl", "client"}, Kind: "invoice"},
 	{Method: "GET", Pattern: "/api/v1/invoices/{id}/proof.pdf", Roles: []string{"office", "pdl", "client"}, Kind: "invoice"},
