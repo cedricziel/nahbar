@@ -515,7 +515,7 @@ void showAssignmentDialog(
               DropdownButtonFormField<Employee>(
                 isExpanded: true,
                 initialValue: employee,
-                decoration: const InputDecoration(labelText: 'Mitarbeiter'),
+                decoration: const InputDecoration(labelText: 'Mitarbeiter:in'),
                 items: [
                   for (final e in staff)
                     DropdownMenuItem(value: e, child: Text(e.name)),
@@ -1264,7 +1264,7 @@ class _FilterBar extends StatelessWidget {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 field('team', 'Team', [for (final t in teams) (t, t)]),
-                field('employee', 'Mitarbeiter', [
+                field('employee', 'Mitarbeiter:in', [
                   for (final e in staff) (e.id, e.name),
                 ]),
                 field('client', 'Kunde', [
@@ -1541,7 +1541,7 @@ void showMoveDialog(
                 initialValue: staff
                     .where((e) => e.id == employeeId)
                     .firstOrNull,
-                decoration: const InputDecoration(labelText: 'Mitarbeiter'),
+                decoration: const InputDecoration(labelText: 'Mitarbeiter:in'),
                 items: [
                   for (final e in staff)
                     DropdownMenuItem(

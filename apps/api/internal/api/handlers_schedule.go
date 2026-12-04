@@ -443,7 +443,7 @@ func (s *Server) validateAssignment(r *http.Request, req assignmentRequest, excl
 		return nil, nil, err
 	}
 	if overlaps > 0 {
-		conflicts = append(conflicts, "Mitarbeiter hat bereits einen überschneidenden Einsatz")
+		conflicts = append(conflicts, "Mitarbeiter:in hat bereits einen überschneidenden Einsatz")
 	}
 
 	validFrom := parseDateOrToday(req.ValidFrom)
@@ -453,7 +453,7 @@ func (s *Server) validateAssignment(r *http.Request, req assignmentRequest, excl
 		return nil, nil, err
 	}
 	if !absentDay.IsZero() {
-		conflicts = append(conflicts, "Mitarbeiter ist am "+absentDay.Format("02.01.2006")+" abwesend")
+		conflicts = append(conflicts, "Mitarbeiter:in ist am "+absentDay.Format("02.01.2006")+" abwesend")
 	}
 	if !req.Active {
 		return conflicts, warnings, nil

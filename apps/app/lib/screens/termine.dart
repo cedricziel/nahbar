@@ -316,7 +316,7 @@ class _TerminePageState extends State<TerminePage> {
                 const SizedBox(height: 10),
                 DropdownButtonFormField<Employee>(
                   value: employee,
-                  decoration: const InputDecoration(labelText: 'Mitarbeiter'),
+                  decoration: const InputDecoration(labelText: 'Mitarbeiter:in'),
                   items: [
                     for (final e in appState.employees)
                       DropdownMenuItem(value: e, child: Text(e.name)),

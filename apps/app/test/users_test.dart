@@ -119,7 +119,7 @@ void main() {
 
     await tester.tap(find.text('Zugang anlegen'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Mitarbeiterin/Mitarbeiter'));
+    await tester.tap(find.text('Mitarbeiter:in'));
     await tester.pumpAndSettle();
     final employee = state.employees.first;
     await tester.tap(find.text(employee.name).last);

@@ -366,7 +366,7 @@ class _CreateUserDialogState extends State<_CreateUserDialog> {
                 decoration: InputDecoration(
                   labelText: _isClient
                       ? 'Kundin/Kunde'
-                      : 'Mitarbeiterin/Mitarbeiter',
+                      : 'Mitarbeiter:in',
                   errorText: _error?.fieldMessage(personField),
                   helperText: people.isEmpty
                       ? 'Alle haben bereits einen Zugang.'

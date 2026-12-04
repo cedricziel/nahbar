@@ -116,7 +116,7 @@ Das System SHALL vor dem Speichern eines Einsatzes auf Überschneidungen, Abwese
 #### Scenario: Einsatz nach dem Austritt
 
 - **WHEN** für einen Mitarbeiter mit Austrittsdatum eine Serie angelegt oder geändert wird, die nach dem Austritt beginnt, offen endet oder nach dem Austritt endet, oder ihm eine Vertretung für einen Tag nach dem Austritt übertragen wird
-- **THEN** blockiert das System das Speichern mit 409 und dem deutschsprachigen Hinweis auf das Austrittsdatum, etwa „Mitarbeiter scheidet am 14.12.2026 aus – die Serie muss spätestens an diesem Tag enden"; eine Serie, die spätestens am Austrittstag endet, wird gespeichert
+- **THEN** blockiert das System das Speichern mit 409 und dem deutschsprachigen Hinweis auf das Austrittsdatum, etwa „Mitarbeiter:in scheidet am 14.12.2026 aus – die Serie muss spätestens an diesem Tag enden"; eine Serie, die spätestens am Austrittstag endet, wird gespeichert
 
 #### Scenario: Einsatz außerhalb des Kundenzeitraums
 

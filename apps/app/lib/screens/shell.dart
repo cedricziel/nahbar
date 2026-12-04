@@ -166,7 +166,7 @@ final navEntries = [
     '/utilization',
     'Auslastung',
     Icons.insights_outlined,
-    'Soll, Plan und Ist je Mitarbeiter',
+    'Soll, Plan und Ist je Mitarbeiter:in',
   ),
   NavEntry(
     '/vacation',
@@ -635,7 +635,7 @@ class _TopBar extends StatelessWidget {
                   const SizedBox(width: 8),
                   const Expanded(
                     child: Text(
-                      'Kunde, Mitarbeiter, Rechnung …',
+                      'Kunde, Mitarbeiter:in, Rechnung …',
                       style: TextStyle(fontSize: 12, color: NahbarColors.muted),
                     ),
                   ),

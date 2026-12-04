@@ -1120,7 +1120,7 @@ const _actionLabels = {
 };
 
 const _argumentLabels = {
-  'employeeName': 'Mitarbeiter',
+  'employeeName': 'Mitarbeiter:in',
   'absenceId': 'Antrag',
   'clientName': 'Kunde',
   'weekday': 'Wochentag (1 = Montag)',
