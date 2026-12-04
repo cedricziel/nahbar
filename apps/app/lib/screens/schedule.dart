@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../api_client.dart';
 import '../app_state.dart';
 import '../models.dart';
+import '../schedule_conflicts.dart';
 import '../schedule_filter.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -70,6 +71,12 @@ class _SchedulePageState extends State<SchedulePage> {
     );
     final staff = _planningStaff(appState, monday);
     final slots = appState.assignments.where(_filter.matchesSlot).toList();
+    final conflicts = scheduleConflicts(
+      monday: monday,
+      assignments: appState.assignments,
+      absences: appState.absences,
+      employees: staff,
+    );
     final rows = staff
         .where(_filter.matchesEmployee)
         .where(
@@ -121,61 +128,8 @@ class _SchedulePageState extends State<SchedulePage> {
           _SubstituteBanner(monday: monday),
           _FilterBar(filter: _filter, staff: staff, onChanged: _setFilter),
           if (saving) const LinearProgressIndicator(),
-          if (!appState.connected)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              decoration: BoxDecoration(
-                color: NahbarColors.amberSoft,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: NahbarColors.amber.withValues(alpha: 0.25),
-                ),
-              ),
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final message = Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Icon(
-                        Icons.warning_amber_rounded,
-                        size: 19,
-                        color: NahbarColors.amber,
-                      ),
-                      const SizedBox(width: 10),
-                      const Expanded(
-                        child: Text(
-                          '2 Konflikte in dieser Woche: Julia Sommer ist krankgemeldet, Sabine Vogt hat Urlaub beantragt. Vertretungen prüfen.',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            color: Color(0xFF6B3A08),
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ),
-                    ],
-                  );
-                  final action = TextButton(
-                    onPressed: () => _showConflicts(context),
-                    child: const Text('Konflikte ansehen'),
-                  );
-                  if (constraints.maxWidth < 620) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        message,
-                        Align(alignment: Alignment.centerLeft, child: action),
-                      ],
-                    );
-                  }
-                  return Row(
-                    children: [
-                      Expanded(child: message),
-                      action,
-                    ],
-                  );
-                },
-              ),
-            ),
+          if (conflicts.isNotEmpty)
+            _ConflictBanner(conflicts: conflicts, monday: monday),
           const SizedBox(height: 14),
           SectionCard(
             title: 'Wochenansicht',
@@ -379,39 +333,6 @@ class _SchedulePageState extends State<SchedulePage> {
     );
   }
 
-  void _showConflicts(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Konflikte diese Woche'),
-        content: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 460),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _ConflictRow(
-                icon: Icons.sick_outlined,
-                title: 'Julia Sommer ist krankgemeldet',
-                detail: '2 Einsätze am Dienstag und Mittwoch brauchen eine Vertretung.',
-              ),
-              _ConflictRow(
-                icon: Icons.beach_access_outlined,
-                title: 'Sabine Vogt hat Urlaub beantragt',
-                detail: '5 Einsätze in der kommenden Woche sind betroffen.',
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Schließen'),
-          ),
-        ],
-      ),
-    );
-  }
-
   int _isoWeek(DateTime date) {
     final thursday = date.add(Duration(days: 3 - (date.weekday - 1)));
     final firstJan = DateTime(thursday.year, 1, 1);
@@ -433,16 +354,6 @@ List<Employee> _planningStaff(AppState app, DateTime from) => app.employees
     .toList();
 
 const _weekdayShort = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
-
-const _weekdayNames = [
-  'Montag',
-  'Dienstag',
-  'Mittwoch',
-  'Donnerstag',
-  'Freitag',
-  'Samstag',
-  'Sonntag',
-];
 
 const _timeHint = 'Gib eine Start- und Endzeit im Format HH:MM ein.';
 
@@ -558,7 +469,7 @@ void showAssignmentDialog(
                   for (var i = 1; i <= (live ? 7 : 5); i++)
                     DropdownMenuItem(
                       value: i,
-                      child: Text(_weekdayNames[i - 1]),
+                      child: Text(weekdayNames[i - 1]),
                     ),
                 ],
                 onChanged: (v) => setDialogState(() => weekday = v ?? 1),
@@ -908,16 +819,13 @@ class _DayCell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final weekday = date.weekday;
-    final absent = appState.connected
-        ? appState.absences.any(
-            (absence) =>
-                absence.employeeId == employee.id &&
-                absence.status == 'approved' &&
-                !date.isBefore(absence.start) &&
-                !date.isAfter(absence.end),
-          )
-        : (employee.firstName == 'Julia' && weekday == 2) ||
-              (employee.firstName == 'Sabine' && weekday >= 2 && weekday <= 3);
+    final absent = appState.absences.any(
+      (absence) =>
+          absence.isOf(employee) &&
+          absence.status == 'approved' &&
+          !date.isBefore(absence.start) &&
+          !date.isAfter(absence.end),
+    );
     return DragTarget<Assignment>(
       onWillAcceptWithDetails: (details) =>
           details.data.employeeId != employee.id ||
@@ -1129,18 +1037,129 @@ class _Legend extends StatelessWidget {
   }
 }
 
-class _ConflictRow extends StatelessWidget {
-  const _ConflictRow({
-    required this.icon,
-    required this.title,
-    required this.detail,
-  });
-  final IconData icon;
-  final String title;
-  final String detail;
+/// The amber hint above the week that sums up absences colliding with
+/// planned visits, with a way into the details.
+class _ConflictBanner extends StatelessWidget {
+  const _ConflictBanner({required this.conflicts, required this.monday});
+  final List<ScheduleConflict> conflicts;
+  final DateTime monday;
 
   @override
   Widget build(BuildContext context) {
+    final count = conflicts.length;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: NahbarColors.amberSoft,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: NahbarColors.amber.withValues(alpha: 0.25)),
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final message = Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(
+                Icons.warning_amber_rounded,
+                size: 19,
+                color: NahbarColors.amber,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  '${count == 1 ? '1 Konflikt' : '$count Konflikte'} in dieser Woche: '
+                  '${conflicts.map((c) => c.title).join(', ')}. Vertretungen prüfen.',
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    color: Color(0xFF6B3A08),
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
+          );
+          final action = TextButton(
+            onPressed: () => _showConflicts(context, conflicts, monday),
+            child: const Text('Konflikte ansehen'),
+          );
+          if (constraints.maxWidth < 620) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                message,
+                Align(alignment: Alignment.centerLeft, child: action),
+              ],
+            );
+          }
+          return Row(
+            children: [
+              Expanded(child: message),
+              action,
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+void _showConflicts(
+  BuildContext context,
+  List<ScheduleConflict> conflicts,
+  DateTime monday,
+) {
+  showDialog<void>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: const Text('Konflikte diese Woche'),
+      scrollable: true,
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 460),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final conflict in conflicts)
+              _ConflictRow(
+                conflict: conflict,
+                onReview: () {
+                  Navigator.pop(dialogContext);
+                  context.go('/vacation');
+                },
+                onSubstitute: (slot) {
+                  Navigator.pop(dialogContext);
+                  showSubstituteDialog(context, slot, monday);
+                },
+              ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext),
+          child: const Text('Schließen'),
+        ),
+      ],
+    ),
+  );
+}
+
+class _ConflictRow extends StatelessWidget {
+  const _ConflictRow({
+    required this.conflict,
+    required this.onReview,
+    required this.onSubstitute,
+  });
+  final ScheduleConflict conflict;
+  final VoidCallback onReview;
+  final void Function(Assignment slot) onSubstitute;
+
+  @override
+  Widget build(BuildContext context) {
+    final icon = switch (conflict.absence.type) {
+      'sick' => Icons.sick_outlined,
+      'vacation' => Icons.beach_access_outlined,
+      _ => Icons.event_busy_outlined,
+    };
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
@@ -1153,13 +1172,35 @@ class _ConflictRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  title,
+                  conflict.title,
                   style: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                Text(detail, style: AppText.small),
+                Text(conflict.detail, style: AppText.small),
+                if (conflict.needsReview)
+                  TextButton(
+                    onPressed: onReview,
+                    child: const Text('Antrag prüfen'),
+                  ),
+                for (final slot in conflict.slots)
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    children: [
+                      Text(
+                        '${_weekdayShort[slot.weekday - 1]} ${slot.start} · ${slot.clientName}',
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      TextButton(
+                        onPressed: appState.canPlan
+                            ? () => onSubstitute(slot)
+                            : null,
+                        child: const Text('Vertretung vorschlagen'),
+                      ),
+                    ],
+                  ),
               ],
             ),
           ),
@@ -1462,7 +1503,7 @@ void showSlotActions(BuildContext context, Assignment slot, DateTime monday) {
     context: context,
     builder: (dialogContext) => SimpleDialog(
       title: Text(
-        '${slot.clientName} · ${_weekdayNames[slot.weekday - 1]} ${slot.start}–${slot.end}',
+        '${slot.clientName} · ${weekdayNames[slot.weekday - 1]} ${slot.start}–${slot.end}',
         style: const TextStyle(fontSize: 15),
       ),
       children: [
@@ -1583,7 +1624,7 @@ void showMoveDialog(
                     DropdownMenuItem(
                       value: i,
                       child: Text(
-                        '${_weekdayNames[i - 1]}, ${dateShort(DateTime(monday.year, monday.month, monday.day + i - 1))}',
+                        '${weekdayNames[i - 1]}, ${dateShort(DateTime(monday.year, monday.month, monday.day + i - 1))}',
                       ),
                     ),
                 ],
