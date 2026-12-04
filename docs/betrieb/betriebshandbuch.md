@@ -26,9 +26,9 @@ Hive: nginx "web"  :8088  ──►  API "api" :8080  ──►  Postgres "postg
 
 Die fünf Compose-Dienste (`deploy/hive/docker-compose.yml`):
 
-| Dienst     | Image                | Aufgabe                                                                      | Läuft dauerhaft |
-| ---------- | -------------------- | ---------------------------------------------------------------------------- | --------------- |
-| `postgres` | `postgres:16-alpine` | Datenbank, Volume `pgdata`, kein Host-Port                                   | ja              |
+| Dienst     | Image                                                | Aufgabe                                                                      | Läuft dauerhaft |
+| ---------- | ---------------------------------------------------- | ---------------------------------------------------------------------------- | --------------- |
+| `postgres` | `postgres:16-alpine`                                 | Datenbank, Volume `pgdata`, kein Host-Port                                   | ja              |
 | `migrate`  | `ghcr.io/cedricziel/matthias-api:${IMAGE_TAG:-main}` | Wendet Migrationen an (`/app/migrate`) und beendet sich                      | nein, einmalig  |
 | `seed`     | `ghcr.io/cedricziel/matthias-api:${IMAGE_TAG:-main}` | Legt nur mit `SEED_DEMO=true` Demo-Daten an, falls der Demo-Mandant fehlt    | nein, einmalig  |
 | `api`      | `ghcr.io/cedricziel/matthias-api:${IMAGE_TAG:-main}` | Go-API auf Port 8080, Healthcheck über `wget` auf `/healthz`                 | ja              |
@@ -47,24 +47,24 @@ Zwei Datenbankrollen:
 
 Die `.env` liegt neben `docker-compose.yml` auf Hive (`/mnt/hive/apps/matthias/.env`). Vorlage ist `deploy/hive/.env.example`. Die Datei steht nicht im Repository. `deploy.sh` bricht ab, wenn sie fehlt, und fasst sie nie an. Lege sie mit Rechten `600` an und schreibe keine echten Werte in Tickets, Commits oder Dokumente.
 
-| Variable                        | Pflicht | Standard in Compose        | Bedeutung                                                                                       |
-| ------------------------------- | ------- | -------------------------- | ----------------------------------------------------------------------------------------------- |
-| `POSTGRES_PASSWORD`             | ja      | keiner, Start bricht ab    | Passwort der Rolle `matthias`. Wirkt nur beim ersten Anlegen des Volumes.                       |
-| `JWT_SECRET`                    | ja      | keiner, Start bricht ab    | Signaturschlüssel der Tokens. Mindestens 32 Zeichen laut README, der Code erzwingt das nicht.   |
-| `APP_DB_PASSWORD`               | ja      | keiner, Start bricht ab    | Passwort der Rolle `matthias_app`. Nur Buchstaben und Ziffern, z. B. `openssl rand -hex 24`.    |
-| `SEED_DEMO`                     | nein    | `false`                    | `true` legt Demo-Mandanten mit dem Passwort `demo1234` an. Im Echtbetrieb `false`.              |
-| `CORS_ORIGINS`                  | nein    | `https://nahbar.58lab.org` | Erlaubte Browser-Ursprünge, kommagetrennt.                                                      |
-| `WEB_PORT`                      | nein    | `8088`                     | Host-Port von nginx.                                                                            |
-| `WEB_BIND_ADDRESS`              | nein    | `0.0.0.0`                  | Schnittstelle für den Host-Port. `127.0.0.1`, wenn der Proxy auf Hive selbst läuft.             |
+| Variable                        | Pflicht | Standard in Compose        | Bedeutung                                                                                                                                                 |
+| ------------------------------- | ------- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POSTGRES_PASSWORD`             | ja      | keiner, Start bricht ab    | Passwort der Rolle `matthias`. Wirkt nur beim ersten Anlegen des Volumes.                                                                                 |
+| `JWT_SECRET`                    | ja      | keiner, Start bricht ab    | Signaturschlüssel der Tokens. Mindestens 32 Zeichen laut README, der Code erzwingt das nicht.                                                             |
+| `APP_DB_PASSWORD`               | ja      | keiner, Start bricht ab    | Passwort der Rolle `matthias_app`. Nur Buchstaben und Ziffern, z. B. `openssl rand -hex 24`.                                                              |
+| `SEED_DEMO`                     | nein    | `false`                    | `true` legt Demo-Mandanten mit dem Passwort `demo1234` an. Im Echtbetrieb `false`.                                                                        |
+| `CORS_ORIGINS`                  | nein    | `https://nahbar.58lab.org` | Erlaubte Browser-Ursprünge, kommagetrennt.                                                                                                                |
+| `WEB_PORT`                      | nein    | `8088`                     | Host-Port von nginx.                                                                                                                                      |
+| `WEB_BIND_ADDRESS`              | nein    | `0.0.0.0`                  | Schnittstelle für den Host-Port. `127.0.0.1`, wenn der Proxy auf Hive selbst läuft.                                                                       |
 | `TRUSTED_PROXY_CIDR`            | nein    | `127.0.0.1/32`             | Adresse, mit der Pangolin (newt) nginx erreicht. Nur dieser Peer darf `X-Forwarded-For` setzen. Auf Hive: `10.242.17.1/32`, das Gateway von `APP_SUBNET`. |
-| `APP_SUBNET`                    | nein    | `10.242.17.0/24`           | Festes Subnetz des App-Netzes, damit dessen Gateway bei jedem Deployment gleich bleibt. |
-| `OSRM_URL`                      | nein    | leer                       | Routing-Server. Leer: Luftlinie mal Umwegfaktor.                                                |
-| `ROUTE_DETOUR_FACTOR`           | nein    | `1.3`                      | Umwegfaktor für den Luftlinien-Fallback.                                                        |
-| `API_KEY_RATE_LIMIT_PER_MINUTE` | nein    | `60`                       | Anfragen je API-Schlüssel und Minute auf `/mcp`. `0` schaltet ab.                               |
-| `RETENTION_LOCATION_DAYS`       | nein    | `90`                           | Alter in Tagen, ab dem Geotags und Fahrtkoordinaten gelöscht werden. `0` schaltet den Löschjob ab.          |
-| `ASSISTANT_LLM_BASE_URL`        | nein    | leer                       | OpenAI-kompatible Basis-URL. Aktiviert den LLM-Modus nur zusammen mit `ASSISTANT_LLM_MODEL`.    |
-| `ASSISTANT_LLM_MODEL`           | nein    | leer                       | Modellname.                                                                                     |
-| `ASSISTANT_LLM_API_KEY`         | nein    | leer                       | Optionaler Schlüssel für den LLM-Anbieter.                                                      |
+| `APP_SUBNET`                    | nein    | `10.242.17.0/24`           | Festes Subnetz des App-Netzes, damit dessen Gateway bei jedem Deployment gleich bleibt.                                                                   |
+| `OSRM_URL`                      | nein    | leer                       | Routing-Server. Leer: Luftlinie mal Umwegfaktor.                                                                                                          |
+| `ROUTE_DETOUR_FACTOR`           | nein    | `1.3`                      | Umwegfaktor für den Luftlinien-Fallback.                                                                                                                  |
+| `API_KEY_RATE_LIMIT_PER_MINUTE` | nein    | `60`                       | Anfragen je API-Schlüssel und Minute auf `/mcp`. `0` schaltet ab.                                                                                         |
+| `RETENTION_LOCATION_DAYS`       | nein    | `90`                       | Alter in Tagen, ab dem Geotags und Fahrtkoordinaten gelöscht werden. `0` schaltet den Löschjob ab.                                                        |
+| `ASSISTANT_LLM_BASE_URL`        | nein    | leer                       | OpenAI-kompatible Basis-URL. Aktiviert den LLM-Modus nur zusammen mit `ASSISTANT_LLM_MODEL`.                                                              |
+| `ASSISTANT_LLM_MODEL`           | nein    | leer                       | Modellname.                                                                                                                                               |
+| `ASSISTANT_LLM_API_KEY`         | nein    | leer                       | Optionaler Schlüssel für den LLM-Anbieter.                                                                                                                |
 
 Ein Tippfehler im Namen einer Variable fällt nicht auf. Compose ignoriert unbekannte Einträge in der `.env`.
 
@@ -72,13 +72,13 @@ Ein Tippfehler im Namen einer Variable fällt nicht auf. Compose ignoriert unbek
 
 Diese Werte lassen sich nicht über die `.env` ändern, nur durch Bearbeiten der Compose-Datei:
 
-| Variable           | Wert                                                | Anmerkung                                                              |
-| ------------------ | --------------------------------------------------- | ---------------------------------------------------------------------- |
-| `DATABASE_URL`     | `matthias_app` mit `APP_DB_PASSWORD`, Host `postgres` | `sslmode=disable`, nur im Compose-Netz.                              |
-| `MIGRATE_ON_START` | `false`                                             | Die API migriert nicht selbst. Das übernimmt der Dienst `migrate`.     |
-| `TOKEN_TTL_HOURS`  | `24`                                                | Laufzeit der Anmelde-Token.                                            |
-| `CLIENT_IP_HEADER` | `X-Real-IP`                                         | nginx setzt den Header aus `TRUSTED_PROXY_CIDR` und `X-Forwarded-For`. |
-| `PORT`             | `8080`                                              |                                                                        |
+| Variable           | Wert                                                  | Anmerkung                                                              |
+| ------------------ | ----------------------------------------------------- | ---------------------------------------------------------------------- |
+| `DATABASE_URL`     | `matthias_app` mit `APP_DB_PASSWORD`, Host `postgres` | `sslmode=disable`, nur im Compose-Netz.                                |
+| `MIGRATE_ON_START` | `false`                                               | Die API migriert nicht selbst. Das übernimmt der Dienst `migrate`.     |
+| `TOKEN_TTL_HOURS`  | `24`                                                  | Laufzeit der Anmelde-Token.                                            |
+| `CLIENT_IP_HEADER` | `X-Real-IP`                                           | nginx setzt den Header aus `TRUSTED_PROXY_CIDR` und `X-Forwarded-For`. |
+| `PORT`             | `8080`                                                |                                                                        |
 
 Die API kennt weitere Variablen, die Compose nicht durchreicht: `LOGIN_MAX_FAILURES` (Standard 10) und `LOGIN_WINDOW_MINUTES` (Standard 15) für die Login-Sperre sowie `UPLOAD_DIR` und `DEMO_MODE`. Die beiden letzten liest der Code ein, wertet sie aber nirgends aus. Die Login-Sperre auf Hive läuft also mit den Standardwerten, bis jemand die Compose-Datei erweitert.
 
@@ -140,7 +140,8 @@ Der Dienst `seed` läuft bei jedem Start, tut aber nur etwas, wenn `SEED_DEMO=tr
 Folgen für den Echtbetrieb:
 
 - `SEED_DEMO` im Echtbetrieb auf `false` lassen. Wer `true` setzt und die Demo-Mandanten löscht, bekommt sie beim nächsten Deploy zurück.
-- Es gibt im Code keinen Weg, einen Mandanten oder Benutzer anzulegen oder ein Passwort zu ändern, außer dem Seed. Echte Mandanten und Konten müssen per SQL angelegt werden, mit einem bcrypt-Hash. Das ist ein offenes Thema für den Produktivbetrieb.
+- Es gibt im Code keinen Weg, einen Mandanten anzulegen, außer dem Seed. Ein echter Mandant und sein erstes Büro-Konto müssen per SQL angelegt werden, das Konto mit einem bcrypt-Hash. Weitere Zugänge legt das Büro danach in der App unter `Einstellungen → Benutzer & Zugänge` an.
+- Eine E-Mail-Adresse darf systemweit nur einmal vorkommen (Migration 014). Gibt es doppelte Adressen über Mandanten hinweg, bricht die Migration ab; die Duplikate müssen vorher bereinigt werden.
 
 ### Das Passwort der App-Rolle
 
@@ -263,18 +264,18 @@ Die API liefert keine OpenTelemetry- oder Prometheus-Daten. Wer Telemetrie will,
 
 ## 8. Laufender Betrieb
 
-| Aufgabe                  | Vorgehen                                                                                                                                                                                               |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| API neu starten          | `docker compose restart api`. Die Zähler der Rate-Limits sind danach leer.                                                                                                                             |
-| LLM-Modus an oder aus    | `ASSISTANT_LLM_*` in der `.env` setzen oder leeren, dann `docker compose up -d api`. Vorher Datenschutz klären (Verarbeitungsverzeichnis, VT 10).                                                      |
-| API-Schlüssel widerrufen | App unter `Assistent`, oder `DELETE /api/v1/api-keys/{id}`. Sie wirken sofort. Siehe [assistent-und-mcp.md](../assistent-und-mcp.md).                                                                  |
-| Nutzer sperren           | Kein Endpunkt. In der Datenbank `users.active = false` setzen. Ein ausgestelltes Token gilt weiter bis zum Ablauf (24 Stunden). Soll der Zugang sofort enden, `JWT_SECRET` wechseln (meldet alle ab).  |
-| Passwort zurücksetzen    | Kein Endpunkt. bcrypt-Hash erzeugen und `users.password_hash` in der Datenbank setzen.                                                                                                                 |
-| Audit-Trail einsehen     | Kein Endpunkt, nur SQL: `docker compose exec postgres psql -U matthias -d matthias -c "SELECT created_at, action, entity FROM audit_log ORDER BY created_at DESC LIMIT 50"`. Der Superuser umgeht RLS. |
-| `JWT_SECRET` wechseln    | Neuen Wert in die `.env`, dann `docker compose up -d api`. Alle Sitzungen enden. API-Schlüssel (`nk_`) bleiben gültig, sie hängen nicht am Secret.                                                     |
-| Proxy-Adresse ändern     | `TRUSTED_PROXY_CIDR` in der `.env`, dann `docker compose up -d web`. Prüfung: `WEB_IMAGE=<web-image> deploy/hive/test/nginx-trust.sh` (braucht Docker).                                                                      |
-| Standortdaten-Löschjob      | Läuft in der API beim Start und danach alle 24 Stunden. Ergebnis im Log: `docker compose logs api \| grep retention` (`location retention finished`, Zähler je Lauf). Manuell: `docker compose exec -T api /app/retention`. Der Job nullt Koordinaten und verallgemeinert Fahrtbezeichnungen (Zähler `tripLabels`), er löscht keine Zeilen. Details im Verarbeitungsverzeichnis, Abschnitt 5. |
-| Updates der Basisimages  | Dependabot ist im Repository aktiv. Neue Basisimages stecken im nächsten CI-Build der Images und kommen mit dem nächsten Deploy. `postgres:16-alpine` ziehst du bei Bedarf mit `docker compose pull`.               |
+| Aufgabe                  | Vorgehen                                                                                                                                                                                                                                                                                                                                                                                      |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| API neu starten          | `docker compose restart api`. Die Zähler der Rate-Limits sind danach leer.                                                                                                                                                                                                                                                                                                                    |
+| LLM-Modus an oder aus    | `ASSISTANT_LLM_*` in der `.env` setzen oder leeren, dann `docker compose up -d api`. Vorher Datenschutz klären (Verarbeitungsverzeichnis, VT 10).                                                                                                                                                                                                                                             |
+| API-Schlüssel widerrufen | App unter `Assistent`, oder `DELETE /api/v1/api-keys/{id}`. Sie wirken sofort. Siehe [assistent-und-mcp.md](../assistent-und-mcp.md).                                                                                                                                                                                                                                                         |
+| Nutzer sperren           | App unter `Einstellungen → Benutzer & Zugänge`, oder `POST /api/v1/users/{id}/block`. Wirkt sofort: Tokens und API-Schlüssel des Zugangs werden abgelehnt. Mitarbeitende nach ihrem Austrittsdatum sind automatisch gesperrt.                                                                                                                                                                 |
+| Passwort zurücksetzen    | App unter `Einstellungen → Benutzer & Zugänge`, oder `POST /api/v1/users/{id}/password-reset`. Das alte Passwort gilt sofort nicht mehr. Der einmalige Link gilt 72 Stunden; das Büro gibt ihn persönlich weiter, E-Mails verschickt die Anwendung nicht.                                                                                                                                     |
+| Audit-Trail einsehen     | Kein Endpunkt, nur SQL: `docker compose exec postgres psql -U matthias -d matthias -c "SELECT created_at, action, entity FROM audit_log ORDER BY created_at DESC LIMIT 50"`. Der Superuser umgeht RLS.                                                                                                                                                                                        |
+| `JWT_SECRET` wechseln    | Neuen Wert in die `.env`, dann `docker compose up -d api`. Alle Sitzungen enden. API-Schlüssel (`nk_`) bleiben gültig, sie hängen nicht am Secret.                                                                                                                                                                                                                                            |
+| Proxy-Adresse ändern     | `TRUSTED_PROXY_CIDR` in der `.env`, dann `docker compose up -d web`. Prüfung: `WEB_IMAGE=<web-image> deploy/hive/test/nginx-trust.sh` (braucht Docker).                                                                                                                                                                                                                                       |
+| Standortdaten-Löschjob   | Läuft in der API beim Start und danach alle 24 Stunden. Ergebnis im Log: `docker compose logs api \| grep retention` (`location retention finished`, Zähler je Lauf). Manuell: `docker compose exec -T api /app/retention`. Der Job nullt Koordinaten und verallgemeinert Fahrtbezeichnungen (Zähler `tripLabels`), er löscht keine Zeilen. Details im Verarbeitungsverzeichnis, Abschnitt 5. |
+| Updates der Basisimages  | Dependabot ist im Repository aktiv. Neue Basisimages stecken im nächsten CI-Build der Images und kommen mit dem nächsten Deploy. `postgres:16-alpine` ziehst du bei Bedarf mit `docker compose pull`.                                                                                                                                                                                         |
 
 Bei SQL-Zugriff auf die Datenbank gelten die Datenschutzregeln aus dem Verarbeitungsverzeichnis. Jeder Zugriff als `matthias` umgeht die Mandantentrennung und taucht nicht im Audit-Trail auf. Halte solche Zugriffe schriftlich fest.
 
@@ -315,4 +316,3 @@ Diese Angaben stammen nicht aus dem Code oder aus eigener Prüfung:
 - Ob die Registry-Anmeldung für `ghcr.io` in TrueNAS eingerichtet ist und ob `pull_policy: always` beim Neu-Deploy der TrueNAS-App greift. Der Image-Deploy wurde lokal geprüft (Compose-Stack aus lokal gebauten Images, Wechsel des Tags, fehlgeschlagener Pull), nicht auf Hive.
 - Der Hinweis im [Hive-README](../../deploy/hive/README.md), wonach auf Hive ein Rollback der Anwendung ohne Datenverlust möglich sei. Er ist mit den Migrationen von heute konsistent, wurde aber nur im Test mit der Binärdatei von vor Pull Request #13 durchgespielt.
 - Die Aussage, `docker compose up` starte `migrate` bei jedem Deploy neu: lokal mit Compose v5.8 bestätigt, auf Hive nicht.
-
