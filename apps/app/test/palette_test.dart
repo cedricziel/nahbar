@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:nahbar/app_state.dart';
 import 'package:nahbar/palette/palette_panel.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/palette_app.dart';
 
@@ -19,7 +20,10 @@ Future<void> press(WidgetTester tester, LogicalKeyboardKey key) async {
 
 void main() {
   setUpAll(() => initializeDateFormatting('de_DE'));
-  setUp(() => playRole('office'));
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    playRole('office');
+  });
   tearDown(() => playRole('office'));
 
   testWidgets('opens with a focused search field and lists the pages', (
@@ -86,6 +90,14 @@ void main() {
   testWidgets('Home and End jump to the first and last entry', (tester) async {
     final router = await pumpPaletteApp(tester);
     await openPaletteIn(tester);
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(PalettePanel),
+        matching: find.byType(TextField),
+      ),
+      '>',
+    );
+    await tester.pumpAndSettle();
 
     await press(tester, LogicalKeyboardKey.end);
     await press(tester, LogicalKeyboardKey.enter);
@@ -97,7 +109,9 @@ void main() {
     await press(tester, LogicalKeyboardKey.home);
     await press(tester, LogicalKeyboardKey.enter);
 
-    expect(locationOf(router), '/dashboard');
+    // The page opened first now heads the recents.
+    expect(locationOf(router), '/assistant');
+    expect(find.byType(PalettePanel), findsNothing);
   });
 
   testWidgets('the selection never leaves the list', (tester) async {

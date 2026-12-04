@@ -32,12 +32,15 @@ class PaletteIndex {
     SearchEntry<PaletteItem> entry(
       PaletteItem item, [
       List<String> keywords = const [],
-    ]) => SearchEntry(
-      value: item,
-      title: item.title,
-      detail: item.detail,
-      keywords: keywords,
-    );
+    ]) {
+      _byKey[item.key] = item;
+      return SearchEntry(
+        value: item,
+        title: item.title,
+        detail: item.detail,
+        keywords: keywords,
+      );
+    }
 
     for (final page in navEntriesFor(access)) {
       final item = PaletteItem.page(
@@ -55,13 +58,16 @@ class PaletteIndex {
       void Function(BuildContext) run, {
       String detail = '',
       List<String> keywords = const [],
+      bool remember = true,
     }) {
       final item = PaletteItem(
+        key: 'action:$title',
         section: PaletteSection.actions,
         title: title,
         detail: detail,
         icon: icon,
         run: run,
+        remember: remember,
       );
       actions.add(item);
       entries.add(entry(item, keywords));
@@ -116,6 +122,7 @@ class PaletteIndex {
       (context) => signOutAndLeave(context),
       detail: 'Von diesem Gerät abmelden',
       keywords: ['Logout', 'ausloggen'],
+      remember: false,
     );
 
     if (may('/clients')) {
@@ -223,15 +230,20 @@ class PaletteIndex {
 
   final pages = <PaletteItem>[];
   final actions = <PaletteItem>[];
+  final _byKey = <String, PaletteItem>{};
   late final SearchIndex<PaletteItem> _search;
 
-  /// The groups to show for [text], best group first. A blank query lists
-  /// the pages; a leading `>`, `@` or `#` narrows the search.
-  List<PaletteGroup> query(String text) {
+  /// The groups to show for [text], best group first. A blank query lists the
+  /// [recent] entries, the pages and the actions; a leading `>`, `@` or `#` narrows the search.
+  List<PaletteGroup> query(String text, {List<String> recent = const []}) {
     final (scope, rest) = PaletteScope.parse(text);
     if (rest.isEmpty) {
       return switch (scope) {
-        PaletteScope.all => [_group(PaletteSection.pages, pages)],
+        PaletteScope.all => [
+          ?_recentGroup(recent),
+          _group(PaletteSection.pages, pages),
+          _group(PaletteSection.actions, actions),
+        ],
         PaletteScope.commands => [
           _group(PaletteSection.actions, actions),
           _group(PaletteSection.pages, pages),
@@ -255,6 +267,17 @@ class PaletteIndex {
       }
     }
     return [for (final e in bySection.entries) PaletteGroup(e.key, e.value)];
+  }
+
+  /// The recent entries that still exist for this role, newest first.
+  PaletteGroup? _recentGroup(List<String> keys) {
+    final hits = [
+      for (final key in keys)
+        if (_byKey[key] case final item?) PaletteHit(item),
+    ];
+    return hits.isEmpty
+        ? null
+        : PaletteGroup(PaletteSection.pages, hits, heading: 'Zuletzt geöffnet');
   }
 
   PaletteGroup _group(PaletteSection section, List<PaletteItem> items) =>

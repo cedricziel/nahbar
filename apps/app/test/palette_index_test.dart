@@ -51,12 +51,15 @@ void main() {
     expect(index.pages.map((p) => p.title), contains('Kunden'));
   });
 
-  test('lists the pages for a blank query', () {
+  test('lists the pages and then the actions for a blank query', () {
     playRole('office');
     final groups = PaletteIndex(appState).query('  ');
 
-    expect(groups.single.section, PaletteSection.pages);
-    expect(groups.single.hits.first.item.title, 'Übersicht');
+    expect(groups.map((g) => g.section), [
+      PaletteSection.pages,
+      PaletteSection.actions,
+    ]);
+    expect(groups.first.hits.first.item.title, 'Übersicht');
   });
 
   test('puts the group of the best match first and caps each group', () {

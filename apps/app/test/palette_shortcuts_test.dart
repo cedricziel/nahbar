@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:nahbar/palette/palette_panel.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:nahbar/screens/global_search.dart';
 import 'package:nahbar/screens/shell.dart';
 import 'package:nahbar/theme.dart';
@@ -18,7 +19,10 @@ Future<void> chord(WidgetTester tester, LogicalKeyboardKey modifier) async {
 
 void main() {
   setUpAll(() => initializeDateFormatting('de_DE'));
-  setUp(() => playRole('office'));
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    playRole('office');
+  });
   tearDown(() => playRole('office'));
 
   group('shortcuts', () {

@@ -88,4 +88,23 @@ void main() {
     expect(inPalette('Neuer Kunde'), findsOneWidget);
     expect(inPalette(appState.clients.first.name), findsNothing);
   });
+
+  // Story: befehlspalette: Zuletzt geöffneten Kunden wiederfinden
+  testWidgets('Zuletzt geöffneten Kunden wiederfinden', (tester) async {
+    await signIn(tester, 'demo@matthias.de');
+    await pumpUntil(tester, () => appState.clients.isNotEmpty, 'clients');
+    final client = appState.clients.first;
+
+    await openPaletteWith(tester, client.name);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await pumpUntil(
+      tester,
+      () => location().startsWith('/clients/'),
+      'client page',
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.slash);
+    await pumpUntilFound(tester, find.byType(PalettePanel));
+    await pumpUntilFound(tester, inPalette('Zuletzt geöffnet'));
+    expect(inPalette(client.name), findsOneWidget);
+  });
 }

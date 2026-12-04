@@ -1,10 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../theme.dart';
 import 'folding.dart';
+import '../app_state.dart';
 import 'palette_index.dart';
 import 'palette_item.dart';
+import 'palette_recents.dart';
 import 'palette_scope.dart';
 
 var _isOpen = false;
@@ -20,21 +24,31 @@ Future<void> openPalette(
 }) async {
   if (_isOpen) return;
   _isOpen = true;
+  final user = paletteUser(appState);
   PaletteChoice? picked;
   try {
+    final recent = await paletteRecents.load(user);
+    if (!context.mounted) return;
     picked = await showGeneralDialog<PaletteChoice>(
       context: context,
       barrierDismissible: true,
       barrierLabel: 'Befehlspalette schließen',
       barrierColor: Colors.black38,
       transitionDuration: const Duration(milliseconds: 120),
-      pageBuilder: (_, _, _) =>
-          PalettePanel(index: paletteIndexer.index, initialQuery: initialQuery),
+      pageBuilder: (_, _, _) => PalettePanel(
+        index: paletteIndexer.index,
+        initialQuery: initialQuery,
+        recent: recent,
+      ),
     );
   } finally {
     _isOpen = false;
   }
-  if (picked != null && context.mounted) picked.run(context);
+  if (picked == null || !context.mounted) return;
+  if (picked.item.remember) {
+    unawaited(paletteRecents.record(user, picked.item.key));
+  }
+  picked.run(context);
 }
 
 /// [text] with the characters in [spans] set in bold, in the accent colour.
@@ -65,10 +79,18 @@ Text highlighted(String text, List<Span> spans, TextStyle style) {
 final _titleStyle = AppText.body.copyWith(fontWeight: FontWeight.w600);
 
 class PalettePanel extends StatefulWidget {
-  const PalettePanel({super.key, required this.index, this.initialQuery = ''});
+  const PalettePanel({
+    super.key,
+    required this.index,
+    this.initialQuery = '',
+    this.recent = const [],
+  });
 
   final PaletteIndex index;
   final String initialQuery;
+
+  /// Keys of the entries opened last, newest first, shown for a blank query.
+  final List<String> recent;
 
   @override
   State<PalettePanel> createState() => _PalettePanelState();
@@ -77,7 +99,10 @@ class PalettePanel extends StatefulWidget {
 class _PalettePanelState extends State<PalettePanel> {
   late final _controller = TextEditingController(text: widget.initialQuery);
   final _rowKeys = <int, GlobalKey>{};
-  late List<PaletteGroup> _groups = widget.index.query(widget.initialQuery);
+  late List<PaletteGroup> _groups = widget.index.query(
+    widget.initialQuery,
+    recent: widget.recent,
+  );
   var _active = 0;
   var _closed = false;
 
@@ -103,7 +128,7 @@ class _PalettePanelState extends State<PalettePanel> {
   }
 
   void _search(String text) => setState(() {
-    _groups = widget.index.query(text);
+    _groups = widget.index.query(text, recent: widget.recent);
     _active = 0;
   });
 
@@ -270,7 +295,7 @@ class _PalettePanelState extends State<PalettePanel> {
                                     4,
                                   ),
                                   child: Text(
-                                    group.section.label,
+                                    group.title,
                                     style: AppText.label,
                                   ),
                                 ),

@@ -29,12 +29,14 @@ class PaletteAction {
 /// One selectable row of the palette.
 class PaletteItem {
   const PaletteItem({
+    required this.key,
     required this.section,
     required this.title,
     required this.icon,
     required this.run,
     this.detail = '',
     this.actions = const [],
+    this.remember = true,
   });
 
   /// A page of the office navigation: replaces the current page.
@@ -44,6 +46,7 @@ class PaletteItem {
     required IconData icon,
     String detail = '',
   }) : this(
+         key: path,
          section: PaletteSection.pages,
          title: title,
          detail: detail,
@@ -60,6 +63,7 @@ class PaletteItem {
     String detail = '',
     List<PaletteAction> actions = const [],
   }) : this(
+         key: path,
          section: section,
          title: title,
          detail: detail,
@@ -68,6 +72,8 @@ class PaletteItem {
          actions: actions,
        );
 
+  /// Identifies the entry across sessions, e.g. its route.
+  final String key;
   final PaletteSection section;
   final String title;
   final String detail;
@@ -76,6 +82,9 @@ class PaletteItem {
 
   /// The context actions, reached with → or Tab; the first is opening it.
   final List<PaletteAction> actions;
+
+  /// Whether opening it is added to the recents.
+  final bool remember;
 }
 
 /// What the person picked: an entry, or one of its context actions.
@@ -102,8 +111,13 @@ class PaletteHit {
 }
 
 class PaletteGroup {
-  const PaletteGroup(this.section, this.hits);
+  const PaletteGroup(this.section, this.hits, {this.heading});
 
   final PaletteSection section;
   final List<PaletteHit> hits;
+
+  /// Replaces the section's name as the group's heading.
+  final String? heading;
+
+  String get title => heading ?? section.label;
 }
