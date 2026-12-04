@@ -62,6 +62,11 @@ services:
       ASSISTANT_LLM_BASE_URL: ${ASSISTANT_LLM_BASE_URL:-}
       ASSISTANT_LLM_API_KEY: ${ASSISTANT_LLM_API_KEY:-}
       ASSISTANT_LLM_MODEL: ${ASSISTANT_LLM_MODEL:-}
+      # OpenTelemetry: traces, metrics and logs of the API, plus the app's
+      # exports relayed through /api/v1/telemetry. Unset keeps telemetry off.
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_EXPORTER_OTLP_HEADERS: ${OTEL_EXPORTER_OTLP_HEADERS:-}
+      OTEL_RESOURCE_ATTRIBUTES: ${OTEL_RESOURCE_ATTRIBUTES:-deployment.environment.name=production}
     depends_on:
       seed:
         condition: service_completed_successfully

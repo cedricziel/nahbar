@@ -65,6 +65,9 @@ Die `.env` liegt neben `docker-compose.yml` auf Hive (`/mnt/hive/apps/matthias/.
 | `ASSISTANT_LLM_BASE_URL`        | nein    | leer                       | OpenAI-kompatible Basis-URL. Aktiviert den LLM-Modus nur zusammen mit `ASSISTANT_LLM_MODEL`.                                                              |
 | `ASSISTANT_LLM_MODEL`           | nein    | leer                       | Modellname.                                                                                                                                               |
 | `ASSISTANT_LLM_API_KEY`         | nein    | leer                       | Optionaler Schlüssel für den LLM-Anbieter.                                                                                                                |
+| `OTEL_EXPORTER_OTLP_ENDPOINT`   | nein    | leer                       | OTLP/HTTP-Collector für Traces, Metriken und Logs der API und der App. Leer: keine Telemetrie.                                                            |
+| `OTEL_EXPORTER_OTLP_HEADERS`    | nein    | leer                       | Header für den Collector, z. B. `Authorization=Bearer%20<Schlüssel>`. Nur die API kennt sie.                                                              |
+| `OTEL_RESOURCE_ATTRIBUTES`      | nein    | `deployment.environment.name=production` | Zusätzliche Ressourcenattribute der API.                                                                                                    |
 
 Ein Tippfehler im Namen einer Variable fällt nicht auf. Compose ignoriert unbekannte Einträge in der `.env`.
 
