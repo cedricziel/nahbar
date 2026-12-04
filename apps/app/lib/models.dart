@@ -99,6 +99,13 @@ class Client {
   final DateTime? assignmentValidUntil;
 
   String get address => '$street, $zip $city';
+
+  String get statusLabel => switch (status) {
+    'active' => 'Aktiv',
+    'paused' => 'Pausiert',
+    _ => 'Beendet',
+  };
+
   int get age {
     final now = DateTime.now();
     var years = now.year - birthDate.year;
