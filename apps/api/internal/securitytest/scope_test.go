@@ -54,6 +54,12 @@ func TestClientUserSeesOnlyOwnData(t *testing.T) {
 			break
 		}
 	}
+	for _, v := range a.office().get(t, "/api/v1/visits?limit=2000").items(t) {
+		if v["clientId"] != client.clientID {
+			probes = append(probes, "/api/v1/visits/"+v["id"].(string))
+			break
+		}
+	}
 	for _, path := range probes {
 		if res := client.do(t, "GET", path, nil); !denied(res.status) {
 			t.Errorf("GET %s as client user: status %d, want 403 or 404", path, res.status)
@@ -61,7 +67,7 @@ func TestClientUserSeesOnlyOwnData(t *testing.T) {
 	}
 	for _, path := range []string{
 		"/api/v1/visits", "/api/v1/employees", "/api/v1/absences", "/api/v1/trips", "/api/v1/travel-statements",
-		"/api/v1/visits/" + a.first(t, "visit"), "/api/v1/employees/" + a.first(t, "employee"),
+		"/api/v1/employees/" + a.first(t, "employee"),
 	} {
 		if res := client.do(t, "GET", path, nil); !denied(res.status) {
 			t.Errorf("GET %s as client user: status %d, want 403 or 404", path, res.status)
