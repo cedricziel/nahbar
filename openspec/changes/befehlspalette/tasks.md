@@ -2,8 +2,8 @@
 
 ## 1. Suchmaschine
 
-- [ ] 1.1 Normalisierung, Rangfolge, mehrere Begriffe, Trefferbereiche und stabile Reihenfolge; `flutter test test/palette_engine_test.dart` besteht
-- [ ] 1.2 Index mit mehreren tausend Einträgen antwortet auf eine Eingabe ohne spürbare Verzögerung; derselbe Test enthält eine Zeitgrenze
+- [x] 1.1 Normalisierung, Rangfolge, mehrere Begriffe, Trefferbereiche und stabile Reihenfolge; `flutter test test/palette_engine_test.dart` besteht
+- [x] 1.2 Index mit mehreren tausend Einträgen antwortet auf eine Eingabe ohne spürbare Verzögerung; derselbe Test enthält eine Zeitgrenze
 
 ## 2. Palette
 
