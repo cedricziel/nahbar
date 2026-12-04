@@ -763,13 +763,32 @@ class ApiClient {
   Future<Client> createClient(Client client) async =>
       clientFromJson(await _request('/clients', data: clientToJson(client)));
 
-  Future<Client> updateClient(Client client) async => clientFromJson(
-    await _request(
+  /// Saves [client]; a set or moved contract end also reports what that did
+  /// to the planning.
+  Future<({Client client, ContractEnd? contractEnd})> updateClient(
+    Client client,
+  ) async {
+    final row = await _request(
       '/clients/${client.id}',
       data: clientToJson(client),
       method: 'PUT',
+    );
+    return (
+      client: clientFromJson(row),
+      contractEnd: contractEndFromJson(row['contractEnd']),
+    );
+  }
+
+  /// What a contract end on [endDate] would do, without saving it.
+  Future<ContractEnd> contractEndPreview(
+    String clientId,
+    DateTime endDate,
+  ) async => contractEndFromJson(
+    await _request(
+      '/clients/$clientId/contract-end',
+      query: {'endDate': apiDate(endDate)},
     ),
-  );
+  )!;
 
   /// Saves [employee]; an update that set or moved the exit date also
   /// reports what that did to the planning.
