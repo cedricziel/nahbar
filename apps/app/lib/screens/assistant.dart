@@ -845,6 +845,11 @@ void showMcpKeys(BuildContext context) {
   );
 }
 
+String _lastUse(ApiKey key) => switch (key.lastUsedAt) {
+  final at? => 'Zuletzt genutzt: ${dateDe(at)}, ${timeDe(at)}',
+  null => 'Noch nie genutzt',
+};
+
 class _McpKeysDialog extends StatefulWidget {
   const _McpKeysDialog();
 
@@ -973,7 +978,7 @@ class _McpKeysDialogState extends State<_McpKeysDialog> {
                         contentPadding: EdgeInsets.zero,
                         title: Text(key.name),
                         subtitle: Text(
-                          'Erstellt am ${dateDe(key.createdAt)}'
+                          'Erstellt am ${dateDe(key.createdAt)} · ${_lastUse(key)}'
                           '${key.allowedCidrs.isEmpty ? '' : ' · nur ${key.allowedCidrs.join(', ')}'}',
                         ),
                         trailing: IconButton(
