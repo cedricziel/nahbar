@@ -51,6 +51,7 @@ class Client {
     this.payerId,
     this.assignmentSigned = false,
     this.contacts = const [],
+    this.insuranceNumber = '',
   });
 
   final String id;
@@ -78,6 +79,9 @@ class Client {
   final String? payerId;
   final bool assignmentSigned;
   final List<ClientContact> contacts;
+
+  /// Krankenversichertennummer; empty for self-payers.
+  final String insuranceNumber;
 
   String get address => '$street, $zip $city';
   int get age {

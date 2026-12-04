@@ -45,6 +45,7 @@ Client clientFromJson(Json row) => Client(
   plannedHours: row.decimal('plannedHours'),
   actualHours: row.decimal('actualHours'),
   notes: row.text('notes'),
+  insuranceNumber: row.text('insuranceNumber'),
   contacts: row
       .rows('contacts')
       .map(
@@ -74,6 +75,7 @@ Json clientToJson(Client client) => {
   'budgetCents': client.budgetCents,
   'status': client.status,
   'notes': client.notes,
+  'insuranceNumber': client.insuranceNumber,
   'contacts': [
     for (final contact in client.contacts)
       {

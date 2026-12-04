@@ -121,6 +121,40 @@ void main() {
 
     final saved = appState.clients.firstWhere((c) => c.id == unassigned.id);
     expect(saved.payerId, isNull);
+    expect(saved.insuranceNumber, isEmpty);
+  });
+
+  testWidgets('the insurance number is checked and stored in capitals', (
+    tester,
+  ) async {
+    final original = appState.clients.firstWhere(
+      (c) => c.billingMode == 'Abtretung',
+    );
+    await pumpHost(
+      tester,
+      (context) => showClientDialog(context, existing: original),
+    );
+    expect(
+      tester.widget<TextField>(field('Versichertennummer')).controller!.text,
+      original.insuranceNumber,
+    );
+
+    await tester.enterText(field('Versichertennummer'), 'A12345');
+    await tester.tap(find.text('Speichern'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Ein Buchstabe und neun Ziffern, z. B. A123456780.'),
+      findsOneWidget,
+    );
+
+    await tester.enterText(field('Versichertennummer'), ' k987654321 ');
+    await tester.tap(find.text('Speichern'));
+    await tester.pumpAndSettle();
+    expect(find.text('Kunden bearbeiten'), findsNothing);
+    expect(
+      appState.clients.firstWhere((c) => c.id == original.id).insuranceNumber,
+      'K987654321',
+    );
   });
 
   testWidgets('an absurd amount is rejected instead of crashing the save', (
