@@ -206,3 +206,20 @@ func TestEmployeeValidationAndAccess(t *testing.T) {
 	e.do("PUT", "/api/v1/employees/"+id, mdOtherTeam, edit).want(t, 404)
 	e.do("PUT", "/api/v1/employees/not-a-uuid", mdOffice, edit).want(t, 404)
 }
+
+func TestClientUpdateValidatesPayerChangeAndAuditsPriorValues(t *testing.T) {
+	e := newMDEnv(t)
+	payload := mdClientPayload(e.fx.PayerID)
+	payload["endDate"] = "2030-12-31"
+	id := e.do("POST", "/api/v1/clients", mdOffice, payload).want(t, 201).Body["id"].(string)
+
+	foreign := mdClientPayload(e.other.PayerID)
+	e.do("PUT", "/api/v1/clients/"+id, mdOffice, foreign).want(t, 422).field(t, "payerId")
+
+	payload["endDate"] = "2031-01-31"
+	e.do("PUT", "/api/v1/clients/"+id, mdOffice, payload).want(t, 200)
+	prior := e.scalar(t, `SELECT before->>'endDate' FROM audit_log WHERE entity='client' AND entity_id=$1 AND action='update' ORDER BY created_at DESC LIMIT 1`, id)
+	if prior != "2030-12-31" {
+		t.Fatalf("audit before.endDate = %q, want 2030-12-31", prior)
+	}
+}

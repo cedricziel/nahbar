@@ -2,11 +2,13 @@ package api
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5"
 )
 
 const clientSelect = `
@@ -132,7 +134,10 @@ func (s *Server) createClient(w http.ResponseWriter, r *http.Request) {
 	}
 	req.applyDefaults()
 	errs := validateClient(req)
-	s.checkPayer(r, req.PayerID, "", errs)
+	if err := s.checkPayer(r, req.PayerID, "", errs); err != nil {
+		fail(w, http.StatusInternalServerError, "could not check payer")
+		return
+	}
 	if len(errs) > 0 {
 		failValidation(w, errs)
 		return
@@ -169,14 +174,17 @@ func (s *Server) updateClient(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "client not found")
 		return
 	}
+	if !s.lockRow(w, r, "clients", id, "client") {
+		return
+	}
 	current, err := scanClient(s.q(r).QueryRow(r.Context(), clientSelect+" WHERE c.tenant_id=$1 AND c.id=$2", c.TenantID, id))
 	if err != nil {
-		fail(w, http.StatusNotFound, "client not found")
+		fail(w, http.StatusInternalServerError, "could not load client")
 		return
 	}
 	before := current.request()
-	req := before
-	req.Contacts = nil // a decoded array must not inherit fields of the stored elements
+	req := current.request() // separate copy: decoding writes through pointer fields
+	req.Contacts = nil       // a decoded array must not inherit fields of the stored elements
 	if err := decode(r, &req); err != nil {
 		fail(w, http.StatusBadRequest, "invalid payload")
 		return
@@ -186,7 +194,10 @@ func (s *Server) updateClient(w http.ResponseWriter, r *http.Request) {
 	}
 	req.applyDefaults()
 	errs := validateClient(req)
-	s.checkPayer(r, req.PayerID, derefString(current.PayerID), errs)
+	if err := s.checkPayer(r, req.PayerID, derefString(current.PayerID), errs); err != nil {
+		fail(w, http.StatusInternalServerError, "could not check payer")
+		return
+	}
 	if len(errs) > 0 {
 		failValidation(w, errs)
 		return
@@ -218,10 +229,14 @@ func (c Client) request() clientRequest {
 	req := clientRequest{
 		FirstName: c.FirstName, LastName: c.LastName, BirthDate: c.BirthDate.Format(dayLayout),
 		CareLevel: c.CareLevel, Street: c.Street, Zip: c.Zip, City: c.City, Lat: c.Lat, Lng: c.Lng,
-		Phone: c.Phone, Email: c.Email, PayerID: c.PayerID, BillingMode: c.BillingMode,
+		Phone: c.Phone, Email: c.Email, BillingMode: c.BillingMode,
 		AssignmentSigned: c.AssignmentSigned, BudgetCents: c.BudgetCents,
 		VerhinderungBudgetCents: c.VerhinderungBudgetCents, Status: c.Status,
 		StartDate: c.StartDate.Format(dayLayout), Notes: c.Notes, Contacts: c.Contacts,
+	}
+	if c.PayerID != nil {
+		payer := *c.PayerID
+		req.PayerID = &payer
 	}
 	if c.EndDate != nil {
 		end := c.EndDate.Format(dayLayout)
@@ -231,23 +246,47 @@ func (c Client) request() clientRequest {
 }
 
 // checkPayer verifies that a client's payer belongs to the tenant and is
-// active. A payer the client already has stays valid after deactivation.
-func (s *Server) checkPayer(r *http.Request, payerID *string, currentID string, errs fieldErrors) {
+// active. A payer the client already has stays valid after deactivation. The
+// row stays locked until the client write commits, so deletePayer cannot
+// deactivate it in between.
+func (s *Server) checkPayer(r *http.Request, payerID *string, currentID string, errs fieldErrors) error {
 	if payerID == nil || *payerID == "" || *payerID == currentID {
-		return
+		return nil
 	}
 	if !mustUUID(*payerID) {
 		errs.add("payerId", "invalid")
-		return
+		return nil
 	}
 	var active bool
-	err := s.q(r).QueryRow(r.Context(), `SELECT active FROM payers WHERE tenant_id=$1 AND id=$2`, claimsFrom(r.Context()).TenantID, *payerID).Scan(&active)
+	err := s.q(r).QueryRow(r.Context(), `SELECT active FROM payers WHERE tenant_id=$1 AND id=$2 FOR SHARE`,
+		claimsFrom(r.Context()).TenantID, *payerID).Scan(&active)
 	switch {
-	case err != nil:
+	case errors.Is(err, pgx.ErrNoRows):
 		errs.add("payerId", "unknown_reference")
+	case err != nil:
+		return err
 	case !active:
 		errs.add("payerId", "inactive")
 	}
+	return nil
+}
+
+// lockRow takes a row lock on a tenant's record so that concurrent partial
+// updates serialize instead of overwriting each other. It answers the request
+// and returns false when the record is missing or the lookup fails.
+func (s *Server) lockRow(w http.ResponseWriter, r *http.Request, table, id, noun string) bool {
+	var found int
+	err := s.q(r).QueryRow(r.Context(), `SELECT 1 FROM `+table+` WHERE tenant_id=$1 AND id=$2 FOR UPDATE`,
+		claimsFrom(r.Context()).TenantID, id).Scan(&found)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		fail(w, http.StatusNotFound, noun+" not found")
+	case err != nil:
+		fail(w, http.StatusInternalServerError, "could not load "+noun)
+	default:
+		return true
+	}
+	return false
 }
 
 func derefString(s *string) string {
@@ -461,9 +500,12 @@ func (s *Server) updateEmployee(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "employee not found")
 		return
 	}
+	if !s.lockRow(w, r, "employees", id, "employee") {
+		return
+	}
 	current, err := scanEmployee(s.q(r).QueryRow(r.Context(), employeeSelect+" WHERE e.tenant_id=$1 AND e.id=$2", c.TenantID, id))
 	if err != nil {
-		fail(w, http.StatusNotFound, "employee not found")
+		fail(w, http.StatusInternalServerError, "could not load employee")
 		return
 	}
 	before := current.request()
