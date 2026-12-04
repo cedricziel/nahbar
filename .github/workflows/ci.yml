@@ -56,6 +56,12 @@ jobs:
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
       - run: flutter build web --release
+      - uses: actions/upload-artifact@v7
+        with:
+          name: web-build
+          path: apps/app/build/web
+          retention-days: 1
+          if-no-files-found: error
   openspec:
     runs-on: ubuntu-latest
     steps:
@@ -65,27 +71,111 @@ jobs:
           node-version: "22"
       - run: npx -y @fission-ai/openspec@2.2.0 validate --all
   docker:
-    needs: backend
+    needs: [backend, flutter]
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      API_IMAGE: ghcr.io/cedricziel/matthias-api
+      WEB_IMAGE: ghcr.io/cedricziel/matthias-web
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
         with:
-          go-version: "1.27"
-          cache-dependency-path: apps/api/go.sum
-      - name: Build Linux binaries
-        working-directory: apps/api
-        run: |
-          mkdir -p ../../deploy/hive/bin
-          for cmd in server migrate seed retention; do
-            output="$cmd"
-            if [ "$cmd" = server ]; then output=api; fi
-            CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags='-s -w' -o "../../deploy/hive/bin/$output" "./cmd/$cmd"
-          done
-      - run: docker build -f deploy/hive/api.Dockerfile deploy/hive
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: web-build
+          path: apps/app/build/web
+      - uses: docker/setup-buildx-action@v4
+      - name: Build API image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: deploy/hive/api.Dockerfile
+          load: true
+          tags: ${{ env.API_IMAGE }}:ci
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,scope=api,mode=max
+          provenance: false
+      - name: Build web image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: deploy/hive/web.Dockerfile
+          load: true
+          tags: ${{ env.WEB_IMAGE }}:ci
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,scope=web,mode=max
+          provenance: false
       - name: Check nginx client-address trust
-        run: deploy/hive/test/nginx-trust.sh
+        run: WEB_IMAGE="$WEB_IMAGE:ci" deploy/hive/test/nginx-trust.sh
       - name: Check nginx access log hides query strings
         run: deploy/hive/test/nginx-log.sh
       - name: Check compose settings
         run: deploy/hive/test/compose-env.sh
+      - name: Smoke-test the compose stack
+        run: IMAGE_TAG=ci deploy/hive/test/compose-smoke.sh
+
+  # Only pushes to main may write packages; PR and branch runs never get the token scope.
+  publish:
+    needs: docker
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      API_IMAGE: ghcr.io/cedricziel/matthias-api
+      WEB_IMAGE: ghcr.io/cedricziel/matthias-web
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: web-build
+          path: apps/app/build/web
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: API image tags
+        id: api_meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ env.API_IMAGE }}
+          tags: |
+            type=sha,format=long,prefix=
+            type=raw,value=main
+            type=raw,value=latest
+      - name: Web image tags
+        id: web_meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ env.WEB_IMAGE }}
+          tags: |
+            type=sha,format=long,prefix=
+            type=raw,value=main
+            type=raw,value=latest
+      - name: Push API image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: deploy/hive/api.Dockerfile
+          push: true
+          tags: ${{ steps.api_meta.outputs.tags }}
+          labels: ${{ steps.api_meta.outputs.labels }}
+          cache-from: type=gha,scope=api
+          provenance: false
+      - name: Push web image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: deploy/hive/web.Dockerfile
+          push: true
+          tags: ${{ steps.web_meta.outputs.tags }}
+          labels: ${{ steps.web_meta.outputs.labels }}
+          cache-from: type=gha,scope=web
+          provenance: false
