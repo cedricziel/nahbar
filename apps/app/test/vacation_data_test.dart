@@ -141,4 +141,35 @@ void main() {
     expect(state.holidayName(DateTime(2027, 3, 25)), isNull);
     expect(state.holidayName(DateTime(2028, 1, 1)), isNull);
   });
+
+  test('affected visits come from the absence endpoint', () async {
+    final api = FakeApi((request) {
+      if (request.uri.path == '/api/v1/absences/absence/affected-visits') {
+        return {
+          'total': 1,
+          'items': [
+            {
+              'id': 'v1',
+              'clientName': 'Karl Kunde',
+              'serviceName': 'Einzelbetreuung',
+              'plannedStart': '2026-12-14T08:00:00Z',
+              'plannedEnd': '2026-12-14T09:30:00Z',
+              'status': 'planned',
+            },
+          ],
+        };
+      }
+      return _office().respond(request);
+    });
+    final state = api.state();
+    addTearDown(state.dispose);
+    await state.connect('b@x.de', 'pw');
+
+    final visits = await state.affectedVisits(state.absences.single);
+
+    expect(visits.single.clientName, 'Karl Kunde');
+    expect(visits.single.serviceName, 'Einzelbetreuung');
+    expect(visits.single.end.difference(visits.single.start).inMinutes, 90);
+    expect(api.calls.last, 'GET /api/v1/absences/absence/affected-visits');
+  });
 }

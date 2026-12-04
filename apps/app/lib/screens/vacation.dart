@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../app_state.dart';
 import '../models.dart';
@@ -195,73 +196,79 @@ class _RequestRow extends StatelessWidget {
       decoration: const BoxDecoration(
         border: Border(bottom: BorderSide(color: NahbarColors.border)),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Avatar(
-            initials: initials(
-              absence.employeeName.split(' ').first,
-              absence.employeeName.split(' ').last,
-            ),
-            color: absence.type == 'sick'
-                ? NahbarColors.rose
-                : NahbarColors.amber,
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  absence.employeeName,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
+          Row(
+            children: [
+              Avatar(
+                initials: initials(
+                  absence.employeeName.split(' ').first,
+                  absence.employeeName.split(' ').last,
+                ),
+                color: absence.type == 'sick'
+                    ? NahbarColors.rose
+                    : NahbarColors.amber,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      absence.employeeName,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      '${absence.typeLabel} · ${dateDe(absence.start)} – ${dateDe(absence.end)} · ${absence.days.toStringAsFixed(0)} Tage',
+                      style: AppText.small,
+                    ),
+                  ],
+                ),
+              ),
+              if (absence.status == 'requested' && appState.canPlan) ...[
+                OutlinedButton(
+                  onPressed: appState.saving(absence.id)
+                      ? null
+                      : () => runApiAction(
+                          context,
+                          () => appState.rejectAbsence(absence.id),
+                        ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: NahbarColors.rose,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 9,
+                    ),
                   ),
+                  child: const Text('Ablehnen'),
                 ),
-                Text(
-                  '${absence.typeLabel} · ${dateDe(absence.start)} – ${dateDe(absence.end)} · ${absence.days.toStringAsFixed(0)} Tage',
-                  style: AppText.small,
+                const SizedBox(width: 6),
+                FilledButton(
+                  onPressed: appState.saving(absence.id)
+                      ? null
+                      : () => runApiAction(
+                          context,
+                          () => appState.approveAbsence(absence.id),
+                        ),
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 9,
+                    ),
+                  ),
+                  child: const Text('Genehmigen'),
                 ),
+              ] else ...[
+                _absenceStatusChip(absence),
+                _CancelButton(absence: absence),
               ],
-            ),
+            ],
           ),
-          if (absence.status == 'requested' && appState.canPlan) ...[
-            OutlinedButton(
-              onPressed: appState.saving(absence.id)
-                  ? null
-                  : () => runApiAction(
-                      context,
-                      () => appState.rejectAbsence(absence.id),
-                    ),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: NahbarColors.rose,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 9,
-                ),
-              ),
-              child: const Text('Ablehnen'),
-            ),
-            const SizedBox(width: 6),
-            FilledButton(
-              onPressed: appState.saving(absence.id)
-                  ? null
-                  : () => runApiAction(
-                      context,
-                      () => appState.approveAbsence(absence.id),
-                    ),
-              style: FilledButton.styleFrom(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 9,
-                ),
-              ),
-              child: const Text('Genehmigen'),
-            ),
-          ] else ...[
-            _absenceStatusChip(absence),
-            _CancelButton(absence: absence),
-          ],
+          _ConflictPanel(absence: absence),
         ],
       ),
     );
@@ -277,6 +284,135 @@ Color _absenceStatusColor(Absence a) => switch (a.status) {
 
 Widget _absenceStatusChip(Absence a) =>
     StatusChip(a.statusLabel, _absenceStatusColor(a));
+
+/// Shows planners which visits of the absent employee need a substitute.
+/// Open requests load it at once so the impact is visible before approving;
+/// approved absences load it on demand.
+class _ConflictPanel extends StatefulWidget {
+  const _ConflictPanel({required this.absence});
+  final Absence absence;
+
+  @override
+  State<_ConflictPanel> createState() => _ConflictPanelState();
+}
+
+class _ConflictPanelState extends State<_ConflictPanel> {
+  static const _shown = 5;
+  Future<List<AffectedVisit>>? _visits;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.absence.status == 'requested') _load();
+  }
+
+  void _load() {
+    _visits = appState.affectedVisits(widget.absence);
+  }
+
+  /// Opens the schedule on the week of the first affected visit.
+  Future<void> _openSchedule(DateTime firstVisit) async {
+    final monday = DateUtils.dateOnly(
+      firstVisit.subtract(Duration(days: firstVisit.weekday - 1)),
+    );
+    await runApiAction(context, () => appState.loadSchedule(monday));
+    if (mounted) context.go('/schedule');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final absence = widget.absence;
+    final today = DateUtils.dateOnly(DateTime.now());
+    if (!appState.canPlan || !absence.canCancel(today)) {
+      return const SizedBox.shrink();
+    }
+    final visits = _visits;
+    if (visits == null) {
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton(
+          key: ValueKey('check-${absence.id}'),
+          onPressed: () => setState(_load),
+          child: const Text('Betroffene Einsätze prüfen'),
+        ),
+      );
+    }
+    return Container(
+      key: ValueKey('conflicts-${absence.id}'),
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: NahbarColors.sand,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: FutureBuilder<List<AffectedVisit>>(
+        future: visits,
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return const Text(
+              'Betroffene Einsätze konnten nicht geladen werden.',
+              style: AppText.small,
+            );
+          }
+          final items = snapshot.data;
+          if (items == null) {
+            return const Text(
+              'Einsätze werden geprüft …',
+              style: AppText.small,
+            );
+          }
+          if (items.isEmpty) {
+            return const Text('Keine Einsätze betroffen', style: AppText.small);
+          }
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                items.length == 1
+                    ? '1 Einsatz betroffen'
+                    : '${items.length} Einsätze betroffen',
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: NahbarColors.amber,
+                ),
+              ),
+              for (final v in items.take(_shown))
+                Padding(
+                  padding: const EdgeInsets.only(top: 3),
+                  child: Text(
+                    '${dateShort(v.start)} ${timeDe(v.start)}–${timeDe(v.end)} · ${v.clientName} · ${v.serviceName}',
+                    style: AppText.small,
+                  ),
+                ),
+              if (items.length > _shown)
+                Padding(
+                  padding: const EdgeInsets.only(top: 3),
+                  child: Text(
+                    '+ ${items.length - _shown} weitere',
+                    style: AppText.small,
+                  ),
+                ),
+              const SizedBox(height: 6),
+              Text(
+                absence.status == 'requested'
+                    ? 'Vor der Genehmigung Vertretungen im Dienstplan zuweisen.'
+                    : 'Vertretungen im Dienstplan zuweisen.',
+                style: AppText.small,
+              ),
+              const SizedBox(height: 6),
+              OutlinedButton(
+                key: ValueKey('substitute-${absence.id}'),
+                onPressed: () => _openSchedule(items.first.start),
+                child: const Text('Vertretung zuweisen'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
 
 /// Withdraws a request or cancels (Storno) an absence that is not over yet.
 class _CancelButton extends StatelessWidget {
@@ -909,6 +1045,7 @@ class _MobileAbsenceList extends StatelessWidget {
                     alignment: Alignment.centerRight,
                     child: _CancelButton(absence: a),
                   ),
+                _ConflictPanel(absence: a),
               ],
             ),
           ),

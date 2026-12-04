@@ -249,6 +249,14 @@ Map<String, String> holidaysFromJson(Json row) => {
   for (final item in row.rows('items')) item.text('date'): item.text('name'),
 };
 
+AffectedVisit affectedVisitFromJson(Json row) => AffectedVisit(
+  id: row.text('id'),
+  clientName: row.text('clientName'),
+  serviceName: row.text('serviceName'),
+  start: DateTime.parse(row.text('plannedStart')).toLocal(),
+  end: DateTime.parse(row.text('plannedEnd')).toLocal(),
+);
+
 Invoice invoiceFromJson(Json row) => Invoice(
   id: row.text('id'),
   number: row.text('number').isEmpty ? '—' : row.text('number'),

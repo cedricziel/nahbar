@@ -228,6 +228,10 @@ class ApiClient {
     ),
   );
 
+  /// Planned visits of the absent employee that fall into the absence.
+  Future<List<AffectedVisit>> affectedVisits(String absenceId) =>
+      _list('/absences/$absenceId/affected-visits', affectedVisitFromJson);
+
   /// NRW public holidays of [year] by ISO date.
   Future<Map<String, String>> holidays(int year) async =>
       holidaysFromJson(await _request('/holidays', query: {'year': year}));

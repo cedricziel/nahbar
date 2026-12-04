@@ -372,6 +372,27 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// The employee's planned visits within [absence], which need a substitute.
+  /// Demo mode derives them from the local visits.
+  Future<List<AffectedVisit>> affectedVisits(Absence absence) async {
+    if (connected) return _api.affectedVisits(absence.id);
+    final until = absence.end.add(const Duration(days: 1));
+    return [
+      for (final v in visits)
+        if (v.employeeName == absence.employeeName &&
+            (v.status == 'planned' || v.status == 'in_progress') &&
+            !v.start.isBefore(absence.start) &&
+            v.start.isBefore(until))
+          AffectedVisit(
+            id: v.id,
+            clientName: v.clientName,
+            serviceName: v.serviceName,
+            start: v.start,
+            end: v.end,
+          ),
+    ]..sort((a, b) => a.start.compareTo(b.start));
+  }
+
   final _holidays = <int, Map<String, String>>{};
 
   /// Loads the public holidays of [year] once; without a connection (demo) or
