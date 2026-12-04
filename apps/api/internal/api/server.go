@@ -41,11 +41,16 @@ type Server struct {
 	cfg     config.Config
 	db      *pgxpool.Pool
 	limiter *ratelimit.Limiter
-	llm     *llm.Client // nil unless the assistant LLM mode is configured
+	// loginFailures counts failed logins per client address and per email.
+	loginFailures *ratelimit.FailureLimiter
+	llm           *llm.Client // nil unless the assistant LLM mode is configured
 }
 
 func New(cfg config.Config, pool *pgxpool.Pool) *Server {
-	s := &Server{cfg: cfg, db: pool, limiter: ratelimit.New(cfg.APIKeyRateLimitPerMinute, nil)}
+	s := &Server{
+		cfg: cfg, db: pool, limiter: ratelimit.New(cfg.APIKeyRateLimitPerMinute, nil),
+		loginFailures: ratelimit.NewFailureLimiter(cfg.LoginMaxFailures, time.Duration(cfg.LoginWindowMinutes)*time.Minute, nil),
+	}
 	if cfg.AssistantLLMBaseURL != "" && cfg.AssistantLLMModel != "" {
 		s.llm = llm.New(cfg.AssistantLLMBaseURL, cfg.AssistantLLMAPIKey, cfg.AssistantLLMModel)
 	}

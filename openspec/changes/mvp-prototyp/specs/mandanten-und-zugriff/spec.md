@@ -22,7 +22,7 @@ Das System SHALL jeden fachlichen Datensatz genau einem Mandanten zuordnen. Die 
 
 ### Requirement: Anmeldung und Sitzung
 
-Das System SHALL eine Anmeldung per E-Mail und Passwort bereitstellen. Nach erfolgreicher Anmeldung MUST ein zeitlich begrenztes Zugriffstoken ausgegeben werden; abgelaufene oder ungültige Token MUST zu `401 Unauthorized` führen.
+Das System SHALL eine Anmeldung per E-Mail und Passwort bereitstellen. Nach erfolgreicher Anmeldung MUST ein zeitlich begrenztes Zugriffstoken ausgegeben werden; abgelaufene oder ungültige Token MUST zu `401 Unauthorized` führen. Fehlgeschlagene Anmeldungen MUST je Client-Adresse und je E-Mail-Adresse begrenzt werden (Standard: 10 Fehlversuche in 15 Minuten, konfigurierbar). Danach MUST das System weitere Anmeldungen mit `429 Too Many Requests` und `Retry-After` ablehnen, auch bei richtigem Passwort. Die Client-Adresse MUST aus dem vom Betreiber konfigurierten Proxy-Header stammen und darf nicht aus frei vom Client gesetzten Headern übernommen werden.
 
 #### Scenario: Erfolgreiche Anmeldung
 
@@ -33,6 +33,11 @@ Das System SHALL eine Anmeldung per E-Mail und Passwort bereitstellen. Nach erfo
 
 - **WHEN** ein Benutzer ein falsches Passwort eingibt
 - **THEN** antwortet das System mit `401 Unauthorized` und ohne Hinweis, ob die E-Mail existiert
+
+#### Scenario: Zu viele Fehlversuche
+
+- **WHEN** von einer Adresse oder für eine E-Mail-Adresse das Limit an fehlgeschlagenen Anmeldungen erreicht ist
+- **THEN** antwortet das System mit `429 Too Many Requests` und `Retry-After`, bis der älteste Fehlversuch aus dem Zeitfenster fällt; eine erfolgreiche Anmeldung setzt nur den Zähler der E-Mail-Adresse zurück
 
 #### Scenario: Abgelaufenes Token
 

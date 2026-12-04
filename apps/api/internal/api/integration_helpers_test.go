@@ -41,7 +41,10 @@ type tenantFx struct {
 	Tokens                                       map[string]string
 }
 
-func newEnv(t *testing.T) *itEnv {
+func newEnv(t *testing.T) *itEnv { return newEnvWith(t, nil) }
+
+// newEnvWith lets a test adjust the server config, e.g. to enable the login limiter.
+func newEnvWith(t *testing.T, tweak func(*config.Config)) *itEnv {
 	t.Helper()
 	ownerURL := os.Getenv("TEST_DATABASE_URL")
 	if ownerURL == "" {
@@ -67,6 +70,9 @@ func newEnv(t *testing.T) *itEnv {
 		t.Fatal(err)
 	}
 	cfg := config.Config{JWTSecret: testSecret, TokenTTLHours: 1}
+	if tweak != nil {
+		tweak(&cfg)
+	}
 	return &itEnv{owner: owner, app: app, handler: New(cfg, app).Handler(), hash: hash}
 }
 

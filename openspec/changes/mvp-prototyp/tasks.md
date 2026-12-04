@@ -20,7 +20,7 @@
 
 - [ ] 3.1 Migration für Mandanten, Benutzer, Kunden, Kostenträger, Leistungen, Mitarbeiter, Einsätze, Abwesenheiten, Rechnungen und Fahrten schreiben; `migrate` läuft auf leerer Datenbank fehlerfrei
 - [x] 3.2 `tenant_id` und RLS-Policies für alle fachlichen Tabellen ergänzen; Integrationstest mit zwei Mandanten liefert keine fremden Datensätze
-- [ ] 3.3 Login, JWT, Passwort-Hashing und Rate-Limit implementieren; Tests für gültige, falsche und abgelaufene Anmeldung bestehen
+- [x] 3.3 Login, JWT, Passwort-Hashing und Rate-Limit implementieren; Tests für gültige, falsche und abgelaufene Anmeldung bestehen
 - [x] 3.4 RBAC-Middleware und objektbezogene Prüfungen für die fünf Rollen implementieren; Tests für Feldkraft, Teamleitung und Kunde bestehen
 - [ ] 3.5 Kunden-CRUD inkl. Pflegegrad, Kontakten, Kostenträger, Abtretung und Budget implementieren; API-Tests für Anlage, Validierung und Fremdzugriff bestehen
 - [ ] 3.6 Mitarbeiter-CRUD inkl. Beschäftigungsart, Wochenstunden, Qualifikationen und Urlaubsanspruch implementieren; API-Tests bestehen

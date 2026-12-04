@@ -2,7 +2,10 @@ package api
 
 import (
 	"encoding/json"
+	"math"
 	"net/http"
+	"strconv"
+	"strings"
 	"time"
 
 	"matthias/api/internal/auth"
@@ -20,6 +23,26 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Both budgets are reserved before the password check so parallel requests
+	// cannot overshoot them; a successful login refunds the address slot. The
+	// address comes from clientIP, which only trusts CLIENT_IP_HEADER when the
+	// operator configured it; the email is normalised so case tricks do not
+	// create fresh counters.
+	ipKey := "ip:" + s.clientIP(r).String()
+	emailKey := "email:" + strings.ToLower(strings.TrimSpace(req.Email))
+	refundIP, retry, ok := s.loginFailures.Take(ipKey)
+	if ok {
+		_, retry, ok = s.loginFailures.Take(emailKey)
+		if !ok {
+			refundIP()
+		}
+	}
+	if !ok {
+		w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(retry.Seconds()))))
+		fail(w, http.StatusTooManyRequests, "too many failed login attempts, try again later")
+		return
+	}
+
 	var (
 		userID, tenantID, tenantName, name, email, role, team, employeeID, clientID, hash string
 	)
@@ -34,6 +57,10 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusUnauthorized, "invalid credentials")
 		return
 	}
+	// Only this request's address slot is refunded: clearing the address counter
+	// would let an attacker with one valid login erase the failures of their guesses.
+	refundIP()
+	s.loginFailures.Reset(emailKey)
 
 	claims := auth.Claims{
 		UserID: userID, TenantID: tenantID, TenantName: tenantName,
