@@ -316,13 +316,15 @@ func (s *Server) issueInvoice(w http.ResponseWriter, r *http.Request) {
 		status, clientID string
 		total, budget    int
 		lineCount        int
+		holder, iban     string
 	)
 	err := s.q(r).QueryRow(r.Context(), `
 		SELECT i.status, i.client_id::text, i.total_cents, cl.budget_cents,
-		       (SELECT count(*) FROM invoice_lines l WHERE l.invoice_id=i.id)
-		FROM invoices i JOIN clients cl ON cl.id=i.client_id
+		       (SELECT count(*) FROM invoice_lines l WHERE l.invoice_id=i.id),
+		       t.account_holder, t.iban
+		FROM invoices i JOIN clients cl ON cl.id=i.client_id JOIN tenants t ON t.id=i.tenant_id
 		WHERE i.tenant_id=$1 AND i.id=$2`, c.TenantID, id).
-		Scan(&status, &clientID, &total, &budget, &lineCount)
+		Scan(&status, &clientID, &total, &budget, &lineCount, &holder, &iban)
 	if err != nil {
 		fail(w, http.StatusNotFound, "invoice not found")
 		return
@@ -333,6 +335,10 @@ func (s *Server) issueInvoice(w http.ResponseWriter, r *http.Request) {
 	}
 	if lineCount == 0 {
 		fail(w, http.StatusConflict, "invoice has no lines")
+		return
+	}
+	if !hasBankDetails(holder, iban) {
+		failMissingBankDetails(w)
 		return
 	}
 	if budget > 0 && total > budget && !req.OverrideBudget {
@@ -620,8 +626,11 @@ func deDay(t time.Time) string { return t.Format("02.01.2006") }
 func (s *Server) letterParties(r *http.Request, tenantID string, inv Invoice) (pdf.Provider, pdf.Recipient, error) {
 	var p pdf.Provider
 	if err := s.q(r).QueryRow(r.Context(), `
-		SELECT name, street, zip, city, phone, email, tax_id, ik_number FROM tenants WHERE id=$1`, tenantID).
-		Scan(&p.Name, &p.Street, &p.Zip, &p.City, &p.Phone, &p.Email, &p.TaxID, &p.IKNumber); err != nil {
+		SELECT name, street, zip, city, phone, email, tax_id, ik_number,
+		       account_holder, iban, bic, bank_name, invoice_footer
+		FROM tenants WHERE id=$1`, tenantID).
+		Scan(&p.Name, &p.Street, &p.Zip, &p.City, &p.Phone, &p.Email, &p.TaxID, &p.IKNumber,
+			&p.AccountHolder, &p.IBAN, &p.BIC, &p.BankName, &p.InvoiceFooter); err != nil {
 		return p, pdf.Recipient{}, err
 	}
 	rec := pdf.Recipient{Name: inv.ClientName}

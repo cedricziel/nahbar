@@ -108,3 +108,19 @@ func failBillingValidation(w http.ResponseWriter, fields fieldErrors) {
 		"error": "Die Rechnungsdaten sind unvollständig oder fehlerhaft.", "fields": fields, "messages": messages,
 	})
 }
+
+// hasBankDetails reports whether an invoice may be issued: the PDF needs
+// account holder and IBAN.
+func hasBankDetails(holder, iban string) bool {
+	return holder != "" && iban != ""
+}
+
+// failMissingBankDetails answers 422 with a German message and a reason the app
+// can react to; there is no field map so clients show the message as is.
+func failMissingBankDetails(w http.ResponseWriter) {
+	writeJSON(w, http.StatusUnprocessableEntity, map[string]any{
+		"error": "Die Rechnung kann nicht ausgestellt werden: Die Bankverbindung ist nicht hinterlegt. " +
+			"Bitte Kontoinhaber und IBAN unter Einstellungen › Rechnungsdaten ergänzen.",
+		"reason": "bank_details_missing",
+	})
+}
