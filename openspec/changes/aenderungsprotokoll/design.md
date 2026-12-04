@@ -18,7 +18,7 @@ Verworfen: nur Handler-Aufrufe (55 Stellen, Lücken bei jeder neuen Stelle); nur
 
 Eine Funktion `record_entity_change()` läuft als `AFTER INSERT OR UPDATE OR DELETE FOR EACH ROW` auf jeder erfassten Tabelle. Sie ist `SECURITY DEFINER` und gehört dem Migrationseigentümer. Die Anwendungsrolle `matthias_app` erhält auf `entity_changes` nur `SELECT`; die Historie ist für die Anwendung unveränderlich. Zeilensicherheit filtert nach `tenant_id` wie bei allen Fachtabellen.
 
-Je Tabelle übergibt der Trigger über `TG_ARGV` den Entitätsnamen und die ausgeschlossenen Spalten. Eine Änderung, die nur ausgeschlossene Spalten oder gar nichts verändert, erzeugt keinen Eintrag.
+Je Tabelle übergibt der Trigger über `TG_ARGV` den Entitätsnamen und die ausgeschlossenen Spalten. Das ist der einzige Weg, eine Tabelle zu erfassen oder Spalten auszuschließen: Eine neue Tabelle wird erfasst, indem ihre Migration den Trigger mit ihren auszuschließenden Spalten anlegt, oder sie wird in die Liste der bewusst ausgenommenen Tabellen aufgenommen. Spätere Änderungen tun das in ihrer eigenen Migration, etwa `webhook_subscriptions` mit ausgeschlossener Spalte `secret`. Eine Änderung, die nur ausgeschlossene Spalten oder gar nichts verändert, erzeugt keinen Eintrag.
 
 Erfasste Tabellen: `tenants` (Mandant = `id`), `users`, `api_keys`, `payers`, `service_types`, `service_price_versions`, `employees`, `clients`, `assignments`, `visits`, `visit_attachments`, `absences`, `invoices`, `invoice_lines`, `dunning_entries`, `trips`, `travel_statements`, `mileage_rates`, `client_documents`.
 
@@ -36,7 +36,9 @@ Immer ausgeschlossene Spalten: Passwort-, Schlüssel- und Token-Hashes, `visits.
 
 ### Outbox für Webhooks
 
-Sequenznummern geben nicht die Commit-Reihenfolge wieder. Ein Leser darf nur Zeilen verarbeiten, deren `tx_id` kleiner ist als `pg_snapshot_xmin(pg_current_snapshot())`, und merkt sich die zuletzt verarbeitete Sequenz. Der Index (`seq`) unterstützt das Lesen. Abonnements und Zustellung gehören zur Webhook-Änderung.
+Sequenznummern geben nicht die Commit-Reihenfolge wieder. Ein Leser darf nur Zeilen verarbeiten, deren `tx_id` kleiner ist als `pg_snapshot_xmin(pg_current_snapshot())`, und merkt sich die zuletzt verarbeitete Sequenz. Beide Tabellen erhalten Indizes auf `seq` und auf `tx_id`, weil der Leser Bereiche von Transaktionskennungen abfragt.
+
+Die Aktionsnamen in `audit_log` (`issue`, `pay`, `publish`, `checkin`, `approve` …) werden über Webhooks Teil eines öffentlichen Vertrags. Sie werden nicht umbenannt; eine neue Bedeutung erhält einen neuen Namen. Abonnements und Zustellung gehören zur Webhook-Änderung.
 
 ### Schnittstelle
 
