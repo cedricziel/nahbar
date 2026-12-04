@@ -42,7 +42,7 @@ class _SchedulePageState extends State<SchedulePage> {
       7,
       (i) => DateTime(monday.year, monday.month, monday.day + i),
     );
-    final staff = _planningStaff();
+    final staff = _planningStaff(appState);
     final activeClients = appState.clients
         .where((c) => c.status == 'active')
         .toList();
@@ -381,32 +381,58 @@ class _SchedulePageState extends State<SchedulePage> {
   }
 }
 
-List<Employee> _planningStaff() => appState.connected
-    ? appState.employees
+List<Employee> _planningStaff(AppState app) => app.connected
+    ? app.employees
           .where(
             (e) =>
                 e.active &&
-                (appState.currentUser?.role != 'teamlead' ||
-                    e.team == appState.currentUser?.team),
+                (app.currentUser?.role != 'teamlead' ||
+                    e.team == app.currentUser?.team),
           )
           .toList()
-    : appState.employees;
+    : app.employees;
+
+/// Confirms a save and lists the soft warnings that came with it. The
+/// snackbar stays long enough to read and can be dismissed.
+void _showWithWarnings(
+  ScaffoldMessengerState messenger,
+  String saved,
+  List<String> warnings,
+) {
+  messenger.showSnackBar(
+    SnackBar(
+      duration: warnings.isEmpty
+          ? const Duration(seconds: 4)
+          : const Duration(seconds: 12),
+      showCloseIcon: warnings.isNotEmpty,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(saved),
+          for (final warning in warnings) Text('⚠ $warning'),
+        ],
+      ),
+    ),
+  );
+}
 
 void showAssignmentDialog(
   BuildContext context, {
   required DateTime monday,
   int initialWeekday = 1,
+  AppState? state,
 }) {
-  final staff = _planningStaff();
-  final clients = appState.clients.where((c) => c.status == 'active').toList();
-  final services = appState.serviceTypes.where((s) => s.active).toList();
-  if (staff.isEmpty ||
-      clients.isEmpty ||
-      (appState.connected && services.isEmpty)) {
+  final app = state ?? appState;
+  final staff = _planningStaff(app);
+  final clients = app.clients.where((c) => c.status == 'active').toList();
+  final services = app.serviceTypes.where((s) => s.active).toList();
+  if (staff.isEmpty || clients.isEmpty || (app.connected && services.isEmpty)) {
     return;
   }
   final pageContext = context;
-  final live = appState.connected;
+  final messenger = ScaffoldMessenger.of(context);
+  final live = app.connected;
   var saving = false;
   var employee = staff.first;
   var client = clients.first;
@@ -557,11 +583,12 @@ void showAssignmentDialog(
                       return;
                     }
                     setDialogState(() => saving = true);
+                    var warnings = <String>[];
                     final saved = await runApiAction(
                       context,
-                      () => appState.addAssignment(
+                      () async => warnings = await app.addAssignment(
                         Assignment(
-                          id: 'a${appState.assignments.length + 1}',
+                          id: 'a${app.assignments.length + 1}',
                           clientId: client.id,
                           clientName: client.name,
                           employeeId: employee.id,
@@ -582,8 +609,15 @@ void showAssignmentDialog(
                     if (!dialogContext.mounted) return;
                     if (saved) {
                       Navigator.pop(dialogContext);
+                      if (warnings.isNotEmpty) {
+                        _showWithWarnings(
+                          messenger,
+                          'Einsatz gespeichert.',
+                          warnings,
+                        );
+                      }
                       if (live && pageContext.mounted) {
-                        await runApiAction(pageContext, appState.loadNewVisits);
+                        await runApiAction(pageContext, app.loadNewVisits);
                       }
                     } else {
                       setDialogState(() => saving = false);
@@ -1082,7 +1116,7 @@ class _PublishBanner extends StatelessWidget {
 /// Lets a planner hand the visit behind [slot] to a colleague.
 void showSubstituteDialog(BuildContext context, Assignment slot) {
   if (!appState.canPlan) return;
-  final candidates = _planningStaff()
+  final candidates = _planningStaff(appState)
       .where((e) => e.id != slot.employeeId)
       .toList();
   if (candidates.isEmpty) return;
@@ -1173,12 +1207,10 @@ void showSubstituteDialog(BuildContext context, Assignment slot) {
                       );
                       if (!dialogContext.mounted) return;
                       Navigator.pop(dialogContext);
-                      messenger.showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            ['Vertretung zugewiesen.', ...warnings].join('\n'),
-                          ),
-                        ),
+                      _showWithWarnings(
+                        messenger,
+                        'Vertretung zugewiesen.',
+                        warnings,
                       );
                     } on ApiError catch (error) {
                       if (!dialogContext.mounted) return;

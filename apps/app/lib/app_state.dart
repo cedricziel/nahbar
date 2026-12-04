@@ -635,22 +635,26 @@ class AppState extends ChangeNotifier {
     });
   }
 
-  Future<void> addAssignment(
+  /// Saves a new series. Returns the soft-conflict warnings; hard conflicts
+  /// surface as an [ApiError].
+  Future<List<String>> addAssignment(
     Assignment a, {
     required DateTime validFrom,
   }) async {
     if (connected) {
       final session = currentUser;
+      var warnings = <String>[];
       await _save(
         'schedule',
         () => _api.createAssignment(a, validFrom),
-        (_) {},
+        (result) => warnings = result.warnings,
       );
       await _refreshSchedule(session, scheduleWeek);
-      return;
+      return warnings;
     }
     assignments.add(a);
     notifyListeners();
+    return const [];
   }
 
   /// Publishes all draft and changed visits of the week. Returns how many

@@ -323,16 +323,19 @@ class ApiClient {
   Future<Client> createClient(Client client) async =>
       clientFromJson(await _request('/clients', data: clientToJson(client)));
 
-  Future<Assignment> createAssignment(
+  Future<({Assignment assignment, List<String> warnings})> createAssignment(
     Assignment assignment,
     DateTime validFrom,
-  ) async => assignmentFromJson(
-    await _request(
+  ) async {
+    final data = await _request(
       '/assignments',
       data: assignmentToJson(assignment, validFrom),
-    ),
-    color: assignment.color,
-  );
+    );
+    return (
+      assignment: assignmentFromJson(data, color: assignment.color),
+      warnings: [for (final w in data['warnings'] as List? ?? []) '$w'],
+    );
+  }
 
   Future<Json> chat(String message, List<Json> history) => _request(
     '/assistant/chat',
