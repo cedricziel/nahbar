@@ -460,6 +460,18 @@ class InvoiceLine {
   double get quantity => minutes / 60;
 }
 
+/// What an invoice for one client and period would bill, before any draft exists.
+class BillablePreview {
+  BillablePreview({
+    required this.lines,
+    required this.visitCount,
+    required this.totalCents,
+  });
+  final List<InvoiceLine> lines;
+  final int visitCount;
+  final int totalCents;
+}
+
 /// Fee in cents for dunning levels 1..3 unless the tenant configures its own.
 const defaultDunningFees = [0, 500, 1000];
 

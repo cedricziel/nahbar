@@ -257,6 +257,19 @@ AffectedVisit affectedVisitFromJson(Json row) => AffectedVisit(
   end: DateTime.parse(row.text('plannedEnd')).toLocal(),
 );
 
+InvoiceLine _invoiceLineFromJson(Json line) => InvoiceLine(
+  line.text('description'),
+  line.integer('quantityMinutes'),
+  line.integer('unitPriceCents'),
+  serverAmountCents: line.integer('amountCents'),
+);
+
+BillablePreview billablePreviewFromJson(Json row) => BillablePreview(
+  lines: row.rows('lines').map(_invoiceLineFromJson).toList(),
+  visitCount: row.integer('visitCount'),
+  totalCents: row.integer('totalCents'),
+);
+
 Invoice invoiceFromJson(Json row) => Invoice(
   id: row.text('id'),
   number: row.text('number').isEmpty ? '—' : row.text('number'),
@@ -269,17 +282,7 @@ Invoice invoiceFromJson(Json row) => Invoice(
   issuedAt: row.timestamp('issuedAt'),
   serverDueDate: row.optionalDay('dueDate'),
   paidAt: row.timestamp('paidAt'),
-  lines: row
-      .rows('lines')
-      .map(
-        (line) => InvoiceLine(
-          line.text('description'),
-          line.integer('quantityMinutes'),
-          line.integer('unitPriceCents'),
-          serverAmountCents: line.integer('amountCents'),
-        ),
-      )
-      .toList(),
+  lines: row.rows('lines').map(_invoiceLineFromJson).toList(),
 );
 
 DunningItem dunningItemFromJson(Json row) => DunningItem(

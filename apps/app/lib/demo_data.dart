@@ -718,3 +718,13 @@ List<TravelStatement> demoStatements() => [
     status: 'draft',
   ),
 ];
+
+/// Sample for the invoice dialog in demo mode, which has no visit data.
+final demoBillablePreview = BillablePreview(
+  lines: [
+    InvoiceLine('Einzelbetreuung', 780, 3500),
+    InvoiceLine('Hauswirtschaft', 240, 3000),
+  ],
+  visitCount: 17,
+  totalCents: 6550,
+);
