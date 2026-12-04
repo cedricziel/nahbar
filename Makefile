@@ -37,7 +37,7 @@ lint:
 
 build:
 	cd apps/api && go build ./...
-	cd apps/app && flutter build web --release
+	cd apps/app && flutter build web --release --no-web-resources-cdn
 
 seed:
 	cd apps/api && SEED_DEMO=true go run ./cmd/seed

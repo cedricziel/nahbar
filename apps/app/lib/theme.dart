@@ -34,10 +34,12 @@ ThemeData buildNahbarTheme() {
 
   return ThemeData(
     useMaterial3: true,
+    fontFamily: 'Roboto',
     colorScheme: scheme,
     scaffoldBackgroundColor: NahbarColors.sand,
     visualDensity: VisualDensity.standard,
     textTheme: Typography.material2021().black.apply(
+      fontFamily: 'Roboto',
       bodyColor: NahbarColors.ink,
       displayColor: NahbarColors.ink,
     ),

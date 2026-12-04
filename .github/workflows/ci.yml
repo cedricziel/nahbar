@@ -55,7 +55,7 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
-      - run: flutter build web --release
+      - run: flutter build web --release --no-web-resources-cdn
       - uses: actions/upload-artifact@v7
         with:
           name: web-build
