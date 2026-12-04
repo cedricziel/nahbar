@@ -25,7 +25,7 @@
 - [x] 4.1 `SECURITY DEFINER`-Funktionen zum Löschen nach 10 Jahren und zum Verallgemeinern von Fahrtbezeichnungen in der Historie; Aufbewahrungslauf ruft sie auf; `retention_test.go` deckt beide Fälle ab
 - [x] 4.2 `SECURITY DEFINER`-Funktionen, um die Historie eines Datensatzes zu löschen oder Felder darin zu leeren; Integrationstest inkl. Eintrag der Anonymisierung selbst besteht
 - [x] 4.3 Test, dass nach Löschung der gesamten Historie die nächste Version weiterzählt; Test besteht
-- [ ] 4.4 Test, dass Check-in-Koordinaten und Hashes nie in `entity_changes` landen; Test besteht
+- [x] 4.4 Test, dass Check-in-Koordinaten und Hashes nie in `entity_changes` landen; Test besteht
 
 ## 5. App
 
