@@ -253,4 +253,18 @@ void main() {
       expect(find.text(monthDe(DateTime(2027, 4))), findsOneWidget);
     },
   );
+
+  testWidgets('a single marker keeps its full width', (tester) async {
+    await pump(tester, const Size(1280, 900));
+
+    final size = tester.getSize(
+      find.descendant(
+        of: _mark('vacation', 22),
+        matching: find.byType(DecoratedBox),
+      ),
+    );
+
+    expect(size.width, 7);
+    expect(size.height, 5);
+  });
 }

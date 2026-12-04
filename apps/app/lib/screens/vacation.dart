@@ -575,10 +575,10 @@ class _AbsenceMark extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = _kindColor(kind);
     final pending = kind == 'pending';
-    // Up to 7 px wide, shrinking so four markers fit the narrowest cell.
+    // 7 px wide plus margins, shrinking so four markers fit the narrowest cell.
     return Flexible(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 7),
+        constraints: const BoxConstraints(maxWidth: 9),
         child: Container(
           key: ValueKey('cal-mark-$kind'),
           height: 5,
