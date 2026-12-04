@@ -189,6 +189,13 @@ type ScheduleAssignment struct {
 	NeedsSubstitute bool `json:"needsSubstitute"`
 }
 
+// ExitPlanning summarizes what setting or moving an exit date did to the
+// employee's planning.
+type ExitPlanning struct {
+	SeriesEnded             int `json:"seriesEnded"`
+	VisitsNeedingSubstitute int `json:"visitsNeedingSubstitute"`
+}
+
 type ScheduleResponse struct {
 	WeekStart   string               `json:"weekStart"`
 	Employees   []ScheduleEmployee   `json:"employees"`

@@ -540,8 +540,45 @@ func (s *Server) updateEmployee(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.audit(r, "update", "employee", id, before, req)
-	item, _ := scanEmployee(s.q(r).QueryRow(r.Context(), employeeSelect+" WHERE e.tenant_id=$1 AND e.id=$2", c.TenantID, id), s.targetFactor())
-	writeJSON(w, http.StatusOK, item)
+	resp := employeeResponse{}
+	if exit != nil && (current.ExitDate == nil || !current.ExitDate.Equal(*exit)) {
+		if resp.ExitPlanning, err = s.endPlanningAtExit(r, id, *exit); err != nil {
+			fail(w, http.StatusInternalServerError, "could not end planning at the exit date")
+			return
+		}
+		s.audit(r, "end_planning_at_exit", "employee", id, nil, resp.ExitPlanning)
+	}
+	resp.Employee, _ = scanEmployee(s.q(r).QueryRow(r.Context(), employeeSelect+" WHERE e.tenant_id=$1 AND e.id=$2", c.TenantID, id), s.targetFactor())
+	writeJSON(w, http.StatusOK, resp)
+}
+
+// employeeResponse is a saved employee plus, when the exit date was set or
+// moved, what that did to the existing planning.
+type employeeResponse struct {
+	Employee
+	ExitPlanning *ExitPlanning `json:"exitPlanning,omitempty"`
+}
+
+// endPlanningAtExit ends the employee's series that run past exit on the exit
+// day and counts the planned visits after it that nobody has started or
+// invoiced. Those visits stay planned with the employee; the week view flags
+// them as needing a substitute.
+func (s *Server) endPlanningAtExit(r *http.Request, employeeID string, exit time.Time) (*ExitPlanning, error) {
+	tenantID := claimsFrom(r.Context()).TenantID
+	tag, err := s.q(r).Exec(r.Context(), `
+		UPDATE assignments SET valid_to=$3
+		WHERE tenant_id=$1 AND employee_id=$2 AND active=true AND (valid_to IS NULL OR valid_to > $3)`,
+		tenantID, employeeID, exit)
+	if err != nil {
+		return nil, err
+	}
+	out := &ExitPlanning{SeriesEnded: int(tag.RowsAffected())}
+	err = s.q(r).QueryRow(r.Context(), `
+		SELECT count(*) FROM visits
+		WHERE tenant_id=$1 AND employee_id=$2 AND status='planned' AND actual_start IS NULL AND invoice_id IS NULL
+		  AND `+afterExitSQL("planned_start", "$3::date"),
+		tenantID, employeeID, exit).Scan(&out.VisitsNeedingSubstitute)
+	return out, err
 }
 
 // request converts a stored employee back into the shape accepted by PUT.
