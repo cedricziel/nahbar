@@ -3,15 +3,30 @@
 Ziel: Docker Compose auf TrueNAS Scale, erreichbar über Pangolin unter
 `https://nahbar.58lab.org`.
 
+CI baut die Images und veröffentlicht sie auf ghcr.io. Hive baut nichts und
+bekommt keine Dateien per SSH oder rsync, es zieht nur Images:
+
+| Image | Inhalt |
+| --- | --- |
+| `ghcr.io/cedricziel/matthias-api` | Go-Befehle `/app/api`, `/app/migrate`, `/app/seed`, `/app/retention` |
+| `ghcr.io/cedricziel/matthias-web` | nginx mit Flutter-Web und `nginx.conf` |
+
+Tags je Image: der volle Commit-SHA (unveränderlich), `main` und `latest` (beide
+zeigen auf den letzten Stand von `main`). Veröffentlicht wird nur bei einem Push
+auf `main`, nachdem Backend- und Flutter-Job bestanden haben.
+
 ## Einmalig
 
-1. Dataset auf Hive anlegen, z. B. `/mnt/hive/apps/matthias`.
+1. Dataset auf Hive anlegen, z. B. `/mnt/hive/apps/matthias`, und
+   `docker-compose.yml` hineinkopieren. Mehr Dateien braucht der Stack nicht:
+   `nginx.conf` steckt im Web-Image.
 2. `.env` aus `.env.example` kopieren und echte Werte setzen:
    `POSTGRES_PASSWORD`, `JWT_SECRET` (mindestens 32 Zeichen), `APP_DB_PASSWORD`
    (Passwort der DB-Rolle `matthias_app`, nur Buchstaben und Ziffern, z. B.
    `openssl rand -hex 24`; der Dienst `migrate` setzt es bei jedem Deploy) und
    `CORS_ORIGINS`. `SEED_DEMO` bleibt `false`: nur mit `true` legt der Seed die
    Demo-Mandanten mit dem öffentlichen Passwort `demo1234` an.
+   `IMAGE_TAG` (Standard `main`) wählt die Version, siehe Deploy.
 3. Pangolin-Ressource anlegen:
    - Domain: `nahbar.58lab.org`
    - Ziel: `http://<hive-lan-ip>:8088`
@@ -27,28 +42,74 @@ Ziel: Docker Compose auf TrueNAS Scale, erreichbar über Pangolin unter
    `WEB_BIND_ADDRESS=127.0.0.1` den Port zusätzlich vom LAN abschirmen.
    Prüfen: `deploy/hive/test/nginx-trust.sh`.
 5. DNS für `nahbar.58lab.org` auf Pangolin zeigen lassen.
+6. Die TrueNAS-App `matthias` lädt das Compose-Projekt aus
+   `/mnt/hive/apps/matthias`.
+7. Registry-Zugang: Sind die Pakete auf ghcr.io privat, legt man in TrueNAS
+   unter Apps → Registries einen Eintrag für `ghcr.io` an. Benutzer ist ein GitHub-Konto, Passwort ein
+   Personal Access Token (classic) mit dem Recht `read:packages`. Das Token
+   gehört nicht in Repository oder `.env`. Sind die Pakete öffentlich, ist
+   kein Zugang nötig.
 
 ## Deploy
 
+Der Standardweg läuft über die TrueNAS-App `matthias` (Web-Oberfläche oder API):
+
+1. Warten, bis der CI-Lauf auf `main` grün ist. Er veröffentlicht die Images
+   `ghcr.io/cedricziel/matthias-{api,web}:<Commit-SHA>`, `:main` und `:latest`.
+2. Hat sich `deploy/hive/docker-compose.yml` geändert, die Datei nach
+   `/mnt/hive/apps/matthias` kopieren. Bei reinen Code-Änderungen entfällt das.
+3. In TrueNAS die Images der App `matthias` ziehen und die App neu deployen
+   (Web-Oberfläche oder API). Mit `IMAGE_TAG=main` zieht das den
+   neuesten Stand; `pull_policy: always` in der Compose-Datei holt die Images
+   auch bei einem Neustart des Projekts frisch.
+4. Prüfen: `https://nahbar.58lab.org/healthz` und `/readyz` liefern 200
+   (siehe Health).
+
+Migration und Seed laufen bei jedem Deploy als einmalige Dienste vor der API.
+Schlägt der Pull fehl (falsches Tag, fehlende Registry-Anmeldung), bricht
+`docker compose up` ab, bevor Container ersetzt werden; die laufende Version
+bleibt aktiv (lokal mit einem nicht vorhandenen Tag geprüft).
+
+Mit Shell-Zugang auf Hive erledigt `deploy.sh` Schritt 3 und 4 in einem Aufruf:
+
 ```bash
-HIVE_HOST=hive HIVE_DEST=/mnt/hive/apps/matthias ./deploy/hive/deploy.sh
+cd /mnt/hive/apps/matthias
+./deploy.sh                          # IMAGE_TAG aus .env, sonst main
+IMAGE_TAG=<Commit-SHA> ./deploy.sh   # feste Version
 ```
 
-Das Skript baut API und Flutter-Web lokal, synchronisiert nach Hive, startet
-Postgres, Migration, Seed und API und prüft `/healthz`.
+Das Skript führt `docker compose pull`, `docker compose up -d --remove-orphans`
+und einen Healthcheck aus. Es liegt im Repository neben der Compose-Datei und
+muss dafür ebenfalls nach Hive kopiert werden; für den Standardweg braucht Hive
+es nicht.
+
+Ein Deploy aus GitHub Actions gibt es nicht: Die GitHub-Runner erreichen Hive im
+LAN nicht. Der frühere Workflow `Deploy` (SSH und rsync) ist entfernt.
 
 ## Rollback
 
-Die Datenbank liegt im Volume `pgdata`. Vor einem riskanten Deploy:
+Die Images sind pro Commit unveränderlich getaggt. Ein Rollback setzt
+`IMAGE_TAG` in `/mnt/hive/apps/matthias/.env` auf den Commit-SHA der vorherigen
+Version, zieht die Images und startet die App neu (oder
+`IMAGE_TAG=<vorheriger SHA> ./deploy.sh`). Den laufenden Stand zeigt
+`docker compose images`; den vorherigen SHA liefert die Commit-Liste auf
+GitHub oder ein früherer Wert von `IMAGE_TAG`. Danach `IMAGE_TAG` auf `main`
+zurückzustellen, holt wieder den neuesten Stand.
+
+Die Datenbank liegt im Volume `pgdata` und ist vom Image-Wechsel nicht
+betroffen. Vor einem riskanten Deploy:
 
 ```bash
 ssh hive "cd /mnt/hive/apps/matthias && docker compose exec -T postgres \
   pg_dump -U matthias matthias | gzip > backup-$(date +%F-%H%M).sql.gz"
 ```
 
-Bei einem Fehler: vorherigen Commit auschecken und erneut deployen. Migrationen
-sind additiv; ein Rollback der Anwendung ist ohne Datenverlust möglich, solange
-keine neue Migration produktiv genutzt wurde.
+Migrationen sind additiv; ein Rollback der Anwendung ist ohne Datenverlust
+möglich, solange keine neue Migration produktiv genutzt wurde.
+
+Lokal geprüft: `deploy/hive/test/compose-smoke.sh` startet den Stack aus lokal
+gebauten Images, prüft Health, Demo-Login und Web-App und wechselt mit
+`PREVIOUS_TAG` auf die vorherige Version zurück.
 
 ## Aufbewahrung von Standortdaten
 
@@ -63,7 +124,7 @@ eigenen Transaktion mit gesetztem Mandantenkontext, sodass Row-Level-Security
 gilt. Ein zweiter Lauf ändert nichts. Manuell:
 
 ```bash
-ssh hive "cd /mnt/hive/apps/matthias && docker compose exec -T api /app/retention"
+cd /mnt/hive/apps/matthias && docker compose exec -T api /app/retention
 ```
 
 ## Health

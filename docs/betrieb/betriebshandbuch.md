@@ -29,10 +29,10 @@ Die fünf Compose-Dienste (`deploy/hive/docker-compose.yml`):
 | Dienst     | Image                | Aufgabe                                                                      | Läuft dauerhaft |
 | ---------- | -------------------- | ---------------------------------------------------------------------------- | --------------- |
 | `postgres` | `postgres:16-alpine` | Datenbank, Volume `pgdata`, kein Host-Port                                   | ja              |
-| `migrate`  | `matthias-api:local` | Wendet Migrationen an (`/app/migrate`) und beendet sich                      | nein, einmalig  |
-| `seed`     | `matthias-api:local` | Legt nur mit `SEED_DEMO=true` Demo-Daten an, falls der Demo-Mandant fehlt    | nein, einmalig  |
-| `api`      | `matthias-api:local` | Go-API auf Port 8080, Healthcheck über `wget` auf `/healthz`                 | ja              |
-| `web`      | `nginx:1.27-alpine`  | Statische Web-App, Reverse Proxy zur API, veröffentlicht `${WEB_PORT:-8088}` | ja              |
+| `migrate`  | `ghcr.io/cedricziel/matthias-api:${IMAGE_TAG:-main}` | Wendet Migrationen an (`/app/migrate`) und beendet sich                      | nein, einmalig  |
+| `seed`     | `ghcr.io/cedricziel/matthias-api:${IMAGE_TAG:-main}` | Legt nur mit `SEED_DEMO=true` Demo-Daten an, falls der Demo-Mandant fehlt    | nein, einmalig  |
+| `api`      | `ghcr.io/cedricziel/matthias-api:${IMAGE_TAG:-main}` | Go-API auf Port 8080, Healthcheck über `wget` auf `/healthz`                 | ja              |
+| `web`      | `ghcr.io/cedricziel/matthias-web:${IMAGE_TAG:-main}` | Statische Web-App, Reverse Proxy zur API, veröffentlicht `${WEB_PORT:-8088}` | ja              |
 
 Startreihenfolge: `postgres` gesund, dann `migrate`, dann `seed`, dann `api` gesund, dann `web`.
 
@@ -45,7 +45,7 @@ Zwei Datenbankrollen:
 
 ### 2.1 Datei `.env`
 
-Die `.env` liegt neben `docker-compose.yml` auf Hive (`/mnt/hive/apps/matthias/.env`). Vorlage ist `deploy/hive/.env.example`. Die Datei steht nicht im Repository. `deploy.sh` bricht ab, wenn sie fehlt, und überschreibt sie nie (`rsync --exclude '.env'`). Lege sie mit Rechten `600` an und schreibe keine echten Werte in Tickets, Commits oder Dokumente.
+Die `.env` liegt neben `docker-compose.yml` auf Hive (`/mnt/hive/apps/matthias/.env`). Vorlage ist `deploy/hive/.env.example`. Die Datei steht nicht im Repository. `deploy.sh` bricht ab, wenn sie fehlt, und fasst sie nie an. Lege sie mit Rechten `600` an und schreibe keine echten Werte in Tickets, Commits oder Dokumente.
 
 | Variable                        | Pflicht | Standard in Compose        | Bedeutung                                                                                       |
 | ------------------------------- | ------- | -------------------------- | ----------------------------------------------------------------------------------------------- |
@@ -89,37 +89,34 @@ Die API kennt weitere Variablen, die Compose nicht durchreicht: `LOGIN_MAX_FAILU
 
 ### 3.1 Voraussetzungen
 
-- Lokal: Go, Flutter, `rsync`, `ssh` und ein SSH-Eintrag `hive` (oder `HIVE_HOST`). Das Skript baut lokal.
-- Auf Hive: Docker mit Compose-Plugin und die ausgefüllte `.env`.
+- CI hat für den gewünschten Commit auf `main` die Images `ghcr.io/cedricziel/matthias-api` und `ghcr.io/cedricziel/matthias-web` veröffentlicht (Tags: voller Commit-SHA, `main`, `latest`).
+- Auf Hive: die TrueNAS-App `matthias` mit dem Compose-Projekt in `/mnt/hive/apps/matthias`, die ausgefüllte `.env` und, wenn die Pakete privat sind, ein Registry-Eintrag für `ghcr.io` mit einem Token mit `read:packages` (TrueNAS, Apps → Registries).
+- Hive braucht weder Go noch Flutter noch einen SSH-Zugang aus GitHub. Die GitHub-Runner erreichen Hive nicht; ein Deploy-Workflow existiert nicht mehr.
 
 ### 3.2 Vor dem Deploy
 
-1. Arbeitsbaum prüfen: `git status`, `git log -1`. Das Skript baut den Stand des Arbeitsverzeichnisses, nicht einen Commit. Uncommittete Änderungen gehen mit live.
-2. Backup ziehen (Abschnitt 5). `deploy.sh` legt keines an.
-3. Notieren, welcher Commit läuft: `git rev-parse --short HEAD`. Das Skript speichert die Version nirgends. Der Rollback braucht diese Angabe.
+1. Backup ziehen (Abschnitt 5). Der Deploy legt keines an.
+2. Notieren, welche Version läuft: `docker compose images api` zeigt das Tag. Steht dort `main`, hilft das nicht für einen Rollback. Setze deshalb für einen Deploy, den du zurückrollen können willst, `IMAGE_TAG` auf den Commit-SHA und notiere den vorherigen SHA.
 
 ### 3.3 Ausführen
 
+Standardweg über TrueNAS:
+
+1. Hat sich `deploy/hive/docker-compose.yml` geändert, die Datei nach `/mnt/hive/apps/matthias` kopieren.
+2. Die Images der App `matthias` ziehen und die App neu deployen (Web-Oberfläche oder API). `IMAGE_TAG` in der `.env` bestimmt die Version, Standard ist `main`.
+
+Mit Shell-Zugang auf Hive (das Skript liegt neben der Compose-Datei):
+
 ```bash
-HIVE_HOST=hive HIVE_DEST=/mnt/hive/apps/matthias ./deploy/hive/deploy.sh
+cd /mnt/hive/apps/matthias
+IMAGE_TAG=<Commit-SHA> ./deploy.sh
 ```
 
-Das sind die Standardwerte (`HIVE_HOST=hive`, `HIVE_DEST=/mnt/hive/apps/matthias`, `WEB_PORT=8088`, `APP_URL=https://nahbar.58lab.org`). Das Skript:
-
-1. Baut `server`, `migrate`, `seed` und `retention` für `linux/amd64` nach `deploy/hive/bin/` (vorher `go mod tidy`, das `go.mod` und `go.sum` lokal ändern kann).
-2. Baut Flutter-Web (`flutter build web --release`) nach `deploy/hive/web/`.
-3. Prüft per SSH, dass `$HIVE_DEST/.env` existiert.
-4. Synchronisiert `deploy/hive/` nach Hive (ohne `.env`, `data`, `releases`) und `web/` mit `--delete`.
-5. Führt auf Hive `docker compose --env-file .env up -d --build --remove-orphans` aus. Das baut das Image `matthias-api:local` neu und startet Migration, Seed, API und nginx.
-6. Ruft auf Hive `http://127.0.0.1:${WEB_PORT}/healthz` ab. Ohne Erfolg bricht das Skript mit Hinweis auf die Logs ab.
-
-Das Skript meldet "Deployed" erst nach dem Healthcheck. `/healthz` sagt nur, dass der API-Prozess läuft. Prüfe danach auch `/readyz` (Abschnitt 7).
-
-Alternativ startet der GitHub-Workflow `Deploy` (manuell, Environment `hive`) denselben Ablauf aus einem frischen Checkout. Er braucht die Secrets `HIVE_HOST`, `HIVE_USER`, `HIVE_SSH_KEY`, `HIVE_DEST`, `APP_URL`, `WEB_PORT`. Er baut aus dem Ref, den du beim Start wählst, und eignet sich deshalb für einen Rollback auf ein älteres Tag oder einen älteren Commit, sofern die Workflow-Datei in diesem Ref existiert.
+Das Skript prüft, dass `.env` existiert, führt `docker compose pull` und `docker compose up -d --remove-orphans` aus und ruft `http://127.0.0.1:<Web-Port>/healthz` ab. `/healthz` sagt nur, dass der API-Prozess läuft. Prüfe danach auch `/readyz` (Abschnitt 7). Schlägt der Pull fehl, bricht `docker compose up` ab, bevor Container ersetzt werden, und die laufende Version bleibt aktiv.
 
 ### 3.4 Nach dem Deploy
 
-1. `ssh hive "cd /mnt/hive/apps/matthias && docker compose ps"`. Erwartet: `postgres`, `api`, `web` laufen, `api` und `postgres` sind `healthy`. `migrate` und `seed` stehen als beendet da.
+1. `cd /mnt/hive/apps/matthias && docker compose ps`. Erwartet: `postgres`, `api`, `web` laufen, `api` und `postgres` sind `healthy`. `migrate` und `seed` stehen als beendet da.
 2. `docker compose logs migrate`. Erwartet: `migrations applied`.
 3. `/readyz` prüfen und einmal anmelden.
 
@@ -128,7 +125,7 @@ Alternativ startet der GitHub-Workflow `Deploy` (manuell, Environment `hive`) de
 ### Migrationen
 
 - Dateien liegen in `apps/api/internal/db/migrations/` und sind in die Binärdatei eingebettet.
-- Der Dienst `migrate` (`/app/migrate`) läuft bei jedem `docker compose up --build`. Bei einem lokalen Test lief er auch beim zweiten Deploy wieder an, weil das Image neu gebaut wurde.
+- Der Dienst `migrate` (`/app/migrate`) läuft bei jedem `docker compose up`, auch beim erneuten Deploy mit einem anderen Image-Tag.
 - Der Runner führt die Dateien in der Reihenfolge ihres Dateinamens aus (`sort.Strings`) und merkt sich jede in `schema_migrations(version)`. Bereits eingetragene Dateien überspringt er. Mehrere Dateien mit gleichem Nummernpräfix (`004_*`, `005_*`) laufen alphabetisch, zum Beispiel `004_api_key_ip_allowlist.sql` vor `004_dunning.sql`.
 - Es gibt keine Down-Migrationen und keinen Befehl zum Zurückdrehen.
 - Die Migrationen sind additiv: neue Tabellen, neue Spalten mit Standardwerten, neue Check-Constraints. Zwei ersetzen vorhandene Objekte. `004_api_key_ip_allowlist.sql` ersetzt die Funktion `lookup_api_key`, `005_absence_cancel.sql` und `006_trip_discard.sql` ersetzen je einen Check-Constraint durch einen weiteren.
@@ -204,20 +201,20 @@ In dasselbe Volume zurückspielen (versehentlich gelöschte oder veränderte Dat
 ### Was die Sicherung nicht enthält
 
 - Die `.env` mit den Geheimnissen. Sichere sie getrennt und verschlüsselt.
-- Das gebaute `web/`-Verzeichnis und die Binärdateien. Sie entstehen aus dem Repository neu.
+- Die Images. Sie liegen auf ghcr.io und entstehen aus dem Repository neu.
 - Nicht abgelaufene Anmelde-Token und die Zähler der Rate-Limits. Beides liegt nicht in der Datenbank. Wer `JWT_SECRET` wechselt, meldet damit alle Nutzer ab.
 
 ## 6. Rollback
 
-`deploy.sh` hat keine Rollback-Funktion. Er legt keine Releases an (`releases/` wird nur vom Sync ausgenommen), keine Tags und kein Backup. Ein Rollback ist ein erneuter Deploy eines älteren Standes plus, falls nötig, ein Restore.
+Die Images sind pro Commit unveränderlich getaggt, ein Rollback ist ein Deploy des vorherigen Tags. Das Skript `deploy.sh` legt weder Backups an noch speichert es Versionen; die Versionsangabe steht in `IMAGE_TAG`.
 
 ### Anwendung zurückrollen
 
-1. Entscheiden, auf welchen Commit zurück: der bei Abschnitt 3.2 notierte.
-2. Dort neu deployen. Lokal: `git switch --detach <commit>`, dann `./deploy/hive/deploy.sh`. Oder den Workflow `Deploy` mit dem alten Tag oder Commit als Ref starten.
-3. Danach Abschnitt 3.4 abarbeiten.
+1. Entscheiden, auf welchen Commit zurück: der bei Abschnitt 3.2 notierte SHA, oder ein früherer Commit von `main` aus der Commit-Liste auf GitHub.
+2. `IMAGE_TAG` in `/mnt/hive/apps/matthias/.env` auf diesen SHA setzen, Images ziehen, App neu deployen. Mit Shell: `IMAGE_TAG=<SHA> ./deploy.sh`. Das Image-Tag muss noch auf ghcr.io liegen.
+3. Danach Abschnitt 3.4 abarbeiten. Soll Hive wieder dem neuesten Stand folgen, `IMAGE_TAG` auf `main` zurücksetzen.
 
-Die Datenbank wird dabei nicht zurückgesetzt. Alte Binärdateien arbeiten gegen das neuere Schema. Das ist möglich, weil die Migrationen additiv sind und neue Spalten Standardwerte haben. Der Rollback der Anwendung ist deshalb in der Regel ohne Datenverlust. Das gilt nicht für Funktionen des neueren Stands, die die ältere Version nicht kennt, etwa Statuswerte wie `cancelled` bei Abwesenheiten oder `discarded` bei Fahrten, die das ältere Programm eventuell falsch darstellt.
+Die Datenbank wird dabei nicht zurückgesetzt. Das ältere Image arbeitet gegen das neuere Schema. Das ist möglich, weil die Migrationen additiv sind und neue Spalten Standardwerte haben. Der Rollback der Anwendung ist deshalb in der Regel ohne Datenverlust. Das gilt nicht für Funktionen des neueren Stands, die die ältere Version nicht kennt, etwa Statuswerte wie `cancelled` bei Abwesenheiten oder `discarded` bei Fahrten, die das ältere Programm eventuell falsch darstellt.
 
 ### Rollback mit Datenbank
 
@@ -273,9 +270,9 @@ Die API liefert keine OpenTelemetry- oder Prometheus-Daten. Wer Telemetrie will,
 | Passwort zurücksetzen    | Kein Endpunkt. bcrypt-Hash erzeugen und `users.password_hash` in der Datenbank setzen.                                                                                                                 |
 | Audit-Trail einsehen     | Kein Endpunkt, nur SQL: `docker compose exec postgres psql -U matthias -d matthias -c "SELECT created_at, action, entity FROM audit_log ORDER BY created_at DESC LIMIT 50"`. Der Superuser umgeht RLS. |
 | `JWT_SECRET` wechseln    | Neuen Wert in die `.env`, dann `docker compose up -d api`. Alle Sitzungen enden. API-Schlüssel (`nk_`) bleiben gültig, sie hängen nicht am Secret.                                                     |
-| Proxy-Adresse ändern     | `TRUSTED_PROXY_CIDR` in der `.env`, dann `docker compose up -d web`. Prüfung: `deploy/hive/test/nginx-trust.sh` (braucht Docker).                                                                      |
+| Proxy-Adresse ändern     | `TRUSTED_PROXY_CIDR` in der `.env`, dann `docker compose up -d web`. Prüfung: `WEB_IMAGE=<web-image> deploy/hive/test/nginx-trust.sh` (braucht Docker).                                                                      |
 | Standortdaten-Löschjob      | Läuft in der API beim Start und danach alle 24 Stunden. Ergebnis im Log: `docker compose logs api \| grep retention` (`location retention finished`, Zähler je Lauf). Manuell: `docker compose exec -T api /app/retention`. Der Job nullt Koordinaten und verallgemeinert Fahrtbezeichnungen (Zähler `tripLabels`), er löscht keine Zeilen. Details im Verarbeitungsverzeichnis, Abschnitt 5. |
-| Updates der Basisimages  | Dependabot ist im Repository aktiv. Neue Images kommen mit dem nächsten Deploy (`--build`). `postgres:16-alpine` und `nginx:1.27-alpine` ziehst du bei Bedarf mit `docker compose pull`.               |
+| Updates der Basisimages  | Dependabot ist im Repository aktiv. Neue Basisimages stecken im nächsten CI-Build der Images und kommen mit dem nächsten Deploy. `postgres:16-alpine` ziehst du bei Bedarf mit `docker compose pull`.               |
 
 Bei SQL-Zugriff auf die Datenbank gelten die Datenschutzregeln aus dem Verarbeitungsverzeichnis. Jeder Zugriff als `matthias` umgeht die Mandantentrennung und taucht nicht im Audit-Trail auf. Halte solche Zugriffe schriftlich fest.
 
@@ -313,7 +310,7 @@ Diese Angaben stammen nicht aus dem Code oder aus eigener Prüfung:
 - Pangolin-Konfiguration (Ressource, SSO, Header `X-Forwarded-For`). `docs/assistent-und-mcp.md` nennt das ebenfalls ungeprüft und beschreibt vier Prüfschritte.
 - Ob das Dataset `/mnt/hive/apps/matthias` verschlüsselt ist und ob Snapshots laufen.
 - Rotation und Aufbewahrung der Docker-Logs auf Hive.
-- Ob der GitHub-Workflow `Deploy` je gelaufen ist, und die dortigen Secrets.
+- Ob die Registry-Anmeldung für `ghcr.io` in TrueNAS eingerichtet ist und ob `pull_policy: always` beim Neu-Deploy der TrueNAS-App greift. Der Image-Deploy wurde lokal geprüft (Compose-Stack aus lokal gebauten Images, Wechsel des Tags, fehlgeschlagener Pull), nicht auf Hive.
 - Der Hinweis im [Hive-README](../../deploy/hive/README.md), wonach auf Hive ein Rollback der Anwendung ohne Datenverlust möglich sei. Er ist mit den Migrationen von heute konsistent, wurde aber nur im Test mit der Binärdatei von vor Pull Request #13 durchgespielt.
 - Die Aussage, `docker compose up` starte `migrate` bei jedem Deploy neu: lokal mit Compose v5.8 bestätigt, auf Hive nicht.
 

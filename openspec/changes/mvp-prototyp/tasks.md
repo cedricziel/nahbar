@@ -12,8 +12,8 @@
 
 - [ ] 2.1 SSH-Zugang, Zielverzeichnis, App-Domain und TLS für Hive bestätigen; `ssh hive 'docker --version'` und DNS-Auflösung der Domain funktionieren
 - [ ] 2.2 Compose-Stack mit Caddy, Postgres, MinIO, Gotenberg und Statussseite schreiben; `docker compose config` validiert ohne Fehler
-- [x] 2.3 `deploy/hive/deploy.sh` implementieren: Build, rsync, Migration, `compose up`, Healthcheck; ein Deploy der Statussseite liefert HTTP 200
-- [ ] 2.4 Release-Verzeichnis, `current`-Symlink und Rollback dokumentieren; ein absichtlicher Fehlschlag lässt die vorherige Version aktiv
+- [x] 2.3 CI-Image-Pipeline und `deploy/hive/deploy.sh` (pull, Migration, `compose up`, Healthcheck) implementieren; `deploy/hive/test/compose-smoke.sh` startet den Stack aus den Images und `/healthz` liefert HTTP 200
+- [x] 2.4 Rollback über unveränderliche Image-Tags (`IMAGE_TAG` = vorheriger Commit-SHA) dokumentieren; lokal gezeigt: Wechsel auf das vorherige Tag und ein fehlgeschlagener Pull lassen eine lauffähige Version aktiv
 - [ ] 2.5 Ersten Stand auf Hive deployen und URL melden; `curl -f https://<domain>/healthz` liefert 200
 
 ## 3. Phase 1 – Datenmodell, Mandanten und Zugriff

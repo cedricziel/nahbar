@@ -1,12 +1,18 @@
-FROM alpine:3.24
+# Build context: repository root (docker build -f deploy/hive/api.Dockerfile .)
+FROM golang:1.27-alpine AS build
+WORKDIR /src
+COPY apps/api/go.mod apps/api/go.sum ./
+RUN go mod download
+COPY apps/api/ ./
+RUN set -eu; \
+    for cmd in server migrate seed retention; do \
+      out="$cmd"; [ "$cmd" = server ] && out=api; \
+      CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o "/out/$out" "./cmd/$cmd"; \
+    done
 
+FROM alpine:3.24
 RUN apk add --no-cache ca-certificates tzdata wget
 WORKDIR /app
-
-COPY bin/api /app/api
-COPY bin/migrate /app/migrate
-COPY bin/seed /app/seed
-COPY bin/retention /app/retention
-
+COPY --from=build /out/api /out/migrate /out/seed /out/retention /app/
 EXPOSE 8080
 CMD ["/app/api"]

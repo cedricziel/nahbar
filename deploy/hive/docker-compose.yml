@@ -1,3 +1,5 @@
+# Images come from ghcr.io (built by CI). IMAGE_TAG selects the release: a full
+# commit SHA pins an exact build, `main` follows the latest merge.
 services:
   postgres:
     image: postgres:16-alpine
@@ -15,10 +17,8 @@ services:
       retries: 20
 
   migrate:
-    image: matthias-api:local
-    build:
-      context: .
-      dockerfile: api.Dockerfile
+    image: ghcr.io/cedricziel/matthias-api:${IMAGE_TAG:-main}
+    pull_policy: always
     command: ["/app/migrate"]
     environment:
       MIGRATE_DATABASE_URL: postgres://matthias:${POSTGRES_PASSWORD}@postgres:5432/matthias?sslmode=disable
@@ -30,10 +30,8 @@ services:
     restart: "no"
 
   seed:
-    image: matthias-api:local
-    build:
-      context: .
-      dockerfile: api.Dockerfile
+    image: ghcr.io/cedricziel/matthias-api:${IMAGE_TAG:-main}
+    pull_policy: always
     command: ["/app/seed"]
     environment:
       MIGRATE_DATABASE_URL: postgres://matthias:${POSTGRES_PASSWORD}@postgres:5432/matthias?sslmode=disable
@@ -45,10 +43,8 @@ services:
     restart: "no"
 
   api:
-    image: matthias-api:local
-    build:
-      context: .
-      dockerfile: api.Dockerfile
+    image: ghcr.io/cedricziel/matthias-api:${IMAGE_TAG:-main}
+    pull_policy: always
     restart: unless-stopped
     environment:
       PORT: "8080"
@@ -76,7 +72,8 @@ services:
       retries: 12
 
   web:
-    image: nginx:1.27-alpine
+    image: ghcr.io/cedricziel/matthias-web:${IMAGE_TAG:-main}
+    pull_policy: always
     restart: unless-stopped
     environment:
       # Render only TRUSTED_PROXY_CIDR into nginx.conf; nginx's own $variables stay.
@@ -86,9 +83,6 @@ services:
       TRUSTED_PROXY_CIDR: ${TRUSTED_PROXY_CIDR:-127.0.0.1/32}
     ports:
       - "${WEB_BIND_ADDRESS:-0.0.0.0}:${WEB_PORT:-8088}:80"
-    volumes:
-      - ./web:/usr/share/nginx/html:ro
-      - ./nginx.conf:/etc/nginx/templates/default.conf.template:ro
     depends_on:
       api:
         condition: service_healthy

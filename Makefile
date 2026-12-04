@@ -8,7 +8,7 @@ help:
 	@echo "make lint    – go vet + flutter analyze"
 	@echo "make perf    – Antwortzeiten der Listen-Endpunkte gegen 100 ms prüfen (Seed- und Großmandant)"
 	@echo "make build   – API und Flutter-Web bauen"
-	@echo "make deploy  – aktuellen Stand auf Hive deployen"
+	@echo "make deploy  – Images ziehen und Stack neu starten (auf Hive ausführen)"
 	@echo "make seed    – Demo-Daten in die lokale DB schreiben"
 	@echo "make retention – Standortdaten-Löschjob einmalig ausführen"
 
