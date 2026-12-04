@@ -72,3 +72,46 @@ func (e *itEnv) waitForLockWait(t *testing.T) {
 	}
 	t.Fatal("request never waited for the visit row lock")
 }
+
+// TestAttachmentUploadWaitsForConcurrentReassignment hands a running visit to
+// a substitute in an open transaction while the original employee uploads a
+// photo. The upload must wait for the handover and then refuse.
+func TestAttachmentUploadWaitsForConcurrentReassignment(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	substitute := e.addEmployee(t, fx.ID, "Team A")
+	visit := e.startedVisit(t, fx)
+
+	ctx := context.Background()
+	handover, err := e.owner.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = handover.Rollback(ctx) }()
+	if _, err := handover.Exec(ctx, `UPDATE visits SET employee_id=$2, original_employee_id=employee_id WHERE id=$1`,
+		visit, substitute); err != nil {
+		t.Fatal(err)
+	}
+
+	type answer struct {
+		code int
+		body map[string]any
+	}
+	done := make(chan answer, 1)
+	go func() {
+		code, body, _ := e.upload(t, visit, fx.Tokens["field"], "", "a.jpg", jpegBytes)
+		done <- answer{code, body}
+	}()
+	e.waitForLockWait(t)
+	if err := handover.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	got := <-done
+	if got.code != 409 || got.body["reason"] != "reassigned" {
+		t.Fatalf("upload after handover: %d %v, want 409 reassigned", got.code, got.body)
+	}
+	if n := e.scalar(t, `SELECT count(*)::text FROM visit_attachments WHERE visit_id=$1`, visit); n != "0" {
+		t.Fatalf("%s attachments stored after handover, want 0", n)
+	}
+}
