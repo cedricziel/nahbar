@@ -168,6 +168,7 @@ docker compose exec -T postgres pg_dump -U matthias -d matthias -Fc \
 - `postgres` ist der Compose-Dienst, `matthias` Rolle und Datenbank. Das Format `-Fc` ist komprimiert und für `pg_restore` gedacht.
 - Als `matthias` laufen, nicht als `matthias_app`. Die Tabellen haben `FORCE ROW LEVEL SECURITY`. Die App-Rolle würde ohne Mandantenkontext leere Tabellen sichern, der Superuser sieht alles.
 - Lege das Zielverzeichnis `/mnt/hive/backups` vorher an, es gehört nicht zum Repository. Der Pfad ist ein Beispiel. Das Backup enthält alle personenbezogenen Daten: Rechte `600`, Ablage auf einem verschlüsselten Dataset, getrennt vom Volume.
+- Fotos und Sprachmemos der Feld-App liegen in der Datenbank (Tabelle `visit_attachments`, höchstens 10 MB je Datei, 20 je Einsatz) und sind deshalb im Dump enthalten. Rechne mit einem wachsenden Backup und sichere das Volume `pgdata` samt Dump, nicht nur Teile davon.
 - Prüfe jede Sicherung wenigstens auf Größe und Lesbarkeit: `pg_restore -l datei.dump | head`.
 
 Die Methode im [Hive-README](../../deploy/hive/README.md) (`pg_dump | gzip`) liefert eine Klartext-SQL-Datei. Sie lässt sich mit `psql` einspielen, aber nicht mit `pg_restore`.
