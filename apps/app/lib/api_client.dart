@@ -6,9 +6,15 @@ import 'package:flutter/foundation.dart';
 import 'api_mapping.dart';
 import 'download.dart';
 import 'models.dart';
+import 'offline_queue.dart';
 
 class ApiError implements Exception {
-  const ApiError(this.message, {this.status, this.fields = const {}});
+  const ApiError(
+    this.message, {
+    this.status,
+    this.reason,
+    this.fields = const {},
+  });
 
   final String message;
   final int? status;
@@ -26,6 +32,9 @@ class ApiError implements Exception {
     'inactive' => 'Eintrag ist deaktiviert.',
     _ => 'Ungültige Eingabe',
   };
+
+  /// Machine-readable cause of a `409 Conflict`, e.g. `invoiced`.
+  final String? reason;
 
   @override
   String toString() => message;
@@ -59,7 +68,13 @@ class ApiError implements Exception {
         (detail is String ? detail : null) ??
             'Die API hat eine unerwartete Antwort gesendet.',
     };
-    return ApiError(message, status: status, fields: fields);
+    final reason = body is Map ? body['reason'] : null;
+    return ApiError(
+      message,
+      status: status,
+      reason: reason is String ? reason : null,
+      fields: fields,
+    );
   }
 }
 
@@ -150,13 +165,17 @@ class ApiClient {
     Json? data,
     Json? query,
     String? method,
+    Map<String, String>? headers,
   }) async {
     try {
       final response = await _dio.request<Json>(
         path,
         data: data,
         queryParameters: query,
-        options: Options(method: method ?? (data == null ? 'GET' : 'POST')),
+        options: Options(
+          method: method ?? (data == null ? 'GET' : 'POST'),
+          headers: headers,
+        ),
       );
       final body = response.data;
       if (body == null) {
@@ -385,43 +404,18 @@ class ApiClient {
     data: {'fromLevel': fromLevel, 'note': note},
   );
 
-  Future<Visit> startVisit(
-    String id, {
-    double? lat,
-    double? lng,
-    double? accuracy,
-  }) async => visitFromJson(
-    await _request(
-      '/visits/$id/checkin',
-      data: {
-        'timestamp': DateTime.now().toUtc().toIso8601String(),
-        'lat': ?lat,
-        'lng': ?lng,
-        'accuracy': ?accuracy,
-      },
-    ),
-  );
+  Future<Visit> visit(String id) async =>
+      visitFromJson(await _request('/visits/$id'));
 
-  Future<Visit> completeVisit(
-    String id, {
-    required String notes,
-    String? signatureData,
-    double? lat,
-    double? lng,
-    double? accuracy,
-  }) async => visitFromJson(
-    await _request(
-      '/visits/$id/checkout',
-      data: {
-        'timestamp': DateTime.now().toUtc().toIso8601String(),
-        'lat': ?lat,
-        'lng': ?lng,
-        'accuracy': ?accuracy,
-        'notes': notes,
-        'signatureData': ?signatureData,
-      },
-    ),
-  );
+  /// Sends a queued check-in or check-out. Its key makes a retry harmless.
+  Future<Visit> sendVisitMutation(QueuedMutation mutation) async =>
+      visitFromJson(
+        await _request(
+          mutation.path,
+          data: mutation.payload,
+          headers: {'Idempotency-Key': mutation.key},
+        ),
+      );
 
   Future<Client> createClient(Client client) async =>
       clientFromJson(await _request('/clients', data: clientToJson(client)));
