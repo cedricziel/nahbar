@@ -20,6 +20,7 @@ type tenantSpec struct {
 	OfficeAddress                 string
 	Lat, Lng                      float64
 	TaxID, IK                     string
+	IBAN, BIC, BankName           string
 }
 
 type employee struct {
@@ -44,16 +45,19 @@ var specs = []tenantSpec{
 		Name: "Nahbar Düsseldorf", Slug: "nahbar-duesseldorf", Street: "Bilker Allee 12",
 		Zip: "40217", City: "Düsseldorf", OfficeAddress: "Bilker Allee 12, 40217 Düsseldorf",
 		Lat: 51.2194, Lng: 6.7780, TaxID: "106/5817/3901", IK: "510321234",
+		IBAN: "DE89370400440532013000", BIC: "COBADEFFXXX", BankName: "Commerzbank Köln",
 	},
 	{
 		Name: "Nahbar Essen", Slug: "nahbar-essen", Street: "Rüttenscheider Straße 88",
 		Zip: "45130", City: "Essen", OfficeAddress: "Rüttenscheider Straße 88, 45130 Essen",
 		Lat: 51.4393, Lng: 7.0110, TaxID: "111/5822/4402", IK: "510321235",
+		IBAN: "DE02120300000000202051", BIC: "BYLADEM1001", BankName: "Deutsche Kreditbank Berlin",
 	},
 	{
 		Name: "Nahbar Münster", Slug: "nahbar-muenster", Street: "Hafenweg 22",
 		Zip: "48155", City: "Münster", OfficeAddress: "Hafenweg 22, 48155 Münster",
 		Lat: 51.9580, Lng: 7.6360, TaxID: "337/5901/2203", IK: "510321236",
+		IBAN: "DE02500105170137075030", BIC: "INGDDEFFXXX", BankName: "ING-DiBa Frankfurt",
 	},
 }
 
@@ -101,7 +105,7 @@ func Run(ctx context.Context, pool *pgxpool.Pool) (bool, error) {
 		return false, err
 	}
 	if exists {
-		return false, nil
+		return false, backfillBankDetails(ctx, pool)
 	}
 
 	hash, err := auth.HashPassword("demo1234")
@@ -126,15 +130,31 @@ func Run(ctx context.Context, pool *pgxpool.Pool) (bool, error) {
 	return true, nil
 }
 
+// backfillBankDetails gives demo tenants seeded before bank details existed a
+// test IBAN, so the demo keeps issuing invoices. Tenants that already have one
+// are left alone.
+func backfillBankDetails(ctx context.Context, pool *pgxpool.Pool) error {
+	for _, spec := range specs {
+		if _, err := pool.Exec(ctx, `
+			UPDATE tenants SET account_holder=$2, iban=$3, bic=$4, bank_name=$5
+			WHERE slug=$1 AND iban=''`,
+			spec.Slug, spec.Name, spec.IBAN, spec.BIC, spec.BankName); err != nil {
+			return fmt.Errorf("backfill bank details %s: %w", spec.Slug, err)
+		}
+	}
+	return nil
+}
+
 func seedTenant(ctx context.Context, tx pgx.Tx, spec tenantSpec, index int, hash string) error {
 	var tenantID string
 	if err := tx.QueryRow(ctx, `
 		INSERT INTO tenants (name, slug, street, zip, city, phone, email, tax_id, ik_number,
-			office_address, office_lat, office_lng)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id::text`,
+			office_address, office_lat, office_lng, account_holder, iban, bic, bank_name)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING id::text`,
 		spec.Name, spec.Slug, spec.Street, spec.Zip, spec.City,
 		"0211 "+fmt.Sprintf("%08d", 20000000+index*1111), "kontakt@"+spec.Slug+".de",
-		spec.TaxID, spec.IK, spec.OfficeAddress, spec.Lat, spec.Lng).Scan(&tenantID); err != nil {
+		spec.TaxID, spec.IK, spec.OfficeAddress, spec.Lat, spec.Lng,
+		spec.Name, spec.IBAN, spec.BIC, spec.BankName).Scan(&tenantID); err != nil {
 		return err
 	}
 
