@@ -126,6 +126,8 @@ type Client struct {
 	PayerName               string     `json:"payerName"`
 	BillingMode             string     `json:"billingMode"`
 	AssignmentSigned        bool       `json:"assignmentSigned"`
+	AssignmentValidFrom     *time.Time `json:"assignmentValidFrom,omitempty"`
+	AssignmentValidUntil    *time.Time `json:"assignmentValidUntil,omitempty"`
 	BudgetCents             int        `json:"budgetCents"`
 	VerhinderungBudgetCents int        `json:"verhinderungBudgetCents"`
 	Status                  string     `json:"status"`

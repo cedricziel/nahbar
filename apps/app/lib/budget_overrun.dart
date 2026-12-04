@@ -25,20 +25,23 @@ Future<String?> confirmBudgetOverrun(
 );
 
 /// Issues the draft. When the API asks for a confirmation, for visits the
-/// client did not sign or for exceeding the budget, asks the user and issues
-/// again with what they confirmed.
+/// client did not sign, a period the Abtretung does not cover or for
+/// exceeding the budget, asks the user and issues again with what they
+/// confirmed.
 Future<bool> issueInvoiceConfirming(
   BuildContext context,
   AppState state,
   String invoiceId,
 ) => runApiAction(context, () async {
   var confirmUnsigned = false;
+  var confirmAssignment = false;
   String? overrideReason;
   while (true) {
     try {
       return await state.issueInvoice(
         invoiceId,
         confirmUnsigned: confirmUnsigned,
+        confirmAssignment: confirmAssignment,
         overrideReason: overrideReason,
       );
     } on ApiError catch (error) {
@@ -50,6 +53,12 @@ Future<bool> issueInvoiceConfirming(
             error.intDetail('unsignedCount'),
           );
           if (!confirmUnsigned) return;
+        case 'assignment_not_covered' when !confirmAssignment:
+          confirmAssignment = await _confirmUncoveredAssignment(
+            context,
+            error.message,
+          );
+          if (!confirmAssignment) return;
         case 'budget_exceeded' when overrideReason == null:
           overrideReason = await confirmBudgetOverrun(
             context,
@@ -86,6 +95,33 @@ Future<bool> confirmUnsignedVisits(BuildContext context, int count) async =>
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
             child: const Text('Trotzdem ausstellen'),
+          ),
+        ],
+      ),
+    ) ??
+    false;
+
+/// Asks whether to bill the payer for a period the Abtretung does not cover.
+Future<bool> _confirmUncoveredAssignment(
+  BuildContext context,
+  String message,
+) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Abtretung prüfen'),
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: Text(message),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Abbrechen'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('An Pflegekasse ausstellen'),
           ),
         ],
       ),

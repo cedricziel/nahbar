@@ -18,7 +18,7 @@ const clientSelect = `
 	SELECT c.id::text, c.first_name, c.last_name, c.birth_date, c.care_level,
 	       c.street, c.zip, c.city, c.lat, c.lng, c.phone, c.email,
 	       COALESCE(c.payer_id::text,''), COALESCE(p.name,''), c.billing_mode, c.assignment_signed,
-	       c.budget_cents, c.verhinderung_budget_cents, c.status, c.start_date, c.end_date,
+	       c.assignment_valid_from, c.assignment_valid_until, c.budget_cents, c.verhinderung_budget_cents, c.status, c.start_date, c.end_date,
 	       c.notes, c.contacts::text, c.insurance_number,
 	       COALESCE((SELECT ROUND(SUM(v.price_cents * EXTRACT(EPOCH FROM (v.actual_end - v.actual_start)) / 3600.0))::int
 	                 FROM visits v WHERE v.client_id=c.id AND v.tenant_id=c.tenant_id
@@ -49,6 +49,8 @@ type clientRequest struct {
 	PayerID                 *string   `json:"payerId"`
 	BillingMode             string    `json:"billingMode"`
 	AssignmentSigned        bool      `json:"assignmentSigned"`
+	AssignmentValidFrom     *string   `json:"assignmentValidFrom"`
+	AssignmentValidUntil    *string   `json:"assignmentValidUntil"`
 	BudgetCents             int       `json:"budgetCents"`
 	VerhinderungBudgetCents int       `json:"verhinderungBudgetCents"`
 	Status                  string    `json:"status"`
@@ -156,12 +158,13 @@ func (s *Server) createClient(w http.ResponseWriter, r *http.Request) {
 	err := s.q(r).QueryRow(r.Context(), `
 		INSERT INTO clients (tenant_id, first_name, last_name, birth_date, care_level, street, zip, city, lat, lng,
 			phone, email, payer_id, billing_mode, assignment_signed, budget_cents, verhinderung_budget_cents,
-			status, start_date, end_date, notes, contacts, insurance_number)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23)
+			status, start_date, end_date, notes, contacts, insurance_number, assignment_valid_from, assignment_valid_until)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25)
 		RETURNING id::text`,
 		c.TenantID, req.FirstName, req.LastName, req.BirthDate, req.CareLevel, req.Street, req.Zip, req.City,
 		req.Lat, req.Lng, req.Phone, req.Email, req.PayerID, req.BillingMode, req.AssignmentSigned,
-		req.BudgetCents, req.VerhinderungBudgetCents, req.Status, start, end, req.Notes, string(contacts), req.InsuranceNumber).Scan(&id)
+		req.BudgetCents, req.VerhinderungBudgetCents, req.Status, start, end, req.Notes, string(contacts), req.InsuranceNumber,
+		nilIfEmpty(derefString(req.AssignmentValidFrom)), nilIfEmpty(derefString(req.AssignmentValidUntil))).Scan(&id)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not create client")
 		return
@@ -216,12 +219,12 @@ func (s *Server) updateClient(w http.ResponseWriter, r *http.Request) {
 		UPDATE clients SET first_name=$1, last_name=$2, birth_date=$3, care_level=$4, street=$5, zip=$6, city=$7,
 			lat=$8, lng=$9, phone=$10, email=$11, payer_id=$12, billing_mode=$13, assignment_signed=$14,
 			budget_cents=$15, verhinderung_budget_cents=$16, status=$17, start_date=$18, end_date=$19,
-			notes=$20, contacts=$21, insurance_number=$22
+			notes=$20, contacts=$21, insurance_number=$22, assignment_valid_from=$25, assignment_valid_until=$26
 		WHERE tenant_id=$23 AND id=$24`,
 		req.FirstName, req.LastName, req.BirthDate, req.CareLevel, req.Street, req.Zip, req.City,
 		req.Lat, req.Lng, req.Phone, req.Email, req.PayerID, req.BillingMode, req.AssignmentSigned,
 		req.BudgetCents, req.VerhinderungBudgetCents, req.Status, start, end, req.Notes, string(contacts), req.InsuranceNumber,
-		c.TenantID, id)
+		c.TenantID, id, nilIfEmpty(derefString(req.AssignmentValidFrom)), nilIfEmpty(derefString(req.AssignmentValidUntil)))
 	if err != nil || tag.RowsAffected() == 0 {
 		fail(w, http.StatusInternalServerError, "could not update client")
 		return
@@ -248,7 +251,8 @@ func (c Client) request() clientRequest {
 		AssignmentSigned: c.AssignmentSigned, BudgetCents: c.BudgetCents,
 		VerhinderungBudgetCents: c.VerhinderungBudgetCents, Status: c.Status,
 		StartDate: c.StartDate.Format(dayLayout), Notes: c.Notes, Contacts: c.Contacts,
-		InsuranceNumber: c.InsuranceNumber,
+		InsuranceNumber:     c.InsuranceNumber,
+		AssignmentValidFrom: formatOptionalDate(c.AssignmentValidFrom), AssignmentValidUntil: formatOptionalDate(c.AssignmentValidUntil),
 	}
 	if c.PayerID != nil && *c.PayerID != "" {
 		payer := *c.PayerID
@@ -319,7 +323,7 @@ func scanClient(row interface{ Scan(...any) error }) (Client, error) {
 		&item.ID, &item.FirstName, &item.LastName, &item.BirthDate, &item.CareLevel,
 		&item.Street, &item.Zip, &item.City, &item.Lat, &item.Lng, &item.Phone, &item.Email,
 		&item.PayerID, &item.PayerName, &item.BillingMode, &item.AssignmentSigned,
-		&item.BudgetCents, &item.VerhinderungBudgetCents, &item.Status, &item.StartDate, &item.EndDate,
+		&item.AssignmentValidFrom, &item.AssignmentValidUntil, &item.BudgetCents, &item.VerhinderungBudgetCents, &item.Status, &item.StartDate, &item.EndDate,
 		&item.Notes, &contacts, &item.InsuranceNumber, &item.BudgetUsedCents, &item.PlannedHours, &item.ActualHours,
 	)
 	if err != nil {
@@ -394,6 +398,17 @@ func validateClient(req clientRequest) fieldErrors {
 		if start, end := parseDateOrToday(req.StartDate), parseDateOrToday(*req.EndDate); *req.EndDate != "" && end.Before(start) {
 			errs.add("endDate", "out_of_range")
 		}
+	}
+	for _, field := range []struct {
+		name  string
+		value *string
+	}{{"assignmentValidFrom", req.AssignmentValidFrom}, {"assignmentValidUntil", req.AssignmentValidUntil}} {
+		if field.value != nil {
+			errs.optionalDate(field.name, *field.value)
+		}
+	}
+	if from, until := derefString(req.AssignmentValidFrom), derefString(req.AssignmentValidUntil); from != "" && until != "" && until < from {
+		errs.add("assignmentValidUntil", "out_of_range")
 	}
 	for i, contact := range req.Contacts {
 		prefix := "contacts[" + itoa(i) + "]."

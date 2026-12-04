@@ -71,6 +71,8 @@ class _ClientDialogState extends State<ClientDialog>
   late int careLevel = widget.existing?.careLevel ?? 2;
   late String status = widget.existing?.status ?? 'active';
   late DateTime? endDate = widget.existing?.endDate;
+  late DateTime? assignmentFrom = widget.existing?.assignmentValidFrom;
+  late DateTime? assignmentUntil = widget.existing?.assignmentValidUntil;
   late bool assignment = widget.existing?.billingMode != 'Privatrechnung';
   late bool signed = widget.existing?.assignmentSigned ?? false;
   late String? payerId = editing
@@ -111,6 +113,10 @@ class _ClientDialogState extends State<ClientDialog>
       if (first.text.trim().isEmpty) 'firstName': 'Pflichtfeld',
       if (last.text.trim().isEmpty) 'lastName': 'Pflichtfeld',
       if (birthDate == null) 'birthDate': 'Pflichtfeld',
+      if (assignmentFrom != null &&
+          assignmentUntil != null &&
+          assignmentUntil!.isBefore(assignmentFrom!))
+        'assignmentValidUntil': 'Das Ende liegt vor dem Beginn.',
       if (parseCents(budget.text) == null)
         'budgetCents': 'Gib einen Betrag in Euro an.',
     };
@@ -173,6 +179,8 @@ class _ClientDialogState extends State<ClientDialog>
       notes: notes.text.trim(),
       insuranceNumber: normalizedInsuranceNumber,
       endDate: endDate,
+      assignmentValidFrom: assignment ? assignmentFrom : null,
+      assignmentValidUntil: assignment ? assignmentUntil : null,
       contacts: [
         for (final contact in contacts)
           ClientContact(
@@ -268,6 +276,24 @@ class _ClientDialogState extends State<ClientDialog>
             value: signed,
             onChanged: (value) => setState(() => signed = value ?? false),
           ),
+        if (assignment) ...[
+          OptionalDateField(
+            value: assignmentFrom,
+            label: 'Abtretung gültig ab',
+            valueText: (day) => 'Abtretung gültig ab ${dateDe(day)}',
+            icon: Icons.event_available_outlined,
+            errorText: fieldError('assignmentValidFrom'),
+            onChanged: (value) => setState(() => assignmentFrom = value),
+          ),
+          OptionalDateField(
+            value: assignmentUntil,
+            label: 'Abtretung gültig bis',
+            valueText: (day) => 'Abtretung gültig bis ${dateDe(day)}',
+            icon: Icons.event_busy_outlined,
+            errorText: fieldError('assignmentValidUntil'),
+            onChanged: (value) => setState(() => assignmentUntil = value),
+          ),
+        ],
         textField(
           budget,
           'Monatsbudget in €',
