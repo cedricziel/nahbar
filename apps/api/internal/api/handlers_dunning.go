@@ -51,6 +51,42 @@ func (s *Server) dunningFees(r *http.Request, tenantID string) ([maxDunningLevel
 	return fees, err
 }
 
+const maxDunningFeeCents = 100000
+
+type dunningFeesRequest struct {
+	FeeCents []int `json:"feeCents"`
+}
+
+// updateDunningFees stores the fee for levels 1..3. It only affects escalations
+// recorded afterwards; fees of earlier entries stay as they were charged.
+func (s *Server) updateDunningFees(w http.ResponseWriter, r *http.Request) {
+	c := claimsFrom(r.Context())
+	var req dunningFeesRequest
+	if err := decode(r, &req); err != nil || len(req.FeeCents) != maxDunningLevel {
+		fail(w, http.StatusBadRequest, "feeCents must list one fee per dunning level")
+		return
+	}
+	for _, fee := range req.FeeCents {
+		if fee < 0 || fee > maxDunningFeeCents {
+			fail(w, http.StatusBadRequest, "fees must be between 0 and 1000 EUR")
+			return
+		}
+	}
+	before, err := s.dunningFees(r, c.TenantID)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not load dunning settings")
+		return
+	}
+	if _, err := s.q(r).Exec(r.Context(), `
+		UPDATE tenants SET dunning_fee1_cents=$1, dunning_fee2_cents=$2, dunning_fee3_cents=$3 WHERE id=$4`,
+		req.FeeCents[0], req.FeeCents[1], req.FeeCents[2], c.TenantID); err != nil {
+		fail(w, http.StatusInternalServerError, "could not save dunning settings")
+		return
+	}
+	s.audit(r, "update", "dunning_fees", c.TenantID, map[string]any{"feeCents": before}, req)
+	writeJSON(w, http.StatusOK, map[string]any{"feeCents": req.FeeCents})
+}
+
 // listDunning returns issued, unpaid invoices whose due date has passed.
 // Credit notes (negative totals) are never dunned.
 func (s *Server) listDunning(w http.ResponseWriter, r *http.Request) {
