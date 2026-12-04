@@ -505,3 +505,16 @@ func TestWebhookPausingByHandFailsThePendingDeliveries(t *testing.T) {
 		t.Errorf("succeeded deliveries %v, want the resend after the resume", got)
 	}
 }
+
+func TestWebhookRotateAnswersWithTheUpdatedRow(t *testing.T) {
+	e := newEnv(t)
+	office := e.newTenant(t).Tokens["office"]
+	created := e.createWebhook(t, office, "https://erp.example.org/hook", "invoice.issued")
+	id := created["id"].(string)
+
+	rotated := e.expect(t, 200, "POST", "/api/v1/webhooks/"+id+"/rotate-secret", office, nil)
+	got := e.expect(t, 200, "GET", "/api/v1/webhooks/"+id, office, nil)
+	if rotated["updatedAt"] != got["updatedAt"] || rotated["updatedAt"] == created["updatedAt"] {
+		t.Errorf("rotate answered updatedAt %v, GET shows %v, create had %v", rotated["updatedAt"], got["updatedAt"], created["updatedAt"])
+	}
+}

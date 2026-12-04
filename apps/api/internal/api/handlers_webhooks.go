@@ -251,8 +251,9 @@ func (s *Server) rotateWebhookSecret(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	secret := webhooks.NewSecret()
-	if _, err := s.q(r).Exec(r.Context(), `UPDATE webhook_subscriptions SET secret=$3, updated_at=now()
-		WHERE tenant_id=$1 AND id=$2`, claimsFrom(r.Context()).TenantID, hook.ID, secret); err != nil {
+	hook, err := scanWebhook(s.q(r).QueryRow(r.Context(), `UPDATE webhook_subscriptions SET secret=$3, updated_at=now()
+		WHERE tenant_id=$1 AND id=$2 RETURNING `+webhookColumns, claimsFrom(r.Context()).TenantID, hook.ID, secret))
+	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not rotate secret")
 		return
 	}
