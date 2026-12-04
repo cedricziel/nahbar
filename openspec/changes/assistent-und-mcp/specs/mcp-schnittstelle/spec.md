@@ -59,7 +59,7 @@ Der MCP-Server SHALL bei `tools/call` die Rolle erneut prüfen und nicht freigeg
 
 ### Requirement: API-Schlüsselverwaltung
 
-Das System SHALL API-Schlüssel für einen Benutzer erzeugen, auflisten und widerrufen können. Der Klartextschlüssel MUST nur einmal bei der Erzeugung angezeigt und ausschließlich als Hash gespeichert werden. Erstellung und Widerruf MUST der Rolle `office` oder `pdl` vorbehalten sein.
+Das System SHALL API-Schlüssel für einen Benutzer erzeugen, auflisten und widerrufen können. Der Klartextschlüssel MUST nur einmal bei der Erzeugung angezeigt und ausschließlich als Hash gespeichert werden. Erstellung, Auflistung und Widerruf MUST den Rollen `office` und `pdl` vorbehalten sein.
 
 #### Scenario: Schlüssel erzeugen
 
@@ -70,6 +70,11 @@ Das System SHALL API-Schlüssel für einen Benutzer erzeugen, auflisten und wide
 
 - **WHEN** ein Büro-Benutzer einen Schlüssel widerruft
 - **THEN** werden weitere Aufrufe mit diesem Schlüssel mit `401` abgelehnt
+
+#### Scenario: Schlüsselliste für andere Rollen
+
+- **WHEN** eine Teamleitung, eine Feldkraft oder ein Kundenbenutzer die API-Schlüssel des Mandanten abruft
+- **THEN** antwortet die API mit `403 Forbidden`
 
 ### Requirement: Audit und Missbrauchsschutz
 

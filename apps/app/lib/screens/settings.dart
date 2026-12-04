@@ -27,7 +27,7 @@ class SettingsPage extends StatelessWidget {
               subtitle:
                   '${appState.tenant} · Leistungen, Preise, Kostenträger und Rollen',
               actions: [
-                if (appState.connected)
+                if (appState.connected && appState.canManageOffice)
                   OutlinedButton.icon(
                     onPressed: () => showMcpKeys(context),
                     icon: const Icon(Icons.key_outlined, size: 16),

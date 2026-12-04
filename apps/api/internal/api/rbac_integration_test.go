@@ -158,3 +158,16 @@ func TestDashboardHidesBillingFiguresFromTeamLeads(t *testing.T) {
 		t.Fatalf("team lead dashboard exposes billing figures: %v", lead)
 	}
 }
+
+// API keys act with their owner's role, so only the roles that create and
+// revoke them may see the tenant's keys.
+func TestRBACAPIKeyList(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	for _, role := range []string{"teamlead", "field", "client"} {
+		e.expect(t, 403, "GET", "/api/v1/api-keys", fx.Tokens[role], nil)
+	}
+	for _, role := range []string{"office", "pdl"} {
+		e.expect(t, 200, "GET", "/api/v1/api-keys", fx.Tokens[role], nil)
+	}
+}
