@@ -16,6 +16,12 @@ type Config struct {
 	DemoMode         bool
 	MigrateOnStart   bool
 	TokenTTLHours    int
+
+	// APIKeyRateLimitPerMinute is the per-key request budget on /mcp; 0 disables it.
+	APIKeyRateLimitPerMinute int
+	// ClientIPHeader names a header set by the trusted reverse proxy that carries
+	// the client address, e.g. X-Real-IP. Empty means the TCP peer address is used.
+	ClientIPHeader string
 }
 
 func Load() Config {
@@ -30,6 +36,9 @@ func Load() Config {
 		DemoMode:         envBool("DEMO_MODE", true),
 		MigrateOnStart:   envBool("MIGRATE_ON_START", false),
 		TokenTTLHours:    envInt("TOKEN_TTL_HOURS", 24),
+
+		APIKeyRateLimitPerMinute: envInt("API_KEY_RATE_LIMIT_PER_MINUTE", 60),
+		ClientIPHeader:           env("CLIENT_IP_HEADER", ""),
 	}
 }
 
