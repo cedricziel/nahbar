@@ -36,42 +36,46 @@ class FormDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text(title),
-      scrollable: true,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 24),
-      contentPadding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-      content: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 460),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (final child in children) ...[
-              child,
-              const SizedBox(height: 12),
-            ],
-            if (error case final message?)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Text(
-                  message,
-                  style: const TextStyle(color: NahbarColors.rose),
+    // A pending save must not outlive its dialog: barrier taps and back are blocked meanwhile.
+    return PopScope(
+      canPop: !saving,
+      child: AlertDialog(
+        title: Text(title),
+        scrollable: true,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 24),
+        contentPadding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 460),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final child in children) ...[
+                child,
+                const SizedBox(height: 12),
+              ],
+              if (error case final message?)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    message,
+                    style: const TextStyle(color: NahbarColors.rose),
+                  ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
+        actions: [
+          TextButton(
+            onPressed: saving ? null : () => Navigator.pop(context, false),
+            child: const Text('Abbrechen'),
+          ),
+          FilledButton(
+            onPressed: saving ? null : onSave,
+            child: Text(saving ? 'Wird gespeichert …' : saveLabel),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: saving ? null : () => Navigator.pop(context, false),
-          child: const Text('Abbrechen'),
-        ),
-        FilledButton(
-          onPressed: saving ? null : onSave,
-          child: Text(saving ? 'Wird gespeichert …' : saveLabel),
-        ),
-      ],
     );
   }
 }

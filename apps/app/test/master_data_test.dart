@@ -8,6 +8,7 @@ import 'package:nahbar/models.dart';
 import 'package:nahbar/screens/catalog_dialogs.dart';
 import 'package:nahbar/screens/client_dialog.dart';
 import 'package:nahbar/screens/employee_dialog.dart';
+import 'package:nahbar/screens/form_dialog.dart';
 
 /// Opens [open] from a button, so dialogs get a real navigator.
 Future<void> pumpHost(
@@ -258,6 +259,41 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(appState.clients.last.payerId, firstActive.id);
+  });
+
+  testWidgets('a form dialog cannot be dismissed while it saves', (
+    tester,
+  ) async {
+    var saving = true;
+    late StateSetter update;
+    await pumpHost(
+      tester,
+      (context) => showDialog(
+        context: context,
+        builder: (_) => StatefulBuilder(
+          builder: (_, setState) {
+            update = setState;
+            return FormDialog(
+              title: 'Speichern',
+              saveLabel: 'OK',
+              saving: saving,
+              onSave: () {},
+              children: const [],
+            );
+          },
+        ),
+      ),
+    );
+
+    await tester.tapAt(const Offset(4, 4));
+    await tester.pumpAndSettle();
+    expect(find.text('Speichern'), findsOneWidget);
+
+    update(() => saving = false);
+    await tester.pump();
+    await tester.tapAt(const Offset(4, 4));
+    await tester.pumpAndSettle();
+    expect(find.text('Speichern'), findsNothing);
   });
 
   testWidgets('a new employee needs a name and is listed afterwards', (
