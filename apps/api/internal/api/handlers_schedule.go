@@ -419,57 +419,6 @@ func scanAssignment(row interface{ Scan(...any) error }) (Assignment, error) {
 	return a, err
 }
 
-func (s *Server) utilization(w http.ResponseWriter, r *http.Request) {
-	c := claimsFrom(r.Context())
-	month := parseMonth(r.URL.Query().Get("month"))
-	monthEnd := month.AddDate(0, 1, 0)
-
-	rows, err := s.q(r).Query(r.Context(), `
-		SELECT e.id::text, e.first_name || ' ' || e.last_name, e.team, e.employment_type, e.weekly_hours, e.start_date,
-		       COALESCE(SUM(CASE WHEN v.status IN ('planned','in_progress','completed')
-		                    THEN EXTRACT(EPOCH FROM (v.planned_end-v.planned_start))/3600.0 END),0) AS planned,
-		       COALESCE(SUM(CASE WHEN v.status='completed' AND v.actual_end IS NOT NULL
-		                    THEN EXTRACT(EPOCH FROM (v.actual_end-v.actual_start))/3600.0 END),0) AS actual
-		FROM employees e
-		LEFT JOIN visits v ON v.employee_id=e.id AND v.tenant_id=e.tenant_id
-		     AND v.planned_start >= $2 AND v.planned_start < $3
-		WHERE e.tenant_id=$1 AND e.active=true AND `+teamScopeCond("e.team", 4)+`
-		GROUP BY e.id, e.first_name, e.last_name, e.team, e.employment_type, e.weekly_hours, e.start_date
-		ORDER BY e.last_name`, append([]any{c.TenantID, month, monthEnd}, teamScopeParams(c)...)...)
-	if err != nil {
-		fail(w, http.StatusInternalServerError, "could not load utilization")
-		return
-	}
-	defer rows.Close()
-
-	resp := UtilizationResponse{Month: month.Format("2006-01"), Items: make([]UtilizationItem, 0, 32)}
-	for rows.Next() {
-		var item UtilizationItem
-		var weekly float64
-		var start time.Time
-		if err := rows.Scan(&item.EmployeeID, &item.Name, &item.Team, &item.EmploymentType,
-			&weekly, &start, &item.PlannedHours, &item.ActualHours); err != nil {
-			fail(w, http.StatusInternalServerError, "could not read utilization")
-			return
-		}
-		item.TargetHours = round2(monthlyTarget(weekly, s.targetFactor(), start, month))
-		item.PlannedHours = round1(item.PlannedHours)
-		item.ActualHours = round1(item.ActualHours)
-		item.Utilization, item.Status = utilizationStatus(item.ActualHours, item.TargetHours)
-		item.PlanPercent, _ = utilizationStatus(item.PlannedHours, item.TargetHours)
-		item.Variance = round1(item.ActualHours - item.TargetHours)
-		resp.TotalTarget += item.TargetHours
-		resp.TotalPlanned += item.PlannedHours
-		resp.TotalActual += item.ActualHours
-		resp.Items = append(resp.Items, item)
-	}
-	resp.TotalTarget = round2(resp.TotalTarget)
-	resp.TotalPlanned = round1(resp.TotalPlanned)
-	resp.TotalActual = round1(resp.TotalActual)
-	resp.Average, _ = utilizationStatus(resp.TotalActual, resp.TotalTarget)
-	writeJSON(w, http.StatusOK, resp)
-}
-
 func parseWeekStart(s string) time.Time {
 	if s != "" {
 		if t, err := time.Parse("2006-01-02", s); err == nil {
