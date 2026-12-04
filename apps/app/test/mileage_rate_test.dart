@@ -170,7 +170,10 @@ void main() {
         response: Response(
           requestOptions: request,
           statusCode: 400,
-          data: {'error': 'rateCents must be between 1 and 500'},
+          data: {
+            'error': 'rateCents must be between 1 and 500',
+            'message': 'Die Kilometerpauschale muss zwischen 0,01 € und 5,00 € liegen.',
+          },
         ),
       ),
     });
@@ -186,7 +189,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Kilometerpauschale festlegen'), findsOneWidget);
-    expect(find.textContaining('rateCents must be'), findsOneWidget);
+    expect(find.textContaining('zwischen 0,01 €'), findsOneWidget);
   });
 
   testWidgets('the travel view shows the rate in force', (tester) async {
