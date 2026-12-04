@@ -54,6 +54,7 @@
 - [x] 5.8 Monatsabrechnung, Freigabe, Ablehnung und CSV-/PDF-Lohnexport implementieren; Tests für Statusübergänge und Export bestehen
 - [x] 5.9 Fahrtkostenansicht für Büro und Feldkraft bauen; Widget-Test zeigt Fahrten, Kilometer und Betrag
 - [x] 5.11 Kilometersatz je Mandant mit Gültigkeitsdatum (Migration, API, Neubewertung offener Fahrten) implementieren; Tests für Satzwechsel im Monat und unveränderte Abrechnungen bestehen
+- [x] 5.12 Authentifizierten Datei-Download (Web und Mobil) für Rechnungs-PDF, Abrechnungs-PDF/-CSV und Lohnexport in der App implementieren; Widget-Tests prüfen Token, Dateiname und Fehlermeldung
 - [ ] 5.10 Phase 3 auf Hive deployen und URL melden; Rechnung als PDF und genehmigte Fahrtkostenabrechnung funktionieren
 
 ## 6. Phase 4 – Feld-App und Offline

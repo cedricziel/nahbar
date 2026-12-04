@@ -1,7 +1,10 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
 import 'api_mapping.dart';
+import 'download.dart';
 import 'models.dart';
 
 class ApiError implements Exception {
@@ -16,7 +19,12 @@ class ApiError implements Exception {
   factory ApiError.fromDio(DioException error) {
     final status = error.response?.statusCode;
     final body = error.response?.data;
-    final detail = body is Map ? body['error'] : null;
+    final detail = switch (body) {
+      Map() => body['error'],
+      // A failed file download arrives as undecoded bytes.
+      List<int>() => _errorOf(body),
+      _ => null,
+    };
     final message = switch (status) {
       401 when error.requestOptions.path.endsWith('/auth/login') =>
         'E-Mail oder Passwort ist falsch.',
@@ -35,6 +43,18 @@ class ApiError implements Exception {
     return ApiError(message, status: status);
   }
 }
+
+Object? _errorOf(List<int> bytes) {
+  try {
+    final body = jsonDecode(utf8.decode(bytes));
+    return body is Map ? body['error'] : null;
+  } on FormatException {
+    return null;
+  }
+}
+
+String? _filenameOf(String? disposition) =>
+    RegExp(r'filename="?([^";]+)"?').firstMatch(disposition ?? '')?.group(1);
 
 class ApiUser {
   ApiUser.fromJson(Json data)
@@ -121,6 +141,30 @@ class ApiClient {
     }
   }
 
+  /// Fetches a file such as a PDF or CSV with the session token.
+  Future<Download> download(String path, {Json? query}) async {
+    try {
+      final response = await _dio.get<List<int>>(
+        path,
+        queryParameters: query,
+        options: Options(
+          responseType: ResponseType.bytes,
+          headers: {'Accept': '*/*'},
+        ),
+      );
+      final mimeType = response.headers.value(Headers.contentTypeHeader) ?? '';
+      return Download(
+        name:
+            _filenameOf(response.headers.value('content-disposition')) ??
+            path.split('/').last,
+        bytes: Uint8List.fromList(response.data ?? const []),
+        mimeType: mimeType.split(';').first.trim(),
+      );
+    } on DioException catch (error) {
+      throw error.error is ApiError ? error.error! : ApiError.fromDio(error);
+    }
+  }
+
   Future<List<T>> _list<T>(
     String path,
     T Function(Json) parse, {
@@ -199,10 +243,7 @@ class ApiClient {
   ) async => statementFromJson(
     await _request(
       '/travel-statements/generate',
-      data: {
-        'employeeId': employeeId,
-        'month': '${month.year}-${month.month.toString().padLeft(2, '0')}',
-      },
+      data: {'employeeId': employeeId, 'month': apiMonth(month)},
     ),
   );
 

@@ -1,18 +1,24 @@
 import 'package:flutter/material.dart';
 
+import '../api_mapping.dart';
 import '../app_state.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
 class TravelPage extends StatefulWidget {
-  const TravelPage({super.key});
+  const TravelPage({super.key, this.state});
+
+  /// Defaults to the global app state.
+  final AppState? state;
 
   @override
   State<TravelPage> createState() => _TravelPageState();
 }
 
 class _TravelPageState extends State<TravelPage> {
+  AppState get _state => widget.state ?? appState;
+
   late DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
 
   void _step(int months) =>
@@ -20,17 +26,17 @@ class _TravelPageState extends State<TravelPage> {
 
   @override
   Widget build(BuildContext context) =>
-      ListenableBuilder(listenable: appState, builder: _content);
+      ListenableBuilder(listenable: _state, builder: _content);
 
   Widget _content(BuildContext context, Widget? _) {
-    final trips = appState.trips
+    final trips = _state.trips
         .where(
           (t) => t.date.year == _month.year && t.date.month == _month.month,
         )
         .toList();
     final totalKm = trips.fold<double>(0, (s, t) => s + t.km);
     final totalCents = trips.fold<int>(0, (s, t) => s + t.amountCents);
-    final openStatements = appState.statements
+    final openStatements = _state.statements
         .where((s) => s.status == 'submitted')
         .length;
 
@@ -54,13 +60,19 @@ class _TravelPageState extends State<TravelPage> {
                 onPressed: () => _step(1),
                 icon: const Icon(Icons.chevron_right),
               ),
-              if (!appState.connected)
+              if (_state.canManageOffice)
                 OutlinedButton.icon(
-                  onPressed: () {},
+                  onPressed: () => runApiAction(
+                    context,
+                    () => _state.download(
+                      '/travel-statements/export.csv',
+                      query: {'month': apiMonth(_month)},
+                    ),
+                  ),
                   icon: const Icon(Icons.file_download_outlined, size: 16),
                   label: const Text('Lohnexport'),
                 ),
-              if (appState.canManageOffice)
+              if (_state.canManageOffice)
                 FilledButton.icon(
                   onPressed: () => _generate(context),
                   icon: const Icon(Icons.add, size: 18),
@@ -204,9 +216,9 @@ class _TravelPageState extends State<TravelPage> {
             subtitle: 'Freigabe durch Teamleitung oder PDL',
             child: Column(
               children: [
-                for (final s in appState.statements)
-                  _StatementRow(statement: s),
-                if (appState.statements.isEmpty)
+                for (final s in _state.statements)
+                  _StatementRow(statement: s, state: _state),
+                if (_state.statements.isEmpty)
                   const Text(
                     'Noch keine Monatsabrechnungen.',
                     style: AppText.small,
@@ -220,7 +232,7 @@ class _TravelPageState extends State<TravelPage> {
   }
 
   void _generate(BuildContext context) {
-    final staff = appState.employees.where((e) => e.active).toList();
+    final staff = _state.employees.where((e) => e.active).toList();
     if (staff.isEmpty) return;
     final now = DateTime.now();
     final months = [
@@ -272,7 +284,7 @@ class _TravelPageState extends State<TravelPage> {
               onPressed: () async {
                 final ok = await runApiAction(
                   context,
-                  () => appState.generateStatement(employee, month),
+                  () => _state.generateStatement(employee, month),
                 );
                 if (ok && dialogContext.mounted) Navigator.pop(dialogContext);
               },
@@ -367,8 +379,9 @@ class _TripRow extends StatelessWidget {
 }
 
 class _StatementRow extends StatelessWidget {
-  const _StatementRow({required this.statement});
+  const _StatementRow({required this.statement, required this.state});
   final TravelStatement statement;
+  final AppState state;
 
   @override
   Widget build(BuildContext context) {
@@ -378,7 +391,7 @@ class _StatementRow extends StatelessWidget {
       'rejected' => NahbarColors.rose,
       _ => NahbarColors.blue,
     };
-    final busy = appState.saving(statement.id);
+    final busy = state.saving(statement.id);
     final names = statement.employeeName.split(' ');
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 12),
@@ -426,7 +439,7 @@ class _StatementRow extends StatelessWidget {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               StatusChip(statement.statusLabel, color),
-              if (statement.status == 'submitted' && appState.canPlan) ...[
+              if (statement.status == 'submitted' && state.canPlan) ...[
                 OutlinedButton(
                   onPressed: busy ? null : () => _reject(context),
                   child: const Text('Ablehnen'),
@@ -436,18 +449,35 @@ class _StatementRow extends StatelessWidget {
                       ? null
                       : () => runApiAction(
                           context,
-                          () => appState.approveStatement(statement.id),
+                          () => state.approveStatement(statement.id),
                         ),
                   child: const Text('Genehmigen'),
                 ),
               ],
+              if (statement.status == 'approved')
+                for (final format in const ['pdf', 'csv'])
+                  OutlinedButton.icon(
+                    onPressed: () => runApiAction(
+                      context,
+                      () => state.download(
+                        '/travel-statements/${statement.id}/export.$format',
+                      ),
+                    ),
+                    icon: Icon(
+                      format == 'pdf'
+                          ? Icons.picture_as_pdf_outlined
+                          : Icons.table_chart_outlined,
+                      size: 16,
+                    ),
+                    label: Text(format.toUpperCase()),
+                  ),
               if (statement.status == 'draft' || statement.status == 'rejected')
                 FilledButton(
                   onPressed: busy
                       ? null
                       : () => runApiAction(
                           context,
-                          () => appState.submitStatement(statement.id),
+                          () => state.submitStatement(statement.id),
                         ),
                   child: const Text('Einreichen'),
                 ),
@@ -470,7 +500,7 @@ class _StatementRow extends StatelessWidget {
     if (reason == null || !context.mounted) return;
     await runApiAction(
       context,
-      () => appState.rejectStatement(statement.id, reason),
+      () => state.rejectStatement(statement.id, reason),
     );
   }
 }
