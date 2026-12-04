@@ -268,7 +268,7 @@ class _RequestRow extends StatelessWidget {
               ],
             ],
           ),
-          _ConflictPanel(absence: absence),
+          _ConflictPanel(key: ValueKey(absence.id), absence: absence),
         ],
       ),
     );
@@ -289,7 +289,7 @@ Widget _absenceStatusChip(Absence a) =>
 /// Open requests load it at once so the impact is visible before approving;
 /// approved absences load it on demand.
 class _ConflictPanel extends StatefulWidget {
-  const _ConflictPanel({required this.absence});
+  const _ConflictPanel({super.key, required this.absence});
   final Absence absence;
 
   @override
@@ -303,8 +303,13 @@ class _ConflictPanelState extends State<_ConflictPanel> {
   @override
   void initState() {
     super.initState();
-    if (widget.absence.status == 'requested') _load();
+    if (widget.absence.status == 'requested' && _relevant) _load();
   }
+
+  /// Only planners see the panel, and only until the absence is over.
+  bool get _relevant =>
+      appState.canPlan &&
+      widget.absence.canCancel(DateUtils.dateOnly(DateTime.now()));
 
   void _load() {
     _visits = appState.affectedVisits(widget.absence);
@@ -315,17 +320,17 @@ class _ConflictPanelState extends State<_ConflictPanel> {
     final monday = DateUtils.dateOnly(
       firstVisit.subtract(Duration(days: firstVisit.weekday - 1)),
     );
-    await runApiAction(context, () => appState.loadSchedule(monday));
-    if (mounted) context.go('/schedule');
+    final loaded = await runApiAction(
+      context,
+      () => appState.loadSchedule(monday),
+    );
+    if (loaded && mounted) context.go('/schedule');
   }
 
   @override
   Widget build(BuildContext context) {
     final absence = widget.absence;
-    final today = DateUtils.dateOnly(DateTime.now());
-    if (!appState.canPlan || !absence.canCancel(today)) {
-      return const SizedBox.shrink();
-    }
+    if (!_relevant) return const SizedBox.shrink();
     final visits = _visits;
     if (visits == null) {
       return Align(
@@ -1045,7 +1050,7 @@ class _MobileAbsenceList extends StatelessWidget {
                     alignment: Alignment.centerRight,
                     child: _CancelButton(absence: a),
                   ),
-                _ConflictPanel(absence: a),
+                _ConflictPanel(key: ValueKey(a.id), absence: a),
               ],
             ),
           ),

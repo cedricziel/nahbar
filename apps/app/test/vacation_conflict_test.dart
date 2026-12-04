@@ -87,7 +87,7 @@ void main() {
           builder: (_, _) => Scaffold(
             body: AnimatedBuilder(
               animation: appState,
-              builder: (_, _) => const VacationPage(),
+              builder: (_, _) => VacationPage(),
             ),
           ),
         ),
@@ -138,6 +138,29 @@ void main() {
         );
         expect(tester.takeException(), isNull);
       });
+
+      testWidgets(
+        'a panel never keeps the visits of a request that left the list',
+        (tester) async {
+          await pump(tester, size);
+          expect(find.byKey(const ValueKey('conflicts-req')), findsOneWidget);
+
+          await appState.rejectAbsence('req');
+          await tester.pumpAndSettle();
+
+          expect(find.byKey(const ValueKey('conflicts-req')), findsNothing);
+          final panel = find.byKey(const ValueKey('conflicts-free'));
+          await tester.ensureVisible(panel);
+          expect(
+            find.descendant(
+              of: panel,
+              matching: find.text('Keine Einsätze betroffen'),
+            ),
+            findsOneWidget,
+          );
+          expect(find.text('2 Einsätze betroffen'), findsNothing);
+        },
+      );
 
       testWidgets('a request without visits says so', (tester) async {
         await pump(tester, size);
