@@ -21,6 +21,7 @@ import 'screens/termine.dart';
 import 'screens/travel.dart';
 import 'screens/utilization.dart';
 import 'screens/vacation.dart';
+import 'telemetry.dart';
 
 const adminPaths = [
   '/dashboard',
@@ -76,6 +77,7 @@ final appRouter = createRouter(initialRoute());
 /// a page the role may not open lands on the role's home instead.
 GoRouter createRouter(String initialLocation) => GoRouter(
   initialLocation: initialLocation,
+  observers: telemetryNavigatorObservers(),
   redirect: (_, state) => redirectFor(appState.accessRole, state.uri.path),
   routes: [
     GoRoute(path: '/', redirect: (_, _) => '/login'),

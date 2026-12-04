@@ -169,6 +169,38 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.1.7"
+  dart_otel_api:
+    dependency: transitive
+    description:
+      name: dart_otel_api
+      sha256: d5fce123cb6a49e63aa9c4f87caa171aaded855831d212f4df5121c735ea57f5
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.1.2"
+  dart_otel_exporter_otlp_http:
+    dependency: transitive
+    description:
+      name: dart_otel_exporter_otlp_http
+      sha256: "31c95b6202c822f68604ad1dc6b0352dbca53afb556beb773680ef3f1a69219a"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.1.1"
+  dart_otel_instrumentation_dio:
+    dependency: "direct main"
+    description:
+      name: dart_otel_instrumentation_dio
+      sha256: "276443e0c453ab9219f2bf23f07e041590afdb20f4bbdbfedbd062d082d2f2fe"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.1.2"
+  dart_otel_sdk:
+    dependency: transitive
+    description:
+      name: dart_otel_sdk
+      sha256: c56cf333319c03deaa787e3ff01a1ab23fd0facfa24e8f298677d857ce72a834
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.1.6"
   dbus:
     dependency: transitive
     description:
@@ -299,6 +331,14 @@ packages:
     description: flutter
     source: sdk
     version: "0.0.0"
+  flutter_otel:
+    dependency: "direct main"
+    description:
+      name: flutter_otel
+      sha256: "62f1353cc037a93979170d1df21721d6d8e45600542a29af42c7091260610e6a"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.1.9"
   flutter_plugin_android_lifecycle:
     dependency: transitive
     description:
