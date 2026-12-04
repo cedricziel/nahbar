@@ -13,7 +13,16 @@ Ziel: Docker Compose auf TrueNAS Scale, erreichbar über Pangolin unter
    - Ziel: `http://<hive-lan-ip>:8088`
    - Die App bringt ihre eigene Anmeldung mit; Pangolin-SSO kann aus bleiben.
      Wenn SSO an bleibt, muss die App trotzdem erreichbar sein (Healthcheck).
-4. DNS für `nahbar.58lab.org` auf Pangolin zeigen lassen.
+4. `TRUSTED_PROXY_CIDR` in `.env` auf die Adresse setzen, mit der Pangolin (newt)
+   nginx erreicht (siehe `docker compose logs web` bzw. die Quelladresse im
+   Zugriffslog; möglichst eine einzelne Adresse, kein ganzes LAN). Nur dieser
+   Peer darf die Client-Adresse über `X-Forwarded-For` setzen; alle anderen
+   Peers, auch LAN-Hosts auf Port 8088, gelten mit ihrer TCP-Adresse. Ohne die
+   Einstellung vertraut nginx niemandem, und IP-gebundene API-Schlüssel sehen
+   die Adresse des Proxys. Läuft der Proxy auf Hive selbst, kann
+   `WEB_BIND_ADDRESS=127.0.0.1` den Port zusätzlich vom LAN abschirmen.
+   Prüfen: `deploy/hive/test/nginx-trust.sh`.
+5. DNS für `nahbar.58lab.org` auf Pangolin zeigen lassen.
 
 ## Deploy
 

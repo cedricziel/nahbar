@@ -61,11 +61,16 @@ class ApiKey {
   ApiKey.fromJson(Json data)
     : id = data['id'] as String,
       name = data['name'] as String,
-      createdAt = DateTime.parse(data['createdAt'] as String).toLocal();
+      createdAt = DateTime.parse(data['createdAt'] as String).toLocal(),
+      allowedCidrs = [
+        for (final cidr in data['allowedCidrs'] as List? ?? const [])
+          cidr as String,
+      ];
 
   final String id;
   final String name;
   final DateTime createdAt;
+  final List<String> allowedCidrs;
 }
 
 class ApiClient {
@@ -251,8 +256,18 @@ class ApiClient {
 
   Future<List<ApiKey>> apiKeys() => _list('/api-keys', ApiKey.fromJson);
 
-  Future<String> createApiKey(String name) async =>
-      (await _request('/api-keys', data: {'name': name}))['key'] as String;
+  Future<String> createApiKey(
+    String name, {
+    List<String> allowedCidrs = const [],
+  }) async =>
+      (await _request(
+            '/api-keys',
+            data: {
+              'name': name,
+              if (allowedCidrs.isNotEmpty) 'allowedCidrs': allowedCidrs,
+            },
+          ))['key']
+          as String;
 
   Future<void> deleteApiKey(String id) async {
     try {

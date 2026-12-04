@@ -19,6 +19,7 @@ import (
 
 	"matthias/api/internal/auth"
 	"matthias/api/internal/config"
+	"matthias/api/internal/ratelimit"
 )
 
 type Querier interface {
@@ -35,18 +36,19 @@ const (
 )
 
 type Server struct {
-	cfg config.Config
-	db  *pgxpool.Pool
+	cfg     config.Config
+	db      *pgxpool.Pool
+	limiter *ratelimit.Limiter
 }
 
 func New(cfg config.Config, pool *pgxpool.Pool) *Server {
-	return &Server{cfg: cfg, db: pool}
+	return &Server{cfg: cfg, db: pool, limiter: ratelimit.New(cfg.APIKeyRateLimitPerMinute, nil)}
 }
 
 func (s *Server) Handler() http.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID)
-	r.Use(middleware.RealIP)
+	r.Use(s.clientAddr)
 	r.Use(middleware.Logger)
 	r.Use(middleware.Recoverer)
 	r.Use(middleware.Timeout(30 * time.Second))

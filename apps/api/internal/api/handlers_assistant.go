@@ -349,14 +349,18 @@ func (s *Server) authenticateAny(next http.Handler) http.Handler {
 		var (
 			keyID, tenantID, userID, name, email, role, team, tenantName string
 			employeeID, clientID                                         string
+			allowedCIDRs                                                 []string
 		)
 		err := s.db.QueryRow(r.Context(), `
 			SELECT key_id::text, tenant_id::text, user_id::text, name, email, role, team, tenant_name,
-			       employee_id, client_id
+			       employee_id, client_id, allowed_cidrs
 			FROM lookup_api_key($1)`, hash).
-			Scan(&keyID, &tenantID, &userID, &name, &email, &role, &team, &tenantName, &employeeID, &clientID)
+			Scan(&keyID, &tenantID, &userID, &name, &email, &role, &team, &tenantName, &employeeID, &clientID, &allowedCIDRs)
 		if err != nil {
 			fail(w, http.StatusUnauthorized, "invalid or expired API key")
+			return
+		}
+		if !s.guardAPIKey(w, r, keyID, allowedCIDRs) {
 			return
 		}
 		claims := &auth.Claims{
@@ -370,8 +374,9 @@ func (s *Server) authenticateAny(next http.Handler) http.Handler {
 // --- API keys ---
 
 type apiKeyRequest struct {
-	Name          string `json:"name"`
-	ExpiresInDays int    `json:"expiresInDays"`
+	Name          string   `json:"name"`
+	ExpiresInDays int      `json:"expiresInDays"`
+	AllowedCIDRs  []string `json:"allowedCidrs"`
 }
 
 func (s *Server) createAPIKey(w http.ResponseWriter, r *http.Request) {
@@ -379,6 +384,11 @@ func (s *Server) createAPIKey(w http.ResponseWriter, r *http.Request) {
 	var req apiKeyRequest
 	if err := decode(r, &req); err != nil || strings.TrimSpace(req.Name) == "" {
 		fail(w, http.StatusBadRequest, "name is required")
+		return
+	}
+	allowed, err := parseAllowedCIDRs(req.AllowedCIDRs)
+	if err != nil {
+		fail(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	key, hash, err := newAPIKey()
@@ -392,21 +402,21 @@ func (s *Server) createAPIKey(w http.ResponseWriter, r *http.Request) {
 	}
 	var id string
 	err = s.q(r).QueryRow(r.Context(), `
-		INSERT INTO api_keys (tenant_id, user_id, name, key_hash, expires_at)
-		VALUES ($1,$2,$3,$4,$5) RETURNING id::text`,
-		claims.TenantID, claims.UserID, strings.TrimSpace(req.Name), hash, expires).Scan(&id)
+		INSERT INTO api_keys (tenant_id, user_id, name, key_hash, expires_at, allowed_cidrs)
+		VALUES ($1,$2,$3,$4,$5,$6) RETURNING id::text`,
+		claims.TenantID, claims.UserID, strings.TrimSpace(req.Name), hash, expires, allowed).Scan(&id)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not create API key")
 		return
 	}
-	s.audit(r, "create", "api_key", id, nil, map[string]any{"name": req.Name})
-	writeJSON(w, http.StatusCreated, map[string]any{"id": id, "name": req.Name, "key": key, "note": "Der Schlüssel wird nur einmal angezeigt."})
+	s.audit(r, "create", "api_key", id, nil, map[string]any{"name": req.Name, "allowedCidrs": allowed})
+	writeJSON(w, http.StatusCreated, map[string]any{"id": id, "name": req.Name, "key": key, "allowedCidrs": allowed, "note": "Der Schlüssel wird nur einmal angezeigt."})
 }
 
 func (s *Server) listAPIKeys(w http.ResponseWriter, r *http.Request) {
 	claims := claimsFrom(r.Context())
 	rows, err := s.q(r).Query(r.Context(), `
-		SELECT id::text, name, created_at, last_used_at, expires_at
+		SELECT id::text, name, created_at, last_used_at, expires_at, allowed_cidrs
 		FROM api_keys WHERE tenant_id=$1 ORDER BY created_at DESC`, claims.TenantID)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not load API keys")
@@ -418,13 +428,14 @@ func (s *Server) listAPIKeys(w http.ResponseWriter, r *http.Request) {
 		var id, name string
 		var created time.Time
 		var lastUsed, expires *time.Time
-		if err := rows.Scan(&id, &name, &created, &lastUsed, &expires); err != nil {
+		var allowed []string
+		if err := rows.Scan(&id, &name, &created, &lastUsed, &expires, &allowed); err != nil {
 			fail(w, http.StatusInternalServerError, "could not read API key")
 			return
 		}
 		out = append(out, map[string]any{
 			"id": id, "name": name, "createdAt": created,
-			"lastUsedAt": lastUsed, "expiresAt": expires,
+			"lastUsedAt": lastUsed, "expiresAt": expires, "allowedCidrs": allowed,
 		})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": out})

@@ -178,7 +178,10 @@ class AppState extends ChangeNotifier {
   }
 
   Future<List<ApiKey>> getApiKeys() => _api.apiKeys();
-  Future<String> createApiKey(String name) => _api.createApiKey(name);
+  Future<String> createApiKey(
+    String name, {
+    List<String> allowedCidrs = const [],
+  }) => _api.createApiKey(name, allowedCidrs: allowedCidrs);
   Future<void> deleteApiKey(String id) => _api.deleteApiKey(id);
 
   final List<Client> clients = demoClients();
