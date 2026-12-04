@@ -20,6 +20,7 @@ project="matthias-smoke-$$"
 port="$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')"
 export POSTGRES_PASSWORD="smoke-$RANDOM$RANDOM"
 export JWT_SECRET="smoke-jwt-secret-$RANDOM$RANDOM$RANDOM$RANDOM"
+export APP_DB_PASSWORD="smoke$RANDOM$RANDOM" SEED_DEMO=true
 export WEB_BIND_ADDRESS=127.0.0.1 WEB_PORT="$port" CORS_ORIGINS="http://127.0.0.1:$port"
 
 compose() { docker compose -p "$project" -f "$compose_file" "$@"; }
