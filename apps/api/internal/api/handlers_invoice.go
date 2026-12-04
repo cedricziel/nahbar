@@ -109,48 +109,80 @@ func (s *Server) getInvoice(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, item)
 }
 
-func (s *Server) generateInvoice(w http.ResponseWriter, r *http.Request) {
-	c := claimsFrom(r.Context())
-	var req generateInvoiceRequest
-	if err := decode(r, &req); err != nil {
-		fail(w, http.StatusBadRequest, "invalid payload")
-		return
+// billableGroup is the billable time of one service type at one price.
+type billableGroup struct {
+	ServiceID string
+	Name      string
+	Price     int
+	Minutes   int
+	Count     int
+}
+
+func (g billableGroup) amountCents() int {
+	return int(math.Round(float64(g.Minutes) * float64(g.Price) / 60.0))
+}
+
+// billingPlan is what an invoice for a client and period would contain.
+type billingPlan struct {
+	ClientID   string
+	PayerID    *string
+	Start, End time.Time
+	Groups     []billableGroup
+}
+
+func (p billingPlan) totalCents() int {
+	total := 0
+	for _, g := range p.Groups {
+		total += g.amountCents()
 	}
+	return total
+}
+
+func (p billingPlan) visitCount() int {
+	n := 0
+	for _, g := range p.Groups {
+		n += g.Count
+	}
+	return n
+}
+
+// planInvoice validates the request and collects the billable visits. It
+// answers the request itself and returns false when it cannot continue.
+func (s *Server) planInvoice(w http.ResponseWriter, r *http.Request, req generateInvoiceRequest) (billingPlan, bool) {
+	c := claimsFrom(r.Context())
 	if !mustUUID(req.ClientID) {
 		fail(w, http.StatusBadRequest, "clientId is required")
-		return
+		return billingPlan{}, false
 	}
 	start, err1 := parseDate(req.PeriodStart)
 	end, err2 := parseDate(req.PeriodEnd)
 	if err1 != nil || err2 != nil || end.Before(start) {
 		fail(w, http.StatusBadRequest, "periodStart and periodEnd must be a valid date range")
-		return
+		return billingPlan{}, false
 	}
 	if end.Sub(start) > 366*24*time.Hour {
 		fail(w, http.StatusBadRequest, "period is too long")
-		return
+		return billingPlan{}, false
 	}
 
 	var (
-		payerID  *string
-		billing  string
-		budgets  int
-		clientOK bool
+		payerID *string
+		billing string
 	)
 	err := s.q(r).QueryRow(r.Context(), `
-		SELECT payer_id, billing_mode, budget_cents, true
+		SELECT payer_id, billing_mode
 		FROM clients WHERE tenant_id=$1 AND id=$2`, c.TenantID, req.ClientID).
-		Scan(&payerID, &billing, &budgets, &clientOK)
+		Scan(&payerID, &billing)
 	if err != nil {
 		fail(w, http.StatusNotFound, "client not found")
-		return
+		return billingPlan{}, false
 	}
 	if req.PayerID != nil && *req.PayerID != "" {
 		payerID = req.PayerID
 	}
 	if billing == "assignment" && (payerID == nil || *payerID == "") {
 		fail(w, http.StatusBadRequest, "client has assignment billing but no payer")
-		return
+		return billingPlan{}, false
 	}
 	if billing == "private" {
 		payerID = nil
@@ -168,51 +200,79 @@ func (s *Server) generateInvoice(w http.ResponseWriter, r *http.Request) {
 		ORDER BY s.name, v.price_cents`, c.TenantID, req.ClientID, start, end.AddDate(0, 0, 1))
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not load billable visits")
+		return billingPlan{}, false
+	}
+	defer rows.Close()
+	plan := billingPlan{ClientID: req.ClientID, PayerID: payerID, Start: start, End: end, Groups: make([]billableGroup, 0, 8)}
+	for rows.Next() {
+		var g billableGroup
+		if err := rows.Scan(&g.ServiceID, &g.Name, &g.Price, &g.Minutes, &g.Count); err != nil {
+			fail(w, http.StatusInternalServerError, "could not read billable visits")
+			return billingPlan{}, false
+		}
+		plan.Groups = append(plan.Groups, g)
+	}
+	return plan, true
+}
+
+// billablePreview shows what generateInvoice would bill, without creating
+// anything. An empty period is a valid answer, not an error.
+func (s *Server) billablePreview(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	req := generateInvoiceRequest{ClientID: q.Get("clientId"), PeriodStart: q.Get("periodStart"), PeriodEnd: q.Get("periodEnd")}
+	if v := q.Get("payerId"); v != "" {
+		req.PayerID = &v
+	}
+	plan, ok := s.planInvoice(w, r, req)
+	if !ok {
 		return
 	}
-	type group struct {
-		ServiceID string
-		Name      string
-		Price     int
-		Minutes   int
-		Count     int
+	lines := make([]map[string]any, 0, len(plan.Groups))
+	for _, g := range plan.Groups {
+		lines = append(lines, map[string]any{
+			"description": g.Name, "quantityMinutes": g.Minutes, "unitPriceCents": g.Price,
+			"amountCents": g.amountCents(), "visitCount": g.Count,
+		})
 	}
-	groups := make([]group, 0, 8)
-	for rows.Next() {
-		var g group
-		if err := rows.Scan(&g.ServiceID, &g.Name, &g.Price, &g.Minutes, &g.Count); err != nil {
-			rows.Close()
-			fail(w, http.StatusInternalServerError, "could not read billable visits")
-			return
-		}
-		groups = append(groups, g)
+	writeJSON(w, http.StatusOK, map[string]any{
+		"clientId": plan.ClientID, "payerId": plan.PayerID,
+		"periodStart": req.PeriodStart, "periodEnd": req.PeriodEnd,
+		"visitCount": plan.visitCount(), "totalCents": plan.totalCents(), "lines": lines,
+	})
+}
+
+func (s *Server) generateInvoice(w http.ResponseWriter, r *http.Request) {
+	c := claimsFrom(r.Context())
+	var req generateInvoiceRequest
+	if err := decode(r, &req); err != nil {
+		fail(w, http.StatusBadRequest, "invalid payload")
+		return
 	}
-	rows.Close()
-	if len(groups) == 0 {
+	plan, ok := s.planInvoice(w, r, req)
+	if !ok {
+		return
+	}
+	if len(plan.Groups) == 0 {
 		fail(w, http.StatusBadRequest, "no billable visits in this period")
 		return
 	}
 
-	total := 0
-	for _, g := range groups {
-		total += int(math.Round(float64(g.Minutes) * float64(g.Price) / 60.0))
-	}
+	total := plan.totalCents()
 	var invoiceID string
-	err = s.q(r).QueryRow(r.Context(), `
+	err := s.q(r).QueryRow(r.Context(), `
 		INSERT INTO invoices (tenant_id, client_id, payer_id, period_start, period_end, status, subtotal_cents, total_cents)
 		VALUES ($1,$2,$3,$4,$5,'draft',$6,$7) RETURNING id::text`,
-		c.TenantID, req.ClientID, payerID, start, end, total, total).Scan(&invoiceID)
+		c.TenantID, req.ClientID, plan.PayerID, plan.Start, plan.End, total, total).Scan(&invoiceID)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not create invoice")
 		return
 	}
-	for i, g := range groups {
-		amount := int(math.Round(float64(g.Minutes) * float64(g.Price) / 60.0))
+	for i, g := range plan.Groups {
 		_, err = s.q(r).Exec(r.Context(), `
 			INSERT INTO invoice_lines (tenant_id, invoice_id, service_type_id, description, quantity_minutes,
 				unit_price_cents, amount_cents, line_no)
 			VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
-			c.TenantID, invoiceID, g.ServiceID, g.Name, g.Minutes, g.Price, amount, i+1)
+			c.TenantID, invoiceID, g.ServiceID, g.Name, g.Minutes, g.Price, g.amountCents(), i+1)
 		if err != nil {
 			fail(w, http.StatusInternalServerError, "could not create invoice line")
 			return
@@ -223,7 +283,7 @@ func (s *Server) generateInvoice(w http.ResponseWriter, r *http.Request) {
 		WHERE tenant_id=$2 AND client_id=$3 AND status='completed' AND invoice_id IS NULL
 		  AND actual_end IS NOT NULL AND actual_start IS NOT NULL AND actual_end > actual_start
 		  AND planned_start >= $4 AND planned_start < $5`,
-		invoiceID, c.TenantID, req.ClientID, start, end.AddDate(0, 0, 1))
+		invoiceID, c.TenantID, req.ClientID, plan.Start, plan.End.AddDate(0, 0, 1))
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not link visits to invoice")
 		return
