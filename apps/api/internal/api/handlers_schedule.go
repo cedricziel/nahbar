@@ -102,8 +102,9 @@ func (s *Server) schedule(w http.ResponseWriter, r *http.Request) {
 	}
 
 	args := []any{c.TenantID, weekStart, weekEnd, weekStart.Format("2006-01-02")}
-	// A visit kept after its series ended, e.g. at an employee's exit, still shows.
-	where := "a.tenant_id=$1 AND a.active=true AND a.valid_from <= $3 AND (a.valid_to IS NULL OR a.valid_to >= $2 OR v.id IS NOT NULL)"
+	// A visit kept after its series ended or was removed, e.g. at an employee's
+	// exit, still shows.
+	where := "a.tenant_id=$1 AND (a.active OR v.id IS NOT NULL) AND a.valid_from <= $3 AND (a.valid_to IS NULL OR a.valid_to >= $2 OR v.id IS NOT NULL)"
 	if c.Role == "teamlead" {
 		args = append(args, c.Team)
 		where += " AND e.team=$5"
@@ -226,15 +227,7 @@ func (s *Server) createAssignment(w http.ResponseWriter, r *http.Request) {
 		writeConflict(w, conflicts, warnings)
 		return
 	}
-	validFrom := parseDateOrToday(req.ValidFrom)
-	validTo, _ := parseOptionalDate(req.ValidTo)
-	var id string
-	err = s.q(r).QueryRow(r.Context(), `
-		INSERT INTO assignments (tenant_id, client_id, employee_id, service_type_id, weekday,
-			start_time, end_time, valid_from, valid_to, active, notes)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id::text`,
-		c.TenantID, req.ClientID, req.EmployeeID, req.ServiceTypeID, req.Weekday,
-		req.StartTime, req.EndTime, validFrom, validTo, req.Active, req.Notes).Scan(&id)
+	id, err := s.insertAssignment(r, req)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not create assignment")
 		return
@@ -243,6 +236,19 @@ func (s *Server) createAssignment(w http.ResponseWriter, r *http.Request) {
 	s.audit(r, "create", "assignment", id, nil, req)
 	item, _ := scanAssignment(s.q(r).QueryRow(r.Context(), assignmentSelect+" WHERE a.tenant_id=$1 AND a.id=$2", c.TenantID, id))
 	writeJSON(w, http.StatusCreated, assignmentResponse{item, warnings})
+}
+
+func (s *Server) insertAssignment(r *http.Request, req assignmentRequest) (string, error) {
+	validFrom := parseDateOrToday(req.ValidFrom)
+	validTo, _ := parseOptionalDate(req.ValidTo)
+	var id string
+	err := s.q(r).QueryRow(r.Context(), `
+		INSERT INTO assignments (tenant_id, client_id, employee_id, service_type_id, weekday,
+			start_time, end_time, valid_from, valid_to, active, notes)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id::text`,
+		claimsFrom(r.Context()).TenantID, req.ClientID, req.EmployeeID, req.ServiceTypeID, req.Weekday,
+		req.StartTime, req.EndTime, validFrom, validTo, req.Active, req.Notes).Scan(&id)
+	return id, err
 }
 
 func (s *Server) updateAssignment(w http.ResponseWriter, r *http.Request) {
@@ -300,7 +306,7 @@ func (s *Server) deleteAssignment(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "assignment not found")
 		return
 	}
-	_, _ = s.q(r).Exec(r.Context(), `DELETE FROM visits WHERE tenant_id=$1 AND assignment_id=$2 AND status='planned' AND planned_start > now()`, c.TenantID, id)
+	_, _ = s.q(r).Exec(r.Context(), `DELETE FROM visits WHERE `+regenerableVisitsSQL, c.TenantID, id, nil)
 	s.audit(r, "delete", "assignment", id, nil, nil)
 	w.WriteHeader(http.StatusNoContent)
 }
