@@ -48,6 +48,16 @@ Das System SHALL je Einsatz einen Check-in und Check-out mit tatsächlicher Uhrz
 - **WHEN** beim Check-in kein GPS-Signal verfügbar ist
 - **THEN** speichert das System die Zeit und markiert die Position als fehlend; die Erfassung bleibt möglich
 
+#### Scenario: Unvollständige Position
+
+- **WHEN** ein Check-in nur einen Breitengrad, einen Wert außerhalb des gültigen Bereichs oder eine negative Genauigkeit enthält
+- **THEN** lehnt die API die Anfrage mit `400 Bad Request` ab
+
+#### Scenario: Zeitstempel einer Offline-Erfassung
+
+- **WHEN** ein offline erfasster Check-in oder Check-out mit der Gerätezeit eintrifft
+- **THEN** übernimmt der Server die Gerätezeit, sofern sie am geplanten Einsatztag liegt, und andernfalls seine eigene Uhrzeit; ein Check-out vor dem Check-in wird auf den Beginn gesetzt
+
 ### Requirement: Leistungsnachweis
 
 Das System SHALL je Einsatz eine digitale Unterschrift des Kunden oder einer bevollmächtigten Person, freie Notizen, Fotos und eine Sprachaufnahme erfassen können. Unterschrift und Anhänge MUST dem Einsatz zugeordnet und unveränderbar gespeichert werden.
@@ -73,13 +83,28 @@ Das System SHALL Einsätze, Zeiten, Unterschriften und Anhänge offline erfassen
 
 #### Scenario: Doppelte Übertragung
 
-- **WHEN** dieselbe Offline-Erfassung zweimal gesendet wird
-- **THEN** erzeugt das System keine doppelten Einsätze oder Zeiten
+- **WHEN** dieselbe Offline-Erfassung zweimal mit demselben `Idempotency-Key` gesendet wird, auch gleichzeitig
+- **THEN** erzeugt das System keine doppelten Einsätze oder Zeiten und liefert beim zweiten Mal die ursprüngliche Antwort, selbst wenn der Einsatz inzwischen abgerechnet wurde
+
+#### Scenario: Lokale Warteschlange nach Neustart
+
+- **WHEN** die App mit noch nicht übertragenen Erfassungen neu gestartet wird und die Feldkraft sich wieder anmeldet
+- **THEN** sind die Erfassungen mit unverändertem Idempotenzschlüssel weiterhin vorhanden und werden übertragen
 
 #### Scenario: Konflikt nach Rechnungsstellung
 
-- **WHEN** ein bereits abgerechneter Einsatz offline geändert wird
-- **THEN** lehnt der Server die Änderung ab und markiert sie zur manuellen Klärung
+- **WHEN** ein bereits abgerechneter, abgesagter oder einer Vertretung übergebener Einsatz offline geändert wird
+- **THEN** lehnt der Server die Änderung mit `409 Conflict` und einem Grund (`invoiced`, `cancelled`, `reassigned`, `not_started` oder Einsatzstatus) ab und die App führt sie unter „Sync-Konflikte" zur manuellen Klärung
+
+#### Scenario: Konfliktliste
+
+- **WHEN** die Feldkraft „Sync-Konflikte" öffnet
+- **THEN** sieht sie je abgelehnter Erfassung Kunde, Zeitpunkt, Grund und Details der Erfassung und kann sie verwerfen; abgelehnte Erfassungen werden nicht erneut gesendet
+
+#### Scenario: Verbindung kehrt zurück
+
+- **WHEN** das Gerät wieder eine Netzverbindung meldet
+- **THEN** sendet die App die Warteschlange automatisch in der erfassten Reihenfolge
 
 ### Requirement: Navigation
 

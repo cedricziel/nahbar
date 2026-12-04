@@ -12,6 +12,7 @@ import '../app_state.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'sync_conflicts.dart';
 
 void _leaveField(BuildContext context) {
   if (context.canPop()) {
@@ -257,9 +258,7 @@ class _FieldContent extends StatelessWidget {
                               ),
                               const SizedBox(width: 5),
                               Text(
-                                appState.connected
-                                    ? 'Live'
-                                    : (appState.online ? 'Online' : 'Offline'),
+                                appState.online ? 'Online' : 'Offline',
                                 style: TextStyle(
                                   fontSize: 10,
                                   fontWeight: FontWeight.w700,
@@ -343,6 +342,7 @@ class _FieldContent extends StatelessWidget {
                   ],
                 ),
               ),
+            if (appState.conflicts.isNotEmpty) const SyncConflictBanner(),
             Expanded(
               child: switch (index) {
                 0 => _TodayTab(),
