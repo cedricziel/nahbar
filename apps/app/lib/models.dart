@@ -334,6 +334,29 @@ class Visit {
   String status;
   bool signature;
   String notes;
+
+  Visit copyWith({
+    String? status,
+    bool? signature,
+    String? notes,
+    DateTime? actualStart,
+    DateTime? actualEnd,
+  }) => Visit(
+    id: id,
+    clientName: clientName,
+    address: address,
+    serviceName: serviceName,
+    employeeName: employeeName,
+    start: start,
+    end: end,
+    status: status ?? this.status,
+    signature: signature ?? this.signature,
+    notes: notes ?? this.notes,
+    clientId: clientId,
+    actualStart: actualStart ?? this.actualStart,
+    actualEnd: actualEnd ?? this.actualEnd,
+    publishState: publishState,
+  );
 }
 
 class Absence {

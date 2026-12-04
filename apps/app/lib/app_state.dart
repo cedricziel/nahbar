@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:uuid/uuid.dart';
 
 import 'api_client.dart';
 import 'api_mapping.dart';
@@ -6,14 +7,17 @@ import 'demo_data.dart';
 import 'download.dart';
 import 'file_saver.dart';
 import 'models.dart';
+import 'offline_queue.dart';
 
 class AppState extends ChangeNotifier {
-  AppState({ApiClient? api, FileSaver? saver})
+  AppState({ApiClient? api, FileSaver? saver, OfflineStore? store})
     : _api = api ?? ApiClient(),
-      _saver = saver ?? saveDownload;
+      _saver = saver ?? saveDownload,
+      _store = store ?? OfflineStore();
 
   final ApiClient _api;
   final FileSaver _saver;
+  final OfflineStore _store;
   ApiUser? currentUser;
   bool get connected => currentUser != null;
   String? get token => connected ? _api.token : null;
@@ -83,9 +87,16 @@ class AppState extends ChangeNotifier {
         load(statements, client ? null : _api.statements),
         load(assignments, field || client ? null : () => _api.schedule(monday)),
       ]);
+      final stored = await _store.load(user.id);
       for (final update in updates) {
         update();
       }
+      queue
+        ..clear()
+        ..addAll(stored.queue);
+      conflicts
+        ..clear()
+        ..addAll(stored.conflicts);
 
       currentUser = user;
       scheduleWeek = monday;
@@ -100,7 +111,8 @@ class AppState extends ChangeNotifier {
         _ => user.role,
       };
       online = true;
-      pendingSync = 0;
+      _overlayQueue();
+      await syncNow();
       return true;
     } catch (failure) {
       _api.token = null;
@@ -135,9 +147,11 @@ class AppState extends ChangeNotifier {
       mileageRateCents = defaultMileageRateCents;
       _replaceAll(dunning, const []);
       dunningFees = defaultDunningFees;
-      pendingSync = 2;
       online = true;
     }
+    _demoPending = 2;
+    queue.clear();
+    conflicts.clear();
     currentUser = null;
     scheduleWeek = null;
     _api.token = null;
@@ -240,8 +254,18 @@ class AppState extends ChangeNotifier {
   String userName = _demoName;
   String role = _demoRole;
   String tenant = _demoTenant;
-  int pendingSync = 2;
   bool online = true;
+
+  /// Captures waiting for the server. The demo has no server and shows a
+  /// fixed number.
+  int get pendingSync => connected ? queue.length : _demoPending;
+  int _demoPending = 2;
+
+  /// Check-ins and check-outs not yet acknowledged by the server, oldest first.
+  final List<QueuedMutation> queue = [];
+
+  /// Queued changes the server refused; they wait for the user's decision.
+  final List<SyncConflict> conflicts = [];
 
   int get openInvoices => invoices.where((i) => i.status == 'issued').length;
   int get openInvoiceCents => invoices
@@ -689,11 +713,11 @@ class AppState extends ChangeNotifier {
     double? accuracy,
   }) async {
     if (connected) {
-      return _save(
-        id,
-        () => _api.startVisit(id, lat: lat, lng: lng, accuracy: accuracy),
-        (updated) => _replace(visits, (v) => v.id == id, updated),
-      );
+      return _submit(id, VisitAction.checkIn, {
+        'lat': ?lat,
+        'lng': ?lng,
+        'accuracy': ?accuracy,
+      });
     }
     final v = visits.firstWhere((x) => x.id == id);
     v.status = 'in_progress';
@@ -709,23 +733,167 @@ class AppState extends ChangeNotifier {
     double? accuracy,
   }) async {
     if (connected) {
-      return _save(
-        id,
-        () => _api.completeVisit(
-          id,
-          notes: notes,
-          signatureData: signatureData,
-          lat: lat,
-          lng: lng,
-          accuracy: accuracy,
-        ),
-        (updated) => _replace(visits, (v) => v.id == id, updated),
-      );
+      return _submit(id, VisitAction.checkOut, {
+        'notes': notes,
+        'signatureData': ?signatureData,
+        'lat': ?lat,
+        'lng': ?lng,
+        'accuracy': ?accuracy,
+      });
     }
     final v = visits.firstWhere((x) => x.id == id);
     v.status = 'completed';
     v.signature = true;
     v.notes = notes;
+    notifyListeners();
+  }
+
+  /// Records a check-in or check-out in the persistent queue, shows its effect
+  /// at once and sends it when the network allows. A refusal that comes back
+  /// immediately is thrown, so the user sees it where they acted.
+  Future<void> _submit(String id, VisitAction action, Json payload) async {
+    final visit = visits.where((v) => v.id == id).firstOrNull;
+    final user = currentUser;
+    if (visit == null || user == null) {
+      throw const ApiError('Der Einsatz ist auf diesem Gerät nicht geladen.');
+    }
+    if (!_pending.add(id)) {
+      throw const ApiError('Diese Änderung wird bereits gespeichert.');
+    }
+    try {
+      final mutation = QueuedMutation(
+        key: const Uuid().v4(),
+        action: action,
+        visitId: id,
+        clientName: visit.clientName,
+        visitStart: visit.start,
+        payload: {
+          'timestamp': DateTime.now().toUtc().toIso8601String(),
+          ...payload,
+        },
+        queuedAt: DateTime.now(),
+      );
+      queue.add(mutation);
+      _overlayQueue();
+      notifyListeners();
+      await _persist(user);
+      if (online) await syncNow();
+      final refused = conflicts
+          .where((c) => c.mutation.key == mutation.key)
+          .firstOrNull;
+      if (refused != null && identical(currentUser, user)) {
+        conflicts.remove(refused);
+        await _persist(user);
+        throw ApiError(
+          refused.reasonLabel,
+          status: 409,
+          reason: refused.reason,
+        );
+      }
+    } finally {
+      if (identical(currentUser, user)) {
+        _pending.remove(id);
+        notifyListeners();
+      }
+    }
+  }
+
+  /// Applies the queued captures to the visits as they were loaded, so the
+  /// user keeps seeing what they did while the server has not heard of it.
+  void _overlayQueue() {
+    for (final mutation in queue) {
+      final index = visits.indexWhere((v) => v.id == mutation.visitId);
+      if (index < 0) continue;
+      final visit = visits[index];
+      final at = DateTime.parse(mutation.payload['timestamp'] as String)
+          .toLocal();
+      visits[index] = switch (mutation.action) {
+        VisitAction.checkIn when visit.status == 'planned' => visit.copyWith(
+          status: 'in_progress',
+          actualStart: at,
+        ),
+        VisitAction.checkOut when visit.status != 'completed' => visit.copyWith(
+          status: 'completed',
+          actualEnd: at,
+          notes: mutation.payload['notes'] as String?,
+          signature: mutation.payload['signatureData'] != null,
+        ),
+        _ => visit,
+      };
+    }
+  }
+
+  Future<void> _persist(ApiUser user) => _store.save(user.id, queue, conflicts);
+
+  Future<void>? _draining;
+
+  /// Sends the queue in order. Calls made while a run is active join it.
+  Future<void> syncNow() {
+    if (!connected) {
+      _demoPending = 0;
+      notifyListeners();
+      return Future.value();
+    }
+    return _draining ??= _drain().whenComplete(() => _draining = null);
+  }
+
+  Future<void> _drain() async {
+    final user = currentUser!;
+    while (queue.isNotEmpty && identical(currentUser, user)) {
+      final mutation = queue.first;
+      try {
+        final visit = await _api.sendVisitMutation(mutation);
+        if (!identical(currentUser, user)) return;
+        _replace(visits, (v) => v.id == mutation.visitId, visit);
+        online = true;
+      } on ApiError catch (error) {
+        if (!identical(currentUser, user)) return;
+        if (!_isRefusal(error)) {
+          online = error.status != null;
+          notifyListeners();
+          return;
+        }
+        conflicts.add(
+          SyncConflict(
+            mutation: mutation,
+            reason: error.reason ?? 'rejected',
+            message: error.message,
+            detectedAt: DateTime.now(),
+          ),
+        );
+        await _reloadVisit(mutation.visitId);
+      }
+      queue.remove(mutation);
+      _overlayQueue();
+      await _persist(user);
+      notifyListeners();
+    }
+  }
+
+  /// The server answered and said no, as opposed to not answering: retrying
+  /// the same request cannot succeed.
+  bool _isRefusal(ApiError error) {
+    final status = error.status;
+    return status != null &&
+        status >= 400 &&
+        status < 500 &&
+        !const {401, 408, 429}.contains(status);
+  }
+
+  Future<void> _reloadVisit(String id) async {
+    try {
+      _replace(visits, (v) => v.id == id, await _api.visit(id));
+    } on ApiError catch (error) {
+      if (error.status == 403 || error.status == 404) {
+        visits.removeWhere((v) => v.id == id);
+      }
+    }
+  }
+
+  void discardConflict(SyncConflict conflict) {
+    conflicts.remove(conflict);
+    final user = currentUser;
+    if (user != null) _persist(user);
     notifyListeners();
   }
 
@@ -742,6 +910,7 @@ class AppState extends ChangeNotifier {
         ..removeWhere((v) => !v.start.isBefore(monday) && v.start.isBefore(end))
         ..addAll(items)
         ..sort((first, second) => first.start.compareTo(second.start));
+      _overlayQueue();
     });
   }
 
@@ -751,6 +920,7 @@ class AppState extends ChangeNotifier {
       final knownIds = visits.map((visit) => visit.id).toSet();
       visits.addAll(items.where((visit) => !knownIds.contains(visit.id)));
       visits.sort((first, second) => first.start.compareTo(second.start));
+      _overlayQueue();
     });
   }
 
@@ -1005,11 +1175,6 @@ class AppState extends ChangeNotifier {
 
   void setOnline(bool value) {
     online = value;
-    notifyListeners();
-  }
-
-  void syncNow() {
-    pendingSync = 0;
     notifyListeners();
   }
 

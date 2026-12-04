@@ -1,0 +1,148 @@
+import 'dart:convert';
+
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'api_mapping.dart';
+
+enum VisitAction { checkIn, checkOut }
+
+/// A check-in or check-out captured on the device and not yet acknowledged by
+/// the server. [key] is the Idempotency-Key: it is minted once, so every retry
+/// of the same capture is recognised by the server as a duplicate.
+class QueuedMutation {
+  QueuedMutation({
+    required this.key,
+    required this.action,
+    required this.visitId,
+    required this.clientName,
+    required this.visitStart,
+    required this.payload,
+    required this.queuedAt,
+  });
+
+  factory QueuedMutation.fromJson(Json data) => QueuedMutation(
+    key: data['key'] as String,
+    action: VisitAction.values.byName(data['action'] as String),
+    visitId: data['visitId'] as String,
+    clientName: data['clientName'] as String,
+    visitStart: DateTime.parse(data['visitStart'] as String),
+    payload: Json.from(data['payload'] as Map),
+    queuedAt: DateTime.parse(data['queuedAt'] as String),
+  );
+
+  final String key;
+  final VisitAction action;
+  final String visitId;
+  final String clientName;
+  final DateTime visitStart;
+  final Json payload;
+  final DateTime queuedAt;
+
+  String get path =>
+      '/visits/$visitId/${action == VisitAction.checkIn ? 'checkin' : 'checkout'}';
+
+  String get actionLabel =>
+      action == VisitAction.checkIn ? 'Einsatz starten' : 'Einsatz abschließen';
+
+  Json toJson() => {
+    'key': key,
+    'action': action.name,
+    'visitId': visitId,
+    'clientName': clientName,
+    'visitStart': visitStart.toUtc().toIso8601String(),
+    'payload': payload,
+    'queuedAt': queuedAt.toUtc().toIso8601String(),
+  };
+}
+
+/// A queued change the server refused. It is no longer retried; the user
+/// decides what to do with it.
+class SyncConflict {
+  SyncConflict({
+    required this.mutation,
+    required this.reason,
+    required this.message,
+    required this.detectedAt,
+  });
+
+  factory SyncConflict.fromJson(Json data) => SyncConflict(
+    mutation: QueuedMutation.fromJson(Json.from(data['mutation'] as Map)),
+    reason: data['reason'] as String,
+    message: data['message'] as String,
+    detectedAt: DateTime.parse(data['detectedAt'] as String),
+  );
+
+  final QueuedMutation mutation;
+
+  /// Stable code from the API (`invoiced`, `cancelled`, `reassigned`, …) or
+  /// `rejected` for any other refusal.
+  final String reason;
+  final String message;
+  final DateTime detectedAt;
+
+  String get reasonLabel => switch (reason) {
+    'invoiced' => 'Der Einsatz wurde inzwischen abgerechnet.',
+    'cancelled' => 'Der Einsatz wurde inzwischen abgesagt.',
+    'missed' => 'Der Einsatz wurde als nicht stattgefunden markiert.',
+    'completed' => 'Der Einsatz ist bereits abgeschlossen.',
+    'reassigned' =>
+      'Der Einsatz wurde einer Kollegin oder einem Kollegen übergeben.',
+    'not_started' => 'Der Einsatz wurde noch nicht gestartet.',
+    _ => message,
+  };
+
+  Json toJson() => {
+    'mutation': mutation.toJson(),
+    'reason': reason,
+    'message': message,
+    'detectedAt': detectedAt.toUtc().toIso8601String(),
+  };
+}
+
+/// The queue and the conflict list of one user, kept in the browser's or
+/// device's local storage so they survive a restart. Storage that is missing or
+/// damaged (private browsing, a corrupt entry) degrades to an in-memory queue
+/// instead of blocking sign-in.
+class OfflineStore {
+  static String _key(String userId) => 'nahbar.offline.$userId';
+
+  Future<({List<QueuedMutation> queue, List<SyncConflict> conflicts})> load(
+    String userId,
+  ) async {
+    try {
+      final raw = (await SharedPreferences.getInstance()).getString(
+        _key(userId),
+      );
+      if (raw != null) {
+        final data = jsonDecode(raw) as Map;
+        return (
+          queue: jsonRows(data['queue']).map(QueuedMutation.fromJson).toList(),
+          conflicts: jsonRows(data['conflicts'])
+              .map(SyncConflict.fromJson)
+              .toList(),
+        );
+      }
+    } on Object {
+      // Fall through to an empty state.
+    }
+    return (queue: <QueuedMutation>[], conflicts: <SyncConflict>[]);
+  }
+
+  Future<void> save(
+    String userId,
+    List<QueuedMutation> queue,
+    List<SyncConflict> conflicts,
+  ) async {
+    try {
+      await (await SharedPreferences.getInstance()).setString(
+        _key(userId),
+        jsonEncode({
+          'queue': queue.map((m) => m.toJson()).toList(),
+          'conflicts': conflicts.map((c) => c.toJson()).toList(),
+        }),
+      );
+    } on Object {
+      // The change stays in memory; the next save tries again.
+    }
+  }
+}
