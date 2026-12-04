@@ -5,7 +5,9 @@ import 'package:go_router/go_router.dart';
 import '../api_client.dart';
 import '../api_mapping.dart';
 import '../app_state.dart';
+import '../csv_export.dart';
 import '../dashboard_model.dart';
+import '../download.dart';
 import '../filter_bar.dart';
 import '../models.dart';
 import '../theme.dart';
@@ -102,9 +104,8 @@ class _DashboardPageState extends State<DashboardPage> {
     ),
   );
 
-  @override
-  Widget build(BuildContext context) {
-    final today = DateTime.now();
+  /// Today's visits of the team and location the dashboard is scoped to.
+  List<Visit> get _todayVisits {
     final scoped = {
       for (final e in _state.employees)
         if ((_query.team.isEmpty || e.team == _query.team) &&
@@ -112,13 +113,118 @@ class _DashboardPageState extends State<DashboardPage> {
           e.name,
     };
     final filtered = _query.team.isNotEmpty || _query.location.isNotEmpty;
-    final visits = _state.visits
+    final today = DateTime.now();
+    return _state.visits
         .where(
           (v) =>
               DateUtils.isSameDay(v.start, today) &&
               (!filtered || scoped.contains(v.employeeName)),
         )
         .toList();
+  }
+
+  /// The figures and lists the page shows, for the month and scope selected.
+  Download _report() {
+    final summary = _summary;
+    final billing = _state.canManageOffice;
+    return csvDownload('bericht', [
+      CsvTable(
+        const ['Kennzahl', 'Wert'],
+        [
+          ['Monat', monthDe(_query.month)],
+          ['Team', _query.team.isEmpty ? 'Alle' : _query.team],
+          if (summary.locations.isNotEmpty)
+            ['Standort', _query.location.isEmpty ? 'Alle' : _query.location],
+          ['Aktive Kunden', summary.activeClients],
+          ['Mitarbeitende', summary.activeEmployees],
+          ['Stunden im Monat (Ist)', CsvNumber(summary.actualHours, 1)],
+          ['Stunden im Monat (Plan)', CsvNumber(summary.plannedHours, 1)],
+          ['Auslastung im Monat (%)', CsvNumber(summary.averageUtilization, 0)],
+          if (billing) ...[
+            ['Offene Rechnungen', summary.openInvoices],
+            [
+              'Offene Rechnungen (€)',
+              CsvNumber.cents(summary.openInvoiceCents),
+            ],
+          ],
+          ['Offene Urlaubsanträge', summary.pendingAbsences],
+          ['Budgetwarnungen', summary.budgetWarnings.length],
+        ],
+        title: 'Bericht',
+      ),
+      CsvTable(
+        const ['Kunde', 'Budget (€)', 'Verbraucht (€)', 'Auslastung (%)'],
+        [
+          for (final w in summary.budgetWarnings)
+            [
+              w.clientName,
+              CsvNumber.cents(w.budgetCents),
+              CsvNumber.cents(w.usedCents),
+              CsvNumber(w.percent, 0),
+            ],
+        ],
+        title: 'Budget-Warnungen',
+      ),
+      CsvTable(
+        const [
+          'Mitarbeiter:in',
+          'Team',
+          'Soll (h)',
+          'Plan (h)',
+          'Ist (h)',
+          'Auslastung (%)',
+          'Status',
+        ],
+        [
+          for (final r in _rows)
+            [
+              r.name,
+              r.team,
+              CsvNumber(r.targetHours, 1),
+              CsvNumber(r.plannedHours, 1),
+              CsvNumber(r.actualHours, 1),
+              CsvNumber(r.utilization, 0),
+              r.statusLabel,
+            ],
+        ],
+        title: 'Auslastung im Team',
+      ),
+      if (billing)
+        CsvTable(
+          const ['Rechnung', 'Kunde', 'Kostenträger', 'Fällig', 'Betrag (€)'],
+          [
+            for (final i in _openInvoices)
+              [
+                i.number,
+                i.clientName,
+                i.payerName,
+                i.dueDate,
+                CsvNumber.cents(i.totalCents),
+              ],
+          ],
+          title: 'Offene Rechnungen',
+        ),
+      CsvTable(
+        const ['Beginn', 'Ende', 'Kunde', 'Leistung', 'Mitarbeiter:in'],
+        [
+          for (final v in _todayVisits)
+            [
+              timeDe(v.start),
+              timeDe(v.end),
+              v.clientName,
+              v.serviceName,
+              v.employeeName,
+            ],
+        ],
+        title: 'Heute im Einsatz',
+      ),
+    ]);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final today = DateTime.now();
+    final visits = _todayVisits;
     final running = visits.where((v) => v.status == 'in_progress').length;
     final summary = _summary;
     final stamp = summary.calculatedAt;
@@ -133,6 +239,11 @@ class _DashboardPageState extends State<DashboardPage> {
                 '${weekdayDe(today)}, ${dateDe(today)} · ${_state.tenant}'
                 '${stamp == null ? '' : ' · Stand ${timeDe(stamp.toLocal())} Uhr'}',
             actions: [
+              ExportButton(
+                label: 'Bericht',
+                state: _state,
+                file: _loading || _error != null ? null : _report,
+              ),
               FilledButton.icon(
                 onPressed: _state.canPlan
                     ? () => context.go('/schedule')
