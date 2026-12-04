@@ -19,7 +19,7 @@ const clientSelect = `
 	       c.street, c.zip, c.city, c.lat, c.lng, c.phone, c.email,
 	       COALESCE(c.payer_id::text,''), COALESCE(p.name,''), c.billing_mode, c.assignment_signed,
 	       c.assignment_valid_from, c.assignment_valid_until, c.budget_cents, c.verhinderung_budget_cents, c.status, c.start_date, c.end_date,
-	       c.notes, c.contacts::text, c.insurance_number,
+	       c.notes, c.contacts::text, c.insurance_number, c.archived_at, c.anonymized_at,
 	       COALESCE((SELECT ROUND(SUM(v.price_cents * EXTRACT(EPOCH FROM (v.actual_end - v.actual_start)) / 3600.0))::int
 	                 FROM visits v WHERE v.client_id=c.id AND v.tenant_id=c.tenant_id
 	                 AND v.status='completed' AND v.actual_end IS NOT NULL
@@ -76,6 +76,7 @@ func (s *Server) listClients(w http.ResponseWriter, r *http.Request) {
 		where = append(where, "c.id=$2")
 		args = append(args, c.ClientID)
 	}
+	where = append(where, archivedFilter(r, "c"))
 	if q := strings.TrimSpace(r.URL.Query().Get("query")); q != "" {
 		args = append(args, "%"+strings.ToLower(q)+"%")
 		where = append(where, "(lower(c.first_name) LIKE $"+itoa(len(args))+" OR lower(c.last_name) LIKE $"+itoa(len(args))+" OR lower(c.city) LIKE $"+itoa(len(args))+")")
@@ -189,6 +190,10 @@ func (s *Server) updateClient(w http.ResponseWriter, r *http.Request) {
 	current, err := scanClient(s.q(r).QueryRow(r.Context(), clientSelect+" WHERE c.tenant_id=$1 AND c.id=$2", c.TenantID, id))
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not load client")
+		return
+	}
+	if current.ArchivedAt != nil {
+		fail(w, http.StatusConflict, "an archived client is read-only")
 		return
 	}
 	before := current.request()
@@ -324,7 +329,7 @@ func scanClient(row interface{ Scan(...any) error }) (Client, error) {
 		&item.Street, &item.Zip, &item.City, &item.Lat, &item.Lng, &item.Phone, &item.Email,
 		&item.PayerID, &item.PayerName, &item.BillingMode, &item.AssignmentSigned,
 		&item.AssignmentValidFrom, &item.AssignmentValidUntil, &item.BudgetCents, &item.VerhinderungBudgetCents, &item.Status, &item.StartDate, &item.EndDate,
-		&item.Notes, &contacts, &item.InsuranceNumber, &item.BudgetUsedCents, &item.PlannedHours, &item.ActualHours,
+		&item.Notes, &contacts, &item.InsuranceNumber, &item.ArchivedAt, &item.AnonymizedAt, &item.BudgetUsedCents, &item.PlannedHours, &item.ActualHours,
 	)
 	if err != nil {
 		return item, err
@@ -422,6 +427,7 @@ const employeeSelect = `
 	SELECT e.id::text, e.first_name, e.last_name, e.email, e.phone, e.employment_type,
 	       e.weekly_hours, e.vacation_days, e.vacation_carryover, e.qualifications::text,
 	       e.team, e.location, e.home_address, e.home_lat, e.home_lng, e.start_date, e.exit_date, e.active,
+	       e.archived_at, e.anonymized_at,
 	       COALESCE((SELECT SUM(a.days) FROM absences a WHERE a.employee_id=e.id AND a.tenant_id=e.tenant_id
 	                 AND a.type='vacation' AND a.status='approved'
 	                 AND EXTRACT(YEAR FROM a.start_date)=EXTRACT(YEAR FROM CURRENT_DATE)),0),
@@ -476,6 +482,7 @@ func (s *Server) listEmployees(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Query().Get("active") != "all" {
 		where = append(where, "e.active=true")
 	}
+	where = append(where, archivedFilter(r, "e"))
 	rows, err := s.q(r).Query(r.Context(), employeeSelect+" WHERE "+strings.Join(where, " AND ")+" ORDER BY e.last_name, e.first_name", args...)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not load employees")
@@ -564,6 +571,10 @@ func (s *Server) updateEmployee(w http.ResponseWriter, r *http.Request) {
 	current, err := scanEmployee(s.q(r).QueryRow(r.Context(), employeeSelect+" WHERE e.tenant_id=$1 AND e.id=$2", c.TenantID, id))
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not load employee")
+		return
+	}
+	if current.ArchivedAt != nil {
+		fail(w, http.StatusConflict, "an archived employee is read-only")
 		return
 	}
 	before := current.request()
@@ -698,7 +709,8 @@ func scanEmployee(row interface{ Scan(...any) error }) (Employee, error) {
 	var used float64
 	err := row.Scan(&item.ID, &item.FirstName, &item.LastName, &item.Email, &item.Phone, &item.EmploymentType,
 		&item.WeeklyHours, &item.VacationDays, &item.VacationCarryover, &quals, &item.Team, &item.Location,
-		&item.HomeAddress, &item.HomeLat, &item.HomeLng, &item.StartDate, &item.ExitDate, &item.Active, &used,
+		&item.HomeAddress, &item.HomeLat, &item.HomeLng, &item.StartDate, &item.ExitDate, &item.Active,
+		&item.ArchivedAt, &item.AnonymizedAt, &used,
 		&item.PlannedHours, &item.ActualHours)
 	if err != nil {
 		return item, err

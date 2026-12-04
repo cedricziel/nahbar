@@ -32,7 +32,7 @@ type Config struct {
 	SeedDemo bool
 
 	// RetentionLocationDays is the age in days after which check-in/out geotags
-	// and trip coordinates are deleted; 0 disables the retention job.
+	// and trip coordinates are deleted; 0 disables the location purge.
 	RetentionLocationDays int
 
 	// APIKeyRateLimitPerMinute is the per-key request budget on /mcp; 0 disables it.

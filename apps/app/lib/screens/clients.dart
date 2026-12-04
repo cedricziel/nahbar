@@ -6,6 +6,7 @@ import '../app_state.dart';
 import '../models.dart';
 import 'client_dialog.dart';
 import 'client_documents.dart';
+import 'personal_data.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
@@ -43,6 +44,13 @@ class _ClientsPageState extends State<ClientsPage> {
             subtitle:
                 '${clients.length} von ${appState.clients.length} Kunden · Stammdaten und Budgets',
             actions: [
+              if (appState.connected && appState.canManageOffice)
+                OutlinedButton.icon(
+                  onPressed: () =>
+                      showArchiveDialog(context, PersonKind.client),
+                  icon: const Icon(Icons.inventory_2_outlined, size: 16),
+                  label: const Text('Archiv'),
+                ),
               FilledButton.icon(
                 onPressed: appState.canManageOffice
                     ? () => showClientDialog(context)
@@ -456,7 +464,18 @@ class ClientDetailPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final client = appState.clients.firstWhere((c) => c.id == clientId);
+    final client = appState.clients.where((c) => c.id == clientId).firstOrNull;
+    // Gone after an erasure; the erasure action returns to the list.
+    if (client == null) {
+      return const Scaffold(backgroundColor: NahbarColors.sand);
+    }
+    void personData(String action) => runPersonDataAction(
+      context,
+      action,
+      kind: PersonKind.client,
+      id: client.id,
+      backToList: () => context.go('/clients'),
+    );
     return Scaffold(
       backgroundColor: NahbarColors.sand,
       body: Column(
@@ -548,6 +567,13 @@ class ClientDetailPage extends StatelessWidget {
                           icon: const Icon(Icons.add, size: 18),
                           label: const Text('Einsatz planen'),
                         ),
+                        if (appState.canManageOffice)
+                          PopupMenuButton<String>(
+                            icon: const Icon(Icons.more_vert),
+                            tooltip: 'Datenschutz',
+                            onSelected: personData,
+                            itemBuilder: (_) => personDataMenuItems,
+                          ),
                       ] else
                         PopupMenuButton<String>(
                           icon: const Icon(Icons.more_vert),
@@ -556,6 +582,8 @@ class ClientDetailPage extends StatelessWidget {
                               showClientDialog(context, existing: client);
                             } else if (value == 'proof') {
                               downloadClientServiceProof(context, client.id);
+                            } else if (value != 'plan') {
+                              personData(value);
                             }
                           },
                           itemBuilder: (_) => [
@@ -572,6 +600,8 @@ class ClientDetailPage extends StatelessWidget {
                               value: 'plan',
                               child: Text('Einsatz planen'),
                             ),
+                            if (appState.canManageOffice)
+                              ...personDataMenuItems,
                           ],
                         ),
                     ],

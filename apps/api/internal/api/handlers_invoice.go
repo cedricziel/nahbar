@@ -192,7 +192,7 @@ func (s *Server) planInvoice(w http.ResponseWriter, r *http.Request, req generat
 	)
 	err := s.q(r).QueryRow(r.Context(), `
 		SELECT payer_id, billing_mode
-		FROM clients WHERE tenant_id=$1 AND id=$2`, c.TenantID, req.ClientID).
+		FROM clients WHERE tenant_id=$1 AND id=$2 AND archived_at IS NULL`, c.TenantID, req.ClientID).
 		Scan(&payerID, &billing)
 	if err != nil {
 		fail(w, http.StatusNotFound, "client not found")

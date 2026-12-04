@@ -1,0 +1,345 @@
+package api
+
+import (
+	"archive/zip"
+	"bytes"
+	"encoding/base64"
+	"errors"
+	"log/slog"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+
+	"matthias/api/internal/erasure"
+)
+
+// archivedFilter hides archived records from a list unless ?archived=true
+// asks for the archive alone.
+func archivedFilter(r *http.Request, alias string) string {
+	if r.URL.Query().Get("archived") == "true" {
+		return alias + ".archived_at IS NOT NULL"
+	}
+	return alias + ".archived_at IS NULL"
+}
+
+func (s *Server) clientArchived(r *http.Request, id string) (bool, error) {
+	var archived bool
+	err := s.q(r).QueryRow(r.Context(), `SELECT archived_at IS NOT NULL FROM clients WHERE tenant_id=$1 AND id=$2`,
+		claimsFrom(r.Context()).TenantID, id).Scan(&archived)
+	return archived, err
+}
+
+// exportSection is one JSON file of a data access export. Its query takes
+// the tenant ($1) and the person ($2) and returns one JSON value.
+type exportSection struct{ file, sql string }
+
+// loginsJSON lists the person's logins and API keys without password
+// hashes, session versions or key hashes.
+func loginsJSON(col string) string {
+	return `SELECT COALESCE(jsonb_agg(jsonb_build_object(
+			'id', u.id, 'email', u.email, 'name', u.name, 'role', u.role, 'team', u.team, 'active', u.active,
+			'created_at', u.created_at, 'password_changed_at', u.password_changed_at,
+			'api_keys', (SELECT COALESCE(jsonb_agg(jsonb_build_object('id', k.id, 'name', k.name, 'scopes', k.scopes,
+				'allowed_cidrs', k.allowed_cidrs, 'created_at', k.created_at, 'last_used_at', k.last_used_at,
+				'expires_at', k.expires_at) ORDER BY k.created_at), '[]') FROM api_keys k WHERE k.user_id=u.id))
+			ORDER BY u.created_at), '[]')
+		FROM users u WHERE u.tenant_id=$1 AND u.` + col + `=$2`
+}
+
+// auditJSON lists the audit entries about the person and their records in
+// full. Entries the person only performed keep no data copies, which may
+// hold other people's data.
+func auditJSON(col string, related ...string) string {
+	about := `a.entity_id=$2 OR a.entity_id IN (SELECT id FROM users WHERE tenant_id=$1 AND ` + col + `=$2)`
+	for _, table := range related {
+		about += ` OR a.entity_id IN (SELECT id FROM ` + table + ` WHERE tenant_id=$1 AND ` + col + `=$2)`
+	}
+	return `SELECT COALESCE(jsonb_agg(CASE WHEN ` + about + ` THEN to_jsonb(a) ELSE to_jsonb(a) - 'before' - 'after' END
+			ORDER BY a.created_at, a.id), '[]')
+		FROM audit_log a
+		WHERE a.tenant_id=$1 AND (` + about + `
+		   OR a.user_id IN (SELECT id FROM users WHERE tenant_id=$1 AND ` + col + `=$2))`
+}
+
+var exportSections = map[erasure.Kind][]exportSection{
+	erasure.Client: {
+		{"stammdaten.json", `SELECT to_jsonb(c) || jsonb_build_object('payer_name', p.name)
+			FROM clients c LEFT JOIN payers p ON p.id=c.payer_id WHERE c.tenant_id=$1 AND c.id=$2`},
+		{"zuordnungen.json", `SELECT COALESCE(jsonb_agg(to_jsonb(a) ORDER BY a.valid_from, a.id), '[]')
+			FROM assignments a WHERE a.tenant_id=$1 AND a.client_id=$2`},
+		{"einsaetze.json", `SELECT COALESCE(jsonb_agg((to_jsonb(v) - 'signature_data') || jsonb_build_object(
+				'employee_name', e.first_name || ' ' || e.last_name, 'has_signature', v.signature_data <> '')
+			ORDER BY v.planned_start, v.id), '[]')
+			FROM visits v JOIN employees e ON e.id=v.employee_id WHERE v.tenant_id=$1 AND v.client_id=$2`},
+		{"rechnungen.json", `SELECT COALESCE(jsonb_agg(to_jsonb(i) || jsonb_build_object(
+				'lines', (SELECT COALESCE(jsonb_agg(to_jsonb(l) ORDER BY l.line_no), '[]') FROM invoice_lines l WHERE l.invoice_id=i.id),
+				'dunning', (SELECT COALESCE(jsonb_agg(to_jsonb(d) ORDER BY d.level), '[]') FROM dunning_entries d WHERE d.invoice_id=i.id))
+			ORDER BY i.created_at, i.id), '[]')
+			FROM invoices i WHERE i.tenant_id=$1 AND i.client_id=$2`},
+		{"dokumente.json", `SELECT COALESCE(jsonb_agg(to_jsonb(d) - 'data' ORDER BY d.created_at, d.id), '[]')
+			FROM client_documents d WHERE d.tenant_id=$1 AND d.client_id=$2`},
+		{"anhaenge.json", `SELECT COALESCE(jsonb_agg(to_jsonb(a) - 'data' ORDER BY a.created_at, a.id), '[]')
+			FROM visit_attachments a JOIN visits v ON v.id=a.visit_id WHERE a.tenant_id=$1 AND v.client_id=$2`},
+		{"zugaenge.json", loginsJSON("client_id")},
+		{"protokoll.json", auditJSON("client_id", "visits", "assignments", "invoices")},
+	},
+	// Visits leave out notes, signatures and files: they are the clients'
+	// health data (Art. 15 (4) DSGVO).
+	erasure.Employee: {
+		{"stammdaten.json", `SELECT to_jsonb(e) FROM employees e WHERE e.tenant_id=$1 AND e.id=$2`},
+		{"zuordnungen.json", `SELECT COALESCE(jsonb_agg(to_jsonb(a) - 'notes' ORDER BY a.valid_from, a.id), '[]')
+			FROM assignments a WHERE a.tenant_id=$1 AND a.employee_id=$2`},
+		{"einsaetze.json", `SELECT COALESCE(jsonb_agg(to_jsonb(v) - 'notes' - 'signature_data' - 'photo_urls' - 'voice_note_url'
+			ORDER BY v.planned_start, v.id), '[]')
+			FROM visits v WHERE v.tenant_id=$1 AND v.employee_id=$2`},
+		{"abwesenheiten.json", `SELECT COALESCE(jsonb_agg(to_jsonb(a) ORDER BY a.start_date, a.id), '[]')
+			FROM absences a WHERE a.tenant_id=$1 AND a.employee_id=$2`},
+		{"fahrten.json", `SELECT COALESCE(jsonb_agg(to_jsonb(t) ORDER BY t.trip_date, t.id), '[]')
+			FROM trips t WHERE t.tenant_id=$1 AND t.employee_id=$2`},
+		{"reisekostenabrechnungen.json", `SELECT COALESCE(jsonb_agg(to_jsonb(s) ORDER BY s.period_start, s.id), '[]')
+			FROM travel_statements s WHERE s.tenant_id=$1 AND s.employee_id=$2`},
+		{"zugaenge.json", loginsJSON("employee_id")},
+		{"protokoll.json", auditJSON("employee_id", "assignments", "absences", "trips", "travel_statements")},
+	},
+}
+
+const exportReadme = `Datenauskunft nach Art. 15 DSGVO
+
+Diese Datei enthält alle Daten, die Nahbar zum Zeitpunkt des Abrufs zu der
+Person gespeichert hat. Der Abruf steht im Audit-Trail.
+
+*.json          Je Bereich alle gespeicherten Felder (UTF-8, JSON).
+zugaenge.json   Anmeldungen ohne Passwörter und Schlüssel.
+protokoll.json  Audit-Einträge zur Person und zu ihren Datensätzen.
+dokumente/      Vertragsdokumente.
+anhaenge/       Fotos und Sprachmemos der Einsätze, je Einsatz ein Ordner.
+unterschriften/ Unterschriften auf den Leistungsnachweisen, je Einsatz.
+`
+
+func (s *Server) exportPersonalData(kind erasure.Kind) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		c := claimsFrom(r.Context())
+		id := chi.URLParam(r, "id")
+		var found bool
+		if mustUUID(id) {
+			if err := s.q(r).QueryRow(r.Context(), `SELECT EXISTS(SELECT 1 FROM `+kind.Table()+` WHERE tenant_id=$1 AND id=$2)`,
+				c.TenantID, id).Scan(&found); err != nil {
+				fail(w, http.StatusInternalServerError, "could not load "+string(kind))
+				return
+			}
+		}
+		if !found {
+			fail(w, http.StatusNotFound, string(kind)+" not found")
+			return
+		}
+		var buf bytes.Buffer
+		zw := zip.NewWriter(&buf)
+		files := 0
+		add := func(name string, data []byte) error {
+			f, err := zw.Create(name)
+			if err == nil {
+				_, err = f.Write(data)
+			}
+			files++
+			return err
+		}
+		err := add("LIESMICH.txt", []byte(exportReadme))
+		for _, sec := range exportSections[kind] {
+			if err != nil {
+				break
+			}
+			var doc []byte
+			if err = s.q(r).QueryRow(r.Context(), `SELECT jsonb_pretty((`+sec.sql+`))`, c.TenantID, id).Scan(&doc); err == nil {
+				err = add(sec.file, doc)
+			}
+		}
+		if err == nil && kind == erasure.Client {
+			err = s.exportClientFiles(r, id, add)
+		}
+		if err == nil {
+			err = zw.Close()
+		}
+		if err != nil {
+			fail(w, http.StatusInternalServerError, "could not build the export")
+			return
+		}
+		s.audit(r, erasure.ActionExport, string(kind), id, nil, map[string]any{"files": files})
+		serveStoredFile(w, "application/zip", "auskunft-"+string(kind)+"-"+id[:8]+".zip", buf.Bytes())
+	}
+}
+
+// exportClientFiles adds the contract documents, visit photos, voice memos
+// and signatures. Stored filenames are reduced to their base name.
+func (s *Server) exportClientFiles(r *http.Request, clientID string, add func(string, []byte) error) error {
+	tenantID := claimsFrom(r.Context()).TenantID
+	queries := []string{
+		`SELECT 'dokumente/' || id::text || '-', filename, data FROM client_documents
+		 WHERE tenant_id=$1 AND client_id=$2 ORDER BY created_at, id`,
+		`SELECT 'anhaenge/' || a.visit_id::text || '/' || a.id::text || '-', a.filename, a.data
+		 FROM visit_attachments a JOIN visits v ON v.id=a.visit_id
+		 WHERE a.tenant_id=$1 AND v.client_id=$2 ORDER BY a.created_at, a.id`,
+		`SELECT 'unterschriften/' || id::text, '', convert_to(signature_data, 'UTF8') FROM visits
+		 WHERE tenant_id=$1 AND client_id=$2 AND signature_data <> '' ORDER BY planned_start, id`,
+	}
+	for _, sql := range queries {
+		rows, err := s.q(r).Query(r.Context(), sql, tenantID, clientID)
+		if err != nil {
+			return err
+		}
+		type file struct {
+			prefix, name string
+			data         []byte
+		}
+		var batch []file
+		for rows.Next() {
+			var f file
+			if err := rows.Scan(&f.prefix, &f.name, &f.data); err != nil {
+				rows.Close()
+				return err
+			}
+			batch = append(batch, f)
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		for _, f := range batch {
+			name, data := f.prefix+cleanFilename(f.name, "datei"), f.data
+			if f.name == "" {
+				name, data = signatureFile(f.prefix, string(f.data))
+			}
+			if err := add(name, data); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// signatureFile decodes a PNG data URL as the field app stores it; anything
+// else is kept as text.
+func signatureFile(prefix, signature string) (string, []byte) {
+	const pngURL = "data:image/png;base64,"
+	if strings.HasPrefix(signature, pngURL) {
+		if data, err := base64.StdEncoding.DecodeString(signature[len(pngURL):]); err == nil {
+			return prefix + ".png", data
+		}
+	}
+	return prefix + ".txt", []byte(signature)
+}
+
+// erasureRecord locks the record of the route and loads its plan. It
+// answers the request and returns false when the record is not the
+// tenant's.
+func (s *Server) erasureRecord(w http.ResponseWriter, r *http.Request, kind erasure.Kind, lock bool) (erasure.Plan, bool) {
+	id := chi.URLParam(r, "id")
+	if !mustUUID(id) {
+		fail(w, http.StatusNotFound, string(kind)+" not found")
+		return erasure.Plan{}, false
+	}
+	if lock && !s.lockRow(w, r, kind.Table(), id, string(kind)) {
+		return erasure.Plan{}, false
+	}
+	plan, err := erasure.Preview(r.Context(), s.q(r), claimsFrom(r.Context()).TenantID, kind, id, time.Now())
+	switch {
+	case errors.Is(err, erasure.ErrNotFound):
+		fail(w, http.StatusNotFound, string(kind)+" not found")
+		return plan, false
+	case err != nil:
+		fail(w, http.StatusInternalServerError, "could not plan the erasure")
+		return plan, false
+	}
+	return plan, true
+}
+
+func (s *Server) erasurePreview(kind erasure.Kind) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if plan, ok := s.erasureRecord(w, r, kind, false); ok {
+			writeJSON(w, http.StatusOK, plan)
+		}
+	}
+}
+
+type erasureRequest struct {
+	ConfirmName string `json:"confirmName"`
+}
+
+// erase deletes or archives the record. It is irreversible, so the caller
+// must repeat the full name.
+func (s *Server) erase(kind erasure.Kind) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var req erasureRequest
+		if err := decode(r, &req); err != nil {
+			fail(w, http.StatusBadRequest, "invalid payload")
+			return
+		}
+		plan, ok := s.erasureRecord(w, r, kind, true)
+		if !ok {
+			return
+		}
+		if len(plan.Blockers) > 0 {
+			const message = "erasure is blocked"
+			user := userMessages[message]
+			writeJSON(w, http.StatusConflict, map[string]any{
+				"error": message, "message": user.text, "reason": user.reason, "blockers": plan.Blockers,
+			})
+			return
+		}
+		if strings.Join(strings.Fields(req.ConfirmName), " ") != plan.Name {
+			failValidation(w, fieldErrors{"confirmName": "mismatch"})
+			return
+		}
+		c := claimsFrom(r.Context())
+		steps, err := erasure.Execute(r.Context(), s.q(r), c.TenantID, plan, erasure.Actor{UserID: c.UserID, APIKeyID: c.APIKeyID, Role: c.Role}, time.Now())
+		if err != nil {
+			slog.Error("erasure failed", "error", err)
+			fail(w, http.StatusInternalServerError, "could not erase "+string(kind))
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"plan": plan, "steps": steps})
+	}
+}
+
+type retentionRequest struct {
+	CareRecordRetentionYears    int `json:"careRecordRetentionYears"`
+	BillingRecordRetentionYears int `json:"billingRecordRetentionYears"`
+}
+
+// updateRetention sets the tenant's retention periods. Billing records are
+// kept at least ten years (§ 147 AO, § 257 HGB).
+func (s *Server) updateRetention(w http.ResponseWriter, r *http.Request) {
+	c := claimsFrom(r.Context())
+	var req retentionRequest
+	if err := decode(r, &req); err != nil {
+		fail(w, http.StatusBadRequest, "invalid payload")
+		return
+	}
+	errs := fieldErrors{}
+	errs.ensure(req.CareRecordRetentionYears >= 1 && req.CareRecordRetentionYears <= 30, "careRecordRetentionYears", "out_of_range")
+	errs.ensure(req.BillingRecordRetentionYears >= 10 && req.BillingRecordRetentionYears <= 30, "billingRecordRetentionYears", "out_of_range")
+	if len(errs) > 0 {
+		failValidation(w, errs)
+		return
+	}
+	before, err := s.loadTenant(r, c.TenantID)
+	if err != nil {
+		fail(w, http.StatusNotFound, "tenant not found")
+		return
+	}
+	if _, err := s.q(r).Exec(r.Context(), `
+		UPDATE tenants SET care_record_retention_years=$1, billing_record_retention_years=$2 WHERE id=$3`,
+		req.CareRecordRetentionYears, req.BillingRecordRetentionYears, c.TenantID); err != nil {
+		fail(w, http.StatusInternalServerError, "could not save retention settings")
+		return
+	}
+	s.audit(r, "update", "retention_settings", c.TenantID,
+		retentionRequest{before.CareRecordRetentionYears, before.BillingRecordRetentionYears}, req)
+	after, err := s.loadTenant(r, c.TenantID)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not reload tenant")
+		return
+	}
+	writeJSON(w, http.StatusOK, after)
+}

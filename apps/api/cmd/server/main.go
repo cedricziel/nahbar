@@ -58,11 +58,7 @@ func main() {
 
 	jobsCtx, stopJobs := context.WithCancel(ctx)
 	defer stopJobs()
-	if cfg.RetentionLocationDays > 0 {
-		go retention.Schedule(jobsCtx, 24*time.Hour, retention.RunAndLog(pool, cfg.RetentionLocationDays))
-	} else {
-		slog.Info("location retention disabled")
-	}
+	go retention.Schedule(jobsCtx, 24*time.Hour, retention.RunAndLog(pool, cfg.RetentionLocationDays))
 
 	server := &http.Server{
 		Addr:              ":" + cfg.Port,

@@ -712,8 +712,15 @@ class ApiClient {
     data: {'fromLevel': fromLevel, 'note': note},
   );
 
-  Future<BillingDetails> billingDetails() async =>
-      billingDetailsFromJson(await _request('/tenant'));
+  /// The tenant's invoice details and retention periods, from one request.
+  Future<({BillingDetails billing, RetentionPeriods retention})>
+  tenantSettings() async {
+    final row = await _request('/tenant');
+    return (
+      billing: billingDetailsFromJson(row),
+      retention: retentionFromJson(row),
+    );
+  }
 
   Future<BillingDetails> saveBillingDetails(BillingDetails details) async =>
       billingDetailsFromJson(
@@ -801,6 +808,38 @@ class ApiClient {
       data: FormData.fromMap({
         'file': MultipartFile.fromBytes(bytes, filename: filename),
       }),
+    ),
+  );
+
+  /// What erasing the person would do, without changing anything.
+  Future<ErasurePlan> erasurePlan(PersonKind kind, String id) async =>
+      erasurePlanFromJson(await _request('/${kind.path}/$id/erasure'));
+
+  /// Deletes or archives the person; [confirmName] must be their full name.
+  Future<void> erase(PersonKind kind, String id, String confirmName) =>
+      _request(
+        '/${kind.path}/$id/erasure',
+        method: 'POST',
+        data: {'confirmName': confirmName},
+      );
+
+  /// Archived records of [kind], for data access requests after archiving.
+  Future<List<T>> archived<T>(PersonKind kind, T Function(Json) parse) => _list(
+    '/${kind.path}',
+    parse,
+    query: {'archived': 'true', 'active': 'all'},
+  );
+
+  Future<RetentionPeriods> setRetentionPeriods(
+    RetentionPeriods periods,
+  ) async => retentionFromJson(
+    await _request(
+      '/tenant/retention',
+      method: 'PUT',
+      data: {
+        'careRecordRetentionYears': periods.careYears,
+        'billingRecordRetentionYears': periods.billingYears,
+      },
     ),
   );
 

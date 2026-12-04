@@ -506,3 +506,19 @@ ClientDocument clientDocumentFromJson(Json row) => ClientDocument(
   sizeBytes: row.integer('sizeBytes'),
   createdAt: row.timestamp('createdAt') ?? DateTime.now(),
 );
+
+ErasurePlan erasurePlanFromJson(Json row) => ErasurePlan(
+  name: row.text('name'),
+  archive: row.text('mode') == 'archive',
+  blockers: [for (final b in row['blockers'] as List? ?? const []) '$b'],
+  careRecordsUntil: row.optionalDay('careRecordsUntil'),
+  billingRecordsUntil: row.optionalDay('billingRecordsUntil'),
+);
+
+RetentionPeriods retentionFromJson(Json row) => (
+  careYears:
+      row['careRecordRetentionYears'] as int? ?? defaultRetention.careYears,
+  billingYears:
+      row['billingRecordRetentionYears'] as int? ??
+      defaultRetention.billingYears,
+);

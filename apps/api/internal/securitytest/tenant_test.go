@@ -4,6 +4,7 @@ package securitytest
 
 import (
 	"bytes"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -47,6 +48,9 @@ func foreignBody(r route, b *tenantFx) any {
 		body := pick("name", "type", "ikNumber", "email", "phone", "street", "zip", "city", "active")
 		body["name"] = "Overwritten"
 		return body
+	case "POST /api/v1/clients/{id}/erasure", "POST /api/v1/employees/{id}/erasure":
+		// The right confirmation, so only the tenant check stands in the way.
+		return map[string]any{"confirmName": fmt.Sprint(obj["firstName"], " ", obj["lastName"])}
 	case "PUT /api/v1/users/{id}/role":
 		return map[string]any{"role": obj["role"]}
 	case "PUT /api/v1/assignments/{id}":
