@@ -701,6 +701,13 @@ class _FieldVisitCardState extends State<_FieldVisitCard> {
                       ),
                     ),
                   ),
+                  TextButton(
+                    onPressed: () => context.push('/visits/${visit.id}'),
+                    child: const Text(
+                      'Details',
+                      style: TextStyle(fontSize: 10.5),
+                    ),
+                  ),
                 ],
               ),
           ],

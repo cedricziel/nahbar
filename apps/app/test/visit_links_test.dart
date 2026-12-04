@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:nahbar/app_state.dart';
 import 'package:nahbar/screens/clients.dart';
+import 'package:nahbar/screens/field.dart';
 import 'package:nahbar/screens/termine.dart';
 import 'package:nahbar/theme.dart';
 
@@ -67,12 +68,34 @@ void main() {
     expect(opened.value?.queryParameters, {'client': client.id});
   });
 
+  testWidgets('"Details" on a field visit card opens the visit', (
+    tester,
+  ) async {
+    final done = appState.visits.firstWhere((v) => v.status == 'completed');
+    final opened = await pumpRouted(tester, const FieldShell());
+
+    await tester.tap(find.text('Details').first);
+    await tester.pumpAndSettle();
+
+    expect(opened.value?.path, '/visits/${done.id}');
+  });
+
+  testWidgets('the arrow of an appointment opens the visit', (tester) async {
+    final opened = await pumpRouted(tester, const TerminePage());
+    final visit = appState.visits.first;
+
+    await tester.tap(find.byTooltip('Einsatz öffnen').first);
+    await tester.pumpAndSettle();
+
+    expect(opened.value?.path, '/visits/${visit.id}');
+  });
+
   testWidgets('the appointment list narrows to one client', (tester) async {
     final client = appState.clients.first;
     await pumpRouted(tester, TerminePage(clientId: client.id));
 
     expect(find.text('Kunde: ${client.name}'), findsOneWidget);
-    expect(find.textContaining(appState.visits.first.address), findsOneWidget);
-    expect(find.text(appState.visits[1].clientName), findsNothing);
+    expect(find.byTooltip('Einsatz öffnen'), findsOneWidget);
+    expect(find.text(appState.clients[1].name), findsNothing);
   });
 }
