@@ -1,0 +1,74 @@
+package webhooks
+
+import (
+	"net"
+	"testing"
+)
+
+func TestForbiddenAddress(t *testing.T) {
+	cases := []struct {
+		ip        string
+		forbidden bool
+	}{
+		{"127.0.0.1", true},
+		{"::1", true},
+		{"10.0.0.1", true},
+		{"172.16.5.4", true},
+		{"172.32.0.1", false},
+		{"192.168.1.1", true},
+		{"169.254.169.254", true},
+		{"fe80::1", true},
+		{"100.64.0.1", true},
+		{"100.127.255.255", true},
+		{"100.128.0.1", false},
+		{"224.0.0.1", true},
+		{"ff02::1", true},
+		{"0.0.0.0", true},
+		{"::", true},
+		{"0.1.2.3", true},
+		{"fc00::1", true},
+		{"::ffff:127.0.0.1", true},
+		{"::ffff:10.1.1.1", true},
+		{"93.184.216.34", false},
+		{"2606:4700:4700::1111", false},
+	}
+	for _, c := range cases {
+		ip := net.ParseIP(c.ip)
+		if ip == nil {
+			t.Fatalf("bad test address %q", c.ip)
+		}
+		if got := ForbiddenAddress(ip); got != c.forbidden {
+			t.Errorf("ForbiddenAddress(%s) = %v, want %v", c.ip, got, c.forbidden)
+		}
+	}
+}
+
+func TestValidateURL(t *testing.T) {
+	cases := []struct {
+		url          string
+		allowPrivate bool
+		ok           bool
+	}{
+		{"https://erp.example.org/hook", false, true},
+		{"https://erp.example.org:8443/hook?x=1", false, true},
+		{"http://erp.example.org/hook", false, false},
+		{"ftp://erp.example.org/hook", false, false},
+		{"https://127.0.0.1/hook", false, false},
+		{"https://[::1]/hook", false, false},
+		{"https://10.1.2.3/hook", false, false},
+		{"https://100.64.0.9/hook", false, false},
+		{"https://user:pw@erp.example.org/hook", false, false},
+		{"https:///hook", false, false},
+		{"erp.example.org/hook", false, false},
+		{"", false, false},
+		{"http://127.0.0.1:8080/hook", true, true},
+		{"https://127.0.0.1/hook", true, true},
+		{"gopher://127.0.0.1/", true, false},
+	}
+	for _, c := range cases {
+		err := ValidateURL(c.url, c.allowPrivate)
+		if (err == nil) != c.ok {
+			t.Errorf("ValidateURL(%q, %v) = %v, want ok=%v", c.url, c.allowPrivate, err, c.ok)
+		}
+	}
+}
