@@ -4,6 +4,8 @@ updates:
     directory: /apps/api
     schedule:
       interval: weekly
+    commit-message:
+      prefix: build(deps)
     groups:
       non-major:
         update-types: [minor, patch]
@@ -11,6 +13,8 @@ updates:
     directory: /apps/app
     schedule:
       interval: weekly
+    commit-message:
+      prefix: build(deps)
     groups:
       non-major:
         update-types: [minor, patch]
@@ -18,6 +22,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    commit-message:
+      prefix: ci(deps)
     groups:
       non-major:
         update-types: [minor, patch]
@@ -25,6 +31,21 @@ updates:
     directory: /deploy/hive
     schedule:
       interval: weekly
+    commit-message:
+      prefix: build(deps)
+    groups:
+      non-major:
+        update-types: [minor, patch]
+  - package-ecosystem: docker-compose
+    directory: /deploy/hive
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: build(deps)
+    ignore:
+      # A Postgres major upgrade needs a dump and restore, not a tag bump.
+      - dependency-name: postgres
+        update-types: [version-update:semver-major]
     groups:
       non-major:
         update-types: [minor, patch]
