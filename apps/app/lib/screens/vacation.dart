@@ -302,6 +302,7 @@ class _CalendarCard extends StatefulWidget {
 class _CalendarCardState extends State<_CalendarCard> {
   late DateTime _month = _firstOfMonth(widget.initialMonth ?? DateTime.now());
   DateTime? _selected;
+  String? _team;
 
   @override
   void initState() {
@@ -317,16 +318,27 @@ class _CalendarCardState extends State<_CalendarCard> {
     appState.loadHolidays(_month.year);
   }
 
+  String? _teamOf(Absence a) => appState.employees
+      .where(
+        (e) => a.employeeId == null
+            ? e.name == a.employeeName
+            : e.id == a.employeeId,
+      )
+      .firstOrNull
+      ?.team;
+
   List<Absence> _absencesOn(DateTime day) => [
     for (final a in appState.absences)
       if ((a.status == 'requested' || a.status == 'approved') &&
           !day.isBefore(a.start) &&
-          !day.isAfter(a.end))
+          !day.isAfter(a.end) &&
+          (_team == null || _teamOf(a) == _team))
         a,
   ];
 
   @override
   Widget build(BuildContext context) {
+    final teams = {for (final e in appState.employees) e.team}.toList()..sort();
     return SectionCard(
       title: 'Abwesenheitskalender',
       subtitle: monthDe(_month),
@@ -349,6 +361,24 @@ class _CalendarCardState extends State<_CalendarCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (teams.length > 1) ...[
+            DropdownButtonFormField<String?>(
+              key: const ValueKey('cal-team'),
+              initialValue: _team,
+              isExpanded: true,
+              decoration: const InputDecoration(
+                labelText: 'Team',
+                isDense: true,
+              ),
+              items: [
+                const DropdownMenuItem(value: null, child: Text('Alle Teams')),
+                for (final team in teams)
+                  DropdownMenuItem(value: team, child: Text(team)),
+              ],
+              onChanged: (value) => setState(() => _team = value),
+            ),
+            const SizedBox(height: 12),
+          ],
           _MonthGrid(
             month: _month,
             selected: _selected,

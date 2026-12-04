@@ -196,6 +196,18 @@ void main() {
           findsOneWidget,
         );
       });
+
+      testWidgets('the team filter narrows the calendar', (tester) async {
+        await pump(tester, size);
+
+        await tapKey(tester, 'cal-team');
+        await tester.tap(find.text(guenther.team).last);
+        await tester.pumpAndSettle();
+
+        expect(_mark('vacation', 22), findsNothing);
+        expect(_mark('pending', 24), findsOneWidget);
+        expect(_mark('sick', 30), findsOneWidget);
+      });
     });
   }
 }
