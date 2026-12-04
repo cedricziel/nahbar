@@ -115,3 +115,21 @@ func TestUtilizationAndDashboardEndWithTheExitMonth(t *testing.T) {
 		t.Errorf("March activeEmployees = %v, want 1", got)
 	}
 }
+
+func TestFilterOptionsLeaveOutTeamsOfLeavers(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newUtilizationTenant(t)
+	pdl := fx.Tokens["pdl"]
+	e.exec(t, `UPDATE employees SET exit_date='2027-02-20', location='Bonn' WHERE id=$1`, fx.teamBEmployee)
+
+	for _, path := range []string{"/api/v1/utilization", "/api/v1/dashboard"} {
+		feb := e.expect(t, 200, "GET", path+"?month=2027-02", pdl, nil)
+		if !anyContains(stringsOf(t, feb, "teams"), "Team B") || !anyContains(stringsOf(t, feb, "locations"), "Bonn") {
+			t.Errorf("%s February options lack the leaver's team or location: %v %v", path, feb["teams"], feb["locations"])
+		}
+		mar := e.expect(t, 200, "GET", path+"?month=2027-03", pdl, nil)
+		if anyContains(stringsOf(t, mar, "teams"), "Team B") || anyContains(stringsOf(t, mar, "locations"), "Bonn") {
+			t.Errorf("%s March options still list the leaver's team or location: %v %v", path, mar["teams"], mar["locations"])
+		}
+	}
+}

@@ -160,7 +160,7 @@ func (s *Server) utilization(w http.ResponseWriter, r *http.Request) {
 	resp.TotalActual = round1(resp.TotalActual)
 	resp.Average, _ = utilizationStatus(resp.TotalActual, resp.TotalTarget)
 
-	resp.Teams, resp.Locations, err = s.employeeFilterOptions(r)
+	resp.Teams, resp.Locations, err = s.employeeFilterOptions(r, month)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not load utilization")
 		return
@@ -193,12 +193,14 @@ func (s *Server) approvedAbsences(r *http.Request, month time.Time) (map[string]
 }
 
 // employeeFilterOptions returns the distinct non-empty teams and locations of
-// the active employees the caller may see.
-func (s *Server) employeeFilterOptions(r *http.Request) (teams, locations []string, err error) {
+// the active employees the caller may see, leaving out those who left before
+// month.
+func (s *Server) employeeFilterOptions(r *http.Request, month time.Time) (teams, locations []string, err error) {
 	c := claimsFrom(r.Context())
 	rows, err := s.q(r).Query(r.Context(), `
 		SELECT DISTINCT team, location FROM employees
-		WHERE tenant_id=$1 AND active=true AND `+teamScopeCond("team", 2), append([]any{c.TenantID}, teamScopeParams(c)...)...)
+		WHERE tenant_id=$1 AND active=true AND (exit_date IS NULL OR exit_date >= $2) AND `+teamScopeCond("team", 3),
+		append([]any{c.TenantID, month}, teamScopeParams(c)...)...)
 	if err != nil {
 		return nil, nil, err
 	}
