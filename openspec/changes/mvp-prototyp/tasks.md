@@ -35,11 +35,11 @@
 - [x] 4.2 Konfliktprüfung für Überschneidung, Abwesenheit, Qualifikation, inaktiven Kunden und Wochenstunden implementieren; Tests für harte und weiche Konflikte bestehen
 - [ ] 4.3 Wochenansicht der Dienstplanung mit Anlegen, Verschieben und Filtern bauen; Widget-Test deckt Wochenwechsel und Einsatzanlage ab
 - [x] 4.4 Veröffentlichung und Vertretungszuweisung implementieren; Feldkraft sieht nur veröffentlichte eigene Einsätze, Test besteht
-- [ ] 4.5 Soll-, Plan- und Ist-Stunden sowie Auslastungsgrad berechnen; Unit-Tests für Teilzeit, Eintritt im Monat und Überauslastung bestehen
-- [ ] 4.6 Auslastungsansicht mit Filter, Drilldown und Warnschwellen bauen; Widget-Test zeigt 60 % als Unterauslastung
+- [x] 4.5 Soll-, Plan- und Ist-Stunden sowie Auslastungsgrad berechnen; Unit-Tests für Teilzeit, Eintritt im Monat und Überauslastung bestehen
+- [x] 4.6 Auslastungsansicht mit Filter, Drilldown und Warnschwellen bauen; Widget-Test zeigt 60 % als Unterauslastung
 - [x] 4.7 Urlaubsantrag, Genehmigung, Saldo, Krankmeldung und Storno im Backend implementieren; Tests für Wochenende, Feiertag NRW und Saldo bestehen
 - [x] 4.8 Urlaubs- und Abwesenheitsansicht inkl. Kalender und Konfliktanzeige bauen; Widget-Test deckt Antrag und Genehmigung ab
-- [ ] 4.9 Dashboard-Endpoint und -Ansicht mit Kennzahlen, Filtern und Drilldown bauen; API-Test prüft Kennzahlen und Mandantentrennung
+- [x] 4.9 Dashboard-Endpoint und -Ansicht mit Kennzahlen, Filtern und Drilldown bauen; API-Test prüft Kennzahlen und Mandantentrennung
 - [ ] 4.10 Phase 2 auf Hive deployen und URL melden; Dienstplan, Auslastung, Urlaub und Dashboard funktionieren mit Demo-Daten
 
 ## 5. Phase 3 – Rechnungen und Fahrtkosten
