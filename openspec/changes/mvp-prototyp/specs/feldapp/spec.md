@@ -107,6 +107,11 @@ Das System SHALL je Einsatz eine digitale Unterschrift des Kunden oder einer bev
 - **WHEN** Büro, Pflegedienstleitung oder eine Teamleitung im Dienstplan bei einem Einsatz „Fotos und Sprachmemos" wählt
 - **THEN** listet die App dessen Anhänge mit Art, Dateiname, Größe und Uhrzeit; Fotos erscheinen als Vorschaubild und lassen sich vergrößern, Sprachmemos und Fotos lassen sich herunterladen; ändern oder löschen lässt sich nichts
 
+#### Scenario: Sprachmemo in der App anhören
+
+- **WHEN** Büro, Pflegedienstleitung oder eine Teamleitung in der Anhangsliste bei einem Sprachmemo „Abspielen" wählt, im Browser wie auf Android und iOS
+- **THEN** lädt die App das Sprachmemo mit der eigenen Anmeldung und spielt es ab; Pause, Fortschritt mit Springen und die Länge sind sichtbar, während des Ladens steht „Sprachmemo wird geladen …" und bei einem Fehler „Das Sprachmemo konnte nicht abgespielt werden."
+
 #### Scenario: Anhänge unveränderbar
 
 - **WHEN** ein Anhang gespeichert wurde

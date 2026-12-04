@@ -6,6 +6,7 @@ import '../api_client.dart';
 import '../app_state.dart';
 import '../models.dart';
 import '../theme.dart';
+import '../voice_memo_player.dart';
 import '../widgets.dart';
 
 /// Shows the photos and voice memos the field staff stored with a visit.
@@ -35,7 +36,7 @@ void showVisitAttachments(
 }
 
 /// Lists a visit's attachments read-only: photos with a thumbnail that opens
-/// a preview, voice memos for download.
+/// a preview, voice memos with a player; both can be downloaded.
 class VisitAttachmentList extends StatefulWidget {
   const VisitAttachmentList({
     super.key,
@@ -96,39 +97,49 @@ class _VisitAttachmentListState extends State<VisitAttachmentList> {
   Widget _row(BuildContext context, AttachmentInfo a) {
     final live = widget.state.connected;
     final isPhoto = a.kind == AttachmentKind.photo;
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      leading: isPhoto && live
-          ? _Thumbnail(bytes: _photo(a))
-          : SizedBox.square(
-              dimension: 48,
-              child: Icon(
-                isPhoto ? Icons.photo_outlined : Icons.mic_none,
-                color: NahbarColors.muted,
-              ),
-            ),
-      title: Text(a.filename, overflow: TextOverflow.ellipsis),
-      subtitle: Text(
-        [
-          isPhoto ? 'Foto' : 'Sprachmemo',
-          fileSize(a.sizeBytes),
-          if (a.createdAt case final at?) '${dateShort(at)} ${timeDe(at)}',
-        ].join(' · '),
-        style: AppText.small,
-      ),
-      onTap: isPhoto && live ? () => _preview(context, a) : null,
-      trailing: live
-          ? IconButton(
-              tooltip: 'Herunterladen',
-              icon: const Icon(Icons.download_outlined),
-              onPressed: () => runApiAction(
-                context,
-                () => widget.state.download(
-                  '/visits/${widget.visitId}/attachments/${a.id}',
+    return Column(
+      key: ValueKey(a.id),
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: isPhoto && live
+              ? _Thumbnail(bytes: _photo(a))
+              : SizedBox.square(
+                  dimension: 48,
+                  child: Icon(
+                    isPhoto ? Icons.photo_outlined : Icons.mic_none,
+                    color: NahbarColors.muted,
+                  ),
                 ),
-              ),
-            )
-          : null,
+          title: Text(a.filename, overflow: TextOverflow.ellipsis),
+          subtitle: Text(
+            [
+              isPhoto ? 'Foto' : 'Sprachmemo',
+              fileSize(a.sizeBytes),
+              if (a.createdAt case final at?) '${dateShort(at)} ${timeDe(at)}',
+            ].join(' · '),
+            style: AppText.small,
+          ),
+          onTap: isPhoto && live ? () => _preview(context, a) : null,
+          trailing: live
+              ? IconButton(
+                  tooltip: 'Herunterladen',
+                  icon: const Icon(Icons.download_outlined),
+                  onPressed: () => runApiAction(
+                    context,
+                    () => widget.state.download(
+                      '/visits/${widget.visitId}/attachments/${a.id}',
+                    ),
+                  ),
+                )
+              : null,
+        ),
+        if (!isPhoto && live)
+          VoiceMemoPlayer(
+            load: () => widget.state.attachmentFile(widget.visitId, a.id),
+          ),
+      ],
     );
   }
 
