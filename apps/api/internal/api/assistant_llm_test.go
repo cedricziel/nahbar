@@ -170,6 +170,23 @@ func TestRunLLMChatRejectedCallIsNotAnExecution(t *testing.T) {
 	}
 }
 
+func TestRunLLMChatNormalizesEmptyArgumentsInTranscript(t *testing.T) {
+	fake := newFakeLLM(t, toolCallReply([2]string{"whoami", ""}), textReply("ok"))
+	exec, called := recordingExecutor(map[string]any{"whoami": map[string]any{}})
+	if _, err := runLLMChat(context.Background(), fake.client(), "office", toolsForRole("office"), assistantChatRequest{Message: "hi"}, exec); err != nil {
+		t.Fatal(err)
+	}
+	if len(*called) != 1 {
+		t.Fatalf("a tool without arguments must still run, executed %v", *called)
+	}
+	messages := fake.requests[1]["messages"].([]any)
+	assistant := messages[len(messages)-2].(map[string]any)
+	args := assistant["tool_calls"].([]any)[0].(map[string]any)["function"].(map[string]any)["arguments"]
+	if args != "{}" {
+		t.Fatalf("replayed arguments %q, want a JSON object", args)
+	}
+}
+
 func TestAssistantLLMIntegration(t *testing.T) {
 	dbURL := os.Getenv("TEST_DATABASE_URL")
 	if dbURL == "" {

@@ -86,6 +86,11 @@ func runLLMChat(ctx context.Context, client *llm.Client, role string, tools []To
 			res.Reply = msg.Content
 			return res, nil
 		}
+		for i := range msg.ToolCalls {
+			if msg.ToolCalls[i].Function.Arguments == "" {
+				msg.ToolCalls[i].Function.Arguments = "{}" // servers that parse replayed arguments reject ""
+			}
+		}
 		messages = append(messages, llm.Message{Role: "assistant", Content: msg.Content, ToolCalls: msg.ToolCalls})
 		for i, tc := range msg.ToolCalls {
 			call, content := runLLMToolCall(tc, i >= llmMaxCallsPerStep, trackedExec)
@@ -109,11 +114,9 @@ func runLLMToolCall(tc llm.ToolCall, skip bool, exec toolExecutor) (assistantToo
 	if skip {
 		return reject("zu viele Werkzeugaufrufe in einem Schritt; nicht ausgeführt")
 	}
-	if tc.Function.Arguments != "" {
-		if err := json.Unmarshal([]byte(tc.Function.Arguments), &call.Arguments); err != nil || call.Arguments == nil {
-			call.Arguments = map[string]any{}
-			return reject("ungültige Argumente: erwartet wird ein JSON-Objekt")
-		}
+	if err := json.Unmarshal([]byte(tc.Function.Arguments), &call.Arguments); err != nil || call.Arguments == nil {
+		call.Arguments = map[string]any{}
+		return reject("ungültige Argumente: erwartet wird ein JSON-Objekt")
 	}
 	result, err := exec(call.Name, call.Arguments)
 	if err != nil {
