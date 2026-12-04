@@ -103,6 +103,9 @@ func TestCancelInvoiceCreatesCreditNote(t *testing.T) {
 	if credit["totalCents"] != -3000.0 || credit["status"] != "issued" {
 		t.Fatalf("unexpected credit note: %v", credit)
 	}
+	if got := e.scalar(t, `SELECT COALESCE(cancels_invoice_id::text,'') FROM invoices WHERE id=$1`, credit["id"]); got != id {
+		t.Fatalf("credit note references %q, want %s", got, id)
+	}
 	if got := e.expect(t, 200, "GET", "/api/v1/invoices/"+id, office, nil)["status"]; got != "cancelled" {
 		t.Fatalf("original status %v", got)
 	}

@@ -512,9 +512,9 @@ func (s *Server) cancelInvoice(w http.ResponseWriter, r *http.Request) {
 	note := fmt.Sprintf("Storno zu %s: %s", number, reason)
 	err = s.q(r).QueryRow(r.Context(), `
 		INSERT INTO invoices (tenant_id, number, client_id, payer_id, period_start, period_end, status,
-			subtotal_cents, total_cents, issued_at, due_date, notes)
-		VALUES ($1,$2,$3,$4,$5,$6,'issued',$7,$8,now(),CURRENT_DATE + 14,$9) RETURNING id::text`,
-		c.TenantID, stornoNumber, clientID, payerID, periodStart, periodEnd, -subtotal, -total, note).Scan(&stornoID)
+			subtotal_cents, total_cents, issued_at, due_date, notes, cancels_invoice_id)
+		VALUES ($1,$2,$3,$4,$5,$6,'issued',$7,$8,now(),CURRENT_DATE + 14,$9,$10) RETURNING id::text`,
+		c.TenantID, stornoNumber, clientID, payerID, periodStart, periodEnd, -subtotal, -total, note, id).Scan(&stornoID)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not create credit note")
 		return
