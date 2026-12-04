@@ -5,7 +5,10 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:nahbar/api_client.dart';
 import 'package:nahbar/app_state.dart';
+import 'package:nahbar/download.dart';
 import 'package:nahbar/screens/dashboard.dart';
+
+import 'support/csv_capture.dart';
 
 Map<String, dynamic> _summary(String? team) => {
   'month': '2027-02',
@@ -33,6 +36,7 @@ Map<String, dynamic> _summary(String? team) => {
 
 Future<({AppState state, List<RequestOptions> requests})> _connect({
   String role = 'office',
+  FileSaver? saver,
 }) async {
   final requests = <RequestOptions>[];
   final dio = Dio();
@@ -77,6 +81,7 @@ Future<({AppState state, List<RequestOptions> requests})> _connect({
   );
   final state = AppState(
     api: ApiClient(dio: dio, baseUrl: 'http://localhost/api/v1'),
+    saver: saver,
   );
   await state.connect('demo@matthias.de', 'demo1234');
   return (state: state, requests: requests);
@@ -144,6 +149,81 @@ void main() {
       isEmpty,
     );
     expect(tester.takeException(), isNull);
+  });
+
+  group('"Bericht"', () {
+    Future<List<String>> report(
+      WidgetTester tester, {
+      String role = 'office',
+      String? team,
+    }) async {
+      final saved = <Download>[];
+      final env = (await tester.runAsync(
+        () => _connect(role: role, saver: (file) async => saved.add(file)),
+      ))!;
+      await _pump(tester, env.state, 1280);
+      if (team != null) {
+        await tester.tap(find.byKey(const Key('team-filter')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(team).last);
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.text('Bericht'));
+      await tester.pumpAndSettle();
+      expect(
+        saved.single.name,
+        matches(RegExp(r'^bericht-\d{4}-\d{2}-\d{2}\.csv$')),
+      );
+      return csvLines(saved.single);
+    }
+
+    testWidgets('saves the figures the dashboard shows', (tester) async {
+      final lines = await report(tester);
+
+      expect(
+        lines,
+        containsAllInOrder([
+          'Bericht',
+          'Kennzahl;Wert',
+          'Monat;Februar 2027',
+          'Team;Alle',
+          'Aktive Kunden;12',
+          'Mitarbeitende;6',
+          'Stunden im Monat (Ist);388,0',
+          'Stunden im Monat (Plan);410,5',
+          'Auslastung im Monat (%);72',
+          'Offene Rechnungen;5',
+          'Offene Rechnungen (€);2500,00',
+          'Offene Urlaubsanträge;3',
+          'Budgetwarnungen;1',
+          'Budget-Warnungen',
+          'Kunde;Budget (€);Verbraucht (€);Auslastung (%)',
+          'Karl Kunde;131,00;120,00;92',
+          'Auslastung im Team',
+          'Mitarbeiter:in;Team;Soll (h);Plan (h);Ist (h);Auslastung (%);Status',
+          'Anna Weiss;Team A;100,0;60,0;60,0;60;Unterausgelastet',
+          'Offene Rechnungen',
+          'Rechnung;Kunde;Kostenträger;Fällig;Betrag (€)',
+          'Heute im Einsatz',
+        ]),
+      );
+    });
+
+    testWidgets('names the team the figures are filtered to', (tester) async {
+      final lines = await report(tester, team: 'Team B');
+
+      expect(lines, contains('Team;Team B'));
+      expect(lines, contains('Aktive Kunden;4'));
+    });
+
+    testWidgets('leaves out the billing figures for a team lead', (
+      tester,
+    ) async {
+      final lines = await report(tester, role: 'teamlead');
+
+      expect(lines, contains('Aktive Kunden;12'));
+      expect(lines.where((l) => l.startsWith('Offene Rechnungen')), isEmpty);
+    });
   });
 
   for (final width in [320.0, 1280.0]) {
