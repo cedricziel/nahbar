@@ -76,7 +76,7 @@ func (tc *ToolContext) pick(kind, idKey, query, sql string, args ...any) (candid
 
 // resolveEmployee finds an employee by ID or name inside the caller's team scope.
 func (tc *ToolContext) resolveEmployee(name, id string) (candidate, error) {
-	return tc.pick("Mitarbeiter", "employeeId", name, `
+	return tc.pick("Mitarbeiter:in", "employeeId", name, `
 		SELECT e.id::text, e.first_name || ' ' || e.last_name, COALESCE(e.team,'')
 		FROM employees e
 		WHERE e.tenant_id=$1 AND ($2='' OR e.id::text=$2)

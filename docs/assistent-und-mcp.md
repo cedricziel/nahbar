@@ -145,7 +145,7 @@ curl -X POST https://nahbar.58lab.org/mcp \
   -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"whoami","arguments":{}}}'
 ```
 
-`whoami` liefert Benutzer-ID, Mitarbeiter-ID (falls zugeordnet), Name, Rolle, Mandant und Team des Schlüssel-Besitzers.
+`whoami` liefert Benutzer-ID, ID der Mitarbeiter:in (falls zugeordnet), Name, Rolle, Mandant und Team des Schlüssel-Besitzers.
 
 ### Quellen
 
@@ -250,7 +250,7 @@ Bei einem Fehler der LLM-Anfrage gilt:
 3. Die ID gilt zehn Minuten, nur für den Benutzer und Mandanten, in dessen Chat sie entstanden ist, und genau einmal. Ein zweiter Aufruf, eine fremde oder abgelaufene ID ergeben 404, eine ungültige ID 400. Auch eine fehlgeschlagene Aktion verbraucht die ID.
 4. Pro Chat-Anfrage merkt der Server höchstens 5 Aktionen vor.
 
-Die Karte zeigt die Argumente des Modells. Prüfe sie, bevor du bestätigst: Das Modell kann sie aus Tool-Ergebnissen übernommen haben, in denen auch Text von Kollegen steht, etwa ein Kundenname. `approve_absence` und `approve_travel_statement` verlangen eine ID oder einen Mitarbeiternamen und genehmigen nie einen beliebigen Antrag. Passt ein Name auf mehrere Datensätze, schlägt der Aufruf fehl, siehe [Name oder ID](#name-oder-id).
+Die Karte zeigt die Argumente des Modells. Prüfe sie, bevor du bestätigst: Das Modell kann sie aus Tool-Ergebnissen übernommen haben, in denen auch Text von Kollegen steht, etwa ein Kundenname. `approve_absence` und `approve_travel_statement` verlangen eine ID oder den Namen der Mitarbeiter:in und genehmigen nie einen beliebigen Antrag. Passt ein Name auf mehrere Datensätze, schlägt der Aufruf fehl, siehe [Name oder ID](#name-oder-id).
 
 Der Schlüsselwort-Router (`mode` = `rules`) braucht keine Bestätigung. Dort löst nur dein eigener Satz, etwa „Genehmige den Urlaub von Sabine Vogt“, die Aktion aus.
 
@@ -293,20 +293,20 @@ Die schreibenden Tools nehmen Personen und Datensätze wahlweise per Name oder p
 | -------------------------- | ---------------------------------------------------------------------------------------- |
 | `approve_absence`          | `absenceId`, `employeeId` oder `employeeName`                                            |
 | `approve_travel_statement` | `statementId`, `employeeId` oder `employeeName`                                          |
-| `plan_visit`               | Kunde: `clientId` oder `clientName`. Mitarbeiter: `employeeId` oder `employeeName`.      |
+| `plan_visit`               | Kunde: `clientId` oder `clientName`. Mitarbeiter:in: `employeeId` oder `employeeName`. |
 | `create_client`            | Optional `payerId` oder `payerName`.                                                     |
 
 Namen werden ohne Beachtung der Groß- und Kleinschreibung als Teilstring gesucht. Passt ein Name auf mehrere Datensätze, ändert das Tool nichts. Es antwortet mit `isError: true` und listet die Kandidaten mit IDs, etwa:
 
 ```text
-Mitarbeiter ist nicht eindeutig. Bitte mit employeeId erneut aufrufen:
+Mitarbeiter:in ist nicht eindeutig. Bitte mit employeeId erneut aufrufen:
 - Erika Muster (Team A), employeeId: 6f1c…
 - Erika Mustermann (Team A), employeeId: 9a02…
 ```
 
 Ein Name, der genau einen Datensatz vollständig trifft, gilt als eindeutig, auch wenn ein längerer Name ihn enthält. Mehrere offene Anträge derselben Person sind ebenfalls mehrdeutig; dann nennt die Liste die `absenceId` je Antrag. Bei `create_client` bricht ein unbekannter oder mehrdeutiger Kostenträger den Aufruf ab, statt den Kunden ohne Kostenträger anzulegen.
 
-Eine ID unterliegt denselben Grenzen wie ein Name. Für `teamlead` bleibt ein Mitarbeiter oder Antrag eines anderen Teams unauffindbar, auch mit ID, und die Kandidatenliste zeigt nur das eigene Team.
+Eine ID unterliegt denselben Grenzen wie ein Name. Für `teamlead` bleiben Mitarbeitende und Anträge eines anderen Teams unauffindbar, auch mit ID, und die Kandidatenliste zeigt nur das eigene Team.
 
 Die lesenden Tools liefern die IDs für den nächsten Aufruf mit: `id` bei `list_clients`, `budget_warnings` und `list_open_invoices` (zusätzlich `clientId`), `id`, `clientId` und `employeeId` bei `list_today_visits`, `employeeId` neben `id` bei `list_pending_absences`, `userId` und `employeeId` bei `whoami`. Eingereichte Fahrtkostenabrechnungen listet kein Tool auf. Eine `statementId` erfährst du aus der Kandidatenliste von `approve_travel_statement`.
 
