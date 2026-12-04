@@ -20,10 +20,6 @@ const clientSelect = `
 	       COALESCE(c.payer_id::text,''), COALESCE(p.name,''), c.billing_mode, c.assignment_signed,
 	       c.assignment_valid_from, c.assignment_valid_until, c.budget_cents, c.verhinderung_budget_cents, c.status, c.start_date, c.end_date,
 	       c.notes, c.contacts::text, c.insurance_number, c.archived_at, c.anonymized_at,
-	       COALESCE((SELECT ROUND(SUM(v.price_cents * EXTRACT(EPOCH FROM (v.actual_end - v.actual_start)) / 3600.0))::int
-	                 FROM visits v WHERE v.client_id=c.id AND v.tenant_id=c.tenant_id
-	                 AND v.status='completed' AND v.actual_end IS NOT NULL
-	                 AND v.planned_start >= date_trunc('month', CURRENT_DATE) AND v.planned_start < date_trunc('month', CURRENT_DATE) + interval '1 month'),0),
 	       COALESCE((SELECT ROUND(SUM(EXTRACT(EPOCH FROM (v.planned_end - v.planned_start)) / 3600.0))
 	                 FROM visits v WHERE v.client_id=c.id AND v.tenant_id=c.tenant_id
 	                 AND v.status IN ('planned','in_progress','completed')
@@ -51,8 +47,8 @@ type clientRequest struct {
 	AssignmentSigned        bool      `json:"assignmentSigned"`
 	AssignmentValidFrom     *string   `json:"assignmentValidFrom"`
 	AssignmentValidUntil    *string   `json:"assignmentValidUntil"`
-	BudgetCents             int       `json:"budgetCents"`
-	VerhinderungBudgetCents int       `json:"verhinderungBudgetCents"`
+	BudgetCents             *int      `json:"budgetCents"`
+	VerhinderungBudgetCents *int      `json:"verhinderungBudgetCents"`
 	Status                  string    `json:"status"`
 	StartDate               string    `json:"startDate"`
 	EndDate                 *string   `json:"endDate"`
@@ -110,6 +106,11 @@ func (s *Server) listClients(w http.ResponseWriter, r *http.Request) {
 		}
 		items = append(items, item)
 	}
+	rows.Close()
+	if err := s.attachBudgets(r, items); err != nil {
+		fail(w, http.StatusInternalServerError, "could not load budgets")
+		return
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": items, "total": len(items)})
 }
 
@@ -124,7 +125,7 @@ func (s *Server) getClient(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusForbidden, "not allowed for this role")
 		return
 	}
-	item, err := scanClient(s.q(r).QueryRow(r.Context(), clientSelect+" WHERE c.tenant_id=$1 AND c.id=$2", c.TenantID, id))
+	item, err := s.loadClient(r, id)
 	if err != nil {
 		fail(w, http.StatusNotFound, "client not found")
 		return
@@ -139,7 +140,6 @@ func (s *Server) createClient(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "invalid payload")
 		return
 	}
-	req.applyDefaults()
 	req.normalize()
 	errs := validateClient(req)
 	if err := s.checkPayer(r, req.PayerID, "", errs); err != nil {
@@ -171,7 +171,7 @@ func (s *Server) createClient(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.audit(r, "create", "client", id, nil, req)
-	item, _ := scanClient(s.q(r).QueryRow(r.Context(), clientSelect+" WHERE c.tenant_id=$1 AND c.id=$2", c.TenantID, id))
+	item, _ := s.loadClient(r, id)
 	writeJSON(w, http.StatusCreated, item)
 }
 
@@ -243,7 +243,7 @@ func (s *Server) updateClient(w http.ResponseWriter, r *http.Request) {
 		}
 		s.audit(r, "end_planning_at_contract_end", "client", id, nil, resp.ContractEnd)
 	}
-	resp.Client, _ = scanClient(s.q(r).QueryRow(r.Context(), clientSelect+" WHERE c.tenant_id=$1 AND c.id=$2", c.TenantID, id))
+	resp.Client, _ = s.loadClient(r, id)
 	writeJSON(w, http.StatusOK, resp)
 }
 
@@ -321,6 +321,17 @@ func derefString(s *string) string {
 	return *s
 }
 
+// loadClient reads one client of the caller's tenant with its budget figures.
+func (s *Server) loadClient(r *http.Request, id string) (Client, error) {
+	item, err := scanClient(s.q(r).QueryRow(r.Context(), clientSelect+" WHERE c.tenant_id=$1 AND c.id=$2", claimsFrom(r.Context()).TenantID, id))
+	if err != nil {
+		return item, err
+	}
+	items := []Client{item}
+	err = s.attachBudgets(r, items)
+	return items[0], err
+}
+
 func scanClient(row interface{ Scan(...any) error }) (Client, error) {
 	var item Client
 	var contacts string
@@ -329,7 +340,7 @@ func scanClient(row interface{ Scan(...any) error }) (Client, error) {
 		&item.Street, &item.Zip, &item.City, &item.Lat, &item.Lng, &item.Phone, &item.Email,
 		&item.PayerID, &item.PayerName, &item.BillingMode, &item.AssignmentSigned,
 		&item.AssignmentValidFrom, &item.AssignmentValidUntil, &item.BudgetCents, &item.VerhinderungBudgetCents, &item.Status, &item.StartDate, &item.EndDate,
-		&item.Notes, &contacts, &item.InsuranceNumber, &item.ArchivedAt, &item.AnonymizedAt, &item.BudgetUsedCents, &item.PlannedHours, &item.ActualHours,
+		&item.Notes, &contacts, &item.InsuranceNumber, &item.ArchivedAt, &item.AnonymizedAt, &item.PlannedHours, &item.ActualHours,
 	)
 	if err != nil {
 		return item, err
@@ -338,20 +349,7 @@ func scanClient(row interface{ Scan(...any) error }) (Client, error) {
 	if item.Contacts == nil {
 		item.Contacts = []Contact{}
 	}
-	if item.BudgetCents > 0 {
-		item.BudgetRemainingCents = item.BudgetCents - item.BudgetUsedCents
-		item.BudgetPercent = float64(item.BudgetUsedCents) / float64(item.BudgetCents) * 100
-	}
 	return item, nil
-}
-
-const defaultBudgetCents = 13100
-
-// applyDefaults fills what the spec defines as default (131,00 € Entlastungsbetrag).
-func (r *clientRequest) applyDefaults() {
-	if r.BudgetCents == 0 {
-		r.BudgetCents = defaultBudgetCents
-	}
 }
 
 // normalize accepts an insurance number in lower case or with surrounding spaces.
@@ -395,8 +393,8 @@ func validateClient(req clientRequest) fieldErrors {
 		errs.ensure(req.AssignmentSigned, "assignmentSigned", "required")
 		errs.ensure(req.PayerID != nil && *req.PayerID != "", "payerId", "required")
 	}
-	errs.ensure(req.BudgetCents >= 0, "budgetCents", "out_of_range")
-	errs.ensure(req.VerhinderungBudgetCents >= 0, "verhinderungBudgetCents", "out_of_range")
+	errs.ensure(req.BudgetCents == nil || *req.BudgetCents >= 0, "budgetCents", "out_of_range")
+	errs.ensure(req.VerhinderungBudgetCents == nil || *req.VerhinderungBudgetCents >= 0, "verhinderungBudgetCents", "out_of_range")
 	errs.optionalDate("startDate", req.StartDate)
 	if req.EndDate != nil {
 		errs.optionalDate("endDate", *req.EndDate)

@@ -6,6 +6,8 @@ import (
 	"sort"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"matthias/api/internal/auth"
 )
 
@@ -119,42 +121,34 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request) {
 		  AND `+employeeFilterCond("e.", "a.employee_id", 2), withScope(c.TenantID)...).
 		Scan(&resp.PendingAbsences)
 
-	// Clients at or above 80 percent of their monthly budget.
+	// Clients whose completed, unbilled visits reach 80 percent of the
+	// Entlastungsbetrag available today.
 	if employeeID == "" {
-		rows, err := s.q(r).Query(r.Context(), `
-		SELECT c.id::text, c.first_name || ' ' || c.last_name, c.budget_cents,
-		       COALESCE((SELECT ROUND(SUM(v.price_cents * EXTRACT(EPOCH FROM (v.actual_end-v.actual_start))/3600.0))::int
-		                 FROM visits v
-		                 WHERE v.client_id=c.id AND v.tenant_id=c.tenant_id AND v.status='completed'
-		                   AND v.actual_end IS NOT NULL AND v.actual_start IS NOT NULL
-		                   AND v.planned_start >= $2 AND v.planned_start < $3),0)
+		budgets, err := clientBudgets(r.Context(), s.q(r), c.TenantID, nil)
+		var rows pgx.Rows
+		if err == nil {
+			rows, err = s.q(r).Query(r.Context(), `
+		SELECT c.id::text, c.first_name || ' ' || c.last_name
 		FROM clients c
-		WHERE c.tenant_id=$1 AND c.status='active' AND c.budget_cents > 0
+		WHERE c.tenant_id=$1 AND c.status='active' AND c.billing_mode='assignment'
 		  AND (($4 = '' AND $5 = '') OR EXISTS (
 		        SELECT 1 FROM visits fv JOIN employees fe ON fe.id=fv.employee_id
 		        WHERE fv.client_id=c.id AND fv.tenant_id=c.tenant_id AND fv.status <> 'cancelled'
 		          AND fv.planned_start >= $2 AND fv.planned_start < $3
 		          AND ($4 = '' OR fe.team=$4) AND ($5 = '' OR fe.location=$5)
 		          AND `+teamScopeCond("fe.team", 6)+`))`,
-			append([]any{c.TenantID, month, monthEnd, filterTeam, filterLocation}, teamScopeParams(c)...)...)
+				append([]any{c.TenantID, month, monthEnd, filterTeam, filterLocation}, teamScopeParams(c)...)...)
+		}
 		if err == nil {
 			defer rows.Close()
 			for rows.Next() {
-				var (
-					id, name string
-					budget   int
-					used     int
-				)
-				if rows.Scan(&id, &name, &budget, &used) != nil {
+				var id, name string
+				if rows.Scan(&id, &name) != nil {
 					continue
 				}
-				if budget <= 0 {
-					continue
-				}
-				percent := float64(used) / float64(budget) * 100
-				if percent >= 80 {
+				if b := budgets[id]; b.warns() {
 					resp.BudgetWarnings = append(resp.BudgetWarnings, BudgetWarning{
-						ClientID: id, ClientName: name, BudgetCents: budget, UsedCents: used, Percent: round1(percent),
+						ClientID: id, ClientName: name, BudgetCents: b.AvailableCents, UsedCents: b.PendingCents, Percent: b.Percent,
 					})
 				}
 			}

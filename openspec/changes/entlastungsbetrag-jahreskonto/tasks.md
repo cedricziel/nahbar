@@ -2,16 +2,16 @@
 
 ## 1. Spezifikation
 
-- [ ] 1.1 Proposal, Design und Spec `budgetkonto`; `openspec validate entlastungsbetrag-jahreskonto --strict` besteht
+- [x] 1.1 Proposal, Design und Spec `budgetkonto`; `openspec validate entlastungsbetrag-jahreskonto --strict` besteht
 
 ## 2. Backend
 
-- [ ] 2.1 Migration `022_budget_accounts.sql` mit Standardbeträgen, Mandantenbeträgen und optionalen Kundenbeträgen; `go run ./cmd/migrate` läuft auf leerer und bestehender Datenbank
-- [ ] 2.2 Kontoberechnung mit Übertrag, Verfall am 30.06. und Verhinderungspflege; Unit-Tests für Jahreswechsel und Stichtag bestehen
-- [ ] 2.3 `GET /clients/{id}/budget-account` mit Rollenprüfung; Integrationstest inklusive Jahreswechsel und Verfall besteht
-- [ ] 2.4 Budgetprüfung beim Ausstellen gegen das Konto, `budget_exceeded` mit deutscher Meldung; Integrationstests für Quartalsrechnung und Freigabe bestehen, `TestUserFacingErrorsHaveGermanMessages` besteht
-- [ ] 2.5 Kundenliste, Dashboard-Warnungen und Assistenz-Werkzeuge rechnen gegen den verfügbaren Betrag; `go test ./...` besteht
-- [ ] 2.6 Mandantenbeträge per `GET/POST /budget-rates` (Büro, PDL); Integrationstest besteht
+- [x] 2.1 Migration `022_budget_accounts.sql` mit Standardbeträgen, Mandantenbeträgen und optionalen Kundenbeträgen; `go run ./cmd/migrate` läuft auf leerer und bestehender Datenbank
+- [x] 2.2 Kontoberechnung mit Übertrag, Verfall am 30.06. und Verhinderungspflege; Unit-Tests für Jahreswechsel und Stichtag bestehen
+- [x] 2.3 `GET /clients/{id}/budget-account` mit Rollenprüfung; Integrationstest inklusive Jahreswechsel und Verfall besteht
+- [x] 2.4 Budgetprüfung beim Ausstellen gegen das Konto, `budget_exceeded` mit deutscher Meldung; Integrationstests für Quartalsrechnung und Freigabe bestehen, `TestUserFacingErrorsHaveGermanMessages` besteht
+- [x] 2.5 Kundenliste, Dashboard-Warnungen und Assistenz-Werkzeuge rechnen gegen den verfügbaren Betrag; `go test ./...` besteht
+- [x] 2.6 Mandantenbeträge per `GET/POST /budget-rates` (Büro, PDL); Integrationstest besteht
 
 ## 3. App
 

@@ -157,8 +157,8 @@ func (e *itEnv) addEmployee(t *testing.T, tenantID, team string) string {
 }
 
 func (e *itEnv) addClient(t *testing.T, fx tenantFx) string {
-	return e.scalar(t, `INSERT INTO clients (tenant_id, first_name, last_name, birth_date, payer_id, budget_cents, insurance_number)
-		VALUES ($1,'Karl','Kunde','1940-01-01',$2,100000,'A123456780') RETURNING id::text`, fx.ID, fx.PayerID)
+	return e.scalar(t, `INSERT INTO clients (tenant_id, first_name, last_name, birth_date, payer_id, budget_cents, insurance_number, start_date)
+		VALUES ($1,'Karl','Kunde','1940-01-01',$2,100000,'A123456780','2024-01-01') RETURNING id::text`, fx.ID, fx.PayerID)
 }
 
 // testSignature is a 1×1 PNG as the field app sends it at check-out.

@@ -169,7 +169,7 @@ func TestIssueOverBudgetNeedsConfirmationWithReason(t *testing.T) {
 	fx := e.newTenant(t)
 	e.setBankDetails(t, fx.ID)
 	office := fx.Tokens["office"]
-	e.exec(t, `UPDATE clients SET budget_cents=1000 WHERE id=$1`, fx.ClientID)
+	e.exec(t, `UPDATE clients SET budget_cents=1000, start_date='2026-03-01' WHERE id=$1`, fx.ClientID)
 	e.addVisit(t, fx, fx.ClientID, "completed", march, 60)
 	id := e.expect(t, 201, "POST", "/api/v1/invoices/generate", office, generateMarch(fx.ClientID))["id"].(string)
 	issue := "/api/v1/invoices/" + id + "/issue"

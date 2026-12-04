@@ -1,0 +1,363 @@
+package api
+
+import (
+	"context"
+	"maps"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+
+	"matthias/api/internal/budget"
+)
+
+// visitAmount is the billed amount of one visit in cents, as invoices compute it.
+const visitAmount = `ROUND(v.price_cents * EXTRACT(EPOCH FROM (v.actual_end - v.actual_start)) / 3600.0)::int`
+
+// budgetSchedules loads the dated amounts per kind: legal defaults merged
+// with the tenant's own, the tenant winning on the same date.
+func budgetSchedules(ctx context.Context, q Querier, tenantID string) (map[string]budget.Schedule, error) {
+	rows, err := q.Query(ctx, `
+		SELECT kind, valid_from, amount_cents FROM (
+			SELECT kind, valid_from, amount_cents, 0 AS prio FROM budget_rate_defaults
+			UNION ALL
+			SELECT kind, valid_from, amount_cents, 1 FROM budget_rates WHERE tenant_id=$1) r
+		ORDER BY valid_from, prio`, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]budget.Schedule{}
+	for rows.Next() {
+		var (
+			kind string
+			r    budget.Rate
+		)
+		if err := rows.Scan(&kind, &r.ValidFrom, &r.Cents); err != nil {
+			return nil, err
+		}
+		out[kind] = append(out[kind], r)
+	}
+	return out, rows.Err()
+}
+
+// budgetInputs loads the account inputs of the given clients, or of all
+// clients when clientIDs is nil, with the visits on issued or paid payer invoices.
+func budgetInputs(ctx context.Context, q Querier, tenantID string, clientIDs []string) (map[string]*budget.Input, error) {
+	schedules, err := budgetSchedules(ctx, q, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := q.Query(ctx, `
+		SELECT id::text, start_date, end_date, care_level, budget_cents, verhinderung_budget_cents
+		FROM clients WHERE tenant_id=$1 AND ($2::text[] IS NULL OR id::text = ANY($2))`, tenantID, clientIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	inputs := map[string]*budget.Input{}
+	for rows.Next() {
+		var id string
+		in := budget.Input{
+			Entlastung: schedules["entlastung"], Verhinderung: schedules["verhinderung"],
+			EntlastungUsed: map[budget.YM]int{}, VerhinderungUsed: map[budget.YM]int{},
+		}
+		if err := rows.Scan(&id, &in.Start, &in.End, &in.CareLevel, &in.MonthlyOverride, &in.YearlyOverride); err != nil {
+			return nil, err
+		}
+		inputs[id] = &in
+	}
+	rows.Close()
+	err = billedUsage(ctx, q, `i.status IN ('issued','paid') AND i.payer_id IS NOT NULL
+		AND ($2::text[] IS NULL OR v.client_id::text = ANY($2))`, []any{tenantID, clientIDs},
+		func(clientID string, m budget.YM, respite bool, cents int) {
+			if in := inputs[clientID]; in != nil {
+				in.Used(respite)[m] += cents
+			}
+		})
+	return inputs, err
+}
+
+// billedUsage sums the visits on the tenant's invoices matching where per
+// client, service month and kind; $1 is the tenant.
+func billedUsage(ctx context.Context, q Querier, where string, args []any, add func(clientID string, m budget.YM, respite bool, cents int)) error {
+	rows, err := q.Query(ctx, `
+		SELECT v.client_id::text, date_trunc('month', v.planned_start)::date, s.category = 'verhinderungspflege',
+		       SUM(`+visitAmount+`)::int
+		FROM visits v
+		JOIN invoices i ON i.id = v.invoice_id
+		JOIN service_types s ON s.id = v.service_type_id
+		WHERE i.tenant_id=$1 AND `+where+`
+		GROUP BY 1, 2, 3`, args...)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var (
+			clientID string
+			month    time.Time
+			respite  bool
+			cents    int
+		)
+		if err := rows.Scan(&clientID, &month, &respite, &cents); err != nil {
+			return err
+		}
+		add(clientID, budget.Of(month), respite, cents)
+	}
+	return rows.Err()
+}
+
+// budgetShortfall is how much of a draft payer invoice the client's account
+// does not cover in the invoice's service months.
+func budgetShortfall(ctx context.Context, q Querier, tenantID, clientID, invoiceID string) (int, error) {
+	inputs, err := budgetInputs(ctx, q, tenantID, []string{clientID})
+	if err != nil || inputs[clientID] == nil {
+		return 0, err
+	}
+	before := *inputs[clientID]
+	after := before
+	after.EntlastungUsed = maps.Clone(before.EntlastungUsed)
+	after.VerhinderungUsed = maps.Clone(before.VerhinderungUsed)
+	err = billedUsage(ctx, q, `i.id::text = $2`, []any{tenantID, invoiceID},
+		func(_ string, m budget.YM, respite bool, cents int) { after.Used(respite)[m] += cents })
+	if err != nil {
+		return 0, err
+	}
+	return budget.Uncovered(after) - budget.Uncovered(before), nil
+}
+
+var budgetLocation = func() *time.Location {
+	loc, err := time.LoadLocation(tripTimezone)
+	if err != nil {
+		return time.UTC
+	}
+	return loc
+}()
+
+// budgetToday is the calendar day in the tenant's time zone, as UTC midnight
+// like parsed dates.
+func budgetToday() time.Time {
+	now := time.Now().In(budgetLocation)
+	return time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+}
+
+type BudgetAccount struct {
+	ClientID string `json:"clientId"`
+	AsOf     string `json:"asOf"`
+	budget.Account
+}
+
+func (s *Server) getBudgetAccount(w http.ResponseWriter, r *http.Request) {
+	c := claimsFrom(r.Context())
+	id := chi.URLParam(r, "id")
+	if !mustUUID(id) {
+		fail(w, http.StatusBadRequest, "invalid client id")
+		return
+	}
+	if c.Role == "client" && c.ClientID != id {
+		fail(w, http.StatusForbidden, "not allowed for this role")
+		return
+	}
+	today := budgetToday()
+	year := today.Year()
+	if v := r.URL.Query().Get("year"); v != "" {
+		y, err := strconv.Atoi(v)
+		if err != nil || y < 2000 || y > 2100 {
+			fail(w, http.StatusBadRequest, "year must be YYYY")
+			return
+		}
+		year = y
+	}
+	inputs, err := budgetInputs(r.Context(), s.q(r), c.TenantID, []string{id})
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not load budget account")
+		return
+	}
+	in := inputs[id]
+	if in == nil {
+		fail(w, http.StatusNotFound, "client not found")
+		return
+	}
+	writeJSON(w, http.StatusOK, BudgetAccount{ClientID: id, AsOf: today.Format(dayLayout), Account: budget.Compute(*in, year, today)})
+}
+
+type BudgetRate struct {
+	ID          string `json:"id,omitempty"`
+	Kind        string `json:"kind"`
+	ValidFrom   string `json:"validFrom"`
+	AmountCents int    `json:"amountCents"`
+	Source      string `json:"source,omitempty"`
+}
+
+func (s *Server) listBudgetRates(w http.ResponseWriter, r *http.Request) {
+	c := claimsFrom(r.Context())
+	load := func(sql string, args ...any) ([]BudgetRate, error) {
+		rows, err := s.q(r).Query(r.Context(), sql, args...)
+		if err != nil {
+			return nil, err
+		}
+		defer rows.Close()
+		out := []BudgetRate{}
+		for rows.Next() {
+			var item BudgetRate
+			if err := rows.Scan(&item.ID, &item.Kind, &item.ValidFrom, &item.AmountCents, &item.Source); err != nil {
+				return nil, err
+			}
+			out = append(out, item)
+		}
+		return out, rows.Err()
+	}
+	items, err := load(`SELECT id::text, kind, to_char(valid_from,'YYYY-MM-DD'), amount_cents, ''
+		FROM budget_rates WHERE tenant_id=$1 ORDER BY kind, valid_from DESC`, c.TenantID)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not load budget rates")
+		return
+	}
+	defaults, err := load(`SELECT '', kind, to_char(valid_from,'YYYY-MM-DD'), amount_cents, source
+		FROM budget_rate_defaults ORDER BY kind, valid_from DESC`)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not load budget rates")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": items, "defaults": defaults})
+}
+
+// setBudgetRate stores the tenant's own amount from a date on.
+func (s *Server) setBudgetRate(w http.ResponseWriter, r *http.Request) {
+	c := claimsFrom(r.Context())
+	var req BudgetRate
+	if err := decode(r, &req); err != nil {
+		fail(w, http.StatusBadRequest, "invalid payload")
+		return
+	}
+	if req.Kind != "entlastung" && req.Kind != "verhinderung" {
+		fail(w, http.StatusBadRequest, "kind must be entlastung or verhinderung")
+		return
+	}
+	from, err := parseDate(strings.TrimSpace(req.ValidFrom))
+	if err != nil {
+		fail(w, http.StatusBadRequest, "validFrom must be YYYY-MM-DD")
+		return
+	}
+	if req.AmountCents < 0 || req.AmountCents > 1_000_000 {
+		fail(w, http.StatusBadRequest, "amountCents must be between 0 and 10000 EUR")
+		return
+	}
+	var item BudgetRate
+	if err := s.q(r).QueryRow(r.Context(), `
+		INSERT INTO budget_rates (tenant_id, kind, valid_from, amount_cents, created_by)
+		VALUES ($1,$2,$3,$4,$5)
+		ON CONFLICT (tenant_id, kind, valid_from) DO UPDATE SET amount_cents=EXCLUDED.amount_cents, created_by=EXCLUDED.created_by
+		RETURNING id::text, kind, to_char(valid_from,'YYYY-MM-DD'), amount_cents`,
+		c.TenantID, req.Kind, from, req.AmountCents, nilIfEmpty(c.UserID)).
+		Scan(&item.ID, &item.Kind, &item.ValidFrom, &item.AmountCents); err != nil {
+		fail(w, http.StatusInternalServerError, "could not store budget rate")
+		return
+	}
+	s.audit(r, "set", "budget_rate", item.ID, nil, item)
+	writeJSON(w, http.StatusCreated, item)
+}
+
+// ClientBudget is the current year's account of a client as of today, plus
+// completed visits that are not billed yet.
+type ClientBudget struct {
+	Year                       int     `json:"year"`
+	MonthlyRateCents           int     `json:"monthlyRateCents"`
+	AccruedCents               int     `json:"accruedCents"`
+	BilledCents                int     `json:"billedCents"`
+	CarryOverRemainingCents    int     `json:"carryOverRemainingCents"`
+	CarryOverExpiresOn         string  `json:"carryOverExpiresOn"`
+	AvailableCents             int     `json:"availableCents"`
+	PendingCents               int     `json:"pendingCents"`
+	Percent                    float64 `json:"percent"`
+	VerhinderungYearlyCents    int     `json:"verhinderungYearlyCents"`
+	VerhinderungAvailableCents int     `json:"verhinderungAvailableCents"`
+}
+
+// budgetWarnPercent is the share of the available amount that completed,
+// unbilled visits may reach before the client is flagged.
+const budgetWarnPercent = 80
+
+func (b ClientBudget) warns() bool { return b.Percent >= budgetWarnPercent }
+
+// clientBudgets computes the current account of the given clients, or of all
+// clients of the tenant when clientIDs is nil.
+func clientBudgets(ctx context.Context, q Querier, tenantID string, clientIDs []string) (map[string]ClientBudget, error) {
+	inputs, err := budgetInputs(ctx, q, tenantID, clientIDs)
+	if err != nil {
+		return nil, err
+	}
+	pending := map[string]int{}
+	rows, err := q.Query(ctx, `
+		SELECT v.client_id::text, SUM(`+visitAmount+`)::int
+		FROM visits v JOIN service_types s ON s.id = v.service_type_id
+		WHERE v.tenant_id=$1 AND v.status='completed' AND v.invoice_id IS NULL
+		  AND v.actual_start IS NOT NULL AND v.actual_end IS NOT NULL
+		  AND s.category <> 'verhinderungspflege' AND ($2::text[] IS NULL OR v.client_id::text = ANY($2))
+		GROUP BY 1`, tenantID, clientIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var (
+			id    string
+			cents int
+		)
+		if err := rows.Scan(&id, &cents); err != nil {
+			return nil, err
+		}
+		pending[id] = cents
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	today := budgetToday()
+	out := make(map[string]ClientBudget, len(inputs))
+	for id, in := range inputs {
+		a := budget.Compute(*in, today.Year(), today)
+		b := ClientBudget{
+			Year: a.Year, MonthlyRateCents: a.MonthlyRateCents, AccruedCents: a.AccruedCents, BilledCents: a.BilledCents,
+			CarryOverRemainingCents: a.CarryOverRemainingCents, CarryOverExpiresOn: a.CarryOverExpiresOn,
+			AvailableCents: a.AvailableCents, PendingCents: pending[id],
+			VerhinderungYearlyCents: a.Verhinderung.YearlyCents, VerhinderungAvailableCents: a.Verhinderung.AvailableCents,
+		}
+		switch {
+		case b.AvailableCents > 0:
+			b.Percent = round1(float64(b.PendingCents) / float64(b.AvailableCents) * 100)
+		case b.PendingCents > 0:
+			b.Percent = 100
+		}
+		out[id] = b
+	}
+	return out, nil
+}
+
+// attachBudgets fills the budget figures of the clients.
+func (s *Server) attachBudgets(r *http.Request, items []Client) error {
+	if len(items) == 0 {
+		return nil
+	}
+	ids := make([]string, len(items))
+	for i, item := range items {
+		ids[i] = item.ID
+	}
+	budgets, err := clientBudgets(r.Context(), s.q(r), claimsFrom(r.Context()).TenantID, ids)
+	if err != nil {
+		return err
+	}
+	for i := range items {
+		b, ok := budgets[items[i].ID]
+		if !ok {
+			continue
+		}
+		items[i].Budget = &b
+		items[i].BudgetUsedCents = b.PendingCents
+		items[i].BudgetRemainingCents = b.AvailableCents - b.PendingCents
+		items[i].BudgetPercent = b.Percent
+	}
+	return nil
+}

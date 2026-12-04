@@ -139,15 +139,16 @@ func refuseMissingBankDetails() *actionError {
 	}}
 }
 
-// refuseBudgetExceeded is the 409 with a German message plus total and budget,
-// so the app can ask for confirmation and resend with overrideBudget.
-func refuseBudgetExceeded(total, budget int) *actionError {
+// refuseBudgetExceeded is the 409 with a German message plus the total and the
+// part the budget account covers in the service months, so the app can ask
+// for confirmation and resend with overrideBudget.
+func refuseBudgetExceeded(total, covered int) *actionError {
 	return &actionError{Status: http.StatusConflict, Body: map[string]any{
-		"error": fmt.Sprintf("Die Rechnung über %s übersteigt das Monatsbudget von %s. Bitte die Überschreitung mit Begründung freigeben.",
-			centsText(total), centsText(budget)),
+		"error": fmt.Sprintf("Die Rechnung über %s übersteigt das verfügbare Budget der Leistungsmonate. Gedeckt sind %s. Bitte die Überschreitung mit Begründung freigeben.",
+			centsText(total), centsText(covered)),
 		"reason":      "budget_exceeded",
 		"totalCents":  total,
-		"budgetCents": budget,
+		"budgetCents": covered,
 	}}
 }
 

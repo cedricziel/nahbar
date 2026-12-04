@@ -153,7 +153,9 @@ func TestDashboardKeepsTenantsApart(t *testing.T) {
 func TestDashboardBudgetWarningsFollowTheScope(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTeamScopeTenant(t)
-	// Team B served the client for 27 h at 30 EUR: 81 % of the 1000 EUR budget.
+	// Team B served the client for 27 h at 30 EUR, not billed yet: 81 % of the
+	// 1000 EUR that accrued since the client started this month.
+	e.exec(t, `UPDATE clients SET start_date=date_trunc('month', CURRENT_DATE) WHERE id=$1`, fx.ClientID)
 	e.addCompletedVisit(t, fx.tenantFx, fx.teamBEmployee, time.Now().Format("2006-01-02")+" 06:00+00", 27*60)
 	warnings := func(token, query string) int {
 		out := e.expect(t, 200, "GET", "/api/v1/dashboard"+query, token, nil)

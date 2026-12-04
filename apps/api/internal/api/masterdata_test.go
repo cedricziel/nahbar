@@ -125,10 +125,11 @@ func TestClientValidationAndAccess(t *testing.T) {
 	cr.field(t, "contacts[0].name")
 	cr.field(t, "contacts[0].email")
 
-	// The default budget applies when none is given.
+	// Without an own amount the client follows the legal Entlastungsbetrag.
 	noBudget := mdClientPayload(payer)
 	delete(noBudget, "budgetCents")
-	if got := e.do("POST", "/api/v1/clients", mdOffice, noBudget).want(t, 201); got.Body["budgetCents"].(float64) != 13100 {
+	got := e.do("POST", "/api/v1/clients", mdOffice, noBudget).want(t, 201)
+	if got.Body["budgetCents"] != nil || got.Body["budget"].(map[string]any)["monthlyRateCents"].(float64) != 13100 {
 		t.Fatalf("default budget: %v", got.Body)
 	}
 

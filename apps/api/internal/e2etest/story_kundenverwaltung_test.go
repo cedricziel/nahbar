@@ -39,8 +39,9 @@ func TestStoriesKundenverwaltung(t *testing.T) {
 		client := newStoryClient()
 		client["careLevel"] = 2
 		got := createStoryClient(t, office, client)
-		if got["budgetCents"] != float64(13100) {
-			t.Fatalf("budgetCents %v, want 13100", got["budgetCents"])
+		budget, _ := got["budget"].(map[string]any)
+		if got["budgetCents"] != nil || budget["monthlyRateCents"] != float64(13100) {
+			t.Fatalf("budgetCents %v, budget %v, want the legal 13100", got["budgetCents"], budget)
 		}
 	})
 
