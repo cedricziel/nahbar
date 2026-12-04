@@ -84,6 +84,12 @@ class Client {
   double get budgetPercent =>
       budgetCents == 0 ? 0 : usedCents / budgetCents * 100;
   int get remainingCents => budgetCents - usedCents;
+
+  String get budgetLabel => budgetPercent >= 100
+      ? 'Überschritten'
+      : budgetPercent >= 80
+      ? 'Fast ausgeschöpft'
+      : 'Im Rahmen';
   final String? payerId;
   final bool assignmentSigned;
   final List<ClientContact> contacts;
