@@ -5,9 +5,11 @@ import '../app_state.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'invoice_create.dart';
 
 class InvoicesPage extends StatefulWidget {
-  const InvoicesPage({super.key});
+  const InvoicesPage({super.key, this.state});
+  final AppState? state;
 
   @override
   State<InvoicesPage> createState() => _InvoicesPageState();
@@ -16,15 +18,22 @@ class InvoicesPage extends StatefulWidget {
 class _InvoicesPageState extends State<InvoicesPage> {
   String _filter = 'all';
 
+  AppState get _state => widget.state ?? appState;
+
   @override
-  Widget build(BuildContext context) {
-    final invoices = appState.invoices
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: _state,
+    builder: (context, _) => _buildList(context),
+  );
+
+  Widget _buildList(BuildContext context) {
+    final invoices = _state.invoices
         .where((i) => _filter == 'all' || i.status == _filter)
         .toList();
-    final paid = appState.invoices
+    final paid = _state.invoices
         .where((i) => i.status == 'paid')
         .fold<int>(0, (s, i) => s + i.totalCents);
-    final drafts = appState.invoices.where((i) => i.status == 'draft').length;
+    final drafts = _state.invoices.where((i) => i.status == 'draft').length;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
@@ -34,7 +43,7 @@ class _InvoicesPageState extends State<InvoicesPage> {
           PageHeader(
             title: 'Rechnungen',
             subtitle:
-                '${appState.invoices.length} Belege · Abrechnung je Kostenträger',
+                '${_state.invoices.length} Belege · Abrechnung je Kostenträger',
             actions: [
               OutlinedButton.icon(
                 onPressed: () {},
@@ -42,9 +51,9 @@ class _InvoicesPageState extends State<InvoicesPage> {
                 label: const Text('Export'),
               ),
               FilledButton.icon(
-                onPressed: appState.connected
-                    ? null
-                    : () => _showCreateDialog(context),
+                onPressed: _state.canManageOffice
+                    ? () => showInvoiceCreateDialog(context, state: _state)
+                    : null,
                 icon: const Icon(Icons.add, size: 18),
                 label: const Text('Rechnung erstellen'),
               ),
@@ -59,10 +68,10 @@ class _InvoicesPageState extends State<InvoicesPage> {
                 width: 250,
                 child: KpiCard(
                   label: 'Offen',
-                  value: euro(appState.openInvoiceCents),
+                  value: euro(_state.openInvoiceCents),
                   icon: Icons.pending_outlined,
                   color: NahbarColors.amber,
-                  footnote: '${appState.openInvoices} Rechnungen',
+                  footnote: '${_state.openInvoices} Rechnungen',
                 ),
               ),
               SizedBox(
@@ -90,13 +99,13 @@ class _InvoicesPageState extends State<InvoicesPage> {
                 child: KpiCard(
                   label: 'Ø Rechnung',
                   value: euro(
-                    appState.invoices.isEmpty
+                    _state.invoices.isEmpty
                         ? 0
-                        : appState.invoices.fold<int>(
+                        : _state.invoices.fold<int>(
                                 0,
                                 (s, i) => s + i.totalCents,
                               ) ~/
-                              appState.invoices.length,
+                              _state.invoices.length,
                   ),
                   icon: Icons.calculate_outlined,
                   color: NahbarColors.violet,
@@ -165,7 +174,7 @@ class _InvoicesPageState extends State<InvoicesPage> {
                     ],
                   ),
                 ),
-                for (final inv in invoices) _InvoiceRow(invoice: inv),
+                for (final inv in invoices) _InvoiceRow(invoice: inv, state: _state),
                 if (invoices.isEmpty)
                   const Padding(
                     padding: EdgeInsets.all(30),
@@ -181,159 +190,12 @@ class _InvoicesPageState extends State<InvoicesPage> {
       ),
     );
   }
-
-  void _showCreateDialog(BuildContext context) {
-    var client = appState.clients.first;
-    showDialog(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Rechnung erstellen'),
-          content: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                DropdownButtonFormField<Client>(
-                  value: client,
-                  decoration: const InputDecoration(labelText: 'Kunde'),
-                  items: [
-                    for (final c in appState.clients.where(
-                      (c) => c.status == 'active',
-                    ))
-                      DropdownMenuItem(value: c, child: Text(c.name)),
-                  ],
-                  onChanged: (v) => setDialogState(() => client = v ?? client),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextFormField(
-                        initialValue:
-                            '01.${DateTime.now().month.toString().padLeft(2, '0')}.${DateTime.now().year}',
-                        decoration: const InputDecoration(labelText: 'Von'),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: TextFormField(
-                        initialValue:
-                            '30.${DateTime.now().month.toString().padLeft(2, '0')}.${DateTime.now().year}',
-                        decoration: const InputDecoration(labelText: 'Bis'),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFBFAF7),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Column(
-                    children: [
-                      _PreviewLine('Einzelbetreuung', '13,0 h', 3500),
-                      _PreviewLine('Hauswirtschaft', '4,0 h', 3000),
-                      const Divider(height: 18),
-                      Row(
-                        children: [
-                          const Text(
-                            'Gesamt',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const Spacer(),
-                          Text(
-                            euro(5750),
-                            style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 10),
-                const Text(
-                  'Aus 17 abgeschlossenen Einsätzen · noch nicht abgerechnet',
-                  style: TextStyle(fontSize: 11, color: NahbarColors.muted),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Abbrechen'),
-            ),
-            FilledButton(
-              onPressed: () {
-                final now = DateTime.now();
-                appState.invoices.add(
-                  Invoice(
-                    id: 'inv${appState.invoices.length + 1}',
-                    number: '—',
-                    clientName: client.name,
-                    payerName: client.payer,
-                    periodStart: DateTime(now.year, now.month - 1, 1),
-                    periodEnd: DateTime(now.year, now.month, 0),
-                    status: 'draft',
-                    lines: [
-                      InvoiceLine('Einzelbetreuung', 780, 3500),
-                      InvoiceLine('Hauswirtschaft', 240, 3000),
-                    ],
-                  ),
-                );
-                Navigator.pop(dialogContext);
-                setState(() {});
-              },
-              child: const Text('Entwurf anlegen'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _PreviewLine extends StatelessWidget {
-  const _PreviewLine(this.name, this.qty, this.price);
-  final String name;
-  final String qty;
-  final int price;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
-      child: Row(
-        children: [
-          Expanded(child: Text(name, style: const TextStyle(fontSize: 12))),
-          Text(
-            qty,
-            style: const TextStyle(fontSize: 11, color: NahbarColors.muted),
-          ),
-          const SizedBox(width: 20),
-          Text(
-            '${(price / 100).toStringAsFixed(2)} €/h',
-            style: const TextStyle(fontSize: 11, color: NahbarColors.muted),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 class _InvoiceRow extends StatelessWidget {
-  const _InvoiceRow({required this.invoice});
+  const _InvoiceRow({required this.invoice, required this.state});
   final Invoice invoice;
+  final AppState state;
 
   @override
   Widget build(BuildContext context) {
@@ -410,7 +272,8 @@ class _InvoiceRow extends StatelessWidget {
                 children: [
                   IconButton(
                     tooltip: 'PDF',
-                    onPressed: () => downloadInvoicePdf(context, invoice.id),
+                    onPressed: () =>
+                        downloadInvoicePdf(context, invoice.id, state: state),
                     icon: const Icon(
                       Icons.picture_as_pdf_outlined,
                       size: 17,
@@ -443,22 +306,31 @@ class _InvoiceRow extends StatelessWidget {
   }
 }
 
-Future<bool> downloadInvoicePdf(BuildContext context, String invoiceId) =>
-    runApiAction(context, () => appState.download('/invoices/$invoiceId/pdf'));
+Future<bool> downloadInvoicePdf(
+  BuildContext context,
+  String invoiceId, {
+  AppState? state,
+}) => runApiAction(
+  context,
+  () => (state ?? appState).download('/invoices/$invoiceId/pdf'),
+);
 
 class InvoiceDetailPage extends StatefulWidget {
-  const InvoiceDetailPage({super.key, required this.invoiceId});
+  const InvoiceDetailPage({super.key, required this.invoiceId, this.state});
   final String invoiceId;
+  final AppState? state;
 
   @override
   State<InvoiceDetailPage> createState() => _InvoiceDetailPageState();
 }
 
 class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
+  AppState get _state => widget.state ?? appState;
+
   @override
   void initState() {
     super.initState();
-    if (appState.connected) {
+    if (_state.connected) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _loadDetails();
       });
@@ -466,16 +338,16 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
   }
 
   Future<void> _loadDetails() =>
-      runApiAction(context, () => appState.loadInvoice(widget.invoiceId));
+      runApiAction(context, () => _state.loadInvoice(widget.invoiceId));
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: appState,
+    listenable: _state,
     builder: (context, _) => _buildDetail(context),
   );
 
   Widget _buildDetail(BuildContext context) {
-    final inv = appState.invoices.firstWhere((i) => i.id == widget.invoiceId);
+    final inv = _state.invoices.firstWhere((i) => i.id == widget.invoiceId);
     return Scaffold(
       backgroundColor: NahbarColors.sand,
       body: Column(
@@ -487,7 +359,7 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
               builder: (context, constraints) {
                 final wide = constraints.maxWidth >= 760;
                 final canSave =
-                    appState.canManageOffice && !appState.saving(inv.id);
+                    _state.canManageOffice && !_state.saving(inv.id);
                 return SizedBox(
                   height: 70,
                   child: Row(
@@ -504,7 +376,7 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Text(
-                              'Rechnung ${inv.number}',
+                              inv.title,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
@@ -526,7 +398,7 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                         InvoiceStatusChip(inv.status),
                         const SizedBox(width: 12),
                         OutlinedButton.icon(
-                          onPressed: () => downloadInvoicePdf(context, inv.id),
+                          onPressed: () => downloadInvoicePdf(context, inv.id, state: _state),
                           icon: const Icon(
                             Icons.picture_as_pdf_outlined,
                             size: 16,
@@ -539,7 +411,7 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                             onPressed: canSave
                                 ? () => runApiAction(
                                     context,
-                                    () => appState.issueInvoice(inv.id),
+                                    () => _state.issueInvoice(inv.id),
                                   )
                                 : null,
                             child: const Text('Ausstellen'),
@@ -549,7 +421,7 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                             onPressed: canSave
                                 ? () => runApiAction(
                                     context,
-                                    () => appState.payInvoice(inv.id),
+                                    () => _state.payInvoice(inv.id),
                                   )
                                 : null,
                             child: const Text('Zahlung erfassen'),
@@ -559,16 +431,16 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                           icon: const Icon(Icons.more_vert),
                           onSelected: (value) {
                             if (value == 'pdf') {
-                              downloadInvoicePdf(context, inv.id);
+                              downloadInvoicePdf(context, inv.id, state: _state);
                             } else if (value == 'issue' && canSave) {
                               runApiAction(
                                 context,
-                                () => appState.issueInvoice(inv.id),
+                                () => _state.issueInvoice(inv.id),
                               );
                             } else if (value == 'pay' && canSave) {
                               runApiAction(
                                 context,
-                                () => appState.payInvoice(inv.id),
+                                () => _state.payInvoice(inv.id),
                               );
                             }
                           },
@@ -595,10 +467,10 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
               },
             ),
           ),
-          if (appState.saving(inv.id)) const LinearProgressIndicator(),
-          if (appState.connected &&
+          if (_state.saving(inv.id)) const LinearProgressIndicator(),
+          if (_state.connected &&
               inv.lines.isEmpty &&
-              !appState.saving(inv.id))
+              !_state.saving(inv.id))
             TextButton(
               onPressed: _loadDetails,
               child: const Text('Positionen laden'),
@@ -637,18 +509,18 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                                         ),
                                         const SizedBox(height: 12),
                                         Text(
-                                          appState.tenant,
+                                          _state.tenant,
                                           style: TextStyle(
                                             fontSize: 14,
                                             fontWeight: FontWeight.w700,
                                           ),
                                         ),
-                                        if (!appState.connected)
+                                        if (!_state.connected)
                                           const Text(
                                             'Aachener Straße 12 · 40223 Düsseldorf',
                                             style: AppText.small,
                                           ),
-                                        if (!appState.connected)
+                                        if (!_state.connected)
                                           const Text(
                                             'Steuernummer 123/456/789 · IK 123456789',
                                             style: AppText.small,
@@ -660,7 +532,7 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                                     crossAxisAlignment: CrossAxisAlignment.end,
                                     children: [
                                       Text(
-                                        'Rechnung ${inv.number}',
+                                        inv.title,
                                         style: const TextStyle(
                                           fontSize: 18,
                                           fontWeight: FontWeight.w700,
