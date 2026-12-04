@@ -419,6 +419,12 @@ class ApiClient {
     ),
   );
 
+  /// Cancels an issued invoice; the answer is the credit note.
+  Future<Invoice> cancelInvoice(String id, String reason) async =>
+      invoiceFromJson(
+        await _request('/invoices/$id/cancel', data: {'reason': reason}),
+      );
+
   Future<Invoice> issueInvoice(String id) async =>
       invoiceFromJson(await _request('/invoices/$id/issue', data: {}));
 

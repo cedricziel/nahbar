@@ -685,6 +685,44 @@ class AppState extends ChangeNotifier {
     return created ?? (throw const ApiError('Die Sitzung wurde gewechselt.'));
   }
 
+  /// Cancels an issued or paid invoice. The credit note joins the list and the
+  /// original stays as `cancelled`.
+  Future<void> cancelInvoice(String id, String reason) async {
+    void apply(Invoice creditNote) {
+      invoices.firstWhere((i) => i.id == id).status = 'cancelled';
+      dunning.removeWhere((item) => item.invoiceId == id);
+      invoices.insert(0, creditNote);
+    }
+
+    if (connected) {
+      return _save(id, () => _api.cancelInvoice(id, reason), apply);
+    }
+    final inv = invoices.firstWhere((x) => x.id == id);
+    final count = invoices.where((i) => i.number.startsWith('ST-')).length;
+    apply(
+      Invoice(
+        id: 'inv${invoices.length + 1}',
+        number:
+            'ST-${DateTime.now().year}-${(count + 1).toString().padLeft(4, '0')}',
+        clientName: inv.clientName,
+        payerName: inv.payerName,
+        periodStart: inv.periodStart,
+        periodEnd: inv.periodEnd,
+        status: 'issued',
+        issuedAt: DateTime.now(),
+        lines: [
+          for (final l in inv.lines)
+            InvoiceLine(
+              'Storno: ${l.description}',
+              -l.minutes,
+              l.unitPriceCents,
+            ),
+        ],
+      ),
+    );
+    notifyListeners();
+  }
+
   static DateTime _monthStart(DateTime month) =>
       DateTime(month.year, month.month);
   static DateTime _monthEnd(DateTime month) =>

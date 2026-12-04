@@ -337,6 +337,15 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
     }
   }
 
+  Future<void> _cancel(Invoice inv) async {
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (_) => _CancelInvoiceDialog(number: inv.number),
+    );
+    if (reason == null || !mounted) return;
+    await runApiAction(context, () => _state.cancelInvoice(inv.id, reason));
+  }
+
   Future<void> _loadDetails() =>
       runApiAction(context, () => _state.loadInvoice(widget.invoiceId));
 
@@ -426,6 +435,13 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                                 : null,
                             child: const Text('Zahlung erfassen'),
                           ),
+                        if (inv.canCancel) ...[
+                          const SizedBox(width: 8),
+                          OutlinedButton(
+                            onPressed: canSave ? () => _cancel(inv) : null,
+                            child: const Text('Stornieren'),
+                          ),
+                        ],
                       ] else
                         PopupMenuButton<String>(
                           icon: const Icon(Icons.more_vert),
@@ -437,6 +453,8 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                                 context,
                                 () => _state.issueInvoice(inv.id),
                               );
+                            } else if (value == 'cancel' && canSave) {
+                              _cancel(inv);
                             } else if (value == 'pay' && canSave) {
                               runApiAction(
                                 context,
@@ -458,6 +476,11 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                               const PopupMenuItem(
                                 value: 'pay',
                                 child: Text('Zahlung erfassen'),
+                              ),
+                            if (inv.canCancel)
+                              const PopupMenuItem(
+                                value: 'cancel',
+                                child: Text('Stornieren'),
                               ),
                           ],
                         ),
@@ -804,6 +827,55 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
       ),
     );
   }
+}
+
+class _CancelInvoiceDialog extends StatefulWidget {
+  const _CancelInvoiceDialog({required this.number});
+  final String number;
+
+  @override
+  State<_CancelInvoiceDialog> createState() => _CancelInvoiceDialogState();
+}
+
+class _CancelInvoiceDialogState extends State<_CancelInvoiceDialog> {
+  final _reason = TextEditingController();
+
+  @override
+  void dispose() {
+    _reason.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text('Rechnung ${widget.number} stornieren'),
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Die Rechnung bleibt erhalten; es entsteht eine Stornorechnung '
+          'mit negativem Betrag. Die Einsätze werden wieder abrechenbar.',
+          style: AppText.small,
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _reason,
+          decoration: const InputDecoration(labelText: 'Grund'),
+        ),
+      ],
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Abbrechen'),
+      ),
+      FilledButton(
+        onPressed: () => Navigator.pop(context, _reason.text.trim()),
+        child: const Text('Stornieren'),
+      ),
+    ],
+  );
 }
 
 class _TimelineStep extends StatelessWidget {
