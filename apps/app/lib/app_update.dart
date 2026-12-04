@@ -15,10 +15,12 @@ class AppUpdateWatcher extends ChangeNotifier {
 
   final BuildProbe _probe;
   String? _running;
-  bool available = false;
+  bool _available = false;
+
+  bool get available => _available;
 
   Future<void> check() async {
-    if (available) return;
+    if (_available) return;
     final String? served;
     try {
       served = await _probe();
@@ -28,7 +30,7 @@ class AppUpdateWatcher extends ChangeNotifier {
     if (served == null) return;
     _running ??= served;
     if (served != _running) {
-      available = true;
+      _available = true;
       notifyListeners();
     }
   }
@@ -77,7 +79,10 @@ class _AppUpdateScopeState extends State<AppUpdateScope>
     super.dispose();
   }
 
-  void _onChanged() => setState(() {});
+  void _onChanged() {
+    if (widget.watcher.available) _timer.cancel();
+    setState(() {});
+  }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState lifecycle) {

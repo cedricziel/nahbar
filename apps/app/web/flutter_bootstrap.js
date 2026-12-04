@@ -16,12 +16,14 @@ window.addEventListener("flutter-first-frame", () => {
 });
 
 // Registered after the first frame so it does not compete with the app's own
-// downloads. The worker then caches what the page has loaded so far, so the
-// installed app also starts offline.
+// downloads. On the first visit the worker then caches what the page loaded
+// before it took control, so the installed app also starts offline.
 async function registerServiceWorker() {
   if (!("serviceWorker" in navigator)) return;
   try {
+    const firstInstall = !navigator.serviceWorker.controller;
     await navigator.serviceWorker.register("sw.js");
+    if (!firstInstall) return;
     const registration = await navigator.serviceWorker.ready;
     const urls = performance
       .getEntriesByType("resource")
