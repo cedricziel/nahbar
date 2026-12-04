@@ -93,7 +93,7 @@ func (s *Server) substituteVisit(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "visit not found")
 		return
 	}
-	if c.Role == "teamlead" && currentTeam != c.Team {
+	if !canManageTeam(c, currentTeam) {
 		fail(w, http.StatusForbidden, "visit belongs to another team")
 		return
 	}
@@ -122,7 +122,7 @@ func (s *Server) substituteVisit(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Absence details of another team stay hidden from team leads, as in the absence endpoints.
-	detailed := c.Role != "teamlead" || subTeam == c.Team
+	detailed := canManageTeam(c, subTeam)
 	conflicts, warnings, err := s.substituteConflicts(r, req.EmployeeID, id, start, end, day, currentQuals, subQuals, detailed)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not check conflicts")
