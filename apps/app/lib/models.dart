@@ -866,3 +866,32 @@ class AttachmentInfo {
   final int sizeBytes;
   final DateTime? createdAt;
 }
+
+/// German names of the contract document kinds, in display order.
+const documentKinds = {
+  'betreuungsvertrag': 'Betreuungsvertrag',
+  'abtretung': 'Abtretungserklärung',
+  'vollmacht': 'Vollmacht',
+  'datenschutz': 'Datenschutzeinwilligung',
+  'sonstiges': 'Sonstiges',
+};
+
+/// A stored contract document of a client; the file itself is downloaded on
+/// demand.
+class ClientDocument {
+  const ClientDocument({
+    required this.id,
+    required this.kind,
+    required this.filename,
+    required this.sizeBytes,
+    required this.createdAt,
+  });
+
+  final String id;
+  final String kind;
+  final String filename;
+  final int sizeBytes;
+  final DateTime createdAt;
+
+  String get kindLabel => documentKinds[kind] ?? kind;
+}

@@ -782,6 +782,25 @@ class ApiClient {
     );
   }
 
+  Future<List<ClientDocument>> clientDocuments(String clientId) =>
+      _list('/clients/$clientId/documents', clientDocumentFromJson);
+
+  /// Stores [bytes] as a contract document of [kind] for the client.
+  Future<ClientDocument> uploadClientDocument(
+    String clientId,
+    String kind,
+    String filename,
+    Uint8List bytes,
+  ) async => clientDocumentFromJson(
+    await _request(
+      '/clients/$clientId/documents',
+      query: {'kind': kind},
+      data: FormData.fromMap({
+        'file': MultipartFile.fromBytes(bytes, filename: filename),
+      }),
+    ),
+  );
+
   /// What a contract end on [endDate] would do, without saving it.
   Future<ContractEnd> contractEndPreview(
     String clientId,
