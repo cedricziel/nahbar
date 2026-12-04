@@ -380,6 +380,31 @@ class Assignment {
   );
 }
 
+/// What saving an exit date did to the employee's existing planning.
+class ExitPlanning {
+  const ExitPlanning({
+    required this.seriesEnded,
+    required this.visitsNeedingSubstitute,
+  });
+  final int seriesEnded;
+  final int visitsNeedingSubstitute;
+
+  /// A German summary for the planner; null when nothing changed.
+  String? get message {
+    final lines = [
+      if (visitsNeedingSubstitute == 1)
+        '1 Einsatz nach dem Austritt braucht eine Vertretung.'
+      else if (visitsNeedingSubstitute > 1)
+        '$visitsNeedingSubstitute Einsätze nach dem Austritt brauchen eine Vertretung.',
+      if (seriesEnded == 1)
+        '1 Serie endet am Austrittstag.'
+      else if (seriesEnded > 1)
+        '$seriesEnded Serien enden am Austrittstag.',
+    ];
+    return lines.isEmpty ? null : lines.join('\n');
+  }
+}
+
 class Visit {
   Visit({
     required this.id,

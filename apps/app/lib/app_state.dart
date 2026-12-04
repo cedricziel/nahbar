@@ -1456,7 +1456,8 @@ class AppState extends ChangeNotifier {
   }
 
   /// Creates [e] when no employee with its id exists, otherwise updates it.
-  Future<void> saveEmployee(Employee e) async {
+  /// Returns what a set or moved exit date did to the planning, if anything.
+  Future<ExitPlanning?> saveEmployee(Employee e) async {
     final create = !employees.any((x) => x.id == e.id);
     void apply(Employee saved) {
       create
@@ -1465,14 +1466,25 @@ class AppState extends ChangeNotifier {
     }
 
     if (connected) {
-      return _save(
+      final session = currentUser;
+      ExitPlanning? planning;
+      await _save(
         'employee-${e.id}',
         () => _api.saveEmployee(e, create: create),
-        apply,
+        (saved) {
+          apply(saved.employee);
+          planning = saved.exitPlanning;
+        },
       );
+      // Ended series and flagged visits change the loaded week.
+      if (planning?.message != null) {
+        await _refreshSchedule(session, scheduleWeek);
+      }
+      return planning;
     }
     apply(e);
     notifyListeners();
+    return null;
   }
 
   /// Creates [s] when no service type with its id exists, otherwise updates

@@ -204,6 +204,14 @@ Assignment assignmentFromJson(Json row, {int color = 0xFF0F766E}) => Assignment(
   needsSubstitute: row['needsSubstitute'] == true,
 );
 
+/// The `exitPlanning` summary of a saved employee; null when absent.
+ExitPlanning? exitPlanningFromJson(Object? raw) => raw is Json
+    ? ExitPlanning(
+        seriesEnded: raw.integer('seriesEnded'),
+        visitsNeedingSubstitute: raw.integer('visitsNeedingSubstitute'),
+      )
+    : null;
+
 List<Assignment> assignmentsFromSchedule(Json row) {
   final colors = {
     for (final employee in row.rows('employees'))

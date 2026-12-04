@@ -3,13 +3,34 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:nahbar/app_state.dart';
+import 'package:nahbar/models.dart';
+import 'package:nahbar/screens/employee_dialog.dart';
 import 'package:nahbar/screens/schedule.dart';
 import 'package:nahbar/theme.dart';
 
+import 'master_data_test.dart' show pumpHost;
 import 'schedule_publish_test.dart' show makeState;
 
 void main() {
   setUpAll(() => initializeDateFormatting('de_DE'));
+
+  test('the exit summary names visits and ended series', () {
+    String? message(int series, int visits) => ExitPlanning(
+      seriesEnded: series,
+      visitsNeedingSubstitute: visits,
+    ).message;
+
+    expect(message(0, 0), isNull);
+    expect(
+      message(1, 1),
+      '1 Einsatz nach dem Austritt braucht eine Vertretung.\n1 Serie endet am Austrittstag.',
+    );
+    expect(
+      message(2, 3),
+      '3 Einsätze nach dem Austritt brauchen eine Vertretung.\n2 Serien enden am Austrittstag.',
+    );
+    expect(message(2, 0), '2 Serien enden am Austrittstag.');
+  });
 
   group('live mode', () {
     late AppState original;
@@ -57,6 +78,49 @@ void main() {
       );
       return appState = state;
     }
+
+    testWidgets('saving an exit date reports visits needing a substitute', (
+      tester,
+    ) async {
+      await signIn(
+        tester,
+        (request) => request.method == 'PUT' && request.path == '/employees/e1'
+            ? {
+                ...employee('e1', 'Sabine', exit: '2026-12-14'),
+                'exitPlanning': {
+                  'seriesEnded': 2,
+                  'visitsNeedingSubstitute': 3,
+                },
+              }
+            : null,
+      );
+      await pumpHost(
+        tester,
+        (context) => showEmployeeDialog(
+          context,
+          existing: appState.employees.firstWhere((e) => e.id == 'e1'),
+        ),
+        size: const Size(320, 800),
+      );
+      await tester.ensureVisible(find.text('Speichern'));
+      await tester.tap(find.text('Speichern'));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Austritt gespeichert'), findsOneWidget);
+      expect(
+        find.textContaining(
+          '3 Einsätze nach dem Austritt brauchen eine Vertretung',
+        ),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.text('Schließen'));
+      await tester.pumpAndSettle();
+      expect(find.text('Austritt gespeichert'), findsNothing);
+    });
 
     testWidgets('the week view lists visits that need a substitute', (
       tester,
