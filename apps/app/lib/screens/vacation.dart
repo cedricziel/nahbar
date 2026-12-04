@@ -6,7 +6,10 @@ import '../theme.dart';
 import '../widgets.dart';
 
 class VacationPage extends StatelessWidget {
-  const VacationPage({super.key});
+  /// [month] is the month the absence calendar opens at (default: the current one).
+  const VacationPage({super.key, this.month});
+
+  final DateTime? month;
 
   @override
   Widget build(BuildContext context) {
@@ -114,23 +117,7 @@ class VacationPage extends StatelessWidget {
                   ],
                 ),
               );
-              final calendar = SectionCard(
-                title: 'Abwesenheitskalender',
-                subtitle: monthDe(DateTime.now()),
-                action: Row(
-                  children: [
-                    IconButton(
-                      onPressed: () {},
-                      icon: const Icon(Icons.chevron_left, size: 18),
-                    ),
-                    IconButton(
-                      onPressed: () {},
-                      icon: const Icon(Icons.chevron_right, size: 18),
-                    ),
-                  ],
-                ),
-                child: _MonthCalendar(absences: appState.absences),
-              );
+              final calendar = _CalendarCard(initialMonth: month);
               if (!wide)
                 return Column(
                   children: [requests, const SizedBox(height: 16), calendar],
@@ -302,20 +289,106 @@ class _CancelButton extends StatelessWidget {
   }
 }
 
-class _MonthCalendar extends StatelessWidget {
-  const _MonthCalendar({required this.absences});
-  final List<Absence> absences;
+DateTime _firstOfMonth(DateTime d) => DateTime(d.year, d.month);
+
+class _CalendarCard extends StatefulWidget {
+  const _CalendarCard({this.initialMonth});
+  final DateTime? initialMonth;
+
+  @override
+  State<_CalendarCard> createState() => _CalendarCardState();
+}
+
+class _CalendarCardState extends State<_CalendarCard> {
+  late DateTime _month = _firstOfMonth(widget.initialMonth ?? DateTime.now());
+  DateTime? _selected;
+
+  @override
+  void initState() {
+    super.initState();
+    appState.loadHolidays(_month.year);
+  }
+
+  void _move(int months) {
+    setState(() {
+      _month = DateTime(_month.year, _month.month + months);
+      _selected = null;
+    });
+    appState.loadHolidays(_month.year);
+  }
+
+  List<Absence> _absencesOn(DateTime day) => [
+    for (final a in appState.absences)
+      if ((a.status == 'requested' || a.status == 'approved') &&
+          !day.isBefore(a.start) &&
+          !day.isAfter(a.end))
+        a,
+  ];
 
   @override
   Widget build(BuildContext context) {
-    final now = DateTime.now();
-    final first = DateTime(now.year, now.month, 1);
-    final daysInMonth = DateTime(now.year, now.month + 1, 0).day;
-    final leading = first.weekday - 1;
-    final cells = <Widget>[
-      for (var i = 0; i < leading; i++) const SizedBox.shrink(),
-      for (var day = 1; day <= daysInMonth; day++) _dayCell(day, now, first),
-    ];
+    return SectionCard(
+      title: 'Abwesenheitskalender',
+      subtitle: monthDe(_month),
+      action: Row(
+        children: [
+          IconButton(
+            key: const ValueKey('cal-prev'),
+            tooltip: 'Vorheriger Monat',
+            onPressed: () => _move(-1),
+            icon: const Icon(Icons.chevron_left, size: 18),
+          ),
+          IconButton(
+            key: const ValueKey('cal-next'),
+            tooltip: 'Nächster Monat',
+            onPressed: () => _move(1),
+            icon: const Icon(Icons.chevron_right, size: 18),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _MonthGrid(
+            month: _month,
+            selected: _selected,
+            absencesOn: _absencesOn,
+            onSelect: (day) => setState(() => _selected = day),
+          ),
+          const SizedBox(height: 10),
+          const _CalendarLegend(),
+          if (_selected case final day?) ...[
+            const SizedBox(height: 12),
+            _DayDetail(day: day, absences: _absencesOn(day)),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+String _isoDay(DateTime d) =>
+    '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+bool _isWeekend(DateTime d) =>
+    d.weekday == DateTime.saturday || d.weekday == DateTime.sunday;
+
+class _MonthGrid extends StatelessWidget {
+  const _MonthGrid({
+    required this.month,
+    required this.selected,
+    required this.absencesOn,
+    required this.onSelect,
+  });
+  final DateTime month;
+  final DateTime? selected;
+  final List<Absence> Function(DateTime) absencesOn;
+  final ValueChanged<DateTime> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final daysInMonth = DateTime(month.year, month.month + 1, 0).day;
+    final leading = month.weekday - 1;
     return Column(
       children: [
         Row(
@@ -342,61 +415,254 @@ class _MonthCalendar extends StatelessWidget {
           physics: const NeverScrollableScrollPhysics(),
           mainAxisSpacing: 3,
           crossAxisSpacing: 3,
-          childAspectRatio: 1.35,
-          children: cells,
+          childAspectRatio: 1.1,
+          children: [
+            for (var i = 0; i < leading; i++) const SizedBox.shrink(),
+            for (var day = 1; day <= daysInMonth; day++)
+              _DayCell(
+                date: DateTime(month.year, month.month, day),
+                selected: selected,
+                absences: absencesOn(DateTime(month.year, month.month, day)),
+                onTap: onSelect,
+              ),
+          ],
         ),
       ],
     );
   }
+}
 
-  Widget _dayCell(int day, DateTime now, DateTime first) {
-    final date = DateTime(now.year, now.month, day);
-    final dayAbsences = absences
-        .where(
-          (a) =>
-              (a.status == 'requested' || a.status == 'approved') &&
-              !date.isBefore(a.start) &&
-              !date.isAfter(a.end),
-        )
-        .toList();
-    final isToday = day == now.day;
-    final color = dayAbsences.any((a) => a.type == 'sick')
-        ? NahbarColors.rose
-        : dayAbsences.isNotEmpty
-        ? NahbarColors.amber
-        : null;
-    return Container(
-      decoration: BoxDecoration(
-        color: isToday
-            ? NahbarColors.tealSoft
-            : (color?.withValues(alpha: 0.08) ?? Colors.transparent),
+class _DayCell extends StatelessWidget {
+  const _DayCell({
+    required this.date,
+    required this.selected,
+    required this.absences,
+    required this.onTap,
+  });
+  final DateTime date;
+  final DateTime? selected;
+  final List<Absence> absences;
+  final ValueChanged<DateTime> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final holiday = appState.holidayName(date);
+    final weekend = _isWeekend(date);
+    final isToday = DateUtils.isSameDay(date, DateTime.now());
+    final isSelected = selected != null && DateUtils.isSameDay(date, selected);
+    final kinds = <String>{
+      for (final a in absences)
+        if (a.status == 'requested') 'pending' else a.type,
+    };
+    final label = [
+      dateDe(date),
+      if (holiday != null) 'Feiertag $holiday' else if (weekend) 'Wochenende',
+      if (absences.isNotEmpty) '${absences.length} Abwesende',
+    ].join(', ');
+    return Semantics(
+      label: label,
+      button: true,
+      excludeSemantics: true,
+      onTap: () => onTap(date),
+      child: InkWell(
+        key: ValueKey('cal-day-${_isoDay(date)}'),
         borderRadius: BorderRadius.circular(7),
-        border: isToday
-            ? Border.all(color: NahbarColors.teal, width: 1.2)
-            : null,
+        onTap: () => onTap(date),
+        child: Container(
+          decoration: BoxDecoration(
+            color: isSelected
+                ? NahbarColors.tealSoft
+                : holiday != null
+                ? NahbarColors.amberSoft
+                : weekend
+                ? NahbarColors.border.withValues(alpha: 0.45)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(7),
+            border: isToday || isSelected
+                ? Border.all(color: NahbarColors.teal, width: 1.2)
+                : null,
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                '${date.day}',
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: isToday || holiday != null
+                      ? FontWeight.w800
+                      : FontWeight.w500,
+                  color: holiday != null
+                      ? NahbarColors.amber
+                      : weekend
+                      ? NahbarColors.muted
+                      : NahbarColors.ink,
+                ),
+              ),
+              if (kinds.isNotEmpty) ...[
+                const SizedBox(height: 2),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    for (final kind in ['vacation', 'pending', 'sick', 'other'])
+                      if (kinds.contains(kind)) _AbsenceMark(kind),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
       ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(
-            '$day',
-            style: TextStyle(
-              fontSize: 10.5,
-              fontWeight: isToday ? FontWeight.w800 : FontWeight.w500,
-              color: isToday ? NahbarColors.teal : NahbarColors.ink,
+    );
+  }
+}
+
+Color _kindColor(String kind) => switch (kind) {
+  'vacation' => NahbarColors.blue,
+  'pending' => NahbarColors.amber,
+  'sick' => NahbarColors.rose,
+  _ => NahbarColors.muted,
+};
+
+/// Open requests are hollow so they read as "not decided yet".
+class _AbsenceMark extends StatelessWidget {
+  const _AbsenceMark(this.kind);
+  final String kind;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = _kindColor(kind);
+    final pending = kind == 'pending';
+    return Container(
+      key: ValueKey('cal-mark-$kind'),
+      width: 7,
+      height: 5,
+      margin: const EdgeInsets.symmetric(horizontal: 1),
+      decoration: BoxDecoration(
+        color: pending ? Colors.transparent : color,
+        borderRadius: BorderRadius.circular(2),
+        border: pending ? Border.all(color: color, width: 1.2) : null,
+      ),
+    );
+  }
+}
+
+class _CalendarLegend extends StatelessWidget {
+  const _CalendarLegend();
+
+  @override
+  Widget build(BuildContext context) {
+    Widget entry(Widget mark, String text) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        mark,
+        const SizedBox(width: 4),
+        Text(text, style: AppText.small),
+      ],
+    );
+    return Wrap(
+      spacing: 12,
+      runSpacing: 4,
+      children: [
+        entry(
+          Container(width: 7, height: 5, color: NahbarColors.blue),
+          'Urlaub',
+        ),
+        entry(
+          Container(
+            width: 7,
+            height: 5,
+            decoration: BoxDecoration(
+              border: Border.all(color: NahbarColors.amber, width: 1.2),
             ),
           ),
-          if (color != null) ...[
-            const SizedBox(height: 2),
-            Container(
-              width: 12,
-              height: 3,
-              decoration: BoxDecoration(
-                color: color,
-                borderRadius: BorderRadius.circular(2),
+          'Antrag offen',
+        ),
+        entry(
+          Container(width: 7, height: 5, color: NahbarColors.rose),
+          'Krank',
+        ),
+        entry(
+          Container(width: 7, height: 7, color: NahbarColors.amberSoft),
+          'Feiertag',
+        ),
+      ],
+    );
+  }
+}
+
+class _DayDetail extends StatelessWidget {
+  const _DayDetail({required this.day, required this.absences});
+  final DateTime day;
+  final List<Absence> absences;
+
+  @override
+  Widget build(BuildContext context) {
+    final holiday = appState.holidayName(day);
+    return Container(
+      key: const ValueKey('cal-detail'),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: NahbarColors.sand,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '${weekdayDe(day)}, ${dateDe(day)}',
+            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+          ),
+          if (holiday != null)
+            Text('Feiertag: $holiday', style: AppText.small)
+          else if (_isWeekend(day))
+            const Text('Wochenende', style: AppText.small),
+          const SizedBox(height: 6),
+          if (absences.isEmpty)
+            const Text('Keine Abwesenheiten.', style: AppText.small),
+          for (final a in absences)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Row(
+                children: [
+                  Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: a.status == 'requested'
+                          ? Colors.transparent
+                          : _kindColor(a.type),
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: _kindColor(
+                          a.status == 'requested' ? 'pending' : a.type,
+                        ),
+                        width: 1.2,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          a.employeeName,
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        Text(
+                          '${a.typeLabel} · ${a.statusLabel}',
+                          style: AppText.small,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
-          ],
         ],
       ),
     );
