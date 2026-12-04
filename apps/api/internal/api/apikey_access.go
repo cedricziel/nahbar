@@ -59,9 +59,18 @@ func parseAllowedCIDRs(in []string) ([]string, error) {
 			}
 			prefix = netip.PrefixFrom(addr, addr.BitLen())
 		}
-		out = append(out, prefix.Masked().String())
+		out = append(out, unmapPrefix(prefix).Masked().String())
 	}
 	return out, nil
+}
+
+// unmapPrefix rewrites an IPv4-mapped IPv6 prefix (::ffff:a.b.c.d/96..128) as
+// the equivalent IPv4 prefix, because request addresses are matched unmapped.
+func unmapPrefix(p netip.Prefix) netip.Prefix {
+	if !p.Addr().Is4In6() || p.Bits() < 96 {
+		return p
+	}
+	return netip.PrefixFrom(p.Addr().Unmap(), p.Bits()-96)
 }
 
 // ipAllowed reports whether addr may use a key with the given allow-list.

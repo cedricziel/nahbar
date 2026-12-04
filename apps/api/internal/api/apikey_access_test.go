@@ -25,6 +25,13 @@ func TestParseAllowedCIDRs(t *testing.T) {
 	if !slices.Equal(got, want) {
 		t.Fatalf("got %v, want %v", got, want)
 	}
+	mapped, err := parseAllowedCIDRs([]string{"::ffff:203.0.113.9", "::ffff:203.0.113.0/120", "::ffff:0:0/96", "::ffff:0:0/95"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"203.0.113.9/32", "203.0.113.0/24", "0.0.0.0/0", "::fffe:0:0/95"}; !slices.Equal(mapped, want) {
+		t.Fatalf("mapped IPv4 entries not normalized: got %v, want %v", mapped, want)
+	}
 	for _, bad := range []string{"10.0.0.0/33", "not-an-ip", "10.0.0.0/8/9"} {
 		if _, err := parseAllowedCIDRs([]string{bad}); err == nil {
 			t.Fatalf("%q accepted", bad)
