@@ -1262,9 +1262,9 @@ void showMoveDialog(
                         value: MoveScope.series,
                         enabled: !saving,
                         contentPadding: EdgeInsets.zero,
-                        title: const Text('Dieser und alle folgenden'),
+                        title: const Text('Ganze Serie ab jetzt'),
                         subtitle: const Text(
-                          'Ändert die Serie; bereits gelaufene Termine bleiben.',
+                          'Ändert die Serie: alle geplanten Termine ab jetzt werden neu erzeugt, bereits gelaufene bleiben.',
                         ),
                       ),
                     ],
@@ -1327,6 +1327,12 @@ void showMoveDialog(
                       setDialogState(() {
                         saving = false;
                         problem = error.message;
+                      });
+                    } catch (_) {
+                      if (!dialogContext.mounted) return;
+                      setDialogState(() {
+                        saving = false;
+                        problem = 'Der Termin konnte nicht gespeichert werden.';
                       });
                     }
                   },

@@ -197,6 +197,93 @@ void main() {
     );
   });
 
+  testWidgets('an undecodable answer re-enables the dialog with a message', (
+    tester,
+  ) async {
+    final state = makeState((request) {
+      switch (request.path) {
+        case '/auth/login':
+          return {'token': 'test-token'};
+        case '/me':
+          return {
+            'id': 'user',
+            'name': 'Sabine Weber',
+            'email': 'demo@matthias.de',
+            'role': 'office',
+            'tenantId': 'tenant',
+            'tenantName': 'Testbetrieb',
+            'team': '',
+          };
+        case '/schedule':
+          return {
+            'assignments': [
+              {
+                'id': 'a1',
+                'clientId': 'c1',
+                'clientName': 'Anna Müller',
+                'employeeId': 'e1',
+                'serviceName': 'Einzelbetreuung',
+                'weekday': 1,
+                'startTime': '09:00',
+                'endTime': '10:00',
+                'visitId': 'v1',
+                'publishState': 'draft',
+              },
+            ],
+          };
+        case '/visits/v1/reschedule':
+          return {'unexpected': true};
+        default:
+          return {'items': []};
+      }
+    });
+    addTearDown(state.dispose);
+    expect(
+      await tester.runAsync(
+        () => state.connect('demo@matthias.de', 'demo1234'),
+      ),
+      isTrue,
+    );
+    tester.view.physicalSize = const Size(900, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildNahbarTheme(),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showMoveDialog(
+                context,
+                state.assignments.single,
+                DateTime(2026, 11, 30),
+                state: state,
+              ),
+              child: const Text('öffnen'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('öffnen'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Speichern'));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 200)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Der Termin konnte nicht gespeichert werden.'),
+      findsOneWidget,
+    );
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNotNull,
+    );
+  });
+
   group('demo mode at phone width', () {
     setUp(() => appState.openDemo());
 
