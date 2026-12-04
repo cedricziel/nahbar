@@ -173,11 +173,14 @@ func (s *Server) checkIn(w http.ResponseWriter, r *http.Request) {
 		employeeID, clientID, status, invoiceID, originalID string
 		published                                           bool
 	)
+	// The row lock lasts until the request commits, so a handover to a
+	// substitute cannot land between this authorisation and the write below.
 	err := s.q(r).QueryRow(r.Context(), `
 		SELECT v.employee_id::text, v.client_id::text, v.status, COALESCE(v.invoice_id::text,''),
 		       COALESCE(v.original_employee_id::text,''), v.published_at IS NOT NULL
 		FROM visits v JOIN employees e ON e.id=v.employee_id
-		WHERE v.tenant_id=$1 AND v.id=$2 AND `+teamScopeCond("e.team", 3),
+		WHERE v.tenant_id=$1 AND v.id=$2 AND `+teamScopeCond("e.team", 3)+`
+		FOR NO KEY UPDATE OF v`,
 		append([]any{c.TenantID, id}, teamScopeParams(c)...)...).
 		Scan(&employeeID, &clientID, &status, &invoiceID, &originalID, &published)
 	if err != nil || (c.Role == "field" && !published) {
@@ -246,7 +249,8 @@ func (s *Server) checkOut(w http.ResponseWriter, r *http.Request) {
 		SELECT v.employee_id::text, v.client_id::text, v.status, COALESCE(v.invoice_id::text,''),
 		       COALESCE(v.original_employee_id::text,''), v.actual_start, v.planned_start, v.published_at IS NOT NULL
 		FROM visits v JOIN employees e ON e.id=v.employee_id
-		WHERE v.tenant_id=$1 AND v.id=$2 AND `+teamScopeCond("e.team", 3),
+		WHERE v.tenant_id=$1 AND v.id=$2 AND `+teamScopeCond("e.team", 3)+`
+		FOR NO KEY UPDATE OF v`,
 		append([]any{c.TenantID, id}, teamScopeParams(c)...)...).
 		Scan(&employeeID, &clientID, &status, &invoiceID, &originalID, &actualStart, &plannedStart, &published)
 	if err != nil || (c.Role == "field" && !published) {
