@@ -97,6 +97,11 @@ Das System SHALL je Einsatz eine digitale Unterschrift des Kunden oder einer bev
 - **WHEN** Anhänge eines Einsatzes abgerufen oder hochgeladen werden
 - **THEN** sieht eine Feldkraft nur Anhänge eigener veröffentlichter Einsätze, eine Teamleitung nur die ihres Teams, Büro und Pflegedienstleitung alle des Mandanten; Kundenzugänge und andere Mandanten erhalten keinen Zugriff
 
+#### Scenario: Übergabe während eines Uploads
+
+- **WHEN** eine Übergabe an eine Vertretung den Einsatz bereits gesperrt hat und die ursprüngliche Feldkraft in diesem Moment einen Anhang hochlädt
+- **THEN** wartet der Upload auf die Übergabe und lehnt danach mit `409 Conflict` und dem Grund `reassigned` ab, ohne den Anhang zu speichern; sperrt umgekehrt der Upload zuerst, wartet die Übergabe
+
 #### Scenario: Anhänge unveränderbar
 
 - **WHEN** ein Anhang gespeichert wurde
