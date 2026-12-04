@@ -15,6 +15,7 @@ import (
 	"matthias/api/internal/db"
 	"matthias/api/internal/retention"
 	"matthias/api/internal/telemetry"
+	"matthias/api/internal/webhooks"
 )
 
 func main() {
@@ -59,6 +60,13 @@ func main() {
 	jobsCtx, stopJobs := context.WithCancel(ctx)
 	defer stopJobs()
 	go retention.Schedule(jobsCtx, 24*time.Hour, retention.RunAndLog(pool, cfg.RetentionLocationDays))
+
+	if cfg.WebhookWorkerEnabled {
+		engine := webhooks.NewEngine(pool, webhooks.Options{AllowPrivateTargets: cfg.WebhookAllowPrivateTargets})
+		go engine.Run(jobsCtx, cfg.WebhookPollInterval)
+	} else {
+		slog.Info("webhook worker disabled")
+	}
 
 	server := &http.Server{
 		Addr:              ":" + cfg.Port,
