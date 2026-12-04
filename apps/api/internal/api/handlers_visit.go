@@ -16,7 +16,7 @@ import (
 const visitSelect = `
 	SELECT v.id::text, v.client_id::text, c.first_name || ' ' || c.last_name,
 	       c.street, c.zip, c.city, c.phone,
-	       v.employee_id::text, e.first_name || ' ' || e.last_name,
+	       v.employee_id::text, e.first_name || ' ' || e.last_name, e.first_name,
 	       v.service_type_id::text, s.name,
 	       v.planned_start, v.planned_end, v.actual_start, v.actual_end, v.status,
 	       v.price_cents, v.notes, v.signature_data, v.photo_urls::text, v.voice_note_url,
@@ -49,12 +49,16 @@ type checkOutRequest struct {
 
 func (s *Server) listVisits(w http.ResponseWriter, r *http.Request) {
 	c := claimsFrom(r.Context())
-	if c.Role == "client" {
-		fail(w, http.StatusForbidden, "not allowed for this role")
-		return
-	}
 	where := []string{"v.tenant_id=$1"}
 	args := []any{c.TenantID}
+	if c.Role == "client" {
+		if c.ClientID == "" {
+			fail(w, http.StatusForbidden, "user is not linked to a client")
+			return
+		}
+		args = append(args, c.ClientID)
+		where = append(where, "v.client_id=$"+itoa(len(args)), "v.published_at IS NOT NULL")
+	}
 	if c.Role == "field" {
 		if c.EmployeeID == "" {
 			fail(w, http.StatusForbidden, "user is not linked to an employee")
@@ -98,7 +102,7 @@ func (s *Server) listVisits(w http.ResponseWriter, r *http.Request) {
 		args = append(args, v)
 		where = append(where, "v.employee_id=$"+itoa(len(args)))
 	}
-	if v := strings.TrimSpace(r.URL.Query().Get("clientId")); v != "" {
+	if v := strings.TrimSpace(r.URL.Query().Get("clientId")); v != "" && c.Role != "client" {
 		args = append(args, v)
 		where = append(where, "v.client_id=$"+itoa(len(args)))
 	}
@@ -117,14 +121,14 @@ func (s *Server) listVisits(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer rows.Close()
-	items := make([]Visit, 0, 64)
+	items := make([]any, 0, 64)
 	for rows.Next() {
 		item, err := scanVisit(rows)
 		if err != nil {
 			fail(w, http.StatusInternalServerError, "could not read visit")
 			return
 		}
-		items = append(items, item)
+		items = append(items, visitFor(c.Role, item))
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": items, "total": len(items)})
 }
@@ -147,11 +151,11 @@ func (s *Server) getVisit(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusForbidden, "visit is not yours")
 		return
 	}
-	if c.Role == "field" && item.PublishState == "draft" {
+	if (c.Role == "field" || c.Role == "client") && item.PublishState == "draft" {
 		fail(w, http.StatusNotFound, "visit not found")
 		return
 	}
-	writeJSON(w, http.StatusOK, item)
+	writeJSON(w, http.StatusOK, visitFor(c.Role, item))
 }
 
 func (s *Server) checkIn(w http.ResponseWriter, r *http.Request) {
@@ -348,7 +352,7 @@ func scanVisit(row interface{ Scan(...any) error }) (Visit, error) {
 	var item Visit
 	var photos string
 	err := row.Scan(&item.ID, &item.ClientID, &item.ClientName, &item.ClientStreet, &item.ClientZip,
-		&item.ClientCity, &item.ClientPhone, &item.EmployeeID, &item.EmployeeName,
+		&item.ClientCity, &item.ClientPhone, &item.EmployeeID, &item.EmployeeName, &item.employeeFirstName,
 		&item.ServiceTypeID, &item.ServiceName, &item.PlannedStart, &item.PlannedEnd,
 		&item.ActualStart, &item.ActualEnd, &item.Status, &item.PriceCents, &item.Notes,
 		&item.SignatureData, &photos, &item.VoiceNoteURL, &item.InvoiceID,
@@ -362,6 +366,32 @@ func scanVisit(row interface{ Scan(...any) error }) (Visit, error) {
 		item.PhotoURLs = []string{}
 	}
 	return item, nil
+}
+
+// clientVisit is what a client may see of a visit: when, what and the
+// carer's first name. Documentation and GPS checks stay with the care service.
+type clientVisit struct {
+	ID           string    `json:"id"`
+	ClientID     string    `json:"clientId"`
+	ClientName   string    `json:"clientName"`
+	ServiceName  string    `json:"serviceName"`
+	EmployeeName string    `json:"employeeName"`
+	PlannedStart time.Time `json:"plannedStart"`
+	PlannedEnd   time.Time `json:"plannedEnd"`
+	Status       string    `json:"status"`
+	PublishState string    `json:"publishState"`
+}
+
+// visitFor returns the view of v that role may see.
+func visitFor(role string, v Visit) any {
+	if role != "client" {
+		return v
+	}
+	return clientVisit{
+		ID: v.ID, ClientID: v.ClientID, ClientName: v.ClientName, ServiceName: v.ServiceName,
+		EmployeeName: v.employeeFirstName, PlannedStart: v.PlannedStart, PlannedEnd: v.PlannedEnd,
+		Status: v.Status, PublishState: v.PublishState,
+	}
 }
 
 func visitScopeOK(role, claimEmployee, claimClient, visitEmployee, visitClient string) bool {

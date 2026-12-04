@@ -1,6 +1,9 @@
 package api
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
 
 func TestRBACForbiddenWrites(t *testing.T) {
 	e := newEnv(t)
@@ -25,7 +28,6 @@ func TestRBACForbiddenWrites(t *testing.T) {
 		{"client", "POST", "/api/v1/invoices/generate", generate},
 		{"client", "POST", "/api/v1/assignments", assignment},
 		{"client", "GET", "/api/v1/employees", nil},
-		{"client", "GET", "/api/v1/visits", nil},
 		{"client", "GET", "/api/v1/absences", nil},
 		{"client", "POST", "/api/v1/absences", map[string]string{"type": "sick", "startDate": "2030-06-11", "endDate": "2030-06-11"}},
 		// Series and the week plan show every employee's and client's schedule.
@@ -107,6 +109,34 @@ func TestRBACClientRole(t *testing.T) {
 	e.expect(t, 403, "GET", "/api/v1/clients/"+otherClient, token, nil)
 	e.expect(t, 403, "PUT", "/api/v1/clients/"+fx.ClientID, token, clientBody())
 	e.expect(t, 403, "GET", "/api/v1/employees/"+fx.EmployeeID, token, nil)
+}
+
+// A client sees the published visits of its own care and only the first name
+// of the carer; drafts, other clients and the carer's notes stay hidden.
+func TestRBACClientVisits(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	otherClient := e.addClient(t, fx)
+	start := time.Date(2030, 6, 10, 9, 0, 0, 0, time.UTC)
+	published := e.addVisit(t, fx, fx.ClientID, "completed", start, 60)
+	e.addVisit(t, fx, fx.ClientID, "planned", start.AddDate(0, 0, 1), 60)
+	foreign := e.addVisit(t, fx, otherClient, "completed", start, 60)
+	e.exec(t, `UPDATE visits SET published_at=now(), notes='intern' WHERE id IN ($1,$2)`, published, foreign)
+	token := fx.Tokens["client"]
+
+	items := e.expect(t, 200, "GET", "/api/v1/visits?clientId="+otherClient, token, nil)["items"].([]any)
+	if len(items) != 1 {
+		t.Fatalf("client sees visits %v, want only its one published visit", items)
+	}
+	visit := items[0].(map[string]any)
+	if _, leaked := visit["notes"]; leaked || visit["id"] != published || visit["employeeName"] != "Erika" {
+		t.Fatalf("client visit %v, want own visit with the carer's first name and no notes", visit)
+	}
+	one := e.expect(t, 200, "GET", "/api/v1/visits/"+published, token, nil)
+	if _, leaked := one["notes"]; leaked || one["employeeName"] != "Erika" {
+		t.Fatalf("client visit detail %v, want the carer's first name and no notes", one)
+	}
+	e.expect(t, 403, "GET", "/api/v1/visits/"+foreign, token, nil)
 }
 
 // Invoices carry client names, amounts and care data; only billing roles and
