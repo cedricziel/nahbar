@@ -317,10 +317,12 @@ class AppState extends ChangeNotifier {
     );
   }
 
-  /// Issued invoices, narrowed to the dashboard's team and location when connected.
-  Future<List<Invoice>> openInvoiceList(DashboardQuery query) async => connected
-      ? _api.openInvoices(query)
-      : invoices.where((i) => i.status == 'issued').toList();
+  /// Issued invoices, narrowed to the dashboard's team and location when
+  /// connected. Only billing roles may read invoices; others get none.
+  Future<List<Invoice>> openInvoiceList(DashboardQuery query) async {
+    if (!connected) return invoices.where((i) => i.status == 'issued').toList();
+    return canManageOffice ? _api.openInvoices(query) : const [];
+  }
 
   /// Visits and absences of one employee in [month].
   Future<UtilizationDetail> utilizationDetail(

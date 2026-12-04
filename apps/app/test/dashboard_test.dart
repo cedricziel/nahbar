@@ -31,7 +31,9 @@ Map<String, dynamic> _summary(String? team) => {
   'calculatedAt': '2027-02-20T10:00:00Z',
 };
 
-Future<({AppState state, List<RequestOptions> requests})> _connect() async {
+Future<({AppState state, List<RequestOptions> requests})> _connect({
+  String role = 'office',
+}) async {
   final requests = <RequestOptions>[];
   final dio = Dio();
   dio.interceptors.add(
@@ -45,7 +47,7 @@ Future<({AppState state, List<RequestOptions> requests})> _connect() async {
             'id': 'user',
             'name': 'Sabine Weber',
             'email': 'demo@matthias.de',
-            'role': 'office',
+            'role': role,
             'tenantId': 'tenant',
             'tenantName': 'Testbetrieb',
             'team': '',
@@ -113,6 +115,19 @@ Future<GoRouter> _pump(
 
 void main() {
   setUpAll(() => initializeDateFormatting('de_DE'));
+
+  testWidgets('team leads see no billing figures and request no invoices', (
+    tester,
+  ) async {
+    final env = (await tester.runAsync(() => _connect(role: 'teamlead')))!;
+    await _pump(tester, env.state, 1280);
+
+    expect(find.byKey(const Key('tile-invoices')), findsNothing);
+    expect(find.text('Offene Rechnungen'), findsNothing);
+    expect(env.requests.any((r) => r.path == '/invoices'), isFalse);
+    expect(find.text('Aktive Kunden'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   for (final width in [320.0, 1280.0]) {
     group('at ${width.toInt()} px', () {

@@ -235,17 +235,18 @@ class _DashboardPageState extends State<DashboardPage> {
                   footnote: 'Zielkorridor 70–100 %',
                 ),
               ),
-              _tile(
-                'invoices',
-                _invoiceRoute,
-                KpiCard(
-                  label: 'Offene Rechnungen',
-                  value: euro(summary.openInvoiceCents),
-                  icon: Icons.receipt_long_outlined,
-                  color: NahbarColors.amber,
-                  footnote: '${summary.openInvoices} Rechnungen offen',
+              if (_state.canManageOffice)
+                _tile(
+                  'invoices',
+                  _invoiceRoute,
+                  KpiCard(
+                    label: 'Offene Rechnungen',
+                    value: euro(summary.openInvoiceCents),
+                    icon: Icons.receipt_long_outlined,
+                    color: NahbarColors.amber,
+                    footnote: '${summary.openInvoices} Rechnungen offen',
+                  ),
                 ),
-              ),
               _tile(
                 'absences',
                 '/vacation',
@@ -338,20 +339,24 @@ class _DashboardPageState extends State<DashboardPage> {
                   ],
                 ),
               );
-              final invoices = SectionCard(
-                title: 'Offene Rechnungen',
-                subtitle:
-                    '${summary.openInvoices} Belege · ${euro(summary.openInvoiceCents)}',
-                action: TextButton(
-                  onPressed: () => context.go(_invoiceRoute),
-                  child: const Text('Alle'),
-                ),
-                child: Column(
-                  children: [
-                    for (final inv in _openInvoices.take(4)) _InvoiceRow(inv),
-                  ],
-                ),
-              );
+              final invoices = !_state.canManageOffice
+                  ? null
+                  : SectionCard(
+                      title: 'Offene Rechnungen',
+                      subtitle:
+                          '${summary.openInvoices} Belege · ${euro(summary.openInvoiceCents)}',
+                      action: TextButton(
+                        onPressed: () => context.go(_invoiceRoute),
+                        child: const Text('Alle'),
+                      ),
+                      child: Column(
+                        children: [
+                          for (final inv in _openInvoices.take(4))
+                            _InvoiceRow(inv),
+                        ],
+                      ),
+                    );
+              if (invoices == null) return todayCard;
               if (!wide) {
                 return Column(
                   children: [todayCard, const SizedBox(height: 16), invoices],
