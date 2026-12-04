@@ -9,14 +9,16 @@ import 'billing_details.dart';
 import 'catalog_dialogs.dart';
 import 'dunning_fees.dart';
 import 'mileage_rate.dart';
+import 'users.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final manageUsers = appState.connected && appState.canManageOffice;
     return DefaultTabController(
-      length: 7,
+      length: manageUsers ? 8 : 7,
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
@@ -52,7 +54,7 @@ class SettingsPage extends StatelessWidget {
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(color: NahbarColors.border),
               ),
-              child: const TabBar(
+              child: TabBar(
                 isScrollable: true,
                 tabAlignment: TabAlignment.start,
                 labelColor: NahbarColors.teal,
@@ -60,13 +62,14 @@ class SettingsPage extends StatelessWidget {
                 indicatorColor: NahbarColors.teal,
                 dividerColor: NahbarColors.border,
                 tabs: [
-                  Tab(text: 'Leistungen & Preise'),
-                  Tab(text: 'Kostenträger'),
-                  Tab(text: 'Mandant'),
-                  Tab(text: 'Rechnungsdaten'),
-                  Tab(text: 'Fahrtkosten'),
-                  Tab(text: 'Mahnwesen'),
-                  Tab(text: 'Rollen & Rechte'),
+                  if (manageUsers) const Tab(text: 'Benutzer & Zugänge'),
+                  const Tab(text: 'Leistungen & Preise'),
+                  const Tab(text: 'Kostenträger'),
+                  const Tab(text: 'Mandant'),
+                  const Tab(text: 'Rechnungsdaten'),
+                  const Tab(text: 'Fahrtkosten'),
+                  const Tab(text: 'Mahnwesen'),
+                  const Tab(text: 'Rollen & Rechte'),
                 ],
               ),
             ),
@@ -75,6 +78,8 @@ class SettingsPage extends StatelessWidget {
               height: 560,
               child: TabBarView(
                 children: [
+                  if (manageUsers)
+                    const SingleChildScrollView(child: UsersCard()),
                   _ServicesTab(),
                   _PayersTab(),
                   _TenantTab(),

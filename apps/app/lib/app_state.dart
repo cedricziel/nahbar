@@ -285,6 +285,25 @@ class AppState extends ChangeNotifier {
   }) => _api.createApiKey(name, allowedCidrs: allowedCidrs);
   Future<void> deleteApiKey(String id) => _api.deleteApiKey(id);
 
+  Future<List<UserAccount>> getUsers() => _api.users();
+  Future<({UserAccount user, PasswordLink link})> createUser({
+    required String email,
+    required String role,
+    String? employeeId,
+    String? clientId,
+  }) => _api.createUser(
+    email: email,
+    role: role,
+    employeeId: employeeId,
+    clientId: clientId,
+  );
+  Future<UserAccount> setUserBlocked(String id, {required bool blocked}) =>
+      _api.setUserBlocked(id, blocked: blocked);
+  Future<UserAccount> changeUserRole(String id, String role) =>
+      _api.changeUserRole(id, role);
+  Future<PasswordLink> resetUserPassword(String id) =>
+      _api.resetUserPassword(id);
+
   final List<Client> clients = demoClients();
   final List<Employee> employees = demoEmployees();
   final List<ServiceType> serviceTypes = demoServiceTypes();

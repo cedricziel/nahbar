@@ -155,6 +155,58 @@ class ApiKey {
   final List<String> allowedCidrs;
 }
 
+/// A login of the tenant as office or pdl users manage it.
+class UserAccount {
+  UserAccount.fromJson(Json data)
+    : id = data['id'] as String,
+      email = data['email'] as String,
+      name = data['name'] as String,
+      role = data['role'] as String,
+      employeeId = data['employeeId'] as String?,
+      clientId = data['clientId'] as String?,
+      active = data['active'] as bool,
+      hasPassword = data['hasPassword'] as bool,
+      linkExpiresAt = switch (data['linkExpiresAt']) {
+        final String at => DateTime.parse(at).toLocal(),
+        _ => null,
+      },
+      manageable = data['manageable'] as bool? ?? false;
+
+  final String id;
+  final String email;
+  final String name;
+  final String role;
+  final String? employeeId;
+  final String? clientId;
+  final bool active;
+  final bool hasPassword;
+
+  /// Expiry of the open invitation or reset link, if there is one.
+  final DateTime? linkExpiresAt;
+
+  /// Whether the signed-in user may change this login.
+  final bool manageable;
+}
+
+/// A one-time link to set a password. The API returns its token only once.
+class PasswordLink {
+  PasswordLink.fromJson(Json data)
+    : token = data['token'] as String,
+      purpose = data['purpose'] as String,
+      expiresAt = DateTime.parse(data['expiresAt'] as String).toLocal();
+
+  final String token;
+
+  /// `invite` for a new login, `reset` for a forgotten password.
+  final String purpose;
+  final DateTime expiresAt;
+
+  /// The page of this app where the owner sets the password.
+  Uri url(Uri appBase) => appBase.resolveUri(
+    Uri(path: '/passwort-festlegen', queryParameters: {'token': token}),
+  );
+}
+
 /// What the assistant can do for the signed-in user: whether a language model
 /// answers ([llm]) or the built-in keyword router, and the role's tool names.
 class AssistantCapabilities {
@@ -776,4 +828,44 @@ class ApiClient {
       throw error.error is ApiError ? error.error! : ApiError.fromDio(error);
     }
   }
+
+  Future<List<UserAccount>> users() => _list('/users', UserAccount.fromJson);
+
+  Future<({UserAccount user, PasswordLink link})> createUser({
+    required String email,
+    required String role,
+    String? employeeId,
+    String? clientId,
+  }) async {
+    final data = await _request(
+      '/users',
+      data: {
+        'email': email,
+        'role': role,
+        'employeeId': ?employeeId,
+        'clientId': ?clientId,
+      },
+    );
+    return (
+      user: UserAccount.fromJson(data['user'] as Json),
+      link: PasswordLink.fromJson(data['link'] as Json),
+    );
+  }
+
+  Future<UserAccount> setUserBlocked(
+    String id, {
+    required bool blocked,
+  }) async => UserAccount.fromJson(
+    await _request('/users/$id/${blocked ? 'block' : 'unblock'}', data: {}),
+  );
+
+  Future<UserAccount> changeUserRole(String id, String role) async =>
+      UserAccount.fromJson(
+        await _request('/users/$id/role', method: 'PUT', data: {'role': role}),
+      );
+
+  Future<PasswordLink> resetUserPassword(String id) async =>
+      PasswordLink.fromJson(
+        await _request('/users/$id/password-reset', data: {}),
+      );
 }
