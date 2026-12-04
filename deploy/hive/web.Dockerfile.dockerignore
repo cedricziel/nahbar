@@ -1,0 +1,3 @@
+*
+!deploy/hive/nginx.conf
+!apps/app/build/web
