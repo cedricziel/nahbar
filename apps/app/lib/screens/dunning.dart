@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../api_client.dart';
 import '../app_state.dart';
+import '../csv_export.dart';
+import '../download.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -35,6 +37,10 @@ class DunningPage extends StatelessWidget {
             subtitle:
                 '${overdue.length} überfällige Rechnungen · Zahlungserinnerung und Mahnstufen',
             actions: [
+              ExportButton(
+                label: 'Mahnliste',
+                file: overdue.isEmpty ? null : () => _dunningCsv(overdue),
+              ),
               FilledButton.icon(
                 onPressed:
                     appState.canManageOffice && !appState.dunningRunActive
@@ -254,6 +260,34 @@ class DunningPage extends StatelessWidget {
     );
   }
 }
+
+Download _dunningCsv(List<DunningItem> items) => csvDownload('mahnliste', [
+  CsvTable(
+    [
+      'Rechnung',
+      'Kunde',
+      'Kostenträger',
+      'Fällig',
+      'Tage überfällig',
+      'Betrag (€)',
+      'Mahngebühren (€)',
+      'Mahnstufe',
+    ],
+    [
+      for (final i in items)
+        [
+          i.number,
+          i.clientName,
+          i.payerName,
+          i.dueDate,
+          i.daysOverdue,
+          CsvNumber.cents(i.totalCents),
+          CsvNumber.cents(i.feesCents),
+          dunningLevelLabel(i.level),
+        ],
+    ],
+  ),
+]);
 
 Color _levelColor(int level) => level >= 3
     ? NahbarColors.violet
