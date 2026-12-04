@@ -87,58 +87,8 @@ class AppState extends ChangeNotifier {
       _api.token = await _api.login(email.trim(), password);
       final user = await _api.me();
 
-      final updates = <void Function()>[];
-      Future<void> load<T>(
-        List<T> target,
-        Future<List<T>> Function()? fetch,
-      ) async {
-        final items = fetch == null ? <T>[] : await fetch();
-        updates.add(() => _replaceAll(target, items));
-      }
-
-      final field = user.role == 'field';
-      final client = user.role == 'client';
       final monday = currentMonday();
-      final dunningAccess = const {'office', 'pdl'}.contains(user.role);
-      final invoiceAccess = client || dunningAccess;
-      await Future.wait([
-        if (dunningAccess)
-          _api.dunning().then(
-            (overview) => updates.add(() {
-              _replaceAll(dunning, overview.items);
-              dunningFees = overview.fees;
-            }),
-          ),
-        if (!client)
-          _api.mileageRates().then(
-            (rates) => updates.add(() {
-              _replaceAll(mileageRates, rates.items);
-              mileageRateCents = rates.current;
-            }),
-          ),
-        if (dunningAccess)
-          _api.billingDetails().then(
-            (details) => updates.add(() => billing = details),
-          ),
-        load(clients, field ? null : _api.clients),
-        load(employees, field || client ? null : _api.employees),
-        load(serviceTypes, _api.serviceTypes),
-        load(payers, field || client ? null : _api.payers),
-        load(absences, client ? null : _api.absences),
-        load(invoices, invoiceAccess ? _api.invoices : null),
-        load(
-          visits,
-          client
-              ? () => _api.visitsBetween(
-                  monday.subtract(const Duration(days: 182)),
-                  monday.add(const Duration(days: 91)),
-                )
-              : _api.visits,
-        ),
-        load(trips, client ? null : _api.trips),
-        load(statements, client ? null : _api.statements),
-        load(assignments, field || client ? null : () => _api.schedule(monday)),
-      ]);
+      final updates = await _fetchAll(user, monday);
       final stored = await _store.load(user.id);
       for (final update in updates) {
         update();
@@ -176,6 +126,78 @@ class AppState extends ChangeNotifier {
       loading = false;
       notifyListeners();
     }
+  }
+
+  /// Fetches everything [user]'s role may see and returns the changes that
+  /// apply it, so a failing request leaves the loaded data untouched.
+  Future<List<void Function()>> _fetchAll(ApiUser user, DateTime monday) async {
+    final updates = <void Function()>[];
+    Future<void> load<T>(
+      List<T> target,
+      Future<List<T>> Function()? fetch,
+    ) async {
+      final items = fetch == null ? <T>[] : await fetch();
+      updates.add(() => _replaceAll(target, items));
+    }
+
+    final field = user.role == 'field';
+    final client = user.role == 'client';
+    final dunningAccess = const {'office', 'pdl'}.contains(user.role);
+    final invoiceAccess = client || dunningAccess;
+    await Future.wait([
+      if (dunningAccess)
+        _api.dunning().then(
+          (overview) => updates.add(() {
+            _replaceAll(dunning, overview.items);
+            dunningFees = overview.fees;
+          }),
+        ),
+      if (!client)
+        _api.mileageRates().then(
+          (rates) => updates.add(() {
+            _replaceAll(mileageRates, rates.items);
+            mileageRateCents = rates.current;
+          }),
+        ),
+      if (dunningAccess)
+        _api.billingDetails().then(
+          (details) => updates.add(() => billing = details),
+        ),
+      load(clients, field ? null : _api.clients),
+      load(employees, field || client ? null : _api.employees),
+      load(serviceTypes, _api.serviceTypes),
+      load(payers, field || client ? null : _api.payers),
+      load(absences, client ? null : _api.absences),
+      load(invoices, invoiceAccess ? _api.invoices : null),
+      load(
+        visits,
+        client
+            ? () => _api.visitsBetween(
+                monday.subtract(const Duration(days: 182)),
+                monday.add(const Duration(days: 91)),
+              )
+            : _api.visits,
+      ),
+      load(trips, client ? null : _api.trips),
+      load(statements, client ? null : _api.statements),
+      load(assignments, field || client ? null : () => _api.schedule(monday)),
+    ]);
+    return updates;
+  }
+
+  /// Sends the queued changes, then reloads everything from the server.
+  /// Throws an [ApiError] when a reload request fails.
+  Future<void> refresh() async {
+    await syncNow();
+    final user = currentUser;
+    if (user == null || loading) return;
+    final updates = await _fetchAll(user, scheduleWeek ?? currentMonday());
+    if (!identical(currentUser, user)) return;
+    for (final update in updates) {
+      update();
+    }
+    _overlayQueue();
+    notifyListeners();
   }
 
   static const _demoName = 'Sabine Weber';
@@ -1753,9 +1775,6 @@ class AppState extends ChangeNotifier {
     tenant = name;
     notifyListeners();
   }
-
-  /// Public refresh hook for widgets that mutate a list in place.
-  void refresh() => notifyListeners();
 }
 
 /// The state the screens read. Tests replace it with one backed by a fake API.
