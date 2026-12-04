@@ -110,3 +110,37 @@ func TestRLSEnforcedByDatabase(t *testing.T) {
 		t.Fatalf("tenant A client changed: %s", got)
 	}
 }
+
+// TestAssignmentsRejectForeignReferences: foreign keys are checked without
+// row-level security, so the handler must make sure every referenced row
+// belongs to the caller's tenant.
+func TestAssignmentsRejectForeignReferences(t *testing.T) {
+	e := newEnv(t)
+	a, b := e.newTenant(t), e.newTenant(t)
+	office := a.Tokens["office"]
+	body := func(clientID, employeeID, serviceID string) map[string]any {
+		return map[string]any{
+			"clientId": clientID, "employeeId": employeeID, "serviceTypeId": serviceID,
+			"weekday": 1, "startTime": "09:00", "endTime": "10:00", "validFrom": "2030-01-07", "active": true,
+		}
+	}
+	for name, req := range map[string]map[string]any{
+		"foreign client":       body(b.ClientID, a.EmployeeID, a.ServiceID),
+		"foreign employee":     body(a.ClientID, b.EmployeeID, a.ServiceID),
+		"foreign service type": body(a.ClientID, a.EmployeeID, b.ServiceID),
+	} {
+		t.Run(name, func(t *testing.T) {
+			e.expect(t, 404, "POST", "/api/v1/assignments", office, req)
+		})
+	}
+	if n := e.scalar(t, `SELECT count(*)::text FROM assignments WHERE tenant_id=$1`, a.ID); n != "0" {
+		t.Fatalf("tenant A has %s assignments referencing tenant B", n)
+	}
+
+	foreign := e.scalar(t, `INSERT INTO assignments (tenant_id, client_id, employee_id, service_type_id, weekday, start_time, end_time, valid_from)
+		VALUES ($1,$2,$3,$4,2,'09:00','10:00','2030-01-07') RETURNING id::text`, b.ID, b.ClientID, b.EmployeeID, b.ServiceID)
+	e.expect(t, 404, "PUT", "/api/v1/assignments/"+foreign, office, body(a.ClientID, a.EmployeeID, a.ServiceID))
+	e.expect(t, 404, "DELETE", "/api/v1/assignments/"+foreign, office, nil)
+	own := e.expect(t, 201, "POST", "/api/v1/assignments", office, body(a.ClientID, a.EmployeeID, a.ServiceID))["id"].(string)
+	e.expect(t, 404, "PUT", "/api/v1/assignments/"+own, office, body(a.ClientID, a.EmployeeID, b.ServiceID))
+}

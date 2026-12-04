@@ -181,6 +181,30 @@ func (s *Server) allowTeam(w http.ResponseWriter, r *http.Request, teamSQL, id, 
 	return true
 }
 
+// assignmentInTenant answers 404 unless the series (when id is set) and the
+// client, employee and service type it references belong to the caller's
+// tenant. Foreign keys are checked without row-level security, so the database
+// alone would accept another tenant's IDs.
+func (s *Server) assignmentInTenant(w http.ResponseWriter, r *http.Request, req assignmentRequest, id string) bool {
+	ok := mustUUID(req.ClientID) && mustUUID(req.EmployeeID) && mustUUID(req.ServiceTypeID) && (id == "" || mustUUID(id))
+	if ok {
+		err := s.q(r).QueryRow(r.Context(), `
+			SELECT EXISTS(SELECT 1 FROM clients WHERE tenant_id=$1 AND id=$2::uuid)
+			   AND EXISTS(SELECT 1 FROM employees WHERE tenant_id=$1 AND id=$3::uuid)
+			   AND EXISTS(SELECT 1 FROM service_types WHERE tenant_id=$1 AND id=$4::uuid)
+			   AND ($5 = '' OR EXISTS(SELECT 1 FROM assignments WHERE tenant_id=$1 AND id::text=$5))`,
+			claimsFrom(r.Context()).TenantID, req.ClientID, req.EmployeeID, req.ServiceTypeID, id).Scan(&ok)
+		if err != nil {
+			fail(w, http.StatusInternalServerError, "could not check assignment")
+			return false
+		}
+	}
+	if !ok {
+		fail(w, http.StatusNotFound, "assignment, client, employee or service type not found")
+	}
+	return ok
+}
+
 func (s *Server) createAssignment(w http.ResponseWriter, r *http.Request) {
 	c := claimsFrom(r.Context())
 	var req assignmentRequest
@@ -188,7 +212,7 @@ func (s *Server) createAssignment(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "invalid payload")
 		return
 	}
-	if !s.allowTeam(w, r, employeeTeamSQL, req.EmployeeID, "employee") {
+	if !s.allowTeam(w, r, employeeTeamSQL, req.EmployeeID, "employee") || !s.assignmentInTenant(w, r, req, "") {
 		return
 	}
 	conflicts, warnings, err := s.validateAssignment(r, req, "")
@@ -227,7 +251,8 @@ func (s *Server) updateAssignment(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "invalid payload")
 		return
 	}
-	if !s.allowTeam(w, r, assignmentTeamSQL, id, "assignment") || !s.allowTeam(w, r, employeeTeamSQL, req.EmployeeID, "employee") {
+	if !s.allowTeam(w, r, assignmentTeamSQL, id, "assignment") || !s.allowTeam(w, r, employeeTeamSQL, req.EmployeeID, "employee") ||
+		!s.assignmentInTenant(w, r, req, id) {
 		return
 	}
 	conflicts, warnings, err := s.validateAssignment(r, req, id)
