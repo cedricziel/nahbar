@@ -78,7 +78,7 @@ func mdClientPayload(payerID string) map[string]any {
 		"firstName": "Erika", "lastName": mdUnique("Muster"), "birthDate": "1940-05-17", "careLevel": 3,
 		"street": "Bilker Allee 12", "zip": "40217", "city": "Düsseldorf", "phone": "0211 123456",
 		"payerId": payerID, "billingMode": "assignment", "assignmentSigned": true,
-		"budgetCents": 13100, "verhinderungBudgetCents": 161200, "status": "active",
+		"budgetCents": 13100, "verhinderungBudgetCents": 161200, "status": "active", "startDate": "2020-01-01",
 		"contacts": []map[string]any{{"name": "Hans Muster", "relation": "Sohn", "phone": "0171 1", "email": "hans@example.de", "authorized": true}},
 	}
 }
