@@ -255,6 +255,11 @@ Trip tripFromJson(Json row) => Trip(
   serverAmountCents: row.integer('amountCents'),
 );
 
+MileageRate mileageRateFromJson(Json row) => MileageRate(
+  validFrom: row.day('validFrom'),
+  rateCents: row.integer('rateCents'),
+);
+
 TripCorrection tripCorrectionFromJson(Json row) => TripCorrection(
   at: DateTime.parse(row.text('at')).toLocal(),
   userName: row.text('userName'),

@@ -458,6 +458,15 @@ class Trip {
   int get amountCents => serverAmountCents ?? (km * 30).round();
 }
 
+/// A Kilometerpauschale in cents per km, valid from [validFrom] on.
+class MileageRate {
+  const MileageRate({required this.validFrom, required this.rateCents});
+  final DateTime validFrom;
+  final int rateCents;
+}
+
+const defaultMileageRateCents = 30;
+
 class TripCorrection {
   const TripCorrection({
     required this.at,

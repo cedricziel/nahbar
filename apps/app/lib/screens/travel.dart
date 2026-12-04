@@ -20,6 +20,8 @@ class TravelPage extends StatefulWidget {
 class _TravelPageState extends State<TravelPage> {
   AppState get _state => widget.state ?? appState;
 
+  String get _rate => euro(_state.mileageRateCents, precise: true);
+
   late DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
 
   void _step(int months) =>
@@ -49,7 +51,7 @@ class _TravelPageState extends State<TravelPage> {
           PageHeader(
             title: 'Fahrtkosten',
             subtitle:
-                '${monthDe(_month)} · Kilometerpauschale 0,30 € · nur interne Erstattung',
+                '${monthDe(_month)} · Kilometerpauschale $_rate · nur interne Erstattung',
             actions: [
               IconButton.outlined(
                 tooltip: 'Vorheriger Monat',
@@ -104,7 +106,7 @@ class _TravelPageState extends State<TravelPage> {
                   value: euro(totalCents),
                   icon: Icons.euro_outlined,
                   color: NahbarColors.green,
-                  footnote: '0,30 € je Kilometer',
+                  footnote: '$_rate je Kilometer',
                 ),
               ),
               SizedBox(

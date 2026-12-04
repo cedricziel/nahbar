@@ -104,6 +104,7 @@ void main() {
             '/visits',
             '/trips',
             '/travel-statements',
+            '/mileage-rates',
           ]),
         );
         return {'items': []};
