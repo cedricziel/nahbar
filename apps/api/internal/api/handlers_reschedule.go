@@ -1,10 +1,12 @@
 package api
 
 import (
+	"errors"
 	"net/http"
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5"
 )
 
 type rescheduleRequest struct {
@@ -43,10 +45,14 @@ func (s *Server) rescheduleVisit(w http.ResponseWriter, r *http.Request) {
 		SELECT v.employee_id::text, v.status, e.team, e.qualifications::text,
 		       COALESCE(v.rescheduled_from, v.planned_start::date)
 		FROM visits v JOIN employees e ON e.id=v.employee_id
-		WHERE v.tenant_id=$1 AND v.id=$2`, c.TenantID, id).
+		WHERE v.tenant_id=$1 AND v.id=$2 FOR UPDATE OF v`, c.TenantID, id).
 		Scan(&currentID, &status, &team, &currentQuals, &occurrence)
-	if err != nil {
+	if errors.Is(err, pgx.ErrNoRows) {
 		fail(w, http.StatusNotFound, "visit not found")
+		return
+	}
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not load visit")
 		return
 	}
 	if !canManageTeam(c, team) {
@@ -64,12 +70,21 @@ func (s *Server) rescheduleVisit(w http.ResponseWriter, r *http.Request) {
 
 	target, targetQuals := currentID, currentQuals
 	if req.EmployeeID != "" && req.EmployeeID != currentID {
+		if !mustUUID(req.EmployeeID) {
+			fail(w, http.StatusNotFound, "employee not found")
+			return
+		}
 		var active bool
 		var targetTeam string
-		if !mustUUID(req.EmployeeID) || s.q(r).QueryRow(r.Context(),
+		err := s.q(r).QueryRow(r.Context(),
 			`SELECT active, team, qualifications::text FROM employees WHERE tenant_id=$1 AND id=$2`,
-			c.TenantID, req.EmployeeID).Scan(&active, &targetTeam, &targetQuals) != nil {
+			c.TenantID, req.EmployeeID).Scan(&active, &targetTeam, &targetQuals)
+		if errors.Is(err, pgx.ErrNoRows) {
 			fail(w, http.StatusNotFound, "employee not found")
+			return
+		}
+		if err != nil {
+			fail(w, http.StatusInternalServerError, "could not load employee")
 			return
 		}
 		if !canManageTeam(c, targetTeam) {
@@ -83,6 +98,12 @@ func (s *Server) rescheduleVisit(w http.ResponseWriter, r *http.Request) {
 		target = req.EmployeeID
 	}
 
+	// Serialise moves onto one employee so two of them cannot both pass the
+	// overlap check for the same time.
+	if _, err := s.q(r).Exec(r.Context(), `SELECT 1 FROM employees WHERE tenant_id=$1 AND id=$2 FOR UPDATE`, c.TenantID, target); err != nil {
+		fail(w, http.StatusInternalServerError, "could not lock employee")
+		return
+	}
 	conflicts, warnings, err := s.visitMoveConflicts(r, employeeWho, target, id, start, end, day, currentQuals, targetQuals)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not check conflicts")

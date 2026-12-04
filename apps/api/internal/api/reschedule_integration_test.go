@@ -183,3 +183,28 @@ func TestRescheduledVisitIsNotRegenerated(t *testing.T) {
 		t.Fatalf("slot after the series was saved again: %v", slot)
 	}
 }
+
+// Two moves onto the same slot of one employee must not both succeed.
+func TestRescheduleVisitSerialisesMovesOntoOneEmployee(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	office := fx.Tokens["office"]
+	monday, _, first := rescheduleFixture(t, e, fx, fx.EmployeeID)
+	other := e.addEmployee(t, fx.ID, "Team A")
+	_, _, second := rescheduleFixture(t, e, fx, other)
+	move := map[string]any{
+		"date": monday.AddDate(0, 0, 3).Format("2006-01-02"), "startTime": "14:00", "endTime": "15:00",
+		"employeeId": fx.EmployeeID,
+	}
+
+	codes := make(chan int, 2)
+	for _, id := range []string{first, second} {
+		go func() {
+			code, _ := e.call(t, "PUT", "/api/v1/visits/"+id+"/reschedule", office, move)
+			codes <- code
+		}()
+	}
+	if a, b := <-codes, <-codes; a+b != 200+409 {
+		t.Fatalf("statuses %d and %d, want one 200 and one 409", a, b)
+	}
+}
