@@ -264,7 +264,7 @@ Jede Chat-Anfrage hält eine Datenbank-Transaktion offen, solange das Modell ant
 
 ## 7. Rollen und Tools
 
-Quelle ist `allTools()` in `apps/api/internal/api/tools.go`. Die lesenden Tools für Zeiträume und Abrechnungen stehen in `tools_read.go`.
+Quelle ist `allTools()` in `apps/api/internal/api/tools.go`. Die lesenden Tools für Zeiträume, Abrechnungen, Abwesenheiten und Kunden stehen in `tools_read.go`.
 
 | Tool                       | Zweck                                                     | Rollen                               |
 | -------------------------- | --------------------------------------------------------- | ------------------------------------ |
@@ -275,6 +275,10 @@ Quelle ist `allTools()` in `apps/api/internal/api/tools.go`. Die lesenden Tools 
 | `list_today_visits`        | Heutige Einsätze, `field` nur eigene                      | `office`, `pdl`, `teamlead`, `field` |
 | `list_visits`              | Einsätze eines Zeitraums (höchstens 31 Tage)              | `office`, `pdl`, `teamlead`, `field` |
 | `list_travel_statements`   | Fahrtkostenabrechnungen mit ID, nach Monat, Status        | `office`, `pdl`, `teamlead`, `field` |
+| `list_absences`            | Abwesenheiten aller Status, nach Zeitraum, Person         | `office`, `pdl`, `teamlead`, `field` |
+| `absence_balance`          | Urlaubskonto: Anspruch, Übertrag, Resturlaub              | `office`, `pdl`, `teamlead`, `field` |
+| `list_my_invoices`         | Eigene Rechnungen ohne Entwürfe                           | `client`                             |
+| `list_my_visits`           | Eigene veröffentlichte Einsätze                           | `client`                             |
 | `list_pending_absences`    | Offene Urlaubs- und Abwesenheitsanträge                   | `office`, `pdl`, `teamlead`          |
 | `approve_absence`          | Urlaubsantrag genehmigen, schreibend, Name oder ID        | `office`, `pdl`, `teamlead`          |
 | `list_open_invoices`       | Offene Rechnungen mit Fälligkeit                          | `office`, `pdl`                      |
@@ -290,7 +294,7 @@ Quelle ist `allTools()` in `apps/api/internal/api/tools.go`. Die lesenden Tools 
 
 Im LLM-Modus laufen die acht schreibenden Tools nur nach Bestätigung. Über MCP und im Schlüsselwort-Router laufen sie direkt.
 
-`teamlead` arbeitet in allen Tools wie in der REST-API nur mit Mitarbeitenden des eigenen Teams: `list_pending_absences`, `list_trips`, `list_today_visits`, `list_visits`, `list_travel_statements` und die Mitarbeiter-, Antrags- und Stundenzahlen in `dashboard_summary` zeigen nur das eigene Team. `approve_absence`, `approve_travel_statement`, `plan_visit` und `substitute_visit` finden Mitarbeitende anderer Teams nicht und melden einen Fehler. `reschedule_visit` und `substitute_visit` verweigern Einsätze eines anderen Teams. Das gilt auch beim Bestätigen im LLM-Modus. Kunden, Budgets und Rechnungen sind wie in der REST-API mandantenweit sichtbar. `list_today_visits`, `list_visits` und `list_travel_statements` verweigern `field`-Benutzern ohne Mitarbeiterzuordnung die Antwort.
+`teamlead` arbeitet in allen Tools wie in der REST-API nur mit Mitarbeitenden des eigenen Teams: `list_pending_absences`, `list_trips`, `list_today_visits`, `list_visits`, `list_travel_statements`, `list_absences`, `absence_balance` und die Mitarbeiter-, Antrags- und Stundenzahlen in `dashboard_summary` zeigen nur das eigene Team. `approve_absence`, `approve_travel_statement`, `plan_visit` und `substitute_visit` finden Mitarbeitende anderer Teams nicht und melden einen Fehler. `reschedule_visit` und `substitute_visit` verweigern Einsätze eines anderen Teams. Das gilt auch beim Bestätigen im LLM-Modus. Kunden, Budgets und Rechnungen sind wie in der REST-API mandantenweit sichtbar. `list_today_visits`, `list_visits`, `list_travel_statements` und `absence_balance` verweigern `field`-Benutzern ohne Mitarbeiterzuordnung die Antwort, `list_my_invoices` und `list_my_visits` Kundenbenutzern ohne Kundenzuordnung.
 
 ### Name oder ID
 
@@ -329,7 +333,7 @@ Alle vier gelten als idempotent: Ein zweiter Aufruf mit denselben Argumenten än
 
 Die Einsatz-ID für `reschedule_visit` und `substitute_visit` liefern `list_today_visits` und `list_visits`. Mit `list_visits` findest du sie auch für Einsätze anderer Tage, ohne vorher in der App nachzusehen.
 
-Die lesenden Tools liefern die IDs für den nächsten Aufruf mit: `id` bei `list_clients`, `budget_warnings`, `list_open_invoices` und `list_draft_invoices` (bei den Rechnungen zusätzlich `clientId`), `id`, `clientId` und `employeeId` bei `list_today_visits` und `list_visits`, `employeeId` neben `id` bei `list_pending_absences` und `list_travel_statements`, `userId` und `employeeId` bei `whoami`. Die `id` aus `list_travel_statements` ist die `statementId` für `approve_travel_statement`.
+Die lesenden Tools liefern die IDs für den nächsten Aufruf mit: `id` bei `list_clients`, `budget_warnings`, `list_open_invoices` und `list_draft_invoices` (bei den Rechnungen zusätzlich `clientId`), `id`, `clientId` und `employeeId` bei `list_today_visits` und `list_visits`, `employeeId` neben `id` bei `list_pending_absences`, `list_absences` und `list_travel_statements`, `userId` und `employeeId` bei `whoami`. Die `id` aus `list_travel_statements` ist die `statementId` für `approve_travel_statement`.
 
 ### Zeiträume und Filter der lesenden Tools
 
@@ -338,17 +342,21 @@ Die lesenden Tools liefern die IDs für den nächsten Aufruf mit: `id` bei `list
 | `list_visits`            | `from`, `to` (JJJJ-MM-TT, Standard heute, höchstens 31 Tage), `employeeId`/`employeeName`, `clientId`/`clientName` |
 | `list_trips`             | `month` (JJJJ-MM, Standard laufender Monat)                                                                        |
 | `list_travel_statements` | `month` (JJJJ-MM), `status` (`draft`, `submitted`, `approved`, `rejected`, `all`)                                  |
+| `list_absences`          | `status` (`requested`, `approved`, `rejected`, `cancelled`, `all`), `from`, `to` (höchstens 366 Tage), Person      |
+| `absence_balance`        | Person, `year` (Standard laufendes Jahr)                                                                           |
+| `list_my_invoices`       | `status` (`issued`, `paid`, `cancelled`, `all`)                                                                    |
+| `list_my_visits`         | `from`, `to` (ohne Angabe die nächsten 30 Tage, höchstens 31 Tage)                                                 |
 
-Mit nur `from` listet `list_visits` einen einzelnen Tag, mit nur `to` bis zu diesem Tag. Ein ungültiges Datum, ein Ende vor dem Beginn, ein zu langer Zeitraum und ein unbekannter Status melden `isError: true`. `list_visits` endet nach 200 Einträgen und setzt dann `truncated: true`; ein engerer Zeitraum oder Filter liefert den Rest.
+Mit nur `from` listet `list_visits` einen einzelnen Tag, mit nur `to` bis zu diesem Tag. Bei `list_absences` zählt jede Abwesenheit, die den Zeitraum berührt. Ein ungültiges Datum, ein Ende vor dem Beginn, ein zu langer Zeitraum und ein unbekannter Status melden `isError: true`. Listen enden nach 200 Einträgen und setzen dann `truncated: true`; ein engerer Zeitraum oder Filter liefert den Rest.
 
-`field` sieht in diesen Tools immer nur die eigenen Daten. Eine fremde `employeeId` ändert daran nichts. `teamlead` findet Mitarbeitende anderer Teams nicht, auch nicht per ID.
+`field` sieht in diesen Tools immer nur die eigenen Daten. Eine fremde `employeeId` ändert daran nichts. `teamlead` findet Mitarbeitende anderer Teams nicht, auch nicht per ID. `list_my_invoices` blendet Entwürfe aus, und `list_my_visits` zeigt nur veröffentlichte Einsätze des eigenen Kunden, die Betreuungskraft nur mit Vornamen.
 
 Daraus folgt:
 
-- `office` und `pdl` sehen alle 19 Tools.
-- `teamlead` sieht 14, ohne `list_open_invoices`, `list_draft_invoices`, `issue_invoice`, `mark_invoice_paid` und `create_client`.
-- `field` sieht `whoami`, `list_today_visits`, `list_visits` und `list_travel_statements`.
-- `client` sieht nur `whoami`.
+- `office` und `pdl` sehen 21 Tools: alle außer `list_my_invoices` und `list_my_visits`.
+- `teamlead` sieht 16, ohne `list_open_invoices`, `list_draft_invoices`, `issue_invoice`, `mark_invoice_paid` und `create_client`.
+- `field` sieht `whoami`, `list_today_visits`, `list_visits`, `list_travel_statements`, `list_absences` und `absence_balance`.
+- `client` sieht `whoami`, `list_my_invoices` und `list_my_visits`.
 
 ## 8. Audit und Fehlerbehebung
 
