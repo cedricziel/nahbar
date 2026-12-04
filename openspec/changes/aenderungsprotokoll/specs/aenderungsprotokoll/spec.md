@@ -17,7 +17,7 @@ Das System MUST jede Anlage, Änderung und Löschung einer erfassten Fachentitä
 
 #### Scenario: Fehlgeschlagene Anfrage
 
-- **WHEN** eine Anfrage einen Einsatz ändert und danach mit einem Fehler abbricht
+- **WHEN** eine Anfrage einen Einsatz ändert und danach mit einem Status ab 400 antwortet
 - **THEN** gibt es weder die Änderung noch einen Änderungseintrag
 
 #### Scenario: Änderung über API-Schlüssel
@@ -41,7 +41,7 @@ Die Anwendung MUST Änderungseinträge weder ändern noch löschen können; nur 
 
 ### Requirement: Versionen je Entität
 
-Das System SHALL jeder Entität eine Versionsnummer geben, die mit der Anlage bei 1 beginnt und mit jedem Änderungseintrag um genau 1 steigt. Benutzer der Rollen `office` und `pdl` MUST die Versionen einer Entität auflisten, den Zustand einer Version abrufen und zwei Versionen feldweise vergleichen können. Eine gelöschte Entität MUST ihre Historie behalten. Für Datensätze, die vor Einführung der Erfassung entstanden, SHALL die Historie mit der ersten späteren Änderung beginnen und angeben, ab wann sie vorliegt.
+Das System SHALL jeder Entität eine Versionsnummer geben, die mit der Anlage bei 1 beginnt und mit jedem Änderungseintrag um genau 1 steigt. Eine Versionsnummer MUST auch dann nie erneut vergeben werden, wenn ältere Einträge nach Fristablauf gelöscht wurden. Benutzer der Rollen `office` und `pdl` MUST die Versionen einer Entität auflisten, den Zustand einer Version abrufen und zwei Versionen feldweise vergleichen können. Eine gelöschte Entität MUST ihre Historie behalten. Für Datensätze, die vor Einführung der Erfassung entstanden, SHALL die Historie mit der ersten späteren Änderung beginnen und angeben, ab wann sie vorliegt.
 
 #### Scenario: Versionen eines Einsatzes
 
@@ -52,6 +52,11 @@ Das System SHALL jeder Entität eine Versionsnummer geben, die mit der Anlage be
 
 - **WHEN** ein Benutzer der Rolle `pdl` Version 1 und 3 eines Auftrags vergleicht
 - **THEN** listet das System jedes Feld, das sich unterscheidet, mit Wert in Version 1 und Wert in Version 3
+
+#### Scenario: Historie nach Fristablauf gelöscht
+
+- **WHEN** die gesamte Historie eines Kostenträgers nach 10 Jahren gelöscht wurde und der Kostenträger danach geändert wird
+- **THEN** erhält die Änderung die nächste Version nach der zuletzt vergebenen, nicht Version 1
 
 #### Scenario: Gelöschter Datensatz
 
@@ -97,12 +102,17 @@ Die Historie MUST keine Passwort-, Schlüssel- oder Token-Hashes und keine Stand
 
 ### Requirement: Aufbewahrung der Historie
 
-Das System SHALL Änderungseinträge und fachliche Vorgänge 10 Jahre aufbewahren und danach löschen. Verallgemeinert der Aufbewahrungslauf die Bezeichnungen einer Fahrt, MUST er sie in allen Historieneinträgen dieser Fahrt ebenso verallgemeinern.
+Das System SHALL Änderungseinträge und fachliche Vorgänge 10 Jahre aufbewahren und danach löschen. Die Historie MUST keine Daten länger halten als der Datensatz selbst: Werden Daten eines Datensatzes gelöscht, archiviert oder anonymisiert, MUST dieselbe Transaktion diese Werte aus allen Historieneinträgen des Datensatzes entfernen. Verallgemeinert der Aufbewahrungslauf die Bezeichnungen einer Fahrt, MUST er sie in allen Historieneinträgen dieser Fahrt ebenso verallgemeinern.
 
 #### Scenario: Frist abgelaufen
 
 - **WHEN** der Aufbewahrungslauf läuft und ein Eintrag älter als 10 Jahre ist
 - **THEN** ist der Eintrag danach gelöscht, jüngere Einträge bleiben
+
+#### Scenario: Kundin anonymisiert
+
+- **WHEN** eine Kundin nach Ablauf ihrer Fristen anonymisiert wird
+- **THEN** enthält kein Historieneintrag dieser Kundin mehr ihren Namen, ihre Anschrift oder andere entfernte Werte, auch nicht der Eintrag der Anonymisierung selbst
 
 #### Scenario: Fahrtbezeichnung verallgemeinert
 
@@ -116,4 +126,4 @@ Jeder Änderungseintrag und jeder fachliche Vorgang MUST eine systemweit eindeut
 #### Scenario: Paralleler Commit
 
 - **WHEN** zwei Transaktionen gleichzeitig Einträge schreiben und die mit der kleineren Sequenznummer später festgeschrieben wird
-- **THEN** kann ein Leser, der die Transaktionskennung beachtet, beide Einträge lesen, ohne einen zu überspringen
+- **THEN** liest ein Leser, der als Cursor die älteste noch laufende Transaktion verwendet, beide Einträge genau einmal, ohne einen zu überspringen

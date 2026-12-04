@@ -3,14 +3,15 @@
 ## 1. Erfassung (Datenbank)
 
 - [ ] 1.1 Migration `020_entity_changes.sql`: Sequenz `change_seq`, Tabelle `entity_changes` mit RLS und nur `SELECT` für `matthias_app`, Spalten `seq`, `tx_id`, Kanal, Schlüssel, Anfrage-ID für `audit_log`; `go run ./cmd/migrate` besteht zweimal hintereinander
-- [ ] 1.2 Trigger-Funktion `record_entity_change()` mit Version, geänderten Feldern, ausgeschlossenen Spalten und Überspringen unveränderter Zeilen; Trigger auf allen erfassten Tabellen; Integrationstests für Anlage, Änderung, Löschung, Rollback und unveränderten Wert bestehen
+- [ ] 1.2 Trigger-Funktion `record_entity_change()` mit Versionszähler in `entity_versions`, geänderten Feldern, ausgeschlossenen Spalten und Überspringen unveränderter Zeilen; Trigger auf allen erfassten Tabellen; Integrationstests für Anlage, Änderung, Löschung, Rollback und unveränderten Wert bestehen
 - [ ] 1.3 Test, der jede Tabelle mit `tenant_id` gegen die Liste der erfassten und ausgenommenen Tabellen prüft; Test besteht und scheitert bei einer neuen Tabelle ohne Eintrag
 - [ ] 1.4 Test, dass `matthias_app` Einträge weder ändern noch löschen kann; Test besteht
 
 ## 2. Kontext und Vorgänge (API)
 
 - [ ] 2.1 `tenantTx` und Hintergrundjobs setzen `app.user_id`, `app.api_key_id`, `app.channel`, `app.request_id`; Integrationstest prüft Kanal `app`, `api`, `mcp`, `assistant` und `system`
-- [ ] 2.2 `Server.audit` schreibt den Kontext mit und bricht die Anfrage bei einem Schreibfehler ab; bestehende Tests bestehen
+- [ ] 2.2 `tenantTx` rollt bei Status ab 400 zurück; Handler, die trotz Fehler schreiben müssen, nutzen eine eigene Transaktion; Integrationstest für eine fehlgeschlagene Einsatzänderung besteht
+- [ ] 2.3 `Server.audit` schreibt den Kontext mit und bricht die Anfrage bei einem Schreibfehler ab; bestehende Tests bestehen
 
 ## 3. Lesen (API und MCP)
 
@@ -22,7 +23,9 @@
 ## 4. Aufbewahrung
 
 - [ ] 4.1 `SECURITY DEFINER`-Funktionen zum Löschen nach 10 Jahren und zum Verallgemeinern von Fahrtbezeichnungen in der Historie; Aufbewahrungslauf ruft sie auf; `retention_test.go` deckt beide Fälle ab
-- [ ] 4.2 Test, dass Check-in-Koordinaten und Hashes nie in `entity_changes` landen; Test besteht
+- [ ] 4.2 `SECURITY DEFINER`-Funktionen, um die Historie eines Datensatzes zu löschen oder Felder darin zu leeren; Integrationstest inkl. Eintrag der Anonymisierung selbst besteht
+- [ ] 4.3 Test, dass nach Löschung der gesamten Historie die nächste Version weiterzählt; Test besteht
+- [ ] 4.4 Test, dass Check-in-Koordinaten und Hashes nie in `entity_changes` landen; Test besteht
 
 ## 5. App
 

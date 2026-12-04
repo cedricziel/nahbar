@@ -28,7 +28,7 @@ Immer ausgeschlossene Spalten: Passwort-, Schlüssel- und Token-Hashes, `visits.
 
 ### Version je Entität
 
-`version` = höchste Version für (`tenant_id`, `entity`, `entity_id`) + 1, berechnet im Trigger. Parallele Änderungen derselben Zeile sind durch die Zeilensperre serialisiert; ein eindeutiger Index auf (`tenant_id`, `entity`, `entity_id`, `version`) fängt verbleibende Kollisionen ab und lässt die spätere Transaktion scheitern statt eine Version doppelt zu vergeben. Eine Löschung erhält die nächste Version mit leerem Zustand nachher.
+Der Zähler liegt getrennt von der Historie in `entity_versions` (`tenant_id`, `entity`, `entity_id`, `last_version`). Der Trigger erhöht ihn atomar per `INSERT … ON CONFLICT DO UPDATE … RETURNING` und verwendet den Rückgabewert. So vergibt das System eine Version nie zweimal, auch wenn der Aufbewahrungslauf die gesamte Historie einer Entität gelöscht hat; `entity_versions` enthält keine Personendaten und wird nicht gelöscht. Parallele Änderungen derselben Entität sind durch die Sperre der Zählerzeile serialisiert; ein eindeutiger Index auf (`tenant_id`, `entity`, `entity_id`, `version`) fängt verbleibende Kollisionen ab und lässt die spätere Transaktion scheitern statt eine Version doppelt zu vergeben. Eine Löschung erhält die nächste Version mit leerem Zustand nachher.
 
 ### Akteur und Kanal
 
@@ -36,9 +36,19 @@ Immer ausgeschlossene Spalten: Passwort-, Schlüssel- und Token-Hashes, `visits.
 
 ### Outbox für Webhooks
 
-Sequenznummern geben nicht die Commit-Reihenfolge wieder. Ein Leser darf nur Zeilen verarbeiten, deren `tx_id` kleiner ist als `pg_snapshot_xmin(pg_current_snapshot())`, und merkt sich die zuletzt verarbeitete Sequenz. Beide Tabellen erhalten Indizes auf `seq` und auf `tx_id`, weil der Leser Bereiche von Transaktionskennungen abfragt.
+Sequenznummern geben nicht die Commit-Reihenfolge wieder; ein Cursor auf `seq` überspringt Zeilen, deren Transaktion später festgeschrieben wird. Der Cursor ist deshalb eine Transaktionskennung, nicht die Sequenz:
+
+1. Der Leser liest `x = pg_snapshot_xmin(pg_current_snapshot())`. Jede Transaktion mit einer Kennung unter `x` ist beendet, und neue Transaktionen erhalten Kennungen ab `x`.
+2. Er verarbeitet alle Zeilen mit `tx_id >= cursor AND tx_id < x`, geordnet nach `seq`.
+3. Er speichert `x` als neuen Cursor in derselben Transaktion, in der er das Ergebnis festhält (z. B. die Zustellungen in die Webhook-Warteschlange).
+
+Eine lang laufende Transaktion verzögert so die Verarbeitung, aber keine Zeile geht verloren und keine wird doppelt gelesen. `tx_id` ist die Kennung der obersten Transaktion; Savepoints ändern daran nichts. Beide Tabellen erhalten Indizes auf `seq` und auf `tx_id`, weil der Leser Bereiche von Transaktionskennungen abfragt.
 
 Die Aktionsnamen in `audit_log` (`issue`, `pay`, `publish`, `checkin`, `approve` …) werden über Webhooks Teil eines öffentlichen Vertrags. Sie werden nicht umbenannt; eine neue Bedeutung erhält einen neuen Namen. Abonnements und Zustellung gehören zur Webhook-Änderung.
+
+### Fehlgeschlagene Anfragen
+
+`tenantTx` schreibt bisher die Transaktion auch dann fest, wenn der Handler einen Fehler antwortet. Künftig rollt `tenantTx` zurück, wenn der Status 400 oder höher ist; ein Handler, der trotz Fehlerantwort etwas festhalten muss, tut das ausdrücklich in einer eigenen Transaktion. Damit enthält die Historie nur Änderungen, die der Benutzer als erfolgreich gesehen hat. Bestehende Handler werden auf dieses Verhalten geprüft.
 
 ### Schnittstelle
 
@@ -56,14 +66,14 @@ Die Aktionsnamen in `audit_log` (`issue`, `pay`, `publish`, `checkin`, `approve`
 ## Datenschutz und Aufbewahrung
 
 - Die Historie enthält Personen- und Gesundheitsdaten. Sie ist nur für `office` und `pdl` lesbar und unterliegt der Zeilensicherheit des Mandanten.
-- Aufbewahrung 10 Jahre ab Eintrag, wie Rechnungen (§ 147 AO). Der Aufbewahrungslauf löscht ältere Einträge aus `entity_changes` und `audit_log` über eine `SECURITY DEFINER`-Funktion, weil die Anwendungsrolle dort nicht löschen darf.
+- Aufbewahrung 10 Jahre ab Eintrag, wie Rechnungen (§ 147 AO), aber nie länger als die Daten des Datensatzes selbst. Löscht, archiviert oder anonymisiert das System einen Datensatz oder Teile davon (Änderung `datenschutz-betroffenenrechte`), entfernt dieselbe Transaktion dieselben Werte aus allen Historieneinträgen dieses Datensatzes, auch aus dem Eintrag, den die Anonymisierung selbst erzeugt. Diese Änderung stellt dafür `SECURITY DEFINER`-Funktionen bereit: Historie eines Datensatzes löschen und bestimmte Felder in seiner Historie leeren. Der Aufbewahrungslauf löscht ältere Einträge aus `entity_changes` und `audit_log` über eine `SECURITY DEFINER`-Funktion, weil die Anwendungsrolle dort nicht löschen darf.
 - Standortkoordinaten werden nie in die Historie übernommen, damit die bestehende Löschfrist für Geodaten nicht unterlaufen wird.
 - Wenn der Aufbewahrungslauf Fahrtbezeichnungen verallgemeinert, verallgemeinert dieselbe Transaktion die Bezeichnungen in allen Historieneinträgen dieser Fahrt, auch im gerade entstandenen.
-- Die Löschung eines Datensatzes entfernt seine Historie nicht; sie bleibt als Nachweis bis zum Ende der Frist. Eine Löschung nach Art. 17 DSGVO vor Fristende ist nicht Teil dieser Änderung.
+- Eine gewöhnliche Löschung (etwa eines Auftrags) entfernt die Historie nicht; sie bleibt als Nachweis bis zum Ende der Frist. Eine Löschung nach Art. 17 DSGVO entfernt sie nach der Regel oben.
 
 ## Deployment
 
-Migration `020_entity_changes.sql` läuft beim nächsten Start des Migrationsdienstes im Hive-Compose-Stack. Sie legt Tabelle, Sequenz, Funktionen und Trigger an und ergänzt `audit_log` um Spalten mit Standardwerten; bestehende Zeilen erhalten Sequenznummern in Zeitreihenfolge. Bestehende Datensätze erhalten keine nachträgliche Version 1; ihre Historie beginnt mit der ersten Änderung nach dem Deploy, und die Oberfläche zeigt „Verlauf beginnt am …“. Jede schreibende Anfrage schreibt zusätzliche Zeilen; bei der aktuellen Größe ist kein zusätzlicher Speicher im Stack einzuplanen.
+Migration `020_entity_changes.sql` läuft vor den Migrationen der Webhook- und Datenschutz-Änderungen (beide bisher `021`) und beim nächsten Start des Migrationsdienstes im Hive-Compose-Stack. Sie legt Tabelle, Sequenz, Funktionen und Trigger an und ergänzt `audit_log` um Spalten mit Standardwerten; bestehende Zeilen erhalten Sequenznummern in Zeitreihenfolge. Bestehende Datensätze erhalten keine nachträgliche Version 1; ihre Historie beginnt mit der ersten Änderung nach dem Deploy, und die Oberfläche zeigt „Verlauf beginnt am …“. Jede schreibende Anfrage schreibt zusätzliche Zeilen; bei der aktuellen Größe ist kein zusätzlicher Speicher im Stack einzuplanen.
 
 ## Risiken
 
