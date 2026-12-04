@@ -22,6 +22,12 @@ type Config struct {
 	// ClientIPHeader names a header set by the trusted reverse proxy that carries
 	// the client address, e.g. X-Real-IP. Empty means the TCP peer address is used.
 	ClientIPHeader string
+
+	// The assistant answers through an OpenAI-compatible Chat Completions
+	// endpoint when both the base URL and the model are set.
+	AssistantLLMBaseURL string
+	AssistantLLMAPIKey  string
+	AssistantLLMModel   string
 }
 
 func Load() Config {
@@ -39,6 +45,10 @@ func Load() Config {
 
 		APIKeyRateLimitPerMinute: envInt("API_KEY_RATE_LIMIT_PER_MINUTE", 60),
 		ClientIPHeader:           env("CLIENT_IP_HEADER", ""),
+
+		AssistantLLMBaseURL: env("ASSISTANT_LLM_BASE_URL", ""),
+		AssistantLLMAPIKey:  env("ASSISTANT_LLM_API_KEY", ""),
+		AssistantLLMModel:   env("ASSISTANT_LLM_MODEL", ""),
 	}
 }
 

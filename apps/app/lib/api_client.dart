@@ -254,6 +254,9 @@ class ApiClient {
     data: {'message': message, 'history': history},
   );
 
+  Future<Json> confirmAssistantAction(String id) =>
+      _request('/assistant/confirm', data: {'id': id});
+
   Future<List<ApiKey>> apiKeys() => _list('/api-keys', ApiKey.fromJson);
 
   Future<String> createApiKey(

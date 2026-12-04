@@ -161,20 +161,32 @@ class AppState extends ChangeNotifier {
     final session = currentUser;
     final response = await _api.chat(message, history);
     if (identical(currentUser, session)) {
-      for (final call in jsonRows(response['toolCalls'])) {
-        final result = call['result'];
-        if (call['name'] == 'approve_absence' &&
-            result is Map &&
-            result['approved'] == true) {
-          final absence = absences
-              .where((item) => item.id == result['id'])
-              .firstOrNull;
-          absence?.status = 'approved';
-          notifyListeners();
-        }
-      }
+      jsonRows(response['toolCalls']).forEach(_applyToolCall);
     }
     return response;
+  }
+
+  /// Runs an action the assistant only proposed, after the user confirmed it.
+  Future<Json> assistantConfirm(String actionId) async {
+    final session = currentUser;
+    final response = await _api.confirmAssistantAction(actionId);
+    if (identical(currentUser, session) && response['toolCall'] is Map) {
+      _applyToolCall(Json.from(response['toolCall'] as Map));
+    }
+    return response;
+  }
+
+  void _applyToolCall(Json call) {
+    final result = call['result'];
+    if (call['name'] == 'approve_absence' &&
+        result is Map &&
+        result['approved'] == true) {
+      final absence = absences
+          .where((item) => item.id == result['id'])
+          .firstOrNull;
+      absence?.status = 'approved';
+      notifyListeners();
+    }
   }
 
   Future<List<ApiKey>> getApiKeys() => _api.apiKeys();

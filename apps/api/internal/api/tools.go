@@ -23,9 +23,12 @@ type ToolContext struct {
 }
 
 type Tool struct {
-	Name        string         `json:"name"`
-	Description string         `json:"description"`
-	Roles       []string       `json:"-"`
+	Name        string   `json:"name"`
+	Description string   `json:"description"`
+	Roles       []string `json:"-"`
+	// Write marks tools that change data. In LLM mode the model can only propose
+	// them; they run after the user confirms (see pending_actions.go).
+	Write       bool           `json:"-"`
 	InputSchema map[string]any `json:"inputSchema"`
 	Run         func(*ToolContext, map[string]any) (any, error)
 }
@@ -105,6 +108,7 @@ func allTools() []Tool {
 			Name:        "approve_absence",
 			Description: "Genehmigt einen offenen Urlaubsantrag, wahlweise über den Mitarbeiternamen.",
 			Roles:       []string{"office", "pdl", "teamlead"},
+			Write:       true,
 			InputSchema: object(map[string]any{
 				"employeeName": str("Name des Mitarbeiters, z. B. Sabine Vogt"),
 				"absenceId":    str("Optionale ID des Antrags"),
@@ -129,6 +133,7 @@ func allTools() []Tool {
 			Name:        "approve_travel_statement",
 			Description: "Genehmigt die eingereichte Monatsabrechnung einer Mitarbeiterin oder eines Mitarbeiters.",
 			Roles:       []string{"office", "pdl", "teamlead"},
+			Write:       true,
 			InputSchema: object(map[string]any{"employeeName": str("Name des Mitarbeiters")}, "employeeName"),
 			Run:         runApproveTravelStatement,
 		},
@@ -136,6 +141,7 @@ func allTools() []Tool {
 			Name:        "plan_visit",
 			Description: "Plant einen wiederkehrenden Einsatz für Kunde und Mitarbeiter an einem Wochentag.",
 			Roles:       []string{"office", "pdl", "teamlead"},
+			Write:       true,
 			InputSchema: object(map[string]any{
 				"clientName":   str("Name des Kunden"),
 				"employeeName": str("Name des Mitarbeiters"),
@@ -149,6 +155,7 @@ func allTools() []Tool {
 			Name:        "create_client",
 			Description: "Legt einen neuen Kunden mit Pflegegrad, Ort und optionalem Kostenträger an.",
 			Roles:       []string{"office", "pdl"},
+			Write:       true,
 			InputSchema: object(map[string]any{
 				"firstName": str("Vorname"),
 				"lastName":  str("Nachname"),
@@ -189,14 +196,37 @@ func (s *Server) runTool(r *http.Request, name string, args map[string]any) (any
 	if err != nil {
 		return nil, err
 	}
-	tc := &ToolContext{Ctx: r.Context(), Q: s.q(r), TenantID: claims.TenantID, Claims: claims}
-	result, err := tool.Run(tc, args)
+	result, err := s.runToolIsolated(r, tool, args, claims)
 	if err != nil {
 		s.audit(r, "assistant.tool.error", "tool", "", map[string]any{"tool": name, "args": args}, map[string]any{"error": err.Error()})
 		return nil, err
 	}
 	s.audit(r, "assistant.tool", "tool", "", map[string]any{"tool": name, "args": args}, result)
 	return result, nil
+}
+
+// runToolIsolated runs the tool in a savepoint. A failing statement would
+// otherwise abort the request transaction, so a later tool call in the same
+// request (assistant loop) would fail and the audit rows would be lost.
+func (s *Server) runToolIsolated(r *http.Request, tool Tool, args map[string]any, claims *auth.Claims) (any, error) {
+	q := s.q(r)
+	tx, inTx := q.(pgx.Tx)
+	if inTx {
+		sp, err := tx.Begin(r.Context())
+		if err != nil {
+			return nil, err
+		}
+		tx, q = sp, sp
+	}
+	result, err := tool.Run(&ToolContext{Ctx: r.Context(), Q: q, TenantID: claims.TenantID, Claims: claims}, args)
+	if inTx {
+		if err != nil {
+			_ = tx.Rollback(context.Background())
+		} else if cerr := tx.Commit(r.Context()); cerr != nil {
+			return nil, cerr
+		}
+	}
+	return result, err
 }
 
 func argString(args map[string]any, key string) string {
@@ -356,6 +386,9 @@ func runPendingAbsences(tc *ToolContext, _ map[string]any) (any, error) {
 func runApproveAbsence(tc *ToolContext, args map[string]any) (any, error) {
 	name := argString(args, "employeeName")
 	absenceID := argString(args, "absenceId")
+	if name == "" && absenceID == "" {
+		return nil, fmt.Errorf("employeeName oder absenceId ist erforderlich")
+	}
 	var (
 		id, employee, start, end string
 	)
@@ -420,6 +453,9 @@ func runListTrips(tc *ToolContext, _ map[string]any) (any, error) {
 
 func runApproveTravelStatement(tc *ToolContext, args map[string]any) (any, error) {
 	name := argString(args, "employeeName")
+	if name == "" {
+		return nil, fmt.Errorf("employeeName ist erforderlich")
+	}
 	var employee, start, end string
 	var cents int
 	err := tc.Q.QueryRow(tc.Ctx, `

@@ -37,9 +37,13 @@ type assistantInstruction struct {
 }
 
 type assistantChatResponse struct {
-	Reply          string                 `json:"reply"`
-	ToolCalls      []assistantToolCall    `json:"toolCalls"`
-	AvailableTools []assistantInstruction `json:"availableTools"`
+	Reply     string              `json:"reply"`
+	ToolCalls []assistantToolCall `json:"toolCalls"`
+	// PendingActions are writes the model asked for; they run only after POST /assistant/confirm.
+	PendingActions []assistantPendingAction `json:"pendingActions"`
+	AvailableTools []assistantInstruction   `json:"availableTools"`
+	// Mode is "llm" when a language model answered and "rules" for the built-in router.
+	Mode string `json:"mode"`
 }
 
 func (s *Server) assistantChat(w http.ResponseWriter, r *http.Request) {
@@ -56,34 +60,39 @@ func (s *Server) assistantChat(w http.ResponseWriter, r *http.Request) {
 		instructions = append(instructions, assistantInstruction{Name: t.Name, Description: t.Description, InputSchema: t.InputSchema})
 	}
 
-	msg := strings.ToLower(req.Message)
+	if s.llm != nil {
+		if resp, ok := s.assistantLLMChat(r, req, claims.Role, available); ok {
+			resp.AvailableTools = instructions
+			writeJSON(w, http.StatusOK, resp)
+			return
+		}
+	}
+	resp := s.ruleBasedChat(r, req.Message, claims.Role, available)
+	resp.PendingActions = []assistantPendingAction{}
+	resp.AvailableTools = instructions
+	resp.Mode = "rules"
+	writeJSON(w, http.StatusOK, resp)
+}
+
+// ruleBasedChat is the default, deterministic path: one keyword-matched tool call.
+func (s *Server) ruleBasedChat(r *http.Request, message, role string, available []Tool) assistantChatResponse {
+	msg := strings.ToLower(message)
 	if strings.Contains(msg, "hilfe") || strings.Contains(msg, "was kannst du") || strings.Contains(msg, "welche tools") {
-		writeJSON(w, http.StatusOK, assistantChatResponse{
-			Reply:          helpText(claims.Role, available),
-			ToolCalls:      []assistantToolCall{},
-			AvailableTools: instructions,
-		})
-		return
+		return assistantChatResponse{Reply: helpText(role, available), ToolCalls: []assistantToolCall{}}
 	}
 
-	name, args := routeIntent(req.Message)
+	name, args := routeIntent(message)
 	result, err := s.runTool(r, name, args)
 	call := assistantToolCall{Name: name, Arguments: args}
 	if err != nil {
 		call.Error = err.Error()
-		writeJSON(w, http.StatusOK, assistantChatResponse{
-			Reply:          "Das konnte ich nicht ausführen: " + err.Error() + ". Verfügbar sind: " + toolNames(available) + ".",
-			ToolCalls:      []assistantToolCall{call},
-			AvailableTools: instructions,
-		})
-		return
+		return assistantChatResponse{
+			Reply:     "Das konnte ich nicht ausführen: " + err.Error() + ". Verfügbar sind: " + toolNames(available) + ".",
+			ToolCalls: []assistantToolCall{call},
+		}
 	}
 	call.Result = result
-	writeJSON(w, http.StatusOK, assistantChatResponse{
-		Reply:          summarize(name, result),
-		ToolCalls:      []assistantToolCall{call},
-		AvailableTools: instructions,
-	})
+	return assistantChatResponse{Reply: summarize(name, result), ToolCalls: []assistantToolCall{call}}
 }
 
 func routeIntent(message string) (string, map[string]any) {

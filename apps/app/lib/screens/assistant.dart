@@ -22,6 +22,7 @@ class _AssistantPageState extends State<AssistantPage> {
   final _scroll = ScrollController();
   late final List<ChatMessage> _messages;
   bool _sending = false;
+  final _confirming = <String>{};
 
   @override
   void initState() {
@@ -72,14 +73,10 @@ class _AssistantPageState extends State<AssistantPage> {
             ChatMessage.assistant(
               response['reply'] as String,
               calls: jsonRows(response['toolCalls'])
-                  .map(
-                    (call) => AssistantToolCall(
-                      call['name'] as String,
-                      const JsonEncoder.withIndent('  ')
-                          .convert(call['result']),
-                      error: call['error'] as String?,
-                    ),
-                  )
+                  .map(_toolCallFromJson)
+                  .toList(),
+              pending: jsonRows(response['pendingActions'])
+                  .map(PendingAction.fromJson)
                   .toList(),
             ),
           ),
@@ -105,6 +102,38 @@ class _AssistantPageState extends State<AssistantPage> {
           curve: Curves.easeOut,
         );
       }
+    });
+  }
+
+  AssistantToolCall _toolCallFromJson(Json call) => AssistantToolCall(
+    call['name'] as String,
+    const JsonEncoder.withIndent('  ').convert(call['result']),
+    error: call['error'] as String?,
+  );
+
+  Future<void> _confirm(ChatMessage message, PendingAction action) async {
+    if (_confirming.contains(action.id)) return;
+    setState(() => _confirming.add(action.id));
+    var done = false;
+    await runApiAction(context, () async {
+      final response = await appState.assistantConfirm(action.id);
+      done = true;
+      if (!mounted) return;
+      setState(() {
+        message.pending.remove(action);
+        _messages.add(
+          ChatMessage.assistant(
+            response['reply'] as String,
+            call: _toolCallFromJson(Json.from(response['toolCall'] as Map)),
+          ),
+        );
+      });
+    });
+    if (!mounted) return;
+    setState(() {
+      _confirming.remove(action.id);
+      // A failed request leaves the card in place so the user can retry or dismiss it.
+      if (!done && action.expired) message.pending.remove(action);
     });
   }
 
@@ -135,8 +164,13 @@ class _AssistantPageState extends State<AssistantPage> {
                     controller: _scroll,
                     padding: const EdgeInsets.all(20),
                     itemCount: _messages.length,
-                    itemBuilder: (context, i) =>
-                        _MessageBubble(message: _messages[i]),
+                    itemBuilder: (context, i) => _MessageBubble(
+                      message: _messages[i],
+                      busy: _confirming,
+                      onConfirm: _confirm,
+                      onDismiss: (message, action) =>
+                          setState(() => message.pending.remove(action)),
+                    ),
                   ),
                 ),
                 if (_sending) const LinearProgressIndicator(),
@@ -255,8 +289,16 @@ class _ChatHeader extends StatelessWidget {
 }
 
 class _MessageBubble extends StatelessWidget {
-  const _MessageBubble({required this.message});
+  const _MessageBubble({
+    required this.message,
+    required this.busy,
+    required this.onConfirm,
+    required this.onDismiss,
+  });
   final ChatMessage message;
+  final Set<String> busy;
+  final void Function(ChatMessage, PendingAction) onConfirm;
+  final void Function(ChatMessage, PendingAction) onDismiss;
 
   @override
   Widget build(BuildContext context) {
@@ -318,8 +360,96 @@ class _MessageBubble extends StatelessWidget {
               const SizedBox(height: 7),
               _ToolCallCard(call: call),
             ],
+            for (final action in message.pending) ...[
+              const SizedBox(height: 7),
+              PendingActionCard(
+                action: action,
+                busy: busy.contains(action.id),
+                onConfirm: () => onConfirm(message, action),
+                onDismiss: () => onDismiss(message, action),
+              ),
+            ],
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// A write the assistant's model asked for. Nothing has run; the user decides.
+class PendingActionCard extends StatelessWidget {
+  const PendingActionCard({
+    super.key,
+    required this.action,
+    required this.onConfirm,
+    required this.onDismiss,
+    this.busy = false,
+  });
+  final PendingAction action;
+  final bool busy;
+  final VoidCallback onConfirm;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    const color = NahbarColors.amber;
+    final expired = action.expired;
+    return Container(
+      constraints: const BoxConstraints(maxWidth: 560),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color.withValues(alpha: 0.18)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                action.label,
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: color,
+                ),
+              ),
+              StatusChip(
+                expired ? 'abgelaufen' : 'wartet auf Bestätigung',
+                color,
+              ),
+            ],
+          ),
+          const SizedBox(height: 7),
+          for (final line in action.details)
+            Text(
+              line,
+              style: const TextStyle(
+                fontSize: 11.5,
+                color: NahbarColors.muted,
+                height: 1.4,
+              ),
+            ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              FilledButton(
+                onPressed: expired || busy ? null : onConfirm,
+                child: const Text('Bestätigen'),
+              ),
+              OutlinedButton(
+                onPressed: busy ? null : onDismiss,
+                child: const Text('Verwerfen'),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -827,18 +957,78 @@ class _CodeBox extends StatelessWidget {
 // --- Assistant engine (demo, mirrors the backend tool registry) ---
 
 class ChatMessage {
-  ChatMessage._(this.isUser, this.text, {this.calls = const []});
+  ChatMessage._(
+    this.isUser,
+    this.text, {
+    this.calls = const [],
+    List<PendingAction> pending = const [],
+  }) : pending = List.of(pending);
   factory ChatMessage.user(String text) => ChatMessage._(true, text);
   factory ChatMessage.assistant(
     String text, {
     AssistantToolCall? call,
     List<AssistantToolCall>? calls,
-  }) => ChatMessage._(false, text, calls: calls ?? [?call]);
+    List<PendingAction> pending = const [],
+  }) => ChatMessage._(false, text, calls: calls ?? [?call], pending: pending);
 
   final bool isUser;
   final String text;
   final List<AssistantToolCall> calls;
+
+  /// Writes the model proposed; removed once confirmed or dismissed.
+  final List<PendingAction> pending;
 }
+
+class PendingAction {
+  const PendingAction({
+    required this.id,
+    required this.tool,
+    required this.arguments,
+    required this.expiresAt,
+  });
+  factory PendingAction.fromJson(Json json) => PendingAction(
+    id: json['id'] as String,
+    tool: json['tool'] as String,
+    arguments: Map<String, dynamic>.from(json['arguments'] as Map? ?? {}),
+    expiresAt: DateTime.parse(json['expiresAt'] as String),
+  );
+
+  final String id;
+  final String tool;
+  final Map<String, dynamic> arguments;
+  final DateTime expiresAt;
+
+  bool get expired => !expiresAt.isAfter(DateTime.now());
+
+  String get label => _actionLabels[tool] ?? tool;
+
+  List<String> get details => [
+    for (final entry in arguments.entries)
+      if ('${entry.value}'.isNotEmpty)
+        '${_argumentLabels[entry.key] ?? entry.key}: ${entry.value}',
+  ];
+}
+
+const _actionLabels = {
+  'approve_absence': 'Urlaub genehmigen',
+  'approve_travel_statement': 'Fahrtkosten genehmigen',
+  'plan_visit': 'Einsatz planen',
+  'create_client': 'Kunden anlegen',
+};
+
+const _argumentLabels = {
+  'employeeName': 'Mitarbeiter',
+  'absenceId': 'Antrag',
+  'clientName': 'Kunde',
+  'weekday': 'Wochentag (1 = Montag)',
+  'startTime': 'Von',
+  'endTime': 'Bis',
+  'firstName': 'Vorname',
+  'lastName': 'Nachname',
+  'careLevel': 'Pflegegrad',
+  'city': 'Ort',
+  'payerName': 'Kostenträger',
+};
 
 class AssistantToolCall {
   AssistantToolCall(this.name, this.summary, {this.error});

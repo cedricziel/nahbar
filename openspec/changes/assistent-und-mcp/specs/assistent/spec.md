@@ -88,3 +88,42 @@ Der Assistent SHALL schreibende Aktionen (Genehmigen, Anlegen, Planen) nur nach 
 
 - **WHEN** zwei offene Anträge auf den genannten Namen passen
 - **THEN** fragt der Assistent nach, welcher Antrag gemeint ist, und genehmigt keinen
+
+### Requirement: Optionaler LLM-Modus
+
+Das System SHALL den Assistenten optional über einen OpenAI-kompatiblen Chat-Completions-Endpunkt beantworten, wenn `ASSISTANT_LLM_BASE_URL` und `ASSISTANT_LLM_MODEL` gesetzt sind; ohne Konfiguration MUST der regelbasierte Intent-Router antworten. Das Modell MUST nur die Tools der Rolle des Benutzers erhalten, und Tool-Aufrufe MUST serverseitig mit denselben Rollenprüfungen und demselben Audit-Trail laufen. Modellrunden und Tool-Aufrufe je Runde MUST begrenzt sein. Schreibende Tools (`approve_absence`, `approve_travel_statement`, `plan_visit`, `create_client`) MUST im LLM-Modus nie direkt vom Modell ausgeführt werden: Der Server merkt den Aufruf als ausstehende Aktion für Benutzer und Mandant vor (zehn Minuten gültig) und liefert sie in der Antwort; erst `POST /api/v1/assistant/confirm` des Benutzers führt sie genau einmal mit Rollenprüfung und Audit-Trail aus. Genehmigungs-Tools MUST ein Ziel (Mitarbeitername oder Antrags-ID) verlangen. Lehnt das Modell ab (`refusal`), MUST die Ablehnung als Antwort erscheinen.
+
+#### Scenario: Tool-Aufruf über das Modell
+
+- **WHEN** das Modell für eine Anfrage das Tool `whoami` aufruft
+- **THEN** führt der Server es mit den Rechten des Benutzers aus, protokolliert den Aufruf, gibt das Ergebnis an das Modell zurück und liefert dessen Antwort samt Tool-Karte
+
+#### Scenario: Modell ruft ein nicht freigegebenes Tool auf
+
+- **WHEN** das Modell für eine Feldkraft `budget_warnings` aufruft
+- **THEN** führt der Server das Tool nicht aus und meldet dem Modell, dass es nicht verfügbar ist
+
+#### Scenario: Schreibendes Tool wird nur vorgemerkt
+
+- **WHEN** das Modell `create_client` aufruft
+- **THEN** legt der Server keinen Kunden an, liefert die Aktion als `pendingActions`-Eintrag und meldet dem Modell, dass sie auf Bestätigung wartet
+
+#### Scenario: Bestätigung führt die Aktion einmal aus
+
+- **WHEN** derselbe Benutzer die ausstehende Aktion bestätigt
+- **THEN** wird sie ausgeführt und protokolliert, und eine zweite Bestätigung mit derselben ID wird mit `404` abgelehnt
+
+#### Scenario: Fremde oder abgelaufene Bestätigung
+
+- **WHEN** ein anderer Benutzer oder Mandant die ID bestätigt oder die Gültigkeit abgelaufen ist
+- **THEN** antwortet der Server mit `404` und führt nichts aus; der berechtigte Benutzer kann innerhalb der Frist weiterhin bestätigen
+
+#### Scenario: Modell nicht erreichbar
+
+- **WHEN** der LLM-Endpunkt mit einem Fehler antwortet, bevor ein Tool lief (auch nach einem abgelehnten oder nur vorgemerkten Aufruf)
+- **THEN** beantwortet der regelbasierte Router die Anfrage
+
+#### Scenario: Modell nicht erreichbar nach ausgeführtem Tool
+
+- **WHEN** der LLM-Endpunkt ausfällt, nachdem bereits ein Tool lief
+- **THEN** meldet der Assistent die ausgeführten Aktionen und startet keinen zweiten Versuch, damit nichts doppelt ausgeführt wird
