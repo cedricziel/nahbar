@@ -22,6 +22,11 @@ type ToolContext struct {
 	Claims   *auth.Claims
 }
 
+// withTeamScope appends the parameters teamScopeCond refers to.
+func (tc *ToolContext) withTeamScope(args ...any) []any {
+	return append(args, teamScopeParams(tc.Claims)...)
+}
+
 type Tool struct {
 	Name        string   `json:"name"`
 	Description string   `json:"description"`
@@ -246,26 +251,30 @@ func argInt(args map[string]any, key string) int {
 
 func runDashboardSummary(tc *ToolContext, _ map[string]any) (any, error) {
 	var clients, employees, openInvoices, openCents, pending, warnings int
+	scope := teamScopeCond("e.team", 2)
+	params := tc.withTeamScope(tc.TenantID)
 	err := tc.Q.QueryRow(tc.Ctx, `
 		SELECT
 			(SELECT count(*) FROM clients WHERE tenant_id=$1 AND status='active'),
-			(SELECT count(*) FROM employees WHERE tenant_id=$1 AND active),
+			(SELECT count(*) FROM employees e WHERE e.tenant_id=$1 AND e.active AND `+scope+`),
 			(SELECT count(*) FROM invoices WHERE tenant_id=$1 AND status='issued'),
 			(SELECT COALESCE(SUM(total_cents),0) FROM invoices WHERE tenant_id=$1 AND status='issued'),
-			(SELECT count(*) FROM absences WHERE tenant_id=$1 AND status='requested'),
+			(SELECT count(*) FROM absences a JOIN employees e ON e.id=a.employee_id
+			  WHERE a.tenant_id=$1 AND a.status='requested' AND `+scope+`),
 			(SELECT count(*) FROM clients WHERE tenant_id=$1 AND status='active' AND budget_cents > 0
 			   AND COALESCE((SELECT SUM(ROUND(v.price_cents * EXTRACT(EPOCH FROM (v.actual_end-v.actual_start))/3600.0))
 			                 FROM visits v WHERE v.client_id=clients.id AND v.status='completed'
 			                 AND date_trunc('month',v.planned_start)=date_trunc('month',CURRENT_DATE)),0) >= budget_cents * 0.8)`,
-		tc.TenantID).Scan(&clients, &employees, &openInvoices, &openCents, &pending, &warnings)
+		params...).Scan(&clients, &employees, &openInvoices, &openCents, &pending, &warnings)
 	if err != nil {
 		return nil, err
 	}
 	var actual float64
 	_ = tc.Q.QueryRow(tc.Ctx, `
-		SELECT COALESCE(SUM(EXTRACT(EPOCH FROM (actual_end-actual_start))/3600.0),0)
-		FROM visits WHERE tenant_id=$1 AND status='completed'
-		AND date_trunc('month',planned_start)=date_trunc('month',CURRENT_DATE)`, tc.TenantID).Scan(&actual)
+		SELECT COALESCE(SUM(EXTRACT(EPOCH FROM (v.actual_end-v.actual_start))/3600.0),0)
+		FROM visits v JOIN employees e ON e.id=v.employee_id
+		WHERE v.tenant_id=$1 AND v.status='completed'
+		AND date_trunc('month',v.planned_start)=date_trunc('month',CURRENT_DATE) AND `+scope, params...).Scan(&actual)
 	return map[string]any{
 		"activeClients": clients, "activeEmployees": employees,
 		"actualHours": round1(actual), "openInvoices": openInvoices,
@@ -331,10 +340,16 @@ func runBudgetWarnings(tc *ToolContext, _ map[string]any) (any, error) {
 
 func runTodayVisits(tc *ToolContext, _ map[string]any) (any, error) {
 	args := []any{tc.TenantID}
-	filter := ""
-	if tc.Claims.Role == "field" && tc.Claims.EmployeeID != "" {
+	var filter string
+	if tc.Claims.Role == "field" {
+		if tc.Claims.EmployeeID == "" {
+			return nil, fmt.Errorf("der Benutzer ist keinem Mitarbeiter zugeordnet")
+		}
 		args = append(args, tc.Claims.EmployeeID)
 		filter = " AND v.employee_id=$2 AND v.published_at IS NOT NULL"
+	} else {
+		filter = " AND " + teamScopeCond("e.team", 2)
+		args = tc.withTeamScope(args...)
 	}
 	rows, err := tc.Q.Query(tc.Ctx, `
 		SELECT to_char(v.planned_start,'HH24:MI'), c.first_name || ' ' || c.last_name,
@@ -365,8 +380,8 @@ func runPendingAbsences(tc *ToolContext, _ map[string]any) (any, error) {
 		SELECT a.id::text, e.first_name || ' ' || e.last_name, a.type,
 		       to_char(a.start_date,'DD.MM.YYYY'), to_char(a.end_date,'DD.MM.YYYY'), a.days
 		FROM absences a JOIN employees e ON e.id=a.employee_id
-		WHERE a.tenant_id=$1 AND a.status='requested'
-		ORDER BY a.start_date`, tc.TenantID)
+		WHERE a.tenant_id=$1 AND a.status='requested' AND `+teamScopeCond("e.team", 2)+`
+		ORDER BY a.start_date`, tc.withTeamScope(tc.TenantID)...)
 	if err != nil {
 		return nil, err
 	}
@@ -399,11 +414,12 @@ func runApproveAbsence(tc *ToolContext, args map[string]any) (any, error) {
 			WHERE a.tenant_id=$1 AND a.status='requested'
 			  AND ($3='' OR e.first_name || ' ' || e.last_name ILIKE '%' || $3 || '%')
 			  AND ($4='' OR a.id::text=$4)
+			  AND `+teamScopeCond("e.team", 5)+`
 			ORDER BY a.start_date LIMIT 1)
 		RETURNING id::text,
 		          (SELECT e.first_name || ' ' || e.last_name FROM employees e WHERE e.id=employee_id),
 		          to_char(start_date,'DD.MM.YYYY'), to_char(end_date,'DD.MM.YYYY')`,
-		tc.TenantID, tc.Claims.UserID, name, absenceID).Scan(&id, &employee, &start, &end)
+		tc.withTeamScope(tc.TenantID, tc.Claims.UserID, name, absenceID)...).Scan(&id, &employee, &start, &end)
 	if err == pgx.ErrNoRows {
 		return nil, fmt.Errorf("kein offener Urlaubsantrag gefunden")
 	}
@@ -442,9 +458,11 @@ func runListTrips(tc *ToolContext, _ map[string]any) (any, error) {
 	var km float64
 	var cents int
 	err := tc.Q.QueryRow(tc.Ctx, `
-		SELECT count(*), COALESCE(SUM(distance_km),0), COALESCE(SUM(amount_cents),0)
-		FROM trips WHERE tenant_id=$1 AND date_trunc('month',trip_date)=date_trunc('month',CURRENT_DATE)`,
-		tc.TenantID).Scan(&count, &km, &cents)
+		SELECT count(*), COALESCE(SUM(t.distance_km),0), COALESCE(SUM(t.amount_cents),0)
+		FROM trips t JOIN employees e ON e.id=t.employee_id
+		WHERE t.tenant_id=$1 AND date_trunc('month',t.trip_date)=date_trunc('month',CURRENT_DATE)
+		  AND `+teamScopeCond("e.team", 2),
+		tc.withTeamScope(tc.TenantID)...).Scan(&count, &km, &cents)
 	if err != nil {
 		return nil, err
 	}
@@ -464,10 +482,11 @@ func runApproveTravelStatement(tc *ToolContext, args map[string]any) (any, error
 			SELECT ts.id FROM travel_statements ts JOIN employees e ON e.id=ts.employee_id
 			WHERE ts.tenant_id=$1 AND ts.status='submitted'
 			  AND e.first_name || ' ' || e.last_name ILIKE '%' || $3 || '%'
+			  AND `+teamScopeCond("e.team", 4)+`
 			ORDER BY ts.period_start LIMIT 1)
 		RETURNING (SELECT e.first_name || ' ' || e.last_name FROM employees e WHERE e.id=employee_id),
 		          to_char(period_start,'DD.MM.YYYY'), to_char(period_end,'DD.MM.YYYY'), total_cents`,
-		tc.TenantID, tc.Claims.UserID, name).Scan(&employee, &start, &end, &cents)
+		tc.withTeamScope(tc.TenantID, tc.Claims.UserID, name)...).Scan(&employee, &start, &end, &cents)
 	if err == pgx.ErrNoRows {
 		return nil, fmt.Errorf("keine eingereichte Fahrtkostenabrechnung gefunden")
 	}
@@ -490,7 +509,8 @@ func runPlanVisit(tc *ToolContext, args map[string]any) (any, error) {
 	if err := tc.Q.QueryRow(tc.Ctx, `SELECT id::text FROM clients WHERE tenant_id=$1 AND (first_name || ' ' || last_name) ILIKE '%' || $2 || '%' LIMIT 1`, tc.TenantID, clientName).Scan(&clientID); err != nil {
 		return nil, fmt.Errorf("Kunde nicht gefunden")
 	}
-	if err := tc.Q.QueryRow(tc.Ctx, `SELECT id::text FROM employees WHERE tenant_id=$1 AND (first_name || ' ' || last_name) ILIKE '%' || $2 || '%' LIMIT 1`, tc.TenantID, employeeName).Scan(&employeeID); err != nil {
+	if err := tc.Q.QueryRow(tc.Ctx, `SELECT e.id::text FROM employees e WHERE e.tenant_id=$1 AND (e.first_name || ' ' || e.last_name) ILIKE '%' || $2 || '%'
+		AND `+teamScopeCond("e.team", 3)+` LIMIT 1`, tc.withTeamScope(tc.TenantID, employeeName)...).Scan(&employeeID); err != nil {
 		return nil, fmt.Errorf("Mitarbeiter nicht gefunden")
 	}
 	if err := tc.Q.QueryRow(tc.Ctx, `SELECT id::text FROM service_types WHERE tenant_id=$1 AND active ORDER BY price_cents DESC LIMIT 1`, tc.TenantID).Scan(&serviceID); err != nil {
