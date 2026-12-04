@@ -55,3 +55,38 @@ func TestWebhookPollIntervalFallsBackOnGarbage(t *testing.T) {
 		}
 	}
 }
+
+func TestOAuthRolesDefaultToEveryRole(t *testing.T) {
+	t.Setenv("OAUTH_ALLOWED_ROLES", "")
+	if Load().OAuthAllowedRoles != nil {
+		t.Fatal("unset OAUTH_ALLOWED_ROLES must mean every role (nil)")
+	}
+}
+
+func TestOAuthRolesAreAWhitelist(t *testing.T) {
+	t.Setenv("OAUTH_ALLOWED_ROLES", " Office, pdl ,")
+	got := Load().OAuthAllowedRoles
+	if len(got) != 2 || got[0] != "office" || got[1] != "pdl" {
+		t.Fatalf("roles = %v", got)
+	}
+}
+
+func TestOAuthRolesTypoNeverWidensTheList(t *testing.T) {
+	t.Setenv("OAUTH_ALLOWED_ROLES", "ofice")
+	got := Load().OAuthAllowedRoles
+	if got == nil || len(got) != 0 {
+		t.Fatalf("a list without a valid role must allow none, got %#v", got)
+	}
+}
+
+func TestPublicBaseURL(t *testing.T) {
+	t.Setenv("PORT", "9090")
+	t.Setenv("PUBLIC_BASE_URL", "")
+	if got := Load().PublicBaseURL; got != "http://localhost:9090" {
+		t.Fatalf("default = %q", got)
+	}
+	t.Setenv("PUBLIC_BASE_URL", "https://nahbar.example/")
+	if got := Load().PublicBaseURL; got != "https://nahbar.example" {
+		t.Fatalf("trailing slash kept: %q", got)
+	}
+}

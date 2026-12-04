@@ -1,0 +1,15 @@
+package securitytest
+
+// OAuth routes of the MCP authorization server. The public ones authenticate
+// through their own parameters, cookies and tokens; TestOAuth* in oauth_test.go
+// (security build tag) probes them.
+func init() {
+	routes = append(routes,
+		route{Method: "GET", Pattern: "/.well-known/oauth-protected-resource", Public: true},
+		route{Method: "GET", Pattern: "/.well-known/oauth-protected-resource/mcp", Public: true},
+		route{Method: "GET", Pattern: "/.well-known/oauth-authorization-server", Public: true},
+		route{Method: "GET", Pattern: "/.well-known/oauth-authorization-server/mcp", Public: true},
+		route{Method: "GET", Pattern: "/.well-known/openid-configuration", Public: true},
+		route{Method: "GET", Pattern: "/.well-known/openid-configuration/mcp", Public: true},
+	)
+}

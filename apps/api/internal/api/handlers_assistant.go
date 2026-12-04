@@ -415,8 +415,7 @@ func (s *Server) authenticateAny(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		header := r.Header.Get("Authorization")
 		if !strings.HasPrefix(header, "Bearer ") {
-			w.Header().Set("WWW-Authenticate", `Bearer realm="nahbar-mcp"`)
-			fail(w, http.StatusUnauthorized, "missing bearer token")
+			s.unauthorizedMCP(w, "missing bearer token", false)
 			return
 		}
 		token := strings.TrimSpace(strings.TrimPrefix(header, "Bearer "))
@@ -425,7 +424,7 @@ func (s *Server) authenticateAny(next http.Handler) http.Handler {
 			return
 		}
 		if !strings.HasPrefix(token, "nk_") {
-			fail(w, http.StatusUnauthorized, "invalid token")
+			s.unauthorizedMCP(w, "invalid token", true)
 			return
 		}
 		hash := hashAPIKey(token)
@@ -440,7 +439,7 @@ func (s *Server) authenticateAny(next http.Handler) http.Handler {
 			FROM lookup_api_key($1)`, hash).
 			Scan(&keyID, &tenantID, &userID, &name, &email, &role, &team, &tenantName, &employeeID, &clientID, &allowedCIDRs)
 		if err != nil {
-			fail(w, http.StatusUnauthorized, "invalid or expired API key")
+			s.unauthorizedMCP(w, "invalid or expired API key", true)
 			return
 		}
 		if !s.guardAPIKey(w, r, keyID, allowedCIDRs) {
