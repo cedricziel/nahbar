@@ -253,5 +253,5 @@ Nur Maßnahmen, die im Code, in der Compose-Datei oder den Deploy-Dateien belegt
 
 - Die laufende Instanz auf Hive und Pangolin. Dieses Dokument beschreibt den Code, nicht den Betrieb.
 - Inhalte der Flutter-Oberfläche über die Feld-App hinaus.
-- Ob Daten in Docker-Logs landen, die Personenbezug haben. Der Request-Logger von chi schreibt Methode, Pfad und Client-Adresse, keine Bodys und keine Header. Pfade enthalten Datensatz-IDs. nginx schreibt im Standardformat Client-Adresse und die ganze Anfragezeile samt Query-String, die Kundensuche (`?query=`) also mit Suchbegriff. Das wurde im lokalen Compose-Test gesehen, die Aufbewahrung auf Hive ist nicht geprüft.
+- Ob Daten in Docker-Logs landen, die Personenbezug haben. Der Request-Logger von chi schreibt Methode, Pfad ohne Query-String und Client-Adresse, keine Bodys und keine Header. Pfade enthalten Datensatz-IDs. nginx schreibt Client-Adresse, Methode und Pfad, aber keinen Query-String und keinen Referer; die Kundensuche (`?query=`) steht nicht im Zugriffsprotokoll. Das Fehlerprotokoll von nginx kann bei Upstream-Fehlern die Anfragezeile mit Query-String enthalten. Die Aufbewahrung auf Hive ist nicht geprüft.
 - Stand der übrigen offenen Pull Requests.

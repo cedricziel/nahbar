@@ -100,3 +100,12 @@ Das System SHALL Änderungen an abrechnungsrelevanten Daten – Kundenbudget, Le
 
 - **WHEN** eine ausgestellte Rechnung storniert wird
 - **THEN** protokolliert das System Storno, Grund und Benutzer
+
+### Requirement: Zugriffsprotokolle ohne Suchbegriffe
+
+Das System SHALL in den Zugriffsprotokollen von API und Reverse Proxy Methode, Pfad, Status und Client-Adresse festhalten, MUST aber den Query-String nicht protokollieren, weil er Suchbegriffe wie Kundennamen und Filter enthalten kann.
+
+#### Scenario: Kundensuche
+
+- **WHEN** ein Benutzer Kunden mit `GET /api/v1/clients?query=Mustermann` sucht
+- **THEN** enthalten die Zugriffsprotokolle von nginx und API den Pfad `/api/v1/clients`, aber nicht den Suchbegriff
