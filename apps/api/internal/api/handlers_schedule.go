@@ -144,11 +144,39 @@ func (s *Server) schedule(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+const (
+	employeeTeamSQL   = `SELECT team FROM employees WHERE tenant_id=$1 AND id=$2`
+	assignmentTeamSQL = `SELECT e.team FROM assignments a JOIN employees e ON e.id=a.employee_id WHERE a.tenant_id=$1 AND a.id=$2`
+)
+
+// allowTeam lets a team lead through only when the employee behind id (found by
+// teamSQL) is in their team; it writes the refusal otherwise. Other roles pass
+// without a query.
+func (s *Server) allowTeam(w http.ResponseWriter, r *http.Request, teamSQL, id, what string) bool {
+	c := claimsFrom(r.Context())
+	if c.Role != "teamlead" {
+		return true
+	}
+	var team string
+	if !mustUUID(id) || s.q(r).QueryRow(r.Context(), teamSQL, c.TenantID, id).Scan(&team) != nil {
+		fail(w, http.StatusNotFound, what+" not found")
+		return false
+	}
+	if !canManageTeam(c, team) {
+		fail(w, http.StatusForbidden, what+" belongs to another team")
+		return false
+	}
+	return true
+}
+
 func (s *Server) createAssignment(w http.ResponseWriter, r *http.Request) {
 	c := claimsFrom(r.Context())
 	var req assignmentRequest
 	if err := decode(r, &req); err != nil {
 		fail(w, http.StatusBadRequest, "invalid payload")
+		return
+	}
+	if !s.allowTeam(w, r, employeeTeamSQL, req.EmployeeID, "employee") {
 		return
 	}
 	conflicts, warnings, err := s.validateAssignment(r, req, "")
@@ -187,6 +215,9 @@ func (s *Server) updateAssignment(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "invalid payload")
 		return
 	}
+	if !s.allowTeam(w, r, assignmentTeamSQL, id, "assignment") || !s.allowTeam(w, r, employeeTeamSQL, req.EmployeeID, "employee") {
+		return
+	}
 	conflicts, warnings, err := s.validateAssignment(r, req, id)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not check conflicts")
@@ -222,6 +253,9 @@ func (s *Server) updateAssignment(w http.ResponseWriter, r *http.Request) {
 func (s *Server) deleteAssignment(w http.ResponseWriter, r *http.Request) {
 	c := claimsFrom(r.Context())
 	id := chi.URLParam(r, "id")
+	if !s.allowTeam(w, r, assignmentTeamSQL, id, "assignment") {
+		return
+	}
 	tag, err := s.q(r).Exec(r.Context(), `UPDATE assignments SET active=false WHERE tenant_id=$1 AND id=$2`, c.TenantID, id)
 	if err != nil || tag.RowsAffected() == 0 {
 		fail(w, http.StatusNotFound, "assignment not found")

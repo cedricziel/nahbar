@@ -224,7 +224,7 @@ func TestPublishAndSubstituteIntegration(t *testing.T) {
 		}
 	})
 
-	t.Run("team leads do not see absence details of other teams", func(t *testing.T) {
+	t.Run("team leads cannot substitute with employees of other teams", func(t *testing.T) {
 		teamlead := api.login("team@matthias.de")
 		leadTeam := api.do("GET", "/api/v1/me", teamlead, "", 200)["team"].(string)
 		var own, foreignAbsent string
@@ -249,7 +249,7 @@ func TestPublishAndSubstituteIntegration(t *testing.T) {
 				ownVisit = v["id"].(string)
 			}
 		}
-		out := api.do("POST", "/api/v1/visits/"+ownVisit+"/substitute", teamlead, `{"employeeId":"`+foreignAbsent+`"}`, 409)
+		out := api.do("POST", "/api/v1/visits/"+ownVisit+"/substitute", teamlead, `{"employeeId":"`+foreignAbsent+`"}`, 403)
 		for _, word := range []string{"Krankheit", "Urlaub", "Abwesenheit", "abwesend"} {
 			if strings.Contains(out["error"].(string), word) {
 				t.Fatalf("absence detail leaked to team lead: %v", out)
