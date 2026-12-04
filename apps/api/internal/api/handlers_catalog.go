@@ -154,11 +154,16 @@ func (s *Server) createServiceType(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not create service type")
 		return
 	}
-	if _, err := s.q(r).Exec(r.Context(), `
-		INSERT INTO service_price_versions (tenant_id, service_type_id, price_cents, valid_from)
-		VALUES ($1,$2,$3,$4::date)`, c.TenantID, id, req.PriceCents, validFrom); err != nil {
-		fail(w, http.StatusInternalServerError, "could not record price")
-		return
+	// The base version keeps dates before validFrom on the creation price when later changes are backdated.
+	for _, day := range []string{baseVersionDay, validFrom} {
+		if _, err := s.q(r).Exec(r.Context(), `
+			INSERT INTO service_price_versions (tenant_id, service_type_id, price_cents, valid_from)
+			VALUES ($1,$2,$3,$4::date)
+			ON CONFLICT (service_type_id, valid_from) DO UPDATE SET price_cents=EXCLUDED.price_cents`,
+			c.TenantID, id, req.PriceCents, day); err != nil {
+			fail(w, http.StatusInternalServerError, "could not record price")
+			return
+		}
 	}
 	s.audit(r, "create", "service_type", id, nil, req)
 	item, _ := s.loadServiceType(r, id, today())
