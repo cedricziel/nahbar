@@ -473,3 +473,30 @@ func TestWebhookPatchKeepsAPauseThatHappensWhileItRuns(t *testing.T) {
 		t.Errorf("subscription %v, want the url changed and the pause kept", got)
 	}
 }
+
+func TestWebhookPausingByHandFailsThePendingDeliveries(t *testing.T) {
+	e := newWebhookEnv(t)
+	fx := e.newTenant(t)
+	office := fx.Tokens["office"]
+	rcv := newHookReceiver(t, 200)
+	id := e.createWebhook(t, office, rcv.URL, "invoice.issued")["id"].(string)
+	e.expect(t, http.StatusAccepted, "POST", "/api/v1/webhooks/"+id+"/test", office, nil)
+
+	e.expect(t, 200, "PATCH", "/api/v1/webhooks/"+id, office, map[string]any{"active": false})
+	d := e.deliveries(t, office, id, "")[0].(map[string]any)
+	if d["status"] != "failed" || d["lastError"] != "Abonnement pausiert" {
+		t.Fatalf("delivery %v, want failed with the pause as the reason", d)
+	}
+	if n, err := e.engineFor(rcv).RunTenant(context.Background(), fx.ID); err != nil || n != 0 || len(rcv.requests()) != 0 {
+		t.Errorf("RunTenant = %d, %v with %d requests, want nothing sent", n, err, len(rcv.requests()))
+	}
+
+	e.expect(t, 200, "PATCH", "/api/v1/webhooks/"+id, office, map[string]any{"active": true})
+	e.expect(t, 200, "POST", "/api/v1/webhooks/"+id+"/deliveries/"+d["id"].(string)+"/retry", office, nil)
+	if _, err := e.engineFor(rcv).RunTenant(context.Background(), fx.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.deliveries(t, office, id, "?status=succeeded"); len(got) != 1 {
+		t.Errorf("succeeded deliveries %v, want the resend after the resume", got)
+	}
+}

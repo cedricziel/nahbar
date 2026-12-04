@@ -175,8 +175,9 @@ func (s *Server) createWebhook(w http.ResponseWriter, r *http.Request) {
 
 // updateWebhook changes the given fields and leaves the others to the
 // database: the worker can pause the subscription meanwhile, and writing back
-// a value read earlier would resume it. Resuming clears the failure counter, so
-// the subscription does not pause again at the next failure.
+// a value read earlier would resume it. Pausing ends the pending deliveries;
+// resuming clears the failure counter, so the subscription does not pause
+// again at the next failure.
 func (s *Server) updateWebhook(w http.ResponseWriter, r *http.Request) {
 	before, ok := s.routeWebhook(w, r)
 	if !ok {
@@ -219,6 +220,12 @@ func (s *Server) updateWebhook(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not update webhook")
 		return
+	}
+	if req.Active != nil && !*req.Active {
+		if err := webhooks.FailPendingDeliveries(r.Context(), s.q(r), tenantID, before.ID, time.Now()); err != nil {
+			fail(w, http.StatusInternalServerError, "could not update webhook")
+			return
+		}
 	}
 	s.audit(r, "update", auditWebhook, before.ID, before, updated)
 	writeJSON(w, http.StatusOK, updated)
