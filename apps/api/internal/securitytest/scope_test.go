@@ -1,0 +1,200 @@
+//go:build security
+
+package securitytest
+
+import (
+	"net/http"
+	"testing"
+)
+
+func TestFieldUserSeesOnlyOwnPublishedWork(t *testing.T) {
+	a, _ := tenants(t)
+	field := a.user(t, "field")
+	own := func(v any) bool { return v == field.employeeID }
+	for _, path := range []string{"/api/v1/visits?limit=2000", "/api/v1/trips", "/api/v1/travel-statements", "/api/v1/absences"} {
+		assertOnly(t, field, path, "employeeId", own)
+	}
+	assertOnly(t, field, "/api/v1/visits?limit=2000", "publishState", func(v any) bool { return v != "draft" })
+
+	others := otherEmployeesVisits(t, a, func(v map[string]any) bool { return v["employeeId"] != field.employeeID })
+	for _, id := range others {
+		for _, probe := range []struct{ method, path string }{
+			{"GET", "/api/v1/visits/" + id},
+			{"POST", "/api/v1/visits/" + id + "/checkin"},
+			{"POST", "/api/v1/visits/" + id + "/checkout"},
+		} {
+			if res := field.do(t, probe.method, probe.path, map[string]any{}); !denied(res.status) {
+				t.Errorf("%s %s as field user: status %d, want 403 or 404", probe.method, probe.path, res.status)
+			}
+		}
+	}
+	for _, path := range []string{"/api/v1/clients", "/api/v1/employees", "/api/v1/invoices", "/api/v1/clients/" + a.first(t, "client")} {
+		if res := field.do(t, "GET", path, nil); res.status != http.StatusForbidden {
+			t.Errorf("GET %s as field user: status %d, want 403", path, res.status)
+		}
+	}
+	if res := field.do(t, "GET", "/api/v1/employees/"+otherID(t, a.ids["employee"], field.employeeID), nil); !denied(res.status) {
+		t.Errorf("GET another employee as field user: status %d, want 403 or 404", res.status)
+	}
+}
+
+func TestClientUserSeesOnlyOwnData(t *testing.T) {
+	a, _ := tenants(t)
+	client := a.user(t, "client")
+	clients := client.get(t, "/api/v1/clients").items(t)
+	if len(clients) != 1 || clients[0]["id"] != client.clientID {
+		t.Errorf("client user sees %d clients, want only its own", len(clients))
+	}
+	assertOnly(t, client, "/api/v1/invoices", "clientId", func(v any) bool { return v == client.clientID })
+	probes := []string{"/api/v1/clients/" + otherID(t, a.ids["client"], client.clientID)}
+	for _, inv := range a.office().get(t, "/api/v1/invoices").items(t) {
+		if inv["clientId"] != client.clientID {
+			id := inv["id"].(string)
+			probes = append(probes, "/api/v1/invoices/"+id, "/api/v1/invoices/"+id+"/pdf")
+			break
+		}
+	}
+	for _, v := range a.office().get(t, "/api/v1/visits?limit=2000").items(t) {
+		if v["clientId"] != client.clientID {
+			probes = append(probes, "/api/v1/visits/"+v["id"].(string))
+			break
+		}
+	}
+	for _, path := range probes {
+		if res := client.do(t, "GET", path, nil); !denied(res.status) {
+			t.Errorf("GET %s as client user: status %d, want 403 or 404", path, res.status)
+		}
+	}
+	for _, path := range []string{
+		"/api/v1/visits", "/api/v1/employees", "/api/v1/absences", "/api/v1/trips", "/api/v1/travel-statements",
+		"/api/v1/employees/" + a.first(t, "employee"),
+	} {
+		if res := client.do(t, "GET", path, nil); !denied(res.status) {
+			t.Errorf("GET %s as client user: status %d, want 403 or 404", path, res.status)
+		}
+	}
+}
+
+func TestTeamLeadStaysInOwnTeam(t *testing.T) {
+	a, _ := tenants(t)
+	lead := a.user(t, "teamlead")
+	teams := map[string]string{}
+	for _, e := range a.office().get(t, "/api/v1/employees").items(t) {
+		teams[e["id"].(string)] = e["team"].(string)
+	}
+	inTeam := func(employeeID any) bool { id, _ := employeeID.(string); return teams[id] == lead.team }
+
+	for _, path := range []string{
+		"/api/v1/visits?limit=2000", "/api/v1/assignments", "/api/v1/trips", "/api/v1/travel-statements",
+		"/api/v1/absences", "/api/v1/utilization",
+	} {
+		assertOnly(t, lead, path, "employeeId", inTeam)
+	}
+	dashboard := lead.get(t, "/api/v1/dashboard").json(t)
+	for _, field := range []string{"openInvoices", "openInvoiceCents", "revenueCents"} {
+		if v, ok := dashboard[field].(float64); ok && v != 0 {
+			t.Errorf("team lead dashboard shows %s=%v", field, v)
+		}
+	}
+
+	var foreignEmployee string
+	for id, team := range teams {
+		if team != lead.team {
+			foreignEmployee = id
+			break
+		}
+	}
+	if foreignEmployee == "" {
+		t.Skip("tenant A has no employee outside the team lead's team")
+	}
+	foreignVisits := otherEmployeesVisits(t, a, func(v map[string]any) bool { return !inTeam(v["employeeId"]) })
+	probes := []probe{
+		{"GET", "/api/v1/utilization/" + foreignEmployee, nil},
+		{"POST", "/api/v1/assignments", map[string]any{
+			"clientId": a.first(t, "client"), "employeeId": foreignEmployee, "serviceTypeId": a.first(t, "serviceType"),
+			"weekday": 7, "startTime": "05:00", "endTime": "05:30", "validFrom": "2030-01-07", "active": true,
+		}},
+	}
+	for _, id := range foreignVisits {
+		probes = append(probes,
+			probe{"GET", "/api/v1/visits/" + id, nil},
+			probe{"POST", "/api/v1/visits/" + id + "/checkin", map[string]any{}},
+			probe{"POST", "/api/v1/visits/" + id + "/checkout", map[string]any{}},
+			probe{"POST", "/api/v1/visits/" + id + "/substitute", map[string]any{"employeeId": foreignEmployee}},
+		)
+	}
+	for _, item := range a.office().get(t, "/api/v1/assignments").items(t) {
+		if !inTeam(item["employeeId"]) {
+			id := item["id"].(string)
+			probes = append(probes,
+				probe{"PUT", "/api/v1/assignments/" + id, map[string]any{
+					"clientId": item["clientId"], "employeeId": item["employeeId"], "serviceTypeId": item["serviceTypeId"],
+					"weekday": item["weekday"], "startTime": item["startTime"], "endTime": item["endTime"],
+					"validFrom": item["validFrom"], "active": true, "notes": "overwritten by another team",
+				}},
+				probe{"DELETE", "/api/v1/assignments/" + id, nil})
+			break
+		}
+	}
+	for _, kind := range []struct{ list, action string }{
+		{"/api/v1/absences", "approve"}, {"/api/v1/absences", "reject"},
+		{"/api/v1/trips", "discard"}, {"/api/v1/travel-statements", "approve"},
+	} {
+		for _, item := range a.office().get(t, kind.list).items(t) {
+			if !inTeam(item["employeeId"]) {
+				probes = append(probes, probe{"POST", kind.list + "/" + item["id"].(string) + "/" + kind.action, map[string]any{"reason": "security probe"}})
+				break
+			}
+		}
+	}
+	for _, p := range probes {
+		if res := lead.do(t, p.method, p.path, p.body); !denied(res.status) {
+			t.Errorf("%s %s as team lead for another team: status %d, want 403 or 404: %s", p.method, p.path, res.status, res.body)
+		}
+	}
+}
+
+// assertOnly fails once per list when items of the list at path have a key
+// value that keep rejects.
+func assertOnly(t *testing.T, s *session, path, key string, keep func(any) bool) {
+	t.Helper()
+	var foreign []any
+	for _, item := range s.get(t, path).items(t) {
+		if !keep(item[key]) {
+			foreign = append(foreign, item["id"])
+		}
+	}
+	if len(foreign) > 0 {
+		t.Errorf("GET %s as %s returns %d items outside its scope by %s, e.g. %v", path, s.role, len(foreign), key, foreign[0])
+	}
+}
+
+type probe struct {
+	method, path string
+	body         any
+}
+
+// otherEmployeesVisits returns up to two visit IDs of tenant A that match keep,
+// preferring ones that can still be checked in.
+func otherEmployeesVisits(t *testing.T, a *tenantFx, keep func(map[string]any) bool) []string {
+	t.Helper()
+	var out []string
+	for _, v := range a.office().get(t, "/api/v1/visits?limit=2000").items(t) {
+		if keep(v) && v["status"] == "planned" && len(out) < 2 {
+			out = append(out, v["id"].(string))
+		}
+	}
+	return out
+}
+
+// otherID returns an ID from ids other than not.
+func otherID(t *testing.T, ids []string, not string) string {
+	t.Helper()
+	for _, id := range ids {
+		if id != not {
+			return id
+		}
+	}
+	t.Skip("no second object to probe")
+	return ""
+}
