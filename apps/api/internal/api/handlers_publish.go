@@ -277,13 +277,15 @@ func (s *Server) snapshotFutureVisits(r *http.Request, tenantID, assignmentID st
 	return out
 }
 
-// restoreVisitState re-applies publication to regenerated visits of the same
-// day and flags them as changed.
+// restoreVisitState re-applies publication to the regenerated visit of the
+// same week, which differs in day when the weekday changed, and flags it as
+// changed.
 func (s *Server) restoreVisitState(r *http.Request, tenantID, assignmentID string, carry []visitCarry) {
 	for _, v := range carry {
 		_, _ = s.q(r).Exec(r.Context(), `
 			UPDATE visits SET published_at=$1, changed=true
-			WHERE tenant_id=$2 AND assignment_id=$3 AND planned_start::date=$4::date AND published_at IS NULL`,
+			WHERE tenant_id=$2 AND assignment_id=$3 AND published_at IS NULL
+			  AND planned_start::date BETWEEN date_trunc('week', $4::date)::date AND date_trunc('week', $4::date)::date + 6`,
 			v.PublishedAt, tenantID, assignmentID, v.Day)
 	}
 }

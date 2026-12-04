@@ -215,6 +215,23 @@ func TestSplitSeries(t *testing.T) {
 	}
 }
 
+// A published visit stays published when the split moves it to another weekday.
+func TestSplitSeriesKeepsPublicationOnNewWeekday(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	office := fx.Tokens["office"]
+	cs := newChangedSeries(t, e, fx)
+	e.exec(t, `UPDATE visits SET published_at=now() WHERE assignment_id=$1 AND planned_start::date=$2::date`, cs.series, cs.day(3))
+
+	next := e.expect(t, 201, "POST", "/api/v1/assignments/"+cs.series+"/split", office,
+		map[string]any{"from": cs.day(3), "weekday": 4})["id"].(string)
+
+	if got := e.scalar(t, `SELECT COALESCE(string_agg((published_at IS NOT NULL)::text, ','), '') FROM visits WHERE assignment_id=$1 AND planned_start::date=$2::date`,
+		next, cs.week(3).AddDate(0, 0, 3).Format("2006-01-02")); got != "true" {
+		t.Errorf("Thursday visit published = %q, want true", got)
+	}
+}
+
 // A team lead splits only series of their own team.
 func TestSplitSeriesTeamScope(t *testing.T) {
 	e := newEnv(t)

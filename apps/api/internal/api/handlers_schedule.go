@@ -339,11 +339,13 @@ func (s *Server) splitAssignment(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "assignment not found")
 		return
 	}
-	if !s.allowTeam(w, r, assignmentTeamSQL, id, "assignment") {
-		return
-	}
+	// The team is checked after the lock so a concurrent edit cannot move the
+	// series to another team in between.
 	if _, err := s.q(r).Exec(r.Context(), `SELECT 1 FROM assignments WHERE tenant_id=$1 AND id=$2 FOR UPDATE`, c.TenantID, id); err != nil {
 		fail(w, http.StatusInternalServerError, "could not lock assignment")
+		return
+	}
+	if !s.allowTeam(w, r, assignmentTeamSQL, id, "assignment") {
 		return
 	}
 	old, err := scanAssignment(s.q(r).QueryRow(r.Context(), assignmentSelect+" WHERE a.tenant_id=$1 AND a.id=$2", c.TenantID, id))
