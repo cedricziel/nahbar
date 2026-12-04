@@ -8,6 +8,7 @@ import 'app_state.dart';
 import 'app_update.dart';
 import 'app_update_stub.dart'
     if (dart.library.js_interop) 'app_update_web.dart';
+import 'palette/palette_host.dart';
 import 'router.dart';
 import 'session_lock.dart';
 import 'telemetry.dart';
@@ -56,7 +57,10 @@ class NahbarApp extends StatelessWidget {
         onReload: reloadApp,
         child: SessionLockScope(
           onExpired: () => appRouter.go('/login'),
-          child: child ?? const SizedBox.shrink(),
+          child: PaletteHost(
+            router: appRouter,
+            child: child ?? const SizedBox.shrink(),
+          ),
         ),
       ),
     );

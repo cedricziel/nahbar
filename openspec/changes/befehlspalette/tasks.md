@@ -7,8 +7,8 @@
 
 ## 2. Palette
 
-- [ ] 2.1 Überlagerung mit Gruppen, Hervorhebung, Tastaturbedienung und Beschriftung; `flutter test test/palette_test.dart` besteht
-- [ ] 2.2 Tastenkürzel ⌘K, Strg+K und „/“ auf Büro- und Detailseiten; Kopfzeilen-Feld und Such-Symbol öffnen die Palette; `flutter test test/palette_shortcuts_test.dart` besteht
+- [x] 2.1 Überlagerung mit Gruppen, Hervorhebung, Tastaturbedienung und Beschriftung; `flutter test test/palette_test.dart` besteht
+- [x] 2.2 Tastenkürzel ⌘K, Strg+K und „/“ auf Büro- und Detailseiten; Kopfzeilen-Feld und Such-Symbol öffnen die Palette; `flutter test test/palette_shortcuts_test.dart` besteht
 
 ## 3. Befehle
 

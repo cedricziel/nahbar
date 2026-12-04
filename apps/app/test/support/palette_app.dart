@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nahbar/access.dart';
 import 'package:nahbar/app_state.dart';
-import 'package:nahbar/palette/palette_panel.dart';
+import 'package:nahbar/palette/palette_host.dart';
 import 'package:nahbar/theme.dart';
 
 /// Plays the system role behind a legacy role name such as `teamlead`.
@@ -52,7 +52,12 @@ Future<GoRouter> pumpPaletteApp(
 }) async {
   final router = fakeRouter(at);
   await tester.pumpWidget(
-    MaterialApp.router(theme: buildNahbarTheme(), routerConfig: router),
+    MaterialApp.router(
+      theme: buildNahbarTheme(),
+      routerConfig: router,
+      builder: (context, child) =>
+          PaletteHost(router: router, child: child ?? const SizedBox()),
+    ),
   );
   await tester.pumpAndSettle();
   return router;
