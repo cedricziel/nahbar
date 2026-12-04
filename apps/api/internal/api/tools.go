@@ -71,7 +71,9 @@ func (t Tool) Allowed(role string) bool {
 	return false
 }
 
-func allTools() []Tool {
+func allTools() []Tool { return append(coreTools(), changeTools()...) }
+
+func coreTools() []Tool {
 	object := func(props map[string]any, required ...string) map[string]any {
 		schema := map[string]any{"type": "object", "properties": props}
 		if len(required) > 0 {
