@@ -124,7 +124,7 @@ void main() {
       if (request.path == '/schedule') return {'assignments': []};
       if (request.path == '/dunning') return dunningResponse(level);
       if (request.path == '/invoices/inv/dunning') {
-        expect(request.data, {'note': 'Brief'});
+        expect(request.data, {'fromLevel': 0, 'note': 'Brief'});
         level++;
         return {};
       }
@@ -138,7 +138,10 @@ void main() {
     expect(item.nextFeeCents, 0);
     expect(state.dunningFees, [0, 250, 1000]);
 
-    await state.escalateDunning('inv', note: 'Brief');
+    expect(
+      await state.escalateDunning('inv', fromLevel: 0, note: 'Brief'),
+      isTrue,
+    );
 
     item = state.dunningItems.single;
     expect(item.level, 1);
@@ -159,22 +162,48 @@ void main() {
     expect(state.dunningItems, isEmpty);
   });
 
-  test('a refused escalation keeps the loaded dunning level', () async {
+  test('an escalation the server refuses reloads the current level', () async {
+    final calls = <String>[];
     final state = makeState((request) {
+      calls.add('${request.method} ${request.path}');
       if (request.path == '/auth/login') return {'token': 'test-token'};
       if (request.path == '/me') return user('office');
       if (request.path == '/schedule') return {'assignments': []};
       if (request.path == '/dunning') return dunningResponse(3);
-      if (request.path == '/invoices/inv/dunning') {
-        throw DioException(
-          requestOptions: request,
-          type: DioExceptionType.badResponse,
-          response: Response(
+      if (request.path == '/invoices/inv/dunning') throw conflict(request);
+      return {'items': []};
+    });
+    addTearDown(state.dispose);
+    expect(await state.connect('demo@matthias.de', 'demo1234'), isTrue);
+
+    expect(await state.escalateDunning('inv', fromLevel: 3), isFalse);
+
+    expect(state.dunningItems.single.level, 3);
+    expect(state.dunningItems.single.nextLevel, 0);
+    expect(calls.where((c) => c == 'GET /dunning'), hasLength(2));
+  });
+
+  test('retrying after a failed reload does not escalate twice', () async {
+    var stored = 0;
+    var failReload = true;
+    final state = makeState((request) {
+      if (request.path == '/auth/login') return {'token': 'test-token'};
+      if (request.path == '/me') return user('office');
+      if (request.path == '/schedule') return {'assignments': []};
+      if (request.path == '/dunning') {
+        if (stored > 0 && failReload) {
+          failReload = false;
+          throw DioException(
             requestOptions: request,
-            statusCode: 409,
-            data: {'error': 'maximum dunning level reached'},
-          ),
-        );
+            type: DioExceptionType.connectionError,
+          );
+        }
+        return dunningResponse(stored);
+      }
+      if (request.path == '/invoices/inv/dunning') {
+        if (request.data['fromLevel'] != stored) throw conflict(request);
+        stored++;
+        return {};
       }
       return {'items': []};
     });
@@ -182,11 +211,70 @@ void main() {
     expect(await state.connect('demo@matthias.de', 'demo1234'), isTrue);
 
     await expectLater(
-      state.escalateDunning('inv'),
-      throwsA(isA<ApiError>().having((e) => e.status, 'status', 409)),
+      state.escalateDunning('inv', fromLevel: 0),
+      throwsA(isA<ApiError>()),
     );
-    expect(state.dunningItems.single.level, 3);
-    expect(state.dunningItems.single.nextLevel, 0);
+    expect(stored, 1);
+    expect(state.dunningItems.single.level, 0);
+
+    expect(await state.escalateDunning('inv', fromLevel: 0), isFalse);
+
+    expect(stored, 1);
+    expect(state.dunningItems.single.level, 1);
+  });
+
+  test('a dunning run skips invoices that were escalated meanwhile', () async {
+    final levels = {'a': 0, 'b': 0, 'c': 0};
+    final posted = <String>[];
+    late AppState state;
+    state = makeState((request) {
+      if (request.path == '/auth/login') return {'token': 'test-token'};
+      if (request.path == '/me') return user('office');
+      if (request.path == '/schedule') return {'assignments': []};
+      if (request.path == '/dunning') {
+        return {
+          'feeCents': [0, 250, 1000],
+          'items': [
+            for (final e in levels.entries)
+              dunningResponse(e.value)['items'][0]
+                ..['invoiceId'] = e.key
+                ..['number'] = 'RE-${e.key}',
+          ],
+        };
+      }
+      final match = RegExp(r'^/invoices/(\w+)/dunning$')
+          .firstMatch(request.path);
+      if (match != null) {
+        expect(state.dunningRunActive, isTrue);
+        posted.add(match[1]!);
+        levels[match[1]!] = levels[match[1]!]! + 1;
+        levels['b'] = 1; // someone else sends the reminder for b during the run
+        return {};
+      }
+      return {'items': []};
+    });
+    addTearDown(state.dispose);
+    expect(await state.connect('demo@matthias.de', 'demo1234'), isTrue);
+
+    expect(await state.runDunning(), 2);
+
+    expect(posted, ['a', 'c']);
+    expect(state.dunningRunActive, isFalse);
+    expect(state.dunningItems.map((i) => i.level), everyElement(1));
+  });
+
+  test('demo mode dunning run escalates invoices without a reminder', () async {
+    final state = AppState();
+    addTearDown(state.dispose);
+    for (final item in state.dunningItems) {
+      state.invoices.firstWhere((i) => i.id == item.invoiceId).dunningLevel = 0;
+    }
+    final count = state.dunningItems.length;
+
+    expect(await state.runDunning(), count);
+
+    expect(state.dunningItems.map((i) => i.level), everyElement(1));
+    expect(state.dunningRunActive, isFalse);
   });
 
   test('demo mode escalates one level at a time up to level 3', () async {
@@ -196,13 +284,24 @@ void main() {
     final invoice = state.invoices.firstWhere((i) => i.id == item.invoiceId);
     invoice.dunningLevel = 2;
 
-    await state.escalateDunning(item.invoiceId);
-    await state.escalateDunning(item.invoiceId);
+    expect(await state.escalateDunning(item.invoiceId, fromLevel: 2), isTrue);
+    expect(await state.escalateDunning(item.invoiceId, fromLevel: 3), isFalse);
+    expect(await state.escalateDunning(item.invoiceId, fromLevel: 2), isFalse);
 
     expect(invoice.dunningLevel, 3);
     expect(invoice.dunningFeeCents, 1500);
   });
 }
+
+DioException conflict(RequestOptions request) => DioException(
+  requestOptions: request,
+  type: DioExceptionType.badResponse,
+  response: Response(
+    requestOptions: request,
+    statusCode: 409,
+    data: {'error': 'dunning level changed, reload and try again'},
+  ),
+);
 
 Map<String, dynamic> dunningResponse(int level) => {
   'feeCents': [0, 250, 1000],

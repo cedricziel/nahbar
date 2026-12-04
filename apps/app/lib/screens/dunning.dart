@@ -41,8 +41,9 @@ class DunningPage extends StatelessWidget {
                 label: const Text('Mahnliste'),
               ),
               FilledButton.icon(
-                onPressed: appState.canManageOffice
-                    ? () => _startRun(context, overdue)
+                onPressed:
+                    appState.canManageOffice && !appState.dunningRunActive
+                    ? () => _startRun(context)
                     : null,
                 icon: const Icon(Icons.play_arrow, size: 18),
                 label: const Text('Mahnlauf starten'),
@@ -268,27 +269,18 @@ Color _levelColor(int level) => level >= 3
 void _snackWith(ScaffoldMessengerState messenger, String message) =>
     messenger.showSnackBar(SnackBar(content: Text(message)));
 
-Future<void> _startRun(BuildContext context, List<DunningItem> overdue) async {
-  final pending = overdue.where((i) => i.level == 0).toList();
-  var sent = 0;
+Future<void> _startRun(BuildContext context) async {
+  final messenger = ScaffoldMessenger.of(context);
   try {
-    for (final item in pending) {
-      await appState.escalateDunning(item.invoiceId);
-      sent++;
-    }
-  } on ApiError catch (error) {
-    if (context.mounted) {
-      _snackWith(ScaffoldMessenger.of(context), error.message);
-    }
-    return;
-  }
-  if (context.mounted) {
+    final sent = await appState.runDunning();
     _snackWith(
-      ScaffoldMessenger.of(context),
+      messenger,
       sent == 0
           ? 'Keine Rechnung ohne Mahnung.'
           : 'Mahnlauf: $sent Rechnungen auf Stufe 1 gesetzt.',
     );
+  } on ApiError catch (error) {
+    _snackWith(messenger, error.message);
   }
 }
 
@@ -396,22 +388,31 @@ class _DunningRow extends StatelessWidget {
 }
 
 bool _canEscalate(DunningItem item) =>
-    appState.canManageOffice && item.nextLevel > 0;
+    appState.canManageOffice &&
+    !appState.dunningRunActive &&
+    item.nextLevel > 0;
 
 void _showReminder(BuildContext context, DunningItem invoice) => showDialog(
   context: context,
-  builder: (_) => _ReminderDialog(invoice: invoice),
+  builder: (_) => ReminderDialog(invoice: invoice),
 );
 
-class _ReminderDialog extends StatefulWidget {
-  const _ReminderDialog({required this.invoice});
+/// Confirms a reminder for [invoice]. It cannot be dismissed while the request
+/// is running, so the pop that follows always closes this dialog.
+class ReminderDialog extends StatefulWidget {
+  const ReminderDialog({super.key, required this.invoice, this.state});
   final DunningItem invoice;
 
+  /// Defaults to the global app state.
+  final AppState? state;
+
   @override
-  State<_ReminderDialog> createState() => _ReminderDialogState();
+  State<ReminderDialog> createState() => _ReminderDialogState();
 }
 
-class _ReminderDialogState extends State<_ReminderDialog> {
+class _ReminderDialogState extends State<ReminderDialog> {
+  AppState get _appState => widget.state ?? appState;
+
   final _note = TextEditingController();
   bool _saving = false;
 
@@ -427,12 +428,18 @@ class _ReminderDialogState extends State<_ReminderDialog> {
     final messenger = ScaffoldMessenger.of(context);
     setState(() => _saving = true);
     try {
-      await appState.escalateDunning(
+      final created = await _appState.escalateDunning(
         invoice.invoiceId,
+        fromLevel: invoice.level,
         note: _note.text.trim(),
       );
-      navigator.pop();
-      _snackWith(messenger, 'Mahnung für ${invoice.number} erstellt.');
+      if (mounted) navigator.pop();
+      _snackWith(
+        messenger,
+        created
+            ? 'Mahnung für ${invoice.number} erstellt.'
+            : 'Für ${invoice.number} wurde bereits gemahnt. Die Liste ist aktualisiert.',
+      );
     } on ApiError catch (error) {
       if (mounted) setState(() => _saving = false);
       _snackWith(messenger, error.message);
@@ -442,72 +449,77 @@ class _ReminderDialogState extends State<_ReminderDialog> {
   @override
   Widget build(BuildContext context) {
     final invoice = widget.invoice;
-    return AlertDialog(
-      title: Text('Mahnung zu ${invoice.number}'),
-      content: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 440),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              '${invoice.clientName} · ${invoice.payerName}',
-              style: const TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Offen: ${euro(invoice.openCents)} · ${invoice.daysOverdue} Tage überfällig',
-              style: AppText.small,
-            ),
-            const SizedBox(height: 14),
-            Text(
-              'Nächste Stufe: ${dunningLevelLabel(invoice.nextLevel)} · Gebühr ${euro(invoice.nextFeeCents, precise: true)}',
-              style: const TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _note,
-              maxLength: 500,
-              decoration: const InputDecoration(labelText: 'Notiz (optional)'),
-            ),
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: NahbarColors.sand,
-                borderRadius: BorderRadius.circular(9),
-              ),
-              child: Text(
-                'Neuer Gesamtbetrag: ${euro(invoice.openCents + invoice.nextFeeCents)}',
+    return PopScope(
+      canPop: !_saving,
+      child: AlertDialog(
+        title: Text('Mahnung zu ${invoice.number}'),
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${invoice.clientName} · ${invoice.payerName}',
                 style: const TextStyle(
                   fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
-            ),
-            const SizedBox(height: 10),
-            const Text(
-              'Die Mahnung wird am Rechnungsverlauf und im Audit-Trail gespeichert.',
-              style: AppText.small,
-            ),
-          ],
+              const SizedBox(height: 4),
+              Text(
+                'Offen: ${euro(invoice.openCents)} · ${invoice.daysOverdue} Tage überfällig',
+                style: AppText.small,
+              ),
+              const SizedBox(height: 14),
+              Text(
+                'Nächste Stufe: ${dunningLevelLabel(invoice.nextLevel)} · Gebühr ${euro(invoice.nextFeeCents, precise: true)}',
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _note,
+                maxLength: 500,
+                decoration: const InputDecoration(
+                  labelText: 'Notiz (optional)',
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: NahbarColors.sand,
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: Text(
+                  'Neuer Gesamtbetrag: ${euro(invoice.openCents + invoice.nextFeeCents)}',
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              const Text(
+                'Die Mahnung wird am Rechnungsverlauf und im Audit-Trail gespeichert.',
+                style: AppText.small,
+              ),
+            ],
+          ),
         ),
+        actions: [
+          TextButton(
+            onPressed: _saving ? null : () => Navigator.pop(context),
+            child: const Text('Abbrechen'),
+          ),
+          FilledButton(
+            onPressed: _saving ? null : _submit,
+            child: const Text('Mahnung erstellen'),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Abbrechen'),
-        ),
-        FilledButton(
-          onPressed: _saving ? null : _submit,
-          child: const Text('Mahnung erstellen'),
-        ),
-      ],
     );
   }
 }

@@ -174,8 +174,16 @@ class ApiClient {
     );
   }
 
-  Future<void> escalateDunning(String invoiceId, {String note = ''}) =>
-      _request('/invoices/$invoiceId/dunning', data: {'note': note});
+  /// Escalates from [fromLevel], the level the caller saw. The server answers
+  /// 409 when the stored level differs, so a repeated request is harmless.
+  Future<void> escalateDunning(
+    String invoiceId, {
+    required int fromLevel,
+    String note = '',
+  }) => _request(
+    '/invoices/$invoiceId/dunning',
+    data: {'fromLevel': fromLevel, 'note': note},
+  );
 
   Future<Visit> startVisit(
     String id, {

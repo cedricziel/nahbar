@@ -129,6 +129,7 @@ class AppState extends ChangeNotifier {
     _api.token = null;
     error = null;
     _pending.clear();
+    dunningRunActive = false;
     tenant = _demoTenant;
     userName = name;
     role = demoRole;
@@ -301,12 +302,32 @@ class AppState extends ChangeNotifier {
     return [...items]..sort((a, b) => b.daysOverdue.compareTo(a.daysOverdue));
   }
 
-  Future<void> escalateDunning(String invoiceId, {String note = ''}) async {
+  /// True while a Mahnlauf escalates invoices one by one.
+  bool dunningRunActive = false;
+
+  /// Escalates [invoiceId] from [fromLevel], the level the user saw. Returns
+  /// false when the invoice no longer sits at that level; the list is then
+  /// reloaded and nothing was sent.
+  Future<bool> escalateDunning(
+    String invoiceId, {
+    required int fromLevel,
+    String note = '',
+  }) async {
     if (connected) {
-      return _save(
+      var applied = true;
+      await _save(
         invoiceId,
         () async {
-          await _api.escalateDunning(invoiceId, note: note);
+          try {
+            await _api.escalateDunning(
+              invoiceId,
+              fromLevel: fromLevel,
+              note: note,
+            );
+          } on ApiError catch (error) {
+            if (error.status != 409) rethrow;
+            applied = false;
+          }
           return _api.dunning();
         },
         (overview) {
@@ -314,12 +335,46 @@ class AppState extends ChangeNotifier {
           dunningFees = overview.fees;
         },
       );
+      return applied;
     }
     final invoice = invoices.firstWhere((i) => i.id == invoiceId);
-    if (invoice.dunningLevel >= defaultDunningFees.length) return;
+    if (invoice.dunningLevel != fromLevel ||
+        invoice.dunningLevel >= defaultDunningFees.length) {
+      return false;
+    }
     invoice.dunningLevel++;
     invoice.lastReminderAt = DateTime.now();
     notifyListeners();
+    return true;
+  }
+
+  /// Sends the first reminder for every invoice that has none yet and returns
+  /// how many were sent. Each invoice is checked against the current list right
+  /// before it is sent, so one escalated in the meantime is skipped.
+  Future<int> runDunning() async {
+    if (dunningRunActive) {
+      throw const ApiError('Der Mahnlauf läuft bereits.');
+    }
+    final session = currentUser;
+    dunningRunActive = true;
+    notifyListeners();
+    var sent = 0;
+    try {
+      final ids = [
+        for (final item in dunningItems)
+          if (item.level == 0) item.invoiceId,
+      ];
+      for (final id in ids) {
+        if (!identical(currentUser, session)) break;
+        final current = dunningItems.where((i) => i.invoiceId == id);
+        if (current.isEmpty || current.first.level != 0) continue;
+        if (await escalateDunning(id, fromLevel: 0)) sent++;
+      }
+    } finally {
+      dunningRunActive = false;
+      notifyListeners();
+    }
+    return sent;
   }
 
   Future<void> payInvoice(String id) async {
