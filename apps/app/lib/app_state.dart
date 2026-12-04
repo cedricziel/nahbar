@@ -639,6 +639,57 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// What an invoice for [client] and [month] would bill. The demo answers with
+  /// a fixed sample because it has no completed visits.
+  Future<BillablePreview> previewInvoice(Client client, DateTime month) async {
+    if (!connected) return demoBillablePreview;
+    final session = currentUser;
+    final preview = await _api.billablePreview(
+      clientId: client.id,
+      start: _monthStart(month),
+      end: _monthEnd(month),
+    );
+    if (!identical(currentUser, session)) {
+      throw const ApiError('Die Sitzung wurde gewechselt.');
+    }
+    return preview;
+  }
+
+  /// Creates the draft for [client] and [month] and adds it to the list.
+  Future<Invoice> createInvoice(Client client, DateTime month) async {
+    Invoice? created;
+    if (connected) {
+      await _save(
+        'invoice-new',
+        () => _api.generateInvoice(
+          clientId: client.id,
+          start: _monthStart(month),
+          end: _monthEnd(month),
+        ),
+        (invoice) => invoices.insert(0, created = invoice),
+      );
+    } else {
+      created = Invoice(
+        id: 'inv${invoices.length + 1}',
+        number: '—',
+        clientName: client.name,
+        payerName: client.payer,
+        periodStart: _monthStart(month),
+        periodEnd: _monthEnd(month),
+        status: 'draft',
+        lines: demoBillablePreview.lines,
+      );
+      invoices.insert(0, created);
+      notifyListeners();
+    }
+    return created ?? (throw const ApiError('Die Sitzung wurde gewechselt.'));
+  }
+
+  static DateTime _monthStart(DateTime month) =>
+      DateTime(month.year, month.month);
+  static DateTime _monthEnd(DateTime month) =>
+      DateTime(month.year, month.month + 1, 0);
+
   /// Overdue invoices with their dunning state: from the API when connected,
   /// derived from the local invoices in demo mode.
   List<DunningItem> get dunningItems {
