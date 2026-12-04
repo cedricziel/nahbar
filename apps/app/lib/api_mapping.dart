@@ -439,3 +439,10 @@ DashboardSummary dashboardSummaryFromJson(Json body) => DashboardSummary(
   locations: _strings(body['locations']),
   calculatedAt: body.timestamp('calculatedAt'),
 );
+
+AttachmentInfo attachmentFromJson(Json row) => AttachmentInfo(
+  id: row.text('id'),
+  kind: AttachmentKind.values.byName(row.text('kind')),
+  filename: row.text('filename'),
+  sizeBytes: row.integer('sizeBytes'),
+);

@@ -709,3 +709,20 @@ class BudgetWarning {
   final int usedCents;
   double get percent => usedCents / budgetCents * 100;
 }
+
+enum AttachmentKind { photo, voice }
+
+/// A file stored with a visit, as the server describes it.
+class AttachmentInfo {
+  const AttachmentInfo({
+    required this.id,
+    required this.kind,
+    required this.filename,
+    required this.sizeBytes,
+  });
+
+  final String id;
+  final AttachmentKind kind;
+  final String filename;
+  final int sizeBytes;
+}

@@ -164,7 +164,7 @@ class ApiClient {
 
   Future<Json> _request(
     String path, {
-    Json? data,
+    Object? data,
     Json? query,
     String? method,
     Map<String, String>? headers,
@@ -556,6 +556,27 @@ class ApiClient {
           headers: {'Idempotency-Key': mutation.key},
         ),
       );
+
+  /// Sends a queued photo or voice memo as a multipart upload. Like check-in,
+  /// its key makes a retry harmless.
+  Future<AttachmentInfo> sendAttachment(
+    QueuedMutation mutation,
+    Uint8List bytes,
+  ) async => attachmentFromJson(
+    await _request(
+      mutation.path,
+      data: FormData.fromMap({
+        'file': MultipartFile.fromBytes(
+          bytes,
+          filename: mutation.payload['filename'] as String,
+        ),
+      }),
+      headers: {'Idempotency-Key': mutation.key},
+    ),
+  );
+
+  Future<List<AttachmentInfo>> attachments(String visitId) =>
+      _list('/visits/$visitId/attachments', attachmentFromJson);
 
   Future<Client> createClient(Client client) async =>
       clientFromJson(await _request('/clients', data: clientToJson(client)));

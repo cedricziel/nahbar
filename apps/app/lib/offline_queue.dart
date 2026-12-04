@@ -1,12 +1,13 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api_mapping.dart';
 
-enum VisitAction { checkIn, checkOut }
+enum VisitAction { checkIn, checkOut, attachment }
 
-/// A check-in or check-out captured on the device and not yet acknowledged by
+/// A check-in, check-out or attachment captured on the device and not yet acknowledged by
 /// the server. [key] is the Idempotency-Key: it is minted once, so every retry
 /// of the same capture is recognised by the server as a duplicate.
 class QueuedMutation {
@@ -38,11 +39,18 @@ class QueuedMutation {
   final Json payload;
   final DateTime queuedAt;
 
-  String get path =>
-      '/visits/$visitId/${action == VisitAction.checkIn ? 'checkin' : 'checkout'}';
+  String get path => switch (action) {
+    VisitAction.checkIn => '/visits/$visitId/checkin',
+    VisitAction.checkOut => '/visits/$visitId/checkout',
+    VisitAction.attachment => '/visits/$visitId/attachments',
+  };
 
-  String get actionLabel =>
-      action == VisitAction.checkIn ? 'Einsatz starten' : 'Einsatz abschließen';
+  String get actionLabel => switch (action) {
+    VisitAction.checkIn => 'Einsatz starten',
+    VisitAction.checkOut => 'Einsatz abschließen',
+    VisitAction.attachment =>
+      payload['kind'] == 'voice' ? 'Sprachmemo senden' : 'Foto senden',
+  };
 
   Json toJson() => {
     'key': key,
@@ -88,6 +96,7 @@ class SyncConflict {
     'reassigned' =>
       'Der Einsatz wurde einer Kollegin oder einem Kollegen übergeben.',
     'not_started' => 'Der Einsatz wurde noch nicht gestartet.',
+    'limit' => 'Zu diesem Einsatz sind höchstens 20 Anhänge möglich.',
     _ => message,
   };
 
@@ -126,6 +135,44 @@ class OfflineStore {
       // Fall through to an empty state.
     }
     return (queue: <QueuedMutation>[], conflicts: <SyncConflict>[]);
+  }
+
+  static String _fileKey(String userId, String key) =>
+      'nahbar.offline.$userId.file.$key';
+
+  /// Keeps the content of a queued attachment next to the queue. Returns false
+  /// when the device refuses it (storage full), so the caller can say so
+  /// instead of losing the capture silently.
+  Future<bool> saveFile(String userId, String key, Uint8List bytes) async {
+    try {
+      return await (await SharedPreferences.getInstance()).setString(
+        _fileKey(userId, key),
+        base64Encode(bytes),
+      );
+    } on Object {
+      return false;
+    }
+  }
+
+  Future<Uint8List?> loadFile(String userId, String key) async {
+    try {
+      final raw = (await SharedPreferences.getInstance()).getString(
+        _fileKey(userId, key),
+      );
+      return raw == null ? null : base64Decode(raw);
+    } on Object {
+      return null;
+    }
+  }
+
+  Future<void> deleteFile(String userId, String key) async {
+    try {
+      await (await SharedPreferences.getInstance()).remove(
+        _fileKey(userId, key),
+      );
+    } on Object {
+      // A leftover file is harmless; it is never sent again.
+    }
   }
 
   Future<void> save(
