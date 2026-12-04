@@ -102,7 +102,8 @@ func (s *Server) schedule(w http.ResponseWriter, r *http.Request) {
 	}
 
 	args := []any{c.TenantID, weekStart, weekEnd, weekStart.Format("2006-01-02")}
-	where := "a.tenant_id=$1 AND a.active=true AND a.valid_from <= $3 AND (a.valid_to IS NULL OR a.valid_to >= $2)"
+	// A visit kept after its series ended, e.g. at an employee's exit, still shows.
+	where := "a.tenant_id=$1 AND a.active=true AND a.valid_from <= $3 AND (a.valid_to IS NULL OR a.valid_to >= $2 OR v.id IS NOT NULL)"
 	if c.Role == "teamlead" {
 		args = append(args, c.Team)
 		where += " AND e.team=$5"
@@ -113,7 +114,8 @@ func (s *Server) schedule(w http.ResponseWriter, r *http.Request) {
 		       to_char(a.start_time,'HH24:MI'), to_char(a.end_time,'HH24:MI'), a.notes,
 		       to_char(a.valid_from,'YYYY-MM-DD'), COALESCE(to_char(a.valid_to,'YYYY-MM-DD'),''),
 		       COALESCE(v.id::text,''), CASE WHEN v.id IS NULL THEN '' ELSE `+publishStateSQL+` END,
-		       v.original_employee_id::text, v.planned_start, v.planned_end
+		       v.original_employee_id::text, v.planned_start, v.planned_end,
+		       COALESCE(v.status='planned' AND `+afterExitSQL("v.planned_start", "e.exit_date")+`, false)
 		FROM assignments a
 		JOIN clients c ON c.id=a.client_id
 		JOIN service_types s ON s.id=a.service_type_id
@@ -135,7 +137,7 @@ func (s *Server) schedule(w http.ResponseWriter, r *http.Request) {
 		)
 		if err := rows.Scan(&a.ID, &a.ClientID, &a.ClientName, &a.EmployeeID, &a.ServiceTypeID,
 			&a.ServiceName, &a.Weekday, &a.StartTime, &a.EndTime, &a.Notes, &a.ValidFrom, &a.ValidTo,
-			&a.VisitID, &a.PublishState, &a.OriginalEmployeeID, &plannedStart, &plannedEnd); err != nil {
+			&a.VisitID, &a.PublishState, &a.OriginalEmployeeID, &plannedStart, &plannedEnd, &a.NeedsSubstitute); err != nil {
 			fail(w, http.StatusInternalServerError, "could not read schedule")
 			return
 		}
@@ -403,6 +405,12 @@ func (s *Server) absenceInSeries(r *http.Request, req assignmentRequest, validFr
 		}
 	}
 	return time.Time{}, rows.Err()
+}
+
+// afterExitSQL holds when plannedStart falls on a day after exitDate, both
+// SQL expressions, in the business time zone.
+func afterExitSQL(plannedStart, exitDate string) string {
+	return plannedStart + " >= (" + exitDate + " + 1)::timestamp AT TIME ZONE 'Europe/Berlin'"
 }
 
 func (s *Server) ensureVisits(r *http.Request, tenantID, assignmentID string) {

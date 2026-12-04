@@ -185,6 +185,8 @@ type ScheduleAssignment struct {
 	VisitID            string  `json:"visitId"`
 	PublishState       string  `json:"publishState"`
 	OriginalEmployeeID *string `json:"originalEmployeeId,omitempty"`
+	// NeedsSubstitute marks a planned visit on a day after its employee's exit.
+	NeedsSubstitute bool `json:"needsSubstitute"`
 }
 
 type ScheduleResponse struct {
