@@ -729,3 +729,13 @@ final demoBillablePreview = BillablePreview(
   visitCount: 17,
   totalCents: 6550,
 );
+
+/// Test account of the demo tenant; the checksum is valid, the account is not real.
+const demoBilling = BillingDetails(
+  taxId: '106/5817/3901',
+  ikNumber: '510321234',
+  accountHolder: 'Lebensnah Betreuung Düsseldorf',
+  iban: 'DE89370400440532013000',
+  bic: 'COBADEFFXXX',
+  bankName: 'Commerzbank Köln',
+);

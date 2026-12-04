@@ -84,6 +84,10 @@ class AppState extends ChangeNotifier {
               mileageRateCents = rates.current;
             }),
           ),
+        if (dunningAccess)
+          _api.billingDetails().then(
+            (details) => updates.add(() => billing = details),
+          ),
         load(clients, field ? null : _api.clients),
         load(employees, field || client ? null : _api.employees),
         load(serviceTypes, _api.serviceTypes),
@@ -155,6 +159,7 @@ class AppState extends ChangeNotifier {
       mileageRateCents = defaultMileageRateCents;
       _replaceAll(dunning, const []);
       dunningFees = defaultDunningFees;
+      billing = demoBilling;
       online = true;
     }
     _demoPending = 2;
@@ -256,6 +261,7 @@ class AppState extends ChangeNotifier {
   final List<TravelStatement> statements = demoStatements();
   final List<DunningItem> dunning = [];
   List<int> dunningFees = defaultDunningFees;
+  BillingDetails billing = demoBilling;
   final List<MileageRate> mileageRates = [];
   int mileageRateCents = defaultMileageRateCents;
 
@@ -833,6 +839,21 @@ class AppState extends ChangeNotifier {
       'dunning-fees',
       () => _api.setDunningFees(fees),
       (saved) => dunningFees = saved,
+    );
+  }
+
+  /// Stores the details printed on invoices and dunning letters. The API
+  /// validates them; a refusal is thrown as [ApiError].
+  Future<void> saveBillingDetails(BillingDetails details) async {
+    if (!connected) {
+      billing = details;
+      notifyListeners();
+      return;
+    }
+    await _save(
+      'billing-details',
+      () => _api.saveBillingDetails(details),
+      (saved) => billing = saved,
     );
   }
 

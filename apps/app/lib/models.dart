@@ -658,6 +658,30 @@ class MileageRate {
 
 const defaultMileageRateCents = 30;
 
+/// What the tenant prints at the bottom of invoices and dunning letters.
+/// Without account holder and IBAN the API refuses to issue invoices.
+class BillingDetails {
+  const BillingDetails({
+    this.taxId = '',
+    this.ikNumber = '',
+    this.accountHolder = '',
+    this.iban = '',
+    this.bic = '',
+    this.bankName = '',
+    this.invoiceFooter = '',
+  });
+
+  final String taxId;
+  final String ikNumber;
+  final String accountHolder;
+  final String iban;
+  final String bic;
+  final String bankName;
+  final String invoiceFooter;
+
+  bool get hasBankDetails => accountHolder.isNotEmpty && iban.isNotEmpty;
+}
+
 class TripCorrection {
   const TripCorrection({
     required this.at,

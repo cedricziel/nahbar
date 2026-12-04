@@ -4,6 +4,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:nahbar/api_client.dart';
 import 'package:nahbar/api_mapping.dart';
 import 'package:nahbar/app_state.dart';
+import 'package:nahbar/models.dart';
 
 void main() {
   absenceActionTests();
@@ -117,6 +118,62 @@ void main() {
       expect(state.assignments, isEmpty);
     },
   );
+
+  test('office loads the billing details and saves edits to them', () async {
+    Map<String, dynamic>? sent;
+    final stored = {
+      'iban': 'DE89370400440532013000',
+      'accountHolder': 'Nahbar GmbH',
+      'bankName': 'Commerzbank',
+    };
+    final state = makeState((request) {
+      if (request.path == '/auth/login') return {'token': 'test-token'};
+      if (request.path == '/me') return user('office');
+      if (request.path == '/tenant' && request.method == 'PUT') {
+        sent = request.data as Map<String, dynamic>;
+        return {...stored, 'bic': sent!['bic']};
+      }
+      if (request.path == '/tenant') return stored;
+      return {'items': []};
+    });
+    addTearDown(state.dispose);
+
+    expect(await state.connect('office@matthias.de', 'pw'), isTrue);
+    expect(state.billing.iban, 'DE89370400440532013000');
+    expect(state.billing.hasBankDetails, isTrue);
+
+    await state.saveBillingDetails(
+      const BillingDetails(
+        accountHolder: 'Nahbar GmbH',
+        iban: 'DE89370400440532013000',
+        bic: 'COBADEFFXXX',
+      ),
+    );
+    expect(sent?['bic'], 'COBADEFFXXX');
+    expect(sent?['invoiceFooter'], '');
+    expect(state.billing.bic, 'COBADEFFXXX');
+  });
+
+  test('the API wording of a field error reaches the form', () {
+    final error = ApiError.fromDio(
+      DioException(
+        requestOptions: RequestOptions(path: '/tenant'),
+        response: Response(
+          requestOptions: RequestOptions(path: '/tenant'),
+          statusCode: 422,
+          data: {
+            'error': 'Die Rechnungsdaten sind unvollständig oder fehlerhaft.',
+            'fields': {'iban': 'invalid', 'bic': 'invalid'},
+            'messages': {'iban': 'Die IBAN ist ungültig.'},
+          },
+        ),
+      ),
+    );
+
+    expect(error.fieldMessage('iban'), 'Die IBAN ist ungültig.');
+    expect(error.fieldMessage('bic'), 'Ungültige Eingabe');
+    expect(error.fieldMessage('bankName'), isNull);
+  });
 
   test('team leads load without fetching invoices they may not read', () async {
     final requested = <String>[];

@@ -357,6 +357,16 @@ MileageRate mileageRateFromJson(Json row) => MileageRate(
   rateCents: row.integer('rateCents'),
 );
 
+BillingDetails billingDetailsFromJson(Json row) => BillingDetails(
+  taxId: row.text('taxId'),
+  ikNumber: row.text('ikNumber'),
+  accountHolder: row.text('accountHolder'),
+  iban: row.text('iban'),
+  bic: row.text('bic'),
+  bankName: row.text('bankName'),
+  invoiceFooter: row.text('invoiceFooter'),
+);
+
 TripCorrection tripCorrectionFromJson(Json row) => TripCorrection(
   at: DateTime.parse(row.text('at')).toLocal(),
   userName: row.text('userName'),
