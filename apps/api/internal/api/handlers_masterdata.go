@@ -433,12 +433,17 @@ func (s *Server) listEmployees(w http.ResponseWriter, r *http.Request) {
 	defer rows.Close()
 	items := make([]Employee, 0, 48)
 	for rows.Next() {
-		item, err := scanEmployee(rows, s.targetFactor())
+		item, err := scanEmployee(rows)
 		if err != nil {
 			fail(w, http.StatusInternalServerError, "could not read employee")
 			return
 		}
 		items = append(items, item)
+	}
+	rows.Close()
+	if err := s.setMonthTargets(r, items); err != nil {
+		fail(w, http.StatusInternalServerError, "could not load employees")
+		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": items, "total": len(items)})
 }
@@ -454,7 +459,7 @@ func (s *Server) getEmployee(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "invalid employee id")
 		return
 	}
-	item, err := scanEmployee(s.q(r).QueryRow(r.Context(), employeeSelect+" WHERE e.tenant_id=$1 AND e.id=$2", c.TenantID, id), s.targetFactor())
+	item, err := s.employeeByID(r, id)
 	if err != nil {
 		fail(w, http.StatusNotFound, "employee not found")
 		return
@@ -490,7 +495,7 @@ func (s *Server) createEmployee(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.audit(r, "create", "employee", id, nil, req)
-	item, _ := scanEmployee(s.q(r).QueryRow(r.Context(), employeeSelect+" WHERE e.tenant_id=$1 AND e.id=$2", c.TenantID, id), s.targetFactor())
+	item, _ := s.employeeByID(r, id)
 	writeJSON(w, http.StatusCreated, item)
 }
 
@@ -505,7 +510,7 @@ func (s *Server) updateEmployee(w http.ResponseWriter, r *http.Request) {
 	if !s.lockRow(w, r, "employees", id, "employee") {
 		return
 	}
-	current, err := scanEmployee(s.q(r).QueryRow(r.Context(), employeeSelect+" WHERE e.tenant_id=$1 AND e.id=$2", c.TenantID, id), s.targetFactor())
+	current, err := scanEmployee(s.q(r).QueryRow(r.Context(), employeeSelect+" WHERE e.tenant_id=$1 AND e.id=$2", c.TenantID, id))
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not load employee")
 		return
@@ -548,7 +553,7 @@ func (s *Server) updateEmployee(w http.ResponseWriter, r *http.Request) {
 		}
 		s.audit(r, "end_planning_at_exit", "employee", id, nil, resp.ExitPlanning)
 	}
-	resp.Employee, _ = scanEmployee(s.q(r).QueryRow(r.Context(), employeeSelect+" WHERE e.tenant_id=$1 AND e.id=$2", c.TenantID, id), s.targetFactor())
+	resp.Employee, _ = s.employeeByID(r, id)
 	writeJSON(w, http.StatusOK, resp)
 }
 
@@ -592,7 +597,39 @@ func (e Employee) request() employeeRequest {
 	}
 }
 
-func scanEmployee(row interface{ Scan(...any) error }, factor float64) (Employee, error) {
+// employeeByID loads one employee of the caller's tenant with the current
+// month's target hours.
+func (s *Server) employeeByID(r *http.Request, id string) (Employee, error) {
+	item, err := scanEmployee(s.q(r).QueryRow(r.Context(), employeeSelect+" WHERE e.tenant_id=$1 AND e.id=$2",
+		claimsFrom(r.Context()).TenantID, id))
+	if err != nil {
+		return item, err
+	}
+	items := []Employee{item}
+	err = s.setMonthTargets(r, items)
+	return items[0], err
+}
+
+// setMonthTargets sets the current month's target hours and utilization of
+// items, pro-rated for start, exit and approved absences as in the
+// utilization view.
+func (s *Server) setMonthTargets(r *http.Request, items []Employee) error {
+	month := parseMonth("")
+	absences, err := s.approvedAbsences(r, month)
+	if err != nil {
+		return err
+	}
+	for i := range items {
+		e := &items[i]
+		e.TargetHours = round2(monthlyTarget(e.WeeklyHours, s.targetFactor(), e.StartDate, e.ExitDate, absences[e.ID], month))
+		e.Utilization, _ = utilizationStatus(e.ActualHours, e.TargetHours)
+	}
+	return nil
+}
+
+// scanEmployee reads a row of employeeSelect; target hours and utilization
+// are left to setMonthTargets.
+func scanEmployee(row interface{ Scan(...any) error }) (Employee, error) {
 	var item Employee
 	var quals string
 	var used float64
@@ -609,10 +646,6 @@ func scanEmployee(row interface{ Scan(...any) error }, factor float64) (Employee
 	}
 	item.VacationUsed = used
 	item.VacationRemaining = item.VacationDays + item.VacationCarryover - used
-	item.TargetHours = round2(item.WeeklyHours * factor)
-	if item.TargetHours > 0 {
-		item.Utilization = round1(item.ActualHours / item.TargetHours * 100)
-	}
 	return item, nil
 }
 
