@@ -7,6 +7,7 @@ import '../models.dart';
 import '../schedule_filter.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'visit_attachments.dart';
 
 class SchedulePage extends StatefulWidget {
   /// [query] is the URL query of the page; it carries the [ScheduleFilter].
@@ -1386,6 +1387,18 @@ void showSlotActions(BuildContext context, Assignment slot, DateTime monday) {
           },
           child: const Text('Vertretung zuweisen'),
         ),
+        if (slot.visitId case final visitId?)
+          SimpleDialogOption(
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              showVisitAttachments(
+                context,
+                visitId: visitId,
+                title: 'Fotos und Sprachmemos · ${slot.clientName}',
+              );
+            },
+            child: const Text('Fotos und Sprachmemos'),
+          ),
       ],
     ),
   );

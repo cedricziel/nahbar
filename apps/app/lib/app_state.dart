@@ -1045,6 +1045,13 @@ class AppState extends ChangeNotifier {
     );
   }
 
+  /// Fetches one stored photo or voice memo, for a preview in the app.
+  Future<Uint8List> attachmentBytes(
+    String visitId,
+    String attachmentId,
+  ) async =>
+      (await _api.download('/visits/$visitId/attachments/$attachmentId')).bytes;
+
   /// Records a check-in or check-out in the persistent queue, shows its effect
   /// at once and sends it when the network allows. A refusal that comes back
   /// immediately is thrown, so the user sees it where they acted.
