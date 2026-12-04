@@ -1343,6 +1343,7 @@ class AppState extends ChangeNotifier {
     if (!connected) {
       slot.originalEmployeeId ??= slot.employeeId;
       slot.employeeId = substitute.id;
+      slot.needsSubstitute = false;
       if (slot.originalEmployeeId == substitute.id) {
         slot.originalEmployeeId = null;
       }

@@ -201,6 +201,7 @@ Assignment assignmentFromJson(Json row, {int color = 0xFF0F766E}) => Assignment(
   validFrom: row.text('validFrom'),
   validTo: row.text('validTo'),
   notes: row.text('notes'),
+  needsSubstitute: row['needsSubstitute'] == true,
 );
 
 List<Assignment> assignmentsFromSchedule(Json row) {

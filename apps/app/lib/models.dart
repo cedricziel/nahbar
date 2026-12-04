@@ -319,6 +319,7 @@ class Assignment {
     this.validFrom = '',
     this.validTo = '',
     this.notes = '',
+    this.needsSubstitute = false,
   });
   final String id;
   final String clientName;
@@ -346,6 +347,9 @@ class Assignment {
   /// Set while a substitute covers for the employee in [originalEmployeeId].
   String? originalEmployeeId;
 
+  /// The visit falls on a day after its employee's exit and nobody covers it.
+  bool needsSubstitute;
+
   bool get needsPublishing =>
       publishState == 'draft' || publishState == 'changed';
 
@@ -372,6 +376,7 @@ class Assignment {
     validFrom: validFrom,
     validTo: validTo,
     notes: notes,
+    needsSubstitute: needsSubstitute,
   );
 }
 
