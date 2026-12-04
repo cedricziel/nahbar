@@ -21,23 +21,33 @@ func TestMonthlyTarget(t *testing.T) {
 		weekly float64
 		factor float64
 		start  string
+		exit   string
 		month  time.Time
 		want   float64
 	}{
-		{"full-time, full month", 40, 4.33, "2020-01-01", feb, 173.2},
-		{"part-time, full month", 25, 4.33, "2020-01-01", feb, 108.25},
-		{"start on the first day", 25, 4.33, "2027-02-01", feb, 108.25},
-		{"start mid-month is pro-rated by working days", 25, 4.33, "2027-02-15", feb, 54.125},
-		{"start on a weekend counts from the next Monday", 25, 4.33, "2027-02-27", feb, 0},
-		{"start on the last working day", 20, 4.33, "2027-02-26", feb, 20 * 4.33 / 20},
-		{"start after the month yields no target", 25, 4.33, "2027-03-01", feb, 0},
-		{"holidays do not count as remaining days", 25, 4.33, "2027-03-26", mar, 25 * 4.33 * 2 / 21},
-		{"configurable factor", 25, 4.0, "2020-01-01", feb, 100},
-		{"no contractual hours", 0, 4.33, "2020-01-01", feb, 0},
+		{"full-time, full month", 40, 4.33, "2020-01-01", "", feb, 173.2},
+		{"part-time, full month", 25, 4.33, "2020-01-01", "", feb, 108.25},
+		{"start on the first day", 25, 4.33, "2027-02-01", "", feb, 108.25},
+		{"start mid-month is pro-rated by working days", 25, 4.33, "2027-02-15", "", feb, 54.125},
+		{"start on a weekend counts from the next Monday", 25, 4.33, "2027-02-27", "", feb, 0},
+		{"start on the last working day", 20, 4.33, "2027-02-26", "", feb, 20 * 4.33 / 20},
+		{"start after the month yields no target", 25, 4.33, "2027-03-01", "", feb, 0},
+		{"holidays do not count as remaining days", 25, 4.33, "2027-03-26", "", mar, 25 * 4.33 * 2 / 21},
+		{"configurable factor", 25, 4.0, "2020-01-01", "", feb, 100},
+		{"no contractual hours", 0, 4.33, "2020-01-01", "", feb, 0},
+		{"exit mid-month is pro-rated up to the exit day", 25, 4.33, "2020-01-01", "2027-02-12", feb, 54.125},
+		{"exit on the last day keeps the full month", 25, 4.33, "2020-01-01", "2027-02-28", feb, 108.25},
+		{"exit before the month yields no target", 25, 4.33, "2020-01-01", "2027-01-31", feb, 0},
+		{"start and exit within the month", 25, 4.33, "2027-02-08", "2027-02-19", feb, 54.125},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			got := monthlyTarget(tc.weekly, tc.factor, day(tc.start), tc.month)
+			var exit *time.Time
+			if tc.exit != "" {
+				e := day(tc.exit)
+				exit = &e
+			}
+			got := monthlyTarget(tc.weekly, tc.factor, day(tc.start), exit, tc.month)
 			if math.Abs(got-tc.want) > 0.001 {
 				t.Errorf("monthlyTarget = %v, want %v", got, tc.want)
 			}

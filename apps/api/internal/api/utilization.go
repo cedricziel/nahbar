@@ -28,25 +28,35 @@ func (s *Server) targetFactor() float64 {
 }
 
 // monthlyTarget derives the monthly target hours from contractual weekly hours.
-// An employee who starts within the month gets the target pro-rated by the
-// share of working days (Monday to Friday, without NRW holidays) from the
-// start date to the month's end; one who starts later gets none.
-func monthlyTarget(weeklyHours, factor float64, start, month time.Time) float64 {
-	full := weeklyHours * factor
+// An employee who starts or leaves within the month gets the target pro-rated
+// by the share of working days (Monday to Friday, without NRW holidays) from
+// the start date to the exit date, both inclusive; outside that span there is
+// none. exit is nil when no exit is planned.
+func monthlyTarget(weeklyHours, factor float64, start time.Time, exit *time.Time, month time.Time) float64 {
 	monthStart := time.Date(month.Year(), month.Month(), 1, 0, 0, 0, 0, month.Location())
 	monthEnd := monthStart.AddDate(0, 1, -1)
-	start = time.Date(start.Year(), start.Month(), start.Day(), 0, 0, 0, 0, month.Location())
-	if start.After(monthEnd) {
-		return 0
+	from, to := monthStart, monthEnd
+	if day := inLocation(start, month.Location()); day.After(from) {
+		from = day
 	}
-	if !start.After(monthStart) {
-		return full
+	if exit != nil {
+		if day := inLocation(*exit, month.Location()); day.Before(to) {
+			to = day
+		}
+	}
+	if from.After(to) {
+		return 0
 	}
 	total := workingDays(monthStart, monthEnd)
 	if total == 0 {
 		return 0
 	}
-	return full * workingDays(start, monthEnd) / total
+	return weeklyHours * factor * workingDays(from, to) / total
+}
+
+// inLocation returns the calendar day of t at midnight in loc.
+func inLocation(t time.Time, loc *time.Location) time.Time {
+	return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, loc)
 }
 
 // utilizationStatus returns the utilization in percent (one decimal) of hours
@@ -68,7 +78,7 @@ func utilizationStatus(hours, target float64) (float64, string) {
 var employmentTypes = map[string]bool{"full_time": true, "part_time": true, "minijob": true, "honorary": true}
 
 // utilization lists target, planned and actual hours per active employee for a
-// month. Team leads only see their own team; team, employmentType and location
+// month, leaving out those who left before it. Team leads only see their own team; team, employmentType and location
 // narrow the list further. The filter option lists ignore those filters.
 func (s *Server) utilization(w http.ResponseWriter, r *http.Request) {
 	c := claimsFrom(r.Context())
@@ -82,7 +92,7 @@ func (s *Server) utilization(w http.ResponseWriter, r *http.Request) {
 	}
 
 	rows, err := s.q(r).Query(r.Context(), `
-		SELECT e.id::text, e.first_name || ' ' || e.last_name, e.team, e.location, e.employment_type, e.weekly_hours, e.start_date,
+		SELECT e.id::text, e.first_name || ' ' || e.last_name, e.team, e.location, e.employment_type, e.weekly_hours, e.start_date, e.exit_date,
 		       COALESCE(SUM(CASE WHEN v.status IN ('planned','in_progress','completed')
 		                    THEN EXTRACT(EPOCH FROM (v.planned_end-v.planned_start))/3600.0 END),0) AS planned,
 		       COALESCE(SUM(CASE WHEN v.status='completed' AND v.actual_end IS NOT NULL
@@ -90,9 +100,9 @@ func (s *Server) utilization(w http.ResponseWriter, r *http.Request) {
 		FROM employees e
 		LEFT JOIN visits v ON v.employee_id=e.id AND v.tenant_id=e.tenant_id
 		     AND v.planned_start >= $2 AND v.planned_start < $3
-		WHERE e.tenant_id=$1 AND e.active=true AND `+employeeFilterCond("e.", "e.id", 4)+`
+		WHERE e.tenant_id=$1 AND e.active=true AND (e.exit_date IS NULL OR e.exit_date >= $2) AND `+employeeFilterCond("e.", "e.id", 4)+`
 		  AND ($9 = '' OR e.employment_type=$9)
-		GROUP BY e.id, e.first_name, e.last_name, e.team, e.location, e.employment_type, e.weekly_hours, e.start_date
+		GROUP BY e.id, e.first_name, e.last_name, e.team, e.location, e.employment_type, e.weekly_hours, e.start_date, e.exit_date
 		ORDER BY e.last_name, e.first_name`,
 		append(append([]any{c.TenantID, month, monthEnd}, employeeFilterArgs(c, q.Get("team"), q.Get("location"), "")...), employmentType)...)
 	if err != nil {
@@ -106,12 +116,13 @@ func (s *Server) utilization(w http.ResponseWriter, r *http.Request) {
 		var item UtilizationItem
 		var weekly float64
 		var start time.Time
+		var exit *time.Time
 		if err := rows.Scan(&item.EmployeeID, &item.Name, &item.Team, &item.Location, &item.EmploymentType,
-			&weekly, &start, &item.PlannedHours, &item.ActualHours); err != nil {
+			&weekly, &start, &exit, &item.PlannedHours, &item.ActualHours); err != nil {
 			fail(w, http.StatusInternalServerError, "could not read utilization")
 			return
 		}
-		item.TargetHours = round2(monthlyTarget(weekly, s.targetFactor(), start, month))
+		item.TargetHours = round2(monthlyTarget(weekly, s.targetFactor(), start, exit, month))
 		item.PlannedHours = round1(item.PlannedHours)
 		item.ActualHours = round1(item.ActualHours)
 		item.Utilization, item.Status = utilizationStatus(item.ActualHours, item.TargetHours)

@@ -256,7 +256,8 @@ func runDashboardSummary(tc *ToolContext, _ map[string]any) (any, error) {
 	err := tc.Q.QueryRow(tc.Ctx, `
 		SELECT
 			(SELECT count(*) FROM clients WHERE tenant_id=$1 AND status='active'),
-			(SELECT count(*) FROM employees e WHERE e.tenant_id=$1 AND e.active AND `+scope+`),
+			(SELECT count(*) FROM employees e WHERE e.tenant_id=$1 AND e.active
+			   AND (e.exit_date IS NULL OR e.exit_date >= date_trunc('month', CURRENT_DATE)) AND `+scope+`),
 			(SELECT count(*) FROM invoices WHERE tenant_id=$1 AND status='issued'),
 			(SELECT COALESCE(SUM(total_cents),0) FROM invoices WHERE tenant_id=$1 AND status='issued'),
 			(SELECT count(*) FROM absences a JOIN employees e ON e.id=a.employee_id
