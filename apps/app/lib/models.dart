@@ -427,6 +427,23 @@ class Absence {
       (status == 'requested' || status == 'approved') && !end.isBefore(today);
 }
 
+/// A live visit that falls into an absence and needs a substitute.
+class AffectedVisit {
+  const AffectedVisit({
+    required this.id,
+    required this.clientName,
+    required this.serviceName,
+    required this.start,
+    required this.end,
+  });
+
+  final String id;
+  final String clientName;
+  final String serviceName;
+  final DateTime start;
+  final DateTime end;
+}
+
 class InvoiceLine {
   InvoiceLine(
     this.description,

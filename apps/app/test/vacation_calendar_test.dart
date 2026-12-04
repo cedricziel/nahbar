@@ -169,6 +169,7 @@ void main() {
       ) async {
         await pump(tester, size);
 
+        await tester.ensureVisible(_day(24));
         await tester.tap(_day(24));
         await tester.pumpAndSettle();
 
@@ -186,6 +187,7 @@ void main() {
           findsOneWidget,
         );
 
+        await tester.ensureVisible(_day(21));
         await tester.tap(_day(21));
         await tester.pumpAndSettle();
         expect(
