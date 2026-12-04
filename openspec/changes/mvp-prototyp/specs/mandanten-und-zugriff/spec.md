@@ -15,6 +15,11 @@ Das System SHALL jeden fachlichen Datensatz genau einem Mandanten zuordnen. Die 
 - **WHEN** ein Benutzer von Träger A einen Kunden von Träger B über die API abruft
 - **THEN** antwortet die API mit `404 Not Found` und gibt keine Daten des anderen Trägers preis
 
+#### Scenario: Verweis auf fremde Datensätze
+
+- **WHEN** ein Benutzer von Träger A eine Einsatzserie mit Kunde, Mitarbeiter oder Leistungsart von Träger B anlegt oder eine Rechnung auf einen Kostenträger von Träger B ausstellt
+- **THEN** antwortet die API mit `404 Not Found` und legt nichts an
+
 #### Scenario: Mandant beim Anlegen ignorieren
 
 - **WHEN** ein Client beim Anlegen eines Kunden eine fremde `tenant_id` mitschickt
@@ -53,6 +58,11 @@ Das System SHALL die Rollen `office`, `pdl`, `teamlead`, `field` und `client` un
 - **WHEN** eine Feldkraft die Rechnungsliste, eine Rechnung oder deren PDF aufruft
 - **THEN** antwortet die API mit `403 Forbidden`
 
+#### Scenario: Feldkraft oder Kunde öffnet den Wochenplan
+
+- **WHEN** eine Feldkraft oder ein Kundenbenutzer den Wochenplan oder die Einsatzserien abruft
+- **THEN** antwortet die API mit `403 Forbidden`; Feldkräfte sehen ihre Einsätze über die Einsatzliste
+
 #### Scenario: Teamleitung öffnet Rechnungen
 
 - **WHEN** eine Teamleitung die Rechnungsliste, eine Rechnung oder deren PDF aufruft
@@ -76,7 +86,7 @@ Das System SHALL die Rollen `office`, `pdl`, `teamlead`, `field` und `client` un
 #### Scenario: Teamleitung ruft Einsätze eines anderen Teams ab
 
 - **WHEN** eine Teamleitung die Einsatzliste oder einen einzelnen Einsatz eines Mitarbeiters eines anderen Teams abruft
-- **THEN** enthält die Liste nur Einsätze des eigenen Teams und der fremde Einsatz antwortet mit `404 Not Found`
+- **THEN** enthält die Liste nur Einsätze des eigenen Teams und der fremde Einsatz antwortet mit `404 Not Found`, auch beim Ein- und Auschecken
 
 #### Scenario: Teamleitung ohne Team öffnet das Dashboard
 
