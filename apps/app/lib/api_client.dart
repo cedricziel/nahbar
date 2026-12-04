@@ -121,8 +121,14 @@ class ApiClient {
     }
   }
 
-  Future<List<T>> _list<T>(String path, T Function(Json) parse) async =>
-      jsonRows((await _request(path))['items']).map(parse).toList();
+  Future<List<T>> _list<T>(
+    String path,
+    T Function(Json) parse, {
+    Json? query,
+  }) async =>
+      jsonRows((await _request(path, query: query))['items'])
+          .map(parse)
+          .toList();
 
   Future<String> login(String email, String password) async {
     final data = await _request(
@@ -141,6 +147,13 @@ class ApiClient {
   Future<List<Absence>> absences() => _list('/absences', absenceFromJson);
   Future<List<Invoice>> invoices() => _list('/invoices', invoiceFromJson);
   Future<List<Visit>> visits() => _list('/visits', visitFromJson);
+
+  /// Visits planned from [first] to [last], both calendar days inclusive.
+  Future<List<Visit>> visitsBetween(DateTime first, DateTime last) => _list(
+    '/visits',
+    visitFromJson,
+    query: {'from': apiDate(first), 'to': apiDate(last)},
+  );
   Future<List<Trip>> trips() => _list('/trips', tripFromJson);
   Future<List<TravelStatement>> statements() =>
       _list('/travel-statements', statementFromJson);
