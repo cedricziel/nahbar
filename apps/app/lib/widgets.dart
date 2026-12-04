@@ -646,6 +646,43 @@ class ExportButton extends StatelessWidget {
   }
 }
 
+/// Asks a yes/no question; true only when [confirmLabel] is pressed.
+/// Pass [content] instead of [message] for more than a line of text.
+Future<bool> confirmAction(
+  BuildContext context, {
+  required String title,
+  String? message,
+  Widget? content,
+  required String confirmLabel,
+  String cancelLabel = 'Abbrechen',
+  bool scrollable = false,
+}) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(title),
+        scrollable: scrollable,
+        insetPadding: scrollable
+            ? const EdgeInsets.symmetric(horizontal: 12, vertical: 24)
+            : null,
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 460),
+          child: content ?? Text(message ?? ''),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(cancelLabel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(confirmLabel),
+          ),
+        ],
+      ),
+    ) ??
+    false;
+
 /// A one-line amber hint above content, e.g. a missing signature.
 class WarningNotice extends StatelessWidget {
   const WarningNotice(
