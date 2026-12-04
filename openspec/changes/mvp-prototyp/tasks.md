@@ -37,7 +37,7 @@
 - [x] 4.4 Veröffentlichung und Vertretungszuweisung implementieren; Feldkraft sieht nur veröffentlichte eigene Einsätze, Test besteht
 - [ ] 4.5 Soll-, Plan- und Ist-Stunden sowie Auslastungsgrad berechnen; Unit-Tests für Teilzeit, Eintritt im Monat und Überauslastung bestehen
 - [ ] 4.6 Auslastungsansicht mit Filter, Drilldown und Warnschwellen bauen; Widget-Test zeigt 60 % als Unterauslastung
-- [ ] 4.7 Urlaubsantrag, Genehmigung, Saldo, Krankmeldung und Storno im Backend implementieren; Tests für Wochenende, Feiertag NRW und Saldo bestehen
+- [x] 4.7 Urlaubsantrag, Genehmigung, Saldo, Krankmeldung und Storno im Backend implementieren; Tests für Wochenende, Feiertag NRW und Saldo bestehen
 - [ ] 4.8 Urlaubs- und Abwesenheitsansicht inkl. Kalender und Konfliktanzeige bauen; Widget-Test deckt Antrag und Genehmigung ab
 - [ ] 4.9 Dashboard-Endpoint und -Ansicht mit Kennzahlen, Filtern und Drilldown bauen; API-Test prüft Kennzahlen und Mandantentrennung
 - [ ] 4.10 Phase 2 auf Hive deployen und URL melden; Dienstplan, Auslastung, Urlaub und Dashboard funktionieren mit Demo-Daten

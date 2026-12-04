@@ -15,6 +15,11 @@ Das System SHALL je Mitarbeiter den jährlichen Urlaubsanspruch, den Übertrag a
 - **WHEN** ein Mitarbeiter 28 Tage Anspruch, 3 Tage Übertrag und 10 genehmigte Tage hat
 - **THEN** zeigt das System 21 verbleibende Urlaubstage
 
+#### Scenario: Offene Anträge reservieren Tage
+
+- **WHEN** ein Mitarbeiter 5 Resttage hat und bereits 3 Tage beantragt sind, deren Genehmigung noch aussteht
+- **THEN** weist das System einen weiteren Antrag über 3 Tage ab, weil nur 2 Tage verfügbar sind, während der Restanspruch weiter 5 Tage zeigt
+
 #### Scenario: Übertrag verfällt
 
 - **WHEN** der konfigurierte Übertragungszeitraum endet und Resturlaub aus dem Vorjahr nicht genommen wurde
@@ -22,7 +27,7 @@ Das System SHALL je Mitarbeiter den jährlichen Urlaubsanspruch, den Übertrag a
 
 ### Requirement: Urlaubsantrag
 
-Das System SHALL es Mitarbeitern ermöglichen, Urlaub mit Start- und Enddatum, Art und Bemerkung zu beantragen. Die Anzahl der Urlaubstage MUST aus den Arbeitstagen im Zeitraum berechnet werden; Wochenenden und Feiertage des Bundeslandes MUST nicht zählen.
+Das System SHALL es Mitarbeitern ermöglichen, Urlaub mit Start- und Enddatum, Art und Bemerkung zu beantragen. Die Anzahl der Urlaubstage MUST aus den Arbeitstagen im Zeitraum berechnet werden; Wochenenden und Feiertage des Bundeslandes MUST nicht zählen. Die Feiertage MUST für jedes Jahr berechnet werden (feste Feiertage sowie die von Ostern abhängigen), nicht aus einer festen Jahresliste stammen. Ein Urlaubsantrag MUST innerhalb eines Kalenderjahres liegen, weil der Saldo je Kalenderjahr geführt wird. Ein Antrag MUST abgelehnt werden, wenn er den verfügbaren Urlaub (Restanspruch minus bereits beantragte Tage) übersteigt.
 
 #### Scenario: Urlaub über ein Wochenende
 
@@ -33,6 +38,21 @@ Das System SHALL es Mitarbeitern ermöglichen, Urlaub mit Start- und Enddatum, A
 
 - **WHEN** in den beantragten Zeitraum ein gesetzlicher Feiertag in Nordrhein-Westfalen fällt
 - **THEN** zählt der Feiertag nicht als Urlaubstag
+
+#### Scenario: Feiertage in späteren Jahren
+
+- **WHEN** ein Mitarbeiter im Jahr 2027 Urlaub von Montag, 22. März, bis Mittwoch, 31. März, beantragt
+- **THEN** zählen Karfreitag (26. März) und Ostermontag (29. März) nicht, das System berechnet 6 Urlaubstage
+
+#### Scenario: Antrag über den Jahreswechsel
+
+- **WHEN** ein Urlaubsantrag vom 28. Dezember bis zum 5. Januar des Folgejahres gestellt wird
+- **THEN** weist das System ihn ab und verlangt einen Antrag je Kalenderjahr
+
+#### Scenario: Überschneidung mit vorhandener Abwesenheit
+
+- **WHEN** für einen Zeitraum bereits ein beantragter oder genehmigter Urlaub, eine Krankmeldung oder eine sonstige Abwesenheit des Mitarbeiters existiert
+- **THEN** weist das System den neuen Eintrag ab; stornierte und abgelehnte Einträge blockieren den Zeitraum nicht
 
 ### Requirement: Genehmigung und Ablehnung
 
@@ -50,12 +70,17 @@ Das System SHALL Urlaubsanträge durch `teamlead`, `pdl` oder `office` genehmige
 
 ### Requirement: Krankmeldung und sonstige Abwesenheit
 
-Das System SHALL Krankmeldungen und sonstige Abwesenheiten durch das Büro erfassen. Krankmeldungen MUST die Verfügbarkeit im Dienstplan reduzieren, aber keinen Urlaubstag verbrauchen.
+Das System SHALL Krankmeldungen und sonstige Abwesenheiten durch `office`, `pdl` oder die Teamleitung des Teams erfassen. Mitarbeiter SHALL sich selbst krankmelden können. Krankmeldungen MUST sofort wirksam erfasst werden (ohne Genehmigungsschritt), die Verfügbarkeit im Dienstplan reduzieren, aber keinen Urlaubstag verbrauchen.
 
 #### Scenario: Krankmeldung erfassen
 
 - **WHEN** das Büro für einen Mitarbeiter eine Krankmeldung vom 3. bis 5. des Monats erfasst
 - **THEN** gelten die Tage als abwesend und betroffene Einsätze werden als konfliktbehaftet markiert
+
+#### Scenario: Selbst krankmelden
+
+- **WHEN** ein Mitarbeiter sich für die laufende Woche krankmeldet
+- **THEN** ist die Krankmeldung sofort `approved`, der Urlaubssaldo bleibt unverändert und eine Teamleitung eines anderen Teams kann für diesen Mitarbeiter keine Krankmeldung erfassen
 
 ### Requirement: Konflikt mit Einsätzen
 
@@ -77,9 +102,14 @@ Das System SHALL einen Monatskalender mit Urlauben, Krankmeldungen und Einsätze
 
 ### Requirement: Stornierung von Urlaub
 
-Das System SHALL genehmigten Urlaub stornieren können, solange der Zeitraum noch nicht vollständig vergangen ist. Bei Stornierung MUST der Urlaubssaldo wiederhergestellt werden.
+Das System SHALL beantragte und genehmigte Abwesenheiten stornieren bzw. zurückziehen können, solange der Zeitraum noch nicht vollständig vergangen ist. Mitarbeiter MUST nur eigene Abwesenheiten, Teamleitungen nur die ihres Teams stornieren können. Bei Stornierung MUST der Urlaubssaldo wiederhergestellt werden; der Datensatz bleibt mit Status `cancelled` und Audit-Eintrag erhalten.
 
 #### Scenario: Urlaub stornieren
 
 - **WHEN** ein genehmigter Urlaub für die Folgewoche storniert wird
 - **THEN** erhöht sich der Restanspruch um die betroffenen Urlaubstage und der Mitarbeiter wird wieder verfügbar
+
+#### Scenario: Vergangener Urlaub
+
+- **WHEN** der Zeitraum eines genehmigten Urlaubs vollständig in der Vergangenheit liegt
+- **THEN** weist das System die Stornierung ab
