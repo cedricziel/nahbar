@@ -33,6 +33,9 @@ func (p Point) Valid() bool {
 	return math.Abs(p.Lat) <= 90 && math.Abs(p.Lng) <= 180
 }
 
+// DistanceKm is the straight-line distance to q.
+func (p Point) DistanceKm(q Point) float64 { return haversineKm(p, q) }
+
 // Router returns the driving distance in kilometres between two points.
 type Router interface {
 	RouteKm(ctx context.Context, from, to Point) (float64, error)

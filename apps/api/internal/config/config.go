@@ -3,6 +3,8 @@ package config
 import (
 	"os"
 	"strconv"
+
+	"matthias/api/internal/travel"
 )
 
 type Config struct {
@@ -12,10 +14,12 @@ type Config struct {
 	JWTSecret        string
 	CORSOrigins      string
 	OSRMURL          string
-	UploadDir        string
-	DemoMode         bool
-	MigrateOnStart   bool
-	TokenTTLHours    int
+	// RouteDetourFactor scales straight-line distance when routing is unavailable.
+	RouteDetourFactor float64
+	UploadDir         string
+	DemoMode          bool
+	MigrateOnStart    bool
+	TokenTTLHours     int
 
 	// APIKeyRateLimitPerMinute is the per-key request budget on /mcp; 0 disables it.
 	APIKeyRateLimitPerMinute int
@@ -32,16 +36,17 @@ type Config struct {
 
 func Load() Config {
 	return Config{
-		Port:             env("PORT", "8080"),
-		DatabaseURL:      env("DATABASE_URL", "postgres://matthias_app:matthias_app_dev@localhost:55432/matthias?sslmode=disable"),
-		OwnerDatabaseURL: env("MIGRATE_DATABASE_URL", "postgres://matthias@localhost:55432/matthias?sslmode=disable"),
-		JWTSecret:        env("JWT_SECRET", "dev-only-change-me-please-32-bytes-min"),
-		CORSOrigins:      env("CORS_ORIGINS", "http://localhost:3000,http://localhost:8081,http://localhost:5173"),
-		OSRMURL:          env("OSRM_URL", ""),
-		UploadDir:        env("UPLOAD_DIR", "./data/uploads"),
-		DemoMode:         envBool("DEMO_MODE", true),
-		MigrateOnStart:   envBool("MIGRATE_ON_START", false),
-		TokenTTLHours:    envInt("TOKEN_TTL_HOURS", 24),
+		Port:              env("PORT", "8080"),
+		DatabaseURL:       env("DATABASE_URL", "postgres://matthias_app:matthias_app_dev@localhost:55432/matthias?sslmode=disable"),
+		OwnerDatabaseURL:  env("MIGRATE_DATABASE_URL", "postgres://matthias@localhost:55432/matthias?sslmode=disable"),
+		JWTSecret:         env("JWT_SECRET", "dev-only-change-me-please-32-bytes-min"),
+		CORSOrigins:       env("CORS_ORIGINS", "http://localhost:3000,http://localhost:8081,http://localhost:5173"),
+		OSRMURL:           env("OSRM_URL", ""),
+		RouteDetourFactor: envFloat("ROUTE_DETOUR_FACTOR", travel.DefaultDetourFactor),
+		UploadDir:         env("UPLOAD_DIR", "./data/uploads"),
+		DemoMode:          envBool("DEMO_MODE", true),
+		MigrateOnStart:    envBool("MIGRATE_ON_START", false),
+		TokenTTLHours:     envInt("TOKEN_TTL_HOURS", 24),
 
 		APIKeyRateLimitPerMinute: envInt("API_KEY_RATE_LIMIT_PER_MINUTE", 60),
 		ClientIPHeader:           env("CLIENT_IP_HEADER", ""),
@@ -81,4 +86,12 @@ func envInt(key string, def int) int {
 		return def
 	}
 	return i
+}
+
+func envFloat(key string, def float64) float64 {
+	v, err := strconv.ParseFloat(os.Getenv(key), 64)
+	if err != nil {
+		return def
+	}
+	return v
 }
