@@ -1,18 +1,30 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../api_client.dart';
 import '../app_state.dart';
+import '../filter_bar.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'invoice_create.dart';
 
 class InvoicesPage extends StatefulWidget {
-  const InvoicesPage({super.key, this.state, this.initialFilter = 'all'});
+  const InvoicesPage({
+    super.key,
+    this.state,
+    this.initialFilter = 'all',
+    this.initialTeam = '',
+    this.initialLocation = '',
+  });
   final AppState? state;
 
   /// Status chip selected on arrival, e.g. `issued` when opened from a dashboard tile.
   final String initialFilter;
+
+  /// Team and location carried over from the dashboard; empty means all.
+  final String initialTeam;
+  final String initialLocation;
 
   @override
   State<InvoicesPage> createState() => _InvoicesPageState();
@@ -20,8 +32,91 @@ class InvoicesPage extends StatefulWidget {
 
 class _InvoicesPageState extends State<InvoicesPage> {
   late String _filter = widget.initialFilter;
+  late String _team = widget.initialTeam;
+  late String _location = widget.initialLocation;
+
+  /// Ids of the invoices in the selected team and location; null shows all.
+  Set<String>? _scope;
+  String? _scopeError;
+  bool _scoping = false;
+  int _generation = 0;
 
   AppState get _state => widget.state ?? appState;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadScope();
+  }
+
+  Future<void> _loadScope() async {
+    final generation = ++_generation;
+    setState(() {
+      _scoping = true;
+      _scopeError = null;
+    });
+    try {
+      final scope = await _state.invoiceIdsFor(
+        team: _team,
+        location: _location,
+      );
+      if (!mounted || generation != _generation) return;
+      setState(() {
+        _scope = scope;
+        _scoping = false;
+      });
+    } catch (failure) {
+      if (!mounted || generation != _generation) return;
+      setState(() {
+        _scope = const {};
+        _scopeError = failure is ApiError
+            ? failure.message
+            : 'Die Rechnungen konnten nicht gefiltert werden.';
+        _scoping = false;
+      });
+    }
+  }
+
+  void _setScope({String? team, String? location}) {
+    _team = team ?? _team;
+    _location = location ?? _location;
+    _loadScope();
+  }
+
+  /// Distinct non-empty values of [field] over the employees.
+  Map<String, String> _options(String Function(Employee) field) {
+    final values = {
+      for (final e in _state.employees)
+        if (field(e).isNotEmpty) field(e),
+    }.toList()..sort();
+    return {for (final v in values) v: v};
+  }
+
+  Widget _scopeFilters() {
+    final locations = _options((e) => e.location);
+    return Wrap(
+      spacing: 12,
+      runSpacing: 12,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        FilterDropdown(
+          key: const Key('team-filter'),
+          label: 'Team',
+          value: _team,
+          options: _options((e) => e.team),
+          onChanged: (v) => _setScope(team: v),
+        ),
+        if (locations.isNotEmpty || _location.isNotEmpty)
+          FilterDropdown(
+            key: const Key('location-filter'),
+            label: 'Standort',
+            value: _location,
+            options: locations,
+            onChanged: (v) => _setScope(location: v),
+          ),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -30,13 +125,18 @@ class _InvoicesPageState extends State<InvoicesPage> {
   );
 
   Widget _buildList(BuildContext context) {
-    final invoices = _state.invoices
+    final scope = _scope;
+    final scoped = scope == null
+        ? _state.invoices
+        : _state.invoices.where((i) => scope.contains(i.id)).toList();
+    final invoices = scoped
         .where((i) => _filter == 'all' || i.status == _filter)
         .toList();
-    final paid = _state.invoices
+    final open = scoped.where((i) => i.status == 'issued');
+    final paid = scoped
         .where((i) => i.status == 'paid')
         .fold<int>(0, (s, i) => s + i.totalCents);
-    final drafts = _state.invoices.where((i) => i.status == 'draft').length;
+    final drafts = scoped.where((i) => i.status == 'draft').length;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
@@ -45,8 +145,7 @@ class _InvoicesPageState extends State<InvoicesPage> {
         children: [
           PageHeader(
             title: 'Rechnungen',
-            subtitle:
-                '${_state.invoices.length} Belege · Abrechnung je Kostenträger',
+            subtitle: '${scoped.length} Belege · Abrechnung je Kostenträger',
             actions: [
               OutlinedButton.icon(
                 onPressed: () {},
@@ -62,6 +161,18 @@ class _InvoicesPageState extends State<InvoicesPage> {
               ),
             ],
           ),
+          if (_state.connected) ...[
+            const SizedBox(height: 14),
+            _scopeFilters(),
+          ],
+          if (_scoping) ...[
+            const SizedBox(height: 10),
+            const LinearProgressIndicator(minHeight: 2),
+          ],
+          if (_scopeError case final message?) ...[
+            const SizedBox(height: 10),
+            Text(message, style: const TextStyle(color: NahbarColors.rose)),
+          ],
           const SizedBox(height: 18),
           Wrap(
             spacing: 14,
@@ -71,10 +182,10 @@ class _InvoicesPageState extends State<InvoicesPage> {
                 width: 250,
                 child: KpiCard(
                   label: 'Offen',
-                  value: euro(_state.openInvoiceCents),
+                  value: euro(open.fold<int>(0, (s, i) => s + i.totalCents)),
                   icon: Icons.pending_outlined,
                   color: NahbarColors.amber,
-                  footnote: '${_state.openInvoices} Rechnungen',
+                  footnote: '${open.length} Rechnungen',
                 ),
               ),
               SizedBox(
@@ -102,13 +213,10 @@ class _InvoicesPageState extends State<InvoicesPage> {
                 child: KpiCard(
                   label: 'Ø Rechnung',
                   value: euro(
-                    _state.invoices.isEmpty
+                    scoped.isEmpty
                         ? 0
-                        : _state.invoices.fold<int>(
-                                0,
-                                (s, i) => s + i.totalCents,
-                              ) ~/
-                              _state.invoices.length,
+                        : scoped.fold<int>(0, (s, i) => s + i.totalCents) ~/
+                              scoped.length,
                   ),
                   icon: Icons.calculate_outlined,
                   color: NahbarColors.violet,
@@ -177,7 +285,8 @@ class _InvoicesPageState extends State<InvoicesPage> {
                     ],
                   ),
                 ),
-                for (final inv in invoices) _InvoiceRow(invoice: inv, state: _state),
+                for (final inv in invoices)
+                  _InvoiceRow(invoice: inv, state: _state),
                 if (invoices.isEmpty)
                   const Padding(
                     padding: EdgeInsets.all(30),
@@ -410,7 +519,11 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                         InvoiceStatusChip(inv.status),
                         const SizedBox(width: 12),
                         OutlinedButton.icon(
-                          onPressed: () => downloadInvoicePdf(context, inv.id, state: _state),
+                          onPressed: () => downloadInvoicePdf(
+                            context,
+                            inv.id,
+                            state: _state,
+                          ),
                           icon: const Icon(
                             Icons.picture_as_pdf_outlined,
                             size: 16,
@@ -450,7 +563,11 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                           icon: const Icon(Icons.more_vert),
                           onSelected: (value) {
                             if (value == 'pdf') {
-                              downloadInvoicePdf(context, inv.id, state: _state);
+                              downloadInvoicePdf(
+                                context,
+                                inv.id,
+                                state: _state,
+                              );
                             } else if (value == 'issue' && canSave) {
                               runApiAction(
                                 context,
@@ -494,9 +611,7 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
             ),
           ),
           if (_state.saving(inv.id)) const LinearProgressIndicator(),
-          if (_state.connected &&
-              inv.lines.isEmpty &&
-              !_state.saving(inv.id))
+          if (_state.connected && inv.lines.isEmpty && !_state.saving(inv.id))
             TextButton(
               onPressed: _loadDetails,
               child: const Text('Positionen laden'),

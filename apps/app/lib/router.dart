@@ -111,6 +111,8 @@ final appRouter = GoRouter(
           builder: (_, state) => InvoicesPage(
             key: ValueKey(state.uri.query),
             initialFilter: state.uri.queryParameters['status'] ?? 'all',
+            initialTeam: state.uri.queryParameters['team'] ?? '',
+            initialLocation: state.uri.queryParameters['location'] ?? '',
           ),
         ),
         GoRoute(path: '/dunning', builder: (_, _) => const DunningPage()),

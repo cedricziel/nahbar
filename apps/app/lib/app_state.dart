@@ -357,6 +357,17 @@ class AppState extends ChangeNotifier {
     return canManageOffice ? _api.openInvoices(query) : const [];
   }
 
+  /// Ids of the invoices with visits of [team] and [location]; null when
+  /// neither is set or in demo mode, where invoices carry no team.
+  Future<Set<String>?> invoiceIdsFor({
+    String team = '',
+    String location = '',
+  }) async {
+    if (!_staffApi || (team.isEmpty && location.isEmpty)) return null;
+    final scoped = await _api.invoices(team: team, location: location);
+    return {for (final invoice in scoped) invoice.id};
+  }
+
   /// Visits and absences of one employee in [month].
   Future<UtilizationDetail> utilizationDetail(
     String employeeId,
