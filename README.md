@@ -1,6 +1,6 @@
 # Nahbar – Projekt Matthias
 
-![CI](https://github.com/cedricziel/matthias/actions/workflows/ci.yml/badge.svg)
+![CI](https://github.com/cedricziel/nahbar/actions/workflows/ci.yml/badge.svg)
 
 Mandantenfähige Software für **niedrigschwellige Betreuungsdienste** nach § 45a/45b SGB XI und AnFöVO NRW. „Matthias" ist der Auftraggeber, **Nahbar** der vorläufige Produktname.
 
@@ -62,7 +62,7 @@ docs/         Screenshots und Betriebsdokumentation
 - **Mandanten:** jeder Datensatz trägt `tenant_id`, die API leitet den Mandanten aus dem JWT ab. RLS-Policies sind angelegt; die App-Rolle ist vom Owner getrennt.
 - **Rechnungen:** Preis-Snapshot je Einsatz, lückenloser Nummernkreis `RE-2026-0001` per Advisory Lock, Storno als Gegenrechnung.
 - **Feld:** Geotagging ausschließlich bei Check-in/Check-out, keine Hintergrundverfolgung.
-- **Deploy:** CI baut die Images `ghcr.io/cedricziel/matthias-api` und `matthias-web`; Hive zieht sie per Compose und startet den Stack neu.
+- **Deploy:** CI baut die Images `ghcr.io/cedricziel/nahbar-api` und `nahbar-web`; Hive zieht sie per Compose und startet den Stack neu.
 
 ## Schnellstart
 
@@ -130,7 +130,7 @@ openspec validate mvp-prototyp --strict
 
 ## CI & Deployment
 
-[CI](.github/workflows/ci.yml) prüft API, Flutter und OpenSpec, baut die Images `ghcr.io/cedricziel/matthias-api` und `ghcr.io/cedricziel/matthias-web`, testet sie mit einem Compose-Smoke-Test und veröffentlicht sie bei jedem Push auf `main` mit den Tags `<Commit-SHA>`, `main` und `latest`. Ein Deploy aus GitHub gibt es nicht: Die Runner erreichen Hive im LAN nicht. Hive zieht die Images selbst.
+[CI](.github/workflows/ci.yml) prüft API, Flutter und OpenSpec, baut die Images `ghcr.io/cedricziel/nahbar-api` und `ghcr.io/cedricziel/nahbar-web`, testet sie mit einem Compose-Smoke-Test und veröffentlicht sie bei jedem Push auf `main` mit den Tags `<Commit-SHA>`, `main` und `latest`. Ein Deploy aus GitHub gibt es nicht: Die Runner erreichen Hive im LAN nicht. Hive zieht die Images selbst.
 
 ## Deployment
 

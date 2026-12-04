@@ -29,10 +29,10 @@ Die fünf Compose-Dienste (`deploy/hive/docker-compose.yml`):
 | Dienst     | Image                                                | Aufgabe                                                                      | Läuft dauerhaft |
 | ---------- | ---------------------------------------------------- | ---------------------------------------------------------------------------- | --------------- |
 | `postgres` | `postgres:16-alpine`                                 | Datenbank, Volume `pgdata`, kein Host-Port                                   | ja              |
-| `migrate`  | `ghcr.io/cedricziel/matthias-api:${IMAGE_TAG:-main}` | Wendet Migrationen an (`/app/migrate`) und beendet sich                      | nein, einmalig  |
-| `seed`     | `ghcr.io/cedricziel/matthias-api:${IMAGE_TAG:-main}` | Legt nur mit `SEED_DEMO=true` Demo-Daten an, falls der Demo-Mandant fehlt    | nein, einmalig  |
-| `api`      | `ghcr.io/cedricziel/matthias-api:${IMAGE_TAG:-main}` | Go-API auf Port 8080, Healthcheck über `wget` auf `/healthz`                 | ja              |
-| `web`      | `ghcr.io/cedricziel/matthias-web:${IMAGE_TAG:-main}` | Statische Web-App, Reverse Proxy zur API, veröffentlicht `${WEB_PORT:-8088}` | ja              |
+| `migrate`  | `ghcr.io/cedricziel/nahbar-api:${IMAGE_TAG:-main}` | Wendet Migrationen an (`/app/migrate`) und beendet sich                      | nein, einmalig  |
+| `seed`     | `ghcr.io/cedricziel/nahbar-api:${IMAGE_TAG:-main}` | Legt nur mit `SEED_DEMO=true` Demo-Daten an, falls der Demo-Mandant fehlt    | nein, einmalig  |
+| `api`      | `ghcr.io/cedricziel/nahbar-api:${IMAGE_TAG:-main}` | Go-API auf Port 8080, Healthcheck über `wget` auf `/healthz`                 | ja              |
+| `web`      | `ghcr.io/cedricziel/nahbar-web:${IMAGE_TAG:-main}` | Statische Web-App, Reverse Proxy zur API, veröffentlicht `${WEB_PORT:-8088}` | ja              |
 
 Startreihenfolge: `postgres` gesund, dann `migrate`, dann `seed`, dann `api` gesund, dann `web`.
 
@@ -93,7 +93,7 @@ Die API kennt weitere Variablen, die Compose nicht durchreicht: `LOGIN_MAX_FAILU
 
 ### 3.1 Voraussetzungen
 
-- CI hat für den gewünschten Commit auf `main` die Images `ghcr.io/cedricziel/matthias-api` und `ghcr.io/cedricziel/matthias-web` veröffentlicht (Tags: voller Commit-SHA, `main`, `latest`).
+- CI hat für den gewünschten Commit auf `main` die Images `ghcr.io/cedricziel/nahbar-api` und `ghcr.io/cedricziel/nahbar-web` veröffentlicht (Tags: voller Commit-SHA, `main`, `latest`).
 - Auf Hive: die TrueNAS-App `matthias` mit dem Compose-Projekt in `/mnt/hive/apps/matthias`, die ausgefüllte `.env` und, wenn die Pakete privat sind, ein Registry-Eintrag für `ghcr.io` mit einem Token mit `read:packages` (TrueNAS, Apps → Registries).
 - Hive braucht weder Go noch Flutter noch einen SSH-Zugang aus GitHub. Die GitHub-Runner erreichen Hive nicht; ein Deploy-Workflow existiert nicht mehr.
 

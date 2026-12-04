@@ -6,7 +6,7 @@
 #   IMAGE_TAG=ci deploy/hive/test/compose-smoke.sh
 #   IMAGE_TAG=new PREVIOUS_TAG=old deploy/hive/test/compose-smoke.sh
 #
-# Both ghcr.io/cedricziel/matthias-api:$IMAGE_TAG and ...matthias-web:$IMAGE_TAG
+# Both ghcr.io/cedricziel/nahbar-api:$IMAGE_TAG and ...nahbar-web:$IMAGE_TAG
 # must exist locally and are never pulled; only the postgres image is fetched
 # (if it is missing), because --pull never would otherwise skip it too.
 set -euo pipefail
@@ -59,15 +59,15 @@ check "seeded demo login returns a token" "$([[ -n "$token" ]] && echo yes || ec
 check "authenticated API call" "$(status "$base/api/v1/clients" -H "Authorization: Bearer $token")" 200
 check "web root serves the Flutter app" "$(curl -s "$base/" | grep -q 'flutter' && echo yes || echo no)" yes
 check "SPA deep link falls back to index.html" "$(status "$base/some/deep/link")" 200
-check "api runs tag $IMAGE_TAG" "$(running_image api)" "ghcr.io/cedricziel/matthias-api:$IMAGE_TAG"
-check "web runs tag $IMAGE_TAG" "$(running_image web)" "ghcr.io/cedricziel/matthias-web:$IMAGE_TAG"
+check "api runs tag $IMAGE_TAG" "$(running_image api)" "ghcr.io/cedricziel/nahbar-api:$IMAGE_TAG"
+check "web runs tag $IMAGE_TAG" "$(running_image web)" "ghcr.io/cedricziel/nahbar-web:$IMAGE_TAG"
 
 if [[ -n "$PREVIOUS_TAG" ]]; then
   IMAGE_TAG="$PREVIOUS_TAG" compose up -d --pull never
   wait_healthy
   check "rollback: healthz" "$(status "$base/healthz")" 200
-  check "rollback: api runs tag $PREVIOUS_TAG" "$(running_image api)" "ghcr.io/cedricziel/matthias-api:$PREVIOUS_TAG"
-  check "rollback: web runs tag $PREVIOUS_TAG" "$(running_image web)" "ghcr.io/cedricziel/matthias-web:$PREVIOUS_TAG"
+  check "rollback: api runs tag $PREVIOUS_TAG" "$(running_image api)" "ghcr.io/cedricziel/nahbar-api:$PREVIOUS_TAG"
+  check "rollback: web runs tag $PREVIOUS_TAG" "$(running_image web)" "ghcr.io/cedricziel/nahbar-web:$PREVIOUS_TAG"
   check "rollback: demo data survived" "$(status "$base/api/v1/clients" -H "Authorization: Bearer $token")" 200
 fi
 
