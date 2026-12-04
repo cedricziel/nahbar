@@ -59,6 +59,26 @@ func TestAbsenceAffectedVisitsListsLivePlannedVisitsInThePeriod(t *testing.T) {
 	}
 }
 
+// The planned day is the Berlin calendar day, whatever the database session zone.
+func TestAbsenceAffectedVisitsUseBerlinDays(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	atBerlin := func(day, hour, minute int) time.Time {
+		loc, _ := time.LoadLocation("Europe/Berlin")
+		return time.Date(2028, 7, day, hour, minute, 0, 0, loc)
+	}
+	earlyFirstDay := e.addVisit(t, fx, fx.ClientID, "planned", atBerlin(4, 0, 30), 30)
+	lateLastDay := e.addVisit(t, fx, fx.ClientID, "planned", atBerlin(5, 23, 30), 30)
+	e.addVisit(t, fx, fx.ClientID, "planned", atBerlin(3, 23, 30), 30)
+	e.addVisit(t, fx, fx.ClientID, "planned", atBerlin(6, 0, 30), 30)
+
+	req := e.expect(t, 201, "POST", "/api/v1/absences", fx.Tokens["field"], vac("2028-07-04", "2028-07-05"))
+	out := e.expect(t, 200, "GET", "/api/v1/absences/"+req["id"].(string)+"/affected-visits", fx.Tokens["office"], nil)
+	if ids := visitIDs(out); out["total"] != 2.0 || !ids[earlyFirstDay] || !ids[lateLastDay] {
+		t.Fatalf("affected visits %v, want the first and last Berlin day only", out)
+	}
+}
+
 func TestAbsenceAffectedVisitsAccessRules(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
