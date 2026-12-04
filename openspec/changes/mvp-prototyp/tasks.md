@@ -46,7 +46,7 @@
 
 - [x] 5.1 Rechnungserzeugung aus abgeschlossenen Einsätzen inkl. Gruppierung und Preis-Snapshot implementieren; Tests für zwei Leistungsarten und bereits abgerechnete Einsätze bestehen
 - [x] 5.2 Lückenlosen Nummernkreis je Mandant und Jahr mit Advisory Lock implementieren; Parallel-Test erzeugt keine doppelten Nummern
-- [ ] 5.3 PDF-Template mit allen Pflichtangaben und Gotenberg-Anbindung bauen; Test prüft Pflichtfelder im erzeugten PDF
+- [x] 5.3 PDF-Template mit allen Pflichtangaben in Go (fpdf) bauen; Test prüft Pflichtfelder im erzeugten PDF
 - [x] 5.4 Rechnungsstatus, Zahlungserfassung und Storno mit Gegenrechnung implementieren; Tests für Unveränderbarkeit und Storno bestehen
 - [ ] 5.5 Rechnungsliste, Erstellungsdialog, Detailansicht und PDF-Vorschau bauen; Widget-Test deckt Erstellung und Download ab
 - [x] 5.6 Fahrtenerfassung aus Check-in/Check-out, Routenberechnung, Fallback und manuelle Korrektur implementieren; Tests für Routing, Schätzung und Audit bestehen

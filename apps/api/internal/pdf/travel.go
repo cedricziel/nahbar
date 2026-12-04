@@ -4,8 +4,6 @@ import (
 	"bytes"
 	"fmt"
 	"strings"
-
-	"github.com/go-pdf/fpdf"
 )
 
 type TravelTrip struct {
@@ -25,31 +23,21 @@ type TravelStatement struct {
 }
 
 func TravelStatementPDF(p Provider, st TravelStatement) ([]byte, error) {
-	doc := fpdf.New("P", "mm", "A4", "")
-	// Uncompressed so the text stays searchable in tests and by payroll tooling.
-	doc.SetCompression(false)
-	tr := doc.UnicodeTranslatorFromDescriptor("")
-	sanitize := func(v string) string { return tr(clean(v)) }
-	doc.SetMargins(20, 18, 20)
-	doc.SetAutoPageBreak(true, 20)
-	doc.SetTitle("Fahrtkostenabrechnung "+sanitize(st.Employee), true)
-	doc.SetAuthor(sanitize(p.Name), true)
-	doc.SetCreator("Matthias API", true)
-	doc.AddPage()
+	doc := newDocument("Fahrtkostenabrechnung "+st.Employee, p.Name, 20)
 
 	const width = 170.0
 	cell := func(w, h float64, s, border string, ln int, align string, fill bool) {
-		doc.CellFormat(w, h, sanitize(s), border, ln, align, fill, 0, "")
+		doc.CellFormat(w, h, s, border, ln, align, fill, 0, "")
 	}
 
-	doc.SetFont("Helvetica", "B", 16)
+	doc.SetFont(fontFamily, "B", 16)
 	cell(width, 9, p.Name, "", 1, "L", false)
-	doc.SetFont("Helvetica", "", 9)
+	doc.SetFont(fontFamily, "", 9)
 	cell(width, 5, p.Street, "", 1, "L", false)
 	cell(width, 5, strings.TrimSpace(p.Zip+" "+p.City), "", 1, "L", false)
 	doc.Ln(8)
 
-	doc.SetFont("Helvetica", "B", 15)
+	doc.SetFont(fontFamily, "B", 15)
 	cell(width, 9, "Fahrtkostenabrechnung", "", 1, "L", false)
 	doc.Ln(2)
 	meta := [][2]string{
@@ -60,9 +48,9 @@ func TravelStatementPDF(p Provider, st TravelStatement) ([]byte, error) {
 		{"Freigabedatum", st.ApprovedAt},
 	}
 	for _, m := range meta {
-		doc.SetFont("Helvetica", "", 9)
+		doc.SetFont(fontFamily, "", 9)
 		cell(42, 5.5, m[0], "", 0, "L", false)
-		doc.SetFont("Helvetica", "B", 9)
+		doc.SetFont(fontFamily, "B", 9)
 		cell(width-42, 5.5, m[1], "", 1, "L", false)
 	}
 	doc.Ln(5)
@@ -72,26 +60,26 @@ func TravelStatementPDF(p Provider, st TravelStatement) ([]byte, error) {
 		width float64
 		align string
 	}{{"Datum", 24, "L"}, {"Von", 51, "L"}, {"Nach", 51, "L"}, {"km", 18, "R"}, {"Betrag", 26, "R"}}
-	doc.SetFont("Helvetica", "B", 9)
+	doc.SetFont(fontFamily, "B", 9)
 	doc.SetFillColor(238, 242, 241)
 	for _, c := range columns {
 		cell(c.width, 7, c.title, "1", 0, c.align, true)
 	}
 	doc.Ln(-1)
-	doc.SetFont("Helvetica", "", 9)
+	doc.SetFont(fontFamily, "", 9)
 	for _, t := range st.Trips {
 		for i, v := range []string{t.Date, truncate(t.From, 28), truncate(t.To, 28), formatKm(t.Km), formatMoney(t.AmountCents)} {
 			cell(columns[i].width, 6.5, v, "LR", 0, columns[i].align, false)
 		}
 		doc.Ln(-1)
 	}
-	doc.SetFont("Helvetica", "B", 10)
+	doc.SetFont(fontFamily, "B", 10)
 	cell(126, 8, "Summe", "LRTB", 0, "R", false)
 	cell(18, 8, formatKm(st.TotalKm), "LRTB", 0, "R", false)
-	cell(26, 8, formatMoney(st.TotalCents)+" EUR", "LRTB", 1, "R", false)
+	cell(26, 8, formatMoney(st.TotalCents)+" €", "LRTB", 1, "R", false)
 	doc.Ln(5)
-	doc.SetFont("Helvetica", "", 8)
-	doc.MultiCell(width, 4.5, sanitize("Interne Erstattung an Mitarbeitende, nicht auf Kunden- oder Kostenträgerrechnungen umlegbar."), "", "L", false)
+	doc.SetFont(fontFamily, "", 8)
+	doc.MultiCell(width, 4.5, "Interne Erstattung an Mitarbeitende, nicht auf Kunden- oder Kostenträgerrechnungen umlegbar.", "", "L", false)
 
 	var buf bytes.Buffer
 	if err := doc.Output(&buf); err != nil {
@@ -104,7 +92,7 @@ func rateText(cents int) string {
 	if cents == 0 {
 		return "gemischt"
 	}
-	return formatMoney(cents) + " EUR / km"
+	return formatMoney(cents) + " € / km"
 }
 
 func formatKm(km float64) string {

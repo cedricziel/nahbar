@@ -2,6 +2,7 @@ package pdf
 
 import (
 	"bytes"
+	"matthias/api/internal/pdf/pdftest"
 	"strings"
 	"testing"
 )
@@ -23,9 +24,10 @@ func TestTravelStatementPDF(t *testing.T) {
 	if !bytes.HasPrefix(out, []byte("%PDF")) {
 		t.Fatalf("not a PDF: %q", out[:8])
 	}
-	for _, want := range []string{"Fahrtkostenabrechnung", "Erika Mueller", "Team A", "01.05.2030 - 31.05.2030",
-		"03.06.2030", "0,30", "12,5", "3,75", "Karl Kunde", "4,2"} {
-		if !strings.Contains(string(out), want) {
+	text := pdftest.Text(out)
+	for _, want := range []string{"Fahrtkostenabrechnung", "Erika Müller", "Büro", "Team A", "01.05.2030 - 31.05.2030",
+		"03.06.2030", "0,30", "12,5", "3,75", "Karl Kunde", "4,2", "Düsseldorf", "Interne Erstattung an Mitarbeitende"} {
+		if !strings.Contains(text, want) {
 			t.Errorf("PDF text is missing %q", want)
 		}
 	}

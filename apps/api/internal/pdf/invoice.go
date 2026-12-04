@@ -1,13 +1,11 @@
-// Package pdf renders invoice documents. The prototype uses fpdf with the
-// built-in core fonts, so all text is transliterated to cp1252-safe ASCII.
+// Package pdf renders invoice, dunning and travel cost documents with fpdf and
+// an embedded UTF-8 font.
 package pdf
 
 import (
 	"bytes"
 	"fmt"
 	"strings"
-
-	"github.com/go-pdf/fpdf"
 )
 
 type Provider struct {
@@ -48,22 +46,14 @@ type Invoice struct {
 }
 
 func InvoicePDF(p Provider, r Recipient, inv Invoice) ([]byte, error) {
-	doc := fpdf.New("P", "mm", "A4", "")
-	tr := doc.UnicodeTranslatorFromDescriptor("")
-	sanitize := func(v string) string { return tr(clean(v)) }
-	doc.SetMargins(20, 18, 20)
-	doc.SetAutoPageBreak(true, 24)
-	doc.SetTitle("Rechnung "+sanitize(inv.Number), true)
-	doc.SetAuthor(sanitize(p.Name), true)
-	doc.SetCreator("Matthias API", true)
-	doc.AddPage()
+	doc := newDocument("Rechnung "+inv.Number, p.Name, 24)
 
 	width := 170.0
 	set := func(style string, size float64) {
-		doc.SetFont("Helvetica", style, size)
+		doc.SetFont(fontFamily, style, size)
 	}
 	text := func(w, h float64, s, align string, ln int) {
-		doc.CellFormat(w, h, sanitize(s), "", ln, align, false, 0, "")
+		doc.CellFormat(w, h, s, "", ln, align, false, 0, "")
 	}
 
 	set("B", 16)
@@ -104,10 +94,10 @@ func InvoicePDF(p Provider, r Recipient, inv Invoice) ([]byte, error) {
 		{"Zahlungsziel", inv.DueDate},
 	}
 	for _, m := range meta {
-		doc.SetFont("Helvetica", "", 9)
-		doc.CellFormat(42, 5.5, sanitize(m[0]), "", 0, "L", false, 0, "")
-		doc.SetFont("Helvetica", "B", 9)
-		doc.CellFormat(width-42, 5.5, sanitize(m[1]), "", 1, "L", false, 0, "")
+		set("", 9)
+		doc.CellFormat(42, 5.5, m[0], "", 0, "L", false, 0, "")
+		set("B", 9)
+		doc.CellFormat(width-42, 5.5, m[1], "", 1, "L", false, 0, "")
 	}
 	doc.Ln(5)
 
@@ -122,41 +112,38 @@ func InvoicePDF(p Provider, r Recipient, inv Invoice) ([]byte, error) {
 
 	set("", 9)
 	for i, l := range inv.Lines {
-		desc := sanitize(l.Description)
-		if len(desc) > 46 {
-			desc = desc[:46]
-		}
+		desc := truncate(l.Description, 46)
 		doc.CellFormat(12, 7, fmt.Sprintf("%d", i+1), "LR", 0, "C", false, 0, "")
 		doc.CellFormat(84, 7, desc, "LR", 0, "L", false, 0, "")
 		doc.CellFormat(24, 7, formatHours(l.Hours), "LR", 0, "R", false, 0, "")
-		doc.CellFormat(25, 7, formatMoney(l.UnitPriceCents)+" / Std.", "LR", 0, "R", false, 0, "")
+		doc.CellFormat(25, 7, formatMoney(l.UnitPriceCents)+" € / Std.", "LR", 0, "R", false, 0, "")
 		doc.CellFormat(25, 7, formatMoney(l.AmountCents), "LR", 1, "R", false, 0, "")
 	}
 	set("B", 10)
 	doc.CellFormat(120, 8, "Gesamtbetrag", "LRB", 0, "R", false, 0, "")
-	doc.CellFormat(25, 8, "EUR", "LRB", 0, "R", false, 0, "")
+	doc.CellFormat(25, 8, "€", "LRB", 0, "R", false, 0, "")
 	doc.CellFormat(25, 8, formatMoney(inv.TotalCents), "LRB", 1, "R", false, 0, "")
 	doc.Ln(2)
-	doc.CellFormat(0, 7, sanitize("Gesamtbetrag: "+formatMoney(inv.TotalCents)+" EUR"), "", 1, "R", false, 0, "")
+	doc.CellFormat(0, 7, "Gesamtbetrag: "+formatMoney(inv.TotalCents)+" €", "", 1, "R", false, 0, "")
 	doc.Ln(5)
 
 	set("", 9)
 	if inv.Note != "" {
-		doc.MultiCell(width, 5, sanitize(inv.Note), "", "L", false)
+		doc.MultiCell(width, 5, inv.Note, "", "L", false)
 		doc.Ln(2)
 	}
-	doc.MultiCell(width, 5, sanitize("Zahlbar innerhalb von 14 Tagen nach Rechnungsdatum ohne Abzug"+
-		dueSuffix(inv.DueDate)+"."), "", "L", false)
+	doc.MultiCell(width, 5, "Zahlbar innerhalb von 14 Tagen nach Rechnungsdatum ohne Abzug"+
+		dueSuffix(inv.DueDate)+".", "", "L", false)
 	doc.Ln(3)
-	doc.MultiCell(width, 5, sanitize("Bankverbindung: Musterbank Düsseldorf · IBAN DE00 0000 0000 0000 0000 00 · BIC XXXXXXXX"), "", "L", false)
+	doc.MultiCell(width, 5, "Bankverbindung: Musterbank Düsseldorf · IBAN DE00 0000 0000 0000 0000 00 · BIC XXXXXXXX", "", "L", false)
 	doc.Ln(3)
-	doc.MultiCell(width, 5, sanitize("Hinweis: Die Leistungen sind gemäß § 4 Nr. 16g UStG von der Umsatzsteuer befreit."), "", "L", false)
+	doc.MultiCell(width, 5, "Hinweis: Die Leistungen sind gemäß § 4 Nr. 16g UStG von der Umsatzsteuer befreit.", "", "L", false)
 
 	doc.SetAutoPageBreak(false, 0)
 	doc.SetY(-25)
 	set("", 8)
 	doc.SetTextColor(110, 110, 110)
-	doc.CellFormat(0, 5, sanitize(fmt.Sprintf("%s · %s · %s · Steuernummer %s", p.Name, p.Street, strings.TrimSpace(p.Zip+" "+p.City), p.TaxID)), "", 0, "L", false, 0, "")
+	doc.CellFormat(0, 5, fmt.Sprintf("%s · %s · %s · Steuernummer %s", p.Name, p.Street, strings.TrimSpace(p.Zip+" "+p.City), p.TaxID), "", 0, "L", false, 0, "")
 
 	var buf bytes.Buffer
 	if err := doc.Output(&buf); err != nil {
@@ -173,7 +160,7 @@ func dueSuffix(due string) string {
 }
 
 func formatHours(h float64) string {
-	return fmt.Sprintf("%.2f", h)
+	return strings.Replace(fmt.Sprintf("%.2f", h), ".", ",", 1)
 }
 
 func formatMoney(cents int) string {
@@ -200,47 +187,4 @@ func formatMoney(cents int) string {
 		return "-" + out
 	}
 	return out
-}
-
-// clean keeps the document inside the cp1252 core font range by folding
-// common typographic characters and German umlauts to ASCII.
-func clean(s string) string {
-	var b strings.Builder
-	for _, r := range s {
-		switch r {
-		case 'ä':
-			b.WriteString("ae")
-		case 'ö':
-			b.WriteString("oe")
-		case 'ü':
-			b.WriteString("ue")
-		case 'Ä':
-			b.WriteString("Ae")
-		case 'Ö':
-			b.WriteString("Oe")
-		case 'Ü':
-			b.WriteString("Ue")
-		case 'ß':
-			b.WriteString("ss")
-		case '€':
-			b.WriteString("EUR")
-		case '–', '—', '−':
-			b.WriteByte('-')
-		case '„', '“', '”', '‚', '‘', '’':
-			b.WriteByte('"')
-		case '…':
-			b.WriteString("...")
-		case '\u00a0', '\u202f':
-			b.WriteByte(' ')
-		default:
-			if r == '\n' || r == '\t' || (r >= 32 && r <= 126) {
-				b.WriteRune(r)
-			} else if r >= 160 && r <= 255 {
-				b.WriteRune(r)
-			} else {
-				b.WriteByte('?')
-			}
-		}
-	}
-	return b.String()
 }

@@ -3,8 +3,6 @@ package pdf
 import (
 	"bytes"
 	"strings"
-
-	"github.com/go-pdf/fpdf"
 )
 
 // Dunning is one dunning letter. FeeCents is the sum of the fees charged up to
@@ -28,25 +26,15 @@ var dunningIntros = [...]string{
 }
 
 func DunningPDF(p Provider, r Recipient, d Dunning) ([]byte, error) {
-	doc := fpdf.New("P", "mm", "A4", "")
-	// Uncompressed so the text stays searchable in tests and archives.
-	doc.SetCompression(false)
-	tr := doc.UnicodeTranslatorFromDescriptor("")
-	sanitize := func(v string) string { return tr(clean(v)) }
-	doc.SetMargins(20, 18, 20)
-	doc.SetAutoPageBreak(true, 24)
 	title := dunningTitles[d.Level]
-	doc.SetTitle(sanitize(title+" "+d.Number), true)
-	doc.SetAuthor(sanitize(p.Name), true)
-	doc.SetCreator("Matthias API", true)
-	doc.AddPage()
+	doc := newDocument(title+" "+d.Number, p.Name, 24)
 
 	const width = 170.0
-	set := func(style string, size float64) { doc.SetFont("Helvetica", style, size) }
+	set := func(style string, size float64) { doc.SetFont(fontFamily, style, size) }
 	line := func(w, h float64, s, align string, ln int) {
-		doc.CellFormat(w, h, sanitize(s), "", ln, align, false, 0, "")
+		doc.CellFormat(w, h, s, "", ln, align, false, 0, "")
 	}
-	paragraph := func(s string) { doc.MultiCell(width, 5, sanitize(s), "", "L", false) }
+	paragraph := func(s string) { doc.MultiCell(width, 5, s, "", "L", false) }
 
 	set("B", 16)
 	line(width, 9, p.Name, "L", 1)
@@ -85,7 +73,7 @@ func DunningPDF(p Provider, r Recipient, d Dunning) ([]byte, error) {
 		set(style, 10)
 		line(70, 6.5, label, "L", 0)
 		line(30, 6.5, value, "R", 0)
-		line(15, 6.5, "EUR", "L", 1)
+		line(15, 6.5, "€", "L", 1)
 	}
 	row("Rechnungsbetrag", formatMoney(d.InvoiceCents), false)
 	if d.FeeCents > 0 {
