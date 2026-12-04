@@ -130,6 +130,34 @@ void main() {
     expect(state.pendingAbsences, 0);
   });
 
+  test(
+    'confirming a pending assistant action sends its id and applies the result',
+    () async {
+      RequestOptions? sent;
+      final state = stateWithAbsence((request) {
+        sent = request;
+        return {
+          'reply': 'Der Urlaub wurde genehmigt.',
+          'toolCall': {
+            'name': 'approve_absence',
+            'arguments': {'employeeName': 'Sabine Vogt'},
+            'result': {'approved': true, 'id': 'absence'},
+          },
+        };
+      });
+      addTearDown(state.dispose);
+      expect(await state.connect('demo@matthias.de', 'demo1234'), isTrue);
+
+      final response = await state.assistantConfirm('action-1');
+
+      expect(sent?.method, 'POST');
+      expect(sent?.path, '/assistant/confirm');
+      expect(sent?.data, {'id': 'action-1'});
+      expect(response['reply'], 'Der Urlaub wurde genehmigt.');
+      expect(state.absences.single.status, 'approved');
+    },
+  );
+
   test('a rejected absence approval preserves the local status', () async {
     final state = stateWithAbsence((request) {
       throw DioException(
@@ -168,6 +196,7 @@ AppState stateWithAbsence(
     };
   }
   if (request.path == '/absences/absence/approve') return decide(request);
+  if (request.path == '/assistant/confirm') return decide(request);
   return {'items': []};
 });
 
