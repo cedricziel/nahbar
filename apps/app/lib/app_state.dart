@@ -174,6 +174,15 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Signs out because the device was left alone. Like a manual sign-out, it
+  /// drops the loaded customer data; [message] is shown on the login screen.
+  void expireSession(String message) {
+    if (!connected) return;
+    openDemo();
+    error = message;
+    notifyListeners();
+  }
+
   void _replaceAll<T>(List<T> target, List<T> items) {
     target
       ..clear()
