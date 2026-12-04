@@ -27,6 +27,6 @@
 
 - [x] 4.1 Rate-Limiting und IP-/Gerätebindung für API-Schlüssel ergänzen; Missbrauchstest besteht
 - [x] 4.2 Optionalen LLM-Modus für den eingebauten Assistenten über OpenAI-kompatible Schnittstelle ergänzen; Tool-Calling-Test besteht
-- [ ] 4.3 UI an die echte Backend-Assistenten- und Schlüssel-API anbinden; Login und Tool-Aufruf funktionieren gegen die gehostete API
+- [x] 4.3 UI an die echte Backend-Assistenten- und Schlüssel-API anbinden; Login und Tool-Aufruf funktionieren gegen die gehostete API
 - [x] 4.4 Assistent und MCP auf Hive deployen; `https://nahbar.58lab.org/mcp` antwortet auf `initialize`
 - [x] 4.5 Dokumentation für Claude/ChatGPT-Anbindung und Schlüsselverwaltung ergänzen
