@@ -20,7 +20,7 @@ const hoursStrongPercent = 120
 // warnings found alongside them. "error" carries the first conflict for clients
 // that only show a single message.
 func writeConflict(w http.ResponseWriter, conflicts, warnings []string) {
-	writeJSON(w, http.StatusConflict, map[string]any{"error": conflicts[0], "conflicts": conflicts, "warnings": warnings})
+	writeGerman(w, http.StatusConflict, map[string]any{"error": conflicts[0], "conflicts": conflicts, "warnings": warnings})
 }
 
 // weeklyHoursWarning returns the German warning for an employee planned above
@@ -119,9 +119,9 @@ func seriesExitConflict(exit *time.Time, validFrom time.Time, validTo *time.Time
 	case exit == nil:
 		return ""
 	case validFrom.After(*exit):
-		return "Mitarbeiter ist nach dem Austritt am " + exit.Format("02.01.2006") + " nicht mehr einplanbar"
+		return "Mitarbeiter:in ist nach dem Austritt am " + exit.Format("02.01.2006") + " nicht mehr einplanbar"
 	case validTo == nil || validTo.After(*exit):
-		return "Mitarbeiter scheidet am " + exit.Format("02.01.2006") + " aus – die Serie muss spätestens an diesem Tag enden"
+		return "Mitarbeiter:in scheidet am " + exit.Format("02.01.2006") + " aus – die Serie muss spätestens an diesem Tag enden"
 	}
 	return ""
 }

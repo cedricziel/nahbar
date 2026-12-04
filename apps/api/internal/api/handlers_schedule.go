@@ -355,7 +355,7 @@ func (s *Server) splitAssignment(w http.ResponseWriter, r *http.Request) {
 	}
 	if _, err := parseDate(req.From); err != nil || !old.Active || req.From <= old.ValidFrom || req.From < today() ||
 		(old.ValidTo != "" && req.From > old.ValidTo) {
-		fail(w, http.StatusBadRequest, "Das Datum muss nach dem Beginn der aktiven Serie, innerhalb ihrer Laufzeit und nicht in der Vergangenheit liegen")
+		fail(w, http.StatusBadRequest, "date must lie within the active series and not in the past")
 		return
 	}
 

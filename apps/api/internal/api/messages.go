@@ -1,0 +1,132 @@
+package api
+
+import (
+	"fmt"
+	"net/http"
+)
+
+// userMessage is the German text the app shows for an English API error, plus
+// a stable reason code for refusals the app may react to.
+type userMessage struct {
+	reason, text string
+}
+
+// userMessages maps the English message of each user-facing 4xx to its German
+// text. TestUserFacingErrorsHaveGermanMessages keeps it complete.
+var userMessages = map[string]userMessage{
+	"a DATEV export must stay within one calendar year":                     {"", "Ein DATEV-Export darf nur Rechnungen aus einem Kalenderjahr enthalten."},
+	"a correction reason is required":                                       {"", "Bitte einen Grund für die Korrektur angeben."},
+	"a reason is required to exceed the budget":                             {"", "Bitte begründen, warum das Budget überschritten werden darf."},
+	"a reason is required":                                                  {"", "Bitte einen Grund angeben."},
+	"a rejection reason is required":                                        {"", "Bitte einen Grund für die Ablehnung angeben."},
+	"a visit can only move within the week of its series":                   {"", "Ein Einsatz einer Serie lässt sich nur innerhalb seiner Woche verschieben."},
+	"absence range is too long":                                             {"", "Der Zeitraum ist zu lang."},
+	"asOf must be a date (YYYY-MM-DD)":                                      {"", "Bitte ein gültiges Datum angeben."},
+	"client and staff roles cannot be swapped":                              {"", "Ein Kundenzugang kann nicht in einen Personalzugang umgewandelt werden und umgekehrt."},
+	"client has assignment billing but no payer":                            {"", "Für die Abrechnung per Abtretung fehlt beim Kunden die Pflegekasse."},
+	"clientId is required":                                                  {"", "Bitte einen Kunden auswählen."},
+	"current password is wrong":                                             {"", "Das bisherige Passwort stimmt nicht."},
+	"currentPassword and newPassword are required":                          {"", "Bitte aktuelles und neues Passwort eingeben."},
+	"date must lie within the active series and not in the past":            {"", "Das Datum muss nach dem Beginn der aktiven Serie, innerhalb ihrer Laufzeit und nicht in der Vergangenheit liegen."},
+	"date, startTime and endTime must be valid and the end after the start": {"", "Bitte Datum, Beginn und Ende prüfen. Das Ende muss nach dem Beginn liegen."},
+	"distanceKm must be between 0 and 5000":                                 {"", "Die Strecke muss zwischen 0 und 5.000 km liegen."},
+	"email and password are required":                                       {"", "Bitte E-Mail und Passwort eingeben."},
+	"employeeId is required":                                                {"", "Bitte eine Mitarbeiter:in auswählen."},
+	"endDate must be a date (YYYY-MM-DD)":                                   {"", "Bitte ein gültiges Enddatum angeben."},
+	"endDate must not be before startDate":                                  {"", "Das Enddatum darf nicht vor dem Beginn liegen."},
+	"feeCents must list one fee per dunning level":                          {"", "Bitte für jede Mahnstufe eine Gebühr angeben."},
+	"fees must be between 0 and 1000 EUR":                                   {"", "Die Gebühren müssen zwischen 0 und 1.000 € liegen."},
+	"format must be csv or datev":                                           {"", "Bitte als Format CSV oder DATEV wählen."},
+	"from and to must be YYYY-MM-DD":                                        {"", "Bitte einen gültigen Zeitraum angeben."},
+	"fromLevel must be between 0 and 3":                                     {"", "Die Mahnstufe muss zwischen 0 und 3 liegen."},
+	"id is required":                                                        {"", "Bitte einen Eintrag auswählen."},
+	"invalid employmentType":                                                {"", "Bitte eine gültige Beschäftigungsart wählen."},
+	"invalid or expired link":                                               {"", "Der Link ist ungültig, abgelaufen oder wurde schon benutzt. Bitte im Büro einen neuen anfordern."},
+	"message is required":                                                   {"", "Bitte eine Nachricht eingeben."},
+	"month must be YYYY-MM":                                                 {"", "Bitte einen gültigen Monat angeben."},
+	"name is required":                                                      {"", "Bitte einen Namen angeben."},
+	"no billable visits in this period":                                     {"", "In diesem Zeitraum gibt es keine abrechenbaren Einsätze."},
+	"no uninvoiced trips in this month":                                     {"", "In diesem Monat gibt es keine Fahrten, die noch nicht abgerechnet sind."},
+	"note is too long":                                                      {"", "Die Notiz ist zu lang."},
+	"period is too long":                                                    {"", "Der Zeitraum ist zu lang."},
+	"periodStart and periodEnd must be a valid date range":                  {"", "Bitte einen gültigen Abrechnungszeitraum angeben."},
+	"rateCents must be between 1 and 500":                                   {"", "Die Kilometerpauschale muss zwischen 0,01 € und 5,00 € liegen."},
+	"startDate and endDate must be YYYY-MM-DD":                              {"", "Bitte gültige Daten für Beginn und Ende angeben."},
+	"the period contains no working days":                                   {"", "Der Zeitraum enthält keine Arbeitstage."},
+	"to must not be before from":                                            {"", "Das Ende darf nicht vor dem Beginn liegen."},
+	"token and password are required":                                       {"", "Bitte ein neues Passwort eingeben."},
+	"type must be vacation, sick or other":                                  {"", "Bitte als Art Urlaub, Krankheit oder Sonstiges wählen."},
+	"vacation must not span two calendar years, file one request per year":  {"", "Urlaub darf nicht über den Jahreswechsel gehen. Bitte je Jahr einen eigenen Antrag stellen."},
+	"validFrom must be YYYY-MM-DD":                                          {"", "Bitte ein gültiges Datum für „Gültig ab“ angeben."},
+	"visit is already assigned to this employee":                            {"", "Der Einsatz ist dieser Person bereits zugewiesen."},
+	"weekStart must be a date (YYYY-MM-DD)":                                 {"", "Bitte eine gültige Woche angeben."},
+	"year must be a four-digit year":                                        {"", "Bitte ein gültiges Jahr angeben."},
+	"you cannot change your own login here":                                 {"", "Den eigenen Zugang kannst du hier nicht ändern."},
+	"password must have at least 10 characters":                             {"", "Das Passwort braucht mindestens 10 Zeichen."},
+	"password must not exceed 72 bytes":                                     {"", "Das Passwort ist zu lang. Bitte wähle ein kürzeres."},
+	"password is too common":                                                {"", "Dieses Passwort ist zu verbreitet. Bitte wähle ein anderes."},
+	"consultantNumber must be between 1001 and 9999999":                     {"", "Die Beraternummer muss zwischen 1001 und 9999999 liegen."},
+	"clientNumber must be between 1 and 99999":                              {"", "Die Mandantennummer muss zwischen 1 und 99999 liegen."},
+	"revenueAccount must have four digits":                                  {"", "Das Erlöskonto muss vierstellig sein."},
+	"debtorAccount must have five digits":                                   {"", "Das Debitorenkonto muss fünfstellig sein."},
+	"a travel statement for this month already exists":                      {"statement_exists", "Für diesen Monat gibt es bereits eine Fahrtkostenabrechnung."},
+	"absence could not be approved":                                         {"state_changed", "Die Abwesenheit wurde inzwischen geändert. Bitte neu laden."},
+	"absence could not be cancelled":                                        {"state_changed", "Die Abwesenheit wurde inzwischen geändert. Bitte neu laden."},
+	"absence could not be rejected":                                         {"state_changed", "Die Abwesenheit wurde inzwischen geändert. Bitte neu laden."},
+	"dunning level changed, reload and try again":                           {"state_changed", "Die Mahnstufe hat sich inzwischen geändert. Bitte neu laden und erneut versuchen."},
+	"employee is not active":                                                {"employee_inactive", "Die Mitarbeiter:in ist nicht aktiv."},
+	"substitute is not active":                                              {"employee_inactive", "Die Vertretung ist nicht aktiv."},
+	"invoice has no lines":                                                  {"no_lines", "Die Rechnung enthält keine Positionen."},
+	"invoice is not overdue":                                                {"not_overdue", "Die Rechnung ist noch nicht überfällig."},
+	"login is blocked":                                                      {"login_blocked", "Dieser Zugang ist gesperrt. Bitte ihn zuerst entsperren."},
+	"maximum dunning level reached":                                         {"max_dunning_level", "Die höchste Mahnstufe ist bereits erreicht."},
+	"only approved statements can be exported":                              {"not_approved", "Nur freigegebene Abrechnungen können exportiert werden."},
+	"only draft invoices can be issued":                                     {"not_draft", "Nur Rechnungsentwürfe können ausgestellt werden."},
+	"only draft or rejected statements can be submitted":                    {"not_draft", "Nur Entwürfe und abgelehnte Abrechnungen können eingereicht werden."},
+	"only incomplete trips can be discarded":                                {"not_incomplete", "Nur unvollständige Fahrten können verworfen werden."},
+	"only issued invoices can be paid":                                      {"not_issued", "Nur ausgestellte Rechnungen können als bezahlt markiert werden."},
+	"only issued or paid invoices can be cancelled":                         {"not_issued", "Nur ausgestellte oder bezahlte Rechnungen können storniert werden."},
+	"only issued, unpaid invoices can be dunned":                            {"not_issued", "Nur ausgestellte, unbezahlte Rechnungen können gemahnt werden."},
+	"only planned visits can be reassigned":                                 {"not_planned", "Nur geplante Einsätze können neu zugewiesen werden."},
+	"only planned visits can be rescheduled":                                {"not_planned", "Nur geplante Einsätze können verschoben werden."},
+	"only requested absences can be approved":                               {"not_requested", "Nur beantragte Abwesenheiten können genehmigt werden."},
+	"only requested absences can be rejected":                               {"not_requested", "Nur beantragte Abwesenheiten können abgelehnt werden."},
+	"only requested or approved absences can be cancelled":                  {"not_requested", "Nur beantragte oder genehmigte Abwesenheiten können storniert werden."},
+	"only submitted statements can be approved":                             {"not_submitted", "Nur eingereichte Abrechnungen können freigegeben werden."},
+	"only submitted statements can be rejected":                             {"not_submitted", "Nur eingereichte Abrechnungen können abgelehnt werden."},
+	"the absence period is already over":                                    {"absence_over", "Der Zeitraum der Abwesenheit ist bereits vorbei."},
+	"there is already an absence in this period":                            {"absence_overlap", "In diesem Zeitraum gibt es bereits eine Abwesenheit."},
+	"travel statement is locked":                                            {"statement_locked", "Die Fahrtkostenabrechnung ist bereits eingereicht und kann nicht mehr geändert werden."},
+	"trip was discarded":                                                    {"trip_discarded", "Die Fahrt wurde verworfen."},
+	"too many failed attempts, try again later":                             {"", "Zu viele Fehlversuche. Bitte später erneut versuchen."},
+	"rate limit exceeded":                                                   {"", "Zu viele Anfragen. Bitte kurz warten und erneut versuchen."},
+	"too many failed login attempts, try again later":                       {"", "Zu viele fehlgeschlagene Anmeldungen. Bitte später erneut versuchen."},
+	"idempotency key was used for a different request":                      {"", "Diese Anfrage wurde bereits mit anderen Daten gesendet. Bitte neu laden."},
+	"only JPEG, PNG and WebP photos and MP4, WebM, Ogg, MP3, AAC and WAV audio are accepted": {"", "Erlaubt sind Fotos (JPEG, PNG, WebP) und Audio (MP4, WebM, Ogg, MP3, AAC, WAV)."},
+	"only PDF documents and JPEG or PNG scans are accepted":                                  {"", "Erlaubt sind PDF-Dokumente und Scans als JPEG oder PNG."},
+}
+
+func failInsufficientBalance(w http.ResponseWriter, requested, available float64) {
+	writeJSON(w, http.StatusConflict, map[string]any{
+		"error": fmt.Sprintf("insufficient vacation balance: %.1f requested, %.1f available", requested, available),
+		"message": fmt.Sprintf("Nicht genug Resturlaub: %s beantragt, %s verfügbar.",
+			germanDays(requested), germanDays(available)),
+		"reason":        "insufficient_balance",
+		"requestedDays": requested,
+		"availableDays": available,
+	})
+}
+
+func germanDays(days float64) string {
+	if days == 1 {
+		return "1 Tag"
+	}
+	return germanHours(days) + " Tage"
+}
+
+// writeGerman answers a refusal whose "error" already is German text for the
+// user, so it doubles as "message".
+func writeGerman(w http.ResponseWriter, status int, body map[string]any) {
+	body["message"] = body["error"]
+	writeJSON(w, status, body)
+}

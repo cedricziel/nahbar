@@ -420,7 +420,7 @@ func (s *Server) createAPIKey(w http.ResponseWriter, r *http.Request) {
 	}
 	allowed, err := parseAllowedCIDRs(req.AllowedCIDRs)
 	if err != nil {
-		fail(w, http.StatusBadRequest, err.Error())
+		failWith(w, http.StatusBadRequest, err.Error(), userMessage{text: "Mindestens eine IP-Adresse oder ein Netz ist ungültig."})
 		return
 	}
 	key, hash, err := newAPIKey()

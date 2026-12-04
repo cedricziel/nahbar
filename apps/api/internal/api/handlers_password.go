@@ -31,7 +31,7 @@ func (s *Server) setPassword(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := auth.ValidatePassword(req.Password); err != nil {
 		refund()
-		fail(w, http.StatusBadRequest, err.Error())
+		failWith(w, http.StatusBadRequest, err.Error(), userMessages[err.Error()])
 		return
 	}
 	hash, err := auth.HashPassword(req.Password)
@@ -85,7 +85,7 @@ func (s *Server) changePassword(w http.ResponseWriter, r *http.Request) {
 	}
 	refund()
 	if err := auth.ValidatePassword(req.NewPassword); err != nil {
-		fail(w, http.StatusBadRequest, err.Error())
+		failWith(w, http.StatusBadRequest, err.Error(), userMessages[err.Error()])
 		return
 	}
 	hash, err := auth.HashPassword(req.NewPassword)

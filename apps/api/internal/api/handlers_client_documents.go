@@ -117,7 +117,8 @@ func (s *Server) uploadClientDocument(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if existing >= maxDocumentsPerClient {
-		fail(w, http.StatusConflict, "a client takes at most "+strconv.Itoa(maxDocumentsPerClient)+" documents")
+		failWith(w, http.StatusConflict, "a client takes at most "+strconv.Itoa(maxDocumentsPerClient)+" documents",
+			userMessage{"limit", "Pro Kunde sind höchstens " + strconv.Itoa(maxDocumentsPerClient) + " Dokumente möglich."})
 		return
 	}
 	filename, data, code, message := readUploadedFile(w, r)

@@ -173,7 +173,7 @@ func (s *Server) createAbsence(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if days > balance.Available() {
-			fail(w, http.StatusConflict, fmt.Sprintf("insufficient vacation balance: %.1f requested, %.1f available", days, balance.Available()))
+			failInsufficientBalance(w, days, balance.Available())
 			return
 		}
 	}
@@ -240,7 +240,7 @@ func (s *Server) approveAbsence(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if days > balance.Remaining() {
-			fail(w, http.StatusConflict, fmt.Sprintf("insufficient vacation balance: %.1f of %.1f days remaining", days, balance.Remaining()))
+			failInsufficientBalance(w, days, balance.Remaining())
 			return
 		}
 	}
