@@ -469,16 +469,40 @@ class _BalanceRow extends StatelessWidget {
               ],
             ),
           ),
-          Text(
-            '${employee.vacationRemaining.toStringAsFixed(0)} Tage übrig',
-            style: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: NahbarColors.teal,
-            ),
-          ),
+          _RemainingDays(employee: employee),
         ],
       ),
+    );
+  }
+}
+
+const _remainingStyle = TextStyle(
+  fontSize: 12,
+  fontWeight: FontWeight.w700,
+  color: NahbarColors.teal,
+);
+const _pendingStyle = TextStyle(fontSize: 10.5, color: NahbarColors.amber);
+
+String _pendingLabel(Employee e) =>
+    '${e.vacationPending.toStringAsFixed(0)} Tage beantragt';
+
+/// Remaining vacation plus the days that open requests already reserve.
+class _RemainingDays extends StatelessWidget {
+  const _RemainingDays({required this.employee});
+  final Employee employee;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Text(
+          '${employee.vacationRemaining.toStringAsFixed(0)} Tage übrig',
+          style: _remainingStyle,
+        ),
+        if (employee.vacationPending > 0)
+          Text(_pendingLabel(employee), style: _pendingStyle),
+      ],
     );
   }
 }
@@ -617,11 +641,7 @@ class _MobileBalanceList extends StatelessWidget {
                     ),
                     Text(
                       '${e.vacationRemaining.toStringAsFixed(0)} Tage',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: NahbarColors.teal,
-                      ),
+                      style: _remainingStyle,
                     ),
                   ],
                 ),
@@ -632,6 +652,10 @@ class _MobileBalanceList extends StatelessWidget {
                       : e.vacationUsed / e.vacationDays * 100,
                   height: 5,
                 ),
+                if (e.vacationPending > 0) ...[
+                  const SizedBox(height: 4),
+                  Text(_pendingLabel(e), style: _pendingStyle),
+                ],
               ],
             ),
           ),

@@ -126,6 +126,7 @@ class Employee {
     this.email = '',
     this.location = '',
     this.qualificationValidUntil = const {},
+    this.vacationPending = 0,
   });
 
   final String email;
@@ -143,8 +144,8 @@ class Employee {
   final double targetHours;
   final double plannedHours;
   final double actualHours;
-  final double vacationDays;
-  final double vacationUsed;
+  double vacationDays;
+  double vacationUsed;
   final List<String> qualifications;
   final bool active;
 
@@ -153,9 +154,20 @@ class Employee {
       targetHours == 0 ? 0 : actualHours / targetHours * 100;
   double get planPercent =>
       targetHours == 0 ? 0 : plannedHours / targetHours * 100;
-  final double vacationCarryover;
+  double vacationCarryover;
+
+  /// Days of open requests; they reserve vacation without reducing the balance.
+  double vacationPending;
   double get vacationRemaining =>
       vacationDays + vacationCarryover - vacationUsed;
+
+  void applyBalance(VacationBalance balance) {
+    vacationDays = balance.entitlement;
+    vacationCarryover = balance.carryover;
+    vacationUsed = balance.approved;
+    vacationPending = balance.pending;
+  }
+
   String get employmentLabel => switch (employmentType) {
     'full_time' => 'Vollzeit',
     'part_time' => 'Teilzeit',
@@ -163,6 +175,21 @@ class Employee {
     'honorary' => 'Ehrenamt',
     _ => employmentType,
   };
+}
+
+/// One employee's vacation figures for a calendar year, as the API computes them.
+class VacationBalance {
+  const VacationBalance({
+    required this.entitlement,
+    required this.carryover,
+    required this.approved,
+    required this.pending,
+  });
+
+  final double entitlement;
+  final double carryover;
+  final double approved;
+  final double pending;
 }
 
 class ServiceType {

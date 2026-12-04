@@ -238,6 +238,17 @@ Absence absenceFromJson(Json row) => Absence(
   note: row.text('note'),
 );
 
+VacationBalance vacationBalanceFromJson(Json row) => VacationBalance(
+  entitlement: row.decimal('entitlement'),
+  carryover: row.decimal('carryover'),
+  approved: row.decimal('approved'),
+  pending: row.decimal('pending'),
+);
+
+Map<String, String> holidaysFromJson(Json row) => {
+  for (final item in row.rows('items')) item.text('date'): item.text('name'),
+};
+
 Invoice invoiceFromJson(Json row) => Invoice(
   id: row.text('id'),
   number: row.text('number').isEmpty ? '—' : row.text('number'),

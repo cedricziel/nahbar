@@ -216,6 +216,22 @@ class ApiClient {
       _list('/service-types', serviceTypeFromJson);
   Future<List<Payer>> payers() => _list('/payers', payerFromJson);
   Future<List<Absence>> absences() => _list('/absences', absenceFromJson);
+
+  /// The year's vacation figures of one employee (current year by default).
+  Future<VacationBalance> vacationBalance(
+    String employeeId, {
+    int? year,
+  }) async => vacationBalanceFromJson(
+    await _request(
+      '/absences/balance',
+      query: {'employeeId': employeeId, 'year': ?year},
+    ),
+  );
+
+  /// NRW public holidays of [year] by ISO date.
+  Future<Map<String, String>> holidays(int year) async =>
+      holidaysFromJson(await _request('/holidays', query: {'year': year}));
+
   Future<List<Invoice>> invoices() => _list('/invoices', invoiceFromJson);
   Future<List<Visit>> visits() => _list('/visits', visitFromJson);
 
