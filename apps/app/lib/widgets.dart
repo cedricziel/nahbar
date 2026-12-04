@@ -146,8 +146,7 @@ class PageHeader extends StatelessWidget {
   }
 }
 
-/// Keeps dense admin tables usable on narrow screens: below [minWidth] the
-/// table scrolls horizontally instead of squeezing its columns.
+/// One list row as a card on narrow screens, in place of a table row.
 class MobileCard extends StatelessWidget {
   const MobileCard({super.key, required this.child, this.onTap});
 
@@ -175,6 +174,8 @@ class MobileCard extends StatelessWidget {
   }
 }
 
+/// Keeps dense admin tables usable on narrow screens: below [minWidth] the
+/// table scrolls horizontally instead of squeezing its columns.
 class ResponsiveTable extends StatelessWidget {
   const ResponsiveTable({super.key, required this.child, this.minWidth = 900});
 
