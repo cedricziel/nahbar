@@ -7,12 +7,13 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5"
 
 	"matthias/api/internal/webhooks"
 )
 
-// auditEntity names webhook subscriptions in the audit trail.
-const auditEntity = "webhook_subscription"
+// auditWebhook names webhook subscriptions in the audit trail.
+const auditWebhook = "webhook_subscription"
 
 // WebhookSubscription is a subscription as every response shows it: without
 // the secret, which only create and rotate reveal.
@@ -53,15 +54,13 @@ const deliveryColumns = `id::text, subscription_id::text, event_type, status, at
 	CASE WHEN status='pending' THEN next_attempt_at END, last_attempt_at, last_status_code,
 	COALESCE(last_response,''), COALESCE(last_error,''), created_at`
 
-type rowScanner interface{ Scan(...any) error }
-
-func scanWebhook(row rowScanner) (WebhookSubscription, error) {
+func scanWebhook(row pgx.Row) (WebhookSubscription, error) {
 	var w WebhookSubscription
 	err := row.Scan(&w.ID, &w.URL, &w.EventTypes, &w.Active, &w.ConsecutiveFailures, &w.CreatedAt, &w.UpdatedAt)
 	return w, err
 }
 
-func scanDelivery(row rowScanner) (WebhookDelivery, error) {
+func scanDelivery(row pgx.Row) (WebhookDelivery, error) {
 	var d WebhookDelivery
 	err := row.Scan(&d.ID, &d.SubscriptionID, &d.EventType, &d.Status, &d.Attempts, &d.NextAttemptAt,
 		&d.LastAttemptAt, &d.LastStatusCode, &d.LastResponse, &d.LastError, &d.CreatedAt)
@@ -116,13 +115,6 @@ func (s *Server) getWebhook(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// checkWebhookURL and checkEventTypes add the field error for a bad value.
-func (s *Server) checkWebhookURL(f fieldErrors, raw string) {
-	if err := webhooks.ValidateURL(raw, s.cfg.WebhookAllowPrivateTargets); err != nil {
-		f.add("url", "invalid")
-	}
-}
-
 // normalizeEventTypes checks the types against the catalog and drops duplicates.
 func normalizeEventTypes(f fieldErrors, types []string) []string {
 	out := make([]string, 0, len(types))
@@ -149,7 +141,10 @@ func (s *Server) createWebhook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	f := fieldErrors{}
-	s.checkWebhookURL(f, strings.TrimSpace(req.URL))
+	target := strings.TrimSpace(req.URL)
+	if webhooks.ValidateURL(target, s.cfg.WebhookAllowPrivateTargets) != nil {
+		f.add("url", "invalid")
+	}
 	types := normalizeEventTypes(f, req.EventTypes)
 	if len(f) > 0 {
 		failValidation(w, f)
@@ -160,12 +155,12 @@ func (s *Server) createWebhook(w http.ResponseWriter, r *http.Request) {
 	hook, err := scanWebhook(s.q(r).QueryRow(r.Context(), `
 		INSERT INTO webhook_subscriptions (tenant_id, url, event_types, secret, created_by)
 		VALUES ($1,$2,$3,$4,$5) RETURNING `+webhookColumns,
-		c.TenantID, strings.TrimSpace(req.URL), types, secret, c.UserID))
+		c.TenantID, target, types, secret, c.UserID))
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not create webhook")
 		return
 	}
-	s.audit(r, "create", auditEntity, hook.ID, nil, hook)
+	s.audit(r, "create", auditWebhook, hook.ID, nil, hook)
 	writeJSON(w, http.StatusCreated, webhookWithSecret{hook, secret})
 }
 
@@ -189,7 +184,9 @@ func (s *Server) updateWebhook(w http.ResponseWriter, r *http.Request) {
 	f := fieldErrors{}
 	if req.URL != nil {
 		after.URL = strings.TrimSpace(*req.URL)
-		s.checkWebhookURL(f, after.URL)
+		if webhooks.ValidateURL(after.URL, s.cfg.WebhookAllowPrivateTargets) != nil {
+			f.add("url", "invalid")
+		}
 	}
 	if req.EventTypes != nil {
 		after.EventTypes = normalizeEventTypes(f, *req.EventTypes)
@@ -212,7 +209,7 @@ func (s *Server) updateWebhook(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not update webhook")
 		return
 	}
-	s.audit(r, "update", auditEntity, before.ID, before, updated)
+	s.audit(r, "update", auditWebhook, before.ID, before, updated)
 	writeJSON(w, http.StatusOK, updated)
 }
 
@@ -226,7 +223,7 @@ func (s *Server) deleteWebhook(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not delete webhook")
 		return
 	}
-	s.audit(r, "delete", auditEntity, before.ID, before, nil)
+	s.audit(r, "delete", auditWebhook, before.ID, before, nil)
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -241,7 +238,7 @@ func (s *Server) rotateWebhookSecret(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not rotate secret")
 		return
 	}
-	s.audit(r, "rotate_secret", auditEntity, hook.ID, nil, nil)
+	s.audit(r, "rotate_secret", auditWebhook, hook.ID, nil, nil)
 	writeJSON(w, http.StatusOK, webhookWithSecret{hook, secret})
 }
 
