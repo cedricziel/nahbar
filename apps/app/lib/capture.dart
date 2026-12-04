@@ -49,10 +49,16 @@ class DeviceCapture implements CaptureSource {
     if (photo == null) return null;
     final name = photo.name.toLowerCase();
     final extension = name.endsWith('.png') ? '.png' : '.jpg';
-    return CapturedFile(
-      filename: 'foto-${_stamp()}$extension',
-      bytes: await photo.readAsBytes(),
-    );
+    final bytes = await photo.readAsBytes();
+    if (!kIsWeb) {
+      // The picker leaves its copy in the app cache, outside [deviceFiles].
+      try {
+        await File(photo.path).delete();
+      } on FileSystemException {
+        // Removed by the platform when it needs the space.
+      }
+    }
+    return CapturedFile(filename: 'foto-${_stamp()}$extension', bytes: bytes);
   }
 
   @override

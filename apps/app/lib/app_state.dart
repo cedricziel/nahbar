@@ -32,6 +32,7 @@ class AppState extends ChangeNotifier {
   final FileSaver _saver;
   final OfflineStore _store;
   final DeviceFiles _files;
+  Future<void> _fileWipe = Future.value();
   ApiUser? currentUser;
   bool get connected => currentUser != null;
   String? get token => connected ? _api.token : null;
@@ -149,6 +150,8 @@ class AppState extends ChangeNotifier {
   static const _demoRole = 'Büro / Verwaltung';
   static const _demoTenant = 'Lebensnah Betreuung Düsseldorf';
 
+  /// Ends any session, removing its loaded data and the files it wrote to the
+  /// device, and shows the synthetic demo data.
   void openDemo({String name = _demoName, String demoRole = _demoRole}) {
     if (loading) return;
     if (connected) {
@@ -170,6 +173,7 @@ class AppState extends ChangeNotifier {
       online = true;
     }
     _demoPending = 2;
+    _fileWipe = _files.clear();
     queue.clear();
     conflicts.clear();
     _attachments.clear();
@@ -186,15 +190,14 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Signs out on request: besides the loaded data, removes what this user left
-  /// on the device, including captures not sent yet, so the next person on a
-  /// shared device finds nothing.
+  /// Signs out on request: besides the loaded data and files that every
+  /// session end removes, drops the captures not sent yet, so the next person
+  /// on a shared device finds nothing.
   Future<void> signOut() async {
     if (loading) return;
     final user = currentUser;
     openDemo();
-    if (user != null) await _store.clear(user.id);
-    await _files.clear();
+    await Future.wait([_fileWipe, if (user != null) _store.clear(user.id)]);
   }
 
   /// Signs out because the device was left alone. Like a manual sign-out, it
@@ -203,7 +206,6 @@ class AppState extends ChangeNotifier {
   void expireSession(String message) {
     if (!connected) return;
     openDemo();
-    unawaited(_files.clear());
     error = message;
     notifyListeners();
   }

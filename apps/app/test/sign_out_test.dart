@@ -66,6 +66,22 @@ void main() {
     expect(backend.uploads, isEmpty);
   });
 
+  test(
+    'an expired session removes the files but keeps unsent captures',
+    () async {
+      final (backend, state) = await leftovers();
+
+      state.expireSession('Abgelaufen');
+      await state.signOut();
+
+      expect(await root.exists(), isFalse);
+      backend.up = true;
+      final next = await signedIn(backend);
+      expect(next.pendingSync, 0);
+      expect(backend.uploads, hasLength(1));
+    },
+  );
+
   group('sign-out button', () {
     late AppState state;
 
