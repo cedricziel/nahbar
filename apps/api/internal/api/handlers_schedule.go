@@ -121,7 +121,7 @@ func (s *Server) schedule(w http.ResponseWriter, r *http.Request) {
 		JOIN service_types s ON s.id=a.service_type_id
 		LEFT JOIN visits v ON v.tenant_id=a.tenant_id AND v.assignment_id=a.id AND v.status <> 'cancelled'
 		     AND v.planned_start >= $4::date - 1 AND v.planned_start < $4::date + 8
-		     AND COALESCE(v.rescheduled_from, v.planned_start::date) = $4::date + a.weekday - 1
+		     AND `+seriesDaySQL+` BETWEEN $4::date AND $4::date + 6
 		JOIN employees e ON e.id=COALESCE(v.employee_id, a.employee_id)
 		WHERE `+where+` ORDER BY a.weekday, a.start_time`, args...)
 	if err != nil {
@@ -268,9 +268,9 @@ func (s *Server) updateAssignment(w http.ResponseWriter, r *http.Request) {
 	}
 	validFrom := parseDateOrToday(req.ValidFrom)
 	validTo, _ := parseOptionalDate(req.ValidTo)
-	var previousEmployee string
-	_ = s.q(r).QueryRow(r.Context(), `SELECT employee_id::text FROM assignments WHERE tenant_id=$1 AND id=$2`, c.TenantID, id).Scan(&previousEmployee)
-	carry := s.snapshotFutureVisits(r, c.TenantID, id)
+	var previousEnd *time.Time
+	_ = s.q(r).QueryRow(r.Context(), `SELECT valid_to FROM assignments WHERE tenant_id=$1 AND id=$2`, c.TenantID, id).Scan(&previousEnd)
+	carry := s.snapshotFutureVisits(r, c.TenantID, id, previousEnd)
 	tag, err := s.q(r).Exec(r.Context(), `
 		UPDATE assignments SET client_id=$1, employee_id=$2, service_type_id=$3, weekday=$4,
 			start_time=$5, end_time=$6, valid_from=$7, valid_to=$8, active=$9, notes=$10
@@ -281,9 +281,9 @@ func (s *Server) updateAssignment(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "assignment not found")
 		return
 	}
-	_, _ = s.q(r).Exec(r.Context(), `DELETE FROM visits WHERE tenant_id=$1 AND assignment_id=$2 AND status='planned' AND planned_start > now()`, c.TenantID, id)
+	_, _ = s.q(r).Exec(r.Context(), `DELETE FROM visits WHERE `+regenerableVisitsSQL, c.TenantID, id, previousEnd)
 	s.ensureVisits(r, c.TenantID, id)
-	s.restoreVisitState(r, c.TenantID, id, previousEmployee == req.EmployeeID, carry)
+	s.restoreVisitState(r, c.TenantID, id, carry)
 	s.audit(r, "update", "assignment", id, nil, req)
 	item, _ := scanAssignment(s.q(r).QueryRow(r.Context(), assignmentSelect+" WHERE a.tenant_id=$1 AND a.id=$2", c.TenantID, id))
 	writeJSON(w, http.StatusOK, assignmentResponse{item, warnings})
@@ -407,6 +407,18 @@ func (s *Server) absenceInSeries(r *http.Request, req assignmentRequest, validFr
 	return time.Time{}, rows.Err()
 }
 
+// regenerableVisitsSQL selects the visits of series $2 that a series edit
+// replaces: future planned visits nobody changed one by one, within the
+// series' previous end $3. Visits kept after that end, e.g. at an employee's
+// exit, stay.
+const regenerableVisitsSQL = `tenant_id=$1 AND assignment_id=$2 AND status='planned' AND planned_start > now()
+	AND rescheduled_from IS NULL AND original_employee_id IS NULL AND actual_start IS NULL AND invoice_id IS NULL
+	AND ($3::date IS NULL OR planned_start::date <= $3::date)`
+
+// seriesDaySQL is the day of the series a visit v stands for: the day it was
+// moved away from, or else the day it is planned on.
+const seriesDaySQL = "COALESCE(v.rescheduled_from, v.planned_start::date)"
+
 // afterExitSQL holds when plannedStart falls on a day after exitDate, both
 // SQL expressions, in the business time zone.
 func afterExitSQL(plannedStart, exitDate string) string {
@@ -448,9 +460,13 @@ func (s *Server) ensureVisits(r *http.Request, tenantID, assignmentID string) {
 		if err1 != nil || err2 != nil {
 			continue
 		}
+		// A visit kept through a series edit still covers its week, even when
+		// the series moved to another weekday.
 		var exists bool
-		_ = s.q(r).QueryRow(r.Context(), `SELECT EXISTS(SELECT 1 FROM visits WHERE tenant_id=$1 AND assignment_id=$2
-			AND (planned_start=$3 OR rescheduled_from=$4::date))`, tenantID, assignmentID, start, d.Format("2006-01-02")).Scan(&exists)
+		_ = s.q(r).QueryRow(r.Context(), `SELECT EXISTS(SELECT 1 FROM visits v WHERE v.tenant_id=$1 AND v.assignment_id=$2
+			AND (v.planned_start=$3 OR `+seriesDaySQL+`=$4::date
+			     OR (v.planned_start > now() AND `+seriesDaySQL+` BETWEEN $5::date AND $5::date + 6)))`,
+			tenantID, assignmentID, start, d.Format("2006-01-02"), mondayOf(d)).Scan(&exists)
 		if exists {
 			continue
 		}

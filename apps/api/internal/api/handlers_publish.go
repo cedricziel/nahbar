@@ -252,21 +252,17 @@ func missingQualifications(current, substitute string, day time.Time) []string {
 	return missing
 }
 
-// visitCarry remembers what a regenerated visit must inherit from the visit it
-// replaces: publication and a substitution.
+// visitCarry remembers the publication a regenerated visit inherits from the
+// visit it replaces.
 type visitCarry struct {
-	Day                string
-	PublishedAt        *time.Time
-	EmployeeID         string
-	OriginalEmployeeID *string
+	Day         string
+	PublishedAt time.Time
 }
 
-func (s *Server) snapshotFutureVisits(r *http.Request, tenantID, assignmentID string) []visitCarry {
+func (s *Server) snapshotFutureVisits(r *http.Request, tenantID, assignmentID string, previousEnd *time.Time) []visitCarry {
 	rows, err := s.q(r).Query(r.Context(), `
-		SELECT to_char(planned_start,'YYYY-MM-DD'), published_at, employee_id::text, original_employee_id::text
-		FROM visits
-		WHERE tenant_id=$1 AND assignment_id=$2 AND status='planned' AND planned_start > now()
-		  AND (published_at IS NOT NULL OR original_employee_id IS NOT NULL)`, tenantID, assignmentID)
+		SELECT to_char(planned_start,'YYYY-MM-DD'), published_at FROM visits
+		WHERE `+regenerableVisitsSQL+` AND published_at IS NOT NULL`, tenantID, assignmentID, previousEnd)
 	if err != nil {
 		return nil
 	}
@@ -274,7 +270,7 @@ func (s *Server) snapshotFutureVisits(r *http.Request, tenantID, assignmentID st
 	var out []visitCarry
 	for rows.Next() {
 		var v visitCarry
-		if rows.Scan(&v.Day, &v.PublishedAt, &v.EmployeeID, &v.OriginalEmployeeID) == nil {
+		if rows.Scan(&v.Day, &v.PublishedAt) == nil {
 			out = append(out, v)
 		}
 	}
@@ -282,15 +278,12 @@ func (s *Server) snapshotFutureVisits(r *http.Request, tenantID, assignmentID st
 }
 
 // restoreVisitState re-applies publication to regenerated visits of the same
-// day and flags them as changed. A substitution survives unless the series
-// itself moved to another employee.
-func (s *Server) restoreVisitState(r *http.Request, tenantID, assignmentID string, keepSubstitute bool, carry []visitCarry) {
+// day and flags them as changed.
+func (s *Server) restoreVisitState(r *http.Request, tenantID, assignmentID string, carry []visitCarry) {
 	for _, v := range carry {
 		_, _ = s.q(r).Exec(r.Context(), `
-			UPDATE visits SET published_at=$1, changed=($1::timestamptz IS NOT NULL),
-			       employee_id=CASE WHEN $2 THEN $3::uuid ELSE employee_id END,
-			       original_employee_id=CASE WHEN $2 THEN $4::uuid ELSE original_employee_id END
-			WHERE tenant_id=$5 AND assignment_id=$6 AND planned_start::date=$7::date`,
-			v.PublishedAt, keepSubstitute, v.EmployeeID, v.OriginalEmployeeID, tenantID, assignmentID, v.Day)
+			UPDATE visits SET published_at=$1, changed=true
+			WHERE tenant_id=$2 AND assignment_id=$3 AND planned_start::date=$4::date AND published_at IS NULL`,
+			v.PublishedAt, tenantID, assignmentID, v.Day)
 	}
 }

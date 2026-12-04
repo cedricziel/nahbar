@@ -46,6 +46,7 @@
 - [x] 4.14 Beim Speichern eines Austrittsdatums Serien am Austrittstag beenden und spätere geplante Einsätze als „Vertretung nötig" markieren; Integrationstest für Serien, Zusammenfassung, Wochenansicht und Vertretung besteht
 - [x] 4.15 Zusammenfassung nach dem Speichern eines Austrittsdatums im Stammdatendialog zeigen und Einsätze mit „Vertretung nötig" in der Wochenansicht auflisten; Widget-Tests bei 320 px bestehen
 - [x] 4.16 Soll und Auslastung der Mitarbeiterliste wie in der Auslastungsansicht anteilig berechnen und ausgeschiedene Mitarbeitende aus den Team- und Standortfiltern des Monats entfernen; API-Tests für Liste und Filteroptionen bestehen
+- [x] 4.17 Beim Bearbeiten einer Serie nur unveränderte geplante Termine neu erzeugen und verschobene, vertretene, begonnene oder abgerechnete Termine sowie Termine nach dem bisherigen Serienende erhalten; Integrationstests für Uhrzeit, Wochentag, Serienende und Austritt bestehen
 - [x] 4.10 Phase 2 auf Hive deployen und URL melden; Dienstplan, Auslastung, Urlaub und Dashboard funktionieren mit Demo-Daten
 
 ## 5. Phase 3 – Rechnungen und Fahrtkosten

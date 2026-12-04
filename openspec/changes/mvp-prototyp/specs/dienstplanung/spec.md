@@ -48,6 +48,13 @@ Das System SHALL eine Wochenansicht mit Mitarbeitern als Zeilen und Kalendertage
 - **THEN** ändert ein Dialog Mitarbeiter, Wochentag und Uhrzeit und fragt, ob nur dieser Termin oder die ganze Serie ab jetzt betroffen ist; Letzteres erzeugt alle geplanten Termine ab jetzt neu, bereits gelaufene bleiben
 - **AND** ein harter Konflikt bleibt im Dialog sichtbar, ohne zu speichern
 
+#### Scenario: Serie mit einzeln geänderten Terminen bearbeiten
+
+- **WHEN** ein Planer eine Serie ändert, kürzt oder beendet, deren künftige Termine teils einzeln verschoben, einer Vertretung übergeben, begonnen oder abgerechnet wurden
+- **THEN** erzeugt das System nur die unveränderten geplanten Termine neu; die einzeln geänderten Termine bleiben mit Tag, Uhrzeit und Mitarbeiter erhalten, auch nach dem neuen Serienende
+- **AND** eine Woche mit einem erhaltenen Termin bekommt keinen zweiten Termin der Serie, auch wenn die Serie auf einen anderen Wochentag wechselt
+- **AND** Termine nach dem bisherigen Serienende, etwa die nach einem Austritt auf eine Vertretung wartenden, bleiben bestehen
+
 #### Scenario: Wochenansicht filtern
 
 - **WHEN** ein Benutzer die Wochenansicht nach Team, Mitarbeiter, Kunde, Leistungsart oder Status filtert
