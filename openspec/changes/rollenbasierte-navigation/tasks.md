@@ -7,8 +7,8 @@
 
 ## 2. App
 
-- [ ] 2.1 Freigabeliste je Seite und Rolle anlegen, Menü und Router-Umleitung daraus ableiten; Widget-Tests je Rolle bestehen
-- [ ] 2.2 Anmeldung führt auf die Startseite der Rolle; Widget-Test besteht
+- [x] 2.1 Freigabeliste je Seite und Rolle anlegen, Menü und Router-Umleitung daraus ableiten; Widget-Tests je Rolle bestehen
+- [x] 2.2 Anmeldung führt auf die Startseite der Rolle; Widget-Test besteht
 - [x] 2.3 Seite „Meine Betreuung“ mit Terminen, Budget und Rechnungen; Widget-Test besteht, auch bei 320 px ohne Überlauf
 
 ## 3. Auslieferung
