@@ -263,4 +263,38 @@ void main() {
     expect(state.pendingSync, 0);
     expect(backend.processed, 1);
   });
+
+  test('refresh sends queued changes before reloading', () async {
+    final backend = FakeBackend();
+    final state = await signedIn(backend);
+    backend.up = false;
+    await state.startVisit('v1');
+
+    backend.up = true;
+    await state.refresh();
+
+    expect(state.pendingSync, 0);
+    expect(backend.processed, 1);
+    expect(state.visits.single.status, 'in_progress');
+  });
+
+  test('refresh shows changes made elsewhere since sign-in', () async {
+    final backend = FakeBackend();
+    final state = await signedIn(backend);
+
+    backend.status = 'completed';
+    await state.refresh();
+
+    expect(state.visits.single.status, 'completed');
+  });
+
+  test('a failed refresh keeps the loaded data and reports it', () async {
+    final backend = FakeBackend();
+    final state = await signedIn(backend);
+    backend.up = false;
+
+    await expectLater(state.refresh(), throwsA(isA<ApiError>()));
+
+    expect(state.visits.single.id, 'v1');
+  });
 }

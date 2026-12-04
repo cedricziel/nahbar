@@ -89,7 +89,13 @@ class AdminShell extends StatelessWidget {
                                 ? () => Scaffold.of(innerContext).openDrawer()
                                 : null,
                           ),
-                          Expanded(child: child),
+                          Expanded(
+                            child: PullToRefresh(
+                              enabled: mobile,
+                              onRefresh: appState.refresh,
+                              child: child,
+                            ),
+                          ),
                         ],
                       ),
                     ),
