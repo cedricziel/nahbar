@@ -3,6 +3,7 @@ package api
 import (
 	"fmt"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -126,9 +127,15 @@ func (s *Server) createAbsence(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "absence range is too long")
 		return
 	}
+	if req.Type == "vacation" && start.Year() != end.Year() {
+		fail(w, http.StatusBadRequest, "vacation must not span two calendar years, file one request per year")
+		return
+	}
 
 	var team string
-	err := s.q(r).QueryRow(r.Context(), `SELECT team FROM employees WHERE tenant_id=$1 AND id=$2 AND active=true`,
+	// FOR UPDATE serialises concurrent requests of one employee so the
+	// overlap and balance checks below cannot both pass for the same days.
+	err := s.q(r).QueryRow(r.Context(), `SELECT team FROM employees WHERE tenant_id=$1 AND id=$2 AND active=true FOR UPDATE`,
 		c.TenantID, employeeID).Scan(&team)
 	if err != nil {
 		fail(w, http.StatusNotFound, "employee not found")
@@ -140,11 +147,15 @@ func (s *Server) createAbsence(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var overlap int
-	_ = s.q(r).QueryRow(r.Context(), `
+	err = s.q(r).QueryRow(r.Context(), `
 		SELECT count(*) FROM absences
 		WHERE tenant_id=$1 AND employee_id=$2 AND status IN ('requested','approved')
 		  AND start_date <= $4 AND end_date >= $3`,
 		c.TenantID, employeeID, start, end).Scan(&overlap)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not check existing absences")
+		return
+	}
 	if overlap > 0 {
 		fail(w, http.StatusConflict, "there is already an absence in this period")
 		return
@@ -156,22 +167,24 @@ func (s *Server) createAbsence(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if req.Type == "vacation" {
-		remaining, err := s.vacationRemaining(r, c.TenantID, employeeID, start, "")
+		balance, err := s.vacationBalance(r, c.TenantID, employeeID, start.Year())
 		if err != nil {
 			fail(w, http.StatusInternalServerError, "could not check vacation balance")
 			return
 		}
-		if days > remaining {
-			fail(w, http.StatusConflict, fmt.Sprintf("insufficient vacation balance: %.1f of %.1f days remaining", days, remaining))
+		if days > balance.Available() {
+			fail(w, http.StatusConflict, fmt.Sprintf("insufficient vacation balance: %.1f requested, %.1f available", days, balance.Available()))
 			return
 		}
 	}
 
+	// A sick note is a notification, not a request: it is recorded at once.
 	status := "requested"
-	if req.Type == "sick" || req.Type == "other" {
-		if c.Role == "office" || c.Role == "pdl" || c.Role == "teamlead" {
-			status = "approved"
-		}
+	switch {
+	case req.Type == "sick":
+		status = "approved"
+	case req.Type == "other" && (c.Role == "office" || c.Role == "pdl" || c.Role == "teamlead"):
+		status = "approved"
 	}
 	var id string
 	err = s.q(r).QueryRow(r.Context(), `
@@ -221,13 +234,13 @@ func (s *Server) approveAbsence(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if absenceType == "vacation" {
-		remaining, err := s.vacationRemaining(r, c.TenantID, employeeID, start, "")
+		balance, err := s.vacationBalance(r, c.TenantID, employeeID, start.Year())
 		if err != nil {
 			fail(w, http.StatusInternalServerError, "could not check vacation balance")
 			return
 		}
-		if days > remaining {
-			fail(w, http.StatusConflict, fmt.Sprintf("insufficient vacation balance: %.1f of %.1f days remaining", days, remaining))
+		if days > balance.Remaining() {
+			fail(w, http.StatusConflict, fmt.Sprintf("insufficient vacation balance: %.1f of %.1f days remaining", days, balance.Remaining()))
 			return
 		}
 	}
@@ -292,18 +305,133 @@ func (s *Server) rejectAbsence(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, item)
 }
 
-func (s *Server) vacationRemaining(r *http.Request, tenantID, employeeID string, yearSource time.Time, excludeID string) (float64, error) {
-	var remaining float64
+// vacationBalance holds one employee's vacation figures for a calendar year.
+type vacationBalance struct {
+	Entitlement float64 `json:"entitlement"`
+	Carryover   float64 `json:"carryover"`
+	Approved    float64 `json:"approved"`
+	Pending     float64 `json:"pending"`
+}
+
+// Remaining is entitlement plus carry-over minus approved days.
+func (b vacationBalance) Remaining() float64 { return b.Entitlement + b.Carryover - b.Approved }
+
+// Available additionally reserves the days of open requests.
+func (b vacationBalance) Available() float64 { return b.Remaining() - b.Pending }
+
+func (s *Server) vacationBalance(r *http.Request, tenantID, employeeID string, year int) (vacationBalance, error) {
+	var b vacationBalance
 	err := s.q(r).QueryRow(r.Context(), `
-		SELECT e.vacation_days + e.vacation_carryover -
-		       COALESCE((SELECT SUM(a.days) FROM absences a
-		                 WHERE a.tenant_id=e.tenant_id AND a.employee_id=e.id
-		                   AND a.type='vacation' AND a.status='approved'
-		                   AND a.id <> COALESCE($3::uuid, '00000000-0000-0000-0000-000000000000'::uuid)
-		                   AND EXTRACT(YEAR FROM a.start_date)=EXTRACT(YEAR FROM $4::date)),0)
-		FROM employees e WHERE e.tenant_id=$1 AND e.id=$2`,
-		tenantID, employeeID, nilIfEmpty(excludeID), yearSource).Scan(&remaining)
-	return remaining, err
+		SELECT e.vacation_days, e.vacation_carryover,
+		       COALESCE(SUM(a.days) FILTER (WHERE a.status='approved'),0),
+		       COALESCE(SUM(a.days) FILTER (WHERE a.status='requested'),0)
+		FROM employees e
+		LEFT JOIN absences a ON a.tenant_id=e.tenant_id AND a.employee_id=e.id AND a.type='vacation'
+		     AND a.start_date >= make_date($3::int,1,1) AND a.start_date < make_date($3::int+1,1,1)
+		WHERE e.tenant_id=$1 AND e.id=$2
+		GROUP BY e.id`, tenantID, employeeID, year).Scan(&b.Entitlement, &b.Carryover, &b.Approved, &b.Pending)
+	return b, err
+}
+
+func (s *Server) absenceBalance(w http.ResponseWriter, r *http.Request) {
+	c := claimsFrom(r.Context())
+	if c.Role == "client" {
+		fail(w, http.StatusForbidden, "not allowed for this role")
+		return
+	}
+	employeeID := strings.TrimSpace(r.URL.Query().Get("employeeId"))
+	if c.Role == "field" || employeeID == "" {
+		employeeID = c.EmployeeID
+	}
+	if !mustUUID(employeeID) {
+		fail(w, http.StatusBadRequest, "employeeId is required")
+		return
+	}
+	year := time.Now().Year()
+	if v := strings.TrimSpace(r.URL.Query().Get("year")); v != "" {
+		parsed, err := strconv.Atoi(v)
+		if err != nil || parsed < 2000 || parsed > 2200 {
+			fail(w, http.StatusBadRequest, "year must be a four-digit year")
+			return
+		}
+		year = parsed
+	}
+	var team string
+	if err := s.q(r).QueryRow(r.Context(), `SELECT team FROM employees WHERE tenant_id=$1 AND id=$2`,
+		c.TenantID, employeeID).Scan(&team); err != nil {
+		fail(w, http.StatusNotFound, "employee not found")
+		return
+	}
+	if c.Role == "teamlead" && team != c.Team {
+		fail(w, http.StatusForbidden, "employee is not in your team")
+		return
+	}
+	b, err := s.vacationBalance(r, c.TenantID, employeeID, year)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not load vacation balance")
+		return
+	}
+	writeJSON(w, http.StatusOK, struct {
+		EmployeeID string `json:"employeeId"`
+		Year       int    `json:"year"`
+		vacationBalance
+		Remaining float64 `json:"remaining"`
+		Available float64 `json:"available"`
+	}{employeeID, year, b, b.Remaining(), b.Available()})
+}
+
+// cancelAbsence withdraws a request or cancels (Storno) an approved absence
+// that has not fully passed. Cancelled days no longer count towards the balance.
+func (s *Server) cancelAbsence(w http.ResponseWriter, r *http.Request) {
+	c := claimsFrom(r.Context())
+	if c.Role == "client" {
+		fail(w, http.StatusForbidden, "not allowed for this role")
+		return
+	}
+	id := chi.URLParam(r, "id")
+	if !mustUUID(id) {
+		fail(w, http.StatusBadRequest, "invalid absence id")
+		return
+	}
+	var (
+		employeeID, status, team string
+		end                      time.Time
+	)
+	err := s.q(r).QueryRow(r.Context(), `
+		SELECT a.employee_id::text, a.status, a.end_date, e.team
+		FROM absences a JOIN employees e ON e.id=a.employee_id
+		WHERE a.tenant_id=$1 AND a.id=$2`, c.TenantID, id).Scan(&employeeID, &status, &end, &team)
+	if err != nil {
+		fail(w, http.StatusNotFound, "absence not found")
+		return
+	}
+	if c.Role == "field" && employeeID != c.EmployeeID {
+		fail(w, http.StatusForbidden, "absence belongs to another employee")
+		return
+	}
+	if c.Role == "teamlead" && team != c.Team {
+		fail(w, http.StatusForbidden, "absence is not in your team")
+		return
+	}
+	if status != "requested" && status != "approved" {
+		fail(w, http.StatusConflict, "only requested or approved absences can be cancelled")
+		return
+	}
+	today := time.Now()
+	if end.Before(time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, time.UTC)) {
+		fail(w, http.StatusConflict, "the absence period is already over")
+		return
+	}
+	tag, err := s.q(r).Exec(r.Context(), `
+		UPDATE absences SET status='cancelled', cancelled_at=now()
+		WHERE tenant_id=$1 AND id=$2 AND status IN ('requested','approved')`, c.TenantID, id)
+	if err != nil || tag.RowsAffected() == 0 {
+		fail(w, http.StatusConflict, "absence could not be cancelled")
+		return
+	}
+	s.audit(r, "cancel", "absence", id, map[string]any{"status": status}, map[string]any{"status": "cancelled"})
+	item, _ := scanAbsence(s.q(r).QueryRow(r.Context(), absenceSelect+" WHERE a.tenant_id=$1 AND a.id=$2", c.TenantID, id))
+	writeJSON(w, http.StatusOK, item)
 }
 
 func scanAbsence(row interface{ Scan(...any) error }) (Absence, error) {

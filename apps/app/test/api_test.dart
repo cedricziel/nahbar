@@ -6,6 +6,7 @@ import 'package:nahbar/api_mapping.dart';
 import 'package:nahbar/app_state.dart';
 
 void main() {
+  absenceActionTests();
   setUpAll(() => initializeDateFormatting('de_DE'));
 
   test('invoice mapping preserves server amounts and calendar dates', () {
@@ -445,4 +446,107 @@ AppState makeState(Map<String, dynamic> Function(RequestOptions) respond) {
     ),
   );
   return AppState(api: client);
+}
+
+void absenceActionTests() {
+  group('absence actions', () {
+    AppState liveState(
+      Map<String, dynamic> Function(RequestOptions) onAbsence, {
+      String role = 'office',
+    }) => makeState((request) {
+      if (request.path == '/auth/login') return {'token': 'test-token'};
+      if (request.path == '/me') return user(role);
+      if (request.path.startsWith('/absences/') || request.method == 'POST') {
+        return onAbsence(request);
+      }
+      return {'items': []};
+    });
+
+    test('filing an absence posts the dates and lists the result', () async {
+      RequestOptions? seen;
+      final state = liveState((request) {
+        seen = request;
+        return absence('requested');
+      });
+      addTearDown(state.dispose);
+      expect(await state.connect('demo@matthias.de', 'demo1234'), isTrue);
+
+      await state.requestAbsence(
+        type: 'sick',
+        start: DateTime(2027, 3, 26),
+        end: DateTime(2027, 3, 29),
+        employeeId: 'emp-1',
+        note: 'Grippe',
+      );
+
+      expect(seen?.path, '/absences');
+      expect(seen?.data, {
+        'employeeId': 'emp-1',
+        'type': 'sick',
+        'startDate': '2027-03-26',
+        'endDate': '2027-03-29',
+        'note': 'Grippe',
+      });
+      expect(state.absences.single.id, 'absence');
+    });
+
+    test('cancelling replaces the absence with the cancelled one', () async {
+      final calls = <String>[];
+      final cancelling = makeState((request) {
+        calls.add(request.path);
+        if (request.path == '/auth/login') return {'token': 'test-token'};
+        if (request.path == '/me') return user('field');
+        if (request.path == '/absences') {
+          return {
+            'items': [absence('approved')],
+          };
+        }
+        if (request.path == '/absences/absence/cancel') {
+          return absence('cancelled');
+        }
+        return {'items': []};
+      });
+      addTearDown(cancelling.dispose);
+      expect(await cancelling.connect('feld@matthias.de', 'demo1234'), isTrue);
+
+      await cancelling.cancelAbsence('absence');
+
+      expect(cancelling.absences.single.status, 'cancelled');
+      expect(calls, contains('/absences/absence/cancel'));
+      // Field users have no employee list to refresh.
+      expect(calls.where((p) => p == '/employees'), isEmpty);
+    });
+
+    test('a refused cancellation keeps the absence untouched', () async {
+      final state = makeState((request) {
+        if (request.path == '/auth/login') return {'token': 'test-token'};
+        if (request.path == '/me') return user('field');
+        if (request.path == '/absences') {
+          return {
+            'items': [absence('approved')],
+          };
+        }
+        if (request.path == '/absences/absence/cancel') {
+          throw DioException(
+            requestOptions: request,
+            type: DioExceptionType.badResponse,
+            response: Response(
+              requestOptions: request,
+              statusCode: 409,
+              data: {'error': 'the absence period is already over'},
+            ),
+          );
+        }
+        return {'items': []};
+      });
+      addTearDown(state.dispose);
+      expect(await state.connect('feld@matthias.de', 'demo1234'), isTrue);
+
+      await expectLater(
+        state.cancelAbsence('absence'),
+        throwsA(isA<ApiError>().having((e) => e.status, 'status', 409)),
+      );
+      expect(state.absences.single.status, 'approved');
+    });
+  });
 }

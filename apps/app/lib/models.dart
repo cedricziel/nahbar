@@ -288,6 +288,18 @@ class Absence {
     'sick' => 'Krankmeldung',
     _ => 'Sonstige Abwesenheit',
   };
+
+  String get statusLabel => switch (status) {
+    'approved' => 'Genehmigt',
+    'requested' => 'Offen',
+    'cancelled' => 'Storniert',
+    _ => 'Abgelehnt',
+  };
+
+  /// Requests can be withdrawn and approved absences cancelled until they are
+  /// fully over.
+  bool canCancel(DateTime today) =>
+      (status == 'requested' || status == 'approved') && !end.isBefore(today);
 }
 
 class InvoiceLine {

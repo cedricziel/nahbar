@@ -234,6 +234,28 @@ class ApiClient {
         ),
       );
 
+  Future<Absence> createAbsence({
+    String? employeeId,
+    required String type,
+    required DateTime start,
+    required DateTime end,
+    String note = '',
+  }) async => absenceFromJson(
+    await _request(
+      '/absences',
+      data: {
+        'employeeId': ?employeeId,
+        'type': type,
+        'startDate': apiDate(start),
+        'endDate': apiDate(end),
+        'note': note,
+      },
+    ),
+  );
+
+  Future<Absence> cancelAbsence(String id) async =>
+      absenceFromJson(await _request('/absences/$id/cancel', data: {}));
+
   Future<Invoice> issueInvoice(String id) async =>
       invoiceFromJson(await _request('/invoices/$id/issue', data: {}));
 
