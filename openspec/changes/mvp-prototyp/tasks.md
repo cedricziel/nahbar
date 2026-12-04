@@ -2,36 +2,36 @@
 
 ## 1. Projektfundament
 
-- [ ] 1.1 Monorepo-Struktur `apps/api`, `apps/app`, `deploy/hive`, `docs` anlegen; `find . -maxdepth 2 -type d` zeigt die erwarteten Verzeichnisse
-- [ ] 1.2 Go-Modul und API-Skelett mit `chi`, `pgx`, Konfiguration und `/healthz` anlegen; `go build ./...` und `go vet ./...` laufen fehlerfrei
-- [ ] 1.3 Flutter-Projekt mit Riverpod, go_router und Dio anlegen; `flutter analyze` ist fehlerfrei
-- [ ] 1.4 Makefile mit `dev`, `test`, `lint`, `build`, `deploy` und README mit Schnellstart; `make help` listet alle Ziele
-- [ ] 1.5 `.gitignore`, `.env.example` und Secret-Handling dokumentieren; `git status` zeigt keine Secrets oder Build-Artefakte
+- [x] 1.1 Monorepo-Struktur `apps/api`, `apps/app`, `deploy/hive`, `docs` anlegen; `find . -maxdepth 2 -type d` zeigt die erwarteten Verzeichnisse
+- [x] 1.2 Go-Modul und API-Skelett mit `chi`, `pgx`, Konfiguration und `/healthz` anlegen; `go build ./...` und `go vet ./...` laufen fehlerfrei
+- [x] 1.3 Flutter-Projekt mit Riverpod, go_router und Dio anlegen; `flutter analyze` ist fehlerfrei
+- [x] 1.4 Makefile mit `dev`, `test`, `lint`, `build`, `deploy` und README mit Schnellstart; `make help` listet alle Ziele
+- [x] 1.5 `.gitignore`, `.env.example` und Secret-Handling dokumentieren; `git status` zeigt keine Secrets oder Build-Artefakte
 
 ## 2. Phase 0 – Deploy-Pipeline auf Hive
 
 - [ ] 2.1 SSH-Zugang, Zielverzeichnis, App-Domain und TLS für Hive bestätigen; `ssh hive 'docker --version'` und DNS-Auflösung der Domain funktionieren
 - [ ] 2.2 Compose-Stack mit Caddy, Postgres, MinIO, Gotenberg und Statussseite schreiben; `docker compose config` validiert ohne Fehler
-- [ ] 2.3 `deploy/hive/deploy.sh` implementieren: Build, rsync, Migration, `compose up`, Healthcheck; ein Deploy der Statussseite liefert HTTP 200
+- [x] 2.3 `deploy/hive/deploy.sh` implementieren: Build, rsync, Migration, `compose up`, Healthcheck; ein Deploy der Statussseite liefert HTTP 200
 - [ ] 2.4 Release-Verzeichnis, `current`-Symlink und Rollback dokumentieren; ein absichtlicher Fehlschlag lässt die vorherige Version aktiv
 - [ ] 2.5 Ersten Stand auf Hive deployen und URL melden; `curl -f https://<domain>/healthz` liefert 200
 
 ## 3. Phase 1 – Datenmodell, Mandanten und Zugriff
 
-- [ ] 3.1 Migration für Mandanten, Benutzer, Kunden, Kostenträger, Leistungen, Mitarbeiter, Einsätze, Abwesenheiten, Rechnungen und Fahrten schreiben; `migrate` läuft auf leerer Datenbank fehlerfrei
+- [x] 3.1 Migration für Mandanten, Benutzer, Kunden, Kostenträger, Leistungen, Mitarbeiter, Einsätze, Abwesenheiten, Rechnungen und Fahrten schreiben; `migrate` läuft auf leerer Datenbank fehlerfrei
 - [x] 3.2 `tenant_id` und RLS-Policies für alle fachlichen Tabellen ergänzen; Integrationstest mit zwei Mandanten liefert keine fremden Datensätze
 - [x] 3.3 Login, JWT, Passwort-Hashing und Rate-Limit implementieren; Tests für gültige, falsche und abgelaufene Anmeldung bestehen
 - [x] 3.4 RBAC-Middleware und objektbezogene Prüfungen für die fünf Rollen implementieren; Tests für Feldkraft, Teamleitung und Kunde bestehen
 - [x] 3.5 Kunden-CRUD inkl. Pflegegrad, Kontakten, Kostenträger, Abtretung und Budget implementieren; API-Tests für Anlage, Validierung und Fremdzugriff bestehen
 - [x] 3.6 Mitarbeiter-CRUD inkl. Beschäftigungsart, Wochenstunden, Qualifikationen und Urlaubsanspruch implementieren; API-Tests bestehen
 - [x] 3.7 Leistungskatalog und Kostenträger-CRUD inkl. Preis-Gültigkeitsdatum implementieren; Tests für Preis-Snapshot und doppelten Code bestehen
-- [ ] 3.8 Idempotenten Seed mit drei Trägern, ~120 Kunden, ~35 Mitarbeitern und Demo-Logins schreiben; zweimaliges Ausführen erzeugt keine Duplikate
+- [x] 3.8 Idempotenten Seed mit drei Trägern, ~120 Kunden, ~35 Mitarbeitern und Demo-Logins schreiben; zweimaliges Ausführen erzeugt keine Duplikate
 - [x] 3.9 Flutter-Admin-Shell, Login, Kundenliste, Kundendetail, Mitarbeiterliste und Einstellungen bauen; Widget-Tests und `flutter analyze` bestehen
 - [ ] 3.10 Phase 1 auf Hive deployen, Demo-Login prüfen und URL melden; Login und Kundenliste funktionieren in der gehosteten App
 
 ## 4. Phase 2 – Planung, Auslastung und Urlaub
 
-- [ ] 4.1 Einsatz-Serien und Einzeltermine im Backend implementieren; Tests für Anlage, Gültigkeitszeitraum und Serienende bestehen
+- [x] 4.1 Einsatz-Serien und Einzeltermine im Backend implementieren; Tests für Anlage, Gültigkeitszeitraum und Serienende bestehen
 - [x] 4.2 Konfliktprüfung für Überschneidung, Abwesenheit, Qualifikation, inaktiven Kunden und Wochenstunden implementieren; Tests für harte und weiche Konflikte bestehen
 - [ ] 4.3 Wochenansicht der Dienstplanung mit Anlegen, Verschieben und Filtern bauen; Widget-Test deckt Wochenwechsel und Einsatzanlage ab
 - [x] 4.4 Veröffentlichung und Vertretungszuweisung implementieren; Feldkraft sieht nur veröffentlichte eigene Einsätze, Test besteht
@@ -44,7 +44,7 @@
 
 ## 5. Phase 3 – Rechnungen und Fahrtkosten
 
-- [ ] 5.1 Rechnungserzeugung aus abgeschlossenen Einsätzen inkl. Gruppierung und Preis-Snapshot implementieren; Tests für zwei Leistungsarten und bereits abgerechnete Einsätze bestehen
+- [x] 5.1 Rechnungserzeugung aus abgeschlossenen Einsätzen inkl. Gruppierung und Preis-Snapshot implementieren; Tests für zwei Leistungsarten und bereits abgerechnete Einsätze bestehen
 - [x] 5.2 Lückenlosen Nummernkreis je Mandant und Jahr mit Advisory Lock implementieren; Parallel-Test erzeugt keine doppelten Nummern
 - [ ] 5.3 PDF-Template mit allen Pflichtangaben und Gotenberg-Anbindung bauen; Test prüft Pflichtfelder im erzeugten PDF
 - [x] 5.4 Rechnungsstatus, Zahlungserfassung und Storno mit Gegenrechnung implementieren; Tests für Unveränderbarkeit und Storno bestehen
