@@ -35,7 +35,7 @@ Der MCP-Server SHALL Bearer-Token von Benutzern (JWT) und persönliche API-Schl�
 
 ### Requirement: Rollenabhängige Tool-Liste
 
-Der MCP-Server SHALL in `tools/list` ausschließlich die Tools zurückgeben, die die Rolle des authentifizierten Benutzers ausführen darf. Jedes Tool MUST Name, Beschreibung und JSON-Schema enthalten.
+Der MCP-Server SHALL in `tools/list` ausschließlich die Tools zurückgeben, die die Rolle des authentifizierten Benutzers ausführen darf. Jedes Tool MUST Name, Beschreibung und JSON-Schema enthalten sowie `annotations` mit deutschem `title` und den Hinweisen `readOnlyHint`, `destructiveHint`, `idempotentHint` und `openWorldHint`. Lesende Tools MUST als `readOnlyHint: true` gekennzeichnet sein, schreibende als `false`. Kein Tool MUST `openWorldHint: true` tragen, weil alle nur Daten des eigenen Mandanten berühren. Ein Registry-Test MUST Tools ohne Titel oder mit widersprüchlichen Hinweisen abweisen.
 
 #### Scenario: Feldkraft listet Tools
 
@@ -47,6 +47,11 @@ Der MCP-Server SHALL in `tools/list` ausschließlich die Tools zurückgeben, die
 - **WHEN** ein Benutzer der Rolle `office` `tools/list` aufruft
 - **THEN** enthält die Antwort alle für Büro freigegebenen Tools
 
+#### Scenario: Annotationen eines schreibenden Tools
+
+- **WHEN** ein Client `tools/list` aufruft
+- **THEN** trägt `approve_absence` `readOnlyHint: false` und `destructiveHint: false`, und `list_clients` trägt `readOnlyHint: true`
+
 ### Requirement: Erneute Rechteprüfung bei Ausführung
 
 Der MCP-Server SHALL bei `tools/call` die Rolle erneut prüfen und nicht freigegebene Aufrufe ablehnen, auch wenn das Tool zuvor gelistet wurde. Der Fehler MUST als Tool-Ergebnis mit `isError: true` zurückkommen.
@@ -55,6 +60,34 @@ Der MCP-Server SHALL bei `tools/call` die Rolle erneut prüfen und nicht freigeg
 
 - **WHEN** eine Feldkraft `budget_warnings` aufruft
 - **THEN** antwortet der Server mit `isError: true` und dem Hinweis, dass das Tool für die Rolle nicht verfügbar ist
+
+### Requirement: Strukturierte Tool-Ergebnisse
+
+Der MCP-Server SHALL bei erfolgreichem `tools/call` das Ergebnis zusätzlich als JSON-Objekt in `structuredContent` zurückgeben. Der Text in `content` MUST dasselbe Objekt als serialisiertes JSON enthalten. Ist das Ergebnis kein Objekt, MUST es unter dem Schlüssel `result` eingewickelt werden. Bei `isError: true` MUST `structuredContent` fehlen. Das System SHALL kein `outputSchema` veröffentlichen, solange die Ergebnisformen nicht für jedes Tool zugesichert sind.
+
+#### Scenario: Ergebnis als Objekt
+
+- **WHEN** ein Client `list_clients` aufruft
+- **THEN** enthält `structuredContent` dasselbe Objekt wie das JSON in `content[0].text`
+
+### Requirement: Eindeutige Zuordnung in Schreib-Tools
+
+Schreib-Tools, die Personen oder Datensätze auflösen, SHALL Name oder ID als gleichwertige Angabe akzeptieren (`absenceId`, `statementId`, `employeeId`, `clientId`, `payerId` neben `employeeName`, `clientName`, `payerName`) und das in den Beschreibungen ausdrücken. Das Eingabe-Schema MUST auf oberster Ebene ein einfaches `type: object` bleiben, ohne `anyOf`, `oneOf`, `allOf` oder `not`, weil gängige LLM-APIs solche Schemas ablehnen; die Namen- und ID-Felder sind dort optional. Fehlt jede Angabe, MUST das Tool mit `isError: true` antworten. Passt ein Name auf mehrere Datensätze, MUST das Tool mit `isError: true` antworten, die Kandidaten mit ihren IDs auflisten und nichts ändern; ein Name, der genau einen Datensatz vollständig trifft, ist eindeutig. Ein unbekannter oder mehrdeutiger Kostenträger bei `create_client` MUST den Aufruf ablehnen. Die Auflösung per ID MUST dieselbe Mandanten- und Team-Bindung wie die per Name einhalten. Lesende Tools, die Kunden, Mitarbeitende, Anträge, Einsätze oder Rechnungen liefern, MUST deren IDs mitliefern.
+
+#### Scenario: Mehrdeutiger Name
+
+- **WHEN** ein Assistent `approve_absence` mit `employeeName` aufruft und zwei Mitarbeitende mit offenem Antrag passen
+- **THEN** antwortet das Tool mit `isError: true`, nennt beide Anträge samt `absenceId` und `employeeId` und genehmigt keinen
+
+#### Scenario: Aufruf per ID
+
+- **WHEN** ein Assistent `approve_travel_statement` mit `statementId` aufruft
+- **THEN** wird genau diese Abrechnung genehmigt
+
+#### Scenario: Teamleitung und fremde ID
+
+- **WHEN** eine Teamleitung `approve_absence` oder `plan_visit` mit der `employeeId` einer Person aus einem anderen Team aufruft
+- **THEN** antwortet das Tool mit `isError: true` und ändert nichts
 
 ### Requirement: API-Schlüsselverwaltung
 

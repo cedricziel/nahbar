@@ -179,6 +179,7 @@ void main() {
           statusCode: 422,
           data: {
             'error': message,
+            'message': message,
             'reason': 'insurance_number_missing',
             'fields': {'insuranceNumber': 'required'},
           },
@@ -189,6 +190,44 @@ void main() {
     expect(error.message, message);
     expect(error.reason, 'insurance_number_missing');
     expect(error.fieldMessage('insuranceNumber'), 'Pflichtfeld');
+  });
+
+  ApiError refusal(int status, Map<String, dynamic> data) => ApiError.fromDio(
+    DioException(
+      requestOptions: RequestOptions(path: '/absences/a1/approve'),
+      response: Response(
+        requestOptions: RequestOptions(path: '/absences/a1/approve'),
+        statusCode: status,
+        data: data,
+      ),
+    ),
+  );
+
+  test('a refusal shows the German message, not the English error', () {
+    final error = refusal(409, {
+      'error': 'insufficient vacation balance: 3.0 requested, 1.0 available',
+      'message': 'Nicht genug Resturlaub: 3 Tage beantragt, 1 Tag verfügbar.',
+      'reason': 'insufficient_balance',
+    });
+
+    expect(
+      error.message,
+      'Nicht genug Resturlaub: 3 Tage beantragt, 1 Tag verfügbar.',
+    );
+    expect(error.reason, 'insufficient_balance');
+  });
+
+  test('a refusal without German message never shows the server text', () {
+    for (final (status, text) in [
+      (400, 'Die Anfrage ist ungültig. Bitte die Eingaben prüfen.'),
+      (404, 'Der Eintrag wurde nicht gefunden. Vielleicht wurde er gelöscht.'),
+      (409, 'Das geht im aktuellen Zustand nicht. Bitte neu laden.'),
+    ]) {
+      expect(
+        refusal(status, {'error': 'something went wrong in English'}).message,
+        text,
+      );
+    }
   });
 
   test('the API wording of a field error reaches the form', () {

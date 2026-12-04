@@ -18,6 +18,8 @@ type Claims struct {
 	Team       string `json:"team"`
 	EmployeeID string `json:"employeeId,omitempty"`
 	ClientID   string `json:"clientId,omitempty"`
+	// APIKeyID is set only for requests authenticated with an nk_ key; never serialized into a JWT.
+	APIKeyID string `json:"-"`
 	// TokenVersion must match users.token_version; bumping the column revokes the token.
 	TokenVersion int `json:"tv"`
 	jwt.RegisteredClaims

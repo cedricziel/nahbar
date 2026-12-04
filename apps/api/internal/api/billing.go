@@ -107,7 +107,7 @@ func failBillingValidation(w http.ResponseWriter, fields fieldErrors) {
 	for field, code := range fields {
 		messages[field] = billingMessages[field][code]
 	}
-	writeJSON(w, http.StatusUnprocessableEntity, map[string]any{
+	writeGerman(w, http.StatusUnprocessableEntity, map[string]any{
 		"error": "Die Rechnungsdaten sind unvollständig oder fehlerhaft.", "fields": fields, "messages": messages,
 	})
 }
@@ -121,7 +121,7 @@ func hasBankDetails(holder, iban string) bool {
 // failMissingInsuranceNumber answers 422 for an invoice to a payer whose
 // client has no Versichertennummer; the payer could not assign the invoice.
 func failMissingInsuranceNumber(w http.ResponseWriter) {
-	writeJSON(w, http.StatusUnprocessableEntity, map[string]any{
+	writeGerman(w, http.StatusUnprocessableEntity, map[string]any{
 		"error": "Die Rechnung kann nicht ausgestellt werden: Für die Abrechnung mit der Pflegekasse fehlt die " +
 			"Versichertennummer. Bitte im Kundenstamm ergänzen.",
 		"reason": "insurance_number_missing",
@@ -132,7 +132,7 @@ func failMissingInsuranceNumber(w http.ResponseWriter) {
 // failMissingBankDetails answers 422 with a German message and a reason the app
 // can react to; there is no field map so clients show the message as is.
 func failMissingBankDetails(w http.ResponseWriter) {
-	writeJSON(w, http.StatusUnprocessableEntity, map[string]any{
+	writeGerman(w, http.StatusUnprocessableEntity, map[string]any{
 		"error": "Die Rechnung kann nicht ausgestellt werden: Die Bankverbindung ist nicht hinterlegt. " +
 			"Bitte Kontoinhaber und IBAN unter Einstellungen › Rechnungsdaten ergänzen.",
 		"reason": "bank_details_missing",
@@ -142,7 +142,7 @@ func failMissingBankDetails(w http.ResponseWriter) {
 // failBudgetExceeded answers 409 with a German message plus total and budget,
 // so the app can ask for confirmation and resend with overrideBudget.
 func failBudgetExceeded(w http.ResponseWriter, total, budget int) {
-	writeJSON(w, http.StatusConflict, map[string]any{
+	writeGerman(w, http.StatusConflict, map[string]any{
 		"error": fmt.Sprintf("Die Rechnung über %s übersteigt das Monatsbudget von %s. Bitte die Überschreitung mit Begründung freigeben.",
 			centsText(total), centsText(budget)),
 		"reason":      "budget_exceeded",
@@ -155,7 +155,7 @@ func failBudgetExceeded(w http.ResponseWriter, total, budget int) {
 // client's signature, so the app can ask before resending with
 // confirmUnsigned.
 func failUnsignedVisits(w http.ResponseWriter, n int) {
-	writeJSON(w, http.StatusConflict, map[string]any{
+	writeGerman(w, http.StatusConflict, map[string]any{
 		"error": pdf.Einsaetze(n) + " ohne Unterschrift der versicherten Person. " +
 			"Die Pflegekasse kann die Erstattung ablehnen. Bitte bestätige, dass die Rechnung trotzdem ausgestellt werden soll.",
 		"reason":        "unsigned_visits",
@@ -178,7 +178,7 @@ func failAssignmentNotCovered(w http.ResponseWriter, validity [2]*string) {
 	case validity[1] != nil:
 		span += " bis " + deDate(*validity[1])
 	}
-	writeJSON(w, http.StatusConflict, map[string]any{
+	writeGerman(w, http.StatusConflict, map[string]any{
 		"error": "Die Abtretungserklärung gilt nur " + span + " und deckt den Rechnungszeitraum nicht ab. " +
 			"Bitte bestätigen, dass die Rechnung trotzdem an die Pflegekasse geht.",
 		"reason":     "assignment_not_covered",

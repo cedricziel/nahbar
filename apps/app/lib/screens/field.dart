@@ -348,7 +348,10 @@ class _FieldContent extends StatelessWidget {
             if (appState.conflicts.isNotEmpty) const SyncConflictBanner(),
             Expanded(
               child: switch (index) {
-                0 => _TodayTab(),
+                0 => PullToRefresh(
+                  onRefresh: appState.refresh,
+                  child: _TodayTab(),
+                ),
                 1 => _WeekTab(),
                 _ => _ProfileTab(),
               },
@@ -694,13 +697,6 @@ class _FieldVisitCardState extends State<_FieldVisitCard> {
                       ),
                     ),
                   ),
-                  TextButton(
-                    onPressed: () {},
-                    child: const Text(
-                      'Details',
-                      style: TextStyle(fontSize: 10.5),
-                    ),
-                  ),
                 ],
               ),
           ],
@@ -734,6 +730,13 @@ class _WeekTabState extends State<_WeekTab> {
     }
   }
 
+  /// The full reload replaces the visits with the default range, so the
+  /// shown week is fetched again afterwards.
+  Future<void> _refresh() async {
+    await appState.refresh();
+    await _load();
+  }
+
   String get _range {
     final sunday = _monday.add(const Duration(days: 6));
     final month = DateFormat('MMMM', 'de_DE');
@@ -759,42 +762,45 @@ class _WeekTabState extends State<_WeekTab> {
     for (final v in weekVisits) {
       days.putIfAbsent(v.start.weekday, () => []).add(v);
     }
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        const Text(
-          'Diese Woche',
-          style: TextStyle(
-            fontSize: 22,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.4,
-          ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          '$_range · ${_summary(weekVisits)}',
-          style: const TextStyle(fontSize: 12, color: NahbarColors.muted),
-        ),
-        const SizedBox(height: 14),
-        if (_stale)
-          const Padding(
-            padding: EdgeInsets.only(bottom: 10),
-            child: Text(
-              'Aktualisierung fehlgeschlagen – letzter Stand wird angezeigt.',
-              style: TextStyle(fontSize: 11, color: NahbarColors.amber),
+    return PullToRefresh(
+      onRefresh: _refresh,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          const Text(
+            'Diese Woche',
+            style: TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.4,
             ),
           ),
-        if (weekVisits.isEmpty)
-          const Text(
-            'Für diese Woche sind keine Einsätze veröffentlicht.',
-            style: AppText.small,
+          const SizedBox(height: 2),
+          Text(
+            '$_range · ${_summary(weekVisits)}',
+            style: const TextStyle(fontSize: 12, color: NahbarColors.muted),
           ),
-        for (final weekday in days.keys.toList()..sort())
-          _WeekDayCard(
-            date: _monday.add(Duration(days: weekday - 1)),
-            visits: days[weekday]!,
-          ),
-      ],
+          const SizedBox(height: 14),
+          if (_stale)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 10),
+              child: Text(
+                'Aktualisierung fehlgeschlagen – letzter Stand wird angezeigt.',
+                style: TextStyle(fontSize: 11, color: NahbarColors.amber),
+              ),
+            ),
+          if (weekVisits.isEmpty)
+            const Text(
+              'Für diese Woche sind keine Einsätze veröffentlicht.',
+              style: AppText.small,
+            ),
+          for (final weekday in days.keys.toList()..sort())
+            _WeekDayCard(
+              date: _monday.add(Duration(days: weekday - 1)),
+              visits: days[weekday]!,
+            ),
+        ],
+      ),
     );
   }
 }
@@ -1098,6 +1104,7 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
         backgroundColor: Colors.white,
         elevation: 0,
         leading: IconButton(
+          tooltip: 'Zurück',
           onPressed: () =>
               context.canPop() ? context.pop() : context.go('/field'),
           icon: const Icon(Icons.arrow_back),

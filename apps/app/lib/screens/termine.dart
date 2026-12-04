@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../app_state.dart';
 import '../models.dart';
@@ -58,11 +59,6 @@ class _TerminePageState extends State<TerminePage> {
             subtitle:
                 '${dateDe(DateTime.now())} · Einsätze, Zeiten und offene Nachweise',
             actions: [
-              OutlinedButton.icon(
-                onPressed: () {},
-                icon: const Icon(Icons.file_download_outlined, size: 16),
-                label: const Text('Export'),
-              ),
               FilledButton.icon(
                 onPressed:
                     !appState.canPlan ||
@@ -223,7 +219,7 @@ class _TerminePageState extends State<TerminePage> {
                     ? '${selectedVisits.length} Einsätze · Check-in und Unterschrift'
                     : '${selectedAssignments.length} wiederkehrende Termine',
                 action: TextButton(
-                  onPressed: () {},
+                  onPressed: () => context.go('/schedule'),
                   child: const Text('Dienstplan öffnen'),
                 ),
                 child: Column(
@@ -316,7 +312,9 @@ class _TerminePageState extends State<TerminePage> {
                 const SizedBox(height: 10),
                 DropdownButtonFormField<Employee>(
                   value: employee,
-                  decoration: const InputDecoration(labelText: 'Mitarbeiter'),
+                  decoration: const InputDecoration(
+                    labelText: 'Mitarbeiter:in',
+                  ),
                   items: [
                     for (final e in appState.employees)
                       DropdownMenuItem(value: e, child: Text(e.name)),
@@ -511,16 +509,6 @@ class _AppointmentRow extends StatelessWidget {
                 ),
               ),
               StatusChip(label, color),
-              const SizedBox(width: 8),
-              IconButton(
-                onPressed: () {},
-                icon: const Icon(
-                  Icons.chevron_right,
-                  size: 18,
-                  color: NahbarColors.muted,
-                ),
-                visualDensity: VisualDensity.compact,
-              ),
             ],
           );
         },

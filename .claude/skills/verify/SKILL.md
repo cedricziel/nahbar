@@ -11,6 +11,7 @@ Run the script from anywhere in the repo:
 .claude/skills/verify/scripts/verify.sh            # API: readyz, login, security, e2e
 .claude/skills/verify/scripts/verify.sh --web      # also build and serve the Flutter web app
 .claude/skills/verify/scripts/verify.sh --unit     # also run `go test ./...` against the throwaway DB
+.claude/skills/verify/scripts/verify.sh --stories  # also run the Flutter UI stories in headless Chrome
 .claude/skills/verify/scripts/verify.sh --keep     # keep it running for manual checks until Enter
 ```
 
@@ -33,7 +34,10 @@ it prints the last 50 lines of the API log.
 6. With `--web`, builds the app with `--dart-define=API_URL=<api>/api/v1` into the temp
    directory. It serves the build with `python3 -m http.server` on a free port and checks
    that the API's CORS preflight allows that origin.
-7. A trap on exit, error, `INT` and `TERM` stops the web server, the API and Postgres, then
+7. With `--stories`, starts chromedriver on a free port and runs each
+   `apps/app/integration_test/*_test.dart` with `flutter drive -d web-server --headless`
+   against that API. The API allows CORS from the story port.
+8. A trap on exit, error, `INT` and `TERM` stops chromedriver, the web server, the API and Postgres, then
    deletes the temp directory. Nothing is left behind, even on failure.
 
 Isolation: the script uses random ports and its own data directory. It never touches the
@@ -42,7 +46,9 @@ writes inside the repo are Go and Flutter build caches, such as `apps/app/.dart_
 git ignores them.
 
 Requirements: PostgreSQL 16 client and server binaries on `PATH` (`initdb`, `pg_ctl`,
-`createdb`), plus Go, `curl`, `python3`, and `flutter` for `--web`.
+`createdb`), plus Go, `curl`, `python3`, and `flutter` for `--web` and `--stories`. `--stories` also needs a
+chromedriver that matches the local Chrome, on `PATH` or in `CHROMEDRIVER`; for example
+`npx @puppeteer/browsers install chromedriver@<chrome major>`.
 
 ## Known noise
 
@@ -55,6 +61,7 @@ Requirements: PostgreSQL 16 client and server binaries on `PATH` (`initdb`, `pg_
 ## Updating
 
 When you add an API flow worth smoke-testing, put it in the e2e suite
-(`apps/api/internal/e2etest/`), not in this script. The script stays a harness. Keep the
+(`apps/api/internal/e2etest/`), not in this script. UI stories go in
+`apps/app/integration_test/`; see `docs/user-stories.md`. The script stays a harness. Keep the
 env vars in step with `apps/api/internal/config/config.go` and the backend job in
 `.github/workflows/ci.yml`.

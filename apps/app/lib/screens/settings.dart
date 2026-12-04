@@ -35,16 +35,6 @@ class SettingsPage extends StatelessWidget {
                     icon: const Icon(Icons.key_outlined, size: 16),
                     label: const Text('MCP-Zugang'),
                   ),
-                OutlinedButton.icon(
-                  onPressed: () {},
-                  icon: const Icon(Icons.history, size: 16),
-                  label: const Text('Änderungsprotokoll'),
-                ),
-                FilledButton.icon(
-                  onPressed: () {},
-                  icon: const Icon(Icons.save_outlined, size: 18),
-                  label: const Text('Speichern'),
-                ),
               ],
             ),
             const SizedBox(height: 18),

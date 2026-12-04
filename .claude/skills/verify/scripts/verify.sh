@@ -1,37 +1,42 @@
 #!/usr/bin/env bash
-# Usage: verify.sh [--web] [--unit] [--keep]
+# Usage: verify.sh [--web] [--unit] [--stories] [--keep]
 #   Starts a throwaway Postgres + API outside the working tree, then runs
 #   readyz, a login smoke, the security suite and the e2e suite against it.
 #   --web   also build the Flutter web app against that API and serve it
 #   --unit  also run `go test ./...` against the throwaway database
+#   --stories also run the Flutter UI stories in headless Chrome (needs chromedriver)
 #   --keep  leave the instance running until Enter is pressed (for manual checks)
 set -euo pipefail
 
-WEB=0 UNIT=0 KEEP=0
+WEB=0 UNIT=0 STORIES=0 KEEP=0
 for arg in "$@"; do
   case "$arg" in
     --web) WEB=1 ;;
     --unit) UNIT=1 ;;
+    --stories) STORIES=1 ;;
     --keep) KEEP=1 ;;
-    *) echo "usage: $0 [--web] [--unit] [--keep]" >&2; exit 2 ;;
+    *) echo "usage: $0 [--web] [--unit] [--stories] [--keep]" >&2; exit 2 ;;
   esac
 done
 
 for tool in initdb pg_ctl createdb go curl python3; do
   command -v "$tool" >/dev/null || { echo "verify: missing $tool" >&2; exit 2; }
 done
-[ "$WEB" = 0 ] || command -v flutter >/dev/null || { echo "verify: missing flutter" >&2; exit 2; }
+[ "$WEB$STORIES" = 00 ] || command -v flutter >/dev/null || { echo "verify: missing flutter" >&2; exit 2; }
+CHROMEDRIVER=${CHROMEDRIVER:-$(command -v chromedriver || true)}
+[ "$STORIES" = 0 ] || [ -x "$CHROMEDRIVER" ] || { echo "verify: missing chromedriver (set CHROMEDRIVER)" >&2; exit 2; }
 
 REPO=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
 API_DIR="$REPO/apps/api"
 TMP_ROOT=${TMPDIR:-/tmp}
 WORK=$(mktemp -d "${TMP_ROOT%/}/matthias-verify.XXXXXX")
 PGDATA="$WORK/pgdata"
-API_PID="" WEB_PID=""
+API_PID="" WEB_PID="" DRIVER_PID=""
 
 cleanup() {
   local status=$?
   set +e
+  [ -n "$DRIVER_PID" ] && kill "$DRIVER_PID" 2>/dev/null && wait "$DRIVER_PID" 2>/dev/null
   [ -n "$WEB_PID" ] && kill "$WEB_PID" 2>/dev/null && wait "$WEB_PID" 2>/dev/null
   [ -n "$API_PID" ] && kill "$API_PID" 2>/dev/null && wait "$API_PID" 2>/dev/null
   [ -f "$PGDATA/postmaster.pid" ] && pg_ctl -D "$PGDATA" -m fast -w stop >/dev/null
@@ -83,7 +88,8 @@ if [ "$WEB" = 1 ]; then
   WEB_PORT=$(free_port)
   WEB_URL="http://127.0.0.1:$WEB_PORT"
 fi
-PORT=$API_PORT CORS_ORIGINS="${WEB_URL:-http://127.0.0.1}" "$WORK/api" >"$WORK/api.log" 2>&1 &
+STORY_PORT=$(free_port)
+PORT=$API_PORT CORS_ORIGINS="${WEB_URL:-http://127.0.0.1},http://localhost:$STORY_PORT" "$WORK/api" >"$WORK/api.log" 2>&1 &
 API_PID=$!
 wait_for "$API/readyz"
 echo "verify: readyz ok at $API"
@@ -116,6 +122,20 @@ if [ "$WEB" = 1 ]; then
   grep -qi "access-control-allow-origin: $WEB_URL" <<<"$PREFLIGHT" \
     || { echo "verify: API does not allow CORS from $WEB_URL" >&2; exit 1; }
   echo "verify: web app served at $WEB_URL, CORS allows it"
+fi
+
+if [ "$STORIES" = 1 ]; then
+  DRIVER_PORT=$(free_port)
+  "$CHROMEDRIVER" --port="$DRIVER_PORT" >"$WORK/chromedriver.log" 2>&1 &
+  DRIVER_PID=$!
+  wait_for "http://127.0.0.1:$DRIVER_PORT/status"
+  for story in "$REPO"/apps/app/integration_test/*_test.dart; do
+    echo "verify: UI stories in ${story#"$REPO"/}"
+    (cd "$REPO/apps/app" && flutter drive -d web-server --browser-name=chrome --headless \
+      --driver-port="$DRIVER_PORT" --web-port="$STORY_PORT" \
+      --dart-define=API_URL="$API/api/v1" --dart-define=OTEL=false \
+      --driver=test_driver/integration_test.dart --target="$story")
+  done
 fi
 
 echo "verify: all checks passed"

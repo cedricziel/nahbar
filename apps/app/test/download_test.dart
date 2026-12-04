@@ -100,7 +100,9 @@ Response<dynamic> Function(RequestOptions) refused(int status, String error) =>
       response: Response(
         requestOptions: request,
         statusCode: status,
-        data: Uint8List.fromList(utf8.encode(jsonEncode({'error': error}))),
+        data: Uint8List.fromList(
+          utf8.encode(jsonEncode({'error': error, 'message': error})),
+        ),
       ),
     );
 

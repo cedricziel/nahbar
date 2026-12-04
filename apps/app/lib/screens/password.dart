@@ -7,26 +7,6 @@ import '../theme.dart';
 
 const _minLength = 10;
 
-/// German explanation of a refused password change.
-String passwordErrorText(ApiError error) => switch (error.status) {
-  429 => 'Zu viele Versuche. Bitte warte einige Minuten.',
-  400 => switch (error.message) {
-    final m when m.contains('at least') =>
-      'Das Passwort braucht mindestens $_minLength Zeichen.',
-    final m when m.contains('exceed') =>
-      'Das Passwort ist zu lang. Bitte wähle ein kürzeres.',
-    final m when m.contains('too common') =>
-      'Dieses Passwort ist zu verbreitet. Bitte wähle ein anderes.',
-    final m when m.contains('link') =>
-      'Der Link ist ungültig, abgelaufen oder wurde schon benutzt. '
-          'Bitte im Büro einen neuen anfordern.',
-    final m when m.contains('current password') =>
-      'Das bisherige Passwort stimmt nicht.',
-    _ => error.message,
-  },
-  _ => error.message,
-};
-
 /// Checks the new password locally before the API applies its full policy.
 String? _localProblem(String password, String repeated) {
   if (password.characters.length < _minLength) {
@@ -108,7 +88,7 @@ class _SetPasswordPageState extends State<SetPasswordPage> {
       );
       setState(() => _done = true);
     } on ApiError catch (error) {
-      setState(() => _problem = passwordErrorText(error));
+      setState(() => _problem = error.message);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -234,7 +214,7 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
       );
     } on ApiError catch (error) {
       setState(() {
-        _problem = passwordErrorText(error);
+        _problem = error.message;
         _saving = false;
       });
     }

@@ -44,7 +44,10 @@ class _VacationPageState extends State<VacationPage> {
                 '${pending.length} offene Anträge · ${approved.length} genehmigte Abwesenheiten',
             actions: [
               OutlinedButton.icon(
-                onPressed: () {},
+                onPressed: () => Scrollable.ensureVisible(
+                  _calendarKey.currentContext!,
+                  duration: const Duration(milliseconds: 300),
+                ),
                 icon: const Icon(Icons.event_note_outlined, size: 16),
                 label: const Text('Kalender'),
               ),
@@ -1139,13 +1142,15 @@ const _absenceTypes = {
 
 /// Dialog to file vacation, a sick note or another absence. Planners pick the
 /// employee; field users always file for themselves.
-void showAbsenceDialog(BuildContext context) {
+/// Opens the absence form, with [employee] preselected for planners.
+void showAbsenceDialog(BuildContext context, {Employee? employee}) {
   final pageContext = context;
   final today = DateUtils.dateOnly(DateTime.now());
   final planner = appState.canPlan;
   final staff = appState.employees.where((e) => e.active).toList();
   var type = 'vacation';
-  Employee? employee = staff.firstOrNull;
+  employee =
+      staff.where((e) => e.id == employee?.id).firstOrNull ?? staff.firstOrNull;
   var start = today;
   var end = today;
   var note = '';
@@ -1201,7 +1206,9 @@ void showAbsenceDialog(BuildContext context) {
                   DropdownButtonFormField<Employee>(
                     initialValue: employee,
                     isExpanded: true,
-                    decoration: const InputDecoration(labelText: 'Mitarbeiter'),
+                    decoration: const InputDecoration(
+                      labelText: 'Mitarbeiter:in',
+                    ),
                     items: [
                       for (final e in staff)
                         DropdownMenuItem(value: e, child: Text(e.name)),

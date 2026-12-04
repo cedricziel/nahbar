@@ -355,7 +355,7 @@ func (s *Server) splitAssignment(w http.ResponseWriter, r *http.Request) {
 	}
 	if _, err := parseDate(req.From); err != nil || !old.Active || req.From <= old.ValidFrom || req.From < today() ||
 		(old.ValidTo != "" && req.From > old.ValidTo) {
-		fail(w, http.StatusBadRequest, "Das Datum muss nach dem Beginn der aktiven Serie, innerhalb ihrer Laufzeit und nicht in der Vergangenheit liegen")
+		fail(w, http.StatusBadRequest, "date must lie within the active series and not in the past")
 		return
 	}
 
@@ -443,7 +443,7 @@ func (s *Server) validateAssignment(r *http.Request, req assignmentRequest, excl
 		return nil, nil, err
 	}
 	if overlaps > 0 {
-		conflicts = append(conflicts, "Mitarbeiter hat bereits einen überschneidenden Einsatz")
+		conflicts = append(conflicts, "Mitarbeiter:in hat bereits einen überschneidenden Einsatz")
 	}
 
 	validFrom := parseDateOrToday(req.ValidFrom)
@@ -453,7 +453,7 @@ func (s *Server) validateAssignment(r *http.Request, req assignmentRequest, excl
 		return nil, nil, err
 	}
 	if !absentDay.IsZero() {
-		conflicts = append(conflicts, "Mitarbeiter ist am "+absentDay.Format("02.01.2006")+" abwesend")
+		conflicts = append(conflicts, "Mitarbeiter:in ist am "+absentDay.Format("02.01.2006")+" abwesend")
 	}
 	if !req.Active {
 		return conflicts, warnings, nil

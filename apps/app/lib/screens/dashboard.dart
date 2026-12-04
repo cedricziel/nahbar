@@ -133,13 +133,10 @@ class _DashboardPageState extends State<DashboardPage> {
                 '${weekdayDe(today)}, ${dateDe(today)} · ${_state.tenant}'
                 '${stamp == null ? '' : ' · Stand ${timeDe(stamp.toLocal())} Uhr'}',
             actions: [
-              OutlinedButton.icon(
-                onPressed: () {},
-                icon: const Icon(Icons.file_download_outlined, size: 16),
-                label: const Text('Bericht'),
-              ),
               FilledButton.icon(
-                onPressed: () {},
+                onPressed: _state.canPlan
+                    ? () => context.go('/schedule')
+                    : null,
                 icon: const Icon(Icons.add, size: 18),
                 label: const Text('Neuer Einsatz'),
               ),

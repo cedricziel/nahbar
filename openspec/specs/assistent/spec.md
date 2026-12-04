@@ -26,7 +26,7 @@ Der Assistent SHALL ausschließlich Tools ausführen, die für die Rolle des ang
 
 ### Requirement: Tool-Registry
 
-Das System SHALL eine zentrale Registry mit Name, Beschreibung, JSON-Schema, erlaubten Rollen und Ausführungsfunktion je Tool führen. Assistent und MCP MUST dieselbe Registry verwenden.
+Das System SHALL eine zentrale Registry mit Name, Beschreibung, JSON-Schema, MCP-Annotationen (deutscher Titel, Hinweise auf Lesen, Zerstören, Wiederholbarkeit), erlaubten Rollen und Ausführungsfunktion je Tool führen. Assistent und MCP MUST dieselbe Registry verwenden.
 
 #### Scenario: Tool mit Schema aufrufen
 
@@ -92,6 +92,11 @@ Der Assistent SHALL schreibende Aktionen (Genehmigen, Anlegen, Planen) nur nach 
 
 - **WHEN** zwei offene Anträge auf den genannten Namen passen
 - **THEN** fragt der Assistent nach, welcher Antrag gemeint ist, und genehmigt keinen
+
+#### Scenario: Mehrdeutiger Name im Schreib-Tool
+
+- **WHEN** der Name in `approve_absence`, `approve_travel_statement`, `plan_visit` oder `create_client` auf mehrere Datensätze passt
+- **THEN** meldet das Tool die Kandidaten mit IDs als Fehler und ändert nichts, und der Assistent kann mit der gewählten ID erneut aufrufen
 
 ### Requirement: Optionaler LLM-Modus
 
