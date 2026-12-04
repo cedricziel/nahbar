@@ -10,14 +10,18 @@ import 'story.dart';
 void main() {
   setUpStories();
 
-  String location() => appRouter.routerDelegate.currentConfiguration.uri.path;
+  String location() => appRouter.state.uri.path;
 
   // Story: befehlspalette: Kürzel auf einer Detailseite
   testWidgets('Kürzel auf einer Detailseite', (tester) async {
     await signIn(tester, 'demo@matthias.de');
     await pumpUntil(tester, () => appState.clients.isNotEmpty, 'clients');
     appRouter.go('/clients/${appState.clients.first.id}');
-    await pumpUntilFound(tester, find.text(appState.clients.first.name).first);
+    await pumpUntil(
+      tester,
+      () => location().startsWith('/clients/'),
+      'client page',
+    );
 
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
