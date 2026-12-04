@@ -119,7 +119,7 @@ func TestServiceTypePriceVersioningAndSnapshot(t *testing.T) {
 		t.Fatalf("future price: %v", updated.Body)
 	}
 	var versions int
-	if err := e.owner.QueryRow(context.Background(), `SELECT count(*) FROM service_price_versions WHERE service_type_id=$1`, svcID).Scan(&versions); err != nil || versions != 3 {
+	if err := e.owner.QueryRow(context.Background(), `SELECT count(*) FROM service_price_versions WHERE service_type_id=$1`, svcID).Scan(&versions); err != nil || versions != 2 {
 		t.Fatalf("versions=%d err=%v", versions, err)
 	}
 
@@ -184,7 +184,7 @@ func TestServiceTypePriceVersioningAndSnapshot(t *testing.T) {
 
 	// Saving the same price again adds no version; the audit log holds old and new price.
 	e.do("PUT", "/api/v1/service-types/"+svcID, mdOffice, raised).want(t, 200)
-	if err := e.owner.QueryRow(context.Background(), `SELECT count(*) FROM service_price_versions WHERE service_type_id=$1`, svcID).Scan(&versions); err != nil || versions != 3 {
+	if err := e.owner.QueryRow(context.Background(), `SELECT count(*) FROM service_price_versions WHERE service_type_id=$1`, svcID).Scan(&versions); err != nil || versions != 2 {
 		t.Fatalf("versions after no-op=%d err=%v", versions, err)
 	}
 	var audits int
@@ -255,10 +255,19 @@ func TestServiceTypeCreatedPriceSurvivesBackdatedChange(t *testing.T) {
 	raised["validFrom"] = day(-1)
 	e.do("PUT", "/api/v1/service-types/"+svcID, mdOffice, raised).want(t, 200)
 
-	// Before the first dated version the original price still applies.
-	for _, item := range e.do("GET", "/api/v1/service-types?asOf="+day(-5), mdOffice, nil).want(t, 200).Body["items"].([]any) {
-		if row := item.(map[string]any); row["id"] == svcID && row["priceCents"].(float64) != 3000 {
-			t.Fatalf("price before the change is %v, want 3000", row["priceCents"])
+	// Before the oldest version, even before any date the API stamps itself, the original price applies.
+	for _, asOf := range []string{day(-5), "1999-12-31"} {
+		found := false
+		for _, item := range e.do("GET", "/api/v1/service-types?asOf="+asOf, mdOffice, nil).want(t, 200).Body["items"].([]any) {
+			if row := item.(map[string]any); row["id"] == svcID {
+				found = true
+				if row["priceCents"].(float64) != 3000 {
+					t.Fatalf("price as of %s is %v, want 3000", asOf, row["priceCents"])
+				}
+			}
+		}
+		if !found {
+			t.Fatalf("service type missing from the %s listing", asOf)
 		}
 	}
 }
