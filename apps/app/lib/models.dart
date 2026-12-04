@@ -304,6 +304,9 @@ class Assignment {
     this.visitId,
     this.publishState = 'draft',
     this.originalEmployeeId,
+    this.validFrom = '',
+    this.validTo = '',
+    this.notes = '',
   });
   final String id;
   final String clientName;
@@ -315,6 +318,11 @@ class Assignment {
   final int color;
   final String? clientId;
   final String? serviceTypeId;
+
+  /// Validity of the series (`yyyy-MM-dd`, [validTo] empty while open-ended).
+  final String validFrom;
+  final String validTo;
+  final String notes;
 
   /// The visit this series produces in the loaded week (live mode only).
   final String? visitId;
@@ -328,6 +336,31 @@ class Assignment {
 
   bool get needsPublishing =>
       publishState == 'draft' || publishState == 'changed';
+
+  /// The same slot on another day, time or employee.
+  Assignment movedTo({
+    required int weekday,
+    required String start,
+    required String end,
+    required String employeeId,
+  }) => Assignment(
+    id: id,
+    clientName: clientName,
+    employeeId: employeeId,
+    weekday: weekday,
+    start: start,
+    end: end,
+    serviceName: serviceName,
+    color: color,
+    clientId: clientId,
+    serviceTypeId: serviceTypeId,
+    visitId: visitId,
+    publishState: publishState,
+    originalEmployeeId: originalEmployeeId,
+    validFrom: validFrom,
+    validTo: validTo,
+    notes: notes,
+  );
 }
 
 class Visit {

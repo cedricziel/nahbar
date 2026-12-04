@@ -1,0 +1,196 @@
+import 'package:dio/dio.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:nahbar/api_client.dart';
+import 'package:nahbar/app_state.dart';
+
+import 'schedule_publish_test.dart' show makeState;
+
+void main() {
+  setUpAll(() => initializeDateFormatting('de_DE'));
+
+  group('live mode', () {
+    final requests = <RequestOptions>[];
+    late ({int status, Map<String, dynamic> body}) Function() answer;
+
+    Map<String, dynamic> respond(RequestOptions request) {
+      requests.add(request);
+      switch (request.path) {
+        case '/auth/login':
+          return {'token': 'test-token'};
+        case '/me':
+          return {
+            'id': 'user',
+            'name': 'Sabine Weber',
+            'email': 'demo@matthias.de',
+            'role': 'office',
+            'tenantId': 'tenant',
+            'tenantName': 'Testbetrieb',
+            'team': '',
+          };
+        case '/schedule':
+          return {
+            'assignments': [
+              {
+                'id': 'a1',
+                'clientId': 'c1',
+                'clientName': 'Anna Müller',
+                'employeeId': 'e1',
+                'serviceTypeId': 's1',
+                'serviceName': 'Einzelbetreuung',
+                'weekday': 1,
+                'startTime': '09:00',
+                'endTime': '10:00',
+                'validFrom': '2026-11-02',
+                'validTo': '',
+                'notes': 'Schlüssel beim Nachbarn',
+                'visitId': 'v1',
+                'publishState': 'published',
+              },
+            ],
+          };
+        case '/visits/v1/reschedule':
+          final result = answer();
+          if (result.status != 200) {
+            throw DioException(
+              requestOptions: request,
+              response: Response(
+                requestOptions: request,
+                statusCode: result.status,
+                data: result.body,
+              ),
+            );
+          }
+          return result.body;
+        case '/assignments/a1':
+          return {
+            'id': 'a1',
+            'warnings': ['Wochenstunden überschritten'],
+          };
+        default:
+          return {'items': []};
+      }
+    }
+
+    Future<AppState> connected() async {
+      requests.clear();
+      final state = makeState(respond);
+      addTearDown(state.dispose);
+      expect(await state.connect('demo@matthias.de', 'demo1234'), isTrue);
+      state.scheduleWeek = DateTime(2026, 11, 30);
+      return state;
+    }
+
+    test(
+      'moving one visit sends the day and time and returns the warnings',
+      () async {
+        answer = () => (
+          status: 200,
+          body: {
+            'warnings': ['Mitarbeiter fehlt Qualifikation: Demenz'],
+            'visit': {
+              'id': 'v1',
+              'clientId': 'c1',
+              'clientName': 'Anna Müller',
+              'employeeName': 'Erika Muster',
+              'serviceName': 'Einzelbetreuung',
+              'plannedStart': '2026-12-03T10:00:00Z',
+              'plannedEnd': '2026-12-03T11:00:00Z',
+              'status': 'planned',
+              'publishState': 'changed',
+            },
+          },
+        );
+        final state = await connected();
+        final slot = state.assignments.single;
+
+        final warnings = await state.moveAssignment(
+          slot,
+          date: DateTime(2026, 12, 3),
+          start: '10:00',
+          end: '11:00',
+          employeeId: 'e2',
+        );
+
+        expect(warnings, ['Mitarbeiter fehlt Qualifikation: Demenz']);
+        final call = requests.firstWhere(
+          (r) => r.path == '/visits/v1/reschedule',
+        );
+        expect(call.method, 'PUT');
+        expect(call.data, {
+          'date': '2026-12-03',
+          'startTime': '10:00',
+          'endTime': '11:00',
+          'employeeId': 'e2',
+        });
+        expect(requests.last.path, '/schedule', reason: 'the week is reloaded');
+      },
+    );
+
+    test(
+      'a hard conflict surfaces as an error and nothing is reloaded',
+      () async {
+        answer = () => (
+          status: 409,
+          body: {
+            'error': 'Mitarbeiter überschneidet sich mit einem anderen Einsatz',
+            'conflicts': [
+              'Mitarbeiter überschneidet sich mit einem anderen Einsatz',
+            ],
+          },
+        );
+        final state = await connected();
+        requests.clear();
+
+        await expectLater(
+          state.moveAssignment(
+            state.assignments.single,
+            date: DateTime(2026, 12, 3),
+            start: '10:00',
+            end: '11:00',
+            employeeId: 'e1',
+          ),
+          throwsA(
+            isA<ApiError>()
+                .having((e) => e.status, 'status', 409)
+                .having((e) => e.message, 'message', contains('überschneidet')),
+          ),
+        );
+        expect(requests.where((r) => r.path == '/schedule'), isEmpty);
+      },
+    );
+
+    test(
+      'changing the series updates it with its validity and notes',
+      () async {
+        final state = await connected();
+        final slot = state.assignments.single;
+
+        final warnings = await state.moveAssignment(
+          slot,
+          date: DateTime(2026, 12, 2),
+          start: '10:30',
+          end: '11:30',
+          employeeId: 'e1',
+          scope: MoveScope.series,
+        );
+
+        expect(warnings, ['Wochenstunden überschritten']);
+        final call = requests.firstWhere((r) => r.path == '/assignments/a1');
+        expect(call.method, 'PUT');
+        expect(call.data, {
+          'clientId': 'c1',
+          'employeeId': 'e1',
+          'serviceTypeId': 's1',
+          'weekday': 3,
+          'startTime': '10:30',
+          'endTime': '11:30',
+          'validFrom': '2026-11-02',
+          'validTo': null,
+          'active': true,
+          'notes': 'Schlüssel beim Nachbarn',
+        });
+      },
+    );
+  });
+}
