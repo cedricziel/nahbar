@@ -1104,7 +1104,12 @@ class PendingAction {
 
 const _actionLabels = {
   'approve_absence': 'Urlaub genehmigen',
+  'reject_absence': 'Urlaubsantrag ablehnen',
+  'cancel_absence': 'Abwesenheit stornieren',
+  'request_absence': 'Abwesenheit beantragen',
   'approve_travel_statement': 'Fahrtkosten genehmigen',
+  'reject_travel_statement': 'Fahrtkosten ablehnen',
+  'submit_travel_statement': 'Fahrtkosten einreichen',
   'plan_visit': 'Einsatz planen',
   'create_client': 'Kunden anlegen',
 };
@@ -1112,6 +1117,14 @@ const _actionLabels = {
 const _argumentLabels = {
   'employeeName': 'Mitarbeiter:in',
   'absenceId': 'Antrag',
+  'statementId': 'Abrechnung',
+  'reason': 'Grund',
+  'type': 'Art',
+  'from': 'Von',
+  'to': 'Bis',
+  'startDate': 'Beginn',
+  'month': 'Monat',
+  'note': 'Notiz',
   'clientName': 'Kunde',
   'weekday': 'Wochentag (1 = Montag)',
   'startTime': 'Von',
