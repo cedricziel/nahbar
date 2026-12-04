@@ -25,6 +25,11 @@ Das System SHALL je Mandant einen Fahrtkostensatz pro Kilometer mit Gültigkeits
 - **WHEN** das Büro (`office` oder `pdl`) einen Satz mit Gültigkeitsdatum festlegt
 - **THEN** speichert die API ihn je Mandant und protokolliert die Änderung im Audit-Trail; Teamleitung, Feldkraft und Kunden dürfen ihn nicht ändern (`403`), Sätze außerhalb von 0,01 € bis 5,00 € oder ein ungültiges Datum führen zu `400`
 
+#### Scenario: Satz in den Einstellungen pflegen
+
+- **WHEN** das Büro in den Einstellungen unter „Fahrtkosten“ einen neuen Satz mit Gültigkeitsdatum speichert
+- **THEN** zeigt die App den Satzverlauf und den aktuell gültigen Satz auch in der Fahrtkostenansicht; ein ungültiges Datum oder ein Satz außerhalb von 0,01 € bis 5,00 € wird vor dem Speichern abgewiesen, und Teamleitung und Feldkräfte sehen den Satz nur lesend
+
 #### Scenario: Satzwechsel mitten im Monat
 
 - **WHEN** der Satz zum 15. Mai auf 0,35 € steigt und die Monatsabrechnung Fahrten vom 10. und vom 20. Mai (je 10 km) enthält
