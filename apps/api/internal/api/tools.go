@@ -189,14 +189,37 @@ func (s *Server) runTool(r *http.Request, name string, args map[string]any) (any
 	if err != nil {
 		return nil, err
 	}
-	tc := &ToolContext{Ctx: r.Context(), Q: s.q(r), TenantID: claims.TenantID, Claims: claims}
-	result, err := tool.Run(tc, args)
+	result, err := s.runToolIsolated(r, tool, args, claims)
 	if err != nil {
 		s.audit(r, "assistant.tool.error", "tool", "", map[string]any{"tool": name, "args": args}, map[string]any{"error": err.Error()})
 		return nil, err
 	}
 	s.audit(r, "assistant.tool", "tool", "", map[string]any{"tool": name, "args": args}, result)
 	return result, nil
+}
+
+// runToolIsolated runs the tool in a savepoint. A failing statement would
+// otherwise abort the request transaction, so a later tool call in the same
+// request (assistant loop) would fail and the audit rows would be lost.
+func (s *Server) runToolIsolated(r *http.Request, tool Tool, args map[string]any, claims *auth.Claims) (any, error) {
+	q := s.q(r)
+	tx, inTx := q.(pgx.Tx)
+	if inTx {
+		sp, err := tx.Begin(r.Context())
+		if err != nil {
+			return nil, err
+		}
+		tx, q = sp, sp
+	}
+	result, err := tool.Run(&ToolContext{Ctx: r.Context(), Q: q, TenantID: claims.TenantID, Claims: claims}, args)
+	if inTx {
+		if err != nil {
+			_ = tx.Rollback(context.Background())
+		} else if cerr := tx.Commit(r.Context()); cerr != nil {
+			return nil, cerr
+		}
+	}
+	return result, err
 }
 
 func argString(args map[string]any, key string) string {
