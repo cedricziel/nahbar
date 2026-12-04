@@ -5,6 +5,7 @@
 - [x] 1.1 Wirkungslose Schaltflächen anbinden oder entfernen; `flutter test test/detail_actions_test.dart` besteht
 - [x] 1.2 Tooltips für alle Icon-Buttons; `flutter test test/controls_lint_test.dart` besteht
 - [x] 1.3 Kopfzeilen-Suche über Kunden, Mitarbeitende und Rechnungen; `flutter test test/global_search_test.dart` besteht
+- [x] 1.4 Wischgesten für Feld-App-Tabs und Dienstplan-Tage, langes Drücken zum Verschieben auf Touch-Geräten; `flutter test test/gestures_test.dart` besteht
 
 ## 2. Auslieferung
 

@@ -42,3 +42,17 @@ Jeder Icon-Button SHALL einen deutschen Tooltip tragen, den Screenreader als Nam
 
 - **WHEN** ein Screenreader den Pfeil rechts neben „Heute“ im Dienstplan erreicht
 - **THEN** liest er „Nächste Woche“
+
+### Requirement: Wischgesten auf Touch-Geräten
+
+Auf Touch-Geräten SHALL ein seitliches Wischen zwischen benachbarten Ansichten wechseln: in der Feld-App zwischen „Heute“, „Woche“ und „Profil“, im Dienstplan auf schmalen Bildschirmen zwischen den Tagen. Ein senkrechtes Wischen MUST die Seite weiter scrollen, auch wenn es auf einem verschiebbaren Einsatz im Dienstplan beginnt; auf Touch-Geräten wird ein Einsatz erst nach langem Drücken verschoben.
+
+#### Scenario: Tab in der Feld-App wechseln
+
+- **WHEN** eine Feldkraft auf „Heute“ nach links wischt
+- **THEN** zeigt die Feld-App „Woche“
+
+#### Scenario: Dienstplan auf dem Tablet scrollen
+
+- **WHEN** die Teamleitung auf einem Tablet über einem Einsatz nach oben wischt
+- **THEN** scrollt der Dienstplan, und der Einsatz bleibt, wo er war
