@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+
+	"matthias/api/internal/auth"
 )
 
 const visitSelect = `
@@ -178,12 +180,15 @@ func (s *Server) checkIn(w http.ResponseWriter, r *http.Request) {
 	err := s.q(r).QueryRow(r.Context(), `
 		SELECT v.employee_id::text, v.client_id::text, v.status, COALESCE(v.invoice_id::text,''),
 		       COALESCE(v.original_employee_id::text,''), v.published_at IS NOT NULL
-		FROM visits v JOIN employees e ON e.id=v.employee_id
-		WHERE v.tenant_id=$1 AND v.id=$2 AND `+teamScopeCond("e.team", 3)+`
-		FOR NO KEY UPDATE OF v`,
-		append([]any{c.TenantID, id}, teamScopeParams(c)...)...).
+		FROM visits v
+		WHERE v.tenant_id=$1 AND v.id=$2
+		FOR NO KEY UPDATE OF v`, c.TenantID, id).
 		Scan(&employeeID, &clientID, &status, &invoiceID, &originalID, &published)
 	if err != nil || (c.Role == "field" && !published) {
+		fail(w, http.StatusNotFound, "visit not found")
+		return
+	}
+	if !s.employeeInTeamScope(r, c, employeeID) {
 		fail(w, http.StatusNotFound, "visit not found")
 		return
 	}
@@ -248,12 +253,15 @@ func (s *Server) checkOut(w http.ResponseWriter, r *http.Request) {
 	err := s.q(r).QueryRow(r.Context(), `
 		SELECT v.employee_id::text, v.client_id::text, v.status, COALESCE(v.invoice_id::text,''),
 		       COALESCE(v.original_employee_id::text,''), v.actual_start, v.planned_start, v.published_at IS NOT NULL
-		FROM visits v JOIN employees e ON e.id=v.employee_id
-		WHERE v.tenant_id=$1 AND v.id=$2 AND `+teamScopeCond("e.team", 3)+`
-		FOR NO KEY UPDATE OF v`,
-		append([]any{c.TenantID, id}, teamScopeParams(c)...)...).
+		FROM visits v
+		WHERE v.tenant_id=$1 AND v.id=$2
+		FOR NO KEY UPDATE OF v`, c.TenantID, id).
 		Scan(&employeeID, &clientID, &status, &invoiceID, &originalID, &actualStart, &plannedStart, &published)
 	if err != nil || (c.Role == "field" && !published) {
+		fail(w, http.StatusNotFound, "visit not found")
+		return
+	}
+	if !s.employeeInTeamScope(r, c, employeeID) {
 		fail(w, http.StatusNotFound, "visit not found")
 		return
 	}
@@ -386,4 +394,16 @@ func atoiSafe(s string) int {
 		}
 	}
 	return n
+}
+
+// employeeInTeamScope reports whether a team lead's scope covers the employee.
+// It runs as its own query after the visit row is locked: joining employees
+// into the locking SELECT would recheck a concurrently reassigned visit
+// against the previous employee's row and hide it.
+func (s *Server) employeeInTeamScope(r *http.Request, c *auth.Claims, employeeID string) bool {
+	var ok bool
+	err := s.q(r).QueryRow(r.Context(),
+		`SELECT EXISTS (SELECT 1 FROM employees e WHERE e.id=$1 AND `+teamScopeCond("e.team", 2)+`)`,
+		append([]any{employeeID}, teamScopeParams(c)...)...).Scan(&ok)
+	return err == nil && ok
 }
