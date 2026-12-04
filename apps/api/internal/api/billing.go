@@ -162,3 +162,27 @@ func failUnsignedVisits(w http.ResponseWriter, n int) {
 		"unsignedCount": n,
 	})
 }
+
+// assignmentCovers reports whether the Abtretungserklärung valid from
+// validity[0] until validity[1] (nil: open on that side) covers the invoice
+// period. All dates are YYYY-MM-DD.
+func assignmentCovers(validity [2]*string, period [2]string) bool {
+	return (validity[0] == nil || *validity[0] <= period[0]) && (validity[1] == nil || *validity[1] >= period[1])
+}
+
+func failAssignmentNotCovered(w http.ResponseWriter, validity [2]*string) {
+	span := "ab " + deDate(derefString(validity[0]))
+	switch {
+	case validity[0] == nil:
+		span = "bis " + deDate(*validity[1])
+	case validity[1] != nil:
+		span += " bis " + deDate(*validity[1])
+	}
+	writeJSON(w, http.StatusConflict, map[string]any{
+		"error": "Die Abtretungserklärung gilt nur " + span + " und deckt den Rechnungszeitraum nicht ab. " +
+			"Bitte bestätigen, dass die Rechnung trotzdem an die Pflegekasse geht.",
+		"reason":     "assignment_not_covered",
+		"validFrom":  validity[0],
+		"validUntil": validity[1],
+	})
+}

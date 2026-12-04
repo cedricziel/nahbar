@@ -35,6 +35,9 @@ type issueInvoiceRequest struct {
 	OverrideReason string `json:"overrideReason"`
 	// ConfirmUnsigned accepts visits the client did not sign.
 	ConfirmUnsigned bool `json:"confirmUnsigned"`
+	// ConfirmAssignment issues a payer invoice for a period the
+	// Abtretungserklärung does not cover.
+	ConfirmAssignment bool `json:"confirmAssignment"`
 }
 
 type cancelInvoiceRequest struct {
@@ -350,15 +353,20 @@ func (s *Server) issueInvoice(w http.ResponseWriter, r *http.Request) {
 		holder, iban     string
 		toPayer          bool
 		insuranceNumber  string
+		period           [2]string
+		validity         [2]*string
 	)
 	err := s.q(r).QueryRow(r.Context(), `
 		SELECT i.status, i.client_id::text, i.total_cents, cl.budget_cents,
 		       (SELECT count(*) FROM invoice_lines l WHERE l.invoice_id=i.id),
 		       t.account_holder, t.iban, i.payer_id IS NOT NULL, cl.insurance_number,
-		       (SELECT count(*) FROM visits v WHERE v.invoice_id=i.id AND v.signature_data='')
+		       (SELECT count(*) FROM visits v WHERE v.invoice_id=i.id AND v.signature_data=''),
+		       to_char(i.period_start,'YYYY-MM-DD'), to_char(i.period_end,'YYYY-MM-DD'),
+		       to_char(cl.assignment_valid_from,'YYYY-MM-DD'), to_char(cl.assignment_valid_until,'YYYY-MM-DD')
 		FROM invoices i JOIN clients cl ON cl.id=i.client_id JOIN tenants t ON t.id=i.tenant_id
 		WHERE i.tenant_id=$1 AND i.id=$2`, c.TenantID, id).
-		Scan(&status, &clientID, &total, &budget, &lineCount, &holder, &iban, &toPayer, &insuranceNumber, &unsigned)
+		Scan(&status, &clientID, &total, &budget, &lineCount, &holder, &iban, &toPayer, &insuranceNumber, &unsigned,
+			&period[0], &period[1], &validity[0], &validity[1])
 	if err != nil {
 		fail(w, http.StatusNotFound, "invoice not found")
 		return
@@ -382,6 +390,15 @@ func (s *Server) issueInvoice(w http.ResponseWriter, r *http.Request) {
 	if unsigned > 0 && !req.ConfirmUnsigned {
 		failUnsignedVisits(w, unsigned)
 		return
+	}
+	var assignmentOverride map[string]any
+	if toPayer && !assignmentCovers(validity, period) {
+		if !req.ConfirmAssignment {
+			failAssignmentNotCovered(w, validity)
+			return
+		}
+		assignmentOverride = map[string]any{"validFrom": validity[0], "validUntil": validity[1],
+			"periodStart": period[0], "periodEnd": period[1]}
 	}
 	var override map[string]any
 	if budget > 0 && total > budget {
@@ -417,6 +434,9 @@ func (s *Server) issueInvoice(w http.ResponseWriter, r *http.Request) {
 	}
 	if unsigned > 0 {
 		after["unsignedVisits"] = unsigned
+	}
+	if assignmentOverride != nil {
+		after["assignmentOverride"] = assignmentOverride
 	}
 	s.audit(r, "issue", "invoice", id, map[string]any{"status": "draft"}, after)
 	item, _ := scanInvoice(s.q(r).QueryRow(r.Context(), invoiceSelect+" WHERE i.tenant_id=$1 AND i.id=$2", c.TenantID, id))
