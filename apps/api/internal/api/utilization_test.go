@@ -22,23 +22,29 @@ func TestMonthlyTarget(t *testing.T) {
 		factor float64
 		start  string
 		exit   string
+		absent []period
 		month  time.Time
 		want   float64
 	}{
-		{"full-time, full month", 40, 4.33, "2020-01-01", "", feb, 173.2},
-		{"part-time, full month", 25, 4.33, "2020-01-01", "", feb, 108.25},
-		{"start on the first day", 25, 4.33, "2027-02-01", "", feb, 108.25},
-		{"start mid-month is pro-rated by working days", 25, 4.33, "2027-02-15", "", feb, 54.125},
-		{"start on a weekend counts from the next Monday", 25, 4.33, "2027-02-27", "", feb, 0},
-		{"start on the last working day", 20, 4.33, "2027-02-26", "", feb, 20 * 4.33 / 20},
-		{"start after the month yields no target", 25, 4.33, "2027-03-01", "", feb, 0},
-		{"holidays do not count as remaining days", 25, 4.33, "2027-03-26", "", mar, 25 * 4.33 * 2 / 21},
-		{"configurable factor", 25, 4.0, "2020-01-01", "", feb, 100},
-		{"no contractual hours", 0, 4.33, "2020-01-01", "", feb, 0},
-		{"exit mid-month is pro-rated up to the exit day", 25, 4.33, "2020-01-01", "2027-02-12", feb, 54.125},
-		{"exit on the last day keeps the full month", 25, 4.33, "2020-01-01", "2027-02-28", feb, 108.25},
-		{"exit before the month yields no target", 25, 4.33, "2020-01-01", "2027-01-31", feb, 0},
-		{"start and exit within the month", 25, 4.33, "2027-02-08", "2027-02-19", feb, 54.125},
+		{"full-time, full month", 40, 4.33, "2020-01-01", "", nil, feb, 173.2},
+		{"part-time, full month", 25, 4.33, "2020-01-01", "", nil, feb, 108.25},
+		{"start on the first day", 25, 4.33, "2027-02-01", "", nil, feb, 108.25},
+		{"start mid-month is pro-rated by working days", 25, 4.33, "2027-02-15", "", nil, feb, 54.125},
+		{"start on a weekend counts from the next Monday", 25, 4.33, "2027-02-27", "", nil, feb, 0},
+		{"start on the last working day", 20, 4.33, "2027-02-26", "", nil, feb, 20 * 4.33 / 20},
+		{"start after the month yields no target", 25, 4.33, "2027-03-01", "", nil, feb, 0},
+		{"holidays do not count as remaining days", 25, 4.33, "2027-03-26", "", nil, mar, 25 * 4.33 * 2 / 21},
+		{"configurable factor", 25, 4.0, "2020-01-01", "", nil, feb, 100},
+		{"no contractual hours", 0, 4.33, "2020-01-01", "", nil, feb, 0},
+		{"exit mid-month is pro-rated up to the exit day", 25, 4.33, "2020-01-01", "2027-02-12", nil, feb, 54.125},
+		{"exit on the last day keeps the full month", 25, 4.33, "2020-01-01", "2027-02-28", nil, feb, 108.25},
+		{"exit before the month yields no target", 25, 4.33, "2020-01-01", "2027-01-31", nil, feb, 0},
+		{"start and exit within the month", 25, 4.33, "2027-02-08", "2027-02-19", nil, feb, 54.125},
+		{"an absent week reduces the target", 25, 4.33, "2020-01-01", "", []period{{day("2027-02-08"), day("2027-02-12")}}, feb, 108.25 * 15 / 20},
+		{"absent weekends and holidays change nothing", 25, 4.33, "2020-01-01", "", []period{{day("2027-03-26"), day("2027-03-29")}, {day("2027-02-27"), day("2027-02-28")}}, mar, 108.25},
+		{"absences outside the month or employment are ignored", 25, 4.33, "2027-02-15", "", []period{{day("2027-01-25"), day("2027-02-12")}}, feb, 54.125},
+		{"absence across the month border counts its days in the month", 25, 4.33, "2020-01-01", "", []period{{day("2027-02-25"), day("2027-03-05")}}, feb, 108.25 * 18 / 20},
+		{"absence over the whole month leaves no target", 25, 4.33, "2020-01-01", "", []period{{day("2027-02-01"), day("2027-02-28")}}, feb, 0},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -47,7 +53,7 @@ func TestMonthlyTarget(t *testing.T) {
 				e := day(tc.exit)
 				exit = &e
 			}
-			got := monthlyTarget(tc.weekly, tc.factor, day(tc.start), exit, tc.month)
+			got := monthlyTarget(tc.weekly, tc.factor, day(tc.start), exit, tc.absent, tc.month)
 			if math.Abs(got-tc.want) > 0.001 {
 				t.Errorf("monthlyTarget = %v, want %v", got, tc.want)
 			}

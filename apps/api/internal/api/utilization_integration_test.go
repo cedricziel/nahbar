@@ -203,3 +203,29 @@ func TestUtilizationDrilldown(t *testing.T) {
 		e.expect(t, 400, "GET", "/api/v1/utilization/nope", fx.Tokens["pdl"], nil)
 	})
 }
+
+func TestApprovedVacationAndSickLeaveReduceTheTarget(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newUtilizationTenant(t)
+	absence := func(typ, status, start, end string) {
+		e.exec(t, `INSERT INTO absences (tenant_id, employee_id, type, start_date, end_date, days, status)
+			VALUES ($1,$2,$3,$4,$5,0,$6)`, fx.ID, fx.EmployeeID, typ, start, end, status)
+	}
+	// Five approved vacation days and one approved sick day count; a pending
+	// request, other absences and a sick weekend do not.
+	absence("vacation", "approved", "2027-02-08", "2027-02-12")
+	absence("sick", "approved", "2027-02-15", "2027-02-15")
+	absence("sick", "requested", "2027-02-16", "2027-02-16")
+	absence("other", "approved", "2027-02-17", "2027-02-17")
+	absence("sick", "approved", "2027-02-20", "2027-02-21")
+	pdl := fx.Tokens["pdl"]
+
+	out := e.expect(t, 200, "GET", "/api/v1/utilization?month=2027-02", pdl, nil)
+	// 20 h/week x 4.33 x 14 of 20 working days.
+	assertNumber(t, "target", utilizationItems(t, out)["Erika Muster"]["targetHours"], 60.62)
+	assertNumber(t, "total target", out["totalTarget"], 103.92)
+
+	// 102 actual hours of 60.62 + 43.3 target hours.
+	dash := e.expect(t, 200, "GET", "/api/v1/dashboard?month=2027-02", pdl, nil)
+	assertNumber(t, "average utilization", dash["averageUtilization"], 98.2)
+}
