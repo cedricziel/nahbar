@@ -5,13 +5,31 @@ import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
-class TravelPage extends StatelessWidget {
+class TravelPage extends StatefulWidget {
   const TravelPage({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final totalKm = appState.trips.fold<double>(0, (s, t) => s + t.km);
-    final totalCents = appState.trips.fold<int>(0, (s, t) => s + t.amountCents);
+  State<TravelPage> createState() => _TravelPageState();
+}
+
+class _TravelPageState extends State<TravelPage> {
+  late DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
+
+  void _step(int months) =>
+      setState(() => _month = DateTime(_month.year, _month.month + months));
+
+  @override
+  Widget build(BuildContext context) =>
+      ListenableBuilder(listenable: appState, builder: _content);
+
+  Widget _content(BuildContext context, Widget? _) {
+    final trips = appState.trips
+        .where(
+          (t) => t.date.year == _month.year && t.date.month == _month.month,
+        )
+        .toList();
+    final totalKm = trips.fold<double>(0, (s, t) => s + t.km);
+    final totalCents = trips.fold<int>(0, (s, t) => s + t.amountCents);
     final openStatements = appState.statements
         .where((s) => s.status == 'submitted')
         .length;
@@ -24,18 +42,30 @@ class TravelPage extends StatelessWidget {
           PageHeader(
             title: 'Fahrtkosten',
             subtitle:
-                '${monthDe(DateTime.now())} · Kilometerpauschale 0,30 € · nur interne Erstattung',
+                '${monthDe(_month)} · Kilometerpauschale 0,30 € · nur interne Erstattung',
             actions: [
-              OutlinedButton.icon(
-                onPressed: () {},
-                icon: const Icon(Icons.file_download_outlined, size: 16),
-                label: const Text('Lohnexport'),
+              IconButton.outlined(
+                tooltip: 'Vorheriger Monat',
+                onPressed: () => _step(-1),
+                icon: const Icon(Icons.chevron_left),
               ),
-              FilledButton.icon(
-                onPressed: () {},
-                icon: const Icon(Icons.add, size: 18),
-                label: const Text('Abrechnung erzeugen'),
+              IconButton.outlined(
+                tooltip: 'Nächster Monat',
+                onPressed: () => _step(1),
+                icon: const Icon(Icons.chevron_right),
               ),
+              if (!appState.connected)
+                OutlinedButton.icon(
+                  onPressed: () {},
+                  icon: const Icon(Icons.file_download_outlined, size: 16),
+                  label: const Text('Lohnexport'),
+                ),
+              if (appState.canManageOffice)
+                FilledButton.icon(
+                  onPressed: () => _generate(context),
+                  icon: const Icon(Icons.add, size: 18),
+                  label: const Text('Abrechnung erzeugen'),
+                ),
             ],
           ),
           const SizedBox(height: 18),
@@ -51,7 +81,7 @@ class TravelPage extends StatelessWidget {
                       '${totalKm.toStringAsFixed(1).replaceAll('.', ',')} km',
                   icon: Icons.route_outlined,
                   color: NahbarColors.teal,
-                  footnote: '${appState.trips.length} Fahrten im Monat',
+                  footnote: '${trips.length} Fahrten im Monat',
                 ),
               ),
               SizedBox(
@@ -77,9 +107,10 @@ class TravelPage extends StatelessWidget {
               SizedBox(
                 width: 250,
                 child: KpiCard(
-                  label: 'Ø je Einsatz',
-                  value:
-                      '${(totalKm / appState.trips.length).toStringAsFixed(1).replaceAll('.', ',')} km',
+                  label: 'Ø je Fahrt',
+                  value: trips.isEmpty
+                      ? '—'
+                      : '${(totalKm / trips.length).toStringAsFixed(1).replaceAll('.', ',')} km',
                   icon: Icons.straighten_outlined,
                   color: NahbarColors.violet,
                 ),
@@ -119,7 +150,7 @@ class TravelPage extends StatelessWidget {
             title: 'Fahrten im Monat',
             table: true,
             tableMinWidth: 1040,
-            mobileChild: _MobileTripList(trips: appState.trips),
+            mobileChild: _MobileTripList(trips: trips),
             subtitle:
                 'Automatisch aus Check-in/Check-out und Routing ermittelt',
             action: Row(
@@ -155,7 +186,15 @@ class TravelPage extends StatelessWidget {
                     ],
                   ),
                 ),
-                for (final t in appState.trips) _TripRow(trip: t),
+                for (final t in trips) _TripRow(trip: t),
+                if (trips.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.all(20),
+                    child: Text(
+                      'Keine Fahrten in diesem Monat.',
+                      style: AppText.small,
+                    ),
+                  ),
               ],
             ),
           ),
@@ -163,18 +202,84 @@ class TravelPage extends StatelessWidget {
           SectionCard(
             title: 'Monatsabrechnungen',
             subtitle: 'Freigabe durch Teamleitung oder PDL',
-            action: TextButton(
-              onPressed: () {},
-              child: const Text('Alle anzeigen'),
-            ),
             child: Column(
               children: [
                 for (final s in appState.statements)
                   _StatementRow(statement: s),
+                if (appState.statements.isEmpty)
+                  const Text(
+                    'Noch keine Monatsabrechnungen.',
+                    style: AppText.small,
+                  ),
               ],
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  void _generate(BuildContext context) {
+    final staff = appState.employees.where((e) => e.active).toList();
+    if (staff.isEmpty) return;
+    final now = DateTime.now();
+    final months = [
+      for (var i = 1; i <= 6; i++) DateTime(now.year, now.month - i),
+    ];
+    var employee = staff.first;
+    var month = months.first;
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Abrechnung erzeugen'),
+          scrollable: true,
+          content: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DropdownButtonFormField<Employee>(
+                  initialValue: employee,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Mitarbeiter'),
+                  items: [
+                    for (final e in staff)
+                      DropdownMenuItem(value: e, child: Text(e.name)),
+                  ],
+                  onChanged: (v) =>
+                      setDialogState(() => employee = v ?? employee),
+                ),
+                const SizedBox(height: 10),
+                DropdownButtonFormField<DateTime>(
+                  initialValue: month,
+                  decoration: const InputDecoration(labelText: 'Monat'),
+                  items: [
+                    for (final m in months)
+                      DropdownMenuItem(value: m, child: Text(monthDe(m))),
+                  ],
+                  onChanged: (v) => setDialogState(() => month = v ?? month),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Abbrechen'),
+            ),
+            FilledButton(
+              onPressed: () async {
+                final ok = await runApiAction(
+                  context,
+                  () => appState.generateStatement(employee, month),
+                );
+                if (ok && dialogContext.mounted) Navigator.pop(dialogContext);
+              },
+              child: const Text('Erzeugen'),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -273,87 +378,149 @@ class _StatementRow extends StatelessWidget {
       'rejected' => NahbarColors.rose,
       _ => NahbarColors.blue,
     };
+    final busy = appState.saving(statement.id);
+    final names = statement.employeeName.split(' ');
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 12),
       decoration: const BoxDecoration(
         border: Border(bottom: BorderSide(color: NahbarColors.border)),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Avatar(
-            initials: initials(
-              statement.employeeName.split(' ').first,
-              statement.employeeName.split(' ').last,
-            ),
-            color: color,
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            flex: 2,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  statement.employeeName,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  ),
+          Row(
+            children: [
+              Avatar(initials: initials(names.first, names.last), color: color),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      statement.employeeName,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      '${statement.period} · ${statement.km.toStringAsFixed(1).replaceAll('.', ',')} km',
+                      style: AppText.small,
+                    ),
+                  ],
                 ),
-                Text(
-                  '${statement.period} · ${statement.km.toStringAsFixed(1).replaceAll('.', ',')} km',
-                  style: AppText.small,
+              ),
+              Text(
+                euro(statement.amountCents),
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              StatusChip(statement.statusLabel, color),
+              if (statement.status == 'submitted' && appState.canPlan) ...[
+                OutlinedButton(
+                  onPressed: busy ? null : () => _reject(context),
+                  child: const Text('Ablehnen'),
+                ),
+                FilledButton(
+                  onPressed: busy
+                      ? null
+                      : () => runApiAction(
+                          context,
+                          () => appState.approveStatement(statement.id),
+                        ),
+                  child: const Text('Genehmigen'),
                 ),
               ],
-            ),
-          ),
-          Text(
-            euro(statement.amountCents),
-            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(width: 18),
-          StatusChip(statement.statusLabel, color),
-          const SizedBox(width: 12),
-          if (statement.status == 'submitted')
-            FilledButton(
-              onPressed: appState.connected
-                  ? null
-                  : () {
-                      appState.statements.removeWhere(
-                        (s) => s.id == statement.id,
-                      );
-                      appState.statements.add(
-                        TravelStatement(
-                          id: statement.id,
-                          employeeName: statement.employeeName,
-                          period: statement.period,
-                          km: statement.km,
-                          status: 'approved',
+              if (statement.status == 'draft' || statement.status == 'rejected')
+                FilledButton(
+                  onPressed: busy
+                      ? null
+                      : () => runApiAction(
+                          context,
+                          () => appState.submitStatement(statement.id),
                         ),
-                      );
-                      appState.refresh();
-                    },
-              style: FilledButton.styleFrom(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 9,
+                  child: const Text('Einreichen'),
                 ),
-              ),
-              child: const Text('Genehmigen'),
-            )
-          else
-            OutlinedButton(
-              onPressed: () {},
-              style: OutlinedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 9,
-                ),
-              ),
-              child: const Text('Details'),
-            ),
+            ],
+          ),
+          if (statement.status == 'rejected' && statement.note.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text('Abgelehnt: ${statement.note}', style: AppText.small),
+          ],
         ],
       ),
+    );
+  }
+
+  Future<void> _reject(BuildContext context) async {
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (_) => const _RejectDialog(),
+    );
+    if (reason == null || !context.mounted) return;
+    await runApiAction(
+      context,
+      () => appState.rejectStatement(statement.id, reason),
+    );
+  }
+}
+
+class _RejectDialog extends StatefulWidget {
+  const _RejectDialog();
+
+  @override
+  State<_RejectDialog> createState() => _RejectDialogState();
+}
+
+class _RejectDialogState extends State<_RejectDialog> {
+  final _reason = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _reason.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final text = _reason.text.trim();
+    if (text.isEmpty) {
+      setState(() => _error = 'Bitte einen Grund angeben.');
+      return;
+    }
+    Navigator.pop(context, text);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Abrechnung ablehnen'),
+      scrollable: true,
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: TextField(
+          controller: _reason,
+          maxLines: 3,
+          decoration: InputDecoration(labelText: 'Grund', errorText: _error),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Abbrechen'),
+        ),
+        FilledButton(onPressed: _submit, child: const Text('Ablehnen')),
+      ],
     );
   }
 }
@@ -373,23 +540,52 @@ class _MobileTripList extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Text(t.employeeName, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
-                    const Spacer(),
+                    Expanded(
+                      child: Text(
+                        t.employeeName,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
                     Text(dateShort(t.date), style: AppText.small),
                   ],
                 ),
                 const SizedBox(height: 6),
-                Text('${t.from} → ${t.to}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)),
+                Text(
+                  '${t.from} → ${t.to}',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 12),
+                ),
                 const SizedBox(height: 6),
-                Row(
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Text('${t.km.toStringAsFixed(1).replaceAll('.', ',')} km', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                    const SizedBox(width: 8),
-                    Text(euro(t.amountCents), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-                    const Spacer(),
+                    Text(
+                      '${t.km.toStringAsFixed(1).replaceAll('.', ',')} km',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      euro(t.amountCents),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                     StatusChip(
                       t.source == 'routing' ? 'Routing' : 'Schätzung',
-                      t.source == 'routing' ? NahbarColors.teal : NahbarColors.amber,
+                      t.source == 'routing'
+                          ? NahbarColors.teal
+                          : NahbarColors.amber,
                     ),
                   ],
                 ),

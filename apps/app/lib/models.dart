@@ -449,6 +449,7 @@ class Trip {
 class TravelStatement {
   TravelStatement({
     required this.id,
+    this.employeeId = '',
     required this.employeeName,
     required this.period,
     required this.km,
@@ -457,11 +458,12 @@ class TravelStatement {
     this.serverAmountCents,
   });
   final String id;
+  final String employeeId;
   final String employeeName;
   final String period;
   final double km;
-  final String status;
-  final String note;
+  String status;
+  String note;
   final int? serverAmountCents;
   int get amountCents => serverAmountCents ?? (km * 30).round();
   String get statusLabel => switch (status) {
