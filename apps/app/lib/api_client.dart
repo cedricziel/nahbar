@@ -16,6 +16,7 @@ class ApiError implements Exception {
     this.status,
     this.reason,
     this.fields = const {},
+    this.fieldTexts = const {},
   });
 
   final String message;
@@ -24,9 +25,13 @@ class ApiError implements Exception {
   /// Machine-readable error codes per field, sent with 409 and 422 responses.
   final Map<String, String> fields;
 
+  /// German messages per field when the server sends its own wording.
+  final Map<String, String> fieldTexts;
+
   /// German hint for the field, or null when the server found no problem there.
   String? fieldMessage(String field) => switch (fields[field]) {
     null => null,
+    _ when (fieldTexts[field] ?? '').isNotEmpty => fieldTexts[field],
     'required' => 'Pflichtfeld',
     'duplicate' => 'Dieser Wert ist bereits vergeben.',
     'out_of_range' => 'Wert außerhalb des erlaubten Bereichs',
@@ -54,6 +59,10 @@ class ApiError implements Exception {
     final fields = rawFields is Map
         ? rawFields.map((key, value) => MapEntry('$key', '$value'))
         : const <String, String>{};
+    final rawTexts = body is Map ? body['messages'] : null;
+    final fieldTexts = rawTexts is Map
+        ? rawTexts.map((key, value) => MapEntry('$key', '$value'))
+        : const <String, String>{};
     final message = switch (status) {
       401 when error.requestOptions.path.endsWith('/auth/login') =>
         'E-Mail oder Passwort ist falsch.',
@@ -76,6 +85,7 @@ class ApiError implements Exception {
       status: status,
       reason: reason is String ? reason : null,
       fields: fields,
+      fieldTexts: fieldTexts,
     );
   }
 }
@@ -543,6 +553,26 @@ class ApiClient {
     '/invoices/$invoiceId/dunning',
     data: {'fromLevel': fromLevel, 'note': note},
   );
+
+  Future<BillingDetails> billingDetails() async =>
+      billingDetailsFromJson(await _request('/tenant'));
+
+  Future<BillingDetails> saveBillingDetails(BillingDetails details) async =>
+      billingDetailsFromJson(
+        await _request(
+          '/tenant',
+          method: 'PUT',
+          data: {
+            'taxId': details.taxId,
+            'ikNumber': details.ikNumber,
+            'accountHolder': details.accountHolder,
+            'iban': details.iban,
+            'bic': details.bic,
+            'bankName': details.bankName,
+            'invoiceFooter': details.invoiceFooter,
+          },
+        ),
+      );
 
   Future<Visit> visit(String id) async =>
       visitFromJson(await _request('/visits/$id'));
