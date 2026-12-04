@@ -132,9 +132,12 @@ func (s *Server) Handler() http.Handler {
 
 			r.Get("/utilization", s.utilization)
 
+			r.Get("/holidays", s.listHolidays)
+
 			r.Get("/absences", s.listAbsences)
 			r.Post("/absences", s.createAbsence)
 			r.Get("/absences/balance", s.absenceBalance)
+			r.Get("/absences/{id}/affected-visits", s.absenceAffectedVisits)
 			r.Post("/absences/{id}/cancel", s.cancelAbsence)
 			r.With(s.requireRoles("office", "pdl", "teamlead")).Post("/absences/{id}/approve", s.approveAbsence)
 			r.With(s.requireRoles("office", "pdl", "teamlead")).Post("/absences/{id}/reject", s.rejectAbsence)
