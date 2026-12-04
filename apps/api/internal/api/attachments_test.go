@@ -22,6 +22,12 @@ var (
 // Idempotency-Key so the offline queue can retry it.
 func (e *itEnv) upload(t *testing.T, visit, token, key, filename string, data []byte) (int, map[string]any, http.Header) {
 	t.Helper()
+	return e.postFile(t, "/api/v1/visits/"+visit+"/attachments", token, key, filename, data)
+}
+
+// postFile posts data as the multipart part "file"; nil data sends no part.
+func (e *itEnv) postFile(t *testing.T, path, token, key, filename string, data []byte) (int, map[string]any, http.Header) {
+	t.Helper()
 	var body bytes.Buffer
 	form := multipart.NewWriter(&body)
 	if data != nil {
@@ -35,7 +41,7 @@ func (e *itEnv) upload(t *testing.T, visit, token, key, filename string, data []
 		_, _ = part.Write(data)
 	}
 	_ = form.Close()
-	req := httptest.NewRequest("POST", "/api/v1/visits/"+visit+"/attachments", &body)
+	req := httptest.NewRequest("POST", path, &body)
 	req.Header.Set("Content-Type", form.FormDataContentType())
 	req.Header.Set("Authorization", "Bearer "+token)
 	if key != "" {
@@ -50,7 +56,12 @@ func (e *itEnv) upload(t *testing.T, visit, token, key, filename string, data []
 
 func (e *itEnv) download(t *testing.T, visit, id, token string) *httptest.ResponseRecorder {
 	t.Helper()
-	req := httptest.NewRequest("GET", "/api/v1/visits/"+visit+"/attachments/"+id, nil)
+	return e.getRaw(t, "/api/v1/visits/"+visit+"/attachments/"+id, token)
+}
+
+func (e *itEnv) getRaw(t *testing.T, path, token string) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequest("GET", path, nil)
 	req.Header.Set("Authorization", "Bearer "+token)
 	rec := httptest.NewRecorder()
 	e.handler.ServeHTTP(rec, req)

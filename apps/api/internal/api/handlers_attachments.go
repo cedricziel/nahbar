@@ -134,6 +134,12 @@ func (s *Server) downloadAttachment(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "attachment not found")
 		return
 	}
+	serveStoredFile(w, contentType, filename, data)
+}
+
+// serveStoredFile sends a stored upload as a download that browsers neither
+// sniff nor cache.
+func serveStoredFile(w http.ResponseWriter, contentType, filename string, data []byte) {
 	w.Header().Set("Content-Type", contentType)
 	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": filename}))
 	w.Header().Set("Content-Length", strconv.Itoa(len(data)))
@@ -180,7 +186,11 @@ func (s *Server) uploadAttachment(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusUnsupportedMediaType, "only JPEG, PNG and WebP photos and MP4, WebM, Ogg, MP3, AAC and WAV audio are accepted")
 		return
 	}
-	filename = cleanFilename(filename, file)
+	base := "foto"
+	if file.kind == "voice" {
+		base = "sprachmemo"
+	}
+	filename = cleanFilename(filename, base+file.extension)
 
 	a, err := scanAttachment(s.q(r).QueryRow(r.Context(), `
 		INSERT INTO visit_attachments (tenant_id, visit_id, kind, content_type, filename, size_bytes, data, created_by)
@@ -278,8 +288,8 @@ func sniffAttachment(data []byte) *fileType {
 }
 
 // cleanFilename keeps only a short, printable base name for display and the
-// download header; without one it falls back to a name from kind and type.
-func cleanFilename(name string, t *fileType) string {
+// download header; without one it falls back to fallback.
+func cleanFilename(name, fallback string) string {
 	name = path.Base(strings.ReplaceAll(name, `\`, "/"))
 	name = strings.Map(func(r rune) rune {
 		if unicode.IsControl(r) || r == '"' {
@@ -291,11 +301,7 @@ func cleanFilename(name string, t *fileType) string {
 		name = string(runes[:maxFilenameRunes])
 	}
 	if name = strings.TrimSpace(name); name == "" || name == "." || name == "/" {
-		base := "foto"
-		if t.kind == "voice" {
-			base = "sprachmemo"
-		}
-		return base + t.extension
+		return fallback
 	}
 	return name
 }
