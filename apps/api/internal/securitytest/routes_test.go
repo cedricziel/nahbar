@@ -70,11 +70,17 @@ var routes = []route{
 	{Method: "GET", Pattern: "/api/v1/clients/{id}/documents", Roles: officePDL, Kind: "client"},
 	{Method: "POST", Pattern: "/api/v1/clients/{id}/documents", Roles: officePDL, Kind: "client"},
 	{Method: "GET", Pattern: "/api/v1/clients/{id}/documents/{documentId}", Roles: officePDL, Kind: "client"},
+	{Method: "GET", Pattern: "/api/v1/clients/{id}/export", Roles: officePDL, Kind: "client"},
+	{Method: "GET", Pattern: "/api/v1/clients/{id}/erasure", Roles: officePDL, Kind: "client"},
+	{Method: "POST", Pattern: "/api/v1/clients/{id}/erasure", Roles: officePDL, Kind: "client"},
 
 	{Method: "GET", Pattern: "/api/v1/employees"},
 	{Method: "POST", Pattern: "/api/v1/employees", Roles: officePDL},
 	{Method: "GET", Pattern: "/api/v1/employees/{id}", Kind: "employee"},
 	{Method: "PUT", Pattern: "/api/v1/employees/{id}", Roles: officePDL, Kind: "employee"},
+	{Method: "GET", Pattern: "/api/v1/employees/{id}/export", Roles: officePDL, Kind: "employee"},
+	{Method: "GET", Pattern: "/api/v1/employees/{id}/erasure", Roles: officePDL, Kind: "employee"},
+	{Method: "POST", Pattern: "/api/v1/employees/{id}/erasure", Roles: officePDL, Kind: "employee"},
 
 	{Method: "GET", Pattern: "/api/v1/service-types"},
 	{Method: "POST", Pattern: "/api/v1/service-types", Roles: officePDL},
@@ -86,6 +92,7 @@ var routes = []route{
 	{Method: "DELETE", Pattern: "/api/v1/payers/{id}", Roles: officePDL, Kind: "payer"},
 	{Method: "GET", Pattern: "/api/v1/tenant"},
 	{Method: "PUT", Pattern: "/api/v1/tenant", Roles: []string{"office"}},
+	{Method: "PUT", Pattern: "/api/v1/tenant/retention", Roles: []string{"office"}},
 
 	{Method: "GET", Pattern: "/api/v1/schedule", Roles: officePDLTeamlead},
 	{Method: "GET", Pattern: "/api/v1/assignments", Roles: officePDLTeamlead},
