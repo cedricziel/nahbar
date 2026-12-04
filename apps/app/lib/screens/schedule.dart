@@ -1503,7 +1503,7 @@ void showMoveDialog(
   final seriesStart = DateTime.tryParse(slot.validFrom);
   var firstSplit = seriesStart == null
       ? today
-      : seriesStart.add(const Duration(days: 1));
+      : DateTime(seriesStart.year, seriesStart.month, seriesStart.day + 1);
   if (firstSplit.isBefore(today)) firstSplit = today;
   final seriesEnd = DateTime.tryParse(slot.validTo);
   final lastSplit = seriesEnd ?? DateTime(today.year + 2, 12, 31);
@@ -1512,7 +1512,11 @@ void showMoveDialog(
     monday.month,
     monday.day + slot.weekday - 1,
   );
-  var splitFrom = slotDay.isBefore(firstSplit) ? firstSplit : slotDay;
+  var splitFrom = slotDay.isBefore(firstSplit)
+      ? firstSplit
+      : slotDay.isAfter(lastSplit)
+      ? lastSplit
+      : slotDay;
   final canSplit = !firstSplit.isAfter(lastSplit);
   var saving = false;
   String? problem;
