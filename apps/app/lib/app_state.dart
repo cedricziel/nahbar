@@ -10,6 +10,7 @@ import 'download.dart';
 import 'file_saver.dart';
 import 'models.dart';
 import 'offline_queue.dart';
+import 'utilization_model.dart';
 
 class AppState extends ChangeNotifier {
   AppState({ApiClient? api, FileSaver? saver, OfflineStore? store})
@@ -287,6 +288,47 @@ class AppState extends ChangeNotifier {
     if (active.isEmpty) return 0;
     return active.fold<double>(0, (sum, e) => sum + e.utilization) /
         active.length;
+  }
+
+  /// Utilization per employee: from the API when connected, from the local
+  /// employees in demo mode.
+  Future<UtilizationReport> utilizationReport(UtilizationQuery query) async =>
+      connected ? _api.utilization(query) : demoUtilization(employees, query);
+
+  /// Visits and absences of one employee in [month].
+  Future<UtilizationDetail> utilizationDetail(
+    String employeeId,
+    DateTime month,
+  ) async {
+    if (connected) return _api.utilizationDetail(employeeId, month);
+    final name = employees.firstWhere((e) => e.id == employeeId).name;
+    bool inMonth(DateTime d) => d.year == month.year && d.month == month.month;
+    return UtilizationDetail(
+      visits: [
+        for (final v in visits.where(
+          (v) => v.employeeName == name && inMonth(v.start),
+        ))
+          UtilizationVisit(
+            clientName: v.clientName,
+            serviceName: v.serviceName,
+            start: v.start,
+            status: v.status,
+            plannedHours: v.end.difference(v.start).inMinutes / 60,
+            actualHours: v.actualStart == null || v.actualEnd == null
+                ? 0
+                : v.actualEnd!.difference(v.actualStart!).inMinutes / 60,
+          ),
+      ],
+      absences: absences
+          .where(
+            (a) =>
+                a.employeeName == name &&
+                a.status != 'rejected' &&
+                a.start.isBefore(DateTime(month.year, month.month + 1)) &&
+                !a.end.isBefore(month),
+          )
+          .toList(),
+    );
   }
 
   Future<void> approveAbsence(String id) => _decideAbsence(id, true);

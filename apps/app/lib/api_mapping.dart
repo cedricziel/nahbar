@@ -1,6 +1,7 @@
 import 'package:intl/intl.dart';
 
 import 'models.dart';
+import 'utilization_model.dart';
 
 typedef Json = Map<String, dynamic>;
 
@@ -355,4 +356,46 @@ TravelStatement statementFromJson(Json row) => TravelStatement(
   serverAmountCents: row.integer('totalCents'),
   status: row.text('status'),
   note: row.text('note'),
+);
+
+UtilizationRow utilizationRowFromJson(Json row) => UtilizationRow(
+  employeeId: row.text('employeeId'),
+  name: row.text('name'),
+  team: row.text('team'),
+  location: row.text('location'),
+  employmentType: row.text('employmentType'),
+  targetHours: row.decimal('targetHours'),
+  plannedHours: row.decimal('plannedHours'),
+  actualHours: row.decimal('actualHours'),
+  utilization: row.decimal('utilization'),
+  status: row.text('status'),
+);
+
+List<String> _strings(Object? value) =>
+    (value as List<dynamic>? ?? const []).cast<String>();
+
+UtilizationReport utilizationReportFromJson(Json body) => UtilizationReport(
+  rows: body.rows('items').map(utilizationRowFromJson).toList(),
+  totalTarget: body.decimal('totalTarget'),
+  totalPlanned: body.decimal('totalPlanned'),
+  totalActual: body.decimal('totalActual'),
+  average: body.decimal('average'),
+  teams: _strings(body['teams']),
+  locations: _strings(body['locations']),
+  calculatedAt: body.timestamp('calculatedAt'),
+);
+
+UtilizationDetail utilizationDetailFromJson(Json body) => UtilizationDetail(
+  visits: [
+    for (final v in body.rows('visits'))
+      UtilizationVisit(
+        clientName: v.text('clientName'),
+        serviceName: v.text('serviceName'),
+        start: v.timestamp('plannedStart') ?? DateTime.now(),
+        status: v.text('status'),
+        plannedHours: v.decimal('plannedHours'),
+        actualHours: v.decimal('actualHours'),
+      ),
+  ],
+  absences: body.rows('absences').map(absenceFromJson).toList(),
 );

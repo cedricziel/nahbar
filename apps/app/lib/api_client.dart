@@ -7,6 +7,7 @@ import 'api_mapping.dart';
 import 'download.dart';
 import 'models.dart';
 import 'offline_queue.dart';
+import 'utilization_model.dart';
 
 class ApiError implements Exception {
   const ApiError(
@@ -256,6 +257,27 @@ class ApiClient {
       holidaysFromJson(await _request('/holidays', query: {'year': year}));
 
   Future<List<Invoice>> invoices() => _list('/invoices', invoiceFromJson);
+
+  Future<UtilizationReport> utilization(UtilizationQuery query) async =>
+      utilizationReportFromJson(
+        await _request(
+          '/utilization',
+          query: {
+            'month': apiMonth(query.month),
+            if (query.team.isNotEmpty) 'team': query.team,
+            if (query.employmentType.isNotEmpty)
+              'employmentType': query.employmentType,
+            if (query.location.isNotEmpty) 'location': query.location,
+          },
+        ),
+      );
+
+  Future<UtilizationDetail> utilizationDetail(
+    String id,
+    DateTime month,
+  ) async => utilizationDetailFromJson(
+    await _request('/utilization/$id', query: {'month': apiMonth(month)}),
+  );
   Future<List<Visit>> visits() => _list('/visits', visitFromJson);
 
   /// Visits planned from [first] to [last], both calendar days inclusive.
