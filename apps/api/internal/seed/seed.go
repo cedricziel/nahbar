@@ -143,9 +143,9 @@ func seedTenant(ctx context.Context, tx pgx.Tx, spec tenantSpec, index int, hash
 	payerDefs := []struct {
 		Name, Type, IK string
 	}{
-		{spec.City + " Pflegekasse", "pflegekasse", "10" + fmt.Sprintf("%08d", 432100+index)},
-		{"Gesundheitskasse Rheinland", "pflegekasse", "10" + fmt.Sprintf("%08d", 432200+index)},
-		{"Sozialamt " + spec.City, "social_welfare", "10" + fmt.Sprintf("%08d", 432300+index)},
+		{spec.City + " Pflegekasse", "pflegekasse", "10" + fmt.Sprintf("%07d", 432100+index)},
+		{"Gesundheitskasse Rheinland", "pflegekasse", "10" + fmt.Sprintf("%07d", 432200+index)},
+		{"Sozialamt " + spec.City, "social_welfare", "10" + fmt.Sprintf("%07d", 432300+index)},
 	}
 	for i, p := range payerDefs {
 		var id string

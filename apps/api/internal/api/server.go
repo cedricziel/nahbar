@@ -112,7 +112,13 @@ func (s *Server) Handler() http.Handler {
 			r.With(s.requireRoles("office", "pdl")).Put("/employees/{id}", s.updateEmployee)
 
 			r.Get("/service-types", s.listServiceTypes)
+			r.With(s.requireRoles("office", "pdl")).Post("/service-types", s.createServiceType)
+			r.With(s.requireRoles("office", "pdl")).Put("/service-types/{id}", s.updateServiceType)
+			r.With(s.requireRoles("office", "pdl")).Delete("/service-types/{id}", s.deleteServiceType)
 			r.Get("/payers", s.listPayers)
+			r.With(s.requireRoles("office", "pdl")).Post("/payers", s.createPayer)
+			r.With(s.requireRoles("office", "pdl")).Put("/payers/{id}", s.updatePayer)
+			r.With(s.requireRoles("office", "pdl")).Delete("/payers/{id}", s.deletePayer)
 			r.Get("/tenant", s.getTenant)
 			r.With(s.requireRoles("office")).Put("/tenant", s.updateTenant)
 

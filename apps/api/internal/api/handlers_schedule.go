@@ -369,15 +369,13 @@ func (s *Server) ensureVisits(r *http.Request, tenantID, assignmentID string) {
 		validFrom                                               time.Time
 		validTo                                                 *time.Time
 		active                                                  bool
-		price                                                   int
 	)
 	err := s.q(r).QueryRow(r.Context(), `
 		SELECT a.client_id::text, a.employee_id::text, a.service_type_id::text, a.weekday,
-		       to_char(a.start_time,'HH24:MI'), to_char(a.end_time,'HH24:MI'), a.valid_from, a.valid_to, a.active,
-		       COALESCE(s.price_cents,0)
-		FROM assignments a JOIN service_types s ON s.id=a.service_type_id
+		       to_char(a.start_time,'HH24:MI'), to_char(a.end_time,'HH24:MI'), a.valid_from, a.valid_to, a.active
+		FROM assignments a
 		WHERE a.tenant_id=$1 AND a.id=$2`, tenantID, assignmentID).
-		Scan(&clientID, &employeeID, &serviceTypeID, &weekday, &startTime, &endTime, &validFrom, &validTo, &active, &price)
+		Scan(&clientID, &employeeID, &serviceTypeID, &weekday, &startTime, &endTime, &validFrom, &validTo, &active)
 	if err != nil || !active {
 		return
 	}
@@ -406,8 +404,8 @@ func (s *Server) ensureVisits(r *http.Request, tenantID, assignmentID string) {
 		_, _ = s.q(r).Exec(r.Context(), `
 			INSERT INTO visits (tenant_id, assignment_id, client_id, employee_id, service_type_id,
 				planned_start, planned_end, status, price_cents)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,'planned',$8)`,
-			tenantID, assignmentID, clientID, employeeID, serviceTypeID, start, end, price)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,'planned',service_price_at($5, $8::date))`,
+			tenantID, assignmentID, clientID, employeeID, serviceTypeID, start, end, d.Format("2006-01-02"))
 	}
 	_ = c
 }

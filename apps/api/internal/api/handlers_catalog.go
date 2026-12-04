@@ -1,0 +1,406 @@
+package api
+
+import (
+	"errors"
+	"net/http"
+	"strings"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+)
+
+// Leistungskatalog and Kostenträger: the reference data behind visits and invoices.
+
+// baseVersionDay dates the first price version of a service type, so that
+// every visit date resolves to a price.
+const baseVersionDay = "2000-01-01"
+
+var serviceCategories = map[string]bool{
+	"einzelbetreuung": true, "gruppenbetreuung": true, "hauswirtschaft": true, "begleitung": true,
+	"entlastung": true, "individuelle_hilfe": true, "verhinderungspflege": true,
+}
+
+var payerTypes = map[string]bool{
+	"pflegekasse": true, "private_insurance": true, "social_welfare": true,
+	"municipality": true, "self_payer": true, "other": true,
+}
+
+// serviceTypeSelect expects the tenant as $1 and the pricing day as $2.
+const serviceTypeSelect = `
+	SELECT s.id::text, s.code, s.name, s.category, service_price_at(s.id, $2::date), s.unit, s.active,
+	       COALESCE((SELECT to_char(max(v.valid_from), 'YYYY-MM-DD') FROM service_price_versions v
+	                 WHERE v.service_type_id=s.id AND v.valid_from <= $2::date), ''),
+	       n.price_cents, to_char(n.valid_from, 'YYYY-MM-DD')
+	FROM service_types s
+	LEFT JOIN LATERAL (
+		SELECT v.price_cents, v.valid_from FROM service_price_versions v
+		WHERE v.service_type_id=s.id AND v.valid_from > $2::date ORDER BY v.valid_from LIMIT 1
+	) n ON true`
+
+type serviceTypeRequest struct {
+	Code       string `json:"code"`
+	Name       string `json:"name"`
+	Category   string `json:"category"`
+	Unit       string `json:"unit"`
+	PriceCents int    `json:"priceCents"`
+	ValidFrom  string `json:"validFrom"`
+	Active     *bool  `json:"active"`
+}
+
+type payerRequest struct {
+	Name     string `json:"name"`
+	Type     string `json:"type"`
+	IKNumber string `json:"ikNumber"`
+	Email    string `json:"email"`
+	Phone    string `json:"phone"`
+	Street   string `json:"street"`
+	Zip      string `json:"zip"`
+	City     string `json:"city"`
+	Active   *bool  `json:"active"`
+}
+
+func scanServiceType(row interface{ Scan(...any) error }) (ServiceType, error) {
+	var item ServiceType
+	err := row.Scan(&item.ID, &item.Code, &item.Name, &item.Category, &item.PriceCents, &item.Unit,
+		&item.Active, &item.ValidFrom, &item.NextPriceCents, &item.NextValidFrom)
+	return item, err
+}
+
+func (s *Server) loadServiceType(r *http.Request, id, asOf string) (ServiceType, error) {
+	return scanServiceType(s.q(r).QueryRow(r.Context(),
+		serviceTypeSelect+" WHERE s.tenant_id=$1 AND s.id=$3", claimsFrom(r.Context()).TenantID, asOf, id))
+}
+
+func (s *Server) listServiceTypes(w http.ResponseWriter, r *http.Request) {
+	c := claimsFrom(r.Context())
+	asOf := today()
+	if q := r.URL.Query().Get("asOf"); q != "" {
+		if _, err := parseDate(q); err != nil {
+			fail(w, http.StatusBadRequest, "asOf must be a date (YYYY-MM-DD)")
+			return
+		}
+		asOf = q
+	}
+	rows, err := s.q(r).Query(r.Context(), serviceTypeSelect+" WHERE s.tenant_id=$1 ORDER BY s.category, s.name", c.TenantID, asOf)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not load service types")
+		return
+	}
+	defer rows.Close()
+	items := make([]ServiceType, 0, 12)
+	for rows.Next() {
+		item, err := scanServiceType(rows)
+		if err != nil {
+			fail(w, http.StatusInternalServerError, "could not read service type")
+			return
+		}
+		items = append(items, item)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": items})
+}
+
+func validateServiceType(req serviceTypeRequest) fieldErrors {
+	errs := fieldErrors{}
+	errs.require("code", req.Code)
+	errs.ensure(len(req.Code) <= 20, "code", "invalid")
+	errs.require("name", req.Name)
+	errs.ensure(len(req.Name) <= 100, "name", "invalid")
+	errs.ensure(serviceCategories[req.Category], "category", "invalid")
+	errs.require("unit", req.Unit)
+	errs.ensure(len(req.Unit) <= 20, "unit", "invalid")
+	errs.ensure(req.PriceCents >= 0, "priceCents", "out_of_range")
+	errs.optionalDate("validFrom", req.ValidFrom)
+	return errs
+}
+
+func (r *serviceTypeRequest) normalize() {
+	r.Code = strings.TrimSpace(r.Code)
+	r.Name = strings.TrimSpace(r.Name)
+	r.Unit = strings.TrimSpace(r.Unit)
+	if r.Unit == "" {
+		r.Unit = "hour"
+	}
+}
+
+func isUniqueViolation(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == "23505"
+}
+
+func (s *Server) createServiceType(w http.ResponseWriter, r *http.Request) {
+	c := claimsFrom(r.Context())
+	var req serviceTypeRequest
+	if err := decode(r, &req); err != nil {
+		fail(w, http.StatusBadRequest, "invalid payload")
+		return
+	}
+	req.normalize()
+	if errs := validateServiceType(req); len(errs) > 0 {
+		failValidation(w, errs)
+		return
+	}
+	validFrom := parseDateOrToday(req.ValidFrom).Format(dayLayout)
+	active := req.Active == nil || *req.Active
+	var id string
+	err := s.q(r).QueryRow(r.Context(), `
+		INSERT INTO service_types (tenant_id, code, name, category, price_cents, unit, active)
+		VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id::text`,
+		c.TenantID, req.Code, req.Name, req.Category, req.PriceCents, req.Unit, active).Scan(&id)
+	if err != nil {
+		if isUniqueViolation(err) {
+			failConflict(w, "code", "duplicate")
+			return
+		}
+		fail(w, http.StatusInternalServerError, "could not create service type")
+		return
+	}
+	if _, err := s.q(r).Exec(r.Context(), `
+		INSERT INTO service_price_versions (tenant_id, service_type_id, price_cents, valid_from)
+		VALUES ($1,$2,$3,$4::date)`, c.TenantID, id, req.PriceCents, validFrom); err != nil {
+		fail(w, http.StatusInternalServerError, "could not record price")
+		return
+	}
+	s.audit(r, "create", "service_type", id, nil, req)
+	item, _ := s.loadServiceType(r, id, today())
+	writeJSON(w, http.StatusCreated, item)
+}
+
+// updateServiceType changes catalogue data. A price differing from the one
+// valid on validFrom adds a price version; earlier versions, and with them
+// the prices already stored on visits, stay untouched.
+func (s *Server) updateServiceType(w http.ResponseWriter, r *http.Request) {
+	c := claimsFrom(r.Context())
+	id := chi.URLParam(r, "id")
+	if !mustUUID(id) {
+		fail(w, http.StatusNotFound, "service type not found")
+		return
+	}
+	today := today()
+	before, err := s.loadServiceType(r, id, today)
+	if err != nil {
+		fail(w, http.StatusNotFound, "service type not found")
+		return
+	}
+	var req serviceTypeRequest
+	if err := decode(r, &req); err != nil {
+		fail(w, http.StatusBadRequest, "invalid payload")
+		return
+	}
+	req.normalize()
+	if errs := validateServiceType(req); len(errs) > 0 {
+		failValidation(w, errs)
+		return
+	}
+	validFrom := parseDateOrToday(req.ValidFrom).Format(dayLayout)
+
+	// Catalogue entries created before price versions existed get their base version first.
+	if _, err := s.q(r).Exec(r.Context(), `
+		INSERT INTO service_price_versions (tenant_id, service_type_id, price_cents, valid_from)
+		SELECT s.tenant_id, s.id, s.price_cents, $3::date FROM service_types s
+		WHERE s.tenant_id=$1 AND s.id=$2
+		  AND NOT EXISTS (SELECT 1 FROM service_price_versions v WHERE v.service_type_id=s.id)`,
+		c.TenantID, id, baseVersionDay); err != nil {
+		fail(w, http.StatusInternalServerError, "could not record price")
+		return
+	}
+	var effective int
+	if err := s.q(r).QueryRow(r.Context(), `SELECT service_price_at($1, $2::date)`, id, validFrom).Scan(&effective); err != nil {
+		fail(w, http.StatusInternalServerError, "could not read price")
+		return
+	}
+	if req.PriceCents != effective {
+		if _, err := s.q(r).Exec(r.Context(), `
+			INSERT INTO service_price_versions (tenant_id, service_type_id, price_cents, valid_from)
+			VALUES ($1,$2,$3,$4::date)
+			ON CONFLICT (service_type_id, valid_from) DO UPDATE SET price_cents=EXCLUDED.price_cents`,
+			c.TenantID, id, req.PriceCents, validFrom); err != nil {
+			fail(w, http.StatusInternalServerError, "could not record price")
+			return
+		}
+	}
+	_, err = s.q(r).Exec(r.Context(), `
+		UPDATE service_types SET code=$1, name=$2, category=$3, unit=$4, active=COALESCE($5, active),
+			price_cents=service_price_at(id, CURRENT_DATE)
+		WHERE tenant_id=$6 AND id=$7`,
+		req.Code, req.Name, req.Category, req.Unit, req.Active, c.TenantID, id)
+	if err != nil {
+		if isUniqueViolation(err) {
+			failConflict(w, "code", "duplicate")
+			return
+		}
+		fail(w, http.StatusInternalServerError, "could not update service type")
+		return
+	}
+	s.audit(r, "update", "service_type", id, before, req)
+	item, _ := s.loadServiceType(r, id, today)
+	writeJSON(w, http.StatusOK, item)
+}
+
+// deleteServiceType removes unused catalogue entries and deactivates those
+// that visits, assignments or invoice lines still reference.
+func (s *Server) deleteServiceType(w http.ResponseWriter, r *http.Request) {
+	c := claimsFrom(r.Context())
+	id := chi.URLParam(r, "id")
+	if !mustUUID(id) {
+		fail(w, http.StatusNotFound, "service type not found")
+		return
+	}
+	var referenced bool
+	err := s.q(r).QueryRow(r.Context(), `
+		SELECT EXISTS(SELECT 1 FROM assignments WHERE tenant_id=$1 AND service_type_id=$2)
+		    OR EXISTS(SELECT 1 FROM visits WHERE tenant_id=$1 AND service_type_id=$2)
+		    OR EXISTS(SELECT 1 FROM invoice_lines WHERE tenant_id=$1 AND service_type_id=$2)`,
+		c.TenantID, id).Scan(&referenced)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not check service type")
+		return
+	}
+	s.removeOrDeactivate(w, r, "service_type", "service_types", id, referenced)
+}
+
+func (s *Server) removeOrDeactivate(w http.ResponseWriter, r *http.Request, entity, table, id string, referenced bool) {
+	c := claimsFrom(r.Context())
+	label := strings.ReplaceAll(entity, "_", " ")
+	statement, result := `DELETE FROM `+table+` WHERE tenant_id=$1 AND id=$2`, "deleted"
+	if referenced {
+		statement, result = `UPDATE `+table+` SET active=false WHERE tenant_id=$1 AND id=$2`, "deactivated"
+	}
+	tag, err := s.q(r).Exec(r.Context(), statement, c.TenantID, id)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not remove "+label)
+		return
+	}
+	if tag.RowsAffected() == 0 {
+		fail(w, http.StatusNotFound, label+" not found")
+		return
+	}
+	s.audit(r, result, entity, id, nil, nil)
+	writeJSON(w, http.StatusOK, map[string]string{"id": id, "result": result})
+}
+
+const payerSelect = `
+	SELECT id::text, name, type, ik_number, email, phone, street, zip, city, active FROM payers`
+
+func scanPayer(row interface{ Scan(...any) error }) (Payer, error) {
+	var item Payer
+	err := row.Scan(&item.ID, &item.Name, &item.Type, &item.IKNumber, &item.Email, &item.Phone,
+		&item.Street, &item.Zip, &item.City, &item.Active)
+	return item, err
+}
+
+func (s *Server) listPayers(w http.ResponseWriter, r *http.Request) {
+	c := claimsFrom(r.Context())
+	rows, err := s.q(r).Query(r.Context(), payerSelect+` WHERE tenant_id=$1 ORDER BY name`, c.TenantID)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not load payers")
+		return
+	}
+	defer rows.Close()
+	items := make([]Payer, 0, 12)
+	for rows.Next() {
+		item, err := scanPayer(rows)
+		if err != nil {
+			fail(w, http.StatusInternalServerError, "could not read payer")
+			return
+		}
+		items = append(items, item)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": items})
+}
+
+// validatePayer checks the payer fields; an IK number that did not change
+// is not re-checked, so payers stored before the format check stay editable.
+func validatePayer(req payerRequest, currentIK string) fieldErrors {
+	errs := fieldErrors{}
+	errs.require("name", req.Name)
+	errs.ensure(len(req.Name) <= 150, "name", "invalid")
+	errs.ensure(payerTypes[req.Type], "type", "invalid")
+	errs.ensure(req.IKNumber == "" || req.IKNumber == currentIK || ikPattern.MatchString(req.IKNumber), "ikNumber", "invalid")
+	errs.email("email", req.Email)
+	errs.zip("zip", req.Zip)
+	return errs
+}
+
+func (s *Server) createPayer(w http.ResponseWriter, r *http.Request) {
+	c := claimsFrom(r.Context())
+	var req payerRequest
+	if err := decode(r, &req); err != nil {
+		fail(w, http.StatusBadRequest, "invalid payload")
+		return
+	}
+	req.Name = strings.TrimSpace(req.Name)
+	if errs := validatePayer(req, ""); len(errs) > 0 {
+		failValidation(w, errs)
+		return
+	}
+	var id string
+	err := s.q(r).QueryRow(r.Context(), `
+		INSERT INTO payers (tenant_id, name, type, ik_number, email, phone, street, zip, city, active)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id::text`,
+		c.TenantID, req.Name, req.Type, req.IKNumber, req.Email, req.Phone, req.Street, req.Zip, req.City,
+		req.Active == nil || *req.Active).Scan(&id)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not create payer")
+		return
+	}
+	s.audit(r, "create", "payer", id, nil, req)
+	item, _ := scanPayer(s.q(r).QueryRow(r.Context(), payerSelect+` WHERE tenant_id=$1 AND id=$2`, c.TenantID, id))
+	writeJSON(w, http.StatusCreated, item)
+}
+
+func (s *Server) updatePayer(w http.ResponseWriter, r *http.Request) {
+	c := claimsFrom(r.Context())
+	id := chi.URLParam(r, "id")
+	if !mustUUID(id) {
+		fail(w, http.StatusNotFound, "payer not found")
+		return
+	}
+	before, err := scanPayer(s.q(r).QueryRow(r.Context(), payerSelect+` WHERE tenant_id=$1 AND id=$2`, c.TenantID, id))
+	if err != nil {
+		fail(w, http.StatusNotFound, "payer not found")
+		return
+	}
+	var req payerRequest
+	if err := decode(r, &req); err != nil {
+		fail(w, http.StatusBadRequest, "invalid payload")
+		return
+	}
+	req.Name = strings.TrimSpace(req.Name)
+	if errs := validatePayer(req, before.IKNumber); len(errs) > 0 {
+		failValidation(w, errs)
+		return
+	}
+	if _, err := s.q(r).Exec(r.Context(), `
+		UPDATE payers SET name=$1, type=$2, ik_number=$3, email=$4, phone=$5, street=$6, zip=$7, city=$8,
+			active=COALESCE($9, active)
+		WHERE tenant_id=$10 AND id=$11`,
+		req.Name, req.Type, req.IKNumber, req.Email, req.Phone, req.Street, req.Zip, req.City, req.Active,
+		c.TenantID, id); err != nil {
+		fail(w, http.StatusInternalServerError, "could not update payer")
+		return
+	}
+	s.audit(r, "update", "payer", id, before, req)
+	item, _ := scanPayer(s.q(r).QueryRow(r.Context(), payerSelect+` WHERE tenant_id=$1 AND id=$2`, c.TenantID, id))
+	writeJSON(w, http.StatusOK, item)
+}
+
+// deletePayer removes unused payers and deactivates those that clients or
+// invoices still reference.
+func (s *Server) deletePayer(w http.ResponseWriter, r *http.Request) {
+	c := claimsFrom(r.Context())
+	id := chi.URLParam(r, "id")
+	if !mustUUID(id) {
+		fail(w, http.StatusNotFound, "payer not found")
+		return
+	}
+	var referenced bool
+	err := s.q(r).QueryRow(r.Context(), `
+		SELECT EXISTS(SELECT 1 FROM clients WHERE tenant_id=$1 AND payer_id=$2)
+		    OR EXISTS(SELECT 1 FROM invoices WHERE tenant_id=$1 AND payer_id=$2)`,
+		c.TenantID, id).Scan(&referenced)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not check payer")
+		return
+	}
+	s.removeOrDeactivate(w, r, "payer", "payers", id, referenced)
+}

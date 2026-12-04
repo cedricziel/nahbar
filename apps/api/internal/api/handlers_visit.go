@@ -277,7 +277,7 @@ func (s *Server) checkOut(w http.ResponseWriter, r *http.Request) {
 		       photo_urls=CASE WHEN $7::jsonb <> '[]'::jsonb THEN $7::jsonb ELSE photo_urls END,
 		       voice_note_url=CASE WHEN $8 <> '' THEN $8 ELSE voice_note_url END,
 		       price_cents=CASE WHEN price_cents=0 THEN
-		           COALESCE((SELECT price_cents FROM service_types WHERE id=visits.service_type_id),0)
+		           service_price_at(service_type_id, planned_start::date)
 		           ELSE price_cents END
 		WHERE tenant_id=$9 AND id=$10 AND status='in_progress'`,
 		end, req.Lat, req.Lng, req.Accuracy, req.Notes, req.SignatureData, string(photos), req.VoiceNoteURL,
