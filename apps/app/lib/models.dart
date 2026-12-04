@@ -197,10 +197,13 @@ class Assignment {
     required this.color,
     this.clientId,
     this.serviceTypeId,
+    this.visitId,
+    this.publishState = 'draft',
+    this.originalEmployeeId,
   });
   final String id;
   final String clientName;
-  final String employeeId;
+  String employeeId;
   final int weekday;
   final String start;
   final String end;
@@ -208,6 +211,19 @@ class Assignment {
   final int color;
   final String? clientId;
   final String? serviceTypeId;
+
+  /// The visit this series produces in the loaded week (live mode only).
+  final String? visitId;
+
+  /// 'draft', 'published', 'changed' (edited since the last publish) or 'none'
+  /// when no visit exists yet for the loaded week.
+  String publishState;
+
+  /// Set while a substitute covers for the employee in [originalEmployeeId].
+  String? originalEmployeeId;
+
+  bool get needsPublishing =>
+      publishState == 'draft' || publishState == 'changed';
 }
 
 class Visit {
@@ -225,7 +241,9 @@ class Visit {
     this.clientId,
     this.actualStart,
     this.actualEnd,
+    this.publishState = 'published',
   });
+  final String publishState;
   final String id;
   final String? clientId;
   final DateTime? actualStart;

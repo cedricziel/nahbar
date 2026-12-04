@@ -351,18 +351,81 @@ class AppState extends ChangeNotifier {
     required DateTime validFrom,
   }) async {
     if (connected) {
-      return _save('schedule', () => _api.createAssignment(a, validFrom), (
-        assignment,
-      ) {
-        final week = scheduleWeek;
-        if (week != null &&
-            validFrom.isBefore(DateTime(week.year, week.month, week.day + 7))) {
-          assignments.add(assignment);
-        }
-      });
+      final session = currentUser;
+      await _save(
+        'schedule',
+        () => _api.createAssignment(a, validFrom),
+        (_) {},
+      );
+      await _refreshSchedule(session, scheduleWeek);
+      return;
     }
     assignments.add(a);
     notifyListeners();
+  }
+
+  /// Publishes all draft and changed visits of the week. Returns how many
+  /// visits were published for the first time and how many were re-published.
+  Future<({int published, int republished})> publishWeek(
+    DateTime monday,
+  ) async {
+    if (!connected) {
+      var published = 0;
+      var republished = 0;
+      for (final a in assignments.where((a) => a.needsPublishing)) {
+        a.publishState == 'draft' ? published++ : republished++;
+        a.publishState = 'published';
+      }
+      notifyListeners();
+      return (published: published, republished: republished);
+    }
+    final session = currentUser;
+    var counts = (published: 0, republished: 0);
+    await _save('schedule', () => _api.publishWeek(monday), (r) => counts = r);
+    await _refreshSchedule(session, monday);
+    return counts;
+  }
+
+  /// Hands the visit behind [slot] to [substitute]. Returns the soft-conflict
+  /// warnings; hard conflicts surface as an [ApiError].
+  Future<List<String>> substituteVisit(
+    Assignment slot,
+    Employee substitute,
+  ) async {
+    if (!connected) {
+      slot.originalEmployeeId ??= slot.employeeId;
+      slot.employeeId = substitute.id;
+      if (slot.originalEmployeeId == substitute.id) {
+        slot.originalEmployeeId = null;
+      }
+      if (slot.publishState == 'published') slot.publishState = 'changed';
+      notifyListeners();
+      return const [];
+    }
+    final session = currentUser;
+    var warnings = <String>[];
+    await _save(
+      'schedule',
+      () => _api.substituteVisit(slot.visitId!, substitute.id),
+      (result) {
+        warnings = result.warnings;
+        _replace(visits, (v) => v.id == slot.visitId, result.visit);
+      },
+    );
+    await _refreshSchedule(session, scheduleWeek);
+    return warnings;
+  }
+
+  /// Reloads [week] after a mutation already succeeded on the server. It is
+  /// skipped when another user signed in meanwhile, and a failing reload only
+  /// leaves the list stale instead of making the finished mutation look failed.
+  Future<void> _refreshSchedule(Object? session, DateTime? week) async {
+    if (week == null || !identical(currentUser, session)) return;
+    try {
+      await loadSchedule(week);
+    } on ApiError {
+      // The next schedule load replaces the stale list.
+    }
   }
 
   Future<void> addClient(Client c) async {

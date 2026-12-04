@@ -62,6 +62,16 @@ Das System SHALL bei Ausfall eines Mitarbeiters die betroffenen Einsätze anzeig
 - **WHEN** eine Teamleitung für einen erkrankten Mitarbeiter eine Vertretung auswählt
 - **THEN** wird der Einsatz der Vertretung zugewiesen und der Ausfall dokumentiert
 
+#### Scenario: Vertretung mit hartem Konflikt
+
+- **WHEN** die Vertretung zur selben Zeit einen anderen Einsatz hat oder an dem Tag genehmigt abwesend ist
+- **THEN** lehnt das System die Zuweisung ab und nennt den Grund
+
+#### Scenario: Vertretung mit weichem Konflikt
+
+- **WHEN** der Vertretung eine Qualifikation des ursprünglichen Mitarbeiters fehlt oder ein Abwesenheitsantrag noch offen ist
+- **THEN** weist das System den Einsatz zu und gibt eine Warnung zurück
+
 ### Requirement: Veröffentlichung
 
 Das System SHALL zwischen Entwurf und veröffentlichtem Plan unterscheiden. Feldkräfte MUST ausschließlich veröffentlichte Einsätze sehen; Änderungen nach der Veröffentlichung MUST als Änderung markiert werden.
@@ -75,6 +85,17 @@ Das System SHALL zwischen Entwurf und veröffentlichtem Plan unterscheiden. Feld
 
 - **WHEN** ein veröffentlichter Einsatz nachträglich verschoben wird
 - **THEN** markiert das System ihn als geändert und zeigt den Mitarbeitern einen Hinweis
+
+#### Scenario: Veröffentlichung pro Woche
+
+- **WHEN** die Teamleitung, PDL oder das Büro eine Woche veröffentlicht
+- **THEN** werden alle Entwürfe und seit der Veröffentlichung geänderten Einsätze dieser Woche veröffentlicht und die Anzahl zurückgemeldet
+- **AND** Teamleitungen veröffentlichen nur Einsätze ihres Teams
+
+#### Scenario: Vertretung nach Veröffentlichung
+
+- **WHEN** ein veröffentlichter Einsatz an eine Vertretung übergeben wird
+- **THEN** sieht ihn nur noch die Vertretung, als geändert markiert, bis die Woche erneut veröffentlicht wird
 
 ### Requirement: Änderungshistorie
 

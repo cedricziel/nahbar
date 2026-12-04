@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../api_client.dart';
 import '../app_state.dart';
 import '../models.dart';
 import '../theme.dart';
@@ -72,13 +73,16 @@ class _SchedulePageState extends State<SchedulePage> {
                 label: const Text('Einsatz'),
               ),
               FilledButton.icon(
-                onPressed: () {},
+                onPressed: appState.canPlan && !saving
+                    ? () => _publish(context, monday)
+                    : null,
                 icon: const Icon(Icons.check_circle_outline, size: 18),
                 label: const Text('Woche veröffentlichen'),
               ),
             ],
           ),
           const SizedBox(height: 16),
+          _PublishBanner(),
           if (saving) const LinearProgressIndicator(),
           if (!appState.connected)
             Container(
@@ -148,6 +152,10 @@ class _SchedulePageState extends State<SchedulePage> {
                   _Legend(color: NahbarColors.amber, label: 'Hauswirtschaft'),
                   const SizedBox(width: 12),
                   _Legend(color: NahbarColors.rose, label: 'Abwesend'),
+                  const SizedBox(width: 12),
+                  _Legend(color: NahbarColors.amber, label: 'Entwurf'),
+                  const SizedBox(width: 12),
+                  _Legend(color: NahbarColors.blue, label: 'Geändert'),
                   const SizedBox(width: 8),
                 ],
                 IconButton(
@@ -308,6 +316,25 @@ class _SchedulePageState extends State<SchedulePage> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Future<void> _publish(BuildContext context, DateTime monday) async {
+    final messenger = ScaffoldMessenger.of(context);
+    var count = 0;
+    final ok = await runApiAction(context, () async {
+      final result = await appState.publishWeek(monday);
+      count = result.published + result.republished;
+    });
+    if (!ok) return;
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          count == 0
+              ? 'Es gibt nichts zu veröffentlichen.'
+              : '${_einsaetze(count)} veröffentlicht.',
+        ),
       ),
     );
   }
@@ -641,51 +668,65 @@ class _MobileSchedule extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               for (final a in items)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: Row(
-                    children: [
-                      SizedBox(
-                        width: 92,
-                        child: Text(
-                          '${a.start}–${a.end}',
-                          style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
+                InkWell(
+                  key: ValueKey('slot-${a.id}'),
+                  onTap: () => showSubstituteDialog(context, a),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Row(
+                      children: [
+                        SizedBox(
+                          width: 92,
+                          child: Text(
+                            '${a.start}–${a.end}',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
-                      ),
-                      Container(
-                        width: 3,
-                        height: 28,
-                        decoration: BoxDecoration(
-                          color: Color(a.color),
-                          borderRadius: BorderRadius.circular(2),
+                        Container(
+                          width: 3,
+                          height: 28,
+                          decoration: BoxDecoration(
+                            color: Color(a.color),
+                            borderRadius: BorderRadius.circular(2),
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              a.clientName,
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                a.clientName,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
-                            ),
-                            Text(
-                              a.serviceName,
-                              style: const TextStyle(
-                                fontSize: 10,
-                                color: NahbarColors.muted,
+                              Text(
+                                a.serviceName,
+                                style: const TextStyle(
+                                  fontSize: 10,
+                                  color: NahbarColors.muted,
+                                ),
                               ),
-                            ),
-                          ],
+                              if (a.originalEmployeeId != null)
+                                Text(
+                                  'Vertretung für ${_employeeName(a.originalEmployeeId)}',
+                                  style: const TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w600,
+                                    color: NahbarColors.blue,
+                                  ),
+                                ),
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
+                        _StateDot(a.publishState),
+                      ],
+                    ),
                   ),
                 ),
             ],
@@ -812,40 +853,53 @@ class _DayCell extends StatelessWidget {
               ),
             ),
           for (final a in assignments.take(2))
-            Container(
-              width: double.infinity,
-              margin: const EdgeInsets.only(bottom: 3),
-              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
-              decoration: BoxDecoration(
-                color: Color(a.color).withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(6),
-                border: Border(
-                  left: BorderSide(color: Color(a.color), width: 3),
+            InkWell(
+              key: ValueKey('slot-${a.id}'),
+              onTap: () => showSubstituteDialog(context, a),
+              child: Container(
+                width: double.infinity,
+                margin: const EdgeInsets.only(bottom: 3),
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Color(a.color).withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border(
+                    left: BorderSide(color: Color(a.color), width: 3),
+                  ),
                 ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '${a.start} ${a.clientName.split(' ').last}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.w700,
-                      color: Color(a.color),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '${a.start} ${a.clientName.split(' ').last}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w700,
+                              color: Color(a.color),
+                            ),
+                          ),
+                        ),
+                        _StateDot(a.publishState),
+                      ],
                     ),
-                  ),
-                  Text(
-                    a.serviceName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 8.5,
-                      color: NahbarColors.muted,
+                    Text(
+                      a.originalEmployeeId != null
+                          ? 'Vertretung · ${a.serviceName}'
+                          : a.serviceName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 8.5,
+                        color: NahbarColors.muted,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           if (assignments.length > 2)
@@ -924,4 +978,220 @@ class _ConflictRow extends StatelessWidget {
       ),
     );
   }
+}
+
+String _einsaetze(int n) => n == 1 ? '1 Einsatz' : '$n Einsätze';
+
+String _employeeName(String? id) =>
+    appState.employees.where((e) => e.id == id).firstOrNull?.name ?? 'Kollegen';
+
+class _StateDot extends StatelessWidget {
+  const _StateDot(this.state);
+  final String state;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = switch (state) {
+      'draft' => NahbarColors.amber,
+      'changed' => NahbarColors.blue,
+      _ => null,
+    };
+    if (color == null) return const SizedBox.shrink();
+    return Tooltip(
+      message: state == 'draft' ? 'Entwurf' : 'Geändert',
+      child: Container(
+        width: 7,
+        height: 7,
+        margin: const EdgeInsets.only(left: 4),
+        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+      ),
+    );
+  }
+}
+
+/// Summarises the publish state of the loaded week.
+class _PublishBanner extends StatelessWidget {
+  // Not const: it reads appState, so every page rebuild must rebuild it too.
+  // ignore: prefer_const_constructors_in_immutables
+  _PublishBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    final drafts = appState.assignments
+        .where((a) => a.publishState == 'draft')
+        .length;
+    final changed = appState.assignments
+        .where((a) => a.publishState == 'changed')
+        .length;
+    final anyPublished = appState.assignments.any(
+      (a) => a.publishState == 'published',
+    );
+    final String text;
+    final Color color;
+    final Color soft;
+    final IconData icon;
+    if (drafts > 0) {
+      text =
+          '${_einsaetze(drafts)} noch nicht veröffentlicht'
+          '${changed > 0 ? ' · $changed geändert' : ''}';
+      color = NahbarColors.amber;
+      soft = NahbarColors.amberSoft;
+      icon = Icons.edit_note;
+    } else if (changed > 0) {
+      text = '${_einsaetze(changed)} geändert – bitte erneut veröffentlichen';
+      color = NahbarColors.blue;
+      soft = NahbarColors.blue.withValues(alpha: 0.1);
+      icon = Icons.sync_problem_outlined;
+    } else if (anyPublished) {
+      text = 'Woche veröffentlicht';
+      color = NahbarColors.green;
+      soft = NahbarColors.greenSoft;
+      icon = Icons.check_circle_outline;
+    } else {
+      return const SizedBox.shrink();
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: soft,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, size: 18, color: color),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                text,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: color,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Lets a planner hand the visit behind [slot] to a colleague.
+void showSubstituteDialog(BuildContext context, Assignment slot) {
+  if (!appState.canPlan) return;
+  final candidates = _planningStaff()
+      .where((e) => e.id != slot.employeeId)
+      .toList();
+  if (candidates.isEmpty) return;
+  final hasVisit = !appState.connected || slot.visitId != null;
+  const days = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+  var substitute = candidates.first;
+  var saving = false;
+  String? problem;
+
+  showDialog(
+    context: context,
+    builder: (dialogContext) => StatefulBuilder(
+      builder: (context, setDialogState) => AlertDialog(
+        title: const Text('Vertretung zuweisen'),
+        scrollable: true,
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 460),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${slot.clientName} · ${days[slot.weekday - 1]} ${slot.start}–${slot.end}',
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Bisher: ${_employeeName(slot.employeeId)}',
+                style: AppText.small,
+              ),
+              const SizedBox(height: 12),
+              if (!hasVisit)
+                const Text(
+                  'Für diesen Einsatz gibt es in dieser Woche noch keinen Termin.',
+                  style: AppText.small,
+                )
+              else
+                DropdownButtonFormField<Employee>(
+                  isExpanded: true,
+                  initialValue: substitute,
+                  decoration: const InputDecoration(labelText: 'Vertretung'),
+                  items: [
+                    for (final e in candidates)
+                      DropdownMenuItem(
+                        value: e,
+                        child: Text(e.name, overflow: TextOverflow.ellipsis),
+                      ),
+                  ],
+                  onChanged: saving
+                      ? null
+                      : (v) => setDialogState(() {
+                          substitute = v ?? substitute;
+                          problem = null;
+                        }),
+                ),
+              if (problem != null) ...[
+                const SizedBox(height: 10),
+                Text(
+                  problem!,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: NahbarColors.rose,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: saving ? null : () => Navigator.pop(dialogContext),
+            child: const Text('Abbrechen'),
+          ),
+          FilledButton(
+            onPressed: saving || !hasVisit
+                ? null
+                : () async {
+                    final messenger = ScaffoldMessenger.of(dialogContext);
+                    setDialogState(() {
+                      saving = true;
+                      problem = null;
+                    });
+                    try {
+                      final warnings = await appState.substituteVisit(
+                        slot,
+                        substitute,
+                      );
+                      if (!dialogContext.mounted) return;
+                      Navigator.pop(dialogContext);
+                      messenger.showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            ['Vertretung zugewiesen.', ...warnings].join('\n'),
+                          ),
+                        ),
+                      );
+                    } on ApiError catch (error) {
+                      if (!dialogContext.mounted) return;
+                      setDialogState(() {
+                        saving = false;
+                        problem = error.message;
+                      });
+                    }
+                  },
+            child: Text(saving ? 'Wird gespeichert …' : 'Zuweisen'),
+          ),
+        ],
+      ),
+    ),
+  );
 }

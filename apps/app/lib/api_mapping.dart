@@ -128,6 +128,14 @@ Assignment assignmentFromJson(Json row, {int color = 0xFF0F766E}) => Assignment(
   serviceTypeId: row.text('serviceTypeId'),
   serviceName: row.text('serviceName'),
   color: color,
+  visitId: row.text('visitId').isEmpty ? null : row.text('visitId'),
+  publishState: switch (row.text('publishState')) {
+    '' => 'none',
+    final state => state,
+  },
+  originalEmployeeId: row.text('originalEmployeeId').isEmpty
+      ? null
+      : row.text('originalEmployeeId'),
 );
 
 List<Assignment> assignmentsFromSchedule(Json row) {
@@ -214,6 +222,9 @@ Visit visitFromJson(Json row) => Visit(
   status: row.text('status'),
   signature: row.text('signatureData').isNotEmpty,
   notes: row.text('notes'),
+  publishState: row.text('publishState').isEmpty
+      ? 'published'
+      : row.text('publishState'),
 );
 
 Trip tripFromJson(Json row) => Trip(
