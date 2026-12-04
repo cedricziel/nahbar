@@ -15,6 +15,11 @@ Das System SHALL je Mitarbeiter den jährlichen Urlaubsanspruch, den Übertrag a
 - **WHEN** ein Mitarbeiter 28 Tage Anspruch, 3 Tage Übertrag und 10 genehmigte Tage hat
 - **THEN** zeigt das System 21 verbleibende Urlaubstage
 
+#### Scenario: Saldo nach einer Änderung aktualisieren
+
+- **WHEN** eine Abwesenheit genehmigt, abgelehnt oder storniert wird
+- **THEN** lädt die Anwendung nur den Saldo des betroffenen Mitarbeiters über `GET /api/v1/absences/balance` neu und zeigt neben dem Restanspruch die durch offene Anträge reservierten Tage
+
 #### Scenario: Offene Anträge reservieren Tage
 
 - **WHEN** ein Mitarbeiter 5 Resttage hat und bereits 3 Tage beantragt sind, deren Genehmigung noch aussteht
@@ -84,21 +89,46 @@ Das System SHALL Krankmeldungen und sonstige Abwesenheiten durch `office`, `pdl`
 
 ### Requirement: Konflikt mit Einsätzen
 
-Das System SHALL bei Urlaubsanträgen und Krankmeldungen alle betroffenen Einsätze anzeigen. Vor der Genehmigung MUST die Auswirkung auf die Besetzung sichtbar sein.
+Das System SHALL bei Urlaubsanträgen und Krankmeldungen alle betroffenen Einsätze anzeigen, das heißt die geplanten und laufenden Einsätze des Mitarbeiters im Zeitraum der Abwesenheit. Vor der Genehmigung MUST die Auswirkung auf die Besetzung sichtbar sein. Die Liste MUST über die API abrufbar sein und dem Rollenumfang folgen: Teamleitungen sehen nur Abwesenheiten ihres Teams, Mitarbeiter nur eigene, Mandantengrenzen bleiben gewahrt. Stornierte und erledigte Einsätze sowie abgelehnte oder stornierte Abwesenheiten MUST nicht als Konflikt zählen.
 
 #### Scenario: Urlaub kollidiert mit Einsätzen
 
 - **WHEN** ein Mitarbeiter Urlaub für Tage beantragt, an denen er eingeplant ist
-- **THEN** zeigt der Antrag die betroffenen Einsätze und schlägt verfügbare Vertretungen vor
+- **THEN** zeigt der offene Antrag die Anzahl und die Liste der betroffenen Einsätze (Datum, Uhrzeit, Kunde, Leistung) und verweist auf „Vertretung zuweisen“ im Dienstplan der betroffenen Woche
+
+#### Scenario: Antrag ohne Einsätze im Zeitraum
+
+- **WHEN** der Mitarbeiter im beantragten Zeitraum nicht eingeplant ist
+- **THEN** zeigt der Antrag „Keine Einsätze betroffen“ und bietet keine Vertretungszuweisung an
+
+#### Scenario: Konflikte einer anderen Teamleitung
+
+- **WHEN** eine Teamleitung die betroffenen Einsätze einer Abwesenheit aus einem anderen Team abruft
+- **THEN** weist das System den Zugriff ab
 
 ### Requirement: Urlaubskalender
 
-Das System SHALL einen Monatskalender mit Urlauben, Krankmeldungen und Einsätzen je Team bereitstellen. Der Kalender MUST nach Team und Standort filterbar sein.
+Das System SHALL einen Monatskalender mit Urlauben, offenen Anträgen und Krankmeldungen bereitstellen, in dem sich Monate vor- und zurückblättern lassen. Wochenenden und gesetzliche Feiertage des Bundeslandes MUST markiert sein; die Feiertage MUST das System über die API liefern (`GET /api/v1/holidays?year=`), damit Clients keine eigene Feiertagsberechnung führen. Offene Anträge MUST sich von genehmigten Abwesenheiten unterscheiden. Ein Tag SHALL auf Auswahl auflisten, welche Mitarbeiter abwesend sind. Der Kalender MUST nach Team filterbar sein. Die Auswirkung auf Einsätze zeigt die Konfliktanzeige am Antrag, nicht der Kalender; eine Filterung nach Standort folgt mit den Standort-Stammdaten.
+
+#### Scenario: Monate blättern
+
+- **WHEN** der Nutzer im Kalender den nächsten Monat wählt
+- **THEN** zeigt der Kalender den Folgemonat (im Dezember den Januar des Folgejahres) mit dessen Abwesenheiten und Feiertagen
+
+#### Scenario: Feiertage und Wochenenden
+
+- **WHEN** der Nutzer März 2027 öffnet
+- **THEN** sind Karfreitag (26. März) und Ostermontag (29. März) als Feiertag und alle Samstage und Sonntage als Wochenende markiert
+
+#### Scenario: Abwesende eines Tages
+
+- **WHEN** der Nutzer einen Tag auswählt, an dem ein Urlaub genehmigt und ein weiterer beantragt ist
+- **THEN** listet der Kalender beide Mitarbeiter mit Art und Status („Offen“ für den Antrag)
 
 #### Scenario: Teamkalender öffnen
 
-- **WHEN** eine Teamleitung den Kalender ihres Teams öffnet
-- **THEN** sieht sie alle Abwesenheiten und Einsätze des Teams im gewählten Monat
+- **WHEN** eine Teamleitung den Kalender ihres Teams öffnet oder nach einem Team filtert
+- **THEN** sieht sie nur die Abwesenheiten dieses Teams im gewählten Monat
 
 ### Requirement: Stornierung von Urlaub
 
