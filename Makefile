@@ -7,6 +7,7 @@ help:
 	@echo "make test    – Go- und Flutter-Tests"
 	@echo "make lint    – go vet + flutter analyze"
 	@echo "make perf    – Antwortzeiten der Listen-Endpunkte gegen 100 ms prüfen (Seed- und Großmandant)"
+	@echo "make security – Mandanten-, Rollen- und Objektzugriffe gegen eine laufende API prüfen (SECURITY_BASE_URL)"
 	@echo "make build   – API und Flutter-Web bauen"
 	@echo "make deploy  – Images ziehen und Stack neu starten (auf Hive ausführen)"
 	@echo "make seed    – Demo-Daten in die lokale DB schreiben"
@@ -30,6 +31,12 @@ test:
 perf: TEST_DATABASE_URL ?= postgres://matthias@localhost:55432/matthias?sslmode=disable
 perf:
 	cd apps/api && TEST_DATABASE_URL=$(TEST_DATABASE_URL) PERF_SCALE=1 bash -c "set -o pipefail; go test -count=1 -run TestEndpointLatency -v ./internal/api/ 2>&1 | grep -E 'PERF|took|^(---|ok|FAIL)'"
+
+# Black-box suite against a running API whose database was seeded with SEED_DEMO=true.
+.PHONY: security
+security: SECURITY_BASE_URL ?= http://localhost:8080
+security:
+	cd apps/api && SECURITY_BASE_URL=$(SECURITY_BASE_URL) go test -tags security -count=1 -v ./internal/securitytest/
 
 lint:
 	cd apps/api && go vet ./...

@@ -41,6 +41,16 @@ jobs:
       - run: go build ./...
       - run: go vet ./...
       - run: go test ./...
+      - name: Security test against the running API
+        env:
+          PORT: "18080"
+          JWT_SECRET: ci-security-jwt-secret-0123456789abcdef
+        run: |
+          go build -o "$RUNNER_TEMP/api" ./cmd/server
+          "$RUNNER_TEMP/api" > "$RUNNER_TEMP/api.log" 2>&1 &
+          for _ in $(seq 30); do curl -sf http://127.0.0.1:18080/readyz >/dev/null && break; sleep 1; done
+          SECURITY_BASE_URL=http://127.0.0.1:18080 go test -tags security -count=1 -v ./internal/securitytest/ \
+            || { tail -n 100 "$RUNNER_TEMP/api.log"; exit 1; }
   flutter:
     runs-on: ubuntu-latest
     defaults:
