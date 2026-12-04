@@ -1,5 +1,6 @@
 // Package seed fills a fresh database with a realistic demo dataset. It is
-// idempotent: if the demo tenants already exist, it does nothing.
+// idempotent: if the demo tenants already exist, it only backfills demo data
+// added since they were seeded.
 package seed
 
 import (
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"matthias/api/internal/auth"
@@ -98,14 +100,18 @@ var services = []serviceType{
 }
 
 // Run seeds three demo tenants with 40 clients and 12 employees each. It
-// returns false when the demo data already exists.
+// returns false when the demo data already exists; it then backfills bank
+// details and client portal users that older seeds lack.
 func Run(ctx context.Context, pool *pgxpool.Pool) (bool, error) {
 	var exists bool
 	if err := pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM tenants WHERE slug=$1)`, specs[0].Slug).Scan(&exists); err != nil {
 		return false, err
 	}
 	if exists {
-		return false, backfillBankDetails(ctx, pool)
+		if err := backfillBankDetails(ctx, pool); err != nil {
+			return false, err
+		}
+		return false, backfillClientUsers(ctx, pool)
 	}
 
 	hash, err := auth.HashPassword("demo1234")
@@ -143,6 +149,52 @@ func backfillBankDetails(ctx context.Context, pool *pgxpool.Pool) error {
 		}
 	}
 	return nil
+}
+
+// querier is the part of a pool or transaction the backfills need.
+type querier interface {
+	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
+}
+
+// backfillClientUsers adds the client portal user to demo tenants seeded
+// before it existed. It links the user to the tenant's first demo client, as
+// a fresh seed does, and leaves tenants that already have the user alone.
+func backfillClientUsers(ctx context.Context, q querier) error {
+	hash, err := auth.HashPassword("demo1234")
+	if err != nil {
+		return err
+	}
+	first, last := clientName(0)
+	for i, spec := range specs {
+		if _, err := q.Exec(ctx, `
+			INSERT INTO users (tenant_id, email, password_hash, name, role, client_id)
+			SELECT t.id, $2, $3, c.first_name || ' ' || c.last_name, 'client', c.id
+			FROM tenants t
+			JOIN LATERAL (
+				SELECT id, first_name, last_name FROM clients
+				WHERE tenant_id=t.id AND first_name=$4 AND last_name=$5
+				ORDER BY created_at, id LIMIT 1
+			) c ON true
+			WHERE t.slug=$1
+			  AND NOT EXISTS (SELECT 1 FROM users WHERE tenant_id=t.id AND email=$2)`,
+			spec.Slug, clientUserEmail(spec, i), hash, first, last); err != nil {
+			return fmt.Errorf("backfill client user %s: %w", spec.Slug, err)
+		}
+	}
+	return nil
+}
+
+// clientName is the name of the i-th demo client of every tenant.
+func clientName(i int) (first, last string) {
+	return firstNames[(i*7+1)%len(firstNames)], lastNames[(i*11+3)%len(lastNames)]
+}
+
+// clientUserEmail is the login of the client portal user of the index-th demo tenant.
+func clientUserEmail(spec tenantSpec, index int) string {
+	if index == 0 {
+		return "kunde@matthias.de"
+	}
+	return "kunde@" + spec.Slug + ".de"
 }
 
 func seedTenant(ctx context.Context, tx pgx.Tx, spec tenantSpec, index int, hash string) error {
@@ -278,8 +330,7 @@ func seedTenant(ctx context.Context, tx pgx.Tx, spec tenantSpec, index int, hash
 	// Clients.
 	clients := make([]client, 0, 40)
 	for i := 0; i < 40; i++ {
-		first := firstNames[(i*7+1)%len(firstNames)]
-		last := lastNames[(i*11+3)%len(lastNames)]
+		first, last := clientName(i)
 		billing := "assignment"
 		if i%10 == 9 {
 			billing = "private"
@@ -311,10 +362,7 @@ func seedTenant(ctx context.Context, tx pgx.Tx, spec tenantSpec, index int, hash
 	}
 
 	// The client portal user sees only the first client's own data.
-	clientEmail := "kunde@" + spec.Slug + ".de"
-	if index == 0 {
-		clientEmail = "kunde@matthias.de"
-	}
+	clientEmail := clientUserEmail(spec, index)
 	if _, err := tx.Exec(ctx, `
 		INSERT INTO users (tenant_id, email, password_hash, name, role, client_id)
 		VALUES ($1,$2,$3,$4,'client',$5)`,
