@@ -192,7 +192,6 @@ func (s *Server) updateClient(w http.ResponseWriter, r *http.Request) {
 	if req.Contacts == nil {
 		req.Contacts = current.Contacts
 	}
-	req.applyDefaults()
 	errs := validateClient(req)
 	if err := s.checkPayer(r, req.PayerID, derefString(current.PayerID), errs); err != nil {
 		fail(w, http.StatusInternalServerError, "could not check payer")
@@ -234,7 +233,7 @@ func (c Client) request() clientRequest {
 		VerhinderungBudgetCents: c.VerhinderungBudgetCents, Status: c.Status,
 		StartDate: c.StartDate.Format(dayLayout), Notes: c.Notes, Contacts: c.Contacts,
 	}
-	if c.PayerID != nil {
+	if c.PayerID != nil && *c.PayerID != "" {
 		payer := *c.PayerID
 		req.PayerID = &payer
 	}

@@ -223,3 +223,18 @@ func TestClientUpdateValidatesPayerChangeAndAuditsPriorValues(t *testing.T) {
 		t.Fatalf("audit before.endDate = %q, want 2030-12-31", prior)
 	}
 }
+
+func TestClientPartialUpdateKeepsZeroBudgetAndMissingPayer(t *testing.T) {
+	e := newMDEnv(t)
+	id := e.do("POST", "/api/v1/clients", mdOffice, mdClientPayload(e.fx.PayerID)).want(t, 201).Body["id"].(string)
+	got := e.do("PUT", "/api/v1/clients/"+id, mdOffice, map[string]any{"budgetCents": 0}).want(t, 200)
+	if got.Body["budgetCents"].(float64) != 0 {
+		t.Fatalf("explicit zero budget became %v", got.Body["budgetCents"])
+	}
+
+	e.exec(t, `UPDATE clients SET payer_id=NULL, billing_mode='private', assignment_signed=false WHERE id=$1`, id)
+	got = e.do("PUT", "/api/v1/clients/"+id, mdOffice, map[string]any{"notes": "ohne Kostenträger"}).want(t, 200)
+	if got.Body["notes"] != "ohne Kostenträger" || e.scalar(t, `SELECT COALESCE(payer_id::text,'null') FROM clients WHERE id=$1`, id) != "null" {
+		t.Fatalf("client without payer after update: %v", got.Body)
+	}
+}
