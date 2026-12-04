@@ -1,0 +1,183 @@
+// Package securitytest checks tenant isolation, roles and object access of a
+// running API from the outside. The route table below is the black-box suite's
+// map of the API; TestRouteTableMatchesRouter keeps it in step with the router,
+// so a new route fails the build until it is classified here.
+package securitytest
+
+import (
+	"net/http"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/go-chi/chi/v5"
+
+	"matthias/api/internal/api"
+	"matthias/api/internal/config"
+)
+
+var allRoles = []string{"office", "pdl", "teamlead", "field", "client"}
+
+// route describes who may call an endpoint. Roles lists the roles the router
+// lets through; nil means every authenticated role (the handler may still
+// narrow the data). Kind names the resource family of the {id} parameter.
+type route struct {
+	Method, Pattern string
+	Public          bool
+	Roles           []string
+	Kind            string
+}
+
+var (
+	officePDL         = []string{"office", "pdl"}
+	officePDLTeamlead = []string{"office", "pdl", "teamlead"}
+	staff             = []string{"office", "pdl", "teamlead", "field"}
+)
+
+var routes = []route{
+	{Method: "GET", Pattern: "/healthz", Public: true},
+	{Method: "GET", Pattern: "/readyz", Public: true},
+	{Method: "POST", Pattern: "/api/v1/auth/login", Public: true},
+	{Method: "POST", Pattern: "/mcp"},
+
+	{Method: "GET", Pattern: "/api/v1/me"},
+	{Method: "POST", Pattern: "/api/v1/assistant/chat"},
+	{Method: "POST", Pattern: "/api/v1/assistant/confirm"},
+
+	{Method: "GET", Pattern: "/api/v1/api-keys"},
+	{Method: "POST", Pattern: "/api/v1/api-keys", Roles: officePDL},
+	{Method: "DELETE", Pattern: "/api/v1/api-keys/{id}", Roles: officePDL, Kind: "apiKey"},
+
+	{Method: "GET", Pattern: "/api/v1/dashboard", Roles: []string{"office", "pdl", "teamlead", "field"}},
+
+	{Method: "GET", Pattern: "/api/v1/clients"},
+	{Method: "POST", Pattern: "/api/v1/clients", Roles: officePDL},
+	{Method: "GET", Pattern: "/api/v1/clients/{id}", Kind: "client"},
+	{Method: "PUT", Pattern: "/api/v1/clients/{id}", Roles: officePDL, Kind: "client"},
+
+	{Method: "GET", Pattern: "/api/v1/employees"},
+	{Method: "POST", Pattern: "/api/v1/employees", Roles: officePDL},
+	{Method: "GET", Pattern: "/api/v1/employees/{id}", Kind: "employee"},
+	{Method: "PUT", Pattern: "/api/v1/employees/{id}", Roles: officePDL, Kind: "employee"},
+
+	{Method: "GET", Pattern: "/api/v1/service-types"},
+	{Method: "POST", Pattern: "/api/v1/service-types", Roles: officePDL},
+	{Method: "PUT", Pattern: "/api/v1/service-types/{id}", Roles: officePDL, Kind: "serviceType"},
+	{Method: "DELETE", Pattern: "/api/v1/service-types/{id}", Roles: officePDL, Kind: "serviceType"},
+	{Method: "GET", Pattern: "/api/v1/payers"},
+	{Method: "POST", Pattern: "/api/v1/payers", Roles: officePDL},
+	{Method: "PUT", Pattern: "/api/v1/payers/{id}", Roles: officePDL, Kind: "payer"},
+	{Method: "DELETE", Pattern: "/api/v1/payers/{id}", Roles: officePDL, Kind: "payer"},
+	{Method: "GET", Pattern: "/api/v1/tenant"},
+	{Method: "PUT", Pattern: "/api/v1/tenant", Roles: []string{"office"}},
+
+	{Method: "GET", Pattern: "/api/v1/schedule", Roles: officePDLTeamlead},
+	{Method: "GET", Pattern: "/api/v1/assignments", Roles: officePDLTeamlead},
+	{Method: "POST", Pattern: "/api/v1/assignments", Roles: officePDLTeamlead},
+	{Method: "PUT", Pattern: "/api/v1/assignments/{id}", Roles: officePDLTeamlead, Kind: "assignment"},
+	{Method: "DELETE", Pattern: "/api/v1/assignments/{id}", Roles: officePDLTeamlead, Kind: "assignment"},
+	{Method: "POST", Pattern: "/api/v1/schedule/publish", Roles: officePDLTeamlead},
+	{Method: "GET", Pattern: "/api/v1/utilization", Roles: officePDLTeamlead},
+	{Method: "GET", Pattern: "/api/v1/utilization/{id}", Roles: officePDLTeamlead, Kind: "employee"},
+
+	{Method: "GET", Pattern: "/api/v1/holidays"},
+
+	{Method: "GET", Pattern: "/api/v1/absences"},
+	{Method: "POST", Pattern: "/api/v1/absences"},
+	{Method: "GET", Pattern: "/api/v1/absences/balance"},
+	{Method: "GET", Pattern: "/api/v1/absences/{id}/affected-visits", Kind: "absence"},
+	{Method: "POST", Pattern: "/api/v1/absences/{id}/cancel", Kind: "absence"},
+	{Method: "POST", Pattern: "/api/v1/absences/{id}/approve", Roles: officePDLTeamlead, Kind: "absence"},
+	{Method: "POST", Pattern: "/api/v1/absences/{id}/reject", Roles: officePDLTeamlead, Kind: "absence"},
+
+	{Method: "GET", Pattern: "/api/v1/invoices", Roles: []string{"office", "pdl", "client"}},
+	{Method: "POST", Pattern: "/api/v1/invoices/generate", Roles: officePDL},
+	{Method: "GET", Pattern: "/api/v1/invoices/billable", Roles: officePDL},
+	{Method: "GET", Pattern: "/api/v1/invoices/{id}", Roles: []string{"office", "pdl", "client"}, Kind: "invoice"},
+	{Method: "GET", Pattern: "/api/v1/invoices/{id}/pdf", Roles: []string{"office", "pdl", "client"}, Kind: "invoice"},
+	{Method: "POST", Pattern: "/api/v1/invoices/{id}/issue", Roles: officePDL, Kind: "invoice"},
+	{Method: "POST", Pattern: "/api/v1/invoices/{id}/pay", Roles: officePDL, Kind: "invoice"},
+	{Method: "POST", Pattern: "/api/v1/invoices/{id}/cancel", Roles: officePDL, Kind: "invoice"},
+
+	{Method: "GET", Pattern: "/api/v1/dunning", Roles: officePDL},
+	{Method: "PUT", Pattern: "/api/v1/dunning/fees", Roles: []string{"office"}},
+	{Method: "GET", Pattern: "/api/v1/invoices/{id}/dunning", Roles: officePDL, Kind: "invoice"},
+	{Method: "POST", Pattern: "/api/v1/invoices/{id}/dunning", Roles: officePDL, Kind: "invoice"},
+	{Method: "GET", Pattern: "/api/v1/invoices/{id}/dunning/{level}/pdf", Roles: officePDL, Kind: "invoice"},
+
+	{Method: "GET", Pattern: "/api/v1/visits"},
+	{Method: "GET", Pattern: "/api/v1/visits/{id}", Kind: "visit"},
+	{Method: "POST", Pattern: "/api/v1/visits/{id}/substitute", Roles: officePDLTeamlead, Kind: "visit"},
+	{Method: "PUT", Pattern: "/api/v1/visits/{id}/reschedule", Roles: officePDLTeamlead, Kind: "visit"},
+	{Method: "POST", Pattern: "/api/v1/visits/{id}/checkin", Kind: "visit"},
+	{Method: "POST", Pattern: "/api/v1/visits/{id}/checkout", Kind: "visit"},
+	{Method: "GET", Pattern: "/api/v1/visits/{id}/attachments", Roles: staff, Kind: "visit"},
+	{Method: "POST", Pattern: "/api/v1/visits/{id}/attachments", Roles: staff, Kind: "visit"},
+	{Method: "GET", Pattern: "/api/v1/visits/{id}/attachments/{attachmentId}", Roles: staff, Kind: "visit"},
+
+	{Method: "GET", Pattern: "/api/v1/mileage-rates"},
+	{Method: "POST", Pattern: "/api/v1/mileage-rates", Roles: officePDL},
+
+	{Method: "GET", Pattern: "/api/v1/trips"},
+	{Method: "POST", Pattern: "/api/v1/trips/{id}/correct", Roles: officePDLTeamlead, Kind: "trip"},
+	{Method: "POST", Pattern: "/api/v1/trips/{id}/discard", Roles: officePDLTeamlead, Kind: "trip"},
+	{Method: "GET", Pattern: "/api/v1/trips/{id}/corrections", Kind: "trip"},
+	{Method: "GET", Pattern: "/api/v1/travel-statements"},
+	{Method: "POST", Pattern: "/api/v1/travel-statements/generate", Roles: officePDL},
+	{Method: "POST", Pattern: "/api/v1/travel-statements/{id}/submit", Kind: "travelStatement"},
+	{Method: "POST", Pattern: "/api/v1/travel-statements/{id}/approve", Roles: officePDLTeamlead, Kind: "travelStatement"},
+	{Method: "POST", Pattern: "/api/v1/travel-statements/{id}/reject", Roles: officePDLTeamlead, Kind: "travelStatement"},
+	{Method: "GET", Pattern: "/api/v1/travel-statements/{id}/export.csv", Kind: "travelStatement"},
+	{Method: "GET", Pattern: "/api/v1/travel-statements/{id}/export.pdf", Kind: "travelStatement"},
+	{Method: "GET", Pattern: "/api/v1/travel-statements/export.csv", Roles: officePDL},
+}
+
+// deniedRoles lists the roles the router must turn away with 403.
+func (r route) deniedRoles() []string {
+	if r.Roles == nil {
+		return nil
+	}
+	var out []string
+	for _, role := range allRoles {
+		if !slices.Contains(r.Roles, role) {
+			out = append(out, role)
+		}
+	}
+	return out
+}
+
+// path fills the URL parameters: {id} with id, {level} with 1.
+func (r route) path(id string) string {
+	return strings.NewReplacer("{id}", id, "{level}", "1").Replace(r.Pattern)
+}
+
+func TestRouteTableMatchesRouter(t *testing.T) {
+	handler, ok := api.New(config.Config{}, nil).Handler().(chi.Routes)
+	if !ok {
+		t.Fatal("handler is not a chi router")
+	}
+	served := map[string]bool{}
+	err := chi.Walk(handler, func(method, pattern string, _ http.Handler, _ ...func(http.Handler) http.Handler) error {
+		served[method+" "+pattern] = true
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	listed := map[string]bool{}
+	for _, r := range routes {
+		key := r.Method + " " + r.Pattern
+		if listed[key] {
+			t.Errorf("route %s is listed twice", key)
+		}
+		listed[key] = true
+		if !served[key] {
+			t.Errorf("route %s is listed but not served", key)
+		}
+	}
+	for key := range served {
+		if !listed[key] {
+			t.Errorf("route %s is served but missing from the security route table", key)
+		}
+	}
+}

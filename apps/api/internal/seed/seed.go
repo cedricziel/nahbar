@@ -310,6 +310,18 @@ func seedTenant(ctx context.Context, tx pgx.Tx, spec tenantSpec, index int, hash
 		})
 	}
 
+	// The client portal user sees only the first client's own data.
+	clientEmail := "kunde@" + spec.Slug + ".de"
+	if index == 0 {
+		clientEmail = "kunde@matthias.de"
+	}
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO users (tenant_id, email, password_hash, name, role, client_id)
+		VALUES ($1,$2,$3,$4,'client',$5)`,
+		tenantID, clientEmail, hash, clients[0].First+" "+clients[0].Last, clients[0].ID); err != nil {
+		return fmt.Errorf("insert user %s: %w", clientEmail, err)
+	}
+
 	// Assignments: each employee works three consecutive weekdays.
 	today := truncateDay(time.Now())
 	todayWeekday := int(time.Now().Weekday())
