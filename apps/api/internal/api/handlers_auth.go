@@ -92,7 +92,8 @@ func userFromClaims(c *auth.Claims) User {
 const tenantSelect = `
 	SELECT id::text, name, slug, street, zip, city, phone, email, tax_id, ik_number,
 	       logo_url, office_address, office_lat, office_lng,
-	       account_holder, iban, bic, bank_name, invoice_footer
+	       account_holder, iban, bic, bank_name, invoice_footer,
+	       care_record_retention_years, billing_record_retention_years
 	FROM tenants WHERE id = $1`
 
 func (s *Server) loadTenant(r *http.Request, id string) (Tenant, error) {
@@ -100,7 +101,8 @@ func (s *Server) loadTenant(r *http.Request, id string) (Tenant, error) {
 	err := s.q(r).QueryRow(r.Context(), tenantSelect, id).
 		Scan(&t.ID, &t.Name, &t.Slug, &t.Street, &t.Zip, &t.City, &t.Phone, &t.Email,
 			&t.TaxID, &t.IKNumber, &t.LogoURL, &t.OfficeAddress, &t.OfficeLat, &t.OfficeLng,
-			&t.AccountHolder, &t.IBAN, &t.BIC, &t.BankName, &t.InvoiceFooter)
+			&t.AccountHolder, &t.IBAN, &t.BIC, &t.BankName, &t.InvoiceFooter,
+			&t.CareRecordRetentionYears, &t.BillingRecordRetentionYears)
 	return t, err
 }
 

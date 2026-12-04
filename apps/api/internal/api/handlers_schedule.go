@@ -193,8 +193,8 @@ func (s *Server) assignmentInTenant(w http.ResponseWriter, r *http.Request, req 
 	ok := mustUUID(req.ClientID) && mustUUID(req.EmployeeID) && mustUUID(req.ServiceTypeID) && (id == "" || mustUUID(id))
 	if ok {
 		err := s.q(r).QueryRow(r.Context(), `
-			SELECT EXISTS(SELECT 1 FROM clients WHERE tenant_id=$1 AND id=$2::uuid)
-			   AND EXISTS(SELECT 1 FROM employees WHERE tenant_id=$1 AND id=$3::uuid)
+			SELECT EXISTS(SELECT 1 FROM clients WHERE tenant_id=$1 AND id=$2::uuid AND archived_at IS NULL)
+			   AND EXISTS(SELECT 1 FROM employees WHERE tenant_id=$1 AND id=$3::uuid AND archived_at IS NULL)
 			   AND EXISTS(SELECT 1 FROM service_types WHERE tenant_id=$1 AND id=$4::uuid)
 			   AND ($5 = '' OR EXISTS(SELECT 1 FROM assignments WHERE tenant_id=$1 AND id::text=$5))`,
 			claimsFrom(r.Context()).TenantID, req.ClientID, req.EmployeeID, req.ServiceTypeID, id).Scan(&ok)

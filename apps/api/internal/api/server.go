@@ -26,6 +26,7 @@ import (
 
 	"matthias/api/internal/auth"
 	"matthias/api/internal/config"
+	"matthias/api/internal/erasure"
 	"matthias/api/internal/llm"
 	"matthias/api/internal/ratelimit"
 	"matthias/api/internal/telemetry"
@@ -183,11 +184,17 @@ func (s *Server) Handler() http.Handler {
 			r.With(s.requireRoles("office", "pdl")).Get("/clients/{id}/documents", s.listClientDocuments)
 			r.With(s.requireRoles("office", "pdl")).Post("/clients/{id}/documents", s.uploadClientDocument)
 			r.With(s.requireRoles("office", "pdl")).Get("/clients/{id}/documents/{documentId}", s.downloadClientDocument)
+			r.With(s.requireRoles("office", "pdl")).Get("/clients/{id}/export", s.exportPersonalData(erasure.Client))
+			r.With(s.requireRoles("office", "pdl")).Get("/clients/{id}/erasure", s.erasurePreview(erasure.Client))
+			r.With(s.requireRoles("office", "pdl")).Post("/clients/{id}/erasure", s.erase(erasure.Client))
 
 			r.Get("/employees", s.listEmployees)
 			r.With(s.requireRoles("office", "pdl")).Post("/employees", s.createEmployee)
 			r.Get("/employees/{id}", s.getEmployee)
 			r.With(s.requireRoles("office", "pdl")).Put("/employees/{id}", s.updateEmployee)
+			r.With(s.requireRoles("office", "pdl")).Get("/employees/{id}/export", s.exportPersonalData(erasure.Employee))
+			r.With(s.requireRoles("office", "pdl")).Get("/employees/{id}/erasure", s.erasurePreview(erasure.Employee))
+			r.With(s.requireRoles("office", "pdl")).Post("/employees/{id}/erasure", s.erase(erasure.Employee))
 
 			r.Get("/service-types", s.listServiceTypes)
 			r.With(s.requireRoles("office", "pdl")).Post("/service-types", s.createServiceType)
@@ -199,6 +206,7 @@ func (s *Server) Handler() http.Handler {
 			r.With(s.requireRoles("office", "pdl")).Delete("/payers/{id}", s.deletePayer)
 			r.Get("/tenant", s.getTenant)
 			r.With(s.requireRoles("office")).Put("/tenant", s.updateTenant)
+			r.With(s.requireRoles("office")).Put("/tenant/retention", s.updateRetention)
 
 			r.With(s.requireRoles("office", "pdl", "teamlead")).Get("/schedule", s.schedule)
 			r.With(s.requireRoles("office", "pdl", "teamlead")).Get("/assignments", s.listAssignments)

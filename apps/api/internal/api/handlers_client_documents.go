@@ -104,6 +104,14 @@ func (s *Server) uploadClientDocument(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	if archived, err := s.clientArchived(r, clientID); err != nil || archived {
+		status, message := http.StatusConflict, "an archived client is read-only"
+		if err != nil {
+			status, message = http.StatusInternalServerError, "could not load client"
+		}
+		fail(w, status, message)
+		return
+	}
 	kind := r.URL.Query().Get("kind")
 	if !slices.Contains(documentKinds, kind) {
 		failValidation(w, fieldErrors{"kind": "invalid"})

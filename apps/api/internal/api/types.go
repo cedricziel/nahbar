@@ -39,6 +39,9 @@ type Tenant struct {
 	BIC           string  `json:"bic"`
 	BankName      string  `json:"bankName"`
 	InvoiceFooter string  `json:"invoiceFooter"`
+	// Retention periods in years for care and billing records (#139).
+	CareRecordRetentionYears    int `json:"careRecordRetentionYears"`
+	BillingRecordRetentionYears int `json:"billingRecordRetentionYears"`
 }
 
 type Payer struct {
@@ -103,6 +106,8 @@ type Employee struct {
 	StartDate         time.Time       `json:"startDate"`
 	ExitDate          *time.Time      `json:"exitDate"`
 	Active            bool            `json:"active"`
+	ArchivedAt        *time.Time      `json:"archivedAt"`
+	AnonymizedAt      *time.Time      `json:"anonymizedAt"`
 	TargetHours       float64         `json:"targetHours"`
 	PlannedHours      float64         `json:"plannedHours"`
 	ActualHours       float64         `json:"actualHours"`
@@ -141,6 +146,8 @@ type Client struct {
 	BudgetPercent           float64    `json:"budgetPercent"`
 	PlannedHours            float64    `json:"plannedHours"`
 	ActualHours             float64    `json:"actualHours"`
+	ArchivedAt              *time.Time `json:"archivedAt"`
+	AnonymizedAt            *time.Time `json:"anonymizedAt"`
 }
 
 type Assignment struct {

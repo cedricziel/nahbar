@@ -74,12 +74,13 @@ func (tc *ToolContext) pick(kind, idKey, query, sql string, args ...any) (candid
 	return chooseCandidate(kind, idKey, query, found)
 }
 
-// resolveEmployee finds an employee by ID or name inside the caller's team scope.
+// resolveEmployee finds an unarchived employee by ID or name inside the
+// caller's team scope.
 func (tc *ToolContext) resolveEmployee(name, id string) (candidate, error) {
 	return tc.pick("Mitarbeiter:in", "employeeId", name, `
 		SELECT e.id::text, e.first_name || ' ' || e.last_name, COALESCE(e.team,'')
 		FROM employees e
-		WHERE e.tenant_id=$1 AND ($2='' OR e.id::text=$2)
+		WHERE e.tenant_id=$1 AND e.archived_at IS NULL AND ($2='' OR e.id::text=$2)
 		  AND ($3='' OR e.first_name || ' ' || e.last_name ILIKE '%' || $3 || '%')
 		  AND `+teamScopeCond("e.team", 4)+`
 		ORDER BY e.last_name, e.first_name, e.id`,
@@ -90,7 +91,7 @@ func (tc *ToolContext) resolveClient(name, id string) (candidate, error) {
 	return tc.pick("Kunde", "clientId", name, `
 		SELECT c.id::text, c.first_name || ' ' || c.last_name, COALESCE(c.city,'')
 		FROM clients c
-		WHERE c.tenant_id=$1 AND ($2='' OR c.id::text=$2)
+		WHERE c.tenant_id=$1 AND c.archived_at IS NULL AND ($2='' OR c.id::text=$2)
 		  AND ($3='' OR c.first_name || ' ' || c.last_name ILIKE '%' || $3 || '%')
 		ORDER BY c.last_name, c.first_name, c.id`,
 		tc.TenantID, id, name)
