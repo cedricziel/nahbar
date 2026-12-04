@@ -154,8 +154,8 @@ func (s *Server) Handler() http.Handler {
 			r.Get("/visits", s.listVisits)
 			r.Get("/visits/{id}", s.getVisit)
 			r.With(s.requireRoles("office", "pdl", "teamlead")).Post("/visits/{id}/substitute", s.substituteVisit)
-			r.Post("/visits/{id}/checkin", s.checkIn)
-			r.Post("/visits/{id}/checkout", s.checkOut)
+			r.Post("/visits/{id}/checkin", s.idempotent(s.checkIn))
+			r.Post("/visits/{id}/checkout", s.idempotent(s.checkOut))
 
 			r.Get("/mileage-rates", s.listMileageRates)
 			r.With(s.requireRoles("office", "pdl")).Post("/mileage-rates", s.setMileageRate)
