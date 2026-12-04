@@ -326,6 +326,7 @@ type Visit struct {
 	// position; the time was still recorded.
 	StartPositionMissing bool `json:"startPositionMissing"`
 	EndPositionMissing   bool `json:"endPositionMissing"`
+	employeeFirstName    string
 }
 
 type Trip struct {

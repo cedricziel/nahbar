@@ -46,6 +46,8 @@ func TestClientUserSeesOnlyOwnData(t *testing.T) {
 		t.Errorf("client user sees %d clients, want only its own", len(clients))
 	}
 	assertOnly(t, client, "/api/v1/invoices", "clientId", func(v any) bool { return v == client.clientID })
+	assertOnly(t, client, "/api/v1/visits", "clientId", func(v any) bool { return v == client.clientID })
+	assertOnly(t, client, "/api/v1/visits", "publishState", func(v any) bool { return v != "draft" })
 	probes := []string{"/api/v1/clients/" + otherID(t, a.ids["client"], client.clientID)}
 	for _, inv := range a.office().get(t, "/api/v1/invoices").items(t) {
 		if inv["clientId"] != client.clientID {
@@ -66,7 +68,7 @@ func TestClientUserSeesOnlyOwnData(t *testing.T) {
 		}
 	}
 	for _, path := range []string{
-		"/api/v1/visits", "/api/v1/employees", "/api/v1/absences", "/api/v1/trips", "/api/v1/travel-statements",
+		"/api/v1/employees", "/api/v1/absences", "/api/v1/trips", "/api/v1/travel-statements",
 		"/api/v1/employees/" + a.first(t, "employee"),
 	} {
 		if res := client.do(t, "GET", path, nil); !denied(res.status) {
