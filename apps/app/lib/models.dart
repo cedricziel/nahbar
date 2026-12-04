@@ -614,7 +614,8 @@ class Invoice {
 
   bool get canCancel => status == 'issued' || status == 'paid';
 
-  String get title => status == 'draft' ? 'Rechnungsentwurf' : 'Rechnung $number';
+  String get title =>
+      status == 'draft' ? 'Rechnungsentwurf' : 'Rechnung $number';
 
   String get statusLabel => switch (status) {
     'draft' => 'Entwurf',
@@ -743,10 +744,12 @@ class AttachmentInfo {
     required this.kind,
     required this.filename,
     required this.sizeBytes,
+    this.createdAt,
   });
 
   final String id;
   final AttachmentKind kind;
   final String filename;
   final int sizeBytes;
+  final DateTime? createdAt;
 }

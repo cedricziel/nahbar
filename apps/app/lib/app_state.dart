@@ -1024,6 +1024,7 @@ class AppState extends ChangeNotifier {
               kind: kind,
               filename: filename,
               sizeBytes: bytes.length,
+              createdAt: DateTime.now(),
             ),
           );
       notifyListeners();
