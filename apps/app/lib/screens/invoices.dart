@@ -41,6 +41,14 @@ class _InvoicesPageState extends State<InvoicesPage> {
   bool _scoping = false;
   int _generation = 0;
 
+  /// Ids and statuses the current scope was loaded for; a change (new draft,
+  /// cancellation, credit note) reloads it, since the server decides
+  /// membership.
+  String _scopedSignature = '';
+
+  String get _signature =>
+      _state.invoices.map((i) => '${i.id}:${i.status}').join(',');
+
   AppState get _state => widget.state ?? appState;
 
   @override
@@ -51,6 +59,7 @@ class _InvoicesPageState extends State<InvoicesPage> {
 
   Future<void> _loadScope() async {
     final generation = ++_generation;
+    _scopedSignature = _signature;
     setState(() {
       _scoping = true;
       _scopeError = null;
@@ -130,6 +139,13 @@ class _InvoicesPageState extends State<InvoicesPage> {
   );
 
   Widget _buildList(BuildContext context) {
+    if ((_team.isNotEmpty || _location.isNotEmpty) &&
+        _signature != _scopedSignature) {
+      _scopedSignature = _signature;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _loadScope();
+      });
+    }
     final scope = _scope;
     final filtered = _team.isNotEmpty || _location.isNotEmpty;
     final List<Invoice> scoped = _scoping && filtered
@@ -162,10 +178,7 @@ class _InvoicesPageState extends State<InvoicesPage> {
               ),
               FilledButton.icon(
                 onPressed: _state.canManageOffice
-                    ? () async {
-                        await showInvoiceCreateDialog(context, state: _state);
-                        if (mounted) _loadScope();
-                      }
+                    ? () => showInvoiceCreateDialog(context, state: _state)
                     : null,
                 icon: const Icon(Icons.add, size: 18),
                 label: const Text('Rechnung erstellen'),
