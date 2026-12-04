@@ -24,5 +24,8 @@ expect "the old development password is gone" "$(grep -c 'matthias_app_dev' <<<"
 expect "demo seeding is off by default" "$(grep -c 'SEED_DEMO: "false"' <<<"$out")" "1"
 expect "demo seeding can be enabled" \
   "$(render APP_DB_PASSWORD=s3cr3t SEED_DEMO=true | grep -c 'SEED_DEMO: "true"')" "1"
+expect "the app network has a fixed subnet" "$(grep -c 'subnet: 10.242.17.0/24' <<<"$out")" "1"
+expect "the app subnet can be changed" \
+  "$(render APP_DB_PASSWORD=s3cr3t APP_SUBNET=10.9.8.0/24 | grep -c 'subnet: 10.9.8.0/24')" "1"
 
 exit "$failures"

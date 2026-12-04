@@ -87,5 +87,14 @@ services:
       api:
         condition: service_healthy
 
+# A fixed subnet keeps the gateway address stable across redeploys. A proxy
+# that reaches the web port from another container on the same host (newt on
+# Hive) arrives from this gateway, so TRUSTED_PROXY_CIDR can name it.
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${APP_SUBNET:-10.242.17.0/24}
+
 volumes:
   pgdata:
