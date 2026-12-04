@@ -19,6 +19,7 @@ import (
 
 	"matthias/api/internal/auth"
 	"matthias/api/internal/config"
+	"matthias/api/internal/llm"
 	"matthias/api/internal/ratelimit"
 )
 
@@ -39,10 +40,15 @@ type Server struct {
 	cfg     config.Config
 	db      *pgxpool.Pool
 	limiter *ratelimit.Limiter
+	llm     *llm.Client // nil unless the assistant LLM mode is configured
 }
 
 func New(cfg config.Config, pool *pgxpool.Pool) *Server {
-	return &Server{cfg: cfg, db: pool, limiter: ratelimit.New(cfg.APIKeyRateLimitPerMinute, nil)}
+	s := &Server{cfg: cfg, db: pool, limiter: ratelimit.New(cfg.APIKeyRateLimitPerMinute, nil)}
+	if cfg.AssistantLLMBaseURL != "" && cfg.AssistantLLMModel != "" {
+		s.llm = llm.New(cfg.AssistantLLMBaseURL, cfg.AssistantLLMAPIKey, cfg.AssistantLLMModel)
+	}
+	return s
 }
 
 func (s *Server) Handler() http.Handler {
