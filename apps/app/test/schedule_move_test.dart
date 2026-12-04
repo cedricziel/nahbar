@@ -387,4 +387,45 @@ void main() {
       expect(slot.end, isNot('01:00'));
     });
   });
+
+  group('demo mode at desktop width', () {
+    setUp(() => appState.openDemo());
+
+    testWidgets('dragging a slot onto another day moves it', (tester) async {
+      tester.view.physicalSize = const Size(1500, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildNahbarTheme(),
+          home: Scaffold(
+            body: AnimatedBuilder(
+              animation: appState,
+              builder: (_, _) => const SchedulePage(),
+            ),
+          ),
+        ),
+      );
+      final first = appState.employees.first.id;
+      final mine = appState.assignments.where((a) => a.employeeId == first);
+      final slot = mine.first;
+      final target = mine.firstWhere((a) => a.weekday != slot.weekday);
+      final from = find.byKey(ValueKey('slot-${slot.id}'));
+      final to = find.byKey(ValueKey('slot-${target.id}'));
+      await tester.ensureVisible(from);
+      await tester.pumpAndSettle();
+
+      final gesture = await tester.startGesture(tester.getCenter(from));
+      await gesture.moveTo(tester.getCenter(from) + const Offset(20, 0));
+      await gesture.moveTo(tester.getCenter(to));
+      await gesture.up();
+      await tester.pumpAndSettle();
+
+      final moved = appState.assignments.firstWhere((a) => a.id == slot.id);
+      expect(moved.weekday, target.weekday);
+      expect(moved.employeeId, first);
+      expect(find.text('Termin verschoben.'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
 }
