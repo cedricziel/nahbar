@@ -151,9 +151,9 @@ class AppState extends ChangeNotifier {
       _replaceAll(invoices, demoInvoices(clients));
       _replaceAll(trips, demoTrips());
       _replaceAll(statements, demoStatements());
-      _replaceAll(mileageRates, const []);
+      mileageRates.clear();
       mileageRateCents = defaultMileageRateCents;
-      _replaceAll(dunning, const []);
+      dunning.clear();
       dunningFees = defaultDunningFees;
       online = true;
     }
@@ -171,6 +171,15 @@ class AppState extends ChangeNotifier {
     tenant = _demoTenant;
     userName = name;
     role = demoRole;
+    notifyListeners();
+  }
+
+  /// Signs out because the device was left alone. Like a manual sign-out, it
+  /// drops the loaded customer data; [message] is shown on the login screen.
+  void expireSession(String message) {
+    if (!connected) return;
+    openDemo();
+    error = message;
     notifyListeners();
   }
 

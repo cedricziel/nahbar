@@ -5,6 +5,7 @@ import 'package:intl/date_symbol_data_local.dart';
 
 import 'app_state.dart';
 import 'router.dart';
+import 'session_lock.dart';
 import 'theme.dart';
 import 'url_strategy_stub.dart'
     if (dart.library.js_interop) 'url_strategy_web.dart';
@@ -42,6 +43,10 @@ class NahbarApp extends StatelessWidget {
         GlobalCupertinoLocalizations.delegate,
       ],
       routerConfig: appRouter,
+      builder: (context, child) => SessionLockScope(
+        onExpired: () => appRouter.go('/login'),
+        child: child ?? const SizedBox.shrink(),
+      ),
     );
   }
 }
