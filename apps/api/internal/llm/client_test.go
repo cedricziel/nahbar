@@ -61,6 +61,17 @@ func TestChatOmitsAuthorizationWithoutKeyAndToolsWithoutTools(t *testing.T) {
 	}
 }
 
+func TestChatReturnsRefusalWhenThereIsNoContent(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"choices":[{"message":{"role":"assistant","content":null,"refusal":"Das darf ich nicht."}}]}`))
+	}))
+	defer srv.Close()
+	msg, err := New(srv.URL, "", "m").Chat(context.Background(), []Message{{Role: "user", Content: "hi"}}, nil)
+	if err != nil || msg.Content != "Das darf ich nicht." {
+		t.Fatalf("%+v %v: a refusal must not become a blank answer", msg, err)
+	}
+}
+
 func TestChatErrors(t *testing.T) {
 	for name, handler := range map[string]http.HandlerFunc{
 		"http error": func(w http.ResponseWriter, _ *http.Request) { http.Error(w, "boom secret-key", 500) },

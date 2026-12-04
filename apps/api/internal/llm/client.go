@@ -22,6 +22,8 @@ type Message struct {
 	Content    string     `json:"content"`
 	ToolCalls  []ToolCall `json:"tool_calls,omitempty"`
 	ToolCallID string     `json:"tool_call_id,omitempty"`
+	// Refusal is set by the server when the model declines; Content is then null.
+	Refusal string `json:"refusal,omitempty"`
 }
 
 type ToolCall struct {
@@ -127,5 +129,9 @@ func (c *Client) Chat(ctx context.Context, messages []Message, tools []Tool) (Me
 	if len(out.Choices) == 0 {
 		return Message{}, errors.New("llm returned no choices")
 	}
-	return out.Choices[0].Message, nil
+	msg := out.Choices[0].Message
+	if msg.Content == "" && len(msg.ToolCalls) == 0 && msg.Refusal != "" {
+		msg.Content = msg.Refusal
+	}
+	return msg, nil
 }
