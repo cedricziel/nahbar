@@ -413,6 +413,10 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  @visibleForTesting
+  void putHolidays(int year, Map<String, String> holidays) =>
+      _holidays[year] = holidays;
+
   String? holidayName(DateTime day) => _holidays[day.year]?[apiDate(day)];
 
   void updateDemoAbsence(String id, bool approve) {
