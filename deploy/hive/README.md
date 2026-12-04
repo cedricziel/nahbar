@@ -167,6 +167,12 @@ gilt. Ein zweiter Lauf ändert nichts. Manuell:
 cd /mnt/hive/apps/matthias && docker compose exec -T api /app/retention
 ```
 
+Derselbe Lauf anonymisiert archivierte Kundinnen, Kunden und Mitarbeitende,
+deren Aufbewahrungsfristen abgelaufen sind (je Mandant einstellbar, Standard
+3 Jahre Pflegedokumentation und 10 Jahre Abrechnungsunterlagen). Dieser Teil
+läuft auch bei `RETENTION_LOCATION_DAYS=0`. Details im
+Verarbeitungsverzeichnis (`docs/datenschutz/verarbeitungsverzeichnis.md`).
+
 ## Health
 
 - `GET /healthz` – Prozess läuft
