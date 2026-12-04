@@ -57,6 +57,9 @@ services:
       API_KEY_RATE_LIMIT_PER_MINUTE: ${API_KEY_RATE_LIMIT_PER_MINUTE:-60}
       # nginx overwrites X-Real-IP with the client address (see nginx.conf).
       CLIENT_IP_HEADER: X-Real-IP
+      ASSISTANT_LLM_BASE_URL: ${ASSISTANT_LLM_BASE_URL:-}
+      ASSISTANT_LLM_API_KEY: ${ASSISTANT_LLM_API_KEY:-}
+      ASSISTANT_LLM_MODEL: ${ASSISTANT_LLM_MODEL:-}
     depends_on:
       seed:
         condition: service_completed_successfully
