@@ -70,6 +70,8 @@ func TestRBACFieldScope(t *testing.T) {
 
 	// Master data is office business: field users only get their own employee record.
 	token := fx.Tokens["field"]
+	e.expect(t, 403, "GET", "/api/v1/clients/"+fx.ClientID, token, nil)
+	e.expect(t, 403, "GET", "/api/v1/employees/"+other, token, nil)
 	e.expect(t, 200, "GET", "/api/v1/employees/"+fx.EmployeeID, token, nil)
 }
 
@@ -97,5 +99,7 @@ func TestRBACClientRole(t *testing.T) {
 		t.Fatalf("client sees clients %v, want only self", clients)
 	}
 	e.expect(t, 200, "GET", "/api/v1/clients/"+fx.ClientID, token, nil)
+	e.expect(t, 403, "GET", "/api/v1/clients/"+otherClient, token, nil)
 	e.expect(t, 403, "PUT", "/api/v1/clients/"+fx.ClientID, token, clientBody())
+	e.expect(t, 403, "GET", "/api/v1/employees/"+fx.EmployeeID, token, nil)
 }
