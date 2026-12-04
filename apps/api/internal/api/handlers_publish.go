@@ -1,0 +1,268 @@
+package api
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+)
+
+// publishStateSQL derives the visit's publish state; it expects the visits
+// table aliased as v.
+const publishStateSQL = `CASE WHEN v.published_at IS NULL THEN 'draft' WHEN v.changed THEN 'changed' ELSE 'published' END`
+
+type publishRequest struct {
+	WeekStart string `json:"weekStart"`
+}
+
+// publishSchedule publishes every draft visit of a week and re-publishes the
+// ones edited since. Team leads only touch visits of their own team.
+func (s *Server) publishSchedule(w http.ResponseWriter, r *http.Request) {
+	c := claimsFrom(r.Context())
+	var req publishRequest
+	if err := decode(r, &req); err != nil {
+		fail(w, http.StatusBadRequest, "invalid payload")
+		return
+	}
+	day, err := parseDate(req.WeekStart)
+	if err != nil {
+		fail(w, http.StatusBadRequest, "weekStart must be a date (YYYY-MM-DD)")
+		return
+	}
+	weekStart := mondayOf(day).Format("2006-01-02")
+
+	args := []any{c.TenantID, weekStart}
+	team := ""
+	if c.Role == "teamlead" {
+		args = append(args, c.Team)
+		team = " AND e.team=$3"
+	}
+	var published, republished int
+	err = s.q(r).QueryRow(r.Context(), `
+		WITH target AS (
+			SELECT v.id, v.published_at IS NULL AS was_draft
+			FROM visits v JOIN employees e ON e.id=v.employee_id
+			WHERE v.tenant_id=$1 AND v.status <> 'cancelled'
+			  AND v.planned_start >= $2::date AND v.planned_start < $2::date + 7
+			  AND (v.published_at IS NULL OR v.changed)`+team+`
+		), upd AS (
+			UPDATE visits SET published_at=now(), changed=false
+			WHERE tenant_id=$1 AND id IN (SELECT id FROM target)
+		)
+		SELECT count(*) FILTER (WHERE was_draft), count(*) FILTER (WHERE NOT was_draft) FROM target`, args...).
+		Scan(&published, &republished)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not publish schedule")
+		return
+	}
+	result := map[string]any{"weekStart": weekStart, "published": published, "republished": republished}
+	s.audit(r, "publish", "schedule", "", nil, result)
+	writeJSON(w, http.StatusOK, result)
+}
+
+type substituteRequest struct {
+	EmployeeID string `json:"employeeId"`
+}
+
+// substituteVisit hands a planned visit to another employee. Hard conflicts
+// (overlap, approved absence) refuse the change; soft ones come back as
+// warnings. The replaced employee stays on the visit as original_employee_id.
+func (s *Server) substituteVisit(w http.ResponseWriter, r *http.Request) {
+	c := claimsFrom(r.Context())
+	id := chi.URLParam(r, "id")
+	var req substituteRequest
+	if !mustUUID(id) || decode(r, &req) != nil || !mustUUID(req.EmployeeID) {
+		fail(w, http.StatusBadRequest, "invalid visit or employee id")
+		return
+	}
+
+	var (
+		currentID, status, currentTeam string
+		start, end, day                time.Time
+	)
+	err := s.q(r).QueryRow(r.Context(), `
+		SELECT v.employee_id::text, v.status, e.team, v.planned_start, v.planned_end, v.planned_start::date
+		FROM visits v JOIN employees e ON e.id=v.employee_id
+		WHERE v.tenant_id=$1 AND v.id=$2`, c.TenantID, id).
+		Scan(&currentID, &status, &currentTeam, &start, &end, &day)
+	if err != nil {
+		fail(w, http.StatusNotFound, "visit not found")
+		return
+	}
+	if c.Role == "teamlead" && currentTeam != c.Team {
+		fail(w, http.StatusForbidden, "visit belongs to another team")
+		return
+	}
+	if status != "planned" {
+		fail(w, http.StatusConflict, "only planned visits can be reassigned")
+		return
+	}
+	if req.EmployeeID == currentID {
+		fail(w, http.StatusBadRequest, "visit is already assigned to this employee")
+		return
+	}
+
+	var active bool
+	var subTeam, subQuals, currentQuals string
+	err = s.q(r).QueryRow(r.Context(), `
+		SELECT e.active, e.team, e.qualifications::text, (SELECT qualifications::text FROM employees WHERE tenant_id=$1 AND id=$3)
+		FROM employees e WHERE e.tenant_id=$1 AND e.id=$2`, c.TenantID, req.EmployeeID, currentID).
+		Scan(&active, &subTeam, &subQuals, &currentQuals)
+	if err != nil {
+		fail(w, http.StatusNotFound, "employee not found")
+		return
+	}
+	if !active {
+		fail(w, http.StatusConflict, "Vertretung ist nicht aktiv")
+		return
+	}
+
+	// Absence details of another team stay hidden from team leads, as in the absence endpoints.
+	detailed := c.Role != "teamlead" || subTeam == c.Team
+	conflicts, warnings, err := s.substituteConflicts(r, req.EmployeeID, id, start, end, day, currentQuals, subQuals, detailed)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not check conflicts")
+		return
+	}
+	if len(conflicts) > 0 {
+		writeJSON(w, http.StatusConflict, map[string]any{"error": conflicts[0], "conflicts": conflicts, "warnings": warnings})
+		return
+	}
+
+	// The first replaced employee stays the original; handing the visit back clears it.
+	if _, err := s.q(r).Exec(r.Context(), `
+		UPDATE visits SET employee_id=$1,
+		       original_employee_id=NULLIF(COALESCE(original_employee_id, employee_id), $1::uuid),
+		       changed=(published_at IS NOT NULL)
+		WHERE tenant_id=$2 AND id=$3`, req.EmployeeID, c.TenantID, id); err != nil {
+		fail(w, http.StatusInternalServerError, "could not substitute visit")
+		return
+	}
+	s.audit(r, "substitute", "visit", id,
+		map[string]any{"employeeId": currentID},
+		map[string]any{"employeeId": req.EmployeeID, "warnings": warnings})
+	item, err := scanVisit(s.q(r).QueryRow(r.Context(), visitSelect+" WHERE v.tenant_id=$1 AND v.id=$2", c.TenantID, id))
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not load visit")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"visit": item, "warnings": warnings})
+}
+
+// substituteConflicts checks overlap and approved absence (hard) as well as
+// pending absence requests and missing qualifications (soft).
+func (s *Server) substituteConflicts(r *http.Request, employeeID, visitID string, start, end, day time.Time, currentQuals, subQuals string, detailed bool) (conflicts, warnings []string, err error) {
+	conflicts, warnings = []string{}, []string{}
+	c := claimsFrom(r.Context())
+
+	var overlaps int
+	if err = s.q(r).QueryRow(r.Context(), `
+		SELECT count(*) FROM visits
+		WHERE tenant_id=$1 AND employee_id=$2 AND id<>$3 AND status IN ('planned','in_progress','completed')
+		  AND planned_start < $5 AND planned_end > $4`, c.TenantID, employeeID, visitID, start, end).Scan(&overlaps); err != nil {
+		return nil, nil, err
+	}
+	if overlaps > 0 {
+		conflicts = append(conflicts, "Vertretung überschneidet sich mit einem anderen Einsatz")
+	}
+
+	rows, err := s.q(r).Query(r.Context(), `
+		SELECT type, status FROM absences
+		WHERE tenant_id=$1 AND employee_id=$2 AND status IN ('approved','requested')
+		  AND start_date <= $3::date AND end_date >= $3::date`, c.TenantID, employeeID, day)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer rows.Close()
+	labels := map[string]string{"vacation": "Urlaub", "sick": "Krankheit", "other": "Abwesenheit"}
+	for rows.Next() {
+		var typ, status string
+		if err = rows.Scan(&typ, &status); err != nil {
+			return nil, nil, err
+		}
+		switch {
+		case !detailed:
+			conflicts = append(conflicts, "Vertretung ist an diesem Tag nicht verfügbar")
+		case status == "approved":
+			conflicts = append(conflicts, fmt.Sprintf("Vertretung ist am %s abwesend (%s)", day.Format("02.01.2006"), labels[typ]))
+		default:
+			warnings = append(warnings, fmt.Sprintf("Für die Vertretung liegt am %s ein offener Antrag vor (%s)", day.Format("02.01.2006"), labels[typ]))
+		}
+	}
+	if missing := missingQualifications(currentQuals, subQuals, day); len(missing) > 0 {
+		warnings = append(warnings, "Vertretung fehlt Qualifikation: "+strings.Join(missing, ", "))
+	}
+	return conflicts, warnings, rows.Err()
+}
+
+// missingQualifications lists qualifications valid on day for the replaced
+// employee that the substitute does not hold on that day.
+func missingQualifications(current, substitute string, day time.Time) []string {
+	validOn := func(raw string) []string {
+		var quals []Qualification
+		_ = json.Unmarshal([]byte(raw), &quals)
+		date := day.Format("2006-01-02")
+		names := make([]string, 0, len(quals))
+		for _, q := range quals {
+			if q.ValidUntil == nil || *q.ValidUntil == "" || *q.ValidUntil >= date {
+				names = append(names, q.Name)
+			}
+		}
+		return names
+	}
+	have := validOn(substitute)
+	var missing []string
+	for _, name := range validOn(current) {
+		if !slices.Contains(have, name) {
+			missing = append(missing, name)
+		}
+	}
+	return missing
+}
+
+// visitCarry remembers what a regenerated visit must inherit from the visit it
+// replaces: publication and a substitution.
+type visitCarry struct {
+	Day                string
+	PublishedAt        *time.Time
+	EmployeeID         string
+	OriginalEmployeeID *string
+}
+
+func (s *Server) snapshotFutureVisits(r *http.Request, tenantID, assignmentID string) []visitCarry {
+	rows, err := s.q(r).Query(r.Context(), `
+		SELECT to_char(planned_start,'YYYY-MM-DD'), published_at, employee_id::text, original_employee_id::text
+		FROM visits
+		WHERE tenant_id=$1 AND assignment_id=$2 AND status='planned' AND planned_start > now()
+		  AND (published_at IS NOT NULL OR original_employee_id IS NOT NULL)`, tenantID, assignmentID)
+	if err != nil {
+		return nil
+	}
+	defer rows.Close()
+	var out []visitCarry
+	for rows.Next() {
+		var v visitCarry
+		if rows.Scan(&v.Day, &v.PublishedAt, &v.EmployeeID, &v.OriginalEmployeeID) == nil {
+			out = append(out, v)
+		}
+	}
+	return out
+}
+
+// restoreVisitState re-applies publication to regenerated visits of the same
+// day and flags them as changed. A substitution survives unless the series
+// itself moved to another employee.
+func (s *Server) restoreVisitState(r *http.Request, tenantID, assignmentID string, keepSubstitute bool, carry []visitCarry) {
+	for _, v := range carry {
+		_, _ = s.q(r).Exec(r.Context(), `
+			UPDATE visits SET published_at=$1, changed=($1::timestamptz IS NOT NULL),
+			       employee_id=CASE WHEN $2 THEN $3::uuid ELSE employee_id END,
+			       original_employee_id=CASE WHEN $2 THEN $4::uuid ELSE original_employee_id END
+			WHERE tenant_id=$5 AND assignment_id=$6 AND planned_start::date=$7::date`,
+			v.PublishedAt, keepSubstitute, v.EmployeeID, v.OriginalEmployeeID, tenantID, assignmentID, v.Day)
+	}
+}

@@ -304,7 +304,7 @@ func runTodayVisits(tc *ToolContext, _ map[string]any) (any, error) {
 	filter := ""
 	if tc.Claims.Role == "field" && tc.Claims.EmployeeID != "" {
 		args = append(args, tc.Claims.EmployeeID)
-		filter = " AND v.employee_id=$2"
+		filter = " AND v.employee_id=$2 AND v.published_at IS NOT NULL"
 	}
 	rows, err := tc.Q.Query(tc.Ctx, `
 		SELECT to_char(v.planned_start,'HH24:MI'), c.first_name || ' ' || c.last_name,

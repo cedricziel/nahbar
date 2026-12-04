@@ -320,7 +320,9 @@ func seedTenant(ctx context.Context, tx pgx.Tx, spec tenantSpec, index int, hash
 		}
 	}
 
-	// Visits for six past weeks and two future weeks.
+	// Visits for six past weeks and two future weeks. Everything up to the end
+	// of next week is published; the rest stays a draft for the publish demo.
+	draftFrom := today.AddDate(0, 0, 14-(todayWeekday-1))
 	clientByID := make(map[string]client, len(clients))
 	for _, cl := range clients {
 		clientByID[cl.ID] = cl
@@ -354,10 +356,11 @@ func seedTenant(ctx context.Context, tx pgx.Tx, spec tenantSpec, index int, hash
 			}
 			if _, err := tx.Exec(ctx, `
 				INSERT INTO visits (tenant_id, assignment_id, client_id, employee_id, service_type_id,
-					planned_start, planned_end, actual_start, actual_end, status, price_cents, notes, photo_urls)
-				VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'[]')`,
+					planned_start, planned_end, actual_start, actual_end, status, price_cents, notes, photo_urls,
+					published_at)
+				VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'[]',CASE WHEN $13 THEN now() END)`,
 				tenantID, a.ID, a.ClientID, a.EmployeeID, a.ServiceID, start, end,
-				actualStart, actualEnd, status, a.Price, notes); err != nil {
+				actualStart, actualEnd, status, a.Price, notes, d.Before(draftFrom)); err != nil {
 				return err
 			}
 		}
