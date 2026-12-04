@@ -247,3 +247,172 @@ func TestListTravelStatementsTool(t *testing.T) {
 	// The listed ID feeds approve_travel_statement.
 	e.mcpJSON(t, lead, "approve_travel_statement", map[string]any{"statementId": fx.statementA})
 }
+
+func TestListAbsencesTool(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTeamScopeTenant(t)
+	e.exec(t, `UPDATE absences SET status='approved' WHERE id=$1`, fx.absenceB)
+	office, lead, field := fx.Tokens["office"], fx.Tokens["teamlead"], fx.Tokens["field"]
+
+	for _, role := range []string{"office", "pdl"} {
+		if got := ids(t, e.mcpJSON(t, fx.Tokens[role], "list_absences", nil), "absences"); !sameSet(got, fx.absenceA, fx.absenceB) {
+			t.Fatalf("%s sees %v", role, got)
+		}
+	}
+	if got := ids(t, e.mcpJSON(t, lead, "list_absences", nil), "absences"); !sameSet(got, fx.absenceA) {
+		t.Fatalf("team lead sees %v, want only Team A's", got)
+	}
+	if got := ids(t, e.mcpJSON(t, field, "list_absences", nil), "absences"); !sameSet(got, fx.absenceA) {
+		t.Fatalf("field sees %v, want only the own", got)
+	}
+	if got := ids(t, e.mcpJSON(t, field, "list_absences", map[string]any{"employeeId": fx.teamBEmployee}), "absences"); !sameSet(got, fx.absenceA) {
+		t.Fatalf("field with a foreign employeeId sees %v", got)
+	}
+	e.wantToolError(t, lead, "list_absences", map[string]any{"employeeId": fx.teamBEmployee}, "nicht gefunden")
+
+	if got := ids(t, e.mcpJSON(t, office, "list_absences", map[string]any{"status": "requested"}), "absences"); !sameSet(got, fx.absenceA) {
+		t.Fatalf("status requested returned %v", got)
+	}
+	if got := ids(t, e.mcpJSON(t, office, "list_absences", map[string]any{"employeeName": "Bernd"}), "absences"); !sameSet(got, fx.absenceB) {
+		t.Fatalf("employeeName returned %v", got)
+	}
+	// Both fixture absences cover 2030-06-10 and nothing else.
+	for from, want := range map[string]int{"2030-06-10": 2, "2030-06-01": 2, "2030-06-11": 0} {
+		got := ids(t, e.mcpJSON(t, office, "list_absences", map[string]any{"from": from, "to": "2030-06-30"}), "absences")
+		if len(got) != want {
+			t.Fatalf("from %s returned %v, want %d", from, got, want)
+		}
+	}
+	if got := ids(t, e.mcpJSON(t, office, "list_absences", map[string]any{"to": "2030-06-09"}), "absences"); len(got) != 0 {
+		t.Fatalf("to before the absences returned %v", got)
+	}
+	first := e.mcpJSON(t, office, "list_absences", map[string]any{"status": "requested"})["absences"].([]any)[0].(map[string]any)
+	for _, key := range []string{"id", "employeeId", "employee", "type", "start", "end", "days", "status"} {
+		if first[key] == nil {
+			t.Fatalf("absence lacks %s: %v", key, first)
+		}
+	}
+	e.wantToolError(t, office, "list_absences", map[string]any{"status": "offen"}, "status")
+	e.wantToolError(t, office, "list_absences", map[string]any{"from": "2030-06-30", "to": "2030-06-01"}, "vor")
+	e.wantToolError(t, office, "list_absences", map[string]any{"from": "2030-01-01", "to": "2031-06-01"}, "366 Tage")
+	e.wantToolError(t, office, "list_absences", map[string]any{"from": "soon"}, "JJJJ-MM-TT")
+	e.wantToolError(t, fx.Tokens["client"], "list_absences", nil, "not available")
+}
+
+func TestAbsenceBalanceTool(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTeamScopeTenant(t)
+	e.exec(t, `UPDATE employees SET vacation_days=30, vacation_carryover=2 WHERE id=$1`, fx.EmployeeID)
+	e.exec(t, `UPDATE absences SET status='approved', days=4 WHERE id=$1`, fx.absenceA)
+	e.exec(t, `INSERT INTO absences (tenant_id, employee_id, type, start_date, end_date, days)
+		VALUES ($1,$2,'vacation','2030-07-01','2030-07-02',2)`, fx.ID, fx.EmployeeID)
+	office, lead, field := fx.Tokens["office"], fx.Tokens["teamlead"], fx.Tokens["field"]
+	year := map[string]any{"year": 2030}
+
+	check := func(who string, got map[string]any) {
+		t.Helper()
+		want := map[string]float64{"year": 2030, "entitlement": 30, "carryover": 2, "approved": 4, "pending": 2, "remaining": 28, "available": 26}
+		for key, value := range want {
+			if got[key] != value {
+				t.Fatalf("%s: %s = %v, want %v (%v)", who, key, got[key], value, got)
+			}
+		}
+		if got["employeeId"] != fx.EmployeeID || got["employee"] != teamAName {
+			t.Fatalf("%s: wrong employee: %v", who, got)
+		}
+	}
+	check("field own", e.mcpJSON(t, field, "absence_balance", year))
+	check("office by name", e.mcpJSON(t, office, "absence_balance", merge(year, map[string]any{"employeeName": "Erika"})))
+	check("pdl by id", e.mcpJSON(t, fx.Tokens["pdl"], "absence_balance", merge(year, map[string]any{"employeeId": fx.EmployeeID})))
+	check("team lead in the own team", e.mcpJSON(t, lead, "absence_balance", merge(year, map[string]any{"employeeId": fx.EmployeeID})))
+
+	// A field user always gets the own balance, whoever the arguments name.
+	check("field naming another", e.mcpJSON(t, field, "absence_balance", merge(year, map[string]any{"employeeId": fx.teamBEmployee})))
+	e.wantToolError(t, lead, "absence_balance", merge(year, map[string]any{"employeeId": fx.teamBEmployee}), "nicht gefunden")
+	e.wantToolError(t, lead, "absence_balance", merge(year, map[string]any{"employeeName": "Bernd"}), "nicht gefunden")
+
+	current := e.mcpJSON(t, field, "absence_balance", nil)
+	if current["entitlement"] != 30.0 || current["year"] == nil {
+		t.Fatalf("balance of the current year: %v", current)
+	}
+	// Without a name or ID and without an own employee record there is nobody to report on.
+	e.wantToolError(t, office, "absence_balance", nil, "erforderlich")
+	e.wantToolError(t, office, "absence_balance", map[string]any{"employeeId": fx.EmployeeID, "year": 1999}, "Jahr")
+	e.wantToolError(t, fx.Tokens["client"], "absence_balance", nil, "not available")
+}
+
+func TestClientToolsShowOnlyTheOwnPublishedData(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	client := fx.Tokens["client"]
+	other := e.addClient(t, fx)
+	invoice := func(clientID, number, status string) string {
+		return e.scalar(t, `INSERT INTO invoices (tenant_id, client_id, number, period_start, period_end, status, subtotal_cents, total_cents)
+			VALUES ($1,$2,$3,'2030-03-01','2030-03-31',$4,5000,5000) RETURNING id::text`, fx.ID, clientID, number, status)
+	}
+	issued, paid := invoice(fx.ClientID, "R-1", "issued"), invoice(fx.ClientID, "R-2", "paid")
+	invoice(fx.ClientID, "", "draft")
+	invoice(other, "R-3", "issued")
+
+	t.Run("list_my_invoices", func(t *testing.T) {
+		if got := ids(t, e.mcpJSON(t, client, "list_my_invoices", nil), "invoices"); !sameSet(got, issued, paid) {
+			t.Fatalf("client sees %v, want its issued and paid invoice and no draft or foreign one", got)
+		}
+		if got := ids(t, e.mcpJSON(t, client, "list_my_invoices", map[string]any{"status": "paid"}), "invoices"); !sameSet(got, paid) {
+			t.Fatalf("status paid returned %v", got)
+		}
+		if got := ids(t, e.mcpJSON(t, client, "list_my_invoices", map[string]any{"status": "draft"}), "invoices"); len(got) != 0 {
+			t.Fatalf("a client asked for drafts and got %v", got)
+		}
+		first := e.mcpJSON(t, client, "list_my_invoices", map[string]any{"status": "issued"})["invoices"].([]any)[0].(map[string]any)
+		for _, key := range []string{"id", "number", "periodStart", "periodEnd", "status", "totalCents"} {
+			if first[key] == nil {
+				t.Fatalf("invoice lacks %s: %v", key, first)
+			}
+		}
+		e.wantToolError(t, client, "list_my_invoices", map[string]any{"status": "offen"}, "status")
+	})
+
+	t.Run("list_my_visits", func(t *testing.T) {
+		mine := e.addVisitOn(t, fx, fx.ClientID, fx.EmployeeID, 1, true)
+		e.addVisitOn(t, fx, fx.ClientID, fx.EmployeeID, 2, false)
+		e.addVisitOn(t, fx, other, fx.EmployeeID, 1, true)
+		e.exec(t, `UPDATE visits SET notes='intern' WHERE id=$1`, mine)
+
+		result := e.mcpJSON(t, client, "list_my_visits", map[string]any{"from": e.day(t, 0), "to": e.day(t, 7)})
+		if got := ids(t, result, "visits"); !sameSet(got, mine) {
+			t.Fatalf("client sees %v, want only its published visit %s", got, mine)
+		}
+		visit := result["visits"].([]any)[0].(map[string]any)
+		if visit["employee"] != "Erika" || visit["notes"] != nil || visit["employeeId"] != nil {
+			t.Fatalf("client visit %v, want the carer's first name and nothing internal", visit)
+		}
+		// The default range looks ahead, so "my next visit" works without arguments.
+		if got := ids(t, e.mcpJSON(t, client, "list_my_visits", nil), "visits"); !sameSet(got, mine) {
+			t.Fatalf("default range returned %v", got)
+		}
+		// Other clients cannot be named.
+		foreign := e.mcpJSON(t, client, "list_my_visits", map[string]any{"clientId": other, "from": e.day(t, 0), "to": e.day(t, 7)})
+		if got := ids(t, foreign, "visits"); !sameSet(got, mine) {
+			t.Fatalf("a client naming another client sees %v", got)
+		}
+		e.wantToolError(t, client, "list_my_visits", map[string]any{"from": e.day(t, 0), "to": e.day(t, 40)}, "31 Tage")
+	})
+
+	t.Run("staff cannot use the client tools", func(t *testing.T) {
+		for _, role := range []string{"office", "pdl", "teamlead", "field"} {
+			for _, tool := range []string{"list_my_invoices", "list_my_visits"} {
+				e.wantToolError(t, fx.Tokens[role], tool, nil, "not available")
+			}
+		}
+	})
+
+	t.Run("a client user without a client record gets an error", func(t *testing.T) {
+		email := "orphan@" + fx.Slug + ".test"
+		e.exec(t, `INSERT INTO users (tenant_id, email, password_hash, name, role) VALUES ($1,$2,$3,'Orphan','client')`, fx.ID, email, e.hash)
+		login := e.expect(t, 200, "POST", "/api/v1/auth/login", "", map[string]string{"email": email, "password": testPassword})
+		orphan := login["token"].(string)
+		e.wantToolError(t, orphan, "list_my_visits", nil, "Kunde")
+		e.wantToolError(t, orphan, "list_my_invoices", nil, "Kunde")
+	})
+}

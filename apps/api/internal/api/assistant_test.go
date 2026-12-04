@@ -16,7 +16,7 @@ import (
 )
 
 // fieldToolNames is what a field user may use: read access to own data only.
-var fieldToolNames = []string{"list_today_visits", "list_travel_statements", "list_visits", "whoami"}
+var fieldToolNames = []string{"absence_balance", "list_absences", "list_today_visits", "list_travel_statements", "list_visits", "whoami"}
 
 func sortedToolNames(tools []Tool) []string {
 	names := make([]string, 0, len(tools))
@@ -31,10 +31,18 @@ func TestToolRoles(t *testing.T) {
 	if got := sortedToolNames(toolsForRole("field")); !slices.Equal(got, fieldToolNames) {
 		t.Fatalf("field tools: %v, want %v", got, fieldToolNames)
 	}
+	if got, want := sortedToolNames(toolsForRole("client")), []string{"list_my_invoices", "list_my_visits", "whoami"}; !slices.Equal(got, want) {
+		t.Fatalf("client tools: %v, want %v", got, want)
+	}
 	office := sortedToolNames(toolsForRole("office"))
-	for _, name := range []string{"list_visits", "list_travel_statements", "budget_warnings"} {
+	for _, name := range []string{"list_visits", "list_travel_statements", "list_absences", "absence_balance", "budget_warnings"} {
 		if !slices.Contains(office, name) {
 			t.Fatalf("office lacks %s: %v", name, office)
+		}
+	}
+	for _, name := range []string{"list_my_invoices", "list_my_visits"} {
+		if slices.Contains(office, name) {
+			t.Fatalf("office sees the client tool %s", name)
 		}
 	}
 	if _, err := findTool("budget_warnings", "client"); err == nil {
