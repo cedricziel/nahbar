@@ -125,7 +125,7 @@ func (s *Server) substituteVisit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	conflicts, warnings, err := s.substituteConflicts(r, req.EmployeeID, id, start, end, day, currentQuals, subQuals)
+	conflicts, warnings, err := s.visitMoveConflicts(r, substituteWho, req.EmployeeID, id, start, end, day, currentQuals, subQuals)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not check conflicts")
 		return
@@ -155,9 +155,18 @@ func (s *Server) substituteVisit(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"visit": item, "warnings": warnings})
 }
 
-// substituteConflicts checks overlap and approved absence (hard) as well as
-// pending absence requests, missing qualifications and weekly hours (soft).
-func (s *Server) substituteConflicts(r *http.Request, employeeID, visitID string, start, end, day time.Time, currentQuals, subQuals string) (conflicts, warnings []string, err error) {
+// mover names the employee a visit lands on in conflict messages.
+type mover struct{ who, forWho string }
+
+var (
+	substituteWho = mover{"Vertretung", "die Vertretung"}
+	employeeWho   = mover{"Mitarbeiter", "den Mitarbeiter"}
+)
+
+// visitMoveConflicts checks a visit landing on employeeID at start-end for
+// overlap and approved absence (hard) as well as pending absence requests,
+// missing qualifications and weekly hours (soft).
+func (s *Server) visitMoveConflicts(r *http.Request, m mover, employeeID, visitID string, start, end, day time.Time, currentQuals, subQuals string) (conflicts, warnings []string, err error) {
 	conflicts, warnings = []string{}, []string{}
 	c := claimsFrom(r.Context())
 
@@ -169,7 +178,7 @@ func (s *Server) substituteConflicts(r *http.Request, employeeID, visitID string
 		return nil, nil, err
 	}
 	if overlaps > 0 {
-		conflicts = append(conflicts, "Vertretung überschneidet sich mit einem anderen Einsatz")
+		conflicts = append(conflicts, m.who+" überschneidet sich mit einem anderen Einsatz")
 	}
 
 	rows, err := s.q(r).Query(r.Context(), `
@@ -188,20 +197,20 @@ func (s *Server) substituteConflicts(r *http.Request, employeeID, visitID string
 		}
 		switch {
 		case status == "approved":
-			conflicts = append(conflicts, fmt.Sprintf("Vertretung ist am %s abwesend (%s)", day.Format("02.01.2006"), labels[typ]))
+			conflicts = append(conflicts, fmt.Sprintf("%s ist am %s abwesend (%s)", m.who, day.Format("02.01.2006"), labels[typ]))
 		default:
-			warnings = append(warnings, fmt.Sprintf("Für die Vertretung liegt am %s ein offener Antrag vor (%s)", day.Format("02.01.2006"), labels[typ]))
+			warnings = append(warnings, fmt.Sprintf("Für %s liegt am %s ein offener Antrag vor (%s)", m.forWho, day.Format("02.01.2006"), labels[typ]))
 		}
 	}
 	if missing := missingQualifications(currentQuals, subQuals, day); len(missing) > 0 {
-		warnings = append(warnings, "Vertretung fehlt Qualifikation: "+strings.Join(missing, ", "))
+		warnings = append(warnings, m.who+" fehlt Qualifikation: "+strings.Join(missing, ", "))
 	}
 	if err = rows.Err(); err != nil {
 		return nil, nil, err
 	}
 
 	week := mondayOf(day)
-	w, err := s.weekHoursWarning(r, employeeID, week, end.Sub(start).Hours(), visitWeekHoursSQL)
+	w, err := s.weekHoursWarning(r, employeeID, week, end.Sub(start).Hours(), visitWeekHoursSQL, visitID)
 	if err != nil {
 		return nil, nil, err
 	}

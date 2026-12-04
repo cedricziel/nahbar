@@ -64,9 +64,11 @@ const seriesWeekHoursSQL = `(SELECT SUM(EXTRACT(EPOCH FROM (a.end_time-a.start_t
 	WHERE a.tenant_id=e.tenant_id AND a.employee_id=e.id AND a.active AND a.id IS DISTINCT FROM $4::uuid
 	  AND a.valid_from <= $3::date + 6 AND (a.valid_to IS NULL OR a.valid_to >= $3::date))`
 
-// visitWeekHoursSQL sums the live visits planned in the week.
+// visitWeekHoursSQL sums the live visits planned in the week ($4 is the visit
+// being moved, whose hours the caller adds itself).
 const visitWeekHoursSQL = `(SELECT SUM(EXTRACT(EPOCH FROM (v.planned_end-v.planned_start))/3600.0) FROM visits v
 	WHERE v.tenant_id=e.tenant_id AND v.employee_id=e.id AND v.status IN ('planned','in_progress','completed')
+	  AND v.id <> $4::uuid
 	  AND v.planned_start >= $3::date AND v.planned_start < $3::date + 7)`
 
 // clientConflicts blocks series for clients that are not active or whose care

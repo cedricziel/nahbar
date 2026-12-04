@@ -29,6 +29,13 @@ Das System SHALL eine Wochenansicht mit Mitarbeitern als Zeilen und Kalendertage
 - **WHEN** ein Benutzer einen Einsatz von 09:00 auf 10:00 Uhr verschiebt
 - **THEN** wird die Änderung gespeichert und die Auslastung neu berechnet
 
+#### Scenario: Einzelnen Termin verschieben
+
+- **WHEN** ein Planer über `PUT /api/v1/visits/{id}/reschedule` einen einzelnen Termin auf einen anderen Tag derselben Kalenderwoche, eine andere Zeit oder einen anderen Mitarbeiter legt
+- **THEN** ändert sich nur dieser Termin und die Serie bleibt unverändert; die Konfliktprüfung entspricht der Vertretung, harte Konflikte antworten mit `409 Conflict`, weiche Warnungen kommen mit dem Ergebnis zurück
+- **AND** ein bereits veröffentlichter Termin gilt danach als geändert, ein Wechsel des Mitarbeiters erhält den ursprünglichen Mitarbeiter
+- **AND** Teamleitungen verschieben nur Termine ihres Teams und nur auf Mitarbeiter ihres Teams
+
 #### Scenario: Woche wechseln
 
 - **WHEN** ein Benutzer zur nächsten Woche navigiert
