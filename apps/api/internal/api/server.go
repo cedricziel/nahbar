@@ -181,6 +181,12 @@ func (s *Server) Handler() http.Handler {
 			r.With(s.requireRoles("office", "pdl", "teamlead")).Put("/visits/{id}/reschedule", s.rescheduleVisit)
 			r.Post("/visits/{id}/checkin", s.idempotent(s.checkIn))
 			r.Post("/visits/{id}/checkout", s.idempotent(s.checkOut))
+			r.Group(func(r chi.Router) {
+				r.Use(s.requireRoles("office", "pdl", "teamlead", "field"))
+				r.Get("/visits/{id}/attachments", s.listAttachments)
+				r.Post("/visits/{id}/attachments", s.idempotent(s.uploadAttachment))
+				r.Get("/visits/{id}/attachments/{attachmentId}", s.downloadAttachment)
+			})
 
 			r.Get("/mileage-rates", s.listMileageRates)
 			r.With(s.requireRoles("office", "pdl")).Post("/mileage-rates", s.setMileageRate)
