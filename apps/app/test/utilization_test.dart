@@ -63,6 +63,32 @@ Future<({AppState state, List<RequestOptions> requests})> _connect() async {
             'locations': <String>[],
             'calculatedAt': '2027-02-20T10:00:00Z',
           },
+          '/utilization/e1' => {
+            'employeeId': 'e1',
+            'name': 'Anna Weiss',
+            'month': '2027-02',
+            'visits': [
+              {
+                'clientName': 'Karl Kunde',
+                'serviceName': 'Einzelbetreuung',
+                'plannedStart': '2027-02-02T08:00:00Z',
+                'status': 'completed',
+                'plannedHours': 2.0,
+                'actualHours': 2.0,
+              },
+            ],
+            'absences': [
+              {
+                'id': 'a1',
+                'employeeName': 'Anna Weiss',
+                'type': 'vacation',
+                'startDate': '2027-02-10',
+                'endDate': '2027-02-11',
+                'days': 2,
+                'status': 'approved',
+              },
+            ],
+          },
           _ => {'items': []},
         };
         handler.resolve(Response(requestOptions: request, data: data));
@@ -134,6 +160,20 @@ void main() {
 
         expect(env.requests.last.queryParameters['month'], '2027-01');
         expect(find.textContaining('Januar 2027'), findsWidgets);
+      });
+
+      testWidgets('drills down into visits and absences', (tester) async {
+        final env = (await tester.runAsync(_connect))!;
+        await _pump(tester, env.state, width);
+
+        await tester.tap(find.text('Anna Weiss').first);
+        await tester.pumpAndSettle();
+
+        expect(env.requests.last.path, '/utilization/e1');
+        expect(find.text('Karl Kunde'), findsOneWidget);
+        expect(find.textContaining('Einzelbetreuung'), findsOneWidget);
+        expect(find.textContaining('Urlaub'), findsOneWidget);
+        expect(tester.takeException(), isNull);
       });
     });
   }

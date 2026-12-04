@@ -89,6 +89,12 @@ class _UtilizationPageState extends State<UtilizationPage> {
     _load();
   }
 
+  void _openDetail(UtilizationRow row) => showDialog<void>(
+    context: context,
+    builder: (_) =>
+        _DrilldownDialog(row: row, month: _query.month, state: _state),
+  );
+
   @override
   Widget build(BuildContext context) {
     final report = _report;
@@ -219,8 +225,11 @@ class _UtilizationPageState extends State<UtilizationPage> {
             title: 'Mitarbeiter im Detail',
             table: true,
             tableMinWidth: 900,
-            mobileChild: _MobileUtilizationList(employees: rows),
-            subtitle: 'Über- und Unterstunden im Monat',
+            mobileChild: _MobileUtilizationList(
+              employees: rows,
+              onOpen: _openDetail,
+            ),
+            subtitle: 'Über- und Unterstunden im Monat – Zeile antippen für Einsätze und Abwesenheiten',
             child: Column(
               children: [
                 Container(
@@ -244,7 +253,8 @@ class _UtilizationPageState extends State<UtilizationPage> {
                     ],
                   ),
                 ),
-                for (final e in rows) _UtilizationRow(employee: e),
+                for (final e in rows)
+                  _UtilizationRow(employee: e, onTap: () => _openDetail(e)),
                 if (rows.isEmpty && !_loading)
                   const Padding(
                     padding: EdgeInsets.all(20),
@@ -268,12 +278,14 @@ class _UtilizationPageState extends State<UtilizationPage> {
                   color: NahbarColors.amber,
                   message:
                       'Kapazität für zusätzliche Einsätze oder Vertretungen.',
+                  onOpen: _openDetail,
                 ),
                 _SignalCard(
                   title: 'Überauslastung',
                   employees: over,
                   color: NahbarColors.rose,
                   message: 'Überstunden prüfen und Einsätze umverteilen.',
+                  onOpen: _openDetail,
                 ),
               ];
               if (constraints.maxWidth < 720) {
@@ -293,6 +305,129 @@ class _UtilizationPageState extends State<UtilizationPage> {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _DrilldownDialog extends StatelessWidget {
+  const _DrilldownDialog({
+    required this.row,
+    required this.month,
+    required this.state,
+  });
+  final UtilizationRow row;
+  final DateTime month;
+  final AppState state;
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      insetPadding: const EdgeInsets.all(16),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 560, maxHeight: 640),
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: FutureBuilder<UtilizationDetail>(
+            future: state.utilizationDetail(row.employeeId, month),
+            builder: (context, snapshot) {
+              final detail = snapshot.data;
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(child: Text(row.name, style: AppText.h3)),
+                      StatusChip(row.statusLabel, _statusColor(row)),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${monthDe(month)} · Soll ${hours(row.targetHours)} · Plan ${hours(row.plannedHours)} · Ist ${hours(row.actualHours)} (${percent(row.utilization)})',
+                    style: AppText.small,
+                  ),
+                  const SizedBox(height: 12),
+                  if (snapshot.hasError)
+                    const Text(
+                      'Die Einsätze konnten nicht geladen werden.',
+                      style: AppText.small,
+                    )
+                  else if (detail == null)
+                    const Center(child: CircularProgressIndicator())
+                  else
+                    Flexible(child: _DetailLists(detail: detail)),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: const Text('Schließen'),
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DetailLists extends StatelessWidget {
+  const _DetailLists({required this.detail});
+  final UtilizationDetail detail;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      shrinkWrap: true,
+      children: [
+        Text('Einsätze (${detail.visits.length})', style: AppText.label),
+        if (detail.visits.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 8),
+            child: Text(
+              'Keine Einsätze in diesem Monat.',
+              style: AppText.small,
+            ),
+          ),
+        for (final v in detail.visits)
+          ListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            title: Text(v.clientName),
+            subtitle: Text(
+              '${dateShort(v.start.toLocal())} ${timeDe(v.start.toLocal())} · ${v.serviceName}',
+            ),
+            trailing: Text(
+              v.status == 'completed'
+                  ? hours(v.actualHours)
+                  : '${hours(v.plannedHours)} geplant',
+              style: AppText.small,
+            ),
+          ),
+        const SizedBox(height: 12),
+        Text('Abwesenheiten (${detail.absences.length})', style: AppText.label),
+        if (detail.absences.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 8),
+            child: Text(
+              'Keine Abwesenheiten in diesem Monat.',
+              style: AppText.small,
+            ),
+          ),
+        for (final a in detail.absences)
+          ListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            title: Text(a.typeLabel),
+            subtitle: Text('${dateDe(a.start)} – ${dateDe(a.end)}'),
+            trailing: Text(
+              a.status == 'approved' ? 'genehmigt' : 'beantragt',
+              style: AppText.small,
+            ),
+          ),
+      ],
     );
   }
 }
@@ -402,107 +537,114 @@ class _UtilizationChart extends StatelessWidget {
 }
 
 class _UtilizationRow extends StatelessWidget {
-  const _UtilizationRow({required this.employee});
+  const _UtilizationRow({required this.employee, required this.onTap});
   final UtilizationRow employee;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final color = _statusColor(employee);
     final status = employee.statusLabel;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: NahbarColors.border)),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            flex: 3,
-            child: Row(
-              children: [
-                Avatar(
-                  initials: initials(employee.firstName, employee.lastName),
-                  size: 30,
-                ),
-                const SizedBox(width: 8),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      employee.name,
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    Text(
-                      employee.team,
-                      style: const TextStyle(
-                        fontSize: 10.5,
-                        color: NahbarColors.muted,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          Cell(
-            Text(
-              hours(employee.targetHours),
-              style: const TextStyle(fontSize: 12),
-            ),
-          ),
-          Cell(
-            Text(
-              hours(employee.plannedHours),
-              style: const TextStyle(fontSize: 12),
-            ),
-          ),
-          Cell(
-            Text(
-              hours(employee.actualHours),
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-            ),
-          ),
-          Expanded(
-            flex: 2,
-            child: Row(
-              children: [
-                SizedBox(
-                  width: 90,
-                  child: SoftProgress(
-                    value: employee.utilization,
-                    color: color,
-                    height: 6,
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+        decoration: const BoxDecoration(
+          border: Border(bottom: BorderSide(color: NahbarColors.border)),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              flex: 3,
+              child: Row(
+                children: [
+                  Avatar(
+                    initials: initials(employee.firstName, employee.lastName),
+                    size: 30,
                   ),
-                ),
-                const SizedBox(width: 7),
-                Text(
-                  percent(employee.utilization),
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
-                    color: color,
+                  const SizedBox(width: 8),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        employee.name,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        employee.team,
+                        style: const TextStyle(
+                          fontSize: 10.5,
+                          color: NahbarColors.muted,
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-              ],
-            ),
-          ),
-          Cell(
-            Text(
-              '${employee.variance >= 0 ? '+' : ''}${hours(employee.variance)}',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: employee.variance >= 0
-                    ? NahbarColors.rose
-                    : NahbarColors.amber,
+                ],
               ),
             ),
-          ),
-          Cell(StatusChip(status, color)),
-        ],
+            Cell(
+              Text(
+                hours(employee.targetHours),
+                style: const TextStyle(fontSize: 12),
+              ),
+            ),
+            Cell(
+              Text(
+                hours(employee.plannedHours),
+                style: const TextStyle(fontSize: 12),
+              ),
+            ),
+            Cell(
+              Text(
+                hours(employee.actualHours),
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            Expanded(
+              flex: 2,
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 90,
+                    child: SoftProgress(
+                      value: employee.utilization,
+                      color: color,
+                      height: 6,
+                    ),
+                  ),
+                  const SizedBox(width: 7),
+                  Text(
+                    percent(employee.utilization),
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: color,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Cell(
+              Text(
+                '${employee.variance >= 0 ? '+' : ''}${hours(employee.variance)}',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: employee.variance >= 0
+                      ? NahbarColors.rose
+                      : NahbarColors.amber,
+                ),
+              ),
+            ),
+            Cell(StatusChip(status, color)),
+          ],
+        ),
       ),
     );
   }
@@ -514,11 +656,13 @@ class _SignalCard extends StatelessWidget {
     required this.employees,
     required this.color,
     required this.message,
+    required this.onOpen,
   });
   final String title;
   final List<UtilizationRow> employees;
   final Color color;
   final String message;
+  final ValueChanged<UtilizationRow> onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -532,30 +676,33 @@ class _SignalCard extends StatelessWidget {
           Text(message, style: AppText.small),
           const SizedBox(height: 10),
           for (final e in employees)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 5),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      e.name,
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
+            InkWell(
+              onTap: () => onOpen(e),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 5),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        e.name,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
-                  ),
-                  Text(
-                    percent(e.utilization),
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: color,
+                    Text(
+                      percent(e.utilization),
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: color,
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Icon(Icons.arrow_forward, size: 14, color: color),
-                ],
+                    const SizedBox(width: 8),
+                    Icon(Icons.arrow_forward, size: 14, color: color),
+                  ],
+                ),
               ),
             ),
           if (employees.isEmpty)
@@ -567,7 +714,8 @@ class _SignalCard extends StatelessWidget {
 }
 
 class _MobileUtilizationList extends StatelessWidget {
-  const _MobileUtilizationList({required this.employees});
+  const _MobileUtilizationList({required this.employees, required this.onOpen});
+  final ValueChanged<UtilizationRow> onOpen;
   final List<UtilizationRow> employees;
 
   @override
@@ -576,6 +724,7 @@ class _MobileUtilizationList extends StatelessWidget {
       children: [
         for (final e in employees)
           MobileCard(
+            onTap: () => onOpen(e),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
