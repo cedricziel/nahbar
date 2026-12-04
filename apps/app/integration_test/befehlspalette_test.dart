@@ -48,4 +48,44 @@ void main() {
     );
     expect(location(), startsWith('/clients/'));
   });
+
+  Finder inPalette(String text) =>
+      find.descendant(of: find.byType(PalettePanel), matching: find.text(text));
+
+  Future<void> openPaletteWith(WidgetTester tester, String query) async {
+    await tester.sendKeyEvent(LogicalKeyboardKey.slash);
+    await pumpUntilFound(tester, find.byType(PalettePanel));
+    await tester.enterText(find.byType(TextField).last, query);
+    await tester.pump(const Duration(milliseconds: 300));
+  }
+
+  // Story: befehlspalette: Aktion ausführen
+  testWidgets('Aktion ausführen', (tester) async {
+    await signIn(tester, 'demo@matthias.de');
+    await pumpUntil(tester, () => appState.clients.isNotEmpty, 'clients');
+
+    await openPaletteWith(tester, 'neuer kunde');
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await pumpUntilFound(tester, find.text('Neuen Kunden anlegen'));
+  });
+
+  // Story: befehlspalette: Teamleitung
+  testWidgets('Teamleitung', (tester) async {
+    await signIn(tester, 'team@matthias.de');
+    await pumpUntil(tester, () => appState.clients.isNotEmpty, 'clients');
+
+    await openPaletteWith(tester, 'rechnung');
+    expect(inPalette('Neue Rechnung'), findsNothing);
+    expect(inPalette('Rechnungen'), findsNothing);
+  });
+
+  // Story: befehlspalette: Nur Befehle
+  testWidgets('Nur Befehle', (tester) async {
+    await signIn(tester, 'demo@matthias.de');
+    await pumpUntil(tester, () => appState.clients.isNotEmpty, 'clients');
+
+    await openPaletteWith(tester, '> kunde');
+    expect(inPalette('Neuer Kunde'), findsOneWidget);
+    expect(inPalette(appState.clients.first.name), findsNothing);
+  });
 }

@@ -5,6 +5,7 @@ import '../theme.dart';
 import 'folding.dart';
 import 'palette_index.dart';
 import 'palette_item.dart';
+import 'palette_scope.dart';
 
 var _isOpen = false;
 
@@ -115,6 +116,21 @@ class _PalettePanelState extends State<PalettePanel> {
     Navigator.of(context).pop(hits[position].item);
   }
 
+  String get _emptyText {
+    final (scope, rest) = PaletteScope.parse(_controller.text);
+    return rest.isEmpty && scope.prefix != null
+        ? scope.emptyHint
+        : 'Keine Treffer für „${_controller.text.trim()}“';
+  }
+
+  void _usePrefix(String prefix) {
+    _controller.value = TextEditingValue(
+      text: prefix,
+      selection: TextSelection.collapsed(offset: prefix.length),
+    );
+    _search(prefix);
+  }
+
   void _close() {
     if (_closed) return;
     _closed = true;
@@ -178,10 +194,7 @@ class _PalettePanelState extends State<PalettePanel> {
                         padding: const EdgeInsets.all(24),
                         child: Semantics(
                           liveRegion: true,
-                          child: Text(
-                            'Keine Treffer für „${_controller.text.trim()}“',
-                            style: AppText.small,
-                          ),
+                          child: Text(_emptyText, style: AppText.small),
                         ),
                       )
                     else
@@ -212,7 +225,7 @@ class _PalettePanelState extends State<PalettePanel> {
                         ),
                       ),
                     const Divider(height: 1),
-                    const _Footer(),
+                    _Footer(onPrefix: _usePrefix),
                   ],
                 ),
               ),
@@ -271,19 +284,33 @@ class _PalettePanelState extends State<PalettePanel> {
 }
 
 class _Footer extends StatelessWidget {
-  const _Footer();
+  const _Footer({required this.onPrefix});
+
+  final void Function(String prefix) onPrefix;
 
   @override
   Widget build(BuildContext context) {
-    return const Padding(
-      padding: EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
       child: Wrap(
         spacing: 16,
         runSpacing: 4,
         children: [
-          _KeyHint('↑↓', 'Navigieren'),
-          _KeyHint('↵', 'Öffnen'),
-          _KeyHint('Esc', 'Schließen'),
+          const _KeyHint('↑↓', 'Navigieren'),
+          const _KeyHint('↵', 'Öffnen'),
+          const _KeyHint('Esc', 'Schließen'),
+          for (final scope in PaletteScope.values)
+            if (scope.prefix case final prefix?)
+              InkWell(
+                onTap: () => onPrefix(prefix),
+                borderRadius: BorderRadius.circular(5),
+                child: Semantics(
+                  button: true,
+                  label: '${scope.label} suchen, Präfix $prefix',
+                  excludeSemantics: true,
+                  child: _KeyHint(prefix, scope.label),
+                ),
+              ),
         ],
       ),
     );

@@ -1,10 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../access.dart';
 import '../app_state.dart';
 import '../models.dart';
+import '../screens/client_dialog.dart';
+import '../screens/invoice_create.dart';
+import '../screens/password.dart';
 import '../screens/shell.dart';
+import '../screens/vacation.dart';
+import '../sign_out.dart';
 import 'palette_item.dart';
+import 'palette_scope.dart';
 import 'search_index.dart';
 
 const _hitsPerSection = 5;
@@ -36,6 +43,75 @@ class PaletteIndex {
       pages.add(item);
       entries.add(entry(item));
     }
+    void action(
+      String title,
+      IconData icon,
+      void Function(BuildContext) run, {
+      String detail = '',
+      List<String> keywords = const [],
+    }) {
+      final item = PaletteItem(
+        section: PaletteSection.actions,
+        title: title,
+        detail: detail,
+        icon: icon,
+        run: run,
+      );
+      actions.add(item);
+      entries.add(entry(item, keywords));
+    }
+
+    if (may('/clients') && state.can('klienten.bearbeiten')) {
+      action(
+        'Neuer Kunde',
+        Icons.person_add_alt_1_outlined,
+        (context) => showClientDialog(context),
+        detail: 'Stammdaten anlegen',
+        keywords: ['anlegen', 'erstellen', 'hinzufügen'],
+      );
+    }
+    if (may('/invoices') && state.can('rechnungen.erstellen')) {
+      action(
+        'Neue Rechnung',
+        Icons.post_add_outlined,
+        (context) => showInvoiceCreateDialog(context),
+        detail: 'Rechnung für einen Monat erstellen',
+        keywords: ['anlegen', 'erstellen', 'Abrechnung'],
+      );
+    }
+    if (may('/schedule')) {
+      action(
+        'Einsatz planen',
+        Icons.event_available_outlined,
+        (context) => context.go('/schedule'),
+        detail: 'Dienstplan öffnen',
+        keywords: ['Termin', 'Einsatz anlegen'],
+      );
+    }
+    if (may('/vacation')) {
+      action(
+        'Urlaub eintragen',
+        Icons.beach_access_outlined,
+        (context) => showAbsenceDialog(context),
+        detail: 'Abwesenheit erfassen',
+        keywords: ['Abwesenheit', 'krank', 'Krankmeldung'],
+      );
+    }
+    action(
+      'Passwort ändern',
+      Icons.lock_reset_outlined,
+      (context) => showChangePassword(context),
+      detail: 'Eigenes Passwort ersetzen',
+      keywords: ['Kennwort', 'Zugang'],
+    );
+    action(
+      'Abmelden',
+      Icons.logout,
+      (context) => signOutAndLeave(context),
+      detail: 'Von diesem Gerät abmelden',
+      keywords: ['Logout', 'ausloggen'],
+    );
+
     if (may('/clients')) {
       for (final c in state.clients) {
         entries.add(
@@ -105,25 +181,32 @@ class PaletteIndex {
   }
 
   final pages = <PaletteItem>[];
+  final actions = <PaletteItem>[];
   late final SearchIndex<PaletteItem> _search;
 
-  /// The groups to show for [text], best group first. A blank query lists the
-  /// pages.
+  /// The groups to show for [text], best group first. A blank query lists
+  /// the pages; a leading `>`, `@` or `#` narrows the search.
   List<PaletteGroup> query(String text) {
-    if (text.trim().isEmpty) {
-      return [
-        PaletteGroup(PaletteSection.pages, [
-          for (final page in pages) PaletteHit(page),
-        ]),
-      ];
+    final (scope, rest) = PaletteScope.parse(text);
+    if (rest.isEmpty) {
+      return switch (scope) {
+        PaletteScope.all => [_group(PaletteSection.pages, pages)],
+        PaletteScope.commands => [
+          _group(PaletteSection.actions, actions),
+          _group(PaletteSection.pages, pages),
+        ],
+        _ => const [],
+      };
     }
     final bySection = <PaletteSection, List<PaletteHit>>{};
-    for (final result in _search.search(text)) {
-      final hits = bySection.putIfAbsent(result.entry.value.section, () => []);
+    for (final result in _search.search(rest)) {
+      final item = result.entry.value;
+      if (scope.sections?.contains(item.section) == false) continue;
+      final hits = bySection.putIfAbsent(item.section, () => []);
       if (hits.length < _hitsPerSection) {
         hits.add(
           PaletteHit(
-            result.entry.value,
+            item,
             titleSpans: result.titleSpans,
             detailSpans: result.detailSpans,
           ),
@@ -132,6 +215,9 @@ class PaletteIndex {
     }
     return [for (final e in bySection.entries) PaletteGroup(e.key, e.value)];
   }
+
+  PaletteGroup _group(PaletteSection section, List<PaletteItem> items) =>
+      PaletteGroup(section, [for (final item in items) PaletteHit(item)]);
 }
 
 /// Builds the [PaletteIndex] once and again only after the data changed, not

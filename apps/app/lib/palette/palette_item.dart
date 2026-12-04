@@ -6,6 +6,7 @@ import 'folding.dart';
 /// The groups of the palette, in the order they tie-break.
 enum PaletteSection {
   pages('Seiten'),
+  actions('Aktionen'),
   clients('Kunden'),
   employees('Mitarbeitende'),
   invoices('Rechnungen'),

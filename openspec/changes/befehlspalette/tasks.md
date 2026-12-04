@@ -12,7 +12,7 @@
 
 ## 3. Befehle
 
-- [ ] 3.1 Seiten und Aktionen je Rolle, Präfixe „>“, „@“, „#“; `flutter test test/palette_commands_test.dart` besteht
+- [x] 3.1 Seiten und Aktionen je Rolle, Präfixe „>“, „@“, „#“; `flutter test test/palette_commands_test.dart` besteht
 
 ## 4. Kontextaktionen und Zuletzt geöffnet
 
