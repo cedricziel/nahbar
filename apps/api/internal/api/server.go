@@ -56,6 +56,8 @@ type Server struct {
 	// telemetryLimiter caps relayed app exports per client address.
 	telemetryLimiter *ratelimit.Limiter
 	telemetryRelay   http.Handler
+	// registerLimiter caps OAuth client registrations per client address.
+	registerLimiter *ratelimit.Limiter
 }
 
 func New(cfg config.Config, pool *pgxpool.Pool) *Server {
@@ -64,6 +66,7 @@ func New(cfg config.Config, pool *pgxpool.Pool) *Server {
 		loginFailures:    ratelimit.NewFailureLimiter(cfg.LoginMaxFailures, time.Duration(cfg.LoginWindowMinutes)*time.Minute, nil),
 		telemetryLimiter: ratelimit.New(cfg.TelemetryRateLimitPerMinute, nil),
 		telemetryRelay:   telemetry.NewRelayFromEnv(),
+		registerLimiter:  ratelimit.New(cfg.OAuthRegisterRateLimitPerMinute, nil),
 	}
 	if cfg.AssistantLLMBaseURL != "" && cfg.AssistantLLMModel != "" {
 		s.llm = llm.New(cfg.AssistantLLMBaseURL, cfg.AssistantLLMAPIKey, cfg.AssistantLLMModel)
@@ -142,6 +145,7 @@ func (s *Server) Handler() http.Handler {
 	})
 	r.Get("/readyz", s.readyz)
 	r.With(s.authenticateAny, s.tenantTx).Post("/mcp", s.mcp)
+	r.Post("/oauth/register", s.registerClient)
 	r.Get("/.well-known/oauth-protected-resource", s.protectedResourceMetadata)
 	r.Get("/.well-known/oauth-protected-resource/mcp", s.protectedResourceMetadata)
 	// ChatGPT is reported to probe the path-suffixed and OIDC-style names too.
