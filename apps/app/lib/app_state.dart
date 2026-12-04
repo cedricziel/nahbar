@@ -49,10 +49,33 @@ class AppState extends ChangeNotifier {
   final _pending = <String>{};
   bool saving(String id) => _pending.contains(id);
 
-  bool get canManageOffice =>
-      !connected || const {'office', 'pdl'}.contains(currentUser?.role);
+  /// The API role of the session, or the role a demo plays.
+  String get accessRole => currentUser?.role ?? _demoAccess;
+  String _demoAccess = 'office';
 
-  bool get canPlan => canManageOffice || currentUser?.role == 'teamlead';
+  /// The client a client login (or the client demo) looks after: its own
+  /// record. The API sends a client only its own data; the demo picks one.
+  Client? get ownClient {
+    if (accessRole != 'client') return null;
+    final own = connected ? clients : clients.where((c) => c.id == 'c1');
+    return own.firstOrNull;
+  }
+
+  List<Visit> get ownVisits {
+    final name = ownClient?.name;
+    return visits.where((v) => v.clientName == name).toList();
+  }
+
+  List<Invoice> get ownInvoices {
+    final name = ownClient?.name;
+    return invoices
+        .where((i) => i.clientName == name && i.status != 'draft')
+        .toList();
+  }
+
+  bool get canManageOffice => const {'office', 'pdl'}.contains(accessRole);
+
+  bool get canPlan => canManageOffice || accessRole == 'teamlead';
 
   Future<bool> connect(String email, String password) async {
     if (loading) return false;
@@ -103,7 +126,15 @@ class AppState extends ChangeNotifier {
         load(payers, field || client ? null : _api.payers),
         load(absences, client ? null : _api.absences),
         load(invoices, invoiceAccess ? _api.invoices : null),
-        load(visits, client ? null : _api.visits),
+        load(
+          visits,
+          client
+              ? () => _api.visitsBetween(
+                  monday.subtract(const Duration(days: 182)),
+                  monday.add(const Duration(days: 91)),
+                )
+              : _api.visits,
+        ),
         load(trips, client ? null : _api.trips),
         load(statements, client ? null : _api.statements),
         load(assignments, field || client ? null : () => _api.schedule(monday)),
@@ -153,7 +184,11 @@ class AppState extends ChangeNotifier {
 
   /// Ends any session, removing its loaded data and the files it wrote to the
   /// device, and shows the synthetic demo data.
-  void openDemo({String name = _demoName, String demoRole = _demoRole}) {
+  void openDemo({
+    String name = _demoName,
+    String demoRole = _demoRole,
+    String access = 'office',
+  }) {
     if (loading) return;
     if (connected) {
       _replaceAll(clients, demoClients());
@@ -188,6 +223,7 @@ class AppState extends ChangeNotifier {
     tenant = _demoTenant;
     userName = name;
     role = demoRole;
+    _demoAccess = access;
     notifyListeners();
   }
 

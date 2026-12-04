@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'app_state.dart';
 import 'screens/assistant.dart';
 import 'screens/budgets.dart';
+import 'screens/client_home.dart';
 import 'screens/clients.dart';
 import 'screens/dashboard.dart';
 import 'screens/dunning.dart';
@@ -50,8 +51,16 @@ String initialRoute() {
     return '/login';
   }
   if (demo == 'field') {
-    appState.openDemo(name: 'Sabine Vogt', demoRole: 'Betreuungskraft');
+    appState.openDemo(
+      name: 'Sabine Vogt',
+      demoRole: 'Betreuungskraft',
+      access: 'field',
+    );
     return '/field';
+  }
+  if (demo == 'kunde') {
+    appState.openDemo(name: 'Anna Berger', demoRole: 'Kunde', access: 'client');
+    return '/betreuung';
   }
   if (demo == 'client') return '/clients/c1';
   if (demo == 'invoice') return '/invoices/inv0';
@@ -71,6 +80,7 @@ final appRouter = GoRouter(
           SetPasswordPage(token: state.uri.queryParameters['token'] ?? ''),
     ),
     GoRoute(path: '/field', builder: (_, _) => const FieldShell()),
+    GoRoute(path: '/betreuung', builder: (_, _) => const ClientHomePage()),
     GoRoute(
       path: '/visits/:id',
       builder: (_, state) =>
