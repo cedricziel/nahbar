@@ -342,11 +342,15 @@ func (s *Server) tenantTx(next http.Handler) http.Handler {
 		defer func() { _ = tx.Rollback(context.Background()) }()
 		// A JWT must have been issued for the user's current token version;
 		// blocking a login or changing its role or password bumps it. API-key
-		// claims were checked by lookup_api_key and carry no issuer.
+		// claims were checked by lookup_api_key and carry no issuer. The other
+		// settings tell the change history who acted and through which channel.
 		var version *int
 		if err := tx.QueryRow(r.Context(), `
-			SELECT set_config('app.tenant_id', $1, true), session_token_version($2::uuid, $1::uuid)`,
-			claims.TenantID, claims.UserID).Scan(nil, &version); err != nil ||
+			SELECT set_config('app.tenant_id', $1, true), set_config('app.user_id', $2, true),
+			       set_config('app.api_key_id', $3, true), set_config('app.channel', $4, true),
+			       set_config('app.request_id', $5, true), session_token_version($2::uuid, $1::uuid)`,
+			claims.TenantID, claims.UserID, claims.APIKeyID, requestChannel(r, claims), middleware.GetReqID(r.Context())).
+			Scan(nil, nil, nil, nil, nil, &version); err != nil ||
 			(claims.Issuer == auth.Issuer && (version == nil || *version != claims.TokenVersion)) {
 			fail(w, http.StatusUnauthorized, "invalid or expired token")
 			return
@@ -357,6 +361,20 @@ func (s *Server) tenantTx(next http.Handler) http.Handler {
 			slog.Error("commit failed", "error", err)
 		}
 	})
+}
+
+// requestChannel names how a request reached the API for the change history:
+// an API key, the MCP endpoint, a confirmed assistant action or the app.
+func requestChannel(r *http.Request, claims *auth.Claims) string {
+	switch {
+	case claims.APIKeyID != "":
+		return "api"
+	case r.URL.Path == "/mcp":
+		return "mcp"
+	case r.URL.Path == "/api/v1/assistant/confirm":
+		return "assistant"
+	}
+	return "app"
 }
 
 func (s *Server) requireRoles(roles ...string) func(http.Handler) http.Handler {
