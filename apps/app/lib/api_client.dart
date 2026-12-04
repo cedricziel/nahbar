@@ -389,6 +389,36 @@ class ApiClient {
   Future<Absence> cancelAbsence(String id) async =>
       absenceFromJson(await _request('/absences/$id/cancel', data: {}));
 
+  Future<BillablePreview> billablePreview({
+    required String clientId,
+    required DateTime start,
+    required DateTime end,
+  }) async => billablePreviewFromJson(
+    await _request(
+      '/invoices/billable',
+      query: {
+        'clientId': clientId,
+        'periodStart': apiDate(start),
+        'periodEnd': apiDate(end),
+      },
+    ),
+  );
+
+  Future<Invoice> generateInvoice({
+    required String clientId,
+    required DateTime start,
+    required DateTime end,
+  }) async => invoiceFromJson(
+    await _request(
+      '/invoices/generate',
+      data: {
+        'clientId': clientId,
+        'periodStart': apiDate(start),
+        'periodEnd': apiDate(end),
+      },
+    ),
+  );
+
   Future<Invoice> issueInvoice(String id) async =>
       invoiceFromJson(await _request('/invoices/$id/issue', data: {}));
 
