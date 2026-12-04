@@ -173,8 +173,10 @@ func (s *Server) createWebhook(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, webhookWithSecret{hook, secret})
 }
 
-// updateWebhook changes the given fields. Resuming a paused subscription
-// clears its failure counter, so it does not pause again at the next failure.
+// updateWebhook changes the given fields and leaves the others to the
+// database: the worker can pause the subscription meanwhile, and writing back
+// a value read earlier would resume it. Resuming clears the failure counter, so
+// the subscription does not pause again at the next failure.
 func (s *Server) updateWebhook(w http.ResponseWriter, r *http.Request) {
 	before, ok := s.routeWebhook(w, r)
 	if !ok {
@@ -189,31 +191,31 @@ func (s *Server) updateWebhook(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "invalid body")
 		return
 	}
-	after := before
 	f := fieldErrors{}
+	var target *string
 	if req.URL != nil {
-		after.URL = strings.TrimSpace(*req.URL)
-		if webhooks.ValidateURL(after.URL, s.cfg.WebhookAllowPrivateTargets) != nil {
+		trimmed := strings.TrimSpace(*req.URL)
+		target = &trimmed
+		if webhooks.ValidateURL(trimmed, s.cfg.WebhookAllowPrivateTargets) != nil {
 			f.add("url", "invalid")
 		}
 	}
+	var types []string
 	if req.EventTypes != nil {
-		after.EventTypes = normalizeEventTypes(f, *req.EventTypes)
-	}
-	if req.Active != nil {
-		after.Active = *req.Active
+		types = normalizeEventTypes(f, *req.EventTypes)
 	}
 	if len(f) > 0 {
 		failValidation(w, f)
 		return
 	}
-	resume := !before.Active && after.Active
+	tenantID := claimsFrom(r.Context()).TenantID
 	updated, err := scanWebhook(s.q(r).QueryRow(r.Context(), `
 		UPDATE webhook_subscriptions
-		SET url=$3, event_types=$4, active=$5,
-		    consecutive_failures=CASE WHEN $6 THEN 0 ELSE consecutive_failures END, updated_at=now()
+		SET url=COALESCE($3, url), event_types=COALESCE($4::text[], event_types),
+		    consecutive_failures=CASE WHEN $5::boolean AND NOT active THEN 0 ELSE consecutive_failures END,
+		    active=COALESCE($5, active), updated_at=now()
 		WHERE tenant_id=$1 AND id=$2 RETURNING `+webhookColumns,
-		claimsFrom(r.Context()).TenantID, before.ID, after.URL, after.EventTypes, after.Active, resume))
+		tenantID, before.ID, target, types, req.Active))
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not update webhook")
 		return

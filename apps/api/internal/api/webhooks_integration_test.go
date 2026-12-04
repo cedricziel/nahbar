@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"matthias/api/internal/config"
 	"matthias/api/internal/webhooks"
@@ -431,4 +432,44 @@ func TestWebhookTestAndRetryAreRefusedWhilePaused(t *testing.T) {
 	e.expect(t, 200, "PATCH", "/api/v1/webhooks/"+id, office, map[string]any{"active": true})
 	e.expect(t, http.StatusAccepted, "POST", "/api/v1/webhooks/"+id+"/test", office, nil)
 	e.expect(t, 200, "POST", "/api/v1/webhooks/"+id+"/deliveries/"+delivery+"/retry", office, nil)
+}
+
+// A PATCH that does not mention "active" must not undo a pause that happens
+// between its read and its write, such as the automatic one after 50 failures.
+func TestWebhookPatchKeepsAPauseThatHappensWhileItRuns(t *testing.T) {
+	e := newEnv(t)
+	office := e.newTenant(t).Tokens["office"]
+	id := e.createWebhook(t, office, "https://erp.example.org/hook", "invoice.issued")["id"].(string)
+
+	// The pause holds the row lock, so the PATCH can read the row but has to
+	// wait to write it.
+	pause, err := e.owner.Begin(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pause.Rollback(context.Background())
+	if _, err := pause.Exec(context.Background(),
+		`UPDATE webhook_subscriptions SET active=false, consecutive_failures=$2 WHERE id=$1`, id, webhooks.FailureLimit); err != nil {
+		t.Fatal(err)
+	}
+	type result struct {
+		status int
+		body   map[string]any
+	}
+	done := make(chan result)
+	go func() {
+		status, body := e.call(t, "PATCH", "/api/v1/webhooks/"+id, office, map[string]any{"url": "https://erp.example.org/other"})
+		done <- result{status, body}
+	}()
+	time.Sleep(500 * time.Millisecond)
+	if err := pause.Commit(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if res := <-done; res.status != http.StatusOK {
+		t.Fatalf("PATCH answered %d: %v", res.status, res.body)
+	}
+	got := e.expect(t, 200, "GET", "/api/v1/webhooks/"+id, office, nil)
+	if got["active"] != false || got["consecutiveFailures"] != float64(webhooks.FailureLimit) || got["url"] != "https://erp.example.org/other" {
+		t.Errorf("subscription %v, want the url changed and the pause kept", got)
+	}
 }
