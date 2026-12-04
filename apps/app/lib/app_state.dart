@@ -823,6 +823,7 @@ class AppState extends ChangeNotifier {
   Future<void> issueInvoice(
     String id, {
     bool confirmUnsigned = false,
+    bool confirmAssignment = false,
     String? overrideReason,
   }) async {
     if (connected) {
@@ -831,6 +832,7 @@ class AppState extends ChangeNotifier {
         () => _api.issueInvoice(
           id,
           confirmUnsigned: confirmUnsigned,
+          confirmAssignment: confirmAssignment,
           overrideReason: overrideReason,
         ),
         (updated) => _replace(invoices, (i) => i.id == id, updated),

@@ -58,6 +58,8 @@ class Client {
     this.contacts = const [],
     this.insuranceNumber = '',
     this.endDate,
+    this.assignmentValidFrom,
+    this.assignmentValidUntil,
   });
 
   final String id;
@@ -91,6 +93,10 @@ class Client {
 
   /// Last day of the care contract (Vertragsende); null while it runs on.
   final DateTime? endDate;
+
+  /// Period the Abtretungserklärung covers; null is open on that side.
+  final DateTime? assignmentValidFrom;
+  final DateTime? assignmentValidUntil;
 
   String get address => '$street, $zip $city';
   int get age {

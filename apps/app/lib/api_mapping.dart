@@ -10,6 +10,7 @@ List<Json> jsonRows(Object? value) =>
     (value as List<dynamic>? ?? const []).cast<Json>();
 
 String apiDate(DateTime date) => DateFormat('yyyy-MM-dd').format(date);
+String? _optionalDate(DateTime? date) => date == null ? null : apiDate(date);
 
 String apiMonth(DateTime date) => DateFormat('yyyy-MM').format(date);
 
@@ -47,6 +48,8 @@ Client clientFromJson(Json row) => Client(
   notes: row.text('notes'),
   insuranceNumber: row.text('insuranceNumber'),
   endDate: row.optionalDay('endDate'),
+  assignmentValidFrom: row.optionalDay('assignmentValidFrom'),
+  assignmentValidUntil: row.optionalDay('assignmentValidUntil'),
   contacts: row
       .rows('contacts')
       .map(
@@ -77,7 +80,9 @@ Json clientToJson(Client client) => {
   'status': client.status,
   'notes': client.notes,
   'insuranceNumber': client.insuranceNumber,
-  'endDate': client.endDate == null ? null : apiDate(client.endDate!),
+  'endDate': _optionalDate(client.endDate),
+  'assignmentValidFrom': _optionalDate(client.assignmentValidFrom),
+  'assignmentValidUntil': _optionalDate(client.assignmentValidUntil),
   'contacts': [
     for (final contact in client.contacts)
       {
