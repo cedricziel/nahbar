@@ -199,6 +199,17 @@ class ApiClient {
     query: {'from': apiDate(first), 'to': apiDate(last)},
   );
   Future<List<Trip>> trips() => _list('/trips', tripFromJson);
+  Future<List<TripCorrection>> tripCorrections(String id) =>
+      _list('/trips/$id/corrections', tripCorrectionFromJson);
+
+  Future<Trip> correctTrip(String id, double km, String reason) async =>
+      tripFromJson(
+        await _request(
+          '/trips/$id/correct',
+          data: {'distanceKm': km, 'reason': reason},
+        ),
+      );
+
   Future<List<TravelStatement>> statements() =>
       _list('/travel-statements', statementFromJson);
 
