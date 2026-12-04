@@ -232,6 +232,17 @@ Das System SHALL Standortdaten zweckgebunden speichern, nur autorisierten Rollen
 - **THEN** setzt er Check-in-/Check-out-Position samt Genauigkeit der Einsätze und Koordinaten der Fahrten auf leer, während Zeiten, Status, Preise, Distanz, Betrag, Abrechnungen und Rechnungen unverändert bleiben
 - **AND** ein zweiter Lauf ändert keine Zeilen mehr
 
+#### Scenario: Fahrtbezeichnungen verallgemeinern
+
+- **WHEN** der Löschjob läuft und eine Fahrt älter als `RETENTION_LOCATION_DAYS` ist, die zu keiner eingereichten (`submitted`) oder genehmigten (`approved`) Abrechnung gehört
+- **THEN** ersetzt er ihre Bezeichnungen `from_label` und `to_label`: die Privatanschrift des Mitarbeiters durch „Wohnung“, die Anschrift des Trägers durch „Büro“, jede andere Bezeichnung (Kundenname oder -adresse) durch „Kunde“
+- **AND** Distanz, Betrag und Abrechnungszuordnung bleiben, und ein zweiter Lauf ändert keine Zeilen mehr
+
+#### Scenario: Bezeichnungen einer laufenden oder genehmigten Abrechnung bleiben
+
+- **WHEN** der Löschjob läuft und eine alte Fahrt zu einer eingereichten oder genehmigten Abrechnung gehört
+- **THEN** behält sie ihre Bezeichnungen als Prüf- und Lohnbeleg, während ihre Koordinaten gelöscht werden
+
 #### Scenario: Unbefugter Zugriff
 
 - **WHEN** eine Feldkraft die Fahrtkosten einer Kollegin aufruft

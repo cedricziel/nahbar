@@ -1,6 +1,9 @@
 // Package retention removes raw location data once its retention period is
 // over. Distances, amounts, visit times, statements and invoices are billing
 // records and stay untouched; only coordinates and their accuracy are nulled.
+// The from/to labels of trips name clients and employees' home addresses; they
+// are generalised to "Wohnung", "Büro" and "Kunde" unless the trip belongs to a
+// statement that is submitted or approved and still needs them as evidence.
 //
 // The job runs as the application role, one transaction per tenant with the
 // tenant context set, so row-level security applies exactly as it does for
@@ -17,11 +20,13 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// Result counts the rows that lost their coordinates.
+// Result counts the rows that lost their coordinates (Visits, Trips) and the
+// trips whose labels were generalised (Labels).
 type Result struct {
 	Tenants int
 	Visits  int
 	Trips   int
+	Labels  int
 }
 
 // Purge nulls the check-in/out geotags of visits and the coordinates of trips
@@ -41,13 +46,14 @@ func Purge(ctx context.Context, pool *pgxpool.Pool, now time.Time, days int) (Re
 		return res, err
 	}
 	for _, id := range ids {
-		visits, trips, err := purgeTenant(ctx, pool, id, cutoff)
+		tenant, err := purgeTenant(ctx, pool, id, cutoff)
 		if err != nil {
 			return res, fmt.Errorf("tenant %s: %w", id, err)
 		}
 		res.Tenants++
-		res.Visits += visits
-		res.Trips += trips
+		res.Visits += tenant.Visits
+		res.Trips += tenant.Trips
+		res.Labels += tenant.Labels
 	}
 	return res, nil
 }
@@ -69,16 +75,27 @@ func tenantIDs(ctx context.Context, pool *pgxpool.Pool) ([]string, error) {
 	return ids, rows.Err()
 }
 
-func purgeTenant(ctx context.Context, pool *pgxpool.Pool, tenantID string, cutoff time.Time) (visits, trips int, err error) {
+// generalLabel maps a stored trip label to its generic form: the employee's
+// home address to "Wohnung", the tenant's office to "Büro", anything else, which
+// can only be a client, to "Kunde". Empty and already generic labels stay.
+func generalLabel(col string) string {
+	return `CASE
+			WHEN ` + col + ` = ANY (ARRAY['','Wohnung','Büro','Kunde']) THEN ` + col + `
+			WHEN ` + col + ` = COALESCE(NULLIF(e.home_address,''),'Wohnort') THEN 'Wohnung'
+			WHEN ` + col + ` = COALESCE(NULLIF(tn.office_address,''),'Büro') THEN 'Büro'
+			ELSE 'Kunde' END`
+}
+
+func purgeTenant(ctx context.Context, pool *pgxpool.Pool, tenantID string, cutoff time.Time) (res Result, err error) {
 	tx, err := pool.Begin(ctx)
 	if err != nil {
-		return 0, 0, err
+		return res, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	if _, err := tx.Exec(ctx, `SELECT set_config('app.tenant_id', $1, true)`, tenantID); err != nil {
-		return 0, 0, err
+		return res, err
 	}
-	visits, err = exec(ctx, tx, `
+	res.Visits, err = exec(ctx, tx, `
 		UPDATE visits SET start_lat=NULL, start_lng=NULL, start_accuracy=NULL,
 		                  end_lat=NULL, end_lng=NULL, end_accuracy=NULL
 		WHERE tenant_id=$1 AND COALESCE(actual_start, planned_start) < $2
@@ -86,17 +103,29 @@ func purgeTenant(ctx context.Context, pool *pgxpool.Pool, tenantID string, cutof
 		    OR end_lat IS NOT NULL OR end_lng IS NOT NULL OR end_accuracy IS NOT NULL)`,
 		tenantID, cutoff)
 	if err != nil {
-		return 0, 0, err
+		return res, err
 	}
-	trips, err = exec(ctx, tx, `
+	res.Trips, err = exec(ctx, tx, `
 		UPDATE trips SET from_lat=NULL, from_lng=NULL, to_lat=NULL, to_lng=NULL
 		WHERE tenant_id=$1 AND trip_date < ($2::timestamptz)::date
 		  AND (from_lat IS NOT NULL OR from_lng IS NOT NULL OR to_lat IS NOT NULL OR to_lng IS NOT NULL)`,
 		tenantID, cutoff)
 	if err != nil {
-		return 0, 0, err
+		return res, err
 	}
-	return visits, trips, tx.Commit(ctx)
+	res.Labels, err = exec(ctx, tx, `
+		UPDATE trips t SET from_label=`+generalLabel("t.from_label")+`, to_label=`+generalLabel("t.to_label")+`
+		FROM employees e, tenants tn
+		WHERE e.id=t.employee_id AND tn.id=t.tenant_id
+		  AND t.tenant_id=$1 AND t.trip_date < ($2::timestamptz)::date
+		  AND (t.from_label <> `+generalLabel("t.from_label")+` OR t.to_label <> `+generalLabel("t.to_label")+`)
+		  AND NOT EXISTS (SELECT 1 FROM travel_statements s
+		                  WHERE s.id=t.statement_id AND s.status IN ('submitted','approved'))`,
+		tenantID, cutoff)
+	if err != nil {
+		return res, err
+	}
+	return res, tx.Commit(ctx)
 }
 
 func exec(ctx context.Context, tx pgx.Tx, sql string, args ...any) (int, error) {
@@ -126,6 +155,6 @@ func RunAndLog(pool *pgxpool.Pool, days int) func(context.Context) {
 			slog.Error("location retention failed", "error", err)
 			return
 		}
-		slog.Info("location retention finished", "days", days, "tenants", res.Tenants, "visits", res.Visits, "trips", res.Trips)
+		slog.Info("location retention finished", "days", days, "tenants", res.Tenants, "visits", res.Visits, "trips", res.Trips, "tripLabels", res.Labels)
 	}
 }

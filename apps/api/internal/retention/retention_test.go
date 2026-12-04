@@ -273,3 +273,74 @@ func TestScheduleRunsImmediatelyAndOnEveryTick(t *testing.T) {
 		t.Fatal("Schedule did not stop after cancel")
 	}
 }
+
+// tripWithLabels inserts an old trip whose labels name a client and the
+// employee's home, i.e. personal data that the billing record does not need.
+func (e *env) tripWithLabels(t *testing.T, tn tenant, date time.Time, from, to string) string {
+	t.Helper()
+	return e.scalar(t, `INSERT INTO trips (tenant_id, employee_id, trip_date, from_label, to_label, distance_km, rate_cents, amount_cents)
+		VALUES ($1,$2,$3,$4,$5,4.2,30,126) RETURNING id::text`, tn.id, tn.employee, date.Format("2006-01-02"), from, to)
+}
+
+func (e *env) statementFor(t *testing.T, tn tenant, tripID, status string) {
+	t.Helper()
+	id := e.scalar(t, `INSERT INTO travel_statements (tenant_id, employee_id, period_start, period_end, total_km, total_cents, status)
+		VALUES ($1,$2,'2030-01-01','2030-01-31',4.2,126,$3) RETURNING id::text`, tn.id, tn.employee, status)
+	e.scalar(t, `UPDATE trips SET statement_id=$1 WHERE id=$2 RETURNING id::text`, id, tripID)
+}
+
+func (e *env) labels(t *testing.T, id string) (string, string) {
+	t.Helper()
+	r := e.trip(t, id)
+	return r.fromLabel, r.toLabel
+}
+
+func TestPurgeGeneralisesLabelsOfTripsOutsideActiveStatements(t *testing.T) {
+	e := newEnv(t)
+	tn := e.newTenant(t)
+	const home, office, client = "Musterweg 1, 40210 Düsseldorf", "Bürostraße 5, 40213 Düsseldorf", "Karl Kunde, Hauptstr. 7"
+	e.scalar(t, `UPDATE employees SET home_address=$1 WHERE id=$2 RETURNING id::text`, home, tn.employee)
+	e.scalar(t, `UPDATE tenants SET office_address=$1 WHERE id=$2 RETURNING id::text`, office, tn.id)
+
+	toClient := e.tripWithLabels(t, tn, days(100), home, client)
+	backToOffice := e.tripWithLabels(t, tn, days(100), client, office)
+	recent := e.tripWithLabels(t, tn, days(10), home, client)
+	approved := e.tripWithLabels(t, tn, days(100), home, client)
+	e.statementFor(t, tn, approved, "approved")
+	submitted := e.tripWithLabels(t, tn, days(100), home, client)
+	e.statementFor(t, tn, submitted, "submitted")
+	rejected := e.tripWithLabels(t, tn, days(100), home, client)
+	e.statementFor(t, tn, rejected, "rejected")
+
+	res, err := Purge(context.Background(), e.app, now, 90)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Labels < 3 {
+		t.Fatalf("result %+v, want at least the three generalisable trips counted", res)
+	}
+
+	for name, tc := range map[string]struct{ id, from, to string }{
+		"home to client":   {toClient, "Wohnung", "Kunde"},
+		"client to office": {backToOffice, "Kunde", "Büro"},
+		"rejected":         {rejected, "Wohnung", "Kunde"},
+		"recent":           {recent, home, client},
+		"approved":         {approved, home, client},
+		"submitted":        {submitted, home, client},
+	} {
+		if from, to := e.labels(t, tc.id); from != tc.from || to != tc.to {
+			t.Errorf("%s: labels %q -> %q, want %q -> %q", name, from, to, tc.from, tc.to)
+		}
+	}
+	if r := e.trip(t, toClient); r.km != "4.2" || r.amount != 126 {
+		t.Fatalf("billing data changed: %+v", r)
+	}
+
+	again, err := Purge(context.Background(), e.app, now, 90)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again.Labels != 0 {
+		t.Fatalf("second run changed %d trips", again.Labels)
+	}
+}
