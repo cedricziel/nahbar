@@ -24,7 +24,11 @@ Erfasste Tabellen: `tenants` (Mandant = `id`), `users`, `api_keys`, `payers`, `s
 
 Nicht erfasst: `audit_log`, `entity_changes`, `idempotency_keys`, `assistant_pending_actions`, `password_tokens` (technische Zwischenzustände ohne fachlichen Wert, teils mit Geheimnissen).
 
-Immer ausgeschlossene Spalten: Passwort-, Schlüssel- und Token-Hashes, `visits.start_lat/lng/accuracy`, `visits.end_lat/lng/accuracy`, `trips.from_lat/lng`, `trips.to_lat/lng`. Dateiinhalte von Anhängen und Dokumenten liegen nicht in der Zeile und werden nur mit ihren Metadaten erfasst.
+Immer ausgeschlossene Spalten: Passwort-, Schlüssel- und Token-Hashes, `visits.start_lat/lng/accuracy`, `visits.end_lat/lng/accuracy`, `trips.from_lat/lng`, `trips.to_lat/lng`. Ebenfalls ausgeschlossen, weil sie Inhalte oder Rauschen statt Fachdaten tragen: `visit_attachments.data` und `client_documents.data` (die Dateiinhalte liegen als `bytea` in der Zeile, erfasst werden nur die Metadaten), `visits.signature_data` (Unterschriftsbild), `users.token_version` (Zähler der Sitzungssperre) und `api_keys.last_used_at` (wird bei jedem Aufruf aktualisiert).
+
+Neue Tabellen mit `tenant_id` nehmen ihre Migration über `SELECT track_entity('<tabelle>', '<entität>', '<ausgeschlossene spalten>')` in die Erfassung auf; der Abdeckungstest schlägt sonst fehl.
+
+Löscht jemand einen Mandanten, entfällt dessen Historie mit (`ON DELETE CASCADE`); der Trigger schreibt dabei keine Löscheinträge.
 
 ### Version je Entität
 

@@ -2,10 +2,10 @@
 
 ## 1. Erfassung (Datenbank)
 
-- [ ] 1.1 Migration `020_entity_changes.sql`: Sequenz `change_seq`, Tabelle `entity_changes` mit RLS und nur `SELECT` für `matthias_app`, Spalten `seq`, `tx_id`, Kanal, Schlüssel, Anfrage-ID für `audit_log`; `go run ./cmd/migrate` besteht zweimal hintereinander
-- [ ] 1.2 Trigger-Funktion `record_entity_change()` mit Versionszähler in `entity_versions`, geänderten Feldern, ausgeschlossenen Spalten und Überspringen unveränderter Zeilen; Trigger auf allen erfassten Tabellen; Integrationstests für Anlage, Änderung, Löschung, Rollback und unveränderten Wert bestehen
-- [ ] 1.3 Test, der jede Tabelle mit `tenant_id` gegen die Liste der erfassten und ausgenommenen Tabellen prüft; Test besteht und scheitert bei einer neuen Tabelle ohne Eintrag
-- [ ] 1.4 Test, dass `matthias_app` Einträge weder ändern noch löschen kann; Test besteht
+- [x] 1.1 Migration `020_entity_changes.sql`: Sequenz `change_seq`, Tabelle `entity_changes` mit RLS und nur `SELECT` für `matthias_app`, Spalten `seq`, `tx_id`, Kanal, Schlüssel, Anfrage-ID für `audit_log`; `go run ./cmd/migrate` besteht zweimal hintereinander
+- [x] 1.2 Trigger-Funktion `record_entity_change()` mit Versionszähler in `entity_versions`, geänderten Feldern, ausgeschlossenen Spalten und Überspringen unveränderter Zeilen; Trigger auf allen erfassten Tabellen; Integrationstests für Anlage, Änderung, Löschung, Rollback und unveränderten Wert bestehen
+- [x] 1.3 Test, der jede Tabelle mit `tenant_id` gegen die Liste der erfassten und ausgenommenen Tabellen prüft; Test besteht und scheitert bei einer neuen Tabelle ohne Eintrag
+- [x] 1.4 Test, dass `matthias_app` Einträge weder ändern noch löschen kann; Test besteht
 
 ## 2. Kontext und Vorgänge (API)
 
