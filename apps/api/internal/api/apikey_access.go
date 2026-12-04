@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"fmt"
 	"log/slog"
 	"math"
@@ -9,6 +10,8 @@ import (
 	"net/netip"
 	"strconv"
 	"strings"
+
+	"github.com/jackc/pgx/v5"
 )
 
 // clientAddr makes r.RemoteAddr (used by the request logger) the address the
@@ -112,4 +115,21 @@ func (s *Server) guardAPIKey(w http.ResponseWriter, r *http.Request, keyID strin
 		return false
 	}
 	return true
+}
+
+// touchAPIKey records when a key last authenticated, at most once a minute per
+// key. It runs in its own transaction so a failure never fails the request.
+func (s *Server) touchAPIKey(ctx context.Context, tenantID, keyID string) {
+	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `SELECT set_config('app.tenant_id', $1, true)`, tenantID); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `
+			UPDATE api_keys SET last_used_at = now()
+			WHERE id = $1 AND (last_used_at IS NULL OR last_used_at < now() - interval '1 minute')`, keyID)
+		return err
+	})
+	if err != nil {
+		slog.Warn("could not record api key use", "keyId", keyID, "error", err)
+	}
 }
