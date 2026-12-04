@@ -180,6 +180,9 @@ func (s *Server) Handler() http.Handler {
 			r.With(s.requireRoles("office", "pdl")).Put("/clients/{id}", s.updateClient)
 			r.With(s.requireRoles("office", "pdl", "client")).Get("/clients/{id}/proof.pdf", s.clientProofPDF)
 			r.With(s.requireRoles("office", "pdl")).Get("/clients/{id}/contract-end", s.contractEndPreview)
+			r.With(s.requireRoles("office", "pdl")).Get("/clients/{id}/documents", s.listClientDocuments)
+			r.With(s.requireRoles("office", "pdl")).Post("/clients/{id}/documents", s.uploadClientDocument)
+			r.With(s.requireRoles("office", "pdl")).Get("/clients/{id}/documents/{documentId}", s.downloadClientDocument)
 
 			r.Get("/employees", s.listEmployees)
 			r.With(s.requireRoles("office", "pdl")).Post("/employees", s.createEmployee)
