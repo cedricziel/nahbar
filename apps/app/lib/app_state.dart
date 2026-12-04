@@ -1563,6 +1563,27 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The client's contract documents; demo mode keeps none.
+  Future<List<ClientDocument>> clientDocuments(String clientId) async =>
+      connected ? _api.clientDocuments(clientId) : const [];
+
+  Future<void> uploadClientDocument(
+    String clientId,
+    String kind,
+    String filename,
+    Uint8List bytes,
+  ) async {
+    if (!connected) {
+      throw const ApiError(
+        'Dokumente lassen sich nur mit verbundener API hochladen.',
+      );
+    }
+    await _api.uploadClientDocument(clientId, kind, filename, bytes);
+  }
+
+  Future<void> downloadClientDocument(String clientId, String documentId) =>
+      download('/clients/$clientId/documents/$documentId');
+
   /// What ending [client]'s contract on [endDate] would do to the planning;
   /// null in demo mode, which keeps no series to end.
   Future<ContractEnd?> contractEndPreview(Client client, DateTime endDate) =>

@@ -498,3 +498,11 @@ AttachmentInfo attachmentFromJson(Json row) => AttachmentInfo(
   sizeBytes: row.integer('sizeBytes'),
   createdAt: row.timestamp('createdAt'),
 );
+
+ClientDocument clientDocumentFromJson(Json row) => ClientDocument(
+  id: row.text('id'),
+  kind: row.text('kind'),
+  filename: row.text('filename'),
+  sizeBytes: row.integer('sizeBytes'),
+  createdAt: row.timestamp('createdAt') ?? DateTime.now(),
+);

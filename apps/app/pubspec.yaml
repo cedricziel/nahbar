@@ -56,6 +56,7 @@ dependencies:
   audioplayers: ^6.8.1
   flutter_otel: ^0.1.9
   dart_otel_instrumentation_dio: ^0.1.2
+  file_picker: ^13.4.1
 
 dev_dependencies:
   flutter_test:

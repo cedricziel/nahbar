@@ -89,7 +89,22 @@ Das System SHALL den Verbrauch des Monatsbudgets aus abgeschlossenen Einsätzen 
 
 ### Requirement: Vertrag und Dokumente
 
-Das System SHALL je Kunde Vertragsbeginn, Vertragsende, Vertragsstatus und Dokumente (Betreuungsvertrag, Abtretung, Vollmacht) verwalten. Dokumente MUST einem Kunden zugeordnet und für autorisierte Rollen abrufbar sein.
+Das System SHALL je Kunde Vertragsbeginn, Vertragsende, Vertragsstatus und Dokumente (Betreuungsvertrag, Abtretung, Vollmacht, Datenschutzeinwilligung, Sonstiges) verwalten. Dokumente MUST einem Kunden zugeordnet und für autorisierte Rollen abrufbar sein.
+
+#### Scenario: Vertragsdokument hochladen
+
+- **WHEN** die Büroleitung oder PDL in der Kundenakte ein PDF oder einen JPEG- oder PNG-Scan bis 10 MB als Vertragsdokument einer Art hochlädt
+- **THEN** speichert das System das Dokument beim Kunden, listet es mit Art, Dateiname und Datum und stellt es zum Herunterladen bereit
+
+#### Scenario: Unzulässiges Dokument
+
+- **WHEN** ein Benutzer eine Datei eines anderen Typs, über 10 MB oder mit unbekannter Art hochlädt
+- **THEN** lehnt das System das Hochladen ab
+
+#### Scenario: Dokumente nur für Büro und PDL
+
+- **WHEN** eine Teamleitung, Pflegekraft, ein Kundenlogin oder ein anderer Mandant die Dokumente eines Kunden abruft
+- **THEN** verweigert das System den Zugriff
 
 #### Scenario: Vertrag beenden
 

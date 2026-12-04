@@ -5,6 +5,7 @@ import '../api_mapping.dart';
 import '../app_state.dart';
 import '../models.dart';
 import 'client_dialog.dart';
+import 'client_documents.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
@@ -783,6 +784,10 @@ class ClientDetailPage extends StatelessWidget {
                       ],
                     ),
                   ),
+                  if (appState.canManageOffice) ...[
+                    const SizedBox(height: 16),
+                    ClientDocumentsCard(clientId: client.id, state: appState),
+                  ],
                 ],
               ),
             ),

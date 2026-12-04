@@ -67,6 +67,9 @@ var routes = []route{
 	{Method: "PUT", Pattern: "/api/v1/clients/{id}", Roles: officePDL, Kind: "client"},
 	{Method: "GET", Pattern: "/api/v1/clients/{id}/proof.pdf", Roles: []string{"office", "pdl", "client"}, Kind: "client"},
 	{Method: "GET", Pattern: "/api/v1/clients/{id}/contract-end", Roles: officePDL, Kind: "client"},
+	{Method: "GET", Pattern: "/api/v1/clients/{id}/documents", Roles: officePDL, Kind: "client"},
+	{Method: "POST", Pattern: "/api/v1/clients/{id}/documents", Roles: officePDL, Kind: "client"},
+	{Method: "GET", Pattern: "/api/v1/clients/{id}/documents/{documentId}", Roles: officePDL, Kind: "client"},
 
 	{Method: "GET", Pattern: "/api/v1/employees"},
 	{Method: "POST", Pattern: "/api/v1/employees", Roles: officePDL},
