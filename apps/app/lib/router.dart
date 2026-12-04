@@ -93,7 +93,14 @@ final appRouter = GoRouter(
         GoRoute(path: '/schedule', builder: (_, _) => const SchedulePage()),
         GoRoute(
           path: '/utilization',
-          builder: (_, _) => const UtilizationPage(),
+          builder: (_, state) => UtilizationPage(
+            key: ValueKey(state.uri.query),
+            initialMonth: DateTime.tryParse(
+              '${state.uri.queryParameters['month']}-01',
+            ),
+            initialTeam: state.uri.queryParameters['team'] ?? '',
+            initialLocation: state.uri.queryParameters['location'] ?? '',
+          ),
         ),
         GoRoute(path: '/vacation', builder: (_, _) => const VacationPage()),
         GoRoute(path: '/invoices', builder: (_, _) => const InvoicesPage()),
