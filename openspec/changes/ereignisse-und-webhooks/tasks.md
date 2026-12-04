@@ -17,7 +17,7 @@ Voraussetzung: `aenderungsprotokoll` ist gemergt (`entity_changes`, erweitertes 
 
 ## 3. API
 
-- [ ] 3.1 Routen `/api/v1/webhooks` (CRUD, Geheimnis rotieren, Test, Zustellungen, erneut senden, Ereignistypen) nur für `office`; Rollen- und Mandantentests der Sicherheits-Suite bestehen
+- [x] 3.1 Routen `/api/v1/webhooks` (CRUD, Geheimnis rotieren, Test, Zustellungen, erneut senden, Ereignistypen) nur für `office`; Rollen- und Mandantentests der Sicherheits-Suite bestehen
 - [ ] 3.2 Je Vorgangstyp ein Integrationstest, der die echte API-Aktion ausführt und den Typ zugestellt bekommt
 
 ## 4. App
@@ -28,5 +28,5 @@ Voraussetzung: `aenderungsprotokoll` ist gemergt (`entity_changes`, erweitertes 
 
 ## 5. Deployment
 
-- [ ] 5.1 Neue Variablen in `deploy/hive` dokumentieren; `/verify`-Skill um eine Webhook-Zustellung erweitern
+- [x] 5.1 Neue Variablen in `deploy/hive` dokumentieren; `/verify`-Skill um eine Webhook-Zustellung erweitern
 - [ ] 5.2 Auf Hive deployen; Testereignis von `https://nahbar.58lab.org` an einen Testempfänger kommt signiert an; URL melden
