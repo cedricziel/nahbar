@@ -174,7 +174,11 @@ class _InvoicesPageState extends State<InvoicesPage> {
         ? inScope
         : inScope.where((i) => i.clientId == _client).toList();
     final invoices = scoped
-        .where((i) => _filter == 'all' || i.status == _filter)
+        .where(
+          (i) =>
+              _filter == 'all' ||
+              (_filter == 'overdue' ? i.daysOverdue > 0 : i.status == _filter),
+        )
         .toList();
     final open = scoped.where((i) => i.status == 'issued');
     final paid = scoped
@@ -294,6 +298,7 @@ class _InvoicesPageState extends State<InvoicesPage> {
                   ('all', 'Alle'),
                   ('draft', 'Entwürfe'),
                   ('issued', 'Offen'),
+                  ('overdue', 'Überfällig'),
                   ('paid', 'Bezahlt'),
                 ])
                   Padding(

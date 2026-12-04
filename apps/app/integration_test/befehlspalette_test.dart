@@ -107,4 +107,38 @@ void main() {
     await pumpUntilFound(tester, inPalette('Zuletzt geöffnet'));
     expect(inPalette(client.name), findsOneWidget);
   });
+
+  // Story: befehlspalette: Morgen im Dienstplan
+  testWidgets('Morgen im Dienstplan', (tester) async {
+    await signIn(tester, 'demo@matthias.de');
+    await pumpUntil(tester, () => appState.clients.isNotEmpty, 'clients');
+
+    await openPaletteWith(tester, 'morgen');
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await pumpUntil(tester, () => location() == '/schedule', 'schedule');
+    await pumpUntilFound(tester, find.text('Dienstplan'));
+    expect(
+      appRouter.routerDelegate.currentConfiguration.uri.queryParameters['date'],
+      isNotNull,
+    );
+  });
+
+  // Story: befehlspalette: Überfällige Rechnungen
+  testWidgets('Überfällige Rechnungen', (tester) async {
+    await signIn(tester, 'demo@matthias.de');
+    await pumpUntil(tester, () => appState.clients.isNotEmpty, 'clients');
+
+    await openPaletteWith(tester, 'überfällig');
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await pumpUntil(tester, () => location() == '/invoices', 'invoices');
+    await pumpUntilFound(tester, find.text('Überfällig'));
+    expect(
+      appRouter
+          .routerDelegate
+          .currentConfiguration
+          .uri
+          .queryParameters['status'],
+      'overdue',
+    );
+  });
 }

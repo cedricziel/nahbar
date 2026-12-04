@@ -21,7 +21,7 @@
 
 ## 5. Intelligente Anfragen
 
-- [ ] 5.1 Datumsangaben und Statuswörter; `flutter test test/palette_smart_test.dart` besteht
+- [x] 5.1 Datumsangaben und Statuswörter; `flutter test test/palette_smart_test.dart` besteht
 
 ## 6. Auslieferung
 

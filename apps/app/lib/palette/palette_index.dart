@@ -12,6 +12,7 @@ import '../screens/vacation.dart';
 import '../sign_out.dart';
 import 'palette_item.dart';
 import 'palette_scope.dart';
+import 'smart_queries.dart';
 import 'search_index.dart';
 
 const _hitsPerSection = 5;
@@ -25,8 +26,8 @@ String _path(String path, Map<String, String> query) =>
 /// What the palette can show for one role, built from the lists the app has
 /// already loaded.
 class PaletteIndex {
-  PaletteIndex(AppState state) {
-    final access = state.access;
+  PaletteIndex(AppState state) : _access = state.access {
+    final access = _access;
     bool may(String root) => mayOpen(access, root);
     final entries = <SearchEntry<PaletteItem>>[];
     SearchEntry<PaletteItem> entry(
@@ -228,6 +229,7 @@ class PaletteIndex {
     _search = SearchIndex(entries);
   }
 
+  final Access _access;
   final pages = <PaletteItem>[];
   final actions = <PaletteItem>[];
   final _byKey = <String, PaletteItem>{};
@@ -235,7 +237,11 @@ class PaletteIndex {
 
   /// The groups to show for [text], best group first. A blank query lists the
   /// [recent] entries, the pages and the actions; a leading `>`, `@` or `#` narrows the search.
-  List<PaletteGroup> query(String text, {List<String> recent = const []}) {
+  List<PaletteGroup> query(
+    String text, {
+    List<String> recent = const [],
+    DateTime? now,
+  }) {
     final (scope, rest) = PaletteScope.parse(text);
     if (rest.isEmpty) {
       return switch (scope) {
@@ -252,6 +258,7 @@ class PaletteIndex {
       };
     }
     final bySection = <PaletteSection, List<PaletteHit>>{};
+    final smart = scope == PaletteScope.all ? _smartGroup(rest, now) : null;
     for (final result in _search.search(rest)) {
       final item = result.entry.value;
       if (scope.sections?.contains(item.section) == false) continue;
@@ -266,7 +273,33 @@ class PaletteIndex {
         );
       }
     }
-    return [for (final e in bySection.entries) PaletteGroup(e.key, e.value)];
+    return [
+      ?smart,
+      for (final e in bySection.entries) PaletteGroup(e.key, e.value),
+    ];
+  }
+
+  /// Date words and invoice status words as ready-made commands, for the pages
+  /// the role may open.
+  PaletteGroup? _smartGroup(String text, DateTime? now) {
+    final hits = [
+      for (final q in smartQueries(text, now: now))
+        if (mayOpen(_access, q.path))
+          PaletteHit(
+            PaletteItem(
+              key: 'smart:${q.path}',
+              section: PaletteSection.actions,
+              title: q.title,
+              detail: q.detail,
+              icon: q.icon,
+              run: (context) => context.go(q.path),
+              remember: false,
+            ),
+          ),
+    ];
+    return hits.isEmpty
+        ? null
+        : PaletteGroup(PaletteSection.actions, hits, heading: 'Vorschläge');
   }
 
   /// The recent entries that still exist for this role, newest first.
