@@ -171,6 +171,13 @@ func (s *Server) Handler() http.Handler {
 				r.Post("/users/{id}/password-reset", s.resetUserPassword)
 			})
 
+			r.Group(func(r chi.Router) {
+				r.Use(s.requireRoles("office", "pdl"))
+				r.Get("/changes", s.listChanges)
+				r.Get("/history/{entity}/{id}", s.entityHistory)
+				r.Get("/history/{entity}/{id}/{version}", s.entityVersion)
+			})
+
 			r.With(s.requireRoles("office", "pdl")).Get("/api-keys", s.listAPIKeys)
 			r.With(s.requireRoles("office", "pdl")).Post("/api-keys", s.createAPIKey)
 			r.With(s.requireRoles("office", "pdl")).Delete("/api-keys/{id}", s.deleteAPIKey)

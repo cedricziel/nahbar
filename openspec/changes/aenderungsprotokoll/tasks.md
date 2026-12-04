@@ -15,10 +15,10 @@
 
 ## 3. Lesen (API und MCP)
 
-- [ ] 3.1 `GET /api/v1/changes` mit Filtern, Cursor und Zuordnung zum Vorgang; Integrationstests inkl. Mandantentrennung bestehen
-- [ ] 3.2 `GET /api/v1/history/{entity}/{id}` und `/{version}` mit `compare`; Integrationstests bestehen
+- [x] 3.1 `GET /api/v1/changes` mit Filtern, Cursor und Zuordnung zum Vorgang; Integrationstests inkl. Mandantentrennung bestehen
+- [x] 3.2 `GET /api/v1/history/{entity}/{id}` und `/{version}` mit `compare`; Integrationstests bestehen
 - [ ] 3.3 MCP-Werkzeuge für Protokoll und Verlauf; Werkzeugtests bestehen
-- [ ] 3.4 Neue Routen in der Sicherheits-Routentabelle (nur `office`, `pdl`); Sicherheitssuite besteht
+- [x] 3.4 Neue Routen in der Sicherheits-Routentabelle (nur `office`, `pdl`); Sicherheitssuite besteht
 
 ## 4. Aufbewahrung
 
