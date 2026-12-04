@@ -25,5 +25,5 @@
 
 ## 6. Auslieferung
 
-- [ ] 6.1 Mit dem Verify-Skill (`--web`) gegen eine Wegwerf-Instanz prüfen; `verify: all checks passed`
+- [x] 6.1 Mit dem Verify-Skill (`--web`) gegen eine Wegwerf-Instanz prüfen; `verify: all checks passed`
 - [ ] 6.2 Auf Hive deployen; `https://nahbar.58lab.org` öffnet mit Strg+K die Palette und findet eine Rechnung nach Nummer
