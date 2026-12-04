@@ -864,91 +864,179 @@ class _DayCell extends StatelessWidget {
           )
         : (employee.firstName == 'Julia' && weekday == 2) ||
               (employee.firstName == 'Sabine' && weekday >= 2 && weekday <= 3);
-    return Container(
-      margin: const EdgeInsets.all(3),
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: absent ? NahbarColors.roseSoft.withValues(alpha: 0.5) : null,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Column(
-        children: [
-          if (absent)
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              decoration: BoxDecoration(
-                color: NahbarColors.rose,
-                borderRadius: BorderRadius.circular(5),
-              ),
-              child: const Text(
-                'ABWESEND',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 8,
-                  color: Colors.white,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
-          for (final a in assignments.take(2))
-            InkWell(
-              key: ValueKey('slot-${a.id}'),
-              onTap: () => showSlotActions(context, a, _mondayOf(date)),
-              child: Container(
+    return DragTarget<Assignment>(
+      onWillAcceptWithDetails: (details) =>
+          details.data.employeeId != employee.id ||
+          details.data.weekday != weekday,
+      onAcceptWithDetails: (details) =>
+          dropSlot(context, appState, details.data, employee, date),
+      builder: (context, candidates, _) => Container(
+        margin: const EdgeInsets.all(3),
+        padding: const EdgeInsets.all(3),
+        decoration: BoxDecoration(
+          color: absent ? NahbarColors.roseSoft.withValues(alpha: 0.5) : null,
+          borderRadius: BorderRadius.circular(8),
+          border: candidates.isEmpty
+              ? null
+              : Border.all(color: NahbarColors.teal, width: 2),
+        ),
+        child: Column(
+          children: [
+            if (absent)
+              Container(
                 width: double.infinity,
-                margin: const EdgeInsets.only(bottom: 3),
-                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
+                padding: const EdgeInsets.symmetric(vertical: 4),
                 decoration: BoxDecoration(
-                  color: Color(a.color).withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border(
-                    left: BorderSide(color: Color(a.color), width: 3),
+                  color: NahbarColors.rose,
+                  borderRadius: BorderRadius.circular(5),
+                ),
+                child: const Text(
+                  'ABWESEND',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 8,
+                    color: Colors.white,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            '${a.start} ${a.clientName.split(' ').last}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.w700,
-                              color: Color(a.color),
-                            ),
-                          ),
-                        ),
-                        _StateDot(a.publishState),
-                      ],
+              ),
+            for (final a in assignments.take(2))
+              _Draggable(
+                slot: a,
+                child: InkWell(
+                  key: ValueKey('slot-${a.id}'),
+                  onTap: () => showSlotActions(context, a, _mondayOf(date)),
+                  child: Container(
+                    width: double.infinity,
+                    margin: const EdgeInsets.only(bottom: 3),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 5,
+                      vertical: 4,
                     ),
-                    Text(
-                      a.originalEmployeeId != null
-                          ? 'Vertretung · ${a.serviceName}'
-                          : a.serviceName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 8.5,
-                        color: NahbarColors.muted,
+                    decoration: BoxDecoration(
+                      color: Color(a.color).withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border(
+                        left: BorderSide(color: Color(a.color), width: 3),
                       ),
                     ),
-                  ],
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                '${a.start} ${a.clientName.split(' ').last}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(a.color),
+                                ),
+                              ),
+                            ),
+                            _StateDot(a.publishState),
+                          ],
+                        ),
+                        Text(
+                          a.originalEmployeeId != null
+                              ? 'Vertretung · ${a.serviceName}'
+                              : a.serviceName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 8.5,
+                            color: NahbarColors.muted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
-            ),
-          if (assignments.length > 2)
-            Text(
-              '+${assignments.length - 2}',
-              style: const TextStyle(fontSize: 9, color: NahbarColors.muted),
-            ),
-        ],
+            if (assignments.length > 2)
+              Text(
+                '+${assignments.length - 2}',
+                style: const TextStyle(fontSize: 9, color: NahbarColors.muted),
+              ),
+          ],
+        ),
       ),
     );
+  }
+}
+
+/// Makes a planner's slot draggable onto another day or employee row.
+class _Draggable extends StatelessWidget {
+  const _Draggable({required this.slot, required this.child});
+  final Assignment slot;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!appState.canPlan) return child;
+    return Draggable<Assignment>(
+      data: slot,
+      feedback: Material(
+        color: Colors.transparent,
+        child: Container(
+          width: 130,
+          padding: const EdgeInsets.all(6),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(color: Color(slot.color)),
+            boxShadow: const [BoxShadow(blurRadius: 8, color: Colors.black26)],
+          ),
+          child: Text(
+            '${slot.start} ${slot.clientName}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+          ),
+        ),
+      ),
+      childWhenDragging: Opacity(opacity: 0.35, child: child),
+      child: child,
+    );
+  }
+}
+
+/// Moves the visit behind [slot] to the day and employee it was dropped on and
+/// keeps its time; the time itself changes in the edit dialog.
+@visibleForTesting
+Future<void> dropSlot(
+  BuildContext context,
+  AppState app,
+  Assignment slot,
+  Employee employee,
+  DateTime date,
+) async {
+  final messenger = ScaffoldMessenger.of(context);
+  void say(String message) =>
+      messenger.showSnackBar(SnackBar(content: Text(message)));
+  if (app.connected && slot.visitId == null) {
+    say(
+      'Für diesen Einsatz gibt es in dieser Woche noch keinen Termin. '
+      'Ändere die Serie über „Bearbeiten/Verschieben“.',
+    );
+    return;
+  }
+  try {
+    final warnings = await app.moveAssignment(
+      slot,
+      date: date,
+      start: slot.start,
+      end: slot.end,
+      employeeId: employee.id,
+    );
+    _showWithWarnings(messenger, 'Termin verschoben.', warnings);
+  } on ApiError catch (error) {
+    say(error.message);
+  } catch (_) {
+    say('Der Termin konnte nicht verschoben werden.');
   }
 }
 
