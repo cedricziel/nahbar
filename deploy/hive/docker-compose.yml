@@ -54,6 +54,9 @@ services:
       OSRM_URL: ${OSRM_URL:-}
       MIGRATE_ON_START: "false"
       TOKEN_TTL_HOURS: "24"
+      API_KEY_RATE_LIMIT_PER_MINUTE: ${API_KEY_RATE_LIMIT_PER_MINUTE:-60}
+      # nginx overwrites X-Real-IP with the client address (see nginx.conf).
+      CLIENT_IP_HEADER: X-Real-IP
     depends_on:
       seed:
         condition: service_completed_successfully
