@@ -20,6 +20,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"matthias/api/internal/db"
@@ -489,5 +490,102 @@ func TestRunOnceContinuesAfterATenantFails(t *testing.T) {
 	}
 	if d := e.delivery(t, healthy); d.Status != "succeeded" {
 		t.Errorf("the other tenant's delivery %+v was not sent", d)
+	}
+}
+
+func TestPausedSubscriptionsAreNotDelivered(t *testing.T) {
+	e := newEnv(t)
+	rec := &recorder{script: []int{200}}
+	srv := httptest.NewTLSServer(rec)
+	defer srv.Close()
+	fx := e.newSubscription(t, srv.URL)
+	id := e.newDelivery(t, fx)
+	e.exec(t, `UPDATE webhook_subscriptions SET active=false WHERE id=$1`, fx.sub)
+
+	n, err := e.engine(t, srv, newClock()).RunTenant(context.Background(), fx.tenant)
+	if err != nil || n != 0 || rec.count() != 0 {
+		t.Fatalf("RunTenant = %d, %v with %d requests, want nothing sent", n, err, rec.count())
+	}
+	if d := e.delivery(t, id); d.Status != "pending" || d.Attempts != 0 {
+		t.Errorf("delivery %+v, want it left alone", d)
+	}
+}
+
+func TestAutomaticPauseFailsThePendingDeliveries(t *testing.T) {
+	e := newEnv(t)
+	srv := httptest.NewTLSServer(&recorder{script: []int{500}})
+	defer srv.Close()
+	fx := e.newSubscription(t, srv.URL)
+	e.exec(t, `UPDATE webhook_subscriptions SET consecutive_failures=$2 WHERE id=$1`, fx.sub, FailureLimit-1)
+	last := e.scalar(t, `INSERT INTO webhook_deliveries (tenant_id, subscription_id, source, event_type, attempts)
+		VALUES ($1,$2,'test','webhook.test',$3) RETURNING id::text`, fx.tenant, fx.sub, MaxAttempts-1)
+	waiting := e.scalar(t, `INSERT INTO webhook_deliveries (tenant_id, subscription_id, source, event_type, next_attempt_at)
+		VALUES ($1,$2,'test','webhook.test', now() + interval '1 day') RETURNING id::text`, fx.tenant, fx.sub)
+	done := e.scalar(t, `INSERT INTO webhook_deliveries (tenant_id, subscription_id, source, event_type, status)
+		VALUES ($1,$2,'test','webhook.test','succeeded') RETURNING id::text`, fx.tenant, fx.sub)
+
+	_, _ = e.engine(t, srv, newClock()).RunTenant(context.Background(), fx.tenant)
+	if e.scalar(t, `SELECT active::text FROM webhook_subscriptions WHERE id=$1`, fx.sub) != "false" {
+		t.Fatal("the subscription was not paused")
+	}
+	if d := e.delivery(t, last); d.Status != "failed" {
+		t.Errorf("last delivery %+v", d)
+	}
+	if d := e.delivery(t, waiting); d.Status != "failed" || d.Error != errTextPaused {
+		t.Errorf("waiting delivery %+v, want failed with %q", d, errTextPaused)
+	}
+	if d := e.delivery(t, done); d.Status != "succeeded" || d.Error != "" {
+		t.Errorf("finished delivery %+v, want it untouched", d)
+	}
+}
+
+func TestFailPendingDeliveriesOnlyTouchesTheSubscription(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newSubscription(t, "https://erp.example.org")
+	other := e.scalar(t, `INSERT INTO webhook_subscriptions (tenant_id, url, event_types, secret)
+		VALUES ($1,'https://erp.example.org',ARRAY['invoice.issued'],$2) RETURNING id::text`, fx.tenant, NewSecret())
+	mine := e.newDelivery(t, fx)
+	theirs := e.scalar(t, `INSERT INTO webhook_deliveries (tenant_id, subscription_id, source, event_type)
+		VALUES ($1,$2,'test','webhook.test') RETURNING id::text`, fx.tenant, other)
+
+	eng := NewEngine(e.app, Options{})
+	err := eng.withTenant(context.Background(), fx.tenant, func(tx pgx.Tx) error {
+		return FailPendingDeliveries(context.Background(), tx, fx.tenant, fx.sub, time.Now())
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d := e.delivery(t, mine); d.Status != "failed" || d.Error != errTextPaused {
+		t.Errorf("delivery %+v, want failed with %q", d, errTextPaused)
+	}
+	if d := e.delivery(t, theirs); d.Status != "pending" {
+		t.Errorf("another subscription's delivery %+v was touched", d)
+	}
+}
+
+// A delivery in flight while its subscription is paused must not go back to
+// pending when its attempt fails.
+func TestFailedAttemptOfAPausedSubscriptionIsNotRetried(t *testing.T) {
+	e := newEnv(t)
+	srv := httptest.NewTLSServer(&recorder{script: []int{500}})
+	defer srv.Close()
+	fx := e.newSubscription(t, srv.URL)
+	id := e.newDelivery(t, fx)
+	eng := e.engine(t, srv, newClock())
+	ctx := context.Background()
+
+	claimed, finished, err := eng.claim(ctx, fx.tenant)
+	if err != nil || len(claimed) != 1 {
+		t.Fatalf("claim = %d, %v", len(claimed), err)
+	}
+	e.exec(t, `UPDATE webhook_subscriptions SET active=false WHERE id=$1`, fx.sub)
+	if err := eng.record(ctx, fx.tenant, append(finished, eng.sendAll(ctx, claimed)...)); err != nil {
+		t.Fatal(err)
+	}
+	if d := e.delivery(t, id); d.Status != "failed" || d.Error != errTextPaused {
+		t.Errorf("delivery %+v, want failed with %q", d, errTextPaused)
+	}
+	if got := e.scalar(t, `SELECT consecutive_failures::text FROM webhook_subscriptions WHERE id=$1`, fx.sub); got != "0" {
+		t.Errorf("consecutive_failures %s, want 0", got)
 	}
 }

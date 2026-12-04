@@ -39,6 +39,9 @@ const (
 	// errTextForbiddenAddress is stored instead of the dial error of a refused
 	// target, which would name the address a host resolved to.
 	errTextForbiddenAddress = "Zieladresse nicht erlaubt"
+	// errTextPaused is the reason of deliveries that were still waiting when
+	// their subscription was paused.
+	errTextPaused = "Abonnement pausiert"
 )
 
 // Options configure an Engine. The zero value is the production setting.
@@ -204,7 +207,7 @@ func (e *Engine) claim(ctx context.Context, tenantID string) (claimed []claimedD
 				FOR UPDATE SKIP LOCKED)
 			UPDATE webhook_deliveries d SET next_attempt_at=$4
 			FROM due, webhook_subscriptions s
-			WHERE d.id=due.id AND s.tenant_id=d.tenant_id AND s.id=d.subscription_id
+			WHERE d.id=due.id AND s.tenant_id=d.tenant_id AND s.id=d.subscription_id AND s.active
 			RETURNING d.id::text, d.tenant_id::text, d.subscription_id::text, d.source, d.source_id::text,
 			          d.event_type, d.created_at, d.attempts, s.url, s.secret`,
 			tenantID, now, batchSize, now.Add(lease))
@@ -318,21 +321,31 @@ func (e *Engine) record(ctx context.Context, tenantID string, outcomes []outcome
 }
 
 func recordOutcome(ctx context.Context, tx pgx.Tx, tenantID string, o outcome) error {
-	status, next := "succeeded", o.at
+	status, next, errText := "succeeded", o.at, o.errText
+	// givenUp marks a delivery that used all its attempts, which counts toward
+	// pausing the subscription.
+	givenUp := false
 	switch {
 	case o.ok:
+		errText = ""
 	case o.unsendable:
 		status = "failed"
 	default:
-		if delay, retry := RetryDelay(o.attempts); retry {
-			status, next = "pending", o.at.Add(delay)
-		} else {
-			status = "failed"
+		delay, retry := RetryDelay(o.attempts)
+		switch {
+		case !retry:
+			status, givenUp = "failed", true
+		default:
+			paused, err := subscriptionPaused(ctx, tx, tenantID, o.subscriptionID)
+			if err != nil {
+				return err
+			}
+			if paused {
+				status, errText = "failed", errTextPaused
+			} else {
+				status, next = "pending", o.at.Add(delay)
+			}
 		}
-	}
-	errText := o.errText
-	if o.ok {
-		errText = ""
 	}
 	if _, err := tx.Exec(ctx, `
 		UPDATE webhook_deliveries
@@ -347,14 +360,40 @@ func recordOutcome(ctx context.Context, tx pgx.Tx, tenantID string, o outcome) e
 		_, err := tx.Exec(ctx, `UPDATE webhook_subscriptions SET consecutive_failures=0, updated_at=$3
 			WHERE tenant_id=$1 AND id=$2 AND consecutive_failures > 0`, tenantID, o.subscriptionID, o.at)
 		return err
-	case status == "failed" && !o.unsendable:
-		_, err := tx.Exec(ctx, `UPDATE webhook_subscriptions
+	case givenUp:
+		var active bool
+		err := tx.QueryRow(ctx, `UPDATE webhook_subscriptions
 			SET consecutive_failures=consecutive_failures+1,
 			    active=active AND consecutive_failures+1 < $3, updated_at=$4
-			WHERE tenant_id=$1 AND id=$2`, tenantID, o.subscriptionID, FailureLimit, o.at)
-		return err
+			WHERE tenant_id=$1 AND id=$2 RETURNING active`,
+			tenantID, o.subscriptionID, FailureLimit, o.at).Scan(&active)
+		if err != nil || active {
+			return err
+		}
+		return FailPendingDeliveries(ctx, tx, tenantID, o.subscriptionID, o.at)
 	}
 	return nil
+}
+
+// subscriptionPaused reads the flag with a share lock, so a concurrent pause
+// either shows here or waits and then fails this delivery with the others.
+func subscriptionPaused(ctx context.Context, tx pgx.Tx, tenantID, subscriptionID string) (bool, error) {
+	var active bool
+	err := tx.QueryRow(ctx, `SELECT active FROM webhook_subscriptions WHERE tenant_id=$1 AND id=$2 FOR SHARE`,
+		tenantID, subscriptionID).Scan(&active)
+	return !active && err == nil, err
+}
+
+// FailPendingDeliveries ends the pending deliveries of a subscription that was
+// paused, so nothing is sent after the resume that the receiver did not expect;
+// they can be sent again by hand. It runs in a transaction with the tenant
+// context set.
+func FailPendingDeliveries(ctx context.Context, tx pgx.Tx, tenantID, subscriptionID string, at time.Time) error {
+	_, err := tx.Exec(ctx, `UPDATE webhook_deliveries
+		SET status='failed', last_error=$4, updated_at=$3
+		WHERE tenant_id=$1 AND subscription_id=$2 AND status='pending'`,
+		tenantID, subscriptionID, at, errTextPaused)
+	return err
 }
 
 // truncate cuts s to at most n bytes and drops what Postgres text cannot hold:
