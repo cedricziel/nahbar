@@ -16,7 +16,7 @@ Mandantenfähige Software für **niedrigschwellige Betreuungsdienste** nach § 4
 - **Dienstplanung** – wiederkehrende Einsätze, Wochenansicht, Konfliktprüfung, Vertretung und Veröffentlichung.
 - **Auslastungsplanung** – Soll, Plan und Ist je Mitarbeiter inkl. Über-/Unterstunden.
 - **Urlaub & Abwesenheit** – Anträge, Genehmigung, Salden, Krankmeldungen und Kalender.
-- **Rechnungen** – je Kostenträger, aus abgeschlossenen Einsätzen, fortlaufende Nummer, PDF und Storno.
+- **Rechnungen** – je Kostenträger, aus abgeschlossenen Einsätzen, fortlaufende Nummer, PDF, Storno und Export für die Buchhaltung (CSV, DATEV-Buchungsstapel).
 - **Fahrtkosten** – 0,30 €/km, Geotagging nur bei Check-in/Check-out, Routing, Freigabe und Lohnexport.
 - **Feld-App** – Tagesplan, Check-in/Out, Unterschrift, Fotos, Sprachmemo, Offline-Warteschlange.
 - **Dashboard** – Kennzahlen, Budgetwarnungen, Tagesübersicht und Drilldowns.
