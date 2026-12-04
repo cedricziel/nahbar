@@ -33,7 +33,7 @@ Das System SHALL Mitarbeiter mit Vor- und Nachname, Kontaktdaten, Eintrittsdatum
 #### Scenario: Austrittsdatum beendet bestehende Planung
 
 - **WHEN** das Büro für einen Mitarbeiter das Austrittsdatum 14. Dezember 2026 speichert oder auf diesen Tag vorzieht und er offene oder später endende Serien sowie geplante, weder begonnene noch abgerechnete Einsätze nach diesem Tag hat
-- **THEN** enden diese Serien in derselben Speicherung am 14. Dezember 2026, die Einsätze danach bleiben geplant und werden in der Wochenansicht als „Vertretung nötig" markiert, und die Antwort nennt die Zahl der beendeten Serien und der Einsätze, die eine Vertretung brauchen, etwa „3 Einsätze nach dem Austritt brauchen eine Vertretung"; Serien, die spätestens am Austrittstag enden, sowie begonnene und abgerechnete Einsätze bleiben unverändert
+- **THEN** enden diese Serien in derselben Speicherung am 14. Dezember 2026, die Einsätze danach bleiben geplant und werden in der Wochenansicht als „Vertretung nötig" markiert, und der Stammdatendialog meldet nach dem Speichern die Zahl der beendeten Serien und der Einsätze, die eine Vertretung brauchen, etwa „3 Einsätze nach dem Austritt brauchen eine Vertretung"; Serien, die spätestens am Austrittstag enden, sowie begonnene und abgerechnete Einsätze bleiben unverändert
 
 #### Scenario: Austrittsdatum später verschieben
 
