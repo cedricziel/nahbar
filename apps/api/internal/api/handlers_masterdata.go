@@ -111,6 +111,10 @@ func (s *Server) getClient(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "invalid client id")
 		return
 	}
+	if c.Role == "field" || (c.Role == "client" && c.ClientID != id) {
+		fail(w, http.StatusForbidden, "not allowed for this role")
+		return
+	}
 	item, err := scanClient(s.q(r).QueryRow(r.Context(), clientSelect+" WHERE c.tenant_id=$1 AND c.id=$2", c.TenantID, id))
 	if err != nil {
 		fail(w, http.StatusNotFound, "client not found")
@@ -311,6 +315,10 @@ func (s *Server) listEmployees(w http.ResponseWriter, r *http.Request) {
 func (s *Server) getEmployee(w http.ResponseWriter, r *http.Request) {
 	c := claimsFrom(r.Context())
 	id := chi.URLParam(r, "id")
+	if c.Role == "client" || (c.Role == "field" && c.EmployeeID != id) {
+		fail(w, http.StatusForbidden, "not allowed for this role")
+		return
+	}
 	item, err := scanEmployee(s.q(r).QueryRow(r.Context(), employeeSelect+" WHERE e.tenant_id=$1 AND e.id=$2", c.TenantID, id))
 	if err != nil {
 		fail(w, http.StatusNotFound, "employee not found")

@@ -19,9 +19,9 @@
 ## 3. Phase 1 – Datenmodell, Mandanten und Zugriff
 
 - [ ] 3.1 Migration für Mandanten, Benutzer, Kunden, Kostenträger, Leistungen, Mitarbeiter, Einsätze, Abwesenheiten, Rechnungen und Fahrten schreiben; `migrate` läuft auf leerer Datenbank fehlerfrei
-- [ ] 3.2 `tenant_id` und RLS-Policies für alle fachlichen Tabellen ergänzen; Integrationstest mit zwei Mandanten liefert keine fremden Datensätze
+- [x] 3.2 `tenant_id` und RLS-Policies für alle fachlichen Tabellen ergänzen; Integrationstest mit zwei Mandanten liefert keine fremden Datensätze
 - [ ] 3.3 Login, JWT, Passwort-Hashing und Rate-Limit implementieren; Tests für gültige, falsche und abgelaufene Anmeldung bestehen
-- [ ] 3.4 RBAC-Middleware und objektbezogene Prüfungen für die fünf Rollen implementieren; Tests für Feldkraft, Teamleitung und Kunde bestehen
+- [x] 3.4 RBAC-Middleware und objektbezogene Prüfungen für die fünf Rollen implementieren; Tests für Feldkraft, Teamleitung und Kunde bestehen
 - [ ] 3.5 Kunden-CRUD inkl. Pflegegrad, Kontakten, Kostenträger, Abtretung und Budget implementieren; API-Tests für Anlage, Validierung und Fremdzugriff bestehen
 - [ ] 3.6 Mitarbeiter-CRUD inkl. Beschäftigungsart, Wochenstunden, Qualifikationen und Urlaubsanspruch implementieren; API-Tests bestehen
 - [ ] 3.7 Leistungskatalog und Kostenträger-CRUD inkl. Preis-Gültigkeitsdatum implementieren; Tests für Preis-Snapshot und doppelten Code bestehen
@@ -45,9 +45,9 @@
 ## 5. Phase 3 – Rechnungen und Fahrtkosten
 
 - [ ] 5.1 Rechnungserzeugung aus abgeschlossenen Einsätzen inkl. Gruppierung und Preis-Snapshot implementieren; Tests für zwei Leistungsarten und bereits abgerechnete Einsätze bestehen
-- [ ] 5.2 Lückenlosen Nummernkreis je Mandant und Jahr mit Advisory Lock implementieren; Parallel-Test erzeugt keine doppelten Nummern
+- [x] 5.2 Lückenlosen Nummernkreis je Mandant und Jahr mit Advisory Lock implementieren; Parallel-Test erzeugt keine doppelten Nummern
 - [ ] 5.3 PDF-Template mit allen Pflichtangaben und Gotenberg-Anbindung bauen; Test prüft Pflichtfelder im erzeugten PDF
-- [ ] 5.4 Rechnungsstatus, Zahlungserfassung und Storno mit Gegenrechnung implementieren; Tests für Unveränderbarkeit und Storno bestehen
+- [x] 5.4 Rechnungsstatus, Zahlungserfassung und Storno mit Gegenrechnung implementieren; Tests für Unveränderbarkeit und Storno bestehen
 - [ ] 5.5 Rechnungsliste, Erstellungsdialog, Detailansicht und PDF-Vorschau bauen; Widget-Test deckt Erstellung und Download ab
 - [ ] 5.6 Fahrtenerfassung aus Check-in/Check-out, Routenberechnung, Fallback und manuelle Korrektur implementieren; Tests für Routing, Schätzung und Audit bestehen
 - [ ] 5.7 Fahrtenkette je Arbeitstag mit Kürzere-Strecke-Regel für erste und letzte Fahrt implementieren; Tests für Büro näher, Wohnort näher und Rückfahrt bestehen
