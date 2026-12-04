@@ -62,7 +62,7 @@ docs/         Screenshots und Betriebsdokumentation
 - **Mandanten:** jeder Datensatz trägt `tenant_id`, die API leitet den Mandanten aus dem JWT ab. RLS-Policies sind angelegt; die App-Rolle ist vom Owner getrennt.
 - **Rechnungen:** Preis-Snapshot je Einsatz, lückenloser Nummernkreis `RE-2026-0001` per Advisory Lock, Storno als Gegenrechnung.
 - **Feld:** Geotagging ausschließlich bei Check-in/Check-out, keine Hintergrundverfolgung.
-- **Deploy:** `deploy/hive/deploy.sh` baut API und Flutter-Web lokal, synchronisiert nach Hive und startet den Compose-Stack.
+- **Deploy:** CI baut die Images `ghcr.io/cedricziel/matthias-api` und `matthias-web`; Hive zieht sie per Compose und startet den Stack neu.
 
 ## Schnellstart
 
@@ -127,16 +127,13 @@ openspec validate mvp-prototyp --strict
 
 ## CI & Deployment
 
-[CI](.github/workflows/ci.yml) prüft API, Flutter, OpenSpec und das Docker-Image. [Deploy](.github/workflows/deploy.yml) startet manuell für das GitHub-Environment `hive`. Dafür sind die Secrets `HIVE_HOST`, `HIVE_USER`, `HIVE_SSH_KEY`, `HIVE_DEST`, `APP_URL` und `WEB_PORT` erforderlich. Auf Hive muss unter `HIVE_DEST` bereits eine konfigurierte `.env` liegen.
+[CI](.github/workflows/ci.yml) prüft API, Flutter und OpenSpec, baut die Images `ghcr.io/cedricziel/matthias-api` und `ghcr.io/cedricziel/matthias-web`, testet sie mit einem Compose-Smoke-Test und veröffentlicht sie bei jedem Push auf `main` mit den Tags `<Commit-SHA>`, `main` und `latest`. Ein Deploy aus GitHub gibt es nicht: Die Runner erreichen Hive im LAN nicht. Hive zieht die Images selbst.
 
 ## Deployment
 
-```bash
-cp deploy/hive/.env.example deploy/hive/.env   # Werte eintragen
-HIVE_HOST=hive HIVE_DEST=/mnt/hive/apps/matthias ./deploy/hive/deploy.sh
-```
+Auf Hive liegen `docker-compose.yml` und `.env` unter `/mnt/hive/apps/matthias`. Ein Deploy zieht die neuen Images und startet die TrueNAS-App `matthias` neu; `IMAGE_TAG` wählt die Version (Commit-SHA oder `main`). Mit Shell-Zugang auf Hive geht dasselbe über `./deploy/hive/deploy.sh`. Ablauf, Rollback und Einrichtung der Registry-Anmeldung: [deploy/hive/README.md](deploy/hive/README.md).
 
-Ziel-URL: `https://nahbar.58lab.org` (Pangolin → Hive:8088). Details in [deploy/hive/README.md](deploy/hive/README.md).
+Ziel-URL: `https://nahbar.58lab.org` (Pangolin → Hive:8088).
 
 ## Betrieb und Datenschutz
 

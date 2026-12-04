@@ -1,55 +1,39 @@
 #!/usr/bin/env bash
+# Pull the images and restart the stack. Run this on Hive, in the directory that
+# holds docker-compose.yml and .env (default: the directory of this script).
+#
+#   IMAGE_TAG=<full commit SHA> ./deploy.sh    # pin a release, also the rollback
+#   ./deploy.sh                                # IMAGE_TAG from .env, else main
+#
+# The primary deploy path is the TrueNAS app (see README.md); this script does
+# the same from a shell. Nothing is built or copied here: CI publishes the images.
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-HIVE_HOST="${HIVE_HOST:-hive}"
-HIVE_DEST="${HIVE_DEST:-/mnt/hive/apps/matthias}"
-WEB_PORT="${WEB_PORT:-8088}"
-APP_URL="${APP_URL:-https://nahbar.58lab.org}"
+DEST="${HIVE_DEST:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}"
+cd "$DEST"
 
-echo "==> Build API (linux/amd64)"
-mkdir -p "$ROOT/deploy/hive/bin"
-cd "$ROOT/apps/api"
-go mod tidy
-for cmd in server migrate seed retention; do
-  output="$cmd"
-  if [[ "$cmd" == server ]]; then output=api; fi
-  CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" \
-    -o "$ROOT/deploy/hive/bin/$output" "./cmd/$cmd"
-done
-
-echo "==> Build Flutter web"
-cd "$ROOT/apps/app"
-flutter pub get
-flutter build web --release
-rm -rf "$ROOT/deploy/hive/web"
-mkdir -p "$ROOT/deploy/hive/web"
-cp -R build/web/. "$ROOT/deploy/hive/web/"
-
-echo "==> Check remote .env"
-ssh "$HIVE_HOST" "test -f '$HIVE_DEST/.env'" || {
-  echo "Missing $HIVE_DEST/.env on $HIVE_HOST. Copy deploy/hive/.env.example and fill it in."
+test -f .env || {
+  echo "Missing $DEST/.env. Copy .env.example and fill it in."
+  exit 1
+}
+grep -q '^APP_DB_PASSWORD=.' .env || {
+  echo "$DEST/.env lacks APP_DB_PASSWORD. Add it (see .env.example) before deploying."
   exit 1
 }
 
-ssh "$HIVE_HOST" "grep -q '^APP_DB_PASSWORD=.' '$HIVE_DEST/.env'" || {
-  echo "$HIVE_DEST/.env on $HIVE_HOST lacks APP_DB_PASSWORD. Add it (see deploy/hive/.env.example) before deploying."
-  exit 1
-}
-
-echo "==> Sync release to $HIVE_HOST:$HIVE_DEST"
-ssh "$HIVE_HOST" "mkdir -p '$HIVE_DEST'"
-rsync -az --exclude '.env' --exclude 'data' --exclude 'releases' \
-  "$ROOT/deploy/hive/" "$HIVE_HOST:$HIVE_DEST/"
-rsync -az --delete "$ROOT/deploy/hive/web/" "$HIVE_HOST:$HIVE_DEST/web/"
+echo "==> Pull images (tag: ${IMAGE_TAG:-from .env, default main})"
+docker compose pull
 
 echo "==> Start stack"
-ssh "$HIVE_HOST" "cd '$HIVE_DEST' && docker compose --env-file .env up -d --build --remove-orphans && docker compose ps"
+docker compose up -d --remove-orphans
+docker compose ps
 
 echo "==> Healthcheck"
-ssh "$HIVE_HOST" "curl -fsS 'http://127.0.0.1:${WEB_PORT}/healthz' >/dev/null" || {
-  echo "Healthcheck failed. Check: ssh $HIVE_HOST 'cd $HIVE_DEST && docker compose logs --tail=100'"
+web_port="$(docker compose port web 80)"
+curl --retry 12 --retry-delay 5 --retry-connrefused -fsS "http://127.0.0.1:${web_port##*:}/healthz" >/dev/null || {
+  echo "Healthcheck failed. Check: cd $DEST && docker compose logs --tail=100"
   exit 1
 }
 
-echo "Deployed: $APP_URL"
+echo "Deployed. Running images:"
+docker compose images
