@@ -133,6 +133,7 @@ type Client struct {
 	EndDate                 *time.Time `json:"endDate,omitempty"`
 	Notes                   string     `json:"notes"`
 	Contacts                []Contact  `json:"contacts"`
+	InsuranceNumber         string     `json:"insuranceNumber"`
 	BudgetUsedCents         int        `json:"budgetUsedCents"`
 	BudgetRemainingCents    int        `json:"budgetRemainingCents"`
 	BudgetPercent           float64    `json:"budgetPercent"`
