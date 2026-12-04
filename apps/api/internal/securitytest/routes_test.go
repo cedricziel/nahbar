@@ -31,6 +31,7 @@ type route struct {
 var (
 	officePDL         = []string{"office", "pdl"}
 	officePDLTeamlead = []string{"office", "pdl", "teamlead"}
+	staff             = []string{"office", "pdl", "teamlead", "field"}
 )
 
 var routes = []route{
@@ -110,6 +111,9 @@ var routes = []route{
 	{Method: "PUT", Pattern: "/api/v1/visits/{id}/reschedule", Roles: officePDLTeamlead, Kind: "visit"},
 	{Method: "POST", Pattern: "/api/v1/visits/{id}/checkin", Kind: "visit"},
 	{Method: "POST", Pattern: "/api/v1/visits/{id}/checkout", Kind: "visit"},
+	{Method: "GET", Pattern: "/api/v1/visits/{id}/attachments", Roles: staff, Kind: "visit"},
+	{Method: "POST", Pattern: "/api/v1/visits/{id}/attachments", Roles: staff, Kind: "visit"},
+	{Method: "GET", Pattern: "/api/v1/visits/{id}/attachments/{attachmentId}", Roles: staff, Kind: "visit"},
 
 	{Method: "GET", Pattern: "/api/v1/mileage-rates"},
 	{Method: "POST", Pattern: "/api/v1/mileage-rates", Roles: officePDL},
