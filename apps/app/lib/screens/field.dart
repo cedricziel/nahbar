@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import 'package:signature/signature.dart';
 
 import '../app_state.dart';
@@ -706,9 +707,55 @@ class _FieldVisitCardState extends State<_FieldVisitCard> {
   }
 }
 
-class _WeekTab extends StatelessWidget {
+class _WeekTab extends StatefulWidget {
+  @override
+  State<_WeekTab> createState() => _WeekTabState();
+}
+
+class _WeekTabState extends State<_WeekTab> {
+  final _monday = AppState.currentMonday();
+  bool _stale = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  Future<void> _load() async {
+    try {
+      await appState.loadWeekVisits(_monday);
+      if (mounted && _stale) setState(() => _stale = false);
+    } catch (_) {
+      if (mounted) setState(() => _stale = true);
+    }
+  }
+
+  String get _range {
+    final sunday = _monday.add(const Duration(days: 6));
+    final month = DateFormat('MMMM', 'de_DE');
+    if (sunday.month == _monday.month) {
+      return '${_monday.day}. – ${sunday.day}. ${month.format(sunday)}';
+    }
+    final day = DateFormat('d. MMMM', 'de_DE');
+    return '${day.format(_monday)} – ${day.format(sunday)}';
+  }
+
   @override
   Widget build(BuildContext context) {
+    final end = _monday.add(const Duration(days: 7));
+    final weekVisits = appState.visits
+        .where(
+          (v) =>
+              v.publishState != 'draft' &&
+              !v.start.isBefore(_monday) &&
+              v.start.isBefore(end),
+        )
+        .toList();
+    final days = <int, List<Visit>>{};
+    for (final v in weekVisits) {
+      days.putIfAbsent(v.start.weekday, () => []).add(v);
+    }
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -721,78 +768,173 @@ class _WeekTab extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 2),
-        const Text(
-          '24. – 30. November · 28 Einsätze',
-          style: TextStyle(fontSize: 12, color: NahbarColors.muted),
+        Text(
+          '$_range · ${_summary(weekVisits)}',
+          style: const TextStyle(fontSize: 12, color: NahbarColors.muted),
         ),
         const SizedBox(height: 14),
-        for (final day in [
-          'Montag',
-          'Dienstag',
-          'Mittwoch',
-          'Donnerstag',
-          'Freitag',
-        ])
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: NahbarColors.border),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: NahbarColors.tealSoft,
-                      borderRadius: BorderRadius.circular(10),
+        if (_stale)
+          const Padding(
+            padding: EdgeInsets.only(bottom: 10),
+            child: Text(
+              'Aktualisierung fehlgeschlagen – letzter Stand wird angezeigt.',
+              style: TextStyle(fontSize: 11, color: NahbarColors.amber),
+            ),
+          ),
+        if (weekVisits.isEmpty)
+          const Text(
+            'Für diese Woche sind keine Einsätze veröffentlicht.',
+            style: AppText.small,
+          ),
+        for (final weekday in days.keys.toList()..sort())
+          _WeekDayCard(
+            date: _monday.add(Duration(days: weekday - 1)),
+            visits: days[weekday]!,
+          ),
+      ],
+    );
+  }
+}
+
+String _summary(List<Visit> list) {
+  final minutes = list.fold(
+    0,
+    (sum, v) => sum + v.end.difference(v.start).inMinutes,
+  );
+  return '${list.length} ${list.length == 1 ? 'Einsatz' : 'Einsätze'} · ${hours(minutes / 60)}';
+}
+
+class _WeekDayCard extends StatelessWidget {
+  const _WeekDayCard({required this.date, required this.visits});
+  final DateTime date;
+  final List<Visit> visits;
+
+  @override
+  Widget build(BuildContext context) {
+    final name = weekdayDe(date);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: NahbarColors.border),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: NahbarColors.tealSoft,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    name.substring(0, 2).toUpperCase(),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      color: NahbarColors.teal,
                     ),
-                    child: Text(
-                      day.substring(0, 2).toUpperCase(),
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                        color: NahbarColors.teal,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        name,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
+                      Text(
+                        '${dateShort(date)} · ${_summary(visits)}',
+                        style: const TextStyle(
+                          fontSize: 10.5,
+                          color: NahbarColors.muted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            for (final v in visits) _WeekVisitRow(visit: v),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _WeekVisitRow extends StatelessWidget {
+  const _WeekVisitRow({required this.visit});
+  final Visit visit;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: () => context.push('/visits/${visit.id}'),
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: const EdgeInsets.only(top: 10),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: 84,
+              child: Text(
+                '${timeDe(visit.start)} – ${timeDe(visit.end)}',
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: NahbarColors.teal,
+                ),
+              ),
+            ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    visit.clientName,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          day,
-                          style: const TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const Text(
-                          '3 Einsätze · 5,5 h',
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            color: NahbarColors.muted,
-                          ),
-                        ),
-                      ],
+                  Text(
+                    visit.serviceName,
+                    style: const TextStyle(
+                      fontSize: 10.5,
+                      color: NahbarColors.muted,
                     ),
                   ),
-                  const Icon(
-                    Icons.chevron_right,
-                    size: 18,
-                    color: NahbarColors.muted,
-                  ),
+                  if (visit.publishState == 'changed')
+                    const Padding(
+                      padding: EdgeInsets.only(top: 4),
+                      child: StatusChip('Geändert', NahbarColors.amber),
+                    ),
                 ],
               ),
             ),
-          ),
-      ],
+            if (visit.status == 'completed')
+              const Icon(
+                Icons.check_circle,
+                size: 16,
+                color: NahbarColors.green,
+              ),
+          ],
+        ),
+      ),
     );
   }
 }

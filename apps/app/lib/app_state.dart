@@ -337,6 +337,22 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Reloads the visits of the ISO week starting at [monday], so visits that
+  /// were published, moved or handed to a substitute since login show up.
+  Future<void> loadWeekVisits(DateTime monday) async {
+    if (!connected) return;
+    final sunday = monday.add(const Duration(days: 6));
+    await _save('week-visits', () => _api.visitsBetween(monday, sunday), (
+      items,
+    ) {
+      final end = monday.add(const Duration(days: 7));
+      visits
+        ..removeWhere((v) => !v.start.isBefore(monday) && v.start.isBefore(end))
+        ..addAll(items)
+        ..sort((first, second) => first.start.compareTo(second.start));
+    });
+  }
+
   Future<void> loadNewVisits() async {
     if (!connected) return;
     await _save('visits', _api.visits, (items) {
