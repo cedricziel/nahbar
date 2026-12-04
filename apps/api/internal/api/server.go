@@ -103,12 +103,14 @@ func (s *Server) Handler() http.Handler {
 
 	r.Route("/api/v1", func(r chi.Router) {
 		r.Post("/auth/login", s.login)
+		r.Post("/auth/set-password", s.setPassword)
 
 		r.Group(func(r chi.Router) {
 			r.Use(s.authenticate)
 			r.Use(s.tenantTx)
 
 			r.Get("/me", s.me)
+			r.Post("/auth/password", s.changePassword)
 			r.Get("/assistant/capabilities", s.assistantCapabilities)
 			r.Post("/assistant/chat", s.assistantChat)
 			r.Post("/assistant/confirm", s.assistantConfirm)
