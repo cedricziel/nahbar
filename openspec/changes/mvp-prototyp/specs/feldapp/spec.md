@@ -60,8 +60,8 @@ Das System SHALL je Einsatz einen Check-in und Check-out mit tatsächlicher Uhrz
 
 #### Scenario: Übergabe während des Check-ins
 
-- **WHEN** ein Einsatz einer Vertretung übergeben wird, während die ursprüngliche Feldkraft gerade ein- oder auscheckt
-- **THEN** wartet der Check-in oder Check-out auf die Übergabe und lehnt danach mit `409 Conflict` und dem Grund `reassigned` ab, ohne den Einsatz zu ändern
+- **WHEN** eine Übergabe an eine Vertretung den Einsatz bereits gesperrt hat und die ursprüngliche Feldkraft in diesem Moment ein- oder auscheckt
+- **THEN** wartet der Check-in oder Check-out auf die Übergabe und lehnt danach mit `409 Conflict` und dem Grund `reassigned` ab, ohne den Einsatz zu ändern; sperrt umgekehrt der Check-in oder Check-out zuerst, wartet die Übergabe
 
 ### Requirement: Leistungsnachweis
 
