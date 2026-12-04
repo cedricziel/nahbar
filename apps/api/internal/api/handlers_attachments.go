@@ -47,9 +47,10 @@ func scanAttachment(row interface{ Scan(...any) error }) (Attachment, error) {
 
 // visitForAttachments answers who may touch a visit's attachments: the field
 // user of a published visit, office and PDL for every visit, team leads for
-// their team's visits. It writes the refusal
-// itself; foreign visits are a sync conflict only when [writing] and the visit
-// was handed to a substitute.
+// their team's visits. It writes the refusal itself; foreign visits are a sync
+// conflict only when [writing] and the visit was handed to a substitute.
+// When [writing], the visit row stays locked until the request commits, so a
+// handover cannot land between this check and the upload.
 func (s *Server) visitForAttachments(w http.ResponseWriter, r *http.Request, writing bool) (visitID, status, invoiceID string, ok bool) {
 	c := claimsFrom(r.Context())
 	visitID = chi.URLParam(r, "id")
@@ -61,14 +62,17 @@ func (s *Server) visitForAttachments(w http.ResponseWriter, r *http.Request, wri
 		employeeID, clientID, originalID string
 		published                        bool
 	)
+	lock := ""
+	if writing {
+		lock = " FOR NO KEY UPDATE OF v"
+	}
 	err := s.q(r).QueryRow(r.Context(), `
 		SELECT v.employee_id::text, v.client_id::text, v.status, COALESCE(v.invoice_id::text,''),
 		       COALESCE(v.original_employee_id::text,''), v.published_at IS NOT NULL
-		FROM visits v JOIN employees e ON e.id=v.employee_id
-		WHERE v.tenant_id=$1 AND v.id=$2 AND `+teamScopeCond("e.team", 3),
-		append([]any{c.TenantID, visitID}, teamScopeParams(c)...)...).
+		FROM visits v
+		WHERE v.tenant_id=$1 AND v.id=$2`+lock, c.TenantID, visitID).
 		Scan(&employeeID, &clientID, &status, &invoiceID, &originalID, &published)
-	if err != nil || (c.Role == "field" && !published) {
+	if err != nil || (c.Role == "field" && !published) || !s.employeeInTeamScope(r, c, employeeID) {
 		fail(w, http.StatusNotFound, "visit not found")
 		return
 	}
