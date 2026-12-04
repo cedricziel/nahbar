@@ -147,7 +147,7 @@ func (s *Server) createWebhook(w http.ResponseWriter, r *http.Request) {
 		EventTypes []string `json:"eventTypes"`
 	}
 	if err := decode(r, &req); err != nil {
-		fail(w, http.StatusBadRequest, "invalid body")
+		fail(w, http.StatusBadRequest, "invalid payload")
 		return
 	}
 	f := fieldErrors{}
@@ -190,7 +190,7 @@ func (s *Server) updateWebhook(w http.ResponseWriter, r *http.Request) {
 		Active     *bool     `json:"active"`
 	}
 	if err := decode(r, &req); err != nil {
-		fail(w, http.StatusBadRequest, "invalid body")
+		fail(w, http.StatusBadRequest, "invalid payload")
 		return
 	}
 	f := fieldErrors{}
