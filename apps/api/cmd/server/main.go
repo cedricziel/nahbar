@@ -44,8 +44,7 @@ func main() {
 	}
 	defer pool.Close()
 	if err := otelpgx.RecordStats(pool); err != nil {
-		slog.Error("database pool metrics failed", "error", err)
-		os.Exit(1)
+		slog.Warn("database pool metrics unavailable", "error", err)
 	}
 
 	if cfg.MigrateOnStart {
