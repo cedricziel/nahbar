@@ -163,9 +163,7 @@ class _Sidebar extends StatelessWidget {
               compact ? 18 : 22,
               18,
             ),
-            child: compact
-                ? const Icon(Icons.spa_outlined, color: Colors.white, size: 30)
-                : const NahbarMark(),
+            child: compact ? const NahbarGlyph(size: 30) : const NahbarMark(),
           ),
           if (!compact)
             Padding(

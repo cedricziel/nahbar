@@ -16,11 +16,12 @@ class NahbarMark extends StatelessWidget {
         Container(
           width: size + 8,
           height: size + 8,
+          padding: const EdgeInsets.all(3),
           decoration: BoxDecoration(
             color: color.withValues(alpha: 0.12),
             borderRadius: BorderRadius.circular(10),
           ),
-          child: Icon(Icons.spa_outlined, color: color, size: size),
+          child: NahbarGlyph(color: color),
         ),
         const SizedBox(width: 10),
         Text(
@@ -35,6 +36,60 @@ class NahbarMark extends StatelessWidget {
       ],
     );
   }
+}
+
+/// The app icon's motif: two people whose bodies form a heart. The left one
+/// takes [color], the right one a warm accent that reads on light and dark.
+class NahbarGlyph extends StatelessWidget {
+  const NahbarGlyph({super.key, this.color = Colors.white, this.size});
+  final Color color;
+  final double? size;
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: size,
+    child: CustomPaint(
+      painter: _GlyphPainter(
+        color,
+        color.computeLuminance() > 0.5
+            ? const Color(0xFFFBBF77)
+            : NahbarColors.amber,
+      ),
+    ),
+  );
+}
+
+class _GlyphPainter extends CustomPainter {
+  const _GlyphPainter(this.left, this.right);
+  final Color left;
+  final Color right;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // Drawn on the icon's 512 grid, cropped to the glyph's box 112..400 x 100..408.
+    final s = size.shortestSide / 308;
+    canvas
+      ..translate((size.width - 288 * s) / 2, (size.height - 308 * s) / 2)
+      ..scale(s)
+      ..translate(-112, -100);
+    Path half(double dir) => Path()
+      ..moveTo(256, 408)
+      ..cubicTo(256 - 60 * dir, 368, 256 - 144 * dir, 310, 256 - 144 * dir, 250)
+      ..cubicTo(256 - 144 * dir, 210, 256 - 114 * dir, 188, 256 - 78 * dir, 188)
+      ..cubicTo(256 - 42 * dir, 188, 256 - 16 * dir, 210, 256, 236)
+      ..close();
+    final l = Paint()..color = left;
+    final r = Paint()..color = right;
+    canvas
+      ..drawCircle(const Offset(190, 146), 46, l)
+      ..drawCircle(const Offset(322, 146), 46, r)
+      ..drawPath(half(1), l)
+      ..drawPath(half(-1), r);
+  }
+
+  @override
+  bool shouldRepaint(_GlyphPainter old) =>
+      old.left != left || old.right != right;
 }
 
 class PageHeader extends StatelessWidget {
