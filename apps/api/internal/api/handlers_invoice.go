@@ -439,27 +439,10 @@ func (s *Server) invoicePDF(w http.ResponseWriter, r *http.Request) {
 	}
 	inv.Lines = lines
 
-	var t Tenant
-	if err := s.q(r).QueryRow(r.Context(), `
-		SELECT id::text, name, slug, street, zip, city, phone, email, tax_id, ik_number,
-		       logo_url, office_address, office_lat, office_lng
-		FROM tenants WHERE id=$1`, c.TenantID).
-		Scan(&t.ID, &t.Name, &t.Slug, &t.Street, &t.Zip, &t.City, &t.Phone, &t.Email,
-			&t.TaxID, &t.IKNumber, &t.LogoURL, &t.OfficeAddress, &t.OfficeLat, &t.OfficeLng); err != nil {
-		fail(w, http.StatusInternalServerError, "could not load provider")
+	provider, rec, err := s.letterParties(r, c.TenantID, inv)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not load invoice parties")
 		return
-	}
-
-	rec := pdf.Recipient{Name: inv.ClientName}
-	if inv.PayerID != nil && *inv.PayerID != "" {
-		if err := s.q(r).QueryRow(r.Context(), `SELECT name, street, zip, city FROM payers WHERE tenant_id=$1 AND id=$2`,
-			c.TenantID, *inv.PayerID).Scan(&rec.Name, &rec.Street, &rec.Zip, &rec.City); err != nil {
-			fail(w, http.StatusInternalServerError, "could not load payer")
-			return
-		}
-	} else {
-		_ = s.q(r).QueryRow(r.Context(), `SELECT street, zip, city FROM clients WHERE tenant_id=$1 AND id=$2`,
-			c.TenantID, inv.ClientID).Scan(&rec.Street, &rec.Zip, &rec.City)
 	}
 
 	docLines := make([]pdf.Line, 0, len(lines))
@@ -473,21 +456,17 @@ func (s *Server) invoicePDF(w http.ResponseWriter, r *http.Request) {
 	}
 	invDate := ""
 	if inv.IssuedAt != nil {
-		invDate = inv.IssuedAt.Format("02.01.2006")
+		invDate = deDay(*inv.IssuedAt)
 	}
 	due := ""
 	if inv.DueDate != nil {
 		due = deDate(*inv.DueDate)
 	}
-	body, err := pdf.InvoicePDF(
-		pdf.Provider{Name: t.Name, Street: t.Street, Zip: t.Zip, City: t.City, Phone: t.Phone,
-			Email: t.Email, TaxID: t.TaxID, IKNumber: t.IKNumber},
-		rec,
-		pdf.Invoice{
-			Number: inv.Number, Status: inv.Status, Date: invDate, DueDate: due,
-			PeriodStart: deDate(inv.PeriodStart), PeriodEnd: deDate(inv.PeriodEnd),
-			Lines: docLines, TotalCents: inv.TotalCents, Note: inv.Notes,
-		})
+	body, err := pdf.InvoicePDF(provider, rec, pdf.Invoice{
+		Number: inv.Number, Status: inv.Status, Date: invDate, DueDate: due,
+		PeriodStart: deDate(inv.PeriodStart), PeriodEnd: deDate(inv.PeriodEnd),
+		Lines: docLines, TotalCents: inv.TotalCents, Note: inv.Notes,
+	})
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not render pdf")
 		return
@@ -563,6 +542,29 @@ func decodeOptional(r *http.Request, v any) error {
 		return nil
 	}
 	return err
+}
+
+// deDay formats a timestamp as a German calendar date.
+func deDay(t time.Time) string { return t.Format("02.01.2006") }
+
+// letterParties loads the tenant letterhead and the addressee of an invoice:
+// the payer when there is one, otherwise the client.
+func (s *Server) letterParties(r *http.Request, tenantID string, inv Invoice) (pdf.Provider, pdf.Recipient, error) {
+	var p pdf.Provider
+	if err := s.q(r).QueryRow(r.Context(), `
+		SELECT name, street, zip, city, phone, email, tax_id, ik_number FROM tenants WHERE id=$1`, tenantID).
+		Scan(&p.Name, &p.Street, &p.Zip, &p.City, &p.Phone, &p.Email, &p.TaxID, &p.IKNumber); err != nil {
+		return p, pdf.Recipient{}, err
+	}
+	rec := pdf.Recipient{Name: inv.ClientName}
+	if inv.PayerID != nil && *inv.PayerID != "" {
+		err := s.q(r).QueryRow(r.Context(), `SELECT name, street, zip, city FROM payers WHERE tenant_id=$1 AND id=$2`,
+			tenantID, *inv.PayerID).Scan(&rec.Name, &rec.Street, &rec.Zip, &rec.City)
+		return p, rec, err
+	}
+	_ = s.q(r).QueryRow(r.Context(), `SELECT street, zip, city FROM clients WHERE tenant_id=$1 AND id=$2`,
+		tenantID, inv.ClientID).Scan(&rec.Street, &rec.Zip, &rec.City)
+	return p, rec, nil
 }
 
 func deDate(s string) string {

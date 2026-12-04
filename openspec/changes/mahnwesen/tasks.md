@@ -9,12 +9,12 @@
 
 ## 2. App
 
-- [ ] 2.1 `ApiClient`, `AppState` und Mapping für Mahnwesen ergänzen; Unit-Test des Mappings besteht
-- [ ] 2.2 `DunningPage` an die API anbinden, Demo-Modus als Fallback behalten; Widget-Test besteht
-- [ ] 2.3 Layout bei 320 px prüfen; Widget-Test ohne Überlauf besteht
+- [x] 2.1 `ApiClient`, `AppState` und Mapping für Mahnwesen ergänzen; Unit-Test des Mappings besteht
+- [x] 2.2 `DunningPage` an die API anbinden, Demo-Modus als Fallback behalten; Widget-Test besteht
+- [x] 2.3 Layout bei 320 px prüfen; Widget-Test ohne Überlauf besteht
 
 ## 3. Später
 
-- [ ] 3.1 PDF-Mahnschreiben auf Basis von `internal/pdf`; PDF lässt sich herunterladen
-- [ ] 3.2 Gebühren je Mandant in den Einstellungen bearbeitbar machen; Änderung wirkt auf die nächste Mahnung
+- [x] 3.1 PDF-Mahnschreiben auf Basis von `internal/pdf`; PDF lässt sich herunterladen
+- [x] 3.2 Gebühren je Mandant in den Einstellungen bearbeitbar machen; Änderung wirkt auf die nächste Mahnung
 - [ ] 3.3 Mahnwesen auf Hive deployen; `https://nahbar.58lab.org` zeigt Mahnstufen

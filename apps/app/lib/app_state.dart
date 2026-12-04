@@ -580,6 +580,21 @@ class AppState extends ChangeNotifier {
   }
 
   /// True while a Mahnlauf escalates invoices one by one.
+  /// Stores the fee in cents for each dunning level; it applies to the next
+  /// escalation, earlier fees stay as charged.
+  Future<void> setDunningFees(List<int> fees) async {
+    if (!connected) {
+      dunningFees = List.of(fees);
+      notifyListeners();
+      return;
+    }
+    await _save(
+      'dunning-fees',
+      () => _api.setDunningFees(fees),
+      (saved) => dunningFees = saved,
+    );
+  }
+
   bool dunningRunActive = false;
 
   /// Escalates [invoiceId] from [fromLevel], the level the user saw. Returns

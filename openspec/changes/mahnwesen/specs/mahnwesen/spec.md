@@ -44,6 +44,50 @@ Das System SHALL je Rechnung die Stufen 1 bis 3 nacheinander erfassen und je Stu
 - **WHEN** ein Mandant für Stufe 1 eine Gebühr von 2,50 EUR hinterlegt hat
 - **THEN** erfasst die erste Mahnung dieses Mandanten 2,50 EUR
 
+### Requirement: Mahngebühren einstellen
+
+Das System SHALL Benutzern der Rolle `office` erlauben, die Gebühr je Mahnstufe (1 bis 3) in den Einstellungen des Mandanten zu ändern; erlaubt sind Beträge von 0 EUR bis 1.000 EUR. Eine Änderung MUST nur für Mahnungen gelten, die danach erfasst werden; bereits erhobene Gebühren bleiben unverändert. Jede Änderung MUST im Audit-Trail festgehalten werden.
+
+#### Scenario: Gebühr ändern
+
+- **WHEN** ein Benutzer der Rolle `office` die Gebühr für Stufe 2 auf 7,50 EUR setzt
+- **THEN** erfasst die nächste Mahnung der Stufe 2 dieses Mandanten 7,50 EUR
+- **AND** bereits erfasste Mahnungen behalten ihre Gebühr
+
+#### Scenario: Ungültiger Betrag
+
+- **WHEN** eine negative Gebühr oder eine Gebühr über 1.000 EUR gespeichert werden soll
+- **THEN** lehnt das System die Anfrage ab und lässt die bisherigen Gebühren bestehen
+
+#### Scenario: Andere Rolle
+
+- **WHEN** ein Benutzer der Rolle `pdl` die Gebühren ändern will
+- **THEN** antwortet das System mit „nicht erlaubt"
+
+### Requirement: Mahnschreiben als PDF
+
+Das System SHALL zu jeder erfassten Mahnstufe ein Mahnschreiben als PDF liefern, abrufbar nur für `office` und `pdl`. Die Überschrift MUST der Stufe entsprechen: „Zahlungserinnerung", „1. Mahnung" oder „2. Mahnung". Gebühr und Datum MUST aus dem erfassten Eintrag stammen, damit eine spätere Gebührenänderung ein versendetes Schreiben nicht verändert.
+
+#### Scenario: Inhalt
+
+- **WHEN** ein Mahnschreiben erzeugt wird
+- **THEN** enthält es den Briefkopf des Mandanten, Rechnungsnummer und -datum, das ursprüngliche Fälligkeitsdatum, den Rechnungsbetrag, die bis zu dieser Stufe erhobenen Gebühren, den offenen Betrag und eine Zahlungsfrist von sieben Tagen ab dem Mahndatum
+
+#### Scenario: Schreiben der ersten Mahnung abrufen
+
+- **WHEN** Stufe 1 einer Rechnung erfasst wurde und ein Benutzer der Rolle `office` das Schreiben für Stufe 1 abruft
+- **THEN** liefert das System ein PDF mit der Überschrift „Zahlungserinnerung" und dem offenen Betrag
+
+#### Scenario: Stufe noch nicht erfasst
+
+- **WHEN** das Schreiben für Stufe 2 abgerufen wird, obwohl nur Stufe 1 erfasst wurde
+- **THEN** antwortet das System mit „nicht gefunden"
+
+#### Scenario: Gebühr nach dem Versand geändert
+
+- **WHEN** der Mandant die Gebühr der Stufe 1 ändert, nachdem Stufe 1 mit 2,50 EUR erfasst wurde
+- **THEN** zeigt das Schreiben der Stufe 1 weiterhin 2,50 EUR
+
 ### Requirement: Mahnung nur bei offener Forderung
 
 Das System MUST Mahnungen für Rechnungen ablehnen, die bezahlt, storniert, Entwurf, noch nicht fällig oder Gutschriften sind. Mit der Zahlung einer Rechnung SHALL das Mahnwesen enden: die Rechnung erscheint nicht mehr in der Mahnliste, der Verlauf bleibt abrufbar.
@@ -92,6 +136,17 @@ Die App SHALL Mahnliste, Mahnstufen, Gebühren und Verlauf bei angemeldetem Benu
 
 - **WHEN** die Mahnung im Dialog gespeichert wird
 - **THEN** lässt sich der Dialog bis zur Antwort weder abbrechen noch durch Tippen daneben schließen
+
+#### Scenario: Gebühren in den Einstellungen
+
+- **WHEN** ein Benutzer der Rolle `office` im Reiter „Mahnwesen" der Einstellungen Gebühren speichert
+- **THEN** sendet die App sie an die API und zeigt die gespeicherten Werte
+- **AND** andere Rollen sehen die Gebühren ohne Eingabemöglichkeit
+
+#### Scenario: Mahnschreiben herunterladen
+
+- **WHEN** ein angemeldeter Benutzer bei einer Rechnung mit mindestens Stufe 1 das PDF-Symbol wählt
+- **THEN** lädt die App das Schreiben der aktuellen Stufe mit dem Sitzungstoken herunter
 
 #### Scenario: Demo-Modus
 

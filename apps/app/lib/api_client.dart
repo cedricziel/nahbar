@@ -365,6 +365,15 @@ class ApiClient {
     );
   }
 
+  Future<List<int>> setDunningFees(List<int> fees) async {
+    final body = await _request(
+      '/dunning/fees',
+      data: {'feeCents': fees},
+      method: 'PUT',
+    );
+    return (body['feeCents'] as List<dynamic>).cast<int>();
+  }
+
   /// Escalates from [fromLevel], the level the caller saw. The server answers
   /// 409 when the stored level differs, so a repeated request is harmless.
   Future<void> escalateDunning(
