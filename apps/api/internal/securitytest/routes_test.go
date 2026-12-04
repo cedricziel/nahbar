@@ -55,6 +55,7 @@ var routes = []route{
 	{Method: "POST", Pattern: "/api/v1/clients", Roles: officePDL},
 	{Method: "GET", Pattern: "/api/v1/clients/{id}", Kind: "client"},
 	{Method: "PUT", Pattern: "/api/v1/clients/{id}", Roles: officePDL, Kind: "client"},
+	{Method: "GET", Pattern: "/api/v1/clients/{id}/proof.pdf", Roles: []string{"office", "pdl", "client"}, Kind: "client"},
 
 	{Method: "GET", Pattern: "/api/v1/employees"},
 	{Method: "POST", Pattern: "/api/v1/employees", Roles: officePDL},
@@ -97,6 +98,7 @@ var routes = []route{
 	{Method: "GET", Pattern: "/api/v1/invoices/billable", Roles: officePDL},
 	{Method: "GET", Pattern: "/api/v1/invoices/{id}", Roles: []string{"office", "pdl", "client"}, Kind: "invoice"},
 	{Method: "GET", Pattern: "/api/v1/invoices/{id}/pdf", Roles: []string{"office", "pdl", "client"}, Kind: "invoice"},
+	{Method: "GET", Pattern: "/api/v1/invoices/{id}/proof.pdf", Roles: []string{"office", "pdl", "client"}, Kind: "invoice"},
 	{Method: "POST", Pattern: "/api/v1/invoices/{id}/issue", Roles: officePDL, Kind: "invoice"},
 	{Method: "POST", Pattern: "/api/v1/invoices/{id}/pay", Roles: officePDL, Kind: "invoice"},
 	{Method: "POST", Pattern: "/api/v1/invoices/{id}/cancel", Roles: officePDL, Kind: "invoice"},

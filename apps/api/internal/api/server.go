@@ -123,6 +123,7 @@ func (s *Server) Handler() http.Handler {
 			r.With(s.requireRoles("office", "pdl")).Post("/clients", s.createClient)
 			r.Get("/clients/{id}", s.getClient)
 			r.With(s.requireRoles("office", "pdl")).Put("/clients/{id}", s.updateClient)
+			r.With(s.requireRoles("office", "pdl", "client")).Get("/clients/{id}/proof.pdf", s.clientProofPDF)
 
 			r.Get("/employees", s.listEmployees)
 			r.With(s.requireRoles("office", "pdl")).Post("/employees", s.createEmployee)
@@ -167,6 +168,7 @@ func (s *Server) Handler() http.Handler {
 			r.With(s.requireRoles("office", "pdl")).Get("/invoices/billable", s.billablePreview)
 			r.With(s.requireRoles("office", "pdl", "client")).Get("/invoices/{id}", s.getInvoice)
 			r.With(s.requireRoles("office", "pdl", "client")).Get("/invoices/{id}/pdf", s.invoicePDF)
+			r.With(s.requireRoles("office", "pdl", "client")).Get("/invoices/{id}/proof.pdf", s.invoiceProofPDF)
 			r.With(s.requireRoles("office", "pdl")).Post("/invoices/{id}/issue", s.issueInvoice)
 			r.With(s.requireRoles("office", "pdl")).Post("/invoices/{id}/pay", s.payInvoice)
 			r.With(s.requireRoles("office", "pdl")).Post("/invoices/{id}/cancel", s.cancelInvoice)

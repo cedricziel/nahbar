@@ -344,7 +344,16 @@ func invoice(t *testing.T, w *world) {
 	if draft["status"] != "draft" || draft["totalCents"] != preview["totalCents"] {
 		t.Fatalf("draft %v does not match preview %v", draft, preview)
 	}
-	issued := w.office.must(t, http.StatusOK, "POST", "/api/v1/invoices/"+invoiceID+"/issue", map[string]any{}).object(t)
+	// Neither check-out in this walk carried a signature.
+	if n, _ := preview["unsignedVisitCount"].(float64); n != 2 {
+		t.Fatalf("preview counts %v unsigned visits, want 2: %v", preview["unsignedVisitCount"], preview)
+	}
+	refused := w.office.must(t, http.StatusConflict, "POST", "/api/v1/invoices/"+invoiceID+"/issue", map[string]any{}).object(t)
+	if refused["reason"] != "unsigned_visits" {
+		t.Fatalf("issuing unsigned visits: %v", refused)
+	}
+	issued := w.office.must(t, http.StatusOK, "POST", "/api/v1/invoices/"+invoiceID+"/issue",
+		map[string]any{"confirmUnsigned": true}).object(t)
 	w.cleanup(func(t *testing.T) {
 		// Cancelling an issued invoice answers with the new credit note.
 		w.office.must(t, http.StatusCreated, "POST", "/api/v1/invoices/"+invoiceID+"/cancel",
@@ -354,6 +363,8 @@ func invoice(t *testing.T, w *world) {
 		t.Fatalf("issued invoice: %v", issued)
 	}
 	w.office.mustDocument(t, "/api/v1/invoices/"+invoiceID+"/pdf", "application/pdf", "%PDF")
+	w.office.mustDocument(t, "/api/v1/invoices/"+invoiceID+"/proof.pdf", "application/pdf", "%PDF")
+	w.office.mustDocument(t, "/api/v1/clients/"+w.clientID+"/proof.pdf?month="+w.day.Format("2006-01"), "application/pdf", "%PDF")
 }
 
 func travelStatement(t *testing.T, w *world) {

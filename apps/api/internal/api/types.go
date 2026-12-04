@@ -282,6 +282,8 @@ type Invoice struct {
 	PaidAt        *time.Time    `json:"paidAt,omitempty"`
 	Notes         string        `json:"notes"`
 	Lines         []InvoiceLine `json:"lines,omitempty"`
+	// UnsignedVisitCount counts the billed visits the client did not sign.
+	UnsignedVisitCount int `json:"unsignedVisitCount"`
 }
 
 type InvoiceLine struct {

@@ -33,6 +33,8 @@ type generateInvoiceRequest struct {
 type issueInvoiceRequest struct {
 	OverrideBudget bool   `json:"overrideBudget"`
 	OverrideReason string `json:"overrideReason"`
+	// ConfirmUnsigned accepts visits the client did not sign.
+	ConfirmUnsigned bool `json:"confirmUnsigned"`
 }
 
 type cancelInvoiceRequest struct {
@@ -111,6 +113,8 @@ func (s *Server) getInvoice(w http.ResponseWriter, r *http.Request) {
 	}
 	lines, _ := s.invoiceLines(r, c.TenantID, id)
 	item.Lines = lines
+	_ = s.q(r).QueryRow(r.Context(), `SELECT count(*) FROM visits WHERE tenant_id=$1 AND invoice_id=$2 AND signature_data=''`,
+		c.TenantID, id).Scan(&item.UnsignedVisitCount)
 	writeJSON(w, http.StatusOK, item)
 }
 
@@ -121,6 +125,7 @@ type billableGroup struct {
 	Price     int
 	Minutes   int
 	Count     int
+	Unsigned  int
 }
 
 func (g billableGroup) amountCents() int {
@@ -147,6 +152,14 @@ func (p billingPlan) visitCount() int {
 	n := 0
 	for _, g := range p.Groups {
 		n += g.Count
+	}
+	return n
+}
+
+func (p billingPlan) unsignedCount() int {
+	n := 0
+	for _, g := range p.Groups {
+		n += g.Unsigned
 	}
 	return n
 }
@@ -210,7 +223,7 @@ func (s *Server) planInvoice(w http.ResponseWriter, r *http.Request, req generat
 	rows, err := s.q(r).Query(r.Context(), `
 		SELECT v.service_type_id::text, s.name, v.price_cents,
 		       ROUND(SUM(EXTRACT(EPOCH FROM (v.actual_end - v.actual_start)) / 60.0))::int AS minutes,
-		       COUNT(*)::int
+		       COUNT(*)::int, COUNT(*) FILTER (WHERE v.signature_data='')::int
 		FROM visits v JOIN service_types s ON s.id=v.service_type_id
 		WHERE v.tenant_id=$1 AND v.client_id=$2 AND v.status='completed' AND v.invoice_id IS NULL
 		  AND v.actual_end IS NOT NULL AND v.actual_start IS NOT NULL AND v.actual_end > v.actual_start
@@ -225,7 +238,7 @@ func (s *Server) planInvoice(w http.ResponseWriter, r *http.Request, req generat
 	plan := billingPlan{ClientID: req.ClientID, PayerID: payerID, Start: start, End: end, Groups: make([]billableGroup, 0, 8)}
 	for rows.Next() {
 		var g billableGroup
-		if err := rows.Scan(&g.ServiceID, &g.Name, &g.Price, &g.Minutes, &g.Count); err != nil {
+		if err := rows.Scan(&g.ServiceID, &g.Name, &g.Price, &g.Minutes, &g.Count, &g.Unsigned); err != nil {
 			fail(w, http.StatusInternalServerError, "could not read billable visits")
 			return billingPlan{}, false
 		}
@@ -256,7 +269,8 @@ func (s *Server) billablePreview(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"clientId": plan.ClientID, "payerId": plan.PayerID,
 		"periodStart": req.PeriodStart, "periodEnd": req.PeriodEnd,
-		"visitCount": plan.visitCount(), "totalCents": plan.totalCents(), "lines": lines,
+		"visitCount": plan.visitCount(), "unsignedVisitCount": plan.unsignedCount(),
+		"totalCents": plan.totalCents(), "lines": lines,
 	})
 }
 
@@ -312,6 +326,7 @@ func (s *Server) generateInvoice(w http.ResponseWriter, r *http.Request) {
 	})
 	item, _ := scanInvoice(s.q(r).QueryRow(r.Context(), invoiceSelect+" WHERE i.tenant_id=$1 AND i.id=$2", c.TenantID, invoiceID))
 	item.Lines, _ = s.invoiceLines(r, c.TenantID, invoiceID)
+	item.UnsignedVisitCount = plan.unsignedCount()
 	writeJSON(w, http.StatusCreated, item)
 }
 
@@ -331,6 +346,7 @@ func (s *Server) issueInvoice(w http.ResponseWriter, r *http.Request) {
 		status, clientID string
 		total, budget    int
 		lineCount        int
+		unsigned         int
 		holder, iban     string
 		toPayer          bool
 		insuranceNumber  string
@@ -338,10 +354,11 @@ func (s *Server) issueInvoice(w http.ResponseWriter, r *http.Request) {
 	err := s.q(r).QueryRow(r.Context(), `
 		SELECT i.status, i.client_id::text, i.total_cents, cl.budget_cents,
 		       (SELECT count(*) FROM invoice_lines l WHERE l.invoice_id=i.id),
-		       t.account_holder, t.iban, i.payer_id IS NOT NULL, cl.insurance_number
+		       t.account_holder, t.iban, i.payer_id IS NOT NULL, cl.insurance_number,
+		       (SELECT count(*) FROM visits v WHERE v.invoice_id=i.id AND v.signature_data='')
 		FROM invoices i JOIN clients cl ON cl.id=i.client_id JOIN tenants t ON t.id=i.tenant_id
 		WHERE i.tenant_id=$1 AND i.id=$2`, c.TenantID, id).
-		Scan(&status, &clientID, &total, &budget, &lineCount, &holder, &iban, &toPayer, &insuranceNumber)
+		Scan(&status, &clientID, &total, &budget, &lineCount, &holder, &iban, &toPayer, &insuranceNumber, &unsigned)
 	if err != nil {
 		fail(w, http.StatusNotFound, "invoice not found")
 		return
@@ -360,6 +377,10 @@ func (s *Server) issueInvoice(w http.ResponseWriter, r *http.Request) {
 	}
 	if toPayer && insuranceNumber == "" {
 		failMissingInsuranceNumber(w)
+		return
+	}
+	if unsigned > 0 && !req.ConfirmUnsigned {
+		failUnsignedVisits(w, unsigned)
 		return
 	}
 	var override map[string]any
@@ -393,6 +414,9 @@ func (s *Server) issueInvoice(w http.ResponseWriter, r *http.Request) {
 	after := map[string]any{"status": "issued", "number": number}
 	if override != nil {
 		after["budgetOverride"] = override
+	}
+	if unsigned > 0 {
+		after["unsignedVisits"] = unsigned
 	}
 	s.audit(r, "issue", "invoice", id, map[string]any{"status": "draft"}, after)
 	item, _ := scanInvoice(s.q(r).QueryRow(r.Context(), invoiceSelect+" WHERE i.tenant_id=$1 AND i.id=$2", c.TenantID, id))
@@ -584,12 +608,14 @@ func (s *Server) invoicePDF(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not render pdf")
 		return
 	}
-	filename := "Rechnung"
+	filename := "Rechnungsentwurf"
 	if inv.Number != "" {
 		filename = "Rechnung_" + inv.Number
-	} else {
-		filename = "Rechnungsentwurf"
 	}
+	writePDF(w, filename, body)
+}
+
+func writePDF(w http.ResponseWriter, filename string, body []byte) {
 	w.Header().Set("Content-Type", "application/pdf")
 	w.Header().Set("Content-Disposition", `attachment; filename="`+filename+`.pdf"`)
 	w.WriteHeader(http.StatusOK)
@@ -663,13 +689,8 @@ func deDay(t time.Time) string { return t.Format("02.01.2006") }
 // letterParties loads the tenant letterhead and the addressee of an invoice:
 // the payer when there is one, otherwise the client.
 func (s *Server) letterParties(r *http.Request, tenantID string, inv Invoice) (pdf.Provider, pdf.Recipient, error) {
-	var p pdf.Provider
-	if err := s.q(r).QueryRow(r.Context(), `
-		SELECT name, street, zip, city, phone, email, tax_id, ik_number,
-		       account_holder, iban, bic, bank_name, invoice_footer
-		FROM tenants WHERE id=$1`, tenantID).
-		Scan(&p.Name, &p.Street, &p.Zip, &p.City, &p.Phone, &p.Email, &p.TaxID, &p.IKNumber,
-			&p.AccountHolder, &p.IBAN, &p.BIC, &p.BankName, &p.InvoiceFooter); err != nil {
+	p, err := s.letterhead(r, tenantID)
+	if err != nil {
 		return p, pdf.Recipient{}, err
 	}
 	rec := pdf.Recipient{Name: inv.ClientName}
@@ -683,23 +704,45 @@ func (s *Server) letterParties(r *http.Request, tenantID string, inv Invoice) (p
 	return p, rec, nil
 }
 
+func (s *Server) letterhead(r *http.Request, tenantID string) (pdf.Provider, error) {
+	var p pdf.Provider
+	err := s.q(r).QueryRow(r.Context(), `
+		SELECT name, street, zip, city, phone, email, tax_id, ik_number,
+		       account_holder, iban, bic, bank_name, invoice_footer
+		FROM tenants WHERE id=$1`, tenantID).
+		Scan(&p.Name, &p.Street, &p.Zip, &p.City, &p.Phone, &p.Email, &p.TaxID, &p.IKNumber,
+			&p.AccountHolder, &p.IBAN, &p.BIC, &p.BankName, &p.InvoiceFooter)
+	return p, err
+}
+
 // insuredPerson identifies the client on an invoice to a payer, which bills
 // on the client's behalf; private invoices have none.
 func (s *Server) insuredPerson(r *http.Request, tenantID string, inv Invoice) (*pdf.Insured, error) {
 	if inv.PayerID == nil || *inv.PayerID == "" {
 		return nil, nil
 	}
-	var p pdf.Insured
-	var born time.Time
-	err := s.q(r).QueryRow(r.Context(), `
-		SELECT first_name || ' ' || last_name, birth_date, insurance_number, care_level
-		FROM clients WHERE tenant_id=$1 AND id=$2`, tenantID, inv.ClientID).
-		Scan(&p.Name, &born, &p.InsuranceNumber, &p.CareLevel)
+	p, _, err := s.clientInsured(r, tenantID, inv.ClientID)
 	if err != nil {
 		return nil, err
 	}
-	p.BirthDate = deDay(born)
 	return &p, nil
+}
+
+// clientInsured loads the client as insured person, with the name of the
+// payer on file (empty for self-payers).
+func (s *Server) clientInsured(r *http.Request, tenantID, clientID string) (pdf.Insured, string, error) {
+	var (
+		p     pdf.Insured
+		born  time.Time
+		payer string
+	)
+	err := s.q(r).QueryRow(r.Context(), `
+		SELECT c.first_name || ' ' || c.last_name, c.birth_date, c.insurance_number, c.care_level, COALESCE(p.name,'')
+		FROM clients c LEFT JOIN payers p ON p.id=c.payer_id
+		WHERE c.tenant_id=$1 AND c.id=$2`, tenantID, clientID).
+		Scan(&p.Name, &born, &p.InsuranceNumber, &p.CareLevel, &payer)
+	p.BirthDate = deDay(born)
+	return p, payer, err
 }
 
 func deDate(s string) string {
