@@ -211,14 +211,23 @@ func (w *world) dayIsFree(t *testing.T, d time.Time) bool {
 		}
 	}
 	monday := mondayOf(d)
-	path = fmt.Sprintf("/api/v1/visits?from=%s&to=%s&limit=2000", day(monday), day(monday.AddDate(0, 0, 6)))
-	for _, v := range w.office.must(t, http.StatusOK, "GET", path, nil).items(t) {
+	path = fmt.Sprintf("/api/v1/visits?from=%s&to=%s&limit=%d", day(monday), day(monday.AddDate(0, 0, 6)), weekLimit)
+	visits := w.office.must(t, http.StatusOK, "GET", path, nil).items(t)
+	// The list has no total; a full page may hide drafts beyond it, and
+	// publishing the week would publish them too.
+	if len(visits) >= weekLimit {
+		return false
+	}
+	for _, v := range visits {
 		if v["publishState"] != "published" && !isE2E(v) {
 			return false
 		}
 	}
 	return true
 }
+
+// weekLimit is the page size for a week's visits in the publish guard.
+const weekLimit = 2000
 
 // plan creates a one-day assignment in the first free hour between from and
 // to. It returns false when every hour conflicts.
