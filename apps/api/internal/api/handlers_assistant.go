@@ -141,8 +141,12 @@ func summarize(name string, result any) string {
 	case "whoami":
 		return fmt.Sprintf("Du bist %v mit der Rolle %v im Mandanten %v.", m["name"], m["role"], m["tenant"])
 	case "dashboard_summary":
-		return fmt.Sprintf("Aktuell: %v aktive Kunden, %v Mitarbeitende, %v Ist-Stunden, %v offene Rechnungen über %v und %v offene Urlaubsanträge. %v Kunden liegen über 80 %% Budget.",
-			m["activeClients"], m["activeEmployees"], m["actualHours"], m["openInvoices"], euroFromCents(m["openInvoiceCents"]), m["pendingAbsences"], m["budgetWarnings"])
+		invoices := ""
+		if _, ok := m["openInvoices"]; ok {
+			invoices = fmt.Sprintf("%v offene Rechnungen über %v, ", m["openInvoices"], euroFromCents(m["openInvoiceCents"]))
+		}
+		return fmt.Sprintf("Aktuell: %v aktive Kunden, %v Mitarbeitende, %v Ist-Stunden, %s%v offene Urlaubsanträge. %v Kunden liegen über 80 %% Budget.",
+			m["activeClients"], m["activeEmployees"], m["actualHours"], invoices, m["pendingAbsences"], m["budgetWarnings"])
 	case "budget_warnings":
 		items := toSlice(m["warnings"])
 		if len(items) == 0 {

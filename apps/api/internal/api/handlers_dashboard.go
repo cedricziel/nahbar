@@ -64,8 +64,10 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request) {
 		resp.AverageUtilization = round1(resp.ActualHours / target * 100)
 	}
 
-	// Open invoices are business-wide numbers, hidden from field staff.
-	if employeeID == "" {
+	// Open invoices and revenue are business-wide billing figures, only for
+	// the roles that may read invoices.
+	billing := isBillingRole(c.Role)
+	if billing {
 		_ = s.q(r).QueryRow(r.Context(), `
 			SELECT count(*), COALESCE(SUM(total_cents),0) FROM invoices
 			WHERE tenant_id=$1 AND status='issued'`, c.TenantID).
@@ -142,7 +144,7 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request) {
 		Scan(&resp.AbsentToday)
 
 	// Revenue: paid invoices whose payment was booked in the month.
-	if employeeID == "" {
+	if billing {
 		_ = s.q(r).QueryRow(r.Context(), `
 			SELECT COALESCE(SUM(total_cents),0) FROM invoices
 			WHERE tenant_id=$1 AND status='paid' AND paid_at >= $2 AND paid_at < $3`,

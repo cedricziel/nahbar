@@ -50,8 +50,18 @@ Das System SHALL die Rollen `office`, `pdl`, `teamlead`, `field` und `client` un
 
 #### Scenario: Feldkraft öffnet Rechnungen
 
-- **WHEN** eine Feldkraft die Rechnungsliste aufruft
+- **WHEN** eine Feldkraft die Rechnungsliste, eine Rechnung oder deren PDF aufruft
 - **THEN** antwortet die API mit `403 Forbidden`
+
+#### Scenario: Teamleitung öffnet Rechnungen
+
+- **WHEN** eine Teamleitung die Rechnungsliste, eine Rechnung oder deren PDF aufruft
+- **THEN** antwortet die API mit `403 Forbidden`; Rechnungsdaten sind `office`, `pdl` und dem jeweiligen Kunden vorbehalten
+
+#### Scenario: Teamleitung sieht Abrechnungskennzahlen
+
+- **WHEN** eine Teamleitung das Dashboard oder die Kennzahlen des Assistenten abruft
+- **THEN** enthalten sie weder offene Rechnungen noch Umsatz
 
 #### Scenario: Teamleitung genehmigt Urlaub
 
@@ -77,6 +87,11 @@ Das System SHALL die Rollen `office`, `pdl`, `teamlead`, `field` und `client` un
 
 - **WHEN** ein Kundenbenutzer eine Rechnung eines anderen Kunden abruft
 - **THEN** antwortet die API mit `404 Not Found`
+
+#### Scenario: Kundenbenutzer ohne Kundenzuordnung
+
+- **WHEN** ein Kundenbenutzer ohne zugeordneten Kunden die Rechnungsliste aufruft
+- **THEN** ist die Liste leer
 
 ### Requirement: Mandantenstammdaten
 

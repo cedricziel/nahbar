@@ -60,7 +60,11 @@ func (s *Server) listInvoices(w http.ResponseWriter, r *http.Request) {
 		args = append(args, v)
 		where = append(where, "i.client_id=$"+itoa(len(args)))
 	}
-	if c.Role == "client" && c.ClientID != "" {
+	if c.Role == "client" {
+		if c.ClientID == "" {
+			writeJSON(w, http.StatusOK, map[string]any{"items": []Invoice{}, "total": 0})
+			return
+		}
 		args = append(args, c.ClientID)
 		where = append(where, "i.client_id=$"+itoa(len(args)))
 	}
@@ -97,7 +101,7 @@ func (s *Server) getInvoice(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if c.Role == "client" && c.ClientID != item.ClientID {
-		fail(w, http.StatusForbidden, "invoice is not yours")
+		fail(w, http.StatusNotFound, "invoice not found")
 		return
 	}
 	lines, _ := s.invoiceLines(r, c.TenantID, id)
@@ -429,7 +433,7 @@ func (s *Server) invoicePDF(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if c.Role == "client" && c.ClientID != inv.ClientID {
-		fail(w, http.StatusForbidden, "invoice is not yours")
+		fail(w, http.StatusNotFound, "invoice not found")
 		return
 	}
 	lines, err := s.invoiceLines(r, c.TenantID, id)

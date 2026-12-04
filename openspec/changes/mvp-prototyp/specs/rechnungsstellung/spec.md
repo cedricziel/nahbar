@@ -97,3 +97,17 @@ Das System SHALL Rechnungslisten und einzelne Rechnungen als CSV sowie PDF expor
 
 - **WHEN** das Büro die Rechnungsliste eines Monats als CSV exportiert
 - **THEN** enthält die Datei ausschließlich Rechnungen des aktiven Mandanten und Monats
+
+### Requirement: Lesezugriff auf Rechnungen
+
+Das System SHALL Rechnungsliste, Rechnungsdetails und Rechnungs-PDF nur den Rollen `office` und `pdl` sowie dem jeweiligen Kunden für seine eigenen Rechnungen freigeben. Alle anderen Rollen, auch `teamlead` und `field`, MUST `403 Forbidden` erhalten. Das gilt ebenso für die Werkzeuge des Assistenten und der MCP-Schnittstelle.
+
+#### Scenario: Teamleitung ruft Rechnungs-PDF ab
+
+- **WHEN** eine Teamleitung das PDF einer Rechnung ihres Mandanten abruft
+- **THEN** antwortet die API mit `403 Forbidden`
+
+#### Scenario: Kunde ruft eigene Rechnung ab
+
+- **WHEN** ein Kundenbenutzer eine eigene Rechnung oder deren PDF abruft
+- **THEN** liefert die API die Rechnung

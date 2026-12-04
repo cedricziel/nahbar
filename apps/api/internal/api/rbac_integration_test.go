@@ -90,8 +90,8 @@ func TestRBACClientRole(t *testing.T) {
 		t.Fatalf("client sees invoices %v, want only own", items)
 	}
 	e.expect(t, 200, "GET", "/api/v1/invoices/"+mine, token, nil)
-	e.expect(t, 403, "GET", "/api/v1/invoices/"+theirs, token, nil)
-	e.expect(t, 403, "GET", "/api/v1/invoices/"+theirs+"/pdf", token, nil)
+	e.expect(t, 404, "GET", "/api/v1/invoices/"+theirs, token, nil)
+	e.expect(t, 404, "GET", "/api/v1/invoices/"+theirs+"/pdf", token, nil)
 	e.expect(t, 403, "POST", "/api/v1/invoices/"+mine+"/issue", token, nil)
 
 	clients := e.expect(t, 200, "GET", "/api/v1/clients", token, nil)["items"].([]any)
@@ -102,4 +102,54 @@ func TestRBACClientRole(t *testing.T) {
 	e.expect(t, 403, "GET", "/api/v1/clients/"+otherClient, token, nil)
 	e.expect(t, 403, "PUT", "/api/v1/clients/"+fx.ClientID, token, clientBody())
 	e.expect(t, 403, "GET", "/api/v1/employees/"+fx.EmployeeID, token, nil)
+}
+
+// Invoices carry client names, amounts and care data; only billing roles and
+// the owning client may read them.
+func TestRBACInvoiceReadsAreLimitedToBillingRoles(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	invoice := e.scalar(t, `INSERT INTO invoices (tenant_id, client_id, period_start, period_end) VALUES ($1,$2,'2026-03-01','2026-03-31') RETURNING id::text`, fx.ID, fx.ClientID)
+	paths := []string{
+		"/api/v1/invoices", "/api/v1/invoices/" + invoice, "/api/v1/invoices/" + invoice + "/pdf",
+		"/api/v1/dunning", "/api/v1/invoices/" + invoice + "/dunning", "/api/v1/invoices/" + invoice + "/dunning/1/pdf",
+	}
+	for _, role := range []string{"field", "teamlead"} {
+		for _, path := range paths {
+			e.expect(t, 403, "GET", path, fx.Tokens[role], nil)
+		}
+	}
+	for _, role := range []string{"office", "pdl"} {
+		for _, path := range paths[:2] {
+			e.expect(t, 200, "GET", path, fx.Tokens[role], nil)
+		}
+	}
+}
+
+func TestClientWithoutClientLinkSeesNoInvoices(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	e.scalar(t, `INSERT INTO invoices (tenant_id, client_id, period_start, period_end) VALUES ($1,$2,'2026-03-01','2026-03-31') RETURNING id::text`, fx.ID, fx.ClientID)
+	email := "orphan@" + fx.Slug + ".test"
+	e.exec(t, `INSERT INTO users (tenant_id, email, password_hash, name, role) VALUES ($1,$2,$3,'Ohne Kunde','client')`, fx.ID, email, e.hash)
+	token := e.expect(t, 200, "POST", "/api/v1/auth/login", "", map[string]string{"email": email, "password": testPassword})["token"].(string)
+	items := e.expect(t, 200, "GET", "/api/v1/invoices", token, nil)["items"].([]any)
+	if len(items) != 0 {
+		t.Fatalf("client without client link sees %d invoices, want none", len(items))
+	}
+}
+
+func TestDashboardHidesBillingFiguresFromTeamLeads(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	e.exec(t, `INSERT INTO invoices (tenant_id, client_id, period_start, period_end, status, total_cents)
+		VALUES ($1,$2,'2026-03-01','2026-03-31','issued',12300)`, fx.ID, fx.ClientID)
+	office := e.expect(t, 200, "GET", "/api/v1/dashboard", fx.Tokens["office"], nil)
+	if office["openInvoices"] != float64(1) || office["openInvoiceCents"] != float64(12300) {
+		t.Fatalf("office dashboard: %v", office)
+	}
+	lead := e.expect(t, 200, "GET", "/api/v1/dashboard", fx.Tokens["teamlead"], nil)
+	if lead["openInvoices"] != float64(0) || lead["openInvoiceCents"] != float64(0) || lead["revenueCents"] != float64(0) {
+		t.Fatalf("team lead dashboard exposes billing figures: %v", lead)
+	}
 }
