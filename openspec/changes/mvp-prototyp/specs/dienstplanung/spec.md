@@ -22,7 +22,7 @@ Das System SHALL Einsätze als Serie mit Kunde, Mitarbeiter, Wochentag, Startzei
 
 ### Requirement: Wochenansicht
 
-Das System SHALL eine Wochenansicht mit Mitarbeitern als Zeilen und Kalendertagen als Spalten bereitstellen. Einsätze MUST mit Kunde, Zeitraum und Leistungsart sichtbar sein und per Formular angelegt, geändert oder verschoben werden können.
+Das System SHALL eine Wochenansicht mit Mitarbeitern als Zeilen und Kalendertagen als Spalten bereitstellen. Einsätze MUST mit Kunde, Zeitraum und Leistungsart sichtbar sein, per Formular angelegt, geändert oder verschoben und nach Team, Mitarbeiter, Kunde, Leistungsart und Status (Entwurf, veröffentlicht, geändert) gefiltert werden können.
 
 #### Scenario: Einsatz verschieben
 
@@ -35,6 +35,24 @@ Das System SHALL eine Wochenansicht mit Mitarbeitern als Zeilen und Kalendertage
 - **THEN** ändert sich nur dieser Termin und die Serie bleibt unverändert; die Konfliktprüfung entspricht der Vertretung, harte Konflikte antworten mit `409 Conflict`, weiche Warnungen kommen mit dem Ergebnis zurück
 - **AND** ein bereits veröffentlichter Termin gilt danach als geändert, ein Wechsel des Mitarbeiters erhält den ursprünglichen Mitarbeiter
 - **AND** Teamleitungen verschieben nur Termine ihres Teams und nur auf Mitarbeiter ihres Teams
+
+#### Scenario: Einsatz per Drag-and-drop verschieben
+
+- **WHEN** ein Planer in der Wochenansicht ab 900 px Breite einen Einsatz auf einen anderen Tag oder eine andere Mitarbeiterzeile zieht
+- **THEN** wird nur dieser Termin dorthin verschoben und behält seine Uhrzeit
+- **AND** harte Konflikte werden als Fehlermeldung, weiche Warnungen in dem schließbaren Hinweis angezeigt
+
+#### Scenario: Einsatz bearbeiten
+
+- **WHEN** ein Planer auf einem Telefon oder Tablet einen Einsatz antippt und „Bearbeiten/Verschieben“ wählt
+- **THEN** ändert ein Dialog Mitarbeiter, Wochentag und Uhrzeit und fragt, ob nur dieser Termin oder die ganze Serie ab jetzt betroffen ist; Letzteres erzeugt alle geplanten Termine ab jetzt neu, bereits gelaufene bleiben
+- **AND** ein harter Konflikt bleibt im Dialog sichtbar, ohne zu speichern
+
+#### Scenario: Wochenansicht filtern
+
+- **WHEN** ein Benutzer die Wochenansicht nach Team, Mitarbeiter, Kunde, Leistungsart oder Status filtert
+- **THEN** zeigt sie nur passende Einsätze und blendet Mitarbeiterzeilen ohne Treffer aus
+- **AND** der Filter steht in der URL (`/schedule?team=…&status=draft`) und überlebt ein Neuladen
 
 #### Scenario: Woche wechseln
 

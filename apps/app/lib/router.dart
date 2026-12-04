@@ -90,7 +90,10 @@ final appRouter = GoRouter(
         GoRoute(path: '/clients', builder: (_, _) => const ClientsPage()),
         GoRoute(path: '/budgets', builder: (_, _) => const BudgetsPage()),
         GoRoute(path: '/employees', builder: (_, _) => const EmployeesPage()),
-        GoRoute(path: '/schedule', builder: (_, _) => const SchedulePage()),
+        GoRoute(
+          path: '/schedule',
+          builder: (_, state) => SchedulePage(query: state.uri.queryParameters),
+        ),
         GoRoute(
           path: '/utilization',
           builder: (_, state) => UtilizationPage(
