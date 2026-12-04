@@ -328,7 +328,7 @@ func (s *Server) mcp(w http.ResponseWriter, r *http.Request) {
 		tools := toolsForRole(claims.Role)
 		out := make([]map[string]any, 0, len(tools))
 		for _, t := range tools {
-			out = append(out, map[string]any{"name": t.Name, "description": t.Description, "inputSchema": t.InputSchema})
+			out = append(out, map[string]any{"name": t.Name, "description": t.Description, "inputSchema": t.InputSchema, "annotations": t.annotations()})
 		}
 		writeJSON(w, http.StatusOK, rpcResponse{JSONRPC: "2.0", ID: req.ID, Result: map[string]any{"tools": out}})
 	case "tools/call":
@@ -350,12 +350,22 @@ func (s *Server) mcp(w http.ResponseWriter, r *http.Request) {
 		}
 		body, _ := json.MarshalIndent(result, "", "  ")
 		writeJSON(w, http.StatusOK, rpcResponse{JSONRPC: "2.0", ID: req.ID, Result: map[string]any{
-			"content": []map[string]any{{"type": "text", "text": string(body)}},
-			"isError": false,
+			"content":           []map[string]any{{"type": "text", "text": string(body)}},
+			"structuredContent": structuredResult(result),
+			"isError":           false,
 		}})
 	default:
 		writeJSON(w, http.StatusOK, rpcResponse{JSONRPC: "2.0", ID: req.ID, Error: &rpcError{Code: -32601, Message: "method not found"}})
 	}
+}
+
+// structuredResult is the tool result as the JSON object MCP's structuredContent
+// requires. A result that is not an object goes under "result".
+func structuredResult(result any) map[string]any {
+	if object, ok := result.(map[string]any); ok {
+		return object
+	}
+	return map[string]any{"result": result}
 }
 
 // authenticateAny accepts both user JWTs and personal API keys (nk_...).
