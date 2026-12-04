@@ -37,9 +37,11 @@ type assistantInstruction struct {
 }
 
 type assistantChatResponse struct {
-	Reply          string                 `json:"reply"`
-	ToolCalls      []assistantToolCall    `json:"toolCalls"`
-	AvailableTools []assistantInstruction `json:"availableTools"`
+	Reply     string              `json:"reply"`
+	ToolCalls []assistantToolCall `json:"toolCalls"`
+	// PendingActions are writes the model asked for; they run only after POST /assistant/confirm.
+	PendingActions []assistantPendingAction `json:"pendingActions"`
+	AvailableTools []assistantInstruction   `json:"availableTools"`
 	// Mode is "llm" when a language model answered and "rules" for the built-in router.
 	Mode string `json:"mode"`
 }
@@ -66,6 +68,7 @@ func (s *Server) assistantChat(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	resp := s.ruleBasedChat(r, req.Message, claims.Role, available)
+	resp.PendingActions = []assistantPendingAction{}
 	resp.AvailableTools = instructions
 	resp.Mode = "rules"
 	writeJSON(w, http.StatusOK, resp)

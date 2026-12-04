@@ -23,9 +23,12 @@ type ToolContext struct {
 }
 
 type Tool struct {
-	Name        string         `json:"name"`
-	Description string         `json:"description"`
-	Roles       []string       `json:"-"`
+	Name        string   `json:"name"`
+	Description string   `json:"description"`
+	Roles       []string `json:"-"`
+	// Write marks tools that change data. In LLM mode the model can only propose
+	// them; they run after the user confirms (see pending_actions.go).
+	Write       bool           `json:"-"`
 	InputSchema map[string]any `json:"inputSchema"`
 	Run         func(*ToolContext, map[string]any) (any, error)
 }
@@ -105,6 +108,7 @@ func allTools() []Tool {
 			Name:        "approve_absence",
 			Description: "Genehmigt einen offenen Urlaubsantrag, wahlweise über den Mitarbeiternamen.",
 			Roles:       []string{"office", "pdl", "teamlead"},
+			Write:       true,
 			InputSchema: object(map[string]any{
 				"employeeName": str("Name des Mitarbeiters, z. B. Sabine Vogt"),
 				"absenceId":    str("Optionale ID des Antrags"),
@@ -129,6 +133,7 @@ func allTools() []Tool {
 			Name:        "approve_travel_statement",
 			Description: "Genehmigt die eingereichte Monatsabrechnung einer Mitarbeiterin oder eines Mitarbeiters.",
 			Roles:       []string{"office", "pdl", "teamlead"},
+			Write:       true,
 			InputSchema: object(map[string]any{"employeeName": str("Name des Mitarbeiters")}, "employeeName"),
 			Run:         runApproveTravelStatement,
 		},
@@ -136,6 +141,7 @@ func allTools() []Tool {
 			Name:        "plan_visit",
 			Description: "Plant einen wiederkehrenden Einsatz für Kunde und Mitarbeiter an einem Wochentag.",
 			Roles:       []string{"office", "pdl", "teamlead"},
+			Write:       true,
 			InputSchema: object(map[string]any{
 				"clientName":   str("Name des Kunden"),
 				"employeeName": str("Name des Mitarbeiters"),
@@ -149,6 +155,7 @@ func allTools() []Tool {
 			Name:        "create_client",
 			Description: "Legt einen neuen Kunden mit Pflegegrad, Ort und optionalem Kostenträger an.",
 			Roles:       []string{"office", "pdl"},
+			Write:       true,
 			InputSchema: object(map[string]any{
 				"firstName": str("Vorname"),
 				"lastName":  str("Nachname"),
