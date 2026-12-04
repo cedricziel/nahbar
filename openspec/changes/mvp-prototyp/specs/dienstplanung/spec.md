@@ -61,7 +61,7 @@ Das System SHALL eine Wochenansicht mit Mitarbeitern als Zeilen und Kalendertage
 
 ### Requirement: Konfliktprüfung
 
-Das System SHALL vor dem Speichern eines Einsatzes auf Überschneidungen, Abwesenheiten, inaktive Kunden, Einsätze außerhalb des Kundenzeitraums und überschrittene Wochenstunden prüfen; bei einer Vertretung zusätzlich auf fehlende Qualifikationen. Harte Konflikte MUST das Speichern blockieren; weiche Konflikte MUST als deutschsprachige Warnung zusammen mit dem gespeicherten Ergebnis zurückgegeben werden.
+Das System SHALL vor dem Speichern eines Einsatzes auf Überschneidungen, Abwesenheiten, inaktive Kunden, Einsätze außerhalb des Kundenzeitraums, Einsätze nach dem Austritt des Mitarbeiters und überschrittene Wochenstunden prüfen; bei einer Vertretung zusätzlich auf fehlende Qualifikationen. Harte Konflikte MUST das Speichern blockieren; weiche Konflikte MUST als deutschsprachige Warnung zusammen mit dem gespeicherten Ergebnis zurückgegeben werden.
 
 #### Scenario: Doppelbelegung
 
@@ -92,6 +92,11 @@ Das System SHALL vor dem Speichern eines Einsatzes auf Überschneidungen, Abwese
 
 - **WHEN** ein Einsatz für einen pausierten oder beendeten Kunden angelegt oder geändert wird
 - **THEN** blockiert das System das Speichern mit dem Hinweis, dass der Kunde nicht aktiv ist
+
+#### Scenario: Einsatz nach dem Austritt
+
+- **WHEN** für einen Mitarbeiter mit Austrittsdatum eine Serie angelegt oder geändert wird, die nach dem Austritt beginnt, offen endet oder nach dem Austritt endet, oder ihm eine Vertretung für einen Tag nach dem Austritt übertragen wird
+- **THEN** blockiert das System das Speichern mit 409 und dem deutschsprachigen Hinweis auf das Austrittsdatum, etwa „Mitarbeiter scheidet am 14.12.2026 aus – die Serie muss spätestens an diesem Tag enden"; eine Serie, die spätestens am Austrittstag endet, wird gespeichert
 
 #### Scenario: Einsatz außerhalb des Kundenzeitraums
 

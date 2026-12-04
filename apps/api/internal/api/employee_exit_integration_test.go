@@ -1,0 +1,117 @@
+package api
+
+import (
+	"testing"
+	"time"
+)
+
+func TestEmployeeExitDateIsValidatedAndCleared(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	office := fx.Tokens["office"]
+	path := "/api/v1/employees/" + fx.EmployeeID
+	e.exec(t, `UPDATE employees SET start_date='2026-01-01' WHERE id=$1`, fx.EmployeeID)
+
+	out := e.expect(t, 422, "PUT", path, office, map[string]any{"exitDate": "2025-12-31"})
+	if fields, _ := out["fields"].(map[string]any); fields["exitDate"] != "before_start" {
+		t.Errorf("exit before start: %v", out)
+	}
+	e.expect(t, 422, "PUT", path, office, map[string]any{"exitDate": "31.12.2026"})
+
+	out = e.expect(t, 200, "PUT", path, office, map[string]any{"exitDate": "2026-12-31"})
+	if got, _ := out["exitDate"].(string); got[:10] != "2026-12-31" {
+		t.Errorf("exitDate = %v", out["exitDate"])
+	}
+	// A PUT without the field keeps the exit date; an explicit null clears it.
+	if out = e.expect(t, 200, "PUT", path, office, map[string]any{"team": "Team A"}); out["exitDate"] == nil {
+		t.Error("exit date lost on an unrelated update")
+	}
+	if out = e.expect(t, 200, "PUT", path, office, map[string]any{"exitDate": nil}); out["exitDate"] != nil {
+		t.Errorf("exit date not cleared: %v", out["exitDate"])
+	}
+}
+
+func TestEmployeeExitBlocksPlanningAfterIt(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	office := fx.Tokens["office"]
+	day := func(offset int) string { return time.Now().AddDate(0, 0, offset).Format("2006-01-02") }
+	exit := day(10)
+	e.exec(t, `UPDATE employees SET exit_date=$2 WHERE id=$1`, fx.EmployeeID, exit)
+	wantExit := time.Now().AddDate(0, 0, 10).Format("02.01.2006")
+
+	conflict := func(t *testing.T, method, path string, body any, want string) {
+		t.Helper()
+		out := e.expect(t, 409, method, path, office, body)
+		if c := stringsOf(t, out, "conflicts"); !anyContains(c, want) || !anyContains(c, wantExit) {
+			t.Fatalf("conflicts %v, want %q with %s", c, want, wantExit)
+		}
+	}
+
+	t.Run("open-ended series is refused", func(t *testing.T) {
+		conflict(t, "POST", "/api/v1/assignments", assignmentBody(fx, fx.EmployeeID, 1, "09:00", "10:00", nil),
+			"die Serie muss spätestens an diesem Tag enden")
+	})
+	t.Run("series ending after the exit is refused", func(t *testing.T) {
+		conflict(t, "POST", "/api/v1/assignments",
+			assignmentBody(fx, fx.EmployeeID, 1, "09:00", "10:00", map[string]any{"validTo": day(11)}),
+			"die Serie muss spätestens an diesem Tag enden")
+	})
+	t.Run("series starting after the exit is refused", func(t *testing.T) {
+		conflict(t, "POST", "/api/v1/assignments",
+			assignmentBody(fx, fx.EmployeeID, 1, "09:00", "10:00", map[string]any{"validFrom": day(11), "validTo": day(30)}),
+			"nicht mehr einplanbar")
+	})
+	t.Run("series ending on the exit day is saved", func(t *testing.T) {
+		e.expect(t, 201, "POST", "/api/v1/assignments", office,
+			assignmentBody(fx, fx.EmployeeID, 2, "09:00", "10:00", map[string]any{"validTo": exit}))
+	})
+	t.Run("substitution after the exit is refused", func(t *testing.T) {
+		other := e.addEmployee(t, fx.ID, "Team A")
+		start := time.Now().AddDate(0, 0, 14)
+		visit := e.scalar(t, `INSERT INTO visits (tenant_id, client_id, employee_id, service_type_id, planned_start, planned_end, status, price_cents)
+			VALUES ($1,$2,$3,$4,$5,$5::timestamptz + interval '1 hour','planned',3000) RETURNING id::text`,
+			fx.ID, fx.ClientID, other, fx.ServiceID, start)
+		conflict(t, "POST", "/api/v1/visits/"+visit+"/substitute", map[string]string{"employeeId": fx.EmployeeID},
+			"nicht mehr einplanbar")
+	})
+	t.Run("week view leaves the employee out after the exit", func(t *testing.T) {
+		has := func(weekStart string) bool {
+			out := e.expect(t, 200, "GET", "/api/v1/schedule?weekStart="+weekStart, office, nil)
+			for _, raw := range out["employees"].([]any) {
+				if raw.(map[string]any)["id"] == fx.EmployeeID {
+					return true
+				}
+			}
+			return false
+		}
+		if !has(mondayOf(time.Now().AddDate(0, 0, 10)).Format("2006-01-02")) {
+			t.Error("employee missing in the week of the exit")
+		}
+		if has(mondayOf(time.Now().AddDate(0, 0, 17)).Format("2006-01-02")) {
+			t.Error("employee still listed in the week after the exit")
+		}
+	})
+}
+
+func TestUtilizationAndDashboardEndWithTheExitMonth(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newUtilizationTenant(t)
+	// Erika leaves on Friday, 12 February 2027: 10 of the month's 20 working days.
+	e.exec(t, `UPDATE employees SET exit_date='2027-02-12' WHERE id=$1`, fx.EmployeeID)
+	pdl := fx.Tokens["pdl"]
+
+	feb := utilizationItems(t, e.expect(t, 200, "GET", "/api/v1/utilization?month=2027-02", pdl, nil))
+	assertNumber(t, "exit-month target", feb["Erika Muster"]["targetHours"], 43.3)
+
+	mar := utilizationItems(t, e.expect(t, 200, "GET", "/api/v1/utilization?month=2027-03", pdl, nil))
+	if _, ok := mar["Erika Muster"]; ok {
+		t.Error("employee listed in the month after the exit")
+	}
+	if got := dashboardNumber(t, e.expect(t, 200, "GET", "/api/v1/dashboard?month=2027-02", pdl, nil), "activeEmployees"); got != 2 {
+		t.Errorf("February activeEmployees = %v, want 2", got)
+	}
+	if got := dashboardNumber(t, e.expect(t, 200, "GET", "/api/v1/dashboard?month=2027-03", pdl, nil), "activeEmployees"); got != 1 {
+		t.Errorf("March activeEmployees = %v, want 1", got)
+	}
+}

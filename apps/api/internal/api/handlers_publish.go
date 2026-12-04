@@ -180,6 +180,13 @@ func (s *Server) visitMoveConflicts(r *http.Request, m mover, employeeID, visitI
 	if overlaps > 0 {
 		conflicts = append(conflicts, m.who+" überschneidet sich mit einem anderen Einsatz")
 	}
+	exit, err := s.employeeExit(r, employeeID)
+	if err != nil {
+		return nil, nil, err
+	}
+	if exit != nil && day.After(*exit) {
+		conflicts = append(conflicts, m.who+" ist nach dem Austritt am "+exit.Format("02.01.2006")+" nicht mehr einplanbar")
+	}
 
 	rows, err := s.q(r).Query(r.Context(), `
 		SELECT type, status FROM absences

@@ -40,6 +40,7 @@
 - [x] 4.7 Urlaubsantrag, Genehmigung, Saldo, Krankmeldung und Storno im Backend implementieren; Tests für Wochenende, Feiertag NRW und Saldo bestehen
 - [x] 4.8 Urlaubs- und Abwesenheitsansicht inkl. Kalender und Konfliktanzeige bauen; Widget-Test deckt Antrag und Genehmigung ab
 - [x] 4.9 Dashboard-Endpoint und -Ansicht mit Kennzahlen, Filtern und Drilldown bauen; API-Test prüft Kennzahlen und Mandantentrennung
+- [x] 4.11 Austrittsdatum je Mitarbeiter speichern, Soll im Austrittsmonat anteilig berechnen und Planung nach dem Austritt blockieren; Tests für Validierung, Soll, Auslastung, Dashboard und Konflikte bestehen
 - [ ] 4.10 Phase 2 auf Hive deployen und URL melden; Dienstplan, Auslastung, Urlaub und Dashboard funktionieren mit Demo-Daten
 
 ## 5. Phase 3 – Rechnungen und Fahrtkosten

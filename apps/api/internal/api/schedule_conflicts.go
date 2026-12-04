@@ -103,3 +103,25 @@ func (s *Server) clientConflicts(r *http.Request, clientID string, validFrom tim
 	}
 	return out, nil
 }
+
+// employeeExit returns the employee's exit date, nil when none is planned.
+func (s *Server) employeeExit(r *http.Request, employeeID string) (*time.Time, error) {
+	var exit *time.Time
+	err := s.q(r).QueryRow(r.Context(), `SELECT exit_date FROM employees WHERE tenant_id=$1 AND id=$2`,
+		claimsFrom(r.Context()).TenantID, employeeID).Scan(&exit)
+	return exit, err
+}
+
+// seriesExitConflict blocks series that start after the employee's exit or
+// run past it (validTo nil means open-ended).
+func seriesExitConflict(exit *time.Time, validFrom time.Time, validTo *time.Time) string {
+	switch {
+	case exit == nil:
+		return ""
+	case validFrom.After(*exit):
+		return "Mitarbeiter ist nach dem Austritt am " + exit.Format("02.01.2006") + " nicht mehr einplanbar"
+	case validTo == nil || validTo.After(*exit):
+		return "Mitarbeiter scheidet am " + exit.Format("02.01.2006") + " aus – die Serie muss spätestens an diesem Tag enden"
+	}
+	return ""
+}

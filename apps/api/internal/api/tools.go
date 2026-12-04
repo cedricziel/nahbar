@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -256,7 +257,8 @@ func runDashboardSummary(tc *ToolContext, _ map[string]any) (any, error) {
 	err := tc.Q.QueryRow(tc.Ctx, `
 		SELECT
 			(SELECT count(*) FROM clients WHERE tenant_id=$1 AND status='active'),
-			(SELECT count(*) FROM employees e WHERE e.tenant_id=$1 AND e.active AND `+scope+`),
+			(SELECT count(*) FROM employees e WHERE e.tenant_id=$1 AND e.active
+			   AND (e.exit_date IS NULL OR e.exit_date >= date_trunc('month', CURRENT_DATE)) AND `+scope+`),
 			(SELECT count(*) FROM invoices WHERE tenant_id=$1 AND status='issued'),
 			(SELECT COALESCE(SUM(total_cents),0) FROM invoices WHERE tenant_id=$1 AND status='issued'),
 			(SELECT count(*) FROM absences a JOIN employees e ON e.id=a.employee_id
@@ -510,12 +512,17 @@ func runPlanVisit(tc *ToolContext, args map[string]any) (any, error) {
 		return nil, fmt.Errorf("weekday, startTime und endTime sind erforderlich")
 	}
 	var clientID, employeeID, serviceID string
+	var exit *time.Time
 	if err := tc.Q.QueryRow(tc.Ctx, `SELECT id::text FROM clients WHERE tenant_id=$1 AND (first_name || ' ' || last_name) ILIKE '%' || $2 || '%' LIMIT 1`, tc.TenantID, clientName).Scan(&clientID); err != nil {
 		return nil, fmt.Errorf("Kunde nicht gefunden")
 	}
-	if err := tc.Q.QueryRow(tc.Ctx, `SELECT e.id::text FROM employees e WHERE e.tenant_id=$1 AND (e.first_name || ' ' || e.last_name) ILIKE '%' || $2 || '%'
-		AND `+teamScopeCond("e.team", 3)+` LIMIT 1`, tc.withTeamScope(tc.TenantID, employeeName)...).Scan(&employeeID); err != nil {
+	if err := tc.Q.QueryRow(tc.Ctx, `SELECT e.id::text, e.exit_date FROM employees e WHERE e.tenant_id=$1 AND (e.first_name || ' ' || e.last_name) ILIKE '%' || $2 || '%'
+		AND `+teamScopeCond("e.team", 3)+` LIMIT 1`, tc.withTeamScope(tc.TenantID, employeeName)...).Scan(&employeeID, &exit); err != nil {
 		return nil, fmt.Errorf("Mitarbeiter nicht gefunden")
+	}
+	// The tool plans open-ended series, which must not run past an exit.
+	if exit != nil {
+		return nil, fmt.Errorf("Mitarbeiter scheidet am %s aus – bitte die Serie in der Einsatzplanung mit Enddatum anlegen", exit.Format("02.01.2006"))
 	}
 	if err := tc.Q.QueryRow(tc.Ctx, `SELECT id::text FROM service_types WHERE tenant_id=$1 AND active ORDER BY price_cents DESC LIMIT 1`, tc.TenantID).Scan(&serviceID); err != nil {
 		return nil, fmt.Errorf("keine Leistungsart gefunden")

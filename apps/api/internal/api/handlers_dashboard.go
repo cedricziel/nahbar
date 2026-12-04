@@ -78,18 +78,20 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request) {
 	resp.PlannedHours = round1(resp.PlannedHours)
 	resp.ActualHours = round1(resp.ActualHours)
 
-	// Active employees and the average utilization against their pro-rated
-	// target hours of the month.
+	// Active employees who have not left before the month, and the average
+	// utilization against their pro-rated target hours of the month.
 	var target float64
 	if rows, err := s.q(r).Query(r.Context(), `
-		SELECT e.weekly_hours, e.start_date FROM employees e
-		WHERE e.tenant_id=$1 AND e.active=true AND `+employeeFilterCond("e.", "e.id", 2), withScope(c.TenantID)...); err == nil {
+		SELECT e.weekly_hours, e.start_date, e.exit_date FROM employees e
+		WHERE e.tenant_id=$1 AND e.active=true AND (e.exit_date IS NULL OR e.exit_date >= $2)
+		  AND `+employeeFilterCond("e.", "e.id", 3), withScope(c.TenantID, month)...); err == nil {
 		for rows.Next() {
 			var weekly float64
 			var start time.Time
-			if rows.Scan(&weekly, &start) == nil {
+			var exit *time.Time
+			if rows.Scan(&weekly, &start, &exit) == nil {
 				resp.ActiveEmployees++
-				target += monthlyTarget(weekly, s.targetFactor(), start, month)
+				target += monthlyTarget(weekly, s.targetFactor(), start, exit, month)
 			}
 		}
 		rows.Close()

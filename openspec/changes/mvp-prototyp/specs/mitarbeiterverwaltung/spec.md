@@ -8,12 +8,27 @@ Mitarbeiterstammdaten als Grundlage für Einsatzplanung, Auslastung, Urlaub und 
 
 ### Requirement: Mitarbeiterstammdaten
 
-Das System SHALL Mitarbeiter mit Vor- und Nachname, Kontaktdaten, Eintrittsdatum, Team, Standort und Aktivstatus verwalten. Mitarbeiter MUST deaktiviert statt gelöscht werden, sobald Einsätze oder Abrechnungen existieren.
+Das System SHALL Mitarbeiter mit Vor- und Nachname, Kontaktdaten, Eintrittsdatum, optionalem Austrittsdatum, Team, Standort und Aktivstatus verwalten. Das Austrittsdatum ist der letzte Arbeitstag und MUST auf oder nach dem Eintrittsdatum liegen. Mitarbeiter MUST deaktiviert statt gelöscht werden, sobald Einsätze oder Abrechnungen existieren.
 
 #### Scenario: Mitarbeiter deaktivieren
 
 - **WHEN** ein Mitarbeiter mit abgeschlossenen Einsätzen deaktiviert wird
 - **THEN** bleibt er in historischen Plänen und Abrechnungen sichtbar, erscheint aber nicht mehr in der Besetzungsauswahl
+
+#### Scenario: Austrittsdatum erfassen
+
+- **WHEN** das Büro im Stammdatendialog eines Mitarbeiters mit Eintritt am 1. Januar 2026 das Austrittsdatum 31. Dezember 2026 einträgt
+- **THEN** speichert das System das Datum, und ein Leeren des Feldes entfernt es wieder
+
+#### Scenario: Austritt vor Eintritt
+
+- **WHEN** ein Austrittsdatum vor dem Eintrittsdatum gespeichert werden soll
+- **THEN** lehnt das System die Änderung mit einem Feldfehler am Austrittsdatum ab
+
+#### Scenario: Besetzungsauswahl nach dem Austritt
+
+- **WHEN** ein Mitarbeiter am 14. Dezember 2026 ausscheidet und die Dienstplanung die Woche ab dem 21. Dezember 2026 zeigt
+- **THEN** erscheint er in dieser Woche weder in der Wochenansicht noch in der Besetzungsauswahl; in der Woche seines Austritts erscheint er noch
 
 ### Requirement: Beschäftigungsart und Wochenstunden
 
