@@ -76,9 +76,9 @@ Der Server spricht MCP über Streamable HTTP, protocolVersion `2025-06-18`.
 | Feld              | Bedeutung                                                                                     |
 | ----------------- | --------------------------------------------------------------------------------------------- |
 | `title`           | Deutscher Anzeigename, z. B. `Urlaubsantrag genehmigen`.                                      |
-| `readOnlyHint`    | `true` bei lesenden Tools, `false` bei den vier schreibenden.                                 |
+| `readOnlyHint`    | `true` bei lesenden Tools, `false` bei den acht schreibenden.                                 |
 | `destructiveHint` | Immer `false`. Kein Tool löscht Daten.                                                        |
-| `idempotentHint`  | `true` bei lesenden Tools und bei den Genehmigungen, `false` bei `plan_visit`, `create_client`. |
+| `idempotentHint`  | `true` bei lesenden Tools, den Genehmigungen und den Rechnungs- und Einsatz-Tools, `false` bei `plan_visit` und `create_client`. |
 | `openWorldHint`   | Immer `false`. Die Tools berühren nur Daten des eigenen Mandanten.                            |
 
 Clients nutzen die Hinweise, um Aufrufe darzustellen oder Bestätigungen anzufordern. Der Server erzwingt sie nicht. Verbindlich bleiben Rollen- und Team-Prüfung.
@@ -243,7 +243,7 @@ Bei einem Fehler der LLM-Anfrage gilt:
 
 ### Schreibende Tools brauchen eine Bestätigung
 
-`approve_absence`, `approve_travel_statement`, `plan_visit` und `create_client` ändern Daten. Ruft das Modell eines davon auf, führt der Server nichts aus. Er speichert den Aufruf als ausstehende Aktion und meldet dem Modell, dass sie auf den Benutzer wartet.
+`approve_absence`, `approve_travel_statement`, `plan_visit`, `create_client`, `issue_invoice`, `mark_invoice_paid`, `reschedule_visit` und `substitute_visit` ändern Daten. Ruft das Modell eines davon auf, führt der Server nichts aus. Er speichert den Aufruf als ausstehende Aktion und meldet dem Modell, dass sie auf den Benutzer wartet.
 
 1. Die Chat-Antwort enthält `pendingActions`, je Eintrag `id`, `tool`, `arguments` und `expiresAt`. Die App zeigt jede Aktion als Karte mit `Bestätigen` und `Verwerfen`.
 2. `Bestätigen` ruft `POST /api/v1/assistant/confirm` mit `{"id":"…"}` auf. Der Server führt die Aktion mit den Rechten des Benutzers aus (Rollenprüfung, Audit-Trail) und antwortet mit `reply` und `toolCall`.
@@ -276,14 +276,19 @@ Quelle ist `allTools()` in `apps/api/internal/api/tools.go`.
 | `list_pending_absences`    | Offene Urlaubs- und Abwesenheitsanträge             | `office`, `pdl`, `teamlead`          |
 | `approve_absence`          | Urlaubsantrag genehmigen, schreibend, Name oder ID  | `office`, `pdl`, `teamlead`          |
 | `list_open_invoices`       | Offene Rechnungen mit Fälligkeit                    | `office`, `pdl`                      |
+| `list_draft_invoices`      | Rechnungsentwürfe mit ID, Kunde, Zeitraum, Betrag   | `office`, `pdl`                      |
+| `issue_invoice`            | Rechnungsentwurf ausstellen, schreibend             | `office`, `pdl`                      |
+| `mark_invoice_paid`        | Rechnung als bezahlt markieren, schreibend          | `office`, `pdl`                      |
+| `reschedule_visit`         | Einsatz verschieben, schreibend                     | `office`, `pdl`, `teamlead`          |
+| `substitute_visit`         | Einsatz an Vertretung übergeben, schreibend, Name oder ID | `office`, `pdl`, `teamlead`    |
 | `list_trips`               | Fahrtkosten des laufenden Monats                    | `office`, `pdl`, `teamlead`          |
 | `approve_travel_statement` | Monatsabrechnung Fahrtkosten genehmigen, schreibend | `office`, `pdl`, `teamlead`          |
 | `plan_visit`               | Wiederkehrenden Einsatz planen, schreibend          | `office`, `pdl`, `teamlead`          |
 | `create_client`            | Kunden anlegen, schreibend                          | `office`, `pdl`                      |
 
-Im LLM-Modus laufen die vier schreibenden Tools nur nach Bestätigung. Über MCP und im Schlüsselwort-Router laufen sie direkt.
+Im LLM-Modus laufen die acht schreibenden Tools nur nach Bestätigung. Über MCP und im Schlüsselwort-Router laufen sie direkt.
 
-`teamlead` arbeitet in allen Tools wie in der REST-API nur mit Mitarbeitenden des eigenen Teams: `list_pending_absences`, `list_trips`, `list_today_visits` und die Mitarbeiter-, Antrags- und Stundenzahlen in `dashboard_summary` zeigen nur das eigene Team. `approve_absence`, `approve_travel_statement` und `plan_visit` finden Mitarbeitende anderer Teams nicht und melden einen Fehler. Das gilt auch beim Bestätigen im LLM-Modus. Kunden, Budgets und Rechnungen sind wie in der REST-API mandantenweit sichtbar. `list_today_visits` verweigert `field`-Benutzern ohne Mitarbeiterzuordnung die Antwort.
+`teamlead` arbeitet in allen Tools wie in der REST-API nur mit Mitarbeitenden des eigenen Teams: `list_pending_absences`, `list_trips`, `list_today_visits` und die Mitarbeiter-, Antrags- und Stundenzahlen in `dashboard_summary` zeigen nur das eigene Team. `approve_absence`, `approve_travel_statement`, `plan_visit` und `substitute_visit` finden Mitarbeitende anderer Teams nicht und melden einen Fehler. `reschedule_visit` und `substitute_visit` verweigern Einsätze eines anderen Teams. Das gilt auch beim Bestätigen im LLM-Modus. Kunden, Budgets und Rechnungen sind wie in der REST-API mandantenweit sichtbar. `list_today_visits` verweigert `field`-Benutzern ohne Mitarbeiterzuordnung die Antwort.
 
 ### Name oder ID
 
@@ -294,6 +299,7 @@ Die schreibenden Tools nehmen Personen und Datensätze wahlweise per Name oder p
 | `approve_absence`          | `absenceId`, `employeeId` oder `employeeName`                                            |
 | `approve_travel_statement` | `statementId`, `employeeId` oder `employeeName`                                          |
 | `plan_visit`               | Kunde: `clientId` oder `clientName`. Mitarbeiter:in: `employeeId` oder `employeeName`. |
+| `substitute_visit`         | Einsatz: `visitId`. Vertretung: `employeeId` oder `employeeName`.                        |
 | `create_client`            | Optional `payerId` oder `payerName`.                                                     |
 
 Namen werden ohne Beachtung der Groß- und Kleinschreibung als Teilstring gesucht. Passt ein Name auf mehrere Datensätze, ändert das Tool nichts. Es antwortet mit `isError: true` und listet die Kandidaten mit IDs, etwa:
@@ -308,12 +314,25 @@ Ein Name, der genau einen Datensatz vollständig trifft, gilt als eindeutig, auc
 
 Eine ID unterliegt denselben Grenzen wie ein Name. Für `teamlead` bleiben Mitarbeitende und Anträge eines anderen Teams unauffindbar, auch mit ID, und die Kandidatenliste zeigt nur das eigene Team.
 
-Die lesenden Tools liefern die IDs für den nächsten Aufruf mit: `id` bei `list_clients`, `budget_warnings` und `list_open_invoices` (zusätzlich `clientId`), `id`, `clientId` und `employeeId` bei `list_today_visits`, `employeeId` neben `id` bei `list_pending_absences`, `userId` und `employeeId` bei `whoami`. Eingereichte Fahrtkostenabrechnungen listet kein Tool auf. Eine `statementId` erfährst du aus der Kandidatenliste von `approve_travel_statement`.
+### Rechnungen und Einsätze
+
+`issue_invoice`, `mark_invoice_paid`, `reschedule_visit` und `substitute_visit` führen dieselbe Aktion aus wie die REST-Routen `POST /invoices/{id}/issue`, `POST /invoices/{id}/pay`, `PUT /visits/{id}/reschedule` und `POST /visits/{id}/substitute`. Prüfungen, Wirkung und `audit_log`-Einträge (`issue`, `pay`, `reschedule`, `substitute`) sind identisch. Zusätzlich schreibt der Tool-Aufruf wie jeder andere `assistant.tool`.
+
+- `issue_invoice` (`invoiceId`) stellt einen Entwurf aus und vergibt die Rechnungsnummer. Danach ist die Rechnung unveränderlich. Die ID steht in `list_draft_invoices`. Der Aufruf bricht ab, wenn die Rechnung keine Positionen hat, die Bankverbindung oder die Versichertennummer fehlt oder die Rechnung nicht im Entwurf ist. Drei Rückfragen verlangen eine ausdrückliche Bestätigung als Argument, wie die REST-Route: `confirmUnsigned` für Einsätze ohne Unterschrift, `confirmAssignment`, wenn die Abtretungserklärung den Rechnungszeitraum nicht abdeckt, und `overrideBudget` mit `overrideReason`, wenn die Rechnung das Budget übersteigt. Die Fehlermeldung nennt das Argument. Der Aufrufer setzt es erst, nachdem die Nutzer:in die Rückfrage bestätigt hat. Die Überschreibung steht im Audit-Eintrag.
+- `mark_invoice_paid` (`invoiceId`, optional `paidOn` als `YYYY-MM-DD`, sonst heute) setzt eine ausgestellte Rechnung auf bezahlt. Eine bezahlte Rechnung bleibt unverändert, ein Entwurf wird abgelehnt.
+- `reschedule_visit` (`visitId`, `date`, `startTime`, `endTime`) verschiebt einen geplanten Einsatz innerhalb der Woche seiner Serie. Überschneidungen und genehmigte Abwesenheiten brechen ab. Weiche Konflikte wie ein offener Antrag, eine fehlende Qualifikation oder zu viele Wochenstunden stehen im Ergebnisfeld `warnings`. Ein veröffentlichter Einsatz gilt danach als geändert.
+- `substitute_visit` (`visitId` und `employeeId` oder `employeeName`) übergibt einen geplanten Einsatz an eine aktive Mitarbeiter:in. Die Konfliktregeln sind dieselben wie beim Verschieben. Die ersetzte Mitarbeiter:in bleibt als Original am Einsatz vermerkt.
+
+Alle vier gelten als idempotent: Ein zweiter Aufruf mit denselben Argumenten ändert nichts mehr, er wird abgelehnt oder hat keine Wirkung.
+
+Die Einsatz-ID liefert `list_today_visits`, also nur für heutige Einsätze.
+
+Die lesenden Tools liefern die IDs für den nächsten Aufruf mit: `id` bei `list_clients`, `budget_warnings`, `list_open_invoices` und `list_draft_invoices` (bei den Rechnungen zusätzlich `clientId`), `id`, `clientId` und `employeeId` bei `list_today_visits`, `employeeId` neben `id` bei `list_pending_absences`, `userId` und `employeeId` bei `whoami`. Eingereichte Fahrtkostenabrechnungen listet kein Tool auf. Eine `statementId` erfährst du aus der Kandidatenliste von `approve_travel_statement`.
 
 Daraus folgt:
 
-- `office` und `pdl` sehen alle 12 Tools.
-- `teamlead` sieht 10, ohne `list_open_invoices` und `create_client`.
+- `office` und `pdl` sehen alle 17 Tools.
+- `teamlead` sieht 12, ohne `list_open_invoices`, `list_draft_invoices`, `issue_invoice`, `mark_invoice_paid` und `create_client`.
 - `field` sieht `whoami` und `list_today_visits`.
 - `client` sieht nur `whoami`.
 

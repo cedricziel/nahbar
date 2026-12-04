@@ -86,7 +86,7 @@ Der Assistent SHALL eine rollenabhängige Hilfe anbieten, die die verfügbaren T
 
 ### Requirement: Keine stillen Schreibaktionen
 
-Der Assistent SHALL schreibende Aktionen (Genehmigen, Anlegen, Planen) nur nach einer eindeutigen Benutzeranfrage ausführen und das Ergebnis mit den betroffenen Datensätzen zurückmelden. Mehrdeutige Anfragen MUST der Assistent nachfragen statt zu raten.
+Der Assistent SHALL schreibende Aktionen (Genehmigen, Anlegen, Planen, Rechnung ausstellen, Zahlung erfassen, Einsatz verschieben oder übergeben) nur nach einer eindeutigen Benutzeranfrage ausführen und das Ergebnis mit den betroffenen Datensätzen zurückmelden. Mehrdeutige Anfragen MUST der Assistent nachfragen statt zu raten.
 
 #### Scenario: Mehrdeutiger Urlaubsantrag
 
@@ -95,12 +95,12 @@ Der Assistent SHALL schreibende Aktionen (Genehmigen, Anlegen, Planen) nur nach 
 
 #### Scenario: Mehrdeutiger Name im Schreib-Tool
 
-- **WHEN** der Name in `approve_absence`, `approve_travel_statement`, `plan_visit` oder `create_client` auf mehrere Datensätze passt
+- **WHEN** der Name in `approve_absence`, `approve_travel_statement`, `plan_visit`, `substitute_visit` oder `create_client` auf mehrere Datensätze passt
 - **THEN** meldet das Tool die Kandidaten mit IDs als Fehler und ändert nichts, und der Assistent kann mit der gewählten ID erneut aufrufen
 
 ### Requirement: Optionaler LLM-Modus
 
-Das System SHALL den Assistenten optional über einen OpenAI-kompatiblen Chat-Completions-Endpunkt beantworten, wenn `ASSISTANT_LLM_BASE_URL` und `ASSISTANT_LLM_MODEL` gesetzt sind; ohne Konfiguration MUST der regelbasierte Intent-Router antworten. Das Modell MUST nur die Tools der Rolle des Benutzers erhalten, und Tool-Aufrufe MUST serverseitig mit denselben Rollenprüfungen und demselben Audit-Trail laufen. Modellrunden und Tool-Aufrufe je Runde MUST begrenzt sein. Schreibende Tools (`approve_absence`, `approve_travel_statement`, `plan_visit`, `create_client`) MUST im LLM-Modus nie direkt vom Modell ausgeführt werden: Der Server merkt den Aufruf als ausstehende Aktion für Benutzer und Mandant vor (zehn Minuten gültig) und liefert sie in der Antwort; erst `POST /api/v1/assistant/confirm` des Benutzers führt sie genau einmal mit Rollenprüfung und Audit-Trail aus. Genehmigungs-Tools MUST ein Ziel (Mitarbeitername oder Antrags-ID) verlangen. Lehnt das Modell ab (`refusal`), MUST die Ablehnung als Antwort erscheinen.
+Das System SHALL den Assistenten optional über einen OpenAI-kompatiblen Chat-Completions-Endpunkt beantworten, wenn `ASSISTANT_LLM_BASE_URL` und `ASSISTANT_LLM_MODEL` gesetzt sind; ohne Konfiguration MUST der regelbasierte Intent-Router antworten. Das Modell MUST nur die Tools der Rolle des Benutzers erhalten, und Tool-Aufrufe MUST serverseitig mit denselben Rollenprüfungen und demselben Audit-Trail laufen. Modellrunden und Tool-Aufrufe je Runde MUST begrenzt sein. Schreibende Tools (`approve_absence`, `approve_travel_statement`, `plan_visit`, `create_client`, `issue_invoice`, `mark_invoice_paid`, `reschedule_visit`, `substitute_visit`) MUST im LLM-Modus nie direkt vom Modell ausgeführt werden: Der Server merkt den Aufruf als ausstehende Aktion für Benutzer und Mandant vor (zehn Minuten gültig) und liefert sie in der Antwort; erst `POST /api/v1/assistant/confirm` des Benutzers führt sie genau einmal mit Rollenprüfung und Audit-Trail aus. Genehmigungs-Tools MUST ein Ziel (Mitarbeitername oder Antrags-ID) verlangen. Lehnt das Modell ab (`refusal`), MUST die Ablehnung als Antwort erscheinen.
 
 #### Scenario: Tool-Aufruf über das Modell
 
@@ -116,6 +116,11 @@ Das System SHALL den Assistenten optional über einen OpenAI-kompatiblen Chat-Co
 
 - **WHEN** das Modell `create_client` aufruft
 - **THEN** legt der Server keinen Kunden an, liefert die Aktion als `pendingActions`-Eintrag und meldet dem Modell, dass sie auf Bestätigung wartet
+
+#### Scenario: Rechnung wird nur vorgemerkt
+
+- **WHEN** das Modell `issue_invoice` aufruft
+- **THEN** stellt der Server die Rechnung nicht aus und liefert die Aktion als `pendingActions`-Eintrag; erst die Bestätigung des Benutzers stellt sie aus
 
 #### Scenario: Bestätigung führt die Aktion einmal aus
 
