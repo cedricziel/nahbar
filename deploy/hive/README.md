@@ -231,11 +231,11 @@ eigenen OTLP-Exporte der App leitet die API über
 `/api/v1/telemetry/{traces,logs,metrics}` mit demselben Endpoint und denselben
 Headern weiter. Browser und Mobil-App sehen den Schlüssel nie.
 
-Ziel ist SignalDB auf Hive. In `/mnt/hive/apps/matthias/.env`:
+Ziel ist SignalDB auf Hive, Mandant `homelab`, Dataset `apps`. Der Schlüssel ist auf dieses Dataset beschränkt. In `/mnt/hive/apps/matthias/.env`:
 
 ```bash
 OTEL_EXPORTER_OTLP_ENDPOINT=https://o11y-ingest.58lab.org
-OTEL_EXPORTER_OTLP_HEADERS=authorization=Bearer%20<api-key>,x-tenant-id=nahbar,x-dataset-id=production
+OTEL_EXPORTER_OTLP_HEADERS=authorization=Bearer%20<api-key>,x-tenant-id=homelab,x-dataset-id=apps
 ```
 
 Der Endpoint ist der HTTP-Ingest, nicht der gRPC-Host
@@ -252,7 +252,7 @@ Aktivieren: Werte in die `.env` eintragen, dann die TrueNAS-App `matthias`
 neu deployen (oder `docker compose up -d api`). Die Compose-Datei reicht die
 Variablen schon durch.
 
-Prüfen: In SignalDB (`https://o11y.58lab.org/ui`, Mandant `nahbar`) erscheint
+Prüfen: In SignalDB (`https://o11y.58lab.org/ui`, Mandant `homelab`, Dataset `apps`) erscheint
 der Service `matthias-api`. Traces heißen nach dem Routenmuster, etwa
 `GET /api/v1/clients/{id}`. Dazu kommen Logs und Metriken wie
 `http.server.request.duration`, `go.goroutine.count`, `go.memory.used`,
