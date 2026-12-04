@@ -6,8 +6,10 @@ library;
 const _desk = {'office', 'pdl', 'teamlead'};
 const _billing = {'office', 'pdl'};
 
-/// Roles per first path segment; a detail page such as `/clients/:id` shares
-/// the roles of its list. Paths missing here, like `/login`, are open to all.
+/// Roles per path prefix; a detail page such as `/clients/:id` shares the
+/// roles of its list, and the longest prefix wins, so `/settings/webhooks/:id`
+/// is stricter than `/settings`. Paths missing here, like `/login`, are open
+/// to all.
 const routeRoles = <String, Set<String>>{
   '/dashboard': _desk,
   '/termine': _desk,
@@ -21,6 +23,7 @@ const routeRoles = <String, Set<String>>{
   '/dunning': _billing,
   '/travel': _desk,
   '/settings': _desk,
+  '/settings/webhooks': {'office'},
   '/assistant': _desk,
   '/field': {..._desk, 'field'},
   '/visits': {..._desk, 'field'},
@@ -35,9 +38,11 @@ String homeFor(String role) => switch (role) {
 
 bool mayOpen(String role, String path) {
   final segments = Uri.parse(path).pathSegments;
-  if (segments.isEmpty) return true;
-  final roles = routeRoles['/${segments.first}'];
-  return roles == null || roles.contains(role);
+  for (var length = segments.length; length > 0; length--) {
+    final roles = routeRoles['/${segments.take(length).join('/')}'];
+    if (roles != null) return roles.contains(role);
+  }
+  return true;
 }
 
 /// The role's home when [path] is closed to [role]; null lets it through.

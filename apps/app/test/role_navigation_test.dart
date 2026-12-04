@@ -117,6 +117,9 @@ void main() {
       ('client', '/invoices/inv0', '/betreuung'),
       ('field', '/clients', '/field'),
       ('office', '/betreuung', '/dashboard'),
+      ('pdl', '/settings/webhooks/w1', '/dashboard'),
+      ('teamlead', '/settings/webhooks/w1', '/dashboard'),
+      ('field', '/settings/webhooks/w1', '/field'),
     ]) {
       test('$role opening $path lands on $home', () {
         expect(redirectFor(role, path), home);
@@ -130,6 +133,8 @@ void main() {
       ('field', '/visits/v1'),
       ('client', '/betreuung'),
       ('client', '/login'),
+      ('office', '/settings/webhooks/w1'),
+      ('pdl', '/settings'),
     ]) {
       test('$role may open $path', () {
         expect(redirectFor(role, path), isNull);
