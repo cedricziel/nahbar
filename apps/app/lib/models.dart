@@ -385,6 +385,10 @@ class Assignment {
   bool get needsPublishing =>
       publishState == 'draft' || publishState == 'changed';
 
+  /// Rows from older data carry no client id, only the name.
+  bool belongsTo(Client client) =>
+      clientId == null ? clientName == client.name : clientId == client.id;
+
   /// The same slot on another day, time or employee.
   Assignment movedTo({
     required int weekday,
@@ -458,6 +462,11 @@ class Visit {
   final String publishState;
   final String id;
   final String? clientId;
+
+  /// Demo visits carry no client id, only the name.
+  bool belongsTo(Client client) =>
+      clientId == null ? clientName == client.name : clientId == client.id;
+
   final DateTime? actualStart;
   final DateTime? actualEnd;
   final String clientName;
