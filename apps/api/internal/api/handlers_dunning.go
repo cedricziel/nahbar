@@ -1,0 +1,211 @@
+package api
+
+import (
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+)
+
+const maxDunningLevel = 3
+
+type DunningItem struct {
+	InvoiceID    string     `json:"invoiceId"`
+	Number       string     `json:"number"`
+	ClientID     string     `json:"clientId"`
+	ClientName   string     `json:"clientName"`
+	PayerName    string     `json:"payerName"`
+	DueDate      string     `json:"dueDate"`
+	DaysOverdue  int        `json:"daysOverdue"`
+	TotalCents   int        `json:"totalCents"`
+	FeesCents    int        `json:"feesCents"`
+	OpenCents    int        `json:"openCents"`
+	Level        int        `json:"level"`
+	LastSentAt   *time.Time `json:"lastSentAt,omitempty"`
+	NextLevel    int        `json:"nextLevel"`
+	NextFeeCents int        `json:"nextFeeCents"`
+}
+
+type DunningEntry struct {
+	ID        string    `json:"id"`
+	InvoiceID string    `json:"invoiceId"`
+	Level     int       `json:"level"`
+	FeeCents  int       `json:"feeCents"`
+	SentAt    time.Time `json:"sentAt"`
+	Note      string    `json:"note"`
+}
+
+type escalateDunningRequest struct {
+	// FromLevel is the level the caller saw; the escalation only applies while it is still current.
+	FromLevel *int   `json:"fromLevel"`
+	Note      string `json:"note"`
+}
+
+// dunningFees returns the fee in cents for levels 1..3 from the tenant settings.
+func (s *Server) dunningFees(r *http.Request, tenantID string) ([maxDunningLevel]int, error) {
+	var fees [maxDunningLevel]int
+	err := s.q(r).QueryRow(r.Context(), `
+		SELECT dunning_fee1_cents, dunning_fee2_cents, dunning_fee3_cents FROM tenants WHERE id=$1`, tenantID).
+		Scan(&fees[0], &fees[1], &fees[2])
+	return fees, err
+}
+
+// listDunning returns issued, unpaid invoices whose due date has passed.
+// Credit notes (negative totals) are never dunned.
+func (s *Server) listDunning(w http.ResponseWriter, r *http.Request) {
+	c := claimsFrom(r.Context())
+	fees, err := s.dunningFees(r, c.TenantID)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not load dunning settings")
+		return
+	}
+	rows, err := s.q(r).Query(r.Context(), `
+		SELECT i.id::text, COALESCE(i.number,''), i.client_id::text, c.first_name || ' ' || c.last_name,
+		       COALESCE(p.name,''), to_char(i.due_date,'YYYY-MM-DD'), (CURRENT_DATE - i.due_date)::int,
+		       i.total_cents, d.fees, d.level, d.last_sent
+		FROM invoices i
+		JOIN clients c ON c.id=i.client_id
+		LEFT JOIN payers p ON p.id=i.payer_id
+		CROSS JOIN LATERAL (
+			SELECT COALESCE(SUM(e.fee_cents),0)::int AS fees, COALESCE(MAX(e.level),0)::int AS level, MAX(e.sent_at) AS last_sent
+			FROM dunning_entries e WHERE e.tenant_id=i.tenant_id AND e.invoice_id=i.id) d
+		WHERE i.tenant_id=$1 AND i.status='issued' AND i.total_cents > 0 AND i.due_date < CURRENT_DATE
+		ORDER BY i.due_date, i.number`, c.TenantID)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not load dunning")
+		return
+	}
+	defer rows.Close()
+	items := make([]DunningItem, 0, 16)
+	for rows.Next() {
+		var it DunningItem
+		if err := rows.Scan(&it.InvoiceID, &it.Number, &it.ClientID, &it.ClientName, &it.PayerName, &it.DueDate,
+			&it.DaysOverdue, &it.TotalCents, &it.FeesCents, &it.Level, &it.LastSentAt); err != nil {
+			fail(w, http.StatusInternalServerError, "could not read dunning")
+			return
+		}
+		it.OpenCents = it.TotalCents + it.FeesCents
+		if it.Level < maxDunningLevel {
+			it.NextLevel = it.Level + 1
+			it.NextFeeCents = fees[it.Level]
+		}
+		items = append(items, it)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": items, "total": len(items), "feeCents": fees})
+}
+
+func (s *Server) listInvoiceDunning(w http.ResponseWriter, r *http.Request) {
+	c := claimsFrom(r.Context())
+	id := chi.URLParam(r, "id")
+	if !mustUUID(id) {
+		fail(w, http.StatusBadRequest, "invalid invoice id")
+		return
+	}
+	var exists bool
+	if err := s.q(r).QueryRow(r.Context(), `SELECT EXISTS(SELECT 1 FROM invoices WHERE tenant_id=$1 AND id=$2)`,
+		c.TenantID, id).Scan(&exists); err != nil || !exists {
+		fail(w, http.StatusNotFound, "invoice not found")
+		return
+	}
+	rows, err := s.q(r).Query(r.Context(), `
+		SELECT id::text, invoice_id::text, level, fee_cents, sent_at, note
+		FROM dunning_entries WHERE tenant_id=$1 AND invoice_id=$2 ORDER BY level DESC`, c.TenantID, id)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not load dunning history")
+		return
+	}
+	defer rows.Close()
+	items := make([]DunningEntry, 0, maxDunningLevel)
+	for rows.Next() {
+		var e DunningEntry
+		if err := rows.Scan(&e.ID, &e.InvoiceID, &e.Level, &e.FeeCents, &e.SentAt, &e.Note); err != nil {
+			fail(w, http.StatusInternalServerError, "could not read dunning history")
+			return
+		}
+		items = append(items, e)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": items, "total": len(items)})
+}
+
+// escalateDunning records the next dunning level for an overdue invoice. The
+// request names the level it escalates from, so a retried or duplicated request
+// is refused with 409 instead of adding another reminder and fee.
+func (s *Server) escalateDunning(w http.ResponseWriter, r *http.Request) {
+	c := claimsFrom(r.Context())
+	id := chi.URLParam(r, "id")
+	if !mustUUID(id) {
+		fail(w, http.StatusBadRequest, "invalid invoice id")
+		return
+	}
+	var req escalateDunningRequest
+	if err := decodeOptional(r, &req); err != nil {
+		fail(w, http.StatusBadRequest, "invalid payload")
+		return
+	}
+	if req.FromLevel == nil || *req.FromLevel < 0 || *req.FromLevel > maxDunningLevel {
+		fail(w, http.StatusBadRequest, "fromLevel must be between 0 and 3")
+		return
+	}
+	note := strings.TrimSpace(req.Note)
+	if len([]rune(note)) > 500 {
+		fail(w, http.StatusBadRequest, "note is too long")
+		return
+	}
+
+	var (
+		status  string
+		total   int
+		overdue bool
+	)
+	err := s.q(r).QueryRow(r.Context(), `
+		SELECT i.status, i.total_cents, COALESCE(i.due_date < CURRENT_DATE, false)
+		FROM invoices i WHERE i.tenant_id=$1 AND i.id=$2 FOR UPDATE`, c.TenantID, id).
+		Scan(&status, &total, &overdue)
+	if err != nil {
+		fail(w, http.StatusNotFound, "invoice not found")
+		return
+	}
+	// Read the level only after the lock is held: a statement that waited for the
+	// lock would otherwise still see the level from before the competing escalation.
+	var level int
+	if err := s.q(r).QueryRow(r.Context(), `
+		SELECT COALESCE(MAX(level),0) FROM dunning_entries WHERE tenant_id=$1 AND invoice_id=$2`,
+		c.TenantID, id).Scan(&level); err != nil {
+		fail(w, http.StatusInternalServerError, "could not load dunning")
+		return
+	}
+	switch {
+	case level != *req.FromLevel:
+		fail(w, http.StatusConflict, "dunning level changed, reload and try again")
+		return
+	case status != "issued":
+		fail(w, http.StatusConflict, "only issued, unpaid invoices can be dunned")
+		return
+	case total <= 0 || !overdue:
+		fail(w, http.StatusConflict, "invoice is not overdue")
+		return
+	case level >= maxDunningLevel:
+		fail(w, http.StatusConflict, "maximum dunning level reached")
+		return
+	}
+
+	fees, err := s.dunningFees(r, c.TenantID)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not load dunning settings")
+		return
+	}
+	next := level + 1
+	entry := DunningEntry{InvoiceID: id, Level: next, FeeCents: fees[level], Note: note}
+	err = s.q(r).QueryRow(r.Context(), `
+		INSERT INTO dunning_entries (tenant_id, invoice_id, level, fee_cents, note, created_by)
+		VALUES ($1,$2,$3,$4,$5,$6) RETURNING id::text, sent_at`,
+		c.TenantID, id, next, entry.FeeCents, note, c.UserID).Scan(&entry.ID, &entry.SentAt)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not record dunning")
+		return
+	}
+	s.audit(r, "dunning", "invoice", id, map[string]any{"level": level},
+		map[string]any{"level": next, "feeCents": entry.FeeCents})
+	writeJSON(w, http.StatusCreated, entry)
+}
