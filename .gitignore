@@ -28,3 +28,4 @@ tmp/
 deploy/hive/artifacts/
 deploy/hive/releases/
 deploy/hive/current
+tools/nahbar_lints/.dart_tool/
