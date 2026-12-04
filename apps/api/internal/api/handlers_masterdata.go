@@ -432,7 +432,7 @@ func (s *Server) listEmployees(w http.ResponseWriter, r *http.Request) {
 	defer rows.Close()
 	items := make([]Employee, 0, 48)
 	for rows.Next() {
-		item, err := scanEmployee(rows)
+		item, err := scanEmployee(rows, s.targetFactor())
 		if err != nil {
 			fail(w, http.StatusInternalServerError, "could not read employee")
 			return
@@ -453,7 +453,7 @@ func (s *Server) getEmployee(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "invalid employee id")
 		return
 	}
-	item, err := scanEmployee(s.q(r).QueryRow(r.Context(), employeeSelect+" WHERE e.tenant_id=$1 AND e.id=$2", c.TenantID, id))
+	item, err := scanEmployee(s.q(r).QueryRow(r.Context(), employeeSelect+" WHERE e.tenant_id=$1 AND e.id=$2", c.TenantID, id), s.targetFactor())
 	if err != nil {
 		fail(w, http.StatusNotFound, "employee not found")
 		return
@@ -488,7 +488,7 @@ func (s *Server) createEmployee(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.audit(r, "create", "employee", id, nil, req)
-	item, _ := scanEmployee(s.q(r).QueryRow(r.Context(), employeeSelect+" WHERE e.tenant_id=$1 AND e.id=$2", c.TenantID, id))
+	item, _ := scanEmployee(s.q(r).QueryRow(r.Context(), employeeSelect+" WHERE e.tenant_id=$1 AND e.id=$2", c.TenantID, id), s.targetFactor())
 	writeJSON(w, http.StatusCreated, item)
 }
 
@@ -503,7 +503,7 @@ func (s *Server) updateEmployee(w http.ResponseWriter, r *http.Request) {
 	if !s.lockRow(w, r, "employees", id, "employee") {
 		return
 	}
-	current, err := scanEmployee(s.q(r).QueryRow(r.Context(), employeeSelect+" WHERE e.tenant_id=$1 AND e.id=$2", c.TenantID, id))
+	current, err := scanEmployee(s.q(r).QueryRow(r.Context(), employeeSelect+" WHERE e.tenant_id=$1 AND e.id=$2", c.TenantID, id), s.targetFactor())
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not load employee")
 		return
@@ -537,7 +537,7 @@ func (s *Server) updateEmployee(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.audit(r, "update", "employee", id, before, req)
-	item, _ := scanEmployee(s.q(r).QueryRow(r.Context(), employeeSelect+" WHERE e.tenant_id=$1 AND e.id=$2", c.TenantID, id))
+	item, _ := scanEmployee(s.q(r).QueryRow(r.Context(), employeeSelect+" WHERE e.tenant_id=$1 AND e.id=$2", c.TenantID, id), s.targetFactor())
 	writeJSON(w, http.StatusOK, item)
 }
 
@@ -552,7 +552,7 @@ func (e Employee) request() employeeRequest {
 	}
 }
 
-func scanEmployee(row interface{ Scan(...any) error }) (Employee, error) {
+func scanEmployee(row interface{ Scan(...any) error }, factor float64) (Employee, error) {
 	var item Employee
 	var quals string
 	var used float64
@@ -569,7 +569,7 @@ func scanEmployee(row interface{ Scan(...any) error }) (Employee, error) {
 	}
 	item.VacationUsed = used
 	item.VacationRemaining = item.VacationDays + item.VacationCarryover - used
-	item.TargetHours = round1(item.WeeklyHours * defaultTargetFactor)
+	item.TargetHours = round2(item.WeeklyHours * factor)
 	if item.TargetHours > 0 {
 		item.Utilization = round1(item.ActualHours / item.TargetHours * 100)
 	}

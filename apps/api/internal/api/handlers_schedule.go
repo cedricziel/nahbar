@@ -463,7 +463,7 @@ func (s *Server) utilization(w http.ResponseWriter, r *http.Request) {
 		resp.TotalActual += item.ActualHours
 		resp.Items = append(resp.Items, item)
 	}
-	resp.TotalTarget = round1(resp.TotalTarget)
+	resp.TotalTarget = round2(resp.TotalTarget)
 	resp.TotalPlanned = round1(resp.TotalPlanned)
 	resp.TotalActual = round1(resp.TotalActual)
 	resp.Average, _ = utilizationStatus(resp.TotalActual, resp.TotalTarget)

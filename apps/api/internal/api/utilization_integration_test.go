@@ -2,6 +2,7 @@ package api
 
 import (
 	"math"
+	"matthias/api/internal/config"
 	"testing"
 )
 
@@ -76,4 +77,28 @@ func TestUtilizationIsClosedToFieldStaffAndClients(t *testing.T) {
 	for _, role := range []string{"office", "pdl", "teamlead"} {
 		e.expect(t, 200, "GET", "/api/v1/utilization", fx.Tokens[role], nil)
 	}
+}
+
+func TestTargetHoursFollowTheConfiguredFactorEverywhere(t *testing.T) {
+	e := newEnvWith(t, func(c *config.Config) { c.TargetHoursFactor = 4.0 })
+	fx := e.newTenant(t)
+	e.exec(t, `UPDATE employees SET weekly_hours=25, start_date='2020-01-01' WHERE id=$1`, fx.EmployeeID)
+
+	list := e.expect(t, 200, "GET", "/api/v1/employees", fx.Tokens["pdl"], nil)
+	assertNumber(t, "employee list target", list["items"].([]any)[0].(map[string]any)["targetHours"], 100)
+	detail := e.expect(t, 200, "GET", "/api/v1/employees/"+fx.EmployeeID, fx.Tokens["pdl"], nil)
+	assertNumber(t, "employee detail target", detail["targetHours"], 100)
+
+	out := e.expect(t, 200, "GET", "/api/v1/utilization?month=2027-02", fx.Tokens["pdl"], nil)
+	assertNumber(t, "utilization target", out["items"].([]any)[0].(map[string]any)["targetHours"], 100)
+}
+
+func TestTotalTargetKeepsTwoDecimals(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	e.exec(t, `UPDATE employees SET weekly_hours=25, start_date='2020-01-01' WHERE id=$1`, fx.EmployeeID)
+
+	out := e.expect(t, 200, "GET", "/api/v1/utilization?month=2027-02", fx.Tokens["pdl"], nil)
+	assertNumber(t, "item target", out["items"].([]any)[0].(map[string]any)["targetHours"], 108.25)
+	assertNumber(t, "total target", out["totalTarget"], 108.25)
 }
