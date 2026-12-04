@@ -145,6 +145,7 @@ func (s *Server) Handler() http.Handler {
 			r.With(s.requireRoles("office", "pdl", "teamlead")).Post("/assignments", s.createAssignment)
 			r.With(s.requireRoles("office", "pdl", "teamlead")).Put("/assignments/{id}", s.updateAssignment)
 			r.With(s.requireRoles("office", "pdl", "teamlead")).Delete("/assignments/{id}", s.deleteAssignment)
+			r.With(s.requireRoles("office", "pdl", "teamlead")).Post("/assignments/{id}/split", s.splitAssignment)
 
 			r.With(s.requireRoles("office", "pdl", "teamlead")).Post("/schedule/publish", s.publishSchedule)
 

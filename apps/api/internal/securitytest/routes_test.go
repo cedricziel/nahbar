@@ -77,6 +77,7 @@ var routes = []route{
 	{Method: "POST", Pattern: "/api/v1/assignments", Roles: officePDLTeamlead},
 	{Method: "PUT", Pattern: "/api/v1/assignments/{id}", Roles: officePDLTeamlead, Kind: "assignment"},
 	{Method: "DELETE", Pattern: "/api/v1/assignments/{id}", Roles: officePDLTeamlead, Kind: "assignment"},
+	{Method: "POST", Pattern: "/api/v1/assignments/{id}/split", Roles: officePDLTeamlead, Kind: "assignment"},
 	{Method: "POST", Pattern: "/api/v1/schedule/publish", Roles: officePDLTeamlead},
 	{Method: "GET", Pattern: "/api/v1/utilization", Roles: officePDLTeamlead},
 	{Method: "GET", Pattern: "/api/v1/utilization/{id}", Roles: officePDLTeamlead, Kind: "employee"},

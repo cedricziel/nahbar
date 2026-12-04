@@ -157,3 +157,72 @@ func TestSeriesRemovalKeepsIndividuallyChangedVisits(t *testing.T) {
 		})
 	}
 }
+
+// Splitting a series from a date ends it the day before and continues with a
+// new series that takes over the later visits: untouched ones follow the new
+// rhythm, changed ones keep their change.
+func TestSplitSeries(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	office := fx.Tokens["office"]
+	cs := newChangedSeries(t, e, fx)
+	split := func(body map[string]any) (int, map[string]any) {
+		return e.call(t, "POST", "/api/v1/assignments/"+cs.series+"/split", office, body)
+	}
+
+	t.Run("refuses a date outside the series", func(t *testing.T) {
+		for _, from := range []string{cs.day(0), time.Now().AddDate(0, 0, -1).Format("2006-01-02"), "morgen"} {
+			if status, out := split(map[string]any{"from": from}); status != 400 {
+				t.Errorf("split from %s = %d %v, want 400", from, status, out)
+			}
+		}
+	})
+
+	t.Run("refuses a conflicting new series", func(t *testing.T) {
+		if status, out := split(map[string]any{"from": cs.day(1), "startTime": "10:00", "endTime": "09:00"}); status != 409 {
+			t.Errorf("split with end before start = %d %v, want 409", status, out)
+		}
+	})
+
+	from := cs.day(1)
+	out := e.expect(t, 201, "POST", "/api/v1/assignments/"+cs.series+"/split", office,
+		map[string]any{"from": from, "startTime": "14:00", "endTime": "15:00", "notes": "Nachmittags"})
+	next := out["id"].(string)
+
+	if out["validFrom"] != from || out["startTime"] != "14:00" || out["employeeId"] != fx.EmployeeID || out["notes"] != "Nachmittags" {
+		t.Errorf("new series = %v", out)
+	}
+	if got := e.scalar(t, `SELECT to_char(valid_to,'YYYY-MM-DD') FROM assignments WHERE id=$1`, cs.series); got != cs.week(1).AddDate(0, 0, -1).Format("2006-01-02") {
+		t.Errorf("old series ends %s, want the day before %s", got, from)
+	}
+	cs.assertKept(t, e)
+	if got := e.scalar(t, `SELECT assignment_id::text FROM visits WHERE id=$1`, cs.substituted); got != cs.series {
+		t.Errorf("visit before the split moved to %s", got)
+	}
+	for _, id := range []string{cs.moved, cs.started} {
+		if got := e.scalar(t, `SELECT assignment_id::text FROM visits WHERE id=$1`, id); got != next {
+			t.Errorf("changed visit %s stays with series %s, want %s", id, got, next)
+		}
+	}
+	if got := e.scalar(t, `SELECT to_char(planned_start,'HH24:MI') FROM visits WHERE assignment_id=$1 AND planned_start::date=$2::date`, next, cs.day(3)); got != "14:00" {
+		t.Errorf("untouched visit after the split starts at %s, want 14:00", got)
+	}
+	if got := e.scalar(t, `SELECT count(*)::text FROM visits WHERE assignment_id=$1 AND planned_start::date >= $2::date`, cs.series, from); got != "0" {
+		t.Errorf("old series keeps %s visits after the split", got)
+	}
+	if slot := scheduleSlot(t, e, office, cs.week(1), next); slot["visitId"] != cs.moved {
+		t.Errorf("week slot of the moved visit = %v", slot)
+	}
+}
+
+// A team lead splits only series of their own team.
+func TestSplitSeriesTeamScope(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	other := e.addEmployee(t, fx.ID, "Team B")
+	series := e.expect(t, 201, "POST", "/api/v1/assignments", fx.Tokens["office"],
+		assignmentBody(fx, other, 2, "08:00", "09:00", nil))["id"].(string)
+	from := time.Now().AddDate(0, 0, 14).Format("2006-01-02")
+	e.expect(t, 403, "POST", "/api/v1/assignments/"+series+"/split", fx.Tokens["teamlead"], map[string]any{"from": from})
+	e.expect(t, 403, "POST", "/api/v1/assignments/"+series+"/split", fx.Tokens["field"], map[string]any{"from": from})
+}
