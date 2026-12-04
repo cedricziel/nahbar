@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:nahbar/api_client.dart';
+import 'package:nahbar/api_mapping.dart';
 import 'package:nahbar/app_state.dart';
 import 'package:nahbar/demo_data.dart';
+import 'package:nahbar/models.dart';
 import 'package:nahbar/screens/schedule.dart';
 import 'package:nahbar/theme.dart';
 
@@ -196,6 +198,118 @@ void main() {
         });
       },
     );
+  });
+
+  testWidgets('changing from a date splits the series there', (tester) async {
+    final requests = <RequestOptions>[];
+    // A future week keeps the default date clear of the past.
+    final now = DateTime.now();
+    final monday = DateUtils.dateOnly(now)
+        .add(Duration(days: 14 - now.weekday + 1));
+    final state = makeState((request) {
+      requests.add(request);
+      switch (request.path) {
+        case '/auth/login':
+          return {'token': 'test-token'};
+        case '/me':
+          return {
+            'id': 'user',
+            'name': 'Sabine Weber',
+            'email': 'demo@matthias.de',
+            'role': 'office',
+            'tenantId': 'tenant',
+            'tenantName': 'Testbetrieb',
+            'team': '',
+          };
+        case '/schedule':
+          return {
+            'assignments': [
+              {
+                'id': 'a1',
+                'clientId': 'c1',
+                'clientName': 'Anna Müller',
+                'employeeId': 'e1',
+                'serviceTypeId': 's1',
+                'serviceName': 'Einzelbetreuung',
+                'weekday': 1,
+                'startTime': '09:00',
+                'endTime': '10:00',
+                'validFrom': '2026-11-02',
+                'validTo': '',
+                'visitId': 'v1',
+                'publishState': 'published',
+              },
+            ],
+          };
+        case '/assignments/a1/split':
+          return {'id': 'a2', 'warnings': []};
+        default:
+          return {'items': []};
+      }
+    });
+    addTearDown(state.dispose);
+    expect(
+      await tester.runAsync(
+        () => state.connect('demo@matthias.de', 'demo1234'),
+      ),
+      isTrue,
+    );
+    tester.view.physicalSize = const Size(320, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildNahbarTheme(),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showMoveDialog(
+                context,
+                state.assignments.single,
+                monday,
+                state: state,
+              ),
+              child: const Text('öffnen'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('öffnen'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Ab Datum ändern'));
+    await tester.tap(find.text('Ab Datum ändern'));
+    await tester.pumpAndSettle();
+    final pick = find.text('Ab ${dateDe(monday)}');
+    expect(pick, findsOneWidget);
+
+    await tester.ensureVisible(pick);
+    await tester.tap(pick);
+    await tester.pumpAndSettle();
+    expect(find.text('Ändern ab'), findsOneWidget);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.widgetWithText(TextFormField, 'Von'), '14:00');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Bis'), '15:00');
+    await tester.ensureVisible(find.text('Speichern'));
+    await tester.tap(find.text('Speichern'));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 200)),
+    );
+    await tester.pumpAndSettle();
+
+    final call = requests.singleWhere((r) => r.path == '/assignments/a1/split');
+    expect(call.method, 'POST');
+    expect(call.data, {
+      'from': apiDate(monday),
+      'employeeId': 'e1',
+      'weekday': 1,
+      'startTime': '14:00',
+      'endTime': '15:00',
+    });
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('an undecodable answer re-enables the dialog with a message', (

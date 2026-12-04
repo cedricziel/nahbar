@@ -47,6 +47,9 @@
 - [x] 4.15 Zusammenfassung nach dem Speichern eines Austrittsdatums im Stammdatendialog zeigen und Einsätze mit „Vertretung nötig" in der Wochenansicht auflisten; Widget-Tests bei 320 px bestehen
 - [x] 4.16 Soll und Auslastung der Mitarbeiterliste wie in der Auslastungsansicht anteilig berechnen und ausgeschiedene Mitarbeitende aus den Team- und Standortfiltern des Monats entfernen; API-Tests für Liste und Filteroptionen bestehen
 - [x] 4.17 Beim Bearbeiten einer Serie nur unveränderte geplante Termine neu erzeugen und verschobene, vertretene, begonnene oder abgerechnete Termine sowie Termine nach dem bisherigen Serienende erhalten; Integrationstests für Uhrzeit, Wochentag, Serienende und Austritt bestehen
+- [x] 4.18 Beim Löschen oder Deaktivieren einer Serie einzeln geänderte Termine erhalten und in der Wochenansicht zeigen; Integrationstest für Löschen und Deaktivieren besteht
+- [x] 4.19 Serie ab einem Datum teilen (`POST /api/v1/assignments/{id}/split`): alte Serie endet am Vortag, die neue übernimmt die späteren Termine; Integrationstests für Teilung, ungültiges Datum, Konflikt und Teambeschränkung bestehen
+- [x] 4.20 „Ab Datum ändern“ mit Datumsauswahl im Seriendialog anbieten; Widget-Test besteht
 - [x] 4.10 Phase 2 auf Hive deployen und URL melden; Dienstplan, Auslastung, Urlaub und Dashboard funktionieren mit Demo-Daten
 
 ## 5. Phase 3 – Rechnungen und Fahrtkosten

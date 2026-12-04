@@ -3,6 +3,7 @@ package api
 import (
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -102,8 +103,9 @@ func (s *Server) schedule(w http.ResponseWriter, r *http.Request) {
 	}
 
 	args := []any{c.TenantID, weekStart, weekEnd, weekStart.Format("2006-01-02")}
-	// A visit kept after its series ended, e.g. at an employee's exit, still shows.
-	where := "a.tenant_id=$1 AND a.active=true AND a.valid_from <= $3 AND (a.valid_to IS NULL OR a.valid_to >= $2 OR v.id IS NOT NULL)"
+	// A visit kept after its series ended or was removed, e.g. at an employee's
+	// exit, still shows.
+	where := "a.tenant_id=$1 AND (a.active OR v.id IS NOT NULL) AND a.valid_from <= $3 AND (a.valid_to IS NULL OR a.valid_to >= $2 OR v.id IS NOT NULL)"
 	if c.Role == "teamlead" {
 		args = append(args, c.Team)
 		where += " AND e.team=$5"
@@ -226,15 +228,7 @@ func (s *Server) createAssignment(w http.ResponseWriter, r *http.Request) {
 		writeConflict(w, conflicts, warnings)
 		return
 	}
-	validFrom := parseDateOrToday(req.ValidFrom)
-	validTo, _ := parseOptionalDate(req.ValidTo)
-	var id string
-	err = s.q(r).QueryRow(r.Context(), `
-		INSERT INTO assignments (tenant_id, client_id, employee_id, service_type_id, weekday,
-			start_time, end_time, valid_from, valid_to, active, notes)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id::text`,
-		c.TenantID, req.ClientID, req.EmployeeID, req.ServiceTypeID, req.Weekday,
-		req.StartTime, req.EndTime, validFrom, validTo, req.Active, req.Notes).Scan(&id)
+	id, err := s.insertAssignment(r, req)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not create assignment")
 		return
@@ -243,6 +237,19 @@ func (s *Server) createAssignment(w http.ResponseWriter, r *http.Request) {
 	s.audit(r, "create", "assignment", id, nil, req)
 	item, _ := scanAssignment(s.q(r).QueryRow(r.Context(), assignmentSelect+" WHERE a.tenant_id=$1 AND a.id=$2", c.TenantID, id))
 	writeJSON(w, http.StatusCreated, assignmentResponse{item, warnings})
+}
+
+func (s *Server) insertAssignment(r *http.Request, req assignmentRequest) (string, error) {
+	validFrom := parseDateOrToday(req.ValidFrom)
+	validTo, _ := parseOptionalDate(req.ValidTo)
+	var id string
+	err := s.q(r).QueryRow(r.Context(), `
+		INSERT INTO assignments (tenant_id, client_id, employee_id, service_type_id, weekday,
+			start_time, end_time, valid_from, valid_to, active, notes)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id::text`,
+		claimsFrom(r.Context()).TenantID, req.ClientID, req.EmployeeID, req.ServiceTypeID, req.Weekday,
+		req.StartTime, req.EndTime, validFrom, validTo, req.Active, req.Notes).Scan(&id)
+	return id, err
 }
 
 func (s *Server) updateAssignment(w http.ResponseWriter, r *http.Request) {
@@ -300,9 +307,119 @@ func (s *Server) deleteAssignment(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "assignment not found")
 		return
 	}
-	_, _ = s.q(r).Exec(r.Context(), `DELETE FROM visits WHERE tenant_id=$1 AND assignment_id=$2 AND status='planned' AND planned_start > now()`, c.TenantID, id)
+	_, _ = s.q(r).Exec(r.Context(), `DELETE FROM visits WHERE `+regenerableVisitsSQL, c.TenantID, id, nil)
 	s.audit(r, "delete", "assignment", id, nil, nil)
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// splitRequest continues a series from From; fields left out keep the values
+// of the old series.
+type splitRequest struct {
+	From          string  `json:"from"`
+	EmployeeID    *string `json:"employeeId"`
+	ServiceTypeID *string `json:"serviceTypeId"`
+	Weekday       *int    `json:"weekday"`
+	StartTime     *string `json:"startTime"`
+	EndTime       *string `json:"endTime"`
+	Notes         *string `json:"notes"`
+}
+
+// splitAssignment ends a series the day before From and continues it as a new
+// series. The new series takes over the old one's visits from From on: the
+// untouched ones are planned again, the ones changed one by one move as they are.
+func (s *Server) splitAssignment(w http.ResponseWriter, r *http.Request) {
+	c := claimsFrom(r.Context())
+	id := chi.URLParam(r, "id")
+	var req splitRequest
+	if err := decode(r, &req); err != nil {
+		fail(w, http.StatusBadRequest, "invalid payload")
+		return
+	}
+	if !mustUUID(id) {
+		fail(w, http.StatusNotFound, "assignment not found")
+		return
+	}
+	// The team is checked after the lock so a concurrent edit cannot move the
+	// series to another team in between.
+	if _, err := s.q(r).Exec(r.Context(), `SELECT 1 FROM assignments WHERE tenant_id=$1 AND id=$2 FOR UPDATE`, c.TenantID, id); err != nil {
+		fail(w, http.StatusInternalServerError, "could not lock assignment")
+		return
+	}
+	if !s.allowTeam(w, r, assignmentTeamSQL, id, "assignment") {
+		return
+	}
+	old, err := scanAssignment(s.q(r).QueryRow(r.Context(), assignmentSelect+" WHERE a.tenant_id=$1 AND a.id=$2", c.TenantID, id))
+	if err != nil {
+		fail(w, http.StatusNotFound, "assignment not found")
+		return
+	}
+	if _, err := parseDate(req.From); err != nil || !old.Active || req.From <= old.ValidFrom || req.From < today() ||
+		(old.ValidTo != "" && req.From > old.ValidTo) {
+		fail(w, http.StatusBadRequest, "Das Datum muss nach dem Beginn der aktiven Serie, innerhalb ihrer Laufzeit und nicht in der Vergangenheit liegen")
+		return
+	}
+
+	next := assignmentRequest{
+		ClientID: old.ClientID, EmployeeID: old.EmployeeID, ServiceTypeID: old.ServiceTypeID, Weekday: old.Weekday,
+		StartTime: old.StartTime, EndTime: old.EndTime, ValidFrom: req.From, Active: true, Notes: old.Notes,
+	}
+	if old.ValidTo != "" {
+		next.ValidTo = &old.ValidTo
+	}
+	override(&next.EmployeeID, req.EmployeeID)
+	override(&next.ServiceTypeID, req.ServiceTypeID)
+	override(&next.Weekday, req.Weekday)
+	override(&next.StartTime, req.StartTime)
+	override(&next.EndTime, req.EndTime)
+	override(&next.Notes, req.Notes)
+	if !s.allowTeam(w, r, employeeTeamSQL, next.EmployeeID, "employee") || !s.assignmentInTenant(w, r, next, "") {
+		return
+	}
+	conflicts, warnings, err := s.validateAssignment(r, next, id)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not check conflicts")
+		return
+	}
+	if len(conflicts) > 0 {
+		writeConflict(w, conflicts, warnings)
+		return
+	}
+
+	previousEnd, _ := parseOptionalDate(next.ValidTo)
+	// Visits before the split stay with the old series and are not regenerated.
+	carry := slices.DeleteFunc(s.snapshotFutureVisits(r, c.TenantID, id, previousEnd),
+		func(v visitCarry) bool { return v.Day < req.From })
+	nextID, err := s.insertAssignment(r, next)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not create assignment")
+		return
+	}
+	for _, step := range []struct {
+		sql  string
+		args []any
+	}{
+		{`UPDATE assignments SET valid_to=$3::date - 1 WHERE tenant_id=$1 AND id=$2`, []any{c.TenantID, id, req.From}},
+		{`DELETE FROM visits WHERE ` + regenerableVisitsSQL + ` AND planned_start::date >= $4::date`, []any{c.TenantID, id, previousEnd, req.From}},
+		{`UPDATE visits v SET assignment_id=$3 WHERE v.tenant_id=$1 AND v.assignment_id=$2 AND ` + seriesDaySQL + ` >= $4::date`,
+			[]any{c.TenantID, id, nextID, req.From}},
+	} {
+		if _, err := s.q(r).Exec(r.Context(), step.sql, step.args...); err != nil {
+			fail(w, http.StatusInternalServerError, "could not split assignment")
+			return
+		}
+	}
+	s.ensureVisits(r, c.TenantID, nextID)
+	s.restoreVisitState(r, c.TenantID, nextID, carry)
+	s.audit(r, "split", "assignment", id, nil, map[string]any{"from": req.From, "next": nextID})
+	item, _ := scanAssignment(s.q(r).QueryRow(r.Context(), assignmentSelect+" WHERE a.tenant_id=$1 AND a.id=$2", c.TenantID, nextID))
+	writeJSON(w, http.StatusCreated, assignmentResponse{item, warnings})
+}
+
+// override replaces *dst with *src when src is set.
+func override[T any](dst *T, src *T) {
+	if src != nil {
+		*dst = *src
+	}
 }
 
 // validateAssignment returns hard conflicts, which refuse the save, and soft

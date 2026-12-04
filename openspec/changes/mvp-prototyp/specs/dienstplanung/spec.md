@@ -55,6 +55,19 @@ Das System SHALL eine Wochenansicht mit Mitarbeitern als Zeilen und Kalendertage
 - **AND** eine Woche mit einem erhaltenen Termin bekommt keinen zweiten Termin der Serie, auch wenn die Serie auf einen anderen Wochentag wechselt
 - **AND** Termine nach dem bisherigen Serienende, etwa die nach einem Austritt auf eine Vertretung wartenden, bleiben bestehen
 
+#### Scenario: Serie löschen oder deaktivieren
+
+- **WHEN** ein Planer eine Serie löscht oder auf inaktiv setzt
+- **THEN** entfernt das System nur die unveränderten künftigen geplanten Termine; einzeln verschobene, vertretene, begonnene oder abgerechnete Termine bleiben erhalten
+- **AND** die Wochenansicht zeigt die erhaltenen Termine weiterhin an
+
+#### Scenario: Serie ab einem Datum ändern
+
+- **WHEN** ein Planer im Seriendialog „Ab Datum ändern“ wählt und ein Datum nach dem Serienbeginn, innerhalb der Laufzeit und nicht in der Vergangenheit angibt
+- **THEN** endet die bisherige Serie am Vortag, und eine neue Serie mit den geänderten Feldern beginnt an diesem Datum und läuft bis zum bisherigen Serienende
+- **AND** die neue Serie übernimmt alle Termine ab dem Datum: unveränderte geplante Termine werden nach der neuen Serie neu erzeugt, einzeln geänderte Termine wechseln unverändert zur neuen Serie
+- **AND** ein ungültiges Datum antwortet mit `400 Bad Request`, ein harter Konflikt der neuen Serie mit `409 Conflict`; Rechte und Teambeschränkung entsprechen dem Bearbeiten einer Serie
+
 #### Scenario: Wochenansicht filtern
 
 - **WHEN** ein Benutzer die Wochenansicht nach Team, Mitarbeiter, Kunde, Leistungsart oder Status filtert
