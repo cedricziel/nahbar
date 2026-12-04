@@ -9,6 +9,10 @@
 // are generalised to "Wohnung", "Büro" and "Kunde" unless the trip belongs to a
 // statement that is submitted or approved and still needs them as evidence.
 //
+// The job also deletes webhook deliveries from the log once they are
+// WebhookDeliveryDays old; they hold no payload, but they name the events a
+// tenant's systems received.
+//
 // The job runs as the application role, one transaction per tenant with the
 // tenant context set, so row-level security applies exactly as it does for
 // requests and no owner credentials are needed in the API process.
@@ -25,6 +29,9 @@ import (
 
 	"matthias/api/internal/erasure"
 )
+
+// WebhookDeliveryDays is how long the webhook delivery log is kept.
+const WebhookDeliveryDays = 30
 
 // Result counts the rows that lost their coordinates (Visits, Trips) and the
 // trips whose labels were generalised (Labels).
@@ -62,6 +69,45 @@ func Purge(ctx context.Context, pool *pgxpool.Pool, now time.Time, days int) (Re
 		res.Labels += tenant.Labels
 	}
 	return res, nil
+}
+
+// PurgeDeliveries deletes webhook deliveries last touched more than the given
+// number of days before now and returns how many it deleted. Zero or negative
+// days delete nothing.
+func PurgeDeliveries(ctx context.Context, pool *pgxpool.Pool, now time.Time, days int) (int, error) {
+	if days <= 0 {
+		return 0, nil
+	}
+	cutoff := now.AddDate(0, 0, -days)
+	ids, err := tenantIDs(ctx, pool)
+	if err != nil {
+		return 0, err
+	}
+	total := 0
+	for _, id := range ids {
+		n, err := purgeTenantDeliveries(ctx, pool, id, cutoff)
+		if err != nil {
+			return total, fmt.Errorf("tenant %s: %w", id, err)
+		}
+		total += n
+	}
+	return total, nil
+}
+
+func purgeTenantDeliveries(ctx context.Context, pool *pgxpool.Pool, tenantID string, cutoff time.Time) (int, error) {
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err := tx.Exec(ctx, `SELECT set_config('app.tenant_id', $1, true)`, tenantID); err != nil {
+		return 0, err
+	}
+	n, err := exec(ctx, tx, `DELETE FROM webhook_deliveries WHERE tenant_id=$1 AND updated_at < $2`, tenantID, cutoff)
+	if err != nil {
+		return 0, err
+	}
+	return n, tx.Commit(ctx)
 }
 
 func tenantIDs(ctx context.Context, pool *pgxpool.Pool) ([]string, error) {
@@ -155,10 +201,11 @@ func Schedule(ctx context.Context, interval time.Duration, run func(context.Cont
 }
 
 // RunAndLog is the scheduled unit of work: the location purge, unless days
-// switches it off, then the erasure of archived records. Outcomes are logged.
+// switches it off, then the webhook delivery log purge and the erasure of archived records. Outcomes are logged.
 func RunAndLog(pool *pgxpool.Pool, days int) func(context.Context) {
 	return func(ctx context.Context) {
 		_ = PurgeAndLog(ctx, pool, days)
+		_ = PurgeDeliveriesAndLog(ctx, pool)
 		_ = EraseAndLog(ctx, pool)
 	}
 }
@@ -175,6 +222,18 @@ func PurgeAndLog(ctx context.Context, pool *pgxpool.Pool, days int) error {
 		return err
 	}
 	slog.Info("location retention finished", "days", days, "tenants", res.Tenants, "visits", res.Visits, "trips", res.Trips, "tripLabels", res.Labels)
+	return nil
+}
+
+// PurgeDeliveriesAndLog deletes webhook deliveries older than
+// WebhookDeliveryDays.
+func PurgeDeliveriesAndLog(ctx context.Context, pool *pgxpool.Pool) error {
+	n, err := PurgeDeliveries(ctx, pool, time.Now(), WebhookDeliveryDays)
+	if err != nil {
+		slog.Error("webhook delivery retention failed", "error", err)
+		return err
+	}
+	slog.Info("webhook delivery retention finished", "days", WebhookDeliveryDays, "deliveries", n)
 	return nil
 }
 
