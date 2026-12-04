@@ -240,7 +240,7 @@ func TestTripFallsBackToDetourEstimateWhenRoutingIsDown(t *testing.T) {
 	expectTrips(t, e.trips(t, fx.ID), tripRow{"to", "Büro", "Karl Kunde", "haversine", "complete", 166.8})
 }
 
-func TestTripWithoutPositionIsIncompleteUntilCompleted(t *testing.T) {
+func TestTripWithoutPositionIsIncompleteUntilCompletedOrDiscarded(t *testing.T) {
 	e := newEnv(t)
 	e.withRouting("", 1.3)
 	fx := e.newGeoTenant(t, 51.01, 51.02, 0, 51.04)
@@ -253,10 +253,13 @@ func TestTripWithoutPositionIsIncompleteUntilCompleted(t *testing.T) {
 		tripRow{"to", "Wohnort", "Karl Kunde", "haversine", "incomplete", 0},
 		tripRow{"return", "Karl Kunde", "Wohnort", "haversine", "incomplete", 0})
 
-	var first string
+	var first, second string
 	for _, it := range e.expect(t, 200, "GET", "/api/v1/trips?status=incomplete", fx.Tokens["office"], nil)["items"].([]any) {
-		if row := it.(map[string]any); row["fromLabel"] == "Wohnort" {
+		row := it.(map[string]any)
+		if row["fromLabel"] == "Wohnort" {
 			first = row["id"].(string)
+		} else {
+			second = row["id"].(string)
 		}
 	}
 
@@ -265,9 +268,17 @@ func TestTripWithoutPositionIsIncompleteUntilCompleted(t *testing.T) {
 	if fixed["status"] != "complete" || fixed["distanceSource"] != "manual" || fixed["amountCents"] != float64(195) {
 		t.Fatalf("manual completion: %v", fixed)
 	}
+
+	e.expect(t, 200, "POST", "/api/v1/trips/"+second+"/discard", fx.Tokens["teamlead"], map[string]any{"reason": "Fahrt entfiel"})
+	e.expect(t, 409, "POST", "/api/v1/trips/"+second+"/discard", fx.Tokens["teamlead"], map[string]any{"reason": "nochmal"})
+	if left := e.expect(t, 200, "GET", "/api/v1/trips", fx.Tokens["office"], nil)["items"].([]any); len(left) != 1 {
+		t.Fatalf("discarded trip is still listed: %v", left)
+	}
+	e.expect(t, 409, "POST", "/api/v1/trips/"+first+"/discard", fx.Tokens["teamlead"], map[string]any{"reason": "nur unvollständige"})
+	e.expect(t, 403, "POST", "/api/v1/trips/"+first+"/discard", fx.Tokens["field"], map[string]any{"reason": "x"})
 }
 
-func TestManualCorrectionSurvivesRechaining(t *testing.T) {
+func TestManualCorrectionIsAuditedAndSurvivesRechaining(t *testing.T) {
 	e := newEnv(t)
 	e.withRouting(routeStub(t, chainRoutes), 1.3)
 	fx := e.newGeoTenant(t, 51.01, 51.02, 51.03, 51.04)
@@ -290,6 +301,17 @@ func TestManualCorrectionSurvivesRechaining(t *testing.T) {
 		map[string]any{"distanceKm": 3.8, "reason": "Baustelle umfahren"})
 	if out["distanceKm"] != 3.8 || out["amountCents"] != float64(114) || out["distanceSource"] != "manual" {
 		t.Fatalf("corrected trip: %v", out)
+	}
+
+	history := e.expect(t, 200, "GET", "/api/v1/trips/"+firstLeg+"/corrections", fx.Tokens["office"], nil)
+	items := history["items"].([]any)
+	if len(items) != 1 {
+		t.Fatalf("history: %v", history)
+	}
+	entry := items[0].(map[string]any)
+	if entry["oldKm"] != 4.0 || entry["newKm"] != 3.8 || entry["reason"] != "Baustelle umfahren" ||
+		entry["userName"] != "teamlead" || entry["at"] == "" {
+		t.Fatalf("history entry: %v", entry)
 	}
 
 	e.checkIn(t, fx.tenantFx, v2, "2030-06-10T08:00:00Z", nil)
