@@ -523,6 +523,7 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                   child: Row(
                     children: [
                       IconButton(
+                        tooltip: 'Zurück',
                         onPressed: () => context.canPop()
                             ? context.pop()
                             : context.go('/invoices'),

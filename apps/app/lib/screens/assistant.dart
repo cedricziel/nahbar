@@ -682,6 +682,7 @@ class _Composer extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           IconButton.filled(
+            tooltip: 'Senden',
             onPressed: onSend,
             icon: const Icon(Icons.arrow_upward, size: 18),
             style: IconButton.styleFrom(
