@@ -5,6 +5,7 @@ import (
 	"net"
 	"net/netip"
 	"net/url"
+	"strings"
 	"syscall"
 )
 
@@ -55,9 +56,21 @@ func ForbiddenAddress(ip net.IP) bool {
 	return false
 }
 
-// ValidateURL accepts https URLs without credentials whose host is not a
-// literal forbidden address. Host names are checked when connecting, see
-// guardedControl. allowPrivate (tests and local development) also accepts
+// localName reports whether host is a name that only ever refers to the local
+// machine or a private network: localhost, *.localhost and *.internal.
+func localName(host string) bool {
+	host = strings.TrimSuffix(strings.ToLower(host), ".")
+	for _, zone := range []string{"localhost", "internal"} {
+		if host == zone || strings.HasSuffix(host, "."+zone) {
+			return true
+		}
+	}
+	return false
+}
+
+// ValidateURL accepts https URLs without credentials whose host is neither a
+// local name nor a literal forbidden address. Other host names are checked when
+// connecting, see guardedControl. allowPrivate (tests and local development) also accepts
 // http and any address.
 func ValidateURL(raw string, allowPrivate bool) error {
 	u, err := url.Parse(raw)
@@ -72,6 +85,9 @@ func ValidateURL(raw string, allowPrivate bool) error {
 	}
 	if allowPrivate {
 		return nil
+	}
+	if localName(u.Hostname()) {
+		return ErrForbiddenAddress
 	}
 	if ip := net.ParseIP(u.Hostname()); ip != nil && ForbiddenAddress(ip) {
 		return ErrForbiddenAddress

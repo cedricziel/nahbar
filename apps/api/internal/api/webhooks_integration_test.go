@@ -133,6 +133,9 @@ func TestWebhookValidation(t *testing.T) {
 	bad := map[string]map[string]any{
 		"http url":          {"url": "http://erp.example.org/hook", "eventTypes": []string{"invoice.issued"}},
 		"private address":   {"url": "https://10.0.0.5/hook", "eventTypes": []string{"invoice.issued"}},
+		"localhost":         {"url": "https://localhost/hook", "eventTypes": []string{"invoice.issued"}},
+		"localhost domain":  {"url": "https://app.localhost/hook", "eventTypes": []string{"invoice.issued"}},
+		"internal domain":   {"url": "https://db.internal/hook", "eventTypes": []string{"invoice.issued"}},
 		"loopback":          {"url": "https://127.0.0.1/hook", "eventTypes": []string{"invoice.issued"}},
 		"link-local":        {"url": "https://169.254.169.254/latest", "eventTypes": []string{"invoice.issued"}},
 		"no url":            {"eventTypes": []string{"invoice.issued"}},
@@ -152,6 +155,8 @@ func TestWebhookValidation(t *testing.T) {
 	id := e.createWebhook(t, office, "https://erp.example.org/hook", "invoice.issued")["id"].(string)
 	for name, body := range map[string]map[string]any{
 		"patch to http":      {"url": "http://erp.example.org/hook"},
+		"patch to localhost": {"url": "https://localhost/hook"},
+		"patch to internal":  {"url": "https://printer.internal/hook"},
 		"patch to nothing":   {"eventTypes": []string{}},
 		"patch unknown type": {"eventTypes": []string{"nope"}},
 	} {
