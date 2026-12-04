@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+
+	"matthias/api/internal/holidays"
 )
 
 const absenceSelect = `
@@ -327,40 +329,15 @@ func decidedBy(status, userID string) any {
 	return nil
 }
 
-var nrwHolidays = map[string]bool{
-	"2025-01-01": true, // Neujahr
-	"2025-04-18": true, // Karfreitag
-	"2025-04-21": true, // Ostermontag
-	"2025-05-01": true, // Tag der Arbeit
-	"2025-05-29": true, // Christi Himmelfahrt
-	"2025-06-09": true, // Pfingstmontag
-	"2025-06-19": true, // Fronleichnam
-	"2025-10-03": true, // Tag der Deutschen Einheit
-	"2025-11-01": true, // Allerheiligen
-	"2025-12-25": true,
-	"2025-12-26": true,
-	"2026-01-01": true,
-	"2026-04-03": true, // Karfreitag
-	"2026-04-06": true, // Ostermontag
-	"2026-05-01": true,
-	"2026-05-14": true, // Christi Himmelfahrt
-	"2026-05-25": true, // Pfingstmontag
-	"2026-06-04": true, // Fronleichnam
-	"2026-10-03": true,
-	"2026-11-01": true,
-	"2026-12-25": true,
-	"2026-12-26": true,
-}
-
 // workingDays counts Monday–Friday days excluding North Rhine-Westphalia
-// public holidays for 2025 and 2026.
+// public holidays.
 func workingDays(start, end time.Time) float64 {
 	days := 0.0
 	for d := truncateDay(start); !d.After(end); d = d.AddDate(0, 0, 1) {
 		if d.Weekday() == time.Saturday || d.Weekday() == time.Sunday {
 			continue
 		}
-		if nrwHolidays[d.Format("2006-01-02")] {
+		if holidays.IsNRW(d) {
 			continue
 		}
 		days++
