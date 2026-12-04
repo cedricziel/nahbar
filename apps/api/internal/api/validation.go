@@ -71,6 +71,8 @@ const dayLayout = "2006-01-02"
 
 func today() string { return truncateDay(time.Now()).Format(dayLayout) }
 
+// isFutureDay compares calendar dates; parseDate yields UTC midnight, which
+// differs from local midnight outside UTC.
 func isFutureDay(day time.Time) bool {
-	return day.After(truncateDay(time.Now()))
+	return day.Format(dayLayout) > today()
 }
