@@ -579,6 +579,8 @@ class Invoice {
       .take(dunningLevel.clamp(0, defaultDunningFees.length))
       .fold(0, (sum, fee) => sum + fee);
 
+  bool get canCancel => status == 'issued' || status == 'paid';
+
   String get title => status == 'draft' ? 'Rechnungsentwurf' : 'Rechnung $number';
 
   String get statusLabel => switch (status) {

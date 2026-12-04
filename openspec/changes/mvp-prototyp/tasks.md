@@ -48,7 +48,7 @@
 - [x] 5.2 Lückenlosen Nummernkreis je Mandant und Jahr mit Advisory Lock implementieren; Parallel-Test erzeugt keine doppelten Nummern
 - [x] 5.3 PDF-Template mit allen Pflichtangaben in Go (fpdf) bauen; Test prüft Pflichtfelder im erzeugten PDF
 - [x] 5.4 Rechnungsstatus, Zahlungserfassung und Storno mit Gegenrechnung implementieren; Tests für Unveränderbarkeit und Storno bestehen
-- [ ] 5.5 Rechnungsliste, Erstellungsdialog, Detailansicht und PDF-Vorschau bauen; Widget-Test deckt Erstellung und Download ab
+- [x] 5.5 Rechnungsliste, Erstellungsdialog, Detailansicht und PDF-Vorschau bauen; Widget-Test deckt Erstellung und Download ab
 - [x] 5.6 Fahrtenerfassung aus Check-in/Check-out, Routenberechnung, Fallback und manuelle Korrektur implementieren; Tests für Routing, Schätzung und Audit bestehen
 - [x] 5.7 Fahrtenkette je Arbeitstag mit Kürzere-Strecke-Regel für erste und letzte Fahrt implementieren; Tests für Büro näher, Wohnort näher und Rückfahrt bestehen
 - [x] 5.8 Monatsabrechnung, Freigabe, Ablehnung und CSV-/PDF-Lohnexport implementieren; Tests für Statusübergänge und Export bestehen

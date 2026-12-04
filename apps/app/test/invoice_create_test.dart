@@ -133,6 +133,14 @@ Map<String, dynamic> _invoice(String status, {String number = ''}) {
             return handler.resolve(
               ok(invoices.firstOrNull ?? _invoice('draft')),
             );
+          case '/invoices/inv-new/cancel':
+            return handler.resolve(
+              ok({
+                ..._invoice('issued', number: 'ST-2026-0001'),
+                'id': 'credit',
+                'totalCents': -7500,
+              }),
+            );
           case '/invoices/inv-new/pdf':
             return handler.resolve(
               Response(
@@ -296,6 +304,31 @@ void main() {
       isNull,
     );
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('an issued invoice can be cancelled with a reason', (
+    tester,
+  ) async {
+    final live = _live(invoices: [_invoice('issued', number: 'RE-2026-0001')]);
+    addTearDown(live.state.dispose);
+    await tester.runAsync(() => live.state.connect('office@matthias.de', 'pw'));
+    await pumpApp(tester, live.state);
+
+    await tester.tap(find.text('RE-2026-0001'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Stornieren'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'falsche Leistungsart');
+    await tester.tap(find.widgetWithText(FilledButton, 'Stornieren'));
+    await tester.pumpAndSettle();
+
+    final cancel = live.calls.singleWhere(
+      (c) => c.path == '/invoices/inv-new/cancel',
+    );
+    expect(cancel.data, {'reason': 'falsche Leistungsart'});
+    expect(live.state.invoices.map((i) => i.status), ['issued', 'cancelled']);
+    expect(live.state.invoices.first.number, 'ST-2026-0001');
+    expect(live.state.invoices.first.totalCents, -7500);
   });
 
   testWidgets('the demo still creates a draft without an API', (tester) async {
