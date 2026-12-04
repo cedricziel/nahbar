@@ -1,4 +1,4 @@
-.PHONY: help dev api web test lint build deploy seed db retention
+.PHONY: help dev api web test lint build deploy seed db retention hooks analyze
 
 help:
 	@echo "make dev     – API und Web-App gemeinsam starten"
@@ -6,6 +6,7 @@ help:
 	@echo "make web     – Flutter-App im Chrome starten"
 	@echo "make test    – Go- und Flutter-Tests"
 	@echo "make lint    – go vet + flutter analyze"
+	@echo "make hooks   – Git-Hooks aktivieren (Format und Analyzer vor jedem Commit)"
 	@echo "make perf    – Antwortzeiten der Listen-Endpunkte gegen 100 ms prüfen (Seed- und Großmandant)"
 	@echo "make security – Mandanten-, Rollen- und Objektzugriffe gegen eine laufende API prüfen (SECURITY_BASE_URL)"
 	@echo "make e2e     – Kernabläufe als Rauchtest gegen eine laufende API durchspielen (E2E_BASE_URL)"
@@ -28,6 +29,7 @@ web:
 test:
 	cd apps/api && go test ./...
 	cd apps/app && flutter test
+	cd tools/nahbar_lints && dart test
 
 # Needs a migrated and seeded database; PERF_SCALE adds a tenant with ~80k visits.
 .PHONY: perf
@@ -58,9 +60,14 @@ stories:
 stories-coverage:
 	python3 scripts/story-coverage.py --missing
 
-lint:
+lint: analyze
 	cd apps/api && go vet ./...
+
+analyze:
 	cd apps/app && flutter analyze --no-fatal-infos
+
+hooks:
+	git config core.hooksPath .githooks
 
 build:
 	cd apps/api && go build ./...

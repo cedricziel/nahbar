@@ -115,9 +115,12 @@ Deep Links benötigen einen SPA-Fallback (`try_files $uri $uri/ /index.html`); d
 ## Tests
 
 ```bash
-make test    # Go + Flutter
+make test    # Go + Flutter + Analyzer-Plugin
 make lint    # go vet + flutter analyze
+make hooks   # Pre-commit-Hook aktivieren: dart format + flutter analyze
 ```
+
+`flutter analyze` lädt das Plugin `tools/nahbar_lints`. Es meldet Bedienelemente, die nichts tun: leere oder immer `null` gesetzte Handler (`onPressed: () {}`) und `IconButton`s ohne `tooltip`. Beides lässt CI und den Pre-commit-Hook scheitern.
 
 ## OpenSpec
 
