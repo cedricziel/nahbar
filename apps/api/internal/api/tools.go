@@ -460,7 +460,7 @@ func runListTrips(tc *ToolContext, _ map[string]any) (any, error) {
 	err := tc.Q.QueryRow(tc.Ctx, `
 		SELECT count(*), COALESCE(SUM(t.distance_km),0), COALESCE(SUM(t.amount_cents),0)
 		FROM trips t JOIN employees e ON e.id=t.employee_id
-		WHERE t.tenant_id=$1 AND date_trunc('month',t.trip_date)=date_trunc('month',CURRENT_DATE)
+		WHERE t.tenant_id=$1 AND t.status <> 'discarded' AND date_trunc('month',t.trip_date)=date_trunc('month',CURRENT_DATE)
 		  AND `+teamScopeCond("e.team", 2),
 		tc.withTeamScope(tc.TenantID)...).Scan(&count, &km, &cents)
 	if err != nil {

@@ -111,6 +111,11 @@ Das System SHALL es berechtigten Benutzern ermöglichen, eine automatisch ermitt
 - **WHEN** eine Teamleitung die Kilometer einer Fahrt von 4,2 auf 3,8 korrigiert und einen Grund angibt
 - **THEN** wird die Fahrt mit dem neuen Wert gespeichert und die Korrektur im Audit-Trail festgehalten
 
+#### Scenario: Korrekturhistorie einsehen
+
+- **WHEN** die Teamleitung die Korrekturen einer Fahrt abruft
+- **THEN** sieht sie je Korrektur Zeitpunkt, Benutzer, alten und neuen Kilometerwert und den Grund
+
 ### Requirement: Monatsabrechnung
 
 Das System SHALL je Mitarbeiter und Monat eine Fahrtkostenabrechnung mit allen Fahrten, Summe der Kilometer und Erstattungsbetrag erzeugen. Die Abrechnung MUST die Status `draft`, `submitted`, `approved` und `rejected` unterstützen.

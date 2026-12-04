@@ -72,6 +72,8 @@ func (s *Server) listTrips(w http.ResponseWriter, r *http.Request) {
 	if v := strings.TrimSpace(r.URL.Query().Get("status")); v != "" && v != "all" {
 		args = append(args, v)
 		where = append(where, "t.status=$"+itoa(len(args)))
+	} else {
+		where = append(where, "t.status <> 'discarded'")
 	}
 	if v := strings.TrimSpace(r.URL.Query().Get("statementId")); v != "" {
 		args = append(args, v)
@@ -194,6 +196,79 @@ func (s *Server) correctTrip(w http.ResponseWriter, r *http.Request) {
 		map[string]any{"distanceKm": newKm, "amountCents": amount, "reason": reason})
 	item, _ := scanTrip(s.q(r).QueryRow(r.Context(), tripSelect+" WHERE t.tenant_id=$1 AND t.id=$2", c.TenantID, id))
 	writeJSON(w, http.StatusOK, item)
+}
+
+// discardTrip drops an incomplete trip that cannot be completed. The row stays
+// so the chain rebuild does not derive it again.
+func (s *Server) discardTrip(w http.ResponseWriter, r *http.Request) {
+	c := claimsFrom(r.Context())
+	id := chi.URLParam(r, "id")
+	var req statementDecision
+	if err := decode(r, &req); err != nil {
+		fail(w, http.StatusBadRequest, "invalid payload")
+		return
+	}
+	reason := strings.TrimSpace(req.Reason)
+	if reason == "" {
+		fail(w, http.StatusBadRequest, "a reason is required")
+		return
+	}
+	trip, ok := s.tripAccess(w, r, id)
+	if !ok {
+		return
+	}
+	if trip.Status != "incomplete" {
+		fail(w, http.StatusConflict, "only incomplete trips can be discarded")
+		return
+	}
+	if _, err := s.q(r).Exec(r.Context(), `UPDATE trips SET status='discarded' WHERE tenant_id=$1 AND id=$2`, c.TenantID, id); err != nil {
+		fail(w, http.StatusInternalServerError, "could not discard trip")
+		return
+	}
+	s.audit(r, "discard", "trip", id, map[string]any{"status": trip.Status}, map[string]any{"status": "discarded", "reason": reason})
+	item, _ := scanTrip(s.q(r).QueryRow(r.Context(), tripSelect+" WHERE t.tenant_id=$1 AND t.id=$2", c.TenantID, id))
+	writeJSON(w, http.StatusOK, item)
+}
+
+type tripCorrection struct {
+	At       string  `json:"at"`
+	UserName string  `json:"userName"`
+	OldKm    float64 `json:"oldKm"`
+	NewKm    float64 `json:"newKm"`
+	Reason   string  `json:"reason"`
+}
+
+func (s *Server) tripCorrections(w http.ResponseWriter, r *http.Request) {
+	c := claimsFrom(r.Context())
+	id := chi.URLParam(r, "id")
+	if _, ok := s.tripAccess(w, r, id); !ok {
+		return
+	}
+	rows, err := s.q(r).Query(r.Context(), `
+		SELECT a.created_at, COALESCE(u.name,''), COALESCE((a.before->>'distanceKm')::float8,0),
+		       COALESCE((a.after->>'distanceKm')::float8,0), COALESCE(a.after->>'reason','')
+		FROM audit_log a LEFT JOIN users u ON u.id=a.user_id
+		WHERE a.tenant_id=$1 AND a.entity='trip' AND a.entity_id=$2 AND a.action='correct'
+		ORDER BY a.created_at`, c.TenantID, id)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not load corrections")
+		return
+	}
+	defer rows.Close()
+	items := make([]tripCorrection, 0, 4)
+	for rows.Next() {
+		var (
+			item tripCorrection
+			at   time.Time
+		)
+		if err := rows.Scan(&at, &item.UserName, &item.OldKm, &item.NewKm, &item.Reason); err != nil {
+			fail(w, http.StatusInternalServerError, "could not read correction")
+			return
+		}
+		item.At = at.Format(time.RFC3339)
+		items = append(items, item)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": items, "total": len(items)})
 }
 
 func (s *Server) listTravelStatements(w http.ResponseWriter, r *http.Request) {
