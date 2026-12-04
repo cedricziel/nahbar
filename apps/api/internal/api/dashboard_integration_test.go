@@ -76,10 +76,10 @@ func TestDashboardFilters(t *testing.T) {
 		}
 	})
 
-	t.Run("a team lead cannot widen the scope with a filter", func(t *testing.T) {
+	t.Run("a team lead cannot widen the scope with a filter and never sees billing figures", func(t *testing.T) {
 		lead := fx.Tokens["teamlead"]
 		own := get(lead, "?team=Team+A")
-		if dashboardNumber(t, own, "activeEmployees") != 1 || dashboardNumber(t, own, "openInvoices") != 1 {
+		if dashboardNumber(t, own, "activeEmployees") != 1 || dashboardNumber(t, own, "openInvoices") != 0 {
 			t.Errorf("own team: %v", own)
 		}
 		other := get(lead, "?team=Team+B")
