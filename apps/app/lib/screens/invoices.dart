@@ -185,7 +185,7 @@ class _InvoicesPageState extends State<InvoicesPage> {
               ),
             ],
           ),
-          if (_state.connected) ...[
+          if (_state.connected && _state.currentUser?.role != 'client') ...[
             const SizedBox(height: 14),
             _scopeFilters(),
           ],
