@@ -394,6 +394,7 @@ func (s *Server) authenticateAny(next http.Handler) http.Handler {
 		if !s.guardAPIKey(w, r, keyID, allowedCIDRs) {
 			return
 		}
+		s.touchAPIKey(r.Context(), tenantID, keyID)
 		claims := &auth.Claims{
 			UserID: userID, TenantID: tenantID, TenantName: tenantName, Name: name,
 			Email: email, Role: role, Team: team, EmployeeID: employeeID, ClientID: clientID,

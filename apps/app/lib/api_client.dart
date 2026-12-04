@@ -129,6 +129,10 @@ class ApiKey {
     : id = data['id'] as String,
       name = data['name'] as String,
       createdAt = DateTime.parse(data['createdAt'] as String).toLocal(),
+      lastUsedAt = switch (data['lastUsedAt']) {
+        final String at => DateTime.parse(at).toLocal(),
+        _ => null,
+      },
       allowedCidrs = [
         for (final cidr in data['allowedCidrs'] as List? ?? const [])
           cidr as String,
@@ -137,6 +141,7 @@ class ApiKey {
   final String id;
   final String name;
   final DateTime createdAt;
+  final DateTime? lastUsedAt;
   final List<String> allowedCidrs;
 }
 
