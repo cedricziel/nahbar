@@ -6,7 +6,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 base=(POSTGRES_PASSWORD=pg JWT_SECRET=jwt)
-render() { env -i PATH="$PATH" HOME="$HOME" "${base[@]}" "$@" docker compose -f docker-compose.yml config; }
+render() { env -i PATH="$PATH" HOME="$HOME" "${base[@]}" "$@" docker compose --env-file /dev/null -f docker-compose.yml config; }
 
 failures=0
 expect() {
