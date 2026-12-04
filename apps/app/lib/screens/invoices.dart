@@ -9,6 +9,7 @@ import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'invoice_create.dart';
+import 'invoice_export.dart';
 
 class InvoicesPage extends StatefulWidget {
   const InvoicesPage({
@@ -182,7 +183,9 @@ class _InvoicesPageState extends State<InvoicesPage> {
             subtitle: '${scoped.length} Belege · Abrechnung je Kostenträger',
             actions: [
               OutlinedButton.icon(
-                onPressed: () {},
+                onPressed: _state.connected && _state.canManageOffice
+                    ? () => showInvoiceExportDialog(context, _state)
+                    : null,
                 icon: const Icon(Icons.file_download_outlined, size: 16),
                 label: const Text('Export'),
               ),
