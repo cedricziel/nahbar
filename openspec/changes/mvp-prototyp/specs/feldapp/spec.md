@@ -58,6 +58,11 @@ Das System SHALL je Einsatz einen Check-in und Check-out mit tatsächlicher Uhrz
 - **WHEN** ein offline erfasster Check-in oder Check-out mit der Gerätezeit eintrifft
 - **THEN** übernimmt der Server die Gerätezeit, sofern sie am geplanten Einsatztag liegt, und andernfalls seine eigene Uhrzeit; ein Check-out vor dem Check-in wird auf den Beginn gesetzt
 
+#### Scenario: Übergabe während des Check-ins
+
+- **WHEN** eine Übergabe an eine Vertretung den Einsatz bereits gesperrt hat und die ursprüngliche Feldkraft in diesem Moment ein- oder auscheckt
+- **THEN** wartet der Check-in oder Check-out auf die Übergabe und lehnt danach mit `409 Conflict` und dem Grund `reassigned` ab, ohne den Einsatz zu ändern; sperrt umgekehrt der Check-in oder Check-out zuerst, wartet die Übergabe
+
 ### Requirement: Leistungsnachweis
 
 Das System SHALL je Einsatz eine digitale Unterschrift des Kunden oder einer bevollmächtigten Person, freie Notizen, Fotos und eine Sprachaufnahme erfassen können. Unterschrift und Anhänge MUST dem Einsatz zugeordnet und unveränderbar gespeichert werden.
