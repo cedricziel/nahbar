@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -119,8 +120,9 @@ func (e *Engine) Run(ctx context.Context, interval time.Duration) {
 	}
 }
 
-// RunOnce attempts the due deliveries of every tenant and returns how many it
-// attempted.
+// RunOnce attempts the due deliveries of every tenant, in tenant id order, and
+// returns how many it attempted. A tenant that fails is logged and does not
+// hold back the others; the returned error joins all failures.
 func (e *Engine) RunOnce(ctx context.Context) (int, error) {
 	rows, err := e.pool.Query(ctx, `SELECT webhook_tenants_with_due_deliveries()::text`)
 	if err != nil {
@@ -130,15 +132,21 @@ func (e *Engine) RunOnce(ctx context.Context) (int, error) {
 	if err != nil {
 		return 0, err
 	}
+	slices.Sort(tenants)
 	total := 0
+	var errs []error
 	for _, id := range tenants {
 		n, err := e.RunTenant(ctx, id)
 		total += n
 		if err != nil {
-			return total, fmt.Errorf("tenant %s: %w", id, err)
+			slog.Error("webhook delivery failed", "tenant", id, "error", err)
+			errs = append(errs, fmt.Errorf("tenant %s: %w", id, err))
+		}
+		if ctx.Err() != nil {
+			break
 		}
 	}
-	return total, nil
+	return total, errors.Join(errs...)
 }
 
 // RunTenant attempts up to one batch of the tenant's due deliveries and

@@ -448,3 +448,46 @@ func TestEnginesSharingADatabaseDeliverEachEventOnce(t *testing.T) {
 		t.Errorf("%s deliveries succeeded, want %d", got, total)
 	}
 }
+
+// failWritesOf makes every write to the deliveries of a tenant fail, which
+// stands in for a tenant whose round cannot be run.
+func (e *env) failWritesOf(t *testing.T, tenant string) {
+	t.Helper()
+	e.exec(t, `CREATE OR REPLACE FUNCTION webhook_test_fail() RETURNS trigger LANGUAGE plpgsql AS $$
+		BEGIN
+			IF NEW.tenant_id::text = TG_ARGV[0] THEN RAISE EXCEPTION 'forced failure'; END IF;
+			RETURN NEW;
+		END $$`)
+	trigger := "webhook_test_fail_" + strings.ReplaceAll(tenant, "-", "")
+	e.exec(t, `CREATE TRIGGER `+trigger+` BEFORE UPDATE ON webhook_deliveries
+		FOR EACH ROW EXECUTE FUNCTION webhook_test_fail('`+tenant+`')`)
+	t.Cleanup(func() {
+		_, _ = e.owner.Exec(context.Background(), `DROP TRIGGER IF EXISTS `+trigger+` ON webhook_deliveries`)
+	})
+}
+
+func TestRunOnceContinuesAfterATenantFails(t *testing.T) {
+	e := newEnv(t)
+	rec := &recorder{script: []int{200}}
+	srv := httptest.NewTLSServer(rec)
+	defer srv.Close()
+	fxs := []fixture{e.newSubscription(t, srv.URL), e.newSubscription(t, srv.URL)}
+	// RunOnce handles tenants in id order, so the broken one goes first.
+	if fxs[0].tenant > fxs[1].tenant {
+		fxs[0], fxs[1] = fxs[1], fxs[0]
+	}
+	e.newDelivery(t, fxs[0])
+	healthy := e.newDelivery(t, fxs[1])
+	e.failWritesOf(t, fxs[0].tenant)
+
+	n, err := e.engine(t, srv, newClock()).RunOnce(context.Background())
+	if err == nil || !strings.Contains(err.Error(), fxs[0].tenant) {
+		t.Errorf("RunOnce error %v, want the failing tenant reported", err)
+	}
+	if n != 1 {
+		t.Errorf("RunOnce attempted %d deliveries, want 1", n)
+	}
+	if d := e.delivery(t, healthy); d.Status != "succeeded" {
+		t.Errorf("the other tenant's delivery %+v was not sent", d)
+	}
+}
