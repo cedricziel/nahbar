@@ -376,7 +376,8 @@ class AppState extends ChangeNotifier {
   /// Demo mode derives them from the local visits.
   Future<List<AffectedVisit>> affectedVisits(Absence absence) async {
     if (connected) return _api.affectedVisits(absence.id);
-    final until = absence.end.add(const Duration(days: 1));
+    final end = absence.end;
+    final until = DateTime(end.year, end.month, end.day + 1);
     return [
       for (final v in visits)
         if (v.employeeName == absence.employeeName &&

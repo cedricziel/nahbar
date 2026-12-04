@@ -354,9 +354,20 @@ class _ConflictPanelState extends State<_ConflictPanel> {
         future: visits,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
-            return const Text(
-              'Betroffene Einsätze konnten nicht geladen werden.',
-              style: AppText.small,
+            return Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Betroffene Einsätze konnten nicht geladen werden.',
+                    style: AppText.small,
+                  ),
+                ),
+                TextButton(
+                  key: ValueKey('retry-${absence.id}'),
+                  onPressed: () => setState(_load),
+                  child: const Text('Erneut versuchen'),
+                ),
+              ],
             );
           }
           final items = snapshot.data;
