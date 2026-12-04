@@ -27,7 +27,7 @@ func TestRBACForbiddenWrites(t *testing.T) {
 		{"client", "GET", "/api/v1/employees", nil},
 		{"client", "GET", "/api/v1/visits", nil},
 		{"client", "GET", "/api/v1/absences", nil},
-		{"client", "POST", "/api/v1/absences", map[string]string{"type": "sick", "startDate": "2030-06-10", "endDate": "2030-06-10"}},
+		{"client", "POST", "/api/v1/absences", map[string]string{"type": "sick", "startDate": "2030-06-11", "endDate": "2030-06-11"}},
 	} {
 		t.Run(tc.role+" "+tc.method+" "+tc.path, func(t *testing.T) {
 			e.expect(t, 403, tc.method, tc.path, fx.Tokens[tc.role], tc.body)
@@ -63,7 +63,7 @@ func TestRBACFieldScope(t *testing.T) {
 
 	// A field user can only file absences for themselves, whatever the payload says.
 	out := e.expect(t, 201, "POST", "/api/v1/absences", fx.Tokens["field"], map[string]string{
-		"employeeId": other, "type": "vacation", "startDate": "2030-06-10", "endDate": "2030-06-10"})
+		"employeeId": other, "type": "vacation", "startDate": "2030-06-11", "endDate": "2030-06-11"})
 	if out["employeeId"] != fx.EmployeeID {
 		t.Fatalf("absence filed for %v, want own employee", out["employeeId"])
 	}
