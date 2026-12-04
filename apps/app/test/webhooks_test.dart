@@ -70,10 +70,12 @@ void main() {
   late String? copied;
   late List<Map<String, dynamic>> hooks;
   late List<Map<String, dynamic>> deliveries;
+  late Map<String, String>? conflict;
 
   setUp(() {
     original = appState;
     sent = [];
+    conflict = null;
     copied = null;
     hooks = [
       _hook(),
@@ -111,6 +113,21 @@ void main() {
         onRequest: (request, handler) {
           final route = '${request.method} ${request.path}';
           if (request.method != 'GET') sent.add('$route ${request.data}');
+          if (conflict case final error?
+              when request.method == 'POST' && route != 'POST /auth/login') {
+            return handler.reject(
+              DioException(
+                requestOptions: request,
+                response: Response(
+                  requestOptions: request,
+                  statusCode: 409,
+                  data: error,
+                ),
+                type: DioExceptionType.badResponse,
+              ),
+              true,
+            );
+          }
           final data = switch (route) {
             'POST /auth/login' => {'token': 'token'},
             'GET /me' => {
@@ -400,6 +417,38 @@ void main() {
         find.text('Testereignis ist in der Warteschlange.'),
         findsOneWidget,
       );
+    });
+
+    testWidgets('shows the refusal of a test event on a paused webhook', (
+      tester,
+    ) async {
+      await openDetail(tester);
+      conflict = {
+        'error': 'webhook is paused',
+        'reason': 'webhook_paused',
+        'message': 'Das Abonnement ist pausiert.',
+      };
+
+      await tester.tap(find.text('Testereignis senden'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Das Abonnement ist pausiert.'), findsOneWidget);
+    });
+
+    testWidgets('shows the refusal of a retry of a queued delivery', (
+      tester,
+    ) async {
+      await openDetail(tester);
+      conflict = {
+        'error': 'delivery is already pending',
+        'reason': 'delivery_pending',
+        'message': 'Die Zustellung wartet bereits.',
+      };
+
+      await tester.tap(find.text('Erneut senden'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Die Zustellung wartet bereits.'), findsOneWidget);
     });
 
     testWidgets('rotating asks first, then shows the new secret once', (
