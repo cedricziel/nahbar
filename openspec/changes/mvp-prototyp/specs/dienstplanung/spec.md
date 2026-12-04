@@ -77,6 +77,11 @@ Das System SHALL bei Ausfall eines Mitarbeiters die betroffenen Einsätze anzeig
 - **WHEN** eine Teamleitung für einen erkrankten Mitarbeiter eine Vertretung auswählt
 - **THEN** wird der Einsatz der Vertretung zugewiesen und der Ausfall dokumentiert
 
+#### Scenario: Vertretung aus einem anderen Team
+
+- **WHEN** eine Teamleitung einen Einsatz einem Mitarbeiter eines anderen Teams als Vertretung zuweist
+- **THEN** antwortet die API mit `403 Forbidden`; `office` und `pdl` dürfen teamübergreifend vertreten
+
 #### Scenario: Vertretung mit hartem Konflikt
 
 - **WHEN** die Vertretung zur selben Zeit einen anderen Einsatz hat oder an dem Tag genehmigt abwesend ist

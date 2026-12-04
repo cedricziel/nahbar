@@ -46,7 +46,7 @@ Das System SHALL eine Anmeldung per E-Mail und Passwort bereitstellen. Nach erfo
 
 ### Requirement: Rollen und Berechtigungen
 
-Das System SHALL die Rollen `office`, `pdl`, `teamlead`, `field` und `client` unterscheiden. Jede Rolle MUST nur die für sie vorgesehenen Aktionen ausführen dürfen; insbesondere MUST Feldkräfte ausschließlich ihre eigenen Einsätze und Kunden sehen und Kunden MUST ausschließlich ihre eigenen Daten sehen.
+Das System SHALL die Rollen `office`, `pdl`, `teamlead`, `field` und `client` unterscheiden. Jede Rolle MUST nur die für sie vorgesehenen Aktionen ausführen dürfen; insbesondere MUST Feldkräfte ausschließlich ihre eigenen Einsätze und Kunden sehen und Kunden MUST ausschließlich ihre eigenen Daten sehen. Teamleitungen MUST auf ihr eigenes Team beschränkt sein: Einsatzserien, Einsätze und Kennzahlen zeigen und ändern nur Mitarbeitende des eigenen Teams. Eine Teamleitung ohne Team MUST keine teambezogenen Daten sehen.
 
 #### Scenario: Feldkraft öffnet Rechnungen
 
@@ -57,6 +57,21 @@ Das System SHALL die Rollen `office`, `pdl`, `teamlead`, `field` und `client` un
 
 - **WHEN** eine Teamleitung einen Urlaubsantrag eines Mitarbeiters ihres Teams genehmigt
 - **THEN** wird der Antrag genehmigt und der Urlaubssaldo aktualisiert
+
+#### Scenario: Teamleitung plant für ein anderes Team
+
+- **WHEN** eine Teamleitung eine Einsatzserie für einen Mitarbeiter eines anderen Teams anlegt, ändert oder löscht
+- **THEN** antwortet die API mit `403 Forbidden`; `office` und `pdl` dürfen das weiterhin
+
+#### Scenario: Teamleitung ruft Einsätze eines anderen Teams ab
+
+- **WHEN** eine Teamleitung die Einsatzliste oder einen einzelnen Einsatz eines Mitarbeiters eines anderen Teams abruft
+- **THEN** enthält die Liste nur Einsätze des eigenen Teams und der fremde Einsatz antwortet mit `404 Not Found`
+
+#### Scenario: Teamleitung ohne Team öffnet das Dashboard
+
+- **WHEN** eine Teamleitung ohne zugewiesenes Team das Dashboard aufruft
+- **THEN** zeigt das Dashboard keine teambezogenen Kennzahlen, statt die Zahlen aller Teams zu liefern
 
 #### Scenario: Kunde sieht fremde Rechnung
 
