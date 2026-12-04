@@ -34,20 +34,28 @@ func (s *Server) assistantLLMChat(r *http.Request, req assistantChatRequest, rol
 	ctx, cancel := context.WithTimeout(r.Context(), llmTimeout)
 	defer cancel()
 	exec := func(name string, args map[string]any) (any, error) { return s.runTool(r, name, args) }
-	reply, calls, err := runLLMChat(ctx, s.llm, role, available, req, exec)
+	res, err := runLLMChat(ctx, s.llm, role, available, req, exec)
 	if err != nil {
-		slog.Warn("assistant LLM failed", "error", err, "toolCalls", len(calls))
-		if len(calls) == 0 {
+		slog.Warn("assistant LLM failed", "error", err, "toolCalls", len(res.Calls))
+		if !res.Executed {
 			return assistantChatResponse{}, false
 		}
-		reply = "Die Antwort des Sprachmodells ist ausgefallen. Die bereits ausgeführten Aktionen sind unten aufgeführt."
+		res.Reply = "Die Antwort des Sprachmodells ist ausgefallen. Die bereits ausgeführten Aktionen sind unten aufgeführt."
 	}
-	return assistantChatResponse{Reply: reply, ToolCalls: calls, Mode: "llm"}, true
+	return assistantChatResponse{Reply: res.Reply, ToolCalls: res.Calls, Mode: "llm"}, true
+}
+
+// llmResult is what one chat turn produced. Executed is true once any tool ran,
+// which rules out falling back to the rule-based router (it could repeat a write).
+type llmResult struct {
+	Reply    string
+	Calls    []assistantToolCall
+	Executed bool
 }
 
 // runLLMChat drives the tool-calling loop. The model only ever sees tools, so
 // the rights check stays in exec (runTool → findTool), not in the model's hands.
-func runLLMChat(ctx context.Context, client *llm.Client, role string, tools []Tool, req assistantChatRequest, exec toolExecutor) (string, []assistantToolCall, error) {
+func runLLMChat(ctx context.Context, client *llm.Client, role string, tools []Tool, req assistantChatRequest, exec toolExecutor) (llmResult, error) {
 	specs := make([]llm.Tool, 0, len(tools))
 	for _, t := range tools {
 		specs = append(specs, llm.Tool{Name: t.Name, Description: t.Description, Parameters: t.InputSchema})
@@ -64,23 +72,29 @@ func runLLMChat(ctx context.Context, client *llm.Client, role string, tools []To
 	}
 	messages = append(messages, llm.Message{Role: "user", Content: req.Message})
 
-	calls := []assistantToolCall{}
+	res := llmResult{Calls: []assistantToolCall{}}
+	trackedExec := func(name string, args map[string]any) (any, error) {
+		res.Executed = true
+		return exec(name, args)
+	}
 	for range llmMaxSteps {
 		msg, err := client.Chat(ctx, messages, specs)
 		if err != nil {
-			return "", calls, err
+			return res, err
 		}
 		if len(msg.ToolCalls) == 0 {
-			return msg.Content, calls, nil
+			res.Reply = msg.Content
+			return res, nil
 		}
 		messages = append(messages, llm.Message{Role: "assistant", Content: msg.Content, ToolCalls: msg.ToolCalls})
 		for i, tc := range msg.ToolCalls {
-			call, content := runLLMToolCall(tc, i >= llmMaxCallsPerStep, exec)
-			calls = append(calls, call)
+			call, content := runLLMToolCall(tc, i >= llmMaxCallsPerStep, trackedExec)
+			res.Calls = append(res.Calls, call)
 			messages = append(messages, llm.Message{Role: "tool", ToolCallID: tc.ID, Content: content})
 		}
 	}
-	return fmt.Sprintf("Ich konnte die Anfrage nicht in %d Schritten abschließen. Bitte formuliere sie konkreter.", llmMaxSteps), calls, nil
+	res.Reply = fmt.Sprintf("Ich konnte die Anfrage nicht in %d Schritten abschließen. Bitte formuliere sie konkreter.", llmMaxSteps)
+	return res, nil
 }
 
 // runLLMToolCall executes one requested call (unless over the per-step cap) and
