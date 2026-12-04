@@ -17,6 +17,7 @@ class InvoicesPage extends StatefulWidget {
     super.key,
     this.state,
     this.initialFilter = 'all',
+    this.initialClient = '',
     this.initialTeam = '',
     this.initialLocation = '',
   });
@@ -24,6 +25,10 @@ class InvoicesPage extends StatefulWidget {
 
   /// Status chip selected on arrival, e.g. `issued` when opened from a dashboard tile.
   final String initialFilter;
+
+  /// Id of the client whose invoices to show, e.g. from the palette; empty
+  /// means all.
+  final String initialClient;
 
   /// Team and location carried over from the dashboard; empty means all.
   final String initialTeam;
@@ -35,6 +40,7 @@ class InvoicesPage extends StatefulWidget {
 
 class _InvoicesPageState extends State<InvoicesPage> {
   late String _filter = widget.initialFilter;
+  late String _client = widget.initialClient;
   late String _team = widget.initialTeam;
   late String _location = widget.initialLocation;
 
@@ -159,11 +165,14 @@ class _InvoicesPageState extends State<InvoicesPage> {
     }
     final scope = _scope;
     final filtered = _team.isNotEmpty || _location.isNotEmpty;
-    final List<Invoice> scoped = _scoping && filtered
+    final List<Invoice> inScope = _scoping && filtered
         ? const []
         : scope == null
         ? _state.invoices
         : _state.invoices.where((i) => scope.contains(i.id)).toList();
+    final scoped = _client.isEmpty
+        ? inScope
+        : inScope.where((i) => i.clientId == _client).toList();
     final invoices = scoped
         .where((i) => _filter == 'all' || i.status == _filter)
         .toList();
@@ -199,6 +208,19 @@ class _InvoicesPageState extends State<InvoicesPage> {
               ),
             ],
           ),
+          if (_client.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: InputChip(
+                label: Text(
+                  'Kunde: ${_state.clients.where((c) => c.id == _client).firstOrNull?.name ?? _client}',
+                ),
+                deleteButtonTooltipMessage: 'Kundenfilter entfernen',
+                onDeleted: () => setState(() => _client = ''),
+              ),
+            ),
+          ],
           if (_scopable) ...[const SizedBox(height: 14), _scopeFilters()],
           if (_scoping) ...[
             const SizedBox(height: 10),

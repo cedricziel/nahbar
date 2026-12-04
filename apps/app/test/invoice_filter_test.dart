@@ -82,6 +82,7 @@ void main() {
     WidgetTester tester,
     AppState state, {
     String team = '',
+    String client = '',
     double width = 1200,
   }) async {
     tester.view.physicalSize = Size(width, 1600);
@@ -91,7 +92,11 @@ void main() {
       MaterialApp(
         theme: buildNahbarTheme(),
         home: Scaffold(
-          body: InvoicesPage(state: state, initialTeam: team),
+          body: InvoicesPage(
+            state: state,
+            initialTeam: team,
+            initialClient: client,
+          ),
         ),
       ),
     );
@@ -154,5 +159,30 @@ void main() {
     appState.openDemo();
     await pump(tester, appState);
     expect(find.byKey(const Key('team-filter')), findsNothing);
+  });
+
+  testWidgets('a client carried in the URL narrows the list until cleared', (
+    tester,
+  ) async {
+    appState.openDemo();
+    final client = appState.invoices.first;
+    final own = appState.invoices.where((i) => i.clientId == client.clientId);
+    final all = appState.invoices.length;
+    expect(own.length, lessThan(all));
+
+    await pump(tester, appState, client: client.clientId);
+    expect(
+      find.text('${own.length} Belege · Abrechnung je Kostenträger'),
+      findsOneWidget,
+    );
+    expect(find.text('Kunde: ${client.clientName}'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Kundenfilter entfernen'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('$all Belege · Abrechnung je Kostenträger'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Kunde: '), findsNothing);
   });
 }
