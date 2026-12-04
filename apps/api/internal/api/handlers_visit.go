@@ -60,6 +60,10 @@ func (s *Server) listVisits(w http.ResponseWriter, r *http.Request) {
 		args = append(args, c.EmployeeID)
 		where = append(where, "v.employee_id=$"+itoa(len(args)), "v.published_at IS NOT NULL")
 	}
+	if c.Role == "teamlead" {
+		where = append(where, teamScopeCond("e.team", len(args)+1))
+		args = append(args, teamScopeParams(c)...)
+	}
 	if v := strings.TrimSpace(r.URL.Query().Get("date")); v != "" {
 		if d, err := parseDate(v); err == nil {
 			args = append(args, d, d.AddDate(0, 0, 1))
@@ -129,7 +133,9 @@ func (s *Server) getVisit(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "invalid visit id")
 		return
 	}
-	item, err := scanVisit(s.q(r).QueryRow(r.Context(), visitSelect+" WHERE v.tenant_id=$1 AND v.id=$2", c.TenantID, id))
+	item, err := scanVisit(s.q(r).QueryRow(r.Context(),
+		visitSelect+" WHERE v.tenant_id=$1 AND v.id=$2 AND "+teamScopeCond("e.team", 3),
+		append([]any{c.TenantID, id}, teamScopeParams(c)...)...))
 	if err != nil {
 		fail(w, http.StatusNotFound, "visit not found")
 		return

@@ -10,11 +10,8 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request) {
 	c := claimsFrom(r.Context())
 	month := parseMonth(r.URL.Query().Get("month"))
 	monthEnd := month.AddDate(0, 1, 0)
-	team := ""
+	scoped, team := c.Role == "teamlead", c.Team
 	employeeID := ""
-	if c.Role == "teamlead" {
-		team = c.Team
-	}
 	if c.Role == "field" {
 		employeeID = c.EmployeeID
 	}
@@ -36,8 +33,8 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request) {
 	_ = s.q(r).QueryRow(r.Context(), `
 		SELECT count(*) FROM employees
 		WHERE tenant_id=$1 AND active=true
-		  AND ($2 = '' OR team=$2)
-		  AND ($3 = '' OR id::text=$3)`, c.TenantID, team, employeeID).
+		  AND `+teamScopeCond("team", 2)+`
+		  AND ($4 = '' OR id::text=$4)`, c.TenantID, scoped, team, employeeID).
 		Scan(&resp.ActiveEmployees)
 
 	// Planned and actual hours in the month.
@@ -49,9 +46,9 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request) {
 		               THEN EXTRACT(EPOCH FROM (v.actual_end-v.actual_start))/3600.0 END),0)
 		FROM visits v JOIN employees e ON e.id=v.employee_id
 		WHERE v.tenant_id=$1 AND v.planned_start >= $2 AND v.planned_start < $3
-		  AND ($4 = '' OR e.team=$4)
-		  AND ($5 = '' OR v.employee_id::text=$5)`,
-		c.TenantID, month, monthEnd, team, employeeID).
+		  AND `+teamScopeCond("e.team", 4)+`
+		  AND ($6 = '' OR v.employee_id::text=$6)`,
+		c.TenantID, month, monthEnd, scoped, team, employeeID).
 		Scan(&resp.PlannedHours, &resp.ActualHours)
 	resp.PlannedHours = round1(resp.PlannedHours)
 	resp.ActualHours = round1(resp.ActualHours)
@@ -61,8 +58,8 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request) {
 	_ = s.q(r).QueryRow(r.Context(), `
 		SELECT COALESCE(SUM(weekly_hours),0) * 4.33 FROM employees
 		WHERE tenant_id=$1 AND active=true
-		  AND ($2 = '' OR team=$2)
-		  AND ($3 = '' OR id::text=$3)`, c.TenantID, team, employeeID).Scan(&target)
+		  AND `+teamScopeCond("team", 2)+`
+		  AND ($4 = '' OR id::text=$4)`, c.TenantID, scoped, team, employeeID).Scan(&target)
 	if target > 0 {
 		resp.AverageUtilization = round1(resp.ActualHours / target * 100)
 	}
@@ -79,8 +76,8 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request) {
 	_ = s.q(r).QueryRow(r.Context(), `
 		SELECT count(*) FROM absences a JOIN employees e ON e.id=a.employee_id
 		WHERE a.tenant_id=$1 AND a.status='requested'
-		  AND ($2 = '' OR e.team=$2)
-		  AND ($3 = '' OR a.employee_id::text=$3)`, c.TenantID, team, employeeID).
+		  AND `+teamScopeCond("e.team", 2)+`
+		  AND ($4 = '' OR a.employee_id::text=$4)`, c.TenantID, scoped, team, employeeID).
 		Scan(&resp.PendingAbsences)
 
 	// Clients at or above 80 percent of their monthly budget.
@@ -128,20 +125,20 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request) {
 		SELECT count(*) FROM visits v JOIN employees e ON e.id=v.employee_id
 		WHERE v.tenant_id=$1 AND v.planned_start >= $2 AND v.planned_start < $3
 		  AND v.status <> 'cancelled'
-		  AND ($4 = '' OR e.team=$4)
-		  AND ($5 = '' OR v.employee_id::text=$5)`, c.TenantID, today, tomorrow, team, employeeID).
+		  AND `+teamScopeCond("e.team", 4)+`
+		  AND ($6 = '' OR v.employee_id::text=$6)`, c.TenantID, today, tomorrow, scoped, team, employeeID).
 		Scan(&resp.TodayVisits)
 	_ = s.q(r).QueryRow(r.Context(), `
 		SELECT count(*) FROM visits v JOIN employees e ON e.id=v.employee_id
 		WHERE v.tenant_id=$1 AND v.status='in_progress'
-		  AND ($2 = '' OR e.team=$2)
-		  AND ($3 = '' OR v.employee_id::text=$3)`, c.TenantID, team, employeeID).
+		  AND `+teamScopeCond("e.team", 2)+`
+		  AND ($4 = '' OR v.employee_id::text=$4)`, c.TenantID, scoped, team, employeeID).
 		Scan(&resp.RunningVisits)
 	_ = s.q(r).QueryRow(r.Context(), `
 		SELECT count(DISTINCT a.employee_id) FROM absences a JOIN employees e ON e.id=a.employee_id
 		WHERE a.tenant_id=$1 AND a.status='approved' AND a.start_date <= $2 AND a.end_date >= $2
-		  AND ($3 = '' OR e.team=$3)
-		  AND ($4 = '' OR a.employee_id::text=$4)`, c.TenantID, today, team, employeeID).
+		  AND `+teamScopeCond("e.team", 3)+`
+		  AND ($5 = '' OR a.employee_id::text=$5)`, c.TenantID, today, scoped, team, employeeID).
 		Scan(&resp.AbsentToday)
 
 	// Revenue: paid invoices whose payment was booked in the month.

@@ -116,14 +116,16 @@ func (s *Server) substituteVisit(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "employee not found")
 		return
 	}
+	if !canManageTeam(c, subTeam) {
+		fail(w, http.StatusForbidden, "employee belongs to another team")
+		return
+	}
 	if !active {
 		fail(w, http.StatusConflict, "Vertretung ist nicht aktiv")
 		return
 	}
 
-	// Absence details of another team stay hidden from team leads, as in the absence endpoints.
-	detailed := canManageTeam(c, subTeam)
-	conflicts, warnings, err := s.substituteConflicts(r, req.EmployeeID, id, start, end, day, currentQuals, subQuals, detailed)
+	conflicts, warnings, err := s.substituteConflicts(r, req.EmployeeID, id, start, end, day, currentQuals, subQuals)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not check conflicts")
 		return
@@ -155,7 +157,7 @@ func (s *Server) substituteVisit(w http.ResponseWriter, r *http.Request) {
 
 // substituteConflicts checks overlap and approved absence (hard) as well as
 // pending absence requests, missing qualifications and weekly hours (soft).
-func (s *Server) substituteConflicts(r *http.Request, employeeID, visitID string, start, end, day time.Time, currentQuals, subQuals string, detailed bool) (conflicts, warnings []string, err error) {
+func (s *Server) substituteConflicts(r *http.Request, employeeID, visitID string, start, end, day time.Time, currentQuals, subQuals string) (conflicts, warnings []string, err error) {
 	conflicts, warnings = []string{}, []string{}
 	c := claimsFrom(r.Context())
 
@@ -185,8 +187,6 @@ func (s *Server) substituteConflicts(r *http.Request, employeeID, visitID string
 			return nil, nil, err
 		}
 		switch {
-		case !detailed:
-			conflicts = append(conflicts, "Vertretung ist an diesem Tag nicht verfügbar")
 		case status == "approved":
 			conflicts = append(conflicts, fmt.Sprintf("Vertretung ist am %s abwesend (%s)", day.Format("02.01.2006"), labels[typ]))
 		default:
