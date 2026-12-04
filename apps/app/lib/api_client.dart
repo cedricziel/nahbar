@@ -165,6 +165,18 @@ class ApiClient {
   Future<Invoice> payInvoice(String id) async =>
       invoiceFromJson(await _request('/invoices/$id/pay', data: {}));
 
+  Future<({List<DunningItem> items, List<int> fees})> dunning() async {
+    final body = await _request('/dunning');
+    final fees = (body['feeCents'] as List<dynamic>?)?.cast<int>();
+    return (
+      items: jsonRows(body['items']).map(dunningItemFromJson).toList(),
+      fees: fees ?? defaultDunningFees,
+    );
+  }
+
+  Future<void> escalateDunning(String invoiceId, {String note = ''}) =>
+      _request('/invoices/$invoiceId/dunning', data: {'note': note});
+
   Future<Visit> startVisit(
     String id, {
     double? lat,

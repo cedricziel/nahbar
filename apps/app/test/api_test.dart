@@ -113,7 +113,115 @@ void main() {
 
     expect(state.absences.single.status, 'requested');
   });
+
+  test('dunning list and escalation come from the API', () async {
+    var level = 0;
+    final calls = <String>[];
+    final state = makeState((request) {
+      calls.add('${request.method} ${request.path}');
+      if (request.path == '/auth/login') return {'token': 'test-token'};
+      if (request.path == '/me') return user('office');
+      if (request.path == '/schedule') return {'assignments': []};
+      if (request.path == '/dunning') return dunningResponse(level);
+      if (request.path == '/invoices/inv/dunning') {
+        expect(request.data, {'note': 'Brief'});
+        level++;
+        return {};
+      }
+      return {'items': []};
+    });
+    addTearDown(state.dispose);
+    expect(await state.connect('demo@matthias.de', 'demo1234'), isTrue);
+
+    var item = state.dunningItems.single;
+    expect(item.level, 0);
+    expect(item.nextFeeCents, 0);
+    expect(state.dunningFees, [0, 250, 1000]);
+
+    await state.escalateDunning('inv', note: 'Brief');
+
+    item = state.dunningItems.single;
+    expect(item.level, 1);
+    expect(item.openCents, 10000);
+    expect(item.nextFeeCents, 250);
+    expect(calls.where((c) => c == 'GET /dunning'), hasLength(2));
+  });
+
+  test('field users do not load dunning data', () async {
+    final state = makeState((request) {
+      expect(request.path, isNot('/dunning'));
+      if (request.path == '/auth/login') return {'token': 'test-token'};
+      if (request.path == '/me') return user('field');
+      return {'items': []};
+    });
+    addTearDown(state.dispose);
+    expect(await state.connect('feld@matthias.de', 'demo1234'), isTrue);
+    expect(state.dunningItems, isEmpty);
+  });
+
+  test('a refused escalation keeps the loaded dunning level', () async {
+    final state = makeState((request) {
+      if (request.path == '/auth/login') return {'token': 'test-token'};
+      if (request.path == '/me') return user('office');
+      if (request.path == '/schedule') return {'assignments': []};
+      if (request.path == '/dunning') return dunningResponse(3);
+      if (request.path == '/invoices/inv/dunning') {
+        throw DioException(
+          requestOptions: request,
+          type: DioExceptionType.badResponse,
+          response: Response(
+            requestOptions: request,
+            statusCode: 409,
+            data: {'error': 'maximum dunning level reached'},
+          ),
+        );
+      }
+      return {'items': []};
+    });
+    addTearDown(state.dispose);
+    expect(await state.connect('demo@matthias.de', 'demo1234'), isTrue);
+
+    await expectLater(
+      state.escalateDunning('inv'),
+      throwsA(isA<ApiError>().having((e) => e.status, 'status', 409)),
+    );
+    expect(state.dunningItems.single.level, 3);
+    expect(state.dunningItems.single.nextLevel, 0);
+  });
+
+  test('demo mode escalates one level at a time up to level 3', () async {
+    final state = AppState();
+    addTearDown(state.dispose);
+    final item = state.dunningItems.first;
+    final invoice = state.invoices.firstWhere((i) => i.id == item.invoiceId);
+    invoice.dunningLevel = 2;
+
+    await state.escalateDunning(item.invoiceId);
+    await state.escalateDunning(item.invoiceId);
+
+    expect(invoice.dunningLevel, 3);
+    expect(invoice.dunningFeeCents, 1500);
+  });
 }
+
+Map<String, dynamic> dunningResponse(int level) => {
+  'feeCents': [0, 250, 1000],
+  'items': [
+    {
+      'invoiceId': 'inv',
+      'number': 'RE-2026-0002',
+      'clientName': 'Werner Klein',
+      'payerName': 'Kasse',
+      'dueDate': '2026-11-14',
+      'daysOverdue': 20,
+      'totalCents': 10000,
+      'feesCents': 0,
+      'level': level,
+      'nextLevel': level < 3 ? level + 1 : 0,
+      'nextFeeCents': level == 0 ? 0 : 250,
+    },
+  ],
+};
 
 AppState stateWithAbsence(
   Map<String, dynamic> Function(RequestOptions) decide,

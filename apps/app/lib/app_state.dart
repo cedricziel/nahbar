@@ -51,7 +51,15 @@ class AppState extends ChangeNotifier {
       final field = user.role == 'field';
       final client = user.role == 'client';
       final monday = currentMonday();
+      final dunningAccess = const {'office', 'pdl'}.contains(user.role);
       await Future.wait([
+        if (dunningAccess)
+          _api.dunning().then(
+            (overview) => updates.add(() {
+              _replaceAll(dunning, overview.items);
+              dunningFees = overview.fees;
+            }),
+          ),
         load(clients, field ? null : _api.clients),
         load(employees, field || client ? null : _api.employees),
         load(serviceTypes, _api.serviceTypes),
@@ -111,6 +119,8 @@ class AppState extends ChangeNotifier {
       _replaceAll(invoices, demoInvoices(clients));
       _replaceAll(trips, demoTrips());
       _replaceAll(statements, demoStatements());
+      _replaceAll(dunning, const []);
+      dunningFees = defaultDunningFees;
       pendingSync = 2;
       online = true;
     }
@@ -191,6 +201,8 @@ class AppState extends ChangeNotifier {
   late final List<Invoice> invoices = demoInvoices(clients);
   final List<Trip> trips = demoTrips();
   final List<TravelStatement> statements = demoStatements();
+  final List<DunningItem> dunning = [];
+  List<int> dunningFees = defaultDunningFees;
 
   String userName = _demoName;
   String role = _demoRole;
@@ -276,13 +288,46 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> payInvoice(String id) async {
+  /// Overdue invoices with their dunning state: from the API when connected,
+  /// derived from the local invoices in demo mode.
+  List<DunningItem> get dunningItems {
+    final items = connected
+        ? dunning
+        : [
+            for (final invoice in invoices)
+              if (invoice.status == 'issued' && invoice.daysOverdue > 0)
+                DunningItem.fromInvoice(invoice),
+          ];
+    return [...items]..sort((a, b) => b.daysOverdue.compareTo(a.daysOverdue));
+  }
+
+  Future<void> escalateDunning(String invoiceId, {String note = ''}) async {
     if (connected) {
       return _save(
-        id,
-        () => _api.payInvoice(id),
-        (updated) => _replace(invoices, (i) => i.id == id, updated),
+        invoiceId,
+        () async {
+          await _api.escalateDunning(invoiceId, note: note);
+          return _api.dunning();
+        },
+        (overview) {
+          _replaceAll(dunning, overview.items);
+          dunningFees = overview.fees;
+        },
       );
+    }
+    final invoice = invoices.firstWhere((i) => i.id == invoiceId);
+    if (invoice.dunningLevel >= defaultDunningFees.length) return;
+    invoice.dunningLevel++;
+    invoice.lastReminderAt = DateTime.now();
+    notifyListeners();
+  }
+
+  Future<void> payInvoice(String id) async {
+    if (connected) {
+      return _save(id, () => _api.payInvoice(id), (updated) {
+        _replace(invoices, (i) => i.id == id, updated);
+        dunning.removeWhere((item) => item.invoiceId == id);
+      });
     }
     final inv = invoices.firstWhere((x) => x.id == id);
     inv.status = 'paid';

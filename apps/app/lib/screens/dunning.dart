@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../api_client.dart';
 import '../app_state.dart';
 import '../models.dart';
 import '../theme.dart';
@@ -10,16 +11,19 @@ class DunningPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final overdue =
-        appState.invoices
-            .where((i) => i.status == 'issued' && i.daysOverdue > 0)
-            .toList()
-          ..sort((a, b) => b.daysOverdue.compareTo(a.daysOverdue));
+    final overdue = appState.dunningItems;
     final total = overdue.fold<int>(0, (s, i) => s + i.totalCents);
-    final fees = overdue.fold<int>(0, (s, i) => s + i.dunningFeeCents);
-    final level1 = overdue.where((i) => i.dunningLevel == 1).length;
-    final level2 = overdue.where((i) => i.dunningLevel == 2).length;
-    final level3 = overdue.where((i) => i.dunningLevel == 3).length;
+    final fees = overdue.fold<int>(0, (s, i) => s + i.feesCents);
+    final level1 = overdue.where((i) => i.level == 1).length;
+    final level2 = overdue.where((i) => i.level == 2).length;
+    final level3 = overdue.where((i) => i.level == 3).length;
+    final feeSchedule = appState.dunningFees;
+    final feeText = feeSchedule.map((f) => euro(f)).join(' / ');
+    final history =
+        (overdue.where((i) => i.lastSentAt != null).toList()
+              ..sort((a, b) => b.lastSentAt!.compareTo(a.lastSentAt!)))
+            .take(5)
+            .toList();
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
@@ -37,24 +41,9 @@ class DunningPage extends StatelessWidget {
                 label: const Text('Mahnliste'),
               ),
               FilledButton.icon(
-                onPressed: appState.connected
-                    ? null
-                    : () {
-                        for (final inv in overdue) {
-                          if (inv.dunningLevel == 0) {
-                            inv.dunningLevel = inv.suggestedDunningLevel;
-                            inv.lastReminderAt = DateTime.now();
-                          }
-                        }
-                        appState.refresh();
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              'Mahnlauf gestartet: Mahnstufen aktualisiert.',
-                            ),
-                          ),
-                        );
-                      },
+                onPressed: appState.canManageOffice
+                    ? () => _startRun(context, overdue)
+                    : null,
                 icon: const Icon(Icons.play_arrow, size: 18),
                 label: const Text('Mahnlauf starten'),
               ),
@@ -82,7 +71,7 @@ class DunningPage extends StatelessWidget {
                   value: euro(fees),
                   icon: Icons.receipt_outlined,
                   color: NahbarColors.amber,
-                  footnote: '5 / 10 / 15 € je Stufe',
+                  footnote: '$feeText je Stufe',
                 ),
               ),
               SizedBox(
@@ -117,14 +106,18 @@ class DunningPage extends StatelessWidget {
                 color: NahbarColors.rose.withValues(alpha: 0.2),
               ),
             ),
-            child: const Row(
+            child: Row(
               children: [
-                Icon(Icons.info_outline, size: 18, color: NahbarColors.rose),
-                SizedBox(width: 10),
+                const Icon(
+                  Icons.info_outline,
+                  size: 18,
+                  color: NahbarColors.rose,
+                ),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'Zahlungsziel 14 Tage. Stufe 1 nach 15 Tagen (5 €), Stufe 2 nach 30 Tagen (10 €), Stufe 3 nach 45 Tagen (15 €). Mahnungen werden im Audit-Trail protokolliert.',
-                    style: TextStyle(
+                    'Zahlungsziel 14 Tage. Überfällige Rechnungen lassen sich in drei Stufen mahnen (Erinnerung, 1. und 2. Mahnung), Gebühren: $feeText. Mahnungen werden im Audit-Trail protokolliert.',
+                    style: const TextStyle(
                       fontSize: 12,
                       color: Color(0xFF7A1230),
                       height: 1.4,
@@ -195,24 +188,21 @@ class DunningPage extends StatelessWidget {
                 subtitle: 'Letzte Aktionen',
                 child: Column(
                   children: [
-                    _DunningEvent(
-                      date: 'vor 2 Tagen',
-                      title: 'Mahnlauf gestartet',
-                      detail: '3 Rechnungen auf Stufe 1 gesetzt',
-                      color: NahbarColors.blue,
-                    ),
-                    _DunningEvent(
-                      date: 'vor 6 Tagen',
-                      title: '1. Mahnung versendet',
-                      detail: 'Elisabeth Hoffmann · 138,15 €',
-                      color: NahbarColors.rose,
-                    ),
-                    _DunningEvent(
-                      date: 'vor 12 Tagen',
-                      title: 'Zahlung eingegangen',
-                      detail: 'Maria Schulte · 575,00 €',
-                      color: NahbarColors.green,
-                    ),
+                    for (final item in history)
+                      _DunningEvent(
+                        date: dateDe(item.lastSentAt!),
+                        title: '${dunningLevelLabel(item.level)} erfasst',
+                        detail: '${item.clientName} · ${euro(item.openCents)}',
+                        color: _levelColor(item.level),
+                      ),
+                    if (history.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.all(12),
+                        child: Text(
+                          'Noch keine Mahnungen erfasst.',
+                          style: AppText.small,
+                        ),
+                      ),
                   ],
                 ),
               );
@@ -226,24 +216,24 @@ class DunningPage extends StatelessWidget {
                       value: '14 Tage nach Rechnungsdatum',
                       icon: Icons.schedule_outlined,
                     ),
-                    const InfoRow(
-                      label: 'Stufe 1',
-                      value: '15 Tage · 5,00 €',
+                    InfoRow(
+                      label: 'Zahlungserinnerung',
+                      value: 'Gebühr ${euro(feeSchedule[0], precise: true)}',
                       icon: Icons.mark_email_read_outlined,
                     ),
-                    const InfoRow(
-                      label: 'Stufe 2',
-                      value: '30 Tage · 10,00 €',
+                    InfoRow(
+                      label: '1. Mahnung',
+                      value: 'Gebühr ${euro(feeSchedule[1], precise: true)}',
                       icon: Icons.mark_email_unread_outlined,
                     ),
-                    const InfoRow(
-                      label: 'Stufe 3',
-                      value: '45 Tage · 15,00 €',
+                    InfoRow(
+                      label: '2. Mahnung',
+                      value: 'Gebühr ${euro(feeSchedule[2], precise: true)}',
                       icon: Icons.report_gmailerrorred_outlined,
                     ),
                     const Divider(height: 24),
                     const Text(
-                      'Mahnungen werden als PDF erzeugt und können per E-Mail an den Kostenträger oder Kunden versendet werden.',
+                      'Jede Mahnung wird mit Zeitpunkt und Gebühr am Rechnungsverlauf gespeichert. Mit der Zahlung endet das Mahnwesen.',
                       style: AppText.small,
                     ),
                   ],
@@ -269,23 +259,47 @@ class DunningPage extends StatelessWidget {
   }
 }
 
+Color _levelColor(int level) => level >= 3
+    ? NahbarColors.violet
+    : level >= 2
+    ? NahbarColors.rose
+    : NahbarColors.amber;
+
+void _snackWith(ScaffoldMessengerState messenger, String message) =>
+    messenger.showSnackBar(SnackBar(content: Text(message)));
+
+Future<void> _startRun(BuildContext context, List<DunningItem> overdue) async {
+  final pending = overdue.where((i) => i.level == 0).toList();
+  var sent = 0;
+  try {
+    for (final item in pending) {
+      await appState.escalateDunning(item.invoiceId);
+      sent++;
+    }
+  } on ApiError catch (error) {
+    if (context.mounted) {
+      _snackWith(ScaffoldMessenger.of(context), error.message);
+    }
+    return;
+  }
+  if (context.mounted) {
+    _snackWith(
+      ScaffoldMessenger.of(context),
+      sent == 0
+          ? 'Keine Rechnung ohne Mahnung.'
+          : 'Mahnlauf: $sent Rechnungen auf Stufe 1 gesetzt.',
+    );
+  }
+}
+
 class _DunningRow extends StatelessWidget {
   const _DunningRow({required this.invoice});
-  final Invoice invoice;
+  final DunningItem invoice;
 
   @override
   Widget build(BuildContext context) {
-    final color = invoice.dunningLevel >= 3
-        ? NahbarColors.violet
-        : invoice.dunningLevel >= 2
-        ? NahbarColors.rose
-        : NahbarColors.amber;
-    final label = switch (invoice.dunningLevel) {
-      1 => 'Erinnerung',
-      2 => '1. Mahnung',
-      3 => '2. Mahnung',
-      _ => 'Überfällig',
-    };
+    final color = _levelColor(invoice.level);
+    final label = dunningLevelLabel(invoice.level);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: const BoxDecoration(
@@ -312,7 +326,7 @@ class _DunningRow extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  'Rechnung ${dateDe(invoice.issuedAt ?? DateTime.now())}',
+                  'Fällig ${dateDe(invoice.dueDate)}',
                   style: const TextStyle(
                     fontSize: 10.5,
                     color: NahbarColors.muted,
@@ -331,10 +345,7 @@ class _DunningRow extends StatelessWidget {
             ),
           ),
           Cell(
-            Text(
-              dateDe(invoice.dueDate ?? DateTime.now()),
-              style: const TextStyle(fontSize: 12),
-            ),
+            Text(dateDe(invoice.dueDate), style: const TextStyle(fontSize: 12)),
           ),
           Cell(
             Text(
@@ -357,9 +368,9 @@ class _DunningRow extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                if (invoice.dunningFeeCents > 0)
+                if (invoice.feesCents > 0)
                   Text(
-                    '+ ${euro(invoice.dunningFeeCents)} Gebühr',
+                    '+ ${euro(invoice.feesCents)} Gebühr',
                     style: const TextStyle(
                       fontSize: 9.5,
                       color: NahbarColors.muted,
@@ -372,9 +383,9 @@ class _DunningRow extends StatelessWidget {
           SizedBox(
             width: 100,
             child: TextButton(
-              onPressed: appState.connected
-                  ? null
-                  : () => _DunningRow._showReminder(context, invoice),
+              onPressed: _canEscalate(invoice)
+                  ? () => _showReminder(context, invoice)
+                  : null,
               child: const Text('Mahnung', style: TextStyle(fontSize: 11)),
             ),
           ),
@@ -382,103 +393,121 @@ class _DunningRow extends StatelessWidget {
       ),
     );
   }
+}
 
-  static void _showReminder(BuildContext context, Invoice invoice) {
-    var level = invoice.dunningLevel == 0
-        ? invoice.suggestedDunningLevel
-        : invoice.dunningLevel;
-    showDialog(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: Text('Mahnung zu ${invoice.number}'),
-          content: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 440),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '${invoice.clientName} · ${invoice.payerName}',
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Offen: ${euro(invoice.totalCents)} · ${invoice.daysOverdue} Tage überfällig',
-                  style: AppText.small,
-                ),
-                const SizedBox(height: 14),
-                DropdownButtonFormField<int>(
-                  value: level,
-                  decoration: const InputDecoration(labelText: 'Mahnstufe'),
-                  items: const [
-                    DropdownMenuItem(
-                      value: 1,
-                      child: Text('Zahlungserinnerung · 5,00 €'),
-                    ),
-                    DropdownMenuItem(
-                      value: 2,
-                      child: Text('1. Mahnung · 10,00 €'),
-                    ),
-                    DropdownMenuItem(
-                      value: 3,
-                      child: Text('2. Mahnung · 15,00 €'),
-                    ),
-                  ],
-                  onChanged: (v) => setDialogState(() => level = v ?? level),
-                ),
-                const SizedBox(height: 12),
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: NahbarColors.sand,
-                    borderRadius: BorderRadius.circular(9),
-                  ),
-                  child: Text(
-                    'Neuer Gesamtbetrag: ${euro(invoice.totalCents + (level == 1
-                            ? 500
-                            : level == 2
-                            ? 1000
-                            : 1500))}',
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                const Text(
-                  'Die Mahnung wird als PDF erzeugt und im Audit-Trail gespeichert.',
-                  style: AppText.small,
-                ),
-              ],
+bool _canEscalate(DunningItem item) =>
+    appState.canManageOffice && item.nextLevel > 0;
+
+void _showReminder(BuildContext context, DunningItem invoice) => showDialog(
+  context: context,
+  builder: (_) => _ReminderDialog(invoice: invoice),
+);
+
+class _ReminderDialog extends StatefulWidget {
+  const _ReminderDialog({required this.invoice});
+  final DunningItem invoice;
+
+  @override
+  State<_ReminderDialog> createState() => _ReminderDialogState();
+}
+
+class _ReminderDialogState extends State<_ReminderDialog> {
+  final _note = TextEditingController();
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final invoice = widget.invoice;
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _saving = true);
+    try {
+      await appState.escalateDunning(
+        invoice.invoiceId,
+        note: _note.text.trim(),
+      );
+      navigator.pop();
+      _snackWith(messenger, 'Mahnung für ${invoice.number} erstellt.');
+    } on ApiError catch (error) {
+      if (mounted) setState(() => _saving = false);
+      _snackWith(messenger, error.message);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final invoice = widget.invoice;
+    return AlertDialog(
+      title: Text('Mahnung zu ${invoice.number}'),
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 440),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '${invoice.clientName} · ${invoice.payerName}',
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+              ),
             ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Abbrechen'),
+            const SizedBox(height: 4),
+            Text(
+              'Offen: ${euro(invoice.openCents)} · ${invoice.daysOverdue} Tage überfällig',
+              style: AppText.small,
             ),
-            FilledButton(
-              onPressed: () {
-                invoice.dunningLevel = level;
-                invoice.lastReminderAt = DateTime.now();
-                appState.refresh();
-                Navigator.pop(dialogContext);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('Mahnung für ${invoice.number} erstellt.'),
-                  ),
-                );
-              },
-              child: const Text('Mahnung erstellen'),
+            const SizedBox(height: 14),
+            Text(
+              'Nächste Stufe: ${dunningLevelLabel(invoice.nextLevel)} · Gebühr ${euro(invoice.nextFeeCents, precise: true)}',
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _note,
+              maxLength: 500,
+              decoration: const InputDecoration(labelText: 'Notiz (optional)'),
+            ),
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: NahbarColors.sand,
+                borderRadius: BorderRadius.circular(9),
+              ),
+              child: Text(
+                'Neuer Gesamtbetrag: ${euro(invoice.openCents + invoice.nextFeeCents)}',
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            const Text(
+              'Die Mahnung wird am Rechnungsverlauf und im Audit-Trail gespeichert.',
+              style: AppText.small,
             ),
           ],
         ),
       ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Abbrechen'),
+        ),
+        FilledButton(
+          onPressed: _saving ? null : _submit,
+          child: const Text('Mahnung erstellen'),
+        ),
+      ],
     );
   }
 }
@@ -542,7 +571,7 @@ class _DunningEvent extends StatelessWidget {
 
 class _MobileDunningList extends StatelessWidget {
   const _MobileDunningList({required this.invoices});
-  final List<Invoice> invoices;
+  final List<DunningItem> invoices;
 
   @override
   Widget build(BuildContext context) {
@@ -555,23 +584,68 @@ class _MobileDunningList extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Text(inv.number, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
-                    const Spacer(),
-                    Text('${inv.daysOverdue} Tage', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: NahbarColors.rose)),
+                    Expanded(
+                      child: Text(
+                        inv.number,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      '${inv.daysOverdue} Tage',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color: NahbarColors.rose,
+                      ),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 4),
-                Text(inv.clientName, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                Text(
+                  inv.clientName,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
                 Text(inv.payerName, style: AppText.small),
                 const SizedBox(height: 8),
                 Row(
                   children: [
-                    Text(euro(inv.totalCents), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
-                    if (inv.dunningFeeCents > 0) Text(' + ${euro(inv.dunningFeeCents)}', style: const TextStyle(fontSize: 10.5, color: NahbarColors.muted)),
-                    const Spacer(),
+                    Expanded(
+                      child: Text.rich(
+                        TextSpan(
+                          text: euro(inv.totalCents),
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                          ),
+                          children: [
+                            if (inv.feesCents > 0)
+                              TextSpan(
+                                text: ' + ${euro(inv.feesCents)}',
+                                style: const TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w400,
+                                  color: NahbarColors.muted,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
                     TextButton(
-                      onPressed: () => _DunningRow._showReminder(context, inv),
-                      child: const Text('Mahnung', style: TextStyle(fontSize: 11)),
+                      onPressed: _canEscalate(inv)
+                          ? () => _showReminder(context, inv)
+                          : null,
+                      child: const Text(
+                        'Mahnung',
+                        style: TextStyle(fontSize: 11),
+                      ),
                     ),
                   ],
                 ),
