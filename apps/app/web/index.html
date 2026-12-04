@@ -45,8 +45,29 @@
 
   <title>Nahbar</title>
   <link rel="manifest" href="manifest.json">
+
+  <!-- Shown until Flutter draws its first frame; flutter_bootstrap.js removes it. -->
+  <style>
+    html, body { margin: 0; background: #F7F5F0; }
+    #splash {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      font: 600 22px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      color: #0F766E;
+    }
+    #splash img { width: 96px; height: 96px; }
+  </style>
 </head>
 <body>
+  <div id="splash">
+    <img src="icons/Icon-192.png" alt="">
+    <span>Nahbar</span>
+  </div>
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader
