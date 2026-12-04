@@ -138,6 +138,12 @@ HIVE_HOST=hive HIVE_DEST=/mnt/hive/apps/matthias ./deploy/hive/deploy.sh
 
 Ziel-URL: `https://nahbar.58lab.org` (Pangolin → Hive:8088). Details in [deploy/hive/README.md](deploy/hive/README.md).
 
+## Betrieb und Datenschutz
+
+- [Betriebshandbuch](docs/betrieb/betriebshandbuch.md) – Architektur auf Hive, Konfiguration, Deploy, Backup und Restore, Rollback, Health-Checks, Notfallkontakte.
+- [Verarbeitungsverzeichnis](docs/datenschutz/verarbeitungsverzeichnis.md) – Entwurf nach Art. 30 DSGVO, abgeleitet aus dem Datenmodell, mit technischen und organisatorischen Maßnahmen.
+- [AVV-Vorlage](docs/datenschutz/avv-vorlage.md) – Gliederung eines Auftragsverarbeitungsvertrags mit Platzhaltern; juristisch zu prüfen.
+
 Aktueller Stand: `https://nahbar.58lab.org` ist live; im LAN zusätzlich `http://192.168.178.6:8088`.
 
 ## Bekannte Lücken
@@ -145,6 +151,5 @@ Aktueller Stand: `https://nahbar.58lab.org` ist live; im LAN zusätzlich `http:/
 - Offline-Synchronisierung, PDF-Export, Rechnungserstellung und Medien-Uploads sind im UI noch Prototypfunktionen.
 - Gerätebindung für MCP-Schlüssel; Rate-Limit und IP-Allow-List sind umgesetzt.
 - Offline-Sync mit Idempotenzschlüsseln und Konfliktliste.
-- 90-Tage-Löschjob für Rohstandortdaten.
 - DTA-/Kassen-Schnittstellen, Lohn- und Finanzbuchhaltung, rechtlich qualifizierte Signatur.
 - OSRM-Container; aktuell greift die API auf den Haversine-Fallback zurück, wenn `OSRM_URL` leer ist.
