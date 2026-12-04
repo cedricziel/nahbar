@@ -58,6 +58,11 @@ Das System SHALL vor dem Speichern eines Einsatzes auf Überschneidungen, Abwese
 - **WHEN** die geplanten Stunden mehr als 120 % der vertraglichen Wochenstunden betragen
 - **THEN** speichert das System den Einsatz weiterhin und gibt eine Warnung mit eigener, deutlicherer Formulierung und dem Prozentwert zurück
 
+#### Scenario: Warnungen im Dienstplan anzeigen
+
+- **WHEN** das Speichern eines Einsatzes oder einer Vertretung weiche Warnungen zurückgibt
+- **THEN** zeigt der Dienstplan nach dem Speichern die Bestätigung zusammen mit allen deutschsprachigen Warnungen in einem schließbaren Hinweis an
+
 #### Scenario: Inaktiver Kunde
 
 - **WHEN** ein Einsatz für einen pausierten oder beendeten Kunden angelegt oder geändert wird

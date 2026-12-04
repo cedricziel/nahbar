@@ -116,6 +116,155 @@ void main() {
     appState.openDemo();
   });
 
+  group('soft warnings after saving', () {
+    const warnings = [
+      'Wochenstunden überschritten: 24,5 h geplant bei 20 h Vertrag',
+      'Für den Mitarbeiter liegt ein offener Antrag vor (Urlaub)',
+    ];
+    Map<String, dynamic> respond(RequestOptions request) {
+      switch (request.path) {
+        case '/auth/login':
+          return {'token': 'test-token'};
+        case '/me':
+          return {
+            'id': 'user',
+            'name': 'Sabine Weber',
+            'email': 'demo@matthias.de',
+            'role': 'office',
+            'tenantId': 'tenant',
+            'tenantName': 'Testbetrieb',
+            'team': '',
+          };
+        case '/employees':
+          return {
+            'items': [
+              {
+                'id': 'e1',
+                'firstName': 'Erika',
+                'lastName': 'Muster',
+                'active': true,
+              },
+            ],
+          };
+        case '/clients':
+          return {
+            'items': [
+              {
+                'id': 'c1',
+                'firstName': 'Anna',
+                'lastName': 'Müller',
+                'status': 'active',
+                'birthDate': '1940-01-01',
+              },
+            ],
+          };
+        case '/service-types':
+          return {
+            'items': [
+              {
+                'id': 's1',
+                'name': 'Einzelbetreuung',
+                'category': 'einzelbetreuung',
+                'active': true,
+              },
+            ],
+          };
+        case '/schedule':
+          return {'assignments': []};
+        case '/assignments':
+          return {
+            'id': 'a1',
+            'clientId': 'c1',
+            'clientName': 'Anna Müller',
+            'employeeId': 'e1',
+            'weekday': 1,
+            'startTime': '09:00',
+            'endTime': '10:30',
+            'warnings': warnings,
+          };
+        default:
+          return {'items': []};
+      }
+    }
+
+    test('adding an assignment returns the warnings of the API', () async {
+      final state = makeState(respond);
+      addTearDown(state.dispose);
+      expect(
+        await state.connect('demo@matthias.de', 'demo1234'),
+        isTrue,
+        reason: state.error,
+      );
+
+      final result = await state.addAssignment(
+        Assignment(
+          id: 'new',
+          clientId: 'c1',
+          clientName: 'Anna Müller',
+          employeeId: 'e1',
+          weekday: 1,
+          start: '09:00',
+          end: '10:30',
+          serviceName: 'Einzelbetreuung',
+          color: 0xFF0F766E,
+        ),
+        validFrom: DateTime(2026, 11, 30),
+      );
+
+      expect(result, warnings);
+    });
+
+    testWidgets('saving a shift lists the warnings in a dismissible banner', (
+      tester,
+    ) async {
+      final state = makeState(respond);
+      addTearDown(state.dispose);
+      expect(
+        await tester.runAsync(
+          () => state.connect('demo@matthias.de', 'demo1234'),
+        ),
+        isTrue,
+      );
+      tester.view.physicalSize = const Size(900, 1200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildNahbarTheme(),
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => showAssignmentDialog(
+                  context,
+                  monday: DateTime(2026, 11, 30),
+                  state: state,
+                ),
+                child: const Text('Einsatz planen öffnen'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Einsatz planen öffnen'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Einsatz speichern'));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 200)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Einsatz gespeichert.'), findsOneWidget);
+      for (final warning in warnings) {
+        expect(find.textContaining(warning), findsOneWidget);
+      }
+
+      await tester.tap(find.byIcon(Icons.close));
+      await tester.pumpAndSettle();
+      expect(find.textContaining(warnings.first), findsNothing);
+    });
+  });
+
   group('live mode', () {
     test('publishing reloads the schedule and reports counts', () async {
       var published = false;
