@@ -583,6 +583,17 @@ class _AppointmentRow extends StatelessWidget {
                 ),
               ),
               StatusChip(label, color),
+              const SizedBox(width: 8),
+              IconButton(
+                tooltip: 'Einsatz öffnen',
+                onPressed: () => context.push('/visits/${visit.id}'),
+                icon: const Icon(
+                  Icons.chevron_right,
+                  size: 18,
+                  color: NahbarColors.muted,
+                ),
+                visualDensity: VisualDensity.compact,
+              ),
             ],
           );
         },
