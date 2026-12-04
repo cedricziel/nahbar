@@ -10,10 +10,10 @@ Voraussetzung: `aenderungsprotokoll` ist gemergt (`entity_changes`, erweitertes 
 
 ## 2. Zustellung
 
-- [ ] 2.1 Zusteller mit Signatur nach „Standard Webhooks“, Wiederholungsplan, Zeitlimit, ohne Weiterleitungen; Integrationstest gegen `httptest`-Server prüft Signatur und 503/503/200
-- [ ] 2.2 SSRF-Schutz (HTTPS, private Adressen); Unit-Test der Adressprüfung
+- [x] 2.1 Zusteller mit Signatur nach „Standard Webhooks“, Wiederholungsplan, Zeitlimit, ohne Weiterleitungen; Integrationstest gegen `httptest`-Server prüft Signatur und 503/503/200
+- [x] 2.2 SSRF-Schutz (HTTPS, private Adressen); Unit-Test der Adressprüfung
 - [ ] 2.3 Standortdaten-Sperrliste; Integrationstest für Check-in ohne Koordinaten
-- [ ] 2.4 Pausieren nach 50 Fehlschlägen, Löschen nach 30 Tagen im Aufbewahrungsjob; Tests bestehen
+- [x] 2.4 Pausieren nach 50 Fehlschlägen, Löschen nach 30 Tagen im Aufbewahrungsjob; Tests bestehen
 
 ## 3. API
 
