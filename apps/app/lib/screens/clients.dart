@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../app_state.dart';
 import '../models.dart';
+import 'client_dialog.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
@@ -47,7 +48,7 @@ class _ClientsPageState extends State<ClientsPage> {
               ),
               FilledButton.icon(
                 onPressed: appState.canManageOffice
-                    ? () => _showNewClient(context)
+                    ? () => showClientDialog(context)
                     : null,
                 icon: const Icon(Icons.add, size: 18),
                 label: const Text('Neuer Kunde'),
@@ -175,216 +176,6 @@ class _ClientsPageState extends State<ClientsPage> {
         ],
       ),
     );
-  }
-
-  Future<void> _showNewClient(BuildContext context) async {
-    final live = appState.connected;
-    final first = TextEditingController();
-    final last = TextEditingController();
-    final city = TextEditingController(text: 'Düsseldorf');
-    var level = 2;
-    var payer = appState.payers.firstOrNull;
-    DateTime? birthDate;
-    var signed = false;
-    var saving = false;
-    var street = '';
-    var zip = '';
-    var phone = '';
-    String? error;
-    final budget = TextEditingController(text: '131');
-
-    final route = DialogRoute<void>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Neuen Kunden anlegen'),
-          scrollable: true,
-          content: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 460),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: first,
-                  decoration: const InputDecoration(labelText: 'Vorname'),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: last,
-                  decoration: const InputDecoration(labelText: 'Nachname'),
-                ),
-                const SizedBox(height: 12),
-                if (live) ...[
-                  OutlinedButton.icon(
-                    onPressed: saving
-                        ? null
-                        : () async {
-                            final selected = await showDatePicker(
-                              context: context,
-                              initialDate: birthDate ?? DateTime(1950, 1, 1),
-                              firstDate: DateTime(1900),
-                              lastDate: DateTime.now(),
-                            );
-                            if (context.mounted && selected != null) {
-                              setDialogState(() => birthDate = selected);
-                            }
-                          },
-                    icon: const Icon(Icons.calendar_today_outlined, size: 16),
-                    label: Text(
-                      birthDate == null
-                          ? 'Geburtsdatum auswählen'
-                          : dateDe(birthDate!),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    onChanged: (value) => street = value,
-                    decoration: const InputDecoration(
-                      labelText: 'Straße und Hausnummer',
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    onChanged: (value) => zip = value,
-                    decoration: const InputDecoration(
-                      labelText: 'Postleitzahl',
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    onChanged: (value) => phone = value,
-                    decoration: const InputDecoration(labelText: 'Telefon'),
-                  ),
-                  const SizedBox(height: 12),
-                ],
-                TextField(
-                  controller: city,
-                  decoration: const InputDecoration(labelText: 'Ort'),
-                ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<int>(
-                  initialValue: level,
-                  decoration: const InputDecoration(labelText: 'Pflegegrad'),
-                  items: [
-                    for (var i = 1; i <= 5; i++)
-                      DropdownMenuItem(value: i, child: Text('Pflegegrad $i')),
-                  ],
-                  onChanged: (v) => setDialogState(() => level = v ?? level),
-                ),
-                const SizedBox(height: 10),
-                DropdownButtonFormField<Payer>(
-                  initialValue: payer,
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Kostenträger'),
-                  items: [
-                    for (final p in appState.payers)
-                      DropdownMenuItem(
-                        value: p,
-                        child: Text(p.name, overflow: TextOverflow.ellipsis),
-                      ),
-                  ],
-                  onChanged: (v) => setDialogState(() => payer = v),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: budget,
-                  decoration: const InputDecoration(
-                    labelText: 'Monatsbudget in €',
-                  ),
-                ),
-                if (live)
-                  CheckboxListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text(
-                      'Abtretungserklärung liegt unterschrieben vor',
-                    ),
-                    subtitle: const Text(
-                      'Ohne Abtretung wird privat abgerechnet.',
-                    ),
-                    value: signed,
-                    onChanged: saving
-                        ? null
-                        : (value) =>
-                              setDialogState(() => signed = value ?? false),
-                  ),
-                if (error case final message?)
-                  Text(
-                    message,
-                    style: const TextStyle(color: NahbarColors.rose),
-                  ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: saving ? null : () => Navigator.pop(dialogContext),
-              child: const Text('Abbrechen'),
-            ),
-            FilledButton(
-              onPressed: saving
-                  ? null
-                  : () async {
-                      final amount = double.tryParse(
-                        budget.text.replaceAll(',', '.'),
-                      );
-                      if (first.text.trim().isEmpty ||
-                          last.text.trim().isEmpty ||
-                          (live && birthDate == null) ||
-                          amount == null ||
-                          !amount.isFinite ||
-                          amount <= 0) {
-                        setDialogState(
-                          () => error = live
-                              ? 'Gib Vorname, Nachname, Geburtsdatum und ein gültiges Budget an.'
-                              : 'Gib Vorname, Nachname und ein gültiges Budget an.',
-                        );
-                        return;
-                      }
-                      final client = Client(
-                        id: 'c${appState.clients.length + 1}',
-                        firstName: first.text.trim(),
-                        lastName: last.text.trim(),
-                        birthDate: birthDate ?? DateTime(1945, 1, 1),
-                        careLevel: level,
-                        street: live ? street.trim() : 'Neue Straße 1',
-                        zip: live ? zip.trim() : '40210',
-                        city: city.text.trim(),
-                        phone: live ? phone.trim() : '0211 000 000',
-                        payer: payer?.name ?? '',
-                        payerId: payer?.id,
-                        assignmentSigned: signed,
-                        billingMode:
-                            (live ? signed : payer?.type != 'self_payer')
-                            ? 'Abtretung'
-                            : 'Privatrechnung',
-                        budgetCents: (amount * 100).round(),
-                        usedCents: 0,
-                        status: 'active',
-                      );
-                      setDialogState(() => saving = true);
-                      final saved = await runApiAction(
-                        context,
-                        () => appState.addClient(client),
-                      );
-                      if (!dialogContext.mounted) return;
-                      if (saved) {
-                        Navigator.pop(dialogContext);
-                      } else {
-                        setDialogState(() => saving = false);
-                      }
-                    },
-              child: Text(saving ? 'Wird angelegt …' : 'Anlegen'),
-            ),
-          ],
-        ),
-      ),
-    );
-    await Navigator.of(context, rootNavigator: true).push(route);
-    await route.completed;
-    first.dispose();
-    last.dispose();
-    city.dispose();
-    budget.dispose();
   }
 }
 
@@ -683,7 +474,10 @@ class ClientDetailPage extends StatelessWidget {
                         ),
                         const SizedBox(width: 12),
                         OutlinedButton.icon(
-                          onPressed: () {},
+                          onPressed: appState.canManageOffice
+                              ? () =>
+                                    showClientDialog(context, existing: client)
+                              : null,
                           icon: const Icon(Icons.edit_outlined, size: 16),
                           label: const Text('Bearbeiten'),
                         ),
@@ -696,12 +490,18 @@ class ClientDetailPage extends StatelessWidget {
                       ] else
                         PopupMenuButton<String>(
                           icon: const Icon(Icons.more_vert),
-                          itemBuilder: (_) => const [
+                          onSelected: (value) {
+                            if (value == 'edit') {
+                              showClientDialog(context, existing: client);
+                            }
+                          },
+                          itemBuilder: (_) => [
                             PopupMenuItem(
                               value: 'edit',
-                              child: Text('Bearbeiten'),
+                              enabled: appState.canManageOffice,
+                              child: const Text('Bearbeiten'),
                             ),
-                            PopupMenuItem(
+                            const PopupMenuItem(
                               value: 'plan',
                               child: Text('Einsatz planen'),
                             ),

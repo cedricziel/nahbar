@@ -833,6 +833,161 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> updateClient(Client c) async {
+    if (connected) {
+      return _save(
+        'client-${c.id}',
+        () => _api.updateClient(c),
+        (saved) => _replace(clients, (x) => x.id == c.id, saved),
+      );
+    }
+    _replace(clients, (x) => x.id == c.id, c);
+    notifyListeners();
+  }
+
+  /// Creates [e] when no employee with its id exists, otherwise updates it.
+  Future<void> saveEmployee(Employee e) async {
+    final create = !employees.any((x) => x.id == e.id);
+    void apply(Employee saved) {
+      create
+          ? employees.add(saved)
+          : _replace(employees, (x) => x.id == e.id, saved);
+    }
+
+    if (connected) {
+      return _save(
+        'employee-${e.id}',
+        () => _api.saveEmployee(e, create: create),
+        apply,
+      );
+    }
+    apply(e);
+    notifyListeners();
+  }
+
+  /// Creates [s] when no service type with its id exists, otherwise updates
+  /// it; a changed price applies from [validFrom].
+  Future<void> saveServiceType(ServiceType s, {DateTime? validFrom}) async {
+    final create = !serviceTypes.any((x) => x.id == s.id);
+    if (connected) {
+      return _save(
+        'service-${s.id}',
+        () => _api.saveServiceType(s, create: create, validFrom: validFrom),
+        (saved) => create
+            ? serviceTypes.add(saved)
+            : _replace(serviceTypes, (x) => x.id == s.id, saved),
+      );
+    }
+    if (create) {
+      serviceTypes.add(s);
+    } else {
+      final current = serviceTypes.firstWhere((x) => x.id == s.id);
+      DateTime dayOf(DateTime d) => DateTime(d.year, d.month, d.day);
+      final from = validFrom == null ? null : dayOf(validFrom);
+      // Like the API, a price effective in the future leaves the current one
+      // in place; edits without a new future price keep the pending one.
+      final scheduled =
+          from != null &&
+          from.isAfter(dayOf(DateTime.now())) &&
+          s.priceCents != current.priceCents;
+      _replace(
+        serviceTypes,
+        (x) => x.id == s.id,
+        ServiceType(
+          s.id,
+          s.name,
+          s.category,
+          scheduled ? current.priceCents : s.priceCents,
+          active: s.active,
+          code: s.code,
+          unit: s.unit,
+          nextPriceCents: scheduled ? s.priceCents : current.nextPriceCents,
+          nextValidFrom: scheduled ? from : current.nextValidFrom,
+        ),
+      );
+    }
+    notifyListeners();
+  }
+
+  Future<void> savePayer(Payer p) async {
+    final create = !payers.any((x) => x.id == p.id);
+    if (connected) {
+      return _save(
+        'payer-${p.id}',
+        () => _api.savePayer(p, create: create),
+        (saved) => create
+            ? payers.add(saved)
+            : _replace(payers, (x) => x.id == p.id, saved),
+      );
+    }
+    create ? payers.add(p) : _replace(payers, (x) => x.id == p.id, p);
+    notifyListeners();
+  }
+
+  /// Referenced entries are only deactivated by the server; returns whether
+  /// the entry was removed from the catalogue.
+  Future<bool> deleteServiceType(ServiceType s) => _removeCatalogEntry(
+    'service-types',
+    s.id,
+    serviceTypes,
+    (x) => x.id == s.id,
+    _api.serviceTypes,
+    deactivated: (x) => x.deactivated(),
+  );
+
+  Future<bool> deletePayer(Payer p) => _removeCatalogEntry(
+    'payers',
+    p.id,
+    payers,
+    (x) => x.id == p.id,
+    _api.payers,
+    deactivated: (x) => x.deactivated(),
+    referenced: (x) => clients.any((c) => c.payerId == x.id),
+  );
+
+  Future<bool> _removeCatalogEntry<T>(
+    String collection,
+    String id,
+    List<T> list,
+    bool Function(T) match,
+    Future<List<T>> Function() reload, {
+    required T Function(T) deactivated,
+    bool Function(T)? referenced,
+  }) async {
+    if (!connected) {
+      final inUse = referenced != null && referenced(list.firstWhere(match));
+      inUse
+          ? _replace(list, match, deactivated(list.firstWhere(match)))
+          : list.removeWhere(match);
+      notifyListeners();
+      return !inUse;
+    }
+    var removed = false;
+    await _save<List<T>?>(
+      '$collection-$id',
+      () async {
+        removed = await _api.removeCatalogEntry(collection, id) == 'deleted';
+        if (removed) return null;
+        // The server already deactivated the entry; a failing reload must not hide that.
+        try {
+          return await reload();
+        } on Exception {
+          return null;
+        }
+      },
+      (reloaded) {
+        if (removed) {
+          list.removeWhere(match);
+        } else if (reloaded != null) {
+          _replaceAll(list, reloaded);
+        } else {
+          _replace(list, match, deactivated(list.firstWhere(match)));
+        }
+      },
+    );
+    return removed;
+  }
+
   void setOnline(bool value) {
     online = value;
     notifyListeners();

@@ -22,11 +22,11 @@
 - [x] 3.2 `tenant_id` und RLS-Policies für alle fachlichen Tabellen ergänzen; Integrationstest mit zwei Mandanten liefert keine fremden Datensätze
 - [x] 3.3 Login, JWT, Passwort-Hashing und Rate-Limit implementieren; Tests für gültige, falsche und abgelaufene Anmeldung bestehen
 - [x] 3.4 RBAC-Middleware und objektbezogene Prüfungen für die fünf Rollen implementieren; Tests für Feldkraft, Teamleitung und Kunde bestehen
-- [ ] 3.5 Kunden-CRUD inkl. Pflegegrad, Kontakten, Kostenträger, Abtretung und Budget implementieren; API-Tests für Anlage, Validierung und Fremdzugriff bestehen
-- [ ] 3.6 Mitarbeiter-CRUD inkl. Beschäftigungsart, Wochenstunden, Qualifikationen und Urlaubsanspruch implementieren; API-Tests bestehen
-- [ ] 3.7 Leistungskatalog und Kostenträger-CRUD inkl. Preis-Gültigkeitsdatum implementieren; Tests für Preis-Snapshot und doppelten Code bestehen
+- [x] 3.5 Kunden-CRUD inkl. Pflegegrad, Kontakten, Kostenträger, Abtretung und Budget implementieren; API-Tests für Anlage, Validierung und Fremdzugriff bestehen
+- [x] 3.6 Mitarbeiter-CRUD inkl. Beschäftigungsart, Wochenstunden, Qualifikationen und Urlaubsanspruch implementieren; API-Tests bestehen
+- [x] 3.7 Leistungskatalog und Kostenträger-CRUD inkl. Preis-Gültigkeitsdatum implementieren; Tests für Preis-Snapshot und doppelten Code bestehen
 - [ ] 3.8 Idempotenten Seed mit drei Trägern, ~120 Kunden, ~35 Mitarbeitern und Demo-Logins schreiben; zweimaliges Ausführen erzeugt keine Duplikate
-- [ ] 3.9 Flutter-Admin-Shell, Login, Kundenliste, Kundendetail, Mitarbeiterliste und Einstellungen bauen; Widget-Tests und `flutter analyze` bestehen
+- [x] 3.9 Flutter-Admin-Shell, Login, Kundenliste, Kundendetail, Mitarbeiterliste und Einstellungen bauen; Widget-Tests und `flutter analyze` bestehen
 - [ ] 3.10 Phase 1 auf Hive deployen, Demo-Login prüfen und URL melden; Login und Kundenliste funktionieren in der gehosteten App
 
 ## 4. Phase 2 – Planung, Auslastung und Urlaub

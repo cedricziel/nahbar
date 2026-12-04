@@ -1,0 +1,364 @@
+import 'package:flutter/material.dart';
+
+import '../app_state.dart';
+import '../models.dart';
+import '../theme.dart';
+import 'form_dialog.dart';
+
+/// Create ([existing] null) or edit a client: master data, contacts, payer,
+/// assignment of benefits (Abtretung) and monthly budget.
+Future<bool> showClientDialog(BuildContext context, {Client? existing}) async {
+  final saved = await showDialog<bool>(
+    context: context,
+    builder: (_) => ClientDialog(existing: existing),
+  );
+  return saved ?? false;
+}
+
+class _ContactDraft {
+  _ContactDraft([ClientContact? contact])
+    : name = TextEditingController(text: contact?.name),
+      relation = TextEditingController(text: contact?.relation),
+      phone = TextEditingController(text: contact?.phone),
+      email = TextEditingController(text: contact?.email),
+      authorized = contact?.authorized ?? false;
+
+  final TextEditingController name;
+  final TextEditingController relation;
+  final TextEditingController phone;
+  final TextEditingController email;
+  bool authorized;
+
+  void dispose() {
+    for (final controller in [name, relation, phone, email]) {
+      controller.dispose();
+    }
+  }
+}
+
+class ClientDialog extends StatefulWidget {
+  const ClientDialog({super.key, this.existing});
+  final Client? existing;
+
+  @override
+  State<ClientDialog> createState() => _ClientDialogState();
+}
+
+class _ClientDialogState extends State<ClientDialog>
+    with SaveFlow<ClientDialog> {
+  late final first = TextEditingController(text: widget.existing?.firstName);
+  late final last = TextEditingController(text: widget.existing?.lastName);
+  late final street = TextEditingController(text: widget.existing?.street);
+  late final zip = TextEditingController(text: widget.existing?.zip);
+  late final city = TextEditingController(
+    text: widget.existing?.city ?? 'Düsseldorf',
+  );
+  late final phone = TextEditingController(text: widget.existing?.phone);
+  late final notes = TextEditingController(text: widget.existing?.notes);
+  late final budget = TextEditingController(
+    text: decimalText((widget.existing?.budgetCents ?? 13100) / 100),
+  );
+  late final contacts = [
+    for (final contact in widget.existing?.contacts ?? const <ClientContact>[])
+      _ContactDraft(contact),
+  ];
+
+  late DateTime? birthDate = widget.existing?.birthDate;
+  late int careLevel = widget.existing?.careLevel ?? 2;
+  late String status = widget.existing?.status ?? 'active';
+  late bool assignment = widget.existing?.billingMode != 'Privatrechnung';
+  late bool signed = widget.existing?.assignmentSigned ?? false;
+  late String? payerId = editing
+      ? widget.existing!.payerId
+      : appState.payers.where((p) => p.active).firstOrNull?.id;
+
+  bool get editing => widget.existing != null;
+
+  @override
+  void dispose() {
+    for (final controller in [
+      first,
+      last,
+      street,
+      zip,
+      city,
+      phone,
+      notes,
+      budget,
+    ]) {
+      controller.dispose();
+    }
+    for (final contact in contacts) {
+      contact.dispose();
+    }
+    super.dispose();
+  }
+
+  Map<String, String> get missing {
+    return {
+      if (first.text.trim().isEmpty) 'firstName': 'Pflichtfeld',
+      if (last.text.trim().isEmpty) 'lastName': 'Pflichtfeld',
+      if (birthDate == null) 'birthDate': 'Pflichtfeld',
+      if (parseCents(budget.text) == null)
+        'budgetCents': 'Gib einen Betrag in Euro an.',
+    };
+  }
+
+  Future<void> save() => submit(missing, () {
+    final payer = appState.payers.where((p) => p.id == payerId).firstOrNull;
+    final client = Client(
+      id: widget.existing?.id ?? 'c${appState.clients.length + 1}',
+      firstName: first.text.trim(),
+      lastName: last.text.trim(),
+      birthDate: birthDate!,
+      careLevel: careLevel,
+      street: street.text.trim(),
+      zip: zip.text.trim(),
+      city: city.text.trim(),
+      phone: phone.text.trim(),
+      payer: payer?.name ?? '',
+      payerId: payerId,
+      assignmentSigned: assignment && signed,
+      billingMode: assignment ? 'Abtretung' : 'Privatrechnung',
+      budgetCents: parseCents(budget.text)!,
+      usedCents: widget.existing?.usedCents ?? 0,
+      status: status,
+      plannedHours: widget.existing?.plannedHours ?? 0,
+      actualHours: widget.existing?.actualHours ?? 0,
+      notes: notes.text.trim(),
+      contacts: [
+        for (final contact in contacts)
+          ClientContact(
+            name: contact.name.text.trim(),
+            relation: contact.relation.text.trim(),
+            phone: contact.phone.text.trim(),
+            email: contact.email.text.trim(),
+            authorized: contact.authorized,
+          ),
+      ],
+    );
+
+    return editing ? appState.updateClient(client) : appState.addClient(client);
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final payers = [
+      for (final p in appState.payers)
+        if (p.active || p.id == payerId) p,
+    ];
+    return FormDialog(
+      title: editing ? 'Kunden bearbeiten' : 'Neuen Kunden anlegen',
+      saveLabel: editing ? 'Speichern' : 'Anlegen',
+      saving: saving,
+      onSave: save,
+      error: error,
+      children: [
+        textField(first, 'Vorname', errorText: fieldError('firstName')),
+        textField(last, 'Nachname', errorText: fieldError('lastName')),
+        _BirthDateButton(
+          value: birthDate,
+          errorText: fieldError('birthDate'),
+          onPicked: (date) => setState(() => birthDate = date),
+        ),
+        dropdownField<int>(
+          label: 'Pflegegrad',
+          value: careLevel,
+          options: {for (var i = 0; i <= 5; i++) i: 'Pflegegrad $i'},
+          errorText: fieldError('careLevel'),
+          onChanged: (v) => setState(() => careLevel = v ?? careLevel),
+        ),
+        textField(
+          street,
+          'Straße und Hausnummer',
+          errorText: fieldError('street'),
+        ),
+        textField(
+          zip,
+          'Postleitzahl',
+          errorText: fieldError('zip'),
+          keyboard: TextInputType.number,
+        ),
+        textField(city, 'Ort', errorText: fieldError('city')),
+        textField(
+          phone,
+          'Telefon',
+          errorText: fieldError('phone'),
+          keyboard: TextInputType.phone,
+        ),
+        dropdownField<String?>(
+          label: 'Kostenträger',
+          value: payerId,
+          options: {
+            null: 'Kein Kostenträger',
+            for (final p in payers) p.id: p.name,
+          },
+          errorText: fieldError('payerId'),
+          onChanged: (v) => setState(() => payerId = v),
+        ),
+        dropdownField<bool>(
+          label: 'Abrechnungsart',
+          value: assignment,
+          options: const {true: 'Abtretung', false: 'Privatrechnung'},
+          onChanged: (v) => setState(() => assignment = v ?? assignment),
+        ),
+        if (assignment)
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: const Text('Abtretungserklärung liegt unterschrieben vor'),
+            subtitle: fieldError('assignmentSigned') == null
+                ? const Text('Ohne Abtretung wird privat abgerechnet.')
+                : Text(
+                    'Für die Abtretung ist die Erklärung Pflicht.',
+                    style: const TextStyle(color: NahbarColors.rose),
+                  ),
+            value: signed,
+            onChanged: (value) => setState(() => signed = value ?? false),
+          ),
+        textField(
+          budget,
+          'Monatsbudget in €',
+          errorText: fieldError('budgetCents'),
+          keyboard: const TextInputType.numberWithOptions(decimal: true),
+        ),
+        dropdownField<String>(
+          label: 'Status',
+          value: status,
+          options: const {
+            'active': 'Aktiv',
+            'paused': 'Pausiert',
+            'ended': 'Beendet',
+          },
+          errorText: fieldError('status'),
+          onChanged: (v) => setState(() => status = v ?? status),
+        ),
+        const Text('Kontakte und Angehörige', style: AppText.h3),
+        for (var i = 0; i < contacts.length; i++)
+          _ContactForm(
+            draft: contacts[i],
+            nameError: fieldError('contacts[$i].name'),
+            emailError: fieldError('contacts[$i].email'),
+            onChanged: () => setState(() {}),
+            onRemove: () => setState(() => contacts.removeAt(i).dispose()),
+          ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: () => setState(() => contacts.add(_ContactDraft())),
+            icon: const Icon(Icons.add, size: 16),
+            label: const Text('Kontakt hinzufügen'),
+          ),
+        ),
+        textField(notes, 'Notizen'),
+      ],
+    );
+  }
+}
+
+class _BirthDateButton extends StatelessWidget {
+  const _BirthDateButton({
+    required this.value,
+    required this.onPicked,
+    this.errorText,
+  });
+
+  final DateTime? value;
+  final ValueChanged<DateTime> onPicked;
+  final String? errorText;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        OutlinedButton.icon(
+          onPressed: () async {
+            final selected = await showDatePicker(
+              context: context,
+              initialDate: value ?? DateTime(1950, 1, 1),
+              firstDate: DateTime(1900),
+              lastDate: DateTime.now(),
+            );
+            if (selected != null) onPicked(selected);
+          },
+          icon: const Icon(Icons.calendar_today_outlined, size: 16),
+          label: Text(
+            value == null ? 'Geburtsdatum auswählen' : dateDe(value!),
+          ),
+        ),
+        if (errorText case final text?)
+          Padding(
+            padding: const EdgeInsets.only(top: 4, left: 12),
+            child: Text(
+              text,
+              style: const TextStyle(color: NahbarColors.rose, fontSize: 12),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _ContactForm extends StatelessWidget {
+  const _ContactForm({
+    required this.draft,
+    required this.onChanged,
+    required this.onRemove,
+    this.nameError,
+    this.emailError,
+  });
+
+  final _ContactDraft draft;
+  final VoidCallback onChanged;
+  final VoidCallback onRemove;
+  final String? nameError;
+  final String? emailError;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border.all(color: NahbarColors.border),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            textField(draft.name, 'Name', errorText: nameError),
+            const SizedBox(height: 8),
+            textField(draft.relation, 'Beziehung'),
+            const SizedBox(height: 8),
+            textField(draft.phone, 'Telefon', keyboard: TextInputType.phone),
+            const SizedBox(height: 8),
+            textField(
+              draft.email,
+              'E-Mail',
+              errorText: emailError,
+              keyboard: TextInputType.emailAddress,
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Bevollmächtigt'),
+              value: draft.authorized,
+              onChanged: (value) {
+                draft.authorized = value;
+                onChanged();
+              },
+            ),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: onRemove,
+                icon: const Icon(Icons.delete_outline, size: 16),
+                label: const Text('Entfernen'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

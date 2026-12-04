@@ -5,6 +5,7 @@ import '../app_state.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'employee_dialog.dart';
 
 class EmployeesPage extends StatefulWidget {
   const EmployeesPage({super.key});
@@ -39,7 +40,9 @@ class _EmployeesPageState extends State<EmployeesPage> {
                 label: const Text('Export'),
               ),
               FilledButton.icon(
-                onPressed: () {},
+                onPressed: appState.canManageOffice
+                    ? () => showEmployeeDialog(context)
+                    : null,
                 icon: const Icon(Icons.person_add_alt_1_outlined, size: 18),
                 label: const Text('Neue Kraft'),
               ),
@@ -383,7 +386,9 @@ class EmployeeDetailPage extends StatelessWidget {
                       ),
                       if (wide) ...[
                         OutlinedButton.icon(
-                          onPressed: () {},
+                          onPressed: appState.canManageOffice
+                              ? () => showEmployeeDialog(context, existing: e)
+                              : null,
                           icon: const Icon(Icons.edit_outlined, size: 16),
                           label: const Text('Bearbeiten'),
                         ),
@@ -396,12 +401,18 @@ class EmployeeDetailPage extends StatelessWidget {
                       ] else
                         PopupMenuButton<String>(
                           icon: const Icon(Icons.more_vert),
-                          itemBuilder: (_) => const [
+                          onSelected: (value) {
+                            if (value == 'edit') {
+                              showEmployeeDialog(context, existing: e);
+                            }
+                          },
+                          itemBuilder: (_) => [
                             PopupMenuItem(
                               value: 'edit',
-                              child: Text('Bearbeiten'),
+                              enabled: appState.canManageOffice,
+                              child: const Text('Bearbeiten'),
                             ),
-                            PopupMenuItem(
+                            const PopupMenuItem(
                               value: 'plan',
                               child: Text('Einsatz zuweisen'),
                             ),

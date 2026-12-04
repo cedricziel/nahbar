@@ -5,6 +5,7 @@ import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'assistant.dart' show showMcpKeys;
+import 'catalog_dialogs.dart';
 import 'mileage_rate.dart';
 
 class SettingsPage extends StatelessWidget {
@@ -97,7 +98,9 @@ class _ServicesTab extends StatelessWidget {
         subtitle:
             'Musterpreise · pro Stunde, umsatzsteuerfrei nach § 4 Nr. 16g UStG',
         action: TextButton.icon(
-          onPressed: () {},
+          onPressed: appState.canManageOffice
+              ? () => _editService(context)
+              : null,
           icon: const Icon(Icons.add, size: 16),
           label: const Text('Leistung'),
         ),
@@ -121,73 +124,75 @@ class _ServicesTab extends StatelessWidget {
               ),
             ),
             for (final s in appState.serviceTypes)
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 10,
-                ),
-                decoration: const BoxDecoration(
-                  border: Border(
-                    bottom: BorderSide(color: NahbarColors.border),
+              InkWell(
+                onTap: appState.canManageOffice
+                    ? () => _editService(context, s)
+                    : null,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
                   ),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      flex: 3,
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 30,
-                            height: 30,
-                            decoration: BoxDecoration(
-                              color: NahbarColors.tealSoft,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: const Icon(
-                              Icons.volunteer_activism_outlined,
-                              size: 16,
-                              color: NahbarColors.teal,
-                            ),
-                          ),
-                          const SizedBox(width: 9),
-                          Text(
-                            s.name,
-                            style: const TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
+                  decoration: const BoxDecoration(
+                    border: Border(
+                      bottom: BorderSide(color: NahbarColors.border),
                     ),
-                    Expanded(
-                      flex: 2,
-                      child: Text(
-                        s.category,
-                        style: const TextStyle(fontSize: 12),
-                      ),
-                    ),
-                    const Cell(Text('Stunde', style: TextStyle(fontSize: 12))),
-                    Cell(
-                      Text(
-                        '${(s.priceCents / 100).toStringAsFixed(2)} €',
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        flex: 3,
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 30,
+                              height: 30,
+                              decoration: BoxDecoration(
+                                color: NahbarColors.tealSoft,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: const Icon(
+                                Icons.volunteer_activism_outlined,
+                                size: 16,
+                                color: NahbarColors.teal,
+                              ),
+                            ),
+                            const SizedBox(width: 9),
+                            Text(
+                              s.name,
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    ),
-                    const Cell(StatusChip('Aktiv', NahbarColors.green)),
-                    const SizedBox(
-                      width: 40,
-                      child: Icon(
-                        Icons.more_horiz,
-                        size: 18,
-                        color: NahbarColors.muted,
+                      Expanded(
+                        flex: 2,
+                        child: Text(
+                          s.categoryLabel,
+                          style: const TextStyle(fontSize: 12),
+                        ),
                       ),
-                    ),
-                  ],
+                      const Cell(
+                        Text('Stunde', style: TextStyle(fontSize: 12)),
+                      ),
+                      Cell(_PriceText(s)),
+                      Cell(
+                        s.active
+                            ? const StatusChip('Aktiv', NahbarColors.green)
+                            : const StatusChip('Inaktiv', NahbarColors.muted),
+                      ),
+                      SizedBox(
+                        width: 40,
+                        child: _RowMenu(
+                          onEdit: () => _editService(context, s),
+                          onRemove: () => _removeService(context, s),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
           ],
@@ -205,62 +210,70 @@ class _PayersTab extends StatelessWidget {
         title: 'Kostenträger',
         subtitle: 'Pflegekassen, Selbstzahler und öffentliche Stellen',
         action: TextButton.icon(
-          onPressed: () {},
+          onPressed: appState.canManageOffice
+              ? () => _editPayer(context)
+              : null,
           icon: const Icon(Icons.add, size: 16),
           label: const Text('Kostenträger'),
         ),
         child: Column(
           children: [
             for (final p in appState.payers)
-              Container(
-                padding: const EdgeInsets.symmetric(vertical: 11),
-                decoration: const BoxDecoration(
-                  border: Border(
-                    bottom: BorderSide(color: NahbarColors.border),
+              InkWell(
+                onTap: appState.canManageOffice
+                    ? () => _editPayer(context, p)
+                    : null,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 11),
+                  decoration: const BoxDecoration(
+                    border: Border(
+                      bottom: BorderSide(color: NahbarColors.border),
+                    ),
                   ),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        color: NahbarColors.blueSoft,
-                        borderRadius: BorderRadius.circular(9),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          color: NahbarColors.blueSoft,
+                          borderRadius: BorderRadius.circular(9),
+                        ),
+                        child: const Icon(
+                          Icons.account_balance_outlined,
+                          size: 18,
+                          color: NahbarColors.blue,
+                        ),
                       ),
-                      child: const Icon(
-                        Icons.account_balance_outlined,
-                        size: 18,
-                        color: NahbarColors.blue,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            p.name,
-                            style: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              p.name,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
-                          ),
-                          Text(
-                            '${p.typeLabel}${p.ik.isEmpty ? '' : ' · IK ${p.ik}'}',
-                            style: AppText.small,
-                          ),
-                        ],
+                            Text(
+                              '${p.typeLabel}${p.ik.isEmpty ? '' : ' · IK ${p.ik}'}',
+                              style: AppText.small,
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    const StatusChip('Aktiv', NahbarColors.green),
-                    const SizedBox(width: 8),
-                    const Icon(
-                      Icons.chevron_right,
-                      size: 18,
-                      color: NahbarColors.muted,
-                    ),
-                  ],
+                      p.active
+                          ? const StatusChip('Aktiv', NahbarColors.green)
+                          : const StatusChip('Inaktiv', NahbarColors.muted),
+                      const SizedBox(width: 8),
+                      _RowMenu(
+                        onEdit: () => _editPayer(context, p),
+                        onRemove: () => _removePayer(context, p),
+                      ),
+                    ],
+                  ),
                 ),
               ),
           ],
@@ -556,6 +569,9 @@ class _MobileServiceList extends StatelessWidget {
       children: [
         for (final s in services)
           MobileCard(
+            onTap: appState.canManageOffice
+                ? () => _editService(context, s)
+                : null,
             child: Row(
               children: [
                 Container(
@@ -583,16 +599,19 @@ class _MobileServiceList extends StatelessWidget {
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-                      Text(s.category, style: AppText.small),
+                      Text(
+                        s.active
+                            ? s.categoryLabel
+                            : '${s.categoryLabel} · inaktiv',
+                        style: AppText.small,
+                      ),
                     ],
                   ),
                 ),
-                Text(
-                  '${(s.priceCents / 100).toStringAsFixed(2)} €',
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                  ),
+                _PriceText(s),
+                _RowMenu(
+                  onEdit: () => _editService(context, s),
+                  onRemove: () => _removeService(context, s),
                 ),
               ],
             ),
@@ -641,6 +660,73 @@ class _MobileTenantForm extends StatelessWidget {
           label: 'Büroadresse für Fahrtkosten',
           value: 'Aachener Straße 12, 40223 Düsseldorf',
         ),
+      ],
+    );
+  }
+}
+
+/// Edit and remove menu shared by catalogue rows; hidden for roles that may
+/// not change master data.
+class _RowMenu extends StatelessWidget {
+  const _RowMenu({required this.onEdit, required this.onRemove});
+  final VoidCallback onEdit;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!appState.canManageOffice) return const SizedBox(width: 40);
+    return PopupMenuButton<String>(
+      tooltip: 'Aktionen',
+      icon: const Icon(Icons.more_horiz, size: 18, color: NahbarColors.muted),
+      onSelected: (value) => value == 'edit' ? onEdit() : onRemove(),
+      itemBuilder: (_) => const [
+        PopupMenuItem(value: 'edit', child: Text('Bearbeiten')),
+        PopupMenuItem(value: 'remove', child: Text('Entfernen')),
+      ],
+    );
+  }
+}
+
+void _editService(BuildContext context, [ServiceType? service]) =>
+    showServiceTypeDialog(context, existing: service);
+
+void _removeService(BuildContext context, ServiceType service) =>
+    confirmRemoval(
+      context,
+      label: service.name,
+      remove: () => appState.deleteServiceType(service),
+    );
+
+void _editPayer(BuildContext context, [Payer? payer]) =>
+    showPayerDialog(context, existing: payer);
+
+void _removePayer(BuildContext context, Payer payer) => confirmRemoval(
+  context,
+  label: payer.name,
+  remove: () => appState.deletePayer(payer),
+);
+
+class _PriceText extends StatelessWidget {
+  const _PriceText(this.service);
+  final ServiceType service;
+
+  @override
+  Widget build(BuildContext context) {
+    final next = service.nextPriceCents;
+    final from = service.nextValidFrom;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          euro(service.priceCents, precise: true),
+          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+        ),
+        if (next != null && from != null)
+          Text(
+            '${euro(next, precise: true)} ab ${dateDe(from)}',
+            style: AppText.small,
+          ),
       ],
     );
   }
