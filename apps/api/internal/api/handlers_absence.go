@@ -92,8 +92,7 @@ func (s *Server) listAbsences(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) createAbsence(w http.ResponseWriter, r *http.Request) {
-	c := claimsFrom(r.Context())
-	if c.Role == "client" {
+	if claimsFrom(r.Context()).Role == "client" {
 		fail(w, http.StatusForbidden, "not allowed for this role")
 		return
 	}
@@ -102,106 +101,11 @@ func (s *Server) createAbsence(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "invalid payload")
 		return
 	}
-	if req.Type != "vacation" && req.Type != "sick" && req.Type != "other" {
-		fail(w, http.StatusBadRequest, "type must be vacation, sick or other")
+	item, aerr := s.env(r).requestAbsence(req)
+	if aerr != nil {
+		aerr.write(w)
 		return
 	}
-	employeeID := strings.TrimSpace(req.EmployeeID)
-	if c.Role == "field" || employeeID == "" {
-		employeeID = c.EmployeeID
-	}
-	if employeeID == "" {
-		fail(w, http.StatusBadRequest, "employeeId is required")
-		return
-	}
-	start, err1 := parseDate(req.StartDate)
-	end, err2 := parseDate(req.EndDate)
-	if err1 != nil || err2 != nil {
-		fail(w, http.StatusBadRequest, "startDate and endDate must be YYYY-MM-DD")
-		return
-	}
-	if end.Before(start) {
-		fail(w, http.StatusBadRequest, "endDate must not be before startDate")
-		return
-	}
-	if end.Sub(start) > 366*24*time.Hour {
-		fail(w, http.StatusBadRequest, "absence range is too long")
-		return
-	}
-	if req.Type == "vacation" && start.Year() != end.Year() {
-		fail(w, http.StatusBadRequest, "vacation must not span two calendar years, file one request per year")
-		return
-	}
-
-	var team string
-	// FOR UPDATE serialises concurrent requests of one employee so the
-	// overlap and balance checks below cannot both pass for the same days.
-	err := s.q(r).QueryRow(r.Context(), `SELECT team FROM employees WHERE tenant_id=$1 AND id=$2 AND active=true FOR UPDATE`,
-		c.TenantID, employeeID).Scan(&team)
-	if err != nil {
-		fail(w, http.StatusNotFound, "employee not found")
-		return
-	}
-	if c.Role == "teamlead" && team != c.Team {
-		fail(w, http.StatusForbidden, "employee is not in your team")
-		return
-	}
-
-	var overlap int
-	err = s.q(r).QueryRow(r.Context(), `
-		SELECT count(*) FROM absences
-		WHERE tenant_id=$1 AND employee_id=$2 AND status IN ('requested','approved')
-		  AND start_date <= $4 AND end_date >= $3`,
-		c.TenantID, employeeID, start, end).Scan(&overlap)
-	if err != nil {
-		fail(w, http.StatusInternalServerError, "could not check existing absences")
-		return
-	}
-	if overlap > 0 {
-		fail(w, http.StatusConflict, "there is already an absence in this period")
-		return
-	}
-
-	days := workingDays(start, end)
-	if days <= 0 {
-		fail(w, http.StatusBadRequest, "the period contains no working days")
-		return
-	}
-	if req.Type == "vacation" {
-		balance, err := s.vacationBalance(r, c.TenantID, employeeID, start.Year())
-		if err != nil {
-			fail(w, http.StatusInternalServerError, "could not check vacation balance")
-			return
-		}
-		if days > balance.Available() {
-			failInsufficientBalance(w, days, balance.Available())
-			return
-		}
-	}
-
-	// A sick note is a notification, not a request: it is recorded at once.
-	status := "requested"
-	switch {
-	case req.Type == "sick":
-		status = "approved"
-	case req.Type == "other" && (c.Role == "office" || c.Role == "pdl" || c.Role == "teamlead"):
-		status = "approved"
-	}
-	var id string
-	err = s.q(r).QueryRow(r.Context(), `
-		INSERT INTO absences (tenant_id, employee_id, type, start_date, end_date, days, status, note, decided_at, decided_by)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id::text`,
-		c.TenantID, employeeID, req.Type, start, end, days, status, req.Note,
-		decidedAt(status), decidedBy(status, c.UserID)).Scan(&id)
-	if err != nil {
-		fail(w, http.StatusInternalServerError, "could not create absence")
-		return
-	}
-	s.audit(r, "create", "absence", id, nil, map[string]any{
-		"employeeId": employeeID, "type": req.Type, "startDate": req.StartDate,
-		"endDate": req.EndDate, "days": days, "status": status,
-	})
-	item, _ := scanAbsence(s.q(r).QueryRow(r.Context(), absenceSelect+" WHERE a.tenant_id=$1 AND a.id=$2", c.TenantID, id))
 	writeJSON(w, http.StatusCreated, item)
 }
 
@@ -258,51 +162,19 @@ func (s *Server) approveAbsence(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) rejectAbsence(w http.ResponseWriter, r *http.Request) {
-	c := claimsFrom(r.Context())
-	id := chi.URLParam(r, "id")
-	if !mustUUID(id) {
-		fail(w, http.StatusBadRequest, "invalid absence id")
-		return
-	}
 	var req absenceDecision
 	if err := decode(r, &req); err != nil {
 		req = absenceDecision{}
 	}
 	reason := strings.TrimSpace(req.Reason)
 	if reason == "" {
-		reason = strings.TrimSpace(req.Note)
+		reason = req.Note
 	}
-	if reason == "" {
-		reason = "Antrag abgelehnt"
-	}
-	var (
-		status, team string
-	)
-	err := s.q(r).QueryRow(r.Context(), `
-		SELECT a.status, e.team FROM absences a JOIN employees e ON e.id=a.employee_id
-		WHERE a.tenant_id=$1 AND a.id=$2`, c.TenantID, id).Scan(&status, &team)
-	if err != nil {
-		fail(w, http.StatusNotFound, "absence not found")
+	item, aerr := s.env(r).rejectAbsence(chi.URLParam(r, "id"), reason)
+	if aerr != nil {
+		aerr.write(w)
 		return
 	}
-	if c.Role == "teamlead" && team != c.Team {
-		fail(w, http.StatusForbidden, "absence is not in your team")
-		return
-	}
-	if status != "requested" {
-		fail(w, http.StatusConflict, "only requested absences can be rejected")
-		return
-	}
-	tag, err := s.q(r).Exec(r.Context(), `
-		UPDATE absences SET status='rejected', note=$1, decided_at=now(), decided_by=$2
-		WHERE tenant_id=$3 AND id=$4 AND status='requested'`,
-		reason, nilIfEmpty(c.UserID), c.TenantID, id)
-	if err != nil || tag.RowsAffected() == 0 {
-		fail(w, http.StatusConflict, "absence could not be rejected")
-		return
-	}
-	s.audit(r, "reject", "absence", id, map[string]any{"status": "requested"}, map[string]any{"status": "rejected", "reason": reason})
-	item, _ := scanAbsence(s.q(r).QueryRow(r.Context(), absenceSelect+" WHERE a.tenant_id=$1 AND a.id=$2", c.TenantID, id))
 	writeJSON(w, http.StatusOK, item)
 }
 
@@ -385,57 +257,12 @@ func (s *Server) absenceBalance(w http.ResponseWriter, r *http.Request) {
 	}{employeeID, year, b, b.Remaining(), b.Available()})
 }
 
-// cancelAbsence withdraws a request or cancels (Storno) an approved absence
-// that has not fully passed. Cancelled days no longer count towards the balance.
 func (s *Server) cancelAbsence(w http.ResponseWriter, r *http.Request) {
-	c := claimsFrom(r.Context())
-	if c.Role == "client" {
-		fail(w, http.StatusForbidden, "not allowed for this role")
+	item, aerr := s.env(r).cancelAbsence(chi.URLParam(r, "id"))
+	if aerr != nil {
+		aerr.write(w)
 		return
 	}
-	id := chi.URLParam(r, "id")
-	if !mustUUID(id) {
-		fail(w, http.StatusBadRequest, "invalid absence id")
-		return
-	}
-	var (
-		employeeID, status, team string
-		end                      time.Time
-	)
-	err := s.q(r).QueryRow(r.Context(), `
-		SELECT a.employee_id::text, a.status, a.end_date, e.team
-		FROM absences a JOIN employees e ON e.id=a.employee_id
-		WHERE a.tenant_id=$1 AND a.id=$2`, c.TenantID, id).Scan(&employeeID, &status, &end, &team)
-	if err != nil {
-		fail(w, http.StatusNotFound, "absence not found")
-		return
-	}
-	if c.Role == "field" && employeeID != c.EmployeeID {
-		fail(w, http.StatusForbidden, "absence belongs to another employee")
-		return
-	}
-	if c.Role == "teamlead" && team != c.Team {
-		fail(w, http.StatusForbidden, "absence is not in your team")
-		return
-	}
-	if status != "requested" && status != "approved" {
-		fail(w, http.StatusConflict, "only requested or approved absences can be cancelled")
-		return
-	}
-	today := time.Now()
-	if end.Before(time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, time.UTC)) {
-		fail(w, http.StatusConflict, "the absence period is already over")
-		return
-	}
-	tag, err := s.q(r).Exec(r.Context(), `
-		UPDATE absences SET status='cancelled', cancelled_at=now()
-		WHERE tenant_id=$1 AND id=$2 AND status IN ('requested','approved')`, c.TenantID, id)
-	if err != nil || tag.RowsAffected() == 0 {
-		fail(w, http.StatusConflict, "absence could not be cancelled")
-		return
-	}
-	s.audit(r, "cancel", "absence", id, map[string]any{"status": status}, map[string]any{"status": "cancelled"})
-	item, _ := scanAbsence(s.q(r).QueryRow(r.Context(), absenceSelect+" WHERE a.tenant_id=$1 AND a.id=$2", c.TenantID, id))
 	writeJSON(w, http.StatusOK, item)
 }
 

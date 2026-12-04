@@ -27,7 +27,7 @@ var userFacingStatuses = map[string]bool{
 // shows its generic German text for them.
 var malformedRequest = regexp.MustCompile(`^invalid (payload|.*\bids?\b.*)$|^idempotency key is too long$`)
 
-// TestUserFacingErrorsHaveGermanMessages scans every fail call in the package:
+// TestUserFacingErrorsHaveGermanMessages scans every fail and refuse call in the package:
 // each user-facing 4xx needs a literal English message with a German text in
 // userMessages, and each 409 a reason. failSyncConflict is exempt: the field
 // app maps its reasons itself.
@@ -61,6 +61,11 @@ func TestUserFacingErrorsHaveGermanMessages(t *testing.T) {
 					status = sel.Sel.Name
 				}
 				message = call.Args[2]
+			case "refuse":
+				if sel, ok := call.Args[0].(*ast.SelectorExpr); ok {
+					status = sel.Sel.Name
+				}
+				message = call.Args[1]
 			case "failRateLimited":
 				status, message = "StatusTooManyRequests", call.Args[2]
 			default:
@@ -83,7 +88,7 @@ func TestUserFacingErrorsHaveGermanMessages(t *testing.T) {
 			switch {
 			case !found || msg.text == "":
 				t.Errorf("%s: no German text for %q", pos, text)
-			case status == "StatusConflict" && fn.Name == "fail" && msg.reason == "":
+			case status == "StatusConflict" && fn.Name != "failRateLimited" && msg.reason == "":
 				t.Errorf("%s: 409 %q has no reason", pos, text)
 			}
 			return true

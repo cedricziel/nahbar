@@ -408,42 +408,11 @@ func (s *Server) generateTravelStatement(w http.ResponseWriter, r *http.Request)
 }
 
 func (s *Server) submitTravelStatement(w http.ResponseWriter, r *http.Request) {
-	c := claimsFrom(r.Context())
-	if c.Role == "client" {
-		fail(w, http.StatusForbidden, "not allowed for this role")
+	item, aerr := s.env(r).submitTravelStatement(chi.URLParam(r, "id"))
+	if aerr != nil {
+		aerr.write(w)
 		return
 	}
-	id := chi.URLParam(r, "id")
-	if !mustUUID(id) {
-		fail(w, http.StatusBadRequest, "invalid travel statement id")
-		return
-	}
-	var employeeID, status string
-	if err := s.q(r).QueryRow(r.Context(), `SELECT employee_id::text, status FROM travel_statements WHERE tenant_id=$1 AND id=$2`,
-		c.TenantID, id).Scan(&employeeID, &status); err != nil {
-		fail(w, http.StatusNotFound, "travel statement not found")
-		return
-	}
-	if c.Role == "field" && c.EmployeeID != employeeID {
-		fail(w, http.StatusForbidden, "travel statement is not yours")
-		return
-	}
-	if status != "draft" && status != "rejected" {
-		fail(w, http.StatusConflict, "only draft or rejected statements can be submitted")
-		return
-	}
-	// Trips may have been corrected since the statement was generated or rejected.
-	if _, err := s.q(r).Exec(r.Context(), `
-		UPDATE travel_statements ts SET status='submitted', submitted_at=now(), approved_at=NULL, approved_by=NULL,
-		       total_km=x.km, total_cents=x.cents
-		FROM (SELECT COALESCE(SUM(distance_km),0) AS km, COALESCE(SUM(amount_cents),0) AS cents
-		      FROM trips WHERE tenant_id=$1 AND statement_id=$2 AND status='complete') x
-		WHERE ts.tenant_id=$1 AND ts.id=$2`, c.TenantID, id); err != nil {
-		fail(w, http.StatusInternalServerError, "could not submit travel statement")
-		return
-	}
-	s.audit(r, "submit", "travel_statement", id, map[string]any{"status": status}, map[string]any{"status": "submitted"})
-	item, _ := scanTravelStatement(s.q(r).QueryRow(r.Context(), travelStatementSelect+" WHERE ts.tenant_id=$1 AND ts.id=$2", c.TenantID, id))
 	writeJSON(w, http.StatusOK, item)
 }
 
@@ -482,12 +451,6 @@ func (s *Server) approveTravelStatement(w http.ResponseWriter, r *http.Request) 
 }
 
 func (s *Server) rejectTravelStatement(w http.ResponseWriter, r *http.Request) {
-	c := claimsFrom(r.Context())
-	id := chi.URLParam(r, "id")
-	if !mustUUID(id) {
-		fail(w, http.StatusBadRequest, "invalid travel statement id")
-		return
-	}
 	var req statementDecision
 	if err := decode(r, &req); err != nil && err != io.EOF {
 		fail(w, http.StatusBadRequest, "invalid payload")
@@ -495,36 +458,13 @@ func (s *Server) rejectTravelStatement(w http.ResponseWriter, r *http.Request) {
 	}
 	reason := strings.TrimSpace(req.Reason)
 	if reason == "" {
-		reason = strings.TrimSpace(req.Note)
+		reason = req.Note
 	}
-	if reason == "" {
-		fail(w, http.StatusBadRequest, "a rejection reason is required")
+	item, aerr := s.env(r).rejectTravelStatement(chi.URLParam(r, "id"), reason)
+	if aerr != nil {
+		aerr.write(w)
 		return
 	}
-	var status, team string
-	if err := s.q(r).QueryRow(r.Context(), `
-		SELECT ts.status, e.team FROM travel_statements ts
-		JOIN employees e ON e.id=ts.employee_id
-		WHERE ts.tenant_id=$1 AND ts.id=$2`, c.TenantID, id).Scan(&status, &team); err != nil {
-		fail(w, http.StatusNotFound, "travel statement not found")
-		return
-	}
-	if c.Role == "teamlead" && team != c.Team {
-		fail(w, http.StatusForbidden, "travel statement is not in your team")
-		return
-	}
-	if status != "submitted" {
-		fail(w, http.StatusConflict, "only submitted statements can be rejected")
-		return
-	}
-	if _, err := s.q(r).Exec(r.Context(), `
-		UPDATE travel_statements SET status='rejected', note=$1 WHERE tenant_id=$2 AND id=$3`,
-		reason, c.TenantID, id); err != nil {
-		fail(w, http.StatusInternalServerError, "could not reject travel statement")
-		return
-	}
-	s.audit(r, "reject", "travel_statement", id, map[string]any{"status": "submitted"}, map[string]any{"status": "rejected", "reason": reason})
-	item, _ := scanTravelStatement(s.q(r).QueryRow(r.Context(), travelStatementSelect+" WHERE ts.tenant_id=$1 AND ts.id=$2", c.TenantID, id))
 	writeJSON(w, http.StatusOK, item)
 }
 

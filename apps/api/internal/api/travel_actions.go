@@ -1,0 +1,80 @@
+package api
+
+import (
+	"net/http"
+	"strings"
+)
+
+// Shared core of the travel statement actions, see actor.
+
+func (e actionEnv) loadTravelStatement(id string) (TravelStatement, error) {
+	return scanTravelStatement(e.Q.QueryRow(e.Ctx, travelStatementSelect+" WHERE ts.tenant_id=$1 AND ts.id=$2", e.Claims.TenantID, id))
+}
+
+// submitTravelStatement hands a draft or rejected statement to the approvers
+// and refreshes its totals from the trips attached to it.
+func (e actionEnv) submitTravelStatement(id string) (TravelStatement, *actionError) {
+	c := e.Claims
+	if c.Role == "client" {
+		return TravelStatement{}, refuse(http.StatusForbidden, "not allowed for this role")
+	}
+	if !mustUUID(id) {
+		return TravelStatement{}, refuse(http.StatusBadRequest, "invalid travel statement id")
+	}
+	var employeeID, status string
+	if err := e.Q.QueryRow(e.Ctx, `SELECT employee_id::text, status FROM travel_statements WHERE tenant_id=$1 AND id=$2`,
+		c.TenantID, id).Scan(&employeeID, &status); err != nil {
+		return TravelStatement{}, refuse(http.StatusNotFound, "travel statement not found")
+	}
+	if c.Role == "field" && c.EmployeeID != employeeID {
+		return TravelStatement{}, refuse(http.StatusForbidden, "travel statement is not yours")
+	}
+	if status != "draft" && status != "rejected" {
+		return TravelStatement{}, refuse(http.StatusConflict, "only draft or rejected statements can be submitted")
+	}
+	// Trips may have been corrected since the statement was generated or rejected.
+	if _, err := e.Q.Exec(e.Ctx, `
+		UPDATE travel_statements ts SET status='submitted', submitted_at=now(), approved_at=NULL, approved_by=NULL,
+		       total_km=x.km, total_cents=x.cents
+		FROM (SELECT COALESCE(SUM(distance_km),0) AS km, COALESCE(SUM(amount_cents),0) AS cents
+		      FROM trips WHERE tenant_id=$1 AND statement_id=$2 AND status='complete') x
+		WHERE ts.tenant_id=$1 AND ts.id=$2`, c.TenantID, id); err != nil {
+		return TravelStatement{}, refuse(http.StatusInternalServerError, "could not submit travel statement")
+	}
+	e.audit("submit", "travel_statement", id, map[string]any{"status": status}, map[string]any{"status": "submitted"})
+	item, _ := e.loadTravelStatement(id)
+	return item, nil
+}
+
+// rejectTravelStatement sends a submitted statement back with a mandatory reason.
+func (e actionEnv) rejectTravelStatement(id, reason string) (TravelStatement, *actionError) {
+	c := e.Claims
+	if !mustUUID(id) {
+		return TravelStatement{}, refuse(http.StatusBadRequest, "invalid travel statement id")
+	}
+	reason = strings.TrimSpace(reason)
+	if reason == "" {
+		return TravelStatement{}, refuse(http.StatusBadRequest, "a rejection reason is required")
+	}
+	var status, team string
+	if err := e.Q.QueryRow(e.Ctx, `
+		SELECT ts.status, e.team FROM travel_statements ts
+		JOIN employees e ON e.id=ts.employee_id
+		WHERE ts.tenant_id=$1 AND ts.id=$2`, c.TenantID, id).Scan(&status, &team); err != nil {
+		return TravelStatement{}, refuse(http.StatusNotFound, "travel statement not found")
+	}
+	if c.Role == "teamlead" && team != c.Team {
+		return TravelStatement{}, refuse(http.StatusForbidden, "travel statement is not in your team")
+	}
+	if status != "submitted" {
+		return TravelStatement{}, refuse(http.StatusConflict, "only submitted statements can be rejected")
+	}
+	if _, err := e.Q.Exec(e.Ctx, `
+		UPDATE travel_statements SET status='rejected', note=$1 WHERE tenant_id=$2 AND id=$3`,
+		reason, c.TenantID, id); err != nil {
+		return TravelStatement{}, refuse(http.StatusInternalServerError, "could not reject travel statement")
+	}
+	e.audit("reject", "travel_statement", id, map[string]any{"status": "submitted"}, map[string]any{"status": "rejected", "reason": reason})
+	item, _ := e.loadTravelStatement(id)
+	return item, nil
+}

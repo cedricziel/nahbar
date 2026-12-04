@@ -39,7 +39,9 @@ func (e actionEnv) audit(action, entity, entityID string, before, after any) {
 
 // actionError is a refusal of a business action. Message is the English text
 // of a plain failure, the key into userMessages; Body replaces it with the
-// complete German answer when the refusal carries a reason, fields or conflicts.
+// complete answer when the refusal carries a reason, fields or conflicts. A Body
+// with its own "message" is sent as is, otherwise its German "error" doubles as
+// "message".
 type actionError struct {
 	Status  int
 	Message string
@@ -52,6 +54,9 @@ func refuse(status int, message string) *actionError {
 
 // Error is the German text a tool shows to its caller.
 func (e *actionError) Error() string {
+	if text, ok := e.Body["message"].(string); ok {
+		return text
+	}
 	if text, ok := e.Body["error"].(string); ok {
 		return text
 	}
@@ -71,7 +76,11 @@ func (e *actionError) Reason() string {
 
 func (e *actionError) write(w http.ResponseWriter) {
 	if e.Body != nil {
-		writeGerman(w, e.Status, e.Body)
+		if _, ok := e.Body["message"]; ok {
+			writeJSON(w, e.Status, e.Body)
+		} else {
+			writeGerman(w, e.Status, e.Body)
+		}
 		return
 	}
 	fail(w, e.Status, e.Message)
