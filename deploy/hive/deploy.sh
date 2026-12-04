@@ -11,7 +11,7 @@ echo "==> Build API (linux/amd64)"
 mkdir -p "$ROOT/deploy/hive/bin"
 cd "$ROOT/apps/api"
 go mod tidy
-for cmd in server migrate seed; do
+for cmd in server migrate seed retention; do
   output="$cmd"
   if [[ "$cmd" == server ]]; then output=api; fi
   CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" \

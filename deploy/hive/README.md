@@ -46,6 +46,20 @@ Bei einem Fehler: vorherigen Commit auschecken und erneut deployen. Migrationen
 sind additiv; ein Rollback der Anwendung ist ohne Datenverlust möglich, solange
 keine neue Migration produktiv genutzt wurde.
 
+## Aufbewahrung von Standortdaten
+
+Die API löscht täglich (und beim Start) die Rohstandortdaten, die älter als
+`RETENTION_LOCATION_DAYS` Tage sind (Standard 90, `0` schaltet den Job aus):
+Check-in-/Check-out-Position und Genauigkeit der Einsätze sowie die
+Koordinaten der Fahrten. Zeiten, Preise, Distanzen, Beträge, Abrechnungen und
+Rechnungen bleiben. Der Job läuft mit der App-Rolle, je Mandant in einer
+eigenen Transaktion mit gesetztem Mandantenkontext, sodass Row-Level-Security
+gilt. Ein zweiter Lauf ändert nichts. Manuell:
+
+```bash
+ssh hive "cd /mnt/hive/apps/matthias && docker compose exec -T api /app/retention"
+```
+
 ## Health
 
 - `GET /healthz` – Prozess läuft
