@@ -9,6 +9,8 @@ List<Json> jsonRows(Object? value) =>
 
 String apiDate(DateTime date) => DateFormat('yyyy-MM-dd').format(date);
 
+String apiMonth(DateTime date) => DateFormat('yyyy-MM').format(date);
+
 extension _Fields on Json {
   String text(String key) => this[key] as String? ?? '';
   int integer(String key) => (this[key] as num?)?.toInt() ?? 0;

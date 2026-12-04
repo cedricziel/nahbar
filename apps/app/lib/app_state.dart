@@ -3,12 +3,17 @@ import 'package:flutter/foundation.dart';
 import 'api_client.dart';
 import 'api_mapping.dart';
 import 'demo_data.dart';
+import 'download.dart';
+import 'file_saver.dart';
 import 'models.dart';
 
 class AppState extends ChangeNotifier {
-  AppState({ApiClient? api}) : _api = api ?? ApiClient();
+  AppState({ApiClient? api, FileSaver? saver})
+    : _api = api ?? ApiClient(),
+      _saver = saver ?? saveDownload;
 
   final ApiClient _api;
+  final FileSaver _saver;
   ApiUser? currentUser;
   bool get connected => currentUser != null;
   String? get token => connected ? _api.token : null;
@@ -358,6 +363,21 @@ class AppState extends ChangeNotifier {
     final absence = absences.firstWhere((a) => a.id == id);
     absence.status = approve ? 'approved' : 'rejected';
     notifyListeners();
+  }
+
+  /// Fetches a PDF or CSV from the API with the session token and saves it.
+  Future<void> download(String path, {Json? query}) async {
+    if (!connected) {
+      throw const ApiError(
+        'Der Download ist nur mit verbundener API verfügbar.',
+      );
+    }
+    final file = await _api.download(path, query: query);
+    try {
+      await _saver(file);
+    } on Exception {
+      throw const ApiError('Die Datei konnte nicht gespeichert werden.');
+    }
   }
 
   Future<void> generateStatement(Employee employee, DateTime month) async {

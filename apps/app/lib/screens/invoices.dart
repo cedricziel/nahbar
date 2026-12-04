@@ -410,7 +410,7 @@ class _InvoiceRow extends StatelessWidget {
                 children: [
                   IconButton(
                     tooltip: 'PDF',
-                    onPressed: () => _showPdf(context),
+                    onPressed: () => downloadInvoicePdf(context, invoice.id),
                     icon: const Icon(
                       Icons.picture_as_pdf_outlined,
                       size: 17,
@@ -441,15 +441,10 @@ class _InvoiceRow extends StatelessWidget {
       ),
     );
   }
-
-  void _showPdf(BuildContext context) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('PDF-Vorschau wird im Prototyp über die API erzeugt.'),
-      ),
-    );
-  }
 }
+
+Future<bool> downloadInvoicePdf(BuildContext context, String invoiceId) =>
+    runApiAction(context, () => appState.download('/invoices/$invoiceId/pdf'));
 
 class InvoiceDetailPage extends StatefulWidget {
   const InvoiceDetailPage({super.key, required this.invoiceId});
@@ -531,7 +526,7 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                         InvoiceStatusChip(inv.status),
                         const SizedBox(width: 12),
                         OutlinedButton.icon(
-                          onPressed: () {},
+                          onPressed: () => downloadInvoicePdf(context, inv.id),
                           icon: const Icon(
                             Icons.picture_as_pdf_outlined,
                             size: 16,
@@ -563,7 +558,9 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                         PopupMenuButton<String>(
                           icon: const Icon(Icons.more_vert),
                           onSelected: (value) {
-                            if (value == 'issue' && canSave) {
+                            if (value == 'pdf') {
+                              downloadInvoicePdf(context, inv.id);
+                            } else if (value == 'issue' && canSave) {
                               runApiAction(
                                 context,
                                 () => appState.issueInvoice(inv.id),
