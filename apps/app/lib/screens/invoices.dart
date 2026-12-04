@@ -8,15 +8,18 @@ import '../widgets.dart';
 import 'invoice_create.dart';
 
 class InvoicesPage extends StatefulWidget {
-  const InvoicesPage({super.key, this.state});
+  const InvoicesPage({super.key, this.state, this.initialFilter = 'all'});
   final AppState? state;
+
+  /// Status chip selected on arrival, e.g. `issued` when opened from a dashboard tile.
+  final String initialFilter;
 
   @override
   State<InvoicesPage> createState() => _InvoicesPageState();
 }
 
 class _InvoicesPageState extends State<InvoicesPage> {
-  String _filter = 'all';
+  late String _filter = widget.initialFilter;
 
   AppState get _state => widget.state ?? appState;
 

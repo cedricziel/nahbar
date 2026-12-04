@@ -103,7 +103,13 @@ final appRouter = GoRouter(
           ),
         ),
         GoRoute(path: '/vacation', builder: (_, _) => const VacationPage()),
-        GoRoute(path: '/invoices', builder: (_, _) => const InvoicesPage()),
+        GoRoute(
+          path: '/invoices',
+          builder: (_, state) => InvoicesPage(
+            key: ValueKey(state.uri.query),
+            initialFilter: state.uri.queryParameters['status'] ?? 'all',
+          ),
+        ),
         GoRoute(path: '/dunning', builder: (_, _) => const DunningPage()),
         GoRoute(path: '/travel', builder: (_, _) => const TravelPage()),
         GoRoute(path: '/settings', builder: (_, _) => const SettingsPage()),
