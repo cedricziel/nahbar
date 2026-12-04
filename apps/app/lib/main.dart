@@ -3,12 +3,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
+import 'api_client.dart';
 import 'app_state.dart';
 import 'app_update.dart';
 import 'app_update_stub.dart'
     if (dart.library.js_interop) 'app_update_web.dart';
 import 'router.dart';
 import 'session_lock.dart';
+import 'telemetry.dart';
 import 'theme.dart';
 import 'url_strategy_stub.dart'
     if (dart.library.js_interop) 'url_strategy_web.dart';
@@ -16,6 +18,7 @@ import 'url_strategy_stub.dart'
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   configureUrlStrategy();
+  await initTelemetry(resolveApiBaseUrl());
   await initializeDateFormatting('de_DE', null);
   appState.watchConnectivity(_networkReachable());
   runApp(const NahbarApp());

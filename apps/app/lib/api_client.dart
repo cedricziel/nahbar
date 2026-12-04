@@ -7,6 +7,7 @@ import 'api_mapping.dart';
 import 'download.dart';
 import 'models.dart';
 import 'offline_queue.dart';
+import 'telemetry.dart';
 import 'dashboard_model.dart';
 import 'utilization_model.dart';
 
@@ -222,18 +223,19 @@ class AssistantCapabilities {
   final List<String> tools;
 }
 
+const _apiUrl = String.fromEnvironment('API_URL', defaultValue: '/api/v1');
+
+/// The absolute API base URL without a trailing slash. On the web a relative
+/// [baseUrl] resolves against the page's origin.
+String resolveApiBaseUrl([String baseUrl = _apiUrl]) {
+  final origin = kIsWeb ? Uri.base : Uri.parse('http://localhost:8080');
+  return origin.resolve(baseUrl).toString().replaceFirst(RegExp(r'/+$'), '');
+}
+
 class ApiClient {
-  ApiClient({
-    Dio? dio,
-    String baseUrl = const String.fromEnvironment(
-      'API_URL',
-      defaultValue: '/api/v1',
-    ),
-  }) : _dio = dio ?? Dio() {
-    final origin = kIsWeb ? Uri.base : Uri.parse('http://localhost:8080');
-    final base = origin.resolve(baseUrl);
+  ApiClient({Dio? dio, String baseUrl = _apiUrl}) : _dio = dio ?? Dio() {
     _dio.options = BaseOptions(
-      baseUrl: base.toString().replaceFirst(RegExp(r'/+$'), ''),
+      baseUrl: resolveApiBaseUrl(baseUrl),
       connectTimeout: const Duration(seconds: 5),
       receiveTimeout: const Duration(seconds: 10),
       headers: {'Accept': 'application/json'},
@@ -250,6 +252,7 @@ class ApiClient {
             handler.next(error.copyWith(error: ApiError.fromDio(error))),
       ),
     );
+    instrumentDio(_dio);
   }
 
   final Dio _dio;
