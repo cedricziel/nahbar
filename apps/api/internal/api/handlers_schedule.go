@@ -117,6 +117,7 @@ func (s *Server) schedule(w http.ResponseWriter, r *http.Request) {
 		JOIN clients c ON c.id=a.client_id
 		JOIN service_types s ON s.id=a.service_type_id
 		LEFT JOIN visits v ON v.tenant_id=a.tenant_id AND v.assignment_id=a.id AND v.status <> 'cancelled'
+		     AND v.planned_start >= $4::date - 1 AND v.planned_start < $4::date + 8
 		     AND v.planned_start::date = $4::date + a.weekday - 1
 		JOIN employees e ON e.id=COALESCE(v.employee_id, a.employee_id)
 		WHERE `+where+` ORDER BY a.weekday, a.start_time`, args...)
@@ -432,13 +433,12 @@ func (s *Server) utilization(w http.ResponseWriter, r *http.Request) {
 	rows, err := s.q(r).Query(r.Context(), `
 		SELECT e.id::text, e.first_name || ' ' || e.last_name, e.team, e.employment_type, e.weekly_hours,
 		       COALESCE(SUM(CASE WHEN v.status IN ('planned','in_progress','completed')
-		                         AND v.planned_start >= $2 AND v.planned_start < $3
 		                    THEN EXTRACT(EPOCH FROM (v.planned_end-v.planned_start))/3600.0 END),0) AS planned,
 		       COALESCE(SUM(CASE WHEN v.status='completed' AND v.actual_end IS NOT NULL
-		                         AND v.planned_start >= $2 AND v.planned_start < $3
 		                    THEN EXTRACT(EPOCH FROM (v.actual_end-v.actual_start))/3600.0 END),0) AS actual
 		FROM employees e
 		LEFT JOIN visits v ON v.employee_id=e.id AND v.tenant_id=e.tenant_id
+		     AND v.planned_start >= $2 AND v.planned_start < $3
 		WHERE `+where+`
 		GROUP BY e.id, e.first_name, e.last_name, e.team, e.employment_type, e.weekly_hours
 		ORDER BY e.last_name`, args...)

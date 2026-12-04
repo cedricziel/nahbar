@@ -20,15 +20,15 @@ const clientSelect = `
 	       COALESCE((SELECT ROUND(SUM(v.price_cents * EXTRACT(EPOCH FROM (v.actual_end - v.actual_start)) / 3600.0))::int
 	                 FROM visits v WHERE v.client_id=c.id AND v.tenant_id=c.tenant_id
 	                 AND v.status='completed' AND v.actual_end IS NOT NULL
-	                 AND date_trunc('month', v.planned_start)=date_trunc('month', CURRENT_DATE)),0),
+	                 AND v.planned_start >= date_trunc('month', CURRENT_DATE) AND v.planned_start < date_trunc('month', CURRENT_DATE) + interval '1 month'),0),
 	       COALESCE((SELECT ROUND(SUM(EXTRACT(EPOCH FROM (v.planned_end - v.planned_start)) / 3600.0))
 	                 FROM visits v WHERE v.client_id=c.id AND v.tenant_id=c.tenant_id
 	                 AND v.status IN ('planned','in_progress','completed')
-	                 AND date_trunc('month', v.planned_start)=date_trunc('month', CURRENT_DATE)),0),
+	                 AND v.planned_start >= date_trunc('month', CURRENT_DATE) AND v.planned_start < date_trunc('month', CURRENT_DATE) + interval '1 month'),0),
 	       COALESCE((SELECT ROUND(SUM(EXTRACT(EPOCH FROM (v.actual_end - v.actual_start)) / 3600.0))
 	                 FROM visits v WHERE v.client_id=c.id AND v.tenant_id=c.tenant_id
 	                 AND v.status='completed' AND v.actual_end IS NOT NULL
-	                 AND date_trunc('month', v.planned_start)=date_trunc('month', CURRENT_DATE)),0)
+	                 AND v.planned_start >= date_trunc('month', CURRENT_DATE) AND v.planned_start < date_trunc('month', CURRENT_DATE) + interval '1 month'),0)
 	FROM clients c LEFT JOIN payers p ON p.id=c.payer_id`
 
 type clientRequest struct {
@@ -376,11 +376,11 @@ const employeeSelect = `
 	       COALESCE((SELECT ROUND(SUM(EXTRACT(EPOCH FROM (v.planned_end-v.planned_start))/3600.0))
 	                 FROM visits v WHERE v.employee_id=e.id AND v.tenant_id=e.tenant_id
 	                 AND v.status IN ('planned','in_progress','completed')
-	                 AND date_trunc('month', v.planned_start)=date_trunc('month', CURRENT_DATE)),0),
+	                 AND v.planned_start >= date_trunc('month', CURRENT_DATE) AND v.planned_start < date_trunc('month', CURRENT_DATE) + interval '1 month'),0),
 	       COALESCE((SELECT ROUND(SUM(EXTRACT(EPOCH FROM (v.actual_end-v.actual_start))/3600.0))
 	                 FROM visits v WHERE v.employee_id=e.id AND v.tenant_id=e.tenant_id
 	                 AND v.status='completed' AND v.actual_end IS NOT NULL
-	                 AND date_trunc('month', v.planned_start)=date_trunc('month', CURRENT_DATE)),0)
+	                 AND v.planned_start >= date_trunc('month', CURRENT_DATE) AND v.planned_start < date_trunc('month', CURRENT_DATE) + interval '1 month'),0)
 	FROM employees e`
 
 type employeeRequest struct {
