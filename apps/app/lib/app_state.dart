@@ -1269,7 +1269,7 @@ class AppState extends ChangeNotifier {
       // The server regenerated the future visits of the series.
       try {
         await loadNewVisits();
-      } on ApiError {
+      } on Exception {
         // The next visit load picks them up.
       }
     } else {
@@ -1299,7 +1299,7 @@ class AppState extends ChangeNotifier {
     if (week == null || !identical(currentUser, session)) return;
     try {
       await loadSchedule(week);
-    } on ApiError {
+    } on Exception {
       // The next schedule load replaces the stale list.
     }
   }

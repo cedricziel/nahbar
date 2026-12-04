@@ -66,7 +66,8 @@ void main() {
       await tester.ensureVisible(find.byKey(ValueKey('slot-${slot.id}')));
       await tester.tap(find.byKey(ValueKey('slot-${slot.id}')));
       await tester.pumpAndSettle();
-      expect(find.text('Vertretung zuweisen'), findsWidgets);
+      await tester.tap(find.text('Vertretung zuweisen'));
+      await tester.pumpAndSettle();
 
       await tester.tap(find.byType(DropdownButtonFormField<Employee>));
       await tester.pumpAndSettle();
