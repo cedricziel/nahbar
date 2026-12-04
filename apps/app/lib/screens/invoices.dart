@@ -949,20 +949,46 @@ class _MobileInvoiceList extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Text(inv.number, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
-                    const Spacer(),
+                    Expanded(
+                      child: Text(
+                        inv.number,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
                     InvoiceStatusChip(inv.status),
                   ],
                 ),
                 const SizedBox(height: 6),
-                Text(inv.clientName, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                Text(
+                  inv.clientName,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
                 Text(inv.payerName, style: AppText.small),
                 const SizedBox(height: 8),
-                Row(
+                // Wraps the amount below the period on very narrow screens.
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  spacing: 8,
                   children: [
-                    Text('${dateShort(inv.periodStart)} – ${dateShort(inv.periodEnd)}', style: AppText.small),
-                    const Spacer(),
-                    Text(euro(inv.totalCents), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                    Text(
+                      '${dateShort(inv.periodStart)} – ${dateShort(inv.periodEnd)}',
+                      style: AppText.small,
+                    ),
+                    Text(
+                      euro(inv.totalCents),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ],
                 ),
               ],
