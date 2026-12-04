@@ -70,7 +70,7 @@ func TestClientIP(t *testing.T) {
 		r.Header.Set("X-Real-IP", "198.51.100.7")
 		r.Header.Set("True-Client-IP", "10.0.0.1")
 		r.Header.Set("X-Forwarded-For", "10.0.0.2, 198.51.100.8")
-		return r.WithContext(context.WithValue(r.Context(), peerAddrKey, r.RemoteAddr))
+		return r
 	}
 	direct := &Server{}
 	if got := direct.clientIP(req()); got != netip.MustParseAddr("203.0.113.9") {
@@ -87,6 +87,32 @@ func TestClientIP(t *testing.T) {
 	missing := &Server{cfg: config.Config{ClientIPHeader: "X-Missing"}}
 	if got := missing.clientIP(req()); got.IsValid() {
 		t.Fatalf("missing header must yield no address, got %v", got)
+	}
+}
+
+func TestClientAddrMiddleware(t *testing.T) {
+	seen := func(s *Server, header, value string) string {
+		var got string
+		h := s.clientAddr(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { got = r.RemoteAddr }))
+		r := httptest.NewRequest("GET", "/mcp", nil)
+		r.RemoteAddr = "172.18.0.5:4711"
+		r.Header.Set("True-Client-IP", "10.9.9.9")
+		r.Header.Set("X-Forwarded-For", "10.8.8.8")
+		if header != "" {
+			r.Header.Set(header, value)
+		}
+		h.ServeHTTP(httptest.NewRecorder(), r)
+		return got
+	}
+	if got := seen(&Server{}, "", ""); got != "172.18.0.5:4711" {
+		t.Fatalf("without CLIENT_IP_HEADER the peer must stay, got %q", got)
+	}
+	proxied := &Server{cfg: config.Config{ClientIPHeader: "X-Real-IP"}}
+	if got := seen(proxied, "X-Real-IP", "198.51.100.7"); got != "198.51.100.7" {
+		t.Fatalf("logged address must match the allow-list address, got %q", got)
+	}
+	if got := seen(proxied, "X-Real-IP", "garbage"); got != "172.18.0.5:4711" {
+		t.Fatalf("invalid header must leave the peer, got %q", got)
 	}
 }
 

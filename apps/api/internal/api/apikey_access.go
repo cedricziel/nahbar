@@ -1,7 +1,6 @@
 package api
 
 import (
-	"context"
 	"fmt"
 	"log/slog"
 	"math"
@@ -12,11 +11,18 @@ import (
 	"strings"
 )
 
-// capturePeerAddr keeps the TCP peer address before chi's RealIP middleware
-// overwrites it from client-controllable headers such as True-Client-IP.
-func (s *Server) capturePeerAddr(next http.Handler) http.Handler {
+// clientAddr makes r.RemoteAddr (used by the request logger) the address the
+// allow-list sees: the CLIENT_IP_HEADER value when configured and valid.
+// chi's RealIP is not used because it trusts True-Client-IP and
+// X-Forwarded-For from any client.
+func (s *Server) clientAddr(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), peerAddrKey, r.RemoteAddr)))
+		if s.cfg.ClientIPHeader != "" {
+			if addr := s.clientIP(r); addr.IsValid() {
+				r.RemoteAddr = addr.String()
+			}
+		}
+		next.ServeHTTP(w, r)
 	})
 }
 
@@ -24,7 +30,7 @@ func (s *Server) capturePeerAddr(next http.Handler) http.Handler {
 // named by CLIENT_IP_HEADER (last entry, as appended by the nearest trusted
 // proxy) or, without one, the TCP peer. The zero Addr means "unknown".
 func (s *Server) clientIP(r *http.Request) netip.Addr {
-	raw, _ := r.Context().Value(peerAddrKey).(string)
+	raw := r.RemoteAddr
 	if h := s.cfg.ClientIPHeader; h != "" {
 		raw = r.Header.Get(h)
 		if i := strings.LastIndex(raw, ","); i >= 0 {

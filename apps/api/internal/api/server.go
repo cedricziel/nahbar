@@ -31,9 +31,8 @@ type Querier interface {
 type ctxKey string
 
 const (
-	claimsKey   ctxKey = "claims"
-	txKey       ctxKey = "tx"
-	peerAddrKey ctxKey = "peerAddr"
+	claimsKey ctxKey = "claims"
+	txKey     ctxKey = "tx"
 )
 
 type Server struct {
@@ -49,8 +48,7 @@ func New(cfg config.Config, pool *pgxpool.Pool) *Server {
 func (s *Server) Handler() http.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID)
-	r.Use(s.capturePeerAddr)
-	r.Use(middleware.RealIP)
+	r.Use(s.clientAddr)
 	r.Use(middleware.Logger)
 	r.Use(middleware.Recoverer)
 	r.Use(middleware.Timeout(30 * time.Second))
