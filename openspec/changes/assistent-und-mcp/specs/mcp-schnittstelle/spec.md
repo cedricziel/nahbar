@@ -87,7 +87,7 @@ Das System SHALL jeden MCP-Aufruf mit Schlüssel-ID, Benutzer, Rolle, Tool und E
 
 ### Requirement: Ratenbegrenzung und Adressbindung
 
-Das System SHALL Anfragen mit API-Schlüsseln pro Schlüssel begrenzen (Token-Bucket, konfigurierbar über `API_KEY_RATE_LIMIT_PER_MINUTE`, Standard 60) und bei Überschreitung mit `429 Too Many Requests` und `Retry-After` beantworten. Ein API-Schlüssel MAY eine Liste erlaubter IP-Adressen oder CIDR-Bereiche tragen; Anfragen von anderen Adressen MUST mit `403 Forbidden` abgelehnt werden. Eine leere Liste erlaubt jede Adresse. Die Adressprüfung MUST vor der Ratenbegrenzung erfolgen.
+Das System SHALL Anfragen mit API-Schlüsseln pro Schlüssel begrenzen (Token-Bucket, konfigurierbar über `API_KEY_RATE_LIMIT_PER_MINUTE`, Standard 60) und bei Überschreitung mit `429 Too Many Requests` und `Retry-After` beantworten. Ein API-Schlüssel MAY eine Liste erlaubter IP-Adressen oder CIDR-Bereiche tragen; Anfragen von anderen Adressen MUST mit `403 Forbidden` abgelehnt werden. Eine leere Liste erlaubt jede Adresse. Die Adressprüfung MUST vor der Ratenbegrenzung erfolgen. Als Client-Adresse MUST die TCP-Adresse des Aufrufers gelten; nur der konfigurierte Reverse-Proxy (`TRUSTED_PROXY_CIDR`) darf sie über `X-Forwarded-For` setzen. Ist `CLIENT_IP_HEADER` gesetzt, aber fehlt der Header oder ist er ungültig, MUST die Anfrage mit einem adressgebundenen Schlüssel mit `403` abgelehnt werden.
 
 #### Scenario: Limit überschritten
 
@@ -98,6 +98,11 @@ Das System SHALL Anfragen mit API-Schlüsseln pro Schlüssel begrenzen (Token-Bu
 
 - **WHEN** ein Schlüssel mit Adressbindung von einer nicht erlaubten Adresse genutzt wird
 - **THEN** antwortet der Server mit `403`, auch wenn die Anfrage Weiterleitungs-Header mit einer erlaubten Adresse enthält
+
+#### Scenario: Weiterleitungs-Header aus dem LAN
+
+- **WHEN** ein Host, der nicht der konfigurierte Proxy ist, `X-Forwarded-For` mit einer erlaubten Adresse sendet
+- **THEN** ignoriert der Webserver den Header und die API prüft die tatsächliche Adresse des Hosts
 
 ### Requirement: Workflow-Auslösung
 
