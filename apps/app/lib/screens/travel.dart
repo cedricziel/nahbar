@@ -261,7 +261,9 @@ class _TravelPageState extends State<TravelPage> {
                 DropdownButtonFormField<Employee>(
                   initialValue: employee,
                   isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Mitarbeiter:in'),
+                  decoration: const InputDecoration(
+                    labelText: 'Mitarbeiter:in',
+                  ),
                   items: [
                     for (final e in staff)
                       DropdownMenuItem(value: e, child: Text(e.name)),
