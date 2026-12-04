@@ -2,7 +2,14 @@ package api
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
 	"testing"
+
+	"github.com/go-chi/chi/v5"
+
+	"matthias/api/internal/auth"
+	"matthias/api/internal/config"
 )
 
 // changeContext is who and what a history row names, read for the newest
@@ -91,5 +98,39 @@ func TestBusinessEventsNameChannelAndRequest(t *testing.T) {
 		WHERE tenant_id=$1 AND action='update' AND entity='client'`, fx.ID)
 	if got != "app|true" {
 		t.Fatalf("audit_log row carries %q, want the request's channel and id", got)
+	}
+}
+
+// A request whose business event cannot be written must fail as a whole instead
+// of answering 200 and silently losing both.
+func TestFailedAuditWriteAbortsTheRequest(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	officeUser := e.scalar(t, `SELECT id::text FROM users WHERE tenant_id=$1 AND role='office'`, fx.ID)
+	s := New(config.Config{JWTSecret: testSecret, TokenTTLHours: 1}, e.app)
+
+	r := chi.NewRouter()
+	r.Use(func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+			claims := &auth.Claims{UserID: officeUser, TenantID: fx.ID, Role: "office"}
+			next.ServeHTTP(w, req.WithContext(context.WithValue(req.Context(), claimsKey, claims)))
+		})
+	})
+	r.Use(s.tenantTx)
+	r.Post("/changed", func(w http.ResponseWriter, req *http.Request) {
+		if _, err := s.q(req).Exec(req.Context(), `UPDATE clients SET phone='0211 1' WHERE id=$1`, fx.ClientID); err != nil {
+			t.Error(err)
+		}
+		s.audit(req, "update", "client", "not-a-uuid", nil, nil)
+		writeJSON(w, http.StatusOK, map[string]string{"ok": "true"})
+	})
+
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, httptest.NewRequest("POST", "/changed", nil))
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("status %d, want 500: %s", rec.Code, rec.Body)
+	}
+	if got := e.scalar(t, `SELECT phone FROM clients WHERE id=$1`, fx.ClientID); got != "" {
+		t.Fatalf("the change survived its failed audit entry: phone %q", got)
 	}
 }

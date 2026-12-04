@@ -11,7 +11,7 @@
 
 - [ ] 2.1 `tenantTx` und Hintergrundjobs setzen `app.user_id`, `app.api_key_id`, `app.channel`, `app.request_id`; Integrationstest prüft Kanal `app`, `api`, `mcp`, `assistant` und `system`
 - [ ] 2.2 `tenantTx` rollt bei Status ab 400 zurück; Handler, die trotz Fehler schreiben müssen, nutzen eine eigene Transaktion; Integrationstest für eine fehlgeschlagene Einsatzänderung besteht
-- [ ] 2.3 `Server.audit` schreibt den Kontext mit und bricht die Anfrage bei einem Schreibfehler ab; bestehende Tests bestehen
+- [x] 2.3 `Server.audit` schreibt den Kontext mit und bricht die Anfrage bei einem Schreibfehler ab; bestehende Tests bestehen
 
 ## 3. Lesen (API und MCP)
 

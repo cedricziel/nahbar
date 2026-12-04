@@ -355,8 +355,10 @@ func (s *Server) tenantTx(next http.Handler) http.Handler {
 			fail(w, http.StatusUnauthorized, "invalid or expired token")
 			return
 		}
+		ww := middleware.NewWrapResponseWriter(w, r.ProtoMajor)
+		defer abortOnAuditFailure(ww)
 		ctx := context.WithValue(r.Context(), txKey, tx)
-		next.ServeHTTP(w, r.WithContext(ctx))
+		next.ServeHTTP(ww, r.WithContext(ctx))
 		if err := tx.Commit(context.Background()); err != nil {
 			slog.Error("commit failed", "error", err)
 		}
@@ -375,6 +377,27 @@ func requestChannel(r *http.Request, claims *auth.Claims) string {
 		return "assistant"
 	}
 	return "app"
+}
+
+// auditFailure is what Server.audit panics with when it cannot write its
+// entry. The failed statement has already aborted the request transaction, so
+// the request cannot succeed; tenantTx turns the panic into a 500 and the
+// deferred rollback drops everything the request did.
+type auditFailure struct{ err error }
+
+func abortOnAuditFailure(w middleware.WrapResponseWriter) {
+	rec := recover()
+	if rec == nil {
+		return
+	}
+	failure, ok := rec.(auditFailure)
+	if !ok {
+		panic(rec)
+	}
+	slog.Error("audit entry not written, request rolled back", "error", failure.err)
+	if w.Status() == 0 {
+		fail(w, http.StatusInternalServerError, "could not record the change")
+	}
 }
 
 func (s *Server) requireRoles(roles ...string) func(http.Handler) http.Handler {

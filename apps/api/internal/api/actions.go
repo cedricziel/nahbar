@@ -25,16 +25,20 @@ func (tc *ToolContext) env() actionEnv {
 	return actionEnv{Ctx: tc.Ctx, Q: tc.Q, Claims: tc.Claims}
 }
 
+// audit records a business event with the actor, channel and request the
+// transaction carries. A failed write panics with auditFailure; see tenantTx.
 func (e actionEnv) audit(action, entity, entityID string, before, after any) {
 	if e.Claims == nil {
 		return
 	}
 	b, _ := json.Marshal(before)
 	a, _ := json.Marshal(after)
-	_, _ = e.Q.Exec(e.Ctx, `
+	if _, err := e.Q.Exec(e.Ctx, `
 		INSERT INTO audit_log (tenant_id, user_id, api_key_id, role, action, entity, entity_id, before, after)
 		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
-		e.Claims.TenantID, e.Claims.UserID, nilIfEmpty(e.Claims.APIKeyID), nilIfEmpty(e.Claims.Role), action, entity, nilIfEmpty(entityID), nullJSON(b), nullJSON(a))
+		e.Claims.TenantID, e.Claims.UserID, nilIfEmpty(e.Claims.APIKeyID), nilIfEmpty(e.Claims.Role), action, entity, nilIfEmpty(entityID), nullJSON(b), nullJSON(a)); err != nil {
+		panic(auditFailure{err})
+	}
 }
 
 // actionError is a refusal of a business action. Message is the English text
