@@ -69,9 +69,9 @@ func localName(host string) bool {
 }
 
 // ValidateURL accepts https URLs without credentials whose host is neither a
-// local name nor a literal forbidden address. Other host names are checked when
-// connecting, see guardedControl. allowPrivate (tests and local development) also accepts
-// http and any address.
+// local name nor a literal forbidden address. Other host names are checked
+// when connecting, see guardedControl. allowPrivate (tests and local
+// development) also accepts http and any address.
 func ValidateURL(raw string, allowPrivate bool) error {
 	u, err := url.Parse(raw)
 	if err != nil || u.Host == "" || u.Hostname() == "" {

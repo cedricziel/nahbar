@@ -88,10 +88,11 @@ func (s *Server) routeWebhook(w http.ResponseWriter, r *http.Request) (WebhookSu
 // refusePausedWebhook answers 409 for a paused subscription, whose deliveries
 // would not be sent anyway.
 func refusePausedWebhook(w http.ResponseWriter, hook WebhookSubscription) bool {
-	if !hook.Active {
-		fail(w, http.StatusConflict, "webhook is paused")
+	if hook.Active {
+		return false
 	}
-	return !hook.Active
+	fail(w, http.StatusConflict, "webhook is paused")
+	return true
 }
 
 func (s *Server) webhookEventTypes(w http.ResponseWriter, _ *http.Request) {
