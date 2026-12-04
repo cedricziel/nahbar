@@ -30,7 +30,9 @@ it prints the last 50 lines of the API log.
 4. Builds `./cmd/server` and starts it on a free port. The API connects as `matthias_app`.
 5. Checks `/readyz`, then logs in as `demo@matthias.de`, then runs
    `go test -tags security ./internal/securitytest/` and
-   `go test -tags e2e ./internal/e2etest/` against that API.
+   `go test -tags e2e ./internal/e2etest/` against that API. The API runs with
+   `WEBHOOK_ALLOW_PRIVATE_TARGETS=true` and a 1 s poll interval, so the e2e suite can send a
+   signed webhook test event to a local receiver and check that the worker delivers it.
 6. With `--web`, builds the app with `--dart-define=API_URL=<api>/api/v1` into the temp
    directory. It serves the build with `python3 -m http.server` on a free port and checks
    that the API's CORS preflight allows that origin.
