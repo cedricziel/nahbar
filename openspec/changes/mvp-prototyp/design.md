@@ -114,15 +114,16 @@ Jede fachliche Tabelle erhält `tenant_id UUID NOT NULL`. Die API setzt pro Tran
 ### 9. Deployment auf Hive
 
 - **Compose-Stack:** `caddy`, `postgres`, `minio`, `gotenberg`, `api`, `web`.
-- **Build lokal, deploye Artefakte:** `deploy.sh` baut das Go-Binary für `linux/amd64` und `flutter build web`, synchronisiert per `rsync` nach Hive und startet `docker compose up -d`. So muss auf TrueNAS weder Go noch Flutter installiert sein.
+- **CI baut die Images, Hive zieht sie:** Der CI-Lauf baut `ghcr.io/cedricziel/matthias-api` (alle vier Go-Befehle in einem Multi-Stage-Build) und `ghcr.io/cedricziel/matthias-web` (nginx mit Flutter-Web und `nginx.conf`) für `linux/amd64`. Bei einem Push auf `main` veröffentlicht er sie mit den Tags `<Commit-SHA>`, `main` und `latest`, nachdem Backend- und Flutter-Job bestanden haben. Auf Hive sind weder Go noch Flutter, SSH-Schlüssel in GitHub oder rsync nötig; die Compose-Datei referenziert die Images über `IMAGE_TAG`.
+- **Deploy:** Die TrueNAS-App `matthias` lädt das Compose-Projekt aus `/mnt/hive/apps/matthias`. Ein Deploy kopiert die `docker-compose.yml` nur, wenn sie sich geändert hat, zieht die Images und deployt die App neu. `deploy/hive/deploy.sh` macht dasselbe aus einer Shell auf Hive (`docker compose pull`, `up -d`, Healthcheck). GitHub-Runner erreichen Hive im LAN nicht, deshalb gibt es keinen Deploy-Workflow.
 - **Caddy** terminiert TLS und liefert die Flutter-Web-App unter `/`, proxied `/api/*` an die API und `/files/*` an MinIO.
 - **Migration und Seed** laufen als einmalige Compose-Jobs (`migrate`, `seed`) vor dem Start der API.
 - **Healthcheck:** `/healthz` (Prozess) und `/readyz` (DB, MinIO, Gotenberg); Deploy gilt erst nach HTTP 200 als erfolgreich.
-- **Rollback:** Releases liegen versioniert unter `/mnt/.../releases/<timestamp>`; ein Symlink `current` zeigt auf die aktive Version. Bei Fehlschlag wird der Symlink zurückgesetzt und der vorherige Stack gestartet.
+- **Rollback:** Die Commit-SHA-Tags sind unveränderlich. Ein Rollback setzt `IMAGE_TAG` auf den SHA der vorherigen Version und deployt neu. Ein fehlgeschlagener Pull lässt die laufende Version aktiv.
 - **URLs:** `https://<app-domain>` für die App, `https://<app-domain>/api/v1` für die API. Die endgültige Domain wird vor dem ersten Deploy festgelegt.
 - **Deploy-Rhythmus:** nach jedem Meilenstein (siehe `tasks.md`), mindestens nach jedem größeren Feature-Block. Die URL wird jeweils mitgeteilt.
 
-**Alternative verworfen:** Images in eine Registry pushen und auf Hive nur pullen – zusätzliche Registry, Credentials und Rotation für einen Single-Host-Prototyp.
+**Alternative verworfen:** Lokal bauen und per `rsync` über SSH nach Hive synchronisieren – das Deployment hing an einem Entwicklerrechner, ein CI-Workflow kam wegen des LAN-Hosts nicht an Hive heran, und der Stand auf Hive war nicht an einen Commit gebunden. Die Registry (ghcr.io) kostet einen Pull-Zugang (`read:packages`) in TrueNAS.
 
 ### 10. Demo-Daten und Prototyp-Modus
 
@@ -156,7 +157,7 @@ Jede fachliche Tabelle erhält `tenant_id UUID NOT NULL`. Die API setzt pro Tran
 3. **Phase 2 – Planung:** Dienstplan, Auslastung, Urlaub, Dashboard; Deploy und URL.
 4. **Phase 3 – Abrechnung:** Rechnungen, PDF, Fahrtkosten, Lohnexport; Deploy und URL.
 5. **Phase 4 – Feld-App:** PWA, Offline-Sync, Check-in/Out, Unterschrift, Anhänge; Deploy und URL.
-6. **Rollback:** `current`-Symlink auf vorheriges Release zurücksetzen, `docker compose up -d`, Migrationen sind abwärtskompatibel zu halten.
+6. **Rollback:** `IMAGE_TAG` auf den vorherigen Commit-SHA setzen, Images ziehen und neu deployen; Migrationen sind abwärtskompatibel zu halten.
 
 ## Open Questions
 
