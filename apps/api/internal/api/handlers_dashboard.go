@@ -192,7 +192,7 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request) {
 			c.TenantID, month, monthEnd, filterTeam, filterLocation).Scan(&resp.RevenueCents)
 	}
 	if employeeID == "" {
-		resp.Teams, resp.Locations, _ = s.employeeFilterOptions(r)
+		resp.Teams, resp.Locations, _ = s.employeeFilterOptions(r, month)
 	}
 
 	writeJSON(w, http.StatusOK, resp)

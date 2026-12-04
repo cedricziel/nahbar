@@ -115,3 +115,46 @@ func TestUtilizationAndDashboardEndWithTheExitMonth(t *testing.T) {
 		t.Errorf("March activeEmployees = %v, want 1", got)
 	}
 }
+
+func TestEmployeeListProratesTargetLikeUtilization(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	pdl := fx.Tokens["pdl"]
+	month := time.Now().Format("2006-01")
+	// Leaves on the 15th after a two-day approved vacation in this month.
+	e.exec(t, `UPDATE employees SET start_date='2020-01-01', exit_date=$2::date WHERE id=$1`, fx.EmployeeID, month+"-15")
+	e.exec(t, `INSERT INTO absences (tenant_id, employee_id, type, start_date, end_date, days, status)
+		VALUES ($1,$2,'vacation',$3::date,$3::date + 1,2,'approved')`, fx.ID, fx.EmployeeID, month+"-08")
+	e.addCompletedVisit(t, fx, fx.EmployeeID, month+"-02 08:00+01", 6*60)
+
+	util := utilizationItems(t, e.expect(t, 200, "GET", "/api/v1/utilization?month="+month, pdl, nil))["Erika Muster"]
+	var listed map[string]any
+	for _, raw := range e.expect(t, 200, "GET", "/api/v1/employees", pdl, nil)["items"].([]any) {
+		if item := raw.(map[string]any); item["id"] == fx.EmployeeID {
+			listed = item
+		}
+	}
+	assertNumber(t, "employee targetHours", listed["targetHours"], util["targetHours"].(float64))
+	assertNumber(t, "employee utilization", listed["utilization"], util["utilization"].(float64))
+	if listed["targetHours"] == listed["weeklyHours"].(float64)*defaultTargetFactor {
+		t.Error("employee target still uses the full month")
+	}
+}
+
+func TestFilterOptionsLeaveOutTeamsOfLeavers(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newUtilizationTenant(t)
+	pdl := fx.Tokens["pdl"]
+	e.exec(t, `UPDATE employees SET exit_date='2027-02-20', location='Bonn' WHERE id=$1`, fx.teamBEmployee)
+
+	for _, path := range []string{"/api/v1/utilization", "/api/v1/dashboard"} {
+		feb := e.expect(t, 200, "GET", path+"?month=2027-02", pdl, nil)
+		if !anyContains(stringsOf(t, feb, "teams"), "Team B") || !anyContains(stringsOf(t, feb, "locations"), "Bonn") {
+			t.Errorf("%s February options lack the leaver's team or location: %v %v", path, feb["teams"], feb["locations"])
+		}
+		mar := e.expect(t, 200, "GET", path+"?month=2027-03", pdl, nil)
+		if anyContains(stringsOf(t, mar, "teams"), "Team B") || anyContains(stringsOf(t, mar, "locations"), "Bonn") {
+			t.Errorf("%s March options still list the leaver's team or location: %v %v", path, mar["teams"], mar["locations"])
+		}
+	}
+}
