@@ -188,6 +188,11 @@ Das System SHALL genehmigte Fahrtkostenabrechnungen als CSV und PDF exportieren.
 - **WHEN** der Mitarbeiter oder das Büro eine genehmigte Abrechnung als PDF exportiert
 - **THEN** enthält das PDF Mitarbeiter, Kostenstelle, Zeitraum, Kilometersatz, Freigabedatum, alle Fahrten und die Summen, und der Export wird im Audit-Trail vermerkt
 
+#### Scenario: Download in der App
+
+- **WHEN** das Büro in der App den Lohnexport eines Monats oder ein Benutzer das PDF oder die CSV einer genehmigten Abrechnung wählt
+- **THEN** lädt die App die Datei mit dem Anmeldetoken der Sitzung von der API und speichert sie (Web: Browser-Download, Mobil: Teilen-Dialog); lehnt die API ab, zeigt die App die Fehlermeldung statt einer leeren Datei
+
 #### Scenario: Export nicht genehmigter Abrechnungen
 
 - **WHEN** eine Abrechnung exportiert wird, die nicht genehmigt ist
