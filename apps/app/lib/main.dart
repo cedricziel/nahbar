@@ -1,9 +1,13 @@
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
 import 'app_state.dart';
+import 'app_update.dart';
+import 'app_update_stub.dart'
+    if (dart.library.js_interop) 'app_update_web.dart';
 import 'router.dart';
 import 'session_lock.dart';
 import 'theme.dart';
@@ -26,6 +30,10 @@ Stream<bool> _networkReachable() async* {
   yield* connectivity.onConnectivityChanged.map(reachable);
 }
 
+final _updates = AppUpdateWatcher(
+  kReleaseMode ? probeServedBuild : () async => null,
+);
+
 class NahbarApp extends StatelessWidget {
   const NahbarApp({super.key});
 
@@ -43,9 +51,13 @@ class NahbarApp extends StatelessWidget {
         GlobalCupertinoLocalizations.delegate,
       ],
       routerConfig: appRouter,
-      builder: (context, child) => SessionLockScope(
-        onExpired: () => appRouter.go('/login'),
-        child: child ?? const SizedBox.shrink(),
+      builder: (context, child) => AppUpdateScope(
+        watcher: _updates,
+        onReload: reloadApp,
+        child: SessionLockScope(
+          onExpired: () => appRouter.go('/login'),
+          child: child ?? const SizedBox.shrink(),
+        ),
       ),
     );
   }
