@@ -938,13 +938,15 @@ class ApiClient {
           ))['key']
           as String;
 
-  Future<void> deleteApiKey(String id) async {
+  Future<void> _delete(String path) async {
     try {
-      await _dio.delete<void>('/api-keys/$id');
+      await _dio.delete<void>(path);
     } on DioException catch (error) {
       throw error.error is ApiError ? error.error! : ApiError.fromDio(error);
     }
   }
+
+  Future<void> deleteApiKey(String id) => _delete('/api-keys/$id');
 
   Future<List<UserAccount>> users() => _list('/users', UserAccount.fromJson);
 
@@ -1016,13 +1018,7 @@ class ApiClient {
     ),
   );
 
-  Future<void> deleteWebhook(String id) async {
-    try {
-      await _dio.delete<void>('/webhooks/$id');
-    } on DioException catch (error) {
-      throw error.error is ApiError ? error.error! : ApiError.fromDio(error);
-    }
-  }
+  Future<void> deleteWebhook(String id) => _delete('/webhooks/$id');
 
   Future<WebhookWithSecret> rotateWebhookSecret(String id) async =>
       WebhookWithSecret.fromJson(

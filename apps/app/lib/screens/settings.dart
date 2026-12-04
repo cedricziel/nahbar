@@ -19,9 +19,14 @@ class SettingsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final manageUsers = appState.connected && appState.canManageOffice;
-    final manageWebhooks = appState.canManageWebhooks;
+    final adminTabs = [
+      if (manageUsers)
+        ('Benutzer & Zugänge', const SingleChildScrollView(child: UsersCard())),
+      if (appState.canManageWebhooks)
+        ('Webhooks', const SingleChildScrollView(child: WebhooksCard())),
+    ];
     return DefaultTabController(
-      length: 8 + (manageUsers ? 1 : 0) + (manageWebhooks ? 1 : 0),
+      length: 8 + adminTabs.length,
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
@@ -55,8 +60,7 @@ class SettingsPage extends StatelessWidget {
                 indicatorColor: NahbarColors.teal,
                 dividerColor: NahbarColors.border,
                 tabs: [
-                  if (manageUsers) const Tab(text: 'Benutzer & Zugänge'),
-                  if (manageWebhooks) const Tab(text: 'Webhooks'),
+                  for (final (label, _) in adminTabs) Tab(text: label),
                   const Tab(text: 'Leistungen & Preise'),
                   const Tab(text: 'Kostenträger'),
                   const Tab(text: 'Mandant'),
@@ -73,10 +77,7 @@ class SettingsPage extends StatelessWidget {
               height: 560,
               child: TabBarView(
                 children: [
-                  if (manageUsers)
-                    const SingleChildScrollView(child: UsersCard()),
-                  if (manageWebhooks)
-                    const SingleChildScrollView(child: WebhooksCard()),
+                  for (final (_, view) in adminTabs) view,
                   _ServicesTab(),
                   _PayersTab(),
                   _TenantTab(),

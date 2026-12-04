@@ -45,7 +45,6 @@ void main() {
               'eventType': 'invoice.paid',
               'status': 'failed',
               'attempts': 8,
-              'nextAttemptAt': null,
               'lastAttemptAt': '2026-12-02T10:00:00Z',
               'lastStatusCode': 503,
               'lastResponse': '',

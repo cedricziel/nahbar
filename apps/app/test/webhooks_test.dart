@@ -38,7 +38,6 @@ Map<String, dynamic> _delivery(
   'eventType': type,
   'status': status,
   'attempts': attempts,
-  'nextAttemptAt': null,
   'lastAttemptAt': '2026-12-02T10:00:00',
   'lastStatusCode': code,
   'lastResponse': '',
@@ -184,6 +183,13 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> pumpCard(WidgetTester tester, AppState state) => pumpHome(
+    tester,
+    Scaffold(
+      body: SingleChildScrollView(child: WebhooksCard(state: state)),
+    ),
+  );
+
   group('access', () {
     testWidgets('office sees the Webhooks tab in the settings', (tester) async {
       resize(tester, 1600);
@@ -223,12 +229,7 @@ void main() {
   group('list', () {
     testWidgets('the switch pauses and resumes a subscription', (tester) async {
       final state = await connected(tester);
-      await pumpHome(
-        tester,
-        Scaffold(
-          body: SingleChildScrollView(child: WebhooksCard(state: state)),
-        ),
-      );
+      await pumpCard(tester, state);
 
       await tester.tap(find.byType(Switch).first);
       await tester.pumpAndSettle();
@@ -244,12 +245,7 @@ void main() {
     testWidgets('an empty list says so', (tester) async {
       hooks.clear();
       final state = await connected(tester);
-      await pumpHome(
-        tester,
-        Scaffold(
-          body: SingleChildScrollView(child: WebhooksCard(state: state)),
-        ),
-      );
+      await pumpCard(tester, state);
 
       expect(find.text('Noch keine Webhooks angelegt.'), findsOneWidget);
     });
@@ -258,12 +254,7 @@ void main() {
   group('create', () {
     Future<AppState> openForm(WidgetTester tester) async {
       final state = await connected(tester);
-      await pumpHome(
-        tester,
-        Scaffold(
-          body: SingleChildScrollView(child: WebhooksCard(state: state)),
-        ),
-      );
+      await pumpCard(tester, state);
       await tester.tap(find.text('Webhook anlegen'));
       await tester.pumpAndSettle();
       return state;
@@ -462,12 +453,7 @@ void main() {
     testWidgets('the list, the form and the secret fit', (tester) async {
       resize(tester, 320);
       final state = await connected(tester);
-      await pumpHome(
-        tester,
-        Scaffold(
-          body: SingleChildScrollView(child: WebhooksCard(state: state)),
-        ),
-      );
+      await pumpCard(tester, state);
       expect(tester.takeException(), isNull);
 
       await tester.tap(find.text('Webhook anlegen'));

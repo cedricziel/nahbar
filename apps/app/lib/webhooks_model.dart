@@ -48,7 +48,7 @@ class WebhookEventType {
 }
 
 /// German names of the entities the API's catalog uses.
-const webhookEntityLabels = {
+const _entityLabels = {
   'absence': 'Abwesenheit',
   'assignment': 'Zuordnung',
   'client': 'Kunde',
@@ -60,8 +60,7 @@ const webhookEntityLabels = {
   'visit': 'Einsatz',
 };
 
-String webhookEntityLabel(String entity) =>
-    webhookEntityLabels[entity] ?? entity;
+String webhookEntityLabel(String entity) => _entityLabels[entity] ?? entity;
 
 /// Event types per entity, entities sorted by their German name.
 List<({String entity, List<WebhookEventType> types})> groupEventTypes(
@@ -90,7 +89,6 @@ class WebhookDelivery {
       status = data['status'] as String,
       attempts = data['attempts'] as int,
       lastAttemptAt = _timeOf(data['lastAttemptAt']),
-      nextAttemptAt = _timeOf(data['nextAttemptAt']),
       lastStatusCode = data['lastStatusCode'] as int?,
       lastError = data['lastError'] as String? ?? '',
       createdAt = DateTime.parse(data['createdAt'] as String).toLocal();
@@ -102,7 +100,6 @@ class WebhookDelivery {
   final String status;
   final int attempts;
   final DateTime? lastAttemptAt;
-  final DateTime? nextAttemptAt;
   final int? lastStatusCode;
   final String lastError;
   final DateTime createdAt;

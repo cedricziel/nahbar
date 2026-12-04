@@ -189,8 +189,7 @@ class WebhookFormDialog extends StatefulWidget {
 class _WebhookFormDialogState extends State<WebhookFormDialog> {
   late final _url = TextEditingController(text: widget.existing?.url);
   late final Set<String> _selected = {...?widget.existing?.eventTypes};
-  late final Future<List<WebhookEventType>> _catalog = widget.app
-      .getWebhookEventTypes();
+  late final _groups = widget.app.getWebhookEventTypes().then(groupEventTypes);
   ApiError? _error;
   bool _saving = false;
 
@@ -211,14 +210,14 @@ class _WebhookFormDialogState extends State<WebhookFormDialog> {
       final url = _url.text.trim();
       final types = _selected.toList()..sort();
       final existing = widget.existing;
-      final created = existing == null
+      final saved = existing == null
           ? await widget.app.createWebhook(url, types)
           : await widget.app.updateWebhook(
               existing.id,
               url: url,
               eventTypes: types,
             );
-      if (mounted) Navigator.pop(context, created);
+      if (mounted) Navigator.pop(context, saved);
     } on ApiError catch (error) {
       setState(() {
         _error = error;
@@ -227,10 +226,8 @@ class _WebhookFormDialogState extends State<WebhookFormDialog> {
     }
   }
 
-  void _toggleAll(List<WebhookEventType> types, bool on) => setState(() {
-    for (final type in types) {
-      on ? _selected.add(type.type) : _selected.remove(type.type);
-    }
+  void _select(Iterable<String> types, bool on) => setState(() {
+    on ? _selected.addAll(types) : _selected.removeAll(types);
   });
 
   @override
@@ -241,8 +238,6 @@ class _WebhookFormDialogState extends State<WebhookFormDialog> {
     final typesError = _error?.fields['eventTypes'] == null
         ? null
         : 'Wähle mindestens einen Ereignistyp.';
-    final canSave =
-        !_saving && _url.text.trim().isNotEmpty && _selected.isNotEmpty;
     return AlertDialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       contentPadding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
@@ -268,7 +263,6 @@ class _WebhookFormDialogState extends State<WebhookFormDialog> {
                 controller: _url,
                 keyboardType: TextInputType.url,
                 autocorrect: false,
-                onChanged: (_) => setState(() {}),
                 decoration: InputDecoration(
                   labelText: 'Adresse des Empfängers',
                   hintText: 'https://example.org/webhook',
@@ -282,34 +276,21 @@ class _WebhookFormDialogState extends State<WebhookFormDialog> {
                   typesError,
                   style: const TextStyle(color: NahbarColors.rose),
                 ),
-              FutureBuilder<List<WebhookEventType>>(
-                future: _catalog,
-                builder: (context, snapshot) => switch (snapshot) {
-                  _ when snapshot.hasError => Text(
-                    '${snapshot.error}',
-                    style: const TextStyle(color: NahbarColors.rose),
-                  ),
-                  _ when !snapshot.hasData => const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 12),
-                    child: LinearProgressIndicator(),
-                  ),
-                  _ => Column(
-                    children: [
-                      for (final group in groupEventTypes(snapshot.data!))
-                        _EventGroup(
-                          entity: group.entity,
-                          types: group.types,
-                          selected: _selected,
-                          onChanged: (type, on) => setState(
-                            () => on
-                                ? _selected.add(type)
-                                : _selected.remove(type),
-                          ),
-                          onAll: (on) => _toggleAll(group.types, on),
-                        ),
-                    ],
-                  ),
-                },
+              _Loaded(
+                future: _groups,
+                builder: (groups) => Column(
+                  children: [
+                    for (final group in groups)
+                      _EventGroup(
+                        entity: group.entity,
+                        types: group.types,
+                        selected: _selected,
+                        onChanged: (type, on) => _select([type], on),
+                        onAll: (on) =>
+                            _select(group.types.map((t) => t.type), on),
+                      ),
+                  ],
+                ),
               ),
               if (_error != null && _error!.fields.isEmpty) ...[
                 const SizedBox(height: 12),
@@ -327,9 +308,15 @@ class _WebhookFormDialogState extends State<WebhookFormDialog> {
           onPressed: () => Navigator.pop(context),
           child: const Text('Abbrechen'),
         ),
-        FilledButton(
-          onPressed: canSave ? _save : null,
-          child: Text(_editing ? 'Speichern' : 'Anlegen'),
+        ListenableBuilder(
+          listenable: _url,
+          builder: (context, _) => FilledButton(
+            onPressed:
+                !_saving && _url.text.trim().isNotEmpty && _selected.isNotEmpty
+                ? _save
+                : null,
+            child: Text(_editing ? 'Speichern' : 'Anlegen'),
+          ),
         ),
       ],
     );
@@ -367,28 +354,59 @@ class _EventGroup extends StatelessWidget {
         style: const TextStyle(fontWeight: FontWeight.w600),
       ),
       children: [
-        CheckboxListTile(
-          dense: true,
-          contentPadding: EdgeInsets.zero,
-          controlAffinity: ListTileControlAffinity.leading,
+        _tile(
           value: count == types.length ? true : (count == 0 ? false : null),
-          tristate: true,
           onChanged: (_) => onAll(count != types.length),
-          title: Text('Alle ${webhookEntityLabel(entity)}-Ereignisse'),
+          title: 'Alle ${webhookEntityLabel(entity)}-Ereignisse',
         ),
         for (final type in types)
-          CheckboxListTile(
-            dense: true,
-            contentPadding: EdgeInsets.zero,
-            controlAffinity: ListTileControlAffinity.leading,
+          _tile(
             value: selected.contains(type.type),
             onChanged: (on) => onChanged(type.type, on ?? false),
-            title: Text(type.type),
-            subtitle: Text(type.description),
+            title: type.type,
+            subtitle: type.description,
           ),
       ],
     );
   }
+}
+
+CheckboxListTile _tile({
+  required bool? value,
+  required ValueChanged<bool?> onChanged,
+  required String title,
+  String? subtitle,
+}) => CheckboxListTile(
+  dense: true,
+  contentPadding: EdgeInsets.zero,
+  controlAffinity: ListTileControlAffinity.leading,
+  tristate: value == null,
+  value: value,
+  onChanged: onChanged,
+  title: Text(title),
+  subtitle: subtitle == null ? null : Text(subtitle),
+);
+
+/// A [FutureBuilder] that shows the loading bar and the error in the page's
+/// look and hands the loaded data to [builder].
+class _Loaded<T> extends StatelessWidget {
+  const _Loaded({required this.future, required this.builder});
+
+  final Future<T> future;
+  final Widget Function(T data) builder;
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<T>(
+    future: future,
+    builder: (context, snapshot) => switch (snapshot) {
+      _ when snapshot.hasError => Text(
+        '${snapshot.error}',
+        style: const TextStyle(color: NahbarColors.rose),
+      ),
+      _ when !snapshot.hasData => const LinearProgressIndicator(),
+      _ => builder(snapshot.data as T),
+    },
+  );
 }
 
 /// Shows a secret once, with a copy button. The API cannot show it again, so
@@ -463,8 +481,11 @@ class _WebhookDetailPageState extends State<WebhookDetailPage> {
     widget.webhookId,
   );
 
-  void _reload() => setState(() {
+  void _reloadHook() => setState(() {
     _hook = _app.getWebhook(widget.webhookId);
+  });
+
+  void _reloadDeliveries() => setState(() {
     _deliveries = _app.getWebhookDeliveries(widget.webhookId);
   });
 
@@ -484,7 +505,7 @@ class _WebhookDetailPageState extends State<WebhookDetailPage> {
       context: context,
       builder: (_) => WebhookFormDialog(app: _app, existing: hook),
     );
-    if (saved != null && mounted) _reload();
+    if (saved != null && mounted) _reloadHook();
   }
 
   Future<void> _setActive(WebhookSubscription hook, bool active) async {
@@ -492,7 +513,7 @@ class _WebhookDetailPageState extends State<WebhookDetailPage> {
       context,
       () => _app.updateWebhook(hook.id, active: active),
     );
-    if (mounted) _reload();
+    if (mounted) _reloadHook();
   }
 
   Future<void> _test(WebhookSubscription hook) async {
@@ -502,7 +523,7 @@ class _WebhookDetailPageState extends State<WebhookDetailPage> {
     );
     if (!mounted) return;
     if (queued) _say('Testereignis ist in der Warteschlange.');
-    _reload();
+    _reloadDeliveries();
   }
 
   Future<void> _rotate(WebhookSubscription hook) async {
@@ -520,7 +541,6 @@ class _WebhookDetailPageState extends State<WebhookDetailPage> {
     });
     if (rotated == null || !mounted) return;
     await showWebhookSecret(context, rotated!.secret, rotated: true);
-    if (mounted) _reload();
   }
 
   Future<void> _delete(WebhookSubscription hook) async {
@@ -546,7 +566,7 @@ class _WebhookDetailPageState extends State<WebhookDetailPage> {
     );
     if (!mounted) return;
     if (queued) _say('Zustellung wird erneut versucht.');
-    _reload();
+    _reloadDeliveries();
   }
 
   @override
@@ -576,37 +596,27 @@ class _WebhookDetailPageState extends State<WebhookDetailPage> {
             ),
           ),
           Expanded(
-            child: FutureBuilder<WebhookSubscription>(
+            child: _Loaded(
               future: _hook,
-              builder: (context, snapshot) => switch (snapshot) {
-                _ when snapshot.hasError => Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Text(
-                    '${snapshot.error}',
-                    style: const TextStyle(color: NahbarColors.rose),
+              builder: (hook) => ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  _SettingsCard(
+                    hook: hook,
+                    onEdit: () => _edit(hook),
+                    onActive: (on) => _setActive(hook, on),
+                    onTest: () => _test(hook),
+                    onRotate: () => _rotate(hook),
+                    onDelete: () => _delete(hook),
                   ),
-                ),
-                _ when !snapshot.hasData => const LinearProgressIndicator(),
-                _ => ListView(
-                  padding: const EdgeInsets.all(16),
-                  children: [
-                    _SettingsCard(
-                      hook: snapshot.data!,
-                      onEdit: () => _edit(snapshot.data!),
-                      onActive: (on) => _setActive(snapshot.data!, on),
-                      onTest: () => _test(snapshot.data!),
-                      onRotate: () => _rotate(snapshot.data!),
-                      onDelete: () => _delete(snapshot.data!),
-                    ),
-                    const SizedBox(height: 16),
-                    _DeliveryLog(
-                      deliveries: _deliveries,
-                      onRefresh: _reload,
-                      onRetry: _retry,
-                    ),
-                  ],
-                ),
-              },
+                  const SizedBox(height: 16),
+                  _DeliveryLog(
+                    deliveries: _deliveries,
+                    onRefresh: _reloadDeliveries,
+                    onRetry: _retry,
+                  ),
+                ],
+              ),
             ),
           ),
         ],
@@ -718,25 +728,16 @@ class _DeliveryLog extends StatelessWidget {
       onPressed: onRefresh,
       icon: const Icon(Icons.refresh, size: 18),
     ),
-    child: FutureBuilder<List<WebhookDelivery>>(
+    child: _Loaded(
       future: deliveries,
-      builder: (context, snapshot) => switch (snapshot) {
-        _ when snapshot.hasError => Text(
-          '${snapshot.error}',
-          style: const TextStyle(color: NahbarColors.rose),
-        ),
-        _ when !snapshot.hasData => const LinearProgressIndicator(),
-        _ when snapshot.data!.isEmpty => const Text(
-          'Noch keine Zustellungen.',
-          style: AppText.small,
-        ),
-        _ => Column(
-          children: [
-            for (final d in snapshot.data!)
-              _DeliveryRow(delivery: d, onRetry: () => onRetry(d)),
-          ],
-        ),
-      },
+      builder: (items) => items.isEmpty
+          ? const Text('Noch keine Zustellungen.', style: AppText.small)
+          : Column(
+              children: [
+                for (final d in items)
+                  _DeliveryRow(delivery: d, onRetry: () => onRetry(d)),
+              ],
+            ),
     ),
   );
 }
