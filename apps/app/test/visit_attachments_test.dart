@@ -7,10 +7,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:nahbar/api_client.dart';
 import 'package:nahbar/app_state.dart';
+import 'package:nahbar/audio_playback.dart';
 import 'package:nahbar/download.dart';
 import 'package:nahbar/models.dart';
 import 'package:nahbar/screens/visit_attachments.dart';
 import 'package:nahbar/theme.dart';
+
+import 'support/fake_audio.dart';
 
 const _createdAt = '2026-12-04T08:15:00Z';
 
@@ -156,6 +159,25 @@ void main() {
 
     expect(office.saved.single.name, 'sprachmemo.webm');
     expect(office.saved.single.mimeType, 'audio/webm');
+  });
+
+  testWidgets('a voice memo plays in the app with the session', (tester) async {
+    final audio = FakeAudio();
+    audioBackend = () => audio;
+    addTearDown(() => audioBackend = DeviceAudio.new);
+    final office = _office([_attachment('a2', 'voice', 'sprachmemo.webm')]);
+    final state = await connected(tester, office);
+    await pump(tester, state, const Size(320, 700));
+    expect(office.requested, isEmpty);
+
+    await tester.tap(find.byTooltip('Abspielen'));
+    await tester.pumpAndSettle();
+
+    expect(office.requested, ['/visits/v1/attachments/a2']);
+    expect(audio.opened?.mimeType, 'audio/webm');
+    expect(audio.calls, ['open', 'play']);
+    expect(find.byTooltip('Pause'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('tapping a photo opens a preview', (tester) async {
