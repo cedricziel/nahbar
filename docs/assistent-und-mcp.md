@@ -69,6 +69,24 @@ Der Server spricht MCP über Streamable HTTP, protocolVersion `2025-06-18`.
 - Anmeldung nur mit `Authorization: Bearer nk_…` oder mit einem Benutzer-JWT. OAuth wird nicht unterstützt.
 - Unterstützte Methoden: `initialize`, `ping`, `tools/list`, `tools/call`.
 
+#### Tool-Metadaten und Ergebnisse
+
+`tools/list` liefert je Tool `name`, `description`, `inputSchema` und `annotations`:
+
+| Feld              | Bedeutung                                                                                     |
+| ----------------- | --------------------------------------------------------------------------------------------- |
+| `title`           | Deutscher Anzeigename, z. B. `Urlaubsantrag genehmigen`.                                      |
+| `readOnlyHint`    | `true` bei lesenden Tools, `false` bei den vier schreibenden.                                 |
+| `destructiveHint` | Immer `false`. Kein Tool löscht Daten.                                                        |
+| `idempotentHint`  | `true` bei lesenden Tools und bei den Genehmigungen, `false` bei `plan_visit`, `create_client`. |
+| `openWorldHint`   | Immer `false`. Die Tools berühren nur Daten des eigenen Mandanten.                            |
+
+Clients nutzen die Hinweise, um Aufrufe darzustellen oder Bestätigungen anzufordern. Der Server erzwingt sie nicht. Verbindlich bleiben Rollen- und Team-Prüfung.
+
+`tools/call` liefert bei Erfolg das Ergebnis zweimal: als JSON-Objekt in `structuredContent` und als eingerückten JSON-Text in `content[0].text`. Ist ein Ergebnis kein Objekt, steht es in `structuredContent.result`. Bei `isError: true` fehlt `structuredContent`, der Grund steht in `content[0].text`.
+
+Nahbar veröffentlicht kein `outputSchema`. Ein Schema müsste für jedes Ergebnis gelten, auch bei leeren Feldern und künftigen Zusätzen, und das ist nicht für alle Tools abgesichert. `serverInfo.version` ist der feste Wert `0.1.0`. Die API kennt keine Build-Version, die sie dort eintragen könnte.
+
 ### Claude Code
 
 ```bash
@@ -127,7 +145,7 @@ curl -X POST https://nahbar.58lab.org/mcp \
   -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"whoami","arguments":{}}}'
 ```
 
-`whoami` liefert Name, Rolle, Mandant und Team des Schlüssel-Besitzers.
+`whoami` liefert Benutzer-ID, ID der Mitarbeiter:in (falls zugeordnet), Name, Rolle, Mandant und Team des Schlüssel-Besitzers.
 
 ### Quellen
 
@@ -232,7 +250,7 @@ Bei einem Fehler der LLM-Anfrage gilt:
 3. Die ID gilt zehn Minuten, nur für den Benutzer und Mandanten, in dessen Chat sie entstanden ist, und genau einmal. Ein zweiter Aufruf, eine fremde oder abgelaufene ID ergeben 404, eine ungültige ID 400. Auch eine fehlgeschlagene Aktion verbraucht die ID.
 4. Pro Chat-Anfrage merkt der Server höchstens 5 Aktionen vor.
 
-Die Karte zeigt die Argumente des Modells. Prüfe sie, bevor du bestätigst: Das Modell kann sie aus Tool-Ergebnissen übernommen haben, in denen auch Text von Kollegen steht, etwa ein Kundenname. `approve_absence` und `approve_travel_statement` verlangen einen Mitarbeiternamen (bzw. eine Antrags-ID) und genehmigen nie einen beliebigen Antrag.
+Die Karte zeigt die Argumente des Modells. Prüfe sie, bevor du bestätigst: Das Modell kann sie aus Tool-Ergebnissen übernommen haben, in denen auch Text von Kollegen steht, etwa ein Kundenname. `approve_absence` und `approve_travel_statement` verlangen eine ID oder den Namen der Mitarbeiter:in und genehmigen nie einen beliebigen Antrag. Passt ein Name auf mehrere Datensätze, schlägt der Aufruf fehl, siehe [Name oder ID](#name-oder-id).
 
 Der Schlüsselwort-Router (`mode` = `rules`) braucht keine Bestätigung. Dort löst nur dein eigener Satz, etwa „Genehmige den Urlaub von Sabine Vogt“, die Aktion aus.
 
@@ -267,6 +285,31 @@ Im LLM-Modus laufen die vier schreibenden Tools nur nach Bestätigung. Über MCP
 
 `teamlead` arbeitet in allen Tools wie in der REST-API nur mit Mitarbeitenden des eigenen Teams: `list_pending_absences`, `list_trips`, `list_today_visits` und die Mitarbeiter-, Antrags- und Stundenzahlen in `dashboard_summary` zeigen nur das eigene Team. `approve_absence`, `approve_travel_statement` und `plan_visit` finden Mitarbeitende anderer Teams nicht und melden einen Fehler. Das gilt auch beim Bestätigen im LLM-Modus. Kunden, Budgets und Rechnungen sind wie in der REST-API mandantenweit sichtbar. `list_today_visits` verweigert `field`-Benutzern ohne Mitarbeiterzuordnung die Antwort.
 
+### Name oder ID
+
+Die schreibenden Tools nehmen Personen und Datensätze wahlweise per Name oder per ID entgegen. Im Eingabe-Schema sind alle diese Felder optional, denn Claude und OpenAI lehnen Schemas mit `anyOf`, `oneOf` oder `allOf` auf oberster Ebene ab. Die Beschreibungen sagen „Name oder ID angeben“. Fehlt jede Angabe, antwortet das Tool mit `isError: true` und nennt die Felder, etwa `employeeId oder employeeName ist erforderlich`.
+
+| Tool                       | Angaben                                                                                  |
+| -------------------------- | ---------------------------------------------------------------------------------------- |
+| `approve_absence`          | `absenceId`, `employeeId` oder `employeeName`                                            |
+| `approve_travel_statement` | `statementId`, `employeeId` oder `employeeName`                                          |
+| `plan_visit`               | Kunde: `clientId` oder `clientName`. Mitarbeiter:in: `employeeId` oder `employeeName`. |
+| `create_client`            | Optional `payerId` oder `payerName`.                                                     |
+
+Namen werden ohne Beachtung der Groß- und Kleinschreibung als Teilstring gesucht. Passt ein Name auf mehrere Datensätze, ändert das Tool nichts. Es antwortet mit `isError: true` und listet die Kandidaten mit IDs, etwa:
+
+```text
+Mitarbeiter:in ist nicht eindeutig. Bitte mit employeeId erneut aufrufen:
+- Erika Muster (Team A), employeeId: 6f1c…
+- Erika Mustermann (Team A), employeeId: 9a02…
+```
+
+Ein Name, der genau einen Datensatz vollständig trifft, gilt als eindeutig, auch wenn ein längerer Name ihn enthält. Mehrere offene Anträge derselben Person sind ebenfalls mehrdeutig; dann nennt die Liste die `absenceId` je Antrag. Bei `create_client` bricht ein unbekannter oder mehrdeutiger Kostenträger den Aufruf ab, statt den Kunden ohne Kostenträger anzulegen.
+
+Eine ID unterliegt denselben Grenzen wie ein Name. Für `teamlead` bleiben Mitarbeitende und Anträge eines anderen Teams unauffindbar, auch mit ID, und die Kandidatenliste zeigt nur das eigene Team.
+
+Die lesenden Tools liefern die IDs für den nächsten Aufruf mit: `id` bei `list_clients`, `budget_warnings` und `list_open_invoices` (zusätzlich `clientId`), `id`, `clientId` und `employeeId` bei `list_today_visits`, `employeeId` neben `id` bei `list_pending_absences`, `userId` und `employeeId` bei `whoami`. Eingereichte Fahrtkostenabrechnungen listet kein Tool auf. Eine `statementId` erfährst du aus der Kandidatenliste von `approve_travel_statement`.
+
 Daraus folgt:
 
 - `office` und `pdl` sehen alle 12 Tools.
@@ -290,6 +333,6 @@ Jeder Tool-Aufruf, über MCP wie über den Chat, schreibt eine Zeile in `audit_l
 | HTTP 405               | `GET /mcp`. Der Server bietet keinen SSE-Stream.                                                                                      | `POST` verwenden.                                                                                      |
 | HTTP 429               | Rate-Limit überschritten.                                                                                                             | Den Header `Retry-After` abwarten oder `API_KEY_RATE_LIMIT_PER_MINUTE` erhöhen.                        |
 | JSON-RPC `-32601`      | Unbekannte Methode.                                                                                                                   | Nur `initialize`, `ping`, `tools/list`, `tools/call` verwenden.                                        |
-| `result.isError: true` | Das Tool ist gescheitert, z. B. unbekannter Name, fehlende Rolle oder kein passender Datensatz. Der Grund steht in `content[0].text`. | Tool-Name und Argumente prüfen.                                                                        |
+| `result.isError: true` | Das Tool ist gescheitert, z. B. unbekannter Name, fehlende Rolle, kein passender Datensatz oder ein mehrdeutiger Name. Der Grund steht in `content[0].text`. | Tool-Name und Argumente prüfen. Bei einem mehrdeutigen Namen die ID aus der Kandidatenliste verwenden. |
 
 Tool-Fehler kommen als HTTP 200 mit `isError: true` zurück, nicht als HTTP-Fehler.

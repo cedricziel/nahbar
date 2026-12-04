@@ -55,14 +55,20 @@ func (e *itEnv) newTeamScopeTenant(t *testing.T) teamScopeFx {
 // mcpTool calls a tool through POST /mcp and returns the text content.
 func (e *itEnv) mcpTool(t *testing.T, token, name string, args map[string]any) (string, bool) {
 	t.Helper()
+	result := e.mcpCall(t, token, name, args)
+	return result["content"].([]any)[0].(map[string]any)["text"].(string), result["isError"] == true
+}
+
+// mcpCall returns the whole tools/call result so a test can look at every field.
+func (e *itEnv) mcpCall(t *testing.T, token, name string, args map[string]any) map[string]any {
+	t.Helper()
 	body := map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": map[string]any{"name": name, "arguments": args}}
 	out := e.expect(t, 200, "POST", "/mcp", token, body)
 	result, ok := out["result"].(map[string]any)
 	if !ok {
 		t.Fatalf("mcp %s: no result: %v", name, out)
 	}
-	text := result["content"].([]any)[0].(map[string]any)["text"].(string)
-	return text, result["isError"] == true
+	return result
 }
 
 func (e *itEnv) mcpJSON(t *testing.T, token, name string, args map[string]any) map[string]any {
