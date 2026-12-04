@@ -8,29 +8,51 @@ import (
 	"syscall"
 )
 
-var (
-	// cgnat is the shared address space of carrier-grade NAT, which
-	// netip.Addr.IsPrivate does not cover.
-	cgnat = netip.MustParsePrefix("100.64.0.0/10")
-	// thisNetwork is 0.0.0.0/8, of which only 0.0.0.0 is "unspecified".
-	thisNetwork = netip.MustParsePrefix("0.0.0.0/8")
-)
+// reserved lists the ranges that are global unicast to the standard library
+// but not public: shared address space, IPv4 special-purpose blocks, and the
+// IPv6 blocks that embed an IPv4 address and so could reach an internal one.
+var reserved = func() []netip.Prefix {
+	var out []netip.Prefix
+	for _, p := range []string{
+		"0.0.0.0/8",      // this network
+		"100.64.0.0/10",  // carrier-grade NAT
+		"192.0.0.0/24",   // IETF protocol assignments
+		"198.18.0.0/15",  // benchmarking
+		"240.0.0.0/4",    // reserved, includes the broadcast address
+		"::/96",          // IPv4-compatible
+		"64:ff9b::/96",   // NAT64
+		"64:ff9b:1::/48", // local-use NAT64
+		"2002::/16",      // 6to4
+		"2001::/32",      // Teredo
+		"fec0::/10",      // deprecated site-local
+	} {
+		out = append(out, netip.MustParsePrefix(p))
+	}
+	return out
+}()
 
 // ErrForbiddenAddress is returned when a target resolves to an address that
 // webhooks must not reach.
 var ErrForbiddenAddress = errors.New("target address is not allowed")
 
 // ForbiddenAddress reports whether ip lies in a range an outside system must
-// not make the server connect to: loopback, private, link-local, CGNAT,
-// multicast, unspecified.
+// not make the server connect to: anything but global unicast, private
+// ranges, and the reserved ranges.
 func ForbiddenAddress(ip net.IP) bool {
 	addr, ok := netip.AddrFromSlice(ip)
 	if !ok {
 		return true
 	}
 	addr = addr.Unmap()
-	return addr.IsLoopback() || addr.IsPrivate() || addr.IsLinkLocalUnicast() || addr.IsMulticast() ||
-		addr.IsUnspecified() || cgnat.Contains(addr) || thisNetwork.Contains(addr)
+	if !addr.IsGlobalUnicast() || addr.IsPrivate() {
+		return true
+	}
+	for _, p := range reserved {
+		if p.Contains(addr) {
+			return true
+		}
+	}
+	return false
 }
 
 // ValidateURL accepts https URLs without credentials whose host is not a
