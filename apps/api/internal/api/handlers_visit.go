@@ -190,10 +190,7 @@ func (s *Server) checkIn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	now := time.Now()
-	if req.Timestamp != nil {
-		now = *req.Timestamp
-	}
+	now := s.checkTime(r.Context(), s.q(r), c.TenantID, id, req.Timestamp)
 	if status == "planned" {
 		_, err = s.q(r).Exec(r.Context(), `
 			UPDATE visits SET status='in_progress', actual_start=$1, start_lat=$2, start_lng=$3, start_accuracy=$4
@@ -265,10 +262,7 @@ func (s *Server) checkOut(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	end := time.Now()
-	if req.Timestamp != nil {
-		end = *req.Timestamp
-	}
+	end := s.checkTime(r.Context(), s.q(r), c.TenantID, id, req.Timestamp)
 	photos, _ := json.Marshal(defaultStrings(req.PhotoURLs))
 	_, err = s.q(r).Exec(r.Context(), `
 		UPDATE visits SET status='completed', actual_end=$1, end_lat=$2, end_lng=$3, end_accuracy=$4,

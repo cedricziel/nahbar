@@ -174,14 +174,58 @@ func TestFirstTripStartsAtHomeWhenHomeIsNearer(t *testing.T) {
 	expectTrips(t, e.trips(t, fx.ID), tripRow{"to", "Wohnort", "Karl Kunde", "routing", "complete", 3})
 }
 
-func TestTripUsesCheckInGeotagOverClientAddress(t *testing.T) {
+func TestTripUsesPlausibleCheckInGeotag(t *testing.T) {
 	e := newEnv(t)
 	e.withRouting(routeStub(t, map[string]float64{"51.01>51.03": 4, "51.02>51.03": 9}), 1.3)
-	fx := e.newGeoTenant(t, 51.01, 51.02, 51.05, 51.04) // address at 51.05 is unknown to the router
+	fx := e.newGeoTenant(t, 51.01, 51.02, 51.03, 51.04)
 	v1 := e.plannedVisit(t, fx.tenantFx, fx.ClientID, "2030-06-10T06:00:00Z")
 
-	e.checkIn(t, fx.tenantFx, v1, "2030-06-10T06:00:00Z", map[string]any{"lat": 51.03, "lng": 6.0, "accuracy": 12})
+	// 55 m from the address: the geotag is the stored position.
+	e.checkIn(t, fx.tenantFx, v1, "2030-06-10T06:00:00Z", map[string]any{"lat": 51.0305, "lng": 6.0, "accuracy": 12})
+	if got := e.scalar(t, `SELECT to_lat::text FROM trips WHERE tenant_id=$1`, fx.ID); got != "51.0305" {
+		t.Fatalf("stored destination %s, want the geotag 51.0305", got)
+	}
+}
+
+func TestImplausibleGeotagFallsBackToClientAddress(t *testing.T) {
+	e := newEnv(t)
+	e.withRouting(routeStub(t, map[string]float64{"51.01>51.03": 4, "51.02>51.03": 9}), 1.3)
+	fx := e.newGeoTenant(t, 51.01, 51.02, 51.03, 51.04)
+	v1 := e.plannedVisit(t, fx.tenantFx, fx.ClientID, "2030-06-10T06:00:00Z")
+
+	e.checkIn(t, fx.tenantFx, v1, "2030-06-10T06:00:00Z", map[string]any{"lat": 60.0, "lng": 6.0})
 	expectTrips(t, e.trips(t, fx.ID), tripRow{"to", "Büro", "Karl Kunde", "routing", "complete", 4})
+	if got := e.scalar(t, `SELECT to_lat::text FROM trips WHERE tenant_id=$1`, fx.ID); got != "51.03" {
+		t.Fatalf("stored destination %s, want the client address 51.03", got)
+	}
+}
+
+func TestVeryLongAutomaticLegNeedsConfirmation(t *testing.T) {
+	e := newEnv(t)
+	e.withRouting("", 1.3)
+	fx := e.newGeoTenant(t, 55.0, 55.0, 51.03, 51.04) // office and home ~440 km from the client
+	v1 := e.plannedVisit(t, fx.tenantFx, fx.ClientID, "2030-06-10T06:00:00Z")
+
+	e.checkIn(t, fx.tenantFx, v1, "2030-06-10T06:00:00Z", nil)
+	got := e.trips(t, fx.ID)
+	if len(got) != 1 || got[0].Status != "incomplete" || got[0].Km != 0 {
+		t.Fatalf("got %+v, want one incomplete trip", got)
+	}
+}
+
+func TestCheckInTimestampOutsideThePlannedDayIsIgnored(t *testing.T) {
+	e := newEnv(t)
+	e.withRouting("", 1.3)
+	fx := e.newGeoTenant(t, 51.01, 51.02, 51.03, 51.04)
+	v1 := e.plannedVisit(t, fx.tenantFx, fx.ClientID, "2030-06-10T06:00:00Z")
+
+	e.checkIn(t, fx.tenantFx, v1, "2030-06-12T06:00:00Z", nil)
+	if year := e.scalar(t, `SELECT extract(year FROM actual_start)::text FROM visits WHERE id=$1`, v1); year == "2030" {
+		t.Fatal("a check-in time on another day must be replaced by the server clock")
+	}
+	if day := e.scalar(t, `SELECT trip_date::text FROM trips WHERE tenant_id=$1`, fx.ID); day == "2030-06-12" {
+		t.Fatalf("trip landed on the claimed day %s", day)
+	}
 }
 
 func TestTripFallsBackToDetourEstimateWhenRoutingIsDown(t *testing.T) {

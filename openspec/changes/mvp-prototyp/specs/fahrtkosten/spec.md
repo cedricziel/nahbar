@@ -58,6 +58,16 @@ Das System SHALL die Geoposition ausschließlich beim Check-in und Check-out ein
 - **WHEN** eine Feldkraft den Einsatz startet
 - **THEN** speichert das System Breiten- und Längengrad, Genauigkeit und Zeitpunkt als Startposition
 
+#### Scenario: Unplausible Position
+
+- **WHEN** der Geotag mehr als 1 km von den Koordinaten der Kundenadresse entfernt liegt
+- **THEN** verwendet das System stattdessen die Koordinaten der Kundenadresse
+
+#### Scenario: Zeitstempel eines anderen Tages
+
+- **WHEN** der übermittelte Zeitpunkt von Check-in oder Check-out nicht am geplanten Tag des Einsatzes liegt
+- **THEN** verwendet das System die Serverzeit
+
 #### Scenario: Keine Daueraufzeichnung
 
 - **WHEN** sich die Feldkraft zwischen zwei Einsätzen bewegt
@@ -81,6 +91,11 @@ Das System SHALL die Fahrdistanz über einen Routing-Dienst auf Basis der gespei
 
 - **WHEN** für eine Fahrt weder ein Geotag noch Koordinaten der Kundenadresse vorliegen
 - **THEN** erscheint die Fahrt als unvollständig und muss manuell ergänzt oder mit Begründung verworfen werden
+
+#### Scenario: Sehr lange automatische Fahrt
+
+- **WHEN** eine automatisch ermittelte Fahrt länger als 300 km ist
+- **THEN** erscheint sie als unvollständig und wird erst nach manueller Bestätigung abgerechnet
 
 #### Scenario: Geotag fehlt
 

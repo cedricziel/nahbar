@@ -14,6 +14,14 @@ import (
 // rate with a validity date is not implemented yet.
 const defaultRateCents = 30
 
+const (
+	// A geotag farther than this from the client's address is not trusted:
+	// the address stands in, so a manipulated position cannot inflate a trip.
+	maxGeotagDeviationKm = 1.0
+	// Longer automatic legs need a manual confirmation before they are paid.
+	maxAutoLegKm = 300.0
+)
+
 // tripTimezone decides which calendar day a check-in belongs to.
 const tripTimezone = "Europe/Berlin"
 
@@ -75,6 +83,11 @@ func (s *Server) deriveTrips(ctx context.Context, q Querier, tenantID, employeeI
 		return err
 	}
 	legs := travel.PlanDay(ctx, s.tripCalculator(), home, office, stops)
+	for i := range legs {
+		if legs[i].Distance.Km > maxAutoLegKm {
+			legs[i].Complete = false
+		}
+	}
 
 	existing, err := derivedTrips(ctx, q, tenantID, employeeID, day)
 	if err != nil {
@@ -103,7 +116,8 @@ func (s *Server) deriveTrips(ctx context.Context, q Querier, tenantID, employeeI
 			if _, err := q.Exec(ctx, `
 				UPDATE trips SET from_label=$1, from_lat=$2, from_lng=$3, to_label=$4, to_lat=$5, to_lng=$6,
 					distance_km=$7, distance_source=$8, amount_cents=$9, status=$10
-				WHERE tenant_id=$11 AND id=$12`,
+				WHERE tenant_id=$11 AND id=$12
+				  AND statement_id IS NULL AND distance_source <> 'manual' AND status <> 'discarded'`,
 				leg.FromLabel, leg.From.Lat, leg.From.Lng, leg.ToLabel, leg.To.Lat, leg.To.Lng,
 				km, source, amount, status, tenantID, cur.id); err != nil {
 				return err
@@ -123,7 +137,8 @@ func (s *Server) deriveTrips(ctx context.Context, q Querier, tenantID, employeeI
 		if keep[key] || cur.frozen() {
 			continue
 		}
-		if _, err := q.Exec(ctx, `DELETE FROM trips WHERE tenant_id=$1 AND id=$2`, tenantID, cur.id); err != nil {
+		if _, err := q.Exec(ctx, `DELETE FROM trips WHERE tenant_id=$1 AND id=$2
+			AND statement_id IS NULL AND distance_source <> 'manual' AND status <> 'discarded'`, tenantID, cur.id); err != nil {
 			return err
 		}
 	}
@@ -164,13 +179,33 @@ func dayStops(ctx context.Context, q Querier, tenantID, employeeID string, day t
 	return stops, rows.Err()
 }
 
-func geotagOr(lat, lng *float64, fallback travel.Point) travel.Point {
+// geotagOr prefers the check-in/out geotag while it is plausible, i.e. within
+// maxGeotagDeviationKm of the client's address.
+func geotagOr(lat, lng *float64, address travel.Point) travel.Point {
 	if lat != nil && lng != nil {
-		if p := (travel.Point{Lat: *lat, Lng: *lng}); p.Valid() {
+		p := travel.Point{Lat: *lat, Lng: *lng}
+		if p.Valid() && (!address.Valid() || p.DistanceKm(address) <= maxGeotagDeviationKm) {
 			return p
 		}
 	}
-	return fallback
+	return address
+}
+
+// checkTime returns the client's check-in/out timestamp only when it falls on
+// the visit's planned day (Europe/Berlin), else the server clock. This stops a
+// check-in from rewriting the trip chain of another day.
+func (s *Server) checkTime(ctx context.Context, q Querier, tenantID, visitID string, claimed *time.Time) time.Time {
+	if claimed == nil {
+		return time.Now()
+	}
+	var sameDay bool
+	err := q.QueryRow(ctx, `
+		SELECT ($3::timestamptz AT TIME ZONE '`+tripTimezone+`')::date = (planned_start AT TIME ZONE '`+tripTimezone+`')::date
+		FROM visits WHERE tenant_id=$1 AND id=$2`, tenantID, visitID, *claimed).Scan(&sameDay)
+	if err != nil || !sameDay {
+		return time.Now()
+	}
+	return *claimed
 }
 
 func tripBases(ctx context.Context, q Querier, tenantID, employeeID string) (home, office travel.Place, err error) {
