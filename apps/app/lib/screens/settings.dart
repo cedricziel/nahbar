@@ -11,6 +11,7 @@ import 'dunning_fees.dart';
 import 'mileage_rate.dart';
 import 'personal_data.dart';
 import 'users.dart';
+import 'webhooks.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
@@ -18,8 +19,9 @@ class SettingsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final manageUsers = appState.connected && appState.canManageOffice;
+    final manageWebhooks = appState.canManageWebhooks;
     return DefaultTabController(
-      length: manageUsers ? 9 : 8,
+      length: 8 + (manageUsers ? 1 : 0) + (manageWebhooks ? 1 : 0),
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
@@ -54,6 +56,7 @@ class SettingsPage extends StatelessWidget {
                 dividerColor: NahbarColors.border,
                 tabs: [
                   if (manageUsers) const Tab(text: 'Benutzer & Zugänge'),
+                  if (manageWebhooks) const Tab(text: 'Webhooks'),
                   const Tab(text: 'Leistungen & Preise'),
                   const Tab(text: 'Kostenträger'),
                   const Tab(text: 'Mandant'),
@@ -72,6 +75,8 @@ class SettingsPage extends StatelessWidget {
                 children: [
                   if (manageUsers)
                     const SingleChildScrollView(child: UsersCard()),
+                  if (manageWebhooks)
+                    const SingleChildScrollView(child: WebhooksCard()),
                   _ServicesTab(),
                   _PayersTab(),
                   _TenantTab(),

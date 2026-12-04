@@ -76,6 +76,9 @@ class AppState extends ChangeNotifier {
 
   bool get canManageOffice => const {'office', 'pdl'}.contains(accessRole);
 
+  /// Webhooks are the office's alone, as in the API; the demo has none.
+  bool get canManageWebhooks => connected && accessRole == 'office';
+
   bool get canPlan => canManageOffice || accessRole == 'teamlead';
 
   Future<bool> connect(String email, String password) async {
@@ -354,6 +357,7 @@ class AppState extends ChangeNotifier {
       _api.changePassword(current, next);
 
   Future<List<WebhookSubscription>> getWebhooks() => _api.webhooks();
+  Future<WebhookSubscription> getWebhook(String id) => _api.webhook(id);
   Future<List<WebhookEventType>> getWebhookEventTypes() =>
       _api.webhookEventTypes();
   Future<WebhookWithSecret> createWebhook(String url, List<String> types) =>

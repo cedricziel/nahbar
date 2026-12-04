@@ -989,6 +989,9 @@ class ApiClient {
   Future<List<WebhookSubscription>> webhooks() =>
       _list('/webhooks', WebhookSubscription.fromJson);
 
+  Future<WebhookSubscription> webhook(String id) async =>
+      WebhookSubscription.fromJson(await _request('/webhooks/$id'));
+
   Future<List<WebhookEventType>> webhookEventTypes() =>
       _list('/webhooks/event-types', WebhookEventType.fromJson);
 

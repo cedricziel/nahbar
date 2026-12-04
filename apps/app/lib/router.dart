@@ -21,6 +21,7 @@ import 'screens/termine.dart';
 import 'screens/travel.dart';
 import 'screens/utilization.dart';
 import 'screens/vacation.dart';
+import 'screens/webhooks.dart';
 import 'telemetry.dart';
 
 const adminPaths = [
@@ -108,6 +109,11 @@ GoRouter createRouter(String initialLocation) => GoRouter(
       path: '/invoices/:id',
       builder: (_, state) =>
           InvoiceDetailPage(invoiceId: state.pathParameters['id']!),
+    ),
+    GoRoute(
+      path: '/settings/webhooks/:id',
+      builder: (_, state) =>
+          WebhookDetailPage(webhookId: state.pathParameters['id']!),
     ),
     ShellRoute(
       builder: (context, state, child) =>

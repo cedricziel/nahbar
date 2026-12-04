@@ -25,6 +25,7 @@ void main() {
           'items': [_hook],
           'total': 1,
         },
+        'GET /api/v1/webhooks/w1' => _hook,
         'GET /api/v1/webhooks/event-types' => {
           'items': [
             {'type': 'invoice.paid', 'description': 'Bezahlt.'},
@@ -70,6 +71,7 @@ void main() {
     final hooks = await state.getWebhooks();
     expect(hooks.single.eventTypes, ['invoice.paid']);
     expect(hooks.single.consecutiveFailures, 3);
+    expect((await state.getWebhook('w1')).url, 'https://example.org/hook');
     expect((await state.getWebhookEventTypes()).single.entity, 'invoice');
 
     final created = await state.createWebhook('https://example.org/hook', [
