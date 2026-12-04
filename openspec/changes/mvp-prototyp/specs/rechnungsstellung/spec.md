@@ -48,14 +48,38 @@ Das System SHALL je Mandant und Kalenderjahr einen lückenlosen, fortlaufenden R
 - **WHEN** ein Benutzer eine ausgestellte Rechnung bearbeiten will
 - **THEN** bietet das System nur Storno und Neuausstellung an
 
+### Requirement: Rechnungsdaten des Mandanten
+
+Das System SHALL je Mandant Kontoinhaber, IBAN, BIC, Bankname, Steuernummer, IK-Nummer und einen Fußtext für Rechnungen und Mahnschreiben (höchstens 500 Zeichen) speichern. Nur die Rolle `office` MUST diese Angaben ändern dürfen; alle Rollen des Mandanten dürfen sie lesen. Das System MUST die IBAN nach Format, Länge und Prüfsumme (Modulo 97) sowie die BIC nach Format prüfen und Fehler mit `422` und einer deutschen Meldung je Feld zurückweisen. Kontoinhaber MUST angegeben sein, sobald eine IBAN gespeichert wird.
+
+#### Scenario: Gültige Bankverbindung speichern
+
+- **WHEN** ein Benutzer der Rolle `office` die IBAN `DE89 3704 0044 0532 0130 00` mit Kontoinhaber speichert
+- **THEN** speichert das System die IBAN ohne Leerzeichen und liefert sie beim Lesen des Mandanten zurück
+
+#### Scenario: IBAN mit falscher Prüfsumme
+
+- **WHEN** ein Benutzer der Rolle `office` eine IBAN mit falscher Prüfsumme speichert
+- **THEN** antwortet das System mit `422` und der Meldung, dass die IBAN ungültig ist, und ändert nichts
+
+#### Scenario: Änderung ohne Büro-Rolle
+
+- **WHEN** ein Benutzer der Rolle `pdl` die Rechnungsdaten ändern will
+- **THEN** antwortet das System mit `403 Forbidden`
+
 ### Requirement: PDF-Pflichtangaben
 
-Das System SHALL zu jeder Rechnung ein PDF mit Name und Anschrift des Leistungserbringers, Rechnungsempfänger, Steuernummer, IK-Nummer, Rechnungsnummer, Rechnungsdatum, Leistungszeitraum, Positionen, Gesamtbetrag, Zahlungsziel, Bankverbindung und Hinweis auf die Umsatzsteuerfreiheit nach § 4 Nr. 16g UStG erzeugen.
+Das System SHALL zu jeder Rechnung ein PDF mit Name und Anschrift des Leistungserbringers, Rechnungsempfänger, Steuernummer, IK-Nummer, Rechnungsnummer, Rechnungsdatum, Leistungszeitraum, Positionen, Gesamtbetrag, Zahlungsziel, Bankverbindung und Hinweis auf die Umsatzsteuerfreiheit nach § 4 Nr. 16g UStG erzeugen. Die Bankverbindung und der Fußtext MUST aus den Rechnungsdaten des Mandanten stammen. Fehlt die Bankverbindung, MUST das PDF „Bankverbindung nicht hinterlegt" ausweisen und keine Platzhalterdaten enthalten.
 
 #### Scenario: PDF herunterladen
 
 - **WHEN** ein Benutzer eine ausgestellte Rechnung als PDF herunterlädt
 - **THEN** enthält das PDF alle Pflichtangaben und die Positionen des Abrechnungszeitraums
+
+#### Scenario: Entwurf ohne Bankverbindung
+
+- **WHEN** ein Benutzer das PDF eines Entwurfs abruft und der Mandant keine Bankverbindung hinterlegt hat
+- **THEN** weist das PDF „Bankverbindung nicht hinterlegt" aus
 
 ### Requirement: Rechnungsstatus
 
@@ -65,6 +89,11 @@ Das System SHALL die Status `draft`, `issued`, `paid` und `cancelled` führen. D
 
 - **WHEN** ein Benutzer eine Rechnung freigibt
 - **THEN** erhält sie eine fortlaufende Nummer, ein PDF und den Status `issued`
+
+#### Scenario: Ausstellen ohne Bankverbindung
+
+- **WHEN** ein Benutzer einen Entwurf freigibt, obwohl der Mandant weder Kontoinhaber noch IBAN hinterlegt hat
+- **THEN** antwortet das System mit `422` und der Meldung, die Bankverbindung unter den Rechnungsdaten zu ergänzen, und der Entwurf bleibt unverändert
 
 #### Scenario: Zahlung erfassen
 

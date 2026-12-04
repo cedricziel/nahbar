@@ -17,6 +17,12 @@ type Provider struct {
 	Email    string
 	TaxID    string
 	IKNumber string
+
+	AccountHolder string
+	IBAN          string // stored without spaces
+	BIC           string
+	BankName      string
+	InvoiceFooter string
 }
 
 type Recipient struct {
@@ -135,15 +141,11 @@ func InvoicePDF(p Provider, r Recipient, inv Invoice) ([]byte, error) {
 	doc.MultiCell(width, 5, "Zahlbar innerhalb von 14 Tagen nach Rechnungsdatum ohne Abzug"+
 		dueSuffix(inv.DueDate)+".", "", "L", false)
 	doc.Ln(3)
-	doc.MultiCell(width, 5, "Bankverbindung: Musterbank Düsseldorf · IBAN DE00 0000 0000 0000 0000 00 · BIC XXXXXXXX", "", "L", false)
+	writeBankDetails(doc, p, width)
 	doc.Ln(3)
 	doc.MultiCell(width, 5, "Hinweis: Die Leistungen sind gemäß § 4 Nr. 16g UStG von der Umsatzsteuer befreit.", "", "L", false)
 
-	doc.SetAutoPageBreak(false, 0)
-	doc.SetY(-25)
-	set("", 8)
-	doc.SetTextColor(110, 110, 110)
-	doc.CellFormat(0, 5, fmt.Sprintf("%s · %s · %s · Steuernummer %s", p.Name, p.Street, strings.TrimSpace(p.Zip+" "+p.City), p.TaxID), "", 0, "L", false, 0, "")
+	writePageFooter(doc, p, width)
 
 	var buf bytes.Buffer
 	if err := doc.Output(&buf); err != nil {

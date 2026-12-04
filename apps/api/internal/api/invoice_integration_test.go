@@ -46,6 +46,7 @@ func TestGenerateInvoiceFromCompletedVisits(t *testing.T) {
 func TestInvoiceNumbersAreGaplessUnderParallelIssue(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
+	e.setBankDetails(t, fx.ID)
 	office := fx.Tokens["office"]
 	const n = 10
 	ids := make([]string, n)
@@ -85,6 +86,7 @@ func TestInvoiceNumbersAreGaplessUnderParallelIssue(t *testing.T) {
 func TestCancelInvoiceCreatesCreditNote(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
+	e.setBankDetails(t, fx.ID)
 	office := fx.Tokens["office"]
 	visit := e.addVisit(t, fx, fx.ClientID, "completed", march, 60)
 	draft := e.expect(t, 201, "POST", "/api/v1/invoices/generate", office, generateMarch(fx.ClientID))
@@ -113,6 +115,7 @@ func TestCancelInvoiceCreatesCreditNote(t *testing.T) {
 func TestIssuedInvoiceIsImmutable(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
+	e.setBankDetails(t, fx.ID)
 	office := fx.Tokens["office"]
 	e.addVisit(t, fx, fx.ClientID, "completed", march, 60)
 	id := e.expect(t, 201, "POST", "/api/v1/invoices/generate", office, generateMarch(fx.ClientID))["id"].(string)
