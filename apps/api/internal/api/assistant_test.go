@@ -14,7 +14,7 @@ import (
 )
 
 func TestToolRoles(t *testing.T) {
-	if got := len(toolsForRole("office")); got != 12 {
+	if got := len(toolsForRole("office")); got != 17 {
 		t.Fatalf("office tools: %d", got)
 	}
 	field := toolsForRole("field")
@@ -115,7 +115,7 @@ func TestMCPAndAssistantIntegration(t *testing.T) {
 	key := created["key"].(string)
 	request("/mcp", key, `{"jsonrpc":"2.0","id":3,"method":"initialize"}`, 200)
 	officeList := request("/mcp", key, `{"jsonrpc":"2.0","id":4,"method":"tools/list"}`, 200)["result"].(map[string]any)
-	if len(officeList["tools"].([]any)) != 12 {
+	if len(officeList["tools"].([]any)) != 17 {
 		t.Fatal(officeList)
 	}
 	for _, tc := range []struct {

@@ -203,7 +203,7 @@ func TestWriteToolsAreMarked(t *testing.T) {
 			got = append(got, tool.Name)
 		}
 	}
-	if want := "approve_absence,approve_travel_statement,create_client,plan_visit"; strings.Join(sortedStrings(got), ",") != want {
+	if want := "approve_absence,approve_travel_statement,create_client,issue_invoice,mark_invoice_paid,plan_visit,reschedule_visit,substitute_visit"; strings.Join(sortedStrings(got), ",") != want {
 		t.Fatalf("write tools: %v, want %s", got, want)
 	}
 }
