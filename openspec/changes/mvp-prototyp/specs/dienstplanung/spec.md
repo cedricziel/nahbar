@@ -127,6 +127,11 @@ Das System SHALL bei Ausfall eines Mitarbeiters die betroffenen Einsätze anzeig
 - **WHEN** der Vertretung eine Qualifikation des ursprünglichen Mitarbeiters fehlt, ein Abwesenheitsantrag noch offen ist oder ihre Wochenstunden durch den Einsatz überschritten werden
 - **THEN** weist das System den Einsatz zu und gibt eine Warnung zurück
 
+#### Scenario: Einsätze nach dem Austritt
+
+- **WHEN** ein geplanter Einsatz auf einen Tag nach dem Austritt seines Mitarbeiters fällt, auch wenn seine Serie am Austrittstag endet
+- **THEN** zeigt die Wochenansicht den Einsatz weiterhin als „Vertretung nötig", bis er einer Vertretung zugewiesen ist
+
 ### Requirement: Veröffentlichung
 
 Das System SHALL zwischen Entwurf und veröffentlichtem Plan unterscheiden. Feldkräfte MUST ausschließlich veröffentlichte Einsätze sehen; Änderungen nach der Veröffentlichung MUST als Änderung markiert werden.

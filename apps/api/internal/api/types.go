@@ -185,6 +185,15 @@ type ScheduleAssignment struct {
 	VisitID            string  `json:"visitId"`
 	PublishState       string  `json:"publishState"`
 	OriginalEmployeeID *string `json:"originalEmployeeId,omitempty"`
+	// NeedsSubstitute marks a planned visit on a day after its employee's exit.
+	NeedsSubstitute bool `json:"needsSubstitute"`
+}
+
+// ExitPlanning summarizes what setting or moving an exit date did to the
+// employee's planning.
+type ExitPlanning struct {
+	SeriesEnded             int `json:"seriesEnded"`
+	VisitsNeedingSubstitute int `json:"visitsNeedingSubstitute"`
 }
 
 type ScheduleResponse struct {

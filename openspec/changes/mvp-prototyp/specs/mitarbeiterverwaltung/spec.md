@@ -30,6 +30,16 @@ Das System SHALL Mitarbeiter mit Vor- und Nachname, Kontaktdaten, Eintrittsdatum
 - **WHEN** ein Mitarbeiter am 14. Dezember 2026 ausscheidet und die Dienstplanung die Woche ab dem 21. Dezember 2026 zeigt
 - **THEN** erscheint er in dieser Woche weder in der Wochenansicht noch in der Besetzungsauswahl; in der Woche seines Austritts erscheint er noch
 
+#### Scenario: Austrittsdatum beendet bestehende Planung
+
+- **WHEN** das Büro für einen Mitarbeiter das Austrittsdatum 14. Dezember 2026 speichert oder auf diesen Tag vorzieht und er offene oder später endende Serien sowie geplante, weder begonnene noch abgerechnete Einsätze nach diesem Tag hat
+- **THEN** enden diese Serien in derselben Speicherung am 14. Dezember 2026, die Einsätze danach bleiben geplant und werden in der Wochenansicht als „Vertretung nötig" markiert, und die Antwort nennt die Zahl der beendeten Serien und der Einsätze, die eine Vertretung brauchen, etwa „3 Einsätze nach dem Austritt brauchen eine Vertretung"; Serien, die spätestens am Austrittstag enden, sowie begonnene und abgerechnete Einsätze bleiben unverändert
+
+#### Scenario: Austrittsdatum später verschieben
+
+- **WHEN** das Büro ein gespeichertes Austrittsdatum auf einen späteren Tag verschiebt oder entfernt
+- **THEN** bleiben bereits am alten Austrittstag beendete Serien beendet, und Einsätze bis zum neuen Austrittstag brauchen keine Vertretung mehr
+
 ### Requirement: Beschäftigungsart und Wochenstunden
 
 Das System SHALL die Beschäftigungsarten `full_time`, `part_time`, `minijob` und `honorary` unterstützen und je Mitarbeiter die vertraglichen Wochenstunden erfassen. Aus den Wochenstunden MUST ein Monats-Sollwert abgeleitet werden.
