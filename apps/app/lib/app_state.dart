@@ -250,13 +250,103 @@ class AppState extends ChangeNotifier {
 
   Future<void> _decideAbsence(String id, bool approve) async {
     if (connected) {
-      return _save(
+      final session = currentUser;
+      await _save(
         id,
         () => _api.decideAbsence(id, approve: approve),
         (updated) => _replace(absences, (a) => a.id == id, updated),
       );
+      return _refreshEmployees(session);
     }
     updateDemoAbsence(id, approve);
+  }
+
+  /// Files an absence. [employeeId] is only honoured for planners; the API
+  /// pins field users to their own employee record.
+  Future<void> requestAbsence({
+    required String type,
+    required DateTime start,
+    required DateTime end,
+    String? employeeId,
+    String note = '',
+  }) async {
+    if (connected) {
+      final session = currentUser;
+      await _save(
+        'new-absence',
+        () => _api.createAbsence(
+          employeeId: employeeId,
+          type: type,
+          start: start,
+          end: end,
+          note: note,
+        ),
+        (created) => absences.insert(0, created),
+      );
+      return _refreshEmployees(session);
+    }
+    final employee = employees.firstWhere(
+      (e) => e.id == employeeId,
+      orElse: () => employees.first,
+    );
+    absences.insert(
+      0,
+      Absence(
+        id: 'local-${absences.length + 1}',
+        employeeId: employee.id,
+        employeeName: employee.name,
+        type: type,
+        start: start,
+        end: end,
+        // Demo data has no holiday calendar; the API counts holidays itself.
+        days: _weekdaysBetween(start, end),
+        status: type == 'sick' ? 'approved' : 'requested',
+        note: note,
+      ),
+    );
+    notifyListeners();
+  }
+
+  Future<void> cancelAbsence(String id) async {
+    if (connected) {
+      final session = currentUser;
+      await _save(
+        id,
+        () => _api.cancelAbsence(id),
+        (updated) => _replace(absences, (a) => a.id == id, updated),
+      );
+      return _refreshEmployees(session);
+    }
+    absences.firstWhere((a) => a.id == id).status = 'cancelled';
+    notifyListeners();
+  }
+
+  static double _weekdaysBetween(DateTime start, DateTime end) {
+    var days = 0;
+    for (var d = start; !d.isAfter(end); d = d.add(const Duration(days: 1))) {
+      if (d.weekday <= DateTime.friday) days++;
+    }
+    return days.toDouble();
+  }
+
+  /// Vacation balances live on the employee record; reload them after an
+  /// absence changed. A failing reload only leaves the figures stale.
+  Future<void> _refreshEmployees(Object? session) async {
+    final role = currentUser?.role;
+    if (!identical(currentUser, session) ||
+        role == 'field' ||
+        role == 'client') {
+      return;
+    }
+    try {
+      final fresh = await _api.employees();
+      if (identical(currentUser, session)) {
+        _replaceAll(employees, fresh);
+        notifyListeners();
+      }
+    } on ApiError {
+      // The next employee load replaces the stale figures.
+    }
   }
 
   void updateDemoAbsence(String id, bool approve) {

@@ -16,6 +16,9 @@ class VacationPage extends StatelessWidget {
     final approved = appState.absences
         .where((a) => a.status == 'approved')
         .toList();
+    final today = DateUtils.dateOnly(DateTime.now());
+    final upcoming = approved.where((a) => !a.end.isBefore(today)).toList()
+      ..sort((a, b) => a.start.compareTo(b.start));
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
@@ -33,9 +36,9 @@ class VacationPage extends StatelessWidget {
                 label: const Text('Kalender'),
               ),
               FilledButton.icon(
-                onPressed: () {},
+                onPressed: () => showAbsenceDialog(context),
                 icon: const Icon(Icons.add, size: 18),
-                label: const Text('Urlaub eintragen'),
+                label: const Text('Abwesenheit erfassen'),
               ),
             ],
           ),
@@ -144,6 +147,27 @@ class VacationPage extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           SectionCard(
+            title: 'Laufende & kommende Abwesenheiten',
+            table: true,
+            tableMinWidth: 800,
+            mobileChild: _MobileAbsenceList(absences: upcoming),
+            subtitle: 'Genehmigt – Storno stellt den Urlaubssaldo wieder her',
+            child: Column(
+              children: [
+                for (final a in upcoming) _RequestRow(absence: a),
+                if (upcoming.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.all(20),
+                    child: Text(
+                      'Keine genehmigten Abwesenheiten.',
+                      style: AppText.small,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          SectionCard(
             title: 'Urlaubssalden',
             table: true,
             tableMinWidth: 720,
@@ -202,9 +226,9 @@ class _RequestRow extends StatelessWidget {
               ],
             ),
           ),
-          if (absence.status == 'requested') ...[
+          if (absence.status == 'requested' && appState.canPlan) ...[
             OutlinedButton(
-              onPressed: !appState.canPlan || appState.saving(absence.id)
+              onPressed: appState.saving(absence.id)
                   ? null
                   : () => runApiAction(
                       context,
@@ -221,7 +245,7 @@ class _RequestRow extends StatelessWidget {
             ),
             const SizedBox(width: 6),
             FilledButton(
-              onPressed: !appState.canPlan || appState.saving(absence.id)
+              onPressed: appState.saving(absence.id)
                   ? null
                   : () => runApiAction(
                       context,
@@ -235,15 +259,45 @@ class _RequestRow extends StatelessWidget {
               ),
               child: const Text('Genehmigen'),
             ),
-          ] else
-            StatusChip(
-              absence.status == 'approved' ? 'Genehmigt' : 'Abgelehnt',
-              absence.status == 'approved'
-                  ? NahbarColors.green
-                  : NahbarColors.rose,
-            ),
+          ] else ...[
+            _absenceStatusChip(absence),
+            _CancelButton(absence: absence),
+          ],
         ],
       ),
+    );
+  }
+}
+
+Color _absenceStatusColor(Absence a) => switch (a.status) {
+  'approved' => NahbarColors.green,
+  'requested' => NahbarColors.amber,
+  'cancelled' => NahbarColors.muted,
+  _ => NahbarColors.rose,
+};
+
+Widget _absenceStatusChip(Absence a) =>
+    StatusChip(a.statusLabel, _absenceStatusColor(a));
+
+/// Withdraws a request or cancels (Storno) an absence that is not over yet.
+class _CancelButton extends StatelessWidget {
+  const _CancelButton({required this.absence});
+  final Absence absence;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!absence.canCancel(DateUtils.dateOnly(DateTime.now()))) {
+      return const SizedBox.shrink();
+    }
+    final withdraw = absence.status == 'requested';
+    return TextButton(
+      key: ValueKey('cancel-${absence.id}'),
+      onPressed: appState.saving(absence.id)
+          ? null
+          : () =>
+                runApiAction(context, () => appState.cancelAbsence(absence.id)),
+      style: TextButton.styleFrom(foregroundColor: NahbarColors.rose),
+      child: Text(withdraw ? 'Zurückziehen' : 'Stornieren'),
     );
   }
 }
@@ -300,7 +354,7 @@ class _MonthCalendar extends StatelessWidget {
     final dayAbsences = absences
         .where(
           (a) =>
-              a.status != 'rejected' &&
+              (a.status == 'requested' || a.status == 'approved') &&
               !date.isBefore(a.start) &&
               !date.isAfter(a.end),
         )
@@ -472,18 +526,7 @@ class _MobileAbsenceList extends StatelessWidget {
                         ],
                       ),
                     ),
-                    StatusChip(
-                      a.status == 'approved'
-                          ? 'Genehmigt'
-                          : a.status == 'requested'
-                          ? 'Offen'
-                          : 'Abgelehnt',
-                      a.status == 'approved'
-                          ? NahbarColors.green
-                          : a.status == 'requested'
-                          ? NahbarColors.amber
-                          : NahbarColors.rose,
-                    ),
+                    _absenceStatusChip(a),
                   ],
                 ),
                 const SizedBox(height: 6),
@@ -491,13 +534,16 @@ class _MobileAbsenceList extends StatelessWidget {
                   '${dateDe(a.start)} – ${dateDe(a.end)}',
                   style: AppText.small,
                 ),
-                if (a.status == 'requested') ...[
+                if (a.status == 'requested' && appState.canPlan) ...[
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,
                     children: [
                       OutlinedButton(
-                        onPressed: () => appState.rejectAbsence(a.id),
+                        onPressed: () => runApiAction(
+                          context,
+                          () => appState.rejectAbsence(a.id),
+                        ),
                         style: OutlinedButton.styleFrom(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 12,
@@ -507,7 +553,10 @@ class _MobileAbsenceList extends StatelessWidget {
                         child: const Text('Ablehnen'),
                       ),
                       FilledButton(
-                        onPressed: () => appState.approveAbsence(a.id),
+                        onPressed: () => runApiAction(
+                          context,
+                          () => appState.approveAbsence(a.id),
+                        ),
                         style: FilledButton.styleFrom(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 12,
@@ -518,7 +567,11 @@ class _MobileAbsenceList extends StatelessWidget {
                       ),
                     ],
                   ),
-                ],
+                ] else
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: _CancelButton(absence: a),
+                  ),
               ],
             ),
           ),
@@ -585,4 +638,152 @@ class _MobileBalanceList extends StatelessWidget {
       ],
     );
   }
+}
+
+const _absenceTypes = {
+  'vacation': 'Urlaub',
+  'sick': 'Krankmeldung',
+  'other': 'Sonstige Abwesenheit',
+};
+
+/// Dialog to file vacation, a sick note or another absence. Planners pick the
+/// employee; field users always file for themselves.
+void showAbsenceDialog(BuildContext context) {
+  final pageContext = context;
+  final today = DateUtils.dateOnly(DateTime.now());
+  final planner = appState.canPlan;
+  final staff = appState.employees.where((e) => e.active).toList();
+  var type = 'vacation';
+  Employee? employee = staff.firstOrNull;
+  var start = today;
+  var end = today;
+  var note = '';
+  var saving = false;
+
+  showDialog<void>(
+    context: context,
+    builder: (dialogContext) => StatefulBuilder(
+      builder: (context, setDialogState) {
+        Future<void> pick(bool isStart) async {
+          final picked = await showDatePicker(
+            context: context,
+            initialDate: isStart ? start : end,
+            firstDate: DateTime(today.year - 1),
+            lastDate: DateTime(today.year + 2, 12, 31),
+          );
+          if (picked == null) return;
+          setDialogState(() {
+            if (isStart) {
+              start = picked;
+              if (end.isBefore(start)) end = start;
+            } else {
+              end = picked.isBefore(start) ? start : picked;
+            }
+          });
+        }
+
+        return AlertDialog(
+          title: const Text('Abwesenheit erfassen'),
+          scrollable: true,
+          content: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DropdownButtonFormField<String>(
+                  initialValue: type,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Art'),
+                  items: [
+                    for (final entry in _absenceTypes.entries)
+                      DropdownMenuItem(
+                        value: entry.key,
+                        child: Text(entry.value),
+                      ),
+                  ],
+                  onChanged: saving
+                      ? null
+                      : (v) => setDialogState(() => type = v ?? type),
+                ),
+                if (planner && staff.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<Employee>(
+                    initialValue: employee,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: 'Mitarbeiter'),
+                    items: [
+                      for (final e in staff)
+                        DropdownMenuItem(value: e, child: Text(e.name)),
+                    ],
+                    onChanged: saving
+                        ? null
+                        : (v) => setDialogState(() => employee = v),
+                  ),
+                ],
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: saving ? null : () => pick(true),
+                      icon: const Icon(Icons.event, size: 16),
+                      label: Text('Von ${dateDe(start)}'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: saving ? null : () => pick(false),
+                      icon: const Icon(Icons.event, size: 16),
+                      label: Text('Bis ${dateDe(end)}'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                TextFormField(
+                  decoration: const InputDecoration(labelText: 'Bemerkung'),
+                  onChanged: (v) => note = v.trim(),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  type == 'sick'
+                      ? 'Krankmeldungen werden sofort erfasst und verbrauchen keinen Urlaub.'
+                      : 'Wochenenden und Feiertage in NRW zählen nicht als Urlaubstage.',
+                  style: AppText.small,
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: saving ? null : () => Navigator.pop(dialogContext),
+              child: const Text('Abbrechen'),
+            ),
+            FilledButton(
+              onPressed: saving
+                  ? null
+                  : () async {
+                      setDialogState(() => saving = true);
+                      final ok = await runApiAction(
+                        pageContext,
+                        () => appState.requestAbsence(
+                          type: type,
+                          start: start,
+                          end: end,
+                          employeeId: planner ? employee?.id : null,
+                          note: note,
+                        ),
+                      );
+                      if (!dialogContext.mounted) return;
+                      if (ok) {
+                        Navigator.pop(dialogContext);
+                      } else {
+                        setDialogState(() => saving = false);
+                      }
+                    },
+              child: Text(type == 'sick' ? 'Krank melden' : 'Speichern'),
+            ),
+          ],
+        );
+      },
+    ),
+  );
 }
