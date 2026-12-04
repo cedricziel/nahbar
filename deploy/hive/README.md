@@ -38,7 +38,9 @@ auf `main`, nachdem Backend- und Flutter-Job bestanden haben.
    Peer darf die Client-Adresse über `X-Forwarded-For` setzen; alle anderen
    Peers, auch LAN-Hosts auf Port 8088, gelten mit ihrer TCP-Adresse. Ohne die
    Einstellung vertraut nginx niemandem, und IP-gebundene API-Schlüssel sehen
-   die Adresse des Proxys. Läuft der Proxy auf Hive selbst, kann
+   die Adresse des Proxys. Läuft newt als Container auf Hive, kommt Pangolin
+   vom Gateway des App-Netzes; `APP_SUBNET` hält es fest (Standard
+   `10.242.17.0/24`, also `TRUSTED_PROXY_CIDR=10.242.17.1/32`). Läuft der Proxy auf Hive selbst, kann
    `WEB_BIND_ADDRESS=127.0.0.1` den Port zusätzlich vom LAN abschirmen.
    Prüfen: `deploy/hive/test/nginx-trust.sh`.
 5. DNS für `nahbar.58lab.org` auf Pangolin zeigen lassen.

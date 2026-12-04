@@ -56,7 +56,8 @@ Die `.env` liegt neben `docker-compose.yml` auf Hive (`/mnt/hive/apps/matthias/.
 | `CORS_ORIGINS`                  | nein    | `https://nahbar.58lab.org` | Erlaubte Browser-Ursprünge, kommagetrennt.                                                      |
 | `WEB_PORT`                      | nein    | `8088`                     | Host-Port von nginx.                                                                            |
 | `WEB_BIND_ADDRESS`              | nein    | `0.0.0.0`                  | Schnittstelle für den Host-Port. `127.0.0.1`, wenn der Proxy auf Hive selbst läuft.             |
-| `TRUSTED_PROXY_CIDR`            | nein    | `127.0.0.1/32`             | Adresse, mit der Pangolin (newt) nginx erreicht. Nur dieser Peer darf `X-Forwarded-For` setzen. |
+| `TRUSTED_PROXY_CIDR`            | nein    | `127.0.0.1/32`             | Adresse, mit der Pangolin (newt) nginx erreicht. Nur dieser Peer darf `X-Forwarded-For` setzen. Auf Hive: `10.242.17.1/32`, das Gateway von `APP_SUBNET`. |
+| `APP_SUBNET`                    | nein    | `10.242.17.0/24`           | Festes Subnetz des App-Netzes, damit dessen Gateway bei jedem Deployment gleich bleibt. |
 | `OSRM_URL`                      | nein    | leer                       | Routing-Server. Leer: Luftlinie mal Umwegfaktor.                                                |
 | `ROUTE_DETOUR_FACTOR`           | nein    | `1.3`                      | Umwegfaktor für den Luftlinien-Fallback.                                                        |
 | `API_KEY_RATE_LIMIT_PER_MINUTE` | nein    | `60`                       | Anfragen je API-Schlüssel und Minute auf `/mcp`. `0` schaltet ab.                               |
