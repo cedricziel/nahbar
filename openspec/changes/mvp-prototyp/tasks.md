@@ -42,6 +42,7 @@
 - [x] 4.9 Dashboard-Endpoint und -Ansicht mit Kennzahlen, Filtern und Drilldown bauen; API-Test prüft Kennzahlen und Mandantentrennung
 - [x] 4.11 Austrittsdatum je Mitarbeiter speichern, Soll im Austrittsmonat anteilig berechnen und Planung nach dem Austritt blockieren; Tests für Validierung, Soll, Auslastung, Dashboard und Konflikte bestehen
 - [x] 4.12 Austrittsdatum im Stammdatendialog bearbeiten und ausgeschiedene Mitarbeitende aus der Besetzungsauswahl ausblenden; Widget-Tests für Dialog bei 320 px und Auswahl bestehen
+- [x] 4.13 Genehmigten Urlaub und genehmigte Krankheit vom Monats-Soll abziehen; Unit- und API-Tests für Monatswechsel, Wochenende, offene Anträge und Dashboard bestehen
 - [ ] 4.10 Phase 2 auf Hive deployen und URL melden; Dienstplan, Auslastung, Urlaub und Dashboard funktionieren mit Demo-Daten
 
 ## 5. Phase 3 – Rechnungen und Fahrtkosten

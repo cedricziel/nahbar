@@ -462,13 +462,14 @@ func decidedBy(status, userID string) any {
 func workingDays(start, end time.Time) float64 {
 	days := 0.0
 	for d := truncateDay(start); !d.After(end); d = d.AddDate(0, 0, 1) {
-		if d.Weekday() == time.Saturday || d.Weekday() == time.Sunday {
-			continue
+		if isWorkingDay(d) {
+			days++
 		}
-		if holidays.IsNRW(d) {
-			continue
-		}
-		days++
 	}
 	return days
+}
+
+// isWorkingDay reports whether day is Monday to Friday and no NRW holiday.
+func isWorkingDay(day time.Time) bool {
+	return day.Weekday() != time.Saturday && day.Weekday() != time.Sunday && !holidays.IsNRW(day)
 }

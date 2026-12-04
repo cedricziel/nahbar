@@ -27,31 +27,48 @@ func (s *Server) targetFactor() float64 {
 	return defaultTargetFactor
 }
 
+// period is a span of calendar days, both ends inclusive.
+type period struct{ start, end time.Time }
+
 // monthlyTarget derives the monthly target hours from contractual weekly hours.
 // An employee who starts or leaves within the month gets the target pro-rated
 // by the share of working days (Monday to Friday, without NRW holidays) from
 // the start date to the exit date, both inclusive; outside that span there is
-// none. exit is nil when no exit is planned.
-func monthlyTarget(weeklyHours, factor float64, start time.Time, exit *time.Time, month time.Time) float64 {
-	monthStart := time.Date(month.Year(), month.Month(), 1, 0, 0, 0, 0, month.Location())
+// none. exit is nil when no exit is planned. Working days within absent, the
+// approved vacation and sick leave, are taken out as well.
+func monthlyTarget(weeklyHours, factor float64, start time.Time, exit *time.Time, absent []period, month time.Time) float64 {
+	loc := month.Location()
+	monthStart := time.Date(month.Year(), month.Month(), 1, 0, 0, 0, 0, loc)
 	monthEnd := monthStart.AddDate(0, 1, -1)
 	from, to := monthStart, monthEnd
-	if day := inLocation(start, month.Location()); day.After(from) {
+	if day := inLocation(start, loc); day.After(from) {
 		from = day
 	}
 	if exit != nil {
-		if day := inLocation(*exit, month.Location()); day.Before(to) {
+		if day := inLocation(*exit, loc); day.Before(to) {
 			to = day
 		}
-	}
-	if from.After(to) {
-		return 0
 	}
 	total := workingDays(monthStart, monthEnd)
 	if total == 0 {
 		return 0
 	}
-	return weeklyHours * factor * workingDays(from, to) / total
+	due := 0.0
+	for d := from; !d.After(to); d = d.AddDate(0, 0, 1) {
+		if isWorkingDay(d) && !absentOn(absent, d) {
+			due++
+		}
+	}
+	return weeklyHours * factor * due / total
+}
+
+func absentOn(absent []period, day time.Time) bool {
+	for _, p := range absent {
+		if !day.Before(inLocation(p.start, day.Location())) && !day.After(inLocation(p.end, day.Location())) {
+			return true
+		}
+	}
+	return false
 }
 
 // inLocation returns the calendar day of t at midnight in loc.
@@ -91,6 +108,11 @@ func (s *Server) utilization(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	absences, err := s.approvedAbsences(r, month)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not load utilization")
+		return
+	}
 	rows, err := s.q(r).Query(r.Context(), `
 		SELECT e.id::text, e.first_name || ' ' || e.last_name, e.team, e.location, e.employment_type, e.weekly_hours, e.start_date, e.exit_date,
 		       COALESCE(SUM(CASE WHEN v.status IN ('planned','in_progress','completed')
@@ -122,7 +144,7 @@ func (s *Server) utilization(w http.ResponseWriter, r *http.Request) {
 			fail(w, http.StatusInternalServerError, "could not read utilization")
 			return
 		}
-		item.TargetHours = round2(monthlyTarget(weekly, s.targetFactor(), start, exit, month))
+		item.TargetHours = round2(monthlyTarget(weekly, s.targetFactor(), start, exit, absences[item.EmployeeID], month))
 		item.PlannedHours = round1(item.PlannedHours)
 		item.ActualHours = round1(item.ActualHours)
 		item.Utilization, item.Status = utilizationStatus(item.ActualHours, item.TargetHours)
@@ -144,6 +166,30 @@ func (s *Server) utilization(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, resp)
+}
+
+// approvedAbsences returns the approved vacation and sick leave overlapping
+// month, keyed by employee id; they reduce the target hours.
+func (s *Server) approvedAbsences(r *http.Request, month time.Time) (map[string][]period, error) {
+	rows, err := s.q(r).Query(r.Context(), `
+		SELECT employee_id::text, start_date, end_date FROM absences
+		WHERE tenant_id=$1 AND status='approved' AND type IN ('vacation','sick')
+		  AND start_date < $3::date AND end_date >= $2::date`,
+		claimsFrom(r.Context()).TenantID, month.Format(dayLayout), month.AddDate(0, 1, 0).Format(dayLayout))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string][]period{}
+	for rows.Next() {
+		var id string
+		var p period
+		if err := rows.Scan(&id, &p.start, &p.end); err != nil {
+			return nil, err
+		}
+		out[id] = append(out[id], p)
+	}
+	return out, rows.Err()
 }
 
 // employeeFilterOptions returns the distinct non-empty teams and locations of

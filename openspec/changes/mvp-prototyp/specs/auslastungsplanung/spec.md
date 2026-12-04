@@ -35,7 +35,22 @@ Das System SHALL je Mitarbeiter aus den vertraglichen Wochenstunden einen Monats
 - **WHEN** ein Benutzer die Auslastung oder das Dashboard für März 2027 öffnet und ein Mitarbeiter am 12. Februar 2027 ausgeschieden ist
 - **THEN** erscheint der Mitarbeiter nicht in der Auslastungsliste und zählt weder zu den aktiven Mitarbeitern noch zum Soll der durchschnittlichen Auslastung
 
-Arbeitstage sind Montag bis Freitag ohne gesetzliche Feiertage in Nordrhein-Westfalen. Eintritts- und Austrittstag zählen mit. Genehmigte Abwesenheiten mindern das Soll nicht. Tritt ein Mitarbeiter erst nach dem Monat ein, hat er in diesem Monat kein Soll und wird als „ohne Soll" ausgewiesen.
+#### Scenario: Genehmigter Urlaub mindert das Soll
+
+- **WHEN** ein Mitarbeiter mit 20 Wochenstunden im Februar 2027 (20 Arbeitstage) vom 8. bis 12. Februar genehmigten Urlaub und am 15. Februar eine genehmigte Krankmeldung hat
+- **THEN** zeigt das System 60,62 Soll-Stunden (86,6 × 14 / 20), und die durchschnittliche Auslastung im Dashboard rechnet mit diesem geminderten Soll
+
+#### Scenario: Nur genehmigte Abwesenheiten an Arbeitstagen zählen
+
+- **WHEN** für einen Mitarbeiter im Monat ein noch offener Urlaubsantrag, eine genehmigte Abwesenheit der Art „Sonstiges" und eine genehmigte Krankmeldung über ein Wochenende oder einen Feiertag vorliegen
+- **THEN** bleibt sein Monats-Sollwert unverändert
+
+#### Scenario: Abwesenheit über den Monatswechsel
+
+- **WHEN** ein genehmigter Urlaub vom 25. Februar bis 5. März 2027 dauert
+- **THEN** mindert er das Februar-Soll nur um die zwei Arbeitstage 25. und 26. Februar
+
+Arbeitstage sind Montag bis Freitag ohne gesetzliche Feiertage in Nordrhein-Westfalen. Eintritts- und Austrittstag zählen mit. Genehmigter Urlaub und genehmigte Krankheit mindern das Soll um den Anteil ihrer Arbeitstage im Beschäftigungszeitraum des Monats; offene, abgelehnte oder stornierte Anträge und Abwesenheiten der Art „Sonstiges" mindern es nicht. Tritt ein Mitarbeiter erst nach dem Monat ein, hat er in diesem Monat kein Soll und wird als „ohne Soll" ausgewiesen.
 
 ### Requirement: Plan- und Ist-Stunden
 
