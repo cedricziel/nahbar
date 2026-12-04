@@ -5,6 +5,7 @@ import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'assistant.dart' show showMcpKeys;
+import 'billing_details.dart';
 import 'catalog_dialogs.dart';
 import 'dunning_fees.dart';
 import 'mileage_rate.dart';
@@ -15,7 +16,7 @@ class SettingsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 6,
+      length: 7,
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
@@ -62,6 +63,7 @@ class SettingsPage extends StatelessWidget {
                   Tab(text: 'Leistungen & Preise'),
                   Tab(text: 'Kostenträger'),
                   Tab(text: 'Mandant'),
+                  Tab(text: 'Rechnungsdaten'),
                   Tab(text: 'Fahrtkosten'),
                   Tab(text: 'Mahnwesen'),
                   Tab(text: 'Rollen & Rechte'),
@@ -76,6 +78,7 @@ class SettingsPage extends StatelessWidget {
                   _ServicesTab(),
                   _PayersTab(),
                   _TenantTab(),
+                  SingleChildScrollView(child: BillingDetailsCard()),
                   SingleChildScrollView(child: MileageRateCard()),
                   SingleChildScrollView(child: DunningFeesCard()),
                   _RolesTab(),
