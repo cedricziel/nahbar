@@ -10,10 +10,6 @@ import (
 	"matthias/api/internal/travel"
 )
 
-// defaultRateCents is the Kilometerpauschale in cents per km. A per-tenant
-// rate with a validity date is not implemented yet.
-const defaultRateCents = 30
-
 const (
 	// A geotag farther than this from the client's address is not trusted:
 	// the address stands in, so a manipulated position cannot inflate a trip.
@@ -57,7 +53,6 @@ type tripKey struct {
 
 type existingTrip struct {
 	id, status, source string
-	rate               int
 	attached           bool
 }
 
@@ -79,6 +74,10 @@ func (s *Server) deriveTrips(ctx context.Context, q Querier, tenantID, employeeI
 		return err
 	}
 	home, office, err := tripBases(ctx, q, tenantID, employeeID)
+	if err != nil {
+		return err
+	}
+	rate, err := mileageRateOn(ctx, q, tenantID, day)
 	if err != nil {
 		return err
 	}
@@ -104,22 +103,19 @@ func (s *Server) deriveTrips(ctx context.Context, q Querier, tenantID, employeeI
 			continue
 		}
 		keep[key] = true
-		status, km, source, rate := "complete", leg.Distance.Km, leg.Distance.Source, defaultRateCents
+		status, km, source := "complete", leg.Distance.Km, leg.Distance.Source
 		if !leg.Complete {
 			status, km, source = "incomplete", 0, travel.SourceEstimate
-		}
-		if found {
-			rate = cur.rate
 		}
 		amount := tripAmountCents(km, rate)
 		if found {
 			if _, err := q.Exec(ctx, `
 				UPDATE trips SET from_label=$1, from_lat=$2, from_lng=$3, to_label=$4, to_lat=$5, to_lng=$6,
-					distance_km=$7, distance_source=$8, amount_cents=$9, status=$10
-				WHERE tenant_id=$11 AND id=$12
+					distance_km=$7, distance_source=$8, rate_cents=$9, amount_cents=$10, status=$11
+				WHERE tenant_id=$12 AND id=$13
 				  AND statement_id IS NULL AND distance_source <> 'manual' AND status <> 'discarded'`,
 				leg.FromLabel, leg.From.Lat, leg.From.Lng, leg.ToLabel, leg.To.Lat, leg.To.Lng,
-				km, source, amount, status, tenantID, cur.id); err != nil {
+				km, source, rate, amount, status, tenantID, cur.id); err != nil {
 				return err
 			}
 			continue
@@ -223,7 +219,7 @@ func tripBases(ctx context.Context, q Querier, tenantID, employeeID string) (hom
 
 func derivedTrips(ctx context.Context, q Querier, tenantID, employeeID string, day time.Time) (map[tripKey]existingTrip, error) {
 	rows, err := q.Query(ctx, `
-		SELECT id::text, leg, visit_id::text, status, distance_source, rate_cents, statement_id IS NOT NULL
+		SELECT id::text, leg, visit_id::text, status, distance_source, statement_id IS NOT NULL
 		FROM trips
 		WHERE tenant_id=$1 AND employee_id=$2 AND trip_date=$3 AND leg IS NOT NULL AND visit_id IS NOT NULL`,
 		tenantID, employeeID, day)
@@ -238,7 +234,7 @@ func derivedTrips(ctx context.Context, q Querier, tenantID, employeeID string, d
 			key  tripKey
 			kind string
 		)
-		if err := rows.Scan(&t.id, &kind, &key.visitID, &t.status, &t.source, &t.rate, &t.attached); err != nil {
+		if err := rows.Scan(&t.id, &kind, &key.visitID, &t.status, &t.source, &t.attached); err != nil {
 			return nil, err
 		}
 		key.kind = travel.LegKind(kind)

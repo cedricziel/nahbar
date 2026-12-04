@@ -151,6 +151,9 @@ func (s *Server) Handler() http.Handler {
 			r.Post("/visits/{id}/checkin", s.checkIn)
 			r.Post("/visits/{id}/checkout", s.checkOut)
 
+			r.Get("/mileage-rates", s.listMileageRates)
+			r.With(s.requireRoles("office", "pdl")).Post("/mileage-rates", s.setMileageRate)
+
 			r.Get("/trips", s.listTrips)
 			r.With(s.requireRoles("office", "pdl", "teamlead")).Post("/trips/{id}/correct", s.correctTrip)
 			r.With(s.requireRoles("office", "pdl", "teamlead")).Post("/trips/{id}/discard", s.discardTrip)
