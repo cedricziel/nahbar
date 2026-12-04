@@ -36,6 +36,8 @@ Future<void> pumpHost(
 
 Finder field(String label) => find.widgetWithText(TextField, label);
 
+var armReloadFailure = false;
+
 void main() {
   setUpAll(() => initializeDateFormatting('de_DE'));
 
@@ -173,6 +175,90 @@ void main() {
       expect(today.priceCents, 3300);
     },
   );
+
+  test('renaming a service keeps its scheduled price in demo mode', () async {
+    final service = ServiceType('s-keep', 'Alt', 'einzelbetreuung', 3000);
+    await appState.saveServiceType(service);
+    addTearDown(
+      () => appState.serviceTypes.removeWhere((s) => s.id == service.id),
+    );
+    final tomorrow = DateTime.now().add(const Duration(days: 1));
+    await appState.saveServiceType(
+      ServiceType('s-keep', 'Alt', 'einzelbetreuung', 3600),
+      validFrom: tomorrow,
+    );
+
+    await appState.saveServiceType(
+      ServiceType('s-keep', 'Neu', 'einzelbetreuung', 3000),
+      validFrom: DateTime.now(),
+    );
+    final renamed = appState.serviceTypes.firstWhere((s) => s.id == service.id);
+    expect(renamed.name, 'Neu');
+    expect(renamed.nextPriceCents, 3600);
+    expect(renamed.nextValidFrom, isNotNull);
+  });
+
+  test(
+    'a payer that clients still use is only deactivated in demo mode',
+    () async {
+      final payer = Payer('p-used', 'Genutzt', 'pflegekasse', '108018007');
+      appState.payers.add(payer);
+      final client = Client(
+        id: 'c-used',
+        firstName: 'Mit',
+        lastName: 'Kostenträger',
+        birthDate: DateTime(1940, 1, 1),
+        careLevel: 2,
+        street: '',
+        zip: '',
+        city: '',
+        phone: '',
+        payer: payer.name,
+        payerId: payer.id,
+        billingMode: 'Abtretung',
+        budgetCents: 13100,
+        usedCents: 0,
+        status: 'active',
+      );
+      appState.clients.add(client);
+      addTearDown(() {
+        appState.clients.remove(client);
+        appState.payers.removeWhere((p) => p.id == payer.id);
+      });
+
+      expect(await appState.deletePayer(payer), isFalse);
+      expect(
+        appState.payers.singleWhere((p) => p.id == payer.id).active,
+        isFalse,
+      );
+
+      final free = Payer('p-free', 'Frei', 'self_payer', '');
+      appState.payers.add(free);
+      expect(await appState.deletePayer(free), isTrue);
+      expect(appState.payers.any((p) => p.id == free.id), isFalse);
+    },
+  );
+
+  testWidgets('a new client defaults to the first active payer', (
+    tester,
+  ) async {
+    final inactive = Payer('p-off', 'Inaktiv', 'other', '', active: false);
+    appState.payers.insert(0, inactive);
+    addTearDown(() => appState.payers.removeWhere((p) => p.id == inactive.id));
+    final firstActive = appState.payers.firstWhere((p) => p.active);
+
+    await pumpHost(tester, (context) => showClientDialog(context));
+    await tester.enterText(field('Vorname'), 'Aktiv');
+    await tester.enterText(field('Nachname'), 'Kasse');
+    await tester.tap(find.text('Geburtsdatum auswählen'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Anlegen'));
+    await tester.pumpAndSettle();
+
+    expect(appState.clients.last.payerId, firstActive.id);
+  });
 
   testWidgets('a new employee needs a name and is listed afterwards', (
     tester,
@@ -345,6 +431,39 @@ void main() {
         expect(state.serviceTypes.single.active, isFalse);
       },
     );
+
+    test('a deactivation stays applied when the reload fails', () async {
+      final state = apiState((request) {
+        if (request.method == 'DELETE') {
+          return {'id': 's1', 'result': 'deactivated'};
+        }
+        if (request.path == '/service-types' && request.method == 'GET') {
+          if (armReloadFailure) {
+            throw DioException(requestOptions: request);
+          }
+          return {
+            'items': [
+              {
+                'id': 's1',
+                'name': 'Einzelbetreuung',
+                'category': 'einzelbetreuung',
+                'priceCents': 3500,
+                'active': true,
+              },
+            ],
+          };
+        }
+        return defaultResponse(request);
+      });
+      addTearDown(state.dispose);
+      await state.connect('demo@matthias.de', 'demo1234');
+      armReloadFailure = true;
+      addTearDown(() => armReloadFailure = false);
+
+      final removed = await state.deleteServiceType(state.serviceTypes.single);
+      expect(removed, isFalse);
+      expect(state.serviceTypes.single.active, isFalse);
+    });
   });
 }
 

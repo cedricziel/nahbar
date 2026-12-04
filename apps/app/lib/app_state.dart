@@ -884,7 +884,8 @@ class AppState extends ChangeNotifier {
       final current = serviceTypes.firstWhere((x) => x.id == s.id);
       DateTime dayOf(DateTime d) => DateTime(d.year, d.month, d.day);
       final from = validFrom == null ? null : dayOf(validFrom);
-      // Like the API, a price effective in the future leaves the current one in place.
+      // Like the API, a price effective in the future leaves the current one
+      // in place; edits without a new future price keep the pending one.
       final scheduled =
           from != null &&
           from.isAfter(dayOf(DateTime.now())) &&
@@ -892,19 +893,17 @@ class AppState extends ChangeNotifier {
       _replace(
         serviceTypes,
         (x) => x.id == s.id,
-        scheduled
-            ? ServiceType(
-                s.id,
-                s.name,
-                s.category,
-                current.priceCents,
-                active: s.active,
-                code: s.code,
-                unit: s.unit,
-                nextPriceCents: s.priceCents,
-                nextValidFrom: from,
-              )
-            : s,
+        ServiceType(
+          s.id,
+          s.name,
+          s.category,
+          scheduled ? current.priceCents : s.priceCents,
+          active: s.active,
+          code: s.code,
+          unit: s.unit,
+          nextPriceCents: scheduled ? s.priceCents : current.nextPriceCents,
+          nextValidFrom: scheduled ? from : current.nextValidFrom,
+        ),
       );
     }
     notifyListeners();
@@ -933,6 +932,7 @@ class AppState extends ChangeNotifier {
     serviceTypes,
     (x) => x.id == s.id,
     _api.serviceTypes,
+    deactivated: (x) => x.deactivated(),
   );
 
   Future<bool> deletePayer(Payer p) => _removeCatalogEntry(
@@ -941,6 +941,8 @@ class AppState extends ChangeNotifier {
     payers,
     (x) => x.id == p.id,
     _api.payers,
+    deactivated: (x) => x.deactivated(),
+    referenced: (x) => clients.any((c) => c.payerId == x.id),
   );
 
   Future<bool> _removeCatalogEntry<T>(
@@ -948,22 +950,39 @@ class AppState extends ChangeNotifier {
     String id,
     List<T> list,
     bool Function(T) match,
-    Future<List<T>> Function() reload,
-  ) async {
+    Future<List<T>> Function() reload, {
+    required T Function(T) deactivated,
+    bool Function(T)? referenced,
+  }) async {
     if (!connected) {
-      list.removeWhere(match);
+      final inUse = referenced != null && referenced(list.firstWhere(match));
+      inUse
+          ? _replace(list, match, deactivated(list.firstWhere(match)))
+          : list.removeWhere(match);
       notifyListeners();
-      return true;
+      return !inUse;
     }
     var removed = false;
-    await _save(
+    await _save<List<T>?>(
       '$collection-$id',
       () async {
         removed = await _api.removeCatalogEntry(collection, id) == 'deleted';
-        return removed ? const <Never>[] : await reload();
+        if (removed) return null;
+        // The server already deactivated the entry; a failing reload must not hide that.
+        try {
+          return await reload();
+        } on Exception {
+          return null;
+        }
       },
       (reloaded) {
-        removed ? list.removeWhere(match) : _replaceAll(list, reloaded);
+        if (removed) {
+          list.removeWhere(match);
+        } else if (reloaded != null) {
+          _replaceAll(list, reloaded);
+        } else {
+          _replace(list, match, deactivated(list.firstWhere(match)));
+        }
       },
     );
     return removed;

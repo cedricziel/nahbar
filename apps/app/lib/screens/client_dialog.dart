@@ -70,7 +70,7 @@ class _ClientDialogState extends State<ClientDialog>
   late bool signed = widget.existing?.assignmentSigned ?? false;
   late String? payerId = editing
       ? widget.existing!.payerId
-      : appState.payers.firstOrNull?.id;
+      : appState.payers.where((p) => p.active).firstOrNull?.id;
 
   bool get editing => widget.existing != null;
 

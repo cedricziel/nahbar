@@ -200,6 +200,18 @@ class ServiceType {
   };
 
   String get categoryLabel => categories[category] ?? category;
+
+  ServiceType deactivated() => ServiceType(
+    id,
+    name,
+    category,
+    priceCents,
+    active: false,
+    code: code,
+    unit: unit,
+    nextPriceCents: nextPriceCents,
+    nextValidFrom: nextValidFrom,
+  );
 }
 
 class Payer {
@@ -235,6 +247,19 @@ class Payer {
     'other': 'Sonstiger',
   };
   String get typeLabel => types[type] ?? 'Sonstiger';
+
+  Payer deactivated() => Payer(
+    id,
+    name,
+    type,
+    ik,
+    email: email,
+    phone: phone,
+    street: street,
+    zip: zip,
+    city: city,
+    active: false,
+  );
 }
 
 class Assignment {
