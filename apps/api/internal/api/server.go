@@ -107,6 +107,8 @@ func (s *Server) Handler() http.Handler {
 			r.With(s.requireRoles("office", "pdl", "teamlead")).Put("/assignments/{id}", s.updateAssignment)
 			r.With(s.requireRoles("office", "pdl", "teamlead")).Delete("/assignments/{id}", s.deleteAssignment)
 
+			r.With(s.requireRoles("office", "pdl", "teamlead")).Post("/schedule/publish", s.publishSchedule)
+
 			r.Get("/utilization", s.utilization)
 
 			r.Get("/absences", s.listAbsences)
@@ -124,6 +126,7 @@ func (s *Server) Handler() http.Handler {
 
 			r.Get("/visits", s.listVisits)
 			r.Get("/visits/{id}", s.getVisit)
+			r.With(s.requireRoles("office", "pdl", "teamlead")).Post("/visits/{id}/substitute", s.substituteVisit)
 			r.Post("/visits/{id}/checkin", s.checkIn)
 			r.Post("/visits/{id}/checkout", s.checkOut)
 

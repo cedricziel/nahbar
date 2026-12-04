@@ -95,20 +95,23 @@ func (s *Server) schedule(w http.ResponseWriter, r *http.Request) {
 		employees = append(employees, e)
 	}
 
-	args := []any{c.TenantID, weekStart, weekEnd}
+	args := []any{c.TenantID, weekStart, weekEnd, weekStart.Format("2006-01-02")}
 	where := "a.tenant_id=$1 AND a.active=true AND a.valid_from <= $3 AND (a.valid_to IS NULL OR a.valid_to >= $2)"
 	if c.Role == "teamlead" {
 		args = append(args, c.Team)
-		where += " AND e.team=$4"
+		where += " AND e.team=$5"
 	}
 	rows, err := s.q(r).Query(r.Context(), `
 		SELECT a.id::text, a.client_id::text, c.first_name || ' ' || c.last_name,
-		       a.employee_id::text, a.service_type_id::text, s.name, a.weekday,
-		       to_char(a.start_time,'HH24:MI'), to_char(a.end_time,'HH24:MI'), a.notes
+		       e.id::text, a.service_type_id::text, s.name, a.weekday,
+		       to_char(a.start_time,'HH24:MI'), to_char(a.end_time,'HH24:MI'), a.notes,
+		       COALESCE(v.id::text,''), CASE WHEN v.id IS NULL THEN '' ELSE `+publishStateSQL+` END
 		FROM assignments a
 		JOIN clients c ON c.id=a.client_id
-		JOIN employees e ON e.id=a.employee_id
 		JOIN service_types s ON s.id=a.service_type_id
+		LEFT JOIN visits v ON v.tenant_id=a.tenant_id AND v.assignment_id=a.id AND v.status <> 'cancelled'
+		     AND v.planned_start::date = $4::date + a.weekday - 1
+		JOIN employees e ON e.id=COALESCE(v.employee_id, a.employee_id)
 		WHERE `+where+` ORDER BY a.weekday, a.start_time`, args...)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not load schedule")
@@ -119,7 +122,7 @@ func (s *Server) schedule(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var a ScheduleAssignment
 		if err := rows.Scan(&a.ID, &a.ClientID, &a.ClientName, &a.EmployeeID, &a.ServiceTypeID,
-			&a.ServiceName, &a.Weekday, &a.StartTime, &a.EndTime, &a.Notes); err != nil {
+			&a.ServiceName, &a.Weekday, &a.StartTime, &a.EndTime, &a.Notes, &a.VisitID, &a.PublishState); err != nil {
 			fail(w, http.StatusInternalServerError, "could not read schedule")
 			return
 		}
@@ -177,6 +180,9 @@ func (s *Server) updateAssignment(w http.ResponseWriter, r *http.Request) {
 	}
 	validFrom := parseDateOrToday(req.ValidFrom)
 	validTo, _ := parseOptionalDate(req.ValidTo)
+	var previousEmployee string
+	_ = s.q(r).QueryRow(r.Context(), `SELECT employee_id::text FROM assignments WHERE tenant_id=$1 AND id=$2`, c.TenantID, id).Scan(&previousEmployee)
+	carry := s.snapshotFutureVisits(r, c.TenantID, id)
 	tag, err := s.q(r).Exec(r.Context(), `
 		UPDATE assignments SET client_id=$1, employee_id=$2, service_type_id=$3, weekday=$4,
 			start_time=$5, end_time=$6, valid_from=$7, valid_to=$8, active=$9, notes=$10
@@ -189,6 +195,7 @@ func (s *Server) updateAssignment(w http.ResponseWriter, r *http.Request) {
 	}
 	_, _ = s.q(r).Exec(r.Context(), `DELETE FROM visits WHERE tenant_id=$1 AND assignment_id=$2 AND status='planned' AND planned_start > now()`, c.TenantID, id)
 	s.ensureVisits(r, c.TenantID, id)
+	s.restoreVisitState(r, c.TenantID, id, previousEmployee == req.EmployeeID, carry)
 	s.audit(r, "update", "assignment", id, nil, req)
 	item, _ := scanAssignment(s.q(r).QueryRow(r.Context(), assignmentSelect+" WHERE a.tenant_id=$1 AND a.id=$2", c.TenantID, id))
 	writeJSON(w, http.StatusOK, item)

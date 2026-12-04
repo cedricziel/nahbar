@@ -166,6 +166,10 @@ type ScheduleAssignment struct {
 	EndTime       string `json:"endTime"`
 	Status        string `json:"status"`
 	Notes         string `json:"notes"`
+	// VisitID and PublishState describe the visit this series produces in the
+	// requested week; the employee is the effective one after a substitution.
+	VisitID      string `json:"visitId"`
+	PublishState string `json:"publishState"`
 }
 
 type ScheduleResponse struct {
@@ -261,6 +265,10 @@ type Visit struct {
 	PhotoURLs     []string   `json:"photoUrls"`
 	VoiceNoteURL  string     `json:"voiceNoteUrl"`
 	InvoiceID     *string    `json:"invoiceId,omitempty"`
+	// PublishState is "draft", "published" or "changed" (edited since publishing).
+	PublishState         string  `json:"publishState"`
+	OriginalEmployeeID   *string `json:"originalEmployeeId,omitempty"`
+	OriginalEmployeeName *string `json:"originalEmployeeName,omitempty"`
 }
 
 type Trip struct {

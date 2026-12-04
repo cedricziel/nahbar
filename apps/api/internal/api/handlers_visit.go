@@ -20,11 +20,13 @@ const visitSelect = `
 	       v.service_type_id::text, s.name,
 	       v.planned_start, v.planned_end, v.actual_start, v.actual_end, v.status,
 	       v.price_cents, v.notes, v.signature_data, v.photo_urls::text, v.voice_note_url,
-	       COALESCE(v.invoice_id::text,'')
+	       COALESCE(v.invoice_id::text,''),
+	       ` + publishStateSQL + `, v.original_employee_id::text, oe.first_name || ' ' || oe.last_name
 	FROM visits v
 	JOIN clients c ON c.id=v.client_id
 	JOIN employees e ON e.id=v.employee_id
-	JOIN service_types s ON s.id=v.service_type_id`
+	JOIN service_types s ON s.id=v.service_type_id
+	LEFT JOIN employees oe ON oe.id=v.original_employee_id`
 
 type checkInRequest struct {
 	Lat       *float64   `json:"lat"`
@@ -58,7 +60,7 @@ func (s *Server) listVisits(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		args = append(args, c.EmployeeID)
-		where = append(where, "v.employee_id=$"+itoa(len(args)))
+		where = append(where, "v.employee_id=$"+itoa(len(args)), "v.published_at IS NOT NULL")
 	}
 	if v := strings.TrimSpace(r.URL.Query().Get("date")); v != "" {
 		if d, err := parseDate(v); err == nil {
@@ -138,6 +140,10 @@ func (s *Server) getVisit(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusForbidden, "visit is not yours")
 		return
 	}
+	if c.Role == "field" && item.PublishState == "draft" {
+		fail(w, http.StatusNotFound, "visit not found")
+		return
+	}
 	writeJSON(w, http.StatusOK, item)
 }
 
@@ -163,14 +169,15 @@ func (s *Server) checkIn(w http.ResponseWriter, r *http.Request) {
 		clientLat, clientLng                    float64
 		clientName                              string
 		plannedStart                            time.Time
+		published                               bool
 	)
 	err := s.q(r).QueryRow(r.Context(), `
 		SELECT v.employee_id::text, v.client_id::text, v.status, COALESCE(v.invoice_id::text,''),
-		       c.lat, c.lng, c.first_name || ' ' || c.last_name, v.planned_start
+		       c.lat, c.lng, c.first_name || ' ' || c.last_name, v.planned_start, v.published_at IS NOT NULL
 		FROM visits v JOIN clients c ON c.id=v.client_id
 		WHERE v.tenant_id=$1 AND v.id=$2`, c.TenantID, id).
-		Scan(&employeeID, &clientID, &status, &invoiceID, &clientLat, &clientLng, &clientName, &plannedStart)
-	if err != nil {
+		Scan(&employeeID, &clientID, &status, &invoiceID, &clientLat, &clientLng, &clientName, &plannedStart, &published)
+	if err != nil || (c.Role == "field" && !published) {
 		fail(w, http.StatusNotFound, "visit not found")
 		return
 	}
@@ -234,14 +241,15 @@ func (s *Server) checkOut(w http.ResponseWriter, r *http.Request) {
 		employeeID, clientID, status, invoiceID string
 		clientLat, clientLng, priceCents        float64
 		clientName                              string
+		published                               bool
 	)
 	err := s.q(r).QueryRow(r.Context(), `
 		SELECT v.employee_id::text, v.client_id::text, v.status, COALESCE(v.invoice_id::text,''),
-		       c.lat, c.lng, c.first_name || ' ' || c.last_name, v.price_cents
+		       c.lat, c.lng, c.first_name || ' ' || c.last_name, v.price_cents, v.published_at IS NOT NULL
 		FROM visits v JOIN clients c ON c.id=v.client_id
 		WHERE v.tenant_id=$1 AND v.id=$2`, c.TenantID, id).
-		Scan(&employeeID, &clientID, &status, &invoiceID, &clientLat, &clientLng, &clientName, &priceCents)
-	if err != nil {
+		Scan(&employeeID, &clientID, &status, &invoiceID, &clientLat, &clientLng, &clientName, &priceCents, &published)
+	if err != nil || (c.Role == "field" && !published) {
 		fail(w, http.StatusNotFound, "visit not found")
 		return
 	}
@@ -302,7 +310,8 @@ func scanVisit(row interface{ Scan(...any) error }) (Visit, error) {
 		&item.ClientCity, &item.ClientPhone, &item.EmployeeID, &item.EmployeeName,
 		&item.ServiceTypeID, &item.ServiceName, &item.PlannedStart, &item.PlannedEnd,
 		&item.ActualStart, &item.ActualEnd, &item.Status, &item.PriceCents, &item.Notes,
-		&item.SignatureData, &photos, &item.VoiceNoteURL, &item.InvoiceID)
+		&item.SignatureData, &photos, &item.VoiceNoteURL, &item.InvoiceID,
+		&item.PublishState, &item.OriginalEmployeeID, &item.OriginalEmployeeName)
 	if err != nil {
 		return item, err
 	}
