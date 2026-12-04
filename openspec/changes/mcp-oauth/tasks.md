@@ -15,7 +15,7 @@
 ## 3. Token und Zugriff
 
 - [ ] 3.1 `POST /oauth/token` (Code, PKCE, Refresh-Rotation, Wiederverwendungserkennung) und `POST /oauth/revoke`; Tests bestehen
-- [ ] 3.2 `authenticateAny` nimmt OAuth-Token an (Zielgruppe, Ablauf, Widerruf, aktuelle Rolle, Ratenbegrenzung), Migration `025_audit_oauth_grant.sql`; Tests bestehen
+- [ ] 3.2 `authenticateAny` nimmt OAuth-Token an (Zielgruppe, Ablauf, Widerruf, aktuelle Rolle, Ratenbegrenzung), Migration `028_audit_oauth_grant.sql`; Tests bestehen
 - [ ] 3.3 `/api/v1/oauth/grants` (eigene und, für `office`/`pdl`, alle Freigaben) mit Widerruf; Tests bestehen
 - [ ] 3.4 Sicherheits-Routentabelle und Sicherheitssuite um OAuth erweitern, E2E-Lauf DCR → Autorisieren → Token → `tools/list` → Refresh → Widerruf; `verify` besteht
 
