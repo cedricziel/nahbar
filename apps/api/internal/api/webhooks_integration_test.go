@@ -412,3 +412,23 @@ func mustJSON(t *testing.T, v any) string {
 	}
 	return string(b)
 }
+
+func TestWebhookTestAndRetryAreRefusedWhilePaused(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	office := fx.Tokens["office"]
+	id := e.createWebhook(t, office, "https://erp.example.org/hook", "invoice.issued")["id"].(string)
+	delivery := e.expect(t, http.StatusAccepted, "POST", "/api/v1/webhooks/"+id+"/test", office, nil)["id"].(string)
+	e.exec(t, `UPDATE webhook_deliveries SET status='failed' WHERE id=$1`, delivery)
+	e.expect(t, 200, "PATCH", "/api/v1/webhooks/"+id, office, map[string]any{"active": false})
+
+	e.expect(t, http.StatusConflict, "POST", "/api/v1/webhooks/"+id+"/test", office, nil)
+	e.expect(t, http.StatusConflict, "POST", "/api/v1/webhooks/"+id+"/deliveries/"+delivery+"/retry", office, nil)
+	if got := e.scalar(t, `SELECT count(*)::text FROM webhook_deliveries WHERE subscription_id=$1`, id); got != "1" {
+		t.Errorf("%s deliveries, want the refused test event not to be queued", got)
+	}
+
+	e.expect(t, 200, "PATCH", "/api/v1/webhooks/"+id, office, map[string]any{"active": true})
+	e.expect(t, http.StatusAccepted, "POST", "/api/v1/webhooks/"+id+"/test", office, nil)
+	e.expect(t, 200, "POST", "/api/v1/webhooks/"+id+"/deliveries/"+delivery+"/retry", office, nil)
+}

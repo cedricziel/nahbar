@@ -85,6 +85,15 @@ func (s *Server) routeWebhook(w http.ResponseWriter, r *http.Request) (WebhookSu
 	return WebhookSubscription{}, false
 }
 
+// refusePausedWebhook answers 409 for a paused subscription, whose deliveries
+// would not be sent anyway.
+func refusePausedWebhook(w http.ResponseWriter, hook WebhookSubscription) bool {
+	if !hook.Active {
+		fail(w, http.StatusConflict, "webhook is paused")
+	}
+	return !hook.Active
+}
+
 func (s *Server) webhookEventTypes(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"items": webhooks.Catalog()})
 }
@@ -245,7 +254,7 @@ func (s *Server) rotateWebhookSecret(w http.ResponseWriter, r *http.Request) {
 // testWebhook queues a webhook.test event; the worker sends it.
 func (s *Server) testWebhook(w http.ResponseWriter, r *http.Request) {
 	hook, ok := s.routeWebhook(w, r)
-	if !ok {
+	if !ok || refusePausedWebhook(w, hook) {
 		return
 	}
 	d, err := scanDelivery(s.q(r).QueryRow(r.Context(), `
@@ -306,7 +315,7 @@ func (s *Server) listWebhookDeliveries(w http.ResponseWriter, r *http.Request) {
 // full set of attempts. The event ID stays, so receivers can recognise it.
 func (s *Server) retryWebhookDelivery(w http.ResponseWriter, r *http.Request) {
 	hook, ok := s.routeWebhook(w, r)
-	if !ok {
+	if !ok || refusePausedWebhook(w, hook) {
 		return
 	}
 	id := chi.URLParam(r, "deliveryId")
