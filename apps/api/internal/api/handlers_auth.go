@@ -44,16 +44,16 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var (
-		userID, tenantID, tenantName, name, email, role, team, employeeID, clientID, hash string
+		claims auth.Claims
+		hash   *string
 	)
 	err := s.db.QueryRow(r.Context(), `
-		SELECT u.id::text, u.tenant_id::text, t.name, u.name, u.email, u.role, u.team,
-		       COALESCE(u.employee_id::text,''), COALESCE(u.client_id::text,''), u.password_hash
-		FROM users u JOIN tenants t ON t.id = u.tenant_id
-		WHERE lower(u.email) = lower($1) AND u.active = true
-		ORDER BY u.created_at LIMIT 1`, req.Email).
-		Scan(&userID, &tenantID, &tenantName, &name, &email, &role, &team, &employeeID, &clientID, &hash)
-	if err != nil || !auth.CheckPassword(hash, req.Password) {
+		SELECT user_id::text, tenant_id::text, tenant_name, name, email, role, team,
+		       employee_id, client_id, password_hash, token_version
+		FROM lookup_login($1)`, req.Email).
+		Scan(&claims.UserID, &claims.TenantID, &claims.TenantName, &claims.Name, &claims.Email, &claims.Role,
+			&claims.Team, &claims.EmployeeID, &claims.ClientID, &hash, &claims.TokenVersion)
+	if err != nil || hash == nil || !auth.CheckPassword(*hash, req.Password) {
 		fail(w, http.StatusUnauthorized, "invalid credentials")
 		return
 	}
@@ -61,33 +61,24 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	// would let an attacker with one valid login erase the failures of their guesses.
 	refundIP()
 	s.loginFailures.Reset(emailKey)
+	s.writeSession(w, claims)
+}
 
-	claims := auth.Claims{
-		UserID: userID, TenantID: tenantID, TenantName: tenantName,
-		Name: name, Email: email, Role: role, Team: team,
-		EmployeeID: employeeID, ClientID: clientID,
-	}
+// writeSession answers with a fresh token for claims and the matching user.
+func (s *Server) writeSession(w http.ResponseWriter, claims auth.Claims) {
 	token, err := auth.NewToken(s.cfg.JWTSecret, claims, time.Duration(s.cfg.TokenTTLHours)*time.Hour)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not create token")
 		return
 	}
-
-	user := User{
-		ID: userID, TenantID: tenantID, TenantName: tenantName, Name: name,
-		Email: email, Role: role, Team: team,
-	}
-	if employeeID != "" {
-		user.EmployeeID = &employeeID
-	}
-	if clientID != "" {
-		user.ClientID = &clientID
-	}
-	writeJSON(w, http.StatusOK, LoginResponse{Token: token, User: user})
+	writeJSON(w, http.StatusOK, LoginResponse{Token: token, User: userFromClaims(&claims)})
 }
 
 func (s *Server) me(w http.ResponseWriter, r *http.Request) {
-	c := claimsFrom(r.Context())
+	writeJSON(w, http.StatusOK, userFromClaims(claimsFrom(r.Context())))
+}
+
+func userFromClaims(c *auth.Claims) User {
 	user := User{
 		ID: c.UserID, TenantID: c.TenantID, TenantName: c.TenantName, Name: c.Name,
 		Email: c.Email, Role: c.Role, Team: c.Team,
@@ -98,7 +89,7 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) {
 	if c.ClientID != "" {
 		user.ClientID = &c.ClientID
 	}
-	writeJSON(w, http.StatusOK, user)
+	return user
 }
 
 const tenantSelect = `

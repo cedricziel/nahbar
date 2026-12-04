@@ -18,6 +18,8 @@ type Claims struct {
 	Team       string `json:"team"`
 	EmployeeID string `json:"employeeId,omitempty"`
 	ClientID   string `json:"clientId,omitempty"`
+	// TokenVersion must match users.token_version; bumping the column revokes the token.
+	TokenVersion int `json:"tv"`
 	jwt.RegisteredClaims
 }
 
@@ -30,11 +32,14 @@ func CheckPassword(hash, password string) bool {
 	return bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)) == nil
 }
 
+// Issuer marks tokens from NewToken; claims built from an API key carry none.
+const Issuer = "matthias"
+
 func NewToken(secret string, claims Claims, ttl time.Duration) (string, error) {
 	now := time.Now()
 	claims.RegisteredClaims = jwt.RegisteredClaims{
 		Subject:   claims.UserID,
-		Issuer:    "matthias",
+		Issuer:    Issuer,
 		IssuedAt:  jwt.NewNumericDate(now),
 		ExpiresAt: jwt.NewNumericDate(now.Add(ttl)),
 	}
