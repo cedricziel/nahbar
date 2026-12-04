@@ -29,6 +29,10 @@ func TestAPIKeysAndMCPStayInTheirTenant(t *testing.T) {
 	}
 	for _, tool := range []string{"list_clients", "budget_warnings", "list_today_visits", "list_pending_absences", "list_open_invoices", "list_trips", "dashboard_summary"} {
 		out := mcpCall(t, office.base, keyA.key, tool, nil)
+		if out.isError {
+			t.Errorf("MCP %s with tenant A's key failed: %s", tool, out.text)
+			continue
+		}
 		if found := leaks([]byte(out.text), b); len(found) > 0 {
 			t.Errorf("MCP %s with tenant A's key reveals tenant B data: %v", tool, found)
 		}
