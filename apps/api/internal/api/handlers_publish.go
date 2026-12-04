@@ -129,7 +129,7 @@ func (s *Server) substituteVisit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if len(conflicts) > 0 {
-		writeJSON(w, http.StatusConflict, map[string]any{"error": conflicts[0], "conflicts": conflicts, "warnings": warnings})
+		writeConflict(w, conflicts, warnings)
 		return
 	}
 
@@ -154,7 +154,7 @@ func (s *Server) substituteVisit(w http.ResponseWriter, r *http.Request) {
 }
 
 // substituteConflicts checks overlap and approved absence (hard) as well as
-// pending absence requests and missing qualifications (soft).
+// pending absence requests, missing qualifications and weekly hours (soft).
 func (s *Server) substituteConflicts(r *http.Request, employeeID, visitID string, start, end, day time.Time, currentQuals, subQuals string, detailed bool) (conflicts, warnings []string, err error) {
 	conflicts, warnings = []string{}, []string{}
 	c := claimsFrom(r.Context())
@@ -196,7 +196,19 @@ func (s *Server) substituteConflicts(r *http.Request, employeeID, visitID string
 	if missing := missingQualifications(currentQuals, subQuals, day); len(missing) > 0 {
 		warnings = append(warnings, "Vertretung fehlt Qualifikation: "+strings.Join(missing, ", "))
 	}
-	return conflicts, warnings, rows.Err()
+	if err = rows.Err(); err != nil {
+		return nil, nil, err
+	}
+
+	week := mondayOf(day)
+	w, err := s.weekHoursWarning(r, employeeID, week, end.Sub(start).Hours(), visitWeekHoursSQL)
+	if err != nil {
+		return nil, nil, err
+	}
+	if w != "" {
+		warnings = append(warnings, w)
+	}
+	return conflicts, warnings, nil
 }
 
 // missingQualifications lists qualifications valid on day for the replaced

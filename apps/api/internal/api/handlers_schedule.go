@@ -22,6 +22,12 @@ type assignmentRequest struct {
 	Notes         string  `json:"notes"`
 }
 
+// assignmentResponse is a saved series plus the soft warnings found on the way.
+type assignmentResponse struct {
+	Assignment
+	Warnings []string `json:"warnings"`
+}
+
 const assignmentSelect = `
 	SELECT a.id::text, a.client_id::text, c.first_name || ' ' || c.last_name,
 	       a.employee_id::text, e.first_name || ' ' || e.last_name,
@@ -145,14 +151,19 @@ func (s *Server) createAssignment(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "invalid payload")
 		return
 	}
-	if err := s.validateAssignment(r, req, ""); err != nil {
-		fail(w, http.StatusConflict, err.Error())
+	conflicts, warnings, err := s.validateAssignment(r, req, "")
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not check conflicts")
+		return
+	}
+	if len(conflicts) > 0 {
+		writeConflict(w, conflicts, warnings)
 		return
 	}
 	validFrom := parseDateOrToday(req.ValidFrom)
 	validTo, _ := parseOptionalDate(req.ValidTo)
 	var id string
-	err := s.q(r).QueryRow(r.Context(), `
+	err = s.q(r).QueryRow(r.Context(), `
 		INSERT INTO assignments (tenant_id, client_id, employee_id, service_type_id, weekday,
 			start_time, end_time, valid_from, valid_to, active, notes)
 		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id::text`,
@@ -165,7 +176,7 @@ func (s *Server) createAssignment(w http.ResponseWriter, r *http.Request) {
 	s.ensureVisits(r, c.TenantID, id)
 	s.audit(r, "create", "assignment", id, nil, req)
 	item, _ := scanAssignment(s.q(r).QueryRow(r.Context(), assignmentSelect+" WHERE a.tenant_id=$1 AND a.id=$2", c.TenantID, id))
-	writeJSON(w, http.StatusCreated, item)
+	writeJSON(w, http.StatusCreated, assignmentResponse{item, warnings})
 }
 
 func (s *Server) updateAssignment(w http.ResponseWriter, r *http.Request) {
@@ -176,8 +187,13 @@ func (s *Server) updateAssignment(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "invalid payload")
 		return
 	}
-	if err := s.validateAssignment(r, req, id); err != nil {
-		fail(w, http.StatusConflict, err.Error())
+	conflicts, warnings, err := s.validateAssignment(r, req, id)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not check conflicts")
+		return
+	}
+	if len(conflicts) > 0 {
+		writeConflict(w, conflicts, warnings)
 		return
 	}
 	validFrom := parseDateOrToday(req.ValidFrom)
@@ -200,7 +216,7 @@ func (s *Server) updateAssignment(w http.ResponseWriter, r *http.Request) {
 	s.restoreVisitState(r, c.TenantID, id, previousEmployee == req.EmployeeID, carry)
 	s.audit(r, "update", "assignment", id, nil, req)
 	item, _ := scanAssignment(s.q(r).QueryRow(r.Context(), assignmentSelect+" WHERE a.tenant_id=$1 AND a.id=$2", c.TenantID, id))
-	writeJSON(w, http.StatusOK, item)
+	writeJSON(w, http.StatusOK, assignmentResponse{item, warnings})
 }
 
 func (s *Server) deleteAssignment(w http.ResponseWriter, r *http.Request) {
@@ -216,51 +232,99 @@ func (s *Server) deleteAssignment(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (s *Server) validateAssignment(r *http.Request, req assignmentRequest, excludeID string) error {
+// validateAssignment returns hard conflicts, which refuse the save, and soft
+// warnings, which are reported next to the saved series.
+func (s *Server) validateAssignment(r *http.Request, req assignmentRequest, excludeID string) (conflicts, warnings []string, err error) {
 	c := claimsFrom(r.Context())
 	if req.Weekday < 1 || req.Weekday > 7 {
-		return errText("weekday must be between 1 and 7")
+		return []string{"Wochentag muss zwischen 1 und 7 liegen"}, nil, nil
 	}
 	if req.StartTime >= req.EndTime {
-		return errText("end time must be after start time")
+		return []string{"Das Ende muss nach dem Beginn liegen"}, nil, nil
 	}
+	conflicts, warnings = []string{}, []string{}
 	var overlaps int
-	err := s.q(r).QueryRow(r.Context(), `
+	err = s.q(r).QueryRow(r.Context(), `
 		SELECT count(*) FROM assignments
-		WHERE tenant_id=$1 AND employee_id=$2 AND weekday=$3 AND active=true AND id <> $4
+		WHERE tenant_id=$1 AND employee_id=$2 AND weekday=$3 AND active=true AND id IS DISTINCT FROM $4::uuid
 		  AND start_time < $6::time AND end_time > $5::time`,
 		c.TenantID, req.EmployeeID, req.Weekday, nilIfEmpty(excludeID), req.StartTime, req.EndTime).Scan(&overlaps)
 	if err != nil {
-		return errText("could not check conflicts")
+		return nil, nil, err
 	}
 	if overlaps > 0 {
-		return errText("employee already has an overlapping assignment")
+		conflicts = append(conflicts, "Mitarbeiter hat bereits einen überschneidenden Einsatz")
 	}
 
 	validFrom := parseDateOrToday(req.ValidFrom)
-	validTo := validFrom.AddDate(0, 0, 90)
-	if req.ValidTo != nil && *req.ValidTo != "" {
-		if t, err := parseDate(*req.ValidTo); err == nil {
-			validTo = t
-		}
+	validTo, _ := parseOptionalDate(req.ValidTo)
+	absentDay, err := s.absenceInSeries(r, req, validFrom, validTo)
+	if err != nil {
+		return nil, nil, err
+	}
+	if !absentDay.IsZero() {
+		conflicts = append(conflicts, "Mitarbeiter ist am "+absentDay.Format("02.01.2006")+" abwesend")
+	}
+	if !req.Active {
+		return conflicts, warnings, nil
+	}
+
+	clientConflicts, err := s.clientConflicts(r, req.ClientID, validFrom, validTo)
+	if err != nil {
+		return nil, nil, err
+	}
+	conflicts = append(conflicts, clientConflicts...)
+
+	// The series is judged in the first week it runs: today or later.
+	week := truncateDay(time.Now())
+	if validFrom.After(week) {
+		week = validFrom
+	}
+	if validTo != nil && week.After(*validTo) {
+		week = validFrom
+	}
+	week = mondayOf(week)
+	start, _ := time.Parse("15:04", req.StartTime)
+	end, _ := time.Parse("15:04", req.EndTime)
+	w, err := s.weekHoursWarning(r, req.EmployeeID, week, end.Sub(start).Hours(), seriesWeekHoursSQL, nilIfEmpty(excludeID))
+	if err != nil {
+		return nil, nil, err
+	}
+	if w != "" {
+		warnings = append(warnings, w)
+	}
+	return conflicts, warnings, nil
+}
+
+// absenceInSeries returns the first day of the series (looking 90 days ahead
+// for open-ended ones) that falls into an approved or requested absence.
+func (s *Server) absenceInSeries(r *http.Request, req assignmentRequest, validFrom time.Time, validTo *time.Time) (time.Time, error) {
+	c := claimsFrom(r.Context())
+	until := validFrom.AddDate(0, 0, 90)
+	if validTo != nil {
+		until = *validTo
 	}
 	rows, err := s.q(r).Query(r.Context(), `
 		SELECT start_date, end_date FROM absences
-		WHERE tenant_id=$1 AND employee_id=$2 AND status IN ('approved','requested')`, c.TenantID, req.EmployeeID)
-	if err == nil {
-		defer rows.Close()
-		for rows.Next() {
-			var start, end time.Time
-			if rows.Scan(&start, &end) == nil {
-				for d := validFrom; !d.After(validTo); d = d.AddDate(0, 0, 1) {
-					if int(d.Weekday()) == req.Weekday%7 && !d.Before(start) && !d.After(end) {
-						return errText("employee is absent on " + d.Format("02.01.2006"))
-					}
-				}
+		WHERE tenant_id=$1 AND employee_id=$2 AND status IN ('approved','requested')
+		  AND end_date >= $3::date AND start_date <= $4::date`,
+		c.TenantID, req.EmployeeID, validFrom.Format("2006-01-02"), until.Format("2006-01-02"))
+	if err != nil {
+		return time.Time{}, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var start, end time.Time
+		if err := rows.Scan(&start, &end); err != nil {
+			return time.Time{}, err
+		}
+		for d := validFrom; !d.After(until); d = d.AddDate(0, 0, 1) {
+			if int(d.Weekday()) == req.Weekday%7 && !d.Before(start) && !d.After(end) {
+				return d, nil
 			}
 		}
 	}
-	return nil
+	return time.Time{}, rows.Err()
 }
 
 func (s *Server) ensureVisits(r *http.Request, tenantID, assignmentID string) {
