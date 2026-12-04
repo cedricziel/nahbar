@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 HIVE_HOST="${HIVE_HOST:-hive}"
-HIVE_DEST="${HIVE_DEST:-/mnt/tank/apps/matthias}"
+HIVE_DEST="${HIVE_DEST:-/mnt/hive/apps/matthias}"
 WEB_PORT="${WEB_PORT:-8088}"
 APP_URL="${APP_URL:-https://nahbar.58lab.org}"
 

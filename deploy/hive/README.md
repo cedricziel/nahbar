@@ -5,7 +5,7 @@ Ziel: Docker Compose auf TrueNAS Scale, erreichbar über Pangolin unter
 
 ## Einmalig
 
-1. Dataset auf Hive anlegen, z. B. `/mnt/tank/apps/matthias`.
+1. Dataset auf Hive anlegen, z. B. `/mnt/hive/apps/matthias`.
 2. `.env` aus `.env.example` kopieren und echte Werte setzen:
    `POSTGRES_PASSWORD`, `JWT_SECRET` (mindestens 32 Zeichen), `CORS_ORIGINS`.
 3. Pangolin-Ressource anlegen:
@@ -18,7 +18,7 @@ Ziel: Docker Compose auf TrueNAS Scale, erreichbar über Pangolin unter
 ## Deploy
 
 ```bash
-HIVE_HOST=hive HIVE_DEST=/mnt/tank/apps/matthias ./deploy/hive/deploy.sh
+HIVE_HOST=hive HIVE_DEST=/mnt/hive/apps/matthias ./deploy/hive/deploy.sh
 ```
 
 Das Skript baut API und Flutter-Web lokal, synchronisiert nach Hive, startet
@@ -29,7 +29,7 @@ Postgres, Migration, Seed und API und prüft `/healthz`.
 Die Datenbank liegt im Volume `pgdata`. Vor einem riskanten Deploy:
 
 ```bash
-ssh hive "cd /mnt/tank/apps/matthias && docker compose exec -T postgres \
+ssh hive "cd /mnt/hive/apps/matthias && docker compose exec -T postgres \
   pg_dump -U matthias matthias | gzip > backup-$(date +%F-%H%M).sql.gz"
 ```
 
