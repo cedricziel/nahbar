@@ -16,7 +16,7 @@
 
 ## 4. Kontextaktionen und Zuletzt geöffnet
 
-- [ ] 4.1 Kontextaktionen mit → und Tab; `flutter test test/palette_actions_test.dart` besteht
+- [x] 4.1 Kontextaktionen mit → und Tab; `flutter test test/palette_actions_test.dart` besteht
 - [ ] 4.2 Zuletzt geöffnet je Nutzer:in, bei Abmeldung gelöscht; `flutter test test/palette_recents_test.dart` besteht
 
 ## 5. Intelligente Anfragen

@@ -16,6 +16,12 @@ import 'search_index.dart';
 
 const _hitsPerSection = 5;
 
+PaletteAction _open(String path) =>
+    PaletteAction('Öffnen', Icons.open_in_new, (context) => context.push(path));
+
+String _path(String path, Map<String, String> query) =>
+    Uri(path: path, queryParameters: query).toString();
+
 /// What the palette can show for one role, built from the lists the app has
 /// already loaded.
 class PaletteIndex {
@@ -122,6 +128,23 @@ class PaletteIndex {
               detail: c.city,
               path: '/clients/${c.id}',
               icon: Icons.person_outline,
+              actions: [
+                _open('/clients/${c.id}'),
+                if (may('/schedule') && state.can('dienstplan.bearbeiten'))
+                  PaletteAction(
+                    'Einsatz planen',
+                    Icons.event_available_outlined,
+                    (context) =>
+                        context.go(_path('/schedule', {'client': c.id})),
+                  ),
+                if (may('/invoices'))
+                  PaletteAction(
+                    'Rechnungen',
+                    Icons.receipt_long_outlined,
+                    (context) =>
+                        context.go(_path('/invoices', {'client': c.id})),
+                  ),
+              ],
             ),
             [c.street, c.zip, c.payer],
           ),
@@ -138,6 +161,22 @@ class PaletteIndex {
               detail: e.team,
               path: '/employees/${e.id}',
               icon: Icons.badge_outlined,
+              actions: [
+                _open('/employees/${e.id}'),
+                if (may('/schedule') && state.can('dienstplan.bearbeiten'))
+                  PaletteAction(
+                    'Einsatz zuweisen',
+                    Icons.event_available_outlined,
+                    (context) =>
+                        context.go(_path('/schedule', {'employee': e.id})),
+                  ),
+                if (may('/vacation'))
+                  PaletteAction(
+                    'Urlaub eintragen',
+                    Icons.beach_access_outlined,
+                    (context) => showAbsenceDialog(context, employee: e),
+                  ),
+              ],
             ),
             [e.location],
           ),
@@ -150,10 +189,11 @@ class PaletteIndex {
           entry(
             PaletteItem.record(
               section: PaletteSection.invoices,
-              title: i.number,
+              title: i.status == 'draft' ? 'Entwurf' : i.number,
               detail: i.clientName,
               path: '/invoices/${i.id}',
               icon: Icons.receipt_long_outlined,
+              actions: [_open('/invoices/${i.id}')],
             ),
             [i.payerName, i.statusLabel],
           ),
@@ -171,6 +211,7 @@ class PaletteIndex {
                   '${weekdayShort(v.start)} ${dateShort(v.start)} ${timeDe(v.start)} · ${v.employeeName}',
               path: '/visits/${v.id}',
               icon: Icons.event_note_outlined,
+              actions: [_open('/visits/${v.id}')],
             ),
             [dateDe(v.start)],
           ),
