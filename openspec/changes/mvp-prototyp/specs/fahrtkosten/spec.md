@@ -144,6 +144,21 @@ Das System SHALL Fahrtkostenabrechnungen durch `teamlead`, `pdl` oder `office` g
 - **WHEN** eine Teamleitung eine Abrechnung mit Begründung ablehnt
 - **THEN** wechselt der Status auf `rejected` und der Mitarbeiter kann die Fahrtkosten korrigieren und erneut einreichen
 
+#### Scenario: Ablehnung ohne Begründung
+
+- **WHEN** eine Teamleitung eine Abrechnung ohne Begründung ablehnt
+- **THEN** antwortet die API mit `400 Bad Request` und der Status bleibt `submitted`
+
+#### Scenario: Erneut einreichen nach Korrektur
+
+- **WHEN** der Mitarbeiter nach einer Ablehnung eine Fahrt korrigiert und die Abrechnung erneut einreicht
+- **THEN** werden Kilometer und Erstattungsbetrag der Abrechnung aus den aktuellen Fahrten neu berechnet
+
+#### Scenario: Ungültiger Statuswechsel
+
+- **WHEN** eine Abrechnung genehmigt wird, die nicht eingereicht ist, oder eine genehmigte Abrechnung erneut eingereicht wird
+- **THEN** antwortet die API mit `409 Conflict`
+
 ### Requirement: Lohnexport
 
 Das System SHALL genehmigte Fahrtkostenabrechnungen als CSV und PDF exportieren. Der Export MUST Mitarbeiter, Zeitraum, Kilometer, Kilometersatz, Betrag und Freigabedatum enthalten und im Audit-Trail vermerkt werden.
@@ -151,7 +166,17 @@ Das System SHALL genehmigte Fahrtkostenabrechnungen als CSV und PDF exportieren.
 #### Scenario: CSV für die Lohnabrechnung
 
 - **WHEN** das Büro genehmigte Abrechnungen eines Monats als CSV exportiert
-- **THEN** enthält die Datei je Mitarbeiter eine Zeile mit Summen und Kostenstelle
+- **THEN** enthält die Datei je Mitarbeiter eine Zeile mit Summen und Kostenstelle; als Kostenstelle dient bis zu einer eigenen Kostenstellenverwaltung das Team des Mitarbeiters
+
+#### Scenario: PDF einer Abrechnung
+
+- **WHEN** der Mitarbeiter oder das Büro eine genehmigte Abrechnung als PDF exportiert
+- **THEN** enthält das PDF Mitarbeiter, Kostenstelle, Zeitraum, Kilometersatz, Freigabedatum, alle Fahrten und die Summen, und der Export wird im Audit-Trail vermerkt
+
+#### Scenario: Export nicht genehmigter Abrechnungen
+
+- **WHEN** eine Abrechnung exportiert wird, die nicht genehmigt ist
+- **THEN** antwortet die API mit `409 Conflict`
 
 ### Requirement: Nur interne Erstattung
 

@@ -299,6 +299,7 @@ type TravelStatement struct {
 	SubmittedAt  *string `json:"submittedAt,omitempty"`
 	ApprovedAt   *string `json:"approvedAt,omitempty"`
 	Note         string  `json:"note"`
+	Team         string  `json:"team"`
 }
 
 type Dashboard struct {
