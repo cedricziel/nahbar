@@ -5,6 +5,7 @@ help:
 	@echo "make web     – Flutter-App im Chrome starten"
 	@echo "make test    – Go- und Flutter-Tests"
 	@echo "make lint    – go vet + flutter analyze"
+	@echo "make perf    – Antwortzeiten der Listen-Endpunkte gegen 100 ms prüfen (Seed- und Großmandant)"
 	@echo "make build   – API und Flutter-Web bauen"
 	@echo "make deploy  – aktuellen Stand auf Hive deployen"
 	@echo "make seed    – Demo-Daten in die lokale DB schreiben"
@@ -19,6 +20,12 @@ web:
 test:
 	cd apps/api && go test ./...
 	cd apps/app && flutter test
+
+# Needs a migrated and seeded database; PERF_SCALE adds a tenant with ~80k visits.
+.PHONY: perf
+perf: TEST_DATABASE_URL ?= postgres://matthias@localhost:55432/matthias?sslmode=disable
+perf:
+	cd apps/api && TEST_DATABASE_URL=$(TEST_DATABASE_URL) PERF_SCALE=1 bash -c "set -o pipefail; go test -count=1 -run TestEndpointLatency -v ./internal/api/ 2>&1 | grep -E 'PERF|took|^(---|ok|FAIL)'"
 
 lint:
 	cd apps/api && go vet ./...
