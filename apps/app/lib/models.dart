@@ -458,6 +458,21 @@ class Trip {
   int get amountCents => serverAmountCents ?? (km * 30).round();
 }
 
+class TripCorrection {
+  const TripCorrection({
+    required this.at,
+    required this.userName,
+    required this.oldKm,
+    required this.newKm,
+    required this.reason,
+  });
+  final DateTime at;
+  final String userName;
+  final double oldKm;
+  final double newKm;
+  final String reason;
+}
+
 class TravelStatement {
   TravelStatement({
     required this.id,

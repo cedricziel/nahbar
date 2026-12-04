@@ -4,6 +4,7 @@ import '../api_mapping.dart';
 import '../app_state.dart';
 import '../models.dart';
 import '../theme.dart';
+import 'trip_correction.dart';
 import '../widgets.dart';
 
 class TravelPage extends StatefulWidget {
@@ -161,8 +162,8 @@ class _TravelPageState extends State<TravelPage> {
           SectionCard(
             title: 'Fahrten im Monat',
             table: true,
-            tableMinWidth: 1040,
-            mobileChild: _MobileTripList(trips: trips),
+            tableMinWidth: 1140,
+            mobileChild: _MobileTripList(trips: trips, state: _state),
             subtitle:
                 'Automatisch aus Check-in/Check-out und Routing ermittelt',
             action: Row(
@@ -185,20 +186,24 @@ class _TravelPageState extends State<TravelPage> {
                     color: const Color(0xFFFBFAF7),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Row(
+                  child: Row(
                     children: [
-                      Cell(Text('MITARBEITER', style: AppText.label), flex: 2),
-                      Cell(Text('DATUM', style: AppText.label)),
-                      Cell(Text('VON', style: AppText.label), flex: 2),
-                      Cell(Text('NACH', style: AppText.label), flex: 2),
-                      Cell(Text('KM', style: AppText.label)),
-                      Cell(Text('BETRAG', style: AppText.label)),
-                      Cell(Text('QUELLE', style: AppText.label)),
-                      Cell(Text('STATUS', style: AppText.label)),
+                      const Cell(
+                        Text('MITARBEITER', style: AppText.label),
+                        flex: 2,
+                      ),
+                      const Cell(Text('DATUM', style: AppText.label)),
+                      const Cell(Text('VON', style: AppText.label), flex: 2),
+                      const Cell(Text('NACH', style: AppText.label), flex: 2),
+                      const Cell(Text('KM', style: AppText.label)),
+                      const Cell(Text('BETRAG', style: AppText.label)),
+                      const Cell(Text('QUELLE', style: AppText.label)),
+                      const Cell(Text('STATUS', style: AppText.label)),
+                      if (_state.canPlan) const SizedBox(width: _correctWidth),
                     ],
                   ),
                 ),
-                for (final t in trips) _TripRow(trip: t),
+                for (final t in trips) _TripRow(trip: t, state: _state),
                 if (trips.isEmpty)
                   const Padding(
                     padding: EdgeInsets.all(20),
@@ -297,9 +302,24 @@ class _TravelPageState extends State<TravelPage> {
   }
 }
 
+const _correctWidth = 104.0;
+
+String _sourceLabel(Trip trip) => switch (trip.source) {
+  'routing' => 'Routing',
+  'manual' => 'Manuell',
+  _ => 'Schätzung',
+};
+
+void _correct(BuildContext context, Trip trip, AppState state) =>
+    showDialog<void>(
+      context: context,
+      builder: (_) => TripCorrectionDialog(trip: trip, state: state),
+    );
+
 class _TripRow extends StatelessWidget {
-  const _TripRow({required this.trip});
+  const _TripRow({required this.trip, required this.state});
   final Trip trip;
+  final AppState state;
 
   @override
   Widget build(BuildContext context) {
@@ -358,12 +378,7 @@ class _TripRow extends StatelessWidget {
               style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
             ),
           ),
-          Cell(
-            StatusChip(
-              trip.source == 'routing' ? 'Routing' : 'Schätzung',
-              sourceColor,
-            ),
-          ),
+          Cell(StatusChip(_sourceLabel(trip), sourceColor)),
           Cell(
             StatusChip(
               trip.status == 'complete' ? 'Vollständig' : 'Prüfen',
@@ -372,6 +387,14 @@ class _TripRow extends StatelessWidget {
                   : NahbarColors.rose,
             ),
           ),
+          if (state.canPlan)
+            SizedBox(
+              width: _correctWidth,
+              child: TextButton(
+                onPressed: () => _correct(context, trip, state),
+                child: const Text('Korrigieren'),
+              ),
+            ),
         ],
       ),
     );
@@ -556,8 +579,9 @@ class _RejectDialogState extends State<_RejectDialog> {
 }
 
 class _MobileTripList extends StatelessWidget {
-  const _MobileTripList({required this.trips});
+  const _MobileTripList({required this.trips, required this.state});
   final List<Trip> trips;
+  final AppState state;
 
   @override
   Widget build(BuildContext context) {
@@ -612,11 +636,16 @@ class _MobileTripList extends StatelessWidget {
                       ),
                     ),
                     StatusChip(
-                      t.source == 'routing' ? 'Routing' : 'Schätzung',
+                      _sourceLabel(t),
                       t.source == 'routing'
                           ? NahbarColors.teal
                           : NahbarColors.amber,
                     ),
+                    if (state.canPlan)
+                      TextButton(
+                        onPressed: () => _correct(context, t, state),
+                        child: const Text('Korrigieren'),
+                      ),
                   ],
                 ),
               ],

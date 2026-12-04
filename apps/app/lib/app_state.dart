@@ -134,6 +134,7 @@ class AppState extends ChangeNotifier {
     _api.token = null;
     error = null;
     _pending.clear();
+    _demoCorrections.clear();
     dunningRunActive = false;
     tenant = _demoTenant;
     userName = name;
@@ -378,6 +379,46 @@ class AppState extends ChangeNotifier {
     } on Exception {
       throw const ApiError('Die Datei konnte nicht gespeichert werden.');
     }
+  }
+
+  final Map<String, List<TripCorrection>> _demoCorrections = {};
+
+  Future<List<TripCorrection>> tripCorrections(String tripId) async => connected
+      ? _api.tripCorrections(tripId)
+      : _demoCorrections[tripId] ?? const [];
+
+  Future<void> correctTrip(Trip trip, double km, String reason) async {
+    if (connected) {
+      return _save(
+        trip.id,
+        () => _api.correctTrip(trip.id, km, reason),
+        (updated) => _replace(trips, (t) => t.id == trip.id, updated),
+      );
+    }
+    (_demoCorrections[trip.id] ??= []).add(
+      TripCorrection(
+        at: DateTime.now(),
+        userName: userName,
+        oldKm: trip.km,
+        newKm: km,
+        reason: reason,
+      ),
+    );
+    _replace(
+      trips,
+      (t) => t.id == trip.id,
+      Trip(
+        id: trip.id,
+        employeeName: trip.employeeName,
+        date: trip.date,
+        from: trip.from,
+        to: trip.to,
+        km: km,
+        source: 'manual',
+        status: 'complete',
+      ),
+    );
+    notifyListeners();
   }
 
   Future<void> generateStatement(Employee employee, DateTime month) async {
