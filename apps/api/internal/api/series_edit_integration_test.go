@@ -220,14 +220,17 @@ func TestSplitSeriesKeepsPublicationOnNewWeekday(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
 	office := fx.Tokens["office"]
-	cs := newChangedSeries(t, e, fx)
-	e.exec(t, `UPDATE visits SET published_at=now() WHERE assignment_id=$1 AND planned_start::date=$2::date`, cs.series, cs.day(3))
+	// Next week stays inside the visit generation window on every weekday.
+	monday := mondayOf(time.Now()).AddDate(0, 0, 7)
+	series := e.expect(t, 201, "POST", "/api/v1/assignments", office,
+		assignmentBody(fx, fx.EmployeeID, 1, "08:00", "09:00", nil))["id"].(string)
+	e.exec(t, `UPDATE visits SET published_at=now() WHERE assignment_id=$1 AND planned_start::date=$2::date`, series, monday.Format(dayLayout))
 
-	next := e.expect(t, 201, "POST", "/api/v1/assignments/"+cs.series+"/split", office,
-		map[string]any{"from": cs.day(3), "weekday": 4})["id"].(string)
+	next := e.expect(t, 201, "POST", "/api/v1/assignments/"+series+"/split", office,
+		map[string]any{"from": monday.Format(dayLayout), "weekday": 4})["id"].(string)
 
 	if got := e.scalar(t, `SELECT COALESCE(string_agg((published_at IS NOT NULL)::text, ','), '') FROM visits WHERE assignment_id=$1 AND planned_start::date=$2::date`,
-		next, cs.week(3).AddDate(0, 0, 3).Format("2006-01-02")); got != "true" {
+		next, monday.AddDate(0, 0, 3).Format(dayLayout)); got != "true" {
 		t.Errorf("Thursday visit published = %q, want true", got)
 	}
 }
