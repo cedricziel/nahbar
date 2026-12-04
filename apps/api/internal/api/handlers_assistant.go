@@ -397,7 +397,7 @@ func (s *Server) authenticateAny(next http.Handler) http.Handler {
 		s.touchAPIKey(r.Context(), tenantID, keyID)
 		claims := &auth.Claims{
 			UserID: userID, TenantID: tenantID, TenantName: tenantName, Name: name,
-			Email: email, Role: role, Team: team, EmployeeID: employeeID, ClientID: clientID,
+			Email: email, Role: role, Team: team, EmployeeID: employeeID, ClientID: clientID, APIKeyID: keyID,
 		}
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), claimsKey, claims)))
 	})
