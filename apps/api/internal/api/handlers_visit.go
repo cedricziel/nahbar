@@ -176,8 +176,9 @@ func (s *Server) checkIn(w http.ResponseWriter, r *http.Request) {
 	err := s.q(r).QueryRow(r.Context(), `
 		SELECT v.employee_id::text, v.client_id::text, v.status, COALESCE(v.invoice_id::text,''),
 		       COALESCE(v.original_employee_id::text,''), v.published_at IS NOT NULL
-		FROM visits v
-		WHERE v.tenant_id=$1 AND v.id=$2`, c.TenantID, id).
+		FROM visits v JOIN employees e ON e.id=v.employee_id
+		WHERE v.tenant_id=$1 AND v.id=$2 AND `+teamScopeCond("e.team", 3),
+		append([]any{c.TenantID, id}, teamScopeParams(c)...)...).
 		Scan(&employeeID, &clientID, &status, &invoiceID, &originalID, &published)
 	if err != nil || (c.Role == "field" && !published) {
 		fail(w, http.StatusNotFound, "visit not found")
@@ -244,8 +245,9 @@ func (s *Server) checkOut(w http.ResponseWriter, r *http.Request) {
 	err := s.q(r).QueryRow(r.Context(), `
 		SELECT v.employee_id::text, v.client_id::text, v.status, COALESCE(v.invoice_id::text,''),
 		       COALESCE(v.original_employee_id::text,''), v.actual_start, v.planned_start, v.published_at IS NOT NULL
-		FROM visits v
-		WHERE v.tenant_id=$1 AND v.id=$2`, c.TenantID, id).
+		FROM visits v JOIN employees e ON e.id=v.employee_id
+		WHERE v.tenant_id=$1 AND v.id=$2 AND `+teamScopeCond("e.team", 3),
+		append([]any{c.TenantID, id}, teamScopeParams(c)...)...).
 		Scan(&employeeID, &clientID, &status, &invoiceID, &originalID, &actualStart, &plannedStart, &published)
 	if err != nil || (c.Role == "field" && !published) {
 		fail(w, http.StatusNotFound, "visit not found")

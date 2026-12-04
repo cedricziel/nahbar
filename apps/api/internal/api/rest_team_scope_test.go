@@ -88,6 +88,16 @@ func TestVisitsAreTeamScopedForTeamLeads(t *testing.T) {
 		e.expect(t, 404, "GET", "/api/v1/visits/"+foreignVisit, lead, nil)
 		e.expect(t, 200, "GET", "/api/v1/visits/"+foreignVisit, fx.Tokens["office"], nil)
 	})
+
+	t.Run("check-in and check-out", func(t *testing.T) {
+		e.expect(t, 404, "POST", "/api/v1/visits/"+foreignVisit+"/checkin", lead, nil)
+		e.expect(t, 404, "POST", "/api/v1/visits/"+foreignVisit+"/checkout", lead, nil)
+		if got := e.scalar(t, `SELECT status FROM visits WHERE id=$1`, foreignVisit); got != "planned" {
+			t.Fatalf("team lead changed another team's visit to %s", got)
+		}
+		e.expect(t, 200, "POST", "/api/v1/visits/"+ownVisit+"/checkin", lead, nil)
+		e.expect(t, 200, "POST", "/api/v1/visits/"+foreignVisit+"/checkin", fx.Tokens["office"], nil)
+	})
 }
 
 func TestDashboardIsTeamScopedForTeamLeads(t *testing.T) {
