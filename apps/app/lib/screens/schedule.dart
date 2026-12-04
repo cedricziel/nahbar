@@ -1192,30 +1192,40 @@ class _FilterBar extends StatelessWidget {
       for (final e in staff)
         if (e.team.isNotEmpty) e.team,
     }.toList()..sort();
-    final clients = appState.clients.where((c) => c.status == 'active');
+    // Clients with a slot in the loaded week stay selectable even when paused.
+    final scheduled = {for (final a in appState.assignments) a.clientId};
+    final clients = appState.clients.where(
+      (c) => c.status == 'active' || scheduled.contains(c.id),
+    );
     final services = {
       for (final s in appState.serviceTypes)
         if (s.active) s.name,
     }.toList()..sort();
-    Widget field(String key, String label, List<(String, String)> options) =>
-        SizedBox(
-          width: 210,
-          child: DropdownButtonFormField<String?>(
-            key: ValueKey('filter-$key-${filter[key]}'),
-            isExpanded: true,
-            initialValue: filter[key],
-            decoration: InputDecoration(labelText: label, isDense: true),
-            items: [
-              const DropdownMenuItem(value: null, child: Text('Alle')),
-              for (final (value, text) in options)
-                DropdownMenuItem(
-                  value: value,
-                  child: Text(text, overflow: TextOverflow.ellipsis),
-                ),
-            ],
-            onChanged: (value) => onChanged(filter.set(key, value)),
-          ),
-        );
+    Widget field(String key, String label, List<(String, String)> options) {
+      // A bookmarked value that no longer exists stays visible and removable.
+      final current = filter[key];
+      if (current != null && !options.any((o) => o.$1 == current)) {
+        options = [...options, (current, 'Nicht verfügbar')];
+      }
+      return SizedBox(
+        width: 210,
+        child: DropdownButtonFormField<String?>(
+          key: ValueKey('filter-$key-${filter[key]}'),
+          isExpanded: true,
+          initialValue: current,
+          decoration: InputDecoration(labelText: label, isDense: true),
+          items: [
+            const DropdownMenuItem(value: null, child: Text('Alle')),
+            for (final (value, text) in options)
+              DropdownMenuItem(
+                value: value,
+                child: Text(text, overflow: TextOverflow.ellipsis),
+              ),
+          ],
+          onChanged: (value) => onChanged(filter.set(key, value)),
+        ),
+      );
+    }
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),

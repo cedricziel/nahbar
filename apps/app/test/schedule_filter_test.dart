@@ -186,6 +186,45 @@ void main() {
       expect(find.text('1 aktiv'), findsOneWidget);
     });
 
+    testWidgets('a value without an option keeps the filter usable', (
+      tester,
+    ) async {
+      await pump(tester, query: const {'client': 'missing'});
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('Nicht verfügbar'), findsOneWidget);
+      await pick(tester, 'Kunde', 'Alle');
+      expect(find.text('Nicht verfügbar'), findsNothing);
+      expect(find.text('1 aktiv'), findsNothing);
+    });
+
+    testWidgets('clients shown in the week can be filtered even if paused', (
+      tester,
+    ) async {
+      await pump(tester);
+      final paused = appState.clients.firstWhere((c) => c.status != 'active');
+      appState.assignments.add(
+        Assignment(
+          id: 'paused-slot',
+          clientId: paused.id,
+          clientName: paused.name,
+          employeeId: appState.employees.first.id,
+          weekday: weekday(),
+          start: '07:00',
+          end: '07:30',
+          serviceName: 'Einzelbetreuung',
+          color: 0,
+        ),
+      );
+      await pump(tester);
+
+      await tester.tap(find.text('Filter'));
+      await tester.pumpAndSettle();
+      await pick(tester, 'Kunde', paused.name);
+
+      expect(find.byKey(const ValueKey('slot-paused-slot')), findsOneWidget);
+    });
+
     testWidgets('changing a filter writes it to the URL', (tester) async {
       tester.view.physicalSize = const Size(320, 900);
       tester.view.devicePixelRatio = 1;
