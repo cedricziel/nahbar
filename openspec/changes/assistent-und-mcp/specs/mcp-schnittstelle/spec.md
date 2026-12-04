@@ -59,7 +59,7 @@ Der MCP-Server SHALL bei `tools/call` die Rolle erneut prüfen und nicht freigeg
 
 ### Requirement: API-Schlüsselverwaltung
 
-Das System SHALL API-Schlüssel für einen Benutzer erzeugen, auflisten und widerrufen können. Der Klartextschlüssel MUST nur einmal bei der Erzeugung angezeigt und ausschließlich als Hash gespeichert werden. Erstellung, Auflistung und Widerruf MUST den Rollen `office` und `pdl` vorbehalten sein.
+Das System SHALL API-Schlüssel für einen Benutzer erzeugen, auflisten und widerrufen können. Der Klartextschlüssel MUST nur einmal bei der Erzeugung angezeigt und ausschließlich als Hash gespeichert werden. Erstellung, Auflistung und Widerruf MUST den Rollen `office` und `pdl` vorbehalten sein. Die Liste MUST zu jedem Schlüssel den Zeitpunkt seiner letzten erfolgreichen Authentifizierung (`lastUsedAt`) enthalten. Der Server MAY diesen Zeitpunkt höchstens einmal pro Minute und Schlüssel aktualisieren; schlägt die Aktualisierung fehl, MUST die Anfrage trotzdem bedient werden.
 
 #### Scenario: Schlüssel erzeugen
 
@@ -70,6 +70,11 @@ Das System SHALL API-Schlüssel für einen Benutzer erzeugen, auflisten und wide
 
 - **WHEN** ein Büro-Benutzer einen Schlüssel widerruft
 - **THEN** werden weitere Aufrufe mit diesem Schlüssel mit `401` abgelehnt
+
+#### Scenario: Letzte Nutzung
+
+- **WHEN** ein Client sich mit einem Schlüssel authentifiziert, der noch nie oder vor über einer Minute genutzt wurde
+- **THEN** zeigt die Schlüsselliste für ihn den Zeitpunkt dieser Anfrage als `lastUsedAt`, und die App zeigt „Zuletzt genutzt: …“ statt „Noch nie genutzt“
 
 #### Scenario: Schlüsselliste für andere Rollen
 

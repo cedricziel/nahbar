@@ -56,7 +56,7 @@ Einen Endpunkt zum Rotieren gibt es nicht. So erneuerst du einen Schlüssel:
 ### Wer darf was
 
 - Erzeugen und widerrufen dürfen nur die Rollen `office` und `pdl`. Die App blendet die Bedienelemente für andere Rollen aus.
-- Auflisten darf jede Rolle, und zwar alle Schlüssel des Mandanten. Die Liste enthält Name, Erstellung, Ablauf und Adressen, nie den Schlüssel selbst. Das Feld `lastUsedAt` ist vorhanden, wird aber noch nicht gepflegt und bleibt leer.
+- Auflisten darf jede Rolle, und zwar alle Schlüssel des Mandanten. Die Liste enthält Name, Erstellung, Ablauf und Adressen, nie den Schlüssel selbst. Das Feld `lastUsedAt` zeigt, wann sich ein Client zuletzt mit dem Schlüssel angemeldet hat. Der Server aktualisiert es höchstens einmal pro Minute, die Angabe kann also bis zu einer Minute zurückliegen. Die App zeigt „Zuletzt genutzt: …“ oder „Noch nie genutzt“.
 - Ein Schlüssel erbt Mandant und Rolle des Benutzers, der ihn erzeugt hat. Wer als `pdl` einen Schlüssel erzeugt, gibt dem Client alle `pdl`-Rechte.
 
 ## 3. Clients verbinden
