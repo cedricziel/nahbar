@@ -455,4 +455,5 @@ AttachmentInfo attachmentFromJson(Json row) => AttachmentInfo(
   kind: AttachmentKind.values.byName(row.text('kind')),
   filename: row.text('filename'),
   sizeBytes: row.integer('sizeBytes'),
+  createdAt: row.timestamp('createdAt'),
 );
