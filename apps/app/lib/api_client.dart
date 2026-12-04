@@ -10,6 +10,7 @@ import 'offline_queue.dart';
 import 'telemetry.dart';
 import 'dashboard_model.dart';
 import 'utilization_model.dart';
+import 'webhooks_model.dart';
 
 class ApiError implements Exception {
   const ApiError(
@@ -984,4 +985,57 @@ class ApiClient {
       PasswordLink.fromJson(
         await _request('/users/$id/password-reset', data: {}),
       );
+
+  Future<List<WebhookSubscription>> webhooks() =>
+      _list('/webhooks', WebhookSubscription.fromJson);
+
+  Future<List<WebhookEventType>> webhookEventTypes() =>
+      _list('/webhooks/event-types', WebhookEventType.fromJson);
+
+  Future<WebhookWithSecret> createWebhook(
+    String url,
+    List<String> eventTypes,
+  ) async => WebhookWithSecret.fromJson(
+    await _request('/webhooks', data: {'url': url, 'eventTypes': eventTypes}),
+  );
+
+  /// Changes only the given fields; resuming also clears the failure counter.
+  Future<WebhookSubscription> updateWebhook(
+    String id, {
+    String? url,
+    List<String>? eventTypes,
+    bool? active,
+  }) async => WebhookSubscription.fromJson(
+    await _request(
+      '/webhooks/$id',
+      method: 'PATCH',
+      data: {'url': ?url, 'eventTypes': ?eventTypes, 'active': ?active},
+    ),
+  );
+
+  Future<void> deleteWebhook(String id) async {
+    try {
+      await _dio.delete<void>('/webhooks/$id');
+    } on DioException catch (error) {
+      throw error.error is ApiError ? error.error! : ApiError.fromDio(error);
+    }
+  }
+
+  Future<WebhookWithSecret> rotateWebhookSecret(String id) async =>
+      WebhookWithSecret.fromJson(
+        await _request('/webhooks/$id/rotate-secret', data: {}),
+      );
+
+  Future<WebhookDelivery> sendTestWebhook(String id) async =>
+      WebhookDelivery.fromJson(await _request('/webhooks/$id/test', data: {}));
+
+  Future<List<WebhookDelivery>> webhookDeliveries(String id) =>
+      _list('/webhooks/$id/deliveries', WebhookDelivery.fromJson);
+
+  Future<WebhookDelivery> retryWebhookDelivery(
+    String id,
+    String deliveryId,
+  ) async => WebhookDelivery.fromJson(
+    await _request('/webhooks/$id/deliveries/$deliveryId/retry', data: {}),
+  );
 }

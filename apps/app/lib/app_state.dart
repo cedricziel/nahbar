@@ -13,6 +13,7 @@ import 'models.dart';
 import 'offline_queue.dart';
 import 'dashboard_model.dart';
 import 'utilization_model.dart';
+import 'webhooks_model.dart';
 
 /// What a move changes: only the visit of the loaded week, the whole series,
 /// or the series from a date on, which splits it there.
@@ -351,6 +352,28 @@ class AppState extends ChangeNotifier {
       _api.setPasswordWithLink(token, password);
   Future<void> changePassword(String current, String next) =>
       _api.changePassword(current, next);
+
+  Future<List<WebhookSubscription>> getWebhooks() => _api.webhooks();
+  Future<List<WebhookEventType>> getWebhookEventTypes() =>
+      _api.webhookEventTypes();
+  Future<WebhookWithSecret> createWebhook(String url, List<String> types) =>
+      _api.createWebhook(url, types);
+  Future<WebhookSubscription> updateWebhook(
+    String id, {
+    String? url,
+    List<String>? eventTypes,
+    bool? active,
+  }) =>
+      _api.updateWebhook(id, url: url, eventTypes: eventTypes, active: active);
+  Future<void> deleteWebhook(String id) => _api.deleteWebhook(id);
+  Future<WebhookWithSecret> rotateWebhookSecret(String id) =>
+      _api.rotateWebhookSecret(id);
+  Future<WebhookDelivery> sendTestWebhook(String id) =>
+      _api.sendTestWebhook(id);
+  Future<List<WebhookDelivery>> getWebhookDeliveries(String id) =>
+      _api.webhookDeliveries(id);
+  Future<WebhookDelivery> retryWebhookDelivery(String id, String deliveryId) =>
+      _api.retryWebhookDelivery(id, deliveryId);
 
   Future<List<UserAccount>> getUsers() => _api.users();
   Future<({UserAccount user, PasswordLink link})> createUser({
