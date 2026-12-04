@@ -121,6 +121,8 @@ jobs:
           provenance: false
       - name: Check nginx client-address trust
         run: WEB_IMAGE="$WEB_IMAGE:ci" deploy/hive/test/nginx-trust.sh
+      - name: Check nginx security headers
+        run: WEB_IMAGE="$WEB_IMAGE:ci" deploy/hive/test/nginx-headers.sh
       - name: Check nginx access log hides query strings
         run: deploy/hive/test/nginx-log.sh
       - name: Check compose settings
