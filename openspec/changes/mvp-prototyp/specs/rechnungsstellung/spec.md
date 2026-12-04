@@ -131,12 +131,22 @@ Das System SHALL ausgestellte Rechnungen stornieren können, ohne sie zu lösche
 
 ### Requirement: Budgetprüfung vor Rechnung
 
-Das System SHALL vor dem Ausstellen prüfen, ob der Rechnungsbetrag das Monatsbudget des Kunden überschreitet. Bei Überschreitung MUST eine Warnung mit Freigabeoption erscheinen.
+Das System SHALL vor dem Ausstellen prüfen, ob der Rechnungsbetrag das Monatsbudget des Kunden überschreitet. Bei Überschreitung MUST die API das Ausstellen mit `409 Conflict`, `reason: "budget_exceeded"` sowie `totalCents` und `budgetCents` ablehnen. Die App MUST daraufhin eine Warnung mit Freigabeoption zeigen. Eine Freigabe (`overrideBudget: true`) MUST eine Begründung (`overrideReason`) enthalten und wird mit Benutzer, Begründung, Rechnungsbetrag und Budget im Audit-Trail protokolliert.
 
 #### Scenario: Budgetüberschreitung in Rechnung
 
 - **WHEN** der Rechnungsbetrag das Monatsbudget um 12,00 € überschreitet
 - **THEN** zeigt das System eine Warnung und verlangt eine Freigabe durch PDL oder Büro
+
+#### Scenario: Freigabe mit Begründung
+
+- **WHEN** das Büro die Warnung mit einer Begründung bestätigt
+- **THEN** stellt das System die Rechnung aus und protokolliert die Freigabe mit Benutzer und Begründung im Audit-Trail
+
+#### Scenario: Freigabe ohne Begründung
+
+- **WHEN** eine Freigabe ohne Begründung gesendet wird
+- **THEN** lehnt die API das Ausstellen mit `400 Bad Request` ab
 
 ### Requirement: Export
 

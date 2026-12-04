@@ -31,7 +31,8 @@ type generateInvoiceRequest struct {
 }
 
 type issueInvoiceRequest struct {
-	OverrideBudget bool `json:"overrideBudget"`
+	OverrideBudget bool   `json:"overrideBudget"`
+	OverrideReason string `json:"overrideReason"`
 }
 
 type cancelInvoiceRequest struct {
@@ -361,10 +362,18 @@ func (s *Server) issueInvoice(w http.ResponseWriter, r *http.Request) {
 		failMissingInsuranceNumber(w)
 		return
 	}
-	if budget > 0 && total > budget && !req.OverrideBudget {
-		fail(w, http.StatusConflict, fmt.Sprintf("invoice total %s exceeds monthly budget %s; confirmation required",
-			centsText(total), centsText(budget)))
-		return
+	var override map[string]any
+	if budget > 0 && total > budget {
+		if !req.OverrideBudget {
+			failBudgetExceeded(w, total, budget)
+			return
+		}
+		reason := strings.TrimSpace(req.OverrideReason)
+		if reason == "" {
+			fail(w, http.StatusBadRequest, "a reason is required to exceed the budget")
+			return
+		}
+		override = map[string]any{"reason": reason, "totalCents": total, "budgetCents": budget}
 	}
 
 	year := time.Now().Year()
@@ -381,7 +390,11 @@ func (s *Server) issueInvoice(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not issue invoice")
 		return
 	}
-	s.audit(r, "issue", "invoice", id, map[string]any{"status": "draft"}, map[string]any{"status": "issued", "number": number})
+	after := map[string]any{"status": "issued", "number": number}
+	if override != nil {
+		after["budgetOverride"] = override
+	}
+	s.audit(r, "issue", "invoice", id, map[string]any{"status": "draft"}, after)
 	item, _ := scanInvoice(s.q(r).QueryRow(r.Context(), invoiceSelect+" WHERE i.tenant_id=$1 AND i.id=$2", c.TenantID, id))
 	item.Lines, _ = s.invoiceLines(r, c.TenantID, id)
 	writeJSON(w, http.StatusOK, item)
