@@ -347,14 +347,18 @@ class _FieldContent extends StatelessWidget {
               ),
             if (appState.conflicts.isNotEmpty) const SyncConflictBanner(),
             Expanded(
-              child: switch (index) {
-                0 => PullToRefresh(
-                  onRefresh: appState.refresh,
-                  child: _TodayTab(),
-                ),
-                1 => _WeekTab(),
-                _ => _ProfileTab(),
-              },
+              child: SwipeSwitcher(
+                onPrevious: index > 0 ? () => onIndex(index - 1) : null,
+                onNext: index < 2 ? () => onIndex(index + 1) : null,
+                child: switch (index) {
+                  0 => PullToRefresh(
+                    onRefresh: appState.refresh,
+                    child: _TodayTab(),
+                  ),
+                  1 => _WeekTab(),
+                  _ => _ProfileTab(),
+                },
+              ),
             ),
             Container(
               color: Colors.white,

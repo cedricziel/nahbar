@@ -686,3 +686,37 @@ class PullToRefresh extends StatelessWidget {
     );
   }
 }
+
+/// Calls [onNext] on a swipe to the left and [onPrevious] on a swipe to the
+/// right. A null callback ignores that direction, for the first or last page.
+/// Horizontal scroll views inside [child] keep their own swipes.
+class SwipeSwitcher extends StatelessWidget {
+  const SwipeSwitcher({
+    super.key,
+    required this.child,
+    this.onPrevious,
+    this.onNext,
+  });
+
+  final Widget child;
+  final VoidCallback? onPrevious;
+  final VoidCallback? onNext;
+
+  static const _minVelocity = 300.0;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onHorizontalDragEnd: (details) {
+        final velocity = details.primaryVelocity ?? 0;
+        if (velocity <= -_minVelocity) {
+          onNext?.call();
+        } else if (velocity >= _minVelocity) {
+          onPrevious?.call();
+        }
+      },
+      child: child,
+    );
+  }
+}
