@@ -370,29 +370,50 @@ class AppState extends ChangeNotifier {
     void Function(Absence) apply,
   ) async {
     final session = currentUser;
-    await _save(id, request, apply);
-    await _refreshEmployees(session);
+    String? employeeId;
+    await _save(id, () async {
+      final absence = await request();
+      employeeId = absence.employeeId;
+      return absence;
+    }, apply);
+    await _refreshBalance(session, employeeId);
   }
 
-  /// Vacation balances live on the employee record; reload them after an
-  /// absence changed. A failing reload only leaves the figures stale.
-  Future<void> _refreshEmployees(Object? session) async {
-    final role = currentUser?.role;
-    if (!identical(currentUser, session) ||
-        role == 'field' ||
-        role == 'client') {
-      return;
-    }
+  /// Reloads one employee's vacation figures after an absence changed. A
+  /// failing reload only leaves the figures stale. Users without an employee
+  /// list (field staff) have no figures to refresh.
+  Future<void> _refreshBalance(Object? session, String? employeeId) async {
+    final employee = employees.where((e) => e.id == employeeId).firstOrNull;
+    if (employee == null || !identical(currentUser, session)) return;
     try {
-      final fresh = await _api.employees();
+      final balance = await _api.vacationBalance(employee.id);
       if (identical(currentUser, session)) {
-        _replaceAll(employees, fresh);
+        employee.applyBalance(balance);
         notifyListeners();
       }
     } on ApiError {
       // The next employee load replaces the stale figures.
     }
   }
+
+  final _holidays = <int, Map<String, String>>{};
+
+  /// Loads the public holidays of [year] once; without a connection (demo) or
+  /// when the API is unreachable the calendar marks weekends only.
+  Future<void> loadHolidays(int year) async {
+    if (!connected || _holidays.containsKey(year)) return;
+    final session = currentUser;
+    try {
+      final loaded = await _api.holidays(year);
+      if (!identical(currentUser, session)) return;
+      _holidays[year] = loaded;
+      notifyListeners();
+    } on ApiError {
+      // Retried the next time the calendar shows that year.
+    }
+  }
+
+  String? holidayName(DateTime day) => _holidays[day.year]?[apiDate(day)];
 
   void updateDemoAbsence(String id, bool approve) {
     if (connected) return;
