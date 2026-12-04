@@ -1,0 +1,358 @@
+package webhooks
+
+import (
+	"bytes"
+	"context"
+	"crypto/tls"
+	"fmt"
+	"io"
+	"log/slog"
+	"net"
+	"net/http"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+const (
+	requestTimeout = 10 * time.Second
+	// responseLimit is how much of a receiver's answer is read and stored.
+	responseLimit = 2048
+	// FailureLimit is the number of deliveries given up on in a row after
+	// which a subscription is paused.
+	FailureLimit = 50
+
+	batchSize   = 50
+	parallelism = 8
+	// lease hides a claimed delivery from other workers while it is being
+	// sent; a worker that dies mid-send delivers it again after the lease.
+	lease      = 5 * time.Minute
+	userAgent  = "Nahbar-Webhooks/1"
+	errorLimit = 500
+)
+
+// Options configure an Engine. The zero value is the production setting.
+type Options struct {
+	// AllowPrivateTargets lifts the https and address checks. Tests and local
+	// development only.
+	AllowPrivateTargets bool
+	// TLSConfig replaces the default TLS settings; tests trust their server's
+	// certificate through it.
+	TLSConfig *tls.Config
+	// Now replaces the clock.
+	Now func() time.Time
+}
+
+// Engine sends due deliveries.
+type Engine struct {
+	pool     *pgxpool.Pool
+	client   *http.Client
+	opts     Options
+	builders map[string]PayloadBuilder
+}
+
+// NewEngine returns an engine that sends test events; Register adds the
+// builders of other sources.
+func NewEngine(pool *pgxpool.Pool, opts Options) *Engine {
+	if opts.Now == nil {
+		opts.Now = time.Now
+	}
+	dialer := &net.Dialer{Timeout: 5 * time.Second}
+	if !opts.AllowPrivateTargets {
+		dialer.Control = guardedControl
+	}
+	return &Engine{
+		pool: pool,
+		opts: opts,
+		client: &http.Client{
+			Timeout: requestTimeout,
+			Transport: &http.Transport{
+				// No proxy: it would connect on the server's behalf and skip the address check.
+				Proxy:               nil,
+				DialContext:         dialer.DialContext,
+				TLSClientConfig:     opts.TLSConfig,
+				TLSHandshakeTimeout: 5 * time.Second,
+			},
+			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+		},
+		builders: map[string]PayloadBuilder{SourceTest: testBuilder{}},
+	}
+}
+
+// Register sets the builder for the deliveries of a source.
+func (e *Engine) Register(source string, b PayloadBuilder) { e.builders[source] = b }
+
+// Run sends due deliveries every interval until ctx ends. A round that found
+// work runs again straight away, because a full batch may have left more.
+func (e *Engine) Run(ctx context.Context, interval time.Duration) {
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	for {
+		for {
+			n, err := e.RunOnce(ctx)
+			if err != nil {
+				slog.Error("webhook delivery failed", "error", err)
+			}
+			if n == 0 || err != nil || ctx.Err() != nil {
+				break
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+	}
+}
+
+// RunOnce attempts the due deliveries of every tenant and returns how many it
+// attempted.
+func (e *Engine) RunOnce(ctx context.Context) (int, error) {
+	rows, err := e.pool.Query(ctx, `SELECT webhook_tenants_with_due_deliveries()::text`)
+	if err != nil {
+		return 0, err
+	}
+	tenants, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return 0, err
+	}
+	total := 0
+	for _, id := range tenants {
+		n, err := e.RunTenant(ctx, id)
+		total += n
+		if err != nil {
+			return total, fmt.Errorf("tenant %s: %w", id, err)
+		}
+	}
+	return total, nil
+}
+
+// RunTenant attempts up to one batch of the tenant's due deliveries and
+// returns how many it attempted.
+func (e *Engine) RunTenant(ctx context.Context, tenantID string) (int, error) {
+	claimed, finished, err := e.claim(ctx, tenantID)
+	if err != nil {
+		return 0, err
+	}
+	outcomes := e.sendAll(ctx, claimed)
+	return len(claimed), e.record(ctx, tenantID, append(finished, outcomes...))
+}
+
+// outcome is the result of one attempt, or of a delivery that cannot be sent.
+type outcome struct {
+	id, subscriptionID string
+	attempts           int // attempts made including this one
+	at                 time.Time
+	statusCode         *int
+	response, errText  string
+	ok                 bool
+	// final ends the delivery without a retry; countsAgainstEndpoint says
+	// whether that is the receiver's fault and counts toward pausing.
+	final, countsAgainstEndpoint bool
+}
+
+type claimedDelivery struct {
+	Delivery
+	payload Payload
+}
+
+// withTenant runs fn in a transaction with the tenant context set.
+func (e *Engine) withTenant(ctx context.Context, tenantID string, fn func(pgx.Tx) error) error {
+	tx, err := e.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
+	if _, err := tx.Exec(ctx, `SELECT set_config('app.tenant_id', $1, true)`, tenantID); err != nil {
+		return err
+	}
+	if err := fn(tx); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+// claim locks a batch of due deliveries with FOR UPDATE SKIP LOCKED and
+// pushes their next attempt behind the lease, so no other worker sends them
+// while this one holds them. Deliveries whose payload cannot be built are
+// returned as finished outcomes.
+func (e *Engine) claim(ctx context.Context, tenantID string) (claimed []claimedDelivery, finished []outcome, err error) {
+	now := e.opts.Now()
+	err = e.withTenant(ctx, tenantID, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `
+			WITH due AS (
+				SELECT id FROM webhook_deliveries
+				WHERE tenant_id=$1 AND status='pending' AND next_attempt_at <= $2
+				ORDER BY next_attempt_at, created_at
+				LIMIT $3
+				FOR UPDATE SKIP LOCKED)
+			UPDATE webhook_deliveries d SET next_attempt_at=$4
+			FROM due, webhook_subscriptions s
+			WHERE d.id=due.id AND s.tenant_id=d.tenant_id AND s.id=d.subscription_id
+			RETURNING d.id::text, d.tenant_id::text, d.subscription_id::text, d.source, d.source_id::text,
+			          d.event_type, d.created_at, d.attempts, s.url, s.secret`,
+			tenantID, now, batchSize, now.Add(lease))
+		if err != nil {
+			return err
+		}
+		deliveries, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (Delivery, error) {
+			var d Delivery
+			err := row.Scan(&d.ID, &d.TenantID, &d.SubscriptionID, &d.Source, &d.SourceID,
+				&d.EventType, &d.CreatedAt, &d.Attempts, &d.URL, &d.Secret)
+			return d, err
+		})
+		if err != nil {
+			return err
+		}
+		for _, d := range deliveries {
+			builder := e.builders[d.Source]
+			if builder == nil {
+				finished = append(finished, giveUp(d, e.opts.Now(), errNoBuilder))
+				continue
+			}
+			payload, err := builder.Build(ctx, tx, d)
+			if err != nil {
+				finished = append(finished, giveUp(d, e.opts.Now(), fmt.Errorf("payload: %w", err)))
+				continue
+			}
+			claimed = append(claimed, claimedDelivery{d, payload})
+		}
+		return nil
+	})
+	return claimed, finished, err
+}
+
+func giveUp(d Delivery, at time.Time, err error) outcome {
+	return outcome{id: d.ID, subscriptionID: d.SubscriptionID, attempts: d.Attempts, at: at,
+		errText: truncate(err.Error(), errorLimit), final: true}
+}
+
+func (e *Engine) sendAll(ctx context.Context, claimed []claimedDelivery) []outcome {
+	out := make([]outcome, len(claimed))
+	sem := make(chan struct{}, parallelism)
+	var wg sync.WaitGroup
+	for i, c := range claimed {
+		wg.Add(1)
+		sem <- struct{}{}
+		go func() {
+			defer wg.Done()
+			defer func() { <-sem }()
+			out[i] = e.send(ctx, c)
+		}()
+	}
+	wg.Wait()
+	return out
+}
+
+// send makes one attempt: a signed POST that counts as delivered on 2xx.
+func (e *Engine) send(ctx context.Context, c claimedDelivery) outcome {
+	at := e.opts.Now()
+	o := outcome{id: c.ID, subscriptionID: c.SubscriptionID, attempts: c.Attempts + 1, at: at, countsAgainstEndpoint: true}
+	fail := func(err error) outcome {
+		o.errText = truncate(err.Error(), errorLimit)
+		return o
+	}
+	if err := ValidateURL(c.URL, e.opts.AllowPrivateTargets); err != nil {
+		return fail(err)
+	}
+	timestamp := at.Unix()
+	signature, err := Sign(c.Secret, c.payload.EventID, timestamp, c.payload.Body)
+	if err != nil {
+		return fail(err)
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.URL, bytes.NewReader(c.payload.Body))
+	if err != nil {
+		return fail(err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("User-Agent", userAgent)
+	req.Header.Set("webhook-id", c.payload.EventID)
+	req.Header.Set("webhook-timestamp", strconv.FormatInt(timestamp, 10))
+	req.Header.Set("webhook-signature", signature)
+	resp, err := e.client.Do(req)
+	if err != nil {
+		return fail(err)
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, responseLimit))
+	o.statusCode = &resp.StatusCode
+	o.response = truncate(string(body), responseLimit)
+	o.ok = resp.StatusCode >= 200 && resp.StatusCode < 300
+	return o
+}
+
+// record stores the outcomes in one transaction: the delivery state, the next
+// attempt, and the subscription's failure counter.
+func (e *Engine) record(ctx context.Context, tenantID string, outcomes []outcome) error {
+	if len(outcomes) == 0 {
+		return nil
+	}
+	return e.withTenant(ctx, tenantID, func(tx pgx.Tx) error {
+		for _, o := range outcomes {
+			if err := recordOutcome(ctx, tx, tenantID, o); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+func recordOutcome(ctx context.Context, tx pgx.Tx, tenantID string, o outcome) error {
+	status, next := "succeeded", o.at
+	switch {
+	case o.ok:
+	case o.final:
+		status = "failed"
+	default:
+		if delay, retry := RetryDelay(o.attempts); retry {
+			status, next = "pending", o.at.Add(delay)
+		} else {
+			status, o.final = "failed", true
+		}
+	}
+	var errText any
+	if !o.ok {
+		errText = nilIfEmpty(o.errText)
+	}
+	if _, err := tx.Exec(ctx, `
+		UPDATE webhook_deliveries
+		SET status=$3, attempts=$4, next_attempt_at=$5, last_attempt_at=$6,
+		    last_status_code=$7, last_response=$8, last_error=$9, updated_at=$6
+		WHERE tenant_id=$1 AND id=$2`,
+		tenantID, o.id, status, o.attempts, next, o.at, o.statusCode, nilIfEmpty(o.response), errText); err != nil {
+		return err
+	}
+	switch {
+	case o.ok:
+		_, err := tx.Exec(ctx, `UPDATE webhook_subscriptions SET consecutive_failures=0, updated_at=$3
+			WHERE tenant_id=$1 AND id=$2 AND consecutive_failures > 0`, tenantID, o.subscriptionID, o.at)
+		return err
+	case status == "failed" && o.countsAgainstEndpoint:
+		_, err := tx.Exec(ctx, `UPDATE webhook_subscriptions
+			SET consecutive_failures=consecutive_failures+1,
+			    active=active AND consecutive_failures+1 < $3, updated_at=$4
+			WHERE tenant_id=$1 AND id=$2`, tenantID, o.subscriptionID, FailureLimit, o.at)
+		return err
+	}
+	return nil
+}
+
+func nilIfEmpty(s string) any {
+	if s == "" {
+		return nil
+	}
+	return s
+}
+
+// truncate cuts s to at most n bytes and drops what Postgres text cannot hold:
+// a cut-off rune and NUL bytes.
+func truncate(s string, n int) string {
+	if len(s) > n {
+		s = s[:n]
+	}
+	return strings.ReplaceAll(strings.ToValidUTF8(s, ""), "\x00", "")
+}
