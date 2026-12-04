@@ -1,16 +1,22 @@
 package api
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
+	"log/slog"
 	"math"
 	"net/http"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"matthias/api/internal/auth"
 )
 
 // Token prefixes make leaked secrets recognisable to secret scanners.
@@ -146,4 +152,43 @@ func oauthJSON(w http.ResponseWriter, status int, body any) {
 
 func retryAfterSeconds(d time.Duration) string {
 	return strconv.Itoa(int(math.Ceil(d.Seconds())))
+}
+
+// authenticateOAuth resolves an OAuth access token for /mcp. The lookup checks
+// expiry, revocation, the audience and that the user may still sign in, and
+// returns the user's current role, so role changes apply at once. It answers
+// the request itself and returns false when access is denied.
+func (s *Server) authenticateOAuth(w http.ResponseWriter, r *http.Request, token string) (*auth.Claims, bool) {
+	var grantID string
+	claims := &auth.Claims{}
+	err := s.db.QueryRow(r.Context(), `
+		SELECT grant_id::text, tenant_id::text, user_id::text, name, email, role, team, tenant_name, employee_id, client_id
+		FROM lookup_oauth_token($1, $2)`, hashOpaqueToken(token), s.mcpResource()).
+		Scan(&grantID, &claims.TenantID, &claims.UserID, &claims.Name, &claims.Email, &claims.Role, &claims.Team,
+			&claims.TenantName, &claims.EmployeeID, &claims.ClientID)
+	if err != nil || !s.oauthRoleAllowed(claims.Role) {
+		s.unauthorizedMCP(w, "invalid or expired access token", true)
+		return nil, false
+	}
+	if ok, retry := s.limiter.Allow("oauth:" + grantID); !ok {
+		failRateLimited(w, retry, "rate limit exceeded")
+		return nil, false
+	}
+	claims.OAuthGrantID = grantID
+	s.touchOAuthGrant(r.Context(), claims.TenantID, grantID)
+	return claims, true
+}
+
+// touchOAuthGrant records the grant's last use, at most once a minute. A
+// failure is logged and never fails the request.
+func (s *Server) touchOAuthGrant(ctx context.Context, tenantID, grantID string) {
+	err := s.withTenantTx(ctx, tenantID, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `
+			UPDATE oauth_grants SET last_used_at = now()
+			WHERE id = $1 AND (last_used_at IS NULL OR last_used_at < now() - interval '1 minute')`, grantID)
+		return err
+	})
+	if err != nil {
+		slog.Warn("could not record oauth grant use", "grantId", grantID, "error", err)
+	}
 }

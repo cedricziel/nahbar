@@ -410,7 +410,8 @@ func structuredResult(result any) map[string]any {
 	return map[string]any{"result": result}
 }
 
-// authenticateAny accepts both user JWTs and personal API keys (nk_...).
+// authenticateAny accepts user JWTs, personal API keys (nk_...) and OAuth
+// access tokens (nat_...). Only this endpoint accepts the latter.
 func (s *Server) authenticateAny(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		header := r.Header.Get("Authorization")
@@ -421,6 +422,12 @@ func (s *Server) authenticateAny(next http.Handler) http.Handler {
 		token := strings.TrimSpace(strings.TrimPrefix(header, "Bearer "))
 		if claims, err := auth.ParseToken(s.cfg.JWTSecret, token); err == nil {
 			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), claimsKey, claims)))
+			return
+		}
+		if strings.HasPrefix(token, accessTokenPrefix) {
+			if claims, ok := s.authenticateOAuth(w, r, token); ok {
+				next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), claimsKey, claims)))
+			}
 			return
 		}
 		if !strings.HasPrefix(token, "nk_") {
