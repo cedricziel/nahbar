@@ -82,3 +82,5 @@ jobs:
             CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags='-s -w' -o "../../deploy/hive/bin/$output" "./cmd/$cmd"
           done
       - run: docker build -f deploy/hive/api.Dockerfile deploy/hive
+      - name: Check nginx client-address trust
+        run: deploy/hive/test/nginx-trust.sh

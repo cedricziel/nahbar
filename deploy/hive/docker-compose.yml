@@ -69,11 +69,17 @@ services:
   web:
     image: nginx:1.27-alpine
     restart: unless-stopped
+    environment:
+      # Render only TRUSTED_PROXY_CIDR into nginx.conf; nginx's own $variables stay.
+      NGINX_ENVSUBST_FILTER: ^TRUSTED_PROXY_
+      # Address of the proxy (Pangolin/newt) that sets X-Forwarded-For. The
+      # default trusts nobody, so the allow-list sees each peer's TCP address.
+      TRUSTED_PROXY_CIDR: ${TRUSTED_PROXY_CIDR:-127.0.0.1/32}
     ports:
-      - "${WEB_PORT:-8088}:80"
+      - "${WEB_BIND_ADDRESS:-0.0.0.0}:${WEB_PORT:-8088}:80"
     volumes:
       - ./web:/usr/share/nginx/html:ro
-      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./nginx.conf:/etc/nginx/templates/default.conf.template:ro
     depends_on:
       api:
         condition: service_healthy
