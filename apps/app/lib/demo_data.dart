@@ -431,6 +431,7 @@ List<Assignment> demoAssignments(List<Client> clients) {
         result.add(
           Assignment(
             id: 'a${result.length + 1}',
+            clientId: client.id,
             clientName: client.name,
             employeeId: emp.id,
             weekday: weekday,

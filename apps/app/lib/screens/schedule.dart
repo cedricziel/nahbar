@@ -1,13 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../api_client.dart';
 import '../app_state.dart';
 import '../models.dart';
+import '../schedule_filter.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
 class SchedulePage extends StatefulWidget {
-  const SchedulePage({super.key});
+  /// [query] is the URL query of the page; it carries the [ScheduleFilter].
+  const SchedulePage({super.key, this.query = const {}});
+
+  final Map<String, String> query;
 
   @override
   State<SchedulePage> createState() => _SchedulePageState();
@@ -15,11 +20,31 @@ class SchedulePage extends StatefulWidget {
 
 class _SchedulePageState extends State<SchedulePage> {
   int _weekOffset = 0;
+  late ScheduleFilter _filter = ScheduleFilter.fromQuery(widget.query);
   int _mobileDay = DateTime.now().weekday <= 5 ? DateTime.now().weekday : 1;
 
   DateTime get _monday => appState.connected
       ? appState.scheduleWeek ?? AppState.currentMonday()
       : _offsetWeek(AppState.currentMonday(), _weekOffset);
+
+  @override
+  void didUpdateWidget(SchedulePage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.query != oldWidget.query) {
+      _filter = ScheduleFilter.fromQuery(widget.query);
+    }
+  }
+
+  void _setFilter(ScheduleFilter filter) {
+    setState(() => _filter = filter);
+    final query = filter.toQuery();
+    GoRouter.maybeOf(context)?.replace(
+      Uri(
+        path: '/schedule',
+        queryParameters: query.isEmpty ? null : query,
+      ).toString(),
+    );
+  }
 
   DateTime _offsetWeek(DateTime base, int weeks) =>
       DateTime(base.year, base.month, base.day + weeks * 7);
@@ -43,6 +68,15 @@ class _SchedulePageState extends State<SchedulePage> {
       (i) => DateTime(monday.year, monday.month, monday.day + i),
     );
     final staff = _planningStaff(appState);
+    final slots = appState.assignments.where(_filter.matchesSlot).toList();
+    final rows = staff
+        .where(_filter.matchesEmployee)
+        .where(
+          (e) =>
+              !_filter.hasSlotFilters || slots.any((a) => a.employeeId == e.id),
+        )
+        .toList();
+    final shown = rows.map((e) => e.id).toSet();
     final activeClients = appState.clients
         .where((c) => c.status == 'active')
         .toList();
@@ -83,6 +117,7 @@ class _SchedulePageState extends State<SchedulePage> {
           ),
           const SizedBox(height: 16),
           _PublishBanner(),
+          _FilterBar(filter: _filter, staff: staff, onChanged: _setFilter),
           if (saving) const LinearProgressIndicator(),
           if (!appState.connected)
             Container(
@@ -143,7 +178,7 @@ class _SchedulePageState extends State<SchedulePage> {
           SectionCard(
             title: 'Wochenansicht',
             subtitle:
-                '${staff.length} Mitarbeitende · ${appState.assignments.length} Einsätze',
+                '${rows.length} Mitarbeitende · ${slots.where((a) => shown.contains(a.employeeId)).length} Einsätze',
             action: Row(
               children: [
                 if (MediaQuery.sizeOf(context).width > 600) ...[
@@ -177,7 +212,8 @@ class _SchedulePageState extends State<SchedulePage> {
                 if (constraints.maxWidth < 900) {
                   return _MobileSchedule(
                     days: days,
-                    staff: staff,
+                    staff: rows,
+                    slots: slots,
                     selectedDay: _mobileDay,
                     onDay: (day) => setState(() => _mobileDay = day),
                   );
@@ -243,7 +279,7 @@ class _SchedulePageState extends State<SchedulePage> {
                         ],
                       ),
                       const SizedBox(height: 6),
-                      for (final e in staff)
+                      for (final e in rows)
                         Container(
                           height: 114,
                           decoration: const BoxDecoration(
@@ -297,7 +333,7 @@ class _SchedulePageState extends State<SchedulePage> {
                                   child: _DayCell(
                                     employee: e,
                                     date: d,
-                                    assignments: appState.assignments
+                                    assignments: slots
                                         .where(
                                           (a) =>
                                               a.employeeId == e.id &&
@@ -640,12 +676,14 @@ class _MobileSchedule extends StatelessWidget {
   const _MobileSchedule({
     required this.days,
     required this.staff,
+    required this.slots,
     required this.selectedDay,
     required this.onDay,
   });
 
   final List<DateTime> days;
   final List<Employee> staff;
+  final List<Assignment> slots;
   final int selectedDay;
   final ValueChanged<int> onDay;
 
@@ -654,7 +692,7 @@ class _MobileSchedule extends StatelessWidget {
     final short = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
     final rows = <Widget>[];
     for (final employee in staff) {
-      final items = appState.assignments
+      final items = slots
           .where((a) => a.employeeId == employee.id && a.weekday == selectedDay)
           .toList();
       if (items.isEmpty) continue;
@@ -1131,6 +1169,110 @@ class _StateDot extends StatelessWidget {
         height: 7,
         margin: const EdgeInsets.only(left: 4),
         decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+      ),
+    );
+  }
+}
+
+/// Collapsible filter controls above the week view.
+class _FilterBar extends StatelessWidget {
+  const _FilterBar({
+    required this.filter,
+    required this.staff,
+    required this.onChanged,
+  });
+
+  final ScheduleFilter filter;
+  final List<Employee> staff;
+  final ValueChanged<ScheduleFilter> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final teams = {
+      for (final e in staff)
+        if (e.team.isNotEmpty) e.team,
+    }.toList()..sort();
+    final clients = appState.clients.where((c) => c.status == 'active');
+    final services = {
+      for (final s in appState.serviceTypes)
+        if (s.active) s.name,
+    }.toList()..sort();
+    Widget field(String key, String label, List<(String, String)> options) =>
+        SizedBox(
+          width: 210,
+          child: DropdownButtonFormField<String?>(
+            key: ValueKey('filter-$key-${filter[key]}'),
+            isExpanded: true,
+            initialValue: filter[key],
+            decoration: InputDecoration(labelText: label, isDense: true),
+            items: [
+              const DropdownMenuItem(value: null, child: Text('Alle')),
+              for (final (value, text) in options)
+                DropdownMenuItem(
+                  value: value,
+                  child: Text(text, overflow: TextOverflow.ellipsis),
+                ),
+            ],
+            onChanged: (value) => onChanged(filter.set(key, value)),
+          ),
+        );
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Container(
+        decoration: BoxDecoration(
+          color: const Color(0xFFFBFAF7),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: NahbarColors.border),
+        ),
+        child: ExpansionTile(
+          shape: const Border(),
+          collapsedShape: const Border(),
+          leading: const Icon(Icons.filter_list, size: 18),
+          title: const Text('Filter'),
+          subtitle: filter.isActive
+              ? Text(
+                  '${filter.count} aktiv',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: NahbarColors.teal,
+                  ),
+                )
+              : null,
+          initiallyExpanded: filter.isActive,
+          childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          expandedAlignment: Alignment.centerLeft,
+          children: [
+            Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                field('team', 'Team', [for (final t in teams) (t, t)]),
+                field('employee', 'Mitarbeiter', [
+                  for (final e in staff) (e.id, e.name),
+                ]),
+                field('client', 'Kunde', [
+                  for (final c in clients) (c.id, c.name),
+                ]),
+                field('service', 'Leistung', [
+                  for (final s in services) (s, s),
+                ]),
+                field('status', 'Status', const [
+                  ('draft', 'Entwurf'),
+                  ('published', 'Veröffentlicht'),
+                  ('changed', 'Geändert'),
+                ]),
+                if (filter.isActive)
+                  TextButton(
+                    onPressed: () => onChanged(const ScheduleFilter()),
+                    child: const Text('Zurücksetzen'),
+                  ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
