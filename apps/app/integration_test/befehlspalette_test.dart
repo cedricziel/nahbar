@@ -117,10 +117,7 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await pumpUntil(tester, () => location() == '/schedule', 'schedule');
     await pumpUntilFound(tester, find.text('Dienstplan'));
-    expect(
-      appRouter.routerDelegate.currentConfiguration.uri.queryParameters['date'],
-      isNotNull,
-    );
+    expect(appRouter.state.uri.queryParameters['date'], isNotNull);
   });
 
   // Story: befehlspalette: Überfällige Rechnungen
