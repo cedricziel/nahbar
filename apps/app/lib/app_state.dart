@@ -185,14 +185,18 @@ class AppState extends ChangeNotifier {
     return updates;
   }
 
+  int _refreshes = 0;
+
   /// Sends the queued changes, then reloads everything from the server.
+  /// A refresh overtaken by a later one drops its answers.
   /// Throws an [ApiError] when a reload request fails.
   Future<void> refresh() async {
+    final run = ++_refreshes;
     await syncNow();
     final user = currentUser;
     if (user == null || loading) return;
     final updates = await _fetchAll(user, scheduleWeek ?? currentMonday());
-    if (!identical(currentUser, user)) return;
+    if (!identical(currentUser, user) || run != _refreshes) return;
     for (final update in updates) {
       update();
     }

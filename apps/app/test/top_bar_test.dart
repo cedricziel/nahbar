@@ -79,7 +79,13 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Abmelden').last);
     // Signing out deletes device files through real I/O.
-    await tester.runAsync(() => Future.delayed(Duration.zero));
+    await tester.runAsync(() async {
+      final deadline = DateTime.now().add(const Duration(seconds: 5));
+      while (router.state.uri.path != '/login' &&
+          DateTime.now().isBefore(deadline)) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+    });
     await tester.pumpAndSettle();
     expect(router.state.uri.path, '/login');
   });
