@@ -11,6 +11,7 @@ import 'package:signature/signature.dart';
 import '../app_state.dart';
 import '../capture.dart';
 import '../models.dart';
+import '../navigation.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'sync_conflicts.dart';
@@ -1159,7 +1160,7 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
                   children: [
                     Expanded(
                       child: OutlinedButton.icon(
-                        onPressed: () {},
+                        onPressed: _navigate,
                         icon: const Icon(Icons.map_outlined, size: 16),
                         label: const Text('Navigation'),
                         style: OutlinedButton.styleFrom(
@@ -1411,6 +1412,12 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
         ],
       ),
     );
+  }
+
+  Future<void> _navigate() async {
+    if (!await openNavigation(visit.address) && mounted) {
+      _toast(context, 'Es konnte keine Karten-App geöffnet werden.');
+    }
   }
 
   /// A running visit or a finished one can take files; a planned one cannot,
