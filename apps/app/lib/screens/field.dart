@@ -681,11 +681,15 @@ class _FieldVisitCardState extends State<_FieldVisitCard> {
                     color: NahbarColors.green,
                   ),
                   const SizedBox(width: 5),
-                  const Text(
-                    'Unterschrieben und synchronisiert',
-                    style: TextStyle(fontSize: 10.5, color: NahbarColors.green),
+                  const Expanded(
+                    child: Text(
+                      'Unterschrieben und synchronisiert',
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        color: NahbarColors.green,
+                      ),
+                    ),
                   ),
-                  const Spacer(),
                   TextButton(
                     onPressed: () {},
                     child: const Text(
