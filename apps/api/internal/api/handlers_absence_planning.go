@@ -1,10 +1,12 @@
 package api
 
 import (
+	"errors"
 	"net/http"
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5"
 )
 
 // AffectedVisit is a live visit that falls into an absence and needs a substitute.
@@ -40,8 +42,12 @@ func (s *Server) absenceAffectedVisits(w http.ResponseWriter, r *http.Request) {
 		SELECT a.employee_id::text, a.status, a.start_date, a.end_date, e.team
 		FROM absences a JOIN employees e ON e.id=a.employee_id
 		WHERE a.tenant_id=$1 AND a.id=$2`, c.TenantID, id).Scan(&employeeID, &status, &start, &end, &team)
-	if err != nil {
+	if errors.Is(err, pgx.ErrNoRows) {
 		fail(w, http.StatusNotFound, "absence not found")
+		return
+	}
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not load absence")
 		return
 	}
 	if c.Role == "field" && employeeID != c.EmployeeID {
@@ -53,6 +59,11 @@ func (s *Server) absenceAffectedVisits(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Field staff only know published visits, as in the visit list.
+	published := ""
+	if c.Role == "field" {
+		published = " AND v.published_at IS NOT NULL"
+	}
 	items := make([]AffectedVisit, 0, 8)
 	if status == "requested" || status == "approved" {
 		rows, err := s.q(r).Query(r.Context(), `
@@ -61,7 +72,7 @@ func (s *Server) absenceAffectedVisits(w http.ResponseWriter, r *http.Request) {
 			JOIN clients cl ON cl.id=v.client_id
 			JOIN service_types st ON st.id=v.service_type_id
 			WHERE v.tenant_id=$1 AND v.employee_id=$2 AND v.status IN ('planned','in_progress')
-			  AND v.planned_start >= $3::date AND v.planned_start < $4::date + 1
+			  AND v.planned_start >= $3::date AND v.planned_start < $4::date + 1`+published+`
 			ORDER BY v.planned_start`, c.TenantID, employeeID, start, end)
 		if err != nil {
 			fail(w, http.StatusInternalServerError, "could not load affected visits")

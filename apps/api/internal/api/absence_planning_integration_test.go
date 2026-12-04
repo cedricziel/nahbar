@@ -42,9 +42,14 @@ func TestAbsenceAffectedVisitsListsLivePlannedVisitsInThePeriod(t *testing.T) {
 		t.Fatalf("visit lacks the fields the planner needs: %v", first)
 	}
 
-	// The requester sees the same list for their own request.
-	if own := e.expect(t, 200, "GET", path, field, nil); own["total"] != 2.0 {
-		t.Fatalf("own request %v", own)
+	// Field staff only know visits that were published to them, like in the visit list.
+	if own := e.expect(t, 200, "GET", path, field, nil); own["total"] != 0.0 {
+		t.Fatalf("draft visits leak to the requester: %v", own)
+	}
+	e.exec(t, `UPDATE visits SET published_at=now() WHERE id=$1`, planned)
+	own := e.expect(t, 200, "GET", path, field, nil)
+	if ids := visitIDs(own); own["total"] != 1.0 || !ids[planned] {
+		t.Fatalf("own request %v, want only the published %s", own, planned)
 	}
 
 	// A decided absence that no longer blocks the employee affects nothing.
