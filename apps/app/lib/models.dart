@@ -895,3 +895,50 @@ class ClientDocument {
 
   String get kindLabel => documentKinds[kind] ?? kind;
 }
+
+/// Which master record a data subject request is about; the value is the
+/// API path segment.
+enum PersonKind {
+  client('clients', 'Kunde'),
+  employee('employees', 'Mitarbeiter:in');
+
+  const PersonKind(this.path, this.label);
+  final String path;
+  final String label;
+}
+
+/// What an erasure request would do: delete a record without evidence, or
+/// archive one that holds invoices or documented work until its retention
+/// periods end.
+class ErasurePlan {
+  const ErasurePlan({
+    required this.name,
+    required this.archive,
+    required this.blockers,
+    this.careRecordsUntil,
+    this.billingRecordsUntil,
+  });
+
+  final String name;
+  final bool archive;
+  final List<String> blockers;
+  final DateTime? careRecordsUntil;
+  final DateTime? billingRecordsUntil;
+
+  List<String> get blockerTexts => [
+    for (final b in blockers)
+      switch (b) {
+        'planned_visits' =>
+          'Es gibt noch geplante Einsätze ab heute. Beende zuerst den Vertrag '
+              'oder trage das Austrittsdatum ein.',
+        'open_assignments' => 'Es laufen noch Zuordnungen. Beende sie zuerst.',
+        'archived' => 'Der Datensatz ist bereits archiviert.',
+        _ => 'Die Löschung ist gerade nicht möglich ($b).',
+      },
+  ];
+}
+
+/// Retention periods of the tenant in years.
+typedef RetentionPeriods = ({int careYears, int billingYears});
+
+const RetentionPeriods defaultRetention = (careYears: 3, billingYears: 10);

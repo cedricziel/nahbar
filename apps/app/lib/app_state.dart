@@ -160,8 +160,11 @@ class AppState extends ChangeNotifier {
           }),
         ),
       if (dunningAccess)
-        _api.billingDetails().then(
-          (details) => updates.add(() => billing = details),
+        _api.tenantSettings().then(
+          (settings) => updates.add(() {
+            billing = settings.billing;
+            retention = settings.retention;
+          }),
         ),
       load(clients, field ? null : _api.clients),
       load(employees, field || client ? null : _api.employees),
@@ -227,6 +230,7 @@ class AppState extends ChangeNotifier {
       mileageRateCents = defaultMileageRateCents;
       dunning.clear();
       dunningFees = defaultDunningFees;
+      retention = defaultRetention;
       billing = demoBilling;
       online = true;
     }
@@ -379,6 +383,7 @@ class AppState extends ChangeNotifier {
   final List<TravelStatement> statements = demoStatements();
   final List<DunningItem> dunning = [];
   List<int> dunningFees = defaultDunningFees;
+  RetentionPeriods retention = defaultRetention;
   BillingDetails billing = demoBilling;
   final List<MileageRate> mileageRates = [];
   int mileageRateCents = defaultMileageRateCents;
@@ -1605,6 +1610,50 @@ class AppState extends ChangeNotifier {
 
   Future<void> downloadClientDocument(String clientId, String documentId) =>
       download('/clients/$clientId/documents/$documentId');
+
+  /// Saves everything stored about the person as a ZIP (Art. 15 DSGVO).
+  Future<void> downloadPersonalData(PersonKind kind, String id) =>
+      download('/${kind.path}/$id/export');
+
+  /// What erasing the person would do. Demo mode keeps nothing to erase.
+  Future<ErasurePlan> erasurePlan(PersonKind kind, String id) async {
+    if (!connected) {
+      throw const ApiError('Löschen ist nur mit verbundener API möglich.');
+    }
+    return _api.erasurePlan(kind, id);
+  }
+
+  /// Deletes or archives the person; either way they leave the lists.
+  Future<void> erase(PersonKind kind, String id, String confirmName) async {
+    await _api.erase(kind, id, confirmName);
+    switch (kind) {
+      case PersonKind.client:
+        clients.removeWhere((c) => c.id == id);
+      case PersonKind.employee:
+        employees.removeWhere((e) => e.id == id);
+    }
+    notifyListeners();
+  }
+
+  Future<List<Client>> archivedClients() async =>
+      connected ? _api.archived(PersonKind.client, clientFromJson) : const [];
+
+  Future<List<Employee>> archivedEmployees() async => connected
+      ? _api.archived(PersonKind.employee, employeeFromJson)
+      : const [];
+
+  Future<void> setRetentionPeriods(RetentionPeriods periods) async {
+    if (!connected) {
+      retention = periods;
+      notifyListeners();
+      return;
+    }
+    await _save(
+      'retention',
+      () => _api.setRetentionPeriods(periods),
+      (saved) => retention = saved,
+    );
+  }
 
   /// What ending [client]'s contract on [endDate] would do to the planning;
   /// null in demo mode, which keeps no series to end.
