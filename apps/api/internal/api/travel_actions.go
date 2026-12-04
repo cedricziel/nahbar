@@ -21,13 +21,18 @@ func (e actionEnv) submitTravelStatement(id string) (TravelStatement, *actionErr
 	if !mustUUID(id) {
 		return TravelStatement{}, refuse(http.StatusBadRequest, "invalid travel statement id")
 	}
-	var employeeID, status string
-	if err := e.Q.QueryRow(e.Ctx, `SELECT employee_id::text, status FROM travel_statements WHERE tenant_id=$1 AND id=$2`,
-		c.TenantID, id).Scan(&employeeID, &status); err != nil {
+	var employeeID, status, team string
+	if err := e.Q.QueryRow(e.Ctx, `
+		SELECT ts.employee_id::text, ts.status, e.team FROM travel_statements ts
+		JOIN employees e ON e.id=ts.employee_id
+		WHERE ts.tenant_id=$1 AND ts.id=$2`, c.TenantID, id).Scan(&employeeID, &status, &team); err != nil {
 		return TravelStatement{}, refuse(http.StatusNotFound, "travel statement not found")
 	}
 	if c.Role == "field" && c.EmployeeID != employeeID {
 		return TravelStatement{}, refuse(http.StatusForbidden, "travel statement is not yours")
+	}
+	if c.Role == "teamlead" && team != c.Team {
+		return TravelStatement{}, refuse(http.StatusForbidden, "travel statement is not in your team")
 	}
 	if status != "draft" && status != "rejected" {
 		return TravelStatement{}, refuse(http.StatusConflict, "only draft or rejected statements can be submitted")
