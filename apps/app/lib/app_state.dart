@@ -1562,4 +1562,5 @@ class AppState extends ChangeNotifier {
   void refresh() => notifyListeners();
 }
 
-final appState = AppState();
+/// The state the screens read. Tests replace it with one backed by a fake API.
+AppState appState = AppState();

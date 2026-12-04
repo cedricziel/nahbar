@@ -4,6 +4,10 @@
 <dict>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Nahbar erfasst deinen Standort beim Start und Abschluss eines Einsatzes.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Nahbar nimmt Fotos auf, die du einem Einsatz zuordnest.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Nahbar nimmt Sprachmemos auf, die du einem Einsatz zuordnest.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>

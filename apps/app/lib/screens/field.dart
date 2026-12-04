@@ -9,6 +9,7 @@ import 'package:intl/intl.dart';
 import 'package:signature/signature.dart';
 
 import '../app_state.dart';
+import '../capture.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -1044,11 +1045,17 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
   );
   Timer? _timer;
   Duration _elapsed = const Duration(minutes: 42, seconds: 18);
+  bool _busy = false;
+  bool _recording = false;
+  Timer? _voiceLimit;
 
   @override
   void initState() {
     super.initState();
     _notes.text = visit.notes;
+    appState.loadAttachments(widget.visitId).then((_) {
+      if (mounted) setState(() {});
+    });
     if (appState.connected) _elapsed = Duration.zero;
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) setState(() => _elapsed += const Duration(seconds: 1));
@@ -1058,6 +1065,8 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
   @override
   void dispose() {
     _timer?.cancel();
+    _voiceLimit?.cancel();
+    if (_recording) captureSource.stopVoice();
     _notes.dispose();
     _signature.dispose();
     super.dispose();
@@ -1237,25 +1246,35 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
                 const SizedBox(height: 10),
                 Row(
                   children: [
-                    _AttachButton(
-                      icon: Icons.photo_camera_outlined,
-                      label: 'Foto',
-                      onTap: () => _toast(context, 'Foto aufnehmen (Demo)'),
+                    Expanded(
+                      child: _AttachButton(
+                        icon: Icons.photo_camera_outlined,
+                        label: 'Foto',
+                        onTap: _busy || !_canAttach ? null : _attachPhoto,
+                      ),
                     ),
                     const SizedBox(width: 8),
-                    _AttachButton(
-                      icon: Icons.mic_none_outlined,
-                      label: 'Sprachmemo',
-                      onTap: () =>
-                          _toast(context, 'Sprachmemo aufnehmen (Demo)'),
-                    ),
-                    const SizedBox(width: 8),
-                    _AttachButton(
-                      icon: Icons.attach_file,
-                      label: 'Datei',
-                      onTap: () => _toast(context, 'Datei anhängen (Demo)'),
+                    Expanded(
+                      child: _AttachButton(
+                        icon: _recording
+                            ? Icons.stop_circle_outlined
+                            : Icons.mic_none_outlined,
+                        label: _recording ? 'Aufnahme beenden' : 'Sprachmemo',
+                        highlight: _recording,
+                        onTap: (_busy && !_recording) || !_canAttach
+                            ? null
+                            : _toggleVoice,
+                      ),
                     ),
                   ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  _attachmentSummary(),
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: NahbarColors.muted,
+                  ),
                 ),
               ],
             ),
@@ -1271,10 +1290,12 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Row(
+                const Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
                   children: [
                     Text('Unterschrift', style: AppText.label),
-                    Spacer(),
                     Text(
                       'Kunde oder bevollmächtigte Person',
                       style: TextStyle(fontSize: 10, color: NahbarColors.muted),
@@ -1305,10 +1326,15 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
                         style: TextStyle(fontSize: 11),
                       ),
                     ),
-                    const Spacer(),
-                    const Text(
-                      'Mit dem Finger unterschreiben',
-                      style: TextStyle(fontSize: 10, color: NahbarColors.muted),
+                    const Expanded(
+                      child: Text(
+                        'Mit dem Finger unterschreiben',
+                        textAlign: TextAlign.end,
+                        style: TextStyle(
+                          fontSize: 10,
+                          color: NahbarColors.muted,
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -1319,6 +1345,8 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
           FilledButton.icon(
             onPressed:
                 _saving ||
+                    _busy ||
+                    _recording ||
                     (appState.connected
                         ? !running
                         : visit.status == 'completed')
@@ -1385,6 +1413,68 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
     );
   }
 
+  /// A running visit or a finished one can take files; a planned one cannot,
+  /// because the server refuses attachments before the check-in.
+  bool get _canAttach => !appState.connected || visit.status != 'planned';
+
+  Future<void> _attachPhoto() async {
+    await _attach(AttachmentKind.photo, captureSource.takePhoto);
+  }
+
+  Future<void> _toggleVoice() async {
+    if (_recording) {
+      _voiceLimit?.cancel();
+      setState(() => _recording = false);
+      await _attach(AttachmentKind.voice, captureSource.stopVoice);
+      return;
+    }
+    if (!await captureSource.startVoice()) {
+      if (mounted) {
+        _toast(context, 'Der Zugriff auf das Mikrofon ist nicht erlaubt.');
+      }
+      return;
+    }
+    _voiceLimit = Timer(maxVoiceMemo, () {
+      if (_recording) _toggleVoice();
+    });
+    if (mounted) setState(() => _recording = true);
+  }
+
+  Future<void> _attach(
+    AttachmentKind kind,
+    Future<CapturedFile?> Function() capture,
+  ) async {
+    setState(() => _busy = true);
+    final session = appState.currentUser;
+    await runApiAction(context, () async {
+      final file = await capture();
+      if (file == null || !identical(session, appState.currentUser)) return;
+      await appState.attachFile(
+        visit.id,
+        kind: kind,
+        filename: file.filename,
+        bytes: file.bytes,
+      );
+    });
+    if (mounted) setState(() => _busy = false);
+  }
+
+  String _attachmentSummary() {
+    if (!_canAttach) {
+      return 'Fotos und Sprachmemos sind nach dem Start des Einsatzes möglich.';
+    }
+    final sent = appState.attachmentsOf(visit.id);
+    final photos = sent.where((a) => a.kind == AttachmentKind.photo).length;
+    final memos = sent.length - photos;
+    final waiting = appState.pendingAttachmentsOf(visit.id);
+    final parts = [
+      if (photos > 0) photos == 1 ? '1 Foto' : '$photos Fotos',
+      if (memos > 0) memos == 1 ? '1 Sprachmemo' : '$memos Sprachmemos',
+      if (waiting > 0) '$waiting warten auf Verbindung',
+    ];
+    return parts.isEmpty ? 'Noch keine Anhänge.' : parts.join(' · ');
+  }
+
   String _formatDuration(Duration d) {
     final h = d.inHours.toString().padLeft(2, '0');
     final m = (d.inMinutes % 60).toString().padLeft(2, '0');
@@ -1403,18 +1493,21 @@ class _AttachButton extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onTap,
+    this.highlight = false,
   });
   final IconData icon;
   final String label;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
+  final bool highlight;
 
   @override
   Widget build(BuildContext context) {
     return OutlinedButton.icon(
       onPressed: onTap,
       icon: Icon(icon, size: 15),
-      label: Text(label),
+      label: Text(label, overflow: TextOverflow.ellipsis),
       style: OutlinedButton.styleFrom(
+        foregroundColor: highlight ? Colors.red.shade700 : null,
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         textStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
       ),
