@@ -671,17 +671,19 @@ class _AssistantAside extends StatelessWidget {
                 const SizedBox(height: 5),
                 _CodeBox('Authorization: Bearer nk_…'),
                 const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.icon(
-                    onPressed: appState.connected
-                        ? () => showMcpKeys(context)
-                        : null,
-                    icon: const Icon(Icons.key_outlined, size: 16),
-                    label: const Text('API-Schlüssel verwalten'),
+                if (appState.canManageOffice) ...[
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: appState.connected
+                          ? () => showMcpKeys(context)
+                          : null,
+                      icon: const Icon(Icons.key_outlined, size: 16),
+                      label: const Text('API-Schlüssel verwalten'),
+                    ),
                   ),
-                ),
-                const SizedBox(height: 8),
+                  const SizedBox(height: 8),
+                ],
                 const Text(
                   'Der Schlüssel erbt die Rolle des Benutzers. Werkzeuge werden im MCP-Server nach denselben Rechten gefiltert.',
                   style: TextStyle(
@@ -872,49 +874,43 @@ class _McpKeysDialogState extends State<_McpKeysDialog> {
                           'Erstellt am ${dateDe(key.createdAt)}'
                           '${key.allowedCidrs.isEmpty ? '' : ' · nur ${key.allowedCidrs.join(', ')}'}',
                         ),
-                        trailing: appState.canManageOffice
-                            ? IconButton(
-                                onPressed: _saving ? null : () => _revoke(key),
-                                tooltip: 'Schlüssel widerrufen',
-                                icon: const Icon(Icons.delete_outline),
-                              )
-                            : null,
+                        trailing: IconButton(
+                          onPressed: _saving ? null : () => _revoke(key),
+                          tooltip: 'Schlüssel widerrufen',
+                          icon: const Icon(Icons.delete_outline),
+                        ),
                       ),
                   ],
                 );
               },
             ),
-            if (appState.canManageOffice) ...[
-              const SizedBox(height: 12),
-              TextField(
-                controller: _name,
-                enabled: !_saving,
-                decoration: const InputDecoration(
-                  labelText: 'Name des neuen Schlüssels',
-                ),
-                onChanged: (_) => setState(() {}),
-                onSubmitted: (_) => _create(),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _name,
+              enabled: !_saving,
+              decoration: const InputDecoration(
+                labelText: 'Name des neuen Schlüssels',
               ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: _allowedIps,
-                enabled: !_saving,
-                decoration: const InputDecoration(
-                  labelText: 'Erlaubte IP-Adressen (optional)',
-                  helperText: 'Komma-getrennt, z. B. 203.0.113.0/24. Leer = jede Adresse.',
-                ),
+              onChanged: (_) => setState(() {}),
+              onSubmitted: (_) => _create(),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _allowedIps,
+              enabled: !_saving,
+              decoration: const InputDecoration(
+                labelText: 'Erlaubte IP-Adressen (optional)',
+                helperText: 'Komma-getrennt, z. B. 203.0.113.0/24. Leer = jede Adresse.',
               ),
-              const SizedBox(height: 8),
-              FilledButton.icon(
-                onPressed: _saving || _name.text.trim().isEmpty
-                    ? null
-                    : _create,
-                icon: const Icon(Icons.key_outlined, size: 16),
-                label: Text(
-                  _saving ? 'Bitte warten …' : 'API-Schlüssel erzeugen',
-                ),
+            ),
+            const SizedBox(height: 8),
+            FilledButton.icon(
+              onPressed: _saving || _name.text.trim().isEmpty ? null : _create,
+              icon: const Icon(Icons.key_outlined, size: 16),
+              label: Text(
+                _saving ? 'Bitte warten …' : 'API-Schlüssel erzeugen',
               ),
-            ],
+            ),
           ],
         ),
       ),
