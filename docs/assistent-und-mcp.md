@@ -265,6 +265,8 @@ Quelle ist `allTools()` in `apps/api/internal/api/tools.go`.
 
 Im LLM-Modus laufen die vier schreibenden Tools nur nach Bestätigung. Über MCP und im Schlüsselwort-Router laufen sie direkt.
 
+`teamlead` arbeitet in allen Tools wie in der REST-API nur mit Mitarbeitenden des eigenen Teams: `list_pending_absences`, `list_trips`, `list_today_visits` und die Mitarbeiter-, Antrags- und Stundenzahlen in `dashboard_summary` zeigen nur das eigene Team. `approve_absence`, `approve_travel_statement` und `plan_visit` finden Mitarbeitende anderer Teams nicht und melden einen Fehler. Das gilt auch beim Bestätigen im LLM-Modus. Kunden, Budgets und Rechnungen sind wie in der REST-API mandantenweit sichtbar. `list_today_visits` verweigert `field`-Benutzern ohne Mitarbeiterzuordnung die Antwort.
+
 Daraus folgt:
 
 - `office` und `pdl` sehen alle 12 Tools.
