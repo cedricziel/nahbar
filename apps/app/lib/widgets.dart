@@ -24,13 +24,17 @@ class NahbarMark extends StatelessWidget {
           child: NahbarGlyph(color: color),
         ),
         const SizedBox(width: 10),
-        Text(
-          'nahbar',
-          style: TextStyle(
-            color: color,
-            fontSize: size,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -0.6,
+        Flexible(
+          child: Text(
+            'nahbar',
+            maxLines: 1,
+            overflow: TextOverflow.clip,
+            style: TextStyle(
+              color: color,
+              fontSize: size,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.6,
+            ),
           ),
         ),
       ],
@@ -606,4 +610,40 @@ Future<bool> runApiAction(
     }
     return false;
   }
+}
+
+/// A one-line amber hint above content, e.g. a missing signature.
+class WarningNotice extends StatelessWidget {
+  const WarningNotice(
+    this.text, {
+    super.key,
+    this.icon = Icons.warning_amber_outlined,
+  });
+  final String text;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+    decoration: BoxDecoration(
+      color: NahbarColors.amberSoft,
+      borderRadius: BorderRadius.circular(10),
+    ),
+    child: Row(
+      children: [
+        Icon(icon, size: 18, color: NahbarColors.amber),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            text,
+            style: const TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: NahbarColors.amber,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
 }

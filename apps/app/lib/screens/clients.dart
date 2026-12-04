@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../api_mapping.dart';
 import '../app_state.dart';
 import '../models.dart';
 import 'client_dialog.dart';
@@ -404,6 +405,55 @@ class _ClientRow extends StatelessWidget {
   }
 }
 
+/// Asks for a month, by default the last one, and downloads the client's
+/// Leistungsnachweis for it.
+Future<void> downloadClientServiceProof(
+  BuildContext context,
+  String clientId,
+) async {
+  final now = DateTime.now();
+  final months = [
+    for (var i = 1; i <= 12; i++) DateTime(now.year, now.month - i),
+  ];
+  var selected = months.first;
+  final month = await showDialog<DateTime>(
+    context: context,
+    builder: (dialogContext) => StatefulBuilder(
+      builder: (dialogContext, setState) => AlertDialog(
+        title: const Text('Leistungsnachweis'),
+        content: DropdownButtonFormField<DateTime>(
+          initialValue: selected,
+          isExpanded: true,
+          decoration: const InputDecoration(labelText: 'Monat'),
+          items: [
+            for (final m in months)
+              DropdownMenuItem(value: m, child: Text(monthDe(m))),
+          ],
+          onChanged: (m) => setState(() => selected = m ?? selected),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Abbrechen'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, selected),
+            child: const Text('Herunterladen'),
+          ),
+        ],
+      ),
+    ),
+  );
+  if (month == null || !context.mounted) return;
+  await runApiAction(
+    context,
+    () => appState.download(
+      '/clients/$clientId/proof.pdf',
+      query: {'month': apiMonth(month)},
+    ),
+  );
+}
+
 class ClientDetailPage extends StatelessWidget {
   const ClientDetailPage({super.key, required this.clientId});
   final String clientId;
@@ -482,6 +532,13 @@ class ClientDetailPage extends StatelessWidget {
                           label: const Text('Bearbeiten'),
                         ),
                         const SizedBox(width: 8),
+                        OutlinedButton.icon(
+                          onPressed: () =>
+                              downloadClientServiceProof(context, client.id),
+                          icon: const Icon(Icons.draw_outlined, size: 16),
+                          label: const Text('Leistungsnachweis'),
+                        ),
+                        const SizedBox(width: 8),
                         FilledButton.icon(
                           onPressed: () {},
                           icon: const Icon(Icons.add, size: 18),
@@ -493,6 +550,8 @@ class ClientDetailPage extends StatelessWidget {
                           onSelected: (value) {
                             if (value == 'edit') {
                               showClientDialog(context, existing: client);
+                            } else if (value == 'proof') {
+                              downloadClientServiceProof(context, client.id);
                             }
                           },
                           itemBuilder: (_) => [
@@ -500,6 +559,10 @@ class ClientDetailPage extends StatelessWidget {
                               value: 'edit',
                               enabled: appState.canManageOffice,
                               child: const Text('Bearbeiten'),
+                            ),
+                            const PopupMenuItem(
+                              value: 'proof',
+                              child: Text('Leistungsnachweis'),
                             ),
                             const PopupMenuItem(
                               value: 'plan',
@@ -605,14 +668,18 @@ class ClientDetailPage extends StatelessWidget {
                                     letterSpacing: -0.8,
                                   ),
                                 ),
-                                Padding(
-                                  padding: const EdgeInsets.only(
-                                    bottom: 5,
-                                    left: 6,
-                                  ),
-                                  child: Text(
-                                    'von ${euro(client.budgetCents)}',
-                                    style: AppText.small,
+                                Flexible(
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(
+                                      bottom: 5,
+                                      left: 6,
+                                    ),
+                                    child: Text(
+                                      'von ${euro(client.budgetCents)}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: AppText.small,
+                                    ),
                                   ),
                                 ),
                                 const Spacer(),

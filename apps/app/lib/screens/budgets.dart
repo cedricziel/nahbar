@@ -682,7 +682,7 @@ class _ReleaseButton extends StatelessWidget {
         .firstOrNull;
     if (draft == null) return const SizedBox.shrink();
     return TextButton(
-      onPressed: () => issueInvoiceConfirmingBudget(context, state, draft.id),
+      onPressed: () => issueInvoiceConfirming(context, state, draft.id),
       child: const Text('Freigeben', style: TextStyle(fontSize: 11)),
     );
   }

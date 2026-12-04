@@ -24,26 +24,73 @@ Future<String?> confirmBudgetOverrun(
   ),
 );
 
-/// Issues the draft; when the API refuses because the budget would be
-/// exceeded, asks for a reason and issues again with the override.
-Future<bool> issueInvoiceConfirmingBudget(
+/// Issues the draft. When the API asks for a confirmation, for visits the
+/// client did not sign or for exceeding the budget, asks the user and issues
+/// again with what they confirmed.
+Future<bool> issueInvoiceConfirming(
   BuildContext context,
   AppState state,
   String invoiceId,
 ) => runApiAction(context, () async {
-  try {
-    await state.issueInvoice(invoiceId);
-  } on ApiError catch (error) {
-    if (error.reason != 'budget_exceeded' || !context.mounted) rethrow;
-    final reason = await confirmBudgetOverrun(
-      context,
-      amountCents: error.intDetail('totalCents'),
-      budgetCents: error.intDetail('budgetCents'),
-    );
-    if (reason == null) return;
-    await state.issueInvoice(invoiceId, overrideReason: reason);
+  var confirmUnsigned = false;
+  String? overrideReason;
+  while (true) {
+    try {
+      return await state.issueInvoice(
+        invoiceId,
+        confirmUnsigned: confirmUnsigned,
+        overrideReason: overrideReason,
+      );
+    } on ApiError catch (error) {
+      if (!context.mounted) rethrow;
+      switch (error.reason) {
+        case 'unsigned_visits' when !confirmUnsigned:
+          confirmUnsigned = await confirmUnsignedVisits(
+            context,
+            error.intDetail('unsignedCount'),
+          );
+          if (!confirmUnsigned) return;
+        case 'budget_exceeded' when overrideReason == null:
+          overrideReason = await confirmBudgetOverrun(
+            context,
+            amountCents: error.intDetail('totalCents'),
+            budgetCents: error.intDetail('budgetCents'),
+          );
+          if (overrideReason == null) return;
+        default:
+          rethrow;
+      }
+    }
   }
 });
+
+/// Asks whether to bill visits the client did not sign.
+Future<bool> confirmUnsignedVisits(BuildContext context, int count) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Unterschriften fehlen'),
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: Text(
+            '${einsaetze(count)} ohne Unterschrift der versicherten Person. '
+            'Die Pflegekasse kann die Erstattung ablehnen. '
+            'Möchtest du die Rechnung trotzdem ausstellen?',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Abbrechen'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Trotzdem ausstellen'),
+          ),
+        ],
+      ),
+    ) ??
+    false;
 
 class _BudgetOverrunDialog extends StatefulWidget {
   const _BudgetOverrunDialog({

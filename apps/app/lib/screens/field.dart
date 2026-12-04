@@ -1304,41 +1304,45 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
                   ],
                 ),
                 const SizedBox(height: 8),
-                Container(
-                  height: 150,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFBFAF7),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: NahbarColors.border),
-                  ),
-                  child: Signature(
-                    controller: _signature,
-                    backgroundColor: Colors.transparent,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    TextButton.icon(
-                      onPressed: () => _signature.clear(),
-                      icon: const Icon(Icons.refresh, size: 14),
-                      label: const Text(
-                        'Löschen',
-                        style: TextStyle(fontSize: 11),
-                      ),
+                if (visit.status == 'completed')
+                  CapturedSignature(visit.signatureData)
+                else ...[
+                  Container(
+                    height: 150,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFBFAF7),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: NahbarColors.border),
                     ),
-                    const Expanded(
-                      child: Text(
-                        'Mit dem Finger unterschreiben',
-                        textAlign: TextAlign.end,
-                        style: TextStyle(
-                          fontSize: 10,
-                          color: NahbarColors.muted,
+                    child: Signature(
+                      controller: _signature,
+                      backgroundColor: Colors.transparent,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      TextButton.icon(
+                        onPressed: () => _signature.clear(),
+                        icon: const Icon(Icons.refresh, size: 14),
+                        label: const Text(
+                          'Löschen',
+                          style: TextStyle(fontSize: 11),
                         ),
                       ),
-                    ),
-                  ],
-                ),
+                      const Expanded(
+                        child: Text(
+                          'Mit dem Finger unterschreiben',
+                          textAlign: TextAlign.end,
+                          style: TextStyle(
+                            fontSize: 10,
+                            color: NahbarColors.muted,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
@@ -1519,5 +1523,68 @@ class _AttachButton extends StatelessWidget {
         textStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
       ),
     );
+  }
+}
+
+/// The signature captured at check-out, or a note that there is none.
+class CapturedSignature extends StatefulWidget {
+  const CapturedSignature(this.dataUrl, {super.key});
+  final String dataUrl;
+
+  @override
+  State<CapturedSignature> createState() => _CapturedSignatureState();
+}
+
+class _CapturedSignatureState extends State<CapturedSignature> {
+  // Decoded once: the visit page rebuilds every second for its timer.
+  late Uint8List? _bytes = _decode(widget.dataUrl);
+
+  @override
+  void didUpdateWidget(CapturedSignature old) {
+    super.didUpdateWidget(old);
+    if (old.dataUrl != widget.dataUrl) _bytes = _decode(widget.dataUrl);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bytes = _bytes;
+    if (bytes == null) {
+      return Text(
+        widget.dataUrl.isEmpty
+            ? 'Nicht unterschrieben'
+            : 'Unterschrift nicht lesbar',
+        style: const TextStyle(fontSize: 12, color: NahbarColors.muted),
+      );
+    }
+    return Container(
+      height: 150,
+      width: double.infinity,
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFBFAF7),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: NahbarColors.border),
+      ),
+      child: Image.memory(
+        bytes,
+        key: const ValueKey('visit-signature'),
+        fit: BoxFit.contain,
+        semanticLabel: 'Unterschrift',
+        errorBuilder: (_, _, _) => const Center(
+          child: Text(
+            'Unterschrift nicht lesbar',
+            style: TextStyle(fontSize: 12, color: NahbarColors.muted),
+          ),
+        ),
+      ),
+    );
+  }
+
+  static Uint8List? _decode(String dataUrl) {
+    try {
+      return UriData.parse(dataUrl).contentAsBytes();
+    } on FormatException {
+      return null;
+    }
   }
 }

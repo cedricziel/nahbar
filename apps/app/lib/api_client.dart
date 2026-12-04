@@ -578,16 +578,24 @@ class ApiClient {
         await _request('/invoices/$id/cancel', data: {'reason': reason}),
       );
 
-  /// Issues the draft; [overrideReason] confirms exceeding the client's budget.
-  Future<Invoice> issueInvoice(String id, {String? overrideReason}) async =>
-      invoiceFromJson(
-        await _request(
-          '/invoices/$id/issue',
-          data: overrideReason == null
-              ? {}
-              : {'overrideBudget': true, 'overrideReason': overrideReason},
-        ),
-      );
+  /// Issues the draft; [confirmUnsigned] accepts visits without signature
+  /// and [overrideReason] confirms exceeding the client's budget.
+  Future<Invoice> issueInvoice(
+    String id, {
+    bool confirmUnsigned = false,
+    String? overrideReason,
+  }) async => invoiceFromJson(
+    await _request(
+      '/invoices/$id/issue',
+      data: {
+        if (confirmUnsigned) 'confirmUnsigned': true,
+        if (overrideReason != null) ...{
+          'overrideBudget': true,
+          'overrideReason': overrideReason,
+        },
+      },
+    ),
+  );
 
   Future<Invoice> payInvoice(String id) async =>
       invoiceFromJson(await _request('/invoices/$id/pay', data: {}));

@@ -19,6 +19,9 @@ final _time = DateFormat('HH:mm', 'de_DE');
 String euro(int cents, {bool precise = false}) =>
     (precise ? _euro2 : _euro).format(cents / 100);
 String dateDe(DateTime d) => _date.format(d);
+
+/// Counts visits in German: "1 Einsatz", "2 Einsätze".
+String einsaetze(int n) => n == 1 ? '1 Einsatz' : '$n Einsätze';
 String dateShort(DateTime d) => _dateShort.format(d);
 String monthDe(DateTime d) => _month.format(d);
 String weekdayDe(DateTime d) => _weekday.format(d);
@@ -420,6 +423,7 @@ class Visit {
     required this.end,
     this.status = 'planned',
     this.signature = false,
+    this.signatureData = '',
     this.notes = '',
     this.clientId,
     this.actualStart,
@@ -439,6 +443,9 @@ class Visit {
   final DateTime end;
   String status;
   bool signature;
+
+  /// The PNG data URL the client signed at check-out, empty when unsigned.
+  String signatureData;
   String notes;
 
   Visit copyWith({
@@ -457,6 +464,7 @@ class Visit {
     end: end,
     status: status ?? this.status,
     signature: signature ?? this.signature,
+    signatureData: signatureData,
     notes: notes ?? this.notes,
     clientId: clientId,
     actualStart: actualStart ?? this.actualStart,
@@ -545,10 +553,12 @@ class BillablePreview {
     required this.lines,
     required this.visitCount,
     required this.totalCents,
+    this.unsignedVisitCount = 0,
   });
   final List<InvoiceLine> lines;
   final int visitCount;
   final int totalCents;
+  final int unsignedVisitCount;
 }
 
 /// Fee in cents for dunning levels 1..3 unless the tenant configures its own.
@@ -626,7 +636,11 @@ class Invoice {
     this.lastReminderAt,
     this.serverTotalCents,
     this.serverDueDate,
+    this.unsignedVisitCount = 0,
   });
+
+  /// Billed visits the client did not sign; only the detail view knows it.
+  final int unsignedVisitCount;
   final String id;
   String number;
   final String clientId;
