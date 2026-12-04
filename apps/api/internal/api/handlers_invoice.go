@@ -182,6 +182,20 @@ func (s *Server) planInvoice(w http.ResponseWriter, r *http.Request, req generat
 		return billingPlan{}, false
 	}
 	if req.PayerID != nil && *req.PayerID != "" {
+		// The foreign key alone would accept another tenant's payer.
+		var found bool
+		if mustUUID(*req.PayerID) {
+			err = s.q(r).QueryRow(r.Context(), `SELECT EXISTS(SELECT 1 FROM payers WHERE tenant_id=$1 AND id=$2)`,
+				c.TenantID, *req.PayerID).Scan(&found)
+		}
+		if err != nil {
+			fail(w, http.StatusInternalServerError, "could not check payer")
+			return billingPlan{}, false
+		}
+		if !found {
+			fail(w, http.StatusNotFound, "payer not found")
+			return billingPlan{}, false
+		}
 		payerID = req.PayerID
 	}
 	if billing == "assignment" && (payerID == nil || *payerID == "") {
