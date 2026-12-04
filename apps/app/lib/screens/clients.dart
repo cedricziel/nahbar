@@ -43,11 +43,6 @@ class _ClientsPageState extends State<ClientsPage> {
             subtitle:
                 '${clients.length} von ${appState.clients.length} Kunden · Stammdaten und Budgets',
             actions: [
-              OutlinedButton.icon(
-                onPressed: () {},
-                icon: const Icon(Icons.file_download_outlined, size: 16),
-                label: const Text('Export'),
-              ),
               FilledButton.icon(
                 onPressed: appState.canManageOffice
                     ? () => showClientDialog(context)
@@ -482,6 +477,7 @@ class ClientDetailPage extends StatelessWidget {
                   child: Row(
                     children: [
                       IconButton(
+                        tooltip: 'Zurück',
                         onPressed: () => context.canPop()
                             ? context.pop()
                             : context.go('/clients'),
@@ -541,7 +537,14 @@ class ClientDetailPage extends StatelessWidget {
                         ),
                         const SizedBox(width: 8),
                         FilledButton.icon(
-                          onPressed: () {},
+                          onPressed: appState.canPlan
+                              ? () => context.go(
+                                  Uri(
+                                    path: '/schedule',
+                                    queryParameters: {'client': client.id},
+                                  ).toString(),
+                                )
+                              : null,
                           icon: const Icon(Icons.add, size: 18),
                           label: const Text('Einsatz planen'),
                         ),
@@ -752,10 +755,6 @@ class ClientDetailPage extends StatelessWidget {
                   SectionCard(
                     title: 'Letzte Einsätze',
                     subtitle: 'Aus dem aktuellen Monat',
-                    action: TextButton(
-                      onPressed: () {},
-                      child: const Text('Alle anzeigen'),
-                    ),
                     child: Column(
                       children: [
                         for (final v

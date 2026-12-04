@@ -6,6 +6,7 @@ import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'employee_dialog.dart';
+import 'vacation.dart' show showAbsenceDialog;
 
 class EmployeesPage extends StatefulWidget {
   const EmployeesPage({super.key});
@@ -34,11 +35,6 @@ class _EmployeesPageState extends State<EmployeesPage> {
             subtitle:
                 '${employees.length} Personen · Verträge, Qualifikationen und Urlaub',
             actions: [
-              OutlinedButton.icon(
-                onPressed: () {},
-                icon: const Icon(Icons.file_download_outlined, size: 16),
-                label: const Text('Export'),
-              ),
               FilledButton.icon(
                 onPressed: appState.canManageOffice
                     ? () => showEmployeeDialog(context)
@@ -354,6 +350,7 @@ class EmployeeDetailPage extends StatelessWidget {
                   child: Row(
                     children: [
                       IconButton(
+                        tooltip: 'Zurück',
                         onPressed: () => context.canPop()
                             ? context.pop()
                             : context.go('/employees'),
@@ -394,7 +391,14 @@ class EmployeeDetailPage extends StatelessWidget {
                         ),
                         const SizedBox(width: 8),
                         FilledButton.icon(
-                          onPressed: () {},
+                          onPressed: appState.canPlan
+                              ? () => context.go(
+                                  Uri(
+                                    path: '/schedule',
+                                    queryParameters: {'employee': e.id},
+                                  ).toString(),
+                                )
+                              : null,
                           icon: const Icon(Icons.add, size: 18),
                           label: const Text('Einsatz zuweisen'),
                         ),
@@ -490,7 +494,8 @@ class EmployeeDetailPage extends StatelessWidget {
                       final absencesCard = SectionCard(
                         title: 'Abwesenheiten',
                         action: TextButton(
-                          onPressed: () {},
+                          onPressed: () =>
+                              showAbsenceDialog(context, employee: e),
                           child: const Text('Urlaub eintragen'),
                         ),
                         child: Column(

@@ -35,11 +35,6 @@ class DunningPage extends StatelessWidget {
             subtitle:
                 '${overdue.length} überfällige Rechnungen · Zahlungserinnerung und Mahnstufen',
             actions: [
-              OutlinedButton.icon(
-                onPressed: () {},
-                icon: const Icon(Icons.file_download_outlined, size: 16),
-                label: const Text('Mahnliste'),
-              ),
               FilledButton.icon(
                 onPressed:
                     appState.canManageOffice && !appState.dunningRunActive
