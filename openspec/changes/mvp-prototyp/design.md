@@ -169,7 +169,7 @@ Jede fachliche Tabelle erhält `tenant_id UUID NOT NULL`. Die API setzt pro Tran
 
 ## Abweichungen vom gebauten Stand (Vorschlag)
 
-Der gebaute Stack weicht in vier Punkten vom Plan ab. Aufgabe 2.2 bleibt offen, bis die Formulierung entschieden ist; Aufgabe 5.3 ist mit der fpdf-Formulierung erledigt.
+Der gebaute Stack weicht in vier Punkten vom Plan ab. Aufgabe 2.2 ist mit der Formulierung für den gebauten Stack erledigt, Aufgabe 5.3 mit der fpdf-Formulierung.
 
 | Plan | Gebaut | Beleg |
 | --- | --- | --- |
