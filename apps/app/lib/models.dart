@@ -127,9 +127,21 @@ class Employee {
     this.location = '',
     this.qualificationValidUntil = const {},
     this.vacationPending = 0,
+    this.exitDate,
   });
 
   final String email;
+
+  /// Last working day of an employee who leaves; null when no exit is planned.
+  final DateTime? exitDate;
+
+  /// Whether the employee is still employed on [day] or later.
+  bool employedFrom(DateTime day) {
+    final exit = exitDate;
+    return exit == null ||
+        !exit.isBefore(DateTime(day.year, day.month, day.day));
+  }
+
   final String location;
 
   /// Expiry date (`yyyy-MM-dd`) per qualification name, as stored on the server.

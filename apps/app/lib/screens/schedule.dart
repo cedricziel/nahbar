@@ -68,7 +68,7 @@ class _SchedulePageState extends State<SchedulePage> {
       7,
       (i) => DateTime(monday.year, monday.month, monday.day + i),
     );
-    final staff = _planningStaff(appState);
+    final staff = _planningStaff(appState, monday);
     final slots = appState.assignments.where(_filter.matchesSlot).toList();
     final rows = staff
         .where(_filter.matchesEmployee)
@@ -418,16 +418,18 @@ class _SchedulePageState extends State<SchedulePage> {
   }
 }
 
-List<Employee> _planningStaff(AppState app) => app.connected
-    ? app.employees
-          .where(
-            (e) =>
-                e.active &&
-                (app.currentUser?.role != 'teamlead' ||
-                    e.team == app.currentUser?.team),
-          )
-          .toList()
-    : app.employees;
+/// The employees who can be planned from [from] on: active, still employed
+/// and, for a team lead, in the own team.
+List<Employee> _planningStaff(AppState app, DateTime from) => app.employees
+    .where(
+      (e) =>
+          e.employedFrom(from) &&
+          (!app.connected ||
+              (e.active &&
+                  (app.currentUser?.role != 'teamlead' ||
+                      e.team == app.currentUser?.team))),
+    )
+    .toList();
 
 const _weekdayNames = [
   'Montag',
@@ -479,7 +481,7 @@ void showAssignmentDialog(
   AppState? state,
 }) {
   final app = state ?? appState;
-  final staff = _planningStaff(app);
+  final staff = _planningStaff(app, monday);
   final clients = app.clients.where((c) => c.status == 'active').toList();
   final services = app.serviceTypes.where((s) => s.active).toList();
   if (staff.isEmpty || clients.isEmpty || (app.connected && services.isEmpty)) {
@@ -1383,7 +1385,7 @@ void showSlotActions(BuildContext context, Assignment slot, DateTime monday) {
         SimpleDialogOption(
           onPressed: () {
             Navigator.pop(dialogContext);
-            showSubstituteDialog(context, slot);
+            showSubstituteDialog(context, slot, monday);
           },
           child: const Text('Vertretung zuweisen'),
         ),
@@ -1412,7 +1414,7 @@ void showMoveDialog(
   AppState? state,
 }) {
   final app = state ?? appState;
-  final staff = _planningStaff(app);
+  final staff = _planningStaff(app, monday);
   final live = app.connected;
   final messenger = ScaffoldMessenger.of(context);
   var employeeId = slot.employeeId;
@@ -1598,11 +1600,21 @@ void showMoveDialog(
 }
 
 /// Lets a planner hand the visit behind [slot] to a colleague.
-void showSubstituteDialog(BuildContext context, Assignment slot) {
+void showSubstituteDialog(
+  BuildContext context,
+  Assignment slot,
+  DateTime monday,
+) {
   if (!appState.canPlan) return;
-  final candidates = _planningStaff(appState)
-      .where((e) => e.id != slot.employeeId)
-      .toList();
+  final day = DateTime(
+    monday.year,
+    monday.month,
+    monday.day + slot.weekday - 1,
+  );
+  final candidates = _planningStaff(
+    appState,
+    day,
+  ).where((e) => e.id != slot.employeeId).toList();
   if (candidates.isEmpty) return;
   final hasVisit = !appState.connected || slot.visitId != null;
   const days = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];

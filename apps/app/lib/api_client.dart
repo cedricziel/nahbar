@@ -37,6 +37,7 @@ class ApiError implements Exception {
     'out_of_range' => 'Wert außerhalb des erlaubten Bereichs',
     'unknown_reference' => 'Eintrag existiert nicht.',
     'inactive' => 'Eintrag ist deaktiviert.',
+    'before_start' => 'Liegt vor dem Eintrittsdatum.',
     _ => 'Ungültige Eingabe',
   };
 

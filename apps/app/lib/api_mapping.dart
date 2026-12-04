@@ -106,6 +106,7 @@ Employee employeeFromJson(Json row) => Employee(
   active: row['active'] == true,
   email: row.text('email'),
   location: row.text('location'),
+  exitDate: row.optionalDay('exitDate'),
   qualificationValidUntil: {
     for (final q in row.rows('qualifications'))
       if (q.text('validUntil').isNotEmpty) q.text('name'): q.text('validUntil'),
@@ -122,6 +123,7 @@ Json employeeToJson(Employee employee) => {
   'vacationCarryover': employee.vacationCarryover,
   'team': employee.team,
   'location': employee.location,
+  'exitDate': employee.exitDate == null ? null : apiDate(employee.exitDate!),
   'active': employee.active,
   'qualifications': [
     for (final name in employee.qualifications)
