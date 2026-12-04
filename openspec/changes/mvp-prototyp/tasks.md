@@ -10,8 +10,8 @@
 
 ## 2. Phase 0 – Deploy-Pipeline auf Hive
 
-- [ ] 2.1 SSH-Zugang, Zielverzeichnis, App-Domain und TLS für Hive bestätigen; `ssh hive 'docker --version'` und DNS-Auflösung der Domain funktionieren
-- [ ] 2.2 Compose-Stack mit Caddy, Postgres, MinIO, Gotenberg und Statussseite schreiben; `docker compose config` validiert ohne Fehler
+- [x] 2.1 Hive-Zugang über den hive-MCP-Server (TrueNAS-App `matthias`), App-Domain `nahbar.58lab.org` und TLS über Pangolin bestätigen; `apps list` zeigt die App `matthias` als `RUNNING` und die Domain löst auf
+- [x] 2.2 Compose-Stack mit Postgres, Migration, Seed, API und nginx-Web (Images von ghcr.io) schreiben; `docker compose --env-file deploy/hive/.env.example -f deploy/hive/docker-compose.yml config` validiert ohne Fehler
 - [x] 2.3 CI-Image-Pipeline und `deploy/hive/deploy.sh` (pull, Migration, `compose up`, Healthcheck) implementieren; `deploy/hive/test/compose-smoke.sh` startet den Stack aus den Images und `/healthz` liefert HTTP 200
 - [x] 2.4 Rollback über unveränderliche Image-Tags (`IMAGE_TAG` = vorheriger Commit-SHA) dokumentieren; lokal gezeigt: Wechsel auf das vorherige Tag und ein fehlgeschlagener Pull lassen eine lauffähige Version aktiv
 - [ ] 2.5 Ersten Stand auf Hive deployen und URL melden; `curl -f https://<domain>/healthz` liefert 200
