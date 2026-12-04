@@ -45,7 +45,7 @@ curl -X POST https://nahbar.58lab.org/mcp \
   -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}'
 ```
 
-Der MCP-Endpunkt unterstützt `initialize`, `tools/list`, `tools/call` und `ping`.
+Der MCP-Endpunkt unterstützt `initialize`, `tools/list`, `tools/call` und `ping`. Einrichtung, Limits und LLM-Modus: [docs/assistent-und-mcp.md](docs/assistent-und-mcp.md).
 
 ![Assistent](docs/screens/assistant.png)
 
@@ -143,8 +143,7 @@ Aktueller Stand: `https://nahbar.58lab.org` ist live; im LAN zusätzlich `http:/
 ## Bekannte Lücken
 
 - Offline-Synchronisierung, PDF-Export, Rechnungserstellung und Medien-Uploads sind im UI noch Prototypfunktionen.
-- Rate-Limiting und Gerätebindung für MCP-Schlüssel.
-- Optionaler LLM-Modus für den eingebauten Assistenten.
+- Gerätebindung für MCP-Schlüssel; Rate-Limit und IP-Allow-List sind umgesetzt.
 - Offline-Sync mit Idempotenzschlüsseln und Konfliktliste.
 - 90-Tage-Löschjob für Rohstandortdaten.
 - DTA-/Kassen-Schnittstellen, Lohn- und Finanzbuchhaltung, rechtlich qualifizierte Signatur.
