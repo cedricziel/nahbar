@@ -26,6 +26,17 @@ String einsaetze(int n) => n == 1 ? '1 Einsatz' : '$n Einsätze';
 String dateShort(DateTime d) => _dateShort.format(d);
 String monthDe(DateTime d) => _month.format(d);
 String weekdayDe(DateTime d) => _weekday.format(d);
+
+/// Monday first, to index with `DateTime.weekday - 1`.
+const weekdayNames = [
+  'Montag',
+  'Dienstag',
+  'Mittwoch',
+  'Donnerstag',
+  'Freitag',
+  'Samstag',
+  'Sonntag',
+];
 String weekdayShort(DateTime d) => _weekdayShort.format(d);
 String timeDe(DateTime d) => _time.format(d);
 String hours(double h) => '${h.toStringAsFixed(1).replaceAll('.', ',')} h';
@@ -528,6 +539,11 @@ class Absence {
   final double days;
   String status;
   final String note;
+
+  /// Demo absences carry no employee id, only the name.
+  bool isOf(Employee employee) => employeeId == null
+      ? employeeName == employee.name
+      : employeeId == employee.id;
 
   String get typeLabel => switch (type) {
     'vacation' => 'Urlaub',
