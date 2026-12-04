@@ -131,3 +131,28 @@ func TestIssuedInvoiceIsImmutable(t *testing.T) {
 	e.expect(t, 200, "POST", "/api/v1/invoices/"+id+"/pay", office, nil)
 	e.expect(t, 409, "POST", "/api/v1/invoices/"+id+"/issue", office, nil)
 }
+
+func TestGenerateInvoiceGroupsVisitsPerServiceType(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	hwID := e.scalar(t, `INSERT INTO service_types (tenant_id, code, name, category, price_cents)
+		VALUES ($1,'HW','Hauswirtschaft','hauswirtschaft',4500) RETURNING id::text`, fx.ID)
+	e.addVisit(t, fx, fx.ClientID, "completed", march, 60)
+	e.addVisit(t, fx, fx.ClientID, "completed", march.AddDate(0, 0, 1), 60)
+	hw := e.addVisit(t, fx, fx.ClientID, "completed", march.AddDate(0, 0, 2), 120)
+	e.exec(t, `UPDATE visits SET service_type_id=$1, price_cents=4500 WHERE id=$2`, hwID, hw)
+
+	inv := e.expect(t, 201, "POST", "/api/v1/invoices/generate", fx.Tokens["office"], generateMarch(fx.ClientID))
+	lines := inv["lines"].([]any)
+	if len(lines) != 2 || inv["totalCents"] != 15000.0 {
+		t.Fatalf("want one line per service type and 150,00 EUR: %v", inv)
+	}
+	minutes := map[string]float64{}
+	for _, raw := range lines {
+		l := raw.(map[string]any)
+		minutes[l["description"].(string)] = l["quantityMinutes"].(float64)
+	}
+	if minutes["Einzelbetreuung"] != 120 || minutes["Hauswirtschaft"] != 120 {
+		t.Fatalf("minutes per line: %v", minutes)
+	}
+}

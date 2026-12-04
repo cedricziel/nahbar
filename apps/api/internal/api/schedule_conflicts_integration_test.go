@@ -216,3 +216,47 @@ func TestAssignmentOverlapBlocksCreate(t *testing.T) {
 	}
 	e.expect(t, 201, "POST", "/api/v1/assignments", office, assignmentBody(fx, fx.EmployeeID, 1, "11:00", "12:00", nil))
 }
+
+func TestAssignmentSeriesValidityDecidesWhichVisitsExist(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	office := fx.Tokens["office"]
+	today := truncateDay(time.Now())
+	weekday := int(today.Weekday())
+	if weekday == 0 {
+		weekday = 7
+	}
+	day := func(offset int) string { return today.AddDate(0, 0, offset).Format("2006-01-02") }
+	visitDays := func(out map[string]any) []string {
+		id := out["id"].(string)
+		rows, err := e.owner.Query(t.Context(),
+			`SELECT to_char(planned_start,'YYYY-MM-DD') FROM visits WHERE assignment_id=$1 ORDER BY planned_start`, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer rows.Close()
+		var days []string
+		for rows.Next() {
+			var d string
+			if err := rows.Scan(&d); err != nil {
+				t.Fatal(err)
+			}
+			days = append(days, d)
+		}
+		return days
+	}
+	create := func(start, end string, extra map[string]any) []string {
+		out := e.expect(t, 201, "POST", "/api/v1/assignments", office, assignmentBody(fx, fx.EmployeeID, weekday, start, end, extra))
+		return visitDays(out)
+	}
+
+	if got := create("08:00", "09:00", map[string]any{"validFrom": day(0), "validTo": day(14)}); strings.Join(got, ",") != strings.Join([]string{day(0), day(7), day(14)}, ",") {
+		t.Errorf("series must end with its validity: %v", got)
+	}
+	if got := create("10:00", "11:00", map[string]any{"validFrom": day(7), "validTo": day(7)}); strings.Join(got, ",") != day(7) {
+		t.Errorf("a single-day validity is a one-off appointment: %v", got)
+	}
+	if got := create("12:00", "13:00", map[string]any{"validFrom": day(10)}); len(got) == 0 || got[0] != day(14) {
+		t.Errorf("no visit may precede validFrom: %v", got)
+	}
+}

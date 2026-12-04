@@ -165,3 +165,21 @@ Jede fachliche Tabelle erhält `tenant_id UUID NOT NULL`. Die API setzt pro Tran
 - **Routing-Dienst:** OSRM-Container auf Hive vs. externer Dienst; Design rechnet mit OSRM.
 - **Betriebsvereinbarung Geotagging:** vor Produktivbetrieb mit dem Betriebsrat klären.
 - **Steuerberater-Freigabe:** Rechnungslayout und § 4 Nr. 16g UStG-Hinweis vor Produktivbetrieb prüfen.
+
+## Abweichungen vom gebauten Stand (Vorschlag)
+
+Der gebaute Stack weicht in vier Punkten vom Plan ab. Die Aufgaben 2.2 und 5.3 bleiben offen, bis die Formulierung entschieden ist.
+
+| Plan | Gebaut | Beleg |
+| --- | --- | --- |
+| Caddy terminiert TLS und liefert die Web-App | nginx im Compose-Stack liefert die Web-App und proxied `/api/` und `/mcp`; TLS liegt bei Pangolin | `deploy/hive/nginx.conf`, `deploy/hive/README.md` |
+| PDF über Gotenberg aus HTML | PDF in Go mit fpdf (`apps/api/internal/pdf`) | `invoice.go`, `travel.go`, `dunning.go` |
+| Dateien in MinIO | Nur die Einstellung `UPLOAD_DIR` besteht; Upload-Endpunkte fehlen noch (Aufgabe 6.4) | `apps/api/internal/config/config.go` |
+| `/readyz` prüft DB, MinIO, Gotenberg | `/readyz` prüft die Datenbank | `apps/api/internal/api/server.go` |
+
+Vorgeschlagene Formulierung für die Aufgaben:
+
+- 2.2: „Compose-Stack mit nginx, Postgres, API, Migration und Statusseite schreiben; `docker compose config` validiert ohne Fehler". Die Prüfung besteht bereits: `docker compose --env-file deploy/hive/.env.example -f deploy/hive/docker-compose.yml config` endet ohne Fehler.
+- 5.3: „PDF-Template mit allen Pflichtangaben in Go (fpdf) bauen; Test prüft Pflichtfelder im erzeugten PDF". Offen bleibt der Test für die Rechnung; für Fahrtkosten und Mahnschreiben existieren Tests, die den Text im PDF prüfen.
+- Decision 8 und 9 und `proposal.md` nennen Gotenberg, MinIO und Caddy weiterhin als Ziel. Wird die Abweichung bestätigt, wandern sie dort nach „Später" und der Absatz „Alternative verworfen" in Decision 8 dreht sich um.
+
