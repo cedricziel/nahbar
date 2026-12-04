@@ -351,13 +351,13 @@ class AppState extends ChangeNotifier {
     required DateTime validFrom,
   }) async {
     if (connected) {
+      final session = currentUser;
       await _save(
         'schedule',
         () => _api.createAssignment(a, validFrom),
         (_) {},
       );
-      final week = scheduleWeek;
-      if (week != null) await loadSchedule(week);
+      await _refreshSchedule(session, scheduleWeek);
       return;
     }
     assignments.add(a);
@@ -379,9 +379,10 @@ class AppState extends ChangeNotifier {
       notifyListeners();
       return (published: published, republished: republished);
     }
+    final session = currentUser;
     var counts = (published: 0, republished: 0);
     await _save('schedule', () => _api.publishWeek(monday), (r) => counts = r);
-    await loadSchedule(monday);
+    await _refreshSchedule(session, monday);
     return counts;
   }
 
@@ -401,6 +402,7 @@ class AppState extends ChangeNotifier {
       notifyListeners();
       return const [];
     }
+    final session = currentUser;
     var warnings = <String>[];
     await _save(
       'schedule',
@@ -410,9 +412,20 @@ class AppState extends ChangeNotifier {
         _replace(visits, (v) => v.id == slot.visitId, result.visit);
       },
     );
-    final week = scheduleWeek;
-    if (week != null) await loadSchedule(week);
+    await _refreshSchedule(session, scheduleWeek);
     return warnings;
+  }
+
+  /// Reloads [week] after a mutation already succeeded on the server. It is
+  /// skipped when another user signed in meanwhile, and a failing reload only
+  /// leaves the list stale instead of making the finished mutation look failed.
+  Future<void> _refreshSchedule(Object? session, DateTime? week) async {
+    if (week == null || !identical(currentUser, session)) return;
+    try {
+      await loadSchedule(week);
+    } on ApiError {
+      // The next schedule load replaces the stale list.
+    }
   }
 
   Future<void> addClient(Client c) async {
