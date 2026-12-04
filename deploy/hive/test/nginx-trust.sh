@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
-# Runs the real nginx.conf in Docker and checks which client address reaches
-# the API as X-Real-IP, depending on TRUSTED_PROXY_CIDR.
+# Runs the web image (nginx.conf baked in) in Docker and checks which client
+# address reaches the API as X-Real-IP, depending on TRUSTED_PROXY_CIDR.
+# Build the image first, e.g.
+#   docker build -f deploy/hive/web.Dockerfile -t matthias-web:test .
+#   WEB_IMAGE=matthias-web:test deploy/hive/test/nginx-trust.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+WEB_IMAGE="${WEB_IMAGE:?set WEB_IMAGE to the built matthias-web image}"
 NGINX_IMAGE="nginx:1.27-alpine"
 CURL_IMAGE="curlimages/curl:8.11.1"
 name="matthias-nginx-trust-$$"
@@ -22,8 +26,7 @@ client_ip="$(docker inspect -f "{{(index .NetworkSettings.Networks \"$name\").IP
 start_web() {
   docker rm -f "$name-web" >/dev/null 2>&1 || true
   docker run -d --name "$name-web" --network "$name" \
-    -e NGINX_ENVSUBST_FILTER='^TRUSTED_PROXY_' -e "TRUSTED_PROXY_CIDR=$1" \
-    -v "$PWD/nginx.conf:/etc/nginx/templates/default.conf.template:ro" "$NGINX_IMAGE" >/dev/null
+    -e "TRUSTED_PROXY_CIDR=$1" "$WEB_IMAGE" >/dev/null
   for _ in $(seq 20); do
     docker exec "$name-client" curl -s -o /dev/null "http://$name-web/readyz" && return
     sleep 0.5
