@@ -392,6 +392,24 @@ List<Employee> _planningStaff(AppState app) => app.connected
           .toList()
     : app.employees;
 
+const _weekdayNames = [
+  'Montag',
+  'Dienstag',
+  'Mittwoch',
+  'Donnerstag',
+  'Freitag',
+  'Samstag',
+  'Sonntag',
+];
+
+const _timeHint = 'Gib eine Start- und Endzeit im Format HH:MM ein.';
+
+/// True for "HH:MM" times where [end] lies after [start].
+bool _validTimes(String start, String end) {
+  final time = RegExp(r'^([01][0-9]|2[0-3]):[0-5][0-9]$');
+  return time.hasMatch(start) && time.hasMatch(end) && start.compareTo(end) < 0;
+}
+
 /// Confirms a save and lists the soft warnings that came with it. The
 /// snackbar stays long enough to read and can be dismissed.
 void _showWithWarnings(
@@ -453,6 +471,7 @@ void showAssignmentDialog(
             mainAxisSize: MainAxisSize.min,
             children: [
               DropdownButtonFormField<Employee>(
+                isExpanded: true,
                 initialValue: employee,
                 decoration: const InputDecoration(labelText: 'Mitarbeiter'),
                 items: [
@@ -464,6 +483,7 @@ void showAssignmentDialog(
               ),
               const SizedBox(height: 10),
               DropdownButtonFormField<Client>(
+                isExpanded: true,
                 initialValue: client,
                 decoration: const InputDecoration(labelText: 'Kunde'),
                 items: [
@@ -475,6 +495,7 @@ void showAssignmentDialog(
               const SizedBox(height: 10),
               if (live) ...[
                 DropdownButtonFormField<ServiceType>(
+                  isExpanded: true,
                   initialValue: service,
                   decoration: const InputDecoration(labelText: 'Leistung'),
                   items: [
@@ -488,23 +509,14 @@ void showAssignmentDialog(
                 const SizedBox(height: 10),
               ],
               DropdownButtonFormField<int>(
+                isExpanded: true,
                 initialValue: weekday,
                 decoration: const InputDecoration(labelText: 'Wochentag'),
                 items: [
                   for (var i = 1; i <= (live ? 7 : 5); i++)
                     DropdownMenuItem(
                       value: i,
-                      child: Text(
-                        [
-                          'Montag',
-                          'Dienstag',
-                          'Mittwoch',
-                          'Donnerstag',
-                          'Freitag',
-                          'Samstag',
-                          'Sonntag',
-                        ][i - 1],
-                      ),
+                      child: Text(_weekdayNames[i - 1]),
                     ),
                 ],
                 onChanged: (v) => setDialogState(() => weekday = v ?? 1),
@@ -569,17 +581,10 @@ void showAssignmentDialog(
             onPressed: saving
                 ? null
                 : () async {
-                    final time = RegExp(r'^([01][0-9]|2[0-3]):[0-5][0-9]$');
-                    if (!time.hasMatch(start) ||
-                        !time.hasMatch(end) ||
-                        start.compareTo(end) >= 0) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text(
-                            'Gib eine Start- und Endzeit im Format HH:MM ein.',
-                          ),
-                        ),
-                      );
+                    if (!_validTimes(start, end)) {
+                      ScaffoldMessenger.of(
+                        context,
+                      ).showSnackBar(const SnackBar(content: Text(_timeHint)));
                       return;
                     }
                     setDialogState(() => saving = true);
@@ -704,7 +709,7 @@ class _MobileSchedule extends StatelessWidget {
               for (final a in items)
                 InkWell(
                   key: ValueKey('slot-${a.id}'),
-                  onTap: () => showSubstituteDialog(context, a),
+                  onTap: () => showSlotActions(context, a, days.first),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 4),
                     child: Row(
@@ -889,7 +894,7 @@ class _DayCell extends StatelessWidget {
           for (final a in assignments.take(2))
             InkWell(
               key: ValueKey('slot-${a.id}'),
-              onTap: () => showSubstituteDialog(context, a),
+              onTap: () => showSlotActions(context, a, _mondayOf(date)),
               child: Container(
                 width: double.infinity,
                 margin: const EdgeInsets.only(bottom: 3),
@@ -1111,6 +1116,226 @@ class _PublishBanner extends StatelessWidget {
       ),
     );
   }
+}
+
+DateTime _mondayOf(DateTime date) =>
+    DateTime(date.year, date.month, date.day - (date.weekday - 1));
+
+/// Offers what a planner can do with the visit behind [slot].
+void showSlotActions(BuildContext context, Assignment slot, DateTime monday) {
+  if (!appState.canPlan) return;
+  showDialog(
+    context: context,
+    builder: (dialogContext) => SimpleDialog(
+      title: Text(
+        '${slot.clientName} · ${_weekdayNames[slot.weekday - 1]} ${slot.start}–${slot.end}',
+        style: const TextStyle(fontSize: 15),
+      ),
+      children: [
+        SimpleDialogOption(
+          onPressed: () {
+            Navigator.pop(dialogContext);
+            showMoveDialog(context, slot, monday);
+          },
+          child: const Text('Bearbeiten/Verschieben'),
+        ),
+        SimpleDialogOption(
+          onPressed: () {
+            Navigator.pop(dialogContext);
+            showSubstituteDialog(context, slot);
+          },
+          child: const Text('Vertretung zuweisen'),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Moves a visit or its series to another day, time or employee.
+void showMoveDialog(
+  BuildContext context,
+  Assignment slot,
+  DateTime monday, {
+  AppState? state,
+}) {
+  final app = state ?? appState;
+  final staff = _planningStaff(app);
+  final live = app.connected;
+  final messenger = ScaffoldMessenger.of(context);
+  var employeeId = slot.employeeId;
+  var weekday = slot.weekday;
+  var start = slot.start;
+  var end = slot.end;
+  // Without a visit in the loaded week only the series can change.
+  var scope = live && slot.visitId == null ? MoveScope.series : MoveScope.visit;
+  var saving = false;
+  String? problem;
+
+  showDialog(
+    context: context,
+    builder: (dialogContext) => StatefulBuilder(
+      builder: (context, setDialogState) => AlertDialog(
+        title: const Text('Termin bearbeiten'),
+        scrollable: true,
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 460),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${slot.clientName} · ${slot.serviceName}',
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<Employee>(
+                isExpanded: true,
+                initialValue: staff
+                    .where((e) => e.id == employeeId)
+                    .firstOrNull,
+                decoration: const InputDecoration(labelText: 'Mitarbeiter'),
+                items: [
+                  for (final e in staff)
+                    DropdownMenuItem(
+                      value: e,
+                      child: Text(e.name, overflow: TextOverflow.ellipsis),
+                    ),
+                ],
+                onChanged: saving
+                    ? null
+                    : (e) => setDialogState(
+                        () => employeeId = e?.id ?? employeeId,
+                      ),
+              ),
+              const SizedBox(height: 10),
+              DropdownButtonFormField<int>(
+                isExpanded: true,
+                initialValue: weekday,
+                decoration: const InputDecoration(labelText: 'Wochentag'),
+                items: [
+                  for (var i = 1; i <= (live ? 7 : 5); i++)
+                    DropdownMenuItem(
+                      value: i,
+                      child: Text(
+                        '${_weekdayNames[i - 1]}, ${dateShort(DateTime(monday.year, monday.month, monday.day + i - 1))}',
+                      ),
+                    ),
+                ],
+                onChanged: saving
+                    ? null
+                    : (v) => setDialogState(() => weekday = v ?? weekday),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextFormField(
+                      initialValue: start,
+                      decoration: const InputDecoration(labelText: 'Von'),
+                      onChanged: (v) => start = v,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: TextFormField(
+                      initialValue: end,
+                      decoration: const InputDecoration(labelText: 'Bis'),
+                      onChanged: (v) => end = v,
+                    ),
+                  ),
+                ],
+              ),
+              if (live) ...[
+                const SizedBox(height: 6),
+                RadioGroup<MoveScope>(
+                  groupValue: scope,
+                  onChanged: (v) => setDialogState(() => scope = v ?? scope),
+                  child: Column(
+                    children: [
+                      RadioListTile<MoveScope>(
+                        value: MoveScope.visit,
+                        enabled: slot.visitId != null && !saving,
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('Nur dieser Termin'),
+                      ),
+                      RadioListTile<MoveScope>(
+                        value: MoveScope.series,
+                        enabled: !saving,
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('Dieser und alle folgenden'),
+                        subtitle: const Text(
+                          'Ändert die Serie; bereits gelaufene Termine bleiben.',
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              if (problem != null) ...[
+                const SizedBox(height: 10),
+                Text(
+                  problem!,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: NahbarColors.rose,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: saving ? null : () => Navigator.pop(dialogContext),
+            child: const Text('Abbrechen'),
+          ),
+          FilledButton(
+            onPressed: saving
+                ? null
+                : () async {
+                    if (!_validTimes(start, end)) {
+                      setDialogState(() => problem = _timeHint);
+                      return;
+                    }
+                    setDialogState(() {
+                      saving = true;
+                      problem = null;
+                    });
+                    try {
+                      final warnings = await app.moveAssignment(
+                        slot,
+                        date: DateTime(
+                          monday.year,
+                          monday.month,
+                          monday.day + weekday - 1,
+                        ),
+                        start: start,
+                        end: end,
+                        employeeId: employeeId,
+                        scope: scope,
+                      );
+                      if (!dialogContext.mounted) return;
+                      Navigator.pop(dialogContext);
+                      _showWithWarnings(
+                        messenger,
+                        'Termin gespeichert.',
+                        warnings,
+                      );
+                    } on ApiError catch (error) {
+                      if (!dialogContext.mounted) return;
+                      setDialogState(() {
+                        saving = false;
+                        problem = error.message;
+                      });
+                    }
+                  },
+            child: Text(saving ? 'Wird gespeichert …' : 'Speichern'),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 /// Lets a planner hand the visit behind [slot] to a colleague.

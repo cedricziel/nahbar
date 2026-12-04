@@ -1,8 +1,11 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:nahbar/api_client.dart';
 import 'package:nahbar/app_state.dart';
+import 'package:nahbar/screens/schedule.dart';
+import 'package:nahbar/theme.dart';
 
 import 'schedule_publish_test.dart' show makeState;
 
@@ -192,5 +195,109 @@ void main() {
         });
       },
     );
+  });
+
+  group('demo mode at phone width', () {
+    setUp(() => appState.openDemo());
+
+    Future<void> pump(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(320, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildNahbarTheme(),
+          home: Scaffold(
+            body: AnimatedBuilder(
+              animation: appState,
+              builder: (_, _) => const SchedulePage(),
+            ),
+          ),
+        ),
+      );
+    }
+
+    testWidgets('week change, creating and moving an assignment', (
+      tester,
+    ) async {
+      await pump(tester);
+      expect(find.textContaining('KW'), findsOneWidget);
+      final thisWeek = tester.widget<Text>(find.textContaining('KW')).data;
+
+      await tester.tap(find.byIcon(Icons.chevron_right));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<Text>(find.textContaining('KW')).data,
+        isNot(thisWeek),
+      );
+      await tester.tap(find.text('Heute'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<Text>(find.textContaining('KW')).data, thisWeek);
+
+      final before = appState.assignments.length;
+      await tester.tap(find.text('Einsatz'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Einsatz speichern'));
+      await tester.pumpAndSettle();
+      expect(appState.assignments.length, before + 1);
+      final created = appState.assignments.last;
+
+      final day = created.weekday;
+      await tester.tap(
+        find
+            .text(const ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'][day - 1])
+            .first,
+      );
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(ValueKey('slot-${created.id}')));
+      await tester.tap(find.byKey(ValueKey('slot-${created.id}')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Bearbeiten/Verschieben'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byType(DropdownButtonFormField<int>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.textContaining('Freitag').last);
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Von'),
+        '11:00',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Bis'),
+        '12:00',
+      );
+      await tester.tap(find.text('Speichern'));
+      await tester.pumpAndSettle();
+
+      final moved = appState.assignments.firstWhere((a) => a.id == created.id);
+      expect((moved.weekday, moved.start, moved.end), (5, '11:00', '12:00'));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('an end before the start is refused in the dialog', (
+      tester,
+    ) async {
+      await pump(tester);
+      final slot = appState.assignments.firstWhere(
+        (a) =>
+            a.weekday ==
+            (DateTime.now().weekday <= 5 ? DateTime.now().weekday : 1),
+      );
+      await tester.ensureVisible(find.byKey(ValueKey('slot-${slot.id}')));
+      await tester.tap(find.byKey(ValueKey('slot-${slot.id}')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Bearbeiten/Verschieben'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Bis'),
+        '01:00',
+      );
+      await tester.tap(find.text('Speichern'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Format HH:MM'), findsOneWidget);
+      expect(slot.end, isNot('01:00'));
+    });
   });
 }
