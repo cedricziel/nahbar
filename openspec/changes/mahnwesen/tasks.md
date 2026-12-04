@@ -17,4 +17,4 @@
 
 - [x] 3.1 PDF-Mahnschreiben auf Basis von `internal/pdf`; PDF lässt sich herunterladen
 - [x] 3.2 Gebühren je Mandant in den Einstellungen bearbeitbar machen; Änderung wirkt auf die nächste Mahnung
-- [ ] 3.3 Mahnwesen auf Hive deployen; `https://nahbar.58lab.org` zeigt Mahnstufen
+- [x] 3.3 Mahnwesen auf Hive deployen; `https://nahbar.58lab.org` zeigt Mahnstufen

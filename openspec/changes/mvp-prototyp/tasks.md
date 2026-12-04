@@ -14,7 +14,7 @@
 - [x] 2.2 Compose-Stack mit Postgres, Migration, Seed, API und nginx-Web (Images von ghcr.io) schreiben; `docker compose --env-file deploy/hive/.env.example -f deploy/hive/docker-compose.yml config` validiert ohne Fehler
 - [x] 2.3 CI-Image-Pipeline und `deploy/hive/deploy.sh` (pull, Migration, `compose up`, Healthcheck) implementieren; `deploy/hive/test/compose-smoke.sh` startet den Stack aus den Images und `/healthz` liefert HTTP 200
 - [x] 2.4 Rollback über unveränderliche Image-Tags (`IMAGE_TAG` = vorheriger Commit-SHA) dokumentieren; lokal gezeigt: Wechsel auf das vorherige Tag und ein fehlgeschlagener Pull lassen eine lauffähige Version aktiv
-- [ ] 2.5 Ersten Stand auf Hive deployen und URL melden; `curl -f https://<domain>/healthz` liefert 200
+- [x] 2.5 Ersten Stand auf Hive deployen und URL melden; `curl -f https://<domain>/healthz` liefert 200
 
 ## 3. Phase 1 – Datenmodell, Mandanten und Zugriff
 
@@ -27,7 +27,7 @@
 - [x] 3.7 Leistungskatalog und Kostenträger-CRUD inkl. Preis-Gültigkeitsdatum implementieren; Tests für Preis-Snapshot und doppelten Code bestehen
 - [x] 3.8 Idempotenten Seed mit drei Trägern, ~120 Kunden, ~35 Mitarbeitern und Demo-Logins schreiben; zweimaliges Ausführen erzeugt keine Duplikate
 - [x] 3.9 Flutter-Admin-Shell, Login, Kundenliste, Kundendetail, Mitarbeiterliste und Einstellungen bauen; Widget-Tests und `flutter analyze` bestehen
-- [ ] 3.10 Phase 1 auf Hive deployen, Demo-Login prüfen und URL melden; Login und Kundenliste funktionieren in der gehosteten App
+- [x] 3.10 Phase 1 auf Hive deployen, Demo-Login prüfen und URL melden; Login und Kundenliste funktionieren in der gehosteten App
 
 ## 4. Phase 2 – Planung, Auslastung und Urlaub
 
@@ -43,7 +43,7 @@
 - [x] 4.11 Austrittsdatum je Mitarbeiter speichern, Soll im Austrittsmonat anteilig berechnen und Planung nach dem Austritt blockieren; Tests für Validierung, Soll, Auslastung, Dashboard und Konflikte bestehen
 - [x] 4.12 Austrittsdatum im Stammdatendialog bearbeiten und ausgeschiedene Mitarbeitende aus der Besetzungsauswahl ausblenden; Widget-Tests für Dialog bei 320 px und Auswahl bestehen
 - [x] 4.13 Genehmigten Urlaub und genehmigte Krankheit vom Monats-Soll abziehen; Unit- und API-Tests für Monatswechsel, Wochenende, offene Anträge und Dashboard bestehen
-- [ ] 4.10 Phase 2 auf Hive deployen und URL melden; Dienstplan, Auslastung, Urlaub und Dashboard funktionieren mit Demo-Daten
+- [x] 4.10 Phase 2 auf Hive deployen und URL melden; Dienstplan, Auslastung, Urlaub und Dashboard funktionieren mit Demo-Daten
 
 ## 5. Phase 3 – Rechnungen und Fahrtkosten
 
@@ -61,7 +61,7 @@
 - [x] 5.13 Korrekturdialog für Fahrten (Kilometer, Grund, Historie) für Büro und Teamleitung bauen; Widget-Tests prüfen Pflichtgrund, gesperrte Abrechnung und 320 px
 - [x] 5.14 Einstellungsansicht für den Kilometersatz mit Gültigkeitsdatum bauen und in der Fahrtkostenansicht anzeigen; Widget-Tests prüfen Validierung, Speichern und 320 px
 - [x] 5.15 Team- und Standortfilter des Dashboards in der Rechnungsliste anwenden und vom Dashboard übernehmen; Widget-Tests für Filter, Kennzahlen und 320 px bestehen
-- [ ] 5.10 Phase 3 auf Hive deployen und URL melden; Rechnung als PDF und genehmigte Fahrtkostenabrechnung funktionieren
+- [x] 5.10 Phase 3 auf Hive deployen und URL melden; Rechnung als PDF und genehmigte Fahrtkostenabrechnung funktionieren
 
 ## 6. Phase 4 – Feld-App und Offline
 
@@ -81,4 +81,4 @@
 - [x] 7.3 Indizes und langsame Abfragen für Listen, Auslastung und Dashboard prüfen; `EXPLAIN ANALYZE` bleibt unter 100 ms bei Seed-Daten (Migration `008_query_indexes.sql`, `make perf`)
 - [x] 7.4 Datenschutz- und Betriebsdokumentation ergänzen: AVV, Verarbeitungsverzeichnis, Backup, Rollback, Notfallkontakte; Dokumente liegen unter `docs/` (`docs/datenschutz/`, `docs/betrieb/`; Notfallkontakte und AVV-Angaben bleiben Platzhalter für den Betreiber)
 - [ ] 7.5 End-to-End-Smoke-Test auf Hive: Login, Kunde, Dienstplan, Urlaub, Rechnung, Fahrtkosten, Feld-Sync; alle Schritte bestehen
-- [ ] 7.6 Abschlussdeploy auf Hive und URL melden; `curl -f https://<domain>/healthz` und `/readyz` liefern 200
+- [x] 7.6 Abschlussdeploy auf Hive und URL melden; `curl -f https://<domain>/healthz` und `/readyz` liefern 200
