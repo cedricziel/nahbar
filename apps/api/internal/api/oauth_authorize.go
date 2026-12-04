@@ -28,9 +28,9 @@ const (
 	csrfCookieName   = "nahbar_oauth_csrf"
 )
 
-// pkceChallenge is the shape of a base64url SHA-256 digest (RFC 7636 4.2 allows
+// pkceValue is the shape of a base64url SHA-256 digest (RFC 7636 4.2 allows
 // 43 to 128 unreserved characters).
-var pkceChallenge = regexp.MustCompile(`^[A-Za-z0-9._~-]{43,128}$`)
+var pkceValue = regexp.MustCompile(`^[A-Za-z0-9._~-]{43,128}$`)
 
 type oauthClient struct {
 	ID, Name     string
@@ -79,7 +79,7 @@ func (s *Server) validateAuthz(w http.ResponseWriter, r *http.Request, values ur
 	switch {
 	case values.Get("response_type") != "code":
 		s.redirectAuthzError(w, r, req, "unsupported_response_type", "only response_type=code is supported")
-	case !pkceChallenge.MatchString(req.Challenge) || values.Get("code_challenge_method") != "S256":
+	case !pkceValue.MatchString(req.Challenge) || values.Get("code_challenge_method") != "S256":
 		s.redirectAuthzError(w, r, req, "invalid_request", "PKCE with code_challenge_method=S256 is required")
 	case slices.ContainsFunc(values["resource"], func(res string) bool { return !s.resourceMatches(res) }):
 		s.redirectAuthzError(w, r, req, "invalid_target", "resource does not identify this MCP server")

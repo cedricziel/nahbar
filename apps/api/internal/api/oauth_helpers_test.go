@@ -142,3 +142,45 @@ func (e *itEnv) authorize(t *testing.T, fx tenantFx, role, clientID, challenge s
 	}
 	return loc.Query().Get("code"), loc.Query().Get("state")
 }
+
+// tokenForm is a valid authorization_code request for clientID.
+func tokenForm(clientID, code, verifier string) url.Values {
+	return url.Values{
+		"grant_type": {"authorization_code"}, "client_id": {clientID}, "code": {code},
+		"redirect_uri": {testRedirect}, "code_verifier": {verifier}, "resource": {testBase + "/mcp"},
+	}
+}
+
+func refreshForm(clientID, refresh string) url.Values {
+	return url.Values{"grant_type": {"refresh_token"}, "client_id": {clientID}, "refresh_token": {refresh}}
+}
+
+// connect runs the whole authorization for the tenant's user of role and
+// returns the client id and the first token response.
+func (e *itEnv) connect(t *testing.T, fx tenantFx, role string) (clientID string, tokens map[string]any) {
+	t.Helper()
+	verifier, challenge := pkcePair()
+	clientID = e.newClient(t, "Mein Assistent")
+	code, _ := e.authorize(t, fx, role, clientID, challenge)
+	rec := e.postForm("/oauth/token", tokenForm(clientID, code, verifier))
+	if rec.Code != 200 {
+		t.Fatalf("token exchange: %d %s", rec.Code, rec.Body)
+	}
+	return clientID, decodeBody(t, rec)
+}
+
+// accessValid reports whether the MCP lookup accepts an access token.
+func (e *itEnv) accessValid(t *testing.T, token string) bool {
+	t.Helper()
+	var id string
+	err := e.app.QueryRow(context.Background(), `SELECT grant_id::text FROM lookup_oauth_token($1,$2)`,
+		hashOpaqueToken(token), testBase+"/mcp").Scan(&id)
+	return err == nil
+}
+
+func oauthErrorOf(t *testing.T, rec *httptest.ResponseRecorder, status int, code string) {
+	t.Helper()
+	if got := decodeBody(t, rec); rec.Code != status || got["error"] != code {
+		t.Fatalf("want %d %s, got %d %v", status, code, rec.Code, got)
+	}
+}

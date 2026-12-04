@@ -151,6 +151,8 @@ func (s *Server) Handler() http.Handler {
 	r.Post("/oauth/register", s.registerClient)
 	r.Get("/oauth/authorize", s.authorizeGet)
 	r.Post("/oauth/authorize", s.authorizeSubmit)
+	r.Post("/oauth/token", s.token)
+	r.Post("/oauth/revoke", s.revoke)
 	r.Get("/.well-known/oauth-protected-resource", s.protectedResourceMetadata)
 	r.Get("/.well-known/oauth-protected-resource/mcp", s.protectedResourceMetadata)
 	// ChatGPT is reported to probe the path-suffixed and OIDC-style names too.
