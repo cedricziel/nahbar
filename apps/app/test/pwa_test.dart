@@ -51,6 +51,26 @@ void main() {
     expect(index, isNot(contains('A new Flutter project')));
   });
 
+  group('offline start and updates', () {
+    final bootstrap = File('web/flutter_bootstrap.js').readAsStringSync();
+    final worker = File('web/sw.js').readAsStringSync();
+
+    test('the bootstrap registers the service worker', () {
+      expect(bootstrap, contains('serviceWorker.register("sw.js")'));
+    });
+
+    test('the service worker never caches the API', () {
+      expect(worker, contains('api|mcp|healthz|readyz'));
+      expect(worker, contains("request.method !== 'GET'"));
+    });
+
+    test('a splash shows until the first frame', () {
+      expect(index, contains('<div id="splash">'));
+      expect(bootstrap, contains('"flutter-first-frame"'));
+      expect(bootstrap, contains('getElementById("splash")?.remove()'));
+    });
+  });
+
   group('no external fonts', () {
     test('the theme uses a bundled font', () {
       final pubspec = File('pubspec.yaml').readAsStringSync();

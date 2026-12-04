@@ -184,6 +184,26 @@ Das System SHALL auf privaten Geräten (BYOD) im Browser installierbar sein und 
 - **WHEN** die Web-App im Browser geöffnet wird
 - **THEN** ist sie als „Nahbar" installierbar (Manifest mit Symbolen, Standalone-Anzeige, Designfarbe) und lädt Schriften und Laufzeitdateien ausschließlich vom eigenen Server
 
+#### Scenario: Installation auf Android und iOS
+
+- **WHEN** die Web-App in Chrome auf Android oder in Safari auf iOS geöffnet wird
+- **THEN** lässt sie sich zum Startbildschirm hinzufügen und startet von dort ohne Browserleiste unter dem Namen „Nahbar"
+
+#### Scenario: Startbildschirm
+
+- **WHEN** die Web-App startet und die Oberfläche noch lädt
+- **THEN** zeigt sie das Nahbar-Symbol auf dem App-Hintergrund statt einer leeren Seite
+
+#### Scenario: Start ohne Netz
+
+- **WHEN** die installierte Web-App ohne Netzverbindung gestartet wird, nachdem sie einmal online geladen war
+- **THEN** startet sie aus dem Gerätespeicher, zeigt „Offline" an und hält neue Erfassungen in der Warteschlange; Kundendaten und API-Antworten legt sie dafür nicht im Gerätespeicher ab
+
+#### Scenario: Neue Version
+
+- **WHEN** eine neue Version der Web-App bereitgestellt wurde, während die App geöffnet ist
+- **THEN** bemerkt die App das spätestens nach 15 Minuten oder bei der Rückkehr in den Vordergrund und bietet „Neu laden" an; ein Neustart der App lädt die neue Version ohne Rückfrage
+
 #### Scenario: Abmeldung auf privatem Gerät
 
 - **WHEN** sich eine Feldkraft abmeldet
