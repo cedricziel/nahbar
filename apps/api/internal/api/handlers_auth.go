@@ -101,15 +101,23 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, user)
 }
 
-func (s *Server) getTenant(w http.ResponseWriter, r *http.Request) {
-	c := claimsFrom(r.Context())
+const tenantSelect = `
+	SELECT id::text, name, slug, street, zip, city, phone, email, tax_id, ik_number,
+	       logo_url, office_address, office_lat, office_lng,
+	       account_holder, iban, bic, bank_name, invoice_footer
+	FROM tenants WHERE id = $1`
+
+func (s *Server) loadTenant(r *http.Request, id string) (Tenant, error) {
 	var t Tenant
-	err := s.q(r).QueryRow(r.Context(), `
-		SELECT id::text, name, slug, street, zip, city, phone, email, tax_id, ik_number,
-		       logo_url, office_address, office_lat, office_lng
-		FROM tenants WHERE id = $1`, c.TenantID).
+	err := s.q(r).QueryRow(r.Context(), tenantSelect, id).
 		Scan(&t.ID, &t.Name, &t.Slug, &t.Street, &t.Zip, &t.City, &t.Phone, &t.Email,
-			&t.TaxID, &t.IKNumber, &t.LogoURL, &t.OfficeAddress, &t.OfficeLat, &t.OfficeLng)
+			&t.TaxID, &t.IKNumber, &t.LogoURL, &t.OfficeAddress, &t.OfficeLat, &t.OfficeLng,
+			&t.AccountHolder, &t.IBAN, &t.BIC, &t.BankName, &t.InvoiceFooter)
+	return t, err
+}
+
+func (s *Server) getTenant(w http.ResponseWriter, r *http.Request) {
+	t, err := s.loadTenant(r, claimsFrom(r.Context()).TenantID)
 	if err != nil {
 		fail(w, http.StatusNotFound, "tenant not found")
 		return
@@ -119,23 +127,36 @@ func (s *Server) getTenant(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) updateTenant(w http.ResponseWriter, r *http.Request) {
 	c := claimsFrom(r.Context())
-	var t Tenant
-	if err := decode(r, &t); err != nil {
+	var req tenantBillingRequest
+	if err := decode(r, &req); err != nil {
 		fail(w, http.StatusBadRequest, "invalid payload")
 		return
 	}
-	_, err := s.q(r).Exec(r.Context(), `
-		UPDATE tenants SET name=$1, street=$2, zip=$3, city=$4, phone=$5, email=$6,
-		       tax_id=$7, ik_number=$8, logo_url=$9, office_address=$10, office_lat=$11, office_lng=$12
-		WHERE id=$13`,
-		t.Name, t.Street, t.Zip, t.City, t.Phone, t.Email, t.TaxID, t.IKNumber,
-		t.LogoURL, t.OfficeAddress, t.OfficeLat, t.OfficeLng, c.TenantID)
+	req.normalize()
+	if errs := validateBilling(req); len(errs) > 0 {
+		failBillingValidation(w, errs)
+		return
+	}
+	before, err := s.loadTenant(r, c.TenantID)
 	if err != nil {
+		fail(w, http.StatusNotFound, "tenant not found")
+		return
+	}
+	if _, err := s.q(r).Exec(r.Context(), `
+		UPDATE tenants SET tax_id=$1, ik_number=$2, account_holder=$3, iban=$4, bic=$5,
+		       bank_name=$6, invoice_footer=$7
+		WHERE id=$8`,
+		req.TaxID, req.IKNumber, req.AccountHolder, req.IBAN, req.BIC, req.BankName, req.InvoiceFooter, c.TenantID); err != nil {
 		fail(w, http.StatusInternalServerError, "could not update tenant")
 		return
 	}
-	s.audit(r, "update", "tenant", c.TenantID, nil, t)
-	writeJSON(w, http.StatusOK, t)
+	after, err := s.loadTenant(r, c.TenantID)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not reload tenant")
+		return
+	}
+	s.audit(r, "update", "tenant", c.TenantID, before, after)
+	writeJSON(w, http.StatusOK, after)
 }
 
 func (s *Server) audit(r *http.Request, action, entity, entityID string, before, after any) {

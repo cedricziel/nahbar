@@ -1,8 +1,10 @@
 package api
 
 import (
+	"net/http"
 	"regexp"
 	"strings"
+	"unicode/utf8"
 )
 
 var (
@@ -40,4 +42,69 @@ func validIBAN(s string) bool {
 
 func validBIC(s string) bool {
 	return bicShape.MatchString(strings.ToUpper(strings.TrimSpace(s)))
+}
+
+const (
+	maxFooterRunes = 500
+	maxNameRunes   = 100
+	maxTaxIDRunes  = 30
+)
+
+// tenantBillingRequest is the editable part of the tenant: what appears in the
+// invoice and dunning letter footer. Name and address are operator-managed.
+type tenantBillingRequest struct {
+	TaxID         string `json:"taxId"`
+	IKNumber      string `json:"ikNumber"`
+	AccountHolder string `json:"accountHolder"`
+	IBAN          string `json:"iban"`
+	BIC           string `json:"bic"`
+	BankName      string `json:"bankName"`
+	InvoiceFooter string `json:"invoiceFooter"`
+}
+
+func (req *tenantBillingRequest) normalize() {
+	req.TaxID = strings.TrimSpace(req.TaxID)
+	req.IKNumber = strings.TrimSpace(req.IKNumber)
+	req.AccountHolder = strings.TrimSpace(req.AccountHolder)
+	req.IBAN = normalizeIBAN(req.IBAN)
+	req.BIC = strings.ToUpper(strings.TrimSpace(req.BIC))
+	req.BankName = strings.TrimSpace(req.BankName)
+	req.InvoiceFooter = strings.TrimSpace(req.InvoiceFooter)
+}
+
+func validateBilling(req tenantBillingRequest) fieldErrors {
+	errs := fieldErrors{}
+	errs.ensure(req.IKNumber == "" || ikPattern.MatchString(req.IKNumber), "ikNumber", "invalid")
+	errs.ensure(req.IBAN == "" || validIBAN(req.IBAN), "iban", "invalid")
+	errs.ensure(req.BIC == "" || validBIC(req.BIC), "bic", "invalid")
+	if req.IBAN != "" {
+		errs.require("accountHolder", req.AccountHolder)
+	}
+	errs.ensure(utf8.RuneCountInString(req.TaxID) <= maxTaxIDRunes, "taxId", "out_of_range")
+	errs.ensure(utf8.RuneCountInString(req.AccountHolder) <= maxNameRunes, "accountHolder", "out_of_range")
+	errs.ensure(utf8.RuneCountInString(req.BankName) <= maxNameRunes, "bankName", "out_of_range")
+	errs.ensure(utf8.RuneCountInString(req.InvoiceFooter) <= maxFooterRunes, "invoiceFooter", "out_of_range")
+	return errs
+}
+
+var billingMessages = map[string]map[string]string{
+	"iban":          {"invalid": "Die IBAN ist ungültig: Format oder Prüfsumme stimmt nicht."},
+	"bic":           {"invalid": "Die BIC ist ungültig (8 oder 11 Zeichen, z. B. COBADEFFXXX)."},
+	"ikNumber":      {"invalid": "Die IK-Nummer besteht aus genau 9 Ziffern."},
+	"accountHolder": {"required": "Bitte den Kontoinhaber angeben.", "out_of_range": "Der Kontoinhaber darf höchstens 100 Zeichen lang sein."},
+	"bankName":      {"out_of_range": "Der Bankname darf höchstens 100 Zeichen lang sein."},
+	"taxId":         {"out_of_range": "Die Steuernummer darf höchstens 30 Zeichen lang sein."},
+	"invoiceFooter": {"out_of_range": "Der Fußtext darf höchstens 500 Zeichen lang sein."},
+}
+
+// failBillingValidation answers 422 with machine-readable codes per field and a
+// German message per field for display.
+func failBillingValidation(w http.ResponseWriter, fields fieldErrors) {
+	messages := make(map[string]string, len(fields))
+	for field, code := range fields {
+		messages[field] = billingMessages[field][code]
+	}
+	writeJSON(w, http.StatusUnprocessableEntity, map[string]any{
+		"error": "Die Rechnungsdaten sind unvollständig oder fehlerhaft.", "fields": fields, "messages": messages,
+	})
 }
