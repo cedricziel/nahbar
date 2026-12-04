@@ -32,3 +32,24 @@ func TestServerSpansAreNamedAfterTheRoute(t *testing.T) {
 		t.Fatalf("span name %q, want the route pattern", got)
 	}
 }
+
+// Search terms are client names; they must not reach the collector.
+func TestServerSpansOmitTheQueryString(t *testing.T) {
+	recorder := tracetest.NewSpanRecorder()
+	previous := otel.GetTracerProvider()
+	otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder)))
+	t.Cleanup(func() { otel.SetTracerProvider(previous) })
+
+	h := New(config.Config{CORSOrigins: "*"}, nil).Handler()
+	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/api/v1/clients?query=Mustermann&careLevel=3", nil))
+
+	spans := recorder.Ended()
+	if len(spans) != 1 {
+		t.Fatalf("got %d spans, want 1", len(spans))
+	}
+	for _, kv := range spans[0].Attributes() {
+		if v := kv.Value.Emit(); strings.Contains(v, "Mustermann") || strings.Contains(v, "query=") || strings.Contains(v, "careLevel") {
+			t.Errorf("attribute %s carries the query string: %q", kv.Key, v)
+		}
+	}
+}
