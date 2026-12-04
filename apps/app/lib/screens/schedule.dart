@@ -371,7 +371,7 @@ class _SchedulePageState extends State<SchedulePage> {
         content: Text(
           count == 0
               ? 'Es gibt nichts zu veröffentlichen.'
-              : '${_einsaetze(count)} veröffentlicht.',
+              : '${einsaetze(count)} veröffentlicht.',
         ),
       ),
     );
@@ -1151,8 +1151,6 @@ class _ConflictRow extends StatelessWidget {
   }
 }
 
-String _einsaetze(int n) => n == 1 ? '1 Einsatz' : '$n Einsätze';
-
 String _employeeName(String? id) =>
     appState.employees.where((e) => e.id == id).firstOrNull?.name ?? 'Kollegen';
 
@@ -1332,7 +1330,7 @@ class _SubstituteBanner extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'Vertretung nötig: ${_einsaetze(open.length)} nach einem Austritt',
+                    'Vertretung nötig: ${einsaetze(open.length)} nach einem Austritt',
                     style: const TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
@@ -1389,13 +1387,13 @@ class _PublishBanner extends StatelessWidget {
     final IconData icon;
     if (drafts > 0) {
       text =
-          '${_einsaetze(drafts)} noch nicht veröffentlicht'
+          '${einsaetze(drafts)} noch nicht veröffentlicht'
           '${changed > 0 ? ' · $changed geändert' : ''}';
       color = NahbarColors.amber;
       soft = NahbarColors.amberSoft;
       icon = Icons.edit_note;
     } else if (changed > 0) {
-      text = '${_einsaetze(changed)} geändert – bitte erneut veröffentlichen';
+      text = '${einsaetze(changed)} geändert – bitte erneut veröffentlichen';
       color = NahbarColors.blue;
       soft = NahbarColors.blue.withValues(alpha: 0.1);
       icon = Icons.sync_problem_outlined;

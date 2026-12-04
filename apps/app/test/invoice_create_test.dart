@@ -344,4 +344,25 @@ void main() {
     expect(appState.invoices.first.status, 'draft');
     expect(find.text('Rechnungsentwurf'), findsWidgets);
   });
+
+  testWidgets('the preview warns about visits without signature', (
+    tester,
+  ) async {
+    final live = _live(
+      billable: {
+        'visitCount': 2,
+        'unsignedVisitCount': 1,
+        'totalCents': 7500,
+        'lines': _invoice('draft')['lines'],
+      },
+    );
+    addTearDown(live.state.dispose);
+    await tester.runAsync(() => live.state.connect('office@matthias.de', 'pw'));
+    await pumpApp(tester, live.state);
+
+    await chooseClient(tester);
+
+    expect(find.text('1 Einsatz ohne Unterschrift'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

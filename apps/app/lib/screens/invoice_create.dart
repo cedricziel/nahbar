@@ -5,6 +5,7 @@ import '../api_client.dart';
 import '../app_state.dart';
 import '../models.dart';
 import '../theme.dart';
+import '../widgets.dart';
 
 /// Opens the invoice dialog and, once a draft exists, its detail view.
 Future<void> showInvoiceCreateDialog(
@@ -301,6 +302,13 @@ class _PreviewBox extends StatelessWidget {
               style: const TextStyle(fontSize: 11, color: NahbarColors.muted),
             ),
           ),
+          if (preview.unsignedVisitCount > 0) ...[
+            const SizedBox(height: 10),
+            WarningNotice(
+              '${einsaetze(preview.unsignedVisitCount)} ohne Unterschrift',
+              icon: Icons.draw_outlined,
+            ),
+          ],
         ],
       );
     }

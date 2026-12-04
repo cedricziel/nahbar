@@ -449,13 +449,16 @@ class _InvoiceRow extends StatelessWidget {
   }
 }
 
+/// Downloads the invoice PDF, or with [file] `proof.pdf` its
+/// Leistungsnachweis.
 Future<bool> downloadInvoicePdf(
   BuildContext context,
   String invoiceId, {
+  String file = 'pdf',
   AppState? state,
 }) => runApiAction(
   context,
-  () => (state ?? appState).download('/invoices/$invoiceId/pdf'),
+  () => (state ?? appState).download('/invoices/$invoiceId/$file'),
 );
 
 class InvoiceDetailPage extends StatefulWidget {
@@ -562,10 +565,21 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                           label: const Text('PDF'),
                         ),
                         const SizedBox(width: 8),
+                        OutlinedButton.icon(
+                          onPressed: () => downloadInvoicePdf(
+                            context,
+                            inv.id,
+                            file: 'proof.pdf',
+                            state: _state,
+                          ),
+                          icon: const Icon(Icons.draw_outlined, size: 16),
+                          label: const Text('Leistungsnachweis'),
+                        ),
+                        const SizedBox(width: 8),
                         if (inv.status == 'draft')
                           FilledButton(
                             onPressed: canSave
-                                ? () => issueInvoiceConfirmingBudget(
+                                ? () => issueInvoiceConfirming(
                                     context,
                                     _state,
                                     inv.id,
@@ -600,12 +614,15 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                                 inv.id,
                                 state: _state,
                               );
-                            } else if (value == 'issue' && canSave) {
-                              issueInvoiceConfirmingBudget(
+                            } else if (value == 'proof') {
+                              downloadInvoicePdf(
                                 context,
-                                _state,
                                 inv.id,
+                                file: 'proof.pdf',
+                                state: _state,
                               );
+                            } else if (value == 'issue' && canSave) {
+                              issueInvoiceConfirming(context, _state, inv.id);
                             } else if (value == 'cancel' && canSave) {
                               _cancel(inv);
                             } else if (value == 'pay' && canSave) {
@@ -619,6 +636,10 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                             const PopupMenuItem(
                               value: 'pdf',
                               child: Text('PDF'),
+                            ),
+                            const PopupMenuItem(
+                              value: 'proof',
+                              child: Text('Leistungsnachweis'),
                             ),
                             if (inv.status == 'draft')
                               const PopupMenuItem(
@@ -658,6 +679,15 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      if (inv.status == 'draft' && inv.unsignedVisitCount > 0)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 14),
+                          child: WarningNotice(
+                            '${einsaetze(inv.unsignedVisitCount)} ohne Unterschrift – '
+                            'vor dem Ausstellen bestätigen.',
+                            icon: Icons.draw_outlined,
+                          ),
+                        ),
                       ResponsiveTable(
                         minWidth: 720,
                         child: Container(
@@ -1058,12 +1088,16 @@ class _TimelineStep extends StatelessWidget {
                 : null,
           ),
           const SizedBox(width: 8),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-              color: done ? NahbarColors.ink : NahbarColors.muted,
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                color: done ? NahbarColors.ink : NahbarColors.muted,
+              ),
             ),
           ),
           const SizedBox(width: 14),

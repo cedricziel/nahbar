@@ -300,6 +300,7 @@ BillablePreview billablePreviewFromJson(Json row) => BillablePreview(
   lines: row.rows('lines').map(_invoiceLineFromJson).toList(),
   visitCount: row.integer('visitCount'),
   totalCents: row.integer('totalCents'),
+  unsignedVisitCount: row.integer('unsignedVisitCount'),
 );
 
 Invoice invoiceFromJson(Json row) => Invoice(
@@ -316,6 +317,7 @@ Invoice invoiceFromJson(Json row) => Invoice(
   serverDueDate: row.optionalDay('dueDate'),
   paidAt: row.timestamp('paidAt'),
   lines: row.rows('lines').map(_invoiceLineFromJson).toList(),
+  unsignedVisitCount: row.integer('unsignedVisitCount'),
 );
 
 DunningItem dunningItemFromJson(Json row) => DunningItem(
@@ -348,6 +350,7 @@ Visit visitFromJson(Json row) => Visit(
   actualEnd: row.timestamp('actualEnd'),
   status: row.text('status'),
   signature: row.text('signatureData').isNotEmpty,
+  signatureData: row.text('signatureData'),
   notes: row.text('notes'),
   publishState: row.text('publishState').isEmpty
       ? 'published'

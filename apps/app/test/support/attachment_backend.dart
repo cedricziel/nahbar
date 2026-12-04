@@ -12,6 +12,7 @@ class AttachmentBackend {
   final uploads = <RequestOptions>[];
   final checkouts = <RequestOptions>[];
   String status = 'in_progress';
+  String signatureData = '';
   final stored = <String, Map<String, dynamic>>{};
 
   Map<String, dynamic> visit() => {
@@ -23,6 +24,7 @@ class AttachmentBackend {
     'plannedStart': '2026-12-07T09:00:00Z',
     'plannedEnd': '2026-12-07T10:00:00Z',
     'status': status,
+    'signatureData': signatureData,
   };
 
   void handle(RequestOptions request, RequestInterceptorHandler handler) {
