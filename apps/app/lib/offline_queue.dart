@@ -138,7 +138,7 @@ class OfflineStore {
   }
 
   static String _fileKey(String userId, String key) =>
-      'nahbar.offline.$userId.file.$key';
+      '${_key(userId)}.file.$key';
 
   /// Keeps the content of a queued attachment next to the queue. Returns false
   /// when the device refuses it (storage full), so the caller can say so
@@ -172,6 +172,21 @@ class OfflineStore {
       );
     } on Object {
       // A leftover file is harmless; it is never sent again.
+    }
+  }
+
+  /// Drops the queue, the conflicts and every kept file of [userId].
+  Future<void> clear(String userId) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final queue = _key(userId);
+      for (final key in prefs.getKeys()) {
+        if (key == queue || key.startsWith(_fileKey(userId, ''))) {
+          await prefs.remove(key);
+        }
+      }
+    } on Object {
+      // Storage that cannot be read holds nothing to remove.
     }
   }
 

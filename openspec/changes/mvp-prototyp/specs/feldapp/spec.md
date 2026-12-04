@@ -167,7 +167,7 @@ Das System SHALL auf privaten Geräten (BYOD) im Browser installierbar sein und 
 #### Scenario: Sitzung abgelaufen
 
 - **WHEN** ein angemeldetes Gerät 15 Minuten lang weder berührt noch per Tastatur bedient wird
-- **THEN** meldet die App ab, entfernt die geladenen Kundendaten aus dem Arbeitsspeicher und verlangt eine erneute Anmeldung, bevor Daten angezeigt werden; nicht übertragene Erfassungen bleiben erhalten und werden nach der Anmeldung gesendet
+- **THEN** meldet die App ab, entfernt die geladenen Kundendaten aus dem Arbeitsspeicher und heruntergeladene Dateien vom Gerät und verlangt eine erneute Anmeldung, bevor Daten angezeigt werden; nicht übertragene Erfassungen bleiben erhalten und werden nach der Anmeldung gesendet
 
 #### Scenario: Installation
 
@@ -177,4 +177,9 @@ Das System SHALL auf privaten Geräten (BYOD) im Browser installierbar sein und 
 #### Scenario: Abmeldung auf privatem Gerät
 
 - **WHEN** sich eine Feldkraft abmeldet
-- **THEN** werden lokal gespeicherte Kundendaten und Anhänge entfernt
+- **THEN** werden lokal gespeicherte Kundendaten und Anhänge entfernt, auch heruntergeladene Dateien und noch nicht übertragene Erfassungen, sodass die nächste Person am Gerät nichts davon sieht
+
+#### Scenario: Abmeldung mit nicht übertragenen Erfassungen
+
+- **WHEN** sich eine Feldkraft abmelden will, während noch Erfassungen auf die Übertragung warten
+- **THEN** nennt die App deren Anzahl und meldet erst nach Bestätigung ab; „Abbrechen" lässt Sitzung und Erfassungen unverändert

@@ -77,6 +77,7 @@
 - [x] 6.6 Sync-Konflikte anzeigen und nach Rechnungsstellung ablehnen; Test für Konfliktfall und Konfliktliste besteht
 - [x] 6.7 PWA-Manifest, Installation und Sitzungssperre konfigurieren; `flutter build web` erzeugt installierbare App ohne externe Fonts (Manifest und Icons, `test/pwa_test.dart`; Build mit `--no-web-resources-cdn` und gebündeltem Roboto öffnet im Browser ohne Anfrage an einen fremden Host; Sitzungssperre nach 15 Minuten, `test/session_lock_test.dart`; Installationsdialog auf echten Geräten nicht getestet)
 - [ ] 6.8 Phase 4 auf Hive deployen und URL melden; Tagesplan, Check-in/Out und Offline-Sync funktionieren auf einem echten Gerät
+- [x] 6.9 Beim Abmelden Warteschlange, zurückgehaltene Anhänge und heruntergeladene Dateien des Geräts löschen, nach Bestätigung bei nicht übertragenen Erfassungen; `test/sign_out_test.dart` besteht (Löschen im Gerätespeicher echter Android-/iOS-Geräte nicht getestet)
 
 ## 7. Härtung und Abnahme
 
