@@ -1,0 +1,97 @@
+import 'package:flutter/material.dart';
+
+import 'models.dart';
+import 'theme.dart';
+
+/// Steps through calendar months with previous and next buttons.
+class MonthStepper extends StatelessWidget {
+  const MonthStepper({super.key, required this.month, required this.onChanged});
+
+  /// First day of the shown month.
+  final DateTime month;
+  final ValueChanged<DateTime> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton(
+          key: const Key('month-prev'),
+          tooltip: 'Vorheriger Monat',
+          icon: const Icon(Icons.chevron_left),
+          onPressed: () => onChanged(DateTime(month.year, month.month - 1)),
+        ),
+        Flexible(
+          child: Text(
+            monthDe(month),
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        IconButton(
+          key: const Key('month-next'),
+          tooltip: 'Nächster Monat',
+          icon: const Icon(Icons.chevron_right),
+          onPressed: () => onChanged(DateTime(month.year, month.month + 1)),
+        ),
+      ],
+    );
+  }
+}
+
+/// A labelled drop-down whose first entry, with the empty value, means "all".
+class FilterDropdown extends StatelessWidget {
+  const FilterDropdown({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.options,
+    required this.onChanged,
+  });
+
+  final String label;
+  final String value;
+
+  /// Value to display text; the empty value is added as "Alle".
+  final Map<String, String> options;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 168,
+      child: InputDecorator(
+        decoration: InputDecoration(
+          labelText: label,
+          isDense: true,
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 12,
+            vertical: 6,
+          ),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(10),
+            borderSide: const BorderSide(color: NahbarColors.border),
+          ),
+        ),
+        child: DropdownButtonHideUnderline(
+          child: DropdownButton<String>(
+            isExpanded: true,
+            isDense: true,
+            value: options.containsKey(value) ? value : '',
+            style: const TextStyle(fontSize: 13, color: NahbarColors.ink),
+            items: [
+              const DropdownMenuItem(value: '', child: Text('Alle')),
+              for (final entry in options.entries)
+                DropdownMenuItem(
+                  value: entry.key,
+                  child: Text(entry.value, overflow: TextOverflow.ellipsis),
+                ),
+            ],
+            onChanged: (v) => onChanged(v ?? ''),
+          ),
+        ),
+      ),
+    );
+  }
+}
