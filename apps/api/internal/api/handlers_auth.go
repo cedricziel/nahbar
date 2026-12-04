@@ -160,9 +160,9 @@ func (s *Server) audit(r *http.Request, action, entity, entityID string, before,
 	b, _ := json.Marshal(before)
 	a, _ := json.Marshal(after)
 	_, _ = s.q(r).Exec(r.Context(), `
-		INSERT INTO audit_log (tenant_id, user_id, action, entity, entity_id, before, after)
-		VALUES ($1,$2,$3,$4,$5,$6,$7)`,
-		c.TenantID, c.UserID, action, entity, nilIfEmpty(entityID), nullJSON(b), nullJSON(a))
+		INSERT INTO audit_log (tenant_id, user_id, api_key_id, role, action, entity, entity_id, before, after)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+		c.TenantID, c.UserID, nilIfEmpty(c.APIKeyID), nilIfEmpty(c.Role), action, entity, nilIfEmpty(entityID), nullJSON(b), nullJSON(a))
 }
 
 func nullJSON(b []byte) any {

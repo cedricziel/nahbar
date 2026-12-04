@@ -56,7 +56,7 @@ Einen Endpunkt zum Rotieren gibt es nicht. So erneuerst du einen Schlüssel:
 ### Wer darf was
 
 - Erzeugen und widerrufen dürfen nur die Rollen `office` und `pdl`. Die App blendet die Bedienelemente für andere Rollen aus.
-- Auflisten darf jede Rolle, und zwar alle Schlüssel des Mandanten. Die Liste enthält Name, Erstellung, Ablauf und Adressen, nie den Schlüssel selbst. Das Feld `lastUsedAt` zeigt, wann sich ein Client zuletzt mit dem Schlüssel angemeldet hat. Der Server aktualisiert es höchstens einmal pro Minute, die Angabe kann also bis zu einer Minute zurückliegen. Schlägt das Schreiben fehl, protokolliert der Server eine Warnung und lässt die Anfrage trotzdem durch; der Zeitpunkt bleibt dann bis zum nächsten erfolgreichen Aufruf veraltet. Die App zeigt „Zuletzt genutzt: …“ oder „Noch nie genutzt“.
+- Auflisten dürfen ebenfalls nur `office` und `pdl`, und zwar alle Schlüssel des Mandanten. Die Liste enthält Name, Erstellung, Ablauf und Adressen, nie den Schlüssel selbst. Das Feld `lastUsedAt` zeigt, wann sich ein Client zuletzt mit dem Schlüssel angemeldet hat. Der Server aktualisiert es höchstens einmal pro Minute, die Angabe kann also bis zu einer Minute zurückliegen. Schlägt das Schreiben fehl, protokolliert der Server eine Warnung und lässt die Anfrage trotzdem durch; der Zeitpunkt bleibt dann bis zum nächsten erfolgreichen Aufruf veraltet. Die App zeigt „Zuletzt genutzt: …“ oder „Noch nie genutzt“.
 - Ein Schlüssel erbt Mandant und Rolle des Benutzers, der ihn erzeugt hat. Wer als `pdl` einen Schlüssel erzeugt, gibt dem Client alle `pdl`-Rechte.
 
 ## 3. Clients verbinden
@@ -276,9 +276,9 @@ Daraus folgt:
 
 ## 8. Audit und Fehlerbehebung
 
-Jeder Tool-Aufruf, über MCP wie über den Chat, schreibt eine Zeile in `audit_log`. Erfolg: Aktion `assistant.tool`. Fehler: `assistant.tool.error`. Die Zeile enthält Benutzer, Tool, Argumente (`before`) und Ergebnis oder Fehler (`after`). Im LLM-Modus kommen zwei Aktionen hinzu: `assistant.propose` beim Vormerken (Entität `pending_action`) und `assistant.confirm` bei der Bestätigung. Ein Vorschlag ohne `assistant.confirm` wurde nie ausgeführt.
+Jeder Tool-Aufruf, über MCP wie über den Chat, schreibt eine Zeile in `audit_log`. Erfolg: Aktion `assistant.tool`. Fehler: `assistant.tool.error`. Die Zeile enthält Benutzer, Rolle (Spalte `role`), Tool, Argumente (`before`) und Ergebnis oder Fehler (`after`). Bei einem Aufruf mit API-Schlüssel steht dessen ID in der Spalte `api_key_id`; bei einem Aufruf mit Benutzer-JWT, etwa im Chat, ist sie leer. Im LLM-Modus kommen zwei Aktionen hinzu: `assistant.propose` beim Vormerken (Entität `pending_action`) und `assistant.confirm` bei der Bestätigung. Ein Vorschlag ohne `assistant.confirm` wurde nie ausgeführt.
 
-Bekannte Lücke: Die Zeile enthält nicht die ID des API-Schlüssels. Du siehst den Benutzer, dem der Schlüssel gehört, aber nicht, welcher seiner Schlüssel den Aufruf gemacht hat. Das Anlegen und Widerrufen eines Schlüssels wird ebenfalls protokolliert, Aktion `create` bzw. `delete`, Entität `api_key`.
+`api_key_id` verweist nicht per Fremdschlüssel auf die Schlüsseltabelle. Nach dem Widerruf eines Schlüssels nennt die Zeile ihn weiterhin. Das Anlegen und Widerrufen eines Schlüssels wird ebenfalls protokolliert, Aktion `create` bzw. `delete`, Entität `api_key`.
 
 ### Fehlercodes
 
