@@ -83,17 +83,22 @@ class _InvoicesPageState extends State<InvoicesPage> {
     _loadScope();
   }
 
-  /// Distinct non-empty values of [field] over the employees.
-  Map<String, String> _options(String Function(Employee) field) {
+  /// Distinct non-empty values of [field] over the employees, plus [selected]
+  /// so a value carried over from the dashboard stays visible.
+  Map<String, String> _options(
+    String Function(Employee) field,
+    String selected,
+  ) {
     final values = {
       for (final e in _state.employees)
         if (field(e).isNotEmpty) field(e),
+      if (selected.isNotEmpty) selected,
     }.toList()..sort();
     return {for (final v in values) v: v};
   }
 
   Widget _scopeFilters() {
-    final locations = _options((e) => e.location);
+    final locations = _options((e) => e.location, _location);
     return Wrap(
       spacing: 12,
       runSpacing: 12,
@@ -103,7 +108,7 @@ class _InvoicesPageState extends State<InvoicesPage> {
           key: const Key('team-filter'),
           label: 'Team',
           value: _team,
-          options: _options((e) => e.team),
+          options: _options((e) => e.team, _team),
           onChanged: (v) => _setScope(team: v),
         ),
         if (locations.isNotEmpty || _location.isNotEmpty)
@@ -126,7 +131,10 @@ class _InvoicesPageState extends State<InvoicesPage> {
 
   Widget _buildList(BuildContext context) {
     final scope = _scope;
-    final scoped = scope == null
+    final filtered = _team.isNotEmpty || _location.isNotEmpty;
+    final List<Invoice> scoped = _scoping && filtered
+        ? const []
+        : scope == null
         ? _state.invoices
         : _state.invoices.where((i) => scope.contains(i.id)).toList();
     final invoices = scoped
@@ -154,7 +162,10 @@ class _InvoicesPageState extends State<InvoicesPage> {
               ),
               FilledButton.icon(
                 onPressed: _state.canManageOffice
-                    ? () => showInvoiceCreateDialog(context, state: _state)
+                    ? () async {
+                        await showInvoiceCreateDialog(context, state: _state);
+                        if (mounted) _loadScope();
+                      }
                     : null,
                 icon: const Icon(Icons.add, size: 18),
                 label: const Text('Rechnung erstellen'),
