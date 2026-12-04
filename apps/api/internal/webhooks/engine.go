@@ -334,19 +334,18 @@ func recordOutcome(ctx context.Context, tx pgx.Tx, tenantID string, o outcome) e
 		status = "failed"
 	default:
 		delay, retry := RetryDelay(o.attempts)
-		switch {
-		case !retry:
+		if !retry {
 			status, givenUp = "failed", true
-		default:
-			paused, err := subscriptionPaused(ctx, tx, tenantID, o.subscriptionID)
-			if err != nil {
-				return err
-			}
-			if paused {
-				status, errText = "failed", errTextPaused
-			} else {
-				status, next = "pending", o.at.Add(delay)
-			}
+			break
+		}
+		paused, err := subscriptionPaused(ctx, tx, tenantID, o.subscriptionID)
+		if err != nil {
+			return err
+		}
+		if paused {
+			status, errText = "failed", errTextPaused
+		} else {
+			status, next = "pending", o.at.Add(delay)
 		}
 	}
 	if _, err := tx.Exec(ctx, `
@@ -383,7 +382,10 @@ func subscriptionPaused(ctx context.Context, tx pgx.Tx, tenantID, subscriptionID
 	var active bool
 	err := tx.QueryRow(ctx, `SELECT active FROM webhook_subscriptions WHERE tenant_id=$1 AND id=$2 FOR SHARE`,
 		tenantID, subscriptionID).Scan(&active)
-	return !active && err == nil, err
+	if err != nil {
+		return false, err
+	}
+	return !active, nil
 }
 
 // FailPendingDeliveries ends the pending deliveries of a subscription that was
