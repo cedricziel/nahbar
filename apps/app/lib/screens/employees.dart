@@ -6,6 +6,7 @@ import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'employee_dialog.dart';
+import 'personal_data.dart';
 import 'vacation.dart' show showAbsenceDialog;
 
 class EmployeesPage extends StatefulWidget {
@@ -35,6 +36,13 @@ class _EmployeesPageState extends State<EmployeesPage> {
             subtitle:
                 '${employees.length} Personen · Verträge, Qualifikationen und Urlaub',
             actions: [
+              if (appState.connected && appState.canManageOffice)
+                OutlinedButton.icon(
+                  onPressed: () =>
+                      showArchiveDialog(context, PersonKind.employee),
+                  icon: const Icon(Icons.inventory_2_outlined, size: 16),
+                  label: const Text('Archiv'),
+                ),
               FilledButton.icon(
                 onPressed: appState.canManageOffice
                     ? () => showEmployeeDialog(context)
@@ -328,7 +336,16 @@ class EmployeeDetailPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final e = appState.employees.firstWhere((x) => x.id == employeeId);
+    final e = appState.employees.where((x) => x.id == employeeId).firstOrNull;
+    // Gone after an erasure; the erasure action returns to the list.
+    if (e == null) return const Scaffold(backgroundColor: NahbarColors.sand);
+    void personData(String action) => runPersonDataAction(
+      context,
+      action,
+      kind: PersonKind.employee,
+      id: e.id,
+      backToList: () => context.go('/employees'),
+    );
     final assignments = appState.assignments
         .where((a) => a.employeeId == e.id)
         .toList();
@@ -402,12 +419,21 @@ class EmployeeDetailPage extends StatelessWidget {
                           icon: const Icon(Icons.add, size: 18),
                           label: const Text('Einsatz zuweisen'),
                         ),
+                        if (appState.canManageOffice)
+                          PopupMenuButton<String>(
+                            icon: const Icon(Icons.more_vert),
+                            tooltip: 'Datenschutz',
+                            onSelected: personData,
+                            itemBuilder: (_) => personDataMenuItems,
+                          ),
                       ] else
                         PopupMenuButton<String>(
                           icon: const Icon(Icons.more_vert),
                           onSelected: (value) {
                             if (value == 'edit') {
                               showEmployeeDialog(context, existing: e);
+                            } else if (value != 'plan') {
+                              personData(value);
                             }
                           },
                           itemBuilder: (_) => [
@@ -420,6 +446,8 @@ class EmployeeDetailPage extends StatelessWidget {
                               value: 'plan',
                               child: Text('Einsatz zuweisen'),
                             ),
+                            if (appState.canManageOffice)
+                              ...personDataMenuItems,
                           ],
                         ),
                     ],

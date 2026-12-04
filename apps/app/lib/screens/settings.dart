@@ -9,6 +9,7 @@ import 'billing_details.dart';
 import 'catalog_dialogs.dart';
 import 'dunning_fees.dart';
 import 'mileage_rate.dart';
+import 'personal_data.dart';
 import 'users.dart';
 
 class SettingsPage extends StatelessWidget {
@@ -18,7 +19,7 @@ class SettingsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final manageUsers = appState.connected && appState.canManageOffice;
     return DefaultTabController(
-      length: manageUsers ? 8 : 7,
+      length: manageUsers ? 9 : 8,
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
@@ -59,6 +60,7 @@ class SettingsPage extends StatelessWidget {
                   const Tab(text: 'Rechnungsdaten'),
                   const Tab(text: 'Fahrtkosten'),
                   const Tab(text: 'Mahnwesen'),
+                  const Tab(text: 'Datenschutz'),
                   const Tab(text: 'Rollen & Rechte'),
                 ],
               ),
@@ -76,6 +78,7 @@ class SettingsPage extends StatelessWidget {
                   SingleChildScrollView(child: BillingDetailsCard()),
                   SingleChildScrollView(child: MileageRateCard()),
                   SingleChildScrollView(child: DunningFeesCard()),
+                  SingleChildScrollView(child: RetentionCard()),
                   _RolesTab(),
                 ],
               ),

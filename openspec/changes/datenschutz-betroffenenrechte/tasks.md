@@ -17,9 +17,9 @@
 
 ## 3. App
 
-- [ ] 3.1 Kunden- und Mitarbeiterakte: „Datenauskunft (ZIP)“; Widget-Test besteht
-- [ ] 3.2 „Löschen / Archivieren“ mit Vorschau und Namensbestätigung; Widget-Test besteht, auch bei 320 px
-- [ ] 3.3 Archiv-Filter in den Listen, Fristen in den Einstellungen; Widget-Tests bestehen
+- [x] 3.1 Kunden- und Mitarbeiterakte: „Datenauskunft (ZIP)“; Widget-Test besteht
+- [x] 3.2 „Löschen / Archivieren“ mit Vorschau und Namensbestätigung; Widget-Test besteht, auch bei 320 px
+- [x] 3.3 Archiv-Filter in den Listen, Fristen in den Einstellungen; Widget-Tests bestehen
 
 ## 4. Auslieferung
 
