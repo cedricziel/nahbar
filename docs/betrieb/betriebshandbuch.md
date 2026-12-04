@@ -1,6 +1,6 @@
 # Betriebshandbuch
 
-Betrieb von Nahbar (Projekt Matthias) auf Hive. Stand 2026-12-04, Code auf `main` (Commit `edc488a`).
+Betrieb von Nahbar (Projekt Matthias) auf Hive. Stand 2026-12-04, Code auf `main` (Commit `2eebd27`).
 
 Für Betreiber und Administratoren. Das Dokument beschreibt, was die Dateien in `deploy/hive/` und der Code tatsächlich tun. Die Befehle für Backup, Restore und Rollback hat der Autor gegen einen lokalen Compose-Stack mit denselben Dateien und Demo-Daten ausgeführt (Docker Compose v5, Postgres 16). Die laufende Instanz auf Hive wurde nicht angefasst. Was daher nur für Hive gilt und nicht belegt ist, steht in Abschnitt 11.
 
@@ -58,6 +58,7 @@ Die `.env` liegt neben `docker-compose.yml` auf Hive (`/mnt/hive/apps/matthias/.
 | `OSRM_URL`                      | nein    | leer                       | Routing-Server. Leer: Luftlinie mal Umwegfaktor.                                                |
 | `ROUTE_DETOUR_FACTOR`           | nein    | `1.3`                      | Umwegfaktor für den Luftlinien-Fallback.                                                        |
 | `API_KEY_RATE_LIMIT_PER_MINUTE` | nein    | `60`                       | Anfragen je API-Schlüssel und Minute auf `/mcp`. `0` schaltet ab.                               |
+| `RETENTION_LOCATION_DAYS`       | nein    | `90`                           | Alter in Tagen, ab dem Geotags und Fahrtkoordinaten gelöscht werden. `0` schaltet den Löschjob ab.          |
 | `ASSISTANT_LLM_BASE_URL`        | nein    | leer                       | OpenAI-kompatible Basis-URL. Aktiviert den LLM-Modus nur zusammen mit `ASSISTANT_LLM_MODEL`.    |
 | `ASSISTANT_LLM_MODEL`           | nein    | leer                       | Modellname.                                                                                     |
 | `ASSISTANT_LLM_API_KEY`         | nein    | leer                       | Optionaler Schlüssel für den LLM-Anbieter.                                                      |
@@ -103,7 +104,7 @@ HIVE_HOST=hive HIVE_DEST=/mnt/hive/apps/matthias ./deploy/hive/deploy.sh
 
 Das sind die Standardwerte (`HIVE_HOST=hive`, `HIVE_DEST=/mnt/hive/apps/matthias`, `WEB_PORT=8088`, `APP_URL=https://nahbar.58lab.org`). Das Skript:
 
-1. Baut `server`, `migrate` und `seed` für `linux/amd64` nach `deploy/hive/bin/` (vorher `go mod tidy`, das `go.mod` und `go.sum` lokal ändern kann).
+1. Baut `server`, `migrate`, `seed` und `retention` für `linux/amd64` nach `deploy/hive/bin/` (vorher `go mod tidy`, das `go.mod` und `go.sum` lokal ändern kann).
 2. Baut Flutter-Web (`flutter build web --release`) nach `deploy/hive/web/`.
 3. Prüft per SSH, dass `$HIVE_DEST/.env` existiert.
 4. Synchronisiert `deploy/hive/` nach Hive (ohne `.env`, `data`, `releases`) und `web/` mit `--delete`.
@@ -266,6 +267,7 @@ Die API liefert keine OpenTelemetry- oder Prometheus-Daten. Wer Telemetrie will,
 | Audit-Trail einsehen     | Kein Endpunkt, nur SQL: `docker compose exec postgres psql -U matthias -d matthias -c "SELECT created_at, action, entity FROM audit_log ORDER BY created_at DESC LIMIT 50"`. Der Superuser umgeht RLS. |
 | `JWT_SECRET` wechseln    | Neuen Wert in die `.env`, dann `docker compose up -d api`. Alle Sitzungen enden. API-Schlüssel (`nk_`) bleiben gültig, sie hängen nicht am Secret.                                                     |
 | Proxy-Adresse ändern     | `TRUSTED_PROXY_CIDR` in der `.env`, dann `docker compose up -d web`. Prüfung: `deploy/hive/test/nginx-trust.sh` (braucht Docker).                                                                      |
+| Standortdaten-Löschjob      | Läuft in der API beim Start und danach alle 24 Stunden. Ergebnis im Log: `docker compose logs api \| grep retention` (`location retention finished`, Zähler je Lauf). Manuell: `docker compose exec -T api /app/retention`. Der Job nullt Koordinaten, er löscht keine Zeilen. Details im Verarbeitungsverzeichnis, Abschnitt 5. |
 | Updates der Basisimages  | Dependabot ist im Repository aktiv. Neue Images kommen mit dem nächsten Deploy (`--build`). `postgres:16-alpine` und `nginx:1.27-alpine` ziehst du bei Bedarf mit `docker compose pull`.               |
 
 Bei SQL-Zugriff auf die Datenbank gelten die Datenschutzregeln aus dem Verarbeitungsverzeichnis. Jeder Zugriff als `matthias` umgeht die Mandantentrennung und taucht nicht im Audit-Trail auf. Halte solche Zugriffe schriftlich fest.
@@ -308,4 +310,3 @@ Diese Angaben stammen nicht aus dem Code oder aus eigener Prüfung:
 - Der Hinweis im [Hive-README](../../deploy/hive/README.md), wonach auf Hive ein Rollback der Anwendung ohne Datenverlust möglich sei. Er ist mit den Migrationen von heute konsistent, wurde aber nur im Test mit der Binärdatei von vor Pull Request #13 durchgespielt.
 - Die Aussage, `docker compose up` starte `migrate` bei jedem Deploy neu: lokal mit Compose v5.8 bestätigt, auf Hive nicht.
 
-Nach dem Merge von Pull Request #50 (Löschjob für Standortdaten, zum Zeitpunkt dieses Dokuments offen) bekommt das Image eine weitere Binärdatei `retention`. Abschnitt 8 braucht dann einen Eintrag dafür.

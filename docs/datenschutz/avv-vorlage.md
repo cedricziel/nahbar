@@ -2,7 +2,7 @@
 
 > **Vorlage, keine Rechtsberatung.** Dieses Dokument ist eine Gliederung mit Platzhaltern für einen Vertrag nach Art. 28 DSGVO zwischen einem Betreuungsdienst (Verantwortlicher) und dem Betreiber von Nahbar (Auftragsverarbeiter). Es ist weder vollständig noch rechtsverbindlich formuliert. Eine Rechtsanwältin oder ein Rechtsanwalt oder die oder der Datenschutzbeauftragte muss den Vertrag prüfen und die Klauseln ausformulieren, bevor jemand ihn unterschreibt. Die Verarbeitung von Gesundheits- und Sozialdaten stellt besondere Anforderungen, die diese Gliederung nicht abdeckt.
 
-Platzhalter stehen in eckigen Klammern: `[so]`. Technische Angaben zum System stammen aus dem Code (Stand 2026-12-04, Commit `edc488a`). Sie beschreiben, was die Software tut, nicht, was der Betreiber zusichert. Was der Betreiber zusichert, trägt er selbst in die Anlagen ein.
+Platzhalter stehen in eckigen Klammern: `[so]`. Technische Angaben zum System stammen aus dem Code (Stand 2026-12-04, Commit `2eebd27`). Sie beschreiben, was die Software tut, nicht, was der Betreiber zusichert. Was der Betreiber zusichert, trägt er selbst in die Anlagen ein.
 
 Die Vorlage geht vom aktuellen Betriebsmodell aus: ein Betreiber hostet die Software auf eigener Hardware (TrueNAS-Host "Hive") und erreicht sie über einen Pangolin-Tunnel. Wer das Modell ändert, passt Abschnitt 6 und die Anlagen an. Siehe [Betriebshandbuch](../betrieb/betriebshandbuch.md) und [Verarbeitungsverzeichnis](verarbeitungsverzeichnis.md).
 

@@ -151,6 +151,5 @@ Aktueller Stand: `https://nahbar.58lab.org` ist live; im LAN zusätzlich `http:/
 - Offline-Synchronisierung, PDF-Export, Rechnungserstellung und Medien-Uploads sind im UI noch Prototypfunktionen.
 - Gerätebindung für MCP-Schlüssel; Rate-Limit und IP-Allow-List sind umgesetzt.
 - Offline-Sync mit Idempotenzschlüsseln und Konfliktliste.
-- 90-Tage-Löschjob für Rohstandortdaten.
 - DTA-/Kassen-Schnittstellen, Lohn- und Finanzbuchhaltung, rechtlich qualifizierte Signatur.
 - OSRM-Container; aktuell greift die API auf den Haversine-Fallback zurück, wenn `OSRM_URL` leer ist.

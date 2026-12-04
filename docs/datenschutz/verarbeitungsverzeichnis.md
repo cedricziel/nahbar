@@ -1,6 +1,6 @@
 # Verzeichnis von Verarbeitungstätigkeiten (Art. 30 DSGVO)
 
-Entwurf für Nahbar (Projekt Matthias), Stand 2026-12-04, abgeleitet aus dem Code auf `main` (Commit `edc488a`).
+Entwurf für Nahbar (Projekt Matthias), Stand 2026-12-04, abgeleitet aus dem Code auf `main` (Commit `2eebd27`).
 
 Dieses Dokument ist eine technische Bestandsaufnahme, keine Rechtsberatung. Datenkategorien, Empfänger, Fristen und Schutzmaßnahmen stammen aus Migrationen, Handlern und Konfiguration. Rechtsgrundlagen, Löschfristen und Risikobewertung muss der Verantwortliche selbst festlegen. Jede Stelle, die das verlangt, trägt den Vermerk "vom Verantwortlichen zu bestätigen". Die genannten Rechtsgrundlagen sind Kandidaten zur Prüfung, keine Feststellung.
 
@@ -69,7 +69,7 @@ Alle Tabellen tragen `tenant_id`. Spaltennamen stehen in Backticks, damit der Ve
 | Datenkategorien | `visits.start_lat`, `start_lng`, `start_accuracy`, `end_lat`, `end_lng`, `end_accuracy`, `actual_start`, `actual_end`. Die Feld-App liest die Position einmal beim Check-out über `Geolocator.getCurrentPosition` (`apps/app/lib/screens/field.dart`). Hintergrundverfolgung gibt es im Code nicht. |
 | Rechtsgrundlage | Vom Verantwortlichen zu bestätigen. Kandidaten: § 26 BDSG, Art. 6 Abs. 1 lit. f. Die Designentscheidung des Projekts nennt eine Betriebsvereinbarung vor Produktivbetrieb (`openspec/changes/mvp-prototyp/design.md`).                                                                              |
 | Empfänger       | Rollen mit Einsatzzugriff, siehe VT 3.                                                                                                                                                                                                                                                              |
-| Löschfrist      | Heute keine. Geplant: Löschjob nach 90 Tagen (Pull Request #50, offen, nicht auf `main`). Abschnitt 5 beschreibt den Entwurf.                                                                                                                                                                       |
+| Löschfrist      | Koordinaten und Genauigkeit werden nach `RETENTION_LOCATION_DAYS` Tagen gelöscht (Standard 90, ab `actual_start`), Löschjob seit Pull Request #50 auf `main`. Details und Grenzen in Abschnitt 5. Zeiten und Status bleiben. |
 
 ### VT 5 Fahrtkosten
 
@@ -81,7 +81,7 @@ Alle Tabellen tragen `tenant_id`. Spaltennamen stehen in Backticks, damit der Ve
 | Rechtsgrundlage  | Vom Verantwortlichen zu bestätigen. Kandidat: § 26 BDSG, steuerliche Nachweispflichten.                                                                                                                                                                                                                                                                              |
 | Empfänger intern | `office`, `pdl` alle. `teamlead` das eigene Team. `field` eigene Fahrten. Exporte als CSV und PDF werden im Audit-Trail protokolliert.                                                                                                                                                                                                                               |
 | Empfänger extern | Routing-Dienst, wenn `OSRM_URL` gesetzt ist (Abschnitt 4). Das Lohnexport-CSV verlässt das System nur durch Download der berechtigten Person.                                                                                                                                                                                                                        |
-| Löschfrist       | Heute keine. Der Löschjob aus Pull Request #50 ist für die Koordinaten vorgesehen, nicht für Distanz und Betrag. Verworfene Fahrten (`discarded`) bleiben absichtlich erhalten.                                                                                                                                                                                      |
+| Löschfrist       | Koordinaten der Fahrten (`from_lat`, `from_lng`, `to_lat`, `to_lng`) löscht der Löschjob nach `RETENTION_LOCATION_DAYS` Tagen (Standard 90, ab `trip_date`). Bezeichnungen, Distanz und Betrag bleiben. Verworfene Fahrten (`discarded`) bleiben absichtlich erhalten. |
 
 ### VT 6 Urlaub, Abwesenheit und Krankmeldung
 
@@ -176,9 +176,11 @@ Weitere Empfänger gibt es im Code nicht: keine E-Mail-Versendung, keine Webhook
 | API-Schlüssel                                                                      | Löschen auf Widerruf                                                                                 | `handlers_assistant.go` |
 | Fahrten                                                                            | Die API baut die Tageskette neu und ersetzt dabei abgeleitete Fahrten                                | `trips_chain.go`        |
 | Kunden, Mitarbeitende, Einsätze, Abwesenheiten, Rechnungen, Mahnungen, Audit-Trail | Keine Löschung, keine Frist                                                                          | Code, Migrationen       |
-| Standortrohdaten                                                                   | Keine Löschung                                                                                       | siehe unten             |
+| Standortrohdaten (Geotags der Einsätze, Koordinaten der Fahrten) | Löschjob in der API, Standard 90 Tage, abschaltbar | `internal/retention`, `cmd/server/main.go` |
 
-Geplant, nicht auf `main`: Pull Request #50 (`t3/location-retention`, Stand dieses Dokuments offen). Nach seinem Entwurf entfernt ein täglicher Job in der API die Rohstandortdaten, die älter als `RETENTION_LOCATION_DAYS` Tage sind (Standard 90, `0` schaltet ihn ab). Betroffen wären Check-in- und Check-out-Position samt Genauigkeit der Einsätze und die Koordinaten der Fahrten. Zeiten, Preise, Distanzen, Beträge und Rechnungen blieben. Bis der Pull Request gemergt ist, speichert das System Standortdaten unbefristet. Dieses Verzeichnis ist nach dem Merge anzupassen.
+Standortdaten: Seit Pull Request #50 (auf `main`, Commit `2eebd27`) läuft in der API ein Löschjob (`apps/api/internal/retention`). Er startet mit dem API-Prozess und danach alle 24 Stunden. Er setzt für Einsätze und Fahrten, die älter als `RETENTION_LOCATION_DAYS` Tage sind (Standard 90, `0` schaltet ihn ab), diese Felder auf leer: Check-in- und Check-out-Koordinaten samt Genauigkeit (`visits.start_*`, `end_*`) und die Koordinaten der Fahrten (`trips.from_lat`, `from_lng`, `to_lat`, `to_lng`). Das Alter eines Einsatzes zählt ab `actual_start`, ersatzweise `planned_start`, das einer Fahrt ab `trip_date`. Zeiten, Status, Preise, Distanzen, Beträge, Abrechnungen und Rechnungen bleiben. Der Job läuft je Mandant in eigener Transaktion mit der App-Rolle, Row-Level-Security gilt. Ein zweiter Lauf ändert nichts.
+
+Was der Job nicht löscht: die Bezeichnungen `trips.from_label` und `to_label` (sie enthalten den Namen der Kundin oder des Kunden beziehungsweise die Privatanschrift der oder des Beschäftigten als Text), die Koordinaten im Kundenstammsatz (`clients.lat`, `lng`) und im Mitarbeitendenstammsatz, und Kopien im Audit-Trail (`before`, `after` bei Check-in und Check-out enthalten nur Status und Zeit, nicht die Koordinaten). Der Lauf selbst erscheint nicht im Audit-Trail, nur im API-Log. Ob 90 Tage der gewollte Wert ist, entscheidet der Verantwortliche (die Spec nennt 90 Tage nach Freigabe der Abrechnung, der Job rechnet ab Einsatz- beziehungsweise Fahrtdatum).
 
 Gesetzliche Aufbewahrungsfristen für Rechnungen und Lohnunterlagen sowie Fristen für Krankmeldungen und Personalakten legt der Verantwortliche fest. Der Code setzt keine davon durch.
 
@@ -245,7 +247,7 @@ Nur Maßnahmen, die im Code, in der Compose-Datei oder den Deploy-Dateien belegt
 6. Gebautes Web-Verzeichnis auf Google-Ressourcen prüfen: `grep -rl "gstatic.com" deploy/hive/web` nach einem Deploy-Build, oder die Netzwerk-Ansicht des Browsers beim Laden von `https://nahbar.58lab.org`. Danach den Eintrag in Abschnitt 4 bestätigen oder streichen.
 7. Entscheiden, ob der LLM-Modus für Echtdaten freigegeben wird, und mit welchem Anbieter und Vertrag.
 8. Hosting-Standort, Verschlüsselung des Datasets, Zugriffsrechte auf Hive und Pangolin als Teil des AVV dokumentieren.
-9. Nach dem Merge von Pull Request #50 Abschnitt 5 und VT 4 aktualisieren.
+9. Bezeichnungen der Fahrten (`from_label`, `to_label`) in das Löschkonzept aufnehmen, siehe Abschnitt 5.
 
 ## 8. Nicht geprüft
 
