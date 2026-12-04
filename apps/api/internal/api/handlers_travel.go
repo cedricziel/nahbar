@@ -3,6 +3,7 @@ package api
 import (
 	"encoding/csv"
 	"fmt"
+	"io"
 	"math"
 	"net/http"
 	"strconv"
@@ -10,6 +11,8 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+
+	"matthias/api/internal/pdf"
 )
 
 const tripSelect = `
@@ -21,7 +24,7 @@ const tripSelect = `
 const travelStatementSelect = `
 	SELECT ts.id::text, ts.employee_id::text, e.first_name || ' ' || e.last_name,
 	       to_char(ts.period_start,'YYYY-MM-DD'), to_char(ts.period_end,'YYYY-MM-DD'),
-	       ts.total_km, ts.total_cents, ts.status, ts.submitted_at, ts.approved_at, ts.note
+	       ts.total_km, ts.total_cents, ts.status, ts.submitted_at, ts.approved_at, ts.note, e.team
 	FROM travel_statements ts JOIN employees e ON e.id=ts.employee_id`
 
 type correctTripRequest struct {
@@ -406,6 +409,10 @@ func (s *Server) generateTravelStatement(w http.ResponseWriter, r *http.Request)
 
 func (s *Server) submitTravelStatement(w http.ResponseWriter, r *http.Request) {
 	c := claimsFrom(r.Context())
+	if c.Role == "client" {
+		fail(w, http.StatusForbidden, "not allowed for this role")
+		return
+	}
 	id := chi.URLParam(r, "id")
 	if !mustUUID(id) {
 		fail(w, http.StatusBadRequest, "invalid travel statement id")
@@ -425,9 +432,13 @@ func (s *Server) submitTravelStatement(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusConflict, "only draft or rejected statements can be submitted")
 		return
 	}
+	// Trips may have been corrected since the statement was generated or rejected.
 	if _, err := s.q(r).Exec(r.Context(), `
-		UPDATE travel_statements SET status='submitted', submitted_at=now(), approved_at=NULL, approved_by=NULL
-		WHERE tenant_id=$1 AND id=$2`, c.TenantID, id); err != nil {
+		UPDATE travel_statements ts SET status='submitted', submitted_at=now(), approved_at=NULL, approved_by=NULL,
+		       total_km=x.km, total_cents=x.cents
+		FROM (SELECT COALESCE(SUM(distance_km),0) AS km, COALESCE(SUM(amount_cents),0) AS cents
+		      FROM trips WHERE tenant_id=$1 AND statement_id=$2 AND status='complete') x
+		WHERE ts.tenant_id=$1 AND ts.id=$2`, c.TenantID, id); err != nil {
 		fail(w, http.StatusInternalServerError, "could not submit travel statement")
 		return
 	}
@@ -478,15 +489,17 @@ func (s *Server) rejectTravelStatement(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req statementDecision
-	if err := decode(r, &req); err != nil {
-		req = statementDecision{}
+	if err := decode(r, &req); err != nil && err != io.EOF {
+		fail(w, http.StatusBadRequest, "invalid payload")
+		return
 	}
 	reason := strings.TrimSpace(req.Reason)
 	if reason == "" {
 		reason = strings.TrimSpace(req.Note)
 	}
 	if reason == "" {
-		reason = "Abrechnung abgelehnt"
+		fail(w, http.StatusBadRequest, "a rejection reason is required")
+		return
 	}
 	var status, team string
 	if err := s.q(r).QueryRow(r.Context(), `
@@ -515,88 +528,228 @@ func (s *Server) rejectTravelStatement(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, item)
 }
 
-func (s *Server) exportTravelStatementCSV(w http.ResponseWriter, r *http.Request) {
+// approvedStatement loads an approved statement with its trips for export and
+// answers the request itself when the caller may not export it.
+func (s *Server) approvedStatement(w http.ResponseWriter, r *http.Request) (TravelStatement, []Trip, bool) {
 	c := claimsFrom(r.Context())
 	id := chi.URLParam(r, "id")
 	if !mustUUID(id) {
 		fail(w, http.StatusBadRequest, "invalid travel statement id")
-		return
+		return TravelStatement{}, nil, false
 	}
 	statement, err := scanTravelStatement(s.q(r).QueryRow(r.Context(), travelStatementSelect+" WHERE ts.tenant_id=$1 AND ts.id=$2", c.TenantID, id))
-	if err != nil {
+	switch {
+	case err != nil:
 		fail(w, http.StatusNotFound, "travel statement not found")
-		return
-	}
-	if c.Role == "field" && c.EmployeeID != statement.EmployeeID {
+	case c.Role == "client":
+		fail(w, http.StatusForbidden, "not allowed for this role")
+	case c.Role == "field" && c.EmployeeID != statement.EmployeeID:
 		fail(w, http.StatusForbidden, "travel statement is not yours")
-		return
-	}
-	if c.Role == "teamlead" {
-		var team string
-		_ = s.q(r).QueryRow(r.Context(), `SELECT team FROM employees WHERE tenant_id=$1 AND id=$2`, c.TenantID, statement.EmployeeID).Scan(&team)
-		if team != c.Team {
-			fail(w, http.StatusForbidden, "travel statement is not in your team")
-			return
-		}
-	}
-	if statement.Status != "approved" {
+	case c.Role == "teamlead" && statement.Team != c.Team:
+		fail(w, http.StatusForbidden, "travel statement is not in your team")
+	case statement.Status != "approved":
 		fail(w, http.StatusConflict, "only approved statements can be exported")
-		return
-	}
-
-	rows, err := s.q(r).Query(r.Context(), tripSelect+" WHERE t.tenant_id=$1 AND t.statement_id=$2 ORDER BY t.trip_date, t.created_at",
-		c.TenantID, id)
-	if err != nil {
-		fail(w, http.StatusInternalServerError, "could not load trips")
-		return
-	}
-	defer rows.Close()
-	trips := make([]Trip, 0, 64)
-	for rows.Next() {
-		item, err := scanTrip(rows)
+	default:
+		rows, err := s.q(r).Query(r.Context(), tripSelect+" WHERE t.tenant_id=$1 AND t.statement_id=$2 AND t.status='complete' ORDER BY t.trip_date, t.created_at",
+			c.TenantID, id)
 		if err != nil {
-			fail(w, http.StatusInternalServerError, "could not read trip")
-			return
+			fail(w, http.StatusInternalServerError, "could not load trips")
+			return TravelStatement{}, nil, false
 		}
-		trips = append(trips, item)
-	}
-
-	rate := 0.0
-	if statement.TotalKm > 0 {
-		rate = float64(statement.TotalCents) / statement.TotalKm
-	}
-	approved := ""
-	if statement.ApprovedAt != nil {
-		if t, err := time.Parse(time.RFC3339, *statement.ApprovedAt); err == nil {
-			approved = t.Format("02.01.2006")
+		defer rows.Close()
+		trips := make([]Trip, 0, 64)
+		for rows.Next() {
+			item, err := scanTrip(rows)
+			if err != nil {
+				fail(w, http.StatusInternalServerError, "could not read trip")
+				return TravelStatement{}, nil, false
+			}
+			trips = append(trips, item)
 		}
+		return statement, trips, true
 	}
-	period := deDate(statement.PeriodStart) + "-" + deDate(statement.PeriodEnd)
+	return TravelStatement{}, nil, false
+}
 
-	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
-	w.Header().Set("Content-Disposition", `attachment; filename="fahrtkosten_`+statement.EmployeeID+`.csv"`)
-	_, _ = w.Write([]byte{0xEF, 0xBB, 0xBF})
-	cw := csv.NewWriter(w)
-	cw.Comma = ';'
-	_ = cw.Write([]string{"Mitarbeiter", "Zeitraum", "Kilometer", "Kilometersatz", "Betrag", "Freigabedatum"})
-	_ = cw.Write([]string{
-		statement.EmployeeName, period, formatDecimal(statement.TotalKm),
-		formatDecimal2(rate/100) + " EUR", formatDecimal2(float64(statement.TotalCents)/100) + " EUR", approved,
-	})
-	_ = cw.Write([]string{})
-	_ = cw.Write([]string{"Datum", "Von", "Nach", "Kilometer", "Betrag"})
+// statementRate is the common per-km rate of the trips in cents, or 0 when
+// the trips were reimbursed at different rates.
+func statementRate(trips []Trip) int {
+	if len(trips) == 0 {
+		return 0
+	}
 	for _, t := range trips {
-		_ = cw.Write([]string{
-			deDate(t.TripDate), t.FromLabel, t.ToLabel,
-			formatDecimal(t.DistanceKm), formatDecimal2(float64(t.AmountCents)/100) + " EUR",
-		})
+		if t.RateCents != trips[0].RateCents {
+			return 0
+		}
 	}
-	cw.Flush()
-	if err := cw.Error(); err != nil {
+	return trips[0].RateCents
+}
+
+func rateEuro(cents int) string {
+	if cents == 0 {
+		return "gemischt"
+	}
+	return formatDecimal2(float64(cents)/100) + " EUR"
+}
+
+func approvalDate(st TravelStatement) string {
+	if st.ApprovedAt != nil {
+		if t, err := time.Parse(time.RFC3339, *st.ApprovedAt); err == nil {
+			return t.Format("02.01.2006")
+		}
+	}
+	return ""
+}
+
+func statementPeriod(st TravelStatement) string {
+	return deDate(st.PeriodStart) + "-" + deDate(st.PeriodEnd)
+}
+
+func (s *Server) exportTravelStatementCSV(w http.ResponseWriter, r *http.Request) {
+	st, trips, ok := s.approvedStatement(w, r)
+	if !ok {
+		return
+	}
+	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+	w.Header().Set("Content-Disposition", `attachment; filename="fahrtkosten_`+st.EmployeeID+`.csv"`)
+	cw := newCSVWriter(w)
+	cw.write(payrollHeader...)
+	cw.write(payrollRow(st, statementRate(trips))...)
+	cw.write()
+	cw.write("Datum", "Von", "Nach", "Kilometer", "Betrag")
+	for _, t := range trips {
+		cw.write(deDate(t.TripDate), t.FromLabel, t.ToLabel,
+			formatDecimal(t.DistanceKm), formatDecimal2(float64(t.AmountCents)/100)+" EUR")
+	}
+	if err := cw.finish(); err != nil {
 		fail(w, http.StatusInternalServerError, "could not write csv")
 		return
 	}
-	s.audit(r, "export", "travel_statement", id, nil, map[string]any{"format": "csv"})
+	s.audit(r, "export", "travel_statement", st.ID, nil, map[string]any{"format": "csv"})
+}
+
+func (s *Server) exportTravelStatementPDF(w http.ResponseWriter, r *http.Request) {
+	c := claimsFrom(r.Context())
+	st, trips, ok := s.approvedStatement(w, r)
+	if !ok {
+		return
+	}
+	var p pdf.Provider
+	if err := s.q(r).QueryRow(r.Context(), `SELECT name, street, zip, city FROM tenants WHERE id=$1`, c.TenantID).
+		Scan(&p.Name, &p.Street, &p.Zip, &p.City); err != nil {
+		fail(w, http.StatusInternalServerError, "could not load provider")
+		return
+	}
+	doc := pdf.TravelStatement{
+		Employee: st.EmployeeName, CostCenter: st.Team, Period: statementPeriod(st), ApprovedAt: approvalDate(st),
+		RateCents: statementRate(trips), TotalKm: st.TotalKm, TotalCents: st.TotalCents,
+	}
+	for _, t := range trips {
+		doc.Trips = append(doc.Trips, pdf.TravelTrip{
+			Date: deDate(t.TripDate), From: t.FromLabel, To: t.ToLabel, Km: t.DistanceKm, AmountCents: t.AmountCents,
+		})
+	}
+	out, err := pdf.TravelStatementPDF(p, doc)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not render pdf")
+		return
+	}
+	w.Header().Set("Content-Type", "application/pdf")
+	w.Header().Set("Content-Disposition", `attachment; filename="fahrtkosten_`+st.EmployeeID+`.pdf"`)
+	_, _ = w.Write(out)
+	s.audit(r, "export", "travel_statement", st.ID, nil, map[string]any{"format": "pdf"})
+}
+
+// exportPayrollCSV lists the approved statements of a month, one row per
+// employee, for the payroll import.
+func (s *Server) exportPayrollCSV(w http.ResponseWriter, r *http.Request) {
+	c := claimsFrom(r.Context())
+	start, err := time.Parse("2006-01", r.URL.Query().Get("month"))
+	if err != nil {
+		fail(w, http.StatusBadRequest, "month must be YYYY-MM")
+		return
+	}
+	rows, err := s.q(r).Query(r.Context(), travelStatementSelect+`
+		WHERE ts.tenant_id=$1 AND ts.status='approved' AND ts.period_start >= $2 AND ts.period_start < $3
+		ORDER BY e.last_name, e.first_name`, c.TenantID, start, start.AddDate(0, 1, 0))
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not load travel statements")
+		return
+	}
+	statements := make([]TravelStatement, 0, 32)
+	for rows.Next() {
+		st, err := scanTravelStatement(rows)
+		if err != nil {
+			rows.Close()
+			fail(w, http.StatusInternalServerError, "could not read travel statement")
+			return
+		}
+		statements = append(statements, st)
+	}
+	rows.Close()
+
+	// Per statement: the rate of its trips, or 0 when they differ.
+	rates := map[string]int{}
+	rateRows, err := s.q(r).Query(r.Context(), `
+		SELECT statement_id::text, CASE WHEN MIN(rate_cents)=MAX(rate_cents) THEN MIN(rate_cents) ELSE 0 END
+		FROM trips t JOIN travel_statements ts ON ts.id=t.statement_id
+		WHERE t.tenant_id=$1 AND ts.status='approved' AND ts.period_start >= $2 AND ts.period_start < $3
+		GROUP BY statement_id`, c.TenantID, start, start.AddDate(0, 1, 0))
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not load rates")
+		return
+	}
+	for rateRows.Next() {
+		var id string
+		var rate int
+		if err := rateRows.Scan(&id, &rate); err != nil {
+			rateRows.Close()
+			fail(w, http.StatusInternalServerError, "could not read rates")
+			return
+		}
+		rates[id] = rate
+	}
+	rateRows.Close()
+
+	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+	w.Header().Set("Content-Disposition", `attachment; filename="fahrtkosten_`+start.Format("2006-01")+`.csv"`)
+	cw := newCSVWriter(w)
+	cw.write(payrollHeader...)
+	for _, st := range statements {
+		cw.write(payrollRow(st, rates[st.ID])...)
+		s.audit(r, "export", "travel_statement", st.ID, nil, map[string]any{"format": "payroll-csv"})
+	}
+	if err := cw.finish(); err != nil {
+		fail(w, http.StatusInternalServerError, "could not write csv")
+	}
+}
+
+var payrollHeader = []string{"Mitarbeiter", "Kostenstelle", "Zeitraum", "Kilometer", "Kilometersatz", "Betrag", "Freigabedatum"}
+
+func payrollRow(st TravelStatement, rateCents int) []string {
+	return []string{
+		st.EmployeeName, st.Team, statementPeriod(st), formatDecimal(st.TotalKm),
+		rateEuro(rateCents), formatDecimal2(float64(st.TotalCents)/100) + " EUR", approvalDate(st),
+	}
+}
+
+// csvWriter writes German Excel-friendly CSV: UTF-8 BOM and semicolons.
+type csvWriter struct {
+	w *csv.Writer
+}
+
+func newCSVWriter(w http.ResponseWriter) *csvWriter {
+	_, _ = w.Write([]byte{0xEF, 0xBB, 0xBF})
+	cw := csv.NewWriter(w)
+	cw.Comma = ';'
+	return &csvWriter{w: cw}
+}
+
+func (c *csvWriter) write(fields ...string) { _ = c.w.Write(fields) }
+
+func (c *csvWriter) finish() error {
+	c.w.Flush()
+	return c.w.Error()
 }
 
 func scanTrip(row interface{ Scan(...any) error }) (Trip, error) {
@@ -611,7 +764,7 @@ func scanTravelStatement(row interface{ Scan(...any) error }) (TravelStatement, 
 	var item TravelStatement
 	var submittedAt, approvedAt *time.Time
 	err := row.Scan(&item.ID, &item.EmployeeID, &item.EmployeeName, &item.PeriodStart, &item.PeriodEnd,
-		&item.TotalKm, &item.TotalCents, &item.Status, &submittedAt, &approvedAt, &item.Note)
+		&item.TotalKm, &item.TotalCents, &item.Status, &submittedAt, &approvedAt, &item.Note, &item.Team)
 	if submittedAt != nil {
 		v := submittedAt.Format(time.RFC3339)
 		item.SubmittedAt = &v

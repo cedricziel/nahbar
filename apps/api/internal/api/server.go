@@ -154,6 +154,8 @@ func (s *Server) Handler() http.Handler {
 			r.With(s.requireRoles("office", "pdl", "teamlead")).Post("/travel-statements/{id}/approve", s.approveTravelStatement)
 			r.With(s.requireRoles("office", "pdl", "teamlead")).Post("/travel-statements/{id}/reject", s.rejectTravelStatement)
 			r.Get("/travel-statements/{id}/export.csv", s.exportTravelStatementCSV)
+			r.Get("/travel-statements/{id}/export.pdf", s.exportTravelStatementPDF)
+			r.With(s.requireRoles("office", "pdl")).Get("/travel-statements/export.csv", s.exportPayrollCSV)
 		})
 	})
 	return r

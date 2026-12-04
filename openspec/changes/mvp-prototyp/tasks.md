@@ -51,7 +51,7 @@
 - [ ] 5.5 Rechnungsliste, Erstellungsdialog, Detailansicht und PDF-Vorschau bauen; Widget-Test deckt Erstellung und Download ab
 - [x] 5.6 Fahrtenerfassung aus Check-in/Check-out, Routenberechnung, Fallback und manuelle Korrektur implementieren; Tests für Routing, Schätzung und Audit bestehen
 - [x] 5.7 Fahrtenkette je Arbeitstag mit Kürzere-Strecke-Regel für erste und letzte Fahrt implementieren; Tests für Büro näher, Wohnort näher und Rückfahrt bestehen
-- [ ] 5.8 Monatsabrechnung, Freigabe, Ablehnung und CSV-/PDF-Lohnexport implementieren; Tests für Statusübergänge und Export bestehen
+- [x] 5.8 Monatsabrechnung, Freigabe, Ablehnung und CSV-/PDF-Lohnexport implementieren; Tests für Statusübergänge und Export bestehen
 - [ ] 5.9 Fahrtkostenansicht für Büro und Feldkraft bauen; Widget-Test zeigt Fahrten, Kilometer und Betrag
 - [ ] 5.10 Phase 3 auf Hive deployen und URL melden; Rechnung als PDF und genehmigte Fahrtkostenabrechnung funktionieren
 
