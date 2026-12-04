@@ -305,6 +305,7 @@ BillablePreview billablePreviewFromJson(Json row) => BillablePreview(
 Invoice invoiceFromJson(Json row) => Invoice(
   id: row.text('id'),
   number: row.text('number').isEmpty ? '—' : row.text('number'),
+  clientId: row.text('clientId'),
   clientName: row.text('clientName'),
   payerName: row.text('payerName'),
   periodStart: row.day('periodStart'),

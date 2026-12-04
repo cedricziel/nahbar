@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../api_client.dart';
 import '../app_state.dart';
+import '../budget_overrun.dart';
 import '../filter_bar.dart';
 import '../models.dart';
 import '../theme.dart';
@@ -564,9 +565,10 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                         if (inv.status == 'draft')
                           FilledButton(
                             onPressed: canSave
-                                ? () => runApiAction(
+                                ? () => issueInvoiceConfirmingBudget(
                                     context,
-                                    () => _state.issueInvoice(inv.id),
+                                    _state,
+                                    inv.id,
                                   )
                                 : null,
                             child: const Text('Ausstellen'),
@@ -599,9 +601,10 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                                 state: _state,
                               );
                             } else if (value == 'issue' && canSave) {
-                              runApiAction(
+                              issueInvoiceConfirmingBudget(
                                 context,
-                                () => _state.issueInvoice(inv.id),
+                                _state,
+                                inv.id,
                               );
                             } else if (value == 'cancel' && canSave) {
                               _cancel(inv);
