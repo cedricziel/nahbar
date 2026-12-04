@@ -243,7 +243,7 @@ func TestPublishAndSubstituteIntegration(t *testing.T) {
 				slot = a.(map[string]any)
 			}
 		}
-		if slot == nil || slot["employeeId"] != free[1] || slot["visitId"] != visitID || slot["publishState"] != "changed" {
+		if slot == nil || slot["employeeId"] != free[1] || slot["visitId"] != visitID || slot["publishState"] != "changed" || slot["originalEmployeeId"] != fieldEmp {
 			t.Fatalf("schedule slot after substitution: %v", slot)
 		}
 	})

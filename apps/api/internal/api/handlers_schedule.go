@@ -105,7 +105,8 @@ func (s *Server) schedule(w http.ResponseWriter, r *http.Request) {
 		SELECT a.id::text, a.client_id::text, c.first_name || ' ' || c.last_name,
 		       e.id::text, a.service_type_id::text, s.name, a.weekday,
 		       to_char(a.start_time,'HH24:MI'), to_char(a.end_time,'HH24:MI'), a.notes,
-		       COALESCE(v.id::text,''), CASE WHEN v.id IS NULL THEN '' ELSE `+publishStateSQL+` END
+		       COALESCE(v.id::text,''), CASE WHEN v.id IS NULL THEN '' ELSE `+publishStateSQL+` END,
+		       v.original_employee_id::text
 		FROM assignments a
 		JOIN clients c ON c.id=a.client_id
 		JOIN service_types s ON s.id=a.service_type_id
@@ -122,7 +123,8 @@ func (s *Server) schedule(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var a ScheduleAssignment
 		if err := rows.Scan(&a.ID, &a.ClientID, &a.ClientName, &a.EmployeeID, &a.ServiceTypeID,
-			&a.ServiceName, &a.Weekday, &a.StartTime, &a.EndTime, &a.Notes, &a.VisitID, &a.PublishState); err != nil {
+			&a.ServiceName, &a.Weekday, &a.StartTime, &a.EndTime, &a.Notes, &a.VisitID, &a.PublishState,
+			&a.OriginalEmployeeID); err != nil {
 			fail(w, http.StatusInternalServerError, "could not read schedule")
 			return
 		}

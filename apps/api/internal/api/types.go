@@ -168,8 +168,9 @@ type ScheduleAssignment struct {
 	Notes         string `json:"notes"`
 	// VisitID and PublishState describe the visit this series produces in the
 	// requested week; the employee is the effective one after a substitution.
-	VisitID      string `json:"visitId"`
-	PublishState string `json:"publishState"`
+	VisitID            string  `json:"visitId"`
+	PublishState       string  `json:"publishState"`
+	OriginalEmployeeID *string `json:"originalEmployeeId,omitempty"`
 }
 
 type ScheduleResponse struct {
