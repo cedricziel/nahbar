@@ -1,0 +1,83 @@
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import 'folding.dart';
+
+/// The groups of the palette, in the order they tie-break.
+enum PaletteSection {
+  pages('Seiten'),
+  clients('Kunden'),
+  employees('Mitarbeitende'),
+  invoices('Rechnungen'),
+  visits('Termine');
+
+  const PaletteSection(this.label);
+
+  final String label;
+}
+
+/// One selectable row of the palette.
+class PaletteItem {
+  const PaletteItem({
+    required this.section,
+    required this.title,
+    required this.icon,
+    required this.run,
+    this.detail = '',
+  });
+
+  /// A page of the office navigation: replaces the current page.
+  PaletteItem.page({
+    required String title,
+    required String path,
+    required IconData icon,
+    String detail = '',
+  }) : this(
+         section: PaletteSection.pages,
+         title: title,
+         detail: detail,
+         icon: icon,
+         run: (context) => context.go(path),
+       );
+
+  /// A record: opened on top of the current page so Back returns.
+  PaletteItem.record({
+    required PaletteSection section,
+    required String title,
+    required String path,
+    required IconData icon,
+    String detail = '',
+  }) : this(
+         section: section,
+         title: title,
+         detail: detail,
+         icon: icon,
+         run: (context) => context.push(path),
+       );
+
+  final PaletteSection section;
+  final String title;
+  final String detail;
+  final IconData icon;
+  final void Function(BuildContext context) run;
+}
+
+/// An item with the characters of its title and detail the query matched.
+class PaletteHit {
+  const PaletteHit(
+    this.item, {
+    this.titleSpans = const [],
+    this.detailSpans = const [],
+  });
+
+  final PaletteItem item;
+  final List<Span> titleSpans;
+  final List<Span> detailSpans;
+}
+
+class PaletteGroup {
+  const PaletteGroup(this.section, this.hits);
+
+  final PaletteSection section;
+  final List<PaletteHit> hits;
+}
