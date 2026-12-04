@@ -25,7 +25,17 @@ Das System SHALL je Mitarbeiter aus den vertraglichen Wochenstunden einen Monats
 - **WHEN** ein Mitarbeiter mit 25 Wochenstunden am 15. Februar 2027 eintritt und der Februar 20 Arbeitstage hat, von denen 10 auf den Zeitraum ab Eintritt fallen
 - **THEN** zeigt das System 54,13 Soll-Stunden
 
-Arbeitstage sind Montag bis Freitag ohne gesetzliche Feiertage in Nordrhein-Westfalen. Genehmigte Abwesenheiten mindern das Soll nicht. Tritt ein Mitarbeiter erst nach dem Monat ein, hat er in diesem Monat kein Soll und wird als „ohne Soll" ausgewiesen.
+#### Scenario: Soll-Stunden bei Austritt im Monat
+
+- **WHEN** ein Mitarbeiter mit 25 Wochenstunden mit Ablauf des 12. Februar 2027 ausscheidet und 10 der 20 Februar-Arbeitstage bis einschließlich zum Austrittstag liegen
+- **THEN** zeigt das System 54,13 Soll-Stunden
+
+#### Scenario: Monat nach dem Austritt
+
+- **WHEN** ein Benutzer die Auslastung oder das Dashboard für März 2027 öffnet und ein Mitarbeiter am 12. Februar 2027 ausgeschieden ist
+- **THEN** erscheint der Mitarbeiter nicht in der Auslastungsliste und zählt weder zu den aktiven Mitarbeitern noch zum Soll der durchschnittlichen Auslastung
+
+Arbeitstage sind Montag bis Freitag ohne gesetzliche Feiertage in Nordrhein-Westfalen. Eintritts- und Austrittstag zählen mit. Genehmigte Abwesenheiten mindern das Soll nicht. Tritt ein Mitarbeiter erst nach dem Monat ein, hat er in diesem Monat kein Soll und wird als „ohne Soll" ausgewiesen.
 
 ### Requirement: Plan- und Ist-Stunden
 
