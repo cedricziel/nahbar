@@ -6,6 +6,7 @@ import '../models.dart';
 import '../sign_out.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'password.dart';
 
 class AdminShell extends StatelessWidget {
   const AdminShell({super.key, required this.location, required this.child});
@@ -286,6 +287,16 @@ class _Sidebar extends StatelessWidget {
                   onTap: onField,
                 ),
                 const SizedBox(height: 6),
+                if (compact && appState.connected)
+                  IconButton(
+                    onPressed: () => showChangePassword(context),
+                    tooltip: 'Passwort ändern',
+                    icon: const Icon(
+                      Icons.key_outlined,
+                      color: Colors.white54,
+                      size: 20,
+                    ),
+                  ),
                 if (compact)
                   IconButton(
                     onPressed: onLogout,
@@ -530,6 +541,17 @@ class _UserCard extends StatelessWidget {
               ],
             ),
           ),
+          if (appState.connected)
+            IconButton(
+              onPressed: () => showChangePassword(context),
+              tooltip: 'Passwort ändern',
+              icon: const Icon(
+                Icons.key_outlined,
+                size: 16,
+                color: Colors.white38,
+              ),
+              visualDensity: VisualDensity.compact,
+            ),
           IconButton(
             onPressed: onLogout,
             tooltip: 'Abmelden',

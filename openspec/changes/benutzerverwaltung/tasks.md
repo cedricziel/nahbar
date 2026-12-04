@@ -2,7 +2,7 @@
 
 ## 1. Backend
 
-- [x] 1.1 Migration `014_user_management.sql` mit RLS für `users`, Sitzungsversion und Link-Tabelle; `go run ./cmd/migrate` besteht
+- [x] 1.1 Migrationen `014_user_management.sql` (RLS für `users`, Sitzungsversion) und `015_password_links.sql` (Link-Tabelle); `go run ./cmd/migrate` besteht
 - [x] 1.2 Gesperrte und ausgetretene Benutzer abweisen, Tokens per Sitzungsversion widerrufen; Integrationstests bestehen
 - [x] 1.3 Zugänge anlegen, auflisten, sperren, entsperren und Rolle ändern mit Rollengrenzen für `pdl`; Integrationstests bestehen
 - [x] 1.4 Einladungs- und Reset-Links, öffentliches Festlegen des Passworts mit Ratenbegrenzung; Integrationstests bestehen
@@ -11,10 +11,10 @@
 
 ## 2. App
 
-- [ ] 2.1 Seite „Benutzer & Zugänge“ für `office` und `pdl`; Widget-Test besteht, auch bei 320 px
-- [ ] 2.2 Dialog mit einmaligem Link und Kopieren-Schaltfläche; Widget-Test besteht
-- [ ] 2.3 Seite „Passwort festlegen“ für den Link; Widget-Test besteht
-- [ ] 2.4 „Passwort ändern“ im Benutzermenü; Widget-Test besteht
+- [x] 2.1 Seite „Benutzer & Zugänge“ für `office` und `pdl`; Widget-Test besteht, auch bei 320 px
+- [x] 2.2 Dialog mit einmaligem Link und Kopieren-Schaltfläche; Widget-Test besteht
+- [x] 2.3 Seite „Passwort festlegen“ für den Link; Widget-Test besteht
+- [x] 2.4 „Passwort ändern“ im Benutzermenü; Widget-Test besteht
 
 ## 3. Auslieferung
 

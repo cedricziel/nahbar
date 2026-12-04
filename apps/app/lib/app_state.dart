@@ -285,6 +285,11 @@ class AppState extends ChangeNotifier {
   }) => _api.createApiKey(name, allowedCidrs: allowedCidrs);
   Future<void> deleteApiKey(String id) => _api.deleteApiKey(id);
 
+  Future<void> setPasswordWithLink(String token, String password) =>
+      _api.setPasswordWithLink(token, password);
+  Future<void> changePassword(String current, String next) =>
+      _api.changePassword(current, next);
+
   Future<List<UserAccount>> getUsers() => _api.users();
   Future<({UserAccount user, PasswordLink link})> createUser({
     required String email,
