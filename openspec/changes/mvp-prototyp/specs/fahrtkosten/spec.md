@@ -226,6 +226,12 @@ Das System SHALL Standortdaten zweckgebunden speichern, nur autorisierten Rollen
 - **WHEN** eine Fahrtkostenabrechnung freigegeben und die 90-Tage-Frist überschritten ist
 - **THEN** löscht das System die Rohkoordinaten und behält nur Distanz und Betrag
 
+#### Scenario: Täglicher Löschjob
+
+- **WHEN** der Löschjob läuft (täglich in der API, einmalig über `cmd/retention`) und Einsätze oder Fahrten älter als `RETENTION_LOCATION_DAYS` (Standard 90, `0` deaktiviert) sind
+- **THEN** setzt er Check-in-/Check-out-Position samt Genauigkeit der Einsätze und Koordinaten der Fahrten auf leer, während Zeiten, Status, Preise, Distanz, Betrag, Abrechnungen und Rechnungen unverändert bleiben
+- **AND** ein zweiter Lauf ändert keine Zeilen mehr
+
 #### Scenario: Unbefugter Zugriff
 
 - **WHEN** eine Feldkraft die Fahrtkosten einer Kollegin aufruft

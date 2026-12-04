@@ -73,7 +73,7 @@
 ## 7. Härtung und Abnahme
 
 - [ ] 7.1 Mandantentrennung, Rollen und Objektzugriffe in einem Security-Test gegen die laufende API prüfen; kein Test ermöglicht Fremdzugriff
-- [ ] 7.2 Löschjob für Rohstandortdaten und Aufbewahrungsfristen implementieren; Test bestätigt Löschung nach 90 Tagen und Erhalt der Abrechnung
+- [x] 7.2 Löschjob für Rohstandortdaten und Aufbewahrungsfristen implementieren; Test bestätigt Löschung nach 90 Tagen und Erhalt der Abrechnung (`internal/retention`, `cmd/retention`)
 - [ ] 7.3 Indizes und langsame Abfragen für Listen, Auslastung und Dashboard prüfen; `EXPLAIN ANALYZE` bleibt unter 100 ms bei Seed-Daten
 - [ ] 7.4 Datenschutz- und Betriebsdokumentation ergänzen: AVV, Verarbeitungsverzeichnis, Backup, Rollback, Notfallkontakte; Dokumente liegen unter `docs/`
 - [ ] 7.5 End-to-End-Smoke-Test auf Hive: Login, Kunde, Dienstplan, Urlaub, Rechnung, Fahrtkosten, Feld-Sync; alle Schritte bestehen

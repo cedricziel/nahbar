@@ -1,4 +1,4 @@
-.PHONY: help dev api web test lint build deploy seed db
+.PHONY: help dev api web test lint build deploy seed db retention
 
 help:
 	@echo "make api     – Go-API lokal starten (Port 8080)"
@@ -8,6 +8,7 @@ help:
 	@echo "make build   – API und Flutter-Web bauen"
 	@echo "make deploy  – aktuellen Stand auf Hive deployen"
 	@echo "make seed    – Demo-Daten in die lokale DB schreiben"
+	@echo "make retention – Standortdaten-Löschjob einmalig ausführen"
 
 api:
 	cd apps/api && go run ./cmd/server
@@ -29,6 +30,9 @@ build:
 
 seed:
 	cd apps/api && go run ./cmd/seed
+
+retention:
+	cd apps/api && go run ./cmd/retention
 
 deploy:
 	bash deploy/hive/deploy.sh
