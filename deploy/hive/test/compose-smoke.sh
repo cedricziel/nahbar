@@ -7,7 +7,8 @@
 #   IMAGE_TAG=new PREVIOUS_TAG=old deploy/hive/test/compose-smoke.sh
 #
 # Both ghcr.io/cedricziel/matthias-api:$IMAGE_TAG and ...matthias-web:$IMAGE_TAG
-# must exist locally; nothing is pulled and no registry is contacted.
+# must exist locally and are never pulled; only the postgres image is fetched
+# (if it is missing), because --pull never would otherwise skip it too.
 set -euo pipefail
 
 IMAGE_TAG="${IMAGE_TAG:?set IMAGE_TAG to the local image tag}"
@@ -45,6 +46,7 @@ wait_healthy() {
 }
 running_image() { docker inspect -f '{{.Config.Image}}' "$(compose ps -q "$1")"; }
 
+compose pull --policy missing postgres
 IMAGE_TAG="$IMAGE_TAG" compose up -d --pull never
 wait_healthy
 
