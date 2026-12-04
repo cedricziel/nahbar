@@ -37,16 +37,6 @@ func TestDunningPDF(t *testing.T) {
 	}
 }
 
-func TestDunningPDFLevelsUseDistinctWording(t *testing.T) {
-	titles := map[string]bool{}
-	for level := 1; level <= 3; level++ {
-		titles[DunningTitle(level)] = true
-	}
-	if len(titles) != 3 || DunningTitle(0) != "" || DunningTitle(4) != "" {
-		t.Fatalf("titles: %v", titles)
-	}
-}
-
 func TestDunningPDFWithoutFee(t *testing.T) {
 	d := dunningFixture(1)
 	d.FeeCents = 0

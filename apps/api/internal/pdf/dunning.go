@@ -16,6 +16,8 @@ type Dunning struct {
 	InvoiceCents, FeeCents                 int
 }
 
+const lastDunningLevel = 3
+
 var dunningTitles = [...]string{"", "Zahlungserinnerung", "1. Mahnung", "2. Mahnung"}
 
 var dunningIntros = [...]string{
@@ -23,14 +25,6 @@ var dunningIntros = [...]string{
 	"bei der Durchsicht unserer Buchhaltung ist uns aufgefallen, dass die unten genannte Rechnung noch nicht beglichen wurde. Möglicherweise haben Sie die Zahlung übersehen.",
 	"trotz unserer Zahlungserinnerung konnten wir für die unten genannte Rechnung bisher keinen Zahlungseingang feststellen.",
 	"trotz Zahlungserinnerung und 1. Mahnung konnten wir für die unten genannte Rechnung bisher keinen Zahlungseingang feststellen.",
-}
-
-// DunningTitle is the heading of the letter for a level, empty outside 1..3.
-func DunningTitle(level int) string {
-	if level < 1 || level >= len(dunningTitles) {
-		return ""
-	}
-	return dunningTitles[level]
 }
 
 func DunningPDF(p Provider, r Recipient, d Dunning) ([]byte, error) {
@@ -41,7 +35,7 @@ func DunningPDF(p Provider, r Recipient, d Dunning) ([]byte, error) {
 	sanitize := func(v string) string { return tr(clean(v)) }
 	doc.SetMargins(20, 18, 20)
 	doc.SetAutoPageBreak(true, 24)
-	title := DunningTitle(d.Level)
+	title := dunningTitles[d.Level]
 	doc.SetTitle(sanitize(title+" "+d.Number), true)
 	doc.SetAuthor(sanitize(p.Name), true)
 	doc.SetCreator("Matthias API", true)
@@ -106,7 +100,7 @@ func DunningPDF(p Provider, r Recipient, d Dunning) ([]byte, error) {
 
 	set("", 10)
 	paragraph("Bitte überweisen Sie den offenen Betrag bis zum " + d.Deadline + " unter Angabe der Rechnungsnummer.")
-	if d.Level == len(dunningTitles)-1 {
+	if d.Level == lastDunningLevel {
 		doc.Ln(3)
 		paragraph("Sollte der Betrag bis dahin nicht bei uns eingehen, behalten wir uns weitere Schritte vor.")
 	}

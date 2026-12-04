@@ -2,13 +2,21 @@ package api
 
 import (
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
+
+	"matthias/api/internal/pdf"
 )
 
-const maxDunningLevel = 3
+const (
+	maxDunningLevel = 3
+	// dunningGraceDays is the payment term printed on a dunning letter.
+	dunningGraceDays   = 7
+	maxDunningFeeCents = 100000
+)
 
 type DunningItem struct {
 	InvoiceID    string     `json:"invoiceId"`
@@ -50,8 +58,6 @@ func (s *Server) dunningFees(r *http.Request, tenantID string) ([maxDunningLevel
 		Scan(&fees[0], &fees[1], &fees[2])
 	return fees, err
 }
-
-const maxDunningFeeCents = 100000
 
 type dunningFeesRequest struct {
 	FeeCents []int `json:"feeCents"`
@@ -244,4 +250,62 @@ func (s *Server) escalateDunning(w http.ResponseWriter, r *http.Request) {
 	s.audit(r, "dunning", "invoice", id, map[string]any{"level": level},
 		map[string]any{"level": next, "feeCents": entry.FeeCents})
 	writeJSON(w, http.StatusCreated, entry)
+}
+
+// dunningLetterPDF renders the letter for a level that was already recorded.
+// Fee and date come from the history, so a later fee change never alters a
+// letter that was sent.
+func (s *Server) dunningLetterPDF(w http.ResponseWriter, r *http.Request) {
+	c := claimsFrom(r.Context())
+	id := chi.URLParam(r, "id")
+	level, levelErr := strconv.Atoi(chi.URLParam(r, "level"))
+	if !mustUUID(id) || levelErr != nil || level < 1 || level > maxDunningLevel {
+		fail(w, http.StatusBadRequest, "invalid invoice id or dunning level")
+		return
+	}
+	inv, err := scanInvoice(s.q(r).QueryRow(r.Context(), invoiceSelect+" WHERE i.tenant_id=$1 AND i.id=$2", c.TenantID, id))
+	if err != nil {
+		fail(w, http.StatusNotFound, "invoice not found")
+		return
+	}
+	var (
+		feeCents int
+		sentAt   *time.Time
+	)
+	if err := s.q(r).QueryRow(r.Context(), `
+		SELECT COALESCE(SUM(fee_cents) FILTER (WHERE level <= $3),0)::int, MAX(sent_at) FILTER (WHERE level = $3)
+		FROM dunning_entries WHERE tenant_id=$1 AND invoice_id=$2`, c.TenantID, id, level).
+		Scan(&feeCents, &sentAt); err != nil {
+		fail(w, http.StatusInternalServerError, "could not load dunning history")
+		return
+	}
+	if sentAt == nil {
+		fail(w, http.StatusNotFound, "dunning level not recorded")
+		return
+	}
+	provider, rec, err := s.letterParties(r, c.TenantID, inv)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not load invoice parties")
+		return
+	}
+	letter := pdf.Dunning{
+		Level: level, Number: inv.Number, SentAt: deDay(*sentAt),
+		Deadline:     deDay(sentAt.AddDate(0, 0, dunningGraceDays)),
+		InvoiceCents: inv.TotalCents, FeeCents: feeCents,
+	}
+	if inv.IssuedAt != nil {
+		letter.InvoiceDate = deDay(*inv.IssuedAt)
+	}
+	if inv.DueDate != nil {
+		letter.DueDate = deDate(*inv.DueDate)
+	}
+	body, err := pdf.DunningPDF(provider, rec, letter)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not render pdf")
+		return
+	}
+	w.Header().Set("Content-Type", "application/pdf")
+	w.Header().Set("Content-Disposition", `attachment; filename="Mahnung_`+inv.Number+`_Stufe`+strconv.Itoa(level)+`.pdf"`)
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(body)
 }

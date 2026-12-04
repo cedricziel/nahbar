@@ -151,6 +151,7 @@ func (s *Server) Handler() http.Handler {
 			r.With(s.requireRoles("office")).Put("/dunning/fees", s.updateDunningFees)
 			r.With(s.requireRoles("office", "pdl")).Get("/invoices/{id}/dunning", s.listInvoiceDunning)
 			r.With(s.requireRoles("office", "pdl")).Post("/invoices/{id}/dunning", s.escalateDunning)
+			r.With(s.requireRoles("office", "pdl")).Get("/invoices/{id}/dunning/{level}/pdf", s.dunningLetterPDF)
 
 			r.Get("/visits", s.listVisits)
 			r.Get("/visits/{id}", s.getVisit)
