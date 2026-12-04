@@ -291,6 +291,10 @@ func TestToolsEnforceTeamScopeForTeamLeads(t *testing.T) {
 		if assignments(fx.EmployeeID) != "1" || assignments(fx.teamBEmployee) != "1" {
 			t.Fatal("permitted plans did not run")
 		}
+		e.exec(t, `UPDATE employees SET exit_date=CURRENT_DATE + 30 WHERE id=$1`, fx.EmployeeID)
+		if text, isErr := plan(fx.Tokens["office"], teamAName); !isErr || !strings.Contains(text, "scheidet am") {
+			t.Fatalf("open-ended series planned for a leaving employee: %s", text)
+		}
 	})
 
 	t.Run("field and client keep their tools", func(t *testing.T) {

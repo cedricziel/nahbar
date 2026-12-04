@@ -73,8 +73,8 @@ func (s *Server) schedule(w http.ResponseWriter, r *http.Request) {
 	weekStart := parseWeekStart(r.URL.Query().Get("weekStart"))
 	weekEnd := weekStart.AddDate(0, 0, 6)
 
-	empWhere := []string{"tenant_id=$1", "active=true"}
-	empArgs := []any{c.TenantID}
+	empWhere := []string{"tenant_id=$1", "active=true", "(exit_date IS NULL OR exit_date >= $2)"}
+	empArgs := []any{c.TenantID, weekStart}
 	if c.Role == "teamlead" {
 		empArgs = append(empArgs, c.Team)
 		empWhere = append(empWhere, "team=$"+itoa(len(empArgs)))
@@ -345,6 +345,13 @@ func (s *Server) validateAssignment(r *http.Request, req assignmentRequest, excl
 		return nil, nil, err
 	}
 	conflicts = append(conflicts, clientConflicts...)
+	exit, err := s.employeeExit(r, req.EmployeeID)
+	if err != nil {
+		return nil, nil, err
+	}
+	if conflict := seriesExitConflict(exit, validFrom, validTo); conflict != "" {
+		conflicts = append(conflicts, conflict)
+	}
 
 	// The series is judged in the first week it runs: today or later.
 	week := truncateDay(time.Now())
