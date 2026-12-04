@@ -83,5 +83,5 @@
 - [x] 7.2 Löschjob für Rohstandortdaten und Aufbewahrungsfristen implementieren; Test bestätigt Löschung nach 90 Tagen und Erhalt der Abrechnung (`internal/retention`, `cmd/retention`)
 - [x] 7.3 Indizes und langsame Abfragen für Listen, Auslastung und Dashboard prüfen; `EXPLAIN ANALYZE` bleibt unter 100 ms bei Seed-Daten (Migration `008_query_indexes.sql`, `make perf`)
 - [x] 7.4 Datenschutz- und Betriebsdokumentation ergänzen: AVV, Verarbeitungsverzeichnis, Backup, Rollback, Notfallkontakte; Dokumente liegen unter `docs/` (`docs/datenschutz/`, `docs/betrieb/`; Notfallkontakte und AVV-Angaben bleiben Platzhalter für den Betreiber)
-- [ ] 7.5 End-to-End-Smoke-Test auf Hive: Login, Kunde, Dienstplan, Urlaub, Rechnung, Fahrtkosten, Feld-Sync; alle Schritte bestehen
+- [x] 7.5 End-to-End-Smoke-Test auf Hive: Login, Kunde, Dienstplan, Urlaub, Rechnung, Fahrtkosten, Feld-Sync; alle Schritte bestehen
 - [x] 7.6 Abschlussdeploy auf Hive und URL melden; `curl -f https://<domain>/healthz` und `/readyz` liefern 200
