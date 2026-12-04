@@ -327,7 +327,7 @@ func (s *Server) vacationBalance(r *http.Request, tenantID, employeeID string, y
 		       COALESCE(SUM(a.days) FILTER (WHERE a.status='requested'),0)
 		FROM employees e
 		LEFT JOIN absences a ON a.tenant_id=e.tenant_id AND a.employee_id=e.id AND a.type='vacation'
-		     AND EXTRACT(YEAR FROM a.start_date)=$3
+		     AND a.start_date >= make_date($3::int,1,1) AND a.start_date < make_date($3::int+1,1,1)
 		WHERE e.tenant_id=$1 AND e.id=$2
 		GROUP BY e.id`, tenantID, employeeID, year).Scan(&b.Entitlement, &b.Carryover, &b.Approved, &b.Pending)
 	return b, err
@@ -371,12 +371,13 @@ func (s *Server) absenceBalance(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not load vacation balance")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{
-		"employeeId": employeeID, "year": year,
-		"entitlement": b.Entitlement, "carryover": b.Carryover,
-		"approved": b.Approved, "pending": b.Pending,
-		"remaining": b.Remaining(), "available": b.Available(),
-	})
+	writeJSON(w, http.StatusOK, struct {
+		EmployeeID string `json:"employeeId"`
+		Year       int    `json:"year"`
+		vacationBalance
+		Remaining float64 `json:"remaining"`
+		Available float64 `json:"available"`
+	}{employeeID, year, b, b.Remaining(), b.Available()})
 }
 
 // cancelAbsence withdraws a request or cancels (Storno) an approved absence

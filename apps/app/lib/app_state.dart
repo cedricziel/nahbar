@@ -250,13 +250,11 @@ class AppState extends ChangeNotifier {
 
   Future<void> _decideAbsence(String id, bool approve) async {
     if (connected) {
-      final session = currentUser;
-      await _save(
+      return _saveAbsence(
         id,
         () => _api.decideAbsence(id, approve: approve),
         (updated) => _replace(absences, (a) => a.id == id, updated),
       );
-      return _refreshEmployees(session);
     }
     updateDemoAbsence(id, approve);
   }
@@ -271,8 +269,7 @@ class AppState extends ChangeNotifier {
     String note = '',
   }) async {
     if (connected) {
-      final session = currentUser;
-      await _save(
+      return _saveAbsence(
         'new-absence',
         () => _api.createAbsence(
           employeeId: employeeId,
@@ -283,7 +280,6 @@ class AppState extends ChangeNotifier {
         ),
         (created) => absences.insert(0, created),
       );
-      return _refreshEmployees(session);
     }
     final employee = employees.firstWhere(
       (e) => e.id == employeeId,
@@ -309,13 +305,11 @@ class AppState extends ChangeNotifier {
 
   Future<void> cancelAbsence(String id) async {
     if (connected) {
-      final session = currentUser;
-      await _save(
+      return _saveAbsence(
         id,
         () => _api.cancelAbsence(id),
         (updated) => _replace(absences, (a) => a.id == id, updated),
       );
-      return _refreshEmployees(session);
     }
     absences.firstWhere((a) => a.id == id).status = 'cancelled';
     notifyListeners();
@@ -327,6 +321,16 @@ class AppState extends ChangeNotifier {
       if (d.weekday <= DateTime.friday) days++;
     }
     return days.toDouble();
+  }
+
+  Future<void> _saveAbsence(
+    String id,
+    Future<Absence> Function() request,
+    void Function(Absence) apply,
+  ) async {
+    final session = currentUser;
+    await _save(id, request, apply);
+    await _refreshEmployees(session);
   }
 
   /// Vacation balances live on the employee record; reload them after an
