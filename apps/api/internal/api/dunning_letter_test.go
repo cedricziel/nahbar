@@ -7,12 +7,14 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"matthias/api/internal/pdf/pdftest"
 )
 
 // letter fetches a dunning letter and returns the response with its body text.
 func (e *itEnv) letter(token, invoiceID string, level any) (*httptest.ResponseRecorder, string) {
 	rec := e.raw(http.MethodGet, fmt.Sprintf("/api/v1/invoices/%s/dunning/%v/pdf", invoiceID, level), token)
-	return rec, rec.Body.String()
+	return rec, pdftest.Text(rec.Body.Bytes())
 }
 
 func TestDunningLetterPerLevel(t *testing.T) {

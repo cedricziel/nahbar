@@ -2,6 +2,7 @@ package pdf
 
 import (
 	"bytes"
+	"matthias/api/internal/pdf/pdftest"
 	"strings"
 	"testing"
 )
@@ -28,7 +29,7 @@ func TestDunningPDF(t *testing.T) {
 		if !bytes.HasPrefix(out, []byte("%PDF")) {
 			t.Fatalf("level %d: not a PDF: %q", tc.level, out[:8])
 		}
-		text := pdfText(t, out)
+		text := pdftest.Text(out)
 		for _, want := range []string{tc.title, "Lebensnah Betreuung", "Hauptstr. 1", "Karl Kunde", "Lindenweg 3",
 			"R-2030-0042", "01.05.2030", "15.05.2030", "27.05.2030", "1.280,00", "15,00", "1.295,00",
 			"Düsseldorf", "Mahngebühren", "Ursprünglich fällig am", "Mit freundlichen Grüßen"} {
@@ -46,7 +47,7 @@ func TestDunningPDFWithoutFee(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	text := pdfText(t, out)
+	text := pdftest.Text(out)
 	if strings.Contains(text, "Mahngebühren") {
 		t.Error("a letter without fees must not list a fee line")
 	}

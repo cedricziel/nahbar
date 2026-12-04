@@ -2,6 +2,7 @@ package pdf
 
 import (
 	"bytes"
+	"matthias/api/internal/pdf/pdftest"
 	"strings"
 	"testing"
 )
@@ -31,7 +32,7 @@ func TestInvoicePDFRendersMandatoryFieldsWithUmlauts(t *testing.T) {
 	if !bytes.HasPrefix(out, []byte("%PDF")) {
 		t.Fatalf("not a PDF: %q", out[:8])
 	}
-	text := pdfText(t, out)
+	text := pdftest.Text(out)
 	for _, want := range []string{
 		"Lebensnah Betreuung GmbH", "Königsallee 1", "40212 Düsseldorf", // Leistungserbringer
 		"Rechnungsempfänger", "AOK Rheinland/Hamburg", "Kasernenstraße 61", // Empfänger
@@ -62,7 +63,7 @@ func TestInvoicePDFDraftKeepsTitleAndLongDescriptionsIntact(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	text := pdfText(t, out)
+	text := pdftest.Text(out)
 	if !strings.Contains(text, "Rechnungsentwurf") {
 		t.Error("draft title is missing")
 	}
