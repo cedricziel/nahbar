@@ -2,8 +2,10 @@ package api
 
 import (
 	"math"
-	"matthias/api/internal/config"
+	"slices"
 	"testing"
+
+	"matthias/api/internal/config"
 )
 
 // addCompletedVisit inserts a completed visit of the given duration for employee.
@@ -101,4 +103,103 @@ func TestTotalTargetKeepsTwoDecimals(t *testing.T) {
 	out := e.expect(t, 200, "GET", "/api/v1/utilization?month=2027-02", fx.Tokens["pdl"], nil)
 	assertNumber(t, "item target", out["items"].([]any)[0].(map[string]any)["targetHours"], 108.25)
 	assertNumber(t, "total target", out["totalTarget"], 108.25)
+}
+
+func TestUtilizationFilters(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newUtilizationTenant(t)
+	e.exec(t, `UPDATE employees SET location='Neuss' WHERE id=$1`, fx.EmployeeID)
+	e.exec(t, `UPDATE employees SET location='Düsseldorf', employment_type='minijob' WHERE id=$1`, fx.teamBEmployee)
+	names := func(token, query string) []string {
+		out := e.expect(t, 200, "GET", "/api/v1/utilization?month=2027-02"+query, token, nil)
+		var got []string
+		for _, raw := range out["items"].([]any) {
+			got = append(got, raw.(map[string]any)["name"].(string))
+		}
+		return got
+	}
+	for _, tc := range []struct {
+		name, token, query string
+		want               []string
+	}{
+		{"no filter", "pdl", "", []string{"Erika Muster", "Bernd Teamb"}},
+		{"team", "pdl", "&team=Team+B", []string{"Bernd Teamb"}},
+		{"employment type", "pdl", "&employmentType=part_time", []string{"Erika Muster"}},
+		{"location", "pdl", "&location=D%C3%BCsseldorf", []string{"Bernd Teamb"}},
+		{"filters combine", "pdl", "&team=Team+B&employmentType=part_time", nil},
+		{"team lead sees the own team", "teamlead", "", []string{"Erika Muster"}},
+		{"team lead cannot widen the scope", "teamlead", "&team=Team+B", nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := names(fx.Tokens[tc.token], tc.query)
+			if !slices.Equal(got, tc.want) {
+				t.Fatalf("got %v, want %v", got, tc.want)
+			}
+		})
+	}
+
+	t.Run("filter options ignore the active filter", func(t *testing.T) {
+		out := e.expect(t, 200, "GET", "/api/v1/utilization?month=2027-02&team=Team+B", fx.Tokens["pdl"], nil)
+		teams := out["teams"].([]any)
+		if len(teams) != 2 || teams[0] != "Team A" || teams[1] != "Team B" {
+			t.Errorf("teams = %v, want Team A and Team B", teams)
+		}
+		lead := e.expect(t, 200, "GET", "/api/v1/utilization?month=2027-02", fx.Tokens["teamlead"], nil)
+		if teams := lead["teams"].([]any); len(teams) != 1 || teams[0] != "Team A" {
+			t.Errorf("team lead teams = %v, want only Team A", teams)
+		}
+	})
+
+	t.Run("invalid employment type", func(t *testing.T) {
+		e.expect(t, 400, "GET", "/api/v1/utilization?employmentType=bogus", fx.Tokens["pdl"], nil)
+	})
+}
+
+func TestUtilizationDrilldown(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newUtilizationTenant(t)
+	e.exec(t, `INSERT INTO absences (tenant_id, employee_id, type, start_date, end_date, days, status) VALUES
+		($1,$2,'vacation','2027-01-28','2027-02-02',2,'approved'),
+		($1,$2,'sick','2027-02-10','2027-02-11',2,'requested'),
+		($1,$2,'vacation','2027-02-15','2027-02-15',1,'rejected'),
+		($1,$2,'vacation','2027-03-01','2027-03-02',2,'approved')`, fx.ID, fx.EmployeeID)
+	// A visit on the last day of the month and one on the first of the next month.
+	e.addCompletedVisit(t, fx.tenantFx, fx.EmployeeID, "2027-02-28 10:00+01", 60)
+	e.addCompletedVisit(t, fx.tenantFx, fx.EmployeeID, "2027-03-01 10:00+01", 60)
+
+	out := e.expect(t, 200, "GET", "/api/v1/utilization/"+fx.EmployeeID+"?month=2027-02", fx.Tokens["pdl"], nil)
+	if out["name"] != "Erika Muster" {
+		t.Errorf("name = %v", out["name"])
+	}
+	visits := out["visits"].([]any)
+	if len(visits) != 2 {
+		t.Fatalf("got %d visits, want the two of February: %v", len(visits), visits)
+	}
+	first := visits[0].(map[string]any)
+	if first["clientName"] != "Karl Kunde" || first["serviceName"] != "Einzelbetreuung" {
+		t.Errorf("visit labels: %v", first)
+	}
+	assertNumber(t, "first visit actual hours", first["actualHours"], 52)
+	absences := out["absences"].([]any)
+	if len(absences) != 2 {
+		t.Fatalf("got %d absences, want the approved one overlapping the month start and the request: %v", len(absences), absences)
+	}
+
+	t.Run("team lead scope", func(t *testing.T) {
+		e.expect(t, 200, "GET", "/api/v1/utilization/"+fx.EmployeeID+"?month=2027-02", fx.Tokens["teamlead"], nil)
+		e.expect(t, 404, "GET", "/api/v1/utilization/"+fx.teamBEmployee+"?month=2027-02", fx.Tokens["teamlead"], nil)
+		e.expect(t, 200, "GET", "/api/v1/utilization/"+fx.teamBEmployee+"?month=2027-02", fx.Tokens["office"], nil)
+	})
+	t.Run("roles", func(t *testing.T) {
+		for _, role := range []string{"field", "client"} {
+			e.expect(t, 403, "GET", "/api/v1/utilization/"+fx.EmployeeID, fx.Tokens[role], nil)
+		}
+	})
+	t.Run("other tenant", func(t *testing.T) {
+		other := e.newTenant(t)
+		e.expect(t, 404, "GET", "/api/v1/utilization/"+fx.EmployeeID+"?month=2027-02", other.Tokens["pdl"], nil)
+	})
+	t.Run("invalid id", func(t *testing.T) {
+		e.expect(t, 400, "GET", "/api/v1/utilization/nope", fx.Tokens["pdl"], nil)
+	})
 }

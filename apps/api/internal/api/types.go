@@ -189,6 +189,7 @@ type UtilizationItem struct {
 	EmployeeID     string  `json:"employeeId"`
 	Name           string  `json:"name"`
 	Team           string  `json:"team"`
+	Location       string  `json:"location"`
 	EmploymentType string  `json:"employmentType"`
 	TargetHours    float64 `json:"targetHours"`
 	PlannedHours   float64 `json:"plannedHours"`
@@ -206,6 +207,31 @@ type UtilizationResponse struct {
 	TotalPlanned float64           `json:"totalPlanned"`
 	TotalActual  float64           `json:"totalActual"`
 	Average      float64           `json:"average"`
+	// Teams and Locations are the filter options available to the caller.
+	Teams        []string  `json:"teams"`
+	Locations    []string  `json:"locations"`
+	CalculatedAt time.Time `json:"calculatedAt"`
+}
+
+// UtilizationVisit is one visit behind an employee's monthly numbers.
+type UtilizationVisit struct {
+	ID           string    `json:"id"`
+	ClientName   string    `json:"clientName"`
+	ServiceName  string    `json:"serviceName"`
+	PlannedStart time.Time `json:"plannedStart"`
+	PlannedEnd   time.Time `json:"plannedEnd"`
+	Status       string    `json:"status"`
+	PlannedHours float64   `json:"plannedHours"`
+	ActualHours  float64   `json:"actualHours"`
+}
+
+// UtilizationDetail is the drilldown of one employee: visits and absences of the month.
+type UtilizationDetail struct {
+	EmployeeID string             `json:"employeeId"`
+	Name       string             `json:"name"`
+	Month      string             `json:"month"`
+	Visits     []UtilizationVisit `json:"visits"`
+	Absences   []Absence          `json:"absences"`
 }
 
 type Absence struct {
