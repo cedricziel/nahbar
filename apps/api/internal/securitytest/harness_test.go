@@ -222,6 +222,7 @@ var listsByKind = map[string]string{
 	"trip":            "/api/v1/trips",
 	"travelStatement": "/api/v1/travel-statements",
 	"apiKey":          "/api/v1/api-keys",
+	"user":            "/api/v1/users",
 }
 
 func loadTenant(t *testing.T, base string, emails map[string]string) *tenantFx {

@@ -47,6 +47,8 @@ func foreignBody(r route, b *tenantFx) any {
 		body := pick("name", "type", "ikNumber", "email", "phone", "street", "zip", "city", "active")
 		body["name"] = "Overwritten"
 		return body
+	case "PUT /api/v1/users/{id}/role":
+		return map[string]any{"role": obj["role"]}
 	case "PUT /api/v1/assignments/{id}":
 		body := pick("clientId", "employeeId", "serviceTypeId", "weekday", "startTime", "endTime", "validFrom", "active", "notes")
 		body["notes"] = "overwritten by another tenant"
@@ -218,6 +220,12 @@ func TestWritesCannotReferenceOtherTenantsObjects(t *testing.T) {
 		}},
 		{"invoice preview naming B's payer", "GET", "/api/v1/invoices/billable?clientId=" + ownClient +
 			"&periodStart=2020-01-01&periodEnd=2020-01-31&payerId=" + b.first(t, "payer"), nil},
+		{"login for B's employee", "POST", "/api/v1/users", map[string]any{
+			"email": "security-probe@example.invalid", "role": "field", "employeeId": b.first(t, "employee"),
+		}},
+		{"login for B's client", "POST", "/api/v1/users", map[string]any{
+			"email": "security-probe@example.invalid", "role": "client", "clientId": b.first(t, "client"),
+		}},
 		{"visit handed to B's employee", "POST", "/api/v1/visits/" + a.first(t, "visit") + "/substitute", map[string]any{
 			"employeeId": b.first(t, "employee"),
 		}},

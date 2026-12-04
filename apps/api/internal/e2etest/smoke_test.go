@@ -10,6 +10,7 @@
 // read, with two additive exceptions: the field user gets one E2E visit (and
 // the trips derived from it) on a past day without demo visits, and that
 // visit's week is published only when nothing else in it is unpublished.
+// The E2E employee gets a login, which is blocked again at the end.
 package e2etest
 
 import (
@@ -111,6 +112,7 @@ func TestSmokeWalk(t *testing.T) {
 		{"vacation request and approval", vacation},
 		{"invoice", invoice},
 		{"travel statement", travelStatement},
+		{"employee login", employeeLogin},
 		{"dunning list", func(t *testing.T, w *world) {
 			w.office.must(t, http.StatusOK, "GET", "/api/v1/dunning", nil).items(t)
 		}},
@@ -386,4 +388,31 @@ func travelStatement(t *testing.T, w *world) {
 	w.office.mustDocument(t, path+"/export.csv", "text/csv", "")
 	w.office.mustDocument(t, path+"/export.pdf", "application/pdf", "%PDF")
 	w.office.mustDocument(t, "/api/v1/travel-statements/export.csv?month="+month, "text/csv", "")
+}
+
+// employeeLogin invites the E2E employee, redeems the link, signs in and
+// blocks the login again, which must end the session.
+func employeeLogin(t *testing.T, w *world) {
+	email := "e2e-login-" + strings.ToLower(w.run) + "@example.invalid"
+	created := w.office.must(t, http.StatusCreated, "POST", "/api/v1/users", map[string]any{
+		"email": email, "role": "field", "employeeId": w.employeeID,
+	}).object(t)
+	userID := created["user"].(map[string]any)["id"].(string)
+	w.cleanup(func(t *testing.T) {
+		if res := w.office.send(t, "POST", "/api/v1/users/"+userID+"/block", nil, nil); res.status != http.StatusOK {
+			t.Errorf("block E2E login: status %d: %s", res.status, res.body)
+		}
+	})
+	link := created["link"].(map[string]any)["token"].(string)
+	password := "E2E-" + rand.Text()
+	anon := &session{base: w.office.base}
+	anon.must(t, http.StatusNoContent, "POST", "/api/v1/auth/set-password", map[string]string{"token": link, "password": password})
+
+	employee := &session{base: w.office.base, email: email}
+	res := employee.must(t, http.StatusOK, "POST", "/api/v1/auth/login", map[string]string{"email": email, "password": password})
+	employee.token = res.object(t)["token"].(string)
+	employee.must(t, http.StatusOK, "GET", "/api/v1/me", nil)
+
+	w.office.must(t, http.StatusOK, "POST", "/api/v1/users/"+userID+"/block", nil)
+	employee.must(t, http.StatusUnauthorized, "GET", "/api/v1/me", nil)
 }

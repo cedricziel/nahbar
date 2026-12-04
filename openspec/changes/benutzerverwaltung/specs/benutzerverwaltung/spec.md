@@ -46,12 +46,17 @@ Das System MUST verhindern, dass jemand mehr Rechte vergibt, als ihm zustehen. `
 
 ### Requirement: Einladungs- und Reset-Links
 
-Das System SHALL für Einladung und Zurücksetzen einen zufälligen, einmaligen Link erzeugen, der 72 Stunden gilt und nur in der Antwort auf die erzeugende Anfrage erscheint. Das System MUST nur einen Hash des Links speichern. Ein neuer Link MUST alle älteren, unbenutzten Links desselben Zugangs ungültig machen. Über eine öffentliche Schnittstelle legt die Person mit dem Link ihr Passwort fest; danach ist der Link verbraucht. Unbekannte, abgelaufene und verbrauchte Links MUST dieselbe Antwort erhalten. Die öffentliche Schnittstelle MUST Fehlversuche je Client-Adresse begrenzen. Ein Link für einen gesperrten Zugang MUST wirkungslos sein.
+Das System SHALL für Einladung und Zurücksetzen einen zufälligen, einmaligen Link erzeugen, der 72 Stunden gilt und nur in der Antwort auf die erzeugende Anfrage erscheint. Das System MUST nur einen Hash des Links speichern. Ein neuer Link MUST alle älteren, unbenutzten Links desselben Zugangs ungültig machen. Ein Reset-Link MUST das bisherige Passwort sofort ungültig machen, damit ein kompromittiertes Passwort nicht weiter genutzt werden kann. Über eine öffentliche Schnittstelle legt die Person mit dem Link ihr Passwort fest; danach ist der Link verbraucht. Unbekannte, abgelaufene und verbrauchte Links MUST dieselbe Antwort erhalten. Die öffentliche Schnittstelle MUST Fehlversuche je Client-Adresse begrenzen. Ein Link für einen gesperrten Zugang MUST wirkungslos sein.
 
 #### Scenario: Passwort mit Einladungslink festlegen
 
 - **WHEN** eine eingeladene Person innerhalb von 72 Stunden über den Link ein gültiges Passwort festlegt
 - **THEN** kann sie sich mit E-Mail und diesem Passwort anmelden
+
+#### Scenario: Zurücksetzen sperrt das alte Passwort
+
+- **WHEN** das Büro für einen Zugang einen Reset-Link erzeugt
+- **THEN** schlägt die Anmeldung mit dem bisherigen Passwort fehl, bis die Person über den Link ein neues festlegt
 
 #### Scenario: Link zweimal verwenden
 

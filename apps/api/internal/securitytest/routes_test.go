@@ -47,6 +47,13 @@ var routes = []route{
 	{Method: "POST", Pattern: "/api/v1/assistant/chat"},
 	{Method: "POST", Pattern: "/api/v1/assistant/confirm"},
 
+	{Method: "GET", Pattern: "/api/v1/users", Roles: officePDL},
+	{Method: "POST", Pattern: "/api/v1/users", Roles: officePDL},
+	{Method: "POST", Pattern: "/api/v1/users/{id}/block", Roles: officePDL, Kind: "user"},
+	{Method: "POST", Pattern: "/api/v1/users/{id}/unblock", Roles: officePDL, Kind: "user"},
+	{Method: "PUT", Pattern: "/api/v1/users/{id}/role", Roles: officePDL, Kind: "user"},
+	{Method: "POST", Pattern: "/api/v1/users/{id}/password-reset", Roles: officePDL, Kind: "user"},
+
 	{Method: "GET", Pattern: "/api/v1/api-keys"},
 	{Method: "POST", Pattern: "/api/v1/api-keys", Roles: officePDL},
 	{Method: "DELETE", Pattern: "/api/v1/api-keys/{id}", Roles: officePDL, Kind: "apiKey"},

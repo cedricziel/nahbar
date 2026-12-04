@@ -115,6 +115,16 @@ func (s *Server) Handler() http.Handler {
 			r.Post("/assistant/chat", s.assistantChat)
 			r.Post("/assistant/confirm", s.assistantConfirm)
 
+			r.Group(func(r chi.Router) {
+				r.Use(s.requireRoles("office", "pdl"))
+				r.Get("/users", s.listUsers)
+				r.Post("/users", s.createUser)
+				r.Post("/users/{id}/block", s.blockUser)
+				r.Post("/users/{id}/unblock", s.unblockUser)
+				r.Put("/users/{id}/role", s.changeUserRole)
+				r.Post("/users/{id}/password-reset", s.resetUserPassword)
+			})
+
 			r.With(s.requireRoles("office", "pdl")).Get("/api-keys", s.listAPIKeys)
 			r.With(s.requireRoles("office", "pdl")).Post("/api-keys", s.createAPIKey)
 			r.With(s.requireRoles("office", "pdl")).Delete("/api-keys/{id}", s.deleteAPIKey)
