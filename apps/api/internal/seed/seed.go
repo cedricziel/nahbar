@@ -111,6 +111,9 @@ func Run(ctx context.Context, pool *pgxpool.Pool) (bool, error) {
 		if err := backfillBankDetails(ctx, pool); err != nil {
 			return false, err
 		}
+		if err := backfillInsuranceNumbers(ctx, pool); err != nil {
+			return false, err
+		}
 		return false, backfillClientUsers(ctx, pool)
 	}
 
@@ -151,9 +154,56 @@ func backfillBankDetails(ctx context.Context, pool *pgxpool.Pool) error {
 	return nil
 }
 
+// backfillInsuranceNumbers gives demo clients billed by assignment, seeded
+// before the Versichertennummer existed, a fake one, so their invoices can
+// still be issued.
+func backfillInsuranceNumbers(ctx context.Context, q querier) error {
+	for index, spec := range specs {
+		rows, err := q.Query(ctx, `
+			SELECT c.id::text FROM clients c JOIN tenants t ON t.id=c.tenant_id
+			WHERE t.slug=$1 AND c.billing_mode='assignment' AND c.insurance_number=''
+			ORDER BY c.created_at, c.id`, spec.Slug)
+		if err != nil {
+			return err
+		}
+		ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		if err != nil {
+			return err
+		}
+		for i, id := range ids {
+			if _, err := q.Exec(ctx, `UPDATE clients SET insurance_number=$1 WHERE id=$2`,
+				demoInsuranceNumber(index, i), id); err != nil {
+				return fmt.Errorf("backfill insurance number %s: %w", spec.Slug, err)
+			}
+		}
+	}
+	return nil
+}
+
+// demoInsuranceNumber builds a fake but well-formed Krankenversichertennummer:
+// a letter, eight digits and the check digit.
+func demoInsuranceNumber(tenant, client int) string {
+	letter := byte('A' + (tenant*7+client)%26)
+	digits := fmt.Sprintf("%08d", 10000000+tenant*1000000+client*7919)
+	return fmt.Sprintf("%c%s%d", letter, digits, kvnrCheckDigit(letter, digits))
+}
+
+// kvnrCheckDigit weights the letter's two-digit alphabet position and the
+// eight digits alternately by 1 and 2 and sums the digit sums of the products.
+func kvnrCheckDigit(letter byte, digits string) int {
+	all := fmt.Sprintf("%02d%s", letter-'A'+1, digits)
+	sum := 0
+	for i, d := range all {
+		p := int(d-'0') * (1 + i%2)
+		sum += p/10 + p%10
+	}
+	return sum % 10
+}
+
 // querier is the part of a pool or transaction the backfills need.
 type querier interface {
 	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
+	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
 }
 
 // backfillClientUsers adds the client portal user to demo tenants seeded
@@ -343,17 +393,21 @@ func seedTenant(ctx context.Context, tx pgx.Tx, spec tenantSpec, index int, hash
 		budget := 13100 + (i%6)*2500
 		contacts := fmt.Sprintf(`[{"name":"%s %s","relation":"Angehörige/r","phone":"0171 %08d","email":"angehoerige%d@example.de","authorized":true}]`,
 			firstNames[(i+5)%len(firstNames)], lastNames[(i+9)%len(lastNames)], 2000000+i, i)
+		insurance := ""
+		if billing == "assignment" {
+			insurance = demoInsuranceNumber(index, i)
+		}
 		var id string
 		if err := tx.QueryRow(ctx, `
 			INSERT INTO clients (tenant_id, first_name, last_name, birth_date, care_level, street, zip, city,
 				lat, lng, phone, email, payer_id, billing_mode, assignment_signed, budget_cents,
-				verhinderung_budget_cents, status, start_date, notes, contacts)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,'active',$18,$19,$20)
+				verhinderung_budget_cents, status, start_date, notes, contacts, insurance_number)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,'active',$18,$19,$20,$21)
 			RETURNING id::text`,
 			tenantID, first, last, birth, 1+i%4, street, spec.Zip, spec.City, lat, lng,
 			"0211 "+fmt.Sprintf("%08d", 3000000+i), fmt.Sprintf("kunde%d@example.de", i),
 			payer, billing, true, budget, 161200, time.Now().AddDate(0, -6, 0),
-			"Betreuung nach § 45b SGB XI", contacts).Scan(&id); err != nil {
+			"Betreuung nach § 45b SGB XI", contacts, insurance).Scan(&id); err != nil {
 			return err
 		}
 		clients = append(clients, client{
