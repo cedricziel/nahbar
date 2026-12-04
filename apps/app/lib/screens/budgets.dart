@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../app_state.dart';
+import '../budget_overrun.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
 class BudgetsPage extends StatefulWidget {
-  const BudgetsPage({super.key});
+  const BudgetsPage({super.key, this.state});
+  final AppState? state;
 
   @override
   State<BudgetsPage> createState() => _BudgetsPageState();
@@ -16,9 +18,16 @@ class BudgetsPage extends StatefulWidget {
 class _BudgetsPageState extends State<BudgetsPage> {
   bool _onlyWarnings = false;
 
+  AppState get _state => widget.state ?? appState;
+
   @override
-  Widget build(BuildContext context) {
-    final active = appState.clients.where((c) => c.status == 'active').toList();
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: _state,
+    builder: (context, _) => _build(context),
+  );
+
+  Widget _build(BuildContext context) {
+    final active = _state.clients.where((c) => c.status == 'active').toList();
     final visible = _onlyWarnings
         ? active.where((c) => c.budgetPercent >= 80).toList()
         : active;
@@ -42,7 +51,7 @@ class _BudgetsPageState extends State<BudgetsPage> {
                 label: const Text('Export'),
               ),
               FilledButton.icon(
-                onPressed: appState.connected
+                onPressed: _state.connected
                     ? null
                     : () => _showRelease(context),
                 icon: const Icon(Icons.verified_outlined, size: 18),
@@ -103,7 +112,7 @@ class _BudgetsPageState extends State<BudgetsPage> {
             title: 'Kundenbudgets',
             table: true,
             tableMinWidth: 1040,
-            mobileChild: _MobileBudgetList(clients: visible),
+            mobileChild: _MobileBudgetList(clients: visible, state: _state),
             subtitle: 'Verbrauch aus abgeschlossenen Einsätzen · Limit 131,00 € je Monat',
             action: Row(
               children: [
@@ -153,7 +162,7 @@ class _BudgetsPageState extends State<BudgetsPage> {
                     ],
                   ),
                 ),
-                for (final c in visible) _BudgetRow(client: c),
+                for (final c in visible) _BudgetRow(client: c, state: _state),
                 if (visible.isEmpty)
                   const Padding(
                     padding: EdgeInsets.all(30),
@@ -244,7 +253,7 @@ class _BudgetsPageState extends State<BudgetsPage> {
   }
 
   void _showRelease(BuildContext context) {
-    var client = appState.clients.first;
+    var client = _state.clients.first;
     final reason = TextEditingController();
     showDialog(
       context: context,
@@ -260,7 +269,7 @@ class _BudgetsPageState extends State<BudgetsPage> {
                   value: client,
                   decoration: const InputDecoration(labelText: 'Kunde'),
                   items: [
-                    for (final c in appState.clients.where(
+                    for (final c in _state.clients.where(
                       (c) => c.status == 'active',
                     ))
                       DropdownMenuItem(
@@ -315,8 +324,9 @@ class _BudgetsPageState extends State<BudgetsPage> {
 }
 
 class _BudgetRow extends StatelessWidget {
-  const _BudgetRow({required this.client});
+  const _BudgetRow({required this.client, required this.state});
   final Client client;
+  final AppState state;
 
   @override
   Widget build(BuildContext context) {
@@ -346,24 +356,28 @@ class _BudgetRow extends StatelessWidget {
                   size: 30,
                 ),
                 const SizedBox(width: 8),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      client.name,
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        client.name,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                    ),
-                    Text(
-                      'geb. ${dateDe(client.birthDate)} · ${client.age} Jahre',
-                      style: const TextStyle(
-                        fontSize: 10.5,
-                        color: NahbarColors.muted,
+                      Text(
+                        'geb. ${dateDe(client.birthDate)} · ${client.age} Jahre',
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 10.5,
+                          color: NahbarColors.muted,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -418,15 +432,7 @@ class _BudgetRow extends StatelessWidget {
           Cell(StatusChip(status, color)),
           SizedBox(
             width: 90,
-            child: client.budgetPercent >= 80
-                ? TextButton(
-                    onPressed: () {},
-                    child: const Text(
-                      'Freigeben',
-                      style: TextStyle(fontSize: 11),
-                    ),
-                  )
-                : const SizedBox.shrink(),
+            child: _ReleaseButton(client: client, state: state),
           ),
         ],
       ),
@@ -485,12 +491,16 @@ class _RuleTile extends StatelessWidget {
               ],
             ),
           ),
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w700,
-              color: color,
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: color,
+              ),
             ),
           ),
         ],
@@ -544,14 +554,29 @@ class _ReleaseRow extends StatelessWidget {
               ],
             ),
           ),
-          Text(
-            euro(amount),
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-          ),
           const SizedBox(width: 8),
-          StatusChip(
-            state,
-            state == 'Freigegeben' ? NahbarColors.green : NahbarColors.amber,
+          Flexible(
+            child: Wrap(
+              alignment: WrapAlignment.end,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                Text(
+                  euro(amount),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                StatusChip(
+                  state,
+                  state == 'Freigegeben'
+                      ? NahbarColors.green
+                      : NahbarColors.amber,
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -560,8 +585,9 @@ class _ReleaseRow extends StatelessWidget {
 }
 
 class _MobileBudgetList extends StatelessWidget {
-  const _MobileBudgetList({required this.clients});
+  const _MobileBudgetList({required this.clients, required this.state});
   final List<Client> clients;
+  final AppState state;
 
   @override
   Widget build(BuildContext context) {
@@ -624,10 +650,40 @@ class _MobileBudgetList extends StatelessWidget {
                       : NahbarColors.teal,
                   height: 5,
                 ),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: _ReleaseButton(client: c, state: state),
+                ),
               ],
             ),
           ),
       ],
+    );
+  }
+}
+
+/// Issues the client's draft invoice that exceeds the budget, after the
+/// overrun is confirmed; hidden when there is no such draft.
+class _ReleaseButton extends StatelessWidget {
+  const _ReleaseButton({required this.client, required this.state});
+  final Client client;
+  final AppState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final draft = state.invoices
+        .where(
+          (i) =>
+              i.clientId == client.id &&
+              i.status == 'draft' &&
+              client.budgetCents > 0 &&
+              i.totalCents > client.budgetCents,
+        )
+        .firstOrNull;
+    if (draft == null) return const SizedBox.shrink();
+    return TextButton(
+      onPressed: () => issueInvoiceConfirmingBudget(context, state, draft.id),
+      child: const Text('Freigeben', style: TextStyle(fontSize: 11)),
     );
   }
 }

@@ -610,6 +610,7 @@ List<Invoice> demoInvoices(List<Client> clients) {
       number: status == 'draft'
           ? '—'
           : 'RE-${now.year}-${(i + 1).toString().padLeft(4, '0')}',
+      clientId: c.id,
       clientName: c.name,
       payerName: c.payer,
       periodStart: first,

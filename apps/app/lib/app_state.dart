@@ -760,11 +760,11 @@ class AppState extends ChangeNotifier {
     });
   }
 
-  Future<void> issueInvoice(String id) async {
+  Future<void> issueInvoice(String id, {String? overrideReason}) async {
     if (connected) {
       return _save(
         id,
-        () => _api.issueInvoice(id),
+        () => _api.issueInvoice(id, overrideReason: overrideReason),
         (updated) => _replace(invoices, (i) => i.id == id, updated),
       );
     }
@@ -814,6 +814,7 @@ class AppState extends ChangeNotifier {
       created = Invoice(
         id: 'inv${invoices.length + 1}',
         number: '—',
+        clientId: client.id,
         clientName: client.name,
         payerName: client.payer,
         periodStart: _monthStart(month),

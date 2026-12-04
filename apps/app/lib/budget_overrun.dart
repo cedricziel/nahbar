@@ -1,0 +1,126 @@
+import 'package:flutter/material.dart';
+
+import 'api_client.dart';
+import 'app_state.dart';
+import 'models.dart';
+import 'theme.dart';
+import 'widgets.dart';
+
+/// Asks whether to exceed a budget anyway. Returns the reason the user gave,
+/// or null when they cancelled.
+Future<String?> confirmBudgetOverrun(
+  BuildContext context, {
+  required int amountCents,
+  required int budgetCents,
+  String subject = 'Die Rechnung',
+  String confirmLabel = 'Trotzdem ausstellen',
+}) => showDialog<String>(
+  context: context,
+  builder: (_) => _BudgetOverrunDialog(
+    amountCents: amountCents,
+    budgetCents: budgetCents,
+    subject: subject,
+    confirmLabel: confirmLabel,
+  ),
+);
+
+/// Issues the draft; when the API refuses because the budget would be
+/// exceeded, asks for a reason and issues again with the override.
+Future<bool> issueInvoiceConfirmingBudget(
+  BuildContext context,
+  AppState state,
+  String invoiceId,
+) => runApiAction(context, () async {
+  try {
+    await state.issueInvoice(invoiceId);
+  } on ApiError catch (error) {
+    if (error.reason != 'budget_exceeded' || !context.mounted) rethrow;
+    final reason = await confirmBudgetOverrun(
+      context,
+      amountCents: error.intDetail('totalCents'),
+      budgetCents: error.intDetail('budgetCents'),
+    );
+    if (reason == null) return;
+    await state.issueInvoice(invoiceId, overrideReason: reason);
+  }
+});
+
+class _BudgetOverrunDialog extends StatefulWidget {
+  const _BudgetOverrunDialog({
+    required this.amountCents,
+    required this.budgetCents,
+    required this.subject,
+    required this.confirmLabel,
+  });
+
+  final int amountCents;
+  final int budgetCents;
+  final String subject;
+  final String confirmLabel;
+
+  @override
+  State<_BudgetOverrunDialog> createState() => _BudgetOverrunDialogState();
+}
+
+class _BudgetOverrunDialogState extends State<_BudgetOverrunDialog> {
+  final _reason = TextEditingController();
+
+  @override
+  void dispose() {
+    _reason.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reason = _reason.text.trim();
+    final overrun = widget.amountCents - widget.budgetCents;
+    return AlertDialog(
+      title: const Text('Budget überschritten'),
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 440),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${widget.subject} über ${euro(widget.amountCents, precise: true)} '
+                'übersteigt das Monatsbudget von ${euro(widget.budgetCents, precise: true)} '
+                'um ${euro(overrun, precise: true)}. Bitte begründe die Freigabe.',
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _reason,
+                autofocus: true,
+                maxLines: 2,
+                onChanged: (_) => setState(() {}),
+                decoration: const InputDecoration(
+                  labelText: 'Begründung',
+                  hintText: 'z. B. zusätzliche Begleitung',
+                ),
+              ),
+              const SizedBox(height: 10),
+              const Text(
+                'Die Freigabe wird mit deinem Namen und der Begründung im Audit-Trail protokolliert.',
+                style: AppText.small,
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Abbrechen'),
+        ),
+        FilledButton(
+          onPressed: reason.isEmpty
+              ? null
+              : () => Navigator.pop(context, reason),
+          child: Text(widget.confirmLabel),
+        ),
+      ],
+    );
+  }
+}

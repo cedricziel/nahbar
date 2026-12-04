@@ -3,6 +3,7 @@ package api
 import (
 	"fmt"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -157,5 +158,33 @@ func TestGenerateInvoiceGroupsVisitsPerServiceType(t *testing.T) {
 	}
 	if minutes["Einzelbetreuung"] != 120 || minutes["Hauswirtschaft"] != 120 {
 		t.Fatalf("minutes per line: %v", minutes)
+	}
+}
+
+func TestIssueOverBudgetNeedsConfirmationWithReason(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	e.setBankDetails(t, fx.ID)
+	office := fx.Tokens["office"]
+	e.exec(t, `UPDATE clients SET budget_cents=1000 WHERE id=$1`, fx.ClientID)
+	e.addVisit(t, fx, fx.ClientID, "completed", march, 60)
+	id := e.expect(t, 201, "POST", "/api/v1/invoices/generate", office, generateMarch(fx.ClientID))["id"].(string)
+	issue := "/api/v1/invoices/" + id + "/issue"
+
+	refused := e.expect(t, 409, "POST", issue, office, nil)
+	if refused["reason"] != "budget_exceeded" || refused["totalCents"] != 3000.0 || refused["budgetCents"] != 1000.0 {
+		t.Fatalf("unexpected refusal: %v", refused)
+	}
+	e.expect(t, 400, "POST", issue, office, map[string]any{"overrideBudget": true, "overrideReason": "  "})
+
+	e.expect(t, 200, "POST", issue, office, map[string]any{"overrideBudget": true, "overrideReason": "Zusätzliche Begleitung"})
+	after := e.scalar(t, `SELECT after::text FROM audit_log WHERE tenant_id=$1 AND entity_id=$2 AND action='issue'`, fx.ID, id)
+	for _, want := range []string{`"budgetOverride"`, `"Zusätzliche Begleitung"`, `"budgetCents": 1000`} {
+		if !strings.Contains(after, want) {
+			t.Errorf("audit entry %s lacks %s", after, want)
+		}
+	}
+	if got := e.scalar(t, `SELECT user_id::text FROM audit_log WHERE tenant_id=$1 AND entity_id=$2 AND action='issue'`, fx.ID, id); got == "" {
+		t.Error("audit entry has no user")
 	}
 }

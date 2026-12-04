@@ -1,6 +1,7 @@
 package api
 
 import (
+	"fmt"
 	"net/http"
 	"regexp"
 	"strings"
@@ -133,5 +134,17 @@ func failMissingBankDetails(w http.ResponseWriter) {
 		"error": "Die Rechnung kann nicht ausgestellt werden: Die Bankverbindung ist nicht hinterlegt. " +
 			"Bitte Kontoinhaber und IBAN unter Einstellungen › Rechnungsdaten ergänzen.",
 		"reason": "bank_details_missing",
+	})
+}
+
+// failBudgetExceeded answers 409 with a German message plus total and budget,
+// so the app can ask for confirmation and resend with overrideBudget.
+func failBudgetExceeded(w http.ResponseWriter, total, budget int) {
+	writeJSON(w, http.StatusConflict, map[string]any{
+		"error": fmt.Sprintf("Die Rechnung über %s übersteigt das Monatsbudget von %s. Bitte die Überschreitung mit Begründung freigeben.",
+			centsText(total), centsText(budget)),
+		"reason":      "budget_exceeded",
+		"totalCents":  total,
+		"budgetCents": budget,
 	})
 }

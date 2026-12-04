@@ -17,6 +17,7 @@ class ApiError implements Exception {
     this.reason,
     this.fields = const {},
     this.fieldTexts = const {},
+    this.details = const {},
   });
 
   final String message;
@@ -43,6 +44,12 @@ class ApiError implements Exception {
 
   /// Machine-readable cause of a `409 Conflict`, e.g. `invoiced`.
   final String? reason;
+
+  /// The whole error body, for values that come with a [reason], e.g.
+  /// `totalCents` and `budgetCents` with `budget_exceeded`.
+  final Map<String, dynamic> details;
+
+  int intDetail(String key) => (details[key] as num?)?.toInt() ?? 0;
 
   @override
   String toString() => message;
@@ -89,6 +96,7 @@ class ApiError implements Exception {
       reason: reason is String ? reason : null,
       fields: fields,
       fieldTexts: fieldTexts,
+      details: body is Map ? body.cast<String, dynamic>() : const {},
     );
   }
 }
@@ -570,8 +578,16 @@ class ApiClient {
         await _request('/invoices/$id/cancel', data: {'reason': reason}),
       );
 
-  Future<Invoice> issueInvoice(String id) async =>
-      invoiceFromJson(await _request('/invoices/$id/issue', data: {}));
+  /// Issues the draft; [overrideReason] confirms exceeding the client's budget.
+  Future<Invoice> issueInvoice(String id, {String? overrideReason}) async =>
+      invoiceFromJson(
+        await _request(
+          '/invoices/$id/issue',
+          data: overrideReason == null
+              ? {}
+              : {'overrideBudget': true, 'overrideReason': overrideReason},
+        ),
+      );
 
   Future<Invoice> payInvoice(String id) async =>
       invoiceFromJson(await _request('/invoices/$id/pay', data: {}));

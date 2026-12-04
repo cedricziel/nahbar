@@ -619,6 +619,7 @@ class Invoice {
     required this.periodEnd,
     required this.status,
     required this.lines,
+    this.clientId = '',
     this.issuedAt,
     this.paidAt,
     this.dunningLevel = 0,
@@ -628,6 +629,7 @@ class Invoice {
   });
   final String id;
   String number;
+  final String clientId;
   final String clientName;
   final String payerName;
   final DateTime periodStart;
