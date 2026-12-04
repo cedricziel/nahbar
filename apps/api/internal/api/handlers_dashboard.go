@@ -129,8 +129,9 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request) {
 		        SELECT 1 FROM visits fv JOIN employees fe ON fe.id=fv.employee_id
 		        WHERE fv.client_id=c.id AND fv.tenant_id=c.tenant_id AND fv.status <> 'cancelled'
 		          AND fv.planned_start >= $2 AND fv.planned_start < $3
-		          AND ($4 = '' OR fe.team=$4) AND ($5 = '' OR fe.location=$5)))`,
-			c.TenantID, month, monthEnd, filterTeam, filterLocation)
+		          AND ($4 = '' OR fe.team=$4) AND ($5 = '' OR fe.location=$5)
+		          AND `+teamScopeCond("fe.team", 6)+`))`,
+			append([]any{c.TenantID, month, monthEnd, filterTeam, filterLocation}, teamScopeParams(c)...)...)
 		if err == nil {
 			defer rows.Close()
 			for rows.Next() {

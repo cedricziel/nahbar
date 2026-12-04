@@ -3,6 +3,7 @@ package api
 import (
 	"slices"
 	"testing"
+	"time"
 )
 
 // addInvoice creates an invoice of the given status for the fixture client and
@@ -146,5 +147,40 @@ func TestDashboardKeepsTenantsApart(t *testing.T) {
 	out = e.expect(t, 200, "GET", "/api/v1/dashboard?team=Team+A", b.Tokens["pdl"], nil)
 	if dashboardNumber(t, out, "openInvoices") != 0 {
 		t.Errorf("tenant B sees tenant A invoices through a team filter: %v", out)
+	}
+}
+
+func TestDashboardBudgetWarningsFollowTheScope(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTeamScopeTenant(t)
+	// Team B served the client for 27 h at 30 EUR: 81 % of the 1000 EUR budget.
+	e.addCompletedVisit(t, fx.tenantFx, fx.teamBEmployee, time.Now().Format("2006-01-02")+" 06:00+00", 27*60)
+	warnings := func(token, query string) int {
+		out := e.expect(t, 200, "GET", "/api/v1/dashboard"+query, token, nil)
+		return len(out["budgetWarnings"].([]any))
+	}
+
+	if got := warnings(fx.Tokens["office"], ""); got != 1 {
+		t.Errorf("office without filter: %d warnings, want 1", got)
+	}
+	if got := warnings(fx.Tokens["office"], "?team=Team+B"); got != 1 {
+		t.Errorf("office for Team B: %d warnings, want 1", got)
+	}
+	if got := warnings(fx.Tokens["office"], "?team=Team+C"); got != 0 {
+		t.Errorf("office for a team that served nobody: %d warnings, want 0", got)
+	}
+	// A team lead of Team A must not learn which clients Team B left near their budget.
+	if got := warnings(fx.Tokens["teamlead"], "?team=Team+B"); got != 0 {
+		t.Errorf("team lead for a foreign team: %d warnings, want 0", got)
+	}
+}
+
+func TestDashboardIsClosedToClients(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTeamScopeTenant(t)
+	e.expect(t, 403, "GET", "/api/v1/dashboard", fx.Tokens["client"], nil)
+	e.expect(t, 403, "GET", "/api/v1/dashboard?team=Team+A", fx.Tokens["client"], nil)
+	for _, role := range []string{"office", "pdl", "teamlead", "field"} {
+		e.expect(t, 200, "GET", "/api/v1/dashboard", fx.Tokens[role], nil)
 	}
 }

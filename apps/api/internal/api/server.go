@@ -116,7 +116,7 @@ func (s *Server) Handler() http.Handler {
 			r.With(s.requireRoles("office", "pdl")).Post("/api-keys", s.createAPIKey)
 			r.With(s.requireRoles("office", "pdl")).Delete("/api-keys/{id}", s.deleteAPIKey)
 
-			r.Get("/dashboard", s.dashboard)
+			r.With(s.requireRoles("office", "pdl", "teamlead", "field")).Get("/dashboard", s.dashboard)
 
 			r.Get("/clients", s.listClients)
 			r.With(s.requireRoles("office", "pdl")).Post("/clients", s.createClient)
