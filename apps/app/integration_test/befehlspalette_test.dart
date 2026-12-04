@@ -76,7 +76,7 @@ void main() {
 
     await openPaletteWith(tester, 'rechnung');
     expect(inPalette('Neue Rechnung'), findsNothing);
-    expect(inPalette('Rechnungen'), findsNothing);
+    expect(inPalette('Abrechnung je Kostenträger'), findsNothing);
   });
 
   // Story: befehlspalette: Nur Befehle
