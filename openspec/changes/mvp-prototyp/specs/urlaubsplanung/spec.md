@@ -89,7 +89,7 @@ Das System SHALL Krankmeldungen und sonstige Abwesenheiten durch `office`, `pdl`
 
 ### Requirement: Konflikt mit Einsätzen
 
-Das System SHALL bei Urlaubsanträgen und Krankmeldungen alle betroffenen Einsätze anzeigen, das heißt die geplanten und laufenden Einsätze des Mitarbeiters im Zeitraum der Abwesenheit. Vor der Genehmigung MUST die Auswirkung auf die Besetzung sichtbar sein. Die Liste MUST über die API abrufbar sein und dem Rollenumfang folgen: Teamleitungen sehen nur Abwesenheiten ihres Teams, Mitarbeiter nur eigene, Mandantengrenzen bleiben gewahrt. Stornierte und erledigte Einsätze sowie abgelehnte oder stornierte Abwesenheiten MUST nicht als Konflikt zählen.
+Das System SHALL bei Urlaubsanträgen und Krankmeldungen alle betroffenen Einsätze anzeigen, das heißt die geplanten und laufenden Einsätze des Mitarbeiters im Zeitraum der Abwesenheit. Vor der Genehmigung MUST die Auswirkung auf die Besetzung sichtbar sein. Die Liste MUST über die API abrufbar sein und dem Rollenumfang folgen: Teamleitungen sehen nur Abwesenheiten ihres Teams, Mitarbeiter nur eigene und dabei nur bereits veröffentlichte Einsätze, Mandantengrenzen bleiben gewahrt. Stornierte und erledigte Einsätze sowie abgelehnte oder stornierte Abwesenheiten MUST nicht als Konflikt zählen.
 
 #### Scenario: Urlaub kollidiert mit Einsätzen
 
