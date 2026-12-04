@@ -16,119 +16,115 @@ type rescheduleRequest struct {
 	EmployeeID string `json:"employeeId"`
 }
 
-// rescheduleVisit moves one planned visit to another day, time or employee
-// within the week its series planned it for; the series stays as it is. It
-// applies the conflict rules of a substitution (hard: overlap, approved
-// absence; soft: open absence request, qualification, weekly hours) and flags
-// a published visit as changed so the next publish re-announces it.
 func (s *Server) rescheduleVisit(w http.ResponseWriter, r *http.Request) {
-	c := claimsFrom(r.Context())
 	id := chi.URLParam(r, "id")
 	var req rescheduleRequest
 	if !mustUUID(id) || decode(r, &req) != nil {
 		fail(w, http.StatusBadRequest, "invalid payload")
 		return
 	}
+	result, refusal := s.env(r).rescheduleVisit(id, req)
+	if refusal != nil {
+		refusal.write(w)
+		return
+	}
+	writeJSON(w, http.StatusOK, result)
+}
+
+// rescheduleVisit moves one planned visit to another day, time or employee
+// within the week its series planned it for; the series stays as it is. It
+// applies the conflict rules of a substitution (hard: overlap, approved
+// absence; soft: open absence request, qualification, weekly hours) and flags
+// a published visit as changed so the next publish re-announces it.
+func (e actionEnv) rescheduleVisit(id string, req rescheduleRequest) (visitMoveResult, *actionError) {
+	c := e.Claims
+	if !mustUUID(id) {
+		return visitMoveResult{}, refuse(http.StatusBadRequest, "invalid payload")
+	}
 	day, err := parseDate(req.Date)
 	start, errStart := localClock(req.Date, req.StartTime)
 	end, errEnd := localClock(req.Date, req.EndTime)
 	if err != nil || errStart != nil || errEnd != nil || !end.After(start) {
-		fail(w, http.StatusBadRequest, "date, startTime and endTime must be valid and the end after the start")
-		return
+		return visitMoveResult{}, refuse(http.StatusBadRequest, "date, startTime and endTime must be valid and the end after the start")
 	}
 
 	var (
 		currentID, status, team, currentQuals string
 		occurrence                            time.Time
 	)
-	err = s.q(r).QueryRow(r.Context(), `
+	err = e.Q.QueryRow(e.Ctx, `
 		SELECT v.employee_id::text, v.status, e.team, e.qualifications::text,
 		       COALESCE(v.rescheduled_from, v.planned_start::date)
 		FROM visits v JOIN employees e ON e.id=v.employee_id
 		WHERE v.tenant_id=$1 AND v.id=$2 FOR UPDATE OF v`, c.TenantID, id).
 		Scan(&currentID, &status, &team, &currentQuals, &occurrence)
 	if errors.Is(err, pgx.ErrNoRows) {
-		fail(w, http.StatusNotFound, "visit not found")
-		return
+		return visitMoveResult{}, refuse(http.StatusNotFound, "visit not found")
 	}
 	if err != nil {
-		fail(w, http.StatusInternalServerError, "could not load visit")
-		return
+		return visitMoveResult{}, refuse(http.StatusInternalServerError, "could not load visit")
 	}
 	if !canManageTeam(c, team) {
-		fail(w, http.StatusForbidden, "visit belongs to another team")
-		return
+		return visitMoveResult{}, refuse(http.StatusForbidden, "visit belongs to another team")
 	}
 	if status != "planned" {
-		fail(w, http.StatusConflict, "only planned visits can be rescheduled")
-		return
+		return visitMoveResult{}, refuse(http.StatusConflict, "only planned visits can be rescheduled")
 	}
 	if !mondayOf(day).Equal(mondayOf(occurrence)) {
-		fail(w, http.StatusBadRequest, "a visit can only move within the week of its series")
-		return
+		return visitMoveResult{}, refuse(http.StatusBadRequest, "a visit can only move within the week of its series")
 	}
 
 	target, targetQuals := currentID, currentQuals
 	if req.EmployeeID != "" && req.EmployeeID != currentID {
 		if !mustUUID(req.EmployeeID) {
-			fail(w, http.StatusNotFound, "employee not found")
-			return
+			return visitMoveResult{}, refuse(http.StatusNotFound, "employee not found")
 		}
 		var active bool
 		var targetTeam string
-		err := s.q(r).QueryRow(r.Context(),
+		err := e.Q.QueryRow(e.Ctx,
 			`SELECT active, team, qualifications::text FROM employees WHERE tenant_id=$1 AND id=$2`,
 			c.TenantID, req.EmployeeID).Scan(&active, &targetTeam, &targetQuals)
 		if errors.Is(err, pgx.ErrNoRows) {
-			fail(w, http.StatusNotFound, "employee not found")
-			return
+			return visitMoveResult{}, refuse(http.StatusNotFound, "employee not found")
 		}
 		if err != nil {
-			fail(w, http.StatusInternalServerError, "could not load employee")
-			return
+			return visitMoveResult{}, refuse(http.StatusInternalServerError, "could not load employee")
 		}
 		if !canManageTeam(c, targetTeam) {
-			fail(w, http.StatusForbidden, "employee belongs to another team")
-			return
+			return visitMoveResult{}, refuse(http.StatusForbidden, "employee belongs to another team")
 		}
 		if !active {
-			fail(w, http.StatusConflict, "employee is not active")
-			return
+			return visitMoveResult{}, refuse(http.StatusConflict, "employee is not active")
 		}
 		target = req.EmployeeID
 	}
 
 	// Serialise moves onto one employee so two of them cannot both pass the
 	// overlap check for the same time.
-	if _, err := s.q(r).Exec(r.Context(), `SELECT 1 FROM employees WHERE tenant_id=$1 AND id=$2 FOR UPDATE`, c.TenantID, target); err != nil {
-		fail(w, http.StatusInternalServerError, "could not lock employee")
-		return
+	if _, err := e.Q.Exec(e.Ctx, `SELECT 1 FROM employees WHERE tenant_id=$1 AND id=$2 FOR UPDATE`, c.TenantID, target); err != nil {
+		return visitMoveResult{}, refuse(http.StatusInternalServerError, "could not lock employee")
 	}
-	conflicts, warnings, err := s.visitMoveConflicts(r, employeeWho, target, id, start, end, day, currentQuals, targetQuals)
+	conflicts, warnings, err := e.visitMoveConflicts(employeeWho, target, id, start, end, day, currentQuals, targetQuals)
 	if err != nil {
-		fail(w, http.StatusInternalServerError, "could not check conflicts")
-		return
+		return visitMoveResult{}, refuse(http.StatusInternalServerError, "could not check conflicts")
 	}
 	if len(conflicts) > 0 {
-		writeConflict(w, conflicts, warnings)
-		return
+		return visitMoveResult{}, conflictRefusal(conflicts, warnings)
 	}
 
-	if _, err := s.q(r).Exec(r.Context(), `
+	if _, err := e.Q.Exec(e.Ctx, `
 		UPDATE visits SET planned_start=$1, planned_end=$2, employee_id=$3,
 		       rescheduled_from=COALESCE(rescheduled_from, planned_start::date),
 		       original_employee_id=NULLIF(COALESCE(original_employee_id, employee_id), $3::uuid),
 		       changed=(published_at IS NOT NULL)
 		WHERE tenant_id=$4 AND id=$5`, start, end, target, c.TenantID, id); err != nil {
-		fail(w, http.StatusInternalServerError, "could not reschedule visit")
-		return
+		return visitMoveResult{}, refuse(http.StatusInternalServerError, "could not reschedule visit")
 	}
-	s.audit(r, "reschedule", "visit", id, nil, map[string]any{
+	e.audit("reschedule", "visit", id, nil, map[string]any{
 		"date": req.Date, "startTime": req.StartTime, "endTime": req.EndTime, "employeeId": target, "warnings": warnings})
-	item, err := scanVisit(s.q(r).QueryRow(r.Context(), visitSelect+" WHERE v.tenant_id=$1 AND v.id=$2", c.TenantID, id))
+	item, err := scanVisit(e.Q.QueryRow(e.Ctx, visitSelect+" WHERE v.tenant_id=$1 AND v.id=$2", c.TenantID, id))
 	if err != nil {
-		fail(w, http.StatusInternalServerError, "could not load visit")
-		return
+		return visitMoveResult{}, refuse(http.StatusInternalServerError, "could not load visit")
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"visit": item, "warnings": warnings})
+	return visitMoveResult{Visit: item, Warnings: warnings}, nil
 }

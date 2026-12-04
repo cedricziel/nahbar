@@ -464,7 +464,7 @@ func (s *Server) validateAssignment(r *http.Request, req assignmentRequest, excl
 		return nil, nil, err
 	}
 	conflicts = append(conflicts, clientConflicts...)
-	exit, err := s.employeeExit(r, req.EmployeeID)
+	exit, err := s.env(r).employeeExit(req.EmployeeID)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -483,7 +483,7 @@ func (s *Server) validateAssignment(r *http.Request, req assignmentRequest, excl
 	week = mondayOf(week)
 	start, _ := time.Parse("15:04", req.StartTime)
 	end, _ := time.Parse("15:04", req.EndTime)
-	w, err := s.weekHoursWarning(r, req.EmployeeID, week, end.Sub(start).Hours(), seriesWeekHoursSQL, nilIfEmpty(excludeID))
+	w, err := s.env(r).weekHoursWarning(req.EmployeeID, week, end.Sub(start).Hours(), seriesWeekHoursSQL, nilIfEmpty(excludeID))
 	if err != nil {
 		return nil, nil, err
 	}
