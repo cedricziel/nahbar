@@ -1545,15 +1545,26 @@ class AppState extends ChangeNotifier {
 
   Future<void> updateClient(Client c) async {
     if (connected) {
-      return _save(
-        'client-${c.id}',
-        () => _api.updateClient(c),
-        (saved) => _replace(clients, (x) => x.id == c.id, saved),
-      );
+      final session = currentUser;
+      ContractEnd? contractEnd;
+      await _save('client-${c.id}', () => _api.updateClient(c), (saved) {
+        _replace(clients, (x) => x.id == c.id, saved.client);
+        contractEnd = saved.contractEnd;
+      });
+      // Ended series and removed visits change the loaded week.
+      if (contractEnd?.changesPlanning ?? false) {
+        await _refreshSchedule(session, scheduleWeek);
+      }
+      return;
     }
     _replace(clients, (x) => x.id == c.id, c);
     notifyListeners();
   }
+
+  /// What ending [client]'s contract on [endDate] would do to the planning;
+  /// null in demo mode, which keeps no series to end.
+  Future<ContractEnd?> contractEndPreview(Client client, DateTime endDate) =>
+      connected ? _api.contractEndPreview(client.id, endDate) : Future.value();
 
   /// Creates [e] when no employee with its id exists, otherwise updates it.
   /// Returns what a set or moved exit date did to the planning, if anything.

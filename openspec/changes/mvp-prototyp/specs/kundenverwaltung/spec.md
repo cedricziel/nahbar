@@ -82,8 +82,24 @@ Das System SHALL je Kunde Vertragsbeginn, Vertragsende, Vertragsstatus und Dokum
 
 #### Scenario: Vertrag beenden
 
-- **WHEN** ein Benutzer das Vertragsende auf ein Datum in der Vergangenheit setzt
+- **WHEN** ein Benutzer das Vertragsende auf den heutigen Tag oder ein Datum in der Vergangenheit setzt
 - **THEN** setzt das System den Kundenstatus auf `ended` und beendet laufende Einsätze zum Vertragsende
+
+#### Scenario: Planung zum Vertragsende beenden
+
+- **WHEN** ein Benutzer das Vertragsende eines Kunden setzt oder verschiebt
+- **THEN** enden alle Serien des Kunden spätestens an diesem Tag, Serien mit Beginn danach werden deaktiviert, unveränderte geplante Einsätze danach entfallen, und bereits begonnene, abgerechnete oder einzeln geänderte Einsätze bleiben erhalten
+- **AND** die Antwort listet die entfallenen Einsätze und die einzeln geänderten Einsätze, die das Büro klären muss
+
+#### Scenario: Betroffene Einsätze vor dem Speichern zeigen
+
+- **WHEN** ein Benutzer im Kundendialog ein Vertragsende einträgt und speichert
+- **THEN** zeigt die App vorher, wie viele Serien enden und welche Einsätze entfallen oder zu klären sind, und speichert erst nach Bestätigung
+
+#### Scenario: Beendeter Kunde ohne Datum
+
+- **WHEN** ein Benutzer den Status eines Kunden ohne Vertragsende auf `ended` setzt
+- **THEN** setzt das System das Vertragsende auf den heutigen Tag
 
 ### Requirement: Kontakte und Angehörige
 

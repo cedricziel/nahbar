@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../app_state.dart';
 import '../models.dart';
-import '../theme.dart';
 import 'form_dialog.dart';
 
 /// Create ([existing] null) or edit an employee: employment type, weekly
@@ -202,8 +201,11 @@ class _EmployeeDialogState extends State<EmployeeDialog>
           'Qualifikationen (durch Komma getrennt)',
           errorText: fieldError('qualifications'),
         ),
-        _ExitDateField(
+        OptionalDateField(
           value: exitDate,
+          label: 'Austrittsdatum',
+          valueText: (day) => 'Austritt am ${dateDe(day)}',
+          icon: Icons.event_busy_outlined,
           errorText: fieldError('exitDate'),
           onChanged: (value) => setState(() => exitDate = value),
         ),
@@ -216,68 +218,6 @@ class _EmployeeDialogState extends State<EmployeeDialog>
           value: active,
           onChanged: (value) => setState(() => active = value),
         ),
-      ],
-    );
-  }
-}
-
-/// Picks or clears the last working day (Austrittsdatum).
-class _ExitDateField extends StatelessWidget {
-  const _ExitDateField({
-    required this.value,
-    required this.onChanged,
-    this.errorText,
-  });
-
-  final DateTime? value;
-  final ValueChanged<DateTime?> onChanged;
-  final String? errorText;
-
-  @override
-  Widget build(BuildContext context) {
-    final today = DateTime.now();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: () async {
-                  final selected = await showDatePicker(
-                    context: context,
-                    initialDate: value ?? today,
-                    firstDate: DateTime(2000),
-                    lastDate: DateTime(today.year + 10, 12, 31),
-                    helpText: 'Austrittsdatum',
-                  );
-                  if (selected != null) onChanged(selected);
-                },
-                icon: const Icon(Icons.event_busy_outlined, size: 16),
-                label: Text(
-                  value == null
-                      ? 'Austrittsdatum festlegen'
-                      : 'Austritt am ${dateDe(value!)}',
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ),
-            if (value != null)
-              IconButton(
-                tooltip: 'Austrittsdatum entfernen',
-                onPressed: () => onChanged(null),
-                icon: const Icon(Icons.clear),
-              ),
-          ],
-        ),
-        if (errorText case final text?)
-          Padding(
-            padding: const EdgeInsets.only(top: 4, left: 12),
-            child: Text(
-              text,
-              style: const TextStyle(color: NahbarColors.rose, fontSize: 12),
-            ),
-          ),
       ],
     );
   }

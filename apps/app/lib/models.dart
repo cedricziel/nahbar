@@ -57,6 +57,7 @@ class Client {
     this.assignmentSigned = false,
     this.contacts = const [],
     this.insuranceNumber = '',
+    this.endDate,
   });
 
   final String id;
@@ -87,6 +88,9 @@ class Client {
 
   /// Krankenversichertennummer; empty for self-payers.
   final String insuranceNumber;
+
+  /// Last day of the care contract (Vertragsende); null while it runs on.
+  final DateTime? endDate;
 
   String get address => '$street, $zip $city';
   int get age {
@@ -524,6 +528,7 @@ class AffectedVisit {
     required this.serviceName,
     required this.start,
     required this.end,
+    this.employeeName = '',
   });
 
   final String id;
@@ -531,6 +536,44 @@ class AffectedVisit {
   final String serviceName;
   final DateTime start;
   final DateTime end;
+  final String employeeName;
+}
+
+/// What ending a client's contract on [endDate] does to the planning: series
+/// that end, untouched visits after the end that are removed, and visits
+/// changed one by one that stay for the office to settle.
+class ContractEnd {
+  const ContractEnd({
+    required this.endDate,
+    required this.seriesEnded,
+    required this.removedVisits,
+    required this.visitsToReview,
+  });
+
+  final DateTime endDate;
+  final int seriesEnded;
+  final List<AffectedVisit> removedVisits;
+  final List<AffectedVisit> visitsToReview;
+
+  bool get changesPlanning =>
+      seriesEnded > 0 || removedVisits.isNotEmpty || visitsToReview.isNotEmpty;
+
+  /// A German summary for the confirmation; the visits to settle are listed
+  /// separately.
+  String get message {
+    final removed = removedVisits.length;
+    return [
+      if (seriesEnded == 1)
+        '1 Serie endet spätestens am ${dateDe(endDate)}.'
+      else if (seriesEnded > 1)
+        '$seriesEnded Serien enden spätestens am ${dateDe(endDate)}.',
+      if (removed == 1)
+        '1 geplanter Einsatz danach entfällt.'
+      else if (removed > 1)
+        '$removed geplante Einsätze danach entfallen.',
+      if (!changesPlanning) 'Es sind keine Einsätze betroffen.',
+    ].join('\n');
+  }
 }
 
 class InvoiceLine {

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../api_client.dart';
 import '../app_state.dart';
 import '../models.dart';
 import '../theme.dart';
@@ -69,6 +70,7 @@ class _ClientDialogState extends State<ClientDialog>
   late DateTime? birthDate = widget.existing?.birthDate;
   late int careLevel = widget.existing?.careLevel ?? 2;
   late String status = widget.existing?.status ?? 'active';
+  late DateTime? endDate = widget.existing?.endDate;
   late bool assignment = widget.existing?.billingMode != 'Privatrechnung';
   late bool signed = widget.existing?.assignmentSigned ?? false;
   late String? payerId = editing
@@ -114,7 +116,40 @@ class _ClientDialogState extends State<ClientDialog>
     };
   }
 
-  Future<void> save() => submit(missing, () {
+  /// The contract end this save sets or moves: the picked day, or today
+  /// when the client is newly set to ended without one. Null when the save
+  /// leaves the end as it was.
+  DateTime? get newContractEnd {
+    final existing = widget.existing;
+    if (existing == null) return null;
+    final now = DateTime.now();
+    final end =
+        endDate ??
+        (status == 'ended' && existing.status != 'ended'
+            ? DateTime(now.year, now.month, now.day)
+            : null);
+    return end == null || end == existing.endDate ? null : end;
+  }
+
+  Future<void> save() async {
+    final end = newContractEnd;
+    if (missing.isEmpty && end != null) {
+      final ContractEnd? impact;
+      try {
+        impact = await appState.contractEndPreview(widget.existing!, end);
+      } on ApiError catch (failure) {
+        setState(() => error = failure.message);
+        return;
+      }
+      if (!mounted) return;
+      if (impact != null && !await confirmContractEnd(context, impact)) {
+        return;
+      }
+    }
+    await saveClient();
+  }
+
+  Future<void> saveClient() => submit(missing, () {
     final payer = appState.payers.where((p) => p.id == payerId).firstOrNull;
     final client = Client(
       id: widget.existing?.id ?? 'c${appState.clients.length + 1}',
@@ -137,6 +172,7 @@ class _ClientDialogState extends State<ClientDialog>
       actualHours: widget.existing?.actualHours ?? 0,
       notes: notes.text.trim(),
       insuranceNumber: normalizedInsuranceNumber,
+      endDate: endDate,
       contacts: [
         for (final contact in contacts)
           ClientContact(
@@ -249,6 +285,15 @@ class _ClientDialogState extends State<ClientDialog>
           errorText: fieldError('status'),
           onChanged: (v) => setState(() => status = v ?? status),
         ),
+        if (editing)
+          OptionalDateField(
+            value: endDate,
+            label: 'Vertragsende',
+            valueText: (day) => 'Vertragsende am ${dateDe(day)}',
+            icon: Icons.event_busy_outlined,
+            errorText: fieldError('endDate'),
+            onChanged: (value) => setState(() => endDate = value),
+          ),
         const Text('Kontakte und Angehörige', style: AppText.h3),
         for (var i = 0; i < contacts.length; i++)
           _ContactForm(
@@ -379,4 +424,56 @@ class _ContactForm extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Asks before a contract end ends series and removes visits; lists the
+/// visits changed one by one that stay and need the office's decision.
+Future<bool> confirmContractEnd(
+  BuildContext context,
+  ContractEnd impact,
+) async {
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('Vertrag beenden?'),
+      scrollable: true,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 24),
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 460),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(impact.message),
+            if (impact.visitsToReview.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              const Text(
+                'Diese einzeln geänderten Einsätze bleiben bestehen und müssen '
+                'geklärt werden:',
+              ),
+              for (final visit in impact.visitsToReview)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    '${dateShort(visit.start)} ${timeDe(visit.start)} · '
+                    '${visit.employeeName}',
+                  ),
+                ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Zurück'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('Vertrag beenden'),
+        ),
+      ],
+    ),
+  );
+  return confirmed ?? false;
 }

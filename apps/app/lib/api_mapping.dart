@@ -46,6 +46,7 @@ Client clientFromJson(Json row) => Client(
   actualHours: row.decimal('actualHours'),
   notes: row.text('notes'),
   insuranceNumber: row.text('insuranceNumber'),
+  endDate: row.optionalDay('endDate'),
   contacts: row
       .rows('contacts')
       .map(
@@ -76,6 +77,7 @@ Json clientToJson(Client client) => {
   'status': client.status,
   'notes': client.notes,
   'insuranceNumber': client.insuranceNumber,
+  'endDate': client.endDate == null ? null : apiDate(client.endDate!),
   'contacts': [
     for (final contact in client.contacts)
       {
@@ -287,7 +289,24 @@ AffectedVisit affectedVisitFromJson(Json row) => AffectedVisit(
   serviceName: row.text('serviceName'),
   start: DateTime.parse(row.text('plannedStart')).toLocal(),
   end: DateTime.parse(row.text('plannedEnd')).toLocal(),
+  employeeName: row.text('employeeName'),
 );
+
+/// The `contractEnd` summary of a saved client or a preview; null when absent.
+ContractEnd? contractEndFromJson(Object? raw) => raw is Json
+    ? ContractEnd(
+        endDate: raw.day('endDate'),
+        seriesEnded: raw.integer('seriesEnded'),
+        removedVisits: raw
+            .rows('removedVisits')
+            .map(affectedVisitFromJson)
+            .toList(),
+        visitsToReview: raw
+            .rows('visitsToReview')
+            .map(affectedVisitFromJson)
+            .toList(),
+      )
+    : null;
 
 InvoiceLine _invoiceLineFromJson(Json line) => InvoiceLine(
   line.text('description'),
