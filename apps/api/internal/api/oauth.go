@@ -5,9 +5,12 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
+	"math"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
+	"time"
 )
 
 // Token prefixes make leaked secrets recognisable to secret scanners.
@@ -28,12 +31,21 @@ const (
 // newOpaqueToken returns a random secret with the given prefix and the hash
 // that is stored in its place.
 func newOpaqueToken(prefix string) (token, hash string, err error) {
-	buf := make([]byte, 32)
-	if _, err := rand.Read(buf); err != nil {
+	random, err := randomURLToken(32)
+	if err != nil {
 		return "", "", err
 	}
-	token = prefix + base64.RawURLEncoding.EncodeToString(buf)
+	token = prefix + random
 	return token, hashOpaqueToken(token), nil
+}
+
+// randomURLToken returns n random bytes as unpadded base64url.
+func randomURLToken(n int) (string, error) {
+	buf := make([]byte, n)
+	if _, err := rand.Read(buf); err != nil {
+		return "", err
+	}
+	return base64.RawURLEncoding.EncodeToString(buf), nil
 }
 
 func hashOpaqueToken(token string) string {
@@ -130,4 +142,8 @@ func oauthJSON(w http.ResponseWriter, status int, body any) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Pragma", "no-cache")
 	writeJSON(w, status, body)
+}
+
+func retryAfterSeconds(d time.Duration) string {
+	return strconv.Itoa(int(math.Ceil(d.Seconds())))
 }

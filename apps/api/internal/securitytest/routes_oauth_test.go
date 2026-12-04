@@ -18,3 +18,9 @@ func init() {
 		route{Method: "POST", Pattern: "/oauth/register", Public: true},
 	)
 }
+func init() {
+	routes = append(routes,
+		route{Method: "GET", Pattern: "/oauth/authorize", Public: true},
+		route{Method: "POST", Pattern: "/oauth/authorize", Public: true},
+	)
+}

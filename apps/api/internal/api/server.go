@@ -6,12 +6,10 @@ import (
 	"io"
 	"log"
 	"log/slog"
-	"math"
 	"net/http"
 	"os"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -59,6 +57,8 @@ type Server struct {
 	telemetryRelay   http.Handler
 	// registerLimiter caps OAuth client registrations per client address.
 	registerLimiter *ratelimit.Limiter
+	// ticketKey signs OAuth consent tickets; see ticketKeyFor.
+	ticketKey []byte
 }
 
 func New(cfg config.Config, pool *pgxpool.Pool) *Server {
@@ -68,6 +68,7 @@ func New(cfg config.Config, pool *pgxpool.Pool) *Server {
 		telemetryLimiter: ratelimit.New(cfg.TelemetryRateLimitPerMinute, nil),
 		telemetryRelay:   telemetry.NewRelayFromEnv(),
 		registerLimiter:  ratelimit.New(cfg.OAuthRegisterRateLimitPerMinute, nil),
+		ticketKey:        ticketKeyFor(cfg.JWTSecret),
 	}
 	if cfg.AssistantLLMBaseURL != "" && cfg.AssistantLLMModel != "" {
 		s.llm = llm.New(cfg.AssistantLLMBaseURL, cfg.AssistantLLMAPIKey, cfg.AssistantLLMModel)
@@ -148,6 +149,8 @@ func (s *Server) Handler() http.Handler {
 	r.Get("/readyz", s.readyz)
 	r.With(s.authenticateAny, s.tenantTx).Post("/mcp", s.mcp)
 	r.Post("/oauth/register", s.registerClient)
+	r.Get("/oauth/authorize", s.authorizeGet)
+	r.Post("/oauth/authorize", s.authorizeSubmit)
 	r.Get("/.well-known/oauth-protected-resource", s.protectedResourceMetadata)
 	r.Get("/.well-known/oauth-protected-resource/mcp", s.protectedResourceMetadata)
 	// ChatGPT is reported to probe the path-suffixed and OIDC-style names too.
@@ -468,8 +471,19 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 }
 
 func failRateLimited(w http.ResponseWriter, retry time.Duration, message string) {
-	w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(retry.Seconds()))))
+	w.Header().Set("Retry-After", retryAfterSeconds(retry))
 	failWith(w, http.StatusTooManyRequests, message, userMessages[message])
+}
+
+// withTenantTx runs fn in a transaction with the tenant context set, for
+// flows that resolve the tenant themselves instead of through tenantTx.
+func (s *Server) withTenantTx(ctx context.Context, tenantID string, fn func(tx pgx.Tx) error) error {
+	return pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `SELECT set_config('app.tenant_id', $1, true)`, tenantID); err != nil {
+			return err
+		}
+		return fn(tx)
+	})
 }
 
 // fail answers an error with message in English for logs and developers and,
