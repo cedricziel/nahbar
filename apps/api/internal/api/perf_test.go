@@ -45,7 +45,11 @@ func perfCases(now time.Time) []perfCase {
 		{"absences month", "/api/v1/absences?month=" + month},
 		{"absences requested", "/api/v1/absences?status=requested"},
 		{"utilization", "/api/v1/utilization?month=" + month},
+		{"utilization filtered", "/api/v1/utilization?month=" + month + "&employmentType=part_time"},
 		{"dashboard", "/api/v1/dashboard?month=" + month},
+		{"dashboard team A", "/api/v1/dashboard?month=" + month + "&team=Team+A"},
+		{"dashboard team 1", "/api/v1/dashboard?month=" + month + "&team=Team+1"},
+		{"invoices team", "/api/v1/invoices?status=issued&team=Team+A"},
 	}
 }
 

@@ -60,6 +60,10 @@ func (s *Server) listInvoices(w http.ResponseWriter, r *http.Request) {
 		args = append(args, v)
 		where = append(where, "i.client_id=$"+itoa(len(args)))
 	}
+	if team, location := r.URL.Query().Get("team"), r.URL.Query().Get("location"); team != "" || location != "" {
+		args = append(args, team, location)
+		where = append(where, invoiceEmployeeCond(len(args)-1))
+	}
 	if c.Role == "client" {
 		if c.ClientID == "" {
 			writeJSON(w, http.StatusOK, map[string]any{"items": []Invoice{}, "total": 0})

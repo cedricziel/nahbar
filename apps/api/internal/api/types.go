@@ -353,6 +353,10 @@ type Dashboard struct {
 	RunningVisits      int             `json:"runningVisits"`
 	AbsentToday        int             `json:"absentToday"`
 	RevenueCents       int             `json:"revenueCents"`
+	// Teams and Locations are the filter options; empty for field staff.
+	Teams        []string  `json:"teams"`
+	Locations    []string  `json:"locations"`
+	CalculatedAt time.Time `json:"calculatedAt"`
 }
 
 type BudgetWarning struct {

@@ -1,7 +1,9 @@
 package api
 
 import (
+	"maps"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -88,11 +90,11 @@ func (s *Server) utilization(w http.ResponseWriter, r *http.Request) {
 		FROM employees e
 		LEFT JOIN visits v ON v.employee_id=e.id AND v.tenant_id=e.tenant_id
 		     AND v.planned_start >= $2 AND v.planned_start < $3
-		WHERE e.tenant_id=$1 AND e.active=true AND `+teamScopeCond("e.team", 4)+`
-		  AND ($6 = '' OR e.team=$6) AND ($7 = '' OR e.employment_type=$7) AND ($8 = '' OR e.location=$8)
+		WHERE e.tenant_id=$1 AND e.active=true AND `+employeeFilterCond("e.", "e.id", 4)+`
+		  AND ($9 = '' OR e.employment_type=$9)
 		GROUP BY e.id, e.first_name, e.last_name, e.team, e.location, e.employment_type, e.weekly_hours, e.start_date
 		ORDER BY e.last_name, e.first_name`,
-		append([]any{c.TenantID, month, monthEnd}, append(teamScopeParams(c), q.Get("team"), employmentType, q.Get("location"))...)...)
+		append(append([]any{c.TenantID, month, monthEnd}, employeeFilterArgs(c, q.Get("team"), q.Get("location"), "")...), employmentType)...)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not load utilization")
 		return
@@ -137,29 +139,25 @@ func (s *Server) utilization(w http.ResponseWriter, r *http.Request) {
 // the active employees the caller may see.
 func (s *Server) employeeFilterOptions(r *http.Request) (teams, locations []string, err error) {
 	c := claimsFrom(r.Context())
-	for _, col := range []struct {
-		column string
-		into   *[]string
-	}{{"team", &teams}, {"location", &locations}} {
-		*col.into = []string{}
-		rows, qerr := s.q(r).Query(r.Context(), `
-			SELECT DISTINCT `+col.column+` FROM employees
-			WHERE tenant_id=$1 AND active=true AND `+col.column+` <> '' AND `+teamScopeCond("team", 2)+`
-			ORDER BY 1`, append([]any{c.TenantID}, teamScopeParams(c)...)...)
-		if qerr != nil {
-			return nil, nil, qerr
-		}
-		for rows.Next() {
-			var v string
-			if err = rows.Scan(&v); err != nil {
-				rows.Close()
-				return nil, nil, err
-			}
-			*col.into = append(*col.into, v)
-		}
-		rows.Close()
+	rows, err := s.q(r).Query(r.Context(), `
+		SELECT DISTINCT team, location FROM employees
+		WHERE tenant_id=$1 AND active=true AND `+teamScopeCond("team", 2), append([]any{c.TenantID}, teamScopeParams(c)...)...)
+	if err != nil {
+		return nil, nil, err
 	}
-	return teams, locations, nil
+	defer rows.Close()
+	teamSet, locationSet := map[string]bool{}, map[string]bool{}
+	for rows.Next() {
+		var team, location string
+		if err := rows.Scan(&team, &location); err != nil {
+			return nil, nil, err
+		}
+		teamSet[team], locationSet[location] = true, true
+	}
+	delete(teamSet, "")
+	delete(locationSet, "")
+	// Non-nil so empty lists encode as [] rather than null.
+	return append([]string{}, slices.Sorted(maps.Keys(teamSet))...), append([]string{}, slices.Sorted(maps.Keys(locationSet))...), rows.Err()
 }
 
 // utilizationDrilldown lists the visits and the pending or approved absences
