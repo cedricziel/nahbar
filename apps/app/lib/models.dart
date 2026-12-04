@@ -14,6 +14,7 @@ final _date = DateFormat('dd.MM.yyyy', 'de_DE');
 final _dateShort = DateFormat('dd.MM.', 'de_DE');
 final _month = DateFormat('MMMM yyyy', 'de_DE');
 final _weekday = DateFormat('EEEE', 'de_DE');
+final _weekdayShort = DateFormat('EEE', 'de_DE');
 final _time = DateFormat('HH:mm', 'de_DE');
 
 String euro(int cents, {bool precise = false}) =>
@@ -25,6 +26,7 @@ String einsaetze(int n) => n == 1 ? '1 Einsatz' : '$n Einsätze';
 String dateShort(DateTime d) => _dateShort.format(d);
 String monthDe(DateTime d) => _month.format(d);
 String weekdayDe(DateTime d) => _weekday.format(d);
+String weekdayShort(DateTime d) => _weekdayShort.format(d);
 String timeDe(DateTime d) => _time.format(d);
 String hours(double h) => '${h.toStringAsFixed(1).replaceAll('.', ',')} h';
 String percent(double p) => '${p.toStringAsFixed(0)} %';
