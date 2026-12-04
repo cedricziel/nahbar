@@ -620,6 +620,7 @@ class _McpKeysDialog extends StatefulWidget {
 
 class _McpKeysDialogState extends State<_McpKeysDialog> {
   final _name = TextEditingController();
+  final _allowedIps = TextEditingController();
   late Future<List<ApiKey>> _keys = appState.getApiKeys();
   String? _newKey;
   bool _saving = false;
@@ -627,6 +628,7 @@ class _McpKeysDialogState extends State<_McpKeysDialog> {
   @override
   void dispose() {
     _name.dispose();
+    _allowedIps.dispose();
     super.dispose();
   }
 
@@ -635,12 +637,19 @@ class _McpKeysDialogState extends State<_McpKeysDialog> {
     if (name.isEmpty || _saving) return;
     setState(() => _saving = true);
     await runApiAction(context, () async {
-      final key = await appState.createApiKey(name);
+      final key = await appState.createApiKey(
+        name,
+        allowedCidrs: [
+          for (final entry in _allowedIps.text.split(RegExp(r'[,\s]+')))
+            if (entry.isNotEmpty) entry,
+        ],
+      );
       if (!mounted) return;
       setState(() {
         _newKey = key;
         _keys = appState.getApiKeys();
         _name.clear();
+        _allowedIps.clear();
       });
     });
     if (mounted) setState(() => _saving = false);
@@ -729,7 +738,10 @@ class _McpKeysDialogState extends State<_McpKeysDialog> {
                       ListTile(
                         contentPadding: EdgeInsets.zero,
                         title: Text(key.name),
-                        subtitle: Text('Erstellt am ${dateDe(key.createdAt)}'),
+                        subtitle: Text(
+                          'Erstellt am ${dateDe(key.createdAt)}'
+                          '${key.allowedCidrs.isEmpty ? '' : ' · nur ${key.allowedCidrs.join(', ')}'}',
+                        ),
                         trailing: appState.canManageOffice
                             ? IconButton(
                                 onPressed: _saving ? null : () => _revoke(key),
@@ -752,6 +764,15 @@ class _McpKeysDialogState extends State<_McpKeysDialog> {
                 ),
                 onChanged: (_) => setState(() {}),
                 onSubmitted: (_) => _create(),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _allowedIps,
+                enabled: !_saving,
+                decoration: const InputDecoration(
+                  labelText: 'Erlaubte IP-Adressen (optional)',
+                  helperText: 'Komma-getrennt, z. B. 203.0.113.0/24. Leer = jede Adresse.',
+                ),
               ),
               const SizedBox(height: 8),
               FilledButton.icon(

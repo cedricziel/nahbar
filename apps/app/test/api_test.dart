@@ -34,6 +34,45 @@ void main() {
     expect(invoice.paidAt, isNull);
   });
 
+  test('API keys carry their IP allow-list to and from the server', () async {
+    Map<String, dynamic>? sent;
+    final state = makeState((request) {
+      if (request.path == '/api-keys' && request.method == 'POST') {
+        sent = request.data as Map<String, dynamic>;
+        return {'id': 'key', 'name': 'Claude', 'key': 'nk_test'};
+      }
+      return {
+        'items': [
+          {
+            'id': 'key',
+            'name': 'Claude',
+            'createdAt': '2026-12-01T10:00:00Z',
+            'allowedCidrs': ['203.0.113.0/24'],
+          },
+          {
+            'id': 'open',
+            'name': 'Offen',
+            'createdAt': '2026-12-01T10:00:00Z',
+            'allowedCidrs': null,
+          },
+        ],
+      };
+    });
+    addTearDown(state.dispose);
+
+    expect(
+      await state.createApiKey('Claude', allowedCidrs: ['203.0.113.0/24']),
+      'nk_test',
+    );
+    expect(sent, {
+      'name': 'Claude',
+      'allowedCidrs': ['203.0.113.0/24'],
+    });
+    final keys = await state.getApiKeys();
+    expect(keys.first.allowedCidrs, ['203.0.113.0/24']);
+    expect(keys.last.allowedCidrs, isEmpty);
+  });
+
   test('an unreachable API keeps the demo data and an error', () async {
     final state = makeState((request) {
       throw DioException(
