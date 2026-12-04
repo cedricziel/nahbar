@@ -266,6 +266,70 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> generateStatement(Employee employee, DateTime month) async {
+    if (connected) {
+      return _save(
+        'statement-new',
+        () => _api.generateStatement(employee.id, month),
+        (created) => statements.insert(0, created),
+      );
+    }
+    final km = trips
+        .where(
+          (t) =>
+              t.employeeName == employee.name &&
+              t.date.year == month.year &&
+              t.date.month == month.month,
+        )
+        .fold<double>(0, (sum, t) => sum + t.km);
+    statements.insert(
+      0,
+      TravelStatement(
+        id: 'ts${statements.length + 1}-${month.year}-${month.month}',
+        employeeId: employee.id,
+        employeeName: employee.name,
+        period: monthDe(month),
+        km: km,
+        status: 'draft',
+      ),
+    );
+    notifyListeners();
+  }
+
+  Future<void> submitStatement(String id) => _changeStatement(
+    id,
+    () => _api.submitStatement(id),
+    (s) => s.status = 'submitted',
+  );
+
+  Future<void> approveStatement(String id) => _changeStatement(
+    id,
+    () => _api.approveStatement(id),
+    (s) => s.status = 'approved',
+  );
+
+  Future<void> rejectStatement(String id, String reason) =>
+      _changeStatement(id, () => _api.rejectStatement(id, reason), (s) {
+        s.status = 'rejected';
+        s.note = reason;
+      });
+
+  Future<void> _changeStatement(
+    String id,
+    Future<TravelStatement> Function() request,
+    void Function(TravelStatement) demoChange,
+  ) async {
+    if (connected) {
+      return _save(
+        id,
+        request,
+        (updated) => _replace(statements, (s) => s.id == id, updated),
+      );
+    }
+    demoChange(statements.firstWhere((s) => s.id == id));
+    notifyListeners();
+  }
+
   Future<void> loadInvoice(String id) async {
     if (!connected) return;
     await _save(

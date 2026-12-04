@@ -255,6 +255,7 @@ Trip tripFromJson(Json row) => Trip(
 
 TravelStatement statementFromJson(Json row) => TravelStatement(
   id: row.text('id'),
+  employeeId: row.text('employeeId'),
   employeeName: row.text('employeeName'),
   period: monthDe(row.day('periodStart')),
   km: row.decimal('totalKm'),

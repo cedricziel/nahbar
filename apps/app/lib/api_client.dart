@@ -193,6 +193,36 @@ class ApiClient {
     );
   }
 
+  Future<TravelStatement> generateStatement(
+    String employeeId,
+    DateTime month,
+  ) async => statementFromJson(
+    await _request(
+      '/travel-statements/generate',
+      data: {
+        'employeeId': employeeId,
+        'month': '${month.year}-${month.month.toString().padLeft(2, '0')}',
+      },
+    ),
+  );
+
+  Future<TravelStatement> submitStatement(String id) async => statementFromJson(
+    await _request('/travel-statements/$id/submit', data: {}),
+  );
+
+  Future<TravelStatement> approveStatement(String id) async =>
+      statementFromJson(
+        await _request('/travel-statements/$id/approve', data: {}),
+      );
+
+  Future<TravelStatement> rejectStatement(String id, String reason) async =>
+      statementFromJson(
+        await _request(
+          '/travel-statements/$id/reject',
+          data: {'reason': reason},
+        ),
+      );
+
   Future<Invoice> invoice(String id) async =>
       invoiceFromJson(await _request('/invoices/$id'));
 
