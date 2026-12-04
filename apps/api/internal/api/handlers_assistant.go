@@ -55,10 +55,7 @@ func (s *Server) assistantChat(w http.ResponseWriter, r *http.Request) {
 	}
 
 	available := toolsForRole(claims.Role)
-	instructions := make([]assistantInstruction, 0, len(available))
-	for _, t := range available {
-		instructions = append(instructions, assistantInstruction{Name: t.Name, Description: t.Description, InputSchema: t.InputSchema})
-	}
+	instructions := toolInstructions(available)
 
 	if s.llm != nil {
 		if resp, ok := s.assistantLLMChat(r, req, claims.Role, available); ok {
@@ -72,6 +69,27 @@ func (s *Server) assistantChat(w http.ResponseWriter, r *http.Request) {
 	resp.AvailableTools = instructions
 	resp.Mode = "rules"
 	writeJSON(w, http.StatusOK, resp)
+}
+
+// assistantCapabilities tells the app which tools the user's role may use and
+// whether a language model answers ("llm") or the built-in router ("rules").
+func (s *Server) assistantCapabilities(w http.ResponseWriter, r *http.Request) {
+	mode := "rules"
+	if s.llm != nil {
+		mode = "llm"
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"mode":  mode,
+		"tools": toolInstructions(toolsForRole(claimsFrom(r.Context()).Role)),
+	})
+}
+
+func toolInstructions(tools []Tool) []assistantInstruction {
+	out := make([]assistantInstruction, 0, len(tools))
+	for _, t := range tools {
+		out = append(out, assistantInstruction{Name: t.Name, Description: t.Description, InputSchema: t.InputSchema})
+	}
+	return out
 }
 
 // ruleBasedChat is the default, deterministic path: one keyword-matched tool call.
