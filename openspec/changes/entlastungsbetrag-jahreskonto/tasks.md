@@ -15,10 +15,10 @@
 
 ## 3. App
 
-- [ ] 3.1 Budgetseite zeigt je Kunde Anspruch, Verbrauch, Übertrag mit Verfallsdatum und verfügbar; Widget-Test bei 320 px besteht
-- [ ] 3.2 Kundendetailseite zeigt das Jahreskonto und den Hinweis auf verfallenden Übertrag; Widget-Test bei 320 px besteht
-- [ ] 3.3 „Meine Betreuung“ zeigt dem Kunden sein Jahreskonto; Widget-Test bei 320 px besteht
-- [ ] 3.4 Bestätigungsdialog nennt den verfügbaren statt des Monatsbudgets; `flutter test` besteht
+- [x] 3.1 Budgetseite zeigt je Kunde Anspruch, Verbrauch, Übertrag mit Verfallsdatum und verfügbar; Widget-Test bei 320 px besteht
+- [x] 3.2 Kundendetailseite zeigt das Jahreskonto und den Hinweis auf verfallenden Übertrag; Widget-Test bei 320 px besteht
+- [x] 3.3 „Meine Betreuung“ zeigt dem Kunden sein Jahreskonto; Widget-Test bei 320 px besteht
+- [x] 3.4 Bestätigungsdialog nennt den verfügbaren statt des Monatsbudgets; `flutter test` besteht
 
 ## 4. Auslieferung
 

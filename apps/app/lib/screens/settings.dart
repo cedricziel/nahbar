@@ -420,7 +420,7 @@ class _TenantTab extends StatelessWidget {
                         ),
                         SizedBox(height: 4),
                         Text(
-                          '131,00 € monatlich · Verhinderungspflege 1.612,00 € jährlich, beides pro Kunde überschreibbar',
+                          'Monatsbetrag nach § 45b SGB XI mit Übertrag bis 30.06. des Folgejahres · Verhinderungspflege als Jahresbetrag nach § 42a SGB XI · gesetzliche Beträge mit Gültigkeitsdatum, pro Kunde überschreibbar',
                           style: TextStyle(
                             fontSize: 11,
                             color: NahbarColors.muted,

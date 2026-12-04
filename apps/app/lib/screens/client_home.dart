@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
+import '../budget_account_view.dart';
 import '../models.dart';
 import '../sign_out.dart';
 import '../theme.dart';
@@ -94,34 +95,11 @@ class _Budget extends StatelessWidget {
   final Client client;
 
   @override
-  Widget build(BuildContext context) {
-    final remaining = client.remainingCents;
-    return SectionCard(
-      title: 'Entlastungsbetrag',
-      subtitle: monthDe(DateTime.now()),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            '${euro(remaining < 0 ? 0 : remaining)} verfügbar',
-            style: AppText.h2,
-          ),
-          const SizedBox(height: 10),
-          SoftProgress(
-            value: client.budgetPercent,
-            color: client.budgetPercent >= 80
-                ? NahbarColors.amber
-                : NahbarColors.teal,
-          ),
-          const SizedBox(height: 8),
-          Text(
-            '${euro(client.usedCents)} von ${euro(client.budgetCents)} verbraucht',
-            style: AppText.small,
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => SectionCard(
+    title: 'Entlastungsbetrag',
+    subtitle: 'Jahreskonto ${client.account.year}',
+    child: BudgetAccountView(client),
+  );
 }
 
 class _VisitList extends StatelessWidget {

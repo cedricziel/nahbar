@@ -169,8 +169,9 @@ class _BudgetOverrunDialogState extends State<_BudgetOverrunDialog> {
             children: [
               Text(
                 '${widget.subject} über ${euro(widget.amountCents, precise: true)} '
-                'übersteigt das Monatsbudget von ${euro(widget.budgetCents, precise: true)} '
-                'um ${euro(overrun, precise: true)}. Bitte begründe die Freigabe.',
+                'übersteigt das verfügbare Budget der Leistungsmonate um '
+                '${euro(overrun, precise: true)}. Gedeckt sind '
+                '${euro(widget.budgetCents, precise: true)}. Bitte begründe die Freigabe.',
               ),
               const SizedBox(height: 12),
               TextField(

@@ -33,9 +33,22 @@ class _BudgetsPageState extends State<BudgetsPage> {
     final visible = _onlyWarnings
         ? active.where((c) => c.budgetPercent >= 80).toList()
         : active;
-    final totalBudget = active.fold<int>(0, (s, c) => s + c.budgetCents);
+    final year = DateTime.now().year;
+    final totalAvailable = active.fold<int>(
+      0,
+      (s, c) => s + c.account.availableCents,
+    );
+    final totalBilled = active.fold<int>(
+      0,
+      (s, c) => s + c.account.billedCents,
+    );
+    final totalCarryOver = active.fold<int>(
+      0,
+      (s, c) => s + c.account.carryOverRemainingCents,
+    );
     final totalUsed = active.fold<int>(0, (s, c) => s + c.usedCents);
     final warnings = active.where((c) => c.budgetPercent >= 80).toList();
+    final rates = _rates(active);
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
@@ -45,7 +58,7 @@ class _BudgetsPageState extends State<BudgetsPage> {
           PageHeader(
             title: 'Budgetsteuerung',
             subtitle:
-                '${monthDe(DateTime.now())} · Entlastungsbetrag und Verhinderungspflege im Blick',
+                'Jahreskonto $year · Entlastungsbetrag und Verhinderungspflege im Blick',
             actions: [
               ExportButton(
                 state: _state,
@@ -68,32 +81,33 @@ class _BudgetsPageState extends State<BudgetsPage> {
               SizedBox(
                 width: 250,
                 child: KpiCard(
-                  label: 'Budget gesamt',
-                  value: euro(totalBudget),
+                  label: 'Verfügbar',
+                  value: euro(totalAvailable),
                   icon: Icons.account_balance_wallet_outlined,
                   color: NahbarColors.teal,
-                  footnote: '${active.length} aktive Kunden',
+                  footnote: totalCarryOver > 0
+                      ? 'davon ${euro(totalCarryOver)} Übertrag bis 30.06.'
+                      : '${active.length} aktive Kunden',
                 ),
               ),
               SizedBox(
                 width: 250,
                 child: KpiCard(
-                  label: 'Verbraucht',
-                  value: euro(totalUsed),
+                  label: 'Abgerechnet',
+                  value: euro(totalBilled),
                   icon: Icons.trending_up,
                   color: NahbarColors.amber,
-                  footnote:
-                      '${(totalUsed / totalBudget * 100).toStringAsFixed(0)} % des Monatsbudgets',
+                  footnote: 'an Pflegekassen im Jahr $year',
                 ),
               ),
               SizedBox(
                 width: 250,
                 child: KpiCard(
-                  label: 'Noch verfügbar',
-                  value: euro(totalBudget - totalUsed),
+                  label: 'Offen',
+                  value: euro(totalUsed),
                   icon: Icons.savings_outlined,
                   color: NahbarColors.green,
-                  footnote: 'Rest bis Monatsende',
+                  footnote: 'erbracht, noch nicht abgerechnet',
                 ),
               ),
               SizedBox(
@@ -103,7 +117,7 @@ class _BudgetsPageState extends State<BudgetsPage> {
                   value: '${warnings.length}',
                   icon: Icons.warning_amber_rounded,
                   color: NahbarColors.rose,
-                  footnote: 'ab 80 % Verbrauch',
+                  footnote: 'Offenes ab 80 % des Verfügbaren',
                 ),
               ),
             ],
@@ -112,9 +126,9 @@ class _BudgetsPageState extends State<BudgetsPage> {
           SectionCard(
             title: 'Kundenbudgets',
             table: true,
-            tableMinWidth: 1040,
+            tableMinWidth: 1180,
             mobileChild: _MobileBudgetList(clients: visible, state: _state),
-            subtitle: 'Verbrauch aus abgeschlossenen Einsätzen · Limit 131,00 € je Monat',
+            subtitle: 'Anspruch ab Leistungsbeginn · Übertrag bis 30.06. des Folgejahres',
             action: Row(
               children: [
                 FilterChip(
@@ -154,10 +168,11 @@ class _BudgetsPageState extends State<BudgetsPage> {
                     children: [
                       Cell(Text('KUNDE', style: AppText.label), flex: 3),
                       Cell(Text('PFLEGEGRAD', style: AppText.label)),
-                      Cell(Text('BUDGET', style: AppText.label)),
-                      Cell(Text('VERBRAUCHT', style: AppText.label)),
-                      Cell(Text('REST', style: AppText.label)),
-                      Cell(Text('AUSLASTUNG', style: AppText.label), flex: 2),
+                      Cell(Text('ANSPRUCH', style: AppText.label)),
+                      Cell(Text('ABGERECHNET', style: AppText.label)),
+                      Cell(Text('ÜBERTRAG', style: AppText.label)),
+                      Cell(Text('VERFÜGBAR', style: AppText.label)),
+                      Cell(Text('OFFEN', style: AppText.label), flex: 2),
                       Cell(Text('STATUS', style: AppText.label)),
                       SizedBox(width: 90),
                     ],
@@ -181,28 +196,32 @@ class _BudgetsPageState extends State<BudgetsPage> {
               final wide = constraints.maxWidth > 1000;
               final rules = SectionCard(
                 title: 'Budgetregeln',
-                subtitle: 'Konfigurierbar je Mandant und Kunde',
+                subtitle:
+                    'Beträge mit Gültigkeitsdatum, pro Kunde überschreibbar',
                 child: Column(
                   children: [
                     _RuleTile(
                       icon: Icons.euro_outlined,
                       title: 'Entlastungsbetrag',
-                      value: '131,00 € / Monat',
-                      detail: '§ 45b SGB XI, pro Kunde überschreibbar',
+                      value: '${euro(rates.monthly, precise: true)} / Monat',
+                      detail:
+                          '§ 45b SGB XI · Übertrag bis 30.06. des Folgejahres',
                       color: NahbarColors.teal,
                     ),
                     _RuleTile(
                       icon: Icons.shield_outlined,
                       title: 'Verhinderungspflege',
-                      value: '1.612,00 € / Jahr',
-                      detail: 'Getrenntes Jahresbudget, eigene Rechnung',
+                      value: rates.respite > 0
+                          ? '${euro(rates.respite, precise: true)} / Jahr'
+                          : 'ab Pflegegrad 2',
+                      detail: '§ 42a SGB XI · Gemeinsamer Jahresbetrag',
                       color: NahbarColors.violet,
                     ),
                     _RuleTile(
                       icon: Icons.warning_amber_outlined,
                       title: 'Warnschwellen',
                       value: '80 % / 100 %',
-                      detail: 'Ab 100 % nur mit Freigabe durch PDL oder Büro',
+                      detail: 'Offenes gegen Verfügbares; darüber nur mit Freigabe durch PDL oder Büro',
                       color: NahbarColors.amber,
                     ),
                   ],
@@ -276,7 +295,7 @@ class _BudgetsPageState extends State<BudgetsPage> {
                       DropdownMenuItem(
                         value: c,
                         child: Text(
-                          '${c.name} · ${euro(c.usedCents)} / ${euro(c.budgetCents)}',
+                          '${c.name} · ${euro(c.usedCents)} offen / ${euro(c.account.availableCents)} verfügbar',
                         ),
                       ),
                   ],
@@ -331,6 +350,7 @@ class _BudgetRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final account = client.account;
     final color = client.budgetPercent >= 100
         ? NahbarColors.rose
         : client.budgetPercent >= 80
@@ -381,19 +401,28 @@ class _BudgetRow extends StatelessWidget {
           Cell(CareLevelChip(client.careLevel)),
           Cell(
             Text(
-              euro(client.budgetCents),
+              euro(account.accruedCents),
               style: const TextStyle(fontSize: 12),
             ),
           ),
           Cell(
             Text(
-              euro(client.usedCents),
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+              euro(account.billedCents),
+              style: const TextStyle(fontSize: 12),
+            ),
+          ),
+          Cell(
+            Tooltip(
+              message: account.carryOverNotice ?? 'Kein Übertrag',
+              child: Text(
+                euro(account.carryOverRemainingCents),
+                style: const TextStyle(fontSize: 12),
+              ),
             ),
           ),
           Cell(
             Text(
-              euro(client.remainingCents),
+              euro(account.availableCents),
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
@@ -406,7 +435,7 @@ class _BudgetRow extends StatelessWidget {
             child: Row(
               children: [
                 SizedBox(
-                  width: 100,
+                  width: 70,
                   child: SoftProgress(
                     value: client.budgetPercent,
                     color: color,
@@ -414,12 +443,15 @@ class _BudgetRow extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 7),
-                Text(
-                  '${client.budgetPercent.toStringAsFixed(0)} %',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
-                    color: color,
+                Flexible(
+                  child: Text(
+                    '${euro(client.usedCents)} · ${client.budgetPercent.toStringAsFixed(0)} %',
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: color,
+                    ),
                   ),
                 ),
               ],
@@ -596,7 +628,7 @@ Download _budgetsCsv(List<Client> clients) => csvDownload('budgets', [
         [
           c.name,
           c.careLevel,
-          CsvNumber.cents(c.budgetCents),
+          CsvNumber.cents(c.account.availableCents),
           CsvNumber.cents(c.usedCents),
           CsvNumber.cents(c.remainingCents),
           CsvNumber(c.budgetPercent, 0),
@@ -647,9 +679,11 @@ class _MobileBudgetList extends StatelessWidget {
                 const SizedBox(height: 8),
                 Row(
                   children: [
-                    Text(
-                      '${euro(c.usedCents)} von ${euro(c.budgetCents)}',
-                      style: const TextStyle(fontSize: 11.5),
+                    Flexible(
+                      child: Text(
+                        '${euro(c.usedCents)} offen · ${euro(c.account.availableCents)} verfügbar',
+                        style: const TextStyle(fontSize: 11.5),
+                      ),
                     ),
                     const Spacer(),
                     Text(
@@ -672,6 +706,20 @@ class _MobileBudgetList extends StatelessWidget {
                       : NahbarColors.teal,
                   height: 5,
                 ),
+                const SizedBox(height: 5),
+                Text(
+                  'Anspruch ${euro(c.account.accruedCents)} · abgerechnet ${euro(c.account.billedCents)}',
+                  style: AppText.small,
+                ),
+                if (c.account.carryOverNotice case final notice?)
+                  Text(
+                    notice,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: NahbarColors.amber,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 Align(
                   alignment: Alignment.centerRight,
                   child: _ReleaseButton(client: c, state: state),
@@ -698,8 +746,7 @@ class _ReleaseButton extends StatelessWidget {
           (i) =>
               i.clientId == client.id &&
               i.status == 'draft' &&
-              client.budgetCents > 0 &&
-              i.totalCents > client.budgetCents,
+              i.totalCents > client.account.availableCents,
         )
         .firstOrNull;
     if (draft == null) return const SizedBox.shrink();
@@ -708,4 +755,19 @@ class _ReleaseButton extends StatelessWidget {
       child: const Text('Freigeben', style: TextStyle(fontSize: 11)),
     );
   }
+}
+
+/// The monthly Entlastungsbetrag and the yearly Verhinderungspflege amount
+/// that apply to clients without own amounts; 0 when no client shows one.
+({int monthly, int respite}) _rates(List<Client> clients) {
+  var monthly = 0, respite = 0;
+  for (final c in clients) {
+    if (c.budgetCents == null && monthly == 0) {
+      monthly = c.account.monthlyRateCents;
+    }
+    respite = respite > c.account.verhinderungYearlyCents
+        ? respite
+        : c.account.verhinderungYearlyCents;
+  }
+  return (monthly: monthly == 0 ? demoMonthlyCents : monthly, respite: respite);
 }

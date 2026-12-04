@@ -59,7 +59,7 @@ Response<dynamic> _conflict(
           }
           if (data['overrideBudget'] != true) {
             return refuse({
-              'message': 'Die Rechnung übersteigt das Monatsbudget.',
+              'message': 'Die Rechnung übersteigt das verfügbare Budget.',
               'reason': 'budget_exceeded',
               'totalCents': 21000,
               'budgetCents': 13100,

@@ -45,7 +45,7 @@ Map<String, dynamic> _invoice(String status) => {
                   requestOptions: request,
                   statusCode: 409,
                   data: {
-                    'error': 'Die Rechnung übersteigt das Monatsbudget.',
+                    'error': 'Die Rechnung übersteigt das verfügbare Budget.',
                     'reason': 'budget_exceeded',
                     'totalCents': 21000,
                     'budgetCents': 13100,
@@ -75,8 +75,14 @@ Map<String, dynamic> _invoice(String status) => {
                 'lastName': 'Kunde',
                 'birthDate': '1940-01-01',
                 'careLevel': 2,
-                'budgetCents': 13100,
-                'usedCents': 21000,
+                'budgetCents': null,
+                'budget': {
+                  'year': 2026,
+                  'monthlyRateCents': 13100,
+                  'accruedCents': 13100,
+                  'billedCents': 0,
+                  'availableCents': 13100,
+                },
                 'status': 'active',
               },
             ],
@@ -144,7 +150,8 @@ void main() {
     expect(
       find.textContaining(
         'Die Rechnung über ${euro(21000, precise: true)} übersteigt das '
-        'Monatsbudget von ${euro(13100, precise: true)} um ${euro(7900, precise: true)}.',
+        'verfügbare Budget der Leistungsmonate um ${euro(7900, precise: true)}. '
+        'Gedeckt sind ${euro(13100, precise: true)}.',
       ),
       findsOneWidget,
     );

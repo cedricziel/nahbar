@@ -7,7 +7,7 @@ import '../theme.dart';
 import 'form_dialog.dart';
 
 /// Create ([existing] null) or edit a client: master data, contacts, payer,
-/// assignment of benefits (Abtretung) and monthly budget.
+/// assignment of benefits (Abtretung) and an own monthly Entlastungsbetrag.
 Future<bool> showClientDialog(BuildContext context, {Client? existing}) async {
   final saved = await showDialog<bool>(
     context: context,
@@ -60,7 +60,10 @@ class _ClientDialogState extends State<ClientDialog>
     text: widget.existing?.insuranceNumber,
   );
   late final budget = TextEditingController(
-    text: decimalText((widget.existing?.budgetCents ?? 13100) / 100),
+    text: switch (widget.existing?.budgetCents) {
+      final cents? => decimalText(cents / 100),
+      null => '',
+    },
   );
   late final contacts = [
     for (final contact in widget.existing?.contacts ?? const <ClientContact>[])
@@ -117,7 +120,7 @@ class _ClientDialogState extends State<ClientDialog>
           assignmentUntil != null &&
           assignmentUntil!.isBefore(assignmentFrom!))
         'assignmentValidUntil': 'Das Ende liegt vor dem Beginn.',
-      if (parseCents(budget.text) == null)
+      if (budget.text.trim().isNotEmpty && parseCents(budget.text) == null)
         'budgetCents': 'Gib einen Betrag in Euro an.',
     };
   }
@@ -171,7 +174,7 @@ class _ClientDialogState extends State<ClientDialog>
       payerId: payerId,
       assignmentSigned: assignment && signed,
       billingMode: assignment ? 'Abtretung' : 'Privatrechnung',
-      budgetCents: parseCents(budget.text)!,
+      budgetCents: parseCents(budget.text),
       usedCents: widget.existing?.usedCents ?? 0,
       status: status,
       plannedHours: widget.existing?.plannedHours ?? 0,
@@ -296,7 +299,7 @@ class _ClientDialogState extends State<ClientDialog>
         ],
         textField(
           budget,
-          'Monatsbudget in €',
+          'Eigener Monatsbetrag in € (leer: gesetzlicher Betrag)',
           errorText: fieldError('budgetCents'),
           keyboard: const TextInputType.numberWithOptions(decimal: true),
         ),

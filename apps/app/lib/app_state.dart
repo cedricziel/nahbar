@@ -454,7 +454,9 @@ class AppState extends ChangeNotifier {
   List<BudgetWarning> get budgetWarnings =>
       clients
           .where((c) => c.status == 'active' && c.budgetPercent >= 80)
-          .map((c) => BudgetWarning(c.name, c.budgetCents, c.usedCents))
+          .map(
+            (c) => BudgetWarning(c.name, c.account.availableCents, c.usedCents),
+          )
           .toList()
         ..sort((a, b) => b.percent.compareTo(a.percent));
   double get averageUtilization {

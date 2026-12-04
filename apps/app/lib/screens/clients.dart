@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../api_mapping.dart';
 import '../app_state.dart';
+import '../budget_account_view.dart';
 import '../csv_export.dart';
 import '../download.dart';
 import '../models.dart';
@@ -213,7 +214,7 @@ Download _clientsCsv(List<Client> clients) => csvDownload('kunden', [
           c.careLevel,
           c.payer,
           c.billingMode,
-          CsvNumber.cents(c.budgetCents),
+          CsvNumber.cents(c.account.monthlyRateCents),
           CsvNumber.cents(c.usedCents),
           c.statusLabel,
         ],
@@ -397,7 +398,7 @@ class _ClientRow extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        ' / ${euro(client.budgetCents)}',
+                        ' / ${euro(client.account.availableCents)}',
                         style: const TextStyle(
                           fontSize: 11,
                           color: NahbarColors.muted,
@@ -710,7 +711,8 @@ class ClientDetailPage extends StatelessWidget {
                       );
                       final budget = SectionCard(
                         title: 'Budget & Leistungen',
-                        subtitle: 'Monatlicher Entlastungsbetrag',
+                        subtitle:
+                            'Jahreskonto ${client.account.year} · Entlastungsbetrag',
                         action: StatusChip(
                           '${client.budgetPercent.toStringAsFixed(0)} %',
                           client.budgetPercent >= 80
@@ -720,50 +722,7 @@ class ClientDetailPage extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                Text(
-                                  euro(client.usedCents),
-                                  style: const TextStyle(
-                                    fontSize: 30,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: -0.8,
-                                  ),
-                                ),
-                                Flexible(
-                                  child: Padding(
-                                    padding: const EdgeInsets.only(
-                                      bottom: 5,
-                                      left: 6,
-                                    ),
-                                    child: Text(
-                                      'von ${euro(client.budgetCents)}',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: AppText.small,
-                                    ),
-                                  ),
-                                ),
-                                const Spacer(),
-                                Text(
-                                  '${euro(client.remainingCents)} übrig',
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: NahbarColors.teal,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 10),
-                            SoftProgress(
-                              value: client.budgetPercent,
-                              height: 10,
-                              color: client.budgetPercent >= 80
-                                  ? NahbarColors.amber
-                                  : NahbarColors.teal,
-                            ),
+                            BudgetAccountView(client),
                             const SizedBox(height: 22),
                             const Text(
                               'Geplante Leistungen',
@@ -785,12 +744,6 @@ class ClientDetailPage extends StatelessWidget {
                                 name: 'Hauswirtschaft',
                                 detail: '4,0 h geplant · 4,0 h erbracht',
                                 amount: 2600,
-                              ),
-                              const Divider(height: 24),
-                              InfoRow(
-                                label: 'Verhinderungspflege',
-                                value: '1.612,00 € Jahresbudget · 420,00 € verbraucht',
-                                icon: Icons.shield_outlined,
                               ),
                             ],
                           ],
@@ -1020,11 +973,13 @@ class _MobileClientList extends StatelessWidget {
                 const SizedBox(height: 8),
                 Row(
                   children: [
-                    Text(
-                      '${euro(c.usedCents)} / ${euro(c.budgetCents)}',
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
+                    Flexible(
+                      child: Text(
+                        '${euro(c.usedCents)} offen / ${euro(c.account.availableCents)} verfügbar',
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                     const Spacer(),

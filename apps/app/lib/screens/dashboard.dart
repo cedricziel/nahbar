@@ -653,7 +653,7 @@ class _BudgetWarningRow extends StatelessWidget {
           SoftProgress(value: warning.percent, color: color, height: 6),
           const SizedBox(height: 4),
           Text(
-            '${euro(warning.usedCents)} von ${euro(warning.budgetCents)}',
+            '${euro(warning.usedCents)} offen · ${euro(warning.budgetCents)} verfügbar',
             style: const TextStyle(fontSize: 11, color: NahbarColors.muted),
           ),
         ],
