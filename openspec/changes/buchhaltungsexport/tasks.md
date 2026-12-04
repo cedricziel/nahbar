@@ -9,8 +9,8 @@
 
 ## 2. App
 
-- [ ] 2.1 Export-Dialog mit Zeitraum und Format an den Button „Export“ hängen; Widget-Test besteht
-- [ ] 2.2 Layout bei 320 px prüfen; Widget-Test ohne Überlauf besteht
+- [x] 2.1 Export-Dialog mit Zeitraum und Format an den Button „Export“ hängen; Widget-Test besteht
+- [x] 2.2 Layout bei 320 px prüfen; Widget-Test ohne Überlauf besteht
 
 ## 3. Später
 
