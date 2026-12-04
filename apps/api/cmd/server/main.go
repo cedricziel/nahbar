@@ -13,6 +13,7 @@ import (
 	"matthias/api/internal/api"
 	"matthias/api/internal/config"
 	"matthias/api/internal/db"
+	"matthias/api/internal/retention"
 )
 
 func main() {
@@ -39,6 +40,14 @@ func main() {
 		}
 		ownerPool.Close()
 		slog.Info("migrations applied")
+	}
+
+	jobsCtx, stopJobs := context.WithCancel(ctx)
+	defer stopJobs()
+	if cfg.RetentionLocationDays > 0 {
+		go retention.Schedule(jobsCtx, 24*time.Hour, retention.RunAndLog(pool, cfg.RetentionLocationDays))
+	} else {
+		slog.Info("location retention disabled")
 	}
 
 	server := &http.Server{
