@@ -7,7 +7,11 @@ Ziel: Docker Compose auf TrueNAS Scale, erreichbar über Pangolin unter
 
 1. Dataset auf Hive anlegen, z. B. `/mnt/hive/apps/matthias`.
 2. `.env` aus `.env.example` kopieren und echte Werte setzen:
-   `POSTGRES_PASSWORD`, `JWT_SECRET` (mindestens 32 Zeichen), `CORS_ORIGINS`.
+   `POSTGRES_PASSWORD`, `JWT_SECRET` (mindestens 32 Zeichen), `APP_DB_PASSWORD`
+   (Passwort der DB-Rolle `matthias_app`, nur Buchstaben und Ziffern, z. B.
+   `openssl rand -hex 24`; der Dienst `migrate` setzt es bei jedem Deploy) und
+   `CORS_ORIGINS`. `SEED_DEMO` bleibt `false`: nur mit `true` legt der Seed die
+   Demo-Mandanten mit dem öffentlichen Passwort `demo1234` an.
 3. Pangolin-Ressource anlegen:
    - Domain: `nahbar.58lab.org`
    - Ziel: `http://<hive-lan-ip>:8088`

@@ -32,6 +32,11 @@ ssh "$HIVE_HOST" "test -f '$HIVE_DEST/.env'" || {
   exit 1
 }
 
+ssh "$HIVE_HOST" "grep -q '^APP_DB_PASSWORD=.' '$HIVE_DEST/.env'" || {
+  echo "$HIVE_DEST/.env on $HIVE_HOST lacks APP_DB_PASSWORD. Add it (see deploy/hive/.env.example) before deploying."
+  exit 1
+}
+
 echo "==> Sync release to $HIVE_HOST:$HIVE_DEST"
 ssh "$HIVE_HOST" "mkdir -p '$HIVE_DEST'"
 rsync -az --exclude '.env' --exclude 'data' --exclude 'releases' \
