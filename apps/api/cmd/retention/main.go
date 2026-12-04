@@ -1,13 +1,14 @@
-// Command retention runs the location data retention once, for manual runs or
-// an external scheduler. It uses the application database role, so row-level
-// security applies per tenant. RETENTION_LOCATION_DAYS selects the age.
+// Command retention runs the retention jobs once, for manual runs or an
+// external scheduler: the location purge (RETENTION_LOCATION_DAYS, 0 skips
+// it) and the erasure of archived clients and employees whose retention
+// periods are over. It uses the application database role, so row-level
+// security applies per tenant.
 package main
 
 import (
 	"context"
 	"log/slog"
 	"os"
-	"time"
 
 	"matthias/api/internal/config"
 	"matthias/api/internal/db"
@@ -16,10 +17,6 @@ import (
 
 func main() {
 	cfg := config.Load()
-	if cfg.RetentionLocationDays <= 0 {
-		slog.Info("location retention disabled", "RETENTION_LOCATION_DAYS", cfg.RetentionLocationDays)
-		return
-	}
 	ctx := context.Background()
 	pool, err := db.Open(ctx, cfg.DatabaseURL)
 	if err != nil {
@@ -28,10 +25,8 @@ func main() {
 	}
 	defer pool.Close()
 
-	res, err := retention.Purge(ctx, pool, time.Now(), cfg.RetentionLocationDays)
-	if err != nil {
-		slog.Error("location retention failed", "error", err)
+	purgeErr := retention.PurgeAndLog(ctx, pool, cfg.RetentionLocationDays)
+	if err := retention.EraseAndLog(ctx, pool); err != nil || purgeErr != nil {
 		os.Exit(1)
 	}
-	slog.Info("location retention finished", "days", cfg.RetentionLocationDays, "tenants", res.Tenants, "visits", res.Visits, "trips", res.Trips, "tripLabels", res.Labels)
 }

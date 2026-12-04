@@ -1,0 +1,116 @@
+package retention
+
+import (
+	"context"
+	"testing"
+)
+
+// archivedClient adds a client archived today whose last visit and issued
+// invoice lie the given number of years back.
+func (e *env) archivedClient(t *testing.T, tn tenant, years int) (client, visit, invoice string) {
+	t.Helper()
+	at := now.AddDate(-years, 0, 0)
+	client = e.scalar(t, `INSERT INTO clients (tenant_id, first_name, last_name, birth_date, street, insurance_number, archived_at)
+		VALUES ($1,'Klara','Alt','1930-02-03','Hauptstr. 1','B987654321',now()) RETURNING id::text`, tn.id)
+	visit = e.scalar(t, `INSERT INTO visits (tenant_id, client_id, employee_id, service_type_id, planned_start, planned_end,
+			actual_start, actual_end, status, price_cents, notes, signature_data, start_lat)
+		VALUES ($1,$2,$3,$4,$5,$5::timestamptz + interval '1 hour',$5,$5::timestamptz + interval '1 hour',
+			'completed',3000,'Blutdruck gemessen','data:image/png;base64,AA==',51.2) RETURNING id::text`,
+		tn.id, client, tn.employee, tn.service, at)
+	e.scalar(t, `INSERT INTO visit_attachments (tenant_id, visit_id, kind, content_type, filename, size_bytes, data)
+		VALUES ($1,$2,'photo','image/png','foto.png',1,'\x01') RETURNING id::text`, tn.id, visit)
+	e.scalar(t, `INSERT INTO client_documents (tenant_id, client_id, kind, content_type, filename, size_bytes, data)
+		VALUES ($1,$2,'betreuungsvertrag','application/pdf','vertrag.pdf',4,'%PDF') RETURNING id::text`, tn.id, client)
+	invoice = e.scalar(t, `INSERT INTO invoices (tenant_id, number, client_id, period_start, period_end, status,
+			subtotal_cents, total_cents, issued_at)
+		VALUES ($1,'R-'||left(gen_random_uuid()::text,8),$2,$3::timestamptz::date,$3::timestamptz::date,'issued',3000,3000,$3)
+		RETURNING id::text`, tn.id, client, at)
+	return client, visit, invoice
+}
+
+func (e *env) count(t *testing.T, sql string, args ...any) string {
+	t.Helper()
+	return e.scalar(t, `SELECT (`+sql+`)::text`, args...)
+}
+
+func TestEraseHonoursEachTenantsPeriods(t *testing.T) {
+	e := newEnv(t)
+	a, b := e.newTenant(t), e.newTenant(t)
+	e.scalar(t, `UPDATE tenants SET care_record_retention_years=10 WHERE id=$1 RETURNING id::text`, b.id)
+
+	careOver, careVisit, _ := e.archivedClient(t, a, 5)
+	allOver, allVisit, allInvoice := e.archivedClient(t, a, 12)
+	bCareKept, bVisit, _ := e.archivedClient(t, b, 5)
+	active := e.scalar(t, `UPDATE clients SET notes='bleibt' WHERE id=$1 RETURNING id::text`, b.client)
+
+	res, err := Erase(context.Background(), e.app, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.CareRecords < 2 || res.Anonymized < 1 {
+		t.Fatalf("result %+v", res)
+	}
+
+	if got := e.count(t, `SELECT notes || signature_data FROM visits WHERE id=$1`, careVisit); got != "" {
+		t.Errorf("care records kept after the care period: %q", got)
+	}
+	if got := e.count(t, `SELECT count(*) FROM visit_attachments WHERE visit_id=$1`, careVisit); got != "0" {
+		t.Errorf("%s photos kept after the care period", got)
+	}
+	if got := e.count(t, `SELECT last_name || insurance_number || (SELECT count(*) FROM client_documents WHERE client_id=$1) FROM clients WHERE id=$1`, careOver); got != "AltB9876543211" {
+		t.Errorf("identity or documents gone before the billing period ended: %q", got)
+	}
+
+	if got := e.count(t, `SELECT first_name || street || insurance_number || birth_date FROM clients WHERE id=$1`, allOver); got != "Anonymisiert1900-01-01" {
+		t.Errorf("client not anonymised: %q", got)
+	}
+	if got := e.count(t, `SELECT count(*) FROM client_documents WHERE client_id=$1`, allOver); got != "0" {
+		t.Errorf("%s documents kept after every period", got)
+	}
+	if got := e.count(t, `SELECT (start_lat IS NULL)::text || price_cents FROM visits WHERE id=$1`, allVisit); got != "true3000" {
+		t.Errorf("visit after anonymisation: %q", got)
+	}
+	if got := e.count(t, `SELECT total_cents::text || status FROM invoices WHERE id=$1`, allInvoice); got != "3000issued" {
+		t.Errorf("invoice changed: %q", got)
+	}
+
+	if got := e.count(t, `SELECT notes FROM visits WHERE id=$1`, bVisit); got != "Blutdruck gemessen" {
+		t.Errorf("tenant B's longer care period was ignored: %q", got)
+	}
+	if got := e.count(t, `SELECT care_records_erased_at IS NULL FROM clients WHERE id=$1`, bCareKept); got != "true" {
+		t.Error("tenant B's client was marked as erased")
+	}
+	if got := e.count(t, `SELECT notes FROM clients WHERE id=$1`, active); got != "bleibt" {
+		t.Errorf("an active client changed: %q", got)
+	}
+	if got := e.count(t, `SELECT count(*) FROM audit_log WHERE tenant_id=$1 AND user_id IS NULL
+		AND action IN ('erase_care_records','anonymize')`, a.id); got != "3" {
+		t.Errorf("tenant A has %s audit entries of the job, want 3", got)
+	}
+
+	again, err := Erase(context.Background(), e.app, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := e.count(t, `SELECT count(*) FROM audit_log WHERE tenant_id=$1 AND user_id IS NULL`, a.id); got != "3" {
+		t.Errorf("second run wrote more audit entries (%s); result %+v", got, again)
+	}
+}
+
+func TestEraseAnonymisesArchivedEmployees(t *testing.T) {
+	e := newEnv(t)
+	tn := e.newTenant(t)
+	e.scalar(t, `UPDATE employees SET home_address='Gartenweg 5', archived_at=now(), active=false WHERE id=$1 RETURNING id::text`, tn.employee)
+	trip := e.scalar(t, `INSERT INTO trips (tenant_id, employee_id, trip_date, from_label, to_label, distance_km, amount_cents)
+		VALUES ($1,$2,$3,'Gartenweg 5','Klara Alt',7.5,225) RETURNING id::text`, tn.id, tn.employee, now.AddDate(-12, 0, 0).Format("2006-01-02"))
+
+	if _, err := Erase(context.Background(), e.app, now); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.count(t, `SELECT first_name || home_address FROM employees WHERE id=$1`, tn.employee); got != "Anonymisiert" {
+		t.Errorf("employee not anonymised: %q", got)
+	}
+	if got := e.count(t, `SELECT from_label || '>' || to_label || ' ' || distance_km || ' ' || amount_cents FROM trips WHERE id=$1`, trip); got != "Wohnung>Kunde 7.5 225" {
+		t.Errorf("trip after anonymisation: %q", got)
+	}
+}
