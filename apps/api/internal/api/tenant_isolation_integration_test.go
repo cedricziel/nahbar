@@ -144,3 +144,17 @@ func TestAssignmentsRejectForeignReferences(t *testing.T) {
 	own := e.expect(t, 201, "POST", "/api/v1/assignments", office, body(a.ClientID, a.EmployeeID, a.ServiceID))["id"].(string)
 	e.expect(t, 404, "PUT", "/api/v1/assignments/"+own, office, body(a.ClientID, a.EmployeeID, b.ServiceID))
 }
+
+func TestInvoiceRejectsForeignPayer(t *testing.T) {
+	e := newEnv(t)
+	a, b := e.newTenant(t), e.newTenant(t)
+	e.addVisit(t, a, a.ClientID, "completed", time.Date(2026, 3, 2, 9, 0, 0, 0, time.UTC), 60)
+	req := generateMarch(a.ClientID)
+	req["payerId"] = b.PayerID
+	e.expect(t, 404, "GET", "/api/v1/invoices/billable?clientId="+a.ClientID+
+		"&periodStart=2026-03-01&periodEnd=2026-03-31&payerId="+b.PayerID, a.Tokens["office"], nil)
+	e.expect(t, 404, "POST", "/api/v1/invoices/generate", a.Tokens["office"], req)
+	if n := e.scalar(t, `SELECT count(*)::text FROM invoices WHERE payer_id=$1`, b.PayerID); n != "0" {
+		t.Fatalf("%s invoices of tenant A name tenant B's payer", n)
+	}
+}
