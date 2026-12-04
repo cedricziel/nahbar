@@ -131,6 +131,11 @@ Das System SHALL es berechtigten Benutzern ermöglichen, eine automatisch ermitt
 - **WHEN** die Teamleitung die Korrekturen einer Fahrt abruft
 - **THEN** sieht sie je Korrektur Zeitpunkt, Benutzer, alten und neuen Kilometerwert und den Grund
 
+#### Scenario: Korrektur in der App
+
+- **WHEN** Büro oder Teamleitung in der Fahrtenliste „Korrigieren“ wählt
+- **THEN** zeigt die App einen Dialog mit Kilometern, Pflichtfeld Grund und der bisherigen Korrekturhistorie; ohne gültige Kilometer (0 bis 5000) oder ohne Grund wird nicht gespeichert, und eine gesperrte Abrechnung wird mit einem Hinweis abgewiesen; Feldkräfte sehen die Aktion nicht
+
 ### Requirement: Monatsabrechnung
 
 Das System SHALL je Mitarbeiter und Monat eine Fahrtkostenabrechnung mit allen Fahrten, Summe der Kilometer und Erstattungsbetrag erzeugen. Die Abrechnung MUST die Status `draft`, `submitted`, `approved` und `rejected` unterstützen.
