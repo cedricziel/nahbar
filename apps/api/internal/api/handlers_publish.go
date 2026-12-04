@@ -121,7 +121,7 @@ func (s *Server) substituteVisit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !active {
-		fail(w, http.StatusConflict, "Vertretung ist nicht aktiv")
+		fail(w, http.StatusConflict, "substitute is not active")
 		return
 	}
 

@@ -113,6 +113,9 @@ class _LoginPageState extends State<LoginPage> {
                                 size: 18,
                               ),
                               suffixIcon: IconButton(
+                                tooltip: _showPassword
+                                    ? 'Passwort verbergen'
+                                    : 'Passwort anzeigen',
                                 onPressed: () => setState(
                                   () => _showPassword = !_showPassword,
                                 ),

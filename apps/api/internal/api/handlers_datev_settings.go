@@ -51,7 +51,7 @@ func (s *Server) updateDATEVSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if msg := req.validate(); msg != "" {
-		fail(w, http.StatusBadRequest, msg)
+		failWith(w, http.StatusBadRequest, msg, userMessages[msg])
 		return
 	}
 	before, err := s.loadDATEVSettings(r, c.TenantID)

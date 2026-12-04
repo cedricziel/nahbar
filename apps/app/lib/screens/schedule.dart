@@ -196,6 +196,7 @@ class _SchedulePageState extends State<SchedulePage> {
                   const SizedBox(width: 8),
                 ],
                 IconButton(
+                  tooltip: 'Vorherige Woche',
                   onPressed: saving ? null : () => _changeWeek(-1),
                   icon: const Icon(Icons.chevron_left, size: 20),
                 ),
@@ -204,6 +205,7 @@ class _SchedulePageState extends State<SchedulePage> {
                   child: const Text('Heute'),
                 ),
                 IconButton(
+                  tooltip: 'Nächste Woche',
                   onPressed: saving ? null : () => _changeWeek(1),
                   icon: const Icon(Icons.chevron_right, size: 20),
                 ),
@@ -391,13 +393,11 @@ class _SchedulePageState extends State<SchedulePage> {
                 icon: Icons.sick_outlined,
                 title: 'Julia Sommer ist krankgemeldet',
                 detail: '2 Einsätze am Dienstag und Mittwoch brauchen eine Vertretung.',
-                action: 'Vertretung vorschlagen',
               ),
               _ConflictRow(
                 icon: Icons.beach_access_outlined,
                 title: 'Sabine Vogt hat Urlaub beantragt',
                 detail: '5 Einsätze in der kommenden Woche sind betroffen.',
-                action: 'Antrag prüfen',
               ),
             ],
           ),
@@ -515,7 +515,7 @@ void showAssignmentDialog(
               DropdownButtonFormField<Employee>(
                 isExpanded: true,
                 initialValue: employee,
-                decoration: const InputDecoration(labelText: 'Mitarbeiter'),
+                decoration: const InputDecoration(labelText: 'Mitarbeiter:in'),
                 items: [
                   for (final e in staff)
                     DropdownMenuItem(value: e, child: Text(e.name)),
@@ -1113,12 +1113,10 @@ class _ConflictRow extends StatelessWidget {
     required this.icon,
     required this.title,
     required this.detail,
-    required this.action,
   });
   final IconData icon;
   final String title;
   final String detail;
-  final String action;
 
   @override
   Widget build(BuildContext context) {
@@ -1141,7 +1139,6 @@ class _ConflictRow extends StatelessWidget {
                   ),
                 ),
                 Text(detail, style: AppText.small),
-                TextButton(onPressed: () {}, child: Text(action)),
               ],
             ),
           ),
@@ -1264,7 +1261,7 @@ class _FilterBar extends StatelessWidget {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 field('team', 'Team', [for (final t in teams) (t, t)]),
-                field('employee', 'Mitarbeiter', [
+                field('employee', 'Mitarbeiter:in', [
                   for (final e in staff) (e.id, e.name),
                 ]),
                 field('client', 'Kunde', [
@@ -1541,7 +1538,7 @@ void showMoveDialog(
                 initialValue: staff
                     .where((e) => e.id == employeeId)
                     .firstOrNull,
-                decoration: const InputDecoration(labelText: 'Mitarbeiter'),
+                decoration: const InputDecoration(labelText: 'Mitarbeiter:in'),
                 items: [
                   for (final e in staff)
                     DropdownMenuItem(

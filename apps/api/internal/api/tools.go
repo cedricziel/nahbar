@@ -349,7 +349,7 @@ func runTodayVisits(tc *ToolContext, _ map[string]any) (any, error) {
 	var filter string
 	if tc.Claims.Role == "field" {
 		if tc.Claims.EmployeeID == "" {
-			return nil, fmt.Errorf("der Benutzer ist keinem Mitarbeiter zugeordnet")
+			return nil, fmt.Errorf("dem Benutzer ist keine Mitarbeiter:in zugeordnet")
 		}
 		args = append(args, tc.Claims.EmployeeID)
 		filter = " AND v.employee_id=$2 AND v.published_at IS NOT NULL"
@@ -518,11 +518,11 @@ func runPlanVisit(tc *ToolContext, args map[string]any) (any, error) {
 	}
 	if err := tc.Q.QueryRow(tc.Ctx, `SELECT e.id::text, e.exit_date FROM employees e WHERE e.tenant_id=$1 AND (e.first_name || ' ' || e.last_name) ILIKE '%' || $2 || '%'
 		AND `+teamScopeCond("e.team", 3)+` LIMIT 1`, tc.withTeamScope(tc.TenantID, employeeName)...).Scan(&employeeID, &exit); err != nil {
-		return nil, fmt.Errorf("Mitarbeiter nicht gefunden")
+		return nil, fmt.Errorf("Mitarbeiter:in nicht gefunden")
 	}
 	// The tool plans open-ended series, which must not run past an exit.
 	if exit != nil {
-		return nil, fmt.Errorf("Mitarbeiter scheidet am %s aus – bitte die Serie in der Einsatzplanung mit Enddatum anlegen", exit.Format("02.01.2006"))
+		return nil, fmt.Errorf("Mitarbeiter:in scheidet am %s aus – bitte die Serie in der Einsatzplanung mit Enddatum anlegen", exit.Format("02.01.2006"))
 	}
 	if err := tc.Q.QueryRow(tc.Ctx, `SELECT id::text FROM service_types WHERE tenant_id=$1 AND active ORDER BY price_cents DESC LIMIT 1`, tc.TenantID).Scan(&serviceID); err != nil {
 		return nil, fmt.Errorf("keine Leistungsart gefunden")

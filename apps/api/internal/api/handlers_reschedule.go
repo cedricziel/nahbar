@@ -92,7 +92,7 @@ func (s *Server) rescheduleVisit(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if !active {
-			fail(w, http.StatusConflict, "Mitarbeiter ist nicht aktiv")
+			fail(w, http.StatusConflict, "employee is not active")
 			return
 		}
 		target = req.EmployeeID

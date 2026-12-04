@@ -140,6 +140,8 @@ void main() {
           status: 409,
           body: {
             'error': 'Mitarbeiter überschneidet sich mit einem anderen Einsatz',
+            'message':
+                'Mitarbeiter überschneidet sich mit einem anderen Einsatz',
             'conflicts': [
               'Mitarbeiter überschneidet sich mit einem anderen Einsatz',
             ],

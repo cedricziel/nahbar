@@ -50,7 +50,7 @@ Response<dynamic> _conflict(
           issued.add(data);
           if (data['confirmAssignment'] != true) {
             return refuse({
-              'error':
+              'message':
                   'Die Abtretungserklärung gilt nur ab 10.03.2026 und deckt '
                   'den Rechnungszeitraum nicht ab.',
               'reason': 'assignment_not_covered',
@@ -59,7 +59,7 @@ Response<dynamic> _conflict(
           }
           if (data['overrideBudget'] != true) {
             return refuse({
-              'error': 'Die Rechnung übersteigt das Monatsbudget.',
+              'message': 'Die Rechnung übersteigt das Monatsbudget.',
               'reason': 'budget_exceeded',
               'totalCents': 21000,
               'budgetCents': 13100,

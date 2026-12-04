@@ -57,23 +57,21 @@ class ApiError implements Exception {
 
   factory ApiError.fromDio(DioException error) {
     final status = error.response?.statusCode;
-    final body = error.response?.data;
-    final detail = switch (body) {
-      Map() => body['error'],
+    final body = switch (error.response?.data) {
+      final Map data => data.cast<String, dynamic>(),
       // A failed file download arrives as undecoded bytes.
-      List<int>() => _errorOf(body),
-      _ => null,
+      final List<int> bytes => _jsonOf(bytes),
+      _ => const <String, dynamic>{},
     };
-    final rawFields = body is Map ? body['fields'] : null;
-    final fields = rawFields is Map
-        ? rawFields.map((key, value) => MapEntry('$key', '$value'))
-        : const <String, String>{};
-    final rawTexts = body is Map ? body['messages'] : null;
-    final fieldTexts = rawTexts is Map
-        ? rawTexts.map((key, value) => MapEntry('$key', '$value'))
-        : const <String, String>{};
+    Map<String, String> strings(Object? raw) => raw is Map
+        ? raw.map((key, value) => MapEntry('$key', '$value'))
+        : const {};
+    final fields = strings(body['fields']);
+    // The API sends English in `error` for developers and the German text
+    // for users in `message`.
+    final text = body['message'];
     // A reason marks a refusal the server explains itself, even with fields.
-    final reason = body is Map ? body['reason'] : null;
+    final reason = body['reason'];
     final message = switch (status) {
       401 when error.requestOptions.path.endsWith('/auth/login') =>
         'E-Mail oder Passwort ist falsch.',
@@ -85,29 +83,34 @@ class ApiError implements Exception {
         'Bitte prüfe die markierten Felder.',
       int code when code >= 500 =>
         'Der Server konnte die Anfrage nicht verarbeiten.',
-      _ when status == null && error.error is! FormatException =>
+      null when error.error is! FormatException =>
         'Der Server ist nicht erreichbar. Bitte prüfe die Verbindung.',
-      _ =>
-        (detail is String ? detail : null) ??
-            'Die API hat eine unerwartete Antwort gesendet.',
+      _ when text is String && text.isNotEmpty => text,
+      404 => 'Der Eintrag wurde nicht gefunden. Vielleicht wurde er gelöscht.',
+      409 => 'Das geht im aktuellen Zustand nicht. Bitte neu laden.',
+      413 => 'Die Datei ist zu groß.',
+      429 => 'Zu viele Anfragen. Bitte kurz warten und erneut versuchen.',
+      int code when code >= 400 =>
+        'Die Anfrage ist ungültig. Bitte die Eingaben prüfen.',
+      _ => 'Die API hat eine unerwartete Antwort gesendet.',
     };
     return ApiError(
       message,
       status: status,
       reason: reason is String ? reason : null,
       fields: fields,
-      fieldTexts: fieldTexts,
-      details: body is Map ? body.cast<String, dynamic>() : const {},
+      fieldTexts: strings(body['messages']),
+      details: body,
     );
   }
 }
 
-Object? _errorOf(List<int> bytes) {
+Map<String, dynamic> _jsonOf(List<int> bytes) {
   try {
     final body = jsonDecode(utf8.decode(bytes));
-    return body is Map ? body['error'] : null;
+    return body is Map ? body.cast<String, dynamic>() : const {};
   } on FormatException {
-    return null;
+    return const {};
   }
 }
 

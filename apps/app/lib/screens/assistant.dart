@@ -682,6 +682,7 @@ class _Composer extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           IconButton.filled(
+            tooltip: 'Senden',
             onPressed: onSend,
             icon: const Icon(Icons.arrow_upward, size: 18),
             style: IconButton.styleFrom(
@@ -1120,7 +1121,7 @@ const _actionLabels = {
 };
 
 const _argumentLabels = {
-  'employeeName': 'Mitarbeiter',
+  'employeeName': 'Mitarbeiter:in',
   'absenceId': 'Antrag',
   'clientName': 'Kunde',
   'weekday': 'Wochentag (1 = Montag)',

@@ -697,13 +697,6 @@ class _FieldVisitCardState extends State<_FieldVisitCard> {
                       ),
                     ),
                   ),
-                  TextButton(
-                    onPressed: () {},
-                    child: const Text(
-                      'Details',
-                      style: TextStyle(fontSize: 10.5),
-                    ),
-                  ),
                 ],
               ),
           ],
@@ -1111,6 +1104,7 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
         backgroundColor: Colors.white,
         elevation: 0,
         leading: IconButton(
+          tooltip: 'Zurück',
           onPressed: () =>
               context.canPop() ? context.pop() : context.go('/field'),
           icon: const Icon(Icons.arrow_back),

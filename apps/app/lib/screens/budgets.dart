@@ -45,11 +45,6 @@ class _BudgetsPageState extends State<BudgetsPage> {
             subtitle:
                 '${monthDe(DateTime.now())} · Entlastungsbetrag und Verhinderungspflege im Blick',
             actions: [
-              OutlinedButton.icon(
-                onPressed: () {},
-                icon: const Icon(Icons.file_download_outlined, size: 16),
-                label: const Text('Export'),
-              ),
               FilledButton.icon(
                 onPressed: _state.connected
                     ? null

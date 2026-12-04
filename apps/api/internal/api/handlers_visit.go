@@ -326,7 +326,17 @@ func (s *Server) checkOut(w http.ResponseWriter, r *http.Request) {
 // failSyncConflict rejects a change the visit's current state no longer allows. The
 // reason is a stable code the field app maps to its conflict list.
 func failSyncConflict(w http.ResponseWriter, reason, message string) {
-	writeJSON(w, http.StatusConflict, map[string]string{"error": message, "reason": reason})
+	failWith(w, http.StatusConflict, message, userMessage{reason, syncConflictTexts[reason]})
+}
+
+var syncConflictTexts = map[string]string{
+	"invoiced":    "Der Einsatz wurde inzwischen abgerechnet.",
+	"cancelled":   "Der Einsatz wurde inzwischen abgesagt.",
+	"missed":      "Der Einsatz wurde als nicht stattgefunden markiert.",
+	"completed":   "Der Einsatz ist bereits abgeschlossen.",
+	"reassigned":  "Der Einsatz wurde einer Kollegin oder einem Kollegen übergeben.",
+	"not_started": "Der Einsatz wurde noch nicht gestartet.",
+	"limit":       fmt.Sprintf("Zu diesem Einsatz sind höchstens %d Anhänge möglich.", maxAttachmentsPerVisit),
 }
 
 // rejectForeignVisit answers 403, except for a field user whose visit was

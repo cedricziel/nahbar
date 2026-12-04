@@ -155,7 +155,7 @@ void main() {
         response: Response(
           requestOptions: request,
           statusCode: 400,
-          data: {'error': 'Nicht erlaubt.'},
+          data: {'error': 'not allowed', 'message': 'Nicht erlaubt.'},
         ),
       ),
     });

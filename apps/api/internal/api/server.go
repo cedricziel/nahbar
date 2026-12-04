@@ -376,11 +376,24 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 
 func failRateLimited(w http.ResponseWriter, retry time.Duration, message string) {
 	w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(retry.Seconds()))))
-	fail(w, http.StatusTooManyRequests, message)
+	failWith(w, http.StatusTooManyRequests, message, userMessages[message])
 }
 
+// fail answers an error with message in English for logs and developers and,
+// when userMessages has one, the German text and reason the app shows.
 func fail(w http.ResponseWriter, status int, message string) {
-	writeJSON(w, status, map[string]string{"error": message})
+	failWith(w, status, message, userMessages[message])
+}
+
+func failWith(w http.ResponseWriter, status int, message string, user userMessage) {
+	body := map[string]string{"error": message}
+	if user.text != "" {
+		body["message"] = user.text
+	}
+	if user.reason != "" {
+		body["reason"] = user.reason
+	}
+	writeJSON(w, status, body)
 }
 
 func mustUUID(s string) bool {

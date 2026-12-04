@@ -7,6 +7,7 @@ import '../models.dart';
 import '../sign_out.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'global_search.dart';
 import 'password.dart';
 
 class AdminShell extends StatelessWidget {
@@ -172,7 +173,7 @@ final navEntries = [
     '/utilization',
     'Auslastung',
     Icons.insights_outlined,
-    'Soll, Plan und Ist je Mitarbeiter',
+    'Soll, Plan und Ist je Mitarbeiter:in',
   ),
   NavEntry(
     '/vacation',
@@ -626,35 +627,7 @@ class _TopBar extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          if (!compact)
-            Container(
-              width: 240,
-              height: 36,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              decoration: BoxDecoration(
-                color: NahbarColors.sand,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.search, size: 17, color: NahbarColors.muted),
-                  const SizedBox(width: 8),
-                  const Expanded(
-                    child: Text(
-                      'Kunde, Mitarbeiter, Rechnung …',
-                      style: TextStyle(fontSize: 12, color: NahbarColors.muted),
-                    ),
-                  ),
-                  Text(
-                    '⌘K',
-                    style: TextStyle(
-                      fontSize: 10,
-                      color: NahbarColors.muted.withValues(alpha: 0.8),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+          if (!compact) const GlobalSearch(),
           if (!compact) ...[
             const SizedBox(width: 14),
             Container(

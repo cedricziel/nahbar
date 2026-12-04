@@ -9,8 +9,8 @@ import 'package:nahbar/screens/password.dart';
 import 'support/fake_api.dart';
 
 /// An API that refuses requests whose body contains [refused] with a 400
-/// carrying [error], and records the other bodies.
-FakeApi _api(List<Object?> bodies, {String? refused, String error = ''}) =>
+/// carrying the German [message], and records the other bodies.
+FakeApi _api(List<Object?> bodies, {String? refused, String message = ''}) =>
     FakeApi((RequestOptions request) {
       final body = '${request.data}';
       if (refused != null && body.contains(refused)) {
@@ -19,7 +19,7 @@ FakeApi _api(List<Object?> bodies, {String? refused, String error = ''}) =>
           response: Response(
             requestOptions: request,
             statusCode: 400,
-            data: {'error': error},
+            data: {'error': 'refused', 'message': message},
           ),
         );
       }
@@ -87,7 +87,13 @@ void main() {
   testWidgets('a used link explains what to do', (tester) async {
     await pumpPage(
       tester,
-      _api([], refused: 'token', error: 'invalid or expired link').state(),
+      _api(
+        [],
+        refused: 'token',
+        message:
+            'Der Link ist ungültig, abgelaufen oder wurde schon benutzt. '
+            'Bitte im Büro einen neuen anfordern.',
+      ).state(),
     );
     await fill(tester, ['Wolke-Tasse-Baum', 'Wolke-Tasse-Baum']);
     await tester.tap(find.text('Passwort speichern'));
@@ -138,7 +144,7 @@ void main() {
     final state = _api(
       [],
       refused: 'currentPassword',
-      error: 'current password is wrong',
+      message: 'Das bisherige Passwort stimmt nicht.',
     ).state();
     await tester.pumpWidget(
       MaterialApp(

@@ -108,7 +108,7 @@ class _UtilizationPageState extends State<UtilizationPage> {
           PageHeader(
             title: 'Auslastung',
             subtitle:
-                '${monthDe(_query.month)} · Soll, Plan und Ist je Mitarbeiter'
+                '${monthDe(_query.month)} · Soll, Plan und Ist je Mitarbeiter:in'
                 '${stamp == null ? '' : ' · berechnet um ${timeDe(stamp.toLocal())} Uhr'}',
           ),
           const SizedBox(height: 14),
@@ -222,7 +222,7 @@ class _UtilizationPageState extends State<UtilizationPage> {
           ),
           const SizedBox(height: 16),
           SectionCard(
-            title: 'Mitarbeiter im Detail',
+            title: 'Mitarbeitende im Detail',
             table: true,
             tableMinWidth: 900,
             mobileChild: _MobileUtilizationList(
