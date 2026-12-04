@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../app_state.dart';
+import '../csv_export.dart';
+import '../download.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -43,6 +45,9 @@ class _EmployeesPageState extends State<EmployeesPage> {
                   icon: const Icon(Icons.inventory_2_outlined, size: 16),
                   label: const Text('Archiv'),
                 ),
+              ExportButton(
+                file: employees.isEmpty ? null : () => _employeesCsv(employees),
+              ),
               FilledButton.icon(
                 onPressed: appState.canManageOffice
                     ? () => showEmployeeDialog(context)
@@ -131,6 +136,37 @@ class _EmployeesPageState extends State<EmployeesPage> {
     );
   }
 }
+
+Download _employeesCsv(List<Employee> employees) =>
+    csvDownload('mitarbeitende', [
+      CsvTable(
+        [
+          'Name',
+          'Team',
+          'Beschäftigung',
+          'Wochenstunden',
+          'Soll (h)',
+          'Ist (h)',
+          'Auslastung (%)',
+          'Urlaub übrig (Tage)',
+          'Qualifikationen',
+        ],
+        [
+          for (final e in employees)
+            [
+              e.name,
+              e.team,
+              e.employmentLabel,
+              CsvNumber(e.weeklyHours, 1),
+              CsvNumber(e.targetHours, 1),
+              CsvNumber(e.actualHours, 1),
+              CsvNumber(e.utilization, 0),
+              CsvNumber(e.vacationRemaining, 1),
+              e.qualifications.join(', '),
+            ],
+        ],
+      ),
+    ]);
 
 class _EmployeeStat extends StatelessWidget {
   const _EmployeeStat({
