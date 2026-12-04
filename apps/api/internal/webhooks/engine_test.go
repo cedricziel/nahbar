@@ -650,3 +650,13 @@ func TestOneFailedRecordDoesNotLoseTheOtherOutcomes(t *testing.T) {
 		}
 	}
 }
+
+// The worker's tenant lookup runs with the table owner's rights, so a caller
+// must not be able to shadow what it reads through the search path.
+func TestTenantLookupFunctionPinsItsSearchPath(t *testing.T) {
+	e := newEnv(t)
+	got := e.scalar(t, `SELECT array_to_string(proconfig, ',') FROM pg_proc WHERE proname='webhook_tenants_with_due_deliveries'`)
+	if got != "search_path=public, pg_temp" {
+		t.Errorf("proconfig %q, want search_path=public, pg_temp", got)
+	}
+}
