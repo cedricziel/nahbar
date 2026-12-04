@@ -93,17 +93,15 @@ func DunningPDF(p Provider, r Recipient, d Dunning) ([]byte, error) {
 		paragraph("Sollte der Betrag bis dahin nicht bei uns eingehen, behalten wir uns weitere Schritte vor.")
 	}
 	doc.Ln(3)
+	writeBankDetails(doc, p, width)
+	doc.Ln(3)
 	paragraph("Sollten Sie die Zahlung bereits veranlasst haben, betrachten Sie dieses Schreiben bitte als gegenstandslos.")
 	doc.Ln(6)
 	paragraph("Mit freundlichen Grüßen")
 	doc.Ln(2)
 	paragraph(p.Name)
 
-	doc.SetAutoPageBreak(false, 0)
-	doc.SetY(-25)
-	set("", 8)
-	doc.SetTextColor(110, 110, 110)
-	line(0, 5, p.Name+" · "+p.Street+" · "+strings.TrimSpace(p.Zip+" "+p.City)+" · Steuernummer "+p.TaxID, "L", 0)
+	writePageFooter(doc, p, width)
 
 	var buf bytes.Buffer
 	if err := doc.Output(&buf); err != nil {
