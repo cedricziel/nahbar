@@ -10,6 +10,8 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
+
+	"matthias/api/internal/auth"
 )
 
 const clientSelect = `
@@ -619,12 +621,24 @@ func (s *Server) setMonthTargets(r *http.Request, items []Employee) error {
 	if err != nil {
 		return err
 	}
+	c := claimsFrom(r.Context())
 	for i := range items {
 		e := &items[i]
-		e.TargetHours = round2(monthlyTarget(e.WeeklyHours, s.targetFactor(), e.StartDate, e.ExitDate, absences[e.ID], month))
+		var off []period
+		if absencesVisible(c, e.Team) {
+			off = absences[e.ID]
+		}
+		e.TargetHours = round2(monthlyTarget(e.WeeklyHours, s.targetFactor(), e.StartDate, e.ExitDate, off, month))
 		e.Utilization, _ = utilizationStatus(e.ActualHours, e.TargetHours)
 	}
 	return nil
+}
+
+// absencesVisible reports whether the caller may see an employee's absences,
+// and so an absence-adjusted target: team leads only within their own team,
+// as in the absence and utilization APIs.
+func absencesVisible(c *auth.Claims, team string) bool {
+	return c.Role != "teamlead" || team == c.Team
 }
 
 // scanEmployee reads a row of employeeSelect; target hours and utilization
