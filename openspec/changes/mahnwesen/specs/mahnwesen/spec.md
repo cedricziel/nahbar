@@ -22,12 +22,17 @@ Das System SHALL eine Rechnung als überfällig führen, wenn sie ausgestellt, n
 
 ### Requirement: Mahnstufen und Gebühren
 
-Das System SHALL je Rechnung die Stufen 1 bis 3 nacheinander erfassen und je Stufe nur einmal zulassen. Die Gebühr MUST aus den Einstellungen des Mandanten stammen; ohne Einstellung gelten 0 EUR für Stufe 1, 5 EUR für Stufe 2 und 10 EUR für Stufe 3. Jede Mahnung MUST mit Zeitpunkt, Gebühr, Notiz und im Audit-Trail festgehalten werden.
+Das System SHALL je Rechnung die Stufen 1 bis 3 nacheinander erfassen und je Stufe nur einmal zulassen. Jede Mahnanfrage MUST die Stufe nennen, von der aus gemahnt wird (`fromLevel`); stimmt sie nicht mit der gespeicherten Stufe überein, lehnt das System die Anfrage ab, damit eine wiederholte oder doppelte Anfrage keine zweite Mahnung samt Gebühr erzeugt. Die Gebühr MUST aus den Einstellungen des Mandanten stammen; ohne Einstellung gelten 0 EUR für Stufe 1, 5 EUR für Stufe 2 und 10 EUR für Stufe 3. Jede Mahnung MUST mit Zeitpunkt, Gebühr, Notiz und im Audit-Trail festgehalten werden.
 
 #### Scenario: Erste Mahnung
 
 - **WHEN** ein Benutzer der Rolle `office` eine überfällige Rechnung ohne Mahnung mahnt
 - **THEN** wird Stufe 1 mit einer Gebühr von 0 EUR erfasst
+
+#### Scenario: Wiederholte Anfrage
+
+- **WHEN** eine Mahnung für Stufe 1 erfasst wurde und dieselbe Anfrage (`fromLevel` 0) erneut eintrifft, auch gleichzeitig
+- **THEN** lehnt das System die Wiederholung mit einem Konflikt ab und erfasst genau einen Eintrag
 
 #### Scenario: Stufe über das Maximum
 
