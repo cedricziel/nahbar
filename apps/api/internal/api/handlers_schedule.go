@@ -111,14 +111,15 @@ func (s *Server) schedule(w http.ResponseWriter, r *http.Request) {
 		SELECT a.id::text, a.client_id::text, c.first_name || ' ' || c.last_name,
 		       e.id::text, a.service_type_id::text, s.name, a.weekday,
 		       to_char(a.start_time,'HH24:MI'), to_char(a.end_time,'HH24:MI'), a.notes,
+		       to_char(a.valid_from,'YYYY-MM-DD'), COALESCE(to_char(a.valid_to,'YYYY-MM-DD'),''),
 		       COALESCE(v.id::text,''), CASE WHEN v.id IS NULL THEN '' ELSE `+publishStateSQL+` END,
-		       v.original_employee_id::text
+		       v.original_employee_id::text, v.planned_start, v.planned_end
 		FROM assignments a
 		JOIN clients c ON c.id=a.client_id
 		JOIN service_types s ON s.id=a.service_type_id
 		LEFT JOIN visits v ON v.tenant_id=a.tenant_id AND v.assignment_id=a.id AND v.status <> 'cancelled'
 		     AND v.planned_start >= $4::date - 1 AND v.planned_start < $4::date + 8
-		     AND v.planned_start::date = $4::date + a.weekday - 1
+		     AND COALESCE(v.rescheduled_from, v.planned_start::date) = $4::date + a.weekday - 1
 		JOIN employees e ON e.id=COALESCE(v.employee_id, a.employee_id)
 		WHERE `+where+` ORDER BY a.weekday, a.start_time`, args...)
 	if err != nil {
@@ -128,12 +129,22 @@ func (s *Server) schedule(w http.ResponseWriter, r *http.Request) {
 	defer rows.Close()
 	assignments := make([]ScheduleAssignment, 0, 128)
 	for rows.Next() {
-		var a ScheduleAssignment
+		var (
+			a                        ScheduleAssignment
+			plannedStart, plannedEnd *time.Time
+		)
 		if err := rows.Scan(&a.ID, &a.ClientID, &a.ClientName, &a.EmployeeID, &a.ServiceTypeID,
-			&a.ServiceName, &a.Weekday, &a.StartTime, &a.EndTime, &a.Notes, &a.VisitID, &a.PublishState,
-			&a.OriginalEmployeeID); err != nil {
+			&a.ServiceName, &a.Weekday, &a.StartTime, &a.EndTime, &a.Notes, &a.ValidFrom, &a.ValidTo,
+			&a.VisitID, &a.PublishState, &a.OriginalEmployeeID, &plannedStart, &plannedEnd); err != nil {
 			fail(w, http.StatusInternalServerError, "could not read schedule")
 			return
+		}
+		if plannedStart != nil && plannedEnd != nil {
+			// A moved visit differs from its series; the visit is what happens.
+			start := plannedStart.In(time.Local)
+			a.Weekday = isoWeekday(start)
+			a.StartTime = start.Format("15:04")
+			a.EndTime = plannedEnd.In(time.Local).Format("15:04")
 		}
 		a.Status = "planned"
 		assignments = append(assignments, a)
@@ -392,13 +403,14 @@ func (s *Server) ensureVisits(r *http.Request, tenantID, assignmentID string) {
 		if int(d.Weekday()) != weekday%7 {
 			continue
 		}
-		start, err1 := time.ParseInLocation("2006-01-02 15:04", d.Format("2006-01-02")+" "+startTime, time.Local)
-		end, err2 := time.ParseInLocation("2006-01-02 15:04", d.Format("2006-01-02")+" "+endTime, time.Local)
+		start, err1 := localClock(d.Format("2006-01-02"), startTime)
+		end, err2 := localClock(d.Format("2006-01-02"), endTime)
 		if err1 != nil || err2 != nil {
 			continue
 		}
 		var exists bool
-		_ = s.q(r).QueryRow(r.Context(), `SELECT EXISTS(SELECT 1 FROM visits WHERE tenant_id=$1 AND assignment_id=$2 AND planned_start=$3)`, tenantID, assignmentID, start).Scan(&exists)
+		_ = s.q(r).QueryRow(r.Context(), `SELECT EXISTS(SELECT 1 FROM visits WHERE tenant_id=$1 AND assignment_id=$2
+			AND (planned_start=$3 OR rescheduled_from=$4::date))`, tenantID, assignmentID, start, d.Format("2006-01-02")).Scan(&exists)
 		if exists {
 			continue
 		}
@@ -500,11 +512,20 @@ func parseWeekStart(s string) time.Time {
 
 func mondayOf(t time.Time) time.Time {
 	t = truncateDay(t)
-	wd := int(t.Weekday())
-	if wd == 0 {
-		wd = 7
+	return t.AddDate(0, 0, -(isoWeekday(t) - 1))
+}
+
+// isoWeekday numbers the weekdays 1 (Monday) to 7 (Sunday), like assignments do.
+func isoWeekday(t time.Time) int {
+	if wd := int(t.Weekday()); wd != 0 {
+		return wd
 	}
-	return t.AddDate(0, 0, -(wd - 1))
+	return 7
+}
+
+// localClock combines a YYYY-MM-DD date and an HH:MM time in the server's zone.
+func localClock(date, clock string) (time.Time, error) {
+	return time.ParseInLocation("2006-01-02 15:04", date+" "+clock, time.Local)
 }
 
 func parseMonth(s string) time.Time {

@@ -172,6 +172,8 @@ type ScheduleAssignment struct {
 	EndTime       string `json:"endTime"`
 	Status        string `json:"status"`
 	Notes         string `json:"notes"`
+	ValidFrom     string `json:"validFrom"`
+	ValidTo       string `json:"validTo"`
 	// VisitID and PublishState describe the visit this series produces in the
 	// requested week; the employee is the effective one after a substitution.
 	VisitID            string  `json:"visitId"`

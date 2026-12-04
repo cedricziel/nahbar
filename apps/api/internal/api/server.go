@@ -159,6 +159,7 @@ func (s *Server) Handler() http.Handler {
 			r.Get("/visits", s.listVisits)
 			r.Get("/visits/{id}", s.getVisit)
 			r.With(s.requireRoles("office", "pdl", "teamlead")).Post("/visits/{id}/substitute", s.substituteVisit)
+			r.With(s.requireRoles("office", "pdl", "teamlead")).Put("/visits/{id}/reschedule", s.rescheduleVisit)
 			r.Post("/visits/{id}/checkin", s.idempotent(s.checkIn))
 			r.Post("/visits/{id}/checkout", s.idempotent(s.checkOut))
 
