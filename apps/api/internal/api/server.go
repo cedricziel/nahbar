@@ -250,8 +250,15 @@ func (s *Server) tenantTx(next http.Handler) http.Handler {
 			return
 		}
 		defer func() { _ = tx.Rollback(context.Background()) }()
-		if _, err := tx.Exec(r.Context(), `SELECT set_config('app.tenant_id', $1, true)`, claims.TenantID); err != nil {
-			fail(w, http.StatusInternalServerError, "could not set tenant context")
+		// A JWT must have been issued for the user's current token version;
+		// blocking a login or changing its role or password bumps it. API-key
+		// claims were checked by lookup_api_key and carry no issuer.
+		var version *int
+		if err := tx.QueryRow(r.Context(), `
+			SELECT set_config('app.tenant_id', $1, true), session_token_version($2::uuid, $1::uuid)`,
+			claims.TenantID, claims.UserID).Scan(nil, &version); err != nil ||
+			(claims.Issuer == auth.Issuer && (version == nil || *version != claims.TokenVersion)) {
+			fail(w, http.StatusUnauthorized, "invalid or expired token")
 			return
 		}
 		ctx := context.WithValue(r.Context(), txKey, tx)
