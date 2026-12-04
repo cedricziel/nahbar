@@ -76,3 +76,17 @@ func Migrate(ctx context.Context, pool *pgxpool.Pool) error {
 	}
 	return nil
 }
+
+// SetRolePassword replaces a login role's password. ALTER ROLE takes no bind
+// parameters, so the statement is composed server-side with format(), which
+// quotes the identifier and the literal.
+func SetRolePassword(ctx context.Context, pool *pgxpool.Pool, role, password string) error {
+	var stmt string
+	if err := pool.QueryRow(ctx, `SELECT format('ALTER ROLE %I PASSWORD %L', $1::text, $2::text)`, role, password).Scan(&stmt); err != nil {
+		return fmt.Errorf("compose password statement: %w", err)
+	}
+	if _, err := pool.Exec(ctx, stmt); err != nil {
+		return fmt.Errorf("set password of role %s: %w", role, err)
+	}
+	return nil
+}

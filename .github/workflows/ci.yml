@@ -29,6 +29,7 @@ jobs:
       DATABASE_URL: postgres://matthias_app:matthias_app_dev@localhost:5432/matthias?sslmode=disable
       MIGRATE_DATABASE_URL: postgres://matthias:matthias@localhost:5432/matthias?sslmode=disable
       TEST_DATABASE_URL: postgres://matthias:matthias@localhost:5432/matthias?sslmode=disable
+      SEED_DEMO: "true"
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -86,3 +87,5 @@ jobs:
         run: deploy/hive/test/nginx-trust.sh
       - name: Check nginx access log hides query strings
         run: deploy/hive/test/nginx-log.sh
+      - name: Check compose settings
+        run: deploy/hive/test/compose-env.sh

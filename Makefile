@@ -40,7 +40,7 @@ build:
 	cd apps/app && flutter build web --release
 
 seed:
-	cd apps/api && go run ./cmd/seed
+	cd apps/api && SEED_DEMO=true go run ./cmd/seed
 
 retention:
 	cd apps/api && go run ./cmd/retention
@@ -50,4 +50,4 @@ deploy:
 
 db:
 	@echo "Lokale DB: postgres://matthias@localhost:55432/matthias?sslmode=disable"
-	@echo "App-Rolle: matthias_app / matthias_app_dev"
+	@echo "App-Rolle: matthias_app / matthias_app_dev (lokaler Standard, per APP_DB_PASSWORD beim Migrieren änderbar)"

@@ -12,6 +12,10 @@ import (
 
 func main() {
 	cfg := config.Load()
+	if !cfg.SeedDemo {
+		slog.Info("demo seeding is off; set SEED_DEMO=true to create the demo tenants")
+		return
+	}
 	ctx := context.Background()
 	pool, err := db.Open(ctx, cfg.OwnerDatabaseURL)
 	if err != nil {

@@ -21,6 +21,14 @@ type Config struct {
 	MigrateOnStart    bool
 	TokenTTLHours     int
 
+	// AppDBPassword, when set, becomes the password of the matthias_app role
+	// whenever the migrate command runs; migration 001 only creates it with a
+	// development default.
+	AppDBPassword string
+	// SeedDemo enables the demo tenants of the seed command, which carry the
+	// well-known password demo1234. It must stay off in production.
+	SeedDemo bool
+
 	// RetentionLocationDays is the age in days after which check-in/out geotags
 	// and trip coordinates are deleted; 0 disables the retention job.
 	RetentionLocationDays int
@@ -55,6 +63,8 @@ func Load() Config {
 		DemoMode:          envBool("DEMO_MODE", true),
 		MigrateOnStart:    envBool("MIGRATE_ON_START", false),
 		TokenTTLHours:     envInt("TOKEN_TTL_HOURS", 24),
+		AppDBPassword:     os.Getenv("APP_DB_PASSWORD"),
+		SeedDemo:          envBool("SEED_DEMO", false),
 
 		RetentionLocationDays: envInt("RETENTION_LOCATION_DAYS", 90),
 

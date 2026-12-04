@@ -77,7 +77,7 @@ createdb -h localhost -p 55432 -U matthias matthias
 # Migration + Demo-Daten
 cd apps/api
 go run ./cmd/migrate
-go run ./cmd/seed
+SEED_DEMO=true go run ./cmd/seed
 
 # API
 go run ./cmd/server
@@ -87,7 +87,7 @@ cd apps/app
 flutter run -d chrome --web-port 8081
 ```
 
-Demo-Logins (Passwort jeweils `demo1234`):
+Der Seed legt die Demo-Mandanten nur mit `SEED_DEMO=true` an (Standard: aus). Demo-Logins (Passwort jeweils `demo1234`):
 
 | Rolle       | E-Mail             |
 | ----------- | ------------------ |

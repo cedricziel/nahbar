@@ -30,7 +30,7 @@ Die fünf Compose-Dienste (`deploy/hive/docker-compose.yml`):
 | ---------- | -------------------- | ---------------------------------------------------------------------------- | --------------- |
 | `postgres` | `postgres:16-alpine` | Datenbank, Volume `pgdata`, kein Host-Port                                   | ja              |
 | `migrate`  | `matthias-api:local` | Wendet Migrationen an (`/app/migrate`) und beendet sich                      | nein, einmalig  |
-| `seed`     | `matthias-api:local` | Legt Demo-Daten an, falls der Demo-Mandant fehlt (`/app/seed`)               | nein, einmalig  |
+| `seed`     | `matthias-api:local` | Legt nur mit `SEED_DEMO=true` Demo-Daten an, falls der Demo-Mandant fehlt    | nein, einmalig  |
 | `api`      | `matthias-api:local` | Go-API auf Port 8080, Healthcheck über `wget` auf `/healthz`                 | ja              |
 | `web`      | `nginx:1.27-alpine`  | Statische Web-App, Reverse Proxy zur API, veröffentlicht `${WEB_PORT:-8088}` | ja              |
 
@@ -39,7 +39,7 @@ Startreihenfolge: `postgres` gesund, dann `migrate`, dann `seed`, dann `api` ges
 Zwei Datenbankrollen:
 
 - `matthias` ist Superuser und Eigentümer. Nur `migrate` und `seed` nutzen sie, dazu Backups.
-- `matthias_app` hat keine Owner-Rechte. Die API verbindet damit, deshalb greift Row-Level-Security. Ihr Passwort ist `matthias_app_dev`, in Migration 001 und fest in der `DATABASE_URL` der Compose-Datei. Das ist eine bekannte Lücke (Abschnitt 4).
+- `matthias_app` hat keine Owner-Rechte. Die API verbindet damit, deshalb greift Row-Level-Security. Ihr Passwort kommt aus `APP_DB_PASSWORD` (Abschnitt 4).
 
 ## 2. Konfiguration
 
@@ -51,6 +51,8 @@ Die `.env` liegt neben `docker-compose.yml` auf Hive (`/mnt/hive/apps/matthias/.
 | ------------------------------- | ------- | -------------------------- | ----------------------------------------------------------------------------------------------- |
 | `POSTGRES_PASSWORD`             | ja      | keiner, Start bricht ab    | Passwort der Rolle `matthias`. Wirkt nur beim ersten Anlegen des Volumes.                       |
 | `JWT_SECRET`                    | ja      | keiner, Start bricht ab    | Signaturschlüssel der Tokens. Mindestens 32 Zeichen laut README, der Code erzwingt das nicht.   |
+| `APP_DB_PASSWORD`               | ja      | keiner, Start bricht ab    | Passwort der Rolle `matthias_app`. Nur Buchstaben und Ziffern, z. B. `openssl rand -hex 24`.    |
+| `SEED_DEMO`                     | nein    | `false`                    | `true` legt Demo-Mandanten mit dem Passwort `demo1234` an. Im Echtbetrieb `false`.              |
 | `CORS_ORIGINS`                  | nein    | `https://nahbar.58lab.org` | Erlaubte Browser-Ursprünge, kommagetrennt.                                                      |
 | `WEB_PORT`                      | nein    | `8088`                     | Host-Port von nginx.                                                                            |
 | `WEB_BIND_ADDRESS`              | nein    | `0.0.0.0`                  | Schnittstelle für den Host-Port. `127.0.0.1`, wenn der Proxy auf Hive selbst läuft.             |
@@ -71,7 +73,7 @@ Diese Werte lassen sich nicht über die `.env` ändern, nur durch Bearbeiten der
 
 | Variable           | Wert                                                | Anmerkung                                                              |
 | ------------------ | --------------------------------------------------- | ---------------------------------------------------------------------- |
-| `DATABASE_URL`     | `matthias_app` mit festem Passwort, Host `postgres` | `sslmode=disable`, nur im Compose-Netz.                                |
+| `DATABASE_URL`     | `matthias_app` mit `APP_DB_PASSWORD`, Host `postgres` | `sslmode=disable`, nur im Compose-Netz.                              |
 | `MIGRATE_ON_START` | `false`                                             | Die API migriert nicht selbst. Das übernimmt der Dienst `migrate`.     |
 | `TOKEN_TTL_HOURS`  | `24`                                                | Laufzeit der Anmelde-Token.                                            |
 | `CLIENT_IP_HEADER` | `X-Real-IP`                                         | nginx setzt den Header aus `TRUSTED_PROXY_CIDR` und `X-Forwarded-For`. |
@@ -135,16 +137,21 @@ Alternativ startet der GitHub-Workflow `Deploy` (manuell, Environment `hive`) de
 
 ### Seed
 
-Der Dienst `seed` legt drei Demo-Mandanten an (120 Kunden, 36 Mitarbeitende), alle Benutzer mit dem Passwort `demo1234`. Er prüft nur, ob der Mandant mit dem Slug `nahbar-duesseldorf` existiert. Fehlt er, legt er alle drei wieder an.
+Der Dienst `seed` läuft bei jedem Start, tut aber nur etwas, wenn `SEED_DEMO=true` gesetzt ist (Standard in Compose: `false`; im Log steht dann `demo seeding is off`). Mit `true` legt er drei Demo-Mandanten an (120 Kunden, 36 Mitarbeitende), alle Benutzer mit dem öffentlichen Passwort `demo1234`. Er prüft nur, ob der Mandant mit dem Slug `nahbar-duesseldorf` existiert. Fehlt er, legt er alle drei wieder an.
 
 Folgen für den Echtbetrieb:
 
-- Wer die Demo-Mandanten löscht, bekommt sie beim nächsten Deploy zurück. Vor dem Echtbetrieb muss der Dienst `seed` aus `docker-compose.yml` entfernt werden (und die `depends_on`-Zeile der API von `seed` auf `migrate` umgestellt).
+- `SEED_DEMO` im Echtbetrieb auf `false` lassen. Wer `true` setzt und die Demo-Mandanten löscht, bekommt sie beim nächsten Deploy zurück.
 - Es gibt im Code keinen Weg, einen Mandanten oder Benutzer anzulegen oder ein Passwort zu ändern, außer dem Seed. Echte Mandanten und Konten müssen per SQL angelegt werden, mit einem bcrypt-Hash. Das ist ein offenes Thema für den Produktivbetrieb.
 
 ### Das Passwort der App-Rolle
 
-`matthias_app_dev` steht im Repository. Postgres hat keinen Host-Port, deshalb erreicht nur ein anderer Container im Compose-Netz die Datenbank. Wer es ändern will, setzt es mit `ALTER ROLE matthias_app PASSWORD '…'` und trägt es in der `DATABASE_URL` der Compose-Datei nach. Die Migration 001 setzt es nur beim Anlegen der Rolle, ein späterer `migrate`-Lauf überschreibt es nicht.
+Migration 001 legt `matthias_app` mit dem Entwicklungspasswort `matthias_app_dev` an, das im Repository steht. Setzt man beim Lauf von `migrate` die Variable `APP_DB_PASSWORD`, ersetzt der Befehl das Passwort danach per `ALTER ROLE` (Wert wird serverseitig mit `format('%L')` quotiert) und die API verbindet sich damit. Compose verlangt die Variable (`:?`), ohne sie bricht jeder `docker compose`-Befehl ab. Ein Deploy mit Skript prüft sie vorab.
+
+- Erstmalig: `APP_DB_PASSWORD=$(openssl rand -hex 24)` in die `.env` auf Hive eintragen, dann deployen. Zwischen Migration 001 und dem `ALTER ROLE` liegen Sekunden; Postgres hat keinen Host-Port.
+- Rotation: Wert in der `.env` ändern, `docker compose up -d` (der Dienst `migrate` setzt das neue Passwort, `api` startet mit der neuen URL neu).
+- Lokal und in CI bleibt ohne `APP_DB_PASSWORD` das Entwicklungspasswort. Das Passwort steht in einer URL: nur Buchstaben und Ziffern verwenden.
+- Prüfen: `deploy/hive/test/compose-env.sh`.
 
 ## 5. Backup
 
@@ -190,7 +197,7 @@ docker compose up -d
 - Die Rolle `matthias_app` ist cluster-weit und steckt nicht im Dump. Der Zwischenschritt `migrate` legt sie an. Ohne ihn fehlt beim Einspielen die Rolle für die `GRANT`-Anweisungen des Dumps und `pg_restore` bricht mit `--exit-on-error` ab (aus der Dump-Struktur geschlossen, nicht ohne den Zwischenschritt getestet).
 - `--clean --if-exists` ersetzt das frisch migrierte Schema durch den Inhalt des Dumps.
 - Nach dem Start prüfen: `/readyz`, Anmeldung, Kundenliste.
-- Bei einem Dump aus der Zeit, in der der Demo-Mandant noch existierte, tut der `seed` danach nichts. Fehlt der Demo-Mandant im Dump, legt er ihn an (Abschnitt 4).
+- Bei einem Dump aus der Zeit, in der der Demo-Mandant noch existierte, tut der `seed` danach nichts. Fehlt der Demo-Mandant im Dump, legt ihn der `seed` nur mit `SEED_DEMO=true` an (Abschnitt 4).
 
 In dasselbe Volume zurückspielen (versehentlich gelöschte oder veränderte Daten): erst `docker compose stop web api`, dann nur `pg_restore ... --clean --if-exists`, danach `docker compose up -d`. Das ersetzt alle Tabellen durch den Stand des Dumps. Daten, die nach dem Dump entstanden sind, gehen verloren.
 
