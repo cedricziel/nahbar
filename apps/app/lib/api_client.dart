@@ -325,9 +325,47 @@ class ApiClient {
     );
     return (
       visit: visitFromJson(data['visit'] as Json),
-      warnings: [for (final w in data['warnings'] as List? ?? []) '$w'],
+      warnings: _warningsOf(data),
     );
   }
+
+  /// Moves one visit; the series stays as it is.
+  Future<({Visit visit, List<String> warnings})> rescheduleVisit(
+    String visitId, {
+    required DateTime date,
+    required String start,
+    required String end,
+    required String employeeId,
+  }) async {
+    final data = await _request(
+      '/visits/$visitId/reschedule',
+      method: 'PUT',
+      data: {
+        'date': apiDate(date),
+        'startTime': start,
+        'endTime': end,
+        'employeeId': employeeId,
+      },
+    );
+    return (
+      visit: visitFromJson(data['visit'] as Json),
+      warnings: _warningsOf(data),
+    );
+  }
+
+  /// Saves [assignment] over its series and returns the soft warnings.
+  Future<List<String>> updateAssignment(Assignment assignment) async =>
+      _warningsOf(
+        await _request(
+          '/assignments/${assignment.id}',
+          method: 'PUT',
+          data: assignmentUpdateToJson(assignment),
+        ),
+      );
+
+  static List<String> _warningsOf(Json data) => [
+    for (final w in data['warnings'] as List? ?? []) '$w',
+  ];
 
   Future<TravelStatement> generateStatement(
     String employeeId,
@@ -495,7 +533,7 @@ class ApiClient {
     );
     return (
       assignment: assignmentFromJson(data, color: assignment.color),
-      warnings: [for (final w in data['warnings'] as List? ?? []) '$w'],
+      warnings: _warningsOf(data),
     );
   }
 

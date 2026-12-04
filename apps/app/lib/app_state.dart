@@ -11,6 +11,9 @@ import 'file_saver.dart';
 import 'models.dart';
 import 'offline_queue.dart';
 
+/// What a move changes: only the visit of the loaded week, or the series.
+enum MoveScope { visit, series }
+
 class AppState extends ChangeNotifier {
   AppState({ApiClient? api, FileSaver? saver, OfflineStore? store})
     : _api = api ?? ApiClient(),
@@ -1062,6 +1065,64 @@ class AppState extends ChangeNotifier {
         _replace(visits, (v) => v.id == slot.visitId, result.visit);
       },
     );
+    await _refreshSchedule(session, scheduleWeek);
+    return warnings;
+  }
+
+  /// Moves [slot] to [date], [start]-[end] and [employeeId]: this visit only or
+  /// the whole series from now on. Returns the soft-conflict warnings; hard
+  /// conflicts surface as an [ApiError].
+  Future<List<String>> moveAssignment(
+    Assignment slot, {
+    required DateTime date,
+    required String start,
+    required String end,
+    required String employeeId,
+    MoveScope scope = MoveScope.visit,
+  }) async {
+    final moved = slot.movedTo(
+      weekday: date.weekday,
+      start: start,
+      end: end,
+      employeeId: employeeId,
+    );
+    if (!connected) {
+      final index = assignments.indexOf(slot);
+      assignments[index] = moved;
+      if (moved.publishState == 'published') moved.publishState = 'changed';
+      notifyListeners();
+      return const [];
+    }
+    final session = currentUser;
+    var warnings = <String>[];
+    if (scope == MoveScope.series) {
+      await _save(
+        'schedule',
+        () => _api.updateAssignment(moved),
+        (result) => warnings = result,
+      );
+      // The server regenerated the future visits of the series.
+      try {
+        await loadNewVisits();
+      } on ApiError {
+        // The next visit load picks them up.
+      }
+    } else {
+      await _save(
+        'schedule',
+        () => _api.rescheduleVisit(
+          slot.visitId!,
+          date: date,
+          start: start,
+          end: end,
+          employeeId: employeeId,
+        ),
+        (result) {
+          warnings = result.warnings;
+          _replace(visits, (v) => v.id == slot.visitId, result.visit);
+        },
+      );
+    }
     await _refreshSchedule(session, scheduleWeek);
     return warnings;
   }

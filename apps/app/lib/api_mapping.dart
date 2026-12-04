@@ -194,6 +194,9 @@ Assignment assignmentFromJson(Json row, {int color = 0xFF0F766E}) => Assignment(
   originalEmployeeId: row.text('originalEmployeeId').isEmpty
       ? null
       : row.text('originalEmployeeId'),
+  validFrom: row.text('validFrom'),
+  validTo: row.text('validTo'),
+  notes: row.text('notes'),
 );
 
 List<Assignment> assignmentsFromSchedule(Json row) {
@@ -224,6 +227,20 @@ Json assignmentToJson(Assignment assignment, DateTime validFrom) => {
   'endTime': assignment.end,
   'validFrom': apiDate(validFrom),
   'active': true,
+};
+
+/// The whole series as the update endpoint expects it.
+Json assignmentUpdateToJson(Assignment assignment) => {
+  'clientId': assignment.clientId,
+  'employeeId': assignment.employeeId,
+  'serviceTypeId': assignment.serviceTypeId,
+  'weekday': assignment.weekday,
+  'startTime': assignment.start,
+  'endTime': assignment.end,
+  'validFrom': assignment.validFrom.isEmpty ? null : assignment.validFrom,
+  'validTo': assignment.validTo.isEmpty ? null : assignment.validTo,
+  'active': true,
+  'notes': assignment.notes,
 };
 
 Absence absenceFromJson(Json row) => Absence(
