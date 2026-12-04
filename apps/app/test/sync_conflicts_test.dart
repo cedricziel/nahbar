@@ -85,6 +85,43 @@ void main() {
     expect(find.text('Keine Konflikte'), findsOneWidget);
   });
 
+  testWidgets('a refused attachment names the file, not a position', (
+    tester,
+  ) async {
+    appState.openDemo();
+    appState.conflicts.add(
+      SyncConflict(
+        mutation: QueuedMutation(
+          key: 'k-file',
+          action: VisitAction.attachment,
+          visitId: 'v1',
+          clientName: 'Anna Müller',
+          visitStart: DateTime(2026, 12, 7, 9),
+          payload: {
+            'timestamp': '2026-12-07T10:05:00Z',
+            'kind': 'photo',
+            'filename': 'foto.jpg',
+          },
+          queuedAt: DateTime(2026, 12, 7, 11),
+        ),
+        reason: 'limit',
+        message: 'a visit takes at most 20 attachments',
+        detectedAt: DateTime(2026, 12, 7, 12),
+      ),
+    );
+    await openField(tester);
+    await tester.tap(find.text('Ansehen'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Foto senden'), findsOneWidget);
+    expect(find.textContaining('höchstens 20 Anhänge'), findsOneWidget);
+    await tester.tap(find.text('Details'));
+    await tester.pumpAndSettle();
+    expect(find.text('foto.jpg'), findsOneWidget);
+    expect(find.textContaining('Standort'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('no banner without conflicts', (tester) async {
     appState.openDemo();
     await openField(tester);

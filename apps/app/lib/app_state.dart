@@ -160,6 +160,7 @@ class AppState extends ChangeNotifier {
     _demoPending = 2;
     queue.clear();
     conflicts.clear();
+    _attachments.clear();
     currentUser = null;
     scheduleWeek = null;
     _api.token = null;
@@ -274,6 +275,16 @@ class AppState extends ChangeNotifier {
 
   /// Queued changes the server refused; they wait for the user's decision.
   final List<SyncConflict> conflicts = [];
+
+  /// Files the server holds per visit, as far as this session knows.
+  final Map<String, List<AttachmentInfo>> _attachments = {};
+
+  List<AttachmentInfo> attachmentsOf(String visitId) =>
+      List.unmodifiable(_attachments[visitId] ?? const []);
+
+  int pendingAttachmentsOf(String visitId) => queue
+      .where((m) => m.action == VisitAction.attachment && m.visitId == visitId)
+      .length;
 
   int get openInvoices => invoices.where((i) => i.status == 'issued').length;
   int get openInvoiceCents => invoices
@@ -965,10 +976,53 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Adds a photo or voice memo to a visit: queued with the file kept on the
+  /// device, then sent when the network allows. Without a server (demo) it is
+  /// only listed.
+  Future<void> attachFile(
+    String visitId, {
+    required AttachmentKind kind,
+    required String filename,
+    required Uint8List bytes,
+  }) async {
+    if (!connected) {
+      _attachments
+          .putIfAbsent(visitId, () => [])
+          .add(
+            AttachmentInfo(
+              id: const Uuid().v4(),
+              kind: kind,
+              filename: filename,
+              sizeBytes: bytes.length,
+            ),
+          );
+      notifyListeners();
+      return;
+    }
+    await _submit(visitId, VisitAction.attachment, {
+      'kind': kind.name,
+      'filename': filename,
+    }, file: bytes);
+  }
+
+  Future<void> loadAttachments(String visitId) async {
+    if (!connected) return;
+    await _save(
+      'attachments-$visitId',
+      () => _api.attachments(visitId),
+      (items) => _attachments[visitId] = items,
+    );
+  }
+
   /// Records a check-in or check-out in the persistent queue, shows its effect
   /// at once and sends it when the network allows. A refusal that comes back
   /// immediately is thrown, so the user sees it where they acted.
-  Future<void> _submit(String id, VisitAction action, Json payload) async {
+  Future<void> _submit(
+    String id,
+    VisitAction action,
+    Json payload, {
+    Uint8List? file,
+  }) async {
     final visit = visits.where((v) => v.id == id).firstOrNull;
     final user = currentUser;
     if (visit == null || user == null) {
@@ -990,6 +1044,12 @@ class AppState extends ChangeNotifier {
         },
         queuedAt: DateTime.now(),
       );
+      if (file != null && !await _store.saveFile(user.id, mutation.key, file)) {
+        throw const ApiError(
+          'Die Datei passt nicht mehr in den Speicher dieses Geräts. '
+          'Bitte zuerst die Synchronisation abwarten.',
+        );
+      }
       queue.add(mutation);
       _overlayQueue();
       notifyListeners();
@@ -1078,9 +1138,8 @@ class AppState extends ChangeNotifier {
     while (queue.isNotEmpty && identical(currentUser, user)) {
       final mutation = queue.first;
       try {
-        final visit = await _api.sendVisitMutation(mutation);
+        await _send(mutation, user);
         if (!identical(currentUser, user)) return;
-        _replace(visits, (v) => v.id == mutation.visitId, visit);
         online = true;
       } on ApiError catch (error) {
         if (!identical(currentUser, user)) return;
@@ -1097,6 +1156,7 @@ class AppState extends ChangeNotifier {
             detectedAt: DateTime.now(),
           ),
         );
+        await _store.deleteFile(user.id, mutation.key);
         await _reloadVisit(mutation.visitId);
       }
       queue.remove(mutation);
@@ -1104,6 +1164,27 @@ class AppState extends ChangeNotifier {
       await _persist(user);
       notifyListeners();
     }
+  }
+
+  Future<void> _send(QueuedMutation mutation, ApiUser user) async {
+    if (mutation.action != VisitAction.attachment) {
+      final visit = await _api.sendVisitMutation(mutation);
+      if (identical(currentUser, user)) {
+        _replace(visits, (v) => v.id == mutation.visitId, visit);
+      }
+      return;
+    }
+    final bytes = await _store.loadFile(user.id, mutation.key);
+    if (bytes == null) {
+      throw const ApiError(
+        'Die Datei ist auf diesem Gerät nicht mehr vorhanden.',
+        status: 410,
+      );
+    }
+    final sent = await _api.sendAttachment(mutation, bytes);
+    if (!identical(currentUser, user)) return;
+    _attachments.putIfAbsent(mutation.visitId, () => []).add(sent);
+    await _store.deleteFile(user.id, mutation.key);
   }
 
   /// The server answered and said no, as opposed to not answering: retrying

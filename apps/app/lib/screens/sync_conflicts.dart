@@ -128,17 +128,26 @@ class _ConflictCardState extends State<_ConflictCard> {
                 ),
               if (notes.isNotEmpty)
                 Text(notes, style: const TextStyle(fontSize: 12)),
-              if (mutation.action == VisitAction.checkOut)
+              if (mutation.action == VisitAction.attachment)
                 Text(
-                  payload['signatureData'] == null
-                      ? 'Keine Unterschrift'
-                      : 'Unterschrift erfasst',
+                  payload['filename'] as String? ?? '',
+                  style: const TextStyle(fontSize: 12),
+                )
+              else ...[
+                if (mutation.action == VisitAction.checkOut)
+                  Text(
+                    payload['signatureData'] == null
+                        ? 'Keine Unterschrift'
+                        : 'Unterschrift erfasst',
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                Text(
+                  payload['lat'] == null
+                      ? 'Standort fehlt'
+                      : 'Standort erfasst',
                   style: const TextStyle(fontSize: 12),
                 ),
-              Text(
-                payload['lat'] == null ? 'Standort fehlt' : 'Standort erfasst',
-                style: const TextStyle(fontSize: 12),
-              ),
+              ],
             ],
             const SizedBox(height: 6),
             Wrap(
