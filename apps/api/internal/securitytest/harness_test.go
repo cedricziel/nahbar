@@ -222,6 +222,7 @@ var listsByKind = map[string]string{
 	"trip":            "/api/v1/trips",
 	"travelStatement": "/api/v1/travel-statements",
 	"apiKey":          "/api/v1/api-keys",
+	"webhook":         "/api/v1/webhooks",
 	"user":            "/api/v1/users",
 }
 
@@ -258,7 +259,7 @@ var (
 )
 
 // tenants logs in once per test binary and returns both tenants. Each gets an
-// API key so the key family has an object to probe.
+// API key and a webhook subscription so those families have an object to probe.
 func tenants(t *testing.T) (a, b *tenantFx) {
 	t.Helper()
 	fxOnce.Do(func() {
@@ -276,6 +277,13 @@ func tenants(t *testing.T) (a, b *tenantFx) {
 				return
 			}
 			f.ids["apiKey"] = append(f.ids["apiKey"], key.json(t)["id"].(string))
+			hook := f.office().do(t, "POST", "/api/v1/webhooks", map[string]any{
+				"url": "https://security-probe.invalid/hook", "eventTypes": []string{"invoice.issued"}})
+			if hook.status != http.StatusCreated {
+				fxErr = "could not create a probe webhook: " + string(hook.body)
+				return
+			}
+			f.ids["webhook"] = append(f.ids["webhook"], hook.json(t)["id"].(string))
 		}
 	})
 	if fxErr != "" {
@@ -289,13 +297,16 @@ func tenants(t *testing.T) (a, b *tenantFx) {
 
 func TestMain(m *testing.M) {
 	code := m.Run()
-	// Remove the probe keys; the office tokens are still valid.
+	// Remove the probe keys and webhooks; the office tokens are still valid.
 	for _, f := range []*tenantFx{fxA, fxB} {
 		if f == nil {
 			continue
 		}
 		for _, id := range f.ids["apiKey"] {
 			_, _ = rawSend(f.office().base, f.office().token, "DELETE", "/api/v1/api-keys/"+id, nil)
+		}
+		for _, id := range f.ids["webhook"] {
+			_, _ = rawSend(f.office().base, f.office().token, "DELETE", "/api/v1/webhooks/"+id, nil)
 		}
 	}
 	os.Exit(code)

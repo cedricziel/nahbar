@@ -29,6 +29,7 @@ type route struct {
 }
 
 var (
+	office            = []string{"office"}
 	officePDL         = []string{"office", "pdl"}
 	officePDLTeamlead = []string{"office", "pdl", "teamlead"}
 	staff             = []string{"office", "pdl", "teamlead", "field"}
@@ -73,6 +74,17 @@ var routes = []route{
 	{Method: "GET", Pattern: "/api/v1/clients/{id}/export", Roles: officePDL, Kind: "client"},
 	{Method: "GET", Pattern: "/api/v1/clients/{id}/erasure", Roles: officePDL, Kind: "client"},
 	{Method: "POST", Pattern: "/api/v1/clients/{id}/erasure", Roles: officePDL, Kind: "client"},
+
+	{Method: "GET", Pattern: "/api/v1/webhooks", Roles: office},
+	{Method: "POST", Pattern: "/api/v1/webhooks", Roles: office},
+	{Method: "GET", Pattern: "/api/v1/webhooks/event-types", Roles: office},
+	{Method: "GET", Pattern: "/api/v1/webhooks/{id}", Roles: office, Kind: "webhook"},
+	{Method: "PATCH", Pattern: "/api/v1/webhooks/{id}", Roles: office, Kind: "webhook"},
+	{Method: "DELETE", Pattern: "/api/v1/webhooks/{id}", Roles: office, Kind: "webhook"},
+	{Method: "POST", Pattern: "/api/v1/webhooks/{id}/rotate-secret", Roles: office, Kind: "webhook"},
+	{Method: "POST", Pattern: "/api/v1/webhooks/{id}/test", Roles: office, Kind: "webhook"},
+	{Method: "GET", Pattern: "/api/v1/webhooks/{id}/deliveries", Roles: office, Kind: "webhook"},
+	{Method: "POST", Pattern: "/api/v1/webhooks/{id}/deliveries/{deliveryId}/retry", Roles: office, Kind: "webhook"},
 
 	{Method: "GET", Pattern: "/api/v1/employees"},
 	{Method: "POST", Pattern: "/api/v1/employees", Roles: officePDL},
@@ -174,9 +186,9 @@ func (r route) deniedRoles() []string {
 	return out
 }
 
-// path fills the URL parameters: {id} with id, {level} with 1.
+// path fills the URL parameters: {id} and {deliveryId} with id, {level} with 1.
 func (r route) path(id string) string {
-	return strings.NewReplacer("{id}", id, "{level}", "1").Replace(r.Pattern)
+	return strings.NewReplacer("{id}", id, "{deliveryId}", id, "{level}", "1").Replace(r.Pattern)
 }
 
 func TestRouteTableMatchesRouter(t *testing.T) {
