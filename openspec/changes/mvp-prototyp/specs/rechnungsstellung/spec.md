@@ -148,6 +148,34 @@ Das System SHALL vor dem Ausstellen prüfen, ob der Rechnungsbetrag das Monatsbu
 - **WHEN** eine Freigabe ohne Begründung gesendet wird
 - **THEN** lehnt die API das Ausstellen mit `400 Bad Request` ab
 
+### Requirement: Leistungsnachweis
+
+Das System SHALL je Rechnung (`GET /invoices/{id}/proof.pdf`) und je Kunde und Monat (`GET /clients/{id}/proof.pdf?month=YYYY-MM`) einen Leistungsnachweis als PDF erzeugen. Im Kopf MUST der Träger mit IK-Nummer, die versicherte Person mit Geburtsdatum, Versichertennummer und Pflegegrad, der Kostenträger und der Zeitraum stehen. Je abgeschlossenem Einsatz MUST das Dokument Datum, Beginn, Ende, Dauer, Leistung, Mitarbeitende und die beim Check-out erfasste Unterschrift als Bild zeigen, ohne Unterschrift den Vermerk „nicht unterschrieben“. Darunter MUST die Summe der Einsätze und Stunden sowie Platz für eine Sammelunterschrift auf Papier stehen. Abrufen dürfen office, pdl und die eigene Kundin bzw. der eigene Kunde.
+
+#### Scenario: Leistungsnachweis zur Rechnung
+
+- **WHEN** das Büro den Leistungsnachweis einer Rechnung herunterlädt
+- **THEN** listet das PDF genau die Einsätze dieser Rechnung mit ihren Unterschriften
+
+#### Scenario: Leistungsnachweis für einen Monat
+
+- **WHEN** das Büro den Leistungsnachweis eines Kunden für März 2026 herunterlädt
+- **THEN** listet das PDF die abgeschlossenen Einsätze im März, unabhängig davon, ob sie schon abgerechnet sind
+
+#### Scenario: Fremder Leistungsnachweis
+
+- **WHEN** ein Kundenzugang den Leistungsnachweis einer anderen Kundin oder einer fremden Rechnung abruft, oder eine Teamleitung bzw. Feldkraft ihn abruft
+- **THEN** antwortet die API mit `404` bzw. `403`
+
+### Requirement: Unterschriftsprüfung vor dem Ausstellen
+
+Das System SHALL in der Rechnungsvorschau, am neuen Entwurf und in der Rechnungsdetailansicht die Zahl der Einsätze ohne Unterschrift ausweisen (`unsignedVisitCount`). Enthält eine Rechnung solche Einsätze, MUST das Ausstellen mit `409 Conflict`, dem Grund `unsigned_visits`, der Anzahl (`unsignedCount`) und einer deutschen Meldung scheitern, bis die Anfrage `confirmUnsigned: true` mitsendet. Die Bestätigung MUST mit der Anzahl im Audit-Trail stehen.
+
+#### Scenario: Einsätze ohne Unterschrift
+
+- **WHEN** das Büro eine Rechnung mit zwei nicht unterschriebenen Einsätzen ausstellen will
+- **THEN** warnt die App „2 Einsätze ohne Unterschrift“ und stellt erst nach Bestätigung aus
+
 ### Requirement: Export
 
 Das System SHALL Rechnungslisten und einzelne Rechnungen als CSV sowie PDF exportieren. Der Export MUST den aktiven Mandanten und die gewählten Filter respektieren.
