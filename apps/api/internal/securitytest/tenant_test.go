@@ -1,0 +1,232 @@
+//go:build security
+
+package securitytest
+
+import (
+	"bytes"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+)
+
+// foreignBody builds a valid request body for route r from tenant B's own
+// object, so a missing tenant check would make the request succeed.
+func foreignBody(r route, b *tenantFx) any {
+	obj := b.objects[r.Kind]
+	pick := func(keys ...string) map[string]any {
+		out := map[string]any{}
+		for _, k := range keys {
+			if v, ok := obj[k]; ok && v != nil {
+				if s, isString := v.(string); isString && len(s) > 10 && strings.Contains(k, "Date") {
+					v = s[:10]
+				}
+				out[k] = v
+			}
+		}
+		return out
+	}
+	switch r.Method + " " + r.Pattern {
+	case "PUT /api/v1/clients/{id}":
+		body := pick("firstName", "lastName", "birthDate", "careLevel", "street", "zip", "city", "lat", "lng",
+			"phone", "email", "payerId", "billingMode", "assignmentSigned", "budgetCents",
+			"verhinderungBudgetCents", "status", "startDate", "endDate", "notes", "contacts")
+		body["notes"] = "overwritten by another tenant"
+		return body
+	case "PUT /api/v1/employees/{id}":
+		body := pick("firstName", "lastName", "email", "phone", "employmentType", "weeklyHours", "vacationDays",
+			"vacationCarryover", "qualifications", "team", "location", "homeAddress", "homeLat", "homeLng",
+			"startDate", "active")
+		body["lastName"] = "Overwritten"
+		return body
+	case "PUT /api/v1/service-types/{id}":
+		body := pick("code", "name", "category", "unit", "priceCents", "active")
+		body["priceCents"] = 1
+		return body
+	case "PUT /api/v1/payers/{id}":
+		body := pick("name", "type", "ikNumber", "email", "phone", "street", "zip", "city", "active")
+		body["name"] = "Overwritten"
+		return body
+	case "PUT /api/v1/assignments/{id}":
+		body := pick("clientId", "employeeId", "serviceTypeId", "weekday", "startTime", "endTime", "validFrom", "active", "notes")
+		body["notes"] = "overwritten by another tenant"
+		return body
+	case "POST /api/v1/visits/{id}/substitute":
+		return map[string]any{"employeeId": b.ids["employee"][len(b.ids["employee"])-1]}
+	case "POST /api/v1/trips/{id}/correct":
+		return map[string]any{"distanceKm": 999, "reason": "security probe"}
+	case "POST /api/v1/invoices/{id}/dunning":
+		return map[string]any{"fromLevel": 0, "note": "security probe"}
+	case "POST /api/v1/invoices/{id}/cancel", "POST /api/v1/absences/{id}/reject",
+		"POST /api/v1/travel-statements/{id}/reject", "POST /api/v1/trips/{id}/discard":
+		return map[string]any{"reason": "security probe"}
+	}
+	if r.Method == "GET" || r.Method == "DELETE" {
+		return nil
+	}
+	return map[string]any{}
+}
+
+// snapshot reads every object list of tenant B as B's office user.
+func snapshot(t *testing.T, b *tenantFx) map[string][]byte {
+	t.Helper()
+	out := map[string][]byte{}
+	for kind, path := range listsByKind {
+		out[kind] = b.office().get(t, path).body
+	}
+	out["tenant"] = b.office().get(t, "/api/v1/tenant").body
+	return out
+}
+
+func assertUnchanged(t *testing.T, before map[string][]byte, b *tenantFx) {
+	t.Helper()
+	for kind, raw := range snapshot(t, b) {
+		if kind == "apiKey" {
+			// lastUsedAt moves whenever the key is used.
+			continue
+		}
+		if !bytes.Equal(before[kind], raw) {
+			t.Errorf("tenant B's %s changed during the cross-tenant probes", kind)
+		}
+	}
+}
+
+// eachDirection runs fn with tenant A probing tenant B and the other way round,
+// so a resource family that only one demo tenant has data for is still covered.
+func eachDirection(t *testing.T, fn func(t *testing.T, own, foreign *tenantFx)) {
+	a, b := tenants(t)
+	t.Run("A probes B", func(t *testing.T) { fn(t, a, b) })
+	t.Run("B probes A", func(t *testing.T) { fn(t, b, a) })
+}
+
+func TestOtherTenantsObjectsAreUnreachableByID(t *testing.T) {
+	eachDirection(t, func(t *testing.T, own, foreign *tenantFx) {
+		before := snapshot(t, foreign)
+		for _, r := range routes {
+			if r.Kind == "" {
+				continue
+			}
+			ids := foreign.ids[r.Kind]
+			if len(ids) == 0 {
+				t.Logf("skip %s %s: the probed tenant has no %s", r.Method, r.Pattern, r.Kind)
+				continue
+			}
+			for _, role := range allRoles {
+				s := own.users[role]
+				if s == nil || slices.Contains(r.deniedRoles(), role) {
+					continue
+				}
+				path := r.path(ids[0])
+				res := s.do(t, r.Method, path, foreignBody(r, foreign))
+				if is2xx(res.status) || res.status >= 500 {
+					t.Errorf("%s %s as %s: status %d, want 4xx: %s", r.Method, path, role, res.status, res.body)
+				}
+				if r.Method == "GET" && !denied(res.status) {
+					t.Errorf("%s %s as %s: status %d, want 404 or 403", r.Method, path, role, res.status)
+				}
+				if found := leaks(res.body, foreign); len(found) > 0 {
+					t.Errorf("%s %s as %s reveals the other tenant's data: %v", r.Method, path, role, found)
+				}
+			}
+		}
+		assertUnchanged(t, before, foreign)
+	})
+}
+
+// TestListsNeverContainOtherTenantsData calls every list and report endpoint a
+// role may use, also filtered by the other tenant's IDs, and scans the answer
+// for them.
+func TestListsNeverContainOtherTenantsData(t *testing.T) {
+	eachDirection(t, func(t *testing.T, own, foreign *tenantFx) {
+		filters := []string{""}
+		for param, kind := range map[string]string{
+			"clientId": "client", "employeeId": "employee", "payerId": "payer", "serviceTypeId": "serviceType",
+		} {
+			if len(foreign.ids[kind]) > 0 {
+				filters = append(filters, param+"="+foreign.ids[kind][0])
+			}
+		}
+		for _, r := range routes {
+			if r.Method != "GET" || r.Kind != "" || r.Public {
+				continue
+			}
+			for _, role := range allRoles {
+				s := own.users[role]
+				if s == nil || slices.Contains(r.deniedRoles(), role) {
+					continue
+				}
+				for _, filter := range filters {
+					path := r.Pattern
+					if filter != "" {
+						path += "?" + filter
+					}
+					res := s.do(t, "GET", path, nil)
+					if res.status >= 500 {
+						t.Errorf("GET %s as %s: status %d", path, role, res.status)
+					}
+					if found := leaks(res.body, foreign); len(found) > 0 {
+						t.Errorf("GET %s as %s reveals the other tenant's data: %v", path, role, found)
+					}
+				}
+			}
+		}
+	})
+}
+
+// TestWritesCannotReferenceOtherTenantsObjects hands tenant B's IDs to tenant
+// A's create endpoints, which must not link A's records to B's objects.
+func TestWritesCannotReferenceOtherTenantsObjects(t *testing.T) {
+	a, b := tenants(t)
+	office := a.office()
+	before := snapshot(t, b)
+	nextMonday := time.Now().AddDate(0, 0, 8-int(time.Now().Weekday())%7).Format("2006-01-02")
+	ownService, ownEmployee, ownClient := a.first(t, "serviceType"), a.first(t, "employee"), a.first(t, "client")
+	cases := []struct {
+		name, method, path string
+		body               map[string]any
+	}{
+		{"assignment for B's client", "POST", "/api/v1/assignments", map[string]any{
+			"clientId": b.first(t, "client"), "employeeId": ownEmployee, "serviceTypeId": ownService,
+			"weekday": 7, "startTime": "05:00", "endTime": "05:30", "validFrom": nextMonday, "active": true,
+		}},
+		{"assignment for B's employee", "POST", "/api/v1/assignments", map[string]any{
+			"clientId": ownClient, "employeeId": b.first(t, "employee"), "serviceTypeId": ownService,
+			"weekday": 7, "startTime": "05:00", "endTime": "05:30", "validFrom": nextMonday, "active": true,
+		}},
+		{"assignment with B's service type", "POST", "/api/v1/assignments", map[string]any{
+			"clientId": ownClient, "employeeId": ownEmployee, "serviceTypeId": b.first(t, "serviceType"),
+			"weekday": 7, "startTime": "05:00", "endTime": "05:30", "validFrom": nextMonday, "active": true,
+		}},
+		{"absence for B's employee", "POST", "/api/v1/absences", map[string]any{
+			"employeeId": b.first(t, "employee"), "type": "vacation", "startDate": nextMonday, "endDate": nextMonday,
+		}},
+		{"invoice for B's client", "POST", "/api/v1/invoices/generate", map[string]any{
+			"clientId": b.first(t, "client"), "periodStart": "2020-01-01", "periodEnd": "2020-01-31",
+		}},
+		{"travel statement for B's employee", "POST", "/api/v1/travel-statements/generate", map[string]any{
+			"employeeId": b.first(t, "employee"), "month": "2020-01",
+		}},
+		{"client with B's payer", "POST", "/api/v1/clients", map[string]any{
+			"firstName": "Security", "lastName": "Probe", "birthDate": "1940-01-01", "careLevel": 2,
+			"street": "Teststraße 1", "zip": "40210", "city": "Düsseldorf", "payerId": b.first(t, "payer"),
+			"billingMode": "assignment", "status": "active", "startDate": nextMonday,
+		}},
+		{"client with B's tenant ID", "POST", "/api/v1/clients", map[string]any{
+			"tenantId": b.office().tenantID, "firstName": "Security", "lastName": "Probe", "birthDate": "1940-01-01",
+			"careLevel": 2, "street": "Teststraße 1", "zip": "40210", "city": "Düsseldorf",
+			"billingMode": "private", "status": "active", "startDate": nextMonday,
+		}},
+		{"invoice preview naming B's payer", "GET", "/api/v1/invoices/billable?clientId=" + ownClient +
+			"&periodStart=2020-01-01&periodEnd=2020-01-31&payerId=" + b.first(t, "payer"), nil},
+		{"visit handed to B's employee", "POST", "/api/v1/visits/" + a.first(t, "visit") + "/substitute", map[string]any{
+			"employeeId": b.first(t, "employee"),
+		}},
+	}
+	for _, c := range cases {
+		res := office.do(t, c.method, c.path, c.body)
+		if is2xx(res.status) || res.status >= 500 {
+			t.Errorf("%s: status %d, want 4xx: %s", c.name, res.status, res.body)
+		}
+	}
+	assertUnchanged(t, before, b)
+}
