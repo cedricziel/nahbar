@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -238,5 +240,27 @@ void main() {
     final payload = state.queue.single.payload;
     expect(payload.containsKey('lat'), isFalse);
     expect(payload['timestamp'], isA<String>());
+  });
+
+  test('network changes drive the online flag and trigger the sync', () async {
+    final backend = FakeBackend();
+    final state = await signedIn(backend);
+    final network = StreamController<bool>();
+    addTearDown(network.close);
+    state.watchConnectivity(network.stream);
+
+    backend.up = false;
+    network.add(false);
+    await Future<void>.delayed(Duration.zero);
+    expect(state.online, isFalse);
+    await state.startVisit('v1');
+    expect(state.pendingSync, 1);
+
+    backend.up = true;
+    network.add(true);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(state.online, isTrue);
+    expect(state.pendingSync, 0);
+    expect(backend.processed, 1);
   });
 }

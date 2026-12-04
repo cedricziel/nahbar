@@ -1,7 +1,9 @@
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
+import 'app_state.dart';
 import 'router.dart';
 import 'theme.dart';
 import 'url_strategy_stub.dart'
@@ -11,7 +13,16 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   configureUrlStrategy();
   await initializeDateFormatting('de_DE', null);
+  appState.watchConnectivity(_networkReachable());
   runApp(const NahbarApp());
+}
+
+Stream<bool> _networkReachable() async* {
+  final connectivity = Connectivity();
+  bool reachable(List<ConnectivityResult> results) =>
+      results.any((result) => result != ConnectivityResult.none);
+  yield reachable(await connectivity.checkConnectivity());
+  yield* connectivity.onConnectivityChanged.map(reachable);
 }
 
 class NahbarApp extends StatelessWidget {
