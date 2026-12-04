@@ -43,6 +43,7 @@
 - [x] 4.11 Austrittsdatum je Mitarbeiter speichern, Soll im Austrittsmonat anteilig berechnen und Planung nach dem Austritt blockieren; Tests für Validierung, Soll, Auslastung, Dashboard und Konflikte bestehen
 - [x] 4.12 Austrittsdatum im Stammdatendialog bearbeiten und ausgeschiedene Mitarbeitende aus der Besetzungsauswahl ausblenden; Widget-Tests für Dialog bei 320 px und Auswahl bestehen
 - [x] 4.13 Genehmigten Urlaub und genehmigte Krankheit vom Monats-Soll abziehen; Unit- und API-Tests für Monatswechsel, Wochenende, offene Anträge und Dashboard bestehen
+- [x] 4.14 Beim Speichern eines Austrittsdatums Serien am Austrittstag beenden und spätere geplante Einsätze als „Vertretung nötig" markieren; Integrationstest für Serien, Zusammenfassung, Wochenansicht und Vertretung besteht
 - [x] 4.10 Phase 2 auf Hive deployen und URL melden; Dienstplan, Auslastung, Urlaub und Dashboard funktionieren mit Demo-Daten
 
 ## 5. Phase 3 – Rechnungen und Fahrtkosten
