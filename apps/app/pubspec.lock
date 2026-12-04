@@ -197,10 +197,10 @@ packages:
     dependency: transitive
     description:
       name: dart_otel_sdk
-      sha256: dcf0df0886174052fbd623de4ba7f6690fa0ec8e5e7c1211481e64bf97e3b9e8
+      sha256: c56cf333319c03deaa787e3ff01a1ab23fd0facfa24e8f298677d857ce72a834
       url: "https://pub.dev"
     source: hosted
-    version: "0.1.5"
+    version: "0.1.6"
   dbus:
     dependency: transitive
     description:
