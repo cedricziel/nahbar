@@ -27,5 +27,8 @@ expect "demo seeding can be enabled" \
 expect "the app network has a fixed subnet" "$(grep -c 'subnet: 10.242.17.0/24' <<<"$out")" "1"
 expect "the app subnet can be changed" \
   "$(render APP_DB_PASSWORD=s3cr3t APP_SUBNET=10.9.8.0/24 | grep -c 'subnet: 10.9.8.0/24')" "1"
+expect "telemetry is off by default" "$(grep -c 'OTEL_EXPORTER_OTLP_ENDPOINT: ""' <<<"$out")" "1"
+expect "the collector endpoint reaches the api" \
+  "$(render APP_DB_PASSWORD=s3cr3t OTEL_EXPORTER_OTLP_ENDPOINT=https://otel.example | grep -c 'OTEL_EXPORTER_OTLP_ENDPOINT: https://otel.example')" "1"
 
 exit "$failures"

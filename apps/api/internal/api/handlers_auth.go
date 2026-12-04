@@ -2,9 +2,7 @@ package api
 
 import (
 	"encoding/json"
-	"math"
 	"net/http"
-	"strconv"
 	"strings"
 	"time"
 
@@ -38,8 +36,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if !ok {
-		w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(retry.Seconds()))))
-		fail(w, http.StatusTooManyRequests, "too many failed login attempts, try again later")
+		failRateLimited(w, retry, "too many failed login attempts, try again later")
 		return
 	}
 

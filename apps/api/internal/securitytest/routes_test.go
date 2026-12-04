@@ -39,6 +39,7 @@ var routes = []route{
 	{Method: "GET", Pattern: "/readyz", Public: true},
 	{Method: "POST", Pattern: "/api/v1/auth/login", Public: true},
 	{Method: "POST", Pattern: "/api/v1/auth/set-password", Public: true},
+	{Method: "POST", Pattern: "/api/v1/telemetry/v1/{signal}", Public: true},
 	{Method: "POST", Pattern: "/mcp"},
 
 	{Method: "GET", Pattern: "/api/v1/me"},

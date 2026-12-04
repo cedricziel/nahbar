@@ -14,11 +14,25 @@ import (
 	"matthias/api/internal/config"
 	"matthias/api/internal/db"
 	"matthias/api/internal/retention"
+	"matthias/api/internal/telemetry"
 )
 
 func main() {
 	cfg := config.Load()
 	ctx := context.Background()
+
+	shutdownTelemetry, err := telemetry.Setup(ctx)
+	if err != nil {
+		slog.Error("telemetry setup failed", "error", err)
+		os.Exit(1)
+	}
+	defer func() {
+		flushCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := shutdownTelemetry(flushCtx); err != nil {
+			slog.Error("telemetry shutdown failed", "error", err)
+		}
+	}()
 
 	pool, err := db.Open(ctx, cfg.DatabaseURL)
 	if err != nil {

@@ -37,6 +37,9 @@ type Config struct {
 
 	// APIKeyRateLimitPerMinute is the per-key request budget on /mcp; 0 disables it.
 	APIKeyRateLimitPerMinute int
+	// TelemetryRateLimitPerMinute is the per-address budget of relayed app
+	// telemetry exports; 0 disables it.
+	TelemetryRateLimitPerMinute int
 	// LoginMaxFailures failed logins per client address and per email within
 	// LoginWindowMinutes block further attempts with 429; 0 disables the limit.
 	LoginMaxFailures   int
@@ -71,10 +74,11 @@ func Load() Config {
 
 		RetentionLocationDays: envInt("RETENTION_LOCATION_DAYS", 90),
 
-		APIKeyRateLimitPerMinute: envInt("API_KEY_RATE_LIMIT_PER_MINUTE", 60),
-		ClientIPHeader:           env("CLIENT_IP_HEADER", ""),
-		LoginMaxFailures:         envInt("LOGIN_MAX_FAILURES", 10),
-		LoginWindowMinutes:       envInt("LOGIN_WINDOW_MINUTES", 15),
+		APIKeyRateLimitPerMinute:    envInt("API_KEY_RATE_LIMIT_PER_MINUTE", 60),
+		TelemetryRateLimitPerMinute: envInt("TELEMETRY_RATE_LIMIT_PER_MINUTE", 120),
+		ClientIPHeader:              env("CLIENT_IP_HEADER", ""),
+		LoginMaxFailures:            envInt("LOGIN_MAX_FAILURES", 10),
+		LoginWindowMinutes:          envInt("LOGIN_WINDOW_MINUTES", 15),
 
 		AssistantLLMBaseURL: env("ASSISTANT_LLM_BASE_URL", ""),
 		AssistantLLMAPIKey:  env("ASSISTANT_LLM_API_KEY", ""),
