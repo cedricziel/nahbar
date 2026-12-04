@@ -118,6 +118,7 @@ class _SchedulePageState extends State<SchedulePage> {
           ),
           const SizedBox(height: 16),
           _PublishBanner(),
+          _SubstituteBanner(monday: monday),
           _FilterBar(filter: _filter, staff: staff, onChanged: _setFilter),
           if (saving) const LinearProgressIndicator(),
           if (!appState.connected)
@@ -430,6 +431,8 @@ List<Employee> _planningStaff(AppState app, DateTime from) => app.employees
                       e.team == app.currentUser?.team))),
     )
     .toList();
+
+const _weekdayShort = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 
 const _weekdayNames = [
   'Montag',
@@ -1284,6 +1287,78 @@ class _FilterBar extends StatelessWidget {
                   ),
               ],
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Lists the week's visits whose employee has left by then, each with a
+/// shortcut to assign a substitute.
+class _SubstituteBanner extends StatelessWidget {
+  // Not const: it reads appState, so every page rebuild must rebuild it too.
+  // ignore: prefer_const_constructors_in_immutables
+  _SubstituteBanner({required this.monday});
+  final DateTime monday;
+
+  @override
+  Widget build(BuildContext context) {
+    final open = appState.assignments.where((a) => a.needsSubstitute).toList()
+      ..sort(
+        (a, b) => a.weekday != b.weekday
+            ? a.weekday - b.weekday
+            : a.start.compareTo(b.start),
+      );
+    if (open.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: NahbarColors.roseSoft,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(
+                  Icons.person_off_outlined,
+                  size: 18,
+                  color: NahbarColors.rose,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Vertretung nötig: ${_einsaetze(open.length)} nach einem Austritt',
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: NahbarColors.rose,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            for (final slot in open)
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                children: [
+                  Text(
+                    '${_weekdayShort[slot.weekday - 1]} ${slot.start} · ${slot.clientName} · bisher ${_employeeName(slot.employeeId)}',
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                  if (appState.canPlan)
+                    TextButton(
+                      onPressed: () =>
+                          showSubstituteDialog(context, slot, monday),
+                      child: const Text('Vertretung zuweisen'),
+                    ),
+                ],
+              ),
           ],
         ),
       ),

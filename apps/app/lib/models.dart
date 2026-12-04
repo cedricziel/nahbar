@@ -319,6 +319,7 @@ class Assignment {
     this.validFrom = '',
     this.validTo = '',
     this.notes = '',
+    this.needsSubstitute = false,
   });
   final String id;
   final String clientName;
@@ -346,6 +347,9 @@ class Assignment {
   /// Set while a substitute covers for the employee in [originalEmployeeId].
   String? originalEmployeeId;
 
+  /// The visit falls on a day after its employee's exit and nobody covers it.
+  bool needsSubstitute;
+
   bool get needsPublishing =>
       publishState == 'draft' || publishState == 'changed';
 
@@ -372,7 +376,33 @@ class Assignment {
     validFrom: validFrom,
     validTo: validTo,
     notes: notes,
+    needsSubstitute: needsSubstitute,
   );
+}
+
+/// What saving an exit date did to the employee's existing planning.
+class ExitPlanning {
+  const ExitPlanning({
+    required this.seriesEnded,
+    required this.visitsNeedingSubstitute,
+  });
+  final int seriesEnded;
+  final int visitsNeedingSubstitute;
+
+  /// A German summary for the planner; null when nothing changed.
+  String? get message {
+    final lines = [
+      if (visitsNeedingSubstitute == 1)
+        '1 Einsatz nach dem Austritt braucht eine Vertretung.'
+      else if (visitsNeedingSubstitute > 1)
+        '$visitsNeedingSubstitute Einsätze nach dem Austritt brauchen eine Vertretung.',
+      if (seriesEnded == 1)
+        '1 Serie endet am Austrittstag.'
+      else if (seriesEnded > 1)
+        '$seriesEnded Serien enden am Austrittstag.',
+    ];
+    return lines.isEmpty ? null : lines.join('\n');
+  }
 }
 
 class Visit {

@@ -629,16 +629,22 @@ class ApiClient {
     ),
   );
 
-  Future<Employee> saveEmployee(
+  /// Saves [employee]; an update that set or moved the exit date also
+  /// reports what that did to the planning.
+  Future<({Employee employee, ExitPlanning? exitPlanning})> saveEmployee(
     Employee employee, {
     required bool create,
-  }) async => employeeFromJson(
-    await _request(
+  }) async {
+    final row = await _request(
       create ? '/employees' : '/employees/${employee.id}',
       data: employeeToJson(employee),
       method: create ? 'POST' : 'PUT',
-    ),
-  );
+    );
+    return (
+      employee: employeeFromJson(row),
+      exitPlanning: exitPlanningFromJson(row['exitPlanning']),
+    );
+  }
 
   Future<ServiceType> saveServiceType(
     ServiceType service, {

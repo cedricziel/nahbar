@@ -6,21 +6,50 @@ import '../theme.dart';
 import 'form_dialog.dart';
 
 /// Create ([existing] null) or edit an employee: employment type, weekly
-/// hours, qualifications, vacation entitlement and a planned exit.
+/// hours, qualifications, vacation entitlement and a planned exit. When the
+/// save set or moved the exit date, a notice reports what that did to the
+/// planning.
 Future<bool> showEmployeeDialog(
   BuildContext context, {
   Employee? existing,
 }) async {
+  ExitPlanning? planning;
   final saved = await showDialog<bool>(
     context: context,
-    builder: (_) => EmployeeDialog(existing: existing),
+    builder: (_) =>
+        EmployeeDialog(existing: existing, onExitPlanning: (p) => planning = p),
   );
+  if (planning?.message case final message? when context.mounted) {
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Austritt gespeichert'),
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 460),
+          child: Text(
+            planning!.visitsNeedingSubstitute > 0
+                ? '$message\nIm Dienstplan sind sie als „Vertretung nötig“ markiert.'
+                : message,
+          ),
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Schließen'),
+          ),
+        ],
+      ),
+    );
+  }
   return saved ?? false;
 }
 
 class EmployeeDialog extends StatefulWidget {
-  const EmployeeDialog({super.key, this.existing});
+  const EmployeeDialog({super.key, this.existing, this.onExitPlanning});
   final Employee? existing;
+
+  /// Receives what a saved exit date did to the planning.
+  final ValueChanged<ExitPlanning?>? onExitPlanning;
 
   @override
   State<EmployeeDialog> createState() => _EmployeeDialogState();
@@ -82,7 +111,7 @@ class _EmployeeDialogState extends State<EmployeeDialog>
     };
   }
 
-  Future<void> save() => submit(validate(), () {
+  Future<void> save() => submit(validate(), () async {
     final weekly = parseDecimal(hours.text)!;
     final names = [
       for (final name in qualifications.text.split(','))
@@ -115,7 +144,7 @@ class _EmployeeDialogState extends State<EmployeeDialog>
       exitDate: exitDate,
     );
 
-    return appState.saveEmployee(employee);
+    widget.onExitPlanning?.call(await appState.saveEmployee(employee));
   });
 
   @override

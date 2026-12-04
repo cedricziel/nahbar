@@ -130,7 +130,7 @@ Das System SHALL bei Ausfall eines Mitarbeiters die betroffenen Einsätze anzeig
 #### Scenario: Einsätze nach dem Austritt
 
 - **WHEN** ein geplanter Einsatz auf einen Tag nach dem Austritt seines Mitarbeiters fällt, auch wenn seine Serie am Austrittstag endet
-- **THEN** zeigt die Wochenansicht den Einsatz weiterhin als „Vertretung nötig", bis er einer Vertretung zugewiesen ist
+- **THEN** zeigt die Wochenansicht den Einsatz weiterhin als „Vertretung nötig" mit dem bisherigen Mitarbeiter und einer Aktion „Vertretung zuweisen", bis er einer Vertretung zugewiesen ist
 
 ### Requirement: Veröffentlichung
 
