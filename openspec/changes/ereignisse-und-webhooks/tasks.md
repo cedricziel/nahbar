@@ -22,9 +22,9 @@ Voraussetzung: `aenderungsprotokoll` ist gemergt (`entity_changes`, erweitertes 
 
 ## 4. App
 
-- [ ] 4.1 Seite „Webhooks“ unter Einstellungen nur für `office`; Widget-Test besteht
-- [ ] 4.2 Anlegen mit Datenschutzhinweis und einmaligem Geheimnis, Zustellprotokoll mit erneutem Senden; Widget-Test besteht
-- [ ] 4.3 Layout bei 320 px ohne Überlauf; Widget-Test besteht
+- [x] 4.1 Seite „Webhooks“ unter Einstellungen nur für `office`; Widget-Test besteht
+- [x] 4.2 Anlegen mit Datenschutzhinweis und einmaligem Geheimnis, Zustellprotokoll mit erneutem Senden; Widget-Test besteht
+- [x] 4.3 Layout bei 320 px ohne Überlauf; Widget-Test besteht
 
 ## 5. Deployment
 
