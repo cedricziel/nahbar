@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/tls"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -33,6 +34,10 @@ const (
 	lease      = 5 * time.Minute
 	userAgent  = "Nahbar-Webhooks/1"
 	errorLimit = 500
+
+	// errTextForbiddenAddress is stored instead of the dial error of a refused
+	// target, which would name the address a host resolved to.
+	errTextForbiddenAddress = "Zieladresse nicht erlaubt"
 )
 
 // Options configure an Engine. The zero value is the production setting.
@@ -252,7 +257,11 @@ func (e *Engine) send(ctx context.Context, c claimedDelivery) outcome {
 	at := e.opts.Now()
 	o := outcome{id: c.ID, subscriptionID: c.SubscriptionID, attempts: c.Attempts + 1, at: at}
 	fail := func(err error) outcome {
-		o.errText = truncate(err.Error(), errorLimit)
+		if errors.Is(err, ErrForbiddenAddress) {
+			o.errText = errTextForbiddenAddress
+		} else {
+			o.errText = truncate(err.Error(), errorLimit)
+		}
 		return o
 	}
 	if err := ValidateURL(c.URL, e.opts.AllowPrivateTargets); err != nil {

@@ -1,7 +1,11 @@
 package webhooks
 
 import (
+	"errors"
 	"net"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"testing"
 )
 
@@ -95,5 +99,16 @@ func TestValidateURL(t *testing.T) {
 		if (err == nil) != c.ok {
 			t.Errorf("ValidateURL(%q, %v) = %v, want ok=%v", c.url, c.allowPrivate, err, c.ok)
 		}
+	}
+}
+
+func TestGuardedDialErrorWrapsTheSentinel(t *testing.T) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	defer srv.Close()
+	u, _ := url.Parse(srv.URL)
+	client := NewEngine(nil, Options{}).client
+	_, err := client.Get("https://localhost:" + u.Port())
+	if !errors.Is(err, ErrForbiddenAddress) {
+		t.Fatalf("error %v does not wrap ErrForbiddenAddress", err)
 	}
 }

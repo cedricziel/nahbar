@@ -373,8 +373,30 @@ func TestPrivateTargetsAreRefusedByDefault(t *testing.T) {
 
 	_, _ = eng.RunTenant(context.Background(), fx.tenant)
 	d := e.delivery(t, id)
-	if d.Status != "pending" || !strings.Contains(d.Error, ErrForbiddenAddress.Error()) {
-		t.Errorf("delivery %+v, want a refused attempt", d)
+	if d.Status != "pending" || d.Error != errTextForbiddenAddress {
+		t.Errorf("delivery %+v, want a refused attempt with the fixed message", d)
+	}
+	if rec.count() != 0 {
+		t.Error("the loopback server was called")
+	}
+}
+
+// A host name that resolves to a loopback address is refused when dialing; the
+// stored error must not tell office users which address that was.
+func TestRefusedDialDoesNotRevealTheAddress(t *testing.T) {
+	e := newEnv(t)
+	rec := &recorder{script: []int{200}}
+	srv := httptest.NewTLSServer(rec)
+	defer srv.Close()
+	u, _ := url.Parse(srv.URL)
+	fx := e.newSubscription(t, "https://localhost:"+u.Port()+"/hook")
+	id := e.newDelivery(t, fx)
+	eng := NewEngine(e.app, Options{})
+
+	_, _ = eng.RunTenant(context.Background(), fx.tenant)
+	d := e.delivery(t, id)
+	if d.Error != errTextForbiddenAddress {
+		t.Errorf("last_error %q, want %q", d.Error, errTextForbiddenAddress)
 	}
 	if rec.count() != 0 {
 		t.Error("the loopback server was called")
