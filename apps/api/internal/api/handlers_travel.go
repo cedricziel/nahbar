@@ -3,6 +3,7 @@ package api
 import (
 	"encoding/csv"
 	"fmt"
+	"math"
 	"net/http"
 	"strconv"
 	"strings"
@@ -98,17 +99,62 @@ func (s *Server) listTrips(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"items": items, "total": len(items),
-		"totalKm": roundKm(totalKm), "totalCents": totalCents,
+		"totalKm": round1(totalKm), "totalCents": totalCents,
 	})
+}
+
+type tripRecord struct {
+	EmployeeID, StatementID, Status string
+	Km                              float64
+	Rate                            int
+}
+
+// tripAmountCents is the reimbursement for km at rate cents per kilometre.
+func tripAmountCents(km float64, rate int) int {
+	return int(math.Round(km * float64(rate)))
+}
+
+// tripAccess loads the trip and enforces the caller's scope: field staff see
+// only their own trips, team leads only their team's.
+func (s *Server) tripAccess(w http.ResponseWriter, r *http.Request, id string) (tripRecord, bool) {
+	c := claimsFrom(r.Context())
+	var (
+		rec  tripRecord
+		team string
+	)
+	err := s.q(r).QueryRow(r.Context(), `
+		SELECT t.employee_id::text, COALESCE(t.statement_id::text,''), t.status, t.distance_km, t.rate_cents, e.team
+		FROM trips t JOIN employees e ON e.id=t.employee_id
+		WHERE t.tenant_id=$1 AND t.id=$2`, c.TenantID, id).
+		Scan(&rec.EmployeeID, &rec.StatementID, &rec.Status, &rec.Km, &rec.Rate, &team)
+	switch {
+	case !mustUUID(id) || err != nil || c.Role == "client":
+		fail(w, http.StatusNotFound, "trip not found")
+	case c.Role == "field" && c.EmployeeID != rec.EmployeeID:
+		fail(w, http.StatusForbidden, "trip is not yours")
+	case c.Role == "teamlead" && team != c.Team:
+		fail(w, http.StatusForbidden, "trip is not in your team")
+	default:
+		return rec, true
+	}
+	return tripRecord{}, false
+}
+
+// tripLocked reports whether the trip's travel statement is submitted or
+// approved, which freezes its trips. A failed lookup counts as locked.
+func (s *Server) tripLocked(r *http.Request, statementID string) bool {
+	if statementID == "" {
+		return false
+	}
+	var status string
+	err := s.q(r).QueryRow(r.Context(), `SELECT status FROM travel_statements WHERE tenant_id=$1 AND id=$2`,
+		claimsFrom(r.Context()).TenantID, statementID).Scan(&status)
+	return err != nil || status == "submitted" || status == "approved"
 }
 
 func (s *Server) correctTrip(w http.ResponseWriter, r *http.Request) {
 	c := claimsFrom(r.Context())
 	id := chi.URLParam(r, "id")
-	if !mustUUID(id) {
-		fail(w, http.StatusBadRequest, "invalid trip id")
-		return
-	}
 	var req correctTripRequest
 	if err := decode(r, &req); err != nil {
 		fail(w, http.StatusBadRequest, "invalid payload")
@@ -123,45 +169,28 @@ func (s *Server) correctTrip(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "a correction reason is required")
 		return
 	}
-	var (
-		employeeID, statementID string
-		oldKm                   float64
-		rate                    int
-	)
-	err := s.q(r).QueryRow(r.Context(), `
-		SELECT t.employee_id::text, t.distance_km, t.rate_cents, COALESCE(t.statement_id::text,'')
-		FROM trips t
-		WHERE t.tenant_id=$1 AND t.id=$2`, c.TenantID, id).
-		Scan(&employeeID, &oldKm, &rate, &statementID)
-	if err != nil {
-		fail(w, http.StatusNotFound, "trip not found")
+	trip, ok := s.tripAccess(w, r, id)
+	if !ok {
 		return
 	}
-	var team string
-	_ = s.q(r).QueryRow(r.Context(), `SELECT team FROM employees WHERE tenant_id=$1 AND id=$2`, c.TenantID, employeeID).Scan(&team)
-	if c.Role == "teamlead" && team != c.Team {
-		fail(w, http.StatusForbidden, "trip is not in your team")
+	if trip.Status == "discarded" {
+		fail(w, http.StatusConflict, "trip was discarded")
 		return
 	}
-	if statementID != "" {
-		var stStatus string
-		_ = s.q(r).QueryRow(r.Context(), `SELECT status FROM travel_statements WHERE tenant_id=$1 AND id=$2`, c.TenantID, statementID).Scan(&stStatus)
-		if stStatus == "submitted" || stStatus == "approved" {
-			fail(w, http.StatusConflict, "travel statement is locked")
-			return
-		}
+	if s.tripLocked(r, trip.StatementID) {
+		fail(w, http.StatusConflict, "travel statement is locked")
+		return
 	}
-	newKm := roundKm(*req.DistanceKm)
-	amount := int(newKm * float64(rate))
-	_, err = s.q(r).Exec(r.Context(), `
-		UPDATE trips SET distance_km=$1, amount_cents=$2, distance_source='manual'
-		WHERE tenant_id=$3 AND id=$4`, newKm, amount, c.TenantID, id)
-	if err != nil {
+	newKm := round1(*req.DistanceKm)
+	amount := tripAmountCents(newKm, trip.Rate)
+	if _, err := s.q(r).Exec(r.Context(), `
+		UPDATE trips SET distance_km=$1, amount_cents=$2, distance_source='manual', status='complete'
+		WHERE tenant_id=$3 AND id=$4`, newKm, amount, c.TenantID, id); err != nil {
 		fail(w, http.StatusInternalServerError, "could not correct trip")
 		return
 	}
 	s.audit(r, "correct", "trip", id,
-		map[string]any{"distanceKm": oldKm},
+		map[string]any{"distanceKm": trip.Km, "status": trip.Status},
 		map[string]any{"distanceKm": newKm, "amountCents": amount, "reason": reason})
 	item, _ := scanTrip(s.q(r).QueryRow(r.Context(), tripSelect+" WHERE t.tenant_id=$1 AND t.id=$2", c.TenantID, id))
 	writeJSON(w, http.StatusOK, item)
@@ -279,7 +308,7 @@ func (s *Server) generateTravelStatement(w http.ResponseWriter, r *http.Request)
 	err = s.q(r).QueryRow(r.Context(), `
 		INSERT INTO travel_statements (tenant_id, employee_id, period_start, period_end, total_km, total_cents, status)
 		VALUES ($1,$2,$3,$4,$5,$6,'draft') RETURNING id::text`,
-		c.TenantID, req.EmployeeID, start, end, roundKm(totalKm), totalCents).Scan(&id)
+		c.TenantID, req.EmployeeID, start, end, round1(totalKm), totalCents).Scan(&id)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not create travel statement")
 		return
@@ -294,7 +323,7 @@ func (s *Server) generateTravelStatement(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	s.audit(r, "generate", "travel_statement", id, nil, map[string]any{
-		"employeeId": req.EmployeeID, "month": start.Format("2006-01"), "totalKm": roundKm(totalKm), "totalCents": totalCents,
+		"employeeId": req.EmployeeID, "month": start.Format("2006-01"), "totalKm": round1(totalKm), "totalCents": totalCents,
 	})
 	item, _ := scanTravelStatement(s.q(r).QueryRow(r.Context(), travelStatementSelect+" WHERE ts.tenant_id=$1 AND ts.id=$2", c.TenantID, id))
 	writeJSON(w, http.StatusCreated, item)

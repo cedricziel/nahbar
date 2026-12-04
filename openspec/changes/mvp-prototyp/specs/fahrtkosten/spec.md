@@ -44,6 +44,11 @@ Das System SHALL je Arbeitstag die Fahrt vom Wohnort oder Büro zum ersten Kunde
 - **WHEN** zwei Einsätze mit unterschiedlichen Kunden am selben Tag abgeschlossen werden
 - **THEN** wird die direkte Strecke zwischen den beiden Kunden abgerechnet
 
+#### Scenario: Fahrtenkette wird bei jedem Check-in und Check-out neu ermittelt
+
+- **WHEN** eine Feldkraft nach dem Check-out des ersten Einsatzes den zweiten Einsatz beginnt
+- **THEN** ersetzt die Fahrt zwischen den Kunden die zuvor ermittelte Rückfahrt, ohne dass Fahrten doppelt erscheinen, und manuell korrigierte Fahrten bleiben unverändert
+
 ### Requirement: Geotagging nur bei Check-in und Check-out
 
 Das System SHALL die Geoposition ausschließlich beim Check-in und Check-out eines Einsatzes erfassen. Eine dauerhafte oder fahrtbegleitende Standortaufzeichnung MUST NOT erfolgen.
@@ -74,8 +79,13 @@ Das System SHALL die Fahrdistanz über einen Routing-Dienst auf Basis der gespei
 
 #### Scenario: Fehlende Position
 
-- **WHEN** für eine Fahrt keine Geoposition vorliegt
-- **THEN** erscheint die Fahrt als unvollständig und muss manuell ergänzt oder verworfen werden
+- **WHEN** für eine Fahrt weder ein Geotag noch Koordinaten der Kundenadresse vorliegen
+- **THEN** erscheint die Fahrt als unvollständig und muss manuell ergänzt oder mit Begründung verworfen werden
+
+#### Scenario: Geotag fehlt
+
+- **WHEN** bei Check-in oder Check-out kein Geotag übermittelt wurde, die Kundenadresse aber Koordinaten hat
+- **THEN** verwendet das System die Koordinaten der Kundenadresse als Position
 
 ### Requirement: Manuelle Korrektur
 
