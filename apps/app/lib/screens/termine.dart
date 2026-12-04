@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../app_state.dart';
+import '../csv_export.dart';
+import '../download.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -48,6 +50,11 @@ class _TerminePageState extends State<TerminePage> {
     final selectedAssignments = appState.assignments
         .where((a) => a.weekday == _weekday)
         .toList();
+    final Download Function()? export = showVisits
+        ? (selectedVisits.isEmpty ? null : () => _visitsCsv(selectedVisits))
+        : (selectedAssignments.isEmpty
+              ? null
+              : () => _assignmentsCsv(selectedAssignments, selectedDate));
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
@@ -59,6 +66,7 @@ class _TerminePageState extends State<TerminePage> {
             subtitle:
                 '${dateDe(DateTime.now())} · Einsätze, Zeiten und offene Nachweise',
             actions: [
+              ExportButton(file: export),
               FilledButton.icon(
                 onPressed:
                     !appState.canPlan ||
@@ -368,6 +376,62 @@ class _TerminePageState extends State<TerminePage> {
   }
 }
 
+const _appointmentHeaders = [
+  'Datum',
+  'Beginn',
+  'Ende',
+  'Kunde',
+  'Leistung',
+  'Mitarbeiter:in',
+  'Adresse',
+  'Status',
+];
+
+String _visitStatusLabel(Visit visit) => switch (visit.status) {
+  'completed' => 'Abgeschlossen',
+  'in_progress' => 'Läuft',
+  _ => 'Geplant',
+};
+
+Download _visitsCsv(List<Visit> visits) => csvDownload('termine', [
+  CsvTable(_appointmentHeaders, [
+    for (final v in visits)
+      [
+        v.start,
+        timeDe(v.start),
+        timeDe(v.end),
+        v.clientName,
+        v.serviceName,
+        v.employeeName,
+        v.address,
+        _visitStatusLabel(v),
+      ],
+  ]),
+]);
+
+/// The recurring appointments of a weekday, which have no address or status
+/// of their own yet.
+Download _assignmentsCsv(List<Assignment> slots, DateTime day) =>
+    csvDownload('termine', [
+      CsvTable(_appointmentHeaders, [
+        for (final a in slots)
+          [
+            day,
+            a.start,
+            a.end,
+            a.clientName,
+            a.serviceName,
+            appState.employees
+                    .where((e) => e.id == a.employeeId)
+                    .firstOrNull
+                    ?.name ??
+                '',
+            '',
+            'Geplant',
+          ],
+      ]),
+    ]);
+
 class _AppointmentRow extends StatelessWidget {
   const _AppointmentRow({required this.visit});
   final Visit visit;
@@ -379,11 +443,7 @@ class _AppointmentRow extends StatelessWidget {
       'in_progress' => NahbarColors.amber,
       _ => NahbarColors.blue,
     };
-    final label = switch (visit.status) {
-      'completed' => 'Abgeschlossen',
-      'in_progress' => 'Läuft',
-      _ => 'Geplant',
-    };
+    final label = _visitStatusLabel(visit);
     final time =
         '${visit.start.hour.toString().padLeft(2, '0')}:${visit.start.minute.toString().padLeft(2, '0')} – '
         '${visit.end.hour.toString().padLeft(2, '0')}:${visit.end.minute.toString().padLeft(2, '0')}';
