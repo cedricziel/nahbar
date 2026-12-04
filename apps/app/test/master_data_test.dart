@@ -86,6 +86,94 @@ void main() {
     expect(edited.contacts.length, original.contacts.length);
   });
 
+  testWidgets('editing a client without a payer keeps it without one', (
+    tester,
+  ) async {
+    final unassigned = Client(
+      id: 'c-unassigned',
+      firstName: 'Ohne',
+      lastName: 'Kostenträger',
+      birthDate: DateTime(1940, 1, 1),
+      careLevel: 2,
+      street: '',
+      zip: '',
+      city: '',
+      phone: '',
+      payer: '',
+      billingMode: 'Privatrechnung',
+      budgetCents: 13100,
+      usedCents: 0,
+      status: 'active',
+    );
+    appState.clients.add(unassigned);
+    addTearDown(() => appState.clients.remove(unassigned));
+    expect(appState.payers, isNotEmpty);
+
+    await pumpHost(
+      tester,
+      (context) => showClientDialog(context, existing: unassigned),
+    );
+    await tester.tap(find.text('Speichern'));
+    await tester.pumpAndSettle();
+
+    final saved = appState.clients.firstWhere((c) => c.id == unassigned.id);
+    expect(saved.payerId, isNull);
+  });
+
+  testWidgets('an absurd amount is rejected instead of crashing the save', (
+    tester,
+  ) async {
+    await pumpHost(
+      tester,
+      (context) => showClientDialog(context, existing: appState.clients.first),
+    );
+    await tester.enterText(field('Monatsbudget in €'), '1e308');
+    await tester.tap(find.text('Speichern'));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Kunden bearbeiten'), findsOneWidget);
+    expect(find.text('Gib einen Betrag in Euro an.'), findsOneWidget);
+  });
+
+  test(
+    'a price effective in the future is only scheduled in demo mode',
+    () async {
+      final service = ServiceType(
+        's-sched',
+        'Geplant',
+        'einzelbetreuung',
+        3000,
+      );
+      await appState.saveServiceType(service);
+      addTearDown(
+        () => appState.serviceTypes.removeWhere((s) => s.id == service.id),
+      );
+
+      final tomorrow = DateTime.now().add(const Duration(days: 1));
+      await appState.saveServiceType(
+        ServiceType('s-sched', 'Geplant', 'einzelbetreuung', 3600),
+        validFrom: tomorrow,
+      );
+      final scheduled = appState.serviceTypes.firstWhere(
+        (s) => s.id == service.id,
+      );
+      expect(scheduled.priceCents, 3000);
+      expect(scheduled.nextPriceCents, 3600);
+      expect(
+        scheduled.nextValidFrom,
+        DateTime(tomorrow.year, tomorrow.month, tomorrow.day),
+      );
+
+      await appState.saveServiceType(
+        ServiceType('s-sched', 'Geplant', 'einzelbetreuung', 3300),
+        validFrom: DateTime.now(),
+      );
+      final today = appState.serviceTypes.firstWhere((s) => s.id == service.id);
+      expect(today.priceCents, 3300);
+    },
+  );
+
   testWidgets('a new employee needs a name and is listed afterwards', (
     tester,
   ) async {

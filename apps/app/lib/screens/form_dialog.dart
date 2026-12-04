@@ -115,6 +115,14 @@ double? parseDecimal(String text) {
   return value != null && value.isFinite ? value : null;
 }
 
+/// Parses a euro amount into whole cents; null when invalid, negative or
+/// beyond the 32-bit range the API stores.
+int? parseCents(String text) {
+  final euros = parseDecimal(text);
+  if (euros == null || euros < 0 || euros > 2147483647 / 100) return null;
+  return (euros * 100).round();
+}
+
 String decimalText(double value) =>
     value.toStringAsFixed(2).replaceAll('.', ',');
 

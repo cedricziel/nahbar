@@ -68,8 +68,9 @@ class _ClientDialogState extends State<ClientDialog>
   late String status = widget.existing?.status ?? 'active';
   late bool assignment = widget.existing?.billingMode != 'Privatrechnung';
   late bool signed = widget.existing?.assignmentSigned ?? false;
-  late String? payerId =
-      widget.existing?.payerId ?? appState.payers.firstOrNull?.id;
+  late String? payerId = editing
+      ? widget.existing!.payerId
+      : appState.payers.firstOrNull?.id;
 
   bool get editing => widget.existing != null;
 
@@ -94,12 +95,11 @@ class _ClientDialogState extends State<ClientDialog>
   }
 
   Map<String, String> get missing {
-    final amount = parseDecimal(budget.text);
     return {
       if (first.text.trim().isEmpty) 'firstName': 'Pflichtfeld',
       if (last.text.trim().isEmpty) 'lastName': 'Pflichtfeld',
       if (birthDate == null) 'birthDate': 'Pflichtfeld',
-      if (amount == null || amount < 0)
+      if (parseCents(budget.text) == null)
         'budgetCents': 'Gib einen Betrag in Euro an.',
     };
   }
@@ -120,7 +120,7 @@ class _ClientDialogState extends State<ClientDialog>
       payerId: payerId,
       assignmentSigned: assignment && signed,
       billingMode: assignment ? 'Abtretung' : 'Privatrechnung',
-      budgetCents: (parseDecimal(budget.text)! * 100).round(),
+      budgetCents: parseCents(budget.text)!,
       usedCents: widget.existing?.usedCents ?? 0,
       status: status,
       plannedHours: widget.existing?.plannedHours ?? 0,

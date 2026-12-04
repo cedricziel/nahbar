@@ -878,9 +878,35 @@ class AppState extends ChangeNotifier {
             : _replace(serviceTypes, (x) => x.id == s.id, saved),
       );
     }
-    create
-        ? serviceTypes.add(s)
-        : _replace(serviceTypes, (x) => x.id == s.id, s);
+    if (create) {
+      serviceTypes.add(s);
+    } else {
+      final current = serviceTypes.firstWhere((x) => x.id == s.id);
+      DateTime dayOf(DateTime d) => DateTime(d.year, d.month, d.day);
+      final from = validFrom == null ? null : dayOf(validFrom);
+      // Like the API, a price effective in the future leaves the current one in place.
+      final scheduled =
+          from != null &&
+          from.isAfter(dayOf(DateTime.now())) &&
+          s.priceCents != current.priceCents;
+      _replace(
+        serviceTypes,
+        (x) => x.id == s.id,
+        scheduled
+            ? ServiceType(
+                s.id,
+                s.name,
+                s.category,
+                current.priceCents,
+                active: s.active,
+                code: s.code,
+                unit: s.unit,
+                nextPriceCents: s.priceCents,
+                nextValidFrom: from,
+              )
+            : s,
+      );
+    }
     notifyListeners();
   }
 

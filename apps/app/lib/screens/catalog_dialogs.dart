@@ -103,13 +103,12 @@ class _ServiceTypeDialogState extends State<ServiceTypeDialog>
   }
 
   Future<void> save() {
-    final amount = parseDecimal(price.text);
+    final cents = parseCents(price.text);
     return submit(
       {
         if (code.text.trim().isEmpty) 'code': 'Pflichtfeld',
         if (name.text.trim().isEmpty) 'name': 'Pflichtfeld',
-        if (amount == null || amount < 0)
-          'priceCents': 'Gib einen Betrag in Euro an.',
+        if (cents == null) 'priceCents': 'Gib einen Betrag in Euro an.',
       },
       () {
         final existing = widget.existing;
@@ -117,7 +116,7 @@ class _ServiceTypeDialogState extends State<ServiceTypeDialog>
           existing?.id ?? 's${DateTime.now().microsecondsSinceEpoch}',
           name.text.trim(),
           category,
-          (amount! * 100).round(),
+          cents!,
           active: active,
           code: code.text.trim(),
           unit: existing?.unit ?? 'hour',
