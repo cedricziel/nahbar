@@ -82,6 +82,8 @@ jobs:
         with:
           node-version: "22"
       - run: npx -y @fission-ai/openspec@2.2.0 validate --all
+      - name: Story tags name existing scenarios
+        run: python3 scripts/story-coverage.py
   docker:
     needs: [backend, flutter]
     runs-on: ubuntu-latest

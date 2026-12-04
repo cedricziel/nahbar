@@ -9,6 +9,7 @@ help:
 	@echo "make perf    – Antwortzeiten der Listen-Endpunkte gegen 100 ms prüfen (Seed- und Großmandant)"
 	@echo "make security – Mandanten-, Rollen- und Objektzugriffe gegen eine laufende API prüfen (SECURITY_BASE_URL)"
 	@echo "make e2e     – Kernabläufe als Rauchtest gegen eine laufende API durchspielen (E2E_BASE_URL)"
+	@echo "make stories-coverage – zeigen, welche OpenSpec-Szenarien ein Story-Test abdeckt"
 	@echo "make build   – API und Flutter-Web bauen"
 	@echo "make deploy  – Images ziehen und Stack neu starten (auf Hive ausführen)"
 	@echo "make seed    – Demo-Daten in die lokale DB schreiben"
@@ -45,6 +46,11 @@ security:
 e2e: E2E_BASE_URL ?= http://localhost:8080
 e2e:
 	cd apps/api && E2E_BASE_URL=$(E2E_BASE_URL) go test -tags e2e -count=1 -v ./internal/e2etest/
+
+# Lists covered scenarios per capability; fails when a "Story:" tag names no scenario.
+.PHONY: stories-coverage
+stories-coverage:
+	python3 scripts/story-coverage.py --missing
 
 lint:
 	cd apps/api && go vet ./...
