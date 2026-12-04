@@ -134,3 +134,57 @@ func TestFailedAuditWriteAbortsTheRequest(t *testing.T) {
 		t.Fatalf("the change survived its failed audit entry: phone %q", got)
 	}
 }
+
+// A request that changes a visit and then answers with an error status leaves no
+// change and no history entry behind.
+func TestErrorAnswerRollsBackTheChangeAndItsHistory(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	officeUser := e.scalar(t, `SELECT id::text FROM users WHERE tenant_id=$1 AND role='office'`, fx.ID)
+	visit := e.scalar(t, `INSERT INTO visits (tenant_id, client_id, employee_id, service_type_id, planned_start, planned_end, price_cents)
+		VALUES ($1,$2,$3,$4, now() + interval '1 day', now() + interval '1 day 1 hour', 100) RETURNING id::text`,
+		fx.ID, fx.ClientID, fx.EmployeeID, fx.ServiceID)
+	s := New(config.Config{JWTSecret: testSecret, TokenTTLHours: 1}, e.app)
+
+	for _, tc := range []struct {
+		name   string
+		status int
+	}{{"client error", http.StatusConflict}, {"server error", http.StatusInternalServerError}, {"success", http.StatusOK}} {
+		t.Run(tc.name, func(t *testing.T) {
+			e.exec(t, `UPDATE visits SET notes='' WHERE id=$1`, visit)
+			before := e.scalar(t, `SELECT count(*)::text FROM entity_changes WHERE entity='visit' AND entity_id=$1`, visit)
+
+			r := chi.NewRouter()
+			r.Use(func(next http.Handler) http.Handler {
+				return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+					claims := &auth.Claims{UserID: officeUser, TenantID: fx.ID, Role: "office"}
+					next.ServeHTTP(w, req.WithContext(context.WithValue(req.Context(), claimsKey, claims)))
+				})
+			})
+			r.Use(s.tenantTx)
+			r.Post("/changed", func(w http.ResponseWriter, req *http.Request) {
+				if _, err := s.q(req).Exec(req.Context(), `UPDATE visits SET notes='geändert' WHERE id=$1`, visit); err != nil {
+					t.Error(err)
+				}
+				writeJSON(w, tc.status, map[string]string{"ok": "maybe"})
+			})
+			rec := httptest.NewRecorder()
+			r.ServeHTTP(rec, httptest.NewRequest("POST", "/changed", nil))
+			if rec.Code != tc.status {
+				t.Fatalf("status %d, want %d", rec.Code, tc.status)
+			}
+
+			kept := tc.status < http.StatusBadRequest
+			notes := e.scalar(t, `SELECT notes FROM visits WHERE id=$1`, visit)
+			after := e.scalar(t, `SELECT count(*)::text FROM entity_changes WHERE entity='visit' AND entity_id=$1`, visit)
+			// Resetting the notes above recorded one entry; the request records another only when it commits.
+			wantEntries := before
+			if kept {
+				wantEntries = e.scalar(t, `SELECT ($1::int + 1)::text`, before)
+			}
+			if (notes == "geändert") != kept || after != wantEntries {
+				t.Fatalf("notes %q and %s history entries after a %d answer (had %s); kept=%v", notes, after, tc.status, before, kept)
+			}
+		})
+	}
+}

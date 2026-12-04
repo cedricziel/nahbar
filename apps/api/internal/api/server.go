@@ -359,6 +359,12 @@ func (s *Server) tenantTx(next http.Handler) http.Handler {
 		defer abortOnAuditFailure(ww)
 		ctx := context.WithValue(r.Context(), txKey, tx)
 		next.ServeHTTP(ww, r.WithContext(ctx))
+		// An error answer leaves no trace: the user was told it failed, so neither
+		// its changes nor their history entries may exist. A handler that must keep
+		// something despite an error writes it in a transaction of its own.
+		if ww.Status() >= http.StatusBadRequest {
+			return
+		}
 		if err := tx.Commit(context.Background()); err != nil {
 			slog.Error("commit failed", "error", err)
 		}
