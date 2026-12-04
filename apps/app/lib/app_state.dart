@@ -151,9 +151,9 @@ class AppState extends ChangeNotifier {
       _replaceAll(invoices, demoInvoices(clients));
       _replaceAll(trips, demoTrips());
       _replaceAll(statements, demoStatements());
-      _replaceAll(mileageRates, const []);
+      mileageRates.clear();
       mileageRateCents = defaultMileageRateCents;
-      _replaceAll(dunning, const []);
+      dunning.clear();
       dunningFees = defaultDunningFees;
       online = true;
     }
