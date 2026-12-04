@@ -76,6 +76,11 @@ func NewEngine(pool *pgxpool.Pool, opts Options) *Engine {
 				DialContext:         dialer.DialContext,
 				TLSClientConfig:     opts.TLSConfig,
 				TLSHandshakeTimeout: 5 * time.Second,
+				// A tenant's batch usually targets one host: keep its connections.
+				MaxIdleConns:        100,
+				MaxIdleConnsPerHost: parallelism,
+				IdleConnTimeout:     90 * time.Second,
+				ForceAttemptHTTP2:   true,
 			},
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		},
@@ -150,9 +155,9 @@ type outcome struct {
 	statusCode         *int
 	response, errText  string
 	ok                 bool
-	// final ends the delivery without a retry; countsAgainstEndpoint says
-	// whether that is the receiver's fault and counts toward pausing.
-	final, countsAgainstEndpoint bool
+	// unsendable ends the delivery without a retry for a reason on our side;
+	// it does not count toward pausing the subscription.
+	unsendable bool
 }
 
 type claimedDelivery struct {
@@ -162,18 +167,12 @@ type claimedDelivery struct {
 
 // withTenant runs fn in a transaction with the tenant context set.
 func (e *Engine) withTenant(ctx context.Context, tenantID string, fn func(pgx.Tx) error) error {
-	tx, err := e.pool.Begin(ctx)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
-	if _, err := tx.Exec(ctx, `SELECT set_config('app.tenant_id', $1, true)`, tenantID); err != nil {
-		return err
-	}
-	if err := fn(tx); err != nil {
-		return err
-	}
-	return tx.Commit(ctx)
+	return pgx.BeginFunc(ctx, e.pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `SELECT set_config('app.tenant_id', $1, true)`, tenantID); err != nil {
+			return err
+		}
+		return fn(tx)
+	})
 }
 
 // claim locks a batch of due deliveries with FOR UPDATE SKIP LOCKED and
@@ -228,7 +227,7 @@ func (e *Engine) claim(ctx context.Context, tenantID string) (claimed []claimedD
 
 func giveUp(d Delivery, at time.Time, err error) outcome {
 	return outcome{id: d.ID, subscriptionID: d.SubscriptionID, attempts: d.Attempts, at: at,
-		errText: truncate(err.Error(), errorLimit), final: true}
+		errText: truncate(err.Error(), errorLimit), unsendable: true}
 }
 
 func (e *Engine) sendAll(ctx context.Context, claimed []claimedDelivery) []outcome {
@@ -251,7 +250,7 @@ func (e *Engine) sendAll(ctx context.Context, claimed []claimedDelivery) []outco
 // send makes one attempt: a signed POST that counts as delivered on 2xx.
 func (e *Engine) send(ctx context.Context, c claimedDelivery) outcome {
 	at := e.opts.Now()
-	o := outcome{id: c.ID, subscriptionID: c.SubscriptionID, attempts: c.Attempts + 1, at: at, countsAgainstEndpoint: true}
+	o := outcome{id: c.ID, subscriptionID: c.SubscriptionID, attempts: c.Attempts + 1, at: at}
 	fail := func(err error) outcome {
 		o.errText = truncate(err.Error(), errorLimit)
 		return o
@@ -305,25 +304,25 @@ func recordOutcome(ctx context.Context, tx pgx.Tx, tenantID string, o outcome) e
 	status, next := "succeeded", o.at
 	switch {
 	case o.ok:
-	case o.final:
+	case o.unsendable:
 		status = "failed"
 	default:
 		if delay, retry := RetryDelay(o.attempts); retry {
 			status, next = "pending", o.at.Add(delay)
 		} else {
-			status, o.final = "failed", true
+			status = "failed"
 		}
 	}
-	var errText any
-	if !o.ok {
-		errText = nilIfEmpty(o.errText)
+	errText := o.errText
+	if o.ok {
+		errText = ""
 	}
 	if _, err := tx.Exec(ctx, `
 		UPDATE webhook_deliveries
 		SET status=$3, attempts=$4, next_attempt_at=$5, last_attempt_at=$6,
-		    last_status_code=$7, last_response=$8, last_error=$9, updated_at=$6
+		    last_status_code=$7, last_response=NULLIF($8,''), last_error=NULLIF($9,''), updated_at=$6
 		WHERE tenant_id=$1 AND id=$2`,
-		tenantID, o.id, status, o.attempts, next, o.at, o.statusCode, nilIfEmpty(o.response), errText); err != nil {
+		tenantID, o.id, status, o.attempts, next, o.at, o.statusCode, o.response, errText); err != nil {
 		return err
 	}
 	switch {
@@ -331,7 +330,7 @@ func recordOutcome(ctx context.Context, tx pgx.Tx, tenantID string, o outcome) e
 		_, err := tx.Exec(ctx, `UPDATE webhook_subscriptions SET consecutive_failures=0, updated_at=$3
 			WHERE tenant_id=$1 AND id=$2 AND consecutive_failures > 0`, tenantID, o.subscriptionID, o.at)
 		return err
-	case status == "failed" && o.countsAgainstEndpoint:
+	case status == "failed" && !o.unsendable:
 		_, err := tx.Exec(ctx, `UPDATE webhook_subscriptions
 			SET consecutive_failures=consecutive_failures+1,
 			    active=active AND consecutive_failures+1 < $3, updated_at=$4
@@ -339,13 +338,6 @@ func recordOutcome(ctx context.Context, tx pgx.Tx, tenantID string, o outcome) e
 		return err
 	}
 	return nil
-}
-
-func nilIfEmpty(s string) any {
-	if s == "" {
-		return nil
-	}
-	return s
 }
 
 // truncate cuts s to at most n bytes and drops what Postgres text cannot hold:

@@ -94,20 +94,12 @@ func PurgeDeliveries(ctx context.Context, pool *pgxpool.Pool, now time.Time, day
 	return total, nil
 }
 
-func purgeTenantDeliveries(ctx context.Context, pool *pgxpool.Pool, tenantID string, cutoff time.Time) (int, error) {
-	tx, err := pool.Begin(ctx)
-	if err != nil {
-		return 0, err
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-	if _, err := tx.Exec(ctx, `SELECT set_config('app.tenant_id', $1, true)`, tenantID); err != nil {
-		return 0, err
-	}
-	n, err := exec(ctx, tx, `DELETE FROM webhook_deliveries WHERE tenant_id=$1 AND updated_at < $2`, tenantID, cutoff)
-	if err != nil {
-		return 0, err
-	}
-	return n, tx.Commit(ctx)
+func purgeTenantDeliveries(ctx context.Context, pool *pgxpool.Pool, tenantID string, cutoff time.Time) (n int, err error) {
+	err = inTenant(ctx, pool, tenantID, func(tx pgx.Tx) (err error) {
+		n, err = exec(ctx, tx, `DELETE FROM webhook_deliveries WHERE tenant_id=$1 AND updated_at < $2`, tenantID, cutoff)
+		return err
+	})
+	return n, err
 }
 
 func tenantIDs(ctx context.Context, pool *pgxpool.Pool) ([]string, error) {

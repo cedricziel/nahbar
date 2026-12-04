@@ -29,8 +29,7 @@ func ForbiddenAddress(ip net.IP) bool {
 		return true
 	}
 	addr = addr.Unmap()
-	return addr.IsLoopback() || addr.IsPrivate() || addr.IsLinkLocalUnicast() ||
-		addr.IsLinkLocalMulticast() || addr.IsInterfaceLocalMulticast() || addr.IsMulticast() ||
+	return addr.IsLoopback() || addr.IsPrivate() || addr.IsLinkLocalUnicast() || addr.IsMulticast() ||
 		addr.IsUnspecified() || cgnat.Contains(addr) || thisNetwork.Contains(addr)
 }
 
@@ -46,14 +45,11 @@ func ValidateURL(raw string, allowPrivate bool) error {
 	if u.User != nil {
 		return errors.New("credentials in the URL are not allowed")
 	}
-	if allowPrivate {
-		if u.Scheme != "https" && u.Scheme != "http" {
-			return errors.New("scheme must be https")
-		}
-		return nil
-	}
-	if u.Scheme != "https" {
+	if u.Scheme != "https" && !(allowPrivate && u.Scheme == "http") {
 		return errors.New("scheme must be https")
+	}
+	if allowPrivate {
+		return nil
 	}
 	if ip := net.ParseIP(u.Hostname()); ip != nil && ForbiddenAddress(ip) {
 		return ErrForbiddenAddress
