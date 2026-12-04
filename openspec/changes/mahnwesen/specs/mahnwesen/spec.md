@@ -77,6 +77,22 @@ Die App SHALL Mahnliste, Mahnstufen, Gebühren und Verlauf bei angemeldetem Benu
 - **WHEN** ein angemeldeter Büro-Benutzer im Dialog „Mahnung erstellen" bestätigt
 - **THEN** ruft die App die Eskalation der API auf und zeigt die neue Stufe nach dem Neuladen
 
+#### Scenario: Doppelte Mahnung vermeiden
+
+- **WHEN** die Eskalation gespeichert wurde, die App die Antwort oder die Liste aber nicht laden konnte, und der Benutzer es erneut versucht
+- **THEN** sendet die App die zuvor angezeigte Stufe, erhält einen Konflikt, lädt die Liste neu und zeigt, dass bereits gemahnt wurde
+
+#### Scenario: Mahnlauf
+
+- **WHEN** der Benutzer „Mahnlauf starten" wählt
+- **THEN** sind Mahnlauf und Mahnaktionen je Zeile bis zum Ende des Laufs deaktiviert
+- **AND** eine Rechnung, die inzwischen nicht mehr auf Stufe 0 steht, wird übersprungen
+
+#### Scenario: Dialog während der Anfrage
+
+- **WHEN** die Mahnung im Dialog gespeichert wird
+- **THEN** lässt sich der Dialog bis zur Antwort weder abbrechen noch durch Tippen daneben schließen
+
 #### Scenario: Demo-Modus
 
 - **WHEN** keine API-Verbindung besteht

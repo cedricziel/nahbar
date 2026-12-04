@@ -304,6 +304,64 @@ class InvoiceLine {
   double get quantity => minutes / 60;
 }
 
+/// Fee in cents for dunning levels 1..3 unless the tenant configures its own.
+const defaultDunningFees = [0, 500, 1000];
+
+String dunningLevelLabel(int level) => switch (level) {
+  1 => 'Erinnerung',
+  2 => '1. Mahnung',
+  3 => '2. Mahnung',
+  _ => 'Überfällig',
+};
+
+/// An overdue invoice together with its dunning state.
+class DunningItem {
+  const DunningItem({
+    required this.invoiceId,
+    required this.number,
+    required this.clientName,
+    required this.payerName,
+    required this.dueDate,
+    required this.daysOverdue,
+    required this.totalCents,
+    required this.feesCents,
+    required this.level,
+    required this.nextFeeCents,
+    this.lastSentAt,
+  });
+
+  factory DunningItem.fromInvoice(Invoice invoice) => DunningItem(
+    invoiceId: invoice.id,
+    number: invoice.number,
+    clientName: invoice.clientName,
+    payerName: invoice.payerName,
+    dueDate: invoice.dueDate ?? DateTime.now(),
+    daysOverdue: invoice.daysOverdue,
+    totalCents: invoice.totalCents,
+    feesCents: invoice.dunningFeeCents,
+    level: invoice.dunningLevel,
+    nextFeeCents: invoice.dunningLevel < defaultDunningFees.length
+        ? defaultDunningFees[invoice.dunningLevel]
+        : 0,
+    lastSentAt: invoice.lastReminderAt,
+  );
+
+  final String invoiceId;
+  final String number;
+  final String clientName;
+  final String payerName;
+  final DateTime dueDate;
+  final int daysOverdue;
+  final int totalCents;
+  final int feesCents;
+  final int level;
+  final int nextFeeCents;
+  final DateTime? lastSentAt;
+
+  int get openCents => totalCents + feesCents;
+  int get nextLevel => level < defaultDunningFees.length ? level + 1 : 0;
+}
+
 class Invoice {
   Invoice({
     required this.id,
@@ -349,19 +407,9 @@ class Invoice {
     return diff > 0 ? diff : 0;
   }
 
-  int get suggestedDunningLevel {
-    if (daysOverdue >= 30) return 3;
-    if (daysOverdue >= 15) return 2;
-    if (daysOverdue >= 1) return 1;
-    return 0;
-  }
-
-  int get dunningFeeCents => switch (dunningLevel) {
-    1 => 500,
-    2 => 1000,
-    3 => 1500,
-    _ => 0,
-  };
+  int get dunningFeeCents => defaultDunningFees
+      .take(dunningLevel.clamp(0, defaultDunningFees.length))
+      .fold(0, (sum, fee) => sum + fee);
 
   String get statusLabel => switch (status) {
     'draft' => 'Entwurf',

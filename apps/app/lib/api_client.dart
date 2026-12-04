@@ -197,6 +197,26 @@ class ApiClient {
   Future<Invoice> payInvoice(String id) async =>
       invoiceFromJson(await _request('/invoices/$id/pay', data: {}));
 
+  Future<({List<DunningItem> items, List<int> fees})> dunning() async {
+    final body = await _request('/dunning');
+    final fees = (body['feeCents'] as List<dynamic>?)?.cast<int>();
+    return (
+      items: jsonRows(body['items']).map(dunningItemFromJson).toList(),
+      fees: fees ?? defaultDunningFees,
+    );
+  }
+
+  /// Escalates from [fromLevel], the level the caller saw. The server answers
+  /// 409 when the stored level differs, so a repeated request is harmless.
+  Future<void> escalateDunning(
+    String invoiceId, {
+    required int fromLevel,
+    String note = '',
+  }) => _request(
+    '/invoices/$invoiceId/dunning',
+    data: {'fromLevel': fromLevel, 'note': note},
+  );
+
   Future<Visit> startVisit(
     String id, {
     double? lat,

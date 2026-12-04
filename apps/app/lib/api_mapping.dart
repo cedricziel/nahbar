@@ -205,6 +205,20 @@ Invoice invoiceFromJson(Json row) => Invoice(
       .toList(),
 );
 
+DunningItem dunningItemFromJson(Json row) => DunningItem(
+  invoiceId: row.text('invoiceId'),
+  number: row.text('number'),
+  clientName: row.text('clientName'),
+  payerName: row.text('payerName'),
+  dueDate: row.day('dueDate'),
+  daysOverdue: row.integer('daysOverdue'),
+  totalCents: row.integer('totalCents'),
+  feesCents: row.integer('feesCents'),
+  level: row.integer('level'),
+  nextFeeCents: row.integer('nextFeeCents'),
+  lastSentAt: row.timestamp('lastSentAt'),
+);
+
 Visit visitFromJson(Json row) => Visit(
   id: row.text('id'),
   clientId: row.text('clientId'),

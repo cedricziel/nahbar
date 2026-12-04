@@ -51,7 +51,15 @@ class AppState extends ChangeNotifier {
       final field = user.role == 'field';
       final client = user.role == 'client';
       final monday = currentMonday();
+      final dunningAccess = const {'office', 'pdl'}.contains(user.role);
       await Future.wait([
+        if (dunningAccess)
+          _api.dunning().then(
+            (overview) => updates.add(() {
+              _replaceAll(dunning, overview.items);
+              dunningFees = overview.fees;
+            }),
+          ),
         load(clients, field ? null : _api.clients),
         load(employees, field || client ? null : _api.employees),
         load(serviceTypes, _api.serviceTypes),
@@ -111,6 +119,8 @@ class AppState extends ChangeNotifier {
       _replaceAll(invoices, demoInvoices(clients));
       _replaceAll(trips, demoTrips());
       _replaceAll(statements, demoStatements());
+      _replaceAll(dunning, const []);
+      dunningFees = defaultDunningFees;
       pendingSync = 2;
       online = true;
     }
@@ -119,6 +129,7 @@ class AppState extends ChangeNotifier {
     _api.token = null;
     error = null;
     _pending.clear();
+    dunningRunActive = false;
     tenant = _demoTenant;
     userName = name;
     role = demoRole;
@@ -206,6 +217,8 @@ class AppState extends ChangeNotifier {
   late final List<Invoice> invoices = demoInvoices(clients);
   final List<Trip> trips = demoTrips();
   final List<TravelStatement> statements = demoStatements();
+  final List<DunningItem> dunning = [];
+  List<int> dunningFees = defaultDunningFees;
 
   String userName = _demoName;
   String role = _demoRole;
@@ -291,13 +304,100 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Overdue invoices with their dunning state: from the API when connected,
+  /// derived from the local invoices in demo mode.
+  List<DunningItem> get dunningItems {
+    final items = connected
+        ? dunning
+        : [
+            for (final invoice in invoices)
+              if (invoice.status == 'issued' && invoice.daysOverdue > 0)
+                DunningItem.fromInvoice(invoice),
+          ];
+    return [...items]..sort((a, b) => b.daysOverdue.compareTo(a.daysOverdue));
+  }
+
+  /// True while a Mahnlauf escalates invoices one by one.
+  bool dunningRunActive = false;
+
+  /// Escalates [invoiceId] from [fromLevel], the level the user saw. Returns
+  /// false when the invoice no longer sits at that level; the list is then
+  /// reloaded and nothing was sent.
+  Future<bool> escalateDunning(
+    String invoiceId, {
+    required int fromLevel,
+    String note = '',
+  }) async {
+    if (connected) {
+      var applied = true;
+      await _save(
+        invoiceId,
+        () async {
+          try {
+            await _api.escalateDunning(
+              invoiceId,
+              fromLevel: fromLevel,
+              note: note,
+            );
+          } on ApiError catch (error) {
+            if (error.status != 409) rethrow;
+            applied = false;
+          }
+          return _api.dunning();
+        },
+        (overview) {
+          _replaceAll(dunning, overview.items);
+          dunningFees = overview.fees;
+        },
+      );
+      return applied;
+    }
+    final invoice = invoices.firstWhere((i) => i.id == invoiceId);
+    if (invoice.dunningLevel != fromLevel ||
+        invoice.dunningLevel >= defaultDunningFees.length) {
+      return false;
+    }
+    invoice.dunningLevel++;
+    invoice.lastReminderAt = DateTime.now();
+    notifyListeners();
+    return true;
+  }
+
+  /// Sends the first reminder for every invoice that has none yet and returns
+  /// how many were sent. Each invoice is checked against the current list right
+  /// before it is sent, so one escalated in the meantime is skipped.
+  Future<int> runDunning() async {
+    if (dunningRunActive) {
+      throw const ApiError('Der Mahnlauf läuft bereits.');
+    }
+    final session = currentUser;
+    dunningRunActive = true;
+    notifyListeners();
+    var sent = 0;
+    try {
+      final ids = [
+        for (final item in dunningItems)
+          if (item.level == 0) item.invoiceId,
+      ];
+      for (final id in ids) {
+        if (!identical(currentUser, session)) break;
+        final current = dunningItems.where((i) => i.invoiceId == id);
+        if (current.isEmpty || current.first.level != 0) continue;
+        if (await escalateDunning(id, fromLevel: 0)) sent++;
+      }
+    } finally {
+      dunningRunActive = false;
+      notifyListeners();
+    }
+    return sent;
+  }
+
   Future<void> payInvoice(String id) async {
     if (connected) {
-      return _save(
-        id,
-        () => _api.payInvoice(id),
-        (updated) => _replace(invoices, (i) => i.id == id, updated),
-      );
+      return _save(id, () => _api.payInvoice(id), (updated) {
+        _replace(invoices, (i) => i.id == id, updated);
+        dunning.removeWhere((item) => item.invoiceId == id);
+      });
     }
     final inv = invoices.firstWhere((x) => x.id == id);
     inv.status = 'paid';
