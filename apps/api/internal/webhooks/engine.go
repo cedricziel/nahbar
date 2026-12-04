@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -388,11 +389,16 @@ func subscriptionPaused(ctx context.Context, tx pgx.Tx, tenantID, subscriptionID
 	return !active, nil
 }
 
+// Execer is what FailPendingDeliveries needs from a transaction.
+type Execer interface {
+	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
+}
+
 // FailPendingDeliveries ends the pending deliveries of a subscription that was
 // paused, so nothing is sent after the resume that the receiver did not expect;
 // they can be sent again by hand. It runs in a transaction with the tenant
 // context set.
-func FailPendingDeliveries(ctx context.Context, tx pgx.Tx, tenantID, subscriptionID string, at time.Time) error {
+func FailPendingDeliveries(ctx context.Context, tx Execer, tenantID, subscriptionID string, at time.Time) error {
 	_, err := tx.Exec(ctx, `UPDATE webhook_deliveries
 		SET status='failed', last_error=$4, updated_at=$3
 		WHERE tenant_id=$1 AND subscription_id=$2 AND status='pending'`,
