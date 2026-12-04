@@ -1,6 +1,6 @@
 # Build context: repository root, after `flutter build web --release` in apps/app
 # (docker build -f deploy/hive/web.Dockerfile .)
-FROM nginx:1.27-alpine
+FROM nginx:1.31-alpine
 
 # The stock entrypoint renders /etc/nginx/templates/*.template with envsubst at
 # start-up. The filter keeps nginx's own $variables and replaces only
