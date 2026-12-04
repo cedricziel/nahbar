@@ -25,6 +25,11 @@ Das System SHALL je Mitarbeiter aus den vertraglichen Wochenstunden einen Monats
 - **WHEN** ein Mitarbeiter mit 25 Wochenstunden am 15. Februar 2027 eintritt und der Februar 20 Arbeitstage hat, von denen 10 auf den Zeitraum ab Eintritt fallen
 - **THEN** zeigt das System 54,13 Soll-Stunden
 
+#### Scenario: Soll-Stunden in der Mitarbeiterliste
+
+- **WHEN** ein Mitarbeiter im laufenden Monat ausscheidet oder genehmigten Urlaub hat und das Büro die Mitarbeiterliste öffnet
+- **THEN** zeigt die Liste für den laufenden Monat dieselben anteiligen Soll-Stunden und dieselbe Auslastung wie die Auslastungsansicht
+
 #### Scenario: Soll-Stunden bei Austritt im Monat
 
 - **WHEN** ein Mitarbeiter mit 25 Wochenstunden mit Ablauf des 12. Februar 2027 ausscheidet und 10 der 20 Februar-Arbeitstage bis einschließlich zum Austrittstag liegen
@@ -97,6 +102,11 @@ Das System SHALL die Auslastung nach Monat, Team, Beschäftigungsart und Standor
 
 - **WHEN** eine Teamleitung ihr Team auswählt
 - **THEN** sieht sie ausschließlich die Auslastung der eigenen Mitarbeiter
+
+#### Scenario: Filteroptionen ohne ausgeschiedene Mitarbeitende
+
+- **WHEN** ein Benutzer die Auslastung oder das Dashboard für März 2027 öffnet und das Team B oder der Standort Bonn nur Mitarbeitende hat, die am 20. Februar 2027 ausgeschieden sind
+- **THEN** bieten die Team- und Standortfilter Team B und Bonn für März nicht mehr an, für Februar aber weiterhin
 
 #### Scenario: Filter nach Beschäftigungsart
 
