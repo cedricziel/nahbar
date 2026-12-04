@@ -1,35 +1,137 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
+import '../api_client.dart';
+import '../api_mapping.dart';
 import '../app_state.dart';
+import '../dashboard_model.dart';
+import '../filter_bar.dart';
 import '../models.dart';
 import '../theme.dart';
+import '../utilization_model.dart';
 import '../widgets.dart';
 
-class DashboardPage extends StatelessWidget {
-  const DashboardPage({super.key});
+class DashboardPage extends StatefulWidget {
+  const DashboardPage({super.key, this.state, this.initialMonth});
+
+  /// Defaults to the app-wide state; tests pass their own.
+  final AppState? state;
+  final DateTime? initialMonth;
+
+  @override
+  State<DashboardPage> createState() => _DashboardPageState();
+}
+
+class _DashboardPageState extends State<DashboardPage> {
+  late DashboardQuery _query;
+  DashboardSummary _summary = const DashboardSummary();
+  List<UtilizationRow> _rows = const [];
+  List<Invoice> _openInvoices = const [];
+  String? _error;
+  bool _loading = true;
+  int _generation = 0;
+
+  AppState get _state => widget.state ?? appState;
+
+  @override
+  void initState() {
+    super.initState();
+    final month = widget.initialMonth ?? DateTime.now();
+    _query = DashboardQuery(month: DateTime(month.year, month.month));
+    _load();
+  }
+
+  Future<void> _load() async {
+    final generation = ++_generation;
+    setState(() => _loading = true);
+    try {
+      final (summary, report, invoices) = await (
+        _state.dashboardSummary(_query),
+        _state.utilizationReport(_query.utilization),
+        _state.openInvoiceList(_query),
+      ).wait;
+      if (!mounted || generation != _generation) return;
+      setState(() {
+        _summary = summary;
+        _rows = report.rows;
+        _openInvoices = invoices;
+        _error = null;
+        _loading = false;
+      });
+    } catch (failure) {
+      if (!mounted || generation != _generation) return;
+      setState(() {
+        _error = failure is ApiError
+            ? failure.message
+            : 'Das Dashboard konnte nicht geladen werden.';
+        _loading = false;
+      });
+    }
+  }
+
+  void _filter(DashboardQuery query) {
+    _query = query;
+    _load();
+  }
+
+  /// A route that carries the dashboard's team and location along.
+  String _route(String path, [Map<String, String> params = const {}]) {
+    final query = {
+      ...params,
+      if (_query.team.isNotEmpty) 'team': _query.team,
+      if (_query.location.isNotEmpty) 'location': _query.location,
+    };
+    return Uri(
+      path: path,
+      queryParameters: query.isEmpty ? null : query,
+    ).toString();
+  }
+
+  String get _utilizationRoute =>
+      _route('/utilization', {'month': apiMonth(_query.month)});
+  String get _invoiceRoute => _route('/invoices', {'status': 'issued'});
+
+  Widget _tile(String key, String path, KpiCard card) => SizedBox(
+    width: 255,
+    child: InkWell(
+      key: Key('tile-$key'),
+      borderRadius: BorderRadius.circular(18),
+      onTap: () => context.go(path),
+      child: card,
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
-    final live = appState.connected;
     final today = DateTime.now();
-    final visits = live
-        ? appState.visits
-              .where((v) => DateUtils.isSameDay(v.start, today))
-              .toList()
-        : appState.visits;
-    final running = live
-        ? visits.where((v) => v.status == 'in_progress').length
-        : 1;
+    final scoped = {
+      for (final e in _state.employees)
+        if ((_query.team.isEmpty || e.team == _query.team) &&
+            (_query.location.isEmpty || e.location == _query.location))
+          e.name,
+    };
+    final filtered = _query.team.isNotEmpty || _query.location.isNotEmpty;
+    final visits = _state.visits
+        .where(
+          (v) =>
+              DateUtils.isSameDay(v.start, today) &&
+              (!filtered || scoped.contains(v.employeeName)),
+        )
+        .toList();
+    final running = visits.where((v) => v.status == 'in_progress').length;
+    final summary = _summary;
+    final stamp = summary.calculatedAt;
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           PageHeader(
-            title: 'Guten Morgen, ${appState.userName.split(' ').first}',
+            title: 'Guten Morgen, ${_state.userName.split(' ').first}',
             subtitle:
-                '${weekdayDe(DateTime.now())}, ${dateDe(DateTime.now())} · ${appState.tenant}',
+                '${weekdayDe(today)}, ${dateDe(today)} · ${_state.tenant}'
+                '${stamp == null ? '' : ' · Stand ${timeDe(stamp.toLocal())} Uhr'}',
             actions: [
               OutlinedButton.icon(
                 onPressed: () {},
@@ -43,60 +145,127 @@ class DashboardPage extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              MonthStepper(
+                month: _query.month,
+                onChanged: (m) => _filter(_query.copyWith(month: m)),
+              ),
+              FilterDropdown(
+                key: const Key('team-filter'),
+                label: 'Team',
+                value: _query.team,
+                options: {for (final t in summary.teams) t: t},
+                onChanged: (v) => _filter(_query.copyWith(team: v)),
+              ),
+              if (summary.locations.isNotEmpty)
+                FilterDropdown(
+                  key: const Key('location-filter'),
+                  label: 'Standort',
+                  value: _query.location,
+                  options: {for (final l in summary.locations) l: l},
+                  onChanged: (v) => _filter(_query.copyWith(location: v)),
+                ),
+            ],
+          ),
+          if (_loading) ...[
+            const SizedBox(height: 10),
+            const LinearProgressIndicator(minHeight: 2),
+          ],
+          if (_error != null) ...[
+            const SizedBox(height: 12),
+            SectionCard(
+              title: 'Dashboard nicht verfügbar',
+              subtitle: _error!,
+              action: TextButton(
+                onPressed: _load,
+                child: const Text('Erneut laden'),
+              ),
+              child: const SizedBox.shrink(),
+            ),
+          ],
+          const SizedBox(height: 18),
           Wrap(
             spacing: 14,
             runSpacing: 14,
             children: [
-              SizedBox(
-                width: 255,
-                child: KpiCard(
+              _tile(
+                'clients',
+                '/clients',
+                KpiCard(
                   label: 'Aktive Kunden',
-                  value: live
-                      ? '${appState.clients.where((c) => c.status == 'active').length}'
-                      : '118',
+                  value: '${summary.activeClients}',
                   icon: Icons.people_outline,
                   color: NahbarColors.teal,
-                  delta: live ? null : '+3',
-                  footnote: live
-                      ? '${appState.clients.where((c) => c.status == 'paused').length} pausiert · ${appState.clients.where((c) => c.status == 'ended').length} beendet'
-                      : '2 pausiert · 1 beendet',
                 ),
               ),
-              SizedBox(
-                width: 255,
-                child: KpiCard(
+              _tile(
+                'employees',
+                '/employees',
+                KpiCard(
                   label: 'Mitarbeitende',
-                  value: live
-                      ? '${appState.employees.where((e) => e.active).length}'
-                      : '34',
+                  value: '${summary.activeEmployees}',
                   icon: Icons.badge_outlined,
                   color: NahbarColors.blue,
-                  delta: live ? null : '+2',
-                  footnote: live
-                      ? '${appState.employees.where((e) => e.active && (e.employmentType == 'full_time' || e.employmentType == 'part_time')).length} in Voll- oder Teilzeit'
-                      : '28 in Voll- oder Teilzeit',
                 ),
               ),
-              SizedBox(
-                width: 255,
-                child: KpiCard(
+              _tile(
+                'hours',
+                _utilizationRoute,
+                KpiCard(
+                  label: 'Stunden im Monat',
+                  value: hours(summary.actualHours),
+                  icon: Icons.timer_outlined,
+                  color: NahbarColors.teal,
+                  footnote: '${hours(summary.plannedHours)} geplant',
+                ),
+              ),
+              _tile(
+                'utilization',
+                _utilizationRoute,
+                KpiCard(
                   label: 'Auslastung im Monat',
-                  value: percent(appState.averageUtilization),
+                  value: percent(summary.averageUtilization),
                   icon: Icons.insights_outlined,
                   color: NahbarColors.violet,
-                  delta: live ? null : '−4 %',
-                  footnote: 'Zielkorridor 80–95 %',
+                  footnote: 'Zielkorridor 70–100 %',
                 ),
               ),
-              SizedBox(
-                width: 255,
-                child: KpiCard(
-                  label: 'Offene Rechnungen',
-                  value: euro(appState.openInvoiceCents),
-                  icon: Icons.receipt_long_outlined,
-                  color: NahbarColors.amber,
-                  footnote: '${appState.openInvoices} Rechnungen offen',
+              if (_state.canManageOffice)
+                _tile(
+                  'invoices',
+                  _invoiceRoute,
+                  KpiCard(
+                    label: 'Offene Rechnungen',
+                    value: euro(summary.openInvoiceCents),
+                    icon: Icons.receipt_long_outlined,
+                    color: NahbarColors.amber,
+                    footnote: '${summary.openInvoices} Rechnungen offen',
+                  ),
+                ),
+              _tile(
+                'absences',
+                '/vacation',
+                KpiCard(
+                  label: 'Offene Urlaubsanträge',
+                  value: '${summary.pendingAbsences}',
+                  icon: Icons.beach_access_outlined,
+                  color: NahbarColors.blue,
+                ),
+              ),
+              _tile(
+                'budgets',
+                '/budgets',
+                KpiCard(
+                  label: 'Budgetwarnungen',
+                  value: '${summary.budgetWarnings.length}',
+                  icon: Icons.account_balance_wallet_outlined,
+                  color: NahbarColors.rose,
+                  footnote: 'Kunden ab 80 % Verbrauch',
                 ),
               ),
             ],
@@ -108,21 +277,21 @@ class DashboardPage extends StatelessWidget {
               final chart = SectionCard(
                 title: 'Auslastung im Team',
                 subtitle: 'Ist-Stunden im Verhältnis zum Monats-Soll',
-                action: StatusChip(
-                  live ? monthDe(today) : 'November',
-                  NahbarColors.teal,
-                ),
-                child: SizedBox(height: 230, child: _UtilizationChart()),
+                action: StatusChip(monthDe(_query.month), NahbarColors.teal),
+                child: SizedBox(height: 230, child: _UtilizationChart(_rows)),
               );
               final warnings = SectionCard(
                 title: 'Budget-Warnungen',
                 subtitle: 'Kunden ab 80 % Verbrauch',
-                action: TextButton(onPressed: () {}, child: const Text('Alle')),
+                action: TextButton(
+                  onPressed: () => context.go('/budgets'),
+                  child: const Text('Alle'),
+                ),
                 child: Column(
                   children: [
-                    for (final w in appState.budgetWarnings.take(4))
+                    for (final w in summary.budgetWarnings.take(4))
                       _BudgetWarningRow(w),
-                    if (appState.budgetWarnings.isEmpty)
+                    if (summary.budgetWarnings.isEmpty)
                       const Padding(
                         padding: EdgeInsets.all(20),
                         child: Text(
@@ -152,13 +321,11 @@ class DashboardPage extends StatelessWidget {
           LayoutBuilder(
             builder: (context, constraints) {
               final wide = constraints.maxWidth > 1000;
-              final today = SectionCard(
+              final todayCard = SectionCard(
                 title: 'Heute im Einsatz',
-                subtitle: live
-                    ? '${visits.length} Einsätze · $running in Arbeit'
-                    : '${visits.length} Einsätze · 1 läuft gerade',
+                subtitle: '${visits.length} Einsätze · $running in Arbeit',
                 action: TextButton(
-                  onPressed: () {},
+                  onPressed: () => context.go('/schedule'),
                   child: const Text('Dienstplan'),
                 ),
                 child: Column(
@@ -172,30 +339,33 @@ class DashboardPage extends StatelessWidget {
                   ],
                 ),
               );
-              final invoices = SectionCard(
-                title: 'Offene Rechnungen',
-                subtitle:
-                    '${appState.openInvoices} Belege · ${euro(appState.openInvoiceCents)}',
-                action: TextButton(onPressed: () {}, child: const Text('Alle')),
-                child: Column(
-                  children: [
-                    for (final inv
-                        in appState.invoices
-                            .where((i) => i.status == 'issued')
-                            .take(4))
-                      _InvoiceRow(inv),
-                  ],
-                ),
-              );
+              final invoices = !_state.canManageOffice
+                  ? null
+                  : SectionCard(
+                      title: 'Offene Rechnungen',
+                      subtitle:
+                          '${summary.openInvoices} Belege · ${euro(summary.openInvoiceCents)}',
+                      action: TextButton(
+                        onPressed: () => context.go(_invoiceRoute),
+                        child: const Text('Alle'),
+                      ),
+                      child: Column(
+                        children: [
+                          for (final inv in _openInvoices.take(4))
+                            _InvoiceRow(inv),
+                        ],
+                      ),
+                    );
+              if (invoices == null) return todayCard;
               if (!wide) {
                 return Column(
-                  children: [today, const SizedBox(height: 16), invoices],
+                  children: [todayCard, const SizedBox(height: 16), invoices],
                 );
               }
               return Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(flex: 3, child: today),
+                  Expanded(flex: 3, child: todayCard),
                   const SizedBox(width: 16),
                   Expanded(flex: 2, child: invoices),
                 ],
@@ -215,9 +385,12 @@ class DashboardPage extends StatelessWidget {
 }
 
 class _UtilizationChart extends StatelessWidget {
+  const _UtilizationChart(this.rows);
+  final List<UtilizationRow> rows;
+
   @override
   Widget build(BuildContext context) {
-    final employees = appState.employees.take(8).toList();
+    final employees = rows.take(8).toList();
     return BarChart(
       BarChartData(
         maxY: 120,
@@ -278,7 +451,7 @@ class _UtilizationChart extends StatelessWidget {
             getTooltipItem: (group, groupIndex, rod, rodIndex) {
               final e = employees[groupIndex];
               return BarTooltipItem(
-                '${e.firstName} ${e.lastName}\n',
+                '${e.name}\n',
                 const TextStyle(
                   color: Colors.white,
                   fontWeight: FontWeight.w700,
@@ -316,9 +489,9 @@ class _UtilizationChart extends StatelessWidget {
                 BarChartRodData(
                   toY: employees[i].actualHours,
                   width: 11,
-                  color: employees[i].utilization > 100
+                  color: employees[i].over
                       ? NahbarColors.rose
-                      : employees[i].utilization < 70
+                      : employees[i].under
                       ? NahbarColors.amber
                       : NahbarColors.teal,
                   borderRadius: const BorderRadius.vertical(

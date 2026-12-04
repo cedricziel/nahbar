@@ -18,7 +18,14 @@ Das System SHALL je Mitarbeiter aus den vertraglichen Wochenstunden einen Monats
 #### Scenario: Soll-Stunden bei Eintritt im Monat
 
 - **WHEN** ein Mitarbeiter am 15. eines Monats eintritt
-- **THEN** wird der Monats-Sollwert anteilig für die verbleibenden Tage berechnet
+- **THEN** wird der Monats-Sollwert anteilig für die verbleibenden Arbeitstage berechnet
+
+#### Scenario: Anteilige Berechnung nach Arbeitstagen
+
+- **WHEN** ein Mitarbeiter mit 25 Wochenstunden am 15. Februar 2027 eintritt und der Februar 20 Arbeitstage hat, von denen 10 auf den Zeitraum ab Eintritt fallen
+- **THEN** zeigt das System 54,13 Soll-Stunden
+
+Arbeitstage sind Montag bis Freitag ohne gesetzliche Feiertage in Nordrhein-Westfalen. Genehmigte Abwesenheiten mindern das Soll nicht. Tritt ein Mitarbeiter erst nach dem Monat ein, hat er in diesem Monat kein Soll und wird als „ohne Soll" ausgewiesen.
 
 ### Requirement: Plan- und Ist-Stunden
 
@@ -59,12 +66,22 @@ Das System SHALL die Differenz zwischen Ist- und Soll-Stunden als Über- oder Un
 
 ### Requirement: Filter und Drilldown
 
-Das System SHALL die Auslastung nach Monat, Team, Standort und Mandant filtern. Ein Klick auf einen Mitarbeiter MUST dessen Einsätze und Abwesenheiten im gewählten Zeitraum anzeigen.
+Das System SHALL die Auslastung nach Monat, Team, Beschäftigungsart und Standort filtern; der Mandant ergibt sich aus der Anmeldung. Ein Klick auf einen Mitarbeiter MUST dessen Einsätze und die beantragten oder genehmigten Abwesenheiten im gewählten Monat anzeigen. Die Auslastung steht nur Büro, PDL und Teamleitung zur Verfügung.
 
 #### Scenario: Team filtern
 
 - **WHEN** eine Teamleitung ihr Team auswählt
 - **THEN** sieht sie ausschließlich die Auslastung der eigenen Mitarbeiter
+
+#### Scenario: Filter nach Beschäftigungsart
+
+- **WHEN** ein Benutzer die Beschäftigungsart „Teilzeit" wählt
+- **THEN** zeigt die Auslastungsansicht ausschließlich Mitarbeitende in Teilzeit
+
+#### Scenario: Feldkraft ruft die Auslastung auf
+
+- **WHEN** eine Feldkraft die Auslastung abruft
+- **THEN** lehnt das System die Anfrage ab
 
 #### Scenario: Drilldown
 

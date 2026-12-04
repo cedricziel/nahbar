@@ -1,0 +1,249 @@
+import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:nahbar/api_client.dart';
+import 'package:nahbar/app_state.dart';
+import 'package:nahbar/screens/dashboard.dart';
+
+Map<String, dynamic> _summary(String? team) => {
+  'month': '2027-02',
+  'activeClients': team == null ? 12 : 4,
+  'activeEmployees': team == null ? 6 : 2,
+  'plannedHours': 410.5,
+  'actualHours': 388.0,
+  'averageUtilization': 72.0,
+  'openInvoices': team == null ? 5 : 2,
+  'openInvoiceCents': team == null ? 250000 : 90000,
+  'pendingAbsences': 3,
+  'budgetWarnings': [
+    {
+      'clientId': 'c1',
+      'clientName': 'Karl Kunde',
+      'budgetCents': 13100,
+      'usedCents': 12000,
+      'percent': 91.6,
+    },
+  ],
+  'teams': ['Team A', 'Team B'],
+  'locations': <String>[],
+  'calculatedAt': '2027-02-20T10:00:00Z',
+};
+
+Future<({AppState state, List<RequestOptions> requests})> _connect({
+  String role = 'office',
+}) async {
+  final requests = <RequestOptions>[];
+  final dio = Dio();
+  dio.interceptors.add(
+    InterceptorsWrapper(
+      onRequest: (request, handler) {
+        requests.add(request);
+        final team = request.queryParameters['team'] as String?;
+        final Map<String, dynamic> data = switch (request.path) {
+          '/auth/login' => {'token': 'token'},
+          '/me' => {
+            'id': 'user',
+            'name': 'Sabine Weber',
+            'email': 'demo@matthias.de',
+            'role': role,
+            'tenantId': 'tenant',
+            'tenantName': 'Testbetrieb',
+            'team': '',
+          },
+          '/dashboard' => _summary(team),
+          '/utilization' => {
+            'items': [
+              {
+                'employeeId': 'e1',
+                'name': 'Anna Weiss',
+                'team': 'Team A',
+                'employmentType': 'part_time',
+                'targetHours': 100.0,
+                'plannedHours': 60.0,
+                'actualHours': 60.0,
+                'utilization': 60.0,
+                'status': 'unterausgelastet',
+              },
+            ],
+            'teams': ['Team A', 'Team B'],
+          },
+          _ => {'items': []},
+        };
+        handler.resolve(Response(requestOptions: request, data: data));
+      },
+    ),
+  );
+  final state = AppState(
+    api: ApiClient(dio: dio, baseUrl: 'http://localhost/api/v1'),
+  );
+  await state.connect('demo@matthias.de', 'demo1234');
+  return (state: state, requests: requests);
+}
+
+/// Shows the dashboard; every other route renders its location so the test can
+/// read where a tile led.
+Future<GoRouter> _pump(
+  WidgetTester tester,
+  AppState state,
+  double width,
+) async {
+  tester.view.physicalSize = Size(width, 2600);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  final router = GoRouter(
+    initialLocation: '/dashboard',
+    routes: [
+      GoRoute(
+        path: '/dashboard',
+        builder: (_, _) => Scaffold(
+          body: DashboardPage(state: state, initialMonth: DateTime(2027, 2)),
+        ),
+      ),
+      GoRoute(
+        path: '/:any',
+        builder: (_, s) => Scaffold(body: Text('ZIEL ${s.uri}')),
+      ),
+    ],
+  );
+  addTearDown(router.dispose);
+  await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+  await tester.pumpAndSettle();
+  return router;
+}
+
+void main() {
+  setUpAll(() => initializeDateFormatting('de_DE'));
+
+  testWidgets('team leads see no billing figures and request no invoices', (
+    tester,
+  ) async {
+    final env = (await tester.runAsync(() => _connect(role: 'teamlead')))!;
+    await _pump(tester, env.state, 1280);
+
+    expect(find.byKey(const Key('tile-invoices')), findsNothing);
+    expect(find.text('Offene Rechnungen'), findsNothing);
+    expect(env.requests.any((r) => r.path == '/invoices'), isFalse);
+    expect(find.text('Aktive Kunden'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a client login never asks for tenant-wide dashboard figures', (
+    tester,
+  ) async {
+    final env = (await tester.runAsync(() => _connect(role: 'client')))!;
+    env.requests.clear();
+    await _pump(tester, env.state, 1280);
+
+    expect(
+      env.requests.where(
+        (r) =>
+            const {'/dashboard', '/utilization', '/invoices'}.contains(r.path),
+      ),
+      isEmpty,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final width in [320.0, 1280.0]) {
+    group('at ${width.toInt()} px', () {
+      testWidgets('shows the figures of the API', (tester) async {
+        final env = (await tester.runAsync(_connect))!;
+        await _pump(tester, env.state, width);
+
+        expect(find.text('Aktive Kunden'), findsOneWidget);
+        expect(find.text('12'), findsOneWidget);
+        expect(find.text('Offene Urlaubsanträge'), findsOneWidget);
+        expect(find.text('Budgetwarnungen'), findsWidgets);
+        expect(find.text('72 %'), findsOneWidget);
+        expect(find.textContaining('410,5 h geplant'), findsOneWidget);
+        expect(find.textContaining('Februar 2027'), findsWidgets);
+        expect(find.textContaining('Stand'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('filters every figure by team', (tester) async {
+        final env = (await tester.runAsync(_connect))!;
+        await _pump(tester, env.state, width);
+
+        await tester.tap(find.byKey(const Key('team-filter')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Team B').last);
+        await tester.pumpAndSettle();
+
+        String? team(String path) => env.requests
+            .lastWhere((r) => r.path == path)
+            .queryParameters['team'];
+        expect(team('/dashboard'), 'Team B');
+        expect(team('/utilization'), 'Team B');
+        expect(team('/invoices'), 'Team B');
+        expect(find.text('4'), findsWidgets);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('steps to the previous month', (tester) async {
+        final env = (await tester.runAsync(_connect))!;
+        await _pump(tester, env.state, width);
+
+        await tester.tap(find.byKey(const Key('month-prev')));
+        await tester.pumpAndSettle();
+
+        expect(
+          env.requests
+              .lastWhere((r) => r.path == '/dashboard')
+              .queryParameters['month'],
+          '2027-01',
+        );
+      });
+
+      testWidgets('open invoices lead to the issued invoice list', (
+        tester,
+      ) async {
+        final env = (await tester.runAsync(_connect))!;
+        await _pump(tester, env.state, width);
+
+        await tester.tap(find.byKey(const Key('tile-invoices')));
+        await tester.pumpAndSettle();
+
+        expect(find.text('ZIEL /invoices?status=issued'), findsOneWidget);
+      });
+
+      testWidgets('utilization carries month and team into its view', (
+        tester,
+      ) async {
+        final env = (await tester.runAsync(_connect))!;
+        await _pump(tester, env.state, width);
+        await tester.tap(find.byKey(const Key('team-filter')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Team A').last);
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('tile-utilization')));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('ZIEL /utilization?month=2027-02&team=Team+A'),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('budget warnings and absences lead to their lists', (
+        tester,
+      ) async {
+        final env = (await tester.runAsync(_connect))!;
+        final router = await _pump(tester, env.state, width);
+
+        await tester.tap(find.byKey(const Key('tile-budgets')));
+        await tester.pumpAndSettle();
+        expect(find.text('ZIEL /budgets'), findsOneWidget);
+
+        router.go('/dashboard');
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('tile-absences')));
+        await tester.pumpAndSettle();
+        expect(find.text('ZIEL /vacation'), findsOneWidget);
+      });
+    });
+  }
+}

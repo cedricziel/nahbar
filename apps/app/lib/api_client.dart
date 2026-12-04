@@ -7,6 +7,7 @@ import 'api_mapping.dart';
 import 'download.dart';
 import 'models.dart';
 import 'offline_queue.dart';
+import 'dashboard_model.dart';
 import 'utilization_model.dart';
 
 class ApiError implements Exception {
@@ -257,6 +258,29 @@ class ApiClient {
       holidaysFromJson(await _request('/holidays', query: {'year': year}));
 
   Future<List<Invoice>> invoices() => _list('/invoices', invoiceFromJson);
+
+  /// Issued invoices of the dashboard's team and location.
+  Future<List<Invoice>> openInvoices(DashboardQuery query) => _list(
+    '/invoices',
+    invoiceFromJson,
+    query: {
+      'status': 'issued',
+      if (query.team.isNotEmpty) 'team': query.team,
+      if (query.location.isNotEmpty) 'location': query.location,
+    },
+  );
+
+  Future<DashboardSummary> dashboard(DashboardQuery query) async =>
+      dashboardSummaryFromJson(
+        await _request(
+          '/dashboard',
+          query: {
+            'month': apiMonth(query.month),
+            if (query.team.isNotEmpty) 'team': query.team,
+            if (query.location.isNotEmpty) 'location': query.location,
+          },
+        ),
+      );
 
   Future<UtilizationReport> utilization(UtilizationQuery query) async =>
       utilizationReportFromJson(

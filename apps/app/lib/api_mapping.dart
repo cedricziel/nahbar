@@ -1,6 +1,7 @@
 import 'package:intl/intl.dart';
 
 import 'models.dart';
+import 'dashboard_model.dart';
 import 'utilization_model.dart';
 
 typedef Json = Map<String, dynamic>;
@@ -398,4 +399,26 @@ UtilizationDetail utilizationDetailFromJson(Json body) => UtilizationDetail(
       ),
   ],
   absences: body.rows('absences').map(absenceFromJson).toList(),
+);
+
+DashboardSummary dashboardSummaryFromJson(Json body) => DashboardSummary(
+  activeClients: body.integer('activeClients'),
+  activeEmployees: body.integer('activeEmployees'),
+  plannedHours: body.decimal('plannedHours'),
+  actualHours: body.decimal('actualHours'),
+  averageUtilization: body.decimal('averageUtilization'),
+  openInvoices: body.integer('openInvoices'),
+  openInvoiceCents: body.integer('openInvoiceCents'),
+  pendingAbsences: body.integer('pendingAbsences'),
+  budgetWarnings: [
+    for (final w in body.rows('budgetWarnings'))
+      BudgetWarning(
+        w.text('clientName'),
+        w.integer('budgetCents'),
+        w.integer('usedCents'),
+      ),
+  ],
+  teams: _strings(body['teams']),
+  locations: _strings(body['locations']),
+  calculatedAt: body.timestamp('calculatedAt'),
 );
