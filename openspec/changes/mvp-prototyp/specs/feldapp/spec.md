@@ -20,6 +20,20 @@ Das System SHALL Feldkräften ausschließlich ihre eigenen veröffentlichten Ein
 - **WHEN** eine Feldkraft versucht, den Einsatz einer Kollegin über die API abzurufen
 - **THEN** antwortet die API mit `403 Forbidden`
 
+### Requirement: Wochenübersicht
+
+Das System SHALL Feldkräften ihre eigenen veröffentlichten Einsätze der aktuellen ISO-Kalenderwoche nach Tagen gruppiert mit Anzahl, Stunden und Zeitraum anzeigen. Nach der Veröffentlichung geänderte Einsätze MUST als „Geändert" markiert sein.
+
+#### Scenario: Woche öffnen
+
+- **WHEN** eine Feldkraft den Reiter „Woche" öffnet
+- **THEN** lädt die App die Einsätze der aktuellen Woche und zeigt sie je Tag mit Uhrzeit, Kunde und Leistungsart; Entwürfe und Einsätze anderer Wochen fehlen
+
+#### Scenario: Geänderter Einsatz
+
+- **WHEN** ein veröffentlichter Einsatz der Woche verschoben oder einer Vertretung übergeben wurde
+- **THEN** trägt er in der Wochenübersicht die Markierung „Geändert"
+
 ### Requirement: Check-in und Check-out
 
 Das System SHALL je Einsatz einen Check-in und Check-out mit tatsächlicher Uhrzeit und Geoposition erfassen. Die Geoposition MUST ausschließlich zum Zeitpunkt des Check-in und Check-out erhoben werden; eine dauerhafte Standortverfolgung ist unzulässig.
