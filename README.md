@@ -89,12 +89,13 @@ flutter run -d chrome --web-port 8081
 
 Der Seed legt die Demo-Mandanten nur mit `SEED_DEMO=true` an (Standard: aus). Demo-Logins (Passwort jeweils `demo1234`):
 
-| Rolle       | E-Mail             |
-| ----------- | ------------------ |
-| Büro        | `demo@matthias.de` |
-| PDL         | `pdl@matthias.de`  |
-| Teamleitung | `team@matthias.de` |
-| Feldkraft   | `feld@matthias.de` |
+| Rolle       | E-Mail              |
+| ----------- | ------------------- |
+| Büro        | `demo@matthias.de`  |
+| PDL         | `pdl@matthias.de`   |
+| Teamleitung | `team@matthias.de`  |
+| Feldkraft   | `feld@matthias.de`  |
+| Kunde       | `kunde@matthias.de` |
 
 Direkte Demo-URLs für Screenshots: `?demo=0` (Dashboard) bis `?demo=8` (Einstellungen), `?demo=field` (Feld-App).
 
