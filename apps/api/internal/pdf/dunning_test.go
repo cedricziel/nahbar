@@ -28,9 +28,11 @@ func TestDunningPDF(t *testing.T) {
 		if !bytes.HasPrefix(out, []byte("%PDF")) {
 			t.Fatalf("level %d: not a PDF: %q", tc.level, out[:8])
 		}
+		text := pdfText(t, out)
 		for _, want := range []string{tc.title, "Lebensnah Betreuung", "Hauptstr. 1", "Karl Kunde", "Lindenweg 3",
-			"R-2030-0042", "01.05.2030", "15.05.2030", "27.05.2030", "1.280,00", "15,00", "1.295,00"} {
-			if !strings.Contains(string(out), want) {
+			"R-2030-0042", "01.05.2030", "15.05.2030", "27.05.2030", "1.280,00", "15,00", "1.295,00",
+			"Düsseldorf", "Mahngebühren", "Ursprünglich fällig am", "Mit freundlichen Grüßen"} {
+			if !strings.Contains(text, want) {
 				t.Errorf("level %d: PDF text is missing %q", tc.level, want)
 			}
 		}
@@ -44,10 +46,11 @@ func TestDunningPDFWithoutFee(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(string(out), "Mahngebuehr") {
+	text := pdfText(t, out)
+	if strings.Contains(text, "Mahngebühren") {
 		t.Error("a letter without fees must not list a fee line")
 	}
-	if !strings.Contains(string(out), "1.280,00") {
+	if !strings.Contains(text, "1.280,00") {
 		t.Error("open amount is missing")
 	}
 }

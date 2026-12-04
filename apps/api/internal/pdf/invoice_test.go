@@ -1,0 +1,72 @@
+package pdf
+
+import (
+	"bytes"
+	"strings"
+	"testing"
+)
+
+func invoiceFixture() (Provider, Recipient, Invoice) {
+	return Provider{
+		Name: "Lebensnah Betreuung GmbH", Street: "Königsallee 1", Zip: "40212", City: "Düsseldorf",
+		Phone: "0211 123", Email: "info@lebensnah.test", TaxID: "103/5700/1234", IKNumber: "460512345",
+	}, Recipient{
+		Name: "AOK Rheinland/Hamburg", Street: "Kasernenstraße 61", Zip: "40213", City: "Düsseldorf",
+	}, Invoice{
+		Number: "RE-2030-0007", Status: "issued", Date: "01.06.2030", DueDate: "15.06.2030",
+		PeriodStart: "01.05.2030", PeriodEnd: "31.05.2030", TotalCents: 128000,
+		Lines: []Line{
+			{Description: "Hauswirtschaftliche Versorgung", Hours: 10, UnitPriceCents: 3200, AmountCents: 32000},
+			{Description: "Betreuung & Begleitung für Frau Müller", Hours: 24, UnitPriceCents: 4000, AmountCents: 96000},
+		},
+	}
+}
+
+func TestInvoicePDFRendersMandatoryFieldsWithUmlauts(t *testing.T) {
+	p, r, inv := invoiceFixture()
+	out, err := InvoicePDF(p, r, inv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.HasPrefix(out, []byte("%PDF")) {
+		t.Fatalf("not a PDF: %q", out[:8])
+	}
+	text := pdfText(t, out)
+	for _, want := range []string{
+		"Lebensnah Betreuung GmbH", "Königsallee 1", "40212 Düsseldorf", // Leistungserbringer
+		"Rechnungsempfänger", "AOK Rheinland/Hamburg", "Kasernenstraße 61", // Empfänger
+		"103/5700/1234", "460512345", // Steuernummer, IK-Nummer
+		"RE-2030-0007", "01.06.2030", // Nummer, Datum
+		"01.05.2030 – 31.05.2030",                                                  // Leistungszeitraum
+		"Hauswirtschaftliche Versorgung", "Betreuung & Begleitung für Frau Müller", // Positionen
+		"10,00", "32,00", "320,00", "24,00", "960,00", "1.280,00", // Menge, Preis, Betrag, Gesamt
+		"€", "fällig bis 15.06.2030", "Bankverbindung",
+		"gemäß § 4 Nr. 16g UStG von der Umsatzsteuer befreit",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("PDF text is missing %q\n%s", want, text)
+		}
+	}
+	for _, bad := range []string{"Rechnungsempfaenger", "faellig", "gemaess", "Duesseldorf"} {
+		if strings.Contains(text, bad) {
+			t.Errorf("PDF text still transliterates: %q", bad)
+		}
+	}
+}
+
+func TestInvoicePDFDraftKeepsTitleAndLongDescriptionsIntact(t *testing.T) {
+	p, r, inv := invoiceFixture()
+	inv.Status, inv.Number = "draft", ""
+	inv.Lines[0].Description = strings.Repeat("Ä", 60)
+	out, err := InvoicePDF(p, r, inv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := pdfText(t, out)
+	if !strings.Contains(text, "Rechnungsentwurf") {
+		t.Error("draft title is missing")
+	}
+	if !strings.Contains(text, strings.Repeat("Ä", 46)) || strings.Contains(text, strings.Repeat("Ä", 47)) {
+		t.Errorf("description must be cut at 46 characters, not bytes:\n%s", text)
+	}
+}
