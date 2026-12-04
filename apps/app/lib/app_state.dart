@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 import 'api_client.dart';
 import 'api_mapping.dart';
 import 'demo_data.dart';
+import 'device_files.dart';
 import 'download.dart';
 import 'file_saver.dart';
 import 'models.dart';
@@ -17,14 +18,20 @@ import 'utilization_model.dart';
 enum MoveScope { visit, series }
 
 class AppState extends ChangeNotifier {
-  AppState({ApiClient? api, FileSaver? saver, OfflineStore? store})
-    : _api = api ?? ApiClient(),
-      _saver = saver ?? saveDownload,
-      _store = store ?? OfflineStore();
+  AppState({
+    ApiClient? api,
+    FileSaver? saver,
+    OfflineStore? store,
+    DeviceFiles? files,
+  }) : _api = api ?? ApiClient(),
+       _saver = saver ?? saveDownload,
+       _store = store ?? OfflineStore(),
+       _files = files ?? deviceFiles;
 
   final ApiClient _api;
   final FileSaver _saver;
   final OfflineStore _store;
+  final DeviceFiles _files;
   ApiUser? currentUser;
   bool get connected => currentUser != null;
   String? get token => connected ? _api.token : null;
@@ -179,11 +186,24 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Signs out on request: besides the loaded data, removes what this user left
+  /// on the device, including captures not sent yet, so the next person on a
+  /// shared device finds nothing.
+  Future<void> signOut() async {
+    if (loading) return;
+    final user = currentUser;
+    openDemo();
+    if (user != null) await _store.clear(user.id);
+    await _files.clear();
+  }
+
   /// Signs out because the device was left alone. Like a manual sign-out, it
-  /// drops the loaded customer data; [message] is shown on the login screen.
+  /// drops the loaded customer data and downloaded files, but keeps unsent
+  /// captures for the next sign-in; [message] is shown on the login screen.
   void expireSession(String message) {
     if (!connected) return;
     openDemo();
+    unawaited(_files.clear());
     error = message;
     notifyListeners();
   }

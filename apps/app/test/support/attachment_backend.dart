@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nahbar/api_client.dart';
 import 'package:nahbar/app_state.dart';
+import 'package:nahbar/device_files.dart';
 
 /// A backend for photo and voice uploads: it can drop off the network, refuse
 /// with a conflict, and keeps what it received per Idempotency-Key.
@@ -96,11 +97,15 @@ class AttachmentBackend {
   }
 }
 
-Future<AppState> signedIn(AttachmentBackend backend) async {
+Future<AppState> signedIn(
+  AttachmentBackend backend, {
+  DeviceFiles? files,
+}) async {
   final dio = Dio()
     ..interceptors.add(InterceptorsWrapper(onRequest: backend.handle));
   final state = AppState(
     api: ApiClient(dio: dio, baseUrl: 'http://localhost:8080/api/v1'),
+    files: files,
   );
   addTearDown(state.dispose);
   expect(await state.connect('vogt@example.test', 'secret'), isTrue);

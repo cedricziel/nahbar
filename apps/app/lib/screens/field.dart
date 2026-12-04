@@ -12,6 +12,7 @@ import '../app_state.dart';
 import '../capture.dart';
 import '../models.dart';
 import '../navigation.dart';
+import '../sign_out.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'sync_conflicts.dart';
@@ -20,8 +21,7 @@ void _leaveField(BuildContext context) {
   if (context.canPop()) {
     context.pop();
   } else {
-    appState.openDemo();
-    context.go('/login');
+    signOutAndLeave(context);
   }
 }
 

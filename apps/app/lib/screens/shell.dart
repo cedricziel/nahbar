@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../app_state.dart';
 import '../models.dart';
+import '../sign_out.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
@@ -53,10 +54,7 @@ class AdminShell extends StatelessWidget {
 
   void _openField(BuildContext context) => context.push('/field');
 
-  void _logout(BuildContext context) {
-    appState.openDemo();
-    context.go('/login');
-  }
+  void _logout(BuildContext context) => signOutAndLeave(context);
 
   @override
   Widget build(BuildContext context) {

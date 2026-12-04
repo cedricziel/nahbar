@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:record/record.dart';
 
+import 'device_files.dart';
+
 /// A photo or voice memo taken on the device.
 class CapturedFile {
   const CapturedFile({required this.filename, required this.bytes});
@@ -61,7 +63,7 @@ class DeviceCapture implements CaptureSource {
     _extension = extension;
     final path = kIsWeb
         ? ''
-        : '${Directory.systemTemp.path}/sprachmemo-${_stamp()}$extension';
+        : '${(await deviceFiles.folder()).path}/sprachmemo$extension';
     await _recorder.start(
       RecordConfig(
         encoder: encoder,
@@ -93,7 +95,7 @@ class DeviceCapture implements CaptureSource {
     final bytes = await XFile(path).readAsBytes();
     if (!kIsWeb) {
       try {
-        await File(path).delete();
+        await File(path).parent.delete(recursive: true);
       } on FileSystemException {
         // The recording is in memory now; a leftover temp file is harmless.
       }

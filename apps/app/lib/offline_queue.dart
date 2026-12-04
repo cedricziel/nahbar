@@ -175,6 +175,21 @@ class OfflineStore {
     }
   }
 
+  /// Drops the queue, the conflicts and every kept file of [userId].
+  Future<void> clear(String userId) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final prefix = _key(userId);
+      for (final key in prefs.getKeys()) {
+        if (key == prefix || key.startsWith('$prefix.')) {
+          await prefs.remove(key);
+        }
+      }
+    } on Object {
+      // Storage that cannot be read holds nothing to remove.
+    }
+  }
+
   Future<void> save(
     String userId,
     List<QueuedMutation> queue,
