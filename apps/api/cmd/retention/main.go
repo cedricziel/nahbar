@@ -33,5 +33,5 @@ func main() {
 		slog.Error("location retention failed", "error", err)
 		os.Exit(1)
 	}
-	slog.Info("location retention finished", "days", cfg.RetentionLocationDays, "tenants", res.Tenants, "visits", res.Visits, "trips", res.Trips)
+	slog.Info("location retention finished", "days", cfg.RetentionLocationDays, "tenants", res.Tenants, "visits", res.Visits, "trips", res.Trips, "tripLabels", res.Labels)
 }

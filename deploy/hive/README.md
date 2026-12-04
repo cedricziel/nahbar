@@ -51,7 +51,9 @@ keine neue Migration produktiv genutzt wurde.
 Die API löscht täglich (und beim Start) die Rohstandortdaten, die älter als
 `RETENTION_LOCATION_DAYS` Tage sind (Standard 90, `0` schaltet den Job aus):
 Check-in-/Check-out-Position und Genauigkeit der Einsätze sowie die
-Koordinaten der Fahrten. Zeiten, Preise, Distanzen, Beträge, Abrechnungen und
+Koordinaten der Fahrten. Deren Bezeichnungen (Kundenname, Privatanschrift)
+ersetzt er durch „Wohnung“, „Büro“ oder „Kunde“, solange die Fahrt nicht zu
+einer eingereichten oder genehmigten Abrechnung gehört. Zeiten, Preise, Distanzen, Beträge, Abrechnungen und
 Rechnungen bleiben. Der Job läuft mit der App-Rolle, je Mandant in einer
 eigenen Transaktion mit gesetztem Mandantenkontext, sodass Row-Level-Security
 gilt. Ein zweiter Lauf ändert nichts. Manuell:
