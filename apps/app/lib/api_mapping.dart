@@ -67,7 +67,7 @@ Json clientToJson(Client client) => {
   'city': client.city,
   'phone': client.phone,
   'payerId': client.payerId,
-  'billingMode': client.assignmentSigned ? 'assignment' : 'private',
+  'billingMode': client.billingMode == 'Abtretung' ? 'assignment' : 'private',
   'assignmentSigned': client.assignmentSigned,
   'budgetCents': client.budgetCents,
   'status': client.status,
@@ -102,7 +102,30 @@ Employee employeeFromJson(Json row) => Employee(
       .map((q) => q.text('name'))
       .toList(),
   active: row['active'] == true,
+  email: row.text('email'),
+  location: row.text('location'),
+  qualificationValidUntil: {
+    for (final q in row.rows('qualifications'))
+      if (q.text('validUntil').isNotEmpty) q.text('name'): q.text('validUntil'),
+  },
 );
+
+Json employeeToJson(Employee employee) => {
+  'firstName': employee.firstName,
+  'lastName': employee.lastName,
+  'email': employee.email,
+  'employmentType': employee.employmentType,
+  'weeklyHours': employee.weeklyHours,
+  'vacationDays': employee.vacationDays,
+  'vacationCarryover': employee.vacationCarryover,
+  'team': employee.team,
+  'location': employee.location,
+  'active': employee.active,
+  'qualifications': [
+    for (final name in employee.qualifications)
+      {'name': name, 'validUntil': ?employee.qualificationValidUntil[name]},
+  ],
+};
 
 ServiceType serviceTypeFromJson(Json row) => ServiceType(
   row.text('id'),
@@ -110,14 +133,47 @@ ServiceType serviceTypeFromJson(Json row) => ServiceType(
   row.text('category'),
   row.integer('priceCents'),
   active: row['active'] == true,
+  code: row.text('code'),
+  unit: row.text('unit'),
+  nextPriceCents: (row['nextPriceCents'] as num?)?.toInt(),
+  nextValidFrom: row.optionalDay('nextValidFrom'),
 );
+
+/// A price change takes effect on [validFrom] (today when omitted).
+Json serviceTypeToJson(ServiceType service, DateTime? validFrom) => {
+  'code': service.code,
+  'name': service.name,
+  'category': service.category,
+  'unit': service.unit,
+  'priceCents': service.priceCents,
+  'active': service.active,
+  if (validFrom != null) 'validFrom': apiDate(validFrom),
+};
 
 Payer payerFromJson(Json row) => Payer(
   row.text('id'),
   row.text('name'),
   row.text('type'),
   row.text('ikNumber'),
+  email: row.text('email'),
+  phone: row.text('phone'),
+  street: row.text('street'),
+  zip: row.text('zip'),
+  city: row.text('city'),
+  active: row['active'] != false,
 );
+
+Json payerToJson(Payer payer) => {
+  'name': payer.name,
+  'type': payer.type,
+  'ikNumber': payer.ik,
+  'email': payer.email,
+  'phone': payer.phone,
+  'street': payer.street,
+  'zip': payer.zip,
+  'city': payer.city,
+  'active': payer.active,
+};
 
 Assignment assignmentFromJson(Json row, {int color = 0xFF0F766E}) => Assignment(
   id: row.text('id'),

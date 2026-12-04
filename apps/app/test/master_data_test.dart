@@ -1,0 +1,322 @@
+import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:nahbar/api_client.dart';
+import 'package:nahbar/app_state.dart';
+import 'package:nahbar/models.dart';
+import 'package:nahbar/screens/catalog_dialogs.dart';
+import 'package:nahbar/screens/client_dialog.dart';
+import 'package:nahbar/screens/employee_dialog.dart';
+
+/// Opens [open] from a button, so dialogs get a real navigator.
+Future<void> pumpHost(
+  WidgetTester tester,
+  Future<void> Function(BuildContext) open, {
+  Size size = const Size(1000, 900),
+}) async {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    MaterialApp(
+      home: Builder(
+        builder: (context) => Scaffold(
+          body: TextButton(
+            onPressed: () => open(context),
+            child: const Text('öffnen'),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.tap(find.text('öffnen'));
+  await tester.pumpAndSettle();
+}
+
+Finder field(String label) => find.widgetWithText(TextField, label);
+
+void main() {
+  setUpAll(() => initializeDateFormatting('de_DE'));
+
+  testWidgets('creating a client validates, then adds it to the list', (
+    tester,
+  ) async {
+    final before = appState.clients.length;
+    await pumpHost(tester, (context) => showClientDialog(context));
+
+    await tester.tap(find.text('Anlegen'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pflichtfeld'), findsWidgets);
+    expect(appState.clients, hasLength(before));
+
+    await tester.enterText(field('Vorname'), 'Erika');
+    await tester.enterText(field('Nachname'), 'Musterfrau');
+    await tester.tap(find.text('Geburtsdatum auswählen'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Anlegen'));
+    await tester.pumpAndSettle();
+
+    expect(appState.clients, hasLength(before + 1));
+    expect(appState.clients.last.name, 'Erika Musterfrau');
+    expect(appState.clients.last.budgetCents, 13100);
+    expect(find.text('Neuen Kunden anlegen'), findsNothing);
+  });
+
+  testWidgets('editing a client keeps its identity and changes the budget', (
+    tester,
+  ) async {
+    final original = appState.clients.first;
+    await pumpHost(
+      tester,
+      (context) => showClientDialog(context, existing: original),
+    );
+    expect(find.text('Kunden bearbeiten'), findsOneWidget);
+
+    await tester.enterText(field('Monatsbudget in €'), '160,50');
+    await tester.tap(find.text('Speichern'));
+    await tester.pumpAndSettle();
+
+    final edited = appState.clients.firstWhere((c) => c.id == original.id);
+    expect(edited.budgetCents, 16050);
+    expect(edited.lastName, original.lastName);
+    expect(edited.birthDate, original.birthDate);
+    expect(edited.contacts.length, original.contacts.length);
+  });
+
+  testWidgets('a new employee needs a name and is listed afterwards', (
+    tester,
+  ) async {
+    final before = appState.employees.length;
+    await pumpHost(tester, (context) => showEmployeeDialog(context));
+    await tester.tap(find.text('Anlegen'));
+    await tester.pumpAndSettle();
+    expect(appState.employees, hasLength(before));
+
+    await tester.enterText(field('Vorname'), 'Lena');
+    await tester.enterText(field('Nachname'), 'Neu');
+    await tester.enterText(field('Wochenstunden'), '12,5');
+    await tester.tap(find.text('Anlegen'));
+    await tester.pumpAndSettle();
+
+    final created = appState.employees.last;
+    expect(created.name, 'Lena Neu');
+    expect(created.weeklyHours, 12.5);
+    expect(created.employmentType, 'part_time');
+  });
+
+  testWidgets('service type and payer dialogs save in demo mode', (
+    tester,
+  ) async {
+    final services = appState.serviceTypes.length;
+    await pumpHost(tester, (context) => showServiceTypeDialog(context));
+    await tester.enterText(field('Code'), 'XT');
+    await tester.enterText(field('Bezeichnung'), 'Testleistung');
+    await tester.enterText(field('Preis pro Stunde in €'), '36,00');
+    await tester.tap(find.text('Anlegen'));
+    await tester.pumpAndSettle();
+    expect(appState.serviceTypes, hasLength(services + 1));
+    expect(appState.serviceTypes.last.priceCents, 3600);
+
+    final payers = appState.payers.length;
+    await pumpHost(tester, (context) => showPayerDialog(context));
+    await tester.enterText(field('Name'), 'Testkasse');
+    await tester.tap(find.text('Anlegen'));
+    await tester.pumpAndSettle();
+    expect(appState.payers, hasLength(payers + 1));
+  });
+
+  testWidgets('the client dialog fits a 320 px wide phone', (tester) async {
+    await pumpHost(
+      tester,
+      (context) => showClientDialog(context, existing: appState.clients.first),
+      size: const Size(320, 640),
+    );
+    expect(tester.takeException(), isNull);
+    await tester.scrollUntilVisible(
+      find.text('Kontakte und Angehörige'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  group('API', () {
+    test('updating a client sends PUT and replaces the list entry', () async {
+      final requests = <RequestOptions>[];
+      final state = apiState((request) {
+        requests.add(request);
+        if (request.method == 'PUT') {
+          return {...clientJson, 'lastName': 'Geändert', 'budgetCents': 16000};
+        }
+        return defaultResponse(request);
+      });
+      addTearDown(state.dispose);
+      await state.connect('demo@matthias.de', 'demo1234');
+
+      final current = state.clients.single;
+      await state.updateClient(
+        Client(
+          id: current.id,
+          firstName: current.firstName,
+          lastName: 'Geändert',
+          birthDate: current.birthDate,
+          careLevel: current.careLevel,
+          street: current.street,
+          zip: current.zip,
+          city: current.city,
+          phone: current.phone,
+          payer: current.payer,
+          payerId: current.payerId,
+          billingMode: current.billingMode,
+          assignmentSigned: current.assignmentSigned,
+          budgetCents: 16000,
+          usedCents: 0,
+          status: 'active',
+        ),
+      );
+
+      final put = requests.singleWhere((r) => r.method == 'PUT');
+      expect(put.path, '/clients/client-1');
+      expect((put.data as Map)['budgetCents'], 16000);
+      expect((put.data as Map)['billingMode'], 'assignment');
+      expect(state.clients.single.lastName, 'Geändert');
+    });
+
+    test('a 422 response exposes German field messages', () async {
+      final state = apiState((request) {
+        if (request.method == 'POST' && request.path == '/payers') {
+          throw DioException(
+            requestOptions: request,
+            type: DioExceptionType.badResponse,
+            response: Response(
+              requestOptions: request,
+              statusCode: 422,
+              data: {
+                'error': 'validation failed',
+                'fields': {'ikNumber': 'invalid', 'name': 'required'},
+              },
+            ),
+          );
+        }
+        return defaultResponse(request);
+      });
+      addTearDown(state.dispose);
+      await state.connect('demo@matthias.de', 'demo1234');
+
+      await expectLater(
+        state.savePayer(Payer('new', '', 'pflegekasse', '12')),
+        throwsA(
+          isA<ApiError>()
+              .having((e) => e.status, 'status', 422)
+              .having((e) => e.fieldMessage('name'), 'name', 'Pflichtfeld')
+              .having(
+                (e) => e.fieldMessage('ikNumber'),
+                'ikNumber',
+                'Ungültige Eingabe',
+              )
+              .having((e) => e.fieldMessage('city'), 'city', isNull),
+        ),
+      );
+      expect(state.payers, isEmpty);
+    });
+
+    test(
+      'deleting a referenced service type reloads the deactivated row',
+      () async {
+        var deleted = false;
+        final state = apiState((request) {
+          if (request.method == 'DELETE') {
+            deleted = true;
+            return {'id': 's1', 'result': 'deactivated'};
+          }
+          if (request.path == '/service-types') {
+            return {
+              'items': [
+                {
+                  'id': 's1',
+                  'name': 'Einzelbetreuung',
+                  'category': 'einzelbetreuung',
+                  'priceCents': 3500,
+                  'active': !deleted,
+                },
+              ],
+            };
+          }
+          return defaultResponse(request);
+        });
+        addTearDown(state.dispose);
+        await state.connect('demo@matthias.de', 'demo1234');
+
+        final removed = await state.deleteServiceType(
+          state.serviceTypes.single,
+        );
+        expect(removed, isFalse);
+        expect(state.serviceTypes.single.active, isFalse);
+      },
+    );
+  });
+}
+
+const clientJson = {
+  'id': 'client-1',
+  'firstName': 'Anna',
+  'lastName': 'Müller',
+  'birthDate': '1940-01-01T00:00:00Z',
+  'careLevel': 3,
+  'street': 'Bilker Allee 12',
+  'zip': '40217',
+  'city': 'Düsseldorf',
+  'phone': '0211 1',
+  'payerId': 'payer-1',
+  'payerName': 'AOK',
+  'billingMode': 'assignment',
+  'assignmentSigned': true,
+  'budgetCents': 13100,
+  'budgetUsedCents': 0,
+  'status': 'active',
+  'contacts': [],
+};
+
+Map<String, dynamic> defaultResponse(RequestOptions request) {
+  if (request.path == '/auth/login') return {'token': 'test-token'};
+  if (request.path == '/me') {
+    return {
+      'id': 'user',
+      'name': 'Sabine Weber',
+      'email': 'demo@matthias.de',
+      'role': 'office',
+      'tenantId': 'tenant',
+      'tenantName': 'Testbetrieb',
+      'team': '',
+    };
+  }
+  if (request.path == '/clients') {
+    return {
+      'items': [clientJson],
+    };
+  }
+  if (request.path == '/schedule') return {'assignments': []};
+  return {'items': []};
+}
+
+AppState apiState(Map<String, dynamic> Function(RequestOptions) respond) {
+  final dio = Dio();
+  final client = ApiClient(dio: dio, baseUrl: 'http://localhost:8080/api/v1');
+  dio.interceptors.add(
+    InterceptorsWrapper(
+      onRequest: (request, handler) {
+        try {
+          handler.resolve(
+            Response(requestOptions: request, data: respond(request)),
+          );
+        } on DioException catch (error) {
+          handler.reject(error, true);
+        }
+      },
+    ),
+  );
+  return AppState(api: client);
+}

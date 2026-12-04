@@ -833,6 +833,116 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> updateClient(Client c) async {
+    if (connected) {
+      return _save(
+        'client-${c.id}',
+        () => _api.updateClient(c),
+        (saved) => _replace(clients, (x) => x.id == c.id, saved),
+      );
+    }
+    _replace(clients, (x) => x.id == c.id, c);
+    notifyListeners();
+  }
+
+  /// Creates [e] when no employee with its id exists, otherwise updates it.
+  Future<void> saveEmployee(Employee e) async {
+    final create = !employees.any((x) => x.id == e.id);
+    void apply(Employee saved) {
+      create
+          ? employees.add(saved)
+          : _replace(employees, (x) => x.id == e.id, saved);
+    }
+
+    if (connected) {
+      return _save(
+        'employee-${e.id}',
+        () => _api.saveEmployee(e, create: create),
+        apply,
+      );
+    }
+    apply(e);
+    notifyListeners();
+  }
+
+  /// Creates [s] when no service type with its id exists, otherwise updates
+  /// it; a changed price applies from [validFrom].
+  Future<void> saveServiceType(ServiceType s, {DateTime? validFrom}) async {
+    final create = !serviceTypes.any((x) => x.id == s.id);
+    if (connected) {
+      return _save(
+        'service-${s.id}',
+        () => _api.saveServiceType(s, create: create, validFrom: validFrom),
+        (saved) => create
+            ? serviceTypes.add(saved)
+            : _replace(serviceTypes, (x) => x.id == s.id, saved),
+      );
+    }
+    create
+        ? serviceTypes.add(s)
+        : _replace(serviceTypes, (x) => x.id == s.id, s);
+    notifyListeners();
+  }
+
+  Future<void> savePayer(Payer p) async {
+    final create = !payers.any((x) => x.id == p.id);
+    if (connected) {
+      return _save(
+        'payer-${p.id}',
+        () => _api.savePayer(p, create: create),
+        (saved) => create
+            ? payers.add(saved)
+            : _replace(payers, (x) => x.id == p.id, saved),
+      );
+    }
+    create ? payers.add(p) : _replace(payers, (x) => x.id == p.id, p);
+    notifyListeners();
+  }
+
+  /// Referenced entries are only deactivated by the server; returns whether
+  /// the entry was removed from the catalogue.
+  Future<bool> deleteServiceType(ServiceType s) => _removeCatalogEntry(
+    'service-types',
+    s.id,
+    serviceTypes,
+    (x) => x.id == s.id,
+    _api.serviceTypes,
+  );
+
+  Future<bool> deletePayer(Payer p) => _removeCatalogEntry(
+    'payers',
+    p.id,
+    payers,
+    (x) => x.id == p.id,
+    _api.payers,
+  );
+
+  Future<bool> _removeCatalogEntry<T>(
+    String collection,
+    String id,
+    List<T> list,
+    bool Function(T) match,
+    Future<List<T>> Function() reload,
+  ) async {
+    if (!connected) {
+      list.removeWhere(match);
+      notifyListeners();
+      return true;
+    }
+    var removed = false;
+    await _save(
+      '$collection-$id',
+      () async {
+        removed = await _api.removeCatalogEntry(collection, id) == 'deleted';
+        return removed ? const <Never>[] : await reload();
+      },
+      (reloaded) {
+        removed ? list.removeWhere(match) : _replaceAll(list, reloaded);
+      },
+    );
+    return removed;
+  }
+
   void setOnline(bool value) {
     online = value;
     notifyListeners();

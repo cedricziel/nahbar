@@ -123,7 +123,16 @@ class Employee {
     required this.qualifications,
     this.active = true,
     this.vacationCarryover = 0,
+    this.email = '',
+    this.location = '',
+    this.qualificationValidUntil = const {},
   });
+
+  final String email;
+  final String location;
+
+  /// Expiry date (`yyyy-MM-dd`) per qualification name, as stored on the server.
+  final Map<String, String> qualificationValidUntil;
 
   final String id;
   final String firstName;
@@ -163,28 +172,69 @@ class ServiceType {
     this.category,
     this.priceCents, {
     this.active = true,
+    this.code = '',
+    this.unit = 'hour',
+    this.nextPriceCents,
+    this.nextValidFrom,
   });
   final String id;
   final String name;
   final String category;
   final int priceCents;
   final bool active;
+  final String code;
+  final String unit;
+
+  /// Scheduled price change, if one is already recorded.
+  final int? nextPriceCents;
+  final DateTime? nextValidFrom;
+
+  static const categories = {
+    'einzelbetreuung': 'Einzelbetreuung',
+    'gruppenbetreuung': 'Gruppenbetreuung',
+    'hauswirtschaft': 'Hauswirtschaft',
+    'begleitung': 'Begleitung',
+    'entlastung': 'Entlastung Angehöriger',
+    'individuelle_hilfe': 'Individuelle Hilfe',
+    'verhinderungspflege': 'Verhinderungspflege',
+  };
+
+  String get categoryLabel => categories[category] ?? category;
 }
 
 class Payer {
-  Payer(this.id, this.name, this.type, this.ik);
+  Payer(
+    this.id,
+    this.name,
+    this.type,
+    this.ik, {
+    this.email = '',
+    this.phone = '',
+    this.street = '',
+    this.zip = '',
+    this.city = '',
+    this.active = true,
+  });
   final String id;
   final String name;
   final String type;
   final String ik;
-  String get typeLabel => switch (type) {
-    'pflegekasse' => 'Pflegekasse',
-    'private_insurance' => 'Private Pflegeversicherung',
-    'social_welfare' => 'Sozialamt',
-    'municipality' => 'Kommune',
-    'self_payer' => 'Selbstzahler',
-    _ => 'Sonstiger',
+  final String email;
+  final String phone;
+  final String street;
+  final String zip;
+  final String city;
+  final bool active;
+
+  static const types = {
+    'pflegekasse': 'Pflegekasse',
+    'private_insurance': 'Private Pflegeversicherung',
+    'social_welfare': 'Sozialamt',
+    'municipality': 'Kommune',
+    'self_payer': 'Selbstzahler',
+    'other': 'Sonstiger',
   };
+  String get typeLabel => types[type] ?? 'Sonstiger';
 }
 
 class Assignment {

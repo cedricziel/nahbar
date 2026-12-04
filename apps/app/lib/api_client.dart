@@ -8,10 +8,24 @@ import 'download.dart';
 import 'models.dart';
 
 class ApiError implements Exception {
-  const ApiError(this.message, {this.status});
+  const ApiError(this.message, {this.status, this.fields = const {}});
 
   final String message;
   final int? status;
+
+  /// Machine-readable error codes per field, sent with 409 and 422 responses.
+  final Map<String, String> fields;
+
+  /// German hint for the field, or null when the server found no problem there.
+  String? fieldMessage(String field) => switch (fields[field]) {
+    null => null,
+    'required' => 'Pflichtfeld',
+    'duplicate' => 'Dieser Wert ist bereits vergeben.',
+    'out_of_range' => 'Wert außerhalb des erlaubten Bereichs',
+    'unknown_reference' => 'Eintrag existiert nicht.',
+    'inactive' => 'Eintrag ist deaktiviert.',
+    _ => 'Ungültige Eingabe',
+  };
 
   @override
   String toString() => message;
@@ -25,6 +39,10 @@ class ApiError implements Exception {
       List<int>() => _errorOf(body),
       _ => null,
     };
+    final rawFields = body is Map ? body['fields'] : null;
+    final fields = rawFields is Map
+        ? rawFields.map((key, value) => MapEntry('$key', '$value'))
+        : const <String, String>{};
     final message = switch (status) {
       401 when error.requestOptions.path.endsWith('/auth/login') =>
         'E-Mail oder Passwort ist falsch.',
@@ -32,6 +50,7 @@ class ApiError implements Exception {
       403 => 'Deine Rolle ist für diese Aktion nicht berechtigt.',
       404 when error.requestOptions.path.endsWith('/auth/login') =>
         'Die API ist unter dieser Adresse nicht erreichbar.',
+      409 || 422 when fields.isNotEmpty => 'Bitte prüfe die markierten Felder.',
       int code when code >= 500 =>
         'Der Server konnte die Anfrage nicht verarbeiten.',
       _ when status == null && error.error is! FormatException =>
@@ -40,7 +59,7 @@ class ApiError implements Exception {
         (detail is String ? detail : null) ??
             'Die API hat eine unerwartete Antwort gesendet.',
     };
-    return ApiError(message, status: status);
+    return ApiError(message, status: status, fields: fields);
   }
 }
 
@@ -126,11 +145,19 @@ class ApiClient {
   final Dio _dio;
   String? token;
 
-  Future<Json> _request(String path, {Json? data, Json? query}) async {
+  Future<Json> _request(
+    String path, {
+    Json? data,
+    Json? query,
+    String? method,
+  }) async {
     try {
-      final response = data == null
-          ? await _dio.get<Json>(path, queryParameters: query)
-          : await _dio.post<Json>(path, data: data);
+      final response = await _dio.request<Json>(
+        path,
+        data: data,
+        queryParameters: query,
+        options: Options(method: method ?? (data == null ? 'GET' : 'POST')),
+      );
       final body = response.data;
       if (body == null) {
         throw const ApiError('Die API hat eine leere Antwort gesendet.');
@@ -389,6 +416,51 @@ class ApiClient {
 
   Future<Client> createClient(Client client) async =>
       clientFromJson(await _request('/clients', data: clientToJson(client)));
+
+  Future<Client> updateClient(Client client) async => clientFromJson(
+    await _request(
+      '/clients/${client.id}',
+      data: clientToJson(client),
+      method: 'PUT',
+    ),
+  );
+
+  Future<Employee> saveEmployee(
+    Employee employee, {
+    required bool create,
+  }) async => employeeFromJson(
+    await _request(
+      create ? '/employees' : '/employees/${employee.id}',
+      data: employeeToJson(employee),
+      method: create ? 'POST' : 'PUT',
+    ),
+  );
+
+  Future<ServiceType> saveServiceType(
+    ServiceType service, {
+    required bool create,
+    DateTime? validFrom,
+  }) async => serviceTypeFromJson(
+    await _request(
+      create ? '/service-types' : '/service-types/${service.id}',
+      data: serviceTypeToJson(service, validFrom),
+      method: create ? 'POST' : 'PUT',
+    ),
+  );
+
+  Future<Payer> savePayer(Payer payer, {required bool create}) async =>
+      payerFromJson(
+        await _request(
+          create ? '/payers' : '/payers/${payer.id}',
+          data: payerToJson(payer),
+          method: create ? 'POST' : 'PUT',
+        ),
+      );
+
+  /// Returns `deleted` or `deactivated`; referenced entries are only deactivated.
+  Future<String> removeCatalogEntry(String collection, String id) async =>
+      (await _request('/$collection/$id', method: 'DELETE'))['result']
+          as String;
 
   Future<({Assignment assignment, List<String> warnings})> createAssignment(
     Assignment assignment,
