@@ -132,6 +132,8 @@ func (s *Server) Handler() http.Handler {
 
 			r.Get("/utilization", s.utilization)
 
+			r.Get("/holidays", s.listHolidays)
+
 			r.Get("/absences", s.listAbsences)
 			r.Post("/absences", s.createAbsence)
 			r.Get("/absences/balance", s.absenceBalance)
