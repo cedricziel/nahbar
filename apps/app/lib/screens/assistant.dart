@@ -20,24 +20,48 @@ class AssistantPage extends StatefulWidget {
 class _AssistantPageState extends State<AssistantPage> {
   final _input = TextEditingController();
   final _scroll = ScrollController();
-  late final List<ChatMessage> _messages;
+  final List<ChatMessage> _messages = [];
   bool _sending = false;
   final _confirming = <String>{};
+  AssistantCapabilities? _capabilities;
+  Object? _capabilitiesError;
 
   @override
   void initState() {
     super.initState();
-    _messages = [
-      ChatMessage.assistant(
-        'Guten Morgen, ${appState.userName.split(' ').first}. Ich arbeite mit deinen Rechten und kann Kunden, Einsätze, Budgets, Urlaub, Rechnungen und Fahrtkosten prüfen. Was möchtest du wissen?',
-      ),
-      if (!appState.connected) ...[
-        ChatMessage.user('Zeige mir die Budget-Warnungen.'),
-        _run('Zeige mir die Budget-Warnungen.'),
-        ChatMessage.user('Welche Einsätze sind heute geplant?'),
-        _run('Welche Einsätze sind heute geplant?'),
-      ],
-    ];
+    _startConversation();
+    if (appState.connected) _loadCapabilities();
+  }
+
+  void _retryCapabilities() {
+    setState(() => _capabilitiesError = null);
+    _loadCapabilities();
+  }
+
+  Future<void> _loadCapabilities() async {
+    try {
+      final capabilities = await appState.assistantCapabilities();
+      if (mounted) setState(() => _capabilities = capabilities);
+    } on ApiError catch (error) {
+      if (mounted) setState(() => _capabilitiesError = error);
+    }
+  }
+
+  void _startConversation() {
+    _messages
+      ..clear()
+      ..addAll([
+        ChatMessage.assistant(
+          'Guten Morgen, ${appState.userName.split(' ').first}. Ich arbeite mit deinen Rechten und kann Kunden, Einsätze, Budgets, Urlaub, Rechnungen und Fahrtkosten prüfen. Was möchtest du wissen?',
+        ),
+        if (!appState.connected) ...[
+          ChatMessage.user('Zeige mir die Budget-Warnungen.'),
+          _run('Zeige mir die Budget-Warnungen.'),
+          ChatMessage.user('Welche Einsätze sind heute geplant?'),
+          _run('Welche Einsätze sind heute geplant?'),
+        ],
+      ]);
+    _confirming.clear();
   }
 
   @override
@@ -157,20 +181,29 @@ class _AssistantPageState extends State<AssistantPage> {
             ),
             child: Column(
               children: [
-                _ChatHeader(),
+                _ChatHeader(
+                  capabilities: _capabilities,
+                  onReset: _sending ? null : () => setState(_startConversation),
+                ),
                 const Divider(height: 1),
                 Expanded(
                   child: ListView.builder(
                     controller: _scroll,
                     padding: const EdgeInsets.all(20),
-                    itemCount: _messages.length,
-                    itemBuilder: (context, i) => _MessageBubble(
-                      message: _messages[i],
-                      busy: _confirming,
-                      onConfirm: _confirm,
-                      onDismiss: (message, action) =>
-                          setState(() => message.pending.remove(action)),
-                    ),
+                    itemCount: _messages.length + 1,
+                    itemBuilder: (context, i) => i == 0
+                        ? AssistantStatusNotice(
+                            capabilities: _capabilities,
+                            error: _capabilitiesError,
+                            onRetry: _retryCapabilities,
+                          )
+                        : _MessageBubble(
+                            message: _messages[i - 1],
+                            busy: _confirming,
+                            onConfirm: _confirm,
+                            onDismiss: (message, action) =>
+                                setState(() => message.pending.remove(action)),
+                          ),
                   ),
                 ),
                 if (_sending) const LinearProgressIndicator(),
@@ -179,7 +212,7 @@ class _AssistantPageState extends State<AssistantPage> {
               ],
             ),
           );
-          final aside = _AssistantAside();
+          final aside = _AssistantAside(capabilities: _capabilities);
           if (!wide) {
             return Column(
               children: [
@@ -222,8 +255,20 @@ class _AssistantPageState extends State<AssistantPage> {
 }
 
 class _ChatHeader extends StatelessWidget {
+  const _ChatHeader({required this.capabilities, required this.onReset});
+  final AssistantCapabilities? capabilities;
+  final VoidCallback? onReset;
+
   @override
   Widget build(BuildContext context) {
+    final allowed = capabilities?.tools.length ?? allowedTools().length;
+    final status = !appState.connected
+        ? 'Demo'
+        : switch (capabilities?.llm) {
+            true => 'Live · KI',
+            false => 'Live · Stichwörter',
+            null => 'Live',
+          };
     return Padding(
       padding: const EdgeInsets.all(18),
       child: Row(
@@ -250,24 +295,24 @@ class _ChatHeader extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    const Text(
-                      'Nahbar Assistent',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
+                    const Flexible(
+                      child: Text(
+                        'Nahbar Assistent',
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                     if (MediaQuery.sizeOf(context).width > 500) ...[
                       const SizedBox(width: 8),
-                      StatusChip(
-                        appState.connected ? 'Live' : 'Demo',
-                        NahbarColors.teal,
-                      ),
+                      StatusChip(status, NahbarColors.teal),
                     ],
                   ],
                 ),
                 Text(
-                  '${roleLabel(roleCode())} · ${allowedTools().length} von ${assistantTools.length} Tools freigegeben',
+                  '${roleLabel(roleCode())} · $allowed von ${assistantTools.length} Tools freigegeben',
                   style: AppText.small,
                 ),
               ],
@@ -275,13 +320,59 @@ class _ChatHeader extends StatelessWidget {
           ),
           IconButton(
             tooltip: 'Neue Unterhaltung',
-            onPressed: () {},
+            onPressed: onReset,
             icon: const Icon(
               Icons.refresh,
               size: 18,
               color: NahbarColors.muted,
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Says up front when no language model is configured, so keyword-only
+/// answers do not look like a broken assistant, and when the status failed.
+class AssistantStatusNotice extends StatelessWidget {
+  const AssistantStatusNotice({
+    super.key,
+    this.capabilities,
+    this.error,
+    this.onRetry,
+  });
+  final AssistantCapabilities? capabilities;
+  final Object? error;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final String text;
+    if (error != null) {
+      text = 'Der Status des Assistenten konnte nicht geladen werden.';
+    } else if (capabilities?.llm == false) {
+      text = 'Kein Sprachmodell eingerichtet. Der Assistent erkennt feste Stichwörter wie Budget, Urlaub, Rechnungen, Einsätze, Fahrtkosten oder Auslastung.';
+    } else {
+      return const SizedBox.shrink();
+    }
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: NahbarColors.tealSoft,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 8,
+        children: [
+          Text(text, style: AppText.small),
+          if (error != null && onRetry != null)
+            TextButton(
+              onPressed: onRetry,
+              child: const Text('Erneut versuchen'),
+            ),
         ],
       ),
     );
@@ -531,32 +622,39 @@ class _Suggestions extends StatelessWidget {
       decoration: const BoxDecoration(
         border: Border(top: BorderSide(color: NahbarColors.border)),
       ),
-      child: Wrap(
-        spacing: 6,
-        runSpacing: 6,
-        children: [
-          for (final s in [
-            'Wie ist die Auslastung?',
-            'Zeige offene Rechnungen',
-            'Zeige Urlaubsanträge',
-            'Zeige Fahrtkosten',
-            'Was kannst du?',
-          ])
-            ActionChip(
-              label: Text(s),
-              onPressed: () => onPick(s),
-              labelStyle: const TextStyle(
-                fontSize: 10.5,
-                fontWeight: FontWeight.w600,
-              ),
-              backgroundColor: Colors.white,
-              side: const BorderSide(color: NahbarColors.border),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
-              ),
+      child: _chipLayout(context, [
+        for (final s in [
+          'Wie ist die Auslastung?',
+          'Zeige offene Rechnungen',
+          'Zeige Urlaubsanträge',
+          'Zeige Fahrtkosten',
+          'Was kannst du?',
+        ])
+          ActionChip(
+            label: Text(s),
+            onPressed: () => onPick(s),
+            labelStyle: const TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w600,
             ),
-        ],
-      ),
+            backgroundColor: Colors.white,
+            side: const BorderSide(color: NahbarColors.border),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+            ),
+          ),
+      ]),
+    );
+  }
+
+  /// Phones get one scrolling row so the chips leave room for the messages.
+  Widget _chipLayout(BuildContext context, List<Widget> chips) {
+    if (MediaQuery.sizeOf(context).width > 600) {
+      return Wrap(spacing: 6, runSpacing: 6, children: chips);
+    }
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(spacing: 6, children: chips),
     );
   }
 }
@@ -598,10 +696,14 @@ class _Composer extends StatelessWidget {
 }
 
 class _AssistantAside extends StatelessWidget {
+  const _AssistantAside({required this.capabilities});
+  final AssistantCapabilities? capabilities;
+
   @override
   Widget build(BuildContext context) {
     final role = roleCode();
-    final allowed = allowedTools();
+    final allowed =
+        capabilities?.tools.toSet() ?? {for (final t in allowedTools()) t.name};
     return SingleChildScrollView(
       child: Column(
         children: [
@@ -616,11 +718,11 @@ class _AssistantAside extends StatelessWidget {
                     child: Row(
                       children: [
                         Icon(
-                          t.roles.contains(role)
+                          allowed.contains(t.name)
                               ? Icons.check_circle
                               : Icons.lock_outline,
                           size: 15,
-                          color: t.roles.contains(role)
+                          color: allowed.contains(t.name)
                               ? NahbarColors.green
                               : NahbarColors.muted,
                         ),

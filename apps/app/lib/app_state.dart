@@ -252,6 +252,9 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  Future<AssistantCapabilities> assistantCapabilities() =>
+      _api.assistantCapabilities();
+
   Future<List<ApiKey>> getApiKeys() => _api.apiKeys();
   Future<String> createApiKey(
     String name, {
