@@ -162,23 +162,33 @@ Eine nicht erlaubte Adresse bekommt 403 mit `{"error":"address not allowed for t
 
 - Standard ist die Adresse der TCP-Verbindung.
 - Mit `CLIENT_IP_HEADER`, z. B. `X-Real-IP`, zählt der letzte Eintrag dieses Headers. Setze die Variable nur, wenn der Reverse-Proxy den Header selbst überschreibt. Sonst kann ein Client die Adresse fälschen.
+- Fehlt der Header trotz `CLIENT_IP_HEADER` oder enthält er keine gültige Adresse, ist die Adresse unbekannt. Schlüssel mit Allow-List bekommen dann 403, Schlüssel ohne Allow-List funktionieren weiter. Ein neuer Schlüssel behebt das nicht: Prüfe zuerst, ob der Proxy den Header setzt (siehe [Hive](#hive)), und rotiere erst danach Schlüssel.
 - Hinter einem Proxy ohne `CLIENT_IP_HEADER` erscheinen alle Clients mit der Adresse des Proxys.
 
 ### Hive
 
-`deploy/hive/docker-compose.yml` setzt `CLIENT_IP_HEADER=X-Real-IP`. `deploy/hive/nginx.conf` vertraut `X-Forwarded-For` nur von `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16` und `100.64.0.0/10` und reicht den Client als `X-Real-IP` an die API weiter.
+`deploy/hive/docker-compose.yml` setzt `CLIENT_IP_HEADER=X-Real-IP`. nginx (`deploy/hive/nginx.conf`) überschreibt `X-Real-IP` bei jeder Anfrage mit der Client-Adresse. Welche Adresse das ist, hängt von `TRUSTED_PROXY_CIDR` ab.
 
-Diese Kette über Pangolin ist auf der laufenden Instanz nicht geprüft. Teste einmal, bevor du dich auf die Liste verlässt:
+- Nur der Peer in `TRUSTED_PROXY_CIDR` darf die Client-Adresse über `X-Forwarded-For` setzen. Das ist die Adresse, mit der Pangolin (newt) nginx erreicht. Trage eine einzelne Adresse oder das kleinste Netz ein, das nur den Proxy enthält.
+- Jeder andere Peer zählt mit seiner TCP-Adresse, auch ein LAN-Host, der Port `8088` direkt anspricht. Er kann die Adresse nicht über `X-Forwarded-For` fälschen.
+- Der Standard `127.0.0.1/32` vertraut niemandem. Dann sieht die API die Adresse des Proxys, und ein Schlüssel mit Allow-List funktioniert über Pangolin nur, wenn diese Adresse erlaubt ist. Setze `TRUSTED_PROXY_CIDR` in der `.env`, bevor du Allow-Lists nutzt.
+- Trage nie das ganze LAN (`192.168.0.0/16` o. ä.) ein. Jeder Host darin könnte sonst eine erlaubte Adresse vortäuschen.
+- `WEB_BIND_ADDRESS` (Standard `0.0.0.0`) legt fest, auf welcher Schnittstelle Port `8088` lauscht. Läuft der Proxy auf Hive selbst, kann `127.0.0.1` den Port vom LAN abschirmen.
+
+Pangolin muss dem Header `X-Forwarded-For` die Adresse des Aufrufers anhängen. Das ist auf der laufenden Instanz nicht geprüft. Teste einmal, bevor du dich auf die Liste verlässt:
 
 1. Schlüssel mit `allowedCidrs` auf eine Adresse erzeugen, die du kontrollierst.
-2. Von einer anderen Adresse `tools/call` mit `whoami` senden. Erwartet: 403.
-3. Von der erlaubten Adresse dasselbe senden. Erwartet: 200.
+2. Von einer anderen Adresse über die öffentliche URL `tools/call` mit `whoami` senden. Erwartet: 403.
+3. Von einem LAN-Host direkt `http://<hive>:8088/mcp` mit `-H "X-Forwarded-For: <erlaubte Adresse>"` aufrufen. Erwartet: 403. Antwortet der Server mit 200, ist `TRUSTED_PROXY_CIDR` zu weit gefasst.
+4. Von der erlaubten Adresse über die öffentliche URL dasselbe senden. Erwartet: 200.
+
+`deploy/hive/test/nginx-trust.sh` prüft das nginx-Verhalten gegen einen echten nginx-Container und läuft in der CI.
 
 ## 6. LLM-Modus des Assistenten
 
 Ohne Konfiguration beantwortet ein Schlüsselwort-Router die Fragen im Chat. Mit LLM-Modus entscheidet ein Sprachmodell, welche Tools laufen.
 
-Der Modus betrifft nur `POST /api/v1/assistant/chat`, also den Chat in der App. `/mcp` bleibt unverändert.
+Der Modus betrifft nur `POST /api/v1/assistant/chat` und `POST /api/v1/assistant/confirm`, also den Chat in der App. `/mcp` bleibt unverändert.
 
 ### Einrichten
 
@@ -201,6 +211,7 @@ Die Antwort des Chats enthält das Feld `mode`. Es ist `llm` oder `rules`.
 ### Verhalten
 
 - Das Modell sieht nur die Tools der Rolle des Benutzers.
+- Lesende Tools führt der Server direkt aus. Schreibende Tools führt das Modell nie selbst aus, siehe [Bestätigung](#schreibende-tools-brauchen-eine-bestätigung).
 - Höchstens 5 Modellrunden pro Nachricht, höchstens 4 Tool-Aufrufe pro Runde. Weitere Aufrufe werden nicht ausgeführt und mit einem Fehler beantwortet.
 - Das Modell bekommt Tool-Ergebnisse auf höchstens 8000 Bytes gekürzt.
 - Vom Verlauf gehen die letzten 10 Nachrichten mit Rolle `user` oder `assistant` an das Modell. System-Nachrichten vom Client werden verworfen.
@@ -212,11 +223,24 @@ Bei einem Fehler der LLM-Anfrage gilt:
 - Lief noch kein Tool, antwortet der Schlüsselwort-Router, `mode` ist `rules`.
 - Liefen schon Tools, sagt die Antwort, dass das Modell ausgefallen ist, und listet die ausgeführten Aktionen. Es gibt keinen zweiten Versuch.
 
+### Schreibende Tools brauchen eine Bestätigung
+
+`approve_absence`, `approve_travel_statement`, `plan_visit` und `create_client` ändern Daten. Ruft das Modell eines davon auf, führt der Server nichts aus. Er speichert den Aufruf als ausstehende Aktion und meldet dem Modell, dass sie auf den Benutzer wartet.
+
+1. Die Chat-Antwort enthält `pendingActions`, je Eintrag `id`, `tool`, `arguments` und `expiresAt`. Die App zeigt jede Aktion als Karte mit `Bestätigen` und `Verwerfen`.
+2. `Bestätigen` ruft `POST /api/v1/assistant/confirm` mit `{"id":"…"}` auf. Der Server führt die Aktion mit den Rechten des Benutzers aus (Rollenprüfung, Audit-Trail) und antwortet mit `reply` und `toolCall`.
+3. Die ID gilt zehn Minuten, nur für den Benutzer und Mandanten, in dessen Chat sie entstanden ist, und genau einmal. Ein zweiter Aufruf, eine fremde oder abgelaufene ID ergeben 404, eine ungültige ID 400. Auch eine fehlgeschlagene Aktion verbraucht die ID.
+4. Pro Chat-Anfrage merkt der Server höchstens 5 Aktionen vor.
+
+Die Karte zeigt die Argumente des Modells. Prüfe sie, bevor du bestätigst: Das Modell kann sie aus Tool-Ergebnissen übernommen haben, in denen auch Text von Kollegen steht, etwa ein Kundenname. `approve_absence` und `approve_travel_statement` verlangen einen Mitarbeiternamen (bzw. eine Antrags-ID) und genehmigen nie einen beliebigen Antrag.
+
+Der Schlüsselwort-Router (`mode` = `rules`) braucht keine Bestätigung. Dort löst nur dein eigener Satz, etwa „Genehmige den Urlaub von Sabine Vogt“, die Aktion aus.
+
 Jede Chat-Anfrage hält eine Datenbank-Transaktion offen, solange das Modell antwortet, bis zu 20 Sekunden. Wähle einen Anbieter mit niedriger Latenz.
 
 ### Risiken
 
-**Schreibende Tools ohne Rückfrage.** `approve_absence`, `approve_travel_statement`, `plan_visit` und `create_client` kann das Modell ohne Bestätigungsschritt auslösen. Der System-Prompt verlangt, nur auf ausdrücklichen Wunsch zu handeln. Ein Prompt garantiert das nicht. Nimm ein Modell und einen Anbieter, denen du vertraust, und prüfe das [Audit-Log](#8-audit-und-fehlerbehebung) regelmäßig.
+**Manipulierte Vorschläge.** Das Modell liest Tool-Ergebnisse, und diese enthalten Namen und Texte, die andere Benutzer des Mandanten setzen können. Schreibende Aktionen laufen deshalb erst nach deiner Bestätigung. Bestätige nur, was du so verlangt hast, und prüfe das [Audit-Log](#8-audit-und-fehlerbehebung) regelmäßig.
 
 **Datenschutz.** Tool-Ergebnisse gehen an den konfigurierten Endpunkt. Dazu zählen Kundennamen, Budgets und Rechnungen. Bei Gesundheits- und Sozialdaten brauchst du einen Anbieter in der EU mit Auftragsverarbeitungsvertrag oder einen lokalen OpenAI-kompatiblen Server. Name und Mandant des Benutzers stehen nicht im System-Prompt, nur die Rolle.
 
@@ -232,12 +256,14 @@ Quelle ist `allTools()` in `apps/api/internal/api/tools.go`.
 | `budget_warnings`          | Kunden ab 80 Prozent Budgetverbrauch                | `office`, `pdl`, `teamlead`          |
 | `list_today_visits`        | Heutige Einsätze, `field` nur eigene                | `office`, `pdl`, `teamlead`, `field` |
 | `list_pending_absences`    | Offene Urlaubs- und Abwesenheitsanträge             | `office`, `pdl`, `teamlead`          |
-| `approve_absence`          | Urlaubsantrag genehmigen, schreibend                | `office`, `pdl`, `teamlead`          |
+| `approve_absence`          | Urlaubsantrag genehmigen, schreibend, Name oder ID  | `office`, `pdl`, `teamlead`          |
 | `list_open_invoices`       | Offene Rechnungen mit Fälligkeit                    | `office`, `pdl`                      |
 | `list_trips`               | Fahrtkosten des laufenden Monats                    | `office`, `pdl`, `teamlead`          |
 | `approve_travel_statement` | Monatsabrechnung Fahrtkosten genehmigen, schreibend | `office`, `pdl`, `teamlead`          |
 | `plan_visit`               | Wiederkehrenden Einsatz planen, schreibend          | `office`, `pdl`, `teamlead`          |
 | `create_client`            | Kunden anlegen, schreibend                          | `office`, `pdl`                      |
+
+Im LLM-Modus laufen die vier schreibenden Tools nur nach Bestätigung. Über MCP und im Schlüsselwort-Router laufen sie direkt.
 
 Daraus folgt:
 
@@ -248,19 +274,20 @@ Daraus folgt:
 
 ## 8. Audit und Fehlerbehebung
 
-Jeder Tool-Aufruf, über MCP wie über den Chat, schreibt eine Zeile in `audit_log`. Erfolg: Aktion `assistant.tool`. Fehler: `assistant.tool.error`. Die Zeile enthält Benutzer, Tool, Argumente (`before`) und Ergebnis oder Fehler (`after`).
+Jeder Tool-Aufruf, über MCP wie über den Chat, schreibt eine Zeile in `audit_log`. Erfolg: Aktion `assistant.tool`. Fehler: `assistant.tool.error`. Die Zeile enthält Benutzer, Tool, Argumente (`before`) und Ergebnis oder Fehler (`after`). Im LLM-Modus kommen zwei Aktionen hinzu: `assistant.propose` beim Vormerken (Entität `pending_action`) und `assistant.confirm` bei der Bestätigung. Ein Vorschlag ohne `assistant.confirm` wurde nie ausgeführt.
 
 Bekannte Lücke: Die Zeile enthält nicht die ID des API-Schlüssels. Du siehst den Benutzer, dem der Schlüssel gehört, aber nicht, welcher seiner Schlüssel den Aufruf gemacht hat. Das Anlegen und Widerrufen eines Schlüssels wird ebenfalls protokolliert, Aktion `create` bzw. `delete`, Entität `api_key`.
 
 ### Fehlercodes
 
-| Antwort                | Ursache                                                                                                                               | Maßnahme                                                                                      |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| HTTP 401               | Header fehlt, Schlüssel oder Token ungültig, abgelaufen oder widerrufen. Auch ein Schlüssel an `/api/v1`.                             | Header `Authorization: Bearer nk_…` prüfen, Schlüssel in der Liste suchen, ggf. neu erzeugen. |
-| HTTP 403               | Adresse des Clients steht nicht in `allowedCidrs`.                                                                                    | Adresse prüfen, neuen Schlüssel erzeugen. Siehe [IP-Allow-List](#5-ip-allow-list).            |
-| HTTP 405               | `GET /mcp`. Der Server bietet keinen SSE-Stream.                                                                                      | `POST` verwenden.                                                                             |
-| HTTP 429               | Rate-Limit überschritten.                                                                                                             | Den Header `Retry-After` abwarten oder `API_KEY_RATE_LIMIT_PER_MINUTE` erhöhen.               |
-| JSON-RPC `-32601`      | Unbekannte Methode.                                                                                                                   | Nur `initialize`, `ping`, `tools/list`, `tools/call` verwenden.                               |
-| `result.isError: true` | Das Tool ist gescheitert, z. B. unbekannter Name, fehlende Rolle oder kein passender Datensatz. Der Grund steht in `content[0].text`. | Tool-Name und Argumente prüfen.                                                               |
+| Antwort                | Ursache                                                                                                                               | Maßnahme                                                                                               |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| HTTP 401               | Header fehlt, Schlüssel oder Token ungültig, abgelaufen oder widerrufen. Auch ein Schlüssel an `/api/v1`.                             | Header `Authorization: Bearer nk_…` prüfen, Schlüssel in der Liste suchen, ggf. neu erzeugen.          |
+| HTTP 403               | Adresse des Clients steht nicht in `allowedCidrs`, oder die Adresse ist unbekannt, weil `CLIENT_IP_HEADER` fehlt oder ungültig ist.   | Zuerst den Proxy-Header prüfen, dann erst Schlüssel rotieren. Siehe [IP-Allow-List](#5-ip-allow-list). |
+| HTTP 404 bei `confirm` | ID unbekannt, abgelaufen, schon bestätigt oder von einem anderen Benutzer.                                                            | Die Anfrage im Chat neu stellen.                                                                       |
+| HTTP 405               | `GET /mcp`. Der Server bietet keinen SSE-Stream.                                                                                      | `POST` verwenden.                                                                                      |
+| HTTP 429               | Rate-Limit überschritten.                                                                                                             | Den Header `Retry-After` abwarten oder `API_KEY_RATE_LIMIT_PER_MINUTE` erhöhen.                        |
+| JSON-RPC `-32601`      | Unbekannte Methode.                                                                                                                   | Nur `initialize`, `ping`, `tools/list`, `tools/call` verwenden.                                        |
+| `result.isError: true` | Das Tool ist gescheitert, z. B. unbekannter Name, fehlende Rolle oder kein passender Datensatz. Der Grund steht in `content[0].text`. | Tool-Name und Argumente prüfen.                                                                        |
 
 Tool-Fehler kommen als HTTP 200 mit `isError: true` zurück, nicht als HTTP-Fehler.
