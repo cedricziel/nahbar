@@ -34,6 +34,11 @@ type Tenant struct {
 	OfficeAddress string  `json:"officeAddress"`
 	OfficeLat     float64 `json:"officeLat"`
 	OfficeLng     float64 `json:"officeLng"`
+	AccountHolder string  `json:"accountHolder"`
+	IBAN          string  `json:"iban"`
+	BIC           string  `json:"bic"`
+	BankName      string  `json:"bankName"`
+	InvoiceFooter string  `json:"invoiceFooter"`
 }
 
 type Payer struct {
