@@ -11,7 +11,7 @@ import (
 )
 
 var (
-	stream  = regexp.MustCompile(`(?s)stream\r?\n(.*?)\r?\nendstream`)
+	stream  = regexp.MustCompile(`(?s)stream\r?\n(.*?)\nendstream`)
 	show    = regexp.MustCompile(`(?s)\(((?:\\.|[^\\)])*)\)\s*Tj`)
 	unquote = strings.NewReplacer(`\\`, `\`, `\(`, `(`, `\)`, `)`, `\r`, "\r")
 )
