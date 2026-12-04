@@ -122,6 +122,10 @@ func (s *Server) Handler() http.Handler {
 			r.With(s.requireRoles("office", "pdl")).Post("/invoices/{id}/pay", s.payInvoice)
 			r.With(s.requireRoles("office", "pdl")).Post("/invoices/{id}/cancel", s.cancelInvoice)
 
+			r.With(s.requireRoles("office", "pdl")).Get("/dunning", s.listDunning)
+			r.With(s.requireRoles("office", "pdl")).Get("/invoices/{id}/dunning", s.listInvoiceDunning)
+			r.With(s.requireRoles("office", "pdl")).Post("/invoices/{id}/dunning", s.escalateDunning)
+
 			r.Get("/visits", s.listVisits)
 			r.Get("/visits/{id}", s.getVisit)
 			r.Post("/visits/{id}/checkin", s.checkIn)
