@@ -450,18 +450,18 @@ func TestEnginesSharingADatabaseDeliverEachEventOnce(t *testing.T) {
 	}
 }
 
-// failWritesOf makes every write to the deliveries of a tenant fail, which
-// stands in for a tenant whose round cannot be run.
-func (e *env) failWritesOf(t *testing.T, tenant string) {
+// failUpdatesWhere makes every update of a delivery row fail whose column has
+// the value, which stands in for a database error while recording.
+func (e *env) failUpdatesWhere(t *testing.T, column, value string) {
 	t.Helper()
 	e.exec(t, `CREATE OR REPLACE FUNCTION webhook_test_fail() RETURNS trigger LANGUAGE plpgsql AS $$
 		BEGIN
-			IF NEW.tenant_id::text = TG_ARGV[0] THEN RAISE EXCEPTION 'forced failure'; END IF;
+			IF to_jsonb(NEW)->>TG_ARGV[0] = TG_ARGV[1] THEN RAISE EXCEPTION 'forced failure'; END IF;
 			RETURN NEW;
 		END $$`)
-	trigger := "webhook_test_fail_" + strings.ReplaceAll(tenant, "-", "")
+	trigger := "webhook_test_fail_" + strings.ReplaceAll(value, "-", "")
 	e.exec(t, `CREATE TRIGGER `+trigger+` BEFORE UPDATE ON webhook_deliveries
-		FOR EACH ROW EXECUTE FUNCTION webhook_test_fail('`+tenant+`')`)
+		FOR EACH ROW EXECUTE FUNCTION webhook_test_fail('`+column+`','`+value+`')`)
 	t.Cleanup(func() {
 		_, _ = e.owner.Exec(context.Background(), `DROP TRIGGER IF EXISTS `+trigger+` ON webhook_deliveries`)
 	})
@@ -479,7 +479,7 @@ func TestRunOnceContinuesAfterATenantFails(t *testing.T) {
 	}
 	e.newDelivery(t, fxs[0])
 	healthy := e.newDelivery(t, fxs[1])
-	e.failWritesOf(t, fxs[0].tenant)
+	e.failUpdatesWhere(t, "tenant_id", fxs[0].tenant)
 
 	n, err := e.engine(t, srv, newClock()).RunOnce(context.Background())
 	if err == nil || !strings.Contains(err.Error(), fxs[0].tenant) {
@@ -587,5 +587,66 @@ func TestFailedAttemptOfAPausedSubscriptionIsNotRetried(t *testing.T) {
 	}
 	if got := e.scalar(t, `SELECT consecutive_failures::text FROM webhook_subscriptions WHERE id=$1`, fx.sub); got != "0" {
 		t.Errorf("consecutive_failures %s, want 0", got)
+	}
+}
+
+// A worker that dies while sending leaves the delivery claimed. Counting the
+// attempt at claim time makes such deliveries reach their limit anyway.
+func TestClaimCountsTheAttempt(t *testing.T) {
+	e := newEnv(t)
+	srv := httptest.NewTLSServer(&recorder{script: []int{500}})
+	defer srv.Close()
+	fx := e.newSubscription(t, srv.URL)
+	id := e.newDelivery(t, fx)
+	clk := newClock()
+	eng := e.engine(t, srv, clk)
+	ctx := context.Background()
+
+	for crash := 1; crash <= MaxAttempts; crash++ {
+		claimed, _, err := eng.claim(ctx, fx.tenant)
+		if err != nil || len(claimed) != 1 {
+			t.Fatalf("claim %d = %d, %v", crash, len(claimed), err)
+		}
+		d := e.delivery(t, id)
+		if d.Attempts != crash || d.Status != "pending" || !d.Next.Equal(clk.Now().Add(lease)) {
+			t.Fatalf("after claim %d: %+v", crash, d)
+		}
+		clk.Advance(lease + time.Second)
+	}
+
+	if _, err := eng.RunTenant(ctx, fx.tenant); err != nil {
+		t.Fatal(err)
+	}
+	if d := e.delivery(t, id); d.Status != "failed" {
+		t.Errorf("a delivery that crashed %d times is %+v, want failed", MaxAttempts, d)
+	}
+}
+
+func TestOneFailedRecordDoesNotLoseTheOtherOutcomes(t *testing.T) {
+	e := newEnv(t)
+	rec := &recorder{script: []int{200}}
+	srv := httptest.NewTLSServer(rec)
+	defer srv.Close()
+	fx := e.newSubscription(t, srv.URL)
+	ids := []string{e.newDelivery(t, fx), e.newDelivery(t, fx), e.newDelivery(t, fx)}
+	eng := e.engine(t, srv, newClock())
+	ctx := context.Background()
+
+	claimed, finished, err := eng.claim(ctx, fx.tenant)
+	if err != nil || len(claimed) != 3 {
+		t.Fatalf("claim = %d, %v", len(claimed), err)
+	}
+	e.failUpdatesWhere(t, "id", ids[1])
+	if err := eng.record(ctx, fx.tenant, append(finished, eng.sendAll(ctx, claimed)...)); err == nil {
+		t.Error("record reported no error for the failing outcome")
+	}
+	for i, id := range ids {
+		want := "succeeded"
+		if i == 1 {
+			want = "pending"
+		}
+		if d := e.delivery(t, id); d.Status != want {
+			t.Errorf("delivery %d is %s, want %s", i, d.Status, want)
+		}
 	}
 }

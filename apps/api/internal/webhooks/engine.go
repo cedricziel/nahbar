@@ -166,7 +166,7 @@ func (e *Engine) RunTenant(ctx context.Context, tenantID string) (int, error) {
 // outcome is the result of one attempt, or of a delivery that cannot be sent.
 type outcome struct {
 	id, subscriptionID string
-	attempts           int // attempts made including this one
+	attempts           int // attempts made including this one, as counted by claim
 	at                 time.Time
 	statusCode         *int
 	response, errText  string
@@ -191,10 +191,12 @@ func (e *Engine) withTenant(ctx context.Context, tenantID string, fn func(pgx.Tx
 	})
 }
 
-// claim locks a batch of due deliveries with FOR UPDATE SKIP LOCKED and
-// pushes their next attempt behind the lease, so no other worker sends them
-// while this one holds them. Deliveries whose payload cannot be built are
-// returned as finished outcomes.
+// claim locks a batch of due deliveries with FOR UPDATE SKIP LOCKED, counts
+// the attempt and pushes the next one behind the lease, so no other worker
+// sends them while this one holds them. Counting up front means a worker that
+// dies mid-send still uses up an attempt, and the delivery reaches its limit.
+// The returned deliveries carry the new count. Deliveries whose payload cannot
+// be built are returned as finished outcomes.
 func (e *Engine) claim(ctx context.Context, tenantID string) (claimed []claimedDelivery, finished []outcome, err error) {
 	now := e.opts.Now()
 	err = e.withTenant(ctx, tenantID, func(tx pgx.Tx) error {
@@ -205,7 +207,7 @@ func (e *Engine) claim(ctx context.Context, tenantID string) (claimed []claimedD
 				ORDER BY next_attempt_at, created_at
 				LIMIT $3
 				FOR UPDATE SKIP LOCKED)
-			UPDATE webhook_deliveries d SET next_attempt_at=$4
+			UPDATE webhook_deliveries d SET next_attempt_at=$4, attempts=d.attempts+1
 			FROM due, webhook_subscriptions s
 			WHERE d.id=due.id AND s.tenant_id=d.tenant_id AND s.id=d.subscription_id AND s.active
 			RETURNING d.id::text, d.tenant_id::text, d.subscription_id::text, d.source, d.source_id::text,
@@ -266,7 +268,7 @@ func (e *Engine) sendAll(ctx context.Context, claimed []claimedDelivery) []outco
 // send makes one attempt: a signed POST that counts as delivered on 2xx.
 func (e *Engine) send(ctx context.Context, c claimedDelivery) outcome {
 	at := e.opts.Now()
-	o := outcome{id: c.ID, subscriptionID: c.SubscriptionID, attempts: c.Attempts + 1, at: at}
+	o := outcome{id: c.ID, subscriptionID: c.SubscriptionID, attempts: c.Attempts, at: at}
 	fail := func(err error) outcome {
 		if errors.Is(err, ErrForbiddenAddress) {
 			o.errText = errTextForbiddenAddress
@@ -304,20 +306,20 @@ func (e *Engine) send(ctx context.Context, c claimedDelivery) outcome {
 	return o
 }
 
-// record stores the outcomes in one transaction: the delivery state, the next
-// attempt, and the subscription's failure counter.
+// record stores each outcome in its own transaction, so a failure costs one
+// delivery its state, not the whole batch: that delivery stays claimed and is
+// sent again after the lease. The returned error joins the failures.
 func (e *Engine) record(ctx context.Context, tenantID string, outcomes []outcome) error {
-	if len(outcomes) == 0 {
-		return nil
-	}
-	return e.withTenant(ctx, tenantID, func(tx pgx.Tx) error {
-		for _, o := range outcomes {
-			if err := recordOutcome(ctx, tx, tenantID, o); err != nil {
-				return err
-			}
+	var errs []error
+	for _, o := range outcomes {
+		err := e.withTenant(ctx, tenantID, func(tx pgx.Tx) error {
+			return recordOutcome(ctx, tx, tenantID, o)
+		})
+		if err != nil {
+			errs = append(errs, fmt.Errorf("delivery %s: %w", o.id, err))
 		}
-		return nil
-	})
+	}
+	return errors.Join(errs...)
 }
 
 func recordOutcome(ctx context.Context, tx pgx.Tx, tenantID string, o outcome) error {
