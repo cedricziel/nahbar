@@ -88,3 +88,27 @@ Der Assistent SHALL schreibende Aktionen (Genehmigen, Anlegen, Planen) nur nach 
 
 - **WHEN** zwei offene Anträge auf den genannten Namen passen
 - **THEN** fragt der Assistent nach, welcher Antrag gemeint ist, und genehmigt keinen
+
+### Requirement: Optionaler LLM-Modus
+
+Das System SHALL den Assistenten optional über einen OpenAI-kompatiblen Chat-Completions-Endpunkt beantworten, wenn `ASSISTANT_LLM_BASE_URL` und `ASSISTANT_LLM_MODEL` gesetzt sind; ohne Konfiguration MUST der regelbasierte Intent-Router antworten. Das Modell MUST nur die Tools der Rolle des Benutzers erhalten, und Tool-Aufrufe MUST serverseitig mit denselben Rollenprüfungen und demselben Audit-Trail laufen. Modellrunden und Tool-Aufrufe je Runde MUST begrenzt sein.
+
+#### Scenario: Tool-Aufruf über das Modell
+
+- **WHEN** das Modell für eine Anfrage das Tool `whoami` aufruft
+- **THEN** führt der Server es mit den Rechten des Benutzers aus, protokolliert den Aufruf, gibt das Ergebnis an das Modell zurück und liefert dessen Antwort samt Tool-Karte
+
+#### Scenario: Modell ruft ein nicht freigegebenes Tool auf
+
+- **WHEN** das Modell für eine Feldkraft `budget_warnings` aufruft
+- **THEN** führt der Server das Tool nicht aus und meldet dem Modell, dass es nicht verfügbar ist
+
+#### Scenario: Modell nicht erreichbar
+
+- **WHEN** der LLM-Endpunkt mit einem Fehler antwortet, bevor ein Tool lief
+- **THEN** beantwortet der regelbasierte Router die Anfrage
+
+#### Scenario: Modell nicht erreichbar nach ausgeführtem Tool
+
+- **WHEN** der LLM-Endpunkt ausfällt, nachdem bereits ein Tool lief
+- **THEN** meldet der Assistent die ausgeführten Aktionen und startet keinen zweiten Versuch, damit nichts doppelt ausgeführt wird
