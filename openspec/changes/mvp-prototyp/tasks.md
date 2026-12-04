@@ -61,13 +61,13 @@
 
 ## 6. Phase 4 – Feld-App und Offline
 
-- [ ] 6.1 Mobile Shell, Login und Tagesplan der Feldkraft bauen; Widget-Test zeigt ausschließlich eigene veröffentlichte Einsätze
+- [x] 6.1 Mobile Shell, Login und Tagesplan der Feldkraft bauen; Widget-Test zeigt ausschließlich eigene veröffentlichte Einsätze (`test/field_week_test.dart` blendet Entwürfe aus; dass die API nur eigene veröffentlichte Einsätze liefert, beweist `field_visits_test.go`)
 - [x] 6.2 Lokale Offline-Warteschlange (Browser-/Gerätespeicher) mit Idempotenzschlüsseln implementieren; Test für Offline-Anlage und doppelte Übertragung besteht
 - [x] 6.3 Check-in/Check-out mit Zeitstempel und GPS-Punkt implementieren; Test deckt fehlendes GPS und Zeiterfassung ab
-- [ ] 6.4 Unterschrift, Notizen, Fotos und Sprachmemo erfassen und übertragen; Widget-Test deckt Signatur und Anhang-Upload ab
-- [ ] 6.5 Navigation zur Kundenadresse über externe Karten-App anbinden; manueller Test auf Android und iOS öffnet die Route
+- [x] 6.4 Unterschrift, Notizen, Fotos und Sprachmemo erfassen und übertragen; Widget-Test deckt Signatur und Anhang-Upload ab (`test/visit_capture_test.dart`, `test/attachment_sync_test.dart`; API `handlers_attachments.go`, Tests `attachments_test.go`, `attachments_rules_test.go`; Kamera und Mikrofon echter Geräte nicht getestet)
+- [ ] 6.5 Navigation zur Kundenadresse über externe Karten-App anbinden; manueller Test auf Android und iOS öffnet die Route (automatisiert erledigt: `lib/navigation.dart` mit URL-Bau je Plattform und Web-Rückfall, `test/navigation_test.dart`; offen: manueller Test auf Android und iOS)
 - [x] 6.6 Sync-Konflikte anzeigen und nach Rechnungsstellung ablehnen; Test für Konfliktfall und Konfliktliste besteht
-- [ ] 6.7 PWA-Manifest, Installation und Sitzungssperre konfigurieren; `flutter build web` erzeugt installierbare App ohne externe Fonts
+- [x] 6.7 PWA-Manifest, Installation und Sitzungssperre konfigurieren; `flutter build web` erzeugt installierbare App ohne externe Fonts (Manifest und Icons, `test/pwa_test.dart`; Build mit `--no-web-resources-cdn` und gebündeltem Roboto öffnet im Browser ohne Anfrage an einen fremden Host; Sitzungssperre nach 15 Minuten, `test/session_lock_test.dart`; Installationsdialog auf echten Geräten nicht getestet)
 - [ ] 6.8 Phase 4 auf Hive deployen und URL melden; Tagesplan, Check-in/Out und Offline-Sync funktionieren auf einem echten Gerät
 
 ## 7. Härtung und Abnahme

@@ -72,6 +72,31 @@ Das System SHALL je Einsatz eine digitale Unterschrift des Kunden oder einer bev
 - **WHEN** die Feldkraft eine Sprachaufnahme startet und beendet
 - **THEN** wird die Audiodatei lokal gespeichert und beim nächsten Sync übertragen
 
+#### Scenario: Foto aufnehmen
+
+- **WHEN** die Feldkraft bei einem gestarteten oder abgeschlossenen Einsatz ein Foto aufnimmt
+- **THEN** wird es verkleinert lokal gespeichert, mit eigenem `Idempotency-Key` als Anhang des Einsatzes übertragen und danach vom Gerät entfernt
+
+#### Scenario: Anhang vor dem Einsatzstart
+
+- **WHEN** eine Feldkraft einen Anhang zu einem noch nicht gestarteten Einsatz hochlädt
+- **THEN** lehnt die API ihn mit `409 Conflict` und dem Grund `not_started` ab; die App bietet Fotos und Sprachmemos erst nach dem Start an
+
+#### Scenario: Anhang nicht zulässig
+
+- **WHEN** eine Datei größer als 10 MB ist, weder ein Foto (JPEG, PNG, WebP) noch eine Audioaufnahme ist oder ein Einsatz bereits 20 Anhänge hat
+- **THEN** lehnt die API sie ab (`413`, `415` bzw. `409` mit Grund `limit`); der Dateityp wird am Inhalt erkannt, nicht an der Angabe des Absenders
+
+#### Scenario: Zugriff auf Anhänge
+
+- **WHEN** Anhänge eines Einsatzes abgerufen oder hochgeladen werden
+- **THEN** sieht eine Feldkraft nur Anhänge eigener veröffentlichter Einsätze, eine Teamleitung nur die ihres Teams, Büro und Pflegedienstleitung alle des Mandanten; Kundenzugänge und andere Mandanten erhalten keinen Zugriff
+
+#### Scenario: Anhänge unveränderbar
+
+- **WHEN** ein Anhang gespeichert wurde
+- **THEN** kann die Anwendung ihn weder ändern noch löschen; es gibt dafür keine Schnittstelle und die Datenbankrolle der Anwendung hat kein Recht dazu
+
 ### Requirement: Offline-Erfassung und Synchronisation
 
 Das System SHALL Einsätze, Zeiten, Unterschriften und Anhänge offline erfassen und in einer lokalen Warteschlange halten. Bei verfügbarer Verbindung MUST die Synchronisation automatisch erfolgen; Konflikte MUST sichtbar gemacht und idempotent verarbeitet werden.
@@ -115,14 +140,24 @@ Das System SHALL aus einem Einsatz heraus die Navigation zur Kundenadresse in ei
 - **WHEN** eine Feldkraft auf „Navigation" tippt
 - **THEN** öffnet sich die Karten-App mit der Kundenadresse als Ziel
 
+#### Scenario: Keine Karten-App
+
+- **WHEN** das Gerät den nativen Kartenlink nicht öffnen kann oder die App im Browser läuft
+- **THEN** öffnet die App stattdessen eine Karten-URL im Browser; gelingt auch das nicht, zeigt sie eine Meldung
+
 ### Requirement: Geräte und Sitzung
 
 Das System SHALL auf privaten Geräten (BYOD) im Browser installierbar sein und die Sitzung nach längerer Inaktivität sperren. Nach der Abmeldung MUST der lokale Arbeitsvorrat gelöscht werden.
 
 #### Scenario: Sitzung abgelaufen
 
-- **WHEN** die Sitzung nach der konfigurierten Inaktivität abläuft
-- **THEN** verlangt die App eine erneute Anmeldung, bevor Daten angezeigt werden
+- **WHEN** ein angemeldetes Gerät 15 Minuten lang weder berührt noch per Tastatur bedient wird
+- **THEN** meldet die App ab, entfernt die geladenen Kundendaten aus dem Arbeitsspeicher und verlangt eine erneute Anmeldung, bevor Daten angezeigt werden; nicht übertragene Erfassungen bleiben erhalten und werden nach der Anmeldung gesendet
+
+#### Scenario: Installation
+
+- **WHEN** die Web-App im Browser geöffnet wird
+- **THEN** ist sie als „Nahbar" installierbar (Manifest mit Symbolen, Standalone-Anzeige, Designfarbe) und lädt Schriften und Laufzeitdateien ausschließlich vom eigenen Server
 
 #### Scenario: Abmeldung auf privatem Gerät
 
