@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"net/http/httptest"
 	"os"
+	"slices"
+	"sort"
 	"strings"
 	"testing"
 
@@ -13,13 +15,27 @@ import (
 	"matthias/api/internal/config"
 )
 
-func TestToolRoles(t *testing.T) {
-	if got := len(toolsForRole("office")); got != 17 {
-		t.Fatalf("office tools: %d", got)
+// fieldToolNames is what a field user may use: read access to own data only.
+var fieldToolNames = []string{"list_today_visits", "list_travel_statements", "list_visits", "whoami"}
+
+func sortedToolNames(tools []Tool) []string {
+	names := make([]string, 0, len(tools))
+	for _, tool := range tools {
+		names = append(names, tool.Name)
 	}
-	field := toolsForRole("field")
-	if len(field) != 2 || field[0].Name != "whoami" || field[1].Name != "list_today_visits" {
-		t.Fatalf("field tools: %v", field)
+	sort.Strings(names)
+	return names
+}
+
+func TestToolRoles(t *testing.T) {
+	if got := sortedToolNames(toolsForRole("field")); !slices.Equal(got, fieldToolNames) {
+		t.Fatalf("field tools: %v, want %v", got, fieldToolNames)
+	}
+	office := sortedToolNames(toolsForRole("office"))
+	for _, name := range []string{"list_visits", "list_travel_statements", "budget_warnings"} {
+		if !slices.Contains(office, name) {
+			t.Fatalf("office lacks %s: %v", name, office)
+		}
 	}
 	if _, err := findTool("budget_warnings", "client"); err == nil {
 		t.Fatal("client can access budget")
@@ -95,8 +111,13 @@ func TestMCPAndAssistantIntegration(t *testing.T) {
 	field := request("/api/v1/auth/login", "", `{"email":"feld@matthias.de","password":"demo1234"}`, 200)["token"].(string)
 	office := request("/api/v1/auth/login", "", `{"email":"demo@matthias.de","password":"demo1234"}`, 200)["token"].(string)
 	list := request("/mcp", field, `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`, 200)["result"].(map[string]any)
-	if len(list["tools"].([]any)) != 2 {
-		t.Fatal(list)
+	var names []string
+	for _, tool := range list["tools"].([]any) {
+		names = append(names, tool.(map[string]any)["name"].(string))
+	}
+	sort.Strings(names)
+	if !slices.Equal(names, fieldToolNames) {
+		t.Fatalf("field sees %v, want %v", names, fieldToolNames)
 	}
 	blocked := request("/mcp", field, `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"budget_warnings"}}`, 200)["result"].(map[string]any)
 	if blocked["isError"] != true {
@@ -115,7 +136,7 @@ func TestMCPAndAssistantIntegration(t *testing.T) {
 	key := created["key"].(string)
 	request("/mcp", key, `{"jsonrpc":"2.0","id":3,"method":"initialize"}`, 200)
 	officeList := request("/mcp", key, `{"jsonrpc":"2.0","id":4,"method":"tools/list"}`, 200)["result"].(map[string]any)
-	if len(officeList["tools"].([]any)) != 17 {
+	if len(officeList["tools"].([]any)) != len(toolsForRole("office")) {
 		t.Fatal(officeList)
 	}
 	for _, tc := range []struct {

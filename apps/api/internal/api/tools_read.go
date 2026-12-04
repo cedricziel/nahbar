@@ -1,0 +1,281 @@
+package api
+
+import (
+	"fmt"
+	"maps"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// The read tools below mirror the access rules of the REST list endpoints:
+// field users see only their own records, team leads only their team (see
+// scope.go) and clients only their own published data.
+
+const (
+	// readLimit caps a list so one answer stays small enough for an LLM.
+	readLimit = 200
+	// maxVisitDays bounds a date range.
+	maxVisitDays = 31
+)
+
+// readLimitSQL fetches one row more than readLimit, which shows that a list was cut.
+var readLimitSQL = " LIMIT " + strconv.Itoa(readLimit+1)
+
+var (
+	statementStatuses = []string{"draft", "submitted", "approved", "rejected"}
+)
+
+func readTools() []Tool {
+	object := func(props map[string]any) map[string]any {
+		return map[string]any{"type": "object", "properties": props}
+	}
+	str := func(desc string) map[string]any {
+		return map[string]any{"type": "string", "description": desc}
+	}
+	staff := []string{"office", "pdl", "teamlead", "field"}
+	from := str("Beginn als JJJJ-MM-TT")
+	to := str("Ende als JJJJ-MM-TT, einschließlich")
+	employee := map[string]any{
+		"employeeId":   str("ID der Mitarbeiter:in. Mitarbeiter:in-ID oder Name angeben. Feldkräfte sehen immer nur ihre eigenen Daten."),
+		"employeeName": str("Name der Mitarbeiter:in. Mitarbeiter:in-ID oder Name angeben. Feldkräfte sehen immer nur ihre eigenen Daten."),
+	}
+	// withEmployee adds the employee filter to a tool's own properties.
+	withEmployee := func(props map[string]any) map[string]any {
+		maps.Copy(props, employee)
+		return props
+	}
+	return []Tool{
+		{
+			Name:  "list_visits",
+			Title: "Einsätze eines Zeitraums auflisten",
+			Description: "Listet Einsätze eines Zeitraums von höchstens 31 Tagen, standardmäßig den heutigen Tag. " +
+				"Optional nach Mitarbeiter:in oder Kunde (Name oder ID) filtern. Feldkräfte sehen ausschließlich ihre eigenen veröffentlichten Einsätze.",
+			Roles: staff,
+			InputSchema: object(withEmployee(map[string]any{
+				"from":       from,
+				"to":         to,
+				"clientId":   str("ID des Kunden. Kunden-ID oder Name angeben."),
+				"clientName": str("Name des Kunden. Kunden-ID oder Name angeben."),
+			})),
+			Run: runListVisits,
+		},
+		{
+			Name:  "list_travel_statements",
+			Title: "Fahrtkostenabrechnungen auflisten",
+			Description: "Listet Fahrtkostenabrechnungen mit ID, Zeitraum, Kilometern, Betrag und Status. Optional nach Monat und Status filtern. " +
+				"Die ID dient als statementId für approve_travel_statement. Feldkräfte sehen nur ihre eigenen Abrechnungen.",
+			Roles: staff,
+			InputSchema: object(map[string]any{
+				"month":  str("Monat als JJJJ-MM"),
+				"status": str("draft, submitted, approved, rejected oder all (Standard)"),
+			}),
+			Run: runListTravelStatements,
+		},
+	}
+}
+
+func parseDayArg(args map[string]any, key string) (*time.Time, error) {
+	v := argString(args, key)
+	if v == "" {
+		return nil, nil
+	}
+	d, err := parseDate(v)
+	if err != nil {
+		return nil, fmt.Errorf("%s muss ein Datum im Format JJJJ-MM-TT sein", key)
+	}
+	return &d, nil
+}
+
+// parseDayRange reads the optional from and to arguments and rejects a range
+// that ends before it starts or spans more than maxDays days.
+func parseDayRange(args map[string]any, maxDays int) (from, to *time.Time, err error) {
+	if from, err = parseDayArg(args, "from"); err != nil {
+		return nil, nil, err
+	}
+	if to, err = parseDayArg(args, "to"); err != nil {
+		return nil, nil, err
+	}
+	if from != nil && to != nil {
+		if to.Before(*from) {
+			return nil, nil, fmt.Errorf("to liegt vor from")
+		}
+		if int(to.Sub(*from).Hours()/24)+1 > maxDays {
+			return nil, nil, fmt.Errorf("der Zeitraum darf höchstens %d Tage umfassen", maxDays)
+		}
+	}
+	return from, to, nil
+}
+
+// parseMonthArg returns the first day of the month in args["month"], or nil.
+func parseMonthArg(args map[string]any) (*time.Time, error) {
+	v := argString(args, "month")
+	if v == "" {
+		return nil, nil
+	}
+	m, err := time.Parse("2006-01", v)
+	if err != nil {
+		return nil, fmt.Errorf("month muss das Format JJJJ-MM haben")
+	}
+	return &m, nil
+}
+
+// statusArg returns the status filter, "" for none, and rejects values the
+// column cannot hold.
+func statusArg(args map[string]any, allowed []string) (string, error) {
+	v := argString(args, "status")
+	if v == "" || v == "all" {
+		return "", nil
+	}
+	if !slices.Contains(allowed, v) {
+		return "", fmt.Errorf("status muss einer von %s oder all sein", strings.Join(allowed, ", "))
+	}
+	return v, nil
+}
+
+// requireOwnEmployee returns the employee a field user is linked to.
+func (tc *ToolContext) requireOwnEmployee() (string, error) {
+	if tc.Claims.EmployeeID == "" {
+		return "", fmt.Errorf("dem Benutzer ist keine Mitarbeiter:in zugeordnet")
+	}
+	return tc.Claims.EmployeeID, nil
+}
+
+// employeeFilter resolves employeeId or employeeName to an employee inside the
+// caller's team scope, or "" when neither is given. A field user is always
+// confined to the own employee, like in the REST endpoints.
+func (tc *ToolContext) employeeFilter(args map[string]any) (string, error) {
+	if tc.Claims.Role == "field" {
+		return tc.requireOwnEmployee()
+	}
+	name, id := argString(args, "employeeName"), argString(args, "employeeId")
+	if name == "" && id == "" {
+		return "", nil
+	}
+	employee, err := tc.resolveEmployee(name, id)
+	return employee.ID, err
+}
+
+// listResult wraps items, trimmed to readLimit, and flags a cut list.
+func listResult(key string, items []map[string]any) map[string]any {
+	truncated := len(items) > readLimit
+	if truncated {
+		items = items[:readLimit]
+	}
+	return map[string]any{"count": len(items), key: items, "truncated": truncated}
+}
+
+// visitQuery selects visits in the days from..to. A missing from falls back to
+// to, then to today; a missing to falls back to from.
+type visitQuery struct {
+	from, to      *time.Time
+	employeeID    string
+	clientID      string
+	publishedOnly bool
+}
+
+func (tc *ToolContext) queryVisits(q visitQuery) (any, error) {
+	rows, err := tc.Q.Query(tc.Ctx, `
+		SELECT v.id::text, v.client_id::text, v.employee_id::text, to_char(v.planned_start,'YYYY-MM-DD'), to_char(v.planned_start,'HH24:MI'),
+		       c.first_name || ' ' || c.last_name,
+		       e.first_name || ' ' || e.last_name, s.name, v.status
+		FROM visits v
+		JOIN clients c ON c.id=v.client_id
+		JOIN employees e ON e.id=v.employee_id
+		JOIN service_types s ON s.id=v.service_type_id
+		WHERE v.tenant_id=$1
+		  AND v.planned_start::date >= COALESCE($2::date, $3::date, CURRENT_DATE)
+		  AND v.planned_start::date <= COALESCE($3::date, $2::date, CURRENT_DATE)
+		  AND ($4='' OR v.employee_id::text=$4) AND ($5='' OR v.client_id::text=$5)
+		  AND (NOT $6 OR v.published_at IS NOT NULL)
+		  AND `+teamScopeCond("e.team", 7)+`
+		ORDER BY v.planned_start, v.id `+readLimitSQL,
+		tc.withTeamScope(tc.TenantID, q.from, q.to, q.employeeID, q.clientID, q.publishedOnly)...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make([]map[string]any, 0, 20)
+	for rows.Next() {
+		var id, clientID, employeeID, date, at, client, employee, service, status string
+		if err := rows.Scan(&id, &clientID, &employeeID, &date, &at, &client, &employee, &service, &status); err != nil {
+			return nil, err
+		}
+		out = append(out, map[string]any{
+			"id": id, "clientId": clientID, "employeeId": employeeID, "date": date, "time": at,
+			"client": client, "employee": employee, "service": service, "status": status})
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return listResult("visits", out), nil
+}
+
+func runListVisits(tc *ToolContext, args map[string]any) (any, error) {
+	from, to, err := parseDayRange(args, maxVisitDays)
+	if err != nil {
+		return nil, err
+	}
+	employeeID, err := tc.employeeFilter(args)
+	if err != nil {
+		return nil, err
+	}
+	var clientID string
+	if name, id := argString(args, "clientName"), argString(args, "clientId"); name != "" || id != "" {
+		client, err := tc.resolveClient(name, id)
+		if err != nil {
+			return nil, err
+		}
+		clientID = client.ID
+	}
+	return tc.queryVisits(visitQuery{
+		from: from, to: to, employeeID: employeeID, clientID: clientID,
+		publishedOnly: tc.Claims.Role == "field",
+	})
+}
+
+func runListTravelStatements(tc *ToolContext, args map[string]any) (any, error) {
+	month, err := parseMonthArg(args)
+	if err != nil {
+		return nil, err
+	}
+	status, err := statusArg(args, statementStatuses)
+	if err != nil {
+		return nil, err
+	}
+	ownEmployee, err := tc.employeeFilter(nil)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := tc.Q.Query(tc.Ctx, `
+		SELECT ts.id::text, ts.employee_id::text, e.first_name || ' ' || e.last_name,
+		       to_char(ts.period_start,'YYYY-MM-DD'), to_char(ts.period_end,'YYYY-MM-DD'),
+		       ts.total_km, ts.total_cents, ts.status
+		FROM travel_statements ts JOIN employees e ON e.id=ts.employee_id
+		WHERE ts.tenant_id=$1 AND ($2='' OR ts.employee_id::text=$2)
+		  AND ($3::date IS NULL OR (ts.period_start >= $3::date AND ts.period_start < $3::date + interval '1 month'))
+		  AND ($4='' OR ts.status=$4) AND `+teamScopeCond("e.team", 5)+`
+		ORDER BY ts.period_start DESC, e.last_name, ts.id`,
+		tc.withTeamScope(tc.TenantID, ownEmployee, month, status)...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make([]map[string]any, 0, 12)
+	for rows.Next() {
+		var id, employeeID, employee, start, end, st string
+		var km float64
+		var cents int
+		if err := rows.Scan(&id, &employeeID, &employee, &start, &end, &km, &cents, &st); err != nil {
+			return nil, err
+		}
+		out = append(out, map[string]any{
+			"id": id, "employeeId": employeeID, "employee": employee, "periodStart": start, "periodEnd": end,
+			"totalKm": round1(km), "totalCents": cents, "status": st})
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return map[string]any{"count": len(out), "statements": out}, nil
+}

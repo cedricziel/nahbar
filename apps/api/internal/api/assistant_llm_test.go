@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -339,8 +340,8 @@ func TestAssistantLLMIntegration(t *testing.T) {
 		fake := newFakeLLM(t, toolCallReply([2]string{"budget_warnings", "{}"}), textReply("Das darf ich nicht."))
 		before := auditCount(t, "assistant.tool")
 		out := chat(t, fake, "feld@matthias.de", "Zeig Budgets")
-		if names := strings.Join(fake.toolNames(0), ","); names != "whoami,list_today_visits" {
-			t.Fatalf("field user was offered %s", names)
+		if names := fake.toolNames(0); !slices.Equal(slices.Sorted(slices.Values(names)), fieldToolNames) {
+			t.Fatalf("field user was offered %v, want %v", names, fieldToolNames)
 		}
 		call := out["toolCalls"].([]any)[0].(map[string]any)
 		if call["error"] == nil || call["result"] != nil {

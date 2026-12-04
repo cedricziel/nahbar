@@ -32,7 +32,7 @@ func TestAssistantCapabilitiesWithoutLLM(t *testing.T) {
 		t.Fatalf("mode: %v", body["mode"])
 	}
 	tools, _ := body["tools"].([]any)
-	if len(tools) != 2 {
+	if len(tools) != len(toolsForRole("field")) {
 		t.Fatalf("field tools: %v", tools)
 	}
 	first, _ := tools[0].(map[string]any)
