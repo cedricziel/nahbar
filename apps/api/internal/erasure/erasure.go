@@ -1,0 +1,412 @@
+// Package erasure deletes, archives and anonymises clients and employees
+// (Art. 17 DSGVO) while keeping what retention law requires.
+//
+// A record without evidence (no issued invoice, no documented visit, trip,
+// travel statement or absence) is deleted. Any other record is archived:
+// data without a retention duty goes at once, the login is blocked and
+// pseudonymised, and the record leaves lists and planning. Care records
+// (visit notes, signatures, photos, voice memos) go when the tenant's care
+// period is over, the identity when every period is over. Invoices and
+// amounts always stay.
+//
+// Every function works on the caller's transaction, which must carry the
+// tenant context so row-level security applies.
+package erasure
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"time"
+	_ "time/tzdata" // Europe/Berlin must resolve on hosts without zoneinfo.
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+)
+
+type Kind string
+
+const (
+	Client   Kind = "client"
+	Employee Kind = "employee"
+)
+
+// Table is the master data table of the kind.
+func (k Kind) Table() string {
+	if k == Employee {
+		return "employees"
+	}
+	return "clients"
+}
+
+// Modes of an erasure.
+const (
+	ModeDelete  = "delete"
+	ModeArchive = "archive"
+)
+
+// Blockers that stop an erasure.
+const (
+	BlockPlannedVisits   = "planned_visits"
+	BlockOpenAssignments = "open_assignments"
+	BlockArchived        = "archived"
+)
+
+// Audit actions of data subject requests. Their entries carry no personal
+// data, so anonymisation leaves them intact.
+const (
+	ActionDelete      = "erase_delete"
+	ActionArchive     = "erase_archive"
+	ActionCareRecords = "erase_care_records"
+	ActionAnonymize   = "anonymize"
+	ActionExport      = "export_personal_data"
+)
+
+var ownActions = []string{ActionDelete, ActionArchive, ActionCareRecords, ActionAnonymize, ActionExport}
+
+const (
+	anonymousFirstName = "Anonymisiert"
+	anonymousBirthDate = "1900-01-01"
+)
+
+var ErrNotFound = errors.New("not found")
+
+var berlin = func() *time.Location {
+	loc, err := time.LoadLocation("Europe/Berlin")
+	if err != nil {
+		panic(err)
+	}
+	return loc
+}()
+
+// DB is what the package needs from a transaction.
+type DB interface {
+	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
+	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+}
+
+// Plan says what an erasure of the record would do. Retained-until dates
+// are the last day a kind of record must be kept; nil means there is
+// nothing of that kind to keep.
+type Plan struct {
+	Kind                Kind       `json:"kind"`
+	ID                  string     `json:"id"`
+	Name                string     `json:"name"`
+	Mode                string     `json:"mode"`
+	Blockers            []string   `json:"blockers"`
+	CareRecordsUntil    *string    `json:"careRecordsUntil"`
+	BillingRecordsUntil *string    `json:"billingRecordsUntil"`
+	ArchivedAt          *time.Time `json:"archivedAt"`
+	CareRecordsErasedAt *time.Time `json:"careRecordsErasedAt"`
+	AnonymizedAt        *time.Time `json:"anonymizedAt"`
+	careDue, billingDue bool
+}
+
+// retainedUntil returns the last day of the period that starts at the end
+// of lastYear, and whether that day has passed at now.
+func retainedUntil(lastYear *int, years int, now time.Time) (*string, bool) {
+	if lastYear == nil {
+		return nil, true
+	}
+	until := fmt.Sprintf("%04d-12-31", *lastYear+years)
+	return &until, now.In(berlin).Format(time.DateOnly) > until
+}
+
+// Preview loads the record and works out the plan at now.
+func Preview(ctx context.Context, db DB, tenantID string, kind Kind, id string, now time.Time) (Plan, error) {
+	p := Plan{Kind: kind, ID: id, Blockers: []string{}}
+	var (
+		careYears, billingYears int
+		careYear, billingYear   *int
+		evidence                bool
+		planned, open           bool
+	)
+	var err error
+	switch kind {
+	case Client:
+		err = db.QueryRow(ctx, `
+			SELECT c.first_name || ' ' || c.last_name, c.archived_at, c.care_records_erased_at, c.anonymized_at,
+			       t.care_record_retention_years, t.billing_record_retention_years,
+			       (SELECT extract(year FROM max(COALESCE(v.actual_start, v.planned_start)) AT TIME ZONE 'Europe/Berlin')::int
+			        FROM visits v WHERE v.tenant_id=c.tenant_id AND v.client_id=c.id
+			          AND (v.actual_start IS NOT NULL OR v.status IN ('in_progress','completed'))),
+			       (SELECT extract(year FROM max(COALESCE(i.issued_at, i.created_at)) AT TIME ZONE 'Europe/Berlin')::int
+			        FROM invoices i WHERE i.tenant_id=c.tenant_id AND i.client_id=c.id AND i.status <> 'draft'),
+			       EXISTS(SELECT 1 FROM visits v WHERE v.tenant_id=c.tenant_id AND v.client_id=c.id
+			                AND v.status='planned' AND v.planned_start >= $3),
+			       EXISTS(SELECT 1 FROM assignments a WHERE a.tenant_id=c.tenant_id AND a.client_id=c.id
+			                AND a.active AND (a.valid_to IS NULL OR a.valid_to >= ($3::timestamptz AT TIME ZONE 'Europe/Berlin')::date))
+			FROM clients c JOIN tenants t ON t.id=c.tenant_id
+			WHERE c.tenant_id=$1 AND c.id::text=$2`, tenantID, id, now).
+			Scan(&p.Name, &p.ArchivedAt, &p.CareRecordsErasedAt, &p.AnonymizedAt, &careYears, &billingYears,
+				&careYear, &billingYear, &planned, &open)
+		evidence = careYear != nil || billingYear != nil
+		p.CareRecordsUntil, p.careDue = retainedUntil(careYear, careYears, now)
+	case Employee:
+		// Working times, trips, travel statements and absences are payroll
+		// records and follow the billing period.
+		err = db.QueryRow(ctx, `
+			SELECT e.first_name || ' ' || e.last_name, e.archived_at, e.anonymized_at,
+			       t.billing_record_retention_years,
+			       (SELECT extract(year FROM max(d))::int FROM (
+			          SELECT max(COALESCE(v.actual_start, v.planned_start) AT TIME ZONE 'Europe/Berlin')::date AS d FROM visits v
+			          WHERE v.tenant_id=e.tenant_id AND v.employee_id=e.id
+			            AND (v.actual_start IS NOT NULL OR v.status IN ('in_progress','completed'))
+			          UNION ALL SELECT max(trip_date) FROM trips WHERE tenant_id=e.tenant_id AND employee_id=e.id
+			          UNION ALL SELECT max(period_end) FROM travel_statements WHERE tenant_id=e.tenant_id AND employee_id=e.id
+			          UNION ALL SELECT max(end_date) FROM absences WHERE tenant_id=e.tenant_id AND employee_id=e.id) AS last),
+			       EXISTS(SELECT 1 FROM visits v WHERE v.tenant_id=e.tenant_id AND v.employee_id=e.id
+			                AND v.status='planned' AND v.planned_start >= $3),
+			       EXISTS(SELECT 1 FROM assignments a WHERE a.tenant_id=e.tenant_id AND a.employee_id=e.id
+			                AND a.active AND (a.valid_to IS NULL OR a.valid_to >= ($3::timestamptz AT TIME ZONE 'Europe/Berlin')::date))
+			FROM employees e JOIN tenants t ON t.id=e.tenant_id
+			WHERE e.tenant_id=$1 AND e.id::text=$2`, tenantID, id, now).
+			Scan(&p.Name, &p.ArchivedAt, &p.AnonymizedAt, &billingYears, &billingYear, &planned, &open)
+		evidence = billingYear != nil
+		p.careDue = true
+	default:
+		return p, ErrNotFound
+	}
+	if errors.Is(err, pgx.ErrNoRows) {
+		return p, ErrNotFound
+	}
+	if err != nil {
+		return p, err
+	}
+	p.BillingRecordsUntil, p.billingDue = retainedUntil(billingYear, billingYears, now)
+	p.Mode = ModeDelete
+	if evidence {
+		p.Mode = ModeArchive
+	}
+	if p.ArchivedAt != nil {
+		p.Blockers = append(p.Blockers, BlockArchived)
+	}
+	if planned {
+		p.Blockers = append(p.Blockers, BlockPlannedVisits)
+	}
+	if open {
+		p.Blockers = append(p.Blockers, BlockOpenAssignments)
+	}
+	return p, nil
+}
+
+// Actor is who asked for a step, as recorded in the audit trail. The zero
+// value stands for the retention job.
+type Actor struct{ UserID, APIKeyID, Role string }
+
+// Execute deletes or archives the record as planned. It refuses a plan with
+// blockers.
+func Execute(ctx context.Context, db DB, tenantID string, p Plan, actor Actor, now time.Time) ([]string, error) {
+	if len(p.Blockers) > 0 {
+		return nil, errors.New("erasure is blocked: " + p.Blockers[0])
+	}
+	if p.Mode == ModeDelete {
+		if err := deleteRecord(ctx, db, tenantID, p); err != nil {
+			return nil, err
+		}
+		return []string{ActionDelete}, audit(ctx, db, tenantID, actor, ActionDelete, p)
+	}
+	if err := archive(ctx, db, tenantID, p, now); err != nil {
+		return nil, err
+	}
+	if err := audit(ctx, db, tenantID, actor, ActionArchive, p); err != nil {
+		return nil, err
+	}
+	p.ArchivedAt = &now
+	more, err := ProcessDue(ctx, db, tenantID, p, actor, now)
+	return append([]string{ActionArchive}, more...), err
+}
+
+// ProcessDue runs the steps of an archived record whose periods are over:
+// care records first, then the identity once every period is over.
+func ProcessDue(ctx context.Context, db DB, tenantID string, p Plan, actor Actor, now time.Time) ([]string, error) {
+	var steps []string
+	if p.ArchivedAt == nil || p.AnonymizedAt != nil {
+		return steps, nil
+	}
+	if p.Kind == Client && p.CareRecordsErasedAt == nil && p.careDue {
+		if err := eraseCareRecords(ctx, db, tenantID, p.ID, now); err != nil {
+			return steps, err
+		}
+		if err := audit(ctx, db, tenantID, actor, ActionCareRecords, p); err != nil {
+			return steps, err
+		}
+		steps = append(steps, ActionCareRecords)
+	}
+	if !p.careDue || !p.billingDue {
+		return steps, nil
+	}
+	if err := anonymize(ctx, db, tenantID, p, now); err != nil {
+		return steps, err
+	}
+	if err := audit(ctx, db, tenantID, actor, ActionAnonymize, p); err != nil {
+		return steps, err
+	}
+	return append(steps, ActionAnonymize), nil
+}
+
+// Due lists the archived, not yet anonymised records of the tenant.
+func Due(ctx context.Context, db DB, tenantID string) (clients, employees []string, err error) {
+	clients, err = ids(ctx, db, `SELECT id::text FROM clients WHERE tenant_id=$1 AND archived_at IS NOT NULL AND anonymized_at IS NULL ORDER BY id`, tenantID)
+	if err != nil {
+		return nil, nil, err
+	}
+	employees, err = ids(ctx, db, `SELECT id::text FROM employees WHERE tenant_id=$1 AND archived_at IS NOT NULL AND anonymized_at IS NULL ORDER BY id`, tenantID)
+	return clients, employees, err
+}
+
+func ids(ctx context.Context, db DB, sql string, args ...any) ([]string, error) {
+	rows, err := db.Query(ctx, sql, args...)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
+}
+
+// stmt is one statement of a step with its own arguments.
+type stmt struct {
+	sql  string
+	args []any
+}
+
+func q(sql string, args ...any) stmt { return stmt{sql, args} }
+
+func run(ctx context.Context, db DB, stmts ...stmt) error {
+	for _, s := range stmts {
+		if _, err := db.Exec(ctx, s.sql, s.args...); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func deleteRecord(ctx context.Context, db DB, tenantID string, p Plan) error {
+	if err := scrubAudit(ctx, db, tenantID, p); err != nil {
+		return err
+	}
+	if p.Kind == Client {
+		return run(ctx, db,
+			q(`SELECT erase_logins($1::uuid, NULL)`, p.ID),
+			q(`DELETE FROM invoices WHERE tenant_id=$1 AND client_id=$2 AND status='draft'`, tenantID, p.ID),
+			q(`DELETE FROM clients WHERE tenant_id=$1 AND id=$2`, tenantID, p.ID),
+		)
+	}
+	return run(ctx, db,
+		q(`SELECT erase_logins(NULL, $1::uuid)`, p.ID),
+		q(`DELETE FROM employees WHERE tenant_id=$1 AND id=$2`, tenantID, p.ID),
+	)
+}
+
+// archive removes what no retention duty covers.
+func archive(ctx context.Context, db DB, tenantID string, p Plan, now time.Time) error {
+	if p.Kind == Client {
+		return run(ctx, db,
+			q(`UPDATE clients SET archived_at=$3, status='ended', phone='', email='', notes='', contacts='[]'
+			 WHERE tenant_id=$1 AND id=$2`, tenantID, p.ID, now),
+			q(`UPDATE assignments SET notes='' WHERE tenant_id=$1 AND client_id=$2`, tenantID, p.ID),
+			q(`DELETE FROM invoices WHERE tenant_id=$1 AND client_id=$2 AND status='draft'`, tenantID, p.ID),
+			q(`SELECT erase_logins($1::uuid, NULL)`, p.ID),
+		)
+	}
+	return run(ctx, db,
+		q(`UPDATE employees SET archived_at=$3, active=false, email='', phone='', qualifications='[]'
+		 WHERE tenant_id=$1 AND id=$2`, tenantID, p.ID, now),
+		q(`UPDATE absences SET note='' WHERE tenant_id=$1 AND employee_id=$2`, tenantID, p.ID),
+		q(`SELECT erase_logins(NULL, $1::uuid)`, p.ID),
+	)
+}
+
+func eraseCareRecords(ctx context.Context, db DB, tenantID, clientID string, now time.Time) error {
+	return run(ctx, db,
+		q(`SELECT erase_visit_attachments($1::uuid)`, clientID),
+		q(`UPDATE visits SET notes='', signature_data='', photo_urls='[]', voice_note_url=''
+		 WHERE tenant_id=$1 AND client_id=$2`, tenantID, clientID),
+		q(`UPDATE clients SET care_records_erased_at=$3 WHERE tenant_id=$1 AND id=$2`, tenantID, clientID, now),
+	)
+}
+
+// GeneralLabel maps a stored trip label (column col of trips, joined with
+// employees e and tenants tn) to its generic form: the employee's home
+// address to "Wohnung", the tenant's office to "Büro", anything else, which
+// can only be a client, to "Kunde". Empty and already generic labels stay.
+func GeneralLabel(col string) string {
+	return `CASE
+			WHEN ` + col + ` = ANY (ARRAY['','Wohnung','Büro','Kunde']) THEN ` + col + `
+			WHEN ` + col + ` = COALESCE(NULLIF(e.home_address,''),'Wohnort') THEN 'Wohnung'
+			WHEN ` + col + ` = COALESCE(NULLIF(tn.office_address,''),'Büro') THEN 'Büro'
+			ELSE 'Kunde' END`
+}
+
+func anonymize(ctx context.Context, db DB, tenantID string, p Plan, now time.Time) error {
+	if err := scrubAudit(ctx, db, tenantID, p); err != nil {
+		return err
+	}
+	if p.Kind == Client {
+		return run(ctx, db,
+			q(`SELECT erase_client_documents($1::uuid)`, p.ID),
+			q(`UPDATE visits SET start_lat=NULL, start_lng=NULL, start_accuracy=NULL,
+			                   end_lat=NULL, end_lng=NULL, end_accuracy=NULL
+			 WHERE tenant_id=$1 AND client_id=$2`, tenantID, p.ID),
+			q(`UPDATE clients c SET first_name='`+anonymousFirstName+`', last_name='K-' || left(c.id::text, 8),
+			        birth_date='`+anonymousBirthDate+`', care_level=0, street='', zip='', city='',
+			        lat=t.office_lat, lng=t.office_lng, phone='', email='', notes='', contacts='[]',
+			        insurance_number='', anonymized_at=$3
+			 FROM tenants t WHERE t.id=c.tenant_id AND c.tenant_id=$1 AND c.id=$2`, tenantID, p.ID, now),
+		)
+	}
+	return run(ctx, db,
+		q(`UPDATE trips t SET from_label=`+GeneralLabel("t.from_label")+`, to_label=`+GeneralLabel("t.to_label")+`,
+		        from_lat=NULL, from_lng=NULL, to_lat=NULL, to_lng=NULL
+		 FROM employees e, tenants tn
+		 WHERE e.id=t.employee_id AND tn.id=t.tenant_id AND t.tenant_id=$1 AND t.employee_id=$2`, tenantID, p.ID),
+		q(`UPDATE visits SET start_lat=NULL, start_lng=NULL, start_accuracy=NULL,
+		                   end_lat=NULL, end_lng=NULL, end_accuracy=NULL
+		 WHERE tenant_id=$1 AND employee_id=$2`, tenantID, p.ID),
+		q(`UPDATE absences SET note='' WHERE tenant_id=$1 AND employee_id=$2`, tenantID, p.ID),
+		q(`UPDATE employees e SET first_name='`+anonymousFirstName+`', last_name='M-' || left(e.id::text, 8),
+		        email='', phone='', qualifications='[]', location='', home_address='',
+		        home_lat=t.office_lat, home_lng=t.office_lng, anonymized_at=$3
+		 FROM tenants t WHERE t.id=e.tenant_id AND e.tenant_id=$1 AND e.id=$2`, tenantID, p.ID, now),
+	)
+}
+
+// scrubAudit empties the data copies of audit entries about the record, its
+// series, visits, absences, trips, statements and logins.
+func scrubAudit(ctx context.Context, db DB, tenantID string, p Plan) error {
+	col := "client_id"
+	if p.Kind == Employee {
+		col = "employee_id"
+	}
+	_, err := db.Exec(ctx, `
+		UPDATE audit_log SET before=NULL, after=NULL
+		WHERE tenant_id=$1 AND (before IS NOT NULL OR after IS NOT NULL)
+		  AND action <> ALL ($4)
+		  AND (entity_id=$2::uuid
+		    OR entity_id IN (SELECT id FROM assignments WHERE tenant_id=$1 AND `+col+`=$2::uuid)
+		    OR entity_id IN (SELECT id FROM visits WHERE tenant_id=$1 AND `+col+`=$2::uuid)
+		    OR entity_id IN (SELECT id FROM users WHERE tenant_id=$1 AND `+col+`=$2::uuid)
+		    OR ($3 AND entity_id IN (SELECT id FROM absences WHERE tenant_id=$1 AND employee_id=$2::uuid))
+		    OR ($3 AND entity_id IN (SELECT id FROM trips WHERE tenant_id=$1 AND employee_id=$2::uuid))
+		    OR ($3 AND entity_id IN (SELECT id FROM travel_statements WHERE tenant_id=$1 AND employee_id=$2::uuid)))`,
+		tenantID, p.ID, p.Kind == Employee, ownActions)
+	return err
+}
+
+// audit records a step without personal data: the retention dates only.
+func audit(ctx context.Context, db DB, tenantID string, actor Actor, action string, p Plan) error {
+	after := map[string]any{"careRecordsUntil": p.CareRecordsUntil, "billingRecordsUntil": p.BillingRecordsUntil}
+	if p.Kind == Employee {
+		delete(after, "careRecordsUntil")
+	}
+	data, err := json.Marshal(after)
+	if err != nil {
+		return err
+	}
+	_, err = db.Exec(ctx, `
+		INSERT INTO audit_log (tenant_id, user_id, api_key_id, role, action, entity, entity_id, after)
+		VALUES ($1, NULLIF($2,'')::uuid, NULLIF($3,'')::uuid, NULLIF($4,''), $5, $6, $7::uuid, $8::jsonb)`,
+		tenantID, actor.UserID, actor.APIKeyID, actor.Role, action, string(p.Kind), p.ID, string(data))
+	return err
+}
