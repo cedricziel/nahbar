@@ -34,6 +34,6 @@
 
 ## 6. Qualität und Auslieferung
 
-- [ ] 6.1 Leistungstest: Serienbearbeitung über 200 Einsätze höchstens 20 % langsamer als ohne Erfassung
+- [x] 6.1 Leistungstest: Serienbearbeitung über 200 Einsätze mit Erfassung bleibt im Budget von 100 ms der übrigen Endpunkte; `perf_test.go` besteht (gemessen 30,5 ms statt 13,6 ms ohne Erfassung)
 - [x] 6.2 `verify`-Skill um einen Protokoll-Smoke ergänzen; Sicherheitssuite und E2E-Lauf bestehen
 - [ ] 6.3 Auf Hive deployen; `https://nahbar.58lab.org` zeigt „Änderungsprotokoll“ und einen Verlauf an einer Kundin

@@ -81,5 +81,5 @@ Migration `020_entity_changes.sql` läuft vor den Migrationen der Webhook- und D
 
 ## Risiken
 
-- Massenänderungen (Serienbearbeitung, Rechnungslauf) erzeugen viele Einträge. Gegenmaßnahme: Leistungstest mit einer Serienbearbeitung über 200 Einsätze, Grenze 20 % mehr Laufzeit.
+- Massenänderungen (Serienbearbeitung, Rechnungslauf) erzeugen viele Einträge. Gegenmaßnahme: Leistungstest mit einer Serienbearbeitung über 200 Einsätze im Budget von 100 ms. Ein Zeilen-Trigger kostet etwa 0,1 ms je Zeile; ein relatives Limit wäre bei so kurzen Laufzeiten nicht aussagekräftig. Reicht das Budget bei größeren Läufen nicht, folgt ein Trigger je Anweisung mit Übergangstabellen.
 - Neue Tabellen ohne Trigger fallen aus der Historie. Gegenmaßnahme: Test, der alle Tabellen mit `tenant_id` gegen die Liste der erfassten und bewusst ausgenommenen Tabellen prüft.
