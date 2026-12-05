@@ -1,9 +1,12 @@
 name: CI
 on:
+  # Branches are checked through their pull request; a push run as well would
+  # run the same jobs twice and fill the runner queue.
   push:
+    branches: [main]
   pull_request:
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.head_ref || github.ref }}
   # A run on main publishes images; a newer push only waits for it, so the
   # latest merge still publishes while merges come in quick succession.
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
