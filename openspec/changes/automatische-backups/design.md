@@ -34,11 +34,11 @@ Die Statusdatei `status.json` liegt im benannten Volume `backup-status`, das `ba
 
 ### Restore
 
-`backup-restore <datei> [ziel-db]` liest den privaten Schlüssel aus `BACKUP_AGE_IDENTITY_FILE` (Standard `/run/secrets/age-identity`, beim Aufruf eingebunden), legt die Datenbank (Standard `matthias_restore`) neu an und bricht ab, wenn sie schon existiert. `age -d | pg_restore --exit-on-error --no-owner --role=matthias` spielt den Dump ein. Den Austausch gegen die Produktivdatenbank (umbenennen bei gestoppter API) beschreibt das Betriebshandbuch; er ist bewusst nicht automatisiert.
+`backup-restore <datei> [ziel-db]` liest den privaten Schlüssel aus `BACKUP_AGE_IDENTITY_FILE` (Standard `/run/secrets/age-identity`, beim Aufruf eingebunden), legt die Datenbank (Standard `matthias_restore`) neu an und bricht ab, wenn sie schon existiert. Fehlt die cluster-weite Rolle `matthias_app` (frisches Volume), legt der Befehl sie ohne Passwort an; `migrate` setzt es beim nächsten Deploy. `age -d | pg_restore --exit-on-error` spielt den Dump mit Eigentümern und Rechten ein. Den Austausch gegen die Produktivdatenbank (umbenennen bei gestoppter API) beschreibt das Betriebshandbuch; er ist bewusst nicht automatisiert.
 
 ## Deployment-Auswirkungen
 
-- Neuer Dienst `backup` ohne `depends_on` auf `migrate`, `seed` oder `api` und ohne Healthcheck, den andere Dienste abwarten. Er wartet selbst auf die Datenbank.
+- Neuer Dienst `backup` ohne `depends_on` und ohne Healthcheck, den andere Dienste abwarten. Er verbindet sich erst zur Sicherungszeit mit der Datenbank; ist sie dann nicht erreichbar, schlägt der Lauf fehl und der Alarm greift.
 - `api` bindet `backup-status` nur lesend ein und erhält `BACKUP_STATUS_FILE`; sonst ändert sich der Start nicht.
 - Bind-Mount `${BACKUP_DIR:-./backups}` nach `/backups`. Die Datei `docker-compose.yml` muss nach Hive kopiert werden.
 - Der Betreiber erzeugt ein Schlüsselpaar mit `age-keygen`, trägt den öffentlichen Schlüssel als `BACKUP_AGE_RECIPIENT` ein und bewahrt den privaten Schlüssel außerhalb von Hive auf.
