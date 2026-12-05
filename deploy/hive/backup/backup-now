@@ -1,0 +1,40 @@
+#!/bin/sh
+# Writes one age-encrypted pg_dump to $BACKUP_DIR, uploads it if a target is
+# configured, applies retention and records the result in the status file.
+set -eu -o pipefail
+
+: "${BACKUP_DIR:=/backups}"
+: "${BACKUP_STATUS_FILE:=/var/lib/nahbar-backup/status.json}"
+
+log() { echo "backup: $*" >&2; }
+
+if [ -z "${BACKUP_AGE_RECIPIENT:-}" ]; then
+  log "ERROR: BACKUP_AGE_RECIPIENT is not set; refusing to write an unencrypted dump"
+  exit 1
+fi
+
+recipients=""
+for r in $BACKUP_AGE_RECIPIENT; do recipients="$recipients -r $r"; done
+
+name="nahbar-$(date -u +%Y%m%dT%H%M%SZ).dump.age"
+tmp="$BACKUP_DIR/.$name.partial"
+umask 077
+trap 'rm -f "$tmp"' EXIT
+
+log "dumping database ${PGDATABASE:-} to $name"
+# shellcheck disable=SC2086 # one -r flag per recipient
+pg_dump -Fc | age $recipients -o "$tmp"
+mv "$tmp" "$BACKUP_DIR/$name"
+
+size="$(wc -c <"$BACKUP_DIR/$name" | tr -d ' ')"
+sha="$(sha256sum "$BACKUP_DIR/$name" | cut -d' ' -f1)"
+
+backup-upload "$BACKUP_DIR/$name"
+backup-prune
+
+mkdir -p "$(dirname "$BACKUP_STATUS_FILE")"
+printf '{"last_success_at":"%s","file":"%s","size_bytes":%s,"sha256":"%s"}\n' \
+  "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$name" "$size" "$sha" >"$BACKUP_STATUS_FILE.tmp"
+chmod 644 "$BACKUP_STATUS_FILE.tmp"
+mv "$BACKUP_STATUS_FILE.tmp" "$BACKUP_STATUS_FILE"
+log "ok: $name ($size bytes, sha256 $sha)"

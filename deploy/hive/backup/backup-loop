@@ -1,0 +1,24 @@
+#!/bin/sh
+# Runs backup-now once a day at BACKUP_TIME (HH:MM, local time in TZ).
+set -eu
+
+: "${BACKUP_TIME:=02:30}"
+
+if [ -z "${BACKUP_AGE_RECIPIENT:-}" ]; then
+  echo "backup: ERROR: BACKUP_AGE_RECIPIENT is not set; no backups will be written" >&2
+fi
+echo "backup: scheduled daily at $BACKUP_TIME ($TZ)" >&2
+
+# HHMM with a leading 1, so that 0230 compares as a decimal number.
+at="1$(echo "$BACKUP_TIME" | tr -d :)"
+# A container started after BACKUP_TIME waits for the next day.
+last=""
+[ "1$(date +%H%M)" -lt "$at" ] || last="$(date +%F)"
+while :; do
+  today="$(date +%F)"
+  if [ "$last" != "$today" ] && [ "1$(date +%H%M)" -ge "$at" ]; then
+    last="$today"
+    backup-now || echo "backup: FAILED, next attempt tomorrow at $BACKUP_TIME" >&2
+  fi
+  sleep 60
+done

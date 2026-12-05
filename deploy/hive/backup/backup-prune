@@ -1,0 +1,25 @@
+#!/bin/sh
+# Keeps the newest nahbar-*.dump.age of each of the last BACKUP_KEEP_DAILY days
+# and of each of the last BACKUP_KEEP_MONTHLY months; deletes the other ones.
+# Files with other names, e.g. manual dumps, are never touched.
+set -eu
+
+: "${BACKUP_DIR:=/backups}"
+: "${BACKUP_KEEP_DAILY:=14}"
+: "${BACKUP_KEEP_MONTHLY:=12}"
+
+cd "$BACKUP_DIR"
+# Names sort by time (nahbar-YYYYMMDDTHHMMSSZ), newest first.
+for f in nahbar-*.dump.age; do
+  case "$f" in nahbar-[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]T[0-9][0-9][0-9][0-9][0-9][0-9]Z.dump.age) echo "$f" ;; esac
+done | sort -r | awk \
+  -v days="$BACKUP_KEEP_DAILY" -v months="$BACKUP_KEEP_MONTHLY" '
+  {
+    day = substr($0, 8, 8); month = substr($0, 8, 6); keep = 0
+    if (!(day in seen_day)) { seen_day[day] = 1; if (++ndays <= days) keep = 1 }
+    if (!(month in seen_month)) { seen_month[month] = 1; if (++nmonths <= months) keep = 1 }
+    if (!keep) print
+  }' | while read -r old; do
+  echo "backup: removing $old" >&2
+  rm -f "$old"
+done
