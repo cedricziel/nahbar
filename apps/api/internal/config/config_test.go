@@ -66,7 +66,15 @@ func TestOAuthRolesDefaultToEveryRole(t *testing.T) {
 func TestOAuthRolesAreAWhitelist(t *testing.T) {
 	t.Setenv("OAUTH_ALLOWED_ROLES", " Office, pdl ,")
 	got := Load().OAuthAllowedRoles
-	if len(got) != 2 || got[0] != "office" || got[1] != "pdl" {
+	if len(got) != 2 || got[0] != "buero" || got[1] != "pdl" {
+		t.Fatalf("roles = %v", got)
+	}
+}
+
+func TestOAuthRolesAcceptRoleKeys(t *testing.T) {
+	t.Setenv("OAUTH_ALLOWED_ROLES", "teamleitung,field,Kunde")
+	got := Load().OAuthAllowedRoles
+	if len(got) != 3 || got[0] != "teamleitung" || got[1] != "betreuungskraft" || got[2] != "kunde" {
 		t.Fatalf("roles = %v", got)
 	}
 }

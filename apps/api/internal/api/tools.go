@@ -13,15 +13,13 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-
-	"matthias/api/internal/auth"
 )
 
 type ToolContext struct {
 	Ctx      context.Context
 	Q        Querier
 	TenantID string
-	Claims   *auth.Claims
+	Claims   *Caller
 	// Permission is the running tool's permission; its scope narrows the data.
 	Permission string
 }
@@ -116,7 +114,7 @@ func coreTools() []Tool {
 			Run: func(tc *ToolContext, _ map[string]any) (any, error) {
 				return map[string]any{
 					"userId": tc.Claims.UserID, "employeeId": tc.Claims.EmployeeID,
-					"name": tc.Claims.Name, "role": tc.Claims.Role,
+					"name": tc.Claims.Name, "roles": tc.Claims.roleNames(),
 					"tenant": tc.Claims.TenantName, "team": tc.Claims.Team,
 				}, nil
 			},
@@ -250,20 +248,25 @@ func coreTools() []Tool {
 }
 
 // toolsFor lists the tools grants reach, for the assistant and MCP alike.
-func toolsFor(g Grants) []Tool {
+// toolsFor lists the tools of the caller's active modules that their
+// permissions allow.
+func toolsFor(c *Caller) []Tool {
 	out := make([]Tool, 0, 12)
 	for _, t := range allTools() {
-		if t.Allowed(g) {
+		if c.moduleActive(t.Module()) && t.Allowed(c.Grants) {
 			out = append(out, t)
 		}
 	}
 	return out
 }
 
-func findTool(name string, g Grants) (Tool, error) {
+func findTool(name string, c *Caller) (Tool, error) {
 	for _, t := range allTools() {
 		if t.Name == name {
-			if !t.Allowed(g) {
+			if !c.moduleActive(t.Module()) {
+				return Tool{}, fmt.Errorf("unknown tool %q", name)
+			}
+			if !t.Allowed(c.Grants) {
 				return Tool{}, fmt.Errorf("tool %q is not available with your permissions", name)
 			}
 			return t, nil
@@ -274,7 +277,7 @@ func findTool(name string, g Grants) (Tool, error) {
 
 func (s *Server) runTool(r *http.Request, name string, args map[string]any) (any, error) {
 	claims := claimsFrom(r.Context())
-	tool, err := findTool(name, grantsOf(claims))
+	tool, err := findTool(name, claims)
 	if err != nil {
 		return nil, err
 	}
@@ -296,7 +299,7 @@ func (s *Server) runTool(r *http.Request, name string, args map[string]any) (any
 // runToolIsolated runs the tool in a savepoint. A failing statement would
 // otherwise abort the request transaction, so a later tool call in the same
 // request (assistant loop) would fail and the audit rows would be lost.
-func (s *Server) runToolIsolated(r *http.Request, tool Tool, args map[string]any, claims *auth.Claims) (any, error) {
+func (s *Server) runToolIsolated(r *http.Request, tool Tool, args map[string]any, claims *Caller) (any, error) {
 	q := s.q(r)
 	tx, inTx := q.(pgx.Tx)
 	if inTx {
@@ -334,7 +337,7 @@ func argInt(args map[string]any, key string) int {
 
 func runDashboardSummary(tc *ToolContext, _ map[string]any) (any, error) {
 	var clients, employees, openInvoices, openCents, pending int
-	scope := teamScopeCond("e.team", 2)
+	scope := teamScopeCond("e.team", "e.id", 2)
 	params := tc.withTeamScope(tc.TenantID)
 	err := tc.Q.QueryRow(tc.Ctx, `
 		SELECT
@@ -454,7 +457,7 @@ func runPendingAbsences(tc *ToolContext, _ map[string]any) (any, error) {
 		SELECT a.id::text, a.employee_id::text, e.first_name || ' ' || e.last_name, a.type,
 		       to_char(a.start_date,'DD.MM.YYYY'), to_char(a.end_date,'DD.MM.YYYY'), a.days
 		FROM absences a JOIN employees e ON e.id=a.employee_id
-		WHERE a.tenant_id=$1 AND a.status='requested' AND `+teamScopeCond("e.team", 2)+`
+		WHERE a.tenant_id=$1 AND a.status='requested' AND `+teamScopeCond("e.team", "e.id", 2)+`
 		ORDER BY a.start_date`, tc.withTeamScope(tc.TenantID)...)
 	if err != nil {
 		return nil, err
@@ -487,7 +490,7 @@ func runApproveAbsence(tc *ToolContext, args map[string]any) (any, error) {
 		WHERE a.tenant_id=$1 AND a.status='requested'
 		  AND ($2='' OR a.id::text=$2) AND ($3='' OR e.id::text=$3)
 		  AND ($4='' OR e.first_name || ' ' || e.last_name ILIKE '%' || $4 || '%')
-		  AND `+teamScopeCond("e.team", 5)+`
+		  AND `+teamScopeCond("e.team", "e.id", 5)+`
 		ORDER BY a.start_date, a.id`,
 		tc.withTeamScope(tc.TenantID, absenceID, employeeID, name)...)
 	if err != nil {
@@ -547,7 +550,7 @@ func runListTrips(tc *ToolContext, args map[string]any) (any, error) {
 		FROM trips t JOIN employees e ON e.id=t.employee_id
 		WHERE t.tenant_id=$1 AND t.status <> 'discarded'
 		  AND date_trunc('month',t.trip_date)=date_trunc('month',COALESCE($2::date, CURRENT_DATE))
-		  AND `+teamScopeCond("e.team", 3),
+		  AND `+teamScopeCond("e.team", "e.id", 3),
 		tc.withTeamScope(tc.TenantID, month)...).Scan(&label, &count, &km, &cents)
 	if err != nil {
 		return nil, err
@@ -570,7 +573,7 @@ func runApproveTravelStatement(tc *ToolContext, args map[string]any) (any, error
 		WHERE ts.tenant_id=$1 AND ts.status='submitted'
 		  AND ($2='' OR ts.id::text=$2) AND ($3='' OR e.id::text=$3)
 		  AND ($4='' OR e.first_name || ' ' || e.last_name ILIKE '%' || $4 || '%')
-		  AND `+teamScopeCond("e.team", 5)+`
+		  AND `+teamScopeCond("e.team", "e.id", 5)+`
 		ORDER BY ts.period_start, ts.id`,
 		tc.withTeamScope(tc.TenantID, statementID, employeeID, name)...)
 	if err != nil {

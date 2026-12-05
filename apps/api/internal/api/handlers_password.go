@@ -99,7 +99,7 @@ func (s *Server) changePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.audit(r, "change_password", "user", c.UserID, nil, nil)
-	s.writeSession(w, claims)
+	s.writeSession(w, &claims)
 }
 
 // takeFailureSlot reserves one attempt in the failure budget of key. When the

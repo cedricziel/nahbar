@@ -660,3 +660,24 @@ func TestTenantLookupFunctionPinsItsSearchPath(t *testing.T) {
 		t.Errorf("proconfig %q, want search_path=public, pg_temp", got)
 	}
 }
+
+func TestTheDispatcherSkipsTenantsWithoutTheWebhookModule(t *testing.T) {
+	e := newEnv(t)
+	rec := &recorder{script: []int{200, 200}}
+	srv := httptest.NewTLSServer(rec)
+	defer srv.Close()
+	off := e.newSubscription(t, srv.URL+"/off")
+	on := e.newSubscription(t, srv.URL+"/on")
+	e.exec(t, `UPDATE tenants SET disabled_modules='{webhooks}' WHERE id=$1`, off.tenant)
+	skipped, sent := e.newDelivery(t, off), e.newDelivery(t, on)
+
+	if _, err := e.engine(t, srv, newClock()).RunOnce(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if d := e.delivery(t, sent); d.Status != "succeeded" {
+		t.Errorf("delivery of the enabled tenant: %+v", d)
+	}
+	if d := e.delivery(t, skipped); d.Status != "pending" || d.Attempts != 0 {
+		t.Errorf("delivery of the tenant without webhooks: %+v", d)
+	}
+}

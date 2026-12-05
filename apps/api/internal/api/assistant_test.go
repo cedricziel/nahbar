@@ -29,13 +29,13 @@ func sortedToolNames(tools []Tool) []string {
 }
 
 func TestToolRoles(t *testing.T) {
-	if got := sortedToolNames(toolsFor(legacyGrants("field"))); !slices.Equal(got, fieldToolNames) {
+	if got := sortedToolNames(toolsFor(legacyCaller("field"))); !slices.Equal(got, fieldToolNames) {
 		t.Fatalf("field tools: %v, want %v", got, fieldToolNames)
 	}
-	if got, want := sortedToolNames(toolsFor(legacyGrants("client"))), []string{"list_my_invoices", "list_my_visits", "whoami"}; !slices.Equal(got, want) {
+	if got, want := sortedToolNames(toolsFor(legacyCaller("client"))), []string{"list_my_invoices", "list_my_visits", "whoami"}; !slices.Equal(got, want) {
 		t.Fatalf("client tools: %v, want %v", got, want)
 	}
-	office := sortedToolNames(toolsFor(legacyGrants("office")))
+	office := sortedToolNames(toolsFor(legacyCaller("office")))
 	for _, name := range []string{"list_visits", "list_travel_statements", "list_absences", "absence_balance", "budget_warnings"} {
 		if !slices.Contains(office, name) {
 			t.Fatalf("office lacks %s: %v", name, office)
@@ -46,10 +46,10 @@ func TestToolRoles(t *testing.T) {
 			t.Fatalf("office sees the client tool %s", name)
 		}
 	}
-	if _, err := findTool("budget_warnings", legacyGrants("client")); err == nil {
+	if _, err := findTool("budget_warnings", legacyCaller("client")); err == nil {
 		t.Fatal("client can access budget")
 	}
-	if _, err := findTool("missing", legacyGrants("office")); err == nil {
+	if _, err := findTool("missing", legacyCaller("office")); err == nil {
 		t.Fatal("unknown tool accepted")
 	}
 }
@@ -145,7 +145,7 @@ func TestMCPAndAssistantIntegration(t *testing.T) {
 	key := created["key"].(string)
 	request("/mcp", key, `{"jsonrpc":"2.0","id":3,"method":"initialize"}`, 200)
 	officeList := request("/mcp", key, `{"jsonrpc":"2.0","id":4,"method":"tools/list"}`, 200)["result"].(map[string]any)
-	if len(officeList["tools"].([]any)) != len(toolsFor(legacyGrants("office"))) {
+	if len(officeList["tools"].([]any)) != len(toolsFor(legacyCaller("office"))) {
 		t.Fatal(officeList)
 	}
 	for _, tc := range []struct {

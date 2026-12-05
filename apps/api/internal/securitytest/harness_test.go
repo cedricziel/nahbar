@@ -139,6 +139,10 @@ func (s *session) get(t *testing.T, path string) response {
 	return res
 }
 
+var legacyRoles = map[string]string{
+	"buero": "office", "pdl": "pdl", "teamleitung": "teamlead", "betreuungskraft": "field", "kunde": "client",
+}
+
 func login(t *testing.T, base, email string) *session {
 	t.Helper()
 	res := send(t, base, "", "POST", "/api/v1/auth/login",
@@ -149,9 +153,11 @@ func login(t *testing.T, base, email string) *session {
 	var out struct {
 		Token string `json:"token"`
 		User  struct {
-			TenantID   string  `json:"tenantId"`
-			TenantName string  `json:"tenantName"`
-			Role       string  `json:"role"`
+			TenantID   string `json:"tenantId"`
+			TenantName string `json:"tenantName"`
+			Roles      []struct {
+				Key string `json:"key"`
+			} `json:"roles"`
 			Team       string  `json:"team"`
 			EmployeeID *string `json:"employeeId"`
 			ClientID   *string `json:"clientId"`
@@ -161,8 +167,12 @@ func login(t *testing.T, base, email string) *session {
 		t.Fatal(err)
 	}
 	s := &session{
-		base: base, token: out.Token, email: email, role: out.User.Role, tenantID: out.User.TenantID,
+		base: base, token: out.Token, email: email, tenantID: out.User.TenantID,
 		tenantName: out.User.TenantName, team: out.User.Team,
+	}
+	// The suite names sessions by the legacy role of their system role.
+	if len(out.User.Roles) > 0 {
+		s.role = legacyRoles[out.User.Roles[0].Key]
 	}
 	if out.User.EmployeeID != nil {
 		s.employeeID = *out.User.EmployeeID

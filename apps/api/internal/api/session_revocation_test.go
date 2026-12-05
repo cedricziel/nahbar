@@ -14,9 +14,9 @@ const unknownUserID = "00000000-0000-4000-8000-000000000000"
 var mcpPing = map[string]any{"jsonrpc": "2.0", "id": 1, "method": "ping"}
 
 // sign issues a token for an arbitrary user, bypassing the login.
-func (e *itEnv) sign(t *testing.T, userID, tenantID, role string) string {
+func (e *itEnv) sign(t *testing.T, userID, tenantID string) string {
 	t.Helper()
-	tok, err := auth.NewToken(testSecret, auth.Claims{UserID: userID, TenantID: tenantID, Role: role}, time.Hour)
+	tok, err := auth.NewToken(testSecret, auth.Claims{UserID: userID, TenantID: tenantID}, time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,9 +77,9 @@ func TestTokensOfUnknownUsersAreRejected(t *testing.T) {
 	other := e.newTenant(t)
 	officeID := e.scalar(t, `SELECT id::text FROM users WHERE email=$1`, "office@"+fx.Slug+".test")
 
-	e.expect(t, 401, "GET", "/api/v1/me", e.sign(t, unknownUserID, fx.ID, "office"), nil)
+	e.expect(t, 401, "GET", "/api/v1/me", e.sign(t, unknownUserID, fx.ID), nil)
 	// A user ID is only valid together with its own tenant.
-	e.expect(t, 401, "GET", "/api/v1/me", e.sign(t, officeID, other.ID, "office"), nil)
+	e.expect(t, 401, "GET", "/api/v1/me", e.sign(t, officeID, other.ID), nil)
 }
 
 func TestUsersAreTenantIsolated(t *testing.T) {

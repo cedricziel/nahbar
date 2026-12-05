@@ -7,14 +7,12 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-
-	"matthias/api/internal/auth"
 )
 
-// employeeFilterArgs are the five parameters employeeFilterCond refers to: the
+// employeeFilterArgs are the six parameters employeeFilterCond refers to: the
 // team scope, the optional team and location filters, and the employee an
 // own-scope caller is confined to.
-func employeeFilterArgs(c *auth.Claims, team, location, employeeID string) []any {
+func employeeFilterArgs(c *Caller, team, location, employeeID string) []any {
 	return append(teamScopeParams(c, "uebersicht.lesen"), team, location, employeeID)
 }
 
@@ -23,9 +21,9 @@ func employeeFilterArgs(c *auth.Claims, team, location, employeeID string) []any
 // or empty; idColumn is the column holding the employee id; first is the
 // position of the first employeeFilterArgs value.
 func employeeFilterCond(alias, idColumn string, first int) string {
-	return teamScopeCond(alias+"team", first) + fmt.Sprintf(
+	return teamScopeCond(alias+"team", idColumn, first) + fmt.Sprintf(
 		" AND ($%[1]d = '' OR %[2]steam=$%[1]d) AND ($%[3]d = '' OR %[2]slocation=$%[3]d) AND ($%[4]d = '' OR %[5]s::text=$%[4]d)",
-		first+2, alias, first+3, first+4, idColumn)
+		first+3, alias, first+4, first+5, idColumn)
 }
 
 // invoiceEmployeeCond keeps invoices that contain visits of the selected team
@@ -46,7 +44,7 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request) {
 	filtered := filterTeam != "" || filterLocation != ""
 	employeeID := ""
 	if ownOnly(c, "uebersicht.lesen") {
-		employeeID = c.EmployeeID
+		employeeID = ownEmployeeID(c)
 	}
 	scope := employeeFilterArgs(c, filterTeam, filterLocation, employeeID)
 	withScope := func(lead ...any) []any { return append(lead, scope...) }
@@ -136,7 +134,7 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request) {
 		        WHERE fv.client_id=c.id AND fv.tenant_id=c.tenant_id AND fv.status <> 'cancelled'
 		          AND fv.planned_start >= $2 AND fv.planned_start < $3
 		          AND ($4 = '' OR fe.team=$4) AND ($5 = '' OR fe.location=$5)
-		          AND `+teamScopeCond("fe.team", 6)+`))`,
+		          AND `+teamScopeCond("fe.team", "fe.id", 6)+`))`,
 				append([]any{c.TenantID, month, monthEnd, filterTeam, filterLocation}, teamScopeParams(c, "uebersicht.lesen")...)...)
 		}
 		if err == nil {

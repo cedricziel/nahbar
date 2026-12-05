@@ -173,7 +173,7 @@ func (e *itEnv) connect(t *testing.T, fx tenantFx, role string) (clientID string
 func (e *itEnv) accessValid(t *testing.T, token string) bool {
 	t.Helper()
 	var id string
-	err := e.app.QueryRow(context.Background(), `SELECT grant_id::text FROM lookup_oauth_token($1,$2)`,
+	err := e.app.QueryRow(context.Background(), `SELECT grant_id::text FROM lookup_oauth_token_roles($1,$2)`,
 		hashOpaqueToken(token), testBase+"/mcp").Scan(&id)
 	return err == nil
 }

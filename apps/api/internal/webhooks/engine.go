@@ -124,11 +124,15 @@ func (e *Engine) Run(ctx context.Context, interval time.Duration) {
 	}
 }
 
-// RunOnce attempts the due deliveries of every tenant, in tenant id order, and
-// returns how many it attempted. A tenant that fails is logged and does not
-// hold back the others; the returned error joins all failures.
+// RunOnce attempts the due deliveries of every tenant that uses the webhooks
+// module, in tenant id order, and returns how many it attempted. Deliveries of
+// a tenant that switched the module off wait until it is on again. A tenant
+// that fails is logged and does not hold back the others; the returned error
+// joins all failures.
 func (e *Engine) RunOnce(ctx context.Context) (int, error) {
-	rows, err := e.pool.Query(ctx, `SELECT webhook_tenants_with_due_deliveries()::text`)
+	rows, err := e.pool.Query(ctx, `
+		SELECT due::text FROM webhook_tenants_with_due_deliveries() due
+		JOIN tenants t ON t.id = due WHERE NOT 'webhooks' = ANY(t.disabled_modules)`)
 	if err != nil {
 		return 0, err
 	}

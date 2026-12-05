@@ -3,7 +3,6 @@ package config
 import (
 	"log/slog"
 	"os"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -56,8 +55,10 @@ type Config struct {
 	// slash. It is the OAuth issuer and the base of the MCP resource
 	// identifier (PublicBaseURL + "/mcp"); request headers never take part.
 	PublicBaseURL string
-	// OAuthAllowedRoles lists the roles that may connect apps over OAuth.
-	// nil allows every role; an empty, non-nil list allows none.
+	// OAuthAllowedRoles lists the system role keys that may connect apps over
+	// OAuth; a login needs one of them. OAUTH_ALLOWED_ROLES takes role keys or
+	// the legacy names (office, teamlead, field, client). nil allows every
+	// login; an empty, non-nil list allows none.
 	OAuthAllowedRoles []string
 	// OAuthRegisterRateLimitPerMinute caps dynamic client registrations per
 	// client address (also the burst size); 0 disables the limit.
@@ -118,7 +119,12 @@ func Load() Config {
 	}
 }
 
-var knownRoles = []string{"office", "pdl", "teamlead", "field", "client"}
+// roleKeys maps the names OAUTH_ALLOWED_ROLES accepts, the system role keys
+// and the legacy role names, onto system role keys.
+var roleKeys = map[string]string{
+	"buero": "buero", "pdl": "pdl", "teamleitung": "teamleitung", "betreuungskraft": "betreuungskraft", "kunde": "kunde",
+	"office": "buero", "teamlead": "teamleitung", "field": "betreuungskraft", "client": "kunde",
+}
 
 // oauthRoles parses OAUTH_ALLOWED_ROLES. Unset or blank means every role.
 // Anything else is a whitelist, and an unknown name never widens it: a typo
@@ -132,8 +138,8 @@ func oauthRoles(raw string) []string {
 		role := strings.ToLower(strings.TrimSpace(part))
 		switch {
 		case role == "":
-		case slices.Contains(knownRoles, role):
-			roles = append(roles, role)
+		case roleKeys[role] != "":
+			roles = append(roles, roleKeys[role])
 		default:
 			slog.Warn("OAUTH_ALLOWED_ROLES: ignoring unknown role", "role", role)
 		}

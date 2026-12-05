@@ -13,7 +13,7 @@ import (
 func capabilities(t *testing.T, cfg config.Config, role string) map[string]any {
 	t.Helper()
 	req := httptest.NewRequest("GET", "/api/v1/assistant/capabilities", nil)
-	req = req.WithContext(context.WithValue(req.Context(), claimsKey, &auth.Claims{Role: role}))
+	req = req.WithContext(context.WithValue(req.Context(), claimsKey, callerAs(role, auth.Claims{})))
 	rec := httptest.NewRecorder()
 	New(cfg, nil).assistantCapabilities(rec, req)
 	if rec.Code != 200 {
@@ -32,7 +32,7 @@ func TestAssistantCapabilitiesWithoutLLM(t *testing.T) {
 		t.Fatalf("mode: %v", body["mode"])
 	}
 	tools, _ := body["tools"].([]any)
-	if len(tools) != len(toolsFor(legacyGrants("field"))) {
+	if len(tools) != len(toolsFor(legacyCaller("field"))) {
 		t.Fatalf("field tools: %v", tools)
 	}
 	first, _ := tools[0].(map[string]any)

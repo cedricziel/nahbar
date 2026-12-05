@@ -117,7 +117,7 @@ func statementResult(flag string, s TravelStatement) map[string]any {
 // permission reaches only their own records, "" otherwise.
 func (tc *ToolContext) ownEmployee() string {
 	if ownOnly(tc.Claims, tc.Permission) {
-		return tc.Claims.EmployeeID
+		return ownEmployeeID(tc.Claims)
 	}
 	return ""
 }
@@ -141,7 +141,7 @@ func (tc *ToolContext) pickAbsence(absenceID, employeeID, name, startDate string
 		  AND ($2='' OR a.id::text=$2) AND ($4='' OR e.id::text=$4)
 		  AND ($5='' OR e.first_name || ' ' || e.last_name ILIKE '%' || $5 || '%')
 		  AND ($6='' OR a.start_date=NULLIF($6,'')::date) AND ($7='' OR e.id::text=$7)
-		  AND `+teamScopeCond("e.team", 8)+`
+		  AND `+teamScopeCond("e.team", "e.id", 8)+`
 		ORDER BY a.start_date, a.id`,
 		tc.withTeamScope(tc.TenantID, absenceID, statuses, employeeID, name, startDate, tc.ownEmployee())...)
 }
@@ -156,7 +156,7 @@ func (tc *ToolContext) pickStatement(statementID, employeeID, name, month string
 		  AND ($2='' OR ts.id::text=$2) AND ($4='' OR e.id::text=$4)
 		  AND ($5='' OR e.first_name || ' ' || e.last_name ILIKE '%' || $5 || '%')
 		  AND ($6='' OR to_char(ts.period_start,'YYYY-MM')=$6) AND ($7='' OR e.id::text=$7)
-		  AND `+teamScopeCond("e.team", 8)+`
+		  AND `+teamScopeCond("e.team", "e.id", 8)+`
 		ORDER BY ts.period_start, ts.id`,
 		tc.withTeamScope(tc.TenantID, statementID, statuses, employeeID, name, month, tc.ownEmployee())...)
 }

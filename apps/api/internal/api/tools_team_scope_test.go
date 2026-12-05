@@ -268,8 +268,8 @@ func TestToolsEnforceTeamScopeForTeamLeads(t *testing.T) {
 		email := "unlinked@" + fx.Slug + ".test"
 		e.exec(t, `INSERT INTO users (tenant_id, email, password_hash, name, role, team) VALUES ($1,$2,$3,'unlinked','field','Team A')`, fx.ID, email, e.hash)
 		out := e.expect(t, 200, "POST", "/api/v1/auth/login", "", map[string]string{"email": email, "password": testPassword})
-		if text, isErr := e.mcpTool(t, out["token"].(string), "list_today_visits", nil); !isErr {
-			t.Fatalf("unlinked field user got visits: %s", text)
+		if got := e.mcpJSON(t, out["token"].(string), "list_today_visits", nil)["visits"].([]any); len(got) != 0 {
+			t.Fatalf("unlinked field user got visits: %v", got)
 		}
 	})
 

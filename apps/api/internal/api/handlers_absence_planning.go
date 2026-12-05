@@ -55,7 +55,7 @@ func (s *Server) absenceAffectedVisits(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusForbidden, "absence belongs to another employee")
 		return
 	}
-	if !canManageTeam(c, "abwesenheiten.lesen", team) {
+	if !canManageTeam(c, "abwesenheiten.lesen", team, employeeID) {
 		fail(w, http.StatusForbidden, "absence is not in your team")
 		return
 	}

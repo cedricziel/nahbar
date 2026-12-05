@@ -292,7 +292,7 @@ func (s *Server) erase(kind erasure.Kind) http.HandlerFunc {
 			return
 		}
 		c := claimsFrom(r.Context())
-		steps, err := erasure.Execute(r.Context(), s.q(r), c.TenantID, plan, erasure.Actor{UserID: c.UserID, APIKeyID: c.APIKeyID, Role: c.Role}, time.Now())
+		steps, err := erasure.Execute(r.Context(), s.q(r), c.TenantID, plan, erasure.Actor{UserID: c.UserID, APIKeyID: c.APIKeyID, Role: c.roleKeys()}, time.Now())
 		if err != nil {
 			slog.Error("erasure failed", "error", err)
 			fail(w, http.StatusInternalServerError, "could not erase "+string(kind))

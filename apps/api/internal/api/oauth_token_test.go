@@ -42,7 +42,7 @@ func TestTokenExchangeIssuesBoundHashedTokens(t *testing.T) {
 	if n := e.scalar(t, `SELECT count(*)::text FROM oauth_grants WHERE tenant_id=$1 AND activated_at IS NOT NULL`, fx.ID); n != "1" {
 		t.Errorf("the grant was not activated: %s", n)
 	}
-	if n := e.scalar(t, `SELECT count(*)::text FROM audit_log WHERE tenant_id=$1 AND action='oauth.token' AND oauth_grant_id IS NOT NULL AND role='office'`, fx.ID); n != "1" {
+	if n := e.scalar(t, `SELECT count(*)::text FROM audit_log WHERE tenant_id=$1 AND action='oauth.token' AND oauth_grant_id IS NOT NULL AND role='buero'`, fx.ID); n != "1" {
 		t.Errorf("token issuance not audited: %s", n)
 	}
 	if n := e.scalar(t, `SELECT count(*)::text FROM audit_log WHERE tenant_id=$1 AND (after::text LIKE '%'||$2||'%' OR after::text LIKE '%'||$3||'%')`, fx.ID, access, refresh); n != "0" {
@@ -257,7 +257,7 @@ func TestRoleChangeKeepsTheGrantAlive(t *testing.T) {
 	fx := e.newTenant(t)
 	clientID, tokens := e.connect(t, fx, "office")
 
-	e.exec(t, `UPDATE users SET role='teamlead' WHERE tenant_id=$1 AND role='office'`, fx.ID)
+	e.exec(t, `UPDATE user_roles SET role_key='teamleitung' WHERE tenant_id=$1 AND role_key='buero'`, fx.ID)
 
 	if !e.accessValid(t, tokens["access_token"].(string)) {
 		t.Error("a role change must apply without a reconnect")

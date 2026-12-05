@@ -11,7 +11,6 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"matthias/api/internal/auth"
 	"matthias/api/internal/pdf"
 )
 
@@ -51,7 +50,7 @@ type payInvoiceRequest struct {
 
 // hiddenFromClient reports whether a login limited to its own invoices may not
 // see the invoice: it belongs to another client, or it is still a draft.
-func hiddenFromClient(c *auth.Claims, inv Invoice) bool {
+func hiddenFromClient(c *Caller, inv Invoice) bool {
 	return ownOnly(c, "rechnungen.lesen") && (c.ClientID != inv.ClientID || inv.Status == "draft")
 }
 

@@ -4,8 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
-
-	"matthias/api/internal/auth"
 )
 
 // actionEnv is what a business action needs from its caller. The REST handlers
@@ -14,7 +12,7 @@ import (
 type actionEnv struct {
 	Ctx    context.Context
 	Q      Querier
-	Claims *auth.Claims
+	Claims *Caller
 }
 
 func (s *Server) env(r *http.Request) actionEnv {
@@ -36,7 +34,7 @@ func (e actionEnv) audit(action, entity, entityID string, before, after any) {
 	if _, err := e.Q.Exec(e.Ctx, `
 		INSERT INTO audit_log (tenant_id, user_id, api_key_id, oauth_grant_id, role, action, entity, entity_id, before, after)
 		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
-		e.Claims.TenantID, e.Claims.UserID, nilIfEmpty(e.Claims.APIKeyID), nilIfEmpty(e.Claims.OAuthGrantID), nilIfEmpty(e.Claims.Role), action, entity, nilIfEmpty(entityID), nullJSON(b), nullJSON(a)); err != nil {
+		e.Claims.TenantID, e.Claims.UserID, nilIfEmpty(e.Claims.APIKeyID), nilIfEmpty(e.Claims.OAuthGrantID), nilIfEmpty(e.Claims.roleKeys()), action, entity, nilIfEmpty(entityID), nullJSON(b), nullJSON(a)); err != nil {
 		panic(auditFailure{err})
 	}
 }

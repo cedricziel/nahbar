@@ -9,8 +9,6 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
-
-	"matthias/api/internal/auth"
 )
 
 const visitSelect = `
@@ -58,23 +56,15 @@ func (s *Server) listVisits(w http.ResponseWriter, r *http.Request) {
 	where := []string{"v.tenant_id=$1"}
 	args := []any{c.TenantID}
 	if ownClient {
-		if c.ClientID == "" {
-			fail(w, http.StatusForbidden, "user is not linked to a client")
-			return
-		}
 		args = append(args, c.ClientID)
 		where = append(where, "v.client_id=$"+itoa(len(args)), "v.published_at IS NOT NULL")
 	}
 	if ownStaff {
-		if c.EmployeeID == "" {
-			fail(w, http.StatusForbidden, "user is not linked to an employee")
-			return
-		}
-		args = append(args, c.EmployeeID)
+		args = append(args, ownEmployeeID(c))
 		where = append(where, "v.employee_id=$"+itoa(len(args)), "v.published_at IS NOT NULL")
 	}
 	if scopeOf(c, "einsaetze.lesen") == ScopeTeam {
-		where = append(where, teamScopeCond("e.team", len(args)+1))
+		where = append(where, teamScopeCond("e.team", "e.id", len(args)+1))
 		args = append(args, teamScopeParams(c, "einsaetze.lesen")...)
 	}
 	if v := strings.TrimSpace(r.URL.Query().Get("date")); v != "" {
@@ -147,7 +137,7 @@ func (s *Server) getVisit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	item, err := scanVisit(s.q(r).QueryRow(r.Context(),
-		visitSelect+" WHERE v.tenant_id=$1 AND v.id=$2 AND "+teamScopeCond("e.team", 3),
+		visitSelect+" WHERE v.tenant_id=$1 AND v.id=$2 AND "+teamScopeCond("e.team", "e.id", 3),
 		append([]any{c.TenantID, id}, teamScopeParams(c, "einsaetze.lesen")...)...))
 	if err != nil {
 		fail(w, http.StatusNotFound, "visit not found")
@@ -347,7 +337,7 @@ var syncConflictTexts = map[string]string{
 
 // rejectForeignVisit answers 403, except for an employee whose own visit was
 // handed to a substitute: that is a sync conflict, not a permission problem.
-func rejectForeignVisit(w http.ResponseWriter, c *auth.Claims, originalEmployeeID string) {
+func rejectForeignVisit(w http.ResponseWriter, c *Caller, originalEmployeeID string) {
 	if !isClientAccount(c) && c.EmployeeID != "" && c.EmployeeID == originalEmployeeID {
 		failSyncConflict(w, "reassigned", "visit was reassigned to a colleague")
 		return
@@ -399,7 +389,7 @@ type clientVisit struct {
 }
 
 // visitFor returns the view of v the caller may see.
-func visitFor(c *auth.Claims, v Visit) any {
+func visitFor(c *Caller, v Visit) any {
 	if !isClientAccount(c) {
 		return v
 	}
@@ -412,7 +402,7 @@ func visitFor(c *auth.Claims, v Visit) any {
 
 // visitScopeOK reports whether permission reaches the visit: an own scope
 // covers the visits of the linked employee or client only.
-func visitScopeOK(c *auth.Claims, permission, visitEmployee, visitClient string) bool {
+func visitScopeOK(c *Caller, permission, visitEmployee, visitClient string) bool {
 	if !ownOnly(c, permission) {
 		return true
 	}
@@ -447,10 +437,10 @@ func atoiSafe(s string) int {
 // It runs as its own query after the visit row is locked: joining employees
 // into the locking SELECT would recheck a concurrently reassigned visit
 // against the previous employee's row and hide it.
-func (s *Server) employeeInTeamScope(r *http.Request, c *auth.Claims, permission, employeeID string) bool {
+func (s *Server) employeeInTeamScope(r *http.Request, c *Caller, permission, employeeID string) bool {
 	var ok bool
 	err := s.q(r).QueryRow(r.Context(),
-		`SELECT EXISTS (SELECT 1 FROM employees e WHERE e.id=$1 AND `+teamScopeCond("e.team", 2)+`)`,
+		`SELECT EXISTS (SELECT 1 FROM employees e WHERE e.id=$1 AND `+teamScopeCond("e.team", "e.id", 2)+`)`,
 		append([]any{employeeID}, teamScopeParams(c, permission)...)...).Scan(&ok)
 	return err == nil && ok
 }

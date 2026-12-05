@@ -52,15 +52,11 @@ func (s *Server) listTrips(w http.ResponseWriter, r *http.Request) {
 	args := []any{c.TenantID}
 	switch scopeOf(c, "fahrten.lesen") {
 	case ScopeOwn:
-		if c.EmployeeID == "" {
-			fail(w, http.StatusForbidden, "user is not linked to an employee")
-			return
-		}
-		args = append(args, c.EmployeeID)
+		args = append(args, ownEmployeeID(c))
 		where = append(where, "t.employee_id=$"+itoa(len(args)))
 	case ScopeTeam:
-		args = append(args, c.Team)
-		where = append(where, "e.team=$"+itoa(len(args)))
+		where = append(where, teamScopeCond("e.team", "e.id", len(args)+1))
+		args = append(args, teamScopeParams(c, "fahrten.lesen")...)
 	}
 	if v := strings.TrimSpace(r.URL.Query().Get("month")); v != "" {
 		if start, err := time.Parse("2006-01", v); err == nil {
@@ -137,7 +133,7 @@ func (s *Server) tripAccess(w http.ResponseWriter, r *http.Request, id, permissi
 		fail(w, http.StatusNotFound, "trip not found")
 	case ownOnly(c, permission) && c.EmployeeID != rec.EmployeeID:
 		fail(w, http.StatusForbidden, "trip is not yours")
-	case !canManageTeam(c, permission, team):
+	case !canManageTeam(c, permission, team, rec.EmployeeID):
 		fail(w, http.StatusForbidden, "trip is not in your team")
 	default:
 		return rec, true
@@ -284,15 +280,11 @@ func (s *Server) listTravelStatements(w http.ResponseWriter, r *http.Request) {
 	args := []any{c.TenantID}
 	switch scopeOf(c, "fahrtkostenabrechnungen.lesen") {
 	case ScopeOwn:
-		if c.EmployeeID == "" {
-			fail(w, http.StatusForbidden, "user is not linked to an employee")
-			return
-		}
-		args = append(args, c.EmployeeID)
+		args = append(args, ownEmployeeID(c))
 		where = append(where, "ts.employee_id=$"+itoa(len(args)))
 	case ScopeTeam:
-		args = append(args, c.Team)
-		where = append(where, "e.team=$"+itoa(len(args)))
+		where = append(where, teamScopeCond("e.team", "e.id", len(args)+1))
+		args = append(args, teamScopeParams(c, "fahrtkostenabrechnungen.lesen")...)
 	}
 	if v := strings.TrimSpace(r.URL.Query().Get("month")); v != "" {
 		if start, err := time.Parse("2006-01", v); err == nil {
@@ -431,7 +423,7 @@ func (s *Server) approveTravelStatement(w http.ResponseWriter, r *http.Request) 
 		fail(w, http.StatusNotFound, "travel statement not found")
 		return
 	}
-	if !canManageTeam(c, "fahrtkostenabrechnungen.freigeben", team) {
+	if !canManageTeam(c, "fahrtkostenabrechnungen.freigeben", team, employeeID) {
 		fail(w, http.StatusForbidden, "travel statement is not in your team")
 		return
 	}
@@ -485,7 +477,7 @@ func (s *Server) approvedStatement(w http.ResponseWriter, r *http.Request) (Trav
 		fail(w, http.StatusForbidden, "not allowed for this role")
 	case ownOnly(c, "fahrtkostenabrechnungen.lesen") && c.EmployeeID != statement.EmployeeID:
 		fail(w, http.StatusForbidden, "travel statement is not yours")
-	case !canManageTeam(c, "fahrtkostenabrechnungen.lesen", statement.Team):
+	case !canManageTeam(c, "fahrtkostenabrechnungen.lesen", statement.Team, statement.EmployeeID):
 		fail(w, http.StatusForbidden, "travel statement is not in your team")
 	case statement.Status != "approved":
 		fail(w, http.StatusConflict, "only approved statements can be exported")

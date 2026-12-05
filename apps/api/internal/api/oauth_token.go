@@ -275,22 +275,22 @@ var errOAuthRoleNotAllowed = errors.New("the role may not connect apps")
 
 // oauthUserClaims rechecks that the grant's user may still sign in and connect
 // apps, and returns the claims to audit with.
-func (s *Server) oauthUserClaims(ctx context.Context, tx pgx.Tx, tenantID, userID, grantID string) (*auth.Claims, error) {
-	role, err := s.activeUserRole(ctx, tx, userID, nil)
+func (s *Server) oauthUserClaims(ctx context.Context, tx pgx.Tx, tenantID, userID, grantID string) (*Caller, error) {
+	roleKeys, err := s.activeUserRoles(ctx, tx, userID, nil)
 	if err != nil {
 		return nil, err
 	}
-	if !s.oauthRoleAllowed(role) {
+	if !s.oauthRoleAllowed(roleKeys) {
 		return nil, errOAuthRoleNotAllowed
 	}
-	return &auth.Claims{UserID: userID, TenantID: tenantID, Role: role, OAuthGrantID: grantID}, nil
+	return oauthActor(userID, tenantID, grantID, roleKeys), nil
 }
 
 // revokeGrant ends a grant: it can no longer refresh, and its tokens stop
 // working at once. The row stays so the audit trail can still name it. actor is
 // who ended it. Errors are not returned because every caller is already on a
 // refusal path or has nothing to undo.
-func (s *Server) revokeGrant(ctx context.Context, q Querier, actor *auth.Claims, grantID, reason string) {
+func (s *Server) revokeGrant(ctx context.Context, q Querier, actor *Caller, grantID, reason string) {
 	_, _ = q.Exec(ctx, `UPDATE oauth_grants SET revoked_at = now(), revoked_reason = $2 WHERE id = $1 AND revoked_at IS NULL`, grantID, reason)
 	_, _ = q.Exec(ctx, `DELETE FROM oauth_tokens WHERE grant_id = $1`, grantID)
 	_, _ = q.Exec(ctx, `DELETE FROM oauth_codes WHERE grant_id = $1`, grantID)
@@ -299,8 +299,8 @@ func (s *Server) revokeGrant(ctx context.Context, q Querier, actor *auth.Claims,
 
 // grantActor is the audit identity for token endpoint events, where the grant's
 // own user acts through the client.
-func grantActor(tenantID, userID, grantID string) *auth.Claims {
-	return &auth.Claims{UserID: userID, TenantID: tenantID, OAuthGrantID: grantID}
+func grantActor(tenantID, userID, grantID string) *Caller {
+	return &Caller{Claims: auth.Claims{UserID: userID, TenantID: tenantID, OAuthGrantID: grantID}}
 }
 
 func equalStrings(a, b string) bool { return subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1 }

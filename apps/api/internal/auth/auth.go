@@ -1,6 +1,8 @@
 package auth
 
 import (
+	"crypto/hmac"
+	"crypto/sha256"
 	"errors"
 	"time"
 
@@ -14,7 +16,6 @@ type Claims struct {
 	TenantName string `json:"tenantName"`
 	Name       string `json:"name"`
 	Email      string `json:"email"`
-	Role       string `json:"role"`
 	Team       string `json:"team"`
 	EmployeeID string `json:"employeeId,omitempty"`
 	ClientID   string `json:"clientId,omitempty"`
@@ -39,15 +40,29 @@ func CheckPassword(hash, password string) bool {
 // Issuer marks tokens from NewToken; claims built from an API key carry none.
 const Issuer = "matthias"
 
+// Audience names the token format: tokens without a role, whose rights the
+// API reads from the database on every request.
+const Audience = "nahbar-api-v2"
+
+// signingKey derives the token key from JWT_SECRET. Versions that put the role
+// into the token signed with the secret itself, so neither side can verify the
+// other's tokens: a rolled-back image cannot misread a token without a role.
+func signingKey(secret string) []byte {
+	mac := hmac.New(sha256.New, []byte(secret))
+	mac.Write([]byte("nahbar-jwt-v2"))
+	return mac.Sum(nil)
+}
+
 func NewToken(secret string, claims Claims, ttl time.Duration) (string, error) {
 	now := time.Now()
 	claims.RegisteredClaims = jwt.RegisteredClaims{
 		Subject:   claims.UserID,
 		Issuer:    Issuer,
+		Audience:  jwt.ClaimStrings{Audience},
 		IssuedAt:  jwt.NewNumericDate(now),
 		ExpiresAt: jwt.NewNumericDate(now.Add(ttl)),
 	}
-	return jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte(secret))
+	return jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString(signingKey(secret))
 }
 
 func ParseToken(secret, token string) (*Claims, error) {
@@ -55,8 +70,8 @@ func ParseToken(secret, token string) (*Claims, error) {
 		if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
 			return nil, errors.New("unexpected signing method")
 		}
-		return []byte(secret), nil
-	})
+		return signingKey(secret), nil
+	}, jwt.WithAudience(Audience))
 	if err != nil {
 		return nil, err
 	}

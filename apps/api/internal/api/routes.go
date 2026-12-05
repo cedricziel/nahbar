@@ -55,7 +55,7 @@ func (m moduleRouter) handle(method, pattern, permission string, h http.HandlerF
 		}
 	}
 	m.s.routes = append(m.s.routes, routeSpec{Method: method, Pattern: m.prefix + pattern, Module: m.module, Permission: permission})
-	r := m.r
+	r := m.r.With(moduleOn(m.module))
 	if permission != "" {
 		r = r.With(m.s.need(permission))
 	}
@@ -80,6 +80,20 @@ func (m moduleRouter) patch(pattern, permission string, h http.HandlerFunc) {
 
 func (m moduleRouter) delete(pattern, permission string, h http.HandlerFunc) {
 	m.handle(http.MethodDelete, pattern, permission, h)
+}
+
+// moduleOn answers 404 while the caller's tenant does not use the module, so
+// an inactive module looks absent; it runs before the permission check.
+func moduleOn(module string) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if !claimsFrom(r.Context()).moduleActive(module) {
+				fail(w, http.StatusNotFound, "not found")
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
 }
 
 // need answers 403 unless the caller holds permission at some scope.

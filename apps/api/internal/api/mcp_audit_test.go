@@ -18,13 +18,13 @@ func TestMCPAuditRecordsAPIKey(t *testing.T) {
 	}
 
 	e.expect(t, 200, "POST", "/mcp", key, call)
-	if got := row(t); got != keyID+"|office" {
-		t.Fatalf("API key call audited as %q, want %q", got, keyID+"|office")
+	if got := row(t); got != keyID+"|buero" {
+		t.Fatalf("API key call audited as %q, want %q", got, keyID+"|buero")
 	}
 
 	e.expect(t, 200, "POST", "/mcp", office, call)
-	if got := row(t); got != "|office" {
-		t.Fatalf("JWT call audited as %q, want no key and role office", got)
+	if got := row(t); got != "|buero" {
+		t.Fatalf("JWT call audited as %q, want no key and role buero", got)
 	}
 
 	e.exec(t, `DELETE FROM api_keys WHERE id=$1`, keyID)

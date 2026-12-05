@@ -15,8 +15,6 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-
-	"matthias/api/internal/auth"
 )
 
 // Token prefixes make leaked secrets recognisable to secret scanners.
@@ -78,9 +76,13 @@ func (s *Server) resourceMatches(resource string) bool {
 	return slices.Contains([]string{base, base + "/", s.mcpResource(), s.mcpResource() + "/"}, resource)
 }
 
-// oauthRoleAllowed applies OAUTH_ALLOWED_ROLES; nil allows every role.
-func (s *Server) oauthRoleAllowed(role string) bool {
-	return s.cfg.OAuthAllowedRoles == nil || slices.Contains(s.cfg.OAuthAllowedRoles, role)
+// oauthRoleAllowed applies OAUTH_ALLOWED_ROLES to a login's role keys: nil
+// allows every login, otherwise one of its roles must be on the list.
+func (s *Server) oauthRoleAllowed(roleKeys []string) bool {
+	if s.cfg.OAuthAllowedRoles == nil {
+		return true
+	}
+	return slices.ContainsFunc(roleKeys, func(key string) bool { return slices.Contains(s.cfg.OAuthAllowedRoles, key) })
 }
 
 // resourceMetadataURL is where /mcp points clients that need to authorize.
@@ -156,17 +158,18 @@ func retryAfterSeconds(d time.Duration) string {
 
 // authenticateOAuth resolves an OAuth access token for /mcp. The lookup checks
 // expiry, revocation, the audience and that the user may still sign in, and
-// returns the user's current role, so role changes apply at once. It answers
+// returns the user's current roles, so role changes apply at once. It answers
 // the request itself and returns false when access is denied.
-func (s *Server) authenticateOAuth(w http.ResponseWriter, r *http.Request, token string) (*auth.Claims, bool) {
+func (s *Server) authenticateOAuth(w http.ResponseWriter, r *http.Request, token string) (*Caller, bool) {
 	var grantID string
-	claims := &auth.Claims{}
+	var roleKeys []string
+	claims := &Caller{}
 	err := s.db.QueryRow(r.Context(), `
-		SELECT grant_id::text, tenant_id::text, user_id::text, name, email, role, team, tenant_name, employee_id, client_id
-		FROM lookup_oauth_token($1, $2)`, hashOpaqueToken(token), s.mcpResource()).
-		Scan(&grantID, &claims.TenantID, &claims.UserID, &claims.Name, &claims.Email, &claims.Role, &claims.Team,
+		SELECT grant_id::text, tenant_id::text, user_id::text, name, email, role_keys, team, tenant_name, employee_id, client_id
+		FROM lookup_oauth_token_roles($1, $2)`, hashOpaqueToken(token), s.mcpResource()).
+		Scan(&grantID, &claims.TenantID, &claims.UserID, &claims.Name, &claims.Email, &roleKeys, &claims.Team,
 			&claims.TenantName, &claims.EmployeeID, &claims.ClientID)
-	if err != nil || !s.oauthRoleAllowed(claims.Role) {
+	if err != nil || !s.oauthRoleAllowed(roleKeys) {
 		s.unauthorizedMCP(w, "invalid or expired access token", true)
 		return nil, false
 	}
