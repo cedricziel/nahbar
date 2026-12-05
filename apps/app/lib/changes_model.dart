@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'access.dart' show systemRoleNames;
 import 'api_mapping.dart';
 import 'models.dart';
 
@@ -222,6 +223,9 @@ String? _text(Object? value) =>
 /// "Anna Muster · App · 02.12.2026, 09:15".
 String bylineOf(String actor, String channel, DateTime at) =>
     '$actor · ${channelLabel(channel)} · ${dateTimeDe(at)}';
+
+/// Shown when the API has no name for a person, e.g. after a deletion.
+const unknownPerson = 'Unbekannte Person';
 
 /// One recorded change of a data row: who changed which fields of which
 /// record, and as which version of it.
@@ -464,3 +468,141 @@ String formatChangeValue(String field, Object? value) => switch (value) {
   List() || Map() => jsonEncode(value),
   _ => '$value',
 };
+
+/// The statuses the access log can be filtered by.
+const accessStatusLabels = {
+  '200': '200 Erfolgreich',
+  '201': '201 Angelegt',
+  '204': '204 Ohne Inhalt',
+  '400': '400 Ungültig',
+  '401': '401 Nicht angemeldet',
+  '403': '403 Verboten',
+  '404': '404 Nicht gefunden',
+  '409': '409 Konflikt',
+  '429': '429 Zu viele Anfragen',
+  '500': '500 Serverfehler',
+};
+
+/// One request or tool call in the access log.
+class AccessEntry {
+  AccessEntry.fromJson(Json data)
+    : at = _time(data['at']),
+      who = _accessor(data),
+      role = _text(data['role']),
+      channel = data['channel'] as String? ?? 'system',
+      method = data['method'] as String,
+      route = data['route'] as String,
+      tool = _text(data['tool']),
+      status = (data['status'] as num).toInt(),
+      entityIds = [
+        for (final id in data['entityIds'] as List? ?? const []) id as String,
+      ],
+      clientIp = _text(data['clientIp']);
+
+  final DateTime at;
+
+  /// The person, else the API key, else "Nicht angemeldet".
+  final String who;
+
+  /// Key of the role the caller acted in.
+  final String? role;
+  final String channel;
+  final String method;
+
+  /// The route pattern, never the raw path.
+  final String route;
+  final String? tool;
+  final int status;
+  final List<String> entityIds;
+  final String? clientIp;
+
+  String get roleLabel => systemRoleNames[role] ?? role ?? '';
+
+  /// "GET /api/v1/clients/{id}".
+  String get request => '$method $route';
+
+  bool get failed => status >= 400;
+
+  /// "Datensatz 11111111…": the first id, and how many more were named.
+  String? get recordsLabel => entityIds.isEmpty
+      ? null
+      : 'Datensatz ${entityIds.first.substring(0, 8)}…'
+            '${entityIds.length > 1 ? ' (+${entityIds.length - 1})' : ''}';
+}
+
+String _accessor(Json data) => switch (data) {
+  {'userId': != null} => _text(data['userName']) ?? unknownPerson,
+  {'apiKeyId': != null} => _text(data['apiKeyName']) ?? 'API-Schlüssel',
+  _ => 'Nicht angemeldet',
+};
+
+/// One page of the access log and where the next one starts.
+class AccessFeed {
+  AccessFeed.fromJson(Json data)
+    : items = [
+        for (final row in jsonRows(data['items'])) AccessEntry.fromJson(row),
+      ],
+      nextCursor = data['nextCursor'] as String?;
+
+  final List<AccessEntry> items;
+  final String? nextCursor;
+}
+
+final _uuid = RegExp(
+  r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
+  caseSensitive: false,
+);
+
+bool isUuid(String text) => _uuid.hasMatch(text);
+
+/// The filters of the access log; empty text and null mean "all".
+class AccessFilter {
+  const AccessFilter({
+    this.from,
+    this.to,
+    this.userId = '',
+    this.status = '',
+    this.route = '',
+    this.entityId = '',
+  });
+
+  final DateTime? from;
+  final DateTime? to;
+  final String userId;
+  final String status;
+  final String route;
+  final String entityId;
+
+  AccessFilter copyWith({
+    DateTime? Function()? from,
+    DateTime? Function()? to,
+    String? userId,
+    String? status,
+    String? route,
+    String? entityId,
+  }) => AccessFilter(
+    from: from != null ? from() : this.from,
+    to: to != null ? to() : this.to,
+    userId: userId ?? this.userId,
+    status: status ?? this.status,
+    route: route ?? this.route,
+    entityId: entityId ?? this.entityId,
+  );
+
+  bool get isEmpty =>
+      from == null &&
+      to == null &&
+      userId.isEmpty &&
+      status.isEmpty &&
+      route.isEmpty &&
+      entityId.isEmpty;
+
+  Json toQuery() => {
+    if (from != null) 'from': apiDate(from!),
+    if (to != null) 'to': apiDate(to!),
+    if (userId.isNotEmpty) 'userId': userId,
+    if (status.isNotEmpty) 'status': status,
+    if (route.isNotEmpty) 'route': route,
+    if (entityId.isNotEmpty) 'entityId': entityId,
+  };
+}

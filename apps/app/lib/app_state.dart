@@ -454,6 +454,8 @@ class AppState extends ChangeNotifier {
 
   Future<ChangeFeed> getChanges(ChangeFilter filter, {String? cursor}) =>
       _api.changes(filter, cursor: cursor);
+  Future<AccessFeed> getAccess(AccessFilter filter, {String? cursor}) =>
+      _api.access(filter, cursor: cursor);
   Future<EntityHistory> getEntityHistory(String entity, String id) =>
       _api.entityHistory(entity, id);
   Future<VersionDetail> getEntityVersion(
