@@ -158,13 +158,20 @@ func TestEntityChangesKeepSecretsAndFileContentsOut(t *testing.T) {
 	e.exec(t, `UPDATE users SET password_hash='new-secret-hash' WHERE id=$1`, user)
 	key := e.scalar(t, `INSERT INTO api_keys (tenant_id, user_id, name, key_hash) VALUES ($1,$2,'k','key-secret-hash') RETURNING id::text`, fx.ID, user)
 	e.exec(t, `UPDATE api_keys SET last_used_at=now() WHERE id=$1`, key)
+	hook := e.scalar(t, `INSERT INTO webhook_subscriptions (tenant_id, url, event_types, secret)
+		VALUES ($1,'https://example.invalid/hook','{update}','whsec-signing-secret') RETURNING id::text`, fx.ID)
+	e.exec(t, `UPDATE webhook_subscriptions SET active=false, secret='whsec-rotated-secret' WHERE id=$1`, hook)
+	e.exec(t, `UPDATE webhook_subscriptions SET consecutive_failures=3, updated_at=now() WHERE id=$1`, hook)
 	visit := e.addVisit(t, fx, fx.ClientID, "completed", time.Now(), 60)
 	doc := e.scalar(t, `INSERT INTO client_documents (tenant_id, client_id, kind, content_type, filename, size_bytes, data)
 		VALUES ($1,$2,'sonstiges','text/plain','a.txt',6,'secret'::bytea) RETURNING id::text`, fx.ID, fx.ClientID)
 
 	if got := e.scalar(t, `SELECT count(*)::text FROM entity_changes WHERE tenant_id=$1
-		AND concat(before::text, after::text) ~ '(secret-hash|password_hash|key_hash)'`, fx.ID); got != "0" {
+		AND concat(before::text, after::text) ~ '(secret-hash|password_hash|key_hash|whsec|"secret")'`, fx.ID); got != "0" {
 		t.Fatalf("%s history rows contain a hash", got)
+	}
+	if got := len(e.changes(t, fx.ID, "webhook_subscription", hook)); got != 2 {
+		t.Fatalf("webhook subscription has %d history entries, want its creation and the deactivation (failure counter and secret rotation alone record nothing)", got)
 	}
 	if got := len(e.changes(t, fx.ID, "api_key", key)); got != 1 {
 		t.Fatalf("touching last_used_at wrote %d api key changes, want only the creation", got)
@@ -193,6 +200,7 @@ var untrackedTables = map[string]string{
 	"idempotency_keys":          "technical replay cache without business value",
 	"assistant_pending_actions": "transient confirmation state",
 	"password_tokens":           "one-time secrets",
+	"webhook_deliveries":        "technical delivery log, deleted after 30 days",
 }
 
 func TestEveryTenantTableIsTrackedOrExempt(t *testing.T) {
