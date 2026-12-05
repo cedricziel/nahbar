@@ -1,0 +1,258 @@
+package api
+
+import (
+	"slices"
+	"testing"
+)
+
+// legacyRoute is one row of the router as it stood with requireRoles: who the
+// router let through (nil: every authenticated role) and the permission that
+// replaces that list ("" for routes the router never restricted).
+type legacyRoute struct {
+	Method, Pattern string
+	Roles           []string
+	Permission      string
+}
+
+var (
+	officeOnly        = []string{"office"}
+	officePDL         = []string{"office", "pdl"}
+	officePDLClient   = []string{"office", "pdl", "client"}
+	officePDLTeamlead = []string{"office", "pdl", "teamlead"}
+	staffRolesBefore  = []string{"office", "pdl", "teamlead", "field"}
+	legacyRoles       = []string{"office", "pdl", "teamlead", "field", "client"}
+)
+
+// legacyRoutes is the route table of server.go before permissions replaced
+// requireRoles. The paths are relative to /api/v1 except /mcp.
+var legacyRoutes = []legacyRoute{
+	{"POST", "/mcp", nil, ""},
+	{"GET", "/me", nil, ""},
+	{"POST", "/auth/password", nil, ""},
+	{"GET", "/assistant/capabilities", nil, ""},
+	{"POST", "/assistant/chat", nil, ""},
+	{"POST", "/assistant/confirm", nil, ""},
+
+	{"GET", "/users", officePDL, "zugaenge.verwalten"},
+	{"POST", "/users", officePDL, "zugaenge.verwalten"},
+	{"POST", "/users/{id}/block", officePDL, "zugaenge.verwalten"},
+	{"POST", "/users/{id}/unblock", officePDL, "zugaenge.verwalten"},
+	{"PUT", "/users/{id}/role", officePDL, "zugaenge.verwalten"},
+	{"POST", "/users/{id}/password-reset", officePDL, "zugaenge.verwalten"},
+	{"GET", "/api-keys", officePDL, "zugaenge.verwalten"},
+	{"POST", "/api-keys", officePDL, "zugaenge.verwalten"},
+	{"DELETE", "/api-keys/{id}", officePDL, "zugaenge.verwalten"},
+
+	{"GET", "/dashboard", staffRolesBefore, "uebersicht.lesen"},
+
+	{"GET", "/clients", nil, ""},
+	{"POST", "/clients", officePDL, "klienten.bearbeiten"},
+	{"GET", "/clients/{id}", nil, ""},
+	{"PUT", "/clients/{id}", officePDL, "klienten.bearbeiten"},
+	{"GET", "/clients/{id}/proof.pdf", officePDLClient, "leistungsnachweise.lesen"},
+	{"GET", "/clients/{id}/budget-account", []string{"office", "pdl", "teamlead", "client"}, "klienten.lesen"},
+	{"GET", "/clients/{id}/contract-end", officePDL, "klienten.bearbeiten"},
+	{"GET", "/clients/{id}/documents", officePDL, "kundendokumente.lesen"},
+	{"POST", "/clients/{id}/documents", officePDL, "kundendokumente.hochladen"},
+	{"GET", "/clients/{id}/documents/{documentId}", officePDL, "kundendokumente.lesen"},
+	{"GET", "/clients/{id}/export", officePDL, "datenschutz.verwalten"},
+	{"GET", "/clients/{id}/erasure", officePDL, "datenschutz.verwalten"},
+	{"POST", "/clients/{id}/erasure", officePDL, "datenschutz.verwalten"},
+
+	{"GET", "/employees", nil, ""},
+	{"POST", "/employees", officePDL, "mitarbeitende.bearbeiten"},
+	{"GET", "/employees/{id}", nil, ""},
+	{"PUT", "/employees/{id}", officePDL, "mitarbeitende.bearbeiten"},
+	{"GET", "/employees/{id}/export", officePDL, "datenschutz.verwalten"},
+	{"GET", "/employees/{id}/erasure", officePDL, "datenschutz.verwalten"},
+	{"POST", "/employees/{id}/erasure", officePDL, "datenschutz.verwalten"},
+
+	{"GET", "/service-types", nil, ""},
+	{"POST", "/service-types", officePDL, "kataloge.bearbeiten"},
+	{"PUT", "/service-types/{id}", officePDL, "kataloge.bearbeiten"},
+	{"DELETE", "/service-types/{id}", officePDL, "kataloge.bearbeiten"},
+	{"GET", "/payers", nil, ""},
+	{"POST", "/payers", officePDL, "kataloge.bearbeiten"},
+	{"PUT", "/payers/{id}", officePDL, "kataloge.bearbeiten"},
+	{"DELETE", "/payers/{id}", officePDL, "kataloge.bearbeiten"},
+	{"GET", "/tenant", nil, ""},
+	{"PUT", "/tenant", officeOnly, "mandant.verwalten"},
+	{"PUT", "/tenant/retention", officeOnly, "mandant.verwalten"},
+
+	{"GET", "/webhooks", officeOnly, "webhooks.verwalten"},
+	{"POST", "/webhooks", officeOnly, "webhooks.verwalten"},
+	{"GET", "/webhooks/event-types", officeOnly, "webhooks.verwalten"},
+	{"GET", "/webhooks/{id}", officeOnly, "webhooks.verwalten"},
+	{"PATCH", "/webhooks/{id}", officeOnly, "webhooks.verwalten"},
+	{"DELETE", "/webhooks/{id}", officeOnly, "webhooks.verwalten"},
+	{"POST", "/webhooks/{id}/rotate-secret", officeOnly, "webhooks.verwalten"},
+	{"POST", "/webhooks/{id}/test", officeOnly, "webhooks.verwalten"},
+	{"GET", "/webhooks/{id}/deliveries", officeOnly, "webhooks.verwalten"},
+	{"POST", "/webhooks/{id}/deliveries/{deliveryId}/retry", officeOnly, "webhooks.verwalten"},
+
+	{"GET", "/schedule", officePDLTeamlead, "dienstplan.lesen"},
+	{"GET", "/assignments", officePDLTeamlead, "dienstplan.lesen"},
+	{"POST", "/assignments", officePDLTeamlead, "dienstplan.bearbeiten"},
+	{"PUT", "/assignments/{id}", officePDLTeamlead, "dienstplan.bearbeiten"},
+	{"DELETE", "/assignments/{id}", officePDLTeamlead, "dienstplan.bearbeiten"},
+	{"POST", "/assignments/{id}/split", officePDLTeamlead, "dienstplan.bearbeiten"},
+	{"POST", "/schedule/publish", officePDLTeamlead, "dienstplan.bearbeiten"},
+	{"GET", "/utilization", officePDLTeamlead, "dienstplan.lesen"},
+	{"GET", "/utilization/{id}", officePDLTeamlead, "dienstplan.lesen"},
+
+	{"GET", "/holidays", nil, ""},
+
+	{"GET", "/absences", nil, ""},
+	{"POST", "/absences", nil, ""},
+	{"GET", "/absences/balance", nil, ""},
+	{"GET", "/absences/{id}/affected-visits", nil, ""},
+	{"POST", "/absences/{id}/cancel", nil, ""},
+	{"POST", "/absences/{id}/approve", officePDLTeamlead, "abwesenheiten.freigeben"},
+	{"POST", "/absences/{id}/reject", officePDLTeamlead, "abwesenheiten.freigeben"},
+
+	{"GET", "/invoices", officePDLClient, "rechnungen.lesen"},
+	{"POST", "/invoices/generate", officePDL, "rechnungen.erstellen"},
+	{"GET", "/invoices/billable", officePDL, "rechnungen.erstellen"},
+	{"GET", "/invoices/export", officePDL, "buchhaltung.exportieren"},
+	{"GET", "/invoices/export/settings", officePDL, "buchhaltung.exportieren"},
+	{"PUT", "/invoices/export/settings", officeOnly, "buchhaltung.einstellen"},
+	{"GET", "/invoices/{id}", officePDLClient, "rechnungen.lesen"},
+	{"GET", "/invoices/{id}/pdf", officePDLClient, "rechnungen.lesen"},
+	{"GET", "/invoices/{id}/proof.pdf", officePDLClient, "rechnungen.lesen"},
+	{"POST", "/invoices/{id}/issue", officePDL, "rechnungen.ausstellen"},
+	{"POST", "/invoices/{id}/pay", officePDL, "zahlungen.erfassen"},
+	{"POST", "/invoices/{id}/cancel", officePDL, "rechnungen.stornieren"},
+
+	{"GET", "/dunning", officePDL, "mahnungen.lesen"},
+	{"PUT", "/dunning/fees", officeOnly, "mahnwesen.einstellen"},
+	{"GET", "/invoices/{id}/dunning", officePDL, "mahnungen.lesen"},
+	{"POST", "/invoices/{id}/dunning", officePDL, "mahnungen.erstellen"},
+	{"GET", "/invoices/{id}/dunning/{level}/pdf", officePDL, "mahnungen.lesen"},
+
+	{"GET", "/visits", nil, ""},
+	{"GET", "/visits/{id}", nil, ""},
+	{"POST", "/visits/{id}/substitute", officePDLTeamlead, "einsaetze.umplanen"},
+	{"PUT", "/visits/{id}/reschedule", officePDLTeamlead, "einsaetze.umplanen"},
+	{"POST", "/visits/{id}/checkin", nil, ""},
+	{"POST", "/visits/{id}/checkout", nil, ""},
+	{"GET", "/visits/{id}/attachments", staffRolesBefore, "anhaenge.lesen"},
+	{"POST", "/visits/{id}/attachments", staffRolesBefore, "anhaenge.hochladen"},
+	{"GET", "/visits/{id}/attachments/{attachmentId}", staffRolesBefore, "anhaenge.lesen"},
+
+	{"GET", "/mileage-rates", nil, ""},
+	{"POST", "/mileage-rates", officePDL, "kilometersaetze.festlegen"},
+	{"GET", "/budget-rates", officePDL, "kataloge.bearbeiten"},
+	{"POST", "/budget-rates", officePDL, "kataloge.bearbeiten"},
+
+	{"GET", "/trips", nil, ""},
+	{"POST", "/trips/{id}/correct", officePDLTeamlead, "fahrten.korrigieren"},
+	{"POST", "/trips/{id}/discard", officePDLTeamlead, "fahrten.korrigieren"},
+	{"GET", "/trips/{id}/corrections", nil, ""},
+	{"GET", "/travel-statements", nil, ""},
+	{"POST", "/travel-statements/generate", officePDL, "fahrtkostenabrechnungen.erstellen"},
+	{"POST", "/travel-statements/{id}/submit", nil, ""},
+	{"POST", "/travel-statements/{id}/approve", officePDLTeamlead, "fahrtkostenabrechnungen.freigeben"},
+	{"POST", "/travel-statements/{id}/reject", officePDLTeamlead, "fahrtkostenabrechnungen.freigeben"},
+	{"GET", "/travel-statements/{id}/export.csv", nil, ""},
+	{"GET", "/travel-statements/{id}/export.pdf", nil, ""},
+	{"GET", "/travel-statements/export.csv", officePDL, "fahrtkostenabrechnungen.exportieren"},
+}
+
+func TestSystemRolesGrantExactlyTheLegacyRoutes(t *testing.T) {
+	for _, route := range legacyRoutes {
+		if route.Roles == nil {
+			if route.Permission != "" {
+				t.Errorf("%s %s was open to every role but needs %q", route.Method, route.Pattern, route.Permission)
+			}
+			continue
+		}
+		if _, ok := permissionByKey[route.Permission]; !ok {
+			t.Errorf("%s %s: unknown permission %q", route.Method, route.Pattern, route.Permission)
+			continue
+		}
+		for _, legacy := range legacyRoles {
+			role := systemRoleByLegacy[legacy]
+			got := effectiveGrants(role.Key).has(route.Permission)
+			if want := slices.Contains(route.Roles, legacy); got != want {
+				t.Errorf("%s %s: role %s (was %s) granted=%v, want %v", route.Method, route.Pattern, role.Key, legacy, got, want)
+			}
+		}
+	}
+}
+
+func TestSystemRolesMapTheLegacyRoles(t *testing.T) {
+	want := map[string]string{"office": "buero", "pdl": "pdl", "teamlead": "teamleitung", "field": "betreuungskraft", "client": "kunde"}
+	for legacy, key := range want {
+		if got := systemRoleByLegacy[legacy].Key; got != key {
+			t.Errorf("legacy role %s maps to %q, want %q", legacy, got, key)
+		}
+	}
+	if len(systemRoles) != len(want) {
+		t.Errorf("got %d system roles, want %d", len(systemRoles), len(want))
+	}
+}
+
+func TestBueroHoldsEveryPermissionAtTheWidestScope(t *testing.T) {
+	g := effectiveGrants("buero")
+	for _, p := range permissions {
+		if g.scope(p.Key) != ScopeAll {
+			t.Errorf("buero holds %s at %v", p.Key, g.scope(p.Key))
+		}
+	}
+}
+
+func TestCatalogIsConsistent(t *testing.T) {
+	moduleKeys := map[string]bool{}
+	for _, m := range modules {
+		moduleKeys[m.Key] = true
+	}
+	for _, m := range modules {
+		for _, req := range m.Requires {
+			if !moduleKeys[req] {
+				t.Errorf("module %s requires unknown module %s", m.Key, req)
+			}
+		}
+	}
+	seen := map[string]bool{}
+	for _, p := range permissions {
+		if seen[p.Key] {
+			t.Errorf("permission %s listed twice", p.Key)
+		}
+		seen[p.Key] = true
+		if !moduleKeys[p.Module] {
+			t.Errorf("permission %s belongs to unknown module %s", p.Key, p.Module)
+		}
+	}
+	for _, r := range systemRoles {
+		if _, err := roleGrants(r); err != nil {
+			t.Error(err)
+		}
+	}
+}
+
+func TestRoleGrantsRejectsInvalidGrants(t *testing.T) {
+	for _, grant := range []string{"gibt.es.nicht", "einsaetze.lesen", "zugaenge.verwalten:alle", "dienstplan.lesen:eigene"} {
+		if _, err := roleGrants(SystemRole{Key: "x", Grants: []string{grant}}); err == nil {
+			t.Errorf("grant %q accepted", grant)
+		}
+	}
+}
+
+func TestEffectiveGrantsTakeTheWidestScope(t *testing.T) {
+	g := effectiveGrants("betreuungskraft", "teamleitung")
+	if got := g.scope("einsaetze.lesen"); got != ScopeTeam {
+		t.Errorf("einsaetze.lesen = %v, want team", got)
+	}
+	if got := g.scope("fahrtkostenabrechnungen.einreichen"); got != ScopeTeam {
+		t.Errorf("fahrtkostenabrechnungen.einreichen = %v, want team", got)
+	}
+	if got := g.scope("mitarbeitende.lesen"); got != ScopeAll {
+		t.Errorf("mitarbeitende.lesen = %v, want alle", got)
+	}
+	if g.has("rechnungen.lesen") {
+		t.Error("union grants rechnungen.lesen that neither role holds")
+	}
+	if got := effectiveGrants("kunde", "unbekannt"); len(got) != len(systemRoleGrantsMap["kunde"]) {
+		t.Errorf("unknown role changed the grants: %v", got)
+	}
+}
