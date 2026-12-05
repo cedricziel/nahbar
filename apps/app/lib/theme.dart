@@ -13,6 +13,7 @@ class NahbarColors {
   static const green = Color(0xFF15803D);
   static const greenSoft = Color(0xFFE5F4EA);
   static const sand = Color(0xFFF7F5F0);
+  static const paper = Color(0xFFFBFAF7);
   static const surface = Colors.white;
   static const ink = Color(0xFF17211F);
   static const muted = Color(0xFF68766F);

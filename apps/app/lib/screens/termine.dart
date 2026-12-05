@@ -184,7 +184,7 @@ class _TerminePageState extends State<TerminePage> {
                               ? NahbarColors.teal
                               : d.weekday == DateTime.now().weekday
                               ? NahbarColors.tealSoft
-                              : const Color(0xFFFBFAF7),
+                              : NahbarColors.paper,
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Column(
@@ -459,8 +459,8 @@ class _AppointmentRow extends StatelessWidget {
     };
     final label = _visitStatusLabel(visit);
     final time =
-        '${visit.start.hour.toString().padLeft(2, '0')}:${visit.start.minute.toString().padLeft(2, '0')} – '
-        '${visit.end.hour.toString().padLeft(2, '0')}:${visit.end.minute.toString().padLeft(2, '0')}';
+        '${timeDe(visit.start)} – '
+        '${timeDe(visit.end)}';
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 10),
       decoration: const BoxDecoration(

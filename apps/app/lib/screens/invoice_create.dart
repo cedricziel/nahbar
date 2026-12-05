@@ -316,7 +316,7 @@ class _PreviewBox extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFFFBFAF7),
+        color: NahbarColors.paper,
         borderRadius: BorderRadius.circular(10),
       ),
       child: body,

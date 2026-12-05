@@ -146,8 +146,7 @@ class PageHeader extends StatelessWidget {
   }
 }
 
-/// Keeps dense admin tables usable on narrow screens: below [minWidth] the
-/// table scrolls horizontally instead of squeezing its columns.
+/// One list row as a card on narrow screens, in place of a table row.
 class MobileCard extends StatelessWidget {
   const MobileCard({super.key, required this.child, this.onTap});
 
@@ -159,7 +158,7 @@ class MobileCard extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
-        color: const Color(0xFFFBFAF7),
+        color: NahbarColors.paper,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: NahbarColors.border),
       ),
@@ -175,6 +174,8 @@ class MobileCard extends StatelessWidget {
   }
 }
 
+/// Keeps dense admin tables usable on narrow screens: below [minWidth] the
+/// table scrolls horizontally instead of squeezing its columns.
 class ResponsiveTable extends StatelessWidget {
   const ResponsiveTable({super.key, required this.child, this.minWidth = 900});
 
@@ -567,7 +568,7 @@ class DataTableShell extends StatelessWidget {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
           decoration: BoxDecoration(
-            color: const Color(0xFFFBFAF7),
+            color: NahbarColors.paper,
             borderRadius: BorderRadius.circular(10),
           ),
           child: Row(children: header),
@@ -645,6 +646,43 @@ class ExportButton extends StatelessWidget {
     );
   }
 }
+
+/// Asks a yes/no question; true only when [confirmLabel] is pressed.
+/// Pass [content] instead of [message] for more than a line of text.
+Future<bool> confirmAction(
+  BuildContext context, {
+  required String title,
+  String? message,
+  Widget? content,
+  required String confirmLabel,
+  String cancelLabel = 'Abbrechen',
+  bool scrollable = false,
+}) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(title),
+        scrollable: scrollable,
+        insetPadding: scrollable
+            ? const EdgeInsets.symmetric(horizontal: 12, vertical: 24)
+            : null,
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 460),
+          child: content ?? Text(message ?? ''),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(cancelLabel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(confirmLabel),
+          ),
+        ],
+      ),
+    ) ??
+    false;
 
 /// A one-line amber hint above content, e.g. a missing signature.
 class WarningNotice extends StatelessWidget {

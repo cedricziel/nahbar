@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../api_mapping.dart';
 import '../app_state.dart';
 import '../models.dart';
 import '../theme.dart';
@@ -565,9 +566,6 @@ class _CalendarCardState extends State<_CalendarCard> {
   }
 }
 
-String _isoDay(DateTime d) =>
-    '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
-
 bool _isWeekend(DateTime d) =>
     d.weekday == DateTime.saturday || d.weekday == DateTime.sunday;
 
@@ -663,7 +661,7 @@ class _DayCell extends StatelessWidget {
       excludeSemantics: true,
       onTap: () => onTap(date),
       child: InkWell(
-        key: ValueKey('cal-day-${_isoDay(date)}'),
+        key: ValueKey('cal-day-${apiDate(date)}'),
         borderRadius: BorderRadius.circular(7),
         onTap: () => onTap(date),
         child: Container(

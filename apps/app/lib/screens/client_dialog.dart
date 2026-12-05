@@ -4,6 +4,7 @@ import '../api_client.dart';
 import '../app_state.dart';
 import '../models.dart';
 import '../theme.dart';
+import '../widgets.dart';
 import 'form_dialog.dart';
 
 /// Create ([existing] null) or edit a client: master data, contacts, payer,
@@ -454,52 +455,33 @@ class _ContactForm extends StatelessWidget {
 
 /// Asks before a contract end ends series and removes visits; lists the
 /// visits changed one by one that stay and need the office's decision.
-Future<bool> confirmContractEnd(
-  BuildContext context,
-  ContractEnd impact,
-) async {
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: const Text('Vertrag beenden?'),
+Future<bool> confirmContractEnd(BuildContext context, ContractEnd impact) =>
+    confirmAction(
+      context,
+      title: 'Vertrag beenden?',
       scrollable: true,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 24),
-      content: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 460),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(impact.message),
-            if (impact.visitsToReview.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              const Text(
-                'Diese einzeln geänderten Einsätze bleiben bestehen und müssen '
-                'geklärt werden:',
-              ),
-              for (final visit in impact.visitsToReview)
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Text(
-                    '${dateShort(visit.start)} ${timeDe(visit.start)} · '
-                    '${visit.employeeName}',
-                  ),
+      cancelLabel: 'Zurück',
+      confirmLabel: 'Vertrag beenden',
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(impact.message),
+          if (impact.visitsToReview.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            const Text(
+              'Diese einzeln geänderten Einsätze bleiben bestehen und müssen '
+              'geklärt werden:',
+            ),
+            for (final visit in impact.visitsToReview)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  '${dateShort(visit.start)} ${timeDe(visit.start)} · '
+                  '${visit.employeeName}',
                 ),
-            ],
+              ),
           ],
-        ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          child: const Text('Zurück'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(context, true),
-          child: const Text('Vertrag beenden'),
-        ),
-      ],
-    ),
-  );
-  return confirmed ?? false;
-}
+    );

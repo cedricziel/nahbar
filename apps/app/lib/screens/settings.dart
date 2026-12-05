@@ -119,7 +119,7 @@ class _ServicesTab extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
               decoration: BoxDecoration(
-                color: const Color(0xFFFBFAF7),
+                color: NahbarColors.paper,
                 borderRadius: BorderRadius.circular(10),
               ),
               child: const Row(
@@ -500,7 +500,7 @@ class _RolesTab extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
               decoration: BoxDecoration(
-                color: const Color(0xFFFBFAF7),
+                color: NahbarColors.paper,
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Row(

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../app_state.dart';
 import '../models.dart';
 import '../theme.dart';
+import '../widgets.dart';
 import 'form_dialog.dart';
 
 /// Create ([existing] null) or edit a service type of the Leistungskatalog.
@@ -32,26 +33,14 @@ Future<void> confirmRemoval(
   required String label,
   required Future<bool> Function() remove,
 }) async {
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (dialog) => AlertDialog(
-      title: Text('$label entfernen?'),
-      content: const Text(
+  final confirmed = await confirmAction(
+    context,
+    title: '$label entfernen?',
+    message:
         'Wird der Eintrag noch verwendet, wird er stattdessen deaktiviert.',
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(dialog, false),
-          child: const Text('Abbrechen'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(dialog, true),
-          child: const Text('Entfernen'),
-        ),
-      ],
-    ),
+    confirmLabel: 'Entfernen',
   );
-  if (confirmed != true || !context.mounted) return;
+  if (!confirmed || !context.mounted) return;
   final messenger = ScaffoldMessenger.of(context);
   final error = await tryApi(() async {
     final removed = await remove();

@@ -896,24 +896,13 @@ class _McpKeysDialogState extends State<_McpKeysDialog> {
   }
 
   Future<void> _revoke(ApiKey key) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('API-Schlüssel widerrufen?'),
-        content: Text('Verbindungen mit „${key.name}“ verlieren den Zugriff.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Abbrechen'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Widerrufen'),
-          ),
-        ],
-      ),
+    final confirmed = await confirmAction(
+      context,
+      title: 'API-Schlüssel widerrufen?',
+      message: 'Verbindungen mit „${key.name}“ verlieren den Zugriff.',
+      confirmLabel: 'Widerrufen',
     );
-    if (!mounted || confirmed != true) return;
+    if (!mounted || !confirmed) return;
     setState(() => _saving = true);
     await runApiAction(context, () async {
       await appState.deleteApiKey(key.id);
@@ -1042,7 +1031,7 @@ class _CodeBox extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
       decoration: BoxDecoration(
-        color: const Color(0xFFFBFAF7),
+        color: NahbarColors.paper,
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: NahbarColors.border),
       ),

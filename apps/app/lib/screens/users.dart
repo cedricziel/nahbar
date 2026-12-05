@@ -131,25 +131,8 @@ class _UsersCardState extends State<UsersCard> {
     await _run(() => _app.changeUserRole(user.id, role));
   }
 
-  Future<bool> _confirm(String title, String text, String action) async =>
-      await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: Text(title),
-          content: Text(text),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Abbrechen'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: Text(action),
-            ),
-          ],
-        ),
-      ) ??
-      false;
+  Future<bool> _confirm(String title, String text, String action) =>
+      confirmAction(context, title: title, message: text, confirmLabel: action);
 
   @override
   Widget build(BuildContext context) {
@@ -441,7 +424,7 @@ Future<void> showPasswordLink(
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: const Color(0xFFFBFAF7),
+                color: NahbarColors.paper,
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(color: NahbarColors.border),
               ),

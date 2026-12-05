@@ -1,0 +1,96 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+
+/// Source files under lib/, read once.
+final _sources = {
+  for (final file in Directory('lib').listSync(recursive: true))
+    if (file is File && file.path.endsWith('.dart'))
+      file.path.replaceAll(r'\', '/'): file.readAsStringSync(),
+};
+
+/// A pattern screens must not hand-roll because the kit provides it.
+///
+/// [budget] is the number of known leftovers. The count may not grow, and
+/// when a cleanup shrinks it the budget must shrink too, so it cannot creep
+/// back. Files in [home] define the shared version and are not counted.
+class _Rule {
+  const _Rule(this.name, this.pattern, this.useInstead, this.budget, this.home);
+  final String name;
+  final String pattern;
+  final String useInstead;
+  final int budget;
+  final List<String> home;
+}
+
+const _rules = [
+  _Rule(
+    'confirm dialogs',
+    r'showDialog<bool>\([^;]*?AlertDialog\(',
+    'confirmAction() from widgets.dart',
+    0,
+    ['lib/widgets.dart'],
+  ),
+  _Rule(
+    'hand-padded clock times',
+    r"\.minute\.toString\(\)\.padLeft",
+    'timeDe() from models.dart',
+    3,
+    ['lib/models.dart'],
+  ),
+  _Rule(
+    'ad-hoc DateFormat',
+    r'DateFormat\(',
+    'the formatters in models.dart or api_mapping.dart',
+    5,
+    ['lib/models.dart', 'lib/api_mapping.dart'],
+  ),
+  _Rule(
+    'colour literals',
+    r'Color\(0x',
+    'a NahbarColors token from theme.dart',
+    13,
+    ['lib/theme.dart'],
+  ),
+  _Rule(
+    'inline font sizes',
+    r'fontSize:',
+    'an AppText style from theme.dart',
+    326,
+    ['lib/theme.dart'],
+  ),
+  _Rule(
+    'breakpoint literals',
+    r'(maxWidth|\.width) *[<>]=? *\d{3,}',
+    'one shared breakpoint per layout change',
+    29,
+    [],
+  ),
+];
+
+int _count(_Rule rule) {
+  final pattern = RegExp(rule.pattern, dotAll: true);
+  return _sources.entries
+      .where((entry) => !rule.home.contains(entry.key))
+      .fold(0, (sum, entry) => sum + pattern.allMatches(entry.value).length);
+}
+
+void main() {
+  for (final rule in _rules) {
+    test('${rule.name} stay within budget', () {
+      final count = _count(rule);
+      expect(
+        count,
+        lessThanOrEqualTo(rule.budget),
+        reason: 'New ${rule.name}: use ${rule.useInstead}.',
+      );
+      expect(
+        count,
+        rule.budget,
+        reason:
+            'Fewer ${rule.name} than budgeted: lower the budget in '
+            'test/design_system_lint_test.dart to $count.',
+      );
+    });
+  }
+}

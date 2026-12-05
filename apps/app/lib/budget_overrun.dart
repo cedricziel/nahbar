@@ -74,59 +74,27 @@ Future<bool> issueInvoiceConfirming(
 });
 
 /// Asks whether to bill visits the client did not sign.
-Future<bool> confirmUnsignedVisits(BuildContext context, int count) async =>
-    await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Unterschriften fehlen'),
-        content: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 440),
-          child: Text(
-            '${einsaetze(count)} ohne Unterschrift der versicherten Person. '
-            'Die Pflegekasse kann die Erstattung ablehnen. '
-            'Möchtest du die Rechnung trotzdem ausstellen?',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Abbrechen'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Trotzdem ausstellen'),
-          ),
-        ],
-      ),
-    ) ??
-    false;
+Future<bool> confirmUnsignedVisits(BuildContext context, int count) =>
+    confirmAction(
+      context,
+      title: 'Unterschriften fehlen',
+      message:
+          '${einsaetze(count)} ohne Unterschrift der versicherten Person. '
+          'Die Pflegekasse kann die Erstattung ablehnen. '
+          'Möchtest du die Rechnung trotzdem ausstellen?',
+      confirmLabel: 'Trotzdem ausstellen',
+    );
 
 /// Asks whether to bill the payer for a period the Abtretung does not cover.
 Future<bool> _confirmUncoveredAssignment(
   BuildContext context,
   String message,
-) async =>
-    await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Abtretung prüfen'),
-        content: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 440),
-          child: Text(message),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Abbrechen'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('An Pflegekasse ausstellen'),
-          ),
-        ],
-      ),
-    ) ??
-    false;
+) => confirmAction(
+  context,
+  title: 'Abtretung prüfen',
+  message: message,
+  confirmLabel: 'An Pflegekasse ausstellen',
+);
 
 class _BudgetOverrunDialog extends StatefulWidget {
   const _BudgetOverrunDialog({
