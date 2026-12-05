@@ -8,12 +8,17 @@ Jede Seite, Person, Rechnung und häufige Aktion ist mit wenigen Tasten erreichb
 
 ### Requirement: Unscharfe Suche mit Rangfolge
 
-Die Suche SHALL Einträge nach ihrer Trefferqualität ordnen: ein exakter Treffer vor einem Treffer am Anfang, vor einem Treffer am Wortanfang, vor einem Teilstring, vor einer Buchstabenfolge. Bei gleicher Qualität MUST die Reihenfolge stabil und alphabetisch sein. Groß- und Kleinschreibung, Akzente sowie Umlaute und ß SHALL keinen Unterschied machen: „koeln“ und „koln“ finden „Köln“, „mueller“ und „muller“ finden „Müller“, „strasse“ findet „Straße“.
+Die Suche SHALL Einträge nach ihrer Trefferqualität ordnen: ein exakter Treffer vor einem Treffer am Anfang, vor einem Treffer am Wortanfang, vor einem Teilstring, vor einer Buchstabenfolge. Bei gleicher Qualität MUST die Reihenfolge stabil und alphabetisch sein. Die Rangfolge SHALL innerhalb jeder Gruppe gelten; die Gruppen SHALL nach ihrem besten Treffer geordnet sein, Vorschläge stehen davor. Groß- und Kleinschreibung, Akzente sowie Umlaute und ß SHALL keinen Unterschied machen: „koeln“ und „koln“ finden „Köln“, „mueller“ und „muller“ finden „Müller“, „strasse“ findet „Straße“.
 
 #### Scenario: Rangfolge
 
 - **WHEN** zwei Kunden „Berger“ und „Hohenberger“ heißen und „berger“ eingegeben wird
 - **THEN** steht „Berger“ vor „Hohenberger“
+
+#### Scenario: Rangfolge über Gruppen
+
+- **WHEN** ein Mitarbeiter „Berger“ und ein Kunde „Hohenberger“ heißen und „berger“ eingegeben wird
+- **THEN** steht die Gruppe der Mitarbeitenden vor der Gruppe der Kunden, und innerhalb jeder Gruppe gilt die Rangfolge
 
 #### Scenario: Umlaute
 
