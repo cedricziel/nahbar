@@ -86,6 +86,7 @@ class AdminShell extends StatelessWidget {
                             title: entries[index].title,
                             subtitle: entries[index].subtitle,
                             compact: compact || mobile,
+                            onLogout: () => _logout(context),
                             onMenu: mobile
                                 ? () => Scaffold.of(innerContext).openDrawer()
                                 : null,
@@ -577,11 +578,13 @@ class _TopBar extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.compact,
+    required this.onLogout,
     this.onMenu,
   });
   final String title;
   final String subtitle;
   final bool compact;
+  final VoidCallback onLogout;
   final VoidCallback? onMenu;
 
   @override
@@ -668,25 +671,165 @@ class _TopBar extends StatelessWidget {
             ),
           ],
           const SizedBox(width: 8),
-          _IconBadge(
-            icon: Icons.sync,
-            color: appState.online ? NahbarColors.green : NahbarColors.amber,
-            badge: appState.pendingSync,
-          ),
+          const _SyncButton(),
           const SizedBox(width: 8),
-          _IconBadge(
-            icon: Icons.notifications_none,
-            color: NahbarColors.muted,
-            badge: appState.pendingAbsences,
-          ),
+          const _NotificationsButton(),
           const SizedBox(width: 12),
-          Avatar(
-            initials: initials(
-              appState.userName.split(' ').first,
-              appState.userName.split(' ').last,
+          _AccountButton(onLogout: onLogout),
+        ],
+      ),
+    );
+  }
+}
+
+class _SyncButton extends StatelessWidget {
+  const _SyncButton();
+
+  Future<void> _sync(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    if (!await runApiAction(context, appState.refresh)) return;
+    final left = appState.pendingSync;
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          left == 0
+              ? 'Alles synchronisiert'
+              : '$left Erfassungen warten noch auf die Verbindung',
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return _HeaderButton(
+      tooltip: 'Jetzt synchronisieren',
+      onTap: () => _sync(context),
+      child: _IconBadge(
+        icon: Icons.sync,
+        color: appState.online ? NahbarColors.green : NahbarColors.amber,
+        badge: appState.pendingSync,
+      ),
+    );
+  }
+}
+
+class _NotificationsButton extends StatelessWidget {
+  const _NotificationsButton();
+
+  @override
+  Widget build(BuildContext context) {
+    final requests = appState.pendingAbsences;
+    final showVacation = mayOpen(appState.accessRole, '/vacation');
+    return PopupMenuButton<String>(
+      tooltip: 'Benachrichtigungen',
+      position: PopupMenuPosition.under,
+      onSelected: context.go,
+      itemBuilder: (_) => [
+        if (requests > 0 && showVacation)
+          PopupMenuItem(
+            value: '/vacation',
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.beach_access_outlined),
+              title: Text(
+                requests == 1
+                    ? '1 Urlaubsantrag wartet auf Freigabe'
+                    : '$requests Urlaubsanträge warten auf Freigabe',
+              ),
+            ),
+          )
+        else
+          const PopupMenuItem(
+            enabled: false,
+            child: Text('Keine neuen Benachrichtigungen'),
+          ),
+      ],
+      child: _IconBadge(
+        icon: Icons.notifications_none,
+        color: NahbarColors.muted,
+        badge: showVacation ? requests : 0,
+      ),
+    );
+  }
+}
+
+class _AccountButton extends StatelessWidget {
+  const _AccountButton({required this.onLogout});
+  final VoidCallback onLogout;
+
+  @override
+  Widget build(BuildContext context) {
+    final role = appState.accessRole;
+    return PopupMenuButton<VoidCallback>(
+      tooltip: 'Konto',
+      position: PopupMenuPosition.under,
+      onSelected: (action) => action(),
+      itemBuilder: (_) => [
+        PopupMenuItem(
+          enabled: false,
+          child: ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(appState.userName),
+            subtitle: Text(appState.role),
+          ),
+        ),
+        const PopupMenuDivider(),
+        if (mayOpen(role, '/settings'))
+          PopupMenuItem(
+            value: () => context.go('/settings'),
+            child: const ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.settings_outlined),
+              title: Text('Einstellungen'),
             ),
           ),
-        ],
+        if (appState.connected)
+          PopupMenuItem(
+            value: () => showChangePassword(context),
+            child: const ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.key_outlined),
+              title: Text('Passwort ändern'),
+            ),
+          ),
+        PopupMenuItem(
+          value: onLogout,
+          child: const ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(Icons.logout),
+            title: Text('Abmelden'),
+          ),
+        ),
+      ],
+      child: Avatar(
+        initials: initials(
+          appState.userName.split(' ').first,
+          appState.userName.split(' ').last,
+        ),
+      ),
+    );
+  }
+}
+
+class _HeaderButton extends StatelessWidget {
+  const _HeaderButton({
+    required this.tooltip,
+    required this.onTap,
+    required this.child,
+  });
+  final String tooltip;
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: child,
       ),
     );
   }

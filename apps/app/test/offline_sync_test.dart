@@ -18,6 +18,10 @@ class FakeBackend {
   int processed = 0;
   String status = 'planned';
 
+  /// While set, visit lists are answered only once it completes.
+  Future<void>? holdVisits;
+  int heldVisits = 0;
+
   Map<String, dynamic> visit() => {
     'id': 'v1',
     'clientName': 'Anna Müller',
@@ -92,7 +96,13 @@ class FakeBackend {
     } else {
       body = {'items': []};
     }
-    handler.resolve(Response(requestOptions: request, data: body));
+    final answer = Response(requestOptions: request, data: body);
+    if (request.path == '/visits' && holdVisits != null) {
+      heldVisits++;
+      holdVisits!.then((_) => handler.resolve(answer));
+      return;
+    }
+    handler.resolve(answer);
   }
 }
 
@@ -287,6 +297,28 @@ void main() {
 
     expect(state.visits.single.status, 'completed');
   });
+
+  test(
+    'an earlier refresh answering last does not replace newer data',
+    () async {
+      final backend = FakeBackend();
+      final state = await signedIn(backend);
+      final slow = Completer<void>();
+      backend.holdVisits = slow.future;
+      final earlier = state.refresh();
+      while (backend.heldVisits == 0) {
+        await Future<void>.delayed(Duration.zero);
+      }
+
+      backend.holdVisits = null;
+      backend.status = 'completed';
+      await state.refresh();
+      slow.complete();
+      await earlier;
+
+      expect(state.visits.single.status, 'completed');
+    },
+  );
 
   test('a failed refresh keeps the loaded data and reports it', () async {
     final backend = FakeBackend();
