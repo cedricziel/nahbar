@@ -13,7 +13,7 @@ func TestStoriesMitarbeiterverwaltungAustritt(t *testing.T) {
 	// Story: mitarbeiterverwaltung: Besetzungsauswahl nach dem Austritt
 	t.Run("Besetzungsauswahl nach dem Austritt", func(t *testing.T) {
 		id, employee := createStoryEmployee(t, office)
-		exit := berlinToday().AddDate(0, 0, 10)
+		exit := localToday().AddDate(0, 0, 10)
 		employee["exitDate"] = day(exit)
 		office.must(t, http.StatusOK, "PUT", "/api/v1/employees/"+id, employee)
 

@@ -92,7 +92,7 @@ func TestStoriesBenutzerverwaltung(t *testing.T) {
 	// Story: benutzerverwaltung: Sperren erhält erfasste Daten
 	t.Run("Sperren erhält erfasste Daten", func(t *testing.T) {
 		acc := inviteStoryAccount(t, office, "betreuungskraft")
-		visitDay := berlinToday().AddDate(0, 0, -5)
+		visitDay := localToday().AddDate(0, 0, -5)
 		planStoryVisit(t, office, acc.employeeID, visitDay)
 		visitsPath := fmt.Sprintf("/api/v1/visits?employeeId=%s&date=%s", acc.employeeID, day(visitDay))
 		before := office.must(t, http.StatusOK, "GET", visitsPath, nil).items(t)
@@ -101,7 +101,7 @@ func TestStoriesBenutzerverwaltung(t *testing.T) {
 		}
 
 		office.must(t, http.StatusOK, "POST", "/api/v1/users/"+acc.id+"/block", nil)
-		acc.employee["exitDate"] = day(berlinToday().AddDate(0, 0, -1))
+		acc.employee["exitDate"] = day(localToday().AddDate(0, 0, -1))
 		office.must(t, http.StatusOK, "PUT", "/api/v1/employees/"+acc.employeeID, acc.employee)
 
 		after := office.must(t, http.StatusOK, "GET", visitsPath, nil).items(t)
@@ -182,9 +182,9 @@ func anonymous(base string) *session { return &session{base: base} }
 
 func storyPassword() string { return "E2E-" + rand.Text() }
 
-func berlinToday() time.Time {
-	now := time.Now().In(berlin)
-	return time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, berlin)
+func localToday() time.Time {
+	now := time.Now().In(time.Local)
+	return time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.Local)
 }
 
 // createStoryEmployee creates an E2E employee in the E2E team, returns it as
@@ -196,7 +196,7 @@ func createStoryEmployee(t *testing.T, office *session) (string, map[string]any)
 		"firstName": e2ePrefix, "lastName": "Story " + run, "email": "e2e-employee-" + strings.ToLower(run) + "@example.invalid",
 		"employmentType": "full_time", "weeklyHours": 40, "vacationDays": 30, "qualifications": []any{},
 		"team": e2ePrefix, "location": "Düsseldorf", "homeAddress": "Testweg 2, 40217 Düsseldorf",
-		"homeLat": 51.20, "homeLng": 6.75, "startDate": day(berlinToday().AddDate(0, -3, 0)), "active": true,
+		"homeLat": 51.20, "homeLng": 6.75, "startDate": day(localToday().AddDate(0, -3, 0)), "active": true,
 	}
 	id := office.must(t, http.StatusCreated, "POST", "/api/v1/employees", employee).object(t)["id"].(string)
 	t.Cleanup(func() {
@@ -221,7 +221,7 @@ func planStoryVisit(t *testing.T, office *session, employeeID string, d time.Tim
 		t.Fatal("tenant has no active service type")
 	}
 	client := newStoryClient()
-	client["startDate"] = day(berlinToday().AddDate(0, -3, 0))
+	client["startDate"] = day(localToday().AddDate(0, -3, 0))
 	clientID := createStoryClient(t, office, client)["id"].(string)
 	series := office.must(t, http.StatusCreated, "POST", "/api/v1/assignments", map[string]any{
 		"clientId": clientID, "employeeId": employeeID, "serviceTypeId": serviceTypeID,
