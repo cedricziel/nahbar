@@ -11,15 +11,17 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"matthias/api/internal/testtarget"
 )
 
 var httpClient = &http.Client{Timeout: 30 * time.Second}
 
 func baseURL(t *testing.T) string {
 	t.Helper()
-	u := strings.TrimRight(os.Getenv("E2E_BASE_URL"), "/")
-	if u == "" {
-		t.Fatal("E2E_BASE_URL is unset")
+	u, err := testtarget.Local(os.Getenv("E2E_BASE_URL"))
+	if err != nil {
+		t.Fatalf("E2E_BASE_URL: %v", err)
 	}
 	return u
 }

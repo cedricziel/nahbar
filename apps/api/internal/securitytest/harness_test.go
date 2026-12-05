@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"matthias/api/internal/oauthtest"
+	"matthias/api/internal/testtarget"
 )
 
 // The suite logs in as the demo users of two seeded tenants. Tenant A is the
@@ -22,9 +23,9 @@ import (
 //	SECURITY_BASE_URL=http://127.0.0.1:8080 go test -tags security ./internal/securitytest/
 func baseURL(t *testing.T) string {
 	t.Helper()
-	u := strings.TrimRight(os.Getenv("SECURITY_BASE_URL"), "/")
-	if u == "" {
-		t.Fatal("SECURITY_BASE_URL is unset")
+	u, err := testtarget.Local(os.Getenv("SECURITY_BASE_URL"))
+	if err != nil {
+		t.Fatalf("SECURITY_BASE_URL: %v", err)
 	}
 	return u
 }

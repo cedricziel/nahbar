@@ -5,11 +5,13 @@
 //
 //	E2E_BASE_URL=http://127.0.0.1:8080 go test -tags e2e ./internal/e2etest/
 //
-// It is safe to run against a shared demo stack. Every record it creates is
-// named "E2E …" and archived or cancelled afterwards. Demo records are only
-// read, with two additive exceptions: the field user gets one E2E visit (and
-// the trips derived from it) on a past day without demo visits, and that
-// visit's week is published only when nothing else in it is unpublished.
+// It only runs against a throwaway API on a loopback address, as the verify
+// skill and CI start one, because archived clients and cancelled invoices stay
+// in the demo tenant (`go run ./cmd/seed -cleanup-e2e` removes them). Every
+// record it creates is named "E2E …". Demo records are only read, with two
+// additive exceptions: the field user gets one E2E visit (and the trips
+// derived from it) on a past day without demo visits, and that visit's week
+// is published only when nothing else in it is unpublished.
 // The E2E employee gets a login, which is blocked again at the end.
 package e2etest
 
