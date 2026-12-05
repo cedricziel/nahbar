@@ -12,6 +12,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"matthias/api/internal/oauthtest"
 )
 
 // The suite logs in as the demo users of two seeded tenants. Tenant A is the
@@ -51,7 +53,7 @@ func accounts() (a, b map[string]string) {
 var httpClient = &http.Client{Timeout: 30 * time.Second}
 
 type session struct {
-	base, token                string
+	base, token, email         string
 	role, tenantID, tenantName string
 	employeeID, clientID, team string
 }
@@ -159,7 +161,7 @@ func login(t *testing.T, base, email string) *session {
 		t.Fatal(err)
 	}
 	s := &session{
-		base: base, token: out.Token, role: out.User.Role, tenantID: out.User.TenantID,
+		base: base, token: out.Token, email: email, role: out.User.Role, tenantID: out.User.TenantID,
 		tenantName: out.User.TenantName, team: out.User.Team,
 	}
 	if out.User.EmployeeID != nil {
@@ -178,6 +180,15 @@ type tenantFx struct {
 	ids   map[string][]string
 	// objects keeps one sample object per kind for building request bodies.
 	objects map[string]map[string]any
+	// oauth is the connected MCP app of the office user, so the OAuth grant
+	// family has an object to probe.
+	oauth *oauthFx
+}
+
+type oauthFx struct {
+	client   *oauthtest.Client
+	clientID string
+	tokens   oauthtest.Tokens
 }
 
 func (f *tenantFx) office() *session { return f.users["office"] }
@@ -224,6 +235,7 @@ var listsByKind = map[string]string{
 	"apiKey":          "/api/v1/api-keys",
 	"webhook":         "/api/v1/webhooks",
 	"user":            "/api/v1/users",
+	"oauthGrant":      "/api/v1/oauth/grants?scope=tenant",
 }
 
 func loadTenant(t *testing.T, base string, emails map[string]string) *tenantFx {
@@ -284,6 +296,10 @@ func tenants(t *testing.T) (a, b *tenantFx) {
 				return
 			}
 			f.ids["webhook"] = append(f.ids["webhook"], hook.json(t)["id"].(string))
+			if msg := connectOAuth(t, f); msg != "" {
+				fxErr = msg
+				return
+			}
 		}
 	})
 	if fxErr != "" {
@@ -297,7 +313,7 @@ func tenants(t *testing.T) (a, b *tenantFx) {
 
 func TestMain(m *testing.M) {
 	code := m.Run()
-	// Remove the probe keys and webhooks; the office tokens are still valid.
+	// Remove the probe keys, webhooks and grants; the office tokens are still valid.
 	for _, f := range []*tenantFx{fxA, fxB} {
 		if f == nil {
 			continue
@@ -308,8 +324,37 @@ func TestMain(m *testing.M) {
 		for _, id := range f.ids["webhook"] {
 			_, _ = rawSend(f.office().base, f.office().token, "DELETE", "/api/v1/webhooks/"+id, nil)
 		}
+		for _, id := range f.ids["oauthGrant"] {
+			_, _ = rawSend(f.office().base, f.office().token, "DELETE", "/api/v1/oauth/grants/"+id, nil)
+		}
 	}
 	os.Exit(code)
+}
+
+// connectOAuth connects an MCP app for the tenant's office user and records
+// its grant. The suite has no mailbox, so it signs in with the demo password.
+func connectOAuth(t *testing.T, f *tenantFx) string {
+	t.Helper()
+	office := f.office()
+	client, err := oauthtest.New(office.base)
+	if err != nil {
+		return "OAuth discovery: " + err.Error()
+	}
+	email := office.email
+	clientID, tokens, err := client.Connect("security-suite probe", email, envOr("SECURITY_PASSWORD", "demo1234"))
+	if err != nil {
+		return "could not connect a probe OAuth app: " + err.Error()
+	}
+	f.oauth = &oauthFx{client: client, clientID: clientID, tokens: tokens}
+	for _, g := range office.get(t, "/api/v1/oauth/grants").items(t) {
+		if g["clientId"] == clientID {
+			f.ids["oauthGrant"] = append(f.ids["oauthGrant"], g["id"].(string))
+		}
+	}
+	if len(f.ids["oauthGrant"]) == 0 {
+		return "the probe OAuth app has no grant in the list"
+	}
+	return ""
 }
 
 func is2xx(status int) bool { return status >= 200 && status < 300 }

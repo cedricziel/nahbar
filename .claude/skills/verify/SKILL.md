@@ -57,6 +57,11 @@ chromedriver that matches the local Chrome, on `PATH` or in `CHROMEDRIVER`; for 
 
 ## Known noise
 
+- Both suites register OAuth clients, and registration is limited to 10 per minute per address
+  (`OAUTH_REGISTER_RATE_LIMIT_PER_MINUTE`). The suites register a handful and reuse them; a new
+  test that registers more must reuse a client (`oauthtest.Client.ConnectAs`) or the next run of
+  both suites in the same minute may get 429.
+
 - `TestSetRolePasswordAcceptsAnyCharacters` (`apps/api/internal/db`) fails under trust
   auth, because every password is accepted. `--unit` skips it. CI runs it against a
   password-auth Postgres.

@@ -67,6 +67,7 @@ func forgedTokens(t *testing.T, a, b *session) map[string]string {
 		"unsigned token":        unsigned,
 		"tenant-swapped token":  tampered,
 		"unknown API key":       "nk_0000000000000000000000000000000000000000",
+		"unknown OAuth token":   "nat_0000000000000000000000000000000000000000000",
 	}
 }
 

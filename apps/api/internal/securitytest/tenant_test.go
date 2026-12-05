@@ -4,6 +4,7 @@ package securitytest
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -78,19 +79,46 @@ func snapshot(t *testing.T, b *tenantFx) map[string][]byte {
 	t.Helper()
 	out := map[string][]byte{}
 	for kind, path := range listsByKind {
-		out[kind] = b.office().get(t, path).body
+		out[kind] = withoutVolatile(t, kind, b.office().get(t, path).body)
 	}
 	out["tenant"] = b.office().get(t, "/api/v1/tenant").body
+	return out
+}
+
+// volatileFields move on their own, so they stay out of the comparison: the
+// rest of the object must still match.
+var volatileFields = map[string][]string{
+	"apiKey":     {"lastUsedAt"},
+	"oauthGrant": {"lastUsedAt"},
+}
+
+func withoutVolatile(t *testing.T, kind string, raw []byte) []byte {
+	t.Helper()
+	fields := volatileFields[kind]
+	if len(fields) == 0 {
+		return raw
+	}
+	var list struct {
+		Items []map[string]any `json:"items"`
+	}
+	if err := json.Unmarshal(raw, &list); err != nil {
+		t.Fatalf("decode %s list: %v", kind, err)
+	}
+	for _, item := range list.Items {
+		for _, f := range fields {
+			delete(item, f)
+		}
+	}
+	out, err := json.Marshal(list)
+	if err != nil {
+		t.Fatal(err)
+	}
 	return out
 }
 
 func assertUnchanged(t *testing.T, before map[string][]byte, b *tenantFx) {
 	t.Helper()
 	for kind, raw := range snapshot(t, b) {
-		if kind == "apiKey" {
-			// lastUsedAt moves whenever the key is used.
-			continue
-		}
 		if !bytes.Equal(before[kind], raw) {
 			t.Errorf("tenant B's %s changed during the cross-tenant probes", kind)
 		}
