@@ -8,6 +8,7 @@ import '../widgets.dart';
 import 'assistant.dart' show showMcpKeys;
 import 'billing_details.dart';
 import 'catalog_dialogs.dart';
+import 'datev_settings.dart';
 import 'dunning_fees.dart';
 import 'mileage_rate.dart';
 import 'modules.dart';
@@ -39,6 +40,8 @@ class SettingsPage extends StatelessWidget {
         ('Fahrtkosten', SingleChildScrollView(child: MileageRateCard())),
       if (appState.access.moduleActive('mahnwesen'))
         ('Mahnwesen', SingleChildScrollView(child: DunningFeesCard())),
+      if (appState.can('buchhaltung.exportieren'))
+        ('Buchhaltung', SingleChildScrollView(child: DatevSettingsCard())),
       ('Datenschutz', SingleChildScrollView(child: RetentionCard())),
       if (appState.can('module.verwalten'))
         ('Module', const SingleChildScrollView(child: ModulesCard())),

@@ -359,6 +359,13 @@ Invoice invoiceFromJson(Json row) => Invoice(
   unsignedVisitCount: row.integer('unsignedVisitCount'),
 );
 
+DatevSettings datevSettingsFromJson(Json row) => DatevSettings(
+  consultantNumber: row.integer('consultantNumber'),
+  clientNumber: row.integer('clientNumber'),
+  revenueAccount: row.integer('revenueAccount'),
+  debtorAccount: row.integer('debtorAccount'),
+);
+
 DunningItem dunningItemFromJson(Json row) => DunningItem(
   invoiceId: row.text('invoiceId'),
   number: row.text('number'),

@@ -664,6 +664,51 @@ class BillablePreview {
   final int unsignedVisitCount;
 }
 
+/// The numbers a DATEV posting batch carries for the tenant.
+class DatevSettings {
+  const DatevSettings({
+    required this.consultantNumber,
+    required this.clientNumber,
+    required this.revenueAccount,
+    required this.debtorAccount,
+  });
+
+  /// Builds the settings from [values] in the order of [values].
+  factory DatevSettings.fromValues(List<int> values) => DatevSettings(
+    consultantNumber: values[0],
+    clientNumber: values[1],
+    revenueAccount: values[2],
+    debtorAccount: values[3],
+  );
+
+  final int consultantNumber;
+  final int clientNumber;
+  final int revenueAccount;
+  final int debtorAccount;
+
+  List<int> get values => [
+    consultantNumber,
+    clientNumber,
+    revenueAccount,
+    debtorAccount,
+  ];
+
+  Map<String, int> toJson() => {
+    'consultantNumber': consultantNumber,
+    'clientNumber': clientNumber,
+    'revenueAccount': revenueAccount,
+    'debtorAccount': debtorAccount,
+  };
+}
+
+/// What the API uses until the tenant saves its own numbers.
+const defaultDatevSettings = DatevSettings(
+  consultantNumber: 1001,
+  clientNumber: 1,
+  revenueAccount: 8100,
+  debtorAccount: 10000,
+);
+
 /// Fee in cents for dunning levels 1..3 unless the tenant configures its own.
 const defaultDunningFees = [0, 500, 1000];
 

@@ -221,6 +221,10 @@ class AppState extends ChangeNotifier {
             dunningFees = overview.fees;
           }),
         ),
+      if (can('buchhaltung.exportieren'))
+        _api.datevSettings().then(
+          (settings) => updates.add(() => datevSettings = settings),
+        ),
       if (can('fahrten.lesen'))
         _api.mileageRates().then(
           (rates) => updates.add(() {
@@ -311,6 +315,7 @@ class AppState extends ChangeNotifier {
       mileageRateCents = defaultMileageRateCents;
       dunning.clear();
       dunningFees = defaultDunningFees;
+      datevSettings = defaultDatevSettings;
       retention = defaultRetention;
       billing = demoBilling;
       online = true;
@@ -533,6 +538,7 @@ class AppState extends ChangeNotifier {
   final List<TravelStatement> statements = demoStatements();
   final List<DunningItem> dunning = [];
   List<int> dunningFees = defaultDunningFees;
+  DatevSettings datevSettings = defaultDatevSettings;
   RetentionPeriods retention = defaultRetention;
   BillingDetails billing = demoBilling;
   final List<MileageRate> mileageRates = [];
@@ -1151,6 +1157,20 @@ class AppState extends ChangeNotifier {
       'dunning-fees',
       () => _api.setDunningFees(fees),
       (saved) => dunningFees = saved,
+    );
+  }
+
+  /// Stores the numbers of the DATEV posting batch; the next export uses them.
+  Future<void> setDatevSettings(DatevSettings settings) async {
+    if (!connected) {
+      datevSettings = settings;
+      notifyListeners();
+      return;
+    }
+    await _save(
+      'datev-settings',
+      () => _api.setDatevSettings(settings),
+      (saved) => datevSettings = saved,
     );
   }
 
