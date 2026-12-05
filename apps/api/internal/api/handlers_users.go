@@ -302,10 +302,10 @@ func (s *Server) expireOpenLinks(r *http.Request, userID string) error {
 	return err
 }
 
-// managedTarget loads the login named in the URL and checks the caller may
-// manage it: nobody manages their own login, and the caller must reach every
-// record the login reaches. It answers the request itself and returns false
-// otherwise.
+// managedTarget locks and loads the login named in the URL and checks the
+// caller may manage it: nobody manages their own login, and the caller must
+// reach every record the login reaches. It answers the request itself and
+// returns false otherwise.
 func (s *Server) managedTarget(w http.ResponseWriter, r *http.Request) (UserAccount, roleCatalog, bool) {
 	c := claimsFrom(r.Context())
 	id := chi.URLParam(r, "id")
@@ -313,7 +313,14 @@ func (s *Server) managedTarget(w http.ResponseWriter, r *http.Request) (UserAcco
 		fail(w, http.StatusNotFound, "user not found")
 		return UserAccount{}, nil, false
 	}
-	catalog, err := s.roleCatalog(r)
+	// Changes of one login wait for each other. The lock is a statement of its
+	// own, so the reads below see what the change before committed; FOR UPDATE
+	// on the read itself would return the roles as they were before the wait.
+	_, err := s.q(r).Exec(r.Context(), `SELECT 1 FROM users WHERE id=$1 FOR UPDATE`, id)
+	var catalog roleCatalog
+	if err == nil {
+		catalog, err = s.roleCatalog(r)
+	}
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not load user")
 		return UserAccount{}, nil, false
@@ -335,9 +342,11 @@ func (s *Server) managedTarget(w http.ResponseWriter, r *http.Request) (UserAcco
 }
 
 // keepsAnOffice refuses, with 409, to take the login out of the active ones
-// holding buero when it is the last of them. Concurrent changes of the same
-// tenant wait for each other, so two of them cannot each remove one of the
-// last two.
+// holding buero when it is the last of them. managedTarget locked u, so its
+// state is current. Removals in one tenant wait for each other on an advisory
+// lock, so two of them cannot each remove one of the last two. Row locks on
+// the other office logins would not do: the count reads them only after the
+// lock, and a login can gain buero or be unblocked in the meantime.
 func (s *Server) keepsAnOffice(w http.ResponseWriter, r *http.Request, u UserAccount) bool {
 	if !u.Active || !slices.Contains(u.roleKeys, "buero") {
 		return true
