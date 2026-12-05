@@ -53,6 +53,7 @@ void main() {
       expect(actionsFor('office'), [
         'Neuer Kunde',
         'Neue Rechnung',
+        'Monat abrechnen',
         'Einsatz planen',
         'Einsatz nachtragen',
         'Urlaub eintragen',

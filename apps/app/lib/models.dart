@@ -23,6 +23,9 @@ String dateDe(DateTime d) => _date.format(d);
 
 /// Counts visits in German: "1 Einsatz", "2 Einsätze".
 String einsaetze(int n) => n == 1 ? '1 Einsatz' : '$n Einsätze';
+
+/// Counts clients in German: "1 Kunde", "2 Kunden".
+String kunden(int n) => n == 1 ? '1 Kunde' : '$n Kunden';
 String dateShort(DateTime d) => _dateShort.format(d);
 String monthDe(DateTime d) => _month.format(d);
 String weekdayDe(DateTime d) => _weekday.format(d);

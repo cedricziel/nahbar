@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'access.dart';
 import 'app_state.dart';
 import 'screens/assistant.dart';
+import 'screens/billing_run.dart';
 import 'screens/budgets.dart';
 import 'screens/change_log.dart';
 import 'screens/client_home.dart';
@@ -35,6 +36,7 @@ const adminPaths = [
   '/utilization',
   '/vacation',
   '/invoices',
+  '/billing-run',
   '/dunning',
   '/travel',
   '/settings',
@@ -160,6 +162,10 @@ GoRouter createRouter(String initialLocation) => GoRouter(
             initialTeam: state.uri.queryParameters['team'] ?? '',
             initialLocation: state.uri.queryParameters['location'] ?? '',
           ),
+        ),
+        GoRoute(
+          path: '/billing-run',
+          builder: (_, _) => const BillingRunPage(),
         ),
         GoRoute(path: '/dunning', builder: (_, _) => const DunningPage()),
         GoRoute(path: '/travel', builder: (_, _) => const TravelPage()),

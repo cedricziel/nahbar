@@ -94,6 +94,20 @@ class PaletteIndex {
         keywords: ['anlegen', 'erstellen', 'Abrechnung'],
       );
     }
+    if (may('/billing-run') && state.canRunBilling) {
+      action(
+        'Monat abrechnen',
+        Icons.fact_check_outlined,
+        (context) => context.go('/billing-run'),
+        detail: 'Rechnungen aller Kunden eines Monats ausstellen',
+        keywords: [
+          'Monatsabrechnung',
+          'Abrechnungslauf',
+          'Sammelabrechnung',
+          'Pflegekasse',
+        ],
+      );
+    }
     if (may('/schedule')) {
       action(
         'Einsatz planen',
