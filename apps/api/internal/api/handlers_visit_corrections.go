@@ -80,12 +80,12 @@ func (s *Server) addVisitAfterTheFact(w http.ResponseWriter, r *http.Request) {
 // cancelVisit records that a planned or started visit did not take place:
 // "cancelled" when the client called it off, "missed" otherwise.
 func (e actionEnv) cancelVisit(id string, req cancelVisitRequest) (Visit, *actionError) {
-	reason := strings.TrimSpace(req.Reason)
 	if req.Status != "cancelled" && req.Status != "missed" {
 		return Visit{}, refuse(http.StatusBadRequest, "status must be cancelled or missed")
 	}
-	if reason == "" {
-		return Visit{}, refuse(http.StatusBadRequest, "a reason is required")
+	reason, refusal := requireReason(req.Reason)
+	if refusal != nil {
+		return Visit{}, refusal
 	}
 	v, refusal := e.lockVisitForCorrection(id)
 	if refusal != nil {
@@ -149,28 +149,25 @@ func (e actionEnv) addVisitAfterTheFact(req manualVisitRequest) (Visit, *actionE
 	if refusal != nil {
 		return Visit{}, refusal
 	}
-	var team string
-	err := e.Q.QueryRow(e.Ctx, `SELECT team FROM employees WHERE tenant_id=$1 AND id=$2`, c.TenantID, req.EmployeeID).Scan(&team)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return Visit{}, refuse(http.StatusNotFound, "employee not found")
-	}
-	if err != nil {
-		return Visit{}, refuse(http.StatusInternalServerError, "could not load employee")
-	}
-	if !canManageTeam(c, "einsaetze.korrigieren", team, req.EmployeeID) {
-		return Visit{}, refuse(http.StatusForbidden, "employee belongs to another team")
-	}
-	var clientFound, serviceFound bool
+	var (
+		team                      *string
+		clientFound, serviceFound bool
+	)
 	if err := e.Q.QueryRow(e.Ctx, `
-		SELECT EXISTS (SELECT 1 FROM clients WHERE tenant_id=$1 AND id=$2),
-		       EXISTS (SELECT 1 FROM service_types WHERE tenant_id=$1 AND id=$3)`,
-		c.TenantID, req.ClientID, req.ServiceTypeID).Scan(&clientFound, &serviceFound); err != nil {
+		SELECT (SELECT team FROM employees WHERE tenant_id=$1 AND id=$2),
+		       EXISTS (SELECT 1 FROM clients WHERE tenant_id=$1 AND id=$3),
+		       EXISTS (SELECT 1 FROM service_types WHERE tenant_id=$1 AND id=$4)`,
+		c.TenantID, req.EmployeeID, req.ClientID, req.ServiceTypeID).Scan(&team, &clientFound, &serviceFound); err != nil {
 		return Visit{}, refuse(http.StatusInternalServerError, "could not load visit data")
 	}
-	if !clientFound {
+	switch {
+	case team == nil:
+		return Visit{}, refuse(http.StatusNotFound, "employee not found")
+	case !canManageTeam(c, "einsaetze.korrigieren", *team, req.EmployeeID):
+		return Visit{}, refuse(http.StatusForbidden, "employee belongs to another team")
+	case !clientFound:
 		return Visit{}, refuse(http.StatusNotFound, "client not found")
-	}
-	if !serviceFound {
+	case !serviceFound:
 		return Visit{}, refuse(http.StatusNotFound, "service type not found")
 	}
 
@@ -190,14 +187,23 @@ func (e actionEnv) addVisitAfterTheFact(req manualVisitRequest) (Visit, *actionE
 	return e.loadVisit(id)
 }
 
+func requireReason(s string) (string, *actionError) {
+	reason := strings.TrimSpace(s)
+	if reason == "" {
+		return "", refuse(http.StatusBadRequest, "a reason is required")
+	}
+	return reason, nil
+}
+
 // checkVisitTimes returns the trimmed reason of a plausible correction.
 func checkVisitTimes(req visitTimesRequest) (string, *actionError) {
-	reason := strings.TrimSpace(req.Reason)
+	reason, refusal := requireReason(req.Reason)
+	if refusal != nil {
+		return "", refusal
+	}
 	switch {
-	case reason == "":
-		return "", refuse(http.StatusBadRequest, "a reason is required")
 	case req.ActualStart.IsZero() || !req.ActualEnd.After(req.ActualStart):
-		return "", refuse(http.StatusBadRequest, "actualStart and actualEnd must be valid times and the end after the start")
+		return "", refuse(http.StatusBadRequest, "actualEnd must be after a valid actualStart")
 	case req.ActualEnd.After(time.Now()):
 		return "", refuse(http.StatusBadRequest, "the end must not lie in the future")
 	case req.ActualEnd.Sub(req.ActualStart) > maxVisitDuration:
@@ -239,11 +245,10 @@ func (e actionEnv) lockVisitForCorrection(id string) (lockedVisit, *actionError)
 	if !canManageTeam(c, "einsaetze.korrigieren", team, employeeID) {
 		return lockedVisit{}, refuse(http.StatusForbidden, "visit belongs to another team")
 	}
-	switch invoiced {
-	case "":
-	case "draft":
+	if invoiced == "draft" {
 		return lockedVisit{}, refuse(http.StatusConflict, "visit is on a draft invoice")
-	default:
+	}
+	if invoiced != "" {
 		return lockedVisit{}, refuse(http.StatusConflict, "visit is already invoiced")
 	}
 	return v, nil

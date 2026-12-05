@@ -10,14 +10,25 @@ import (
 )
 
 // ProofVisit is one completed visit on a Leistungsnachweis. Signature holds
-// the PNG the client signed at check-out, empty when nobody signed. Marker
-// says why the office set the times ("korrigiert", "nachgetragen"), if it did.
+// the PNG the client signed at check-out, empty when nobody signed. Manual
+// and Corrected say the office entered the visit or set its times.
 type ProofVisit struct {
 	Date, Start, End  string
 	Minutes           int
 	Service, Employee string
-	Marker            string
+	Manual, Corrected bool
 	Signature         []byte
+}
+
+// serviceText is the service with a note when the office set the times.
+func (v ProofVisit) serviceText() string {
+	switch {
+	case v.Manual:
+		return v.Service + " (nachgetragen)"
+	case v.Corrected:
+		return v.Service + " (korrigiert)"
+	}
+	return v.Service
 }
 
 // ServiceProof is the Leistungsnachweis a payer needs for reimbursement under
@@ -117,11 +128,7 @@ func ServiceProofPDF(p Provider, proof ServiceProof) ([]byte, error) {
 		for j, s := range values {
 			cell(proofColumns[j].width, proofRowHeight, s, "1", 0, proofColumns[j].align, false)
 		}
-		service := v.Service
-		if v.Marker != "" {
-			service += " (" + v.Marker + ")"
-		}
-		wrappedCell(doc, proofColumns[colService].width, service)
+		wrappedCell(doc, proofColumns[colService].width, v.serviceText())
 		wrappedCell(doc, proofColumns[colEmployee].width, v.Employee)
 		sig := proofColumns[colSignature]
 		x, y := doc.GetX(), doc.GetY()
