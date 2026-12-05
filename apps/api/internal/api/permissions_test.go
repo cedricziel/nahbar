@@ -132,6 +132,7 @@ var legacyRoutes = []legacyRoute{
 	{"GET", "/invoices/billable", officePDL, "rechnungen.erstellen"},
 	{"GET", "/invoices/billing-run", officePDL, "rechnungen.erstellen"},
 	{"POST", "/invoices/billing-run", officePDL, "rechnungen.ausstellen"},
+	{"GET", "/invoices/billing-run/bundle", officePDL, "rechnungen.erstellen"},
 	{"GET", "/invoices/export", officePDL, "buchhaltung.exportieren"},
 	{"GET", "/invoices/export/settings", officePDL, "buchhaltung.exportieren"},
 	{"PUT", "/invoices/export/settings", officeOnly, "buchhaltung.einstellen"},

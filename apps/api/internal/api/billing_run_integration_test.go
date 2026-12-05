@@ -1,10 +1,18 @@
 package api
 
 import (
+	"archive/zip"
+	"bytes"
+	"encoding/base64"
+	"encoding/hex"
+	"io"
+	"net/http"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"matthias/api/internal/pdf/pdftest"
 )
 
 var november = time.Date(2026, 11, 3, 9, 0, 0, 0, time.UTC)
@@ -179,4 +187,77 @@ func TestBillingRunValidatesItsInput(t *testing.T) {
 	for _, role := range []string{"field", "teamlead", "client"} {
 		e.expect(t, 403, "GET", "/api/v1/invoices/billing-run?month=2026-11", fx.Tokens[role], nil)
 	}
+}
+
+func TestBillingRunBundlePerPayer(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newBillingRunFx(t)
+	office := fx.Tokens["office"]
+	e.expect(t, 200, "POST", "/api/v1/invoices/billing-run", office, map[string]any{"month": "2026-11",
+		"clientIds": []string{fx.ready, fx.noInsurance, fx.private, fx.notCovered}})
+	scan, _ := base64.StdEncoding.DecodeString(strings.TrimPrefix(testSignature, "data:image/png;base64,"))
+	e.exec(t, `INSERT INTO client_documents (tenant_id, client_id, kind, content_type, filename, size_bytes, data)
+		VALUES ($1,$2,'abtretung','image/png','abtretung.png',$3,$4)`, fx.ID, fx.ready, len(scan), scan)
+	number := e.scalar(t, `SELECT number FROM invoices WHERE client_id=$1`, fx.ready)
+	// A later letterhead change must not reach the issued documents.
+	e.exec(t, `UPDATE tenants SET invoice_footer='Neue Fußzeile' WHERE id=$1`, fx.ID)
+	base := "/api/v1/invoices/billing-run/bundle?month=2026-11&payer="
+
+	rec := e.raw(http.MethodGet, base+fx.PayerID, office)
+	if rec.Code != 200 || rec.Header().Get("Content-Type") != "application/pdf" {
+		t.Fatalf("PDF bundle: %d %s", rec.Code, rec.Body.String())
+	}
+	text := pdftest.Text(rec.Body.Bytes())
+	for _, s := range []string{"Sammelabrechnung November 2026", "1 Rechnung", number, "Leistungsnachweis"} {
+		if !strings.Contains(text, s) {
+			t.Errorf("PDF bundle lacks %q", s)
+		}
+	}
+	if strings.Contains(text, "Ohnenummer") {
+		t.Error("the PDF bundle must not contain drafts")
+	}
+
+	rec = e.raw(http.MethodGet, base+fx.PayerID+"&format=zip", office)
+	if rec.Code != 200 || rec.Header().Get("Content-Type") != "application/zip" {
+		t.Fatalf("ZIP bundle: %d %s", rec.Code, rec.Body.String())
+	}
+	archive, err := zip.NewReader(bytes.NewReader(rec.Body.Bytes()), int64(rec.Body.Len()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, f := range archive.File {
+		names = append(names, f.Name)
+	}
+	frozen := e.scalar(t, `SELECT encode(data, 'hex') FROM invoice_documents d JOIN invoices i ON i.id=d.invoice_id
+		WHERE i.client_id=$1 AND d.kind='invoice'`, fx.ready)
+	if got := zipEntryHex(t, archive.File[1]); got != frozen {
+		t.Error("the bundle must carry the invoice PDF frozen at issue")
+	}
+	want := []string{"00_Deckblatt.pdf", "01_" + number + "_Rechnung.pdf", "01_" + number + "_Leistungsnachweis.pdf",
+		"01_" + number + "_Abtretungserklaerung.png"}
+	if !slices.Equal(names, want) {
+		t.Errorf("ZIP entries %v, want %v", names, want)
+	}
+
+	if text := e.pdfText(t, base+"private", office); !strings.Contains(text, "Privat") {
+		t.Errorf("private bundle lacks the self-payer: %q", text)
+	}
+	e.expect(t, 404, "GET", base+fx.welfareID, office, nil) // only a draft
+	e.expect(t, 400, "GET", base+fx.PayerID+"&format=doc", office, nil)
+	e.expect(t, 403, "GET", base+fx.PayerID, fx.Tokens["client"], nil)
+}
+
+func zipEntryHex(t *testing.T, f *zip.File) string {
+	t.Helper()
+	rc, err := f.Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rc.Close()
+	body, err := io.ReadAll(rc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return hex.EncodeToString(body)
 }

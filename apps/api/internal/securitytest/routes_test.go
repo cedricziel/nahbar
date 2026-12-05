@@ -148,6 +148,7 @@ var routes = []route{
 	{Method: "GET", Pattern: "/api/v1/invoices/billable", Roles: officePDL},
 	{Method: "GET", Pattern: "/api/v1/invoices/billing-run", Roles: officePDL},
 	{Method: "POST", Pattern: "/api/v1/invoices/billing-run", Roles: officePDL},
+	{Method: "GET", Pattern: "/api/v1/invoices/billing-run/bundle", Roles: officePDL},
 	{Method: "GET", Pattern: "/api/v1/invoices/export", Roles: officePDL},
 	{Method: "GET", Pattern: "/api/v1/invoices/export/settings", Roles: officePDL},
 	{Method: "PUT", Pattern: "/api/v1/invoices/export/settings", Roles: []string{"office"}},
