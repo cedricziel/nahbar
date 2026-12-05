@@ -248,20 +248,25 @@ func coreTools() []Tool {
 }
 
 // toolsFor lists the tools grants reach, for the assistant and MCP alike.
-func toolsFor(g Grants) []Tool {
+// toolsFor lists the tools of the caller's active modules that their
+// permissions allow.
+func toolsFor(c *Caller) []Tool {
 	out := make([]Tool, 0, 12)
 	for _, t := range allTools() {
-		if t.Allowed(g) {
+		if c.moduleActive(t.Module()) && t.Allowed(c.Grants) {
 			out = append(out, t)
 		}
 	}
 	return out
 }
 
-func findTool(name string, g Grants) (Tool, error) {
+func findTool(name string, c *Caller) (Tool, error) {
 	for _, t := range allTools() {
 		if t.Name == name {
-			if !t.Allowed(g) {
+			if !c.moduleActive(t.Module()) {
+				return Tool{}, fmt.Errorf("unknown tool %q", name)
+			}
+			if !t.Allowed(c.Grants) {
 				return Tool{}, fmt.Errorf("tool %q is not available with your permissions", name)
 			}
 			return t, nil
@@ -272,7 +277,7 @@ func findTool(name string, g Grants) (Tool, error) {
 
 func (s *Server) runTool(r *http.Request, name string, args map[string]any) (any, error) {
 	claims := claimsFrom(r.Context())
-	tool, err := findTool(name, grantsOf(claims))
+	tool, err := findTool(name, claims)
 	if err != nil {
 		return nil, err
 	}

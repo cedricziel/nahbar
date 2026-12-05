@@ -14,6 +14,11 @@ type userMessage struct {
 // userMessages maps the English message of each user-facing 4xx to its German
 // text. TestUserFacingErrorsHaveGermanMessages keeps it complete.
 var userMessages = map[string]userMessage{
+	"a required module is not active":                                       {"module_prerequisite_inactive", "Erst die vorausgesetzten Module einschalten."},
+	"active modules require this module":                                    {"module_in_use", "Andere eingeschaltete Module setzen dieses Modul voraus. Bitte sie zuerst ausschalten."},
+	"enabled is required":                                                   {"", "Bitte angeben, ob das Modul ein- oder ausgeschaltet werden soll."},
+	"module not found":                                                      {"", "Dieses Modul gibt es nicht."},
+	"the core module cannot be switched off":                                {"core_module", "Der Kern lässt sich nicht ausschalten."},
 	"a DATEV export must stay within one calendar year":                     {"", "Ein DATEV-Export darf nur Rechnungen aus einem Kalenderjahr enthalten."},
 	"a correction reason is required":                                       {"", "Bitte einen Grund für die Korrektur angeben."},
 	"a reason is required to exceed the budget":                             {"", "Bitte begründen, warum das Budget überschritten werden darf."},

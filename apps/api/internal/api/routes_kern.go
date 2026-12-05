@@ -4,6 +4,8 @@ import "matthias/api/internal/erasure"
 
 func (s *Server) kernRoutes(m moduleRouter) {
 	m.get("/me", "", s.me)
+	m.get("/modules", "", s.listModules)
+	m.put("/modules/{key}", "module.verwalten", s.switchModule)
 	m.post("/auth/password", "", s.changePassword)
 
 	m.get("/users", "zugaenge.verwalten", s.listUsers)

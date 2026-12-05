@@ -21,9 +21,10 @@ type RoleRef struct {
 // anew for every request so that changes apply at once.
 type Caller struct {
 	auth.Claims
-	Roles   []RoleRef
-	Grants  Grants
-	Modules []string
+	Roles           []RoleRef
+	Grants          Grants
+	Modules         []string
+	DisabledModules []string
 }
 
 // kind is "kunde" for a login linked to a client and "personal" otherwise.
@@ -91,7 +92,8 @@ func (a *sessionAccess) scanTargets() []any {
 // their grants from the catalog, own roles from the database. Per permission
 // the widest scope wins.
 func newCaller(claims auth.Claims, a sessionAccess) *Caller {
-	c := &Caller{Claims: claims, Roles: roleRefs(a.RoleKeys), Modules: activeModules(a.DisabledModules)}
+	c := &Caller{Claims: claims, Roles: roleRefs(a.RoleKeys),
+		Modules: activeModules(a.DisabledModules), DisabledModules: a.DisabledModules}
 	var system []string
 	for i, r := range c.Roles {
 		if r.System {

@@ -44,6 +44,8 @@ var routes = []route{
 	{Method: "POST", Pattern: "/mcp"},
 
 	{Method: "GET", Pattern: "/api/v1/me"},
+	{Method: "GET", Pattern: "/api/v1/modules"},
+	{Method: "PUT", Pattern: "/api/v1/modules/{key}", Roles: office},
 	{Method: "POST", Pattern: "/api/v1/auth/password"},
 	{Method: "GET", Pattern: "/api/v1/assistant/capabilities"},
 	{Method: "POST", Pattern: "/api/v1/assistant/chat"},

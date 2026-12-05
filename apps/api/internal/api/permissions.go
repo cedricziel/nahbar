@@ -77,6 +77,7 @@ var permissions = []Permission{
 	{Key: "mitarbeitende.bearbeiten", Module: "kern"},
 	{Key: "kataloge.bearbeiten", Module: "kern"},
 	{Key: "mandant.verwalten", Module: "kern"},
+	{Key: "module.verwalten", Module: "kern"},
 	{Key: "bankverbindung.lesen", Module: "kern"},
 	{Key: "datenschutz.verwalten", Module: "kern"},
 	{Key: "aenderungen.lesen", Module: "kern"},
@@ -195,6 +196,7 @@ func (g Grants) scope(permission string) Scope { return g[permission] }
 func (g Grants) has(permission string) bool { return g[permission] != ScopeNone }
 
 var (
+	moduleByKey         = map[string]Module{}
 	permissionByKey     = map[string]Permission{}
 	systemRoleByKey     = map[string]SystemRole{}
 	systemRoleByLegacy  = map[string]SystemRole{}
@@ -202,6 +204,9 @@ var (
 )
 
 func init() {
+	for _, m := range modules {
+		moduleByKey[m.Key] = m
+	}
 	for _, p := range permissions {
 		permissionByKey[p.Key] = p
 	}
