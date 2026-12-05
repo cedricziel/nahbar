@@ -1020,22 +1020,36 @@ class AppState extends ChangeNotifier {
     });
   }
 
+  /// Issues the draft. A [splitBudget] also loads the private invoice the
+  /// API issued for the part the budget does not cover.
   Future<void> issueInvoice(
     String id, {
     bool confirmUnsigned = false,
     bool confirmAssignment = false,
+    bool splitBudget = false,
     String? overrideReason,
   }) async {
     if (connected) {
       return _save(
         id,
-        () => _api.issueInvoice(
-          id,
-          confirmUnsigned: confirmUnsigned,
-          confirmAssignment: confirmAssignment,
-          overrideReason: overrideReason,
-        ),
-        (updated) => _replace(invoices, (i) => i.id == id, updated),
+        () async {
+          final issued = await _api.issueInvoice(
+            id,
+            confirmUnsigned: confirmUnsigned,
+            confirmAssignment: confirmAssignment,
+            splitBudget: splitBudget,
+            overrideReason: overrideReason,
+          );
+          final privateId = issued.splitInvoiceId;
+          return (
+            issued: issued,
+            private: privateId == null ? null : await _api.invoice(privateId),
+          );
+        },
+        (result) {
+          _replace(invoices, (i) => i.id == id, result.issued);
+          if (result.private case final private?) invoices.insert(0, private);
+        },
       );
     }
 

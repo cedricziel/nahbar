@@ -26,7 +26,7 @@ Map<String, dynamic> _invoice(String status) => {
 
 /// A live [AppState] whose API refuses to issue over budget unless the
 /// request confirms the overrun; issue requests land in [issued].
-({AppState state, List<Object?> issued}) _live() {
+({AppState state, List<Object?> issued}) _live({int budgetCents = 13100}) {
   final issued = <Object?>[];
   final dio = Dio();
   dio.interceptors.add(
@@ -38,6 +38,16 @@ Map<String, dynamic> _invoice(String status) => {
         if (path == '/invoices/inv-1/issue') {
           issued.add(request.data);
           final data = request.data as Map;
+          if (data['splitBudget'] == true) {
+            return handler.resolve(
+              ok({
+                ..._invoice('issued'),
+                'totalCents': 13100,
+                'splitInvoiceId': 'inv-2',
+                'splitInvoiceNumber': 'RE-2026-0002',
+              }),
+            );
+          }
           if (data['overrideBudget'] != true) {
             return handler.reject(
               DioException.badResponse(
@@ -50,7 +60,7 @@ Map<String, dynamic> _invoice(String status) => {
                     'error': 'Die Rechnung übersteigt das verfügbare Budget.',
                     'reason': 'budget_exceeded',
                     'totalCents': 21000,
-                    'budgetCents': 13100,
+                    'budgetCents': budgetCents,
                   },
                 ),
               ),
@@ -93,6 +103,14 @@ Map<String, dynamic> _invoice(String status) => {
             'items': [_invoice('draft')],
           }),
           '/invoices/inv-1' => ok(_invoice('draft')),
+          '/invoices/inv-2' => ok({
+            ..._invoice('issued'),
+            'id': 'inv-2',
+            'number': 'RE-2026-0002',
+            'payerName': '',
+            'totalCents': 7900,
+            'splitFromInvoiceId': 'inv-1',
+          }),
           _ => ok({'items': []}),
         });
       },
@@ -113,8 +131,9 @@ void main() {
     WidgetTester tester,
     Widget Function(AppState) page, {
     double width = 1200,
+    int budgetCents = 13100,
   }) async {
-    final live = _live();
+    final live = _live(budgetCents: budgetCents);
     addTearDown(live.state.dispose);
     await tester.runAsync(() => live.state.connect('office@matthias.de', 'pw'));
     tester.view.physicalSize = Size(width, 1600);
@@ -214,4 +233,52 @@ void main() {
       },
     );
   }
+
+  for (final width in [1280.0, 320.0]) {
+    testWidgets('splitting bills the uncovered part privately at $width px', (
+      tester,
+    ) async {
+      final live = await pump(
+        tester,
+        (s) => InvoiceDetailPage(invoiceId: 'inv-1', state: s),
+        width: width,
+      );
+
+      if (width < 600) {
+        await tester.tap(find.byIcon(Icons.more_vert));
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.text('Ausstellen').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Aufteilen'));
+      await tester.pumpAndSettle();
+
+      expect(live.issued, [
+        <String, dynamic>{},
+        {'splitBudget': true},
+      ]);
+      final invoices = {for (final i in live.state.invoices) i.id: i};
+      expect(invoices['inv-1']!.status, 'issued');
+      expect(invoices['inv-2']!.number, 'RE-2026-0002');
+      expect(
+        find.textContaining('RE-2026-0002 berechnet den Rest privat'),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('without any budget there is nothing to split', (tester) async {
+    await pump(
+      tester,
+      (s) => InvoiceDetailPage(invoiceId: 'inv-1', state: s),
+      budgetCents: 0,
+    );
+
+    await tester.tap(find.text('Ausstellen'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Budget überschritten'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Aufteilen'), findsNothing);
+  });
 }
