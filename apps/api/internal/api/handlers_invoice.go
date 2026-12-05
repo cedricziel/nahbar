@@ -125,9 +125,9 @@ func (s *Server) getInvoice(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "invoice not found")
 		return
 	}
-	lines, _ := s.env(r).invoiceLines(id)
-	item.Lines = lines
+	item.Lines, _ = s.env(r).invoiceLines(id)
 	item.Payments, _ = s.env(r).invoicePayments(id)
+	item.Documents, _ = s.env(r).invoiceDocuments(id)
 	_ = s.q(r).QueryRow(r.Context(), `SELECT count(*) FROM visits WHERE tenant_id=$1 AND invoice_id=$2 AND signature_data=''`,
 		c.TenantID, id).Scan(&item.UnsignedVisitCount)
 	writeJSON(w, http.StatusOK, item)
@@ -473,8 +473,18 @@ func (e actionEnv) issueInvoice(id string, req issueInvoiceRequest) (Invoice, *a
 		if refusal != nil {
 			return Invoice{}, refusal
 		}
+		privateSums, err := e.freezeDocuments(splitAudit["privateInvoiceId"].(string), false, docInvoice)
+		if err != nil {
+			return Invoice{}, refuse(http.StatusInternalServerError, "could not store invoice documents")
+		}
+		splitAudit["privateInvoiceSha256"] = privateSums[docInvoice]
 		after["budgetSplit"] = splitAudit
 	}
+	sums, err := e.freezeDocuments(id, false, docInvoice, docProof)
+	if err != nil {
+		return Invoice{}, refuse(http.StatusInternalServerError, "could not store invoice documents")
+	}
+	after["invoiceSha256"], after["proofSha256"] = sums[docInvoice], sums[docProof]
 	if override != nil {
 		after["budgetOverride"] = override
 	}
@@ -616,6 +626,11 @@ func (s *Server) cancelInvoice(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	sums, err := s.env(r).freezeDocuments(stornoID, false, docInvoice)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not store credit note document")
+		return
+	}
 	if _, err := s.q(r).Exec(r.Context(), `UPDATE invoices SET status='cancelled' WHERE tenant_id=$1 AND id=$2`, c.TenantID, id); err != nil {
 		fail(w, http.StatusInternalServerError, "could not cancel invoice")
 		return
@@ -626,7 +641,8 @@ func (s *Server) cancelInvoice(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.audit(r, "cancel", "invoice", id, map[string]any{"status": status},
-		map[string]any{"status": "cancelled", "reason": reason, "creditNoteId": stornoID, "creditNoteNumber": stornoNumber})
+		map[string]any{"status": "cancelled", "reason": reason, "creditNoteId": stornoID, "creditNoteNumber": stornoNumber,
+			"creditNoteSha256": sums[docInvoice]})
 	item, _ := scanInvoice(s.q(r).QueryRow(r.Context(), invoiceSelect+" WHERE i.tenant_id=$1 AND i.id=$2", c.TenantID, stornoID))
 	item.Lines, _ = s.env(r).invoiceLines(stornoID)
 	writeJSON(w, http.StatusCreated, item)
@@ -648,16 +664,12 @@ func (s *Server) invoicePDF(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "invoice not found")
 		return
 	}
-	body, err := s.env(r).renderInvoice(inv)
+	body, err := s.env(r).invoiceDocument(inv, docInvoice)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not render pdf")
 		return
 	}
-	filename := "Rechnungsentwurf"
-	if inv.Number != "" {
-		filename = "Rechnung_" + inv.Number
-	}
-	writePDF(w, filename, body)
+	writePDF(w, documentName(inv, docInvoice), body)
 }
 
 func writePDF(w http.ResponseWriter, filename string, body []byte) {

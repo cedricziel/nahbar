@@ -25,16 +25,12 @@ func (s *Server) invoiceProofPDF(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "invoice not found")
 		return
 	}
-	body, err := s.env(r).renderProof(inv)
+	body, err := s.env(r).invoiceDocument(inv, docProof)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not render pdf")
 		return
 	}
-	name := "Leistungsnachweis"
-	if inv.Number != "" {
-		name += "_" + inv.Number
-	}
-	writePDF(w, name, body)
+	writePDF(w, documentName(inv, docProof), body)
 }
 
 // clientProofPDF renders the Leistungsnachweis of a client's completed visits
