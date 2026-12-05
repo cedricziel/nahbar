@@ -69,11 +69,25 @@ Standard: alle Rollen dürfen Apps verbinden, denn die Werkzeugliste ist bereits
 
 ### 11. Umsetzungsdetails
 
-- Die Metadaten stehen auch unter `/.well-known/openid-configuration` (und `…/mcp`), weil manche Clients diesen Namen zuerst abfragen. Nahbar bietet kein OpenID Connect.
+- Die Metadaten stehen nur unter `/.well-known/oauth-authorization-server` (und `…/mcp`). Der OpenID-Name entfällt: Nahbar ist ein OAuth-2.0-Server ohne ID-Token, Userinfo und JWKS, und die MCP-Spezifikation verlangt, dass Clients zuerst den Namen nach RFC 8414 abfragen (claude.ai tut das). nginx leitet den OpenID-Pfad weiter, damit ein abfragender Client das 404 der API statt des HTML der App erhält.
 - Als `resource` akzeptiert der Server `<PUBLIC_BASE_URL>/mcp`, mit abschließendem Schrägstrich und ohne `/mcp`; das Token trägt immer `<PUBLIC_BASE_URL>/mcp`. Eine fehlende Angabe ist zulässig.
 - `offline_access` steht in `scopes_supported`, weil ChatGPT und claude.ai es für Refresh-Token anfragen. Der Scope schränkt nichts ein.
 - Weiterleitungs-URIs gelten exakt, auch im Port. Das weicht von RFC 8252 ab (Port beliebig bei Loopback), weil jede Anmeldung eines Loopback-Clients ihre URI ohnehin selbst registriert.
 - Der Widerrufsgrund steht in `audit_log.after.reason`: `revoked_by_user`, `revoked_by_admin`, `revoked_by_client`, `code_reuse` oder `refresh_reuse`.
+
+### 12. Härtung nach der Prüfung
+
+- **Passwortwechsel:** Ein Trigger auf `users.password_hash` widerruft alle Freigaben des Benutzers (Grund `password_changed`, Token und Codes gelöscht). `token_version` taugt dafür nicht, weil auch Rollen- und Statuswechsel sie erhöhen; ein Rollenwechsel soll ohne neue Verbindung wirken, Sperren greifen schon über `user_can_sign_in`.
+- **Doppelgänger:** Weiterleitungs-Hosts werden mit IDNA (UTS 46) nach ASCII gewandelt und nur als DNS-Name oder IP zugelassen; das Gespeicherte und Angezeigte ist Punycode. Vor der Umwandlung scheiden Zeichen aus, die keine Buchstabe, Ziffer, Markierung, Bindestrich oder Punkt sind (so auch Zero-Width- und Richtungszeichen). Gemischte Schriften lässt Nahbar zu, denn die Anzeige als `xn--…` zeigt sie unverwechselbar. Der Client-Name darf nur druckbare Zeichen enthalten (`unicode.IsPrint`).
+- **Registrierungsbudget:** je IPv4-Adresse oder IPv6-/64, dazu eine Obergrenze über alle Adressen vom Zehnfachen des Adressbudgets (Standard 100 je Minute), ohne neue Variable.
+- **Aufräumen** (`cmd/retention`, Scheduler): abgelaufene Codes und Token, verbrauchte Refresh-Token erst nach ihrem eigenen Ablauf (für die Wiederverwendungserkennung), nie eingelöste Freigaben nach 24 Stunden, Freigaben nach 90 Tagen, Clients ohne Einwilligung nach 24 Stunden. Widerrufene Freigaben bleiben für den Audit-Trail.
+- **Höchstdauer:** 90 Tage ab Einwilligung, unabhängig von der Rotation. Zugriffs- und Refresh-Token laufen spätestens dann ab; danach verbindet die Nutzerin die App neu.
+- **Refresh-Wiederverwendung bleibt streng** (RFC 9700 4.14). Ein wiederholter oder paralleler Refresh trennt die Verbindung; das ist dokumentiert. Eine Karenzzeit für Wiederholungen würde den Schutz gegen gestohlene Token aufweichen.
+- **Cookie:** Über https heißt es `__Host-nahbar_oauth_csrf` (Secure, Path=/), lokal über http bleibt der einfache Name, weil Browser das Präfix dort ablehnen.
+- **Ticket:** Die `jti` des Einwilligungstickets steht eindeutig an der Freigabe (`oauth_grants.ticket_id`); ein zweiter Einlösungsversuch scheitert am Index.
+- **Grant-Typen:** Ein Client bekommt nur dann ein Refresh-Token, wenn er `refresh_token` registriert hat. Fehlt `grant_types`, trägt Nahbar beide ein, abweichend vom RFC-7591-Standard (nur `authorization_code`). Grund: claude.ai meldet beide, und ein Client, der dazu schweigt, soll nicht stündlich neu anmelden müssen. Das Risiko ist gering, denn ein ungenutztes Refresh-Token liegt beim Client und endet nach spätestens 90 Tagen.
+- **`invalid_client`** am Tokenendpunkt antwortet mit `401` und `WWW-Authenticate: Basic realm="nahbar-oauth"` (RFC 6749 5.2).
+- **Audit-Prüfung:** Jeder Tool-Aufruf, auch ein lesender, schreibt `assistant.tool` mit `oauth_grant_id`; ein Test deckt das ab.
 
 ## Risks / Trade-offs
 

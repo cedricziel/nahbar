@@ -9,8 +9,6 @@ func init() {
 		route{Method: "GET", Pattern: "/.well-known/oauth-protected-resource/mcp", Public: true},
 		route{Method: "GET", Pattern: "/.well-known/oauth-authorization-server", Public: true},
 		route{Method: "GET", Pattern: "/.well-known/oauth-authorization-server/mcp", Public: true},
-		route{Method: "GET", Pattern: "/.well-known/openid-configuration", Public: true},
-		route{Method: "GET", Pattern: "/.well-known/openid-configuration/mcp", Public: true},
 	)
 }
 func init() {

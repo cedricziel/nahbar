@@ -28,7 +28,7 @@ const (
 
 // OAuth scope vocabulary. Every grant carries the user's full role, so there
 // is one scope; offline_access is accepted because clients send it when the
-// metadata lists it, and refresh tokens are always issued.
+// metadata lists it. Refresh tokens follow the registered grant types, not the scope.
 const (
 	oauthScopeMCP     = "mcp"
 	oauthScopeOffline = "offline_access"

@@ -57,6 +57,8 @@ type Server struct {
 	telemetryRelay   http.Handler
 	// registerLimiter caps OAuth client registrations per client address.
 	registerLimiter *ratelimit.Limiter
+	// registerAllLimiter caps registrations from every address together.
+	registerAllLimiter *ratelimit.Limiter
 	// ticketKey signs OAuth consent tickets; see ticketKeyFor.
 	ticketKey []byte
 }
@@ -68,7 +70,10 @@ func New(cfg config.Config, pool *pgxpool.Pool) *Server {
 		telemetryLimiter: ratelimit.New(cfg.TelemetryRateLimitPerMinute, nil),
 		telemetryRelay:   telemetry.NewRelayFromEnv(),
 		registerLimiter:  ratelimit.New(cfg.OAuthRegisterRateLimitPerMinute, nil),
-		ticketKey:        ticketKeyFor(cfg.JWTSecret),
+		// Ten addresses' worth: spread-out floods hit the global cap, a busy
+		// office behind one address does not.
+		registerAllLimiter: ratelimit.New(cfg.OAuthRegisterRateLimitPerMinute*10, nil),
+		ticketKey:          ticketKeyFor(cfg.JWTSecret),
 	}
 	if cfg.AssistantLLMBaseURL != "" && cfg.AssistantLLMModel != "" {
 		s.llm = llm.New(cfg.AssistantLLMBaseURL, cfg.AssistantLLMAPIKey, cfg.AssistantLLMModel)
@@ -155,11 +160,10 @@ func (s *Server) Handler() http.Handler {
 	r.Post("/oauth/revoke", s.revoke)
 	r.Get("/.well-known/oauth-protected-resource", s.protectedResourceMetadata)
 	r.Get("/.well-known/oauth-protected-resource/mcp", s.protectedResourceMetadata)
-	// ChatGPT is reported to probe the path-suffixed and OIDC-style names too.
-	for _, name := range []string{"oauth-authorization-server", "openid-configuration"} {
-		r.Get("/.well-known/"+name, s.authorizationServerMetadata)
-		r.Get("/.well-known/"+name+"/mcp", s.authorizationServerMetadata)
-	}
+	// Clients derive the path-suffixed name from the MCP URL (RFC 8414). There
+	// is no openid-configuration: Nahbar is an OAuth server, not an OpenID provider.
+	r.Get("/.well-known/oauth-authorization-server", s.authorizationServerMetadata)
+	r.Get("/.well-known/oauth-authorization-server/mcp", s.authorizationServerMetadata)
 
 	r.Route("/api/v1", func(r chi.Router) {
 		r.Post("/auth/login", s.login)

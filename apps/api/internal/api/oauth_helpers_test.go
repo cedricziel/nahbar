@@ -95,7 +95,7 @@ func authzQuery(clientID, challenge string) url.Values {
 func csrfOf(t *testing.T, rec *httptest.ResponseRecorder) *http.Cookie {
 	t.Helper()
 	for _, c := range rec.Result().Cookies() {
-		if c.Name == csrfCookieName {
+		if strings.HasSuffix(c.Name, csrfCookieName) {
 			return c
 		}
 	}

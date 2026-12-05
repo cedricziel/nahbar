@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"net/url"
 	"strings"
 	"testing"
@@ -219,4 +220,129 @@ func TestRevokeDoesNotRevealOrTouchForeignTokens(t *testing.T) {
 	}
 	oauthErrorOf(t, e.postForm("/oauth/revoke", url.Values{}), 400, "invalid_request")
 	_ = clientID
+}
+
+func TestPasswordChangeEndsEveryGrantOfTheUser(t *testing.T) {
+	for name, change := range map[string]string{
+		"new password": `UPDATE users SET password_hash='$argon2id$other', password_changed_at=now() WHERE tenant_id=$1 AND role='office'`,
+		"reset link":   `UPDATE users SET password_hash=NULL WHERE tenant_id=$1 AND role='office'`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := oauthEnv(t, nil)
+			fx := e.newTenant(t)
+			clientID, tokens := e.connect(t, fx, "office")
+			_, other := e.connect(t, fx, "pdl")
+
+			e.exec(t, change, fx.ID)
+
+			if e.accessValid(t, tokens["access_token"].(string)) {
+				t.Error("the access token survived the password change")
+			}
+			oauthErrorOf(t, e.postForm("/oauth/token", refreshForm(clientID, tokens["refresh_token"].(string))), 400, "invalid_grant")
+			if got := e.scalar(t, `SELECT revoked_reason FROM oauth_grants g JOIN users u ON u.id=g.user_id WHERE g.tenant_id=$1 AND u.role='office'`, fx.ID); got != "password_changed" {
+				t.Errorf("revoked_reason = %q", got)
+			}
+			if !e.accessValid(t, other["access_token"].(string)) {
+				t.Error("another user's grant was revoked")
+			}
+			if n := e.scalar(t, `SELECT count(*)::text FROM audit_log WHERE tenant_id=$1 AND action='oauth.revoke' AND oauth_grant_id IS NOT NULL AND after->>'reason'='password_changed'`, fx.ID); n != "1" {
+				t.Errorf("the revocation is audited %s times, want once", n)
+			}
+		})
+	}
+}
+
+func TestRoleChangeKeepsTheGrantAlive(t *testing.T) {
+	e := oauthEnv(t, nil)
+	fx := e.newTenant(t)
+	clientID, tokens := e.connect(t, fx, "office")
+
+	e.exec(t, `UPDATE users SET role='teamlead' WHERE tenant_id=$1 AND role='office'`, fx.ID)
+
+	if !e.accessValid(t, tokens["access_token"].(string)) {
+		t.Error("a role change must apply without a reconnect")
+	}
+	if rec := e.postForm("/oauth/token", refreshForm(clientID, tokens["refresh_token"].(string))); rec.Code != 200 {
+		t.Errorf("refresh after a role change: %d %s", rec.Code, rec.Body)
+	}
+}
+
+// registerAndConnect registers a client through the API with the given
+// grant_types (none: field omitted) and walks the authorization for it.
+func (e *itEnv) registerAndConnect(t *testing.T, fx tenantFx, grantTypes []string) (clientID string, tokens map[string]any) {
+	t.Helper()
+	body := registration(nil)
+	if grantTypes != nil {
+		body["grant_types"] = grantTypes
+	}
+	rec := e.postJSON("/oauth/register", body)
+	if rec.Code != 201 {
+		t.Fatalf("register: %d %s", rec.Code, rec.Body)
+	}
+	clientID = decodeBody(t, rec)["client_id"].(string)
+	t.Cleanup(func() { _, _ = e.owner.Exec(context.Background(), `DELETE FROM oauth_clients WHERE id=$1`, clientID) })
+	verifier, challenge := pkcePair()
+	code, _ := e.authorize(t, fx, "office", clientID, challenge)
+	rec = e.postForm("/oauth/token", tokenForm(clientID, code, verifier))
+	if rec.Code != 200 {
+		t.Fatalf("token: %d %s", rec.Code, rec.Body)
+	}
+	return clientID, decodeBody(t, rec)
+}
+
+func TestRefreshTokensFollowTheRegisteredGrantTypes(t *testing.T) {
+	e := oauthEnv(t, nil)
+	fx := e.newTenant(t)
+
+	_, both := e.registerAndConnect(t, fx, []string{"authorization_code", "refresh_token"})
+	if _, ok := both["refresh_token"]; !ok {
+		t.Error("a client that registered refresh_token gets one")
+	}
+	_, omitted := e.registerAndConnect(t, fx, nil)
+	if _, ok := omitted["refresh_token"]; !ok {
+		t.Error("a client that left grant_types out registers both, so it gets one")
+	}
+
+	clientID, codeOnly := e.registerAndConnect(t, fx, []string{"authorization_code"})
+	if _, ok := codeOnly["refresh_token"]; ok {
+		t.Error("a client that registered authorization_code only must not receive a refresh token")
+	}
+	if n := e.scalar(t, `SELECT count(*)::text FROM oauth_tokens t JOIN oauth_grants g ON g.id=t.grant_id WHERE g.client_id=$1 AND t.kind='refresh'`, clientID); n != "0" {
+		t.Errorf("%s refresh tokens stored for it", n)
+	}
+	oauthErrorOf(t, e.postForm("/oauth/token", refreshForm(clientID, "nrt_anything")), 400, "unauthorized_client")
+}
+
+func TestUnknownClientAtTheTokenEndpointGets401WithAChallenge(t *testing.T) {
+	e := oauthEnv(t, nil)
+	rec := e.postForm("/oauth/token", url.Values{"grant_type": {"refresh_token"}, "client_id": {"00000000-0000-0000-0000-000000000000"}})
+	oauthErrorOf(t, rec, 401, "invalid_client")
+	if got := rec.Header().Get("WWW-Authenticate"); !strings.HasPrefix(got, "Bearer") && !strings.HasPrefix(got, "Basic") {
+		t.Errorf("WWW-Authenticate = %q, want a challenge (RFC 6749 5.2)", got)
+	}
+}
+
+func TestGrantLifetimeIsCapped(t *testing.T) {
+	e := oauthEnv(t, nil)
+	fx := e.newTenant(t)
+	clientID, tokens := e.connect(t, fx, "office")
+	grant := e.scalar(t, `SELECT id::text FROM oauth_grants WHERE tenant_id=$1`, fx.ID)
+
+	// Close to the cap, rotation cannot hand out tokens that outlive the grant.
+	e.exec(t, `UPDATE oauth_grants SET created_at = now() - interval '2159 hours' WHERE id=$1`, grant)
+	rec := e.postForm("/oauth/token", refreshForm(clientID, tokens["refresh_token"].(string)))
+	if rec.Code != 200 {
+		t.Fatalf("refresh near the cap: %d %s", rec.Code, rec.Body)
+	}
+	next := decodeBody(t, rec)
+	if got := e.scalar(t, `SELECT (expires_at <= now() + interval '1 hour 1 minute')::text FROM oauth_tokens WHERE token_hash=$1`, hashOpaqueToken(next["refresh_token"].(string))); got != "true" {
+		t.Error("the new refresh token outlives the grant's lifetime")
+	}
+	if got := e.scalar(t, `SELECT (expires_at <= now() + interval '1 hour 1 minute')::text FROM oauth_tokens WHERE token_hash=$1`, hashOpaqueToken(next["access_token"].(string))); got != "true" {
+		t.Error("the new access token outlives the grant's lifetime")
+	}
+
+	// Past the cap the grant is over.
+	e.exec(t, `UPDATE oauth_grants SET created_at = now() - interval '2184 hours' WHERE id=$1`, grant)
+	oauthErrorOf(t, e.postForm("/oauth/token", refreshForm(clientID, next["refresh_token"].(string))), 400, "invalid_grant")
 }

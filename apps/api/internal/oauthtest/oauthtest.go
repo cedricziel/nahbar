@@ -232,7 +232,7 @@ func (c *Client) Authorize(a Authz, email, password string) (string, error) {
 func (c *Client) csrf() string {
 	u, _ := url.Parse(c.Base + "/oauth/authorize")
 	for _, cookie := range c.HTTP.Jar.Cookies(u) {
-		if cookie.Name == "nahbar_oauth_csrf" {
+		if strings.HasSuffix(cookie.Name, "nahbar_oauth_csrf") {
 			return cookie.Value
 		}
 	}

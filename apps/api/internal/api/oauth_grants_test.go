@@ -96,3 +96,13 @@ func TestGrantsAreRevokedByTheirOwnerOrByOfficeAndPDL(t *testing.T) {
 		t.Fatalf("revoked grants kept %s tokens", got)
 	}
 }
+
+func TestGrantsPastTheirLifetimeAreNotListedAsConnected(t *testing.T) {
+	e := oauthEnv(t, nil)
+	fx := e.newTenant(t)
+	e.connect(t, fx, "office")
+	e.exec(t, `UPDATE oauth_grants SET created_at = now() - interval '91 days' WHERE tenant_id=$1`, fx.ID)
+	if got := e.grantItems(t, fx.Tokens["office"], ""); len(got) != 0 {
+		t.Fatalf("an over-age grant is still listed: %v", got)
+	}
+}

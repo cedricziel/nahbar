@@ -2,6 +2,7 @@ package api
 
 import (
 	"github.com/golang-jwt/jwt/v5"
+	"html"
 	"net/http"
 	"net/url"
 	"strings"
@@ -20,7 +21,7 @@ func TestAuthorizeShowsLoginPageWithStrictHeaders(t *testing.T) {
 		t.Fatalf("status %d: %s", rec.Code, rec.Body)
 	}
 	body := rec.Body.String()
-	for _, want := range []string{`lang="de"`, "Mein Assistent", `name="password"`, "code_challenge=" + challenge} {
+	for _, want := range []string{`lang="de"`, "Mein Assistent", "client.example", `name="password"`, "code_challenge=" + challenge} {
 		if !strings.Contains(body, want) {
 			t.Errorf("page lacks %q", want)
 		}
@@ -41,8 +42,21 @@ func TestAuthorizeShowsLoginPageWithStrictHeaders(t *testing.T) {
 		t.Error("missing framing or caching headers")
 	}
 	cookie := csrfOf(t, rec)
-	if !cookie.HttpOnly || cookie.SameSite != http.SameSiteStrictMode || cookie.Path != "/oauth/" {
-		t.Errorf("CSRF cookie flags: %+v", cookie)
+	// testBase is https, so the cookie takes the __Host- prefix: Secure, Path=/, no Domain.
+	if cookie.Name != "__Host-nahbar_oauth_csrf" || !cookie.Secure || !cookie.HttpOnly || cookie.SameSite != http.SameSiteStrictMode || cookie.Path != "/" || cookie.Domain != "" {
+		t.Errorf("CSRF cookie: %+v", cookie)
+	}
+}
+
+func TestCSRFCookieKeepsAPlainNameOverLocalHTTP(t *testing.T) {
+	e := oauthEnv(t, func(c *config.Config) { c.PublicBaseURL = "http://localhost:8080" })
+	_, challenge := pkcePair()
+	id := e.newClient(t, "Mein Assistent")
+	q := authzQuery(id, challenge)
+	q.Set("resource", "http://localhost:8080/mcp")
+	cookie := csrfOf(t, e.send("GET", "/oauth/authorize?"+q.Encode(), nil))
+	if cookie.Name != "nahbar_oauth_csrf" || cookie.Secure || !cookie.HttpOnly {
+		t.Errorf("CSRF cookie over http: %+v", cookie)
 	}
 }
 
@@ -329,4 +343,25 @@ func TestLoginStillWorksForTheApp(t *testing.T) {
 	fx := e.newTenant(t)
 	e.expect(t, 200, "POST", "/api/v1/auth/login", "", map[string]string{"email": "office@" + fx.Slug + ".test", "password": testPassword})
 	e.expect(t, 401, "POST", "/api/v1/auth/login", "", map[string]string{"email": "office@" + fx.Slug + ".test", "password": "nope"})
+}
+
+func TestConsentTicketWorksOnce(t *testing.T) {
+	e := oauthEnv(t, nil)
+	fx := e.newTenant(t)
+	_, challenge := pkcePair()
+	id := e.newClient(t, "Mein Assistent")
+	q := authzQuery(id, challenge)
+	cookie := csrfOf(t, e.send("GET", "/oauth/authorize?"+q.Encode(), nil))
+	ticket := html.UnescapeString(ticketRe.FindStringSubmatch(e.loginStep(q, cookie, "office@"+fx.Slug+".test", testPassword).Body.String())[1])
+
+	if rec := e.consentStep(ticket, cookie, "allow"); rec.Code != 303 || !strings.Contains(rec.Header().Get("Location"), "code=") {
+		t.Fatalf("first use: %d %s", rec.Code, rec.Header().Get("Location"))
+	}
+	rec := e.consentStep(ticket, cookie, "allow")
+	if rec.Code != 400 || rec.Header().Get("Location") != "" {
+		t.Fatalf("replayed ticket: %d %q", rec.Code, rec.Header().Get("Location"))
+	}
+	if n := e.scalar(t, `SELECT count(*)::text FROM oauth_grants WHERE tenant_id=$1`, fx.ID); n != "1" {
+		t.Fatalf("a replayed ticket created %s grants", n)
+	}
 }

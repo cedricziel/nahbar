@@ -12,7 +12,8 @@
 //
 // The job also deletes webhook deliveries from the log once they are
 // WebhookDeliveryDays old; they hold no payload, but they name the events a
-// tenant's systems received.
+// tenant's systems received. OAuth codes, tokens, unused grants and clients are
+// removed as oauth.go describes.
 //
 // The job runs as the application role, one transaction per tenant with the
 // tenant context set, so row-level security applies exactly as it does for
@@ -239,12 +240,13 @@ func Schedule(ctx context.Context, interval time.Duration, run func(context.Cont
 }
 
 // RunAndLog is the scheduled unit of work: the purge of location data and
-// history, then the webhook delivery log purge and the erasure of archived
-// records. Outcomes are logged.
+// history, then the webhook delivery log and OAuth purges and the erasure of
+// archived records. Outcomes are logged.
 func RunAndLog(pool *pgxpool.Pool, days int) func(context.Context) {
 	return func(ctx context.Context) {
 		_ = PurgeAndLog(ctx, pool, days)
 		_ = PurgeDeliveriesAndLog(ctx, pool)
+		_ = PurgeOAuthAndLog(ctx, pool)
 		_ = EraseAndLog(ctx, pool)
 	}
 }

@@ -5,6 +5,8 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+
+	"matthias/api/internal/retention"
 )
 
 // listOAuthGrants lists the apps connected to the caller's account. Office and
@@ -20,13 +22,15 @@ func (s *Server) listOAuthGrants(w http.ResponseWriter, r *http.Request) {
 	rows, err := s.q(r).Query(r.Context(), `
 		SELECT g.id::text, g.client_id::text, c.client_name, c.redirect_uris[1], g.user_id::text, u.name, u.role,
 		       g.activated_at, g.last_used_at,
-		       (SELECT max(t.expires_at) FROM oauth_tokens t WHERE t.grant_id = g.id AND t.kind = 'refresh' AND t.used_at IS NULL)
+		       LEAST((SELECT max(t.expires_at) FROM oauth_tokens t WHERE t.grant_id = g.id AND t.kind = 'refresh' AND t.used_at IS NULL),
+		             g.created_at + make_interval(days => $4))
 		FROM oauth_grants g
 		JOIN oauth_clients c ON c.id = g.client_id
 		JOIN users u ON u.id = g.user_id
 		WHERE g.tenant_id = $1 AND g.activated_at IS NOT NULL AND g.revoked_at IS NULL
+		  AND g.created_at > now() - make_interval(days => $4)
 		  AND ($2 OR g.user_id = $3)
-		ORDER BY g.activated_at DESC`, claims.TenantID, wholeTenant, claims.UserID)
+		ORDER BY g.activated_at DESC`, claims.TenantID, wholeTenant, claims.UserID, retention.OAuthGrantDays)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not load connected apps")
 		return

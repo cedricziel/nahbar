@@ -8,17 +8,23 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"matthias/api/internal/auth"
+	"matthias/api/internal/retention"
 )
 
 const (
 	accessTokenTTL  = time.Hour
 	refreshTokenTTL = 30 * 24 * time.Hour
 	maxTokenForm    = 16 << 10
+
+	// maxGrantLifetime bounds a grant from its consent, however often its
+	// refresh token is rotated: after that the user connects the app again.
+	maxGrantLifetime = retention.OAuthGrantDays * 24 * time.Hour
 )
 
 // oauthFailure is an RFC 6749 error to send after the transaction has ended.
@@ -42,7 +48,9 @@ func (s *Server) token(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	form := r.PostForm
-	if _, ok := s.loadOAuthClient(r.Context(), form.Get("client_id")); !ok {
+	client, ok := s.loadOAuthClient(r.Context(), form.Get("client_id"))
+	if !ok {
+		w.Header().Set("WWW-Authenticate", `Basic realm="nahbar-oauth", charset="UTF-8"`)
 		oauthError(w, http.StatusUnauthorized, "invalid_client", "client_id is missing or unknown")
 		return
 	}
@@ -59,6 +67,10 @@ func (s *Server) token(w http.ResponseWriter, r *http.Request) {
 	case "authorization_code":
 		resp, failure, err = s.exchangeCode(r.Context(), form)
 	case "refresh_token":
+		if !slices.Contains(client.GrantTypes, "refresh_token") {
+			failure = &oauthFailure{http.StatusBadRequest, "unauthorized_client", "the client did not register the refresh_token grant type"}
+			break
+		}
 		resp, failure, err = s.exchangeRefreshToken(r.Context(), form)
 	case "":
 		failure = &oauthFailure{http.StatusBadRequest, "invalid_request", "grant_type is required"}
@@ -104,15 +116,16 @@ func (s *Server) exchangeCode(ctx context.Context, form url.Values) (map[string]
 	err := s.withTenantTx(ctx, tenantID, func(tx pgx.Tx) error {
 		var (
 			codeID, grantID, storedRedirect, challenge, grantClient, userID string
-			expires                                                         time.Time
+			expires, grantCreated                                           time.Time
 			used, revoked                                                   *time.Time
+			grantTypes                                                      []string
 		)
 		err := tx.QueryRow(ctx, `
 			SELECT c.id::text, c.grant_id::text, c.redirect_uri, c.code_challenge, c.expires_at, c.used_at,
-			       g.client_id::text, g.user_id::text, g.revoked_at
-			FROM oauth_codes c JOIN oauth_grants g ON g.id = c.grant_id
+			       g.client_id::text, g.user_id::text, g.revoked_at, g.created_at, cl.grant_types
+			FROM oauth_codes c JOIN oauth_grants g ON g.id = c.grant_id JOIN oauth_clients cl ON cl.id = g.client_id
 			WHERE c.code_hash = $1 FOR UPDATE OF c`, hash).
-			Scan(&codeID, &grantID, &storedRedirect, &challenge, &expires, &used, &grantClient, &userID, &revoked)
+			Scan(&codeID, &grantID, &storedRedirect, &challenge, &expires, &used, &grantClient, &userID, &revoked, &grantCreated, &grantTypes)
 		if err != nil {
 			failure = invalidGrant("the code is unknown or expired")
 			return nil
@@ -145,7 +158,7 @@ func (s *Server) exchangeCode(ctx context.Context, form url.Values) (map[string]
 		if _, err := tx.Exec(ctx, `UPDATE oauth_grants SET activated_at = now(), last_used_at = now() WHERE id = $1`, grantID); err != nil {
 			return err
 		}
-		if resp, err = s.issueTokens(ctx, tx, tenantID, grantID); err != nil {
+		if resp, err = s.issueTokens(ctx, tx, tenantID, grantID, grantCreated.Add(maxGrantLifetime), slices.Contains(grantTypes, "refresh_token")); err != nil {
 			return err
 		}
 		s.auditAs(ctx, tx, claims, "oauth.token", "oauth_grant", grantID, nil, map[string]any{"grantType": "authorization_code", "clientId": grantClient})
@@ -172,14 +185,14 @@ func (s *Server) exchangeRefreshToken(ctx context.Context, form url.Values) (map
 	err := s.withTenantTx(ctx, tenantID, func(tx pgx.Tx) error {
 		var (
 			tokenID, grantID, grantClient, userID string
-			expires                               time.Time
+			expires, grantCreated                 time.Time
 			used, revoked                         *time.Time
 		)
 		err := tx.QueryRow(ctx, `
-			SELECT t.id::text, t.grant_id::text, t.expires_at, t.used_at, g.client_id::text, g.user_id::text, g.revoked_at
+			SELECT t.id::text, t.grant_id::text, t.expires_at, t.used_at, g.client_id::text, g.user_id::text, g.revoked_at, g.created_at
 			FROM oauth_tokens t JOIN oauth_grants g ON g.id = t.grant_id
 			WHERE t.token_hash = $1 AND t.kind = 'refresh' FOR UPDATE OF t`, hash).
-			Scan(&tokenID, &grantID, &expires, &used, &grantClient, &userID, &revoked)
+			Scan(&tokenID, &grantID, &expires, &used, &grantClient, &userID, &revoked, &grantCreated)
 		if err != nil {
 			failure = invalidGrant("the refresh token is unknown or expired")
 			return nil
@@ -194,8 +207,13 @@ func (s *Server) exchangeRefreshToken(ctx context.Context, form url.Values) (map
 			failure = invalidGrant("the refresh token was already used")
 			return nil
 		}
+		grantEnd := grantCreated.Add(maxGrantLifetime)
 		if revoked != nil || time.Now().After(expires) {
 			failure = invalidGrant("the refresh token is unknown or expired")
+			return nil
+		}
+		if time.Now().After(grantEnd) {
+			failure = invalidGrant("the grant reached its maximum lifetime, connect the app again")
 			return nil
 		}
 		claims, err := s.oauthUserClaims(ctx, tx, tenantID, userID, grantID)
@@ -209,7 +227,7 @@ func (s *Server) exchangeRefreshToken(ctx context.Context, form url.Values) (map
 		if _, err := tx.Exec(ctx, `UPDATE oauth_grants SET last_used_at = now() WHERE id = $1`, grantID); err != nil {
 			return err
 		}
-		if resp, err = s.issueTokens(ctx, tx, tenantID, grantID); err != nil {
+		if resp, err = s.issueTokens(ctx, tx, tenantID, grantID, grantEnd, true); err != nil {
 			return err
 		}
 		s.auditAs(ctx, tx, claims, "oauth.refresh", "oauth_grant", grantID, nil, map[string]any{"clientId": grantClient})
@@ -218,32 +236,39 @@ func (s *Server) exchangeRefreshToken(ctx context.Context, form url.Values) (map
 	return resp, failure, err
 }
 
-// issueTokens stores a fresh access and refresh token for the grant and
-// returns the RFC 6749 token response.
-func (s *Server) issueTokens(ctx context.Context, tx pgx.Tx, tenantID, grantID string) (map[string]any, error) {
-	access, accessHash, err := newOpaqueToken(accessTokenPrefix)
-	if err != nil {
-		return nil, err
-	}
-	refresh, refreshHash, err := newOpaqueToken(refreshTokenPrefix)
-	if err != nil {
-		return nil, err
-	}
+// issueTokens stores a fresh access token, and a refresh token when the client
+// registered for one, and returns the RFC 6749 token response. Neither token
+// outlives grantEnd, the end of the grant's maximum lifetime.
+func (s *Server) issueTokens(ctx context.Context, tx pgx.Tx, tenantID, grantID string, grantEnd time.Time, withRefresh bool) (map[string]any, error) {
 	now := time.Now()
-	for _, t := range []struct {
-		kind, hash string
-		expires    time.Time
-	}{{"access", accessHash, now.Add(accessTokenTTL)}, {"refresh", refreshHash, now.Add(refreshTokenTTL)}} {
-		if _, err := tx.Exec(ctx, `
+	store := func(kind, prefix string, ttl time.Duration) (string, error) {
+		token, hash, err := newOpaqueToken(prefix)
+		if err != nil {
+			return "", err
+		}
+		expires := now.Add(ttl)
+		if expires.After(grantEnd) {
+			expires = grantEnd
+		}
+		_, err = tx.Exec(ctx, `
 			INSERT INTO oauth_tokens (tenant_id, grant_id, kind, token_hash, expires_at) VALUES ($1,$2,$3,$4,$5)`,
-			tenantID, grantID, t.kind, t.hash, t.expires); err != nil {
+			tenantID, grantID, kind, hash, expires)
+		return token, err
+	}
+	access, err := store("access", accessTokenPrefix, accessTokenTTL)
+	if err != nil {
+		return nil, err
+	}
+	resp := map[string]any{
+		"access_token": access, "token_type": "Bearer", "expires_in": int(min(accessTokenTTL, time.Until(grantEnd)).Seconds()),
+		"scope": oauthScopeMCP,
+	}
+	if withRefresh {
+		if resp["refresh_token"], err = store("refresh", refreshTokenPrefix, refreshTokenTTL); err != nil {
 			return nil, err
 		}
 	}
-	return map[string]any{
-		"access_token": access, "token_type": "Bearer", "expires_in": int(accessTokenTTL.Seconds()),
-		"refresh_token": refresh, "scope": oauthScopeMCP,
-	}, nil
+	return resp, nil
 }
 
 var errOAuthRoleNotAllowed = errors.New("the role may not connect apps")

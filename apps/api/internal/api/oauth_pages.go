@@ -34,6 +34,7 @@ small{color:GrayText}
 {{define "login"}}{{template "head" .}}
 <h1>Bei Nahbar anmelden</h1>
 <p><strong>{{.ClientName}}</strong> möchte sich mit deinem Nahbar-Zugang verbinden. Melde dich an, um zu prüfen und zu entscheiden.</p>
+<p class="note">Der Name wurde von der Anwendung selbst angegeben und ist <strong>nicht geprüft</strong>. Nach deiner Entscheidung geht es weiter an <strong>{{.RedirectHost}}</strong>.</p>
 {{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
 <form method="post" action="{{.LoginAction}}">
 <input type="hidden" name="step" value="login">

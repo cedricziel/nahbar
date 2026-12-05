@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -130,4 +131,112 @@ func TestRegisterIsRateLimitedPerAddress(t *testing.T) {
 		t.Fatalf("another address must keep its own budget: %d", other.Code)
 	}
 	ids = append(ids, decodeBody(t, other)["client_id"].(string))
+}
+
+func TestRegisterStoresRedirectHostsAsPunycode(t *testing.T) {
+	e := oauthEnv(t, nil)
+	// The first "a" of "chаtgpt" is Cyrillic U+0430.
+	rec := e.postJSON("/oauth/register", registration(map[string]any{"redirect_uris": []string{"https://chаtgpt.com/callback", "https://Client.Example:8443/cb"}}))
+	if rec.Code != 201 {
+		t.Fatalf("status %d: %s", rec.Code, rec.Body)
+	}
+	out := decodeBody(t, rec)
+	id := out["client_id"].(string)
+	t.Cleanup(func() { _, _ = e.owner.Exec(context.Background(), `DELETE FROM oauth_clients WHERE id=$1`, id) })
+	want := []any{"https://xn--chtgpt-4nf.com/callback", "https://client.example:8443/cb"}
+	if got := out["redirect_uris"].([]any); got[0] != want[0] || got[1] != want[1] {
+		t.Fatalf("redirect_uris = %v, want %v", got, want)
+	}
+	if got := e.scalar(t, `SELECT redirect_uris[1] FROM oauth_clients WHERE id=$1`, id); got != want[0] {
+		t.Fatalf("stored %q, want %q", got, want[0])
+	}
+}
+
+func TestRegisterRejectsLookalikeAndMalformedHosts(t *testing.T) {
+	e := oauthEnv(t, nil)
+	for name, uri := range map[string]string{
+		"semicolon":       "https://a;b.example/cb",
+		"comma":           "https://a,b.example/cb",
+		"quote":           `https://a"b.example/cb`,
+		"angle bracket":   "https://a<b.example/cb",
+		"underscore":      "https://a_b.example/cb",
+		"leading hyphen":  "https://-a.example/cb",
+		"empty label":     "https://a..example/cb",
+		"bidi override":   "https://a‮b.example/cb",
+		"zero width":      "https://a​b.example/cb",
+		"fullwidth dot":   "https://example。com/cb",
+		"invalid idna":    "https://xn--a.example/cb",
+		"long label":      "https://" + strings.Repeat("a", 64) + ".example/cb",
+		"bad ip literal":  "https://999.1.1.1/cb",
+		"non-ascii zone":  "https://[fe80::1%25eth0]/cb",
+		"trailing dot ip": "https://1.2.3.4./cb",
+	} {
+		rec := e.postJSON("/oauth/register", registration(map[string]any{"redirect_uris": []string{uri}}))
+		if out := decodeBody(t, rec); rec.Code != 400 || out["error"] != "invalid_redirect_uri" {
+			t.Errorf("%s (%q): status %d, body %v", name, uri, rec.Code, out)
+		}
+	}
+}
+
+func TestRegisterRejectsInvisibleCharactersInTheClientName(t *testing.T) {
+	e := oauthEnv(t, nil)
+	for name, clientName := range map[string]string{
+		"right-to-left override": "Nahbar‮ Admin",
+		"zero width space":       "Nah​bar",
+		"private use":            "Nahbar",
+		"line separator":         "Nahbar Admin",
+		"no-break space":         "Nahbar Admin",
+		"newline":                "Nahbar\nAdmin",
+	} {
+		rec := e.postJSON("/oauth/register", registration(map[string]any{"client_name": clientName}))
+		if out := decodeBody(t, rec); rec.Code != 400 || out["error"] != "invalid_client_metadata" {
+			t.Errorf("%s: status %d, body %v", name, rec.Code, out)
+		}
+	}
+	// Ordinary non-ASCII names stay welcome.
+	rec := e.postJSON("/oauth/register", registration(map[string]any{"client_name": "Pflege-Assistent für Büro 🙂"}))
+	if rec.Code != 201 {
+		t.Fatalf("a plain Unicode name: %d %s", rec.Code, rec.Body)
+	}
+	id := decodeBody(t, rec)["client_id"].(string)
+	t.Cleanup(func() { _, _ = e.owner.Exec(context.Background(), `DELETE FROM oauth_clients WHERE id=$1`, id) })
+}
+
+func TestRegisterBudgetCoversAnIPv6PrefixAndAllAddressesTogether(t *testing.T) {
+	e := oauthEnv(t, func(c *config.Config) { c.OAuthRegisterRateLimitPerMinute = 2 })
+	var ids []string
+	t.Cleanup(func() {
+		for _, id := range ids {
+			_, _ = e.owner.Exec(context.Background(), `DELETE FROM oauth_clients WHERE id=$1`, id)
+		}
+	})
+	register := func(addr string) int {
+		rec := e.postJSON("/oauth/register", registration(nil), withRemote(addr))
+		if rec.Code == 201 {
+			ids = append(ids, decodeBody(t, rec)["client_id"].(string))
+		}
+		return rec.Code
+	}
+	// Every address of one /64 belongs to one customer, so they share a budget.
+	for i, addr := range []string{"[2001:db8:1:2::1]:1", "[2001:db8:1:2:ffff::9]:1"} {
+		if code := register(addr); code != 201 {
+			t.Fatalf("registration %d: %d", i, code)
+		}
+	}
+	if code := register("[2001:db8:1:2:abcd::7]:1"); code != 429 {
+		t.Fatalf("a third address of the same /64: %d, want 429", code)
+	}
+	if code := register("[2001:db8:1:3::1]:1"); code != 201 {
+		t.Fatalf("another /64 keeps its own budget: %d", code)
+	}
+
+	// The global cap (ten times the per-address budget) stops a spread-out flood.
+	e = oauthEnv(t, func(c *config.Config) { c.OAuthRegisterRateLimitPerMinute = 1 })
+	var statuses []int
+	for i := 0; i < 12; i++ {
+		statuses = append(statuses, register("203.0.113."+strconv.Itoa(i+1)+":1"))
+	}
+	if statuses[9] != 201 || statuses[10] != 429 || statuses[11] != 429 {
+		t.Fatalf("statuses %v: want ten registrations, then the global cap", statuses)
+	}
 }

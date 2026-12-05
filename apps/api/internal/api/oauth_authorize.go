@@ -16,6 +16,7 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"matthias/api/internal/auth"
 )
@@ -26,6 +27,9 @@ const (
 	maxAuthzForm     = 64 << 10
 	maxStateLen      = 512
 	csrfCookieName   = "nahbar_oauth_csrf"
+	// hostCookiePrefix pins a cookie to this exact host over https: browsers
+	// accept it only if Secure, Path=/ and without a Domain.
+	hostCookiePrefix = "__Host-"
 )
 
 // pkceValue is the shape of a base64url SHA-256 digest (RFC 7636 4.2 allows
@@ -35,6 +39,7 @@ var pkceValue = regexp.MustCompile(`^[A-Za-z0-9._~-]{43,128}$`)
 type oauthClient struct {
 	ID, Name     string
 	RedirectURIs []string
+	GrantTypes   []string
 }
 
 // authzRequest is an authorization request whose client and redirect URI
@@ -51,7 +56,8 @@ func (s *Server) loadOAuthClient(ctx context.Context, id string) (oauthClient, b
 	if !mustUUID(id) {
 		return c, false
 	}
-	err := s.db.QueryRow(ctx, `SELECT client_name, redirect_uris FROM oauth_clients WHERE id=$1`, id).Scan(&c.Name, &c.RedirectURIs)
+	err := s.db.QueryRow(ctx, `SELECT client_name, redirect_uris, grant_types FROM oauth_clients WHERE id=$1`, id).
+		Scan(&c.Name, &c.RedirectURIs, &c.GrantTypes)
 	return c, err == nil
 }
 
@@ -133,7 +139,8 @@ func (s *Server) authorizeGet(w http.ResponseWriter, r *http.Request) {
 // string, so the request is validated again on submission.
 func (s *Server) renderLogin(w http.ResponseWriter, status int, req *authzRequest, rawQuery, csrf, email, message string) {
 	renderAuthPage(w, status, "login", "", pageData{
-		Title: "Anmelden", ClientName: req.Client.Name, CSRF: csrf, Email: email, Error: message, LoginAction: template.URL("/oauth/authorize?" + rawQuery),
+		Title: "Anmelden", ClientName: req.Client.Name, RedirectHost: hostOf(req.RedirectURI), CSRF: csrf, Email: email, Error: message,
+		LoginAction: template.URL("/oauth/authorize?" + rawQuery),
 	})
 }
 
@@ -151,7 +158,7 @@ func (s *Server) authorizeSubmit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	form := r.PostForm
-	cookie, err := r.Cookie(csrfCookieName)
+	cookie, err := r.Cookie(s.csrfCookieName())
 	if err != nil || form.Get("csrf") == "" || subtle.ConstantTimeCompare([]byte(cookie.Value), []byte(form.Get("csrf"))) != 1 {
 		renderAuthError(w, http.StatusBadRequest, "Die Sitzung ist abgelaufen oder ungültig.")
 		return
@@ -208,7 +215,7 @@ func (s *Server) loginStep(w http.ResponseWriter, r *http.Request, csrf string) 
 func (s *Server) consentStep(w http.ResponseWriter, r *http.Request, form url.Values, csrf string) {
 	t, err := s.verifyTicket(form.Get("ticket"))
 	if err != nil || subtle.ConstantTimeCompare([]byte(t.CSRF), []byte(csrf)) != 1 {
-		renderAuthError(w, http.StatusBadRequest, "Die Sitzung ist abgelaufen oder ungültig. Bitte melde dich erneut an.")
+		renderAuthError(w, http.StatusBadRequest, staleSessionMessage)
 		return
 	}
 	client, ok := s.loadOAuthClient(r.Context(), t.ClientID)
@@ -232,9 +239,14 @@ func (s *Server) consentStep(w http.ResponseWriter, r *http.Request, form url.Va
 			return errConsentRefused
 		}
 		var grantID string
+		// ticket_id is unique: a ticket that already made a grant makes no second one.
 		if err := tx.QueryRow(r.Context(), `
-			INSERT INTO oauth_grants (tenant_id, user_id, client_id, resource)
-			VALUES ($1,$2,$3,$4) RETURNING id::text`, t.TenantID, t.UserID, client.ID, s.mcpResource()).Scan(&grantID); err != nil {
+			INSERT INTO oauth_grants (tenant_id, user_id, client_id, resource, ticket_id)
+			VALUES ($1,$2,$3,$4,$5) RETURNING id::text`, t.TenantID, t.UserID, client.ID, s.mcpResource(), t.ID).Scan(&grantID); err != nil {
+			var pgErr *pgconn.PgError
+			if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+				return errTicketUsed
+			}
 			return err
 		}
 		if _, err := tx.Exec(r.Context(), `
@@ -251,6 +263,8 @@ func (s *Server) consentStep(w http.ResponseWriter, r *http.Request, form url.Va
 		return nil
 	})
 	switch {
+	case errors.Is(err, errTicketUsed):
+		renderAuthError(w, http.StatusBadRequest, staleSessionMessage)
 	case errors.Is(err, errConsentRefused):
 		renderAuthError(w, http.StatusForbidden, "Dein Zugang ist nicht mehr berechtigt. Bitte melde dich erneut an.")
 	case err != nil:
@@ -260,9 +274,14 @@ func (s *Server) consentStep(w http.ResponseWriter, r *http.Request, form url.Va
 	}
 }
 
+const staleSessionMessage = "Die Sitzung ist abgelaufen oder ungültig. Bitte melde dich erneut an."
+
 // errConsentRefused ends the consent transaction when the user may no longer
 // connect apps.
 var errConsentRefused = errors.New("user may no longer connect apps")
+
+// errTicketUsed ends the consent transaction when the ticket already made a grant.
+var errTicketUsed = errors.New("consent ticket was already used")
 
 // activeUserRole returns the role of a user who may still sign in and connect
 // apps. With tokenVersion set it also requires that the user's sessions were
@@ -290,21 +309,38 @@ func hostOf(rawURL string) string {
 	return u.Host
 }
 
+func (s *Server) publicIsHTTPS() bool { return strings.HasPrefix(s.publicBase(), "https://") }
+
+// csrfCookieName is the double-submit cookie's name: over https it carries
+// the __Host- prefix, so a sibling subdomain cannot plant a value of its own;
+// over local http, where browsers refuse that prefix, it stays plain.
+func (s *Server) csrfCookieName() string {
+	if s.publicIsHTTPS() {
+		return hostCookiePrefix + csrfCookieName
+	}
+	return csrfCookieName
+}
+
 // newCSRF sets a fresh double-submit cookie and returns its value. The cookie
 // is bound to this site (SameSite=Strict), invisible to scripts and, over
-// HTTPS, never sent in clear.
+// HTTPS, never sent in clear (and, as __Host-, bound to this host and Path=/).
 func (s *Server) newCSRF(w http.ResponseWriter) string {
 	value, _ := randomURLToken(24)
+	path := "/oauth/"
+	if s.publicIsHTTPS() {
+		path = "/"
+	}
 	http.SetCookie(w, &http.Cookie{
-		Name: csrfCookieName, Value: value, Path: "/oauth/", MaxAge: int(consentTicketTTL.Seconds()) * 3,
-		HttpOnly: true, SameSite: http.SameSiteStrictMode, Secure: strings.HasPrefix(s.publicBase(), "https://"),
+		Name: s.csrfCookieName(), Value: value, Path: path, MaxAge: int(consentTicketTTL.Seconds()) * 3,
+		HttpOnly: true, SameSite: http.SameSiteStrictMode, Secure: s.publicIsHTTPS(),
 	})
 	return value
 }
 
 // consentTicket carries the authenticated user and the request through the
 // consent page without server-side state. It is a signed JWT, so neither can
-// be swapped, and it is bound to the CSRF value of the browser that logged in.
+// be swapped, it is bound to the CSRF value of the browser that logged in, and
+// its id (jti) is recorded on the grant it creates so it works once.
 type consentTicket struct {
 	UserID       string `json:"u"`
 	TenantID     string `json:"t"`
@@ -326,6 +362,11 @@ func ticketKeyFor(secret string) []byte {
 }
 
 func (s *Server) signTicket(t consentTicket) (string, error) {
+	id, err := randomURLToken(16)
+	if err != nil {
+		return "", err
+	}
+	t.ID = id
 	t.ExpiresAt = jwt.NewNumericDate(time.Now().Add(consentTicketTTL))
 	return jwt.NewWithClaims(jwt.SigningMethodHS256, t).SignedString(s.ticketKey)
 }

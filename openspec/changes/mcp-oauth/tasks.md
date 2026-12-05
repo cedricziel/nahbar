@@ -25,6 +25,12 @@
 - [x] 4.2 nginx-Locations und Header, Compose und `.env.example`; `deploy/hive/test/` besteht
 - [x] 4.3 `docs/assistent-und-mcp.md` und Verarbeitungsverzeichnis aktualisieren; `openspec validate` besteht
 
-## 5. Auslieferung
+## 5. Härtung nach der Prüfung
 
-- [ ] 5.1 Auf Hive deployen; `https://nahbar.58lab.org/.well-known/oauth-authorization-server` antwortet und ein Connector verbindet sich
+- [x] 5.1 Passwortwechsel beendet Freigaben (Trigger), Doppelgänger-Hosts und unsichtbare Zeichen, Host auf der Anmeldeseite; Tests bestehen
+- [x] 5.2 Registrierungsbudget je /64 und global, Aufräumen im Retention-Lauf, Höchstdauer von 90 Tagen; Tests bestehen
+- [x] 5.3 `__Host-`-Cookie, einmaliges Ticket, Grant-Typen, `WWW-Authenticate` bei `invalid_client`, OpenID-Name entfällt; Tests und Dokumentation bestehen
+
+## 6. Auslieferung
+
+- [ ] 6.1 Auf Hive deployen; `https://nahbar.58lab.org/.well-known/oauth-authorization-server` antwortet und ein Connector verbindet sich
