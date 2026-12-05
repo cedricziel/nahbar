@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strings"
 	"sync"
@@ -148,7 +149,11 @@ func (s *Server) recordAction(spec routeSpec) func(http.Handler) http.Handler {
 			}}
 			next.ServeHTTP(rw, r)
 			if !rw.sent {
-				rw.WriteHeader(http.StatusOK)
+				// A handler that ran out of time answers nothing; the Timeout
+				// middleware then answers 504, which a 200 here would pre-empt.
+				if !errors.Is(r.Context().Err(), context.DeadlineExceeded) {
+					rw.WriteHeader(http.StatusOK)
+				}
 			} else if rw.status < http.StatusBadRequest {
 				flush(false) // actions named after the first byte went out
 			}

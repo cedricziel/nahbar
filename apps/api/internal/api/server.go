@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"log"
 	"log/slog"
@@ -22,6 +23,7 @@ import (
 	semconv "go.opentelemetry.io/otel/semconv/v1.40.0"
 	"go.opentelemetry.io/otel/trace"
 
+	"matthias/api/internal/accesslog"
 	"matthias/api/internal/auth"
 	"matthias/api/internal/config"
 	"matthias/api/internal/db"
@@ -62,6 +64,8 @@ type Server struct {
 	ticketKey []byte
 	// routes records each authenticated route with its module and permission.
 	routes []routeSpec
+	// access buffers the access log's entries; nil without a database.
+	access *accesslog.Writer
 }
 
 func New(cfg config.Config, pool *pgxpool.Pool) *Server {
@@ -79,7 +83,19 @@ func New(cfg config.Config, pool *pgxpool.Pool) *Server {
 	if cfg.AssistantLLMBaseURL != "" && cfg.AssistantLLMModel != "" {
 		s.llm = llm.New(cfg.AssistantLLMBaseURL, cfg.AssistantLLMAPIKey, cfg.AssistantLLMModel)
 	}
+	if pool != nil {
+		s.access = accesslog.New(accesslog.PoolSink(pool), accesslog.Options{})
+	}
 	return s
+}
+
+// Close writes the access log entries that are still buffered. Call it after
+// the HTTP server has stopped.
+func (s *Server) Close(ctx context.Context) error {
+	if s.access == nil {
+		return nil
+	}
+	return s.access.Close(ctx)
 }
 
 // accessLog receives one line per request.
@@ -154,12 +170,15 @@ func (s *Server) Handler() http.Handler {
 	})
 	r.Get("/readyz", s.readyz)
 	s.routes = nil
-	s.mcpRoutes(moduleRouter{s: s, r: r.With(s.authenticateAny, s.tenantTx), module: "assistent"})
-	r.Post("/oauth/register", s.registerClient)
-	r.Get("/oauth/authorize", s.authorizeGet)
-	r.Post("/oauth/authorize", s.authorizeSubmit)
-	r.Post("/oauth/token", s.token)
-	r.Post("/oauth/revoke", s.revoke)
+	s.mcpRoutes(moduleRouter{s: s, r: r.With(s.logAccess, s.authenticateAny, s.tenantTx), module: "assistent"})
+	// The OAuth endpoints take a password and tokens as form fields; the access
+	// log keeps the route and the status, none of the form.
+	oauth := r.With(s.logAccess)
+	oauth.Post("/oauth/register", s.registerClient)
+	oauth.Get("/oauth/authorize", s.authorizeGet)
+	oauth.Post("/oauth/authorize", s.authorizeSubmit)
+	oauth.Post("/oauth/token", s.token)
+	oauth.Post("/oauth/revoke", s.revoke)
 	r.Get("/.well-known/oauth-protected-resource", s.protectedResourceMetadata)
 	r.Get("/.well-known/oauth-protected-resource/mcp", s.protectedResourceMetadata)
 	// Clients derive the path-suffixed name from the MCP URL (RFC 8414). There
@@ -168,6 +187,7 @@ func (s *Server) Handler() http.Handler {
 	r.Get("/.well-known/oauth-authorization-server/mcp", s.authorizationServerMetadata)
 
 	r.Route("/api/v1", func(r chi.Router) {
+		r.Use(s.logAccess)
 		r.Post("/auth/login", s.login)
 		r.Post("/auth/set-password", s.setPassword)
 		// Unauthenticated so the app can report errors before sign-in.
@@ -260,6 +280,7 @@ func (s *Server) tenantTx(next http.Handler) http.Handler {
 			return
 		}
 		caller := newCaller(claims.Claims, access)
+		noteCaller(r.Context(), caller)
 		ww := middleware.NewWrapResponseWriter(w, r.ProtoMajor)
 		defer abortOnAuditFailure(ww)
 		ctx := context.WithValue(context.WithValue(r.Context(), txKey, tx), claimsKey, caller)
@@ -268,6 +289,11 @@ func (s *Server) tenantTx(next http.Handler) http.Handler {
 		// its changes nor their history entries may exist. A handler that must keep
 		// something despite an error writes it in a transaction of its own.
 		if ww.Status() >= http.StatusBadRequest {
+			return
+		}
+		// A handler that ran out of time answered nothing and the client gets a
+		// 504, so what it did so far must not stay either.
+		if ww.Status() == 0 && errors.Is(r.Context().Err(), context.DeadlineExceeded) {
 			return
 		}
 		if err := tx.Commit(context.Background()); err != nil {

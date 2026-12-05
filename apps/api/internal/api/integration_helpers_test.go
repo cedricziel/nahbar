@@ -31,6 +31,7 @@ const (
 // the owner pool only prepares fixtures.
 type itEnv struct {
 	owner, app *pgxpool.Pool
+	srv        *Server
 	handler    http.Handler
 	hash       string
 }
@@ -73,7 +74,9 @@ func newEnvWith(t *testing.T, tweak func(*config.Config)) *itEnv {
 	if tweak != nil {
 		tweak(&cfg)
 	}
-	return &itEnv{owner: owner, app: app, handler: New(cfg, app).Handler(), hash: hash}
+	srv := New(cfg, app)
+	t.Cleanup(func() { _ = srv.Close(context.Background()) })
+	return &itEnv{owner: owner, app: app, srv: srv, handler: srv.Handler(), hash: hash}
 }
 
 func (e *itEnv) exec(t *testing.T, sql string, args ...any) {

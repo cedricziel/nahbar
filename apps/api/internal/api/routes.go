@@ -75,7 +75,7 @@ func (m moduleRouter) register(spec routeSpec, h http.HandlerFunc) {
 	if m.wrap != nil {
 		h = m.wrap(h)
 	}
-	r := m.r.With(moduleOn(m.module))
+	r := m.r.With(noteRoute(m.module), moduleOn(m.module))
 	if permission != "" {
 		r = r.With(m.s.need(permission))
 	}

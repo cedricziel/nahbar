@@ -140,3 +140,27 @@ func TestPoolSinkKeepsTheGoodEntriesOfABatchWithABrokenOne(t *testing.T) {
 		t.Fatalf("routes written %q, want the two good ones", got)
 	}
 }
+
+// A Record after Close writes for itself. If the pool is gone by then, the
+// entry is lost with an error, never with a panic or a hang.
+func TestRecordAfterCloseOnAClosedPoolFailsWithoutPanicking(t *testing.T) {
+	_, app := freshApp(t)
+	w := New(PoolSink(app), Options{FlushEvery: time.Hour})
+	if err := w.Close(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	app.Close()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		w.Record(Entry{Channel: "public", Method: "GET", Route: "/late", Status: 200})
+	}()
+	select {
+	case <-done:
+	case <-time.After(10 * time.Second):
+		t.Fatal("Record after Close on a closed pool hangs")
+	}
+	if err := PoolSink(app)(context.Background(), []Entry{{Channel: "public", Method: "GET", Route: "/late", Status: 200}}); err == nil {
+		t.Fatal("writing to a closed pool must return an error")
+	}
+}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"net/http"
 	"sort"
@@ -264,21 +265,34 @@ func findTool(name string, c *Caller) (Tool, error) {
 	for _, t := range allTools() {
 		if t.Name == name {
 			if !c.moduleActive(t.Module()) {
-				return Tool{}, fmt.Errorf("unknown tool %q", name)
+				return Tool{}, unknownToolError(name)
 			}
 			if !t.Allowed(c.Grants) {
-				return Tool{}, fmt.Errorf("tool %q is not available with your permissions", name)
+				return Tool{}, &toolUnavailable{
+					Status: http.StatusForbidden, Name: name,
+					message: fmt.Sprintf("tool %q is not available with your permissions", name),
+				}
 			}
 			return t, nil
 		}
 	}
-	return Tool{}, fmt.Errorf("unknown tool %q", name)
+	return Tool{}, unknownToolError(name)
+}
+
+func unknownToolError(name string) error {
+	return &toolUnavailable{Status: http.StatusNotFound, message: fmt.Sprintf("unknown tool %q", name)}
 }
 
 func (s *Server) runTool(r *http.Request, name string, args map[string]any) (any, error) {
-	claims := claimsFrom(r.Context())
-	tool, err := findTool(name, claims)
+	started := time.Now()
+	tool, err := findTool(name, claimsFrom(r.Context()))
 	if err != nil {
+		var unavailable *toolUnavailable
+		logged := unknownTool
+		if errors.As(err, &unavailable) && unavailable.Name != "" {
+			logged = unavailable.Name
+		}
+		s.recordToolCall(r, logged, "", nil, err, started)
 		return nil, err
 	}
 	return s.runFoundTool(r, tool, args)
@@ -294,7 +308,9 @@ func (s *Server) runFoundTool(r *http.Request, tool Tool, args map[string]any) (
 	if buf != nil {
 		named = buf.len()
 	}
+	started := time.Now()
 	result, err := s.runToolIsolated(r, tool, args, claims)
+	s.recordToolCall(r, tool.Name, tool.Module(), args, err, started)
 	if err != nil {
 		// The tool's work was rolled back, and so are the actions it named.
 		if buf != nil {
@@ -319,15 +335,8 @@ func (s *Server) runFoundTool(r *http.Request, tool Tool, args map[string]any) (
 
 // firstUUIDArg is the first argument, in name order, whose value is a UUID.
 func firstUUIDArg(args map[string]any) string {
-	keys := make([]string, 0, len(args))
-	for k := range args {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	for _, k := range keys {
-		if v, ok := args[k].(string); ok && mustUUID(v) {
-			return v
-		}
+	if ids := uuidArgs(args); len(ids) > 0 {
+		return ids[0]
 	}
 	return ""
 }

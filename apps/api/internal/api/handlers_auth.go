@@ -30,6 +30,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
+	noteCaller(r.Context(), claims)
 	s.writeSession(w, claims)
 }
 
