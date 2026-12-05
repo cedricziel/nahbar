@@ -37,14 +37,14 @@ perf: TEST_DATABASE_URL ?= postgres://matthias@localhost:55432/matthias?sslmode=
 perf:
 	cd apps/api && TEST_DATABASE_URL=$(TEST_DATABASE_URL) PERF_SCALE=1 bash -c "set -o pipefail; go test -count=1 -run TestEndpointLatency -v ./internal/api/ 2>&1 | grep -E 'PERF|took|^(---|ok|FAIL)'"
 
-# Black-box suite against a running API whose database was seeded with SEED_DEMO=true.
+# Black-box suite against a running local API whose database was seeded with SEED_DEMO=true.
 .PHONY: security
 security: SECURITY_BASE_URL ?= http://localhost:8080
 security:
 	cd apps/api && SECURITY_BASE_URL=$(SECURITY_BASE_URL) go test -tags security -count=1 -v ./internal/securitytest/
 
-# Walks the main business flows against a running API seeded with SEED_DEMO=true.
-# Creates only "E2E …" records and archives or cancels them afterwards.
+# Walks the main business flows against a running local API seeded with SEED_DEMO=true.
+# Creates "E2E …" records in the demo tenant, so it refuses non-loopback URLs.
 .PHONY: e2e
 e2e: E2E_BASE_URL ?= http://localhost:8080
 e2e:

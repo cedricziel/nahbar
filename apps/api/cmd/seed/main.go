@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"flag"
 	"log/slog"
 	"os"
 
@@ -11,7 +12,12 @@ import (
 )
 
 func main() {
+	cleanupE2E := flag.Bool("cleanup-e2e", false, `delete the records the e2e suite created in the demo tenants (clients, employees and OAuth clients named "E2E …" with what belongs to them) and exit`)
+	flag.Parse()
 	cfg := config.Load()
+	if *cleanupE2E {
+		os.Exit(runCleanupE2E(cfg.OwnerDatabaseURL))
+	}
 	if !cfg.SeedDemo {
 		slog.Info("demo seeding is off; set SEED_DEMO=true to create the demo tenants")
 		return
@@ -33,4 +39,21 @@ func main() {
 		return
 	}
 	slog.Info("demo data seeded", "tenants", 3, "clients", 120, "employees", 36)
+}
+
+func runCleanupE2E(url string) int {
+	ctx := context.Background()
+	pool, err := db.Open(ctx, url)
+	if err != nil {
+		slog.Error("database connection failed", "error", err)
+		return 1
+	}
+	defer pool.Close()
+	deleted, err := seed.CleanupE2E(ctx, pool)
+	if err != nil {
+		slog.Error("e2e cleanup failed, nothing was deleted", "error", err)
+		return 1
+	}
+	slog.Info("e2e records removed from the demo tenants", "rows", deleted)
+	return 0
 }
