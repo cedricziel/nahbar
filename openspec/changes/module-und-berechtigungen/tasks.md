@@ -9,14 +9,15 @@
 
 ## 2. Rollen und Module in der Datenbank
 
-- [ ] 2.1 Migration: `roles`, `user_roles`, `tenants.disabled_modules`, Übertragung von `users.role`, angepasste Lookup-Funktionen, Sitzungsversion erhöht; `go run ./cmd/migrate` besteht, Migrationstest prüft die Abbildung
+- [ ] 2.1 Additive Migration: `roles`, `user_roles`, `tenants.disabled_modules`, Übertragung von `users.role` (Spalte und alte Lookup-Funktionen bleiben), neue Lookup-Funktionen, Sitzungsversion erhöht; `go run ./cmd/migrate` besteht, Migrationstest prüft die Abbildung, und ein Test startet die Anmeldung des vorherigen Stands gegen das migrierte Schema
+- [ ] 2.1a Reichweite `team` umfasst die eigenen Datensätze; Zugänge ohne Verknüpfung erhalten mit `eigene` nichts; Integrationstests bestehen
 - [ ] 2.2 Effektive Rechte und Module je Anfrage in `tenantTx`; `/me` und Login liefern `roles`, `permissions`, `modules`; Integrationstest besteht
-- [ ] 2.3 Modulschalter: `GET/PUT /api/v1/modules`, 404 für ausgeschaltete Module, Werkzeuge und Hintergrundjobs gefiltert, Abhängigkeiten mit 409; Integrationstests und Sicherheitssuite bestehen
+- [ ] 2.3 Modulschalter: `GET/PUT /api/v1/modules`, Modul nur aktiv mit aktiven Voraussetzungen, 404 für ausgeschaltete Module, Werkzeuge und Hintergrundjobs gefiltert, Abhängigkeiten mit 409; Integrationstests und Sicherheitssuite bestehen
 
 ## 3. Rollenverwaltung
 
 - [ ] 3.1 `GET /api/v1/permissions`, Rollen anlegen, ändern, löschen; Systemrollen schreibgeschützt; Integrationstests bestehen
-- [ ] 3.2 Mehrere Rollen je Zugang, Art-Prüfung, Ausweitungsschutz, letztes Büro; Integrationstests und Sicherheitssuite bestehen
+- [ ] 3.2 Mehrere Rollen je Zugang, Art-Prüfung, Ausweitungsschutz mit Vergleich der geleiteten Teams, letztes Büro, `users.role` als rückwärtskompatible Spiegelung; `TestPDLCannotGrantOrTakeOverHigherRoles` erlaubt `pdl`→`pdl` und sperrt weiter `buero`; Integrationstests und Sicherheitssuite bestehen
 
 ## 4. App
 

@@ -17,7 +17,7 @@ Das System SHALL seine Funktionen in Module gliedern. Jedes Modul MUST einen Sch
 
 ### Requirement: Module je Mandant schalten
 
-Das System SHALL Benutzern mit der Berechtigung `module.verwalten` erlauben, Module ihres Mandanten ein- und auszuschalten. Das System MUST das Ausschalten ablehnen, solange ein aktives Modul es voraussetzt, und das Einschalten ablehnen, solange eine Voraussetzung ausgeschaltet ist. Ausschalten MUST keine Daten löschen. Neue Module MUST für bestehende Mandanten aktiv sein.
+Das System SHALL Benutzern mit der Berechtigung `module.verwalten` erlauben, Module ihres Mandanten ein- und auszuschalten. Das System MUST das Ausschalten ablehnen, solange ein aktives Modul es voraussetzt, und das Einschalten ablehnen, solange eine Voraussetzung ausgeschaltet ist. Ein Modul MUST nur aktiv sein, wenn es nicht ausgeschaltet ist und alle seine Voraussetzungen aktiv sind. Ausschalten MUST keine Daten löschen; Aufbewahrungsfristen und Löschungen nach Betroffenenrechten MUST weiterlaufen. Neue Module MUST für bestehende Mandanten aktiv sein, sofern ihre Voraussetzungen aktiv sind.
 
 #### Scenario: Mahnwesen ausschalten
 
@@ -32,7 +32,12 @@ Das System SHALL Benutzern mit der Berechtigung `module.verwalten` erlauben, Mod
 #### Scenario: Wieder einschalten
 
 - **WHEN** das Büro ein zuvor ausgeschaltetes Modul wieder einschaltet
-- **THEN** sind dessen frühere Daten unverändert sichtbar
+- **THEN** sind dessen frühere Daten sichtbar, soweit Aufbewahrungsfristen oder Löschungen sie nicht inzwischen entfernt haben
+
+#### Scenario: Neues Modul mit ausgeschalteter Voraussetzung
+
+- **WHEN** eine neue Version ein Modul ergänzt, dessen Voraussetzung bei einem Mandanten ausgeschaltet ist
+- **THEN** ist das neue Modul bei diesem Mandanten aus, bis die Voraussetzung wieder eingeschaltet wird
 
 #### Scenario: Kern ausschalten
 
@@ -41,7 +46,7 @@ Das System SHALL Benutzern mit der Berechtigung `module.verwalten` erlauben, Mod
 
 ### Requirement: Berechtigungen mit Reichweite
 
-Das System MUST jeden geschützten Zugriff über eine Berechtigung des Katalogs prüfen statt über einen Rollennamen. Datenbezogene Berechtigungen MUST eine Reichweite haben: `alle` für den ganzen Mandanten, `team` für Mitarbeitende der geleiteten Teams und deren Klienten, `eigene` für die mit dem Zugang verknüpfte Person. Fehlt die Berechtigung, MUST das System mit 403 antworten; liegt ein Datensatz außerhalb der Reichweite, MUST es ihn wie nicht vorhanden behandeln. Gehört die Route zu einem ausgeschalteten Modul, MUST das System mit 404 antworten, bevor es Berechtigungen prüft.
+Das System MUST jeden geschützten Zugriff über eine Berechtigung des Katalogs prüfen statt über einen Rollennamen. Datenbezogene Berechtigungen MUST eine Reichweite haben: `alle` für den ganzen Mandanten, `team` für Mitarbeitende der geleiteten Teams, deren Klienten und die eigenen Datensätze, `eigene` für die mit dem Zugang verknüpfte Person. Fehlt die Berechtigung, MUST das System mit 403 antworten; liegt ein Datensatz außerhalb der Reichweite, MUST es ihn wie nicht vorhanden behandeln. Gehört die Route zu einem ausgeschalteten Modul, MUST das System mit 404 antworten, bevor es Berechtigungen prüft.
 
 #### Scenario: Reichweite eigene
 
@@ -60,7 +65,7 @@ Das System MUST jeden geschützten Zugriff über eine Berechtigung des Katalogs 
 
 ### Requirement: Systemrollen
 
-Das System SHALL je Mandant die Systemrollen `buero`, `pdl`, `teamleitung`, `betreuungskraft` und `kunde` bereitstellen. Ihre Berechtigungen MUST genau dem Zugriff der bisherigen Rollen `office`, `pdl`, `teamlead`, `field` und `client` entsprechen. Systemrollen MUST NOT bearbeitet oder gelöscht werden können. `buero` MUST alle Berechtigungen des Katalogs haben.
+Das System SHALL je Mandant die Systemrollen `buero`, `pdl`, `teamleitung`, `betreuungskraft` und `kunde` bereitstellen. Ihre Berechtigungen MUST genau dem Zugriff der bisherigen Rollen `office`, `pdl`, `teamlead`, `field` und `client` entsprechen. Einzige Ausnahme: `pdl` darf nach der Regel „Keine Rechteausweitung“ künftig die Rolle `pdl` vergeben und Zugänge mit `pdl` verwalten. Systemrollen MUST NOT bearbeitet oder gelöscht werden können. `buero` MUST alle Berechtigungen des Katalogs haben.
 
 #### Scenario: Migration bestehender Zugänge
 
@@ -93,7 +98,7 @@ Das System SHALL Benutzern mit `rollen.verwalten` erlauben, eigene Rollen anzule
 
 ### Requirement: Mehrere Rollen je Zugang
 
-Das System SHALL einem Zugang eine oder mehrere Rollen zuordnen. Die effektiven Rechte MUST die Vereinigung aller Rollen sein; je Berechtigung MUST die weiteste Reichweite gelten (`alle` vor `team` vor `eigene`). Alle Rollen eines Zugangs MUST zur Art seiner Verknüpfung passen: Rollen der Art `kunde` nur für Zugänge, die mit einer Kundin oder einem Kunden verknüpft sind, Rollen der Art `personal` nur für Zugänge, die mit Mitarbeitenden verknüpft sind. Eine Änderung der Rollen MUST bestehende Sitzungen des Zugangs beenden.
+Das System SHALL einem Zugang eine oder mehrere Rollen zuordnen. Die effektiven Rechte MUST die Vereinigung aller Rollen sein; je Berechtigung MUST die weiteste Reichweite gelten (`alle` vor `team` vor `eigene`). Alle Rollen eines Zugangs MUST zur Art des Zugangs passen: Zugänge, die mit einer Kundin oder einem Kunden verknüpft sind, erhalten nur Rollen der Art `kunde`; alle anderen Zugänge, auch bestehende ohne Verknüpfung, erhalten nur Rollen der Art `personal`. Für Zugänge ohne Verknüpfung MUST die Reichweite `eigene` keine Datensätze umfassen. Eine Änderung der Rollen MUST bestehende Sitzungen des Zugangs beenden.
 
 #### Scenario: Teamleitung fährt selbst Einsätze
 
@@ -108,11 +113,16 @@ Das System SHALL einem Zugang eine oder mehrere Rollen zuordnen. Die effektiven 
 #### Scenario: Weiteste Reichweite
 
 - **WHEN** ein Zugang eine Rolle mit `einsaetze.lesen:eigene` und eine mit `einsaetze.lesen:team` hat
-- **THEN** sieht er die Einsätze seiner Teams
+- **THEN** sieht er die Einsätze seiner Teams und seine eigenen Einsätze, auch solche außerhalb seiner Teams
+
+#### Scenario: Bestehender Zugang ohne Verknüpfung
+
+- **WHEN** die Migration einen Büro-Zugang ohne verknüpfte Mitarbeiterin überträgt
+- **THEN** hat er die Rolle `buero` und denselben Zugriff wie zuvor
 
 ### Requirement: Keine Rechteausweitung
 
-Das System MUST verhindern, dass jemand mehr Rechte weitergibt, als er selbst besitzt. Ein Zugang MUST einen anderen Zugang nur verwalten, eine Rolle nur vergeben und eine eigene Rolle nur anlegen, ändern oder löschen, wenn deren Berechtigungen vor und nach der Änderung, Reichweiten eingeschlossen, in seinen eigenen enthalten sind. Niemand darf die eigenen Rollen ändern, den eigenen Zugang sperren oder für sich selbst einen Reset-Link erzeugen. Mindestens ein aktiver Zugang des Mandanten MUST die Rolle `buero` behalten.
+Das System MUST verhindern, dass jemand mehr Rechte weitergibt, als er selbst besitzt. Ein Zugang MUST einen anderen Zugang nur verwalten, eine Rolle nur vergeben und eine eigene Rolle nur anlegen, ändern oder löschen, wenn die damit erreichbaren Datensätze vor und nach der Änderung in seinen eigenen enthalten sind. Bei der Reichweite `team` MUST das System die tatsächlich geleiteten Teams vergleichen, nicht nur die Bezeichnung der Reichweite. Niemand darf die eigenen Rollen ändern, den eigenen Zugang sperren oder für sich selbst einen Reset-Link erzeugen. Mindestens ein aktiver Zugang des Mandanten MUST die Rolle `buero` behalten.
 
 #### Scenario: PDL vergibt Büro
 
@@ -122,6 +132,11 @@ Das System MUST verhindern, dass jemand mehr Rechte weitergibt, als er selbst be
 #### Scenario: Rolle über eigene Rechte hinaus
 
 - **WHEN** ein Zugang mit `rollen.verwalten`, aber ohne `mandant.verwalten`, eine Rolle mit `mandant.verwalten` anlegen will
+- **THEN** antwortet das System mit 403
+
+#### Scenario: Andere Teams
+
+- **WHEN** ein Zugang mit Team-Reichweite einen Zugang verwalten oder zurücksetzen will, der ein Team leitet, das er selbst nicht leitet
 - **THEN** antwortet das System mit 403
 
 #### Scenario: Letztes Büro
