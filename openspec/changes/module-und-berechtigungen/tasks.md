@@ -16,7 +16,7 @@
 
 ## 3. Rollenverwaltung
 
-- [ ] 3.1 `GET /api/v1/permissions`, Rollen anlegen, ändern, löschen; Systemrollen schreibgeschützt; Integrationstests bestehen
+- [x] 3.1 `GET /api/v1/permissions`, Rollen anlegen, ändern, löschen; Systemrollen schreibgeschützt; Integrationstests bestehen
 - [ ] 3.2 Mehrere Rollen je Zugang, Art-Prüfung, Ausweitungsschutz mit Vergleich der geleiteten Teams, letztes Büro, `users.role` als rückwärtskompatible Spiegelung; `TestPDLCannotGrantOrTakeOverHigherRoles` erlaubt `pdl`→`pdl` und sperrt weiter `buero`; Integrationstests und Sicherheitssuite bestehen
 
 ## 4. App

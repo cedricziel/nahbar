@@ -6,6 +6,11 @@ func (s *Server) kernRoutes(m moduleRouter) {
 	m.get("/me", "", s.me)
 	m.get("/modules", "", s.listModules)
 	m.put("/modules/{key}", "module.verwalten", s.switchModule)
+	m.get("/permissions", "", s.listPermissions)
+	m.get("/roles", "", s.listRoles)
+	m.post("/roles", "rollen.verwalten", s.createRole)
+	m.put("/roles/{key}", "rollen.verwalten", s.updateRole)
+	m.delete("/roles/{key}", "rollen.verwalten", s.deleteRole)
 	m.post("/auth/password", "", s.changePassword)
 
 	m.get("/users", "zugaenge.verwalten", s.listUsers)
