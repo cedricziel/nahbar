@@ -2,4 +2,8 @@
 # Runs dart_pre_commit for the Flutter app (config: apps/app/pubspec.yaml).
 # Install with `make hooks`.
 git diff --cached --quiet -- apps/app && exit 0
+# git exports GIT_DIR and GIT_INDEX_FILE to hooks. Flutter runs git inside its
+# own SDK checkout to read its version and fails with these set, so drop them;
+# git still finds this repository from the working directory.
+unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE
 cd apps/app && exec dart run dart_pre_commit
