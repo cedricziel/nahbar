@@ -27,6 +27,8 @@ var userMessages = map[string]userMessage{
 	"a correction reason is required":                                       {"", "Bitte einen Grund für die Korrektur angeben."},
 	"a reason is required to exceed the budget":                             {"", "Bitte begründen, warum das Budget überschritten werden darf."},
 	"a reason is required":                                                  {"", "Bitte einen Grund angeben."},
+	"choose either to split or to override the budget":                      {"", "Bitte entweder aufteilen oder die Überschreitung freigeben, nicht beides."},
+	"the budget covers nothing of this invoice":                             {"budget_nothing_covered", "Das verfügbare Budget deckt nichts von dieser Rechnung. Bitte die Überschreitung mit Begründung freigeben oder die Leistungen privat abrechnen."},
 	"amount exceeds the open amount":                                        {"amount_exceeds_open", "Der Betrag übersteigt den offenen Betrag der Rechnung."},
 	"amountCents must be positive":                                          {"", "Bitte einen Betrag größer als 0 € angeben."},
 	"date must be YYYY-MM-DD":                                               {"", "Bitte ein gültiges Datum angeben."},

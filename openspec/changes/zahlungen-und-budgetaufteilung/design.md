@@ -25,6 +25,8 @@ Der Verbrauch einer Kassenrechnung im Jahreskonto ist ihre Summe abzüglich der 
 3. Eine neue Privatrechnung (ohne Kostenträger, gleicher Zeitraum) mit einer Position über den Überhang wird in derselben Transaktion ausgestellt und über `split_from_invoice_id` mit der Kassenrechnung verknüpft. Sie hat keine Einsätze und verbraucht kein Budget.
 4. Deckt das Konto nichts, lehnt das System die Aufteilung ab; die Rechnung kann dann privat erzeugt oder mit Begründung freigegeben werden.
 
+Der gedeckte Betrag wird wie jeder Verbrauch anteilig auf die Einsätze verteilt. Bei einer Rechnung über mehrere Monate begrenzt deshalb der knappste Monat den gedeckten Betrag: Ist in einem Leistungsmonat nichts mehr verfügbar, deckt das Konto nichts von der Rechnung, auch wenn spätere Monate Guthaben hätten. Monatsrechnungen sind davon nicht betroffen. Eine monatsgenaue Zuordnung der Kürzungsposition wäre eine eigene Änderung.
+
 `splitBudget` und `overrideBudget` schließen sich aus. Das Audit-Log hält Aufteilung, Beträge und die Nummer der Privatrechnung fest.
 
 ## Anfangsbestand und Fremdnutzung

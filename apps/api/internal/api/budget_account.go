@@ -5,6 +5,7 @@ import (
 	"maps"
 	"math"
 	"net/http"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -85,11 +86,28 @@ func budgetInputs(ctx context.Context, q Querier, tenantID string, clientIDs []s
 	return inputs, err
 }
 
+// usageShare is the part of an invoice's visits in one client, service month and kind.
+type usageShare struct {
+	clientID string
+	month    budget.YM
+	respite  bool
+	weight   float64
+}
+
 // billedUsage spreads the total less cuts of each of the tenant's invoices matching
 // where over its visits' clients, service months and kinds, in proportion to
 // the visits' amounts; $1 is the tenant. Invoices without visits, such as
 // credit notes, use no budget.
 func billedUsage(ctx context.Context, q Querier, where string, args []any, add func(clientID string, m budget.YM, respite bool, cents int)) error {
+	return usageShares(ctx, q, where, args, func(total int, shares []usageShare) {
+		for i, cents := range apportion(total, shareWeights(shares)) {
+			add(shares[i].clientID, shares[i].month, shares[i].respite, cents)
+		}
+	})
+}
+
+// usageShares calls visit with the total less cuts and the shares of each invoice matching where.
+func usageShares(ctx context.Context, q Querier, where string, args []any, visit func(total int, shares []usageShare)) error {
 	rows, err := q.Query(ctx, `
 		SELECT i.id::text, i.total_cents - pay.cut, v.client_id::text, `+serviceMonth+`, s.category = 'verhinderungspflege',
 		       SUM(`+visitAmount+`)::float8
@@ -104,46 +122,44 @@ func billedUsage(ctx context.Context, q Querier, where string, args []any, add f
 		return err
 	}
 	defer rows.Close()
-	type share struct {
-		clientID string
-		month    budget.YM
-		respite  bool
-		weight   float64
-	}
 	var (
 		invoice string
 		total   int
-		shares  []share
+		shares  []usageShare
 	)
 	flush := func() {
-		weights := make([]float64, len(shares))
-		for i, sh := range shares {
-			weights[i] = sh.weight
-		}
-		for i, cents := range apportion(total, weights) {
-			add(shares[i].clientID, shares[i].month, shares[i].respite, cents)
+		if len(shares) > 0 {
+			visit(total, shares)
 		}
 		shares = shares[:0]
 	}
 	for rows.Next() {
 		var (
-			id, clientID string
+			id           string
 			invoiceTotal int
 			month        time.Time
-			sh           share
+			sh           usageShare
 		)
-		if err := rows.Scan(&id, &invoiceTotal, &clientID, &month, &sh.respite, &sh.weight); err != nil {
+		if err := rows.Scan(&id, &invoiceTotal, &sh.clientID, &month, &sh.respite, &sh.weight); err != nil {
 			return err
 		}
 		if id != invoice {
 			flush()
 			invoice, total = id, invoiceTotal
 		}
-		sh.clientID, sh.month = clientID, budget.Of(month)
+		sh.month = budget.Of(month)
 		shares = append(shares, sh)
 	}
 	flush()
 	return rows.Err()
+}
+
+func shareWeights(shares []usageShare) []float64 {
+	weights := make([]float64, len(shares))
+	for i, sh := range shares {
+		weights[i] = sh.weight
+	}
+	return weights
 }
 
 // apportion splits total in proportion to weights so the parts add up to
@@ -179,23 +195,49 @@ func apportion(total int, weights []float64) []int {
 	return parts
 }
 
-// budgetShortfall is how much of a draft payer invoice the client's account
-// does not cover in the invoice's service months.
-func budgetShortfall(ctx context.Context, q Querier, tenantID, clientID, invoiceID string) (int, error) {
+// budgetCoverage returns the total of a draft payer invoice and how much of
+// it the client's account covers in the invoice's service months.
+func budgetCoverage(ctx context.Context, q Querier, tenantID, clientID, invoiceID string) (covered, total int, err error) {
 	inputs, err := budgetInputs(ctx, q, tenantID, []string{clientID})
 	if err != nil || inputs[clientID] == nil {
-		return 0, err
+		return 0, 0, err
 	}
-	before := *inputs[clientID]
-	after := before
-	after.EntlastungUsed = maps.Clone(before.EntlastungUsed)
-	after.VerhinderungUsed = maps.Clone(before.VerhinderungUsed)
-	err = billedUsage(ctx, q, `i.id::text = $2`, []any{tenantID, invoiceID},
-		func(_ string, m budget.YM, respite bool, cents int) { after.Used(respite)[m] += cents })
+	var shares []usageShare
+	err = usageShares(ctx, q, `i.id::text = $2`, []any{tenantID, invoiceID}, func(t int, s []usageShare) { total, shares = t, slices.Clone(s) })
 	if err != nil {
-		return 0, err
+		return 0, 0, err
 	}
-	return budget.Uncovered(after) - budget.Uncovered(before), nil
+	return coverable(*inputs[clientID], shares, total), total, nil
+}
+
+// coverable is the largest part of total that, spread over the shares like
+// billed use, leaves nothing uncovered that before did not leave uncovered.
+func coverable(before budget.Input, shares []usageShare, total int) int {
+	weights := shareWeights(shares)
+	base := budget.Uncovered(before)
+	fits := func(amount int) bool {
+		after := before
+		after.EntlastungUsed = maps.Clone(before.EntlastungUsed)
+		after.VerhinderungUsed = maps.Clone(before.VerhinderungUsed)
+		for i, cents := range apportion(amount, weights) {
+			after.Used(shares[i].respite)[shares[i].month] += cents
+		}
+		return budget.Uncovered(after) <= base
+	}
+	if fits(total) {
+		return total
+	}
+	// Uncovered grows with the amount, so the largest amount that fits is found by bisection.
+	lo, hi := 0, total-1
+	for lo < hi {
+		mid := (lo + hi + 1) / 2
+		if fits(mid) {
+			lo = mid
+		} else {
+			hi = mid - 1
+		}
+	}
+	return lo
 }
 
 var budgetLocation = func() *time.Location {

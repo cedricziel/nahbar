@@ -308,6 +308,11 @@ type Invoice struct {
 	// PaymentState is open, partial or paid for invoices that are owed.
 	PaymentState string           `json:"paymentState,omitempty"`
 	Payments     []InvoicePayment `json:"payments,omitempty"`
+	// SplitFromInvoiceID is the payer invoice whose uncovered part this
+	// private invoice bills; SplitInvoiceID is that private invoice.
+	SplitFromInvoiceID *string `json:"splitFromInvoiceId,omitempty"`
+	SplitInvoiceID     *string `json:"splitInvoiceId,omitempty"`
+	SplitInvoiceNumber *string `json:"splitInvoiceNumber,omitempty"`
 }
 
 type InvoiceLine struct {

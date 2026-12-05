@@ -37,7 +37,7 @@ func invoiceVisitTools() []Tool {
 			Description: "Stellt einen Rechnungsentwurf aus und vergibt die Rechnungsnummer. Danach ist die Rechnung unveränderlich. " +
 				"Die Rechnungs-ID steht in list_draft_invoices. Fehlen Unterschriften, deckt die Abtretungserklärung den Zeitraum nicht ab " +
 				"oder übersteigt die Rechnung das Budget, bricht der Aufruf mit einer Rückfrage ab. Erst nachdem die Nutzer:in sie bestätigt hat, " +
-				"mit confirmUnsigned, confirmAssignment bzw. overrideBudget samt overrideReason erneut aufrufen.",
+				"mit confirmUnsigned, confirmAssignment bzw. splitBudget oder overrideBudget samt overrideReason erneut aufrufen.",
 			Permission: "rechnungen.ausstellen",
 			Write:      true,
 			Idempotent: true,
@@ -47,6 +47,7 @@ func invoiceVisitTools() []Tool {
 				"confirmAssignment": flag("Nur nach Bestätigung: auch ausstellen, wenn die Abtretungserklärung den Rechnungszeitraum nicht abdeckt."),
 				"overrideBudget":    flag("Nur nach Bestätigung: das verfügbare Budget der Leistungsmonate überschreiten. Erfordert overrideReason."),
 				"overrideReason":    str("Begründung für die Budgetüberschreitung."),
+				"splitBudget":       flag("Nur nach Bestätigung: den gedeckten Teil an die Pflegekasse und den Rest als Privatrechnung an die versicherte Person ausstellen."),
 			}, "invoiceId"),
 			Run: runIssueInvoice,
 		},
@@ -119,7 +120,7 @@ func toolRefusal(e *actionError) error {
 	case "assignment_not_covered":
 		text += " Nach Rückfrage mit confirmAssignment=true erneut aufrufen."
 	case "budget_exceeded":
-		text += " Nach Rückfrage mit overrideBudget=true und overrideReason erneut aufrufen."
+		text += " Nach Rückfrage mit splitBudget=true (Rest privat) oder overrideBudget=true und overrideReason erneut aufrufen."
 	}
 	return errors.New(text)
 }
@@ -171,6 +172,7 @@ func runIssueInvoice(tc *ToolContext, args map[string]any) (any, error) {
 		ConfirmAssignment: argBool(args, "confirmAssignment"),
 		OverrideBudget:    argBool(args, "overrideBudget"),
 		OverrideReason:    argString(args, "overrideReason"),
+		SplitBudget:       argBool(args, "splitBudget"),
 	})
 	if refusal != nil {
 		return nil, toolRefusal(refusal)
