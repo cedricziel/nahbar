@@ -13,6 +13,7 @@ import 'download.dart';
 import 'file_saver.dart';
 import 'models.dart';
 import 'modules_model.dart';
+import 'roles_model.dart';
 import 'offline_queue.dart';
 import 'dashboard_model.dart';
 import 'utilization_model.dart';
@@ -468,6 +469,26 @@ class AppState extends ChangeNotifier {
       _api.webhookDeliveries(id);
   Future<WebhookDelivery> retryWebhookDelivery(String id, String deliveryId) =>
       _api.retryWebhookDelivery(id, deliveryId);
+
+  Future<PermissionCatalog> getPermissions() => _api.permissions();
+  Future<List<RoleInfo>> getRoles() => _api.roles();
+  Future<RoleInfo> createRole({
+    required String key,
+    required String name,
+    required String kind,
+    required List<String> permissions,
+  }) => _api.createRole(
+    key: key,
+    name: name,
+    kind: kind,
+    permissions: permissions,
+  );
+  Future<RoleInfo> updateRole(
+    String key, {
+    required String name,
+    required List<String> permissions,
+  }) => _api.updateRole(key, name: name, permissions: permissions);
+  Future<void> deleteRole(String key) => _api.deleteRole(key);
 
   Future<List<UserAccount>> getUsers() => _api.users();
   Future<({UserAccount user, PasswordLink link})> createUser({

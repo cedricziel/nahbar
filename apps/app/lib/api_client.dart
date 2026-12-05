@@ -13,6 +13,7 @@ import 'dashboard_model.dart';
 import 'utilization_model.dart';
 import 'changes_model.dart';
 import 'modules_model.dart';
+import 'roles_model.dart';
 import 'webhooks_model.dart';
 
 class ApiError implements Exception {
@@ -725,6 +726,45 @@ class ApiClient {
 
   Future<List<ModuleState>> modules() =>
       _list('/modules', ModuleState.fromJson);
+
+  Future<PermissionCatalog> permissions() async =>
+      PermissionCatalog.fromJson(await _request('/permissions'));
+
+  Future<List<RoleInfo>> roles() => _list('/roles', RoleInfo.fromJson);
+
+  /// Answers 422 with `fields`, 409 for a taken key and 403 when the role
+  /// would grant more than the caller holds.
+  Future<RoleInfo> createRole({
+    required String key,
+    required String name,
+    required String kind,
+    required List<String> permissions,
+  }) async => RoleInfo.fromJson(
+    await _request(
+      '/roles',
+      data: {
+        'key': key,
+        'name': name,
+        'kind': kind,
+        'permissions': permissions,
+      },
+    ),
+  );
+
+  Future<RoleInfo> updateRole(
+    String key, {
+    required String name,
+    required List<String> permissions,
+  }) async => RoleInfo.fromJson(
+    await _request(
+      '/roles/$key',
+      method: 'PUT',
+      data: {'name': name, 'permissions': permissions},
+    ),
+  );
+
+  /// Answers 409 with reason `role_in_use` while logins hold the role.
+  Future<void> deleteRole(String key) => _delete('/roles/$key');
 
   /// Answers 409 with reason `module_in_use`, `module_prerequisite_inactive`
   /// or `core_module` and the blocking keys in `modules`.

@@ -12,6 +12,7 @@ enum Scope { eigene, team, alle }
 const permissionModules = {
   'uebersicht.lesen': 'kern',
   'zugaenge.verwalten': 'kern',
+  'rollen.verwalten': 'kern',
   'klienten.lesen': 'kern',
   'klienten.bearbeiten': 'kern',
   'mitarbeitende.lesen': 'kern',
@@ -184,6 +185,9 @@ class Access {
     (g) => (_grants[g.key]?.index ?? -1) >= g.value.index,
   );
 
+  /// The scope this session holds [permission] with, whatever its module.
+  Scope? scopeOf(String permission) => _grants[permission];
+
   bool moduleActive(String key) => key == 'kern' || _modules.contains(key);
 
   /// The same session with only [modules] active, as after a module switch.
@@ -251,6 +255,7 @@ const pageAccess = <String, PageAccess>{
   '/settings': _desk,
   '/settings/changes': PageAccess('aenderungen.lesen'),
   '/settings/modules': PageAccess('module.verwalten'),
+  '/settings/roles': PageAccess('rollen.verwalten'),
   '/settings/webhooks': PageAccess('webhooks.verwalten'),
   '/assistant': PageAccess(
     'uebersicht.lesen',

@@ -12,6 +12,7 @@ import 'dunning_fees.dart';
 import 'mileage_rate.dart';
 import 'modules.dart';
 import 'personal_data.dart';
+import 'roles.dart';
 import 'users.dart';
 import 'webhooks.dart';
 
@@ -41,7 +42,8 @@ class SettingsPage extends StatelessWidget {
       ('Datenschutz', SingleChildScrollView(child: RetentionCard())),
       if (appState.can('module.verwalten'))
         ('Module', const SingleChildScrollView(child: ModulesCard())),
-      ('Rollen & Rechte', _RolesTab()),
+      if (appState.connected && appState.can('rollen.verwalten'))
+        ('Rollen', const SingleChildScrollView(child: RolesCard())),
     ];
     return DefaultTabController(
       length: tabs.length,
@@ -469,107 +471,6 @@ class _Field extends StatelessWidget {
           child: Text(value, style: const TextStyle(fontSize: 12.5)),
         ),
       ],
-    );
-  }
-}
-
-class _RolesTab extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    const roles = [
-      'Büro / Verwaltung',
-      'Pflegedienstleitung',
-      'Teamleitung',
-      'Feldkraft',
-      'Kunde / Angehörige',
-    ];
-    const rights = [
-      ('Kundenstammdaten', [true, true, true, false, false]),
-      ('Budgets & Freigaben', [true, true, false, false, false]),
-      ('Dienstplanung', [true, true, true, false, false]),
-      ('Auslastung', [true, true, true, false, false]),
-      ('Urlaub genehmigen', [true, true, true, false, false]),
-      ('Rechnungen', [true, true, false, false, false]),
-      ('Fahrtkosten freigeben', [true, true, true, false, false]),
-      ('Eigene Einsätze', [false, false, false, true, false]),
-      ('Eigene Rechnungen', [false, false, false, false, true]),
-    ];
-    return SingleChildScrollView(
-      child: SectionCard(
-        title: 'Rollen und Rechte',
-        table: true,
-        tableMinWidth: 720,
-        subtitle: 'Mandantenfähig · objektbezogene Prüfung in der API',
-        child: Column(
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-              decoration: BoxDecoration(
-                color: NahbarColors.paper,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Row(
-                children: [
-                  const Expanded(
-                    flex: 2,
-                    child: Text('RECHT', style: AppText.label),
-                  ),
-                  for (final r in roles)
-                    Expanded(
-                      child: Text(
-                        r,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 9.5,
-                          fontWeight: FontWeight.w700,
-                          color: NahbarColors.muted,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            for (final row in rights)
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 9,
-                ),
-                decoration: const BoxDecoration(
-                  border: Border(
-                    bottom: BorderSide(color: NahbarColors.border),
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      flex: 2,
-                      child: Text(
-                        row.$1,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                    for (final allowed in row.$2)
-                      Expanded(
-                        child: Icon(
-                          allowed
-                              ? Icons.check_circle
-                              : Icons.remove_circle_outline,
-                          size: 16,
-                          color: allowed
-                              ? NahbarColors.green
-                              : NahbarColors.border,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-          ],
-        ),
-      ),
     );
   }
 }
