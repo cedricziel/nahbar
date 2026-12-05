@@ -38,4 +38,16 @@ expect "every role may connect an MCP app by default" "$(grep -c 'OAUTH_ALLOWED_
 expect "the OAuth role list reaches the api" \
   "$(render APP_DB_PASSWORD=s3cr3t OAUTH_ALLOWED_ROLES=office,pdl | grep -c 'OAUTH_ALLOWED_ROLES: office,pdl')" "1"
 
+expect "backups run at 02:30 by default" "$(grep -c 'BACKUP_TIME: "02:30"' <<<"$out")" "1"
+expect "backups keep 14 daily and 12 monthly dumps" \
+  "$(grep -cE 'BACKUP_KEEP_(DAILY: "14"|MONTHLY: "12")' <<<"$out")" "2"
+expect "no backup recipient by default" "$(grep -c 'BACKUP_AGE_RECIPIENT: ""' <<<"$out")" "1"
+expect "the backup recipient reaches the backup service" \
+  "$(render APP_DB_PASSWORD=s3cr3t BACKUP_AGE_RECIPIENT=age1test | grep -c 'BACKUP_AGE_RECIPIENT: age1test')" "1"
+expect "backups land in ./backups by default" \
+  "$(grep -cE "source: $(pwd)/backups$" <<<"$out")" "1"
+expect "no other service waits for the backup service" \
+  "$(env -i PATH="$PATH" HOME="$HOME" "${base[@]}" APP_DB_PASSWORD=s3cr3t \
+    docker compose --env-file /dev/null -f docker-compose.yml config --format json | python3 -c 'import json,sys; s=json.load(sys.stdin)["services"]; print(sum("backup" in v.get("depends_on", {}) for v in s.values()))')" "0"
+
 exit "$failures"
