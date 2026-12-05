@@ -258,7 +258,13 @@ func (s *Server) runTool(r *http.Request, name string, args map[string]any) (any
 		s.audit(r, "assistant.tool.error", "tool", "", map[string]any{"tool": name, "args": args}, map[string]any{"error": err.Error()})
 		return nil, err
 	}
-	s.audit(r, "assistant.tool", "tool", "", map[string]any{"tool": name, "args": args}, result)
+	// Only a tool that changes data records what it returned; a read-only one
+	// would copy the data it read into the audit log.
+	var audited any
+	if tool.Write {
+		audited = result
+	}
+	s.audit(r, "assistant.tool", "tool", "", map[string]any{"tool": name, "args": args}, audited)
 	return result, nil
 }
 
