@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"strconv"
+	"time"
 
 	"matthias/api/internal/travel"
 )
@@ -53,6 +54,14 @@ type Config struct {
 	AssistantLLMBaseURL string
 	AssistantLLMAPIKey  string
 	AssistantLLMModel   string
+
+	// WebhookWorkerEnabled starts the worker that sends due webhook deliveries.
+	WebhookWorkerEnabled bool
+	// WebhookPollInterval is how often the worker looks for due deliveries.
+	WebhookPollInterval time.Duration
+	// WebhookAllowPrivateTargets lifts the https and address checks of webhook
+	// targets. Tests and local development only.
+	WebhookAllowPrivateTargets bool
 }
 
 func Load() Config {
@@ -83,6 +92,10 @@ func Load() Config {
 		AssistantLLMBaseURL: env("ASSISTANT_LLM_BASE_URL", ""),
 		AssistantLLMAPIKey:  env("ASSISTANT_LLM_API_KEY", ""),
 		AssistantLLMModel:   env("ASSISTANT_LLM_MODEL", ""),
+
+		WebhookWorkerEnabled:       envBool("WEBHOOK_WORKER_ENABLED", true),
+		WebhookPollInterval:        envDuration("WEBHOOK_POLL_INTERVAL", 5*time.Second),
+		WebhookAllowPrivateTargets: envBool("WEBHOOK_ALLOW_PRIVATE_TARGETS", false),
 	}
 }
 
@@ -123,4 +136,13 @@ func envFloat(key string, def float64) float64 {
 		return def
 	}
 	return v
+}
+
+// envDuration reads a positive Go duration such as "5s"; anything else gives def.
+func envDuration(key string, def time.Duration) time.Duration {
+	d, err := time.ParseDuration(os.Getenv(key))
+	if err != nil || d <= 0 {
+		return def
+	}
+	return d
 }

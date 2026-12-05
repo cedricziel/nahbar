@@ -178,6 +178,20 @@ deren Aufbewahrungsfristen abgelaufen sind (je Mandant einstellbar, Standard
 läuft auch bei `RETENTION_LOCATION_DAYS=0`. Details im
 Verarbeitungsverzeichnis (`docs/datenschutz/verarbeitungsverzeichnis.md`).
 
+## Webhooks
+
+Webhooks stellt ein Hintergrundprozess im API-Container zu; es gibt keinen
+zusätzlichen Dienst. Der Container braucht ausgehende HTTPS-Verbindungen zu den
+Zielen der Mandanten. Die Variablen stehen in `.env.example`:
+
+| Variable | Standard | Wirkung |
+| --- | --- | --- |
+| `WEBHOOK_WORKER_ENABLED` | `true` | `false` schaltet die Zustellung in diesem Container ab. Mehrere Instanzen dürfen laufen, jede Zustellung wird nur einmal vergeben. |
+| `WEBHOOK_POLL_INTERVAL` | `5s` | Wie oft der Prozess nach fälligen Zustellungen sucht (Go-Dauer, z. B. `10s`). Ungültige oder nicht positive Werte ergeben `5s`. |
+| `WEBHOOK_ALLOW_PRIVATE_TARGETS` | `false` | Hebt die Prüfung auf HTTPS und auf Loopback-, private, Link-Local-, CGNAT- und Multicast-Adressen auf. Nur für Tests und lokale Entwicklung, nie in Produktion. |
+
+Das Zustellprotokoll löscht der Aufbewahrungsjob (siehe oben) nach 30 Tagen.
+
 ## Health
 
 - `GET /healthz` – Prozess läuft

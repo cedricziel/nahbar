@@ -96,6 +96,8 @@ var userMessages = map[string]userMessage{
 	"only submitted statements can be rejected":                             {"not_submitted", "Nur eingereichte Abrechnungen können abgelehnt werden."},
 	"the absence period is already over":                                    {"absence_over", "Der Zeitraum der Abwesenheit ist bereits vorbei."},
 	"there is already an absence in this period":                            {"absence_overlap", "In diesem Zeitraum gibt es bereits eine Abwesenheit."},
+	"webhook is paused":                                                     {"webhook_paused", "Das Abonnement ist pausiert. Bitte zuerst fortsetzen."},
+	"delivery is already pending":                                           {"delivery_pending", "Diese Zustellung wartet bereits auf den nächsten Versuch."},
 	"travel statement is locked":                                            {"statement_locked", "Die Fahrtkostenabrechnung ist bereits eingereicht und kann nicht mehr geändert werden."},
 	"trip was discarded":                                                    {"trip_discarded", "Die Fahrt wurde verworfen."},
 	"an archived client is read-only":                                       {"archived", "Der Kunde ist archiviert und lässt sich nicht mehr ändern."},

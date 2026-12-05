@@ -188,6 +188,20 @@ func (s *Server) Handler() http.Handler {
 			r.With(s.requireRoles("office", "pdl")).Get("/clients/{id}/erasure", s.erasurePreview(erasure.Client))
 			r.With(s.requireRoles("office", "pdl")).Post("/clients/{id}/erasure", s.erase(erasure.Client))
 
+			r.Group(func(r chi.Router) {
+				r.Use(s.requireRoles("office"))
+				r.Get("/webhooks", s.listWebhooks)
+				r.Post("/webhooks", s.createWebhook)
+				r.Get("/webhooks/event-types", s.webhookEventTypes)
+				r.Get("/webhooks/{id}", s.getWebhook)
+				r.Patch("/webhooks/{id}", s.updateWebhook)
+				r.Delete("/webhooks/{id}", s.deleteWebhook)
+				r.Post("/webhooks/{id}/rotate-secret", s.rotateWebhookSecret)
+				r.Post("/webhooks/{id}/test", s.testWebhook)
+				r.Get("/webhooks/{id}/deliveries", s.listWebhookDeliveries)
+				r.Post("/webhooks/{id}/deliveries/{deliveryId}/retry", s.retryWebhookDelivery)
+			})
+
 			r.Get("/employees", s.listEmployees)
 			r.With(s.requireRoles("office", "pdl")).Post("/employees", s.createEmployee)
 			r.Get("/employees/{id}", s.getEmployee)

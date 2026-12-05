@@ -2,7 +2,7 @@
 // external scheduler: the location purge (RETENTION_LOCATION_DAYS, 0 skips
 // it) and the erasure of archived clients and employees whose retention
 // periods are over. It uses the application database role, so row-level
-// security applies per tenant.
+// security applies per tenant. Webhook deliveries are deleted after 30 days.
 package main
 
 import (
@@ -26,7 +26,8 @@ func main() {
 	defer pool.Close()
 
 	purgeErr := retention.PurgeAndLog(ctx, pool, cfg.RetentionLocationDays)
-	if err := retention.EraseAndLog(ctx, pool); err != nil || purgeErr != nil {
+	deliveriesErr := retention.PurgeDeliveriesAndLog(ctx, pool)
+	if err := retention.EraseAndLog(ctx, pool); err != nil || purgeErr != nil || deliveriesErr != nil {
 		os.Exit(1)
 	}
 }

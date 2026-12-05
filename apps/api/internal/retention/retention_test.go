@@ -344,3 +344,42 @@ func TestPurgeGeneralisesLabelsOfTripsOutsideActiveStatements(t *testing.T) {
 		t.Fatalf("second run changed %d trips", again.Labels)
 	}
 }
+
+func TestPurgeDeliveriesDeletesOnlyOldLogEntries(t *testing.T) {
+	e := newEnv(t)
+	tn := e.newTenant(t)
+	sub := e.scalar(t, `INSERT INTO webhook_subscriptions (tenant_id, url, event_types, secret)
+		VALUES ($1,'https://erp.example.org/hook',ARRAY['invoice.issued'],'whsec_x') RETURNING id::text`, tn.id)
+	delivery := func(age time.Time) string {
+		return e.scalar(t, `INSERT INTO webhook_deliveries (tenant_id, subscription_id, source, event_type, status, created_at, updated_at)
+			VALUES ($1,$2,'test','webhook.test','succeeded',$3,$3) RETURNING id::text`, tn.id, sub, age)
+	}
+	old, recent := delivery(days(31)), delivery(days(29))
+
+	n, err := PurgeDeliveries(context.Background(), e.app, now, WebhookDeliveryDays)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n < 1 {
+		t.Fatalf("purged %d deliveries, want at least the old one", n)
+	}
+	exists := func(id string) bool {
+		return e.scalar(t, `SELECT EXISTS(SELECT 1 FROM webhook_deliveries WHERE id=$1)::text`, id) == "true"
+	}
+	if exists(old) {
+		t.Error("a delivery older than 30 days is still logged")
+	}
+	if !exists(recent) {
+		t.Error("a delivery younger than 30 days was deleted")
+	}
+	if e.scalar(t, `SELECT count(*)::text FROM webhook_subscriptions WHERE id=$1`, sub) != "1" {
+		t.Error("the subscription was deleted")
+	}
+}
+
+func TestPurgeDeliveriesIgnoresNonPositiveRetention(t *testing.T) {
+	e := newEnv(t)
+	if n, err := PurgeDeliveries(context.Background(), e.app, now, 0); err != nil || n != 0 {
+		t.Fatalf("purged %d, %v", n, err)
+	}
+}

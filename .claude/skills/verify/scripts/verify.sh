@@ -73,6 +73,9 @@ export APP_DB_PASSWORD=matthias_app_dev
 export SEED_DEMO=true
 export JWT_SECRET=verify-only-jwt-secret-0123456789abcdef
 export UPLOAD_DIR="$WORK/uploads"
+# The e2e suite delivers a webhook test event to a receiver on 127.0.0.1.
+export WEBHOOK_ALLOW_PRIVATE_TARGETS=true
+export WEBHOOK_POLL_INTERVAL=1s
 export GOFLAGS=-count=1
 
 cd "$API_DIR"
