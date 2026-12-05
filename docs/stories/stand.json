@@ -27,9 +27,9 @@
     "S17 AK1": "pending",
     "S17 AK2": "done",
     "S17 AK3": "done",
-    "S18 AK1": "unspecified",
-    "S18 AK2": "unspecified",
-    "S18 AK3": "unspecified",
+    "S18 AK1": "pending",
+    "S18 AK2": "pending",
+    "S18 AK3": "pending",
     "S19 AK1": "unspecified",
     "S19 AK2": "unspecified",
     "S19 AK3": "unspecified",
@@ -41,8 +41,8 @@
     "S20 AK1": "pending",
     "S20 AK2": "done",
     "S20 AK3": "pending",
-    "S21 AK1": "unspecified",
-    "S21 AK2": "unspecified",
+    "S21 AK1": "pending",
+    "S21 AK2": "pending",
     "S3 AK1": "pending",
     "S3 AK2": "pending",
     "S3 AK3": "done",
@@ -71,7 +71,7 @@
   },
   "backlog": {
     "done": 16,
-    "total": 635
+    "total": 633
   },
   "board": {
     "done": 16,
@@ -143,7 +143,7 @@
   },
   "scenarios": {
     "done": 48,
-    "total": 776
+    "total": 788
   },
   "stories": {
     "S1": {

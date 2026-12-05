@@ -19,7 +19,7 @@ Ein AK ist erfüllt, wenn jedes Szenario, das es beschreibt, einen Story-Test ha
 | Board, Phase 1 | 15/67 | 22 % |
 | Board, Phase 2 | 0/0 | – |
 | Board, Phase 3 | 1/1 | 100 % |
-| Spec-Backlog (Szenarien ohne Story-Bezug) | 16/635 | 2 % |
+| Spec-Backlog (Szenarien ohne Story-Bezug) | 16/633 | 2 % |
 
 ## Jobs
 
@@ -329,9 +329,18 @@ Phase 1 · Jobs J12 · 2/3 AK erfüllt
 
 Phase 1 · Jobs J12 · 0/3 AK erfüllt
 
-- ❌ **AK1** Anmeldung auf einem neuen Gerät erst nach Freigabe durch die Teamleitung.
-- ❌ **AK2** Freigegebene Geräte je Mitarbeiter sichtbar.
-- ❌ **AK3** Das alte Gerät wird abgemeldet.
+- ⏸ **AK1** Anmeldung auf einem neuen Gerät erst nach Freigabe durch die Teamleitung.
+  - ⏸ [geraetefreigabe: Ablehnen](../../openspec/changes/geraetefreigabe/specs/geraetefreigabe/spec.md)
+  - ⏸ [geraetefreigabe: Anmeldung ohne Geräte-Kennung](../../openspec/changes/geraetefreigabe/specs/geraetefreigabe/spec.md)
+  - ⏸ [geraetefreigabe: Erstes Gerät bei der Einladung](../../openspec/changes/geraetefreigabe/specs/geraetefreigabe/spec.md)
+  - ⏸ [geraetefreigabe: Freigabe durch die Teamleitung](../../openspec/changes/geraetefreigabe/specs/geraetefreigabe/spec.md)
+  - ⏸ [geraetefreigabe: Petra meldet sich auf einem neuen Telefon an](../../openspec/changes/geraetefreigabe/specs/geraetefreigabe/spec.md)
+- ⏸ **AK2** Freigegebene Geräte je Mitarbeiter sichtbar.
+  - ⏸ [geraetefreigabe: Fremder Zugang](../../openspec/changes/geraetefreigabe/specs/geraetefreigabe/spec.md)
+  - ⏸ [geraetefreigabe: Nicole sieht Petras Geräte](../../openspec/changes/geraetefreigabe/specs/geraetefreigabe/spec.md)
+- ⏸ **AK3** Das alte Gerät wird abgemeldet.
+  - ⏸ [geraetefreigabe: Gerät entfernen](../../openspec/changes/geraetefreigabe/specs/geraetefreigabe/spec.md)
+  - ⏸ [geraetefreigabe: Gerätewechsel](../../openspec/changes/geraetefreigabe/specs/geraetefreigabe/spec.md)
 
 ### S19: Bestandsdaten aus dem Altsystem übernehmen
 
@@ -358,5 +367,10 @@ Phase 1 · Jobs J12 · 1/3 AK erfüllt
 
 Phase 1 · Jobs J12 · 0/2 AK erfüllt
 
-- ❌ **AK1** Tägliche Vollsicherung auf Object Storage in der EU.
-- ❌ **AK2** Eine Sicherung lässt sich nachweislich wiederherstellen.
+- ⏸ **AK1** Tägliche Vollsicherung auf Object Storage in der EU.
+  - ⏸ [datensicherung: S3-Ziel konfiguriert](../../openspec/changes/automatische-backups/specs/datensicherung/spec.md)
+  - ⏸ [datensicherung: Sicherung zur eingestellten Zeit](../../openspec/changes/automatische-backups/specs/datensicherung/spec.md)
+  - ⏸ [datensicherung: Ziel ohne EU-Bestätigung](../../openspec/changes/automatische-backups/specs/datensicherung/spec.md)
+- ⏸ **AK2** Eine Sicherung lässt sich nachweislich wiederherstellen.
+  - ⏸ [datensicherung: Wiederherstellbarkeit nachgewiesen](../../openspec/changes/automatische-backups/specs/datensicherung/spec.md)
+  - ⏸ [datensicherung: Wiederherstellung in eine neue Datenbank](../../openspec/changes/automatische-backups/specs/datensicherung/spec.md)
