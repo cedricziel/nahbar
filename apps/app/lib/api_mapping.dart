@@ -425,6 +425,16 @@ MileageRate mileageRateFromJson(Json row) => MileageRate(
   rateCents: row.integer('rateCents'),
 );
 
+TenantProfile tenantProfileFromJson(Json row) => TenantProfile(
+  name: row.text('name'),
+  slug: row.text('slug'),
+  street: row.text('street'),
+  zip: row.text('zip'),
+  city: row.text('city'),
+  phone: row.text('phone'),
+  email: row.text('email'),
+);
+
 BillingDetails billingDetailsFromJson(Json row) => BillingDetails(
   taxId: row.text('taxId'),
   ikNumber: row.text('ikNumber'),

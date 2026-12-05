@@ -731,6 +731,16 @@ final demoBillablePreview = BillablePreview(
   totalCents: 6550,
 );
 
+const demoTenantProfile = TenantProfile(
+  name: 'Lebensnah Betreuung Düsseldorf',
+  slug: 'lebensnah-dus',
+  street: 'Aachener Straße 12',
+  zip: '40223',
+  city: 'Düsseldorf',
+  phone: '0211 334 8800',
+  email: 'kontakt@lebensnah-dus.de',
+);
+
 /// Test account of the demo tenant; the checksum is valid, the account is not real.
 const demoBilling = BillingDetails(
   taxId: '106/5817/3901',
