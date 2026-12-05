@@ -129,6 +129,7 @@ class _PalettePanelState extends State<PalettePanel> {
 
   void _search(String text) => setState(() {
     _groups = widget.index.query(text, recent: widget.recent);
+    _acting = null;
     _active = 0;
   });
 
@@ -176,7 +177,7 @@ class _PalettePanelState extends State<PalettePanel> {
     if (_acting == null) return false;
     setState(() {
       _acting = null;
-      _active = _activeHit;
+      _active = _activeHit < _hits.length ? _activeHit : 0;
     });
     return true;
   }

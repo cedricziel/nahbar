@@ -163,6 +163,21 @@ void main() {
       expect(find.byType(PalettePanel), findsNothing);
     });
 
+    testWidgets('typing while actions show searches again', (tester) async {
+      final router = await pumpPaletteApp(tester);
+      final client = appState.clients.first;
+      final employee = appState.employees.firstWhere((e) => e.active);
+      await openFor(tester, client.name);
+      await press(tester, LogicalKeyboardKey.arrowRight);
+
+      await tester.enterText(field, employee.name);
+      await tester.pumpAndSettle();
+      expect(find.text('← ${client.name}'), findsNothing);
+      await press(tester, LogicalKeyboardKey.enter);
+
+      expect(locationOf(router), '/employees/${employee.id}');
+    });
+
     testWidgets('→ moves the caret while it is not at the end', (tester) async {
       await pumpPaletteApp(tester);
       await openFor(tester, appState.clients.first.name);
