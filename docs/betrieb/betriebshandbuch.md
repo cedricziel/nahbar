@@ -24,7 +24,7 @@ Hive: nginx "web"  :8088  ──►  API "api" :8080  ──►  Postgres "postg
 - TrueNAS-App-Name `matthias` und die Pangolin-Route auf Hive-Port 8088 stammen aus der Projektbeschreibung und dem README, nicht aus dem Code.
 - Öffentliche URL `https://nahbar.58lab.org`. Im LAN zusätzlich `http://192.168.178.6:8088` (README).
 
-Die fünf Compose-Dienste (`deploy/hive/docker-compose.yml`):
+Die sechs Compose-Dienste (`deploy/hive/docker-compose.yml`):
 
 | Dienst     | Image                                                | Aufgabe                                                                      | Läuft dauerhaft |
 | ---------- | ---------------------------------------------------- | ---------------------------------------------------------------------------- | --------------- |
@@ -33,12 +33,13 @@ Die fünf Compose-Dienste (`deploy/hive/docker-compose.yml`):
 | `seed`     | `ghcr.io/cedricziel/nahbar-api:${IMAGE_TAG:-main}` | Legt nur mit `SEED_DEMO=true` Demo-Daten an, falls der Demo-Mandant fehlt    | nein, einmalig  |
 | `api`      | `ghcr.io/cedricziel/nahbar-api:${IMAGE_TAG:-main}` | Go-API auf Port 8080, Healthcheck über `wget` auf `/healthz`                 | ja              |
 | `web`      | `ghcr.io/cedricziel/nahbar-web:${IMAGE_TAG:-main}` | Statische Web-App, Reverse Proxy zur API, veröffentlicht `${WEB_PORT:-8088}` | ja              |
+| `backup`   | `ghcr.io/cedricziel/nahbar-backup:${IMAGE_TAG:-main}` | Nächtlicher, verschlüsselter `pg_dump` (`backup-loop`), siehe Abschnitt 5 | ja              |
 
-Startreihenfolge: `postgres` gesund, dann `migrate`, dann `seed`, dann `api` gesund, dann `web`.
+Startreihenfolge: `postgres` gesund, dann `migrate`, dann `seed`, dann `api` gesund, dann `web`. `backup` gehört nicht dazu: Er hat kein `depends_on`, und kein Dienst wartet auf ihn.
 
 Zwei Datenbankrollen:
 
-- `matthias` ist Superuser und Eigentümer. Nur `migrate` und `seed` nutzen sie, dazu Backups.
+- `matthias` ist Superuser und Eigentümer. Nur `migrate`, `seed` und `backup` nutzen sie, dazu manuelle Sicherungen.
 - `matthias_app` hat keine Owner-Rechte. Die API verbindet damit, deshalb greift Row-Level-Security. Ihr Passwort kommt aus `APP_DB_PASSWORD` (Abschnitt 4).
 
 ## 2. Konfiguration
@@ -68,6 +69,15 @@ Die `.env` liegt neben `docker-compose.yml` auf Hive (`/mnt/hive/apps/matthias/.
 | `OTEL_EXPORTER_OTLP_ENDPOINT`   | nein    | leer                       | OTLP/HTTP-Collector für Traces, Metriken und Logs der API und der App. Leer: keine Telemetrie.                                                            |
 | `OTEL_EXPORTER_OTLP_HEADERS`    | nein    | leer                       | Header für den Collector, z. B. `Authorization=Bearer%20<Schlüssel>`. Nur die API kennt sie.                                                              |
 | `OTEL_RESOURCE_ATTRIBUTES`      | nein    | `deployment.environment.name=production` | Zusätzliche Ressourcenattribute der API.                                                                                                    |
+| `BACKUP_AGE_RECIPIENT`          | nein    | leer                       | Öffentlicher age-Schlüssel (`age1…`), für den die Backups verschlüsselt werden. Mehrere Schlüssel mit Leerzeichen trennen. Leer: `backup` schreibt keine Datei und loggt einen Fehler. Abschnitt 5. |
+| `BACKUP_TIME`                   | nein    | `02:30`                    | Uhrzeit (HH:MM) des täglichen Laufs in `BACKUP_TZ`.                                                                                                       |
+| `BACKUP_TZ`                     | nein    | `Europe/Berlin`            | Zeitzone für `BACKUP_TIME`.                                                                                                                               |
+| `BACKUP_DIR`                    | nein    | `./backups`                | Host-Verzeichnis für die Backups, im Container `/backups`. Auf Hive `/mnt/hive/apps/matthias/backups`.                                                    |
+| `BACKUP_KEEP_DAILY`             | nein    | `14`                       | Je Tag das neueste Backup der letzten N Tage mit Backup bleibt.                                                                                           |
+| `BACKUP_KEEP_MONTHLY`           | nein    | `12`                       | Je Monat das neueste Backup der letzten N Monate bleibt.                                                                                                  |
+| `BACKUP_MAX_AGE`                | nein    | `26h`                      | Go-Dauer. Ist das letzte Backup älter, antwortet `/readyz?check=backup` mit 503. Wirkt im Dienst `api`.                                                   |
+| `BACKUP_RCLONE_REMOTE`          | nein    | leer                       | Optionales Upload-Ziel als rclone-Pfad, z. B. `:sftp,host=…,user=…:pfad`.                                                                                 |
+| `BACKUP_S3_ENDPOINT`, `_REGION`, `_BUCKET`, `_PREFIX`, `_ACCESS_KEY_ID`, `_SECRET_ACCESS_KEY` | nein | leer | Optionales Upload-Ziel, S3-kompatibel (jeweils mit Präfix `BACKUP_S3`). Wirkt nur ohne `BACKUP_RCLONE_REMOTE`. |
 
 Ein Tippfehler im Namen einer Variable fällt nicht auf. Compose ignoriert unbekannte Einträge in der `.env`.
 
@@ -157,11 +167,85 @@ Migration 001 legt `matthias_app` mit dem Entwicklungspasswort `matthias_app_dev
 
 ## 5. Backup
 
-Die Daten liegen im Docker-Volume `pgdata`. Ein automatisches Backup gibt es im Repository nicht. Richte eines auf Hive ein (TrueNAS-Cron oder ein Snapshot des Datasets) und teste die Wiederherstellung.
+Die Daten liegen im Docker-Volume `pgdata`. Der Dienst `backup` sichert sie jede Nacht verschlüsselt. Ein Snapshot des Datasets oder eine manuelle Sicherung ergänzt das, ersetzt es nicht. Teste die Wiederherstellung.
 
-### Logische Sicherung mit `pg_dump`
+### Automatisches Backup
 
-Auf Hive im Projektverzeichnis:
+`backup` führt `backup-loop` aus: täglich um `BACKUP_TIME` (Standard 02:30) in `BACKUP_TZ` (Standard `Europe/Berlin`) läuft `backup-now`. Ein Container, der nach `BACKUP_TIME` startet, wartet auf den nächsten Tag. Ein fehlgeschlagener Lauf wird erst am nächsten Tag wiederholt.
+
+Ein Lauf:
+
+1. Ohne `BACKUP_AGE_RECIPIENT` bricht er ab (`BACKUP_AGE_RECIPIENT is not set; refusing to write an unencrypted dump`, Exit 1) und legt keine Datei an.
+2. `pg_dump -Fc` als `matthias` wird direkt in `age -r` geleitet. Der Klartext berührt nie die Platte.
+3. Die Ausgabe entsteht als `.nahbar-….partial` mit Rechten `600` und wird nach Erfolg zu `nahbar-YYYYMMDDTHHMMSSZ.dump.age` (UTC) umbenannt, in `BACKUP_DIR`. Das ist auf Hive `/mnt/hive/apps/matthias/backups`, also das Verzeichnis mit den manuellen Sicherungen. Diese Dateien fasst `backup` nie an.
+4. Optional: Upload (unten). Dann Aufbewahrung, dann die Statusdatei.
+
+Aufbewahrung: Behalten wird das neueste Backup je Tag der letzten `BACKUP_KEEP_DAILY` Tage mit Backup (14) und das neueste je Monat der letzten `BACKUP_KEEP_MONTHLY` Monate (12). Betrachtet werden nur Dateien `nahbar-*.dump.age`. Gelöschte Daten bleiben damit bis zu 12 Monate in Backups (Verarbeitungsverzeichnis).
+
+Die Backups enthalten alle personenbezogenen Daten einschließlich Gesundheitsdaten. Sie liegen nur verschlüsselt auf der Platte und auf dem Upload-Ziel.
+
+### Einrichten
+
+Einmalig, vor dem ersten Deploy mit dem Dienst `backup`:
+
+1. Schlüsselpaar erzeugen, auf einem Admin-Rechner (`age-keygen -o key.txt`) oder mit dem Image:
+
+   ```bash
+   docker compose run --rm --no-deps backup age-keygen
+   ```
+
+   Die Ausgabe enthält den privaten Schlüssel (`AGE-SECRET-KEY-…`) und die Zeile `# public key: age1…`.
+2. Den privaten Schlüssel außerhalb von Hive aufbewahren (Passwortmanager, offline), in zwei Kopien. Ohne ihn lässt sich kein Backup lesen.
+3. Nur den öffentlichen Schlüssel in die `.env` eintragen: `BACKUP_AGE_RECIPIENT=age1…`.
+4. Nach dem Deploy einmal von Hand sichern (nächster Abschnitt) und den Restore proben.
+
+### Status prüfen und von Hand sichern
+
+```bash
+docker compose logs --tail=50 backup
+docker compose exec backup cat /var/lib/nahbar-backup/status.json   # last_success_at, file, size_bytes, sha256
+docker compose exec backup backup-now
+```
+
+`backup-now` empfiehlt sich nach dem ersten Deploy und vor jedem riskanten Deploy (Abschnitt 3.2). Die Statusdatei liegt im Volume `backup-status`; `api` bindet es nur lesend ein.
+
+### Upload auf ein externes Ziel
+
+Optional, in der `.env`: `BACKUP_RCLONE_REMOTE` (rclone-Pfad, z. B. `:sftp,host=…,user=…:pfad`) oder die Variablen `BACKUP_S3_*` für ein S3-kompatibles Ziel. Hochgeladen wird nur die verschlüsselte Datei. Schlägt der Upload fehl, gilt der Lauf als fehlgeschlagen: Die Statusdatei wird nicht aktualisiert, die lokale Datei bleibt. Der S3-Weg ist nicht gegen ein echtes Ziel getestet; der Test nutzt ein lokales Verzeichnis als rclone-Ziel.
+
+### Restore aus dem verschlüsselten Backup
+
+`backup-restore` spielt in eine neue Datenbank ein und fasst die laufende nicht an. Den privaten Schlüssel bindest du nur für diesen Aufruf ein:
+
+```bash
+cd /mnt/hive/apps/matthias
+docker compose run --rm -v /pfad/zu/key.txt:/run/secrets/age-identity:ro \
+  backup backup-restore /backups/nahbar-YYYYMMDDTHHMMSSZ.dump.age [ziel-db]
+```
+
+- Standardziel ist `matthias_restore`. Existiert die Datenbank schon, bricht der Befehl ab.
+- Die Rolle `matthias_app` legt er an, falls sie fehlt (sie ist cluster-weit und steckt nicht im Dump). `migrate` setzt ihr Passwort beim nächsten Deploy.
+- Er führt `age -d | pg_restore --exit-on-error` aus. Einen anderen Pfad für den Schlüssel setzt `BACKUP_AGE_IDENTITY_FILE`.
+- Der Schlüssel liegt nur für die Dauer des Restores auf Hive. Lösche ihn danach.
+
+Wiederhergestellte Datenbank in Betrieb nehmen (von Hand, nicht automatisiert). Umbenennen scheitert, solange Sitzungen an `matthias` hängen. Stoppe deshalb `web`, `api` und `backup` (`backup` ist nur während eines Laufs verbunden):
+
+```bash
+docker compose stop web api backup
+docker compose exec postgres psql -U matthias -d postgres -c 'ALTER DATABASE matthias RENAME TO matthias_alt'
+docker compose exec postgres psql -U matthias -d postgres -c 'ALTER DATABASE matthias_restore RENAME TO matthias'
+docker compose up -d
+```
+
+Danach `/readyz`, Anmeldung und Kundenliste prüfen. Erst wenn alles stimmt, später `DROP DATABASE matthias_alt` ausführen.
+
+Frisches Volume (Totalausfall): `docker compose up -d postgres`, Restore in `matthias_restore` wie oben, dann die leere Datenbank `matthias` löschen (`DROP DATABASE matthias`), `matthias_restore` in `matthias` umbenennen und `docker compose up -d`. Die Backups in `./backups` überstehen den Verlust des Volumes, weil sie auf dem Host liegen.
+
+Lokal geprüft, nicht auf Hive: `deploy/hive/test/backup-restore.sh` sichert einen befüllten Stack, spielt das Backup in eine neue Datenbank ein und vergleicht die Zeilenzahl jeder Tabelle. Es prüft außerdem die Verweigerung ohne Schlüssel, dass nach einem Fehler keine Teildatei bleibt, die Aufbewahrung und den Upload auf ein lokales rclone-Ziel. CI führt es im Docker-Job aus. Das Umbenennen der Datenbanken deckt es nicht ab.
+
+### Manuelle Sicherung mit `pg_dump` (Ausweichweg)
+
+Wenn der Dienst `backup` nicht läuft oder du einen Stand außerhalb des Zeitplans brauchst. Auf Hive im Projektverzeichnis:
 
 ```bash
 cd /mnt/hive/apps/matthias
@@ -178,7 +262,7 @@ docker compose exec -T postgres pg_dump -U matthias -d matthias -Fc \
 
 Die Methode im [Hive-README](../../deploy/hive/README.md) (`pg_dump | gzip`) liefert eine Klartext-SQL-Datei. Sie lässt sich mit `psql` einspielen, aber nicht mit `pg_restore`.
 
-### Restore
+### Restore einer `pg_dump`-Sicherung
 
 Vorab prüfen: Der Dump muss zum Schema des laufenden Codes passen oder älter sein. Nach dem Einspielen wendet `migrate` fehlende Migrationen an, weil `schema_migrations` im Dump steht.
 
@@ -224,7 +308,7 @@ Die Datenbank wird dabei nicht zurückgesetzt. Das ältere Image arbeitet gegen 
 
 ### Rollback mit Datenbank
 
-Nur wenn eine Migration oder der neue Code Daten beschädigt hat: Anwendung zurückrollen und die Datenbank aus dem Backup vor dem Deploy wiederherstellen (Abschnitt 5, "Restore"). Alles, was seit dem Backup erfasst wurde, geht verloren. Beim Zurückspielen und dem anschließenden `docker compose up` wendet `migrate` die Migrationen des gerade deployten Codes an. Ein Rollback auf eine ältere Anwendung kennt nur ihre eigenen, eingebetteten Migrationen und lässt neuere unberührt.
+Nur wenn eine Migration oder der neue Code Daten beschädigt hat: Anwendung zurückrollen und die Datenbank aus dem Backup vor dem Deploy wiederherstellen (Abschnitt 5, "Restore aus dem verschlüsselten Backup" oder "Restore einer `pg_dump`-Sicherung"). Alles, was seit dem Backup erfasst wurde, geht verloren. Beim Zurückspielen und dem anschließenden `docker compose up` wendet `migrate` die Migrationen des gerade deployten Codes an. Ein Rollback auf eine ältere Anwendung kennt nur ihre eigenen, eingebetteten Migrationen und lässt neuere unberührt.
 
 ### Hinweis zur Migration 004 und API-Schlüsseln
 
@@ -241,7 +325,12 @@ Zusätzlich gilt: Schlüssel mit IP-Allow-List verlieren beim Zurückrollen auf 
 | Prozess lebt               | `curl -fsS https://nahbar.58lab.org/healthz`                  | Antwort `{"status":"ok"}`. Sagt nichts über die Datenbank.                                   |
 | Datenbank erreichbar       | `curl -fsS https://nahbar.58lab.org/readyz`                   | `{"status":"ready"}` oder HTTP 503 `database unavailable`. Der Ping hat 2 Sekunden Zeit.     |
 | Container                  | `docker compose ps`                                           | `api` und `postgres` zeigen `healthy`.                                                       |
+| Backup aktuell             | `curl -fsS https://nahbar.58lab.org/readyz?check=backup`      | 200, wenn das letzte Backup jünger als `BACKUP_MAX_AGE` ist (Standard 26 h). Sonst 503.      |
 | API-Healthcheck von Docker | in der Compose-Datei, `wget` auf `/healthz`, alle 10 Sekunden | Ein ungesunder `api`-Container startet `web` nicht und wird nicht automatisch neu gestartet. |
+
+`/readyz?check=backup` ist öffentlich, braucht keine Anmeldung und läuft wie `/readyz` durch nginx. Die Antwort bei 200 ist `{"status":"ok","last_success_at":"…","age_hours":N}`. Bei 503 steht in `status`: `backup stale` (älter als `BACKUP_MAX_AGE`), `no backup yet`, `backup status unreadable` oder `backup monitoring not configured`. Dateiname, Größe und Prüfsumme nennt die Antwort nie. Das einfache `/readyz` bleibt unverändert: Richte den Health-Check des Proxys nicht auf die Backup-Variante, sonst nimmt ein ausgebliebenes Backup die App aus dem Netz.
+
+Für den Alarm: ein Uptime-Monitor (z. B. Uptime Kuma, Typ HTTP(s), Status 200 oder Schlüsselwort `ok`, Intervall höchstens eine Stunde) auf `https://nahbar.58lab.org/readyz?check=backup`.
 
 `web` startet nur, wenn `api` gesund ist. Docker startet einen ungesunden Container allein wegen des Healthchecks nicht neu. Nur ein beendeter Prozess löst `restart: unless-stopped` aus.
 
@@ -257,10 +346,10 @@ Was in den Logs steht: Die API protokolliert mit dem Request-Logger von chi Meth
 
 Weitere Meldungen der API: `api key rejected: address not allowed` (Schlüssel-ID und Adresse), `assistant LLM failed`, `could not derive trips`, `commit failed`.
 
-Was es nicht gibt: Alarmierung oder einen Uptime-Check im Repository. Metriken und zentrales Logging gibt es nur mit OpenTelemetry (siehe unten). Empfohlen als Minimum, vom Betreiber einzurichten:
+Was es nicht gibt: Alarmierung oder einen Uptime-Monitor im Repository. Metriken und zentrales Logging gibt es nur mit OpenTelemetry (siehe unten). Empfohlen als Minimum, vom Betreiber einzurichten:
 
 1. Ein externer Check auf `/readyz` im Minutentakt mit Alarm.
-2. Eine Meldung bei Ausbleiben des täglichen Backups.
+2. Ein Check auf `/readyz?check=backup` (siehe oben). Er meldet ein ausgebliebenes Backup, sobald jemand ihn einrichtet.
 3. Eine Überwachung des freien Platzes auf dem Hive-Dataset.
 
 Die API exportiert Traces, Metriken und Logs per OpenTelemetry, sobald `OTEL_EXPORTER_OTLP_*` gesetzt ist (siehe Abschnitt 2.1). Die Einrichtung für SignalDB steht im Abschnitt „Telemetrie (SignalDB)“ in [deploy/hive/README.md](../../deploy/hive/README.md). Einen Prometheus-Scrape-Endpunkt gibt es nicht.
@@ -316,6 +405,9 @@ Diese Angaben stammen nicht aus dem Code oder aus eigener Prüfung:
 - Pangolin-Konfiguration (Ressource, SSO, Header `X-Forwarded-For`). `docs/assistent-und-mcp.md` nennt das ebenfalls ungeprüft und beschreibt vier Prüfschritte.
 - Ob das Dataset `/mnt/hive/apps/matthias` verschlüsselt ist und ob Snapshots laufen.
 - Rotation und Aufbewahrung der Docker-Logs auf Hive.
+- Ob das ghcr.io-Paket `ghcr.io/cedricziel/nahbar-backup` auf Hive lesbar ist. Die Sichtbarkeit (öffentlich oder privat) eines neu veröffentlichten Pakets steht nicht im Repository.
+- Ob der Bind-Mount `./backups` auf Hive nach `/mnt/hive/apps/matthias/backups` zeigt und der Container dort schreiben darf. Das Verzeichnis kommt aus der Projektbeschreibung, nicht aus einer Prüfung.
+- Der erste nächtliche Lauf auf Hive. Backup, Restore und Aufbewahrung sind nur lokal geprüft; der Upload nur gegen ein lokales Verzeichnis, nicht gegen SFTP oder S3.
 - Ob die Registry-Anmeldung für `ghcr.io` in TrueNAS eingerichtet ist und ob `pull_policy: always` beim Neu-Deploy der TrueNAS-App greift. Der Image-Deploy wurde lokal geprüft (Compose-Stack aus lokal gebauten Images, Wechsel des Tags, fehlgeschlagener Pull), nicht auf Hive.
 - Der Hinweis im [Hive-README](../../deploy/hive/README.md), wonach auf Hive ein Rollback der Anwendung ohne Datenverlust möglich sei. Er ist mit den Migrationen von heute konsistent, wurde aber nur im Test mit der Binärdatei von vor Pull Request #13 durchgespielt.
 - Die Aussage, `docker compose up` starte `migrate` bei jedem Deploy neu: lokal mit Compose v5.8 bestätigt, auf Hive nicht.
