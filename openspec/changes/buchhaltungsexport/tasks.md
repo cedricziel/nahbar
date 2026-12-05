@@ -14,5 +14,5 @@
 
 ## 3. Später
 
-- [ ] 3.1 DATEV-Einstellungen in der App bearbeitbar machen; Änderung wirkt auf den nächsten Export
+- [x] 3.1 DATEV-Einstellungen in der App bearbeitbar machen; Änderung wirkt auf den nächsten Export
 - [ ] 3.2 Export auf Hive deployen; `https://nahbar.58lab.org` liefert beide Dateien

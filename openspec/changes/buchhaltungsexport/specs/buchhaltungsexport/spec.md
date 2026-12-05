@@ -60,3 +60,17 @@ Das System SHALL `office` und `pdl` die DATEV-Einstellungen lesen und nur `offic
 
 - **WHEN** ein Benutzer der Rolle `pdl` die DATEV-Einstellungen ändern will
 - **THEN** lehnt das System die Anfrage ab und die Werte bleiben unverändert
+
+### Requirement: DATEV-Einstellungen in der App
+
+Die App SHALL die DATEV-Einstellungen im Reiter „Buchhaltung" der Einstellungen zeigen. Benutzer mit der Berechtigung `buchhaltung.einstellen` MUST Beraternummer, Mandantennummer, Erlöskonto und Debitorenkonto dort ändern können; ungültige Werte MUST die App mit einer deutschen Meldung am Feld ablehnen, ohne sie zu senden. Andere Benutzer sehen die Werte ohne Eingabemöglichkeit.
+
+#### Scenario: Beraternummer ändern
+
+- **WHEN** ein Benutzer der Rolle `office` die Beraternummer 1234567 speichert
+- **THEN** sendet die App sie an die API, zeigt „DATEV-Einstellungen gespeichert." und der nächste DATEV-Export trägt die neue Beraternummer
+
+#### Scenario: Ungültige Mandantennummer
+
+- **WHEN** die Mandantennummer 0 gespeichert werden soll
+- **THEN** zeigt die App „Bitte eine Zahl zwischen 1 und 99999 angeben." und sendet nichts

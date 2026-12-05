@@ -794,6 +794,19 @@ class ApiClient {
     ))['items'],
   ).map(ModuleState.fromJson).toList();
 
+  Future<DatevSettings> datevSettings() async =>
+      datevSettingsFromJson(await _request('/invoices/export/settings'));
+
+  /// Answers 400 with a German message when a number is out of range.
+  Future<DatevSettings> setDatevSettings(DatevSettings settings) async =>
+      datevSettingsFromJson(
+        await _request(
+          '/invoices/export/settings',
+          data: settings.toJson(),
+          method: 'PUT',
+        ),
+      );
+
   Future<List<int>> setDunningFees(List<int> fees) async {
     final body = await _request(
       '/dunning/fees',
