@@ -222,6 +222,52 @@ Zielen der Mandanten. Die Variablen stehen in `.env.example`:
 
 Das Zustellprotokoll löscht der Aufbewahrungsjob (siehe oben) nach 30 Tagen.
 
+## Telemetrie (SignalDB)
+
+Die API exportiert Traces, Metriken und Logs per OTLP/HTTP (http/protobuf),
+aber nur, wenn `OTEL_EXPORTER_OTLP_ENDPOINT` gesetzt ist. Leer heißt aus
+(Standard). `OTEL_SDK_DISABLED=true` schaltet den Export ebenfalls ab. Die
+eigenen OTLP-Exporte der App leitet die API über
+`/api/v1/telemetry/{traces,logs,metrics}` mit demselben Endpoint und denselben
+Headern weiter. Browser und Mobil-App sehen den Schlüssel nie.
+
+Ziel ist SignalDB auf Hive, Mandant `homelab`, Dataset `apps`. Der Schlüssel ist auf dieses Dataset beschränkt. In `/mnt/hive/apps/matthias/.env`:
+
+```bash
+OTEL_EXPORTER_OTLP_ENDPOINT=https://o11y-ingest.58lab.org
+OTEL_EXPORTER_OTLP_HEADERS=authorization=Bearer%20<api-key>,x-tenant-id=homelab,x-dataset-id=apps
+```
+
+Der Endpoint ist der HTTP-Ingest, nicht der gRPC-Host
+`o11y-ingest-grpc.58lab.org`. Die Exporter hängen `/v1/traces` usw. selbst an.
+Header-Namen klein, Leerzeichen als `%20`, Einträge durch Komma getrennt.
+Optional: `OTEL_RESOURCE_ATTRIBUTES` (Standard in der Compose-Datei:
+`deployment.environment.name=production`).
+
+Der API-Key gehört nur in die `.env`, nie ins Repository. Er braucht die
+Scopes `traces:write`, `logs:write` und `metrics:write`. SignalDB zeigt den
+Klartext nur einmal, beim Anlegen.
+
+Aktivieren: Werte in die `.env` eintragen, dann die TrueNAS-App `matthias`
+neu deployen (oder `docker compose up -d api`). Die Compose-Datei reicht die
+Variablen schon durch.
+
+Prüfen: In SignalDB (`https://o11y.58lab.org/ui`, Mandant `homelab`, Dataset `apps`) erscheint
+der Service `matthias-api`. Traces heißen nach dem Routenmuster, etwa
+`GET /api/v1/clients/{id}`. Dazu kommen Logs und Metriken wie
+`http.server.request.duration`, `go.goroutine.count`, `go.memory.used`,
+`pgxpool.acquired_connections` und `db.client.operation.duration`. Die Daten
+brauchen bis zu etwa eine Minute.
+
+Datenschutz:
+
+- Spannamen und `http.route` tragen das Routenmuster, nicht den Pfad mit IDs.
+- Query-Strings sowie Request- und Response-Bodies werden nicht erfasst.
+- SQL-Statements stehen ohne Parameter da (Platzhalter wie `$1`).
+- Health-Probes und das Telemetrie-Relay selbst werden nicht getraced.
+- Spans enthalten `client.address` und `user_agent.original`, dieselben Daten
+  wie das nginx-Access-Log-Format `privacy`.
+
 ## Health
 
 - `GET /healthz` – Prozess läuft

@@ -10,6 +10,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/exaring/otelpgx"
+
 	"matthias/api/internal/api"
 	"matthias/api/internal/config"
 	"matthias/api/internal/db"
@@ -41,6 +43,9 @@ func main() {
 		os.Exit(1)
 	}
 	defer pool.Close()
+	if err := otelpgx.RecordStats(pool); err != nil {
+		slog.Warn("database pool metrics unavailable", "error", err)
+	}
 
 	if cfg.MigrateOnStart {
 		ownerPool, err := db.Open(ctx, cfg.OwnerDatabaseURL)

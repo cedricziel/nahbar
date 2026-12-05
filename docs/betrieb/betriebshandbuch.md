@@ -257,13 +257,13 @@ Was in den Logs steht: Die API protokolliert mit dem Request-Logger von chi Meth
 
 Weitere Meldungen der API: `api key rejected: address not allowed` (Schlüssel-ID und Adresse), `assistant LLM failed`, `could not derive trips`, `commit failed`.
 
-Was es nicht gibt: Metriken, Alarmierung, zentrales Logging oder einen Uptime-Check im Repository. Empfohlen als Minimum, vom Betreiber einzurichten:
+Was es nicht gibt: Alarmierung oder einen Uptime-Check im Repository. Metriken und zentrales Logging gibt es nur mit OpenTelemetry (siehe unten). Empfohlen als Minimum, vom Betreiber einzurichten:
 
 1. Ein externer Check auf `/readyz` im Minutentakt mit Alarm.
 2. Eine Meldung bei Ausbleiben des täglichen Backups.
 3. Eine Überwachung des freien Platzes auf dem Hive-Dataset.
 
-Die API liefert keine OpenTelemetry- oder Prometheus-Daten. Wer Telemetrie will, muss sie erst einbauen.
+Die API exportiert Traces, Metriken und Logs per OpenTelemetry, sobald `OTEL_EXPORTER_OTLP_*` gesetzt ist (siehe Abschnitt 2.1). Die Einrichtung für SignalDB steht im Abschnitt „Telemetrie (SignalDB)“ in [deploy/hive/README.md](../../deploy/hive/README.md). Einen Prometheus-Scrape-Endpunkt gibt es nicht.
 
 ## 8. Laufender Betrieb
 
