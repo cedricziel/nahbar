@@ -10,6 +10,7 @@ import '../schedule_filter.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'history.dart';
+import 'visit_correction.dart';
 import 'visit_attachments.dart';
 
 class SchedulePage extends StatefulWidget {
@@ -157,6 +158,12 @@ class _SchedulePageState extends State<SchedulePage> {
                 icon: const Icon(Icons.add, size: 16),
                 label: const Text('Einsatz'),
               ),
+              if (appState.canCorrectVisits)
+                OutlinedButton.icon(
+                  onPressed: () => showManualVisitDialog(context),
+                  icon: const Icon(Icons.history_edu_outlined, size: 16),
+                  label: const Text('Einsatz nachtragen'),
+                ),
               FilledButton.icon(
                 onPressed: appState.can('dienstplan.bearbeiten') && !saving
                     ? () => _publish(context, monday)

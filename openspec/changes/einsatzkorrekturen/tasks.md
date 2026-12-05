@@ -12,9 +12,9 @@
 
 ## 2. App
 
-- [ ] 2.1 Aktionen „Zeiten korrigieren“, „Abgesagt“ und „Nicht stattgefunden“ im Einsatzdetail nur mit `einsaetze.korrigieren`; Verifikation: Widget-Test bei 320 px und 1280 px
-- [ ] 2.2 Dialog „Einsatz nachtragen“ aus dem Einsatzplan und der Befehlspalette; Verifikation: Widget-Test bei 320 px und 1280 px
-- [ ] 2.3 Kennzeichen „korrigiert“, „nachgetragen“, „abgesagt“ im Einsatzdetail; Verifikation: Widget-Test
+- [x] 2.1 Aktionen „Zeiten korrigieren“, „Abgesagt“ und „Nicht stattgefunden“ im Einsatzdetail nur mit `einsaetze.korrigieren`; Verifikation: Widget-Test bei 320 px und 1280 px
+- [x] 2.2 Dialog „Einsatz nachtragen“ aus dem Einsatzplan und der Befehlspalette; Verifikation: Widget-Test bei 320 px und 1280 px
+- [x] 2.3 Kennzeichen „korrigiert“, „nachgetragen“, „abgesagt“ im Einsatzdetail; Verifikation: Widget-Test
 
 ## 3. Verifikation und Auslieferung
 

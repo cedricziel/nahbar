@@ -54,6 +54,7 @@ void main() {
         'Neuer Kunde',
         'Neue Rechnung',
         'Einsatz planen',
+        'Einsatz nachtragen',
         'Urlaub eintragen',
         'Passwort ändern',
         'Abmelden',
@@ -123,6 +124,15 @@ void main() {
       final router = await pumpPaletteApp(tester);
       await runCommand(tester, 'einsatz planen');
       expect(locationOf(router), '/schedule');
+    });
+
+    testWidgets('Einsatz nachtragen opens the manual visit dialog', (
+      tester,
+    ) async {
+      await pumpPaletteApp(tester);
+      await runCommand(tester, 'einsatz nachtragen');
+      expect(find.text('Einsatz nachtragen'), findsWidgets);
+      expect(find.text('Leistung'), findsOneWidget);
     });
 
     testWidgets('Urlaub eintragen opens the absence form', (tester) async {

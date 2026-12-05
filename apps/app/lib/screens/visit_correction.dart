@@ -278,12 +278,10 @@ class _ManualVisitDialog extends StatefulWidget {
 class _ManualVisitDialogState extends State<_ManualVisitDialog>
     with SaveFlow<_ManualVisitDialog> {
   late final _range = () {
-    final yesterday = DateUtils.dateOnly(
-      DateTime.now().subtract(const Duration(days: 1)),
-    );
+    final today = DateTime.now();
     return _TimeRange(
-      yesterday.add(const Duration(hours: 9)),
-      yesterday.add(const Duration(hours: 10)),
+      DateTime(today.year, today.month, today.day - 1, 9),
+      DateTime(today.year, today.month, today.day - 1, 10),
     );
   }();
   final _reason = TextEditingController();
