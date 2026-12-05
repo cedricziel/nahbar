@@ -333,21 +333,17 @@ func (s *Server) roleCatalog(r *http.Request) (roleCatalog, error) {
 func (rc roleCatalog) grants(keys []string) Grants {
 	out := Grants{}
 	for _, key := range keys {
-		for perm, s := range rc[key].grants {
-			if s > out[perm] {
-				out[perm] = s
-			}
-		}
+		out.widen(rc[key].grants)
 	}
 	return out
 }
 
+// refs describes role keys with the names the tenant gave its own roles.
 func (rc roleCatalog) refs(keys []string) []RoleRef {
-	refs := make([]RoleRef, len(keys))
-	for i, key := range keys {
-		refs[i] = RoleRef{Key: key, Name: key}
-		if role, ok := rc[key]; ok {
-			refs[i] = RoleRef{Key: key, Name: role.Name, System: role.System}
+	refs := roleRefs(keys)
+	for i := range refs {
+		if role, ok := rc[refs[i].Key]; ok {
+			refs[i].Name = role.Name
 		}
 	}
 	return refs

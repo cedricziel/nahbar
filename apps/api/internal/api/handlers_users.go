@@ -34,24 +34,12 @@ type UserAccount struct {
 	employeeTeam string
 }
 
-func (u UserAccount) kind() string {
-	if u.ClientID != nil {
-		return kindClient
-	}
-	return kindStaff
-}
+func (u UserAccount) kind() string { return kindOf(derefString(u.ClientID)) }
 
 // reach is what the login gets to with roleKeys in place of its roles.
 func (u UserAccount) reach(catalog roleCatalog, roleKeys []string) reach {
-	return reach{Grants: catalog.grants(roleKeys), Team: u.Team, EmployeeID: deref(u.EmployeeID),
-		ClientID: deref(u.ClientID), EmployeeTeam: u.employeeTeam, Login: true}
-}
-
-func deref(s *string) string {
-	if s == nil {
-		return ""
-	}
-	return *s
+	return reach{Grants: catalog.grants(roleKeys), Team: u.Team, EmployeeID: derefString(u.EmployeeID),
+		ClientID: derefString(u.ClientID), EmployeeTeam: u.employeeTeam, Login: true}
 }
 
 type PasswordLink struct {
@@ -170,16 +158,12 @@ func (s *Server) createUser(w http.ResponseWriter, r *http.Request) {
 	req.Email = strings.ToLower(strings.TrimSpace(req.Email))
 	roles := roleKeysOf(req.Roles, req.Role)
 	isClient := req.ClientID != ""
-	kind := kindStaff
-	if isClient {
-		kind = kindClient
-	}
 	f := fieldErrors{}
 	f.require("email", req.Email)
 	f.email("email", req.Email)
-	f.ensure(!isClient || req.EmployeeID == "", "clientId", "invalid")
-	f.ensure(isClient || req.EmployeeID != "", "employeeId", "invalid")
-	f.ensure(catalog.validRoles(roles, kind), "roles", "invalid")
+	// A login links exactly one employee or client.
+	f.ensure(isClient != (req.EmployeeID != ""), "employeeId", "invalid")
+	f.ensure(catalog.validRoles(roles, kindOf(req.ClientID)), "roles", "invalid")
 	if len(f) > 0 {
 		failValidation(w, f)
 		return
@@ -269,22 +253,23 @@ func legacyMirror(keys []string) string {
 // app.role_mirror keeps users_default_role from replacing the roles again; a
 // trigger on user_roles revokes the login's tokens.
 func (s *Server) writeRoles(r *http.Request, userID string, keys []string) error {
-	for _, stmt := range []struct {
-		sql  string
-		args []any
-	}{
-		{`SELECT set_config('app.role_mirror', 'on', true)`, nil},
-		{`DELETE FROM user_roles WHERE user_id = $1 AND role_key <> ALL($2)`, []any{userID, keys}},
-		{`INSERT INTO user_roles (tenant_id, user_id, role_key)
-		  SELECT tenant_id, id, unnest($2::text[]) FROM users WHERE id = $1 ON CONFLICT DO NOTHING`, []any{userID, keys}},
-		{`UPDATE users SET role = $2 WHERE id = $1`, []any{userID, legacyMirror(keys)}},
-		{`SELECT set_config('app.role_mirror', '', true)`, nil},
-	} {
-		if _, err := s.q(r).Exec(r.Context(), stmt.sql, stmt.args...); err != nil {
-			return err
-		}
+	q, ctx := s.q(r), r.Context()
+	if _, err := q.Exec(ctx, `SELECT set_config('app.role_mirror', 'on', true)`); err != nil {
+		return err
 	}
-	return nil
+	if _, err := q.Exec(ctx, `DELETE FROM user_roles WHERE user_id = $1 AND role_key <> ALL($2)`, userID, keys); err != nil {
+		return err
+	}
+	if _, err := q.Exec(ctx, `
+		INSERT INTO user_roles (tenant_id, user_id, role_key)
+		SELECT tenant_id, id, unnest($2::text[]) FROM users WHERE id = $1 ON CONFLICT DO NOTHING`, userID, keys); err != nil {
+		return err
+	}
+	if _, err := q.Exec(ctx, `UPDATE users SET role = $2 WHERE id = $1`, userID, legacyMirror(keys)); err != nil {
+		return err
+	}
+	_, err := q.Exec(ctx, `SELECT set_config('app.role_mirror', '', true)`)
+	return err
 }
 
 // issuePasswordLink replaces the user's open links with a new one. Only its
@@ -360,7 +345,7 @@ func (s *Server) keepsAnOffice(w http.ResponseWriter, r *http.Request, u UserAcc
 	// The lock comes first: the check must see what a request that held it
 	// before has committed.
 	var others bool
-	_, err := s.q(r).Exec(r.Context(), `SELECT pg_advisory_xact_lock(hashtext('office-logins:' || $1))`,
+	_, err := s.q(r).Exec(r.Context(), `SELECT pg_advisory_xact_lock(hashtextextended('office-logins:' || $1, 0))`,
 		claimsFrom(r.Context()).TenantID)
 	if err == nil {
 		err = s.q(r).QueryRow(r.Context(), `

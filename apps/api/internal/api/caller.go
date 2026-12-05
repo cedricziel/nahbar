@@ -28,12 +28,7 @@ type Caller struct {
 }
 
 // kind is "kunde" for a login linked to a client and "personal" otherwise.
-func (c *Caller) kind() string {
-	if isClientAccount(c) {
-		return kindClient
-	}
-	return kindStaff
-}
+func (c *Caller) kind() string { return kindOf(c.ClientID) }
 
 // roleKeyList lists the caller's role keys, sorted.
 func (c *Caller) roleKeyList() []string {
