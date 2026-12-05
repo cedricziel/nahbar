@@ -302,6 +302,12 @@ type Invoice struct {
 	Lines         []InvoiceLine `json:"lines,omitempty"`
 	// UnsignedVisitCount counts the billed visits the client did not sign.
 	UnsignedVisitCount int `json:"unsignedVisitCount"`
+	PaidCents          int `json:"paidCents"`
+	CutCents           int `json:"cutCents"`
+	OpenCents          int `json:"openCents"`
+	// PaymentState is open, partial or paid for invoices that are owed.
+	PaymentState string           `json:"paymentState,omitempty"`
+	Payments     []InvoicePayment `json:"payments,omitempty"`
 }
 
 type InvoiceLine struct {

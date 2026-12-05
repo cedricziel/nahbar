@@ -151,6 +151,8 @@ var routes = []route{
 	{Method: "GET", Pattern: "/api/v1/invoices/{id}/proof.pdf", Roles: []string{"office", "pdl", "client"}, Kind: "invoice"},
 	{Method: "POST", Pattern: "/api/v1/invoices/{id}/issue", Roles: officePDL, Kind: "invoice"},
 	{Method: "POST", Pattern: "/api/v1/invoices/{id}/pay", Roles: officePDL, Kind: "invoice"},
+	{Method: "POST", Pattern: "/api/v1/invoices/{id}/payments", Roles: officePDL, Kind: "invoice"},
+	{Method: "DELETE", Pattern: "/api/v1/invoices/{id}/payments/{paymentId}", Roles: officePDL, Kind: "invoice"},
 	{Method: "POST", Pattern: "/api/v1/invoices/{id}/cancel", Roles: officePDL, Kind: "invoice"},
 
 	{Method: "GET", Pattern: "/api/v1/dunning", Roles: officePDL},
@@ -205,10 +207,10 @@ func (r route) deniedRoles() []string {
 	return out
 }
 
-// path fills the URL parameters: {id} and {deliveryId} with id, {level} and
+// path fills the URL parameters: {id}, {deliveryId} and {paymentId} with id, {level} and
 // {version} with 1, {entity} with client (the Kind of the history routes).
 func (r route) path(id string) string {
-	return strings.NewReplacer("{id}", id, "{deliveryId}", id, "{level}", "1", "{version}", "1", "{entity}", "client").Replace(r.Pattern)
+	return strings.NewReplacer("{id}", id, "{deliveryId}", id, "{paymentId}", id, "{level}", "1", "{version}", "1", "{entity}", "client").Replace(r.Pattern)
 }
 
 func TestRouteTableMatchesRouter(t *testing.T) {

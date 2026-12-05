@@ -9,5 +9,7 @@ func (s *Server) abrechnungRoutes(m moduleRouter) {
 	m.get("/invoices/{id}/proof.pdf", "rechnungen.lesen", s.invoiceProofPDF)
 	m.post("/invoices/{id}/issue", "rechnungen.ausstellen", s.issueInvoice)
 	m.post("/invoices/{id}/pay", "zahlungen.erfassen", s.payInvoice)
+	m.post("/invoices/{id}/payments", "zahlungen.erfassen", s.bookPayment)
+	m.delete("/invoices/{id}/payments/{paymentId}", "zahlungen.erfassen", s.deletePayment)
 	m.post("/invoices/{id}/cancel", "rechnungen.stornieren", s.cancelInvoice)
 }
