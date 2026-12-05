@@ -113,7 +113,7 @@ func (s *Server) exchangeCode(ctx context.Context, form url.Values) (map[string]
 		resp    map[string]any
 		failure *oauthFailure
 	)
-	err := s.withTenantTx(ctx, tenantID, func(tx pgx.Tx) error {
+	err := s.withTenantTx(ctx, oauthJob(tenantID), func(tx pgx.Tx) error {
 		var (
 			codeID, grantID, storedRedirect, challenge, grantClient, userID string
 			expires, grantCreated                                           time.Time
@@ -182,7 +182,7 @@ func (s *Server) exchangeRefreshToken(ctx context.Context, form url.Values) (map
 		resp    map[string]any
 		failure *oauthFailure
 	)
-	err := s.withTenantTx(ctx, tenantID, func(tx pgx.Tx) error {
+	err := s.withTenantTx(ctx, oauthJob(tenantID), func(tx pgx.Tx) error {
 		var (
 			tokenID, grantID, grantClient, userID string
 			expires, grantCreated                 time.Time
@@ -328,7 +328,7 @@ func (s *Server) revoke(w http.ResponseWriter, r *http.Request) {
 	hash := hashOpaqueToken(r.PostForm.Get("token"))
 	if tenantID, ok := s.tenantOfToken(r.Context(), hash); ok {
 		clientID := r.PostForm.Get("client_id")
-		err := s.withTenantTx(r.Context(), tenantID, func(tx pgx.Tx) error {
+		err := s.withTenantTx(r.Context(), oauthJob(tenantID), func(tx pgx.Tx) error {
 			var grantID, grantClient, userID string
 			if err := tx.QueryRow(r.Context(), `
 				SELECT g.id::text, g.client_id::text, g.user_id::text

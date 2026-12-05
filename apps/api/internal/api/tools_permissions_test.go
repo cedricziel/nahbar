@@ -39,6 +39,7 @@ var legacyToolRoles = map[string][]string{
 	"reject_travel_statement":  officePDLTeamlead,
 	"submit_travel_statement":  staffRolesBefore,
 	"list_changes":             officePDL,
+	"list_access":              officePDL,
 	"entity_history":           officePDL,
 	"entity_version":           officePDL,
 }

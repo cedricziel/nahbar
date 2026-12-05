@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"matthias/api/internal/auth"
+	"matthias/api/internal/db"
 )
 
 type tenantSpec struct {
@@ -102,49 +103,46 @@ var services = []serviceType{
 // Run seeds three demo tenants with 40 clients and 12 employees each. It
 // returns false when the demo data already exists; it then backfills bank
 // details and client portal users that older seeds lack.
-func Run(ctx context.Context, pool *pgxpool.Pool) (bool, error) {
-	var exists bool
-	if err := pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM tenants WHERE slug=$1)`, specs[0].Slug).Scan(&exists); err != nil {
-		return false, err
-	}
-	if exists {
-		if err := backfillBankDetails(ctx, pool); err != nil {
-			return false, err
+func Run(ctx context.Context, pool *pgxpool.Pool) (seeded bool, err error) {
+	err = pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
+		if err := db.WithActor(ctx, tx, db.Actor{Channel: "system", Job: "Demodaten"}); err != nil {
+			return err
 		}
-		if err := backfillInsuranceNumbers(ctx, pool); err != nil {
-			return false, err
+		var exists bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM tenants WHERE slug=$1)`, specs[0].Slug).Scan(&exists); err != nil {
+			return err
 		}
-		return false, backfillClientUsers(ctx, pool)
-	}
-
-	hash, err := auth.HashPassword("demo1234")
-	if err != nil {
-		return false, err
-	}
-
-	tx, err := pool.Begin(ctx)
-	if err != nil {
-		return false, err
-	}
-	defer func() { _ = tx.Rollback(context.Background()) }()
-
-	for i, spec := range specs {
-		if err := seedTenant(ctx, tx, spec, i, hash); err != nil {
-			return false, fmt.Errorf("seed %s: %w", spec.Slug, err)
+		if exists {
+			if err := backfillBankDetails(ctx, tx); err != nil {
+				return err
+			}
+			if err := backfillInsuranceNumbers(ctx, tx); err != nil {
+				return err
+			}
+			return backfillClientUsers(ctx, tx)
 		}
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return false, err
-	}
-	return true, nil
+
+		hash, err := auth.HashPassword("demo1234")
+		if err != nil {
+			return err
+		}
+		for i, spec := range specs {
+			if err := seedTenant(ctx, tx, spec, i, hash); err != nil {
+				return fmt.Errorf("seed %s: %w", spec.Slug, err)
+			}
+		}
+		seeded = true
+		return nil
+	})
+	return seeded, err
 }
 
 // backfillBankDetails gives demo tenants seeded before bank details existed a
 // test IBAN, so the demo keeps issuing invoices. Tenants that already have one
 // are left alone.
-func backfillBankDetails(ctx context.Context, pool *pgxpool.Pool) error {
+func backfillBankDetails(ctx context.Context, q querier) error {
 	for _, spec := range specs {
-		if _, err := pool.Exec(ctx, `
+		if _, err := q.Exec(ctx, `
 			UPDATE tenants SET account_holder=$2, iban=$3, bic=$4, bank_name=$5
 			WHERE slug=$1 AND iban=''`,
 			spec.Slug, spec.Name, spec.IBAN, spec.BIC, spec.BankName); err != nil {

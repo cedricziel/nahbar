@@ -79,14 +79,26 @@ func migrateBefore(ctx context.Context, pool *pgxpool.Pool, stop string) error {
 		if err != nil {
 			return err
 		}
-		if _, err := pool.Exec(ctx, string(body)); err != nil {
-			return fmt.Errorf("apply %s: %w", name, err)
-		}
-		if _, err := pool.Exec(ctx, `INSERT INTO schema_migrations(version) VALUES($1) ON CONFLICT DO NOTHING`, name); err != nil {
+		if err := applyMigration(ctx, pool, name, string(body)); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// applyMigration runs one migration and records it in one transaction, which
+// names itself in the change history as the job "Migration".
+func applyMigration(ctx context.Context, pool *pgxpool.Pool, name, body string) error {
+	return pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
+		if err := WithActor(ctx, tx, Actor{Channel: "system", Job: "Migration"}); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, body); err != nil {
+			return fmt.Errorf("apply %s: %w", name, err)
+		}
+		_, err := tx.Exec(ctx, `INSERT INTO schema_migrations(version) VALUES($1) ON CONFLICT DO NOTHING`, name)
+		return err
+	})
 }
 
 // SetRolePassword replaces a login role's password. ALTER ROLE takes no bind

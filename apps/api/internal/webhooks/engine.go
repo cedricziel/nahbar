@@ -19,6 +19,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"matthias/api/internal/db"
 )
 
 const (
@@ -189,7 +191,7 @@ type claimedDelivery struct {
 // withTenant runs fn in a transaction with the tenant context set.
 func (e *Engine) withTenant(ctx context.Context, tenantID string, fn func(pgx.Tx) error) error {
 	return pgx.BeginFunc(ctx, e.pool, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `SELECT set_config('app.tenant_id', $1, true)`, tenantID); err != nil {
+		if err := db.WithActor(ctx, tx, db.Actor{TenantID: tenantID, Channel: "system", Job: "Webhook-Zustellung"}); err != nil {
 			return err
 		}
 		return fn(tx)

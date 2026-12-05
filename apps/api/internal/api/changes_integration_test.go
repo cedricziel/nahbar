@@ -71,8 +71,15 @@ func TestChangeFeedHidesToolArgumentsAndResults(t *testing.T) {
 		"name": "create_client", "arguments": map[string]any{"firstName": "Ina", "lastName": "Geheimnis", "careLevel": 2, "city": "Neuss"}}}
 	e.expect(t, 200, "POST", "/mcp", fx.Tokens["office"], call)
 
-	top := items(t, e.expect(t, 200, "GET", "/api/v1/changes?channel=mcp", fx.Tokens["office"], nil))[0]
-	if top["action"] != "assistant.tool" || top["before"].(map[string]any)["tool"] != "create_client" ||
+	// The writing tool also leaves its default action tool.create_client, which
+	// holds nothing but the tool name; the data changes hang under the call.
+	var top map[string]any
+	for _, entry := range items(t, e.expect(t, 200, "GET", "/api/v1/changes?channel=mcp", fx.Tokens["office"], nil)) {
+		if entry["action"] == "assistant.tool" {
+			top = entry
+		}
+	}
+	if top == nil || top["action"] != "assistant.tool" || top["before"].(map[string]any)["tool"] != "create_client" ||
 		len(top["before"].(map[string]any)) != 1 || top["after"] != nil {
 		t.Fatalf("tool event exposes more than the tool name: %v", top)
 	}

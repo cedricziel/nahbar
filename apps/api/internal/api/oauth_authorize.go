@@ -19,6 +19,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"matthias/api/internal/auth"
+	"matthias/api/internal/db"
 )
 
 const (
@@ -182,6 +183,9 @@ func (s *Server) loginStep(w http.ResponseWriter, r *http.Request, csrf string) 
 	}
 	email := strings.TrimSpace(r.PostForm.Get("email"))
 	claims, failure := s.checkCredentials(r, email, r.PostForm.Get("password"))
+	if failure == nil {
+		noteCaller(r.Context(), claims)
+	}
 	switch {
 	case failure != nil && failure.status == http.StatusTooManyRequests:
 		w.Header().Set("Retry-After", retryAfterSeconds(failure.retry))
@@ -218,6 +222,7 @@ func (s *Server) consentStep(w http.ResponseWriter, r *http.Request, form url.Va
 		renderAuthError(w, http.StatusBadRequest, staleSessionMessage)
 		return
 	}
+	noteCaller(r.Context(), &Caller{Claims: auth.Claims{UserID: t.UserID, TenantID: t.TenantID}})
 	client, ok := s.loadOAuthClient(r.Context(), t.ClientID)
 	if !ok || !slices.Contains(client.RedirectURIs, t.RedirectURI) {
 		renderAuthError(w, http.StatusBadRequest, "Die Anwendung ist nicht mehr registriert.")
@@ -233,7 +238,7 @@ func (s *Server) consentStep(w http.ResponseWriter, r *http.Request, form url.Va
 		renderAuthError(w, http.StatusInternalServerError, "Der Zugriff konnte nicht erteilt werden.")
 		return
 	}
-	err = s.withTenantTx(r.Context(), t.TenantID, func(tx pgx.Tx) error {
+	err = s.withTenantTx(r.Context(), db.Actor{TenantID: t.TenantID, Channel: "app", UserID: t.UserID}, func(tx pgx.Tx) error {
 		roleKeys, err := s.activeUserRoles(r.Context(), tx, t.UserID, &t.TokenVersion)
 		if err != nil {
 			return errConsentRefused

@@ -352,7 +352,8 @@ func (cr changeReader) changes(seqs []int64) (map[int64]changeEntry, error) {
 // history lists the versions of one entity, newest first, as the history
 // endpoints and tools show them. A history that does not start with the
 // creation belongs to a record that existed before capture began; since says
-// from when it is complete. It is empty when nothing was recorded.
+// from when it is complete. viewedBy lists who opened the record. It is empty
+// when nothing was recorded.
 func (cr changeReader) history(entity, id string) (map[string]any, error) {
 	rows, err := cr.q.Query(cr.ctx, `SELECT `+changeColumns+` FROM entity_changes c
 		WHERE c.tenant_id = $1 AND c.entity = $2 AND c.entity_id = $3 ORDER BY c.version DESC`,
@@ -375,10 +376,14 @@ func (cr changeReader) history(entity, id string) (map[string]any, error) {
 	if len(versions) == 0 {
 		return nil, pgx.ErrNoRows
 	}
+	viewers, err := cr.viewedBy(id)
+	if err != nil {
+		return nil, err
+	}
 	first := versions[len(versions)-1]
 	return map[string]any{
 		"entity": entity, "entityId": id, "since": first.At,
-		"complete": first.Version == 1 && first.Op == "create", "versions": versions,
+		"complete": first.Version == 1 && first.Op == "create", "versions": versions, "viewedBy": viewers,
 	}, nil
 }
 

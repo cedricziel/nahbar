@@ -15,6 +15,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"matthias/api/internal/db"
 )
 
 // Token prefixes make leaked secrets recognisable to secret scanners.
@@ -182,10 +184,15 @@ func (s *Server) authenticateOAuth(w http.ResponseWriter, r *http.Request, token
 	return claims, true
 }
 
+// oauthJob is the actor of the OAuth endpoints, which no signed-in user calls.
+func oauthJob(tenantID string) db.Actor {
+	return db.Actor{TenantID: tenantID, Channel: "system", Job: "OAuth"}
+}
+
 // touchOAuthGrant records the grant's last use, at most once a minute. A
 // failure is logged and never fails the request.
 func (s *Server) touchOAuthGrant(ctx context.Context, tenantID, grantID string) {
-	err := s.withTenantTx(ctx, tenantID, func(tx pgx.Tx) error {
+	err := s.withTenantTx(ctx, oauthJob(tenantID), func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, `
 			UPDATE oauth_grants SET last_used_at = now()
 			WHERE id = $1 AND (last_used_at IS NULL OR last_used_at < now() - interval '1 minute')`, grantID)

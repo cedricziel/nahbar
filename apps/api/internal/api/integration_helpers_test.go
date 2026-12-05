@@ -31,6 +31,7 @@ const (
 // the owner pool only prepares fixtures.
 type itEnv struct {
 	owner, app *pgxpool.Pool
+	srv        *Server
 	handler    http.Handler
 	hash       string
 }
@@ -73,7 +74,9 @@ func newEnvWith(t *testing.T, tweak func(*config.Config)) *itEnv {
 	if tweak != nil {
 		tweak(&cfg)
 	}
-	return &itEnv{owner: owner, app: app, handler: New(cfg, app).Handler(), hash: hash}
+	srv := New(cfg, app)
+	t.Cleanup(func() { _ = srv.Close(context.Background()) })
+	return &itEnv{owner: owner, app: app, srv: srv, handler: srv.Handler(), hash: hash}
 }
 
 func (e *itEnv) exec(t *testing.T, sql string, args ...any) {
@@ -184,7 +187,7 @@ func (e *itEnv) inTenant(t *testing.T, tenantID string, fn func(tx pgx.Tx)) {
 		t.Fatal(err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	if _, err := tx.Exec(ctx, `SELECT set_config('app.tenant_id', $1, true)`, tenantID); err != nil {
+	if err := db.WithActor(ctx, tx, db.Actor{TenantID: tenantID, Channel: "app"}); err != nil {
 		t.Fatal(err)
 	}
 	fn(tx)

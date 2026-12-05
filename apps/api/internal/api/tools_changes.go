@@ -40,8 +40,26 @@ func changeTools() []Tool {
 			Run: runListChanges,
 		},
 		{
+			Name: "list_access",
+			Description: "Zeigt das Zugriffsprotokoll: wer wann welche Route oder welches Werkzeug mit welchen IDs aufgerufen hat und " +
+				"mit welchem Ergebnis, neueste zuerst. Ohne Suchbegriffe, Inhalte und Namen in den Einträgen. Mit nextCursor als cursor geht es weiter.",
+			Permission: "aenderungen.lesen",
+			Title:      "Zugriffsprotokoll anzeigen",
+			InputSchema: object(map[string]any{
+				"from":     str("Ab Datum YYYY-MM-DD"),
+				"to":       str("Bis Datum YYYY-MM-DD (einschließlich)"),
+				"userId":   str("ID des Benutzers, der zugegriffen hat"),
+				"entityId": str("ID eines Datensatzes, der angesprochen wurde"),
+				"route":    str("Route wie /api/v1/clients/{id}"),
+				"status":   num("HTTP-Status, z. B. 403"),
+				"limit":    num("Einträge je Seite, 1 bis 200, Standard 50"),
+				"cursor":   str("nextCursor der vorigen Seite"),
+			}),
+			Run: runListAccess,
+		},
+		{
 			Name:        "entity_history",
-			Description: "Listet die Versionen eines Datensatzes mit Person, Zeitpunkt, Kanal und geänderten Feldern, neueste zuerst.",
+			Description: "Listet die Versionen eines Datensatzes mit Person, Zeitpunkt, Kanal und geänderten Feldern, neueste zuerst, und in viewedBy, wer ihn eingesehen hat.",
 			Permission:  "aenderungen.lesen",
 			Title:       "Verlauf eines Datensatzes anzeigen",
 			InputSchema: object(map[string]any{

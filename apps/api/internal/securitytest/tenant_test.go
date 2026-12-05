@@ -191,6 +191,9 @@ func TestListsNeverContainOtherTenantsData(t *testing.T) {
 			if r.Method != "GET" || r.Kind != "" || r.Public {
 				continue
 			}
+			if r.Pattern == "/api/v1/access" {
+				continue // its entries hold the ids the caller asked for; see TestAccessLogShowsNothingOfOtherTenants
+			}
 			for _, role := range allRoles {
 				s := own.users[role]
 				if s == nil || slices.Contains(r.deniedRoles(), role) {
@@ -209,6 +212,42 @@ func TestListsNeverContainOtherTenantsData(t *testing.T) {
 						t.Errorf("GET %s as %s reveals the other tenant's data: %v", path, role, found)
 					}
 				}
+			}
+		}
+	})
+}
+
+// TestAccessLogShowsNothingOfOtherTenants opens a record of the other tenant, so
+// its access log holds an entry by one of its users, and looks for entries by
+// the other tenant's people in this tenant's access log. An entry of this tenant
+// may name the other tenant's ids, because the probes of the other tests asked
+// for them; what must never show up is anything the other tenant's people did.
+func TestAccessLogShowsNothingOfOtherTenants(t *testing.T) {
+	eachDirection(t, func(t *testing.T, own, foreign *tenantFx) {
+		client := foreign.first(t, "client")
+		foreign.office().get(t, "/api/v1/clients/"+client)
+		foreignPeople := append(slices.Clone(foreign.ids["user"]), foreign.ids["apiKey"]...)
+		for _, role := range []string{"office", "pdl"} {
+			s := own.users[role]
+			if s == nil {
+				continue
+			}
+			for _, path := range []string{"/api/v1/access?limit=200", "/api/v1/access?entityId=" + client} {
+				res := s.get(t, path)
+				for _, item := range res.items(t) {
+					for _, key := range []string{"userId", "apiKeyId"} {
+						if id, _ := item[key].(string); id != "" && slices.Contains(foreignPeople, id) {
+							t.Errorf("%s: GET %s shows an entry by the other tenant's %s %s", role, path, key, id)
+						}
+					}
+				}
+				if name := foreign.office().tenantName; name != "" && strings.Contains(string(res.body), name) {
+					t.Errorf("%s: GET %s reveals the other tenant's name", role, path)
+				}
+			}
+			history := s.do(t, "GET", "/api/v1/history/client/"+client, nil)
+			if !denied(history.status) || strings.Contains(string(history.body), "viewedBy") {
+				t.Errorf("%s reads the other tenant's history with its viewers: status %d", role, history.status)
 			}
 		}
 	})

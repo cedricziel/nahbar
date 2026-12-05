@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"net/http"
 	"sort"
@@ -264,26 +265,58 @@ func findTool(name string, c *Caller) (Tool, error) {
 	for _, t := range allTools() {
 		if t.Name == name {
 			if !c.moduleActive(t.Module()) {
-				return Tool{}, fmt.Errorf("unknown tool %q", name)
+				return Tool{}, unknownToolError(name)
 			}
 			if !t.Allowed(c.Grants) {
-				return Tool{}, fmt.Errorf("tool %q is not available with your permissions", name)
+				return Tool{}, &toolUnavailable{
+					Status: http.StatusForbidden, Name: name,
+					message: fmt.Sprintf("tool %q is not available with your permissions", name),
+				}
 			}
 			return t, nil
 		}
 	}
-	return Tool{}, fmt.Errorf("unknown tool %q", name)
+	return Tool{}, unknownToolError(name)
+}
+
+func unknownToolError(name string) error {
+	return &toolUnavailable{Status: http.StatusNotFound, message: fmt.Sprintf("unknown tool %q", name)}
 }
 
 func (s *Server) runTool(r *http.Request, name string, args map[string]any) (any, error) {
-	claims := claimsFrom(r.Context())
-	tool, err := findTool(name, claims)
+	started := time.Now()
+	tool, err := findTool(name, claimsFrom(r.Context()))
 	if err != nil {
+		var unavailable *toolUnavailable
+		logged := unknownTool
+		if errors.As(err, &unavailable) && unavailable.Name != "" {
+			logged = unavailable.Name
+		}
+		s.recordToolCall(r, logged, "", nil, err, started)
 		return nil, err
 	}
+	return s.runFoundTool(r, tool, args)
+}
+
+// runFoundTool runs a tool that findTool approved and records the call. A
+// writing tool that names no action of its own leaves the default action
+// tool.<name>.
+func (s *Server) runFoundTool(r *http.Request, tool Tool, args map[string]any) (any, error) {
+	claims := claimsFrom(r.Context())
+	buf := actionBufferFrom(r.Context())
+	named := 0
+	if buf != nil {
+		named = buf.len()
+	}
+	started := time.Now()
 	result, err := s.runToolIsolated(r, tool, args, claims)
+	s.recordToolCall(r, tool.Name, tool.Module(), args, err, started)
 	if err != nil {
-		s.audit(r, "assistant.tool.error", "tool", "", map[string]any{"tool": name, "args": args}, map[string]any{"error": err.Error()})
+		// The tool's work was rolled back, and so are the actions it named.
+		if buf != nil {
+			buf.truncate(named)
+		}
+		s.audit(r, "assistant.tool.error", "tool", "", map[string]any{"tool": tool.Name, "args": args}, map[string]any{"error": err.Error()})
 		return nil, err
 	}
 	// Only a tool that changes data records what it returned; a read-only one
@@ -292,8 +325,20 @@ func (s *Server) runTool(r *http.Request, name string, args map[string]any) (any
 	if tool.Write {
 		audited = result
 	}
-	s.audit(r, "assistant.tool", "tool", "", map[string]any{"tool": name, "args": args}, audited)
+	own := buf != nil && buf.len() > named
+	s.audit(r, "assistant.tool", "tool", "", map[string]any{"tool": tool.Name, "args": args}, audited)
+	if tool.Write && !own {
+		s.audit(r, "tool."+tool.Name, "tool", firstUUIDArg(args), nil, map[string]string{"tool": tool.Name})
+	}
 	return result, nil
+}
+
+// firstUUIDArg is the first argument, in name order, whose value is a UUID.
+func firstUUIDArg(args map[string]any) string {
+	if ids := uuidArgs(args); len(ids) > 0 {
+		return ids[0]
+	}
+	return ""
 }
 
 // runToolIsolated runs the tool in a savepoint. A failing statement would

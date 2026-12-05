@@ -47,4 +47,10 @@ func TestSeriesEditStaysWithinBudgetWithHistory(t *testing.T) {
 	if changes == "0" {
 		t.Error("the edit recorded no visit deletes, so the test measures nothing")
 	}
+	// The access log is on for every request above (task 4.5); the budget
+	// includes its buffering. Prove the entries exist, so it is not measured off.
+	edits := e.accessRows(t, `tenant_id = $1 AND method = 'PUT' AND route = '/api/v1/assignments/{id}'`, fx.ID)
+	if len(edits) != 9 {
+		t.Errorf("%d access log entries for the series edits, want 9", len(edits))
+	}
 }

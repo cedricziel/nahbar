@@ -39,7 +39,7 @@ func Erase(ctx context.Context, pool *pgxpool.Pool, now time.Time) (ErasureResul
 }
 
 func eraseTenant(ctx context.Context, pool *pgxpool.Pool, tenantID string, now time.Time, res *ErasureResult) error {
-	return inTenant(ctx, pool, tenantID, func(tx pgx.Tx) error {
+	return inTenant(ctx, pool, tenantID, jobErasure, func(tx pgx.Tx) error {
 		clients, employees, err := erasure.Due(ctx, tx, tenantID)
 		if err != nil {
 			return err

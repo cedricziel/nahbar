@@ -426,6 +426,7 @@ func (s *Server) authenticateAny(next http.Handler) http.Handler {
 		}
 		if strings.HasPrefix(token, accessTokenPrefix) {
 			if claims, ok := s.authenticateOAuth(w, r, token); ok {
+				noteCaller(r.Context(), claims)
 				next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), claimsKey, claims)))
 			}
 			return
@@ -450,14 +451,15 @@ func (s *Server) authenticateAny(next http.Handler) http.Handler {
 			s.unauthorizedMCP(w, "invalid or expired API key", true)
 			return
 		}
-		if !s.guardAPIKey(w, r, keyID, allowedCIDRs) {
-			return
-		}
-		s.touchAPIKey(r.Context(), tenantID, keyID)
 		claims := &Caller{Claims: auth.Claims{
 			UserID: userID, TenantID: tenantID, TenantName: tenantName, Name: name,
 			Email: email, Team: team, EmployeeID: employeeID, ClientID: clientID, APIKeyID: keyID,
 		}}
+		noteCaller(r.Context(), claims) // also when the key is refused below
+		if !s.guardAPIKey(w, r, keyID, allowedCIDRs) {
+			return
+		}
+		s.touchAPIKey(r.Context(), tenantID, keyID)
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), claimsKey, claims)))
 	})
 }

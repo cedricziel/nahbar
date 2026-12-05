@@ -45,7 +45,7 @@ func PurgeOAuth(ctx context.Context, pool *pgxpool.Pool, now time.Time) (OAuthRe
 	unused := now.Add(-oauthUnusedHours * time.Hour)
 	lifetime := now.Add(-OAuthGrantDays * 24 * time.Hour)
 	for _, id := range ids {
-		err := inTenant(ctx, pool, id, func(tx pgx.Tx) (err error) {
+		err := inTenant(ctx, pool, id, jobOAuth, func(tx pgx.Tx) (err error) {
 			steps := []struct {
 				n   *int
 				sql string
