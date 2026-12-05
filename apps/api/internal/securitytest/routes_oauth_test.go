@@ -13,3 +13,8 @@ func init() {
 		route{Method: "GET", Pattern: "/.well-known/openid-configuration/mcp", Public: true},
 	)
 }
+func init() {
+	routes = append(routes,
+		route{Method: "POST", Pattern: "/oauth/register", Public: true},
+	)
+}

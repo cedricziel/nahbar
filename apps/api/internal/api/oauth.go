@@ -119,3 +119,15 @@ func (s *Server) unauthorizedMCP(w http.ResponseWriter, message string, invalidT
 	w.Header().Set("WWW-Authenticate", challenge)
 	fail(w, http.StatusUnauthorized, message)
 }
+
+// oauthError answers an OAuth endpoint error as RFC 6749 section 5.2 shapes it.
+// Every OAuth JSON response is uncacheable, since bodies can carry secrets.
+func oauthError(w http.ResponseWriter, status int, code, description string) {
+	oauthJSON(w, status, map[string]string{"error": code, "error_description": description})
+}
+
+func oauthJSON(w http.ResponseWriter, status int, body any) {
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Pragma", "no-cache")
+	writeJSON(w, status, body)
+}

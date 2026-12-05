@@ -59,6 +59,9 @@ type Config struct {
 	// OAuthAllowedRoles lists the roles that may connect apps over OAuth.
 	// nil allows every role; an empty, non-nil list allows none.
 	OAuthAllowedRoles []string
+	// OAuthRegisterRateLimitPerMinute caps dynamic client registrations per
+	// client address (also the burst size); 0 disables the limit.
+	OAuthRegisterRateLimitPerMinute int
 
 	// The assistant answers through an OpenAI-compatible Chat Completions
 	// endpoint when both the base URL and the model are set.
@@ -102,6 +105,8 @@ func Load() Config {
 
 		PublicBaseURL:     strings.TrimRight(env("PUBLIC_BASE_URL", "http://localhost:"+env("PORT", "8080")), "/"),
 		OAuthAllowedRoles: oauthRoles(os.Getenv("OAUTH_ALLOWED_ROLES")),
+
+		OAuthRegisterRateLimitPerMinute: envInt("OAUTH_REGISTER_RATE_LIMIT_PER_MINUTE", 10),
 
 		AssistantLLMBaseURL: env("ASSISTANT_LLM_BASE_URL", ""),
 		AssistantLLMAPIKey:  env("ASSISTANT_LLM_API_KEY", ""),
