@@ -45,18 +45,18 @@
     "S21 AK2": "unspecified",
     "S3 AK1": "unspecified",
     "S3 AK2": "unspecified",
-    "S3 AK3": "unspecified",
+    "S3 AK3": "done",
     "S3 AK4": "unspecified",
     "S3 AK5": "unspecified",
-    "S4 AK1": "unspecified",
+    "S4 AK1": "done",
     "S4 AK2": "unspecified",
     "S4 AK3": "unspecified",
-    "S4 AK4": "unspecified",
-    "S5 AK1": "unspecified",
-    "S5 AK2": "unspecified",
+    "S4 AK4": "pending",
+    "S5 AK1": "done",
+    "S5 AK2": "pending",
     "S5 AK3": "unspecified",
-    "S5 AK4": "unspecified",
-    "S6 AK1": "unspecified",
+    "S5 AK4": "pending",
+    "S6 AK1": "done",
     "S7 AK1": "unspecified",
     "S7 AK2": "unspecified",
     "S7 AK3": "unspecified",
@@ -71,15 +71,15 @@
   },
   "backlog": {
     "done": 16,
-    "total": 631
+    "total": 623
   },
   "board": {
-    "done": 7,
+    "done": 11,
     "total": 68
   },
   "jobs": {
     "J1": {
-      "done": 1,
+      "done": 2,
       "total": 12
     },
     "J10": {
@@ -95,11 +95,11 @@
       "total": 22
     },
     "J2": {
-      "done": 0,
+      "done": 3,
       "total": 13
     },
     "J3": {
-      "done": 0,
+      "done": 2,
       "total": 9
     },
     "J4": {
@@ -123,13 +123,13 @@
       "total": 0
     },
     "J9": {
-      "done": 0,
+      "done": 1,
       "total": 11
     }
   },
   "phases": {
     "1": {
-      "done": 7,
+      "done": 10,
       "total": 67
     },
     "2": {
@@ -137,13 +137,13 @@
       "total": 0
     },
     "3": {
-      "done": 0,
+      "done": 1,
       "total": 1
     }
   },
   "scenarios": {
-    "done": 29,
-    "total": 683
+    "done": 38,
+    "total": 693
   },
   "stories": {
     "S1": {
@@ -203,19 +203,19 @@
       "total": 2
     },
     "S3": {
-      "done": 0,
+      "done": 1,
       "total": 5
     },
     "S4": {
-      "done": 0,
+      "done": 1,
       "total": 4
     },
     "S5": {
-      "done": 0,
+      "done": 1,
       "total": 4
     },
     "S6": {
-      "done": 0,
+      "done": 1,
       "total": 1
     },
     "S7": {

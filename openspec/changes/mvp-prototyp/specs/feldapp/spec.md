@@ -12,6 +12,7 @@ Das System SHALL Feldkräften ausschließlich ihre eigenen veröffentlichten Ein
 
 #### Scenario: Tagesplan öffnen
 
+- **Story:** S4 AK1
 - **WHEN** eine Feldkraft die App öffnet
 - **THEN** sieht sie ihre heutigen Einsätze mit Zeit, Kunde, Adresse und Leistungsart
 
@@ -40,6 +41,7 @@ Das System SHALL je Einsatz einen Check-in und Check-out mit tatsächlicher Uhrz
 
 #### Scenario: Einsatz starten
 
+- **Story:** S4 AK1
 - **WHEN** eine Feldkraft beim Kunden auf „Einsatz starten" tippt
 - **THEN** speichert das System Startzeit, Breiten- und Längengrad sowie die Genauigkeit
 
@@ -55,6 +57,7 @@ Das System SHALL je Einsatz einen Check-in und Check-out mit tatsächlicher Uhrz
 
 #### Scenario: Zeitstempel einer Offline-Erfassung
 
+- **Story:** S4 AK4
 - **WHEN** ein offline erfasster Check-in oder Check-out mit der Gerätezeit eintrifft
 - **THEN** übernimmt der Server die Gerätezeit, sofern sie am geplanten Einsatztag liegt, und andernfalls seine eigene Uhrzeit; ein Check-out vor dem Check-in wird auf den Beginn gesetzt
 
@@ -79,6 +82,7 @@ Das System SHALL je Einsatz eine digitale Unterschrift des Kunden oder einer bev
 
 #### Scenario: Sprachmemo aufnehmen
 
+- **Story:** S6 AK1
 - **WHEN** die Feldkraft eine Sprachaufnahme startet und beendet
 - **THEN** wird die Audiodatei lokal gespeichert und beim nächsten Sync übertragen
 
@@ -128,11 +132,13 @@ Das System SHALL Einsätze, Zeiten, Unterschriften und Anhänge offline erfassen
 
 #### Scenario: Einsatz im Funkloch
 
+- **Story:** S4 AK4
 - **WHEN** eine Feldkraft einen Einsatz ohne Netzverbindung startet und beendet
 - **THEN** bleiben alle Daten lokal erhalten und werden nach Verbindungsaufbau übertragen
 
 #### Scenario: Doppelte Übertragung
 
+- **Story:** S4 AK4
 - **WHEN** dieselbe Offline-Erfassung zweimal mit demselben `Idempotency-Key` gesendet wird, auch gleichzeitig
 - **THEN** erzeugt das System keine doppelten Einsätze oder Zeiten und liefert beim zweiten Mal die ursprüngliche Antwort, selbst wenn der Einsatz inzwischen abgerechnet wurde
 
