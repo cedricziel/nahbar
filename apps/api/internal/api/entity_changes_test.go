@@ -201,6 +201,8 @@ var untrackedTables = map[string]string{
 	"assistant_pending_actions": "transient confirmation state",
 	"password_tokens":           "one-time secrets",
 	"webhook_deliveries":        "technical delivery log, deleted after 30 days",
+	"oauth_codes":               "one-time secrets",
+	"oauth_tokens":              "short-lived secrets",
 }
 
 func TestEveryTenantTableIsTrackedOrExempt(t *testing.T) {
