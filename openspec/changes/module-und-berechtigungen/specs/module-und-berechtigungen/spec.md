@@ -65,12 +65,32 @@ Das System MUST jeden geschützten Zugriff über eine Berechtigung des Katalogs 
 
 ### Requirement: Systemrollen
 
-Das System SHALL je Mandant die Systemrollen `buero`, `pdl`, `teamleitung`, `betreuungskraft` und `kunde` bereitstellen. Ihre Berechtigungen MUST genau dem Zugriff der bisherigen Rollen `office`, `pdl`, `teamlead`, `field` und `client` entsprechen. Einzige Ausnahme: `pdl` darf nach der Regel „Keine Rechteausweitung“ künftig die Rolle `pdl` vergeben und Zugänge mit `pdl` verwalten. Systemrollen MUST NOT bearbeitet oder gelöscht werden können. `buero` MUST alle Berechtigungen des Katalogs haben.
+Das System SHALL je Mandant die Systemrollen `betreuungskraft` (Mitarbeiter), `teamleitung`, `verwaltung`, `geschaeftsfuehrung`, `buero` (Anzeigename „Admin“), `pdl` und `kunde` bereitstellen. Die Berechtigungen von `buero`, `pdl`, `teamleitung`, `betreuungskraft` und `kunde` MUST dem Zugriff der bisherigen Rollen `office`, `pdl`, `teamlead`, `field` und `client` entsprechen. Ausnahmen: `pdl` darf nach der Regel „Keine Rechteausweitung“ künftig die Rolle `pdl` vergeben und Zugänge mit `pdl` verwalten; `teamleitung` darf Zugänge der Mitarbeitenden ihrer Teams verwalten (Berechtigung `zugaenge.verwalten`, begrenzt durch dieselbe Regel). Der Schlüssel `buero` bleibt aus Kompatibilitätsgründen erhalten, bestehende Zugänge behalten ihn und damit ihren vollen Zugriff.
+
+`buero` MUST alle Berechtigungen des Katalogs haben. `geschaeftsfuehrung` MUST alle Berechtigungen von `verwaltung` und zusätzlich `mandant.verwalten`, `kilometersaetze.festlegen`, `buchhaltung.einstellen`, `mahnwesen.einstellen` und `datenschutz.verwalten` haben. `verwaltung` MUST alle Berechtigungen des Katalogs außer diesen und außer `module.verwalten`, `rollen.verwalten` und `webhooks.verwalten` haben. Damit hat `geschaeftsfuehrung` mehr Rechte als `verwaltung`, und `buero` hat alle. Systemrollen MUST NOT bearbeitet oder gelöscht werden können.
 
 #### Scenario: Migration bestehender Zugänge
 
 - **WHEN** die Migration einen Zugang mit bisheriger Rolle `teamlead` überträgt
 - **THEN** hat der Zugang die Rolle `teamleitung` und erreicht dieselben Routen und Daten wie zuvor
+
+#### Scenario: Systemrollen stehen bereit
+
+- **Story:** S20 AK1
+- **WHEN** Matthias als Admin die Rollenliste abruft
+- **THEN** enthält sie die Systemrollen Mitarbeiter (`betreuungskraft`), Teamleitung, Verwaltung, Geschäftsführung und Admin (`buero`), alle als Systemrolle gekennzeichnet
+
+#### Scenario: Geschäftsführung hat mehr Rechte als Verwaltung
+
+- **Story:** S20 AK3
+- **WHEN** je ein Zugang mit der Rolle `verwaltung`, `geschaeftsfuehrung` und `buero` die Stammdaten des Trägers ändern will
+- **THEN** antwortet das System für `verwaltung` mit 403 und für `geschaeftsfuehrung` und `buero` mit Erfolg
+
+#### Scenario: Admin darf alles
+
+- **Story:** S20 AK3
+- **WHEN** ein Zugang mit der Rolle `buero` Module schaltet, Rollen anlegt und Webhooks verwaltet
+- **THEN** führt das System jede Aktion aus, während `geschaeftsfuehrung` und `verwaltung` dafür 403 erhalten
 
 #### Scenario: Systemrolle ändern
 
@@ -102,6 +122,7 @@ Das System SHALL einem Zugang eine oder mehrere Rollen zuordnen. Die effektiven 
 
 #### Scenario: Teamleitung fährt selbst Einsätze
 
+- **Story:** S20 AK2
 - **WHEN** ein Zugang die Rollen `teamleitung` und `betreuungskraft` hat
 - **THEN** sieht er den Dienstplan seiner Teams und kann eigene Einsätze ein- und auschecken
 

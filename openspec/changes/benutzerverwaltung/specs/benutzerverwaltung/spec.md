@@ -27,7 +27,7 @@ Das System SHALL Benutzern der Rollen `office` und `pdl` erlauben, die Zugänge 
 
 ### Requirement: Rollengrenzen
 
-Das System MUST verhindern, dass jemand mehr Rechte vergibt, als ihm zustehen. `office` darf jede Rolle vergeben und jeden Zugang des Mandanten verwalten. `pdl` darf nur die Rollen `teamlead`, `field` und `client` vergeben und nur Zugänge dieser Rollen verwalten. `teamlead`, `field` und `client` dürfen keine Zugänge verwalten. Niemand darf den eigenen Zugang sperren, die eigene Rolle ändern oder für sich selbst einen Reset-Link erzeugen. Ein Rollenwechsel zwischen Mitarbeitenden-Rollen und `client` MUST abgelehnt werden.
+Das System MUST verhindern, dass jemand mehr Rechte vergibt, als ihm zustehen. `office` darf jede Rolle vergeben und jeden Zugang des Mandanten verwalten. `pdl` darf nur die Rollen `teamlead`, `field` und `client` vergeben und nur Zugänge dieser Rollen verwalten. `teamlead` darf Zugänge der Rolle `field` für Mitarbeitende der eigenen Teams anlegen, sperren, entsperren, zurücksetzen und die Einladung erneut senden, aber keine Zugänge anderer Teams oder Rollen. `field` und `client` dürfen keine Zugänge verwalten. Niemand darf den eigenen Zugang sperren, die eigene Rolle ändern oder für sich selbst einen Reset-Link erzeugen. Ein Rollenwechsel zwischen Mitarbeitenden-Rollen und `client` MUST abgelehnt werden.
 
 #### Scenario: PDL vergibt Büro-Rolle
 
@@ -41,8 +41,19 @@ Das System MUST verhindern, dass jemand mehr Rechte vergibt, als ihm zustehen. `
 
 #### Scenario: Feldkraft verwaltet Zugänge
 
-- **WHEN** ein Benutzer der Rolle `field`, `teamlead` oder `client` eine Zugangs-Route aufruft
+- **WHEN** ein Benutzer der Rolle `field` oder `client` eine Zugangs-Route aufruft
 - **THEN** antwortet das System mit 403
+
+#### Scenario: Teamleitung verwaltet Zugang ihres Teams
+
+- **Story:** S16 AK5, S17 AK1
+- **WHEN** Nicole (Teamleitung) den Zugang von Petra aus ihrem Team sperrt, später entsperrt und einen neuen Link für Petra anfordert
+- **THEN** führt das System jede Aktion aus, und die Antworten für Zugänge anderer Teams oder höherer Rollen lauten 403
+
+#### Scenario: Teamleitung außerhalb ihres Teams
+
+- **WHEN** Nicole den Zugang einer Mitarbeiterin sperren will, die zu einem Team gehört, das Nicole nicht leitet
+- **THEN** antwortet das System mit 403, und der Zugang bleibt aktiv
 
 ### Requirement: Einladungs- und Reset-Links
 
@@ -50,6 +61,7 @@ Das System SHALL für Einladung und Zurücksetzen einen zufälligen, einmaligen 
 
 #### Scenario: Passwort mit Einladungslink festlegen
 
+- **Story:** S16 AK3
 - **WHEN** eine eingeladene Person innerhalb von 72 Stunden über den Link ein gültiges Passwort festlegt
 - **THEN** kann sie sich mit E-Mail und diesem Passwort anmelden
 
@@ -58,8 +70,15 @@ Das System SHALL für Einladung und Zurücksetzen einen zufälligen, einmaligen 
 - **WHEN** das Büro für einen Zugang einen Reset-Link erzeugt
 - **THEN** schlägt die Anmeldung mit dem bisherigen Passwort fehl, bis die Person über den Link ein neues festlegt
 
+#### Scenario: Ablaufzeitpunkt des Einladungslinks
+
+- **Story:** S16 AK1
+- **WHEN** das Büro einen Zugang für Petra anlegt
+- **THEN** nennt die Antwort für den Einladungslink einen Ablaufzeitpunkt 72 Stunden nach dem Ausstellen
+
 #### Scenario: Link zweimal verwenden
 
+- **Story:** S16 AK1
 - **WHEN** derselbe Link ein zweites Mal verwendet wird
 - **THEN** lehnt das System die Anfrage ab, und das Passwort bleibt unverändert
 
@@ -72,6 +91,16 @@ Das System SHALL für Einladung und Zurücksetzen einen zufälligen, einmaligen 
 
 - **WHEN** von einer Adresse wiederholt ungültige Links eingereicht werden
 - **THEN** antwortet das System nach Erreichen der Grenze mit 429 und einem `Retry-After`-Header
+
+### Requirement: Passwort nur bei der Person
+
+Das System MUST sicherstellen, dass nur die Person selbst ihr Passwort kennt. Büro, Teamleitung und Betrieb DÜRFEN NICHT ein Passwort für einen anderen Zugang festlegen oder abrufen, sie geben nur Links aus. Antworten, Zugangslisten, Audit-Trail und Logs MUST weder Passwörter noch Passwort-Hashes enthalten.
+
+#### Scenario: Büro sieht das Passwort nie
+
+- **Story:** S16 AK3
+- **WHEN** das Büro einen Zugang für Petra anlegt und Petra über den Link ihr Passwort festlegt
+- **THEN** zeigt die Zugangsliste vorher „kein Passwort“ und nachher „Passwort gesetzt“, und weder Zugangsliste noch Änderungsprotokoll enthalten das Passwort, einen Passwort-Hash oder den Link
 
 ### Requirement: Passwortregeln
 
@@ -98,12 +127,25 @@ Das System SHALL angemeldeten Benutzern jeder Rolle erlauben, ihr Passwort zu ä
 
 ### Requirement: Sperren und Sitzungsende
 
-Das System SHALL Zugänge sperren und entsperren lassen. Gesperrte Benutzer und Mitarbeitende, deren Austrittsdatum vor dem heutigen Tag liegt, MUST sich nicht anmelden können; ihre bestehenden Tokens und API-Schlüssel MUST abgelehnt werden. Sperren, Rollenwechsel, ein neuer Reset-Link und das Festlegen oder Ändern des Passworts MUST alle zuvor ausgestellten Tokens des Zugangs ungültig machen.
+Das System SHALL Zugänge sperren und entsperren lassen. Gesperrte Benutzer und Mitarbeitende, deren Austrittsdatum vor dem heutigen Tag liegt, MUST sich nicht anmelden können; ihre bestehenden Tokens und API-Schlüssel MUST abgelehnt werden. Sperren, Rollenwechsel, ein neuer Reset-Link und das Festlegen oder Ändern des Passworts MUST alle zuvor ausgestellten Tokens des Zugangs ungültig machen, gleich auf welchem Gerät sie ausgestellt wurden. Sperren und Austritt MUST erfasste Daten der Person (Einsätze, Zeiten, Dokumentation) unverändert erhalten.
 
 #### Scenario: Zugang sperren
 
+- **Story:** S17 AK1
 - **WHEN** das Büro einen Zugang sperrt, während die Person angemeldet ist
 - **THEN** wird ihre nächste Anfrage mit 401 abgelehnt, und eine neue Anmeldung schlägt fehl
+
+#### Scenario: Sperren beendet Sitzungen auf allen Geräten
+
+- **Story:** S17 AK1
+- **WHEN** Petra auf zwei Geräten angemeldet ist und das Büro ihren Zugang sperrt
+- **THEN** werden die nächsten Anfragen beider Geräte mit 401 abgelehnt
+
+#### Scenario: Sperren erhält erfasste Daten
+
+- **Story:** S17 AK2
+- **WHEN** das Büro den Zugang einer Mitarbeiterin sperrt und ihr Austrittsdatum setzt, die geplante und erfasste Einsätze hat
+- **THEN** zeigen Einsatzliste und Mitarbeiterdatensatz weiterhin alle Einsätze und Angaben unverändert
 
 #### Scenario: Austrittsdatum überschritten
 

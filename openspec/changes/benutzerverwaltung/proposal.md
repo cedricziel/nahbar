@@ -12,9 +12,10 @@ Benutzerkonten entstehen nur über die Seed-Daten (#135). Ein Träger kann für 
 - Passwortregeln: mindestens 10 Zeichen, höchstens 72 Byte, nicht auf einer Liste häufiger Passwörter.
 - Sperren, Rollenwechsel, Zurücksetzen und Passwortänderung beenden alle bestehenden Sitzungen der Person. Gesperrte Benutzer und Mitarbeitende nach ihrem Austrittsdatum können sich nicht anmelden; ihre Tokens und API-Schlüssel werden abgelehnt.
 - Jede Änderung steht im Audit-Trail, ohne Passwörter oder Links.
+- Nachtrag zu den Board-Stories S16 und S17: Die Teamleitung verwaltet Zugänge ihrer Teams (sperren, Einladung erneut senden), Sperren beendet Sitzungen auf allen Geräten und erhält alle erfassten Daten, und das Büro sieht nie ein Passwort. Versand per SMS und E-Mail und das Zurücksetzen ohne Büro stehen im Change `zugangsversand`.
 - Migration `014_user_management.sql`: Zeilensicherheit für `users`, Sitzungsversion je Benutzer, Tabelle für Einladungs- und Reset-Links.
 
-Nicht-Ziele: E-Mail-Versand, „Passwort vergessen“ als Selbstbedienung ohne Büro (braucht E-Mail-Versand und folgt separat), Zwei-Faktor-Anmeldung, Löschen von Zugängen (Sperren genügt und erhält den Audit-Trail), Änderung von E-Mail-Adresse oder Verknüpfung eines bestehenden Zugangs, Verwaltung von Zugängen anderer Mandanten.
+Nicht-Ziele: E-Mail-Versand, „Passwort vergessen“ als Selbstbedienung ohne Büro (Change `zugangsversand`), Zwei-Faktor-Anmeldung, Löschen von Zugängen (Sperren genügt und erhält den Audit-Trail), Änderung von E-Mail-Adresse oder Verknüpfung eines bestehenden Zugangs, Verwaltung von Zugängen anderer Mandanten.
 
 ## Capabilities
 

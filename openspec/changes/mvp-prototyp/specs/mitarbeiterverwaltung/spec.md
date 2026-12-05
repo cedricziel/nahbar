@@ -27,6 +27,7 @@ Das System SHALL Mitarbeiter mit Vor- und Nachname, Kontaktdaten, Eintrittsdatum
 
 #### Scenario: Besetzungsauswahl nach dem Austritt
 
+- **Story:** S17 AK3
 - **WHEN** ein Mitarbeiter am 14. Dezember 2026 ausscheidet und die Dienstplanung die Woche ab dem 21. Dezember 2026 zeigt
 - **THEN** erscheint er in dieser Woche weder in der Wochenansicht noch in der Besetzungsauswahl; in der Woche seines Austritts erscheint er noch
 
