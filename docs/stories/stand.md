@@ -19,7 +19,7 @@ Ein AK ist erfüllt, wenn jedes Szenario, das es beschreibt, einen Story-Test ha
 | Board, Phase 1 | 10/67 | 14 % |
 | Board, Phase 2 | 0/0 | – |
 | Board, Phase 3 | 1/1 | 100 % |
-| Spec-Backlog (Szenarien ohne Story-Bezug) | 16/631 | 2 % |
+| Spec-Backlog (Szenarien ohne Story-Bezug) | 16/638 | 2 % |
 
 ## Jobs
 
@@ -107,8 +107,12 @@ Phase 1 · Jobs J1, J2 · 1/4 AK erfüllt
 - ✅ **AK1** Geplanten Einsatz sehen, Start per Tipp.
   - ✅ [feldapp: Einsatz starten](../../openspec/changes/mvp-prototyp/specs/feldapp/spec.md)
   - ✅ [feldapp: Tagesplan öffnen](../../openspec/changes/mvp-prototyp/specs/feldapp/spec.md)
-- ❌ **AK2** Vorher wichtige Kundenhinweise sichtbar (z. B. Tiere im Haus).
-- ❌ **AK3** Einsatzspezifische Hinweise der Teamleitung je Einsatz hinterlegbar (z. B. Einkaufsfahrt beim nächsten Termin), frühzeitig sichtbar.
+- ⏸ **AK2** Vorher wichtige Kundenhinweise sichtbar (z. B. Tiere im Haus).
+  - ⏸ [einsatzhinweise: Kundenhinweis im Einsatz](../../openspec/changes/einsatzhinweise-und-kontakte/specs/einsatzhinweise/spec.md)
+  - ⏸ [einsatzhinweise: Kundenhinweis vor dem Start in der App](../../openspec/changes/einsatzhinweise-und-kontakte/specs/einsatzhinweise/spec.md)
+- ⏸ **AK3** Einsatzspezifische Hinweise der Teamleitung je Einsatz hinterlegbar (z. B. Einkaufsfahrt beim nächsten Termin), frühzeitig sichtbar.
+  - ⏸ [einsatzhinweise: Hinweis in der Wochenübersicht](../../openspec/changes/einsatzhinweise-und-kontakte/specs/einsatzhinweise/spec.md)
+  - ⏸ [einsatzhinweise: Teamleitung hinterlegt Hinweis zum Einsatz](../../openspec/changes/einsatzhinweise-und-kontakte/specs/einsatzhinweise/spec.md)
 - ⏸ **AK4** Funktioniert offline, Sync später.
   - ✅ [feldapp: Doppelte Übertragung](../../openspec/changes/mvp-prototyp/specs/feldapp/spec.md)
   - ⏸ [feldapp: Einsatz im Funkloch](../../openspec/changes/mvp-prototyp/specs/feldapp/spec.md)
@@ -242,9 +246,14 @@ Phase 1 · Jobs J9, J12 · 0/2 AK erfüllt
 
 Phase 1 · Jobs J1 · 0/3 AK erfüllt
 
-- ❌ **AK1** Kontaktdaten von Kunde und Angehörigen je Einsatz sichtbar (nur eigene Kunden).
-- ❌ **AK2** Anruf per Tipp mit unterdrückter Nummer.
-- ❌ **AK3** Ersetzt die Kontaktanzeige der alten App.
+- ⏸ **AK1** Kontaktdaten von Kunde und Angehörigen je Einsatz sichtbar (nur eigene Kunden).
+  - ✅ [feldkontakte: Keine Kontakte fremder Kunden](../../openspec/changes/einsatzhinweise-und-kontakte/specs/feldkontakte/spec.md)
+  - ⏸ [feldkontakte: Kontaktanzeige in der Feld-App](../../openspec/changes/einsatzhinweise-und-kontakte/specs/feldkontakte/spec.md)
+  - ⏸ [feldkontakte: Kontakte im Einsatz](../../openspec/changes/einsatzhinweise-und-kontakte/specs/feldkontakte/spec.md)
+- ⏸ **AK2** Anruf per Tipp mit unterdrückter Nummer.
+  - ⏸ [feldkontakte: Anruf mit unterdrückter Nummer](../../openspec/changes/einsatzhinweise-und-kontakte/specs/feldkontakte/spec.md)
+- ⏸ **AK3** Ersetzt die Kontaktanzeige der alten App.
+  - ⏸ [feldkontakte: Kontaktanzeige in der Feld-App](../../openspec/changes/einsatzhinweise-und-kontakte/specs/feldkontakte/spec.md)
 
 ### S16: Zugang und Erst-Login
 
