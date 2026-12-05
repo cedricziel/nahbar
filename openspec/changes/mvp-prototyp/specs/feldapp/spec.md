@@ -202,7 +202,7 @@ Das System SHALL auf privaten Geräten (BYOD) im Browser installierbar sein und 
 #### Scenario: Neue Version
 
 - **WHEN** eine neue Version der Web-App bereitgestellt wurde, während die App geöffnet ist
-- **THEN** bemerkt die App das spätestens nach 15 Minuten oder bei der Rückkehr in den Vordergrund und bietet „Neu laden" an; ein Neustart der App lädt die neue Version ohne Rückfrage
+- **THEN** bemerkt die App das spätestens nach 15 Minuten oder bei der Rückkehr in den Vordergrund und bietet „Neu laden" an; ein Neustart der App lädt die neue Version ohne Rückfrage und nie Dateien zweier Versionen gemischt, auch nicht aus Browser-Caches älterer Versionen
 
 #### Scenario: Abmeldung auf privatem Gerät
 

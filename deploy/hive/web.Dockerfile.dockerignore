@@ -1,3 +1,4 @@
 *
 !deploy/hive/nginx.conf
 !apps/app/build/web
+!deploy/hive/version-web.sh

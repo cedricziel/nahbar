@@ -64,6 +64,23 @@ void main() {
       expect(worker, contains("request.method !== 'GET'"));
     });
 
+    test('the build directory version-web.sh fills in drives the loader', () {
+      // deploy/hive/version-web.sh replaces exactly these lines.
+      expect(bootstrap, contains('\nconst BUILD_DIR = "";\n'));
+      expect(bootstrap, contains('entrypointBaseUrl: BUILD_DIR,'));
+      expect(bootstrap, contains('assetBase: BUILD_DIR,'));
+      expect(
+        bootstrap,
+        contains('canvasKitBaseUrl: BUILD_DIR + "canvaskit/",'),
+      );
+      expect(worker, contains("\nconst CACHE = 'nahbar-app';\n"));
+    });
+
+    test('a new service worker drops the caches of older builds', () {
+      expect(worker, contains("name.startsWith('nahbar-') && name !== CACHE"));
+      expect(worker, contains('caches.delete(name)'));
+    });
+
     test('a splash shows until the first frame', () {
       expect(index, contains('<div id="splash">'));
       expect(bootstrap, contains('"flutter-first-frame"'));

@@ -15,3 +15,5 @@ RUN rm /docker-entrypoint.d/10-listen-on-ipv6-by-default.sh /etc/nginx/conf.d/de
 
 COPY deploy/hive/nginx.conf /etc/nginx/templates/default.conf.template
 COPY apps/app/build/web /usr/share/nginx/html
+COPY deploy/hive/version-web.sh /usr/local/bin/
+RUN version-web.sh /usr/share/nginx/html
