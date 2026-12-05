@@ -86,14 +86,21 @@ AS $$
     END;
 $$;
 
--- A login created with only a legacy role, by this version before it assigns
--- roles or by a rolled-back image, holds the matching system role.
+-- A login's roles follow its legacy role: a new login holds the matching
+-- system role, and a change of users.role replaces its roles with it. This
+-- keeps logins that the previous image creates or changes able to sign in.
 CREATE OR REPLACE FUNCTION users_default_role()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 SET search_path = public, pg_temp
 AS $$
 BEGIN
+    IF TG_OP = 'UPDATE' THEN
+        IF OLD.role IS NOT DISTINCT FROM NEW.role THEN
+            RETURN NEW;
+        END IF;
+        DELETE FROM user_roles WHERE user_id = NEW.id;
+    END IF;
     INSERT INTO user_roles (tenant_id, user_id, role_key)
     VALUES (NEW.tenant_id, NEW.id, legacy_role_key(NEW.role))
     ON CONFLICT DO NOTHING;
@@ -101,7 +108,7 @@ BEGIN
 END;
 $$;
 DROP TRIGGER IF EXISTS users_default_role ON users;
-CREATE TRIGGER users_default_role AFTER INSERT ON users
+CREATE TRIGGER users_default_role AFTER INSERT OR UPDATE OF role ON users
     FOR EACH ROW EXECUTE FUNCTION users_default_role();
 
 INSERT INTO user_roles (tenant_id, user_id, role_key)

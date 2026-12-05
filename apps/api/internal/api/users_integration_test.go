@@ -153,6 +153,9 @@ func TestChangingTheRoleRevokesTheOldToken(t *testing.T) {
 		t.Fatalf("answer %v", out)
 	}
 	e.expect(t, 401, "GET", "/api/v1/dashboard", fx.Tokens["field"], nil)
+	if roles := e.scalar(t, `SELECT string_agg(role_key, ',') FROM user_roles WHERE user_id=$1`, id); roles != "teamleitung" {
+		t.Fatalf("roles %q, want teamleitung", roles)
+	}
 	session := e.expect(t, 200, "POST", "/api/v1/auth/login", "", map[string]string{"email": email, "password": testPassword})
 	if session["user"].(map[string]any)["role"] != "teamlead" {
 		t.Fatalf("signed in as %v", session["user"])

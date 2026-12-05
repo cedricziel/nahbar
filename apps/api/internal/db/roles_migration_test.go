@@ -137,3 +137,44 @@ func TestUserRolesRejectUnknownRoles(t *testing.T) {
 		t.Fatalf("a system role key was refused: %v", err)
 	}
 }
+
+// The previous image changes a login's role by writing users.role only; the
+// login's roles follow, so it can still sign in through the legacy lookups.
+func TestLegacyRoleChangeReplacesTheRoles(t *testing.T) {
+	db := freshDatabase(t)
+	ctx := context.Background()
+	if err := Migrate(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	var tenant, user string
+	if err := db.QueryRow(ctx, `INSERT INTO tenants (name, slug) VALUES ('T', 't') RETURNING id::text`).Scan(&tenant); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.QueryRow(ctx, `INSERT INTO users (tenant_id, email, name, role) VALUES ($1, 'f@t.test', 'F', 'field') RETURNING id::text`, tenant).Scan(&user); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(ctx, `INSERT INTO user_roles (tenant_id, user_id, role_key) VALUES ($1, $2, 'teamleitung')`, tenant, user); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(ctx, `UPDATE users SET role = 'office' WHERE id = $1`, user); err != nil {
+		t.Fatal(err)
+	}
+	var roles string
+	if err := db.QueryRow(ctx, `SELECT string_agg(role_key, ',' ORDER BY role_key) FROM user_roles WHERE user_id = $1`, user).Scan(&roles); err != nil {
+		t.Fatal(err)
+	}
+	if roles != "buero" {
+		t.Errorf("roles after the role change: %q, want buero", roles)
+	}
+	if _, err := db.Exec(ctx, `INSERT INTO user_roles (tenant_id, user_id, role_key) VALUES ($1, $2, 'pdl')`, tenant, user); err != nil {
+		t.Fatal(err)
+	}
+	// Writing the same role again changes nothing.
+	if _, err := db.Exec(ctx, `UPDATE users SET role = 'office', name = 'G' WHERE id = $1`, user); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	if err := db.QueryRow(ctx, `SELECT count(*) FROM user_roles WHERE user_id = $1`, user).Scan(&n); err != nil || n != 2 {
+		t.Errorf("roles after another change: %d %v", n, err)
+	}
+}
