@@ -85,6 +85,7 @@ var legacyRoutes = []legacyRoute{
 	{"GET", "/tenant", nil, ""},
 	{"PUT", "/tenant", officeOnly, "mandant.verwalten"},
 	{"PUT", "/tenant/retention", officeOnly, "mandant.verwalten"},
+	{"PUT", "/tenant/profile", officeOnly, "mandant.verwalten"},
 	{"GET", "/modules", nil, ""},
 	{"PUT", "/modules/{key}", officeOnly, "module.verwalten"},
 	{"GET", "/permissions", nil, ""},
