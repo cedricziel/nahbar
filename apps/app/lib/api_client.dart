@@ -12,6 +12,7 @@ import 'telemetry.dart';
 import 'dashboard_model.dart';
 import 'utilization_model.dart';
 import 'changes_model.dart';
+import 'modules_model.dart';
 import 'webhooks_model.dart';
 
 class ApiError implements Exception {
@@ -134,7 +135,9 @@ class ApiUser {
   final String id;
   final String name;
   final String email;
-  final Access access;
+
+  /// Replaced after a module switch, which changes the active modules.
+  Access access;
   final String tenantId;
   final String tenantName;
   final String team;
@@ -719,6 +722,22 @@ class ApiClient {
       fees: fees ?? defaultDunningFees,
     );
   }
+
+  Future<List<ModuleState>> modules() =>
+      _list('/modules', ModuleState.fromJson);
+
+  /// Answers 409 with reason `module_in_use`, `module_prerequisite_inactive`
+  /// or `core_module` and the blocking keys in `modules`.
+  Future<List<ModuleState>> switchModule(
+    String key, {
+    required bool enabled,
+  }) async => jsonRows(
+    (await _request(
+      '/modules/$key',
+      data: {'enabled': enabled},
+      method: 'PUT',
+    ))['items'],
+  ).map(ModuleState.fromJson).toList();
 
   Future<List<int>> setDunningFees(List<int> fees) async {
     final body = await _request(

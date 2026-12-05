@@ -54,21 +54,71 @@ const permissionModules = {
   'kundendokumente.lesen': 'kundendokumente',
   'kundendokumente.hochladen': 'kundendokumente',
   'webhooks.verwalten': 'webhooks',
+  'module.verwalten': 'kern',
 };
 
-const allModules = {
-  'kern',
-  'einsatzplanung',
-  'einsaetze',
-  'abwesenheiten',
-  'fahrtkosten',
-  'abrechnung',
-  'mahnwesen',
-  'buchhaltungsexport',
-  'kundendokumente',
-  'assistent',
-  'webhooks',
+/// The modules of the catalog in apps/api/internal/api/permissions.go with
+/// their prerequisites and what each covers. The API sends key, name and
+/// prerequisites with `GET /modules`; the description lives only here.
+const moduleCatalog = {
+  'kern': (
+    name: 'Kern',
+    requires: <String>[],
+    description: 'Anmeldung, Übersicht, Kunden, Mitarbeitende, Kataloge, Zugänge und Datenschutz',
+  ),
+  'einsatzplanung': (
+    name: 'Einsatzplanung',
+    requires: ['kern'],
+    description: 'Dienstplan, Zuordnungen, Veröffentlichen und Auslastung',
+  ),
+  'einsaetze': (
+    name: 'Einsätze',
+    requires: ['kern'],
+    description: 'Check-in und Check-out, Anhänge, Umplanen, Vertretung und Leistungsnachweise',
+  ),
+  'abwesenheiten': (
+    name: 'Abwesenheiten',
+    requires: ['kern'],
+    description: 'Urlaub und Krankheit beantragen und freigeben',
+  ),
+  'fahrtkosten': (
+    name: 'Fahrtkosten',
+    requires: ['einsaetze'],
+    description: 'Fahrten, Kilometersätze und Fahrtkostenabrechnungen',
+  ),
+  'abrechnung': (
+    name: 'Abrechnung',
+    requires: ['einsaetze'],
+    description: 'Rechnungen, Budgets, Zahlungen und Storno',
+  ),
+  'mahnwesen': (
+    name: 'Mahnwesen',
+    requires: ['abrechnung'],
+    description: 'Mahnstufen, Mahnschreiben und Mahngebühren',
+  ),
+  'buchhaltungsexport': (
+    name: 'Buchhaltungsexport',
+    requires: ['abrechnung'],
+    description: 'DATEV-Export und seine Einstellungen',
+  ),
+  'kundendokumente': (
+    name: 'Kundendokumente',
+    requires: ['kern'],
+    description: 'Dokumente für Kundinnen und Kunden ablegen',
+  ),
+  'assistent': (
+    name: 'Assistent',
+    requires: ['kern'],
+    description: 'Chat-Assistent und MCP-Schnittstelle',
+  ),
+  'webhooks': (
+    name: 'Webhooks',
+    requires: ['kern'],
+    description: 'Ereignisse an Systeme außerhalb senden',
+  ),
 };
+
+final allModules = moduleCatalog.keys.toSet();
 
 class Access {
   Access({
@@ -136,6 +186,14 @@ class Access {
 
   bool moduleActive(String key) => key == 'kern' || _modules.contains(key);
 
+  /// The same session with only [modules] active, as after a module switch.
+  Access withModules(Set<String> modules) => Access(
+    grants: _grants,
+    modules: modules,
+    kind: kind,
+    roleNames: roleNames,
+  );
+
   /// Whether the permission is held with at least [scope] and its module is
   /// active. Permissions without a scope count as `alle`.
   bool can(String permission, {Scope scope = Scope.eigene}) {
@@ -192,6 +250,7 @@ const pageAccess = <String, PageAccess>{
   '/travel': PageAccess('fahrten.lesen', scope: Scope.team),
   '/settings': _desk,
   '/settings/changes': PageAccess('aenderungen.lesen'),
+  '/settings/modules': PageAccess('module.verwalten'),
   '/settings/webhooks': PageAccess('webhooks.verwalten'),
   '/assistant': PageAccess(
     'uebersicht.lesen',

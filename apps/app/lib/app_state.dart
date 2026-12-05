@@ -12,6 +12,7 @@ import 'device_files.dart';
 import 'download.dart';
 import 'file_saver.dart';
 import 'models.dart';
+import 'modules_model.dart';
 import 'offline_queue.dart';
 import 'dashboard_model.dart';
 import 'utilization_model.dart';
@@ -87,6 +88,63 @@ class AppState extends ChangeNotifier {
 
   /// Webhooks need a server; the demo has none.
   bool get canManageWebhooks => connected && can('webhooks.verwalten');
+
+  /// The modules the demo tenant switched off.
+  final _demoDisabledModules = <String>{};
+
+  Future<List<ModuleState>> getModules() async =>
+      connected ? _api.modules() : moduleStatesFor(_demoDisabledModules);
+
+  /// Switches a module of the tenant on or off and reloads the session's
+  /// access, so menus and pages follow at once. A refusal is thrown as
+  /// [ApiError] with the reason and the blocking modules, as the API sends.
+  Future<List<ModuleState>> switchModule(
+    String key, {
+    required bool enabled,
+  }) async {
+    final session = currentUser;
+    if (session == null) return _switchDemoModule(key, enabled: enabled);
+    final modules = await _api.switchModule(key, enabled: enabled);
+    final me = await _api.me();
+    if (identical(currentUser, session)) {
+      session.access = me.access;
+      notifyListeners();
+      // A module switched on brings data the session has not loaded yet.
+      if (enabled) unawaited(refresh().catchError((Object _) {}));
+    }
+    return modules;
+  }
+
+  List<ModuleState> _switchDemoModule(String key, {required bool enabled}) {
+    final modules = moduleStatesFor(_demoDisabledModules);
+    final module = modules.firstWhere((m) => m.key == key);
+    final blocking = enabled
+        ? inactivePrerequisites(module, modules)
+        : activeDependents(module, modules);
+    final reason = key == 'kern'
+        ? 'core_module'
+        : blocking.isEmpty
+        ? null
+        : enabled
+        ? 'module_prerequisite_inactive'
+        : 'module_in_use';
+    if (reason != null) {
+      throw ApiError(
+        'Das geht im aktuellen Zustand nicht.',
+        status: 409,
+        reason: reason,
+        details: {'modules': blocking},
+      );
+    }
+    enabled ? _demoDisabledModules.remove(key) : _demoDisabledModules.add(key);
+    final next = moduleStatesFor(_demoDisabledModules);
+    _demoAccess = _demoAccess.withModules({
+      for (final m in next)
+        if (m.active) m.key,
+    });
+    notifyListeners();
+    return next;
+  }
 
   Future<bool> connect(String email, String password) async {
     if (loading) return false;
@@ -272,6 +330,7 @@ class AppState extends ChangeNotifier {
     userName = name;
     role = demoRole;
     _demoAccess = access ?? Access.systemRole('buero');
+    _demoDisabledModules.clear();
     notifyListeners();
   }
 
