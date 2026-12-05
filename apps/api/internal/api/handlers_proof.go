@@ -21,7 +21,7 @@ func (s *Server) invoiceProofPDF(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	inv, err := scanInvoice(s.q(r).QueryRow(r.Context(), invoiceSelect+" WHERE i.tenant_id=$1 AND i.id=$2", c.TenantID, id))
-	if err != nil || (c.Role == "client" && c.ClientID != inv.ClientID) {
+	if err != nil || hiddenFromClient(c, inv) {
 		fail(w, http.StatusNotFound, "invoice not found")
 		return
 	}

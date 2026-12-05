@@ -42,6 +42,7 @@ func TestInvoiceServiceProofListsVisitsAndSignatures(t *testing.T) {
 		}
 	}
 
+	e.exec(t, `UPDATE invoices SET status='issued' WHERE id=$1`, id) // clients only see issued invoices
 	e.expect(t, 200, "GET", "/api/v1/invoices/"+id, fx.Tokens["client"], nil)
 	if got := e.raw("GET", path, fx.Tokens["client"]).Code; got != 200 {
 		t.Errorf("own client: status %d", got)

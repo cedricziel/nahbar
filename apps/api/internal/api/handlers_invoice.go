@@ -11,6 +11,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"matthias/api/internal/auth"
 	"matthias/api/internal/pdf"
 )
 
@@ -48,6 +49,12 @@ type payInvoiceRequest struct {
 	PaidAt *time.Time `json:"paidAt"`
 }
 
+// hiddenFromClient reports whether a client login may not see the invoice:
+// it belongs to another client, or it is still an internal draft.
+func hiddenFromClient(c *auth.Claims, inv Invoice) bool {
+	return c.Role == "client" && (c.ClientID != inv.ClientID || inv.Status == "draft")
+}
+
 func (s *Server) listInvoices(w http.ResponseWriter, r *http.Request) {
 	c := claimsFrom(r.Context())
 	where := []string{"i.tenant_id=$1"}
@@ -76,7 +83,7 @@ func (s *Server) listInvoices(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		args = append(args, c.ClientID)
-		where = append(where, "i.client_id=$"+itoa(len(args)))
+		where = append(where, "i.client_id=$"+itoa(len(args)), "i.status <> 'draft'")
 	}
 
 	rows, err := s.q(r).Query(r.Context(), invoiceSelect+" WHERE "+strings.Join(where, " AND ")+
@@ -110,7 +117,7 @@ func (s *Server) getInvoice(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "invoice not found")
 		return
 	}
-	if c.Role == "client" && c.ClientID != item.ClientID {
+	if hiddenFromClient(c, item) {
 		fail(w, http.StatusNotFound, "invoice not found")
 		return
 	}
@@ -579,7 +586,7 @@ func (s *Server) invoicePDF(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "invoice not found")
 		return
 	}
-	if c.Role == "client" && c.ClientID != inv.ClientID {
+	if hiddenFromClient(c, inv) {
 		fail(w, http.StatusNotFound, "invoice not found")
 		return
 	}
