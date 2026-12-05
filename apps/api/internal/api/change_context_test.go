@@ -2,8 +2,10 @@ package api
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/go-chi/chi/v5"
@@ -186,5 +188,55 @@ func TestErrorAnswerRollsBackTheChangeAndItsHistory(t *testing.T) {
 				t.Fatalf("notes %q and %s history entries after a %d answer (had %s); kept=%v", notes, after, tc.status, before, kept)
 			}
 		})
+	}
+}
+
+// The request id of a change is a correlation key for the log, so a client may
+// supply one but not choose its shape: anything long or outside a plain
+// alphabet is replaced by an id the server makes up.
+func TestChangeRecordsOnlyWellFormedClientRequestIDs(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	office := fx.Tokens["office"]
+	edits := 0
+	put := func(id string) string {
+		edits++ // an edit that changes nothing writes no history row
+		req := httptest.NewRequest("PUT", "/api/v1/clients/"+fx.ClientID,
+			strings.NewReader(fmt.Sprintf(`{"insuranceNumber":"K98765432%d"}`, edits)))
+		req.Header.Set("Authorization", "Bearer "+office)
+		req.Header.Set("Content-Type", "application/json")
+		if id != "" {
+			req.Header.Set("X-Request-Id", id)
+		}
+		rec := httptest.NewRecorder()
+		e.handler.ServeHTTP(rec, req)
+		if rec.Code != 200 {
+			t.Fatalf("PUT client: %d %s", rec.Code, rec.Body)
+		}
+		return e.newestChange(t, fx.ID, "client").RequestID
+	}
+
+	if got := put("req-7.a_b:1"); got == "req-7.a_b:1" || got == "" {
+		// ':' is outside the alphabet, so the id must have been replaced.
+		t.Fatalf("id with a colon kept as %q", got)
+	}
+	if got := put("Client-Req_1.2"); got != "Client-Req_1.2" {
+		t.Fatalf("well-formed id recorded as %q", got)
+	}
+	long := strings.Repeat("a", 64)
+	if got := put(long); got != long {
+		t.Fatalf("64 character id recorded as %q", got)
+	}
+	for name, bad := range map[string]string{
+		"too long":    strings.Repeat("a", 65),
+		"newline":     "abc\ndef",
+		"log forging": "x\" level=ERROR msg=forged",
+		"markup":      "<script>alert(1)</script>",
+		"unicode":     "anfrage-\u00e4",
+	} {
+		got := put(bad)
+		if got == bad || got == "" || len(got) > 128 {
+			t.Errorf("%s: id %q recorded as %q, want a server generated id", name, bad, got)
+		}
 	}
 }

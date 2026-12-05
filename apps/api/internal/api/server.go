@@ -9,6 +9,7 @@ import (
 	"math"
 	"net/http"
 	"os"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -117,6 +118,7 @@ func (s *Server) Handler() http.Handler {
 		otelhttp.WithFilter(traced),
 	))
 	r.Use(withRouteName)
+	r.Use(plainRequestID)
 	r.Use(middleware.RequestID)
 	r.Use(s.clientAddr)
 	r.Use(withoutQueryInLog)
@@ -492,6 +494,22 @@ func (s *Server) limitTelemetry(next http.Handler) http.Handler {
 		if ok, retry := s.telemetryLimiter.Allow(s.clientIP(r).String()); !ok {
 			failRateLimited(w, retry, "rate limit exceeded")
 			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// requestIDPattern is what a client may send as X-Request-Id. The id lands in
+// the access log and in every history row of the request, so it stays short and
+// plain.
+var requestIDPattern = regexp.MustCompile(`^[A-Za-z0-9._-]{1,64}$`)
+
+// plainRequestID drops an X-Request-Id of the wrong shape, so the RequestID
+// middleware that follows makes up its own.
+func plainRequestID(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !requestIDPattern.MatchString(r.Header.Get(middleware.RequestIDHeader)) {
+			r.Header.Del(middleware.RequestIDHeader)
 		}
 		next.ServeHTTP(w, r)
 	})
