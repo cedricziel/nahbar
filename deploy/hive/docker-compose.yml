@@ -75,6 +75,11 @@ services:
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
       OTEL_EXPORTER_OTLP_HEADERS: ${OTEL_EXPORTER_OTLP_HEADERS:-}
       OTEL_RESOURCE_ATTRIBUTES: ${OTEL_RESOURCE_ATTRIBUTES:-deployment.environment.name=production}
+      # /readyz?check=backup answers 503 once the last backup is older than this.
+      BACKUP_STATUS_FILE: /var/lib/nahbar-backup/status.json
+      BACKUP_MAX_AGE: ${BACKUP_MAX_AGE:-26h}
+    volumes:
+      - backup-status:/var/lib/nahbar-backup:ro
     depends_on:
       seed:
         condition: service_completed_successfully

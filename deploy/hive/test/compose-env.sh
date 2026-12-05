@@ -49,5 +49,8 @@ expect "backups land in ./backups by default" \
 expect "no other service waits for the backup service" \
   "$(env -i PATH="$PATH" HOME="$HOME" "${base[@]}" APP_DB_PASSWORD=s3cr3t \
     docker compose --env-file /dev/null -f docker-compose.yml config --format json | python3 -c 'import json,sys; s=json.load(sys.stdin)["services"]; print(sum("backup" in v.get("depends_on", {}) for v in s.values()))')" "0"
+expect "the api reads the backup status read-only" \
+  "$(grep -c 'target: /var/lib/nahbar-backup' <<<"$out")/$(grep -A3 'target: /var/lib/nahbar-backup' <<<"$out" | grep -c 'read_only: true')" "2/1"
+expect "a backup older than 26 hours is stale by default" "$(grep -c 'BACKUP_MAX_AGE: 26h' <<<"$out")" "1"
 
 exit "$failures"

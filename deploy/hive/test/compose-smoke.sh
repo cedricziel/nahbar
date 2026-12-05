@@ -23,10 +23,16 @@ export JWT_SECRET="smoke-jwt-secret-$RANDOM$RANDOM$RANDOM$RANDOM"
 export APP_DB_PASSWORD="smoke$RANDOM$RANDOM" SEED_DEMO=true
 export WEB_BIND_ADDRESS=127.0.0.1 WEB_PORT="$port" CORS_ORIGINS="http://127.0.0.1:$port"
 export PUBLIC_BASE_URL="http://127.0.0.1:$port"
+export BACKUP_DIR="$work/backups"
+backup_image="ghcr.io/cedricziel/nahbar-backup:$IMAGE_TAG"
+BACKUP_AGE_RECIPIENT="$(docker run --rm --entrypoint age-keygen "$backup_image" 2>/dev/null | grep -o 'age1[0-9a-z]*' | head -1)"
+export BACKUP_AGE_RECIPIENT
 
 compose() { docker compose -p "$project" -f "$compose_file" "$@"; }
 cleanup() {
   compose down -v --remove-orphans >/dev/null 2>&1 || true
+  # The backup container writes as root; remove its files the same way.
+  docker run --rm -v "$work:/w" --entrypoint rm "$backup_image" -rf /w/backups >/dev/null 2>&1 || true
   rm -rf "$work"
 }
 trap cleanup EXIT
@@ -54,6 +60,9 @@ wait_healthy
 
 check "healthz" "$(status "$base/healthz")" 200
 check "readyz" "$(status "$base/readyz")" 200
+check "backup check fails before the first backup" "$(status "$base/readyz?check=backup")" 503
+compose exec -T backup backup-now 2>/dev/null
+check "backup check passes after a backup" "$(status "$base/readyz?check=backup")" 200
 token="$(curl -s -X POST "$base/api/v1/auth/login" -H 'Content-Type: application/json' \
   -d '{"email":"demo@matthias.de","password":"demo1234"}' | python3 -c 'import json,sys; print(json.load(sys.stdin).get("token",""))')"
 check "seeded demo login returns a token" "$([[ -n "$token" ]] && echo yes || echo no)" yes
