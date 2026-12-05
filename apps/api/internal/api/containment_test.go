@@ -13,6 +13,8 @@ func TestReachContainment(t *testing.T) {
 	fieldB := reach{Grants: grantsOfRoles("betreuungskraft"), Team: "B", EmployeeID: "e-b", EmployeeTeam: "B", Login: true}
 	// A team lead of A whose own employee record sits in team B.
 	leadAInB := reach{Grants: grantsOfRoles("teamleitung"), Team: "A", EmployeeID: "e-x", EmployeeTeam: "B", Login: true}
+	// A team lead of B whose own employee record sits in team A.
+	leadBInA := reach{Grants: grantsOfRoles("teamleitung"), Team: "B", EmployeeID: "e-y", EmployeeTeam: "A", Login: true}
 	unlinkedField := reach{Grants: grantsOfRoles("betreuungskraft"), Login: true}
 	client := reach{Grants: grantsOfRoles("kunde"), ClientID: "c-1", Login: true}
 
@@ -30,6 +32,7 @@ func TestReachContainment(t *testing.T) {
 		"team lead contains own team's staff":     {leadA, fieldA, true},
 		"team lead lacks another team's staff":    {leadA, fieldB, false},
 		"own records outside the team":            {leadA, leadAInB, false},
+		"another team led from inside the team":   {leadA, leadBInA, false},
 		"own scope without a link reaches none":   {leadA, unlinkedField, true},
 		"staff cannot reach a lead":               {fieldA, leadA, false},
 		"own scope contains the same person only": {fieldA, fieldA, true},
