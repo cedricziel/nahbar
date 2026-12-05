@@ -133,6 +133,30 @@ func (rc roleCatalog) validRoles(keys []string, kind string) bool {
 	return len(keys) > 0
 }
 
+// lockRoles rereads the tenant's own roles among keys into catalog with a lock
+// that keeps their edits (PUT /roles/{key}) waiting until the request ends, so
+// the reach check and the assignment see the same grants. A role deleted in
+// the meantime drops out of catalog.
+func (s *Server) lockRoles(r *http.Request, catalog roleCatalog, keys []string) error {
+	rows, err := s.q(r).Query(r.Context(), roleSelect+` WHERE key = ANY($1) FOR SHARE`, keys)
+	if err != nil {
+		return err
+	}
+	locked, err := pgx.CollectRows(rows, scanRole)
+	if err != nil {
+		return err
+	}
+	for _, key := range keys {
+		if _, system := systemRoleByKey[key]; !system {
+			delete(catalog, key)
+		}
+	}
+	for _, role := range locked {
+		catalog[role.Key] = role
+	}
+	return nil
+}
+
 type createUserRequest struct {
 	Email      string   `json:"email"`
 	Roles      []string `json:"roles"`
@@ -150,13 +174,16 @@ func (s *Server) createUser(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "invalid payload")
 		return
 	}
+	roles := roleKeysOf(req.Roles, req.Role)
 	catalog, err := s.roleCatalog(r)
+	if err == nil {
+		err = s.lockRoles(r, catalog, roles)
+	}
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not create user")
 		return
 	}
 	req.Email = strings.ToLower(strings.TrimSpace(req.Email))
-	roles := roleKeysOf(req.Roles, req.Role)
 	isClient := req.ClientID != ""
 	f := fieldErrors{}
 	f.require("email", req.Email)
@@ -433,6 +460,10 @@ func (s *Server) changeUserRole(w http.ResponseWriter, r *http.Request) {
 func (s *Server) changeRoles(w http.ResponseWriter, r *http.Request, keys []string) {
 	u, catalog, ok := s.managedTarget(w, r)
 	if !ok {
+		return
+	}
+	if err := s.lockRoles(r, catalog, keys); err != nil {
+		fail(w, http.StatusInternalServerError, "could not update user")
 		return
 	}
 	if !catalog.validRoles(keys, u.kind()) {

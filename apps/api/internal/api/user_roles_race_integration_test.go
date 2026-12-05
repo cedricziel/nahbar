@@ -169,3 +169,29 @@ func TestConcurrentBlocksKeepAnOffice(t *testing.T) {
 		t.Fatalf("%s active office logins", n)
 	}
 }
+
+// Spec: Keine Rechteausweitung. A role widened while it is assigned is
+// checked as widened.
+func TestAssignmentSeesAConcurrentlyWidenedRole(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	e.expect(t, 201, "POST", "/api/v1/roles", fx.Tokens["office"], map[string]any{"key": "feiertage", "name": "Feiertage",
+		"kind": "personal", "permissions": []string{"feiertage.lesen"}})
+	id := e.userID(t, "field@"+fx.Slug+".test")
+
+	// The edit locks the role as PUT /roles/{key} does and grants what the
+	// assigning pdl lacks.
+	edit := e.holdLocks(t)
+	edit.exec(t, `SELECT 1 FROM roles WHERE tenant_id=$1 AND key='feiertage' FOR UPDATE`, fx.ID)
+	edit.exec(t, `UPDATE roles SET permissions = '{feiertage.lesen,rollen.verwalten}' WHERE tenant_id=$1 AND key='feiertage'`, fx.ID)
+	assign := e.callAsync(t, "PUT", "/api/v1/users/"+id+"/roles", fx.Tokens["pdl"], map[string]any{"roles": []string{"feiertage"}})
+	waitUntil(t, "the assignment waits", func() bool { return e.queuedBehind(t, edit) == 1 })
+	edit.commit(t)
+
+	if res := <-assign; res.status != 403 {
+		t.Fatalf("status %d, want 403: %v", res.status, res.body)
+	}
+	if roles := e.scalar(t, `SELECT string_agg(role_key, ',') FROM user_roles WHERE user_id=$1`, id); roles != "betreuungskraft" {
+		t.Fatalf("the login holds %s", roles)
+	}
+}
