@@ -322,6 +322,11 @@ func TestSubscriptionPausesAfter50FailedDeliveries(t *testing.T) {
 	if row != "false,50" {
 		t.Errorf("subscription is %s, want false,50", row)
 	}
+	// The pause is a change nobody requested, so the history names the job.
+	if got := e.scalar(t, `SELECT channel || '|' || coalesce(actor_name, '') FROM entity_changes
+		WHERE entity='webhook_subscription' AND entity_id=$1 ORDER BY seq DESC LIMIT 1`, fx.sub); got != "system|Webhook-Zustellung" {
+		t.Errorf("the pause is recorded as %q, want system|Webhook-Zustellung", got)
+	}
 }
 
 func TestSuccessResetsTheFailureCounter(t *testing.T) {

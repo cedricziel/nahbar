@@ -10,6 +10,8 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+
+	"matthias/api/internal/db"
 )
 
 // clientAddr makes r.RemoteAddr (used by the request logger) the address the
@@ -117,7 +119,7 @@ func (s *Server) guardAPIKey(w http.ResponseWriter, r *http.Request, keyID strin
 // touchAPIKey records when a key last authenticated, at most once a minute per
 // key. It runs in its own transaction so a failure never fails the request.
 func (s *Server) touchAPIKey(ctx context.Context, tenantID, keyID string) {
-	err := s.withTenantTx(ctx, tenantID, func(tx pgx.Tx) error {
+	err := s.withTenantTx(ctx, db.Actor{TenantID: tenantID, Channel: "system", Job: "API-Schlüssel-Nutzung"}, func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, `
 			UPDATE api_keys SET last_used_at = now()
 			WHERE id = $1 AND (last_used_at IS NULL OR last_used_at < now() - interval '1 minute')`, keyID)

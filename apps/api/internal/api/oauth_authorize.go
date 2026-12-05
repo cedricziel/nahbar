@@ -19,6 +19,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"matthias/api/internal/auth"
+	"matthias/api/internal/db"
 )
 
 const (
@@ -233,7 +234,7 @@ func (s *Server) consentStep(w http.ResponseWriter, r *http.Request, form url.Va
 		renderAuthError(w, http.StatusInternalServerError, "Der Zugriff konnte nicht erteilt werden.")
 		return
 	}
-	err = s.withTenantTx(r.Context(), t.TenantID, func(tx pgx.Tx) error {
+	err = s.withTenantTx(r.Context(), db.Actor{TenantID: t.TenantID, Channel: "app", UserID: t.UserID}, func(tx pgx.Tx) error {
 		roleKeys, err := s.activeUserRoles(r.Context(), tx, t.UserID, &t.TokenVersion)
 		if err != nil {
 			return errConsentRefused

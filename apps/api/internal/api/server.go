@@ -24,6 +24,7 @@ import (
 
 	"matthias/api/internal/auth"
 	"matthias/api/internal/config"
+	"matthias/api/internal/db"
 	"matthias/api/internal/llm"
 	"matthias/api/internal/ratelimit"
 	"matthias/api/internal/telemetry"
@@ -181,11 +182,11 @@ func (s *Server) Handler() http.Handler {
 	return r
 }
 
-// withTenantTx runs fn in a transaction with the tenant context set, for
-// flows that resolve the tenant themselves instead of through tenantTx.
-func (s *Server) withTenantTx(ctx context.Context, tenantID string, fn func(tx pgx.Tx) error) error {
+// withTenantTx runs fn in a transaction in the name of actor, for flows that
+// resolve the tenant themselves instead of through tenantTx.
+func (s *Server) withTenantTx(ctx context.Context, actor db.Actor, fn func(tx pgx.Tx) error) error {
 	return pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `SELECT set_config('app.tenant_id', $1, true)`, tenantID); err != nil {
+		if err := db.WithActor(ctx, tx, actor); err != nil {
 			return err
 		}
 		return fn(tx)
@@ -243,13 +244,17 @@ func (s *Server) tenantTx(next http.Handler) http.Handler {
 		// modules, so a change applies with the next request. The settings tell
 		// the change history who acted and through which channel.
 		var access sessionAccess
+		if err := db.WithActor(r.Context(), tx, db.Actor{
+			TenantID: claims.TenantID, Channel: requestChannel(r, claims), UserID: claims.UserID,
+			APIKeyID: claims.APIKeyID, RequestID: middleware.GetReqID(r.Context()),
+		}); err != nil {
+			fail(w, http.StatusInternalServerError, "could not start transaction")
+			return
+		}
 		if err := tx.QueryRow(r.Context(), `
-			SELECT set_config('app.tenant_id', $1, true), set_config('app.user_id', $2, true),
-			       set_config('app.api_key_id', $3, true), set_config('app.channel', $4, true),
-			       set_config('app.request_id', $5, true), `+sessionAccessColumns+`
-			FROM session_access($2::text::uuid, $1::text::uuid) a`,
-			claims.TenantID, claims.UserID, claims.APIKeyID, requestChannel(r, claims), middleware.GetReqID(r.Context())).
-			Scan(append([]any{nil, nil, nil, nil, nil}, access.scanTargets()...)...); err != nil ||
+			SELECT `+sessionAccessColumns+` FROM session_access($1::uuid, $2::uuid) a`,
+			claims.UserID, claims.TenantID).
+			Scan(access.scanTargets()...); err != nil ||
 			(claims.Issuer == auth.Issuer && access.TokenVersion != claims.TokenVersion) {
 			fail(w, http.StatusUnauthorized, "invalid or expired token")
 			return

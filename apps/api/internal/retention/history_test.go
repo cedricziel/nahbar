@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	"github.com/jackc/pgx/v5"
+
+	"matthias/api/internal/db"
 )
 
 // historyAge inserts one change and one event of the tenant, created years ago.
@@ -135,7 +137,7 @@ func (e *env) inTenant(t *testing.T, tenantID string, fn func(tx pgx.Tx)) {
 		t.Fatal(err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	if _, err := tx.Exec(ctx, `SELECT set_config('app.tenant_id', $1, true)`, tenantID); err != nil {
+	if err := db.WithActor(ctx, tx, db.Actor{TenantID: tenantID, Channel: "app"}); err != nil {
 		t.Fatal(err)
 	}
 	fn(tx)
