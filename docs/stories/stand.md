@@ -15,20 +15,20 @@ Ein AK ist erfüllt, wenn jedes Szenario, das es beschreibt, einen Story-Test ha
 
 | Bereich | Erfüllt | Anteil |
 |---|---|---|
-| Board, alle AK | 0/68 | 0 % |
-| Board, Phase 1 | 0/67 | 0 % |
+| Board, alle AK | 5/68 | 7 % |
+| Board, Phase 1 | 5/67 | 7 % |
 | Board, Phase 2 | 0/0 | – |
 | Board, Phase 3 | 0/1 | 0 % |
-| Spec-Backlog (Szenarien ohne Story-Bezug) | 16/629 | 2 % |
+| Spec-Backlog (Szenarien ohne Story-Bezug) | 16/631 | 2 % |
 
 ## Jobs
 
 | Job | Erfüllt | Job to be done |
 |---|---|---|
-| J1 | 0/12 | Mitarbeiter: Wenn ich beim Kunden ankomme, will ich den geplanten Einsatz und die Kundendaten sehen, damit ich richtig versorge. |
+| J1 | 1/12 | Mitarbeiter: Wenn ich beim Kunden ankomme, will ich den geplanten Einsatz und die Kundendaten sehen, damit ich richtig versorge. |
 | J2 | 0/13 | Mitarbeiter: Wenn ich eine Leistung erbracht habe, will ich sie mobil dokumentieren und quittieren lassen, damit sie abrechenbar ist. |
 | J3 | 0/9 | Mitarbeiter: Wenn ich zwischen Kunden fahre, will ich Fahrten automatisch erfasst haben, damit meine Fahrtkosten korrekt abgerechnet werden. |
-| J4 | 0/25 | Teamleitung: Wenn Kunden versorgt werden müssen, will ich Einsätze planen und freigeben, damit alle Termine abgedeckt sind. |
+| J4 | 5/25 | Teamleitung: Wenn Kunden versorgt werden müssen, will ich Einsätze planen und freigeben, damit alle Termine abgedeckt sind. |
 | J5 | 0/4 | Verwaltung: Wenn ein neuer Kunde kommt, will ich Kunde und Kostenträger anlegen, damit Leistungen geplant und abgerechnet werden können. |
 | J6 | 0/8 | Verwaltung: Wenn der Monat abgeschlossen ist, will ich Leistungen inkl. SGB-XI-Budget abrechnen und Rechnungen per E-Mail oder TI versenden. |
 | J7 | 0/0 | Verwaltung: Wenn Zahlungen eingehen, will ich Avise und Bankexporte automatisch zuordnen und offene Posten mahnen, damit der Cashflow stimmt. |
@@ -42,22 +42,43 @@ Ein AK ist erfüllt, wenn jedes Szenario, das es beschreibt, einen Story-Test ha
 
 ### S1: Petra bekommt bis Donnerstag ihren Einsatzplan für die nächste Woche und weiß, wann sie zu Frau Meier fährt
 
-Phase 1 · Jobs J1, J4 · 0/5 AK erfüllt
+Phase 1 · Jobs J1, J4 · 1/5 AK erfüllt
 
-- ❌ **AK1** Plan der Folgewoche spätestens donnerstags veröffentlicht und in der App sichtbar.
-- ❌ **AK2** Klar erkennbar: das ist der verbindliche Plan.
-- ❌ **AK3** Je Einsatz Tag, Uhrzeit, Kunde, Adresse, Dauer.
-- ❌ **AK4** Änderungen nach Veröffentlichung lösen Hinweis aus.
-- ❌ **AK5** Kein PDF per WhatsApp mehr nötig.
+- ⏸ **AK1** Plan der Folgewoche spätestens donnerstags veröffentlicht und in der App sichtbar.
+  - ✅ [dienstplanung: Plan veröffentlichen](../../openspec/changes/mvp-prototyp/specs/dienstplanung/spec.md)
+  - ⏸ [planveroeffentlichung: Alles veröffentlicht](../../openspec/changes/planveroeffentlichung/specs/planveroeffentlichung/spec.md)
+  - ⏸ [planveroeffentlichung: Betreuungskräfte erhalten keine Erinnerung](../../openspec/changes/planveroeffentlichung/specs/planveroeffentlichung/spec.md)
+  - ⏸ [planveroeffentlichung: Erinnerung vor der Frist](../../openspec/changes/planveroeffentlichung/specs/planveroeffentlichung/spec.md)
+  - ⏸ [planveroeffentlichung: Frist überschritten](../../openspec/changes/planveroeffentlichung/specs/planveroeffentlichung/spec.md)
+- ⏸ **AK2** Klar erkennbar: das ist der verbindliche Plan.
+  - ⏸ [planveroeffentlichung: Plan noch nicht veröffentlicht](../../openspec/changes/planveroeffentlichung/specs/planveroeffentlichung/spec.md)
+  - ⏸ [planveroeffentlichung: Verbindlicher Plan erkennbar](../../openspec/changes/planveroeffentlichung/specs/planveroeffentlichung/spec.md)
+- ⏸ **AK3** Je Einsatz Tag, Uhrzeit, Kunde, Adresse, Dauer.
+  - ✅ [planveroeffentlichung: Einsatzangaben im veröffentlichten Plan](../../openspec/changes/planveroeffentlichung/specs/planveroeffentlichung/spec.md)
+  - ⏸ [planveroeffentlichung: Einsatzkarte zeigt alle Angaben](../../openspec/changes/planveroeffentlichung/specs/planveroeffentlichung/spec.md)
+- ⏸ **AK4** Änderungen nach Veröffentlichung lösen Hinweis aus.
+  - ✅ [dienstplanung: Nach Veröffentlichung ändern](../../openspec/changes/mvp-prototyp/specs/dienstplanung/spec.md)
+  - ⏸ [hinweise: Entwurf ändern](../../openspec/changes/hinweise-in-der-app/specs/hinweise/spec.md)
+  - ⏸ [hinweise: Glocke zeigt ungelesene Hinweise](../../openspec/changes/hinweise-in-der-app/specs/hinweise/spec.md)
+  - ⏸ [hinweise: Verschobener Einsatz](../../openspec/changes/hinweise-in-der-app/specs/hinweise/spec.md)
+  - ⏸ [hinweise: Wechsel der Mitarbeiterin](../../openspec/changes/hinweise-in-der-app/specs/hinweise/spec.md)
+- ✅ **AK5** Kein PDF per WhatsApp mehr nötig.
+  - ✅ [dienstplanung: Plan veröffentlichen](../../openspec/changes/mvp-prototyp/specs/dienstplanung/spec.md)
 
 ### S2: Nicole passt den Wochenplan bis Donnerstag an (Krankheit, Urlaub, Sondereinsätze) und veröffentlicht ihn an die Mitarbeiter
 
-Phase 1 · Jobs J4 · 0/4 AK erfüllt
+Phase 1 · Jobs J4 · 4/4 AK erfüllt
 
-- ❌ **AK1** Wochenplan als Entwurf bearbeitbar, für Mitarbeiter unsichtbar.
-- ❌ **AK2** Konflikte (Urlaub, Krankheit, Doppelbelegung) werden angezeigt.
-- ❌ **AK3** Veröffentlichen mit einem Klick.
-- ❌ **AK4** Nach Veröffentlichung sieht jeder Mitarbeiter nur seine eigenen Einsätze.
+- ✅ **AK1** Wochenplan als Entwurf bearbeitbar, für Mitarbeiter unsichtbar.
+  - ✅ [planveroeffentlichung: Entwurf bleibt für Mitarbeitende unsichtbar](../../openspec/changes/planveroeffentlichung/specs/planveroeffentlichung/spec.md)
+- ✅ **AK2** Konflikte (Urlaub, Krankheit, Doppelbelegung) werden angezeigt.
+  - ✅ [dienstplanung: Doppelbelegung](../../openspec/changes/mvp-prototyp/specs/dienstplanung/spec.md)
+  - ✅ [urlaubsplanung: Krankmeldung erfassen](../../openspec/changes/mvp-prototyp/specs/urlaubsplanung/spec.md)
+  - ✅ [urlaubsplanung: Urlaub kollidiert mit Einsätzen](../../openspec/changes/mvp-prototyp/specs/urlaubsplanung/spec.md)
+- ✅ **AK3** Veröffentlichen mit einem Klick.
+  - ✅ [dienstplanung: Veröffentlichung pro Woche](../../openspec/changes/mvp-prototyp/specs/dienstplanung/spec.md)
+- ✅ **AK4** Nach Veröffentlichung sieht jeder Mitarbeiter nur seine eigenen Einsätze.
+  - ✅ [planveroeffentlichung: Mitarbeitende sehen nur eigene Einsätze](../../openspec/changes/planveroeffentlichung/specs/planveroeffentlichung/spec.md)
 
 ### S3: Petra startet ihre Arbeitszeit in der App und fährt von zu Hause zum ersten Einsatz bei Frau Meier
 
@@ -135,11 +156,29 @@ Noch keine Akzeptanzkriterien.
 
 Phase 1 · Jobs J4, J6 · 0/5 AK erfüllt
 
-- ❌ **AK1** Nicole erfasst Absage mit Datum, Uhrzeit, Grund (Pflichtkommentar) und wer abgesagt hat (Kunde oder Dienst).
-- ❌ **AK2** Absage durch Kunden am gleichen Tag = kurzfristig: Einsatz wird Ausfall mit 1 Stunde.
-- ❌ **AK3** Petra bekommt sofort einen Hinweis in der App.
-- ❌ **AK4** Frühere Absage: Einsatz einfach gestrichen.
-- ❌ **AK5** Geplante Kundenabwesenheiten im Voraus erfassbar (von/bis, Grund z. B. Urlaub, Krankenhaus); betroffene Einsätze werden automatisch ausgesetzt, Mitarbeiter informiert.
+- ⏸ **AK1** Nicole erfasst Absage mit Datum, Uhrzeit, Grund (Pflichtkommentar) und wer abgesagt hat (Kunde oder Dienst).
+  - ⏸ [einsatzkorrekturen: Absagezeitpunkt liegt in der Zukunft](../../openspec/changes/einsatzkorrekturen/specs/einsatzkorrekturen/spec.md)
+  - ⏸ [einsatzkorrekturen: Dienst sagt ab](../../openspec/changes/einsatzkorrekturen/specs/einsatzkorrekturen/spec.md)
+  - ⏸ [einsatzkorrekturen: Kunde sagt ab](../../openspec/changes/einsatzkorrekturen/specs/einsatzkorrekturen/spec.md)
+  - ⏸ [einsatzkorrekturen: Ohne Angabe, wer abgesagt hat](../../openspec/changes/einsatzkorrekturen/specs/einsatzkorrekturen/spec.md)
+  - ✅ [einsatzkorrekturen: Ohne Grund](../../openspec/changes/einsatzkorrekturen/specs/einsatzkorrekturen/spec.md)
+- ⏸ **AK2** Absage durch Kunden am gleichen Tag = kurzfristig: Einsatz wird Ausfall mit 1 Stunde.
+  - ⏸ [einsatzkorrekturen: Ausfall steht in der Rechnung](../../openspec/changes/einsatzkorrekturen/specs/einsatzkorrekturen/spec.md)
+  - ⏸ [einsatzkorrekturen: Ausfall zählt eine Stunde auch bei kürzerem Einsatz](../../openspec/changes/einsatzkorrekturen/specs/einsatzkorrekturen/spec.md)
+  - ⏸ [einsatzkorrekturen: Dienst sagt am Einsatztag ab](../../openspec/changes/einsatzkorrekturen/specs/einsatzkorrekturen/spec.md)
+  - ⏸ [einsatzkorrekturen: Kundin sagt am Einsatztag ab](../../openspec/changes/einsatzkorrekturen/specs/einsatzkorrekturen/spec.md)
+- ⏸ **AK3** Petra bekommt sofort einen Hinweis in der App.
+  - ⏸ [einsatzkorrekturen: Absage eines Entwurfs](../../openspec/changes/einsatzkorrekturen/specs/einsatzkorrekturen/spec.md)
+  - ⏸ [einsatzkorrekturen: Petra erfährt von der Absage](../../openspec/changes/einsatzkorrekturen/specs/einsatzkorrekturen/spec.md)
+- ⏸ **AK4** Frühere Absage: Einsatz einfach gestrichen.
+  - ✅ [einsatzkorrekturen: Gestrichener Einsatz bleibt sichtbar](../../openspec/changes/einsatzkorrekturen/specs/einsatzkorrekturen/spec.md)
+  - ⏸ [einsatzkorrekturen: Kundin sagt am Vortag ab](../../openspec/changes/einsatzkorrekturen/specs/einsatzkorrekturen/spec.md)
+- ⏸ **AK5** Geplante Kundenabwesenheiten im Voraus erfassbar (von/bis, Grund z. B. Urlaub, Krankenhaus); betroffene Einsätze werden automatisch ausgesetzt, Mitarbeiter informiert.
+  - ⏸ [kundenabwesenheiten: Ausgesetzte Einsätze werden nicht abgerechnet](../../openspec/changes/kundenabwesenheiten/specs/kundenabwesenheiten/spec.md)
+  - ⏸ [kundenabwesenheiten: Einsätze werden ausgesetzt](../../openspec/changes/kundenabwesenheiten/specs/kundenabwesenheiten/spec.md)
+  - ⏸ [kundenabwesenheiten: Frau Meier ist im Krankenhaus](../../openspec/changes/kundenabwesenheiten/specs/kundenabwesenheiten/spec.md)
+  - ⏸ [kundenabwesenheiten: Petra erfährt von den ausgesetzten Einsätzen](../../openspec/changes/kundenabwesenheiten/specs/kundenabwesenheiten/spec.md)
+  - ⏸ [kundenabwesenheiten: Serie läuft in die Abwesenheit hinein](../../openspec/changes/kundenabwesenheiten/specs/kundenabwesenheiten/spec.md)
 
 ### S13: Petra meldet sich krank; Nicole findet betroffene Kunden, sucht eine Vertretung, klärt mit Mitarbeitern und dann mit Kunden
 
