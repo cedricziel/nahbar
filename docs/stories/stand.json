@@ -1,0 +1,234 @@
+{
+  "aks": {
+    "S1 AK1": "unspecified",
+    "S1 AK2": "unspecified",
+    "S1 AK3": "unspecified",
+    "S1 AK4": "unspecified",
+    "S1 AK5": "unspecified",
+    "S12 AK1": "unspecified",
+    "S12 AK2": "unspecified",
+    "S12 AK3": "unspecified",
+    "S12 AK4": "unspecified",
+    "S12 AK5": "unspecified",
+    "S13 AK1": "unspecified",
+    "S13 AK2": "unspecified",
+    "S13 AK3": "unspecified",
+    "S13 AK4": "unspecified",
+    "S14 AK1": "unspecified",
+    "S14 AK2": "unspecified",
+    "S15 AK1": "unspecified",
+    "S15 AK2": "unspecified",
+    "S15 AK3": "unspecified",
+    "S16 AK1": "unspecified",
+    "S16 AK2": "unspecified",
+    "S16 AK3": "unspecified",
+    "S16 AK4": "unspecified",
+    "S16 AK5": "unspecified",
+    "S17 AK1": "unspecified",
+    "S17 AK2": "unspecified",
+    "S17 AK3": "unspecified",
+    "S18 AK1": "unspecified",
+    "S18 AK2": "unspecified",
+    "S18 AK3": "unspecified",
+    "S19 AK1": "unspecified",
+    "S19 AK2": "unspecified",
+    "S19 AK3": "unspecified",
+    "S19 AK4": "unspecified",
+    "S2 AK1": "unspecified",
+    "S2 AK2": "unspecified",
+    "S2 AK3": "unspecified",
+    "S2 AK4": "unspecified",
+    "S20 AK1": "unspecified",
+    "S20 AK2": "unspecified",
+    "S20 AK3": "unspecified",
+    "S21 AK1": "unspecified",
+    "S21 AK2": "unspecified",
+    "S3 AK1": "unspecified",
+    "S3 AK2": "unspecified",
+    "S3 AK3": "unspecified",
+    "S3 AK4": "unspecified",
+    "S3 AK5": "unspecified",
+    "S4 AK1": "unspecified",
+    "S4 AK2": "unspecified",
+    "S4 AK3": "unspecified",
+    "S4 AK4": "unspecified",
+    "S5 AK1": "unspecified",
+    "S5 AK2": "unspecified",
+    "S5 AK3": "unspecified",
+    "S5 AK4": "unspecified",
+    "S6 AK1": "unspecified",
+    "S7 AK1": "unspecified",
+    "S7 AK2": "unspecified",
+    "S7 AK3": "unspecified",
+    "S7 AK4": "unspecified",
+    "S8 AK1": "unspecified",
+    "S8 AK2": "unspecified",
+    "S8 AK3": "unspecified",
+    "S8 AK4": "unspecified",
+    "S9 AK1": "unspecified",
+    "S9 AK2": "unspecified",
+    "S9 AK3": "unspecified"
+  },
+  "backlog": {
+    "done": 16,
+    "total": 629
+  },
+  "board": {
+    "done": 0,
+    "total": 68
+  },
+  "jobs": {
+    "J1": {
+      "done": 0,
+      "total": 12
+    },
+    "J10": {
+      "done": 0,
+      "total": 0
+    },
+    "J11": {
+      "done": 0,
+      "total": 4
+    },
+    "J12": {
+      "done": 0,
+      "total": 22
+    },
+    "J2": {
+      "done": 0,
+      "total": 13
+    },
+    "J3": {
+      "done": 0,
+      "total": 9
+    },
+    "J4": {
+      "done": 0,
+      "total": 25
+    },
+    "J5": {
+      "done": 0,
+      "total": 4
+    },
+    "J6": {
+      "done": 0,
+      "total": 8
+    },
+    "J7": {
+      "done": 0,
+      "total": 0
+    },
+    "J8": {
+      "done": 0,
+      "total": 0
+    },
+    "J9": {
+      "done": 0,
+      "total": 11
+    }
+  },
+  "phases": {
+    "1": {
+      "done": 0,
+      "total": 67
+    },
+    "2": {
+      "done": 0,
+      "total": 0
+    },
+    "3": {
+      "done": 0,
+      "total": 1
+    }
+  },
+  "scenarios": {
+    "done": 16,
+    "total": 629
+  },
+  "stories": {
+    "S1": {
+      "done": 0,
+      "total": 5
+    },
+    "S10": {
+      "done": 0,
+      "total": 0
+    },
+    "S11": {
+      "done": 0,
+      "total": 0
+    },
+    "S12": {
+      "done": 0,
+      "total": 5
+    },
+    "S13": {
+      "done": 0,
+      "total": 4
+    },
+    "S14": {
+      "done": 0,
+      "total": 2
+    },
+    "S15": {
+      "done": 0,
+      "total": 3
+    },
+    "S16": {
+      "done": 0,
+      "total": 5
+    },
+    "S17": {
+      "done": 0,
+      "total": 3
+    },
+    "S18": {
+      "done": 0,
+      "total": 3
+    },
+    "S19": {
+      "done": 0,
+      "total": 4
+    },
+    "S2": {
+      "done": 0,
+      "total": 4
+    },
+    "S20": {
+      "done": 0,
+      "total": 3
+    },
+    "S21": {
+      "done": 0,
+      "total": 2
+    },
+    "S3": {
+      "done": 0,
+      "total": 5
+    },
+    "S4": {
+      "done": 0,
+      "total": 4
+    },
+    "S5": {
+      "done": 0,
+      "total": 4
+    },
+    "S6": {
+      "done": 0,
+      "total": 1
+    },
+    "S7": {
+      "done": 0,
+      "total": 4
+    },
+    "S8": {
+      "done": 0,
+      "total": 4
+    },
+    "S9": {
+      "done": 0,
+      "total": 3
+    }
+  }
+}

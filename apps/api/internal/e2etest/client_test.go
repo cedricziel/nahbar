@@ -146,3 +146,10 @@ func (s *session) mustDocument(t *testing.T, path, contentType, prefix string) {
 		t.Fatalf("GET %s: body starts with %q, want %q", path, res.body[:min(len(res.body), 16)], prefix)
 	}
 }
+
+// pending skips a story test whose scenario is specified but not built yet.
+// `make score` counts the scenario as open until the call is removed.
+func pending(t *testing.T, why string) {
+	t.Helper()
+	t.Skip("pending: " + why)
+}

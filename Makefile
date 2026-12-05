@@ -12,6 +12,7 @@ help:
 	@echo "make e2e     – Kernabläufe als Rauchtest gegen eine laufende API durchspielen (E2E_BASE_URL)"
 	@echo "make stories – API- und UI-Stories gegen eine Wegwerf-Instanz prüfen (braucht chromedriver)"
 	@echo "make stories-coverage – zeigen, welche OpenSpec-Szenarien ein Story-Test abdeckt"
+	@echo "make score   – Stand der Board-Stories berechnen, docs/stories/stand.md schreiben und die nächsten offenen AK zeigen"
 	@echo "make build   – API und Flutter-Web bauen"
 	@echo "make deploy  – Images ziehen und Stack neu starten (auf Hive ausführen)"
 	@echo "make seed    – Demo-Daten in die lokale DB schreiben"
@@ -59,6 +60,11 @@ stories:
 .PHONY: stories-coverage
 stories-coverage:
 	python3 scripts/story-coverage.py --missing
+
+# Scores the board stories (docs/stories/katalog.md), writes docs/stories/stand.md and .json.
+.PHONY: score
+score:
+	python3 scripts/story-coverage.py --write --next 10
 
 lint: analyze
 	cd apps/api && go vet ./...
