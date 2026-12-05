@@ -228,6 +228,16 @@ func summarize(name string, result any) string {
 		return fmt.Sprintf("Im laufenden Monat: %v Fahrten, %v km, %v Erstattung.", m["count"], m["kilometers"], euroFromCents(m["amountCents"]))
 	case "approve_travel_statement":
 		return fmt.Sprintf("Die Fahrtkostenabrechnung von %v für %v über %v wurde genehmigt.", m["employee"], m["period"], euroFromCents(m["amountCents"]))
+	case "reject_absence":
+		return fmt.Sprintf("Der Antrag von %v (%v – %v) wurde abgelehnt.", m["employee"], m["startDate"], m["endDate"])
+	case "cancel_absence":
+		return fmt.Sprintf("Die Abwesenheit von %v (%v – %v) wurde storniert.", m["employee"], m["startDate"], m["endDate"])
+	case "request_absence":
+		return fmt.Sprintf("Die Abwesenheit für %v (%v – %v, %v Tage) wurde angelegt, Status: %v.", m["employee"], m["startDate"], m["endDate"], m["days"], m["status"])
+	case "reject_travel_statement":
+		return fmt.Sprintf("Die Fahrtkostenabrechnung von %v für %v – %v wurde abgelehnt.", m["employee"], m["periodStart"], m["periodEnd"])
+	case "submit_travel_statement":
+		return fmt.Sprintf("Die Fahrtkostenabrechnung von %v für %v – %v über %v wurde eingereicht.", m["employee"], m["periodStart"], m["periodEnd"], euroFromCents(m["amountCents"]))
 	case "plan_visit":
 		return fmt.Sprintf("Der Einsatz für %v bei %v wurde für Wochentag %v, %v–%v geplant.", m["employee"], m["client"], m["weekday"], m["start"], m["end"])
 	case "issue_invoice":

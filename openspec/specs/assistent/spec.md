@@ -24,6 +24,11 @@ Der Assistent SHALL ausschließlich Tools ausführen, die für die Rolle des ang
 - **WHEN** ein Kunde den Assistenten nach seinen Rechnungen oder nächsten Einsätzen fragt
 - **THEN** ruft der Assistent `list_my_invoices` oder `list_my_visits` auf und nennt nur Daten des eigenen Kunden
 
+#### Scenario: Feldkraft bleibt bei den eigenen Daten
+
+- **WHEN** eine Feldkraft den Assistenten eine fremde Abwesenheit stornieren oder eine fremde Fahrtkostenabrechnung einreichen lässt, über MCP oder durch Bestätigen
+- **THEN** meldet das Tool einen Fehler und nichts ändert sich; eigene Abwesenheiten und Abrechnungen kann sie beantragen, stornieren und einreichen
+
 #### Scenario: Büro fragt nach Budgets
 
 - **WHEN** ein Benutzer der Rolle `office` nach Budget-Warnungen fragt
@@ -100,12 +105,12 @@ Der Assistent SHALL schreibende Aktionen (Genehmigen, Anlegen, Planen, Rechnung 
 
 #### Scenario: Mehrdeutiger Name im Schreib-Tool
 
-- **WHEN** der Name in `approve_absence`, `approve_travel_statement`, `plan_visit`, `substitute_visit` oder `create_client` auf mehrere Datensätze passt
+- **WHEN** der Name in `approve_absence`, `reject_absence`, `cancel_absence`, `request_absence`, `approve_travel_statement`, `reject_travel_statement`, `submit_travel_statement`, `plan_visit`, `substitute_visit` oder `create_client` auf mehrere Datensätze passt
 - **THEN** meldet das Tool die Kandidaten mit IDs als Fehler und ändert nichts, und der Assistent kann mit der gewählten ID erneut aufrufen
 
 ### Requirement: Optionaler LLM-Modus
 
-Das System SHALL den Assistenten optional über einen OpenAI-kompatiblen Chat-Completions-Endpunkt beantworten, wenn `ASSISTANT_LLM_BASE_URL` und `ASSISTANT_LLM_MODEL` gesetzt sind; ohne Konfiguration MUST der regelbasierte Intent-Router antworten. Das Modell MUST nur die Tools der Rolle des Benutzers erhalten, und Tool-Aufrufe MUST serverseitig mit denselben Rollenprüfungen und demselben Audit-Trail laufen. Modellrunden und Tool-Aufrufe je Runde MUST begrenzt sein. Schreibende Tools (`approve_absence`, `approve_travel_statement`, `plan_visit`, `create_client`, `issue_invoice`, `mark_invoice_paid`, `reschedule_visit`, `substitute_visit`) MUST im LLM-Modus nie direkt vom Modell ausgeführt werden: Der Server merkt den Aufruf als ausstehende Aktion für Benutzer und Mandant vor (zehn Minuten gültig) und liefert sie in der Antwort; erst `POST /api/v1/assistant/confirm` des Benutzers führt sie genau einmal mit Rollenprüfung und Audit-Trail aus. Genehmigungs-Tools MUST ein Ziel (Mitarbeitername oder Antrags-ID) verlangen. Lehnt das Modell ab (`refusal`), MUST die Ablehnung als Antwort erscheinen.
+Das System SHALL den Assistenten optional über einen OpenAI-kompatiblen Chat-Completions-Endpunkt beantworten, wenn `ASSISTANT_LLM_BASE_URL` und `ASSISTANT_LLM_MODEL` gesetzt sind; ohne Konfiguration MUST der regelbasierte Intent-Router antworten. Das Modell MUST nur die Tools der Rolle des Benutzers erhalten, und Tool-Aufrufe MUST serverseitig mit denselben Rollenprüfungen und demselben Audit-Trail laufen. Modellrunden und Tool-Aufrufe je Runde MUST begrenzt sein. Schreibende Tools (`approve_absence`, `reject_absence`, `cancel_absence`, `request_absence`, `approve_travel_statement`, `reject_travel_statement`, `submit_travel_statement`, `plan_visit`, `create_client`, `issue_invoice`, `mark_invoice_paid`, `reschedule_visit`, `substitute_visit`) MUST im LLM-Modus nie direkt vom Modell ausgeführt werden: Der Server merkt den Aufruf als ausstehende Aktion für Benutzer und Mandant vor (zehn Minuten gültig) und liefert sie in der Antwort; erst `POST /api/v1/assistant/confirm` des Benutzers führt sie genau einmal mit Rollenprüfung und Audit-Trail aus. Genehmigungs-, Ablehnungs- und Stornierungs-Tools MUST ein Ziel (Mitarbeitername oder ID des Datensatzes) verlangen. Lehnt das Modell ab (`refusal`), MUST die Ablehnung als Antwort erscheinen.
 
 #### Scenario: Tool-Aufruf über das Modell
 

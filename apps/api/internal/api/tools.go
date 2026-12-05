@@ -219,7 +219,8 @@ func allTools() []Tool {
 		},
 	}
 	tools = append(tools, invoiceVisitTools()...)
-	return append(tools, readTools()...)
+	tools = append(tools, readTools()...)
+	return append(tools, absenceTravelTools()...)
 }
 
 func toolsForRole(role string) []Tool {

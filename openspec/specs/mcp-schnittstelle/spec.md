@@ -40,7 +40,7 @@ Der MCP-Server SHALL in `tools/list` ausschließlich die Tools zurückgeben, die
 #### Scenario: Feldkraft listet Tools
 
 - **WHEN** eine Feldkraft `tools/list` aufruft
-- **THEN** enthält die Antwort ausschließlich `whoami`, `list_today_visits`, `list_visits`, `list_travel_statements`, `list_absences` und `absence_balance`
+- **THEN** enthält die Antwort ausschließlich `whoami`, `list_today_visits`, `list_visits`, `list_travel_statements`, `list_absences`, `absence_balance` und die Tools für eigene Abwesenheiten und Fahrtkostenabrechnungen (`request_absence`, `cancel_absence`, `submit_travel_statement`)
 
 #### Scenario: Kunde listet Tools
 
@@ -192,12 +192,41 @@ Das System SHALL Anfragen mit API-Schlüsseln pro Schlüssel begrenzen (Token-Bu
 
 ### Requirement: Workflow-Auslösung
 
-Der MCP-Server SHALL Schreib-Workflows wie Urlaubsgenehmigung, Einsatzplanung, Kundenanlage, Fahrtkostenfreigabe, Rechnungsstellung, Zahlungserfassung sowie das Verschieben und Übergeben von Einsätzen als Tools bereitstellen. Jedes Schreib-Tool MUST dieselben Validierungen, Nebenwirkungen und Audit-Regeln wie die entsprechende API-Aktion verwenden; beide MUST dieselbe Funktion aufrufen, damit sie nicht auseinanderlaufen.
+Der MCP-Server SHALL Schreib-Workflows wie Urlaubsgenehmigung und -ablehnung, Beantragen und Stornieren von Abwesenheiten, Einsatzplanung, Kundenanlage, Fahrtkostenfreigabe, -einreichung und -ablehnung, Rechnungsstellung, Zahlungserfassung sowie das Verschieben und Übergeben von Einsätzen als Tools bereitstellen. Jedes Schreib-Tool MUST dieselben Validierungen, Nebenwirkungen und Audit-Regeln wie die entsprechende API-Aktion verwenden; beide MUST dieselbe Funktion aufrufen, damit sie nicht auseinanderlaufen.
 
 #### Scenario: Urlaub über MCP genehmigen
 
 - **WHEN** ein berechtigter Assistent `approve_absence` mit einem offenen Antrag aufruft
 - **THEN** wird der Antrag genehmigt, der Saldo aktualisiert und der Aufruf protokolliert
+
+### Requirement: Abwesenheiten und Fahrtkostenabrechnungen über MCP
+
+Die Tools `reject_absence` und `reject_travel_statement` SHALL den Rollen `office`, `pdl` und `teamlead` vorbehalten sein, `request_absence`, `cancel_absence` und `submit_travel_statement` zusätzlich der Rolle `field`. Sie MUST dieselbe Funktion wie die REST-Aktionen `POST /absences`, `POST /absences/{id}/reject`, `POST /absences/{id}/cancel`, `POST /travel-statements/{id}/reject` und `POST /travel-statements/{id}/submit` ausführen und damit Prüfungen, Statuswechsel, Urlaubssaldo und Audit-Einträge (`create`, `reject`, `cancel`, `submit`) übernehmen. Feldkräfte MUST nur eigene Abwesenheiten und Abrechnungen erreichen, `request_absence` legt für sie immer für die eigene Mitarbeiter:in an. Teamleitungen MUST nur Personen des eigenen Teams erreichen. Ein Statuswechsel, den die API verweigert, etwa das Ablehnen eines genehmigten Antrags, MUST als `isError: true` zurückkommen und nichts ändern. `reject_travel_statement` MUST einen Grund verlangen. Alle Tools außer `request_absence`, das einen neuen Datensatz anlegt, MUST als idempotent gekennzeichnet sein, weil eine Wiederholung am Status scheitert.
+
+#### Scenario: Antrag über MCP ablehnen
+
+- **WHEN** ein berechtigter Assistent `reject_absence` mit einem offenen Antrag und einem Grund aufruft
+- **THEN** ist der Antrag abgelehnt, der Grund steht als Notiz am Antrag, und der Audit-Eintrag `reject` entspricht dem der REST-Aktion
+
+#### Scenario: Ablehnen im falschen Status
+
+- **WHEN** ein Assistent `reject_absence` für einen genehmigten Antrag oder `reject_travel_statement` für einen Entwurf aufruft
+- **THEN** antwortet das Tool mit `isError: true` und der Datensatz bleibt unverändert
+
+#### Scenario: Feldkraft beantragt Urlaub
+
+- **WHEN** eine Feldkraft `request_absence` mit Art, `from` und `to` aufruft
+- **THEN** entsteht der Antrag für ihren eigenen Datensatz mit denselben Prüfungen wie in der App (Überschneidung, Resturlaub, Jahreswechsel), auch wenn sie eine andere Mitarbeiter:in angibt
+
+#### Scenario: Feldkraft und fremde Datensätze
+
+- **WHEN** eine Feldkraft `cancel_absence` oder `submit_travel_statement` für Daten einer anderen Mitarbeiter:in aufruft
+- **THEN** antwortet das Tool mit `isError: true` und ändert nichts
+
+#### Scenario: Teamleitung und fremdes Team
+
+- **WHEN** eine Teamleitung `reject_absence`, `cancel_absence`, `reject_travel_statement` oder `submit_travel_statement` für eine Person eines anderen Teams aufruft
+- **THEN** antwortet das Tool mit `isError: true` und ändert nichts
 
 ### Requirement: Rechnungen und Einsätze über MCP
 

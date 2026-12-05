@@ -150,3 +150,20 @@ func TestSubstitutionTargetMustBeInTheTeamLeadsTeam(t *testing.T) {
 	e.expect(t, 200, "POST", path, fx.Tokens["teamlead"], map[string]any{"employeeId": sameTeam})
 	e.expect(t, 200, "POST", path, fx.Tokens["office"], map[string]any{"employeeId": fx.teamBEmployee})
 }
+
+func TestSubmittingATravelStatementIsTeamScopedForTeamLeads(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTeamScopeTenant(t)
+	draft := func(employee string) string {
+		return e.scalar(t, `INSERT INTO travel_statements (tenant_id, employee_id, period_start, period_end, total_cents, status)
+			VALUES ($1,$2,'2030-04-01','2030-04-30',0,'draft') RETURNING id::text`, fx.ID, employee)
+	}
+	other, own := draft(fx.teamBEmployee), draft(fx.EmployeeID)
+
+	e.expect(t, 403, "POST", "/api/v1/travel-statements/"+other+"/submit", fx.Tokens["teamlead"], nil)
+	if status := e.scalar(t, `SELECT status FROM travel_statements WHERE id=$1`, other); status != "draft" {
+		t.Fatalf("statement of Team B is %s after a team lead's attempt", status)
+	}
+	e.expect(t, 200, "POST", "/api/v1/travel-statements/"+own+"/submit", fx.Tokens["teamlead"], nil)
+	e.expect(t, 200, "POST", "/api/v1/travel-statements/"+other+"/submit", fx.Tokens["office"], nil)
+}

@@ -15,8 +15,9 @@ import (
 	"matthias/api/internal/config"
 )
 
-// fieldToolNames is what a field user may use: read access to own data only.
-var fieldToolNames = []string{"absence_balance", "list_absences", "list_today_visits", "list_travel_statements", "list_visits", "whoami"}
+// fieldToolNames is what a field user may use: read access to own data, and
+// requesting, cancelling and submitting their own absences and statements.
+var fieldToolNames = []string{"absence_balance", "cancel_absence", "list_absences", "list_today_visits", "list_travel_statements", "list_visits", "request_absence", "submit_travel_statement", "whoami"}
 
 func sortedToolNames(tools []Tool) []string {
 	names := make([]string, 0, len(tools))

@@ -73,13 +73,13 @@ Der Server spricht MCP über Streamable HTTP, protocolVersion `2025-06-18`.
 
 `tools/list` liefert je Tool `name`, `description`, `inputSchema` und `annotations`:
 
-| Feld              | Bedeutung                                                                                     |
-| ----------------- | --------------------------------------------------------------------------------------------- |
-| `title`           | Deutscher Anzeigename, z. B. `Urlaubsantrag genehmigen`.                                      |
-| `readOnlyHint`    | `true` bei lesenden Tools, `false` bei den acht schreibenden.                                 |
-| `destructiveHint` | Immer `false`. Kein Tool löscht Daten.                                                        |
+| Feld              | Bedeutung                                                                                                                        |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `title`           | Deutscher Anzeigename, z. B. `Urlaubsantrag genehmigen`.                                                                         |
+| `readOnlyHint`    | `true` bei lesenden Tools, `false` bei den acht schreibenden.                                                                    |
+| `destructiveHint` | Immer `false`. Kein Tool löscht Daten.                                                                                           |
 | `idempotentHint`  | `true` bei lesenden Tools, den Genehmigungen und den Rechnungs- und Einsatz-Tools, `false` bei `plan_visit` und `create_client`. |
-| `openWorldHint`   | Immer `false`. Die Tools berühren nur Daten des eigenen Mandanten.                            |
+| `openWorldHint`   | Immer `false`. Die Tools berühren nur Daten des eigenen Mandanten.                                                               |
 
 Clients nutzen die Hinweise, um Aufrufe darzustellen oder Bestätigungen anzufordern. Der Server erzwingt sie nicht. Verbindlich bleiben Rollen- und Team-Prüfung.
 
@@ -243,14 +243,14 @@ Bei einem Fehler der LLM-Anfrage gilt:
 
 ### Schreibende Tools brauchen eine Bestätigung
 
-`approve_absence`, `approve_travel_statement`, `plan_visit`, `create_client`, `issue_invoice`, `mark_invoice_paid`, `reschedule_visit` und `substitute_visit` ändern Daten. Ruft das Modell eines davon auf, führt der Server nichts aus. Er speichert den Aufruf als ausstehende Aktion und meldet dem Modell, dass sie auf den Benutzer wartet.
+`approve_absence`, `reject_absence`, `cancel_absence`, `request_absence`, `approve_travel_statement`, `reject_travel_statement`, `submit_travel_statement`, `plan_visit`, `create_client`, `issue_invoice`, `mark_invoice_paid`, `reschedule_visit` und `substitute_visit` ändern Daten. Ruft das Modell eines davon auf, führt der Server nichts aus. Er speichert den Aufruf als ausstehende Aktion und meldet dem Modell, dass sie auf den Benutzer wartet.
 
 1. Die Chat-Antwort enthält `pendingActions`, je Eintrag `id`, `tool`, `arguments` und `expiresAt`. Die App zeigt jede Aktion als Karte mit `Bestätigen` und `Verwerfen`.
 2. `Bestätigen` ruft `POST /api/v1/assistant/confirm` mit `{"id":"…"}` auf. Der Server führt die Aktion mit den Rechten des Benutzers aus (Rollenprüfung, Audit-Trail) und antwortet mit `reply` und `toolCall`.
 3. Die ID gilt zehn Minuten, nur für den Benutzer und Mandanten, in dessen Chat sie entstanden ist, und genau einmal. Ein zweiter Aufruf, eine fremde oder abgelaufene ID ergeben 404, eine ungültige ID 400. Auch eine fehlgeschlagene Aktion verbraucht die ID.
 4. Pro Chat-Anfrage merkt der Server höchstens 5 Aktionen vor.
 
-Die Karte zeigt die Argumente des Modells. Prüfe sie, bevor du bestätigst: Das Modell kann sie aus Tool-Ergebnissen übernommen haben, in denen auch Text von Kollegen steht, etwa ein Kundenname. `approve_absence` und `approve_travel_statement` verlangen eine ID oder den Namen der Mitarbeiter:in und genehmigen nie einen beliebigen Antrag. Passt ein Name auf mehrere Datensätze, schlägt der Aufruf fehl, siehe [Name oder ID](#name-oder-id).
+Die Karte zeigt die Argumente des Modells. Prüfe sie, bevor du bestätigst: Das Modell kann sie aus Tool-Ergebnissen übernommen haben, in denen auch Text von Kollegen steht, etwa ein Kundenname. Die Tools zum Genehmigen, Ablehnen, Stornieren und Einreichen verlangen eine ID oder den Namen der Mitarbeiter:in und ändern nie einen beliebigen Datensatz. Passt ein Name auf mehrere Datensätze, schlägt der Aufruf fehl, siehe [Name oder ID](#name-oder-id).
 
 Der Schlüsselwort-Router (`mode` = `rules`) braucht keine Bestätigung. Dort löst nur dein eigener Satz, etwa „Genehmige den Urlaub von Sabine Vogt“, die Aktion aus.
 
@@ -266,47 +266,57 @@ Jede Chat-Anfrage hält eine Datenbank-Transaktion offen, solange das Modell ant
 
 Quelle ist `allTools()` in `apps/api/internal/api/tools.go`. Die lesenden Tools für Zeiträume, Abrechnungen, Abwesenheiten und Kunden stehen in `tools_read.go`.
 
-| Tool                       | Zweck                                                     | Rollen                               |
-| -------------------------- | --------------------------------------------------------- | ------------------------------------ |
-| `whoami`                   | Rolle, Mandant und Team des Benutzers                     | alle, auch `client`                  |
-| `dashboard_summary`        | Kennzahlen, Rechnungen, Anträge, Budgetwarnungen          | `office`, `pdl`, `teamlead`          |
-| `list_clients`             | Aktive Kunden mit Pflegegrad, Budget, Verbrauch           | `office`, `pdl`, `teamlead`          |
-| `budget_warnings`          | Kunden ab 80 Prozent Budgetverbrauch                      | `office`, `pdl`, `teamlead`          |
-| `list_today_visits`        | Heutige Einsätze, `field` nur eigene                      | `office`, `pdl`, `teamlead`, `field` |
-| `list_visits`              | Einsätze eines Zeitraums (höchstens 31 Tage)              | `office`, `pdl`, `teamlead`, `field` |
-| `list_travel_statements`   | Fahrtkostenabrechnungen mit ID, nach Monat, Status        | `office`, `pdl`, `teamlead`, `field` |
-| `list_absences`            | Abwesenheiten aller Status, nach Zeitraum, Person         | `office`, `pdl`, `teamlead`, `field` |
-| `absence_balance`          | Urlaubskonto: Anspruch, Übertrag, Resturlaub              | `office`, `pdl`, `teamlead`, `field` |
-| `list_my_invoices`         | Eigene Rechnungen ohne Entwürfe                           | `client`                             |
-| `list_my_visits`           | Eigene veröffentlichte Einsätze                           | `client`                             |
-| `list_pending_absences`    | Offene Urlaubs- und Abwesenheitsanträge                   | `office`, `pdl`, `teamlead`          |
-| `approve_absence`          | Urlaubsantrag genehmigen, schreibend, Name oder ID        | `office`, `pdl`, `teamlead`          |
-| `list_open_invoices`       | Offene Rechnungen mit Fälligkeit                          | `office`, `pdl`                      |
-| `list_draft_invoices`      | Rechnungsentwürfe mit ID, Kunde, Zeitraum, Betrag         | `office`, `pdl`                      |
-| `issue_invoice`            | Rechnungsentwurf ausstellen, schreibend                   | `office`, `pdl`                      |
-| `mark_invoice_paid`        | Rechnung als bezahlt markieren, schreibend                | `office`, `pdl`                      |
-| `reschedule_visit`         | Einsatz verschieben, schreibend                           | `office`, `pdl`, `teamlead`          |
-| `substitute_visit`         | Einsatz an Vertretung übergeben, schreibend, Name oder ID | `office`, `pdl`, `teamlead`          |
-| `list_trips`               | Fahrtkosten eines Monats, Standard laufender Monat        | `office`, `pdl`, `teamlead`          |
-| `approve_travel_statement` | Monatsabrechnung Fahrtkosten genehmigen, schreibend       | `office`, `pdl`, `teamlead`          |
-| `plan_visit`               | Wiederkehrenden Einsatz planen, schreibend                | `office`, `pdl`, `teamlead`          |
-| `create_client`            | Kunden anlegen, schreibend                                | `office`, `pdl`                      |
+| Tool                       | Zweck                                                       | Rollen                               |
+| -------------------------- | ----------------------------------------------------------- | ------------------------------------ |
+| `whoami`                   | Rolle, Mandant und Team des Benutzers                       | alle, auch `client`                  |
+| `dashboard_summary`        | Kennzahlen, Rechnungen, Anträge, Budgetwarnungen            | `office`, `pdl`, `teamlead`          |
+| `list_clients`             | Aktive Kunden mit Pflegegrad, Budget, Verbrauch             | `office`, `pdl`, `teamlead`          |
+| `budget_warnings`          | Kunden ab 80 Prozent Budgetverbrauch                        | `office`, `pdl`, `teamlead`          |
+| `list_today_visits`        | Heutige Einsätze, `field` nur eigene                        | `office`, `pdl`, `teamlead`, `field` |
+| `list_visits`              | Einsätze eines Zeitraums (höchstens 31 Tage)                | `office`, `pdl`, `teamlead`, `field` |
+| `list_travel_statements`   | Fahrtkostenabrechnungen mit ID, nach Monat, Status          | `office`, `pdl`, `teamlead`, `field` |
+| `list_absences`            | Abwesenheiten aller Status, nach Zeitraum, Person           | `office`, `pdl`, `teamlead`, `field` |
+| `absence_balance`          | Urlaubskonto: Anspruch, Übertrag, Resturlaub                | `office`, `pdl`, `teamlead`, `field` |
+| `list_my_invoices`         | Eigene Rechnungen ohne Entwürfe                             | `client`                             |
+| `list_my_visits`           | Eigene veröffentlichte Einsätze                             | `client`                             |
+| `list_pending_absences`    | Offene Urlaubs- und Abwesenheitsanträge                     | `office`, `pdl`, `teamlead`          |
+| `approve_absence`          | Urlaubsantrag genehmigen, schreibend, Name oder ID          | `office`, `pdl`, `teamlead`          |
+| `reject_absence`           | Offenen Antrag ablehnen, optional mit Grund, schreibend     | `office`, `pdl`, `teamlead`          |
+| `request_absence`          | Urlaub, Krankheit oder Sonstiges beantragen, schreibend     | `office`, `pdl`, `teamlead`, `field` |
+| `cancel_absence`           | Antrag zurückziehen oder Abwesenheit stornieren, schreibend | `office`, `pdl`, `teamlead`, `field` |
+| `list_open_invoices`       | Offene Rechnungen mit Fälligkeit                            | `office`, `pdl`                      |
+| `list_draft_invoices`      | Rechnungsentwürfe mit ID, Kunde, Zeitraum, Betrag           | `office`, `pdl`                      |
+| `issue_invoice`            | Rechnungsentwurf ausstellen, schreibend                     | `office`, `pdl`                      |
+| `mark_invoice_paid`        | Rechnung als bezahlt markieren, schreibend                  | `office`, `pdl`                      |
+| `reschedule_visit`         | Einsatz verschieben, schreibend                             | `office`, `pdl`, `teamlead`          |
+| `substitute_visit`         | Einsatz an Vertretung übergeben, schreibend, Name oder ID   | `office`, `pdl`, `teamlead`          |
+| `list_trips`               | Fahrtkosten eines Monats, Standard laufender Monat          | `office`, `pdl`, `teamlead`          |
+| `approve_travel_statement` | Monatsabrechnung Fahrtkosten genehmigen, schreibend         | `office`, `pdl`, `teamlead`          |
+| `reject_travel_statement`  | Monatsabrechnung mit Grund ablehnen, schreibend             | `office`, `pdl`, `teamlead`          |
+| `submit_travel_statement`  | Entwurf oder abgelehnte Abrechnung einreichen, schreibend   | `office`, `pdl`, `teamlead`, `field` |
+| `plan_visit`               | Wiederkehrenden Einsatz planen, schreibend                  | `office`, `pdl`, `teamlead`          |
+| `create_client`            | Kunden anlegen, schreibend                                  | `office`, `pdl`                      |
 
-Im LLM-Modus laufen die acht schreibenden Tools nur nach Bestätigung. Über MCP und im Schlüsselwort-Router laufen sie direkt.
+Im LLM-Modus laufen die dreizehn schreibenden Tools nur nach Bestätigung. Über MCP laufen sie direkt. Der Schlüsselwort-Router ruft von ihnen nur `approve_absence` auf.
 
-`teamlead` arbeitet in allen Tools wie in der REST-API nur mit Mitarbeitenden des eigenen Teams: `list_pending_absences`, `list_trips`, `list_today_visits`, `list_visits`, `list_travel_statements`, `list_absences`, `absence_balance` und die Mitarbeiter-, Antrags- und Stundenzahlen in `dashboard_summary` zeigen nur das eigene Team. `approve_absence`, `approve_travel_statement`, `plan_visit` und `substitute_visit` finden Mitarbeitende anderer Teams nicht und melden einen Fehler. `reschedule_visit` und `substitute_visit` verweigern Einsätze eines anderen Teams. Das gilt auch beim Bestätigen im LLM-Modus. Kunden, Budgets und Rechnungen sind wie in der REST-API mandantenweit sichtbar. `list_today_visits`, `list_visits`, `list_travel_statements` und `absence_balance` verweigern `field`-Benutzern ohne Mitarbeiterzuordnung die Antwort, `list_my_invoices` und `list_my_visits` Kundenbenutzern ohne Kundenzuordnung.
+`teamlead` arbeitet in allen Tools wie in der REST-API nur mit Mitarbeitenden des eigenen Teams: `list_pending_absences`, `list_trips`, `list_today_visits`, `list_visits`, `list_travel_statements`, `list_absences`, `absence_balance` und die Mitarbeiter-, Antrags- und Stundenzahlen in `dashboard_summary` zeigen nur das eigene Team. `approve_absence`, `reject_absence`, `cancel_absence`, `approve_travel_statement`, `reject_travel_statement`, `submit_travel_statement`, `plan_visit` und `substitute_visit` finden Mitarbeitende anderer Teams nicht und melden einen Fehler, und `request_absence` legt für sie nichts an. `field` erreicht mit `cancel_absence` und `submit_travel_statement` nur die eigenen Datensätze, und `request_absence` beantragt immer für die eigene Mitarbeiter:in, auch wenn `employeeId` oder `employeeName` eine andere nennen. `reschedule_visit` und `substitute_visit` verweigern Einsätze eines anderen Teams. Das gilt auch beim Bestätigen im LLM-Modus. Kunden, Budgets und Rechnungen sind wie in der REST-API mandantenweit sichtbar. `list_today_visits`, `list_visits`, `list_travel_statements` und `absence_balance` verweigern `field`-Benutzern ohne Mitarbeiterzuordnung die Antwort, `list_my_invoices` und `list_my_visits` Kundenbenutzern ohne Kundenzuordnung.
 
 ### Name oder ID
 
 Die schreibenden Tools nehmen Personen und Datensätze wahlweise per Name oder per ID entgegen. Im Eingabe-Schema sind alle diese Felder optional, denn Claude und OpenAI lehnen Schemas mit `anyOf`, `oneOf` oder `allOf` auf oberster Ebene ab. Die Beschreibungen sagen „Name oder ID angeben“. Fehlt jede Angabe, antwortet das Tool mit `isError: true` und nennt die Felder, etwa `employeeId oder employeeName ist erforderlich`.
 
-| Tool                       | Angaben                                                                                |
-| -------------------------- | -------------------------------------------------------------------------------------- |
-| `approve_absence`          | `absenceId`, `employeeId` oder `employeeName`                                          |
-| `approve_travel_statement` | `statementId`, `employeeId` oder `employeeName`                                        |
-| `plan_visit`               | Kunde: `clientId` oder `clientName`. Mitarbeiter:in: `employeeId` oder `employeeName`. |
-| `substitute_visit`         | Einsatz: `visitId`. Vertretung: `employeeId` oder `employeeName`.                      |
-| `create_client`            | Optional `payerId` oder `payerName`.                                                   |
+| Tool                       | Angaben                                                                                                                                              |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `approve_absence`          | `absenceId`, `employeeId` oder `employeeName`                                                                                                        |
+| `reject_absence`           | `absenceId`, `employeeId` oder `employeeName`, optional `reason`                                                                                     |
+| `cancel_absence`           | `absenceId`, `employeeId`, `employeeName` oder `startDate` (`YYYY-MM-DD`)                                                                            |
+| `request_absence`          | Pflicht: `type` (`vacation`, `sick`, `other`), `from`, `to`. Optional `note`, für `office`, `pdl`, `teamlead` auch `employeeId` oder `employeeName`. |
+| `approve_travel_statement` | `statementId`, `employeeId` oder `employeeName`                                                                                                      |
+| `reject_travel_statement`  | `statementId`, `employeeId` oder `employeeName`, Pflicht: `reason`                                                                                   |
+| `submit_travel_statement`  | `statementId`, `employeeId`, `employeeName` oder `month` (`YYYY-MM`)                                                                                 |
+| `plan_visit`               | Kunde: `clientId` oder `clientName`. Mitarbeiter:in: `employeeId` oder `employeeName`.                                                               |
+| `substitute_visit`         | Einsatz: `visitId`. Vertretung: `employeeId` oder `employeeName`.                                                                                    |
+| `create_client`            | Optional `payerId` oder `payerName`.                                                                                                                 |
 
 Namen werden ohne Beachtung der Groß- und Kleinschreibung als Teilstring gesucht. Passt ein Name auf mehrere Datensätze, ändert das Tool nichts. Es antwortet mit `isError: true` und listet die Kandidaten mit IDs, etwa:
 
@@ -319,6 +329,14 @@ Mitarbeiter:in ist nicht eindeutig. Bitte mit employeeId erneut aufrufen:
 Ein Name, der genau einen Datensatz vollständig trifft, gilt als eindeutig, auch wenn ein längerer Name ihn enthält. Mehrere offene Anträge derselben Person sind ebenfalls mehrdeutig; dann nennt die Liste die `absenceId` je Antrag. Bei `create_client` bricht ein unbekannter oder mehrdeutiger Kostenträger den Aufruf ab, statt den Kunden ohne Kostenträger anzulegen.
 
 Eine ID unterliegt denselben Grenzen wie ein Name. Für `teamlead` bleiben Mitarbeitende und Anträge eines anderen Teams unauffindbar, auch mit ID, und die Kandidatenliste zeigt nur das eigene Team.
+
+### Abwesenheiten und Fahrtkostenabrechnungen
+
+`reject_absence`, `request_absence`, `cancel_absence`, `reject_travel_statement` und `submit_travel_statement` führen denselben Programmcode aus wie die REST-Aktionen `POST /absences`, `/absences/{id}/reject`, `/absences/{id}/cancel`, `/travel-statements/{id}/reject` und `/travel-statements/{id}/submit`. Prüfungen, Statuswechsel, Urlaubssaldo und Audit-Einträge (`create`, `reject`, `cancel`, `submit`, Entität `absence` bzw. `travel_statement`) sind identisch, zusätzlich zum Eintrag `assistant.tool`. Ein Statuswechsel, den die REST-API mit `409` verweigert, etwa das Ablehnen eines schon genehmigten Antrags, kommt als `isError: true` zurück.
+
+Wiederholt ein Client den Aufruf, ändert sich nichts mehr: Das Ablehnen, Stornieren und Einreichen scheitert am Status, und ein zweites `request_absence` scheitert an der Überschneidungsprüfung. Die MCP-Annotation `idempotentHint` ist trotzdem nur für `request_absence` `false`, denn das Tool legt einen neuen Datensatz an.
+
+Ohne ID suchen die Tools nur unter den Datensätzen im passenden Status, etwa `reject_absence` unter offenen Anträgen und `cancel_absence` unter noch nicht beendeten, offenen oder genehmigten Abwesenheiten. Die IDs liefern `list_pending_absences`, `list_absences` und `list_travel_statements`.
 
 ### Rechnungen und Einsätze
 
@@ -353,9 +371,9 @@ Mit nur `from` listet `list_visits` einen einzelnen Tag, mit nur `to` bis zu die
 
 Daraus folgt:
 
-- `office` und `pdl` sehen 21 Tools: alle außer `list_my_invoices` und `list_my_visits`.
-- `teamlead` sieht 16, ohne `list_open_invoices`, `list_draft_invoices`, `issue_invoice`, `mark_invoice_paid` und `create_client`.
-- `field` sieht `whoami`, `list_today_visits`, `list_visits`, `list_travel_statements`, `list_absences` und `absence_balance`.
+- `office` und `pdl` sehen 26 Tools: alle außer `list_my_invoices` und `list_my_visits`.
+- `teamlead` sieht 21, ohne `list_open_invoices`, `list_draft_invoices`, `issue_invoice`, `mark_invoice_paid` und `create_client`.
+- `field` sieht 9: `whoami`, `list_today_visits`, `list_visits`, `list_travel_statements`, `list_absences`, `absence_balance`, `request_absence`, `cancel_absence` und `submit_travel_statement`.
 - `client` sieht `whoami`, `list_my_invoices` und `list_my_visits`.
 
 ## 8. Audit und Fehlerbehebung
@@ -366,14 +384,14 @@ Jeder Tool-Aufruf, über MCP wie über den Chat, schreibt eine Zeile in `audit_l
 
 ### Fehlercodes
 
-| Antwort                | Ursache                                                                                                                               | Maßnahme                                                                                               |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| HTTP 401               | Header fehlt, Schlüssel oder Token ungültig, abgelaufen oder widerrufen. Auch ein Schlüssel an `/api/v1`.                             | Header `Authorization: Bearer nk_…` prüfen, Schlüssel in der Liste suchen, ggf. neu erzeugen.          |
-| HTTP 403               | Adresse des Clients steht nicht in `allowedCidrs`, oder die Adresse ist unbekannt, weil `CLIENT_IP_HEADER` fehlt oder ungültig ist.   | Zuerst den Proxy-Header prüfen, dann erst Schlüssel rotieren. Siehe [IP-Allow-List](#5-ip-allow-list). |
-| HTTP 404 bei `confirm` | ID unbekannt, abgelaufen, schon bestätigt oder von einem anderen Benutzer.                                                            | Die Anfrage im Chat neu stellen.                                                                       |
-| HTTP 405               | `GET /mcp`. Der Server bietet keinen SSE-Stream.                                                                                      | `POST` verwenden.                                                                                      |
-| HTTP 429               | Rate-Limit überschritten.                                                                                                             | Den Header `Retry-After` abwarten oder `API_KEY_RATE_LIMIT_PER_MINUTE` erhöhen.                        |
-| JSON-RPC `-32601`      | Unbekannte Methode.                                                                                                                   | Nur `initialize`, `ping`, `tools/list`, `tools/call` verwenden.                                        |
+| Antwort                | Ursache                                                                                                                                                      | Maßnahme                                                                                               |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| HTTP 401               | Header fehlt, Schlüssel oder Token ungültig, abgelaufen oder widerrufen. Auch ein Schlüssel an `/api/v1`.                                                    | Header `Authorization: Bearer nk_…` prüfen, Schlüssel in der Liste suchen, ggf. neu erzeugen.          |
+| HTTP 403               | Adresse des Clients steht nicht in `allowedCidrs`, oder die Adresse ist unbekannt, weil `CLIENT_IP_HEADER` fehlt oder ungültig ist.                          | Zuerst den Proxy-Header prüfen, dann erst Schlüssel rotieren. Siehe [IP-Allow-List](#5-ip-allow-list). |
+| HTTP 404 bei `confirm` | ID unbekannt, abgelaufen, schon bestätigt oder von einem anderen Benutzer.                                                                                   | Die Anfrage im Chat neu stellen.                                                                       |
+| HTTP 405               | `GET /mcp`. Der Server bietet keinen SSE-Stream.                                                                                                             | `POST` verwenden.                                                                                      |
+| HTTP 429               | Rate-Limit überschritten.                                                                                                                                    | Den Header `Retry-After` abwarten oder `API_KEY_RATE_LIMIT_PER_MINUTE` erhöhen.                        |
+| JSON-RPC `-32601`      | Unbekannte Methode.                                                                                                                                          | Nur `initialize`, `ping`, `tools/list`, `tools/call` verwenden.                                        |
 | `result.isError: true` | Das Tool ist gescheitert, z. B. unbekannter Name, fehlende Rolle, kein passender Datensatz oder ein mehrdeutiger Name. Der Grund steht in `content[0].text`. | Tool-Name und Argumente prüfen. Bei einem mehrdeutigen Namen die ID aus der Kandidatenliste verwenden. |
 
 Tool-Fehler kommen als HTTP 200 mit `isError: true` zurück, nicht als HTTP-Fehler.
