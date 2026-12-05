@@ -163,6 +163,8 @@ var legacyRoutes = []legacyRoute{
 	{"POST", "/mileage-rates", officePDL, "kilometersaetze.festlegen"},
 	{"GET", "/budget-rates", officePDL, "kataloge.bearbeiten"},
 	{"POST", "/budget-rates", officePDL, "kataloge.bearbeiten"},
+	{"POST", "/clients/{id}/budget-adjustments", officePDL, "klienten.bearbeiten"},
+	{"DELETE", "/clients/{id}/budget-adjustments/{adjustmentId}", officePDL, "klienten.bearbeiten"},
 
 	{"GET", "/trips", nil, ""},
 	{"POST", "/trips/{id}/correct", officePDLTeamlead, "fahrten.korrigieren"},

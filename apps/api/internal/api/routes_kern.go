@@ -38,6 +38,8 @@ func (s *Server) kernRoutes(m moduleRouter) {
 	m.get("/clients/{id}", "", s.getClient)
 	m.put("/clients/{id}", "klienten.bearbeiten", s.updateClient)
 	m.get("/clients/{id}/budget-account", "klienten.lesen", s.getBudgetAccount)
+	m.post("/clients/{id}/budget-adjustments", "klienten.bearbeiten", s.addBudgetAdjustment)
+	m.delete("/clients/{id}/budget-adjustments/{adjustmentId}", "klienten.bearbeiten", s.deleteBudgetAdjustment)
 	m.get("/clients/{id}/contract-end", "klienten.bearbeiten", s.contractEndPreview)
 	m.get("/clients/{id}/export", "datenschutz.verwalten", s.exportPersonalData(erasure.Client))
 	m.get("/clients/{id}/erasure", "datenschutz.verwalten", s.erasurePreview(erasure.Client))
