@@ -302,7 +302,7 @@ func (s *Server) dunningLetterPDF(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "dunning level not recorded")
 		return
 	}
-	provider, rec, err := s.letterParties(r, c.TenantID, inv)
+	provider, rec, err := s.env(r).letterParties(inv)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not load invoice parties")
 		return

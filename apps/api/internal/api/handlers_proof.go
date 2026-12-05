@@ -25,27 +25,16 @@ func (s *Server) invoiceProofPDF(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "invoice not found")
 		return
 	}
-	insured, _, err := s.clientInsured(r, c.TenantID, inv.ClientID)
+	body, err := s.env(r).renderProof(inv)
 	if err != nil {
-		fail(w, http.StatusInternalServerError, "could not load client")
-		return
-	}
-	visits, err := s.proofVisits(r, "v.invoice_id=$2", c.TenantID, id)
-	if err != nil {
-		fail(w, http.StatusInternalServerError, "could not load visits")
+		fail(w, http.StatusInternalServerError, "could not render pdf")
 		return
 	}
 	name := "Leistungsnachweis"
 	if inv.Number != "" {
 		name += "_" + inv.Number
 	}
-	s.writeProof(w, r, pdf.ServiceProof{
-		Insured:       insured,
-		PayerName:     inv.PayerName,
-		Period:        deDate(inv.PeriodStart) + " – " + deDate(inv.PeriodEnd),
-		InvoiceNumber: inv.Number,
-		Visits:        visits,
-	}, name)
+	writePDF(w, name, body)
 }
 
 // clientProofPDF renders the Leistungsnachweis of a client's completed visits
@@ -57,7 +46,7 @@ func (s *Server) clientProofPDF(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "invalid client id")
 		return
 	}
-	insured, payer, err := s.clientInsured(r, c.TenantID, id)
+	insured, payer, err := s.env(r).clientInsured(id)
 	if err != nil || (ownOnly(c, "leistungsnachweise.lesen") && c.ClientID != id) {
 		fail(w, http.StatusNotFound, "client not found")
 		return
@@ -69,37 +58,33 @@ func (s *Server) clientProofPDF(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	end := start.AddDate(0, 1, 0)
-	visits, err := s.proofVisits(r, "v.client_id=$2 AND v.planned_start >= $3 AND v.planned_start < $4",
+	visits, err := s.env(r).proofVisits("v.client_id=$2 AND v.planned_start >= $3 AND v.planned_start < $4",
 		c.TenantID, id, start, end)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not load visits")
 		return
 	}
-	s.writeProof(w, r, pdf.ServiceProof{
-		Insured:   insured,
-		PayerName: payer,
-		Period:    deDay(start) + " – " + deDay(end.AddDate(0, 0, -1)),
-		Visits:    visits,
-	}, "Leistungsnachweis_"+month)
-}
-
-func (s *Server) writeProof(w http.ResponseWriter, r *http.Request, proof pdf.ServiceProof, filename string) {
-	provider, err := s.letterhead(r, claimsFrom(r.Context()).TenantID)
+	provider, err := s.env(r).letterhead()
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not load provider")
 		return
 	}
-	body, err := pdf.ServiceProofPDF(provider, proof)
+	body, err := pdf.ServiceProofPDF(provider, pdf.ServiceProof{
+		Insured:   insured,
+		PayerName: payer,
+		Period:    deDay(start) + " – " + deDay(end.AddDate(0, 0, -1)),
+		Visits:    visits,
+	})
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not render pdf")
 		return
 	}
-	writePDF(w, filename, body)
+	writePDF(w, "Leistungsnachweis_"+month, body)
 }
 
 // proofVisits loads the completed visits matching cond, where $1 is the tenant.
-func (s *Server) proofVisits(r *http.Request, cond string, args ...any) ([]pdf.ProofVisit, error) {
-	rows, err := s.q(r).Query(r.Context(), `
+func (e actionEnv) proofVisits(cond string, args ...any) ([]pdf.ProofVisit, error) {
+	rows, err := e.Q.Query(e.Ctx, `
 		SELECT v.actual_start, v.actual_end, s.name, e.first_name || ' ' || e.last_name, v.signature_data,
 		       v.manual_entry, v.correction_reason <> ''
 		FROM visits v
