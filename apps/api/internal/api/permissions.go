@@ -136,6 +136,14 @@ const (
 	kindClient = "kunde"
 )
 
+// kindOf is the kind of a login linked to clientID ("" for no client).
+func kindOf(clientID string) string {
+	if clientID != "" {
+		return kindClient
+	}
+	return kindStaff
+}
+
 // SystemRole is a fixed bundle of grants. Legacy is the role name users.role
 // still carries for the previous image. A grant is "<permission>" or
 // "<permission>:<scope>".
@@ -260,13 +268,18 @@ func containsScope(scopes []Scope, s Scope) bool {
 func effectiveGrants(roleKeys ...string) Grants {
 	out := Grants{}
 	for _, key := range roleKeys {
-		for perm, s := range systemRoleGrantsMap[key] {
-			if s > out[perm] {
-				out[perm] = s
-			}
-		}
+		out.widen(systemRoleGrantsMap[key])
 	}
 	return out
+}
+
+// widen adds other's grants to g; per permission the widest scope wins.
+func (g Grants) widen(other Grants) {
+	for perm, s := range other {
+		if s > g[perm] {
+			g[perm] = s
+		}
+	}
 }
 
 // grantsOf is what the caller may do in this request.

@@ -64,8 +64,8 @@ func TestCustomRoleGrantsExactlyItsPermissions(t *testing.T) {
 	e.exec(t, `DELETE FROM user_roles WHERE user_id = $1`, user)
 	e.exec(t, `INSERT INTO user_roles (tenant_id, user_id, role_key) VALUES ($1, $2, 'abrechnung')`, fx.ID, user)
 
-	// The token issued before still names the right version; the rights change at once.
-	e.expect(t, 403, "GET", "/api/v1/schedule", fx.Tokens["office"], nil)
+	// Changing the roles ends the login's sessions.
+	e.expect(t, 401, "GET", "/api/v1/schedule", fx.Tokens["office"], nil)
 
 	session := e.expect(t, 200, "POST", "/api/v1/auth/login", "", map[string]string{"email": email, "password": testPassword})
 	token := session["token"].(string)

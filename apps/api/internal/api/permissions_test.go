@@ -38,6 +38,7 @@ var legacyRoutes = []legacyRoute{
 	{"POST", "/users/{id}/block", officePDL, "zugaenge.verwalten"},
 	{"POST", "/users/{id}/unblock", officePDL, "zugaenge.verwalten"},
 	{"PUT", "/users/{id}/role", officePDL, "zugaenge.verwalten"},
+	{"PUT", "/users/{id}/roles", officePDL, "zugaenge.verwalten"},
 	{"POST", "/users/{id}/password-reset", officePDL, "zugaenge.verwalten"},
 	{"GET", "/api-keys", officePDL, "zugaenge.verwalten"},
 	{"POST", "/api-keys", officePDL, "zugaenge.verwalten"},

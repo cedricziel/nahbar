@@ -18,6 +18,7 @@ func (s *Server) kernRoutes(m moduleRouter) {
 	m.post("/users/{id}/block", "zugaenge.verwalten", s.blockUser)
 	m.post("/users/{id}/unblock", "zugaenge.verwalten", s.unblockUser)
 	m.put("/users/{id}/role", "zugaenge.verwalten", s.changeUserRole)
+	m.put("/users/{id}/roles", "zugaenge.verwalten", s.setUserRoles)
 	m.post("/users/{id}/password-reset", "zugaenge.verwalten", s.resetUserPassword)
 	m.get("/api-keys", "zugaenge.verwalten", s.listAPIKeys)
 	m.post("/api-keys", "zugaenge.verwalten", s.createAPIKey)

@@ -61,6 +61,7 @@ var routes = []route{
 	{Method: "POST", Pattern: "/api/v1/users/{id}/block", Roles: officePDL, Kind: "user"},
 	{Method: "POST", Pattern: "/api/v1/users/{id}/unblock", Roles: officePDL, Kind: "user"},
 	{Method: "PUT", Pattern: "/api/v1/users/{id}/role", Roles: officePDL, Kind: "user"},
+	{Method: "PUT", Pattern: "/api/v1/users/{id}/roles", Roles: officePDL, Kind: "user"},
 	{Method: "POST", Pattern: "/api/v1/users/{id}/password-reset", Roles: officePDL, Kind: "user"},
 
 	{Method: "GET", Pattern: "/api/v1/changes", Roles: officePDL},

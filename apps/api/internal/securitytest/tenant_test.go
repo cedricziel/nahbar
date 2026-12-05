@@ -53,7 +53,9 @@ func foreignBody(r route, b *tenantFx) any {
 		// The right confirmation, so only the tenant check stands in the way.
 		return map[string]any{"confirmName": fmt.Sprint(obj["firstName"], " ", obj["lastName"])}
 	case "PUT /api/v1/users/{id}/role":
-		return map[string]any{"role": obj["role"]}
+		return map[string]any{"role": roleKeys(obj)[0]}
+	case "PUT /api/v1/users/{id}/roles":
+		return map[string]any{"roles": roleKeys(obj)}
 	case "PUT /api/v1/assignments/{id}":
 		body := pick("clientId", "employeeId", "serviceTypeId", "weekday", "startTime", "endTime", "validFrom", "active", "notes")
 		body["notes"] = "overwritten by another tenant"
