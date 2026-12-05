@@ -163,10 +163,10 @@ func allTools() []Tool {
 		},
 		{
 			Name:        "list_trips",
-			Title:       "Fahrtkosten des Monats zusammenfassen",
-			Description: "Fasst Fahrtkosten des laufenden Monats zusammen: Fahrten, Kilometer und Betrag.",
+			Title:       "Fahrtkosten eines Monats zusammenfassen",
+			Description: "Fasst Fahrtkosten eines Monats zusammen: Fahrten, Kilometer und Betrag. Ohne Angabe gilt der laufende Monat.",
 			Roles:       []string{"office", "pdl", "teamlead"},
-			InputSchema: object(map[string]any{}),
+			InputSchema: object(map[string]any{"month": str("Monat als JJJJ-MM, Standard ist der laufende Monat")}),
 			Run:         runListTrips,
 		},
 		{
@@ -217,7 +217,8 @@ func allTools() []Tool {
 			Run: runCreateClient,
 		},
 	}
-	return append(tools, invoiceVisitTools()...)
+	tools = append(tools, invoiceVisitTools()...)
+	return append(tools, readTools()...)
 }
 
 func toolsForRole(role string) []Tool {
@@ -391,42 +392,7 @@ func runBudgetWarnings(tc *ToolContext, _ map[string]any) (any, error) {
 }
 
 func runTodayVisits(tc *ToolContext, _ map[string]any) (any, error) {
-	args := []any{tc.TenantID}
-	var filter string
-	if tc.Claims.Role == "field" {
-		if tc.Claims.EmployeeID == "" {
-			return nil, fmt.Errorf("dem Benutzer ist keine Mitarbeiter:in zugeordnet")
-		}
-		args = append(args, tc.Claims.EmployeeID)
-		filter = " AND v.employee_id=$2 AND v.published_at IS NOT NULL"
-	} else {
-		filter = " AND " + teamScopeCond("e.team", 2)
-		args = tc.withTeamScope(args...)
-	}
-	rows, err := tc.Q.Query(tc.Ctx, `
-		SELECT v.id::text, v.client_id::text, v.employee_id::text, to_char(v.planned_start,'HH24:MI'),
-		       c.first_name || ' ' || c.last_name, e.first_name || ' ' || e.last_name, s.name, v.status
-		FROM visits v
-		JOIN clients c ON c.id=v.client_id
-		JOIN employees e ON e.id=v.employee_id
-		JOIN service_types s ON s.id=v.service_type_id
-		WHERE v.tenant_id=$1 AND v.planned_start::date=CURRENT_DATE`+filter+`
-		ORDER BY v.planned_start`, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := make([]map[string]any, 0, 20)
-	for rows.Next() {
-		var id, clientID, employeeID, at, client, employee, service, status string
-		if err := rows.Scan(&id, &clientID, &employeeID, &at, &client, &employee, &service, &status); err != nil {
-			return nil, err
-		}
-		out = append(out, map[string]any{
-			"id": id, "clientId": clientID, "employeeId": employeeID,
-			"time": at, "client": client, "employee": employee, "service": service, "status": status})
-	}
-	return map[string]any{"count": len(out), "visits": out}, nil
+	return runListVisits(tc, nil)
 }
 
 func runPendingAbsences(tc *ToolContext, _ map[string]any) (any, error) {
@@ -512,20 +478,27 @@ func runOpenInvoices(tc *ToolContext, _ map[string]any) (any, error) {
 	return map[string]any{"count": len(out), "invoices": out}, nil
 }
 
-func runListTrips(tc *ToolContext, _ map[string]any) (any, error) {
-	var count int
-	var km float64
-	var cents int
-	err := tc.Q.QueryRow(tc.Ctx, `
-		SELECT count(*), COALESCE(SUM(t.distance_km),0), COALESCE(SUM(t.amount_cents),0)
-		FROM trips t JOIN employees e ON e.id=t.employee_id
-		WHERE t.tenant_id=$1 AND t.status <> 'discarded' AND date_trunc('month',t.trip_date)=date_trunc('month',CURRENT_DATE)
-		  AND `+teamScopeCond("e.team", 2),
-		tc.withTeamScope(tc.TenantID)...).Scan(&count, &km, &cents)
+func runListTrips(tc *ToolContext, args map[string]any) (any, error) {
+	month, err := parseMonthArg(args)
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{"count": count, "kilometers": round1(km), "amountCents": cents}, nil
+	var label string
+	var count int
+	var km float64
+	var cents int
+	err = tc.Q.QueryRow(tc.Ctx, `
+		SELECT to_char(COALESCE($2::date, CURRENT_DATE),'YYYY-MM'),
+		       count(*), COALESCE(SUM(t.distance_km),0), COALESCE(SUM(t.amount_cents),0)
+		FROM trips t JOIN employees e ON e.id=t.employee_id
+		WHERE t.tenant_id=$1 AND t.status <> 'discarded'
+		  AND date_trunc('month',t.trip_date)=date_trunc('month',COALESCE($2::date, CURRENT_DATE))
+		  AND `+teamScopeCond("e.team", 3),
+		tc.withTeamScope(tc.TenantID, month)...).Scan(&label, &count, &km, &cents)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"month": label, "count": count, "kilometers": round1(km), "amountCents": cents}, nil
 }
 
 func runApproveTravelStatement(tc *ToolContext, args map[string]any) (any, error) {

@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -320,8 +321,12 @@ func (b vacationBalance) Remaining() float64 { return b.Entitlement + b.Carryove
 func (b vacationBalance) Available() float64 { return b.Remaining() - b.Pending }
 
 func (s *Server) vacationBalance(r *http.Request, tenantID, employeeID string, year int) (vacationBalance, error) {
+	return loadVacationBalance(r.Context(), s.q(r), tenantID, employeeID, year)
+}
+
+func loadVacationBalance(ctx context.Context, q Querier, tenantID, employeeID string, year int) (vacationBalance, error) {
 	var b vacationBalance
-	err := s.q(r).QueryRow(r.Context(), `
+	err := q.QueryRow(ctx, `
 		SELECT e.vacation_days, e.vacation_carryover,
 		       COALESCE(SUM(a.days) FILTER (WHERE a.status='approved'),0),
 		       COALESCE(SUM(a.days) FILTER (WHERE a.status='requested'),0)

@@ -19,6 +19,11 @@ Der Assistent SHALL ausschließlich Tools ausführen, die für die Rolle des ang
 - **WHEN** eine Teamleitung `approve_absence` für einen Mitarbeiter eines anderen Teams aufruft, über MCP oder durch Bestätigen im Assistenten
 - **THEN** meldet das Tool einen Fehler und der Antrag bleibt offen; `office` und `pdl` können ihn weiterhin genehmigen
 
+#### Scenario: Kunde fragt nach eigenen Rechnungen
+
+- **WHEN** ein Kunde den Assistenten nach seinen Rechnungen oder nächsten Einsätzen fragt
+- **THEN** ruft der Assistent `list_my_invoices` oder `list_my_visits` auf und nennt nur Daten des eigenen Kunden
+
 #### Scenario: Büro fragt nach Budgets
 
 - **WHEN** ein Benutzer der Rolle `office` nach Budget-Warnungen fragt

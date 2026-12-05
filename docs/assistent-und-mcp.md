@@ -264,43 +264,49 @@ Jede Chat-Anfrage hält eine Datenbank-Transaktion offen, solange das Modell ant
 
 ## 7. Rollen und Tools
 
-Quelle ist `allTools()` in `apps/api/internal/api/tools.go`.
+Quelle ist `allTools()` in `apps/api/internal/api/tools.go`. Die lesenden Tools für Zeiträume, Abrechnungen, Abwesenheiten und Kunden stehen in `tools_read.go`.
 
-| Tool                       | Zweck                                               | Rollen                               |
-| -------------------------- | --------------------------------------------------- | ------------------------------------ |
-| `whoami`                   | Rolle, Mandant und Team des Benutzers               | alle, auch `client`                  |
-| `dashboard_summary`        | Kennzahlen, Rechnungen, Anträge, Budgetwarnungen    | `office`, `pdl`, `teamlead`          |
-| `list_clients`             | Aktive Kunden mit Pflegegrad, Budget, Verbrauch     | `office`, `pdl`, `teamlead`          |
-| `budget_warnings`          | Kunden ab 80 Prozent Budgetverbrauch                | `office`, `pdl`, `teamlead`          |
-| `list_today_visits`        | Heutige Einsätze, `field` nur eigene                | `office`, `pdl`, `teamlead`, `field` |
-| `list_pending_absences`    | Offene Urlaubs- und Abwesenheitsanträge             | `office`, `pdl`, `teamlead`          |
-| `approve_absence`          | Urlaubsantrag genehmigen, schreibend, Name oder ID  | `office`, `pdl`, `teamlead`          |
-| `list_open_invoices`       | Offene Rechnungen mit Fälligkeit                    | `office`, `pdl`                      |
-| `list_draft_invoices`      | Rechnungsentwürfe mit ID, Kunde, Zeitraum, Betrag   | `office`, `pdl`                      |
-| `issue_invoice`            | Rechnungsentwurf ausstellen, schreibend             | `office`, `pdl`                      |
-| `mark_invoice_paid`        | Rechnung als bezahlt markieren, schreibend          | `office`, `pdl`                      |
-| `reschedule_visit`         | Einsatz verschieben, schreibend                     | `office`, `pdl`, `teamlead`          |
-| `substitute_visit`         | Einsatz an Vertretung übergeben, schreibend, Name oder ID | `office`, `pdl`, `teamlead`    |
-| `list_trips`               | Fahrtkosten des laufenden Monats                    | `office`, `pdl`, `teamlead`          |
-| `approve_travel_statement` | Monatsabrechnung Fahrtkosten genehmigen, schreibend | `office`, `pdl`, `teamlead`          |
-| `plan_visit`               | Wiederkehrenden Einsatz planen, schreibend          | `office`, `pdl`, `teamlead`          |
-| `create_client`            | Kunden anlegen, schreibend                          | `office`, `pdl`                      |
+| Tool                       | Zweck                                                     | Rollen                               |
+| -------------------------- | --------------------------------------------------------- | ------------------------------------ |
+| `whoami`                   | Rolle, Mandant und Team des Benutzers                     | alle, auch `client`                  |
+| `dashboard_summary`        | Kennzahlen, Rechnungen, Anträge, Budgetwarnungen          | `office`, `pdl`, `teamlead`          |
+| `list_clients`             | Aktive Kunden mit Pflegegrad, Budget, Verbrauch           | `office`, `pdl`, `teamlead`          |
+| `budget_warnings`          | Kunden ab 80 Prozent Budgetverbrauch                      | `office`, `pdl`, `teamlead`          |
+| `list_today_visits`        | Heutige Einsätze, `field` nur eigene                      | `office`, `pdl`, `teamlead`, `field` |
+| `list_visits`              | Einsätze eines Zeitraums (höchstens 31 Tage)              | `office`, `pdl`, `teamlead`, `field` |
+| `list_travel_statements`   | Fahrtkostenabrechnungen mit ID, nach Monat, Status        | `office`, `pdl`, `teamlead`, `field` |
+| `list_absences`            | Abwesenheiten aller Status, nach Zeitraum, Person         | `office`, `pdl`, `teamlead`, `field` |
+| `absence_balance`          | Urlaubskonto: Anspruch, Übertrag, Resturlaub              | `office`, `pdl`, `teamlead`, `field` |
+| `list_my_invoices`         | Eigene Rechnungen ohne Entwürfe                           | `client`                             |
+| `list_my_visits`           | Eigene veröffentlichte Einsätze                           | `client`                             |
+| `list_pending_absences`    | Offene Urlaubs- und Abwesenheitsanträge                   | `office`, `pdl`, `teamlead`          |
+| `approve_absence`          | Urlaubsantrag genehmigen, schreibend, Name oder ID        | `office`, `pdl`, `teamlead`          |
+| `list_open_invoices`       | Offene Rechnungen mit Fälligkeit                          | `office`, `pdl`                      |
+| `list_draft_invoices`      | Rechnungsentwürfe mit ID, Kunde, Zeitraum, Betrag         | `office`, `pdl`                      |
+| `issue_invoice`            | Rechnungsentwurf ausstellen, schreibend                   | `office`, `pdl`                      |
+| `mark_invoice_paid`        | Rechnung als bezahlt markieren, schreibend                | `office`, `pdl`                      |
+| `reschedule_visit`         | Einsatz verschieben, schreibend                           | `office`, `pdl`, `teamlead`          |
+| `substitute_visit`         | Einsatz an Vertretung übergeben, schreibend, Name oder ID | `office`, `pdl`, `teamlead`          |
+| `list_trips`               | Fahrtkosten eines Monats, Standard laufender Monat        | `office`, `pdl`, `teamlead`          |
+| `approve_travel_statement` | Monatsabrechnung Fahrtkosten genehmigen, schreibend       | `office`, `pdl`, `teamlead`          |
+| `plan_visit`               | Wiederkehrenden Einsatz planen, schreibend                | `office`, `pdl`, `teamlead`          |
+| `create_client`            | Kunden anlegen, schreibend                                | `office`, `pdl`                      |
 
 Im LLM-Modus laufen die acht schreibenden Tools nur nach Bestätigung. Über MCP und im Schlüsselwort-Router laufen sie direkt.
 
-`teamlead` arbeitet in allen Tools wie in der REST-API nur mit Mitarbeitenden des eigenen Teams: `list_pending_absences`, `list_trips`, `list_today_visits` und die Mitarbeiter-, Antrags- und Stundenzahlen in `dashboard_summary` zeigen nur das eigene Team. `approve_absence`, `approve_travel_statement`, `plan_visit` und `substitute_visit` finden Mitarbeitende anderer Teams nicht und melden einen Fehler. `reschedule_visit` und `substitute_visit` verweigern Einsätze eines anderen Teams. Das gilt auch beim Bestätigen im LLM-Modus. Kunden, Budgets und Rechnungen sind wie in der REST-API mandantenweit sichtbar. `list_today_visits` verweigert `field`-Benutzern ohne Mitarbeiterzuordnung die Antwort.
+`teamlead` arbeitet in allen Tools wie in der REST-API nur mit Mitarbeitenden des eigenen Teams: `list_pending_absences`, `list_trips`, `list_today_visits`, `list_visits`, `list_travel_statements`, `list_absences`, `absence_balance` und die Mitarbeiter-, Antrags- und Stundenzahlen in `dashboard_summary` zeigen nur das eigene Team. `approve_absence`, `approve_travel_statement`, `plan_visit` und `substitute_visit` finden Mitarbeitende anderer Teams nicht und melden einen Fehler. `reschedule_visit` und `substitute_visit` verweigern Einsätze eines anderen Teams. Das gilt auch beim Bestätigen im LLM-Modus. Kunden, Budgets und Rechnungen sind wie in der REST-API mandantenweit sichtbar. `list_today_visits`, `list_visits`, `list_travel_statements` und `absence_balance` verweigern `field`-Benutzern ohne Mitarbeiterzuordnung die Antwort, `list_my_invoices` und `list_my_visits` Kundenbenutzern ohne Kundenzuordnung.
 
 ### Name oder ID
 
 Die schreibenden Tools nehmen Personen und Datensätze wahlweise per Name oder per ID entgegen. Im Eingabe-Schema sind alle diese Felder optional, denn Claude und OpenAI lehnen Schemas mit `anyOf`, `oneOf` oder `allOf` auf oberster Ebene ab. Die Beschreibungen sagen „Name oder ID angeben“. Fehlt jede Angabe, antwortet das Tool mit `isError: true` und nennt die Felder, etwa `employeeId oder employeeName ist erforderlich`.
 
-| Tool                       | Angaben                                                                                  |
-| -------------------------- | ---------------------------------------------------------------------------------------- |
-| `approve_absence`          | `absenceId`, `employeeId` oder `employeeName`                                            |
-| `approve_travel_statement` | `statementId`, `employeeId` oder `employeeName`                                          |
+| Tool                       | Angaben                                                                                |
+| -------------------------- | -------------------------------------------------------------------------------------- |
+| `approve_absence`          | `absenceId`, `employeeId` oder `employeeName`                                          |
+| `approve_travel_statement` | `statementId`, `employeeId` oder `employeeName`                                        |
 | `plan_visit`               | Kunde: `clientId` oder `clientName`. Mitarbeiter:in: `employeeId` oder `employeeName`. |
-| `substitute_visit`         | Einsatz: `visitId`. Vertretung: `employeeId` oder `employeeName`.                        |
-| `create_client`            | Optional `payerId` oder `payerName`.                                                     |
+| `substitute_visit`         | Einsatz: `visitId`. Vertretung: `employeeId` oder `employeeName`.                      |
+| `create_client`            | Optional `payerId` oder `payerName`.                                                   |
 
 Namen werden ohne Beachtung der Groß- und Kleinschreibung als Teilstring gesucht. Passt ein Name auf mehrere Datensätze, ändert das Tool nichts. Es antwortet mit `isError: true` und listet die Kandidaten mit IDs, etwa:
 
@@ -325,16 +331,32 @@ Eine ID unterliegt denselben Grenzen wie ein Name. Für `teamlead` bleiben Mitar
 
 Alle vier gelten als idempotent: Ein zweiter Aufruf mit denselben Argumenten ändert nichts mehr, er wird abgelehnt oder hat keine Wirkung.
 
-Die Einsatz-ID liefert `list_today_visits`, also nur für heutige Einsätze.
+Die Einsatz-ID für `reschedule_visit` und `substitute_visit` liefern `list_today_visits` und `list_visits`. Mit `list_visits` findest du sie auch für Einsätze anderer Tage, ohne vorher in der App nachzusehen.
 
-Die lesenden Tools liefern die IDs für den nächsten Aufruf mit: `id` bei `list_clients`, `budget_warnings`, `list_open_invoices` und `list_draft_invoices` (bei den Rechnungen zusätzlich `clientId`), `id`, `clientId` und `employeeId` bei `list_today_visits`, `employeeId` neben `id` bei `list_pending_absences`, `userId` und `employeeId` bei `whoami`. Eingereichte Fahrtkostenabrechnungen listet kein Tool auf. Eine `statementId` erfährst du aus der Kandidatenliste von `approve_travel_statement`.
+Die lesenden Tools liefern die IDs für den nächsten Aufruf mit: `id` bei `list_clients`, `budget_warnings`, `list_open_invoices` und `list_draft_invoices` (bei den Rechnungen zusätzlich `clientId`), `id`, `clientId` und `employeeId` bei `list_today_visits` und `list_visits`, `employeeId` neben `id` bei `list_pending_absences`, `list_absences` und `list_travel_statements`, `userId` und `employeeId` bei `whoami`. Die `id` aus `list_travel_statements` ist die `statementId` für `approve_travel_statement`.
+
+### Zeiträume und Filter der lesenden Tools
+
+| Tool                     | Eingaben                                                                                                           |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| `list_visits`            | `from`, `to` (JJJJ-MM-TT, Standard heute, höchstens 31 Tage), `employeeId`/`employeeName`, `clientId`/`clientName` |
+| `list_trips`             | `month` (JJJJ-MM, Standard laufender Monat)                                                                        |
+| `list_travel_statements` | `month` (JJJJ-MM), `status` (`draft`, `submitted`, `approved`, `rejected`, `all`)                                  |
+| `list_absences`          | `status` (`requested`, `approved`, `rejected`, `cancelled`, `all`), `from`, `to` (höchstens 366 Tage), Person      |
+| `absence_balance`        | Person, `year` (Standard laufendes Jahr)                                                                           |
+| `list_my_invoices`       | `status` (`issued`, `paid`, `cancelled`, `all`)                                                                    |
+| `list_my_visits`         | `from`, `to` (ohne Angabe die nächsten 30 Tage, höchstens 31 Tage)                                                 |
+
+Mit nur `from` listet `list_visits` einen einzelnen Tag, mit nur `to` bis zu diesem Tag. Bei `list_absences` zählt jede Abwesenheit, die den Zeitraum berührt. Ein ungültiges Datum, ein Ende vor dem Beginn, ein zu langer Zeitraum und ein unbekannter Status melden `isError: true`. Listen enden nach 200 Einträgen und setzen dann `truncated: true`; ein engerer Zeitraum oder Filter liefert den Rest.
+
+`field` sieht in diesen Tools immer nur die eigenen Daten. Eine fremde `employeeId` ändert daran nichts. `teamlead` findet Mitarbeitende anderer Teams nicht, auch nicht per ID. `list_my_invoices` blendet Entwürfe aus, und `list_my_visits` zeigt nur veröffentlichte Einsätze des eigenen Kunden, die Betreuungskraft nur mit Vornamen.
 
 Daraus folgt:
 
-- `office` und `pdl` sehen alle 17 Tools.
-- `teamlead` sieht 12, ohne `list_open_invoices`, `list_draft_invoices`, `issue_invoice`, `mark_invoice_paid` und `create_client`.
-- `field` sieht `whoami` und `list_today_visits`.
-- `client` sieht nur `whoami`.
+- `office` und `pdl` sehen 21 Tools: alle außer `list_my_invoices` und `list_my_visits`.
+- `teamlead` sieht 16, ohne `list_open_invoices`, `list_draft_invoices`, `issue_invoice`, `mark_invoice_paid` und `create_client`.
+- `field` sieht `whoami`, `list_today_visits`, `list_visits`, `list_travel_statements`, `list_absences` und `absence_balance`.
+- `client` sieht `whoami`, `list_my_invoices` und `list_my_visits`.
 
 ## 8. Audit und Fehlerbehebung
 
