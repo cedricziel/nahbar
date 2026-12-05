@@ -88,7 +88,11 @@ func TestBackfillGivesAssignmentClientsAnInsuranceNumber(t *testing.T) {
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
-	if _, err := tx.Exec(ctx, `UPDATE clients SET insurance_number=''`); err != nil {
+	// Only the seed tenant: other packages' tests write clients of their own
+	// tenants concurrently, and a table-wide update deadlocks with them.
+	if _, err := tx.Exec(ctx, `
+		UPDATE clients c SET insurance_number='' FROM tenants t
+		WHERE t.id=c.tenant_id AND t.slug=$1`, specs[0].Slug); err != nil {
 		t.Fatal(err)
 	}
 	if err := backfillInsuranceNumbers(ctx, tx); err != nil {
