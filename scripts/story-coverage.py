@@ -42,10 +42,11 @@ STAND_JSON = ROOT / "docs/stories/stand.json"
 
 SCENARIO = re.compile(r"^#### Scenario:\s*(.+?)\s*$")
 HEADING = re.compile(r"^#{1,4} ")
-TRACE_HINT = re.compile(r"\bStory:")
+TRACE_HINT = re.compile(r"\bStory\b\W*:")
 TRACE = re.compile(r"^- \*\*Story:\*\* ((?:S\d+ AK\d+)(?:, S\d+ AK\d+)*)$")
 TAG = re.compile(r"^(\s*)//\s*Story:\s*([a-z0-9-]+):\s*(.+?)\s*$")
 PENDING = re.compile(r"\bpending\(")
+LITERAL = re.compile(r"\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\])*'|`[^`]*`")
 JOB_ROW = re.compile(r"^\|\s*(J\d+)\s*\|\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|")
 STORY = re.compile(r"^### (S\d+):\s*(.+?)\s*$")
 STORY_FIELD = re.compile(r"^- (Phase|Jobs):\s*(.+?)\s*$")
@@ -115,16 +116,26 @@ def read_scenarios(errors):
     return found
 
 
-def test_body(lines, start, indent):
-    """Lines of the test that follows a tag: up to the line that closes it at
-    the tag's indentation, or just one line for a single statement."""
-    body = []
+def code(line):
+    """The line without string literals and a trailing // comment."""
+    return LITERAL.sub('""', line).split("//", 1)[0]
+
+
+def test_body(lines, start):
+    """Code of the test that follows a tag: up to the point where its brackets
+    balance again, or one statement that ends with a semicolon."""
+    body, depth, opened = [], 0, False
     for line in lines[start:]:
         if TAG.match(line):
             break
-        body.append(line)
-        at_indent = line.startswith(indent) and not line[len(indent) :].startswith((" ", "\t"))
-        if at_indent and (line.strip().startswith("}") or (len(body) == 1 and line.rstrip().endswith(";"))):
+        text = code(line)
+        body.append(text)
+        for char in text:
+            if char in "({[":
+                depth, opened = depth + 1, True
+            elif char in ")}]":
+                depth -= 1
+        if (opened and depth <= 0) or (depth == 0 and text.rstrip().endswith(";")):
             break
     return body
 
@@ -137,7 +148,7 @@ def read_tags():
             lines = path.read_text(encoding="utf-8").splitlines()
             for i, line in enumerate(lines):
                 if m := TAG.match(line):
-                    body = test_body(lines, i + 1, m.group(1))
+                    body = test_body(lines, i + 1)
                     pending = any(PENDING.search(b) for b in body)
                     yield path.relative_to(ROOT), i + 1, m.group(2), m.group(3), pending
 
@@ -304,8 +315,10 @@ def print_next(stories, by_ak, ak_state, limit):
 def ratchet(data, base):
     errors = []
     for ak, state in base["aks"].items():
-        if state == DONE and data["aks"].get(ak) != DONE:
-            errors.append(f"{ak} was done on the base branch and is {data['aks'].get(ak, 'gone')} now")
+        if ak not in data["aks"]:
+            errors.append(f"{ak} is on the base branch and gone now")
+        elif state == DONE and data["aks"][ak] != DONE:
+            errors.append(f"{ak} was done on the base branch and is {data['aks'][ak]} now")
     for area, key in (("board", "total"), ("scenarios", "done")):
         if data[area][key] < base.get(area, {}).get(key, 0):
             errors.append(f"{area} {key}: {data[area][key]}, base branch had {base[area][key]}")

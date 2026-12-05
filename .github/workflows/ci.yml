@@ -143,10 +143,12 @@ jobs:
           node-version: "22"
       - run: npx -y @fission-ai/openspec@2.2.0 validate --all
       - name: Story score is current and does not drop
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           args="--check"
-          if [ -n "$GITHUB_BASE_REF" ]; then
-            git fetch --depth 1 origin "$GITHUB_BASE_REF"
+          if [ -n "$BASE_SHA" ]; then
+            git fetch --depth 1 origin "$BASE_SHA"
             if git show FETCH_HEAD:docs/stories/stand.json > "$RUNNER_TEMP/base.json" 2>/dev/null; then
               args="$args --ratchet $RUNNER_TEMP/base.json"
             fi
