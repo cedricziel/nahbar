@@ -79,12 +79,13 @@ Das System SHALL Krankmeldungen und sonstige Abwesenheiten durch `office`, `pdl`
 
 #### Scenario: Krankmeldung erfassen
 
-- **Story:** S2 AK2
+- **Story:** S2 AK2, S13 AK1
 - **WHEN** das Büro für einen Mitarbeiter eine Krankmeldung vom 3. bis 5. des Monats erfasst
 - **THEN** gelten die Tage als abwesend und betroffene Einsätze werden als konfliktbehaftet markiert
 
 #### Scenario: Selbst krankmelden
 
+- **Story:** S13 AK1
 - **WHEN** ein Mitarbeiter sich für die laufende Woche krankmeldet
 - **THEN** ist die Krankmeldung sofort `approved`, der Urlaubssaldo bleibt unverändert und eine Teamleitung eines anderen Teams kann für diesen Mitarbeiter keine Krankmeldung erfassen
 
