@@ -2,12 +2,10 @@ package db
 
 import (
 	"context"
-	"os"
 	"strings"
 	"testing"
 
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // migrated returns a migrated database with one tenant and the tenant's id.
@@ -23,10 +21,7 @@ func migrated(t *testing.T) (*pgxTest, string) {
 
 type pgxTest struct {
 	t    *testing.T
-	pool interface {
-		Exec(context.Context, string, ...any) (pgconn.CommandTag, error)
-		QueryRow(context.Context, string, ...any) pgx.Row
-	}
+	pool *pgxpool.Pool
 }
 
 func (p *pgxTest) exec(sql string, args ...any) {
@@ -131,10 +126,6 @@ func TestTenantTableWithoutIdIsRefusedLoudly(t *testing.T) {
 }
 
 func TestMigrationWithoutSuperuserRightsFailsLoudly(t *testing.T) {
-	ownerURL := os.Getenv("TEST_DATABASE_URL")
-	if ownerURL == "" {
-		t.Skip("TEST_DATABASE_URL is unset")
-	}
 	pool := freshDatabase(t)
 	ctx := context.Background()
 	if _, err := pool.Exec(ctx, `DO $$ BEGIN
