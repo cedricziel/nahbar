@@ -1,6 +1,7 @@
 package api
 
 import (
+	"matthias/api/internal/fieldcheck"
 	"net/http"
 	"regexp"
 	"strings"
@@ -31,11 +32,11 @@ func (f fieldErrors) ensure(ok bool, field, code string) {
 }
 
 func (f fieldErrors) email(field, value string) {
-	f.ensure(value == "" || emailPattern.MatchString(value), field, "invalid")
+	f.ensure(value == "" || fieldcheck.Email.MatchString(value), field, "invalid")
 }
 
 func (f fieldErrors) zip(field, value string) {
-	f.ensure(value == "" || zipPattern.MatchString(value), field, "invalid")
+	f.ensure(value == "" || fieldcheck.Zip.MatchString(value), field, "invalid")
 }
 
 // optionalDate records an error unless value is empty or a YYYY-MM-DD date.
@@ -54,9 +55,6 @@ func (f fieldErrors) coordinates(latField string, lat float64, lngField string, 
 }
 
 var (
-	emailPattern = regexp.MustCompile(`^[^@\s]+@[^@\s]+\.[^@\s]+$`)
-	zipPattern   = regexp.MustCompile(`^\d{5}$`)
-	ikPattern    = regexp.MustCompile(`^\d{9}$`)
 	// Krankenversichertennummer: a letter followed by nine digits.
 	insuranceNumberPattern = regexp.MustCompile(`^[A-Z]\d{9}$`)
 )

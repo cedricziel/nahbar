@@ -2,6 +2,7 @@ package api
 
 import (
 	"errors"
+	"matthias/api/internal/fieldcheck"
 	"net/http"
 	"strings"
 
@@ -325,7 +326,7 @@ func validatePayer(req payerRequest, currentIK string) fieldErrors {
 	errs.require("name", req.Name)
 	errs.ensure(len(req.Name) <= 150, "name", "invalid")
 	errs.ensure(payerTypes[req.Type], "type", "invalid")
-	errs.ensure(req.IKNumber == "" || req.IKNumber == currentIK || ikPattern.MatchString(req.IKNumber), "ikNumber", "invalid")
+	errs.ensure(req.IKNumber == "" || req.IKNumber == currentIK || fieldcheck.IK.MatchString(req.IKNumber), "ikNumber", "invalid")
 	errs.email("email", req.Email)
 	errs.zip("zip", req.Zip)
 	return errs

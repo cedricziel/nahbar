@@ -1,8 +1,7 @@
 package api
 
 import (
-	"crypto/rand"
-	"encoding/base64"
+	"matthias/api/internal/auth"
 	"net/http"
 	"slices"
 	"strings"
@@ -11,9 +10,6 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
 )
-
-// passwordLinkTTL is how long an invitation or reset link stays valid.
-const passwordLinkTTL = 72 * time.Hour
 
 type UserAccount struct {
 	ID          string     `json:"id"`
@@ -303,18 +299,18 @@ func (s *Server) writeRoles(r *http.Request, userID string, keys []string) error
 // hash is stored; the caller hands the token over once.
 func (s *Server) issuePasswordLink(r *http.Request, userID, purpose string) (PasswordLink, error) {
 	c := claimsFrom(r.Context())
-	raw := make([]byte, 32)
-	if _, err := rand.Read(raw); err != nil {
+	token, err := auth.NewLinkToken()
+	if err != nil {
 		return PasswordLink{}, err
 	}
-	link := PasswordLink{Token: base64.RawURLEncoding.EncodeToString(raw), Purpose: purpose}
+	link := PasswordLink{Token: token, Purpose: purpose}
 	if err := s.expireOpenLinks(r, userID); err != nil {
 		return PasswordLink{}, err
 	}
 	if err := s.q(r).QueryRow(r.Context(), `
 		INSERT INTO password_tokens (tenant_id, user_id, purpose, token_hash, expires_at, created_by)
 		VALUES ($1, $2, $3, $4, now() + make_interval(secs => $5), $6) RETURNING expires_at`,
-		c.TenantID, userID, purpose, hashAPIKey(link.Token), passwordLinkTTL.Seconds(), c.UserID).
+		c.TenantID, userID, purpose, hashAPIKey(link.Token), auth.PasswordLinkTTL.Seconds(), c.UserID).
 		Scan(&link.ExpiresAt); err != nil {
 		return PasswordLink{}, err
 	}

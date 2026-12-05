@@ -3,10 +3,9 @@ package api
 import (
 	"context"
 	"crypto/rand"
-	"crypto/sha256"
 	"encoding/base64"
-	"encoding/hex"
 	"fmt"
+	"matthias/api/internal/auth"
 	"net/http"
 	"sort"
 	"strings"
@@ -676,11 +675,7 @@ func newAPIKey() (string, string, error) {
 		return "", "", err
 	}
 	key := "nk_" + base64.RawURLEncoding.EncodeToString(buf)
-	sum := sha256.Sum256([]byte(key))
-	return key, hex.EncodeToString(sum[:]), nil
+	return key, hashAPIKey(key), nil
 }
 
-func hashAPIKey(key string) string {
-	sum := sha256.Sum256([]byte(key))
-	return hex.EncodeToString(sum[:])
-}
+func hashAPIKey(key string) string { return auth.HashToken(key) }

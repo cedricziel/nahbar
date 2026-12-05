@@ -7,6 +7,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"matthias/api/internal/fieldcheck"
 	"matthias/api/internal/pdf"
 )
 
@@ -77,7 +78,7 @@ func (req *tenantBillingRequest) normalize() {
 
 func validateBilling(req tenantBillingRequest) fieldErrors {
 	errs := fieldErrors{}
-	errs.ensure(req.IKNumber == "" || ikPattern.MatchString(req.IKNumber), "ikNumber", "invalid")
+	errs.ensure(req.IKNumber == "" || fieldcheck.IK.MatchString(req.IKNumber), "ikNumber", "invalid")
 	errs.ensure(req.IBAN == "" || validIBAN(req.IBAN), "iban", "invalid")
 	errs.ensure(req.BIC == "" || validBIC(req.BIC), "bic", "invalid")
 	if req.IBAN != "" {
