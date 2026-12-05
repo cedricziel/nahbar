@@ -452,6 +452,32 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('disappear when the session loses access', (tester) async {
+      resize(tester, 1200);
+      final state = await connected(tester);
+      await openAccess(tester, state);
+      expect(find.text('GET /api/v1/clients/{id}'), findsOneWidget);
+
+      await tester.runAsync(state.signOut);
+      await tester.pumpAndSettle();
+
+      expect(find.text('GET /api/v1/clients/{id}'), findsNothing);
+      expect(find.text('Zugriffe'), findsNothing);
+    });
+
+    testWidgets('offer validation failures and timeouts as status', (
+      tester,
+    ) async {
+      resize(tester, 1200);
+      await openAccess(tester, await connected(tester));
+
+      await tester.tap(dropdown('Status'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('422 Nicht verarbeitbar'), findsWidgets);
+      expect(find.text('504 Zeitüberschreitung'), findsWidgets);
+    });
+
     testWidgets('are not offered to a field worker', (tester) async {
       resize(tester, 1200);
       await pumpHome(

@@ -102,6 +102,13 @@ class _ChangeLogPageState extends State<ChangeLogPage> {
 
   @override
   Widget build(BuildContext context) {
+    // The page's parent passes the same child on every rebuild, so the page
+    // listens itself: a session that loses the permission must stop showing
+    // the access entries at once.
+    return ListenableBuilder(listenable: _app, builder: _build);
+  }
+
+  Widget _build(BuildContext context, Widget? _) {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
       child: Column(

@@ -501,8 +501,10 @@ const accessStatusLabels = {
   '403': '403 Verboten',
   '404': '404 Nicht gefunden',
   '409': '409 Konflikt',
+  '422': '422 Nicht verarbeitbar',
   '429': '429 Zu viele Anfragen',
   '500': '500 Serverfehler',
+  '504': '504 Zeitüberschreitung',
 };
 
 /// One request or tool call in the access log.
