@@ -14,6 +14,7 @@ import 'utilization_model.dart';
 import 'changes_model.dart';
 import 'modules_model.dart';
 import 'roles_model.dart';
+import 'billing_run_model.dart';
 import 'webhooks_model.dart';
 
 class ApiError implements Exception {
@@ -282,6 +283,9 @@ String resolveApiBaseUrl([String baseUrl = _apiUrl]) {
   return origin.resolve(baseUrl).toString().replaceFirst(RegExp(r'/+$'), '');
 }
 
+/// How long the API may take for a billing run or a payer's bundle.
+const slowRequest = Duration(minutes: 3);
+
 class ApiClient {
   ApiClient({Dio? dio, String baseUrl = _apiUrl}) : _dio = dio ?? Dio() {
     _dio.options = BaseOptions(
@@ -314,6 +318,7 @@ class ApiClient {
     Json? query,
     String? method,
     Map<String, String>? headers,
+    Duration? receiveTimeout,
   }) async {
     try {
       final response = await _dio.request<Json>(
@@ -323,6 +328,7 @@ class ApiClient {
         options: Options(
           method: method ?? (data == null ? 'GET' : 'POST'),
           headers: headers,
+          receiveTimeout: receiveTimeout,
         ),
       );
       final body = response.data;
@@ -336,7 +342,11 @@ class ApiClient {
   }
 
   /// Fetches a file such as a PDF or CSV with the session token.
-  Future<Download> download(String path, {Json? query}) async {
+  Future<Download> download(
+    String path, {
+    Json? query,
+    Duration? receiveTimeout,
+  }) async {
     try {
       final response = await _dio.get<List<int>>(
         path,
@@ -344,6 +354,7 @@ class ApiClient {
         options: Options(
           responseType: ResponseType.bytes,
           headers: {'Accept': '*/*'},
+          receiveTimeout: receiveTimeout,
         ),
       );
       final mimeType = response.headers.value(Headers.contentTypeHeader) ?? '';
@@ -735,6 +746,29 @@ class ApiClient {
         'periodStart': apiDate(start),
         'periodEnd': apiDate(end),
       },
+    ),
+  );
+
+  Future<List<BillingRunGroup>> billingRunPreview(DateTime month) async => [
+    for (final g in jsonRows(
+      (await _request(
+        '/invoices/billing-run',
+        query: {'month': apiMonth(month)},
+      ))['groups'],
+    ))
+      BillingRunGroup.fromJson(g),
+  ];
+
+  /// Generates and issues the clients' invoices of [month]; a run over many
+  /// clients takes longer than an ordinary request.
+  Future<BillingRunResult> runBilling(
+    DateTime month,
+    List<String> clientIds,
+  ) async => BillingRunResult.fromJson(
+    await _request(
+      '/invoices/billing-run',
+      data: {'month': apiMonth(month), 'clientIds': clientIds},
+      receiveTimeout: slowRequest,
     ),
   );
 
