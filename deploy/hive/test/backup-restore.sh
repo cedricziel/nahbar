@@ -86,7 +86,8 @@ compose exec -T backup backup-now
 dump="$(dumps | head -1)"
 dumpname="$(basename "$dump")"
 expect "one encrypted dump is written" "$(dumps | count)" 1
-expect "the dump is age-encrypted" "$(head -c 21 "$dump")" "age-encryption.org/v1"
+# The container writes as root with private modes; read its files from inside.
+expect "the dump is age-encrypted" "$(compose exec -T backup head -c 21 "/backups/$dumpname")" "age-encryption.org/v1"
 status="$(compose exec -T backup cat /var/lib/nahbar-backup/status.json)"
 expect "the status names the dump" "$(status_field file)" "$dumpname"
 expect "the status carries the dump's sha256" "$(status_field sha256)" \
@@ -106,7 +107,7 @@ expect "restore refuses an existing database" "$(fails restore)" yes
 
 # The upload path, with a local directory as the rclone target.
 compose exec -T -e BACKUP_RCLONE_REMOTE=/backups/offsite backup backup-now 2>/dev/null
-expect "the upload copies the newest dump" "$(ls "$BACKUP_DIR/offsite")" \
+expect "the upload copies the newest dump" "$(compose exec -T backup ls /backups/offsite)" \
   "$(basename "$(dumps | tail -1)")"
 
 exit "$failures"
