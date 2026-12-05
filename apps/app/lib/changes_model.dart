@@ -1,0 +1,373 @@
+import 'api_mapping.dart';
+
+/// German names of the entities the change history records, plus the ones
+/// business events refer to.
+const _entityLabels = {
+  'absence': 'Abwesenheit',
+  'api_key': 'API-Schlüssel',
+  'assignment': 'Auftrag',
+  'budget_rate': 'Budgetsatz',
+  'client': 'Kunde',
+  'client_document': 'Kundendokument',
+  'datev_settings': 'DATEV-Einstellungen',
+  'dunning_entry': 'Mahnung',
+  'dunning_fees': 'Mahngebühren',
+  'employee': 'Mitarbeiter:in',
+  'invoice': 'Rechnung',
+  'invoice_line': 'Rechnungsposition',
+  'mileage_rate': 'Kilometersatz',
+  'payer': 'Kostenträger',
+  'pending_action': 'Assistentenaktion',
+  'retention_settings': 'Aufbewahrungsfristen',
+  'schedule': 'Dienstplan',
+  'service_price_version': 'Leistungspreis',
+  'service_type': 'Leistungsart',
+  'tenant': 'Mandant',
+  'tool': 'Assistentenwerkzeug',
+  'travel_statement': 'Fahrtkostenabrechnung',
+  'trip': 'Fahrt',
+  'user': 'Zugang',
+  'visit': 'Einsatz',
+  'visit_attachment': 'Anhang',
+  'webhook_subscription': 'Webhook',
+};
+
+/// The entities offered in the page's filter, in the order of their German names.
+final changeEntityOptions = Map.fromEntries(
+  _entityLabels.entries.toList()..sort((a, b) => a.value.compareTo(b.value)),
+);
+
+String entityLabel(String entity) => _entityLabels[entity] ?? entity;
+
+const changeOpLabels = {
+  'create': 'Anlage',
+  'update': 'Änderung',
+  'delete': 'Löschung',
+};
+
+const _verbs = {
+  'create': 'angelegt',
+  'update': 'geändert',
+  'delete': 'gelöscht',
+  'set': 'festgelegt',
+  'export': 'exportiert',
+};
+
+const changeChannelLabels = {
+  'app': 'App',
+  'api': 'API',
+  'mcp': 'MCP',
+  'assistant': 'Assistent',
+  'system': 'System',
+  'public': 'Öffentlich',
+};
+
+String channelLabel(String channel) => changeChannelLabels[channel] ?? channel;
+
+/// Business events whose name is a sentence of its own. A key `action/entity`
+/// wins over a key `action`.
+const _eventTitles = {
+  'issue': 'Rechnung gestellt',
+  'pay': 'Rechnung bezahlt',
+  'cancel/invoice': 'Rechnung storniert',
+  'generate/invoice': 'Rechnung erstellt',
+  'generate/travel_statement': 'Fahrtkostenabrechnung erstellt',
+  'dunning': 'Mahnung erstellt',
+  'checkin': 'Einsatz eingecheckt',
+  'checkout': 'Einsatz ausgecheckt',
+  'approve/absence': 'Abwesenheit genehmigt',
+  'approve/travel_statement': 'Fahrtkostenabrechnung genehmigt',
+  'reject/absence': 'Abwesenheit abgelehnt',
+  'reject/travel_statement': 'Fahrtkostenabrechnung abgelehnt',
+  'publish': 'Dienstplan veröffentlicht',
+  'split': 'Auftrag geteilt',
+  'correct': 'Fahrt korrigiert',
+  'discard': 'Fahrt verworfen',
+  'attachment_add': 'Anhang hinzugefügt',
+  'document_add': 'Kundendokument hinzugefügt',
+  'change_password': 'Passwort geändert',
+  'issue_link': 'Zugangslink erstellt',
+  'rotate_secret': 'Webhook-Geheimnis erneuert',
+  'end_planning_at_contract_end': 'Planung zum Vertragsende beendet',
+  'end_planning_at_exit': 'Planung zum Austritt beendet',
+  'assistant.propose': 'Assistent schlägt eine Aktion vor',
+  'assistant.confirm': 'Assistentenaktion bestätigt',
+  'assistant.tool': 'Assistent ruft ein Werkzeug auf',
+  'assistant.tool.error': 'Werkzeug des Assistenten fehlgeschlagen',
+};
+
+String _eventTitle(String action, String entity) {
+  final known = _eventTitles['$action/$entity'] ?? _eventTitles[action];
+  if (known != null) return known;
+  return '${entityLabel(entity)} ${_verbs[action] ?? action}';
+}
+
+/// German names of table columns, shared by every entity that has them.
+/// Columns missing here show their technical name.
+const _fieldLabels = {
+  'account_holder': 'Kontoinhaber',
+  'active': 'Aktiv',
+  'actual_end': 'Tatsächliches Ende',
+  'actual_start': 'Tatsächlicher Beginn',
+  'amount_cents': 'Betrag',
+  'anonymized_at': 'Anonymisiert am',
+  'archived_at': 'Archiviert am',
+  'assignment_id': 'Auftrag',
+  'assignment_signed': 'Abtretung unterschrieben',
+  'assignment_valid_from': 'Abtretung gültig ab',
+  'assignment_valid_until': 'Abtretung gültig bis',
+  'bank_name': 'Bank',
+  'bic': 'BIC',
+  'billing_mode': 'Abrechnungsart',
+  'billing_record_retention_years': 'Aufbewahrung Abrechnung (Jahre)',
+  'birth_date': 'Geburtsdatum',
+  'budget_cents': 'Budget',
+  'cancels_invoice_id': 'Storniert Rechnung',
+  'care_level': 'Pflegegrad',
+  'care_record_retention_years': 'Aufbewahrung Pflegedokumentation (Jahre)',
+  'category': 'Kategorie',
+  'changed': 'Geändert seit Veröffentlichung',
+  'city': 'Ort',
+  'client_id': 'Kunde',
+  'code': 'Kürzel',
+  'contacts': 'Kontaktpersonen',
+  'created_at': 'Angelegt am',
+  'datev_client_number': 'DATEV-Mandantennummer',
+  'datev_consultant_number': 'DATEV-Beraternummer',
+  'datev_debtor_account': 'DATEV-Debitorenkonto',
+  'datev_revenue_account': 'DATEV-Erlöskonto',
+  'description': 'Beschreibung',
+  'distance_km': 'Entfernung (km)',
+  'due_date': 'Fällig am',
+  'dunning_fee1_cents': 'Mahngebühr Stufe 1',
+  'dunning_fee2_cents': 'Mahngebühr Stufe 2',
+  'dunning_fee3_cents': 'Mahngebühr Stufe 3',
+  'email': 'E-Mail',
+  'employee_id': 'Mitarbeiter:in',
+  'employment_type': 'Beschäftigungsart',
+  'end_date': 'Ende',
+  'exit_date': 'Austrittsdatum',
+  'first_name': 'Vorname',
+  'home_address': 'Wohnanschrift',
+  'iban': 'IBAN',
+  'ik_number': 'IK-Nummer',
+  'insurance_number': 'Versichertennummer',
+  'invoice_footer': 'Rechnungsfuß',
+  'invoice_id': 'Rechnung',
+  'issued_at': 'Rechnung gestellt am',
+  'last_name': 'Nachname',
+  'leg': 'Teilstrecke',
+  'level': 'Stufe',
+  'line_no': 'Position',
+  'location': 'Standort',
+  'logo_url': 'Logo',
+  'name': 'Name',
+  'notes': 'Notizen',
+  'number': 'Nummer',
+  'original_employee_id': 'Ursprüngliche Mitarbeiter:in',
+  'paid_at': 'Bezahlt am',
+  'password_changed_at': 'Passwort geändert am',
+  'payer_id': 'Kostenträger',
+  'period_end': 'Zeitraum bis',
+  'period_start': 'Zeitraum ab',
+  'phone': 'Telefon',
+  'planned_end': 'Geplantes Ende',
+  'planned_start': 'Geplanter Beginn',
+  'price_cents': 'Preis',
+  'published_at': 'Veröffentlicht am',
+  'qualifications': 'Qualifikationen',
+  'quantity_minutes': 'Dauer (Minuten)',
+  'rate_cents': 'Satz',
+  'rescheduled_from': 'Verschoben von',
+  'role': 'Rolle',
+  'service_type_id': 'Leistungsart',
+  'slug': 'Kürzel',
+  'start_date': 'Beginn',
+  'start_time': 'Beginn (Uhrzeit)',
+  'status': 'Status',
+  'street': 'Straße',
+  'subtotal_cents': 'Zwischensumme',
+  'tax_id': 'Steuernummer',
+  'team': 'Team',
+  'total_cents': 'Gesamtbetrag',
+  'type': 'Art',
+  'unit': 'Einheit',
+  'unit_price_cents': 'Einzelpreis',
+  'valid_from': 'Gültig ab',
+  'valid_to': 'Gültig bis',
+  'vacation_carryover': 'Resturlaub Vorjahr',
+  'vacation_days': 'Urlaubstage',
+  'verhinderung_budget_cents': 'Budget Verhinderungspflege',
+  'voice_note_url': 'Sprachmemo',
+  'weekday': 'Wochentag',
+  'weekly_hours': 'Wochenstunden',
+  'end_time': 'Ende (Uhrzeit)',
+  'zip': 'Postleitzahl',
+};
+
+String fieldLabel(String field) => _fieldLabels[field] ?? field;
+
+DateTime _time(Object? value) => DateTime.parse(value as String).toLocal();
+
+String? _text(Object? value) =>
+    value is String && value.isNotEmpty ? value : null;
+
+/// One recorded change of a data row: who changed which fields of which
+/// record, and as which version of it.
+class ChangeEntry {
+  ChangeEntry.fromJson(Json data)
+    : at = _time(data['at']),
+      op = data['op'] as String,
+      entity = data['entity'] as String,
+      entityId = data['entityId'] as String,
+      version = (data['version'] as num).toInt(),
+      changedFields = [
+        for (final field in data['changedFields'] as List? ?? const [])
+          field as String,
+      ],
+      actor = _actor(data),
+      channel = data['channel'] as String? ?? 'system';
+
+  final DateTime at;
+
+  /// `create`, `update` or `delete`.
+  final String op;
+  final String entity;
+  final String entityId;
+  final int version;
+  final List<String> changedFields;
+
+  /// The person, else the API key, else the system itself.
+  final String actor;
+  final String channel;
+
+  /// "Kunde geändert".
+  String get title => _eventTitle(op, entity);
+
+  /// The fields an update changed, by their German names. A creation or
+  /// deletion touches every column, so it names none.
+  String? get fieldsLabel => op == 'update' && changedFields.isNotEmpty
+      ? changedFields.map(fieldLabel).join(', ')
+      : null;
+}
+
+String _actor(Json data) =>
+    _text(data['actorName']) ??
+    (data['apiKeyId'] != null ? 'API-Schlüssel' : 'System');
+
+/// An entry of the change log: a business event or a data change of its own.
+sealed class ChangeLogItem {
+  const ChangeLogItem();
+}
+
+/// A data change that no business event explains, e.g. one made by a job.
+class ChangeLogStandalone extends ChangeLogItem {
+  const ChangeLogStandalone(this.change);
+  final ChangeEntry change;
+}
+
+/// A business event with the row changes its transaction made.
+class ChangeEvent extends ChangeLogItem {
+  ChangeEvent.fromJson(Json data)
+    : at = _time(data['at']),
+      action = data['action'] as String,
+      entity = data['entity'] as String,
+      actor = _actor(data),
+      channel = data['channel'] as String? ?? 'system',
+      reason = switch (data['after']) {
+        {'reason': final String reason} when reason.isNotEmpty => reason,
+        _ => null,
+      },
+      changes = [
+        for (final row in jsonRows(data['changes'])) ChangeEntry.fromJson(row),
+      ],
+      changesTotal = (data['changesTotal'] as num?)?.toInt() ?? 0;
+
+  final DateTime at;
+  final String action;
+  final String entity;
+
+  /// The person, else the API key, else the system itself.
+  final String actor;
+
+  /// Absent for events written before the log recorded channels.
+  final String channel;
+
+  /// Why the action happened, when it was rejected or discarded.
+  final String? reason;
+
+  /// The row changes shown under the event; the API caps them.
+  final List<ChangeEntry> changes;
+  final int changesTotal;
+
+  String get title => _eventTitle(action, entity);
+  int get hiddenChanges => changesTotal - changes.length;
+}
+
+/// One page of the log and where the next one starts.
+class ChangeFeed {
+  ChangeFeed.fromJson(Json data)
+    : items = [
+        for (final row in jsonRows(data['items']))
+          switch (row['kind']) {
+            'event' => ChangeEvent.fromJson(row),
+            _ => ChangeLogStandalone(ChangeEntry.fromJson(row)),
+          },
+      ],
+      nextCursor = data['nextCursor'] as String?;
+
+  final List<ChangeLogItem> items;
+  final String? nextCursor;
+}
+
+/// The filters of the change log; empty text and null mean "all".
+class ChangeFilter {
+  const ChangeFilter({
+    this.from,
+    this.to,
+    this.entity = '',
+    this.actorUserId = '',
+    this.op = '',
+    this.channel = '',
+  });
+
+  final DateTime? from;
+  final DateTime? to;
+  final String entity;
+  final String actorUserId;
+  final String op;
+  final String channel;
+
+  ChangeFilter copyWith({
+    DateTime? Function()? from,
+    DateTime? Function()? to,
+    String? entity,
+    String? actorUserId,
+    String? op,
+    String? channel,
+  }) => ChangeFilter(
+    from: from != null ? from() : this.from,
+    to: to != null ? to() : this.to,
+    entity: entity ?? this.entity,
+    actorUserId: actorUserId ?? this.actorUserId,
+    op: op ?? this.op,
+    channel: channel ?? this.channel,
+  );
+
+  bool get isEmpty =>
+      from == null &&
+      to == null &&
+      entity.isEmpty &&
+      actorUserId.isEmpty &&
+      op.isEmpty &&
+      channel.isEmpty;
+
+  Json toQuery() => {
+    if (from != null) 'from': apiDate(from!),
+    if (to != null) 'to': apiDate(to!),
+    if (entity.isNotEmpty) 'entity': entity,
+    if (actorUserId.isNotEmpty) 'actorUserId': actorUserId,
+    if (op.isNotEmpty) 'op': op,
+    if (channel.isNotEmpty) 'channel': channel,
+  };
+}

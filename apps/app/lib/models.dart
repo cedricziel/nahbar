@@ -39,6 +39,7 @@ const weekdayNames = [
 ];
 String weekdayShort(DateTime d) => _weekdayShort.format(d);
 String timeDe(DateTime d) => _time.format(d);
+String dateTimeDe(DateTime d) => '${dateDe(d)}, ${timeDe(d)}';
 String hours(double h) => '${h.toStringAsFixed(1).replaceAll('.', ',')} h';
 String percent(double p) => '${p.toStringAsFixed(0)} %';
 String initials(String first, String last) =>
