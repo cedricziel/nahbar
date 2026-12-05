@@ -164,17 +164,16 @@ class _EntityHistoryViewState extends State<EntityHistoryView> {
       }
       final history = snapshot.data;
       if (history == null) return const LinearProgressIndicator();
-      if (history.versions.isEmpty) {
-        return const EmptyState(
-          icon: Icons.history,
-          title: 'Noch kein Verlauf',
-          message: 'Für diesen Datensatz liegen noch keine Änderungen vor.',
-        );
-      }
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (!history.complete && history.since != null)
+          if (history.versions.isEmpty)
+            const EmptyState(
+              icon: Icons.history,
+              title: 'Noch kein Verlauf',
+              message: 'Für diesen Datensatz liegen noch keine Änderungen vor.',
+            )
+          else if (!history.complete && history.since != null)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: Text(
@@ -191,9 +190,45 @@ class _EntityHistoryViewState extends State<EntityHistoryView> {
             ),
             const SizedBox(height: 8),
           ],
+          const SizedBox(height: 16),
+          _ViewedBy(history.viewedBy),
         ],
       );
     },
+  );
+}
+
+/// Who opened the record, one row per person.
+class _ViewedBy extends StatelessWidget {
+  const _ViewedBy(this.viewers);
+  final List<Viewer> viewers;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const Text('Eingesehen von', style: AppText.h3),
+      const SizedBox(height: 8),
+      if (viewers.isEmpty)
+        const Text(
+          'Noch niemand hat diesen Datensatz eingesehen.',
+          style: AppText.small,
+        ),
+      for (final viewer in viewers)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                viewer.name,
+                style: AppText.body.copyWith(fontWeight: FontWeight.w600),
+              ),
+              Text(viewer.summary, style: AppText.small),
+            ],
+          ),
+        ),
+    ],
   );
 }
 

@@ -504,6 +504,26 @@ class InfoRow extends StatelessWidget {
   }
 }
 
+/// A bordered surface for one entry of a list, such as a log line.
+class EntryCard extends StatelessWidget {
+  const EntryCard({super.key, required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      color: NahbarColors.surface,
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: NahbarColors.border),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: children,
+    ),
+  );
+}
+
 class EmptyState extends StatelessWidget {
   const EmptyState({
     super.key,

@@ -8,10 +8,12 @@ import '../filter_bar.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'access_log.dart';
 import 'form_dialog.dart';
 
 /// The tenant's change log for office and pdl: business events with the data
-/// changes of their transaction under them, newest first.
+/// changes of their transaction under them, newest first. A second view lists
+/// the requests that were made, whether or not they changed anything.
 class ChangeLogPage extends StatefulWidget {
   const ChangeLogPage({super.key, this.state});
 
@@ -31,6 +33,11 @@ class _ChangeLogPageState extends State<ChangeLogPage> {
   var _loadingMore = false;
   ApiError? _error;
   var _people = const <String, String>{};
+  var _wantsAccess = false;
+
+  /// The access view needs the permission, which a session can lose while the
+  /// page is open.
+  bool get _showAccess => _wantsAccess && _app.canViewChangeLog;
 
   /// Counts filter changes, so a slow answer to an old filter is dropped.
   var _generation = 0;
@@ -95,6 +102,13 @@ class _ChangeLogPageState extends State<ChangeLogPage> {
 
   @override
   Widget build(BuildContext context) {
+    // The page's parent passes the same child on every rebuild, so the page
+    // listens itself: a session that loses the permission must stop showing
+    // the access entries at once.
+    return ListenableBuilder(listenable: _app, builder: _build);
+  }
+
+  Widget _build(BuildContext context, Widget? _) {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
       child: Column(
@@ -102,7 +116,9 @@ class _ChangeLogPageState extends State<ChangeLogPage> {
         children: [
           PageHeader(
             title: 'Änderungsprotokoll',
-            subtitle: 'Wer wann was geändert hat – Vorgänge mit den Datenänderungen darunter',
+            subtitle: _showAccess
+                ? 'Wer wann was aufgerufen hat – auch abgelehnte Anfragen'
+                : 'Wer wann was geändert hat – Vorgänge mit den Datenänderungen darunter',
             actions: [
               TextButton.icon(
                 onPressed: () => context.go('/settings'),
@@ -112,9 +128,20 @@ class _ChangeLogPageState extends State<ChangeLogPage> {
             ],
           ),
           const SizedBox(height: 18),
-          _Filters(filter: _filter, people: _people, onChanged: _filterBy),
-          const SizedBox(height: 16),
-          ..._body(),
+          if (_app.canViewChangeLog) ...[
+            _ViewSwitch(
+              showAccess: _showAccess,
+              onChanged: (value) => setState(() => _wantsAccess = value),
+            ),
+            const SizedBox(height: 16),
+          ],
+          if (_showAccess)
+            AccessLogView(state: _app, people: _people)
+          else ...[
+            _Filters(filter: _filter, people: _people, onChanged: _filterBy),
+            const SizedBox(height: 16),
+            ..._body(),
+          ],
         ],
       ),
     );
@@ -162,6 +189,28 @@ class _ChangeLogPageState extends State<ChangeLogPage> {
         ),
     ];
   }
+}
+
+/// Switches between what changed and what was requested.
+class _ViewSwitch extends StatelessWidget {
+  const _ViewSwitch({required this.showAccess, required this.onChanged});
+
+  final bool showAccess;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.centerLeft,
+    child: SegmentedButton<bool>(
+      showSelectedIcon: false,
+      segments: const [
+        ButtonSegment(value: false, label: Text('Änderungen')),
+        ButtonSegment(value: true, label: Text('Zugriffe')),
+      ],
+      selected: {showAccess},
+      onSelectionChanged: (selection) => onChanged(selection.single),
+    ),
+  );
 }
 
 class _Filters extends StatelessWidget {
@@ -237,31 +286,12 @@ class _Filters extends StatelessWidget {
   }
 }
 
-class _Card extends StatelessWidget {
-  const _Card({required this.children});
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(14),
-    decoration: BoxDecoration(
-      color: NahbarColors.surface,
-      borderRadius: BorderRadius.circular(14),
-      border: Border.all(color: NahbarColors.border),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: children,
-    ),
-  );
-}
-
 class _EventCard extends StatelessWidget {
   const _EventCard(this.event);
   final ChangeEvent event;
 
   @override
-  Widget build(BuildContext context) => _Card(
+  Widget build(BuildContext context) => EntryCard(
     children: [
       Text(event.title, style: AppText.h3),
       const SizedBox(height: 2),
@@ -324,7 +354,7 @@ class _ChangeCard extends StatelessWidget {
   final ChangeEntry change;
 
   @override
-  Widget build(BuildContext context) => _Card(
+  Widget build(BuildContext context) => EntryCard(
     children: [
       Text(change.title, style: AppText.h3),
       const SizedBox(height: 2),

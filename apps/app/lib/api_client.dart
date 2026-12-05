@@ -1335,6 +1335,18 @@ class ApiClient {
     ),
   );
 
+  /// One page of the tenant's access log, newest first.
+  Future<AccessFeed> access(
+    AccessFilter filter, {
+    String? cursor,
+    int limit = 50,
+  }) async => AccessFeed.fromJson(
+    await _request(
+      '/access',
+      query: {...filter.toQuery(), 'cursor': ?cursor, 'limit': limit},
+    ),
+  );
+
   Future<EntityHistory> entityHistory(String entity, String id) async =>
       EntityHistory.fromJson(await _request('/history/$entity/$id'));
 
