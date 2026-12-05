@@ -46,7 +46,13 @@ TRACE_HINT = re.compile(r"\bStory\b\W*:")
 TRACE = re.compile(r"^- \*\*Story:\*\* ((?:S\d+ AK\d+)(?:, S\d+ AK\d+)*)$")
 TAG = re.compile(r"^(\s*)//\s*Story:\s*([a-z0-9-]+):\s*(.+?)\s*$")
 PENDING = re.compile(r"\bpending\(")
-LITERAL = re.compile(r"\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\])*'|`[^`]*`")
+# Comments and string literals in Go and Dart, including block comments, raw
+# and triple-quoted strings that span lines.
+NOISE = re.compile(
+    r"/\*.*?\*/|//[^\n]*|\"\"\".*?\"\"\"|'''.*?'''|`[^`]*`"
+    r"|\"(?:\\.|[^\"\\\n])*\"|'(?:\\.|[^'\\\n])*'",
+    re.DOTALL,
+)
 JOB_ROW = re.compile(r"^\|\s*(J\d+)\s*\|\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|")
 STORY = re.compile(r"^### (S\d+):\s*(.+?)\s*$")
 STORY_FIELD = re.compile(r"^- (Phase|Jobs):\s*(.+?)\s*$")
@@ -116,28 +122,21 @@ def read_scenarios(errors):
     return found
 
 
-def code(line):
-    """The line without string literals and a trailing // comment."""
-    return LITERAL.sub('""', line).split("//", 1)[0]
-
-
-def test_body(lines, start):
-    """Code of the test that follows a tag: up to the point where its brackets
-    balance again, or one statement that ends with a semicolon."""
-    body, depth, opened = [], 0, False
-    for line in lines[start:]:
-        if TAG.match(line):
-            break
-        text = code(line)
-        body.append(text)
-        for char in text:
-            if char in "({[":
-                depth, opened = depth + 1, True
-            elif char in ")}]":
-                depth -= 1
-        if (opened and depth <= 0) or (depth == 0 and text.rstrip().endswith(";")):
-            break
-    return body
+def test_code(text):
+    """Code of the test at the start of text, without comments and strings:
+    up to where its brackets balance again, or one statement ending in ;."""
+    code = NOISE.sub('""', text)
+    depth, opened = 0, False
+    for i, char in enumerate(code):
+        if char in "({[":
+            depth, opened = depth + 1, True
+        elif char in ")}]":
+            depth -= 1
+            if opened and depth <= 0:
+                return code[: i + 1]
+        elif char == ";" and depth == 0:
+            return code[: i + 1]
+    return code
 
 
 def read_tags():
@@ -146,11 +145,11 @@ def read_tags():
             if path.suffix not in (".go", ".dart"):
                 continue
             lines = path.read_text(encoding="utf-8").splitlines()
-            for i, line in enumerate(lines):
-                if m := TAG.match(line):
-                    body = test_body(lines, i + 1)
-                    pending = any(PENDING.search(b) for b in body)
-                    yield path.relative_to(ROOT), i + 1, m.group(2), m.group(3), pending
+            tags = [(i, m) for i, line in enumerate(lines) if (m := TAG.match(line))]
+            for n, (i, m) in enumerate(tags):
+                end = tags[n + 1][0] if n + 1 < len(tags) else len(lines)
+                pending = bool(PENDING.search(test_code("\n".join(lines[i + 1 : end]))))
+                yield path.relative_to(ROOT), i + 1, m.group(2), m.group(3), pending
 
 
 def read_catalog(errors):
