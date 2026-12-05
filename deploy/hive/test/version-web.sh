@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Runs version-web.sh on a fake Flutter build in the web image's base image and
 # checks that the build's files move under v/<hash>/, that the bootstrap and
-# the service worker point there, and that the hash follows the content.
+# the service worker point there, that the hash follows the content, and that
+# compressible files get a gzip copy next to them.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -15,6 +16,7 @@ fake_build() {
   echo part >"$1/main.dart.js_1.part.js"
   echo wasm >"$1/canvaskit/canvaskit.wasm"
   echo font >"$1/assets/fonts/Roboto.ttf"
+  echo manifest >"$1/assets/AssetManifest.bin"
   echo html >"$1/index.html"
   echo icon >"$1/icons/Icon-192.png"
   cp ../../apps/app/web/flutter_bootstrap.js ../../apps/app/web/sw.js "$1/"
@@ -52,6 +54,12 @@ expect "bootstrap loads from v/<hash>/" "$(grep '^const BUILD_DIR' "$work/a/flut
   "const BUILD_DIR = \"v/$hash_a/\";"
 expect "service worker cache carries the hash" "$(grep '^const CACHE' "$work/a/sw.js")" \
   "const CACHE = 'nahbar-$hash_a';"
+for f in main.dart.js main.dart.js_1.part.js canvaskit/canvaskit.wasm assets/fonts/Roboto.ttf; do
+  expect "$f has a gzip copy of itself" "$(gzip -dc "$dir/$f.gz" 2>&1)" "$(cat "$dir/$f")"
+done
+for f in v/$hash_a/assets/AssetManifest.bin icons/Icon-192.png index.html flutter_bootstrap.js; do
+  expect "$f has no gzip copy" "$(yes_no test ! -e "$work/a/$f.gz")" yes
+done
 expect "flutter placeholders untouched" "$(head -1 "$work/a/flutter_bootstrap.js")" "{{flutter_js}}"
 
 exit "$failures"
