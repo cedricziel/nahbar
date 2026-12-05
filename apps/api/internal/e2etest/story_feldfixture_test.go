@@ -41,8 +41,8 @@ type feldFixture struct {
 
 func newFeldFixture(t *testing.T, office *session, clientAt, homeAt feldSpot) *feldFixture {
 	t.Helper()
-	now := time.Now().In(berlin)
-	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, berlin)
+	now := time.Now().In(time.Local)
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.Local)
 	f := &feldFixture{office: office, run: strings.ToLower(rand.Text()[:8]), homeLabel: "Testweg 2, 40217 Düsseldorf"}
 
 	for _, st := range office.must(t, http.StatusOK, "GET", "/api/v1/service-types", nil).items(t) {
@@ -113,7 +113,7 @@ func (f *feldFixture) plan(t *testing.T, hours ...int) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		f.visits[start.In(berlin).Hour()] = feldVisit{id: item["id"].(string), start: start}
+		f.visits[start.In(time.Local).Hour()] = feldVisit{id: item["id"].(string), start: start}
 	}
 }
 
