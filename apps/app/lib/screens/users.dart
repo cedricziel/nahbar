@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
+import '../access.dart';
 import '../api_client.dart';
 import '../app_state.dart';
 import '../theme.dart';
@@ -15,12 +16,20 @@ const roleLabels = {
   'client': 'Kundin/Kunde',
 };
 
-/// Roles a user with [actorRole] may grant; mirrors the API's limits.
-List<String> grantableRoles(String actorRole) => switch (actorRole) {
-  'office' => const ['office', 'pdl', 'teamlead', 'field', 'client'],
-  'pdl' => const ['teamlead', 'field', 'client'],
-  _ => const [],
-};
+/// Roles [actor] may grant: those whose permissions it holds itself. Granting
+/// user management takes every permission until the API lets pdl grant pdl
+/// (task 3.2).
+List<String> grantableRoles(Access actor) {
+  if (!actor.can('zugaenge.verwalten')) return const [];
+  final holdsAll = actor.covers(Access.systemRole('buero'));
+  return [
+    for (final role in roleLabels.keys)
+      if (Access.legacyRole(role) case final granted
+          when actor.covers(granted) &&
+              (holdsAll || !granted.can('zugaenge.verwalten')))
+        role,
+  ];
+}
 
 final _expiry = DateFormat('dd.MM.yyyy, HH:mm', 'de_DE');
 
@@ -39,8 +48,6 @@ class UsersCard extends StatefulWidget {
 class _UsersCardState extends State<UsersCard> {
   late final AppState _app = widget.state ?? appState;
   late Future<List<UserAccount>> _users = _app.getUsers();
-
-  String get _actorRole => _app.currentUser?.role ?? 'office';
 
   void _reload() => setState(() {
     _users = _app.getUsers();
@@ -63,7 +70,7 @@ class _UsersCardState extends State<UsersCard> {
       context: context,
       builder: (_) => _CreateUserDialog(
         app: _app,
-        roles: grantableRoles(_actorRole),
+        roles: grantableRoles(_app.access),
         users: users,
       ),
     );
@@ -102,7 +109,7 @@ class _UsersCardState extends State<UsersCard> {
   Future<void> _changeRole(UserAccount user) async {
     final family = user.role == 'client'
         ? const ['client']
-        : grantableRoles(_actorRole).where((r) => r != 'client').toList();
+        : grantableRoles(_app.access).where((r) => r != 'client').toList();
     final role = await showDialog<String>(
       context: context,
       builder: (context) => SimpleDialog(

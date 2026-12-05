@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
+import 'access.dart';
 import 'api_client.dart';
 import 'api_mapping.dart';
 import 'changes_model.dart';
@@ -51,14 +52,14 @@ class AppState extends ChangeNotifier {
   final _pending = <String>{};
   bool saving(String id) => _pending.contains(id);
 
-  /// The API role of the session, or the role a demo plays.
-  String get accessRole => currentUser?.role ?? _demoAccess;
-  String _demoAccess = 'office';
+  /// What the session may open and do, or what the demo persona may.
+  Access get access => currentUser?.access ?? _demoAccess;
+  Access _demoAccess = Access.systemRole('buero');
 
   /// The client a client login (or the client demo) looks after: its own
   /// record. The API sends a client only its own data; the demo picks one.
   Client? get ownClient {
-    if (accessRole != 'client') return null;
+    if (!access.isClient) return null;
     final own = connected ? clients : clients.where((c) => c.id == 'c1');
     return own.firstOrNull;
   }
@@ -75,15 +76,17 @@ class AppState extends ChangeNotifier {
         .toList();
   }
 
-  bool get canManageOffice => const {'office', 'pdl'}.contains(accessRole);
+  bool can(String permission, {Scope scope = Scope.eigene}) =>
+      access.can(permission, scope: scope);
 
-  /// Webhooks are the office's alone, as in the API; the demo has none.
-  bool get canManageWebhooks => connected && accessRole == 'office';
+  /// Whether the session reads every invoice of the tenant, not only its own.
+  bool get readsAllInvoices => can('rechnungen.lesen', scope: Scope.alle);
 
-  /// The change log and the history tabs are for office and pdl, as in the API.
-  bool get canViewChangeLog => connected && canManageOffice;
+  /// The change log and the history tabs need a server and the permission.
+  bool get canViewChangeLog => connected && can('aenderungen.lesen');
 
-  bool get canPlan => canManageOffice || accessRole == 'teamlead';
+  /// Webhooks need a server; the demo has none.
+  bool get canManageWebhooks => connected && can('webhooks.verwalten');
 
   Future<bool> connect(String email, String password) async {
     if (loading) return false;
@@ -112,14 +115,7 @@ class AppState extends ChangeNotifier {
       scheduleWeek = monday;
       userName = user.name;
       tenant = user.tenantName;
-      role = switch (user.role) {
-        'office' => _demoRole,
-        'pdl' => 'Pflegedienstleitung',
-        'teamlead' => 'Teamleitung',
-        'field' => 'Betreuungskraft',
-        'client' => 'Kunde',
-        _ => user.role,
-      };
+      role = user.access.roleNames.join(', ');
       online = true;
       _overlayQueue();
       await syncNow();
@@ -136,7 +132,7 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  /// Fetches everything [user]'s role may see and returns the changes that
+  /// Fetches everything [user] may see and returns the changes that
   /// apply it, so a failing request leaves the loaded data untouched.
   Future<List<void Function()>> _fetchAll(ApiUser user, DateTime monday) async {
     final updates = <void Function()>[];
@@ -148,50 +144,64 @@ class AppState extends ChangeNotifier {
       updates.add(() => _replaceAll(target, items));
     }
 
-    final field = user.role == 'field';
-    final client = user.role == 'client';
-    final dunningAccess = const {'office', 'pdl'}.contains(user.role);
-    final invoiceAccess = client || dunningAccess;
+    final access = user.access;
+    final client = access.isClient;
+    bool can(String permission, [Scope scope = Scope.eigene]) =>
+        access.can(permission, scope: scope);
+    final allClients = can('klienten.lesen', Scope.alle);
+    // A client sees half a year back and a quarter ahead.
+    Future<List<Visit>> clientVisits() => _api.visitsBetween(
+      monday.subtract(const Duration(days: 182)),
+      monday.add(const Duration(days: 91)),
+    );
     await Future.wait([
-      if (dunningAccess)
+      if (can('mahnungen.lesen'))
         _api.dunning().then(
           (overview) => updates.add(() {
             _replaceAll(dunning, overview.items);
             dunningFees = overview.fees;
           }),
         ),
-      if (!client)
+      if (can('fahrten.lesen'))
         _api.mileageRates().then(
           (rates) => updates.add(() {
             _replaceAll(mileageRates, rates.items);
             mileageRateCents = rates.current;
           }),
         ),
-      if (dunningAccess)
+      if (!client && can('bankverbindung.lesen'))
         _api.tenantSettings().then(
           (settings) => updates.add(() {
             billing = settings.billing;
             retention = settings.retention;
           }),
         ),
-      load(clients, field ? null : _api.clients),
-      load(employees, field || client ? null : _api.employees),
+      load(clients, can('klienten.lesen') ? _api.clients : null),
+      load(
+        employees,
+        can('mitarbeitende.lesen', Scope.alle) ? _api.employees : null,
+      ),
       load(serviceTypes, _api.serviceTypes),
-      load(payers, field || client ? null : _api.payers),
-      load(absences, client ? null : _api.absences),
-      load(invoices, invoiceAccess ? _api.invoices : null),
+      load(payers, allClients ? _api.payers : null),
+      load(absences, can('abwesenheiten.lesen') ? _api.absences : null),
+      load(invoices, can('rechnungen.lesen') ? _api.invoices : null),
       load(
         visits,
-        client
-            ? () => _api.visitsBetween(
-                monday.subtract(const Duration(days: 182)),
-                monday.add(const Duration(days: 91)),
-              )
+        !can('einsaetze.lesen')
+            ? null
+            : client
+            ? clientVisits
             : _api.visits,
       ),
-      load(trips, client ? null : _api.trips),
-      load(statements, client ? null : _api.statements),
-      load(assignments, field || client ? null : () => _api.schedule(monday)),
+      load(trips, can('fahrten.lesen') ? _api.trips : null),
+      load(
+        statements,
+        can('fahrtkostenabrechnungen.lesen') ? _api.statements : null,
+      ),
+      load(
+        assignments,
+        can('dienstplan.lesen') ? () => _api.schedule(monday) : null,
+      ),
     ]);
     return updates;
   }
@@ -224,7 +234,7 @@ class AppState extends ChangeNotifier {
   void openDemo({
     String name = _demoName,
     String demoRole = _demoRole,
-    String access = 'office',
+    Access? access,
   }) {
     if (loading) return;
     if (connected) {
@@ -261,7 +271,7 @@ class AppState extends ChangeNotifier {
     tenant = _demoTenant;
     userName = name;
     role = demoRole;
-    _demoAccess = access;
+    _demoAccess = access ?? Access.systemRole('buero');
     notifyListeners();
   }
 
@@ -360,7 +370,7 @@ class AppState extends ChangeNotifier {
   Future<void> deleteApiKey(String id) => _api.deleteApiKey(id);
 
   Future<List<ConnectedApp>> getConnectedApps() =>
-      _api.connectedApps(tenant: canManageOffice);
+      _api.connectedApps(tenant: can('zugaenge.verwalten'));
   Future<void> disconnectApp(String id) => _api.disconnectApp(id);
 
   Future<void> setPasswordWithLink(String token, String password) =>
@@ -490,7 +500,7 @@ class AppState extends ChangeNotifier {
 
   /// Tenant-wide figures come from the API only for staff; a client login
   /// works with the lists it may read and a demo session with local data.
-  bool get _staffApi => connected && currentUser?.role != 'client';
+  bool get _staffApi => connected && !access.isClient;
 
   /// Dashboard figures: from the API when connected, derived from the local
   /// lists in demo mode, where only the team and location filters apply to
@@ -514,10 +524,10 @@ class AppState extends ChangeNotifier {
   }
 
   /// Issued invoices, narrowed to the dashboard's team and location when
-  /// connected. Only billing roles may read invoices; others get none.
+  /// connected. Only sessions reading all invoices get them from the API.
   Future<List<Invoice>> openInvoiceList(DashboardQuery query) async {
     if (!_staffApi) return invoices.where((i) => i.status == 'issued').toList();
-    return canManageOffice ? _api.openInvoices(query) : const [];
+    return readsAllInvoices ? _api.openInvoices(query) : const [];
   }
 
   /// Ids of the invoices with visits of [team] and [location]; null when

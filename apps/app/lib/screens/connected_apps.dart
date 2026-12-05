@@ -47,7 +47,7 @@ class _ConnectedAppsState extends State<ConnectedApps> {
       final at? => 'Zuletzt genutzt: ${dateDe(at)}, ${timeDe(at)}',
       null => 'Noch nie genutzt',
     };
-    final owner = appState.canManageOffice
+    final owner = appState.can('zugaenge.verwalten')
         ? '${app.userName} (${roleLabels[app.userRole] ?? app.userRole}) · '
         : '';
     return '$owner${app.redirectHost} · Verbunden am ${dateDe(app.connectedAt)} · $used';

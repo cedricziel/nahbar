@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../access.dart';
 import '../api_client.dart';
 import '../app_state.dart';
 import '../models.dart';
@@ -105,7 +106,7 @@ class _SchedulePageState extends State<SchedulePage> {
             actions: [
               OutlinedButton.icon(
                 onPressed:
-                    appState.canPlan &&
+                    appState.can('dienstplan.bearbeiten') &&
                         !saving &&
                         staff.isNotEmpty &&
                         activeClients.isNotEmpty &&
@@ -116,7 +117,7 @@ class _SchedulePageState extends State<SchedulePage> {
                 label: const Text('Einsatz'),
               ),
               FilledButton.icon(
-                onPressed: appState.canPlan && !saving
+                onPressed: appState.can('dienstplan.bearbeiten') && !saving
                     ? () => _publish(context, monday)
                     : null,
                 icon: const Icon(Icons.check_circle_outline, size: 18),
@@ -349,7 +350,7 @@ List<Employee> _planningStaff(AppState app, DateTime from) => app.employees
           e.employedFrom(from) &&
           (!app.connected ||
               (e.active &&
-                  (app.currentUser?.role != 'teamlead' ||
+                  (app.can('dienstplan.bearbeiten', scope: Scope.alle) ||
                       e.team == app.currentUser?.team))),
     )
     .toList();
@@ -939,7 +940,7 @@ class _Draggable extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!appState.canPlan) return child;
+    if (!appState.can('dienstplan.bearbeiten')) return child;
     final feedback = Material(
       color: Colors.transparent,
       child: Container(
@@ -1195,7 +1196,7 @@ class _ConflictRow extends StatelessWidget {
                         style: const TextStyle(fontSize: 12),
                       ),
                       TextButton(
-                        onPressed: appState.canPlan
+                        onPressed: appState.can('dienstplan.bearbeiten')
                             ? () => onSubstitute(slot)
                             : null,
                         child: const Text('Vertretung vorschlagen'),
@@ -1409,7 +1410,7 @@ class _SubstituteBanner extends StatelessWidget {
                     '${_weekdayShort[slot.weekday - 1]} ${slot.start} · ${slot.clientName} · bisher ${_employeeName(slot.employeeId)}',
                     style: const TextStyle(fontSize: 12),
                   ),
-                  if (appState.canPlan)
+                  if (appState.can('dienstplan.bearbeiten'))
                     TextButton(
                       onPressed: () =>
                           showSubstituteDialog(context, slot, monday),
@@ -1499,7 +1500,7 @@ DateTime _mondayOf(DateTime date) =>
 
 /// Offers what a planner can do with the visit behind [slot].
 void showSlotActions(BuildContext context, Assignment slot, DateTime monday) {
-  if (!appState.canPlan) return;
+  if (!appState.can('dienstplan.bearbeiten')) return;
   showDialog(
     context: context,
     builder: (dialogContext) => SimpleDialog(
@@ -1800,7 +1801,7 @@ void showSubstituteDialog(
   Assignment slot,
   DateTime monday,
 ) {
-  if (!appState.canPlan) return;
+  if (!appState.can('dienstplan.bearbeiten')) return;
   final day = DateTime(
     monday.year,
     monday.month,

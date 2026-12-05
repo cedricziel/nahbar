@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:nahbar/access.dart';
 import 'package:nahbar/api_client.dart';
 import 'package:nahbar/app_state.dart';
 import 'package:nahbar/screens/users.dart';
@@ -175,10 +176,13 @@ void main() {
   });
 
   test('pdl may not grant office or pdl', () {
-    expect(grantableRoles('pdl'), isNot(contains('office')));
-    expect(grantableRoles('pdl'), isNot(contains('pdl')));
-    expect(grantableRoles('office'), contains('office'));
-    expect(grantableRoles('teamlead'), isEmpty);
+    expect(grantableRoles(Access.systemRole('pdl')), [
+      'teamlead',
+      'field',
+      'client',
+    ]);
+    expect(grantableRoles(Access.systemRole('buero')), roleLabels.keys);
+    expect(grantableRoles(Access.systemRole('teamleitung')), isEmpty);
   });
 
   test('a link points at the set-password page of the app', () {

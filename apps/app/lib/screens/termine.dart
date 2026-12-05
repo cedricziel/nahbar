@@ -80,7 +80,7 @@ class _TerminePageState extends State<TerminePage> {
               ExportButton(file: export),
               FilledButton.icon(
                 onPressed:
-                    !appState.canPlan ||
+                    !appState.can('dienstplan.bearbeiten') ||
                         appState.saving('schedule') ||
                         appState.clients.isEmpty ||
                         appState.employees.isEmpty

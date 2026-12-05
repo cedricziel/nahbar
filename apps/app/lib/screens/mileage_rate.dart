@@ -25,7 +25,7 @@ class MileageRateCard extends StatelessWidget {
       builder: (context, _) => SectionCard(
         title: 'Kilometerpauschale',
         subtitle: 'Gilt für Fahrten ab dem Gültigkeitsdatum',
-        action: app.canManageOffice
+        action: app.can('kilometersaetze.festlegen')
             ? FilledButton(
                 onPressed: () => showDialog<void>(
                   context: context,

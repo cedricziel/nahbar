@@ -2,19 +2,24 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nahbar/access.dart';
 import 'package:nahbar/app_state.dart';
 import 'package:nahbar/download.dart';
 import 'package:nahbar/theme.dart';
 
-/// Replaces the global [appState] with a demo session for [access] whose
+/// Replaces the global [appState] with a demo session for system [role] whose
 /// saver keeps the files in [saved]. Restore [original] in a tearDown.
 ({AppState original, List<Download> saved}) demoSavingFiles({
-  String access = 'office',
+  String role = 'buero',
 }) {
   final original = appState;
   final saved = <Download>[];
   appState = AppState(saver: (file) async => saved.add(file))
-    ..openDemo(name: 'Test Person', demoRole: access, access: access);
+    ..openDemo(
+      name: 'Test Person',
+      demoRole: role,
+      access: Access.systemRole(role),
+    );
   return (original: original, saved: saved);
 }
 

@@ -58,12 +58,16 @@ String initialRoute() {
     appState.openDemo(
       name: 'Sabine Vogt',
       demoRole: 'Betreuungskraft',
-      access: 'field',
+      access: Access.systemRole('betreuungskraft'),
     );
     return '/field';
   }
   if (demo == 'kunde') {
-    appState.openDemo(name: 'Anna Berger', demoRole: 'Kunde', access: 'client');
+    appState.openDemo(
+      name: 'Anna Berger',
+      demoRole: 'Kunde',
+      access: Access.systemRole('kunde'),
+    );
     return '/betreuung';
   }
   if (demo == 'client') return '/clients/c1';
@@ -76,11 +80,11 @@ String initialRoute() {
 final appRouter = createRouter(initialRoute());
 
 /// The app's routes. Every navigation passes [redirectFor], so a deep link to
-/// a page the role may not open lands on the role's home instead.
+/// a page the session may not open lands on its home instead.
 GoRouter createRouter(String initialLocation) => GoRouter(
   initialLocation: initialLocation,
   observers: telemetryNavigatorObservers(),
-  redirect: (_, state) => redirectFor(appState.accessRole, state.uri.path),
+  redirect: (_, state) => redirectFor(appState.access, state.uri.path),
   routes: [
     GoRoute(path: '/', redirect: (_, _) => '/login'),
     GoRoute(path: '/login', builder: (_, _) => const LoginPage()),

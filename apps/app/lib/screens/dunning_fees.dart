@@ -40,7 +40,7 @@ class _DunningFeesCardState extends State<DunningFeesCard> {
   bool _saved = false;
   bool _saving = false;
 
-  bool get _canEdit => !_app.connected || _app.currentUser?.role == 'office';
+  bool get _canEdit => !_app.connected || _app.can('mahnwesen.einstellen');
 
   @override
   void initState() {

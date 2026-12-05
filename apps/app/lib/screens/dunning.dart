@@ -43,7 +43,8 @@ class DunningPage extends StatelessWidget {
               ),
               FilledButton.icon(
                 onPressed:
-                    appState.canManageOffice && !appState.dunningRunActive
+                    appState.can('mahnungen.erstellen') &&
+                        !appState.dunningRunActive
                     ? () => _startRun(context)
                     : null,
                 icon: const Icon(Icons.play_arrow, size: 18),
@@ -449,7 +450,7 @@ class DunningLetterButton extends StatelessWidget {
 }
 
 bool _canEscalate(DunningItem item) =>
-    appState.canManageOffice &&
+    appState.can('mahnungen.erstellen') &&
     !appState.dunningRunActive &&
     item.nextLevel > 0;
 

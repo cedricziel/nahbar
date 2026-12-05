@@ -371,11 +371,17 @@ void main() {
 
   group('access', () {
     test('office and pdl open the page, other roles do not', () {
-      expect(mayOpen('office', '/settings/changes'), isTrue);
-      expect(mayOpen('pdl', '/settings/changes'), isTrue);
-      expect(mayOpen('teamlead', '/settings/changes'), isFalse);
-      expect(mayOpen('field', '/settings/changes'), isFalse);
-      expect(mayOpen('client', '/settings/changes'), isFalse);
+      expect(mayOpen(Access.systemRole('buero'), '/settings/changes'), isTrue);
+      expect(mayOpen(Access.systemRole('pdl'), '/settings/changes'), isTrue);
+      expect(
+        mayOpen(Access.systemRole('teamleitung'), '/settings/changes'),
+        isFalse,
+      );
+      expect(
+        mayOpen(Access.systemRole('betreuungskraft'), '/settings/changes'),
+        isFalse,
+      );
+      expect(mayOpen(Access.systemRole('kunde'), '/settings/changes'), isFalse);
     });
 
     testWidgets('settings link the page for pdl and hide it for teamlead', (

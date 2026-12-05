@@ -18,15 +18,14 @@ class SearchHit {
 const _maxHitsPerKind = 5;
 
 /// Clients and staff by name, invoices by number or client, from the lists the
-/// app has already loaded for the tenant. Kinds the role may not open are left
+/// app has already loaded for the tenant. Kinds the session may not open are left
 /// out.
 List<SearchHit> searchHits(AppState state, String query) {
   final term = query.trim().toLowerCase();
   if (term.isEmpty) return const [];
   bool matches(String text) => text.toLowerCase().contains(term);
-  final role = state.accessRole;
   Iterable<SearchHit> take(String root, Iterable<SearchHit> hits) =>
-      mayOpen(role, root) ? hits.take(_maxHitsPerKind) : const [];
+      mayOpen(state.access, root) ? hits.take(_maxHitsPerKind) : const [];
   return [
     ...take('/clients', [
       for (final c in state.clients)

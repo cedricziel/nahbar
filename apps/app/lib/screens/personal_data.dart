@@ -307,7 +307,7 @@ class _RetentionCardState extends State<RetentionCard> {
   String? _careError, _billingError, _failure;
   bool _saving = false, _saved = false;
 
-  bool get _canEdit => !_app.connected || _app.currentUser?.role == 'office';
+  bool get _canEdit => !_app.connected || _app.can('mandant.verwalten');
 
   @override
   void initState() {

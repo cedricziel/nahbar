@@ -54,8 +54,7 @@ class _InvoicesPageState extends State<InvoicesPage> {
 
   AppState get _state => widget.state ?? appState;
 
-  bool get _scopable =>
-      _state.connected && _state.currentUser?.role != 'client';
+  bool get _scopable => _state.connected && !_state.access.isClient;
 
   @override
   void initState() {
@@ -184,14 +183,15 @@ class _InvoicesPageState extends State<InvoicesPage> {
             subtitle: '${scoped.length} Belege · Abrechnung je Kostenträger',
             actions: [
               OutlinedButton.icon(
-                onPressed: _state.connected && _state.canManageOffice
+                onPressed:
+                    _state.connected && _state.can('buchhaltung.exportieren')
                     ? () => showInvoiceExportDialog(context, _state)
                     : null,
                 icon: const Icon(Icons.file_download_outlined, size: 16),
                 label: const Text('Export'),
               ),
               FilledButton.icon(
-                onPressed: _state.canManageOffice
+                onPressed: _state.can('rechnungen.erstellen')
                     ? () => showInvoiceCreateDialog(context, state: _state)
                     : null,
                 icon: const Icon(Icons.add, size: 18),
@@ -517,8 +517,10 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final wide = constraints.maxWidth >= 760;
-                final canSave =
-                    _state.canManageOffice && !_state.saving(inv.id);
+                final idle = !_state.saving(inv.id);
+                final canIssue = idle && _state.can('rechnungen.ausstellen');
+                final canPay = idle && _state.can('zahlungen.erfassen');
+                final canCancel = idle && _state.can('rechnungen.stornieren');
                 return SizedBox(
                   height: 70,
                   child: Row(
@@ -583,7 +585,7 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                         const SizedBox(width: 8),
                         if (inv.status == 'draft')
                           FilledButton(
-                            onPressed: canSave
+                            onPressed: canIssue
                                 ? () => issueInvoiceConfirming(
                                     context,
                                     _state,
@@ -594,7 +596,7 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                           )
                         else if (inv.status == 'issued')
                           FilledButton(
-                            onPressed: canSave
+                            onPressed: canPay
                                 ? () => runApiAction(
                                     context,
                                     () => _state.payInvoice(inv.id),
@@ -605,7 +607,7 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                         if (inv.canCancel) ...[
                           const SizedBox(width: 8),
                           OutlinedButton(
-                            onPressed: canSave ? () => _cancel(inv) : null,
+                            onPressed: canCancel ? () => _cancel(inv) : null,
                             child: const Text('Stornieren'),
                           ),
                         ],
@@ -626,11 +628,11 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                                 file: 'proof.pdf',
                                 state: _state,
                               );
-                            } else if (value == 'issue' && canSave) {
+                            } else if (value == 'issue' && canIssue) {
                               issueInvoiceConfirming(context, _state, inv.id);
-                            } else if (value == 'cancel' && canSave) {
+                            } else if (value == 'cancel' && canCancel) {
                               _cancel(inv);
-                            } else if (value == 'pay' && canSave) {
+                            } else if (value == 'pay' && canPay) {
                               runApiAction(
                                 context,
                                 () => _state.payInvoice(inv.id),

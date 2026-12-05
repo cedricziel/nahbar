@@ -126,7 +126,7 @@ class _DashboardPageState extends State<DashboardPage> {
   /// The figures and lists the page shows, for the month and scope selected.
   Download _report() {
     final summary = _summary;
-    final billing = _state.canManageOffice;
+    final billing = _state.readsAllInvoices;
     return csvDownload('bericht', [
       CsvTable(
         const ['Kennzahl', 'Wert'],
@@ -245,7 +245,7 @@ class _DashboardPageState extends State<DashboardPage> {
                 file: _loading || _error != null ? null : _report,
               ),
               FilledButton.icon(
-                onPressed: _state.canPlan
+                onPressed: _state.can('dienstplan.bearbeiten')
                     ? () => context.go('/schedule')
                     : null,
                 icon: const Icon(Icons.add, size: 18),
@@ -343,7 +343,7 @@ class _DashboardPageState extends State<DashboardPage> {
                   footnote: 'Zielkorridor 70–100 %',
                 ),
               ),
-              if (_state.canManageOffice)
+              if (_state.readsAllInvoices)
                 _tile(
                   'invoices',
                   _invoiceRoute,
@@ -447,7 +447,7 @@ class _DashboardPageState extends State<DashboardPage> {
                   ],
                 ),
               );
-              final invoices = !_state.canManageOffice
+              final invoices = !_state.readsAllInvoices
                   ? null
                   : SectionCard(
                       title: 'Offene Rechnungen',
