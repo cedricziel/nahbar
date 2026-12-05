@@ -3,6 +3,9 @@ package api
 func (s *Server) einsaetzeRoutes(m moduleRouter) {
 	m.get("/visits", "", s.listVisits)
 	m.get("/visits/{id}", "", s.getVisit)
+	m.post("/visits", "einsaetze.korrigieren", s.addVisitAfterTheFact)
+	m.post("/visits/{id}/cancel", "einsaetze.korrigieren", s.cancelVisit)
+	m.put("/visits/{id}/actual-times", "einsaetze.korrigieren", s.correctVisitTimes)
 	m.post("/visits/{id}/substitute", "einsaetze.umplanen", s.substituteVisit)
 	m.put("/visits/{id}/reschedule", "einsaetze.umplanen", s.rescheduleVisit)
 	m.post("/visits/{id}/checkin", "", s.idempotent(s.checkIn))

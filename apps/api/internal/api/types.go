@@ -344,7 +344,15 @@ type Visit struct {
 	// position; the time was still recorded.
 	StartPositionMissing bool `json:"startPositionMissing"`
 	EndPositionMissing   bool `json:"endPositionMissing"`
-	employeeFirstName    string
+	// Why the office cancelled the visit or marked it missed, and whether a
+	// cancellation came at short notice.
+	StatusReason string `json:"statusReason"`
+	ShortNotice  bool   `json:"shortNotice"`
+	// Why the office set the actual times; empty when check-in and check-out did.
+	CorrectionReason string `json:"correctionReason"`
+	// The office entered the visit after the fact; nobody planned it.
+	ManualEntry       bool `json:"manualEntry"`
+	employeeFirstName string
 }
 
 type Trip struct {

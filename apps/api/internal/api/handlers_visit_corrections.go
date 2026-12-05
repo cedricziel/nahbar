@@ -1,0 +1,258 @@
+package api
+
+import (
+	"errors"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5"
+)
+
+// maxVisitDuration bounds the actual times the office may set; a longer visit
+// is a typing error.
+const maxVisitDuration = 24 * time.Hour
+
+type cancelVisitRequest struct {
+	Status      string `json:"status"`
+	Reason      string `json:"reason"`
+	ShortNotice bool   `json:"shortNotice"`
+}
+
+type visitTimesRequest struct {
+	ActualStart time.Time `json:"actualStart"`
+	ActualEnd   time.Time `json:"actualEnd"`
+	Reason      string    `json:"reason"`
+}
+
+type manualVisitRequest struct {
+	ClientID      string `json:"clientId"`
+	EmployeeID    string `json:"employeeId"`
+	ServiceTypeID string `json:"serviceTypeId"`
+	visitTimesRequest
+}
+
+func (s *Server) cancelVisit(w http.ResponseWriter, r *http.Request) {
+	var req cancelVisitRequest
+	if decode(r, &req) != nil {
+		fail(w, http.StatusBadRequest, "invalid payload")
+		return
+	}
+	item, refusal := s.env(r).cancelVisit(chi.URLParam(r, "id"), req)
+	if refusal != nil {
+		refusal.write(w)
+		return
+	}
+	writeJSON(w, http.StatusOK, item)
+}
+
+func (s *Server) correctVisitTimes(w http.ResponseWriter, r *http.Request) {
+	var req visitTimesRequest
+	if decode(r, &req) != nil {
+		fail(w, http.StatusBadRequest, "invalid payload")
+		return
+	}
+	item, refusal := s.env(r).correctVisitTimes(chi.URLParam(r, "id"), req)
+	if refusal != nil {
+		refusal.write(w)
+		return
+	}
+	s.rebuildTripChain(r, item.EmployeeID, item.ID)
+	writeJSON(w, http.StatusOK, item)
+}
+
+func (s *Server) addVisitAfterTheFact(w http.ResponseWriter, r *http.Request) {
+	var req manualVisitRequest
+	if decode(r, &req) != nil {
+		fail(w, http.StatusBadRequest, "invalid payload")
+		return
+	}
+	item, refusal := s.env(r).addVisitAfterTheFact(req)
+	if refusal != nil {
+		refusal.write(w)
+		return
+	}
+	s.rebuildTripChain(r, item.EmployeeID, item.ID)
+	writeJSON(w, http.StatusCreated, item)
+}
+
+// cancelVisit records that a planned or started visit did not take place:
+// "cancelled" when the client called it off, "missed" otherwise.
+func (e actionEnv) cancelVisit(id string, req cancelVisitRequest) (Visit, *actionError) {
+	reason := strings.TrimSpace(req.Reason)
+	if req.Status != "cancelled" && req.Status != "missed" {
+		return Visit{}, refuse(http.StatusBadRequest, "status must be cancelled or missed")
+	}
+	if reason == "" {
+		return Visit{}, refuse(http.StatusBadRequest, "a reason is required")
+	}
+	v, refusal := e.lockVisitForCorrection(id)
+	if refusal != nil {
+		return Visit{}, refusal
+	}
+	if v.status != "planned" && v.status != "in_progress" {
+		return Visit{}, refuse(http.StatusConflict, "only planned or started visits can be cancelled")
+	}
+	shortNotice := req.ShortNotice && req.Status == "cancelled"
+	if _, err := e.Q.Exec(e.Ctx, `
+		UPDATE visits SET status=$1, status_reason=$2, short_notice=$3 WHERE tenant_id=$4 AND id=$5`,
+		req.Status, reason, shortNotice, e.Claims.TenantID, id); err != nil {
+		return Visit{}, refuse(http.StatusInternalServerError, "could not cancel visit")
+	}
+	action := "cancel"
+	if req.Status == "missed" {
+		action = "miss"
+	}
+	e.audit(action, "visit", id, map[string]any{"status": v.status},
+		map[string]any{"status": req.Status, "reason": reason, "shortNotice": shortNotice})
+	return e.loadVisit(id)
+}
+
+// correctVisitTimes sets the actual times of a visit and completes it, which
+// also closes a visit nobody checked out of.
+func (e actionEnv) correctVisitTimes(id string, req visitTimesRequest) (Visit, *actionError) {
+	reason, refusal := checkVisitTimes(req)
+	if refusal != nil {
+		return Visit{}, refusal
+	}
+	v, refusal := e.lockVisitForCorrection(id)
+	if refusal != nil {
+		return Visit{}, refusal
+	}
+	if v.status == "cancelled" || v.status == "missed" {
+		return Visit{}, refuse(http.StatusConflict, "a cancelled or missed visit cannot be corrected")
+	}
+	if _, err := e.Q.Exec(e.Ctx, `
+		UPDATE visits SET status='completed', actual_start=$1, actual_end=$2, correction_reason=$3,
+		       price_cents=CASE WHEN price_cents=0 THEN service_price_at(service_type_id, $4::date) ELSE price_cents END
+		WHERE tenant_id=$5 AND id=$6`,
+		req.ActualStart, req.ActualEnd, reason, v.plannedStart.In(time.Local).Format(dayLayout),
+		e.Claims.TenantID, id); err != nil {
+		return Visit{}, refuse(http.StatusInternalServerError, "could not correct visit")
+	}
+	e.audit("correct_times", "visit", id,
+		map[string]any{"status": v.status, "actualStart": v.actualStart, "actualEnd": v.actualEnd},
+		map[string]any{"status": "completed", "actualStart": req.ActualStart, "actualEnd": req.ActualEnd, "reason": reason})
+	return e.loadVisit(id)
+}
+
+// addVisitAfterTheFact enters a completed visit nobody planned, for instance
+// when the carer's phone was dead. It is published at once, so the carer and
+// the client see it like any other visit.
+func (e actionEnv) addVisitAfterTheFact(req manualVisitRequest) (Visit, *actionError) {
+	c := e.Claims
+	if !mustUUID(req.ClientID) || !mustUUID(req.EmployeeID) || !mustUUID(req.ServiceTypeID) {
+		return Visit{}, refuse(http.StatusBadRequest, "clientId, employeeId and serviceTypeId are required")
+	}
+	reason, refusal := checkVisitTimes(req.visitTimesRequest)
+	if refusal != nil {
+		return Visit{}, refusal
+	}
+	var team string
+	err := e.Q.QueryRow(e.Ctx, `SELECT team FROM employees WHERE tenant_id=$1 AND id=$2`, c.TenantID, req.EmployeeID).Scan(&team)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Visit{}, refuse(http.StatusNotFound, "employee not found")
+	}
+	if err != nil {
+		return Visit{}, refuse(http.StatusInternalServerError, "could not load employee")
+	}
+	if !canManageTeam(c, "einsaetze.korrigieren", team, req.EmployeeID) {
+		return Visit{}, refuse(http.StatusForbidden, "employee belongs to another team")
+	}
+	var clientFound, serviceFound bool
+	if err := e.Q.QueryRow(e.Ctx, `
+		SELECT EXISTS (SELECT 1 FROM clients WHERE tenant_id=$1 AND id=$2),
+		       EXISTS (SELECT 1 FROM service_types WHERE tenant_id=$1 AND id=$3)`,
+		c.TenantID, req.ClientID, req.ServiceTypeID).Scan(&clientFound, &serviceFound); err != nil {
+		return Visit{}, refuse(http.StatusInternalServerError, "could not load visit data")
+	}
+	if !clientFound {
+		return Visit{}, refuse(http.StatusNotFound, "client not found")
+	}
+	if !serviceFound {
+		return Visit{}, refuse(http.StatusNotFound, "service type not found")
+	}
+
+	var id string
+	if err := e.Q.QueryRow(e.Ctx, `
+		INSERT INTO visits (tenant_id, client_id, employee_id, service_type_id, planned_start, planned_end,
+			actual_start, actual_end, status, price_cents, correction_reason, manual_entry, published_at)
+		VALUES ($1,$2,$3,$4,$5,$6,$5,$6,'completed',service_price_at($4,$7::date),$8,true,now())
+		RETURNING id::text`,
+		c.TenantID, req.ClientID, req.EmployeeID, req.ServiceTypeID, req.ActualStart, req.ActualEnd,
+		req.ActualStart.In(time.Local).Format(dayLayout), reason).Scan(&id); err != nil {
+		return Visit{}, refuse(http.StatusInternalServerError, "could not add visit")
+	}
+	e.audit("manual_entry", "visit", id, nil, map[string]any{
+		"clientId": req.ClientID, "employeeId": req.EmployeeID, "serviceTypeId": req.ServiceTypeID,
+		"actualStart": req.ActualStart, "actualEnd": req.ActualEnd, "reason": reason})
+	return e.loadVisit(id)
+}
+
+// checkVisitTimes returns the trimmed reason of a plausible correction.
+func checkVisitTimes(req visitTimesRequest) (string, *actionError) {
+	reason := strings.TrimSpace(req.Reason)
+	switch {
+	case reason == "":
+		return "", refuse(http.StatusBadRequest, "a reason is required")
+	case req.ActualStart.IsZero() || !req.ActualEnd.After(req.ActualStart):
+		return "", refuse(http.StatusBadRequest, "actualStart and actualEnd must be valid times and the end after the start")
+	case req.ActualEnd.After(time.Now()):
+		return "", refuse(http.StatusBadRequest, "the end must not lie in the future")
+	case req.ActualEnd.Sub(req.ActualStart) > maxVisitDuration:
+		return "", refuse(http.StatusBadRequest, "a visit must not last longer than 24 hours")
+	}
+	return reason, nil
+}
+
+type lockedVisit struct {
+	status                 string
+	plannedStart           time.Time
+	actualStart, actualEnd *time.Time
+}
+
+// lockVisitForCorrection locks a visit the caller may correct. A visit on an
+// invoice, even a draft, keeps its state: the invoice lines were summed from it.
+func (e actionEnv) lockVisitForCorrection(id string) (lockedVisit, *actionError) {
+	c := e.Claims
+	if !mustUUID(id) {
+		return lockedVisit{}, refuse(http.StatusNotFound, "visit not found")
+	}
+	var (
+		v                          lockedVisit
+		employeeID, team, invoiced string
+	)
+	err := e.Q.QueryRow(e.Ctx, `
+		SELECT v.status, v.planned_start, v.actual_start, v.actual_end, v.employee_id::text, e.team,
+		       COALESCE(i.status, '')
+		FROM visits v JOIN employees e ON e.id=v.employee_id
+		LEFT JOIN invoices i ON i.id=v.invoice_id
+		WHERE v.tenant_id=$1 AND v.id=$2 FOR UPDATE OF v`, c.TenantID, id).
+		Scan(&v.status, &v.plannedStart, &v.actualStart, &v.actualEnd, &employeeID, &team, &invoiced)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return lockedVisit{}, refuse(http.StatusNotFound, "visit not found")
+	}
+	if err != nil {
+		return lockedVisit{}, refuse(http.StatusInternalServerError, "could not load visit")
+	}
+	if !canManageTeam(c, "einsaetze.korrigieren", team, employeeID) {
+		return lockedVisit{}, refuse(http.StatusForbidden, "visit belongs to another team")
+	}
+	switch invoiced {
+	case "":
+	case "draft":
+		return lockedVisit{}, refuse(http.StatusConflict, "visit is on a draft invoice")
+	default:
+		return lockedVisit{}, refuse(http.StatusConflict, "visit is already invoiced")
+	}
+	return v, nil
+}
+
+func (e actionEnv) loadVisit(id string) (Visit, *actionError) {
+	item, err := scanVisit(e.Q.QueryRow(e.Ctx, visitSelect+" WHERE v.tenant_id=$1 AND v.id=$2", e.Claims.TenantID, id))
+	if err != nil {
+		return Visit{}, refuse(http.StatusInternalServerError, "could not load visit")
+	}
+	return item, nil
+}
