@@ -1002,6 +1002,16 @@ class ApiClient {
     ),
   );
 
+  Future<EntityHistory> entityHistory(String entity, String id) async =>
+      EntityHistory.fromJson(await _request('/history/$entity/$id'));
+
+  Future<VersionDetail> entityVersion(
+    String entity,
+    String id,
+    int version,
+  ) async =>
+      VersionDetail.fromJson(await _request('/history/$entity/$id/$version'));
+
   Future<List<WebhookSubscription>> webhooks() =>
       _list('/webhooks', WebhookSubscription.fromJson);
 

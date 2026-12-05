@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'api_mapping.dart';
+import 'models.dart';
 
 /// German names of the entities the change history records, plus the ones
 /// business events refer to.
@@ -212,6 +215,10 @@ DateTime _time(Object? value) => DateTime.parse(value as String).toLocal();
 String? _text(Object? value) =>
     value is String && value.isNotEmpty ? value : null;
 
+/// "Anna Muster · App · 02.12.2026, 09:15".
+String bylineOf(String actor, String channel, DateTime at) =>
+    '$actor · ${channelLabel(channel)} · ${dateTimeDe(at)}';
+
 /// One recorded change of a data row: who changed which fields of which
 /// record, and as which version of it.
 class ChangeEntry {
@@ -240,6 +247,8 @@ class ChangeEntry {
   /// The person, else the API key, else the system itself.
   final String actor;
   final String channel;
+
+  String get byline => bylineOf(actor, channel, at);
 
   /// "Kunde geändert".
   String get title => _eventTitle(op, entity);
@@ -301,6 +310,7 @@ class ChangeEvent extends ChangeLogItem {
   final int changesTotal;
 
   String get title => _eventTitle(action, entity);
+  String get byline => bylineOf(actor, channel, at);
   int get hiddenChanges => changesTotal - changes.length;
 }
 
@@ -371,3 +381,82 @@ class ChangeFilter {
     if (channel.isNotEmpty) 'channel': channel,
   };
 }
+
+/// The versions of one record, newest first.
+class EntityHistory {
+  EntityHistory.fromJson(Json data)
+    : complete = data['complete'] == true,
+      since = data['since'] is String ? _time(data['since']) : null,
+      versions = [
+        for (final row in jsonRows(data['versions'])) ChangeEntry.fromJson(row),
+      ];
+
+  /// False when the record is older than the capture, so the first version is
+  /// not its creation.
+  final bool complete;
+
+  /// When the history begins.
+  final DateTime? since;
+  final List<ChangeEntry> versions;
+}
+
+/// One field that a version changed.
+class FieldDifference {
+  const FieldDifference(this.field, this.before, this.after);
+  final String field;
+  final Object? before;
+  final Object? after;
+
+  String get label => fieldLabel(field);
+}
+
+/// Columns that identify the row and never say anything about a change.
+const _technicalFields = {'id', 'tenant_id'};
+
+/// A version with the record's state before and after it.
+class VersionDetail {
+  VersionDetail.fromJson(Json data)
+    : entry = ChangeEntry.fromJson(data),
+      _state = data['state'] as Json?,
+      _previousState = data['previousState'] as Json?;
+
+  final ChangeEntry entry;
+  final Json? _state;
+  final Json? _previousState;
+
+  /// The fields this version changed, against the version before it. An update
+  /// lists the fields it changed; a creation and a deletion list the values
+  /// that were set or removed.
+  List<FieldDifference> get differences {
+    final fields = entry.op == 'update'
+        ? entry.changedFields
+        : entry.changedFields.where(
+            (field) => (_state ?? _previousState)?[field] != null,
+          );
+    return [
+      for (final field in fields)
+        if (!_technicalFields.contains(field))
+          FieldDifference(field, _previousState?[field], _state?[field]),
+    ];
+  }
+}
+
+final _timestamp = RegExp(r'^\d{4}-\d{2}-\d{2}T');
+final _day = RegExp(r'^\d{4}-\d{2}-\d{2}$');
+
+/// A recorded value as a reader expects it: German dates, euros for amounts in
+/// cents, "Ja" and "Nein", and a dash for nothing.
+String formatChangeValue(String field, Object? value) => switch (value) {
+  null => '–',
+  true => 'Ja',
+  false => 'Nein',
+  num() when field.endsWith('_cents') => euro(value.round(), precise: true),
+  String() when value.isEmpty => '–',
+  String() when _timestamp.hasMatch(value) => dateTimeDe(
+    DateTime.parse(value).toLocal(),
+  ),
+  String() when _day.hasMatch(value) => dateDe(DateTime.parse(value)),
+  String() => value,
+  List() || Map() => jsonEncode(value),
+  _ => '$value',
+};

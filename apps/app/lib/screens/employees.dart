@@ -9,6 +9,7 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'employee_dialog.dart';
 import 'personal_data.dart';
+import 'history.dart';
 import 'vacation.dart' show showAbsenceDialog;
 
 class EmployeesPage extends StatefulWidget {
@@ -493,219 +494,223 @@ class EmployeeDetailPage extends StatelessWidget {
             ),
           ),
           Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      final wide = constraints.maxWidth > 1000;
-                      final stats = SectionCard(
-                        title: 'Monat im Überblick',
-                        child: Column(
-                          children: [
-                            Row(
-                              children: [
-                                _BigStat(
-                                  label: 'Soll',
-                                  value: hours(e.targetHours),
-                                  color: NahbarColors.muted,
-                                ),
-                                _BigStat(
-                                  label: 'Plan',
-                                  value: hours(e.plannedHours),
-                                  color: NahbarColors.blue,
-                                ),
-                                _BigStat(
-                                  label: 'Ist',
-                                  value: hours(e.actualHours),
-                                  color: NahbarColors.teal,
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 16),
-                            SoftProgress(value: e.utilization, height: 9),
-                            const SizedBox(height: 8),
-                            Row(
-                              children: [
-                                Text(
-                                  '${percent(e.utilization)} Auslastung',
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
+            child: HistoryTabs(
+              entity: 'employee',
+              entityId: e.id,
+              overview: SingleChildScrollView(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final wide = constraints.maxWidth > 1000;
+                        final stats = SectionCard(
+                          title: 'Monat im Überblick',
+                          child: Column(
+                            children: [
+                              Row(
+                                children: [
+                                  _BigStat(
+                                    label: 'Soll',
+                                    value: hours(e.targetHours),
+                                    color: NahbarColors.muted,
                                   ),
-                                ),
-                                const Spacer(),
-                                Text('Ziel 80–95 %', style: AppText.small),
-                              ],
-                            ),
-                            const Divider(height: 28),
-                            InfoRow(
-                              label: 'Resturlaub',
-                              value:
-                                  '${e.vacationRemaining.toStringAsFixed(0)} von ${e.vacationDays.toStringAsFixed(0)} Tagen',
-                              icon: Icons.beach_access_outlined,
-                            ),
-                            InfoRow(
-                              label: 'Qualifikationen',
-                              value: e.qualifications.join(', '),
-                              icon: Icons.workspace_premium_outlined,
-                            ),
-                          ],
-                        ),
-                      );
-                      final absencesCard = SectionCard(
-                        title: 'Abwesenheiten',
-                        action: TextButton(
-                          onPressed: () =>
-                              showAbsenceDialog(context, employee: e),
-                          child: const Text('Urlaub eintragen'),
-                        ),
-                        child: Column(
-                          children: [
-                            for (final a in absences)
-                              Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 7,
-                                ),
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      a.type == 'sick'
-                                          ? Icons.sick_outlined
-                                          : Icons.beach_access_outlined,
-                                      size: 17,
-                                      color: a.type == 'sick'
-                                          ? NahbarColors.rose
-                                          : NahbarColors.amber,
-                                    ),
-                                    const SizedBox(width: 9),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            a.typeLabel,
-                                            style: const TextStyle(
-                                              fontSize: 12.5,
-                                              fontWeight: FontWeight.w600,
-                                            ),
-                                          ),
-                                          Text(
-                                            '${dateDe(a.start)} – ${dateDe(a.end)} · ${a.days.toStringAsFixed(0)} Tage',
-                                            style: AppText.small,
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    StatusChip(
-                                      a.status == 'approved'
-                                          ? 'Genehmigt'
-                                          : a.status == 'requested'
-                                          ? 'Offen'
-                                          : 'Abgelehnt',
-                                      a.status == 'approved'
-                                          ? NahbarColors.green
-                                          : a.status == 'requested'
-                                          ? NahbarColors.amber
-                                          : NahbarColors.rose,
-                                    ),
-                                  ],
-                                ),
+                                  _BigStat(
+                                    label: 'Plan',
+                                    value: hours(e.plannedHours),
+                                    color: NahbarColors.blue,
+                                  ),
+                                  _BigStat(
+                                    label: 'Ist',
+                                    value: hours(e.actualHours),
+                                    color: NahbarColors.teal,
+                                  ),
+                                ],
                               ),
-                            if (absences.isEmpty)
-                              const Padding(
-                                padding: EdgeInsets.all(16),
-                                child: Text(
-                                  'Keine Abwesenheiten.',
-                                  style: AppText.small,
-                                ),
-                              ),
-                          ],
-                        ),
-                      );
-                      if (!wide)
-                        return Column(
-                          children: [
-                            stats,
-                            const SizedBox(height: 16),
-                            absencesCard,
-                          ],
-                        );
-                      return Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(child: stats),
-                          const SizedBox(width: 16),
-                          Expanded(child: absencesCard),
-                        ],
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 16),
-                  SectionCard(
-                    title: 'Wiederkehrende Einsätze',
-                    subtitle: '${assignments.length} Serien in dieser Woche',
-                    child: Column(
-                      children: [
-                        for (final a in assignments.take(8))
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 7),
-                            child: Row(
-                              children: [
-                                Container(
-                                  width: 42,
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 5,
-                                  ),
-                                  alignment: Alignment.center,
-                                  decoration: BoxDecoration(
-                                    color: NahbarColors.tealSoft,
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: Text(
-                                    [
-                                      'Mo',
-                                      'Di',
-                                      'Mi',
-                                      'Do',
-                                      'Fr',
-                                      'Sa',
-                                      'So',
-                                    ][a.weekday - 1],
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w700,
-                                      color: NahbarColors.teal,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                SizedBox(
-                                  width: 90,
-                                  child: Text(
-                                    '${a.start}–${a.end}',
+                              const SizedBox(height: 16),
+                              SoftProgress(value: e.utilization, height: 9),
+                              const SizedBox(height: 8),
+                              Row(
+                                children: [
+                                  Text(
+                                    '${percent(e.utilization)} Auslastung',
                                     style: const TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,
                                     ),
                                   ),
-                                ),
-                                Expanded(
-                                  child: Text(
-                                    '${a.clientName} · ${a.serviceName}',
-                                    style: const TextStyle(fontSize: 12.5),
+                                  const Spacer(),
+                                  Text('Ziel 80–95 %', style: AppText.small),
+                                ],
+                              ),
+                              const Divider(height: 28),
+                              InfoRow(
+                                label: 'Resturlaub',
+                                value:
+                                    '${e.vacationRemaining.toStringAsFixed(0)} von ${e.vacationDays.toStringAsFixed(0)} Tagen',
+                                icon: Icons.beach_access_outlined,
+                              ),
+                              InfoRow(
+                                label: 'Qualifikationen',
+                                value: e.qualifications.join(', '),
+                                icon: Icons.workspace_premium_outlined,
+                              ),
+                            ],
+                          ),
+                        );
+                        final absencesCard = SectionCard(
+                          title: 'Abwesenheiten',
+                          action: TextButton(
+                            onPressed: () =>
+                                showAbsenceDialog(context, employee: e),
+                            child: const Text('Urlaub eintragen'),
+                          ),
+                          child: Column(
+                            children: [
+                              for (final a in absences)
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 7,
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        a.type == 'sick'
+                                            ? Icons.sick_outlined
+                                            : Icons.beach_access_outlined,
+                                        size: 17,
+                                        color: a.type == 'sick'
+                                            ? NahbarColors.rose
+                                            : NahbarColors.amber,
+                                      ),
+                                      const SizedBox(width: 9),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              a.typeLabel,
+                                              style: const TextStyle(
+                                                fontSize: 12.5,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                            Text(
+                                              '${dateDe(a.start)} – ${dateDe(a.end)} · ${a.days.toStringAsFixed(0)} Tage',
+                                              style: AppText.small,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      StatusChip(
+                                        a.status == 'approved'
+                                            ? 'Genehmigt'
+                                            : a.status == 'requested'
+                                            ? 'Offen'
+                                            : 'Abgelehnt',
+                                        a.status == 'approved'
+                                            ? NahbarColors.green
+                                            : a.status == 'requested'
+                                            ? NahbarColors.amber
+                                            : NahbarColors.rose,
+                                      ),
+                                    ],
                                   ),
                                 ),
-                              ],
-                            ),
+                              if (absences.isEmpty)
+                                const Padding(
+                                  padding: EdgeInsets.all(16),
+                                  child: Text(
+                                    'Keine Abwesenheiten.',
+                                    style: AppText.small,
+                                  ),
+                                ),
+                            ],
                           ),
-                      ],
+                        );
+                        if (!wide)
+                          return Column(
+                            children: [
+                              stats,
+                              const SizedBox(height: 16),
+                              absencesCard,
+                            ],
+                          );
+                        return Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(child: stats),
+                            const SizedBox(width: 16),
+                            Expanded(child: absencesCard),
+                          ],
+                        );
+                      },
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 16),
+                    SectionCard(
+                      title: 'Wiederkehrende Einsätze',
+                      subtitle: '${assignments.length} Serien in dieser Woche',
+                      child: Column(
+                        children: [
+                          for (final a in assignments.take(8))
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 7),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    width: 42,
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 5,
+                                    ),
+                                    alignment: Alignment.center,
+                                    decoration: BoxDecoration(
+                                      color: NahbarColors.tealSoft,
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Text(
+                                      [
+                                        'Mo',
+                                        'Di',
+                                        'Mi',
+                                        'Do',
+                                        'Fr',
+                                        'Sa',
+                                        'So',
+                                      ][a.weekday - 1],
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                        color: NahbarColors.teal,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  SizedBox(
+                                    width: 90,
+                                    child: Text(
+                                      '${a.start}–${a.end}',
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                  Expanded(
+                                    child: Text(
+                                      '${a.clientName} · ${a.serviceName}',
+                                      style: const TextStyle(fontSize: 12.5),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

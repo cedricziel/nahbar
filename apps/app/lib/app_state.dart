@@ -366,6 +366,13 @@ class AppState extends ChangeNotifier {
 
   Future<ChangeFeed> getChanges(ChangeFilter filter, {String? cursor}) =>
       _api.changes(filter, cursor: cursor);
+  Future<EntityHistory> getEntityHistory(String entity, String id) =>
+      _api.entityHistory(entity, id);
+  Future<VersionDetail> getEntityVersion(
+    String entity,
+    String id,
+    int version,
+  ) => _api.entityVersion(entity, id, version);
   Future<List<WebhookSubscription>> getWebhooks() => _api.webhooks();
   Future<WebhookSubscription> getWebhook(String id) => _api.webhook(id);
   Future<List<WebhookEventType>> getWebhookEventTypes() =>

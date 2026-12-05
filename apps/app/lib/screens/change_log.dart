@@ -123,7 +123,13 @@ class _ChangeLogPageState extends State<ChangeLogPage> {
   List<Widget> _body() {
     if (_loading) return const [LinearProgressIndicator()];
     if (_error case final error?) {
-      return [_LoadError(message: error.message, onRetry: _load)];
+      return [
+        LoadError(
+          title: 'Das Änderungsprotokoll konnte nicht geladen werden.',
+          error: error,
+          onRetry: _load,
+        ),
+      ];
     }
     if (_items.isEmpty) {
       return [
@@ -231,28 +237,6 @@ class _Filters extends StatelessWidget {
   }
 }
 
-class _LoadError extends StatelessWidget {
-  const _LoadError({required this.message, required this.onRetry});
-
-  final String message;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      const Text(
-        'Das Änderungsprotokoll konnte nicht geladen werden.',
-        textAlign: TextAlign.center,
-        style: TextStyle(color: NahbarColors.rose),
-      ),
-      const SizedBox(height: 4),
-      Text(message, textAlign: TextAlign.center, style: AppText.small),
-      const SizedBox(height: 10),
-      OutlinedButton(onPressed: onRetry, child: const Text('Erneut versuchen')),
-    ],
-  );
-}
-
 class _Card extends StatelessWidget {
   const _Card({required this.children});
   final List<Widget> children;
@@ -272,9 +256,6 @@ class _Card extends StatelessWidget {
   );
 }
 
-String _byline(String actor, String channel, DateTime at) =>
-    '$actor · ${channelLabel(channel)} · ${dateTimeDe(at)}';
-
 class _EventCard extends StatelessWidget {
   const _EventCard(this.event);
   final ChangeEvent event;
@@ -284,7 +265,7 @@ class _EventCard extends StatelessWidget {
     children: [
       Text(event.title, style: AppText.h3),
       const SizedBox(height: 2),
-      Text(_byline(event.actor, event.channel, event.at), style: AppText.small),
+      Text(event.byline, style: AppText.small),
       if (event.reason case final reason?) ...[
         const SizedBox(height: 6),
         Text('Begründung: $reason', style: AppText.body),
@@ -347,10 +328,7 @@ class _ChangeCard extends StatelessWidget {
     children: [
       Text(change.title, style: AppText.h3),
       const SizedBox(height: 2),
-      Text(
-        _byline(change.actor, change.channel, change.at),
-        style: AppText.small,
-      ),
+      Text(change.byline, style: AppText.small),
       if (change.fieldsLabel case final fields?) ...[
         const SizedBox(height: 6),
         Text(fields, style: AppText.body),

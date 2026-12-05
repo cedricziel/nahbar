@@ -17,6 +17,7 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'password.dart';
 import 'sync_conflicts.dart';
+import 'history.dart';
 
 void _leaveField(BuildContext context) {
   if (context.canPop()) {
@@ -1142,305 +1143,312 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [NahbarColors.tealDark, NahbarColors.teal],
+      body: HistoryTabs(
+        entity: 'visit',
+        entityId: visit.id,
+        overview: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [NahbarColors.tealDark, NahbarColors.teal],
+                ),
+                borderRadius: BorderRadius.circular(18),
               ),
-              borderRadius: BorderRadius.circular(18),
-            ),
-            child: Column(
-              children: [
-                Text(
-                  running
-                      ? 'Einsatz läuft'
-                      : visit.status == 'completed'
-                      ? 'Einsatz abgeschlossen'
-                      : 'Bereit zum Start',
-                  style: const TextStyle(
-                    color: Colors.white70,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  _formatDuration(elapsed),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 38,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  '${visit.serviceName} · Check-in 10:30 Uhr',
-                  style: const TextStyle(color: Colors.white60, fontSize: 11),
-                ),
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: _navigate,
-                        icon: const Icon(Icons.map_outlined, size: 16),
-                        label: const Text('Navigation'),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.white,
-                          side: const BorderSide(color: Colors.white30),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: FilledButton.icon(
-                        onPressed: _saving || visit.status != 'planned'
-                            ? null
-                            : () async {
-                                setState(() => _saving = true);
-                                await _checkIn(context, visit.id);
-                                if (mounted) setState(() => _saving = false);
-                              },
-                        icon: Icon(
-                          running ? Icons.pause : Icons.play_arrow,
-                          size: 18,
-                        ),
-                        label: Text(running ? 'Läuft' : 'Starten'),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: Colors.white,
-                          foregroundColor: NahbarColors.teal,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: NahbarColors.border),
-            ),
-            child: Column(
-              children: [
-                InfoRow(
-                  label: 'Adresse',
-                  value: visit.address,
-                  icon: Icons.location_on_outlined,
-                ),
-                InfoRow(
-                  label: 'Zeitfenster',
-                  value:
-                      '${dateDe(visit.start)} · ${visit.start.hour}:${visit.start.minute.toString().padLeft(2, '0')} – ${visit.end.hour}:${visit.end.minute.toString().padLeft(2, '0')}',
-                  icon: Icons.schedule_outlined,
-                ),
-                InfoRow(
-                  label: 'Leistung',
-                  value: visit.serviceName,
-                  icon: Icons.volunteer_activism_outlined,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: NahbarColors.border),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Notizen zum Einsatz', style: AppText.label),
-                const SizedBox(height: 6),
-                TextField(
-                  controller: _notes,
-                  maxLines: 3,
-                  decoration: const InputDecoration(
-                    hintText: 'Beobachtungen, Stimmung, Besonderheiten …',
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _AttachButton(
-                        icon: Icons.photo_camera_outlined,
-                        label: 'Foto',
-                        onTap: _busy || !_canAttach ? null : _attachPhoto,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _AttachButton(
-                        icon: _recording
-                            ? Icons.stop_circle_outlined
-                            : Icons.mic_none_outlined,
-                        label: _recording ? 'Aufnahme beenden' : 'Sprachmemo',
-                        highlight: _recording,
-                        onTap: (_busy && !_recording) || !_canAttach
-                            ? null
-                            : _toggleVoice,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  _attachmentSummary(),
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: NahbarColors.muted,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: NahbarColors.border),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 8,
-                  children: [
-                    Text('Unterschrift', style: AppText.label),
-                    Text(
-                      'Kunde oder bevollmächtigte Person',
-                      style: TextStyle(fontSize: 10, color: NahbarColors.muted),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                if (visit.status == 'completed')
-                  CapturedSignature(visit.signatureData)
-                else ...[
-                  Container(
-                    height: 150,
-                    decoration: BoxDecoration(
-                      color: NahbarColors.paper,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: NahbarColors.border),
-                    ),
-                    child: Signature(
-                      controller: _signature,
-                      backgroundColor: Colors.transparent,
+              child: Column(
+                children: [
+                  Text(
+                    running
+                        ? 'Einsatz läuft'
+                        : visit.status == 'completed'
+                        ? 'Einsatz abgeschlossen'
+                        : 'Bereit zum Start',
+                    style: const TextStyle(
+                      color: Colors.white70,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                   const SizedBox(height: 6),
+                  Text(
+                    _formatDuration(elapsed),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 38,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${visit.serviceName} · Check-in 10:30 Uhr',
+                    style: const TextStyle(color: Colors.white60, fontSize: 11),
+                  ),
+                  const SizedBox(height: 14),
                   Row(
                     children: [
-                      TextButton.icon(
-                        onPressed: () => _signature.clear(),
-                        icon: const Icon(Icons.refresh, size: 14),
-                        label: const Text(
-                          'Löschen',
-                          style: TextStyle(fontSize: 11),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: _navigate,
+                          icon: const Icon(Icons.map_outlined, size: 16),
+                          label: const Text('Navigation'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Colors.white,
+                            side: const BorderSide(color: Colors.white30),
+                          ),
                         ),
                       ),
-                      const Expanded(
-                        child: Text(
-                          'Mit dem Finger unterschreiben',
-                          textAlign: TextAlign.end,
-                          style: TextStyle(
-                            fontSize: 10,
-                            color: NahbarColors.muted,
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: FilledButton.icon(
+                          onPressed: _saving || visit.status != 'planned'
+                              ? null
+                              : () async {
+                                  setState(() => _saving = true);
+                                  await _checkIn(context, visit.id);
+                                  if (mounted) setState(() => _saving = false);
+                                },
+                          icon: Icon(
+                            running ? Icons.pause : Icons.play_arrow,
+                            size: 18,
+                          ),
+                          label: Text(running ? 'Läuft' : 'Starten'),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: Colors.white,
+                            foregroundColor: NahbarColors.teal,
                           ),
                         ),
                       ),
                     ],
                   ),
                 ],
-              ],
+              ),
             ),
-          ),
-          const SizedBox(height: 16),
-          FilledButton.icon(
-            onPressed:
-                _saving ||
-                    _busy ||
-                    _recording ||
-                    (appState.connected
-                        ? !running
-                        : visit.status == 'completed')
-                ? null
-                : () async {
-                    setState(() => _saving = true);
-                    final live = appState.connected;
-                    final session = appState.currentUser;
-                    final saved = await runApiAction(context, () async {
-                      final signature = live && _signature.isNotEmpty
-                          ? await _signature.toPngBytes()
-                          : null;
-                      final position = await _visitPosition();
-                      if (!mounted ||
-                          !identical(session, appState.currentUser)) {
-                        return;
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: NahbarColors.border),
+              ),
+              child: Column(
+                children: [
+                  InfoRow(
+                    label: 'Adresse',
+                    value: visit.address,
+                    icon: Icons.location_on_outlined,
+                  ),
+                  InfoRow(
+                    label: 'Zeitfenster',
+                    value:
+                        '${dateDe(visit.start)} · ${visit.start.hour}:${visit.start.minute.toString().padLeft(2, '0')} – ${visit.end.hour}:${visit.end.minute.toString().padLeft(2, '0')}',
+                    icon: Icons.schedule_outlined,
+                  ),
+                  InfoRow(
+                    label: 'Leistung',
+                    value: visit.serviceName,
+                    icon: Icons.volunteer_activism_outlined,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: NahbarColors.border),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Notizen zum Einsatz', style: AppText.label),
+                  const SizedBox(height: 6),
+                  TextField(
+                    controller: _notes,
+                    maxLines: 3,
+                    decoration: const InputDecoration(
+                      hintText: 'Beobachtungen, Stimmung, Besonderheiten …',
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _AttachButton(
+                          icon: Icons.photo_camera_outlined,
+                          label: 'Foto',
+                          onTap: _busy || !_canAttach ? null : _attachPhoto,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _AttachButton(
+                          icon: _recording
+                              ? Icons.stop_circle_outlined
+                              : Icons.mic_none_outlined,
+                          label: _recording ? 'Aufnahme beenden' : 'Sprachmemo',
+                          highlight: _recording,
+                          onTap: (_busy && !_recording) || !_canAttach
+                              ? null
+                              : _toggleVoice,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    _attachmentSummary(),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: NahbarColors.muted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: NahbarColors.border),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    children: [
+                      Text('Unterschrift', style: AppText.label),
+                      Text(
+                        'Kunde oder bevollmächtigte Person',
+                        style: TextStyle(
+                          fontSize: 10,
+                          color: NahbarColors.muted,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  if (visit.status == 'completed')
+                    CapturedSignature(visit.signatureData)
+                  else ...[
+                    Container(
+                      height: 150,
+                      decoration: BoxDecoration(
+                        color: NahbarColors.paper,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: NahbarColors.border),
+                      ),
+                      child: Signature(
+                        controller: _signature,
+                        backgroundColor: Colors.transparent,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        TextButton.icon(
+                          onPressed: () => _signature.clear(),
+                          icon: const Icon(Icons.refresh, size: 14),
+                          label: const Text(
+                            'Löschen',
+                            style: TextStyle(fontSize: 11),
+                          ),
+                        ),
+                        const Expanded(
+                          child: Text(
+                            'Mit dem Finger unterschreiben',
+                            textAlign: TextAlign.end,
+                            style: TextStyle(
+                              fontSize: 10,
+                              color: NahbarColors.muted,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed:
+                  _saving ||
+                      _busy ||
+                      _recording ||
+                      (appState.connected
+                          ? !running
+                          : visit.status == 'completed')
+                  ? null
+                  : () async {
+                      setState(() => _saving = true);
+                      final live = appState.connected;
+                      final session = appState.currentUser;
+                      final saved = await runApiAction(context, () async {
+                        final signature = live && _signature.isNotEmpty
+                            ? await _signature.toPngBytes()
+                            : null;
+                        final position = await _visitPosition();
+                        if (!mounted ||
+                            !identical(session, appState.currentUser)) {
+                          return;
+                        }
+                        await appState.completeVisit(
+                          visit.id,
+                          notes: _notes.text,
+                          signatureData: signature == null
+                              ? null
+                              : 'data:image/png;base64,${base64Encode(signature)}',
+                          lat: position?.latitude,
+                          lng: position?.longitude,
+                          accuracy: position?.accuracy,
+                        );
+                      });
+                      if (!context.mounted) return;
+                      setState(() => _saving = false);
+                      if (saved) {
+                        _toast(
+                          context,
+                          live ? 'Einsatz abgeschlossen.' : 'Einsatz abgeschlossen und zur Synchronisation vorgemerkt.',
+                        );
+                        context.canPop() ? context.pop() : context.go('/field');
                       }
-                      await appState.completeVisit(
-                        visit.id,
-                        notes: _notes.text,
-                        signatureData: signature == null
-                            ? null
-                            : 'data:image/png;base64,${base64Encode(signature)}',
-                        lat: position?.latitude,
-                        lng: position?.longitude,
-                        accuracy: position?.accuracy,
-                      );
-                    });
-                    if (!context.mounted) return;
-                    setState(() => _saving = false);
-                    if (saved) {
-                      _toast(
-                        context,
-                        live ? 'Einsatz abgeschlossen.' : 'Einsatz abgeschlossen und zur Synchronisation vorgemerkt.',
-                      );
-                      context.canPop() ? context.pop() : context.go('/field');
-                    }
-                  },
-            icon: const Icon(Icons.check_circle_outline, size: 19),
-            label: Text(
-              _saving
-                  ? 'Wird gespeichert …'
-                  : visit.status == 'completed'
-                  ? 'Bereits abgeschlossen'
-                  : 'Einsatz abschließen',
+                    },
+              icon: const Icon(Icons.check_circle_outline, size: 19),
+              label: Text(
+                _saving
+                    ? 'Wird gespeichert …'
+                    : visit.status == 'completed'
+                    ? 'Bereits abgeschlossen'
+                    : 'Einsatz abschließen',
+              ),
+              style: FilledButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 15),
+              ),
             ),
-            style: FilledButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 15),
+            const SizedBox(height: 8),
+            const Text(
+              'Beim Abschluss werden Zeitstempel und – falls verfügbar – der aktuelle Standort gespeichert. Es findet keine dauerhafte Standortverfolgung statt.',
+              style: TextStyle(
+                fontSize: 10,
+                color: NahbarColors.muted,
+                height: 1.4,
+              ),
+              textAlign: TextAlign.center,
             ),
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            'Beim Abschluss werden Zeitstempel und – falls verfügbar – der aktuelle Standort gespeichert. Es findet keine dauerhafte Standortverfolgung statt.',
-            style: TextStyle(
-              fontSize: 10,
-              color: NahbarColors.muted,
-              height: 1.4,
-            ),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 20),
-        ],
+            const SizedBox(height: 20),
+          ],
+        ),
       ),
     );
   }

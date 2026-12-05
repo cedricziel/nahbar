@@ -12,6 +12,7 @@ import 'client_documents.dart';
 import 'personal_data.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'history.dart';
 
 class ClientsPage extends StatefulWidget {
   const ClientsPage({super.key});
@@ -641,160 +642,169 @@ class ClientDetailPage extends StatelessWidget {
             ),
           ),
           Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      final wide = constraints.maxWidth > 1000;
-                      final info = SectionCard(
-                        title: 'Stammdaten',
-                        child: Column(
-                          children: [
-                            InfoRow(
-                              label: 'Geburtsdatum',
-                              value: dateDe(client.birthDate),
-                              icon: Icons.cake_outlined,
-                            ),
-                            if (client.insuranceNumber.isNotEmpty)
+            child: HistoryTabs(
+              entity: 'client',
+              entityId: client.id,
+              overview: SingleChildScrollView(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final wide = constraints.maxWidth > 1000;
+                        final info = SectionCard(
+                          title: 'Stammdaten',
+                          child: Column(
+                            children: [
                               InfoRow(
-                                label: 'Versichertennummer',
-                                value: client.insuranceNumber,
-                                icon: Icons.badge_outlined,
+                                label: 'Geburtsdatum',
+                                value: dateDe(client.birthDate),
+                                icon: Icons.cake_outlined,
                               ),
-                            InfoRow(
-                              label: 'Anschrift',
-                              value: client.address,
-                              icon: Icons.location_on_outlined,
-                            ),
-                            InfoRow(
-                              label: 'Telefon',
-                              value: client.phone,
-                              icon: Icons.phone_outlined,
-                            ),
-                            InfoRow(
-                              label: 'Kostenträger',
-                              value: client.payer,
-                              icon: Icons.account_balance_outlined,
-                            ),
-                            InfoRow(
-                              label: 'Abrechnung',
-                              value: client.billingMode,
-                              icon: Icons.receipt_outlined,
-                            ),
-                            if (!appState.connected)
-                              const InfoRow(
-                                label: 'Vertragsbeginn',
-                                value: '01.03.2025',
-                                icon: Icons.event_outlined,
-                              ),
-                            for (final contact in client.contacts)
+                              if (client.insuranceNumber.isNotEmpty)
+                                InfoRow(
+                                  label: 'Versichertennummer',
+                                  value: client.insuranceNumber,
+                                  icon: Icons.badge_outlined,
+                                ),
                               InfoRow(
-                                label: '${contact.name} · ${contact.relation}',
-                                value: [
-                                  contact.phone,
-                                  contact.email,
-                                ].where((text) => text.isNotEmpty).join(' · '),
-                                icon: Icons.contact_phone_outlined,
+                                label: 'Anschrift',
+                                value: client.address,
+                                icon: Icons.location_on_outlined,
                               ),
-                            const Divider(height: 24),
-                            Text(
-                              client.notes.isEmpty
-                                  ? 'Keine besonderen Hinweise hinterlegt.'
-                                  : client.notes,
-                              style: AppText.body,
-                            ),
-                          ],
-                        ),
-                      );
-                      final budget = SectionCard(
-                        title: 'Budget & Leistungen',
-                        subtitle:
-                            'Jahreskonto ${client.account.year} · Entlastungsbetrag',
-                        action: StatusChip(
-                          '${client.budgetPercent.toStringAsFixed(0)} %',
-                          client.budgetPercent >= 80
-                              ? NahbarColors.amber
-                              : NahbarColors.teal,
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            BudgetAccountView(client),
-                            const SizedBox(height: 22),
-                            const Text(
-                              'Geplante Leistungen',
-                              style: AppText.label,
-                            ),
-                            const SizedBox(height: 8),
-                            if (appState.connected)
+                              InfoRow(
+                                label: 'Telefon',
+                                value: client.phone,
+                                icon: Icons.phone_outlined,
+                              ),
+                              InfoRow(
+                                label: 'Kostenträger',
+                                value: client.payer,
+                                icon: Icons.account_balance_outlined,
+                              ),
+                              InfoRow(
+                                label: 'Abrechnung',
+                                value: client.billingMode,
+                                icon: Icons.receipt_outlined,
+                              ),
+                              if (!appState.connected)
+                                const InfoRow(
+                                  label: 'Vertragsbeginn',
+                                  value: '01.03.2025',
+                                  icon: Icons.event_outlined,
+                                ),
+                              for (final contact in client.contacts)
+                                InfoRow(
+                                  label:
+                                      '${contact.name} · ${contact.relation}',
+                                  value: [contact.phone, contact.email]
+                                      .where((text) => text.isNotEmpty)
+                                      .join(' · '),
+                                  icon: Icons.contact_phone_outlined,
+                                ),
+                              const Divider(height: 24),
                               Text(
-                                '${hours(client.plannedHours)} geplant · ${hours(client.actualHours)} erbracht',
-                              )
-                            else ...[
-                              _ServiceLine(
-                                name: 'Einzelbetreuung',
-                                detail:
-                                    '${hours(client.plannedHours)} geplant · ${hours(client.actualHours)} erbracht',
-                                amount: 7800,
-                              ),
-                              _ServiceLine(
-                                name: 'Hauswirtschaft',
-                                detail: '4,0 h geplant · 4,0 h erbracht',
-                                amount: 2600,
+                                client.notes.isEmpty
+                                    ? 'Keine besonderen Hinweise hinterlegt.'
+                                    : client.notes,
+                                style: AppText.body,
                               ),
                             ],
-                          ],
-                        ),
-                      );
-                      if (!wide)
-                        return Column(
-                          children: [info, const SizedBox(height: 16), budget],
-                        );
-                      return Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(child: info),
-                          const SizedBox(width: 16),
-                          Expanded(child: budget),
-                        ],
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 16),
-                  SectionCard(
-                    title: 'Letzte Einsätze',
-                    subtitle: 'Aus dem aktuellen Monat',
-                    action: TextButton(
-                      onPressed: () => context.go(
-                        Uri(
-                          path: '/termine',
-                          queryParameters: {'client': client.id},
-                        ).toString(),
-                      ),
-                      child: const Text('Alle anzeigen'),
-                    ),
-                    child: Column(
-                      children: [
-                        for (final v in clientVisits.take(4)) _VisitHistory(v),
-                        if (clientVisits.isEmpty)
-                          const Padding(
-                            padding: EdgeInsets.all(18),
-                            child: Text(
-                              'Noch keine Einsätze erfasst.',
-                              style: AppText.small,
-                            ),
                           ),
-                      ],
+                        );
+                        final budget = SectionCard(
+                          title: 'Budget & Leistungen',
+                          subtitle:
+                              'Jahreskonto ${client.account.year} · Entlastungsbetrag',
+                          action: StatusChip(
+                            '${client.budgetPercent.toStringAsFixed(0)} %',
+                            client.budgetPercent >= 80
+                                ? NahbarColors.amber
+                                : NahbarColors.teal,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              BudgetAccountView(client),
+                              const SizedBox(height: 22),
+                              const Text(
+                                'Geplante Leistungen',
+                                style: AppText.label,
+                              ),
+                              const SizedBox(height: 8),
+                              if (appState.connected)
+                                Text(
+                                  '${hours(client.plannedHours)} geplant · ${hours(client.actualHours)} erbracht',
+                                )
+                              else ...[
+                                _ServiceLine(
+                                  name: 'Einzelbetreuung',
+                                  detail:
+                                      '${hours(client.plannedHours)} geplant · ${hours(client.actualHours)} erbracht',
+                                  amount: 7800,
+                                ),
+                                _ServiceLine(
+                                  name: 'Hauswirtschaft',
+                                  detail: '4,0 h geplant · 4,0 h erbracht',
+                                  amount: 2600,
+                                ),
+                              ],
+                            ],
+                          ),
+                        );
+                        if (!wide)
+                          return Column(
+                            children: [
+                              info,
+                              const SizedBox(height: 16),
+                              budget,
+                            ],
+                          );
+                        return Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(child: info),
+                            const SizedBox(width: 16),
+                            Expanded(child: budget),
+                          ],
+                        );
+                      },
                     ),
-                  ),
-                  if (appState.canManageOffice) ...[
                     const SizedBox(height: 16),
-                    ClientDocumentsCard(clientId: client.id, state: appState),
+                    SectionCard(
+                      title: 'Letzte Einsätze',
+                      subtitle: 'Aus dem aktuellen Monat',
+                      action: TextButton(
+                        onPressed: () => context.go(
+                          Uri(
+                            path: '/termine',
+                            queryParameters: {'client': client.id},
+                          ).toString(),
+                        ),
+                        child: const Text('Alle anzeigen'),
+                      ),
+                      child: Column(
+                        children: [
+                          for (final v in clientVisits.take(4))
+                            _VisitHistory(v),
+                          if (clientVisits.isEmpty)
+                            const Padding(
+                              padding: EdgeInsets.all(18),
+                              child: Text(
+                                'Noch keine Einsätze erfasst.',
+                                style: AppText.small,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    if (appState.canManageOffice) ...[
+                      const SizedBox(height: 16),
+                      ClientDocumentsCard(clientId: client.id, state: appState),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
           ),

@@ -1,0 +1,332 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import '../app_state.dart';
+import '../changes_model.dart';
+import '../models.dart';
+import '../theme.dart';
+import '../widgets.dart';
+
+/// Adds the "Verlauf" tab to a record's detail page for office and pdl. Other
+/// roles get [overview] alone, because the API refuses them the history.
+class HistoryTabs extends StatelessWidget {
+  const HistoryTabs({
+    super.key,
+    required this.entity,
+    required this.entityId,
+    required this.overview,
+    this.state,
+  });
+
+  final String entity;
+  final String entityId;
+
+  /// The page body that shows without the tab.
+  final Widget overview;
+
+  /// Defaults to the global app state.
+  final AppState? state;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!(state ?? appState).canViewChangeLog) return overview;
+    return DefaultTabController(
+      length: 2,
+      child: Column(
+        children: [
+          Container(
+            color: Colors.white,
+            child: const TabBar(
+              labelColor: NahbarColors.teal,
+              unselectedLabelColor: NahbarColors.muted,
+              indicatorColor: NahbarColors.teal,
+              dividerColor: NahbarColors.border,
+              tabs: [
+                Tab(text: 'Übersicht'),
+                Tab(text: 'Verlauf'),
+              ],
+            ),
+          ),
+          Expanded(
+            child: TabBarView(
+              // Swiping would fight the horizontal scrolling of wide tables.
+              physics: const NeverScrollableScrollPhysics(),
+              children: [
+                overview,
+                SingleChildScrollView(
+                  padding: const EdgeInsets.all(24),
+                  child: EntityHistoryView(
+                    entity: entity,
+                    entityId: entityId,
+                    state: state,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Shows [entity]'s history in a dialog, for records without a detail page.
+Future<void> showHistoryDialog(
+  BuildContext context, {
+  required String title,
+  required String entity,
+  required String entityId,
+}) => showDialog<void>(
+  context: context,
+  builder: (dialogContext) => AlertDialog(
+    title: Text(title),
+    scrollable: true,
+    insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 24),
+    contentPadding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+    content: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 460),
+      child: EntityHistoryView(entity: entity, entityId: entityId),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(dialogContext),
+        child: const Text('Schließen'),
+      ),
+    ],
+  ),
+);
+
+/// The versions of one record, newest first. Selecting one shows the fields
+/// it changed, with their values before and after.
+class EntityHistoryView extends StatefulWidget {
+  const EntityHistoryView({
+    super.key,
+    required this.entity,
+    required this.entityId,
+    this.state,
+  });
+
+  final String entity;
+  final String entityId;
+
+  /// Defaults to the global app state.
+  final AppState? state;
+
+  @override
+  State<EntityHistoryView> createState() => _EntityHistoryViewState();
+}
+
+class _EntityHistoryViewState extends State<EntityHistoryView> {
+  late final AppState _app = widget.state ?? appState;
+  late Future<EntityHistory> _history = _loadHistory();
+  final _details = <int, Future<VersionDetail>>{};
+  int? _open;
+
+  Future<EntityHistory> _loadHistory() =>
+      _app.getEntityHistory(widget.entity, widget.entityId);
+
+  void _reload() => setState(() {
+    _details.clear();
+    _open = null;
+    _history = _loadHistory();
+  });
+
+  void _toggle(int version) => setState(() {
+    _open = _open == version ? null : version;
+    if (_open != null) {
+      _details.putIfAbsent(version, () {
+        final detail = _app.getEntityVersion(
+          widget.entity,
+          widget.entityId,
+          version,
+        );
+        // A failed load is dropped, so opening the version again retries it.
+        detail.ignore();
+        unawaited(
+          detail.then<void>((_) {}, onError: (_) => _details.remove(version)),
+        );
+        return detail;
+      });
+    }
+  });
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<EntityHistory>(
+    future: _history,
+    builder: (context, snapshot) {
+      if (snapshot.hasError) {
+        return LoadError(
+          title: 'Der Verlauf konnte nicht geladen werden.',
+          error: snapshot.error,
+          onRetry: _reload,
+        );
+      }
+      final history = snapshot.data;
+      if (history == null) return const LinearProgressIndicator();
+      if (history.versions.isEmpty) {
+        return const EmptyState(
+          icon: Icons.history,
+          title: 'Noch kein Verlauf',
+          message: 'Für diesen Datensatz liegen noch keine Änderungen vor.',
+        );
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (!history.complete && history.since != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Text(
+                'Verlauf beginnt am ${dateDe(history.since!)}',
+                style: AppText.small,
+              ),
+            ),
+          for (final version in history.versions) ...[
+            _VersionTile(
+              entry: version,
+              open: _open == version.version,
+              detail: _details[version.version],
+              onTap: () => _toggle(version.version),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ],
+      );
+    },
+  );
+}
+
+class _VersionTile extends StatelessWidget {
+  const _VersionTile({
+    required this.entry,
+    required this.open,
+    required this.detail,
+    required this.onTap,
+  });
+
+  final ChangeEntry entry;
+  final bool open;
+  final Future<VersionDetail>? detail;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    decoration: BoxDecoration(
+      color: NahbarColors.surface,
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: open ? NahbarColors.teal : NahbarColors.border),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Version ${entry.version} · ${changeOpLabels[entry.op] ?? entry.op}',
+                        style: AppText.h3,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(entry.byline, style: AppText.small),
+                      if (entry.fieldsLabel case final fields?) ...[
+                        const SizedBox(height: 4),
+                        Text(fields, style: AppText.body),
+                      ],
+                    ],
+                  ),
+                ),
+                Icon(open ? Icons.expand_less : Icons.expand_more),
+              ],
+            ),
+          ),
+        ),
+        if (open && detail != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+            child: _Differences(detail!),
+          ),
+      ],
+    ),
+  );
+}
+
+class _Differences extends StatelessWidget {
+  const _Differences(this.detail);
+  final Future<VersionDetail> detail;
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<VersionDetail>(
+    future: detail,
+    builder: (context, snapshot) {
+      if (snapshot.hasError) {
+        return Text(
+          'Die Änderungen konnten nicht geladen werden.',
+          style: AppText.small.copyWith(color: NahbarColors.rose),
+        );
+      }
+      final data = snapshot.data;
+      if (data == null) return const LinearProgressIndicator();
+      final differences = data.differences;
+      if (differences.isEmpty) {
+        return const Text('Keine Feldänderungen.', style: AppText.small);
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Divider(height: 1),
+          for (final difference in differences) _DifferenceRow(difference),
+        ],
+      );
+    },
+  );
+}
+
+/// One changed field: its name, then the value before and the value after
+/// side by side, so it reads the same on a phone and on a desktop.
+class _DifferenceRow extends StatelessWidget {
+  const _DifferenceRow(this.difference);
+  final FieldDifference difference;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget value(String caption, Object? value) => Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(caption, style: AppText.small),
+          Text(formatChangeValue(difference.field, value), style: AppText.body),
+        ],
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            difference.label,
+            style: AppText.body.copyWith(fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 2),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              value('Vorher', difference.before),
+              const SizedBox(width: 12),
+              value('Nachher', difference.after),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}

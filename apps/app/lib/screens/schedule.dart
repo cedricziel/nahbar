@@ -8,6 +8,7 @@ import '../schedule_conflicts.dart';
 import '../schedule_filter.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'history.dart';
 import 'visit_attachments.dart';
 
 class SchedulePage extends StatefulWidget {
@@ -1521,6 +1522,19 @@ void showSlotActions(BuildContext context, Assignment slot, DateTime monday) {
           },
           child: const Text('Vertretung zuweisen'),
         ),
+        if (appState.canViewChangeLog)
+          SimpleDialogOption(
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              showHistoryDialog(
+                context,
+                title: 'Verlauf · ${slot.clientName}',
+                entity: 'assignment',
+                entityId: slot.id,
+              );
+            },
+            child: const Text('Verlauf'),
+          ),
         if (slot.visitId case final visitId?)
           SimpleDialogOption(
             onPressed: () {

@@ -10,6 +10,7 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'invoice_create.dart';
 import 'invoice_export.dart';
+import 'history.dart';
 
 class InvoicesPage extends StatefulWidget {
   const InvoicesPage({
@@ -675,334 +676,345 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
               child: const Text('Positionen laden'),
             ),
           Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 900),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (inv.status == 'draft' && inv.unsignedVisitCount > 0)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 14),
-                          child: WarningNotice(
-                            '${einsaetze(inv.unsignedVisitCount)} ohne Unterschrift – '
-                            'vor dem Ausstellen bestätigen.',
-                            icon: Icons.draw_outlined,
+            child: HistoryTabs(
+              entity: 'invoice',
+              entityId: inv.id,
+              state: _state,
+              overview: SingleChildScrollView(
+                padding: const EdgeInsets.all(24),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 900),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (inv.status == 'draft' && inv.unsignedVisitCount > 0)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 14),
+                            child: WarningNotice(
+                              '${einsaetze(inv.unsignedVisitCount)} ohne Unterschrift – '
+                              'vor dem Ausstellen bestätigen.',
+                              icon: Icons.draw_outlined,
+                            ),
                           ),
-                        ),
-                      ResponsiveTable(
-                        minWidth: 720,
-                        child: Container(
-                          padding: const EdgeInsets.all(28),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(18),
-                            border: Border.all(color: NahbarColors.border),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Expanded(
-                                    child: Column(
+                        ResponsiveTable(
+                          minWidth: 720,
+                          child: Container(
+                            padding: const EdgeInsets.all(28),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(18),
+                              border: Border.all(color: NahbarColors.border),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          const NahbarMark(
+                                            color: NahbarColors.teal,
+                                          ),
+                                          const SizedBox(height: 12),
+                                          Text(
+                                            _state.tenant,
+                                            style: TextStyle(
+                                              fontSize: 14,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                          if (!_state.connected)
+                                            const Text(
+                                              'Aachener Straße 12 · 40223 Düsseldorf',
+                                              style: AppText.small,
+                                            ),
+                                          if (!_state.connected)
+                                            const Text(
+                                              'Steuernummer 123/456/789 · IK 123456789',
+                                              style: AppText.small,
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                    Column(
                                       crossAxisAlignment:
-                                          CrossAxisAlignment.start,
+                                          CrossAxisAlignment.end,
                                       children: [
-                                        const NahbarMark(
-                                          color: NahbarColors.teal,
-                                        ),
-                                        const SizedBox(height: 12),
                                         Text(
-                                          _state.tenant,
-                                          style: TextStyle(
-                                            fontSize: 14,
+                                          inv.title,
+                                          style: const TextStyle(
+                                            fontSize: 18,
                                             fontWeight: FontWeight.w700,
                                           ),
                                         ),
-                                        if (!_state.connected)
-                                          const Text(
-                                            'Aachener Straße 12 · 40223 Düsseldorf',
-                                            style: AppText.small,
-                                          ),
-                                        if (!_state.connected)
-                                          const Text(
-                                            'Steuernummer 123/456/789 · IK 123456789',
-                                            style: AppText.small,
-                                          ),
+                                        Text(
+                                          'Datum: ${dateDe(inv.issuedAt ?? DateTime.now())}',
+                                          style: AppText.small,
+                                        ),
+                                        Text(
+                                          'Leistungszeitraum: ${dateDe(inv.periodStart)} – ${dateDe(inv.periodEnd)}',
+                                          style: AppText.small,
+                                        ),
                                       ],
                                     ),
+                                  ],
+                                ),
+                                const SizedBox(height: 28),
+                                Container(
+                                  padding: const EdgeInsets.all(14),
+                                  decoration: BoxDecoration(
+                                    color: NahbarColors.paper,
+                                    borderRadius: BorderRadius.circular(10),
                                   ),
-                                  Column(
-                                    crossAxisAlignment: CrossAxisAlignment.end,
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
+                                      const Text(
+                                        'Rechnungsempfänger',
+                                        style: AppText.label,
+                                      ),
+                                      const SizedBox(height: 4),
                                       Text(
-                                        inv.title,
+                                        inv.payerName,
                                         style: const TextStyle(
-                                          fontSize: 18,
+                                          fontSize: 13,
                                           fontWeight: FontWeight.w700,
                                         ),
                                       ),
                                       Text(
-                                        'Datum: ${dateDe(inv.issuedAt ?? DateTime.now())}',
-                                        style: AppText.small,
-                                      ),
-                                      Text(
-                                        'Leistungszeitraum: ${dateDe(inv.periodStart)} – ${dateDe(inv.periodEnd)}',
+                                        '${inv.clientName} · Abtretungserklärung liegt vor',
                                         style: AppText.small,
                                       ),
                                     ],
                                   ),
-                                ],
-                              ),
-                              const SizedBox(height: 28),
-                              Container(
-                                padding: const EdgeInsets.all(14),
-                                decoration: BoxDecoration(
-                                  color: NahbarColors.paper,
-                                  borderRadius: BorderRadius.circular(10),
                                 ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    const Text(
-                                      'Rechnungsempfänger',
-                                      style: AppText.label,
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      inv.payerName,
-                                      style: const TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                    Text(
-                                      '${inv.clientName} · Abtretungserklärung liegt vor',
-                                      style: AppText.small,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(height: 22),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 8,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: NahbarColors.tealDark,
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: const Row(
-                                  children: [
-                                    Expanded(
-                                      flex: 4,
-                                      child: Text(
-                                        'LEISTUNG',
-                                        style: TextStyle(
-                                          color: Colors.white70,
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                    ),
-                                    SizedBox(
-                                      width: 80,
-                                      child: Text(
-                                        'MENGE',
-                                        style: TextStyle(
-                                          color: Colors.white70,
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                    ),
-                                    SizedBox(
-                                      width: 100,
-                                      child: Text(
-                                        'EINZELPREIS',
-                                        style: TextStyle(
-                                          color: Colors.white70,
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                    ),
-                                    SizedBox(
-                                      width: 90,
-                                      child: Text(
-                                        'BETRAG',
-                                        textAlign: TextAlign.right,
-                                        style: TextStyle(
-                                          color: Colors.white70,
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              for (final l in inv.lines)
+                                const SizedBox(height: 22),
                                 Container(
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 12,
-                                    vertical: 11,
+                                    vertical: 8,
                                   ),
-                                  decoration: const BoxDecoration(
-                                    border: Border(
-                                      bottom: BorderSide(
-                                        color: NahbarColors.border,
-                                      ),
-                                    ),
+                                  decoration: BoxDecoration(
+                                    color: NahbarColors.tealDark,
+                                    borderRadius: BorderRadius.circular(8),
                                   ),
-                                  child: Row(
+                                  child: const Row(
                                     children: [
                                       Expanded(
                                         flex: 4,
                                         child: Text(
-                                          l.description,
-                                          style: const TextStyle(
-                                            fontSize: 12.5,
+                                          'LEISTUNG',
+                                          style: TextStyle(
+                                            color: Colors.white70,
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w700,
                                           ),
                                         ),
                                       ),
                                       SizedBox(
                                         width: 80,
                                         child: Text(
-                                          '${l.quantity.toStringAsFixed(1).replaceAll('.', ',')} h',
-                                          style: const TextStyle(fontSize: 12),
+                                          'MENGE',
+                                          style: TextStyle(
+                                            color: Colors.white70,
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w700,
+                                          ),
                                         ),
                                       ),
                                       SizedBox(
                                         width: 100,
                                         child: Text(
-                                          '${(l.unitPriceCents / 100).toStringAsFixed(2)} €',
-                                          style: const TextStyle(fontSize: 12),
+                                          'EINZELPREIS',
+                                          style: TextStyle(
+                                            color: Colors.white70,
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w700,
+                                          ),
                                         ),
                                       ),
                                       SizedBox(
                                         width: 90,
                                         child: Text(
-                                          euro(l.amountCents),
+                                          'BETRAG',
                                           textAlign: TextAlign.right,
-                                          style: const TextStyle(
-                                            fontSize: 12.5,
-                                            fontWeight: FontWeight.w600,
+                                          style: TextStyle(
+                                            color: Colors.white70,
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w700,
                                           ),
                                         ),
                                       ),
                                     ],
                                   ),
                                 ),
-                              const SizedBox(height: 18),
-                              Row(
-                                children: [
-                                  const Spacer(),
-                                  SizedBox(
-                                    width: 260,
-                                    child: Column(
+                                for (final l in inv.lines)
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 11,
+                                    ),
+                                    decoration: const BoxDecoration(
+                                      border: Border(
+                                        bottom: BorderSide(
+                                          color: NahbarColors.border,
+                                        ),
+                                      ),
+                                    ),
+                                    child: Row(
                                       children: [
-                                        Row(
-                                          children: [
-                                            const Text(
-                                              'Nettobetrag',
-                                              style: AppText.small,
+                                        Expanded(
+                                          flex: 4,
+                                          child: Text(
+                                            l.description,
+                                            style: const TextStyle(
+                                              fontSize: 12.5,
                                             ),
-                                            const Spacer(),
-                                            Text(
-                                              euro(inv.totalCents),
-                                              style: const TextStyle(
-                                                fontSize: 12.5,
-                                                fontWeight: FontWeight.w600,
-                                              ),
-                                            ),
-                                          ],
+                                          ),
                                         ),
-                                        const SizedBox(height: 6),
-                                        Row(
-                                          children: [
-                                            const Text(
-                                              'Umsatzsteuer',
-                                              style: AppText.small,
+                                        SizedBox(
+                                          width: 80,
+                                          child: Text(
+                                            '${l.quantity.toStringAsFixed(1).replaceAll('.', ',')} h',
+                                            style: const TextStyle(
+                                              fontSize: 12,
                                             ),
-                                            const Spacer(),
-                                            Text(
-                                              '0,00 €',
-                                              style: const TextStyle(
-                                                fontSize: 12.5,
-                                                fontWeight: FontWeight.w600,
-                                              ),
-                                            ),
-                                          ],
+                                          ),
                                         ),
-                                        const Divider(height: 18),
-                                        Row(
-                                          children: [
-                                            const Text(
-                                              'Gesamtbetrag',
-                                              style: TextStyle(
-                                                fontSize: 14,
-                                                fontWeight: FontWeight.w700,
-                                              ),
+                                        SizedBox(
+                                          width: 100,
+                                          child: Text(
+                                            '${(l.unitPriceCents / 100).toStringAsFixed(2)} €',
+                                            style: const TextStyle(
+                                              fontSize: 12,
                                             ),
-                                            const Spacer(),
-                                            Text(
-                                              euro(inv.totalCents),
-                                              style: const TextStyle(
-                                                fontSize: 17,
-                                                fontWeight: FontWeight.w800,
-                                                color: NahbarColors.teal,
-                                              ),
+                                          ),
+                                        ),
+                                        SizedBox(
+                                          width: 90,
+                                          child: Text(
+                                            euro(l.amountCents),
+                                            textAlign: TextAlign.right,
+                                            style: const TextStyle(
+                                              fontSize: 12.5,
+                                              fontWeight: FontWeight.w600,
                                             ),
-                                          ],
+                                          ),
                                         ),
                                       ],
                                     ),
                                   ),
-                                ],
-                              ),
-                              const SizedBox(height: 20),
-                              const Text(
-                                'Die Leistungen sind nach § 4 Nr. 16g UStG von der Umsatzsteuer befreit. Zahlungsziel: 14 Tage nach Rechnungsdatum.',
-                                style: TextStyle(
-                                  fontSize: 10.5,
-                                  color: NahbarColors.muted,
-                                  height: 1.45,
+                                const SizedBox(height: 18),
+                                Row(
+                                  children: [
+                                    const Spacer(),
+                                    SizedBox(
+                                      width: 260,
+                                      child: Column(
+                                        children: [
+                                          Row(
+                                            children: [
+                                              const Text(
+                                                'Nettobetrag',
+                                                style: AppText.small,
+                                              ),
+                                              const Spacer(),
+                                              Text(
+                                                euro(inv.totalCents),
+                                                style: const TextStyle(
+                                                  fontSize: 12.5,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                          const SizedBox(height: 6),
+                                          Row(
+                                            children: [
+                                              const Text(
+                                                'Umsatzsteuer',
+                                                style: AppText.small,
+                                              ),
+                                              const Spacer(),
+                                              Text(
+                                                '0,00 €',
+                                                style: const TextStyle(
+                                                  fontSize: 12.5,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                          const Divider(height: 18),
+                                          Row(
+                                            children: [
+                                              const Text(
+                                                'Gesamtbetrag',
+                                                style: TextStyle(
+                                                  fontSize: 14,
+                                                  fontWeight: FontWeight.w700,
+                                                ),
+                                              ),
+                                              const Spacer(),
+                                              Text(
+                                                euro(inv.totalCents),
+                                                style: const TextStyle(
+                                                  fontSize: 17,
+                                                  fontWeight: FontWeight.w800,
+                                                  color: NahbarColors.teal,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
                                 ),
+                                const SizedBox(height: 20),
+                                const Text(
+                                  'Die Leistungen sind nach § 4 Nr. 16g UStG von der Umsatzsteuer befreit. Zahlungsziel: 14 Tage nach Rechnungsdatum.',
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    color: NahbarColors.muted,
+                                    height: 1.45,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        SectionCard(
+                          title: 'Status',
+                          child: Row(
+                            children: [
+                              _TimelineStep(
+                                label: 'Entwurf',
+                                done: true,
+                                active: inv.status == 'draft',
+                              ),
+                              _TimelineStep(
+                                label: 'Ausgestellt',
+                                done: inv.status != 'draft',
+                                active: inv.status == 'issued',
+                              ),
+                              _TimelineStep(
+                                label: 'Bezahlt',
+                                done: inv.status == 'paid',
+                                active: inv.status == 'paid',
                               ),
                             ],
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 16),
-                      SectionCard(
-                        title: 'Status',
-                        child: Row(
-                          children: [
-                            _TimelineStep(
-                              label: 'Entwurf',
-                              done: true,
-                              active: inv.status == 'draft',
-                            ),
-                            _TimelineStep(
-                              label: 'Ausgestellt',
-                              done: inv.status != 'draft',
-                              active: inv.status == 'issued',
-                            ),
-                            _TimelineStep(
-                              label: 'Bezahlt',
-                              done: inv.status == 'paid',
-                              active: inv.status == 'paid',
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),

@@ -524,6 +524,37 @@ class EmptyState extends StatelessWidget {
   }
 }
 
+/// A failed load: what went wrong, the API's message if there is one, and a
+/// button to try again.
+class LoadError extends StatelessWidget {
+  const LoadError({
+    super.key,
+    required this.title,
+    required this.onRetry,
+    this.error,
+  });
+  final String title;
+  final VoidCallback onRetry;
+  final Object? error;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      Text(
+        title,
+        textAlign: TextAlign.center,
+        style: const TextStyle(color: NahbarColors.rose),
+      ),
+      if (error case ApiError(:final message)) ...[
+        const SizedBox(height: 4),
+        Text(message, textAlign: TextAlign.center, style: AppText.small),
+      ],
+      const SizedBox(height: 10),
+      OutlinedButton(onPressed: onRetry, child: const Text('Erneut versuchen')),
+    ],
+  );
+}
+
 class CareLevelChip extends StatelessWidget {
   const CareLevelChip(this.level, {super.key});
   final int level;
