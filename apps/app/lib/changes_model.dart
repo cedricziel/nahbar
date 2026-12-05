@@ -390,13 +390,32 @@ class ChangeFilter {
   };
 }
 
-/// The versions of one record, newest first.
+/// A person who opened a record, with how often and when last.
+class Viewer {
+  Viewer.fromJson(Json data)
+    : name = _text(data['name']) ?? unknownPerson,
+      count = (data['count'] as num).toInt(),
+      lastAt = _time(data['lastAt']);
+
+  final String name;
+  final int count;
+  final DateTime lastAt;
+
+  /// "3 Zugriffe · zuletzt 04.12.2026, 10:00".
+  String get summary =>
+      '${count == 1 ? '1 Zugriff' : '$count Zugriffe'} · zuletzt ${dateTimeDe(lastAt)}';
+}
+
+/// The versions of one record, newest first, and who looked at the record.
 class EntityHistory {
   EntityHistory.fromJson(Json data)
     : complete = data['complete'] == true,
       since = data['since'] is String ? _time(data['since']) : null,
       versions = [
         for (final row in jsonRows(data['versions'])) ChangeEntry.fromJson(row),
+      ],
+      viewedBy = [
+        for (final row in jsonRows(data['viewedBy'])) Viewer.fromJson(row),
       ];
 
   /// False when the record is older than the capture, so the first version is
@@ -406,6 +425,9 @@ class EntityHistory {
   /// When the history begins.
   final DateTime? since;
   final List<ChangeEntry> versions;
+
+  /// Most recent viewer first; empty from a server that does not list them.
+  final List<Viewer> viewedBy;
 }
 
 /// One field that a version changed.

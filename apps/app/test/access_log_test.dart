@@ -5,6 +5,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:nahbar/api_client.dart';
 import 'package:nahbar/app_state.dart';
 import 'package:nahbar/screens/change_log.dart';
+import 'package:nahbar/screens/history.dart';
 import 'package:nahbar/theme.dart';
 
 import 'support/me.dart';
@@ -45,17 +46,52 @@ Map<String, dynamic> _entry({
   'clientIp': clientIp,
 };
 
+Map<String, dynamic> _viewer(String id, String name, int count, String at) => {
+  'userId': id,
+  'name': name,
+  'count': count,
+  'lastAt': at,
+};
+
+Map<String, dynamic> _history(List<Map<String, dynamic>> viewedBy) => {
+  'entity': 'client',
+  'entityId': _clientId,
+  'since': '2026-12-01T08:00:00Z',
+  'complete': true,
+  'versions': [
+    {
+      'seq': 1,
+      'txId': '1',
+      'at': '2026-12-01T08:00:00Z',
+      'op': 'create',
+      'entity': 'client',
+      'entityId': _clientId,
+      'version': 1,
+      'changedFields': ['first_name'],
+      'actorUserId': 'u1',
+      'actorName': 'Anna Muster',
+      'apiKeyId': null,
+      'channel': 'app',
+      'requestId': 'req',
+    },
+  ],
+  'viewedBy': viewedBy,
+};
+
 void main() {
   setUpAll(() => initializeDateFormatting('de_DE'));
 
   late AppState original;
   late List<RequestOptions> accessRequests;
+  late List<String> historyPaths;
   late Map<String, dynamic> Function(RequestOptions) access;
+  late Map<String, dynamic> Function() history;
   late bool failing;
 
   setUp(() {
     original = appState;
     accessRequests = [];
+    historyPaths = [];
     failing = false;
     access = (_) => {
       'items': [
@@ -85,6 +121,10 @@ void main() {
       ],
       'nextCursor': null,
     };
+    history = () => _history([
+      _viewer('u2', 'Ben Beispiel', 3, '2026-12-04T09:00:00Z'),
+      _viewer('u1', 'Anna Muster', 1, '2026-12-02T15:45:00Z'),
+    ]);
   });
   tearDown(() => appState = original);
 
@@ -95,7 +135,12 @@ void main() {
         onRequest: (request, handler) {
           final route = '${request.method} ${request.path}';
           if (route == 'GET /access') accessRequests.add(request);
-          if (failing && route == 'GET /access') {
+          if (request.path.startsWith('/history/')) {
+            historyPaths.add(request.path);
+          }
+          if (failing &&
+              (route == 'GET /access' ||
+                  request.path.startsWith('/history/'))) {
             return handler.reject(
               DioException(
                 requestOptions: request,
@@ -141,6 +186,7 @@ void main() {
               ],
             },
             'GET /access' => access(request),
+            _ when request.path.startsWith('/history/') => history(),
             _ => {'items': []},
           };
           handler.resolve(Response(requestOptions: request, data: data));
@@ -419,6 +465,96 @@ void main() {
 
       expect(find.text('Zugriffe'), findsNothing);
       expect(accessRequests, isEmpty);
+    });
+  });
+
+  group('Eingesehen von in the history', () {
+    Future<void> pumpView(WidgetTester tester, AppState state) => pumpHome(
+      tester,
+      Scaffold(
+        body: SingleChildScrollView(
+          child: EntityHistoryView(
+            entity: 'client',
+            entityId: _clientId,
+            state: state,
+          ),
+        ),
+      ),
+    );
+
+    testWidgets('lists each person with count and last access', (tester) async {
+      resize(tester, 1000);
+      await pumpView(tester, await connected(tester));
+
+      expect(find.text('Eingesehen von'), findsOneWidget);
+      expect(find.text('Ben Beispiel'), findsOneWidget);
+      expect(find.textContaining('3 Zugriffe'), findsOneWidget);
+      expect(find.textContaining('04.12.2026'), findsOneWidget);
+      expect(find.text('Anna Muster'), findsOneWidget);
+      expect(find.textContaining('1 Zugriff ·'), findsOneWidget);
+      expect(find.textContaining('02.12.2026'), findsWidgets);
+      // The version list is still there.
+      expect(find.textContaining('Version 1'), findsOneWidget);
+    });
+
+    testWidgets('say so when nobody opened the record', (tester) async {
+      history = () => _history(const []);
+      resize(tester, 1000);
+      await pumpView(tester, await connected(tester));
+
+      expect(find.text('Eingesehen von'), findsOneWidget);
+      expect(
+        find.text('Noch niemand hat diesen Datensatz eingesehen.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('treat a server without viewedBy as nobody', (tester) async {
+      history = () =>
+          {..._history(const []), 'viewedBy': null}..remove('viewedBy');
+      resize(tester, 1000);
+      await pumpView(tester, await connected(tester));
+
+      expect(
+        find.text('Noch niemand hat diesen Datensatz eingesehen.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('name a viewer whose name is gone', (tester) async {
+      history = () => _history([_viewer('u3', '', 2, '2026-12-04T09:00:00Z')]);
+      resize(tester, 1000);
+      await pumpView(tester, await connected(tester));
+
+      expect(find.text('Unbekannte Person'), findsOneWidget);
+    });
+
+    testWidgets('fit 320 px', (tester) async {
+      resize(tester, 320);
+      await pumpView(tester, await connected(tester));
+
+      expect(find.text('Ben Beispiel'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('are not asked for a field worker', (tester) async {
+      resize(tester, 1000);
+      await pumpHome(
+        tester,
+        Scaffold(
+          body: HistoryTabs(
+            entity: 'client',
+            entityId: _clientId,
+            overview: const Text('Übersicht des Kunden'),
+            state: await connected(tester, role: 'betreuungskraft'),
+          ),
+        ),
+      );
+
+      expect(find.text('Übersicht des Kunden'), findsOneWidget);
+      expect(find.text('Verlauf'), findsNothing);
+      expect(find.text('Eingesehen von'), findsNothing);
+      expect(historyPaths, isEmpty);
     });
   });
 }

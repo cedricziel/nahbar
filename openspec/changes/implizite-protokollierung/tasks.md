@@ -26,7 +26,7 @@
 
 ## 5. App
 
-- [ ] 5.1 Filter „Zugriffe“ im Änderungsprotokoll und Abschnitt „Eingesehen von“ im Verlauf; Widget-Tests bestehen, auch bei 320 px
+- [x] 5.1 Filter „Zugriffe“ im Änderungsprotokoll und Abschnitt „Eingesehen von“ im Verlauf; Widget-Tests bestehen, auch bei 320 px
 
 ## 6. Dokumentation und Auslieferung
 
