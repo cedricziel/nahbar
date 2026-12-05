@@ -19,7 +19,7 @@ Ein AK ist erfüllt, wenn jedes Szenario, das es beschreibt, einen Story-Test ha
 | Board, Phase 1 | 15/67 | 22 % |
 | Board, Phase 2 | 0/0 | – |
 | Board, Phase 3 | 1/1 | 100 % |
-| Spec-Backlog (Szenarien ohne Story-Bezug) | 16/633 | 2 % |
+| Spec-Backlog (Szenarien ohne Story-Bezug) | 16/636 | 2 % |
 
 ## Jobs
 
@@ -272,8 +272,12 @@ Phase 1 · Jobs J4 · 2/4 AK erfüllt
 
 Phase 1 · Jobs J9, J12 · 0/2 AK erfüllt
 
-- ❌ **AK1** Mitarbeiterdaten per CSV-Import einpflegen.
-- ❌ **AK2** Für alle importierten Mitarbeiter werden Zugangsdaten für die App erzeugt.
+- ⏸ **AK1** Mitarbeiterdaten per CSV-Import einpflegen.
+  - ⏸ [csv-import: Mitarbeitende importieren](../../openspec/changes/csv-import/specs/csv-import/spec.md)
+- ⏸ **AK2** Für alle importierten Mitarbeiter werden Zugangsdaten für die App erzeugt.
+  - ⏸ [csv-import: Einladungslinks nur einmal](../../openspec/changes/csv-import/specs/csv-import/spec.md)
+  - ⏸ [csv-import: Vergebene E-Mail-Adresse](../../openspec/changes/csv-import/specs/csv-import/spec.md)
+  - ⏸ [csv-import: Zugänge für alle importierten Mitarbeitenden](../../openspec/changes/csv-import/specs/csv-import/spec.md)
 
 ### S15: Petra sieht in der App die Kontaktdaten ihrer Kunden und deren Angehörigen und kann sie direkt anrufen
 
@@ -346,10 +350,19 @@ Phase 1 · Jobs J12 · 0/3 AK erfüllt
 
 Phase 1 · Jobs J5, J12 · 0/4 AK erfüllt
 
-- ❌ **AK1** Kunden per CSV-Import übernehmen, mit Feld-Mapping und Vorschau.
-- ❌ **AK2** Laufende Einsatzpläne per CSV-Import übernehmen.
-- ❌ **AK3** Feld-Mappings als Preset speichern und wiederverwenden.
-- ❌ **AK4** Plausibilitätsprüfung vor dem Import; fehlerhafte Zeilen werden gemeldet, nichts wird halb importiert.
+- ⏸ **AK1** Kunden per CSV-Import übernehmen, mit Feld-Mapping und Vorschau.
+  - ⏸ [csv-import: Kunden importieren](../../openspec/changes/csv-import/specs/csv-import/spec.md)
+  - ⏸ [csv-import: Pflichtfeld ohne Spalte](../../openspec/changes/csv-import/specs/csv-import/spec.md)
+  - ⏸ [csv-import: Spalten zuordnen und Vorschau](../../openspec/changes/csv-import/specs/csv-import/spec.md)
+- ⏸ **AK2** Laufende Einsatzpläne per CSV-Import übernehmen.
+  - ⏸ [csv-import: Laufende Serien importieren](../../openspec/changes/csv-import/specs/csv-import/spec.md)
+- ⏸ **AK3** Feld-Mappings als Preset speichern und wiederverwenden.
+  - ⏸ [csv-import: Preset mit fehlender Spalte](../../openspec/changes/csv-import/specs/csv-import/spec.md)
+  - ⏸ [csv-import: Preset speichern und wiederverwenden](../../openspec/changes/csv-import/specs/csv-import/spec.md)
+- ⏸ **AK4** Plausibilitätsprüfung vor dem Import; fehlerhafte Zeilen werden gemeldet, nichts wird halb importiert.
+  - ⏸ [csv-import: Bestehender Kunde in der Datei](../../openspec/changes/csv-import/specs/csv-import/spec.md)
+  - ⏸ [csv-import: Eine fehlerhafte Zeile verhindert den Import](../../openspec/changes/csv-import/specs/csv-import/spec.md)
+  - ⏸ [csv-import: Serie mit unbekanntem Kunden](../../openspec/changes/csv-import/specs/csv-import/spec.md)
 
 ### S20: Rollen und Rechte
 
