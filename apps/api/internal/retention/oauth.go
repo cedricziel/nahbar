@@ -38,14 +38,14 @@ type OAuthResult struct {
 // runs per tenant under row-level security; clients are global.
 func PurgeOAuth(ctx context.Context, pool *pgxpool.Pool, now time.Time) (OAuthResult, error) {
 	var res OAuthResult
-	ids, err := tenantIDs(ctx, pool)
+	ids, err := TenantIDs(ctx, pool)
 	if err != nil {
 		return res, err
 	}
 	unused := now.Add(-oauthUnusedHours * time.Hour)
 	lifetime := now.Add(-OAuthGrantDays * 24 * time.Hour)
 	for _, id := range ids {
-		err := inTenant(ctx, pool, id, jobOAuth, func(tx pgx.Tx) (err error) {
+		err := InTenant(ctx, pool, id, jobOAuth, func(tx pgx.Tx) (err error) {
 			steps := []struct {
 				n   *int
 				sql string

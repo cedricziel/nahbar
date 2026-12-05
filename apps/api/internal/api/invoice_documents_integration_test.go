@@ -138,3 +138,34 @@ func TestInvoiceDocumentsCannotBeChangedOrDeleted(t *testing.T) {
 		t.Fatalf("%s documents left, want 2", n)
 	}
 }
+
+func TestBackfillFreezesInvoicesIssuedBefore(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	office := fx.Tokens["office"]
+	e.addVisit(t, fx, fx.ClientID, "completed", march, 60)
+	id := e.expect(t, 201, "POST", "/api/v1/invoices/generate", office, generateMarch(fx.ClientID))["id"].(string)
+	// Issued the way it was before documents were frozen.
+	e.exec(t, `UPDATE invoices SET status='issued', number='RE-2020-0001', issued_at='2020-04-01', due_date='2020-04-15' WHERE id=$1`, id)
+	cancelled := e.overdueInvoice(t, fx, "cancelled", 3000, 0)
+
+	if _, err := BackfillInvoiceDocuments(context.Background(), e.app); err != nil {
+		t.Fatal(err)
+	}
+	detail := e.expect(t, 200, "GET", "/api/v1/invoices/"+id, office, nil)
+	if doc := documentOf(t, detail, "invoice"); doc["backfilled"] != true || doc["retainUntil"] != "2030-12-31" {
+		t.Errorf("backfilled invoice document %v", doc)
+	}
+	documentOf(t, detail, "proof")
+	if docs := e.expect(t, 200, "GET", "/api/v1/invoices/"+cancelled, office, nil)["documents"].([]any); len(docs) != 1 {
+		t.Errorf("cancelled invoice has documents %v, want the invoice only", docs)
+	}
+
+	before := e.scalar(t, `SELECT count(*)::text FROM invoice_documents WHERE tenant_id=$1`, fx.ID)
+	if _, err := BackfillInvoiceDocuments(context.Background(), e.app); err != nil {
+		t.Fatal(err)
+	}
+	if after := e.scalar(t, `SELECT count(*)::text FROM invoice_documents WHERE tenant_id=$1`, fx.ID); after != before {
+		t.Errorf("second run changed the count from %s to %s", before, after)
+	}
+}

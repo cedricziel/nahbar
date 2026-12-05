@@ -65,6 +65,14 @@ func main() {
 	jobsCtx, stopJobs := context.WithCancel(ctx)
 	defer stopJobs()
 	go retention.Schedule(jobsCtx, 24*time.Hour, retention.RunAndLog(pool, cfg.RetentionLocationDays))
+	go func() {
+		n, err := api.BackfillInvoiceDocuments(jobsCtx, pool)
+		if err != nil {
+			slog.Error("invoice document backfill failed", "documents", n, "error", err)
+			return
+		}
+		slog.Info("invoice document backfill finished", "documents", n)
+	}()
 
 	if cfg.WebhookWorkerEnabled {
 		engine := webhooks.NewEngine(pool, webhooks.Options{AllowPrivateTargets: cfg.WebhookAllowPrivateTargets})

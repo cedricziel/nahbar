@@ -25,7 +25,7 @@ type ErasureResult struct {
 // own periods. It is idempotent.
 func Erase(ctx context.Context, pool *pgxpool.Pool, now time.Time) (ErasureResult, error) {
 	var res ErasureResult
-	ids, err := tenantIDs(ctx, pool)
+	ids, err := TenantIDs(ctx, pool)
 	if err != nil {
 		return res, err
 	}
@@ -39,7 +39,7 @@ func Erase(ctx context.Context, pool *pgxpool.Pool, now time.Time) (ErasureResul
 }
 
 func eraseTenant(ctx context.Context, pool *pgxpool.Pool, tenantID string, now time.Time, res *ErasureResult) error {
-	return inTenant(ctx, pool, tenantID, jobErasure, func(tx pgx.Tx) error {
+	return InTenant(ctx, pool, tenantID, jobErasure, func(tx pgx.Tx) error {
 		clients, employees, err := erasure.Due(ctx, tx, tenantID)
 		if err != nil {
 			return err
