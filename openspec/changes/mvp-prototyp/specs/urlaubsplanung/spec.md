@@ -79,6 +79,7 @@ Das System SHALL Krankmeldungen und sonstige Abwesenheiten durch `office`, `pdl`
 
 #### Scenario: Krankmeldung erfassen
 
+- **Story:** S2 AK2
 - **WHEN** das Büro für einen Mitarbeiter eine Krankmeldung vom 3. bis 5. des Monats erfasst
 - **THEN** gelten die Tage als abwesend und betroffene Einsätze werden als konfliktbehaftet markiert
 
@@ -93,6 +94,7 @@ Das System SHALL bei Urlaubsanträgen und Krankmeldungen alle betroffenen Einsä
 
 #### Scenario: Urlaub kollidiert mit Einsätzen
 
+- **Story:** S2 AK2
 - **WHEN** ein Mitarbeiter Urlaub für Tage beantragt, an denen er eingeplant ist
 - **THEN** zeigt der offene Antrag die Anzahl und die Liste der betroffenen Einsätze (Datum, Uhrzeit, Kunde, Leistung) und verweist auf „Vertretung zuweisen“ im Dienstplan der betroffenen Woche
 

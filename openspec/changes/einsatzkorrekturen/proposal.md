@@ -7,7 +7,9 @@ Sagt eine Kundin ab, vergisst eine Betreuungskraft den Check-out oder ist ihr Ha
 ## What Changes
 
 - Neue Berechtigung `einsaetze.korrigieren` („Einsätze nachträglich korrigieren“, Modul `einsaetze`, Umfang alle oder Team). Büro und Pflegedienstleitung haben sie, Teamleitung, Betreuungskräfte und Kunden nicht.
-- Das Büro kann einen geplanten oder laufenden Einsatz als **abgesagt** (vom Kunden, mit Grund und optional „kurzfristig“) oder als **nicht stattgefunden** (mit Grund) markieren.
+- Das Büro kann einen geplanten oder laufenden Einsatz als **abgesagt** (mit Absagezeitpunkt, Grund und der Angabe, ob Kunde oder Dienst abgesagt hat) oder als **nicht stattgefunden** (mit Grund) markieren.
+- Eine Absage durch den Kunden am Kalendertag des Einsatzes ist **kurzfristig**: Der Einsatz wird ein **Ausfall** und mit einer Stunde der geplanten Leistung abgerechnet. Das System leitet das aus dem Absagezeitpunkt ab. Eine frühere Absage streicht den Einsatz ohne Abrechnung.
+- Absage und Ausfall eines veröffentlichten Einsatzes erzeugen sofort einen Hinweis für die Betreuungskraft (Capability `hinweise`, Change `hinweise-in-der-app`); er nennt den Grund nicht.
 - Das Büro kann die tatsächlichen Zeiten eines Einsatzes **korrigieren** (Grund Pflicht). Ein geplanter oder laufender Einsatz wird dabei abgeschlossen; so lässt sich ein vergessener Check-out nachholen.
 - Das Büro kann einen vergangenen Einsatz **nachtragen** (Kunde, Mitarbeiter:in, Leistung, Beginn, Ende, Grund). Er ist sofort abgeschlossen und abrechenbar.
 - Jede dieser Aktionen schreibt einen Eintrag ins Audit-Protokoll mit Grund; der Änderungsverlauf des Einsatzes zeigt die geänderten Felder.
@@ -16,7 +18,7 @@ Sagt eine Kundin ab, vergisst eine Betreuungskraft den Check-out oder ist ihr Ha
 - Der Leistungsnachweis zeigt die korrigierten Zeiten und markiert korrigierte und nachgetragene Einsätze.
 - App: Aktionen im Einsatzdetail für Berechtigte, ein Dialog mit Grund für Korrektur und Absage, ein Einstieg „Einsatz nachtragen“ im Einsatzplan und in der Befehlspalette.
 
-Nicht-Ziele: Ausfallgebühren für kurzfristige Absagen (das Kennzeichen wird nur gespeichert), Korrekturen durch Betreuungskräfte selbst, Bearbeiten bereits abgerechneter Einsätze (dafür gibt es die Stornorechnung), Löschen von Einsätzen, Änderungen an Kunde, Mitarbeiter:in oder Leistung eines bestehenden Einsatzes.
+Nicht-Ziele: Ausfallgebühren außer der einen Stunde der geplanten Leistung (keine Pauschale, keine Kulanzregel, keine abweichende Frist je Kunde), ein Ausfall für Leistungen ohne Stundenpreis (offene Frage an Matthias), Versand des Hinweises per SMS oder E-Mail (gehört zu S16), Korrekturen durch Betreuungskräfte selbst, Bearbeiten bereits abgerechneter Einsätze (dafür gibt es die Stornorechnung), Löschen von Einsätzen, Änderungen an Kunde, Mitarbeiter:in oder Leistung eines bestehenden Einsatzes.
 
 ## Capabilities
 
@@ -30,7 +32,7 @@ Keine.
 
 ## Impact
 
-- **Backend:** Migration `032` (Spalten an `visits`), `internal/api` (Routen, Berechtigungskatalog, Handler, deutsche Meldungen), `internal/pdf/proof.go`.
+- **Backend:** Migration `032` (Spalten an `visits`, später für Absagezeitpunkt, Absagenden und Ausfall), `internal/api` (Routen, Berechtigungskatalog, Handler, deutsche Meldungen), `internal/pdf/proof.go`.
 - **Frontend:** Einsatzdetail, Einsatzplan, Befehlspalette, `access.dart`, `AppState`/`ApiClient`.
 - **Deployment:** nur die Migration; der Hive-Compose-Stack bleibt unverändert.
 - **Datenschutz:** Gründe sind Freitext des Büros und landen im Audit-Protokoll und Änderungsverlauf mit deren Aufbewahrung; es entstehen keine neuen Standortdaten.
