@@ -8,8 +8,8 @@ bekommt keine Dateien per SSH oder rsync, es zieht nur Images:
 
 | Image | Inhalt |
 | --- | --- |
-| `ghcr.io/cedricziel/matthias-api` | Go-Befehle `/app/api`, `/app/migrate`, `/app/seed`, `/app/retention` |
-| `ghcr.io/cedricziel/matthias-web` | nginx mit Flutter-Web und `nginx.conf` |
+| `ghcr.io/cedricziel/nahbar-api` | Go-Befehle `/app/api`, `/app/migrate`, `/app/seed`, `/app/retention` |
+| `ghcr.io/cedricziel/nahbar-web` | nginx mit Flutter-Web und `nginx.conf` |
 
 Tags je Image: der volle Commit-SHA (unveränderlich), `main` und `latest` (beide
 zeigen auf den letzten Stand von `main`). Veröffentlicht wird nur bei einem Push
@@ -95,7 +95,7 @@ anlegt. Die Demo-Zugangsdaten stehen in der `README.md` im Wurzelverzeichnis.
 Der Standardweg läuft über die TrueNAS-App `matthias` (Web-Oberfläche oder API):
 
 1. Warten, bis der CI-Lauf auf `main` grün ist. Er veröffentlicht die Images
-   `ghcr.io/cedricziel/matthias-{api,web}:<Commit-SHA>`, `:main` und `:latest`.
+   `ghcr.io/cedricziel/nahbar-{api,web}:<Commit-SHA>`, `:main` und `:latest`.
 2. Hat sich `deploy/hive/docker-compose.yml` geändert, die Datei nach
    `/mnt/hive/apps/matthias` kopieren. Bei reinen Code-Änderungen entfällt das.
 3. In TrueNAS die Images der App `matthias` ziehen und die App neu deployen
@@ -135,6 +135,11 @@ Version, zieht die Images und startet die App neu (oder
 `docker compose images`; den vorherigen SHA liefert die Commit-Liste auf
 GitHub oder ein früherer Wert von `IMAGE_TAG`. Danach `IMAGE_TAG` auf `main`
 zurückzustellen, holt wieder den neuesten Stand.
+
+Ein Rollback reicht nur bis zum ersten Commit mit den Image-Namen
+`nahbar-api` und `nahbar-web` zurück. Ältere Stände wurden als `matthias-api`
+und `matthias-web` veröffentlicht; diese Pakete sind nach der Umbenennung
+gelöscht. Für einen älteren Stand baut man das Image aus dem Commit neu.
 
 Die Datenbank liegt im Volume `pgdata` und ist vom Image-Wechsel nicht
 betroffen. Vor einem riskanten Deploy:

@@ -17,7 +17,7 @@ services:
       retries: 20
 
   migrate:
-    image: ghcr.io/cedricziel/matthias-api:${IMAGE_TAG:-main}
+    image: ghcr.io/cedricziel/nahbar-api:${IMAGE_TAG:-main}
     pull_policy: always
     command: ["/app/migrate"]
     environment:
@@ -30,7 +30,7 @@ services:
     restart: "no"
 
   seed:
-    image: ghcr.io/cedricziel/matthias-api:${IMAGE_TAG:-main}
+    image: ghcr.io/cedricziel/nahbar-api:${IMAGE_TAG:-main}
     pull_policy: always
     command: ["/app/seed"]
     environment:
@@ -43,7 +43,7 @@ services:
     restart: "no"
 
   api:
-    image: ghcr.io/cedricziel/matthias-api:${IMAGE_TAG:-main}
+    image: ghcr.io/cedricziel/nahbar-api:${IMAGE_TAG:-main}
     pull_policy: always
     restart: unless-stopped
     environment:
@@ -77,7 +77,7 @@ services:
       retries: 12
 
   web:
-    image: ghcr.io/cedricziel/matthias-web:${IMAGE_TAG:-main}
+    image: ghcr.io/cedricziel/nahbar-web:${IMAGE_TAG:-main}
     pull_policy: always
     restart: unless-stopped
     environment:

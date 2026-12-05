@@ -2,12 +2,12 @@
 # Starts the web image on an IPv6-enabled network, as on Hive, before the API
 # exists, and checks that nginx serves the app within a few seconds, survives
 # the missing API and proxies to it once it appears. Build the image first, e.g.
-#   docker build -f deploy/hive/web.Dockerfile -t matthias-web:test .
-#   WEB_IMAGE=matthias-web:test deploy/hive/test/nginx-startup.sh
+#   docker build -f deploy/hive/web.Dockerfile -t nahbar-web:test .
+#   WEB_IMAGE=nahbar-web:test deploy/hive/test/nginx-startup.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-WEB_IMAGE="${WEB_IMAGE:?set WEB_IMAGE to the built matthias-web image}"
+WEB_IMAGE="${WEB_IMAGE:?set WEB_IMAGE to the built nahbar-web image}"
 NGINX_IMAGE="nginx:1.27-alpine"
 CURL_IMAGE="curlimages/curl:8.11.1"
 START_BUDGET_SECONDS=5

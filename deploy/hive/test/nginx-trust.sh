@@ -2,12 +2,12 @@
 # Runs the web image (nginx.conf baked in) in Docker and checks which client
 # address reaches the API as X-Real-IP, depending on TRUSTED_PROXY_CIDR.
 # Build the image first, e.g.
-#   docker build -f deploy/hive/web.Dockerfile -t matthias-web:test .
-#   WEB_IMAGE=matthias-web:test deploy/hive/test/nginx-trust.sh
+#   docker build -f deploy/hive/web.Dockerfile -t nahbar-web:test .
+#   WEB_IMAGE=nahbar-web:test deploy/hive/test/nginx-trust.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-WEB_IMAGE="${WEB_IMAGE:?set WEB_IMAGE to the built matthias-web image}"
+WEB_IMAGE="${WEB_IMAGE:?set WEB_IMAGE to the built nahbar-web image}"
 NGINX_IMAGE="nginx:1.27-alpine"
 CURL_IMAGE="curlimages/curl:8.11.1"
 name="matthias-nginx-trust-$$"

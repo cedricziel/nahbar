@@ -139,8 +139,8 @@ jobs:
     permissions:
       contents: read
     env:
-      API_IMAGE: ghcr.io/cedricziel/matthias-api
-      WEB_IMAGE: ghcr.io/cedricziel/matthias-web
+      API_IMAGE: ghcr.io/cedricziel/nahbar-api
+      WEB_IMAGE: ghcr.io/cedricziel/nahbar-web
     steps:
       - uses: actions/checkout@v7
         with:
@@ -192,8 +192,8 @@ jobs:
       contents: read
       packages: write
     env:
-      API_IMAGE: ghcr.io/cedricziel/matthias-api
-      WEB_IMAGE: ghcr.io/cedricziel/matthias-web
+      API_IMAGE: ghcr.io/cedricziel/nahbar-api
+      WEB_IMAGE: ghcr.io/cedricziel/nahbar-web
     steps:
       - uses: actions/checkout@v7
         with:
