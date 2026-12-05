@@ -6,7 +6,7 @@
 
 ## 2. Backend
 
-- [x] 2.1 Migration `022_budget_accounts.sql` mit Standardbeträgen, Mandantenbeträgen und optionalen Kundenbeträgen; `go run ./cmd/migrate` läuft auf leerer und bestehender Datenbank
+- [x] 2.1 Migration `023_budget_accounts.sql` mit Standardbeträgen, Mandantenbeträgen und optionalen Kundenbeträgen; `go run ./cmd/migrate` läuft auf leerer und bestehender Datenbank
 - [x] 2.2 Kontoberechnung mit Übertrag, Verfall am 30.06. und Verhinderungspflege; Unit-Tests für Jahreswechsel und Stichtag bestehen
 - [x] 2.3 `GET /clients/{id}/budget-account` mit Rollenprüfung; Integrationstest inklusive Jahreswechsel und Verfall besteht
 - [x] 2.4 Budgetprüfung beim Ausstellen gegen das Konto, `budget_exceeded` mit deutscher Meldung; Integrationstests für Quartalsrechnung und Freigabe bestehen, `TestUserFacingErrorsHaveGermanMessages` besteht

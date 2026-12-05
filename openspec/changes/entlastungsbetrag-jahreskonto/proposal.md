@@ -39,6 +39,6 @@ Keine. Die Monatsregeln in `mvp-prototyp/specs/kundenverwaltung` („Budgetverbr
 
 ## Impact
 
-- **Backend:** Migration `022_budget_accounts.sql`, neues Paket für die Kontoberechnung, `handlers_invoice.go`, `handlers_masterdata.go`, `handlers_dashboard.go`, `tools.go`, `messages.go`.
+- **Backend:** Migration `023_budget_accounts.sql`, neues Paket für die Kontoberechnung, `handlers_invoice.go`, `handlers_masterdata.go`, `handlers_dashboard.go`, `tools.go`, `messages.go`.
 - **Frontend:** `screens/budgets.dart`, `screens/clients.dart`, `screens/client_home.dart`, `budget_overrun.dart`, API-Mapping.
 - **Deployment:** eine Migration, keine Änderung am Hive-Compose-Stack.

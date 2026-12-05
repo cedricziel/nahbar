@@ -31,4 +31,4 @@ Keine neuen personenbezogenen Daten. Das Konto wird aus vorhandenen Rechnungs- u
 
 ## Deployment
 
-Eine Migration (`022_budget_accounts.sql`), die beim Start läuft. Keine neuen Dienste, Umgebungsvariablen oder Volumes im Hive-Compose-Stack.
+Eine Migration (`023_budget_accounts.sql`), die beim Start läuft. Keine neuen Dienste, Umgebungsvariablen oder Volumes im Hive-Compose-Stack.
