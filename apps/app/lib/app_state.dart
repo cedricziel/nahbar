@@ -210,6 +210,7 @@ class AppState extends ChangeNotifier {
     final client = access.isClient;
     bool can(String permission, [Scope scope = Scope.eigene]) =>
         access.can(permission, scope: scope);
+    final readsBankDetails = can('bankverbindung.lesen');
     final allClients = can('klienten.lesen', Scope.alle);
     // A client sees half a year back and a quarter ahead.
     Future<List<Visit>> clientVisits() => _api.visitsBetween(
@@ -235,11 +236,15 @@ class AppState extends ChangeNotifier {
             mileageRateCents = rates.current;
           }),
         ),
-      if (!client && can('bankverbindung.lesen'))
+      // Settings show the master data; invoices need the bank details.
+      if (!client && (mayOpen(access, '/settings') || readsBankDetails))
         _api.tenantSettings().then(
           (settings) => updates.add(() {
-            billing = settings.billing;
-            retention = settings.retention;
+            tenantProfile = settings.profile;
+            if (readsBankDetails) {
+              billing = settings.billing;
+              retention = settings.retention;
+            }
           }),
         ),
       load(clients, can('klienten.lesen') ? _api.clients : null),
@@ -321,6 +326,7 @@ class AppState extends ChangeNotifier {
       datevSettings = defaultDatevSettings;
       retention = defaultRetention;
       billing = demoBilling;
+      tenantProfile = demoTenantProfile;
       online = true;
     }
     _demoPending = 2;
@@ -544,6 +550,7 @@ class AppState extends ChangeNotifier {
   DatevSettings datevSettings = defaultDatevSettings;
   RetentionPeriods retention = defaultRetention;
   BillingDetails billing = demoBilling;
+  TenantProfile tenantProfile = demoTenantProfile;
   final List<MileageRate> mileageRates = [];
   int mileageRateCents = defaultMileageRateCents;
 
@@ -1175,6 +1182,22 @@ class AppState extends ChangeNotifier {
       () => _api.setDatevSettings(settings),
       (saved) => datevSettings = saved,
     );
+  }
+
+  /// Stores the tenant's name, address and contact. The API validates them;
+  /// a refusal is thrown as [ApiError].
+  Future<void> saveTenantProfile(TenantProfile profile) async {
+    void apply(TenantProfile saved) {
+      tenantProfile = saved;
+      tenant = saved.name;
+    }
+
+    if (!connected) {
+      apply(profile);
+      notifyListeners();
+      return;
+    }
+    await _save('tenant-profile', () => _api.saveTenantProfile(profile), apply);
   }
 
   /// Stores the details printed on invoices and dunning letters. The API

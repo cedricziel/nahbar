@@ -881,15 +881,39 @@ class ApiClient {
     data: {'fromLevel': fromLevel, 'note': note},
   );
 
-  /// The tenant's invoice details and retention periods, from one request.
-  Future<({BillingDetails billing, RetentionPeriods retention})>
+  /// The tenant's master data, invoice details and retention periods, from
+  /// one request.
+  Future<
+    ({
+      TenantProfile profile,
+      BillingDetails billing,
+      RetentionPeriods retention,
+    })
+  >
   tenantSettings() async {
     final row = await _request('/tenant');
     return (
+      profile: tenantProfileFromJson(row),
       billing: billingDetailsFromJson(row),
       retention: retentionFromJson(row),
     );
   }
+
+  Future<TenantProfile> saveTenantProfile(TenantProfile profile) async =>
+      tenantProfileFromJson(
+        await _request(
+          '/tenant/profile',
+          method: 'PUT',
+          data: {
+            'name': profile.name,
+            'street': profile.street,
+            'zip': profile.zip,
+            'city': profile.city,
+            'phone': profile.phone,
+            'email': profile.email,
+          },
+        ),
+      );
 
   Future<BillingDetails> saveBillingDetails(BillingDetails details) async =>
       billingDetailsFromJson(

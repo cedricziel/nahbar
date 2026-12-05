@@ -3,9 +3,7 @@ package api
 import (
 	"context"
 	"crypto/rand"
-	"crypto/sha256"
 	"encoding/base64"
-	"encoding/hex"
 	"fmt"
 	"net/http"
 	"sort"
@@ -13,6 +11,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"matthias/api/internal/auth"
 )
 
 type ToolContext struct {
@@ -676,11 +676,7 @@ func newAPIKey() (string, string, error) {
 		return "", "", err
 	}
 	key := "nk_" + base64.RawURLEncoding.EncodeToString(buf)
-	sum := sha256.Sum256([]byte(key))
-	return key, hex.EncodeToString(sum[:]), nil
+	return key, hashAPIKey(key), nil
 }
 
-func hashAPIKey(key string) string {
-	sum := sha256.Sum256([]byte(key))
-	return hex.EncodeToString(sum[:])
-}
+func hashAPIKey(key string) string { return auth.HashToken(key) }

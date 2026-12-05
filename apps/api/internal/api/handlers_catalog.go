@@ -1,12 +1,13 @@
 package api
 
 import (
-	"errors"
 	"net/http"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/jackc/pgx/v5/pgconn"
+
+	"matthias/api/internal/db"
+	"matthias/api/internal/fieldcheck"
 )
 
 // Leistungskatalog and Kostenträger: the reference data behind visits and invoices.
@@ -132,10 +133,7 @@ func (r *serviceTypeRequest) normalize() {
 	}
 }
 
-func isUniqueViolation(err error) bool {
-	var pgErr *pgconn.PgError
-	return errors.As(err, &pgErr) && pgErr.Code == "23505"
-}
+func isUniqueViolation(err error) bool { return db.IsUniqueViolation(err) }
 
 func (s *Server) createServiceType(w http.ResponseWriter, r *http.Request) {
 	c := claimsFrom(r.Context())
@@ -325,7 +323,7 @@ func validatePayer(req payerRequest, currentIK string) fieldErrors {
 	errs.require("name", req.Name)
 	errs.ensure(len(req.Name) <= 150, "name", "invalid")
 	errs.ensure(payerTypes[req.Type], "type", "invalid")
-	errs.ensure(req.IKNumber == "" || req.IKNumber == currentIK || ikPattern.MatchString(req.IKNumber), "ikNumber", "invalid")
+	errs.ensure(req.IKNumber == "" || req.IKNumber == currentIK || fieldcheck.IK.MatchString(req.IKNumber), "ikNumber", "invalid")
 	errs.email("email", req.Email)
 	errs.zip("zip", req.Zip)
 	return errs

@@ -8,7 +8,7 @@ bekommt keine Dateien per SSH oder rsync, es zieht nur Images:
 
 | Image                           | Inhalt                                                               |
 | ------------------------------- | -------------------------------------------------------------------- |
-| `ghcr.io/cedricziel/nahbar-api` | Go-Befehle `/app/api`, `/app/migrate`, `/app/seed`, `/app/retention` |
+| `ghcr.io/cedricziel/nahbar-api` | Go-Befehle `/app/api`, `/app/migrate`, `/app/seed`, `/app/retention`, `/app/tenant` |
 | `ghcr.io/cedricziel/nahbar-web` | nginx mit Flutter-Web und `nginx.conf`                               |
 | `ghcr.io/cedricziel/nahbar-backup` | `pg_dump`, `age` und `rclone` für das nächtliche Backup           |
 
@@ -224,6 +224,25 @@ deren Aufbewahrungsfristen abgelaufen sind (je Mandant einstellbar, Standard
 3 Jahre Pflegedokumentation und 10 Jahre Abrechnungsunterlagen). Dieser Teil
 läuft auch bei `RETENTION_LOCATION_DAYS=0`. Details im
 Verarbeitungsverzeichnis (`docs/datenschutz/verarbeitungsverzeichnis.md`).
+
+## Mandanten anlegen und Büro-Zugänge retten
+
+`/app/tenant` braucht die Owner-Verbindung und läuft deshalb im Dienst
+`migrate`. Das Compose-Projekt der TrueNAS-App heißt `ix-matthias`:
+
+```bash
+cd /mnt/hive/apps/matthias
+docker compose -p ix-matthias run --rm migrate /app/tenant create \
+  --name "Betreuung Beispiel GmbH" --zip 40210 --city Düsseldorf \
+  --admin-email buero@beispiel.example --admin-name "Erika Muster"
+docker compose -p ix-matthias run --rm migrate /app/tenant list
+docker compose -p ix-matthias run --rm migrate /app/tenant admin-reset \
+  --tenant betreuung-beispiel-gmbh --email buero@beispiel.example
+```
+
+`create` und `admin-reset` geben einen einmaligen Link zum Festlegen des
+Passworts aus (72 Stunden gültig, Basis `PUBLIC_BASE_URL`). Weitere Optionen
+und Regeln stehen im Betriebshandbuch, Abschnitt „Mandanten einrichten“.
 
 ## Webhooks
 

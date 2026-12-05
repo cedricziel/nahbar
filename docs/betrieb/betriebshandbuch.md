@@ -153,8 +153,38 @@ Der Dienst `seed` läuft bei jedem Start, tut aber nur etwas, wenn `SEED_DEMO=tr
 Folgen für den Echtbetrieb:
 
 - `SEED_DEMO` im Echtbetrieb auf `false` lassen. Wer `true` setzt und die Demo-Mandanten löscht, bekommt sie beim nächsten Deploy zurück.
-- Es gibt im Code keinen Weg, einen Mandanten anzulegen, außer dem Seed. Ein echter Mandant und sein erstes Büro-Konto müssen per SQL angelegt werden, das Konto mit einem bcrypt-Hash. Weitere Zugänge legt das Büro danach in der App unter `Einstellungen → Benutzer & Zugänge` an.
+- Echte Mandanten legt der Befehl `/app/tenant` an, nicht der Seed (siehe „Mandanten einrichten“).
 - Eine E-Mail-Adresse darf systemweit nur einmal vorkommen (Migration 014). Gibt es doppelte Adressen über Mandanten hinweg, bricht die Migration ab; die Duplikate müssen vorher bereinigt werden.
+
+### Mandanten einrichten
+
+Der Befehl `/app/tenant` im API-Image legt Mandanten an, listet und ändert sie und rettet ausgesperrte Büro-Zugänge. Er braucht die Owner-Verbindung `MIGRATE_DATABASE_URL` und bricht ohne sie ab. Deshalb läuft er im Dienst `migrate`, nicht in `api`. Links zum Festlegen des Passworts zeigen auf `PUBLIC_BASE_URL` (oder `--base-url`). Auf Hive ist der Stack die TrueNAS-App `matthias`, das Compose-Projekt heißt `ix-matthias`:
+
+```bash
+cd /mnt/hive/apps/matthias
+dc() { docker compose -p ix-matthias "$@"; }
+
+# Neuer Mandant mit erstem Büro-Zugang; gibt einen einmaligen Link aus
+dc run --rm migrate /app/tenant create --name "Betreuung Beispiel GmbH" \
+  --street "Musterweg 1" --zip 40210 --city Düsseldorf --ik 123456789 \
+  --admin-email buero@beispiel.example --admin-name "Erika Muster"
+
+dc run --rm migrate /app/tenant list
+
+# Passwort vergessen oder Zugang gesperrt: neuer Link, Zugang wieder aktiv
+dc run --rm migrate /app/tenant admin-reset --tenant betreuung-beispiel-gmbh \
+  --email buero@beispiel.example
+
+# Stammdaten oder Kürzel (Slug) ändern; nur angegebene Felder ändern sich
+dc run --rm migrate /app/tenant edit --tenant betreuung-beispiel-gmbh --slug beispiel
+```
+
+- `create` erzeugt kein Passwort. Der ausgegebene Link gilt 72 Stunden und nur einmal; gib ihn persönlich oder telefonisch weiter. Ohne `--slug` entsteht das Kürzel aus dem Namen.
+- `create` mit einem vorhandenen Kürzel ändert nichts und verweist auf `admin-reset`. Eine E-Mail-Adresse, die schon vergeben ist, lehnt der Befehl ab.
+- `admin-reset` gilt nur für Zugänge mit der Rolle Büro. Er löscht das Passwort, beendet alle Sitzungen, macht offene Links ungültig und entsperrt den Zugang. Ist das Austrittsdatum der verknüpften Mitarbeiterin vorbei, bricht er ab.
+- Felder für `create` und `edit`: `--name`, `--slug`, `--street`, `--zip`, `--city`, `--phone`, `--email`, `--tax-id`, `--ik`.
+- Änderungen stehen im Änderungsprotokoll mit dem Kanal `system`, ausgegebene Links im Audit-Trail.
+- Name, Anschrift und Kontaktdaten pflegt das Büro danach selbst unter `Einstellungen → Mandant`, weitere Zugänge unter `Einstellungen → Benutzer & Zugänge`.
 
 ### Das Passwort der App-Rolle
 

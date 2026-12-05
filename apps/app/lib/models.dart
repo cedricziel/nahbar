@@ -904,6 +904,28 @@ class MileageRate {
 
 const defaultMileageRateCents = 30;
 
+/// The tenant's master data on letters and invoices. The slug is the
+/// operator's and only shown.
+class TenantProfile {
+  const TenantProfile({
+    this.name = '',
+    this.slug = '',
+    this.street = '',
+    this.zip = '',
+    this.city = '',
+    this.phone = '',
+    this.email = '',
+  });
+
+  final String name;
+  final String slug;
+  final String street;
+  final String zip;
+  final String city;
+  final String phone;
+  final String email;
+}
+
 /// What the tenant prints at the bottom of invoices and dunning letters.
 /// Without account holder and IBAN the API refuses to issue invoices.
 class BillingDetails {

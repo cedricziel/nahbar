@@ -1,5 +1,8 @@
 # Images come from ghcr.io (built by CI). IMAGE_TAG selects the release: a full
 # commit SHA pins an exact build, `main` follows the latest merge.
+# The origin clients reach the app at; api and migrate (for /app/tenant) use it.
+x-public-base-url: &public-base-url ${PUBLIC_BASE_URL:-https://nahbar.58lab.org}
+
 services:
   postgres:
     image: postgres:16-alpine
@@ -24,6 +27,9 @@ services:
       MIGRATE_DATABASE_URL: postgres://matthias:${POSTGRES_PASSWORD}@postgres:5432/matthias?sslmode=disable
       # Sets the password of the matthias_app role after the migrations.
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env}
+      # Address in the password links of /app/tenant, which runs in this service
+      # because it needs the owner connection.
+      PUBLIC_BASE_URL: *public-base-url
     depends_on:
       postgres:
         condition: service_healthy
@@ -53,7 +59,7 @@ services:
       CORS_ORIGINS: ${CORS_ORIGINS:-https://nahbar.58lab.org}
       # The origin MCP clients reach the app at. OAuth metadata and the token
       # audience (PUBLIC_BASE_URL/mcp) are built from it, never from request headers.
-      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-https://nahbar.58lab.org}
+      PUBLIC_BASE_URL: *public-base-url
       OAUTH_ALLOWED_ROLES: ${OAUTH_ALLOWED_ROLES:-}
       OAUTH_REGISTER_RATE_LIMIT_PER_MINUTE: ${OAUTH_REGISTER_RATE_LIMIT_PER_MINUTE:-10}
       OSRM_URL: ${OSRM_URL:-}

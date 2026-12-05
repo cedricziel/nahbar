@@ -14,6 +14,7 @@ import 'mileage_rate.dart';
 import 'modules.dart';
 import 'personal_data.dart';
 import 'roles.dart';
+import 'tenant_profile.dart';
 import 'users.dart';
 import 'webhooks.dart';
 
@@ -34,7 +35,7 @@ class SettingsPage extends StatelessWidget {
         ('Webhooks', const SingleChildScrollView(child: WebhooksCard())),
       ('Leistungen & Preise', _ServicesTab()),
       ('Kostenträger', _PayersTab()),
-      ('Mandant', _TenantTab()),
+      ('Mandant', SingleChildScrollView(child: TenantProfileCard())),
       ('Rechnungsdaten', SingleChildScrollView(child: BillingDetailsCard())),
       if (appState.access.moduleActive('fahrtkosten'))
         ('Fahrtkosten', SingleChildScrollView(child: MileageRateCard())),
@@ -303,181 +304,6 @@ class _PayersTab extends StatelessWidget {
   }
 }
 
-class _TenantTab extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      child: SectionCard(
-        title: 'Mandantenstammdaten',
-        table: true,
-        tableMinWidth: 680,
-        mobileChild: _MobileTenantForm(),
-        subtitle: 'Erscheinen auf Rechnungen und Leistungsnachweisen',
-        child: Column(
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: _Field(label: 'Name', value: appState.tenant),
-                ),
-                const SizedBox(width: 12),
-                const Expanded(
-                  child: _Field(label: 'Kürzel', value: 'lebensnah-dus'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                const Expanded(
-                  child: _Field(label: 'Straße', value: 'Aachener Straße 12'),
-                ),
-                const SizedBox(width: 12),
-                const SizedBox(
-                  width: 120,
-                  child: _Field(label: 'PLZ', value: '40223'),
-                ),
-                const SizedBox(width: 12),
-                const Expanded(
-                  child: _Field(label: 'Ort', value: 'Düsseldorf'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                const Expanded(
-                  child: _Field(label: 'Steuernummer', value: '123/456/789'),
-                ),
-                const SizedBox(width: 12),
-                const Expanded(
-                  child: _Field(label: 'IK-Nummer', value: '123456789'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                const Expanded(
-                  child: _Field(label: 'Telefon', value: '0211 334 8800'),
-                ),
-                const SizedBox(width: 12),
-                const Expanded(
-                  child: _Field(
-                    label: 'E-Mail',
-                    value: 'kontakt@lebensnah-dus.de',
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            const _Field(
-              label: 'Büroadresse für Fahrtkosten',
-              value: 'Aachener Straße 12, 40223 Düsseldorf',
-            ),
-            const Divider(height: 30),
-            Row(
-              children: [
-                Expanded(
-                  child: Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: NahbarColors.tealSoft,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Fahrtkosten',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: NahbarColors.teal,
-                          ),
-                        ),
-                        SizedBox(height: 4),
-                        Text(
-                          '0,30 € je Kilometer · erste und letzte Fahrt: kürzere Strecke zwischen Büro und Wohnort',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: NahbarColors.muted,
-                            height: 1.4,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: NahbarColors.amberSoft,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Entlastungsbetrag',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: NahbarColors.amber,
-                          ),
-                        ),
-                        SizedBox(height: 4),
-                        Text(
-                          'Monatsbetrag nach § 45b SGB XI mit Übertrag bis 30.06. des Folgejahres · Verhinderungspflege als Jahresbetrag nach § 42a SGB XI · gesetzliche Beträge mit Gültigkeitsdatum, pro Kunde überschreibbar',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: NahbarColors.muted,
-                            height: 1.4,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _Field extends StatelessWidget {
-  const _Field({required this.label, required this.value});
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: AppText.label),
-        const SizedBox(height: 5),
-        Container(
-          height: 38,
-          alignment: Alignment.centerLeft,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(9),
-            border: Border.all(color: NahbarColors.border),
-          ),
-          child: Text(value, style: const TextStyle(fontSize: 12.5)),
-        ),
-      ],
-    );
-  }
-}
-
 class _MobileServiceList extends StatelessWidget {
   const _MobileServiceList({required this.services});
   final List<ServiceType> services;
@@ -535,50 +361,6 @@ class _MobileServiceList extends StatelessWidget {
               ],
             ),
           ),
-      ],
-    );
-  }
-}
-
-class _MobileTenantForm extends StatelessWidget {
-  const _MobileTenantForm();
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: const [
-        _Field(label: 'Name', value: 'Lebensnah Betreuung Düsseldorf'),
-        SizedBox(height: 10),
-        _Field(label: 'Kürzel', value: 'lebensnah-dus'),
-        SizedBox(height: 10),
-        _Field(label: 'Straße', value: 'Aachener Straße 12'),
-        SizedBox(height: 10),
-        Row(
-          children: [
-            SizedBox(
-              width: 100,
-              child: _Field(label: 'PLZ', value: '40223'),
-            ),
-            SizedBox(width: 10),
-            Expanded(
-              child: _Field(label: 'Ort', value: 'Düsseldorf'),
-            ),
-          ],
-        ),
-        SizedBox(height: 10),
-        _Field(label: 'Steuernummer', value: '123/456/789'),
-        SizedBox(height: 10),
-        _Field(label: 'IK-Nummer', value: '123456789'),
-        SizedBox(height: 10),
-        _Field(label: 'Telefon', value: '0211 334 8800'),
-        SizedBox(height: 10),
-        _Field(label: 'E-Mail', value: 'kontakt@lebensnah-dus.de'),
-        SizedBox(height: 10),
-        _Field(
-          label: 'Büroadresse für Fahrtkosten',
-          value: 'Aachener Straße 12, 40223 Düsseldorf',
-        ),
       ],
     );
   }
