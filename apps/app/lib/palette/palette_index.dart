@@ -13,8 +13,8 @@ const _hitsPerSection = 5;
 /// already loaded.
 class PaletteIndex {
   PaletteIndex(AppState state) {
-    final role = state.accessRole;
-    bool may(String root) => mayOpen(role, root);
+    final access = state.access;
+    bool may(String root) => mayOpen(access, root);
     final entries = <SearchEntry<PaletteItem>>[];
     SearchEntry<PaletteItem> entry(
       PaletteItem item, [
@@ -26,7 +26,7 @@ class PaletteIndex {
       keywords: keywords,
     );
 
-    for (final page in navEntriesFor(role)) {
+    for (final page in navEntriesFor(access)) {
       final item = PaletteItem.page(
         title: page.label,
         detail: page.subtitle,

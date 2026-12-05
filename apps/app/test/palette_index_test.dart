@@ -1,11 +1,16 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:nahbar/access.dart';
 import 'package:nahbar/app_state.dart';
 import 'package:nahbar/palette/palette_index.dart';
 import 'package:nahbar/palette/palette_item.dart';
 
-void playRole(String access) =>
-    appState.openDemo(name: 'Test Person', demoRole: access, access: access);
+/// Plays the system role behind a legacy role name such as `teamlead`.
+void playRole(String role) => appState.openDemo(
+  name: 'Test Person',
+  demoRole: role,
+  access: Access.legacyRole(role),
+);
 
 List<String> titlesOf(List<PaletteGroup> groups) => [
   for (final g in groups)
