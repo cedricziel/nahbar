@@ -15,7 +15,7 @@ func (e actionEnv) loadTravelStatement(id string) (TravelStatement, error) {
 // and refreshes its totals from the trips attached to it.
 func (e actionEnv) submitTravelStatement(id string) (TravelStatement, *actionError) {
 	c := e.Claims
-	if c.Role == "client" {
+	if !can(c, "fahrtkostenabrechnungen.einreichen") {
 		return TravelStatement{}, refuse(http.StatusForbidden, "not allowed for this role")
 	}
 	if !mustUUID(id) {
@@ -28,10 +28,10 @@ func (e actionEnv) submitTravelStatement(id string) (TravelStatement, *actionErr
 		WHERE ts.tenant_id=$1 AND ts.id=$2`, c.TenantID, id).Scan(&employeeID, &status, &team); err != nil {
 		return TravelStatement{}, refuse(http.StatusNotFound, "travel statement not found")
 	}
-	if c.Role == "field" && c.EmployeeID != employeeID {
+	if ownOnly(c, "fahrtkostenabrechnungen.einreichen") && c.EmployeeID != employeeID {
 		return TravelStatement{}, refuse(http.StatusForbidden, "travel statement is not yours")
 	}
-	if c.Role == "teamlead" && team != c.Team {
+	if !canManageTeam(c, "fahrtkostenabrechnungen.einreichen", team) {
 		return TravelStatement{}, refuse(http.StatusForbidden, "travel statement is not in your team")
 	}
 	if status != "draft" && status != "rejected" {
@@ -68,7 +68,7 @@ func (e actionEnv) rejectTravelStatement(id, reason string) (TravelStatement, *a
 		WHERE ts.tenant_id=$1 AND ts.id=$2`, c.TenantID, id).Scan(&status, &team); err != nil {
 		return TravelStatement{}, refuse(http.StatusNotFound, "travel statement not found")
 	}
-	if c.Role == "teamlead" && team != c.Team {
+	if !canManageTeam(c, "fahrtkostenabrechnungen.freigeben", team) {
 		return TravelStatement{}, refuse(http.StatusForbidden, "travel statement is not in your team")
 	}
 	if status != "submitted" {

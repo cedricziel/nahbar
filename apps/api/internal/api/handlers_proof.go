@@ -58,7 +58,7 @@ func (s *Server) clientProofPDF(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	insured, payer, err := s.clientInsured(r, c.TenantID, id)
-	if err != nil || (c.Role == "client" && c.ClientID != id) {
+	if err != nil || (ownOnly(c, "leistungsnachweise.lesen") && c.ClientID != id) {
 		fail(w, http.StatusNotFound, "client not found")
 		return
 	}

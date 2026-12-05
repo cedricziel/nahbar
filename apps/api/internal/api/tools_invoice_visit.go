@@ -27,7 +27,7 @@ func invoiceVisitTools() []Tool {
 			Name:        "list_draft_invoices",
 			Title:       "Rechnungsentwürfe auflisten",
 			Description: "Listet Rechnungsentwürfe mit ID, Kunde, Zeitraum und Betrag. Die ID wird für issue_invoice gebraucht.",
-			Roles:       []string{"office", "pdl"},
+			Permission:  "rechnungen.erstellen",
 			InputSchema: object(map[string]any{}),
 			Run:         runListDraftInvoices,
 		},
@@ -38,7 +38,7 @@ func invoiceVisitTools() []Tool {
 				"Die Rechnungs-ID steht in list_draft_invoices. Fehlen Unterschriften, deckt die Abtretungserklärung den Zeitraum nicht ab " +
 				"oder übersteigt die Rechnung das Budget, bricht der Aufruf mit einer Rückfrage ab. Erst nachdem die Nutzer:in sie bestätigt hat, " +
 				"mit confirmUnsigned, confirmAssignment bzw. overrideBudget samt overrideReason erneut aufrufen.",
-			Roles:      []string{"office", "pdl"},
+			Permission: "rechnungen.ausstellen",
 			Write:      true,
 			Idempotent: true,
 			InputSchema: object(map[string]any{
@@ -54,7 +54,7 @@ func invoiceVisitTools() []Tool {
 			Name:        "mark_invoice_paid",
 			Title:       "Rechnung als bezahlt markieren",
 			Description: "Markiert eine ausgestellte Rechnung als bezahlt, heute oder an einem angegebenen Tag. Die ID steht in list_open_invoices. Eine bereits bezahlte Rechnung bleibt unverändert.",
-			Roles:       []string{"office", "pdl"},
+			Permission:  "zahlungen.erfassen",
 			Write:       true,
 			Idempotent:  true,
 			InputSchema: object(map[string]any{
@@ -69,7 +69,7 @@ func invoiceVisitTools() []Tool {
 			Description: "Verschiebt einen geplanten Einsatz auf einen anderen Tag oder eine andere Uhrzeit innerhalb der Woche seiner Serie; die Serie bleibt unverändert. " +
 				"Die Einsatz-ID steht in list_today_visits. Überschneidungen und genehmigte Abwesenheiten brechen ab, weiche Konflikte wie eine fehlende Qualifikation kommen als warnings zurück. " +
 				"Ein bereits veröffentlichter Einsatz gilt danach als geändert. Teamleitungen erreichen nur Einsätze des eigenen Teams.",
-			Roles:      []string{"office", "pdl", "teamlead"},
+			Permission: "einsaetze.umplanen",
 			Write:      true,
 			Idempotent: true,
 			InputSchema: object(map[string]any{
@@ -87,7 +87,7 @@ func invoiceVisitTools() []Tool {
 				"Für die Vertretung ID oder Name angeben; bei mehreren Treffen werden die Kandidaten mit IDs gelistet. " +
 				"Überschneidungen und genehmigte Abwesenheiten der Vertretung brechen ab, weiche Konflikte kommen als warnings zurück. " +
 				"Teamleitungen erreichen nur Einsätze und Mitarbeitende des eigenen Teams.",
-			Roles:      []string{"office", "pdl", "teamlead"},
+			Permission: "einsaetze.umplanen",
 			Write:      true,
 			Idempotent: true,
 			InputSchema: object(map[string]any{

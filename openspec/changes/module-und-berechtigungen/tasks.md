@@ -3,9 +3,9 @@
 ## 1. Berechtigungen ohne Verhaltensänderung
 
 - [x] 1.1 Modul- und Berechtigungskatalog im Code, Systemrollen als feste Abbildung der fünf alten Rollen; Unit-Test vergleicht jede Systemrolle mit der bisherigen Routenfreigabe
-- [ ] 1.2 Routen je Modul registrieren (`routes_<modul>.go`) und mit Berechtigung statt `requireRoles` schützen; Sicherheitssuite besteht unverändert für alle fünf Rollen
-- [ ] 1.3 Handler-Prüfungen (`c.Role == …`, `isBillingRole`, `visitScopeOK`) auf Berechtigung und Reichweite umstellen; Integrationstests und Sicherheitssuite bestehen
-- [ ] 1.4 Werkzeuge deklarieren Berechtigung und Modul statt Rollen; Assistent- und MCP-Tests bestehen
+- [x] 1.2 Routen je Modul registrieren (`routes_<modul>.go`) und mit Berechtigung statt `requireRoles` schützen; Sicherheitssuite besteht unverändert für alle fünf Rollen
+- [x] 1.3 Handler-Prüfungen (`c.Role == …`, `isBillingRole`, `visitScopeOK`) auf Berechtigung und Reichweite umstellen; Integrationstests und Sicherheitssuite bestehen
+- [x] 1.4 Werkzeuge deklarieren Berechtigung und Modul statt Rollen; Assistent- und MCP-Tests bestehen
 
 ## 2. Rollen und Module in der Datenbank
 

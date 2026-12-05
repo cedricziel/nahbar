@@ -69,7 +69,7 @@ func TestMCPToolsListCarriesAnnotations(t *testing.T) {
 	fx := e.newTenant(t)
 	out := e.expect(t, 200, "POST", "/mcp", fx.Tokens["office"], map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
 	tools := out["result"].(map[string]any)["tools"].([]any)
-	if len(tools) != len(toolsForRole("office")) {
+	if len(tools) != len(toolsFor(legacyGrants("office"))) {
 		t.Fatalf("office sees %d tools", len(tools))
 	}
 	want := map[string]map[string]any{

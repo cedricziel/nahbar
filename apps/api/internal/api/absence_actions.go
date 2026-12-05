@@ -27,17 +27,17 @@ func insufficientBalance(requested, available float64) *actionError {
 }
 
 // requestAbsence files an absence for req.EmployeeID, or for the caller's own
-// employee record when that is empty or the caller is field staff.
+// employee record when that is empty or the caller may only file their own.
 func (e actionEnv) requestAbsence(req absenceRequest) (Absence, *actionError) {
 	c := e.Claims
-	if c.Role == "client" {
+	if !can(c, "abwesenheiten.beantragen") {
 		return Absence{}, refuse(http.StatusForbidden, "not allowed for this role")
 	}
 	if req.Type != "vacation" && req.Type != "sick" && req.Type != "other" {
 		return Absence{}, refuse(http.StatusBadRequest, "type must be vacation, sick or other")
 	}
 	employeeID := strings.TrimSpace(req.EmployeeID)
-	if c.Role == "field" || employeeID == "" {
+	if ownOnly(c, "abwesenheiten.beantragen") || employeeID == "" {
 		employeeID = c.EmployeeID
 	}
 	if employeeID == "" {
@@ -66,7 +66,7 @@ func (e actionEnv) requestAbsence(req absenceRequest) (Absence, *actionError) {
 	if err != nil {
 		return Absence{}, refuse(http.StatusNotFound, "employee not found")
 	}
-	if c.Role == "teamlead" && team != c.Team {
+	if !canManageTeam(c, "abwesenheiten.beantragen", team) {
 		return Absence{}, refuse(http.StatusForbidden, "employee is not in your team")
 	}
 
@@ -102,7 +102,7 @@ func (e actionEnv) requestAbsence(req absenceRequest) (Absence, *actionError) {
 	switch {
 	case req.Type == "sick":
 		status = "approved"
-	case req.Type == "other" && (c.Role == "office" || c.Role == "pdl" || c.Role == "teamlead"):
+	case req.Type == "other" && can(c, "abwesenheiten.freigeben"):
 		status = "approved"
 	}
 	var id string
@@ -140,7 +140,7 @@ func (e actionEnv) rejectAbsence(id, reason string) (Absence, *actionError) {
 	if err != nil {
 		return Absence{}, refuse(http.StatusNotFound, "absence not found")
 	}
-	if c.Role == "teamlead" && team != c.Team {
+	if !canManageTeam(c, "abwesenheiten.freigeben", team) {
 		return Absence{}, refuse(http.StatusForbidden, "absence is not in your team")
 	}
 	if status != "requested" {
@@ -162,7 +162,7 @@ func (e actionEnv) rejectAbsence(id, reason string) (Absence, *actionError) {
 // that has not fully passed. Cancelled days no longer count towards the balance.
 func (e actionEnv) cancelAbsence(id string) (Absence, *actionError) {
 	c := e.Claims
-	if c.Role == "client" {
+	if !can(c, "abwesenheiten.beantragen") {
 		return Absence{}, refuse(http.StatusForbidden, "not allowed for this role")
 	}
 	if !mustUUID(id) {
@@ -179,10 +179,10 @@ func (e actionEnv) cancelAbsence(id string) (Absence, *actionError) {
 	if err != nil {
 		return Absence{}, refuse(http.StatusNotFound, "absence not found")
 	}
-	if c.Role == "field" && employeeID != c.EmployeeID {
+	if ownOnly(c, "abwesenheiten.beantragen") && employeeID != c.EmployeeID {
 		return Absence{}, refuse(http.StatusForbidden, "absence belongs to another employee")
 	}
-	if c.Role == "teamlead" && team != c.Team {
+	if !canManageTeam(c, "abwesenheiten.beantragen", team) {
 		return Absence{}, refuse(http.StatusForbidden, "absence is not in your team")
 	}
 	if status != "requested" && status != "approved" {

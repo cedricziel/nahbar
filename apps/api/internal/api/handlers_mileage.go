@@ -52,7 +52,7 @@ type setMileageRateRequest struct {
 
 func (s *Server) listMileageRates(w http.ResponseWriter, r *http.Request) {
 	c := claimsFrom(r.Context())
-	if c.Role == "client" {
+	if !can(c, "fahrten.lesen") {
 		fail(w, http.StatusForbidden, "not allowed for this role")
 		return
 	}

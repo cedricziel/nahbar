@@ -22,17 +22,28 @@ type ToolContext struct {
 	Q        Querier
 	TenantID string
 	Claims   *auth.Claims
+	// Permission is the running tool's permission; its scope narrows the data.
+	Permission string
 }
 
 // withTeamScope appends the parameters teamScopeCond refers to.
 func (tc *ToolContext) withTeamScope(args ...any) []any {
-	return append(args, teamScopeParams(tc.Claims)...)
+	return append(args, teamScopeParams(tc.Claims, tc.Permission)...)
 }
 
 type Tool struct {
-	Name        string   `json:"name"`
-	Description string   `json:"description"`
-	Roles       []string `json:"-"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	// Permission is what a caller needs to see and run the tool; empty means
+	// every signed-in caller. The tool belongs to the permission's module.
+	Permission string `json:"-"`
+	// MinScope is the narrowest scope of Permission that suffices; tools that
+	// report across employees or clients need more than an own scope.
+	MinScope Scope `json:"-"`
+	// MaxScope, when set, is the widest scope the tool serves: the list_my_*
+	// tools answer for the linked client only, so wider grants use the general
+	// tools instead.
+	MaxScope Scope `json:"-"`
 	// Write marks tools that change data. In LLM mode the model can only propose
 	// them; they run after the user confirms (see pending_actions.go).
 	Write bool `json:"-"`
@@ -62,13 +73,22 @@ func (t Tool) annotations() ToolAnnotations {
 	return ToolAnnotations{Title: t.Title, ReadOnlyHint: !t.Write, IdempotentHint: !t.Write || t.Idempotent}
 }
 
-func (t Tool) Allowed(role string) bool {
-	for _, r := range t.Roles {
-		if r == role {
-			return true
-		}
+// Allowed reports whether grants reach the tool.
+func (t Tool) Allowed(g Grants) bool {
+	if t.Permission == "" {
+		return true
 	}
-	return false
+	scope := g.scope(t.Permission)
+	return scope >= max(t.MinScope, ScopeOwn) && (t.MaxScope == ScopeNone || scope <= t.MaxScope)
+}
+
+// Module is the module the tool's permission belongs to; tools without a
+// permission are part of the core.
+func (t Tool) Module() string {
+	if t.Permission == "" {
+		return "kern"
+	}
+	return permissionByKey[t.Permission].Module
 }
 
 func allTools() []Tool { return append(coreTools(), changeTools()...) }
@@ -92,7 +112,6 @@ func coreTools() []Tool {
 			Name:        "whoami",
 			Title:       "Angemeldeten Benutzer anzeigen",
 			Description: "Gibt Rolle, Mandant und Team des angemeldeten Benutzers zurück.",
-			Roles:       []string{"office", "pdl", "teamlead", "field", "client"},
 			InputSchema: object(map[string]any{}),
 			Run: func(tc *ToolContext, _ map[string]any) (any, error) {
 				return map[string]any{
@@ -106,7 +125,8 @@ func coreTools() []Tool {
 			Name:        "dashboard_summary",
 			Title:       "Kennzahlen anzeigen",
 			Description: "Liefert Kennzahlen: aktive Kunden, Mitarbeitende, Ist-Stunden, offene Rechnungen, Urlaubsanträge und Budgetwarnungen.",
-			Roles:       []string{"office", "pdl", "teamlead"},
+			Permission:  "uebersicht.lesen",
+			MinScope:    ScopeTeam,
 			InputSchema: object(map[string]any{}),
 			Run:         runDashboardSummary,
 		},
@@ -114,7 +134,8 @@ func coreTools() []Tool {
 			Name:        "list_clients",
 			Title:       "Kunden auflisten",
 			Description: "Listet aktive Kunden mit Pflegegrad, Budget und Verbrauch. Optional nach Name oder Ort filtern.",
-			Roles:       []string{"office", "pdl", "teamlead"},
+			Permission:  "klienten.lesen",
+			MinScope:    ScopeAll,
 			InputSchema: object(map[string]any{"query": str("Name oder Ort")}),
 			Run:         runListClients,
 		},
@@ -122,7 +143,8 @@ func coreTools() []Tool {
 			Name:        "budget_warnings",
 			Title:       "Budgetwarnungen anzeigen",
 			Description: "Listet Kunden, deren erbrachte, noch nicht abgerechnete Einsätze 80 Prozent des verfügbaren Entlastungsbetrags erreichen, sortiert nach Anteil.",
-			Roles:       []string{"office", "pdl", "teamlead"},
+			Permission:  "uebersicht.lesen",
+			MinScope:    ScopeTeam,
 			InputSchema: object(map[string]any{}),
 			Run:         runBudgetWarnings,
 		},
@@ -130,7 +152,7 @@ func coreTools() []Tool {
 			Name:        "list_today_visits",
 			Title:       "Heutige Einsätze auflisten",
 			Description: "Listet die heutigen Einsätze. Feldkräfte sehen ausschließlich ihre eigenen Einsätze.",
-			Roles:       []string{"office", "pdl", "teamlead", "field"},
+			Permission:  "einsaetze.durchfuehren",
 			InputSchema: object(map[string]any{}),
 			Run:         runTodayVisits,
 		},
@@ -138,7 +160,7 @@ func coreTools() []Tool {
 			Name:        "list_pending_absences",
 			Title:       "Offene Abwesenheitsanträge auflisten",
 			Description: "Listet offene Urlaubs- und Abwesenheitsanträge.",
-			Roles:       []string{"office", "pdl", "teamlead"},
+			Permission:  "abwesenheiten.freigeben",
 			InputSchema: object(map[string]any{}),
 			Run:         runPendingAbsences,
 		},
@@ -147,7 +169,7 @@ func coreTools() []Tool {
 			Title:       "Urlaubsantrag genehmigen",
 			Idempotent:  true,
 			Description: "Genehmigt einen offenen Urlaubsantrag. Angeben: Antrags-ID oder ID bzw. Name der Mitarbeiter:in (mindestens eines). Bei mehreren Treffen werden die Kandidaten mit IDs gelistet.",
-			Roles:       []string{"office", "pdl", "teamlead"},
+			Permission:  "abwesenheiten.freigeben",
 			Write:       true,
 			InputSchema: object(map[string]any{
 				"absenceId":    str("ID des Antrags, siehe list_pending_absences. Antrags-ID, Mitarbeiter:in-ID oder Name angeben."),
@@ -160,7 +182,8 @@ func coreTools() []Tool {
 			Name:        "list_open_invoices",
 			Title:       "Offene Rechnungen auflisten",
 			Description: "Listet ausgestellte, noch offene Rechnungen mit Fälligkeit und Überfälligkeit.",
-			Roles:       []string{"office", "pdl"},
+			Permission:  "rechnungen.lesen",
+			MinScope:    ScopeAll,
 			InputSchema: object(map[string]any{}),
 			Run:         runOpenInvoices,
 		},
@@ -168,7 +191,8 @@ func coreTools() []Tool {
 			Name:        "list_trips",
 			Title:       "Fahrtkosten eines Monats zusammenfassen",
 			Description: "Fasst Fahrtkosten eines Monats zusammen: Fahrten, Kilometer und Betrag. Ohne Angabe gilt der laufende Monat.",
-			Roles:       []string{"office", "pdl", "teamlead"},
+			Permission:  "fahrten.lesen",
+			MinScope:    ScopeTeam,
 			InputSchema: object(map[string]any{"month": str("Monat als JJJJ-MM, Standard ist der laufende Monat")}),
 			Run:         runListTrips,
 		},
@@ -177,7 +201,7 @@ func coreTools() []Tool {
 			Title:       "Fahrtkostenabrechnung genehmigen",
 			Idempotent:  true,
 			Description: "Genehmigt die eingereichte Monatsabrechnung. Angeben: Abrechnungs-ID oder ID bzw. Name der Mitarbeiter:in (mindestens eines). Bei mehreren Treffen werden die Kandidaten mit IDs gelistet.",
-			Roles:       []string{"office", "pdl", "teamlead"},
+			Permission:  "fahrtkostenabrechnungen.freigeben",
 			Write:       true,
 			InputSchema: object(map[string]any{
 				"statementId":  str("ID der Abrechnung. Abrechnungs-ID, Mitarbeiter:in-ID oder Name angeben."),
@@ -190,7 +214,7 @@ func coreTools() []Tool {
 			Name:        "plan_visit",
 			Title:       "Wiederkehrenden Einsatz planen",
 			Description: "Plant einen wiederkehrenden Einsatz für Kunde und Mitarbeiter:in an einem Wochentag. Für Kunde und für Mitarbeiter:in je Name oder ID angeben; bei mehreren Treffen werden die Kandidaten mit IDs gelistet.",
-			Roles:       []string{"office", "pdl", "teamlead"},
+			Permission:  "dienstplan.bearbeiten",
 			Write:       true,
 			InputSchema: object(map[string]any{
 				"clientId":     str("ID des Kunden. Kunden-ID oder Name angeben."),
@@ -207,7 +231,7 @@ func coreTools() []Tool {
 			Name:        "create_client",
 			Title:       "Kunden anlegen",
 			Description: "Legt einen neuen Kunden mit Pflegegrad, Ort und optionalem Kostenträger (Name oder ID) an. Ein unbekannter oder mehrdeutiger Kostenträger bricht ab, statt den Kunden ohne Kostenträger anzulegen.",
-			Roles:       []string{"office", "pdl"},
+			Permission:  "klienten.bearbeiten",
 			Write:       true,
 			InputSchema: object(map[string]any{
 				"firstName": str("Vorname"),
@@ -225,21 +249,22 @@ func coreTools() []Tool {
 	return append(tools, absenceTravelTools()...)
 }
 
-func toolsForRole(role string) []Tool {
+// toolsFor lists the tools grants reach, for the assistant and MCP alike.
+func toolsFor(g Grants) []Tool {
 	out := make([]Tool, 0, 12)
 	for _, t := range allTools() {
-		if t.Allowed(role) {
+		if t.Allowed(g) {
 			out = append(out, t)
 		}
 	}
 	return out
 }
 
-func findTool(name, role string) (Tool, error) {
+func findTool(name string, g Grants) (Tool, error) {
 	for _, t := range allTools() {
 		if t.Name == name {
-			if !t.Allowed(role) {
-				return Tool{}, fmt.Errorf("tool %q is not available for role %q", name, role)
+			if !t.Allowed(g) {
+				return Tool{}, fmt.Errorf("tool %q is not available with your permissions", name)
 			}
 			return t, nil
 		}
@@ -249,7 +274,7 @@ func findTool(name, role string) (Tool, error) {
 
 func (s *Server) runTool(r *http.Request, name string, args map[string]any) (any, error) {
 	claims := claimsFrom(r.Context())
-	tool, err := findTool(name, claims.Role)
+	tool, err := findTool(name, grantsOf(claims))
 	if err != nil {
 		return nil, err
 	}
@@ -281,7 +306,7 @@ func (s *Server) runToolIsolated(r *http.Request, tool Tool, args map[string]any
 		}
 		tx, q = sp, sp
 	}
-	result, err := tool.Run(&ToolContext{Ctx: r.Context(), Q: q, TenantID: claims.TenantID, Claims: claims}, args)
+	result, err := tool.Run(&ToolContext{Ctx: r.Context(), Q: q, TenantID: claims.TenantID, Claims: claims, Permission: tool.Permission}, args)
 	if inTx {
 		if err != nil {
 			_ = tx.Rollback(context.Background())
@@ -339,7 +364,7 @@ func runDashboardSummary(tc *ToolContext, _ map[string]any) (any, error) {
 		"actualHours": round1(actual), "pendingAbsences": pending,
 		"budgetWarnings": len(warnings),
 	}
-	if isBillingRole(tc.Claims.Role) {
+	if scopeOf(tc.Claims, "rechnungen.lesen") == ScopeAll {
 		summary["openInvoices"] = openInvoices
 		summary["openInvoiceCents"] = openCents
 	}

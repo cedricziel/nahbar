@@ -54,7 +54,7 @@ func (s *Server) assistantChat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	available := toolsForRole(claims.Role)
+	available := toolsFor(grantsOf(claims))
 	instructions := toolInstructions(available)
 
 	if s.llm != nil {
@@ -80,7 +80,7 @@ func (s *Server) assistantCapabilities(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"mode":  mode,
-		"tools": toolInstructions(toolsForRole(claimsFrom(r.Context()).Role)),
+		"tools": toolInstructions(toolsFor(grantsOf(claimsFrom(r.Context())))),
 	})
 }
 
@@ -367,7 +367,7 @@ func (s *Server) mcp(w http.ResponseWriter, r *http.Request) {
 	case "ping":
 		writeJSON(w, http.StatusOK, rpcResponse{JSONRPC: "2.0", ID: req.ID, Result: map[string]any{}})
 	case "tools/list":
-		tools := toolsForRole(claims.Role)
+		tools := toolsFor(grantsOf(claims))
 		out := make([]map[string]any, 0, len(tools))
 		for _, t := range tools {
 			out = append(out, map[string]any{"name": t.Name, "description": t.Description, "inputSchema": t.InputSchema, "annotations": t.annotations()})

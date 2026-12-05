@@ -28,7 +28,7 @@ type actionProposer func(name string, args map[string]any) (assistantPendingActi
 // exist, be a write tool and be allowed for the caller's role.
 func (s *Server) proposeAction(r *http.Request, name string, args map[string]any) (assistantPendingAction, error) {
 	claims := claimsFrom(r.Context())
-	tool, err := findTool(name, claims.Role)
+	tool, err := findTool(name, grantsOf(claims))
 	if err != nil {
 		return assistantPendingAction{}, err
 	}

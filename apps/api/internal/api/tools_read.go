@@ -10,8 +10,8 @@ import (
 )
 
 // The read tools below mirror the access rules of the REST list endpoints:
-// field users see only their own records, team leads only their team (see
-// scope.go) and clients only their own published data.
+// an own scope confines to the linked employee's records, a team scope to the
+// led team (see scope.go), and clients see only their own published data.
 
 const (
 	// readLimit caps a list so one answer stays small enough for an LLM.
@@ -42,7 +42,6 @@ func readTools() []Tool {
 	num := func(desc string) map[string]any {
 		return map[string]any{"type": "number", "description": desc}
 	}
-	staff := []string{"office", "pdl", "teamlead", "field"}
 	from := str("Beginn als JJJJ-MM-TT")
 	to := str("Ende als JJJJ-MM-TT, einschließlich")
 	employee := map[string]any{
@@ -60,7 +59,7 @@ func readTools() []Tool {
 			Title: "Einsätze eines Zeitraums auflisten",
 			Description: "Listet Einsätze eines Zeitraums von höchstens 31 Tagen, standardmäßig den heutigen Tag. " +
 				"Optional nach Mitarbeiter:in oder Kunde (Name oder ID) filtern. Feldkräfte sehen ausschließlich ihre eigenen veröffentlichten Einsätze.",
-			Roles: staff,
+			Permission: "einsaetze.durchfuehren",
 			InputSchema: object(withEmployee(map[string]any{
 				"from":       from,
 				"to":         to,
@@ -74,7 +73,7 @@ func readTools() []Tool {
 			Title: "Fahrtkostenabrechnungen auflisten",
 			Description: "Listet Fahrtkostenabrechnungen mit ID, Zeitraum, Kilometern, Betrag und Status. Optional nach Monat und Status filtern. " +
 				"Die ID dient als statementId für approve_travel_statement. Feldkräfte sehen nur ihre eigenen Abrechnungen.",
-			Roles: staff,
+			Permission: "fahrtkostenabrechnungen.lesen",
 			InputSchema: object(map[string]any{
 				"month":  str("Monat als JJJJ-MM"),
 				"status": str("draft, submitted, approved, rejected oder all (Standard)"),
@@ -86,7 +85,7 @@ func readTools() []Tool {
 			Title: "Abwesenheiten auflisten",
 			Description: "Listet Urlaubs- und Abwesenheitsanträge aller Status, die den Zeitraum berühren. Optional nach Status, Zeitraum von höchstens 366 Tagen und Mitarbeiter:in filtern. " +
 				"Feldkräfte sehen nur ihre eigenen Abwesenheiten.",
-			Roles: staff,
+			Permission: "abwesenheiten.lesen",
 			InputSchema: object(withEmployee(map[string]any{
 				"status": str("requested, approved, rejected, cancelled oder all (Standard)"),
 				"from":   from,
@@ -99,7 +98,7 @@ func readTools() []Tool {
 			Title: "Urlaubskonto anzeigen",
 			Description: "Zeigt Anspruch, Übertrag, genehmigte und beantragte Urlaubstage sowie den Resturlaub eines Jahres. " +
 				"Feldkräfte sehen ihr eigenes Konto; sonst Mitarbeiter:in per ID oder Name angeben.",
-			Roles: staff,
+			Permission: "abwesenheiten.lesen",
 			InputSchema: object(withEmployee(map[string]any{
 				"year": num("Jahr, Standard ist das laufende Jahr"),
 			})),
@@ -109,7 +108,8 @@ func readTools() []Tool {
 			Name:        "list_my_invoices",
 			Title:       "Eigene Rechnungen auflisten",
 			Description: "Listet die Rechnungen des angemeldeten Kunden. Entwürfe bleiben ausgeblendet.",
-			Roles:       []string{"client"},
+			Permission:  "rechnungen.lesen",
+			MaxScope:    ScopeOwn,
 			InputSchema: object(map[string]any{"status": str("issued, paid, cancelled oder all (Standard)")}),
 			Run:         runListMyInvoices,
 		},
@@ -118,7 +118,8 @@ func readTools() []Tool {
 			Title: "Eigene Einsätze auflisten",
 			Description: "Listet die veröffentlichten Einsätze des angemeldeten Kunden mit dem Vornamen der Betreuungskraft. " +
 				"Ohne Zeitraum die nächsten 30 Tage; der Zeitraum umfasst höchstens 31 Tage.",
-			Roles:       []string{"client"},
+			Permission:  "leistungsnachweise.lesen",
+			MaxScope:    ScopeOwn,
 			InputSchema: object(map[string]any{"from": from, "to": to}),
 			Run:         runListMyVisits,
 		},
@@ -192,10 +193,10 @@ func (tc *ToolContext) requireOwnEmployee() (string, error) {
 }
 
 // employeeFilter resolves employeeId or employeeName to an employee inside the
-// caller's team scope, or "" when neither is given. A field user is always
-// confined to the own employee, like in the REST endpoints.
+// caller's team scope, or "" when neither is given. An own scope of the tool's
+// permission always confines to the linked employee, like in the REST endpoints.
 func (tc *ToolContext) employeeFilter(args map[string]any) (string, error) {
-	if tc.Claims.Role == "field" {
+	if ownOnly(tc.Claims, tc.Permission) {
 		return tc.requireOwnEmployee()
 	}
 	name, id := argString(args, "employeeName"), argString(args, "employeeId")
@@ -287,7 +288,7 @@ func runListVisits(tc *ToolContext, args map[string]any) (any, error) {
 	}
 	return tc.queryVisits(visitQuery{
 		from: from, to: to, employeeID: employeeID, clientID: clientID,
-		publishedOnly: tc.Claims.Role == "field",
+		publishedOnly: ownOnly(tc.Claims, tc.Permission),
 	})
 }
 
@@ -409,7 +410,7 @@ func runAbsenceBalance(tc *ToolContext, args map[string]any) (any, error) {
 		}
 	}
 	name, id := argString(args, "employeeName"), argString(args, "employeeId")
-	if tc.Claims.Role == "field" || (name == "" && id == "") {
+	if ownOnly(tc.Claims, tc.Permission) || (name == "" && id == "") {
 		id, name = tc.Claims.EmployeeID, ""
 	}
 	if id == "" && name == "" {

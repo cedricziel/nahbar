@@ -225,7 +225,7 @@ func (s *Server) getBudgetAccount(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "invalid client id")
 		return
 	}
-	if c.Role == "client" && c.ClientID != id {
+	if ownOnly(c, "klienten.lesen") && c.ClientID != id {
 		fail(w, http.StatusForbidden, "not allowed for this role")
 		return
 	}

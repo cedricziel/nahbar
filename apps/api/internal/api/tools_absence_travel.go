@@ -18,14 +18,13 @@ func absenceTravelTools() []Tool {
 		return schema
 	}
 	str := func(desc string) map[string]any { return map[string]any{"type": "string", "description": desc} }
-	approvers := []string{"office", "pdl", "teamlead"}
 	return []Tool{
 		{
 			Name:        "reject_absence",
 			Title:       "Urlaubsantrag ablehnen",
 			Idempotent:  true,
 			Description: "Lehnt einen offenen Urlaubs- oder Abwesenheitsantrag ab. Angeben: Antrags-ID oder ID bzw. Name der Mitarbeiter:in (mindestens eines), optional ein Grund. Bei mehreren Treffen werden die Kandidaten mit IDs gelistet.",
-			Roles:       approvers,
+			Permission:  "abwesenheiten.freigeben",
 			Write:       true,
 			InputSchema: object(map[string]any{
 				"absenceId":    str("ID des Antrags, siehe list_pending_absences. Antrags-ID, Mitarbeiter:in-ID oder Name angeben."),
@@ -40,7 +39,7 @@ func absenceTravelTools() []Tool {
 			Title:       "Abwesenheit stornieren",
 			Idempotent:  true,
 			Description: "Zieht einen offenen Antrag zurück oder storniert eine genehmigte Abwesenheit, die noch nicht vorbei ist. Feldkräfte erreichen nur ihre eigenen Abwesenheiten, Teamleitungen nur die ihres Teams. Angeben: Antrags-ID, Mitarbeiter:in-ID oder -Name oder Beginn (mindestens eines). Bei mehreren Treffen werden die Kandidaten mit IDs gelistet.",
-			Roles:       []string{"office", "pdl", "teamlead", "field"},
+			Permission:  "abwesenheiten.beantragen",
 			Write:       true,
 			InputSchema: object(map[string]any{
 				"absenceId":    str("ID der Abwesenheit. Antrags-ID, Mitarbeiter:in-ID, Name oder Beginn angeben."),
@@ -54,7 +53,7 @@ func absenceTravelTools() []Tool {
 			Name:        "request_absence",
 			Title:       "Abwesenheit beantragen",
 			Description: "Beantragt Urlaub oder eine sonstige Abwesenheit bzw. meldet Krankheit. Es gelten dieselben Regeln wie in der App: keine Überschneidung, genug Resturlaub, Urlaub nicht über den Jahreswechsel. Krankmeldungen gelten sofort, Urlaub braucht eine Genehmigung. Feldkräfte beantragen für sich selbst, Büro, PDL und Teamleitung für Mitarbeiter:innen (ID oder Name; ihres Teams bei Teamleitung).",
-			Roles:       []string{"office", "pdl", "teamlead", "field"},
+			Permission:  "abwesenheiten.beantragen",
 			Write:       true,
 			InputSchema: object(map[string]any{
 				"type":         map[string]any{"type": "string", "description": "vacation (Urlaub), sick (Krankheit) oder other (Sonstiges)"},
@@ -71,7 +70,7 @@ func absenceTravelTools() []Tool {
 			Title:       "Fahrtkostenabrechnung ablehnen",
 			Idempotent:  true,
 			Description: "Lehnt die eingereichte Monatsabrechnung mit einem Grund ab. Angeben: Abrechnungs-ID oder ID bzw. Name der Mitarbeiter:in (mindestens eines) und den Grund. Bei mehreren Treffen werden die Kandidaten mit IDs gelistet.",
-			Roles:       approvers,
+			Permission:  "fahrtkostenabrechnungen.freigeben",
 			Write:       true,
 			InputSchema: object(map[string]any{
 				"statementId":  str("ID der Abrechnung. Abrechnungs-ID, Mitarbeiter:in-ID oder Name angeben."),
@@ -86,7 +85,7 @@ func absenceTravelTools() []Tool {
 			Title:       "Fahrtkostenabrechnung einreichen",
 			Idempotent:  true,
 			Description: "Reicht eine Monatsabrechnung im Status Entwurf oder abgelehnt zur Genehmigung ein. Die Summen werden aus den zugeordneten Fahrten neu berechnet. Feldkräfte reichen nur ihre eigene Abrechnung ein. Angeben: Abrechnungs-ID, Mitarbeiter:in-ID oder -Name oder Monat (mindestens eines). Bei mehreren Treffen werden die Kandidaten mit IDs gelistet.",
-			Roles:       []string{"office", "pdl", "teamlead", "field"},
+			Permission:  "fahrtkostenabrechnungen.einreichen",
 			Write:       true,
 			InputSchema: object(map[string]any{
 				"statementId":  str("ID der Abrechnung. Abrechnungs-ID, Mitarbeiter:in-ID, Name oder Monat angeben."),
@@ -114,16 +113,17 @@ func statementResult(flag string, s TravelStatement) map[string]any {
 	}
 }
 
-// ownEmployee is the employee a field user is limited to, "" for everyone else.
+// ownEmployee is the employee the caller is limited to when the running tool's
+// permission reaches only their own records, "" otherwise.
 func (tc *ToolContext) ownEmployee() string {
-	if tc.Claims.Role == "field" {
+	if ownOnly(tc.Claims, tc.Permission) {
 		return tc.Claims.EmployeeID
 	}
 	return ""
 }
 
-// pickAbsence resolves the one absence a tool refers to inside the caller's
-// reach (team scope, and for field staff the own record). An explicit ID is
+// pickAbsence resolves the one absence a tool refers to inside the reach of
+// the tool's permission (team scope, or only the own record). An explicit ID is
 // looked up whatever its status, so a wrong state is reported as such; a name
 // or date only matches absences in one of the statuses, and with notOver
 // also only those not yet over.
@@ -203,8 +203,8 @@ func runRequestAbsence(tc *ToolContext, args map[string]any) (any, error) {
 		Type: argString(args, "type"), StartDate: argString(args, "from"), EndDate: argString(args, "to"),
 		Note: argString(args, "note"), EmployeeID: argString(args, "employeeId"),
 	}
-	// The core keeps field staff on their own record whatever they pass.
-	if name := argString(args, "employeeName"); tc.Claims.Role != "field" && (name != "" || req.EmployeeID != "") {
+	// The core keeps own-scope callers on their own record whatever they pass.
+	if name := argString(args, "employeeName"); !ownOnly(tc.Claims, tc.Permission) && (name != "" || req.EmployeeID != "") {
 		employee, err := tc.resolveEmployee(name, req.EmployeeID)
 		if err != nil {
 			return nil, err

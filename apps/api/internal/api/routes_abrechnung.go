@@ -1,0 +1,13 @@
+package api
+
+func (s *Server) abrechnungRoutes(m moduleRouter) {
+	m.get("/invoices", "rechnungen.lesen", s.listInvoices)
+	m.post("/invoices/generate", "rechnungen.erstellen", s.generateInvoice)
+	m.get("/invoices/billable", "rechnungen.erstellen", s.billablePreview)
+	m.get("/invoices/{id}", "rechnungen.lesen", s.getInvoice)
+	m.get("/invoices/{id}/pdf", "rechnungen.lesen", s.invoicePDF)
+	m.get("/invoices/{id}/proof.pdf", "rechnungen.lesen", s.invoiceProofPDF)
+	m.post("/invoices/{id}/issue", "rechnungen.ausstellen", s.issueInvoice)
+	m.post("/invoices/{id}/pay", "zahlungen.erfassen", s.payInvoice)
+	m.post("/invoices/{id}/cancel", "rechnungen.stornieren", s.cancelInvoice)
+}

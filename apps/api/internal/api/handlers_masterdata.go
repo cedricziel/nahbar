@@ -59,7 +59,7 @@ type clientRequest struct {
 
 func (s *Server) listClients(w http.ResponseWriter, r *http.Request) {
 	c := claimsFrom(r.Context())
-	if c.Role == "field" {
+	if !can(c, "klienten.lesen") {
 		fail(w, http.StatusForbidden, "field users do not manage client master data")
 		return
 	}
@@ -68,7 +68,7 @@ func (s *Server) listClients(w http.ResponseWriter, r *http.Request) {
 		where = []string{"c.tenant_id=$1"}
 		args  = []any{c.TenantID}
 	)
-	if c.Role == "client" {
+	if ownOnly(c, "klienten.lesen") {
 		where = append(where, "c.id=$2")
 		args = append(args, c.ClientID)
 	}
@@ -121,7 +121,7 @@ func (s *Server) getClient(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "invalid client id")
 		return
 	}
-	if c.Role == "field" || (c.Role == "client" && c.ClientID != id) {
+	if !can(c, "klienten.lesen") || (ownOnly(c, "klienten.lesen") && c.ClientID != id) {
 		fail(w, http.StatusForbidden, "not allowed for this role")
 		return
 	}
@@ -468,7 +468,9 @@ type employeeRequest struct {
 
 func (s *Server) listEmployees(w http.ResponseWriter, r *http.Request) {
 	c := claimsFrom(r.Context())
-	if c.Role == "field" || c.Role == "client" {
+	// Only a tenant-wide grant lists employees; an own-scope caller opens
+	// their own record by id.
+	if scopeOf(c, "mitarbeitende.lesen") != ScopeAll {
 		fail(w, http.StatusForbidden, "not allowed for this role")
 		return
 	}
@@ -514,7 +516,7 @@ func (s *Server) listEmployees(w http.ResponseWriter, r *http.Request) {
 func (s *Server) getEmployee(w http.ResponseWriter, r *http.Request) {
 	c := claimsFrom(r.Context())
 	id := chi.URLParam(r, "id")
-	if c.Role == "client" || (c.Role == "field" && c.EmployeeID != id) {
+	if !can(c, "mitarbeitende.lesen") || (ownOnly(c, "mitarbeitende.lesen") && c.EmployeeID != id) {
 		fail(w, http.StatusForbidden, "not allowed for this role")
 		return
 	}
@@ -700,10 +702,10 @@ func (s *Server) setMonthTargets(r *http.Request, items []Employee) error {
 }
 
 // absencesVisible reports whether the caller may see an employee's absences,
-// and so an absence-adjusted target: team leads only within their own team,
+// and so an absence-adjusted target: a team scope only within the own team,
 // as in the absence and utilization APIs.
 func absencesVisible(c *auth.Claims, team string) bool {
-	return c.Role != "teamlead" || team == c.Team
+	return canManageTeam(c, "abwesenheiten.lesen", team)
 }
 
 // scanEmployee reads a row of employeeSelect; target hours and utilization

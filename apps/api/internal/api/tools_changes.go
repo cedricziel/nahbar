@@ -9,7 +9,6 @@ import (
 )
 
 // changeTools mirror the change log and history endpoints for MCP clients.
-// Like the endpoints they are limited to office and pdl.
 func changeTools() []Tool {
 	str := func(desc string) map[string]any { return map[string]any{"type": "string", "description": desc} }
 	num := func(desc string) map[string]any { return map[string]any{"type": "number", "description": desc} }
@@ -20,14 +19,13 @@ func changeTools() []Tool {
 		}
 		return schema
 	}
-	roles := []string{"office", "pdl"}
 	return []Tool{
 		{
 			Name: "list_changes",
 			Description: "Zeigt das Änderungsprotokoll: fachliche Vorgänge mit den Datenänderungen derselben Transaktion " +
 				"und Datenänderungen ohne Vorgang, neueste zuerst. Mit nextCursor als cursor geht es weiter.",
-			Roles: roles,
-			Title: "Änderungsprotokoll anzeigen",
+			Permission: "aenderungen.lesen",
+			Title:      "Änderungsprotokoll anzeigen",
 			InputSchema: object(map[string]any{
 				"from":        str("Ab Datum YYYY-MM-DD"),
 				"to":          str("Bis Datum YYYY-MM-DD (einschließlich)"),
@@ -44,7 +42,7 @@ func changeTools() []Tool {
 		{
 			Name:        "entity_history",
 			Description: "Listet die Versionen eines Datensatzes mit Person, Zeitpunkt, Kanal und geänderten Feldern, neueste zuerst.",
-			Roles:       roles,
+			Permission:  "aenderungen.lesen",
 			Title:       "Verlauf eines Datensatzes anzeigen",
 			InputSchema: object(map[string]any{
 				"entity":   str("Entität, z. B. client, employee, assignment, visit, invoice, payer, service_type"),
@@ -56,8 +54,8 @@ func changeTools() []Tool {
 			Name: "entity_version",
 			Description: "Zeigt den Zustand eines Datensatzes in einer Version. Mit compare werden stattdessen " +
 				"die Felder aufgelistet, die sich zwischen den beiden Versionen unterscheiden.",
-			Roles: roles,
-			Title: "Version eines Datensatzes anzeigen",
+			Permission: "aenderungen.lesen",
+			Title:      "Version eines Datensatzes anzeigen",
 			InputSchema: object(map[string]any{
 				"entity":   str("Entität, z. B. client"),
 				"entityId": str("ID des Datensatzes"),

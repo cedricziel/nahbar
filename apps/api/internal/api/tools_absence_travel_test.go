@@ -131,7 +131,7 @@ func TestAbsenceTravelToolsAreReachableByTheRightRolesOnly(t *testing.T) {
 			}
 			text, isErr := e.mcpTool(t, fx.Tokens[role], tool, map[string]any{})
 			// A tool the role may not use is refused as such; an allowed one fails on its arguments.
-			if refused := isErr && strings.Contains(text, "not available for role"); refused == want {
+			if refused := isErr && strings.Contains(text, "not available with your permissions"); refused == want {
 				t.Errorf("%s as %s: allowed=%v but got err=%v %s", tool, role, want, isErr, text)
 			}
 		}

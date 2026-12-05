@@ -34,22 +34,22 @@ type absenceDecision struct {
 
 func (s *Server) listAbsences(w http.ResponseWriter, r *http.Request) {
 	c := claimsFrom(r.Context())
-	if c.Role == "client" {
+	if !can(c, "abwesenheiten.lesen") {
 		fail(w, http.StatusForbidden, "not allowed for this role")
 		return
 	}
 
 	where := []string{"a.tenant_id=$1"}
 	args := []any{c.TenantID}
-	switch c.Role {
-	case "field":
+	switch scopeOf(c, "abwesenheiten.lesen") {
+	case ScopeOwn:
 		if c.EmployeeID == "" {
 			fail(w, http.StatusForbidden, "user is not linked to an employee")
 			return
 		}
 		args = append(args, c.EmployeeID)
 		where = append(where, "a.employee_id=$"+itoa(len(args)))
-	case "teamlead":
+	case ScopeTeam:
 		args = append(args, c.Team)
 		where = append(where, "e.team=$"+itoa(len(args)))
 	}
@@ -61,7 +61,7 @@ func (s *Server) listAbsences(w http.ResponseWriter, r *http.Request) {
 		args = append(args, v)
 		where = append(where, "a.type=$"+itoa(len(args)))
 	}
-	if v := strings.TrimSpace(r.URL.Query().Get("employeeId")); v != "" && c.Role != "field" {
+	if v := strings.TrimSpace(r.URL.Query().Get("employeeId")); v != "" && !ownOnly(c, "abwesenheiten.lesen") {
 		args = append(args, v)
 		where = append(where, "a.employee_id=$"+itoa(len(args)))
 	}
@@ -92,7 +92,7 @@ func (s *Server) listAbsences(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) createAbsence(w http.ResponseWriter, r *http.Request) {
-	if claimsFrom(r.Context()).Role == "client" {
+	if !can(claimsFrom(r.Context()), "abwesenheiten.beantragen") {
 		fail(w, http.StatusForbidden, "not allowed for this role")
 		return
 	}
@@ -130,7 +130,7 @@ func (s *Server) approveAbsence(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "absence not found")
 		return
 	}
-	if c.Role == "teamlead" && team != c.Team {
+	if !canManageTeam(c, "abwesenheiten.freigeben", team) {
 		fail(w, http.StatusForbidden, "absence is not in your team")
 		return
 	}
@@ -212,12 +212,12 @@ func loadVacationBalance(ctx context.Context, q Querier, tenantID, employeeID st
 
 func (s *Server) absenceBalance(w http.ResponseWriter, r *http.Request) {
 	c := claimsFrom(r.Context())
-	if c.Role == "client" {
+	if !can(c, "abwesenheiten.lesen") {
 		fail(w, http.StatusForbidden, "not allowed for this role")
 		return
 	}
 	employeeID := strings.TrimSpace(r.URL.Query().Get("employeeId"))
-	if c.Role == "field" || employeeID == "" {
+	if ownOnly(c, "abwesenheiten.lesen") || employeeID == "" {
 		employeeID = c.EmployeeID
 	}
 	if !mustUUID(employeeID) {
@@ -239,7 +239,7 @@ func (s *Server) absenceBalance(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "employee not found")
 		return
 	}
-	if c.Role == "teamlead" && team != c.Team {
+	if !canManageTeam(c, "abwesenheiten.lesen", team) {
 		fail(w, http.StatusForbidden, "employee is not in your team")
 		return
 	}

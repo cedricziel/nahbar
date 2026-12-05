@@ -45,7 +45,7 @@ func (s *Server) listAssignments(w http.ResponseWriter, r *http.Request) {
 	c := claimsFrom(r.Context())
 	where := []string{"a.tenant_id=$1"}
 	args := []any{c.TenantID}
-	if c.Role == "teamlead" {
+	if scopeOf(c, "dienstplan.lesen") == ScopeTeam {
 		args = append(args, c.Team)
 		where = append(where, "e.team=$"+itoa(len(args)))
 	}
@@ -76,7 +76,7 @@ func (s *Server) schedule(w http.ResponseWriter, r *http.Request) {
 
 	empWhere := []string{"tenant_id=$1", "active=true", "(exit_date IS NULL OR exit_date >= $2)"}
 	empArgs := []any{c.TenantID, weekStart}
-	if c.Role == "teamlead" {
+	if scopeOf(c, "dienstplan.lesen") == ScopeTeam {
 		empArgs = append(empArgs, c.Team)
 		empWhere = append(empWhere, "team=$"+itoa(len(empArgs)))
 	}
@@ -106,7 +106,7 @@ func (s *Server) schedule(w http.ResponseWriter, r *http.Request) {
 	// A visit kept after its series ended or was removed, e.g. at an employee's
 	// exit, still shows.
 	where := "a.tenant_id=$1 AND (a.active OR v.id IS NOT NULL) AND a.valid_from <= $3 AND (a.valid_to IS NULL OR a.valid_to >= $2 OR v.id IS NOT NULL)"
-	if c.Role == "teamlead" {
+	if scopeOf(c, "dienstplan.lesen") == ScopeTeam {
 		args = append(args, c.Team)
 		where += " AND e.team=$5"
 	}
@@ -170,7 +170,7 @@ const (
 // without a query.
 func (s *Server) allowTeam(w http.ResponseWriter, r *http.Request, teamSQL, id, what string) bool {
 	c := claimsFrom(r.Context())
-	if c.Role != "teamlead" {
+	if scopeOf(c, "dienstplan.bearbeiten") != ScopeTeam {
 		return true
 	}
 	var team string
@@ -178,7 +178,7 @@ func (s *Server) allowTeam(w http.ResponseWriter, r *http.Request, teamSQL, id, 
 		fail(w, http.StatusNotFound, what+" not found")
 		return false
 	}
-	if !canManageTeam(c, team) {
+	if !canManageTeam(c, "dienstplan.bearbeiten", team) {
 		fail(w, http.StatusForbidden, what+" belongs to another team")
 		return false
 	}

@@ -49,10 +49,10 @@ type payInvoiceRequest struct {
 	PaidAt *time.Time `json:"paidAt"`
 }
 
-// hiddenFromClient reports whether a client login may not see the invoice:
-// it belongs to another client, or it is still an internal draft.
+// hiddenFromClient reports whether a login limited to its own invoices may not
+// see the invoice: it belongs to another client, or it is still a draft.
 func hiddenFromClient(c *auth.Claims, inv Invoice) bool {
-	return c.Role == "client" && (c.ClientID != inv.ClientID || inv.Status == "draft")
+	return ownOnly(c, "rechnungen.lesen") && (c.ClientID != inv.ClientID || inv.Status == "draft")
 }
 
 func (s *Server) listInvoices(w http.ResponseWriter, r *http.Request) {
@@ -77,7 +77,7 @@ func (s *Server) listInvoices(w http.ResponseWriter, r *http.Request) {
 		args = append(args, team, location)
 		where = append(where, invoiceEmployeeCond(len(args)-1))
 	}
-	if c.Role == "client" {
+	if ownOnly(c, "rechnungen.lesen") {
 		if c.ClientID == "" {
 			writeJSON(w, http.StatusOK, map[string]any{"items": []Invoice{}, "total": 0})
 			return
