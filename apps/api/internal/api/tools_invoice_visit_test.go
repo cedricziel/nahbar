@@ -131,9 +131,9 @@ func TestIssueInvoiceTool(t *testing.T) {
 	t.Run("exceeding the budget needs overrideBudget and a reason", func(t *testing.T) {
 		fx := e.newTenant(t)
 		id := e.draftInvoiceFor(t, fx, fx.ClientID)
-		e.exec(t, `UPDATE clients SET budget_cents=1000 WHERE id=$1`, fx.ClientID)
+		e.exec(t, `UPDATE clients SET budget_cents=1000, start_date='2026-03-01' WHERE id=$1`, fx.ClientID)
 		text, isErr := e.mcpTool(t, fx.Tokens["office"], "issue_invoice", map[string]any{"invoiceId": id})
-		if !isErr || !strings.Contains(text, "Monatsbudget") || !strings.Contains(text, "overrideBudget") {
+		if !isErr || !strings.Contains(text, "verfügbare Budget") || !strings.Contains(text, "overrideBudget") {
 			t.Fatalf("over budget: err=%v %s", isErr, text)
 		}
 		if _, isErr := e.mcpTool(t, fx.Tokens["office"], "issue_invoice", map[string]any{"invoiceId": id, "overrideBudget": true}); !isErr {
