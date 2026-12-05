@@ -77,13 +77,19 @@ func (e actionEnv) letterParties(inv Invoice) (pdf.Provider, pdf.Recipient, erro
 	}
 	rec := pdf.Recipient{Name: inv.ClientName}
 	if inv.PayerID != nil && *inv.PayerID != "" {
-		err := e.Q.QueryRow(e.Ctx, `SELECT name, street, zip, city FROM payers WHERE tenant_id=$1 AND id=$2`,
-			e.Claims.TenantID, *inv.PayerID).Scan(&rec.Name, &rec.Street, &rec.Zip, &rec.City)
+		rec, err = e.payerRecipient(*inv.PayerID)
 		return p, rec, err
 	}
 	_ = e.Q.QueryRow(e.Ctx, `SELECT street, zip, city FROM clients WHERE tenant_id=$1 AND id=$2`,
 		e.Claims.TenantID, inv.ClientID).Scan(&rec.Street, &rec.Zip, &rec.City)
 	return p, rec, nil
+}
+
+func (e actionEnv) payerRecipient(payerID string) (pdf.Recipient, error) {
+	var rec pdf.Recipient
+	err := e.Q.QueryRow(e.Ctx, `SELECT name, street, zip, city FROM payers WHERE tenant_id=$1 AND id=$2`,
+		e.Claims.TenantID, payerID).Scan(&rec.Name, &rec.Street, &rec.Zip, &rec.City)
+	return rec, err
 }
 
 func (e actionEnv) letterhead() (pdf.Provider, error) {

@@ -179,6 +179,10 @@ func (p billingPlan) unsignedCount() int {
 	return n
 }
 
+// billableVisit is the condition on visits v that an invoice may bill.
+const billableVisit = `v.status='completed' AND v.invoice_id IS NULL
+	AND v.actual_end IS NOT NULL AND v.actual_start IS NOT NULL AND v.actual_end > v.actual_start`
+
 // planInvoice validates the request and collects the billable visits.
 func (e actionEnv) planInvoice(req generateInvoiceRequest) (billingPlan, *actionError) {
 	c := e.Claims
@@ -232,8 +236,7 @@ func (e actionEnv) planInvoice(req generateInvoiceRequest) (billingPlan, *action
 		       ROUND(SUM(EXTRACT(EPOCH FROM (v.actual_end - v.actual_start)) / 60.0))::int AS minutes,
 		       COUNT(*)::int, COUNT(*) FILTER (WHERE v.signature_data='')::int
 		FROM visits v JOIN service_types s ON s.id=v.service_type_id
-		WHERE v.tenant_id=$1 AND v.client_id=$2 AND v.status='completed' AND v.invoice_id IS NULL
-		  AND v.actual_end IS NOT NULL AND v.actual_start IS NOT NULL AND v.actual_end > v.actual_start
+		WHERE v.tenant_id=$1 AND v.client_id=$2 AND `+billableVisit+`
 		  AND v.planned_start >= $3 AND v.planned_start < $4
 		GROUP BY v.service_type_id, s.name, v.price_cents
 		ORDER BY s.name, v.price_cents`, c.TenantID, req.ClientID, start, end.AddDate(0, 0, 1))
@@ -326,10 +329,9 @@ func (e actionEnv) generateInvoice(req generateInvoiceRequest) (Invoice, *action
 		}
 	}
 	_, err = e.Q.Exec(e.Ctx, `
-		UPDATE visits SET invoice_id=$1
-		WHERE tenant_id=$2 AND client_id=$3 AND status='completed' AND invoice_id IS NULL
-		  AND actual_end IS NOT NULL AND actual_start IS NOT NULL AND actual_end > actual_start
-		  AND planned_start >= $4 AND planned_start < $5`,
+		UPDATE visits v SET invoice_id=$1
+		WHERE v.tenant_id=$2 AND v.client_id=$3 AND `+billableVisit+`
+		  AND v.planned_start >= $4 AND v.planned_start < $5`,
 		invoiceID, c.TenantID, req.ClientID, plan.Start, plan.End.AddDate(0, 0, 1))
 	if err != nil {
 		return Invoice{}, refuse(http.StatusInternalServerError, "could not link visits to invoice")
