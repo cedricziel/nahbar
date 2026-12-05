@@ -68,91 +68,99 @@ type substituteRequest struct {
 	EmployeeID string `json:"employeeId"`
 }
 
+// visitMoveResult is the visit after a substitution or reschedule and the soft
+// conflicts the office should know about.
+type visitMoveResult struct {
+	Visit    Visit    `json:"visit"`
+	Warnings []string `json:"warnings"`
+}
+
+func (s *Server) substituteVisit(w http.ResponseWriter, r *http.Request) {
+	id := chi.URLParam(r, "id")
+	var req substituteRequest
+	if !mustUUID(id) || decode(r, &req) != nil {
+		fail(w, http.StatusBadRequest, "invalid visit or employee id")
+		return
+	}
+	result, refusal := s.env(r).substituteVisit(id, req.EmployeeID)
+	if refusal != nil {
+		refusal.write(w)
+		return
+	}
+	writeJSON(w, http.StatusOK, result)
+}
+
 // substituteVisit hands a planned visit to another employee. Hard conflicts
 // (overlap, approved absence) refuse the change; soft ones come back as
 // warnings. The replaced employee stays on the visit as original_employee_id.
-func (s *Server) substituteVisit(w http.ResponseWriter, r *http.Request) {
-	c := claimsFrom(r.Context())
-	id := chi.URLParam(r, "id")
-	var req substituteRequest
-	if !mustUUID(id) || decode(r, &req) != nil || !mustUUID(req.EmployeeID) {
-		fail(w, http.StatusBadRequest, "invalid visit or employee id")
-		return
+func (e actionEnv) substituteVisit(id, employeeID string) (visitMoveResult, *actionError) {
+	c := e.Claims
+	if !mustUUID(id) || !mustUUID(employeeID) {
+		return visitMoveResult{}, refuse(http.StatusBadRequest, "invalid visit or employee id")
 	}
 
 	var (
 		currentID, status, currentTeam string
 		start, end, day                time.Time
 	)
-	err := s.q(r).QueryRow(r.Context(), `
+	err := e.Q.QueryRow(e.Ctx, `
 		SELECT v.employee_id::text, v.status, e.team, v.planned_start, v.planned_end, v.planned_start::date
 		FROM visits v JOIN employees e ON e.id=v.employee_id
 		WHERE v.tenant_id=$1 AND v.id=$2`, c.TenantID, id).
 		Scan(&currentID, &status, &currentTeam, &start, &end, &day)
 	if err != nil {
-		fail(w, http.StatusNotFound, "visit not found")
-		return
+		return visitMoveResult{}, refuse(http.StatusNotFound, "visit not found")
 	}
 	if !canManageTeam(c, currentTeam) {
-		fail(w, http.StatusForbidden, "visit belongs to another team")
-		return
+		return visitMoveResult{}, refuse(http.StatusForbidden, "visit belongs to another team")
 	}
 	if status != "planned" {
-		fail(w, http.StatusConflict, "only planned visits can be reassigned")
-		return
+		return visitMoveResult{}, refuse(http.StatusConflict, "only planned visits can be reassigned")
 	}
-	if req.EmployeeID == currentID {
-		fail(w, http.StatusBadRequest, "visit is already assigned to this employee")
-		return
+	if employeeID == currentID {
+		return visitMoveResult{}, refuse(http.StatusBadRequest, "visit is already assigned to this employee")
 	}
 
 	var active bool
 	var subTeam, subQuals, currentQuals string
-	err = s.q(r).QueryRow(r.Context(), `
+	err = e.Q.QueryRow(e.Ctx, `
 		SELECT e.active, e.team, e.qualifications::text, (SELECT qualifications::text FROM employees WHERE tenant_id=$1 AND id=$3)
-		FROM employees e WHERE e.tenant_id=$1 AND e.id=$2`, c.TenantID, req.EmployeeID, currentID).
+		FROM employees e WHERE e.tenant_id=$1 AND e.id=$2`, c.TenantID, employeeID, currentID).
 		Scan(&active, &subTeam, &subQuals, &currentQuals)
 	if err != nil {
-		fail(w, http.StatusNotFound, "employee not found")
-		return
+		return visitMoveResult{}, refuse(http.StatusNotFound, "employee not found")
 	}
 	if !canManageTeam(c, subTeam) {
-		fail(w, http.StatusForbidden, "employee belongs to another team")
-		return
+		return visitMoveResult{}, refuse(http.StatusForbidden, "employee belongs to another team")
 	}
 	if !active {
-		fail(w, http.StatusConflict, "substitute is not active")
-		return
+		return visitMoveResult{}, refuse(http.StatusConflict, "substitute is not active")
 	}
 
-	conflicts, warnings, err := s.visitMoveConflicts(r, substituteWho, req.EmployeeID, id, start, end, day, currentQuals, subQuals)
+	conflicts, warnings, err := e.visitMoveConflicts(substituteWho, employeeID, id, start, end, day, currentQuals, subQuals)
 	if err != nil {
-		fail(w, http.StatusInternalServerError, "could not check conflicts")
-		return
+		return visitMoveResult{}, refuse(http.StatusInternalServerError, "could not check conflicts")
 	}
 	if len(conflicts) > 0 {
-		writeConflict(w, conflicts, warnings)
-		return
+		return visitMoveResult{}, conflictRefusal(conflicts, warnings)
 	}
 
 	// The first replaced employee stays the original; handing the visit back clears it.
-	if _, err := s.q(r).Exec(r.Context(), `
+	if _, err := e.Q.Exec(e.Ctx, `
 		UPDATE visits SET employee_id=$1,
 		       original_employee_id=NULLIF(COALESCE(original_employee_id, employee_id), $1::uuid),
 		       changed=(published_at IS NOT NULL)
-		WHERE tenant_id=$2 AND id=$3`, req.EmployeeID, c.TenantID, id); err != nil {
-		fail(w, http.StatusInternalServerError, "could not substitute visit")
-		return
+		WHERE tenant_id=$2 AND id=$3`, employeeID, c.TenantID, id); err != nil {
+		return visitMoveResult{}, refuse(http.StatusInternalServerError, "could not substitute visit")
 	}
-	s.audit(r, "substitute", "visit", id,
+	e.audit("substitute", "visit", id,
 		map[string]any{"employeeId": currentID},
-		map[string]any{"employeeId": req.EmployeeID, "warnings": warnings})
-	item, err := scanVisit(s.q(r).QueryRow(r.Context(), visitSelect+" WHERE v.tenant_id=$1 AND v.id=$2", c.TenantID, id))
+		map[string]any{"employeeId": employeeID, "warnings": warnings})
+	item, err := scanVisit(e.Q.QueryRow(e.Ctx, visitSelect+" WHERE v.tenant_id=$1 AND v.id=$2", c.TenantID, id))
 	if err != nil {
-		fail(w, http.StatusInternalServerError, "could not load visit")
-		return
+		return visitMoveResult{}, refuse(http.StatusInternalServerError, "could not load visit")
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"visit": item, "warnings": warnings})
+	return visitMoveResult{Visit: item, Warnings: warnings}, nil
 }
 
 // mover names the employee a visit lands on in conflict messages.
@@ -166,12 +174,12 @@ var (
 // visitMoveConflicts checks a visit landing on employeeID at start-end for
 // overlap and approved absence (hard) as well as pending absence requests,
 // missing qualifications and weekly hours (soft).
-func (s *Server) visitMoveConflicts(r *http.Request, m mover, employeeID, visitID string, start, end, day time.Time, currentQuals, subQuals string) (conflicts, warnings []string, err error) {
+func (e actionEnv) visitMoveConflicts(m mover, employeeID, visitID string, start, end, day time.Time, currentQuals, subQuals string) (conflicts, warnings []string, err error) {
 	conflicts, warnings = []string{}, []string{}
-	c := claimsFrom(r.Context())
+	c := e.Claims
 
 	var overlaps int
-	if err = s.q(r).QueryRow(r.Context(), `
+	if err = e.Q.QueryRow(e.Ctx, `
 		SELECT count(*) FROM visits
 		WHERE tenant_id=$1 AND employee_id=$2 AND id<>$3 AND status IN ('planned','in_progress','completed')
 		  AND planned_start < $5 AND planned_end > $4`, c.TenantID, employeeID, visitID, start, end).Scan(&overlaps); err != nil {
@@ -180,7 +188,7 @@ func (s *Server) visitMoveConflicts(r *http.Request, m mover, employeeID, visitI
 	if overlaps > 0 {
 		conflicts = append(conflicts, m.who+" überschneidet sich mit einem anderen Einsatz")
 	}
-	exit, err := s.employeeExit(r, employeeID)
+	exit, err := e.employeeExit(employeeID)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -188,7 +196,7 @@ func (s *Server) visitMoveConflicts(r *http.Request, m mover, employeeID, visitI
 		conflicts = append(conflicts, m.who+" ist nach dem Austritt am "+exit.Format("02.01.2006")+" nicht mehr einplanbar")
 	}
 
-	rows, err := s.q(r).Query(r.Context(), `
+	rows, err := e.Q.Query(e.Ctx, `
 		SELECT type, status FROM absences
 		WHERE tenant_id=$1 AND employee_id=$2 AND status IN ('approved','requested')
 		  AND start_date <= $3::date AND end_date >= $3::date`, c.TenantID, employeeID, day)
@@ -217,7 +225,7 @@ func (s *Server) visitMoveConflicts(r *http.Request, m mover, employeeID, visitI
 	}
 
 	week := mondayOf(day)
-	w, err := s.weekHoursWarning(r, employeeID, week, end.Sub(start).Hours(), visitWeekHoursSQL, visitID)
+	w, err := e.weekHoursWarning(employeeID, week, end.Sub(start).Hours(), visitWeekHoursSQL, visitID)
 	if err != nil {
 		return nil, nil, err
 	}

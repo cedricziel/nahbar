@@ -84,7 +84,7 @@ func allTools() []Tool {
 	num := func(desc string) map[string]any {
 		return map[string]any{"type": "number", "description": desc}
 	}
-	return []Tool{
+	tools := []Tool{
 		{
 			Name:        "whoami",
 			Title:       "Angemeldeten Benutzer anzeigen",
@@ -217,6 +217,7 @@ func allTools() []Tool {
 			Run: runCreateClient,
 		},
 	}
+	return append(tools, invoiceVisitTools()...)
 }
 
 func toolsForRole(role string) []Tool {

@@ -230,11 +230,43 @@ func summarize(name string, result any) string {
 		return fmt.Sprintf("Die Fahrtkostenabrechnung von %v für %v über %v wurde genehmigt.", m["employee"], m["period"], euroFromCents(m["amountCents"]))
 	case "plan_visit":
 		return fmt.Sprintf("Der Einsatz für %v bei %v wurde für Wochentag %v, %v–%v geplant.", m["employee"], m["client"], m["weekday"], m["start"], m["end"])
+	case "issue_invoice":
+		return fmt.Sprintf("Die Rechnung %v über %v für %v wurde ausgestellt.", m["number"], euroFromCents(m["totalCents"]), m["client"])
+	case "mark_invoice_paid":
+		return fmt.Sprintf("Die Rechnung %v über %v wurde als bezahlt markiert.", m["number"], euroFromCents(m["totalCents"]))
+	case "reschedule_visit":
+		return "Der Einsatz wurde verschoben." + warningsText(m["warnings"])
+	case "substitute_visit":
+		return "Der Einsatz wurde an die Vertretung übergeben." + warningsText(m["warnings"])
+	case "list_draft_invoices":
+		items := toSlice(m["invoices"])
+		if len(items) == 0 {
+			return "Es gibt keine Rechnungsentwürfe."
+		}
+		var b strings.Builder
+		fmt.Fprintf(&b, "%d Rechnungsentwürfe:", len(items))
+		for i, it := range items {
+			if i >= 5 {
+				break
+			}
+			row, _ := it.(map[string]any)
+			fmt.Fprintf(&b, " %v über %v.", row["client"], euroFromCents(row["amountCents"]))
+		}
+		return b.String()
 	case "create_client":
 		return fmt.Sprintf("%v wurde mit Pflegegrad %v in %v angelegt.", m["name"], m["careLevel"], m["city"])
 	default:
 		return "Erledigt."
 	}
+}
+
+// warningsText appends the soft conflicts of a moved visit to the reply.
+func warningsText(v any) string {
+	warnings, _ := v.([]string)
+	if len(warnings) == 0 {
+		return ""
+	}
+	return " Hinweise: " + strings.Join(warnings, "; ") + "."
 }
 
 func helpText(role string, tools []Tool) string {

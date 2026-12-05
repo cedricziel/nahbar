@@ -46,12 +46,11 @@ func germanHours(h float64) string {
 // planned ones of the ISO week starting at week plus extraHours for the change
 // being checked. plannedSQL is a scalar subquery over the employee alias e with
 // $3 as the week start and the given args from $4 on.
-func (s *Server) weekHoursWarning(r *http.Request, employeeID string, week time.Time, extraHours float64, plannedSQL string, args ...any) (string, error) {
-	c := claimsFrom(r.Context())
+func (e actionEnv) weekHoursWarning(employeeID string, week time.Time, extraHours float64, plannedSQL string, args ...any) (string, error) {
 	var contracted, planned float64
-	err := s.q(r).QueryRow(r.Context(),
+	err := e.Q.QueryRow(e.Ctx,
 		`SELECT e.weekly_hours, COALESCE(`+plannedSQL+`, 0) FROM employees e WHERE e.tenant_id=$1 AND e.id=$2`,
-		append([]any{c.TenantID, employeeID, week.Format("2006-01-02")}, args...)...).Scan(&contracted, &planned)
+		append([]any{e.Claims.TenantID, employeeID, week.Format("2006-01-02")}, args...)...).Scan(&contracted, &planned)
 	if err != nil {
 		return "", err
 	}
@@ -105,10 +104,10 @@ func (s *Server) clientConflicts(r *http.Request, clientID string, validFrom tim
 }
 
 // employeeExit returns the employee's exit date, nil when none is planned.
-func (s *Server) employeeExit(r *http.Request, employeeID string) (*time.Time, error) {
+func (e actionEnv) employeeExit(employeeID string) (*time.Time, error) {
 	var exit *time.Time
-	err := s.q(r).QueryRow(r.Context(), `SELECT exit_date FROM employees WHERE tenant_id=$1 AND id=$2`,
-		claimsFrom(r.Context()).TenantID, employeeID).Scan(&exit)
+	err := e.Q.QueryRow(e.Ctx, `SELECT exit_date FROM employees WHERE tenant_id=$1 AND id=$2`,
+		e.Claims.TenantID, employeeID).Scan(&exit)
 	return exit, err
 }
 

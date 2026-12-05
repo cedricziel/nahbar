@@ -1,7 +1,6 @@
 package api
 
 import (
-	"encoding/json"
 	"net/http"
 	"strings"
 	"time"
@@ -155,16 +154,7 @@ func (s *Server) updateTenant(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) audit(r *http.Request, action, entity, entityID string, before, after any) {
-	c := claimsFrom(r.Context())
-	if c == nil {
-		return
-	}
-	b, _ := json.Marshal(before)
-	a, _ := json.Marshal(after)
-	_, _ = s.q(r).Exec(r.Context(), `
-		INSERT INTO audit_log (tenant_id, user_id, api_key_id, role, action, entity, entity_id, before, after)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
-		c.TenantID, c.UserID, nilIfEmpty(c.APIKeyID), nilIfEmpty(c.Role), action, entity, nilIfEmpty(entityID), nullJSON(b), nullJSON(a))
+	s.env(r).audit(action, entity, entityID, before, after)
 }
 
 func nullJSON(b []byte) any {

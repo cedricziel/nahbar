@@ -118,49 +118,49 @@ func hasBankDetails(holder, iban string) bool {
 	return holder != "" && iban != ""
 }
 
-// failMissingInsuranceNumber answers 422 for an invoice to a payer whose
+// refuseMissingInsuranceNumber is the 422 for an invoice to a payer whose
 // client has no Versichertennummer; the payer could not assign the invoice.
-func failMissingInsuranceNumber(w http.ResponseWriter) {
-	writeGerman(w, http.StatusUnprocessableEntity, map[string]any{
+func refuseMissingInsuranceNumber() *actionError {
+	return &actionError{Status: http.StatusUnprocessableEntity, Body: map[string]any{
 		"error": "Die Rechnung kann nicht ausgestellt werden: Für die Abrechnung mit der Pflegekasse fehlt die " +
 			"Versichertennummer. Bitte im Kundenstamm ergänzen.",
 		"reason": "insurance_number_missing",
 		"fields": fieldErrors{"insuranceNumber": "required"},
-	})
+	}}
 }
 
-// failMissingBankDetails answers 422 with a German message and a reason the app
+// refuseMissingBankDetails is the 422 with a German message and a reason the app
 // can react to; there is no field map so clients show the message as is.
-func failMissingBankDetails(w http.ResponseWriter) {
-	writeGerman(w, http.StatusUnprocessableEntity, map[string]any{
+func refuseMissingBankDetails() *actionError {
+	return &actionError{Status: http.StatusUnprocessableEntity, Body: map[string]any{
 		"error": "Die Rechnung kann nicht ausgestellt werden: Die Bankverbindung ist nicht hinterlegt. " +
 			"Bitte Kontoinhaber und IBAN unter Einstellungen › Rechnungsdaten ergänzen.",
 		"reason": "bank_details_missing",
-	})
+	}}
 }
 
-// failBudgetExceeded answers 409 with a German message plus total and budget,
+// refuseBudgetExceeded is the 409 with a German message plus total and budget,
 // so the app can ask for confirmation and resend with overrideBudget.
-func failBudgetExceeded(w http.ResponseWriter, total, budget int) {
-	writeGerman(w, http.StatusConflict, map[string]any{
+func refuseBudgetExceeded(total, budget int) *actionError {
+	return &actionError{Status: http.StatusConflict, Body: map[string]any{
 		"error": fmt.Sprintf("Die Rechnung über %s übersteigt das Monatsbudget von %s. Bitte die Überschreitung mit Begründung freigeben.",
 			centsText(total), centsText(budget)),
 		"reason":      "budget_exceeded",
 		"totalCents":  total,
 		"budgetCents": budget,
-	})
+	}}
 }
 
-// failUnsignedVisits answers 409 when an invoice bills visits without the
+// refuseUnsignedVisits is the 409 when an invoice bills visits without the
 // client's signature, so the app can ask before resending with
 // confirmUnsigned.
-func failUnsignedVisits(w http.ResponseWriter, n int) {
-	writeGerman(w, http.StatusConflict, map[string]any{
+func refuseUnsignedVisits(n int) *actionError {
+	return &actionError{Status: http.StatusConflict, Body: map[string]any{
 		"error": pdf.Einsaetze(n) + " ohne Unterschrift der versicherten Person. " +
 			"Die Pflegekasse kann die Erstattung ablehnen. Bitte bestätige, dass die Rechnung trotzdem ausgestellt werden soll.",
 		"reason":        "unsigned_visits",
 		"unsignedCount": n,
-	})
+	}}
 }
 
 // assignmentCovers reports whether the Abtretungserklärung valid from
@@ -170,7 +170,7 @@ func assignmentCovers(validity [2]*string, period [2]string) bool {
 	return (validity[0] == nil || *validity[0] <= period[0]) && (validity[1] == nil || *validity[1] >= period[1])
 }
 
-func failAssignmentNotCovered(w http.ResponseWriter, validity [2]*string) {
+func refuseAssignmentNotCovered(validity [2]*string) *actionError {
 	span := "ab " + deDate(derefString(validity[0]))
 	switch {
 	case validity[0] == nil:
@@ -178,11 +178,11 @@ func failAssignmentNotCovered(w http.ResponseWriter, validity [2]*string) {
 	case validity[1] != nil:
 		span += " bis " + deDate(*validity[1])
 	}
-	writeGerman(w, http.StatusConflict, map[string]any{
+	return &actionError{Status: http.StatusConflict, Body: map[string]any{
 		"error": "Die Abtretungserklärung gilt nur " + span + " und deckt den Rechnungszeitraum nicht ab. " +
 			"Bitte bestätigen, dass die Rechnung trotzdem an die Pflegekasse geht.",
 		"reason":     "assignment_not_covered",
 		"validFrom":  validity[0],
 		"validUntil": validity[1],
-	})
+	}}
 }

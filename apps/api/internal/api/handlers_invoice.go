@@ -114,7 +114,7 @@ func (s *Server) getInvoice(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "invoice not found")
 		return
 	}
-	lines, _ := s.invoiceLines(r, c.TenantID, id)
+	lines, _ := s.env(r).invoiceLines(id)
 	item.Lines = lines
 	_ = s.q(r).QueryRow(r.Context(), `SELECT count(*) FROM visits WHERE tenant_id=$1 AND invoice_id=$2 AND signature_data=''`,
 		c.TenantID, id).Scan(&item.UnsignedVisitCount)
@@ -328,13 +328,12 @@ func (s *Server) generateInvoice(w http.ResponseWriter, r *http.Request) {
 		"clientId": req.ClientID, "periodStart": req.PeriodStart, "periodEnd": req.PeriodEnd, "totalCents": total,
 	})
 	item, _ := scanInvoice(s.q(r).QueryRow(r.Context(), invoiceSelect+" WHERE i.tenant_id=$1 AND i.id=$2", c.TenantID, invoiceID))
-	item.Lines, _ = s.invoiceLines(r, c.TenantID, invoiceID)
+	item.Lines, _ = s.env(r).invoiceLines(invoiceID)
 	item.UnsignedVisitCount = plan.unsignedCount()
 	writeJSON(w, http.StatusCreated, item)
 }
 
 func (s *Server) issueInvoice(w http.ResponseWriter, r *http.Request) {
-	c := claimsFrom(r.Context())
 	id := chi.URLParam(r, "id")
 	if !mustUUID(id) {
 		fail(w, http.StatusBadRequest, "invalid invoice id")
@@ -344,6 +343,23 @@ func (s *Server) issueInvoice(w http.ResponseWriter, r *http.Request) {
 	if err := decodeOptional(r, &req); err != nil {
 		fail(w, http.StatusBadRequest, "invalid payload")
 		return
+	}
+	item, refusal := s.env(r).issueInvoice(id, req)
+	if refusal != nil {
+		refusal.write(w)
+		return
+	}
+	writeJSON(w, http.StatusOK, item)
+}
+
+// issueInvoice turns a draft into an issued invoice with its number. It refuses
+// what the invoice cannot carry (no lines, no bank details, no insurance
+// number) and asks for the request's confirmations before it bills unsigned
+// visits, a period the assignment does not cover or more than the budget.
+func (e actionEnv) issueInvoice(id string, req issueInvoiceRequest) (Invoice, *actionError) {
+	c := e.Claims
+	if !mustUUID(id) {
+		return Invoice{}, refuse(http.StatusBadRequest, "invalid invoice id")
 	}
 	var (
 		status, clientID string
@@ -356,7 +372,7 @@ func (s *Server) issueInvoice(w http.ResponseWriter, r *http.Request) {
 		period           [2]string
 		validity         [2]*string
 	)
-	err := s.q(r).QueryRow(r.Context(), `
+	err := e.Q.QueryRow(e.Ctx, `
 		SELECT i.status, i.client_id::text, i.total_cents, cl.budget_cents,
 		       (SELECT count(*) FROM invoice_lines l WHERE l.invoice_id=i.id),
 		       t.account_holder, t.iban, i.payer_id IS NOT NULL, cl.insurance_number,
@@ -368,34 +384,27 @@ func (s *Server) issueInvoice(w http.ResponseWriter, r *http.Request) {
 		Scan(&status, &clientID, &total, &budget, &lineCount, &holder, &iban, &toPayer, &insuranceNumber, &unsigned,
 			&period[0], &period[1], &validity[0], &validity[1])
 	if err != nil {
-		fail(w, http.StatusNotFound, "invoice not found")
-		return
+		return Invoice{}, refuse(http.StatusNotFound, "invoice not found")
 	}
 	if status != "draft" {
-		fail(w, http.StatusConflict, "only draft invoices can be issued")
-		return
+		return Invoice{}, refuse(http.StatusConflict, "only draft invoices can be issued")
 	}
 	if lineCount == 0 {
-		fail(w, http.StatusConflict, "invoice has no lines")
-		return
+		return Invoice{}, refuse(http.StatusConflict, "invoice has no lines")
 	}
 	if !hasBankDetails(holder, iban) {
-		failMissingBankDetails(w)
-		return
+		return Invoice{}, refuseMissingBankDetails()
 	}
 	if toPayer && insuranceNumber == "" {
-		failMissingInsuranceNumber(w)
-		return
+		return Invoice{}, refuseMissingInsuranceNumber()
 	}
 	if unsigned > 0 && !req.ConfirmUnsigned {
-		failUnsignedVisits(w, unsigned)
-		return
+		return Invoice{}, refuseUnsignedVisits(unsigned)
 	}
 	var assignmentOverride map[string]any
 	if toPayer && !assignmentCovers(validity, period) {
 		if !req.ConfirmAssignment {
-			failAssignmentNotCovered(w, validity)
-			return
+			return Invoice{}, refuseAssignmentNotCovered(validity)
 		}
 		assignmentOverride = map[string]any{"validFrom": validity[0], "validUntil": validity[1],
 			"periodStart": period[0], "periodEnd": period[1]}
@@ -403,30 +412,26 @@ func (s *Server) issueInvoice(w http.ResponseWriter, r *http.Request) {
 	var override map[string]any
 	if budget > 0 && total > budget {
 		if !req.OverrideBudget {
-			failBudgetExceeded(w, total, budget)
-			return
+			return Invoice{}, refuseBudgetExceeded(total, budget)
 		}
 		reason := strings.TrimSpace(req.OverrideReason)
 		if reason == "" {
-			fail(w, http.StatusBadRequest, "a reason is required to exceed the budget")
-			return
+			return Invoice{}, refuse(http.StatusBadRequest, "a reason is required to exceed the budget")
 		}
 		override = map[string]any{"reason": reason, "totalCents": total, "budgetCents": budget}
 	}
 
 	year := time.Now().Year()
-	if _, err := s.q(r).Exec(r.Context(), `SELECT pg_advisory_xact_lock(hashtext($1))`,
+	if _, err := e.Q.Exec(e.Ctx, `SELECT pg_advisory_xact_lock(hashtext($1))`,
 		fmt.Sprintf("%s:invoice:%d", c.TenantID, year)); err != nil {
-		fail(w, http.StatusInternalServerError, "could not lock invoice numbering")
-		return
+		return Invoice{}, refuse(http.StatusInternalServerError, "could not lock invoice numbering")
 	}
-	number := nextInvoiceNumber(r, s.q(r), c.TenantID, "RE", year)
-	_, err = s.q(r).Exec(r.Context(), `
+	number := e.nextInvoiceNumber("RE", year)
+	_, err = e.Q.Exec(e.Ctx, `
 		UPDATE invoices SET status='issued', number=$1, issued_at=now(), due_date=CURRENT_DATE + 14
 		WHERE tenant_id=$2 AND id=$3 AND status='draft'`, number, c.TenantID, id)
 	if err != nil {
-		fail(w, http.StatusInternalServerError, "could not issue invoice")
-		return
+		return Invoice{}, refuse(http.StatusInternalServerError, "could not issue invoice")
 	}
 	after := map[string]any{"status": "issued", "number": number}
 	if override != nil {
@@ -438,14 +443,18 @@ func (s *Server) issueInvoice(w http.ResponseWriter, r *http.Request) {
 	if assignmentOverride != nil {
 		after["assignmentOverride"] = assignmentOverride
 	}
-	s.audit(r, "issue", "invoice", id, map[string]any{"status": "draft"}, after)
-	item, _ := scanInvoice(s.q(r).QueryRow(r.Context(), invoiceSelect+" WHERE i.tenant_id=$1 AND i.id=$2", c.TenantID, id))
-	item.Lines, _ = s.invoiceLines(r, c.TenantID, id)
-	writeJSON(w, http.StatusOK, item)
+	e.audit("issue", "invoice", id, map[string]any{"status": "draft"}, after)
+	return e.invoiceWithLines(id), nil
+}
+
+// invoiceWithLines loads an invoice with its lines after an action changed it.
+func (e actionEnv) invoiceWithLines(id string) Invoice {
+	item, _ := scanInvoice(e.Q.QueryRow(e.Ctx, invoiceSelect+" WHERE i.tenant_id=$1 AND i.id=$2", e.Claims.TenantID, id))
+	item.Lines, _ = e.invoiceLines(id)
+	return item
 }
 
 func (s *Server) payInvoice(w http.ResponseWriter, r *http.Request) {
-	c := claimsFrom(r.Context())
 	id := chi.URLParam(r, "id")
 	if !mustUUID(id) {
 		fail(w, http.StatusBadRequest, "invalid invoice id")
@@ -456,32 +465,42 @@ func (s *Server) payInvoice(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "invalid payload")
 		return
 	}
-	paidAt := time.Now()
-	if req.PaidAt != nil {
-		paidAt = *req.PaidAt
+	item, refusal := s.env(r).payInvoice(id, req.PaidAt)
+	if refusal != nil {
+		refusal.write(w)
+		return
 	}
-	tag, err := s.q(r).Exec(r.Context(), `
+	writeJSON(w, http.StatusOK, item)
+}
+
+// payInvoice records the payment of an issued invoice, now or on paidAt.
+// Paying a paid invoice again changes nothing.
+func (e actionEnv) payInvoice(id string, paidOn *time.Time) (Invoice, *actionError) {
+	c := e.Claims
+	if !mustUUID(id) {
+		return Invoice{}, refuse(http.StatusBadRequest, "invalid invoice id")
+	}
+	paidAt := time.Now()
+	if paidOn != nil {
+		paidAt = *paidOn
+	}
+	tag, err := e.Q.Exec(e.Ctx, `
 		UPDATE invoices SET status='paid', paid_at=$1
 		WHERE tenant_id=$2 AND id=$3 AND status='issued'`, paidAt, c.TenantID, id)
 	if err != nil {
-		fail(w, http.StatusInternalServerError, "could not record payment")
-		return
+		return Invoice{}, refuse(http.StatusInternalServerError, "could not record payment")
 	}
 	if tag.RowsAffected() == 0 {
 		var status string
-		if err := s.q(r).QueryRow(r.Context(), `SELECT status FROM invoices WHERE tenant_id=$1 AND id=$2`, c.TenantID, id).Scan(&status); err != nil {
-			fail(w, http.StatusNotFound, "invoice not found")
-			return
+		if err := e.Q.QueryRow(e.Ctx, `SELECT status FROM invoices WHERE tenant_id=$1 AND id=$2`, c.TenantID, id).Scan(&status); err != nil {
+			return Invoice{}, refuse(http.StatusNotFound, "invoice not found")
 		}
 		if status != "paid" {
-			fail(w, http.StatusConflict, "only issued invoices can be paid")
-			return
+			return Invoice{}, refuse(http.StatusConflict, "only issued invoices can be paid")
 		}
 	}
-	s.audit(r, "pay", "invoice", id, nil, map[string]any{"status": "paid", "paidAt": paidAt})
-	item, _ := scanInvoice(s.q(r).QueryRow(r.Context(), invoiceSelect+" WHERE i.tenant_id=$1 AND i.id=$2", c.TenantID, id))
-	item.Lines, _ = s.invoiceLines(r, c.TenantID, id)
-	writeJSON(w, http.StatusOK, item)
+	e.audit("pay", "invoice", id, nil, map[string]any{"status": "paid", "paidAt": paidAt})
+	return e.invoiceWithLines(id), nil
 }
 
 func (s *Server) cancelInvoice(w http.ResponseWriter, r *http.Request) {
@@ -527,7 +546,7 @@ func (s *Server) cancelInvoice(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not lock invoice numbering")
 		return
 	}
-	stornoNumber := nextInvoiceNumber(r, s.q(r), c.TenantID, "ST", year)
+	stornoNumber := s.env(r).nextInvoiceNumber("ST", year)
 	var stornoID string
 	note := fmt.Sprintf("Storno zu %s: %s", number, reason)
 	err = s.q(r).QueryRow(r.Context(), `
@@ -539,7 +558,7 @@ func (s *Server) cancelInvoice(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not create credit note")
 		return
 	}
-	lines, _ := s.invoiceLines(r, c.TenantID, id)
+	lines, _ := s.env(r).invoiceLines(id)
 	for i, l := range lines {
 		_, err = s.q(r).Exec(r.Context(), `
 			INSERT INTO invoice_lines (tenant_id, invoice_id, description, quantity_minutes, unit_price_cents,
@@ -563,7 +582,7 @@ func (s *Server) cancelInvoice(w http.ResponseWriter, r *http.Request) {
 	s.audit(r, "cancel", "invoice", id, map[string]any{"status": status},
 		map[string]any{"status": "cancelled", "reason": reason, "creditNoteId": stornoID, "creditNoteNumber": stornoNumber})
 	item, _ := scanInvoice(s.q(r).QueryRow(r.Context(), invoiceSelect+" WHERE i.tenant_id=$1 AND i.id=$2", c.TenantID, stornoID))
-	item.Lines, _ = s.invoiceLines(r, c.TenantID, stornoID)
+	item.Lines, _ = s.env(r).invoiceLines(stornoID)
 	writeJSON(w, http.StatusCreated, item)
 }
 
@@ -583,7 +602,7 @@ func (s *Server) invoicePDF(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "invoice not found")
 		return
 	}
-	lines, err := s.invoiceLines(r, c.TenantID, id)
+	lines, err := s.env(r).invoiceLines(id)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not load invoice lines")
 		return
@@ -642,10 +661,10 @@ func writePDF(w http.ResponseWriter, filename string, body []byte) {
 	_, _ = w.Write(body)
 }
 
-func (s *Server) invoiceLines(r *http.Request, tenantID, invoiceID string) ([]InvoiceLine, error) {
-	rows, err := s.q(r).Query(r.Context(), `
+func (e actionEnv) invoiceLines(invoiceID string) ([]InvoiceLine, error) {
+	rows, err := e.Q.Query(e.Ctx, `
 		SELECT id::text, description, quantity_minutes, unit_price_cents, amount_cents, line_no
-		FROM invoice_lines WHERE tenant_id=$1 AND invoice_id=$2 ORDER BY line_no`, tenantID, invoiceID)
+		FROM invoice_lines WHERE tenant_id=$1 AND invoice_id=$2 ORDER BY line_no`, e.Claims.TenantID, invoiceID)
 	if err != nil {
 		return nil, err
 	}
@@ -679,13 +698,13 @@ func scanInvoice(row interface{ Scan(...any) error }) (Invoice, error) {
 
 // nextInvoiceNumber must be called inside the tenant transaction while the
 // advisory lock is held.
-func nextInvoiceNumber(r *http.Request, q Querier, tenantID, prefix string, year int) string {
+func (e actionEnv) nextInvoiceNumber(prefix string, year int) string {
 	var seq int
-	_ = q.QueryRow(r.Context(), `
+	_ = e.Q.QueryRow(e.Ctx, `
 		SELECT COALESCE(MAX(NULLIF(regexp_replace(number, '^`+prefix+`-[0-9]{4}-', ''), '')::int), 0) + 1
 		FROM invoices
 		WHERE tenant_id=$1 AND number LIKE $2`,
-		tenantID, fmt.Sprintf("%s-%d-%%", prefix, year)).Scan(&seq)
+		e.Claims.TenantID, fmt.Sprintf("%s-%d-%%", prefix, year)).Scan(&seq)
 	if seq < 1 {
 		seq = 1
 	}

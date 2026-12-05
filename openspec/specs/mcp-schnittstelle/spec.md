@@ -148,9 +148,33 @@ Das System SHALL Anfragen mit API-Schlüsseln pro Schlüssel begrenzen (Token-Bu
 
 ### Requirement: Workflow-Auslösung
 
-Der MCP-Server SHALL Schreib-Workflows wie Urlaubsgenehmigung, Einsatzplanung, Kundenanlage und Fahrtkostenfreigabe als Tools bereitstellen. Jedes Schreib-Tool MUST dieselben Validierungen und Audit-Regeln wie die entsprechende API-Aktion verwenden.
+Der MCP-Server SHALL Schreib-Workflows wie Urlaubsgenehmigung, Einsatzplanung, Kundenanlage, Fahrtkostenfreigabe, Rechnungsstellung, Zahlungserfassung sowie das Verschieben und Übergeben von Einsätzen als Tools bereitstellen. Jedes Schreib-Tool MUST dieselben Validierungen, Nebenwirkungen und Audit-Regeln wie die entsprechende API-Aktion verwenden; beide MUST dieselbe Funktion aufrufen, damit sie nicht auseinanderlaufen.
 
 #### Scenario: Urlaub über MCP genehmigen
 
 - **WHEN** ein berechtigter Assistent `approve_absence` mit einem offenen Antrag aufruft
 - **THEN** wird der Antrag genehmigt, der Saldo aktualisiert und der Aufruf protokolliert
+
+### Requirement: Rechnungen und Einsätze über MCP
+
+Die Tools `issue_invoice` und `mark_invoice_paid` SHALL den Rollen `office` und `pdl` vorbehalten sein, `reschedule_visit` und `substitute_visit` den Rollen `office`, `pdl` und `teamlead`. Das lesende Tool `list_draft_invoices` (`office`, `pdl`) MUST die IDs der Rechnungsentwürfe liefern. `issue_invoice` MUST wie `POST /invoices/{id}/issue` einen Entwurf ausstellen und ablehnen, wenn Positionen, Bankverbindung oder Versichertennummer fehlen. Für Einsätze ohne Unterschrift, eine nicht abgedeckte Abtretungserklärung und eine Budgetüberschreitung MUST es dieselbe ausdrückliche Bestätigung verlangen wie die REST-Route (`confirmUnsigned`, `confirmAssignment`, `overrideBudget` mit `overrideReason`) und das Argument in der Fehlermeldung nennen. `mark_invoice_paid` MUST nur ausgestellte Rechnungen bezahlen und eine bezahlte unverändert lassen. `reschedule_visit` und `substitute_visit` MUST harte Konflikte ablehnen, weiche als `warnings` zurückgeben und Einsätze oder Mitarbeitende anderer Teams für eine Teamleitung verweigern. Alle vier Schreib-Tools MUST die Audit-Einträge der REST-Aktion (`issue`, `pay`, `reschedule`, `substitute`) schreiben und als idempotent gekennzeichnet sein, weil eine Wiederholung nichts mehr ändert.
+
+#### Scenario: Rechnung über MCP ausstellen
+
+- **WHEN** ein Büro-Benutzer `issue_invoice` mit der ID eines Entwurfs aufruft
+- **THEN** ist die Rechnung ausgestellt, trägt eine Rechnungsnummer, und der Audit-Trail enthält den Eintrag `issue`
+
+#### Scenario: Abtretungserklärung deckt den Zeitraum nicht ab
+
+- **WHEN** `issue_invoice` für eine Rechnung an die Pflegekasse ohne `confirmAssignment` aufgerufen wird und die Abtretungserklärung den Zeitraum nicht abdeckt
+- **THEN** antwortet das Tool mit `isError: true`, nennt `confirmAssignment` und lässt den Entwurf unverändert
+
+#### Scenario: Teamleitung stellt keine Rechnung aus
+
+- **WHEN** eine Teamleitung oder Feldkraft `issue_invoice` oder `mark_invoice_paid` aufruft
+- **THEN** antwortet der Server mit `isError: true` und ändert nichts
+
+#### Scenario: Teamleitung verschiebt fremden Einsatz
+
+- **WHEN** eine Teamleitung `reschedule_visit` oder `substitute_visit` für einen Einsatz eines anderen Teams aufruft
+- **THEN** antwortet das Tool mit `isError: true` und ändert den Einsatz nicht
