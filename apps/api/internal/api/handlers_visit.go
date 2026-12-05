@@ -49,9 +49,15 @@ type checkOutRequest struct {
 
 func (s *Server) listVisits(w http.ResponseWriter, r *http.Request) {
 	c := claimsFrom(r.Context())
+	if !can(c, "einsaetze.lesen") {
+		fail(w, http.StatusForbidden, "not allowed for this role")
+		return
+	}
+	ownClient := ownOnly(c, "einsaetze.lesen") && isClientAccount(c)
+	ownStaff := ownOnly(c, "einsaetze.lesen") && !isClientAccount(c)
 	where := []string{"v.tenant_id=$1"}
 	args := []any{c.TenantID}
-	if c.Role == "client" {
+	if ownClient {
 		if c.ClientID == "" {
 			fail(w, http.StatusForbidden, "user is not linked to a client")
 			return
@@ -59,7 +65,7 @@ func (s *Server) listVisits(w http.ResponseWriter, r *http.Request) {
 		args = append(args, c.ClientID)
 		where = append(where, "v.client_id=$"+itoa(len(args)), "v.published_at IS NOT NULL")
 	}
-	if c.Role == "field" {
+	if ownStaff {
 		if c.EmployeeID == "" {
 			fail(w, http.StatusForbidden, "user is not linked to an employee")
 			return
@@ -67,9 +73,9 @@ func (s *Server) listVisits(w http.ResponseWriter, r *http.Request) {
 		args = append(args, c.EmployeeID)
 		where = append(where, "v.employee_id=$"+itoa(len(args)), "v.published_at IS NOT NULL")
 	}
-	if c.Role == "teamlead" {
+	if scopeOf(c, "einsaetze.lesen") == ScopeTeam {
 		where = append(where, teamScopeCond("e.team", len(args)+1))
-		args = append(args, teamScopeParams(c)...)
+		args = append(args, teamScopeParams(c, "einsaetze.lesen")...)
 	}
 	if v := strings.TrimSpace(r.URL.Query().Get("date")); v != "" {
 		if d, err := parseDate(v); err == nil {
@@ -98,11 +104,11 @@ func (s *Server) listVisits(w http.ResponseWriter, r *http.Request) {
 		args = append(args, v)
 		where = append(where, "v.status=$"+itoa(len(args)))
 	}
-	if v := strings.TrimSpace(r.URL.Query().Get("employeeId")); v != "" && c.Role != "field" {
+	if v := strings.TrimSpace(r.URL.Query().Get("employeeId")); v != "" && !ownStaff {
 		args = append(args, v)
 		where = append(where, "v.employee_id=$"+itoa(len(args)))
 	}
-	if v := strings.TrimSpace(r.URL.Query().Get("clientId")); v != "" && c.Role != "client" {
+	if v := strings.TrimSpace(r.URL.Query().Get("clientId")); v != "" && !ownClient {
 		args = append(args, v)
 		where = append(where, "v.client_id=$"+itoa(len(args)))
 	}
@@ -128,7 +134,7 @@ func (s *Server) listVisits(w http.ResponseWriter, r *http.Request) {
 			fail(w, http.StatusInternalServerError, "could not read visit")
 			return
 		}
-		items = append(items, visitFor(c.Role, item))
+		items = append(items, visitFor(c, item))
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": items, "total": len(items)})
 }
@@ -142,25 +148,25 @@ func (s *Server) getVisit(w http.ResponseWriter, r *http.Request) {
 	}
 	item, err := scanVisit(s.q(r).QueryRow(r.Context(),
 		visitSelect+" WHERE v.tenant_id=$1 AND v.id=$2 AND "+teamScopeCond("e.team", 3),
-		append([]any{c.TenantID, id}, teamScopeParams(c)...)...))
+		append([]any{c.TenantID, id}, teamScopeParams(c, "einsaetze.lesen")...)...))
 	if err != nil {
 		fail(w, http.StatusNotFound, "visit not found")
 		return
 	}
-	if !visitScopeOK(c.Role, c.EmployeeID, c.ClientID, item.EmployeeID, item.ClientID) {
+	if !visitScopeOK(c, "einsaetze.lesen", item.EmployeeID, item.ClientID) {
 		fail(w, http.StatusForbidden, "visit is not yours")
 		return
 	}
-	if (c.Role == "field" || c.Role == "client") && item.PublishState == "draft" {
+	if ownOnly(c, "einsaetze.lesen") && item.PublishState == "draft" {
 		fail(w, http.StatusNotFound, "visit not found")
 		return
 	}
-	writeJSON(w, http.StatusOK, visitFor(c.Role, item))
+	writeJSON(w, http.StatusOK, visitFor(c, item))
 }
 
 func (s *Server) checkIn(w http.ResponseWriter, r *http.Request) {
 	c := claimsFrom(r.Context())
-	if c.Role == "client" {
+	if !can(c, "einsaetze.durchfuehren") {
 		fail(w, http.StatusForbidden, "not allowed for this role")
 		return
 	}
@@ -188,16 +194,16 @@ func (s *Server) checkIn(w http.ResponseWriter, r *http.Request) {
 		WHERE v.tenant_id=$1 AND v.id=$2
 		FOR NO KEY UPDATE OF v`, c.TenantID, id).
 		Scan(&employeeID, &clientID, &status, &invoiceID, &originalID, &published)
-	if err != nil || (c.Role == "field" && !published) {
+	if err != nil || (ownOnly(c, "einsaetze.durchfuehren") && !published) {
 		fail(w, http.StatusNotFound, "visit not found")
 		return
 	}
-	if !s.employeeInTeamScope(r, c, employeeID) {
+	if !s.employeeInTeamScope(r, c, "einsaetze.durchfuehren", employeeID) {
 		fail(w, http.StatusNotFound, "visit not found")
 		return
 	}
-	if !visitScopeOK(c.Role, c.EmployeeID, c.ClientID, employeeID, clientID) {
-		rejectForeignVisit(w, c.Role, c.EmployeeID, originalID)
+	if !visitScopeOK(c, "einsaetze.durchfuehren", employeeID, clientID) {
+		rejectForeignVisit(w, c, originalID)
 		return
 	}
 	if invoiceID != "" {
@@ -233,7 +239,7 @@ func (s *Server) checkIn(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) checkOut(w http.ResponseWriter, r *http.Request) {
 	c := claimsFrom(r.Context())
-	if c.Role == "client" {
+	if !can(c, "einsaetze.durchfuehren") {
 		fail(w, http.StatusForbidden, "not allowed for this role")
 		return
 	}
@@ -261,16 +267,16 @@ func (s *Server) checkOut(w http.ResponseWriter, r *http.Request) {
 		WHERE v.tenant_id=$1 AND v.id=$2
 		FOR NO KEY UPDATE OF v`, c.TenantID, id).
 		Scan(&employeeID, &clientID, &status, &invoiceID, &originalID, &actualStart, &plannedStart, &published)
-	if err != nil || (c.Role == "field" && !published) {
+	if err != nil || (ownOnly(c, "einsaetze.durchfuehren") && !published) {
 		fail(w, http.StatusNotFound, "visit not found")
 		return
 	}
-	if !s.employeeInTeamScope(r, c, employeeID) {
+	if !s.employeeInTeamScope(r, c, "einsaetze.durchfuehren", employeeID) {
 		fail(w, http.StatusNotFound, "visit not found")
 		return
 	}
-	if !visitScopeOK(c.Role, c.EmployeeID, c.ClientID, employeeID, clientID) {
-		rejectForeignVisit(w, c.Role, c.EmployeeID, originalID)
+	if !visitScopeOK(c, "einsaetze.durchfuehren", employeeID, clientID) {
+		rejectForeignVisit(w, c, originalID)
 		return
 	}
 	if invoiceID != "" {
@@ -339,10 +345,10 @@ var syncConflictTexts = map[string]string{
 	"limit":       fmt.Sprintf("Zu diesem Einsatz sind höchstens %d Anhänge möglich.", maxAttachmentsPerVisit),
 }
 
-// rejectForeignVisit answers 403, except for a field user whose visit was
+// rejectForeignVisit answers 403, except for an employee whose own visit was
 // handed to a substitute: that is a sync conflict, not a permission problem.
-func rejectForeignVisit(w http.ResponseWriter, role, employeeID, originalEmployeeID string) {
-	if role == "field" && employeeID != "" && employeeID == originalEmployeeID {
+func rejectForeignVisit(w http.ResponseWriter, c *auth.Claims, originalEmployeeID string) {
+	if !isClientAccount(c) && c.EmployeeID != "" && c.EmployeeID == originalEmployeeID {
 		failSyncConflict(w, "reassigned", "visit was reassigned to a colleague")
 		return
 	}
@@ -392,9 +398,9 @@ type clientVisit struct {
 	PublishState string    `json:"publishState"`
 }
 
-// visitFor returns the view of v that role may see.
-func visitFor(role string, v Visit) any {
-	if role != "client" {
+// visitFor returns the view of v the caller may see.
+func visitFor(c *auth.Claims, v Visit) any {
+	if !isClientAccount(c) {
 		return v
 	}
 	return clientVisit{
@@ -404,15 +410,16 @@ func visitFor(role string, v Visit) any {
 	}
 }
 
-func visitScopeOK(role, claimEmployee, claimClient, visitEmployee, visitClient string) bool {
-	switch role {
-	case "field":
-		return claimEmployee != "" && claimEmployee == visitEmployee
-	case "client":
-		return claimClient != "" && claimClient == visitClient
-	default:
+// visitScopeOK reports whether permission reaches the visit: an own scope
+// covers the visits of the linked employee or client only.
+func visitScopeOK(c *auth.Claims, permission, visitEmployee, visitClient string) bool {
+	if !ownOnly(c, permission) {
 		return true
 	}
+	if isClientAccount(c) {
+		return c.ClientID != "" && c.ClientID == visitClient
+	}
+	return c.EmployeeID != "" && c.EmployeeID == visitEmployee
 }
 
 func defaultStrings(v []string) []string {
@@ -436,14 +443,14 @@ func atoiSafe(s string) int {
 	return n
 }
 
-// employeeInTeamScope reports whether a team lead's scope covers the employee.
+// employeeInTeamScope reports whether a team scope of permission covers the employee.
 // It runs as its own query after the visit row is locked: joining employees
 // into the locking SELECT would recheck a concurrently reassigned visit
 // against the previous employee's row and hide it.
-func (s *Server) employeeInTeamScope(r *http.Request, c *auth.Claims, employeeID string) bool {
+func (s *Server) employeeInTeamScope(r *http.Request, c *auth.Claims, permission, employeeID string) bool {
 	var ok bool
 	err := s.q(r).QueryRow(r.Context(),
 		`SELECT EXISTS (SELECT 1 FROM employees e WHERE e.id=$1 AND `+teamScopeCond("e.team", 2)+`)`,
-		append([]any{employeeID}, teamScopeParams(c)...)...).Scan(&ok)
+		append([]any{employeeID}, teamScopeParams(c, permission)...)...).Scan(&ok)
 	return err == nil && ok
 }

@@ -298,9 +298,6 @@ func abortOnAuditFailure(w middleware.WrapResponseWriter) {
 	}
 }
 
-// isBillingRole reports whether the role may see business-wide billing figures.
-func isBillingRole(role string) bool { return role == "office" || role == "pdl" }
-
 func (s *Server) q(r *http.Request) Querier {
 	if tx, ok := r.Context().Value(txKey).(pgx.Tx); ok {
 		return tx

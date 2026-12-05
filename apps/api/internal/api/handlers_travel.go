@@ -44,21 +44,21 @@ type statementDecision struct {
 
 func (s *Server) listTrips(w http.ResponseWriter, r *http.Request) {
 	c := claimsFrom(r.Context())
-	if c.Role == "client" {
+	if !can(c, "fahrten.lesen") {
 		fail(w, http.StatusForbidden, "not allowed for this role")
 		return
 	}
 	where := []string{"t.tenant_id=$1"}
 	args := []any{c.TenantID}
-	switch c.Role {
-	case "field":
+	switch scopeOf(c, "fahrten.lesen") {
+	case ScopeOwn:
 		if c.EmployeeID == "" {
 			fail(w, http.StatusForbidden, "user is not linked to an employee")
 			return
 		}
 		args = append(args, c.EmployeeID)
 		where = append(where, "t.employee_id=$"+itoa(len(args)))
-	case "teamlead":
+	case ScopeTeam:
 		args = append(args, c.Team)
 		where = append(where, "e.team=$"+itoa(len(args)))
 	}
@@ -68,7 +68,7 @@ func (s *Server) listTrips(w http.ResponseWriter, r *http.Request) {
 			where = append(where, fmt.Sprintf("t.trip_date >= $%d AND t.trip_date < $%d", len(args)-1, len(args)))
 		}
 	}
-	if v := strings.TrimSpace(r.URL.Query().Get("employeeId")); v != "" && c.Role != "field" {
+	if v := strings.TrimSpace(r.URL.Query().Get("employeeId")); v != "" && !ownOnly(c, "fahrten.lesen") {
 		args = append(args, v)
 		where = append(where, "t.employee_id=$"+itoa(len(args)))
 	}
@@ -119,9 +119,9 @@ func tripAmountCents(km float64, rate int) int {
 	return int(math.Round(km * float64(rate)))
 }
 
-// tripAccess loads the trip and enforces the caller's scope: field staff see
-// only their own trips, team leads only their team's.
-func (s *Server) tripAccess(w http.ResponseWriter, r *http.Request, id string) (tripRecord, bool) {
+// tripAccess loads the trip and enforces the scope of the caller's permission:
+// own trips only, or only the led team's.
+func (s *Server) tripAccess(w http.ResponseWriter, r *http.Request, id, permission string) (tripRecord, bool) {
 	c := claimsFrom(r.Context())
 	var (
 		rec  tripRecord
@@ -133,11 +133,11 @@ func (s *Server) tripAccess(w http.ResponseWriter, r *http.Request, id string) (
 		WHERE t.tenant_id=$1 AND t.id=$2`, c.TenantID, id).
 		Scan(&rec.EmployeeID, &rec.StatementID, &rec.Status, &rec.Km, &rec.Rate, &team)
 	switch {
-	case !mustUUID(id) || err != nil || c.Role == "client":
+	case !mustUUID(id) || err != nil || !can(c, permission):
 		fail(w, http.StatusNotFound, "trip not found")
-	case c.Role == "field" && c.EmployeeID != rec.EmployeeID:
+	case ownOnly(c, permission) && c.EmployeeID != rec.EmployeeID:
 		fail(w, http.StatusForbidden, "trip is not yours")
-	case c.Role == "teamlead" && team != c.Team:
+	case !canManageTeam(c, permission, team):
 		fail(w, http.StatusForbidden, "trip is not in your team")
 	default:
 		return rec, true
@@ -174,7 +174,7 @@ func (s *Server) correctTrip(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "a correction reason is required")
 		return
 	}
-	trip, ok := s.tripAccess(w, r, id)
+	trip, ok := s.tripAccess(w, r, id, "fahrten.korrigieren")
 	if !ok {
 		return
 	}
@@ -216,7 +216,7 @@ func (s *Server) discardTrip(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "a reason is required")
 		return
 	}
-	trip, ok := s.tripAccess(w, r, id)
+	trip, ok := s.tripAccess(w, r, id, "fahrten.korrigieren")
 	if !ok {
 		return
 	}
@@ -244,7 +244,7 @@ type tripCorrection struct {
 func (s *Server) tripCorrections(w http.ResponseWriter, r *http.Request) {
 	c := claimsFrom(r.Context())
 	id := chi.URLParam(r, "id")
-	if _, ok := s.tripAccess(w, r, id); !ok {
+	if _, ok := s.tripAccess(w, r, id, "fahrten.lesen"); !ok {
 		return
 	}
 	rows, err := s.q(r).Query(r.Context(), `
@@ -276,21 +276,21 @@ func (s *Server) tripCorrections(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) listTravelStatements(w http.ResponseWriter, r *http.Request) {
 	c := claimsFrom(r.Context())
-	if c.Role == "client" {
+	if !can(c, "fahrtkostenabrechnungen.lesen") {
 		fail(w, http.StatusForbidden, "not allowed for this role")
 		return
 	}
 	where := []string{"ts.tenant_id=$1"}
 	args := []any{c.TenantID}
-	switch c.Role {
-	case "field":
+	switch scopeOf(c, "fahrtkostenabrechnungen.lesen") {
+	case ScopeOwn:
 		if c.EmployeeID == "" {
 			fail(w, http.StatusForbidden, "user is not linked to an employee")
 			return
 		}
 		args = append(args, c.EmployeeID)
 		where = append(where, "ts.employee_id=$"+itoa(len(args)))
-	case "teamlead":
+	case ScopeTeam:
 		args = append(args, c.Team)
 		where = append(where, "e.team=$"+itoa(len(args)))
 	}
@@ -431,7 +431,7 @@ func (s *Server) approveTravelStatement(w http.ResponseWriter, r *http.Request) 
 		fail(w, http.StatusNotFound, "travel statement not found")
 		return
 	}
-	if c.Role == "teamlead" && team != c.Team {
+	if !canManageTeam(c, "fahrtkostenabrechnungen.freigeben", team) {
 		fail(w, http.StatusForbidden, "travel statement is not in your team")
 		return
 	}
@@ -481,11 +481,11 @@ func (s *Server) approvedStatement(w http.ResponseWriter, r *http.Request) (Trav
 	switch {
 	case err != nil:
 		fail(w, http.StatusNotFound, "travel statement not found")
-	case c.Role == "client":
+	case !can(c, "fahrtkostenabrechnungen.lesen"):
 		fail(w, http.StatusForbidden, "not allowed for this role")
-	case c.Role == "field" && c.EmployeeID != statement.EmployeeID:
+	case ownOnly(c, "fahrtkostenabrechnungen.lesen") && c.EmployeeID != statement.EmployeeID:
 		fail(w, http.StatusForbidden, "travel statement is not yours")
-	case c.Role == "teamlead" && statement.Team != c.Team:
+	case !canManageTeam(c, "fahrtkostenabrechnungen.lesen", statement.Team):
 		fail(w, http.StatusForbidden, "travel statement is not in your team")
 	case statement.Status != "approved":
 		fail(w, http.StatusConflict, "only approved statements can be exported")

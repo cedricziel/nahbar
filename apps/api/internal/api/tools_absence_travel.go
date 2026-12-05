@@ -114,20 +114,21 @@ func statementResult(flag string, s TravelStatement) map[string]any {
 	}
 }
 
-// ownEmployee is the employee a field user is limited to, "" for everyone else.
-func (tc *ToolContext) ownEmployee() string {
-	if tc.Claims.Role == "field" {
+// ownEmployee is the employee the caller is limited to when permission reaches
+// only their own records, "" otherwise.
+func (tc *ToolContext) ownEmployee(permission string) string {
+	if ownOnly(tc.Claims, permission) {
 		return tc.Claims.EmployeeID
 	}
 	return ""
 }
 
-// pickAbsence resolves the one absence a tool refers to inside the caller's
-// reach (team scope, and for field staff the own record). An explicit ID is
+// pickAbsence resolves the one absence a tool refers to inside the reach of
+// permission (team scope, or only the own record). An explicit ID is
 // looked up whatever its status, so a wrong state is reported as such; a name
 // or date only matches absences in one of the statuses, and with notOver
 // also only those not yet over.
-func (tc *ToolContext) pickAbsence(absenceID, employeeID, name, startDate string, statuses []string, notOver bool) (candidate, error) {
+func (tc *ToolContext) pickAbsence(permission, absenceID, employeeID, name, startDate string, statuses []string, notOver bool) (candidate, error) {
 	over := ""
 	if notOver {
 		over = " AND ($2<>'' OR a.end_date >= CURRENT_DATE)"
@@ -143,10 +144,10 @@ func (tc *ToolContext) pickAbsence(absenceID, employeeID, name, startDate string
 		  AND ($6='' OR a.start_date=NULLIF($6,'')::date) AND ($7='' OR e.id::text=$7)
 		  AND `+teamScopeCond("e.team", 8)+`
 		ORDER BY a.start_date, a.id`,
-		tc.withTeamScope(tc.TenantID, absenceID, statuses, employeeID, name, startDate, tc.ownEmployee())...)
+		tc.withTeamScope(permission, tc.TenantID, absenceID, statuses, employeeID, name, startDate, tc.ownEmployee(permission))...)
 }
 
-func (tc *ToolContext) pickStatement(statementID, employeeID, name, month string, statuses []string) (candidate, error) {
+func (tc *ToolContext) pickStatement(permission, statementID, employeeID, name, month string, statuses []string) (candidate, error) {
 	return tc.pick("Fahrtkostenabrechnung", "statementId", name, `
 		SELECT ts.id::text, e.first_name || ' ' || e.last_name,
 		       to_char(ts.period_start,'DD.MM.YYYY') || '–' || to_char(ts.period_end,'DD.MM.YYYY')
@@ -158,7 +159,7 @@ func (tc *ToolContext) pickStatement(statementID, employeeID, name, month string
 		  AND ($6='' OR to_char(ts.period_start,'YYYY-MM')=$6) AND ($7='' OR e.id::text=$7)
 		  AND `+teamScopeCond("e.team", 8)+`
 		ORDER BY ts.period_start, ts.id`,
-		tc.withTeamScope(tc.TenantID, statementID, statuses, employeeID, name, month, tc.ownEmployee())...)
+		tc.withTeamScope(permission, tc.TenantID, statementID, statuses, employeeID, name, month, tc.ownEmployee(permission))...)
 }
 
 func runRejectAbsence(tc *ToolContext, args map[string]any) (any, error) {
@@ -166,7 +167,7 @@ func runRejectAbsence(tc *ToolContext, args map[string]any) (any, error) {
 	if name == "" && employeeID == "" && absenceID == "" {
 		return nil, fmt.Errorf("absenceId, employeeId oder employeeName ist erforderlich")
 	}
-	absence, err := tc.pickAbsence(absenceID, employeeID, name, "", []string{"requested"}, false)
+	absence, err := tc.pickAbsence("abwesenheiten.freigeben", absenceID, employeeID, name, "", []string{"requested"}, false)
 	if err != nil {
 		return nil, err
 	}
@@ -187,7 +188,7 @@ func runCancelAbsence(tc *ToolContext, args map[string]any) (any, error) {
 			return nil, fmt.Errorf("startDate muss YYYY-MM-DD sein")
 		}
 	}
-	absence, err := tc.pickAbsence(absenceID, employeeID, name, start, []string{"requested", "approved"}, true)
+	absence, err := tc.pickAbsence("abwesenheiten.beantragen", absenceID, employeeID, name, start, []string{"requested", "approved"}, true)
 	if err != nil {
 		return nil, err
 	}
@@ -203,8 +204,8 @@ func runRequestAbsence(tc *ToolContext, args map[string]any) (any, error) {
 		Type: argString(args, "type"), StartDate: argString(args, "from"), EndDate: argString(args, "to"),
 		Note: argString(args, "note"), EmployeeID: argString(args, "employeeId"),
 	}
-	// The core keeps field staff on their own record whatever they pass.
-	if name := argString(args, "employeeName"); tc.Claims.Role != "field" && (name != "" || req.EmployeeID != "") {
+	// The core keeps own-scope callers on their own record whatever they pass.
+	if name := argString(args, "employeeName"); !ownOnly(tc.Claims, "abwesenheiten.beantragen") && (name != "" || req.EmployeeID != "") {
 		employee, err := tc.resolveEmployee(name, req.EmployeeID)
 		if err != nil {
 			return nil, err
@@ -223,7 +224,7 @@ func runRejectTravelStatement(tc *ToolContext, args map[string]any) (any, error)
 	if name == "" && employeeID == "" && statementID == "" {
 		return nil, fmt.Errorf("statementId, employeeId oder employeeName ist erforderlich")
 	}
-	statement, err := tc.pickStatement(statementID, employeeID, name, "", []string{"submitted"})
+	statement, err := tc.pickStatement("fahrtkostenabrechnungen.freigeben", statementID, employeeID, name, "", []string{"submitted"})
 	if err != nil {
 		return nil, err
 	}
@@ -244,7 +245,7 @@ func runSubmitTravelStatement(tc *ToolContext, args map[string]any) (any, error)
 			return nil, fmt.Errorf("month muss YYYY-MM sein")
 		}
 	}
-	statement, err := tc.pickStatement(statementID, employeeID, name, month, []string{"draft", "rejected"})
+	statement, err := tc.pickStatement("fahrtkostenabrechnungen.einreichen", statementID, employeeID, name, month, []string{"draft", "rejected"})
 	if err != nil {
 		return nil, err
 	}

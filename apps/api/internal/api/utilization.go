@@ -200,7 +200,7 @@ func (s *Server) employeeFilterOptions(r *http.Request, month time.Time) (teams,
 	rows, err := s.q(r).Query(r.Context(), `
 		SELECT DISTINCT team, location FROM employees
 		WHERE tenant_id=$1 AND active=true AND (exit_date IS NULL OR exit_date >= $2) AND `+teamScopeCond("team", 3),
-		append([]any{c.TenantID, month}, teamScopeParams(c)...)...)
+		append([]any{c.TenantID, month}, teamScopeParams(c, "dienstplan.lesen")...)...)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -235,7 +235,7 @@ func (s *Server) utilizationDrilldown(w http.ResponseWriter, r *http.Request) {
 	var team string
 	err := s.q(r).QueryRow(r.Context(), `SELECT first_name || ' ' || last_name, team FROM employees WHERE tenant_id=$1 AND id=$2`,
 		c.TenantID, id).Scan(&resp.Name, &team)
-	if err != nil || !canManageTeam(c, team) {
+	if err != nil || !canManageTeam(c, "dienstplan.lesen", team) {
 		fail(w, http.StatusNotFound, "employee not found")
 		return
 	}

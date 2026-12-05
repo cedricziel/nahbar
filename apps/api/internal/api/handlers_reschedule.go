@@ -64,7 +64,7 @@ func (e actionEnv) rescheduleVisit(id string, req rescheduleRequest) (visitMoveR
 	if err != nil {
 		return visitMoveResult{}, refuse(http.StatusInternalServerError, "could not load visit")
 	}
-	if !canManageTeam(c, team) {
+	if !canManageTeam(c, "einsaetze.umplanen", team) {
 		return visitMoveResult{}, refuse(http.StatusForbidden, "visit belongs to another team")
 	}
 	if status != "planned" {
@@ -90,7 +90,7 @@ func (e actionEnv) rescheduleVisit(id string, req rescheduleRequest) (visitMoveR
 		if err != nil {
 			return visitMoveResult{}, refuse(http.StatusInternalServerError, "could not load employee")
 		}
-		if !canManageTeam(c, targetTeam) {
+		if !canManageTeam(c, "einsaetze.umplanen", targetTeam) {
 			return visitMoveResult{}, refuse(http.StatusForbidden, "employee belongs to another team")
 		}
 		if !active {

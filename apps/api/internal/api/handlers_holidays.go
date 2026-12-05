@@ -18,7 +18,7 @@ type holidayItem struct {
 // listHolidays serves the NRW public holidays of a year so clients mark them
 // without carrying their own copy of the Easter algorithm.
 func (s *Server) listHolidays(w http.ResponseWriter, r *http.Request) {
-	if claimsFrom(r.Context()).Role == "client" {
+	if !can(claimsFrom(r.Context()), "feiertage.lesen") {
 		fail(w, http.StatusForbidden, "not allowed for this role")
 		return
 	}

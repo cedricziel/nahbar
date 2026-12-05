@@ -12,10 +12,10 @@ import (
 )
 
 // employeeFilterArgs are the five parameters employeeFilterCond refers to: the
-// team lead scope, the optional team and location filters, and the employee a
-// field user is confined to.
+// team scope, the optional team and location filters, and the employee an
+// own-scope caller is confined to.
 func employeeFilterArgs(c *auth.Claims, team, location, employeeID string) []any {
-	return append(teamScopeParams(c), team, location, employeeID)
+	return append(teamScopeParams(c, "uebersicht.lesen"), team, location, employeeID)
 }
 
 // employeeFilterCond restricts rows to the employees the caller may see and
@@ -45,7 +45,7 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request) {
 	filterTeam, filterLocation := q.Get("team"), q.Get("location")
 	filtered := filterTeam != "" || filterLocation != ""
 	employeeID := ""
-	if c.Role == "field" {
+	if ownOnly(c, "uebersicht.lesen") {
 		employeeID = c.EmployeeID
 	}
 	scope := employeeFilterArgs(c, filterTeam, filterLocation, employeeID)
@@ -104,8 +104,8 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request) {
 	resp.AverageUtilization, _ = utilizationStatus(resp.ActualHours, target)
 
 	// Open invoices and revenue are business-wide billing figures, only for
-	// the roles that may read invoices.
-	billing := isBillingRole(c.Role)
+	// callers who may read every invoice.
+	billing := scopeOf(c, "rechnungen.lesen") == ScopeAll
 	if billing {
 		_ = s.q(r).QueryRow(r.Context(), `
 			SELECT count(*), COALESCE(SUM(i.total_cents),0) FROM invoices i
@@ -137,7 +137,7 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request) {
 		          AND fv.planned_start >= $2 AND fv.planned_start < $3
 		          AND ($4 = '' OR fe.team=$4) AND ($5 = '' OR fe.location=$5)
 		          AND `+teamScopeCond("fe.team", 6)+`))`,
-				append([]any{c.TenantID, month, monthEnd, filterTeam, filterLocation}, teamScopeParams(c)...)...)
+				append([]any{c.TenantID, month, monthEnd, filterTeam, filterLocation}, teamScopeParams(c, "uebersicht.lesen")...)...)
 		}
 		if err == nil {
 			defer rows.Close()

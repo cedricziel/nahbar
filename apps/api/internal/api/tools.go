@@ -24,9 +24,9 @@ type ToolContext struct {
 	Claims   *auth.Claims
 }
 
-// withTeamScope appends the parameters teamScopeCond refers to.
-func (tc *ToolContext) withTeamScope(args ...any) []any {
-	return append(args, teamScopeParams(tc.Claims)...)
+// withTeamScope appends the parameters teamScopeCond refers to for permission.
+func (tc *ToolContext) withTeamScope(permission string, args ...any) []any {
+	return append(args, teamScopeParams(tc.Claims, permission)...)
 }
 
 type Tool struct {
@@ -310,7 +310,7 @@ func argInt(args map[string]any, key string) int {
 func runDashboardSummary(tc *ToolContext, _ map[string]any) (any, error) {
 	var clients, employees, openInvoices, openCents, pending int
 	scope := teamScopeCond("e.team", 2)
-	params := tc.withTeamScope(tc.TenantID)
+	params := tc.withTeamScope("uebersicht.lesen", tc.TenantID)
 	err := tc.Q.QueryRow(tc.Ctx, `
 		SELECT
 			(SELECT count(*) FROM clients WHERE tenant_id=$1 AND status='active'),
@@ -339,7 +339,7 @@ func runDashboardSummary(tc *ToolContext, _ map[string]any) (any, error) {
 		"actualHours": round1(actual), "pendingAbsences": pending,
 		"budgetWarnings": len(warnings),
 	}
-	if isBillingRole(tc.Claims.Role) {
+	if scopeOf(tc.Claims, "rechnungen.lesen") == ScopeAll {
 		summary["openInvoices"] = openInvoices
 		summary["openInvoiceCents"] = openCents
 	}
@@ -430,7 +430,7 @@ func runPendingAbsences(tc *ToolContext, _ map[string]any) (any, error) {
 		       to_char(a.start_date,'DD.MM.YYYY'), to_char(a.end_date,'DD.MM.YYYY'), a.days
 		FROM absences a JOIN employees e ON e.id=a.employee_id
 		WHERE a.tenant_id=$1 AND a.status='requested' AND `+teamScopeCond("e.team", 2)+`
-		ORDER BY a.start_date`, tc.withTeamScope(tc.TenantID)...)
+		ORDER BY a.start_date`, tc.withTeamScope("abwesenheiten.freigeben", tc.TenantID)...)
 	if err != nil {
 		return nil, err
 	}
@@ -464,7 +464,7 @@ func runApproveAbsence(tc *ToolContext, args map[string]any) (any, error) {
 		  AND ($4='' OR e.first_name || ' ' || e.last_name ILIKE '%' || $4 || '%')
 		  AND `+teamScopeCond("e.team", 5)+`
 		ORDER BY a.start_date, a.id`,
-		tc.withTeamScope(tc.TenantID, absenceID, employeeID, name)...)
+		tc.withTeamScope("abwesenheiten.freigeben", tc.TenantID, absenceID, employeeID, name)...)
 	if err != nil {
 		return nil, err
 	}
@@ -523,7 +523,7 @@ func runListTrips(tc *ToolContext, args map[string]any) (any, error) {
 		WHERE t.tenant_id=$1 AND t.status <> 'discarded'
 		  AND date_trunc('month',t.trip_date)=date_trunc('month',COALESCE($2::date, CURRENT_DATE))
 		  AND `+teamScopeCond("e.team", 3),
-		tc.withTeamScope(tc.TenantID, month)...).Scan(&label, &count, &km, &cents)
+		tc.withTeamScope("fahrten.lesen", tc.TenantID, month)...).Scan(&label, &count, &km, &cents)
 	if err != nil {
 		return nil, err
 	}
@@ -547,7 +547,7 @@ func runApproveTravelStatement(tc *ToolContext, args map[string]any) (any, error
 		  AND ($4='' OR e.first_name || ' ' || e.last_name ILIKE '%' || $4 || '%')
 		  AND `+teamScopeCond("e.team", 5)+`
 		ORDER BY ts.period_start, ts.id`,
-		tc.withTeamScope(tc.TenantID, statementID, employeeID, name)...)
+		tc.withTeamScope("fahrtkostenabrechnungen.freigeben", tc.TenantID, statementID, employeeID, name)...)
 	if err != nil {
 		return nil, err
 	}

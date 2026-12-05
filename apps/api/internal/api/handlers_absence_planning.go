@@ -26,7 +26,7 @@ type AffectedVisit struct {
 // nobody and report none.
 func (s *Server) absenceAffectedVisits(w http.ResponseWriter, r *http.Request) {
 	c := claimsFrom(r.Context())
-	if c.Role == "client" {
+	if !can(c, "abwesenheiten.lesen") {
 		fail(w, http.StatusForbidden, "not allowed for this role")
 		return
 	}
@@ -51,18 +51,18 @@ func (s *Server) absenceAffectedVisits(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not load absence")
 		return
 	}
-	if c.Role == "field" && employeeID != c.EmployeeID {
+	if ownOnly(c, "abwesenheiten.lesen") && employeeID != c.EmployeeID {
 		fail(w, http.StatusForbidden, "absence belongs to another employee")
 		return
 	}
-	if !canManageTeam(c, team) {
+	if !canManageTeam(c, "abwesenheiten.lesen", team) {
 		fail(w, http.StatusForbidden, "absence is not in your team")
 		return
 	}
 
-	// Field staff only know published visits, as in the visit list.
+	// Own-scope callers only know published visits, as in the visit list.
 	published := ""
-	if c.Role == "field" {
+	if ownOnly(c, "abwesenheiten.lesen") {
 		published = " AND v.published_at IS NOT NULL"
 	}
 	items := make([]AffectedVisit, 0, 8)

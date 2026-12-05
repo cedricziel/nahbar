@@ -134,8 +134,8 @@ func (s *Server) getTenant(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "tenant not found")
 		return
 	}
-	// Roles that may not read invoices must not learn the payee account either.
-	if !isBillingRole(c.Role) && c.Role != "client" {
+	// Callers who may not read invoices must not learn the payee account either.
+	if !can(c, "bankverbindung.lesen") {
 		t.AccountHolder, t.IBAN, t.BIC, t.BankName = "", "", "", ""
 	}
 	writeJSON(w, http.StatusOK, t)
