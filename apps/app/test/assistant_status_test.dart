@@ -8,6 +8,7 @@ import 'package:nahbar/screens/assistant.dart';
 import 'package:nahbar/theme.dart';
 
 import 'support/fake_api.dart';
+import 'support/me.dart';
 
 /// A signed-in office user whose API answers capabilities with [capabilities]
 /// or fails them when it is null.
@@ -37,7 +38,7 @@ AppState _live(Map<String, Object?>? capabilities) {
             'id': 'user',
             'name': 'Sabine Weber',
             'email': 'office@matthias.de',
-            'role': 'office',
+            ...meAccess('office'),
             'tenantId': 'tenant',
             'tenantName': 'Testbetrieb',
             'team': 'Team A',

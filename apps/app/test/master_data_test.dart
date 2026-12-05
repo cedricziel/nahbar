@@ -10,6 +10,8 @@ import 'package:nahbar/screens/client_dialog.dart';
 import 'package:nahbar/screens/employee_dialog.dart';
 import 'package:nahbar/screens/form_dialog.dart';
 
+import 'support/me.dart';
+
 /// Opens [open] from a button, so dialogs get a real navigator.
 Future<void> pumpHost(
   WidgetTester tester,
@@ -571,7 +573,7 @@ Map<String, dynamic> defaultResponse(RequestOptions request) {
       'id': 'user',
       'name': 'Sabine Weber',
       'email': 'demo@matthias.de',
-      'role': 'office',
+      ...meAccess('office'),
       'tenantId': 'tenant',
       'tenantName': 'Testbetrieb',
       'team': '',

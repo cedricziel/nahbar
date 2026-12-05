@@ -16,6 +16,7 @@ import 'package:nahbar/theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/attachment_backend.dart';
+import 'support/me.dart';
 
 /// A 1×1 PNG as the field app stores it at check-out.
 const _signature =
@@ -108,7 +109,7 @@ _live({bool overBudget = false}) {
             'id': 'user',
             'name': 'Sabine Weber',
             'email': 'office@matthias.de',
-            'role': 'office',
+            ...meAccess('office'),
             'tenantId': 'tenant',
             'tenantName': 'Testbetrieb',
             'team': '',

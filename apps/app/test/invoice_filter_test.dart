@@ -8,6 +8,7 @@ import 'package:nahbar/screens/invoices.dart';
 import 'package:nahbar/theme.dart';
 
 import 'support/fake_api.dart';
+import 'support/me.dart';
 
 Map<String, dynamic> _invoice(String id, String client, int cents) => {
   'id': id,
@@ -44,7 +45,7 @@ Map<String, dynamic> _respondAs(String role, RequestOptions request) {
       'id': 'user',
       'name': 'Sabine Weber',
       'email': 'demo@matthias.de',
-      'role': role,
+      ...meAccess(role),
       'tenantId': 'tenant',
       'tenantName': 'Testbetrieb',
       'team': '',

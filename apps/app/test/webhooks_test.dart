@@ -9,6 +9,8 @@ import 'package:nahbar/screens/settings.dart';
 import 'package:nahbar/screens/webhooks.dart';
 import 'package:nahbar/theme.dart';
 
+import 'support/me.dart';
+
 Map<String, dynamic> _hook({
   String id = 'w1',
   String url = 'https://erp.example.org/hooks/matthias',
@@ -134,7 +136,7 @@ void main() {
               'id': 'user',
               'name': 'Sabine Weber',
               'email': 'office@matthias.de',
-              'role': role,
+              ...meAccess(role),
               'tenantId': 'tenant',
               'tenantName': 'Testbetrieb',
               'team': 'Team A',

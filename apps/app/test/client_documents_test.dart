@@ -10,6 +10,8 @@ import 'package:nahbar/download.dart';
 import 'package:nahbar/screens/client_documents.dart';
 import 'package:nahbar/theme.dart';
 
+import 'support/me.dart';
+
 void main() {
   setUpAll(() => initializeDateFormatting('de_DE'));
 
@@ -48,7 +50,7 @@ void main() {
               'id': 'user',
               'name': 'Büro',
               'email': 'buero@example.de',
-              'role': 'office',
+              ...meAccess('office'),
               'tenantId': 'tenant',
               'tenantName': 'Testbetrieb',
               'team': '',

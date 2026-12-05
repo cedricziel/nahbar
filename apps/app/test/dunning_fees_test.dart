@@ -9,6 +9,8 @@ import 'package:nahbar/screens/dunning_fees.dart';
 import 'package:nahbar/screens/settings.dart';
 import 'package:nahbar/theme.dart';
 
+import 'support/me.dart';
+
 typedef _Handler = Object? Function(RequestOptions request);
 
 AppState _live(Map<String, _Handler> routes, {String role = 'office'}) {
@@ -23,7 +25,7 @@ AppState _live(Map<String, _Handler> routes, {String role = 'office'}) {
             'id': 'user',
             'name': 'Sabine Weber',
             'email': 'office@matthias.de',
-            'role': role,
+            ...meAccess(role),
             'tenantId': 'tenant',
             'tenantName': 'Testbetrieb',
             'team': 'Team A',

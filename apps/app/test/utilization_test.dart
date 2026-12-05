@@ -7,6 +7,8 @@ import 'package:nahbar/app_state.dart';
 import 'package:nahbar/screens/utilization.dart';
 import 'package:nahbar/utilization_model.dart';
 
+import 'support/me.dart';
+
 Map<String, dynamic> _row(
   String id,
   String name,
@@ -42,7 +44,7 @@ Future<({AppState state, List<RequestOptions> requests})> _connect() async {
             'id': 'user',
             'name': 'Sabine Weber',
             'email': 'demo@matthias.de',
-            'role': 'office',
+            ...meAccess('office'),
             'tenantId': 'tenant',
             'tenantName': 'Testbetrieb',
             'team': '',

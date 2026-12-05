@@ -23,8 +23,8 @@
 
 - [x] 4.1 `access.dart` und Router nach Berechtigungen und Modulen aus `/me`; Widget-Tests für jede Systemrolle und eine eigene Rolle bestehen
 - [x] 4.2 Einstellungsseite „Module“ mit Abhängigkeitshinweisen; Widget-Test besteht, auch bei 320 px
-- [ ] 4.3 Einstellungsseite „Rollen“ mit Berechtigungen je Modul und Reichweite; Widget-Test besteht, auch bei 320 px
-- [ ] 4.4 Mehrfachauswahl der Rollen auf „Benutzer & Zugänge“; Widget-Test besteht
+- [x] 4.3 Einstellungsseite „Rollen“ mit Berechtigungen je Modul und Reichweite; Widget-Test besteht, auch bei 320 px
+- [x] 4.4 Mehrfachauswahl der Rollen auf „Benutzer & Zugänge“; Widget-Test besteht
 
 ## 5. Auslieferung
 

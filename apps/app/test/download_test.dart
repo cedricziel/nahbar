@@ -12,6 +12,8 @@ import 'package:nahbar/screens/invoices.dart';
 import 'package:nahbar/screens/travel.dart';
 import 'package:nahbar/theme.dart';
 
+import 'support/me.dart';
+
 class _Call {
   _Call(this.method, this.path, this.query, this.auth, this.responseType);
   final String method;
@@ -47,7 +49,7 @@ class _Call {
                 'id': 'user',
                 'name': 'Sabine Weber',
                 'email': 'demo@matthias.de',
-                'role': role,
+                ...meAccess(role),
                 'tenantId': 'tenant',
                 'tenantName': 'Testbetrieb',
                 'team': '',

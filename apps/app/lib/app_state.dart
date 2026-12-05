@@ -13,6 +13,7 @@ import 'download.dart';
 import 'file_saver.dart';
 import 'models.dart';
 import 'modules_model.dart';
+import 'roles_model.dart';
 import 'offline_queue.dart';
 import 'dashboard_model.dart';
 import 'utilization_model.dart';
@@ -469,22 +470,54 @@ class AppState extends ChangeNotifier {
   Future<WebhookDelivery> retryWebhookDelivery(String id, String deliveryId) =>
       _api.retryWebhookDelivery(id, deliveryId);
 
+  Future<PermissionCatalog> getPermissions() => _api.permissions();
+  Future<List<RoleInfo>> getRoles() => _api.roles();
+  Future<RoleInfo> createRole({
+    required String key,
+    required String name,
+    required String kind,
+    required List<String> permissions,
+  }) => _api.createRole(
+    key: key,
+    name: name,
+    kind: kind,
+    permissions: permissions,
+  );
+  Future<RoleInfo> updateRole(
+    String key, {
+    required String name,
+    required List<String> permissions,
+  }) => _api.updateRole(key, name: name, permissions: permissions);
+  Future<void> deleteRole(String key) => _api.deleteRole(key);
+
   Future<List<UserAccount>> getUsers() => _api.users();
   Future<({UserAccount user, PasswordLink link})> createUser({
     required String email,
-    required String role,
+    required List<String> roles,
     String? employeeId,
     String? clientId,
   }) => _api.createUser(
     email: email,
-    role: role,
+    roles: roles,
     employeeId: employeeId,
     clientId: clientId,
   );
   Future<UserAccount> setUserBlocked(String id, {required bool blocked}) =>
       _api.setUserBlocked(id, blocked: blocked);
-  Future<UserAccount> changeUserRole(String id, String role) =>
-      _api.changeUserRole(id, role);
+  Future<UserAccount> setUserRoles(String id, List<String> roles) =>
+      _api.setUserRoles(id, roles);
+
+  /// The roles to pick from on "Benutzer & Zugänge". An API without `/roles`
+  /// knows only the system roles, one per login ([single]).
+  Future<RoleChoices> getAssignableRoles() async {
+    try {
+      return (roles: await _api.roles(), single: false);
+    } on ApiError catch (error) {
+      if (error.status != 404) rethrow;
+      return (roles: systemRoles, single: true);
+    }
+  }
+
   Future<PasswordLink> resetUserPassword(String id) =>
       _api.resetUserPassword(id);
 

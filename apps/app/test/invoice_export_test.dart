@@ -11,6 +11,8 @@ import 'package:nahbar/download.dart';
 import 'package:nahbar/screens/invoices.dart';
 import 'package:nahbar/theme.dart';
 
+import 'support/me.dart';
+
 ({AppState state, List<Map<String, dynamic>> exports, List<Download> saved})
 _live() {
   final exports = <Map<String, dynamic>>[];
@@ -34,7 +36,7 @@ _live() {
                 'id': 'user',
                 'name': 'Sabine Weber',
                 'email': 'demo@matthias.de',
-                'role': 'office',
+                ...meAccess('office'),
                 'tenantId': 'tenant',
                 'tenantName': 'Testbetrieb',
                 'team': '',

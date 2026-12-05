@@ -13,6 +13,7 @@ import 'dashboard_model.dart';
 import 'utilization_model.dart';
 import 'changes_model.dart';
 import 'modules_model.dart';
+import 'roles_model.dart';
 import 'webhooks_model.dart';
 
 class ApiError implements Exception {
@@ -196,7 +197,14 @@ class UserAccount {
     : id = data['id'] as String,
       email = data['email'] as String,
       name = data['name'] as String,
-      role = data['role'] as String,
+      roles = switch (data) {
+        {'roles': final List roles} => [
+          for (final r in roles) RoleRef.fromJson(r as Json),
+        ],
+        // An API before several roles per login sends one legacy `role`.
+        {'role': final String role} => [_legacyRole(role)],
+        _ => const [],
+      },
       employeeId = data['employeeId'] as String?,
       clientId = data['clientId'] as String?,
       active = data['active'] as bool,
@@ -207,10 +215,15 @@ class UserAccount {
       },
       manageable = data['manageable'] as bool? ?? false;
 
+  static RoleRef _legacyRole(String role) {
+    final key = legacyRoleKeys[role] ?? role;
+    return RoleRef(key: key, name: systemRoleNames[key] ?? role, system: true);
+  }
+
   final String id;
   final String email;
   final String name;
-  final String role;
+  final List<RoleRef> roles;
   final String? employeeId;
   final String? clientId;
   final bool active;
@@ -221,6 +234,9 @@ class UserAccount {
 
   /// Whether the signed-in user may change this login.
   final bool manageable;
+
+  /// `kunde` for a login linked to a client, else `personal`.
+  String get kind => clientId == null ? 'personal' : 'kunde';
 }
 
 /// A one-time link to set a password. The API returns its token only once.
@@ -726,6 +742,45 @@ class ApiClient {
   Future<List<ModuleState>> modules() =>
       _list('/modules', ModuleState.fromJson);
 
+  Future<PermissionCatalog> permissions() async =>
+      PermissionCatalog.fromJson(await _request('/permissions'));
+
+  Future<List<RoleInfo>> roles() => _list('/roles', RoleInfo.fromJson);
+
+  /// Answers 422 with `fields`, 409 for a taken key and 403 when the role
+  /// would grant more than the caller holds.
+  Future<RoleInfo> createRole({
+    required String key,
+    required String name,
+    required String kind,
+    required List<String> permissions,
+  }) async => RoleInfo.fromJson(
+    await _request(
+      '/roles',
+      data: {
+        'key': key,
+        'name': name,
+        'kind': kind,
+        'permissions': permissions,
+      },
+    ),
+  );
+
+  Future<RoleInfo> updateRole(
+    String key, {
+    required String name,
+    required List<String> permissions,
+  }) async => RoleInfo.fromJson(
+    await _request(
+      '/roles/$key',
+      method: 'PUT',
+      data: {'name': name, 'permissions': permissions},
+    ),
+  );
+
+  /// Answers 409 with reason `role_in_use` while logins hold the role.
+  Future<void> deleteRole(String key) => _delete('/roles/$key');
+
   /// Answers 409 with reason `module_in_use`, `module_prerequisite_inactive`
   /// or `core_module` and the blocking keys in `modules`.
   Future<List<ModuleState>> switchModule(
@@ -1006,17 +1061,21 @@ class ApiClient {
 
   Future<List<UserAccount>> users() => _list('/users', UserAccount.fromJson);
 
+  /// Creates a login with [roles]. A single system role goes out as its
+  /// legacy `role`, which APIs before several roles per login need and
+  /// later ones still accept.
   Future<({UserAccount user, PasswordLink link})> createUser({
     required String email,
-    required String role,
+    required List<String> roles,
     String? employeeId,
     String? clientId,
   }) async {
+    final legacy = _legacyRoleOf(roles);
     final data = await _request(
       '/users',
       data: {
         'email': email,
-        'role': role,
+        if (legacy != null) 'role': legacy else 'roles': roles,
         'employeeId': ?employeeId,
         'clientId': ?clientId,
       },
@@ -1027,6 +1086,14 @@ class ApiClient {
     );
   }
 
+  /// The legacy role name when [roles] is a single system role, else null.
+  static String? _legacyRoleOf(List<String> roles) =>
+      roles.length == 1 ? _legacyNames[roles.single] : null;
+
+  static final _legacyNames = {
+    for (final MapEntry(:key, :value) in legacyRoleKeys.entries) value: key,
+  };
+
   Future<UserAccount> setUserBlocked(
     String id, {
     required bool blocked,
@@ -1034,10 +1101,35 @@ class ApiClient {
     await _request('/users/$id/${blocked ? 'block' : 'unblock'}', data: {}),
   );
 
-  Future<UserAccount> changeUserRole(String id, String role) async =>
-      UserAccount.fromJson(
-        await _request('/users/$id/role', method: 'PUT', data: {'role': role}),
+  /// Replaces the roles of a login. Answers 409 `last_office`, 400
+  /// `role_kind` and 403 beyond the caller's reach. An API without
+  /// `PUT /users/{id}/roles` takes a single system role the old way.
+  Future<UserAccount> setUserRoles(String id, List<String> roles) async {
+    try {
+      return UserAccount.fromJson(
+        await _request(
+          '/users/$id/roles',
+          method: 'PUT',
+          data: {'roles': roles},
+        ),
       );
+    } on ApiError catch (error) {
+      final legacy = _legacyRoleOf(roles);
+      if (error.status != 404 && error.status != 405) rethrow;
+      if (legacy == null) {
+        throw const ApiError(
+          'Der Server kann noch keine mehreren oder eigenen Rollen speichern.',
+        );
+      }
+      return UserAccount.fromJson(
+        await _request(
+          '/users/$id/role',
+          method: 'PUT',
+          data: {'role': legacy},
+        ),
+      );
+    }
+  }
 
   Future<PasswordLink> resetUserPassword(String id) async =>
       PasswordLink.fromJson(

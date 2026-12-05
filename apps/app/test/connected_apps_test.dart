@@ -6,6 +6,7 @@ import 'package:nahbar/app_state.dart';
 import 'package:nahbar/screens/connected_apps.dart';
 
 import 'support/fake_api.dart';
+import 'support/me.dart';
 
 void main() {
   setUpAll(() => initializeDateFormatting('de_DE'));
@@ -33,7 +34,7 @@ void main() {
       'id': 'me',
       'name': 'Ich',
       'email': 'ich@example.invalid',
-      'role': role,
+      ...meAccess(role),
       'tenantId': 't',
       'tenantName': 'Test',
       'team': '',

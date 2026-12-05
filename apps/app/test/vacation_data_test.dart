@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
 import 'support/fake_api.dart';
+import 'support/me.dart';
 
 Map<String, dynamic> _employee(double used) => {
   'id': 'emp-1',
@@ -38,7 +39,7 @@ FakeApi _office({double usedAfterApproval = 15}) {
           'id': 'u',
           'name': 'Büro',
           'email': 'b@x.de',
-          'role': 'office',
+          ...meAccess('office'),
           'tenantId': 't',
           'tenantName': 'Betrieb',
           'team': '',

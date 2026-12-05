@@ -10,6 +10,7 @@ import 'package:nahbar/theme.dart';
 
 import 'master_data_test.dart' show pumpHost;
 import 'schedule_publish_test.dart' show makeState;
+import 'support/me.dart';
 
 void main() {
   setUpAll(() => initializeDateFormatting('de_DE'));
@@ -60,7 +61,7 @@ void main() {
                 'id': 'user',
                 'name': 'Büro',
                 'email': 'buero@example.de',
-                'role': 'office',
+                ...meAccess('office'),
                 'tenantId': 'tenant',
                 'tenantName': 'Testbetrieb',
                 'team': '',

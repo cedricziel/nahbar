@@ -9,6 +9,7 @@ import 'package:nahbar/download.dart';
 import 'package:nahbar/screens/dashboard.dart';
 
 import 'support/csv_capture.dart';
+import 'support/me.dart';
 
 Map<String, dynamic> _summary(String? team) => {
   'month': '2027-02',
@@ -51,7 +52,7 @@ Future<({AppState state, List<RequestOptions> requests})> _connect({
             'id': 'user',
             'name': 'Sabine Weber',
             'email': 'demo@matthias.de',
-            'role': role,
+            ...meAccess(role),
             'tenantId': 'tenant',
             'tenantName': 'Testbetrieb',
             'team': '',

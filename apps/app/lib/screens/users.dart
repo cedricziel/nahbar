@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
-import '../access.dart';
+import '../roles_model.dart';
 import '../api_client.dart';
 import '../app_state.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'form_dialog.dart';
+import 'roles.dart' show beyondOwnRights;
 
 const roleLabels = {
   'office': 'Büro',
@@ -16,20 +18,17 @@ const roleLabels = {
   'client': 'Kundin/Kunde',
 };
 
-/// Roles [actor] may grant: those whose permissions it holds itself. Granting
-/// user management takes every permission until the API lets pdl grant pdl
-/// (task 3.2).
-List<String> grantableRoles(Access actor) {
-  if (!actor.can('zugaenge.verwalten')) return const [];
-  final holdsAll = actor.covers(Access.systemRole('buero'));
-  return [
-    for (final role in roleLabels.keys)
-      if (Access.legacyRole(role) case final granted
-          when actor.covers(granted) &&
-              (holdsAll || !granted.can('zugaenge.verwalten')))
-        role,
-  ];
-}
+/// German text for a refused change of a login's roles.
+String userRolesErrorText(ApiError error) => switch (error) {
+  ApiError(reason: 'last_office') =>
+    'Mindestens ein aktiver Zugang muss die Rolle „Büro / Verwaltung“ '
+        'behalten.',
+  ApiError(reason: 'role_kind') =>
+    'Diese Rollen passen nicht zum Zugang: Kundenzugänge erhalten nur '
+        'Kundenrollen, alle anderen nur Rollen für Personal.',
+  ApiError(status: 403) => beyondOwnRights,
+  _ => error.message,
+};
 
 final _expiry = DateFormat('dd.MM.yyyy, HH:mm', 'de_DE');
 
@@ -48,6 +47,7 @@ class UsersCard extends StatefulWidget {
 class _UsersCardState extends State<UsersCard> {
   late final AppState _app = widget.state ?? appState;
   late Future<List<UserAccount>> _users = _app.getUsers();
+  late final Future<RoleChoices> _choices = _app.getAssignableRoles();
 
   void _reload() => setState(() {
     _users = _app.getUsers();
@@ -65,14 +65,17 @@ class _UsersCardState extends State<UsersCard> {
     _reload();
   }
 
+  /// The roles of [choices] the signed-in user may grant.
+  RoleChoices _grantable(RoleChoices choices) =>
+      whereRoles(choices, (r) => mayGrant(_app.access, r));
+
   Future<void> _create(List<UserAccount> users) async {
+    final choices = _grantable(await _choices);
+    if (!mounted) return;
     final created = await showDialog<({UserAccount user, PasswordLink link})>(
       context: context,
-      builder: (_) => _CreateUserDialog(
-        app: _app,
-        roles: grantableRoles(_app.access),
-        users: users,
-      ),
+      builder: (_) =>
+          _CreateUserDialog(app: _app, choices: choices, users: users),
     );
     if (created == null || !mounted) return;
     _reload();
@@ -106,36 +109,18 @@ class _UsersCardState extends State<UsersCard> {
     await _run(() => _app.setUserBlocked(user.id, blocked: user.active));
   }
 
-  Future<void> _changeRole(UserAccount user) async {
-    final family = user.role == 'client'
-        ? const ['client']
-        : grantableRoles(_app.access).where((r) => r != 'client').toList();
-    final role = await showDialog<String>(
+  Future<void> _changeRoles(UserAccount user) async {
+    final choices = _grantable(await _choices);
+    if (!mounted) return;
+    final saved = await showDialog<bool>(
       context: context,
-      builder: (context) => SimpleDialog(
-        title: Text('Rolle von ${user.name}'),
-        children: [
-          for (final r in family)
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(context, r),
-              child: Row(
-                children: [
-                  Icon(
-                    r == user.role
-                        ? Icons.radio_button_checked
-                        : Icons.radio_button_unchecked,
-                    size: 18,
-                  ),
-                  const SizedBox(width: 10),
-                  Text(roleLabels[r] ?? r),
-                ],
-              ),
-            ),
-        ],
+      builder: (_) => _UserRolesDialog(
+        app: _app,
+        user: user,
+        choices: whereRoles(choices, (r) => r.kind == user.kind),
       ),
     );
-    if (role == null || role == user.role) return;
-    await _run(() => _app.changeUserRole(user.id, role));
+    if (saved == true) _reload();
   }
 
   Future<bool> _confirm(String title, String text, String action) =>
@@ -168,7 +153,7 @@ class _UsersCardState extends State<UsersCard> {
                     user: user,
                     onReset: () => _reset(user),
                     onToggleBlocked: () => _toggleBlocked(user),
-                    onChangeRole: () => _changeRole(user),
+                    onChangeRoles: () => _changeRoles(user),
                   ),
               ],
             ),
@@ -184,11 +169,11 @@ class _UserRow extends StatelessWidget {
     required this.user,
     required this.onReset,
     required this.onToggleBlocked,
-    required this.onChangeRole,
+    required this.onChangeRoles,
   });
 
   final UserAccount user;
-  final VoidCallback onReset, onToggleBlocked, onChangeRole;
+  final VoidCallback onReset, onToggleBlocked, onChangeRoles;
 
   String get _status => switch (user) {
     UserAccount(active: false) => 'Gesperrt',
@@ -220,9 +205,15 @@ class _UserRow extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: AppText.small,
                 ),
-                Text(
-                  '${roleLabels[user.role] ?? user.role} · $_status',
-                  style: AppText.small,
+                Text(_status, style: AppText.small),
+                const SizedBox(height: 4),
+                Wrap(
+                  spacing: 4,
+                  runSpacing: 4,
+                  children: [
+                    for (final role in user.roles)
+                      StatusChip(role.name, NahbarColors.teal),
+                  ],
                 ),
               ],
             ),
@@ -233,8 +224,8 @@ class _UserRow extends StatelessWidget {
               onSelected: (action) => action(),
               itemBuilder: (_) => [
                 PopupMenuItem(
-                  value: onChangeRole,
-                  child: const Text('Rolle ändern'),
+                  value: onChangeRoles,
+                  child: const Text('Rollen ändern'),
                 ),
                 if (user.active)
                   PopupMenuItem(
@@ -257,15 +248,125 @@ class _UserRow extends StatelessWidget {
   }
 }
 
+/// Chips to pick roles from [choices]; with `single` a pick replaces the
+/// one before.
+class RolePicker extends StatelessWidget {
+  const RolePicker({
+    super.key,
+    required this.choices,
+    required this.selected,
+    required this.onChanged,
+    this.errorText,
+  });
+
+  final RoleChoices choices;
+  final List<String> selected;
+  final ValueChanged<List<String>> onChanged;
+  final String? errorText;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(choices.single ? 'Rolle' : 'Rollen', style: AppText.label),
+      const SizedBox(height: 6),
+      if (choices.roles.isEmpty)
+        const Text(
+          'Keine Rolle, die du vergeben darfst.',
+          style: AppText.small,
+        ),
+      Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        children: [
+          for (final role in choices.roles)
+            FilterChip(
+              key: ValueKey('pick-${role.key}'),
+              label: Text(role.name),
+              selected: selected.contains(role.key),
+              onSelected: (on) => onChanged(switch ((on, choices.single)) {
+                (true, true) => [role.key],
+                (true, false) => [...selected, role.key],
+                (false, _) => [
+                  for (final k in selected)
+                    if (k != role.key) k,
+                ],
+              }),
+            ),
+        ],
+      ),
+      if (errorText case final text?) ...[
+        const SizedBox(height: 6),
+        Text(text, style: const TextStyle(color: NahbarColors.rose)),
+      ],
+    ],
+  );
+}
+
+class _UserRolesDialog extends StatefulWidget {
+  const _UserRolesDialog({
+    required this.app,
+    required this.user,
+    required this.choices,
+  });
+
+  final AppState app;
+  final UserAccount user;
+  final RoleChoices choices;
+
+  @override
+  State<_UserRolesDialog> createState() => _UserRolesDialogState();
+}
+
+class _UserRolesDialogState extends State<_UserRolesDialog> {
+  late var _selected = [for (final r in widget.user.roles) r.key];
+  bool _saving = false;
+  String? _error;
+
+  Future<void> _save() async {
+    if (_selected.isEmpty) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    final error = await tryApi(
+      () => widget.app.setUserRoles(widget.user.id, _selected),
+    );
+    if (!mounted) return;
+    if (error == null) return Navigator.pop(context, true);
+    setState(() {
+      _saving = false;
+      _error = userRolesErrorText(error);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => FormDialog(
+    title: 'Rollen von ${widget.user.name}',
+    saveLabel: 'Speichern',
+    saving: _saving,
+    onSave: _save,
+    error: _error,
+    children: [
+      RolePicker(
+        choices: widget.choices,
+        selected: _selected,
+        onChanged: (keys) => setState(() => _selected = keys),
+        errorText: _selected.isEmpty ? 'Mindestens eine Rolle wählen.' : null,
+      ),
+    ],
+  );
+}
+
 class _CreateUserDialog extends StatefulWidget {
   const _CreateUserDialog({
     required this.app,
-    required this.roles,
+    required this.choices,
     required this.users,
   });
 
   final AppState app;
-  final List<String> roles;
+  final RoleChoices choices;
   final List<UserAccount> users;
 
   @override
@@ -274,14 +375,28 @@ class _CreateUserDialog extends StatefulWidget {
 
 class _CreateUserDialogState extends State<_CreateUserDialog> {
   final _email = TextEditingController();
-  late String _role = widget.roles.contains('field')
-      ? 'field'
-      : widget.roles.first;
+
+  /// The kinds the signed-in user may grant a role of, staff first.
+  late final _kinds = [
+    for (final kind in roleKindLabels.keys)
+      if (widget.choices.roles.any((r) => r.kind == kind)) kind,
+  ];
+  late String _kind = _kinds.firstOrNull ?? 'personal';
+  late List<String> _roles = _defaultRoles();
   String? _personId;
   ApiError? _error;
   bool _saving = false;
 
-  bool get _isClient => _role == 'client';
+  bool get _isClient => _kind == 'kunde';
+
+  RoleChoices get _kindChoices =>
+      whereRoles(widget.choices, (r) => r.kind == _kind);
+
+  /// The usual role for a new login of the kind, when it may be granted.
+  List<String> _defaultRoles() {
+    final usual = _isClient ? 'kunde' : 'betreuungskraft';
+    return [if (_kindChoices.roles.any((r) => r.key == usual)) usual];
+  }
 
   /// People of the chosen kind who have no login yet.
   List<({String id, String name})> get _people {
@@ -309,7 +424,7 @@ class _CreateUserDialogState extends State<_CreateUserDialog> {
     try {
       final created = await widget.app.createUser(
         email: _email.text.trim(),
-        role: _role,
+        roles: _roles,
         employeeId: _isClient ? null : _personId,
         clientId: _isClient ? _personId : null,
       );
@@ -326,8 +441,10 @@ class _CreateUserDialogState extends State<_CreateUserDialog> {
   Widget build(BuildContext context) {
     final people = _people;
     final personField = _isClient ? 'clientId' : 'employeeId';
+    final error = _error;
     return AlertDialog(
       title: const Text('Zugang anlegen'),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 24),
       content: SizedBox(
         width: 420,
         child: SingleChildScrollView(
@@ -335,27 +452,32 @@ class _CreateUserDialogState extends State<_CreateUserDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              DropdownButtonFormField<String>(
-                initialValue: _role,
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Rolle'),
-                items: [
-                  for (final r in widget.roles)
-                    DropdownMenuItem(value: r, child: Text(roleLabels[r]!)),
-                ],
-                onChanged: (r) => setState(() {
-                  if ((r == 'client') != _isClient) _personId = null;
-                  _role = r!;
-                }),
-              ),
-              const SizedBox(height: 12),
+              if (_kinds.length > 1) ...[
+                SegmentedButton<String>(
+                  showSelectedIcon: false,
+                  segments: [
+                    for (final kind in _kinds)
+                      ButtonSegment(
+                        value: kind,
+                        label: Text(roleKindLabels[kind]!),
+                      ),
+                  ],
+                  selected: {_kind},
+                  onSelectionChanged: (kind) => setState(() {
+                    _kind = kind.single;
+                    _personId = null;
+                    _roles = _defaultRoles();
+                  }),
+                ),
+                const SizedBox(height: 12),
+              ],
               DropdownButtonFormField<String>(
                 key: ValueKey(personField),
                 initialValue: _personId,
                 isExpanded: true,
                 decoration: InputDecoration(
                   labelText: _isClient ? 'Kundin/Kunde' : 'Mitarbeiter:in',
-                  errorText: _error?.fieldMessage(personField),
+                  errorText: error?.fieldMessage(personField),
                   helperText: people.isEmpty
                       ? 'Alle haben bereits einen Zugang.'
                       : null,
@@ -367,19 +489,28 @@ class _CreateUserDialogState extends State<_CreateUserDialog> {
                 onChanged: (id) => setState(() => _personId = id),
               ),
               const SizedBox(height: 12),
+              RolePicker(
+                choices: _kindChoices,
+                selected: _roles,
+                onChanged: (keys) => setState(() => _roles = keys),
+                errorText: error == null || error.fields.isEmpty
+                    ? null
+                    : error.fieldMessage('roles') ?? error.fieldMessage('role'),
+              ),
+              const SizedBox(height: 12),
               TextField(
                 controller: _email,
                 keyboardType: TextInputType.emailAddress,
                 autocorrect: false,
                 decoration: InputDecoration(
                   labelText: 'E-Mail-Adresse für die Anmeldung',
-                  errorText: _error?.fieldMessage('email'),
+                  errorText: error?.fieldMessage('email'),
                 ),
               ),
-              if (_error != null && _error!.fields.isEmpty) ...[
+              if (error != null && error.fields.isEmpty) ...[
                 const SizedBox(height: 12),
                 Text(
-                  _error!.message,
+                  userRolesErrorText(error),
                   style: const TextStyle(color: NahbarColors.rose),
                 ),
               ],
@@ -393,7 +524,9 @@ class _CreateUserDialogState extends State<_CreateUserDialog> {
           child: const Text('Abbrechen'),
         ),
         FilledButton(
-          onPressed: _saving || _personId == null ? null : _save,
+          onPressed: _saving || _personId == null || _roles.isEmpty
+              ? null
+              : _save,
           child: const Text('Anlegen und Link erzeugen'),
         ),
       ],

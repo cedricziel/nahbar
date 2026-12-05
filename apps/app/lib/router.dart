@@ -169,6 +169,10 @@ GoRouter createRouter(String initialLocation) => GoRouter(
           builder: (_, _) => const SettingsPage(initialTab: 'Module'),
         ),
         GoRoute(
+          path: '/settings/roles',
+          builder: (_, _) => const SettingsPage(initialTab: 'Rollen'),
+        ),
+        GoRoute(
           path: '/settings/changes',
           builder: (_, _) => const ChangeLogPage(),
         ),

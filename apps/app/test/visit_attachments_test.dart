@@ -14,6 +14,7 @@ import 'package:nahbar/screens/visit_attachments.dart';
 import 'package:nahbar/theme.dart';
 
 import 'support/fake_audio.dart';
+import 'support/me.dart';
 
 const _createdAt = '2026-12-04T08:15:00Z';
 
@@ -57,7 +58,7 @@ Map<String, dynamic> _attachment(String id, String kind, String name) => {
                 'id': 'user',
                 'name': 'Sabine Weber',
                 'email': 'office@matthias.de',
-                'role': 'office',
+                ...meAccess('office'),
                 'tenantId': 'tenant',
                 'tenantName': 'Testbetrieb',
                 'team': '',

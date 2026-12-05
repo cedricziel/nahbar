@@ -2,6 +2,14 @@ import 'package:dio/dio.dart';
 import 'package:nahbar/api_client.dart';
 import 'package:nahbar/app_state.dart';
 
+/// Thrown by a [FakeApi] responder to answer with an HTTP error.
+class FakeHttpError implements Exception {
+  const FakeHttpError(this.status, [this.body = const {}]);
+
+  final int status;
+  final Map<String, dynamic> body;
+}
+
 /// An [AppState] whose API answers through [respond]; requests are recorded
 /// in [calls] as `METHOD path?query`.
 class FakeApi {
@@ -16,9 +24,23 @@ class FakeApi {
       InterceptorsWrapper(
         onRequest: (request, handler) {
           calls.add('${request.method} ${request.uri.path}${_query(request)}');
-          handler.resolve(
-            Response(requestOptions: request, data: respond(request)),
-          );
+          try {
+            handler.resolve(
+              Response(requestOptions: request, data: respond(request)),
+            );
+          } on FakeHttpError catch (error) {
+            handler.reject(
+              DioException(
+                requestOptions: request,
+                response: Response(
+                  requestOptions: request,
+                  statusCode: error.status,
+                  data: error.body,
+                ),
+                type: DioExceptionType.badResponse,
+              ),
+            );
+          }
         },
       ),
     );

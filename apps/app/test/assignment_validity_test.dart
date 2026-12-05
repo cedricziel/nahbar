@@ -8,6 +8,8 @@ import 'package:nahbar/app_state.dart';
 import 'package:nahbar/screens/invoices.dart';
 import 'package:nahbar/theme.dart';
 
+import 'support/me.dart';
+
 Map<String, dynamic> _invoice(String status) => {
   'id': 'inv-1',
   'number': status == 'draft' ? '' : 'RE-2026-0001',
@@ -73,7 +75,7 @@ Response<dynamic> _conflict(
             'id': 'user',
             'name': 'Sabine Weber',
             'email': 'office@matthias.de',
-            'role': 'office',
+            ...meAccess('office'),
             'tenantId': 'tenant',
             'tenantName': 'Testbetrieb',
             'team': '',

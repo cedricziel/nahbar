@@ -10,7 +10,7 @@ import 'package:nahbar/theme.dart';
 void playRole(String role) => appState.openDemo(
   name: 'Test Person',
   demoRole: role,
-  access: Access.legacyRole(role),
+  access: Access.systemRole(legacyRoleKeys[role]!),
 );
 
 /// A router whose pages only show their location, so tests see where the

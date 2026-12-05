@@ -11,6 +11,8 @@ import 'package:nahbar/screens/change_log.dart';
 import 'package:nahbar/screens/settings.dart';
 import 'package:nahbar/theme.dart';
 
+import 'support/me.dart';
+
 Map<String, dynamic> _change({
   int seq = 10,
   String tx = '500',
@@ -129,7 +131,7 @@ void main() {
               'id': 'u1',
               'name': 'Anna Muster',
               'email': 'office@example.org',
-              'role': role,
+              ...meAccess(role),
               'tenantId': 'tenant',
               'tenantName': 'Testbetrieb',
               'team': 'Team A',
