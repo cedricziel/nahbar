@@ -119,7 +119,7 @@ class DunningPage extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'Zahlungsziel 14 Tage. Überfällige Rechnungen lassen sich in drei Stufen mahnen (Erinnerung, 1. und 2. Mahnung), Gebühren: $feeText. Mahnungen werden im Audit-Trail protokolliert.',
+                    'Zahlungsziel 14 Tage. Überfällige Rechnungen lassen sich in drei Stufen mahnen (Erinnerung, 1. und 2. Mahnung), Gebühren: $feeText. Öffentliche Kostenträger wie Pflegekasse und Sozialamt erhalten Zahlungserinnerungen ohne Gebühren. Mahnungen werden im Audit-Trail protokolliert.',
                     style: const TextStyle(
                       fontSize: 12,
                       color: Color(0xFF7A1230),
@@ -194,7 +194,7 @@ class DunningPage extends StatelessWidget {
                     for (final item in history)
                       _DunningEvent(
                         date: dateDe(item.lastSentAt!),
-                        title: '${dunningLevelLabel(item.level)} erfasst',
+                        title: '${item.levelLabel} erfasst',
                         detail: '${item.clientName} · ${euro(item.openCents)}',
                         color: _levelColor(item.level),
                       ),
@@ -284,7 +284,7 @@ Download _dunningCsv(List<DunningItem> items) => csvDownload('mahnliste', [
           i.daysOverdue,
           CsvNumber.cents(i.totalCents),
           CsvNumber.cents(i.feesCents),
-          dunningLevelLabel(i.level),
+          i.levelLabel,
         ],
     ],
   ),
@@ -321,7 +321,6 @@ class _DunningRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = _levelColor(invoice.level);
-    final label = dunningLevelLabel(invoice.level);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: const BoxDecoration(
@@ -360,7 +359,7 @@ class _DunningRow extends StatelessWidget {
           Expanded(
             flex: 2,
             child: Text(
-              invoice.payerName,
+              invoice.payerLine,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontSize: 12),
@@ -401,7 +400,7 @@ class _DunningRow extends StatelessWidget {
               ],
             ),
           ),
-          Cell(StatusChip(label, color)),
+          Cell(StatusChip(invoice.levelLabel, color)),
           SizedBox(
             width: 130,
             child: Row(
@@ -410,7 +409,10 @@ class _DunningRow extends StatelessWidget {
                   onPressed: _canEscalate(invoice)
                       ? () => _showReminder(context, invoice)
                       : null,
-                  child: const Text('Mahnung', style: TextStyle(fontSize: 11)),
+                  child: Text(
+                    invoice.actionLabel,
+                    style: const TextStyle(fontSize: 11),
+                  ),
                 ),
                 DunningLetterButton(item: invoice),
               ],
@@ -499,7 +501,7 @@ class _ReminderDialogState extends State<ReminderDialog> {
       _snackWith(
         messenger,
         created
-            ? 'Mahnung für ${invoice.number} erstellt.'
+            ? '${invoice.letterName} für ${invoice.number} erstellt.'
             : 'Für ${invoice.number} wurde bereits gemahnt. Die Liste ist aktualisiert.',
       );
     } on ApiError catch (error) {
@@ -514,7 +516,7 @@ class _ReminderDialogState extends State<ReminderDialog> {
     return PopScope(
       canPop: !_saving,
       child: AlertDialog(
-        title: Text('Mahnung zu ${invoice.number}'),
+        title: Text('${invoice.letterName} zu ${invoice.number}'),
         content: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 440),
           child: Column(
@@ -535,7 +537,9 @@ class _ReminderDialogState extends State<ReminderDialog> {
               ),
               const SizedBox(height: 14),
               Text(
-                'Nächste Stufe: ${dunningLevelLabel(invoice.nextLevel)} · Gebühr ${euro(invoice.nextFeeCents, precise: true)}',
+                invoice.publicPayer
+                    ? 'Nächste Stufe: ${invoice.nextLevelLabel} · ohne Gebühr'
+                    : 'Nächste Stufe: ${invoice.nextLevelLabel} · Gebühr ${euro(invoice.nextFeeCents, precise: true)}',
                 style: const TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w600,
@@ -564,8 +568,10 @@ class _ReminderDialogState extends State<ReminderDialog> {
                 ),
               ),
               const SizedBox(height: 10),
-              const Text(
-                'Die Mahnung wird am Rechnungsverlauf und im Audit-Trail gespeichert.',
+              Text(
+                invoice.publicPayer
+                    ? 'Öffentliche Kostenträger erhalten Zahlungserinnerungen ohne Gebühren. Sie wird am Rechnungsverlauf und im Audit-Trail gespeichert.'
+                    : 'Die Mahnung wird am Rechnungsverlauf und im Audit-Trail gespeichert.',
                 style: AppText.small,
               ),
             ],
@@ -578,7 +584,11 @@ class _ReminderDialogState extends State<ReminderDialog> {
           ),
           FilledButton(
             onPressed: _saving ? null : _submit,
-            child: const Text('Mahnung erstellen'),
+            child: Text(
+              invoice.publicPayer
+                  ? 'Erinnerung erstellen'
+                  : 'Mahnung erstellen',
+            ),
           ),
         ],
       ),
@@ -686,7 +696,7 @@ class _MobileDunningList extends StatelessWidget {
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                Text(inv.payerName, style: AppText.small),
+                Text(inv.payerLine, style: AppText.small),
                 const SizedBox(height: 8),
                 Row(
                   children: [
@@ -716,9 +726,9 @@ class _MobileDunningList extends StatelessWidget {
                       onPressed: _canEscalate(inv)
                           ? () => _showReminder(context, inv)
                           : null,
-                      child: const Text(
-                        'Mahnung',
-                        style: TextStyle(fontSize: 11),
+                      child: Text(
+                        inv.actionLabel,
+                        style: const TextStyle(fontSize: 11),
                       ),
                     ),
                     DunningLetterButton(item: inv),

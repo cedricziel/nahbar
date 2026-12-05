@@ -55,3 +55,24 @@ func TestDunningPDFWithoutFee(t *testing.T) {
 		t.Error("open amount is missing")
 	}
 }
+
+func TestDunningPDFToPublicPayer(t *testing.T) {
+	for level, title := range []string{"Zahlungserinnerung", "2. Zahlungserinnerung", "3. Zahlungserinnerung"} {
+		d := dunningFixture(level + 1)
+		d.FeeCents = 0
+		d.PublicPayer = true
+		out, err := DunningPDF(Provider{Name: "Lebensnah"}, Recipient{Name: "Pflegekasse"}, d)
+		if err != nil {
+			t.Fatal(err)
+		}
+		text := pdftest.Text(out)
+		if !strings.Contains(text, title) || !strings.Contains(text, "1.280,00") {
+			t.Errorf("level %d: missing %q or the open amount", level+1, title)
+		}
+		for _, banned := range []string{"Mahnung", "Mahngebühr", "weitere Schritte"} {
+			if strings.Contains(text, banned) {
+				t.Errorf("level %d: reminder to a public payer mentions %q", level+1, banned)
+			}
+		}
+	}
+}

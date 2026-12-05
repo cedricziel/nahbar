@@ -98,3 +98,22 @@ func TestDunningLetterRolesAndTenants(t *testing.T) {
 		t.Errorf("foreign tenant: status %d, want 404", rec.Code)
 	}
 }
+
+func TestDunningLetterToPublicPayerIsAReminderWithoutFees(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	office := fx.Tokens["office"]
+	id := e.invoiceForPayer(t, fx, "pflegekasse")
+	for level, title := range []string{"Zahlungserinnerung", "2. Zahlungserinnerung", "3. Zahlungserinnerung"} {
+		e.expect(t, 201, "POST", "/api/v1/invoices/"+id+"/dunning", office, map[string]any{"fromLevel": level})
+		rec, body := e.letter(office, id, level+1)
+		if rec.Code != 200 || !strings.Contains(body, title) {
+			t.Fatalf("level %d: %d, missing %q", level+1, rec.Code, title)
+		}
+		for _, banned := range []string{"Mahnung", "Mahngebühr"} {
+			if strings.Contains(body, banned) {
+				t.Errorf("level %d: letter to a public payer mentions %q", level+1, banned)
+			}
+		}
+	}
+}

@@ -25,6 +25,16 @@ var payerTypes = map[string]bool{
 	"municipality": true, "self_payer": true, "other": true,
 }
 
+// isPublicPayerType reports statutory payers (Pflegekasse, Sozialamt,
+// Kommune). They cannot be charged dunning fees.
+func isPublicPayerType(payerType string) bool {
+	switch payerType {
+	case "pflegekasse", "social_welfare", "municipality":
+		return true
+	}
+	return false
+}
+
 // serviceTypeSelect expects the tenant as $1 and the pricing day as $2.
 const serviceTypeSelect = `
 	SELECT s.id::text, s.code, s.name, s.category, service_price_at(s.id, $2::date), s.unit, s.active,

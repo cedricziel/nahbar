@@ -371,6 +371,7 @@ DunningItem dunningItemFromJson(Json row) => DunningItem(
   level: row.integer('level'),
   nextFeeCents: row.integer('nextFeeCents'),
   lastSentAt: row.timestamp('lastSentAt'),
+  publicPayer: row['publicPayer'] == true,
 );
 
 Visit visitFromJson(Json row) => Visit(

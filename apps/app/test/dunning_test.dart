@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:nahbar/api_client.dart';
+import 'package:nahbar/api_mapping.dart';
 import 'package:nahbar/app_state.dart';
 import 'package:nahbar/models.dart';
 import 'package:nahbar/screens/dunning.dart';
@@ -51,6 +52,56 @@ void main() {
       },
     );
   }
+
+  group('public payer', () {
+    final item = DunningItem(
+      invoiceId: 'inv-7',
+      number: 'RE-7',
+      clientName: 'Karl Kunde',
+      payerName: 'Gesundheitskasse Rheinland',
+      dueDate: DateTime(2026, 11, 1),
+      daysOverdue: 20,
+      totalCents: 10000,
+      feesCents: 0,
+      level: 1,
+      nextFeeCents: 0,
+      publicPayer: true,
+    );
+
+    test('reads the payer type and labels levels as reminders', () {
+      expect(
+        dunningItemFromJson({'publicPayer': true, 'dueDate': '2026-11-01'})
+            .publicPayer,
+        isTrue,
+      );
+      expect(item.levelLabel, 'Erinnerung');
+      expect(item.nextLevelLabel, '2. Erinnerung');
+      expect(item.payerLine, 'Gesundheitskasse Rheinland · ohne Gebühren');
+    });
+
+    for (final width in [320.0, 1280.0]) {
+      testWidgets('reminder dialog names no fee at ${width.toInt()} px', (
+        tester,
+      ) async {
+        tester.view.physicalSize = Size(width, 1200);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(body: ReminderDialog(invoice: item)),
+          ),
+        );
+        expect(find.text('Zahlungserinnerung zu RE-7'), findsOneWidget);
+        expect(
+          find.text('Nächste Stufe: 2. Erinnerung · ohne Gebühr'),
+          findsOneWidget,
+        );
+        expect(find.text('Erinnerung erstellen'), findsOneWidget);
+        expect(find.textContaining('Mahn'), findsNothing);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
 
   testWidgets('row actions and the Mahnlauf are disabled during a run', (
     tester,
