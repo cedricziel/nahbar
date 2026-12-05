@@ -25,6 +25,8 @@ func (e *env) archivedClient(t *testing.T, tn tenant, years int) (client, visit,
 			subtotal_cents, total_cents, issued_at)
 		VALUES ($1,'R-'||left(gen_random_uuid()::text,8),$2,$3::timestamptz::date,$3::timestamptz::date,'issued',3000,3000,$3)
 		RETURNING id::text`, tn.id, client, at)
+	e.scalar(t, `INSERT INTO invoice_documents (tenant_id, invoice_id, kind, filename, data)
+		VALUES ($1,$2,'invoice','rechnung.pdf','%PDF') RETURNING id::text`, tn.id, invoice)
 	return client, visit, invoice
 }
 
@@ -66,6 +68,12 @@ func TestEraseHonoursEachTenantsPeriods(t *testing.T) {
 	}
 	if got := e.count(t, `SELECT count(*) FROM client_documents WHERE client_id=$1`, allOver); got != "0" {
 		t.Errorf("%s documents kept after every period", got)
+	}
+	if got := e.count(t, `SELECT count(*) FROM invoice_documents WHERE invoice_id=$1`, allInvoice); got != "0" {
+		t.Errorf("%s invoice documents kept after the billing period", got)
+	}
+	if got := e.count(t, `SELECT count(*) FROM invoice_documents d JOIN invoices i ON i.id=d.invoice_id WHERE i.client_id=$1`, careOver); got != "1" {
+		t.Errorf("%s invoice documents left within the billing period, want 1", got)
 	}
 	if got := e.count(t, `SELECT (start_lat IS NULL)::text || price_cents FROM visits WHERE id=$1`, allVisit); got != "true3000" {
 		t.Errorf("visit after anonymisation: %q", got)
