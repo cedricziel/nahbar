@@ -620,6 +620,6 @@ void main() {
       expect(moved.employeeId, first);
       expect(find.text('Termin verschoben.'), findsOneWidget);
       expect(tester.takeException(), isNull);
-    });
+    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
   });
 }

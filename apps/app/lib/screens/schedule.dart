@@ -817,70 +817,80 @@ class _MobileSchedule extends StatelessWidget {
         ),
       );
     }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            for (final d in days)
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 2),
-                  child: InkWell(
-                    onTap: () => onDay(d.weekday),
-                    borderRadius: BorderRadius.circular(9),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 7),
-                      decoration: BoxDecoration(
-                        color: selectedDay == d.weekday
-                            ? NahbarColors.teal
-                            : const Color(0xFFFBFAF7),
-                        borderRadius: BorderRadius.circular(9),
-                        border: Border.all(
+    final current = days.indexWhere((d) => d.weekday == selectedDay);
+    return SwipeSwitcher(
+      onPrevious: current > 0 ? () => onDay(days[current - 1].weekday) : null,
+      onNext: current >= 0 && current < days.length - 1
+          ? () => onDay(days[current + 1].weekday)
+          : null,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              for (final d in days)
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 2),
+                    child: InkWell(
+                      onTap: () => onDay(d.weekday),
+                      borderRadius: BorderRadius.circular(9),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(vertical: 7),
+                        decoration: BoxDecoration(
                           color: selectedDay == d.weekday
                               ? NahbarColors.teal
-                              : NahbarColors.border,
+                              : const Color(0xFFFBFAF7),
+                          borderRadius: BorderRadius.circular(9),
+                          border: Border.all(
+                            color: selectedDay == d.weekday
+                                ? NahbarColors.teal
+                                : NahbarColors.border,
+                          ),
                         ),
-                      ),
-                      child: Column(
-                        children: [
-                          Text(
-                            short[d.weekday - 1],
-                            style: TextStyle(
-                              fontSize: 9,
-                              fontWeight: FontWeight.w700,
-                              color: selectedDay == d.weekday
-                                  ? Colors.white70
-                                  : NahbarColors.muted,
+                        child: Column(
+                          children: [
+                            Text(
+                              short[d.weekday - 1],
+                              style: TextStyle(
+                                fontSize: 9,
+                                fontWeight: FontWeight.w700,
+                                color: selectedDay == d.weekday
+                                    ? Colors.white70
+                                    : NahbarColors.muted,
+                              ),
                             ),
-                          ),
-                          Text(
-                            '${d.day}',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                              color: selectedDay == d.weekday
-                                  ? Colors.white
-                                  : NahbarColors.ink,
+                            Text(
+                              '${d.day}',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: selectedDay == d.weekday
+                                    ? Colors.white
+                                    : NahbarColors.ink,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
                 ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (rows.isEmpty)
+            const Padding(
+              padding: EdgeInsets.all(20),
+              child: Text(
+                'Keine Einsätze an diesem Tag.',
+                style: AppText.small,
               ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        if (rows.isEmpty)
-          const Padding(
-            padding: EdgeInsets.all(20),
-            child: Text('Keine Einsätze an diesem Tag.', style: AppText.small),
-          )
-        else
-          ...rows,
-      ],
+            )
+          else
+            ...rows,
+        ],
+      ),
     );
   }
 }
@@ -1021,30 +1031,41 @@ class _Draggable extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!appState.canPlan) return child;
-    return Draggable<Assignment>(
-      data: slot,
-      feedback: Material(
-        color: Colors.transparent,
-        child: Container(
-          width: 130,
-          padding: const EdgeInsets.all(6),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(6),
-            border: Border.all(color: Color(slot.color)),
-            boxShadow: const [BoxShadow(blurRadius: 8, color: Colors.black26)],
-          ),
-          child: Text(
-            '${slot.start} ${slot.clientName}',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
-          ),
+    final feedback = Material(
+      color: Colors.transparent,
+      child: Container(
+        width: 130,
+        padding: const EdgeInsets.all(6),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: Color(slot.color)),
+          boxShadow: const [BoxShadow(blurRadius: 8, color: Colors.black26)],
+        ),
+        child: Text(
+          '${slot.start} ${slot.clientName}',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
         ),
       ),
-      childWhenDragging: Opacity(opacity: 0.35, child: child),
-      child: child,
     );
+    final dimmed = Opacity(opacity: 0.35, child: child);
+    // On touch screens a plain drag must keep scrolling the plan.
+    return switch (Theme.of(context).platform) {
+      TargetPlatform.android || TargetPlatform.iOS => LongPressDraggable(
+        data: slot,
+        feedback: feedback,
+        childWhenDragging: dimmed,
+        child: child,
+      ),
+      _ => Draggable(
+        data: slot,
+        feedback: feedback,
+        childWhenDragging: dimmed,
+        child: child,
+      ),
+    };
   }
 }
 
