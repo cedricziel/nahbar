@@ -113,6 +113,7 @@ func TestSmokeWalk(t *testing.T) {
 		{"invoice", invoice},
 		{"travel statement", travelStatement},
 		{"employee login", employeeLogin},
+		{"change log", changeLog},
 		{"dunning list", func(t *testing.T, w *world) {
 			w.office.must(t, http.StatusOK, "GET", "/api/v1/dunning", nil).items(t)
 		}},
@@ -122,6 +123,32 @@ func TestSmokeWalk(t *testing.T) {
 			t.FailNow()
 		}
 	}
+}
+
+// changeLog reads back what the walk created: the client's history starts with
+// its creation by the app, the tenant-wide log lists it, and field staff cannot
+// read either.
+func changeLog(t *testing.T, w *world) {
+	history := w.pdl.must(t, http.StatusOK, "GET", "/api/v1/history/client/"+w.clientID, nil).object(t)
+	versions, _ := history["versions"].([]any)
+	if len(versions) == 0 || history["complete"] != true {
+		t.Fatalf("client history = %v, want its versions from the creation on", history)
+	}
+	created := versions[len(versions)-1].(map[string]any)
+	if created["op"] != "create" || created["channel"] != "app" || created["version"] != 1.0 {
+		t.Errorf("first version of the client = %v, want a create through the app", created)
+	}
+	state := w.pdl.must(t, http.StatusOK, "GET", "/api/v1/history/client/"+w.clientID+"/1", nil).object(t)["state"].(map[string]any)
+	if state["last_name"] != "Klient "+w.run {
+		t.Errorf("state of version 1 = %v, want the client's name", state)
+	}
+
+	feed := w.office.must(t, http.StatusOK, "GET", "/api/v1/changes?entity=client&entityId="+w.clientID, nil).items(t)
+	if len(feed) == 0 {
+		t.Error("the change log does not list the client")
+	}
+	w.field.must(t, http.StatusForbidden, "GET", "/api/v1/changes", nil)
+	w.field.must(t, http.StatusForbidden, "GET", "/api/v1/history/client/"+w.clientID, nil)
 }
 
 // cleanup runs fn when the whole walk ends, not when the current step does.

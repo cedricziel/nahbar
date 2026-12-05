@@ -24,7 +24,11 @@ Erfasste Tabellen: `tenants` (Mandant = `id`), `users`, `api_keys`, `payers`, `s
 
 Nicht erfasst: `audit_log`, `entity_changes`, `idempotency_keys`, `assistant_pending_actions`, `password_tokens` (technische Zwischenzustände ohne fachlichen Wert, teils mit Geheimnissen).
 
-Immer ausgeschlossene Spalten: Passwort-, Schlüssel- und Token-Hashes, `visits.start_lat/lng/accuracy`, `visits.end_lat/lng/accuracy`, `trips.from_lat/lng`, `trips.to_lat/lng`. Dateiinhalte von Anhängen und Dokumenten liegen nicht in der Zeile und werden nur mit ihren Metadaten erfasst.
+Immer ausgeschlossene Spalten: Passwort-, Schlüssel- und Token-Hashes, `visits.start_lat/lng/accuracy`, `visits.end_lat/lng/accuracy`, `trips.from_lat/lng`, `trips.to_lat/lng`. Ebenfalls ausgeschlossen, weil sie Inhalte oder Rauschen statt Fachdaten tragen: `visit_attachments.data` und `client_documents.data` (die Dateiinhalte liegen als `bytea` in der Zeile, erfasst werden nur die Metadaten), `visits.signature_data` (Unterschriftsbild), `users.token_version` (Zähler der Sitzungssperre) und `api_keys.last_used_at` (wird bei jedem Aufruf aktualisiert).
+
+Neue Tabellen mit `tenant_id` nehmen ihre Migration über `SELECT track_entity('<tabelle>', '<entität>', '<ausgeschlossene spalten>')` in die Erfassung auf; der Abdeckungstest schlägt sonst fehl.
+
+Löscht jemand einen Mandanten, entfällt dessen Historie mit (`ON DELETE CASCADE`); der Trigger schreibt dabei keine Löscheinträge.
 
 ### Version je Entität
 
@@ -52,7 +56,7 @@ Die Aktionsnamen in `audit_log` (`issue`, `pay`, `publish`, `checkin`, `approve`
 
 ### Schnittstelle
 
-- `GET /api/v1/changes`: mandantenweites Protokoll, Vorgänge und Datenänderungen gemeinsam, absteigend nach Zeit, mit Filtern `from`, `to`, `entity`, `entityId`, `actorUserId`, `op`, `channel` und Cursor-Paginierung über `seq`.
+- `GET /api/v1/changes`: mandantenweites Protokoll, Vorgänge und Datenänderungen gemeinsam, absteigend nach Zeit, mit Filtern `from`, `to`, `entity`, `entityId`, `actorUserId`, `op`, `channel` und Cursor-Paginierung über `seq`. Dieser Cursor dient dem Blättern in der App; `seq` folgt nicht der Commit-Reihenfolge, deshalb darf ein Konsument, der keinen Eintrag verpassen darf (Abgleich, Export, Webhooks), ihn nicht verwenden, sondern liest nach der oben beschriebenen `xmin`-Regel. Hat eine Transaktion mehrere Vorgänge geschrieben, trägt der erste ihre Datenänderungen.
 - `GET /api/v1/history/{entity}/{id}`: Versionen einer Entität mit Akteur, Zeitpunkt und geänderten Feldern.
 - `GET /api/v1/history/{entity}/{id}/{version}`: Zustand einer Version; mit `?compare=<version>` die Feldunterschiede.
 - Rollen `office` und `pdl`. MCP-Werkzeuge spiegeln die drei Endpunkte für API-Schlüssel dieser Rollen.
@@ -73,9 +77,9 @@ Die Aktionsnamen in `audit_log` (`issue`, `pay`, `publish`, `checkin`, `approve`
 
 ## Deployment
 
-Migration `020_entity_changes.sql` läuft vor den Migrationen der Webhook- und Datenschutz-Änderungen (beide bisher `021`) und beim nächsten Start des Migrationsdienstes im Hive-Compose-Stack. Sie legt Tabelle, Sequenz, Funktionen und Trigger an und ergänzt `audit_log` um Spalten mit Standardwerten; bestehende Zeilen erhalten Sequenznummern in Zeitreihenfolge. Bestehende Datensätze erhalten keine nachträgliche Version 1; ihre Historie beginnt mit der ersten Änderung nach dem Deploy, und die Oberfläche zeigt „Verlauf beginnt am …“. Jede schreibende Anfrage schreibt zusätzliche Zeilen; bei der aktuellen Größe ist kein zusätzlicher Speicher im Stack einzuplanen.
+Die Migrationen `024_entity_changes.sql`, `025_track_late_tables.sql` und `026_history_retention.sql` tragen Nummern hinter allen Migrationen auf `main` (zuletzt `023_budget_accounts.sql`; `025` erfasst `webhook_subscriptions` und `budget_rates`) und laufen beim nächsten Start des Migrationsdienstes im Hive-Compose-Stack. Sie legt Tabelle, Sequenz, Funktionen und Trigger an und ergänzt `audit_log` um Spalten mit Standardwerten; bestehende Zeilen erhalten Sequenznummern in Zeitreihenfolge. Bestehende Datensätze erhalten keine nachträgliche Version 1; ihre Historie beginnt mit der ersten Änderung nach dem Deploy, und die Oberfläche zeigt „Verlauf beginnt am …“. Jede schreibende Anfrage schreibt zusätzliche Zeilen; bei der aktuellen Größe ist kein zusätzlicher Speicher im Stack einzuplanen.
 
 ## Risiken
 
-- Massenänderungen (Serienbearbeitung, Rechnungslauf) erzeugen viele Einträge. Gegenmaßnahme: Leistungstest mit einer Serienbearbeitung über 200 Einsätze, Grenze 20 % mehr Laufzeit.
+- Massenänderungen (Serienbearbeitung, Rechnungslauf) erzeugen viele Einträge. Gegenmaßnahme: Leistungstest mit einer Serienbearbeitung über 200 Einsätze im Budget von 100 ms. Ein Zeilen-Trigger kostet etwa 0,1 ms je Zeile; ein relatives Limit wäre bei so kurzen Laufzeiten nicht aussagekräftig. Reicht das Budget bei größeren Läufen nicht, folgt ein Trigger je Anweisung mit Übergangstabellen.
 - Neue Tabellen ohne Trigger fallen aus der Historie. Gegenmaßnahme: Test, der alle Tabellen mit `tenant_id` gegen die Liste der erfassten und bewusst ausgenommenen Tabellen prüft.

@@ -31,7 +31,7 @@ Keine.
 
 ## Impact
 
-- **Backend:** Migration `020_entity_changes.sql` (Tabelle, Trigger-Funktion, Trigger je Tabelle, Erweiterung von `audit_log`); Anfragekontext setzt Person, Schlüssel, Kanal und Anfrage-ID; Handler `/api/v1/changes` und `/api/v1/history/{entity}/{id}`; MCP-Werkzeuge; Aufbewahrungslauf.
+- **Backend:** Migration `024_entity_changes.sql` (Tabelle, Trigger-Funktion, Trigger je Tabelle, Erweiterung von `audit_log`); Anfragekontext setzt Person, Schlüssel, Kanal und Anfrage-ID; Handler `/api/v1/changes` und `/api/v1/history/{entity}/{id}`; MCP-Werkzeuge; Aufbewahrungslauf.
 - **Frontend:** Seite „Änderungsprotokoll“, Reiter „Verlauf“ mit Unterschiedsansicht.
 - **Webhooks:** lesen `entity_changes` und `audit_log` über eine gemeinsame Sequenz; kein eigener Erfassungsweg.
 - **Deployment:** Migration läuft beim nächsten Start des Migrationsdienstes. Jede schreibende Anfrage schreibt zusätzliche Zeilen; Speicherbedarf wächst mit der Änderungsrate.

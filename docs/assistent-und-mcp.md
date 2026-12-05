@@ -296,6 +296,9 @@ Quelle ist `allTools()` in `apps/api/internal/api/tools.go`. Die lesenden Tools 
 | `submit_travel_statement`  | Entwurf oder abgelehnte Abrechnung einreichen, schreibend   | `office`, `pdl`, `teamlead`, `field` |
 | `plan_visit`               | Wiederkehrenden Einsatz planen, schreibend                  | `office`, `pdl`, `teamlead`          |
 | `create_client`            | Kunden anlegen, schreibend                                  | `office`, `pdl`                      |
+| `list_changes`             | Änderungsprotokoll: Vorgänge mit ihren Datenänderungen      | `office`, `pdl`                      |
+| `entity_history`           | Versionen eines Datensatzes                                 | `office`, `pdl`                      |
+| `entity_version`           | Zustand einer Version, mit `compare` die Unterschiede       | `office`, `pdl`                      |
 
 Im LLM-Modus laufen die dreizehn schreibenden Tools nur nach Bestätigung. Über MCP laufen sie direkt. Der Schlüsselwort-Router ruft von ihnen nur `approve_absence` auf.
 
@@ -371,8 +374,8 @@ Mit nur `from` listet `list_visits` einen einzelnen Tag, mit nur `to` bis zu die
 
 Daraus folgt:
 
-- `office` und `pdl` sehen 26 Tools: alle außer `list_my_invoices` und `list_my_visits`.
-- `teamlead` sieht 21, ohne `list_open_invoices`, `list_draft_invoices`, `issue_invoice`, `mark_invoice_paid` und `create_client`.
+- `office` und `pdl` sehen 29 Tools: alle außer `list_my_invoices` und `list_my_visits`.
+- `teamlead` sieht 21, ohne `list_open_invoices`, `list_draft_invoices`, `issue_invoice`, `mark_invoice_paid`, `create_client` und die drei Protokoll-Tools.
 - `field` sieht 9: `whoami`, `list_today_visits`, `list_visits`, `list_travel_statements`, `list_absences`, `absence_balance`, `request_absence`, `cancel_absence` und `submit_travel_statement`.
 - `client` sieht `whoami`, `list_my_invoices` und `list_my_visits`.
 

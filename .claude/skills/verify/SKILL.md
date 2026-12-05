@@ -33,6 +33,9 @@ it prints the last 50 lines of the API log.
    `go test -tags e2e ./internal/e2etest/` against that API. The API runs with
    `WEBHOOK_ALLOW_PRIVATE_TARGETS=true` and a 1 s poll interval, so the e2e suite can send a
    signed webhook test event to a local receiver and check that the worker delivers it.
+   The e2e walk also ends with a change-log step: it reads the history of the client it
+   created, the tenant-wide change log and the role checks, so a broken history trigger
+   fails this step.
 6. With `--web`, builds the app with `--dart-define=API_URL=<api>/api/v1` into the temp
    directory. It serves the build with `python3 -m http.server` on a free port and checks
    that the API's CORS preflight allows that origin.

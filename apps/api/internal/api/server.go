@@ -9,6 +9,7 @@ import (
 	"math"
 	"net/http"
 	"os"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -117,6 +118,7 @@ func (s *Server) Handler() http.Handler {
 		otelhttp.WithFilter(traced),
 	))
 	r.Use(withRouteName)
+	r.Use(plainRequestID)
 	r.Use(middleware.RequestID)
 	r.Use(s.clientAddr)
 	r.Use(withoutQueryInLog)
@@ -174,6 +176,13 @@ func (s *Server) Handler() http.Handler {
 				r.Post("/users/{id}/unblock", s.unblockUser)
 				r.Put("/users/{id}/role", s.changeUserRole)
 				r.Post("/users/{id}/password-reset", s.resetUserPassword)
+			})
+
+			r.Group(func(r chi.Router) {
+				r.Use(s.requireRoles("office", "pdl"))
+				r.Get("/changes", s.listChanges)
+				r.Get("/history/{entity}/{id}", s.entityHistory)
+				r.Get("/history/{entity}/{id}/{version}", s.entityVersion)
 			})
 
 			r.With(s.requireRoles("office", "pdl")).Get("/api-keys", s.listAPIKeys)
@@ -349,21 +358,68 @@ func (s *Server) tenantTx(next http.Handler) http.Handler {
 		defer func() { _ = tx.Rollback(context.Background()) }()
 		// A JWT must have been issued for the user's current token version;
 		// blocking a login or changing its role or password bumps it. API-key
-		// claims were checked by lookup_api_key and carry no issuer.
+		// claims were checked by lookup_api_key and carry no issuer. The other
+		// settings tell the change history who acted and through which channel.
 		var version *int
 		if err := tx.QueryRow(r.Context(), `
-			SELECT set_config('app.tenant_id', $1, true), session_token_version($2::uuid, $1::uuid)`,
-			claims.TenantID, claims.UserID).Scan(nil, &version); err != nil ||
+			SELECT set_config('app.tenant_id', $1, true), set_config('app.user_id', $2, true),
+			       set_config('app.api_key_id', $3, true), set_config('app.channel', $4, true),
+			       set_config('app.request_id', $5, true), session_token_version($2::uuid, $1::uuid)`,
+			claims.TenantID, claims.UserID, claims.APIKeyID, requestChannel(r, claims), middleware.GetReqID(r.Context())).
+			Scan(nil, nil, nil, nil, nil, &version); err != nil ||
 			(claims.Issuer == auth.Issuer && (version == nil || *version != claims.TokenVersion)) {
 			fail(w, http.StatusUnauthorized, "invalid or expired token")
 			return
 		}
+		ww := middleware.NewWrapResponseWriter(w, r.ProtoMajor)
+		defer abortOnAuditFailure(ww)
 		ctx := context.WithValue(r.Context(), txKey, tx)
-		next.ServeHTTP(w, r.WithContext(ctx))
+		next.ServeHTTP(ww, r.WithContext(ctx))
+		// An error answer leaves no trace: the user was told it failed, so neither
+		// its changes nor their history entries may exist. A handler that must keep
+		// something despite an error writes it in a transaction of its own.
+		if ww.Status() >= http.StatusBadRequest {
+			return
+		}
 		if err := tx.Commit(context.Background()); err != nil {
 			slog.Error("commit failed", "error", err)
 		}
 	})
+}
+
+// requestChannel names how a request reached the API for the change history:
+// an API key, the MCP endpoint, a confirmed assistant action or the app.
+func requestChannel(r *http.Request, claims *auth.Claims) string {
+	switch {
+	case claims.APIKeyID != "":
+		return "api"
+	case r.URL.Path == "/mcp":
+		return "mcp"
+	case r.URL.Path == "/api/v1/assistant/confirm":
+		return "assistant"
+	}
+	return "app"
+}
+
+// auditFailure is what Server.audit panics with when it cannot write its
+// entry. The failed statement has already aborted the request transaction, so
+// the request cannot succeed; tenantTx turns the panic into a 500 and the
+// deferred rollback drops everything the request did.
+type auditFailure struct{ err error }
+
+func abortOnAuditFailure(w middleware.WrapResponseWriter) {
+	rec := recover()
+	if rec == nil {
+		return
+	}
+	failure, ok := rec.(auditFailure)
+	if !ok {
+		panic(rec)
+	}
+	slog.Error("audit entry not written, request rolled back", "error", failure.err)
+	if w.Status() == 0 {
+		fail(w, http.StatusInternalServerError, "could not record the change")
+	}
 }
 
 func (s *Server) requireRoles(roles ...string) func(http.Handler) http.Handler {
@@ -452,6 +508,22 @@ func (s *Server) limitTelemetry(next http.Handler) http.Handler {
 		if ok, retry := s.telemetryLimiter.Allow(s.clientIP(r).String()); !ok {
 			failRateLimited(w, retry, "rate limit exceeded")
 			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// requestIDPattern is what a client may send as X-Request-Id. The id lands in
+// the access log and in every history row of the request, so it stays short and
+// plain.
+var requestIDPattern = regexp.MustCompile(`^[A-Za-z0-9._-]{1,64}$`)
+
+// plainRequestID drops an X-Request-Id of the wrong shape, so the RequestID
+// middleware that follows makes up its own.
+func plainRequestID(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !requestIDPattern.MatchString(r.Header.Get(middleware.RequestIDHeader)) {
+			r.Header.Del(middleware.RequestIDHeader)
 		}
 		next.ServeHTTP(w, r)
 	})
