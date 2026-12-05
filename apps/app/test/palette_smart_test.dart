@@ -54,6 +54,11 @@ void main() {
       expect(paths('24.12.27'), ['/schedule?date=2027-12-24']);
     });
 
+    test('a date long past without a year means next year', () {
+      expect(paths('5.1.'), ['/schedule?date=2027-01-05']);
+      expect(paths('1.11.'), ['/schedule?date=2026-11-01']);
+    });
+
     test('impossible dates are ignored', () {
       expect(paths('31.2.'), isEmpty);
       expect(paths('0.5.'), isEmpty);

@@ -38,6 +38,10 @@ const _statusWords = {
 const _minDateWord = 4;
 const _minStatusWord = 3;
 
+/// A date typed without a year that lies further back than this means the
+/// same day next year: in December, “5.1.” is the coming January.
+const _pastWithoutYear = Duration(days: 60);
+
 final _numericDate = RegExp(r'^(\d{1,2})\.(\d{1,2})\.?(?:(\d{4}|\d{2})\.?)?$');
 
 String _iso(DateTime d) =>
@@ -80,7 +84,10 @@ List<SmartQuery> smartQueries(String text, {DateTime? now}) {
         : given.length == 2
         ? 2000 + int.parse(given)
         : int.parse(given);
-    final date = DateTime(year, month, day);
+    var date = DateTime(year, month, day);
+    if (given == null && today.difference(date) > _pastWithoutYear) {
+      date = DateTime(year + 1, month, day);
+    }
     if (date.day == day && date.month == month) {
       found.add(schedule(date, ''));
     }
