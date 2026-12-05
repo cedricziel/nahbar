@@ -1289,16 +1289,51 @@ class AppState extends ChangeNotifier {
     return sent;
   }
 
-  Future<void> payInvoice(String id) async {
+  /// Books what the payment dialog collected: a payment, a cut, or both.
+  Future<void> bookPayment(String id, PaymentEntry entry) async {
+    final bookings = entry.bookings;
     if (connected) {
-      return _save(id, () => _api.payInvoice(id), (updated) {
-        _replace(invoices, (i) => i.id == id, updated);
-        dunning.removeWhere((item) => item.invoiceId == id);
-      });
+      return _save(
+        id,
+        () async {
+          late Invoice updated;
+          for (final b in bookings) {
+            updated = await _api.bookPayment(id, b);
+          }
+          return updated;
+        },
+        (updated) {
+          _replace(invoices, (i) => i.id == id, updated);
+          if (updated.openCents == 0) {
+            dunning.removeWhere((item) => item.invoiceId == id);
+          }
+        },
+      );
+    }
+    final inv = invoices.firstWhere((x) => x.id == id)
+      ..payments.addAll(bookings);
+    if (inv.openCents == 0) {
+      inv.status = 'paid';
+      inv.paidAt = entry.date;
+    }
+    notifyListeners();
+  }
+
+  /// Deletes a wrong booking; a paid invoice reopens.
+  Future<void> deletePayment(String id, String paymentId) async {
+    if (connected) {
+      return _save(
+        id,
+        () => _api.deletePayment(id, paymentId),
+        (updated) => _replace(invoices, (i) => i.id == id, updated),
+      );
     }
     final inv = invoices.firstWhere((x) => x.id == id);
-    inv.status = 'paid';
-    inv.paidAt = DateTime.now();
+    inv.payments.removeWhere((p) => p.id == paymentId);
+    if (inv.status == 'paid') {
+      inv.status = 'issued';
+      inv.paidAt = null;
+    }
     notifyListeners();
   }
 

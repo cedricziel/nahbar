@@ -779,7 +779,7 @@ class _InvoiceRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 3),
-              InvoiceStatusChip(invoice.status),
+              InvoiceStatusChip.of(invoice),
             ],
           ),
         ],

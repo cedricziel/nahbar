@@ -16,6 +16,11 @@ String apiMonth(DateTime date) => DateFormat('yyyy-MM').format(date);
 
 extension _Fields on Json {
   String text(String key) => this[key] as String? ?? '';
+  String? optionalText(String key) {
+    final value = text(key);
+    return value.isEmpty ? null : value;
+  }
+
   int integer(String key) => (this[key] as num?)?.toInt() ?? 0;
   double decimal(String key) => (this[key] as num?)?.toDouble() ?? 0;
   DateTime day(String key) => DateTime.parse(text(key).split('T').first);
@@ -357,6 +362,22 @@ Invoice invoiceFromJson(Json row) => Invoice(
   paidAt: row.timestamp('paidAt'),
   lines: row.rows('lines').map(_invoiceLineFromJson).toList(),
   unsignedVisitCount: row.integer('unsignedVisitCount'),
+  payments: row.rows('payments').map(_paymentFromJson).toList(),
+  serverPaidCents: row.integer('paidCents'),
+  serverCutCents: row.integer('cutCents'),
+  splitInvoiceId: row.optionalText('splitInvoiceId'),
+  splitInvoiceNumber: row.optionalText('splitInvoiceNumber'),
+  splitFromInvoiceId: row.optionalText('splitFromInvoiceId'),
+);
+
+InvoicePayment _paymentFromJson(Json row) => InvoicePayment(
+  id: row.text('id'),
+  kind: row.text('kind'),
+  date: row.day('date'),
+  amountCents: row.integer('amountCents'),
+  method: row.text('method'),
+  reference: row.text('reference'),
+  reason: row.text('reason'),
 );
 
 DatevSettings datevSettingsFromJson(Json row) => DatevSettings(

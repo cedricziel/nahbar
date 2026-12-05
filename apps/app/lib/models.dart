@@ -820,7 +820,13 @@ class Invoice {
     this.serverTotalCents,
     this.serverDueDate,
     this.unsignedVisitCount = 0,
-  });
+    List<InvoicePayment>? payments,
+    this.serverPaidCents,
+    this.serverCutCents,
+    this.splitInvoiceId,
+    this.splitInvoiceNumber,
+    this.splitFromInvoiceId,
+  }) : payments = payments ?? [];
 
   /// Billed visits the client did not sign; only the detail view knows it.
   final int unsignedVisitCount;
@@ -841,6 +847,28 @@ class Invoice {
   final int? serverTotalCents;
   int get totalCents =>
       serverTotalCents ?? lines.fold(0, (sum, l) => sum + l.amountCents);
+
+  /// Bookings are only known from the detail view; lists carry the sums.
+  final List<InvoicePayment> payments;
+  final int? serverPaidCents;
+  final int? serverCutCents;
+  int get paidCents => serverPaidCents ?? _booked('payment');
+  int get cutCents => serverCutCents ?? _booked('cut');
+  int _booked(String kind) => payments
+      .where((p) => p.kind == kind)
+      .fold(0, (sum, p) => sum + p.amountCents);
+
+  /// What is still owed; only issued invoices with a positive total owe.
+  int get openCents => status == 'issued' && totalCents > 0
+      ? totalCents - paidCents - cutCents
+      : 0;
+  bool get partiallyPaid => status == 'issued' && paidCents + cutCents > 0;
+
+  /// The private invoice for the part the budget did not cover, and the
+  /// payer invoice such a private invoice belongs to.
+  final String? splitInvoiceId;
+  final String? splitInvoiceNumber;
+  final String? splitFromInvoiceId;
 
   final DateTime? serverDueDate;
   DateTime? get dueDate =>
@@ -864,11 +892,91 @@ class Invoice {
 
   String get statusLabel => switch (status) {
     'draft' => 'Entwurf',
+    'issued' when partiallyPaid => 'Teilweise bezahlt',
     'issued' => 'Offen',
     'paid' => 'Bezahlt',
     'cancelled' => 'Storniert',
     _ => status,
   };
+}
+
+const paymentMethodLabels = {
+  'ueberweisung': 'Überweisung',
+  'lastschrift': 'Lastschrift',
+  'bar': 'Bar',
+  'sonstige': 'Sonstige',
+};
+
+/// A payment received for an invoice, or a cut (Kürzung) by the payer.
+class InvoicePayment {
+  const InvoicePayment({
+    required this.id,
+    required this.kind,
+    required this.date,
+    required this.amountCents,
+    this.method = '',
+    this.reference = '',
+    this.reason = '',
+  });
+  final String id;
+  final String kind;
+  final DateTime date;
+  final int amountCents;
+  final String method;
+  final String reference;
+  final String reason;
+
+  bool get isCut => kind == 'cut';
+  String get label => isCut ? 'Kürzung' : 'Zahlung';
+
+  /// Method or reason, then the reference, as one line.
+  String get details => [
+    isCut ? reason : paymentMethodLabels[method] ?? method,
+    reference,
+  ].where((s) => s.isNotEmpty).join(' · ');
+}
+
+/// What the payment dialog books: a payment, a cut, or both.
+class PaymentEntry {
+  const PaymentEntry({
+    required this.date,
+    this.paymentCents = 0,
+    this.method = 'ueberweisung',
+    this.reference = '',
+    this.cutCents = 0,
+    this.cutReason = '',
+  });
+  final DateTime date;
+  final int paymentCents;
+  final String method;
+  final String reference;
+  final int cutCents;
+  final String cutReason;
+
+  /// The bookings to send, in order; their ids only matter in the demo.
+  List<InvoicePayment> get bookings {
+    final stamp = DateTime.now().microsecondsSinceEpoch;
+    return [
+      if (paymentCents > 0)
+        InvoicePayment(
+          id: 'demo-$stamp-payment',
+          kind: 'payment',
+          date: date,
+          amountCents: paymentCents,
+          method: method,
+          reference: reference,
+        ),
+      if (cutCents > 0)
+        InvoicePayment(
+          id: 'demo-$stamp-cut',
+          kind: 'cut',
+          date: date,
+          amountCents: cutCents,
+          reference: reference,
+          reason: cutReason,
+        ),
+    ];
+  }
 }
 
 class Trip {

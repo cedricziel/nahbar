@@ -230,7 +230,7 @@ class _Invoices extends StatelessWidget {
                             ],
                           ),
                         ),
-                        InvoiceStatusChip(invoice.status),
+                        InvoiceStatusChip.of(invoice),
                         IconButton(
                           tooltip: 'PDF herunterladen',
                           icon: const Icon(Icons.picture_as_pdf_outlined),

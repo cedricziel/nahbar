@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'api_client.dart';
 import 'app_state.dart';
 import 'download.dart';
+import 'models.dart';
 import 'theme.dart';
 
 class NahbarMark extends StatelessWidget {
@@ -583,13 +584,23 @@ class CareLevelChip extends StatelessWidget {
 }
 
 class InvoiceStatusChip extends StatelessWidget {
-  const InvoiceStatusChip(this.status, {super.key});
+  const InvoiceStatusChip(this.status, {super.key, this.partiallyPaid = false});
+
+  InvoiceStatusChip.of(Invoice invoice, {Key? key})
+    : this(invoice.status, key: key, partiallyPaid: invoice.partiallyPaid);
   final String status;
+
+  /// Something but not all of an issued invoice is paid or cut.
+  final bool partiallyPaid;
 
   @override
   Widget build(BuildContext context) {
     return switch (status) {
       'paid' => const StatusChip('Bezahlt', NahbarColors.green),
+      'issued' when partiallyPaid => const StatusChip(
+        'Teilweise bezahlt',
+        NahbarColors.amber,
+      ),
       'issued' => const StatusChip('Offen', NahbarColors.amber),
       'cancelled' => const StatusChip('Storniert', NahbarColors.muted),
       _ => const StatusChip('Entwurf', NahbarColors.blue),

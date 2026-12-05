@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../api_client.dart';
 import '../app_state.dart';
 import '../budget_overrun.dart';
+import '../invoice_payments.dart';
 import '../filter_bar.dart';
 import '../models.dart';
 import '../theme.dart';
@@ -438,7 +439,7 @@ class _InvoiceRow extends StatelessWidget {
                 ),
               ),
             ),
-            Cell(InvoiceStatusChip(invoice.status)),
+            Cell(InvoiceStatusChip.of(invoice)),
             SizedBox(
               width: 80,
               child: Row(
@@ -584,7 +585,7 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                       ),
                       if (wide) ...[
                         const SizedBox(width: 12),
-                        InvoiceStatusChip(inv.status),
+                        InvoiceStatusChip.of(inv),
                         const SizedBox(width: 12),
                         OutlinedButton.icon(
                           onPressed: () => downloadInvoicePdf(
@@ -624,10 +625,7 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                         else if (inv.status == 'issued')
                           FilledButton(
                             onPressed: canPay
-                                ? () => runApiAction(
-                                    context,
-                                    () => _state.payInvoice(inv.id),
-                                  )
+                                ? () => recordPayment(context, _state, inv)
                                 : null,
                             child: const Text('Zahlung erfassen'),
                           ),
@@ -660,10 +658,7 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                             } else if (value == 'cancel' && canCancel) {
                               _cancel(inv);
                             } else if (value == 'pay' && canPay) {
-                              runApiAction(
-                                context,
-                                () => _state.payInvoice(inv.id),
-                              );
+                              recordPayment(context, _state, inv);
                             }
                           },
                           itemBuilder: (_) => [
@@ -1042,6 +1037,14 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                             ],
                           ),
                         ),
+                        if (inv.status != 'draft' && inv.totalCents > 0) ...[
+                          const SizedBox(height: 16),
+                          InvoicePaymentsCard(
+                            state: _state,
+                            invoice: inv,
+                            canEdit: _state.can('zahlungen.erfassen'),
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -1187,7 +1190,7 @@ class _MobileInvoiceList extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    InvoiceStatusChip(inv.status),
+                    InvoiceStatusChip.of(inv),
                   ],
                 ),
                 const SizedBox(height: 6),
