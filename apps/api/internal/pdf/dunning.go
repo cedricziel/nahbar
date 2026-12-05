@@ -14,6 +14,8 @@ type Dunning struct {
 	InvoiceDate, DueDate, SentAt, Deadline string
 	InvoiceCents, FeeCents                 int
 	PublicPayer                            bool
+	// PaidCents and CutCents were already booked against the invoice.
+	PaidCents, CutCents int
 }
 
 const lastDunningLevel = 3
@@ -90,10 +92,16 @@ func DunningPDF(p Provider, r Recipient, d Dunning) ([]byte, error) {
 		line(15, 6.5, "€", "L", 1)
 	}
 	row("Rechnungsbetrag", formatMoney(d.InvoiceCents), false)
+	if d.PaidCents > 0 {
+		row("Bereits gezahlt", formatMoney(-d.PaidCents), false)
+	}
+	if d.CutCents > 0 {
+		row("Gekürzt", formatMoney(-d.CutCents), false)
+	}
 	if d.FeeCents > 0 {
 		row("Mahngebühren", formatMoney(d.FeeCents), false)
 	}
-	row("Offener Betrag", formatMoney(d.InvoiceCents+d.FeeCents), true)
+	row("Offener Betrag", formatMoney(d.InvoiceCents-d.PaidCents-d.CutCents+d.FeeCents), true)
 	doc.Ln(2)
 	set("", 10)
 	line(70, 6, "Ursprünglich fällig am", "L", 0)

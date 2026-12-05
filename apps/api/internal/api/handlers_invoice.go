@@ -18,10 +18,10 @@ const invoiceSelect = `
 	SELECT i.id::text, COALESCE(i.number,''), i.client_id::text, c.first_name || ' ' || c.last_name,
 	       COALESCE(i.payer_id::text,''), COALESCE(p.name,''),
 	       to_char(i.period_start,'YYYY-MM-DD'), to_char(i.period_end,'YYYY-MM-DD'),
-	       i.status, i.subtotal_cents, i.total_cents, i.issued_at, i.due_date, i.paid_at, i.notes
+	       i.status, i.subtotal_cents, i.total_cents, i.issued_at, i.due_date, i.paid_at, i.notes, pay.paid, pay.cut
 	FROM invoices i
 	JOIN clients c ON c.id=i.client_id
-	LEFT JOIN payers p ON p.id=i.payer_id`
+	LEFT JOIN payers p ON p.id=i.payer_id` + invoicePaymentSums
 
 type generateInvoiceRequest struct {
 	ClientID    string  `json:"clientId"`
@@ -122,6 +122,7 @@ func (s *Server) getInvoice(w http.ResponseWriter, r *http.Request) {
 	}
 	lines, _ := s.env(r).invoiceLines(id)
 	item.Lines = lines
+	item.Payments, _ = s.env(r).invoicePayments(id)
 	_ = s.q(r).QueryRow(r.Context(), `SELECT count(*) FROM visits WHERE tenant_id=$1 AND invoice_id=$2 AND signature_data=''`,
 		c.TenantID, id).Scan(&item.UnsignedVisitCount)
 	writeJSON(w, http.StatusOK, item)
@@ -469,6 +470,7 @@ func (e actionEnv) issueInvoice(id string, req issueInvoiceRequest) (Invoice, *a
 func (e actionEnv) invoiceWithLines(id string) Invoice {
 	item, _ := scanInvoice(e.Q.QueryRow(e.Ctx, invoiceSelect+" WHERE i.tenant_id=$1 AND i.id=$2", e.Claims.TenantID, id))
 	item.Lines, _ = e.invoiceLines(id)
+	item.Payments, _ = e.invoicePayments(id)
 	return item
 }
 
@@ -491,10 +493,9 @@ func (s *Server) payInvoice(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, item)
 }
 
-// payInvoice records the payment of an issued invoice, now or on paidAt.
-// Paying a paid invoice again changes nothing.
+// payInvoice books the open amount of an issued invoice as a payment, now or
+// on paidAt. Paying a paid invoice again changes nothing.
 func (e actionEnv) payInvoice(id string, paidOn *time.Time) (Invoice, *actionError) {
-	c := e.Claims
 	if !mustUUID(id) {
 		return Invoice{}, refuse(http.StatusBadRequest, "invalid invoice id")
 	}
@@ -502,23 +503,28 @@ func (e actionEnv) payInvoice(id string, paidOn *time.Time) (Invoice, *actionErr
 	if paidOn != nil {
 		paidAt = *paidOn
 	}
-	tag, err := e.Q.Exec(e.Ctx, `
-		UPDATE invoices SET status='paid', paid_at=$1
-		WHERE tenant_id=$2 AND id=$3 AND status='issued'`, paidAt, c.TenantID, id)
-	if err != nil {
-		return Invoice{}, refuse(http.StatusInternalServerError, "could not record payment")
+	status, total, open, refusal := e.lockOpenAmount(id)
+	if refusal != nil {
+		return Invoice{}, refusal
 	}
-	if tag.RowsAffected() == 0 {
-		var status string
-		if err := e.Q.QueryRow(e.Ctx, `SELECT status FROM invoices WHERE tenant_id=$1 AND id=$2`, c.TenantID, id).Scan(&status); err != nil {
-			return Invoice{}, refuse(http.StatusNotFound, "invoice not found")
-		}
-		if status != "paid" {
-			return Invoice{}, refuse(http.StatusConflict, "only issued invoices can be paid")
-		}
+	if status == "paid" {
+		return e.invoiceWithLines(id), nil
 	}
-	e.audit("pay", "invoice", id, nil, map[string]any{"status": "paid", "paidAt": paidAt})
-	return e.invoiceWithLines(id), nil
+	if status != "issued" {
+		return Invoice{}, refuse(http.StatusConflict, "only issued invoices can be paid")
+	}
+	local := paidAt.In(budgetLocation)
+	day := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, time.UTC)
+	if total <= 0 {
+		// A credit note has nothing to book; settling it only closes it.
+		if _, err := e.Q.Exec(e.Ctx, `UPDATE invoices SET status='paid', paid_at=$1 WHERE tenant_id=$2 AND id=$3`,
+			day, e.Claims.TenantID, id); err != nil {
+			return Invoice{}, refuse(http.StatusInternalServerError, "could not record payment")
+		}
+		e.audit("pay", "invoice", id, nil, map[string]any{"status": "paid", "paidAt": day})
+		return e.invoiceWithLines(id), nil
+	}
+	return e.insertBooking(id, bookPaymentRequest{Kind: "payment", AmountCents: open, Method: defaultPaymentMethod}, day, open)
 }
 
 func (s *Server) cancelInvoice(w http.ResponseWriter, r *http.Request) {
@@ -703,10 +709,11 @@ func scanInvoice(row interface{ Scan(...any) error }) (Invoice, error) {
 	var dueDate *time.Time
 	err := row.Scan(&item.ID, &item.Number, &item.ClientID, &item.ClientName, &item.PayerID, &item.PayerName,
 		&item.PeriodStart, &item.PeriodEnd, &item.Status, &item.SubtotalCents, &item.TotalCents,
-		&item.IssuedAt, &dueDate, &item.PaidAt, &item.Notes)
+		&item.IssuedAt, &dueDate, &item.PaidAt, &item.Notes, &item.PaidCents, &item.CutCents)
 	if err != nil {
 		return item, err
 	}
+	item.settle()
 	if dueDate != nil {
 		v := dueDate.Format("2006-01-02")
 		item.DueDate = &v

@@ -28,6 +28,8 @@ type DunningItem struct {
 	DueDate      string     `json:"dueDate"`
 	DaysOverdue  int        `json:"daysOverdue"`
 	TotalCents   int        `json:"totalCents"`
+	PaidCents    int        `json:"paidCents"`
+	CutCents     int        `json:"cutCents"`
 	FeesCents    int        `json:"feesCents"`
 	OpenCents    int        `json:"openCents"`
 	Level        int        `json:"level"`
@@ -102,7 +104,7 @@ func (s *Server) updateDunningFees(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"feeCents": req.FeeCents})
 }
 
-// listDunning returns issued, unpaid invoices whose due date has passed.
+// listDunning returns issued invoices with an open amount whose due date has passed.
 // Credit notes (negative totals) are never dunned.
 func (s *Server) listDunning(w http.ResponseWriter, r *http.Request) {
 	c := claimsFrom(r.Context())
@@ -114,14 +116,14 @@ func (s *Server) listDunning(w http.ResponseWriter, r *http.Request) {
 	rows, err := s.q(r).Query(r.Context(), `
 		SELECT i.id::text, COALESCE(i.number,''), i.client_id::text, c.first_name || ' ' || c.last_name,
 		       COALESCE(p.name,''), to_char(i.due_date,'YYYY-MM-DD'), (CURRENT_DATE - i.due_date)::int,
-		       i.total_cents, d.fees, d.level, d.last_sent, COALESCE(p.type,'')
+		       i.total_cents, pay.paid, pay.cut, d.fees, d.level, d.last_sent, COALESCE(p.type,'')
 		FROM invoices i
 		JOIN clients c ON c.id=i.client_id
-		LEFT JOIN payers p ON p.id=i.payer_id
+		LEFT JOIN payers p ON p.id=i.payer_id`+invoicePaymentSums+`
 		CROSS JOIN LATERAL (
 			SELECT COALESCE(SUM(e.fee_cents),0)::int AS fees, COALESCE(MAX(e.level),0)::int AS level, MAX(e.sent_at) AS last_sent
 			FROM dunning_entries e WHERE e.tenant_id=i.tenant_id AND e.invoice_id=i.id) d
-		WHERE i.tenant_id=$1 AND i.status='issued' AND i.total_cents > 0 AND i.due_date < CURRENT_DATE
+		WHERE i.tenant_id=$1 AND i.status='issued' AND i.total_cents - pay.paid - pay.cut > 0 AND i.due_date < CURRENT_DATE
 		ORDER BY i.due_date, i.number`, c.TenantID)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not load dunning")
@@ -135,11 +137,11 @@ func (s *Server) listDunning(w http.ResponseWriter, r *http.Request) {
 			payerType string
 		)
 		if err := rows.Scan(&it.InvoiceID, &it.Number, &it.ClientID, &it.ClientName, &it.PayerName, &it.DueDate,
-			&it.DaysOverdue, &it.TotalCents, &it.FeesCents, &it.Level, &it.LastSentAt, &payerType); err != nil {
+			&it.DaysOverdue, &it.TotalCents, &it.PaidCents, &it.CutCents, &it.FeesCents, &it.Level, &it.LastSentAt, &payerType); err != nil {
 			fail(w, http.StatusInternalServerError, "could not read dunning")
 			return
 		}
-		it.OpenCents = it.TotalCents + it.FeesCents
+		it.OpenCents = it.TotalCents - it.PaidCents - it.CutCents + it.FeesCents
 		it.PublicPayer = isPublicPayerType(payerType)
 		if it.Level < maxDunningLevel {
 			it.NextLevel = it.Level + 1
@@ -208,19 +210,20 @@ func (s *Server) escalateDunning(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	status, _, open, refusal := s.env(r).lockOpenAmount(id)
+	if refusal != nil {
+		refusal.write(w)
+		return
+	}
 	var (
-		status    string
-		total     int
 		overdue   bool
 		payerType string
 	)
-	err := s.q(r).QueryRow(r.Context(), `
-		SELECT i.status, i.total_cents, COALESCE(i.due_date < CURRENT_DATE, false), COALESCE(p.type,'')
+	if err := s.q(r).QueryRow(r.Context(), `
+		SELECT COALESCE(i.due_date < CURRENT_DATE, false), COALESCE(p.type,'')
 		FROM invoices i LEFT JOIN payers p ON p.id=i.payer_id
-		WHERE i.tenant_id=$1 AND i.id=$2 FOR UPDATE OF i`, c.TenantID, id).
-		Scan(&status, &total, &overdue, &payerType)
-	if err != nil {
-		fail(w, http.StatusNotFound, "invoice not found")
+		WHERE i.tenant_id=$1 AND i.id=$2`, c.TenantID, id).Scan(&overdue, &payerType); err != nil {
+		fail(w, http.StatusInternalServerError, "could not load dunning")
 		return
 	}
 	// Read the level only after the lock is held: a statement that waited for the
@@ -239,7 +242,7 @@ func (s *Server) escalateDunning(w http.ResponseWriter, r *http.Request) {
 	case status != "issued":
 		fail(w, http.StatusConflict, "only issued, unpaid invoices can be dunned")
 		return
-	case total <= 0 || !overdue:
+	case open <= 0 || !overdue:
 		fail(w, http.StatusConflict, "invoice is not overdue")
 		return
 	case level >= maxDunningLevel:
@@ -316,7 +319,8 @@ func (s *Server) dunningLetterPDF(w http.ResponseWriter, r *http.Request) {
 	letter := pdf.Dunning{
 		Level: level, Number: inv.Number, SentAt: deDay(*sentAt),
 		Deadline:     deDay(sentAt.AddDate(0, 0, dunningGraceDays)),
-		InvoiceCents: inv.TotalCents, FeeCents: feeCents, PublicPayer: public,
+		InvoiceCents: inv.TotalCents, PaidCents: inv.PaidCents, CutCents: inv.CutCents, FeeCents: feeCents,
+		PublicPayer: public,
 	}
 	if inv.IssuedAt != nil {
 		letter.InvoiceDate = deDay(*inv.IssuedAt)

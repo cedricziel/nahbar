@@ -85,17 +85,18 @@ func budgetInputs(ctx context.Context, q Querier, tenantID string, clientIDs []s
 	return inputs, err
 }
 
-// billedUsage spreads the total of each of the tenant's invoices matching
+// billedUsage spreads the total less cuts of each of the tenant's invoices matching
 // where over its visits' clients, service months and kinds, in proportion to
 // the visits' amounts; $1 is the tenant. Invoices without visits, such as
 // credit notes, use no budget.
 func billedUsage(ctx context.Context, q Querier, where string, args []any, add func(clientID string, m budget.YM, respite bool, cents int)) error {
 	rows, err := q.Query(ctx, `
-		SELECT i.id::text, i.total_cents, v.client_id::text, `+serviceMonth+`, s.category = 'verhinderungspflege',
+		SELECT i.id::text, i.total_cents - pay.cut, v.client_id::text, `+serviceMonth+`, s.category = 'verhinderungspflege',
 		       SUM(`+visitAmount+`)::float8
 		FROM visits v
 		JOIN invoices i ON i.id = v.invoice_id
 		JOIN service_types s ON s.id = v.service_type_id
+		`+invoicePaymentSums+`
 		WHERE i.tenant_id=$1 AND `+where+`
 		GROUP BY 1, 2, 3, 4, 5
 		ORDER BY 1, 4, 5`, args...)
