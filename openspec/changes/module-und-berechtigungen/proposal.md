@@ -20,7 +20,7 @@ Nicht-Ziele:
 - Keine Aufteilung in getrennt ausgelieferte Dienste oder Plugins von Dritten; Module bleiben Teil eines Programms.
 - Keine Berechtigungen je einzelnem Datensatz (z. B. „nur Kundin X“) über die Reichweiten `alle`, `team`, `eigene` hinaus.
 - Keine eigene Berechtigungsauswahl für API-Schlüssel; ein Schlüssel hat weiterhin die Rechte seines Zugangs.
-- Ein Zugang ist weiterhin entweder mit einer Mitarbeiterin oder einem Mitarbeiter oder mit einer Kundin oder einem Kunden verknüpft; Kunden- und Mitarbeitendenrollen lassen sich nicht mischen.
+- Kunden- und Mitarbeitendenrollen lassen sich nicht mischen. Ein Zugang ist mit einer Mitarbeiterin oder einem Mitarbeiter, mit einer Kundin oder einem Kunden oder, wie bestehende Büro-Zugänge, mit niemandem verknüpft; Zugänge ohne Verknüpfung zählen zum Personal.
 
 ## Capabilities
 

@@ -9,7 +9,7 @@
 
 ## 2. Rollen und Module in der Datenbank
 
-- [ ] 2.1 Additive Migration: `roles`, `user_roles`, `tenants.disabled_modules`, Übertragung von `users.role` (Spalte und alte Lookup-Funktionen bleiben), neue Lookup-Funktionen, Sitzungsversion erhöht; `go run ./cmd/migrate` besteht, Migrationstest prüft die Abbildung, und ein Test startet die Anmeldung des vorherigen Stands gegen das migrierte Schema
+- [ ] 2.1 Additive Migration: `roles`, `user_roles`, `tenants.disabled_modules`, Übertragung von `users.role` (Spalte und alte Lookup-Funktionen bleiben), neue Lookup-Funktionen, Sitzungsversion erhöht; `go run ./cmd/migrate` besteht, Migrationstest prüft die Abbildung, und ein Test meldet sich mit den alten Lookup-Funktionen am migrierten Schema an; ein Zugang mit nur einer eigenen Rolle ohne passende alte Rolle und sein API-Schlüssel werden dabei abgewiesen
 - [ ] 2.1a Reichweite `team` umfasst die eigenen Datensätze; Zugänge ohne Verknüpfung erhalten mit `eigene` nichts; Integrationstests bestehen
 - [ ] 2.2 Effektive Rechte und Module je Anfrage in `tenantTx`; `/me` und Login liefern `roles`, `permissions`, `modules`; Integrationstest besteht
 - [ ] 2.3 Modulschalter: `GET/PUT /api/v1/modules`, Modul nur aktiv mit aktiven Voraussetzungen, 404 für ausgeschaltete Module, Werkzeuge und Hintergrundjobs gefiltert, Abhängigkeiten mit 409; Integrationstests und Sicherheitssuite bestehen

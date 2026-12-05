@@ -55,7 +55,7 @@ Das System MUST jeden geschützten Zugriff über eine Berechtigung des Katalogs 
 
 #### Scenario: Reichweite team
 
-- **WHEN** ein Zugang mit `einsaetze.lesen:team` einen Einsatz einer Mitarbeiterin außerhalb seiner Teams abruft
+- **WHEN** ein Zugang mit `einsaetze.lesen:team` einen Einsatz einer anderen Mitarbeiterin außerhalb seiner Teams abruft
 - **THEN** antwortet das System mit 404
 
 #### Scenario: Berechtigung fehlt
@@ -122,7 +122,7 @@ Das System SHALL einem Zugang eine oder mehrere Rollen zuordnen. Die effektiven 
 
 ### Requirement: Keine Rechteausweitung
 
-Das System MUST verhindern, dass jemand mehr Rechte weitergibt, als er selbst besitzt. Ein Zugang MUST einen anderen Zugang nur verwalten, eine Rolle nur vergeben und eine eigene Rolle nur anlegen, ändern oder löschen, wenn die damit erreichbaren Datensätze vor und nach der Änderung in seinen eigenen enthalten sind. Bei der Reichweite `team` MUST das System die tatsächlich geleiteten Teams vergleichen, nicht nur die Bezeichnung der Reichweite. Niemand darf die eigenen Rollen ändern, den eigenen Zugang sperren oder für sich selbst einen Reset-Link erzeugen. Mindestens ein aktiver Zugang des Mandanten MUST die Rolle `buero` behalten.
+Das System MUST verhindern, dass jemand mehr Rechte weitergibt, als er selbst besitzt. Ein Zugang MUST einen anderen Zugang nur verwalten, eine Rolle nur vergeben und eine eigene Rolle nur anlegen, ändern oder löschen, wenn die damit erreichbaren Datensätze vor und nach der Änderung in seinen eigenen enthalten sind. Bei der Reichweite `team` MUST das System die tatsächlich geleiteten Teams und die eigenen Datensätze des verwalteten Zugangs vergleichen, nicht nur die Bezeichnung der Reichweite. Niemand darf die eigenen Rollen ändern, den eigenen Zugang sperren oder für sich selbst einen Reset-Link erzeugen. Mindestens ein aktiver Zugang des Mandanten MUST die Rolle `buero` behalten.
 
 #### Scenario: PDL vergibt Büro
 
