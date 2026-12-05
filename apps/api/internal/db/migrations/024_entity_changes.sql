@@ -191,6 +191,42 @@ SELECT track_entity('travel_statements', 'travel_statement');
 SELECT track_entity('mileage_rates', 'mileage_rate');
 SELECT track_entity('client_documents', 'client_document', 'data');
 
+-- Empties the data copies of the business events about a client or employee,
+-- their series, visits, users, absences, trips and statements, except for the
+-- named actions. It replaces the UPDATE the erasure ran directly, which the
+-- application role may no longer do on audit_log.
+CREATE OR REPLACE FUNCTION scrub_audit_log(p_employee BOOLEAN, p_id UUID, p_keep_actions TEXT[]) RETURNS BIGINT
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+    v_tenant UUID := nullif(current_setting('app.tenant_id', true), '')::uuid;
+    scrubbed BIGINT;
+BEGIN
+    IF v_tenant IS NULL THEN
+        RAISE EXCEPTION 'scrub_audit_log needs a tenant context' USING ERRCODE = '42501';
+    END IF;
+    UPDATE audit_log SET before = NULL, after = NULL
+    WHERE tenant_id = v_tenant AND (before IS NOT NULL OR after IS NOT NULL)
+      AND action <> ALL (p_keep_actions)
+      AND (entity_id = p_id
+        OR entity_id IN (SELECT id FROM assignments WHERE tenant_id = v_tenant
+                         AND CASE WHEN p_employee THEN employee_id ELSE client_id END = p_id)
+        OR entity_id IN (SELECT id FROM visits WHERE tenant_id = v_tenant
+                         AND CASE WHEN p_employee THEN employee_id ELSE client_id END = p_id)
+        OR entity_id IN (SELECT id FROM users WHERE tenant_id = v_tenant
+                         AND CASE WHEN p_employee THEN employee_id ELSE client_id END = p_id)
+        OR (p_employee AND entity_id IN (SELECT id FROM absences WHERE tenant_id = v_tenant AND employee_id = p_id))
+        OR (p_employee AND entity_id IN (SELECT id FROM trips WHERE tenant_id = v_tenant AND employee_id = p_id))
+        OR (p_employee AND entity_id IN (SELECT id FROM travel_statements WHERE tenant_id = v_tenant AND employee_id = p_id)));
+    GET DIAGNOSTICS scrubbed = ROW_COUNT;
+    RETURN scrubbed;
+END;
+$$;
+REVOKE ALL ON FUNCTION scrub_audit_log(BOOLEAN, UUID, TEXT[]) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION scrub_audit_log(BOOLEAN, UUID, TEXT[]) TO matthias_app;
+
 -- Redeeming a password link has no tenant transaction. It names itself as the
 -- public channel and the user whose password it sets.
 CREATE OR REPLACE FUNCTION redeem_password_token(p_token_hash TEXT, p_password_hash TEXT)

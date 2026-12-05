@@ -373,24 +373,10 @@ func anonymize(ctx context.Context, db DB, tenantID string, p Plan, now time.Tim
 }
 
 // scrubAudit empties the data copies of audit entries about the record, its
-// series, visits, absences, trips, statements and logins.
+// series, visits, absences, trips, statements and logins. The application role
+// cannot update audit_log, so a database function does it.
 func scrubAudit(ctx context.Context, db DB, tenantID string, p Plan) error {
-	col := "client_id"
-	if p.Kind == Employee {
-		col = "employee_id"
-	}
-	_, err := db.Exec(ctx, `
-		UPDATE audit_log SET before=NULL, after=NULL
-		WHERE tenant_id=$1 AND (before IS NOT NULL OR after IS NOT NULL)
-		  AND action <> ALL ($4)
-		  AND (entity_id=$2::uuid
-		    OR entity_id IN (SELECT id FROM assignments WHERE tenant_id=$1 AND `+col+`=$2::uuid)
-		    OR entity_id IN (SELECT id FROM visits WHERE tenant_id=$1 AND `+col+`=$2::uuid)
-		    OR entity_id IN (SELECT id FROM users WHERE tenant_id=$1 AND `+col+`=$2::uuid)
-		    OR ($3 AND entity_id IN (SELECT id FROM absences WHERE tenant_id=$1 AND employee_id=$2::uuid))
-		    OR ($3 AND entity_id IN (SELECT id FROM trips WHERE tenant_id=$1 AND employee_id=$2::uuid))
-		    OR ($3 AND entity_id IN (SELECT id FROM travel_statements WHERE tenant_id=$1 AND employee_id=$2::uuid)))`,
-		tenantID, p.ID, p.Kind == Employee, ownActions)
+	_, err := db.Exec(ctx, `SELECT scrub_audit_log($1, $2::uuid, $3)`, p.Kind == Employee, p.ID, ownActions)
 	return err
 }
 
