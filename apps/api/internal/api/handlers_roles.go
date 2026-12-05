@@ -72,28 +72,13 @@ func systemRoleInfo(r SystemRole) RoleInfo {
 }
 
 // tenantRoles lists the system roles in catalog order, then the tenant's own
-// roles by name, each with the number of logins that hold it.
+// roles by name. Only own roles carry their number of logins.
 func (s *Server) tenantRoles(r *http.Request) ([]RoleInfo, error) {
-	rows, err := s.q(r).Query(r.Context(), `SELECT role_key, count(*)::int FROM user_roles GROUP BY role_key`)
-	if err != nil {
-		return nil, err
-	}
-	held, err := pgx.CollectRows(rows, pgx.RowToStructByPos[struct {
-		Key   string
-		Count int
-	}])
-	if err != nil {
-		return nil, err
-	}
-	counts := map[string]int{}
-	for _, h := range held {
-		counts[h.Key] = h.Count
-	}
 	out := []RoleInfo{}
 	for _, sr := range systemRoles {
 		out = append(out, systemRoleInfo(sr))
 	}
-	rows, err = s.q(r).Query(r.Context(), roleSelect+` ORDER BY lower(name), key`)
+	rows, err := s.q(r).Query(r.Context(), roleSelect+` ORDER BY lower(name), key`)
 	if err != nil {
 		return nil, err
 	}
@@ -101,19 +86,16 @@ func (s *Server) tenantRoles(r *http.Request) ([]RoleInfo, error) {
 	if err != nil {
 		return nil, err
 	}
-	out = append(out, own...)
-	for i := range out {
-		out[i].UserCount = counts[out[i].Key]
-	}
-	return out, nil
+	return append(out, own...), nil
 }
 
-const roleSelect = `SELECT id::text, key, name, kind, permissions FROM roles`
+const roleSelect = `SELECT id::text, key, name, kind, permissions,
+	(SELECT count(*)::int FROM user_roles ur WHERE ur.role_key = roles.key) FROM roles`
 
 func scanRole(row pgx.CollectableRow) (RoleInfo, error) {
 	var ri RoleInfo
 	var stored []string
-	if err := row.Scan(&ri.id, &ri.Key, &ri.Name, &ri.Kind, &stored); err != nil {
+	if err := row.Scan(&ri.id, &ri.Key, &ri.Name, &ri.Kind, &stored, &ri.UserCount); err != nil {
 		return ri, err
 	}
 	// A grant the catalog no longer knows gives nothing, as in newCaller.
@@ -146,11 +128,38 @@ func (s *Server) listRoles(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	roles, err := s.tenantRoles(r)
+	if err == nil {
+		err = s.countSystemRoles(r, roles)
+	}
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not load roles")
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": roles})
+}
+
+// countSystemRoles fills in how many logins hold each system role.
+func (s *Server) countSystemRoles(r *http.Request, roles []RoleInfo) error {
+	rows, err := s.q(r).Query(r.Context(), `SELECT role_key, count(*)::int FROM user_roles
+		WHERE role_key IN ('buero', 'pdl', 'teamleitung', 'betreuungskraft', 'kunde') GROUP BY role_key`)
+	if err != nil {
+		return err
+	}
+	held, err := pgx.CollectRows(rows, pgx.RowToStructByPos[struct {
+		Key   string
+		Count int
+	}])
+	if err != nil {
+		return err
+	}
+	for _, h := range held {
+		for i := range roles {
+			if roles[i].System && roles[i].Key == h.Key {
+				roles[i].UserCount = h.Count
+			}
+		}
+	}
+	return nil
 }
 
 type roleRequest struct {
@@ -250,11 +259,6 @@ func (s *Server) ownRole(w http.ResponseWriter, r *http.Request) (RoleInfo, bool
 	}
 	if !mayDefine(claimsFrom(r.Context()), role.grants) {
 		fail(w, http.StatusForbidden, "you may not grant these permissions")
-		return role, false
-	}
-	if err := s.q(r).QueryRow(r.Context(), `SELECT count(*)::int FROM user_roles WHERE role_key=$1`, key).
-		Scan(&role.UserCount); err != nil {
-		fail(w, http.StatusInternalServerError, "could not load role")
 		return role, false
 	}
 	return role, true
