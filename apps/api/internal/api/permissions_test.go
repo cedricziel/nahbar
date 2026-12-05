@@ -86,6 +86,12 @@ var legacyRoutes = []legacyRoute{
 	{"PUT", "/tenant/retention", officeOnly, "mandant.verwalten"},
 	{"GET", "/modules", nil, ""},
 	{"PUT", "/modules/{key}", officeOnly, "module.verwalten"},
+	{"GET", "/permissions", nil, ""},
+	// The handler admits zugaenge.verwalten or rollen.verwalten.
+	{"GET", "/roles", nil, ""},
+	{"POST", "/roles", officeOnly, "rollen.verwalten"},
+	{"PUT", "/roles/{key}", officeOnly, "rollen.verwalten"},
+	{"DELETE", "/roles/{key}", officeOnly, "rollen.verwalten"},
 
 	{"GET", "/webhooks", officeOnly, "webhooks.verwalten"},
 	{"POST", "/webhooks", officeOnly, "webhooks.verwalten"},

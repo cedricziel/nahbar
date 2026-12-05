@@ -27,6 +27,9 @@ const (
 
 var scopeNames = map[Scope]string{ScopeOwn: "eigene", ScopeTeam: "team", ScopeAll: "alle"}
 
+// scopeLabels name the scopes for people to read.
+var scopeLabels = map[Scope]string{ScopeOwn: "Nur eigene", ScopeTeam: "Eigene Teams", ScopeAll: "Alle"}
+
 func (s Scope) String() string { return scopeNames[s] }
 
 func parseScope(name string) (Scope, bool) {
@@ -42,6 +45,7 @@ func parseScope(name string) (Scope, bool) {
 // may carry; a permission without scopes is granted as a whole.
 type Permission struct {
 	Key    string
+	Name   string
 	Module string
 	Scopes []Scope
 }
@@ -69,60 +73,61 @@ var (
 )
 
 var permissions = []Permission{
-	{Key: "uebersicht.lesen", Module: "kern", Scopes: allTeamOwn},
-	{Key: "zugaenge.verwalten", Module: "kern"},
-	{Key: "klienten.lesen", Module: "kern", Scopes: allOwn},
-	{Key: "klienten.bearbeiten", Module: "kern"},
-	{Key: "mitarbeitende.lesen", Module: "kern", Scopes: allOwn},
-	{Key: "mitarbeitende.bearbeiten", Module: "kern"},
-	{Key: "kataloge.bearbeiten", Module: "kern"},
-	{Key: "mandant.verwalten", Module: "kern"},
-	{Key: "module.verwalten", Module: "kern"},
-	{Key: "bankverbindung.lesen", Module: "kern"},
-	{Key: "datenschutz.verwalten", Module: "kern"},
-	{Key: "aenderungen.lesen", Module: "kern"},
-	{Key: "feiertage.lesen", Module: "kern"},
+	{Key: "uebersicht.lesen", Name: "Übersicht ansehen", Module: "kern", Scopes: allTeamOwn},
+	{Key: "zugaenge.verwalten", Name: "Zugänge verwalten", Module: "kern"},
+	{Key: "rollen.verwalten", Name: "Rollen verwalten", Module: "kern"},
+	{Key: "klienten.lesen", Name: "Kunden ansehen", Module: "kern", Scopes: allOwn},
+	{Key: "klienten.bearbeiten", Name: "Kunden bearbeiten", Module: "kern"},
+	{Key: "mitarbeitende.lesen", Name: "Mitarbeitende ansehen", Module: "kern", Scopes: allOwn},
+	{Key: "mitarbeitende.bearbeiten", Name: "Mitarbeitende bearbeiten", Module: "kern"},
+	{Key: "kataloge.bearbeiten", Name: "Leistungen, Kostenträger und Budgetsätze pflegen", Module: "kern"},
+	{Key: "mandant.verwalten", Name: "Mandant verwalten", Module: "kern"},
+	{Key: "module.verwalten", Name: "Module schalten", Module: "kern"},
+	{Key: "bankverbindung.lesen", Name: "Bankverbindung ansehen", Module: "kern"},
+	{Key: "datenschutz.verwalten", Name: "Datenschutz: Auskunft und Löschung", Module: "kern"},
+	{Key: "aenderungen.lesen", Name: "Änderungsverlauf ansehen", Module: "kern"},
+	{Key: "feiertage.lesen", Name: "Feiertage ansehen", Module: "kern"},
 
-	{Key: "dienstplan.lesen", Module: "einsatzplanung", Scopes: allTeam},
-	{Key: "dienstplan.bearbeiten", Module: "einsatzplanung", Scopes: allTeam},
+	{Key: "dienstplan.lesen", Name: "Dienstplan ansehen", Module: "einsatzplanung", Scopes: allTeam},
+	{Key: "dienstplan.bearbeiten", Name: "Dienstplan bearbeiten", Module: "einsatzplanung", Scopes: allTeam},
 
-	{Key: "einsaetze.lesen", Module: "einsaetze", Scopes: allTeamOwn},
-	{Key: "einsaetze.durchfuehren", Module: "einsaetze", Scopes: allTeamOwn},
-	{Key: "einsaetze.umplanen", Module: "einsaetze", Scopes: allTeam},
-	{Key: "anhaenge.lesen", Module: "einsaetze", Scopes: allTeamOwn},
-	{Key: "anhaenge.hochladen", Module: "einsaetze", Scopes: allTeamOwn},
-	{Key: "leistungsnachweise.lesen", Module: "einsaetze", Scopes: allOwn},
+	{Key: "einsaetze.lesen", Name: "Einsätze ansehen", Module: "einsaetze", Scopes: allTeamOwn},
+	{Key: "einsaetze.durchfuehren", Name: "Einsätze durchführen", Module: "einsaetze", Scopes: allTeamOwn},
+	{Key: "einsaetze.umplanen", Name: "Einsätze umplanen und vertreten", Module: "einsaetze", Scopes: allTeam},
+	{Key: "anhaenge.lesen", Name: "Anhänge ansehen", Module: "einsaetze", Scopes: allTeamOwn},
+	{Key: "anhaenge.hochladen", Name: "Anhänge hochladen", Module: "einsaetze", Scopes: allTeamOwn},
+	{Key: "leistungsnachweise.lesen", Name: "Leistungsnachweise ansehen", Module: "einsaetze", Scopes: allOwn},
 
-	{Key: "abwesenheiten.lesen", Module: "abwesenheiten", Scopes: allTeamOwn},
-	{Key: "abwesenheiten.beantragen", Module: "abwesenheiten", Scopes: allTeamOwn},
-	{Key: "abwesenheiten.freigeben", Module: "abwesenheiten", Scopes: allTeam},
+	{Key: "abwesenheiten.lesen", Name: "Abwesenheiten ansehen", Module: "abwesenheiten", Scopes: allTeamOwn},
+	{Key: "abwesenheiten.beantragen", Name: "Abwesenheiten beantragen", Module: "abwesenheiten", Scopes: allTeamOwn},
+	{Key: "abwesenheiten.freigeben", Name: "Abwesenheiten freigeben", Module: "abwesenheiten", Scopes: allTeam},
 
-	{Key: "fahrten.lesen", Module: "fahrtkosten", Scopes: allTeamOwn},
-	{Key: "fahrten.korrigieren", Module: "fahrtkosten", Scopes: allTeam},
-	{Key: "kilometersaetze.festlegen", Module: "fahrtkosten"},
-	{Key: "fahrtkostenabrechnungen.lesen", Module: "fahrtkosten", Scopes: allTeamOwn},
-	{Key: "fahrtkostenabrechnungen.erstellen", Module: "fahrtkosten"},
-	{Key: "fahrtkostenabrechnungen.einreichen", Module: "fahrtkosten", Scopes: allTeamOwn},
-	{Key: "fahrtkostenabrechnungen.freigeben", Module: "fahrtkosten", Scopes: allTeam},
-	{Key: "fahrtkostenabrechnungen.exportieren", Module: "fahrtkosten"},
+	{Key: "fahrten.lesen", Name: "Fahrten ansehen", Module: "fahrtkosten", Scopes: allTeamOwn},
+	{Key: "fahrten.korrigieren", Name: "Fahrten korrigieren", Module: "fahrtkosten", Scopes: allTeam},
+	{Key: "kilometersaetze.festlegen", Name: "Kilometersätze festlegen", Module: "fahrtkosten"},
+	{Key: "fahrtkostenabrechnungen.lesen", Name: "Fahrtkostenabrechnungen ansehen", Module: "fahrtkosten", Scopes: allTeamOwn},
+	{Key: "fahrtkostenabrechnungen.erstellen", Name: "Fahrtkostenabrechnungen erstellen", Module: "fahrtkosten"},
+	{Key: "fahrtkostenabrechnungen.einreichen", Name: "Fahrtkostenabrechnungen einreichen", Module: "fahrtkosten", Scopes: allTeamOwn},
+	{Key: "fahrtkostenabrechnungen.freigeben", Name: "Fahrtkostenabrechnungen freigeben", Module: "fahrtkosten", Scopes: allTeam},
+	{Key: "fahrtkostenabrechnungen.exportieren", Name: "Fahrtkostenabrechnungen exportieren", Module: "fahrtkosten"},
 
-	{Key: "rechnungen.lesen", Module: "abrechnung", Scopes: allOwn},
-	{Key: "rechnungen.erstellen", Module: "abrechnung"},
-	{Key: "rechnungen.ausstellen", Module: "abrechnung"},
-	{Key: "rechnungen.stornieren", Module: "abrechnung"},
-	{Key: "zahlungen.erfassen", Module: "abrechnung"},
+	{Key: "rechnungen.lesen", Name: "Rechnungen ansehen", Module: "abrechnung", Scopes: allOwn},
+	{Key: "rechnungen.erstellen", Name: "Rechnungen erstellen", Module: "abrechnung"},
+	{Key: "rechnungen.ausstellen", Name: "Rechnungen ausstellen", Module: "abrechnung"},
+	{Key: "rechnungen.stornieren", Name: "Rechnungen stornieren", Module: "abrechnung"},
+	{Key: "zahlungen.erfassen", Name: "Zahlungen erfassen", Module: "abrechnung"},
 
-	{Key: "mahnungen.lesen", Module: "mahnwesen"},
-	{Key: "mahnungen.erstellen", Module: "mahnwesen"},
-	{Key: "mahnwesen.einstellen", Module: "mahnwesen"},
+	{Key: "mahnungen.lesen", Name: "Mahnungen ansehen", Module: "mahnwesen"},
+	{Key: "mahnungen.erstellen", Name: "Mahnungen erstellen", Module: "mahnwesen"},
+	{Key: "mahnwesen.einstellen", Name: "Mahnwesen einstellen", Module: "mahnwesen"},
 
-	{Key: "buchhaltung.exportieren", Module: "buchhaltungsexport"},
-	{Key: "buchhaltung.einstellen", Module: "buchhaltungsexport"},
+	{Key: "buchhaltung.exportieren", Name: "Buchhaltung exportieren", Module: "buchhaltungsexport"},
+	{Key: "buchhaltung.einstellen", Name: "Buchhaltungsexport einstellen", Module: "buchhaltungsexport"},
 
-	{Key: "kundendokumente.lesen", Module: "kundendokumente"},
-	{Key: "kundendokumente.hochladen", Module: "kundendokumente"},
+	{Key: "kundendokumente.lesen", Name: "Kundendokumente ansehen", Module: "kundendokumente"},
+	{Key: "kundendokumente.hochladen", Name: "Kundendokumente hochladen", Module: "kundendokumente"},
 
-	{Key: "webhooks.verwalten", Module: "webhooks"},
+	{Key: "webhooks.verwalten", Name: "Webhooks verwalten", Module: "webhooks"},
 }
 
 // Account kinds: a login is linked either to an employee or to a client.
