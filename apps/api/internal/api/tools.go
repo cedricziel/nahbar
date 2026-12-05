@@ -281,9 +281,26 @@ func (s *Server) runTool(r *http.Request, name string, args map[string]any) (any
 	if err != nil {
 		return nil, err
 	}
+	return s.runFoundTool(r, tool, args)
+}
+
+// runFoundTool runs a tool that findTool approved and records the call. A
+// writing tool that names no action of its own leaves the default action
+// tool.<name>.
+func (s *Server) runFoundTool(r *http.Request, tool Tool, args map[string]any) (any, error) {
+	claims := claimsFrom(r.Context())
+	buf := actionBufferFrom(r.Context())
+	named := 0
+	if buf != nil {
+		named = buf.len()
+	}
 	result, err := s.runToolIsolated(r, tool, args, claims)
 	if err != nil {
-		s.audit(r, "assistant.tool.error", "tool", "", map[string]any{"tool": name, "args": args}, map[string]any{"error": err.Error()})
+		// The tool's work was rolled back, and so are the actions it named.
+		if buf != nil {
+			buf.truncate(named)
+		}
+		s.audit(r, "assistant.tool.error", "tool", "", map[string]any{"tool": tool.Name, "args": args}, map[string]any{"error": err.Error()})
 		return nil, err
 	}
 	// Only a tool that changes data records what it returned; a read-only one
@@ -292,8 +309,27 @@ func (s *Server) runTool(r *http.Request, name string, args map[string]any) (any
 	if tool.Write {
 		audited = result
 	}
-	s.audit(r, "assistant.tool", "tool", "", map[string]any{"tool": name, "args": args}, audited)
+	own := buf != nil && buf.len() > named
+	s.audit(r, "assistant.tool", "tool", "", map[string]any{"tool": tool.Name, "args": args}, audited)
+	if tool.Write && !own {
+		s.audit(r, "tool."+tool.Name, "tool", firstUUIDArg(args), nil, map[string]string{"tool": tool.Name})
+	}
 	return result, nil
+}
+
+// firstUUIDArg is the first argument, in name order, whose value is a UUID.
+func firstUUIDArg(args map[string]any) string {
+	keys := make([]string, 0, len(args))
+	for k := range args {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		if v, ok := args[k].(string); ok && mustUUID(v) {
+			return v
+		}
+	}
+	return ""
 }
 
 // runToolIsolated runs the tool in a savepoint. A failing statement would

@@ -12,6 +12,9 @@ import (
 // handler narrows the data itself).
 type routeSpec struct {
 	Method, Pattern, Module, Permission string
+	// Dispatch marks a route that runs tools; each tool call records its own
+	// action, so the route adds no default action.
+	Dispatch bool
 }
 
 // moduleRouter registers the routes of one module.
@@ -20,6 +23,9 @@ type moduleRouter struct {
 	r      chi.Router
 	module string
 	prefix string
+	// wrap replaces the handlers of the module's routes; tests use it to
+	// exercise the routing without the handlers.
+	wrap func(http.HandlerFunc) http.HandlerFunc
 }
 
 // moduleRoutes lists each module's route registration in mounting order.
@@ -49,17 +55,31 @@ func (s *Server) mountModules(r chi.Router, prefix string) {
 // handle registers a route of the module, guarded by permission unless that
 // is empty. A permission must belong to the catalog.
 func (m moduleRouter) handle(method, pattern, permission string, h http.HandlerFunc) {
+	m.register(routeSpec{Method: method, Pattern: pattern, Permission: permission}, h)
+}
+
+// dispatch registers a route that runs tools, open to every signed-in caller.
+func (m moduleRouter) dispatch(method, pattern string, h http.HandlerFunc) {
+	m.register(routeSpec{Method: method, Pattern: pattern, Dispatch: true}, h)
+}
+
+func (m moduleRouter) register(spec routeSpec, h http.HandlerFunc) {
+	method, pattern, permission := spec.Method, spec.Pattern, spec.Permission
 	if permission != "" {
 		if _, ok := permissionByKey[permission]; !ok {
 			panic(fmt.Sprintf("route %s %s: unknown permission %q", method, pattern, permission))
 		}
 	}
-	m.s.routes = append(m.s.routes, routeSpec{Method: method, Pattern: m.prefix + pattern, Module: m.module, Permission: permission})
+	spec.Pattern, spec.Module = m.prefix+pattern, m.module
+	m.s.routes = append(m.s.routes, spec)
+	if m.wrap != nil {
+		h = m.wrap(h)
+	}
 	r := m.r.With(moduleOn(m.module))
 	if permission != "" {
 		r = r.With(m.s.need(permission))
 	}
-	r.Method(method, pattern, h)
+	r.With(m.s.recordAction(spec)).Method(method, pattern, h)
 }
 
 func (m moduleRouter) get(pattern, permission string, h http.HandlerFunc) {

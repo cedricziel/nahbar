@@ -12,9 +12,9 @@
 
 ## 3. Vorgänge
 
-- [ ] 3.1 Middleware `recordAction` in `moduleRouter.handle`; `Server.audit` puffert statt zu schreiben; Standardvorgang; Test über `s.routes` für jede schreibende Route besteht
-- [ ] 3.2 `runTool` nutzt den Puffer; Standardvorgang `tool.<name>`; Werkzeugtests bestehen
-- [ ] 3.3 Bestehende Aktionsnamen unverändert; Webhook-Tests bestehen
+- [x] 3.1 Middleware `recordAction` in `moduleRouter.handle`; `Server.audit` puffert statt zu schreiben; Standardvorgang; Test über `s.routes` für jede schreibende Route besteht
+- [x] 3.2 `runTool` nutzt den Puffer; Standardvorgang `tool.<name>`; Werkzeugtests bestehen
+- [x] 3.3 Bestehende Aktionsnamen unverändert; Webhook-Tests bestehen
 
 ## 4. Zugriffsprotokoll
 

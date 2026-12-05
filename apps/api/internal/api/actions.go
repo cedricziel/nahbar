@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 )
 
@@ -23,20 +22,20 @@ func (tc *ToolContext) env() actionEnv {
 	return actionEnv{Ctx: tc.Ctx, Q: tc.Q, Claims: tc.Claims}
 }
 
-// audit records a business event with the actor, channel and request the
-// transaction carries. A failed write panics with auditFailure; see tenantTx.
+// audit names a business event with the actor, channel and request the
+// transaction carries. Inside a request the routing writes it when the answer
+// goes out (see recordAction); elsewhere it is written at once. A failed write
+// panics with auditFailure; see tenantTx.
 func (e actionEnv) audit(action, entity, entityID string, before, after any) {
 	if e.Claims == nil {
 		return
 	}
-	b, _ := json.Marshal(before)
-	a, _ := json.Marshal(after)
-	if _, err := e.Q.Exec(e.Ctx, `
-		INSERT INTO audit_log (tenant_id, user_id, api_key_id, oauth_grant_id, role, action, entity, entity_id, before, after)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
-		e.Claims.TenantID, e.Claims.UserID, nilIfEmpty(e.Claims.APIKeyID), nilIfEmpty(e.Claims.OAuthGrantID), nilIfEmpty(e.Claims.roleKeys()), action, entity, nilIfEmpty(entityID), nullJSON(b), nullJSON(a)); err != nil {
-		panic(auditFailure{err})
+	a := newBufferedAction(e.Claims, action, entity, entityID, before, after)
+	if buf := actionBufferFrom(e.Ctx); buf != nil {
+		buf.add(a)
+		return
 	}
+	a.write(e.Ctx, e.Q)
 }
 
 // actionError is a refusal of a business action. Message is the English text

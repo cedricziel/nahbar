@@ -46,6 +46,7 @@ func (s *Server) idempotent(next http.HandlerFunc) http.HandlerFunc {
 		case err == nil:
 			w.Header().Set("Content-Type", "application/json; charset=utf-8")
 			w.Header().Set("Idempotent-Replayed", "true")
+			markReplayed(r.Context())
 			w.WriteHeader(status)
 			_, _ = w.Write([]byte(response))
 		case err != pgx.ErrNoRows:
