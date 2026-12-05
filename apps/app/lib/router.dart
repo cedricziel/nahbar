@@ -156,6 +156,7 @@ GoRouter createRouter(String initialLocation) => GoRouter(
           builder: (_, state) => InvoicesPage(
             key: ValueKey(state.uri.query),
             initialFilter: state.uri.queryParameters['status'] ?? 'all',
+            initialClient: state.uri.queryParameters['client'] ?? '',
             initialTeam: state.uri.queryParameters['team'] ?? '',
             initialLocation: state.uri.queryParameters['location'] ?? '',
           ),

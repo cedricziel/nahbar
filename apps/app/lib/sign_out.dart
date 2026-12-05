@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import 'app_state.dart';
+import 'palette/palette_recents.dart';
 import 'widgets.dart';
 
 /// Signs out and returns to the login screen. Captures that have not reached
@@ -23,5 +24,6 @@ Future<void> signOutAndLeave(BuildContext context, {AppState? state}) async {
     if (!confirmed) return;
   }
   await session.signOut();
+  await paletteRecents.clearAll();
   if (context.mounted) context.go('/login');
 }

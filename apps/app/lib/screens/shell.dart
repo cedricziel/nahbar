@@ -630,7 +630,7 @@ class _TopBar extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          if (!compact) const GlobalSearch(),
+          compact ? const SearchIconButton() : const GlobalSearch(),
           if (!compact) ...[
             const SizedBox(width: 14),
             Container(

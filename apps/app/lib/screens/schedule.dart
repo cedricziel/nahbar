@@ -27,6 +27,44 @@ class _SchedulePageState extends State<SchedulePage> {
   late ScheduleFilter _filter = ScheduleFilter.fromQuery(widget.query);
   int _mobileDay = DateTime.now().weekday <= 5 ? DateTime.now().weekday : 1;
 
+  /// The day asked for with `?date=`, shown in its week and marked.
+  DateTime? _focus;
+
+  @override
+  void initState() {
+    super.initState();
+    _showDate(widget.query['date'], rebuild: false);
+  }
+
+  /// Whether [day] is the one to point at: the requested date, else today's
+  /// weekday.
+  bool _marked(DateTime day) => _focus == null
+      ? day.weekday == DateTime.now().weekday
+      : DateUtils.isSameDay(day, _focus);
+
+  void _showDate(String? text, {required bool rebuild}) {
+    final date = text == null ? null : DateTime.tryParse(text);
+    if (date == null) return;
+    final day = DateUtils.dateOnly(date);
+    final monday = DateTime(day.year, day.month, day.day - (day.weekday - 1));
+    void apply() {
+      _focus = day;
+      _mobileDay = day.weekday;
+      if (!appState.connected) {
+        final weeks =
+            monday.difference(AppState.currentMonday()).inHours / (24 * 7);
+        _weekOffset = weeks.round();
+      }
+    }
+
+    rebuild ? setState(apply) : apply();
+    if (appState.connected) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) runApiAction(context, () => appState.loadSchedule(monday));
+      });
+    }
+  }
+
   DateTime get _monday => appState.connected
       ? appState.scheduleWeek ?? AppState.currentMonday()
       : _offsetWeek(AppState.currentMonday(), _weekOffset);
@@ -36,6 +74,9 @@ class _SchedulePageState extends State<SchedulePage> {
     super.didUpdateWidget(oldWidget);
     if (widget.query != oldWidget.query) {
       _filter = ScheduleFilter.fromQuery(widget.query);
+      if (widget.query['date'] != oldWidget.query['date']) {
+        _showDate(widget.query['date'], rebuild: false);
+      }
     }
   }
 
@@ -195,7 +236,7 @@ class _SchedulePageState extends State<SchedulePage> {
                                   vertical: 8,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: d.weekday == DateTime.now().weekday
+                                  color: _marked(d)
                                       ? NahbarColors.tealSoft
                                       : NahbarColors.paper,
                                   borderRadius: BorderRadius.circular(8),
@@ -215,8 +256,7 @@ class _SchedulePageState extends State<SchedulePage> {
                                       style: TextStyle(
                                         fontSize: 10,
                                         fontWeight: FontWeight.w700,
-                                        color:
-                                            d.weekday == DateTime.now().weekday
+                                        color: _marked(d)
                                             ? NahbarColors.teal
                                             : NahbarColors.muted,
                                       ),
@@ -226,8 +266,7 @@ class _SchedulePageState extends State<SchedulePage> {
                                       style: TextStyle(
                                         fontSize: 13,
                                         fontWeight: FontWeight.w700,
-                                        color:
-                                            d.weekday == DateTime.now().weekday
+                                        color: _marked(d)
                                             ? NahbarColors.teal
                                             : NahbarColors.ink,
                                       ),

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'app_state.dart';
+import 'palette/palette_recents.dart';
 
 /// How long a signed-in device may sit untouched before the app signs out.
 const sessionInactivityLimit = Duration(minutes: 15);
@@ -96,6 +97,7 @@ class _SessionLockScopeState extends State<SessionLockScope>
       'Aus Sicherheitsgründen wurdest du nach ${widget.limit.inMinutes} Minuten '
       'ohne Eingabe abgemeldet. Bitte melde dich erneut an.',
     );
+    unawaited(paletteRecents.clearAll());
     widget.onExpired();
   }
 

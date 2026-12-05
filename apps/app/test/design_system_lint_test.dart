@@ -56,7 +56,7 @@ const _rules = [
     'inline font sizes',
     r'fontSize:',
     'an AppText style from theme.dart',
-    327,
+    325,
     ['lib/theme.dart'],
   ),
   _Rule(

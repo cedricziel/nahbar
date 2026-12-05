@@ -41,7 +41,9 @@ it prints the last 50 lines of the API log.
    that the API's CORS preflight allows that origin.
 7. With `--stories`, starts chromedriver on a free port and runs each
    `apps/app/integration_test/*_test.dart` with `flutter drive -d web-server --headless`
-   against that API. The API allows CORS from the story port.
+   against that API. The API allows CORS from the story port. These include the command palette
+   stories in `befehlspalette_test.dart`: shortcuts, keyboard opening, commands per role,
+   recents, "morgen" and "überfällig".
 8. A trap on exit, error, `INT` and `TERM` stops chromedriver, the web server, the API and Postgres, then
    deletes the temp directory. Nothing is left behind, even on failure.
 
