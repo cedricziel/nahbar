@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 
 import '../app_state.dart';
 import '../budget_overrun.dart';
+import '../csv_export.dart';
+import '../download.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -45,6 +47,10 @@ class _BudgetsPageState extends State<BudgetsPage> {
             subtitle:
                 '${monthDe(DateTime.now())} · Entlastungsbetrag und Verhinderungspflege im Blick',
             actions: [
+              ExportButton(
+                state: _state,
+                file: visible.isEmpty ? null : () => _budgetsCsv(visible),
+              ),
               FilledButton.icon(
                 onPressed: _state.connected
                     ? null
@@ -330,11 +336,6 @@ class _BudgetRow extends StatelessWidget {
         : client.budgetPercent >= 80
         ? NahbarColors.amber
         : NahbarColors.teal;
-    final status = client.budgetPercent >= 100
-        ? 'Überschritten'
-        : client.budgetPercent >= 80
-        ? 'Fast ausgeschöpft'
-        : 'Im Rahmen';
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: const BoxDecoration(
@@ -424,7 +425,7 @@ class _BudgetRow extends StatelessWidget {
               ],
             ),
           ),
-          Cell(StatusChip(status, color)),
+          Cell(StatusChip(client.budgetLabel, color)),
           SizedBox(
             width: 90,
             child: _ReleaseButton(client: client, state: state),
@@ -578,6 +579,32 @@ class _ReleaseRow extends StatelessWidget {
     );
   }
 }
+
+Download _budgetsCsv(List<Client> clients) => csvDownload('budgets', [
+  CsvTable(
+    [
+      'Kunde',
+      'Pflegegrad',
+      'Budget (€)',
+      'Verbraucht (€)',
+      'Rest (€)',
+      'Auslastung (%)',
+      'Status',
+    ],
+    [
+      for (final c in clients)
+        [
+          c.name,
+          c.careLevel,
+          CsvNumber.cents(c.budgetCents),
+          CsvNumber.cents(c.usedCents),
+          CsvNumber.cents(c.remainingCents),
+          CsvNumber(c.budgetPercent, 0),
+          c.budgetLabel,
+        ],
+    ],
+  ),
+]);
 
 class _MobileBudgetList extends StatelessWidget {
   const _MobileBudgetList({required this.clients, required this.state});

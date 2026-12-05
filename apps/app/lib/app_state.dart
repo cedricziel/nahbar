@@ -717,7 +717,12 @@ class AppState extends ChangeNotifier {
         'Der Download ist nur mit verbundener API verfügbar.',
       );
     }
-    final file = await _api.download(path, query: query);
+    await saveFile(await _api.download(path, query: query));
+  }
+
+  /// Hands [file] to the platform, also without a connection: the exports
+  /// the app builds from its loaded lists need no API.
+  Future<void> saveFile(Download file) async {
     try {
       await _saver(file);
     } on Exception {

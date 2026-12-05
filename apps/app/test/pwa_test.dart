@@ -11,9 +11,9 @@ import 'package:flutter_test/flutter_test.dart';
 }
 
 void main() {
-  final manifest =
-      jsonDecode(File('web/manifest.json').readAsStringSync())
-          as Map<String, dynamic>;
+  final manifest = jsonDecode(
+    File('web/manifest.json').readAsStringSync(),
+  ) as Map<String, dynamic>;
   final index = File('web/index.html').readAsStringSync();
 
   group('web manifest', () {
@@ -36,7 +36,11 @@ void main() {
             (i) => i['sizes'] == '${size}x$size' && i['purpose'] == purpose,
           );
           final file = File('web/${icon['src']}');
-          expect(file.existsSync(), isTrue, reason: '${icon['src']} is missing');
+          expect(
+            file.existsSync(),
+            isTrue,
+            reason: '${icon['src']} is missing',
+          );
           expect(pngSize(file), (size, size), reason: icon['src'] as String);
         }
       }

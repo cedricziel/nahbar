@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 
 import '../api_mapping.dart';
 import '../app_state.dart';
+import '../csv_export.dart';
+import '../download.dart';
 import '../models.dart';
 import 'client_dialog.dart';
 import 'client_documents.dart';
@@ -51,6 +53,9 @@ class _ClientsPageState extends State<ClientsPage> {
                   icon: const Icon(Icons.inventory_2_outlined, size: 16),
                   label: const Text('Archiv'),
                 ),
+              ExportButton(
+                file: clients.isEmpty ? null : () => _clientsCsv(clients),
+              ),
               FilledButton.icon(
                 onPressed: appState.canManageOffice
                     ? () => showClientDialog(context)
@@ -183,6 +188,38 @@ class _ClientsPageState extends State<ClientsPage> {
     );
   }
 }
+
+Download _clientsCsv(List<Client> clients) => csvDownload('kunden', [
+  CsvTable(
+    [
+      'Name',
+      'Ort',
+      'Geburtsdatum',
+      'Alter',
+      'Pflegegrad',
+      'Kostenträger',
+      'Abrechnung',
+      'Budget (€)',
+      'Verbraucht (€)',
+      'Status',
+    ],
+    [
+      for (final c in clients)
+        [
+          c.name,
+          c.city,
+          c.birthDate,
+          c.age,
+          c.careLevel,
+          c.payer,
+          c.billingMode,
+          CsvNumber.cents(c.budgetCents),
+          CsvNumber.cents(c.usedCents),
+          c.statusLabel,
+        ],
+    ],
+  ),
+]);
 
 class _FilterChip extends StatelessWidget {
   const _FilterChip({required this.label, required this.active});
@@ -382,11 +419,7 @@ class _ClientRow extends StatelessWidget {
             ),
             Cell(
               StatusChip(
-                client.status == 'active'
-                    ? 'Aktiv'
-                    : client.status == 'paused'
-                    ? 'Pausiert'
-                    : 'Beendet',
+                client.statusLabel,
                 client.status == 'active'
                     ? NahbarColors.green
                     : client.status == 'paused'
@@ -476,6 +509,7 @@ class ClientDetailPage extends StatelessWidget {
       id: client.id,
       backToList: () => context.go('/clients'),
     );
+    final clientVisits = appState.visits.where((v) => v.belongsTo(client));
     return Scaffold(
       backgroundColor: NahbarColors.sand,
       body: Column(
@@ -486,11 +520,6 @@ class ClientDetailPage extends StatelessWidget {
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final wide = constraints.maxWidth >= 760;
-                final statusLabel = client.status == 'active'
-                    ? 'Aktiv'
-                    : client.status == 'paused'
-                    ? 'Pausiert'
-                    : 'Beendet';
                 return SizedBox(
                   height: 70,
                   child: Row(
@@ -533,7 +562,7 @@ class ClientDetailPage extends StatelessWidget {
                         CareLevelChip(client.careLevel),
                         const SizedBox(width: 8),
                         StatusChip(
-                          statusLabel,
+                          client.statusLabel,
                           client.status == 'active'
                               ? NahbarColors.green
                               : NahbarColors.amber,
@@ -785,24 +814,19 @@ class ClientDetailPage extends StatelessWidget {
                   SectionCard(
                     title: 'Letzte Einsätze',
                     subtitle: 'Aus dem aktuellen Monat',
+                    action: TextButton(
+                      onPressed: () => context.go(
+                        Uri(
+                          path: '/termine',
+                          queryParameters: {'client': client.id},
+                        ).toString(),
+                      ),
+                      child: const Text('Alle anzeigen'),
+                    ),
                     child: Column(
                       children: [
-                        for (final v
-                            in appState.visits
-                                .where(
-                                  (v) => v.clientId == null
-                                      ? v.clientName == client.name
-                                      : v.clientId == client.id,
-                                )
-                                .take(4))
-                          _VisitHistory(v),
-                        if (appState.visits
-                            .where(
-                              (v) => v.clientId == null
-                                  ? v.clientName == client.name
-                                  : v.clientId == client.id,
-                            )
-                            .isEmpty)
+                        for (final v in clientVisits.take(4)) _VisitHistory(v),
+                        if (clientVisits.isEmpty)
                           const Padding(
                             padding: EdgeInsets.all(18),
                             child: Text(

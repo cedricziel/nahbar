@@ -120,7 +120,13 @@ GoRouter createRouter(String initialLocation) => GoRouter(
           AdminShell(location: state.uri.path, child: child),
       routes: [
         GoRoute(path: '/dashboard', builder: (_, _) => const DashboardPage()),
-        GoRoute(path: '/termine', builder: (_, _) => const TerminePage()),
+        GoRoute(
+          path: '/termine',
+          builder: (_, state) => TerminePage(
+            key: ValueKey(state.uri.query),
+            clientId: state.uri.queryParameters['client'],
+          ),
+        ),
         GoRoute(path: '/clients', builder: (_, _) => const ClientsPage()),
         GoRoute(path: '/budgets', builder: (_, _) => const BudgetsPage()),
         GoRoute(path: '/employees', builder: (_, _) => const EmployeesPage()),

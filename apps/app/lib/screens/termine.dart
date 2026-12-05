@@ -2,13 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../app_state.dart';
+import '../csv_export.dart';
+import '../download.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'schedule.dart' show showAssignmentDialog;
 
 class TerminePage extends StatefulWidget {
-  const TerminePage({super.key});
+  /// A [clientId] narrows the page to the visits and recurring appointments
+  /// of that client.
+  const TerminePage({super.key, this.clientId});
+
+  final String? clientId;
 
   @override
   State<TerminePage> createState() => _TerminePageState();
@@ -25,16 +31,23 @@ class _TerminePageState extends State<TerminePage> {
 
   @override
   Widget build(BuildContext context) {
+    final client = appState.clients
+        .where((c) => c.id == widget.clientId)
+        .firstOrNull;
+    final visits = client == null
+        ? appState.visits
+        : appState.visits.where((v) => v.belongsTo(client)).toList();
+    final slots = client == null
+        ? appState.assignments
+        : appState.assignments.where((a) => a.belongsTo(client)).toList();
     final days = List.generate(7, (i) => _monday.add(Duration(days: i)));
     final live = appState.connected;
     final today = DateTime.now();
     final selectedDate = days[_weekday - 1];
     final todayVisits = live
-        ? appState.visits
-              .where((v) => DateUtils.isSameDay(v.start, today))
-              .toList()
-        : appState.visits;
-    final weekVisits = appState.visits.where(
+        ? visits.where((v) => DateUtils.isSameDay(v.start, today)).toList()
+        : visits;
+    final weekVisits = visits.where(
       (v) =>
           !v.start.isBefore(_monday) &&
           v.start.isBefore(days.last.add(const Duration(days: 1))),
@@ -45,9 +58,14 @@ class _TerminePageState extends State<TerminePage> {
               .toList()
         : todayVisits;
     final showVisits = live || _weekday == today.weekday;
-    final selectedAssignments = appState.assignments
+    final selectedAssignments = slots
         .where((a) => a.weekday == _weekday)
         .toList();
+    final Download Function()? export = showVisits
+        ? (selectedVisits.isEmpty ? null : () => _visitsCsv(selectedVisits))
+        : (selectedAssignments.isEmpty
+              ? null
+              : () => _assignmentsCsv(selectedAssignments, selectedDate));
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
@@ -59,6 +77,7 @@ class _TerminePageState extends State<TerminePage> {
             subtitle:
                 '${dateDe(DateTime.now())} · Einsätze, Zeiten und offene Nachweise',
             actions: [
+              ExportButton(file: export),
               FilledButton.icon(
                 onPressed:
                     !appState.canPlan ||
@@ -82,6 +101,17 @@ class _TerminePageState extends State<TerminePage> {
               ),
             ],
           ),
+          if (client != null) ...[
+            const SizedBox(height: 12),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: InputChip(
+                label: Text('Kunde: ${client.name}'),
+                deleteButtonTooltipMessage: 'Filter entfernen',
+                onDeleted: () => context.go('/termine'),
+              ),
+            ),
+          ],
           const SizedBox(height: 18),
           Wrap(
             spacing: 14,
@@ -102,12 +132,11 @@ class _TerminePageState extends State<TerminePage> {
                 width: 250,
                 child: KpiCard(
                   label: 'Diese Woche',
-                  value:
-                      '${live ? weekVisits.length : appState.assignments.length}',
+                  value: '${live ? weekVisits.length : slots.length}',
                   icon: Icons.event_note_outlined,
                   color: NahbarColors.blue,
                   footnote:
-                      '${live ? weekVisits.where((v) => v.start.weekday <= 5).length : appState.assignments.where((a) => a.weekday <= 5).length} Termine von Montag bis Freitag',
+                      '${live ? weekVisits.where((v) => v.start.weekday <= 5).length : slots.where((a) => a.weekday <= 5).length} Termine von Montag bis Freitag',
                 ),
               ),
               SizedBox(
@@ -191,7 +220,7 @@ class _TerminePageState extends State<TerminePage> {
                             ),
                             const SizedBox(height: 3),
                             Text(
-                              '${appState.assignments.where((a) => a.weekday == d.weekday).length}',
+                              '${slots.where((a) => a.weekday == d.weekday).length}',
                               style: TextStyle(
                                 fontSize: 9.5,
                                 color: _weekday == d.weekday
@@ -247,21 +276,14 @@ class _TerminePageState extends State<TerminePage> {
                 subtitle: 'Aus dem veröffentlichten Plan',
                 child: Column(
                   children: [
-                    for (var i = 0; i < 5; i++)
-                      _NextRow(
-                        assignment: appState
-                            .assignments[i % appState.assignments.length],
-                        date: _monday.add(
-                          Duration(
-                            days:
-                                appState
-                                    .assignments[i %
-                                        appState.assignments.length]
-                                    .weekday -
-                                1,
+                    if (slots.isNotEmpty)
+                      for (var i = 0; i < 5; i++)
+                        _NextRow(
+                          assignment: slots[i % slots.length],
+                          date: _monday.add(
+                            Duration(days: slots[i % slots.length].weekday - 1),
                           ),
                         ),
-                      ),
                   ],
                 ),
               );
@@ -368,6 +390,62 @@ class _TerminePageState extends State<TerminePage> {
   }
 }
 
+const _appointmentHeaders = [
+  'Datum',
+  'Beginn',
+  'Ende',
+  'Kunde',
+  'Leistung',
+  'Mitarbeiter:in',
+  'Adresse',
+  'Status',
+];
+
+String _visitStatusLabel(Visit visit) => switch (visit.status) {
+  'completed' => 'Abgeschlossen',
+  'in_progress' => 'Läuft',
+  _ => 'Geplant',
+};
+
+Download _visitsCsv(List<Visit> visits) => csvDownload('termine', [
+  CsvTable(_appointmentHeaders, [
+    for (final v in visits)
+      [
+        v.start,
+        timeDe(v.start),
+        timeDe(v.end),
+        v.clientName,
+        v.serviceName,
+        v.employeeName,
+        v.address,
+        _visitStatusLabel(v),
+      ],
+  ]),
+]);
+
+/// The recurring appointments of a weekday, which have no address or status
+/// of their own yet.
+Download _assignmentsCsv(List<Assignment> slots, DateTime day) =>
+    csvDownload('termine', [
+      CsvTable(_appointmentHeaders, [
+        for (final a in slots)
+          [
+            day,
+            a.start,
+            a.end,
+            a.clientName,
+            a.serviceName,
+            appState.employees
+                    .where((e) => e.id == a.employeeId)
+                    .firstOrNull
+                    ?.name ??
+                '',
+            '',
+            'Geplant',
+          ],
+      ]),
+    ]);
+
 class _AppointmentRow extends StatelessWidget {
   const _AppointmentRow({required this.visit});
   final Visit visit;
@@ -379,11 +457,7 @@ class _AppointmentRow extends StatelessWidget {
       'in_progress' => NahbarColors.amber,
       _ => NahbarColors.blue,
     };
-    final label = switch (visit.status) {
-      'completed' => 'Abgeschlossen',
-      'in_progress' => 'Läuft',
-      _ => 'Geplant',
-    };
+    final label = _visitStatusLabel(visit);
     final time =
         '${visit.start.hour.toString().padLeft(2, '0')}:${visit.start.minute.toString().padLeft(2, '0')} – '
         '${visit.end.hour.toString().padLeft(2, '0')}:${visit.end.minute.toString().padLeft(2, '0')}';
@@ -509,6 +583,17 @@ class _AppointmentRow extends StatelessWidget {
                 ),
               ),
               StatusChip(label, color),
+              const SizedBox(width: 8),
+              IconButton(
+                tooltip: 'Einsatz öffnen',
+                onPressed: () => context.push('/visits/${visit.id}'),
+                icon: const Icon(
+                  Icons.chevron_right,
+                  size: 18,
+                  color: NahbarColors.muted,
+                ),
+                visualDensity: VisualDensity.compact,
+              ),
             ],
           );
         },

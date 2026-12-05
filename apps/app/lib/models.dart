@@ -26,6 +26,17 @@ String einsaetze(int n) => n == 1 ? '1 Einsatz' : '$n Einsätze';
 String dateShort(DateTime d) => _dateShort.format(d);
 String monthDe(DateTime d) => _month.format(d);
 String weekdayDe(DateTime d) => _weekday.format(d);
+
+/// Monday first, to index with `DateTime.weekday - 1`.
+const weekdayNames = [
+  'Montag',
+  'Dienstag',
+  'Mittwoch',
+  'Donnerstag',
+  'Freitag',
+  'Samstag',
+  'Sonntag',
+];
 String weekdayShort(DateTime d) => _weekdayShort.format(d);
 String timeDe(DateTime d) => _time.format(d);
 String hours(double h) => '${h.toStringAsFixed(1).replaceAll('.', ',')} h';
@@ -84,6 +95,12 @@ class Client {
   double get budgetPercent =>
       budgetCents == 0 ? 0 : usedCents / budgetCents * 100;
   int get remainingCents => budgetCents - usedCents;
+
+  String get budgetLabel => budgetPercent >= 100
+      ? 'Überschritten'
+      : budgetPercent >= 80
+      ? 'Fast ausgeschöpft'
+      : 'Im Rahmen';
   final String? payerId;
   final bool assignmentSigned;
   final List<ClientContact> contacts;
@@ -99,6 +116,13 @@ class Client {
   final DateTime? assignmentValidUntil;
 
   String get address => '$street, $zip $city';
+
+  String get statusLabel => switch (status) {
+    'active' => 'Aktiv',
+    'paused' => 'Pausiert',
+    _ => 'Beendet',
+  };
+
   int get age {
     final now = DateTime.now();
     var years = now.year - birthDate.year;
@@ -372,6 +396,10 @@ class Assignment {
   bool get needsPublishing =>
       publishState == 'draft' || publishState == 'changed';
 
+  /// Rows from older data carry no client id, only the name.
+  bool belongsTo(Client client) =>
+      clientId == null ? clientName == client.name : clientId == client.id;
+
   /// The same slot on another day, time or employee.
   Assignment movedTo({
     required int weekday,
@@ -445,6 +473,11 @@ class Visit {
   final String publishState;
   final String id;
   final String? clientId;
+
+  /// Demo visits carry no client id, only the name.
+  bool belongsTo(Client client) =>
+      clientId == null ? clientName == client.name : clientId == client.id;
+
   final DateTime? actualStart;
   final DateTime? actualEnd;
   final String clientName;
@@ -506,6 +539,11 @@ class Absence {
   final double days;
   String status;
   final String note;
+
+  /// Demo absences carry no employee id, only the name.
+  bool isOf(Employee employee) => employeeId == null
+      ? employeeName == employee.name
+      : employeeId == employee.id;
 
   String get typeLabel => switch (type) {
     'vacation' => 'Urlaub',
