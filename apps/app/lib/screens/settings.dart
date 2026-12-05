@@ -10,25 +10,44 @@ import 'billing_details.dart';
 import 'catalog_dialogs.dart';
 import 'dunning_fees.dart';
 import 'mileage_rate.dart';
+import 'modules.dart';
 import 'personal_data.dart';
 import 'users.dart';
 import 'webhooks.dart';
 
 class SettingsPage extends StatelessWidget {
-  const SettingsPage({super.key});
+  const SettingsPage({super.key, this.initialTab});
+
+  /// The label of the tab to open first, e.g. `Module`.
+  final String? initialTab;
 
   @override
   Widget build(BuildContext context) {
     final manageUsers =
         appState.connected && appState.can('zugaenge.verwalten');
-    final adminTabs = [
+    final tabs = [
       if (manageUsers)
         ('Benutzer & Zugänge', const SingleChildScrollView(child: UsersCard())),
       if (appState.canManageWebhooks)
         ('Webhooks', const SingleChildScrollView(child: WebhooksCard())),
+      ('Leistungen & Preise', _ServicesTab()),
+      ('Kostenträger', _PayersTab()),
+      ('Mandant', _TenantTab()),
+      ('Rechnungsdaten', SingleChildScrollView(child: BillingDetailsCard())),
+      if (appState.access.moduleActive('fahrtkosten'))
+        ('Fahrtkosten', SingleChildScrollView(child: MileageRateCard())),
+      if (appState.access.moduleActive('mahnwesen'))
+        ('Mahnwesen', SingleChildScrollView(child: DunningFeesCard())),
+      ('Datenschutz', SingleChildScrollView(child: RetentionCard())),
+      if (appState.can('module.verwalten'))
+        ('Module', const SingleChildScrollView(child: ModulesCard())),
+      ('Rollen & Rechte', _RolesTab()),
     ];
     return DefaultTabController(
-      length: 8 + adminTabs.length,
+      length: tabs.length,
+      initialIndex: tabs
+          .indexWhere((tab) => tab.$1 == initialTab)
+          .clamp(0, tabs.length - 1),
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
@@ -67,35 +86,13 @@ class SettingsPage extends StatelessWidget {
                 unselectedLabelColor: NahbarColors.muted,
                 indicatorColor: NahbarColors.teal,
                 dividerColor: NahbarColors.border,
-                tabs: [
-                  for (final (label, _) in adminTabs) Tab(text: label),
-                  const Tab(text: 'Leistungen & Preise'),
-                  const Tab(text: 'Kostenträger'),
-                  const Tab(text: 'Mandant'),
-                  const Tab(text: 'Rechnungsdaten'),
-                  const Tab(text: 'Fahrtkosten'),
-                  const Tab(text: 'Mahnwesen'),
-                  const Tab(text: 'Datenschutz'),
-                  const Tab(text: 'Rollen & Rechte'),
-                ],
+                tabs: [for (final (label, _) in tabs) Tab(text: label)],
               ),
             ),
             const SizedBox(height: 16),
             SizedBox(
               height: 560,
-              child: TabBarView(
-                children: [
-                  for (final (_, view) in adminTabs) view,
-                  _ServicesTab(),
-                  _PayersTab(),
-                  _TenantTab(),
-                  SingleChildScrollView(child: BillingDetailsCard()),
-                  SingleChildScrollView(child: MileageRateCard()),
-                  SingleChildScrollView(child: DunningFeesCard()),
-                  SingleChildScrollView(child: RetentionCard()),
-                  _RolesTab(),
-                ],
-              ),
+              child: TabBarView(children: [for (final (_, view) in tabs) view]),
             ),
           ],
         ),
