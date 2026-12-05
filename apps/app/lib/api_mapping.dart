@@ -84,6 +84,20 @@ BudgetSummary budgetSummaryFromJson(Json row) => BudgetSummary(
   verhinderungAvailableCents: row.integer('verhinderungAvailableCents'),
 );
 
+BudgetAdjustment _budgetAdjustmentFromJson(Json row) => BudgetAdjustment(
+  id: row.text('id'),
+  kind: row.text('kind'),
+  fund: row.text('fund'),
+  year: row.integer('year'),
+  date: row.optionalDay('date'),
+  amountCents: row.integer('amountCents'),
+  note: row.text('note'),
+);
+
+/// The adjustments of a budget account answer.
+List<BudgetAdjustment> budgetAdjustmentsFromJson(Json account) =>
+    account.rows('adjustments').map(_budgetAdjustmentFromJson).toList();
+
 Json clientToJson(Client client) => {
   'firstName': client.firstName,
   'lastName': client.lastName,

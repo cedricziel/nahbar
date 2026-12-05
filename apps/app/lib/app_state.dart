@@ -1351,6 +1351,43 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The adjustments of [clientId]'s account of [year]; none offline.
+  Future<List<BudgetAdjustment>> budgetAdjustments(String clientId, int year) =>
+      connected
+      ? _api.budgetAdjustments(clientId, year)
+      : Future.value(const []);
+
+  /// Enters [adjustment] and reloads the clients, whose budget summary
+  /// changes with it.
+  Future<List<BudgetAdjustment>> addBudgetAdjustment(
+    String clientId,
+    BudgetAdjustment adjustment,
+  ) => _adjustBudget(
+    clientId,
+    () => _api.addBudgetAdjustment(clientId, adjustment),
+  );
+
+  Future<List<BudgetAdjustment>> deleteBudgetAdjustment(
+    String clientId,
+    String id,
+  ) => _adjustBudget(clientId, () => _api.deleteBudgetAdjustment(clientId, id));
+
+  Future<List<BudgetAdjustment>> _adjustBudget(
+    String clientId,
+    Future<List<BudgetAdjustment>> Function() request,
+  ) async {
+    var adjustments = const <BudgetAdjustment>[];
+    await _save(
+      'budget-$clientId',
+      () async => (adjustments: await request(), clients: await _api.clients()),
+      (result) {
+        adjustments = result.adjustments;
+        _replaceAll(clients, result.clients);
+      },
+    );
+    return adjustments;
+  }
+
   Future<void> startVisit(
     String id, {
     double? lat,

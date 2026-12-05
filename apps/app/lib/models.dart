@@ -1168,6 +1168,39 @@ class BudgetSummary {
       : null;
 }
 
+/// German names of the budget funds an adjustment books against.
+const budgetFundLabels = {
+  'entlastung': 'Entlastungsbetrag',
+  'verhinderung': 'Verhinderungspflege',
+};
+
+/// What the office entered by hand into a client's budget account: the
+/// carry-over into [year], or budget used at another provider on [date].
+class BudgetAdjustment {
+  const BudgetAdjustment({
+    this.id = '',
+    required this.kind,
+    this.fund = 'entlastung',
+    required this.year,
+    this.date,
+    required this.amountCents,
+    this.note = '',
+  });
+  final String id;
+  final String kind;
+  final String fund;
+  final int year;
+  final DateTime? date;
+  final int amountCents;
+  final String note;
+
+  bool get isCarryOver => kind == 'carry_over';
+
+  String get label => isCarryOver
+      ? 'Übertrag aus ${year - 1}'
+      : 'Fremdnutzung ${budgetFundLabels[fund] ?? fund} · ${dateDe(date!)}';
+}
+
 enum AttachmentKind { photo, voice }
 
 /// A file stored with a visit, as the server describes it.

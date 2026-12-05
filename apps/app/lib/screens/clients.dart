@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../api_mapping.dart';
 import '../app_state.dart';
 import '../budget_account_view.dart';
+import '../budget_adjustments.dart';
 import '../csv_export.dart';
 import '../download.dart';
 import '../models.dart';
@@ -727,6 +728,12 @@ class ClientDetailPage extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               BudgetAccountView(client),
+                              if (appState.connected)
+                                BudgetAdjustmentsSection(
+                                  state: appState,
+                                  clientId: client.id,
+                                  year: client.account.year,
+                                ),
                               const SizedBox(height: 22),
                               const Text(
                                 'Geplante Leistungen',
