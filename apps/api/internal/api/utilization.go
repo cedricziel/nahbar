@@ -123,7 +123,7 @@ func (s *Server) utilization(w http.ResponseWriter, r *http.Request) {
 		LEFT JOIN visits v ON v.employee_id=e.id AND v.tenant_id=e.tenant_id
 		     AND v.planned_start >= $2 AND v.planned_start < $3
 		WHERE e.tenant_id=$1 AND e.active=true AND (e.exit_date IS NULL OR e.exit_date >= $2) AND `+employeeFilterCond("e.", "e.id", 4)+`
-		  AND ($9 = '' OR e.employment_type=$9)
+		  AND ($10 = '' OR e.employment_type=$10)
 		GROUP BY e.id, e.first_name, e.last_name, e.team, e.location, e.employment_type, e.weekly_hours, e.start_date, e.exit_date
 		ORDER BY e.last_name, e.first_name`,
 		append(append([]any{c.TenantID, month, monthEnd}, employeeFilterArgs(c, q.Get("team"), q.Get("location"), "")...), employmentType)...)
@@ -199,7 +199,7 @@ func (s *Server) employeeFilterOptions(r *http.Request, month time.Time) (teams,
 	c := claimsFrom(r.Context())
 	rows, err := s.q(r).Query(r.Context(), `
 		SELECT DISTINCT team, location FROM employees
-		WHERE tenant_id=$1 AND active=true AND (exit_date IS NULL OR exit_date >= $2) AND `+teamScopeCond("team", 3),
+		WHERE tenant_id=$1 AND active=true AND (exit_date IS NULL OR exit_date >= $2) AND `+teamScopeCond("team", "id", 3),
 		append([]any{c.TenantID, month}, teamScopeParams(c, "dienstplan.lesen")...)...)
 	if err != nil {
 		return nil, nil, err
@@ -235,7 +235,7 @@ func (s *Server) utilizationDrilldown(w http.ResponseWriter, r *http.Request) {
 	var team string
 	err := s.q(r).QueryRow(r.Context(), `SELECT first_name || ' ' || last_name, team FROM employees WHERE tenant_id=$1 AND id=$2`,
 		c.TenantID, id).Scan(&resp.Name, &team)
-	if err != nil || !canManageTeam(c, "dienstplan.lesen", team) {
+	if err != nil || !canManageTeam(c, "dienstplan.lesen", team, id) {
 		fail(w, http.StatusNotFound, "employee not found")
 		return
 	}

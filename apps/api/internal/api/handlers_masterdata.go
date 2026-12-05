@@ -70,7 +70,7 @@ func (s *Server) listClients(w http.ResponseWriter, r *http.Request) {
 	)
 	if ownOnly(c, "klienten.lesen") {
 		where = append(where, "c.id=$2")
-		args = append(args, c.ClientID)
+		args = append(args, nilIfEmpty(c.ClientID))
 	}
 	where = append(where, archivedFilter(r, "c"))
 	if q := strings.TrimSpace(r.URL.Query().Get("query")); q != "" {
@@ -692,7 +692,7 @@ func (s *Server) setMonthTargets(r *http.Request, items []Employee) error {
 	for i := range items {
 		e := &items[i]
 		var off []period
-		if absencesVisible(c, e.Team) {
+		if absencesVisible(c, e.Team, e.ID) {
 			off = absences[e.ID]
 		}
 		e.TargetHours = round2(monthlyTarget(e.WeeklyHours, s.targetFactor(), e.StartDate, e.ExitDate, off, month))
@@ -704,8 +704,8 @@ func (s *Server) setMonthTargets(r *http.Request, items []Employee) error {
 // absencesVisible reports whether the caller may see an employee's absences,
 // and so an absence-adjusted target: a team scope only within the own team,
 // as in the absence and utilization APIs.
-func absencesVisible(c *auth.Claims, team string) bool {
-	return canManageTeam(c, "abwesenheiten.lesen", team)
+func absencesVisible(c *auth.Claims, team, employeeID string) bool {
+	return canManageTeam(c, "abwesenheiten.lesen", team, employeeID)
 }
 
 // scanEmployee reads a row of employeeSelect; target hours and utilization

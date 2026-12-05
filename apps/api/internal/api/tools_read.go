@@ -184,20 +184,12 @@ func statusArg(args map[string]any, allowed []string) (string, error) {
 	return v, nil
 }
 
-// requireOwnEmployee returns the employee a field user is linked to.
-func (tc *ToolContext) requireOwnEmployee() (string, error) {
-	if tc.Claims.EmployeeID == "" {
-		return "", fmt.Errorf("dem Benutzer ist keine Mitarbeiter:in zugeordnet")
-	}
-	return tc.Claims.EmployeeID, nil
-}
-
 // employeeFilter resolves employeeId or employeeName to an employee inside the
 // caller's team scope, or "" when neither is given. An own scope of the tool's
 // permission always confines to the linked employee, like in the REST endpoints.
 func (tc *ToolContext) employeeFilter(args map[string]any) (string, error) {
 	if ownOnly(tc.Claims, tc.Permission) {
-		return tc.requireOwnEmployee()
+		return ownEmployeeID(tc.Claims), nil
 	}
 	name, id := argString(args, "employeeName"), argString(args, "employeeId")
 	if name == "" && id == "" {
@@ -242,7 +234,7 @@ func (tc *ToolContext) queryVisits(q visitQuery) (any, error) {
 		  AND v.planned_start::date <= COALESCE($3::date, COALESCE($2::date, CURRENT_DATE) + $4::int)
 		  AND ($5='' OR v.employee_id::text=$5) AND ($6='' OR v.client_id::text=$6)
 		  AND (NOT $7 OR v.published_at IS NOT NULL)
-		  AND `+teamScopeCond("e.team", 9)+`
+		  AND `+teamScopeCond("e.team", "e.id", 9)+`
 		ORDER BY v.planned_start, v.id `+readLimitSQL,
 		tc.withTeamScope(tc.TenantID, q.from, q.to, q.spanDays, q.employeeID, q.clientID, q.publishedOnly, q.forClient)...)
 	if err != nil {
@@ -334,7 +326,7 @@ func runListTravelStatements(tc *ToolContext, args map[string]any) (any, error) 
 		FROM travel_statements ts JOIN employees e ON e.id=ts.employee_id
 		WHERE ts.tenant_id=$1 AND ($2='' OR ts.employee_id::text=$2)
 		  AND ($3::date IS NULL OR (ts.period_start >= $3::date AND ts.period_start < $3::date + interval '1 month'))
-		  AND ($4='' OR ts.status=$4) AND `+teamScopeCond("e.team", 5)+`
+		  AND ($4='' OR ts.status=$4) AND `+teamScopeCond("e.team", "e.id", 5)+`
 		ORDER BY ts.period_start DESC, e.last_name, ts.id`,
 		tc.withTeamScope(tc.TenantID, ownEmployee, month, status)...)
 	if err != nil {
@@ -378,7 +370,7 @@ func runListAbsences(tc *ToolContext, args map[string]any) (any, error) {
 		FROM absences a JOIN employees e ON e.id=a.employee_id
 		WHERE a.tenant_id=$1 AND ($2='' OR a.employee_id::text=$2) AND ($3='' OR a.status=$3)
 		  AND ($4::date IS NULL OR a.end_date >= $4::date) AND ($5::date IS NULL OR a.start_date <= $5::date)
-		  AND `+teamScopeCond("e.team", 6)+`
+		  AND `+teamScopeCond("e.team", "e.id", 6)+`
 		ORDER BY a.start_date DESC, e.last_name, a.id `+readLimitSQL,
 		tc.withTeamScope(tc.TenantID, employeeID, status, from, to)...)
 	if err != nil {

@@ -31,7 +31,7 @@ func (e actionEnv) submitTravelStatement(id string) (TravelStatement, *actionErr
 	if ownOnly(c, "fahrtkostenabrechnungen.einreichen") && c.EmployeeID != employeeID {
 		return TravelStatement{}, refuse(http.StatusForbidden, "travel statement is not yours")
 	}
-	if !canManageTeam(c, "fahrtkostenabrechnungen.einreichen", team) {
+	if !canManageTeam(c, "fahrtkostenabrechnungen.einreichen", team, employeeID) {
 		return TravelStatement{}, refuse(http.StatusForbidden, "travel statement is not in your team")
 	}
 	if status != "draft" && status != "rejected" {
@@ -61,14 +61,14 @@ func (e actionEnv) rejectTravelStatement(id, reason string) (TravelStatement, *a
 	if reason == "" {
 		return TravelStatement{}, refuse(http.StatusBadRequest, "a rejection reason is required")
 	}
-	var status, team string
+	var employeeID, status, team string
 	if err := e.Q.QueryRow(e.Ctx, `
-		SELECT ts.status, e.team FROM travel_statements ts
+		SELECT ts.employee_id::text, ts.status, e.team FROM travel_statements ts
 		JOIN employees e ON e.id=ts.employee_id
-		WHERE ts.tenant_id=$1 AND ts.id=$2`, c.TenantID, id).Scan(&status, &team); err != nil {
+		WHERE ts.tenant_id=$1 AND ts.id=$2`, c.TenantID, id).Scan(&employeeID, &status, &team); err != nil {
 		return TravelStatement{}, refuse(http.StatusNotFound, "travel statement not found")
 	}
-	if !canManageTeam(c, "fahrtkostenabrechnungen.freigeben", team) {
+	if !canManageTeam(c, "fahrtkostenabrechnungen.freigeben", team, employeeID) {
 		return TravelStatement{}, refuse(http.StatusForbidden, "travel statement is not in your team")
 	}
 	if status != "submitted" {

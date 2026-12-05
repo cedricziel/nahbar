@@ -66,7 +66,7 @@ func (e actionEnv) requestAbsence(req absenceRequest) (Absence, *actionError) {
 	if err != nil {
 		return Absence{}, refuse(http.StatusNotFound, "employee not found")
 	}
-	if !canManageTeam(c, "abwesenheiten.beantragen", team) {
+	if !canManageTeam(c, "abwesenheiten.beantragen", team, employeeID) {
 		return Absence{}, refuse(http.StatusForbidden, "employee is not in your team")
 	}
 
@@ -133,14 +133,14 @@ func (e actionEnv) rejectAbsence(id, reason string) (Absence, *actionError) {
 	if reason == "" {
 		reason = "Antrag abgelehnt"
 	}
-	var status, team string
+	var employeeID, status, team string
 	err := e.Q.QueryRow(e.Ctx, `
-		SELECT a.status, e.team FROM absences a JOIN employees e ON e.id=a.employee_id
-		WHERE a.tenant_id=$1 AND a.id=$2`, c.TenantID, id).Scan(&status, &team)
+		SELECT a.employee_id::text, a.status, e.team FROM absences a JOIN employees e ON e.id=a.employee_id
+		WHERE a.tenant_id=$1 AND a.id=$2`, c.TenantID, id).Scan(&employeeID, &status, &team)
 	if err != nil {
 		return Absence{}, refuse(http.StatusNotFound, "absence not found")
 	}
-	if !canManageTeam(c, "abwesenheiten.freigeben", team) {
+	if !canManageTeam(c, "abwesenheiten.freigeben", team, employeeID) {
 		return Absence{}, refuse(http.StatusForbidden, "absence is not in your team")
 	}
 	if status != "requested" {
@@ -182,7 +182,7 @@ func (e actionEnv) cancelAbsence(id string) (Absence, *actionError) {
 	if ownOnly(c, "abwesenheiten.beantragen") && employeeID != c.EmployeeID {
 		return Absence{}, refuse(http.StatusForbidden, "absence belongs to another employee")
 	}
-	if !canManageTeam(c, "abwesenheiten.beantragen", team) {
+	if !canManageTeam(c, "abwesenheiten.beantragen", team, employeeID) {
 		return Absence{}, refuse(http.StatusForbidden, "absence is not in your team")
 	}
 	if status != "requested" && status != "approved" {

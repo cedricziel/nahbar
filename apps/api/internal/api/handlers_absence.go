@@ -43,15 +43,11 @@ func (s *Server) listAbsences(w http.ResponseWriter, r *http.Request) {
 	args := []any{c.TenantID}
 	switch scopeOf(c, "abwesenheiten.lesen") {
 	case ScopeOwn:
-		if c.EmployeeID == "" {
-			fail(w, http.StatusForbidden, "user is not linked to an employee")
-			return
-		}
-		args = append(args, c.EmployeeID)
+		args = append(args, ownEmployeeID(c))
 		where = append(where, "a.employee_id=$"+itoa(len(args)))
 	case ScopeTeam:
-		args = append(args, c.Team)
-		where = append(where, "e.team=$"+itoa(len(args)))
+		where = append(where, teamScopeCond("e.team", "e.id", len(args)+1))
+		args = append(args, teamScopeParams(c, "abwesenheiten.lesen")...)
 	}
 	if v := strings.TrimSpace(r.URL.Query().Get("status")); v != "" && v != "all" {
 		args = append(args, v)
@@ -130,7 +126,7 @@ func (s *Server) approveAbsence(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "absence not found")
 		return
 	}
-	if !canManageTeam(c, "abwesenheiten.freigeben", team) {
+	if !canManageTeam(c, "abwesenheiten.freigeben", team, employeeID) {
 		fail(w, http.StatusForbidden, "absence is not in your team")
 		return
 	}
@@ -239,7 +235,7 @@ func (s *Server) absenceBalance(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "employee not found")
 		return
 	}
-	if !canManageTeam(c, "abwesenheiten.lesen", team) {
+	if !canManageTeam(c, "abwesenheiten.lesen", team, employeeID) {
 		fail(w, http.StatusForbidden, "employee is not in your team")
 		return
 	}

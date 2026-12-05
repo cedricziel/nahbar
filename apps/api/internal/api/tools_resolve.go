@@ -82,7 +82,7 @@ func (tc *ToolContext) resolveEmployee(name, id string) (candidate, error) {
 		FROM employees e
 		WHERE e.tenant_id=$1 AND e.archived_at IS NULL AND ($2='' OR e.id::text=$2)
 		  AND ($3='' OR e.first_name || ' ' || e.last_name ILIKE '%' || $3 || '%')
-		  AND `+teamScopeCond("e.team", 4)+`
+		  AND `+teamScopeCond("e.team", "e.id", 4)+`
 		ORDER BY e.last_name, e.first_name, e.id`,
 		tc.withTeamScope(tc.TenantID, id, name)...)
 }

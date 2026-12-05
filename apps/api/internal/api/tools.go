@@ -334,7 +334,7 @@ func argInt(args map[string]any, key string) int {
 
 func runDashboardSummary(tc *ToolContext, _ map[string]any) (any, error) {
 	var clients, employees, openInvoices, openCents, pending int
-	scope := teamScopeCond("e.team", 2)
+	scope := teamScopeCond("e.team", "e.id", 2)
 	params := tc.withTeamScope(tc.TenantID)
 	err := tc.Q.QueryRow(tc.Ctx, `
 		SELECT
@@ -454,7 +454,7 @@ func runPendingAbsences(tc *ToolContext, _ map[string]any) (any, error) {
 		SELECT a.id::text, a.employee_id::text, e.first_name || ' ' || e.last_name, a.type,
 		       to_char(a.start_date,'DD.MM.YYYY'), to_char(a.end_date,'DD.MM.YYYY'), a.days
 		FROM absences a JOIN employees e ON e.id=a.employee_id
-		WHERE a.tenant_id=$1 AND a.status='requested' AND `+teamScopeCond("e.team", 2)+`
+		WHERE a.tenant_id=$1 AND a.status='requested' AND `+teamScopeCond("e.team", "e.id", 2)+`
 		ORDER BY a.start_date`, tc.withTeamScope(tc.TenantID)...)
 	if err != nil {
 		return nil, err
@@ -487,7 +487,7 @@ func runApproveAbsence(tc *ToolContext, args map[string]any) (any, error) {
 		WHERE a.tenant_id=$1 AND a.status='requested'
 		  AND ($2='' OR a.id::text=$2) AND ($3='' OR e.id::text=$3)
 		  AND ($4='' OR e.first_name || ' ' || e.last_name ILIKE '%' || $4 || '%')
-		  AND `+teamScopeCond("e.team", 5)+`
+		  AND `+teamScopeCond("e.team", "e.id", 5)+`
 		ORDER BY a.start_date, a.id`,
 		tc.withTeamScope(tc.TenantID, absenceID, employeeID, name)...)
 	if err != nil {
@@ -547,7 +547,7 @@ func runListTrips(tc *ToolContext, args map[string]any) (any, error) {
 		FROM trips t JOIN employees e ON e.id=t.employee_id
 		WHERE t.tenant_id=$1 AND t.status <> 'discarded'
 		  AND date_trunc('month',t.trip_date)=date_trunc('month',COALESCE($2::date, CURRENT_DATE))
-		  AND `+teamScopeCond("e.team", 3),
+		  AND `+teamScopeCond("e.team", "e.id", 3),
 		tc.withTeamScope(tc.TenantID, month)...).Scan(&label, &count, &km, &cents)
 	if err != nil {
 		return nil, err
@@ -570,7 +570,7 @@ func runApproveTravelStatement(tc *ToolContext, args map[string]any) (any, error
 		WHERE ts.tenant_id=$1 AND ts.status='submitted'
 		  AND ($2='' OR ts.id::text=$2) AND ($3='' OR e.id::text=$3)
 		  AND ($4='' OR e.first_name || ' ' || e.last_name ILIKE '%' || $4 || '%')
-		  AND `+teamScopeCond("e.team", 5)+`
+		  AND `+teamScopeCond("e.team", "e.id", 5)+`
 		ORDER BY ts.period_start, ts.id`,
 		tc.withTeamScope(tc.TenantID, statementID, employeeID, name)...)
 	if err != nil {

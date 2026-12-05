@@ -38,8 +38,8 @@ func (s *Server) publishSchedule(w http.ResponseWriter, r *http.Request) {
 	args := []any{c.TenantID, weekStart}
 	team := ""
 	if scopeOf(c, "dienstplan.bearbeiten") == ScopeTeam {
-		args = append(args, c.Team)
-		team = " AND e.team=$3"
+		team = " AND " + teamScopeCond("e.team", "e.id", len(args)+1)
+		args = append(args, teamScopeParams(c, "dienstplan.bearbeiten")...)
 	}
 	var published, republished int
 	err = s.q(r).QueryRow(r.Context(), `
@@ -111,7 +111,7 @@ func (e actionEnv) substituteVisit(id, employeeID string) (visitMoveResult, *act
 	if err != nil {
 		return visitMoveResult{}, refuse(http.StatusNotFound, "visit not found")
 	}
-	if !canManageTeam(c, "einsaetze.umplanen", currentTeam) {
+	if !canManageTeam(c, "einsaetze.umplanen", currentTeam, currentID) {
 		return visitMoveResult{}, refuse(http.StatusForbidden, "visit belongs to another team")
 	}
 	if status != "planned" {
@@ -130,7 +130,7 @@ func (e actionEnv) substituteVisit(id, employeeID string) (visitMoveResult, *act
 	if err != nil {
 		return visitMoveResult{}, refuse(http.StatusNotFound, "employee not found")
 	}
-	if !canManageTeam(c, "einsaetze.umplanen", subTeam) {
+	if !canManageTeam(c, "einsaetze.umplanen", subTeam, employeeID) {
 		return visitMoveResult{}, refuse(http.StatusForbidden, "employee belongs to another team")
 	}
 	if !active {

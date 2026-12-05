@@ -46,8 +46,8 @@ func (s *Server) listAssignments(w http.ResponseWriter, r *http.Request) {
 	where := []string{"a.tenant_id=$1"}
 	args := []any{c.TenantID}
 	if scopeOf(c, "dienstplan.lesen") == ScopeTeam {
-		args = append(args, c.Team)
-		where = append(where, "e.team=$"+itoa(len(args)))
+		where = append(where, teamScopeCond("e.team", "e.id", len(args)+1))
+		args = append(args, teamScopeParams(c, "dienstplan.lesen")...)
 	}
 	rows, err := s.q(r).Query(r.Context(), assignmentSelect+" WHERE "+strings.Join(where, " AND ")+" ORDER BY a.weekday, a.start_time", args...)
 	if err != nil {
@@ -77,8 +77,8 @@ func (s *Server) schedule(w http.ResponseWriter, r *http.Request) {
 	empWhere := []string{"tenant_id=$1", "active=true", "(exit_date IS NULL OR exit_date >= $2)"}
 	empArgs := []any{c.TenantID, weekStart}
 	if scopeOf(c, "dienstplan.lesen") == ScopeTeam {
-		empArgs = append(empArgs, c.Team)
-		empWhere = append(empWhere, "team=$"+itoa(len(empArgs)))
+		empWhere = append(empWhere, teamScopeCond("team", "id", len(empArgs)+1))
+		empArgs = append(empArgs, teamScopeParams(c, "dienstplan.lesen")...)
 	}
 	empRows, err := s.q(r).Query(r.Context(), `
 		SELECT id::text, first_name || ' ' || last_name, team, employment_type, weekly_hours
@@ -107,8 +107,8 @@ func (s *Server) schedule(w http.ResponseWriter, r *http.Request) {
 	// exit, still shows.
 	where := "a.tenant_id=$1 AND (a.active OR v.id IS NOT NULL) AND a.valid_from <= $3 AND (a.valid_to IS NULL OR a.valid_to >= $2 OR v.id IS NOT NULL)"
 	if scopeOf(c, "dienstplan.lesen") == ScopeTeam {
-		args = append(args, c.Team)
-		where += " AND e.team=$5"
+		where += " AND " + teamScopeCond("e.team", "e.id", len(args)+1)
+		args = append(args, teamScopeParams(c, "dienstplan.lesen")...)
 	}
 	rows, err := s.q(r).Query(r.Context(), `
 		SELECT a.id::text, a.client_id::text, c.first_name || ' ' || c.last_name,
@@ -161,8 +161,8 @@ func (s *Server) schedule(w http.ResponseWriter, r *http.Request) {
 }
 
 const (
-	employeeTeamSQL   = `SELECT team FROM employees WHERE tenant_id=$1 AND id=$2`
-	assignmentTeamSQL = `SELECT e.team FROM assignments a JOIN employees e ON e.id=a.employee_id WHERE a.tenant_id=$1 AND a.id=$2`
+	employeeTeamSQL   = `SELECT team, id::text FROM employees WHERE tenant_id=$1 AND id=$2`
+	assignmentTeamSQL = `SELECT e.team, e.id::text FROM assignments a JOIN employees e ON e.id=a.employee_id WHERE a.tenant_id=$1 AND a.id=$2`
 )
 
 // allowTeam lets a team lead through only when the employee behind id (found by
@@ -173,12 +173,12 @@ func (s *Server) allowTeam(w http.ResponseWriter, r *http.Request, teamSQL, id, 
 	if scopeOf(c, "dienstplan.bearbeiten") != ScopeTeam {
 		return true
 	}
-	var team string
-	if !mustUUID(id) || s.q(r).QueryRow(r.Context(), teamSQL, c.TenantID, id).Scan(&team) != nil {
+	var team, employeeID string
+	if !mustUUID(id) || s.q(r).QueryRow(r.Context(), teamSQL, c.TenantID, id).Scan(&team, &employeeID) != nil {
 		fail(w, http.StatusNotFound, what+" not found")
 		return false
 	}
-	if !canManageTeam(c, "dienstplan.bearbeiten", team) {
+	if !canManageTeam(c, "dienstplan.bearbeiten", team, employeeID) {
 		fail(w, http.StatusForbidden, what+" belongs to another team")
 		return false
 	}

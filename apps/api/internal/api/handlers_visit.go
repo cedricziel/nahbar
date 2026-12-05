@@ -58,23 +58,15 @@ func (s *Server) listVisits(w http.ResponseWriter, r *http.Request) {
 	where := []string{"v.tenant_id=$1"}
 	args := []any{c.TenantID}
 	if ownClient {
-		if c.ClientID == "" {
-			fail(w, http.StatusForbidden, "user is not linked to a client")
-			return
-		}
 		args = append(args, c.ClientID)
 		where = append(where, "v.client_id=$"+itoa(len(args)), "v.published_at IS NOT NULL")
 	}
 	if ownStaff {
-		if c.EmployeeID == "" {
-			fail(w, http.StatusForbidden, "user is not linked to an employee")
-			return
-		}
-		args = append(args, c.EmployeeID)
+		args = append(args, ownEmployeeID(c))
 		where = append(where, "v.employee_id=$"+itoa(len(args)), "v.published_at IS NOT NULL")
 	}
 	if scopeOf(c, "einsaetze.lesen") == ScopeTeam {
-		where = append(where, teamScopeCond("e.team", len(args)+1))
+		where = append(where, teamScopeCond("e.team", "e.id", len(args)+1))
 		args = append(args, teamScopeParams(c, "einsaetze.lesen")...)
 	}
 	if v := strings.TrimSpace(r.URL.Query().Get("date")); v != "" {
@@ -147,7 +139,7 @@ func (s *Server) getVisit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	item, err := scanVisit(s.q(r).QueryRow(r.Context(),
-		visitSelect+" WHERE v.tenant_id=$1 AND v.id=$2 AND "+teamScopeCond("e.team", 3),
+		visitSelect+" WHERE v.tenant_id=$1 AND v.id=$2 AND "+teamScopeCond("e.team", "e.id", 3),
 		append([]any{c.TenantID, id}, teamScopeParams(c, "einsaetze.lesen")...)...))
 	if err != nil {
 		fail(w, http.StatusNotFound, "visit not found")
@@ -450,7 +442,7 @@ func atoiSafe(s string) int {
 func (s *Server) employeeInTeamScope(r *http.Request, c *auth.Claims, permission, employeeID string) bool {
 	var ok bool
 	err := s.q(r).QueryRow(r.Context(),
-		`SELECT EXISTS (SELECT 1 FROM employees e WHERE e.id=$1 AND `+teamScopeCond("e.team", 2)+`)`,
+		`SELECT EXISTS (SELECT 1 FROM employees e WHERE e.id=$1 AND `+teamScopeCond("e.team", "e.id", 2)+`)`,
 		append([]any{employeeID}, teamScopeParams(c, permission)...)...).Scan(&ok)
 	return err == nil && ok
 }
