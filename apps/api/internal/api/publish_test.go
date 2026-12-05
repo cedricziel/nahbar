@@ -83,9 +83,24 @@ func TestPublishAndSubstituteIntegration(t *testing.T) {
 	fieldEmp := api.do("GET", "/api/v1/me", field, "", 200)["employeeId"].(string)
 	tenantID := api.do("GET", "/api/v1/me", office, "", 200)["tenantId"].(string)
 
+	inTenant := func(fn func(tx pgx.Tx)) {
+		tx, err := pool.Begin(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = tx.Exec(context.Background(), `SELECT set_config('app.tenant_id', $1, true)`, tenantID)
+		fn(tx)
+		if err := tx.Commit(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+	}
+
 	// The slots sit on tomorrow so that moving one is never into the past,
-	// whatever time of day the test runs. list_today_visits only reports today,
-	// so the draft/publish checks on that tool use a separate slot today.
+	// whatever time of day the test runs. They sit at midday so that the API's
+	// business-day filter and the machine's local day agree in every time zone. list_today_visits only reports the
+	// database's current date, and the generator never plans a slot that has
+	// already started, so the draft/publish checks on that tool plant a visit
+	// for today directly instead of going through an assignment.
 	now := time.Now()
 	day := now.AddDate(0, 0, 1)
 	dayStr := day.Format("2006-01-02")
@@ -98,7 +113,13 @@ func TestPublishAndSubstituteIntegration(t *testing.T) {
 	}
 	weekday := weekdayOf(day)
 	weekStarts := []string{weekStart}
-	if todayWeek := mondayOf(now).Format("2006-01-02"); todayWeek != weekStart {
+	var dbToday time.Time
+	inTenant(func(tx pgx.Tx) {
+		if err := tx.QueryRow(context.Background(), `SELECT CURRENT_DATE`).Scan(&dbToday); err != nil {
+			t.Fatal(err)
+		}
+	})
+	if todayWeek := mondayOf(dbToday).Format("2006-01-02"); todayWeek != weekStart {
 		weekStarts = append(weekStarts, todayWeek)
 	}
 	publishWeeks := func() (published, republished float64) {
@@ -124,12 +145,25 @@ func TestPublishAndSubstituteIntegration(t *testing.T) {
 	createAssignment := func(employeeID, start, end string) string {
 		return createAssignmentOn(day, employeeID, start, end)
 	}
-	assignmentID := createAssignment(fieldEmp, "23:10", "23:50")
-	createAssignmentOn(now, fieldEmp, "00:05", "00:10")
+	assignmentID := createAssignment(fieldEmp, "13:10", "13:50")
+	inTenant(func(tx pgx.Tx) {
+		var todayVisitID string
+		if err := tx.QueryRow(context.Background(), `
+			INSERT INTO visits (tenant_id, client_id, employee_id, service_type_id, planned_start, planned_end)
+			VALUES ($1,$2,$3,$4, CURRENT_DATE + time '00:05', CURRENT_DATE + time '00:10') RETURNING id::text`,
+			tenantID, clientID, fieldEmp, serviceID).Scan(&todayVisitID); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
+			inTenant(func(tx pgx.Tx) {
+				_, _ = tx.Exec(context.Background(), `DELETE FROM visits WHERE id=$1`, todayVisitID)
+			})
+		})
+	})
 
 	findVisit := func(token string) map[string]any {
 		for _, v := range api.visitsOf(token, "date="+dayStr+"&limit=2000") {
-			if v["clientId"] == clientID && pubStartsAt(v, "23:10") {
+			if v["clientId"] == clientID && pubStartsAt(v, "13:10") {
 				return v
 			}
 		}
@@ -183,11 +217,11 @@ func TestPublishAndSubstituteIntegration(t *testing.T) {
 
 	t.Run("editing a published assignment marks the visit changed", func(t *testing.T) {
 		body := `{"clientId":"` + clientID + `","employeeId":"` + fieldEmp + `","serviceTypeId":"` + serviceID + `","weekday":` +
-			itoa(weekday) + `,"startTime":"23:15","endTime":"23:50","validFrom":"` + dayStr + `","active":true}`
+			itoa(weekday) + `,"startTime":"13:15","endTime":"13:50","validFrom":"` + dayStr + `","active":true}`
 		api.do("PUT", "/api/v1/assignments/"+assignmentID, office, body, 200)
 		var moved map[string]any
 		for _, v := range api.visitsOf(field, "date="+dayStr) {
-			if v["clientId"] == clientID && pubStartsAt(v, "23:15") {
+			if v["clientId"] == clientID && pubStartsAt(v, "13:15") {
 				moved = v
 			}
 		}
@@ -238,17 +272,6 @@ func TestPublishAndSubstituteIntegration(t *testing.T) {
 	if len(absentOnDay) == 0 {
 		t.Fatal("seed has no free employee outside the team lead's team to mark absent")
 	}
-	inTenant := func(fn func(tx pgx.Tx)) {
-		tx, err := pool.Begin(context.Background())
-		if err != nil {
-			t.Fatal(err)
-		}
-		_, _ = tx.Exec(context.Background(), `SELECT set_config('app.tenant_id', $1, true)`, tenantID)
-		fn(tx)
-		if err := tx.Commit(context.Background()); err != nil {
-			t.Fatal(err)
-		}
-	}
 	var absenceIDs []string
 	inTenant(func(tx pgx.Tx) {
 		for id := range absentOnDay {
@@ -283,7 +306,7 @@ func TestPublishAndSubstituteIntegration(t *testing.T) {
 			}
 			break
 		}
-		createAssignment(free[0], "23:00", "23:30")
+		createAssignment(free[0], "13:00", "13:30")
 		out := substitute(office, free[0], 409)
 		if !strings.Contains(out["error"].(string), "überschneidet") {
 			t.Fatalf("overlap conflict: %v", out)
@@ -305,11 +328,11 @@ func TestPublishAndSubstituteIntegration(t *testing.T) {
 		if own == "" || foreignAbsent == "" {
 			t.Fatalf("seed has no own-team employee (%q) or absent foreign employee (%q)", own, foreignAbsent)
 		}
-		ownAssignment := createAssignment(own, "23:20", "23:40")
+		ownAssignment := createAssignment(own, "13:20", "13:40")
 		_ = ownAssignment
 		var ownVisit string
 		for _, v := range api.visitsOf(office, "date="+dayStr+"&limit=2000") {
-			if v["employeeId"] == own && pubStartsAt(v, "23:20") {
+			if v["employeeId"] == own && pubStartsAt(v, "13:20") {
 				ownVisit = v["id"].(string)
 			}
 		}
