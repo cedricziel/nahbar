@@ -516,7 +516,12 @@ class AccessEntry {
   final List<String> entityIds;
   final String? clientIp;
 
-  String get roleLabel => systemRoleNames[role] ?? role ?? '';
+  /// A person with several roles has them comma-separated, own roles show
+  /// their key.
+  String get roleLabel => [
+    for (final key in (role ?? '').split(',').where((key) => key.isNotEmpty))
+      systemRoleNames[key] ?? key,
+  ].join(', ');
 
   /// "GET /api/v1/clients/{id}".
   String get request => '$method $route';
@@ -530,11 +535,17 @@ class AccessEntry {
             '${entityIds.length > 1 ? ' (+${entityIds.length - 1})' : ''}';
 }
 
-String _accessor(Json data) => switch (data) {
-  {'userId': != null} => _text(data['userName']) ?? unknownPerson,
-  {'apiKeyId': != null} => _text(data['apiKeyName']) ?? 'API-Schlüssel',
-  _ => 'Nicht angemeldet',
-};
+/// A key acts as its owner, so a key's entry names both; a login without a
+/// key names the person.
+String _accessor(Json data) {
+  final person = switch (data) {
+    {'userId': != null} => _text(data['userName']) ?? unknownPerson,
+    _ => null,
+  };
+  if (data['apiKeyId'] == null) return person ?? 'Nicht angemeldet';
+  final key = _text(data['apiKeyName']) ?? 'API-Schlüssel';
+  return person == null ? key : '$key ($person)';
+}
 
 /// One page of the access log and where the next one starts.
 class AccessFeed {

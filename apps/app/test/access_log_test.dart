@@ -62,8 +62,6 @@ void main() {
         _entry(),
         _entry(
           id: 'a2',
-          userName: null,
-          userId: null,
           apiKeyName: 'Abrechnungs-Export',
           apiKeyId: 'k1',
           role: null,
@@ -223,11 +221,29 @@ void main() {
       resize(tester, 1200);
       await openAccess(tester, await connected(tester));
 
-      expect(find.textContaining('Abrechnungs-Export'), findsOneWidget);
+      // A key acts as its owner, so the entry names both.
+      expect(
+        find.textContaining('Abrechnungs-Export (Anna Muster)'),
+        findsOneWidget,
+      );
       expect(find.text('POST /api/v1/clients'), findsOneWidget);
       expect(find.text('403'), findsOneWidget);
       expect(find.textContaining('Nicht angemeldet'), findsOneWidget);
       expect(find.text('401'), findsOneWidget);
+    });
+
+    testWidgets('translate each role of a person with several', (tester) async {
+      access = (_) => {
+        'items': [_entry(role: 'betreuungskraft,teamleitung,eigene_rolle')],
+        'nextCursor': null,
+      };
+      resize(tester, 1200);
+      await openAccess(tester, await connected(tester));
+
+      expect(
+        find.textContaining('Betreuungskraft, Teamleitung, eigene_rolle'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('name the tool of an assistant call', (tester) async {

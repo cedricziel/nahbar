@@ -33,7 +33,11 @@ class _ChangeLogPageState extends State<ChangeLogPage> {
   var _loadingMore = false;
   ApiError? _error;
   var _people = const <String, String>{};
-  var _showAccess = false;
+  var _wantsAccess = false;
+
+  /// The access view needs the permission, which a session can lose while the
+  /// page is open.
+  bool get _showAccess => _wantsAccess && _app.canViewChangeLog;
 
   /// Counts filter changes, so a slow answer to an old filter is dropped.
   var _generation = 0;
@@ -120,7 +124,7 @@ class _ChangeLogPageState extends State<ChangeLogPage> {
           if (_app.canViewChangeLog) ...[
             _ViewSwitch(
               showAccess: _showAccess,
-              onChanged: (value) => setState(() => _showAccess = value),
+              onChanged: (value) => setState(() => _wantsAccess = value),
             ),
             const SizedBox(height: 16),
           ],
