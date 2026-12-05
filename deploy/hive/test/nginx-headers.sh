@@ -32,9 +32,9 @@ expect() {
   if [[ "$2" == "$3" ]]; then echo "ok   $1"; else echo "FAIL $1: want $3, got $2"; failures=$((failures + 1)); fi
 }
 
-# header <path> <name> prints the value of one response header.
+# header <path> <name> [curl args] prints the value of one response header.
 header() {
-  docker exec "$name-client" curl -s -o /dev/null -D - "http://$name-web$1" |
+  docker exec "$name-client" curl -s -o /dev/null -D - "${@:3}" "http://$name-web$1" |
     tr -d '\r' | awk -v h="$(tr '[:upper:]' '[:lower:]' <<<"$2")" '
       { i = index($0, ": ") }
       i && tolower(substr($0, 1, i - 1)) == h { print substr($0, i + 2) }'
@@ -68,6 +68,20 @@ status() {
 }
 expect "$entry is served" "$(status "$entry")" "200"
 expect "a build no longer deployed answers 404" "$(status /v/0000000000000000/main.dart.js)" "404"
+# As a browser behind Pangolin asks for them.
+gzip=(-H 'Accept-Encoding: gzip, br' -H 'Via: 1.1 pangolin')
+wasm="/v/$build/canvaskit/canvaskit.wasm"
+for path in "$entry" "$wasm" /v/$build/assets/FontManifest.json / /flutter_bootstrap.js; do
+  expect "$path is sent compressed" "$(header "$path" Content-Encoding "${gzip[@]}")" "gzip"
+  expect "$path varies by encoding" "$(header "$path" Vary "${gzip[@]}")" "Accept-Encoding"
+done
+expect "$entry keeps its type" "$(header "$entry" Content-Type "${gzip[@]}")" "application/javascript"
+expect "$wasm keeps its type" "$(header "$wasm" Content-Type "${gzip[@]}")" "application/wasm"
+expect "$entry is sent plain without Accept-Encoding" "$(header "$entry" Content-Encoding)" ""
+for path in /api/v1/ping /oauth/authorize; do
+  expect "$path stays uncompressed" "$(header "$path" Content-Encoding "${gzip[@]}")" ""
+done
+
 for path in /api/v1/ping /healthz /oauth/token /.well-known/oauth-authorization-server; do
   expect "$path leaves Cache-Control to the API" "$(header "$path" Cache-Control)" ""
 done
