@@ -9,6 +9,7 @@ const _entityLabels = {
   'absence': 'Abwesenheit',
   'api_key': 'API-Schlüssel',
   'assignment': 'Auftrag',
+  'budget_adjustment': 'Budgetkorrektur',
   'budget_rate': 'Budgetsatz',
   'client': 'Kunde',
   'client_document': 'Kundendokument',
@@ -18,6 +19,7 @@ const _entityLabels = {
   'employee': 'Mitarbeiter:in',
   'invoice': 'Rechnung',
   'invoice_line': 'Rechnungsposition',
+  'invoice_payment': 'Zahlung',
   'mileage_rate': 'Kilometersatz',
   'payer': 'Kostenträger',
   'pending_action': 'Assistentenaktion',
@@ -71,7 +73,9 @@ String channelLabel(String channel) => changeChannelLabels[channel] ?? channel;
 /// wins over a key `action`.
 const _eventTitles = {
   'issue': 'Rechnung gestellt',
-  'pay': 'Rechnung bezahlt',
+  'pay': 'Zahlung erfasst',
+  'cut/invoice': 'Kürzung erfasst',
+  'delete_payment': 'Buchung gelöscht',
   'cancel/invoice': 'Rechnung storniert',
   'generate/invoice': 'Rechnung erstellt',
   'generate/travel_statement': 'Fahrtkostenabrechnung erstellt',

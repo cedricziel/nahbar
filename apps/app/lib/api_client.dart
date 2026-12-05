@@ -781,8 +781,29 @@ class ApiClient {
     ),
   );
 
-  Future<Invoice> payInvoice(String id) async =>
-      invoiceFromJson(await _request('/invoices/$id/pay', data: {}));
+  /// Books a payment or a cut and returns the updated invoice.
+  Future<Invoice> bookPayment(String invoiceId, InvoicePayment b) async =>
+      invoiceFromJson(
+        await _request(
+          '/invoices/$invoiceId/payments',
+          data: {
+            'kind': b.kind,
+            'date': apiDate(b.date),
+            'amountCents': b.amountCents,
+            if (b.method.isNotEmpty) 'method': b.method,
+            if (b.reference.isNotEmpty) 'reference': b.reference,
+            if (b.reason.isNotEmpty) 'reason': b.reason,
+          },
+        ),
+      );
+
+  Future<Invoice> deletePayment(String invoiceId, String paymentId) async =>
+      invoiceFromJson(
+        await _request(
+          '/invoices/$invoiceId/payments/$paymentId',
+          method: 'DELETE',
+        ),
+      );
 
   Future<({List<DunningItem> items, List<int> fees})> dunning() async {
     final body = await _request('/dunning');
