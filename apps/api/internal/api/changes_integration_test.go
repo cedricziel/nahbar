@@ -264,3 +264,44 @@ func TestHistoryRejectsBadPaths(t *testing.T) {
 	e.expect(t, 404, "GET", "/api/v1/history/client/"+fx.ClientID+"/9", office, nil)
 	e.expect(t, 404, "GET", "/api/v1/history/client/"+fx.ClientID+"/1?compare=9", office, nil)
 }
+
+// A tool call writes two business events in one transaction: the event of the
+// action and the one of the tool call. The data changes belong to the first of
+// them, whatever order the database hands the rows out in.
+func TestChangeFeedAttachesTransactionChangesToItsFirstEvent(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	office := fx.Tokens["office"]
+	call := map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": map[string]any{
+		"name": "request_absence", "arguments": map[string]any{"employeeId": fx.EmployeeID, "type": "other", "from": "2031-03-03", "to": "2031-03-04"}}}
+	e.expect(t, 200, "POST", "/mcp", office, call)
+
+	tx := e.scalar(t, `SELECT tx_id::text FROM audit_log WHERE tenant_id=$1 AND action='assistant.tool'`, fx.ID)
+	first := e.scalar(t, `SELECT min(seq)::text FROM audit_log WHERE tenant_id=$1 AND tx_id=$2::xid8`, fx.ID, tx)
+	if n := e.scalar(t, `SELECT count(*)::text FROM audit_log WHERE tenant_id=$1 AND tx_id=$2::xid8`, fx.ID, tx); n != "2" {
+		t.Fatalf("the tool call wrote %s events, want 2 for this test to mean anything", n)
+	}
+
+	for i := 0; i < 20; i++ {
+		var owners, others int
+		for _, entry := range items(t, e.expect(t, 200, "GET", "/api/v1/changes?channel=mcp", office, nil)) {
+			if entry["kind"] != "event" || entry["txId"] != tx {
+				continue
+			}
+			if got := len(entry["changes"].([]any)); got == 0 {
+				if entry["changesTotal"].(float64) != 0 {
+					t.Fatalf("event without changes reports a total: %v", entry)
+				}
+				others++
+				continue
+			}
+			if fmt.Sprint(int64(entry["seq"].(float64))) != first {
+				t.Fatalf("changes sit under seq %v, want the first event %s", entry["seq"], first)
+			}
+			owners++
+		}
+		if owners != 1 || others != 1 {
+			t.Fatalf("read %d: %d events carry the changes and %d do not, want 1 and 1", i, owners, others)
+		}
+	}
+}

@@ -56,7 +56,7 @@ Die Aktionsnamen in `audit_log` (`issue`, `pay`, `publish`, `checkin`, `approve`
 
 ### Schnittstelle
 
-- `GET /api/v1/changes`: mandantenweites Protokoll, Vorgänge und Datenänderungen gemeinsam, absteigend nach Zeit, mit Filtern `from`, `to`, `entity`, `entityId`, `actorUserId`, `op`, `channel` und Cursor-Paginierung über `seq`.
+- `GET /api/v1/changes`: mandantenweites Protokoll, Vorgänge und Datenänderungen gemeinsam, absteigend nach Zeit, mit Filtern `from`, `to`, `entity`, `entityId`, `actorUserId`, `op`, `channel` und Cursor-Paginierung über `seq`. Dieser Cursor dient dem Blättern in der App; `seq` folgt nicht der Commit-Reihenfolge, deshalb darf ein Konsument, der keinen Eintrag verpassen darf (Abgleich, Export, Webhooks), ihn nicht verwenden, sondern liest nach der oben beschriebenen `xmin`-Regel. Hat eine Transaktion mehrere Vorgänge geschrieben, trägt der erste ihre Datenänderungen.
 - `GET /api/v1/history/{entity}/{id}`: Versionen einer Entität mit Akteur, Zeitpunkt und geänderten Feldern.
 - `GET /api/v1/history/{entity}/{id}/{version}`: Zustand einer Version; mit `?compare=<version>` die Feldunterschiede.
 - Rollen `office` und `pdl`. MCP-Werkzeuge spiegeln die drei Endpunkte für API-Schlüssel dieser Rollen.

@@ -203,7 +203,13 @@ func (f changeFilter) feedQuery(tenantID string) (string, []any) {
 }
 
 // listChanges is the tenant-wide change log: business events with the data
-// changes of their transaction, newest first.
+// changes of their transaction, newest first. A transaction that wrote several
+// events carries its changes under the first of them.
+//
+// The cursor is a seq and serves paging in the app. seq does not follow commit
+// order, so a reader that must not miss entries (sync, export, webhooks) cannot
+// use this endpoint's cursor. It reads tx_id < pg_snapshot_xmin(pg_current_snapshot())
+// and keeps the transaction id as its position, as the design describes.
 func (s *Server) listChanges(w http.ResponseWriter, r *http.Request) {
 	c := claimsFrom(r.Context())
 	f, problem := parseChangeFilter(r)
@@ -300,30 +306,31 @@ func (s *Server) loadFeedEvents(r *http.Request, tenantID string, seqs []int64) 
 		return nil, rows.Err()
 	}
 
+	// A transaction can write several events, a tool call for one. Its changes
+	// belong to the first of them, so each change is read together with the seq
+	// of that event and kept only where the event is on this page.
 	grouped, err := s.q(r).Query(r.Context(), `
-		SELECT `+changeColumns+`, count(*) OVER (PARTITION BY c.tx_id), row_number() OVER (PARTITION BY c.tx_id ORDER BY c.seq)
+		SELECT `+changeColumns+`, count(*) OVER (PARTITION BY c.tx_id), row_number() OVER (PARTITION BY c.tx_id ORDER BY c.seq), first.seq
 		FROM entity_changes c
-		WHERE c.tenant_id = $1 AND c.tx_id IN (SELECT tx_id FROM audit_log WHERE tenant_id = $1 AND seq = ANY($2))
+		CROSS JOIN LATERAL (SELECT min(a.seq) AS seq FROM audit_log a WHERE a.tenant_id = $1 AND a.tx_id = c.tx_id) first
+		WHERE c.tenant_id = $1 AND first.seq = ANY($2)
+		  AND c.tx_id IN (SELECT tx_id FROM audit_log WHERE tenant_id = $1 AND seq = ANY($2))
 		ORDER BY c.seq`, tenantID, seqs)
 	if err != nil {
 		return nil, err
 	}
 	defer grouped.Close()
-	byTx := map[string]*feedEvent{}
-	for _, e := range out {
-		byTx[e.TxID] = e
-	}
 	for grouped.Next() {
 		var total, rank int
-		c, err := scanChangeEntry(grouped, &total, &rank)
+		var owner int64
+		c, err := scanChangeEntry(grouped, &total, &rank, &owner)
 		if err != nil {
 			return nil, err
 		}
-		if e := byTx[c.TxID]; e != nil {
-			e.ChangesTotal = total
-			if rank <= maxGroupedChanges {
-				e.Changes = append(e.Changes, c)
-			}
+		e := out[owner]
+		e.ChangesTotal = total
+		if rank <= maxGroupedChanges {
+			e.Changes = append(e.Changes, c)
 		}
 	}
 	return out, grouped.Err()
