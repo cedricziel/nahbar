@@ -180,6 +180,7 @@ func (s *Server) Handler() http.Handler {
 			r.Get("/clients/{id}", s.getClient)
 			r.With(s.requireRoles("office", "pdl")).Put("/clients/{id}", s.updateClient)
 			r.With(s.requireRoles("office", "pdl", "client")).Get("/clients/{id}/proof.pdf", s.clientProofPDF)
+			r.With(s.requireRoles("office", "pdl", "teamlead", "client")).Get("/clients/{id}/budget-account", s.getBudgetAccount)
 			r.With(s.requireRoles("office", "pdl")).Get("/clients/{id}/contract-end", s.contractEndPreview)
 			r.With(s.requireRoles("office", "pdl")).Get("/clients/{id}/documents", s.listClientDocuments)
 			r.With(s.requireRoles("office", "pdl")).Post("/clients/{id}/documents", s.uploadClientDocument)
@@ -275,6 +276,9 @@ func (s *Server) Handler() http.Handler {
 				r.Post("/visits/{id}/attachments", s.idempotent(s.uploadAttachment))
 				r.Get("/visits/{id}/attachments/{attachmentId}", s.downloadAttachment)
 			})
+
+			r.With(s.requireRoles("office", "pdl")).Get("/budget-rates", s.listBudgetRates)
+			r.With(s.requireRoles("office", "pdl")).Post("/budget-rates", s.setBudgetRate)
 
 			r.Get("/mileage-rates", s.listMileageRates)
 			r.With(s.requireRoles("office", "pdl")).Post("/mileage-rates", s.setMileageRate)

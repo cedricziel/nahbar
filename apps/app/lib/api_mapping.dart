@@ -40,8 +40,11 @@ Client clientFromJson(Json row) => Client(
       ? 'Abtretung'
       : 'Privatrechnung',
   assignmentSigned: row['assignmentSigned'] == true,
-  budgetCents: row.integer('budgetCents'),
+  budgetCents: (row['budgetCents'] as num?)?.toInt(),
   usedCents: row.integer('budgetUsedCents'),
+  budget: row['budget'] is Json
+      ? budgetSummaryFromJson(row['budget'] as Json)
+      : null,
   status: row.text('status'),
   plannedHours: row.decimal('plannedHours'),
   actualHours: row.decimal('actualHours'),
@@ -62,6 +65,18 @@ Client clientFromJson(Json row) => Client(
         ),
       )
       .toList(),
+);
+
+BudgetSummary budgetSummaryFromJson(Json row) => BudgetSummary(
+  year: row.integer('year'),
+  monthlyRateCents: row.integer('monthlyRateCents'),
+  accruedCents: row.integer('accruedCents'),
+  billedCents: row.integer('billedCents'),
+  availableCents: row.integer('availableCents'),
+  carryOverRemainingCents: row.integer('carryOverRemainingCents'),
+  carryOverExpiresOn: row.optionalDay('carryOverExpiresOn'),
+  verhinderungYearlyCents: row.integer('verhinderungYearlyCents'),
+  verhinderungAvailableCents: row.integer('verhinderungAvailableCents'),
 );
 
 Json clientToJson(Client client) => {

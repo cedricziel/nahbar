@@ -67,6 +67,7 @@ var routes = []route{
 	{Method: "GET", Pattern: "/api/v1/clients/{id}", Kind: "client"},
 	{Method: "PUT", Pattern: "/api/v1/clients/{id}", Roles: officePDL, Kind: "client"},
 	{Method: "GET", Pattern: "/api/v1/clients/{id}/proof.pdf", Roles: []string{"office", "pdl", "client"}, Kind: "client"},
+	{Method: "GET", Pattern: "/api/v1/clients/{id}/budget-account", Roles: []string{"office", "pdl", "teamlead", "client"}, Kind: "client"},
 	{Method: "GET", Pattern: "/api/v1/clients/{id}/contract-end", Roles: officePDL, Kind: "client"},
 	{Method: "GET", Pattern: "/api/v1/clients/{id}/documents", Roles: officePDL, Kind: "client"},
 	{Method: "POST", Pattern: "/api/v1/clients/{id}/documents", Roles: officePDL, Kind: "client"},
@@ -157,6 +158,8 @@ var routes = []route{
 
 	{Method: "GET", Pattern: "/api/v1/mileage-rates"},
 	{Method: "POST", Pattern: "/api/v1/mileage-rates", Roles: officePDL},
+	{Method: "GET", Pattern: "/api/v1/budget-rates", Roles: officePDL},
+	{Method: "POST", Pattern: "/api/v1/budget-rates", Roles: officePDL},
 
 	{Method: "GET", Pattern: "/api/v1/trips"},
 	{Method: "POST", Pattern: "/api/v1/trips/{id}/correct", Roles: officePDLTeamlead, Kind: "trip"},

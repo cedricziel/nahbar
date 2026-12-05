@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"net/http"
+	"sort"
 	"strings"
 	"time"
 
@@ -118,7 +119,7 @@ func allTools() []Tool {
 		{
 			Name:        "budget_warnings",
 			Title:       "Budgetwarnungen anzeigen",
-			Description: "Listet Kunden ab 80 Prozent Budgetverbrauch, sortiert nach Verbrauch.",
+			Description: "Listet Kunden, deren erbrachte, noch nicht abgerechnete Einsätze 80 Prozent des verfügbaren Entlastungsbetrags erreichen, sortiert nach Anteil.",
 			Roles:       []string{"office", "pdl", "teamlead"},
 			InputSchema: object(map[string]any{}),
 			Run:         runBudgetWarnings,
@@ -298,7 +299,7 @@ func argInt(args map[string]any, key string) int {
 }
 
 func runDashboardSummary(tc *ToolContext, _ map[string]any) (any, error) {
-	var clients, employees, openInvoices, openCents, pending, warnings int
+	var clients, employees, openInvoices, openCents, pending int
 	scope := teamScopeCond("e.team", 2)
 	params := tc.withTeamScope(tc.TenantID)
 	err := tc.Q.QueryRow(tc.Ctx, `
@@ -309,12 +310,12 @@ func runDashboardSummary(tc *ToolContext, _ map[string]any) (any, error) {
 			(SELECT count(*) FROM invoices WHERE tenant_id=$1 AND status='issued'),
 			(SELECT COALESCE(SUM(total_cents),0) FROM invoices WHERE tenant_id=$1 AND status='issued'),
 			(SELECT count(*) FROM absences a JOIN employees e ON e.id=a.employee_id
-			  WHERE a.tenant_id=$1 AND a.status='requested' AND `+scope+`),
-			(SELECT count(*) FROM clients WHERE tenant_id=$1 AND status='active' AND budget_cents > 0
-			   AND COALESCE((SELECT SUM(ROUND(v.price_cents * EXTRACT(EPOCH FROM (v.actual_end-v.actual_start))/3600.0))
-			                 FROM visits v WHERE v.client_id=clients.id AND v.status='completed'
-			                 AND date_trunc('month',v.planned_start)=date_trunc('month',CURRENT_DATE)),0) >= budget_cents * 0.8)`,
-		params...).Scan(&clients, &employees, &openInvoices, &openCents, &pending, &warnings)
+			  WHERE a.tenant_id=$1 AND a.status='requested' AND `+scope+`)`,
+		params...).Scan(&clients, &employees, &openInvoices, &openCents, &pending)
+	if err != nil {
+		return nil, err
+	}
+	warnings, err := budgetWarningList(tc)
 	if err != nil {
 		return nil, err
 	}
@@ -327,7 +328,7 @@ func runDashboardSummary(tc *ToolContext, _ map[string]any) (any, error) {
 	summary := map[string]any{
 		"activeClients": clients, "activeEmployees": employees,
 		"actualHours": round1(actual), "pendingAbsences": pending,
-		"budgetWarnings": warnings,
+		"budgetWarnings": len(warnings),
 	}
 	if isBillingRole(tc.Claims.Role) {
 		summary["openInvoices"] = openInvoices
@@ -339,10 +340,7 @@ func runDashboardSummary(tc *ToolContext, _ map[string]any) (any, error) {
 func runListClients(tc *ToolContext, args map[string]any) (any, error) {
 	query := "%" + strings.ToLower(argString(args, "query")) + "%"
 	rows, err := tc.Q.Query(tc.Ctx, `
-		SELECT c.id::text, c.first_name || ' ' || c.last_name, c.care_level, c.budget_cents,
-		       COALESCE((SELECT SUM(ROUND(v.price_cents * EXTRACT(EPOCH FROM (v.actual_end-v.actual_start))/3600.0))
-		                 FROM visits v WHERE v.client_id=c.id AND v.status='completed'
-		                 AND date_trunc('month',v.planned_start)=date_trunc('month',CURRENT_DATE)),0)
+		SELECT c.id::text, c.first_name || ' ' || c.last_name, c.care_level
 		FROM clients c
 		WHERE c.tenant_id=$1 AND c.status='active'
 		  AND (lower(c.first_name || ' ' || c.last_name) LIKE $2 OR lower(c.city) LIKE $2)
@@ -354,26 +352,35 @@ func runListClients(tc *ToolContext, args map[string]any) (any, error) {
 	out := make([]map[string]any, 0, 25)
 	for rows.Next() {
 		var id, name string
-		var care, budget, used int
-		if err := rows.Scan(&id, &name, &care, &budget, &used); err != nil {
+		var care int
+		if err := rows.Scan(&id, &name, &care); err != nil {
 			return nil, err
 		}
-		out = append(out, map[string]any{"id": id, "name": name, "careLevel": care, "budgetCents": budget, "usedCents": used})
+		out = append(out, map[string]any{"id": id, "name": name, "careLevel": care})
+	}
+	rows.Close()
+	budgets, err := clientBudgets(tc.Ctx, tc.Q, tc.TenantID, nil)
+	if err != nil {
+		return nil, err
+	}
+	for _, c := range out {
+		b := budgets[c["id"].(string)]
+		c["availableCents"], c["usedCents"] = b.AvailableCents, b.PendingCents
 	}
 	return map[string]any{"count": len(out), "clients": out}, nil
 }
 
-func runBudgetWarnings(tc *ToolContext, _ map[string]any) (any, error) {
+// budgetWarningList lists active payer-billed clients whose completed,
+// unbilled visits reach 80 percent of the available Entlastungsbetrag, the
+// highest share first.
+func budgetWarningList(tc *ToolContext) ([]map[string]any, error) {
+	budgets, err := clientBudgets(tc.Ctx, tc.Q, tc.TenantID, nil)
+	if err != nil {
+		return nil, err
+	}
 	rows, err := tc.Q.Query(tc.Ctx, `
-		SELECT id, name, budget_cents, used FROM (
-			SELECT c.id::text AS id, c.first_name || ' ' || c.last_name AS name, c.budget_cents,
-			       COALESCE((SELECT SUM(ROUND(v.price_cents * EXTRACT(EPOCH FROM (v.actual_end-v.actual_start))/3600.0))
-			                 FROM visits v WHERE v.client_id=c.id AND v.status='completed'
-			                 AND date_trunc('month',v.planned_start)=date_trunc('month',CURRENT_DATE)),0)::int AS used
-			FROM clients c
-			WHERE c.tenant_id=$1 AND c.status='active' AND c.budget_cents > 0) usage
-		WHERE used * 100 >= budget_cents * 80
-		ORDER BY used::float / budget_cents DESC, name`, tc.TenantID)
+		SELECT id::text, first_name || ' ' || last_name FROM clients
+		WHERE tenant_id=$1 AND status='active' AND billing_mode='assignment'`, tc.TenantID)
 	if err != nil {
 		return nil, err
 	}
@@ -381,12 +388,25 @@ func runBudgetWarnings(tc *ToolContext, _ map[string]any) (any, error) {
 	out := make([]map[string]any, 0, 10)
 	for rows.Next() {
 		var id, name string
-		var budget, used int
-		if err := rows.Scan(&id, &name, &budget, &used); err != nil {
+		if err := rows.Scan(&id, &name); err != nil {
 			return nil, err
 		}
-		percent := float64(used) / float64(budget) * 100
-		out = append(out, map[string]any{"id": id, "name": name, "budgetCents": budget, "usedCents": used, "percent": round1(percent)})
+		if b := budgets[id]; b.warns() {
+			out = append(out, map[string]any{"id": id, "name": name, "availableCents": b.AvailableCents,
+				"usedCents": b.PendingCents, "percent": b.Percent})
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		pi, pj := out[i]["percent"].(float64), out[j]["percent"].(float64)
+		return pi > pj || pi == pj && out[i]["name"].(string) < out[j]["name"].(string)
+	})
+	return out, rows.Err()
+}
+
+func runBudgetWarnings(tc *ToolContext, _ map[string]any) (any, error) {
+	out, err := budgetWarningList(tc)
+	if err != nil {
+		return nil, err
 	}
 	return map[string]any{"count": len(out), "warnings": out}, nil
 }
@@ -604,8 +624,8 @@ func runCreateClient(tc *ToolContext, args map[string]any) (any, error) {
 	}
 	var id string
 	err := tc.Q.QueryRow(tc.Ctx, `
-		INSERT INTO clients (tenant_id, first_name, last_name, birth_date, care_level, city, payer_id, billing_mode, assignment_signed, budget_cents, status)
-		VALUES ($1,$2,$3,'1950-01-01',$4,$5,$6,'assignment',true,13100,'active') RETURNING id::text`,
+		INSERT INTO clients (tenant_id, first_name, last_name, birth_date, care_level, city, payer_id, billing_mode, assignment_signed, status)
+		VALUES ($1,$2,$3,'1950-01-01',$4,$5,$6,'assignment',true,'active') RETURNING id::text`,
 		tc.TenantID, first, last, care, city, payerID).Scan(&id)
 	if err != nil {
 		return nil, err

@@ -58,8 +58,9 @@ class Client {
     required this.phone,
     required this.payer,
     required this.billingMode,
-    required this.budgetCents,
+    this.budgetCents,
     required this.usedCents,
+    this.budget,
     required this.status,
     this.plannedHours = 0,
     this.actualHours = 0,
@@ -84,17 +85,29 @@ class Client {
   final String phone;
   final String payer;
   final String billingMode;
-  final int budgetCents;
+
+  /// The client's own monthly Entlastungsbetrag; null follows the tenant's
+  /// and the legal amount.
+  final int? budgetCents;
+
+  /// Completed visits that are not billed yet.
   final int usedCents;
+
+  /// This year's budget account from the API; null in the offline demo.
+  final BudgetSummary? budget;
   final String status;
   final double plannedHours;
   final double actualHours;
   final String notes;
 
   String get name => '$firstName $lastName';
-  double get budgetPercent =>
-      budgetCents == 0 ? 0 : usedCents / budgetCents * 100;
-  int get remainingCents => budgetCents - usedCents;
+  BudgetSummary get account =>
+      budget ??
+      BudgetSummary.estimate(budgetCents ?? demoMonthlyCents, DateTime.now());
+
+  /// Share of the available Entlastungsbetrag that unbilled visits take.
+  double get budgetPercent => usagePercent(usedCents, account.availableCents);
+  int get remainingCents => account.availableCents - usedCents;
 
   String get budgetLabel => budgetPercent >= 100
       ? 'Überschritten'
@@ -878,12 +891,70 @@ class TravelStatement {
   };
 }
 
+/// A client whose unbilled visits ([usedCents]) reach 80 % of the
+/// Entlastungsbetrag available today ([budgetCents]).
 class BudgetWarning {
   BudgetWarning(this.clientName, this.budgetCents, this.usedCents);
   final String clientName;
   final int budgetCents;
   final int usedCents;
-  double get percent => usedCents / budgetCents * 100;
+  double get percent => usagePercent(usedCents, budgetCents);
+}
+
+/// [used] as a share of [available]; anything used of nothing counts as 100 %.
+double usagePercent(int used, int available) => available > 0
+    ? used / available * 100
+    : used > 0
+    ? 100
+    : 0;
+
+/// Monthly Entlastungsbetrag for the offline demo, which has no API to ask.
+const demoMonthlyCents = 13100;
+
+/// A client's yearly account of the Entlastungsbetrag (§ 45b SGB XI) and
+/// Verhinderungspflege (§ 42a SGB XI), as of today.
+class BudgetSummary {
+  const BudgetSummary({
+    required this.year,
+    required this.monthlyRateCents,
+    required this.accruedCents,
+    required this.billedCents,
+    required this.availableCents,
+    this.carryOverRemainingCents = 0,
+    this.carryOverExpiresOn,
+    this.verhinderungYearlyCents = 0,
+    this.verhinderungAvailableCents = 0,
+  });
+
+  /// Accrual up to [today] for the offline demo, with the earlier months
+  /// already billed, so the current month's amount is what is left.
+  factory BudgetSummary.estimate(int monthlyCents, DateTime today) =>
+      BudgetSummary(
+        year: today.year,
+        monthlyRateCents: monthlyCents,
+        accruedCents: monthlyCents * today.month,
+        billedCents: monthlyCents * (today.month - 1),
+        availableCents: monthlyCents,
+      );
+
+  final int year;
+  final int monthlyRateCents;
+  final int accruedCents;
+  final int billedCents;
+  final int availableCents;
+
+  /// Unused amount of last year, usable until [carryOverExpiresOn].
+  final int carryOverRemainingCents;
+  final DateTime? carryOverExpiresOn;
+  final int verhinderungYearlyCents;
+  final int verhinderungAvailableCents;
+
+  /// „87,00 € Übertrag aus 2025 verfallen am 30.06.2026“, or null without one.
+  String? get carryOverNotice =>
+      carryOverRemainingCents > 0 && carryOverExpiresOn != null
+      ? '${euro(carryOverRemainingCents, precise: true)} Übertrag aus ${year - 1} '
+            'verfallen am ${dateDe(carryOverExpiresOn!)}'
+      : null;
 }
 
 enum AttachmentKind { photo, voice }

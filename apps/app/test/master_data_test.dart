@@ -64,7 +64,8 @@ void main() {
 
     expect(appState.clients, hasLength(before + 1));
     expect(appState.clients.last.name, 'Erika Musterfrau');
-    expect(appState.clients.last.budgetCents, 13100);
+    expect(appState.clients.last.budgetCents, isNull);
+    expect(appState.clients.last.account.monthlyRateCents, 13100);
     expect(find.text('Neuen Kunden anlegen'), findsNothing);
   });
 
@@ -78,7 +79,10 @@ void main() {
     );
     expect(find.text('Kunden bearbeiten'), findsOneWidget);
 
-    await tester.enterText(field('Monatsbudget in €'), '160,50');
+    await tester.enterText(
+      field('Eigener Monatsbetrag in € (leer: gesetzlicher Betrag)'),
+      '160,50',
+    );
     await tester.tap(find.text('Speichern'));
     await tester.pumpAndSettle();
 
@@ -164,7 +168,10 @@ void main() {
       tester,
       (context) => showClientDialog(context, existing: appState.clients.first),
     );
-    await tester.enterText(field('Monatsbudget in €'), '1e308');
+    await tester.enterText(
+      field('Eigener Monatsbetrag in € (leer: gesetzlicher Betrag)'),
+      '1e308',
+    );
     await tester.tap(find.text('Speichern'));
     await tester.pumpAndSettle();
 

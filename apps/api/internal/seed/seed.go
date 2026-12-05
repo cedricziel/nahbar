@@ -390,7 +390,12 @@ func seedTenant(ctx context.Context, tx pgx.Tx, spec tenantSpec, index int, hash
 		lng := coord(spec.Lng, i*3, 0.4)
 		birth := fmt.Sprintf("%d-%02d-%02d", 1938+(i*3)%35, 1+(i*5)%12, 1+(i*7)%27)
 		street := fmt.Sprintf("%s %d", streets[i%len(streets)], 2+(i*4)%97)
-		budget := 13100 + (i%6)*2500
+		// Most clients follow the legal Entlastungsbetrag; a few have their own.
+		var budget *int
+		if i%6 == 5 {
+			own := 16000
+			budget = &own
+		}
 		contacts := fmt.Sprintf(`[{"name":"%s %s","relation":"Angehörige/r","phone":"0171 %08d","email":"angehoerige%d@example.de","authorized":true}]`,
 			firstNames[(i+5)%len(firstNames)], lastNames[(i+9)%len(lastNames)], 2000000+i, i)
 		insurance := ""
@@ -406,7 +411,7 @@ func seedTenant(ctx context.Context, tx pgx.Tx, spec tenantSpec, index int, hash
 			RETURNING id::text`,
 			tenantID, first, last, birth, 1+i%4, street, spec.Zip, spec.City, lat, lng,
 			"0211 "+fmt.Sprintf("%08d", 3000000+i), fmt.Sprintf("kunde%d@example.de", i),
-			payer, billing, true, budget, 161200, time.Now().AddDate(0, -6, 0),
+			payer, billing, true, budget, nil, time.Now().AddDate(0, -6, 0),
 			"Betreuung nach § 45b SGB XI", contacts, insurance).Scan(&id); err != nil {
 			return err
 		}

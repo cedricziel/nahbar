@@ -125,10 +125,16 @@ func TestClientValidationAndAccess(t *testing.T) {
 	cr.field(t, "contacts[0].name")
 	cr.field(t, "contacts[0].email")
 
-	// The default budget applies when none is given.
+	// Without an own amount, or with 0, the client follows the legal amounts.
 	noBudget := mdClientPayload(payer)
 	delete(noBudget, "budgetCents")
-	if got := e.do("POST", "/api/v1/clients", mdOffice, noBudget).want(t, 201); got.Body["budgetCents"].(float64) != 13100 {
+	zero := mdClientPayload(payer)
+	zero["budgetCents"], zero["verhinderungBudgetCents"] = 0, 0
+	if got := e.do("POST", "/api/v1/clients", mdOffice, zero).want(t, 201); got.Body["budgetCents"] != nil || got.Body["verhinderungBudgetCents"] != nil {
+		t.Fatalf("0 is stored as an own amount: %v", got.Body)
+	}
+	got := e.do("POST", "/api/v1/clients", mdOffice, noBudget).want(t, 201)
+	if got.Body["budgetCents"] != nil || got.Body["budget"].(map[string]any)["monthlyRateCents"].(float64) != 13100 {
 		t.Fatalf("default budget: %v", got.Body)
 	}
 
@@ -227,11 +233,17 @@ func TestClientUpdateValidatesPayerChangeAndAuditsPriorValues(t *testing.T) {
 	}
 }
 
-func TestClientPartialUpdateKeepsZeroBudgetAndMissingPayer(t *testing.T) {
+func TestClientPartialUpdateKeepsOwnBudgetAndMissingPayer(t *testing.T) {
 	e := newMDEnv(t)
 	id := e.do("POST", "/api/v1/clients", mdOffice, mdClientPayload(e.fx.PayerID)).want(t, 201).Body["id"].(string)
-	got := e.do("PUT", "/api/v1/clients/"+id, mdOffice, map[string]any{"budgetCents": 0}).want(t, 200)
-	if got.Body["budgetCents"].(float64) != 0 {
+	got := e.do("PUT", "/api/v1/clients/"+id, mdOffice, map[string]any{"budgetCents": 16000}).want(t, 200)
+	got = e.do("PUT", "/api/v1/clients/"+id, mdOffice, map[string]any{"notes": "eigener Betrag"}).want(t, 200)
+	if got.Body["budgetCents"].(float64) != 16000 {
+		t.Fatalf("partial update changed the own budget to %v", got.Body["budgetCents"])
+	}
+	// 0 is no own amount: the client follows the legal Entlastungsbetrag.
+	got = e.do("PUT", "/api/v1/clients/"+id, mdOffice, map[string]any{"budgetCents": 0}).want(t, 200)
+	if got.Body["budgetCents"] != nil {
 		t.Fatalf("explicit zero budget became %v", got.Body["budgetCents"])
 	}
 

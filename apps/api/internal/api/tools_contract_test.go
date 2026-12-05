@@ -117,7 +117,7 @@ func TestReadToolsReturnIDsToFollowUp(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTeamScopeTenant(t)
 	office := fx.Tokens["office"]
-	e.exec(t, `UPDATE clients SET budget_cents=1000 WHERE id=$1`, fx.ClientID)
+	e.exec(t, `UPDATE clients SET budget_cents=1000, start_date=CURRENT_DATE WHERE id=$1`, fx.ClientID)
 	e.addVisit(t, tenantFx{ID: fx.ID, ServiceID: fx.ServiceID, EmployeeID: fx.EmployeeID}, fx.ClientID, "completed", time.Now(), 60)
 	e.exec(t, `INSERT INTO invoices (tenant_id, client_id, number, period_start, period_end, status, subtotal_cents, total_cents, issued_at)
 		VALUES ($1,$2,'R-1','2030-01-01','2030-01-31','issued',5000,5000,now())`, fx.ID, fx.ClientID)

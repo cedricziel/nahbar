@@ -370,7 +370,7 @@ func (e actionEnv) issueInvoice(id string, req issueInvoiceRequest) (Invoice, *a
 	}
 	var (
 		status, clientID string
-		total, budget    int
+		total            int
 		lineCount        int
 		unsigned         int
 		holder, iban     string
@@ -380,7 +380,7 @@ func (e actionEnv) issueInvoice(id string, req issueInvoiceRequest) (Invoice, *a
 		validity         [2]*string
 	)
 	err := e.Q.QueryRow(e.Ctx, `
-		SELECT i.status, i.client_id::text, i.total_cents, cl.budget_cents,
+		SELECT i.status, i.client_id::text, i.total_cents,
 		       (SELECT count(*) FROM invoice_lines l WHERE l.invoice_id=i.id),
 		       t.account_holder, t.iban, i.payer_id IS NOT NULL, cl.insurance_number,
 		       (SELECT count(*) FROM visits v WHERE v.invoice_id=i.id AND v.signature_data=''),
@@ -388,7 +388,7 @@ func (e actionEnv) issueInvoice(id string, req issueInvoiceRequest) (Invoice, *a
 		       to_char(cl.assignment_valid_from,'YYYY-MM-DD'), to_char(cl.assignment_valid_until,'YYYY-MM-DD')
 		FROM invoices i JOIN clients cl ON cl.id=i.client_id JOIN tenants t ON t.id=i.tenant_id
 		WHERE i.tenant_id=$1 AND i.id=$2`, c.TenantID, id).
-		Scan(&status, &clientID, &total, &budget, &lineCount, &holder, &iban, &toPayer, &insuranceNumber, &unsigned,
+		Scan(&status, &clientID, &total, &lineCount, &holder, &iban, &toPayer, &insuranceNumber, &unsigned,
 			&period[0], &period[1], &validity[0], &validity[1])
 	if err != nil {
 		return Invoice{}, refuse(http.StatusNotFound, "invoice not found")
@@ -417,15 +417,27 @@ func (e actionEnv) issueInvoice(id string, req issueInvoiceRequest) (Invoice, *a
 			"periodStart": period[0], "periodEnd": period[1]}
 	}
 	var override map[string]any
-	if budget > 0 && total > budget {
-		if !req.OverrideBudget {
-			return Invoice{}, refuseBudgetExceeded(total, budget)
+	if toPayer {
+		// Serialises issuing per client, so two invoices cannot both spend the same balance.
+		if _, err := e.Q.Exec(e.Ctx, `SELECT pg_advisory_xact_lock(hashtext($1))`,
+			c.TenantID+":budget:"+clientID); err != nil {
+			return Invoice{}, refuse(http.StatusInternalServerError, "could not lock budget")
 		}
-		reason := strings.TrimSpace(req.OverrideReason)
-		if reason == "" {
-			return Invoice{}, refuse(http.StatusBadRequest, "a reason is required to exceed the budget")
+		shortfall, err := budgetShortfall(e.Ctx, e.Q, c.TenantID, clientID, id)
+		if err != nil {
+			return Invoice{}, refuse(http.StatusInternalServerError, "could not check budget")
 		}
-		override = map[string]any{"reason": reason, "totalCents": total, "budgetCents": budget}
+		if shortfall > 0 {
+			covered := max(total-shortfall, 0)
+			if !req.OverrideBudget {
+				return Invoice{}, refuseBudgetExceeded(total, covered)
+			}
+			reason := strings.TrimSpace(req.OverrideReason)
+			if reason == "" {
+				return Invoice{}, refuse(http.StatusBadRequest, "a reason is required to exceed the budget")
+			}
+			override = map[string]any{"reason": reason, "totalCents": total, "budgetCents": covered, "shortfallCents": shortfall}
+		}
 	}
 
 	year := time.Now().Year()

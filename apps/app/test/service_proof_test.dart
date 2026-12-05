@@ -93,7 +93,7 @@ _live({bool overBudget = false}) {
           if (overBudget && data['overrideBudget'] != true) {
             return handler.reject(
               _conflict(request, {
-                'error': 'Die Rechnung übersteigt das Monatsbudget.',
+                'error': 'Die Rechnung übersteigt das verfügbare Budget.',
                 'reason': 'budget_exceeded',
                 'totalCents': 6000,
                 'budgetCents': 5000,

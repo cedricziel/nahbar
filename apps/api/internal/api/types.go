@@ -115,39 +115,44 @@ type Employee struct {
 }
 
 type Client struct {
-	ID                      string     `json:"id"`
-	FirstName               string     `json:"firstName"`
-	LastName                string     `json:"lastName"`
-	BirthDate               time.Time  `json:"birthDate"`
-	CareLevel               int        `json:"careLevel"`
-	Street                  string     `json:"street"`
-	Zip                     string     `json:"zip"`
-	City                    string     `json:"city"`
-	Lat                     float64    `json:"lat"`
-	Lng                     float64    `json:"lng"`
-	Phone                   string     `json:"phone"`
-	Email                   string     `json:"email"`
-	PayerID                 *string    `json:"payerId,omitempty"`
-	PayerName               string     `json:"payerName"`
-	BillingMode             string     `json:"billingMode"`
-	AssignmentSigned        bool       `json:"assignmentSigned"`
-	AssignmentValidFrom     *time.Time `json:"assignmentValidFrom,omitempty"`
-	AssignmentValidUntil    *time.Time `json:"assignmentValidUntil,omitempty"`
-	BudgetCents             int        `json:"budgetCents"`
-	VerhinderungBudgetCents int        `json:"verhinderungBudgetCents"`
+	ID                   string     `json:"id"`
+	FirstName            string     `json:"firstName"`
+	LastName             string     `json:"lastName"`
+	BirthDate            time.Time  `json:"birthDate"`
+	CareLevel            int        `json:"careLevel"`
+	Street               string     `json:"street"`
+	Zip                  string     `json:"zip"`
+	City                 string     `json:"city"`
+	Lat                  float64    `json:"lat"`
+	Lng                  float64    `json:"lng"`
+	Phone                string     `json:"phone"`
+	Email                string     `json:"email"`
+	PayerID              *string    `json:"payerId,omitempty"`
+	PayerName            string     `json:"payerName"`
+	BillingMode          string     `json:"billingMode"`
+	AssignmentSigned     bool       `json:"assignmentSigned"`
+	AssignmentValidFrom  *time.Time `json:"assignmentValidFrom,omitempty"`
+	AssignmentValidUntil *time.Time `json:"assignmentValidUntil,omitempty"`
+	// BudgetCents and VerhinderungBudgetCents are the client's own amounts;
+	// null follows the tenant's and the legal amounts.
+	BudgetCents             *int       `json:"budgetCents"`
+	VerhinderungBudgetCents *int       `json:"verhinderungBudgetCents"`
 	Status                  string     `json:"status"`
 	StartDate               time.Time  `json:"startDate"`
 	EndDate                 *time.Time `json:"endDate,omitempty"`
 	Notes                   string     `json:"notes"`
 	Contacts                []Contact  `json:"contacts"`
 	InsuranceNumber         string     `json:"insuranceNumber"`
-	BudgetUsedCents         int        `json:"budgetUsedCents"`
-	BudgetRemainingCents    int        `json:"budgetRemainingCents"`
-	BudgetPercent           float64    `json:"budgetPercent"`
-	PlannedHours            float64    `json:"plannedHours"`
-	ActualHours             float64    `json:"actualHours"`
-	ArchivedAt              *time.Time `json:"archivedAt"`
-	AnonymizedAt            *time.Time `json:"anonymizedAt"`
+	// BudgetUsedCents is the amount of completed visits not billed yet,
+	// BudgetPercent its share of the available Entlastungsbetrag.
+	BudgetUsedCents      int           `json:"budgetUsedCents"`
+	BudgetRemainingCents int           `json:"budgetRemainingCents"`
+	BudgetPercent        float64       `json:"budgetPercent"`
+	Budget               *ClientBudget `json:"budget,omitempty"`
+	PlannedHours         float64       `json:"plannedHours"`
+	ActualHours          float64       `json:"actualHours"`
+	ArchivedAt           *time.Time    `json:"archivedAt"`
+	AnonymizedAt         *time.Time    `json:"anonymizedAt"`
 }
 
 type Assignment struct {
@@ -389,6 +394,8 @@ type Dashboard struct {
 	CalculatedAt time.Time `json:"calculatedAt"`
 }
 
+// BudgetWarning compares completed, unbilled visits (UsedCents) with the
+// Entlastungsbetrag available today (BudgetCents).
 type BudgetWarning struct {
 	ClientID    string  `json:"clientId"`
 	ClientName  string  `json:"clientName"`

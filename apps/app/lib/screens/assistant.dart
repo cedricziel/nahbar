@@ -1256,7 +1256,7 @@ class AssistantEngine {
           .map((c) => '${c.name} (${c.budgetPercent.toStringAsFixed(0)} %)')
           .join(', ');
       return (
-        '${warnings.length} Kunden liegen über 80 % Budget. Am höchsten: $top. Zusammen sind ${euro(warnings.fold<int>(0, (s, c) => s + c.usedCents))} von ${euro(warnings.fold<int>(0, (s, c) => s + c.budgetCents))} verbraucht.',
+        '${warnings.length} Kunden liegen über 80 % Budget. Am höchsten: $top. Zusammen sind ${euro(warnings.fold<int>(0, (s, c) => s + c.usedCents))} offen bei ${euro(warnings.fold<int>(0, (s, c) => s + c.account.availableCents))} verfügbar.',
         AssistantToolCall(
           'budget_warnings',
           '${warnings.length} Warnungen, höchster Wert ${warnings.first.budgetPercent.toStringAsFixed(0)} %',
