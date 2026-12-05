@@ -56,6 +56,7 @@ var userMessages = map[string]userMessage{
 	"roles must exist and match the kind of the login":                      {"role_kind", "Bitte eine oder mehrere vorhandene Rollen wählen. Kundenzugänge erhalten nur Kundenrollen, alle anderen Zugänge nur Personalrollen."},
 	"the last office login must stay":                                       {"last_office", "Mindestens ein aktiver Zugang muss die Rolle Büro behalten."},
 	"client has assignment billing but no payer":                            {"", "Für die Abrechnung per Abtretung fehlt beim Kunden die Pflegekasse."},
+	"clientIds must list up to 500 clients":                                 {"", "Bitte zwischen einem und 500 Kunden für die Abrechnung auswählen."},
 	"clientId is required":                                                  {"", "Bitte einen Kunden auswählen."},
 	"compare must be a positive version number":                             {"", "Bitte eine gültige Versionsnummer zum Vergleichen angeben."},
 	"current password is wrong":                                             {"", "Das bisherige Passwort stimmt nicht."},
