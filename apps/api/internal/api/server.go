@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"os"
 	"regexp"
-	"slices"
 	"strings"
 	"time"
 
@@ -25,7 +24,6 @@ import (
 
 	"matthias/api/internal/auth"
 	"matthias/api/internal/config"
-	"matthias/api/internal/erasure"
 	"matthias/api/internal/llm"
 	"matthias/api/internal/ratelimit"
 	"matthias/api/internal/telemetry"
@@ -61,6 +59,8 @@ type Server struct {
 	registerAllLimiter *ratelimit.Limiter
 	// ticketKey signs OAuth consent tickets; see ticketKeyFor.
 	ticketKey []byte
+	// routes records each authenticated route with its module and permission.
+	routes []routeSpec
 }
 
 func New(cfg config.Config, pool *pgxpool.Pool) *Server {
@@ -152,7 +152,8 @@ func (s *Server) Handler() http.Handler {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
 	r.Get("/readyz", s.readyz)
-	r.With(s.authenticateAny, s.tenantTx).Post("/mcp", s.mcp)
+	s.routes = nil
+	s.mcpRoutes(moduleRouter{s: s, r: r.With(s.authenticateAny, s.tenantTx), module: "assistent"})
 	r.Post("/oauth/register", s.registerClient)
 	r.Get("/oauth/authorize", s.authorizeGet)
 	r.Post("/oauth/authorize", s.authorizeSubmit)
@@ -174,162 +175,21 @@ func (s *Server) Handler() http.Handler {
 		r.Group(func(r chi.Router) {
 			r.Use(s.authenticate)
 			r.Use(s.tenantTx)
-
-			r.Get("/me", s.me)
-			r.Post("/auth/password", s.changePassword)
-			r.Get("/assistant/capabilities", s.assistantCapabilities)
-			r.Post("/assistant/chat", s.assistantChat)
-			r.Post("/assistant/confirm", s.assistantConfirm)
-
-			r.Group(func(r chi.Router) {
-				r.Use(s.requireRoles("office", "pdl"))
-				r.Get("/users", s.listUsers)
-				r.Post("/users", s.createUser)
-				r.Post("/users/{id}/block", s.blockUser)
-				r.Post("/users/{id}/unblock", s.unblockUser)
-				r.Put("/users/{id}/role", s.changeUserRole)
-				r.Post("/users/{id}/password-reset", s.resetUserPassword)
-			})
-
-			r.Group(func(r chi.Router) {
-				r.Use(s.requireRoles("office", "pdl"))
-				r.Get("/changes", s.listChanges)
-				r.Get("/history/{entity}/{id}", s.entityHistory)
-				r.Get("/history/{entity}/{id}/{version}", s.entityVersion)
-			})
-
-			r.With(s.requireRoles("office", "pdl")).Get("/api-keys", s.listAPIKeys)
-			r.With(s.requireRoles("office", "pdl")).Post("/api-keys", s.createAPIKey)
-			r.With(s.requireRoles("office", "pdl")).Delete("/api-keys/{id}", s.deleteAPIKey)
-
-			r.Get("/oauth/grants", s.listOAuthGrants)
-			r.Delete("/oauth/grants/{id}", s.deleteOAuthGrant)
-
-			r.With(s.requireRoles("office", "pdl", "teamlead", "field")).Get("/dashboard", s.dashboard)
-
-			r.Get("/clients", s.listClients)
-			r.With(s.requireRoles("office", "pdl")).Post("/clients", s.createClient)
-			r.Get("/clients/{id}", s.getClient)
-			r.With(s.requireRoles("office", "pdl")).Put("/clients/{id}", s.updateClient)
-			r.With(s.requireRoles("office", "pdl", "client")).Get("/clients/{id}/proof.pdf", s.clientProofPDF)
-			r.With(s.requireRoles("office", "pdl", "teamlead", "client")).Get("/clients/{id}/budget-account", s.getBudgetAccount)
-			r.With(s.requireRoles("office", "pdl")).Get("/clients/{id}/contract-end", s.contractEndPreview)
-			r.With(s.requireRoles("office", "pdl")).Get("/clients/{id}/documents", s.listClientDocuments)
-			r.With(s.requireRoles("office", "pdl")).Post("/clients/{id}/documents", s.uploadClientDocument)
-			r.With(s.requireRoles("office", "pdl")).Get("/clients/{id}/documents/{documentId}", s.downloadClientDocument)
-			r.With(s.requireRoles("office", "pdl")).Get("/clients/{id}/export", s.exportPersonalData(erasure.Client))
-			r.With(s.requireRoles("office", "pdl")).Get("/clients/{id}/erasure", s.erasurePreview(erasure.Client))
-			r.With(s.requireRoles("office", "pdl")).Post("/clients/{id}/erasure", s.erase(erasure.Client))
-
-			r.Group(func(r chi.Router) {
-				r.Use(s.requireRoles("office"))
-				r.Get("/webhooks", s.listWebhooks)
-				r.Post("/webhooks", s.createWebhook)
-				r.Get("/webhooks/event-types", s.webhookEventTypes)
-				r.Get("/webhooks/{id}", s.getWebhook)
-				r.Patch("/webhooks/{id}", s.updateWebhook)
-				r.Delete("/webhooks/{id}", s.deleteWebhook)
-				r.Post("/webhooks/{id}/rotate-secret", s.rotateWebhookSecret)
-				r.Post("/webhooks/{id}/test", s.testWebhook)
-				r.Get("/webhooks/{id}/deliveries", s.listWebhookDeliveries)
-				r.Post("/webhooks/{id}/deliveries/{deliveryId}/retry", s.retryWebhookDelivery)
-			})
-
-			r.Get("/employees", s.listEmployees)
-			r.With(s.requireRoles("office", "pdl")).Post("/employees", s.createEmployee)
-			r.Get("/employees/{id}", s.getEmployee)
-			r.With(s.requireRoles("office", "pdl")).Put("/employees/{id}", s.updateEmployee)
-			r.With(s.requireRoles("office", "pdl")).Get("/employees/{id}/export", s.exportPersonalData(erasure.Employee))
-			r.With(s.requireRoles("office", "pdl")).Get("/employees/{id}/erasure", s.erasurePreview(erasure.Employee))
-			r.With(s.requireRoles("office", "pdl")).Post("/employees/{id}/erasure", s.erase(erasure.Employee))
-
-			r.Get("/service-types", s.listServiceTypes)
-			r.With(s.requireRoles("office", "pdl")).Post("/service-types", s.createServiceType)
-			r.With(s.requireRoles("office", "pdl")).Put("/service-types/{id}", s.updateServiceType)
-			r.With(s.requireRoles("office", "pdl")).Delete("/service-types/{id}", s.deleteServiceType)
-			r.Get("/payers", s.listPayers)
-			r.With(s.requireRoles("office", "pdl")).Post("/payers", s.createPayer)
-			r.With(s.requireRoles("office", "pdl")).Put("/payers/{id}", s.updatePayer)
-			r.With(s.requireRoles("office", "pdl")).Delete("/payers/{id}", s.deletePayer)
-			r.Get("/tenant", s.getTenant)
-			r.With(s.requireRoles("office")).Put("/tenant", s.updateTenant)
-			r.With(s.requireRoles("office")).Put("/tenant/retention", s.updateRetention)
-
-			r.With(s.requireRoles("office", "pdl", "teamlead")).Get("/schedule", s.schedule)
-			r.With(s.requireRoles("office", "pdl", "teamlead")).Get("/assignments", s.listAssignments)
-			r.With(s.requireRoles("office", "pdl", "teamlead")).Post("/assignments", s.createAssignment)
-			r.With(s.requireRoles("office", "pdl", "teamlead")).Put("/assignments/{id}", s.updateAssignment)
-			r.With(s.requireRoles("office", "pdl", "teamlead")).Delete("/assignments/{id}", s.deleteAssignment)
-			r.With(s.requireRoles("office", "pdl", "teamlead")).Post("/assignments/{id}/split", s.splitAssignment)
-
-			r.With(s.requireRoles("office", "pdl", "teamlead")).Post("/schedule/publish", s.publishSchedule)
-
-			r.With(s.requireRoles("office", "pdl", "teamlead")).Get("/utilization", s.utilization)
-			r.With(s.requireRoles("office", "pdl", "teamlead")).Get("/utilization/{id}", s.utilizationDrilldown)
-
-			r.Get("/holidays", s.listHolidays)
-
-			r.Get("/absences", s.listAbsences)
-			r.Post("/absences", s.createAbsence)
-			r.Get("/absences/balance", s.absenceBalance)
-			r.Get("/absences/{id}/affected-visits", s.absenceAffectedVisits)
-			r.Post("/absences/{id}/cancel", s.cancelAbsence)
-			r.With(s.requireRoles("office", "pdl", "teamlead")).Post("/absences/{id}/approve", s.approveAbsence)
-			r.With(s.requireRoles("office", "pdl", "teamlead")).Post("/absences/{id}/reject", s.rejectAbsence)
-
-			r.With(s.requireRoles("office", "pdl", "client")).Get("/invoices", s.listInvoices)
-			r.With(s.requireRoles("office", "pdl")).Post("/invoices/generate", s.generateInvoice)
-			r.With(s.requireRoles("office", "pdl")).Get("/invoices/billable", s.billablePreview)
-			r.With(s.requireRoles("office", "pdl")).Get("/invoices/export", s.exportInvoices)
-			r.With(s.requireRoles("office", "pdl")).Get("/invoices/export/settings", s.getDATEVSettings)
-			r.With(s.requireRoles("office")).Put("/invoices/export/settings", s.updateDATEVSettings)
-			r.With(s.requireRoles("office", "pdl", "client")).Get("/invoices/{id}", s.getInvoice)
-			r.With(s.requireRoles("office", "pdl", "client")).Get("/invoices/{id}/pdf", s.invoicePDF)
-			r.With(s.requireRoles("office", "pdl", "client")).Get("/invoices/{id}/proof.pdf", s.invoiceProofPDF)
-			r.With(s.requireRoles("office", "pdl")).Post("/invoices/{id}/issue", s.issueInvoice)
-			r.With(s.requireRoles("office", "pdl")).Post("/invoices/{id}/pay", s.payInvoice)
-			r.With(s.requireRoles("office", "pdl")).Post("/invoices/{id}/cancel", s.cancelInvoice)
-
-			r.With(s.requireRoles("office", "pdl")).Get("/dunning", s.listDunning)
-			r.With(s.requireRoles("office")).Put("/dunning/fees", s.updateDunningFees)
-			r.With(s.requireRoles("office", "pdl")).Get("/invoices/{id}/dunning", s.listInvoiceDunning)
-			r.With(s.requireRoles("office", "pdl")).Post("/invoices/{id}/dunning", s.escalateDunning)
-			r.With(s.requireRoles("office", "pdl")).Get("/invoices/{id}/dunning/{level}/pdf", s.dunningLetterPDF)
-
-			r.Get("/visits", s.listVisits)
-			r.Get("/visits/{id}", s.getVisit)
-			r.With(s.requireRoles("office", "pdl", "teamlead")).Post("/visits/{id}/substitute", s.substituteVisit)
-			r.With(s.requireRoles("office", "pdl", "teamlead")).Put("/visits/{id}/reschedule", s.rescheduleVisit)
-			r.Post("/visits/{id}/checkin", s.idempotent(s.checkIn))
-			r.Post("/visits/{id}/checkout", s.idempotent(s.checkOut))
-			r.Group(func(r chi.Router) {
-				r.Use(s.requireRoles("office", "pdl", "teamlead", "field"))
-				r.Get("/visits/{id}/attachments", s.listAttachments)
-				r.Post("/visits/{id}/attachments", s.idempotent(s.uploadAttachment))
-				r.Get("/visits/{id}/attachments/{attachmentId}", s.downloadAttachment)
-			})
-
-			r.With(s.requireRoles("office", "pdl")).Get("/budget-rates", s.listBudgetRates)
-			r.With(s.requireRoles("office", "pdl")).Post("/budget-rates", s.setBudgetRate)
-
-			r.Get("/mileage-rates", s.listMileageRates)
-			r.With(s.requireRoles("office", "pdl")).Post("/mileage-rates", s.setMileageRate)
-
-			r.Get("/trips", s.listTrips)
-			r.With(s.requireRoles("office", "pdl", "teamlead")).Post("/trips/{id}/correct", s.correctTrip)
-			r.With(s.requireRoles("office", "pdl", "teamlead")).Post("/trips/{id}/discard", s.discardTrip)
-			r.Get("/trips/{id}/corrections", s.tripCorrections)
-			r.Get("/travel-statements", s.listTravelStatements)
-			r.With(s.requireRoles("office", "pdl")).Post("/travel-statements/generate", s.generateTravelStatement)
-			r.Post("/travel-statements/{id}/submit", s.submitTravelStatement)
-			r.With(s.requireRoles("office", "pdl", "teamlead")).Post("/travel-statements/{id}/approve", s.approveTravelStatement)
-			r.With(s.requireRoles("office", "pdl", "teamlead")).Post("/travel-statements/{id}/reject", s.rejectTravelStatement)
-			r.Get("/travel-statements/{id}/export.csv", s.exportTravelStatementCSV)
-			r.Get("/travel-statements/{id}/export.pdf", s.exportTravelStatementPDF)
-			r.With(s.requireRoles("office", "pdl")).Get("/travel-statements/export.csv", s.exportPayrollCSV)
+			s.mountModules(r, "/api/v1")
 		})
 	})
 	return r
+}
+
+// withTenantTx runs fn in a transaction with the tenant context set, for
+// flows that resolve the tenant themselves instead of through tenantTx.
+func (s *Server) withTenantTx(ctx context.Context, tenantID string, fn func(tx pgx.Tx) error) error {
+	return pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `SELECT set_config('app.tenant_id', $1, true)`, tenantID); err != nil {
+			return err
+		}
+		return fn(tx)
+	})
 }
 
 func (s *Server) readyz(w http.ResponseWriter, r *http.Request) {
@@ -438,19 +298,6 @@ func abortOnAuditFailure(w middleware.WrapResponseWriter) {
 	}
 }
 
-func (s *Server) requireRoles(roles ...string) func(http.Handler) http.Handler {
-	return func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			claims := claimsFrom(r.Context())
-			if claims == nil || !slices.Contains(roles, claims.Role) {
-				fail(w, http.StatusForbidden, "not allowed for this role")
-				return
-			}
-			next.ServeHTTP(w, r)
-		})
-	}
-}
-
 // isBillingRole reports whether the role may see business-wide billing figures.
 func isBillingRole(role string) bool { return role == "office" || role == "pdl" }
 
@@ -482,17 +329,6 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 func failRateLimited(w http.ResponseWriter, retry time.Duration, message string) {
 	w.Header().Set("Retry-After", retryAfterSeconds(retry))
 	failWith(w, http.StatusTooManyRequests, message, userMessages[message])
-}
-
-// withTenantTx runs fn in a transaction with the tenant context set, for
-// flows that resolve the tenant themselves instead of through tenantTx.
-func (s *Server) withTenantTx(ctx context.Context, tenantID string, fn func(tx pgx.Tx) error) error {
-	return pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `SELECT set_config('app.tenant_id', $1, true)`, tenantID); err != nil {
-			return err
-		}
-		return fn(tx)
-	})
 }
 
 // fail answers an error with message in English for logs and developers and,

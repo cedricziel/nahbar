@@ -1,0 +1,13 @@
+package api
+
+func (s *Server) einsatzplanungRoutes(m moduleRouter) {
+	m.get("/schedule", "dienstplan.lesen", s.schedule)
+	m.post("/schedule/publish", "dienstplan.bearbeiten", s.publishSchedule)
+	m.get("/assignments", "dienstplan.lesen", s.listAssignments)
+	m.post("/assignments", "dienstplan.bearbeiten", s.createAssignment)
+	m.put("/assignments/{id}", "dienstplan.bearbeiten", s.updateAssignment)
+	m.delete("/assignments/{id}", "dienstplan.bearbeiten", s.deleteAssignment)
+	m.post("/assignments/{id}/split", "dienstplan.bearbeiten", s.splitAssignment)
+	m.get("/utilization", "dienstplan.lesen", s.utilization)
+	m.get("/utilization/{id}", "dienstplan.lesen", s.utilizationDrilldown)
+}

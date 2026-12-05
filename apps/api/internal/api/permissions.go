@@ -80,6 +80,7 @@ var permissions = []Permission{
 	{Key: "mandant.verwalten", Module: "kern"},
 	{Key: "bankverbindung.lesen", Module: "kern"},
 	{Key: "datenschutz.verwalten", Module: "kern"},
+	{Key: "aenderungen.lesen", Module: "kern"},
 	{Key: "feiertage.lesen", Module: "kern"},
 
 	{Key: "dienstplan.lesen", Module: "einsatzplanung", Scopes: allTeam},
@@ -146,7 +147,7 @@ var systemRoles = []SystemRole{
 	{Key: "pdl", Legacy: "pdl", Kind: kindStaff, Grants: []string{
 		"uebersicht.lesen:alle", "zugaenge.verwalten", "klienten.lesen:alle", "klienten.bearbeiten",
 		"mitarbeitende.lesen:alle", "mitarbeitende.bearbeiten", "kataloge.bearbeiten",
-		"bankverbindung.lesen", "datenschutz.verwalten", "feiertage.lesen",
+		"bankverbindung.lesen", "datenschutz.verwalten", "aenderungen.lesen", "feiertage.lesen",
 		"dienstplan.lesen:alle", "dienstplan.bearbeiten:alle",
 		"einsaetze.lesen:alle", "einsaetze.durchfuehren:alle", "einsaetze.umplanen:alle",
 		"anhaenge.lesen:alle", "anhaenge.hochladen:alle", "leistungsnachweise.lesen:alle",

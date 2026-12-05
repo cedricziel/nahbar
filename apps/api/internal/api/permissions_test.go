@@ -42,6 +42,12 @@ var legacyRoutes = []legacyRoute{
 	{"GET", "/api-keys", officePDL, "zugaenge.verwalten"},
 	{"POST", "/api-keys", officePDL, "zugaenge.verwalten"},
 	{"DELETE", "/api-keys/{id}", officePDL, "zugaenge.verwalten"},
+	{"GET", "/oauth/grants", nil, ""},
+	{"DELETE", "/oauth/grants/{id}", nil, ""},
+
+	{"GET", "/changes", officePDL, "aenderungen.lesen"},
+	{"GET", "/history/{entity}/{id}", officePDL, "aenderungen.lesen"},
+	{"GET", "/history/{entity}/{id}/{version}", officePDL, "aenderungen.lesen"},
 
 	{"GET", "/dashboard", staffRolesBefore, "uebersicht.lesen"},
 
