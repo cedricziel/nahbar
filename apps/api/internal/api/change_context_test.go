@@ -114,7 +114,7 @@ func TestFailedAuditWriteAbortsTheRequest(t *testing.T) {
 	r := chi.NewRouter()
 	r.Use(func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-			claims := &auth.Claims{UserID: officeUser, TenantID: fx.ID, Role: "office"}
+			claims := callerAs("office", auth.Claims{UserID: officeUser, TenantID: fx.ID})
 			next.ServeHTTP(w, req.WithContext(context.WithValue(req.Context(), claimsKey, claims)))
 		})
 	})
@@ -159,7 +159,7 @@ func TestErrorAnswerRollsBackTheChangeAndItsHistory(t *testing.T) {
 			r := chi.NewRouter()
 			r.Use(func(next http.Handler) http.Handler {
 				return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-					claims := &auth.Claims{UserID: officeUser, TenantID: fx.ID, Role: "office"}
+					claims := callerAs("office", auth.Claims{UserID: officeUser, TenantID: fx.ID})
 					next.ServeHTTP(w, req.WithContext(context.WithValue(req.Context(), claimsKey, claims)))
 				})
 			})

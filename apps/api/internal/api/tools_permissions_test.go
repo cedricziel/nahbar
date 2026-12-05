@@ -45,7 +45,7 @@ var legacyToolRoles = map[string][]string{
 
 // legacyGrants are the grants a token with the legacy role resolves to.
 func legacyGrants(role string) Grants {
-	return grantsOf(&auth.Claims{Role: role})
+	return grantsOf(callerAs(role, auth.Claims{}))
 }
 
 func TestSystemRolesSeeExactlyTheLegacyTools(t *testing.T) {

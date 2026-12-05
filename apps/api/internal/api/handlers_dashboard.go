@@ -7,14 +7,12 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-
-	"matthias/api/internal/auth"
 )
 
 // employeeFilterArgs are the six parameters employeeFilterCond refers to: the
 // team scope, the optional team and location filters, and the employee an
 // own-scope caller is confined to.
-func employeeFilterArgs(c *auth.Claims, team, location, employeeID string) []any {
+func employeeFilterArgs(c *Caller, team, location, employeeID string) []any {
 	return append(teamScopeParams(c, "uebersicht.lesen"), team, location, employeeID)
 }
 

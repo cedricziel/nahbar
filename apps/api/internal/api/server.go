@@ -214,7 +214,7 @@ func (s *Server) authenticate(next http.Handler) http.Handler {
 			fail(w, http.StatusUnauthorized, "invalid or expired token")
 			return
 		}
-		ctx := context.WithValue(r.Context(), claimsKey, claims)
+		ctx := context.WithValue(r.Context(), claimsKey, &Caller{Claims: *claims})
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
@@ -234,22 +234,26 @@ func (s *Server) tenantTx(next http.Handler) http.Handler {
 		defer func() { _ = tx.Rollback(context.Background()) }()
 		// A JWT must have been issued for the user's current token version;
 		// blocking a login or changing its role or password bumps it. API-key
-		// claims were checked by lookup_api_key and carry no issuer. The other
-		// settings tell the change history who acted and through which channel.
-		var version *int
+		// and OAuth claims were checked by their lookups and carry no issuer.
+		// The same statement loads the login's roles, grants and the tenant's
+		// modules, so a change applies with the next request. The settings tell
+		// the change history who acted and through which channel.
+		var access sessionAccess
 		if err := tx.QueryRow(r.Context(), `
 			SELECT set_config('app.tenant_id', $1, true), set_config('app.user_id', $2, true),
 			       set_config('app.api_key_id', $3, true), set_config('app.channel', $4, true),
-			       set_config('app.request_id', $5, true), session_token_version($2::uuid, $1::uuid)`,
+			       set_config('app.request_id', $5, true), `+sessionAccessColumns+`
+			FROM session_access($2::text::uuid, $1::text::uuid) a`,
 			claims.TenantID, claims.UserID, claims.APIKeyID, requestChannel(r, claims), middleware.GetReqID(r.Context())).
-			Scan(nil, nil, nil, nil, nil, &version); err != nil ||
-			(claims.Issuer == auth.Issuer && (version == nil || *version != claims.TokenVersion)) {
+			Scan(append([]any{nil, nil, nil, nil, nil}, access.scanTargets()...)...); err != nil ||
+			(claims.Issuer == auth.Issuer && access.TokenVersion != claims.TokenVersion) {
 			fail(w, http.StatusUnauthorized, "invalid or expired token")
 			return
 		}
+		caller := newCaller(claims.Claims, access)
 		ww := middleware.NewWrapResponseWriter(w, r.ProtoMajor)
 		defer abortOnAuditFailure(ww)
-		ctx := context.WithValue(r.Context(), txKey, tx)
+		ctx := context.WithValue(context.WithValue(r.Context(), txKey, tx), claimsKey, caller)
 		next.ServeHTTP(ww, r.WithContext(ctx))
 		// An error answer leaves no trace: the user was told it failed, so neither
 		// its changes nor their history entries may exist. A handler that must keep
@@ -265,7 +269,7 @@ func (s *Server) tenantTx(next http.Handler) http.Handler {
 
 // requestChannel names how a request reached the API for the change history:
 // an API key, the MCP endpoint, a confirmed assistant action or the app.
-func requestChannel(r *http.Request, claims *auth.Claims) string {
+func requestChannel(r *http.Request, claims *Caller) string {
 	switch {
 	case claims.APIKeyID != "":
 		return "api"
@@ -305,8 +309,10 @@ func (s *Server) q(r *http.Request) Querier {
 	return s.db
 }
 
-func claimsFrom(ctx context.Context) *auth.Claims {
-	c, _ := ctx.Value(claimsKey).(*auth.Claims)
+// claimsFrom is the caller of the request; after tenantTx it carries the
+// caller's roles, grants and modules.
+func claimsFrom(ctx context.Context) *Caller {
+	c, _ := ctx.Value(claimsKey).(*Caller)
 	return c
 }
 

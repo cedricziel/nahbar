@@ -58,13 +58,13 @@ func (s *Server) assistantChat(w http.ResponseWriter, r *http.Request) {
 	instructions := toolInstructions(available)
 
 	if s.llm != nil {
-		if resp, ok := s.assistantLLMChat(r, req, claims.Role, available); ok {
+		if resp, ok := s.assistantLLMChat(r, req, claims.roleNames(), available); ok {
 			resp.AvailableTools = instructions
 			writeJSON(w, http.StatusOK, resp)
 			return
 		}
 	}
-	resp := s.ruleBasedChat(r, req.Message, claims.Role, available)
+	resp := s.ruleBasedChat(r, req.Message, claims.roleNames(), available)
 	resp.PendingActions = []assistantPendingAction{}
 	resp.AvailableTools = instructions
 	resp.Mode = "rules"
@@ -157,7 +157,7 @@ func summarize(name string, result any) string {
 	m, _ := result.(map[string]any)
 	switch name {
 	case "whoami":
-		return fmt.Sprintf("Du bist %v mit der Rolle %v im Mandanten %v.", m["name"], m["role"], m["tenant"])
+		return fmt.Sprintf("Du bist %v mit den Rollen %v im Mandanten %v.", m["name"], m["roles"], m["tenant"])
 	case "dashboard_summary":
 		invoices := ""
 		if _, ok := m["openInvoices"]; ok {
@@ -421,7 +421,7 @@ func (s *Server) authenticateAny(next http.Handler) http.Handler {
 		}
 		token := strings.TrimSpace(strings.TrimPrefix(header, "Bearer "))
 		if claims, err := auth.ParseToken(s.cfg.JWTSecret, token); err == nil {
-			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), claimsKey, claims)))
+			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), claimsKey, &Caller{Claims: *claims})))
 			return
 		}
 		if strings.HasPrefix(token, accessTokenPrefix) {
@@ -436,15 +436,16 @@ func (s *Server) authenticateAny(next http.Handler) http.Handler {
 		}
 		hash := hashAPIKey(token)
 		var (
-			keyID, tenantID, userID, name, email, role, team, tenantName string
-			employeeID, clientID                                         string
-			allowedCIDRs                                                 []string
+			keyID, tenantID, userID, name, email, team, tenantName string
+			employeeID, clientID                                   string
+			allowedCIDRs                                           []string
 		)
+		// The key acts with the rights of its login; tenantTx loads them.
 		err := s.db.QueryRow(r.Context(), `
-			SELECT key_id::text, tenant_id::text, user_id::text, name, email, role, team, tenant_name,
+			SELECT key_id::text, tenant_id::text, user_id::text, name, email, team, tenant_name,
 			       employee_id, client_id, allowed_cidrs
-			FROM lookup_api_key($1)`, hash).
-			Scan(&keyID, &tenantID, &userID, &name, &email, &role, &team, &tenantName, &employeeID, &clientID, &allowedCIDRs)
+			FROM lookup_api_key_roles($1)`, hash).
+			Scan(&keyID, &tenantID, &userID, &name, &email, &team, &tenantName, &employeeID, &clientID, &allowedCIDRs)
 		if err != nil {
 			s.unauthorizedMCP(w, "invalid or expired API key", true)
 			return
@@ -453,10 +454,10 @@ func (s *Server) authenticateAny(next http.Handler) http.Handler {
 			return
 		}
 		s.touchAPIKey(r.Context(), tenantID, keyID)
-		claims := &auth.Claims{
+		claims := &Caller{Claims: auth.Claims{
 			UserID: userID, TenantID: tenantID, TenantName: tenantName, Name: name,
-			Email: email, Role: role, Team: team, EmployeeID: employeeID, ClientID: clientID, APIKeyID: keyID,
-		}
+			Email: email, Team: team, EmployeeID: employeeID, ClientID: clientID, APIKeyID: keyID,
+		}}
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), claimsKey, claims)))
 	})
 }

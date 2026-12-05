@@ -103,13 +103,17 @@ func TestMCPFollowsTheUsersCurrentRoleAndState(t *testing.T) {
 		t.Fatalf("office tools: %v", got)
 	}
 
-	// The role is read from the user row on every request, not from the token.
-	e.exec(t, `UPDATE users SET role='field' WHERE tenant_id=$1 AND email=$2`, fx.ID, "office@"+fx.Slug+".test")
+	// The roles are read on every request, not from the token.
+	setRole := func(key string) {
+		e.exec(t, `UPDATE user_roles SET role_key=$3 WHERE user_id=(SELECT id FROM users WHERE tenant_id=$1 AND email=$2)`,
+			fx.ID, "office@"+fx.Slug+".test", key)
+	}
+	setRole("betreuungskraft")
 	status, body, _ := e.mcpRaw(access, toolsList)
 	if got := strings.Join(toolNamesIn(body), ","); status != 200 || !strings.Contains(got, "whoami") || strings.Contains(got, "list_clients") {
 		t.Errorf("after the role change: %d %q", status, got)
 	}
-	e.exec(t, `UPDATE users SET role='office' WHERE tenant_id=$1 AND email=$2`, fx.ID, "office@"+fx.Slug+".test")
+	setRole("buero")
 
 	e.exec(t, `UPDATE users SET active=false WHERE tenant_id=$1 AND email=$2`, fx.ID, "office@"+fx.Slug+".test")
 	if status, _, _ := e.mcpRaw(access, toolsList); status != 401 {
@@ -132,7 +136,7 @@ func TestMCPAppliesTheRolePolicyToExistingGrants(t *testing.T) {
 	if status, _, _ := e.mcpRaw(access, toolsList); status != 200 {
 		t.Fatalf("default policy: %d", status)
 	}
-	strict := oauthEnv(t, func(c *config.Config) { c.OAuthAllowedRoles = []string{"office", "pdl"} })
+	strict := oauthEnv(t, func(c *config.Config) { c.OAuthAllowedRoles = []string{"buero", "pdl"} })
 	if status, _, _ := strict.mcpRaw(access, toolsList); status != 401 {
 		t.Fatalf("restricted policy: %d", status)
 	}
@@ -165,7 +169,7 @@ func TestMCPAuditsToolCallsWithTheGrant(t *testing.T) {
 	got := e.scalar(t, `SELECT coalesce(oauth_grant_id::text,'') || '|' || coalesce(api_key_id::text,'') || '|' || coalesce(role,'')
 		FROM audit_log WHERE tenant_id=$1 AND action='assistant.tool' ORDER BY created_at DESC LIMIT 1`, fx.ID)
 	grantID := e.scalar(t, `SELECT id::text FROM oauth_grants WHERE tenant_id=$1`, fx.ID)
-	if got != grantID+"||office" {
-		t.Fatalf("tool call audited as %q, want grant %s and role office", got, grantID)
+	if got != grantID+"||buero" {
+		t.Fatalf("tool call audited as %q, want grant %s and role buero", got, grantID)
 	}
 }

@@ -21,6 +21,7 @@ func (s *Server) listOAuthGrants(w http.ResponseWriter, r *http.Request) {
 	}
 	rows, err := s.q(r).Query(r.Context(), `
 		SELECT g.id::text, g.client_id::text, c.client_name, c.redirect_uris[1], g.user_id::text, u.name, u.role,
+		       ARRAY(SELECT ur.role_key FROM user_roles ur WHERE ur.user_id = u.id ORDER BY ur.role_key),
 		       g.activated_at, g.last_used_at,
 		       LEAST((SELECT max(t.expires_at) FROM oauth_tokens t WHERE t.grant_id = g.id AND t.kind = 'refresh' AND t.used_at IS NULL),
 		             g.created_at + make_interval(days => $4))
@@ -39,15 +40,16 @@ func (s *Server) listOAuthGrants(w http.ResponseWriter, r *http.Request) {
 	out := make([]map[string]any, 0, 10)
 	for rows.Next() {
 		var id, clientID, clientName, redirect, userID, userName, role string
+		var roleKeys []string
 		var connected time.Time
 		var lastUsed, expires *time.Time
-		if err := rows.Scan(&id, &clientID, &clientName, &redirect, &userID, &userName, &role, &connected, &lastUsed, &expires); err != nil {
+		if err := rows.Scan(&id, &clientID, &clientName, &redirect, &userID, &userName, &role, &roleKeys, &connected, &lastUsed, &expires); err != nil {
 			fail(w, http.StatusInternalServerError, "could not read connected app")
 			return
 		}
 		out = append(out, map[string]any{
 			"id": id, "clientId": clientID, "clientName": clientName, "redirectHost": hostOf(redirect),
-			"userId": userID, "userName": userName, "userRole": role,
+			"userId": userID, "userName": userName, "userRole": role, "userRoles": roleKeys,
 			"connectedAt": connected, "lastUsedAt": lastUsed, "expiresAt": expires,
 		})
 	}

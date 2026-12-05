@@ -9,8 +9,6 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
-
-	"matthias/api/internal/auth"
 )
 
 const visitSelect = `
@@ -339,7 +337,7 @@ var syncConflictTexts = map[string]string{
 
 // rejectForeignVisit answers 403, except for an employee whose own visit was
 // handed to a substitute: that is a sync conflict, not a permission problem.
-func rejectForeignVisit(w http.ResponseWriter, c *auth.Claims, originalEmployeeID string) {
+func rejectForeignVisit(w http.ResponseWriter, c *Caller, originalEmployeeID string) {
 	if !isClientAccount(c) && c.EmployeeID != "" && c.EmployeeID == originalEmployeeID {
 		failSyncConflict(w, "reassigned", "visit was reassigned to a colleague")
 		return
@@ -391,7 +389,7 @@ type clientVisit struct {
 }
 
 // visitFor returns the view of v the caller may see.
-func visitFor(c *auth.Claims, v Visit) any {
+func visitFor(c *Caller, v Visit) any {
 	if !isClientAccount(c) {
 		return v
 	}
@@ -404,7 +402,7 @@ func visitFor(c *auth.Claims, v Visit) any {
 
 // visitScopeOK reports whether permission reaches the visit: an own scope
 // covers the visits of the linked employee or client only.
-func visitScopeOK(c *auth.Claims, permission, visitEmployee, visitClient string) bool {
+func visitScopeOK(c *Caller, permission, visitEmployee, visitClient string) bool {
 	if !ownOnly(c, permission) {
 		return true
 	}
@@ -439,7 +437,7 @@ func atoiSafe(s string) int {
 // It runs as its own query after the visit row is locked: joining employees
 // into the locking SELECT would recheck a concurrently reassigned visit
 // against the previous employee's row and hide it.
-func (s *Server) employeeInTeamScope(r *http.Request, c *auth.Claims, permission, employeeID string) bool {
+func (s *Server) employeeInTeamScope(r *http.Request, c *Caller, permission, employeeID string) bool {
 	var ok bool
 	err := s.q(r).QueryRow(r.Context(),
 		`SELECT EXISTS (SELECT 1 FROM employees e WHERE e.id=$1 AND `+teamScopeCond("e.team", "e.id", 2)+`)`,

@@ -171,7 +171,7 @@ func TestClientWithoutEvidenceIsDeleted(t *testing.T) {
 		t.Error("client still exists")
 	}
 	e.expect(t, 401, "POST", "/api/v1/auth/login", "", map[string]string{"email": clientLogin(fx), "password": testPassword})
-	if n := e.scalar(t, `SELECT count(*)::text FROM audit_log WHERE tenant_id=$1 AND action='erase_delete' AND entity_id=$2 AND role='office' AND user_id IS NOT NULL`, fx.ID, fx.ClientID); n != "1" {
+	if n := e.scalar(t, `SELECT count(*)::text FROM audit_log WHERE tenant_id=$1 AND action='erase_delete' AND entity_id=$2 AND role='buero' AND user_id IS NOT NULL`, fx.ID, fx.ClientID); n != "1" {
 		t.Errorf("audit entries for the deletion = %s", n)
 	}
 }

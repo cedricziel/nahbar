@@ -23,7 +23,7 @@ func TestLogin(t *testing.T) {
 
 	out := e.expect(t, 200, "POST", "/api/v1/auth/login", "", map[string]string{"email": email, "password": testPassword})
 	user := out["user"].(map[string]any)
-	if out["token"] == "" || user["role"] != "office" || user["tenantId"] != fx.ID {
+	if out["token"] == "" || user["roles"].([]any)[0].(map[string]any)["key"] != "buero" || user["tenantId"] != fx.ID {
 		t.Fatalf("unexpected login response: %v", out)
 	}
 
@@ -39,7 +39,7 @@ func TestTokenValidation(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
 	officeID := e.scalar(t, `SELECT id::text FROM users WHERE email=$1`, "office@"+fx.Slug+".test")
-	claims := auth.Claims{UserID: officeID, TenantID: fx.ID, Role: "office"}
+	claims := auth.Claims{UserID: officeID, TenantID: fx.ID}
 	sign := func(secret string, ttl time.Duration) string {
 		tok, err := auth.NewToken(secret, claims, ttl)
 		if err != nil {
@@ -47,7 +47,15 @@ func TestTokenValidation(t *testing.T) {
 		}
 		return tok
 	}
-	unsigned, err := jwt.NewWithClaims(jwt.SigningMethodNone, auth.Claims{TenantID: fx.ID, Role: "office"}).SignedString(jwt.UnsafeAllowNoneSignatureType)
+	unsigned, err := jwt.NewWithClaims(jwt.SigningMethodNone, auth.Claims{TenantID: fx.ID}).SignedString(jwt.UnsafeAllowNoneSignatureType)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A token of the version that carried the role, signed with the plain secret.
+	previous, err := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
+		"uid": officeID, "tid": fx.ID, "role": "office", "tv": 1, "iss": auth.Issuer, "sub": officeID,
+		"exp": time.Now().Add(time.Hour).Unix(),
+	}).SignedString([]byte(testSecret))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,6 +66,7 @@ func TestTokenValidation(t *testing.T) {
 		"expired":      sign(testSecret, -time.Minute),
 		"wrong secret": sign("another-secret-another-secret-12", time.Hour),
 		"alg none":     unsigned,
+		"previous":     previous,
 	} {
 		t.Run(name, func(t *testing.T) { e.expect(t, 401, "GET", "/api/v1/me", token, nil) })
 	}

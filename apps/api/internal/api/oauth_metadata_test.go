@@ -129,15 +129,18 @@ func TestResourceIndicatorMatching(t *testing.T) {
 
 func TestOAuthRolePolicy(t *testing.T) {
 	all := New(config.Config{}, nil)
-	if !all.oauthRoleAllowed("field") {
+	if !all.oauthRoleAllowed([]string{"betreuungskraft"}) {
 		t.Error("nil policy must allow every role")
 	}
-	restricted := New(config.Config{OAuthAllowedRoles: []string{"office", "pdl"}}, nil)
-	if !restricted.oauthRoleAllowed("pdl") || restricted.oauthRoleAllowed("field") {
+	restricted := New(config.Config{OAuthAllowedRoles: []string{"buero", "pdl"}}, nil)
+	if !restricted.oauthRoleAllowed([]string{"pdl"}) || restricted.oauthRoleAllowed([]string{"betreuungskraft"}) {
 		t.Error("a whitelist must allow exactly its roles")
 	}
+	if !restricted.oauthRoleAllowed([]string{"betreuungskraft", "pdl"}) {
+		t.Error("one listed role must be enough")
+	}
 	none := New(config.Config{OAuthAllowedRoles: []string{}}, nil)
-	if none.oauthRoleAllowed("office") {
+	if none.oauthRoleAllowed([]string{"buero"}) {
 		t.Error("an empty whitelist must allow no role")
 	}
 }

@@ -17,7 +17,7 @@ func TestAbsencesVisibleKeepsTeamLeadsInTheirTeam(t *testing.T) {
 		{"teamlead", "Team A", "Team B", false},
 		{"teamlead", "Team A", "", false},
 	} {
-		c := &auth.Claims{Role: tc.role, Team: tc.ownTeam}
+		c := callerAs(tc.role, auth.Claims{Team: tc.ownTeam})
 		if got := absencesVisible(c, tc.team, "e2"); got != tc.want {
 			t.Errorf("%s of %q looking at %q: got %v, want %v", tc.role, tc.ownTeam, tc.team, got, tc.want)
 		}

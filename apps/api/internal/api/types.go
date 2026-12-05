@@ -2,16 +2,20 @@ package api
 
 import "time"
 
+// User is the signed-in login as /me and the login answer describe it.
 type User struct {
-	ID         string  `json:"id"`
-	TenantID   string  `json:"tenantId"`
-	TenantName string  `json:"tenantName"`
-	Name       string  `json:"name"`
-	Email      string  `json:"email"`
-	Role       string  `json:"role"`
-	Team       string  `json:"team"`
-	EmployeeID *string `json:"employeeId,omitempty"`
-	ClientID   *string `json:"clientId,omitempty"`
+	ID          string    `json:"id"`
+	TenantID    string    `json:"tenantId"`
+	TenantName  string    `json:"tenantName"`
+	Name        string    `json:"name"`
+	Email       string    `json:"email"`
+	Team        string    `json:"team"`
+	EmployeeID  *string   `json:"employeeId"`
+	ClientID    *string   `json:"clientId"`
+	Kind        string    `json:"kind"`
+	Roles       []RoleRef `json:"roles"`
+	Permissions []string  `json:"permissions"`
+	Modules     []string  `json:"modules"`
 }
 
 type LoginResponse struct {

@@ -15,23 +15,21 @@ import (
 // passwordLinkTTL is how long an invitation or reset link stays valid.
 const passwordLinkTTL = 72 * time.Hour
 
-var (
-	staffRoles = []string{"office", "pdl", "teamlead", "field"}
-	// pdlManagedRoles are the roles a pdl user may grant and manage; anything
-	// higher would let them take over an account with more rights.
-	pdlManagedRoles = []string{"teamlead", "field", "client"}
-)
+var staffRoles = []string{"office", "pdl", "teamlead", "field"}
 
-// mayManage reports whether a user with actor's role may grant role or manage
-// a login that has it.
-func mayManage(actor, role string) bool {
-	switch actor {
-	case "office":
-		return role == "client" || slices.Contains(staffRoles, role)
-	case "pdl":
-		return slices.Contains(pdlManagedRoles, role)
-	}
-	return false
+// managedRoleKeys are the roles a holder of each role may grant and manage;
+// pdl gets nothing higher, which would let it take over an account with more
+// rights. Phase 3 replaces this with the subset rule.
+var managedRoleKeys = map[string][]string{
+	"buero": {"buero", "pdl", "teamleitung", "betreuungskraft", "kunde"},
+	"pdl":   {"teamleitung", "betreuungskraft", "kunde"},
+}
+
+// mayManage reports whether actor may grant the legacy role or manage a login
+// that has it.
+func mayManage(actor *Caller, role string) bool {
+	key := systemRoleByLegacy[role].Key
+	return slices.ContainsFunc(actor.Roles, func(r RoleRef) bool { return slices.Contains(managedRoleKeys[r.Key], key) })
 }
 
 type UserAccount struct {
@@ -63,18 +61,18 @@ const userAccountSelect = `
 	        WHERE pt.user_id = u.id AND pt.used_at IS NULL AND pt.expires_at > now())
 	FROM users u`
 
-func scanUserAccount(row pgx.Row, actorID, actorRole string) (UserAccount, error) {
+func scanUserAccount(row pgx.Row, actor *Caller) (UserAccount, error) {
 	var u UserAccount
 	err := row.Scan(&u.ID, &u.Email, &u.Name, &u.Role, &u.Team, &u.EmployeeID, &u.ClientID,
 		&u.Active, &u.HasPassword, &u.CreatedAt, &u.LinkExpires)
-	u.Manageable = u.ID != actorID && mayManage(actorRole, u.Role)
+	u.Manageable = u.ID != actor.UserID && mayManage(actor, u.Role)
 	return u, err
 }
 
 // loadUser reads one login of the caller's tenant as the caller sees it.
 func (s *Server) loadUser(r *http.Request, id string) (UserAccount, error) {
 	c := claimsFrom(r.Context())
-	return scanUserAccount(s.q(r).QueryRow(r.Context(), userAccountSelect+` WHERE u.id=$1`, id), c.UserID, c.Role)
+	return scanUserAccount(s.q(r).QueryRow(r.Context(), userAccountSelect+` WHERE u.id=$1`, id), c)
 }
 
 func (s *Server) listUsers(w http.ResponseWriter, r *http.Request) {
@@ -87,7 +85,7 @@ func (s *Server) listUsers(w http.ResponseWriter, r *http.Request) {
 	defer rows.Close()
 	items := []UserAccount{}
 	for rows.Next() {
-		u, err := scanUserAccount(rows, c.UserID, c.Role)
+		u, err := scanUserAccount(rows, c)
 		if err != nil {
 			fail(w, http.StatusInternalServerError, "could not read user")
 			return
@@ -125,7 +123,7 @@ func (s *Server) createUser(w http.ResponseWriter, r *http.Request) {
 		failValidation(w, f)
 		return
 	}
-	if !mayManage(c.Role, req.Role) {
+	if !mayManage(c, req.Role) {
 		fail(w, http.StatusForbidden, "you may not grant this role")
 		return
 	}
@@ -287,7 +285,7 @@ func (s *Server) changeUserRole(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !mayManage(claimsFrom(r.Context()).Role, req.Role) {
+	if !mayManage(claimsFrom(r.Context()), req.Role) {
 		fail(w, http.StatusForbidden, "you may not grant this role")
 		return
 	}

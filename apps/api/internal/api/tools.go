@@ -13,15 +13,13 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-
-	"matthias/api/internal/auth"
 )
 
 type ToolContext struct {
 	Ctx      context.Context
 	Q        Querier
 	TenantID string
-	Claims   *auth.Claims
+	Claims   *Caller
 	// Permission is the running tool's permission; its scope narrows the data.
 	Permission string
 }
@@ -116,7 +114,7 @@ func coreTools() []Tool {
 			Run: func(tc *ToolContext, _ map[string]any) (any, error) {
 				return map[string]any{
 					"userId": tc.Claims.UserID, "employeeId": tc.Claims.EmployeeID,
-					"name": tc.Claims.Name, "role": tc.Claims.Role,
+					"name": tc.Claims.Name, "roles": tc.Claims.roleNames(),
 					"tenant": tc.Claims.TenantName, "team": tc.Claims.Team,
 				}, nil
 			},
@@ -296,7 +294,7 @@ func (s *Server) runTool(r *http.Request, name string, args map[string]any) (any
 // runToolIsolated runs the tool in a savepoint. A failing statement would
 // otherwise abort the request transaction, so a later tool call in the same
 // request (assistant loop) would fail and the audit rows would be lost.
-func (s *Server) runToolIsolated(r *http.Request, tool Tool, args map[string]any, claims *auth.Claims) (any, error) {
+func (s *Server) runToolIsolated(r *http.Request, tool Tool, args map[string]any, claims *Caller) (any, error) {
 	q := s.q(r)
 	tx, inTx := q.(pgx.Tx)
 	if inTx {

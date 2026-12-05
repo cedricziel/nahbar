@@ -195,7 +195,7 @@ func TestLoginStepIsLockedAfterRepeatedFailures(t *testing.T) {
 }
 
 func TestLoginStepHonoursTheRolePolicy(t *testing.T) {
-	e := oauthEnv(t, func(c *config.Config) { c.OAuthAllowedRoles = []string{"office", "pdl"} })
+	e := oauthEnv(t, func(c *config.Config) { c.OAuthAllowedRoles = []string{"buero", "pdl"} })
 	fx := e.newTenant(t)
 	_, challenge := pkcePair()
 	id := e.newClient(t, "Mein Assistent")
@@ -249,7 +249,7 @@ func TestConsentCreatesGrantAndCodeWithoutStoringTheCode(t *testing.T) {
 		t.Fatalf("grant = %q", got)
 	}
 	audit := e.scalar(t, `SELECT coalesce(oauth_grant_id::text,'') || '|' || role || '|' || coalesce(after::text,'') FROM audit_log WHERE tenant_id=$1 AND action='oauth.consent'`, fx.ID)
-	if !strings.Contains(audit, "|office|") || strings.Contains(audit, code) || !strings.Contains(audit, "Mein Assistent") {
+	if !strings.Contains(audit, "|buero|") || strings.Contains(audit, code) || !strings.Contains(audit, "Mein Assistent") {
 		t.Fatalf("audit entry %q", audit)
 	}
 }

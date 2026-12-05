@@ -47,7 +47,7 @@ func TestOAuthConnectsAnMCPApp(t *testing.T) {
 		t.Fatalf("tools/list with the access token: status %d", got)
 	}
 	whoami, err := client.MCP(first.Access, "tools/call", map[string]any{"name": "whoami", "arguments": map[string]any{}})
-	if err != nil || whoami.Status != http.StatusOK || !strings.Contains(string(whoami.Body), "office") {
+	if err != nil || whoami.Status != http.StatusOK || !strings.Contains(string(whoami.Body), `"roles":"Büro"`) {
 		t.Errorf("whoami as the office user: %v %d %s", err, whoami.Status, whoami.Body)
 	}
 

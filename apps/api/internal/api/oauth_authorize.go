@@ -190,7 +190,7 @@ func (s *Server) loginStep(w http.ResponseWriter, r *http.Request, csrf string) 
 	case failure != nil:
 		s.renderLogin(w, http.StatusUnauthorized, req, r.URL.RawQuery, csrf, email, "E-Mail-Adresse oder Passwort stimmen nicht.")
 		return
-	case !s.oauthRoleAllowed(claims.Role):
+	case !s.oauthRoleAllowed(claims.roleKeyList()):
 		s.renderLogin(w, http.StatusForbidden, req, r.URL.RawQuery, csrf, email, "Für deine Rolle ist die Verbindung externer Anwendungen nicht freigegeben.")
 		return
 	}
@@ -205,7 +205,7 @@ func (s *Server) loginStep(w http.ResponseWriter, r *http.Request, csrf string) 
 	u, _ := url.Parse(req.RedirectURI) // registered, so it parses
 	renderAuthPage(w, http.StatusOK, "consent", u.Scheme+"://"+u.Host, pageData{
 		Title: "Zugriff erlauben", ClientName: req.Client.Name, RedirectHost: u.Host,
-		UserName: claims.Name, Email: claims.Email, TenantName: claims.TenantName, RoleLabel: roleLabel(claims.Role),
+		UserName: claims.Name, Email: claims.Email, TenantName: claims.TenantName, RoleLabel: claims.roleNames(),
 		CSRF: csrf, Ticket: ticket,
 	})
 }
@@ -234,7 +234,7 @@ func (s *Server) consentStep(w http.ResponseWriter, r *http.Request, form url.Va
 		return
 	}
 	err = s.withTenantTx(r.Context(), t.TenantID, func(tx pgx.Tx) error {
-		role, err := s.activeUserRole(r.Context(), tx, t.UserID, &t.TokenVersion)
+		roleKeys, err := s.activeUserRoles(r.Context(), tx, t.UserID, &t.TokenVersion)
 		if err != nil {
 			return errConsentRefused
 		}
@@ -257,7 +257,7 @@ func (s *Server) consentStep(w http.ResponseWriter, r *http.Request, form url.Va
 		if _, err := tx.Exec(r.Context(), `UPDATE oauth_clients SET last_used_at = now() WHERE id=$1`, client.ID); err != nil {
 			return err
 		}
-		claims := &auth.Claims{UserID: t.UserID, TenantID: t.TenantID, Role: role, OAuthGrantID: grantID}
+		claims := oauthActor(t.UserID, t.TenantID, grantID, roleKeys)
 		s.auditAs(r.Context(), tx, claims, "oauth.consent", "oauth_grant", grantID, nil,
 			map[string]any{"clientId": client.ID, "clientName": client.Name, "redirectHost": hostOf(t.RedirectURI)})
 		return nil
@@ -283,22 +283,27 @@ var errConsentRefused = errors.New("user may no longer connect apps")
 // errTicketUsed ends the consent transaction when the ticket already made a grant.
 var errTicketUsed = errors.New("consent ticket was already used")
 
-// activeUserRole returns the role of a user who may still sign in and connect
-// apps. With tokenVersion set it also requires that the user's sessions were
-// not revoked since: the consent ticket carries the version of the login.
-func (s *Server) activeUserRole(ctx context.Context, tx pgx.Tx, userID string, tokenVersion *int) (string, error) {
-	var role string
+// activeUserRoles returns the role keys of a user who may still sign in and
+// connect apps. With tokenVersion set it also requires that the user's sessions
+// were not revoked since: the consent ticket carries the version of the login.
+func (s *Server) activeUserRoles(ctx context.Context, tx pgx.Tx, userID string, tokenVersion *int) ([]string, error) {
+	var roleKeys []string
 	err := tx.QueryRow(ctx, `
-		SELECT u.role FROM users u
+		SELECT ARRAY(SELECT ur.role_key FROM user_roles ur WHERE ur.user_id = u.id ORDER BY ur.role_key) FROM users u
 		WHERE u.id = $1 AND ($2::int IS NULL OR u.token_version = $2)
-		  AND session_token_version(u.id, u.tenant_id) IS NOT NULL`, userID, tokenVersion).Scan(&role)
+		  AND session_token_version(u.id, u.tenant_id) IS NOT NULL`, userID, tokenVersion).Scan(&roleKeys)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	if !s.oauthRoleAllowed(role) {
-		return "", errors.New("role not allowed")
+	if !s.oauthRoleAllowed(roleKeys) {
+		return nil, errors.New("role not allowed")
 	}
-	return role, nil
+	return roleKeys, nil
+}
+
+// oauthActor is the audit identity of an OAuth flow acting for a user.
+func oauthActor(userID, tenantID, grantID string, roleKeys []string) *Caller {
+	return &Caller{Claims: auth.Claims{UserID: userID, TenantID: tenantID, OAuthGrantID: grantID}, Roles: roleRefs(roleKeys)}
 }
 
 func hostOf(rawURL string) string {

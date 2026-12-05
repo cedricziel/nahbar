@@ -30,7 +30,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	s.writeSession(w, *claims)
+	s.writeSession(w, claims)
 }
 
 // loginFailure says why a credential check was refused. retry is set for 429.
@@ -43,7 +43,7 @@ type loginFailure struct {
 // checkCredentials is the password check shared by the app's login and the
 // OAuth authorization page: failed-login budgets, blocked and departed users,
 // and the password hash comparison.
-func (s *Server) checkCredentials(r *http.Request, email, password string) (*auth.Claims, *loginFailure) {
+func (s *Server) checkCredentials(r *http.Request, email, password string) (*Caller, *loginFailure) {
 	// Both budgets are reserved before the password check so parallel requests
 	// cannot overshoot them; a successful login refunds the address slot. The
 	// address comes from clientIP, which only trusts CLIENT_IP_HEADER when the
@@ -67,10 +67,10 @@ func (s *Server) checkCredentials(r *http.Request, email, password string) (*aut
 		hash   *string
 	)
 	err := s.db.QueryRow(r.Context(), `
-		SELECT user_id::text, tenant_id::text, tenant_name, name, email, role, team,
+		SELECT user_id::text, tenant_id::text, tenant_name, name, email, team,
 		       employee_id, client_id, password_hash, token_version
-		FROM lookup_login($1)`, email).
-		Scan(&claims.UserID, &claims.TenantID, &claims.TenantName, &claims.Name, &claims.Email, &claims.Role,
+		FROM lookup_login_roles($1)`, email).
+		Scan(&claims.UserID, &claims.TenantID, &claims.TenantName, &claims.Name, &claims.Email,
 			&claims.Team, &claims.EmployeeID, &claims.ClientID, &hash, &claims.TokenVersion)
 	if err != nil || hash == nil || !auth.CheckPassword(*hash, password) {
 		return nil, &loginFailure{status: http.StatusUnauthorized, message: "invalid credentials"}
@@ -79,35 +79,25 @@ func (s *Server) checkCredentials(r *http.Request, email, password string) (*aut
 	// would let an attacker with one valid login erase the failures of their guesses.
 	refundIP()
 	s.loginFailures.Reset(emailKey)
-	return &claims, nil
+	caller, ok := s.loadCaller(r.Context(), claims)
+	if !ok {
+		return nil, &loginFailure{status: http.StatusUnauthorized, message: "invalid credentials"}
+	}
+	return caller, nil
 }
 
-// writeSession answers with a fresh token for claims and the matching user.
-func (s *Server) writeSession(w http.ResponseWriter, claims auth.Claims) {
-	token, err := auth.NewToken(s.cfg.JWTSecret, claims, time.Duration(s.cfg.TokenTTLHours)*time.Hour)
+// writeSession answers with a fresh token for the caller and the matching user.
+func (s *Server) writeSession(w http.ResponseWriter, c *Caller) {
+	token, err := auth.NewToken(s.cfg.JWTSecret, c.Claims, time.Duration(s.cfg.TokenTTLHours)*time.Hour)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not create token")
 		return
 	}
-	writeJSON(w, http.StatusOK, LoginResponse{Token: token, User: userFromClaims(&claims)})
+	writeJSON(w, http.StatusOK, LoginResponse{Token: token, User: userOf(c)})
 }
 
 func (s *Server) me(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, userFromClaims(claimsFrom(r.Context())))
-}
-
-func userFromClaims(c *auth.Claims) User {
-	user := User{
-		ID: c.UserID, TenantID: c.TenantID, TenantName: c.TenantName, Name: c.Name,
-		Email: c.Email, Role: c.Role, Team: c.Team,
-	}
-	if c.EmployeeID != "" {
-		user.EmployeeID = &c.EmployeeID
-	}
-	if c.ClientID != "" {
-		user.ClientID = &c.ClientID
-	}
-	return user
+	writeJSON(w, http.StatusOK, userOf(claimsFrom(r.Context())))
 }
 
 const tenantSelect = `
@@ -182,7 +172,7 @@ func (s *Server) audit(r *http.Request, action, entity, entityID string, before,
 // auditAs records an action by c on q, for flows such as OAuth that have no
 // request-scoped transaction or claims in the context. c.OAuthGrantID names the
 // OAuth grant that acted, if any.
-func (s *Server) auditAs(ctx context.Context, q Querier, c *auth.Claims, action, entity, entityID string, before, after any) {
+func (s *Server) auditAs(ctx context.Context, q Querier, c *Caller, action, entity, entityID string, before, after any) {
 	actionEnv{Ctx: ctx, Q: q, Claims: c}.audit(action, entity, entityID, before, after)
 }
 

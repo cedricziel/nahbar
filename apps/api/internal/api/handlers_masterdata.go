@@ -10,8 +10,6 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
-
-	"matthias/api/internal/auth"
 )
 
 const clientSelect = `
@@ -704,7 +702,7 @@ func (s *Server) setMonthTargets(r *http.Request, items []Employee) error {
 // absencesVisible reports whether the caller may see an employee's absences,
 // and so an absence-adjusted target: a team scope only within the own team,
 // as in the absence and utilization APIs.
-func absencesVisible(c *auth.Claims, team, employeeID string) bool {
+func absencesVisible(c *Caller, team, employeeID string) bool {
 	return canManageTeam(c, "abwesenheiten.lesen", team, employeeID)
 }
 

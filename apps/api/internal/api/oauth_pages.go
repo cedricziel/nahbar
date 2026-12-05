@@ -119,15 +119,3 @@ func renderAuthPage(w http.ResponseWriter, status int, name, formOrigin string, 
 func renderAuthError(w http.ResponseWriter, status int, message string) {
 	renderAuthPage(w, status, "error", "", pageData{Title: "Verbindung nicht möglich", Error: message})
 }
-
-var roleLabelsDE = map[string]string{
-	"office": "Büro", "pdl": "Pflegedienstleitung", "teamlead": "Teamleitung",
-	"field": "Betreuungskraft", "client": "Kundin/Kunde",
-}
-
-func roleLabel(role string) string {
-	if label, ok := roleLabelsDE[role]; ok {
-		return label
-	}
-	return role
-}

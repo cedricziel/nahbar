@@ -2,8 +2,6 @@ package api
 
 import (
 	"fmt"
-
-	"matthias/api/internal/auth"
 )
 
 // A permission held at scope team confines the caller to the team they lead
@@ -14,13 +12,13 @@ import (
 // canManageTeam reports whether the caller's permission reaches the employee
 // with id employeeID in team. Only a team scope confines; own-scope checks
 // happen separately.
-func canManageTeam(c *auth.Claims, permission, team, employeeID string) bool {
+func canManageTeam(c *Caller, permission, team, employeeID string) bool {
 	return scopeOf(c, permission) != ScopeTeam || team == c.Team || (employeeID != "" && employeeID == c.EmployeeID)
 }
 
 // teamScopeParams are the three query parameters teamScopeCond refers to. The
 // employee is NULL for a login without a link, which matches no row.
-func teamScopeParams(c *auth.Claims, permission string) []any {
+func teamScopeParams(c *Caller, permission string) []any {
 	return []any{scopeOf(c, permission) == ScopeTeam, c.Team, nilIfEmpty(c.EmployeeID)}
 }
 
@@ -34,7 +32,7 @@ func teamScopeCond(teamColumn, employeeColumn string, scopedParam int) string {
 
 // ownOnly reports whether permission confines the caller to the employee or
 // client their login is linked to.
-func ownOnly(c *auth.Claims, permission string) bool {
+func ownOnly(c *Caller, permission string) bool {
 	return scopeOf(c, permission) == ScopeOwn
 }
 
@@ -44,7 +42,7 @@ const noEmployee = "00000000-0000-0000-0000-000000000000"
 
 // ownEmployeeID is the employee an own scope confines the caller to. A login
 // without a link reaches no employee's records.
-func ownEmployeeID(c *auth.Claims) string {
+func ownEmployeeID(c *Caller) string {
 	if c.EmployeeID == "" {
 		return noEmployee
 	}

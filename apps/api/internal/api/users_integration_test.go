@@ -39,7 +39,7 @@ func TestOfficeInvitesAnEmployee(t *testing.T) {
 
 	e.expect(t, 204, "POST", "/api/v1/auth/set-password", "", map[string]string{"token": link["token"].(string), "password": newPassword})
 	session := e.expect(t, 200, "POST", "/api/v1/auth/login", "", map[string]string{"email": email, "password": newPassword})
-	if me := session["user"].(map[string]any); me["role"] != "field" || me["employeeId"] != employee {
+	if me := session["user"].(map[string]any); me["roles"].([]any)[0].(map[string]any)["key"] != "betreuungskraft" || me["employeeId"] != employee {
 		t.Fatalf("signed in as %v", me)
 	}
 
@@ -157,7 +157,7 @@ func TestChangingTheRoleRevokesTheOldToken(t *testing.T) {
 		t.Fatalf("roles %q, want teamleitung", roles)
 	}
 	session := e.expect(t, 200, "POST", "/api/v1/auth/login", "", map[string]string{"email": email, "password": testPassword})
-	if session["user"].(map[string]any)["role"] != "teamlead" {
+	if roles := session["user"].(map[string]any)["roles"].([]any); roles[0].(map[string]any)["key"] != "teamleitung" {
 		t.Fatalf("signed in as %v", session["user"])
 	}
 	audit := e.scalar(t, `SELECT before::text || ' ' || after::text FROM audit_log WHERE entity_id=$1 AND action='change_role'`, id)

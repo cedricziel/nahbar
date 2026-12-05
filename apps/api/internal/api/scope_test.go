@@ -7,8 +7,8 @@ import (
 )
 
 func TestScopeHelpersKeepTheLegacyRoleRules(t *testing.T) {
-	claims := func(role string) *auth.Claims {
-		return &auth.Claims{Role: role, Team: "Nord", EmployeeID: "e1", ClientID: map[string]string{"client": "c1"}[role]}
+	claims := func(role string) *Caller {
+		return callerAs(role, auth.Claims{Team: "Nord", EmployeeID: "e1", ClientID: map[string]string{"client": "c1"}[role]})
 	}
 	for _, tc := range []struct {
 		role                    string
@@ -44,14 +44,14 @@ func TestScopeHelpersKeepTheLegacyRoleRules(t *testing.T) {
 }
 
 func TestTeamScopeIncludesTheHoldersOwnEmployee(t *testing.T) {
-	lead := &auth.Claims{Role: "teamlead", Team: "Nord", EmployeeID: "e1"}
+	lead := callerAs("teamlead", auth.Claims{Team: "Nord", EmployeeID: "e1"})
 	if !canManageTeam(lead, "einsaetze.lesen", "Süd", "e1") {
 		t.Error("team lead cannot reach the linked employee of another team")
 	}
 	if canManageTeam(lead, "einsaetze.lesen", "Süd", "e2") {
 		t.Error("team lead reaches an employee of another team")
 	}
-	unlinked := &auth.Claims{Role: "teamlead", Team: "Nord"}
+	unlinked := callerAs("teamlead", auth.Claims{Team: "Nord"})
 	if canManageTeam(unlinked, "einsaetze.lesen", "Süd", "") {
 		t.Error("an empty employee ID matched the unlinked team lead")
 	}

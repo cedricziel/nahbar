@@ -320,7 +320,7 @@ func TestAssistantLLMIntegration(t *testing.T) {
 			t.Fatalf("response: %v", out)
 		}
 		call := out["toolCalls"].([]any)[0].(map[string]any)
-		if call["name"] != "whoami" || call["result"].(map[string]any)["role"] != "office" {
+		if call["name"] != "whoami" || call["result"].(map[string]any)["roles"] != "Büro" {
 			t.Fatalf("tool call: %v", call)
 		}
 		if got := len(fake.toolNames(0)); got != len(toolsFor(legacyGrants("office"))) {
@@ -328,7 +328,7 @@ func TestAssistantLLMIntegration(t *testing.T) {
 		}
 		last := fake.requests[1]["messages"].([]any)
 		toolMsg := last[len(last)-1].(map[string]any)
-		if toolMsg["role"] != "tool" || toolMsg["tool_call_id"] != "call_1" || !strings.Contains(toolMsg["content"].(string), "office") {
+		if toolMsg["role"] != "tool" || toolMsg["tool_call_id"] != "call_1" || !strings.Contains(toolMsg["content"].(string), "Büro") {
 			t.Fatalf("tool result not returned to the model: %v", toolMsg)
 		}
 		if got := auditCount(t, "assistant.tool"); got != before+1 {
