@@ -75,6 +75,11 @@ services:
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
       OTEL_EXPORTER_OTLP_HEADERS: ${OTEL_EXPORTER_OTLP_HEADERS:-}
       OTEL_RESOURCE_ATTRIBUTES: ${OTEL_RESOURCE_ATTRIBUTES:-deployment.environment.name=production}
+      # /readyz?check=backup answers 503 once the last backup is older than this.
+      BACKUP_STATUS_FILE: /var/lib/nahbar-backup/status.json
+      BACKUP_MAX_AGE: ${BACKUP_MAX_AGE:-26h}
+    volumes:
+      - backup-status:/var/lib/nahbar-backup:ro
     depends_on:
       seed:
         condition: service_completed_successfully
@@ -107,6 +112,34 @@ services:
       api:
         condition: service_healthy
 
+  # Nightly pg_dump, encrypted with age, into BACKUP_DIR (see README.md,
+  # "Backup"). Nothing waits for this service; without BACKUP_AGE_RECIPIENT
+  # it logs an error and writes no dump.
+  backup:
+    image: ghcr.io/cedricziel/nahbar-backup:${IMAGE_TAG:-main}
+    pull_policy: always
+    restart: unless-stopped
+    environment:
+      PGHOST: postgres
+      PGUSER: matthias
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: matthias
+      TZ: ${BACKUP_TZ:-Europe/Berlin}
+      BACKUP_TIME: ${BACKUP_TIME:-02:30}
+      BACKUP_AGE_RECIPIENT: ${BACKUP_AGE_RECIPIENT:-}
+      BACKUP_KEEP_DAILY: ${BACKUP_KEEP_DAILY:-14}
+      BACKUP_KEEP_MONTHLY: ${BACKUP_KEEP_MONTHLY:-12}
+      BACKUP_RCLONE_REMOTE: ${BACKUP_RCLONE_REMOTE:-}
+      BACKUP_S3_ENDPOINT: ${BACKUP_S3_ENDPOINT:-}
+      BACKUP_S3_REGION: ${BACKUP_S3_REGION:-}
+      BACKUP_S3_BUCKET: ${BACKUP_S3_BUCKET:-}
+      BACKUP_S3_PREFIX: ${BACKUP_S3_PREFIX:-}
+      BACKUP_S3_ACCESS_KEY_ID: ${BACKUP_S3_ACCESS_KEY_ID:-}
+      BACKUP_S3_SECRET_ACCESS_KEY: ${BACKUP_S3_SECRET_ACCESS_KEY:-}
+    volumes:
+      - ${BACKUP_DIR:-./backups}:/backups
+      - backup-status:/var/lib/nahbar-backup
+
 # A fixed subnet keeps the gateway address stable across redeploys. A proxy
 # that reaches the web port from another container on the same host (newt on
 # Hive) arrives from this gateway, so TRUSTED_PROXY_CIDR can name it.
@@ -118,3 +151,4 @@ networks:
 
 volumes:
   pgdata:
+  backup-status:

@@ -193,6 +193,10 @@ func (s *Server) withTenantTx(ctx context.Context, tenantID string, fn func(tx p
 }
 
 func (s *Server) readyz(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Query().Get("check") == "backup" {
+		s.backupReady(w)
+		return
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 	defer cancel()
 	if err := s.db.Ping(ctx); err != nil {

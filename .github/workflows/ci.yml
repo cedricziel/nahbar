@@ -153,6 +153,7 @@ jobs:
     env:
       API_IMAGE: ghcr.io/cedricziel/nahbar-api
       WEB_IMAGE: ghcr.io/cedricziel/nahbar-web
+      BACKUP_IMAGE: ghcr.io/cedricziel/nahbar-backup
     steps:
       - uses: actions/checkout@v7
         with:
@@ -182,6 +183,16 @@ jobs:
           cache-from: type=gha,scope=web
           cache-to: type=gha,scope=web,mode=max
           provenance: false
+      - name: Build backup image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: deploy/hive/backup.Dockerfile
+          load: true
+          tags: ${{ env.BACKUP_IMAGE }}:ci
+          cache-from: type=gha,scope=backup
+          cache-to: type=gha,scope=backup,mode=max
+          provenance: false
       - name: Check nginx client-address trust
         run: WEB_IMAGE="$WEB_IMAGE:ci" deploy/hive/test/nginx-trust.sh
       - name: Check nginx security headers
@@ -196,6 +207,8 @@ jobs:
         run: deploy/hive/test/compose-env.sh
       - name: Smoke-test the compose stack
         run: IMAGE_TAG=ci deploy/hive/test/compose-smoke.sh
+      - name: Back up and restore the compose stack
+        run: IMAGE_TAG=ci deploy/hive/test/backup-restore.sh
 
   # Only pushes to main may write packages; PR and branch runs never get the token scope.
   publish:
@@ -209,6 +222,7 @@ jobs:
     env:
       API_IMAGE: ghcr.io/cedricziel/nahbar-api
       WEB_IMAGE: ghcr.io/cedricziel/nahbar-web
+      BACKUP_IMAGE: ghcr.io/cedricziel/nahbar-backup
     steps:
       - uses: actions/checkout@v7
         with:
@@ -241,6 +255,15 @@ jobs:
             type=sha,format=long,prefix=
             type=raw,value=main
             type=raw,value=latest
+      - name: Backup image tags
+        id: backup_meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ env.BACKUP_IMAGE }}
+          tags: |
+            type=sha,format=long,prefix=
+            type=raw,value=main
+            type=raw,value=latest
       - name: Push API image
         uses: docker/build-push-action@v7
         with:
@@ -260,4 +283,14 @@ jobs:
           tags: ${{ steps.web_meta.outputs.tags }}
           labels: ${{ steps.web_meta.outputs.labels }}
           cache-from: type=gha,scope=web
+          provenance: false
+      - name: Push backup image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: deploy/hive/backup.Dockerfile
+          push: true
+          tags: ${{ steps.backup_meta.outputs.tags }}
+          labels: ${{ steps.backup_meta.outputs.labels }}
+          cache-from: type=gha,scope=backup
           provenance: false

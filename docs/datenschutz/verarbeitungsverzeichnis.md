@@ -245,7 +245,7 @@ Nur Maßnahmen, die im Code, in der Compose-Datei oder den Deploy-Dateien belegt
 2. Die Seed-Daten (drei Demo-Mandanten, Passwort `demo1234`) legt der Compose-Dienst `seed` nur an, wenn `SEED_DEMO=true` gesetzt ist (Standard: `false`). Bereits angelegte Demo-Mandanten und ihre Benutzer bleiben bestehen und müssen vor dem Echtbetrieb aus der Datenbank entfernt werden.
 3. Keine Verschlüsselung der Daten im Ruhezustand auf Anwendungsebene. Ob das TrueNAS-Dataset verschlüsselt ist, wurde nicht geprüft.
 4. Kein Protokoll lesender Zugriffe und keine Anmelde-Ereignisse im Audit-Trail.
-5. Auskunft und Löschung sind umgesetzt (Abschnitt 5). Es fehlen eine Selbstauskunft durch die betroffene Person, eigene Abläufe für Berichtigung und Einschränkung und ein Export in einem Fremdformat für die Datenübertragbarkeit. Backups enthalten gelöschte Daten bis zu ihrem eigenen Ablauf.
+5. Auskunft und Löschung sind umgesetzt (Abschnitt 5). Es fehlen eine Selbstauskunft durch die betroffene Person, eigene Abläufe für Berichtigung und Einschränkung und ein Export in einem Fremdformat für die Datenübertragbarkeit. Backups enthalten gelöschte Daten bis zu ihrem eigenen Ablauf. Die automatischen, verschlüsselten Backups behalten täglich die letzten 14 Tage und monatlich die letzten 12 Monate; gelöschte Daten bleiben darin höchstens 12 Monate.
 6. `JWT_SECRET` hat im Code keine Mindestlänge und einen Entwicklungs-Standardwert. Die Compose-Datei verlangt, dass die Variable gesetzt ist, prüft aber nicht ihre Länge.
 7. Kein Mehr-Faktor-Login, keine Passwortrichtlinie im Code.
 8. Behoben: Rechnungsliste, Rechnung und PDF sind auf `office`, `pdl` und den jeweiligen Kunden beschränkt (`server.go`, `rbac_integration_test.go`).

@@ -1,0 +1,28 @@
+#!/bin/sh
+# Decrypts an age-encrypted dump with the identity in BACKUP_AGE_IDENTITY_FILE
+# and restores it into a new database. An existing database is never touched.
+#
+#   backup-restore /backups/nahbar-20261205T013000Z.dump.age [matthias_restore]
+set -eu -o pipefail
+
+file="${1:?usage: backup-restore <file.dump.age> [database]}"
+target="${2:-matthias_restore}"
+identity="${BACKUP_AGE_IDENTITY_FILE:-/run/secrets/age-identity}"
+
+[ -r "$identity" ] || { echo "restore: identity file $identity is missing" >&2; exit 1; }
+[ -r "$file" ] || { echo "restore: $file is missing" >&2; exit 1; }
+
+# psql substitutes :'db' only in input read from stdin, not in -c.
+exists="$(echo "SELECT 1 FROM pg_database WHERE datname = :'db'" | psql -XAtq -d postgres -v db="$target")"
+if [ -n "$exists" ]; then
+  echo "restore: database $target already exists; drop it or choose another name" >&2
+  exit 1
+fi
+
+# The app role is cluster-wide and not part of the dump; migrate sets its password.
+psql -XAtq -d postgres -c "DO \$\$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'matthias_app') THEN CREATE ROLE matthias_app LOGIN; END IF;
+END \$\$"
+createdb "$target"
+age -d -i "$identity" "$file" | pg_restore --exit-on-error -d "$target"
+echo "restore: $file restored into database $target" >&2

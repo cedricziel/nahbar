@@ -77,6 +77,13 @@ type Config struct {
 	// WebhookAllowPrivateTargets lifts the https and address checks of webhook
 	// targets. Tests and local development only.
 	WebhookAllowPrivateTargets bool
+
+	// BackupStatusFile is the status.json the backup service writes;
+	// /readyz?check=backup reads it. Empty disables that check.
+	BackupStatusFile string
+	// BackupMaxAge is the age of the last successful backup after which
+	// /readyz?check=backup answers 503.
+	BackupMaxAge time.Duration
 }
 
 func Load() Config {
@@ -116,6 +123,9 @@ func Load() Config {
 		WebhookWorkerEnabled:       envBool("WEBHOOK_WORKER_ENABLED", true),
 		WebhookPollInterval:        envDuration("WEBHOOK_POLL_INTERVAL", 5*time.Second),
 		WebhookAllowPrivateTargets: envBool("WEBHOOK_ALLOW_PRIVATE_TARGETS", false),
+
+		BackupStatusFile: env("BACKUP_STATUS_FILE", ""),
+		BackupMaxAge:     envDuration("BACKUP_MAX_AGE", 26*time.Hour),
 	}
 }
 

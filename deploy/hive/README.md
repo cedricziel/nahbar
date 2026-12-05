@@ -10,6 +10,7 @@ bekommt keine Dateien per SSH oder rsync, es zieht nur Images:
 | ------------------------------- | -------------------------------------------------------------------- |
 | `ghcr.io/cedricziel/nahbar-api` | Go-Befehle `/app/api`, `/app/migrate`, `/app/seed`, `/app/retention` |
 | `ghcr.io/cedricziel/nahbar-web` | nginx mit Flutter-Web und `nginx.conf`                               |
+| `ghcr.io/cedricziel/nahbar-backup` | `pg_dump`, `age` und `rclone` für das nächtliche Backup           |
 
 Tags je Image: der volle Commit-SHA (unveränderlich), `main` und `latest` (beide
 zeigen auf den letzten Stand von `main`). Veröffentlicht wird nur bei einem Push
@@ -51,6 +52,21 @@ auf `main`, nachdem Backend- und Flutter-Job bestanden haben.
    Personal Access Token (classic) mit dem Recht `read:packages`. Das Token
    gehört nicht in Repository oder `.env`. Sind die Pakete öffentlich, ist
    kein Zugang nötig.
+8. Backup-Schlüssel anlegen: `docker compose run --rm --no-deps backup age-keygen`
+   (oder `age-keygen -o key.txt` auf einem Admin-Rechner). Den privaten Schlüssel
+   (`AGE-SECRET-KEY-…`) außerhalb von Hive aufbewahren, in zwei Kopien. Den
+   öffentlichen (`age1…`) als `BACKUP_AGE_RECIPIENT` in `.env` eintragen. Ohne
+   ihn schreibt der Dienst `backup` keine Datei.
+
+## Backup
+
+Der Dienst `backup` schreibt täglich um `BACKUP_TIME` (02:30, `Europe/Berlin`)
+einen mit age verschlüsselten `pg_dump` nach `./backups`
+(`nahbar-YYYYMMDDTHHMMSSZ.dump.age`). Behalten werden 14 Tage und 12 Monate.
+Einmal von Hand: `docker compose exec backup backup-now`. Einrichtung, Upload,
+Restore und Austausch der Datenbank stehen im
+[Betriebshandbuch, Abschnitt 5](../../docs/betrieb/betriebshandbuch.md#5-backup).
+Der Alarm für ausbleibende Backups ist `/readyz?check=backup` (siehe Health).
 
 ## Sicherheits-Header
 
@@ -125,7 +141,7 @@ anlegt. Die Demo-Zugangsdaten stehen in der `README.md` im Wurzelverzeichnis.
 Der Standardweg läuft über die TrueNAS-App `matthias` (Web-Oberfläche oder API):
 
 1. Warten, bis der CI-Lauf auf `main` grün ist. Er veröffentlicht die Images
-   `ghcr.io/cedricziel/nahbar-{api,web}:<Commit-SHA>`, `:main` und `:latest`.
+   `ghcr.io/cedricziel/nahbar-{api,web,backup}:<Commit-SHA>`, `:main` und `:latest`.
 2. Hat sich `deploy/hive/docker-compose.yml` geändert, die Datei nach
    `/mnt/hive/apps/matthias` kopieren. Bei reinen Code-Änderungen entfällt das.
 3. In TrueNAS die Images der App `matthias` ziehen und die App neu deployen
@@ -172,7 +188,8 @@ und `matthias-web` veröffentlicht; diese Pakete sind nach der Umbenennung
 gelöscht. Für einen älteren Stand baut man das Image aus dem Commit neu.
 
 Die Datenbank liegt im Volume `pgdata` und ist vom Image-Wechsel nicht
-betroffen. Vor einem riskanten Deploy:
+betroffen. Vor einem riskanten Deploy am einfachsten `docker compose exec backup backup-now`
+(verschlüsselt, siehe Backup). Die manuelle Sicherung bleibt gültig:
 
 ```bash
 ssh hive "cd /mnt/hive/apps/matthias && docker compose exec -T postgres \
@@ -272,4 +289,6 @@ Datenschutz:
 
 - `GET /healthz` – Prozess läuft
 - `GET /readyz` – Datenbank erreichbar
+- `GET /readyz?check=backup` – 200, wenn das letzte Backup jünger als `BACKUP_MAX_AGE`
+  (26 h) ist, sonst 503. Für einen Uptime-Monitor; nicht als Proxy-Healthcheck nutzen.
 - Logs: `docker compose logs -f api`
