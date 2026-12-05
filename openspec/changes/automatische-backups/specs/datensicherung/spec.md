@@ -12,6 +12,7 @@ Das System SHALL die gesamte Datenbank aller Mandanten einmal täglich zur einge
 
 #### Scenario: Sicherung zur eingestellten Zeit
 
+- **Story:** S21 AK1
 - **WHEN** die eingestellte Uhrzeit erreicht ist und ein öffentlicher Schlüssel konfiguriert ist
 - **THEN** liegt danach eine neue verschlüsselte Sicherung im Sicherungsverzeichnis, die ohne privaten Schlüssel nicht lesbar ist
 
@@ -41,12 +42,19 @@ Das System SHALL je Tag die neueste Sicherung der letzten 14 Tage und je Monat d
 
 ### Requirement: Kopie auf ein externes Ziel
 
-Das System SHALL jede Sicherung zusätzlich auf ein externes Ziel hochladen, wenn eines konfiguriert ist. Hochgeladen MUST nur die verschlüsselte Datei werden. Schlägt der Upload fehl, MUST die Sicherung als fehlgeschlagen gelten.
+Das System SHALL jede Sicherung zusätzlich auf ein externes Ziel hochladen, wenn eines konfiguriert ist. Hochgeladen MUST nur die verschlüsselte Datei werden. Das Ziel MUST in der EU liegen: Das System MUST nur hochladen, wenn der Betreiber den EU-Standort des Ziels ausdrücklich bestätigt hat. Schlägt der Upload fehl, MUST die Sicherung als fehlgeschlagen gelten.
 
 #### Scenario: S3-Ziel konfiguriert
 
-- **WHEN** ein S3-kompatibles Ziel konfiguriert ist und eine Sicherung gelingt
+- **Story:** S21 AK1
+- **WHEN** ein S3-kompatibles Ziel in der EU konfiguriert und bestätigt ist und eine Sicherung gelingt
 - **THEN** liegt dieselbe verschlüsselte Datei auch auf dem Ziel
+
+#### Scenario: Ziel ohne EU-Bestätigung
+
+- **Story:** S21 AK1
+- **WHEN** ein S3-kompatibles Ziel konfiguriert ist, der Betreiber den EU-Standort aber nicht bestätigt hat
+- **THEN** lädt das System nichts hoch, die Sicherung gilt als fehlgeschlagen, und das Protokoll nennt die fehlende Bestätigung
 
 ### Requirement: Wiederherstellung
 
@@ -54,8 +62,15 @@ Das System SHALL einen Befehl bereitstellen, der eine Sicherung mit dem beim Auf
 
 #### Scenario: Wiederherstellung in eine neue Datenbank
 
+- **Story:** S21 AK2
 - **WHEN** der Betreiber eine Sicherung mit dem passenden privaten Schlüssel wiederherstellt
 - **THEN** enthält die neue Datenbank in jeder Tabelle dieselbe Zeilenzahl wie die gesicherte
+
+#### Scenario: Wiederherstellbarkeit nachgewiesen
+
+- **Story:** S21 AK2
+- **WHEN** die Continuous Integration den Stack sichert und die Sicherung in eine neue Datenbank einspielt
+- **THEN** stimmen die Zeilenzahlen aller Tabellen überein, und bei einer Abweichung scheitert der Lauf
 
 #### Scenario: Zieldatenbank existiert
 
