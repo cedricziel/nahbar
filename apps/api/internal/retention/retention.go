@@ -243,13 +243,14 @@ func Schedule(ctx context.Context, interval time.Duration, run func(context.Cont
 
 // RunAndLog is the scheduled unit of work: the purge of location data and
 // history, then the webhook delivery log and OAuth purges and the erasure of
-// archived records. Outcomes are logged.
+// archived records, and the partitions of the access log. Outcomes are logged.
 func RunAndLog(pool *pgxpool.Pool, days int) func(context.Context) {
 	return func(ctx context.Context) {
 		_ = PurgeAndLog(ctx, pool, days)
 		_ = PurgeDeliveriesAndLog(ctx, pool)
 		_ = PurgeOAuthAndLog(ctx, pool)
 		_ = EraseAndLog(ctx, pool)
+		_ = MaintainAccessLogAndLog(ctx, pool)
 	}
 }
 

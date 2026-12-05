@@ -4,7 +4,8 @@
 // archived clients and employees whose retention periods are over. It uses the
 // application database role, so row-level security applies per tenant.
 // Webhook deliveries are deleted after 30 days, and OAuth codes, tokens,
-// unused grants and clients once they are dead.
+// unused grants and clients once they are dead. The access log gets the
+// partition of the next month and loses those older than ten years.
 package main
 
 import (
@@ -30,7 +31,8 @@ func main() {
 	purgeErr := retention.PurgeAndLog(ctx, pool, cfg.RetentionLocationDays)
 	deliveriesErr := retention.PurgeDeliveriesAndLog(ctx, pool)
 	oauthErr := retention.PurgeOAuthAndLog(ctx, pool)
-	if err := retention.EraseAndLog(ctx, pool); err != nil || purgeErr != nil || deliveriesErr != nil || oauthErr != nil {
+	accessErr := retention.MaintainAccessLogAndLog(ctx, pool)
+	if err := retention.EraseAndLog(ctx, pool); err != nil || purgeErr != nil || deliveriesErr != nil || oauthErr != nil || accessErr != nil {
 		os.Exit(1)
 	}
 }
