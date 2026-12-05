@@ -48,7 +48,7 @@ class _ClientsPageState extends State<ClientsPage> {
             subtitle:
                 '${clients.length} von ${appState.clients.length} Kunden · Stammdaten und Budgets',
             actions: [
-              if (appState.connected && appState.canManageOffice)
+              if (appState.connected && appState.can('klienten.bearbeiten'))
                 OutlinedButton.icon(
                   onPressed: () =>
                       showArchiveDialog(context, PersonKind.client),
@@ -59,7 +59,7 @@ class _ClientsPageState extends State<ClientsPage> {
                 file: clients.isEmpty ? null : () => _clientsCsv(clients),
               ),
               FilledButton.icon(
-                onPressed: appState.canManageOffice
+                onPressed: appState.can('klienten.bearbeiten')
                     ? () => showClientDialog(context)
                     : null,
                 icon: const Icon(Icons.add, size: 18),
@@ -571,7 +571,7 @@ class ClientDetailPage extends StatelessWidget {
                         ),
                         const SizedBox(width: 12),
                         OutlinedButton.icon(
-                          onPressed: appState.canManageOffice
+                          onPressed: appState.can('klienten.bearbeiten')
                               ? () =>
                                     showClientDialog(context, existing: client)
                               : null,
@@ -587,7 +587,7 @@ class ClientDetailPage extends StatelessWidget {
                         ),
                         const SizedBox(width: 8),
                         FilledButton.icon(
-                          onPressed: appState.canPlan
+                          onPressed: appState.can('dienstplan.bearbeiten')
                               ? () => context.go(
                                   Uri(
                                     path: '/schedule',
@@ -598,7 +598,7 @@ class ClientDetailPage extends StatelessWidget {
                           icon: const Icon(Icons.add, size: 18),
                           label: const Text('Einsatz planen'),
                         ),
-                        if (appState.canManageOffice)
+                        if (appState.can('datenschutz.verwalten'))
                           PopupMenuButton<String>(
                             icon: const Icon(Icons.more_vert),
                             tooltip: 'Datenschutz',
@@ -620,7 +620,7 @@ class ClientDetailPage extends StatelessWidget {
                           itemBuilder: (_) => [
                             PopupMenuItem(
                               value: 'edit',
-                              enabled: appState.canManageOffice,
+                              enabled: appState.can('klienten.bearbeiten'),
                               child: const Text('Bearbeiten'),
                             ),
                             const PopupMenuItem(
@@ -631,7 +631,7 @@ class ClientDetailPage extends StatelessWidget {
                               value: 'plan',
                               child: Text('Einsatz planen'),
                             ),
-                            if (appState.canManageOffice)
+                            if (appState.can('datenschutz.verwalten'))
                               ...personDataMenuItems,
                           ],
                         ),
@@ -799,7 +799,7 @@ class ClientDetailPage extends StatelessWidget {
                         ],
                       ),
                     ),
-                    if (appState.canManageOffice) ...[
+                    if (appState.can('kundendokumente.lesen')) ...[
                       const SizedBox(height: 16),
                       ClientDocumentsCard(clientId: client.id, state: appState),
                     ],

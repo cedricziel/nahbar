@@ -42,7 +42,7 @@ class _BillingDetailsCardState extends State<BillingDetailsCard> {
   bool _saved = false;
   bool _saving = false;
 
-  bool get _canEdit => !_app.connected || _app.currentUser?.role == 'office';
+  bool get _canEdit => !_app.connected || _app.can('mandant.verwalten');
 
   List<TextEditingController> get _controllers => [
     _holder,

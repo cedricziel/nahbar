@@ -63,7 +63,7 @@ class _TravelPageState extends State<TravelPage> {
                 onPressed: () => _step(1),
                 icon: const Icon(Icons.chevron_right),
               ),
-              if (_state.canManageOffice)
+              if (_state.can('fahrtkostenabrechnungen.exportieren'))
                 OutlinedButton.icon(
                   onPressed: () => runApiAction(
                     context,
@@ -75,7 +75,7 @@ class _TravelPageState extends State<TravelPage> {
                   icon: const Icon(Icons.file_download_outlined, size: 16),
                   label: const Text('Lohnexport'),
                 ),
-              if (_state.canManageOffice)
+              if (_state.can('fahrtkostenabrechnungen.erstellen'))
                 FilledButton.icon(
                   onPressed: () => _generate(context),
                   icon: const Icon(Icons.add, size: 18),
@@ -201,7 +201,8 @@ class _TravelPageState extends State<TravelPage> {
                       const Cell(Text('BETRAG', style: AppText.label)),
                       const Cell(Text('QUELLE', style: AppText.label)),
                       const Cell(Text('STATUS', style: AppText.label)),
-                      if (_state.canPlan) const SizedBox(width: _correctWidth),
+                      if (_state.can('fahrten.korrigieren'))
+                        const SizedBox(width: _correctWidth),
                     ],
                   ),
                 ),
@@ -391,7 +392,7 @@ class _TripRow extends StatelessWidget {
                   : NahbarColors.rose,
             ),
           ),
-          if (state.canPlan)
+          if (state.can('fahrten.korrigieren'))
             SizedBox(
               width: _correctWidth,
               child: TextButton(
@@ -466,7 +467,8 @@ class _StatementRow extends StatelessWidget {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               StatusChip(statement.statusLabel, color),
-              if (statement.status == 'submitted' && state.canPlan) ...[
+              if (statement.status == 'submitted' &&
+                  state.can('fahrtkostenabrechnungen.freigeben')) ...[
                 OutlinedButton(
                   onPressed: busy ? null : () => _reject(context),
                   child: const Text('Ablehnen'),
@@ -645,7 +647,7 @@ class _MobileTripList extends StatelessWidget {
                           ? NahbarColors.teal
                           : NahbarColors.amber,
                     ),
-                    if (state.canPlan)
+                    if (state.can('fahrten.korrigieren'))
                       TextButton(
                         onPressed: () => _correct(context, t, state),
                         child: const Text('Korrigieren'),

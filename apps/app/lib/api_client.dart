@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
+import 'access.dart';
 import 'api_mapping.dart';
 import 'download.dart';
 import 'models.dart';
@@ -124,7 +125,7 @@ class ApiUser {
     : id = data['id'] as String,
       name = data['name'] as String,
       email = data['email'] as String,
-      role = data['role'] as String,
+      access = Access.fromJson(data),
       tenantId = data['tenantId'] as String,
       tenantName = data['tenantName'] as String,
       team = data['team'] as String,
@@ -133,7 +134,7 @@ class ApiUser {
   final String id;
   final String name;
   final String email;
-  final String role;
+  final Access access;
   final String tenantId;
   final String tenantName;
   final String team;

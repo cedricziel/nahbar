@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:nahbar/access.dart';
 import 'package:nahbar/app_state.dart';
 import 'package:nahbar/screens/clients.dart';
 import 'package:nahbar/screens/employees.dart';
@@ -13,7 +14,7 @@ void main() {
     () => appState.openDemo(
       name: 'Test Person',
       demoRole: 'office',
-      access: 'office',
+      access: Access.systemRole('buero'),
     ),
   );
 

@@ -264,9 +264,13 @@ void main() {
         final state = liveState((_) => {'items': []}, role: role);
         addTearDown(state.dispose);
         await state.connect('$role@matthias.de', 'demo1234');
-        expect(state.canPlan, role != 'field', reason: role);
         expect(
-          state.canManageOffice,
+          state.can('fahrtkostenabrechnungen.freigeben'),
+          role != 'field',
+          reason: role,
+        );
+        expect(
+          state.can('fahrtkostenabrechnungen.erstellen'),
           role == 'office' || role == 'pdl',
           reason: role,
         );

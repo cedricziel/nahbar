@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../access.dart';
 import '../api_mapping.dart';
 import '../app_state.dart';
 import '../models.dart';
@@ -233,7 +234,8 @@ class _RequestRow extends StatelessWidget {
                   ],
                 ),
               ),
-              if (absence.status == 'requested' && appState.canPlan) ...[
+              if (absence.status == 'requested' &&
+                  appState.can('abwesenheiten.freigeben')) ...[
                 OutlinedButton(
                   onPressed: appState.saving(absence.id)
                       ? null
@@ -312,7 +314,7 @@ class _ConflictPanelState extends State<_ConflictPanel> {
 
   /// Only planners see the panel, and only until the absence is over.
   bool get _relevant =>
-      appState.canPlan &&
+      appState.can('abwesenheiten.freigeben') &&
       widget.absence.canCancel(DateUtils.dateOnly(DateTime.now()));
 
   void _load() {
@@ -1025,7 +1027,8 @@ class _MobileAbsenceList extends StatelessWidget {
                   '${dateDe(a.start)} – ${dateDe(a.end)}',
                   style: AppText.small,
                 ),
-                if (a.status == 'requested' && appState.canPlan) ...[
+                if (a.status == 'requested' &&
+                    appState.can('abwesenheiten.freigeben')) ...[
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,
@@ -1144,7 +1147,7 @@ const _absenceTypes = {
 void showAbsenceDialog(BuildContext context, {Employee? employee}) {
   final pageContext = context;
   final today = DateUtils.dateOnly(DateTime.now());
-  final planner = appState.canPlan;
+  final planner = appState.can('abwesenheiten.beantragen', scope: Scope.team);
   final staff = appState.employees.where((e) => e.active).toList();
   var type = 'vacation';
   employee =

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../access.dart';
 import '../api_client.dart';
 import '../api_mapping.dart';
 import '../app_state.dart';
@@ -313,7 +314,7 @@ class _ChatHeader extends StatelessWidget {
                   ],
                 ),
                 Text(
-                  '${roleLabel(roleCode())} · $allowed von ${assistantTools.length} Tools freigegeben',
+                  '${appState.role} · $allowed von ${assistantTools.length} Tools freigegeben',
                   style: AppText.small,
                 ),
               ],
@@ -703,7 +704,6 @@ class _AssistantAside extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final role = roleCode();
     final allowed =
         capabilities?.tools.toSet() ?? {for (final t in allowedTools()) t.name};
     return SingleChildScrollView(
@@ -711,7 +711,7 @@ class _AssistantAside extends StatelessWidget {
         children: [
           SectionCard(
             title: 'Verfügbare Tools',
-            subtitle: '${allowed.length} für ${roleLabel(role)} freigegeben',
+            subtitle: '${allowed.length} für ${appState.role} freigegeben',
             child: Column(
               children: [
                 for (final t in assistantTools)
@@ -785,7 +785,7 @@ class _AssistantAside extends StatelessWidget {
                 const SizedBox(height: 5),
                 _CodeBox('Authorization: Bearer nk_…'),
                 const SizedBox(height: 12),
-                if (appState.canManageOffice) ...[
+                if (appState.can('zugaenge.verwalten')) ...[
                   SizedBox(
                     width: double.infinity,
                     child: FilledButton.icon(
@@ -1154,85 +1154,77 @@ class AssistantToolCall {
   final String? error;
 }
 
+/// A tool of the built-in assistant; it needs [permission] with [scope], as
+/// the API's tool of the same name does. Tools without one are open to all.
 class AssistantTool {
-  const AssistantTool(this.name, this.description, this.roles);
+  const AssistantTool(
+    this.name,
+    this.description, [
+    this.permission,
+    this.scope = Scope.eigene,
+  ]);
   final String name;
   final String description;
-  final List<String> roles;
+  final String? permission;
+  final Scope scope;
+
+  bool allowed(Access access) =>
+      permission == null || access.can(permission!, scope: scope);
 }
 
 const assistantTools = [
-  AssistantTool('dashboard_summary', 'Kennzahlen und Auslastung', [
-    'office',
-    'pdl',
-    'teamlead',
-  ]),
-  AssistantTool('list_clients', 'Kunden und Budgets', [
-    'office',
-    'pdl',
-    'teamlead',
-  ]),
-  AssistantTool('budget_warnings', 'Kunden ab 80 % Verbrauch', [
-    'office',
-    'pdl',
-    'teamlead',
-  ]),
-  AssistantTool('list_today_visits', 'Heutige Einsätze', [
-    'office',
-    'pdl',
-    'teamlead',
-    'field',
-  ]),
-  AssistantTool('list_pending_absences', 'Offene Urlaubsanträge', [
-    'office',
-    'pdl',
-    'teamlead',
-  ]),
-  AssistantTool('approve_absence', 'Urlaub genehmigen', [
-    'office',
-    'pdl',
-    'teamlead',
-  ]),
-  AssistantTool('list_open_invoices', 'Offene Rechnungen', ['office', 'pdl']),
-  AssistantTool('list_trips', 'Fahrtkosten', ['office', 'pdl', 'teamlead']),
-  AssistantTool('approve_travel_statement', 'Fahrtkosten freigeben', [
-    'office',
-    'pdl',
-    'teamlead',
-  ]),
-  AssistantTool('plan_visit', 'Einsatz planen', ['office', 'pdl', 'teamlead']),
-  AssistantTool('create_client', 'Kunde anlegen', ['office', 'pdl']),
-  AssistantTool('whoami', 'Eigene Rolle', [
-    'office',
-    'pdl',
-    'teamlead',
-    'field',
-    'client',
-  ]),
+  AssistantTool(
+    'dashboard_summary',
+    'Kennzahlen und Auslastung',
+    'uebersicht.lesen',
+    Scope.team,
+  ),
+  AssistantTool(
+    'list_clients',
+    'Kunden und Budgets',
+    'klienten.lesen',
+    Scope.alle,
+  ),
+  AssistantTool(
+    'budget_warnings',
+    'Kunden ab 80 % Verbrauch',
+    'uebersicht.lesen',
+    Scope.team,
+  ),
+  AssistantTool(
+    'list_today_visits',
+    'Heutige Einsätze',
+    'einsaetze.durchfuehren',
+  ),
+  AssistantTool(
+    'list_pending_absences',
+    'Offene Urlaubsanträge',
+    'abwesenheiten.freigeben',
+  ),
+  AssistantTool(
+    'approve_absence',
+    'Urlaub genehmigen',
+    'abwesenheiten.freigeben',
+  ),
+  AssistantTool(
+    'list_open_invoices',
+    'Offene Rechnungen',
+    'rechnungen.lesen',
+    Scope.alle,
+  ),
+  AssistantTool('list_trips', 'Fahrtkosten', 'fahrten.lesen', Scope.team),
+  AssistantTool(
+    'approve_travel_statement',
+    'Fahrtkosten freigeben',
+    'fahrtkostenabrechnungen.freigeben',
+  ),
+  AssistantTool('plan_visit', 'Einsatz planen', 'dienstplan.bearbeiten'),
+  AssistantTool('create_client', 'Kunde anlegen', 'klienten.bearbeiten'),
+  AssistantTool('whoami', 'Eigene Rolle'),
 ];
 
-String roleCode() {
-  if (appState.currentUser case final user?) return user.role;
-  final r = appState.role.toLowerCase();
-  if (r.contains('pflegedienst')) return 'pdl';
-  if (r.contains('team')) return 'teamlead';
-  if (r.contains('betreuung')) return 'field';
-  if (r.contains('kunde')) return 'client';
-  return 'office';
-}
-
-String roleLabel(String code) => switch (code) {
-  'pdl' => 'Pflegedienstleitung',
-  'teamlead' => 'Teamleitung',
-  'field' => 'Feldkraft',
-  'client' => 'Kunde',
-  _ => 'Büro / Verwaltung',
-};
-
-List<AssistantTool> allowedTools() {
-  final role = roleCode();
-  return assistantTools.where((t) => t.roles.contains(role)).toList();
-}
+List<AssistantTool> allowedTools() =>
+    assistantTools.where((t) => t.allowed(appState.access)).toList();
 
 class AssistantReply {
   AssistantReply(this.text, this.call);
@@ -1243,27 +1235,21 @@ class AssistantReply {
 class AssistantEngine {
   AssistantReply handle(String message) {
     final msg = message.toLowerCase();
-    final role = roleCode();
-    final call = _route(msg, message, role);
+    final call = _route(msg, message);
     return AssistantReply(call.$1, call.$2);
   }
 
-  (String, AssistantToolCall?) _route(
-    String msg,
-    String original,
-    String role,
-  ) {
+  (String, AssistantToolCall?) _route(String msg, String original) {
     if (msg.contains('hilfe') || msg.contains('was kannst du')) {
       final names = allowedTools().map((t) => t.name).join(', ');
       return (
-        'Ich arbeite mit deinen Rechten als ${roleLabel(role)}. Verfügbar sind: $names. Frag z. B. „Zeige die Budget-Warnungen“, „Welche Einsätze sind heute?“ oder „Genehmige den Urlaub von Sabine Vogt“.',
+        'Ich arbeite mit deinen Rechten als ${appState.role}. Verfügbar sind: $names. Frag z. B. „Zeige die Budget-Warnungen“, „Welche Einsätze sind heute?“ oder „Genehmige den Urlaub von Sabine Vogt“.',
         null,
       );
     }
 
     if (msg.contains('budget')) {
-      if (!_allowed('budget_warnings', role))
-        return _blocked('budget_warnings');
+      if (!_allowed('budget_warnings')) return _blocked('budget_warnings');
       final warnings =
           appState.clients
               .where((c) => c.status == 'active' && c.budgetPercent >= 80)
@@ -1290,8 +1276,7 @@ class AssistantEngine {
 
     if (msg.contains('urlaub') &&
         (msg.contains('genehm') || msg.contains('freig'))) {
-      if (!_allowed('approve_absence', role))
-        return _blocked('approve_absence');
+      if (!_allowed('approve_absence')) return _blocked('approve_absence');
       var name = '';
       for (final marker in ['von ', 'für ', 'fuer ']) {
         final i = msg.indexOf(marker);
@@ -1332,7 +1317,7 @@ class AssistantEngine {
     }
 
     if (msg.contains('urlaub') || msg.contains('abwesen')) {
-      if (!_allowed('list_pending_absences', role))
+      if (!_allowed('list_pending_absences'))
         return _blocked('list_pending_absences');
       final pending = appState.absences
           .where((a) => a.status == 'requested')
@@ -1354,7 +1339,7 @@ class AssistantEngine {
     }
 
     if (msg.contains('rechnung') || msg.contains('mahn')) {
-      if (!_allowed('list_open_invoices', role))
+      if (!_allowed('list_open_invoices'))
         return _blocked('list_open_invoices');
       final open = appState.invoices
           .where((i) => i.status == 'issued')
@@ -1370,7 +1355,7 @@ class AssistantEngine {
     }
 
     if (msg.contains('fahrt') || msg.contains('kilometer')) {
-      if (!_allowed('list_trips', role)) return _blocked('list_trips');
+      if (!_allowed('list_trips')) return _blocked('list_trips');
       final km = appState.trips.fold<double>(0, (s, t) => s + t.km);
       final cents = appState.trips.fold<int>(0, (s, t) => s + t.amountCents);
       return (
@@ -1383,7 +1368,7 @@ class AssistantEngine {
     }
 
     if (msg.contains('kunde') || msg.contains('klient')) {
-      if (!_allowed('list_clients', role)) return _blocked('list_clients');
+      if (!_allowed('list_clients')) return _blocked('list_clients');
       final active = appState.clients
           .where((c) => c.status == 'active')
           .toList();
@@ -1396,8 +1381,7 @@ class AssistantEngine {
     if (msg.contains('termin') ||
         msg.contains('heute') ||
         msg.contains('einsatz')) {
-      if (!_allowed('list_today_visits', role))
-        return _blocked('list_today_visits');
+      if (!_allowed('list_today_visits')) return _blocked('list_today_visits');
       final visits = appState.visits;
       final running = visits.where((v) => v.status == 'in_progress').length;
       return (
@@ -1413,8 +1397,7 @@ class AssistantEngine {
         msg.contains('dashboard') ||
         msg.contains('überblick') ||
         msg.contains('ueberblick')) {
-      if (!_allowed('dashboard_summary', role))
-        return _blocked('dashboard_summary');
+      if (!_allowed('dashboard_summary')) return _blocked('dashboard_summary');
       return (
         'Aktuell: ${appState.clients.where((c) => c.status == 'active').length} aktive Kunden, ${appState.employees.length} Mitarbeitende, ${percent(appState.averageUtilization)} Auslastung, ${appState.openInvoices} offene Rechnungen über ${euro(appState.openInvoiceCents)} und ${appState.pendingAbsences} offene Urlaubsanträge.',
         AssistantToolCall(
@@ -1424,17 +1407,15 @@ class AssistantEngine {
       );
     }
 
-    if (!_allowed('whoami', role)) return _blocked('whoami');
+    if (!_allowed('whoami')) return _blocked('whoami');
     return (
-      'Du bist ${appState.userName} (${roleLabel(role)}) im Mandanten ${appState.tenant}. Ich kann dir bei Kunden, Einsätzen, Budgets, Urlaub, Rechnungen und Fahrtkosten helfen.',
-      AssistantToolCall('whoami', '${appState.userName} · ${roleLabel(role)}'),
+      'Du bist ${appState.userName} (${appState.role}) im Mandanten ${appState.tenant}. Ich kann dir bei Kunden, Einsätzen, Budgets, Urlaub, Rechnungen und Fahrtkosten helfen.',
+      AssistantToolCall('whoami', '${appState.userName} · ${appState.role}'),
     );
   }
 
-  bool _allowed(String name, String role) {
-    final tool = assistantTools.firstWhere((t) => t.name == name);
-    return tool.roles.contains(role);
-  }
+  bool _allowed(String name) =>
+      assistantTools.firstWhere((t) => t.name == name).allowed(appState.access);
 
   (String, AssistantToolCall?) _blocked(String name) {
     return (
@@ -1442,8 +1423,7 @@ class AssistantEngine {
       AssistantToolCall(
         name,
         'blockiert',
-        error:
-            'Tool „$name“ ist für ${roleLabel(roleCode())} nicht freigegeben.',
+        error: 'Tool „$name“ ist für ${appState.role} nicht freigegeben.',
       ),
     );
   }

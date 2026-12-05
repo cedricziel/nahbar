@@ -31,7 +31,7 @@ class AdminShell extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final entries = navEntriesFor(appState.accessRole);
+        final entries = navEntriesFor(appState.access);
         final index = _indexIn(entries);
         final mobile = constraints.maxWidth < 900;
         final compact = constraints.maxWidth < 1180;
@@ -219,9 +219,9 @@ final navEntries = [
   ),
 ];
 
-/// The entries [role] may open, in menu order.
-List<NavEntry> navEntriesFor(String role) =>
-    navEntries.where((e) => mayOpen(role, e.path)).toList();
+/// The entries [access] may open, in menu order.
+List<NavEntry> navEntriesFor(Access access) =>
+    navEntries.where((e) => mayOpen(access, e.path)).toList();
 
 class _Sidebar extends StatelessWidget {
   const _Sidebar({
@@ -285,7 +285,7 @@ class _Sidebar extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 10),
             child: Column(
               children: [
-                if (mayOpen(appState.accessRole, '/field')) ...[
+                if (mayOpen(appState.access, '/field')) ...[
                   _NavItem(
                     icon: Icons.smartphone_outlined,
                     label: 'Feld-App',
@@ -720,7 +720,7 @@ class _NotificationsButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final requests = appState.pendingAbsences;
-    final showVacation = mayOpen(appState.accessRole, '/vacation');
+    final showVacation = mayOpen(appState.access, '/vacation');
     return PopupMenuButton<String>(
       tooltip: 'Benachrichtigungen',
       position: PopupMenuPosition.under,
@@ -760,7 +760,6 @@ class _AccountButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final role = appState.accessRole;
     return PopupMenuButton<VoidCallback>(
       tooltip: 'Konto',
       position: PopupMenuPosition.under,
@@ -775,7 +774,7 @@ class _AccountButton extends StatelessWidget {
           ),
         ),
         const PopupMenuDivider(),
-        if (mayOpen(role, '/settings'))
+        if (mayOpen(appState.access, '/settings'))
           PopupMenuItem(
             value: () => context.go('/settings'),
             child: const ListTile(

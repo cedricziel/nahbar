@@ -113,7 +113,8 @@ void main() {
       addTearDown(state.dispose);
 
       expect(await state.connect('feld@matthias.de', 'demo1234'), isTrue);
-      expect(state.currentUser?.role, 'field');
+      expect(state.access.can('einsaetze.durchfuehren'), isTrue);
+      expect(state.access.can('klienten.lesen'), isFalse);
       expect(state.clients, isEmpty);
       expect(state.assignments, isEmpty);
     },

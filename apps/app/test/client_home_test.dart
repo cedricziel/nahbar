@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:nahbar/access.dart';
 import 'package:nahbar/app_state.dart';
 import 'package:nahbar/screens/client_home.dart';
 import 'package:nahbar/theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-void playClient() =>
-    appState.openDemo(name: 'Anna Berger', demoRole: 'Kunde', access: 'client');
+void playClient() => appState.openDemo(
+  name: 'Anna Berger',
+  demoRole: 'Kunde',
+  access: Access.systemRole('kunde'),
+);
 
 void main() {
   setUpAll(() => initializeDateFormatting('de_DE'));

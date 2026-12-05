@@ -46,17 +46,20 @@ class _LoginPageState extends State<LoginPage> {
   void _enterDemo({
     String name = 'Sabine Weber',
     String role = 'Büro / Verwaltung',
-    String access = 'office',
+    Access? access,
   }) {
     if (appState.loading) return;
     appState.openDemo(name: name, demoRole: role, access: access);
     _openHome();
   }
 
-  void _enterField() =>
-      _enterDemo(name: 'Sabine Vogt', role: 'Betreuungskraft', access: 'field');
+  void _enterField() => _enterDemo(
+    name: 'Sabine Vogt',
+    role: 'Betreuungskraft',
+    access: Access.systemRole('betreuungskraft'),
+  );
 
-  void _openHome() => context.go(homeFor(appState.accessRole));
+  void _openHome() => context.go(homeFor(appState.access));
 
   @override
   Widget build(BuildContext context) {
@@ -188,7 +191,7 @@ class _LoginPageState extends State<LoginPage> {
                                 onTap: () => _enterDemo(
                                   name: 'Dr. Miriam Roth',
                                   role: 'Pflegedienstleitung',
-                                  access: 'pdl',
+                                  access: Access.systemRole('pdl'),
                                 ),
                               ),
                               _DemoButton(
@@ -197,7 +200,7 @@ class _LoginPageState extends State<LoginPage> {
                                 onTap: () => _enterDemo(
                                   name: 'Thomas Klein',
                                   role: 'Teamleitung Düsseldorf',
-                                  access: 'teamlead',
+                                  access: Access.systemRole('teamleitung'),
                                 ),
                               ),
                               _DemoButton(
@@ -206,7 +209,7 @@ class _LoginPageState extends State<LoginPage> {
                                 onTap: () => _enterDemo(
                                   name: 'Anna Berger',
                                   role: 'Kunde',
-                                  access: 'client',
+                                  access: Access.systemRole('kunde'),
                                 ),
                               ),
                               _DemoButton(

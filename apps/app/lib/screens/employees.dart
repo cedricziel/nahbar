@@ -39,7 +39,8 @@ class _EmployeesPageState extends State<EmployeesPage> {
             subtitle:
                 '${employees.length} Personen · Verträge, Qualifikationen und Urlaub',
             actions: [
-              if (appState.connected && appState.canManageOffice)
+              if (appState.connected &&
+                  appState.can('mitarbeitende.bearbeiten'))
                 OutlinedButton.icon(
                   onPressed: () =>
                       showArchiveDialog(context, PersonKind.employee),
@@ -50,7 +51,7 @@ class _EmployeesPageState extends State<EmployeesPage> {
                 file: employees.isEmpty ? null : () => _employeesCsv(employees),
               ),
               FilledButton.icon(
-                onPressed: appState.canManageOffice
+                onPressed: appState.can('mitarbeitende.bearbeiten')
                     ? () => showEmployeeDialog(context)
                     : null,
                 icon: const Icon(Icons.person_add_alt_1_outlined, size: 18),
@@ -437,7 +438,7 @@ class EmployeeDetailPage extends StatelessWidget {
                       ),
                       if (wide) ...[
                         OutlinedButton.icon(
-                          onPressed: appState.canManageOffice
+                          onPressed: appState.can('mitarbeitende.bearbeiten')
                               ? () => showEmployeeDialog(context, existing: e)
                               : null,
                           icon: const Icon(Icons.edit_outlined, size: 16),
@@ -445,7 +446,7 @@ class EmployeeDetailPage extends StatelessWidget {
                         ),
                         const SizedBox(width: 8),
                         FilledButton.icon(
-                          onPressed: appState.canPlan
+                          onPressed: appState.can('dienstplan.bearbeiten')
                               ? () => context.go(
                                   Uri(
                                     path: '/schedule',
@@ -456,7 +457,7 @@ class EmployeeDetailPage extends StatelessWidget {
                           icon: const Icon(Icons.add, size: 18),
                           label: const Text('Einsatz zuweisen'),
                         ),
-                        if (appState.canManageOffice)
+                        if (appState.can('datenschutz.verwalten'))
                           PopupMenuButton<String>(
                             icon: const Icon(Icons.more_vert),
                             tooltip: 'Datenschutz',
@@ -476,14 +477,14 @@ class EmployeeDetailPage extends StatelessWidget {
                           itemBuilder: (_) => [
                             PopupMenuItem(
                               value: 'edit',
-                              enabled: appState.canManageOffice,
+                              enabled: appState.can('mitarbeitende.bearbeiten'),
                               child: const Text('Bearbeiten'),
                             ),
                             const PopupMenuItem(
                               value: 'plan',
                               child: Text('Einsatz zuweisen'),
                             ),
-                            if (appState.canManageOffice)
+                            if (appState.can('datenschutz.verwalten'))
                               ...personDataMenuItems,
                           ],
                         ),

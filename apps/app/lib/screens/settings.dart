@@ -19,7 +19,8 @@ class SettingsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final manageUsers = appState.connected && appState.canManageOffice;
+    final manageUsers =
+        appState.connected && appState.can('zugaenge.verwalten');
     final adminTabs = [
       if (manageUsers)
         ('Benutzer & Zugänge', const SingleChildScrollView(child: UsersCard())),
@@ -44,7 +45,7 @@ class SettingsPage extends StatelessWidget {
                     icon: const Icon(Icons.history, size: 16),
                     label: const Text('Änderungsprotokoll'),
                   ),
-                if (appState.connected && appState.canManageOffice)
+                if (appState.connected && appState.can('zugaenge.verwalten'))
                   OutlinedButton.icon(
                     onPressed: () => showMcpKeys(context),
                     icon: const Icon(Icons.key_outlined, size: 16),
@@ -115,7 +116,7 @@ class _ServicesTab extends StatelessWidget {
         subtitle:
             'Musterpreise · pro Stunde, umsatzsteuerfrei nach § 4 Nr. 16g UStG',
         action: TextButton.icon(
-          onPressed: appState.canManageOffice
+          onPressed: appState.can('kataloge.bearbeiten')
               ? () => _editService(context)
               : null,
           icon: const Icon(Icons.add, size: 16),
@@ -142,7 +143,7 @@ class _ServicesTab extends StatelessWidget {
             ),
             for (final s in appState.serviceTypes)
               InkWell(
-                onTap: appState.canManageOffice
+                onTap: appState.can('kataloge.bearbeiten')
                     ? () => _editService(context, s)
                     : null,
                 child: Container(
@@ -227,7 +228,7 @@ class _PayersTab extends StatelessWidget {
         title: 'Kostenträger',
         subtitle: 'Pflegekassen, Selbstzahler und öffentliche Stellen',
         action: TextButton.icon(
-          onPressed: appState.canManageOffice
+          onPressed: appState.can('kataloge.bearbeiten')
               ? () => _editPayer(context)
               : null,
           icon: const Icon(Icons.add, size: 16),
@@ -237,7 +238,7 @@ class _PayersTab extends StatelessWidget {
           children: [
             for (final p in appState.payers)
               InkWell(
-                onTap: appState.canManageOffice
+                onTap: appState.can('kataloge.bearbeiten')
                     ? () => _editPayer(context, p)
                     : null,
                 child: Container(
@@ -586,7 +587,7 @@ class _MobileServiceList extends StatelessWidget {
       children: [
         for (final s in services)
           MobileCard(
-            onTap: appState.canManageOffice
+            onTap: appState.can('kataloge.bearbeiten')
                 ? () => _editService(context, s)
                 : null,
             child: Row(
@@ -691,7 +692,7 @@ class _RowMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!appState.canManageOffice) return const SizedBox(width: 40);
+    if (!appState.can('kataloge.bearbeiten')) return const SizedBox(width: 40);
     return PopupMenuButton<String>(
       tooltip: 'Aktionen',
       icon: const Icon(Icons.more_horiz, size: 18, color: NahbarColors.muted),
