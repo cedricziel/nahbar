@@ -4,7 +4,9 @@ on:
   pull_request:
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # A run on main publishes images; a newer push only waits for it, so the
+  # latest merge still publishes while merges come in quick succession.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 permissions:
   contents: read
 jobs:
