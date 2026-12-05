@@ -50,6 +50,29 @@ func TestStoriesUrlaubsplanung(t *testing.T) {
 		}
 	})
 
+	// Story: urlaubsplanung: Selbst krankmelden
+	t.Run("Selbst krankmelden", func(t *testing.T) {
+		balance := func() any {
+			return w.petra.must(t, http.StatusOK, "GET", "/api/v1/absences/balance?year="+w.day.Format("2006"), nil).object(t)["remaining"]
+		}
+		before := balance()
+
+		sick := w.petra.must(t, http.StatusCreated, "POST", "/api/v1/absences", map[string]any{
+			"employeeId": w.petra.employeeID, "type": "sick", "startDate": day(w.day), "endDate": day(w.day), "note": e2ePrefix,
+		}).object(t)
+		t.Cleanup(func() {
+			w.petra.must(t, http.StatusOK, "POST", "/api/v1/absences/"+sick["id"].(string)+"/cancel", map[string]any{})
+		})
+		if sick["status"] != "approved" || balance() != before {
+			t.Fatalf("sick note has status %v, balance %v before and %v after; want approved and unchanged", sick["status"], before, balance())
+		}
+
+		otherTeam := w.employee(t, "E2E Team")
+		w.nicole.must(t, http.StatusForbidden, "POST", "/api/v1/absences", map[string]any{
+			"employeeId": otherTeam, "type": "sick", "startDate": day(w.day), "endDate": day(w.day), "note": e2ePrefix,
+		})
+	})
+
 	// Story: urlaubsplanung: Urlaub kollidiert mit Einsätzen
 	t.Run("Urlaub kollidiert mit Einsätzen", func(t *testing.T) {
 		employee := w.employee(t, "E2E Team")

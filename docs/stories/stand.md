@@ -15,8 +15,8 @@ Ein AK ist erfüllt, wenn jedes Szenario, das es beschreibt, einen Story-Test ha
 
 | Bereich | Erfüllt | Anteil |
 |---|---|---|
-| Board, alle AK | 5/68 | 7 % |
-| Board, Phase 1 | 5/67 | 7 % |
+| Board, alle AK | 7/68 | 10 % |
+| Board, Phase 1 | 7/67 | 10 % |
 | Board, Phase 2 | 0/0 | – |
 | Board, Phase 3 | 0/1 | 0 % |
 | Spec-Backlog (Szenarien ohne Story-Bezug) | 16/631 | 2 % |
@@ -28,7 +28,7 @@ Ein AK ist erfüllt, wenn jedes Szenario, das es beschreibt, einen Story-Test ha
 | J1 | 1/12 | Mitarbeiter: Wenn ich beim Kunden ankomme, will ich den geplanten Einsatz und die Kundendaten sehen, damit ich richtig versorge. |
 | J2 | 0/13 | Mitarbeiter: Wenn ich eine Leistung erbracht habe, will ich sie mobil dokumentieren und quittieren lassen, damit sie abrechenbar ist. |
 | J3 | 0/9 | Mitarbeiter: Wenn ich zwischen Kunden fahre, will ich Fahrten automatisch erfasst haben, damit meine Fahrtkosten korrekt abgerechnet werden. |
-| J4 | 5/25 | Teamleitung: Wenn Kunden versorgt werden müssen, will ich Einsätze planen und freigeben, damit alle Termine abgedeckt sind. |
+| J4 | 7/25 | Teamleitung: Wenn Kunden versorgt werden müssen, will ich Einsätze planen und freigeben, damit alle Termine abgedeckt sind. |
 | J5 | 0/4 | Verwaltung: Wenn ein neuer Kunde kommt, will ich Kunde und Kostenträger anlegen, damit Leistungen geplant und abgerechnet werden können. |
 | J6 | 0/8 | Verwaltung: Wenn der Monat abgeschlossen ist, will ich Leistungen inkl. SGB-XI-Budget abrechnen und Rechnungen per E-Mail oder TI versenden. |
 | J7 | 0/0 | Verwaltung: Wenn Zahlungen eingehen, will ich Avise und Bankexporte automatisch zuordnen und offene Posten mahnen, damit der Cashflow stimmt. |
@@ -182,12 +182,27 @@ Phase 1 · Jobs J4, J6 · 0/5 AK erfüllt
 
 ### S13: Petra meldet sich krank; Nicole findet betroffene Kunden, sucht eine Vertretung, klärt mit Mitarbeitern und dann mit Kunden
 
-Phase 1 · Jobs J4 · 0/4 AK erfüllt
+Phase 1 · Jobs J4 · 2/4 AK erfüllt
 
-- ❌ **AK1** Petra oder Nicole erfasst Krankmeldung mit Zeitraum.
-- ❌ **AK2** Alle betroffenen Einsätze werden sofort angezeigt.
-- ❌ **AK3** Vertretungsvorschlag je Einsatz nach Verfügbarkeit, „Vertretung gewünscht“, Präferenzen (bevorzugte Vertretung des Kunden), Ausschlüssen (Mitarbeiter, die der Kunde nicht möchte, werden nie vorgeschlagen) und ob der Mitarbeiter schon bei dem Kunden im Einsatz war.
-- ❌ **AK4** Nach Umplanung werden Mitarbeiter und Kunden informiert.
+- ✅ **AK1** Petra oder Nicole erfasst Krankmeldung mit Zeitraum.
+  - ✅ [urlaubsplanung: Krankmeldung erfassen](../../openspec/changes/mvp-prototyp/specs/urlaubsplanung/spec.md)
+  - ✅ [urlaubsplanung: Selbst krankmelden](../../openspec/changes/mvp-prototyp/specs/urlaubsplanung/spec.md)
+- ✅ **AK2** Alle betroffenen Einsätze werden sofort angezeigt.
+  - ✅ [vertretungsvorschlag: Betroffene Einsätze sofort sichtbar](../../openspec/changes/vertretungsvorschlag/specs/vertretungsvorschlag/spec.md)
+- ⏸ **AK3** Vertretungsvorschlag je Einsatz nach Verfügbarkeit, „Vertretung gewünscht“, Präferenzen (bevorzugte Vertretung des Kunden), Ausschlüssen (Mitarbeiter, die der Kunde nicht möchte, werden nie vorgeschlagen) und ob der Mitarbeiter schon bei dem Kunden im Einsatz war.
+  - ⏸ [vertretungsvorschlag: Ausgeschlossene manuell zuweisen](../../openspec/changes/vertretungsvorschlag/specs/vertretungsvorschlag/spec.md)
+  - ⏸ [vertretungsvorschlag: Ausgeschlossene werden nie vorgeschlagen](../../openspec/changes/vertretungsvorschlag/specs/vertretungsvorschlag/spec.md)
+  - ⏸ [vertretungsvorschlag: Bekannte Betreuungskraft steht vor Unbekannten](../../openspec/changes/vertretungsvorschlag/specs/vertretungsvorschlag/spec.md)
+  - ⏸ [vertretungsvorschlag: Bevorzugt und ausgeschlossen zugleich](../../openspec/changes/vertretungsvorschlag/specs/vertretungsvorschlag/spec.md)
+  - ⏸ [vertretungsvorschlag: Bevorzugte Vertretung steht oben](../../openspec/changes/vertretungsvorschlag/specs/vertretungsvorschlag/spec.md)
+  - ⏸ [vertretungsvorschlag: Nur verfügbare Vertretungen](../../openspec/changes/vertretungsvorschlag/specs/vertretungsvorschlag/spec.md)
+  - ⏸ [vertretungsvorschlag: Vertretung nicht gewünscht](../../openspec/changes/vertretungsvorschlag/specs/vertretungsvorschlag/spec.md)
+  - ⏸ [vertretungsvorschlag: Wünsche am Kunden speichern](../../openspec/changes/vertretungsvorschlag/specs/vertretungsvorschlag/spec.md)
+- ⏸ **AK4** Nach Umplanung werden Mitarbeiter und Kunden informiert.
+  - ⏸ [vertretungsvorschlag: Kunde ohne App-Zugang](../../openspec/changes/vertretungsvorschlag/specs/vertretungsvorschlag/spec.md)
+  - ⏸ [vertretungsvorschlag: Vertretung informiert die Kundin in der App](../../openspec/changes/vertretungsvorschlag/specs/vertretungsvorschlag/spec.md)
+  - ⏸ [vertretungsvorschlag: Vertretung informiert die Mitarbeitenden](../../openspec/changes/vertretungsvorschlag/specs/vertretungsvorschlag/spec.md)
+  - ⏸ [vertretungsvorschlag: Zuweisung im Entwurf](../../openspec/changes/vertretungsvorschlag/specs/vertretungsvorschlag/spec.md)
 
 ### S14: Matthias legt einen neuen Mitarbeiter an, das System erzeugt Zugangsdaten; Nicole richtet die App mit ihm ein
 
