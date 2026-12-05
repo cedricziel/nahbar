@@ -761,11 +761,13 @@ class ApiClient {
 
   /// Issues the draft; [confirmUnsigned] accepts visits without signature,
   /// [confirmAssignment] a period the Abtretung does not cover and
-  /// [overrideReason] confirms exceeding the client's budget.
+  /// [overrideReason] confirms exceeding the client's budget, while
+  /// [splitBudget] bills the uncovered part to the client instead.
   Future<Invoice> issueInvoice(
     String id, {
     bool confirmUnsigned = false,
     bool confirmAssignment = false,
+    bool splitBudget = false,
     String? overrideReason,
   }) async => invoiceFromJson(
     await _request(
@@ -773,6 +775,7 @@ class ApiClient {
       data: {
         if (confirmUnsigned) 'confirmUnsigned': true,
         if (confirmAssignment) 'confirmAssignment': true,
+        if (splitBudget) 'splitBudget': true,
         if (overrideReason != null) ...{
           'overrideBudget': true,
           'overrideReason': overrideReason,

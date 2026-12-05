@@ -6,22 +6,22 @@ import 'models.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
-/// Asks whether to exceed a budget anyway. Returns the reason the user gave,
-/// or null when they cancelled.
-Future<String?> confirmBudgetOverrun(
+/// How the user resolved an invoice over budget: [split] bills the covered
+/// part to the payer and the rest to the client, otherwise [reason] justifies
+/// issuing it in full.
+typedef BudgetOverrunChoice = ({bool split, String reason});
+
+/// Asks whether to split an invoice over budget or to exceed the budget with
+/// a reason. Returns null when the user cancelled. Without any budget left
+/// there is nothing to split.
+Future<BudgetOverrunChoice?> confirmBudgetOverrun(
   BuildContext context, {
   required int amountCents,
   required int budgetCents,
-  String subject = 'Die Rechnung',
-  String confirmLabel = 'Trotzdem ausstellen',
-}) => showDialog<String>(
+}) => showDialog<BudgetOverrunChoice>(
   context: context,
-  builder: (_) => _BudgetOverrunDialog(
-    amountCents: amountCents,
-    budgetCents: budgetCents,
-    subject: subject,
-    confirmLabel: confirmLabel,
-  ),
+  builder: (_) =>
+      _BudgetOverrunDialog(amountCents: amountCents, budgetCents: budgetCents),
 );
 
 /// Issues the draft. When the API asks for a confirmation, for visits the
@@ -35,15 +35,22 @@ Future<bool> issueInvoiceConfirming(
 ) => runApiAction(context, () async {
   var confirmUnsigned = false;
   var confirmAssignment = false;
-  String? overrideReason;
+  BudgetOverrunChoice? overrun;
   while (true) {
     try {
-      return await state.issueInvoice(
+      await state.issueInvoice(
         invoiceId,
         confirmUnsigned: confirmUnsigned,
         confirmAssignment: confirmAssignment,
-        overrideReason: overrideReason,
+        splitBudget: overrun?.split ?? false,
+        overrideReason: overrun == null || overrun.split
+            ? null
+            : overrun.reason,
       );
+      if ((overrun?.split ?? false) && context.mounted) {
+        _announceSplit(context, state, invoiceId);
+      }
+      return;
     } on ApiError catch (error) {
       if (!context.mounted) rethrow;
       switch (error.reason) {
@@ -59,19 +66,32 @@ Future<bool> issueInvoiceConfirming(
             error.message,
           );
           if (!confirmAssignment) return;
-        case 'budget_exceeded' when overrideReason == null:
-          overrideReason = await confirmBudgetOverrun(
+        case 'budget_exceeded' when overrun == null:
+          overrun = await confirmBudgetOverrun(
             context,
             amountCents: error.intDetail('totalCents'),
             budgetCents: error.intDetail('budgetCents'),
           );
-          if (overrideReason == null) return;
+          if (overrun == null) return;
         default:
           rethrow;
       }
     }
   }
 });
+
+/// Names both invoices a split produced.
+void _announceSplit(BuildContext context, AppState state, String invoiceId) {
+  final issued = state.invoices.firstWhere((i) => i.id == invoiceId);
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      content: Text(
+        '${issued.number} geht an ${issued.payerName}, '
+        '${issued.splitInvoiceNumber} berechnet den Rest privat.',
+      ),
+    ),
+  );
+}
 
 /// Asks whether to bill visits the client did not sign.
 Future<bool> confirmUnsignedVisits(BuildContext context, int count) =>
@@ -100,14 +120,10 @@ class _BudgetOverrunDialog extends StatefulWidget {
   const _BudgetOverrunDialog({
     required this.amountCents,
     required this.budgetCents,
-    required this.subject,
-    required this.confirmLabel,
   });
 
   final int amountCents;
   final int budgetCents;
-  final String subject;
-  final String confirmLabel;
 
   @override
   State<_BudgetOverrunDialog> createState() => _BudgetOverrunDialogState();
@@ -126,6 +142,7 @@ class _BudgetOverrunDialogState extends State<_BudgetOverrunDialog> {
   Widget build(BuildContext context) {
     final reason = _reason.text.trim();
     final overrun = widget.amountCents - widget.budgetCents;
+    final canSplit = widget.budgetCents > 0;
     return AlertDialog(
       title: const Text('Budget überschritten'),
       content: ConstrainedBox(
@@ -136,10 +153,24 @@ class _BudgetOverrunDialogState extends State<_BudgetOverrunDialog> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                '${widget.subject} über ${euro(widget.amountCents, precise: true)} '
+                'Die Rechnung über ${euro(widget.amountCents, precise: true)} '
                 'übersteigt das verfügbare Budget der Leistungsmonate um '
                 '${euro(overrun, precise: true)}. Gedeckt sind '
-                '${euro(widget.budgetCents, precise: true)}. Bitte begründe die Freigabe.',
+                '${euro(widget.budgetCents, precise: true)}.',
+              ),
+              if (canSplit) ...[
+                const SizedBox(height: 8),
+                const Text(
+                  'Aufteilen stellt den gedeckten Teil an die Pflegekasse aus '
+                  'und den Rest als zweite, verknüpfte Rechnung an die '
+                  'versicherte Person.',
+                  style: AppText.small,
+                ),
+              ],
+              const SizedBox(height: 8),
+              const Text(
+                'Oder gib die ganze Rechnung mit Begründung frei.',
+                style: AppText.small,
               ),
               const SizedBox(height: 12),
               TextField(
@@ -166,11 +197,16 @@ class _BudgetOverrunDialogState extends State<_BudgetOverrunDialog> {
           onPressed: () => Navigator.pop(context),
           child: const Text('Abbrechen'),
         ),
+        if (canSplit)
+          FilledButton.tonal(
+            onPressed: () => Navigator.pop(context, (split: true, reason: '')),
+            child: const Text('Aufteilen'),
+          ),
         FilledButton(
           onPressed: reason.isEmpty
               ? null
-              : () => Navigator.pop(context, reason),
-          child: Text(widget.confirmLabel),
+              : () => Navigator.pop(context, (split: false, reason: reason)),
+          child: const Text('Trotzdem ausstellen'),
         ),
       ],
     );
