@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../access.dart';
 import '../app_state.dart';
+import '../invoice_payments.dart';
 import '../models.dart';
 import '../screens/client_dialog.dart';
 import '../screens/invoice_create.dart';
@@ -202,6 +203,7 @@ class PaletteIndex {
       }
     }
     if (may('/invoices')) {
+      final mayBook = state.can('zahlungen.erfassen');
       for (final i in state.invoices) {
         entries.add(
           entry(
@@ -211,7 +213,15 @@ class PaletteIndex {
               detail: i.clientName,
               path: '/invoices/${i.id}',
               icon: Icons.receipt_long_outlined,
-              actions: [_open('/invoices/${i.id}')],
+              actions: [
+                _open('/invoices/${i.id}'),
+                if (mayBook && i.status == 'issued')
+                  PaletteAction(
+                    'Zahlung erfassen',
+                    Icons.payments_outlined,
+                    (context) => recordPayment(context, state, i),
+                  ),
+              ],
             ),
             [i.payerName, i.statusLabel],
           ),

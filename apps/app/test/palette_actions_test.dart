@@ -71,12 +71,22 @@ void main() {
       ]);
     });
 
-    test('an invoice offers only open', () {
+    test('a paid invoice offers only open', () {
       final number = appState.invoices
-          .firstWhere((i) => i.number != '—')
+          .firstWhere((i) => i.status == 'paid')
           .number;
       expect(actionLabels('office', PaletteSection.invoices, number), [
         'Öffnen',
+      ]);
+    });
+
+    test('an issued invoice offers to record a payment', () {
+      final number = appState.invoices
+          .firstWhere((i) => i.status == 'issued')
+          .number;
+      expect(actionLabels('office', PaletteSection.invoices, number), [
+        'Öffnen',
+        'Zahlung erfassen',
       ]);
     });
 
