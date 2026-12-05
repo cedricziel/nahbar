@@ -87,7 +87,7 @@ func TestRBACClientRole(t *testing.T) {
 	fx := e.newTenant(t)
 	otherClient := e.addClient(t, fx)
 	invoice := func(clientID string) string {
-		return e.scalar(t, `INSERT INTO invoices (tenant_id, client_id, period_start, period_end) VALUES ($1,$2,'2026-03-01','2026-03-31') RETURNING id::text`, fx.ID, clientID)
+		return e.scalar(t, `INSERT INTO invoices (tenant_id, client_id, period_start, period_end, status) VALUES ($1,$2,'2026-03-01','2026-03-31','issued') RETURNING id::text`, fx.ID, clientID)
 	}
 	mine, theirs := invoice(fx.ClientID), invoice(otherClient)
 	token := fx.Tokens["client"]
@@ -144,7 +144,7 @@ func TestRBACClientVisits(t *testing.T) {
 func TestRBACInvoiceReadsAreLimitedToBillingRoles(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
-	invoice := e.scalar(t, `INSERT INTO invoices (tenant_id, client_id, period_start, period_end) VALUES ($1,$2,'2026-03-01','2026-03-31') RETURNING id::text`, fx.ID, fx.ClientID)
+	invoice := e.scalar(t, `INSERT INTO invoices (tenant_id, client_id, period_start, period_end, status) VALUES ($1,$2,'2026-03-01','2026-03-31','issued') RETURNING id::text`, fx.ID, fx.ClientID)
 	paths := []string{
 		"/api/v1/invoices", "/api/v1/invoices/" + invoice, "/api/v1/invoices/" + invoice + "/pdf",
 		"/api/v1/dunning", "/api/v1/invoices/" + invoice + "/dunning", "/api/v1/invoices/" + invoice + "/dunning/1/pdf",
@@ -164,7 +164,7 @@ func TestRBACInvoiceReadsAreLimitedToBillingRoles(t *testing.T) {
 func TestClientWithoutClientLinkSeesNoInvoices(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
-	e.scalar(t, `INSERT INTO invoices (tenant_id, client_id, period_start, period_end) VALUES ($1,$2,'2026-03-01','2026-03-31') RETURNING id::text`, fx.ID, fx.ClientID)
+	e.scalar(t, `INSERT INTO invoices (tenant_id, client_id, period_start, period_end, status) VALUES ($1,$2,'2026-03-01','2026-03-31','issued') RETURNING id::text`, fx.ID, fx.ClientID)
 	email := "orphan@" + fx.Slug + ".test"
 	e.exec(t, `INSERT INTO users (tenant_id, email, password_hash, name, role) VALUES ($1,$2,$3,'Ohne Kunde','client')`, fx.ID, email, e.hash)
 	token := e.expect(t, 200, "POST", "/api/v1/auth/login", "", map[string]string{"email": email, "password": testPassword})["token"].(string)

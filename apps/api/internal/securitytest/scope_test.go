@@ -46,15 +46,22 @@ func TestClientUserSeesOnlyOwnData(t *testing.T) {
 		t.Errorf("client user sees %d clients, want only its own", len(clients))
 	}
 	assertOnly(t, client, "/api/v1/invoices", "clientId", func(v any) bool { return v == client.clientID })
+	assertOnly(t, client, "/api/v1/invoices", "status", func(v any) bool { return v != "draft" })
 	assertOnly(t, client, "/api/v1/visits", "clientId", func(v any) bool { return v == client.clientID })
 	assertOnly(t, client, "/api/v1/visits", "publishState", func(v any) bool { return v != "draft" })
 	probes := []string{"/api/v1/clients/" + otherID(t, a.ids["client"], client.clientID)}
+	foreignProbed, draftProbed := false, false
 	for _, inv := range a.office().get(t, "/api/v1/invoices").items(t) {
-		if inv["clientId"] != client.clientID {
-			id := inv["id"].(string)
-			probes = append(probes, "/api/v1/invoices/"+id, "/api/v1/invoices/"+id+"/pdf")
-			break
+		id := inv["id"].(string)
+		switch {
+		case inv["clientId"] != client.clientID && !foreignProbed:
+			foreignProbed = true
+		case inv["clientId"] == client.clientID && inv["status"] == "draft" && !draftProbed:
+			draftProbed = true
+		default:
+			continue
 		}
+		probes = append(probes, "/api/v1/invoices/"+id, "/api/v1/invoices/"+id+"/pdf", "/api/v1/invoices/"+id+"/proof.pdf")
 	}
 	for _, v := range a.office().get(t, "/api/v1/visits?limit=2000").items(t) {
 		if v["clientId"] != client.clientID {
