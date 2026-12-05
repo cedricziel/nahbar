@@ -64,6 +64,9 @@ jobs:
         with:
           flutter-version: "3.50.1"
           cache: true
+      - name: Analyzer plugin tests
+        working-directory: tools/nahbar_lints
+        run: dart pub get && dart test
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
       - run: flutter test

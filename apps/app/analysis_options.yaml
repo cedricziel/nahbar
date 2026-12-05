@@ -33,3 +33,9 @@ linter:
 
 # Additional information about this file can be found at
 # https://dart.dev/guides/language/analysis-options
+
+# Rejects controls that do nothing: empty or always-null handlers and
+# IconButtons without a tooltip. Source in tools/nahbar_lints.
+plugins:
+  nahbar_lints:
+    path: ../../tools/nahbar_lints

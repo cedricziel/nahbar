@@ -1,0 +1,5 @@
+#!/bin/sh
+# Runs dart_pre_commit for the Flutter app (config: apps/app/pubspec.yaml).
+# Install with `make hooks`.
+git diff --cached --quiet -- apps/app && exit 0
+cd apps/app && exec dart run dart_pre_commit
