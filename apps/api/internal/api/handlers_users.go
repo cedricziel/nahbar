@@ -1,7 +1,6 @@
 package api
 
 import (
-	"matthias/api/internal/auth"
 	"net/http"
 	"slices"
 	"strings"
@@ -9,6 +8,8 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
+
+	"matthias/api/internal/passwordlink"
 )
 
 type UserAccount struct {
@@ -299,30 +300,16 @@ func (s *Server) writeRoles(r *http.Request, userID string, keys []string) error
 // hash is stored; the caller hands the token over once.
 func (s *Server) issuePasswordLink(r *http.Request, userID, purpose string) (PasswordLink, error) {
 	c := claimsFrom(r.Context())
-	token, err := auth.NewLinkToken()
+	link, err := passwordlink.Issue(r.Context(), s.q(r), c.TenantID, userID, purpose, &c.UserID)
 	if err != nil {
 		return PasswordLink{}, err
 	}
-	link := PasswordLink{Token: token, Purpose: purpose}
-	if err := s.expireOpenLinks(r, userID); err != nil {
-		return PasswordLink{}, err
-	}
-	if err := s.q(r).QueryRow(r.Context(), `
-		INSERT INTO password_tokens (tenant_id, user_id, purpose, token_hash, expires_at, created_by)
-		VALUES ($1, $2, $3, $4, now() + make_interval(secs => $5), $6) RETURNING expires_at`,
-		c.TenantID, userID, purpose, hashAPIKey(link.Token), auth.PasswordLinkTTL.Seconds(), c.UserID).
-		Scan(&link.ExpiresAt); err != nil {
-		return PasswordLink{}, err
-	}
 	s.audit(r, "issue_link", "user", userID, nil, map[string]any{"purpose": purpose, "expiresAt": link.ExpiresAt})
-	return link, nil
+	return PasswordLink{Token: link.Token, Purpose: purpose, ExpiresAt: link.ExpiresAt}, nil
 }
 
 func (s *Server) expireOpenLinks(r *http.Request, userID string) error {
-	_, err := s.q(r).Exec(r.Context(), `
-		UPDATE password_tokens SET expires_at = now()
-		WHERE user_id = $1 AND used_at IS NULL AND expires_at > now()`, userID)
-	return err
+	return passwordlink.ExpireOpen(r.Context(), s.q(r), userID)
 }
 
 // managedTarget locks and loads the login named in the URL and checks the

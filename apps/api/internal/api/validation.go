@@ -1,11 +1,12 @@
 package api
 
 import (
-	"matthias/api/internal/fieldcheck"
 	"net/http"
 	"regexp"
 	"strings"
 	"time"
+
+	"matthias/api/internal/fieldcheck"
 )
 
 // fieldErrors maps a JSON field name to a machine-readable error code

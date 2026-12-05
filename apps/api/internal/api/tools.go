@@ -5,13 +5,14 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"fmt"
-	"matthias/api/internal/auth"
 	"net/http"
 	"sort"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"matthias/api/internal/auth"
 )
 
 type ToolContext struct {
