@@ -45,7 +45,7 @@ func invoiceVisitTools() []Tool {
 				"invoiceId":         str("ID des Rechnungsentwurfs, siehe list_draft_invoices."),
 				"confirmUnsigned":   flag("Nur nach Bestätigung: Einsätze ohne Unterschrift der versicherten Person trotzdem abrechnen."),
 				"confirmAssignment": flag("Nur nach Bestätigung: auch ausstellen, wenn die Abtretungserklärung den Rechnungszeitraum nicht abdeckt."),
-				"overrideBudget":    flag("Nur nach Bestätigung: das Monatsbudget des Kunden überschreiten. Erfordert overrideReason."),
+				"overrideBudget":    flag("Nur nach Bestätigung: das verfügbare Budget der Leistungsmonate überschreiten. Erfordert overrideReason."),
 				"overrideReason":    str("Begründung für die Budgetüberschreitung."),
 			}, "invoiceId"),
 			Run: runIssueInvoice,
