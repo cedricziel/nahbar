@@ -21,7 +21,7 @@ fake_build() {
 }
 
 run() {
-  docker run --rm -v "$PWD/version-web.sh:/version-web.sh:ro" -v "$1:/build" \
+  docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/version-web.sh:/version-web.sh:ro" -v "$1:/build" \
     "$IMAGE" sh /version-web.sh /build
 }
 
