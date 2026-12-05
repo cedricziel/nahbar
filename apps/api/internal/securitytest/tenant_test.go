@@ -214,6 +214,33 @@ func TestListsNeverContainOtherTenantsData(t *testing.T) {
 	})
 }
 
+// TestAccessLogShowsNothingOfOtherTenants opens a record of the other tenant, so
+// its access log holds an entry for it, and looks for that record in this
+// tenant's access log: by filter, by tool and by scanning the whole feed.
+func TestAccessLogShowsNothingOfOtherTenants(t *testing.T) {
+	eachDirection(t, func(t *testing.T, own, foreign *tenantFx) {
+		client := foreign.first(t, "client")
+		foreign.office().get(t, "/api/v1/clients/"+client)
+		for _, role := range []string{"office", "pdl"} {
+			s := own.users[role]
+			if s == nil {
+				continue
+			}
+			filtered := s.get(t, "/api/v1/access?entityId="+client)
+			if items := filtered.items(t); len(items) != 0 {
+				t.Errorf("%s sees %d access log entries of the other tenant's client", role, len(items))
+			}
+			if found := leaks(s.get(t, "/api/v1/access?limit=200").body, foreign); len(found) > 0 {
+				t.Errorf("%s's access log reveals the other tenant's data: %v", role, found)
+			}
+			history := s.do(t, "GET", "/api/v1/history/client/"+client, nil)
+			if !denied(history.status) || strings.Contains(string(history.body), "viewedBy") {
+				t.Errorf("%s reads the other tenant's history with its viewers: status %d", role, history.status)
+			}
+		}
+	})
+}
+
 // TestWritesCannotReferenceOtherTenantsObjects hands tenant B's IDs to tenant
 // A's create endpoints, which must not link A's records to B's objects.
 func TestWritesCannotReferenceOtherTenantsObjects(t *testing.T) {

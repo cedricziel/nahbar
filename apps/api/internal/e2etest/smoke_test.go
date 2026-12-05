@@ -116,6 +116,7 @@ func TestSmokeWalk(t *testing.T) {
 		{"travel statement", travelStatement},
 		{"employee login", employeeLogin},
 		{"change log", changeLog},
+		{"access log", accessLog},
 		{"dunning list", func(t *testing.T, w *world) {
 			w.office.must(t, http.StatusOK, "GET", "/api/v1/dunning", nil).items(t)
 		}},
@@ -151,6 +152,54 @@ func changeLog(t *testing.T, w *world) {
 	}
 	w.field.must(t, http.StatusForbidden, "GET", "/api/v1/changes", nil)
 	w.field.must(t, http.StatusForbidden, "GET", "/api/v1/history/client/"+w.clientID, nil)
+}
+
+// pollAccess reads the access log with query until done accepts the entries. The
+// API writes entries within a second, so a read right after a request may miss it.
+func pollAccess(t *testing.T, w *world, query string, done func([]map[string]any) bool) []map[string]any {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		items := w.office.must(t, http.StatusOK, "GET", "/api/v1/access?"+query, nil).items(t)
+		if done(items) {
+			return items
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("access log for %q = %v", query, items)
+		}
+		time.Sleep(500 * time.Millisecond)
+	}
+}
+
+// accessLog reads back who asked for the client: the history reads of the
+// change-log step are entries with the person, the route pattern and the address,
+// the refused read of the field user is one with status 403, and the history now
+// names the viewers. Reading the access log is itself logged.
+func accessLog(t *testing.T, w *world) {
+	history := func(status float64) func([]map[string]any) bool {
+		return func(items []map[string]any) bool {
+			for _, item := range items {
+				if item["route"] == "/api/v1/history/{entity}/{id}" && item["status"] == status {
+					return true
+				}
+			}
+			return false
+		}
+	}
+	items := pollAccess(t, w, "entityId="+w.clientID, func(items []map[string]any) bool {
+		return history(200)(items) && history(403)(items)
+	})
+	for _, item := range items {
+		if item["userId"] == nil || item["clientIp"] == nil || item["requestId"] == nil {
+			t.Errorf("entry %v lacks the person, the address or the request id", item)
+		}
+	}
+	view := w.pdl.must(t, http.StatusOK, "GET", "/api/v1/history/client/"+w.clientID, nil).object(t)
+	if viewers, _ := view["viewedBy"].([]any); len(viewers) == 0 {
+		t.Errorf("history of the client names no viewers: %v", view["viewedBy"])
+	}
+	w.field.must(t, http.StatusForbidden, "GET", "/api/v1/access", nil)
+	pollAccess(t, w, "route=/api/v1/access", func(items []map[string]any) bool { return len(items) > 0 })
 }
 
 // cleanup runs fn when the whole walk ends, not when the current step does.

@@ -21,7 +21,7 @@
 - [x] 4.1 Partitionierte Tabelle `access_log`, Rechte (nur Einfügen und Lesen), Partitionen anlegen und nach 10 Jahren löschen im Aufbewahrungslauf; Integrationstests bestehen
 - [x] 4.2 Gepufferter Schreiber mit `COPY`, synchronem Ausweichweg und Leeren beim Herunterfahren; Unit-Tests für Puffer voll und Herunterfahren bestehen
 - [x] 4.3 Middleware für jede `/api/v1`-Anfrage inkl. 401/403/404/5xx und Anmeldung ohne E-Mail; Werkzeugaufrufe mit UUID-Argumenten; Tests prüfen, dass Suchbegriffe und Abfrageparameter fehlen
-- [ ] 4.4 `GET /api/v1/access`, `viewedBy` im Verlauf, MCP-Werkzeug `list_access`, nur `office`/`pdl`; Sicherheitssuite besteht
+- [x] 4.4 `GET /api/v1/access`, `viewedBy` im Verlauf, MCP-Werkzeug `list_access`, nur `office`/`pdl`; Sicherheitssuite besteht
 - [x] 4.5 Leistungstest: Endpunkte bleiben mit Zugriffsprotokoll im Budget von 100 ms
 
 ## 5. App
@@ -30,6 +30,6 @@
 
 ## 6. Dokumentation und Auslieferung
 
-- [ ] 6.1 Verzeichnis der Verarbeitungstätigkeiten um das Zugriffsprotokoll ergänzen; Entwicklerdoku: „Protokollierung ist automatisch; `audit(...)` benennt nur“
-- [ ] 6.2 `verify`-Skill um Zugriffsprotokoll-Smoke ergänzen; Sicherheitssuite und E2E bestehen
+- [x] 6.1 Verzeichnis der Verarbeitungstätigkeiten um das Zugriffsprotokoll ergänzen; Entwicklerdoku: „Protokollierung ist automatisch; `audit(...)` benennt nur“
+- [x] 6.2 `verify`-Skill um Zugriffsprotokoll-Smoke ergänzen; Sicherheitssuite und E2E bestehen
 - [ ] 6.3 Deploy über den Projekt-Thread; live prüfen: Kundin öffnen erzeugt Zugriffseintrag, neuer Endpunkt erzeugt Vorgang

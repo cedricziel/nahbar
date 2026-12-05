@@ -47,6 +47,7 @@ var legacyRoutes = []legacyRoute{
 	{"DELETE", "/oauth/grants/{id}", nil, ""},
 
 	{"GET", "/changes", officePDL, "aenderungen.lesen"},
+	{"GET", "/access", officePDL, "aenderungen.lesen"},
 	{"GET", "/history/{entity}/{id}", officePDL, "aenderungen.lesen"},
 	{"GET", "/history/{entity}/{id}/{version}", officePDL, "aenderungen.lesen"},
 

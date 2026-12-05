@@ -35,7 +35,10 @@ it prints the last 50 lines of the API log.
    signed webhook test event to a local receiver and check that the worker delivers it.
    The e2e walk also ends with a change-log step: it reads the history of the client it
    created, the tenant-wide change log and the role checks, so a broken history trigger
-   fails this step.
+   fails this step. A following access-log step polls `GET /api/v1/access` for the
+   history reads of that step (success and refusal, with person, route pattern and
+   address), checks `viewedBy` in the history and that field staff are refused, so a
+   broken access capture or writer fails the run.
 6. With `--web`, builds the app with `--dart-define=API_URL=<api>/api/v1` into the temp
    directory. It serves the build with `python3 -m http.server` on a free port and checks
    that the API's CORS preflight allows that origin.

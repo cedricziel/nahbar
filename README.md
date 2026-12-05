@@ -61,6 +61,7 @@ docs/         Screenshots und Betriebsdokumentation
 
 - **Mandanten:** jeder Datensatz trägt `tenant_id`, die API leitet den Mandanten aus dem JWT ab. RLS-Policies sind angelegt; die App-Rolle ist vom Owner getrennt.
 - **Rechnungen:** Preis-Snapshot je Einsatz, lückenloser Nummernkreis `RE-2026-0001` per Advisory Lock, Storno als Gegenrechnung.
+- **Protokollierung:** Änderungen, Vorgänge und Zugriffe werden automatisch protokolliert, siehe [Protokollierung](docs/protokollierung.md).
 - **Feld:** Geotagging ausschließlich bei Check-in/Check-out, keine Hintergrundverfolgung.
 - **Deploy:** CI baut die Images `ghcr.io/cedricziel/nahbar-api` und `nahbar-web`; Hive zieht sie per Compose und startet den Stack neu.
 

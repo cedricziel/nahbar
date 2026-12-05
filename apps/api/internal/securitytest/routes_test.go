@@ -65,6 +65,7 @@ var routes = []route{
 	{Method: "POST", Pattern: "/api/v1/users/{id}/password-reset", Roles: officePDL, Kind: "user"},
 
 	{Method: "GET", Pattern: "/api/v1/changes", Roles: officePDL},
+	{Method: "GET", Pattern: "/api/v1/access", Roles: officePDL},
 	{Method: "GET", Pattern: "/api/v1/history/{entity}/{id}", Roles: officePDL, Kind: "client"},
 	{Method: "GET", Pattern: "/api/v1/history/{entity}/{id}/{version}", Roles: officePDL, Kind: "client"},
 

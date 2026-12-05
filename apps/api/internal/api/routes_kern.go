@@ -28,6 +28,7 @@ func (s *Server) kernRoutes(m moduleRouter) {
 	m.delete("/oauth/grants/{id}", "", s.deleteOAuthGrant)
 
 	m.get("/changes", "aenderungen.lesen", s.listChanges)
+	m.get("/access", "aenderungen.lesen", s.listAccess)
 	m.get("/history/{entity}/{id}", "aenderungen.lesen", s.entityHistory)
 	m.get("/history/{entity}/{id}/{version}", "aenderungen.lesen", s.entityVersion)
 
