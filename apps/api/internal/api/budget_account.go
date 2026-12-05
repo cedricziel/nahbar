@@ -3,7 +3,9 @@ package api
 import (
 	"context"
 	"maps"
+	"math"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -13,8 +15,11 @@ import (
 	"matthias/api/internal/budget"
 )
 
-// visitAmount is the billed amount of one visit in cents, as invoices compute it.
-const visitAmount = `ROUND(v.price_cents * EXTRACT(EPOCH FROM (v.actual_end - v.actual_start)) / 3600.0)::int`
+// visitAmount is the unrounded amount of one visit in cents.
+const visitAmount = `v.price_cents * EXTRACT(EPOCH FROM (v.actual_end - v.actual_start)) / 3600.0`
+
+// serviceMonth is the calendar month of a visit in the tenant's time zone.
+const serviceMonth = `date_trunc('month', v.planned_start AT TIME ZONE '` + tripTimezone + `')::date`
 
 // budgetSchedules loads the dated amounts per kind: legal defaults merged
 // with the tenant's own, the tenant winning on the same date.
@@ -80,34 +85,97 @@ func budgetInputs(ctx context.Context, q Querier, tenantID string, clientIDs []s
 	return inputs, err
 }
 
-// billedUsage sums the visits on the tenant's invoices matching where per
-// client, service month and kind; $1 is the tenant.
+// billedUsage spreads the total of each of the tenant's invoices matching
+// where over its visits' clients, service months and kinds, in proportion to
+// the visits' amounts; $1 is the tenant. Invoices without visits, such as
+// credit notes, use no budget.
 func billedUsage(ctx context.Context, q Querier, where string, args []any, add func(clientID string, m budget.YM, respite bool, cents int)) error {
 	rows, err := q.Query(ctx, `
-		SELECT v.client_id::text, date_trunc('month', v.planned_start)::date, s.category = 'verhinderungspflege',
-		       SUM(`+visitAmount+`)::int
+		SELECT i.id::text, i.total_cents, v.client_id::text, `+serviceMonth+`, s.category = 'verhinderungspflege',
+		       SUM(`+visitAmount+`)::float8
 		FROM visits v
 		JOIN invoices i ON i.id = v.invoice_id
 		JOIN service_types s ON s.id = v.service_type_id
 		WHERE i.tenant_id=$1 AND `+where+`
-		GROUP BY 1, 2, 3`, args...)
+		GROUP BY 1, 2, 3, 4, 5
+		ORDER BY 1, 4, 5`, args...)
 	if err != nil {
 		return err
 	}
 	defer rows.Close()
+	type share struct {
+		clientID string
+		month    budget.YM
+		respite  bool
+		weight   float64
+	}
+	var (
+		invoice string
+		total   int
+		shares  []share
+	)
+	flush := func() {
+		weights := make([]float64, len(shares))
+		for i, sh := range shares {
+			weights[i] = sh.weight
+		}
+		for i, cents := range apportion(total, weights) {
+			add(shares[i].clientID, shares[i].month, shares[i].respite, cents)
+		}
+		shares = shares[:0]
+	}
 	for rows.Next() {
 		var (
-			clientID string
-			month    time.Time
-			respite  bool
-			cents    int
+			id, clientID string
+			invoiceTotal int
+			month        time.Time
+			sh           share
 		)
-		if err := rows.Scan(&clientID, &month, &respite, &cents); err != nil {
+		if err := rows.Scan(&id, &invoiceTotal, &clientID, &month, &sh.respite, &sh.weight); err != nil {
 			return err
 		}
-		add(clientID, budget.Of(month), respite, cents)
+		if id != invoice {
+			flush()
+			invoice, total = id, invoiceTotal
+		}
+		sh.clientID, sh.month = clientID, budget.Of(month)
+		shares = append(shares, sh)
 	}
+	flush()
 	return rows.Err()
+}
+
+// apportion splits total in proportion to weights so the parts add up to
+// total exactly, giving rounding remainders to the largest fractions.
+func apportion(total int, weights []float64) []int {
+	parts := make([]int, len(weights))
+	sum := 0.0
+	for _, w := range weights {
+		sum += w
+	}
+	if sum <= 0 {
+		if len(parts) > 0 {
+			parts[0] = total
+		}
+		return parts
+	}
+	fractions := make([]float64, len(weights))
+	left := total
+	for i, w := range weights {
+		exact := float64(total) * w / sum
+		parts[i] = int(math.Floor(exact))
+		fractions[i] = exact - float64(parts[i])
+		left -= parts[i]
+	}
+	order := make([]int, len(weights))
+	for i := range order {
+		order[i] = i
+	}
+	sort.SliceStable(order, func(a, b int) bool { return fractions[order[a]] > fractions[order[b]] })
+	for i := 0; i < left; i++ {
+		parts[order[i%len(order)]]++
+	}
+	return parts
 }
 
 // budgetShortfall is how much of a draft payer invoice the client's account
@@ -292,9 +360,10 @@ func clientBudgets(ctx context.Context, q Querier, tenantID string, clientIDs []
 	}
 	pending := map[string]int{}
 	rows, err := q.Query(ctx, `
-		SELECT v.client_id::text, SUM(`+visitAmount+`)::int
+		SELECT v.client_id::text, ROUND(SUM(`+visitAmount+`))::int
 		FROM visits v JOIN service_types s ON s.id = v.service_type_id
-		WHERE v.tenant_id=$1 AND v.status='completed' AND v.invoice_id IS NULL
+		LEFT JOIN invoices i ON i.id = v.invoice_id
+		WHERE v.tenant_id=$1 AND v.status='completed' AND (v.invoice_id IS NULL OR i.status = 'draft')
 		  AND v.actual_start IS NOT NULL AND v.actual_end IS NOT NULL
 		  AND s.category <> 'verhinderungspflege' AND ($2::text[] IS NULL OR v.client_id::text = ANY($2))
 		GROUP BY 1`, tenantID, clientIDs)

@@ -159,3 +159,81 @@ func TestTenantBudgetRateAppliesFromItsDate(t *testing.T) {
 		t.Fatalf("listing: %v", rates)
 	}
 }
+
+func (e *itEnv) generate(t *testing.T, fx tenantFx, clientID, from, to string) string {
+	t.Helper()
+	return e.expect(t, 201, "POST", "/api/v1/invoices/generate", fx.Tokens["office"],
+		map[string]string{"clientId": clientID, "periodStart": from, "periodEnd": to})["id"].(string)
+}
+
+func TestInvoiceUsesTheBudgetWithTheInvoicedAmount(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	e.setBankDetails(t, fx.ID)
+	e.exec(t, `UPDATE clients SET start_date='2026-03-01', budget_cents=1502 WHERE id=$1`, fx.ClientID)
+	// Each 10-minute visit at 30,03 €/h rounds to 5,01 €; the line bills 30 minutes as 15,02 €.
+	for d := 2; d <= 4; d++ {
+		v := e.addVisit(t, fx, fx.ClientID, "completed", time.Date(2026, 3, d, 9, 0, 0, 0, time.UTC), 10)
+		e.exec(t, `UPDATE visits SET price_cents=3003 WHERE id=$1`, v)
+	}
+	id := e.generate(t, fx, fx.ClientID, "2026-03-01", "2026-03-31")
+	e.expect(t, 200, "POST", "/api/v1/invoices/"+id+"/issue", fx.Tokens["office"], nil)
+	if mar := month(e.budgetAccount(t, fx, fx.ClientID, 2026), 2); mar["billedCents"] != 1502.0 || mar["uncoveredCents"] != 0.0 {
+		t.Fatalf("march: %v", mar)
+	}
+}
+
+func TestServiceMonthFollowsTheGermanCalendar(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	e.setBankDetails(t, fx.ID)
+	e.exec(t, `UPDATE clients SET start_date='2026-03-01', budget_cents=NULL WHERE id=$1`, fx.ClientID)
+	// 1 March, 00:30 in Berlin.
+	v := e.addVisit(t, fx, fx.ClientID, "completed", time.Date(2026, 2, 28, 23, 30, 0, 0, time.UTC), 60)
+	e.exec(t, `UPDATE visits SET price_cents=13100 WHERE id=$1`, v)
+	id := e.generate(t, fx, fx.ClientID, "2026-02-15", "2026-03-15")
+	e.expect(t, 200, "POST", "/api/v1/invoices/"+id+"/issue", fx.Tokens["office"], nil)
+	if mar := month(e.budgetAccount(t, fx, fx.ClientID, 2026), 2); mar["billedCents"] != 13100.0 {
+		t.Fatalf("march: %v", mar)
+	}
+}
+
+func TestVisitsOnDraftInvoicesCountAsOpen(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	v := e.addVisit(t, fx, fx.ClientID, "completed", time.Date(2026, 3, 2, 9, 0, 0, 0, time.UTC), 60)
+	e.exec(t, `UPDATE visits SET price_cents=5000 WHERE id=$1`, v)
+	e.generate(t, fx, fx.ClientID, "2026-03-01", "2026-03-31")
+	client := e.expect(t, 200, "GET", "/api/v1/clients/"+fx.ClientID, fx.Tokens["office"], nil)
+	if client["budgetUsedCents"] != 5000.0 {
+		t.Fatalf("draft visits are not open: %v", client["budgetUsedCents"])
+	}
+}
+
+func TestConcurrentIssuesCannotBothUseTheSameBudget(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	e.setBankDetails(t, fx.ID)
+	e.exec(t, `UPDATE clients SET start_date='2026-03-01', budget_cents=10000 WHERE id=$1`, fx.ClientID)
+	ids := make([]string, 2)
+	for i := range ids {
+		v := e.addVisit(t, fx, fx.ClientID, "completed", time.Date(2026, 3, 2+i, 9, 0, 0, 0, time.UTC), 60)
+		e.exec(t, `UPDATE visits SET price_cents=8000 WHERE id=$1`, v)
+		day := fmt.Sprintf("2026-03-%02d", 2+i)
+		ids[i] = e.generate(t, fx, fx.ClientID, day, day)
+	}
+	codes := make(chan int, len(ids))
+	for _, id := range ids {
+		go func() {
+			code, _ := e.call(t, "POST", "/api/v1/invoices/"+id+"/issue", fx.Tokens["office"], nil)
+			codes <- code
+		}()
+	}
+	got := map[int]int{}
+	for range ids {
+		got[<-codes]++
+	}
+	if got[200] != 1 || got[409] != 1 {
+		t.Fatalf("want one issued and one refused, got %v", got)
+	}
+}
