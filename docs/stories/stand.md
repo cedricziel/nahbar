@@ -15,11 +15,11 @@ Ein AK ist erfüllt, wenn jedes Szenario, das es beschreibt, einen Story-Test ha
 
 | Bereich | Erfüllt | Anteil |
 |---|---|---|
-| Board, alle AK | 11/68 | 16 % |
-| Board, Phase 1 | 10/67 | 14 % |
+| Board, alle AK | 16/68 | 23 % |
+| Board, Phase 1 | 15/67 | 22 % |
 | Board, Phase 2 | 0/0 | – |
 | Board, Phase 3 | 1/1 | 100 % |
-| Spec-Backlog (Szenarien ohne Story-Bezug) | 16/639 | 2 % |
+| Spec-Backlog (Szenarien ohne Story-Bezug) | 16/635 | 2 % |
 
 ## Jobs
 
@@ -36,7 +36,7 @@ Ein AK ist erfüllt, wenn jedes Szenario, das es beschreibt, einen Story-Test ha
 | J9 | 1/11 | Teamleitung/Verwaltung: Ich will Dienstpläne, Zeiterfassung, Arbeitszeitkonten und Verträge an einem Ort führen. |
 | J10 | 0/0 | Geschäftsführung: Ich will Produktivität, Rentabilität und Cashflow jederzeit sehen, auch unterwegs auf dem iPad. |
 | J11 | 0/4 | Kunde: Ich will meine nächsten Termine, Rechnungen und mein SGB-XI-Budget sehen und Leistungen freigeben. |
-| J12 | 0/22 | Betrieb: Ich will Zugänge sicher vergeben und entziehen, Bestandsdaten übernehmen und Daten gesichert wissen. |
+| J12 | 5/22 | Betrieb: Ich will Zugänge sicher vergeben und entziehen, Bestandsdaten übernehmen und Daten gesichert wissen. |
 
 ## Stories
 
@@ -290,21 +290,40 @@ Phase 1 · Jobs J1 · 0/3 AK erfüllt
 
 ### S16: Zugang und Erst-Login
 
-Phase 1 · Jobs J12 · 0/5 AK erfüllt
+Phase 1 · Jobs J12 · 2/5 AK erfüllt
 
-- ❌ **AK1** Einladungslink pro Mitarbeiter, einmalig und zeitlich begrenzt.
-- ❌ **AK2** Einladung gleichzeitig über alle vorhandenen Kanäle (SMS und E-Mail).
-- ❌ **AK3** Mitarbeiter legt das Passwort selbst fest, der Arbeitgeber sieht es nie.
-- ❌ **AK4** Passwort-Reset per E-Mail oder SMS selbst auslösbar.
-- ❌ **AK5** Teamleitung kann die Einladung erneut senden und den Zugang sperren.
+- ✅ **AK1** Einladungslink pro Mitarbeiter, einmalig und zeitlich begrenzt.
+  - ✅ [benutzerverwaltung: Ablaufzeitpunkt des Einladungslinks](../../openspec/changes/benutzerverwaltung/specs/benutzerverwaltung/spec.md)
+  - ✅ [benutzerverwaltung: Link zweimal verwenden](../../openspec/changes/benutzerverwaltung/specs/benutzerverwaltung/spec.md)
+- ⏸ **AK2** Einladung gleichzeitig über alle vorhandenen Kanäle (SMS und E-Mail).
+  - ⏸ [zugangsversand: Kein Kanal erreichbar](../../openspec/changes/zugangsversand/specs/zugangsversand/spec.md)
+  - ⏸ [zugangsversand: Nur E-Mail hinterlegt](../../openspec/changes/zugangsversand/specs/zugangsversand/spec.md)
+  - ⏸ [zugangsversand: Petra hat E-Mail und Mobilnummer](../../openspec/changes/zugangsversand/specs/zugangsversand/spec.md)
+- ✅ **AK3** Mitarbeiter legt das Passwort selbst fest, der Arbeitgeber sieht es nie.
+  - ✅ [benutzerverwaltung: Büro sieht das Passwort nie](../../openspec/changes/benutzerverwaltung/specs/benutzerverwaltung/spec.md)
+  - ✅ [benutzerverwaltung: Passwort mit Einladungslink festlegen](../../openspec/changes/benutzerverwaltung/specs/benutzerverwaltung/spec.md)
+- ⏸ **AK4** Passwort-Reset per E-Mail oder SMS selbst auslösbar.
+  - ⏸ [zugangsversand: Altes Passwort bleibt gültig](../../openspec/changes/zugangsversand/specs/zugangsversand/spec.md)
+  - ⏸ [zugangsversand: Petra setzt ihr Passwort selbst zurück](../../openspec/changes/zugangsversand/specs/zugangsversand/spec.md)
+  - ⏸ [zugangsversand: Unbekannte Adresse](../../openspec/changes/zugangsversand/specs/zugangsversand/spec.md)
+  - ⏸ [zugangsversand: Zu viele Anforderungen](../../openspec/changes/zugangsversand/specs/zugangsversand/spec.md)
+- ⏸ **AK5** Teamleitung kann die Einladung erneut senden und den Zugang sperren.
+  - ⏸ [benutzerverwaltung: Teamleitung verwaltet Zugang ihres Teams](../../openspec/changes/benutzerverwaltung/specs/benutzerverwaltung/spec.md)
+  - ⏸ [zugangsversand: Gesperrter Zugang](../../openspec/changes/zugangsversand/specs/zugangsversand/spec.md)
+  - ⏸ [zugangsversand: Nicole sendet die Einladung erneut](../../openspec/changes/zugangsversand/specs/zugangsversand/spec.md)
 
 ### S17: Offboarding
 
-Phase 1 · Jobs J12 · 0/3 AK erfüllt
+Phase 1 · Jobs J12 · 2/3 AK erfüllt
 
-- ❌ **AK1** Teamleitung sperrt den Zugang beim Austritt sofort, auch auf allen Geräten.
-- ❌ **AK2** Erfasste Daten (Einsätze, Zeiten, Doku) bleiben vollständig erhalten.
-- ❌ **AK3** Ausgetretene Mitarbeiter werden in der Planung nicht mehr vorgeschlagen.
+- ⏸ **AK1** Teamleitung sperrt den Zugang beim Austritt sofort, auch auf allen Geräten.
+  - ✅ [benutzerverwaltung: Sperren beendet Sitzungen auf allen Geräten](../../openspec/changes/benutzerverwaltung/specs/benutzerverwaltung/spec.md)
+  - ⏸ [benutzerverwaltung: Teamleitung verwaltet Zugang ihres Teams](../../openspec/changes/benutzerverwaltung/specs/benutzerverwaltung/spec.md)
+  - ✅ [benutzerverwaltung: Zugang sperren](../../openspec/changes/benutzerverwaltung/specs/benutzerverwaltung/spec.md)
+- ✅ **AK2** Erfasste Daten (Einsätze, Zeiten, Doku) bleiben vollständig erhalten.
+  - ✅ [benutzerverwaltung: Sperren erhält erfasste Daten](../../openspec/changes/benutzerverwaltung/specs/benutzerverwaltung/spec.md)
+- ✅ **AK3** Ausgetretene Mitarbeiter werden in der Planung nicht mehr vorgeschlagen.
+  - ✅ [mitarbeiterverwaltung: Besetzungsauswahl nach dem Austritt](../../openspec/changes/mvp-prototyp/specs/mitarbeiterverwaltung/spec.md)
 
 ### S18: Gerätewechsel
 
@@ -325,11 +344,15 @@ Phase 1 · Jobs J5, J12 · 0/4 AK erfüllt
 
 ### S20: Rollen und Rechte
 
-Phase 1 · Jobs J12 · 0/3 AK erfüllt
+Phase 1 · Jobs J12 · 1/3 AK erfüllt
 
-- ❌ **AK1** Rollen Mitarbeiter, Teamleitung, Verwaltung, Geschäftsführung und Admin stehen bereit.
-- ❌ **AK2** Ein Login kann mehrere Rollen haben.
-- ❌ **AK3** Geschäftsführung hat mehr Rechte als die Verwaltung, Admin darf alles.
+- ⏸ **AK1** Rollen Mitarbeiter, Teamleitung, Verwaltung, Geschäftsführung und Admin stehen bereit.
+  - ⏸ [module-und-berechtigungen: Systemrollen stehen bereit](../../openspec/changes/module-und-berechtigungen/specs/module-und-berechtigungen/spec.md)
+- ✅ **AK2** Ein Login kann mehrere Rollen haben.
+  - ✅ [module-und-berechtigungen: Teamleitung fährt selbst Einsätze](../../openspec/changes/module-und-berechtigungen/specs/module-und-berechtigungen/spec.md)
+- ⏸ **AK3** Geschäftsführung hat mehr Rechte als die Verwaltung, Admin darf alles.
+  - ⏸ [module-und-berechtigungen: Admin darf alles](../../openspec/changes/module-und-berechtigungen/specs/module-und-berechtigungen/spec.md)
+  - ⏸ [module-und-berechtigungen: Geschäftsführung hat mehr Rechte als Verwaltung](../../openspec/changes/module-und-berechtigungen/specs/module-und-berechtigungen/spec.md)
 
 ### S21: Datensicherung
 
