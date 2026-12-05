@@ -78,7 +78,7 @@ class _Line extends StatelessWidget {
           child: Text(
             value,
             textAlign: TextAlign.end,
-            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+            style: AppText.label.copyWith(color: NahbarColors.ink),
           ),
         ),
       ],
