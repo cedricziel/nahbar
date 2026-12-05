@@ -1,0 +1,98 @@
+import 'package:flutter/material.dart';
+
+import '../api_client.dart';
+import '../app_state.dart';
+import '../models.dart';
+import '../theme.dart';
+import '../widgets.dart';
+import 'users.dart' show roleLabels;
+
+/// The MCP apps connected through OAuth. Everyone sees their own; office and
+/// pdl users see the whole tenant's and may disconnect any of them.
+class ConnectedApps extends StatefulWidget {
+  const ConnectedApps({super.key});
+
+  @override
+  State<ConnectedApps> createState() => _ConnectedAppsState();
+}
+
+class _ConnectedAppsState extends State<ConnectedApps> {
+  late Future<List<ConnectedApp>> _apps = appState.getConnectedApps();
+  bool _busy = false;
+
+  void _reload() => setState(() {
+    _apps = appState.getConnectedApps();
+  });
+
+  Future<void> _disconnect(ConnectedApp app) async {
+    final confirmed = await confirmAction(
+      context,
+      title: 'App trennen?',
+      message:
+          '„${app.clientName}“ verliert sofort den Zugriff auf nahbar. '
+          'Der Name stammt von der App selbst und wurde nicht geprüft.',
+      confirmLabel: 'Trennen',
+    );
+    if (!mounted || !confirmed) return;
+    setState(() => _busy = true);
+    await runApiAction(context, () async {
+      await appState.disconnectApp(app.id);
+      if (mounted) _reload();
+    });
+    if (mounted) setState(() => _busy = false);
+  }
+
+  String _subtitle(ConnectedApp app) {
+    final used = switch (app.lastUsedAt) {
+      final at? => 'Zuletzt genutzt: ${dateDe(at)}, ${timeDe(at)}',
+      null => 'Noch nie genutzt',
+    };
+    final owner = appState.canManageOffice
+        ? '${app.userName} (${roleLabels[app.userRole] ?? app.userRole}) · '
+        : '';
+    return '$owner${app.redirectHost} · Verbunden am ${dateDe(app.connectedAt)} · $used';
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<List<ConnectedApp>>(
+    future: _apps,
+    builder: (context, snapshot) {
+      if (snapshot.connectionState != ConnectionState.done) {
+        return const LinearProgressIndicator();
+      }
+      if (snapshot.hasError) {
+        return Row(
+          children: [
+            const Expanded(
+              child: Text('Verbundene Apps konnten nicht geladen werden.'),
+            ),
+            TextButton(onPressed: _reload, child: const Text('Erneut laden')),
+          ],
+        );
+      }
+      final apps = snapshot.data ?? const [];
+      if (apps.isEmpty) {
+        return const Text(
+          'Keine App verbunden. Trage die Adresse oben in ChatGPT oder Claude als Connector ein.',
+          style: AppText.small,
+        );
+      }
+      return Column(
+        children: [
+          for (final app in apps)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              title: Text(app.clientName),
+              subtitle: Text(_subtitle(app)),
+              trailing: IconButton(
+                onPressed: _busy ? null : () => _disconnect(app),
+                tooltip: 'App trennen',
+                icon: const Icon(Icons.link_off),
+              ),
+            ),
+        ],
+      );
+    },
+  );
+}

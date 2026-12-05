@@ -48,7 +48,6 @@ func TestAuthorizationServerMetadata(t *testing.T) {
 	var first map[string]any
 	for _, path := range []string{
 		"/.well-known/oauth-authorization-server", "/.well-known/oauth-authorization-server/mcp",
-		"/.well-known/openid-configuration", "/.well-known/openid-configuration/mcp",
 	} {
 		rec, doc := getJSON(t, h, path)
 		if rec.Code != 200 {
@@ -157,5 +156,19 @@ func TestOpaqueTokensArePrefixedRandomAndHashed(t *testing.T) {
 	}
 	if !slices.Contains([]string{"nat_", "nrt_", "noc_"}, a[:4]) {
 		t.Fatal("unexpected prefix")
+	}
+}
+
+// Nahbar is an OAuth 2.0 authorization server, not an OpenID provider: it has
+// no ID tokens, userinfo or JWKS. Serving its document under the OIDC name
+// would advertise an OpenID Connect provider it is not.
+func TestNoOpenIDConnectDiscovery(t *testing.T) {
+	h := metadataServer(nil)
+	for _, path := range []string{"/.well-known/openid-configuration", "/.well-known/openid-configuration/mcp"} {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest("GET", path, nil))
+		if rec.Code != http.StatusNotFound {
+			t.Errorf("%s: status %d, want 404", path, rec.Code)
+		}
 	}
 }

@@ -11,8 +11,7 @@ import (
 // for the tenant's office user and returns the grant id and the token.
 func (e *itEnv) oauthFixture(t *testing.T, fx tenantFx, resource string) (grantID, token string) {
 	t.Helper()
-	clientID := e.scalar(t, `INSERT INTO oauth_clients (client_name, redirect_uris) VALUES ('Test','{https://client.example/cb}') RETURNING id::text`)
-	t.Cleanup(func() { _, _ = e.owner.Exec(context.Background(), `DELETE FROM oauth_clients WHERE id=$1`, clientID) })
+	clientID := e.newClient(t, "Test")
 	userID := e.scalar(t, `SELECT id::text FROM users WHERE tenant_id=$1 AND role='office'`, fx.ID)
 	grantID = e.scalar(t, `INSERT INTO oauth_grants (tenant_id, user_id, client_id, resource, activated_at)
 		VALUES ($1,$2,$3,$4,now()) RETURNING id::text`, fx.ID, userID, clientID, resource)

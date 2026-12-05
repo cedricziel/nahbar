@@ -20,6 +20,8 @@ type Claims struct {
 	ClientID   string `json:"clientId,omitempty"`
 	// APIKeyID is set only for requests authenticated with an nk_ key; never serialized into a JWT.
 	APIKeyID string `json:"-"`
+	// OAuthGrantID is set only for requests authenticated with an OAuth access token; never serialized into a JWT.
+	OAuthGrantID string `json:"-"`
 	// TokenVersion must match users.token_version; bumping the column revokes the token.
 	TokenVersion int `json:"tv"`
 	jwt.RegisteredClaims

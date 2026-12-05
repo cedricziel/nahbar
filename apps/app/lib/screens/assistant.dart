@@ -9,6 +9,7 @@ import '../app_state.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'connected_apps.dart';
 
 class AssistantPage extends StatefulWidget {
   const AssistantPage({super.key});
@@ -762,7 +763,7 @@ class _AssistantAside extends StatelessWidget {
           SectionCard(
             title: 'MCP-Zugang',
             subtitle: 'Für Claude, ChatGPT oder eigene Assistenten',
-            action: const StatusChip('Bearer', NahbarColors.violet),
+            action: const StatusChip('OAuth', NahbarColors.violet),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -770,7 +771,17 @@ class _AssistantAside extends StatelessWidget {
                 const SizedBox(height: 5),
                 const _CodeBox(_mcpEndpoint),
                 const SizedBox(height: 10),
-                const Text('Authentifizierung', style: AppText.label),
+                const Text('Verbundene Apps', style: AppText.label),
+                const SizedBox(height: 5),
+                if (appState.connected)
+                  const ConnectedApps()
+                else
+                  const Text('Nach der Anmeldung sichtbar.'),
+                const SizedBox(height: 10),
+                const Text(
+                  'Authentifizierung per Schlüssel',
+                  style: AppText.label,
+                ),
                 const SizedBox(height: 5),
                 _CodeBox('Authorization: Bearer nk_…'),
                 const SizedBox(height: 12),

@@ -30,5 +30,12 @@ expect "the app subnet can be changed" \
 expect "telemetry is off by default" "$(grep -c 'OTEL_EXPORTER_OTLP_ENDPOINT: ""' <<<"$out")" "1"
 expect "the collector endpoint reaches the api" \
   "$(render APP_DB_PASSWORD=s3cr3t OTEL_EXPORTER_OTLP_ENDPOINT=https://otel.example | grep -c 'OTEL_EXPORTER_OTLP_ENDPOINT: https://otel.example')" "1"
+expect "the public URL defaults to the production origin" \
+  "$(grep -c 'PUBLIC_BASE_URL: https://nahbar.58lab.org' <<<"$out")" "1"
+expect "the public URL reaches the api" \
+  "$(render APP_DB_PASSWORD=s3cr3t PUBLIC_BASE_URL=https://example.test | grep -c 'PUBLIC_BASE_URL: https://example.test')" "1"
+expect "every role may connect an MCP app by default" "$(grep -c 'OAUTH_ALLOWED_ROLES: ""' <<<"$out")" "1"
+expect "the OAuth role list reaches the api" \
+  "$(render APP_DB_PASSWORD=s3cr3t OAUTH_ALLOWED_ROLES=office,pdl | grep -c 'OAUTH_ALLOWED_ROLES: office,pdl')" "1"
 
 exit "$failures"

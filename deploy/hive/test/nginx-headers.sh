@@ -45,7 +45,7 @@ csp="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 
 build=$(docker exec "$name-web" ls /usr/share/nginx/html/v)
 entry="/v/$build/main.dart.js"
 
-for path in / /index.html "$entry" /clients/42 /api/v1/ping /healthz; do
+for path in / /index.html "$entry" /clients/42 /api/v1/ping /healthz /oauth/token /.well-known/oauth-protected-resource; do
   expect "$path Strict-Transport-Security" "$(header "$path" Strict-Transport-Security)" "max-age=31536000"
   expect "$path Content-Security-Policy" "$(header "$path" Content-Security-Policy)" "$csp"
   expect "$path X-Frame-Options" "$(header "$path" X-Frame-Options)" "DENY"
@@ -68,8 +68,23 @@ status() {
 }
 expect "$entry is served" "$(status "$entry")" "200"
 expect "a build no longer deployed answers 404" "$(status /v/0000000000000000/main.dart.js)" "404"
-for path in /api/v1/ping /healthz; do
+for path in /api/v1/ping /healthz /oauth/token /.well-known/oauth-authorization-server; do
   expect "$path leaves Cache-Control to the API" "$(header "$path" Cache-Control)" ""
 done
+
+# The authorization page keeps the API's own policy, once, and each header it
+# sets is not repeated by nginx.
+page=/oauth/authorize
+expect "$page body comes from the API" "$(docker exec "$name-client" curl -s "http://$name-web$page")" "page"
+expect "$page has exactly one Content-Security-Policy" "$(header "$page" Content-Security-Policy | wc -l | tr -d ' ')" "1"
+expect "$page keeps the API's Content-Security-Policy" "$(header "$page" Content-Security-Policy)" \
+  "default-src 'none'; form-action 'self' https://client.example"
+for h in X-Frame-Options X-Content-Type-Options Referrer-Policy; do
+  expect "$page sends $h once" "$(header "$page" "$h" | wc -l | tr -d ' ')" "1"
+done
+expect "$page Cache-Control is the API's" "$(header "$page" Cache-Control)" "no-store"
+expect "$page keeps Strict-Transport-Security" "$(header "$page" Strict-Transport-Security)" "max-age=31536000"
+expect "only the exact authorization path is exempt from the app's CSP" \
+  "$(header /oauth/authorize/x Content-Security-Policy)" "$csp"
 
 exit "$failures"

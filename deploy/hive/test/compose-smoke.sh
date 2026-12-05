@@ -22,6 +22,7 @@ export POSTGRES_PASSWORD="smoke-$RANDOM$RANDOM"
 export JWT_SECRET="smoke-jwt-secret-$RANDOM$RANDOM$RANDOM$RANDOM"
 export APP_DB_PASSWORD="smoke$RANDOM$RANDOM" SEED_DEMO=true
 export WEB_BIND_ADDRESS=127.0.0.1 WEB_PORT="$port" CORS_ORIGINS="http://127.0.0.1:$port"
+export PUBLIC_BASE_URL="http://127.0.0.1:$port"
 
 compose() { docker compose -p "$project" -f "$compose_file" "$@"; }
 cleanup() {
@@ -58,6 +59,16 @@ token="$(curl -s -X POST "$base/api/v1/auth/login" -H 'Content-Type: application
 check "seeded demo login returns a token" "$([[ -n "$token" ]] && echo yes || echo no)" yes
 check "authenticated API call" "$(status "$base/api/v1/clients" -H "Authorization: Bearer $token")" 200
 check "web root serves the Flutter app" "$(curl -s "$base/" | grep -q 'flutter' && echo yes || echo no)" yes
+check "MCP answers 401 with a pointer to the OAuth metadata" \
+  "$(curl -s -o /dev/null -D - -X POST "$base/mcp" | tr -d '\r' | grep -ic "^www-authenticate: bearer .*resource_metadata=\"$base/.well-known/oauth-protected-resource")" 1
+check "OAuth protected resource metadata is proxied" \
+  "$(curl -s "$base/.well-known/oauth-protected-resource" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("resource",""))')" "$base/mcp"
+check "OAuth authorization server metadata is proxied" \
+  "$(curl -s "$base/.well-known/oauth-authorization-server" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("issuer",""))')" "$base"
+check "unknown OAuth client gets an error page, not the app" \
+  "$(status "$base/oauth/authorize?client_id=nope&response_type=code")" 400
+check "the authorization page sends one CSP, the API's" \
+  "$(curl -s -o /dev/null -D - "$base/oauth/authorize?client_id=nope" | tr -d '\r' | grep -ic '^content-security-policy: default-src .none.')" 1
 check "SPA deep link falls back to index.html" "$(status "$base/some/deep/link")" 200
 check "api runs tag $IMAGE_TAG" "$(running_image api)" "ghcr.io/cedricziel/nahbar-api:$IMAGE_TAG"
 check "web runs tag $IMAGE_TAG" "$(running_image web)" "ghcr.io/cedricziel/nahbar-web:$IMAGE_TAG"

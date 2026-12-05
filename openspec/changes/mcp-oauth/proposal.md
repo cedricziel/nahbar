@@ -16,7 +16,7 @@
 - Neue Konfiguration `PUBLIC_BASE_URL` (Aussteller und Ressource) und `OAUTH_ALLOWED_ROLES` (Rollen, die Apps verbinden dürfen; Standard alle). nginx leitet `/.well-known/oauth-*` und `/oauth/` an die API weiter.
 - Das Audit-Protokoll hält Einwilligung, Tokenausgabe, Widerruf und jeden Tool-Aufruf mit der OAuth-Freigabe fest (neue Spalte `oauth_grant_id`).
 - Dokumentation: Anleitung für ChatGPT, claude.ai, Claude Desktop und Claude Code ohne `mcp-remote`-Header, Widerruf und Fehlersuche.
-- Migration `024_oauth.sql` (Clients, Freigaben, Codes, Tokens) und `025_audit_oauth_grant.sql`.
+- Migration `024_oauth.sql` (Clients, Freigaben, Codes, Tokens) und `028_audit_oauth_grant.sql`.
 
 Nicht-Ziele: OpenID Connect (`id_token`, `userinfo`), vertrauliche Clients mit Client-Geheimnis, Client-Verwaltungsendpunkte (RFC 7592), Scopes pro Werkzeug (alle Freigaben gelten mit der vollen Rolle des Benutzers), Abmelden über Einmalanmeldung bei einem externen Identitätsanbieter, Anmeldung mit Passkeys oder Zwei-Faktor, CORS für browserbasierte MCP-Clients, Weiterleitungs-URIs mit eigenem Schema (`claude://`), automatisches Aufräumen ungenutzter Clients (folgt separat; die Registrierung ist dafür begrenzt), `/api/v1` mit OAuth-Token.
 

@@ -34,9 +34,9 @@ func (e actionEnv) audit(action, entity, entityID string, before, after any) {
 	b, _ := json.Marshal(before)
 	a, _ := json.Marshal(after)
 	if _, err := e.Q.Exec(e.Ctx, `
-		INSERT INTO audit_log (tenant_id, user_id, api_key_id, role, action, entity, entity_id, before, after)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
-		e.Claims.TenantID, e.Claims.UserID, nilIfEmpty(e.Claims.APIKeyID), nilIfEmpty(e.Claims.Role), action, entity, nilIfEmpty(entityID), nullJSON(b), nullJSON(a)); err != nil {
+		INSERT INTO audit_log (tenant_id, user_id, api_key_id, oauth_grant_id, role, action, entity, entity_id, before, after)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+		e.Claims.TenantID, e.Claims.UserID, nilIfEmpty(e.Claims.APIKeyID), nilIfEmpty(e.Claims.OAuthGrantID), nilIfEmpty(e.Claims.Role), action, entity, nilIfEmpty(entityID), nullJSON(b), nullJSON(a)); err != nil {
 		panic(auditFailure{err})
 	}
 }

@@ -6,12 +6,10 @@ import (
 	"io"
 	"log"
 	"log/slog"
-	"math"
 	"net/http"
 	"os"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -59,6 +57,10 @@ type Server struct {
 	telemetryRelay   http.Handler
 	// registerLimiter caps OAuth client registrations per client address.
 	registerLimiter *ratelimit.Limiter
+	// registerAllLimiter caps registrations from every address together.
+	registerAllLimiter *ratelimit.Limiter
+	// ticketKey signs OAuth consent tickets; see ticketKeyFor.
+	ticketKey []byte
 }
 
 func New(cfg config.Config, pool *pgxpool.Pool) *Server {
@@ -68,6 +70,10 @@ func New(cfg config.Config, pool *pgxpool.Pool) *Server {
 		telemetryLimiter: ratelimit.New(cfg.TelemetryRateLimitPerMinute, nil),
 		telemetryRelay:   telemetry.NewRelayFromEnv(),
 		registerLimiter:  ratelimit.New(cfg.OAuthRegisterRateLimitPerMinute, nil),
+		// Ten addresses' worth: spread-out floods hit the global cap, a busy
+		// office behind one address does not.
+		registerAllLimiter: ratelimit.New(cfg.OAuthRegisterRateLimitPerMinute*10, nil),
+		ticketKey:          ticketKeyFor(cfg.JWTSecret),
 	}
 	if cfg.AssistantLLMBaseURL != "" && cfg.AssistantLLMModel != "" {
 		s.llm = llm.New(cfg.AssistantLLMBaseURL, cfg.AssistantLLMAPIKey, cfg.AssistantLLMModel)
@@ -148,13 +154,16 @@ func (s *Server) Handler() http.Handler {
 	r.Get("/readyz", s.readyz)
 	r.With(s.authenticateAny, s.tenantTx).Post("/mcp", s.mcp)
 	r.Post("/oauth/register", s.registerClient)
+	r.Get("/oauth/authorize", s.authorizeGet)
+	r.Post("/oauth/authorize", s.authorizeSubmit)
+	r.Post("/oauth/token", s.token)
+	r.Post("/oauth/revoke", s.revoke)
 	r.Get("/.well-known/oauth-protected-resource", s.protectedResourceMetadata)
 	r.Get("/.well-known/oauth-protected-resource/mcp", s.protectedResourceMetadata)
-	// ChatGPT is reported to probe the path-suffixed and OIDC-style names too.
-	for _, name := range []string{"oauth-authorization-server", "openid-configuration"} {
-		r.Get("/.well-known/"+name, s.authorizationServerMetadata)
-		r.Get("/.well-known/"+name+"/mcp", s.authorizationServerMetadata)
-	}
+	// Clients derive the path-suffixed name from the MCP URL (RFC 8414). There
+	// is no openid-configuration: Nahbar is an OAuth server, not an OpenID provider.
+	r.Get("/.well-known/oauth-authorization-server", s.authorizationServerMetadata)
+	r.Get("/.well-known/oauth-authorization-server/mcp", s.authorizationServerMetadata)
 
 	r.Route("/api/v1", func(r chi.Router) {
 		r.Post("/auth/login", s.login)
@@ -192,6 +201,9 @@ func (s *Server) Handler() http.Handler {
 			r.With(s.requireRoles("office", "pdl")).Get("/api-keys", s.listAPIKeys)
 			r.With(s.requireRoles("office", "pdl")).Post("/api-keys", s.createAPIKey)
 			r.With(s.requireRoles("office", "pdl")).Delete("/api-keys/{id}", s.deleteAPIKey)
+
+			r.Get("/oauth/grants", s.listOAuthGrants)
+			r.Delete("/oauth/grants/{id}", s.deleteOAuthGrant)
 
 			r.With(s.requireRoles("office", "pdl", "teamlead", "field")).Get("/dashboard", s.dashboard)
 
@@ -468,8 +480,19 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 }
 
 func failRateLimited(w http.ResponseWriter, retry time.Duration, message string) {
-	w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(retry.Seconds()))))
+	w.Header().Set("Retry-After", retryAfterSeconds(retry))
 	failWith(w, http.StatusTooManyRequests, message, userMessages[message])
+}
+
+// withTenantTx runs fn in a transaction with the tenant context set, for
+// flows that resolve the tenant themselves instead of through tenantTx.
+func (s *Server) withTenantTx(ctx context.Context, tenantID string, fn func(tx pgx.Tx) error) error {
+	return pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `SELECT set_config('app.tenant_id', $1, true)`, tenantID); err != nil {
+			return err
+		}
+		return fn(tx)
+	})
 }
 
 // fail answers an error with message in English for logs and developers and,

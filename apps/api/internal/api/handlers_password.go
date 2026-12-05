@@ -2,9 +2,7 @@ package api
 
 import (
 	"errors"
-	"math"
 	"net/http"
-	"strconv"
 
 	"github.com/jackc/pgx/v5"
 
@@ -109,7 +107,7 @@ func (s *Server) changePassword(w http.ResponseWriter, r *http.Request) {
 func (s *Server) takeFailureSlot(w http.ResponseWriter, key string) (refund func(), ok bool) {
 	refund, retry, ok := s.loginFailures.Take(key)
 	if !ok {
-		w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(retry.Seconds()))))
+		w.Header().Set("Retry-After", retryAfterSeconds(retry))
 		fail(w, http.StatusTooManyRequests, "too many failed attempts, try again later")
 	}
 	return refund, ok

@@ -6,10 +6,10 @@ Ziel: Docker Compose auf TrueNAS Scale, erreichbar über Pangolin unter
 CI baut die Images und veröffentlicht sie auf ghcr.io. Hive baut nichts und
 bekommt keine Dateien per SSH oder rsync, es zieht nur Images:
 
-| Image | Inhalt |
-| --- | --- |
+| Image                           | Inhalt                                                               |
+| ------------------------------- | -------------------------------------------------------------------- |
 | `ghcr.io/cedricziel/nahbar-api` | Go-Befehle `/app/api`, `/app/migrate`, `/app/seed`, `/app/retention` |
-| `ghcr.io/cedricziel/nahbar-web` | nginx mit Flutter-Web und `nginx.conf` |
+| `ghcr.io/cedricziel/nahbar-web` | nginx mit Flutter-Web und `nginx.conf`                               |
 
 Tags je Image: der volle Commit-SHA (unveränderlich), `main` und `latest` (beide
 zeigen auf den letzten Stand von `main`). Veröffentlicht wird nur bei einem Push
@@ -74,12 +74,34 @@ IPv6-Skript des nginx-Images nicht mehr: Im IPv6-Netz auf Hive hielt es den
 Start rund 90 Sekunden auf. Der Healthcheck des Dienstes `web` prüft `/`.
 Prüfen: `deploy/hive/test/nginx-startup.sh`.
 
+## OAuth für MCP-Clients
+
+ChatGPT und Claude verbinden sich über OAuth mit `/mcp`. Die API ist dafür ihr
+eigener Autorisierungsserver. nginx reicht `/oauth/…` und die Metadaten unter
+`/.well-known/oauth-protected-resource` und `…/oauth-authorization-server` an
+sie durch (auch `…/openid-configuration`, das die API mit 404 beantwortet, damit
+kein HTML der App zurückkommt), mit denselben Sicherheits-Headern und
+derselben Client-Adresse wie `/api`. Die Anmeldeseite `/oauth/authorize` sendet
+ihre eigene Content-Security-Policy (mit Nonce und der Weiterleitungsadresse
+des Clients in `form-action`); nginx sendet für genau diesen Pfad keine, weil
+sonst zwei Richtlinien gleichzeitig gelten und Chrome die Rückleitung zum
+Client blockiert.
+
+`PUBLIC_BASE_URL` in `.env` muss die Adresse sein, unter der Clients die App
+erreichen (ohne Schrägstrich am Ende, Standard `https://nahbar.58lab.org`).
+Metadaten und das Token-Publikum (`PUBLIC_BASE_URL/mcp`) entstehen daraus, nie
+aus Request-Headern. Eine falsche Adresse macht jede Verbindung ungültig.
+`OAUTH_ALLOWED_ROLES` (leer = alle Rollen) beschränkt, wer eine App verbinden
+darf. Pangolin muss die Pfade `/oauth/…` und `/.well-known/…` wie den Rest der
+Domain durchreichen. Prüfen: `deploy/hive/test/nginx-headers.sh` und
+`deploy/hive/test/compose-smoke.sh`.
+
 ## Installation und Updates der Web-App
 
 Die Web-App ist auf Android, iOS und am Desktop als „Nahbar“ installierbar. Ein
 Service Worker (`apps/app/web/sw.js`) lädt die App-Dateien zuerst aus dem Netz
 und greift nur ohne Netz auf die zuletzt geladene Kopie zurück. API, `/mcp`,
-`/healthz` und `/readyz` laufen nie über seinen Cache.
+`/oauth`, `/.well-known`, `/healthz` und `/readyz` laufen nie über seinen Cache.
 
 Flutter ändert die Dateinamen nicht pro Build. Deshalb verschiebt
 `version-web.sh` beim Bau des Web-Images alle Build-Dateien außer den
@@ -192,11 +214,11 @@ Webhooks stellt ein Hintergrundprozess im API-Container zu; es gibt keinen
 zusätzlichen Dienst. Der Container braucht ausgehende HTTPS-Verbindungen zu den
 Zielen der Mandanten. Die Variablen stehen in `.env.example`:
 
-| Variable | Standard | Wirkung |
-| --- | --- | --- |
-| `WEBHOOK_WORKER_ENABLED` | `true` | `false` schaltet die Zustellung in diesem Container ab. Mehrere Instanzen dürfen laufen, jede Zustellung wird nur einmal vergeben. |
-| `WEBHOOK_POLL_INTERVAL` | `5s` | Wie oft der Prozess nach fälligen Zustellungen sucht (Go-Dauer, z. B. `10s`). Ungültige oder nicht positive Werte ergeben `5s`. |
-| `WEBHOOK_ALLOW_PRIVATE_TARGETS` | `false` | Hebt die Prüfung auf HTTPS und auf Loopback-, private, Link-Local-, CGNAT- und Multicast-Adressen auf. Nur für Tests und lokale Entwicklung, nie in Produktion. |
+| Variable                        | Standard | Wirkung                                                                                                                                                         |
+| ------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `WEBHOOK_WORKER_ENABLED`        | `true`   | `false` schaltet die Zustellung in diesem Container ab. Mehrere Instanzen dürfen laufen, jede Zustellung wird nur einmal vergeben.                              |
+| `WEBHOOK_POLL_INTERVAL`         | `5s`     | Wie oft der Prozess nach fälligen Zustellungen sucht (Go-Dauer, z. B. `10s`). Ungültige oder nicht positive Werte ergeben `5s`.                                 |
+| `WEBHOOK_ALLOW_PRIVATE_TARGETS` | `false`  | Hebt die Prüfung auf HTTPS und auf Loopback-, private, Link-Local-, CGNAT- und Multicast-Adressen auf. Nur für Tests und lokale Entwicklung, nie in Produktion. |
 
 Das Zustellprotokoll löscht der Aufbewahrungsjob (siehe oben) nach 30 Tagen.
 

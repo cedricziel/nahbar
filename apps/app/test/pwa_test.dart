@@ -64,7 +64,7 @@ void main() {
     });
 
     test('the service worker never caches the API', () {
-      expect(worker, contains('api|mcp|healthz|readyz'));
+      expect(worker, contains('api|mcp|oauth|healthz|readyz|\\.well-known'));
       expect(worker, contains("request.method !== 'GET'"));
     });
 

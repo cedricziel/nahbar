@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"net/http"
 	"strings"
 	"time"
@@ -19,14 +20,37 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "email and password are required")
 		return
 	}
+	claims, failure := s.checkCredentials(r, req.Email, req.Password)
+	if failure != nil {
+		if failure.status == http.StatusTooManyRequests {
+			// The message must stay a literal: it is the key of the German text.
+			failRateLimited(w, failure.retry, "too many failed login attempts, try again later")
+		} else {
+			fail(w, failure.status, failure.message)
+		}
+		return
+	}
+	s.writeSession(w, *claims)
+}
 
+// loginFailure says why a credential check was refused. retry is set for 429.
+type loginFailure struct {
+	status  int
+	message string
+	retry   time.Duration
+}
+
+// checkCredentials is the password check shared by the app's login and the
+// OAuth authorization page: failed-login budgets, blocked and departed users,
+// and the password hash comparison.
+func (s *Server) checkCredentials(r *http.Request, email, password string) (*auth.Claims, *loginFailure) {
 	// Both budgets are reserved before the password check so parallel requests
 	// cannot overshoot them; a successful login refunds the address slot. The
 	// address comes from clientIP, which only trusts CLIENT_IP_HEADER when the
 	// operator configured it; the email is normalised so case tricks do not
 	// create fresh counters.
 	ipKey := "ip:" + s.clientIP(r).String()
-	emailKey := "email:" + strings.ToLower(strings.TrimSpace(req.Email))
+	emailKey := "email:" + strings.ToLower(strings.TrimSpace(email))
 	refundIP, retry, ok := s.loginFailures.Take(ipKey)
 	if ok {
 		_, retry, ok = s.loginFailures.Take(emailKey)
@@ -35,8 +59,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if !ok {
-		failRateLimited(w, retry, "too many failed login attempts, try again later")
-		return
+		return nil, &loginFailure{status: http.StatusTooManyRequests, message: "too many failed login attempts, try again later", retry: retry}
 	}
 
 	var (
@@ -46,18 +69,17 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	err := s.db.QueryRow(r.Context(), `
 		SELECT user_id::text, tenant_id::text, tenant_name, name, email, role, team,
 		       employee_id, client_id, password_hash, token_version
-		FROM lookup_login($1)`, req.Email).
+		FROM lookup_login($1)`, email).
 		Scan(&claims.UserID, &claims.TenantID, &claims.TenantName, &claims.Name, &claims.Email, &claims.Role,
 			&claims.Team, &claims.EmployeeID, &claims.ClientID, &hash, &claims.TokenVersion)
-	if err != nil || hash == nil || !auth.CheckPassword(*hash, req.Password) {
-		fail(w, http.StatusUnauthorized, "invalid credentials")
-		return
+	if err != nil || hash == nil || !auth.CheckPassword(*hash, password) {
+		return nil, &loginFailure{status: http.StatusUnauthorized, message: "invalid credentials"}
 	}
 	// Only this request's address slot is refunded: clearing the address counter
 	// would let an attacker with one valid login erase the failures of their guesses.
 	refundIP()
 	s.loginFailures.Reset(emailKey)
-	s.writeSession(w, claims)
+	return &claims, nil
 }
 
 // writeSession answers with a fresh token for claims and the matching user.
@@ -155,6 +177,13 @@ func (s *Server) updateTenant(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) audit(r *http.Request, action, entity, entityID string, before, after any) {
 	s.env(r).audit(action, entity, entityID, before, after)
+}
+
+// auditAs records an action by c on q, for flows such as OAuth that have no
+// request-scoped transaction or claims in the context. c.OAuthGrantID names the
+// OAuth grant that acted, if any.
+func (s *Server) auditAs(ctx context.Context, q Querier, c *auth.Claims, action, entity, entityID string, before, after any) {
+	actionEnv{Ctx: ctx, Q: q, Claims: c}.audit(action, entity, entityID, before, after)
 }
 
 func nullJSON(b []byte) any {

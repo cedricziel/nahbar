@@ -160,6 +160,31 @@ class ApiKey {
   final List<String> allowedCidrs;
 }
 
+/// An MCP app (ChatGPT, Claude, …) a user connected through OAuth. The client
+/// name and redirect host are whatever the app said about itself on
+/// registration; the server does not verify them.
+class ConnectedApp {
+  ConnectedApp.fromJson(Json data)
+    : id = data['id'] as String,
+      clientName = data['clientName'] as String,
+      redirectHost = data['redirectHost'] as String,
+      userName = data['userName'] as String,
+      userRole = data['userRole'] as String,
+      connectedAt = DateTime.parse(data['connectedAt'] as String).toLocal(),
+      lastUsedAt = switch (data['lastUsedAt']) {
+        final String at => DateTime.parse(at).toLocal(),
+        _ => null,
+      };
+
+  final String id;
+  final String clientName;
+  final String redirectHost;
+  final String userName;
+  final String userRole;
+  final DateTime connectedAt;
+  final DateTime? lastUsedAt;
+}
+
 /// A login of the tenant as office or pdl users manage it.
 class UserAccount {
   UserAccount.fromJson(Json data)
@@ -937,6 +962,16 @@ class ApiClient {
             },
           ))['key']
           as String;
+
+  /// Connected MCP apps: the caller's own, or the whole tenant's for office
+  /// and pdl users.
+  Future<List<ConnectedApp>> connectedApps({required bool tenant}) => _list(
+    '/oauth/grants',
+    ConnectedApp.fromJson,
+    query: {if (tenant) 'scope': 'tenant'},
+  );
+
+  Future<void> disconnectApp(String id) => _delete('/oauth/grants/$id');
 
   Future<void> _delete(String path) async {
     try {
