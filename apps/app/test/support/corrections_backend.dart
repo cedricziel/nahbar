@@ -13,10 +13,14 @@ class CorrectionsBackend {
     this.role = 'office',
     this.status = 'in_progress',
     this.refusal,
+    this.visitExtra,
   });
 
   final String role;
   final String status;
+
+  /// Extra fields of the visit the API returns, e.g. a status reason.
+  final Map<String, dynamic>? visitExtra;
 
   /// Answers every correction route with this HTTP error.
   final FakeHttpError? refusal;
@@ -33,15 +37,18 @@ class CorrectionsBackend {
     'plannedStart': '2026-12-01T09:00:00Z',
     'plannedEnd': '2026-12-01T10:00:00Z',
     'status': status ?? this.status,
+    ...?visitExtra,
     ...?extra,
   };
 
   Map<String, dynamic> _respond(RequestOptions request) {
     final key =
         '${request.method} ${request.uri.path.replaceFirst('/api/v1', '')}';
-    if (key.contains('/visits/') || key == 'POST /visits') {
-      if (refusal case final error?) throw error;
-    }
+    final correction =
+        key == 'POST /visits' ||
+        key.endsWith('/cancel') ||
+        key.endsWith('/actual-times');
+    if (correction && refusal != null) throw refusal!;
     switch (key) {
       case 'POST /auth/login':
         return {'token': 'token'};

@@ -33,6 +33,7 @@ class FormDialog extends StatefulWidget {
     required this.children,
     this.error,
     this.history,
+    this.canSave = true,
   });
 
   final String title;
@@ -42,6 +43,9 @@ class FormDialog extends StatefulWidget {
   final List<Widget> children;
   final String? error;
   final HistoryTarget? history;
+
+  /// Whether the fields hold what the save button needs.
+  final bool canSave;
 
   @override
   State<FormDialog> createState() => _FormDialogState();
@@ -115,7 +119,9 @@ class _FormDialogState extends State<FormDialog> {
                   child: const Text('Abbrechen'),
                 ),
                 FilledButton(
-                  onPressed: widget.saving ? null : widget.onSave,
+                  onPressed: widget.saving || !widget.canSave
+                      ? null
+                      : widget.onSave,
                   child: Text(
                     widget.saving ? 'Wird gespeichert …' : widget.saveLabel,
                   ),

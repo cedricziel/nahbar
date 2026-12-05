@@ -1,0 +1,438 @@
+import 'package:flutter/material.dart';
+
+import '../app_state.dart';
+import '../models.dart';
+import '../theme.dart';
+import '../widgets.dart';
+import 'form_dialog.dart';
+
+/// Why [start] to [end] cannot be saved as actual times, or null when it can.
+/// The API checks the same rules, plus a limit of 24 hours.
+String? visitTimesProblem(DateTime start, DateTime end, {DateTime? now}) {
+  if (!end.isAfter(start)) return 'Das Ende muss nach dem Beginn liegen.';
+  if (end.isAfter(now ?? DateTime.now())) {
+    return 'Das Ende darf nicht in der Zukunft liegen.';
+  }
+  return null;
+}
+
+/// A day with a start and an end on it.
+class _TimeRange {
+  _TimeRange(DateTime start, DateTime end)
+    : day = DateUtils.dateOnly(start),
+      from = TimeOfDay.fromDateTime(start),
+      to = TimeOfDay.fromDateTime(end);
+
+  DateTime day;
+  TimeOfDay from;
+  TimeOfDay to;
+
+  DateTime _at(TimeOfDay time) =>
+      DateTime(day.year, day.month, day.day, time.hour, time.minute);
+
+  DateTime get start => _at(from);
+  DateTime get end => _at(to);
+  String? get problem => visitTimesProblem(start, end);
+}
+
+class _TimeRangeFields extends StatelessWidget {
+  const _TimeRangeFields({
+    required this.range,
+    required this.enabled,
+    required this.onChanged,
+  });
+
+  final _TimeRange range;
+  final bool enabled;
+  final VoidCallback onChanged;
+
+  Widget _time(
+    BuildContext context,
+    String label,
+    TimeOfDay value,
+    ValueChanged<TimeOfDay> set,
+  ) => OutlinedButton.icon(
+    onPressed: enabled
+        ? () async {
+            final picked = await showTimePicker(
+              context: context,
+              initialTime: value,
+              helpText: label,
+            );
+            if (picked == null) return;
+            set(picked);
+            onChanged();
+          }
+        : null,
+    icon: const Icon(Icons.schedule_outlined, size: 16),
+    label: Text(
+      '$label ${MaterialLocalizations.of(context).formatTimeOfDay(value, alwaysUse24HourFormat: true)}',
+      overflow: TextOverflow.ellipsis,
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final problem = range.problem;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        OutlinedButton.icon(
+          onPressed: enabled
+              ? () async {
+                  final picked = await showDatePicker(
+                    context: context,
+                    initialDate: range.day,
+                    firstDate: DateTime(2000),
+                    lastDate: DateTime.now(),
+                    helpText: 'Tag des Einsatzes',
+                  );
+                  if (picked == null) return;
+                  range.day = picked;
+                  onChanged();
+                }
+              : null,
+          icon: const Icon(Icons.calendar_today_outlined, size: 16),
+          label: Text(dateDe(range.day)),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: _time(context, 'Von', range.from, (t) => range.from = t),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _time(context, 'Bis', range.to, (t) => range.to = t),
+            ),
+          ],
+        ),
+        if (problem != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              problem,
+              style: AppText.small.copyWith(color: NahbarColors.rose),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+Widget _reasonField(
+  TextEditingController controller,
+  VoidCallback onChanged, {
+  required bool enabled,
+}) => TextField(
+  controller: controller,
+  enabled: enabled,
+  maxLines: 2,
+  onChanged: (_) => onChanged(),
+  decoration: const InputDecoration(labelText: 'Grund'),
+);
+
+/// Shows [dialog] and confirms with [done] in a snackbar once it saved.
+Future<void> _show(BuildContext context, Widget dialog, String done) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final saved = await showDialog<bool>(
+    context: context,
+    builder: (_) => dialog,
+  );
+  if (saved ?? false) messenger.showSnackBar(SnackBar(content: Text(done)));
+}
+
+Future<void> showVisitTimesDialog(BuildContext context, Visit visit) =>
+    _show(context, _TimesDialog(visit), 'Zeiten korrigiert.');
+
+/// [missed] marks the visit as not held; otherwise the client cancelled.
+Future<void> showVisitCancelDialog(
+  BuildContext context,
+  Visit visit, {
+  required bool missed,
+}) => _show(
+  context,
+  _CancelDialog(visit, missed: missed),
+  missed ? 'Einsatz als nicht stattgefunden markiert.' : 'Einsatz abgesagt.',
+);
+
+Future<void> showManualVisitDialog(BuildContext context) =>
+    _show(context, const _ManualVisitDialog(), 'Einsatz nachgetragen.');
+
+class _TimesDialog extends StatefulWidget {
+  const _TimesDialog(this.visit);
+  final Visit visit;
+
+  @override
+  State<_TimesDialog> createState() => _TimesDialogState();
+}
+
+class _TimesDialogState extends State<_TimesDialog>
+    with SaveFlow<_TimesDialog> {
+  late final _range = _TimeRange(
+    widget.visit.actualStart ?? widget.visit.start,
+    widget.visit.actualEnd ?? widget.visit.end,
+  );
+  final _reason = TextEditingController();
+
+  @override
+  void dispose() {
+    _reason.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FormDialog(
+    title: 'Zeiten korrigieren',
+    saveLabel: 'Speichern',
+    saving: saving,
+    canSave: _reason.text.trim().isNotEmpty && _range.problem == null,
+    onSave: () => submit(
+      {},
+      () => appState.correctVisitTimes(
+        widget.visit,
+        start: _range.start,
+        end: _range.end,
+        reason: _reason.text.trim(),
+      ),
+    ),
+    error: error,
+    children: [
+      Text(
+        '${widget.visit.clientName} · ${widget.visit.serviceName}',
+        style: AppText.small,
+      ),
+      _TimeRangeFields(
+        range: _range,
+        enabled: !saving,
+        onChanged: () => setState(() {}),
+      ),
+      _reasonField(_reason, () => setState(() {}), enabled: !saving),
+    ],
+  );
+}
+
+class _CancelDialog extends StatefulWidget {
+  const _CancelDialog(this.visit, {required this.missed});
+  final Visit visit;
+  final bool missed;
+
+  @override
+  State<_CancelDialog> createState() => _CancelDialogState();
+}
+
+class _CancelDialogState extends State<_CancelDialog>
+    with SaveFlow<_CancelDialog> {
+  final _reason = TextEditingController();
+  var _shortNotice = false;
+
+  @override
+  void dispose() {
+    _reason.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FormDialog(
+    title: widget.missed ? 'Nicht stattgefunden' : 'Einsatz absagen',
+    saveLabel: 'Speichern',
+    saving: saving,
+    canSave: _reason.text.trim().isNotEmpty,
+    onSave: () => submit(
+      {},
+      () => appState.cancelVisit(
+        widget.visit,
+        status: widget.missed ? 'missed' : 'cancelled',
+        reason: _reason.text.trim(),
+        shortNotice: _shortNotice,
+      ),
+    ),
+    error: error,
+    children: [
+      Text(
+        '${widget.visit.clientName} · ${dateTimeDe(widget.visit.start)}',
+        style: AppText.small,
+      ),
+      _reasonField(_reason, () => setState(() {}), enabled: !saving),
+      if (!widget.missed)
+        CheckboxListTile(
+          contentPadding: EdgeInsets.zero,
+          controlAffinity: ListTileControlAffinity.leading,
+          title: const Text('Kurzfristig abgesagt'),
+          value: _shortNotice,
+          onChanged: saving
+              ? null
+              : (value) => setState(() => _shortNotice = value ?? false),
+        ),
+    ],
+  );
+}
+
+class _ManualVisitDialog extends StatefulWidget {
+  const _ManualVisitDialog();
+
+  @override
+  State<_ManualVisitDialog> createState() => _ManualVisitDialogState();
+}
+
+class _ManualVisitDialogState extends State<_ManualVisitDialog>
+    with SaveFlow<_ManualVisitDialog> {
+  late final _range = () {
+    final yesterday = DateUtils.dateOnly(
+      DateTime.now().subtract(const Duration(days: 1)),
+    );
+    return _TimeRange(
+      yesterday.add(const Duration(hours: 9)),
+      yesterday.add(const Duration(hours: 10)),
+    );
+  }();
+  final _reason = TextEditingController();
+  Client? _client;
+  Employee? _employee;
+  ServiceType? _service;
+
+  @override
+  void dispose() {
+    _reason.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final clients = appState.clients.where((c) => c.status == 'active');
+    final staff = appState.employees.where((e) => e.active);
+    final services = appState.serviceTypes.where((s) => s.active);
+    return FormDialog(
+      title: 'Einsatz nachtragen',
+      saveLabel: 'Nachtragen',
+      saving: saving,
+      canSave:
+          _client != null &&
+          _employee != null &&
+          _service != null &&
+          _reason.text.trim().isNotEmpty &&
+          _range.problem == null,
+      onSave: () => submit(
+        {},
+        () => appState.addVisitAfterTheFact(
+          client: _client!,
+          employee: _employee!,
+          service: _service!,
+          start: _range.start,
+          end: _range.end,
+          reason: _reason.text.trim(),
+        ),
+      ),
+      error: error,
+      children: [
+        dropdownField<Client>(
+          label: 'Kunde',
+          value: _client,
+          options: {for (final c in clients) c: c.name},
+          onChanged: (c) => setState(() => _client = c),
+        ),
+        dropdownField<Employee>(
+          label: 'Mitarbeiter:in',
+          value: _employee,
+          options: {for (final e in staff) e: e.name},
+          onChanged: (e) => setState(() => _employee = e),
+        ),
+        dropdownField<ServiceType>(
+          label: 'Leistung',
+          value: _service,
+          options: {for (final s in services) s: s.name},
+          onChanged: (s) => setState(() => _service = s),
+        ),
+        _TimeRangeFields(
+          range: _range,
+          enabled: !saving,
+          onChanged: () => setState(() {}),
+        ),
+        _reasonField(_reason, () => setState(() {}), enabled: !saving),
+      ],
+    );
+  }
+}
+
+enum _Correction { times, cancelled, missed }
+
+/// The app bar menu of a visit's detail page; empty unless the session may
+/// correct visits and the visit's status allows it.
+class VisitCorrectionMenu extends StatelessWidget {
+  const VisitCorrectionMenu(this.visit, {super.key, required this.onChanged});
+  final Visit visit;
+
+  /// Called once a correction dialog closes, so the page can show the result.
+  final VoidCallback onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final open = visit.status == 'planned' || visit.status == 'in_progress';
+    if (!appState.canCorrectVisits || !(open || visit.status == 'completed')) {
+      return const SizedBox.shrink();
+    }
+    return PopupMenuButton<_Correction>(
+      tooltip: 'Einsatz korrigieren',
+      onSelected: (choice) async {
+        await switch (choice) {
+          _Correction.times => showVisitTimesDialog(context, visit),
+          _Correction.cancelled => showVisitCancelDialog(
+            context,
+            visit,
+            missed: false,
+          ),
+          _Correction.missed => showVisitCancelDialog(
+            context,
+            visit,
+            missed: true,
+          ),
+        };
+        onChanged();
+      },
+      itemBuilder: (_) => [
+        const PopupMenuItem(
+          value: _Correction.times,
+          child: Text('Zeiten korrigieren'),
+        ),
+        if (open) ...const [
+          PopupMenuItem(
+            value: _Correction.cancelled,
+            child: Text('Abgesagt (Kunde)'),
+          ),
+          PopupMenuItem(
+            value: _Correction.missed,
+            child: Text('Nicht stattgefunden'),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// What the office recorded about a visit, as rows for its detail card.
+List<Widget> visitCorrectionRows(Visit visit) {
+  final start = visit.actualStart;
+  final end = visit.actualEnd;
+  return [
+    if (visit.status == 'cancelled' || visit.status == 'missed')
+      InfoRow(
+        label: visitStatusStyle(visit.status).label,
+        value: visit.shortNotice
+            ? '${visit.statusReason} (kurzfristig)'
+            : visit.statusReason,
+        icon: Icons.event_busy_outlined,
+      ),
+    if (start != null && end != null && visit.status == 'completed')
+      InfoRow(
+        label: 'Tatsächlich',
+        value: '${dateDe(start)} · ${timeDe(start)} – ${timeDe(end)}',
+        icon: Icons.timer_outlined,
+      ),
+    if (visit.correctionReason.isNotEmpty)
+      InfoRow(
+        label: visit.manualEntry ? 'Nachgetragen' : 'Korrigiert',
+        value: visit.correctionReason,
+        icon: Icons.edit_note_outlined,
+      ),
+  ];
+}

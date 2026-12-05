@@ -371,6 +371,16 @@ class KpiCard extends StatelessWidget {
   }
 }
 
+/// The chip label and colour of a visit's [status].
+({String label, Color color}) visitStatusStyle(String status) =>
+    switch (status) {
+      'completed' => (label: 'Abgeschlossen', color: NahbarColors.green),
+      'in_progress' => (label: 'Läuft', color: NahbarColors.amber),
+      'cancelled' => (label: 'Abgesagt', color: NahbarColors.muted),
+      'missed' => (label: 'Nicht stattgefunden', color: NahbarColors.rose),
+      _ => (label: 'Geplant', color: NahbarColors.blue),
+    };
+
 class StatusChip extends StatelessWidget {
   const StatusChip(this.label, this.color, {super.key, this.soft});
   final String label;
