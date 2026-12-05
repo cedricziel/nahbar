@@ -8,11 +8,13 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'form_dialog.dart';
 
+/// German text for a 403 on granting or editing roles.
+const beyondOwnRights =
+    'Das gibt mehr Rechte, als du selbst hast, und ist dir nicht erlaubt.';
+
 /// German text for a refused role change.
 String roleErrorText(ApiError error, {RoleInfo? role}) => switch (error) {
-  ApiError(status: 403) =>
-    'Diese Rolle gibt mehr Rechte, als du selbst hast. '
-        'Das darfst du nicht.',
+  ApiError(status: 403) => beyondOwnRights,
   ApiError(reason: 'role_in_use') =>
     '„${role?.name}“ ist noch Zugängen zugeordnet. '
         'Nimm die Rolle diesen Zugängen zuerst weg.',

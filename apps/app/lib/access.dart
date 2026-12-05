@@ -153,7 +153,7 @@ class Access {
     () => Access(
       grants: parseGrants(systemRolePermissions(key)),
       modules: allModules,
-      kind: key == 'kunde' ? 'kunde' : 'personal',
+      kind: systemRoleKind(key),
       roleNames: [?systemRoleNames[key]],
     ),
   );
@@ -288,6 +288,9 @@ String? redirectFor(Access access, String path) =>
 // apps/api/internal/api/permissions.go (plus aenderungen.lesen for pdl from
 // #237), for the demo personas and an API without /roles. buero holds every
 // permission.
+
+/// `kunde` for the client role, `personal` for the other system roles.
+String systemRoleKind(String key) => key == 'kunde' ? 'kunde' : 'personal';
 
 /// The permissions of a system role as the API stores them.
 List<String> systemRolePermissions(String key) => key == 'buero'

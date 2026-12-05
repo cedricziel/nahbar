@@ -1087,12 +1087,12 @@ class ApiClient {
   }
 
   /// The legacy role name when [roles] is a single system role, else null.
-  static String? _legacyRoleOf(List<String> roles) => roles.length == 1
-      ? legacyRoleKeys.entries
-            .where((e) => e.value == roles.single)
-            .firstOrNull
-            ?.key
-      : null;
+  static String? _legacyRoleOf(List<String> roles) =>
+      roles.length == 1 ? _legacyNames[roles.single] : null;
+
+  static final _legacyNames = {
+    for (final MapEntry(:key, :value) in legacyRoleKeys.entries) value: key,
+  };
 
   Future<UserAccount> setUserBlocked(
     String id, {

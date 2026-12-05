@@ -104,11 +104,15 @@ final systemRoles = [
     RoleInfo(
       key: key,
       name: value,
-      kind: key == 'kunde' ? 'kunde' : 'personal',
+      kind: systemRoleKind(key),
       system: true,
       permissions: systemRolePermissions(key),
     ),
 ];
+
+/// The roles of [choices] that pass [keep].
+RoleChoices whereRoles(RoleChoices choices, bool Function(RoleInfo) keep) =>
+    (roles: choices.roles.where(keep).toList(), single: choices.single);
 
 /// Whether [actor] may hand out [role]: it holds every permission of the
 /// role with at least the same scope. The API decides finally.

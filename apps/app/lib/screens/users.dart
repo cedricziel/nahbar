@@ -8,6 +8,7 @@ import '../app_state.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'form_dialog.dart';
+import 'roles.dart' show beyondOwnRights;
 
 const roleLabels = {
   'office': 'Büro',
@@ -25,9 +26,7 @@ String userRolesErrorText(ApiError error) => switch (error) {
   ApiError(reason: 'role_kind') =>
     'Diese Rollen passen nicht zum Zugang: Kundenzugänge erhalten nur '
         'Kundenrollen, alle anderen nur Rollen für Personal.',
-  ApiError(status: 403) =>
-    'Diese Rollen geben mehr Rechte, als du selbst hast. '
-        'Das darfst du nicht.',
+  ApiError(status: 403) => beyondOwnRights,
   _ => error.message,
 };
 
@@ -67,13 +66,8 @@ class _UsersCardState extends State<UsersCard> {
   }
 
   /// The roles of [choices] the signed-in user may grant.
-  RoleChoices _grantable(RoleChoices choices) => (
-    roles: [
-      for (final r in choices.roles)
-        if (mayGrant(_app.access, r)) r,
-    ],
-    single: choices.single,
-  );
+  RoleChoices _grantable(RoleChoices choices) =>
+      whereRoles(choices, (r) => mayGrant(_app.access, r));
 
   Future<void> _create(List<UserAccount> users) async {
     final choices = _grantable(await _choices);
@@ -123,13 +117,7 @@ class _UsersCardState extends State<UsersCard> {
       builder: (_) => _UserRolesDialog(
         app: _app,
         user: user,
-        choices: (
-          roles: [
-            for (final r in choices.roles)
-              if (r.kind == user.kind) r,
-          ],
-          single: choices.single,
-        ),
+        choices: whereRoles(choices, (r) => r.kind == user.kind),
       ),
     );
     if (saved == true) _reload();
@@ -401,13 +389,8 @@ class _CreateUserDialogState extends State<_CreateUserDialog> {
 
   bool get _isClient => _kind == 'kunde';
 
-  RoleChoices get _kindChoices => (
-    roles: [
-      for (final r in widget.choices.roles)
-        if (r.kind == _kind) r,
-    ],
-    single: widget.choices.single,
-  );
+  RoleChoices get _kindChoices =>
+      whereRoles(widget.choices, (r) => r.kind == _kind);
 
   /// The usual role for a new login of the kind, when it may be granted.
   List<String> _defaultRoles() {
