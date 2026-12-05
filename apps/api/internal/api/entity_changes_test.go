@@ -190,29 +190,20 @@ func TestEntityChangesKeepSecretsAndFileContentsOut(t *testing.T) {
 	}
 }
 
-// Every table that holds tenant data must either record its changes or be
-// listed here with the reason it does not. A new table fails this test until it
-// is decided, so history never silently has holes.
-var untrackedTables = map[string]string{
-	"audit_log":                 "business-event log with its own sequence",
-	"entity_changes":            "the history itself",
-	"entity_versions":           "version counters of the history",
-	"idempotency_keys":          "technical replay cache without business value",
-	"assistant_pending_actions": "transient confirmation state",
-	"password_tokens":           "one-time secrets",
-	"webhook_deliveries":        "technical delivery log, deleted after 30 days",
-	"oauth_codes":               "one-time secrets",
-	"oauth_tokens":              "short-lived secrets",
-}
-
+// Every table that holds tenant data records its changes, or is listed in
+// history_exempt_tables with the reason it does not. The event trigger
+// auto_track_entities does the tracking when a table is created or altered; this
+// test is the safety net that finds a table the trigger did not cover.
 func TestEveryTenantTableIsTrackedOrExempt(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
 	rows, err := e.owner.Query(ctx, `
-		SELECT c.relname, EXISTS (SELECT 1 FROM pg_trigger g
-		                          WHERE g.tgrelid = c.oid AND g.tgfoid = 'record_entity_change'::regproc AND g.tgenabled = 'O')
+		SELECT c.relname,
+		       EXISTS (SELECT 1 FROM pg_trigger g
+		               WHERE g.tgrelid = c.oid AND g.tgfoid = 'record_entity_change'::regproc AND g.tgenabled = 'O'),
+		       EXISTS (SELECT 1 FROM history_exempt_tables x WHERE x.table_name = c.relname)
 		FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-		WHERE n.nspname='public' AND c.relkind IN ('r','p')
+		WHERE n.nspname='public' AND c.relkind IN ('r','p') AND NOT c.relispartition
 		  AND (c.relname = 'tenants' OR EXISTS (SELECT 1 FROM pg_attribute a
 		       WHERE a.attrelid = c.oid AND a.attname = 'tenant_id' AND NOT a.attisdropped))
 		ORDER BY 1`)
@@ -223,26 +214,38 @@ func TestEveryTenantTableIsTrackedOrExempt(t *testing.T) {
 	seen := map[string]bool{}
 	for rows.Next() {
 		var table string
-		var tracked bool
-		if err := rows.Scan(&table, &tracked); err != nil {
+		var tracked, exempt bool
+		if err := rows.Scan(&table, &tracked, &exempt); err != nil {
 			t.Fatal(err)
 		}
 		seen[table] = true
-		_, exempt := untrackedTables[table]
 		switch {
 		case tracked && exempt:
-			t.Errorf("%s is tracked but listed as exempt", table)
+			t.Errorf("%s is tracked but listed in history_exempt_tables", table)
 		case !tracked && !exempt:
-			t.Errorf("%s holds tenant data but neither records changes nor is exempt: call track_entity('%s', '<entity>') in its migration or list it in untrackedTables", table, table)
+			t.Errorf("%s holds tenant data but neither records changes nor is exempt: the event trigger auto_track_entities should have tracked it", table)
 		}
 	}
 	if err := rows.Err(); err != nil {
 		t.Fatal(err)
 	}
-	for table := range untrackedTables {
-		if !seen[table] {
-			t.Errorf("untrackedTables lists %s, which has no tenant data table", table)
+	rows.Close()
+	listed, err := e.owner.Query(ctx, `SELECT table_name FROM history_exempt_tables ORDER BY 1`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listed.Close()
+	for listed.Next() {
+		var table string
+		if err := listed.Scan(&table); err != nil {
+			t.Fatal(err)
 		}
+		if !seen[table] {
+			t.Errorf("history_exempt_tables lists %s, which is no tenant data table", table)
+		}
+	}
+	if err := listed.Err(); err != nil {
+		t.Fatal(err)
 	}
 }
 

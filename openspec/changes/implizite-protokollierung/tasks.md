@@ -2,8 +2,8 @@
 
 ## 1. Datenbank
 
-- [ ] 1.1 Ausnahmetabelle `history_exempt_tables` mit Pflicht-Begründung, befüllt aus `untrackedTables`; Abdeckungstest liest sie aus der Datenbank; Test besteht
-- [ ] 1.2 Ereignis-Trigger `auto_track_entities` mit Namensmustern für Ausschlüsse, auch bei `ALTER TABLE`; Integrationstests für neue Tabelle, nachträgliche geheime Spalte und Migration ohne Superuser-Recht bestehen
+- [x] 1.1 Ausnahmetabelle `history_exempt_tables` mit Pflicht-Begründung, befüllt aus `untrackedTables`; Abdeckungstest liest sie aus der Datenbank; Test besteht
+- [x] 1.2 Ereignis-Trigger `auto_track_entities` mit Namensmustern für Ausschlüsse, auch bei `ALTER TABLE`; Integrationstests für neue Tabelle, nachträgliche geheime Spalte und Migration ohne Superuser-Recht bestehen
 - [ ] 1.3 Pflicht-Kanal in `record_entity_change()` für `matthias_app`, `app.job` als Akteurname; Integrationstest für Änderung ohne Kanal besteht
 
 ## 2. Akteur für Jobs
