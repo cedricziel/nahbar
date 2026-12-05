@@ -1,6 +1,6 @@
 # User Stories als Tests schreiben
 
-Anleitung für Entwickler: ein OpenSpec-Szenario als Story-Test umsetzen und prüfen, dass es als abgedeckt zählt.
+Anleitung für Entwickler: ein OpenSpec-Szenario als Story-Test umsetzen, es mit einer Board-Story verknüpfen und prüfen, dass es als abgedeckt zählt.
 
 ## Begriffe
 
@@ -59,3 +59,45 @@ make stories-coverage
 Das Ziel ruft `scripts/story-coverage.py --missing` auf. Es zeigt pro Capability, wie viele Szenarien abgedeckt sind, und listet die offenen. Nennt ein Tag kein existierendes Szenario, endet das Skript mit Exit-Code 1.
 
 Die CI führt das Skript im Job `openspec` aus. Benennst du ein Szenario um, passe das Tag im Test im selben Commit an. Die API-Stories laufen in der CI im Job `backend`, die UI-Stories im Job `stories`.
+
+## Board-Stories verknüpfen
+
+Die Jobs, Stories und Akzeptanzkriterien (AK) des Planungsboards stehen in [stories/katalog.md](stories/katalog.md). Ein Szenario, das ein AK beschreibt, nennt es direkt unter dem Titel:
+
+```markdown
+#### Scenario: Kurzfristige Absage durch die Kundin
+
+- **Story:** S12 AK2
+- **WHEN** Frau Meier am Einsatztag absagt
+- **THEN** wird der Einsatz als Ausfall mit einer Stunde abgerechnet
+```
+
+Mehrere AK trennst du mit Komma (`S1 AK1, S2 AK3`). Szenarien ohne diese Zeile zählen zum Spec-Backlog.
+
+## Noch nicht gebaute Szenarien
+
+Schreib den Story-Test, sobald das Szenario spezifiziert ist, auch wenn das Verhalten noch fehlt. Bis dahin markiert `pending` ihn:
+
+```go
+// Story: absage-und-ausfall: Kurzfristige Absage durch die Kundin
+t.Run("Kurzfristige Absage durch die Kundin", func(t *testing.T) {
+	pending(t, "Absage-Endpunkt fehlt")
+})
+```
+
+```dart
+// Story: feldapp: Kontakte im Einsatz
+pending('Kontakte im Einsatz', 'Kontaktanzeige fehlt');
+```
+
+Der Test wird übersprungen und die Suite bleibt grün. Wer das Verhalten baut, ersetzt den `pending`-Aufruf durch den echten Test.
+
+## Stand berechnen
+
+```sh
+make score
+```
+
+Das Ziel schreibt [stories/stand.md](stories/stand.md) und `stand.json` und listet die nächsten zehn offenen AK, Phase 1 zuerst. Ein AK ist erfüllt, wenn jedes seiner Szenarien einen Story-Test ohne `pending` hat. Die CI führt alle API-Stories aus; ein AK mit API-Stories ist damit auch grün. Der UI-Story-Job ist in der CI derzeit abgeschaltet; AK, die nur UI-Stories haben, prüfst du vor dem Merge mit `make stories`.
+
+Die CI prüft im Job `openspec`, dass `stand.md` und `stand.json` aktuell sind, und vergleicht `stand.json` mit dem Zielbranch. Der Job schlägt fehl, wenn ein erfülltes AK nicht mehr erfüllt ist, ein AK aus dem Katalog verschwindet oder insgesamt weniger Szenarien erfüllt sind. Ebenso bei einer fehlerhaften `**Story:**`-Zeile oder einem Tag ohne Szenario. Committe `stand.md` und `stand.json` deshalb mit jeder Änderung an Specs, Tags oder `pending`-Aufrufen.
