@@ -312,3 +312,43 @@ func (s *Server) deleteRole(w http.ResponseWriter, r *http.Request) {
 	s.audit(r, "delete", "role", role.id, role.audited(), nil)
 	w.WriteHeader(http.StatusNoContent)
 }
+
+// roleCatalog is the tenant's system and own roles by key.
+type roleCatalog map[string]RoleInfo
+
+func (s *Server) roleCatalog(r *http.Request) (roleCatalog, error) {
+	roles, err := s.tenantRoles(r)
+	if err != nil {
+		return nil, err
+	}
+	rc := roleCatalog{}
+	for _, role := range roles {
+		rc[role.Key] = role
+	}
+	return rc, nil
+}
+
+// grants is the union of the roles' grants; per permission the widest scope
+// wins. A key the tenant does not have gives nothing.
+func (rc roleCatalog) grants(keys []string) Grants {
+	out := Grants{}
+	for _, key := range keys {
+		for perm, s := range rc[key].grants {
+			if s > out[perm] {
+				out[perm] = s
+			}
+		}
+	}
+	return out
+}
+
+func (rc roleCatalog) refs(keys []string) []RoleRef {
+	refs := make([]RoleRef, len(keys))
+	for i, key := range keys {
+		refs[i] = RoleRef{Key: key, Name: key}
+		if role, ok := rc[key]; ok {
+			refs[i] = RoleRef{Key: key, Name: role.Name, System: role.System}
+		}
+	}
+	return refs
+}

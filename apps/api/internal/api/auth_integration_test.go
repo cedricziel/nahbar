@@ -39,7 +39,8 @@ func TestTokenValidation(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
 	officeID := e.scalar(t, `SELECT id::text FROM users WHERE email=$1`, "office@"+fx.Slug+".test")
-	claims := auth.Claims{UserID: officeID, TenantID: fx.ID}
+	version, _ := strconv.Atoi(e.scalar(t, `SELECT token_version::text FROM users WHERE id=$1`, officeID))
+	claims := auth.Claims{UserID: officeID, TenantID: fx.ID, TokenVersion: version}
 	sign := func(secret string, ttl time.Duration) string {
 		tok, err := auth.NewToken(secret, claims, ttl)
 		if err != nil {

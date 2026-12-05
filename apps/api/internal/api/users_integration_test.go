@@ -83,23 +83,27 @@ func TestCreatingALoginValidatesItsLink(t *testing.T) {
 	}
 }
 
+// Spec: Keine Rechteausweitung – PDL vergibt Büro. pdl may grant and manage
+// pdl, whose rights do not exceed its own, but never buero.
 func TestPDLCannotGrantOrTakeOverHigherRoles(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
 	pdl := fx.Tokens["pdl"]
 	free := e.addEmployee(t, fx.ID, "")
+	other := e.addEmployee(t, fx.ID, "")
 	officeID := e.userID(t, "office@"+fx.Slug+".test")
 	pdlID := e.userID(t, "pdl@"+fx.Slug+".test")
 	fieldID := e.userID(t, "field@"+fx.Slug+".test")
 
-	for _, role := range []string{"office", "pdl"} {
-		e.expect(t, 403, "POST", "/api/v1/users", pdl, map[string]any{"email": role + "-neu@x.test", "role": role, "employeeId": free})
-		e.expect(t, 403, "PUT", "/api/v1/users/"+fieldID+"/role", pdl, map[string]any{"role": role})
-	}
-	for _, path := range []string{"/block", "/password-reset"} {
+	e.expect(t, 403, "POST", "/api/v1/users", pdl, map[string]any{"email": "office-neu@x.test", "role": "office", "employeeId": free})
+	e.expect(t, 403, "POST", "/api/v1/users", pdl, map[string]any{"email": "office-neu@x.test", "roles": []string{"pdl", "buero"}, "employeeId": free})
+	e.expect(t, 403, "PUT", "/api/v1/users/"+fieldID+"/role", pdl, map[string]any{"role": "office"})
+	e.expect(t, 403, "PUT", "/api/v1/users/"+fieldID+"/roles", pdl, map[string]any{"roles": []string{"buero"}})
+	for _, path := range []string{"/block", "/unblock", "/password-reset"} {
 		e.expect(t, 403, "POST", "/api/v1/users/"+officeID+path, pdl, nil)
 	}
 	e.expect(t, 403, "PUT", "/api/v1/users/"+officeID+"/role", pdl, map[string]any{"role": "field"})
+	e.expect(t, 403, "PUT", "/api/v1/users/"+officeID+"/roles", pdl, map[string]any{"roles": []string{"pdl"}})
 	e.expect(t, 400, "POST", "/api/v1/users/"+pdlID+"/block", pdl, nil)
 
 	if got := e.login(t, "office@"+fx.Slug+".test", testPassword); got != 200 {
@@ -107,6 +111,9 @@ func TestPDLCannotGrantOrTakeOverHigherRoles(t *testing.T) {
 	}
 	e.expect(t, 201, "POST", "/api/v1/users", pdl, map[string]any{"email": "feld-neu@" + fx.Slug + ".test", "role": "field", "employeeId": free})
 	e.expect(t, 200, "PUT", "/api/v1/users/"+fieldID+"/role", pdl, map[string]any{"role": "teamlead"})
+	created := e.expect(t, 201, "POST", "/api/v1/users", pdl, map[string]any{"email": "pdl-neu@" + fx.Slug + ".test", "roles": []string{"pdl"}, "employeeId": other})
+	e.expect(t, 200, "POST", "/api/v1/users/"+created["user"].(map[string]any)["id"].(string)+"/password-reset", pdl, nil)
+	e.expect(t, 200, "PUT", "/api/v1/users/"+fieldID+"/roles", pdl, map[string]any{"roles": []string{"pdl"}})
 }
 
 func TestBlockingAndUnblockingALogin(t *testing.T) {
@@ -149,7 +156,7 @@ func TestChangingTheRoleRevokesTheOldToken(t *testing.T) {
 	e.expect(t, 400, "PUT", "/api/v1/users/"+e.userID(t, "office@"+fx.Slug+".test")+"/role", office, map[string]any{"role": "field"})
 
 	out := e.expect(t, 200, "PUT", "/api/v1/users/"+id+"/role", office, map[string]any{"role": "teamlead"})
-	if out["role"] != "teamlead" {
+	if out["roles"].([]any)[0].(map[string]any)["key"] != "teamleitung" {
 		t.Fatalf("answer %v", out)
 	}
 	e.expect(t, 401, "GET", "/api/v1/dashboard", fx.Tokens["field"], nil)
@@ -160,8 +167,8 @@ func TestChangingTheRoleRevokesTheOldToken(t *testing.T) {
 	if roles := session["user"].(map[string]any)["roles"].([]any); roles[0].(map[string]any)["key"] != "teamleitung" {
 		t.Fatalf("signed in as %v", session["user"])
 	}
-	audit := e.scalar(t, `SELECT before::text || ' ' || after::text FROM audit_log WHERE entity_id=$1 AND action='change_role'`, id)
-	if audit != `{"role": "field"} {"role": "teamlead"}` {
+	audit := e.scalar(t, `SELECT before::text || ' ' || after::text FROM audit_log WHERE entity_id=$1 AND action='change_roles'`, id)
+	if audit != `{"roles": ["betreuungskraft"]} {"roles": ["teamleitung"]}` {
 		t.Errorf("audit entry %q", audit)
 	}
 }
