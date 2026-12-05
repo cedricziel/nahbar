@@ -142,6 +142,13 @@ func (s *Server) Handler() http.Handler {
 	})
 	r.Get("/readyz", s.readyz)
 	r.With(s.authenticateAny, s.tenantTx).Post("/mcp", s.mcp)
+	r.Get("/.well-known/oauth-protected-resource", s.protectedResourceMetadata)
+	r.Get("/.well-known/oauth-protected-resource/mcp", s.protectedResourceMetadata)
+	// ChatGPT is reported to probe the path-suffixed and OIDC-style names too.
+	for _, name := range []string{"oauth-authorization-server", "openid-configuration"} {
+		r.Get("/.well-known/"+name, s.authorizationServerMetadata)
+		r.Get("/.well-known/"+name+"/mcp", s.authorizationServerMetadata)
+	}
 
 	r.Route("/api/v1", func(r chi.Router) {
 		r.Post("/auth/login", s.login)

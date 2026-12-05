@@ -1,8 +1,11 @@
 package config
 
 import (
+	"log/slog"
 	"os"
+	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"matthias/api/internal/travel"
@@ -49,6 +52,14 @@ type Config struct {
 	// the client address, e.g. X-Real-IP. Empty means the TCP peer address is used.
 	ClientIPHeader string
 
+	// PublicBaseURL is the externally reachable origin without a trailing
+	// slash. It is the OAuth issuer and the base of the MCP resource
+	// identifier (PublicBaseURL + "/mcp"); request headers never take part.
+	PublicBaseURL string
+	// OAuthAllowedRoles lists the roles that may connect apps over OAuth.
+	// nil allows every role; an empty, non-nil list allows none.
+	OAuthAllowedRoles []string
+
 	// The assistant answers through an OpenAI-compatible Chat Completions
 	// endpoint when both the base URL and the model are set.
 	AssistantLLMBaseURL string
@@ -89,6 +100,9 @@ func Load() Config {
 		LoginMaxFailures:            envInt("LOGIN_MAX_FAILURES", 10),
 		LoginWindowMinutes:          envInt("LOGIN_WINDOW_MINUTES", 15),
 
+		PublicBaseURL:     strings.TrimRight(env("PUBLIC_BASE_URL", "http://localhost:"+env("PORT", "8080")), "/"),
+		OAuthAllowedRoles: oauthRoles(os.Getenv("OAUTH_ALLOWED_ROLES")),
+
 		AssistantLLMBaseURL: env("ASSISTANT_LLM_BASE_URL", ""),
 		AssistantLLMAPIKey:  env("ASSISTANT_LLM_API_KEY", ""),
 		AssistantLLMModel:   env("ASSISTANT_LLM_MODEL", ""),
@@ -97,6 +111,29 @@ func Load() Config {
 		WebhookPollInterval:        envDuration("WEBHOOK_POLL_INTERVAL", 5*time.Second),
 		WebhookAllowPrivateTargets: envBool("WEBHOOK_ALLOW_PRIVATE_TARGETS", false),
 	}
+}
+
+var knownRoles = []string{"office", "pdl", "teamlead", "field", "client"}
+
+// oauthRoles parses OAUTH_ALLOWED_ROLES. Unset or blank means every role.
+// Anything else is a whitelist, and an unknown name never widens it: a typo
+// leaves fewer roles allowed, not more.
+func oauthRoles(raw string) []string {
+	if strings.TrimSpace(raw) == "" {
+		return nil
+	}
+	roles := []string{}
+	for _, part := range strings.Split(raw, ",") {
+		role := strings.ToLower(strings.TrimSpace(part))
+		switch {
+		case role == "":
+		case slices.Contains(knownRoles, role):
+			roles = append(roles, role)
+		default:
+			slog.Warn("OAUTH_ALLOWED_ROLES: ignoring unknown role", "role", role)
+		}
+	}
+	return roles
 }
 
 func env(key, def string) string {
