@@ -284,8 +284,9 @@ func scopeOf(c *auth.Claims, permission string) Scope {
 
 func can(c *auth.Claims, permission string) bool { return scopeOf(c, permission) != ScopeNone }
 
-// isClientAccount reports whether the login is linked to a client rather than
-// to an employee; such logins see the reduced client view of shared data.
+// isClientAccount reports whether the login is linked to a client; such logins
+// see the reduced client view of shared data. The kind follows the link, not
+// the role, so every other login, linked or not, is staff.
 func isClientAccount(c *auth.Claims) bool {
-	return systemRoleByLegacy[c.Role].Kind == kindClient
+	return c.ClientID != ""
 }
