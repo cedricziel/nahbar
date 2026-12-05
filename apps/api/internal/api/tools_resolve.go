@@ -75,7 +75,7 @@ func (tc *ToolContext) pick(kind, idKey, query, sql string, args ...any) (candid
 }
 
 // resolveEmployee finds an unarchived employee by ID or name inside the
-// team scope of dienstplan.bearbeiten, the permission of plan_visit.
+// team scope of the running tool's permission.
 func (tc *ToolContext) resolveEmployee(name, id string) (candidate, error) {
 	return tc.pick("Mitarbeiter:in", "employeeId", name, `
 		SELECT e.id::text, e.first_name || ' ' || e.last_name, COALESCE(e.team,'')
@@ -84,7 +84,7 @@ func (tc *ToolContext) resolveEmployee(name, id string) (candidate, error) {
 		  AND ($3='' OR e.first_name || ' ' || e.last_name ILIKE '%' || $3 || '%')
 		  AND `+teamScopeCond("e.team", 4)+`
 		ORDER BY e.last_name, e.first_name, e.id`,
-		tc.withTeamScope("dienstplan.bearbeiten", tc.TenantID, id, name)...)
+		tc.withTeamScope(tc.TenantID, id, name)...)
 }
 
 func (tc *ToolContext) resolveClient(name, id string) (candidate, error) {

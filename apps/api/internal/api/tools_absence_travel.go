@@ -18,14 +18,13 @@ func absenceTravelTools() []Tool {
 		return schema
 	}
 	str := func(desc string) map[string]any { return map[string]any{"type": "string", "description": desc} }
-	approvers := []string{"office", "pdl", "teamlead"}
 	return []Tool{
 		{
 			Name:        "reject_absence",
 			Title:       "Urlaubsantrag ablehnen",
 			Idempotent:  true,
 			Description: "Lehnt einen offenen Urlaubs- oder Abwesenheitsantrag ab. Angeben: Antrags-ID oder ID bzw. Name der Mitarbeiter:in (mindestens eines), optional ein Grund. Bei mehreren Treffen werden die Kandidaten mit IDs gelistet.",
-			Roles:       approvers,
+			Permission:  "abwesenheiten.freigeben",
 			Write:       true,
 			InputSchema: object(map[string]any{
 				"absenceId":    str("ID des Antrags, siehe list_pending_absences. Antrags-ID, Mitarbeiter:in-ID oder Name angeben."),
@@ -40,7 +39,7 @@ func absenceTravelTools() []Tool {
 			Title:       "Abwesenheit stornieren",
 			Idempotent:  true,
 			Description: "Zieht einen offenen Antrag zurück oder storniert eine genehmigte Abwesenheit, die noch nicht vorbei ist. Feldkräfte erreichen nur ihre eigenen Abwesenheiten, Teamleitungen nur die ihres Teams. Angeben: Antrags-ID, Mitarbeiter:in-ID oder -Name oder Beginn (mindestens eines). Bei mehreren Treffen werden die Kandidaten mit IDs gelistet.",
-			Roles:       []string{"office", "pdl", "teamlead", "field"},
+			Permission:  "abwesenheiten.beantragen",
 			Write:       true,
 			InputSchema: object(map[string]any{
 				"absenceId":    str("ID der Abwesenheit. Antrags-ID, Mitarbeiter:in-ID, Name oder Beginn angeben."),
@@ -54,7 +53,7 @@ func absenceTravelTools() []Tool {
 			Name:        "request_absence",
 			Title:       "Abwesenheit beantragen",
 			Description: "Beantragt Urlaub oder eine sonstige Abwesenheit bzw. meldet Krankheit. Es gelten dieselben Regeln wie in der App: keine Überschneidung, genug Resturlaub, Urlaub nicht über den Jahreswechsel. Krankmeldungen gelten sofort, Urlaub braucht eine Genehmigung. Feldkräfte beantragen für sich selbst, Büro, PDL und Teamleitung für Mitarbeiter:innen (ID oder Name; ihres Teams bei Teamleitung).",
-			Roles:       []string{"office", "pdl", "teamlead", "field"},
+			Permission:  "abwesenheiten.beantragen",
 			Write:       true,
 			InputSchema: object(map[string]any{
 				"type":         map[string]any{"type": "string", "description": "vacation (Urlaub), sick (Krankheit) oder other (Sonstiges)"},
@@ -71,7 +70,7 @@ func absenceTravelTools() []Tool {
 			Title:       "Fahrtkostenabrechnung ablehnen",
 			Idempotent:  true,
 			Description: "Lehnt die eingereichte Monatsabrechnung mit einem Grund ab. Angeben: Abrechnungs-ID oder ID bzw. Name der Mitarbeiter:in (mindestens eines) und den Grund. Bei mehreren Treffen werden die Kandidaten mit IDs gelistet.",
-			Roles:       approvers,
+			Permission:  "fahrtkostenabrechnungen.freigeben",
 			Write:       true,
 			InputSchema: object(map[string]any{
 				"statementId":  str("ID der Abrechnung. Abrechnungs-ID, Mitarbeiter:in-ID oder Name angeben."),
@@ -86,7 +85,7 @@ func absenceTravelTools() []Tool {
 			Title:       "Fahrtkostenabrechnung einreichen",
 			Idempotent:  true,
 			Description: "Reicht eine Monatsabrechnung im Status Entwurf oder abgelehnt zur Genehmigung ein. Die Summen werden aus den zugeordneten Fahrten neu berechnet. Feldkräfte reichen nur ihre eigene Abrechnung ein. Angeben: Abrechnungs-ID, Mitarbeiter:in-ID oder -Name oder Monat (mindestens eines). Bei mehreren Treffen werden die Kandidaten mit IDs gelistet.",
-			Roles:       []string{"office", "pdl", "teamlead", "field"},
+			Permission:  "fahrtkostenabrechnungen.einreichen",
 			Write:       true,
 			InputSchema: object(map[string]any{
 				"statementId":  str("ID der Abrechnung. Abrechnungs-ID, Mitarbeiter:in-ID, Name oder Monat angeben."),
@@ -114,21 +113,21 @@ func statementResult(flag string, s TravelStatement) map[string]any {
 	}
 }
 
-// ownEmployee is the employee the caller is limited to when permission reaches
-// only their own records, "" otherwise.
-func (tc *ToolContext) ownEmployee(permission string) string {
-	if ownOnly(tc.Claims, permission) {
+// ownEmployee is the employee the caller is limited to when the running tool's
+// permission reaches only their own records, "" otherwise.
+func (tc *ToolContext) ownEmployee() string {
+	if ownOnly(tc.Claims, tc.Permission) {
 		return tc.Claims.EmployeeID
 	}
 	return ""
 }
 
 // pickAbsence resolves the one absence a tool refers to inside the reach of
-// permission (team scope, or only the own record). An explicit ID is
+// the tool's permission (team scope, or only the own record). An explicit ID is
 // looked up whatever its status, so a wrong state is reported as such; a name
 // or date only matches absences in one of the statuses, and with notOver
 // also only those not yet over.
-func (tc *ToolContext) pickAbsence(permission, absenceID, employeeID, name, startDate string, statuses []string, notOver bool) (candidate, error) {
+func (tc *ToolContext) pickAbsence(absenceID, employeeID, name, startDate string, statuses []string, notOver bool) (candidate, error) {
 	over := ""
 	if notOver {
 		over = " AND ($2<>'' OR a.end_date >= CURRENT_DATE)"
@@ -144,10 +143,10 @@ func (tc *ToolContext) pickAbsence(permission, absenceID, employeeID, name, star
 		  AND ($6='' OR a.start_date=NULLIF($6,'')::date) AND ($7='' OR e.id::text=$7)
 		  AND `+teamScopeCond("e.team", 8)+`
 		ORDER BY a.start_date, a.id`,
-		tc.withTeamScope(permission, tc.TenantID, absenceID, statuses, employeeID, name, startDate, tc.ownEmployee(permission))...)
+		tc.withTeamScope(tc.TenantID, absenceID, statuses, employeeID, name, startDate, tc.ownEmployee())...)
 }
 
-func (tc *ToolContext) pickStatement(permission, statementID, employeeID, name, month string, statuses []string) (candidate, error) {
+func (tc *ToolContext) pickStatement(statementID, employeeID, name, month string, statuses []string) (candidate, error) {
 	return tc.pick("Fahrtkostenabrechnung", "statementId", name, `
 		SELECT ts.id::text, e.first_name || ' ' || e.last_name,
 		       to_char(ts.period_start,'DD.MM.YYYY') || '–' || to_char(ts.period_end,'DD.MM.YYYY')
@@ -159,7 +158,7 @@ func (tc *ToolContext) pickStatement(permission, statementID, employeeID, name, 
 		  AND ($6='' OR to_char(ts.period_start,'YYYY-MM')=$6) AND ($7='' OR e.id::text=$7)
 		  AND `+teamScopeCond("e.team", 8)+`
 		ORDER BY ts.period_start, ts.id`,
-		tc.withTeamScope(permission, tc.TenantID, statementID, statuses, employeeID, name, month, tc.ownEmployee(permission))...)
+		tc.withTeamScope(tc.TenantID, statementID, statuses, employeeID, name, month, tc.ownEmployee())...)
 }
 
 func runRejectAbsence(tc *ToolContext, args map[string]any) (any, error) {
@@ -167,7 +166,7 @@ func runRejectAbsence(tc *ToolContext, args map[string]any) (any, error) {
 	if name == "" && employeeID == "" && absenceID == "" {
 		return nil, fmt.Errorf("absenceId, employeeId oder employeeName ist erforderlich")
 	}
-	absence, err := tc.pickAbsence("abwesenheiten.freigeben", absenceID, employeeID, name, "", []string{"requested"}, false)
+	absence, err := tc.pickAbsence(absenceID, employeeID, name, "", []string{"requested"}, false)
 	if err != nil {
 		return nil, err
 	}
@@ -188,7 +187,7 @@ func runCancelAbsence(tc *ToolContext, args map[string]any) (any, error) {
 			return nil, fmt.Errorf("startDate muss YYYY-MM-DD sein")
 		}
 	}
-	absence, err := tc.pickAbsence("abwesenheiten.beantragen", absenceID, employeeID, name, start, []string{"requested", "approved"}, true)
+	absence, err := tc.pickAbsence(absenceID, employeeID, name, start, []string{"requested", "approved"}, true)
 	if err != nil {
 		return nil, err
 	}
@@ -205,7 +204,7 @@ func runRequestAbsence(tc *ToolContext, args map[string]any) (any, error) {
 		Note: argString(args, "note"), EmployeeID: argString(args, "employeeId"),
 	}
 	// The core keeps own-scope callers on their own record whatever they pass.
-	if name := argString(args, "employeeName"); !ownOnly(tc.Claims, "abwesenheiten.beantragen") && (name != "" || req.EmployeeID != "") {
+	if name := argString(args, "employeeName"); !ownOnly(tc.Claims, tc.Permission) && (name != "" || req.EmployeeID != "") {
 		employee, err := tc.resolveEmployee(name, req.EmployeeID)
 		if err != nil {
 			return nil, err
@@ -224,7 +223,7 @@ func runRejectTravelStatement(tc *ToolContext, args map[string]any) (any, error)
 	if name == "" && employeeID == "" && statementID == "" {
 		return nil, fmt.Errorf("statementId, employeeId oder employeeName ist erforderlich")
 	}
-	statement, err := tc.pickStatement("fahrtkostenabrechnungen.freigeben", statementID, employeeID, name, "", []string{"submitted"})
+	statement, err := tc.pickStatement(statementID, employeeID, name, "", []string{"submitted"})
 	if err != nil {
 		return nil, err
 	}
@@ -245,7 +244,7 @@ func runSubmitTravelStatement(tc *ToolContext, args map[string]any) (any, error)
 			return nil, fmt.Errorf("month muss YYYY-MM sein")
 		}
 	}
-	statement, err := tc.pickStatement("fahrtkostenabrechnungen.einreichen", statementID, employeeID, name, month, []string{"draft", "rejected"})
+	statement, err := tc.pickStatement(statementID, employeeID, name, month, []string{"draft", "rejected"})
 	if err != nil {
 		return nil, err
 	}

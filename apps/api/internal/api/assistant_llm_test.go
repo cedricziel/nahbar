@@ -92,7 +92,7 @@ func recordingExecutor(results map[string]any) (toolExecutor, *[]string) {
 func TestRunLLMChatStopsAtIterationCap(t *testing.T) {
 	fake := newFakeLLM(t, toolCallReply([2]string{"whoami", "{}"}))
 	exec, called := recordingExecutor(map[string]any{"whoami": map[string]any{"role": "office"}})
-	res, err := runLLMChat(context.Background(), fake.client(), "office", toolsForRole("office"), assistantChatRequest{Message: "hi"}, exec, nil)
+	res, err := runLLMChat(context.Background(), fake.client(), "office", toolsFor(legacyGrants("office")), assistantChatRequest{Message: "hi"}, exec, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -112,7 +112,7 @@ func TestRunLLMChatCapsToolCallsPerStep(t *testing.T) {
 	}
 	fake := newFakeLLM(t, toolCallReply(many...), textReply("fertig"))
 	exec, called := recordingExecutor(map[string]any{"whoami": map[string]any{}})
-	if _, err := runLLMChat(context.Background(), fake.client(), "office", toolsForRole("office"), assistantChatRequest{Message: "hi"}, exec, nil); err != nil {
+	if _, err := runLLMChat(context.Background(), fake.client(), "office", toolsFor(legacyGrants("office")), assistantChatRequest{Message: "hi"}, exec, nil); err != nil {
 		t.Fatal(err)
 	}
 	if len(*called) != llmMaxCallsPerStep {
@@ -134,7 +134,7 @@ func TestRunLLMChatCapsToolCallsPerStep(t *testing.T) {
 func TestRunLLMChatReportsFailureAfterToolsRan(t *testing.T) {
 	fake := newFakeLLM(t, toolCallReply([2]string{"whoami", "{}"}), cannedReply{500, "down"})
 	exec, _ := recordingExecutor(map[string]any{"whoami": map[string]any{}})
-	res, err := runLLMChat(context.Background(), fake.client(), "office", toolsForRole("office"), assistantChatRequest{Message: "hi"}, exec, nil)
+	res, err := runLLMChat(context.Background(), fake.client(), "office", toolsFor(legacyGrants("office")), assistantChatRequest{Message: "hi"}, exec, nil)
 	if err == nil || len(res.Calls) != 1 || !res.Executed {
 		t.Fatalf("err %v, calls %d, executed %v: executed calls must be reported with the error", err, len(res.Calls), res.Executed)
 	}
@@ -144,7 +144,7 @@ func TestRunLLMChatHandlesBadArgumentsAndForwardsHistory(t *testing.T) {
 	fake := newFakeLLM(t, toolCallReply([2]string{"whoami", "{not json"}), textReply("ok"))
 	exec, called := recordingExecutor(map[string]any{"whoami": map[string]any{}})
 	history := []assistantMessage{{Role: "user", Content: "früher"}, {Role: "assistant", Content: "antwort"}, {Role: "system", Content: "ignoriert"}}
-	res, err := runLLMChat(context.Background(), fake.client(), "office", toolsForRole("office"), assistantChatRequest{Message: "jetzt", History: history}, exec, nil)
+	res, err := runLLMChat(context.Background(), fake.client(), "office", toolsFor(legacyGrants("office")), assistantChatRequest{Message: "jetzt", History: history}, exec, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -163,7 +163,7 @@ func TestRunLLMChatHandlesBadArgumentsAndForwardsHistory(t *testing.T) {
 func TestRunLLMChatRejectedCallIsNotAnExecution(t *testing.T) {
 	fake := newFakeLLM(t, toolCallReply([2]string{"whoami", "{not json"}), cannedReply{500, "down"})
 	exec, called := recordingExecutor(map[string]any{"whoami": map[string]any{}})
-	res, err := runLLMChat(context.Background(), fake.client(), "office", toolsForRole("office"), assistantChatRequest{Message: "hi"}, exec, nil)
+	res, err := runLLMChat(context.Background(), fake.client(), "office", toolsFor(legacyGrants("office")), assistantChatRequest{Message: "hi"}, exec, nil)
 	if err == nil || len(*called) != 0 || res.Executed {
 		t.Fatalf("err %v, executed %v: a rejected call must not block the rule-based fallback", err, res.Executed)
 	}
@@ -175,7 +175,7 @@ func TestRunLLMChatRejectedCallIsNotAnExecution(t *testing.T) {
 func TestRunLLMChatNormalizesEmptyArgumentsInTranscript(t *testing.T) {
 	fake := newFakeLLM(t, toolCallReply([2]string{"whoami", ""}), textReply("ok"))
 	exec, called := recordingExecutor(map[string]any{"whoami": map[string]any{}})
-	if _, err := runLLMChat(context.Background(), fake.client(), "office", toolsForRole("office"), assistantChatRequest{Message: "hi"}, exec, nil); err != nil {
+	if _, err := runLLMChat(context.Background(), fake.client(), "office", toolsFor(legacyGrants("office")), assistantChatRequest{Message: "hi"}, exec, nil); err != nil {
 		t.Fatal(err)
 	}
 	if len(*called) != 1 {
@@ -221,7 +221,7 @@ func TestRunLLMChatProposesWriteToolsInsteadOfRunningThem(t *testing.T) {
 		textReply("Bitte bestätigen."))
 	exec, executed := recordingExecutor(map[string]any{"whoami": map[string]any{}, "approve_absence": map[string]any{"approved": true}})
 	propose, proposed := recordingProposer()
-	res, err := runLLMChat(context.Background(), fake.client(), "office", toolsForRole("office"), assistantChatRequest{Message: "Genehmige Sabine"}, exec, propose)
+	res, err := runLLMChat(context.Background(), fake.client(), "office", toolsFor(legacyGrants("office")), assistantChatRequest{Message: "Genehmige Sabine"}, exec, propose)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -245,7 +245,7 @@ func TestRunLLMChatOnlyProposalsKeepTheFallbackOpen(t *testing.T) {
 	fake := newFakeLLM(t, toolCallReply([2]string{"create_client", `{"firstName":"A","lastName":"B","careLevel":1,"city":"C"}`}), cannedReply{500, "down"})
 	exec, executed := recordingExecutor(nil)
 	propose, _ := recordingProposer()
-	res, err := runLLMChat(context.Background(), fake.client(), "office", toolsForRole("office"), assistantChatRequest{Message: "hi"}, exec, propose)
+	res, err := runLLMChat(context.Background(), fake.client(), "office", toolsFor(legacyGrants("office")), assistantChatRequest{Message: "hi"}, exec, propose)
 	if err == nil || res.Executed || len(*executed) != 0 {
 		t.Fatalf("err %v, executed %v: nothing ran, so the router may answer", err, res.Executed)
 	}
@@ -259,7 +259,7 @@ func TestRunLLMChatCapsPendingActions(t *testing.T) {
 	fake := newFakeLLM(t, toolCallReply(many...))
 	exec, _ := recordingExecutor(nil)
 	propose, proposed := recordingProposer()
-	res, err := runLLMChat(context.Background(), fake.client(), "office", toolsForRole("office"), assistantChatRequest{Message: "hi"}, exec, propose)
+	res, err := runLLMChat(context.Background(), fake.client(), "office", toolsFor(legacyGrants("office")), assistantChatRequest{Message: "hi"}, exec, propose)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -323,7 +323,7 @@ func TestAssistantLLMIntegration(t *testing.T) {
 		if call["name"] != "whoami" || call["result"].(map[string]any)["role"] != "office" {
 			t.Fatalf("tool call: %v", call)
 		}
-		if got := len(fake.toolNames(0)); got != len(toolsForRole("office")) {
+		if got := len(fake.toolNames(0)); got != len(toolsFor(legacyGrants("office"))) {
 			t.Fatalf("office was offered %d tools", got)
 		}
 		last := fake.requests[1]["messages"].([]any)
