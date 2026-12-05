@@ -6,8 +6,12 @@ import 'package:nahbar/app_state.dart';
 import 'package:nahbar/palette/palette_panel.dart';
 import 'package:nahbar/theme.dart';
 
-void playRole(String access) =>
-    appState.openDemo(name: 'Test Person', demoRole: access, access: access);
+/// Plays the system role behind a legacy role name such as `teamlead`.
+void playRole(String role) => appState.openDemo(
+  name: 'Test Person',
+  demoRole: role,
+  access: Access.legacyRole(role),
+);
 
 /// A router whose pages only show their location, so tests see where the
 /// palette sent them.
@@ -20,7 +24,7 @@ GoRouter fakeRouter(String initial) => GoRouter(
       '/dashboard',
       '/clients/:id',
       '/visits/:id',
-      ...routeRoles.keys.where((p) => p != '/field'),
+      ...pageAccess.keys.where((p) => p != '/field'),
     ])
       GoRoute(
         path: path,
@@ -48,10 +52,7 @@ Future<GoRouter> pumpPaletteApp(
 }) async {
   final router = fakeRouter(at);
   await tester.pumpWidget(
-    MaterialApp.router(
-      theme: buildNahbarTheme(),
-      routerConfig: router,
-    ),
+    MaterialApp.router(theme: buildNahbarTheme(), routerConfig: router),
   );
   await tester.pumpAndSettle();
   return router;
