@@ -24,6 +24,7 @@ type DunningItem struct {
 	ClientID     string     `json:"clientId"`
 	ClientName   string     `json:"clientName"`
 	PayerName    string     `json:"payerName"`
+	PublicPayer  bool       `json:"publicPayer"`
 	DueDate      string     `json:"dueDate"`
 	DaysOverdue  int        `json:"daysOverdue"`
 	TotalCents   int        `json:"totalCents"`
@@ -48,6 +49,14 @@ type escalateDunningRequest struct {
 	// FromLevel is the level the caller saw; the escalation only applies while it is still current.
 	FromLevel *int   `json:"fromLevel"`
 	Note      string `json:"note"`
+}
+
+// dunningFee is the fee for escalating from level; public payers pay none.
+func dunningFee(fees [maxDunningLevel]int, level int, public bool) int {
+	if public {
+		return 0
+	}
+	return fees[level]
 }
 
 // dunningFees returns the fee in cents for levels 1..3 from the tenant settings.
@@ -105,7 +114,7 @@ func (s *Server) listDunning(w http.ResponseWriter, r *http.Request) {
 	rows, err := s.q(r).Query(r.Context(), `
 		SELECT i.id::text, COALESCE(i.number,''), i.client_id::text, c.first_name || ' ' || c.last_name,
 		       COALESCE(p.name,''), to_char(i.due_date,'YYYY-MM-DD'), (CURRENT_DATE - i.due_date)::int,
-		       i.total_cents, d.fees, d.level, d.last_sent
+		       i.total_cents, d.fees, d.level, d.last_sent, COALESCE(p.type,'')
 		FROM invoices i
 		JOIN clients c ON c.id=i.client_id
 		LEFT JOIN payers p ON p.id=i.payer_id
@@ -121,16 +130,20 @@ func (s *Server) listDunning(w http.ResponseWriter, r *http.Request) {
 	defer rows.Close()
 	items := make([]DunningItem, 0, 16)
 	for rows.Next() {
-		var it DunningItem
+		var (
+			it        DunningItem
+			payerType string
+		)
 		if err := rows.Scan(&it.InvoiceID, &it.Number, &it.ClientID, &it.ClientName, &it.PayerName, &it.DueDate,
-			&it.DaysOverdue, &it.TotalCents, &it.FeesCents, &it.Level, &it.LastSentAt); err != nil {
+			&it.DaysOverdue, &it.TotalCents, &it.FeesCents, &it.Level, &it.LastSentAt, &payerType); err != nil {
 			fail(w, http.StatusInternalServerError, "could not read dunning")
 			return
 		}
 		it.OpenCents = it.TotalCents + it.FeesCents
+		it.PublicPayer = isPublicPayerType(payerType)
 		if it.Level < maxDunningLevel {
 			it.NextLevel = it.Level + 1
-			it.NextFeeCents = fees[it.Level]
+			it.NextFeeCents = dunningFee(fees, it.Level, it.PublicPayer)
 		}
 		items = append(items, it)
 	}
@@ -196,14 +209,16 @@ func (s *Server) escalateDunning(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var (
-		status  string
-		total   int
-		overdue bool
+		status    string
+		total     int
+		overdue   bool
+		payerType string
 	)
 	err := s.q(r).QueryRow(r.Context(), `
-		SELECT i.status, i.total_cents, COALESCE(i.due_date < CURRENT_DATE, false)
-		FROM invoices i WHERE i.tenant_id=$1 AND i.id=$2 FOR UPDATE`, c.TenantID, id).
-		Scan(&status, &total, &overdue)
+		SELECT i.status, i.total_cents, COALESCE(i.due_date < CURRENT_DATE, false), COALESCE(p.type,'')
+		FROM invoices i LEFT JOIN payers p ON p.id=i.payer_id
+		WHERE i.tenant_id=$1 AND i.id=$2 FOR UPDATE OF i`, c.TenantID, id).
+		Scan(&status, &total, &overdue, &payerType)
 	if err != nil {
 		fail(w, http.StatusNotFound, "invoice not found")
 		return
@@ -238,7 +253,8 @@ func (s *Server) escalateDunning(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	next := level + 1
-	entry := DunningEntry{InvoiceID: id, Level: next, FeeCents: fees[level], Note: note}
+	entry := DunningEntry{InvoiceID: id, Level: next, Note: note,
+		FeeCents: dunningFee(fees, level, isPublicPayerType(payerType))}
 	err = s.q(r).QueryRow(r.Context(), `
 		INSERT INTO dunning_entries (tenant_id, invoice_id, level, fee_cents, note, created_by)
 		VALUES ($1,$2,$3,$4,$5,$6) RETURNING id::text, sent_at`,
@@ -288,10 +304,19 @@ func (s *Server) dunningLetterPDF(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not load invoice parties")
 		return
 	}
+	var payerType string
+	if inv.PayerID != nil && *inv.PayerID != "" {
+		if err := s.q(r).QueryRow(r.Context(), `SELECT type FROM payers WHERE tenant_id=$1 AND id=$2`,
+			c.TenantID, *inv.PayerID).Scan(&payerType); err != nil {
+			fail(w, http.StatusInternalServerError, "could not load invoice parties")
+			return
+		}
+	}
+	public := isPublicPayerType(payerType)
 	letter := pdf.Dunning{
 		Level: level, Number: inv.Number, SentAt: deDay(*sentAt),
 		Deadline:     deDay(sentAt.AddDate(0, 0, dunningGraceDays)),
-		InvoiceCents: inv.TotalCents, FeeCents: feeCents,
+		InvoiceCents: inv.TotalCents, FeeCents: feeCents, PublicPayer: public,
 	}
 	if inv.IssuedAt != nil {
 		letter.InvoiceDate = deDay(*inv.IssuedAt)
@@ -304,5 +329,9 @@ func (s *Server) dunningLetterPDF(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not render pdf")
 		return
 	}
-	writePDF(w, "Mahnung_"+inv.Number+"_Stufe"+strconv.Itoa(level), body)
+	name := "Mahnung_"
+	if public {
+		name = "Zahlungserinnerung_"
+	}
+	writePDF(w, name+inv.Number+"_Stufe"+strconv.Itoa(level), body)
 }

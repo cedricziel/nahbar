@@ -667,12 +667,15 @@ class BillablePreview {
 /// Fee in cents for dunning levels 1..3 unless the tenant configures its own.
 const defaultDunningFees = [0, 500, 1000];
 
-String dunningLevelLabel(int level) => switch (level) {
-  1 => 'Erinnerung',
-  2 => '1. Mahnung',
-  3 => '2. Mahnung',
-  _ => 'Überfällig',
-};
+/// Public payers (Pflegekasse, Sozialamt) get reminders without fees instead
+/// of dunning letters.
+String dunningLevelLabel(int level, {bool publicPayer = false}) =>
+    switch (level) {
+      1 => 'Erinnerung',
+      2 => publicPayer ? '2. Erinnerung' : '1. Mahnung',
+      3 => publicPayer ? '3. Erinnerung' : '2. Mahnung',
+      _ => 'Überfällig',
+    };
 
 /// An overdue invoice together with its dunning state.
 class DunningItem {
@@ -688,6 +691,7 @@ class DunningItem {
     required this.level,
     required this.nextFeeCents,
     this.lastSentAt,
+    this.publicPayer = false,
   });
 
   factory DunningItem.fromInvoice(Invoice invoice) => DunningItem(
@@ -717,9 +721,17 @@ class DunningItem {
   final int level;
   final int nextFeeCents;
   final DateTime? lastSentAt;
+  final bool publicPayer;
 
   int get openCents => totalCents + feesCents;
   int get nextLevel => level < defaultDunningFees.length ? level + 1 : 0;
+  String get levelLabel => dunningLevelLabel(level, publicPayer: publicPayer);
+  String get nextLevelLabel =>
+      dunningLevelLabel(nextLevel, publicPayer: publicPayer);
+  String get payerLine =>
+      publicPayer ? '$payerName · ohne Gebühren' : payerName;
+  String get letterName => publicPayer ? 'Zahlungserinnerung' : 'Mahnung';
+  String get actionLabel => publicPayer ? 'Erinnern' : 'Mahnung';
 }
 
 class Invoice {

@@ -98,7 +98,8 @@ class _DunningFeesCardState extends State<DunningFeesCard> {
       title: 'Mahngebühren',
       subtitle:
           'Gebühr je Stufe. Eine Änderung gilt für die nächste Mahnung; '
-          'bereits erhobene Gebühren bleiben unverändert.',
+          'bereits erhobene Gebühren bleiben unverändert. Öffentliche '
+          'Kostenträger wie Pflegekasse und Sozialamt zahlen keine Gebühren.',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

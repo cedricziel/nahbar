@@ -6,12 +6,14 @@ import (
 )
 
 // Dunning is one dunning letter. FeeCents is the sum of the fees charged up to
-// and including this level.
+// and including this level. A public payer (Pflegekasse, Sozialamt) gets
+// payment reminders instead of dunning letters.
 type Dunning struct {
 	Level                                  int
 	Number                                 string
 	InvoiceDate, DueDate, SentAt, Deadline string
 	InvoiceCents, FeeCents                 int
+	PublicPayer                            bool
 }
 
 const lastDunningLevel = 3
@@ -25,8 +27,20 @@ var dunningIntros = [...]string{
 	"trotz Zahlungserinnerung und 1. Mahnung konnten wir für die unten genannte Rechnung bisher keinen Zahlungseingang feststellen.",
 }
 
+var reminderTitles = [...]string{"", "Zahlungserinnerung", "2. Zahlungserinnerung", "3. Zahlungserinnerung"}
+
+var reminderIntros = [...]string{
+	"",
+	dunningIntros[1],
+	"wir hatten Sie bereits an die unten genannte Rechnung erinnert, konnten bisher aber keinen Zahlungseingang feststellen.",
+	"trotz unserer bisherigen Zahlungserinnerungen konnten wir für die unten genannte Rechnung noch keinen Zahlungseingang feststellen. Bitte teilen Sie uns mit, falls Ihnen für die Bearbeitung Unterlagen fehlen.",
+}
+
 func DunningPDF(p Provider, r Recipient, d Dunning) ([]byte, error) {
-	title := dunningTitles[d.Level]
+	title, intro := dunningTitles[d.Level], dunningIntros[d.Level]
+	if d.PublicPayer {
+		title, intro = reminderTitles[d.Level], reminderIntros[d.Level]
+	}
 	doc := newDocument(title+" "+d.Number, p.Name, 24)
 
 	const width = 170.0
@@ -62,7 +76,7 @@ func DunningPDF(p Provider, r Recipient, d Dunning) ([]byte, error) {
 	set("", 10)
 	paragraph("Sehr geehrte Damen und Herren,")
 	doc.Ln(3)
-	paragraph(dunningIntros[d.Level])
+	paragraph(intro)
 	doc.Ln(4)
 
 	row := func(label, value string, bold bool) {
@@ -88,7 +102,7 @@ func DunningPDF(p Provider, r Recipient, d Dunning) ([]byte, error) {
 
 	set("", 10)
 	paragraph("Bitte überweisen Sie den offenen Betrag bis zum " + d.Deadline + " unter Angabe der Rechnungsnummer.")
-	if d.Level == lastDunningLevel {
+	if d.Level == lastDunningLevel && !d.PublicPayer {
 		doc.Ln(3)
 		paragraph("Sollte der Betrag bis dahin nicht bei uns eingehen, behalten wir uns weitere Schritte vor.")
 	}

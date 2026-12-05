@@ -235,3 +235,37 @@ func TestDunningConcurrentEscalationAppliesOnce(t *testing.T) {
 		t.Fatalf("concurrent escalation left %d entries", len(history))
 	}
 }
+
+func (e *itEnv) invoiceForPayer(t *testing.T, fx tenantFx, payerType string) string {
+	t.Helper()
+	id := e.overdueInvoice(t, fx, "issued", 10000, 20)
+	payer := e.scalar(t, `INSERT INTO payers (tenant_id, name, type) VALUES ($1,$2,$2) RETURNING id::text`, fx.ID, payerType)
+	e.exec(t, `UPDATE invoices SET payer_id=$1 WHERE id=$2`, payer, id)
+	return id
+}
+
+func TestDunningFeesDependOnPayerType(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	office := fx.Tokens["office"]
+	for payerType, public := range map[string]bool{
+		"pflegekasse": true, "social_welfare": true, "municipality": true,
+		"private_insurance": false, "self_payer": false, "other": false,
+	} {
+		id := e.invoiceForPayer(t, fx, payerType)
+		wantFees := []float64{0, 500, 1000}
+		if public {
+			wantFees = []float64{0, 0, 0}
+		}
+		item := dunningItem(e.expect(t, 200, "GET", "/api/v1/dunning", office, nil), id)
+		if item["publicPayer"] != public {
+			t.Fatalf("%s: %v", payerType, item)
+		}
+		for level, want := range wantFees {
+			entry := e.expect(t, 201, "POST", "/api/v1/invoices/"+id+"/dunning", office, map[string]any{"fromLevel": level})
+			if entry["feeCents"] != want {
+				t.Fatalf("%s level %d: fee %v, want %v", payerType, level+1, entry["feeCents"], want)
+			}
+		}
+	}
+}
