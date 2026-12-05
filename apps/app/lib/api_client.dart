@@ -576,6 +576,60 @@ class ApiClient {
     );
   }
 
+  static Json _actualTimes(DateTime start, DateTime end, String reason) => {
+    'actualStart': start.toUtc().toIso8601String(),
+    'actualEnd': end.toUtc().toIso8601String(),
+    'reason': reason,
+  };
+
+  /// Marks a planned or running visit as `cancelled` (by the client) or
+  /// `missed`.
+  Future<Visit> cancelVisit(
+    String visitId, {
+    required String status,
+    required String reason,
+    required bool shortNotice,
+  }) async => visitFromJson(
+    await _request(
+      '/visits/$visitId/cancel',
+      data: {'status': status, 'reason': reason, 'shortNotice': shortNotice},
+    ),
+  );
+
+  /// Sets the actual times of a visit and completes it.
+  Future<Visit> correctVisitTimes(
+    String visitId, {
+    required DateTime start,
+    required DateTime end,
+    required String reason,
+  }) async => visitFromJson(
+    await _request(
+      '/visits/$visitId/actual-times',
+      method: 'PUT',
+      data: _actualTimes(start, end, reason),
+    ),
+  );
+
+  /// Adds a completed past visit.
+  Future<Visit> addVisitAfterTheFact({
+    required String clientId,
+    required String employeeId,
+    required String serviceTypeId,
+    required DateTime start,
+    required DateTime end,
+    required String reason,
+  }) async => visitFromJson(
+    await _request(
+      '/visits',
+      data: {
+        'clientId': clientId,
+        'employeeId': employeeId,
+        'serviceTypeId': serviceTypeId,
+        ..._actualTimes(start, end, reason),
+      },
+    ),
+  );
+
   /// Saves [assignment] over its series and returns the soft warnings.
   Future<List<String>> updateAssignment(Assignment assignment) async =>
       _warningsOf(

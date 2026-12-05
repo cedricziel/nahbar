@@ -394,6 +394,10 @@ Visit visitFromJson(Json row) => Visit(
   publishState: row.text('publishState').isEmpty
       ? 'published'
       : row.text('publishState'),
+  statusReason: row.text('statusReason'),
+  shortNotice: row['shortNotice'] == true,
+  correctionReason: row.text('correctionReason'),
+  manualEntry: row['manualEntry'] == true,
 );
 
 Trip tripFromJson(Json row) => Trip(
