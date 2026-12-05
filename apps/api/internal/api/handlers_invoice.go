@@ -18,10 +18,14 @@ const invoiceSelect = `
 	SELECT i.id::text, COALESCE(i.number,''), i.client_id::text, c.first_name || ' ' || c.last_name,
 	       COALESCE(i.payer_id::text,''), COALESCE(p.name,''),
 	       to_char(i.period_start,'YYYY-MM-DD'), to_char(i.period_end,'YYYY-MM-DD'),
-	       i.status, i.subtotal_cents, i.total_cents, i.issued_at, i.due_date, i.paid_at, i.notes, pay.paid, pay.cut
+	       i.status, i.subtotal_cents, i.total_cents, i.issued_at, i.due_date, i.paid_at, i.notes, pay.paid, pay.cut,
+	       i.split_from_invoice_id::text, sp.id, sp.number
 	FROM invoices i
 	JOIN clients c ON c.id=i.client_id
-	LEFT JOIN payers p ON p.id=i.payer_id` + invoicePaymentSums
+	LEFT JOIN payers p ON p.id=i.payer_id
+	LEFT JOIN LATERAL (SELECT s.id::text AS id, s.number FROM invoices s
+	                   WHERE s.tenant_id=i.tenant_id AND s.split_from_invoice_id=i.id
+	                     AND s.split_from_invoice_id IS NOT NULL LIMIT 1) sp ON true` + invoicePaymentSums
 
 type generateInvoiceRequest struct {
 	ClientID    string  `json:"clientId"`
@@ -38,6 +42,9 @@ type issueInvoiceRequest struct {
 	// ConfirmAssignment issues a payer invoice for a period the
 	// Abtretungserklärung does not cover.
 	ConfirmAssignment bool `json:"confirmAssignment"`
+	// SplitBudget issues the covered part of an overrun to the payer and the
+	// rest as a private invoice.
+	SplitBudget bool `json:"splitBudget"`
 }
 
 type cancelInvoiceRequest struct {
@@ -396,6 +403,9 @@ func (e actionEnv) issueInvoice(id string, req issueInvoiceRequest) (Invoice, *a
 	if status != "draft" {
 		return Invoice{}, refuse(http.StatusConflict, "only draft invoices can be issued")
 	}
+	if req.SplitBudget && req.OverrideBudget {
+		return Invoice{}, refuse(http.StatusBadRequest, "choose either to split or to override the budget")
+	}
 	if lineCount == 0 {
 		return Invoice{}, refuse(http.StatusConflict, "invoice has no lines")
 	}
@@ -417,21 +427,28 @@ func (e actionEnv) issueInvoice(id string, req issueInvoiceRequest) (Invoice, *a
 			"periodStart": period[0], "periodEnd": period[1]}
 	}
 	var override map[string]any
+	split := 0
 	if toPayer {
 		// Serialises issuing per client, so two invoices cannot both spend the same balance.
 		if _, err := e.Q.Exec(e.Ctx, `SELECT pg_advisory_xact_lock(hashtext($1))`,
 			c.TenantID+":budget:"+clientID); err != nil {
 			return Invoice{}, refuse(http.StatusInternalServerError, "could not lock budget")
 		}
-		shortfall, err := budgetShortfall(e.Ctx, e.Q, c.TenantID, clientID, id)
+		// An invoice without visits bills 0 and uses no budget.
+		covered, billed, err := budgetCoverage(e.Ctx, e.Q, c.TenantID, clientID, id)
 		if err != nil {
 			return Invoice{}, refuse(http.StatusInternalServerError, "could not check budget")
 		}
-		if shortfall > 0 {
-			covered := max(total-shortfall, 0)
-			if !req.OverrideBudget {
-				return Invoice{}, refuseBudgetExceeded(total, covered)
-			}
+		shortfall := billed - covered
+		switch {
+		case shortfall <= 0:
+		case req.SplitBudget && covered == 0:
+			return Invoice{}, refuse(http.StatusConflict, "the budget covers nothing of this invoice")
+		case req.SplitBudget:
+			split = shortfall
+		case !req.OverrideBudget:
+			return Invoice{}, refuseBudgetExceeded(total, covered)
+		default:
 			reason := strings.TrimSpace(req.OverrideReason)
 			if reason == "" {
 				return Invoice{}, refuse(http.StatusBadRequest, "a reason is required to exceed the budget")
@@ -453,6 +470,13 @@ func (e actionEnv) issueInvoice(id string, req issueInvoiceRequest) (Invoice, *a
 		return Invoice{}, refuse(http.StatusInternalServerError, "could not issue invoice")
 	}
 	after := map[string]any{"status": "issued", "number": number}
+	if split > 0 {
+		splitAudit, refusal := e.splitOverrun(id, number, split)
+		if refusal != nil {
+			return Invoice{}, refusal
+		}
+		after["budgetSplit"] = splitAudit
+	}
 	if override != nil {
 		after["budgetOverride"] = override
 	}
@@ -709,7 +733,8 @@ func scanInvoice(row interface{ Scan(...any) error }) (Invoice, error) {
 	var dueDate *time.Time
 	err := row.Scan(&item.ID, &item.Number, &item.ClientID, &item.ClientName, &item.PayerID, &item.PayerName,
 		&item.PeriodStart, &item.PeriodEnd, &item.Status, &item.SubtotalCents, &item.TotalCents,
-		&item.IssuedAt, &dueDate, &item.PaidAt, &item.Notes, &item.PaidCents, &item.CutCents)
+		&item.IssuedAt, &dueDate, &item.PaidAt, &item.Notes, &item.PaidCents, &item.CutCents,
+		&item.SplitFromInvoiceID, &item.SplitInvoiceID, &item.SplitInvoiceNumber)
 	if err != nil {
 		return item, err
 	}
