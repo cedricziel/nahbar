@@ -493,19 +493,31 @@ class AppState extends ChangeNotifier {
   Future<List<UserAccount>> getUsers() => _api.users();
   Future<({UserAccount user, PasswordLink link})> createUser({
     required String email,
-    required String role,
+    required List<String> roles,
     String? employeeId,
     String? clientId,
   }) => _api.createUser(
     email: email,
-    role: role,
+    roles: roles,
     employeeId: employeeId,
     clientId: clientId,
   );
   Future<UserAccount> setUserBlocked(String id, {required bool blocked}) =>
       _api.setUserBlocked(id, blocked: blocked);
-  Future<UserAccount> changeUserRole(String id, String role) =>
-      _api.changeUserRole(id, role);
+  Future<UserAccount> setUserRoles(String id, List<String> roles) =>
+      _api.setUserRoles(id, roles);
+
+  /// The roles to pick from on "Benutzer & Zugänge". An API without `/roles`
+  /// knows only the system roles, one per login ([single]).
+  Future<RoleChoices> getAssignableRoles() async {
+    try {
+      return (roles: await _api.roles(), single: false);
+    } on ApiError catch (error) {
+      if (error.status != 404) rethrow;
+      return (roles: systemRoles, single: true);
+    }
+  }
+
   Future<PasswordLink> resetUserPassword(String id) =>
       _api.resetUserPassword(id);
 

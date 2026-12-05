@@ -10,10 +10,14 @@ import 'package:nahbar/screens/users.dart';
 
 import 'support/fake_api.dart';
 
+/// A login as the API sends it: with one legacy [role], or with [roles] as
+/// an API with several roles per login does.
 Map<String, dynamic> _user(
   String id,
   String name, {
   String role = 'field',
+  List<Map<String, dynamic>>? roles,
+  String? clientId,
   bool active = true,
   bool hasPassword = true,
   String? linkExpiresAt,
@@ -22,16 +26,48 @@ Map<String, dynamic> _user(
   'id': id,
   'email': '$id@example.de',
   'name': name,
-  'role': role,
+  if (roles != null) 'roles': roles else 'role': role,
   'team': '',
-  'employeeId': null,
-  'clientId': null,
+  'employeeId': clientId == null ? 'e-$id' : null,
+  'clientId': clientId,
   'active': active,
   'hasPassword': hasPassword,
   'linkExpiresAt': linkExpiresAt,
   'createdAt': '2026-12-01T09:00:00Z',
   'manageable': manageable,
 };
+
+Map<String, dynamic> _ref(String key, String name, {bool system = true}) => {
+  'key': key,
+  'name': name,
+  'system': system,
+};
+
+Map<String, dynamic> _role(
+  String key,
+  String name,
+  List<String> permissions, {
+  String kind = 'personal',
+  bool system = true,
+}) => {
+  'key': key,
+  'name': name,
+  'kind': kind,
+  'system': system,
+  'permissions': permissions,
+  'userCount': 0,
+};
+
+final _roles = [
+  _role('buero', 'Büro / Verwaltung', permissionModules.keys.toList()),
+  _role('teamleitung', 'Teamleitung', ['uebersicht.lesen:team']),
+  _role('betreuungskraft', 'Betreuungskraft', ['einsaetze.lesen:eigene']),
+  _role('kunde', 'Kunde', ['rechnungen.lesen:eigene'], kind: 'kunde'),
+  _role('abrechnung', 'Abrechnungskraft', [
+    'rechnungen.lesen:alle',
+    'mandant.verwalten',
+  ], system: false),
+];
 
 const _link = {
   'token': 'geheim-123',
@@ -57,13 +93,28 @@ void main() {
         });
   });
 
-  FakeApi api() => FakeApi((RequestOptions request) {
-    if (request.method != 'GET') bodies.add('${request.path} ${request.data}');
-    return switch ('${request.method} ${request.uri.path}') {
+  /// The API of a tenant. [rolesApi] false answers as an API before
+  /// `/roles`; [refuse] answers role changes with that error.
+  FakeApi api({bool rolesApi = true, FakeHttpError? refuse}) => FakeApi((
+    RequestOptions request,
+  ) {
+    if (request.method != 'GET') {
+      bodies.add('${request.method} ${request.path} ${request.data}');
+    }
+    final route = '${request.method} ${request.uri.path}';
+    if (route.startsWith('PUT') && refuse != null) throw refuse;
+    if (!rolesApi && route.contains('roles')) {
+      throw const FakeHttpError(404);
+    }
+    return switch (route) {
       'GET /api/v1/users' => {
         'items': [
           _user('u1', 'Anna Büro', role: 'office', manageable: false),
-          _user('u2', 'Ben Feld'),
+          _user(
+            'u2',
+            'Ben Feld',
+            roles: [_ref('betreuungskraft', 'Betreuungskraft')],
+          ),
           _user('u3', 'Cem Gesperrt', active: false),
           _user(
             'u4',
@@ -71,19 +122,30 @@ void main() {
             hasPassword: false,
             linkExpiresAt: '2026-12-07T11:00:00',
           ),
+          _user('u6', 'Klara Kundin', role: 'client', clientId: 'c1'),
         ],
       },
+      'GET /api/v1/roles' => {'items': _roles},
       'POST /api/v1/users' => {
         'user': _user('u5', 'Erika Muster', hasPassword: false),
         'link': _link,
       },
+      'PUT /api/v1/users/u2/roles' ||
+      'PUT /api/v1/users/u2/role' => _user('u2', 'Ben Feld'),
       'POST /api/v1/users/u2/block' => _user('u2', 'Ben Feld', active: false),
       'POST /api/v1/users/u2/password-reset' => {..._link, 'purpose': 'reset'},
       _ => throw StateError('unexpected ${request.method} ${request.path}'),
     };
   });
 
-  Future<void> pump(WidgetTester tester, AppState state) async {
+  Future<void> pump(
+    WidgetTester tester,
+    AppState state, {
+    double width = 1280,
+  }) async {
+    tester.view.physicalSize = Size(width, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -94,25 +156,129 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('lists logins with their state and fits 320 px', (tester) async {
-    tester.view.physicalSize = const Size(320, 900);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    await pump(tester, api().state());
+  Future<void> openMenu(WidgetTester tester, String name, String item) async {
+    await tester.tap(find.byTooltip('Aktionen für $name'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(item).last);
+    await tester.pumpAndSettle();
+  }
 
-    expect(find.text('Büro · Aktiv'), findsOneWidget);
-    expect(find.text('Betreuungskraft · Gesperrt'), findsOneWidget);
-    expect(
-      find.text('Betreuungskraft · Link offen bis 07.12.2026, 11:00'),
-      findsOneWidget,
+  Iterable<String> offered(WidgetTester tester) => tester
+      .widgetList<FilterChip>(find.byType(FilterChip))
+      .map((chip) => (chip.label as Text).data!);
+
+  for (final width in [320.0, 1280.0]) {
+    testWidgets('lists logins with roles as chips at ${width.toInt()} px', (
+      tester,
+    ) async {
+      await pump(tester, api().state(), width: width);
+
+      expect(find.text('Büro / Verwaltung'), findsOneWidget);
+      expect(find.text('Betreuungskraft'), findsNWidgets(3));
+      expect(find.text('Gesperrt'), findsOneWidget);
+      expect(find.text('Link offen bis 07.12.2026, 11:00'), findsOneWidget);
+      // Only logins the API marks as manageable get an action menu.
+      expect(find.byTooltip('Aktionen für Anna Büro'), findsNothing);
+      expect(find.byTooltip('Aktionen für Ben Feld'), findsOneWidget);
+
+      await openMenu(tester, 'Ben Feld', 'Rollen ändern');
+      expect(offered(tester), contains('Teamleitung'));
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  test('reads a login with a legacy role or with several roles', () {
+    final legacy = UserAccount.fromJson(_user('u1', 'Anna', role: 'teamlead'));
+    expect(legacy.roles.map((r) => (r.key, r.name, r.system)), [
+      ('teamleitung', 'Teamleitung', true),
+    ]);
+
+    final several = UserAccount.fromJson(
+      _user(
+        'u2',
+        'Ben',
+        roles: [
+          _ref('teamleitung', 'Teamleitung'),
+          _ref('abrechnung', 'Abrechnungskraft', system: false),
+        ],
+      ),
     );
-    // Only logins the API marks as manageable get an action menu.
-    expect(find.byTooltip('Aktionen für Anna Büro'), findsNothing);
-    expect(find.byTooltip('Aktionen für Ben Feld'), findsOneWidget);
-    expect(tester.takeException(), isNull);
+    expect(several.roles.map((r) => r.key), ['teamleitung', 'abrechnung']);
+    expect(several.roles.last.system, isFalse);
+    expect(several.kind, 'personal');
   });
 
-  testWidgets('a new login shows its link once with a copy button', (
+  testWidgets('assigns two roles to a login', (tester) async {
+    await pump(tester, api().state());
+
+    await openMenu(tester, 'Ben Feld', 'Rollen ändern');
+    await tester.tap(find.byKey(const ValueKey('pick-teamleitung')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Speichern'));
+    await tester.pumpAndSettle();
+
+    expect(bodies, [
+      'PUT /users/u2/roles {roles: [betreuungskraft, teamleitung]}',
+    ]);
+    expect(find.text('Rollen von Ben Feld'), findsNothing);
+  });
+
+  testWidgets('an API without several roles takes one the old way', (
+    tester,
+  ) async {
+    await pump(tester, api(rolesApi: false).state());
+
+    await openMenu(tester, 'Ben Feld', 'Rollen ändern');
+    await tester.tap(find.byKey(const ValueKey('pick-teamleitung')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Speichern'));
+    await tester.pumpAndSettle();
+
+    expect(bodies, [
+      'PUT /users/u2/roles {roles: [teamleitung]}',
+      'PUT /users/u2/role {role: teamlead}',
+    ]);
+  });
+
+  testWidgets('offers only roles of the login kind', (tester) async {
+    await pump(tester, api().state());
+
+    await openMenu(tester, 'Klara Kundin', 'Rollen ändern');
+    expect(offered(tester), ['Kunde']);
+  });
+
+  testWidgets('hides roles beyond the own rights', (tester) async {
+    final state = api().state()..openDemo(access: Access.systemRole('pdl'));
+    await pump(tester, state);
+
+    await openMenu(tester, 'Ben Feld', 'Rollen ändern');
+    expect(offered(tester), ['Teamleitung', 'Betreuungskraft']);
+  });
+
+  for (final (refusal, text) in [
+    (
+      const FakeHttpError(409, {'reason': 'last_office'}),
+      'Mindestens ein aktiver Zugang muss die Rolle „Büro / Verwaltung“ '
+          'behalten.',
+    ),
+    (
+      const FakeHttpError(400, {'reason': 'role_kind'}),
+      'Diese Rollen passen nicht zum Zugang: Kundenzugänge erhalten nur '
+          'Kundenrollen, alle anderen nur Rollen für Personal.',
+    ),
+  ]) {
+    testWidgets('explains ${refusal.body['reason']} in German', (tester) async {
+      await pump(tester, api(refuse: refusal).state());
+
+      await openMenu(tester, 'Ben Feld', 'Rollen ändern');
+      await tester.tap(find.text('Speichern'));
+      await tester.pumpAndSettle();
+
+      expect(find.text(text), findsOneWidget);
+    });
+  }
+
+  testWidgets('a new login gets several roles and shows its link once', (
     tester,
   ) async {
     final state = api().state();
@@ -120,19 +286,26 @@ void main() {
 
     await tester.tap(find.text('Zugang anlegen'));
     await tester.pumpAndSettle();
+    expect(offered(tester), [
+      'Büro / Verwaltung',
+      'Teamleitung',
+      'Betreuungskraft',
+      'Abrechnungskraft',
+    ]);
     await tester.tap(find.text('Mitarbeiter:in'));
     await tester.pumpAndSettle();
     final employee = state.employees.first;
     await tester.tap(find.text(employee.name).last);
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('pick-abrechnung')));
     await tester.enterText(find.byType(TextField), ' neu@example.de ');
     await tester.tap(find.text('Anlegen und Link erzeugen'));
     await tester.pumpAndSettle();
 
-    expect(
-      bodies.single,
-      '/users {email: neu@example.de, role: field, employeeId: ${employee.id}}',
-    );
+    expect(bodies, [
+      'POST /users {email: neu@example.de, roles: [betreuungskraft, '
+          'abrechnung], employeeId: ${employee.id}}',
+    ]);
     expect(find.text('Einladungslink'), findsOneWidget);
     final link = tester
         .widget<SelectableText>(find.byKey(const Key('password-link')))
@@ -147,42 +320,50 @@ void main() {
     expect(find.text('Einladungslink'), findsNothing);
   });
 
+  testWidgets('a client login gets a client role', (tester) async {
+    final state = api().state();
+    await pump(tester, state);
+
+    await tester.tap(find.text('Zugang anlegen'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kundenzugang'));
+    await tester.pumpAndSettle();
+    expect(offered(tester), ['Kunde']);
+    await tester.tap(find.text('Kundin/Kunde'));
+    await tester.pumpAndSettle();
+    final client = state.clients.firstWhere((c) => c.id != 'c1');
+    await tester.tap(find.text(client.name).last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'k@example.de');
+    await tester.tap(find.text('Anlegen und Link erzeugen'));
+    await tester.pumpAndSettle();
+
+    // One system role goes out as the legacy name both APIs accept.
+    expect(bodies, [
+      'POST /users {email: k@example.de, role: client, clientId: ${client.id}}',
+    ]);
+  });
+
   testWidgets('blocking asks first and then calls the API', (tester) async {
     await pump(tester, api().state());
 
-    await tester.tap(find.byTooltip('Aktionen für Ben Feld'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Sperren').last);
-    await tester.pumpAndSettle();
+    await openMenu(tester, 'Ben Feld', 'Sperren');
     expect(find.text('Zugang sperren?'), findsOneWidget);
     await tester.tap(find.widgetWithText(FilledButton, 'Sperren'));
     await tester.pumpAndSettle();
 
-    expect(bodies, ['/users/u2/block {}']);
+    expect(bodies, ['POST /users/u2/block {}']);
   });
 
   testWidgets('a reset shows the reset link', (tester) async {
     await pump(tester, api().state());
 
-    await tester.tap(find.byTooltip('Aktionen für Ben Feld'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Passwort zurücksetzen'));
-    await tester.pumpAndSettle();
+    await openMenu(tester, 'Ben Feld', 'Passwort zurücksetzen');
     await tester.tap(find.widgetWithText(FilledButton, 'Zurücksetzen'));
     await tester.pumpAndSettle();
 
-    expect(bodies, ['/users/u2/password-reset {}']);
+    expect(bodies, ['POST /users/u2/password-reset {}']);
     expect(find.text('Link zum Zurücksetzen'), findsOneWidget);
-  });
-
-  test('pdl may not grant office or pdl', () {
-    expect(grantableRoles(Access.systemRole('pdl')), [
-      'teamlead',
-      'field',
-      'client',
-    ]);
-    expect(grantableRoles(Access.systemRole('buero')), roleLabels.keys);
-    expect(grantableRoles(Access.systemRole('teamleitung')), isEmpty);
   });
 
   test('a link points at the set-password page of the app', () {

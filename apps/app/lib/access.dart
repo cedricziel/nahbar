@@ -155,12 +155,10 @@ class Access {
   factory Access.systemRole(String key) => _systemRoles.putIfAbsent(
     key,
     () => Access(
-      grants: key == 'buero'
-          ? {for (final p in permissionModules.keys) p: Scope.alle}
-          : parseGrants(_systemRoleGrants[key] ?? const []),
+      grants: parseGrants(systemRolePermissions(key)),
       modules: allModules,
       kind: key == 'kunde' ? 'kunde' : 'personal',
-      roleNames: [?_systemRoleNames[key]],
+      roleNames: [?systemRoleNames[key]],
     ),
   );
   static final _systemRoles = <String, Access>{};
@@ -168,7 +166,7 @@ class Access {
   /// The system role behind a legacy role name such as `teamlead`; logins
   /// still carry one until task 4.4.
   factory Access.legacyRole(String role) =>
-      Access.systemRole(_legacyRoles[role] ?? '');
+      Access.systemRole(legacyRoleKeys[role] ?? '');
 
   final Map<String, Scope> _grants;
   final Set<String> _modules;
@@ -179,9 +177,9 @@ class Access {
 
   bool get isClient => kind == 'kunde';
 
-  /// Whether this session holds every permission of [other], each with at
-  /// least the same scope.
-  bool covers(Access other) => other._grants.entries.every(
+  /// Whether this session holds every one of [grants], each with at least
+  /// the same scope.
+  bool covers(Map<String, Scope> grants) => grants.entries.every(
     (g) => (_grants[g.key]?.index ?? -1) >= g.value.index,
   );
 
@@ -295,11 +293,19 @@ bool mayOpen(Access access, String path) {
 String? redirectFor(Access access, String path) =>
     mayOpen(access, path) ? null : homeFor(access);
 
-// Legacy fallback, removed in task 4.4: the five system roles exactly as in
-// systemRoles of apps/api/internal/api/permissions.go (plus
-// aenderungen.lesen for pdl from #237). buero holds every permission.
+// The five system roles exactly as in systemRoles of
+// apps/api/internal/api/permissions.go (plus aenderungen.lesen for pdl from
+// #237), for the demo personas and an API without /roles. buero holds every
+// permission.
 
-const _legacyRoles = {
+/// The permissions of a system role as the API stores them.
+List<String> systemRolePermissions(String key) => key == 'buero'
+    ? permissionModules.keys.toList()
+    : _systemRoleGrants[key] ?? const [];
+
+/// The system role behind each role name of an API that still sends one
+/// `role` per login; drop it once every API sends `roles`.
+const legacyRoleKeys = {
   'office': 'buero',
   'pdl': 'pdl',
   'teamlead': 'teamleitung',
@@ -307,7 +313,7 @@ const _legacyRoles = {
   'client': 'kunde',
 };
 
-const _systemRoleNames = {
+const systemRoleNames = {
   'buero': 'Büro / Verwaltung',
   'pdl': 'Pflegedienstleitung',
   'teamleitung': 'Teamleitung',

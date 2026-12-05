@@ -80,3 +80,36 @@ class RoleInfo {
 }
 
 const roleKindLabels = {'personal': 'Personal', 'kunde': 'Kundenzugang'};
+
+/// A role as a login carries it.
+class RoleRef {
+  const RoleRef({required this.key, required this.name, this.system = false});
+
+  RoleRef.fromJson(Json data)
+    : key = data['key'] as String,
+      name = data['name'] as String,
+      system = data['system'] as bool? ?? false;
+
+  final String key;
+  final String name;
+  final bool system;
+}
+
+/// Roles to pick from; with [single] a login holds exactly one.
+typedef RoleChoices = ({List<RoleInfo> roles, bool single});
+
+/// The system roles as an API without `/roles` knows them.
+final systemRoles = [
+  for (final MapEntry(:key, :value) in systemRoleNames.entries)
+    RoleInfo(
+      key: key,
+      name: value,
+      kind: key == 'kunde' ? 'kunde' : 'personal',
+      system: true,
+      permissions: systemRolePermissions(key),
+    ),
+];
+
+/// Whether [actor] may hand out [role]: it holds every permission of the
+/// role with at least the same scope. The API decides finally.
+bool mayGrant(Access actor, RoleInfo role) => actor.covers(role.grants);
