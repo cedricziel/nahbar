@@ -76,6 +76,9 @@ func budgetInputs(ctx context.Context, q Querier, tenantID string, clientIDs []s
 		inputs[id] = &in
 	}
 	rows.Close()
+	if err := loadAdjustments(ctx, q, tenantID, clientIDs, inputs); err != nil {
+		return nil, err
+	}
 	err = billedUsage(ctx, q, `i.status IN ('issued','paid') AND i.payer_id IS NOT NULL
 		AND ($2::text[] IS NULL OR v.client_id::text = ANY($2))`, []any{tenantID, clientIDs},
 		func(clientID string, m budget.YM, respite bool, cents int) {
@@ -256,8 +259,9 @@ func budgetToday() time.Time {
 }
 
 type BudgetAccount struct {
-	ClientID string `json:"clientId"`
-	AsOf     string `json:"asOf"`
+	ClientID    string             `json:"clientId"`
+	AsOf        string             `json:"asOf"`
+	Adjustments []BudgetAdjustment `json:"adjustments"`
 	budget.Account
 }
 
@@ -282,17 +286,29 @@ func (s *Server) getBudgetAccount(w http.ResponseWriter, r *http.Request) {
 		}
 		year = y
 	}
-	inputs, err := budgetInputs(r.Context(), s.q(r), c.TenantID, []string{id})
+	s.writeBudgetAccount(w, r, id, year, http.StatusOK)
+}
+
+// writeBudgetAccount answers with the client's account and adjustments of year.
+func (s *Server) writeBudgetAccount(w http.ResponseWriter, r *http.Request, clientID string, year, status int) {
+	inputs, err := budgetInputs(r.Context(), s.q(r), claimsFrom(r.Context()).TenantID, []string{clientID})
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not load budget account")
 		return
 	}
-	in := inputs[id]
+	in := inputs[clientID]
 	if in == nil {
 		fail(w, http.StatusNotFound, "client not found")
 		return
 	}
-	writeJSON(w, http.StatusOK, BudgetAccount{ClientID: id, AsOf: today.Format(dayLayout), Account: budget.Compute(*in, year, today)})
+	adjustments, err := s.budgetAdjustments(r, clientID, year)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not load budget account")
+		return
+	}
+	today := budgetToday()
+	writeJSON(w, status, BudgetAccount{ClientID: clientID, AsOf: today.Format(dayLayout), Adjustments: adjustments,
+		Account: budget.Compute(*in, year, today)})
 }
 
 type BudgetRate struct {

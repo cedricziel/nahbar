@@ -163,3 +163,34 @@ func TestScheduleAt(t *testing.T) {
 		t.Fatal("schedule lookup")
 	}
 }
+
+func TestFixedCarryOverReplacesTheComputedOne(t *testing.T) {
+	in := input("2026-03-01")
+	in.CarryOver = map[int]int{2026: 30000}
+	a := Compute(in, 2026, day("2026-04-10"))
+	if a.CarryOverCents != 30000 || a.AvailableCents != 30000+2*13100 {
+		t.Fatalf("account = %+v", a)
+	}
+	in = input("2025-01-01")
+	in.CarryOver = map[int]int{2026: 5000}
+	if a := Compute(in, 2026, day("2026-01-10")); a.CarryOverCents != 5000 {
+		t.Fatalf("a fixed carry-over must win over the computed one: %d", a.CarryOverCents)
+	}
+}
+
+func TestExternalUseIsSpentLikeBilledUse(t *testing.T) {
+	in := input("2026-01-01")
+	in.EntlastungExternal = map[YM]int{Of(day("2026-04-01")): 10000}
+	in.VerhinderungExternal = map[YM]int{Of(day("2026-05-01")): 50000}
+	a := Compute(in, 2026, day("2026-04-30"))
+	apr := a.Months[3]
+	if apr.ExternalCents != 10000 || apr.BilledCents != 0 || apr.AvailableCents != 4*13100-10000 {
+		t.Fatalf("april = %+v", apr)
+	}
+	if a.ExternalCents != 10000 || a.AvailableCents != 4*13100-10000 {
+		t.Fatalf("summary = %+v", a)
+	}
+	if v := a.Verhinderung; v.ExternalCents != 50000 || v.AvailableCents != 353900-50000 {
+		t.Fatalf("verhinderung = %+v", v)
+	}
+}
