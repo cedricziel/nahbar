@@ -42,10 +42,11 @@ CREATE POLICY tenant_isolation ON budget_rates
     WITH CHECK (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);
 
 -- A client's own amounts become optional: NULL follows the tenant and legal
--- amounts. The former defaults were copies of the legal amount, not choices.
+-- amounts. The former defaults were copies of the legal amount, not choices,
+-- and 0 meant "not checked" or was never set.
 ALTER TABLE clients ALTER COLUMN budget_cents DROP NOT NULL;
 ALTER TABLE clients ALTER COLUMN budget_cents DROP DEFAULT;
 ALTER TABLE clients ALTER COLUMN verhinderung_budget_cents DROP NOT NULL;
 ALTER TABLE clients ALTER COLUMN verhinderung_budget_cents DROP DEFAULT;
-UPDATE clients SET budget_cents = NULL WHERE budget_cents = 13100;
-UPDATE clients SET verhinderung_budget_cents = NULL WHERE verhinderung_budget_cents = 161200;
+UPDATE clients SET budget_cents = NULL WHERE budget_cents IN (0, 13100);
+UPDATE clients SET verhinderung_budget_cents = NULL WHERE verhinderung_budget_cents IN (0, 161200);

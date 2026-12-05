@@ -352,9 +352,16 @@ func scanClient(row interface{ Scan(...any) error }) (Client, error) {
 	return item, nil
 }
 
-// normalize accepts an insurance number in lower case or with surrounding spaces.
+// normalize accepts an insurance number in lower case or with surrounding
+// spaces, and treats an own budget amount of 0 as none: the app never sends
+// the Verhinderungspflege amount, and 0 used to mean "not checked".
 func (r *clientRequest) normalize() {
 	r.InsuranceNumber = strings.ToUpper(strings.TrimSpace(r.InsuranceNumber))
+	for _, amount := range []**int{&r.BudgetCents, &r.VerhinderungBudgetCents} {
+		if *amount != nil && **amount == 0 {
+			*amount = nil
+		}
+	}
 }
 
 // settleContractEnd ends a client whose contract ends today or earlier, and
