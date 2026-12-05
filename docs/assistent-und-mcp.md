@@ -9,19 +9,24 @@ Der MCP-Endpunkt `https://nahbar.58lab.org/mcp` ist erst erreichbar, sobald auf 
 Nahbar hat zwei Wege, Werkzeuge (Tools) aufzurufen.
 
 - **Eingebauter Assistent.** Chat in der App unter `Assistent`, API `POST /api/v1/assistant/chat`.
-- **MCP-Endpunkt.** `POST /mcp`, für externe Assistenten wie Claude.
+- **MCP-Endpunkt.** `POST /mcp`, für externe Assistenten wie Claude oder ChatGPT.
 
-Beide nutzen dieselbe Tool-Registry in `apps/api/internal/api/tools.go`. Jeder Aufruf läuft mit den Rechten des Benutzers, dessen Anmeldung oder Schlüssel verwendet wird. Ein Tool, das die Rolle nicht freigibt, taucht weder in `tools/list` auf noch lässt es sich aufrufen.
+Externe Assistenten verbinden sich auf zwei Wegen:
+
+- **API-Schlüssel.** Ein `nk_`-Schlüssel, den das Büro erzeugt und im Client einträgt. Siehe [API-Schlüssel](#2-api-schlüssel).
+- **OAuth.** Neu. Die Nutzerin meldet sich im Browser bei Nahbar an und erlaubt der App den Zugriff. Nahbar ist dafür selbst der Autorisierungsserver. Siehe [OAuth](#4-oauth-apps-verbinden-und-trennen).
+
+Beide Wege und der Chat nutzen dieselbe Tool-Registry in `apps/api/internal/api/tools.go`. Jeder Aufruf läuft mit den Rechten des Benutzers, dessen Anmeldung, Schlüssel oder OAuth-Verbindung verwendet wird. Ein Tool, das die Rolle nicht freigibt, taucht weder in `tools/list` auf noch lässt es sich aufrufen.
 
 ## 2. API-Schlüssel
 
-MCP-Clients melden sich mit einem API-Schlüssel an. Er beginnt mit `nk_`.
+Clients, die kein OAuth können oder sollen, melden sich mit einem API-Schlüssel an. Er beginnt mit `nk_`.
 
 ### Schlüssel in der App erzeugen
 
 1. `Assistent` öffnen, in der Karte `MCP-Zugang` auf `API-Schlüssel verwalten` klicken.
 2. Unter `Name des neuen Schlüssels` einen Namen eintragen, etwa `Claude Desktop Büro`.
-3. Optional unter `Erlaubte IP-Adressen` Adressen oder Netze kommagetrennt eintragen, z. B. `203.0.113.0/24`. Leer heißt: jede Adresse. Siehe [IP-Allow-List](#5-ip-allow-list).
+3. Optional unter `Erlaubte IP-Adressen` Adressen oder Netze kommagetrennt eintragen, z. B. `203.0.113.0/24`. Leer heißt: jede Adresse. Siehe [IP-Allow-List](#6-ip-allow-list).
 4. `API-Schlüssel erzeugen` klicken und den Schlüssel sofort kopieren.
 
 Der Klartext erscheint genau einmal. Nahbar speichert nur den SHA-256-Hash. Ein verlorener Schlüssel lässt sich nicht wiederherstellen.
@@ -66,7 +71,8 @@ Stand Dezember 2026. Die Oberflächen der Clients ändern sich, prüfe bei Abwei
 Der Server spricht MCP über Streamable HTTP, protocolVersion `2025-06-18`.
 
 - Er antwortet nur mit JSON. Server-Sent Events gibt es nicht. `GET /mcp` liefert 405.
-- Anmeldung nur mit `Authorization: Bearer nk_…` oder mit einem Benutzer-JWT. OAuth wird nicht unterstützt.
+- Anmeldung mit `Authorization: Bearer nk_…` (API-Schlüssel), mit einem OAuth-Zugriffstoken (`nat_…`) oder mit einem Benutzer-JWT.
+- Ohne gültiges Token antwortet `POST /mcp` mit 401 und einem `WWW-Authenticate`-Header, der auf die OAuth-Metadaten zeigt. So finden OAuth-Clients den Autorisierungsserver.
 - Unterstützte Methoden: `initialize`, `ping`, `tools/list`, `tools/call`.
 
 #### Tool-Metadaten und Ergebnisse
@@ -87,7 +93,23 @@ Clients nutzen die Hinweise, um Aufrufe darzustellen oder Bestätigungen anzufor
 
 Nahbar veröffentlicht kein `outputSchema`. Ein Schema müsste für jedes Ergebnis gelten, auch bei leeren Feldern und künftigen Zusätzen, und das ist nicht für alle Tools abgesichert. `serverInfo.version` ist der feste Wert `0.1.0`. Die API kennt keine Build-Version, die sie dort eintragen könnte.
 
+Die Schritte der Clients stammen aus der Dokumentation der Anbieter (siehe [Quellen](#quellen)), nicht aus einem Test gegen diesen Server.
+
 ### Claude Code
+
+**Mit OAuth.** Ohne Header eintragen:
+
+```bash
+claude mcp add --transport http nahbar https://nahbar.58lab.org/mcp
+```
+
+Dann in einer Sitzung `/mcp` eingeben, `nahbar` wählen und die Anmeldung im Browser abschließen. Alternativ im Terminal `claude mcp login nahbar`. Mit `--no-browser` öffnet der Befehl keinen Browser. Schlägt die Weiterleitung auf `localhost` fehl, kannst du laut Dokumentation die Adresse aus der Browserzeile in die Eingabeaufforderung von Claude Code einfügen.
+
+`claude mcp logout nahbar` löscht die Zugangsdaten lokal. Laut Dokumentation widerruft Claude Code die Token dabei nicht beim Server. Trenne die Verbindung zusätzlich in Nahbar, siehe [Verbundene Apps ansehen und trennen](#verbundene-apps-ansehen-und-trennen).
+
+Nicht geprüft: Welche Weiterleitungsadresse Claude Code bei der Registrierung nennt. Nahbar bietet kein Client-ID-Metadatendokument und vergleicht die Adresse beim Anmelden exakt mit der registrierten, auch den Port. Schlägt die Anmeldung mit „Die Weiterleitungsadresse ist für diese Anwendung nicht registriert.“ fehl, siehe [Fehlerbehebung](#fehlercodes).
+
+**Mit API-Schlüssel.**
 
 ```bash
 claude mcp add --transport http nahbar https://nahbar.58lab.org/mcp \
@@ -95,11 +117,31 @@ claude mcp add --transport http nahbar https://nahbar.58lab.org/mcp \
 claude mcp list
 ```
 
-`claude mcp list` zeigt `nahbar` mit dem Verbindungsstatus.
+`claude mcp list` zeigt `nahbar` mit dem Verbindungsstatus. Ein `Authorization`-Header in der Konfiguration schaltet die OAuth-Anmeldung für diesen Server ab.
+
+### claude.ai (Web)
+
+Eigene Connectoren richtest du im Claude-Konto ein. Der Server muss dafür aus dem Internet erreichbar sein, denn die Verbindung geht von Servern von Anthropic aus, nicht von deinem Rechner.
+
+1. `Customize` > `Connectors` öffnen.
+2. `Add` und dann `Add custom connector` wählen.
+3. `https://nahbar.58lab.org/mcp` eintragen, `Continue` klicken.
+4. Als Anmeldung OAuth wählen und mit der Client-Option dynamische Registrierung (DCR) fortfahren, dann `Add`.
+5. `Connect` klicken und im Browser bei Nahbar anmelden.
+
+Weitere Hinweise laut Dokumentation:
+
+- Pläne Free, Pro, Max und Ultra: Free erlaubt einen eigenen Connector.
+- Pläne Team und Enterprise: Ein Owner legt den Connector unter `Organization settings` > `Connectors` an (Typ `Web`). Mitglieder klicken danach unter `Customize` > `Connectors` auf `Connect`.
+- Entfernen: im Menü (drei Punkte) des Connectors `Remove`, oder `Disconnect`, um nur abzumelden. Die Anmeldeeinstellungen lassen sich nicht ändern. Entferne den Connector und lege ihn neu an.
+- Die Rückkehradresse ist laut Dokumentation `https://claude.ai/api/mcp/auth_callback`. Eine Variante mit `claude.com` ist nur aus Drittquellen belegt, nicht geprüft. Nahbar nimmt jede Adresse an, die der Client registriert.
+- Nicht geprüft: Ob Claude beim Entfernen die Token bei Nahbar widerruft. Prüfe danach die Liste der [verbundenen Apps](#verbundene-apps-ansehen-und-trennen).
 
 ### Claude Desktop
 
-Claude Desktop erreicht den Server über den Adapter `mcp-remote`. Node.js muss installiert sein. Datei bearbeiten, auf macOS `~/Library/Application Support/Claude/claude_desktop_config.json`:
+**Mit OAuth.** Entfernte Connectoren legst du wie bei [claude.ai](#claudeai-web) im Claude-Konto an, unter `Customize` > `Connectors`. Sie laufen über Server von Anthropic und brauchen weder `mcp-remote` noch einen Header. Die Anmeldeseite öffnet sich im Browser.
+
+**Mit API-Schlüssel.** Lokale Einträge in `claude_desktop_config.json` sind ein eigener Mechanismus und verbinden von deinem Rechner aus. Dort erreicht Claude Desktop den Server über den Adapter `mcp-remote`. Node.js muss installiert sein. Datei bearbeiten, auf macOS `~/Library/Application Support/Claude/claude_desktop_config.json`:
 
 ```json
 {
@@ -127,11 +169,31 @@ Der Schlüssel steht im Klartext in dieser Datei. Lege sie nicht in ein geteilte
 
 ### ChatGPT
 
-ChatGPT kann sich heute nicht gegen diesen Server anmelden. Die Connectors im Developer Mode bieten laut Dokumentation OAuth, keine Authentifizierung oder eine Mischform. Einen statischen Bearer-Schlüssel gibt es dort nicht. Ohne Authentifizierung lehnt Nahbar mit 401 ab. Die Option bringt also nichts.
+ChatGPT verbindet sich per OAuth. Einen statischen Bearer-Schlüssel gibt es dort nicht. Laut Dokumentation von OpenAI (Weboberfläche, nicht mobil):
+
+1. `chatgpt.com/plugins` öffnen.
+2. Auf das Plus klicken und `Add custom MCP server` wählen.
+3. Einen Namen und optional eine Beschreibung eintragen.
+4. Unter `Connection` die Adresse `https://nahbar.58lab.org/mcp` eintragen. Der Pfad `/mcp` gehört dazu.
+5. Als Authentifizierung `OAuth` wählen.
+6. `I understand and want to continue` ankreuzen.
+7. `Create as a plugin` klicken und die gefundenen Tools prüfen.
+8. Das Plugin installieren, einen neuen Chat starten und es mit `@` nennen. Beim ersten Mal erscheint die Anmeldeseite von Nahbar.
+
+Den Developer Mode brauchst du dafür laut Dokumentation nicht mehr. Ändern sich die Tools, öffne die Detailseite des Plugins und wähle `Refresh`.
+
+Einschränkungen laut Hilfeartikel von OpenAI, Stand der Recherche Dezember 2026:
+
+- Volle MCP-Unterstützung haben nur Business- und Enterprise/Edu-Konten. Pro kann eigene MCP-Server nur lesend (read/fetch) nutzen. Die genaue Plan-Zuordnung ist nicht geprüft, Drittquellen widersprechen sich.
+- Admins brauchen die Berechtigung `Create plugins with MCPs`.
+- Trennen: unter `Settings` > `Plugins` die Verbindung lösen. Das teilt Nahbar laut Dokumentation nicht mit. Trenne die Verbindung zusätzlich in Nahbar. Wie sich der Eintrag des eigenen MCP-Servers löschen lässt, ist nicht dokumentiert.
+- Nicht geprüft: Mit welchen Angaben ChatGPT sich registriert. Nahbar bietet nur `token_endpoint_auth_method: none`. Eine Microsoft-Dokumentation nennt für ChatGPT `client_secret_post`. Zeigt ChatGPT „Failed to resolve OAuth client“ oder `invalid_client`, siehe [Fehlerbehebung](#fehlercodes).
+
+Die Plugin-Oberfläche hieß früher „Apps“ (`Settings` > `Apps` > `Create`). Ältere Anleitungen nennen diesen Weg.
 
 ### Andere MCP-Clients
 
-Jeder Client, der bei Streamable HTTP einen eigenen `Authorization`-Header senden kann, funktioniert.
+Jeder Client, der bei Streamable HTTP einen eigenen `Authorization`-Header senden kann, funktioniert mit einem API-Schlüssel. Clients, die MCP-OAuth (Metadaten nach RFC 9728 und RFC 8414, dynamische Registrierung nach RFC 7591, PKCE) sprechen, verbinden sich ohne Schlüssel. Details unter [Unterstützte Angaben](#unterstützte-angaben).
 
 ### Verbindung per curl prüfen
 
@@ -151,20 +213,132 @@ curl -X POST https://nahbar.58lab.org/mcp \
 
 - [Claude Code, MCP](https://code.claude.com/docs/en/mcp)
 - [mcp-remote](https://github.com/geelen/mcp-remote)
-- [OpenAI, Developer Mode](https://developers.openai.com/api/docs/guides/developer-mode)
+- [Anthropic, Authentication for connectors](https://claude.com/docs/connectors/building/authentication)
+- [Anthropic, Troubleshooting für Connectoren](https://claude.com/docs/connectors/building/troubleshooting)
+- [Anthropic, Add an unlisted connector](https://claude.com/docs/connectors/custom/add-unlisted)
+- [Anthropic, Getting started mit Connectoren](https://claude.com/docs/connectors/getting-started)
+- [Claude-Hilfe, Custom Connectors mit Remote MCP](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)
+- [OpenAI, Developer Mode (Guide)](https://developers.openai.com/api/docs/guides/developer-mode)
+- [OpenAI, Apps SDK: Authentication](https://developers.openai.com/apps-sdk/build/auth)
+- [OpenAI, Connect from ChatGPT](https://developers.openai.com/apps-sdk/deploy/connect-chatgpt)
+- [OpenAI-Hilfe, Developer Mode, Apps und volle MCP-Connectors](https://help.openai.com/en/articles/12584461-developer-mode-apps-and-full-mcp-connectors-in-chatgpt-beta)
+- [OpenAI-Hilfe, Connectors in ChatGPT](https://help.openai.com/en/articles/11487775-connectors-in-chatgpt)
+- [MCP-Spezifikation 2025-06-18, Authorization](https://modelcontextprotocol.io/specification/2025-06-18/basic/authorization)
+- Drittquellen, nicht offiziell: [Microsoft Learn, MCP Server for Enterprise](https://learn.microsoft.com/en-us/graph/mcp-server/get-started) (`client_secret_post` bei ChatGPT), [OpenAI Community, Fehler „Failed to resolve OAuth client“](https://community.openai.com/t/resolved-trouble-with-chatgpt-connector-oauth-detailed/1359112) (Reverse-Proxy).
 
-## 4. Rate-Limit
+## 4. OAuth: Apps verbinden und trennen
 
-Das Limit gilt nur für Anfragen an `/mcp`, die ein `nk_`-Schlüssel authentifiziert.
+Nahbar ist sein eigener OAuth-Autorisierungsserver für `/mcp`. Ein Client findet ihn über die Metadaten, registriert sich selbst (dynamische Client-Registrierung) und öffnet eine Anmeldeseite von Nahbar im Browser. Niemand muss einen Schlüssel erzeugen oder kopieren.
 
-- Anfragen mit JWT und alle Anfragen an `/api/v1` sind nicht begrenzt. API-Schlüssel funktionieren an `/api/v1` gar nicht und liefern dort 401.
-- Pro Schlüssel gibt es einen Token-Bucket im Arbeitsspeicher der API.
+### Was die Nutzerin sieht
+
+1. **Anmeldeseite** „Bei Nahbar anmelden“. Sie nennt den Namen der App. E-Mail-Adresse und Passwort wie in der App, mit denselben Regeln und derselben Sperre nach zu vielen Fehlversuchen (`LOGIN_MAX_FAILURES`). Nahbar nutzt keine bestehende Sitzung aus der App: Jede Verbindung verlangt die Anmeldung neu.
+2. **Einwilligungsseite** „Zugriff auf Nahbar erlauben?“. Sie zeigt:
+   - den Namen der App, markiert als von der App selbst angegeben und nicht geprüft,
+   - den Host, an den der Browser danach zurückkehrt,
+   - deine Rolle und den Mandanten,
+   - den Hinweis, dass die App alles kann, was die Werkzeuge für deine Rolle erlauben, auch Daten ändern, und personenbezogene Daten des Mandanten sieht.
+3. **Entscheidung.** `Zugriff erlauben` legt die Verbindung an und leitet zur App zurück. `Abbrechen` leitet mit `access_denied` zurück und legt nichts an.
+
+Zwischen Anmeldung und Klick dürfen höchstens fünf Minuten liegen, sonst beginnt der Ablauf von vorn.
+
+Jeder kann eine App unter jedem Namen registrieren. Vertraue dem Host, nicht dem Namen. Laut Dokumentation der Anbieter erwartest du bei ChatGPT `chatgpt.com`, bei claude.ai und Claude Desktop `claude.ai` und bei Claude Code `localhost` oder `127.0.0.1`. Brich bei einem anderen Host ab.
+
+### Was die App bekommt
+
+- Ein Zugriffstoken (`nat_…`), eine Stunde gültig.
+- Ein Refresh-Token (`nrt_…`), 30 Tage gültig ab Ausgabe. Bei jedem Refresh gibt Nahbar ein neues Zugriffs- und ein neues Refresh-Token aus und verbraucht das alte. Die 30 Tage beginnen also bei jedem Refresh neu. Eine App, die 30 Tage nicht aktiv war, muss neu verbunden werden.
+- Die Token gelten nur an `/mcp`. Eine App kann nie `/api/v1` aufrufen, dort antwortet die API mit 401.
+- Die Token sind an Benutzer, Mandant, Client und die Zielgruppe `<PUBLIC_BASE_URL>/mcp` gebunden.
+- Die App hat immer die vollen Rechte deiner Rolle, und zwar die aktuelle: Nahbar liest die Rolle bei jeder Anfrage aus der Datenbank. Ein Rollenwechsel wirkt sofort, ohne neues Token. `tools/list` zeigt dann die Werkzeuge der neuen Rolle.
+- Die Scopes `mcp` und `offline_access` stehen in den Metadaten. Der Scope schränkt nichts ein, auch wenn ein Client nur `mcp` anfragt.
+
+### Wer verbinden darf
+
+Standard: jede Rolle. Die Werkzeugliste ist ohnehin je Rolle gefiltert, siehe [Rollen und Tools](#8-rollen-und-tools). `OAUTH_ALLOWED_ROLES` schränkt das ein, siehe [Einstellungen für den Betrieb](#einstellungen-für-den-betrieb). Die Prüfung läuft bei der Anmeldung, beim Refresh und bei jeder Anfrage an `/mcp`. Eine spätere Einschränkung trennt bestehende Verbindungen also sofort: Die API liest `OAUTH_ALLOWED_ROLES` allerdings nur beim Start. Nach einer Änderung in `.env` muss die API neu starten (in Hive `docker compose up -d api`, das erzeugt den Container mit der neuen Einstellung neu). Danach lehnt `/mcp` die Token der ausgeschlossenen Rollen mit 401 ab, und ihr Refresh antwortet mit `invalid_grant`. Das sperrt die Verbindungen nur, es widerruft sie nicht: Steht die Rolle wieder in der Liste, funktioniert ein noch gültiger Refresh-Token ohne neue Einwilligung weiter. Wer den Zugriff dauerhaft beenden will, trennt die Verbindungen unter „Verbundene Apps“ (Bereich „MCP-Zugang“ im Assistenten) oder über `DELETE /api/v1/oauth/grants/{id}`.
+
+### Verbundene Apps ansehen und trennen
+
+In der App: `Assistent` > Karte `MCP-Zugang` > `Verbundene Apps`.
+
+- Jede Zeile zeigt den Namen der App, den Host, „Verbunden am …“ und „Zuletzt genutzt: …“ oder „Noch nie genutzt“.
+- Das Symbol mit der durchgestrichenen Kette (Hinweistext `App trennen`) trennt die App nach einer Rückfrage. Der Zugriff endet sofort.
+- Jede Nutzerin sieht ihre eigenen Apps.
+- `office` und `pdl` sehen alle Apps des Mandanten, zusätzlich mit Name und Rolle des Besitzers, und dürfen jede trennen.
+
+Eine Verbindung, deren Code die App nie eingelöst hat, erscheint nicht in der Liste.
+
+Über die REST-API, mit dem JWT einer angemeldeten Nutzerin:
+
+- `GET /api/v1/oauth/grants` listet die eigenen Verbindungen. Mit `?scope=tenant` listet es alle des Mandanten, nur für `office` und `pdl`, sonst 403. Felder: `id`, `clientId`, `clientName`, `redirectHost`, `userId`, `userName`, `userRole`, `connectedAt`, `lastUsedAt`, `expiresAt`.
+- `DELETE /api/v1/oauth/grants/{id}` trennt eine Verbindung, Antwort 204. Eine unbekannte oder fremde ID ergibt 404.
+
+Trenne die Verbindung auch in Nahbar, wenn du sie im Client entfernst. Nicht jeder Client widerruft die Token beim Server.
+
+### Was den Zugriff sonst beendet
+
+- Der Benutzer ist gesperrt, ausgetreten oder inaktiv: `/mcp` lehnt seine Token mit 401 ab. Beim Refresh antwortet Nahbar mit `invalid_grant`. Die Verbindung selbst bleibt als Eintrag bestehen.
+- Die Rolle ist nicht mehr in `OAUTH_ALLOWED_ROLES`: gleiches Verhalten.
+- Die App spielt einen verbrauchten Refresh-Token oder einen verbrauchten Code erneut ein. Nahbar nimmt an, dass er gestohlen wurde, und widerruft die ganze Verbindung samt aller Token.
+- Die App ruft den Widerrufsendpunkt `POST /oauth/revoke` (RFC 7009) auf. Das beendet die ganze Verbindung, egal ob sie ein Zugriffs- oder ein Refresh-Token nennt. Unbekannte Token beantwortet der Endpunkt ebenfalls mit 200.
+
+### Rate-Limit
+
+Für jede Verbindung gilt dasselbe Limit wie für API-Schlüssel, `API_KEY_RATE_LIMIT_PER_MINUTE`, siehe [Rate-Limit](#5-rate-limit). Bei Überschreitung antwortet `/mcp` mit 429 und `Retry-After`. IP-Allow-Lists gelten nicht für OAuth-Verbindungen, nur für API-Schlüssel.
+
+### Wer kann was verbinden
+
+Eine verbundene App sieht personenbezogene Daten des Mandanten in der Rolle der Nutzerin, bei `office` und `pdl` also Kunden-, Mitarbeitenden- und Abrechnungsdaten. Der Anbieter der App (etwa OpenAI oder Anthropic) sieht die Tool-Ergebnisse ebenfalls. Das liegt außerhalb der Kontrolle von Nahbar. Lege organisatorisch fest, wer welche Apps verbinden darf, und nutze bei Bedarf `OAUTH_ALLOWED_ROLES`. Die datenschutzrechtliche Einordnung steht im [Verarbeitungsverzeichnis, VT 10](datenschutz/verarbeitungsverzeichnis.md).
+
+### Einstellungen für den Betrieb
+
+| Variable                               | Bedeutung                                                                                                                                                                                                                                                                                                                |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `PUBLIC_BASE_URL`                      | Öffentliche Adresse ohne Pfad und ohne abschließenden Schrägstrich, etwa `https://nahbar.58lab.org`. Daraus entstehen Aussteller, Zielgruppe (`<PUBLIC_BASE_URL>/mcp`) und alle Endpunkt-URLs, nie aus Anfrage-Headern. Der Standard im Code ist `http://localhost:<PORT>`, im Compose-Stack `https://nahbar.58lab.org`. |
+| `OAUTH_ALLOWED_ROLES`                  | Kommagetrennte Rollen, die Apps verbinden dürfen: `office`, `pdl`, `teamlead`, `field`, `client`. Leer erlaubt alle. Ein unbekannter Name wird mit einer Warnung ignoriert, ein Tippfehler verengt die Liste also nur.                                                                                                   |
+| `OAUTH_REGISTER_RATE_LIMIT_PER_MINUTE` | Registrierungen je Minute und Adresse an `/oauth/register`. Standard 10.                                                                                                                                                                                                                                                 |
+
+In Hive leitet `deploy/hive/nginx.conf` `/oauth/` und `/.well-known/oauth-*` an die API. Der Reverse-Proxy davor muss dasselbe tun.
+
+### Endpunkte
+
+| Endpunkt                                                                         | Zweck                                                                                               |
+| -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `GET /.well-known/oauth-protected-resource` und `…/mcp`                          | Metadaten der Ressource (RFC 9728). Nennen `<PUBLIC_BASE_URL>/mcp` und den Autorisierungsserver.    |
+| `GET /.well-known/oauth-authorization-server` und `…/mcp`                        | Metadaten des Autorisierungsservers (RFC 8414).                                                     |
+| `GET /.well-known/openid-configuration` und `…/mcp`                              | Dieselben Metadaten unter dem OpenID-Namen. Nahbar bietet kein OpenID Connect.                      |
+| `POST /oauth/register`                                                           | Dynamische Client-Registrierung (RFC 7591), JSON.                                                   |
+| `GET /oauth/authorize`, `POST /oauth/authorize`                                  | Anmeldeseite und Einwilligungsseite. `GET` zeigt die Anmeldung, `POST` verarbeitet beide Formulare. |
+| `POST /oauth/token`                                                              | Code gegen Token tauschen und Refresh. Der Body ist `application/x-www-form-urlencoded`.            |
+| `POST /oauth/revoke`                                                             | Widerruf (RFC 7009).                                                                                |
+| `GET /api/v1/oauth/grants` (`?scope=tenant`), `DELETE /api/v1/oauth/grants/{id}` | Verbundene Apps für die App von Nahbar, mit JWT. Kein Teil des OAuth-Protokolls.                    |
+
+Die Metadaten sind ohne Anmeldung abrufbar und bis zu fünf Minuten zwischenspeicherbar.
+
+### Unterstützte Angaben
+
+- **PKCE** nur mit `S256`. Fehlt es oder ist es `plain`, antwortet Nahbar mit `invalid_request`.
+- **`resource`** (RFC 8707): Fehlt die Angabe, läuft die Anfrage trotzdem, und das Token gilt für `<PUBLIC_BASE_URL>/mcp`. Ist sie da, muss sie `<PUBLIC_BASE_URL>/mcp` sein. Nahbar akzeptiert auch die Form mit abschließendem Schrägstrich und die Form ohne `/mcp`. Alles andere ergibt `invalid_target`.
+- **Nur öffentliche Clients.** `token_endpoint_auth_method` ist `none`. Es gibt keine Client-Geheimnisse. Ein anderer Wert ergibt `invalid_client_metadata`.
+- **Weiterleitungsadressen.** `https`, oder `http` auf `127.0.0.1`, `localhost` oder `[::1]`, höchstens 5 je Client, ohne Fragment und Zugangsdaten. Beim Anmelden muss die Adresse genau einer registrierten entsprechen, auch im Port. Sonst zeigt Nahbar eine Fehlerseite und leitet nicht weiter.
+- **`iss`** hängt Nahbar an jede Antwort des Autorisierungsendpunkts (RFC 9207).
+- **Grant-Typen** `authorization_code` und `refresh_token`. Antworttyp `code`.
+- **Registrierungen bleiben bestehen.** Es gibt noch keine automatische Bereinigung.
+- **Kein CORS.** Clients, die im Browser direkt gegen die Endpunkte laufen, funktionieren nicht. Die Ziel-Clients rufen vom Server aus auf.
+- `GET /mcp` liefert weiter 405.
+
+## 5. Rate-Limit
+
+Das Limit gilt nur für Anfragen an `/mcp`, die ein `nk_`-Schlüssel oder ein OAuth-Zugriffstoken (`nat_`) authentifiziert.
+
+- Anfragen mit JWT und alle Anfragen an `/api/v1` sind nicht begrenzt. API-Schlüssel und OAuth-Token funktionieren an `/api/v1` gar nicht und liefern dort 401.
+- Pro Schlüssel und pro OAuth-Verbindung gibt es einen Token-Bucket im Arbeitsspeicher der API.
 - `API_KEY_RATE_LIMIT_PER_MINUTE` setzt das Limit. Standard 60. Der Wert ist auch die Burst-Größe, ein leerer Bucket füllt sich in einer Minute wieder. `0` schaltet das Limit ab.
-- Der Zähler gilt je Schlüssel und je API-Prozess. Ein Neustart setzt ihn zurück.
+- Der Zähler gilt je Schlüssel beziehungsweise Verbindung und je API-Prozess. Ein Neustart setzt ihn zurück.
 
 Bei Überschreitung antwortet die API mit HTTP 429, dem Body `{"error":"rate limit exceeded"}` und dem Header `Retry-After` in Sekunden.
 
-## 5. IP-Allow-List
+## 6. IP-Allow-List
 
 Ein Schlüssel kann auf Adressen beschränkt werden.
 
@@ -202,7 +376,7 @@ Pangolin muss dem Header `X-Forwarded-For` die Adresse des Aufrufers anhängen. 
 
 `deploy/hive/test/nginx-trust.sh` prüft das nginx-Verhalten gegen einen echten nginx-Container und läuft in der CI.
 
-## 6. LLM-Modus des Assistenten
+## 7. LLM-Modus des Assistenten
 
 Ohne Konfiguration beantwortet ein Schlüsselwort-Router die Fragen im Chat. Mit LLM-Modus entscheidet ein Sprachmodell, welche Tools laufen.
 
@@ -258,11 +432,11 @@ Jede Chat-Anfrage hält eine Datenbank-Transaktion offen, solange das Modell ant
 
 ### Risiken
 
-**Manipulierte Vorschläge.** Das Modell liest Tool-Ergebnisse, und diese enthalten Namen und Texte, die andere Benutzer des Mandanten setzen können. Schreibende Aktionen laufen deshalb erst nach deiner Bestätigung. Bestätige nur, was du so verlangt hast, und prüfe das [Audit-Log](#8-audit-und-fehlerbehebung) regelmäßig.
+**Manipulierte Vorschläge.** Das Modell liest Tool-Ergebnisse, und diese enthalten Namen und Texte, die andere Benutzer des Mandanten setzen können. Schreibende Aktionen laufen deshalb erst nach deiner Bestätigung. Bestätige nur, was du so verlangt hast, und prüfe das [Audit-Log](#9-audit-und-fehlerbehebung) regelmäßig.
 
 **Datenschutz.** Tool-Ergebnisse gehen an den konfigurierten Endpunkt. Dazu zählen Kundennamen, Budgets und Rechnungen. Bei Gesundheits- und Sozialdaten brauchst du einen Anbieter in der EU mit Auftragsverarbeitungsvertrag oder einen lokalen OpenAI-kompatiblen Server. Name und Mandant des Benutzers stehen nicht im System-Prompt, nur die Rolle.
 
-## 7. Rollen und Tools
+## 8. Rollen und Tools
 
 Quelle ist `allTools()` in `apps/api/internal/api/tools.go`. Die lesenden Tools für Zeiträume, Abrechnungen, Abwesenheiten und Kunden stehen in `tools_read.go`.
 
@@ -379,22 +553,70 @@ Daraus folgt:
 - `field` sieht 9: `whoami`, `list_today_visits`, `list_visits`, `list_travel_statements`, `list_absences`, `absence_balance`, `request_absence`, `cancel_absence` und `submit_travel_statement`.
 - `client` sieht `whoami`, `list_my_invoices` und `list_my_visits`.
 
-## 8. Audit und Fehlerbehebung
+## 9. Audit und Fehlerbehebung
 
-Jeder Tool-Aufruf, über MCP wie über den Chat, schreibt eine Zeile in `audit_log`. Erfolg: Aktion `assistant.tool`. Fehler: `assistant.tool.error`. Die Zeile enthält Benutzer, Rolle (Spalte `role`), Tool, Argumente (`before`) und Ergebnis oder Fehler (`after`). Bei einem Aufruf mit API-Schlüssel steht dessen ID in der Spalte `api_key_id`; bei einem Aufruf mit Benutzer-JWT, etwa im Chat, ist sie leer. Im LLM-Modus kommen zwei Aktionen hinzu: `assistant.propose` beim Vormerken (Entität `pending_action`) und `assistant.confirm` bei der Bestätigung. Ein Vorschlag ohne `assistant.confirm` wurde nie ausgeführt.
+Jeder Tool-Aufruf, über MCP wie über den Chat, schreibt eine Zeile in `audit_log`. Erfolg: Aktion `assistant.tool`. Fehler: `assistant.tool.error`. Die Zeile enthält Benutzer, Rolle (Spalte `role`), Tool, Argumente (`before`) und Ergebnis oder Fehler (`after`). Bei einem Aufruf mit API-Schlüssel steht dessen ID in der Spalte `api_key_id`, bei einem Aufruf über OAuth die ID der Verbindung in der Spalte `oauth_grant_id`. Bei einem Aufruf mit Benutzer-JWT, etwa im Chat, sind beide leer. Im LLM-Modus kommen zwei Aktionen hinzu: `assistant.propose` beim Vormerken (Entität `pending_action`) und `assistant.confirm` bei der Bestätigung. Ein Vorschlag ohne `assistant.confirm` wurde nie ausgeführt.
 
 `api_key_id` verweist nicht per Fremdschlüssel auf die Schlüsseltabelle. Nach dem Widerruf eines Schlüssels nennt die Zeile ihn weiterhin. Das Anlegen und Widerrufen eines Schlüssels wird ebenfalls protokolliert, Aktion `create` bzw. `delete`, Entität `api_key`.
 
+### Audit bei OAuth
+
+`oauth_grant_id` ist eine einfache UUID-Spalte ohne Fremdschlüssel, wie `api_key_id`. Die Zeile nennt die Verbindung auch nach dem Widerruf. Die Verbindung selbst steht in `oauth_grants`, mit Client (`oauth_clients`) und Benutzer.
+
+Die OAuth-Aktionen tragen die Entität `oauth_grant` und die Verbindung als Entitäts-ID. Token und Codes stehen nie im Audit-Trail.
+
+| Aktion          | Wann                                  | `after`                                  |
+| --------------- | ------------------------------------- | ---------------------------------------- |
+| `oauth.consent` | Die Nutzerin erlaubt den Zugriff.     | `clientId`, `clientName`, `redirectHost` |
+| `oauth.token`   | Die App tauscht den Code gegen Token. | `grantType`, `clientId`                  |
+| `oauth.refresh` | Die App erneuert die Token.           | `clientId`                               |
+| `oauth.revoke`  | Die Verbindung endet.                 | `reason`                                 |
+
+Handelnde Person von `oauth.revoke` ist, wer trennt: die Nutzerin bei `revoked_by_user`, `office` oder `pdl` bei `revoked_by_admin`. Bei den anderen Gründen ist es der Besitzer der Verbindung. Der Grund steht in `after.reason`:
+
+| `reason`            | Bedeutung                                                     |
+| ------------------- | ------------------------------------------------------------- |
+| `revoked_by_user`   | Der Besitzer hat die Verbindung in der App getrennt.          |
+| `revoked_by_admin`  | `office` oder `pdl` hat sie getrennt.                         |
+| `code_reuse`        | Die App hat einen verbrauchten Code erneut eingelöst.         |
+| `refresh_reuse`     | Die App hat einen verbrauchten Refresh-Token erneut gesendet. |
+| `revoked_by_client` | Die App hat `POST /oauth/revoke` aufgerufen.                  |
+
+Fehlgeschlagene Anfragen am Tokenendpunkt ohne Wiederverwendung (etwa ein falscher `code_verifier`) stehen nicht im Audit-Trail.
+
 ### Fehlercodes
 
-| Antwort                | Ursache                                                                                                                                                      | Maßnahme                                                                                               |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
-| HTTP 401               | Header fehlt, Schlüssel oder Token ungültig, abgelaufen oder widerrufen. Auch ein Schlüssel an `/api/v1`.                                                    | Header `Authorization: Bearer nk_…` prüfen, Schlüssel in der Liste suchen, ggf. neu erzeugen.          |
-| HTTP 403               | Adresse des Clients steht nicht in `allowedCidrs`, oder die Adresse ist unbekannt, weil `CLIENT_IP_HEADER` fehlt oder ungültig ist.                          | Zuerst den Proxy-Header prüfen, dann erst Schlüssel rotieren. Siehe [IP-Allow-List](#5-ip-allow-list). |
-| HTTP 404 bei `confirm` | ID unbekannt, abgelaufen, schon bestätigt oder von einem anderen Benutzer.                                                                                   | Die Anfrage im Chat neu stellen.                                                                       |
-| HTTP 405               | `GET /mcp`. Der Server bietet keinen SSE-Stream.                                                                                                             | `POST` verwenden.                                                                                      |
-| HTTP 429               | Rate-Limit überschritten.                                                                                                                                    | Den Header `Retry-After` abwarten oder `API_KEY_RATE_LIMIT_PER_MINUTE` erhöhen.                        |
-| JSON-RPC `-32601`      | Unbekannte Methode.                                                                                                                                          | Nur `initialize`, `ping`, `tools/list`, `tools/call` verwenden.                                        |
-| `result.isError: true` | Das Tool ist gescheitert, z. B. unbekannter Name, fehlende Rolle, kein passender Datensatz oder ein mehrdeutiger Name. Der Grund steht in `content[0].text`. | Tool-Name und Argumente prüfen. Bei einem mehrdeutigen Namen die ID aus der Kandidatenliste verwenden. |
+| Antwort                | Ursache                                                                                                                                                      | Maßnahme                                                                                                             |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| HTTP 401               | Header fehlt, Schlüssel oder Token ungültig, abgelaufen oder widerrufen. Auch ein Schlüssel oder OAuth-Token an `/api/v1`.                                   | Header `Authorization: Bearer nk_…` prüfen, Schlüssel in der Liste suchen, ggf. neu erzeugen. Bei OAuth siehe unten. |
+| HTTP 403               | Adresse des Clients steht nicht in `allowedCidrs`, oder die Adresse ist unbekannt, weil `CLIENT_IP_HEADER` fehlt oder ungültig ist.                          | Zuerst den Proxy-Header prüfen, dann erst Schlüssel rotieren. Siehe [IP-Allow-List](#6-ip-allow-list).               |
+| HTTP 404 bei `confirm` | ID unbekannt, abgelaufen, schon bestätigt oder von einem anderen Benutzer.                                                                                   | Die Anfrage im Chat neu stellen.                                                                                     |
+| HTTP 405               | `GET /mcp`. Der Server bietet keinen SSE-Stream.                                                                                                             | `POST` verwenden.                                                                                                    |
+| HTTP 429               | Rate-Limit überschritten.                                                                                                                                    | Den Header `Retry-After` abwarten oder `API_KEY_RATE_LIMIT_PER_MINUTE` erhöhen.                                      |
+| JSON-RPC `-32601`      | Unbekannte Methode.                                                                                                                                          | Nur `initialize`, `ping`, `tools/list`, `tools/call` verwenden.                                                      |
+| `result.isError: true` | Das Tool ist gescheitert, z. B. unbekannter Name, fehlende Rolle, kein passender Datensatz oder ein mehrdeutiger Name. Der Grund steht in `content[0].text`. | Tool-Name und Argumente prüfen. Bei einem mehrdeutigen Namen die ID aus der Kandidatenliste verwenden.               |
 
 Tool-Fehler kommen als HTTP 200 mit `isError: true` zurück, nicht als HTTP-Fehler.
+
+### Fehlerbehebung bei OAuth
+
+| Symptom                                                                                                     | Ursache                                                                                                                                                                                                                                                                            | Maßnahme                                                                                                                                                                                                |
+| ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 401 an `/mcp` mit `WWW-Authenticate` und `resource_metadata`                                                | Der Client ist nicht angemeldet, oder das Zugriffstoken ist abgelaufen, widerrufen oder für eine andere Zielgruppe ausgestellt. Auch: Der Benutzer ist gesperrt oder seine Rolle steht nicht mehr in `OAUTH_ALLOWED_ROLES`.                                                        | Der Client soll mit dem Refresh-Token ein neues Zugriffstoken holen. Gelingt das nicht, die App neu verbinden.                                                                                          |
+| Der Client findet den Autorisierungsserver nicht, „Discovery“ oder „Verbinden“ schlägt sofort fehl          | Die Metadaten sind nicht erreichbar. Der Reverse-Proxy reicht `/.well-known/oauth-*` oder `/oauth/` nicht durch, der Host hat keine öffentliche IPv4-Adresse auf Port 443, oder die MCP-Adresse leitet auf einen anderen Host um (der `Authorization`-Header geht dabei verloren). | Die Metadaten von außen abrufen, siehe Checkliste. Bei claude.ai müssen beide Adressen laut Dokumentation aus `160.79.104.0/21` über IPv4 auf Port 443 erreichbar sein. Die MCP-Adresse nicht umleiten. |
+| `invalid_target`, oder 401 an `/mcp` direkt nach einer Änderung der Adresse                                 | `PUBLIC_BASE_URL` stimmt nicht mit der Adresse überein, unter der Clients Nahbar erreichen, oder sie wurde geändert. Verbindungen sind an die Zielgruppe gebunden, die bei der Einwilligung galt.                                                                                  | `PUBLIC_BASE_URL` auf die öffentliche Adresse ohne abschließenden Schrägstrich setzen, die API neu starten, Apps neu verbinden.                                                                         |
+| Fehlerseite „Die Weiterleitungsadresse ist für diese Anwendung nicht registriert.“                          | Die `redirect_uri` des Clients ist nicht genau eine der bei der Registrierung genannten. Nahbar leitet dann nicht um.                                                                                                                                                              | In der App neu verbinden, damit sie sich neu registriert. Hilft das nicht, meldet der Client eine andere Adresse als bei der Registrierung (auch ein anderer Port).                                     |
+| `invalid_grant` am Tokenendpunkt                                                                            | Der Code ist abgelaufen (60 Sekunden) oder verbraucht, der `code_verifier` passt nicht, der Refresh-Token ist verbraucht oder abgelaufen, oder der Benutzer darf keine Apps mehr verbinden.                                                                                        | App neu verbinden. Ein verbrauchter Refresh-Token oder Code beendet die ganze Verbindung, siehe `code_reuse` und `refresh_reuse` im Audit-Trail.                                                        |
+| 429 an `/oauth/register`                                                                                    | Mehr als `OAUTH_REGISTER_RATE_LIMIT_PER_MINUTE` Registrierungen (Standard 10) je Minute von einer Adresse.                                                                                                                                                                         | `Retry-After` abwarten. Hinter einem Proxy prüfen, ob `CLIENT_IP_HEADER` gesetzt ist, sonst teilen sich alle Clients eine Adresse.                                                                      |
+| Anmeldeseite meldet „Für deine Rolle ist die Verbindung externer Anwendungen nicht freigegeben.“ (HTTP 403) | Die Rolle steht nicht in `OAUTH_ALLOWED_ROLES`.                                                                                                                                                                                                                                    | Rolle in die Variable aufnehmen oder den Zugang für diese Rolle bewusst gesperrt lassen.                                                                                                                |
+| Die Verbindung funktioniert nicht mehr, nachdem ein Benutzer gesperrt wurde                                 | Gewollt. `/mcp` lehnt Token gesperrter und ausgetretener Benutzer sofort ab.                                                                                                                                                                                                       | Die Sperre widerruft die Verbindung nicht. Nach der Entsperrung neu verbinden, falls der Client weiter 401 bekommt.                                                                                     |
+| ChatGPT zeigt „Failed to resolve OAuth client“                                                              | Laut einer Drittquelle hat ein Reverse-Proxy die Adresse `/.well-known/oauth-authorization-server/mcp` verändert.                                                                                                                                                                  | Die Pfade mit Suffix `/mcp` unverändert an die API weiterreichen.                                                                                                                                       |
+
+Checkliste, wenn sich ein Client nicht verbinden lässt:
+
+1. `curl https://nahbar.58lab.org/.well-known/oauth-protected-resource` aufrufen. Erwartet: JSON mit `"resource": "https://nahbar.58lab.org/mcp"`.
+2. `curl https://nahbar.58lab.org/.well-known/oauth-authorization-server` aufrufen. `issuer` muss die öffentliche Adresse sein. Dasselbe mit dem Suffix `/mcp`.
+3. `curl -i -X POST https://nahbar.58lab.org/mcp` ohne Header aufrufen. Erwartet: 401 mit `WWW-Authenticate: Bearer … resource_metadata="…"`.
+4. Stimmt `issuer` oder `resource` nicht, `PUBLIC_BASE_URL` prüfen.
+5. Reagiert Schritt 1 nicht wie erwartet, den Reverse-Proxy prüfen.
+6. In `audit_log` nach `oauth.consent`, `oauth.token` und `oauth.revoke` der Verbindung suchen. Fehlt `oauth.token` nach `oauth.consent`, hat der Client den Code nicht eingelöst.

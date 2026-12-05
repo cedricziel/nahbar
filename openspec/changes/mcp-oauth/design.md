@@ -65,7 +65,15 @@ Standard: alle Rollen dürfen Apps verbinden, denn die Werkzeugliste ist bereits
 
 ### 10. Konfiguration und nginx
 
-`PUBLIC_BASE_URL` bestimmt Aussteller, Ressource und alle Endpunkt-URLs; Host-Header fließen nie in Metadaten ein. Vorgabe lokal `http://localhost:<PORT>`, im Compose-Stack `https://nahbar.58lab.org`. nginx leitet `/.well-known/oauth-*` und `/oauth/` an die API. Die globale Content-Security-Policy von nginx enthält `form-action 'self'`; Chrome wendet sie auch auf die Weiterleitung nach dem Absenden an und würde die Umleitung zum Client blockieren. Für `/oauth/authorize` entfällt deshalb die nginx-CSP (leerer Wert, wie bei `Cache-Control`), und die API setzt eine eigene mit `form-action 'self' <Ursprung der Weiterleitungs-URI>`. Alle anderen Sicherheits-Header bleiben. Token-Antworten tragen `Cache-Control: no-store`, nginx lässt sie unverändert.
+`PUBLIC_BASE_URL` bestimmt Aussteller, Ressource und alle Endpunkt-URLs; Host-Header fließen nie in Metadaten ein. Vorgabe lokal `http://localhost:<PORT>`, im Compose-Stack `https://nahbar.58lab.org`. nginx leitet `/.well-known/oauth-*` und `/oauth/` an die API. Die globale Content-Security-Policy von nginx enthält `form-action 'self'`; Chrome wendet sie auch auf die Weiterleitung nach dem Absenden an und würde die Umleitung zum Client blockieren. Für `/oauth/authorize` entfällt deshalb die nginx-CSP (leerer Wert, wie bei `Cache-Control`), und die API setzt eine eigene mit `form-action 'self' <Ursprung der Weiterleitungs-URI>`. Alle anderen Sicherheits-Header bleiben. Token-Antworten tragen `Cache-Control: no-store`, nginx lässt sie unverändert. Die Seite setzt `X-Frame-Options`, `X-Content-Type-Options` und `Referrer-Policy` selbst; nginx blendet diese drei Header der API für `/oauth/` aus, damit sie nicht doppelt ankommen.
+
+### 11. Umsetzungsdetails
+
+- Die Metadaten stehen auch unter `/.well-known/openid-configuration` (und `…/mcp`), weil manche Clients diesen Namen zuerst abfragen. Nahbar bietet kein OpenID Connect.
+- Als `resource` akzeptiert der Server `<PUBLIC_BASE_URL>/mcp`, mit abschließendem Schrägstrich und ohne `/mcp`; das Token trägt immer `<PUBLIC_BASE_URL>/mcp`. Eine fehlende Angabe ist zulässig.
+- `offline_access` steht in `scopes_supported`, weil ChatGPT und claude.ai es für Refresh-Token anfragen. Der Scope schränkt nichts ein.
+- Weiterleitungs-URIs gelten exakt, auch im Port. Das weicht von RFC 8252 ab (Port beliebig bei Loopback), weil jede Anmeldung eines Loopback-Clients ihre URI ohnehin selbst registriert.
+- Der Widerrufsgrund steht in `audit_log.after.reason`: `revoked_by_user`, `revoked_by_admin`, `revoked_by_client`, `code_reuse` oder `refresh_reuse`.
 
 ## Risks / Trade-offs
 
