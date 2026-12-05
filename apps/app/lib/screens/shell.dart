@@ -192,6 +192,12 @@ final navEntries = [
     badge: () => appState.openInvoices,
   ),
   NavEntry(
+    '/billing-run',
+    'Monatsabrechnung',
+    Icons.fact_check_outlined,
+    'Alle Kunden eines Monats je Kostenträger',
+  ),
+  NavEntry(
     '/dunning',
     'Mahnwesen',
     Icons.gavel_outlined,

@@ -7,6 +7,7 @@ import 'access.dart';
 import 'api_client.dart';
 import 'api_mapping.dart';
 import 'changes_model.dart';
+import 'billing_run_model.dart';
 import 'demo_data.dart';
 import 'device_files.dart';
 import 'download.dart';
@@ -848,14 +849,54 @@ class AppState extends ChangeNotifier {
   }
 
   /// Fetches a PDF or CSV from the API with the session token and saves it.
-  Future<void> download(String path, {Json? query}) async {
+  Future<void> download(
+    String path, {
+    Json? query,
+    Duration? receiveTimeout,
+  }) async {
     if (!connected) {
       throw const ApiError(
         'Der Download ist nur mit verbundener API verfügbar.',
       );
     }
-    await saveFile(await _api.download(path, query: query));
+    await saveFile(
+      await _api.download(path, query: query, receiveTimeout: receiveTimeout),
+    );
   }
+
+  Future<List<BillingRunGroup>> billingRunPreview(DateTime month) =>
+      _api.billingRunPreview(month);
+
+  /// Whether the session may generate and issue a month's invoices at once.
+  bool get canRunBilling =>
+      can('rechnungen.erstellen') && can('rechnungen.ausstellen');
+
+  /// Bills the clients and reloads in the background, so the invoices the run
+  /// created show up without holding back its result.
+  Future<BillingRunResult> runBilling(
+    DateTime month,
+    List<String> clientIds,
+  ) async {
+    final result = await _api.runBilling(month, clientIds);
+    unawaited(refresh().catchError((Object _) {}));
+    return result;
+  }
+
+  /// Saves the issued invoices of [month] to one payer, or to the
+  /// self-payers with [payerKey] `private`, as a PDF or ZIP bundle.
+  Future<void> downloadBillingBundle(
+    DateTime month,
+    String payerKey, {
+    required bool zip,
+  }) => download(
+    '/invoices/billing-run/bundle',
+    query: {
+      'month': apiMonth(month),
+      'payer': payerKey,
+      'format': zip ? 'zip' : 'pdf',
+    },
+    receiveTimeout: slowRequest,
+  );
 
   /// Hands [file] to the platform, also without a connection: the exports
   /// the app builds from its loaded lists need no API.

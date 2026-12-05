@@ -240,6 +240,7 @@ const pageAccess = <String, PageAccess>{
   '/utilization': PageAccess('dienstplan.lesen'),
   '/vacation': PageAccess('abwesenheiten.lesen', scope: Scope.team),
   '/invoices': PageAccess('rechnungen.lesen', scope: Scope.alle),
+  '/billing-run': PageAccess('rechnungen.erstellen', module: 'abrechnung'),
   '/dunning': PageAccess('mahnungen.lesen'),
   '/travel': PageAccess('fahrten.lesen', scope: Scope.team),
   '/settings': _desk,

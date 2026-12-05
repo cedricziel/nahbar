@@ -179,87 +179,80 @@ func (p billingPlan) unsignedCount() int {
 	return n
 }
 
-// planInvoice validates the request and collects the billable visits. It
-// answers the request itself and returns false when it cannot continue.
-func (s *Server) planInvoice(w http.ResponseWriter, r *http.Request, req generateInvoiceRequest) (billingPlan, bool) {
-	c := claimsFrom(r.Context())
+// billableVisit is the condition on visits v that an invoice may bill.
+const billableVisit = `v.status='completed' AND v.invoice_id IS NULL
+	AND v.actual_end IS NOT NULL AND v.actual_start IS NOT NULL AND v.actual_end > v.actual_start`
+
+// planInvoice validates the request and collects the billable visits.
+func (e actionEnv) planInvoice(req generateInvoiceRequest) (billingPlan, *actionError) {
+	c := e.Claims
 	if !mustUUID(req.ClientID) {
-		fail(w, http.StatusBadRequest, "clientId is required")
-		return billingPlan{}, false
+		return billingPlan{}, refuse(http.StatusBadRequest, "clientId is required")
 	}
 	start, err1 := parseDate(req.PeriodStart)
 	end, err2 := parseDate(req.PeriodEnd)
 	if err1 != nil || err2 != nil || end.Before(start) {
-		fail(w, http.StatusBadRequest, "periodStart and periodEnd must be a valid date range")
-		return billingPlan{}, false
+		return billingPlan{}, refuse(http.StatusBadRequest, "periodStart and periodEnd must be a valid date range")
 	}
 	if end.Sub(start) > 366*24*time.Hour {
-		fail(w, http.StatusBadRequest, "period is too long")
-		return billingPlan{}, false
+		return billingPlan{}, refuse(http.StatusBadRequest, "period is too long")
 	}
 
 	var (
 		payerID *string
 		billing string
 	)
-	err := s.q(r).QueryRow(r.Context(), `
+	err := e.Q.QueryRow(e.Ctx, `
 		SELECT payer_id, billing_mode
 		FROM clients WHERE tenant_id=$1 AND id=$2 AND archived_at IS NULL`, c.TenantID, req.ClientID).
 		Scan(&payerID, &billing)
 	if err != nil {
-		fail(w, http.StatusNotFound, "client not found")
-		return billingPlan{}, false
+		return billingPlan{}, refuse(http.StatusNotFound, "client not found")
 	}
 	if req.PayerID != nil && *req.PayerID != "" {
 		// The foreign key alone would accept another tenant's payer.
 		var found bool
 		if mustUUID(*req.PayerID) {
-			err = s.q(r).QueryRow(r.Context(), `SELECT EXISTS(SELECT 1 FROM payers WHERE tenant_id=$1 AND id=$2)`,
+			err = e.Q.QueryRow(e.Ctx, `SELECT EXISTS(SELECT 1 FROM payers WHERE tenant_id=$1 AND id=$2)`,
 				c.TenantID, *req.PayerID).Scan(&found)
 		}
 		if err != nil {
-			fail(w, http.StatusInternalServerError, "could not check payer")
-			return billingPlan{}, false
+			return billingPlan{}, refuse(http.StatusInternalServerError, "could not check payer")
 		}
 		if !found {
-			fail(w, http.StatusNotFound, "payer not found")
-			return billingPlan{}, false
+			return billingPlan{}, refuse(http.StatusNotFound, "payer not found")
 		}
 		payerID = req.PayerID
 	}
 	if billing == "assignment" && (payerID == nil || *payerID == "") {
-		fail(w, http.StatusBadRequest, "client has assignment billing but no payer")
-		return billingPlan{}, false
+		return billingPlan{}, refuse(http.StatusBadRequest, "client has assignment billing but no payer")
 	}
 	if billing == "private" {
 		payerID = nil
 	}
 
-	rows, err := s.q(r).Query(r.Context(), `
+	rows, err := e.Q.Query(e.Ctx, `
 		SELECT v.service_type_id::text, s.name, v.price_cents,
 		       ROUND(SUM(EXTRACT(EPOCH FROM (v.actual_end - v.actual_start)) / 60.0))::int AS minutes,
 		       COUNT(*)::int, COUNT(*) FILTER (WHERE v.signature_data='')::int
 		FROM visits v JOIN service_types s ON s.id=v.service_type_id
-		WHERE v.tenant_id=$1 AND v.client_id=$2 AND v.status='completed' AND v.invoice_id IS NULL
-		  AND v.actual_end IS NOT NULL AND v.actual_start IS NOT NULL AND v.actual_end > v.actual_start
+		WHERE v.tenant_id=$1 AND v.client_id=$2 AND `+billableVisit+`
 		  AND v.planned_start >= $3 AND v.planned_start < $4
 		GROUP BY v.service_type_id, s.name, v.price_cents
 		ORDER BY s.name, v.price_cents`, c.TenantID, req.ClientID, start, end.AddDate(0, 0, 1))
 	if err != nil {
-		fail(w, http.StatusInternalServerError, "could not load billable visits")
-		return billingPlan{}, false
+		return billingPlan{}, refuse(http.StatusInternalServerError, "could not load billable visits")
 	}
 	defer rows.Close()
 	plan := billingPlan{ClientID: req.ClientID, PayerID: payerID, Start: start, End: end, Groups: make([]billableGroup, 0, 8)}
 	for rows.Next() {
 		var g billableGroup
 		if err := rows.Scan(&g.ServiceID, &g.Name, &g.Price, &g.Minutes, &g.Count, &g.Unsigned); err != nil {
-			fail(w, http.StatusInternalServerError, "could not read billable visits")
-			return billingPlan{}, false
+			return billingPlan{}, refuse(http.StatusInternalServerError, "could not read billable visits")
 		}
 		plan.Groups = append(plan.Groups, g)
 	}
-	return plan, true
+	return plan, nil
 }
 
 // billablePreview shows what generateInvoice would bill, without creating
@@ -270,8 +263,9 @@ func (s *Server) billablePreview(w http.ResponseWriter, r *http.Request) {
 	if v := q.Get("payerId"); v != "" {
 		req.PayerID = &v
 	}
-	plan, ok := s.planInvoice(w, r, req)
-	if !ok {
+	plan, refusal := s.env(r).planInvoice(req)
+	if refusal != nil {
+		refusal.write(w)
 		return
 	}
 	lines := make([]map[string]any, 0, len(plan.Groups))
@@ -290,59 +284,64 @@ func (s *Server) billablePreview(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) generateInvoice(w http.ResponseWriter, r *http.Request) {
-	c := claimsFrom(r.Context())
 	var req generateInvoiceRequest
 	if err := decode(r, &req); err != nil {
 		fail(w, http.StatusBadRequest, "invalid payload")
 		return
 	}
-	plan, ok := s.planInvoice(w, r, req)
-	if !ok {
+	item, refusal := s.env(r).generateInvoice(req)
+	if refusal != nil {
+		refusal.write(w)
 		return
 	}
+	writeJSON(w, http.StatusCreated, item)
+}
+
+// generateInvoice creates a draft invoice of the client's billable visits in
+// the period and binds the visits to it.
+func (e actionEnv) generateInvoice(req generateInvoiceRequest) (Invoice, *actionError) {
+	c := e.Claims
+	plan, refusal := e.planInvoice(req)
+	if refusal != nil {
+		return Invoice{}, refusal
+	}
 	if len(plan.Groups) == 0 {
-		fail(w, http.StatusBadRequest, "no billable visits in this period")
-		return
+		return Invoice{}, refuse(http.StatusBadRequest, "no billable visits in this period")
 	}
 
 	total := plan.totalCents()
 	var invoiceID string
-	err := s.q(r).QueryRow(r.Context(), `
+	err := e.Q.QueryRow(e.Ctx, `
 		INSERT INTO invoices (tenant_id, client_id, payer_id, period_start, period_end, status, subtotal_cents, total_cents)
 		VALUES ($1,$2,$3,$4,$5,'draft',$6,$7) RETURNING id::text`,
 		c.TenantID, req.ClientID, plan.PayerID, plan.Start, plan.End, total, total).Scan(&invoiceID)
 	if err != nil {
-		fail(w, http.StatusInternalServerError, "could not create invoice")
-		return
+		return Invoice{}, refuse(http.StatusInternalServerError, "could not create invoice")
 	}
 	for i, g := range plan.Groups {
-		_, err = s.q(r).Exec(r.Context(), `
+		_, err = e.Q.Exec(e.Ctx, `
 			INSERT INTO invoice_lines (tenant_id, invoice_id, service_type_id, description, quantity_minutes,
 				unit_price_cents, amount_cents, line_no)
 			VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
 			c.TenantID, invoiceID, g.ServiceID, g.Name, g.Minutes, g.Price, g.amountCents(), i+1)
 		if err != nil {
-			fail(w, http.StatusInternalServerError, "could not create invoice line")
-			return
+			return Invoice{}, refuse(http.StatusInternalServerError, "could not create invoice line")
 		}
 	}
-	_, err = s.q(r).Exec(r.Context(), `
-		UPDATE visits SET invoice_id=$1
-		WHERE tenant_id=$2 AND client_id=$3 AND status='completed' AND invoice_id IS NULL
-		  AND actual_end IS NOT NULL AND actual_start IS NOT NULL AND actual_end > actual_start
-		  AND planned_start >= $4 AND planned_start < $5`,
+	_, err = e.Q.Exec(e.Ctx, `
+		UPDATE visits v SET invoice_id=$1
+		WHERE v.tenant_id=$2 AND v.client_id=$3 AND `+billableVisit+`
+		  AND v.planned_start >= $4 AND v.planned_start < $5`,
 		invoiceID, c.TenantID, req.ClientID, plan.Start, plan.End.AddDate(0, 0, 1))
 	if err != nil {
-		fail(w, http.StatusInternalServerError, "could not link visits to invoice")
-		return
+		return Invoice{}, refuse(http.StatusInternalServerError, "could not link visits to invoice")
 	}
-	s.audit(r, "generate", "invoice", invoiceID, nil, map[string]any{
+	e.audit("generate", "invoice", invoiceID, nil, map[string]any{
 		"clientId": req.ClientID, "periodStart": req.PeriodStart, "periodEnd": req.PeriodEnd, "totalCents": total,
 	})
-	item, _ := scanInvoice(s.q(r).QueryRow(r.Context(), invoiceSelect+" WHERE i.tenant_id=$1 AND i.id=$2", c.TenantID, invoiceID))
-	item.Lines, _ = s.env(r).invoiceLines(invoiceID)
+	item := e.invoiceWithLines(invoiceID)
 	item.UnsignedVisitCount = plan.unsignedCount()
-	writeJSON(w, http.StatusCreated, item)
+	return item, nil
 }
 
 func (s *Server) issueInvoice(w http.ResponseWriter, r *http.Request) {

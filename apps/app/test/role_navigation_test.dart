@@ -19,6 +19,7 @@ const officeMenu = [
   'Auslastung',
   'Urlaub',
   'Rechnungen',
+  'Monatsabrechnung',
   'Mahnwesen',
   'Fahrtkosten',
   'Einstellungen',
