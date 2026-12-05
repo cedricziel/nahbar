@@ -17,6 +17,7 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'password.dart';
 import 'sync_conflicts.dart';
+import 'visit_correction.dart';
 import 'history.dart';
 
 void _leaveField(BuildContext context) {
@@ -543,16 +544,7 @@ class _FieldVisitCardState extends State<_FieldVisitCard> {
 
   @override
   Widget build(BuildContext context) {
-    final color = switch (visit.status) {
-      'completed' => NahbarColors.green,
-      'in_progress' => NahbarColors.amber,
-      _ => NahbarColors.blue,
-    };
-    final label = switch (visit.status) {
-      'completed' => 'Abgeschlossen',
-      'in_progress' => 'Läuft',
-      _ => 'Geplant',
-    };
+    final (:label, :color) = visitStatusStyle(visit.status);
     return InkWell(
       onTap: () => context.push('/visits/${visit.id}'),
       borderRadius: BorderRadius.circular(16),
@@ -687,19 +679,20 @@ class _FieldVisitCardState extends State<_FieldVisitCard> {
             else
               Row(
                 children: [
-                  const Icon(
-                    Icons.check_circle,
+                  Icon(
+                    visit.status == 'completed'
+                        ? Icons.check_circle
+                        : Icons.event_busy_outlined,
                     size: 15,
-                    color: NahbarColors.green,
+                    color: color,
                   ),
                   const SizedBox(width: 5),
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      'Unterschrieben und synchronisiert',
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        color: NahbarColors.green,
-                      ),
+                      visit.status == 'completed'
+                          ? 'Unterschrieben und synchronisiert'
+                          : label,
+                      style: TextStyle(fontSize: 10.5, color: color),
                     ),
                   ),
                   TextButton(
@@ -1110,6 +1103,7 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
                 ))
         : _elapsed;
     final running = visit.status == 'in_progress';
+    final status = visitStatusStyle(visit.status);
     return Scaffold(
       backgroundColor: NahbarColors.sand,
       appBar: AppBar(
@@ -1126,20 +1120,15 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
           style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
         ),
         actions: [
+          VisitCorrectionMenu(
+            visit,
+            onChanged: () {
+              if (mounted) setState(() {});
+            },
+          ),
           Padding(
             padding: const EdgeInsets.only(right: 14),
-            child: StatusChip(
-              running
-                  ? 'Läuft'
-                  : visit.status == 'completed'
-                  ? 'Abgeschlossen'
-                  : 'Geplant',
-              running
-                  ? NahbarColors.amber
-                  : visit.status == 'completed'
-                  ? NahbarColors.green
-                  : NahbarColors.blue,
-            ),
+            child: StatusChip(status.label, status.color),
           ),
         ],
       ),
@@ -1160,11 +1149,13 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
               child: Column(
                 children: [
                   Text(
-                    running
-                        ? 'Einsatz läuft'
-                        : visit.status == 'completed'
-                        ? 'Einsatz abgeschlossen'
-                        : 'Bereit zum Start',
+                    switch (visit.status) {
+                      'in_progress' => 'Einsatz läuft',
+                      'completed' => 'Einsatz abgeschlossen',
+                      'cancelled' => 'Einsatz abgesagt',
+                      'missed' => 'Einsatz nicht stattgefunden',
+                      _ => 'Bereit zum Start',
+                    },
                     style: const TextStyle(
                       color: Colors.white70,
                       fontSize: 11,
@@ -1252,6 +1243,7 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
                     value: visit.serviceName,
                     icon: Icons.volunteer_activism_outlined,
                   ),
+                  ...visitCorrectionRows(visit),
                 ],
               ),
             ),

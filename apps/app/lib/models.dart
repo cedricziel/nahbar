@@ -483,8 +483,24 @@ class Visit {
     this.actualStart,
     this.actualEnd,
     this.publishState = 'published',
+    this.statusReason = '',
+    this.shortNotice = false,
+    this.correctionReason = '',
+    this.manualEntry = false,
   });
   final String publishState;
+
+  /// Why the office cancelled the visit or marked it as not held.
+  final String statusReason;
+
+  /// The client cancelled at short notice.
+  final bool shortNotice;
+
+  /// Why the office set the actual times; empty when staff checked out.
+  final String correctionReason;
+
+  /// The office added the visit after the fact.
+  final bool manualEntry;
   final String id;
   final String? clientId;
 
@@ -513,6 +529,9 @@ class Visit {
     String? notes,
     DateTime? actualStart,
     DateTime? actualEnd,
+    String? statusReason,
+    bool? shortNotice,
+    String? correctionReason,
   }) => Visit(
     id: id,
     clientName: clientName,
@@ -529,6 +548,10 @@ class Visit {
     actualStart: actualStart ?? this.actualStart,
     actualEnd: actualEnd ?? this.actualEnd,
     publishState: publishState,
+    statusReason: statusReason ?? this.statusReason,
+    shortNotice: shortNotice ?? this.shortNotice,
+    correctionReason: correctionReason ?? this.correctionReason,
+    manualEntry: manualEntry,
   );
 }
 

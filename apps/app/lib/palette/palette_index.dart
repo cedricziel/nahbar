@@ -8,6 +8,7 @@ import '../screens/client_dialog.dart';
 import '../screens/invoice_create.dart';
 import '../screens/password.dart';
 import '../screens/shell.dart';
+import '../screens/visit_correction.dart';
 import '../screens/vacation.dart';
 import '../sign_out.dart';
 import 'palette_item.dart';
@@ -99,6 +100,15 @@ class PaletteIndex {
         (context) => context.go('/schedule'),
         detail: 'Dienstplan öffnen',
         keywords: ['Termin', 'Einsatz anlegen'],
+      );
+    }
+    if (state.canCorrectVisits) {
+      action(
+        'Einsatz nachtragen',
+        Icons.history_edu_outlined,
+        (context) => showManualVisitDialog(context),
+        detail: 'Vergangenen Einsatz erfassen',
+        keywords: ['Nachtrag', 'Einsatz erfassen', 'korrigieren'],
       );
     }
     if (may('/vacation')) {

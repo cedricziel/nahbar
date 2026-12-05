@@ -156,9 +156,9 @@ func (e actionEnv) substituteVisit(id, employeeID string) (visitMoveResult, *act
 	e.audit("substitute", "visit", id,
 		map[string]any{"employeeId": currentID},
 		map[string]any{"employeeId": employeeID, "warnings": warnings})
-	item, err := scanVisit(e.Q.QueryRow(e.Ctx, visitSelect+" WHERE v.tenant_id=$1 AND v.id=$2", c.TenantID, id))
-	if err != nil {
-		return visitMoveResult{}, refuse(http.StatusInternalServerError, "could not load visit")
+	item, refusal := e.loadVisit(id)
+	if refusal != nil {
+		return visitMoveResult{}, refusal
 	}
 	return visitMoveResult{Visit: item, Warnings: warnings}, nil
 }

@@ -401,12 +401,6 @@ const _appointmentHeaders = [
   'Status',
 ];
 
-String _visitStatusLabel(Visit visit) => switch (visit.status) {
-  'completed' => 'Abgeschlossen',
-  'in_progress' => 'Läuft',
-  _ => 'Geplant',
-};
-
 Download _visitsCsv(List<Visit> visits) => csvDownload('termine', [
   CsvTable(_appointmentHeaders, [
     for (final v in visits)
@@ -418,7 +412,7 @@ Download _visitsCsv(List<Visit> visits) => csvDownload('termine', [
         v.serviceName,
         v.employeeName,
         v.address,
-        _visitStatusLabel(v),
+        visitStatusStyle(v.status).label,
       ],
   ]),
 ]);
@@ -452,12 +446,7 @@ class _AppointmentRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = switch (visit.status) {
-      'completed' => NahbarColors.green,
-      'in_progress' => NahbarColors.amber,
-      _ => NahbarColors.blue,
-    };
-    final label = _visitStatusLabel(visit);
+    final (:label, :color) = visitStatusStyle(visit.status);
     final time =
         '${timeDe(visit.start)} – '
         '${timeDe(visit.end)}';

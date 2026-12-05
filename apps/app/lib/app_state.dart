@@ -81,6 +81,9 @@ class AppState extends ChangeNotifier {
   bool can(String permission, {Scope scope = Scope.eigene}) =>
       access.can(permission, scope: scope);
 
+  /// Whether the session may cancel, correct and add visits after the fact.
+  bool get canCorrectVisits => can('einsaetze.korrigieren');
+
   /// Whether the session reads every invoice of the tenant, not only its own.
   bool get readsAllInvoices => can('rechnungen.lesen', scope: Scope.alle);
 
@@ -1727,6 +1730,110 @@ class AppState extends ChangeNotifier {
     }
     await _refreshSchedule(session, scheduleWeek);
     return warnings;
+  }
+
+  /// Marks [visit] as `cancelled` by the client or as `missed`. The API
+  /// refuses a visit that is done or already billed with an [ApiError].
+  Future<void> cancelVisit(
+    Visit visit, {
+    required String status,
+    required String reason,
+    bool shortNotice = false,
+  }) {
+    final short = shortNotice && status == 'cancelled';
+    return _saveVisit(
+      visit,
+      () => _api.cancelVisit(
+        visit.id,
+        status: status,
+        reason: reason,
+        shortNotice: short,
+      ),
+      visit.copyWith(status: status, statusReason: reason, shortNotice: short),
+    );
+  }
+
+  /// Sets the actual [start] and [end] of [visit], which completes it.
+  Future<void> correctVisitTimes(
+    Visit visit, {
+    required DateTime start,
+    required DateTime end,
+    required String reason,
+  }) => _saveVisit(
+    visit,
+    () => _api.correctVisitTimes(
+      visit.id,
+      start: start,
+      end: end,
+      reason: reason,
+    ),
+    visit.copyWith(
+      status: 'completed',
+      actualStart: start,
+      actualEnd: end,
+      correctionReason: reason,
+    ),
+  );
+
+  Future<void> _saveVisit(
+    Visit visit,
+    Future<Visit> Function() request,
+    Visit demoResult,
+  ) async {
+    if (!connected) {
+      _replace(visits, (v) => v.id == visit.id, demoResult);
+      notifyListeners();
+      return;
+    }
+    await _save(
+      'visit-${visit.id}',
+      request,
+      (saved) => _replace(visits, (v) => v.id == visit.id, saved),
+    );
+  }
+
+  /// Adds a completed visit the office enters after the fact.
+  Future<void> addVisitAfterTheFact({
+    required Client client,
+    required Employee employee,
+    required ServiceType service,
+    required DateTime start,
+    required DateTime end,
+    required String reason,
+  }) async {
+    if (!connected) {
+      visits.add(
+        Visit(
+          id: const Uuid().v4(),
+          clientId: client.id,
+          clientName: client.name,
+          address: '${client.street}, ${client.zip} ${client.city}',
+          serviceName: service.name,
+          employeeName: employee.name,
+          start: start,
+          end: end,
+          actualStart: start,
+          actualEnd: end,
+          status: 'completed',
+          correctionReason: reason,
+          manualEntry: true,
+        ),
+      );
+      notifyListeners();
+      return;
+    }
+    await _save(
+      'new-visit',
+      () => _api.addVisitAfterTheFact(
+        clientId: client.id,
+        employeeId: employee.id,
+        serviceTypeId: service.id,
+        start: start,
+        end: end,
+        reason: reason,
+      ),
+      visits.add,
+    );
   }
 
   /// Reloads [week] after a mutation already succeeded on the server. It is

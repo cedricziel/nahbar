@@ -122,9 +122,9 @@ func (e actionEnv) rescheduleVisit(id string, req rescheduleRequest) (visitMoveR
 	}
 	e.audit("reschedule", "visit", id, nil, map[string]any{
 		"date": req.Date, "startTime": req.StartTime, "endTime": req.EndTime, "employeeId": target, "warnings": warnings})
-	item, err := scanVisit(e.Q.QueryRow(e.Ctx, visitSelect+" WHERE v.tenant_id=$1 AND v.id=$2", c.TenantID, id))
-	if err != nil {
-		return visitMoveResult{}, refuse(http.StatusInternalServerError, "could not load visit")
+	item, refusal := e.loadVisit(id)
+	if refusal != nil {
+		return visitMoveResult{}, refusal
 	}
 	return visitMoveResult{Visit: item, Warnings: warnings}, nil
 }

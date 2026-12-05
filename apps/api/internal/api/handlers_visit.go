@@ -20,7 +20,8 @@ const visitSelect = `
 	       v.price_cents, v.notes, v.signature_data, v.photo_urls::text, v.voice_note_url,
 	       COALESCE(v.invoice_id::text,''),
 	       ` + publishStateSQL + `, v.original_employee_id::text, oe.first_name || ' ' || oe.last_name,
-	       v.actual_start IS NOT NULL AND v.start_lat IS NULL, v.actual_end IS NOT NULL AND v.end_lat IS NULL
+	       v.actual_start IS NOT NULL AND v.start_lat IS NULL, v.actual_end IS NOT NULL AND v.end_lat IS NULL,
+	       v.status_reason, v.short_notice, v.correction_reason, v.manual_entry
 	FROM visits v
 	JOIN clients c ON c.id=v.client_id
 	JOIN employees e ON e.id=v.employee_id
@@ -363,7 +364,8 @@ func scanVisit(row interface{ Scan(...any) error }) (Visit, error) {
 		&item.ActualStart, &item.ActualEnd, &item.Status, &item.PriceCents, &item.Notes,
 		&item.SignatureData, &photos, &item.VoiceNoteURL, &item.InvoiceID,
 		&item.PublishState, &item.OriginalEmployeeID, &item.OriginalEmployeeName,
-		&item.StartPositionMissing, &item.EndPositionMissing)
+		&item.StartPositionMissing, &item.EndPositionMissing,
+		&item.StatusReason, &item.ShortNotice, &item.CorrectionReason, &item.ManualEntry)
 	if err != nil {
 		return item, err
 	}

@@ -100,7 +100,8 @@ func (s *Server) writeProof(w http.ResponseWriter, r *http.Request, proof pdf.Se
 // proofVisits loads the completed visits matching cond, where $1 is the tenant.
 func (s *Server) proofVisits(r *http.Request, cond string, args ...any) ([]pdf.ProofVisit, error) {
 	rows, err := s.q(r).Query(r.Context(), `
-		SELECT v.actual_start, v.actual_end, s.name, e.first_name || ' ' || e.last_name, v.signature_data
+		SELECT v.actual_start, v.actual_end, s.name, e.first_name || ' ' || e.last_name, v.signature_data,
+		       v.manual_entry, v.correction_reason <> ''
 		FROM visits v
 		JOIN service_types s ON s.id=v.service_type_id
 		JOIN employees e ON e.id=v.employee_id
@@ -118,7 +119,7 @@ func (s *Server) proofVisits(r *http.Request, cond string, args ...any) ([]pdf.P
 			v          pdf.ProofVisit
 			signature  string
 		)
-		if err := rows.Scan(&start, &end, &v.Service, &v.Employee, &signature); err != nil {
+		if err := rows.Scan(&start, &end, &v.Service, &v.Employee, &signature, &v.Manual, &v.Corrected); err != nil {
 			return nil, err
 		}
 		start, end = start.In(time.Local), end.In(time.Local)

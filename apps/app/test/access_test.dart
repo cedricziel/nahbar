@@ -45,4 +45,15 @@ void main() {
     expect(access.can('uebersicht.lesen'), isFalse);
     expect(homeFor(access), '/login');
   });
+
+  test('only office and the Pflegedienstleitung may correct visits', () {
+    bool may(String role) =>
+        Access.systemRole(role).can('einsaetze.korrigieren');
+
+    expect(may('buero'), isTrue);
+    expect(may('pdl'), isTrue);
+    expect(may('teamleitung'), isFalse);
+    expect(may('betreuungskraft'), isFalse);
+    expect(may('kunde'), isFalse);
+  });
 }
