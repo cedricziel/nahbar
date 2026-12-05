@@ -19,7 +19,7 @@ Ein AK ist erfüllt, wenn jedes Szenario, das es beschreibt, einen Story-Test ha
 | Board, Phase 1 | 10/67 | 14 % |
 | Board, Phase 2 | 0/0 | – |
 | Board, Phase 3 | 1/1 | 100 % |
-| Spec-Backlog (Szenarien ohne Story-Bezug) | 16/623 | 2 % |
+| Spec-Backlog (Szenarien ohne Story-Bezug) | 16/631 | 2 % |
 
 ## Jobs
 
@@ -84,13 +84,21 @@ Phase 1 · Jobs J4 · 4/4 AK erfüllt
 
 Phase 1 · Jobs J3, J9 · 1/5 AK erfüllt
 
-- ❌ **AK1** Arbeitszeit mit einem Tipp starten.
-- ❌ **AK2** Startort wird erfasst (Zuhause oder Büro).
+- ⏸ **AK1** Arbeitszeit mit einem Tipp starten.
+  - ⏸ [arbeitszeit: Arbeitstag in der App starten](../../openspec/changes/arbeitszeit/specs/arbeitszeit/spec.md)
+  - ⏸ [arbeitszeit: Arbeitstag mit einem Tipp starten](../../openspec/changes/arbeitszeit/specs/arbeitszeit/spec.md)
+- ⏸ **AK2** Startort wird erfasst (Zuhause oder Büro).
+  - ⏸ [arbeitszeit: Startort Büro](../../openspec/changes/arbeitszeit/specs/arbeitszeit/spec.md)
+  - ⏸ [arbeitszeit: Startort Zuhause](../../openspec/changes/arbeitszeit/specs/arbeitszeit/spec.md)
 - ✅ **AK3** Anfahrt zum ersten Kunden nach Günstigkeitsprinzip: kürzere Strecke zählt.
   - ✅ [fahrtkosten: Büro liegt näher](../../openspec/changes/mvp-prototyp/specs/fahrtkosten/spec.md)
   - ✅ [fahrtkosten: Wohnort liegt näher](../../openspec/changes/mvp-prototyp/specs/fahrtkosten/spec.md)
-- ❌ **AK4** Vergessener Start nachtragbar, Nachtrag für Nicole sichtbar markiert.
-- ❌ **AK5** Nicole kann Einträge korrigieren, jede Änderung wird dokumentiert (Audit-Log).
+- ⏸ **AK4** Vergessener Start nachtragbar, Nachtrag für Nicole sichtbar markiert.
+  - ⏸ [arbeitszeit: Nachtrag ist für die Teamleitung markiert](../../openspec/changes/arbeitszeit/specs/arbeitszeit/spec.md)
+  - ⏸ [arbeitszeit: Vergessenen Start nachtragen](../../openspec/changes/arbeitszeit/specs/arbeitszeit/spec.md)
+- ⏸ **AK5** Nicole kann Einträge korrigieren, jede Änderung wird dokumentiert (Audit-Log).
+  - ⏸ [arbeitszeit: Korrektur im Audit-Protokoll](../../openspec/changes/arbeitszeit/specs/arbeitszeit/spec.md)
+  - ⏸ [arbeitszeit: Teamleitung korrigiert Arbeitszeit](../../openspec/changes/arbeitszeit/specs/arbeitszeit/spec.md)
 
 ### S4: Petra startet bei Ankunft bei Frau Meier die Einsatzzeiterfassung in der App
 
@@ -117,7 +125,8 @@ Phase 1 · Jobs J2, J3 · 1/4 AK erfüllt
   - ⏸ [abrechnungstakt: Aufrunden je Einsatz](../../openspec/changes/abrechnungstakt/specs/abrechnungstakt/spec.md)
   - ⏸ [abrechnungstakt: Ist-Zeit bleibt gespeichert](../../openspec/changes/abrechnungstakt/specs/abrechnungstakt/spec.md)
   - ⏸ [abrechnungstakt: Volle Viertelstunde bleibt unverändert](../../openspec/changes/abrechnungstakt/specs/abrechnungstakt/spec.md)
-- ❌ **AK3** Fahrt zum nächsten Kunden läuft als Arbeitszeit weiter.
+- ⏸ **AK3** Fahrt zum nächsten Kunden läuft als Arbeitszeit weiter.
+  - ⏸ [arbeitszeit: Fahrt zum nächsten Kunden zählt als Arbeitszeit](../../openspec/changes/arbeitszeit/specs/arbeitszeit/spec.md)
 - ⏸ **AK4** Pflichtkommentar bei Absage/Ausfall und wenn die Ist-Zeit mehr als 30 Min. von der Planzeit abweicht (drüber oder drunter).
   - ⏸ [feldapp: Abweichung bis 30 Minuten](../../openspec/changes/abrechnungstakt/specs/feldapp/spec.md)
   - ⏸ [feldapp: Kommentar in der App abfragen](../../openspec/changes/abrechnungstakt/specs/feldapp/spec.md)
