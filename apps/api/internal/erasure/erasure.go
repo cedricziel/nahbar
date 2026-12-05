@@ -363,6 +363,7 @@ func anonymize(ctx context.Context, db DB, tenantID string, p Plan, now time.Tim
 	if p.Kind == Client {
 		return run(ctx, db, append([]stmt{
 			q(`SELECT erase_client_documents($1::uuid)`, p.ID),
+			q(`SELECT erase_invoice_documents($1::uuid)`, p.ID),
 			q(`UPDATE visits SET start_lat=NULL, start_lng=NULL, start_accuracy=NULL,
 			                   end_lat=NULL, end_lng=NULL, end_accuracy=NULL
 			 WHERE tenant_id=$1 AND client_id=$2`, tenantID, p.ID),

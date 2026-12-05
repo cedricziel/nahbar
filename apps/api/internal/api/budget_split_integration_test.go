@@ -37,6 +37,11 @@ func TestSplitIssuesTheCoveredPartToThePayer(t *testing.T) {
 		private["splitFromInvoiceId"] != id || !strings.HasPrefix(private["number"].(string), "RE-") {
 		t.Fatalf("private invoice = %v", private)
 	}
+	documentOf(t, private, "invoice")
+	// The payer invoice is frozen after the split, with the line that moves the rest to the client.
+	if text := e.pdfText(t, "/api/v1/invoices/"+id+"/pdf", office); !strings.Contains(text, "-169,00") {
+		t.Errorf("frozen payer invoice lacks the split line:\n%s", text)
+	}
 	if private["number"] != payer["splitInvoiceNumber"] {
 		t.Fatalf("payer invoice names %v, private invoice is %v", payer["splitInvoiceNumber"], private["number"])
 	}

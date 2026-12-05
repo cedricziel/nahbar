@@ -313,6 +313,8 @@ type Invoice struct {
 	SplitFromInvoiceID *string `json:"splitFromInvoiceId,omitempty"`
 	SplitInvoiceID     *string `json:"splitInvoiceId,omitempty"`
 	SplitInvoiceNumber *string `json:"splitInvoiceNumber,omitempty"`
+	// Documents are the PDFs frozen at issue time, with their checksums.
+	Documents []InvoiceDocument `json:"documents,omitempty"`
 }
 
 type InvoiceLine struct {

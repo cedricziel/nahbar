@@ -50,6 +50,12 @@ func cleanupE2E(ctx context.Context, q querier) (int64, error) {
 	for i, spec := range specs {
 		slugs[i] = spec.Slug
 	}
+	// Frozen invoice documents refuse deletion before their retention period
+	// ends. Test invoices in the demo tenants are no bookkeeping, so only this
+	// owner-run cleanup lifts the guard, for its own transaction.
+	if _, err := q.Exec(ctx, `ALTER TABLE invoice_documents DISABLE TRIGGER protect`); err != nil {
+		return 0, err
+	}
 	var deleted int64
 	for _, sql := range e2eCleanup {
 		tag, err := q.Exec(ctx, e2eScope+sql, slugs)
@@ -58,5 +64,6 @@ func cleanupE2E(ctx context.Context, q querier) (int64, error) {
 		}
 		deleted += tag.RowsAffected()
 	}
-	return deleted, nil
+	_, err := q.Exec(ctx, `ALTER TABLE invoice_documents ENABLE TRIGGER protect`)
+	return deleted, err
 }

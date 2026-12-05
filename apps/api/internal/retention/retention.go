@@ -66,7 +66,7 @@ func Purge(ctx context.Context, pool *pgxpool.Pool, now time.Time, days int) (Re
 	}
 	historyCutoff := now.AddDate(-HistoryYears, 0, 0)
 
-	ids, err := tenantIDs(ctx, pool)
+	ids, err := TenantIDs(ctx, pool)
 	if err != nil {
 		return res, err
 	}
@@ -93,7 +93,7 @@ func PurgeDeliveries(ctx context.Context, pool *pgxpool.Pool, now time.Time, day
 		return 0, nil
 	}
 	cutoff := now.AddDate(0, 0, -days)
-	ids, err := tenantIDs(ctx, pool)
+	ids, err := TenantIDs(ctx, pool)
 	if err != nil {
 		return 0, err
 	}
@@ -109,14 +109,15 @@ func PurgeDeliveries(ctx context.Context, pool *pgxpool.Pool, now time.Time, day
 }
 
 func purgeTenantDeliveries(ctx context.Context, pool *pgxpool.Pool, tenantID string, cutoff time.Time) (n int, err error) {
-	err = inTenant(ctx, pool, tenantID, jobRetention, func(tx pgx.Tx) (err error) {
+	err = InTenant(ctx, pool, tenantID, jobRetention, func(tx pgx.Tx) (err error) {
 		n, err = exec(ctx, tx, `DELETE FROM webhook_deliveries WHERE tenant_id=$1 AND updated_at < $2`, tenantID, cutoff)
 		return err
 	})
 	return n, err
 }
 
-func tenantIDs(ctx context.Context, pool *pgxpool.Pool) ([]string, error) {
+// TenantIDs lists every tenant, for jobs that run per tenant.
+func TenantIDs(ctx context.Context, pool *pgxpool.Pool) ([]string, error) {
 	rows, err := pool.Query(ctx, `SELECT id::text FROM tenants ORDER BY id`)
 	if err != nil {
 		return nil, err
@@ -140,10 +141,10 @@ const (
 	jobErasure   = "Löschung"
 )
 
-// inTenant runs fn in one transaction with the tenant context set, so
+// InTenant runs fn in one transaction with the tenant context set, so
 // row-level security applies as it does for requests. Changes the job makes to
 // tracked rows appear in the change history on the system channel, with the job's name.
-func inTenant(ctx context.Context, pool *pgxpool.Pool, tenantID, job string, fn func(pgx.Tx) error) error {
+func InTenant(ctx context.Context, pool *pgxpool.Pool, tenantID, job string, fn func(pgx.Tx) error) error {
 	return pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
 		if err := db.WithActor(ctx, tx, db.Actor{TenantID: tenantID, Channel: "system", Job: job}); err != nil {
 			return err
@@ -155,7 +156,7 @@ func inTenant(ctx context.Context, pool *pgxpool.Pool, tenantID, job string, fn 
 // purgeTenant runs the retention of one tenant in one transaction. A zero
 // cutoff skips coordinates and labels.
 func purgeTenant(ctx context.Context, pool *pgxpool.Pool, tenantID string, cutoff, historyCutoff time.Time) (res Result, err error) {
-	err = inTenant(ctx, pool, tenantID, jobRetention, func(tx pgx.Tx) error {
+	err = InTenant(ctx, pool, tenantID, jobRetention, func(tx pgx.Tx) error {
 		if !cutoff.IsZero() {
 			if err := purgeLocations(ctx, tx, tenantID, cutoff, &res); err != nil {
 				return err
