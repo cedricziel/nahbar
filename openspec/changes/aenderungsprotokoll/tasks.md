@@ -29,7 +29,7 @@
 
 ## 5. App
 
-- [ ] 5.1 Seite „Änderungsprotokoll“ für `office` und `pdl` mit Filtern und gruppierten Vorgängen; Widget-Test besteht, auch bei 320 px
+- [x] 5.1 Seite „Änderungsprotokoll“ für `office` und `pdl` mit Filtern und gruppierten Vorgängen; Widget-Test besteht, auch bei 320 px
 - [ ] 5.2 Reiter „Verlauf“ mit Versionsliste und Unterschiedsansicht an Kunde, Mitarbeitende, Auftrag, Einsatz, Rechnung, Kostenträger, Leistungsart; Widget-Test besteht
 
 ## 6. Qualität und Auslieferung
