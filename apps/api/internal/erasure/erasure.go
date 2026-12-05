@@ -227,7 +227,7 @@ func ProcessDue(ctx context.Context, db DB, tenantID string, p Plan, actor Actor
 		return steps, nil
 	}
 	if p.Kind == Client && p.CareRecordsErasedAt == nil && p.careDue {
-		if err := eraseCareRecords(ctx, db, tenantID, p.ID, now); err != nil {
+		if err := eraseCareRecords(ctx, db, tenantID, p, now); err != nil {
 			return steps, err
 		}
 		if err := audit(ctx, db, tenantID, actor, ActionCareRecords, p); err != nil {
@@ -286,45 +286,61 @@ func deleteRecord(ctx context.Context, db DB, tenantID string, p Plan) error {
 	if err := scrubAudit(ctx, db, tenantID, p); err != nil {
 		return err
 	}
+	rows, err := touchedBy(ctx, db, tenantID, p)
+	if err != nil {
+		return err
+	}
+	stmts := []stmt{q(`SELECT erase_logins(NULL, $1::uuid)`, p.ID), q(`DELETE FROM employees WHERE tenant_id=$1 AND id=$2`, tenantID, p.ID)}
 	if p.Kind == Client {
-		return run(ctx, db,
+		stmts = []stmt{
 			q(`SELECT erase_logins($1::uuid, NULL)`, p.ID),
 			q(`DELETE FROM invoices WHERE tenant_id=$1 AND client_id=$2 AND status='draft'`, tenantID, p.ID),
 			q(`DELETE FROM clients WHERE tenant_id=$1 AND id=$2`, tenantID, p.ID),
-		)
+		}
 	}
-	return run(ctx, db,
-		q(`SELECT erase_logins(NULL, $1::uuid)`, p.ID),
-		q(`DELETE FROM employees WHERE tenant_id=$1 AND id=$2`, tenantID, p.ID),
-	)
+	stmts = append(stmts, rows.forget(tenantID, deletedWithRecord[p.Kind]...)...)
+	return run(ctx, db, append(stmts, rows.loginsErased(tenantID)...)...)
 }
 
 // archive removes what no retention duty covers.
 func archive(ctx context.Context, db DB, tenantID string, p Plan, now time.Time) error {
+	rows, err := touchedBy(ctx, db, tenantID, p)
+	if err != nil {
+		return err
+	}
 	if p.Kind == Client {
-		return run(ctx, db,
+		return run(ctx, db, append([]stmt{
 			q(`UPDATE clients SET archived_at=$3, status='ended', phone='', email='', notes='', contacts='[]'
 			 WHERE tenant_id=$1 AND id=$2`, tenantID, p.ID, now),
 			q(`UPDATE assignments SET notes='' WHERE tenant_id=$1 AND client_id=$2`, tenantID, p.ID),
 			q(`DELETE FROM invoices WHERE tenant_id=$1 AND client_id=$2 AND status='draft'`, tenantID, p.ID),
 			q(`SELECT erase_logins($1::uuid, NULL)`, p.ID),
-		)
+			rows.scrub(tenantID, "client", "phone", "email", "notes", "contacts"),
+			rows.scrub(tenantID, "assignment", "notes"),
+		}, append(rows.forget(tenantID, "invoice", "invoice_line"), rows.loginsErased(tenantID)...)...)...)
 	}
-	return run(ctx, db,
+	return run(ctx, db, append([]stmt{
 		q(`UPDATE employees SET archived_at=$3, active=false, email='', phone='', qualifications='[]'
 		 WHERE tenant_id=$1 AND id=$2`, tenantID, p.ID, now),
 		q(`UPDATE absences SET note='' WHERE tenant_id=$1 AND employee_id=$2`, tenantID, p.ID),
 		q(`SELECT erase_logins(NULL, $1::uuid)`, p.ID),
-	)
+		rows.scrub(tenantID, "employee", "email", "phone", "qualifications"),
+		rows.scrub(tenantID, "absence", "note"),
+	}, rows.loginsErased(tenantID)...)...)
 }
 
-func eraseCareRecords(ctx context.Context, db DB, tenantID, clientID string, now time.Time) error {
-	return run(ctx, db,
-		q(`SELECT erase_visit_attachments($1::uuid)`, clientID),
+func eraseCareRecords(ctx context.Context, db DB, tenantID string, p Plan, now time.Time) error {
+	rows, err := touchedBy(ctx, db, tenantID, p)
+	if err != nil {
+		return err
+	}
+	return run(ctx, db, append([]stmt{
+		q(`SELECT erase_visit_attachments($1::uuid)`, p.ID),
 		q(`UPDATE visits SET notes='', signature_data='', photo_urls='[]', voice_note_url=''
-		 WHERE tenant_id=$1 AND client_id=$2`, tenantID, clientID),
-		q(`UPDATE clients SET care_records_erased_at=$3 WHERE tenant_id=$1 AND id=$2`, tenantID, clientID, now),
-	)
+		 WHERE tenant_id=$1 AND client_id=$2`, tenantID, p.ID),
+		q(`UPDATE clients SET care_records_erased_at=$3 WHERE tenant_id=$1 AND id=$2`, tenantID, p.ID, now),
+	}, append(rows.forget(tenantID, "visit_attachment"),
+		rows.scrub(tenantID, "visit", "notes", "signature_data", "photo_urls", "voice_note_url"))...)...)
 }
 
 // GeneralLabel maps a stored trip label (column col of trips, joined with
@@ -340,8 +356,12 @@ func anonymize(ctx context.Context, db DB, tenantID string, p Plan, now time.Tim
 	if err := scrubAudit(ctx, db, tenantID, p); err != nil {
 		return err
 	}
+	rows, err := touchedBy(ctx, db, tenantID, p)
+	if err != nil {
+		return err
+	}
 	if p.Kind == Client {
-		return run(ctx, db,
+		return run(ctx, db, append([]stmt{
 			q(`SELECT erase_client_documents($1::uuid)`, p.ID),
 			q(`UPDATE visits SET start_lat=NULL, start_lng=NULL, start_accuracy=NULL,
 			                   end_lat=NULL, end_lng=NULL, end_accuracy=NULL
@@ -351,13 +371,18 @@ func anonymize(ctx context.Context, db DB, tenantID string, p Plan, now time.Tim
 			        lat=t.office_lat, lng=t.office_lng, phone='', email='', notes='', contacts='[]',
 			        insurance_number='', anonymized_at=$3
 			 FROM tenants t WHERE t.id=c.tenant_id AND c.tenant_id=$1 AND c.id=$2`, tenantID, p.ID, now),
-		)
+		}, append(rows.forget(tenantID, "client_document"),
+			rows.scrub(tenantID, "client", "first_name", "last_name", "birth_date", "care_level",
+				"street", "zip", "city", "lat", "lng", "phone", "email", "notes", "contacts", "insurance_number"))...)...)
 	}
 	return run(ctx, db,
 		q(`UPDATE trips t SET from_label=`+GeneralLabel("t.from_label")+`, to_label=`+GeneralLabel("t.to_label")+`,
 		        from_lat=NULL, from_lng=NULL, to_lat=NULL, to_lng=NULL
 		 FROM employees e, tenants tn
 		 WHERE e.id=t.employee_id AND tn.id=t.tenant_id AND t.tenant_id=$1 AND t.employee_id=$2`, tenantID, p.ID),
+		// The labels in the history are generalised against the home address, so
+		// this runs before the employee loses it.
+		rows.redactTripLabels(tenantID),
 		q(`UPDATE visits SET start_lat=NULL, start_lng=NULL, start_accuracy=NULL,
 		                   end_lat=NULL, end_lng=NULL, end_accuracy=NULL
 		 WHERE tenant_id=$1 AND employee_id=$2`, tenantID, p.ID),
@@ -366,6 +391,9 @@ func anonymize(ctx context.Context, db DB, tenantID string, p Plan, now time.Tim
 		        email='', phone='', qualifications='[]', location='', home_address='',
 		        home_lat=t.office_lat, home_lng=t.office_lng, anonymized_at=$3
 		 FROM tenants t WHERE t.id=e.tenant_id AND e.tenant_id=$1 AND e.id=$2`, tenantID, p.ID, now),
+		rows.scrub(tenantID, "absence", "note"),
+		rows.scrub(tenantID, "employee", "first_name", "last_name", "email", "phone",
+			"qualifications", "location", "home_address", "home_lat", "home_lng"),
 	)
 }
 

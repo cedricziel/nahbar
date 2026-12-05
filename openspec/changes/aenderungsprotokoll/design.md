@@ -77,7 +77,7 @@ Die Aktionsnamen in `audit_log` (`issue`, `pay`, `publish`, `checkin`, `approve`
 
 ## Deployment
 
-Migration `020_entity_changes.sql` läuft vor den Migrationen der Webhook- und Datenschutz-Änderungen (beide bisher `021`) und beim nächsten Start des Migrationsdienstes im Hive-Compose-Stack. Sie legt Tabelle, Sequenz, Funktionen und Trigger an und ergänzt `audit_log` um Spalten mit Standardwerten; bestehende Zeilen erhalten Sequenznummern in Zeitreihenfolge. Bestehende Datensätze erhalten keine nachträgliche Version 1; ihre Historie beginnt mit der ersten Änderung nach dem Deploy, und die Oberfläche zeigt „Verlauf beginnt am …“. Jede schreibende Anfrage schreibt zusätzliche Zeilen; bei der aktuellen Größe ist kein zusätzlicher Speicher im Stack einzuplanen.
+Die Migrationen `024_entity_changes.sql`, `025_track_late_tables.sql` und `026_history_retention.sql` tragen Nummern hinter allen Migrationen auf `main` (zuletzt `023_budget_accounts.sql`; `025` erfasst `webhook_subscriptions` und `budget_rates`) und laufen beim nächsten Start des Migrationsdienstes im Hive-Compose-Stack. Sie legt Tabelle, Sequenz, Funktionen und Trigger an und ergänzt `audit_log` um Spalten mit Standardwerten; bestehende Zeilen erhalten Sequenznummern in Zeitreihenfolge. Bestehende Datensätze erhalten keine nachträgliche Version 1; ihre Historie beginnt mit der ersten Änderung nach dem Deploy, und die Oberfläche zeigt „Verlauf beginnt am …“. Jede schreibende Anfrage schreibt zusätzliche Zeilen; bei der aktuellen Größe ist kein zusätzlicher Speicher im Stack einzuplanen.
 
 ## Risiken
 

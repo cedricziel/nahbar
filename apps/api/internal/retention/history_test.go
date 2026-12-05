@@ -149,6 +149,7 @@ func TestDeletedHistoryKeepsCountingVersions(t *testing.T) {
 	tn := e.newTenant(t)
 	e.scalar(t, `UPDATE clients SET notes='eins' WHERE id=$1 RETURNING id::text`, tn.client)
 	e.scalar(t, `UPDATE clients SET notes='zwei' WHERE id=$1 RETURNING id::text`, tn.client)
+	e.scalar(t, `UPDATE clients SET archived_at=now() WHERE id=$1 RETURNING id::text`, tn.client)
 	before := e.scalar(t, `SELECT max(version)::text FROM entity_changes WHERE entity_id=$1`, tn.client)
 
 	var removed int64
@@ -157,8 +158,8 @@ func TestDeletedHistoryKeepsCountingVersions(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
-	if removed != 3 || e.scalar(t, `SELECT count(*)::text FROM entity_changes WHERE entity_id=$1`, tn.client) != "0" {
-		t.Fatalf("removed %d entries, want all 3 (creation and two changes)", removed)
+	if removed != 4 || e.scalar(t, `SELECT count(*)::text FROM entity_changes WHERE entity_id=$1`, tn.client) != "0" {
+		t.Fatalf("removed %d entries, want all 4 (creation, two changes and the archiving)", removed)
 	}
 
 	e.scalar(t, `UPDATE clients SET notes='drei' WHERE id=$1 RETURNING id::text`, tn.client)
@@ -177,7 +178,7 @@ func TestScrubbedHistoryHasNoValueOfTheNamedFields(t *testing.T) {
 	// transaction, so the entry the change itself wrote is covered.
 	e.inTenant(t, tn.id, func(tx pgx.Tx) {
 		ctx := context.Background()
-		if _, err := tx.Exec(ctx, `UPDATE clients SET first_name='Anonym', last_name='K-1', phone='' WHERE id=$1`, tn.client); err != nil {
+		if _, err := tx.Exec(ctx, `UPDATE clients SET first_name='Anonym', last_name='K-1', phone='', anonymized_at=now() WHERE id=$1`, tn.client); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := tx.Exec(ctx, `SELECT scrub_entity_history($1, 'client', ARRAY[$2::uuid], ARRAY['first_name','last_name','phone'])`, tn.id, tn.client); err != nil {
@@ -227,5 +228,57 @@ func TestHistoryErasureFunctionsRefuseOtherTenants(t *testing.T) {
 			t.Errorf("%s was accepted", name)
 		}
 		_ = sp.Rollback(ctx)
+	}
+}
+
+// The functions change history for the erasure only. A call for a record that
+// is live and untouched by an erasure is refused, so a caller that went around
+// the application cannot wipe the history of a record in use.
+func TestHistoryErasureFunctionsRefuseLiveRecords(t *testing.T) {
+	e := newEnv(t)
+	tn := e.newTenant(t)
+	user := e.scalar(t, `INSERT INTO users (tenant_id, email, name, role, client_id) VALUES ($1,'live@example.test','Live','client',$2) RETURNING id::text`, tn.id, tn.client)
+	live := map[string]string{
+		"deleting the history of a live client":    `SELECT delete_entity_history($1, 'client', ARRAY['` + tn.client + `'::uuid])`,
+		"scrubbing the history of a live client":   `SELECT scrub_entity_history($1, 'client', ARRAY['` + tn.client + `'::uuid], ARRAY['first_name'])`,
+		"scrubbing the history of a live employee": `SELECT scrub_entity_history($1, 'employee', ARRAY['` + tn.employee + `'::uuid], ARRAY['first_name'])`,
+		"scrubbing the history of a live login":    `SELECT scrub_entity_history($1, 'user', ARRAY['` + user + `'::uuid], ARRAY['name'])`,
+		"renaming the actor of a live login":       `SELECT pseudonymize_history_actors($1, ARRAY['` + user + `'::uuid])`,
+		"deleting the history of an unknown kind":  `SELECT delete_entity_history($1, 'tenant', ARRAY['` + tn.id + `'::uuid])`,
+	}
+	try := func(sql string) error {
+		var err error
+		e.inTenant(t, tn.id, func(tx pgx.Tx) {
+			ctx := context.Background()
+			sp, berr := tx.Begin(ctx)
+			if berr != nil {
+				t.Fatal(berr)
+			}
+			_, err = sp.Exec(ctx, sql, tn.id)
+			_ = sp.Rollback(ctx)
+		})
+		return err
+	}
+	for name, sql := range live {
+		if err := try(sql); err == nil {
+			t.Errorf("%s was accepted", name)
+		}
+	}
+
+	// Once an erasure has reached the record, the same calls are accepted.
+	e.scalar(t, `UPDATE clients SET archived_at=now() WHERE id=$1 RETURNING id::text`, tn.client)
+	e.scalar(t, `UPDATE users SET email='geloescht-x@invalid' WHERE id=$1 RETURNING id::text`, user)
+	for name, sql := range map[string]string{
+		"scrubbing an archived client":          live["scrubbing the history of a live client"],
+		"deleting an archived client":           live["deleting the history of a live client"],
+		"scrubbing an erased login":             live["scrubbing the history of a live login"],
+		"renaming the actor of an erased login": live["renaming the actor of a live login"],
+	} {
+		if err := try(sql); err != nil {
+			t.Errorf("%s was refused: %v", name, err)
+		}
+	}
+	if err := try(live["scrubbing the history of a live employee"]); err == nil {
+		t.Error("archiving the client opened the history of an unrelated employee")
 	}
 }
