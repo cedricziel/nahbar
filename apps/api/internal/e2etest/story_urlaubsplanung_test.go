@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestStoriesUrlaubsplanung(t *testing.T) {
@@ -67,7 +68,7 @@ func TestStoriesUrlaubsplanung(t *testing.T) {
 		if name, _ := list[0]["clientName"].(string); !strings.HasSuffix(name, client["lastName"].(string)) || list[0]["serviceName"] == "" {
 			t.Fatalf("affected visit %v lacks client or service", list[0])
 		}
-		if start, end := planTimes(t, list[0]); start.In(berlin).Format("15:04") != "08:00" || end.In(berlin).Format("15:04") != "09:00" {
+		if start, end := planTimes(t, list[0]); start.In(time.Local).Format("15:04") != "08:00" || end.In(time.Local).Format("15:04") != "09:00" {
 			t.Fatalf("affected visit runs %v to %v, want 08:00 to 09:00", start, end)
 		}
 	})

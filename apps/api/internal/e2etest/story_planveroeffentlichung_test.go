@@ -39,7 +39,7 @@ func TestStoriesPlanveroeffentlichung(t *testing.T) {
 
 	// Story: planveroeffentlichung: Mitarbeitende sehen nur eigene Einsätze
 	t.Run("Mitarbeitende sehen nur eigene Einsätze", func(t *testing.T) {
-		from := time.Now().In(berlin)
+		from := time.Now().In(time.Local)
 		path := "/api/v1/visits?from=" + day(from) + "&to=" + day(from.AddDate(0, 0, 7))
 		own := w.petra.must(t, http.StatusOK, "GET", path, nil).items(t)
 		all := w.office.must(t, http.StatusOK, "GET", path, nil).items(t)
@@ -74,7 +74,7 @@ func TestStoriesPlanveroeffentlichung(t *testing.T) {
 			t.Fatal("Petra does not see the published visit")
 		}
 		start, end := planTimes(t, v)
-		if start.In(berlin).Format(dateLayout) != day(w.day) || end.Sub(start) != 90*time.Minute {
+		if start.In(time.Local).Format(dateLayout) != day(w.day) || end.Sub(start) != 90*time.Minute {
 			t.Fatalf("visit runs %v to %v, want 90 minutes on %s", start, end, day(w.day))
 		}
 		if name, _ := v["clientName"].(string); !strings.HasSuffix(name, client["lastName"].(string)) {

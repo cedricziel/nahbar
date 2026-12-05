@@ -37,8 +37,8 @@ func newPlanWorld(t *testing.T) *planWorld {
 // public holiday: a series expands 28 days ahead, and vacation counts workdays.
 func (w *planWorld) workdayAhead(t *testing.T) time.Time {
 	t.Helper()
-	now := time.Now().In(berlin)
-	first := time.Date(now.Year(), now.Month(), now.Day()+25, 0, 0, 0, 0, berlin)
+	now := time.Now().In(time.Local)
+	first := time.Date(now.Year(), now.Month(), now.Day()+25, 0, 0, 0, 0, time.Local)
 	holiday := map[string]bool{}
 	for year := first.Year(); year <= first.Year()+1; year++ {
 		for _, h := range w.office.must(t, http.StatusOK, "GET", fmt.Sprintf("/api/v1/holidays?year=%d", year), nil).items(t) {
@@ -156,7 +156,7 @@ func (w *planWorld) reschedule(t *testing.T, who *session, v map[string]any, shi
 	t.Helper()
 	start, end := planTimes(t, v)
 	moved := who.must(t, http.StatusOK, "PUT", "/api/v1/visits/"+v["id"].(string)+"/reschedule", map[string]any{
-		"date": day(w.day), "startTime": start.Add(shift).In(berlin).Format("15:04"), "endTime": end.Add(shift).In(berlin).Format("15:04"),
+		"date": day(w.day), "startTime": start.Add(shift).In(time.Local).Format("15:04"), "endTime": end.Add(shift).In(time.Local).Format("15:04"),
 	}).object(t)
 	return moved["visit"].(map[string]any)
 }
