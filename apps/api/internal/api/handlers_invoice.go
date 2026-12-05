@@ -418,6 +418,11 @@ func (e actionEnv) issueInvoice(id string, req issueInvoiceRequest) (Invoice, *a
 	}
 	var override map[string]any
 	if toPayer {
+		// Serialises issuing per client, so two invoices cannot both spend the same balance.
+		if _, err := e.Q.Exec(e.Ctx, `SELECT pg_advisory_xact_lock(hashtext($1))`,
+			c.TenantID+":budget:"+clientID); err != nil {
+			return Invoice{}, refuse(http.StatusInternalServerError, "could not lock budget")
+		}
 		shortfall, err := budgetShortfall(e.Ctx, e.Q, c.TenantID, clientID, id)
 		if err != nil {
 			return Invoice{}, refuse(http.StatusInternalServerError, "could not check budget")
