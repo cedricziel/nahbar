@@ -21,6 +21,10 @@ class NahbarColors {
   static const violet = Color(0xFF6D28D9);
 }
 
+/// Bundled subsets for the arrows and key symbols Roboto lacks; the web build
+/// loads no fonts from a CDN, so without them these characters render as boxes.
+const symbolFallbackFonts = ['NotoSansMath', 'NotoSansSymbols2'];
+
 ThemeData buildNahbarTheme() {
   final scheme =
       ColorScheme.fromSeed(
@@ -36,11 +40,13 @@ ThemeData buildNahbarTheme() {
   return ThemeData(
     useMaterial3: true,
     fontFamily: 'Roboto',
+    fontFamilyFallback: symbolFallbackFonts,
     colorScheme: scheme,
     scaffoldBackgroundColor: NahbarColors.sand,
     visualDensity: VisualDensity.standard,
     textTheme: Typography.material2021().black.apply(
       fontFamily: 'Roboto',
+      fontFamilyFallback: symbolFallbackFonts,
       bodyColor: NahbarColors.ink,
       displayColor: NahbarColors.ink,
     ),

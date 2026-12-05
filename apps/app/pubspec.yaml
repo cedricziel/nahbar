@@ -91,6 +91,13 @@ flutter:
           weight: 500
         - asset: assets/fonts/Roboto-Bold.ttf
           weight: 700
+    # Subsets for the arrows and key symbols Roboto lacks (see fontFamilyFallback).
+    - family: NotoSansMath
+      fonts:
+        - asset: assets/fonts/NotoSansMath-Arrows.ttf
+    - family: NotoSansSymbols2
+      fonts:
+        - asset: assets/fonts/NotoSansSymbols2-Keys.ttf
 
   # To add assets to your application, add an assets section, like this:
   # assets:
