@@ -120,6 +120,9 @@ class _ServiceTypeDialogState extends State<ServiceTypeDialog>
     final upcoming = widget.existing?.nextPriceCents;
     final upcomingFrom = widget.existing?.nextValidFrom;
     return FormDialog(
+      history: widget.existing == null
+          ? null
+          : (entity: 'service_type', id: widget.existing!.id),
       title: editing ? 'Leistung bearbeiten' : 'Neue Leistung',
       saveLabel: editing ? 'Speichern' : 'Anlegen',
       saving: saving,
@@ -225,6 +228,9 @@ class _PayerDialogState extends State<PayerDialog> with SaveFlow<PayerDialog> {
   @override
   Widget build(BuildContext context) {
     return FormDialog(
+      history: widget.existing == null
+          ? null
+          : (entity: 'payer', id: widget.existing!.id),
       title: editing ? 'Kostenträger bearbeiten' : 'Neuer Kostenträger',
       saveLabel: editing ? 'Speichern' : 'Anlegen',
       saving: saving,

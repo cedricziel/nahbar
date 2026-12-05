@@ -10,6 +10,7 @@ import 'offline_queue.dart';
 import 'telemetry.dart';
 import 'dashboard_model.dart';
 import 'utilization_model.dart';
+import 'changes_model.dart';
 import 'webhooks_model.dart';
 
 class ApiError implements Exception {
@@ -1022,6 +1023,29 @@ class ApiClient {
       PasswordLink.fromJson(
         await _request('/users/$id/password-reset', data: {}),
       );
+
+  /// One page of the tenant's change log, newest first. [cursor] is the
+  /// `nextCursor` of the page before.
+  Future<ChangeFeed> changes(
+    ChangeFilter filter, {
+    String? cursor,
+    int limit = 50,
+  }) async => ChangeFeed.fromJson(
+    await _request(
+      '/changes',
+      query: {...filter.toQuery(), 'cursor': ?cursor, 'limit': limit},
+    ),
+  );
+
+  Future<EntityHistory> entityHistory(String entity, String id) async =>
+      EntityHistory.fromJson(await _request('/history/$entity/$id'));
+
+  Future<VersionDetail> entityVersion(
+    String entity,
+    String id,
+    int version,
+  ) async =>
+      VersionDetail.fromJson(await _request('/history/$entity/$id/$version'));
 
   Future<List<WebhookSubscription>> webhooks() =>
       _list('/webhooks', WebhookSubscription.fromJson);

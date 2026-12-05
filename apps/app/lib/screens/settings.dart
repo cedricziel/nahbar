@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../app_state.dart';
 import '../models.dart';
@@ -37,6 +38,12 @@ class SettingsPage extends StatelessWidget {
               subtitle:
                   '${appState.tenant} · Leistungen, Preise, Kostenträger und Rollen',
               actions: [
+                if (appState.canViewChangeLog)
+                  OutlinedButton.icon(
+                    onPressed: () => context.go('/settings/changes'),
+                    icon: const Icon(Icons.history, size: 16),
+                    label: const Text('Änderungsprotokoll'),
+                  ),
                 if (appState.connected && appState.canManageOffice)
                   OutlinedButton.icon(
                     onPressed: () => showMcpKeys(context),

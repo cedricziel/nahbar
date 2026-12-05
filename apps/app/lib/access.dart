@@ -23,6 +23,7 @@ const routeRoles = <String, Set<String>>{
   '/dunning': _billing,
   '/travel': _desk,
   '/settings': _desk,
+  '/settings/changes': _billing,
   '/settings/webhooks': {'office'},
   '/assistant': _desk,
   '/field': {..._desk, 'field'},

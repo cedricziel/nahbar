@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../api_client.dart';
+import '../app_state.dart';
 import '../theme.dart';
+import 'history.dart';
 
 /// Runs [action] and returns the API error instead of throwing, so a dialog
 /// can mark the fields the server rejected.
@@ -14,9 +16,14 @@ Future<ApiError?> tryApi(Future<void> Function() action) async {
   }
 }
 
+/// The record whose history a [FormDialog] can show next to its fields.
+typedef HistoryTarget = ({String entity, String id});
+
 /// Shared frame of the master data dialogs: scrolls on small screens, stacks
-/// its fields and keeps the buttons reachable down to 320 px width.
-class FormDialog extends StatelessWidget {
+/// its fields and keeps the buttons reachable down to 320 px width. With a
+/// [history] and a role that may read it, a switch at the top changes between
+/// the fields and the record's history.
+class FormDialog extends StatefulWidget {
   const FormDialog({
     super.key,
     required this.title,
@@ -25,6 +32,7 @@ class FormDialog extends StatelessWidget {
     required this.onSave,
     required this.children,
     this.error,
+    this.history,
   });
 
   final String title;
@@ -33,14 +41,24 @@ class FormDialog extends StatelessWidget {
   final VoidCallback onSave;
   final List<Widget> children;
   final String? error;
+  final HistoryTarget? history;
+
+  @override
+  State<FormDialog> createState() => _FormDialogState();
+}
+
+class _FormDialogState extends State<FormDialog> {
+  var _showHistory = false;
 
   @override
   Widget build(BuildContext context) {
+    final target = appState.canViewChangeLog ? widget.history : null;
+    final history = target != null && _showHistory;
     // A pending save must not outlive its dialog: barrier taps and back are blocked meanwhile.
     return PopScope(
-      canPop: !saving,
+      canPop: !widget.saving,
       child: AlertDialog(
-        title: Text(title),
+        title: Text(widget.title),
         scrollable: true,
         insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 24),
         contentPadding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
@@ -50,31 +68,59 @@ class FormDialog extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (final child in children) ...[
-                child,
+              if (target != null) ...[
+                SegmentedButton<bool>(
+                  showSelectedIcon: false,
+                  segments: const [
+                    ButtonSegment(value: false, label: Text('Daten')),
+                    ButtonSegment(value: true, label: Text('Verlauf')),
+                  ],
+                  selected: {_showHistory},
+                  onSelectionChanged: (selection) =>
+                      setState(() => _showHistory = selection.single),
+                ),
                 const SizedBox(height: 12),
               ],
-              if (error case final message?)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Text(
-                    message,
-                    style: const TextStyle(color: NahbarColors.rose),
+              if (history)
+                EntityHistoryView(entity: target.entity, entityId: target.id)
+              else ...[
+                for (final child in widget.children) ...[
+                  child,
+                  const SizedBox(height: 12),
+                ],
+                if (widget.error case final message?)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      message,
+                      style: const TextStyle(color: NahbarColors.rose),
+                    ),
                   ),
-                ),
+              ],
             ],
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: saving ? null : () => Navigator.pop(context, false),
-            child: const Text('Abbrechen'),
-          ),
-          FilledButton(
-            onPressed: saving ? null : onSave,
-            child: Text(saving ? 'Wird gespeichert …' : saveLabel),
-          ),
-        ],
+        actions: history
+            ? [
+                TextButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: const Text('Schließen'),
+                ),
+              ]
+            : [
+                TextButton(
+                  onPressed: widget.saving
+                      ? null
+                      : () => Navigator.pop(context, false),
+                  child: const Text('Abbrechen'),
+                ),
+                FilledButton(
+                  onPressed: widget.saving ? null : widget.onSave,
+                  child: Text(
+                    widget.saving ? 'Wird gespeichert …' : widget.saveLabel,
+                  ),
+                ),
+              ],
       ),
     );
   }

@@ -5,6 +5,7 @@ import 'access.dart';
 import 'app_state.dart';
 import 'screens/assistant.dart';
 import 'screens/budgets.dart';
+import 'screens/change_log.dart';
 import 'screens/client_home.dart';
 import 'screens/clients.dart';
 import 'screens/dashboard.dart';
@@ -158,6 +159,10 @@ GoRouter createRouter(String initialLocation) => GoRouter(
         GoRoute(path: '/dunning', builder: (_, _) => const DunningPage()),
         GoRoute(path: '/travel', builder: (_, _) => const TravelPage()),
         GoRoute(path: '/settings', builder: (_, _) => const SettingsPage()),
+        GoRoute(
+          path: '/settings/changes',
+          builder: (_, _) => const ChangeLogPage(),
+        ),
         GoRoute(path: '/assistant', builder: (_, _) => const AssistantPage()),
       ],
     ),

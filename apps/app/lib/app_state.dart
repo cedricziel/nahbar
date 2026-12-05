@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 
 import 'api_client.dart';
 import 'api_mapping.dart';
+import 'changes_model.dart';
 import 'demo_data.dart';
 import 'device_files.dart';
 import 'download.dart';
@@ -78,6 +79,9 @@ class AppState extends ChangeNotifier {
 
   /// Webhooks are the office's alone, as in the API; the demo has none.
   bool get canManageWebhooks => connected && accessRole == 'office';
+
+  /// The change log and the history tabs are for office and pdl, as in the API.
+  bool get canViewChangeLog => connected && canManageOffice;
 
   bool get canPlan => canManageOffice || accessRole == 'teamlead';
 
@@ -364,6 +368,15 @@ class AppState extends ChangeNotifier {
   Future<void> changePassword(String current, String next) =>
       _api.changePassword(current, next);
 
+  Future<ChangeFeed> getChanges(ChangeFilter filter, {String? cursor}) =>
+      _api.changes(filter, cursor: cursor);
+  Future<EntityHistory> getEntityHistory(String entity, String id) =>
+      _api.entityHistory(entity, id);
+  Future<VersionDetail> getEntityVersion(
+    String entity,
+    String id,
+    int version,
+  ) => _api.entityVersion(entity, id, version);
   Future<List<WebhookSubscription>> getWebhooks() => _api.webhooks();
   Future<WebhookSubscription> getWebhook(String id) => _api.webhook(id);
   Future<List<WebhookEventType>> getWebhookEventTypes() =>
