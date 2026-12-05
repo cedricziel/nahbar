@@ -21,25 +21,7 @@ Future<bool> _confirm(
   String title,
   String text,
   String action,
-) async =>
-    await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: Text(text),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Abbrechen'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(action),
-          ),
-        ],
-      ),
-    ) ??
-    false;
+) => confirmAction(context, title: title, message: text, confirmLabel: action);
 
 /// Lists the tenant's webhook subscriptions. Office users create, pause and
 /// open them here; everything else happens on the detail page.
@@ -437,7 +419,7 @@ Future<void> showWebhookSecret(
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: const Color(0xFFFBFAF7),
+                color: NahbarColors.paper,
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(color: NahbarColors.border),
               ),
