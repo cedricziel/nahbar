@@ -165,6 +165,10 @@ GoRouter createRouter(String initialLocation) => GoRouter(
         GoRoute(path: '/travel', builder: (_, _) => const TravelPage()),
         GoRoute(path: '/settings', builder: (_, _) => const SettingsPage()),
         GoRoute(
+          path: '/settings/modules',
+          builder: (_, _) => const SettingsPage(initialTab: 'Module'),
+        ),
+        GoRoute(
           path: '/settings/changes',
           builder: (_, _) => const ChangeLogPage(),
         ),
