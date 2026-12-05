@@ -50,6 +50,23 @@ void main() {
     expect(expired, 1);
   });
 
+  testWidgets('a lock clears the palette recents like a sign-out', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'nahbar.palette.recents.u1': ['/clients'],
+    });
+    await openApp(tester);
+
+    await tester.pump(const Duration(minutes: 16));
+    final prefs = (await tester.runAsync(SharedPreferences.getInstance))!;
+
+    expect(
+      prefs.getKeys().where((k) => k.startsWith('nahbar.palette')),
+      isEmpty,
+    );
+  });
+
   testWidgets('touching the screen restarts the countdown', (tester) async {
     await openApp(tester);
 
