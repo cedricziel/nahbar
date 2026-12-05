@@ -784,6 +784,43 @@ class ApiClient {
     ),
   );
 
+  /// The carry-over and use at other providers entered for [clientId]'s
+  /// account of [year].
+  Future<List<BudgetAdjustment>> budgetAdjustments(
+    String clientId,
+    int year,
+  ) async => budgetAdjustmentsFromJson(
+    await _request('/clients/$clientId/budget-account', query: {'year': year}),
+  );
+
+  /// Enters a carry-over, replacing the year's earlier one, or a use at
+  /// another provider; answers with the account's adjustments.
+  Future<List<BudgetAdjustment>> addBudgetAdjustment(
+    String clientId,
+    BudgetAdjustment a,
+  ) async => budgetAdjustmentsFromJson(
+    await _request(
+      '/clients/$clientId/budget-adjustments',
+      data: {
+        'kind': a.kind,
+        'fund': a.fund,
+        if (a.date case final date?) 'date': apiDate(date) else 'year': a.year,
+        'amountCents': a.amountCents,
+        'note': a.note,
+      },
+    ),
+  );
+
+  Future<List<BudgetAdjustment>> deleteBudgetAdjustment(
+    String clientId,
+    String id,
+  ) async => budgetAdjustmentsFromJson(
+    await _request(
+      '/clients/$clientId/budget-adjustments/$id',
+      method: 'DELETE',
+    ),
+  );
+
   /// Books a payment or a cut and returns the updated invoice.
   Future<Invoice> bookPayment(String invoiceId, InvoicePayment b) async =>
       invoiceFromJson(
