@@ -7,7 +7,7 @@
 // so an offline start never mixes files of two builds.
 const CACHE = 'nahbar-app';
 // Keep in step with the proxied locations in deploy/hive/nginx.conf.
-const NETWORK_ONLY = /^\/(api|mcp|healthz|readyz)(\/|$)/;
+const NETWORK_ONLY = /^\/(api|mcp|oauth|healthz|readyz|\.well-known)(\/|$)/;
 
 self.addEventListener('install', () => self.skipWaiting());
 

@@ -74,12 +74,33 @@ IPv6-Skript des nginx-Images nicht mehr: Im IPv6-Netz auf Hive hielt es den
 Start rund 90 Sekunden auf. Der Healthcheck des Dienstes `web` prüft `/`.
 Prüfen: `deploy/hive/test/nginx-startup.sh`.
 
+## OAuth für MCP-Clients
+
+ChatGPT und Claude verbinden sich über OAuth mit `/mcp`. Die API ist dafür ihr
+eigener Autorisierungsserver. nginx reicht `/oauth/…` und die Metadaten unter
+`/.well-known/oauth-protected-resource`, `…/oauth-authorization-server` und
+`…/openid-configuration` an sie durch, mit denselben Sicherheits-Headern und
+derselben Client-Adresse wie `/api`. Die Anmeldeseite `/oauth/authorize` sendet
+ihre eigene Content-Security-Policy (mit Nonce und der Weiterleitungsadresse
+des Clients in `form-action`); nginx sendet für genau diesen Pfad keine, weil
+sonst zwei Richtlinien gleichzeitig gelten und Chrome die Rückleitung zum
+Client blockiert.
+
+`PUBLIC_BASE_URL` in `.env` muss die Adresse sein, unter der Clients die App
+erreichen (ohne Schrägstrich am Ende, Standard `https://nahbar.58lab.org`).
+Metadaten und das Token-Publikum (`PUBLIC_BASE_URL/mcp`) entstehen daraus, nie
+aus Request-Headern. Eine falsche Adresse macht jede Verbindung ungültig.
+`OAUTH_ALLOWED_ROLES` (leer = alle Rollen) beschränkt, wer eine App verbinden
+darf. Pangolin muss die Pfade `/oauth/…` und `/.well-known/…` wie den Rest der
+Domain durchreichen. Prüfen: `deploy/hive/test/nginx-headers.sh` und
+`deploy/hive/test/compose-smoke.sh`.
+
 ## Installation und Updates der Web-App
 
 Die Web-App ist auf Android, iOS und am Desktop als „Nahbar“ installierbar. Ein
 Service Worker (`apps/app/web/sw.js`) lädt die App-Dateien zuerst aus dem Netz
 und greift nur ohne Netz auf die zuletzt geladene Kopie zurück. API, `/mcp`,
-`/healthz` und `/readyz` laufen nie über seinen Cache.
+`/oauth`, `/.well-known`, `/healthz` und `/readyz` laufen nie über seinen Cache.
 
 Flutter ändert die Dateinamen nicht pro Build. Deshalb verschiebt
 `version-web.sh` beim Bau des Web-Images alle Build-Dateien außer den
