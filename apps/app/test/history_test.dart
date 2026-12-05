@@ -15,6 +15,8 @@ import 'package:nahbar/screens/history.dart';
 import 'package:nahbar/screens/schedule.dart';
 import 'package:nahbar/theme.dart';
 
+import 'support/me.dart';
+
 const _id = '11111111-1111-4111-8111-111111111111';
 
 Map<String, dynamic> _version(
@@ -147,7 +149,7 @@ void main() {
               'id': 'u1',
               'name': 'Anna Muster',
               'email': 'office@example.org',
-              'role': role,
+              ...meAccess(role),
               'tenantId': 'tenant',
               'tenantName': 'Testbetrieb',
               'team': 'Team A',

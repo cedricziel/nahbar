@@ -8,6 +8,8 @@ import 'package:nahbar/models.dart';
 import 'package:nahbar/screens/travel.dart';
 import 'package:nahbar/theme.dart';
 
+import 'support/me.dart';
+
 void main() {
   setUpAll(() => initializeDateFormatting('de_DE'));
 
@@ -313,7 +315,7 @@ AppState liveState(
                 'id': 'user',
                 'name': 'Sabine Weber',
                 'email': 'demo@matthias.de',
-                'role': role,
+                ...meAccess(role),
                 'tenantId': 'tenant',
                 'tenantName': 'Testbetrieb',
                 'team': '',

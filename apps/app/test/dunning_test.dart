@@ -9,6 +9,8 @@ import 'package:nahbar/app_state.dart';
 import 'package:nahbar/models.dart';
 import 'package:nahbar/screens/dunning.dart';
 
+import 'support/me.dart';
+
 void main() {
   setUpAll(() => initializeDateFormatting('de_DE'));
 
@@ -105,7 +107,7 @@ void main() {
                 'id': 'user',
                 'name': 'Sabine Weber',
                 'email': 'demo@matthias.de',
-                'role': 'office',
+                ...meAccess('office'),
                 'tenantId': 'tenant',
                 'tenantName': 'Testbetrieb',
                 'team': '',

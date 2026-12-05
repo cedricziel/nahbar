@@ -4,6 +4,8 @@ import 'package:nahbar/api_client.dart';
 import 'package:nahbar/app_state.dart';
 import 'package:nahbar/device_files.dart';
 
+import 'me.dart';
+
 /// A backend for photo and voice uploads: it can drop off the network, refuse
 /// with a conflict, and keeps what it received per Idempotency-Key.
 class AttachmentBackend {
@@ -46,7 +48,7 @@ class AttachmentBackend {
         'id': 'user-1',
         'name': 'Sabine Vogt',
         'email': 'vogt@example.test',
-        'role': 'field',
+        ...meAccess('field'),
         'tenantId': 't',
         'tenantName': 'Testbetrieb',
         'team': 'Team A',

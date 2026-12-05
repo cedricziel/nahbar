@@ -11,6 +11,8 @@ import 'package:nahbar/download.dart';
 import 'package:nahbar/models.dart';
 import 'package:nahbar/screens/dunning.dart';
 
+import 'support/me.dart';
+
 DunningItem _item(int level) => DunningItem(
   invoiceId: 'inv',
   number: 'RE-1',
@@ -42,7 +44,7 @@ DunningItem _item(int level) => DunningItem(
                 'id': 'user',
                 'name': 'Sabine Weber',
                 'email': 'demo@matthias.de',
-                'role': 'office',
+                ...meAccess('office'),
                 'tenantId': 'tenant',
                 'tenantName': 'Testbetrieb',
                 'team': '',

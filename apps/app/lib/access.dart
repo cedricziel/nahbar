@@ -131,10 +131,6 @@ class Access {
 
   /// Reads `kind`, `roles`, `permissions` and `modules` of a `/me` user.
   factory Access.fromJson(Map<String, dynamic> data) {
-    // Legacy API without permissions; removed in task 4.4.
-    if (data['permissions'] == null && data['role'] is String) {
-      return Access.legacyRole(data['role'] as String);
-    }
     return Access(
       grants: parseGrants([
         for (final p in data['permissions'] as List? ?? const []) p as String,
@@ -162,11 +158,6 @@ class Access {
     ),
   );
   static final _systemRoles = <String, Access>{};
-
-  /// The system role behind a legacy role name such as `teamlead`; logins
-  /// still carry one until task 4.4.
-  factory Access.legacyRole(String role) =>
-      Access.systemRole(legacyRoleKeys[role] ?? '');
 
   final Map<String, Scope> _grants;
   final Set<String> _modules;

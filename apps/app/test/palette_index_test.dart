@@ -9,7 +9,7 @@ import 'package:nahbar/palette/palette_item.dart';
 void playRole(String role) => appState.openDemo(
   name: 'Test Person',
   demoRole: role,
-  access: Access.legacyRole(role),
+  access: Access.systemRole(legacyRoleKeys[role]!),
 );
 
 List<String> titlesOf(List<PaletteGroup> groups) => [

@@ -8,6 +8,7 @@ import 'package:nahbar/screens/field.dart';
 import 'package:nahbar/theme.dart';
 
 import 'schedule_publish_test.dart' show makeState;
+import 'support/me.dart';
 
 Visit _visit(
   String id,
@@ -120,7 +121,7 @@ void main() {
             'id': 'user',
             'name': 'Sabine Vogt',
             'email': 'feld@matthias.de',
-            'role': 'field',
+            ...meAccess('field'),
             'tenantId': 'tenant',
             'tenantName': 'Testbetrieb',
             'team': '',

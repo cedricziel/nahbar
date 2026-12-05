@@ -12,6 +12,8 @@ import 'package:nahbar/download.dart';
 import 'package:nahbar/screens/invoices.dart';
 import 'package:nahbar/theme.dart';
 
+import 'support/me.dart';
+
 class _Call {
   _Call(this.method, this.path, this.query, this.data, this.auth);
   final String method;
@@ -83,7 +85,7 @@ Map<String, dynamic> _invoice(String status, {String number = ''}) {
                 'id': 'user',
                 'name': 'Sabine Weber',
                 'email': 'demo@matthias.de',
-                'role': 'office',
+                ...meAccess('office'),
                 'tenantId': 'tenant',
                 'tenantName': 'Testbetrieb',
                 'team': '',

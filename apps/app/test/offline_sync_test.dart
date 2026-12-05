@@ -7,6 +7,8 @@ import 'package:nahbar/api_client.dart';
 import 'package:nahbar/app_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/me.dart';
+
 /// A field-app backend whose network can be switched off and that, like the
 /// real API, answers a repeated Idempotency-Key without processing it again.
 class FakeBackend {
@@ -50,7 +52,7 @@ class FakeBackend {
         'id': 'user-1',
         'name': 'Sabine Vogt',
         'email': 'vogt@example.test',
-        'role': 'field',
+        ...meAccess('field'),
         'tenantId': 't',
         'tenantName': 'Testbetrieb',
         'team': 'Team A',

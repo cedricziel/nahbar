@@ -39,12 +39,10 @@ void main() {
     });
   });
 
-  test('a legacy role without permissions maps to its system role', () {
-    final access = Access.fromJson(const {'role': 'client'});
+  test('a legacy role alone grants nothing', () {
+    final access = Access.fromJson(const {'role': 'office'});
 
-    expect(access.isClient, isTrue);
-    expect(access.can('rechnungen.lesen'), isTrue);
-    expect(access.can('rechnungen.lesen', scope: Scope.alle), isFalse);
-    expect(access.moduleActive('mahnwesen'), isTrue);
+    expect(access.can('uebersicht.lesen'), isFalse);
+    expect(homeFor(access), '/login');
   });
 }

@@ -6,6 +6,8 @@ import 'package:nahbar/api_mapping.dart';
 import 'package:nahbar/app_state.dart';
 import 'package:nahbar/models.dart';
 
+import 'support/me.dart';
+
 void main() {
   absenceActionTests();
   setUpAll(() => initializeDateFormatting('de_DE'));
@@ -564,7 +566,7 @@ Map<String, dynamic> user(String role) => {
   'id': 'user',
   'name': 'Sabine Weber',
   'email': 'demo@matthias.de',
-  'role': role,
+  ...meAccess(role),
   'tenantId': 'tenant',
   'tenantName': 'Testbetrieb',
   'team': '',

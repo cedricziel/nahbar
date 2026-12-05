@@ -9,6 +9,8 @@ import 'package:nahbar/screens/field.dart';
 import 'package:nahbar/screens/schedule.dart';
 import 'package:nahbar/theme.dart';
 
+import 'support/me.dart';
+
 void main() {
   setUpAll(() => initializeDateFormatting('de_DE'));
 
@@ -131,7 +133,7 @@ void main() {
             'id': 'user',
             'name': 'Sabine Weber',
             'email': 'demo@matthias.de',
-            'role': 'office',
+            ...meAccess('office'),
             'tenantId': 'tenant',
             'tenantName': 'Testbetrieb',
             'team': '',
@@ -278,7 +280,7 @@ void main() {
               'id': 'user',
               'name': 'Sabine Weber',
               'email': 'demo@matthias.de',
-              'role': 'office',
+              ...meAccess('office'),
               'tenantId': 'tenant',
               'tenantName': 'Testbetrieb',
               'team': '',

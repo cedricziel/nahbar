@@ -5,6 +5,8 @@ import 'package:nahbar/api_client.dart';
 import 'package:nahbar/app_state.dart';
 import 'package:nahbar/models.dart';
 
+import 'support/me.dart';
+
 final _invoiceJson = {
   'id': 'inv-new',
   'number': '',
@@ -40,7 +42,7 @@ final _invoiceJson = {
             'id': 'user',
             'name': 'Sabine Weber',
             'email': 'demo@matthias.de',
-            'role': 'office',
+            ...meAccess('office'),
             'tenantId': 'tenant',
             'tenantName': 'Testbetrieb',
             'team': '',

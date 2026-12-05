@@ -10,6 +10,7 @@ import 'package:nahbar/theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'schedule_publish_test.dart' show makeState;
+import 'support/me.dart';
 
 final _notice =
     '${euro(8700, precise: true)} Übertrag aus 2025 verfallen am 30.06.2026';
@@ -24,7 +25,7 @@ Future<AppState> _state(WidgetTester tester, String role) async {
         'id': 'user',
         'name': 'Anna Berger',
         'email': 'anna@example.de',
-        'role': role,
+        ...meAccess(role),
         'tenantId': 'tenant',
         'tenantName': 'Testbetrieb',
         'team': '',

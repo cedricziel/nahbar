@@ -11,6 +11,8 @@ import 'package:nahbar/models.dart';
 import 'package:nahbar/screens/personal_data.dart';
 import 'package:nahbar/theme.dart';
 
+import 'support/me.dart';
+
 typedef _Handler = Object? Function(RequestOptions request);
 
 final _requests = <RequestOptions>[];
@@ -33,7 +35,7 @@ AppState _live(
             'id': 'user',
             'name': 'Sabine Weber',
             'email': 'office@matthias.de',
-            'role': role,
+            ...meAccess(role),
             'tenantId': 'tenant',
             'tenantName': 'Testbetrieb',
             'team': '',
