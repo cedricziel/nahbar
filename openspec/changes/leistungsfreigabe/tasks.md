@@ -17,7 +17,7 @@
 ## 2. App
 
 - [ ] 2.1 „Meine Betreuung“: Einsätze und Monatsnachweis unterschreiben (UI-Story-Test, 320 px und 1280 px)
-- [ ] 2.2 Seite „Tagesprüfung“ mit Hervorhebung, Einzel- und Sammelfreigabe, Zeitkorrektur (Widget-Tests, 320 px und 1280 px)
+- [x] 2.2 Seite „Tagesprüfung“ mit Hervorhebung, Einzel- und Sammelfreigabe, Zeitkorrektur (Widget-Tests, 320 px und 1280 px)
 - [ ] 2.3 Seite „Monatsfreigabe“ mit Übersicht, Offenem, fehlenden Unterschriften und Papiervermerk (Widget-Tests, 320 px und 1280 px)
 - [ ] 2.4 Navigation und Befehlspalette nur für Berechtigte (Widget-Test)
 
