@@ -65,7 +65,8 @@ func (s *Server) publishSchedule(w http.ResponseWriter, r *http.Request) {
 }
 
 type substituteRequest struct {
-	EmployeeID string `json:"employeeId"`
+	EmployeeID        string `json:"employeeId"`
+	LockedMonthReason string `json:"lockedMonthReason"`
 }
 
 // visitMoveResult is the visit after a substitution or reschedule and the soft
@@ -82,7 +83,7 @@ func (s *Server) substituteVisit(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "invalid visit or employee id")
 		return
 	}
-	result, refusal := s.env(r).substituteVisit(id, req.EmployeeID)
+	result, refusal := s.env(r).substituteVisit(id, req)
 	if refusal != nil {
 		refusal.write(w)
 		return
@@ -93,26 +94,31 @@ func (s *Server) substituteVisit(w http.ResponseWriter, r *http.Request) {
 // substituteVisit hands a planned visit to another employee. Hard conflicts
 // (overlap, approved absence) refuse the change; soft ones come back as
 // warnings. The replaced employee stays on the visit as original_employee_id.
-func (e actionEnv) substituteVisit(id, employeeID string) (visitMoveResult, *actionError) {
+func (e actionEnv) substituteVisit(id string, req substituteRequest) (visitMoveResult, *actionError) {
 	c := e.Claims
+	employeeID := req.EmployeeID
 	if !mustUUID(id) || !mustUUID(employeeID) {
 		return visitMoveResult{}, refuse(http.StatusBadRequest, "invalid visit or employee id")
 	}
 
 	var (
-		currentID, status, currentTeam string
-		start, end, day                time.Time
+		currentID, clientID, status, currentTeam string
+		start, end, day                          time.Time
 	)
 	err := e.Q.QueryRow(e.Ctx, `
-		SELECT v.employee_id::text, v.status, e.team, v.planned_start, v.planned_end, v.planned_start::date
+		SELECT v.employee_id::text, v.client_id::text, v.status, e.team, v.planned_start, v.planned_end, v.planned_start::date
 		FROM visits v JOIN employees e ON e.id=v.employee_id
 		WHERE v.tenant_id=$1 AND v.id=$2`, c.TenantID, id).
-		Scan(&currentID, &status, &currentTeam, &start, &end, &day)
+		Scan(&currentID, &clientID, &status, &currentTeam, &start, &end, &day)
 	if err != nil {
 		return visitMoveResult{}, refuse(http.StatusNotFound, "visit not found")
 	}
 	if !canManageTeam(c, "einsaetze.umplanen", currentTeam, currentID) {
 		return visitMoveResult{}, refuse(http.StatusForbidden, "visit belongs to another team")
+	}
+	lockNote, refusal := e.guardLockedMonth(clientID, start, currentTeam, currentID, req.LockedMonthReason)
+	if refusal != nil {
+		return visitMoveResult{}, refusal
 	}
 	if status != "planned" {
 		return visitMoveResult{}, refuse(http.StatusConflict, "only planned visits can be reassigned")
@@ -155,7 +161,7 @@ func (e actionEnv) substituteVisit(id, employeeID string) (visitMoveResult, *act
 	}
 	e.audit("substitute", "visit", id,
 		map[string]any{"employeeId": currentID},
-		map[string]any{"employeeId": employeeID, "warnings": warnings})
+		withLockNote(map[string]any{"employeeId": employeeID, "warnings": warnings}, lockNote))
 	item, refusal := e.loadVisit(id)
 	if refusal != nil {
 		return visitMoveResult{}, refusal

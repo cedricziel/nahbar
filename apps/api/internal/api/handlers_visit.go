@@ -182,16 +182,17 @@ func (s *Server) checkIn(w http.ResponseWriter, r *http.Request) {
 	var (
 		employeeID, clientID, status, invoiceID, originalID string
 		published                                           bool
+		plannedStart                                        time.Time
 	)
 	// The row lock lasts until the request commits, so a handover to a
 	// substitute cannot land between this authorisation and the write below.
 	err := s.q(r).QueryRow(r.Context(), `
 		SELECT v.employee_id::text, v.client_id::text, v.status, COALESCE(v.invoice_id::text,''),
-		       COALESCE(v.original_employee_id::text,''), v.published_at IS NOT NULL
+		       COALESCE(v.original_employee_id::text,''), v.published_at IS NOT NULL, v.planned_start
 		FROM visits v
 		WHERE v.tenant_id=$1 AND v.id=$2
 		FOR NO KEY UPDATE OF v`, c.TenantID, id).
-		Scan(&employeeID, &clientID, &status, &invoiceID, &originalID, &published)
+		Scan(&employeeID, &clientID, &status, &invoiceID, &originalID, &published, &plannedStart)
 	if err != nil || (ownOnly(c, "einsaetze.durchfuehren") && !published) {
 		fail(w, http.StatusNotFound, "visit not found")
 		return
@@ -202,6 +203,9 @@ func (s *Server) checkIn(w http.ResponseWriter, r *http.Request) {
 	}
 	if !visitScopeOK(c, "einsaetze.durchfuehren", employeeID, clientID) {
 		rejectForeignVisit(w, c, originalID)
+		return
+	}
+	if s.failIfMonthLocked(w, r, clientID, plannedStart) {
 		return
 	}
 	if invoiceID != "" {
@@ -276,6 +280,9 @@ func (s *Server) checkOut(w http.ResponseWriter, r *http.Request) {
 	}
 	if !visitScopeOK(c, "einsaetze.durchfuehren", employeeID, clientID) {
 		rejectForeignVisit(w, c, originalID)
+		return
+	}
+	if s.failIfMonthLocked(w, r, clientID, plannedStart) {
 		return
 	}
 	if invoiceID != "" {
@@ -360,6 +367,21 @@ func failDeviationComment(w http.ResponseWriter, minutes int) {
 	})
 }
 
+// failIfMonthLocked answers a request from a device with the conflict "locked"
+// when the visit's month was released for billing, and says so. A check-in or
+// check-out, even one queued offline, does not change a released month.
+func (s *Server) failIfMonthLocked(w http.ResponseWriter, r *http.Request, clientID string, plannedStart time.Time) bool {
+	locked, err := s.env(r).monthIsLocked(clientID, plannedStart)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not check the month")
+		return true
+	}
+	if locked {
+		failSyncConflict(w, "locked", "month is locked")
+	}
+	return locked
+}
+
 // failSyncConflict rejects a change the visit's current state no longer allows. The
 // reason is a stable code the field app maps to its conflict list.
 func failSyncConflict(w http.ResponseWriter, reason, message string) {
@@ -373,6 +395,7 @@ var syncConflictTexts = map[string]string{
 	"completed":   "Der Einsatz ist bereits abgeschlossen.",
 	"reassigned":  "Der Einsatz wurde einer Kollegin oder einem Kollegen übergeben.",
 	"not_started": "Der Einsatz wurde noch nicht gestartet.",
+	"locked":      "Der Monat wurde inzwischen zur Abrechnung freigegeben.",
 	"limit":       fmt.Sprintf("Zu diesem Einsatz sind höchstens %d Anhänge möglich.", maxAttachmentsPerVisit),
 }
 

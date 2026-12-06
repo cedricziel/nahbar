@@ -226,7 +226,7 @@ func runSubstituteVisit(tc *ToolContext, args map[string]any) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	result, refusal := tc.env().substituteVisit(id, substitute.ID)
+	result, refusal := tc.env().substituteVisit(id, substituteRequest{EmployeeID: substitute.ID})
 	if refusal != nil {
 		return nil, toolRefusal(refusal)
 	}

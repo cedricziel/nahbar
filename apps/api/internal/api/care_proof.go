@@ -574,22 +574,23 @@ func (e actionEnv) releaseMonth(monthKey string) (map[string]any, *actionError) 
 	if err != nil {
 		return nil, refuse(http.StatusInternalServerError, "could not load visits")
 	}
-	proofs, err := e.careProofs(month, "", "leistungen.freigeben")
+	proofs, err := e.careProofs(month, "", reviewPermission)
 	if err != nil {
 		return nil, refuse(http.StatusInternalServerError, "could not load service proofs")
 	}
-	missing := []map[string]string{}
+	missing := clientsMissingSignature(proofs)
 	toLock := []string{}
 	for _, p := range proofs {
-		switch {
-		case p.Status == proofOpen && p.VisitCount > 0:
-			missing = append(missing, map[string]string{"clientId": p.ClientID, "clientName": p.ClientName})
-		case p.Status == proofSigned:
+		if p.Status == proofSigned || p.Status == proofOpen && p.VisitCount == 0 {
 			toLock = append(toLock, p.ClientID)
 		}
 	}
 	if len(open) > 0 || len(missing) > 0 {
 		return nil, refuseMonthOpen(month, open, missing)
+	}
+	toLock, waiting, err := e.withoutOtherTeamsOpenVisits(month, toLock)
+	if err != nil {
+		return nil, refuse(http.StatusInternalServerError, "could not load visits")
 	}
 	if len(toLock) > 0 {
 		if _, err := e.Q.Exec(e.Ctx, `
@@ -601,8 +602,60 @@ func (e actionEnv) releaseMonth(monthKey string) (map[string]any, *actionError) 
 			return nil, refuse(http.StatusInternalServerError, "could not lock the month")
 		}
 	}
-	e.audit("release_month", "care_proof", "", nil, map[string]any{"month": monthKey, "clients": len(toLock)})
-	return map[string]any{"month": monthKey, "lockedCount": len(toLock)}, nil
+	e.audit("release_month", "care_proof", "", nil, map[string]any{"month": monthKey, "clients": len(toLock), "clientIds": toLock})
+	return map[string]any{"month": monthKey, "lockedCount": len(toLock), "waitingCount": waiting}, nil
+}
+
+// clientsMissingSignature lists the clients whose proof has visits and is not
+// yet signed, the ones that keep the release of the month.
+func clientsMissingSignature(proofs []CareProof) []map[string]string {
+	missing := []map[string]string{}
+	for _, p := range proofs {
+		if p.Status == proofOpen && p.VisitCount > 0 {
+			missing = append(missing, map[string]string{"clientId": p.ClientID, "clientName": p.ClientName})
+		}
+	}
+	return missing
+}
+
+// withoutOtherTeamsOpenVisits keeps from clientIDs those a release of the
+// caller's scope may lock: a client with a visit in another team's scope that
+// is still open or unreviewed waits for that team, whose release locks her.
+func (e actionEnv) withoutOtherTeamsOpenVisits(month time.Time, clientIDs []string) (ready []string, waiting int, err error) {
+	if len(clientIDs) == 0 {
+		return nil, 0, nil
+	}
+	// The scope condition is NULL for a login without an employee link when
+	// team and flag do not match, so it is coalesced before it is negated.
+	args := []any{e.Claims.TenantID, month, month.AddDate(0, 1, 0), clientIDs}
+	rows, err := e.Q.Query(e.Ctx, `
+		SELECT DISTINCT v.client_id::text
+		FROM visits v JOIN employees e ON e.id=v.employee_id
+		WHERE v.tenant_id=$1 AND v.planned_start >= $2 AND v.planned_start < $3
+		  AND v.client_id = ANY($4::text[]::uuid[])
+		  AND (v.status IN ('planned','in_progress') OR v.reviewed_at IS NULL)
+		  AND NOT COALESCE(`+teamScopeCond("e.team", "e.id", 5)+`, false)`, append(args, teamScopeParams(e.Claims, reviewPermission)...)...)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer rows.Close()
+	blocked := map[string]bool{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, 0, err
+		}
+		blocked[id] = true
+	}
+	if err := rows.Err(); err != nil {
+		return nil, 0, err
+	}
+	for _, id := range clientIDs {
+		if !blocked[id] {
+			ready = append(ready, id)
+		}
+	}
+	return ready, len(blocked), nil
 }
 
 // openVisits lists the visits of the month in the caller's scope that are not

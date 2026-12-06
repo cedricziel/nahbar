@@ -14,16 +14,20 @@ import (
 // is a typing error.
 const maxVisitDuration = 24 * time.Hour
 
+// Requests that change a visit may carry LockedMonthReason, the justification
+// the team lead owes for a change in a month already released for billing.
 type cancelVisitRequest struct {
-	Status      string `json:"status"`
-	Reason      string `json:"reason"`
-	ShortNotice bool   `json:"shortNotice"`
+	Status            string `json:"status"`
+	Reason            string `json:"reason"`
+	ShortNotice       bool   `json:"shortNotice"`
+	LockedMonthReason string `json:"lockedMonthReason"`
 }
 
 type visitTimesRequest struct {
-	ActualStart time.Time `json:"actualStart"`
-	ActualEnd   time.Time `json:"actualEnd"`
-	Reason      string    `json:"reason"`
+	ActualStart       time.Time `json:"actualStart"`
+	ActualEnd         time.Time `json:"actualEnd"`
+	Reason            string    `json:"reason"`
+	LockedMonthReason string    `json:"lockedMonthReason"`
 }
 
 type manualVisitRequest struct {
@@ -97,7 +101,7 @@ func (e actionEnv) cancelVisit(id string, req cancelVisitRequest) (Visit, *actio
 	if refusal != nil {
 		return Visit{}, refusal
 	}
-	v, refusal := e.lockVisitForCorrection(id, "einsaetze.korrigieren")
+	v, refusal := e.lockVisitForCorrection(id, "einsaetze.korrigieren", req.LockedMonthReason)
 	if refusal != nil {
 		return Visit{}, refusal
 	}
@@ -115,7 +119,7 @@ func (e actionEnv) cancelVisit(id string, req cancelVisitRequest) (Visit, *actio
 		action = "miss"
 	}
 	e.audit(action, "visit", id, map[string]any{"status": v.status},
-		map[string]any{"status": req.Status, "reason": reason, "shortNotice": shortNotice})
+		withLockNote(map[string]any{"status": req.Status, "reason": reason, "shortNotice": shortNotice}, v.lockNote))
 	return e.loadVisit(id)
 }
 
@@ -129,7 +133,7 @@ func (e actionEnv) correctVisitTimes(id string, req visitTimesRequest, permissio
 	if refusal != nil {
 		return Visit{}, refusal
 	}
-	v, refusal := e.lockVisitForCorrection(id, permission)
+	v, refusal := e.lockVisitForCorrection(id, permission, req.LockedMonthReason)
 	if refusal != nil {
 		return Visit{}, refusal
 	}
@@ -147,7 +151,7 @@ func (e actionEnv) correctVisitTimes(id string, req visitTimesRequest, permissio
 	}
 	e.audit("correct_times", "visit", id,
 		map[string]any{"status": v.status, "actualStart": v.actualStart, "actualEnd": v.actualEnd},
-		map[string]any{"status": "completed", "actualStart": req.ActualStart, "actualEnd": req.ActualEnd, "reason": reason})
+		withLockNote(map[string]any{"status": "completed", "actualStart": req.ActualStart, "actualEnd": req.ActualEnd, "reason": reason}, v.lockNote))
 	return e.loadVisit(id)
 }
 
@@ -184,6 +188,10 @@ func (e actionEnv) addVisitAfterTheFact(req manualVisitRequest) (Visit, *actionE
 	case !serviceFound:
 		return Visit{}, refuse(http.StatusNotFound, "service type not found")
 	}
+	lockNote, refusal := e.guardLockedMonth(req.ClientID, req.ActualStart, *team, req.EmployeeID, req.LockedMonthReason)
+	if refusal != nil {
+		return Visit{}, refusal
+	}
 
 	var id string
 	if err := e.Q.QueryRow(e.Ctx, `
@@ -195,9 +203,9 @@ func (e actionEnv) addVisitAfterTheFact(req manualVisitRequest) (Visit, *actionE
 		req.ActualStart.In(time.Local).Format(dayLayout), reason).Scan(&id); err != nil {
 		return Visit{}, refuse(http.StatusInternalServerError, "could not add visit")
 	}
-	e.audit("manual_entry", "visit", id, nil, map[string]any{
+	e.audit("manual_entry", "visit", id, nil, withLockNote(map[string]any{
 		"clientId": req.ClientID, "employeeId": req.EmployeeID, "serviceTypeId": req.ServiceTypeID,
-		"actualStart": req.ActualStart, "actualEnd": req.ActualEnd, "reason": reason})
+		"actualStart": req.ActualStart, "actualEnd": req.ActualEnd, "reason": reason}, lockNote))
 	return e.loadVisit(id)
 }
 
@@ -230,26 +238,31 @@ type lockedVisit struct {
 	status                 string
 	plannedStart           time.Time
 	actualStart, actualEnd *time.Time
+	// lockNote is the justification the caller gave for a change in a locked
+	// month, empty when the month is open.
+	lockNote string
 }
 
-// lockVisitForCorrection locks a visit the caller may correct. A visit on an
-// invoice, even a draft, keeps its state: the invoice lines were summed from it.
-func (e actionEnv) lockVisitForCorrection(id, permission string) (lockedVisit, *actionError) {
+// lockVisitForCorrection locks a visit the caller may correct. A visit in a
+// month released for billing changes only with the justification the caller
+// passes; a visit on an invoice, even a draft, keeps its state: the invoice
+// lines were summed from it.
+func (e actionEnv) lockVisitForCorrection(id, permission, justification string) (lockedVisit, *actionError) {
 	c := e.Claims
 	if !mustUUID(id) {
 		return lockedVisit{}, refuse(http.StatusNotFound, "visit not found")
 	}
 	var (
-		v                          lockedVisit
-		employeeID, team, invoiced string
+		v                                    lockedVisit
+		clientID, employeeID, team, invoiced string
 	)
 	err := e.Q.QueryRow(e.Ctx, `
-		SELECT v.status, v.planned_start, v.actual_start, v.actual_end, v.employee_id::text, e.team,
+		SELECT v.status, v.planned_start, v.actual_start, v.actual_end, v.client_id::text, v.employee_id::text, e.team,
 		       COALESCE(i.status, '')
 		FROM visits v JOIN employees e ON e.id=v.employee_id
 		LEFT JOIN invoices i ON i.id=v.invoice_id
 		WHERE v.tenant_id=$1 AND v.id=$2 FOR UPDATE OF v`, c.TenantID, id).
-		Scan(&v.status, &v.plannedStart, &v.actualStart, &v.actualEnd, &employeeID, &team, &invoiced)
+		Scan(&v.status, &v.plannedStart, &v.actualStart, &v.actualEnd, &clientID, &employeeID, &team, &invoiced)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return lockedVisit{}, refuse(http.StatusNotFound, "visit not found")
 	}
@@ -259,6 +272,11 @@ func (e actionEnv) lockVisitForCorrection(id, permission string) (lockedVisit, *
 	if !canManageTeam(c, permission, team, employeeID) {
 		return lockedVisit{}, refuse(http.StatusForbidden, "visit belongs to another team")
 	}
+	note, refusal := e.guardLockedMonth(clientID, v.plannedStart, team, employeeID, justification)
+	if refusal != nil {
+		return lockedVisit{}, refusal
+	}
+	v.lockNote = note
 	if invoiced == "draft" {
 		return lockedVisit{}, refuse(http.StatusConflict, "visit is on a draft invoice")
 	}

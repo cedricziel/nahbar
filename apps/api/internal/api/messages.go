@@ -149,6 +149,7 @@ var userMessages = map[string]userMessage{
 	"visit is not completed":                                                {"not_completed", "Der Einsatz ist noch nicht abgeschlossen. Unterschreiben lässt er sich erst danach."},
 	"visit is already signed":                                               {"already_signed", "Der Einsatz ist bereits unterschrieben."},
 	"month is locked":                                                       {"locked", "Der Monat ist bereits zur Abrechnung freigegeben und lässt sich nicht mehr ändern."},
+	"month is locked, a justification is required":                          {"locked_justification_required", "Der Monat ist gesperrt, weil er zur Abrechnung freigegeben wurde. Eine Änderung braucht eine ausdrückliche Begründung für den gesperrten Monat."},
 	"visit is not finished":                                                 {"not_finished", "Der Einsatz ist noch nicht abgeschlossen und lässt sich noch nicht freigeben."},
 	"visitIds must list up to 500 visits":                                   {"", "Bitte zwischen einem und 500 Einsätze zur Freigabe auswählen."},
 	"no completed visits in this month":                                     {"no_visits", "In diesem Monat gibt es keine abgeschlossenen Einsätze."},

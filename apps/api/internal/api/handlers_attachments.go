@@ -168,6 +168,13 @@ func (s *Server) uploadAttachment(w http.ResponseWriter, r *http.Request) {
 		failSyncConflict(w, status, "visit is "+status)
 		return
 	}
+	if locked, err := s.env(r).visitMonthLocked(visitID); err != nil {
+		fail(w, http.StatusInternalServerError, "could not check the month")
+		return
+	} else if locked {
+		failSyncConflict(w, "locked", "month is locked")
+		return
+	}
 	c := claimsFrom(r.Context())
 	var existing int
 	if err := s.q(r).QueryRow(r.Context(),
