@@ -12,6 +12,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"matthias/api/internal/zone"
 )
 
 //go:embed migrations/*.sql
@@ -27,6 +29,9 @@ func Open(ctx context.Context, url string) (*pgxpool.Pool, error) {
 	cfg.ConnConfig.DefaultQueryExecMode = pgx.QueryExecModeSimpleProtocol
 	// Statements are recorded without their parameters, which carry client data.
 	cfg.ConnConfig.Tracer = otelpgx.NewTracer()
+	// CURRENT_DATE, ::date and date_trunc follow the session zone, so it is the
+	// service's zone and not the server's setting.
+	cfg.ConnConfig.RuntimeParams["timezone"] = zone.Name()
 	cfg.MaxConns = 12
 	cfg.MinConns = 1
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
