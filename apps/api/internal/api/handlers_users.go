@@ -59,7 +59,7 @@ func scanUserAccount(row pgx.Row, actor *Caller, catalog roleCatalog) (UserAccou
 	err := row.Scan(&u.ID, &u.Email, &u.Name, &u.Team, &u.EmployeeID, &u.ClientID,
 		&u.Active, &u.HasPassword, &u.CreatedAt, &u.LinkExpires, &u.roleKeys, &u.employeeTeam)
 	u.Roles = catalog.refs(u.roleKeys)
-	u.Manageable = u.ID != actor.UserID && reachOf(actor).contains(u.reach(catalog, u.roleKeys))
+	u.Manageable = u.ID != actor.UserID && reachOf(actor).contains(u.reach(catalog, u.roleKeys)) && withinAccessScope(actor, u)
 	return u, err
 }
 
@@ -83,6 +83,14 @@ func (s *Server) reloadUser(w http.ResponseWriter, r *http.Request, status int, 
 // tenant: API keys and other people's connected apps. A team lead manages the
 // logins of their team only.
 func managesAllAccess(c *Caller) bool { return scopeOf(c, "zugaenge.verwalten") == ScopeAll }
+
+// withinAccessScope reports whether the login lies within the caller's scope
+// of zugaenge.verwalten: anywhere for the tenant-wide scope, and only logins
+// of employees of the caller's team for the team scope. The reach check alone
+// would let a team lead manage logins linked to nobody.
+func withinAccessScope(c *Caller, u UserAccount) bool {
+	return managesAllAccess(c) || (u.EmployeeID != nil && u.employeeTeam == c.Team)
+}
 
 // tenantWideAccess lets only callers through who manage all access.
 func tenantWideAccess(h http.HandlerFunc) http.HandlerFunc {
@@ -238,7 +246,7 @@ func (s *Server) createUser(w http.ResponseWriter, r *http.Request) {
 		failConflict(w, linkField, "duplicate")
 		return
 	}
-	if !reachOf(c).contains(target.reach(catalog, roles)) {
+	if !reachOf(c).contains(target.reach(catalog, roles)) || !withinAccessScope(c, target) {
 		fail(w, http.StatusForbidden, "you may not grant this role")
 		return
 	}

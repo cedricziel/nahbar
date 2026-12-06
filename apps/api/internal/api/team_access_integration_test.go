@@ -44,6 +44,23 @@ func TestTeamLeadManagesLoginsOfTheirTeam(t *testing.T) {
 	})
 }
 
+// A login linked to no employee has no own records, so the reach check alone
+// would let any team lead manage it; the team scope needs an employee of the team.
+func TestTeamLeadDoesNotManageUnlinkedLogins(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	lead := fx.Tokens["teamlead"]
+	for _, team := range []string{"Team A", "Team B"} {
+		e.exec(t, `INSERT INTO users (tenant_id, email, password_hash, name, role, team)
+			VALUES ($1, $2, $3, 'ohne Verknüpfung', 'field', $4)`, fx.ID, "lose-"+team[5:]+"@"+fx.Slug+".test", e.hash, team)
+		id := e.userID(t, "lose-"+team[5:]+"@"+fx.Slug+".test")
+		e.expect(t, 403, "POST", "/api/v1/users/"+id+"/block", lead, nil)
+		if findUser(t, e.expect(t, 200, "GET", "/api/v1/users", lead, nil), id) != nil {
+			t.Errorf("the team lead's list shows the unlinked login of %s", team)
+		}
+	}
+}
+
 // The team scope of zugaenge.verwalten reaches logins, not the tenant's API
 // keys or other people's connected apps.
 func TestTeamLeadDoesNotManageTenantWideAccess(t *testing.T) {
