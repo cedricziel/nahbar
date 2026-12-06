@@ -569,6 +569,10 @@ func (s *Server) ensureVisits(r *http.Request, tenantID, assignmentID string) {
 		to = *validTo
 	}
 	env := s.env(r)
+	absences, err := env.absenceSpans(clientID, from, to)
+	if err != nil {
+		return
+	}
 	lockedMonths := map[string]bool{}
 	for d := from; !d.After(to); d = d.AddDate(0, 0, 1) {
 		if int(d.Weekday()) != weekday%7 {
@@ -603,11 +607,17 @@ func (s *Server) ensureVisits(r *http.Request, tenantID, assignmentID string) {
 		if exists {
 			continue
 		}
+		// A visit inside a planned absence of the client is born suspended.
+		status, reason, by := "planned", "", ""
+		if suspendedByAbsence(absences, start) {
+			status, reason, by = "cancelled", absenceStatusReason, "absence"
+		}
 		_, _ = s.q(r).Exec(r.Context(), `
 			INSERT INTO visits (tenant_id, assignment_id, client_id, employee_id, service_type_id,
-				planned_start, planned_end, status, price_cents)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,'planned',service_price_at($5, $8::date))`,
-			tenantID, assignmentID, clientID, employeeID, serviceTypeID, start, end, d.Format("2006-01-02"))
+				planned_start, planned_end, status, status_reason, cancelled_by, cancelled_at, price_cents)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$9,$10,$11,CASE WHEN $11='' THEN NULL ELSE now() END,service_price_at($5, $8::date))`,
+			tenantID, assignmentID, clientID, employeeID, serviceTypeID, start, end, d.Format("2006-01-02"),
+			status, reason, by)
 	}
 	_ = c
 }
