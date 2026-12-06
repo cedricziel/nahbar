@@ -14,6 +14,7 @@ import '../models.dart';
 import '../navigation.dart';
 import '../sign_out.dart';
 import '../theme.dart';
+import '../visit_deviation.dart';
 import '../widgets.dart';
 import 'password.dart';
 import 'sync_conflicts.dart';
@@ -1383,8 +1384,23 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
                           : visit.status == 'completed')
                   ? null
                   : () async {
-                      setState(() => _saving = true);
                       final live = appState.connected;
+                      final stoppedAt = DateTime.now();
+                      final deviation = live
+                          ? deviationAt(visit, stoppedAt)
+                          : null;
+                      String? deviationComment;
+                      if (deviation != null &&
+                          needsDeviationComment(deviation)) {
+                        deviationComment = await askDeviationComment(
+                          context,
+                          deviationMinutes: deviation,
+                        );
+                        if (deviationComment == null || !context.mounted) {
+                          return;
+                        }
+                      }
+                      setState(() => _saving = true);
                       final session = appState.currentUser;
                       final saved = await runApiAction(context, () async {
                         final signature = live && _signature.isNotEmpty
@@ -1401,6 +1417,8 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
                           signatureData: signature == null
                               ? null
                               : 'data:image/png;base64,${base64Encode(signature)}',
+                          deviationComment: deviationComment,
+                          stoppedAt: stoppedAt,
                           lat: position?.latitude,
                           lng: position?.longitude,
                           accuracy: position?.accuracy,

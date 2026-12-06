@@ -19,7 +19,7 @@ Das System SHALL beim Tipp auf „Einsatz beenden“ den laufenden Einsatz einer
 
 ### Requirement: Kommentar bei Abweichung von der Planzeit
 
-Das System SHALL beim Check-out einen Kommentar zur Abweichung verlangen, wenn die Ist-Dauer um mehr als 30 Minuten von der Plandauer abweicht, nach oben oder nach unten. Eine Abweichung von genau 30 Minuten MUST ohne Kommentar möglich sein. Ohne Kommentar MUST das System den Check-out mit `422 Unprocessable Entity` und einer deutschen Meldung zum Feld `deviationComment` ablehnen und den Einsatz unverändert lassen. Der Kommentar MUST getrennt vom freiwilligen Bericht gespeichert und für Teamleitung und Büro sichtbar sein. Die App MUST den Kommentar beim Stopp abfragen, bevor sie den Check-out in die Warteschlange legt. Der Pflichtkommentar bei Absage und Ausfall ist nicht Teil dieser Anforderung (siehe `einsatzkorrekturen`).
+Das System SHALL beim Check-out einen Kommentar zur Abweichung verlangen, wenn die Ist-Dauer um mehr als 30 Minuten von der Plandauer abweicht, nach oben oder nach unten. Die Abweichung zählt in ganzen Minuten, angefangene Minuten zählen nicht mit; eine Abweichung von genau 30 Minuten MUST ohne Kommentar möglich sein. Ohne Kommentar MUST das System den Check-out mit `422 Unprocessable Entity` und einer deutschen Meldung zum Feld `deviationComment` ablehnen und den Einsatz unverändert lassen. Der Kommentar MUST getrennt vom freiwilligen Bericht gespeichert und für Teamleitung und Büro sichtbar sein. Die App MUST den Kommentar beim Stopp abfragen, bevor sie den Check-out in die Warteschlange legt. Der Pflichtkommentar bei Absage und Ausfall ist nicht Teil dieser Anforderung (siehe `einsatzkorrekturen`).
 
 #### Scenario: Zu langer Einsatz braucht einen Kommentar
 

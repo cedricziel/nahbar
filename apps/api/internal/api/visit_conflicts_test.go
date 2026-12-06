@@ -20,11 +20,11 @@ func TestMissingGPSIsRecordedAndHalfAPositionIsRefused(t *testing.T) {
 		t.Fatalf("latitude out of range: %d", status)
 	}
 
-	status, in, _ := e.keyed(t, "/api/v1/visits/"+visit+"/checkin", field, "", map[string]any{})
+	status, in, _ := e.keyed(t, "/api/v1/visits/"+visit+"/checkin", field, "", map[string]any{"timestamp": syncDay + "T06:00:00Z"})
 	if status != 200 || in["startPositionMissing"] != true || in["endPositionMissing"] != false {
 		t.Fatalf("check-in without GPS: %d %v", status, in)
 	}
-	status, out, _ := e.keyed(t, "/api/v1/visits/"+visit+"/checkout", field, "", map[string]any{"lat": 51.2, "lng": 6.8, "accuracy": 9})
+	status, out, _ := e.keyed(t, "/api/v1/visits/"+visit+"/checkout", field, "", map[string]any{"timestamp": syncDay + "T07:00:00Z", "lat": 51.2, "lng": 6.8, "accuracy": 9})
 	if status != 200 || out["startPositionMissing"] != true || out["endPositionMissing"] != false {
 		t.Fatalf("check-out with GPS: %d %v", status, out)
 	}
@@ -36,7 +36,7 @@ func TestCheckOutBeforeCheckInIsClampedToTheStart(t *testing.T) {
 	visit := e.plannedVisit(t, fx, fx.ClientID, syncDay+"T06:00:00Z")
 	field := fx.Tokens["field"]
 	e.keyed(t, "/api/v1/visits/"+visit+"/checkin", field, "", map[string]any{"timestamp": syncDay + "T06:30:00Z"})
-	e.keyed(t, "/api/v1/visits/"+visit+"/checkout", field, "", map[string]any{"timestamp": syncDay + "T06:10:00Z"})
+	e.keyed(t, "/api/v1/visits/"+visit+"/checkout", field, "", map[string]any{"timestamp": syncDay + "T06:10:00Z", "deviationComment": "Fehlbedienung"})
 	if got := e.scalar(t, `SELECT (actual_end = actual_start)::text FROM visits WHERE id=$1`, visit); got != "true" {
 		t.Fatal("an end before the start must not produce a negative duration")
 	}

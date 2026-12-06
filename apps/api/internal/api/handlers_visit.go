@@ -21,7 +21,7 @@ const visitSelect = `
 	       COALESCE(v.invoice_id::text,''),
 	       ` + publishStateSQL + `, v.original_employee_id::text, oe.first_name || ' ' || oe.last_name,
 	       v.actual_start IS NOT NULL AND v.start_lat IS NULL, v.actual_end IS NOT NULL AND v.end_lat IS NULL,
-	       v.status_reason, v.short_notice, v.correction_reason, v.manual_entry
+	       v.status_reason, v.short_notice, v.correction_reason, v.manual_entry, v.deviation_comment
 	FROM visits v
 	JOIN clients c ON c.id=v.client_id
 	JOIN employees e ON e.id=v.employee_id
@@ -44,6 +44,8 @@ type checkOutRequest struct {
 	SignatureData string     `json:"signatureData"`
 	PhotoURLs     []string   `json:"photoUrls"`
 	VoiceNoteURL  string     `json:"voiceNoteUrl"`
+	// Why the visit ran more than maxUncommentedDeviation off its plan.
+	DeviationComment string `json:"deviationComment"`
 }
 
 func (s *Server) listVisits(w http.ResponseWriter, r *http.Request) {
@@ -248,16 +250,17 @@ func (s *Server) checkOut(w http.ResponseWriter, r *http.Request) {
 	var (
 		employeeID, clientID, status, invoiceID, originalID string
 		actualStart                                         *time.Time
-		plannedStart                                        time.Time
+		plannedStart, plannedEnd                            time.Time
 		published                                           bool
 	)
 	err := s.q(r).QueryRow(r.Context(), `
 		SELECT v.employee_id::text, v.client_id::text, v.status, COALESCE(v.invoice_id::text,''),
-		       COALESCE(v.original_employee_id::text,''), v.actual_start, v.planned_start, v.published_at IS NOT NULL
+		       COALESCE(v.original_employee_id::text,''), v.actual_start, v.planned_start, v.planned_end,
+		       v.published_at IS NOT NULL
 		FROM visits v
 		WHERE v.tenant_id=$1 AND v.id=$2
 		FOR NO KEY UPDATE OF v`, c.TenantID, id).
-		Scan(&employeeID, &clientID, &status, &invoiceID, &originalID, &actualStart, &plannedStart, &published)
+		Scan(&employeeID, &clientID, &status, &invoiceID, &originalID, &actualStart, &plannedStart, &plannedEnd, &published)
 	if err != nil || (ownOnly(c, "einsaetze.durchfuehren") && !published) {
 		fail(w, http.StatusNotFound, "visit not found")
 		return
@@ -292,6 +295,13 @@ func (s *Server) checkOut(w http.ResponseWriter, r *http.Request) {
 	if actualStart != nil && end.Before(*actualStart) {
 		end = *actualStart
 	}
+	deviationComment := strings.TrimSpace(req.DeviationComment)
+	if actualStart != nil && deviationComment == "" {
+		if minutes := deviationMinutes(end.Sub(*actualStart), plannedEnd.Sub(plannedStart)); minutes > maxUncommentedDeviation {
+			failDeviationComment(w, minutes)
+			return
+		}
+	}
 	photos, _ := json.Marshal(defaultStrings(req.PhotoURLs))
 	_, err = s.q(r).Exec(r.Context(), `
 		UPDATE visits SET status='completed', actual_end=$1, end_lat=$2, end_lng=$3, end_accuracy=$4,
@@ -299,12 +309,13 @@ func (s *Server) checkOut(w http.ResponseWriter, r *http.Request) {
 		       signature_data=CASE WHEN $6 <> '' THEN $6 ELSE signature_data END,
 		       photo_urls=CASE WHEN $7::jsonb <> '[]'::jsonb THEN $7::jsonb ELSE photo_urls END,
 		       voice_note_url=CASE WHEN $8 <> '' THEN $8 ELSE voice_note_url END,
+		       deviation_comment=$12,
 		       price_cents=CASE WHEN price_cents=0 THEN
 		           service_price_at(service_type_id, $11::date)
 		           ELSE price_cents END
 		WHERE tenant_id=$9 AND id=$10 AND status='in_progress'`,
 		end, req.Lat, req.Lng, req.Accuracy, req.Notes, req.SignatureData, string(photos), req.VoiceNoteURL,
-		c.TenantID, id, plannedStart.In(time.Local).Format(dayLayout))
+		c.TenantID, id, plannedStart.In(time.Local).Format(dayLayout), deviationComment)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not check out")
 		return
@@ -318,6 +329,28 @@ func (s *Server) checkOut(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, item)
+}
+
+// maxUncommentedDeviation is how many whole minutes a visit may run over or
+// under its plan before check-out needs a comment. The field app applies the
+// same whole-minute rule.
+const maxUncommentedDeviation = 30
+
+// deviationMinutes is how many whole minutes the actual duration is off the
+// planned one, either way.
+func deviationMinutes(actual, planned time.Duration) int {
+	return int((actual - planned).Abs() / time.Minute)
+}
+
+// failDeviationComment is the 422 for a check-out that needs a comment on its
+// deviation; the field app asks for it before queueing, so a queued check-out
+// only meets this when the visit was changed meanwhile.
+func failDeviationComment(w http.ResponseWriter, minutes int) {
+	writeGerman(w, http.StatusUnprocessableEntity, map[string]any{
+		"error":  fmt.Sprintf("Der Einsatz weicht um %d Minuten von der Planzeit ab. Bitte einen Kommentar zur Abweichung angeben.", minutes),
+		"reason": "deviation_comment_required",
+		"fields": fieldErrors{"deviationComment": "required"},
+	})
 }
 
 // failSyncConflict rejects a change the visit's current state no longer allows. The
@@ -365,7 +398,7 @@ func scanVisit(row interface{ Scan(...any) error }) (Visit, error) {
 		&item.SignatureData, &photos, &item.VoiceNoteURL, &item.InvoiceID,
 		&item.PublishState, &item.OriginalEmployeeID, &item.OriginalEmployeeName,
 		&item.StartPositionMissing, &item.EndPositionMissing,
-		&item.StatusReason, &item.ShortNotice, &item.CorrectionReason, &item.ManualEntry)
+		&item.StatusReason, &item.ShortNotice, &item.CorrectionReason, &item.ManualEntry, &item.DeviationComment)
 	if err != nil {
 		return item, err
 	}

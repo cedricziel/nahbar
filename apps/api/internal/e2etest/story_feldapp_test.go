@@ -101,7 +101,9 @@ func TestStoriesFeldapp(t *testing.T) {
 		if got := parseTime(t, started["actualStart"]); !got.Equal(in) {
 			t.Fatalf("check-in recorded at %v, want the device time %v", got, in)
 		}
-		stopped := feldSend(t, employee, v, "checkout", "", feldBody(in.Add(-10*time.Minute), desk)).object(t)
+		early := feldBody(in.Add(-10*time.Minute), desk)
+		early["deviationComment"] = "Gerät hatte die falsche Uhrzeit"
+		stopped := feldSend(t, employee, v, "checkout", "", early).object(t)
 		if got := parseTime(t, stopped["actualEnd"]); !got.Equal(in) {
 			t.Fatalf("check-out before the check-in ended at %v, want the start %v", got, in)
 		}
