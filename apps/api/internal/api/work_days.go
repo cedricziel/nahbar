@@ -285,3 +285,89 @@ func (e actionEnv) endWorkDay(id string, req endWorkDayRequest) (WorkDay, *actio
 	e.audit("end", "work_day", id, map[string]any{"endedAt": nil}, map[string]any{"endedAt": at})
 	return e.loadWorkDay(id)
 }
+
+// correctWorkDayRequest changes the times or the start place of a work day.
+// A field left out keeps its value; the reason is required.
+type correctWorkDayRequest struct {
+	StartedAt *time.Time `json:"startedAt"`
+	EndedAt   *time.Time `json:"endedAt"`
+	StartOrt  string     `json:"startOrt"`
+	Reason    string     `json:"reason"`
+}
+
+func (s *Server) correctWorkDay(w http.ResponseWriter, r *http.Request) {
+	var req correctWorkDayRequest
+	if decode(r, &req) != nil {
+		fail(w, http.StatusBadRequest, "invalid payload")
+		return
+	}
+	item, refusal := s.env(r).correctWorkDay(chi.URLParam(r, "id"), req)
+	if refusal != nil {
+		refusal.write(w)
+		return
+	}
+	writeJSON(w, http.StatusOK, item)
+}
+
+// correctWorkDay sets the times or the start place of a work day within the
+// caller's reach and marks it as corrected. The audit entry holds the old and
+// the new values with the reason.
+func (e actionEnv) correctWorkDay(id string, req correctWorkDayRequest) (WorkDay, *actionError) {
+	c := e.Claims
+	reason := strings.TrimSpace(req.Reason)
+	if reason == "" {
+		return WorkDay{}, refuseWorkDayField("reason", "required", "Bitte einen Grund für die Korrektur angeben.")
+	}
+	if req.StartOrt != "" && !startPlaces[req.StartOrt] {
+		return WorkDay{}, refuseWorkDayField("startOrt", "invalid", "Bitte „Zuhause“ oder „Büro“ als Startort wählen.")
+	}
+	if !mustUUID(id) {
+		return WorkDay{}, refuse(http.StatusNotFound, "work day not found")
+	}
+	var (
+		before WorkDay
+		team   string
+	)
+	err := e.Q.QueryRow(e.Ctx, `
+		SELECT w.employee_id::text, e.team, w.started_at, w.ended_at, w.start_place
+		FROM work_days w JOIN employees e ON e.tenant_id=w.tenant_id AND e.id=w.employee_id
+		WHERE w.tenant_id=$1 AND w.id=$2 FOR UPDATE OF w`, c.TenantID, id).
+		Scan(&before.EmployeeID, &team, &before.StartedAt, &before.EndedAt, &before.StartOrt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return WorkDay{}, refuse(http.StatusNotFound, "work day not found")
+	}
+	if err != nil {
+		return WorkDay{}, refuse(http.StatusInternalServerError, "could not load work day")
+	}
+	if !canManageTeam(c, "arbeitszeit.korrigieren", team, before.EmployeeID) {
+		return WorkDay{}, refuse(http.StatusForbidden, "work day belongs to another team")
+	}
+	after := before
+	if req.StartedAt != nil {
+		after.StartedAt = *req.StartedAt
+	}
+	if req.EndedAt != nil {
+		after.EndedAt = req.EndedAt
+	}
+	if req.StartOrt != "" {
+		after.StartOrt = req.StartOrt
+	}
+	now := time.Now().Add(clockSkew)
+	switch {
+	case after.StartedAt.After(now):
+		return WorkDay{}, refuseWorkDayField("startedAt", "out_of_range", "Der Start darf nicht in der Zukunft liegen.")
+	case after.EndedAt != nil && (after.EndedAt.After(now) || !after.EndedAt.After(after.StartedAt)):
+		return WorkDay{}, refuseWorkDayField("endedAt", "out_of_range", "Das Ende muss nach dem Start und darf nicht in der Zukunft liegen.")
+	case after.EndedAt != nil && after.EndedAt.Sub(after.StartedAt) > maxVisitDuration:
+		return WorkDay{}, refuseWorkDayField("endedAt", "too_long", "Ein Arbeitstag darf höchstens 24 Stunden dauern.")
+	}
+	if _, err := e.Q.Exec(e.Ctx, `
+		UPDATE work_days SET started_at=$3, ended_at=$4, start_place=$5, corrected=true, correction_reason=$6
+		WHERE tenant_id=$1 AND id=$2`, c.TenantID, id, after.StartedAt, after.EndedAt, after.StartOrt, reason); err != nil {
+		return WorkDay{}, refuse(http.StatusInternalServerError, "could not correct the work day")
+	}
+	e.audit("correct", "work_day", id,
+		map[string]any{"startedAt": before.StartedAt, "endedAt": before.EndedAt, "startOrt": before.StartOrt},
+		map[string]any{"startedAt": after.StartedAt, "endedAt": after.EndedAt, "startOrt": after.StartOrt, "reason": reason})
+	return e.loadWorkDay(id)
+}
