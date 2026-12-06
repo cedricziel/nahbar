@@ -28,6 +28,8 @@ var (
 var legacyRoutes = []legacyRoute{
 	{"POST", "/mcp", nil, ""},
 	{"GET", "/me", nil, ""},
+	{"GET", "/notices", nil, ""},
+	{"POST", "/notices/{id}/read", nil, ""},
 	{"POST", "/auth/password", nil, ""},
 	{"GET", "/assistant/capabilities", nil, ""},
 	{"POST", "/assistant/chat", nil, ""},
