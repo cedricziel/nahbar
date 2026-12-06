@@ -165,7 +165,7 @@ func (f *feldFixture) login(t *testing.T) *session {
 // signs in. The login is blocked again when the test finishes.
 func (f *feldFixture) loginAs(t *testing.T, role string, link map[string]any) *session {
 	t.Helper()
-	email := "e2e-login-" + role + "-" + f.run + "@example.invalid"
+	email := "e2e-login-" + role + "-" + f.run + "-" + strings.ToLower(rand.Text()[:4]) + "@example.invalid"
 	body := map[string]any{"email": email, "role": role}
 	for k, v := range link {
 		body[k] = v

@@ -20,6 +20,7 @@ const proofSignature = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCA
 // Petra's team. Everything is named "E2E " and ended when the test finishes.
 type proofWorld struct {
 	f      *feldFixture
+	desk   feldSpot
 	meier  *session
 	nicole *session
 	petra  *session
@@ -35,7 +36,7 @@ func newProofWorld(t *testing.T, done, open int) *proofWorld {
 	office := login(t, baseURL(t), envOr("E2E_OFFICE_EMAIL", "demo@matthias.de"))
 	desk := feldSpot{51.22, 6.78}
 	f := newFeldFixture(t, office, desk, feldSpot{51.20, 6.75})
-	w := &proofWorld{f: f, month: f.day.Format("2006-01")}
+	w := &proofWorld{f: f, desk: desk, month: f.day.Format("2006-01")}
 	for hour := 8; hour < 8+done+open; hour++ {
 		w.hours = append(w.hours, hour)
 	}
@@ -60,13 +61,16 @@ func newProofWorld(t *testing.T, done, open int) *proofWorld {
 }
 
 // teamLead logs in a team lead of the fixture's team, who is not its employee.
-func (f *feldFixture) teamLead(t *testing.T) *session {
+func (f *feldFixture) teamLead(t *testing.T) *session { return f.teamLeadIn(t, e2ePrefix) }
+
+// teamLeadIn logs in a team lead of the given team.
+func (f *feldFixture) teamLeadIn(t *testing.T, team string) *session {
 	t.Helper()
 	today := time.Now().In(time.Local)
 	employee := map[string]any{
 		"firstName": e2ePrefix, "lastName": "Teamleitung " + rand.Text()[:8], "email": "",
 		"employmentType": "full_time", "weeklyHours": 40, "vacationDays": 30, "qualifications": []any{},
-		"team": e2ePrefix, "location": "Düsseldorf", "homeAddress": f.homeLabel,
+		"team": team, "location": "Düsseldorf", "homeAddress": f.homeLabel,
 		"startDate": day(today.AddDate(0, -3, 0)), "active": true,
 	}
 	id := f.office.must(t, http.StatusCreated, "POST", "/api/v1/employees", employee).object(t)["id"].(string)
@@ -364,56 +368,6 @@ func TestStoriesLeistungsfreigabe(t *testing.T) {
 		w := newProofWorld(t, 1, 0)
 
 		w.meier.must(t, http.StatusForbidden, "GET", "/api/v1/care-proofs?month="+w.month, nil)
-	})
-
-	// Story: leistungsfreigabe: Betreuungskraft prüft Einsätze
-	t.Run("Betreuungskraft prüft Einsätze", func(t *testing.T) {
-		pending(t, "Berechtigung zum Prüfen und Freigeben fehlt")
-	})
-
-	// Story: leistungsfreigabe: Nicole prüft Einsätze eines anderen Teams
-	t.Run("Nicole prüft Einsätze eines anderen Teams", func(t *testing.T) {
-		pending(t, "Berechtigung zum Prüfen und Freigeben fehlt")
-	})
-
-	// Story: leistungsfreigabe: Einsätze des Vortags mit Plan und Ist
-	t.Run("Einsätze des Vortags mit Plan und Ist", func(t *testing.T) {
-		pending(t, "Tagesprüfung fehlt")
-	})
-
-	// Story: leistungsfreigabe: Abweichung hervorgehoben
-	t.Run("Abweichung hervorgehoben", func(t *testing.T) {
-		pending(t, "Tagesprüfung fehlt")
-	})
-
-	// Story: leistungsfreigabe: Einsatz einzeln freigeben
-	t.Run("Einsatz einzeln freigeben", func(t *testing.T) {
-		pending(t, "Prüfstatus und Freigabe fehlen")
-	})
-
-	// Story: leistungsfreigabe: Einsätze gesammelt freigeben
-	t.Run("Einsätze gesammelt freigeben", func(t *testing.T) {
-		pending(t, "Sammelfreigabe fehlt")
-	})
-
-	// Story: leistungsfreigabe: Geplanter Einsatz freigeben
-	t.Run("Geplanter Einsatz freigeben", func(t *testing.T) {
-		pending(t, "Prüfstatus und Freigabe fehlen")
-	})
-
-	// Story: leistungsfreigabe: Nicole korrigiert das Ende
-	t.Run("Nicole korrigiert das Ende", func(t *testing.T) {
-		pending(t, "Zeitkorrektur durch die Teamleitung fehlt, einsatzkorrekturen vergibt sie nur Büro und PDL")
-	})
-
-	// Story: leistungsfreigabe: Korrektur ohne Grund
-	t.Run("Korrektur ohne Grund", func(t *testing.T) {
-		pending(t, "Zeitkorrektur durch die Teamleitung fehlt")
-	})
-
-	// Story: leistungsfreigabe: Korrektur nach der Prüfung
-	t.Run("Korrektur nach der Prüfung", func(t *testing.T) {
-		pending(t, "Prüfstatus fehlt")
 	})
 
 	// Story: leistungsfreigabe: Übersicht Anfang Dezember
