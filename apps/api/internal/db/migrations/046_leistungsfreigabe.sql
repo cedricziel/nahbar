@@ -13,11 +13,15 @@ ALTER TABLE visits
     ADD COLUMN IF NOT EXISTS reviewed_at      TIMESTAMPTZ;
 
 -- The first month the monthly release applies to. Months before it have no
--- release and are billed as before; the default is the month of the migration
--- for existing tenants and the month of creation for new ones.
+-- release and are billed as before. Existing tenants start with the month after
+-- the migration, because the visits of the current month predate the review
+-- step; tenants created later start with their month of creation.
 ALTER TABLE tenants
-    ADD COLUMN IF NOT EXISTS proof_gate_from DATE NOT NULL DEFAULT date_trunc('month', now())::date
+    ADD COLUMN IF NOT EXISTS proof_gate_from DATE NOT NULL
+        DEFAULT date_trunc('month', now() + interval '1 month')::date
         CHECK (EXTRACT(DAY FROM proof_gate_from) = 1);
+ALTER TABLE tenants
+    ALTER COLUMN proof_gate_from SET DEFAULT date_trunc('month', now())::date;
 
 -- What was done to the service proof of one client in one month. The status is
 -- derived: only the monthly signature, the paper note and the lock are stored.

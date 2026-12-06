@@ -21,7 +21,7 @@ Diese Abstimmung ist offen: Gibt Matthias der Teamleitung später `einsaetze.kor
 
 ## Bestehende Monate
 
-Die Sperre und das Abrechnungstor gelten ab Einführung. Monate vor dem Einführungsmonat haben keine Monatsfreigabe und dürfen weiter abgerechnet werden. Der Bau bestimmt den Einführungsmonat beim Migrieren (der Monat der Migration, gespeichert als `tenants.proof_gate_from`) und legt für frühere Monate keine Leistungsnachweise an. Entscheidung für Matthias: Soll ein Mandant frühere Monate nachträglich freigeben können, damit die Daten einheitlich sind? Dieser Change macht das nicht.
+Die Sperre und das Abrechnungstor gelten ab Einführung. Monate vor dem Einführungsmonat haben keine Monatsfreigabe und dürfen weiter abgerechnet werden. Der Bau bestimmt den Einführungsmonat beim Migrieren (für bestehende Mandanten der Monat nach der Migration, weil die Einsätze des laufenden Monats die Prüfung noch nicht kannten, für später angelegte Mandanten ihr Anlagemonat; gespeichert als `tenants.proof_gate_from`) und legt für frühere Monate keine Leistungsnachweise an. Entscheidung für Matthias: Soll ein Mandant frühere Monate nachträglich freigeben können, damit die Daten einheitlich sind? Dieser Change macht das nicht.
 
 ## Zusammenspiel mit `confirmUnsigned`
 
