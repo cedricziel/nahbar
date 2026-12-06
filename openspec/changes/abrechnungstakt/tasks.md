@@ -5,8 +5,8 @@
 - [ ] 1.1 Migration: Kommentar zur Abweichung am Einsatz, in der Änderungsverfolgung; Verifikation: Migrationstest und `TestEveryTenantTableIsTrackedOrExempt` bestehen
 - [ ] 1.2 Check-out verlangt `deviationComment` bei mehr als 30 Minuten Abweichung (drüber und drunter, genau 30 Minuten ohne); Verifikation: Integrationstest mit `422`, Erfolg mit Kommentar und den Grenzen 30 und 31 Minuten
 - [ ] 1.3 Bestehende Check-out-Tests und der Offline-Pfad (Idempotenz, Zeitstempel der Gerätezeit) passen sich an; Verifikation: `verify.sh --unit` grün
-- [ ] 1.4 Abrechenbare Minuten je Einsatz auf 15 Minuten aufrunden in Abrechnungsvorschau und Rechnungserzeugung; Verifikation: Integrationstest mit 38 Minuten (45), 45 Minuten (45) und zwei Einsätzen zu je 20 Minuten (60)
-- [ ] 1.5 Leistungsnachweis und Einsatz zeigen weiter die Ist-Zeit; Verifikation: Test des Nachweis-PDFs mit 10:02 bis 10:40
+- [x] 1.4 Abrechenbare Minuten je Einsatz auf 15 Minuten aufrunden in Abrechnungsvorschau und Rechnungserzeugung; Verifikation: Integrationstest mit 38 Minuten (45), 45 Minuten (45) und zwei Einsätzen zu je 20 Minuten (60)
+- [x] 1.5 Leistungsnachweis und Einsatz zeigen weiter die Ist-Zeit; Verifikation: Test des Nachweis-PDFs mit 10:02 bis 10:40
 - [ ] 1.6 Deutsche Meldung für `deviationComment`; Verifikation: `TestUserFacingErrorsHaveGermanMessages`
 
 ## 2. App
