@@ -30,6 +30,9 @@ type generateInvoiceRequest struct {
 	PayerID     *string `json:"payerId"`
 	PeriodStart string  `json:"periodStart"`
 	PeriodEnd   string  `json:"periodEnd"`
+	// OutagesOnly bills the client's outages and nothing else, to the client
+	// and never to a payer: the way an assignment client pays for them.
+	OutagesOnly bool `json:"outagesOnly"`
 }
 
 type issueInvoiceRequest struct {
@@ -152,7 +155,8 @@ const outageMinutes = 60
 const billedMinutes = `(CASE WHEN ` + outageVisit + ` THEN 60 WHEN ` + visitSeconds + ` > 0
 	THEN CEIL(GREATEST(1, FLOOR(` + visitSeconds + ` / 60)) / 15.0) * 15 ELSE 0 END)`
 
-// billableGroup is the billable time of one service type at one price.
+// billableGroup is the billable time of one service type at one price, or one
+// outage with its own line.
 type billableGroup struct {
 	ServiceID string
 	Name      string
@@ -172,6 +176,8 @@ type billingPlan struct {
 	PayerID    *string
 	Start, End time.Time
 	Groups     []billableGroup
+	// visits is the condition on visits v that the plan bills.
+	visits string
 }
 
 func (p billingPlan) totalCents() int {
@@ -198,9 +204,20 @@ func (p billingPlan) unsignedCount() int {
 	return n
 }
 
-// billableVisit is the condition on visits v that an invoice may bill.
-const billableVisit = `v.invoice_id IS NULL AND ((v.status='completed'
-	AND v.actual_end IS NOT NULL AND v.actual_start IS NOT NULL AND v.actual_end > v.actual_start) OR (` + outageVisit + `))`
+// Conditions on visits v that an invoice may bill: the completed ones and the
+// outages. An outage is billed to the client, never to a payer, so a payer
+// invoice takes the completed visits alone.
+const (
+	billableCompleted = `v.invoice_id IS NULL AND v.status='completed'
+	AND v.actual_end IS NOT NULL AND v.actual_start IS NOT NULL AND v.actual_end > v.actual_start`
+	billableOutage = `v.invoice_id IS NULL AND (` + outageVisit + `)`
+	billableVisit  = `((` + billableCompleted + `) OR (` + billableOutage + `))`
+)
+
+// outageLine is the invoice line of one outage.
+func outageLine(day time.Time) string {
+	return "Ausfall am " + deDay(day) + " (1 Stunde)"
+}
 
 // planInvoice validates the request and collects the billable visits.
 func (e actionEnv) planInvoice(req generateInvoiceRequest) (billingPlan, *actionError) {
@@ -243,19 +260,24 @@ func (e actionEnv) planInvoice(req generateInvoiceRequest) (billingPlan, *action
 		}
 		payerID = req.PayerID
 	}
-	if billing == "assignment" && (payerID == nil || *payerID == "") {
-		return billingPlan{}, refuse(http.StatusBadRequest, "client has assignment billing but no payer")
-	}
-	if billing == "private" {
+	visits := billableVisit
+	switch {
+	case req.OutagesOnly:
+		payerID, visits = nil, billableOutage
+	case billing == "private":
 		payerID = nil
+	case payerID == nil || *payerID == "":
+		return billingPlan{}, refuse(http.StatusBadRequest, "client has assignment billing but no payer")
+	default:
+		visits = billableCompleted
 	}
 
 	rows, err := e.Q.Query(e.Ctx, `
 		SELECT v.service_type_id::text, s.name, v.price_cents,
 		       SUM(`+billedMinutes+`)::int AS minutes,
-		       COUNT(*)::int, COUNT(*) FILTER (WHERE v.status='completed' AND v.signature_data='')::int
+		       COUNT(*)::int, COUNT(*) FILTER (WHERE v.signature_data='')::int
 		FROM visits v JOIN service_types s ON s.id=v.service_type_id
-		WHERE v.tenant_id=$1 AND v.client_id=$2 AND `+billableVisit+`
+		WHERE v.tenant_id=$1 AND v.client_id=$2 AND v.status='completed' AND (`+visits+`)
 		  AND v.planned_start >= $3 AND v.planned_start < $4
 		GROUP BY v.service_type_id, s.name, v.price_cents
 		ORDER BY s.name, v.price_cents`, c.TenantID, req.ClientID, start, end.AddDate(0, 0, 1))
@@ -263,7 +285,7 @@ func (e actionEnv) planInvoice(req generateInvoiceRequest) (billingPlan, *action
 		return billingPlan{}, refuse(http.StatusInternalServerError, "could not load billable visits")
 	}
 	defer rows.Close()
-	plan := billingPlan{ClientID: req.ClientID, PayerID: payerID, Start: start, End: end, Groups: make([]billableGroup, 0, 8)}
+	plan := billingPlan{ClientID: req.ClientID, PayerID: payerID, Start: start, End: end, Groups: make([]billableGroup, 0, 8), visits: visits}
 	for rows.Next() {
 		var g billableGroup
 		if err := rows.Scan(&g.ServiceID, &g.Name, &g.Price, &g.Minutes, &g.Count, &g.Unsigned); err != nil {
@@ -271,7 +293,42 @@ func (e actionEnv) planInvoice(req generateInvoiceRequest) (billingPlan, *action
 		}
 		plan.Groups = append(plan.Groups, g)
 	}
+	rows.Close()
+	outages, err := e.outageLines(plan)
+	if err != nil {
+		return billingPlan{}, refuse(http.StatusInternalServerError, "could not load outages")
+	}
+	plan.Groups = append(plan.Groups, outages...)
 	return plan, nil
+}
+
+// outageLines gives each outage the plan bills its own line, at the price of
+// its day.
+func (e actionEnv) outageLines(plan billingPlan) ([]billableGroup, error) {
+	if plan.visits == billableCompleted {
+		return nil, nil
+	}
+	rows, err := e.Q.Query(e.Ctx, `
+		SELECT v.service_type_id::text, v.price_cents, (v.planned_start AT TIME ZONE '`+tripTimezone+`')::date
+		FROM visits v
+		WHERE v.tenant_id=$1 AND v.client_id=$2 AND `+billableOutage+`
+		  AND v.planned_start >= $3 AND v.planned_start < $4
+		ORDER BY v.planned_start, v.id`, e.Claims.TenantID, plan.ClientID, plan.Start, plan.End.AddDate(0, 0, 1))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []billableGroup
+	for rows.Next() {
+		g := billableGroup{Minutes: outageMinutes, Count: 1}
+		var day time.Time
+		if err := rows.Scan(&g.ServiceID, &g.Price, &day); err != nil {
+			return nil, err
+		}
+		g.Name = outageLine(day)
+		out = append(out, g)
+	}
+	return out, rows.Err()
 }
 
 // billablePreview shows what generateInvoice would bill, without creating
@@ -282,6 +339,7 @@ func (s *Server) billablePreview(w http.ResponseWriter, r *http.Request) {
 	if v := q.Get("payerId"); v != "" {
 		req.PayerID = &v
 	}
+	req.OutagesOnly = q.Get("outagesOnly") == "true"
 	plan, refusal := s.env(r).planInvoice(req)
 	if refusal != nil {
 		refusal.write(w)
@@ -349,7 +407,7 @@ func (e actionEnv) generateInvoice(req generateInvoiceRequest) (Invoice, *action
 	}
 	_, err = e.Q.Exec(e.Ctx, `
 		UPDATE visits v SET invoice_id=$1, billed_minutes=`+billedMinutes+`
-		WHERE v.tenant_id=$2 AND v.client_id=$3 AND `+billableVisit+`
+		WHERE v.tenant_id=$2 AND v.client_id=$3 AND (`+plan.visits+`)
 		  AND v.planned_start >= $4 AND v.planned_start < $5`,
 		invoiceID, c.TenantID, req.ClientID, plan.Start, plan.End.AddDate(0, 0, 1))
 	if err != nil {

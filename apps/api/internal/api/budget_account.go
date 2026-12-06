@@ -426,8 +426,8 @@ func clientBudgets(ctx context.Context, q Querier, tenantID string, clientIDs []
 		SELECT v.client_id::text, ROUND(SUM(`+visitAmount+`))::int
 		FROM visits v JOIN service_types s ON s.id = v.service_type_id
 		LEFT JOIN invoices i ON i.id = v.invoice_id
-		WHERE v.tenant_id=$1 AND (v.invoice_id IS NULL OR i.status = 'draft')
-		  AND ((v.status='completed' AND v.actual_start IS NOT NULL AND v.actual_end IS NOT NULL) OR (`+outageVisit+`))
+		WHERE v.tenant_id=$1 AND v.status='completed' AND (v.invoice_id IS NULL OR i.status = 'draft')
+		  AND v.actual_start IS NOT NULL AND v.actual_end IS NOT NULL
 		  AND s.category <> 'verhinderungspflege' AND ($2::text[] IS NULL OR v.client_id::text = ANY($2))
 		GROUP BY 1`, tenantID, clientIDs)
 	if err != nil {

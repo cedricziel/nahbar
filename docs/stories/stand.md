@@ -19,7 +19,7 @@ Ein AK ist erfüllt, wenn jedes Szenario, das es beschreibt, einen Story-Test ha
 | Board, Phase 1 | 32/67 | 47 % |
 | Board, Phase 2 | 0/0 | – |
 | Board, Phase 3 | 1/1 | 100 % |
-| Spec-Backlog (Szenarien ohne Story-Bezug) | 17/636 | 2 % |
+| Spec-Backlog (Szenarien ohne Story-Bezug) | 17/642 | 2 % |
 
 ## Jobs
 

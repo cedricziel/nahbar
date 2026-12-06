@@ -22,7 +22,7 @@ Das System MUST Absagen, Zeitkorrekturen und Nachträge nur Zugängen mit der Be
 
 ### Requirement: Einsatz absagen oder als nicht stattgefunden markieren
 
-Das System SHALL einen geplanten oder laufenden Einsatz auf `cancelled` (Absage) oder `missed` (nicht stattgefunden) setzen. Bei einer Absage MUST das Büro den Zeitpunkt der Absage (Datum und Uhrzeit, Standard: jetzt), den Grund als Pflichtkommentar und angeben, wer abgesagt hat: der Kunde (`client`) oder der Dienst (`service`). Bei „nicht stattgefunden“ genügt der Grund. Der Absagezeitpunkt MUST in der Vergangenheit liegen und vor dem geplanten Ende des Einsatzes. Ein abgeschlossener, abgesagter oder nicht stattgefundener Einsatz MUST mit `409` abgelehnt werden. Abgesagte Einsätze, die kein Ausfall sind, und nicht stattgefundene Einsätze MUST NOT abgerechnet werden.
+Das System SHALL einen geplanten oder laufenden Einsatz auf `cancelled` (Absage) oder `missed` (nicht stattgefunden) setzen. Bei einer Absage MUST das Büro den Zeitpunkt der Absage (Datum und Uhrzeit, Standard: jetzt), den Grund als Pflichtkommentar und angeben, wer abgesagt hat: der Kunde (`client`) oder der Dienst (`service`). Bei „nicht stattgefunden“ genügt der Grund. Der Absagezeitpunkt MUST in der Vergangenheit liegen und vor dem geplanten Ende des Einsatzes; die Uhr eines Geräts darf bis zu fünf Minuten vorgehen, ein solcher Zeitpunkt gilt als jetzt. Den Grund MUST das System Betreuungskräften nicht ausliefern, weil er Gesundheitsdaten enthalten kann. Ein abgeschlossener, abgesagter oder nicht stattgefundener Einsatz MUST mit `409` abgelehnt werden. Abgesagte Einsätze, die kein Ausfall sind, und nicht stattgefundene Einsätze MUST NOT abgerechnet werden.
 
 #### Scenario: Kunde sagt ab
 
@@ -64,7 +64,7 @@ Das System SHALL einen geplanten oder laufenden Einsatz auf `cancelled` (Absage)
 
 ### Requirement: Kurzfristige Absage durch den Kunden ist ein Ausfall
 
-Das System SHALL eine Absage durch den Kunden, deren Zeitpunkt auf den Kalendertag (Europe/Berlin) des geplanten Einsatzbeginns fällt, als kurzfristig erkennen und den Einsatz als Ausfall führen. Ob eine Absage kurzfristig ist, MUST das System aus Absagezeitpunkt und Einsatztag ableiten; das Büro setzt das Kennzeichen nicht von Hand. Ein Ausfall MUST mit einer Stunde der geplanten Leistung zum Preis des Einsatztags abgerechnet werden, unabhängig von der geplanten Dauer. Eine Absage durch den Dienst oder an einem früheren Kalendertag ist kein Ausfall.
+Das System SHALL eine Absage durch den Kunden, deren Zeitpunkt auf den Kalendertag (Europe/Berlin) des geplanten Einsatzbeginns fällt, als kurzfristig erkennen und den Einsatz als Ausfall führen. Ob eine Absage kurzfristig ist, MUST das System aus Absagezeitpunkt und Einsatztag ableiten; das Büro setzt das Kennzeichen nicht von Hand. Ein Ausfall MUST mit einer Stunde der geplanten Leistung zum Preis des Einsatztags abgerechnet werden, unabhängig von der geplanten Dauer. Eine Absage durch den Dienst oder an einem früheren Kalendertag ist kein Ausfall. Jeder Ausfall MUST eine eigene Rechnungsposition „Ausfall am TT.MM.JJJJ (1 Stunde)“ erhalten. Ein Ausfall MUST dem Kunden privat in Rechnung gestellt werden und nie dem Kostenträger, auch nicht bei Abrechnung per Abtretung; er MUST den Entlastungsbetrag nicht mindern. Der Leistungsnachweis des Monats MUST den Ausfall mitzählen: Ein Monat mit Ausfall gilt erst als freigegeben, wenn die Kundin den Monat unterschrieben hat oder der Papiervermerk gesetzt ist.
 
 #### Scenario: Kundin sagt am Einsatztag ab
 
@@ -92,6 +92,26 @@ Das System SHALL eine Absage durch den Kunden, deren Zeitpunkt auf den Kalendert
 - **Story:** S12 AK2
 - **WHEN** das Büro nach einem Ausfall die Rechnung für den Monat erzeugt
 - **THEN** enthält sie eine Position über 60 Minuten der geplanten Leistung für diesen Tag
+- **AND** jeder Ausfall hat eine eigene Position „Ausfall am TT.MM.JJJJ (1 Stunde)“
+
+#### Scenario: Ausfall geht an den Kunden und nicht an den Kostenträger
+
+- **GIVEN** Frau Meier wird per Abtretung an die Pflegekasse abgerechnet und hat einen Ausfall und einen geleisteten Einsatz im Monat
+- **WHEN** das Büro die Rechnungen des Monats erzeugt
+- **THEN** enthält die Rechnung an die Pflegekasse nur den geleisteten Einsatz
+- **AND** der Ausfall steht allein auf einer Rechnung an Frau Meier ohne Kostenträger
+
+#### Scenario: Ausfall mindert den Entlastungsbetrag nicht
+
+- **GIVEN** Frau Meier hat einen Ausfall im laufenden Monat
+- **WHEN** das Büro ihr Budget abruft
+- **THEN** zählt der Ausfall nicht zum vorgemerkten Betrag
+
+#### Scenario: Monat mit nur einem Ausfall braucht die Unterschrift
+
+- **GIVEN** Frau Meier hat im vergangenen Monat nur einen Ausfall
+- **WHEN** die Teamleitung den Monat freigeben will, ohne dass Frau Meier unterschrieben hat
+- **THEN** bleibt der Monat offen, und sein Leistungsnachweis zählt einen Einsatz
 
 #### Scenario: Ausfall im Leistungsnachweis
 

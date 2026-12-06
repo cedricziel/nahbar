@@ -16,8 +16,14 @@ func rfc(t time.Time) string { return t.Format(time.RFC3339) }
 
 func previewMinutes(t *testing.T, e *itEnv, fx tenantFx, day time.Time) (visits, minutes float64) {
 	t.Helper()
+	return previewQuery(t, e, fx, day, "")
+}
+
+// previewQuery previews the invoice of the day with more query parameters.
+func previewQuery(t *testing.T, e *itEnv, fx tenantFx, day time.Time, extra string) (visits, minutes float64) {
+	t.Helper()
 	d := day.Format("2006-01-02")
-	out := e.expect(t, 200, "GET", "/api/v1/invoices/billable?clientId="+fx.ClientID+"&periodStart="+d+"&periodEnd="+d, fx.Tokens["office"], nil)
+	out := e.expect(t, 200, "GET", "/api/v1/invoices/billable?clientId="+fx.ClientID+"&periodStart="+d+"&periodEnd="+d+extra, fx.Tokens["office"], nil)
 	for _, l := range out["lines"].([]any) {
 		minutes += l.(map[string]any)["quantityMinutes"].(float64)
 	}
@@ -58,8 +64,11 @@ func TestCancelVisit(t *testing.T) {
 			WHERE tenant_id=$1 AND action='cancel' AND entity_id=$2`, fx.ID, visit); got != "client/Arzttermin" {
 			t.Fatalf("audit entry: %s", got)
 		}
-		if n, m := previewMinutes(t, e, fx, start); n != 1 || m != 60 {
+		if n, m := previewQuery(t, e, fx, start, "&outagesOnly=true"); n != 1 || m != 60 {
 			t.Fatalf("preview: %v visits, %v minutes, want one outage of 60 minutes", n, m)
+		}
+		if n, _ := previewMinutes(t, e, fx, start); n != 0 {
+			t.Fatalf("an outage is on the invoice to the payer: %v", n)
 		}
 		e.exec(t, `UPDATE visits SET short_notice=false WHERE id=$1`, visit) // keep later previews clean
 	})
@@ -102,7 +111,7 @@ func TestCancelVisit(t *testing.T) {
 		e.expect(t, 200, "POST", cancelPath(visit), office, cancelBody("client", "Arzttermin", yesterdayAt(8, 15)))
 		d := start.Format("2006-01-02")
 		draft := e.expect(t, 201, "POST", "/api/v1/invoices/generate", office,
-			map[string]any{"clientId": client, "periodStart": d, "periodEnd": d})
+			map[string]any{"clientId": client, "periodStart": d, "periodEnd": d, "outagesOnly": true})
 		lines := draft["lines"].([]any)
 		if len(lines) != 1 || lines[0].(map[string]any)["quantityMinutes"] != 60.0 || draft["totalCents"] != 3000.0 {
 			t.Fatalf("draft invoice: %v", draft)
