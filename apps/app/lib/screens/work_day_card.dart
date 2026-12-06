@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 import '../app_state.dart';
+import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
@@ -33,7 +33,7 @@ class WorkDayCard extends StatelessWidget {
                     const Icon(Icons.timer_outlined, color: NahbarColors.teal),
                     Text(
                       'Arbeitszeit läuft seit '
-                      '${DateFormat('HH:mm').format(day.startedAt)} Uhr '
+                      '${timeDe(day.startedAt)} Uhr '
                       '(${day.startOrtLabel})',
                       style: AppText.small,
                     ),
@@ -52,7 +52,7 @@ class WorkDayCard extends StatelessWidget {
                       day == null
                           ? 'Arbeitszeit starten'
                           : 'Arbeitstag beendet um '
-                                '${DateFormat('HH:mm').format(day.endedAt!)} Uhr',
+                                '${timeDe(day.endedAt!)} Uhr',
                       style: AppText.small,
                     ),
                     const SizedBox(height: 8),
