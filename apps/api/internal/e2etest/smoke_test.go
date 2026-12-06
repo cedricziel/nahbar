@@ -245,10 +245,14 @@ func createMasterData(t *testing.T, w *world) {
 }
 
 // planAndPublish plans one visit for the field user and one for the E2E
-// employee on a past weekday, then publishes that week.
+// employee on a weekday of the previous month, then publishes that week. The
+// invoice step bills that month, which needs no release: the monthly release
+// applies from the month the service proof was introduced, the month the
+// instance was migrated in.
 func planAndPublish(t *testing.T, w *world) {
-	for back := 1; back <= 13; back++ {
-		d := w.today.AddDate(0, 0, -back)
+	lastMonthEnd := time.Date(w.today.Year(), w.today.Month(), 0, 0, 0, 0, 0, berlin)
+	for back := 0; back < 28; back++ {
+		d := lastMonthEnd.AddDate(0, 0, -back)
 		if isoWeekday(d) > 5 || !w.dayIsFree(t, d) {
 			continue
 		}

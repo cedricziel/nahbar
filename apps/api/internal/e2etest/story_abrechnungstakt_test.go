@@ -25,6 +25,7 @@ func taktWorld(t *testing.T, visits ...taktVisit) *feldFixture {
 	office := login(t, baseURL(t), envOr("E2E_OFFICE_EMAIL", "demo@matthias.de"))
 	desk := feldSpot{51.22, 6.78}
 	f := newFeldFixture(t, office, desk, feldSpot{51.20, 6.75})
+	f.inLastMonth()
 	hours := make([]int, len(visits))
 	for i, v := range visits {
 		hours[i] = v.hour
