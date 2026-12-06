@@ -20,9 +20,10 @@ func (s *Server) kernRoutes(m moduleRouter) {
 	m.put("/users/{id}/role", "zugaenge.verwalten", s.changeUserRole)
 	m.put("/users/{id}/roles", "zugaenge.verwalten", s.setUserRoles)
 	m.post("/users/{id}/password-reset", "zugaenge.verwalten", s.resetUserPassword)
-	m.get("/api-keys", "zugaenge.verwalten", s.listAPIKeys)
-	m.post("/api-keys", "zugaenge.verwalten", s.createAPIKey)
-	m.delete("/api-keys/{id}", "zugaenge.verwalten", s.deleteAPIKey)
+	m.post("/users/{id}/invitation", "zugaenge.verwalten", s.resendInvitation)
+	m.get("/api-keys", "zugaenge.verwalten", tenantWideAccess(s.listAPIKeys))
+	m.post("/api-keys", "zugaenge.verwalten", tenantWideAccess(s.createAPIKey))
+	m.delete("/api-keys/{id}", "zugaenge.verwalten", tenantWideAccess(s.deleteAPIKey))
 
 	m.get("/notices", "", s.listNotices)
 	m.post("/notices/{id}/read", "", s.readNotice)

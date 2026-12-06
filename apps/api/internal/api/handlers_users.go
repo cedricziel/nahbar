@@ -79,6 +79,23 @@ func (s *Server) reloadUser(w http.ResponseWriter, r *http.Request, status int, 
 	writeJSON(w, status, user)
 }
 
+// managesAllAccess reports whether the caller manages the access of the whole
+// tenant: API keys and other people's connected apps. A team lead manages the
+// logins of their team only.
+func managesAllAccess(c *Caller) bool { return scopeOf(c, "zugaenge.verwalten") == ScopeAll }
+
+// tenantWideAccess lets only callers through who manage all access.
+func tenantWideAccess(h http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if !managesAllAccess(claimsFrom(r.Context())) {
+			fail(w, http.StatusForbidden, "not allowed for this role")
+			return
+		}
+		h(w, r)
+	}
+}
+
+// listUsers lists the tenant's logins; a team lead sees those they manage.
 func (s *Server) listUsers(w http.ResponseWriter, r *http.Request) {
 	c := claimsFrom(r.Context())
 	catalog, err := s.roleCatalog(r)
@@ -93,13 +110,16 @@ func (s *Server) listUsers(w http.ResponseWriter, r *http.Request) {
 	}
 	defer rows.Close()
 	items := []UserAccount{}
+	wholeTenant := managesAllAccess(c)
 	for rows.Next() {
 		u, err := scanUserAccount(rows, c, catalog)
 		if err != nil {
 			fail(w, http.StatusInternalServerError, "could not read user")
 			return
 		}
-		items = append(items, u)
+		if wholeTenant || u.Manageable {
+			items = append(items, u)
+		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": items, "total": len(items)})
 }
@@ -490,6 +510,30 @@ func (s *Server) resetUserPassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	link, err := s.issuePasswordLink(r, u.ID, purpose)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not create link")
+		return
+	}
+	writeJSON(w, http.StatusOK, link)
+}
+
+// resendInvitation replaces the open links of a login without a password with
+// a new invitation link. No delivery channel exists yet, so the caller hands
+// the link over, as when the login was created.
+func (s *Server) resendInvitation(w http.ResponseWriter, r *http.Request) {
+	u, _, ok := s.managedTarget(w, r)
+	if !ok {
+		return
+	}
+	switch {
+	case !u.Active:
+		fail(w, http.StatusConflict, "login is blocked")
+		return
+	case u.HasPassword:
+		fail(w, http.StatusConflict, "login has a password, reset it instead")
+		return
+	}
+	link, err := s.issuePasswordLink(r, u.ID, "invite")
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not create link")
 		return

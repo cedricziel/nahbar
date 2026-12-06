@@ -156,6 +156,16 @@ func TestTeamLeadStaysInOwnTeam(t *testing.T) {
 			}
 		}
 	}
+	// Logins outside the team: the office's own and those of other teams' staff.
+	for _, u := range a.office().get(t, "/api/v1/users").items(t) {
+		if u["email"] != lead.email && (u["employeeId"] == nil || !inTeam(u["employeeId"])) {
+			id := u["id"].(string)
+			probes = append(probes,
+				probe{"POST", "/api/v1/users/" + id + "/password-reset", nil},
+				probe{"POST", "/api/v1/users/" + id + "/invitation", nil},
+				probe{"PUT", "/api/v1/users/" + id + "/roles", map[string]any{"roles": []string{"betreuungskraft"}}})
+		}
+	}
 	for _, p := range probes {
 		if res := lead.do(t, p.method, p.path, p.body); !denied(res.status) {
 			t.Errorf("%s %s as team lead for another team: status %d, want 403 or 404: %s", p.method, p.path, res.status, res.body)

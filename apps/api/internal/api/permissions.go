@@ -74,7 +74,7 @@ var (
 
 var permissions = []Permission{
 	{Key: "uebersicht.lesen", Name: "Übersicht ansehen", Module: "kern", Scopes: allTeamOwn},
-	{Key: "zugaenge.verwalten", Name: "Zugänge verwalten", Module: "kern"},
+	{Key: "zugaenge.verwalten", Name: "Zugänge verwalten", Module: "kern", Scopes: allTeam},
 	{Key: "rollen.verwalten", Name: "Rollen verwalten", Module: "kern"},
 	{Key: "klienten.lesen", Name: "Kunden ansehen", Module: "kern", Scopes: allOwn},
 	{Key: "klienten.bearbeiten", Name: "Kunden bearbeiten", Module: "kern"},
@@ -162,7 +162,7 @@ type SystemRole struct {
 var systemRoles = []SystemRole{
 	{Key: "buero", Name: "Büro", Legacy: "office", Kind: kindStaff},
 	{Key: "pdl", Name: "Pflegedienstleitung", Legacy: "pdl", Kind: kindStaff, Grants: []string{
-		"uebersicht.lesen:alle", "zugaenge.verwalten", "klienten.lesen:alle", "klienten.bearbeiten",
+		"uebersicht.lesen:alle", "zugaenge.verwalten:alle", "klienten.lesen:alle", "klienten.bearbeiten",
 		"mitarbeitende.lesen:alle", "mitarbeitende.bearbeiten", "kataloge.bearbeiten",
 		"bankverbindung.lesen", "datenschutz.verwalten", "aenderungen.lesen", "feiertage.lesen",
 		"dienstplan.lesen:alle", "dienstplan.bearbeiten:alle",
@@ -181,8 +181,8 @@ var systemRoles = []SystemRole{
 		"kundendokumente.lesen", "kundendokumente.hochladen",
 	}},
 	{Key: "teamleitung", Name: "Teamleitung", Legacy: "teamlead", Kind: kindStaff, Grants: []string{
-		"uebersicht.lesen:team", "klienten.lesen:alle", "mitarbeitende.lesen:alle", "feiertage.lesen",
-		"dienstplan.lesen:team", "dienstplan.bearbeiten:team",
+		"uebersicht.lesen:team", "zugaenge.verwalten:team", "klienten.lesen:alle", "mitarbeitende.lesen:alle",
+		"feiertage.lesen", "dienstplan.lesen:team", "dienstplan.bearbeiten:team",
 		"einsaetze.lesen:team", "einsaetze.durchfuehren:team", "einsaetze.umplanen:team",
 		"leistungen.freigeben:team",
 		"anhaenge.lesen:team", "anhaenge.hochladen:team",
@@ -306,6 +306,10 @@ func can(c *Caller, permission string) bool { return scopeOf(c, permission) != S
 // the role, so every other login, linked or not, is staff.
 func isClientAccount(c *Caller) bool { return c.ClientID != "" }
 
+// scopedLater lists permissions that gained scopes after roles stored them
+// without one; such a stored grant reaches the whole tenant, as it did.
+var scopedLater = []string{"zugaenge.verwalten"}
+
 // parseGrant reads a stored grant against the catalog: the permission and the
 // scope it is held with (ScopeAll for a permission without scopes).
 func parseGrant(grant string) (string, Scope, error) {
@@ -313,6 +317,9 @@ func parseGrant(grant string) (string, Scope, error) {
 	p, ok := permissionByKey[key]
 	if !ok {
 		return "", ScopeNone, fmt.Errorf("unknown permission %q", key)
+	}
+	if !hasScope && slices.Contains(scopedLater, key) {
+		return key, ScopeAll, nil
 	}
 	if hasScope != p.scoped() {
 		return "", ScopeNone, fmt.Errorf("permission %q needs scope=%v", key, p.scoped())

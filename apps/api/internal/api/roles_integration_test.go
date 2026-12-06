@@ -115,8 +115,9 @@ func TestOfficeManagesOwnRoles(t *testing.T) {
 func TestRoleListNeedsLoginOrRoleRights(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
-	e.expect(t, 403, "GET", "/api/v1/roles", fx.Tokens["teamlead"], nil)
+	e.expect(t, 403, "GET", "/api/v1/roles", fx.Tokens["field"], nil)
 	e.expect(t, 403, "GET", "/api/v1/roles", fx.Tokens["client"], nil)
+	e.expect(t, 200, "GET", "/api/v1/roles", fx.Tokens["teamlead"], nil)
 	e.expect(t, 200, "GET", "/api/v1/roles", fx.Tokens["pdl"], nil)
 	e.expect(t, 403, "POST", "/api/v1/roles", fx.Tokens["pdl"], map[string]any{"key": "x1", "name": "X", "kind": "personal"})
 }

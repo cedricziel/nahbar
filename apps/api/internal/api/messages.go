@@ -124,6 +124,7 @@ var userMessages = map[string]userMessage{
 	"substitute is not active":                                              {"employee_inactive", "Die Vertretung ist nicht aktiv."},
 	"invoice has no lines":                                                  {"no_lines", "Die Rechnung enthält keine Positionen."},
 	"invoice is not overdue":                                                {"not_overdue", "Die Rechnung ist noch nicht überfällig."},
+	"login has a password, reset it instead":                                {"login_has_password", "Dieser Zugang hat schon ein Passwort. Bitte stattdessen einen Link zum Zurücksetzen erstellen."},
 	"login is blocked":                                                      {"login_blocked", "Dieser Zugang ist gesperrt. Bitte ihn zuerst entsperren."},
 	"maximum dunning level reached":                                         {"max_dunning_level", "Die höchste Mahnstufe ist bereits erreicht."},
 	"only approved statements can be exported":                              {"not_approved", "Nur freigegebene Abrechnungen können exportiert werden."},

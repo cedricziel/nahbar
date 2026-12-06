@@ -35,16 +35,18 @@ var legacyRoutes = []legacyRoute{
 	{"POST", "/assistant/chat", nil, ""},
 	{"POST", "/assistant/confirm", nil, ""},
 
-	{"GET", "/users", officePDL, "zugaenge.verwalten"},
-	{"POST", "/users", officePDL, "zugaenge.verwalten"},
-	{"POST", "/users/{id}/block", officePDL, "zugaenge.verwalten"},
-	{"POST", "/users/{id}/unblock", officePDL, "zugaenge.verwalten"},
-	{"PUT", "/users/{id}/role", officePDL, "zugaenge.verwalten"},
-	{"PUT", "/users/{id}/roles", officePDL, "zugaenge.verwalten"},
-	{"POST", "/users/{id}/password-reset", officePDL, "zugaenge.verwalten"},
-	{"GET", "/api-keys", officePDL, "zugaenge.verwalten"},
-	{"POST", "/api-keys", officePDL, "zugaenge.verwalten"},
-	{"DELETE", "/api-keys/{id}", officePDL, "zugaenge.verwalten"},
+	{"GET", "/users", officePDLTeamlead, "zugaenge.verwalten"},
+	{"POST", "/users", officePDLTeamlead, "zugaenge.verwalten"},
+	{"POST", "/users/{id}/block", officePDLTeamlead, "zugaenge.verwalten"},
+	{"POST", "/users/{id}/unblock", officePDLTeamlead, "zugaenge.verwalten"},
+	{"PUT", "/users/{id}/role", officePDLTeamlead, "zugaenge.verwalten"},
+	{"PUT", "/users/{id}/roles", officePDLTeamlead, "zugaenge.verwalten"},
+	{"POST", "/users/{id}/password-reset", officePDLTeamlead, "zugaenge.verwalten"},
+	{"POST", "/users/{id}/invitation", officePDLTeamlead, "zugaenge.verwalten"},
+	// The router lets teamlead through; tenantWideAccess turns the team scope away.
+	{"GET", "/api-keys", officePDLTeamlead, "zugaenge.verwalten"},
+	{"POST", "/api-keys", officePDLTeamlead, "zugaenge.verwalten"},
+	{"DELETE", "/api-keys/{id}", officePDLTeamlead, "zugaenge.verwalten"},
 	{"GET", "/oauth/grants", nil, ""},
 	{"DELETE", "/oauth/grants/{id}", nil, ""},
 
@@ -276,10 +278,17 @@ func TestCatalogIsConsistent(t *testing.T) {
 }
 
 func TestRoleGrantsRejectsInvalidGrants(t *testing.T) {
-	for _, grant := range []string{"gibt.es.nicht", "einsaetze.lesen", "zugaenge.verwalten:alle", "dienstplan.lesen:eigene"} {
+	for _, grant := range []string{"gibt.es.nicht", "einsaetze.lesen", "rollen.verwalten:alle", "zugaenge.verwalten:eigene", "dienstplan.lesen:eigene"} {
 		if _, err := roleGrants(SystemRole{Key: "x", Grants: []string{grant}}); err == nil {
 			t.Errorf("grant %q accepted", grant)
 		}
+	}
+}
+
+// Roles stored zugaenge.verwalten before it had scopes; they keep the whole tenant.
+func TestGrantStoredBeforeItsScopesReachesEverything(t *testing.T) {
+	if key, scope, err := parseGrant("zugaenge.verwalten"); err != nil || key != "zugaenge.verwalten" || scope != ScopeAll {
+		t.Fatalf("parseGrant = %q, %v, %v; want zugaenge.verwalten, alle", key, scope, err)
 	}
 }
 
