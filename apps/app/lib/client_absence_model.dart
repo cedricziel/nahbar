@@ -25,18 +25,22 @@ class ClientAbsence {
   String get reasonLabel => absenceReasons[reason] ?? reason;
 }
 
-/// What capturing an absence did to the client's visits.
+/// What capturing, changing or lifting an absence did to the client's visits.
 class ClientAbsenceResult {
   ClientAbsenceResult({
     required this.absence,
     required this.suspended,
     required this.undecided,
+    this.reinstated = 0,
   });
 
   final ClientAbsence absence;
 
   /// Visits the absence suspended.
   final int suspended;
+
+  /// Visits planned again because an absence no longer covers them.
+  final int reinstated;
 
   /// Starts of today's and earlier visits the office still has to decide on.
   final List<DateTime> undecided;

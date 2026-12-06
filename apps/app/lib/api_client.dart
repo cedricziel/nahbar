@@ -446,6 +446,35 @@ class ApiClient {
     ),
   );
 
+  /// Changes an absence; the API suspends the visits the new span adds and
+  /// plans the ones it no longer covers again.
+  Future<ClientAbsenceResult> updateClientAbsence(
+    String clientId,
+    String id, {
+    required DateTime start,
+    required DateTime end,
+    required String reason,
+  }) async => clientAbsenceResultFromJson(
+    await _request(
+      '/clients/$clientId/absences/$id',
+      method: 'PUT',
+      data: {
+        'startDate': apiDate(start),
+        'endDate': apiDate(end),
+        'reason': reason,
+      },
+    ),
+  );
+
+  /// Lifts an absence; the API plans its suspended visits again, as far as
+  /// they are still ahead.
+  Future<ClientAbsenceResult> deleteClientAbsence(
+    String clientId,
+    String id,
+  ) async => clientAbsenceResultFromJson(
+    await _request('/clients/$clientId/absences/$id', method: 'DELETE'),
+  );
+
   /// The year's vacation figures of one employee (current year by default).
   Future<VacationBalance> vacationBalance(
     String employeeId, {

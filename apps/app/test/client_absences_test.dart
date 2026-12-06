@@ -57,6 +57,29 @@ void main() {
         contains('Vergangenheit'),
       );
     });
+
+    test('allows an end before today when an absence is changed', () {
+      expect(
+        absenceProblem(
+          DateTime(2026, 12, 1),
+          DateTime(2026, 12, 4),
+          now: now,
+          change: true,
+        ),
+        isNull,
+      );
+    });
+
+    test('refuses more than six months', () {
+      expect(
+        absenceProblem(DateTime(2026, 12, 5), DateTime(2027, 6, 5), now: now),
+        isNull,
+      );
+      expect(
+        absenceProblem(DateTime(2026, 12, 5), DateTime(2027, 6, 6), now: now),
+        contains('höchstens 6 Monate'),
+      );
+    });
   });
 
   group('absenceOutcome', () {
@@ -84,10 +107,58 @@ void main() {
     });
   });
 
+  group('absenceChangeOutcome', () {
+    ClientAbsenceResult result({
+      int suspended = 0,
+      int reinstated = 0,
+      int undecided = 0,
+    }) => ClientAbsenceResult(
+      absence: ClientAbsence(
+        id: 'a',
+        start: today,
+        end: today,
+        reason: 'urlaub',
+      ),
+      suspended: suspended,
+      reinstated: reinstated,
+      undecided: [for (var i = 0; i < undecided; i++) today],
+    );
+
+    test('says what was planned again when an absence is lifted', () {
+      expect(
+        absenceChangeOutcome(result(reinstated: 2), lifted: true),
+        'Abwesenheit aufgehoben. 2 Einsätze wieder geplant.',
+      );
+      expect(
+        absenceChangeOutcome(result(reinstated: 1), lifted: true),
+        contains('1 Einsatz wieder geplant'),
+      );
+    });
+
+    test('names both directions of a change', () {
+      expect(
+        absenceChangeOutcome(
+          result(suspended: 1, reinstated: 3, undecided: 1),
+          lifted: false,
+        ),
+        'Abwesenheit geändert. 1 Einsatz ausgesetzt. '
+        '3 Einsätze wieder geplant. 1 Einsatz von heute ist noch zu entscheiden.',
+      );
+    });
+
+    test('says nothing about visits when none changed', () {
+      expect(
+        absenceChangeOutcome(result(), lifted: false),
+        'Abwesenheit geändert.',
+      );
+    });
+  });
+
   test('the API answer maps to the absence and the counts', () {
     final result = clientAbsenceResultFromJson({
       'absence': _absence('a1', '2026-12-03', '2026-12-10'),
       'suspendedCount': 3,
+      'reinstatedCount': 2,
       'undecidedVisits': [
         {'id': 'v1', 'plannedStart': '2026-12-03T08:00:00Z'},
       ],
@@ -97,6 +168,7 @@ void main() {
     expect(result.absence.start, DateTime(2026, 12, 3));
     expect(result.absence.end, DateTime(2026, 12, 10));
     expect(result.suspended, 3);
+    expect(result.reinstated, 2);
     expect(result.undecided, hasLength(1));
   });
 
@@ -144,11 +216,13 @@ void main() {
         WidgetTester tester, {
         List<Map<String, dynamic>> absences = const [],
         Map<String, dynamic> Function(Map body)? capture,
+        Map<String, dynamic> Function(Map? body)? change,
       }) async {
         final backend = NoticesBackend(
           role: 'office',
           absences: absences,
           capture: capture,
+          change: change,
         );
         appState = (await tester.runAsync(backend.signIn))!;
         tester.view.physicalSize = size;
@@ -220,6 +294,110 @@ void main() {
         expect(find.textContaining('2 Einsätze ausgesetzt'), findsOneWidget);
         expect(find.textContaining('1 Einsatz von heute'), findsOneWidget);
         expect(find.text('Krankenhaus'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+
+      Future<void> chooseFromMenu(WidgetTester tester, String entry) async {
+        await tester.tap(find.byTooltip('Abwesenheit bearbeiten'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(entry).last);
+        await tester.pumpAndSettle();
+      }
+
+      final one = [_absence('a1', '2026-12-03', '2026-12-10')];
+
+      testWidgets('changes an absence and tells what it planned again', (
+        tester,
+      ) async {
+        final backend = await open(
+          tester,
+          absences: one,
+          change: (body) => {
+            'absence': _absence(
+              'a1',
+              body!['startDate'] as String,
+              body['endDate'] as String,
+            ),
+            'suspendedCount': 0,
+            'reinstatedCount': 2,
+            'undecidedVisits': [],
+          },
+        );
+
+        await chooseFromMenu(tester, 'Ändern');
+        expect(find.text('Abwesenheit ändern'), findsOneWidget);
+        await tester.tap(find.textContaining('Bis'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('8'));
+        await tester.tap(find.text('OK'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(FilledButton, 'Speichern'));
+        await tester.pumpAndSettle();
+
+        expect(backend.sent['PUT /clients/c1/absences/a1'], {
+          'startDate': '2026-12-03',
+          'endDate': '2026-12-08',
+          'reason': 'krankenhaus',
+        });
+        expect(
+          find.textContaining('2 Einsätze wieder geplant'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('08.12.2026'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('a refused change stays in the dialog with the API text', (
+        tester,
+      ) async {
+        await open(
+          tester,
+          absences: one,
+          change: (_) => throw const FakeHttpError(422, {
+            'error': 'validation failed',
+            'message': 'Eine Abwesenheit darf höchstens 6 Monate dauern.',
+          }),
+        );
+
+        await chooseFromMenu(tester, 'Ändern');
+        await tester.tap(find.widgetWithText(FilledButton, 'Speichern'));
+        await tester.pumpAndSettle();
+
+        expect(find.textContaining('höchstens 6 Monate'), findsOneWidget);
+        expect(find.text('Abwesenheit ändern'), findsOneWidget);
+      });
+
+      testWidgets('lifts an absence after asking', (tester) async {
+        final backend = await open(
+          tester,
+          absences: one,
+          change: (_) => {
+            'absence': _absence('a1', '2026-12-03', '2026-12-10'),
+            'suspendedCount': 0,
+            'reinstatedCount': 2,
+            'undecidedVisits': [],
+          },
+        );
+
+        await chooseFromMenu(tester, 'Aufheben');
+        expect(find.text('Abwesenheit aufheben?'), findsOneWidget);
+        await tester.tap(find.widgetWithText(TextButton, 'Abbrechen'));
+        await tester.pumpAndSettle();
+        expect(backend.sent, isNot(contains('DELETE /clients/c1/absences/a1')));
+        expect(find.text('Krankenhaus'), findsOneWidget);
+
+        await chooseFromMenu(tester, 'Aufheben');
+        await tester.tap(find.widgetWithText(FilledButton, 'Aufheben'));
+        await tester.pumpAndSettle();
+
+        expect(backend.sent, contains('DELETE /clients/c1/absences/a1'));
+        expect(find.text('Keine Abwesenheiten erfasst.'), findsOneWidget);
+        expect(
+          find.textContaining(
+            'Abwesenheit aufgehoben. 2 Einsätze wieder geplant',
+          ),
+          findsOneWidget,
+        );
         expect(tester.takeException(), isNull);
       });
 

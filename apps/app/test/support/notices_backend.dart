@@ -6,7 +6,7 @@ import 'fake_api.dart';
 import 'me.dart';
 
 /// A signed-in session of [role] whose API serves [notices] and the planned
-/// absences of the client `c1`, and records what the app posts in [sent] by
+/// absences of the client `c1`, and records what the app sends in [sent] by
 /// `METHOD path`.
 class NoticesBackend {
   NoticesBackend({
@@ -14,6 +14,7 @@ class NoticesBackend {
     this.notices = const [],
     this.absences = const [],
     this.capture,
+    this.change,
   });
 
   final String role;
@@ -23,13 +24,17 @@ class NoticesBackend {
   /// Answers capturing an absence; throws a [FakeHttpError] to refuse it.
   final Map<String, dynamic> Function(Map body)? capture;
 
+  /// Answers changing (PUT, with the body) or lifting (DELETE, without) the
+  /// absence `a1`; throws a [FakeHttpError] to refuse it.
+  final Map<String, dynamic> Function(Map? body)? change;
+
   final sent = <String, Object?>{};
   late final api = FakeApi(_respond);
 
   Map<String, dynamic> _respond(RequestOptions request) {
     final key =
         '${request.method} ${request.uri.path.replaceFirst('/api/v1', '')}';
-    if (request.method == 'POST') sent[key] = request.data;
+    if (request.method != 'GET') sent[key] = request.data;
     switch (key) {
       case 'POST /auth/login':
         return {'token': 'token'};
@@ -61,6 +66,9 @@ class NoticesBackend {
         return {'items': absences};
       case 'POST /clients/c1/absences':
         return capture!(request.data as Map);
+      case 'PUT /clients/c1/absences/a1':
+      case 'DELETE /clients/c1/absences/a1':
+        return change!(request.data as Map?);
     }
     if (key.startsWith('POST /notices/') && key.endsWith('/read')) {
       return {};

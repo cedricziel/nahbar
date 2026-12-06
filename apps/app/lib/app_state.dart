@@ -626,6 +626,78 @@ class AppState extends ChangeNotifier {
     return result;
   }
 
+  /// Changes [absence] of [client]. The API suspends the visits the new span
+  /// adds, plans the ones it no longer covers again and tells their carers;
+  /// the visits are reloaded. Overlaps and spans over six months are refused
+  /// with an [ApiError].
+  Future<ClientAbsenceResult> updateClientAbsence(
+    Client client,
+    ClientAbsence absence, {
+    required DateTime start,
+    required DateTime end,
+    required String reason,
+  }) async {
+    void replace(ClientAbsence changed) => _replace(
+      _clientAbsences[client.id] ??= [],
+      (a) => a.id == absence.id,
+      changed,
+    );
+    if (!connected) {
+      final changed = ClientAbsence(
+        id: absence.id,
+        start: start,
+        end: end,
+        reason: reason,
+      );
+      replace(changed);
+      notifyListeners();
+      return ClientAbsenceResult(absence: changed, suspended: 0, undecided: []);
+    }
+    late ClientAbsenceResult result;
+    await _save(
+      'client-absences-${client.id}',
+      () => _api.updateClientAbsence(
+        client.id,
+        absence.id,
+        start: start,
+        end: end,
+        reason: reason,
+      ),
+      (changed) {
+        result = changed;
+        replace(changed.absence);
+      },
+    );
+    await refresh();
+    return result;
+  }
+
+  /// Lifts [absence] of [client]; the API plans its suspended visits again, as
+  /// far as they are still ahead, and tells their carers.
+  Future<ClientAbsenceResult> removeClientAbsence(
+    Client client,
+    ClientAbsence absence,
+  ) async {
+    void remove() =>
+        _clientAbsences[client.id]?.removeWhere((a) => a.id == absence.id);
+    if (!connected) {
+      remove();
+      notifyListeners();
+      return ClientAbsenceResult(absence: absence, suspended: 0, undecided: []);
+    }
+    late ClientAbsenceResult result;
+    await _save(
+      'client-absences-${client.id}',
+      () => _api.deleteClientAbsence(client.id, absence.id),
+      (lifted) {
+        result = lifted;
+        remove();
+      },
+    );
+    await refresh();
+    return result;
+  }
+
   late final List<Invoice> invoices = demoInvoices(clients);
   final List<Trip> trips = demoTrips();
   final List<TravelStatement> statements = demoStatements();

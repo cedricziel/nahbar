@@ -110,12 +110,34 @@ void main() {
           tester,
           size,
           status: 'cancelled',
-          extra: {'statusReason': 'Arzttermin', 'shortNotice': true},
+          extra: {
+            'statusReason': 'Arzttermin',
+            'shortNotice': true,
+            'cancelledBy': 'client',
+          },
         );
 
         expect(find.byTooltip('Einsatz korrigieren'), findsNothing);
         expect(find.text('Abgesagt'), findsWidgets);
         expect(find.text('Arzttermin (Ausfall, 1 Stunde)'), findsOneWidget);
+      });
+
+      testWidgets('only a cancellation by the client is called an outage', (
+        tester,
+      ) async {
+        await openVisit(
+          tester,
+          size,
+          status: 'cancelled',
+          extra: {
+            'statusReason': 'Kein Personal',
+            'shortNotice': true,
+            'cancelledBy': 'service',
+          },
+        );
+
+        expect(find.text('Kein Personal'), findsOneWidget);
+        expect(find.textContaining('Ausfall'), findsNothing);
       });
 
       testWidgets('a missed visit shows its own status', (tester) async {
@@ -180,6 +202,48 @@ void main() {
         expect(find.text('Check-out vergessen'), findsOneWidget);
       });
 
+      Future<void> pickDayAndTime(WidgetTester tester) async {
+        await tester.tap(find.text('Tag wählen'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('OK'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Uhrzeit wählen'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('OK'));
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('a visit that is over has no who and no time to start with', (
+        tester,
+      ) async {
+        await openVisit(tester, size);
+        await choose(tester, 'Einsatz absagen');
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Grund'),
+          'Arzttermin',
+        );
+        await tester.pump();
+
+        expect(find.text('Tag wählen'), findsOneWidget);
+        expect(find.text('Uhrzeit wählen'), findsOneWidget);
+        expect(
+          tester
+              .widget<SegmentedButton<String>>(
+                find.byType(SegmentedButton<String>),
+              )
+              .selected,
+          isEmpty,
+        );
+        expect(enabled(tester, save), isFalse);
+
+        await tester.tap(find.text('Kunde'));
+        await tester.pump();
+        expect(enabled(tester, save), isFalse);
+
+        await pickDayAndTime(tester);
+        expect(enabled(tester, save), isTrue);
+      });
+
       testWidgets('a cancellation names who cancelled and when', (
         tester,
       ) async {
@@ -193,10 +257,17 @@ void main() {
           'Arzttermin',
         );
         await tester.pump();
+        await tester.tap(find.text('Kunde'));
+        await tester.pump();
+        await pickDayAndTime(tester);
+        expect(
+          find.text('Wird als Ausfall (1 Stunde) berechnet.'),
+          findsOneWidget,
+        );
         await tester.tap(save);
         await tester.pumpAndSettle();
 
-        // The visit is over, so the time starts at its beginning.
+        // The pickers start at the beginning of the visit.
         expect(backend.sent['POST /visits/v1/cancel'], {
           'status': 'cancelled',
           'reason': 'Arzttermin',
@@ -218,6 +289,8 @@ void main() {
           'Krankmeldung',
         );
         await tester.pump();
+        await pickDayAndTime(tester);
+        expect(find.textContaining('Ausfall'), findsNothing);
         await tester.tap(save);
         await tester.pumpAndSettle();
 

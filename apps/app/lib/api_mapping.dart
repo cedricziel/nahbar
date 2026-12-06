@@ -476,6 +476,7 @@ ClientAbsenceResult clientAbsenceResultFromJson(Json row) =>
     ClientAbsenceResult(
       absence: clientAbsenceFromJson(row['absence'] as Json),
       suspended: row.integer('suspendedCount'),
+      reinstated: row.integer('reinstatedCount'),
       undecided: [
         for (final v in row.rows('undecidedVisits'))
           ?v.timestamp('plannedStart'),

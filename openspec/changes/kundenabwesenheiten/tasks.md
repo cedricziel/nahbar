@@ -12,7 +12,7 @@
 
 ## 2. App
 
-- [ ] 2.1 Abschnitt „Abwesenheiten“ im Kundendetail mit Erfassen, Verkürzen und Aufheben, Kennzeichen „ausgesetzt“ am Einsatz; Verifikation: Widget-Test bei 320 px und 1280 px
+- [x] 2.1 Abschnitt „Abwesenheiten“ im Kundendetail mit Erfassen, Ändern (auch Verkürzen) und Aufheben, Kennzeichen „ausgesetzt“ am Einsatz; Verifikation: Widget-Test bei 320 px und 1280 px
 
 ## 3. Verifikation und Auslieferung
 

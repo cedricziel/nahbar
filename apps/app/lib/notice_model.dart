@@ -12,7 +12,7 @@ class Notice {
 
   final String id;
 
-  /// `visit_cancelled` or `visits_suspended`.
+  /// `visit_cancelled`, `visits_suspended` or `visits_resumed`.
   final String kind;
   final String text;
   final DateTime createdAt;

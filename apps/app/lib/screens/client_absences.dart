@@ -7,34 +7,71 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'form_dialog.dart';
 
-/// Why [start] to [end] cannot be captured as an absence, or null when it can.
-/// The API checks the same rules, plus overlaps with other absences.
-String? absenceProblem(DateTime start, DateTime end, {DateTime? now}) {
+/// The longest an absence may last, in months. The API refuses more.
+const maxAbsenceMonths = 6;
+
+/// Why [start] to [end] cannot be saved as an absence, or null when it can.
+/// The API checks the same rules, plus overlaps with other absences. A
+/// [change] of an existing absence may end before today: the client came back
+/// earlier.
+String? absenceProblem(
+  DateTime start,
+  DateTime end, {
+  DateTime? now,
+  bool change = false,
+}) {
   if (end.isBefore(start)) return 'Das Ende darf nicht vor dem Beginn liegen.';
-  if (end.isBefore(DateUtils.dateOnly(now ?? DateTime.now()))) {
+  if (!change && end.isBefore(DateUtils.dateOnly(now ?? DateTime.now()))) {
     return 'Das Ende darf nicht in der Vergangenheit liegen.';
+  }
+  if (end.isAfter(
+    DateTime(start.year, start.month + maxAbsenceMonths, start.day),
+  )) {
+    return 'Eine Abwesenheit darf höchstens $maxAbsenceMonths Monate dauern.';
   }
   return null;
 }
+
+String _visitsPhrase(int count, String what) =>
+    count == 1 ? '1 Einsatz $what' : '$count Einsätze $what';
+
+String _undecidedPhrase(int count) => count == 1
+    ? '1 Einsatz von heute ist noch zu entscheiden.'
+    : '$count Einsätze von heute sind noch zu entscheiden.';
 
 /// What the office is told after an absence was captured.
 String absenceOutcome(ClientAbsenceResult result) {
   final suspended = result.suspended;
   final undecided = result.undecided.length;
   return [
-    switch (suspended) {
-      0 => 'Abwesenheit erfasst, keine Einsätze betroffen.',
-      1 => 'Abwesenheit erfasst, 1 Einsatz ausgesetzt.',
-      _ => 'Abwesenheit erfasst, $suspended Einsätze ausgesetzt.',
-    },
-    if (undecided == 1) '1 Einsatz von heute ist noch zu entscheiden.',
-    if (undecided > 1)
-      '$undecided Einsätze von heute sind noch zu entscheiden.',
+    suspended == 0
+        ? 'Abwesenheit erfasst, keine Einsätze betroffen.'
+        : 'Abwesenheit erfasst, ${_visitsPhrase(suspended, 'ausgesetzt')}.',
+    if (undecided > 0) _undecidedPhrase(undecided),
   ].join(' ');
 }
 
-/// The planned absences of a client, e.g. a hospital stay, and the button to
-/// capture one. Visits in an absence are suspended from tomorrow on.
+/// What the office is told after an absence was changed or [lifted].
+String absenceChangeOutcome(
+  ClientAbsenceResult result, {
+  required bool lifted,
+}) {
+  final undecided = result.undecided.length;
+  return [
+    lifted ? 'Abwesenheit aufgehoben.' : 'Abwesenheit geändert.',
+    if (result.suspended > 0)
+      '${_visitsPhrase(result.suspended, 'ausgesetzt')}.',
+    if (result.reinstated > 0)
+      '${_visitsPhrase(result.reinstated, 'wieder geplant')}.',
+    if (undecided > 0) _undecidedPhrase(undecided),
+  ].join(' ');
+}
+
+enum _AbsenceAction { change, lift }
+
+/// The planned absences of a client, e.g. a hospital stay, and the buttons to
+/// capture, change and lift one. Visits in an absence are suspended from
+/// tomorrow on; visits an absence no longer covers are planned again.
 class ClientAbsencesCard extends StatefulWidget {
   const ClientAbsencesCard({super.key, required this.client});
   final Client client;
@@ -60,18 +97,53 @@ class _ClientAbsencesCardState extends State<ClientAbsencesCard> {
     if (mounted && !ok) setState(() => _failed = true);
   }
 
-  Future<void> _capture() async {
+  /// Opens the dialog for [absence], or for a new one, and tells the result.
+  Future<void> _edit([ClientAbsence? absence]) async {
     final messenger = ScaffoldMessenger.of(context);
     ClientAbsenceResult? result;
     final saved = await showDialog<bool>(
       context: context,
       builder: (_) => _AbsenceDialog(
         widget.client,
-        onCaptured: (captured) => result = captured,
+        absence: absence,
+        onSaved: (done) => result = done,
       ),
     );
     if (saved != true || result == null) return;
-    messenger.showSnackBar(SnackBar(content: Text(absenceOutcome(result!))));
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          absence == null
+              ? absenceOutcome(result!)
+              : absenceChangeOutcome(result!, lifted: false),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _lift(ClientAbsence absence) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final confirmed = await confirmAction(
+      context,
+      title: 'Abwesenheit aufheben?',
+      message:
+          '${absence.reasonLabel}, ${dateDe(absence.start)} – ${dateDe(absence.end)}. '
+          'Die ausgesetzten Einsätze werden wieder geplant, soweit sie noch '
+          'bevorstehen. Die Betreuungskräfte erfahren davon.',
+      confirmLabel: 'Aufheben',
+    );
+    if (!confirmed || !mounted) return;
+    ClientAbsenceResult? result;
+    final ok = await runApiAction(
+      context,
+      () async =>
+          result = await appState.removeClientAbsence(widget.client, absence),
+    );
+    if (ok && result != null) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(absenceChangeOutcome(result!, lifted: true))),
+      );
+    }
   }
 
   @override
@@ -84,7 +156,7 @@ class _ClientAbsencesCardState extends State<ClientAbsencesCard> {
           title: 'Abwesenheiten',
           subtitle: 'Einsätze in dieser Zeit werden ausgesetzt',
           action: TextButton.icon(
-            onPressed: _capture,
+            onPressed: _edit,
             icon: const Icon(Icons.add, size: 16),
             label: const Text('Erfassen'),
           ),
@@ -98,11 +170,10 @@ class _ClientAbsencesCardState extends State<ClientAbsencesCard> {
               : Column(
                   children: [
                     for (final absence in absences)
-                      InfoRow(
-                        label: absence.reasonLabel,
-                        value:
-                            '${dateDe(absence.start)} – ${dateDe(absence.end)}',
-                        icon: Icons.flight_takeoff_outlined,
+                      _AbsenceRow(
+                        absence,
+                        onChange: () => _edit(absence),
+                        onLift: () => _lift(absence),
                       ),
                   ],
                 ),
@@ -112,10 +183,62 @@ class _ClientAbsencesCardState extends State<ClientAbsencesCard> {
   }
 }
 
+class _AbsenceRow extends StatelessWidget {
+  const _AbsenceRow(
+    this.absence, {
+    required this.onChange,
+    required this.onLift,
+  });
+  final ClientAbsence absence;
+  final VoidCallback onChange;
+  final VoidCallback onLift;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 4, bottom: 4),
+    child: Row(
+      children: [
+        const Icon(
+          Icons.flight_takeoff_outlined,
+          size: 16,
+          color: NahbarColors.muted,
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(absence.reasonLabel, style: AppText.small),
+              Text(
+                '${dateDe(absence.start)} – ${dateDe(absence.end)}',
+                style: AppText.body.copyWith(fontWeight: FontWeight.w600),
+              ),
+            ],
+          ),
+        ),
+        PopupMenuButton<_AbsenceAction>(
+          tooltip: 'Abwesenheit bearbeiten',
+          onSelected: (action) => switch (action) {
+            _AbsenceAction.change => onChange(),
+            _AbsenceAction.lift => onLift(),
+          },
+          itemBuilder: (_) => const [
+            PopupMenuItem(value: _AbsenceAction.change, child: Text('Ändern')),
+            PopupMenuItem(value: _AbsenceAction.lift, child: Text('Aufheben')),
+          ],
+        ),
+      ],
+    ),
+  );
+}
+
 class _AbsenceDialog extends StatefulWidget {
-  const _AbsenceDialog(this.client, {required this.onCaptured});
+  const _AbsenceDialog(this.client, {this.absence, required this.onSaved});
   final Client client;
-  final ValueChanged<ClientAbsenceResult> onCaptured;
+
+  /// The absence to change, or null to capture a new one.
+  final ClientAbsence? absence;
+  final ValueChanged<ClientAbsenceResult> onSaved;
 
   @override
   State<_AbsenceDialog> createState() => _AbsenceDialogState();
@@ -123,9 +246,9 @@ class _AbsenceDialog extends StatefulWidget {
 
 class _AbsenceDialogState extends State<_AbsenceDialog>
     with SaveFlow<_AbsenceDialog> {
-  var _start = DateUtils.dateOnly(DateTime.now());
-  late var _end = _start;
-  var _reason = 'krankenhaus';
+  late var _start = widget.absence?.start ?? DateUtils.dateOnly(DateTime.now());
+  late var _end = widget.absence?.end ?? _start;
+  late var _reason = widget.absence?.reason ?? 'krankenhaus';
 
   Future<DateTime?> _pick(DateTime initial, String help) => showDatePicker(
     context: context,
@@ -149,21 +272,30 @@ class _AbsenceDialogState extends State<_AbsenceDialog>
 
   @override
   Widget build(BuildContext context) {
-    final problem = absenceProblem(_start, _end);
+    final existing = widget.absence;
+    final problem = absenceProblem(_start, _end, change: existing != null);
     return FormDialog(
-      title: 'Abwesenheit erfassen',
-      saveLabel: 'Erfassen',
+      title: existing == null ? 'Abwesenheit erfassen' : 'Abwesenheit ändern',
+      saveLabel: existing == null ? 'Erfassen' : 'Speichern',
       saving: saving,
       canSave: problem == null,
       onSave: () => submit(
         {},
-        () async => widget.onCaptured(
-          await appState.addClientAbsence(
-            widget.client,
-            start: _start,
-            end: _end,
-            reason: _reason,
-          ),
+        () async => widget.onSaved(
+          existing == null
+              ? await appState.addClientAbsence(
+                  widget.client,
+                  start: _start,
+                  end: _end,
+                  reason: _reason,
+                )
+              : await appState.updateClientAbsence(
+                  widget.client,
+                  existing,
+                  start: _start,
+                  end: _end,
+                  reason: _reason,
+                ),
         ),
       ),
       error: error,

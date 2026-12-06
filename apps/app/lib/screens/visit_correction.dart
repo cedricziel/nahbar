@@ -309,13 +309,22 @@ class _CancelDialog extends StatefulWidget {
 class _CancelDialogState extends State<_CancelDialog>
     with SaveFlow<_CancelDialog> {
   final _reason = TextEditingController();
-  var _by = 'client';
 
-  // A visit that is over cannot have been cancelled after its end, so the
-  // time starts at its beginning and the office sets the real one.
-  late var _at = DateTime.now().isBefore(widget.visit.end)
-      ? DateTime.now()
-      : widget.visit.start;
+  // Who cancelled decides about billing, so the office has to say. The same
+  // goes for the time of a visit that is over: nothing in the dialog may stand
+  // in for what the client really did.
+  String? _by;
+  late DateTime? _day = _isOver ? null : DateTime.now();
+  late TimeOfDay? _time = _isOver ? null : TimeOfDay.now();
+
+  bool get _isOver => !DateTime.now().isBefore(widget.visit.end);
+
+  DateTime? get _at {
+    final day = _day;
+    final time = _time;
+    if (day == null || time == null) return null;
+    return DateTime(day.year, day.month, day.day, time.hour, time.minute);
+  }
 
   @override
   void dispose() {
@@ -326,51 +335,37 @@ class _CancelDialogState extends State<_CancelDialog>
   Future<void> _pickDay() async {
     final picked = await showDatePicker(
       context: context,
-      initialDate: _at,
+      initialDate: _day ?? widget.visit.start,
       firstDate: DateTime(2000),
       lastDate: DateTime.now(),
       helpText: 'Tag der Absage',
     );
-    if (picked == null) return;
-    setState(
-      () => _at = DateTime(
-        picked.year,
-        picked.month,
-        picked.day,
-        _at.hour,
-        _at.minute,
-      ),
-    );
+    if (picked != null) setState(() => _day = picked);
   }
 
   Future<void> _pickTime() async {
     final picked = await showTimePicker(
       context: context,
-      initialTime: TimeOfDay.fromDateTime(_at),
+      initialTime: _time ?? TimeOfDay.fromDateTime(widget.visit.start),
       helpText: 'Uhrzeit der Absage',
     );
-    if (picked == null) return;
-    setState(
-      () => _at = DateTime(
-        _at.year,
-        _at.month,
-        _at.day,
-        picked.hour,
-        picked.minute,
-      ),
-    );
+    if (picked != null) setState(() => _time = picked);
   }
 
   @override
   Widget build(BuildContext context) {
-    final problem = widget.missed
+    final at = _at;
+    final problem = widget.missed || at == null
         ? null
-        : cancellationProblem(widget.visit, _at);
+        : cancellationProblem(widget.visit, at);
     return FormDialog(
       title: widget.missed ? 'Nicht stattgefunden' : 'Einsatz absagen',
       saveLabel: 'Speichern',
       saving: saving,
-      canSave: _reason.text.trim().isNotEmpty && problem == null,
+      canSave:
+          _reason.text.trim().isNotEmpty &&
+          problem == null &&
+          (widget.missed || (_by != null && at != null)),
       onSave: () => submit(
         {},
         () => appState.cancelVisit(
@@ -378,7 +373,7 @@ class _CancelDialogState extends State<_CancelDialog>
           status: widget.missed ? 'missed' : 'cancelled',
           reason: _reason.text.trim(),
           cancelledBy: widget.missed ? null : _by,
-          cancelledAt: widget.missed ? null : _at,
+          cancelledAt: widget.missed ? null : at,
         ),
       ),
       error: error,
@@ -395,10 +390,11 @@ class _CancelDialogState extends State<_CancelDialog>
               ButtonSegment(value: 'client', label: Text('Kunde')),
               ButtonSegment(value: 'service', label: Text('Dienst')),
             ],
-            selected: {_by},
+            emptySelectionAllowed: true,
+            selected: {?_by},
             onSelectionChanged: saving
                 ? null
-                : (selection) => setState(() => _by = selection.single),
+                : (selection) => setState(() => _by = selection.singleOrNull),
           ),
           Row(
             children: [
@@ -406,7 +402,10 @@ class _CancelDialogState extends State<_CancelDialog>
                 child: OutlinedButton.icon(
                   onPressed: saving ? null : _pickDay,
                   icon: const Icon(Icons.calendar_today_outlined, size: 16),
-                  label: Text(dateDe(_at), overflow: TextOverflow.ellipsis),
+                  label: Text(
+                    _day == null ? 'Tag wählen' : dateDe(_day!),
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
@@ -415,7 +414,9 @@ class _CancelDialogState extends State<_CancelDialog>
                   onPressed: saving ? null : _pickTime,
                   icon: const Icon(Icons.schedule_outlined, size: 16),
                   label: Text(
-                    '${timeDe(_at)} Uhr',
+                    _time == null
+                        ? 'Uhrzeit wählen'
+                        : '${timeDe(DateTime(0, 1, 1, _time!.hour, _time!.minute))} Uhr',
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
@@ -426,6 +427,13 @@ class _CancelDialogState extends State<_CancelDialog>
             Text(
               problem,
               style: AppText.small.copyWith(color: NahbarColors.rose),
+            )
+          else if (_by == 'client' &&
+              at != null &&
+              DateUtils.isSameDay(at, widget.visit.start))
+            const Text(
+              'Wird als Ausfall (1 Stunde) berechnet.',
+              style: AppText.small,
             ),
         ],
         _reasonField(_reason, () => setState(() {}), enabled: !saving),
@@ -583,7 +591,7 @@ List<Widget> visitCorrectionRows(Visit visit) {
         label: visit.suspended
             ? 'Ausgesetzt'
             : visitStatusStyle(visit.status).label,
-        value: visit.shortNotice
+        value: visit.cancelledBy == 'client' && visit.shortNotice
             ? '${visit.statusReason} (Ausfall, 1 Stunde)'
             : visit.statusReason,
         icon: Icons.event_busy_outlined,
