@@ -91,8 +91,8 @@ func newFeldFixture(t *testing.T, office *session, clientAt, homeAt feldSpot) *f
 
 // inLastMonth moves the fixture to the Wednesday of the last full week of the
 // previous month. Invoices for such a month need no release: the monthly
-// release applies from the month the service proof was introduced, which is
-// the month the instance was migrated in.
+// release applies from the month the tenant was created in, and the instance
+// is seeded after its migration.
 func (f *feldFixture) inLastMonth() {
 	now := time.Now().In(time.Local)
 	sunday := time.Date(now.Year(), now.Month(), 0, 0, 0, 0, 0, time.Local)
