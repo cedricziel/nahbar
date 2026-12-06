@@ -454,6 +454,7 @@ Visit visitFromJson(Json row) => Visit(
   correctionReason: row.text('correctionReason'),
   manualEntry: row['manualEntry'] == true,
   deviationComment: row.text('deviationComment'),
+  publishedAt: row.timestamp('publishedAt'),
 );
 
 Notice noticeFromJson(Json row) => Notice(

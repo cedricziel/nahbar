@@ -722,8 +722,31 @@ class _WeekTab extends StatefulWidget {
 }
 
 class _WeekTabState extends State<_WeekTab> {
-  final _monday = AppState.currentMonday();
+  DateTime _monday = AppState.currentMonday();
   bool _stale = false;
+
+  /// Shows the week [weeks] weeks after the shown one and loads it.
+  void _move(int weeks) {
+    setState(
+      () => _monday = DateTime(
+        _monday.year,
+        _monday.month,
+        _monday.day + 7 * weeks,
+      ),
+    );
+    _load();
+  }
+
+  String get _title {
+    final weeks = (_monday.difference(AppState.currentMonday()).inHours / 168)
+        .round();
+    return switch (weeks) {
+      0 => 'Diese Woche',
+      1 => 'Nächste Woche',
+      -1 => 'Letzte Woche',
+      _ => 'Woche ab ${dateShort(_monday)}',
+    };
+  }
 
   @override
   void initState() {
@@ -748,7 +771,7 @@ class _WeekTabState extends State<_WeekTab> {
   }
 
   String get _range {
-    final sunday = _monday.add(const Duration(days: 6));
+    final sunday = DateTime(_monday.year, _monday.month, _monday.day + 6);
     final month = DateFormat('MMMM', 'de_DE');
     if (sunday.month == _monday.month) {
       return '${_monday.day}. – ${sunday.day}. ${month.format(sunday)}';
@@ -759,7 +782,7 @@ class _WeekTabState extends State<_WeekTab> {
 
   @override
   Widget build(BuildContext context) {
-    final end = _monday.add(const Duration(days: 7));
+    final end = DateTime(_monday.year, _monday.month, _monday.day + 7);
     final weekVisits = appState.visits
         .where(
           (v) =>
@@ -777,13 +800,29 @@ class _WeekTabState extends State<_WeekTab> {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const Text(
-            'Diese Woche',
-            style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.4,
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  _title,
+                  style: const TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.4,
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Vorige Woche',
+                onPressed: () => _move(-1),
+                icon: const Icon(Icons.chevron_left),
+              ),
+              IconButton(
+                tooltip: 'Nächste Woche',
+                onPressed: () => _move(1),
+                icon: const Icon(Icons.chevron_right),
+              ),
+            ],
           ),
           const SizedBox(height: 2),
           Text(
@@ -799,11 +838,8 @@ class _WeekTabState extends State<_WeekTab> {
                 style: TextStyle(fontSize: 11, color: NahbarColors.amber),
               ),
             ),
-          if (weekVisits.isEmpty)
-            const Text(
-              'Für diese Woche sind keine Einsätze veröffentlicht.',
-              style: AppText.small,
-            ),
+          _PlanState(weekVisits),
+          const SizedBox(height: 10),
           for (final weekday in days.keys.toList()..sort())
             _WeekDayCard(
               date: _monday.add(Duration(days: weekday - 1)),
@@ -811,6 +847,46 @@ class _WeekTabState extends State<_WeekTab> {
             ),
         ],
       ),
+    );
+  }
+}
+
+/// Says whether the shown week is the binding plan and since when, or that
+/// it is not published yet. Drafts never reach this list.
+class _PlanState extends StatelessWidget {
+  const _PlanState(this.visits);
+  final List<Visit> visits;
+
+  @override
+  Widget build(BuildContext context) {
+    if (visits.isEmpty) {
+      return const Row(
+        children: [
+          Icon(Icons.hourglass_empty, size: 16, color: NahbarColors.muted),
+          SizedBox(width: 6),
+          Expanded(
+            child: Text('Plan noch nicht veröffentlicht', style: AppText.small),
+          ),
+        ],
+      );
+    }
+    final published = visits
+        .map((v) => v.publishedAt)
+        .nonNulls
+        .fold<DateTime?>(null, (a, b) => a == null || b.isAfter(a) ? b : a);
+    return Row(
+      children: [
+        const Icon(Icons.verified_outlined, size: 16, color: NahbarColors.teal),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            published == null
+                ? 'Verbindlicher Plan'
+                : 'Verbindlicher Plan, veröffentlicht am ${weekdayDe(published)}, ${timeDe(published)} Uhr',
+            style: AppText.label.copyWith(color: NahbarColors.teal),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -910,13 +986,19 @@ class _WeekVisitRow extends StatelessWidget {
           children: [
             SizedBox(
               width: 84,
-              child: Text(
-                '${timeDe(visit.start)} – ${timeDe(visit.end)}',
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: NahbarColors.teal,
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${timeDe(visit.start)} – ${timeDe(visit.end)}',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: NahbarColors.teal,
+                    ),
+                  ),
+                  Text('${visit.minutes} Min.', style: AppText.small),
+                ],
               ),
             ),
             Expanded(
@@ -937,6 +1019,8 @@ class _WeekVisitRow extends StatelessWidget {
                       color: NahbarColors.muted,
                     ),
                   ),
+                  if (visit.address.isNotEmpty)
+                    Text(visit.address, style: AppText.small),
                   if (visit.publishState == 'changed')
                     const Padding(
                       padding: EdgeInsets.only(top: 4),

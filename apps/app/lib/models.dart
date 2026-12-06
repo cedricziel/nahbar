@@ -493,8 +493,15 @@ class Visit {
     this.correctionReason = '',
     this.manualEntry = false,
     this.deviationComment = '',
+    this.publishedAt,
   });
   final String publishState;
+
+  /// When the visit was last published; null for a draft or in the demo.
+  final DateTime? publishedAt;
+
+  /// Planned length in minutes.
+  int get minutes => end.difference(start).inMinutes;
 
   /// Why the office cancelled the visit or marked it as not held.
   final String statusReason;
@@ -577,6 +584,7 @@ class Visit {
     correctionReason: correctionReason ?? this.correctionReason,
     manualEntry: manualEntry,
     deviationComment: deviationComment ?? this.deviationComment,
+    publishedAt: publishedAt,
   );
 }
 
