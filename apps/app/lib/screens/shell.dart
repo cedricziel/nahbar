@@ -185,6 +185,12 @@ final navEntries = [
     badge: () => appState.pendingAbsences,
   ),
   NavEntry(
+    '/proofs',
+    'Unterschriften',
+    Icons.draw_outlined,
+    'Wo die Unterschrift der Kunden fehlt',
+  ),
+  NavEntry(
     '/invoices',
     'Rechnungen',
     Icons.receipt_long_outlined,

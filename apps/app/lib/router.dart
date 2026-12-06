@@ -16,6 +16,7 @@ import 'screens/field.dart';
 import 'screens/invoices.dart';
 import 'screens/login.dart';
 import 'screens/password.dart';
+import 'screens/proofs.dart';
 import 'screens/schedule.dart';
 import 'screens/settings.dart';
 import 'screens/shell.dart';
@@ -153,6 +154,7 @@ GoRouter createRouter(String initialLocation) => GoRouter(
           ),
         ),
         GoRoute(path: '/vacation', builder: (_, _) => const VacationPage()),
+        GoRoute(path: '/proofs', builder: (_, _) => const ProofsPage()),
         GoRoute(
           path: '/invoices',
           builder: (_, state) => InvoicesPage(
