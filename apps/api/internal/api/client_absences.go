@@ -130,16 +130,16 @@ func (s *Server) deleteClientAbsence(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, result)
 }
 
-// serviceDayStart is the start of the calendar day of d's date in the service's
+// serviceDayStart is the start of the calendar day of d's date in the server's
 // time zone.
 func serviceDayStart(d time.Time) time.Time {
-	return time.Date(d.Year(), d.Month(), d.Day(), 0, 0, 0, 0, serviceLocation)
+	return time.Date(d.Year(), d.Month(), d.Day(), 0, 0, 0, 0, time.Local)
 }
 
-// startOfTomorrow ends today in the service's time zone: visits from then on
+// startOfTomorrow ends today in the server's time zone: visits from then on
 // are suspended by an absence, earlier ones are left to the office.
 func startOfTomorrow() time.Time {
-	return serviceDayStart(time.Now().In(serviceLocation).AddDate(0, 0, 1))
+	return serviceDayStart(time.Now().AddDate(0, 0, 1))
 }
 
 // validateClientAbsence checks a captured absence. A change may end before

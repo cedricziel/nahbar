@@ -10,10 +10,10 @@ import (
 	"matthias/api/internal/db"
 )
 
-func inDays(n int) string { return time.Now().In(serviceLocation).AddDate(0, 0, n).Format(dayLayout) }
+func inDays(n int) string { return time.Now().AddDate(0, 0, n).Format(dayLayout) }
 
 // germanDay is a date as the notices name it: "15.12.".
-func germanDay(n int) string { return time.Now().In(serviceLocation).AddDate(0, 0, n).Format("02.01.") }
+func germanDay(n int) string { return time.Now().AddDate(0, 0, n).Format("02.01.") }
 
 type absenceFixture struct {
 	fx     tenantFx
@@ -261,9 +261,11 @@ func TestPlanningAVisitAgainSkipsOneThatBeganOrLiesInAReleasedMonth(t *testing.T
 	e := newEnv(t)
 	a := e.absenceFixture(t)
 	absence, visits := e.absenceWithVisits(t, a, 3, 4, 40)
+	e.expect(t, 200, "PUT", a.path(absence), a.fx.Tokens["office"],
+		map[string]any{"startDate": inDays(2), "endDate": inDays(45), "reason": "krankenhaus"})
 	e.exec(t, `UPDATE visits SET planned_start=now() - interval '2 hours', planned_end=now() - interval '1 hour' WHERE id=$1`, visits[4])
 	e.exec(t, `INSERT INTO care_proofs (tenant_id, client_id, month, locked_at)
-		SELECT tenant_id, client_id, date_trunc('month', planned_start AT TIME ZONE 'Europe/Berlin')::date, now() FROM visits WHERE id=$1`, visits[40])
+		SELECT tenant_id, client_id, date_trunc('month', planned_start AT TIME ZONE $2)::date, now() FROM visits WHERE id=$1`, visits[40], serverZoneName())
 
 	got := e.expect(t, 200, "DELETE", a.path(absence), a.fx.Tokens["office"], nil)
 
@@ -384,7 +386,7 @@ func TestARunOfASeriesWaitsForAnAbsenceBeingCapturedAndSuspendsItsVisit(t *testi
 	e := newEnv(t)
 	a := e.absenceFixture(t)
 	office := a.fx.Tokens["office"]
-	first, second := time.Now().In(serviceLocation).AddDate(0, 0, 5), time.Now().In(serviceLocation).AddDate(0, 0, 6)
+	first, second := time.Now().AddDate(0, 0, 5), time.Now().AddDate(0, 0, 6)
 	series := func(day time.Time) map[string]any {
 		return map[string]any{
 			"clientId": a.client, "employeeId": a.fx.EmployeeID, "serviceTypeId": a.fx.ServiceID,
@@ -415,7 +417,7 @@ func TestARunOfASeriesWaitsForAnAbsenceBeingCapturedAndSuspendsItsVisit(t *testi
 		t.Fatal("the series did not run after the absence was committed")
 	}
 	state := e.scalar(t, `SELECT status || '/' || cancelled_by FROM visits
-		WHERE client_id=$1 AND (planned_start AT TIME ZONE 'Europe/Berlin')::date=$2::date`, a.client, second.Format(dayLayout))
+		WHERE client_id=$1 AND (planned_start AT TIME ZONE $3)::date=$2::date`, a.client, second.Format(dayLayout), serverZoneName())
 	if state != "cancelled/absence" {
 		t.Fatalf("visit of the series: %s, want it suspended by the absence it waited for", state)
 	}
@@ -427,7 +429,7 @@ func TestASeriesRunningIntoAnAbsenceCreatesSuspendedVisits(t *testing.T) {
 	fx, office := a.fx, a.fx.Tokens["office"]
 	e.expect(t, 201, "POST", "/api/v1/clients/"+a.client+"/absences", office,
 		map[string]any{"startDate": inDays(2), "endDate": inDays(12), "reason": "reha"})
-	inside, outside := time.Now().In(serviceLocation).AddDate(0, 0, 5), time.Now().In(serviceLocation).AddDate(0, 0, 20)
+	inside, outside := time.Now().AddDate(0, 0, 5), time.Now().AddDate(0, 0, 20)
 
 	plan := func(day time.Time) string {
 		d := day.Format(dayLayout)
@@ -435,7 +437,7 @@ func TestASeriesRunningIntoAnAbsenceCreatesSuspendedVisits(t *testing.T) {
 			"clientId": a.client, "employeeId": fx.EmployeeID, "serviceTypeId": fx.ServiceID,
 			"weekday": isoWeekday(day), "startTime": "10:00", "endTime": "11:00",
 			"validFrom": d, "validTo": d, "active": true})
-		return e.scalar(t, `SELECT id::text FROM visits WHERE client_id=$1 AND (planned_start AT TIME ZONE 'Europe/Berlin')::date=$2::date`, a.client, d)
+		return e.scalar(t, `SELECT id::text FROM visits WHERE client_id=$1 AND (planned_start AT TIME ZONE $3)::date=$2::date`, a.client, d, serverZoneName())
 	}
 	if state := e.absenceVisitState(t, plan(inside)); state != "cancelled/Kunde abwesend/absence/false" {
 		t.Fatalf("visit inside the absence: %s", state)
