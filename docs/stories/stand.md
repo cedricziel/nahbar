@@ -15,8 +15,8 @@ Ein AK ist erfüllt, wenn jedes Szenario, das es beschreibt, einen Story-Test ha
 
 | Bereich | Erfüllt | Anteil |
 |---|---|---|
-| Board, alle AK | 37/68 | 54 % |
-| Board, Phase 1 | 36/67 | 53 % |
+| Board, alle AK | 38/68 | 55 % |
+| Board, Phase 1 | 37/67 | 55 % |
 | Board, Phase 2 | 0/0 | – |
 | Board, Phase 3 | 1/1 | 100 % |
 | Spec-Backlog (Szenarien ohne Story-Bezug) | 17/650 | 2 % |
@@ -27,13 +27,13 @@ Ein AK ist erfüllt, wenn jedes Szenario, das es beschreibt, einen Story-Test ha
 |---|---|---|
 | J1 | 2/12 | Mitarbeiter: Wenn ich beim Kunden ankomme, will ich den geplanten Einsatz und die Kundendaten sehen, damit ich richtig versorge. |
 | J2 | 10/13 | Mitarbeiter: Wenn ich eine Leistung erbracht habe, will ich sie mobil dokumentieren und quittieren lassen, damit sie abrechenbar ist. |
-| J3 | 7/9 | Mitarbeiter: Wenn ich zwischen Kunden fahre, will ich Fahrten automatisch erfasst haben, damit meine Fahrtkosten korrekt abgerechnet werden. |
+| J3 | 8/9 | Mitarbeiter: Wenn ich zwischen Kunden fahre, will ich Fahrten automatisch erfasst haben, damit meine Fahrtkosten korrekt abgerechnet werden. |
 | J4 | 19/25 | Teamleitung: Wenn Kunden versorgt werden müssen, will ich Einsätze planen und freigeben, damit alle Termine abgedeckt sind. |
 | J5 | 0/4 | Verwaltung: Wenn ein neuer Kunde kommt, will ich Kunde und Kostenträger anlegen, damit Leistungen geplant und abgerechnet werden können. |
 | J6 | 8/8 | Verwaltung: Wenn der Monat abgeschlossen ist, will ich Leistungen inkl. SGB-XI-Budget abrechnen und Rechnungen per E-Mail oder TI versenden. |
 | J7 | 0/0 | Verwaltung: Wenn Zahlungen eingehen, will ich Avise und Bankexporte automatisch zuordnen und offene Posten mahnen, damit der Cashflow stimmt. |
 | J8 | 0/0 | Verwaltung: Wenn Mitarbeiter Dokumente schicken (Bescheid, Kostenzusage), will ich sie direkt beim Kunden ablegen. |
-| J9 | 7/11 | Teamleitung/Verwaltung: Ich will Dienstpläne, Zeiterfassung, Arbeitszeitkonten und Verträge an einem Ort führen. |
+| J9 | 8/11 | Teamleitung/Verwaltung: Ich will Dienstpläne, Zeiterfassung, Arbeitszeitkonten und Verträge an einem Ort führen. |
 | J10 | 0/0 | Geschäftsführung: Ich will Produktivität, Rentabilität und Cashflow jederzeit sehen, auch unterwegs auf dem iPad. |
 | J11 | 4/4 | Kunde: Ich will meine nächsten Termine, Rechnungen und mein SGB-XI-Budget sehen und Leistungen freigeben. |
 | J12 | 5/22 | Betrieb: Ich will Zugänge sicher vergeben und entziehen, Bestandsdaten übernehmen und Daten gesichert wissen. |
@@ -82,7 +82,7 @@ Phase 1 · Jobs J4 · 4/4 AK erfüllt
 
 ### S3: Petra startet ihre Arbeitszeit in der App und fährt von zu Hause zum ersten Einsatz bei Frau Meier
 
-Phase 1 · Jobs J3, J9 · 3/5 AK erfüllt
+Phase 1 · Jobs J3, J9 · 4/5 AK erfüllt
 
 - ⏸ **AK1** Arbeitszeit mit einem Tipp starten.
   - ⏸ [arbeitszeit: Arbeitstag in der App starten](../../openspec/changes/arbeitszeit/specs/arbeitszeit/spec.md)
@@ -96,9 +96,9 @@ Phase 1 · Jobs J3, J9 · 3/5 AK erfüllt
 - ✅ **AK4** Vergessener Start nachtragbar, Nachtrag für Nicole sichtbar markiert.
   - ✅ [arbeitszeit: Nachtrag ist für die Teamleitung markiert](../../openspec/changes/arbeitszeit/specs/arbeitszeit/spec.md)
   - ✅ [arbeitszeit: Vergessenen Start nachtragen](../../openspec/changes/arbeitszeit/specs/arbeitszeit/spec.md)
-- ⏸ **AK5** Nicole kann Einträge korrigieren, jede Änderung wird dokumentiert (Audit-Log).
-  - ⏸ [arbeitszeit: Korrektur im Audit-Protokoll](../../openspec/changes/arbeitszeit/specs/arbeitszeit/spec.md)
-  - ⏸ [arbeitszeit: Teamleitung korrigiert Arbeitszeit](../../openspec/changes/arbeitszeit/specs/arbeitszeit/spec.md)
+- ✅ **AK5** Nicole kann Einträge korrigieren, jede Änderung wird dokumentiert (Audit-Log).
+  - ✅ [arbeitszeit: Korrektur im Audit-Protokoll](../../openspec/changes/arbeitszeit/specs/arbeitszeit/spec.md)
+  - ✅ [arbeitszeit: Teamleitung korrigiert Arbeitszeit](../../openspec/changes/arbeitszeit/specs/arbeitszeit/spec.md)
 
 ### S4: Petra startet bei Ankunft bei Frau Meier die Einsatzzeiterfassung in der App
 

@@ -3,6 +3,7 @@
 package e2etest
 
 import (
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -89,6 +90,20 @@ func (w *workWorld) visit(t *testing.T, hour int, in, out time.Time) {
 			t.Fatalf("%s at %d: status %d: %s", step.action, hour, got.status, got.body)
 		}
 	}
+}
+
+// correctionReason is why Nicole moves Petra's start.
+const correctionReason = e2ePrefix + " Start vergessen, tatsächlich 07:30"
+
+// closedDay is a work day of Petra on the fixture's day from to to.
+func (w *workWorld) closedDay(t *testing.T, from, to time.Time) map[string]any {
+	t.Helper()
+	return w.end(t, w.mustStart(t, "home", map[string]any{"startedAt": from.Format(time.RFC3339)}), &to)
+}
+
+// correction moves the start to 07:30.
+func (w *workWorld) correction() map[string]any {
+	return map[string]any{"startedAt": w.at(7, 30).Format(time.RFC3339), "reason": correctionReason}
 }
 
 func TestStoriesArbeitszeit(t *testing.T) {
@@ -206,11 +221,52 @@ func TestStoriesArbeitszeit(t *testing.T) {
 
 	// Story: arbeitszeit: Teamleitung korrigiert Arbeitszeit
 	t.Run("Teamleitung korrigiert Arbeitszeit", func(t *testing.T) {
-		pending(t, "Korrektur von Arbeitstagen und Berechtigung arbeitszeit.korrigieren fehlen")
+		w := newWorkWorld(t)
+		workDay := w.closedDay(t, w.at(8, 0), w.at(16, 0))
+		path := "/api/v1/work-days/" + workDay["id"].(string)
+
+		for name, s := range map[string]*session{"Petra": w.petra, "Nicole of another team": w.f.teamLeadIn(t, e2ePrefix+" Anderes Team")} {
+			if res := s.send(t, "PUT", path, w.correction(), nil); res.status != http.StatusForbidden {
+				t.Fatalf("correction by %s: status %d: %s, want 403", name, res.status, res.body)
+			}
+		}
+		missing := w.correction()
+		missing["reason"] = " "
+		if res := w.nicole.send(t, "PUT", path, missing, nil); res.status != http.StatusUnprocessableEntity {
+			t.Fatalf("correction without reason: status %d: %s, want 422", res.status, res.body)
+		}
+		got := w.nicole.must(t, http.StatusOK, "PUT", path, w.correction()).object(t)
+
+		if !parseTime(t, got["startedAt"]).Equal(w.at(7, 30)) || got["corrected"] != true || got["minutes"] != float64(8*60+30) {
+			t.Fatalf("corrected work day = %v, want 07:30 to 16:00, 8.5 hours, marked as corrected", got)
+		}
 	})
 
 	// Story: arbeitszeit: Korrektur im Audit-Protokoll
 	t.Run("Korrektur im Audit-Protokoll", func(t *testing.T) {
-		pending(t, "Korrektur von Arbeitstagen fehlt")
+		w := newWorkWorld(t)
+		workDay := w.closedDay(t, w.at(8, 0), w.at(16, 0))
+		id := workDay["id"].(string)
+		w.nicole.must(t, http.StatusOK, "PUT", "/api/v1/work-days/"+id, w.correction())
+
+		var event map[string]any
+		for _, item := range w.f.office.must(t, http.StatusOK, "GET", "/api/v1/changes?entityId="+id+"&limit=100", nil).items(t) {
+			if item["kind"] == "event" && item["action"] == "correct" {
+				event = item
+			}
+		}
+		if event == nil || !strings.Contains(event["actorName"].(string), "Teamleitung") {
+			t.Fatalf("audit log lacks the correction by Nicole: %v", event)
+		}
+		before, after := event["before"].(map[string]any), event["after"].(map[string]any)
+		if !parseTime(t, before["startedAt"]).Equal(w.at(8, 0)) || !parseTime(t, after["startedAt"]).Equal(w.at(7, 30)) ||
+			after["reason"] != correctionReason {
+			t.Fatalf("audit entry = before %v, after %v, want 08:00, 07:30 and the reason", before, after)
+		}
+		history := w.f.office.must(t, http.StatusOK, "GET", "/api/v1/history/work_day/"+id, nil).object(t)
+		latest := history["versions"].([]any)[0].(map[string]any)
+		if fields := fmt.Sprint(latest["changedFields"]); !strings.Contains(fields, "started_at") || latest["actorName"] != event["actorName"] {
+			t.Fatalf("latest version of the work day = %v, want the change of the start by Nicole", latest)
+		}
 	})
 }
