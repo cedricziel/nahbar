@@ -50,6 +50,19 @@ func (s *Server) admitDevice(ctx context.Context, c *Caller, d device) (string, 
 		if !required || c.ClientID != "" {
 			return nil
 		}
+		// The last active office login may sign in anywhere: it approves
+		// devices and switches the duty off, so losing its device must not
+		// lock the tenant out.
+		var lastOffice bool
+		if err := tx.QueryRow(ctx, `
+			SELECT EXISTS (SELECT 1 FROM user_roles WHERE user_id = $1 AND role_key = 'buero')
+			   AND NOT EXISTS (SELECT 1 FROM users u JOIN user_roles ur ON ur.user_id = u.id AND ur.role_key = 'buero'
+			                   WHERE u.active AND u.id <> $1)`, c.UserID).Scan(&lastOffice); err != nil {
+			return err
+		}
+		if lastOffice {
+			return nil
+		}
 		if !d.valid() {
 			failure = errDeviceRequired
 			return nil
@@ -112,7 +125,7 @@ type deviceApprovalRequest struct {
 }
 
 // setDeviceApproval switches the tenant's device approval. Switching it on
-// approves the device the caller names, so they do not lock themselves out.
+// needs the caller's device and approves it, so they keep signing in there.
 func (s *Server) setDeviceApproval(w http.ResponseWriter, r *http.Request) {
 	c := claimsFrom(r.Context())
 	var req deviceApprovalRequest
@@ -121,7 +134,11 @@ func (s *Server) setDeviceApproval(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	d := req.normalized()
-	if *req.Required && d.valid() {
+	if *req.Required && !d.valid() {
+		fail(w, http.StatusBadRequest, "switching on device approval needs the caller's device")
+		return
+	}
+	if *req.Required {
 		if err := approveOwnDevice(r.Context(), s.q(r), c.TenantID, c.UserID, d); err != nil {
 			fail(w, http.StatusInternalServerError, "could not save the device approval")
 			return

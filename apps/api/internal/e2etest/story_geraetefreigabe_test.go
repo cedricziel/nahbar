@@ -57,7 +57,9 @@ func TestStoriesGeraetefreigabe(t *testing.T) {
 // until the test ends. Sessions from before stay valid.
 func requireDeviceApproval(t *testing.T, office *session) {
 	t.Helper()
-	office.must(t, http.StatusOK, "PUT", "/api/v1/tenant/device-approval", map[string]any{"required": true})
+	office.must(t, http.StatusOK, "PUT", "/api/v1/tenant/device-approval", map[string]any{
+		"required": true, "deviceId": newStoryDevice(), "deviceName": "E2E-Büro",
+	})
 	t.Cleanup(func() {
 		office.must(t, http.StatusOK, "PUT", "/api/v1/tenant/device-approval", map[string]any{"required": false})
 	})

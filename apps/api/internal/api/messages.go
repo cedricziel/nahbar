@@ -127,6 +127,7 @@ var userMessages = map[string]userMessage{
 	"login has a password, reset it instead":                                {"login_has_password", "Dieser Zugang hat schon ein Passwort. Bitte stattdessen einen Link zum Zurücksetzen erstellen."},
 	"a device id is required":                                               {"device_required", "Die Anmeldung braucht eine Geräte-Kennung. Bitte die aktuelle App verwenden."},
 	"device awaits approval":                                                {"device_pending", "Gerät wartet auf Freigabe. Die Teamleitung oder das Büro gibt es frei; danach kannst du dich anmelden."},
+	"switching on device approval needs the caller's device":                {"device_required", "Die Gerätefreigabe lässt sich nur aus der aktuellen App einschalten, damit dein Gerät freigegeben bleibt."},
 	"device was rejected":                                                   {"device_rejected", "Die Anmeldung auf diesem Gerät wurde abgelehnt."},
 	"required is required":                                                  {"", "Bitte angeben, ob die Gerätefreigabe ein- oder ausgeschaltet werden soll."},
 	"login is blocked":                                                      {"login_blocked", "Dieser Zugang ist gesperrt. Bitte ihn zuerst entsperren."},
