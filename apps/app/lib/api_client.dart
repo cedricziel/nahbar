@@ -15,6 +15,9 @@ import 'changes_model.dart';
 import 'modules_model.dart';
 import 'roles_model.dart';
 import 'billing_run_model.dart';
+import 'care_proof_model.dart';
+import 'month_release_model.dart';
+import 'visit_review_model.dart';
 import 'webhooks_model.dart';
 
 class ApiError implements Exception {
@@ -587,10 +590,16 @@ class ApiClient {
     );
   }
 
-  static Json _actualTimes(DateTime start, DateTime end, String reason) => {
+  static Json _actualTimes(
+    DateTime start,
+    DateTime end,
+    String reason, {
+    String lockedMonthReason = '',
+  }) => {
     'actualStart': start.toUtc().toIso8601String(),
     'actualEnd': end.toUtc().toIso8601String(),
     'reason': reason,
+    if (lockedMonthReason.isNotEmpty) 'lockedMonthReason': lockedMonthReason,
   };
 
   /// Marks a planned or running visit as `cancelled` (by the client) or
@@ -613,11 +622,17 @@ class ApiClient {
     required DateTime start,
     required DateTime end,
     required String reason,
+    String lockedMonthReason = '',
   }) async => visitFromJson(
     await _request(
       '/visits/$visitId/actual-times',
       method: 'PUT',
-      data: _actualTimes(start, end, reason),
+      data: _actualTimes(
+        start,
+        end,
+        reason,
+        lockedMonthReason: lockedMonthReason,
+      ),
     ),
   );
 
@@ -746,6 +761,112 @@ class ApiClient {
         'periodStart': apiDate(start),
         'periodEnd': apiDate(end),
       },
+    ),
+  );
+
+  /// The client signs a completed visit of her own; [signatureData] is a PNG
+  /// data URL.
+  Future<Visit> signVisit(String visitId, String signatureData) async =>
+      visitFromJson(
+        await _request(
+          '/visits/$visitId/client-signature',
+          data: {'signatureData': signatureData},
+        ),
+      );
+
+  Future<CareProof> careProof(String clientId, DateTime month) async =>
+      CareProof.fromJson(
+        await _request(
+          '/clients/$clientId/care-proof',
+          query: {'month': apiMonth(month)},
+        ),
+      );
+
+  Future<CareProof> signCareProof(
+    String clientId,
+    DateTime month,
+    String signatureData,
+  ) async => CareProof.fromJson(
+    await _request(
+      '/clients/$clientId/care-proof/signature',
+      data: {'month': apiMonth(month), 'signatureData': signatureData},
+    ),
+  );
+
+  /// The clients whose service proof of [month] is still open.
+  Future<List<CareProof>> missingSignatures(DateTime month) async => [
+    for (final p in jsonRows(
+      (await _request(
+        '/care-proofs',
+        query: {'month': apiMonth(month)},
+      ))['items'],
+    ))
+      CareProof.fromJson(p),
+  ];
+
+  /// Notes, or with [paper] false withdraws the note, that the client's
+  /// signature is on paper.
+  Future<CareProof> setPaperSignature(
+    String clientId,
+    DateTime month, {
+    required bool paper,
+  }) async => CareProof.fromJson(
+    await _request(
+      '/clients/$clientId/care-proof/paper',
+      method: paper ? 'PUT' : 'DELETE',
+      query: {'month': apiMonth(month)},
+    ),
+  );
+
+  /// How far [month] is reviewed and signed, and what keeps its release.
+  Future<MonthOverview> monthOverview(DateTime month) async =>
+      MonthOverview.fromJson(
+        await _request(
+          '/care-proofs/overview',
+          query: {'month': apiMonth(month)},
+        ),
+      );
+
+  /// Releases [month] for billing and locks every client whose proof is
+  /// complete.
+  Future<MonthRelease> releaseMonth(DateTime month) async =>
+      MonthRelease.fromJson(
+        await _request(
+          '/care-proofs/release',
+          data: {'month': apiMonth(month)},
+        ),
+      );
+
+  /// The visits of [day] in the caller's team, for the day review.
+  Future<ReviewDay> visitReview(DateTime day) async => ReviewDay(day, [
+    for (final v in jsonRows(
+      (await _request('/visit-review', query: {'date': apiDate(day)}))['items'],
+    ))
+      ReviewVisit.fromJson(v),
+  ]);
+
+  /// Releases the visits [ids] to billing, each on its own.
+  Future<ReleaseResult> releaseVisits(List<String> ids) async =>
+      ReleaseResult.fromJson(
+        await _request('/visit-review/release', data: {'visitIds': ids}),
+      );
+
+  /// Sets the actual times of a visit in the day review; the release of the
+  /// visit is taken back.
+  Future<void> correctReviewedTimes(
+    String visitId, {
+    required DateTime start,
+    required DateTime end,
+    required String reason,
+    String lockedMonthReason = '',
+  }) async => _request(
+    '/visits/$visitId/review-times',
+    method: 'PUT',
+    data: _actualTimes(
+      start,
+      end,
+      reason,
+      lockedMonthReason: lockedMonthReason,
     ),
   );
 

@@ -8,6 +8,7 @@ import 'api_client.dart';
 import 'api_mapping.dart';
 import 'changes_model.dart';
 import 'billing_run_model.dart';
+import 'care_proof_model.dart';
 import 'demo_data.dart';
 import 'device_files.dart';
 import 'download.dart';
@@ -18,6 +19,9 @@ import 'roles_model.dart';
 import 'offline_queue.dart';
 import 'dashboard_model.dart';
 import 'utilization_model.dart';
+import 'visit_deviation.dart';
+import 'month_release_model.dart';
+import 'visit_review_model.dart';
 import 'webhooks_model.dart';
 
 /// What a move changes: only the visit of the loaded week, the whole series,
@@ -864,6 +868,227 @@ class AppState extends ChangeNotifier {
     await saveFile(
       await _api.download(path, query: query, receiveTimeout: receiveTimeout),
     );
+  }
+
+  /// Whether the session sees where signatures are missing and notes paper
+  /// signatures.
+  bool get canReviewProofs => can('leistungen.freigeben');
+
+  final _demoSignedMonths = <String>{};
+  final _demoPaperMonths = <String>{};
+  String _demoMonthKey(String clientId, DateTime month) =>
+      '$clientId|${apiMonth(month)}';
+
+  /// The demo derives a proof from its visits; the API does it for a session.
+  CareProof _demoProof(Client client, DateTime month) {
+    final completed = visits.where(
+      (v) =>
+          v.belongsTo(client) &&
+          v.status == 'completed' &&
+          v.start.year == month.year &&
+          v.start.month == month.month,
+    );
+    final key = _demoMonthKey(client.id, month);
+    final unsigned = [
+      for (final v in completed)
+        if (!v.signature) v.id,
+    ];
+    final signed = _demoSignedMonths.contains(key);
+    final paper = _demoPaperMonths.contains(key);
+    return CareProof(
+      clientId: client.id,
+      clientName: client.name,
+      month: DateTime(month.year, month.month),
+      status: signed || paper || (completed.isNotEmpty && unsigned.isEmpty)
+          ? ProofStatus.signed
+          : ProofStatus.open,
+      visitCount: completed.length,
+      unsignedVisitIds: unsigned,
+      signedAt: signed ? DateTime.now() : null,
+      paperAt: paper ? DateTime.now() : null,
+    );
+  }
+
+  /// The service proof of [client] for [month].
+  Future<CareProof> careProofOf(Client client, DateTime month) async =>
+      connected ? _api.careProof(client.id, month) : _demoProof(client, month);
+
+  /// The own client signs the completed [visit] with the PNG data URL
+  /// [signatureData].
+  Future<void> signOwnVisit(Visit visit, String signatureData) => _saveVisit(
+    visit,
+    () => _api.signVisit(visit.id, signatureData),
+    visit.copyWith(signature: true),
+  );
+
+  /// The own client signs the whole [month].
+  Future<CareProof> signOwnMonth(DateTime month, String signatureData) async {
+    final client = ownClient;
+    if (client == null) throw const ApiError('Kein Kunde zugeordnet.');
+    if (connected) return _api.signCareProof(client.id, month, signatureData);
+    _demoSignedMonths.add(_demoMonthKey(client.id, month));
+    return _demoProof(client, month);
+  }
+
+  /// The clients with completed visits in [month] whose proof is still open.
+  Future<List<CareProof>> missingSignatures(DateTime month) async {
+    if (connected) return _api.missingSignatures(month);
+    return [
+      for (final c in clients)
+        if (_demoProof(c, month) case final p
+            when p.visitCount > 0 && p.status == ProofStatus.open)
+          p,
+    ];
+  }
+
+  /// Notes, or withdraws, that the signature of the client for [month] is on
+  /// paper.
+  Future<void> setPaperSignature(
+    String clientId,
+    DateTime month, {
+    required bool paper,
+  }) async {
+    if (connected) {
+      await _api.setPaperSignature(clientId, month, paper: paper);
+      return;
+    }
+    final key = _demoMonthKey(clientId, month);
+    paper ? _demoPaperMonths.add(key) : _demoPaperMonths.remove(key);
+  }
+
+  final _demoReleased = <String>{};
+
+  ReviewVisit _demoReview(Visit v) {
+    final start = v.actualStart;
+    final end = v.actualEnd;
+    return ReviewVisit(
+      id: v.id,
+      clientName: v.clientName,
+      employeeName: v.employeeName,
+      serviceName: v.serviceName,
+      status: v.status,
+      plannedStart: v.start,
+      plannedEnd: v.end,
+      actualStart: start,
+      actualEnd: end,
+      statusReason: v.statusReason,
+      deviationComment: v.deviationComment,
+      correctionReason: v.correctionReason,
+      signed: v.signature,
+      highlights: [
+        if (v.status == 'cancelled' || v.status == 'missed') v.status,
+        if (v.status == 'completed' &&
+            start != null &&
+            end != null &&
+            needsDeviationComment(
+              visitDeviationMinutes(
+                plannedStart: v.start,
+                plannedEnd: v.end,
+                actualStart: start,
+                stop: end,
+              ),
+            ))
+          'deviation',
+      ],
+      reviewedAt: _demoReleased.contains(v.id) ? DateTime.now() : null,
+      reviewedByName: _demoReleased.contains(v.id) ? userName : '',
+    );
+  }
+
+  /// The visits of [day] with their plan and actual times, for the day review.
+  Future<ReviewDay> visitReview(DateTime day) async {
+    if (connected) return _api.visitReview(day);
+    return ReviewDay(day, [
+      for (final v in visits)
+        if (v.start.year == day.year &&
+            v.start.month == day.month &&
+            v.start.day == day.day)
+          _demoReview(v),
+    ]);
+  }
+
+  /// Releases the [visits] to billing, each on its own.
+  Future<ReleaseResult> releaseVisits(List<ReviewVisit> visits) async {
+    if (connected) return _api.releaseVisits([for (final v in visits) v.id]);
+    final releasable = visits.where((v) => v.canRelease).toList();
+    _demoReleased.addAll(releasable.map((v) => v.id));
+    return ReleaseResult(
+      released: releasable.length,
+      refusals: [
+        for (final v in visits)
+          if (!v.finished) 'Der Einsatz ist noch nicht abgeschlossen und lässt sich noch nicht freigeben.',
+      ],
+    );
+  }
+
+  final _demoLockedMonths = <String>{};
+
+  /// How far [month] is reviewed and signed, and what keeps its release.
+  Future<MonthOverview> monthOverview(DateTime month) async {
+    if (connected) return _api.monthOverview(month);
+    final inMonth = [
+      for (final v in visits)
+        if (v.start.year == month.year && v.start.month == month.month) v,
+    ];
+    final locked = _demoLockedMonths.contains(apiMonth(month));
+    return MonthOverview(
+      month: DateTime(month.year, month.month),
+      visitCount: inMonth.length,
+      reviewedCount: inMonth.where((v) => _demoReleased.contains(v.id)).length,
+      locked: locked,
+      proofs: [
+        for (final c in clients)
+          if (_demoProof(c, month) case final p when p.visitCount > 0) p,
+      ],
+      openVisits: [
+        for (final v in inMonth)
+          if (!_demoReleased.contains(v.id))
+            OpenVisit(
+              visitId: v.id,
+              clientName: v.clientName,
+              plannedStart: v.start,
+              notCompleted: v.status == 'planned' || v.status == 'in_progress',
+            ),
+      ],
+    );
+  }
+
+  /// Releases [month] for billing, or refuses while something is open.
+  Future<MonthRelease> releaseMonth(DateTime month) async {
+    if (connected) return _api.releaseMonth(month);
+    final overview = await monthOverview(month);
+    if (!overview.releasable) {
+      throw const ApiError(
+        'Der Monat lässt sich noch nicht freigeben.',
+        status: 409,
+        reason: 'month_open',
+      );
+    }
+    _demoLockedMonths.add(apiMonth(month));
+    return MonthRelease(locked: overview.proofs.length);
+  }
+
+  /// Sets the actual times of [visit] in the day review, which takes back its
+  /// release.
+  Future<void> correctReviewedTimes(
+    ReviewVisit visit, {
+    required DateTime start,
+    required DateTime end,
+    required String reason,
+    String lockedMonthReason = '',
+  }) async {
+    if (connected) {
+      return _api.correctReviewedTimes(
+        visit.id,
+        start: start,
+        end: end,
+        reason: reason,
+        lockedMonthReason: lockedMonthReason,
+      );
+    }
+    _demoReleased.remove(visit.id);
+    final demo = visits.firstWhere((v) => v.id == visit.id);
+    return correctVisitTimes(demo, start: start, end: end, reason: reason);
   }
 
   Future<List<BillingRunGroup>> billingRunPreview(DateTime month) =>
@@ -1916,6 +2141,7 @@ class AppState extends ChangeNotifier {
     required DateTime start,
     required DateTime end,
     required String reason,
+    String lockedMonthReason = '',
   }) => _saveVisit(
     visit,
     () => _api.correctVisitTimes(
@@ -1923,6 +2149,7 @@ class AppState extends ChangeNotifier {
       start: start,
       end: end,
       reason: reason,
+      lockedMonthReason: lockedMonthReason,
     ),
     visit.copyWith(
       status: 'completed',

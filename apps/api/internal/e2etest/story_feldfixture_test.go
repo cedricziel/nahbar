@@ -34,6 +34,7 @@ type feldFixture struct {
 	clientID      string
 	clientName    string
 	employeeID    string
+	team          string
 	homeLabel     string
 	day           time.Time
 	visits        map[int]feldVisit
@@ -41,9 +42,17 @@ type feldFixture struct {
 
 func newFeldFixture(t *testing.T, office *session, clientAt, homeAt feldSpot) *feldFixture {
 	t.Helper()
+	return newFeldFixtureIn(t, office, clientAt, homeAt, e2ePrefix)
+}
+
+// newFeldFixtureIn puts the E2E employee into the given team. A story that
+// releases a whole month needs a team of its own, because a release covers
+// every visit of the team and the shared E2E team holds the visits of all runs.
+func newFeldFixtureIn(t *testing.T, office *session, clientAt, homeAt feldSpot, team string) *feldFixture {
+	t.Helper()
 	now := time.Now().In(time.Local)
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.Local)
-	f := &feldFixture{office: office, run: strings.ToLower(rand.Text()[:8]), homeLabel: "Testweg 2, 40217 Düsseldorf"}
+	f := &feldFixture{office: office, run: strings.ToLower(rand.Text()[:8]), team: team, homeLabel: "Testweg 2, 40217 Düsseldorf"}
 
 	for _, st := range office.must(t, http.StatusOK, "GET", "/api/v1/service-types", nil).items(t) {
 		if active, _ := st["active"].(bool); active {
@@ -72,7 +81,7 @@ func newFeldFixture(t *testing.T, office *session, clientAt, homeAt feldSpot) *f
 	employee := map[string]any{
 		"firstName": e2ePrefix, "lastName": "Feld " + f.run, "email": "e2e-feld-" + f.run + "@example.invalid",
 		"employmentType": "full_time", "weeklyHours": 40, "vacationDays": 30, "qualifications": []any{},
-		"team": e2ePrefix, "location": "Düsseldorf", "homeAddress": f.homeLabel,
+		"team": team, "location": "Düsseldorf", "homeAddress": f.homeLabel,
 		"homeLat": homeAt.lat, "homeLng": homeAt.lng, "startDate": day(today.AddDate(0, -3, 0)), "active": true,
 	}
 	f.employeeID = office.must(t, http.StatusCreated, "POST", "/api/v1/employees", employee).object(t)["id"].(string)
@@ -87,6 +96,19 @@ func newFeldFixture(t *testing.T, office *session, clientAt, homeAt feldSpot) *f
 		}
 	}
 	return f
+}
+
+// inLastMonth moves the fixture to the Wednesday of the last full week of the
+// previous month. Invoices for such a month need no release: the monthly
+// release applies from the month the tenant was created in, and the instance
+// is seeded after its migration.
+func (f *feldFixture) inLastMonth() {
+	now := time.Now().In(time.Local)
+	sunday := time.Date(now.Year(), now.Month(), 0, 0, 0, 0, 0, time.Local)
+	for sunday.Weekday() != time.Sunday {
+		sunday = sunday.AddDate(0, 0, -1)
+	}
+	f.day = sunday.AddDate(0, 0, -4)
 }
 
 // plan creates one one-hour assignment per hour on the fixture's day and
@@ -145,10 +167,19 @@ func (f *feldFixture) publish(t *testing.T) {
 // blocked again when the test finishes.
 func (f *feldFixture) login(t *testing.T) *session {
 	t.Helper()
-	email := "e2e-login-feld-" + f.run + "@example.invalid"
-	created := f.office.must(t, http.StatusCreated, "POST", "/api/v1/users", map[string]any{
-		"email": email, "role": "field", "employeeId": f.employeeID,
-	}).object(t)
+	return f.loginAs(t, "field", map[string]any{"employeeId": f.employeeID})
+}
+
+// loginAs invites a login with the role, linked as given, redeems the link and
+// signs in. The login is blocked again when the test finishes.
+func (f *feldFixture) loginAs(t *testing.T, role string, link map[string]any) *session {
+	t.Helper()
+	email := "e2e-login-" + role + "-" + f.run + "-" + strings.ToLower(rand.Text()[:4]) + "@example.invalid"
+	body := map[string]any{"email": email, "role": role}
+	for k, v := range link {
+		body[k] = v
+	}
+	created := f.office.must(t, http.StatusCreated, "POST", "/api/v1/users", body).object(t)
 	userID := created["user"].(map[string]any)["id"].(string)
 	t.Cleanup(func() { f.office.must(t, http.StatusOK, "POST", "/api/v1/users/"+userID+"/block", nil) })
 
@@ -156,10 +187,10 @@ func (f *feldFixture) login(t *testing.T) *session {
 	anon := &session{base: f.office.base}
 	anon.must(t, http.StatusNoContent, "POST", "/api/v1/auth/set-password",
 		map[string]string{"token": created["link"].(map[string]any)["token"].(string), "password": password})
-	employee := &session{base: f.office.base, email: email}
-	res := employee.must(t, http.StatusOK, "POST", "/api/v1/auth/login", map[string]string{"email": email, "password": password})
-	employee.token = res.object(t)["token"].(string)
-	return employee
+	user := &session{base: f.office.base, email: email}
+	res := user.must(t, http.StatusOK, "POST", "/api/v1/auth/login", map[string]string{"email": email, "password": password})
+	user.token = res.object(t)["token"].(string)
+	return user
 }
 
 // feldBody is a check-in or check-out body recorded at the given time and place.

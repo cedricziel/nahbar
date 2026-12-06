@@ -1,0 +1,108 @@
+import 'api_mapping.dart';
+
+/// One visit in the day review: what was planned, what happened and whether
+/// the team lead released it.
+class ReviewVisit {
+  ReviewVisit({
+    required this.id,
+    required this.clientName,
+    required this.employeeName,
+    required this.serviceName,
+    required this.status,
+    required this.plannedStart,
+    required this.plannedEnd,
+    this.actualStart,
+    this.actualEnd,
+    this.statusReason = '',
+    this.deviationComment = '',
+    this.correctionReason = '',
+    this.signed = false,
+    this.highlights = const [],
+    this.reviewedAt,
+    this.reviewedByName = '',
+  });
+
+  ReviewVisit.fromJson(Json data)
+    : id = data['id'] as String? ?? '',
+      clientName = data['clientName'] as String? ?? '',
+      employeeName = data['employeeName'] as String? ?? '',
+      serviceName = data['serviceName'] as String? ?? '',
+      status = data['status'] as String? ?? 'planned',
+      plannedStart = _time(data['plannedStart'])!,
+      plannedEnd = _time(data['plannedEnd'])!,
+      actualStart = _time(data['actualStart']),
+      actualEnd = _time(data['actualEnd']),
+      statusReason = data['statusReason'] as String? ?? '',
+      deviationComment = data['deviationComment'] as String? ?? '',
+      correctionReason = data['correctionReason'] as String? ?? '',
+      signed = data['signed'] == true,
+      highlights = [
+        for (final h in data['highlights'] as List<dynamic>? ?? const [])
+          h as String,
+      ],
+      reviewedAt = _time(data['reviewedAt']),
+      reviewedByName = data['reviewedByName'] as String? ?? '';
+
+  final String id;
+  final String clientName;
+  final String employeeName;
+  final String serviceName;
+  final String status;
+  final DateTime plannedStart;
+  final DateTime plannedEnd;
+  final DateTime? actualStart;
+  final DateTime? actualEnd;
+  final String statusReason;
+  final String deviationComment;
+  final String correctionReason;
+  final bool signed;
+
+  /// What stands out against the plan: `deviation`, `cancelled`, `missed`.
+  final List<String> highlights;
+  final DateTime? reviewedAt;
+  final String reviewedByName;
+
+  bool get reviewed => reviewedAt != null;
+
+  /// A visit that is still planned or running cannot be released yet.
+  bool get finished => status != 'planned' && status != 'in_progress';
+
+  bool get canRelease => finished && !reviewed;
+
+  bool get deviates => highlights.contains('deviation');
+
+  /// The comment the team lead should read first: why the visit was called
+  /// off, or why it deviated.
+  String get note => statusReason.isNotEmpty ? statusReason : deviationComment;
+
+  static DateTime? _time(Object? value) =>
+      DateTime.tryParse(value as String? ?? '')?.toLocal();
+}
+
+/// The day review of one day.
+class ReviewDay {
+  ReviewDay(this.day, this.visits);
+
+  final DateTime day;
+  final List<ReviewVisit> visits;
+
+  Iterable<ReviewVisit> get releasable => visits.where((v) => v.canRelease);
+  int get reviewedCount => visits.where((v) => v.reviewed).length;
+}
+
+/// What a bulk release did: how many visits it released and why it left the
+/// others.
+class ReleaseResult {
+  ReleaseResult({required this.released, this.refusals = const []});
+
+  ReleaseResult.fromJson(Json data)
+    : released = (data['released'] as List<dynamic>? ?? const []).length,
+      refusals = [
+        for (final r in jsonRows(data['refused'])) r['message'] as String,
+      ];
+
+  final int released;
+
+  /// The German reason of each refused visit.
+  final List<String> refusals;
+}

@@ -11,6 +11,10 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
+// signatureSourceSQL is where the visit's signature was given; visits signed
+// before the source was recorded were signed at check-out.
+const signatureSourceSQL = `CASE WHEN v.signature_data='' THEN '' ELSE COALESCE(NULLIF(v.signature_source,''),'carer_device') END`
+
 const visitSelect = `
 	SELECT v.id::text, v.client_id::text, c.first_name || ' ' || c.last_name,
 	       c.street, c.zip, c.city, c.phone,
@@ -21,7 +25,8 @@ const visitSelect = `
 	       COALESCE(v.invoice_id::text,''),
 	       ` + publishStateSQL + `, v.original_employee_id::text, oe.first_name || ' ' || oe.last_name,
 	       v.actual_start IS NOT NULL AND v.start_lat IS NULL, v.actual_end IS NOT NULL AND v.end_lat IS NULL,
-	       v.status_reason, v.short_notice, v.correction_reason, v.manual_entry, v.deviation_comment
+	       v.status_reason, v.short_notice, v.correction_reason, v.manual_entry, v.deviation_comment,
+	       v.signed_at, ` + signatureSourceSQL + `
 	FROM visits v
 	JOIN clients c ON c.id=v.client_id
 	JOIN employees e ON e.id=v.employee_id
@@ -177,16 +182,17 @@ func (s *Server) checkIn(w http.ResponseWriter, r *http.Request) {
 	var (
 		employeeID, clientID, status, invoiceID, originalID string
 		published                                           bool
+		plannedStart                                        time.Time
 	)
 	// The row lock lasts until the request commits, so a handover to a
 	// substitute cannot land between this authorisation and the write below.
 	err := s.q(r).QueryRow(r.Context(), `
 		SELECT v.employee_id::text, v.client_id::text, v.status, COALESCE(v.invoice_id::text,''),
-		       COALESCE(v.original_employee_id::text,''), v.published_at IS NOT NULL
+		       COALESCE(v.original_employee_id::text,''), v.published_at IS NOT NULL, v.planned_start
 		FROM visits v
 		WHERE v.tenant_id=$1 AND v.id=$2
 		FOR NO KEY UPDATE OF v`, c.TenantID, id).
-		Scan(&employeeID, &clientID, &status, &invoiceID, &originalID, &published)
+		Scan(&employeeID, &clientID, &status, &invoiceID, &originalID, &published, &plannedStart)
 	if err != nil || (ownOnly(c, "einsaetze.durchfuehren") && !published) {
 		fail(w, http.StatusNotFound, "visit not found")
 		return
@@ -197,6 +203,9 @@ func (s *Server) checkIn(w http.ResponseWriter, r *http.Request) {
 	}
 	if !visitScopeOK(c, "einsaetze.durchfuehren", employeeID, clientID) {
 		rejectForeignVisit(w, c, originalID)
+		return
+	}
+	if s.failIfMonthLocked(w, r, clientID, plannedStart) {
 		return
 	}
 	if invoiceID != "" {
@@ -273,6 +282,9 @@ func (s *Server) checkOut(w http.ResponseWriter, r *http.Request) {
 		rejectForeignVisit(w, c, originalID)
 		return
 	}
+	if s.failIfMonthLocked(w, r, clientID, plannedStart) {
+		return
+	}
 	if invoiceID != "" {
 		failSyncConflict(w, "invoiced", "visit is already invoiced")
 		return
@@ -307,6 +319,8 @@ func (s *Server) checkOut(w http.ResponseWriter, r *http.Request) {
 		UPDATE visits SET status='completed', actual_end=$1, end_lat=$2, end_lng=$3, end_accuracy=$4,
 		       notes=CASE WHEN $5 <> '' THEN $5 ELSE notes END,
 		       signature_data=CASE WHEN $6 <> '' THEN $6 ELSE signature_data END,
+		       signed_at=CASE WHEN $6 <> '' THEN $1 ELSE signed_at END,
+		       signature_source=CASE WHEN $6 <> '' THEN 'carer_device' ELSE signature_source END,
 		       photo_urls=CASE WHEN $7::jsonb <> '[]'::jsonb THEN $7::jsonb ELSE photo_urls END,
 		       voice_note_url=CASE WHEN $8 <> '' THEN $8 ELSE voice_note_url END,
 		       deviation_comment=$12,
@@ -353,6 +367,21 @@ func failDeviationComment(w http.ResponseWriter, minutes int) {
 	})
 }
 
+// failIfMonthLocked answers a request from a device with the conflict "locked"
+// when the visit's month was released for billing, and says so. A check-in or
+// check-out, even one queued offline, does not change a released month.
+func (s *Server) failIfMonthLocked(w http.ResponseWriter, r *http.Request, clientID string, plannedStart time.Time) bool {
+	locked, err := s.env(r).monthIsLocked(clientID, plannedStart)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not check the month")
+		return true
+	}
+	if locked {
+		failSyncConflict(w, "locked", "month is locked")
+	}
+	return locked
+}
+
 // failSyncConflict rejects a change the visit's current state no longer allows. The
 // reason is a stable code the field app maps to its conflict list.
 func failSyncConflict(w http.ResponseWriter, reason, message string) {
@@ -366,6 +395,7 @@ var syncConflictTexts = map[string]string{
 	"completed":   "Der Einsatz ist bereits abgeschlossen.",
 	"reassigned":  "Der Einsatz wurde einer Kollegin oder einem Kollegen übergeben.",
 	"not_started": "Der Einsatz wurde noch nicht gestartet.",
+	"locked":      "Der Monat wurde inzwischen zur Abrechnung freigegeben.",
 	"limit":       fmt.Sprintf("Zu diesem Einsatz sind höchstens %d Anhänge möglich.", maxAttachmentsPerVisit),
 }
 
@@ -398,7 +428,8 @@ func scanVisit(row interface{ Scan(...any) error }) (Visit, error) {
 		&item.SignatureData, &photos, &item.VoiceNoteURL, &item.InvoiceID,
 		&item.PublishState, &item.OriginalEmployeeID, &item.OriginalEmployeeName,
 		&item.StartPositionMissing, &item.EndPositionMissing,
-		&item.StatusReason, &item.ShortNotice, &item.CorrectionReason, &item.ManualEntry, &item.DeviationComment)
+		&item.StatusReason, &item.ShortNotice, &item.CorrectionReason, &item.ManualEntry, &item.DeviationComment,
+		&item.SignedAt, &item.SignatureSource)
 	if err != nil {
 		return item, err
 	}
@@ -421,6 +452,11 @@ type clientVisit struct {
 	PlannedEnd   time.Time `json:"plannedEnd"`
 	Status       string    `json:"status"`
 	PublishState string    `json:"publishState"`
+	// Signed is whether the client's signature is on the visit; the image
+	// stays with the care service.
+	Signed          bool       `json:"signed"`
+	SignedAt        *time.Time `json:"signedAt,omitempty"`
+	SignatureSource string     `json:"signatureSource"`
 }
 
 // visitFor returns the view of v the caller may see.
@@ -432,6 +468,7 @@ func visitFor(c *Caller, v Visit) any {
 		ID: v.ID, ClientID: v.ClientID, ClientName: v.ClientName, ServiceName: v.ServiceName,
 		EmployeeName: v.employeeFirstName, PlannedStart: v.PlannedStart, PlannedEnd: v.PlannedEnd,
 		Status: v.Status, PublishState: v.PublishState,
+		Signed: v.SignatureData != "", SignedAt: v.SignedAt, SignatureSource: v.SignatureSource,
 	}
 }
 

@@ -15,4 +15,18 @@ func (s *Server) einsaetzeRoutes(m moduleRouter) {
 	m.get("/visits/{id}/attachments/{attachmentId}", "anhaenge.lesen", s.downloadAttachment)
 
 	m.get("/clients/{id}/proof.pdf", "leistungsnachweise.lesen", s.clientProofPDF)
+
+	m.post("/visits/{id}/client-signature", "leistungsnachweise.lesen", s.signVisitAsClient)
+	m.get("/clients/{id}/care-proof", "", s.getCareProof)
+	m.post("/clients/{id}/care-proof/signature", "leistungsnachweise.lesen", s.signCareProof)
+	m.put("/clients/{id}/care-proof/paper", "leistungen.freigeben", s.notePaperSignature)
+	m.delete("/clients/{id}/care-proof/paper", "leistungen.freigeben", s.withdrawPaperSignature)
+	m.get("/care-proofs", "leistungen.freigeben", s.listCareProofs)
+	m.get("/care-proofs/overview", "leistungen.freigeben", s.careProofOverview)
+	m.post("/care-proofs/release", "leistungen.freigeben", s.releaseMonth)
+
+	m.get("/visit-review", "leistungen.freigeben", s.listVisitReview)
+	m.post("/visit-review/release", "leistungen.freigeben", s.releaseVisits)
+	m.post("/visits/{id}/review", "leistungen.freigeben", s.reviewVisit)
+	m.put("/visits/{id}/review-times", "leistungen.freigeben", s.correctReviewedTimes)
 }

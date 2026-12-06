@@ -367,7 +367,11 @@ type Visit struct {
 	ManualEntry bool `json:"manualEntry"`
 	// Why the visit ran more than 30 minutes over or under its plan, written at
 	// check-out; apart from the optional report in Notes.
-	DeviationComment  string `json:"deviationComment"`
+	DeviationComment string `json:"deviationComment"`
+	// When the visit was signed and where: "carer_device" at check-out,
+	// "client_app" in the client's own app; empty while unsigned.
+	SignedAt          *time.Time `json:"signedAt,omitempty"`
+	SignatureSource   string     `json:"signatureSource"`
 	employeeFirstName string
 }
 

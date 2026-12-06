@@ -10,10 +10,11 @@ import (
 )
 
 type rescheduleRequest struct {
-	Date       string `json:"date"`
-	StartTime  string `json:"startTime"`
-	EndTime    string `json:"endTime"`
-	EmployeeID string `json:"employeeId"`
+	Date              string `json:"date"`
+	StartTime         string `json:"startTime"`
+	EndTime           string `json:"endTime"`
+	EmployeeID        string `json:"employeeId"`
+	LockedMonthReason string `json:"lockedMonthReason"`
 }
 
 func (s *Server) rescheduleVisit(w http.ResponseWriter, r *http.Request) {
@@ -49,15 +50,15 @@ func (e actionEnv) rescheduleVisit(id string, req rescheduleRequest) (visitMoveR
 	}
 
 	var (
-		currentID, status, team, currentQuals string
-		occurrence                            time.Time
+		currentID, clientID, status, team, currentQuals string
+		occurrence, plannedStart                        time.Time
 	)
 	err = e.Q.QueryRow(e.Ctx, `
-		SELECT v.employee_id::text, v.status, e.team, e.qualifications::text,
-		       COALESCE(v.rescheduled_from, v.planned_start::date)
+		SELECT v.employee_id::text, v.client_id::text, v.status, e.team, e.qualifications::text,
+		       COALESCE(v.rescheduled_from, v.planned_start::date), v.planned_start
 		FROM visits v JOIN employees e ON e.id=v.employee_id
 		WHERE v.tenant_id=$1 AND v.id=$2 FOR UPDATE OF v`, c.TenantID, id).
-		Scan(&currentID, &status, &team, &currentQuals, &occurrence)
+		Scan(&currentID, &clientID, &status, &team, &currentQuals, &occurrence, &plannedStart)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return visitMoveResult{}, refuse(http.StatusNotFound, "visit not found")
 	}
@@ -66,6 +67,16 @@ func (e actionEnv) rescheduleVisit(id string, req rescheduleRequest) (visitMoveR
 	}
 	if !canManageTeam(c, "einsaetze.umplanen", team, currentID) {
 		return visitMoveResult{}, refuse(http.StatusForbidden, "visit belongs to another team")
+	}
+	var lockNote string
+	for _, at := range []time.Time{plannedStart, start} {
+		note, refusal := e.guardLockedMonth(clientID, at, team, currentID, req.LockedMonthReason)
+		if refusal != nil {
+			return visitMoveResult{}, refusal
+		}
+		if note != "" {
+			lockNote = note
+		}
 	}
 	if status != "planned" {
 		return visitMoveResult{}, refuse(http.StatusConflict, "only planned visits can be rescheduled")
@@ -120,8 +131,8 @@ func (e actionEnv) rescheduleVisit(id string, req rescheduleRequest) (visitMoveR
 		WHERE tenant_id=$4 AND id=$5`, start, end, target, c.TenantID, id); err != nil {
 		return visitMoveResult{}, refuse(http.StatusInternalServerError, "could not reschedule visit")
 	}
-	e.audit("reschedule", "visit", id, nil, map[string]any{
-		"date": req.Date, "startTime": req.StartTime, "endTime": req.EndTime, "employeeId": target, "warnings": warnings})
+	e.audit("reschedule", "visit", id, nil, withLockNote(map[string]any{
+		"date": req.Date, "startTime": req.StartTime, "endTime": req.EndTime, "employeeId": target, "warnings": warnings}, lockNote))
 	item, refusal := e.loadVisit(id)
 	if refusal != nil {
 		return visitMoveResult{}, refusal

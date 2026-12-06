@@ -139,6 +139,13 @@ func (e actionEnv) previewClient(m billingMonth, cand billingCandidate, bankDeta
 		out.payerKey = *plan.PayerID
 	}
 	add := func(refusal *actionError) { out.Blockers = append(out.Blockers, blockerOf(refusal)) }
+	unreleased, err := e.monthsNotReleased(cand.ID, []time.Time{time.Date(m.Start.Year(), m.Start.Month(), 1, 0, 0, 0, 0, time.Local)})
+	if err != nil {
+		return out, err
+	}
+	if len(unreleased) > 0 {
+		add(refuseMonthNotReleased(unreleased))
+	}
 	if !bankDetails {
 		add(refuseMissingBankDetails())
 	}
@@ -154,7 +161,7 @@ func (e actionEnv) previewClient(m billingMonth, cand billingCandidate, bankDeta
 	if !toPayer {
 		return out, nil
 	}
-	err := e.savepoint(func(sp actionEnv) (bool, error) {
+	err = e.savepoint(func(sp actionEnv) (bool, error) {
 		draft, refusal := sp.generateInvoice(m.request(cand.ID))
 		if refusal != nil {
 			add(refusal)

@@ -415,6 +415,13 @@ func (e actionEnv) issueInvoice(id string, req issueInvoiceRequest) (Invoice, *a
 	if lineCount == 0 {
 		return Invoice{}, refuse(http.StatusConflict, "invoice has no lines")
 	}
+	unreleased, err := e.invoiceMonthsNotReleased(id, clientID)
+	if err != nil {
+		return Invoice{}, refuse(http.StatusInternalServerError, "could not check the month release")
+	}
+	if len(unreleased) > 0 {
+		return Invoice{}, refuseMonthNotReleased(unreleased)
+	}
 	if !hasBankDetails(holder, iban) {
 		return Invoice{}, refuseMissingBankDetails()
 	}

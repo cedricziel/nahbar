@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../app_state.dart';
 import '../models.dart';
+import '../visit_review_model.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'form_dialog.dart';
@@ -142,8 +143,46 @@ Future<void> _show(BuildContext context, Widget dialog, String done) async {
   if (saved ?? false) messenger.showSnackBar(SnackBar(content: Text(done)));
 }
 
-Future<void> showVisitTimesDialog(BuildContext context, Visit visit) =>
-    _show(context, _TimesDialog(visit), 'Zeiten korrigiert.');
+Future<void> showVisitTimesDialog(BuildContext context, Visit visit) => _show(
+  context,
+  _TimesDialog(
+    label: '${visit.clientName} · ${visit.serviceName}',
+    start: visit.actualStart ?? visit.start,
+    end: visit.actualEnd ?? visit.end,
+    save: (start, end, reason, lockedMonthReason) => appState.correctVisitTimes(
+      visit,
+      start: start,
+      end: end,
+      reason: reason,
+      lockedMonthReason: lockedMonthReason,
+    ),
+  ),
+  'Zeiten korrigiert.',
+);
+
+/// The correction the day review offers the team lead; it takes back the
+/// release of [visit].
+Future<void> showReviewTimesDialog(
+  BuildContext context,
+  ReviewVisit visit, {
+  AppState? state,
+}) => _show(
+  context,
+  _TimesDialog(
+    label: '${visit.clientName} · ${visit.serviceName}',
+    start: visit.actualStart ?? visit.plannedStart,
+    end: visit.actualEnd ?? visit.plannedEnd,
+    save: (start, end, reason, lockedMonthReason) =>
+        (state ?? appState).correctReviewedTimes(
+          visit,
+          start: start,
+          end: end,
+          reason: reason,
+          lockedMonthReason: lockedMonthReason,
+        ),
+  ),
+  'Zeiten korrigiert. Der Einsatz ist wieder ungeprüft.',
+);
 
 /// [missed] marks the visit as not held; otherwise the client cancelled.
 Future<void> showVisitCancelDialog(
@@ -160,8 +199,27 @@ Future<void> showManualVisitDialog(BuildContext context) =>
     _show(context, const _ManualVisitDialog(), 'Einsatz nachgetragen.');
 
 class _TimesDialog extends StatefulWidget {
-  const _TimesDialog(this.visit);
-  final Visit visit;
+  const _TimesDialog({
+    required this.label,
+    required this.start,
+    required this.end,
+    required this.save,
+  });
+
+  /// What the correction is for, shown above the fields.
+  final String label;
+  final DateTime start;
+  final DateTime end;
+
+  /// Saves the times; [lockedMonthReason] is the justification the API asks
+  /// for once the visit's month was released for billing.
+  final Future<void> Function(
+    DateTime start,
+    DateTime end,
+    String reason,
+    String lockedMonthReason,
+  )
+  save;
 
   @override
   State<_TimesDialog> createState() => _TimesDialogState();
@@ -169,45 +227,59 @@ class _TimesDialog extends StatefulWidget {
 
 class _TimesDialogState extends State<_TimesDialog>
     with SaveFlow<_TimesDialog> {
-  late final _range = _TimeRange(
-    widget.visit.actualStart ?? widget.visit.start,
-    widget.visit.actualEnd ?? widget.visit.end,
-  );
+  late final _range = _TimeRange(widget.start, widget.end);
   final _reason = TextEditingController();
+  final _lockReason = TextEditingController();
 
   @override
   void dispose() {
     _reason.dispose();
+    _lockReason.dispose();
     super.dispose();
   }
+
+  /// The API refused for want of a justification: the month is released.
+  bool get _needsLockReason =>
+      serverError?.reason == 'locked_justification_required';
 
   @override
   Widget build(BuildContext context) => FormDialog(
     title: 'Zeiten korrigieren',
     saveLabel: 'Speichern',
     saving: saving,
-    canSave: _reason.text.trim().isNotEmpty && _range.problem == null,
+    canSave:
+        _reason.text.trim().isNotEmpty &&
+        _range.problem == null &&
+        (!_needsLockReason || _lockReason.text.trim().isNotEmpty),
     onSave: () => submit(
       {},
-      () => appState.correctVisitTimes(
-        widget.visit,
-        start: _range.start,
-        end: _range.end,
-        reason: _reason.text.trim(),
+      () => widget.save(
+        _range.start,
+        _range.end,
+        _reason.text.trim(),
+        _lockReason.text.trim(),
       ),
     ),
     error: error,
     children: [
-      Text(
-        '${widget.visit.clientName} · ${widget.visit.serviceName}',
-        style: AppText.small,
-      ),
+      Text(widget.label, style: AppText.small),
       _TimeRangeFields(
         range: _range,
         enabled: !saving,
         onChanged: () => setState(() {}),
       ),
       _reasonField(_reason, () => setState(() {}), enabled: !saving),
+      if (_needsLockReason)
+        TextField(
+          key: const Key('lock-reason'),
+          controller: _lockReason,
+          enabled: !saving,
+          maxLines: 2,
+          onChanged: (_) => setState(() {}),
+          decoration: const InputDecoration(
+            labelText: 'Begründung für den freigegebenen Monat',
+          ),
+        ),
     ],
   );
 }

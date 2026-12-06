@@ -2,14 +2,17 @@ import 'package:flutter/material.dart';
 
 import '../app_state.dart';
 import '../budget_account_view.dart';
+import '../care_proof_model.dart';
 import '../models.dart';
 import '../sign_out.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'invoices.dart';
+import 'signature_dialog.dart';
 
 /// „Meine Betreuung“: the home of a client login with its visits, the
-/// Entlastungsbetrag of this month and its invoices.
+/// Entlastungsbetrag of this month, the service proofs to sign and its
+/// invoices.
 class ClientHomePage extends StatelessWidget {
   const ClientHomePage({super.key, this.state});
   final AppState? state;
@@ -66,16 +69,23 @@ class ClientHomePage extends StatelessWidget {
                     const SizedBox(height: 16),
                     _Budget(client),
                     const SizedBox(height: 16),
+                    _Proofs(
+                      key: ValueKey(visits.where((v) => v.signature).length),
+                      app: app,
+                      client: client,
+                    ),
                     _VisitList(
                       title: 'Nächste Termine',
                       empty: 'Zurzeit sind keine Termine geplant.',
                       visits: upcoming.take(10).toList(),
+                      app: app,
                     ),
                     const SizedBox(height: 16),
                     _VisitList(
                       title: 'Vergangene Termine',
                       empty: 'Noch keine vergangenen Termine.',
                       visits: past.take(10).toList(),
+                      app: app,
                     ),
                     const SizedBox(height: 16),
                     _Invoices(app),
@@ -107,10 +117,12 @@ class _VisitList extends StatelessWidget {
     required this.title,
     required this.empty,
     required this.visits,
+    required this.app,
   });
   final String title;
   final String empty;
   final List<Visit> visits;
+  final AppState app;
 
   @override
   Widget build(BuildContext context) {
@@ -122,14 +134,15 @@ class _VisitList extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Text(empty, style: AppText.small),
             )
-          : Column(children: [for (final v in visits) _VisitRow(v)]),
+          : Column(children: [for (final v in visits) _VisitRow(v, app)]),
     );
   }
 }
 
 class _VisitRow extends StatelessWidget {
-  const _VisitRow(this.visit);
+  const _VisitRow(this.visit, this.app);
   final Visit visit;
+  final AppState app;
 
   @override
   Widget build(BuildContext context) {
@@ -175,6 +188,20 @@ class _VisitRow extends StatelessWidget {
                   carer.isEmpty ? 'Betreuungskraft folgt' : 'mit $carer',
                   style: AppText.small,
                 ),
+                if (visit.status == 'completed')
+                  visit.signature
+                      ? const Padding(
+                          padding: EdgeInsets.only(top: 4),
+                          child: StatusChip(
+                            'Unterschrieben',
+                            NahbarColors.green,
+                            soft: NahbarColors.greenSoft,
+                          ),
+                        )
+                      : TextButton(
+                          onPressed: () => _signVisit(context, app, visit),
+                          child: const Text('Unterschreiben'),
+                        ),
               ],
             ),
           ),
@@ -183,6 +210,141 @@ class _VisitRow extends StatelessWidget {
       ),
     );
   }
+}
+
+Future<void> _signVisit(BuildContext context, AppState app, Visit visit) async {
+  final data = await showSignatureDialog(
+    context,
+    title: 'Einsatz bestätigen',
+    message:
+        'Mit deiner Unterschrift bestätigst du den Einsatz am '
+        '${dateShort(visit.start)}, ${timeDe(visit.start)}–${timeDe(visit.end)}.',
+  );
+  if (data == null || !context.mounted) return;
+  await runApiAction(context, () => app.signOwnVisit(visit, data));
+}
+
+/// The service proofs of the last and the current month with visits: how many
+/// visits are signed and the button to sign the whole month at once.
+class _Proofs extends StatefulWidget {
+  const _Proofs({super.key, required this.app, required this.client});
+  final AppState app;
+  final Client client;
+
+  @override
+  State<_Proofs> createState() => _ProofsState();
+}
+
+class _ProofsState extends State<_Proofs> {
+  late Future<List<CareProof>> _proofs = _load();
+
+  Future<List<CareProof>> _load() async {
+    final now = DateTime.now();
+    final proofs = await Future.wait([
+      for (final month in [
+        DateTime(now.year, now.month - 1),
+        DateTime(now.year, now.month),
+      ])
+        widget.app.careProofOf(widget.client, month),
+    ]);
+    return [
+      for (final p in proofs)
+        if (p.visitCount > 0) p,
+    ];
+  }
+
+  Future<void> _signMonth(CareProof proof) async {
+    final data = await showSignatureDialog(
+      context,
+      title: 'Leistungsnachweis ${monthDe(proof.month)}',
+      message:
+          'Mit deiner Unterschrift bestätigst du die ${einsaetze(proof.visitCount)} '
+          'im ${monthDe(proof.month)}.',
+    );
+    if (data == null || !mounted) return;
+    final signed = await runApiAction(
+      context,
+      () => widget.app.signOwnMonth(proof.month, data),
+    );
+    if (!signed || !mounted) return;
+    final proofs = _load();
+    setState(() {
+      _proofs = proofs;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<List<CareProof>>(
+    future: _proofs,
+    builder: (context, snapshot) {
+      final proofs = snapshot.data ?? const <CareProof>[];
+      return Column(
+        children: [
+          for (final proof in proofs) ...[
+            SectionCard(
+              title: 'Leistungsnachweis ${monthDe(proof.month)}',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      _ProofChip(proof.status),
+                      Text(
+                        '${proof.signedVisits} von ${proof.visitCount} Einsätzen unterschrieben',
+                        style: AppText.small,
+                      ),
+                    ],
+                  ),
+                  if (proof.paperAt != null) ...[
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Deine Unterschrift liegt in Papierform vor.',
+                      style: AppText.small,
+                    ),
+                  ],
+                  if (proof.canSignMonth) ...[
+                    const SizedBox(height: 10),
+                    FilledButton(
+                      onPressed: () => _signMonth(proof),
+                      child: const Text('Monat unterschreiben'),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+          ],
+        ],
+      );
+    },
+  );
+}
+
+class _ProofChip extends StatelessWidget {
+  const _ProofChip(this.status);
+  final ProofStatus status;
+
+  @override
+  Widget build(BuildContext context) => switch (status) {
+    ProofStatus.open => StatusChip(
+      status.label,
+      NahbarColors.amber,
+      soft: NahbarColors.amberSoft,
+    ),
+    ProofStatus.signed => StatusChip(
+      status.label,
+      NahbarColors.green,
+      soft: NahbarColors.greenSoft,
+    ),
+    ProofStatus.locked => StatusChip(
+      status.label,
+      NahbarColors.blue,
+      soft: NahbarColors.blueSoft,
+    ),
+  };
 }
 
 class _Invoices extends StatelessWidget {

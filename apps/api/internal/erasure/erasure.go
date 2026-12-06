@@ -338,6 +338,7 @@ func eraseCareRecords(ctx context.Context, db DB, tenantID string, p Plan, now t
 		q(`SELECT erase_visit_attachments($1::uuid)`, p.ID),
 		q(`UPDATE visits SET notes='', signature_data='', photo_urls='[]', voice_note_url=''
 		 WHERE tenant_id=$1 AND client_id=$2`, tenantID, p.ID),
+		q(`UPDATE care_proofs SET signature_data='' WHERE tenant_id=$1 AND client_id=$2`, tenantID, p.ID),
 		q(`UPDATE clients SET care_records_erased_at=$3 WHERE tenant_id=$1 AND id=$2`, tenantID, p.ID, now),
 	}, append(rows.forget(tenantID, "visit_attachment"),
 		rows.scrub(tenantID, "visit", "notes", "signature_data", "photo_urls", "voice_note_url"))...)...)

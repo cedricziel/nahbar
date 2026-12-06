@@ -15,27 +15,27 @@ Ein AK ist erfüllt, wenn jedes Szenario, das es beschreibt, einen Story-Test ha
 
 | Bereich | Erfüllt | Anteil |
 |---|---|---|
-| Board, alle AK | 18/68 | 26 % |
-| Board, Phase 1 | 17/67 | 25 % |
+| Board, alle AK | 29/68 | 42 % |
+| Board, Phase 1 | 28/67 | 41 % |
 | Board, Phase 2 | 0/0 | – |
 | Board, Phase 3 | 1/1 | 100 % |
-| Spec-Backlog (Szenarien ohne Story-Bezug) | 16/636 | 2 % |
+| Spec-Backlog (Szenarien ohne Story-Bezug) | 17/636 | 2 % |
 
 ## Jobs
 
 | Job | Erfüllt | Job to be done |
 |---|---|---|
 | J1 | 2/12 | Mitarbeiter: Wenn ich beim Kunden ankomme, will ich den geplanten Einsatz und die Kundendaten sehen, damit ich richtig versorge. |
-| J2 | 5/13 | Mitarbeiter: Wenn ich eine Leistung erbracht habe, will ich sie mobil dokumentieren und quittieren lassen, damit sie abrechenbar ist. |
+| J2 | 9/13 | Mitarbeiter: Wenn ich eine Leistung erbracht habe, will ich sie mobil dokumentieren und quittieren lassen, damit sie abrechenbar ist. |
 | J3 | 4/9 | Mitarbeiter: Wenn ich zwischen Kunden fahre, will ich Fahrten automatisch erfasst haben, damit meine Fahrtkosten korrekt abgerechnet werden. |
-| J4 | 7/25 | Teamleitung: Wenn Kunden versorgt werden müssen, will ich Einsätze planen und freigeben, damit alle Termine abgedeckt sind. |
+| J4 | 14/25 | Teamleitung: Wenn Kunden versorgt werden müssen, will ich Einsätze planen und freigeben, damit alle Termine abgedeckt sind. |
 | J5 | 0/4 | Verwaltung: Wenn ein neuer Kunde kommt, will ich Kunde und Kostenträger anlegen, damit Leistungen geplant und abgerechnet werden können. |
-| J6 | 0/8 | Verwaltung: Wenn der Monat abgeschlossen ist, will ich Leistungen inkl. SGB-XI-Budget abrechnen und Rechnungen per E-Mail oder TI versenden. |
+| J6 | 3/8 | Verwaltung: Wenn der Monat abgeschlossen ist, will ich Leistungen inkl. SGB-XI-Budget abrechnen und Rechnungen per E-Mail oder TI versenden. |
 | J7 | 0/0 | Verwaltung: Wenn Zahlungen eingehen, will ich Avise und Bankexporte automatisch zuordnen und offene Posten mahnen, damit der Cashflow stimmt. |
 | J8 | 0/0 | Verwaltung: Wenn Mitarbeiter Dokumente schicken (Bescheid, Kostenzusage), will ich sie direkt beim Kunden ablegen. |
-| J9 | 1/11 | Teamleitung/Verwaltung: Ich will Dienstpläne, Zeiterfassung, Arbeitszeitkonten und Verträge an einem Ort führen. |
+| J9 | 5/11 | Teamleitung/Verwaltung: Ich will Dienstpläne, Zeiterfassung, Arbeitszeitkonten und Verträge an einem Ort führen. |
 | J10 | 0/0 | Geschäftsführung: Ich will Produktivität, Rentabilität und Cashflow jederzeit sehen, auch unterwegs auf dem iPad. |
-| J11 | 0/4 | Kunde: Ich will meine nächsten Termine, Rechnungen und mein SGB-XI-Budget sehen und Leistungen freigeben. |
+| J11 | 4/4 | Kunde: Ich will meine nächsten Termine, Rechnungen und mein SGB-XI-Budget sehen und Leistungen freigeben. |
 | J12 | 5/22 | Betrieb: Ich will Zugänge sicher vergeben und entziehen, Bestandsdaten übernehmen und Daten gesichert wissen. |
 
 ## Stories
@@ -147,62 +147,62 @@ Phase 3 · Jobs J2 · 1/1 AK erfüllt
 
 ### S7: Frau Meier unterschreibt mindestens monatlich den Leistungsnachweis, optional quittiert sie jeden Einsatz einzeln
 
-Phase 1 · Jobs J2, J11 · 0/4 AK erfüllt
+Phase 1 · Jobs J2, J11 · 4/4 AK erfüllt
 
-- ⏸ **AK1** Kundin kann jeden Einsatz jederzeit in der App unterschreiben.
-  - ⏸ [leistungsfreigabe: Einsatz einer anderen Kundin](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
-  - ⏸ [leistungsfreigabe: Einsatz noch nicht abgeschlossen](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
-  - ⏸ [leistungsfreigabe: Frau Meier unterschreibt einen Einsatz](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
-  - ⏸ [leistungsfreigabe: Nachträgliche Unterschrift](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
-- ⏸ **AK2** Spätestens zum Monatsende muss der Leistungsnachweis unterschrieben sein, sonst keine Freigabe zur Abrechnung.
-  - ⏸ [leistungsfreigabe: Alle Einsätze einzeln unterschrieben](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
-  - ⏸ [leistungsfreigabe: Freigabe mit Offenem](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
-  - ⏸ [leistungsfreigabe: Monatsunterschrift](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
-  - ⏸ [leistungsfreigabe: Rechnung vor der Monatsfreigabe](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
-  - ⏸ [leistungsfreigabe: Unterschrift fehlt](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
-  - ⏸ [monatsabrechnung: Monat noch nicht freigegeben](../../openspec/changes/monatsabrechnung/specs/monatsabrechnung/spec.md)
-- ⏸ **AK3** Alternativ Unterschrift auf Papier: Nicole markiert „Unterschrift liegt in Papierform vor“ (im Audit-Log).
-  - ⏸ [leistungsfreigabe: Betreuungskraft vermerkt Papier](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
-  - ⏸ [leistungsfreigabe: Nicole vermerkt Papier](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
-  - ⏸ [leistungsfreigabe: Papiervermerk zurücknehmen](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
-- ⏸ **AK4** Nicole sieht, wo Unterschriften fehlen.
-  - ⏸ [leistungsfreigabe: Kundin öffnet die Übersicht](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
-  - ⏸ [leistungsfreigabe: Nicole sieht fehlende Unterschriften](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
-  - ⏸ [leistungsfreigabe: Papier zählt als unterschrieben](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
+- ✅ **AK1** Kundin kann jeden Einsatz jederzeit in der App unterschreiben.
+  - ✅ [leistungsfreigabe: Einsatz einer anderen Kundin](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
+  - ✅ [leistungsfreigabe: Einsatz noch nicht abgeschlossen](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
+  - ✅ [leistungsfreigabe: Frau Meier unterschreibt einen Einsatz](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
+  - ✅ [leistungsfreigabe: Nachträgliche Unterschrift](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
+- ✅ **AK2** Spätestens zum Monatsende muss der Leistungsnachweis unterschrieben sein, sonst keine Freigabe zur Abrechnung.
+  - ✅ [leistungsfreigabe: Alle Einsätze einzeln unterschrieben](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
+  - ✅ [leistungsfreigabe: Freigabe mit Offenem](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
+  - ✅ [leistungsfreigabe: Monatsunterschrift](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
+  - ✅ [leistungsfreigabe: Rechnung vor der Monatsfreigabe](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
+  - ✅ [leistungsfreigabe: Unterschrift fehlt](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
+  - ✅ [monatsabrechnung: Monat noch nicht freigegeben](../../openspec/changes/monatsabrechnung/specs/monatsabrechnung/spec.md)
+- ✅ **AK3** Alternativ Unterschrift auf Papier: Nicole markiert „Unterschrift liegt in Papierform vor“ (im Audit-Log).
+  - ✅ [leistungsfreigabe: Betreuungskraft vermerkt Papier](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
+  - ✅ [leistungsfreigabe: Nicole vermerkt Papier](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
+  - ✅ [leistungsfreigabe: Papiervermerk zurücknehmen](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
+- ✅ **AK4** Nicole sieht, wo Unterschriften fehlen.
+  - ✅ [leistungsfreigabe: Kundin öffnet die Übersicht](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
+  - ✅ [leistungsfreigabe: Nicole sieht fehlende Unterschriften](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
+  - ✅ [leistungsfreigabe: Papier zählt als unterschrieben](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
 
 ### S8: Nicole prüft am Folgetag Einsatzdauer und Arbeitszeit und gibt den Einsatz zur Abrechnung frei
 
-Phase 1 · Jobs J4, J9 · 0/4 AK erfüllt
+Phase 1 · Jobs J4, J9 · 4/4 AK erfüllt
 
-- ⏸ **AK1** Nicole sieht alle Einsätze vom Vortag mit Plan- und Ist-Zeit.
-  - ⏸ [leistungsfreigabe: Einsätze des Vortags mit Plan und Ist](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
-- ⏸ **AK2** Abweichungen und Pflichtkommentare hervorgehoben.
-  - ⏸ [leistungsfreigabe: Abweichung hervorgehoben](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
-- ⏸ **AK3** Freigabe einzeln oder gesammelt.
-  - ⏸ [leistungsfreigabe: Betreuungskraft prüft Einsätze](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
-  - ⏸ [leistungsfreigabe: Einsatz einzeln freigeben](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
-  - ⏸ [leistungsfreigabe: Einsätze gesammelt freigeben](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
-  - ⏸ [leistungsfreigabe: Geplanter Einsatz freigeben](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
-  - ⏸ [leistungsfreigabe: Nicole prüft Einsätze eines anderen Teams](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
-- ⏸ **AK4** Zeiten korrigierbar, jede Korrektur im Audit-Log.
-  - ⏸ [leistungsfreigabe: Korrektur nach der Prüfung](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
-  - ⏸ [leistungsfreigabe: Korrektur ohne Grund](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
-  - ⏸ [leistungsfreigabe: Nicole korrigiert das Ende](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
+- ✅ **AK1** Nicole sieht alle Einsätze vom Vortag mit Plan- und Ist-Zeit.
+  - ✅ [leistungsfreigabe: Einsätze des Vortags mit Plan und Ist](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
+- ✅ **AK2** Abweichungen und Pflichtkommentare hervorgehoben.
+  - ✅ [leistungsfreigabe: Abweichung hervorgehoben](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
+- ✅ **AK3** Freigabe einzeln oder gesammelt.
+  - ✅ [leistungsfreigabe: Betreuungskraft prüft Einsätze](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
+  - ✅ [leistungsfreigabe: Einsatz einzeln freigeben](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
+  - ✅ [leistungsfreigabe: Einsätze gesammelt freigeben](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
+  - ✅ [leistungsfreigabe: Geplanter Einsatz freigeben](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
+  - ✅ [leistungsfreigabe: Nicole prüft Einsätze eines anderen Teams](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
+- ✅ **AK4** Zeiten korrigierbar, jede Korrektur im Audit-Log.
+  - ✅ [leistungsfreigabe: Korrektur nach der Prüfung](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
+  - ✅ [leistungsfreigabe: Korrektur ohne Grund](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
+  - ✅ [leistungsfreigabe: Nicole korrigiert das Ende](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
 
 ### S9: Anfang Folgemonat gibt Nicole die gesamte Leistungserfassung zur Abrechnung frei
 
-Phase 1 · Jobs J4, J6 · 0/3 AK erfüllt
+Phase 1 · Jobs J4, J6 · 3/3 AK erfüllt
 
-- ⏸ **AK1** Anfang Folgemonat Übersicht aller Einsätze des Vormonats.
-  - ⏸ [leistungsfreigabe: Übersicht Anfang Dezember](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
-- ⏸ **AK2** Freigabe erst, wenn alle Einsätze geprüft und Unterschriften vorliegen; Offenes wird angezeigt.
-  - ⏸ [leistungsfreigabe: Alles geprüft und unterschrieben](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
-  - ⏸ [leistungsfreigabe: Freigabe mit Offenem](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
-  - ⏸ [leistungsfreigabe: Rechnung nach der Monatsfreigabe](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
-- ⏸ **AK3** Nach Freigabe ist der Monat gesperrt; Änderungen nur mit Begründung, im Audit-Log.
-  - ⏸ [leistungsfreigabe: Kundin und Betreuungskraft im gesperrten Monat](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
-  - ⏸ [leistungsfreigabe: Änderung mit Begründung](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
-  - ⏸ [leistungsfreigabe: Änderung ohne Begründung](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
+- ✅ **AK1** Anfang Folgemonat Übersicht aller Einsätze des Vormonats.
+  - ✅ [leistungsfreigabe: Übersicht Anfang Dezember](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
+- ✅ **AK2** Freigabe erst, wenn alle Einsätze geprüft und Unterschriften vorliegen; Offenes wird angezeigt.
+  - ✅ [leistungsfreigabe: Alles geprüft und unterschrieben](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
+  - ✅ [leistungsfreigabe: Freigabe mit Offenem](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
+  - ✅ [leistungsfreigabe: Rechnung nach der Monatsfreigabe](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
+- ✅ **AK3** Nach Freigabe ist der Monat gesperrt; Änderungen nur mit Begründung, im Audit-Log.
+  - ✅ [leistungsfreigabe: Kundin und Betreuungskraft im gesperrten Monat](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
+  - ✅ [leistungsfreigabe: Änderung mit Begründung](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
+  - ✅ [leistungsfreigabe: Änderung ohne Begründung](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
 
 ### S10: Matthias prüft die Budgets, erstellt die Rechnungen und verschickt sie an die Kostenträger
 

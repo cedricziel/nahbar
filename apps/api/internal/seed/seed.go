@@ -503,6 +503,16 @@ func seedTenant(ctx context.Context, tx pgx.Tx, spec tenantSpec, index int, hash
 		}
 	}
 
+	// Everything before yesterday counts as reviewed, so the demo can walk the
+	// day review on yesterday's visits and release a month by noting the
+	// signatures of its clients.
+	if _, err := tx.Exec(ctx, `
+		UPDATE visits SET reviewed_at=actual_end
+		WHERE tenant_id=$1 AND status='completed' AND planned_start < $2`,
+		tenantID, today.AddDate(0, 0, -1)); err != nil {
+		return err
+	}
+
 	// One running visit for the demo field employee today, when one exists.
 	_, _ = tx.Exec(ctx, `
 		UPDATE visits SET status='in_progress', actual_start=now() - interval '25 minutes', actual_end=NULL

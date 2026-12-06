@@ -132,7 +132,8 @@ func (e *itEnv) newTenant(t *testing.T) tenantFx {
 	b := make([]byte, 6)
 	_, _ = rand.Read(b)
 	fx := tenantFx{Slug: "it-" + hex.EncodeToString(b), Tokens: map[string]string{}}
-	fx.ID = e.scalar(t, `INSERT INTO tenants (name, slug) VALUES ($1,$1) RETURNING id::text`, fx.Slug)
+	// Tests opt in to the monthly release by setting proof_gate_from; by default no month needs it.
+	fx.ID = e.scalar(t, `INSERT INTO tenants (name, slug, proof_gate_from) VALUES ($1,$1,'2999-01-01') RETURNING id::text`, fx.Slug)
 	t.Cleanup(func() { _, _ = e.owner.Exec(context.Background(), `DELETE FROM tenants WHERE id=$1`, fx.ID) })
 	fx.PayerID = e.scalar(t, `INSERT INTO payers (tenant_id, name, type) VALUES ($1,'Kasse','pflegekasse') RETURNING id::text`, fx.ID)
 	fx.ServiceID = e.scalar(t, `INSERT INTO service_types (tenant_id, code, name, category, price_cents)
