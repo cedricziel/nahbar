@@ -14,6 +14,14 @@ String? _optionalDate(DateTime? date) => date == null ? null : apiDate(date);
 
 String apiMonth(DateTime date) => DateFormat('yyyy-MM').format(date);
 
+/// The first day of the month the API names as `YYYY-MM`.
+DateTime monthOfApi(String key) {
+  final parts = key.split('-');
+  return parts.length == 2
+      ? DateTime(int.parse(parts[0]), int.parse(parts[1]))
+      : DateTime(1970);
+}
+
 extension _Fields on Json {
   String text(String key) => this[key] as String? ?? '';
   String? optionalText(String key) {

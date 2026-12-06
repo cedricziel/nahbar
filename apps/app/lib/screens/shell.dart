@@ -197,6 +197,12 @@ final navEntries = [
     'Wo die Unterschrift der Kunden fehlt',
   ),
   NavEntry(
+    '/month-release',
+    'Monatsfreigabe',
+    Icons.lock_clock_outlined,
+    'Den Vormonat prüfen und für die Abrechnung freigeben',
+  ),
+  NavEntry(
     '/invoices',
     'Rechnungen',
     Icons.receipt_long_outlined,

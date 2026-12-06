@@ -82,7 +82,7 @@ class SyncConflict {
 
   final QueuedMutation mutation;
 
-  /// Stable code from the API (`invoiced`, `cancelled`, `reassigned`, …) or
+  /// Stable code from the API (`invoiced`, `cancelled`, `reassigned`, `locked`, …) or
   /// `rejected` for any other refusal.
   final String reason;
   final String message;
@@ -96,6 +96,7 @@ class SyncConflict {
     'reassigned' =>
       'Der Einsatz wurde einer Kollegin oder einem Kollegen übergeben.',
     'not_started' => 'Der Einsatz wurde noch nicht gestartet.',
+    'locked' => 'Der Monat wurde inzwischen zur Abrechnung freigegeben.',
     'limit' => 'Zu diesem Einsatz sind höchstens 20 Anhänge möglich.',
     _ => message,
   };

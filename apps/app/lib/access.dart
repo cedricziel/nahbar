@@ -241,6 +241,7 @@ const pageAccess = <String, PageAccess>{
   '/utilization': PageAccess('dienstplan.lesen'),
   '/day-review': PageAccess('leistungen.freigeben', scope: Scope.team),
   '/proofs': PageAccess('leistungen.freigeben', scope: Scope.team),
+  '/month-release': PageAccess('leistungen.freigeben', scope: Scope.team),
   '/vacation': PageAccess('abwesenheiten.lesen', scope: Scope.team),
   '/invoices': PageAccess('rechnungen.lesen', scope: Scope.alle),
   '/billing-run': PageAccess('rechnungen.erstellen', module: 'abrechnung'),

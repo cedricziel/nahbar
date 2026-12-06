@@ -122,7 +122,7 @@ class _ProofsPageState extends State<ProofsPage> {
               child: Column(
                 children: [
                   for (final p in proofs)
-                    _ProofRow(proof: p, onPaper: () => _notePaper(p)),
+                    ProofRow(proof: p, onPaper: () => _notePaper(p)),
                 ],
               ),
             ),
@@ -132,8 +132,9 @@ class _ProofsPageState extends State<ProofsPage> {
   }
 }
 
-class _ProofRow extends StatelessWidget {
-  const _ProofRow({required this.proof, required this.onPaper});
+/// A client whose proof lacks the signature, with the note that it is on paper.
+class ProofRow extends StatelessWidget {
+  const ProofRow({super.key, required this.proof, required this.onPaper});
   final CareProof proof;
   final VoidCallback onPaper;
 

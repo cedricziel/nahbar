@@ -20,6 +20,7 @@ import 'offline_queue.dart';
 import 'dashboard_model.dart';
 import 'utilization_model.dart';
 import 'visit_deviation.dart';
+import 'month_release_model.dart';
 import 'visit_review_model.dart';
 import 'webhooks_model.dart';
 
@@ -1020,6 +1021,53 @@ class AppState extends ChangeNotifier {
     );
   }
 
+  final _demoLockedMonths = <String>{};
+
+  /// How far [month] is reviewed and signed, and what keeps its release.
+  Future<MonthOverview> monthOverview(DateTime month) async {
+    if (connected) return _api.monthOverview(month);
+    final inMonth = [
+      for (final v in visits)
+        if (v.start.year == month.year && v.start.month == month.month) v,
+    ];
+    final locked = _demoLockedMonths.contains(apiMonth(month));
+    return MonthOverview(
+      month: DateTime(month.year, month.month),
+      visitCount: inMonth.length,
+      reviewedCount: inMonth.where((v) => _demoReleased.contains(v.id)).length,
+      locked: locked,
+      proofs: [
+        for (final c in clients)
+          if (_demoProof(c, month) case final p when p.visitCount > 0) p,
+      ],
+      openVisits: [
+        for (final v in inMonth)
+          if (!_demoReleased.contains(v.id))
+            OpenVisit(
+              visitId: v.id,
+              clientName: v.clientName,
+              plannedStart: v.start,
+              notCompleted: v.status == 'planned' || v.status == 'in_progress',
+            ),
+      ],
+    );
+  }
+
+  /// Releases [month] for billing, or refuses while something is open.
+  Future<MonthRelease> releaseMonth(DateTime month) async {
+    if (connected) return _api.releaseMonth(month);
+    final overview = await monthOverview(month);
+    if (!overview.releasable) {
+      throw const ApiError(
+        'Der Monat lässt sich noch nicht freigeben.',
+        status: 409,
+        reason: 'month_open',
+      );
+    }
+    _demoLockedMonths.add(apiMonth(month));
+    return MonthRelease(locked: overview.proofs.length);
+  }
+
   /// Sets the actual times of [visit] in the day review, which takes back its
   /// release.
   Future<void> correctReviewedTimes(
@@ -1027,6 +1075,7 @@ class AppState extends ChangeNotifier {
     required DateTime start,
     required DateTime end,
     required String reason,
+    String lockedMonthReason = '',
   }) async {
     if (connected) {
       return _api.correctReviewedTimes(
@@ -1034,6 +1083,7 @@ class AppState extends ChangeNotifier {
         start: start,
         end: end,
         reason: reason,
+        lockedMonthReason: lockedMonthReason,
       );
     }
     _demoReleased.remove(visit.id);
@@ -2091,6 +2141,7 @@ class AppState extends ChangeNotifier {
     required DateTime start,
     required DateTime end,
     required String reason,
+    String lockedMonthReason = '',
   }) => _saveVisit(
     visit,
     () => _api.correctVisitTimes(
@@ -2098,6 +2149,7 @@ class AppState extends ChangeNotifier {
       start: start,
       end: end,
       reason: reason,
+      lockedMonthReason: lockedMonthReason,
     ),
     visit.copyWith(
       status: 'completed',

@@ -51,6 +51,20 @@ void main() {
     expect(index.pages.map((p) => p.title), contains('Kunden'));
   });
 
+  test('offers the monthly release only to those who release visits', () {
+    playRole('teamlead');
+    expect(
+      PaletteIndex(appState).pages.map((p) => p.title),
+      containsAll(['Tagesprüfung', 'Monatsfreigabe']),
+    );
+
+    playRole('field');
+    expect(
+      PaletteIndex(appState).pages.map((p) => p.title),
+      isNot(contains('Monatsfreigabe')),
+    );
+  });
+
   test('lists the pages and then the actions for a blank query', () {
     playRole('office');
     final groups = PaletteIndex(appState).query('  ');

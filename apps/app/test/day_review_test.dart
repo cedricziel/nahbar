@@ -85,6 +85,10 @@ class _Backend {
   final List<Map<String, dynamic>> visits;
   final requests = <RequestOptions>[];
 
+  /// Whether the month of the visits was released for billing, which makes the
+  /// API ask for a justification of every correction.
+  bool lockedMonth = false;
+
   AppState state() {
     final dio = Dio();
     dio.interceptors.add(
@@ -135,6 +139,22 @@ class _Backend {
               );
             case 'PUT /visits/v1/review-times':
               requests.add(request);
+              if (lockedMonth && request.data['lockedMonthReason'] == null) {
+                return handler.reject(
+                  DioException(
+                    requestOptions: request,
+                    response: Response(
+                      requestOptions: request,
+                      statusCode: 409,
+                      data: {
+                        'error': 'month is locked, a justification is required',
+                        'message': 'Der Monat ist gesperrt. Bitte gib eine Begründung an.',
+                        'reason': 'locked_justification_required',
+                      },
+                    ),
+                  ),
+                );
+              }
               visits.first['reviewedAt'] = null;
               return handler.resolve(ok({'id': 'v1'}));
           }
@@ -259,6 +279,45 @@ void main() {
         expect(put.data['reason'], 'Check-out zu spät gedrückt');
         expect(put.data.keys, containsAll(['actualStart', 'actualEnd']));
         expect(find.byKey(const Key('release-v1')), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('asks for a justification when the month is released', (
+        tester,
+      ) async {
+        final backend = await pump(tester, width);
+        backend.lockedMonth = true;
+
+        await tester.tap(find.byKey(const Key('correct-v1')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('lock-reason')), findsNothing);
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Grund'),
+          'Check-out zu spät gedrückt',
+        );
+        await tester.pump();
+        final save = find.widgetWithText(FilledButton, 'Speichern');
+        await tester.tap(save);
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('Der Monat ist gesperrt. Bitte gib eine Begründung an.'),
+          findsOneWidget,
+        );
+        expect(find.byKey(const Key('lock-reason')), findsOneWidget);
+        expect(tester.widget<FilledButton>(save).onPressed, isNull);
+
+        await tester.enterText(
+          find.byKey(const Key('lock-reason')),
+          'Kundin hat den Fehler gemeldet',
+        );
+        await tester.pump();
+        await tester.tap(save);
+        await tester.pumpAndSettle();
+
+        final put = backend.requests.where((r) => r.method == 'PUT').last;
+        expect(put.data['lockedMonthReason'], 'Kundin hat den Fehler gemeldet');
+        expect(find.byKey(const Key('lock-reason')), findsNothing);
         expect(tester.takeException(), isNull);
       });
 

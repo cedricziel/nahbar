@@ -16,6 +16,7 @@ import 'modules_model.dart';
 import 'roles_model.dart';
 import 'billing_run_model.dart';
 import 'care_proof_model.dart';
+import 'month_release_model.dart';
 import 'visit_review_model.dart';
 import 'webhooks_model.dart';
 
@@ -589,10 +590,16 @@ class ApiClient {
     );
   }
 
-  static Json _actualTimes(DateTime start, DateTime end, String reason) => {
+  static Json _actualTimes(
+    DateTime start,
+    DateTime end,
+    String reason, {
+    String lockedMonthReason = '',
+  }) => {
     'actualStart': start.toUtc().toIso8601String(),
     'actualEnd': end.toUtc().toIso8601String(),
     'reason': reason,
+    if (lockedMonthReason.isNotEmpty) 'lockedMonthReason': lockedMonthReason,
   };
 
   /// Marks a planned or running visit as `cancelled` (by the client) or
@@ -615,11 +622,17 @@ class ApiClient {
     required DateTime start,
     required DateTime end,
     required String reason,
+    String lockedMonthReason = '',
   }) async => visitFromJson(
     await _request(
       '/visits/$visitId/actual-times',
       method: 'PUT',
-      data: _actualTimes(start, end, reason),
+      data: _actualTimes(
+        start,
+        end,
+        reason,
+        lockedMonthReason: lockedMonthReason,
+      ),
     ),
   );
 
@@ -805,6 +818,25 @@ class ApiClient {
     ),
   );
 
+  /// How far [month] is reviewed and signed, and what keeps its release.
+  Future<MonthOverview> monthOverview(DateTime month) async =>
+      MonthOverview.fromJson(
+        await _request(
+          '/care-proofs/overview',
+          query: {'month': apiMonth(month)},
+        ),
+      );
+
+  /// Releases [month] for billing and locks every client whose proof is
+  /// complete.
+  Future<MonthRelease> releaseMonth(DateTime month) async =>
+      MonthRelease.fromJson(
+        await _request(
+          '/care-proofs/release',
+          data: {'month': apiMonth(month)},
+        ),
+      );
+
   /// The visits of [day] in the caller's team, for the day review.
   Future<ReviewDay> visitReview(DateTime day) async => ReviewDay(day, [
     for (final v in jsonRows(
@@ -826,10 +858,16 @@ class ApiClient {
     required DateTime start,
     required DateTime end,
     required String reason,
+    String lockedMonthReason = '',
   }) async => _request(
     '/visits/$visitId/review-times',
     method: 'PUT',
-    data: _actualTimes(start, end, reason),
+    data: _actualTimes(
+      start,
+      end,
+      reason,
+      lockedMonthReason: lockedMonthReason,
+    ),
   );
 
   Future<List<BillingRunGroup>> billingRunPreview(DateTime month) async => [

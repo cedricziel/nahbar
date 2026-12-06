@@ -32,6 +32,13 @@ void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
   tearDown(() => appState.openDemo());
 
+  test('a month released meanwhile has its own wording', () {
+    expect(
+      _conflict('locked').reasonLabel,
+      'Der Monat wurde inzwischen zur Abrechnung freigegeben.',
+    );
+  });
+
   Future<void> openField(WidgetTester tester) async {
     tester.view.physicalSize = const Size(320, 640);
     tester.view.devicePixelRatio = 1;

@@ -20,6 +20,7 @@ const officeMenu = [
   'Urlaub',
   'Tagesprüfung',
   'Unterschriften',
+  'Monatsfreigabe',
   'Rechnungen',
   'Monatsabrechnung',
   'Mahnwesen',
@@ -39,6 +40,7 @@ const teamleadMenu = [
   'Urlaub',
   'Tagesprüfung',
   'Unterschriften',
+  'Monatsfreigabe',
   'Fahrtkosten',
   'Einstellungen',
   'Assistent',
@@ -99,7 +101,7 @@ void main() {
     });
 
     Future<void> showShell(WidgetTester tester, double width) async {
-      tester.view.physicalSize = Size(width, 900);
+      tester.view.physicalSize = Size(width, 1000);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
@@ -154,6 +156,8 @@ void main() {
       ('kunde', '/employees', '/betreuung'),
       ('kunde', '/invoices/inv0', '/betreuung'),
       ('betreuungskraft', '/clients', '/field'),
+      ('betreuungskraft', '/month-release', '/field'),
+      ('kunde', '/month-release', '/betreuung'),
       ('buero', '/betreuung', '/dashboard'),
       ('pdl', '/settings/webhooks/w1', '/dashboard'),
       ('teamleitung', '/settings/webhooks/w1', '/dashboard'),

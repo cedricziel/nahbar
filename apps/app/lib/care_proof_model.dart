@@ -37,7 +37,7 @@ class CareProof {
   CareProof.fromJson(Json data)
     : clientId = data['clientId'] as String? ?? '',
       clientName = data['clientName'] as String? ?? '',
-      month = _month(data['month'] as String? ?? ''),
+      month = monthOfApi(data['month'] as String? ?? ''),
       status = ProofStatus.parse(data['status'] as String?),
       visitCount = (data['visitCount'] as num?)?.toInt() ?? 0,
       unsignedVisitIds = [
@@ -69,11 +69,4 @@ class CareProof {
   /// Whether the client may still sign the month herself.
   bool get canSignMonth =>
       status != ProofStatus.locked && signedAt == null && visitCount > 0;
-
-  static DateTime _month(String key) {
-    final parts = key.split('-');
-    return parts.length == 2
-        ? DateTime(int.parse(parts[0]), int.parse(parts[1]))
-        : DateTime(1970);
-  }
 }
