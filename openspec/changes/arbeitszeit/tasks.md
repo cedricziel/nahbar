@@ -13,7 +13,7 @@
 
 ## 2. App
 
-- [ ] 2.1 Tagesplan: „Von zu Hause starten“, „Vom Büro starten“, laufende Arbeitszeit, „Arbeitstag beenden“; Verifikation: Widget-Test bei 320 px und 1280 px
+- [x] 2.1 Tagesplan: „Von zu Hause starten“, „Vom Büro starten“, laufende Arbeitszeit, „Arbeitstag beenden“; Verifikation: Widget-Test bei 320 px und 1280 px
 - [ ] 2.2 „Start nachtragen“ mit Uhrzeit und Startort; Verifikation: Widget-Test
 - [ ] 2.3 Start und Ende laufen über die Offline-Warteschlange mit Idempotenzschlüssel; Verifikation: Test der Warteschlange mit Neustart
 - [ ] 2.4 Liste der Arbeitstage für Teamleitung mit „nachgetragen“, „korrigiert“ und Dialog „Korrigieren“ mit Pflichtgrund; Verifikation: Widget-Test bei 320 px und 1280 px
