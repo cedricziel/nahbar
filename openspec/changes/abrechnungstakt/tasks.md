@@ -11,7 +11,7 @@
 
 ## 2. App
 
-- [ ] 2.1 Dialog „Einsatz beenden“ mit Pflichtfeld „Kommentar zur Abweichung“ ab 31 Minuten Abweichung, auch offline; Verifikation: Widget-Test bei 320 px und 1280 px
+- [x] 2.1 Dialog „Einsatz beenden“ mit Pflichtfeld „Kommentar zur Abweichung“ ab 31 Minuten Abweichung, auch offline; Verifikation: Widget-Test bei 320 px und 1280 px
 - [ ] 2.2 Abgerechnete Minuten in Rechnung und Abrechnungsvorschau; Verifikation: Widget-Test
 
 ## 3. Story-Tests
