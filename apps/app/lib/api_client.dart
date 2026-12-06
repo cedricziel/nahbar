@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
 import 'access.dart';
+import 'device_identity.dart';
 import 'api_mapping.dart';
 import 'download.dart';
 import 'models.dart';
@@ -87,6 +88,11 @@ class ApiError implements Exception {
       401 when error.requestOptions.path.endsWith('/auth/login') =>
         'E-Mail oder Passwort ist falsch.',
       401 => 'Die Sitzung ist abgelaufen. Bitte melde dich erneut an.',
+      403
+          when error.requestOptions.path.endsWith('/auth/login') &&
+              text is String &&
+              text.isNotEmpty =>
+        text,
       403 => 'Deine Rolle ist für diese Aktion nicht berechtigt.',
       404 when error.requestOptions.path.endsWith('/auth/login') =>
         'Die API ist unter dieser Adresse nicht erreichbar.',
@@ -387,7 +393,11 @@ class ApiClient {
   Future<String> login(String email, String password) async {
     final data = await _request(
       '/auth/login',
-      data: {'email': email, 'password': password},
+      data: {
+        'email': email,
+        'password': password,
+        ...await DeviceIdentity.fields(),
+      },
     );
     return data['token'] as String;
   }
@@ -397,7 +407,11 @@ class ApiClient {
     try {
       await _dio.post<void>(
         '/auth/set-password',
-        data: {'token': token, 'password': password},
+        data: {
+          'token': token,
+          'password': password,
+          ...await DeviceIdentity.fields(),
+        },
       );
     } on DioException catch (error) {
       throw error.error is ApiError ? error.error! : ApiError.fromDio(error);
