@@ -1492,12 +1492,16 @@ class _PublishBanner extends StatelessWidget {
     final Color color;
     final Color soft;
     final IconData icon;
+    final reminder = appState.planReminder;
+    final overdue = reminder.contains('überfällig');
     if (drafts > 0) {
+      // The API's reminder counts the drafts in the planner's scope and names
+      // the Thursday deadline; before the Wednesday there is none.
       text =
-          '${einsaetze(drafts)} noch nicht veröffentlicht'
+          '${reminder.isEmpty ? '${einsaetze(drafts)} noch nicht veröffentlicht' : reminder}'
           '${changed > 0 ? ' · $changed geändert' : ''}';
-      color = NahbarColors.amber;
-      soft = NahbarColors.amberSoft;
+      color = overdue ? NahbarColors.rose : NahbarColors.amber;
+      soft = overdue ? NahbarColors.roseSoft : NahbarColors.amberSoft;
       icon = Icons.edit_note;
     } else if (changed > 0) {
       text = '${einsaetze(changed)} geändert – bitte erneut veröffentlichen';

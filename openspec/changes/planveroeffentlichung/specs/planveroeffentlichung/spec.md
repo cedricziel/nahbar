@@ -68,7 +68,7 @@ Die Feld-App SHALL eine Woche mit veröffentlichten Einsätzen als „Verbindlic
 
 ### Requirement: Veröffentlichungsfrist der Folgewoche
 
-Das System SHALL für jede Woche die Veröffentlichung bis zum Ende des Donnerstags der Vorwoche (Europe/Berlin) vorsehen. Ab Mittwoch 00:00 Uhr der Vorwoche MUST es Zugängen mit dem Recht, den Dienstplan zu bearbeiten, die Zahl der Einsätze der Folgewoche zeigen, die in ihrem Umfang (Team oder alle) noch Entwürfe sind, und einen Hinweis (Capability `hinweise`) erzeugen. Nach Ablauf der Frist MUST die Anzeige „überfällig“ lauten. Sind alle Einsätze veröffentlicht, MUST die Erinnerung entfallen. Betreuungskräfte und Kunden MUST keine Erinnerung erhalten.
+Das System SHALL für jede Woche die Veröffentlichung bis zum Ende des Donnerstags der Vorwoche vorsehen, in der Zeitzone, in der der Dienst betrieben wird (`TZ`). Ab Mittwoch 00:00 Uhr der Vorwoche MUST es Zugängen mit dem Recht, den Dienstplan zu bearbeiten, die Zahl der Einsätze der Folgewoche zeigen, die in ihrem Umfang (Team oder alle) noch Entwürfe sind, und einen Hinweis (Capability `hinweise`) erzeugen. Nach Ablauf der Frist MUST die Anzeige „überfällig“ lauten. Sind alle Einsätze veröffentlicht, MUST die Erinnerung entfallen. Betreuungskräfte und Kunden MUST keine Erinnerung erhalten.
 
 #### Scenario: Erinnerung vor der Frist
 
