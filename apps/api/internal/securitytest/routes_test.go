@@ -184,6 +184,7 @@ var routes = []route{
 	{Method: "GET", Pattern: "/api/v1/work-days"},
 	{Method: "POST", Pattern: "/api/v1/work-days/start", Roles: staff},
 	{Method: "POST", Pattern: "/api/v1/work-days/{id}/end", Roles: staff, Kind: "workDay"},
+	{Method: "PUT", Pattern: "/api/v1/work-days/{id}", Roles: officePDLTeamlead, Kind: "workDay"},
 	{Method: "POST", Pattern: "/api/v1/visits/{id}/checkout", Kind: "visit"},
 	{Method: "GET", Pattern: "/api/v1/visits/{id}/attachments", Roles: staff, Kind: "visit"},
 	{Method: "POST", Pattern: "/api/v1/visits/{id}/attachments", Roles: staff, Kind: "visit"},

@@ -17,6 +17,7 @@ func (s *Server) einsaetzeRoutes(m moduleRouter) {
 	m.get("/work-days", "einsaetze.lesen", s.listWorkDays)
 	m.post("/work-days/start", "einsaetze.durchfuehren", s.idempotent(s.startWorkDay))
 	m.post("/work-days/{id}/end", "einsaetze.durchfuehren", s.idempotent(s.endWorkDay))
+	m.put("/work-days/{id}", "arbeitszeit.korrigieren", s.correctWorkDay)
 
 	m.get("/clients/{id}/proof.pdf", "leistungsnachweise.lesen", s.clientProofPDF)
 
