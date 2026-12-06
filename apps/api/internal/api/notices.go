@@ -17,6 +17,9 @@ import (
 const (
 	noticeVisitCancelled  = "visit_cancelled"
 	noticeVisitsSuspended = "visits_suspended"
+	noticeVisitMoved      = "visit_moved"
+	noticeVisitRemoved    = "visit_removed"
+	noticeVisitAssigned   = "visit_assigned"
 )
 
 // noticeListLimit bounds the list; retention deletes notices long before it matters.
@@ -115,4 +118,49 @@ var germanWeekdays = [...]string{"Sonntag", "Montag", "Dienstag", "Mittwoch", "D
 func noticeWhen(start time.Time) string {
 	local := start.In(time.Local)
 	return fmt.Sprintf("%s, %s Uhr", germanWeekdays[local.Weekday()], local.Format("15:04"))
+}
+
+// visitChange is a published visit before and after a move or a change of
+// hands.
+type visitChange struct {
+	visitID, clientName      string
+	fromEmployee, toEmployee string
+	fromStart, toStart       time.Time
+	fromEnd, toEnd           time.Time
+}
+
+// notifyVisitChange tells the carers of a published visit what changed: a new
+// carer that the visit is theirs, the previous one that it is gone, and an
+// unchanged carer that it moved. A draft must not get here; its carer does not
+// see it.
+func (e actionEnv) notifyVisitChange(ch visitChange) error {
+	if ch.fromEmployee != ch.toEmployee {
+		gone := fmt.Sprintf("Einsatz bei %s am %s, entfällt", ch.clientName, noticeWhen(ch.fromStart))
+		if err := e.notifyEmployee(ch.fromEmployee, noticeVisitRemoved, gone, ""); err != nil {
+			return err
+		}
+		return e.notifyEmployee(ch.toEmployee, noticeVisitAssigned,
+			fmt.Sprintf("Neuer Einsatz bei %s, %s", ch.clientName, noticeWhen(ch.toStart)), ch.visitID)
+	}
+	if text := movedNotice(ch); text != "" {
+		return e.notifyEmployee(ch.toEmployee, noticeVisitMoved, text, ch.visitID)
+	}
+	return nil
+}
+
+// movedNotice says how a visit moved, naming the day only when it changed;
+// empty when neither start nor end moved.
+func movedNotice(ch visitChange) string {
+	from, to := ch.fromStart.In(time.Local), ch.toStart.In(time.Local)
+	switch {
+	case from.YearDay() != to.YearDay() || from.Year() != to.Year():
+		return fmt.Sprintf("Einsatz bei %s verschoben: %s auf %s", ch.clientName, noticeWhen(from), noticeWhen(to))
+	case !from.Equal(to):
+		return fmt.Sprintf("Einsatz bei %s am %s verschoben: %s Uhr auf %s Uhr",
+			ch.clientName, germanWeekdays[from.Weekday()], from.Format("15:04"), to.Format("15:04"))
+	case !ch.fromEnd.Equal(ch.toEnd):
+		return fmt.Sprintf("Einsatz bei %s am %s, endet jetzt um %s Uhr",
+			ch.clientName, noticeWhen(from), ch.toEnd.In(time.Local).Format("15:04"))
+	}
+	return ""
 }

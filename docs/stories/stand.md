@@ -58,10 +58,10 @@ Phase 1 · Jobs J1, J4 · 1/5 AK erfüllt
   - ⏸ [planveroeffentlichung: Einsatzkarte zeigt alle Angaben](../../openspec/changes/planveroeffentlichung/specs/planveroeffentlichung/spec.md)
 - ⏸ **AK4** Änderungen nach Veröffentlichung lösen Hinweis aus.
   - ✅ [dienstplanung: Nach Veröffentlichung ändern](../../openspec/changes/mvp-prototyp/specs/dienstplanung/spec.md)
-  - ⏸ [hinweise: Entwurf ändern](../../openspec/changes/hinweise-in-der-app/specs/hinweise/spec.md)
+  - ✅ [hinweise: Entwurf ändern](../../openspec/changes/hinweise-in-der-app/specs/hinweise/spec.md)
   - ⏸ [hinweise: Glocke zeigt ungelesene Hinweise](../../openspec/changes/hinweise-in-der-app/specs/hinweise/spec.md)
-  - ⏸ [hinweise: Verschobener Einsatz](../../openspec/changes/hinweise-in-der-app/specs/hinweise/spec.md)
-  - ⏸ [hinweise: Wechsel der Mitarbeiterin](../../openspec/changes/hinweise-in-der-app/specs/hinweise/spec.md)
+  - ✅ [hinweise: Verschobener Einsatz](../../openspec/changes/hinweise-in-der-app/specs/hinweise/spec.md)
+  - ✅ [hinweise: Wechsel der Mitarbeiterin](../../openspec/changes/hinweise-in-der-app/specs/hinweise/spec.md)
 - ✅ **AK5** Kein PDF per WhatsApp mehr nötig.
   - ✅ [dienstplanung: Plan veröffentlichen](../../openspec/changes/mvp-prototyp/specs/dienstplanung/spec.md)
 

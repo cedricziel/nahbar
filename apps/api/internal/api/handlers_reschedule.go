@@ -36,7 +36,8 @@ func (s *Server) rescheduleVisit(w http.ResponseWriter, r *http.Request) {
 // within the week its series planned it for; the series stays as it is. It
 // applies the conflict rules of a substitution (hard: overlap, approved
 // absence; soft: open absence request, qualification, weekly hours) and flags
-// a published visit as changed so the next publish re-announces it.
+// a published visit as changed so the next publish re-announces it; the
+// carers of a published visit get a notice at once.
 func (e actionEnv) rescheduleVisit(id string, req rescheduleRequest) (visitMoveResult, *actionError) {
 	c := e.Claims
 	if !mustUUID(id) {
@@ -50,15 +51,18 @@ func (e actionEnv) rescheduleVisit(id string, req rescheduleRequest) (visitMoveR
 	}
 
 	var (
-		currentID, clientID, status, team, currentQuals string
-		occurrence, plannedStart                        time.Time
+		currentID, clientID, clientName, status, team, currentQuals string
+		occurrence, plannedStart, plannedEnd                        time.Time
+		published                                                   bool
 	)
 	err = e.Q.QueryRow(e.Ctx, `
-		SELECT v.employee_id::text, v.client_id::text, v.status, e.team, e.qualifications::text,
-		       COALESCE(v.rescheduled_from, v.planned_start::date), v.planned_start
-		FROM visits v JOIN employees e ON e.id=v.employee_id
+		SELECT v.employee_id::text, v.client_id::text, cl.first_name || ' ' || cl.last_name, v.status, e.team,
+		       e.qualifications::text, COALESCE(v.rescheduled_from, v.planned_start::date), v.planned_start,
+		       v.planned_end, v.published_at IS NOT NULL
+		FROM visits v JOIN employees e ON e.id=v.employee_id JOIN clients cl ON cl.id=v.client_id
 		WHERE v.tenant_id=$1 AND v.id=$2 FOR UPDATE OF v`, c.TenantID, id).
-		Scan(&currentID, &clientID, &status, &team, &currentQuals, &occurrence, &plannedStart)
+		Scan(&currentID, &clientID, &clientName, &status, &team, &currentQuals, &occurrence, &plannedStart,
+			&plannedEnd, &published)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return visitMoveResult{}, refuse(http.StatusNotFound, "visit not found")
 	}
@@ -130,6 +134,14 @@ func (e actionEnv) rescheduleVisit(id string, req rescheduleRequest) (visitMoveR
 		       changed=(published_at IS NOT NULL)
 		WHERE tenant_id=$4 AND id=$5`, start, end, target, c.TenantID, id); err != nil {
 		return visitMoveResult{}, refuse(http.StatusInternalServerError, "could not reschedule visit")
+	}
+	if published {
+		if err := e.notifyVisitChange(visitChange{
+			visitID: id, clientName: clientName, fromEmployee: currentID, toEmployee: target,
+			fromStart: plannedStart, toStart: start, fromEnd: plannedEnd, toEnd: end,
+		}); err != nil {
+			return visitMoveResult{}, refuse(http.StatusInternalServerError, "could not notify the employees")
+		}
 	}
 	e.audit("reschedule", "visit", id, nil, withLockNote(map[string]any{
 		"date": req.Date, "startTime": req.StartTime, "endTime": req.EndTime, "employeeId": target, "warnings": warnings}, lockNote))

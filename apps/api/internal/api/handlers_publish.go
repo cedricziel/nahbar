@@ -102,14 +102,16 @@ func (e actionEnv) substituteVisit(id string, req substituteRequest) (visitMoveR
 	}
 
 	var (
-		currentID, clientID, status, currentTeam string
-		start, end, day                          time.Time
+		currentID, clientID, clientName, status, currentTeam string
+		start, end, day                                      time.Time
+		published                                            bool
 	)
 	err := e.Q.QueryRow(e.Ctx, `
-		SELECT v.employee_id::text, v.client_id::text, v.status, e.team, v.planned_start, v.planned_end, v.planned_start::date
-		FROM visits v JOIN employees e ON e.id=v.employee_id
+		SELECT v.employee_id::text, v.client_id::text, cl.first_name || ' ' || cl.last_name, v.status, e.team,
+		       v.planned_start, v.planned_end, v.planned_start::date, v.published_at IS NOT NULL
+		FROM visits v JOIN employees e ON e.id=v.employee_id JOIN clients cl ON cl.id=v.client_id
 		WHERE v.tenant_id=$1 AND v.id=$2`, c.TenantID, id).
-		Scan(&currentID, &clientID, &status, &currentTeam, &start, &end, &day)
+		Scan(&currentID, &clientID, &clientName, &status, &currentTeam, &start, &end, &day, &published)
 	if err != nil {
 		return visitMoveResult{}, refuse(http.StatusNotFound, "visit not found")
 	}
@@ -158,6 +160,14 @@ func (e actionEnv) substituteVisit(id string, req substituteRequest) (visitMoveR
 		       changed=(published_at IS NOT NULL)
 		WHERE tenant_id=$2 AND id=$3`, employeeID, c.TenantID, id); err != nil {
 		return visitMoveResult{}, refuse(http.StatusInternalServerError, "could not substitute visit")
+	}
+	if published {
+		if err := e.notifyVisitChange(visitChange{
+			visitID: id, clientName: clientName, fromEmployee: currentID, toEmployee: employeeID,
+			fromStart: start, toStart: start, fromEnd: end, toEnd: end,
+		}); err != nil {
+			return visitMoveResult{}, refuse(http.StatusInternalServerError, "could not notify the employees")
+		}
 	}
 	e.audit("substitute", "visit", id,
 		map[string]any{"employeeId": currentID},
