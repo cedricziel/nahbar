@@ -13,6 +13,7 @@ help:
 	@echo "make stories – API- und UI-Stories gegen eine Wegwerf-Instanz prüfen (braucht chromedriver)"
 	@echo "make stories-coverage – zeigen, welche OpenSpec-Szenarien ein Story-Test abdeckt"
 	@echo "make score   – Stand der Board-Stories berechnen, docs/stories/stand.md schreiben und die nächsten offenen AK zeigen"
+	@echo "make handbook – Handbuch aus Katalog, Specs und Tests nach .handbook/site bauen (pip install -r docs/handbook/requirements.txt)"
 	@echo "make build   – API und Flutter-Web bauen"
 	@echo "make deploy  – Images ziehen und Stack neu starten (auf Hive ausführen)"
 	@echo "make seed    – Demo-Daten in die lokale DB schreiben"
@@ -65,6 +66,12 @@ stories-coverage:
 .PHONY: score
 score:
 	python3 scripts/story-coverage.py --write --next 10
+
+# Builds the handbook (personas, jobs, stories) from the same sources as `make score`.
+.PHONY: handbook
+handbook:
+	python3 scripts/handbook.py
+	NO_MKDOCS_2_WARNING=1 python3 -m mkdocs build --strict -f docs/handbook/mkdocs.yml
 
 lint: analyze
 	cd apps/api && go vet ./...

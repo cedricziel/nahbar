@@ -24,3 +24,4 @@ The score lives in `docs/stories/stand.md`; the catalog of jobs, stories and AK 
 - Never remove a scenario or its trace line to raise the score; change a scenario only when the requirement changed.
 - An AK counts only through tests that run in CI or that you ran with `make stories`.
 - Keep each PR under about 500 lines; split spec and build work.
+- The public handbook regenerates from the same catalog, specs and tags (`make handbook`); run it when you change the catalog format or rename a story.

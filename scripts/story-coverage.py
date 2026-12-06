@@ -53,6 +53,7 @@ NOISE = re.compile(
     r"|\"(?:\\.|[^\"\\\n])*\"|'(?:\\.|[^'\\\n])*'",
     re.DOTALL,
 )
+PERSONA_ROW = re.compile(r"^\|\s*([^\s|\-][^|]*?)\s*\|\s*([^|]+?)\s*\|")
 JOB_ROW = re.compile(r"^\|\s*(J\d+)\s*\|\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|")
 STORY = re.compile(r"^### (S\d+):\s*(.+?)\s*$")
 STORY_FIELD = re.compile(r"^- (Phase|Jobs):\s*(.+?)\s*$")
@@ -77,6 +78,7 @@ class Scenario:
     spec: Path
     aks: list = field(default_factory=list)
     tests: list = field(default_factory=list)  # pending flag per tagged test
+    body: list = field(default_factory=list)  # lines below the title, without the trace line
 
     @property
     def state(self):
@@ -112,6 +114,7 @@ def read_scenarios(errors):
             if m := SCENARIO.match(line):
                 key = (spec.parent.name, m.group(1))
                 current = found.setdefault(key, Scenario(*key, spec.relative_to(ROOT)))
+                body = [] if current.body else current.body  # first spec to name it supplies the text
             elif HEADING.match(line):
                 current = None
             elif current and TRACE_HINT.search(line):
@@ -119,6 +122,8 @@ def read_scenarios(errors):
                     current.aks += m.group(1).split(", ")
                 else:
                     errors.append(f"{spec.relative_to(ROOT)}:{number}: malformed trace line {line.strip()!r}")
+            elif current:
+                body.append(line)
     return found
 
 
@@ -177,6 +182,19 @@ def read_catalog(errors):
             if job not in jobs:
                 errors.append(f"{CATALOG.relative_to(ROOT)}: {story.key} names unknown job {job}")
     return jobs, stories
+
+
+def read_personas(errors):
+    """(name, role) from the table above the first section of the catalog."""
+    personas = []
+    for line in CATALOG.read_text(encoding="utf-8").splitlines():
+        if line.startswith("## "):
+            break
+        if (m := PERSONA_ROW.match(line)) and m.group(1) != "Persona":
+            personas.append((m.group(1), m.group(2)))
+    if not personas:
+        errors.append(f"{CATALOG.relative_to(ROOT)}: no personas found")
+    return personas
 
 
 def evaluate(errors):

@@ -1,0 +1,67 @@
+name: Handbook
+# The handbook is generated from the catalog, the specs and the story tests
+# (scripts/handbook.py), so a change to any of them rebuilds it. Pull requests
+# only prove that it builds; main publishes it to GitHub Pages.
+on:
+  push:
+    branches: [main]
+    paths:
+      - docs/**
+      - openspec/**
+      - README.md
+      - scripts/story-coverage.py
+      - scripts/handbook.py
+      - apps/api/internal/e2etest/**
+      - apps/app/integration_test/**
+      - .github/workflows/pages.yml
+  pull_request:
+    paths:
+      - docs/**
+      - openspec/**
+      - README.md
+      - scripts/story-coverage.py
+      - scripts/handbook.py
+      - apps/api/internal/e2etest/**
+      - apps/app/integration_test/**
+      - .github/workflows/pages.yml
+  workflow_dispatch:
+concurrency:
+  group: handbook-${{ github.event_name == 'pull_request' && github.head_ref || 'pages' }}
+  # A deployment that is running finishes; only superseded pull request runs stop.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: docs/handbook/requirements.txt
+      - run: pip install -r docs/handbook/requirements.txt
+      - run: python3 scripts/handbook.py
+      - run: python3 -m mkdocs build --strict -f docs/handbook/mkdocs.yml
+        env:
+          NO_MKDOCS_2_WARNING: "1"
+      - if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: .handbook/site
+  deploy:
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
