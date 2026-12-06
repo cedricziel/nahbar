@@ -133,9 +133,14 @@ func (s *Server) getInvoice(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, item)
 }
 
-// billedMinutes is the duration of visit v in whole minutes, rounded up to started quarter hours,
-// per visit rather than per invoice line. Actual times stay untouched.
-const billedMinutes = `(CEIL(FLOOR(EXTRACT(EPOCH FROM (v.actual_end - v.actual_start)) / 60) / 15.0) * 15)`
+// visitSeconds is the actual duration of visit v.
+const visitSeconds = `EXTRACT(EPOCH FROM (v.actual_end - v.actual_start))`
+
+// billedMinutes is the duration of visit v in whole minutes, rounded up to
+// started quarter hours, per visit rather than per invoice line. Any positive
+// duration bills at least one quarter hour. Actual times stay untouched.
+const billedMinutes = `(CASE WHEN ` + visitSeconds + ` > 0
+	THEN CEIL(GREATEST(1, FLOOR(` + visitSeconds + ` / 60)) / 15.0) * 15 ELSE 0 END)`
 
 // billableGroup is the billable time of one service type at one price.
 type billableGroup struct {
@@ -333,7 +338,7 @@ func (e actionEnv) generateInvoice(req generateInvoiceRequest) (Invoice, *action
 		}
 	}
 	_, err = e.Q.Exec(e.Ctx, `
-		UPDATE visits v SET invoice_id=$1
+		UPDATE visits v SET invoice_id=$1, billed_minutes=`+billedMinutes+`
 		WHERE v.tenant_id=$2 AND v.client_id=$3 AND `+billableVisit+`
 		  AND v.planned_start >= $4 AND v.planned_start < $5`,
 		invoiceID, c.TenantID, req.ClientID, plan.Start, plan.End.AddDate(0, 0, 1))
@@ -639,7 +644,7 @@ func (s *Server) cancelInvoice(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Release the visits so a corrected invoice can be generated.
-	if _, err := s.q(r).Exec(r.Context(), `UPDATE visits SET invoice_id=NULL WHERE tenant_id=$1 AND invoice_id=$2`, c.TenantID, id); err != nil {
+	if _, err := s.q(r).Exec(r.Context(), `UPDATE visits SET invoice_id=NULL, billed_minutes=NULL WHERE tenant_id=$1 AND invoice_id=$2`, c.TenantID, id); err != nil {
 		fail(w, http.StatusInternalServerError, "could not release visits")
 		return
 	}
