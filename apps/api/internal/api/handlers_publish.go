@@ -110,7 +110,7 @@ func (e actionEnv) substituteVisit(id string, req substituteRequest) (visitMoveR
 		SELECT v.employee_id::text, v.client_id::text, cl.first_name || ' ' || cl.last_name, v.status, e.team,
 		       v.planned_start, v.planned_end, v.planned_start::date, v.published_at IS NOT NULL
 		FROM visits v JOIN employees e ON e.id=v.employee_id JOIN clients cl ON cl.id=v.client_id
-		WHERE v.tenant_id=$1 AND v.id=$2`, c.TenantID, id).
+		WHERE v.tenant_id=$1 AND v.id=$2 FOR UPDATE OF v`, c.TenantID, id).
 		Scan(&currentID, &clientID, &clientName, &status, &currentTeam, &start, &end, &day, &published)
 	if err != nil {
 		return visitMoveResult{}, refuse(http.StatusNotFound, "visit not found")

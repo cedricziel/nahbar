@@ -108,8 +108,8 @@ func TestStoriesHinweise(t *testing.T) {
 		h.move(t, 0, "09:00", anna)
 
 		removed := wantNotice(t, "Petra", h.petra, fmt.Sprintf("Einsatz bei %s am %s, entfällt", h.f.clientName, localWhen(h.visit.start)))
-		if removed["visitId"] != nil {
-			t.Fatalf("Petra's notice = %v, want no link to a visit she no longer sees", removed)
+		if removed["visitId"] != h.visit.id || removed["kind"] != "visit_removed" {
+			t.Fatalf("Petra's notice = %v, want kind visit_removed linked to the visit, so erasing the client erases it", removed)
 		}
 		added := wantNotice(t, "Anna", annaLogin, fmt.Sprintf("Neuer Einsatz bei %s, %s", h.f.clientName, localWhen(h.visit.start)))
 		if added["visitId"] != h.visit.id {

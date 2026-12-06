@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -134,9 +135,11 @@ type visitChange struct {
 // unchanged carer that it moved. A draft must not get here; its carer does not
 // see it.
 func (e actionEnv) notifyVisitChange(ch visitChange) error {
-	if ch.fromEmployee != ch.toEmployee {
+	if !strings.EqualFold(ch.fromEmployee, ch.toEmployee) {
+		// The visit stays linked so that erasing the client erases the notice;
+		// the app does not open a visit that is gone.
 		gone := fmt.Sprintf("Einsatz bei %s am %s, entfällt", ch.clientName, noticeWhen(ch.fromStart))
-		if err := e.notifyEmployee(ch.fromEmployee, noticeVisitRemoved, gone, ""); err != nil {
+		if err := e.notifyEmployee(ch.fromEmployee, noticeVisitRemoved, gone, ch.visitID); err != nil {
 			return err
 		}
 		return e.notifyEmployee(ch.toEmployee, noticeVisitAssigned,
