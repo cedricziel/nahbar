@@ -51,6 +51,26 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    for (final size in const [Size(320, 900), Size(1280, 900)]) {
+      for (final reminder in const [
+        '3 Einsätze noch im Entwurf, Frist: Donnerstag',
+        '1 Einsatz noch im Entwurf, überfällig seit Donnerstag',
+      ]) {
+        testWidgets('shows the reminder "$reminder" at ${size.width} px', (
+          tester,
+        ) async {
+          appState.planReminder = reminder;
+          appState.assignments.first.publishState = 'draft';
+          addTearDown(() => appState.planReminder = '');
+          await pumpPage(tester, SchedulePage.new, size);
+
+          expect(find.textContaining(reminder), findsOneWidget);
+          expect(find.textContaining('nicht veröffentlicht'), findsNothing);
+          expect(tester.takeException(), isNull);
+        });
+      }
+    }
+
     testWidgets('a visit can be handed to a substitute', (tester) async {
       await pumpPage(tester, SchedulePage.new, const Size(320, 900));
       final slot = appState.assignments.firstWhere(
@@ -173,7 +193,13 @@ void main() {
             ],
           };
         case '/schedule':
-          return {'assignments': []};
+          return {
+            'assignments': [],
+            'publication': {
+              'drafts': 3,
+              'reminder': '3 Einsätze noch im Entwurf, Frist: Donnerstag',
+            },
+          };
         case '/assignments':
           return {
             'id': 'a1',
@@ -189,6 +215,22 @@ void main() {
           return {'items': []};
       }
     }
+
+    test('loading the schedule keeps the reminder of the API', () async {
+      final state = makeState(respond);
+      addTearDown(state.dispose);
+      expect(await state.connect('demo@matthias.de', 'demo1234'), isTrue);
+      expect(
+        state.planReminder,
+        '3 Einsätze noch im Entwurf, Frist: Donnerstag',
+      );
+
+      await state.loadSchedule(DateTime(2026, 12, 14));
+      expect(
+        state.planReminder,
+        '3 Einsätze noch im Entwurf, Frist: Donnerstag',
+      );
+    });
 
     test('adding an assignment returns the warnings of the API', () async {
       final state = makeState(respond);
