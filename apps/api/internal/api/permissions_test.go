@@ -163,6 +163,13 @@ var legacyRoutes = []legacyRoute{
 	{"GET", "/visits/{id}/attachments", staffRolesBefore, "anhaenge.lesen"},
 	{"POST", "/visits/{id}/attachments", staffRolesBefore, "anhaenge.hochladen"},
 	{"GET", "/visits/{id}/attachments/{attachmentId}", staffRolesBefore, "anhaenge.lesen"},
+	{"POST", "/visits/{id}/client-signature", officePDLClient, "leistungsnachweise.lesen"},
+	{"GET", "/clients/{id}/care-proof", nil, ""},
+	{"POST", "/clients/{id}/care-proof/signature", officePDLClient, "leistungsnachweise.lesen"},
+	{"PUT", "/clients/{id}/care-proof/paper", officePDLTeamlead, "leistungen.freigeben"},
+	{"DELETE", "/clients/{id}/care-proof/paper", officePDLTeamlead, "leistungen.freigeben"},
+	{"GET", "/care-proofs", officePDLTeamlead, "leistungen.freigeben"},
+	{"POST", "/care-proofs/release", officePDLTeamlead, "leistungen.freigeben"},
 
 	{"GET", "/mileage-rates", nil, ""},
 	{"POST", "/mileage-rates", officePDL, "kilometersaetze.festlegen"},

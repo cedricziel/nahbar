@@ -63,6 +63,8 @@ func TestClientExportContainsEverythingButSecrets(t *testing.T) {
 	e.exec(t, `INSERT INTO client_documents (tenant_id, client_id, kind, content_type, filename, size_bytes, data)
 		VALUES ($1,$2,'betreuungsvertrag','application/pdf','vertrag.pdf',4,'%PDF')`, fx.ID, fx.ClientID)
 	e.addIssuedInvoice(t, fx, fx.ClientID, visit, time.Now().AddDate(0, 0, -10), 3000)
+	e.exec(t, `INSERT INTO care_proofs (tenant_id, client_id, month, signed_at, signature_data)
+		VALUES ($1,$2,date_trunc('month', now() - interval '1 month')::date,now(),'monatsunterschrift')`, fx.ID, fx.ClientID)
 	e.exec(t, `INSERT INTO api_keys (tenant_id, user_id, name, key_hash)
 		SELECT tenant_id, id, 'Schlüssel', 'secret-key-hash' FROM users WHERE client_id=$1`, fx.ClientID)
 
@@ -72,7 +74,7 @@ func TestClientExportContainsEverythingButSecrets(t *testing.T) {
 		t.Fatalf("export: status %d: %s", status, body)
 	}
 	files := unzip(t, body)
-	for _, want := range []string{"LIESMICH.txt", "stammdaten.json", "einsaetze.json", "rechnungen.json", "zugaenge.json", "protokoll.json"} {
+	for _, want := range []string{"LIESMICH.txt", "stammdaten.json", "einsaetze.json", "rechnungen.json", "leistungsnachweise.json", "zugaenge.json", "protokoll.json"} {
 		if files[want] == nil {
 			t.Errorf("export lacks %s; has %v", want, keys(files))
 		}
@@ -90,6 +92,9 @@ func TestClientExportContainsEverythingButSecrets(t *testing.T) {
 	}
 	if fileNamed(files, "unterschriften/") == nil {
 		t.Error("export lacks the signature image")
+	}
+	if got := fileNamed(files, "unterschriften/monat-"); string(got) != "monatsunterschrift" {
+		t.Errorf("monthly signature = %q", got)
 	}
 	all := bytes.Join(values(files), nil)
 	for _, secret := range []string{e.hash, "secret-key-hash", "password_hash", "token_version", "key_hash"} {

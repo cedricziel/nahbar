@@ -19,6 +19,9 @@ func (e *env) archivedClient(t *testing.T, tn tenant, years int) (client, visit,
 		tn.id, client, tn.employee, tn.service, at)
 	e.scalar(t, `INSERT INTO visit_attachments (tenant_id, visit_id, kind, content_type, filename, size_bytes, data)
 		VALUES ($1,$2,'photo','image/png','foto.png',1,'\x01') RETURNING id::text`, tn.id, visit)
+	e.scalar(t, `INSERT INTO care_proofs (tenant_id, client_id, month, signed_at, signature_data)
+		VALUES ($1,$2,date_trunc('month', $3::timestamptz)::date,now(),'data:image/png;base64,AA==') RETURNING id::text`,
+		tn.id, client, at)
 	e.scalar(t, `INSERT INTO client_documents (tenant_id, client_id, kind, content_type, filename, size_bytes, data)
 		VALUES ($1,$2,'betreuungsvertrag','application/pdf','vertrag.pdf',4,'%PDF') RETURNING id::text`, tn.id, client)
 	invoice = e.scalar(t, `INSERT INTO invoices (tenant_id, number, client_id, period_start, period_end, status,
@@ -58,6 +61,9 @@ func TestEraseHonoursEachTenantsPeriods(t *testing.T) {
 	}
 	if got := e.count(t, `SELECT count(*) FROM visit_attachments WHERE visit_id=$1`, careVisit); got != "0" {
 		t.Errorf("%s photos kept after the care period", got)
+	}
+	if got := e.count(t, `SELECT count(*) FROM care_proofs WHERE client_id=$1 AND signature_data <> ''`, careOver); got != "0" {
+		t.Errorf("%s monthly signatures kept after the care period", got)
 	}
 	if got := e.count(t, `SELECT last_name || insurance_number || (SELECT count(*) FROM client_documents WHERE client_id=$1) FROM clients WHERE id=$1`, careOver); got != "AltB9876543211" {
 		t.Errorf("identity or documents gone before the billing period ended: %q", got)

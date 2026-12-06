@@ -78,6 +78,9 @@ var exportSections = map[erasure.Kind][]exportSection{
 				'dunning', (SELECT COALESCE(jsonb_agg(to_jsonb(d) ORDER BY d.level), '[]') FROM dunning_entries d WHERE d.invoice_id=i.id))
 			ORDER BY i.created_at, i.id), '[]')
 			FROM invoices i WHERE i.tenant_id=$1 AND i.client_id=$2`},
+		{"leistungsnachweise.json", `SELECT COALESCE(jsonb_agg((to_jsonb(p) - 'signature_data') || jsonb_build_object(
+				'has_signature', p.signature_data <> '') ORDER BY p.month, p.id), '[]')
+			FROM care_proofs p WHERE p.tenant_id=$1 AND p.client_id=$2`},
 		{"dokumente.json", `SELECT COALESCE(jsonb_agg(to_jsonb(d) - 'data' ORDER BY d.created_at, d.id), '[]')
 			FROM client_documents d WHERE d.tenant_id=$1 AND d.client_id=$2`},
 		{"anhaenge.json", `SELECT COALESCE(jsonb_agg(to_jsonb(a) - 'data' ORDER BY a.created_at, a.id), '[]')
@@ -115,7 +118,7 @@ zugaenge.json   Anmeldungen ohne Passwörter und Schlüssel.
 protokoll.json  Audit-Einträge zur Person und zu ihren Datensätzen.
 dokumente/      Vertragsdokumente.
 anhaenge/       Fotos und Sprachmemos der Einsätze, je Einsatz ein Ordner.
-unterschriften/ Unterschriften auf den Leistungsnachweisen, je Einsatz.
+unterschriften/ Unterschriften auf den Leistungsnachweisen, je Einsatz und je Monat.
 `
 
 func (s *Server) exportPersonalData(kind erasure.Kind) http.HandlerFunc {
@@ -182,6 +185,8 @@ func (s *Server) exportClientFiles(r *http.Request, clientID string, add func(st
 		 WHERE a.tenant_id=$1 AND v.client_id=$2 ORDER BY a.created_at, a.id`,
 		`SELECT 'unterschriften/' || id::text, '', convert_to(signature_data, 'UTF8') FROM visits
 		 WHERE tenant_id=$1 AND client_id=$2 AND signature_data <> '' ORDER BY planned_start, id`,
+		`SELECT 'unterschriften/monat-' || to_char(month, 'YYYY-MM'), '', convert_to(signature_data, 'UTF8') FROM care_proofs
+		 WHERE tenant_id=$1 AND client_id=$2 AND signature_data <> '' ORDER BY month`,
 	}
 	for _, sql := range queries {
 		rows, err := s.q(r).Query(r.Context(), sql, tenantID, clientID)

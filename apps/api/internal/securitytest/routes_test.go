@@ -179,6 +179,13 @@ var routes = []route{
 	{Method: "GET", Pattern: "/api/v1/visits/{id}/attachments", Roles: staff, Kind: "visit"},
 	{Method: "POST", Pattern: "/api/v1/visits/{id}/attachments", Roles: staff, Kind: "visit"},
 	{Method: "GET", Pattern: "/api/v1/visits/{id}/attachments/{attachmentId}", Roles: staff, Kind: "visit"},
+	{Method: "POST", Pattern: "/api/v1/visits/{id}/client-signature", Roles: []string{"office", "pdl", "client"}, Kind: "visit"},
+	{Method: "GET", Pattern: "/api/v1/clients/{id}/care-proof", Kind: "client"},
+	{Method: "POST", Pattern: "/api/v1/clients/{id}/care-proof/signature", Roles: []string{"office", "pdl", "client"}, Kind: "client"},
+	{Method: "PUT", Pattern: "/api/v1/clients/{id}/care-proof/paper", Roles: officePDLTeamlead, Kind: "client"},
+	{Method: "DELETE", Pattern: "/api/v1/clients/{id}/care-proof/paper", Roles: officePDLTeamlead, Kind: "client"},
+	{Method: "GET", Pattern: "/api/v1/care-proofs", Roles: officePDLTeamlead},
+	{Method: "POST", Pattern: "/api/v1/care-proofs/release", Roles: officePDLTeamlead},
 
 	{Method: "GET", Pattern: "/api/v1/mileage-rates"},
 	{Method: "POST", Pattern: "/api/v1/mileage-rates", Roles: officePDL},
