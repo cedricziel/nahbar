@@ -263,6 +263,23 @@ func TestErasingAnEmployeeScrubsTheHistoryToo(t *testing.T) {
 	}
 }
 
+// A work day is payroll evidence: the erasure of its employee archives instead
+// of deleting, and the work day, which names no person, stays.
+func TestErasingAnEmployeeKeepsTheirWorkDays(t *testing.T) {
+	e := newEnv(t)
+	tn := e.newTenant(t)
+	workDay := e.scalar(t, `INSERT INTO work_days (tenant_id, employee_id, started_at, ended_at, start_place)
+		VALUES ($1,$2,$3,$3::timestamptz + interval '8 hours','home') RETURNING id::text`, tn.id, tn.employee, days(30))
+
+	steps := e.erase(t, tn, erasure.Employee, tn.employee, now, true)
+	if len(steps) != 1 || steps[0] != erasure.ActionArchive {
+		t.Fatalf("steps %v, want archiving only", steps)
+	}
+	if got := e.entries(t, tn, "work_day", workDay); got == "0" {
+		t.Error("the erasure removed the history of the work day, which is kept as payroll evidence")
+	}
+}
+
 func TestErasingAnEmployeeWithoutEvidenceDeletesTheirHistory(t *testing.T) {
 	e := newEnv(t)
 	tn := e.newTenant(t)
