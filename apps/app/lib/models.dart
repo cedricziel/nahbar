@@ -490,6 +490,7 @@ class Visit {
     this.shortNotice = false,
     this.correctionReason = '',
     this.manualEntry = false,
+    this.deviationComment = '',
   });
   final String publishState;
 
@@ -504,6 +505,9 @@ class Visit {
 
   /// The office added the visit after the fact.
   final bool manualEntry;
+
+  /// Why the visit ran more than 30 minutes over or under its plan.
+  final String deviationComment;
   final String id;
   final String? clientId;
 
@@ -535,6 +539,7 @@ class Visit {
     String? statusReason,
     bool? shortNotice,
     String? correctionReason,
+    String? deviationComment,
   }) => Visit(
     id: id,
     clientName: clientName,
@@ -555,6 +560,7 @@ class Visit {
     shortNotice: shortNotice ?? this.shortNotice,
     correctionReason: correctionReason ?? this.correctionReason,
     manualEntry: manualEntry,
+    deviationComment: deviationComment ?? this.deviationComment,
   );
 }
 

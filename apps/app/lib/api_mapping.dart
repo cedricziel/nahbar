@@ -441,6 +441,7 @@ Visit visitFromJson(Json row) => Visit(
   shortNotice: row['shortNotice'] == true,
   correctionReason: row.text('correctionReason'),
   manualEntry: row['manualEntry'] == true,
+  deviationComment: row.text('deviationComment'),
 );
 
 Trip tripFromJson(Json row) => Trip(

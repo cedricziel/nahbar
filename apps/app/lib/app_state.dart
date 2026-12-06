@@ -1453,14 +1453,18 @@ class AppState extends ChangeNotifier {
     String id, {
     String notes = '',
     String? signatureData,
+    String? deviationComment,
+    DateTime? stoppedAt,
     double? lat,
     double? lng,
     double? accuracy,
   }) async {
     if (connected) {
       return _submit(id, VisitAction.checkOut, {
+        'timestamp': ?stoppedAt?.toUtc().toIso8601String(),
         'notes': notes,
         'signatureData': ?signatureData,
+        'deviationComment': ?deviationComment,
         'lat': ?lat,
         'lng': ?lng,
         'accuracy': ?accuracy,
@@ -1601,6 +1605,7 @@ class AppState extends ChangeNotifier {
           actualEnd: at,
           notes: mutation.payload['notes'] as String?,
           signature: mutation.payload['signatureData'] != null,
+          deviationComment: mutation.payload['deviationComment'] as String?,
         ),
         _ => visit,
       };
