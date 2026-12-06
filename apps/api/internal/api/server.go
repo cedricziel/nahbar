@@ -280,6 +280,10 @@ func (s *Server) tenantTx(next http.Handler) http.Handler {
 			return
 		}
 		caller := newCaller(claims.Claims, access)
+		if !deviceSessionValid(r.Context(), tx, caller) {
+			fail(w, http.StatusUnauthorized, "invalid or expired token")
+			return
+		}
 		noteCaller(r.Context(), caller)
 		ww := middleware.NewWrapResponseWriter(w, r.ProtoMajor)
 		defer abortOnAuditFailure(ww)

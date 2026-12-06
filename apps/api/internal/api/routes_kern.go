@@ -73,6 +73,7 @@ func (s *Server) kernRoutes(m moduleRouter) {
 	m.put("/tenant", "mandant.verwalten", s.updateTenant)
 	m.put("/tenant/retention", "mandant.verwalten", s.updateRetention)
 	m.put("/tenant/profile", "mandant.verwalten", s.updateTenantProfile)
+	m.put("/tenant/device-approval", "mandant.verwalten", s.setDeviceApproval)
 
 	m.get("/holidays", "", s.listHolidays)
 }

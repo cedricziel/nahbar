@@ -125,6 +125,7 @@ var routes = []route{
 	{Method: "PUT", Pattern: "/api/v1/tenant", Roles: []string{"office"}},
 	{Method: "PUT", Pattern: "/api/v1/tenant/retention", Roles: []string{"office"}},
 	{Method: "PUT", Pattern: "/api/v1/tenant/profile", Roles: []string{"office"}},
+	{Method: "PUT", Pattern: "/api/v1/tenant/device-approval", Roles: []string{"office"}},
 
 	{Method: "GET", Pattern: "/api/v1/schedule", Roles: officePDLTeamlead},
 	{Method: "GET", Pattern: "/api/v1/assignments", Roles: officePDLTeamlead},
