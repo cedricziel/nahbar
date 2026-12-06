@@ -2,6 +2,9 @@
 # commit SHA pins an exact build, `main` follows the latest merge.
 # The origin clients reach the app at; api and migrate (for /app/tenant) use it.
 x-public-base-url: &public-base-url ${PUBLIC_BASE_URL:-https://nahbar.58lab.org}
+# The service's time zone, an IANA name. It decides which calendar day and month
+# a visit belongs to (proofs, locks, invoices); api, migrate and seed share it.
+x-time-zone: &time-zone ${TZ:-Europe/Berlin}
 
 services:
   postgres:
@@ -24,6 +27,7 @@ services:
     pull_policy: always
     command: ["/app/migrate"]
     environment:
+      TZ: *time-zone
       MIGRATE_DATABASE_URL: postgres://matthias:${POSTGRES_PASSWORD}@postgres:5432/matthias?sslmode=disable
       # Sets the password of the matthias_app role after the migrations.
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env}
@@ -40,6 +44,7 @@ services:
     pull_policy: always
     command: ["/app/seed"]
     environment:
+      TZ: *time-zone
       MIGRATE_DATABASE_URL: postgres://matthias:${POSTGRES_PASSWORD}@postgres:5432/matthias?sslmode=disable
       # Demo tenants use the public password demo1234: only on request.
       SEED_DEMO: ${SEED_DEMO:-false}
@@ -53,6 +58,7 @@ services:
     pull_policy: always
     restart: unless-stopped
     environment:
+      TZ: *time-zone
       PORT: "8080"
       DATABASE_URL: postgres://matthias_app:${APP_DB_PASSWORD}@postgres:5432/matthias?sslmode=disable
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
@@ -130,7 +136,7 @@ services:
       PGUSER: matthias
       PGPASSWORD: ${POSTGRES_PASSWORD}
       PGDATABASE: matthias
-      TZ: ${BACKUP_TZ:-Europe/Berlin}
+      TZ: ${BACKUP_TZ:-${TZ:-Europe/Berlin}}
       BACKUP_TIME: ${BACKUP_TIME:-02:30}
       BACKUP_AGE_RECIPIENT: ${BACKUP_AGE_RECIPIENT:-}
       BACKUP_KEEP_DAILY: ${BACKUP_KEEP_DAILY:-14}

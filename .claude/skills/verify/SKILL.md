@@ -18,6 +18,10 @@ Run the script from anywhere in the repo:
 The script exits 0 and prints `verify: all checks passed` when everything passed. On failure
 it prints the last 50 lines of the API log.
 
+The service takes its time zone from `TZ`, as in production. The script exports `TZ`
+(default `Europe/Berlin`) to every process it starts, Postgres included, so
+`TZ=UTC .claude/skills/verify/scripts/verify.sh --unit` runs the whole suite in UTC.
+
 ## What it does
 
 1. Creates a temp directory with `mktemp -d` under `$TMPDIR`. Everything lives there:

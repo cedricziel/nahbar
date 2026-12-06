@@ -53,6 +53,7 @@ Die `.env` liegt neben `docker-compose.yml` auf Hive (`/mnt/hive/apps/matthias/.
 | `POSTGRES_PASSWORD`             | ja      | keiner, Start bricht ab    | Passwort der Rolle `matthias`. Wirkt nur beim ersten Anlegen des Volumes.                                                                                 |
 | `JWT_SECRET`                    | ja      | keiner, Start bricht ab    | Signaturschlüssel der Tokens. Mindestens 32 Zeichen laut README, der Code erzwingt das nicht.                                                             |
 | `APP_DB_PASSWORD`               | ja      | keiner, Start bricht ab    | Passwort der Rolle `matthias_app`. Nur Buchstaben und Ziffern, z. B. `openssl rand -hex 24`.                                                              |
+| `TZ`                            | nein    | `Europe/Berlin`            | Zeitzone des Dienstes (IANA-Name), gilt für `api`, `migrate` und `seed`. Sie bestimmt, in welchen Kalendertag und -monat ein Einsatz fällt, also Leistungsnachweise, Monatsfreigaben, Rechnungen und Fristen. Ein unbekannter Name stoppt die API beim Start mit einer Fehlermeldung im Log. Ohne `TZ` rechnet der Code in UTC. In der `.env` auf `Europe/Berlin` lassen, solange der Betrieb in Deutschland liegt. |
 | `SEED_DEMO`                     | nein    | `false`                    | `true` legt Demo-Mandanten mit dem Passwort `demo1234` an. Im Echtbetrieb `false`.                                                                        |
 | `CORS_ORIGINS`                  | nein    | `https://nahbar.58lab.org` | Erlaubte Browser-Ursprünge, kommagetrennt.                                                                                                                |
 | `WEB_PORT`                      | nein    | `8088`                     | Host-Port von nginx.                                                                                                                                      |
@@ -71,7 +72,7 @@ Die `.env` liegt neben `docker-compose.yml` auf Hive (`/mnt/hive/apps/matthias/.
 | `OTEL_RESOURCE_ATTRIBUTES`      | nein    | `deployment.environment.name=production` | Zusätzliche Ressourcenattribute der API.                                                                                                    |
 | `BACKUP_AGE_RECIPIENT`          | nein    | leer                       | Öffentlicher age-Schlüssel (`age1…`), für den die Backups verschlüsselt werden. Mehrere Schlüssel mit Leerzeichen trennen. Leer: `backup` schreibt keine Datei und loggt einen Fehler. Abschnitt 5. |
 | `BACKUP_TIME`                   | nein    | `02:30`                    | Uhrzeit (HH:MM) des täglichen Laufs in `BACKUP_TZ`.                                                                                                       |
-| `BACKUP_TZ`                     | nein    | `Europe/Berlin`            | Zeitzone für `BACKUP_TIME`.                                                                                                                               |
+| `BACKUP_TZ`                     | nein    | Wert von `TZ`              | Zeitzone für `BACKUP_TIME`.                                                                                                                               |
 | `BACKUP_DIR`                    | nein    | `./backups`                | Host-Verzeichnis für die Backups, im Container `/backups`. Auf Hive `/mnt/hive/apps/matthias/backups`.                                                    |
 | `BACKUP_KEEP_DAILY`             | nein    | `14`                       | Je Tag das neueste Backup der letzten N Tage mit Backup bleibt.                                                                                           |
 | `BACKUP_KEEP_MONTHLY`           | nein    | `12`                       | Je Monat das neueste Backup der letzten N Monate bleibt.                                                                                                  |
@@ -201,7 +202,7 @@ Die Daten liegen im Docker-Volume `pgdata`. Der Dienst `backup` sichert sie jede
 
 ### Automatisches Backup
 
-`backup` führt `backup-loop` aus: täglich um `BACKUP_TIME` (Standard 02:30) in `BACKUP_TZ` (Standard `Europe/Berlin`) läuft `backup-now`. Ein Container, der nach `BACKUP_TIME` startet, wartet auf den nächsten Tag. Ein fehlgeschlagener Lauf wird erst am nächsten Tag wiederholt.
+`backup` führt `backup-loop` aus: täglich um `BACKUP_TIME` (Standard 02:30) in `BACKUP_TZ` (Standard der Wert von `TZ`, sonst `Europe/Berlin`) läuft `backup-now`. Ein Container, der nach `BACKUP_TIME` startet, wartet auf den nächsten Tag. Ein fehlgeschlagener Lauf wird erst am nächsten Tag wiederholt.
 
 Ein Lauf:
 
