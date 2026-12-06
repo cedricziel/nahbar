@@ -358,9 +358,13 @@ type Visit struct {
 	StartPositionMissing bool `json:"startPositionMissing"`
 	EndPositionMissing   bool `json:"endPositionMissing"`
 	// Why the office cancelled the visit or marked it missed, and whether a
-	// cancellation came at short notice.
+	// cancellation came at short notice, which makes the visit an outage.
 	StatusReason string `json:"statusReason"`
 	ShortNotice  bool   `json:"shortNotice"`
+	// When a cancellation reached the service and who made it: "client",
+	// "service", or "absence" for a visit suspended by a planned absence.
+	CancelledAt *time.Time `json:"cancelledAt,omitempty"`
+	CancelledBy string     `json:"cancelledBy"`
 	// Why the office set the actual times; empty when check-in and check-out did.
 	CorrectionReason string `json:"correctionReason"`
 	// The office entered the visit after the fact; nobody planned it.

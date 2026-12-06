@@ -488,6 +488,8 @@ class Visit {
     this.publishState = 'published',
     this.statusReason = '',
     this.shortNotice = false,
+    this.cancelledBy = '',
+    this.cancelledAt,
     this.correctionReason = '',
     this.manualEntry = false,
     this.deviationComment = '',
@@ -497,8 +499,18 @@ class Visit {
   /// Why the office cancelled the visit or marked it as not held.
   final String statusReason;
 
-  /// The client cancelled at short notice.
+  /// The client cancelled on the day of the visit, so it counts as an outage.
   final bool shortNotice;
+
+  /// Who cancelled the visit: `client`, `service`, or `absence` when a planned
+  /// absence of the client suspended it; empty for any other status.
+  final String cancelledBy;
+
+  /// When the cancellation reached the service.
+  final DateTime? cancelledAt;
+
+  /// A planned absence of the client suspended the visit.
+  bool get suspended => status == 'cancelled' && cancelledBy == 'absence';
 
   /// Why the office set the actual times; empty when staff checked out.
   final String correctionReason;
@@ -538,6 +550,8 @@ class Visit {
     DateTime? actualEnd,
     String? statusReason,
     bool? shortNotice,
+    String? cancelledBy,
+    DateTime? cancelledAt,
     String? correctionReason,
     String? deviationComment,
   }) => Visit(
@@ -558,6 +572,8 @@ class Visit {
     publishState: publishState,
     statusReason: statusReason ?? this.statusReason,
     shortNotice: shortNotice ?? this.shortNotice,
+    cancelledBy: cancelledBy ?? this.cancelledBy,
+    cancelledAt: cancelledAt ?? this.cancelledAt,
     correctionReason: correctionReason ?? this.correctionReason,
     manualEntry: manualEntry,
     deviationComment: deviationComment ?? this.deviationComment,

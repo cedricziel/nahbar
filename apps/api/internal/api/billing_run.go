@@ -2,10 +2,13 @@ package api
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 )
 
 // The billing run bills a whole month: a preview of every client with
@@ -43,8 +46,10 @@ func parseBillingMonth(s string) (billingMonth, bool) {
 	return billingMonth{Key: s, Start: start, End: start.AddDate(0, 1, -1)}, true
 }
 
-func (m billingMonth) request(clientID string) generateInvoiceRequest {
-	return generateInvoiceRequest{ClientID: clientID, PeriodStart: m.Start.Format(dayLayout), PeriodEnd: m.End.Format(dayLayout)}
+// request asks for the client's invoice of the month; outages is the private
+// invoice of an assignment client's outages.
+func (m billingMonth) request(clientID string, outages bool) generateInvoiceRequest {
+	return generateInvoiceRequest{ClientID: clientID, PeriodStart: m.Start.Format(dayLayout), PeriodEnd: m.End.Format(dayLayout), OutagesOnly: outages}
 }
 
 // Blocker is a reason issuing a client's invoice would be refused today.
@@ -63,7 +68,10 @@ type BillingRunClient struct {
 	VisitCount int       `json:"visitCount"`
 	TotalCents int       `json:"totalCents"`
 	Blockers   []Blocker `json:"blockers"`
-	payerKey   string
+	// Outages marks the private invoice of an assignment client's outages,
+	// which is billed next to the invoice to the payer.
+	Outages  bool `json:"outages,omitempty"`
+	payerKey string
 }
 
 type BillingRunGroup struct {
@@ -97,17 +105,16 @@ func (e actionEnv) savepoint(fn func(sp actionEnv) (keep bool, err error)) error
 type billingCandidate struct {
 	ID, Name, InsuranceNumber string
 	Validity                  [2]*string
+	Outages                   bool
 }
 
 func (e actionEnv) billingCandidates(m billingMonth) ([]billingCandidate, error) {
 	rows, err := e.Q.Query(e.Ctx, `
 		SELECT c.id::text, c.first_name || ' ' || c.last_name, c.insurance_number,
-		       to_char(c.assignment_valid_from,'YYYY-MM-DD'), to_char(c.assignment_valid_until,'YYYY-MM-DD')
+		       to_char(c.assignment_valid_from,'YYYY-MM-DD'), to_char(c.assignment_valid_until,'YYYY-MM-DD'),
+		       c.billing_mode, `+billableIn("completed")+`, `+billableIn("outage")+`
 		FROM clients c
-		WHERE c.tenant_id=$1 AND EXISTS (
-			SELECT 1 FROM visits v
-			WHERE v.tenant_id=c.tenant_id AND v.client_id=c.id AND `+billableVisit+`
-			  AND v.planned_start >= $2 AND v.planned_start < $3)
+		WHERE c.tenant_id=$1 AND (`+billableIn("completed")+` OR `+billableIn("outage")+`)
 		ORDER BY c.last_name, c.first_name, c.id`, e.Claims.TenantID, m.Start, m.End.AddDate(0, 0, 1))
 	if err != nil {
 		return nil, err
@@ -115,20 +122,68 @@ func (e actionEnv) billingCandidates(m billingMonth) ([]billingCandidate, error)
 	defer rows.Close()
 	var out []billingCandidate
 	for rows.Next() {
-		var c billingCandidate
-		if err := rows.Scan(&c.ID, &c.Name, &c.InsuranceNumber, &c.Validity[0], &c.Validity[1]); err != nil {
+		var (
+			c                        billingCandidate
+			mode                     string
+			hasCompleted, hasOutages bool
+		)
+		if err := rows.Scan(&c.ID, &c.Name, &c.InsuranceNumber, &c.Validity[0], &c.Validity[1], &mode, &hasCompleted, &hasOutages); err != nil {
 			return nil, err
 		}
-		out = append(out, c)
+		normal, outages := invoicesOf(mode, hasCompleted, hasOutages)
+		if normal {
+			out = append(out, c)
+		}
+		if outages {
+			c.Outages = true
+			out = append(out, c)
+		}
 	}
 	return out, rows.Err()
+}
+
+// billableIn is an EXISTS over the client c's billable visits of kind
+// "completed" or "outage" in the month ($2 to $3).
+func billableIn(kind string) string {
+	cond := billableCompleted
+	if kind == "outage" {
+		cond = billableOutage
+	}
+	return `EXISTS (SELECT 1 FROM visits v WHERE v.tenant_id=c.tenant_id AND v.client_id=c.id AND (` + cond + `)
+			  AND v.planned_start >= $2 AND v.planned_start < $3)`
+}
+
+// invoicesOf says which invoices a client's billable visits need: the one that
+// bills the completed visits (and, for a private client, the outages with
+// them), and for an assignment client a second one to the client for the
+// outages. A client with nothing to bill still gets the first, which refuses.
+func invoicesOf(billingMode string, hasCompleted, hasOutages bool) (normal, outages bool) {
+	outages = billingMode != "private" && hasOutages
+	return billingMode == "private" || hasCompleted || !outages, outages
+}
+
+// clientInvoices asks which invoices the client needs for the month.
+func (e actionEnv) clientInvoices(clientID string, m billingMonth) (normal, outages bool, err error) {
+	var (
+		mode                     string
+		hasCompleted, hasOutages bool
+	)
+	err = e.Q.QueryRow(e.Ctx, `
+		SELECT c.billing_mode, `+billableIn("completed")+`, `+billableIn("outage")+`
+		FROM clients c WHERE c.tenant_id=$1 AND c.id=$4`, e.Claims.TenantID, m.Start, m.End.AddDate(0, 0, 1), clientID).
+		Scan(&mode, &hasCompleted, &hasOutages)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return true, false, nil
+	}
+	normal, outages = invoicesOf(mode, hasCompleted, hasOutages)
+	return normal, outages, err
 }
 
 // previewClient plans the client's invoice and lists what issuing it would
 // refuse. The budget check needs a draft, so it runs on one that is rolled back.
 func (e actionEnv) previewClient(m billingMonth, cand billingCandidate, bankDetails bool) (BillingRunClient, error) {
-	out := BillingRunClient{ClientID: cand.ID, ClientName: cand.Name, Blockers: []Blocker{}, payerKey: privatePayer}
-	plan, refusal := e.planInvoice(m.request(cand.ID))
+	out := BillingRunClient{ClientID: cand.ID, ClientName: cand.Name, Blockers: []Blocker{}, Outages: cand.Outages, payerKey: privatePayer}
+	plan, refusal := e.planInvoice(m.request(cand.ID, cand.Outages))
 	if refusal != nil {
 		out.Blockers = append(out.Blockers, blockerOf(refusal))
 		return out, nil
@@ -162,7 +217,7 @@ func (e actionEnv) previewClient(m billingMonth, cand billingCandidate, bankDeta
 		return out, nil
 	}
 	err = e.savepoint(func(sp actionEnv) (bool, error) {
-		draft, refusal := sp.generateInvoice(m.request(cand.ID))
+		draft, refusal := sp.generateInvoice(m.request(cand.ID, cand.Outages))
 		if refusal != nil {
 			add(refusal)
 			return false, nil
@@ -264,6 +319,7 @@ type billingRunRequest struct {
 type BillingRunResult struct {
 	ClientID   string `json:"clientId"`
 	ClientName string `json:"clientName"`
+	Outages    bool   `json:"outages,omitempty"`
 	Outcome    string `json:"outcome"`
 	InvoiceID  string `json:"invoiceId,omitempty"`
 	Number     string `json:"number,omitempty"`
@@ -278,7 +334,7 @@ func (e actionEnv) billClient(m billingMonth, res BillingRunResult) (BillingRunR
 	var draft Invoice
 	err := e.savepoint(func(sp actionEnv) (bool, error) {
 		var refusal *actionError
-		if draft, refusal = sp.generateInvoice(m.request(res.ClientID)); refusal != nil {
+		if draft, refusal = sp.generateInvoice(m.request(res.ClientID, res.Outages)); refusal != nil {
 			res.Outcome, res.Reason, res.Message = outcomeFailed, refusal.Reason(), refusal.Error()
 			return false, nil
 		}
@@ -331,13 +387,23 @@ func (s *Server) runBilling(w http.ResponseWriter, r *http.Request) {
 	items := make([]BillingRunResult, 0, len(ids))
 	counts := map[string]int{}
 	for _, id := range ids {
-		res, err := e.billClient(m, BillingRunResult{ClientID: id, ClientName: names[id]})
+		normal, outages, err := e.clientInvoices(id, m)
 		if err != nil {
 			fail(w, http.StatusInternalServerError, "could not run billing")
 			return
 		}
-		counts[res.Outcome]++
-		items = append(items, res)
+		for _, asOutages := range []bool{false, true} {
+			if asOutages && !outages || !asOutages && !normal {
+				continue
+			}
+			res, err := e.billClient(m, BillingRunResult{ClientID: id, ClientName: names[id], Outages: asOutages})
+			if err != nil {
+				fail(w, http.StatusInternalServerError, "could not run billing")
+				return
+			}
+			counts[res.Outcome]++
+			items = append(items, res)
+		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"month": m.Key, "items": items,
 		"issued": counts[outcomeIssued], "drafts": counts[outcomeDraft], "failed": counts[outcomeFailed]})

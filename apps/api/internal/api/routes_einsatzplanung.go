@@ -8,6 +8,10 @@ func (s *Server) einsatzplanungRoutes(m moduleRouter) {
 	m.put("/assignments/{id}", "dienstplan.bearbeiten", s.updateAssignment)
 	m.delete("/assignments/{id}", "dienstplan.bearbeiten", s.deleteAssignment)
 	m.post("/assignments/{id}/split", "dienstplan.bearbeiten", s.splitAssignment)
+	m.get("/clients/{id}/absences", "dienstplan.bearbeiten", s.listClientAbsences)
+	m.post("/clients/{id}/absences", "dienstplan.bearbeiten", s.createClientAbsence)
+	m.put("/clients/{id}/absences/{absenceId}", "dienstplan.bearbeiten", s.updateClientAbsence)
+	m.delete("/clients/{id}/absences/{absenceId}", "dienstplan.bearbeiten", s.deleteClientAbsence)
 	m.get("/utilization", "dienstplan.lesen", s.utilization)
 	m.get("/utilization/{id}", "dienstplan.lesen", s.utilizationDrilldown)
 }

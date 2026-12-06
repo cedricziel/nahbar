@@ -184,7 +184,8 @@ Future<void> showReviewTimesDialog(
   'Zeiten korrigiert. Der Einsatz ist wieder ungeprüft.',
 );
 
-/// [missed] marks the visit as not held; otherwise the client cancelled.
+/// [missed] marks the visit as not held; otherwise the office records who
+/// cancelled, the client or the service, and when.
 Future<void> showVisitCancelDialog(
   BuildContext context,
   Visit visit, {
@@ -284,6 +285,18 @@ class _TimesDialogState extends State<_TimesDialog>
   );
 }
 
+/// Why a cancellation at [at] cannot be saved for [visit], or null when it can.
+/// The API checks the same rules.
+String? cancellationProblem(Visit visit, DateTime at, {DateTime? now}) {
+  if (at.isAfter(now ?? DateTime.now())) {
+    return 'Der Zeitpunkt der Absage darf nicht in der Zukunft liegen.';
+  }
+  if (at.isAfter(visit.end)) {
+    return 'Die Absage muss vor dem Ende des Einsatzes eingegangen sein.';
+  }
+  return null;
+}
+
 class _CancelDialog extends StatefulWidget {
   const _CancelDialog(this.visit, {required this.missed});
   final Visit visit;
@@ -296,7 +309,22 @@ class _CancelDialog extends StatefulWidget {
 class _CancelDialogState extends State<_CancelDialog>
     with SaveFlow<_CancelDialog> {
   final _reason = TextEditingController();
-  var _shortNotice = false;
+
+  // Who cancelled decides about billing, so the office has to say. The same
+  // goes for the time of a visit that is over: nothing in the dialog may stand
+  // in for what the client really did.
+  String? _by;
+  late DateTime? _day = _isOver ? null : DateTime.now();
+  late TimeOfDay? _time = _isOver ? null : TimeOfDay.now();
+
+  bool get _isOver => !DateTime.now().isBefore(widget.visit.end);
+
+  DateTime? get _at {
+    final day = _day;
+    final time = _time;
+    if (day == null || time == null) return null;
+    return DateTime(day.year, day.month, day.day, time.hour, time.minute);
+  }
 
   @override
   void dispose() {
@@ -304,40 +332,114 @@ class _CancelDialogState extends State<_CancelDialog>
     super.dispose();
   }
 
+  Future<void> _pickDay() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _day ?? widget.visit.start,
+      firstDate: DateTime(2000),
+      lastDate: DateTime.now(),
+      helpText: 'Tag der Absage',
+    );
+    if (picked != null) setState(() => _day = picked);
+  }
+
+  Future<void> _pickTime() async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: _time ?? TimeOfDay.fromDateTime(widget.visit.start),
+      helpText: 'Uhrzeit der Absage',
+    );
+    if (picked != null) setState(() => _time = picked);
+  }
+
   @override
-  Widget build(BuildContext context) => FormDialog(
-    title: widget.missed ? 'Nicht stattgefunden' : 'Einsatz absagen',
-    saveLabel: 'Speichern',
-    saving: saving,
-    canSave: _reason.text.trim().isNotEmpty,
-    onSave: () => submit(
-      {},
-      () => appState.cancelVisit(
-        widget.visit,
-        status: widget.missed ? 'missed' : 'cancelled',
-        reason: _reason.text.trim(),
-        shortNotice: _shortNotice,
-      ),
-    ),
-    error: error,
-    children: [
-      Text(
-        '${widget.visit.clientName} · ${dateTimeDe(widget.visit.start)}',
-        style: AppText.small,
-      ),
-      _reasonField(_reason, () => setState(() {}), enabled: !saving),
-      if (!widget.missed)
-        CheckboxListTile(
-          contentPadding: EdgeInsets.zero,
-          controlAffinity: ListTileControlAffinity.leading,
-          title: const Text('Kurzfristig abgesagt'),
-          value: _shortNotice,
-          onChanged: saving
-              ? null
-              : (value) => setState(() => _shortNotice = value ?? false),
+  Widget build(BuildContext context) {
+    final at = _at;
+    final problem = widget.missed || at == null
+        ? null
+        : cancellationProblem(widget.visit, at);
+    return FormDialog(
+      title: widget.missed ? 'Nicht stattgefunden' : 'Einsatz absagen',
+      saveLabel: 'Speichern',
+      saving: saving,
+      canSave:
+          _reason.text.trim().isNotEmpty &&
+          problem == null &&
+          (widget.missed || (_by != null && at != null)),
+      onSave: () => submit(
+        {},
+        () => appState.cancelVisit(
+          widget.visit,
+          status: widget.missed ? 'missed' : 'cancelled',
+          reason: _reason.text.trim(),
+          cancelledBy: widget.missed ? null : _by,
+          cancelledAt: widget.missed ? null : at,
         ),
-    ],
-  );
+      ),
+      error: error,
+      children: [
+        Text(
+          '${widget.visit.clientName} · ${dateTimeDe(widget.visit.start)}',
+          style: AppText.small,
+        ),
+        if (!widget.missed) ...[
+          Text('Abgesagt von', style: AppText.label),
+          SegmentedButton<String>(
+            showSelectedIcon: false,
+            segments: const [
+              ButtonSegment(value: 'client', label: Text('Kunde')),
+              ButtonSegment(value: 'service', label: Text('Dienst')),
+            ],
+            emptySelectionAllowed: true,
+            selected: {?_by},
+            onSelectionChanged: saving
+                ? null
+                : (selection) => setState(() => _by = selection.singleOrNull),
+          ),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: saving ? null : _pickDay,
+                  icon: const Icon(Icons.calendar_today_outlined, size: 16),
+                  label: Text(
+                    _day == null ? 'Tag wählen' : dateDe(_day!),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: saving ? null : _pickTime,
+                  icon: const Icon(Icons.schedule_outlined, size: 16),
+                  label: Text(
+                    _time == null
+                        ? 'Uhrzeit wählen'
+                        : '${timeDe(DateTime(0, 1, 1, _time!.hour, _time!.minute))} Uhr',
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (problem != null)
+            Text(
+              problem,
+              style: AppText.small.copyWith(color: NahbarColors.rose),
+            )
+          else if (_by == 'client' &&
+              at != null &&
+              DateUtils.isSameDay(at, widget.visit.start))
+            const Text(
+              'Wird als Ausfall (1 Stunde) berechnet.',
+              style: AppText.small,
+            ),
+        ],
+        _reasonField(_reason, () => setState(() {}), enabled: !saving),
+      ],
+    );
+  }
 }
 
 class _ManualVisitDialog extends StatefulWidget {
@@ -467,7 +569,7 @@ class VisitCorrectionMenu extends StatelessWidget {
         if (open) ...const [
           PopupMenuItem(
             value: _Correction.cancelled,
-            child: Text('Abgesagt (Kunde)'),
+            child: Text('Einsatz absagen'),
           ),
           PopupMenuItem(
             value: _Correction.missed,
@@ -486,11 +588,22 @@ List<Widget> visitCorrectionRows(Visit visit) {
   return [
     if (visit.status == 'cancelled' || visit.status == 'missed')
       InfoRow(
-        label: visitStatusStyle(visit.status).label,
-        value: visit.shortNotice
-            ? '${visit.statusReason} (kurzfristig)'
+        label: visit.suspended
+            ? 'Ausgesetzt'
+            : visitStatusStyle(visit.status).label,
+        value: visit.cancelledBy == 'client' && visit.shortNotice
+            ? '${visit.statusReason} (Ausfall, 1 Stunde)'
             : visit.statusReason,
         icon: Icons.event_busy_outlined,
+      ),
+    if (visit.status == 'cancelled' &&
+        !visit.suspended &&
+        visit.cancelledAt != null)
+      InfoRow(
+        label: 'Absage',
+        value:
+            '${visit.cancelledBy == 'service' ? 'Durch den Dienst' : 'Durch den Kunden'} · ${dateTimeDe(visit.cancelledAt!)}',
+        icon: Icons.call_received_outlined,
       ),
     if (start != null && end != null && visit.status == 'completed')
       InfoRow(

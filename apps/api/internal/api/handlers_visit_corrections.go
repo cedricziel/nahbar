@@ -2,6 +2,7 @@ package api
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 	"time"
@@ -14,13 +15,18 @@ import (
 // is a typing error.
 const maxVisitDuration = 24 * time.Hour
 
+// cancelVisitRequest names who cancelled ("client" or "service") and when the
+// cancellation reached the service, by default now. Whether it came at short
+// notice follows from that time and the day of the visit.
+//
 // Requests that change a visit may carry LockedMonthReason, the justification
 // the team lead owes for a change in a month already released for billing.
 type cancelVisitRequest struct {
-	Status            string `json:"status"`
-	Reason            string `json:"reason"`
-	ShortNotice       bool   `json:"shortNotice"`
-	LockedMonthReason string `json:"lockedMonthReason"`
+	Status            string     `json:"status"`
+	Reason            string     `json:"reason"`
+	CancelledBy       string     `json:"cancelledBy"`
+	CancelledAt       *time.Time `json:"cancelledAt"`
+	LockedMonthReason string     `json:"lockedMonthReason"`
 }
 
 type visitTimesRequest struct {
@@ -92,12 +98,19 @@ func (s *Server) addVisitAfterTheFact(w http.ResponseWriter, r *http.Request) {
 }
 
 // cancelVisit records that a planned or started visit did not take place:
-// "cancelled" when the client called it off, "missed" otherwise.
+// "cancelled" when someone called it off, "missed" otherwise. A client who
+// cancels on the day of the visit makes it an outage, which is billed with one
+// hour; any other cancellation strikes the visit. The carer of a published
+// visit hears of a cancellation at once.
 func (e actionEnv) cancelVisit(id string, req cancelVisitRequest) (Visit, *actionError) {
 	if req.Status != "cancelled" && req.Status != "missed" {
 		return Visit{}, refuse(http.StatusBadRequest, "status must be cancelled or missed")
 	}
 	reason, refusal := requireReason(req.Reason)
+	if refusal != nil {
+		return Visit{}, refusal
+	}
+	cancelledBy, cancelledAt, refusal := cancellationOf(req)
 	if refusal != nil {
 		return Visit{}, refusal
 	}
@@ -108,19 +121,79 @@ func (e actionEnv) cancelVisit(id string, req cancelVisitRequest) (Visit, *actio
 	if v.status != "planned" && v.status != "in_progress" {
 		return Visit{}, refuse(http.StatusConflict, "only planned or started visits can be cancelled")
 	}
-	shortNotice := req.ShortNotice && req.Status == "cancelled"
+	if cancelledAt != nil && !cancelledAt.Before(v.plannedEnd) {
+		return Visit{}, refuse(http.StatusBadRequest, "the cancellation must come before the end of the visit")
+	}
+	shortNotice := cancelledBy == "client" && sameServiceDay(*cancelledAt, v.plannedStart)
 	if _, err := e.Q.Exec(e.Ctx, `
-		UPDATE visits SET status=$1, status_reason=$2, short_notice=$3 WHERE tenant_id=$4 AND id=$5`,
-		req.Status, reason, shortNotice, e.Claims.TenantID, id); err != nil {
+		UPDATE visits SET status=$1, status_reason=$2, short_notice=$3, cancelled_by=$4, cancelled_at=$5,
+		       price_cents=CASE WHEN $3 AND price_cents=0 THEN service_price_at(service_type_id, $6::date) ELSE price_cents END
+		WHERE tenant_id=$7 AND id=$8`,
+		req.Status, reason, shortNotice, cancelledBy, cancelledAt, v.plannedStart.In(time.Local).Format(dayLayout),
+		e.Claims.TenantID, id); err != nil {
 		return Visit{}, refuse(http.StatusInternalServerError, "could not cancel visit")
 	}
 	action := "cancel"
 	if req.Status == "missed" {
 		action = "miss"
 	}
-	e.audit(action, "visit", id, map[string]any{"status": v.status},
-		withLockNote(map[string]any{"status": req.Status, "reason": reason, "shortNotice": shortNotice}, v.lockNote))
-	return e.loadVisit(id)
+	e.audit(action, "visit", id, map[string]any{"status": v.status}, withLockNote(map[string]any{
+		"status": req.Status, "reason": reason, "shortNotice": shortNotice,
+		"cancelledBy": cancelledBy, "cancelledAt": cancelledAt}, v.lockNote))
+	visit, refusal := e.loadVisit(id)
+	if refusal != nil || req.Status != "cancelled" || visit.PublishState == "draft" {
+		return visit, refusal
+	}
+	if err := e.notifyEmployee(visit.EmployeeID, noticeVisitCancelled, cancellationNotice(visit), id); err != nil {
+		return Visit{}, refuse(http.StatusInternalServerError, "could not notify the employee")
+	}
+	return visit, nil
+}
+
+// clockSkew is how far ahead of the server a device's clock may run before a
+// time it sends counts as lying in the future.
+const clockSkew = 5 * time.Minute
+
+// cancellationOf validates who cancelled and when. A "missed" visit has no
+// caller and no time.
+func cancellationOf(req cancelVisitRequest) (by string, at *time.Time, refusal *actionError) {
+	if req.Status != "cancelled" {
+		return "", nil, nil
+	}
+	if req.CancelledBy != "client" && req.CancelledBy != "service" {
+		return "", nil, refuse(http.StatusBadRequest, "cancelledBy must be client or service")
+	}
+	now := time.Now()
+	when := now
+	if req.CancelledAt != nil {
+		when = *req.CancelledAt
+	}
+	if when.After(now.Add(clockSkew)) {
+		return "", nil, refuse(http.StatusBadRequest, "the cancellation time must not lie in the future")
+	}
+	if when.After(now) {
+		when = now
+	}
+	return req.CancelledBy, &when, nil
+}
+
+// sameServiceDay reports whether both times fall on the same calendar day of
+// the service.
+func sameServiceDay(a, b time.Time) bool {
+	return a.In(time.Local).Format(dayLayout) == b.In(time.Local).Format(dayLayout)
+}
+
+// cancellationNotice is the text for the carer. It names no reason: that may
+// be a health datum the carer has no need to know.
+func cancellationNotice(v Visit) string {
+	who, outcome := "vom Kunden", "abgesagt"
+	if v.CancelledBy == "service" {
+		who = "vom Dienst"
+	}
+	if v.ShortNotice {
+		outcome = "kurzfristig abgesagt und gilt als Ausfall"
+	}
+	return fmt.Sprintf("Einsatz bei %s am %s, wurde %s %s", v.ClientName, noticeWhen(v.PlannedStart), who, outcome)
 }
 
 // correctVisitTimes sets the actual times of a visit and completes it, which
@@ -237,6 +310,7 @@ func checkVisitTimes(req visitTimesRequest) (string, *actionError) {
 type lockedVisit struct {
 	status                 string
 	plannedStart           time.Time
+	plannedEnd             time.Time
 	actualStart, actualEnd *time.Time
 	// lockNote is the justification the caller gave for a change in a locked
 	// month, empty when the month is open.
@@ -257,12 +331,12 @@ func (e actionEnv) lockVisitForCorrection(id, permission, justification string) 
 		clientID, employeeID, team, invoiced string
 	)
 	err := e.Q.QueryRow(e.Ctx, `
-		SELECT v.status, v.planned_start, v.actual_start, v.actual_end, v.client_id::text, v.employee_id::text, e.team,
+		SELECT v.status, v.planned_start, v.planned_end, v.actual_start, v.actual_end, v.client_id::text, v.employee_id::text, e.team,
 		       COALESCE(i.status, '')
 		FROM visits v JOIN employees e ON e.id=v.employee_id
 		LEFT JOIN invoices i ON i.id=v.invoice_id
 		WHERE v.tenant_id=$1 AND v.id=$2 FOR UPDATE OF v`, c.TenantID, id).
-		Scan(&v.status, &v.plannedStart, &v.actualStart, &v.actualEnd, &clientID, &employeeID, &team, &invoiced)
+		Scan(&v.status, &v.plannedStart, &v.plannedEnd, &v.actualStart, &v.actualEnd, &clientID, &employeeID, &team, &invoiced)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return lockedVisit{}, refuse(http.StatusNotFound, "visit not found")
 	}

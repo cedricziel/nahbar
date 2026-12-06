@@ -110,6 +110,25 @@ func TestProofPDFBreaksLongMonthsOntoMorePages(t *testing.T) {
 	}
 }
 
+func TestProofPDFShowsAnOutageInsteadOfTimes(t *testing.T) {
+	p, proof := proofFixture(t)
+	proof.Visits = []ProofVisit{{Date: "02.05.2030", Start: "–", End: "–", Minutes: 60, Service: "Einzelbetreuung",
+		Employee: "Jürgen Weiß", Outage: true}}
+	out, err := ServiceProofPDF(p, proof)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := pdftest.Text(out)
+	for _, want := range []string{"02.05.2030", "1:00", "Einzelbetreuung, Ausfall", "(1 Stunde)", "1 Einsatz"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("PDF text is missing %q\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "nicht unterschrieben") {
+		t.Errorf("an outage is listed as unsigned:\n%s", text)
+	}
+}
+
 func TestProofPDFWithoutVisitsSaysSo(t *testing.T) {
 	p, proof := proofFixture(t)
 	proof.Visits = nil

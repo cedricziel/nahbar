@@ -1,6 +1,8 @@
 import 'package:intl/intl.dart';
 
+import 'client_absence_model.dart';
 import 'models.dart';
+import 'notice_model.dart';
 import 'dashboard_model.dart';
 import 'utilization_model.dart';
 
@@ -447,10 +449,39 @@ Visit visitFromJson(Json row) => Visit(
       : row.text('publishState'),
   statusReason: row.text('statusReason'),
   shortNotice: row['shortNotice'] == true,
+  cancelledBy: row.text('cancelledBy'),
+  cancelledAt: row.timestamp('cancelledAt'),
   correctionReason: row.text('correctionReason'),
   manualEntry: row['manualEntry'] == true,
   deviationComment: row.text('deviationComment'),
 );
+
+Notice noticeFromJson(Json row) => Notice(
+  id: row.text('id'),
+  kind: row.text('kind'),
+  text: row.text('text'),
+  createdAt: row.timestamp('createdAt') ?? DateTime(1970),
+  visitId: row.optionalText('visitId'),
+  read: row.text('readAt').isNotEmpty,
+);
+
+ClientAbsence clientAbsenceFromJson(Json row) => ClientAbsence(
+  id: row.text('id'),
+  start: row.day('startDate'),
+  end: row.day('endDate'),
+  reason: row.text('reason'),
+);
+
+ClientAbsenceResult clientAbsenceResultFromJson(Json row) =>
+    ClientAbsenceResult(
+      absence: clientAbsenceFromJson(row['absence'] as Json),
+      suspended: row.integer('suspendedCount'),
+      reinstated: row.integer('reinstatedCount'),
+      undecided: [
+        for (final v in row.rows('undecidedVisits'))
+          ?v.timestamp('plannedStart'),
+      ],
+    );
 
 Trip tripFromJson(Json row) => Trip(
   id: row.text('id'),

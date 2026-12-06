@@ -97,11 +97,19 @@ class CorrectionsBackend {
         };
       case 'POST /visits/v1/cancel':
         sent[key] = request.data;
+        final body = request.data as Map;
+        final at = body['cancelledAt'] as String?;
         return visit(
-          status: (request.data as Map)['status'] as String,
+          status: body['status'] as String,
           extra: {
-            'statusReason': (request.data as Map)['reason'],
-            'shortNotice': (request.data as Map)['shortNotice'],
+            'statusReason': body['reason'],
+            'cancelledBy': body['cancelledBy'],
+            'cancelledAt': at,
+            // The API bills a cancellation by the client on the day of the visit.
+            'shortNotice':
+                body['cancelledBy'] == 'client' &&
+                at != null &&
+                at.startsWith('2026-12-01'),
           },
         );
       case 'PUT /visits/v1/actual-times':

@@ -63,7 +63,7 @@ func foreignBody(r route, b *tenantFx) any {
 	case "POST /api/v1/visits/{id}/substitute":
 		return map[string]any{"employeeId": b.ids["employee"][len(b.ids["employee"])-1]}
 	case "POST /api/v1/visits/{id}/cancel":
-		return map[string]any{"status": "cancelled", "reason": "security probe"}
+		return map[string]any{"status": "cancelled", "cancelledBy": "client", "reason": "security probe"}
 	case "PUT /api/v1/visits/{id}/actual-times":
 		end := time.Now().Add(-time.Hour)
 		return map[string]any{"actualStart": end.Add(-time.Hour), "actualEnd": end, "reason": "security probe"}

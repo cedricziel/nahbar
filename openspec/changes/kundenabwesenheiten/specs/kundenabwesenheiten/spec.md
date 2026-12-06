@@ -8,7 +8,7 @@ Nicole erfasst im Voraus, wann ein Kunde nicht betreut werden kann, damit die be
 
 ### Requirement: Kundenabwesenheit erfassen
 
-Das System SHALL Zugängen mit dem Recht, den Dienstplan zu bearbeiten, erlauben, für einen Kunden ihres Umfangs eine Abwesenheit mit Beginn, Ende und Grund zu erfassen. Der Grund MUST aus Urlaub, Krankenhaus, Reha oder Kur und Sonstiges gewählt werden. Das Ende MUST am oder nach dem Beginn und nicht vor dem heutigen Tag liegen. Der Beginn darf in der Vergangenheit liegen, etwa bei einer Einlieferung am selben Tag. Zwei Abwesenheiten desselben Kunden MUST sich nicht überschneiden.
+Das System SHALL Zugängen mit dem Recht, den Dienstplan zu bearbeiten, erlauben, für einen Kunden ihres Umfangs eine Abwesenheit mit Beginn, Ende und Grund zu erfassen. Der Grund MUST aus Urlaub, Krankenhaus, Reha oder Kur und Sonstiges gewählt werden. Das Ende MUST am oder nach dem Beginn und nicht vor dem heutigen Tag liegen. Der Beginn darf in der Vergangenheit liegen, etwa bei einer Einlieferung am selben Tag. Zwei Abwesenheiten desselben Kunden MUST sich nicht überschneiden. Eine Abwesenheit MUST höchstens sechs Monate dauern, damit ein Tippfehler im Jahr nicht die Einsätze eines Kunden über Jahre aussetzt; das System antwortet sonst mit `422` und einer deutschen Meldung am Feld „Ende“.
 
 #### Scenario: Frau Meier ist im Krankenhaus
 
@@ -26,6 +26,11 @@ Das System SHALL Zugängen mit dem Recht, den Dienstplan zu bearbeiten, erlauben
 - **GIVEN** Frau Meier ist vom 15. bis 28. Dezember abwesend
 - **WHEN** Nicole eine weitere Abwesenheit vom 24. Dezember bis 5. Januar erfasst
 - **THEN** antwortet das System mit `409` und nennt die bestehende Abwesenheit
+
+#### Scenario: Zu lange Abwesenheit
+
+- **WHEN** Nicole eine Abwesenheit von mehr als sechs Monaten erfasst
+- **THEN** antwortet das System mit `422` und der Meldung, dass eine Abwesenheit höchstens 6 Monate dauern darf, und nichts wird ausgesetzt
 
 ### Requirement: Einsätze der Abwesenheit werden ausgesetzt
 
@@ -60,7 +65,7 @@ Das System SHALL beim Erfassen alle geplanten Einsätze des Kunden im Zeitraum, 
 
 ### Requirement: Betreuungskräfte werden informiert
 
-Das System MUST jeder Betreuungskraft, deren veröffentlichter Einsatz ausgesetzt wurde, sofort einen Hinweis (Capability `hinweise`) mit Kunde, Zeitraum und Zahl der ausgesetzten Einsätze zustellen, einen je Betreuungskraft und Abwesenheit. Der Hinweis MUST den Grund nicht nennen. Für ausgesetzte Entwürfe MUST kein Hinweis entstehen.
+Das System MUST jeder Betreuungskraft, deren veröffentlichter Einsatz ausgesetzt wurde, sofort einen Hinweis (Capability `hinweise`) mit Kunde, Zeitraum und Zahl der ausgesetzten Einsätze zustellen, einen je Betreuungskraft und Abwesenheit. Der Hinweis MUST den Grund nicht nennen. Für ausgesetzte Entwürfe MUST kein Hinweis entstehen. Ein ausgesetzter Einsatz MUST als geprüft gelten, weil ihn niemand prüfen muss und er sonst die Freigabe seines Monats blockierte.
 
 #### Scenario: Petra erfährt von den ausgesetzten Einsätzen
 
@@ -78,7 +83,7 @@ Das System MUST jeder Betreuungskraft, deren veröffentlichter Einsatz ausgesetz
 
 ### Requirement: Abwesenheit verkürzen oder aufheben
 
-Das System SHALL beim Verkürzen oder Aufheben einer Kundenabwesenheit die dadurch ausgesetzten Einsätze, die außerhalb des neuen Zeitraums liegen und noch nicht begonnen haben, wieder auf `planned` setzen und die betroffenen Betreuungskräfte erneut informieren. Einsätze, die vor der Abwesenheit schon abgesagt waren, MUST abgesagt bleiben.
+Das System SHALL beim Verkürzen oder Aufheben einer Kundenabwesenheit die dadurch ausgesetzten Einsätze, die außerhalb des neuen Zeitraums liegen und noch nicht begonnen haben, wieder auf `planned` setzen und die betroffenen Betreuungskräfte erneut informieren. Einsätze, die vor der Abwesenheit schon abgesagt waren oder die eine andere Abwesenheit aussetzt, MUST abgesagt bleiben. Ein Einsatz, der schon begonnen hat oder in einem zur Abrechnung freigegebenen Monat liegt, MUST abgesagt bleiben. Pro Betreuungskraft MUST ein Hinweis entstehen. Das Ändern des Zeitraums MUST die Einsätze, die der neue Zeitraum zusätzlich umfasst, wie beim Erfassen aussetzen, und Zeitraum und Grund MUST denselben Regeln folgen wie beim Erfassen; ein Ende vor heute ist beim Ändern erlaubt, weil der Kunde früher zurück sein kann.
 
 #### Scenario: Frau Meier ist früher zurück
 
@@ -86,3 +91,48 @@ Das System SHALL beim Verkürzen oder Aufheben einer Kundenabwesenheit die dadur
 - **WHEN** Nicole die Abwesenheit auf den 18. Dezember verkürzt
 - **THEN** sind die ausgesetzten Einsätze nach dem 18. Dezember wieder `planned`, der vorher abgesagte bleibt `cancelled`
 - **AND** Petra erhält einen Hinweis, dass die Einsätze wieder stattfinden
+
+#### Scenario: Abwesenheit aufheben
+
+- **GIVEN** Frau Meier ist vom 15. bis 28. Dezember abwesend, und zwei Einsätze sind ausgesetzt
+- **WHEN** Nicole die Abwesenheit aufhebt
+- **THEN** sind beide Einsätze wieder `planned` ohne Absagegrund und Absagezeitpunkt, die Abwesenheit steht nicht mehr in der Liste, und das Audit-Protokoll enthält das Aufheben
+
+#### Scenario: Begonnener Einsatz und freigegebener Monat
+
+- **GIVEN** ein ausgesetzter Einsatz hat schon begonnen, ein anderer liegt in einem freigegebenen Monat
+- **WHEN** Nicole die Abwesenheit aufhebt
+- **THEN** bleiben beide `cancelled`
+
+#### Scenario: Abwesenheit verlängern
+
+- **GIVEN** Frau Meier ist vom 15. bis 18. Dezember abwesend und hat am 26. Dezember einen geplanten Einsatz
+- **WHEN** Nicole die Abwesenheit bis zum 28. Dezember verlängert
+- **THEN** ist der Einsatz vom 26. Dezember ausgesetzt, und Petra erhält einen Hinweis darüber
+
+#### Scenario: Ausgesetzter Einsatz blockiert die Monatsfreigabe nicht
+
+- **GIVEN** ein ausgesetzter Einsatz liegt im vergangenen Monat
+- **WHEN** die Teamleitung die Übersicht der Monatsfreigabe öffnet
+- **THEN** steht der ausgesetzte Einsatz nicht unter den offenen Einsätzen
+
+#### Scenario: Serie wartet auf eine Abwesenheit, die gerade erfasst wird
+
+- **GIVEN** das Büro erfasst gerade eine Abwesenheit, und ihr Zeitraum ist noch nicht gespeichert
+- **WHEN** zur selben Zeit die Serie des Kunden neue Einsätze im Zeitraum anlegt
+- **THEN** wartet sie auf die Abwesenheit, und die neuen Einsätze sind ausgesetzt
+
+### Requirement: Kundenabwesenheiten folgen den Betroffenenrechten
+
+Das System MUST die Abwesenheiten eines Kunden in seine Datenauskunft aufnehmen (`abwesenheiten.json`, die Audit-Einträge der Abwesenheiten, auch der aufgehobenen, in `protokoll.json`). Beim Löschen oder Archivieren des Kunden MUST das System seine Abwesenheiten, deren Änderungsverlauf und die Datenkopien in den Audit-Einträgen löschen, weil der Grund einer Abwesenheit, etwa ein Krankenhausaufenthalt, ein Gesundheitsdatum ist.
+
+#### Scenario: Kunde wird gelöscht oder archiviert
+
+- **GIVEN** Frau Meier hat eine Abwesenheit „Krankenhaus“ und hatte eine aufgehobene
+- **WHEN** sie gelöscht oder archiviert wird
+- **THEN** sind ihre Abwesenheiten, deren Änderungsverlauf und die Datenkopien ihrer Audit-Einträge gelöscht
+
+#### Scenario: Datenauskunft nennt die Abwesenheiten
+
+- **WHEN** das Büro die Datenauskunft für Frau Meier abruft
+- **THEN** enthält sie `abwesenheiten.json` mit ihren Abwesenheiten und in `protokoll.json` die Audit-Einträge dazu

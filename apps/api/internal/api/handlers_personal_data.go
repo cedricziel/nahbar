@@ -48,6 +48,12 @@ func loginsJSON(col string) string {
 		FROM users u WHERE u.tenant_id=$1 AND u.` + col + `=$2`
 }
 
+// noticesJSON lists the notices delivered to the person's logins.
+func noticesJSON(col string) string {
+	return `SELECT COALESCE(jsonb_agg(to_jsonb(n) - 'tenant_id' ORDER BY n.created_at, n.id), '[]')
+		FROM notices n WHERE n.tenant_id=$1 AND n.user_id IN (SELECT id FROM users WHERE tenant_id=$1 AND ` + col + `=$2)`
+}
+
 // auditJSON lists the audit entries about the person and their records in
 // full. Entries the person only performed keep no data copies, which may
 // hold other people's data.
@@ -55,6 +61,10 @@ func auditJSON(col string, related ...string) string {
 	about := `a.entity_id=$2 OR a.entity_id IN (SELECT id FROM users WHERE tenant_id=$1 AND ` + col + `=$2)`
 	for _, table := range related {
 		about += ` OR a.entity_id IN (SELECT id FROM ` + table + ` WHERE tenant_id=$1 AND ` + col + `=$2)`
+	}
+	if col == "client_id" {
+		// A lifted absence is gone from its table; its entries still name the client.
+		about += ` OR (a.entity='client_absence' AND COALESCE(a.after, a.before) ->> 'clientId' = $2::text)`
 	}
 	return `SELECT COALESCE(jsonb_agg(CASE WHEN ` + about + ` THEN to_jsonb(a) ELSE to_jsonb(a) - 'before' - 'after' END
 			ORDER BY a.created_at, a.id), '[]')
@@ -86,7 +96,10 @@ var exportSections = map[erasure.Kind][]exportSection{
 		{"anhaenge.json", `SELECT COALESCE(jsonb_agg(to_jsonb(a) - 'data' ORDER BY a.created_at, a.id), '[]')
 			FROM visit_attachments a JOIN visits v ON v.id=a.visit_id WHERE a.tenant_id=$1 AND v.client_id=$2`},
 		{"zugaenge.json", loginsJSON("client_id")},
-		{"protokoll.json", auditJSON("client_id", "visits", "assignments", "invoices")},
+		{"abwesenheiten.json", `SELECT COALESCE(jsonb_agg(to_jsonb(a) - 'tenant_id' ORDER BY a.start_date, a.id), '[]')
+			FROM client_absences a WHERE a.tenant_id=$1 AND a.client_id=$2`},
+		{"hinweise.json", noticesJSON("client_id")},
+		{"protokoll.json", auditJSON("client_id", "visits", "assignments", "invoices", "client_absences")},
 	},
 	// Visits leave out notes, signatures and files: they are the clients'
 	// health data (Art. 15 (4) DSGVO).
@@ -94,7 +107,7 @@ var exportSections = map[erasure.Kind][]exportSection{
 		{"stammdaten.json", `SELECT to_jsonb(e) FROM employees e WHERE e.tenant_id=$1 AND e.id=$2`},
 		{"zuordnungen.json", `SELECT COALESCE(jsonb_agg(to_jsonb(a) - 'notes' ORDER BY a.valid_from, a.id), '[]')
 			FROM assignments a WHERE a.tenant_id=$1 AND a.employee_id=$2`},
-		{"einsaetze.json", `SELECT COALESCE(jsonb_agg(to_jsonb(v) - 'notes' - 'signature_data' - 'photo_urls' - 'voice_note_url'
+		{"einsaetze.json", `SELECT COALESCE(jsonb_agg(to_jsonb(v) - 'notes' - 'signature_data' - 'photo_urls' - 'voice_note_url' - 'status_reason'
 			ORDER BY v.planned_start, v.id), '[]')
 			FROM visits v WHERE v.tenant_id=$1 AND v.employee_id=$2`},
 		{"abwesenheiten.json", `SELECT COALESCE(jsonb_agg(to_jsonb(a) ORDER BY a.start_date, a.id), '[]')
@@ -104,6 +117,7 @@ var exportSections = map[erasure.Kind][]exportSection{
 		{"reisekostenabrechnungen.json", `SELECT COALESCE(jsonb_agg(to_jsonb(s) ORDER BY s.period_start, s.id), '[]')
 			FROM travel_statements s WHERE s.tenant_id=$1 AND s.employee_id=$2`},
 		{"zugaenge.json", loginsJSON("employee_id")},
+		{"hinweise.json", noticesJSON("employee_id")},
 		{"protokoll.json", auditJSON("employee_id", "assignments", "absences", "trips", "travel_statements")},
 	},
 }
@@ -115,6 +129,7 @@ Person gespeichert hat. Der Abruf steht im Audit-Trail.
 
 *.json          Je Bereich alle gespeicherten Felder (UTF-8, JSON).
 zugaenge.json   Anmeldungen ohne Passwörter und Schlüssel.
+hinweise.json   Hinweise, die an die Anmeldungen der Person zugestellt wurden.
 protokoll.json  Audit-Einträge zur Person und zu ihren Datensätzen.
 dokumente/      Vertragsdokumente.
 anhaenge/       Fotos und Sprachmemos der Einsätze, je Einsatz ein Ordner.

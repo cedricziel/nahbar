@@ -8,6 +8,7 @@ import '../budget_adjustments.dart';
 import '../csv_export.dart';
 import '../download.dart';
 import '../models.dart';
+import 'client_absences.dart';
 import 'client_dialog.dart';
 import 'client_documents.dart';
 import 'personal_data.dart';
@@ -806,6 +807,11 @@ class ClientDetailPage extends StatelessWidget {
                         ],
                       ),
                     ),
+                    if (appState.connected &&
+                        appState.can('dienstplan.bearbeiten')) ...[
+                      const SizedBox(height: 16),
+                      ClientAbsencesCard(client: client),
+                    ],
                     if (appState.can('kundendokumente.lesen')) ...[
                       const SizedBox(height: 16),
                       ClientDocumentsCard(clientId: client.id, state: appState),

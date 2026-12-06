@@ -17,7 +17,7 @@ import (
 // The service proof (Leistungsnachweis) of a client for one month, openspec
 // change "leistungsfreigabe". Its status is derived from what people did:
 //
-//	offen        neither signed nor noted on paper, and not every completed visit signed
+//	offen        neither signed nor noted on paper, and not every completed visit signed, or an outage in the month
 //	freigegeben  the client signed the month, every completed visit is signed, or the paper note is set
 //	gesperrt     the month was released for billing
 const (
@@ -44,6 +44,9 @@ type CareProof struct {
 	SignedAt       *time.Time      `json:"signedAt,omitempty"`
 	PaperAt        *time.Time      `json:"paperAt,omitempty"`
 	LockedAt       *time.Time      `json:"lockedAt,omitempty"`
+	// outages of the visit count: an outage has no visit to sign, so only the
+	// month's signature or the paper note covers it.
+	outages int
 }
 
 func (p CareProof) derivedStatus() string {
@@ -52,7 +55,7 @@ func (p CareProof) derivedStatus() string {
 		return proofLocked
 	case p.SignedAt != nil || p.PaperAt != nil:
 		return proofSigned
-	case p.VisitCount > 0 && len(p.UnsignedVisits) == 0:
+	case p.VisitCount > 0 && p.outages == 0 && len(p.UnsignedVisits) == 0:
 		return proofSigned
 	}
 	return proofOpen
@@ -92,11 +95,12 @@ func (e actionEnv) careProofs(month time.Time, clientID, scopePermission string)
 	}
 	rows, err := e.Q.Query(e.Ctx, `
 		SELECT c.id::text, c.first_name || ' ' || c.last_name,
-		       COALESCE(m.completed, 0), COALESCE(m.unsigned, '[]'),
+		       COALESCE(m.counted, 0), COALESCE(m.outages, 0), COALESCE(m.unsigned, '[]'),
 		       p.signed_at, p.paper_at, p.locked_at
 		FROM clients c `+join+` (
 			SELECT v.client_id,
-			       count(*) FILTER (WHERE v.status='completed')::int AS completed,
+			       count(*) FILTER (WHERE v.status='completed' OR (`+outageVisit+`))::int AS counted,
+			       count(*) FILTER (WHERE `+outageVisit+`)::int AS outages,
 			       COALESCE(jsonb_agg(jsonb_build_object('id', v.id, 'plannedStart', v.planned_start)
 			                          ORDER BY v.planned_start)
 			                FILTER (WHERE v.status='completed' AND v.signature_data=''), '[]'::jsonb)::text AS unsigned
@@ -114,7 +118,7 @@ func (e actionEnv) careProofs(month time.Time, clientID, scopePermission string)
 	for rows.Next() {
 		p := CareProof{Month: month.Format("2006-01")}
 		var unsigned string
-		if err := rows.Scan(&p.ClientID, &p.ClientName, &p.VisitCount, &unsigned, &p.SignedAt, &p.PaperAt, &p.LockedAt); err != nil {
+		if err := rows.Scan(&p.ClientID, &p.ClientName, &p.VisitCount, &p.outages, &unsigned, &p.SignedAt, &p.PaperAt, &p.LockedAt); err != nil {
 			return nil, err
 		}
 		if err := json.Unmarshal([]byte(unsigned), &p.UnsignedVisits); err != nil {

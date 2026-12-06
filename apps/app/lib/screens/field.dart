@@ -16,6 +16,7 @@ import '../sign_out.dart';
 import '../theme.dart';
 import '../visit_deviation.dart';
 import '../widgets.dart';
+import 'notices.dart';
 import 'password.dart';
 import 'sync_conflicts.dart';
 import 'visit_correction.dart';
@@ -159,11 +160,13 @@ class _FieldShellState extends State<FieldShell> {
                                 size: 18,
                               ),
                               const SizedBox(width: 10),
-                              Text(
-                                item.$1,
-                                style: const TextStyle(
-                                  color: Colors.white70,
-                                  fontSize: 13,
+                              Expanded(
+                                child: Text(
+                                  item.$1,
+                                  style: const TextStyle(
+                                    color: Colors.white70,
+                                    fontSize: 13,
+                                  ),
                                 ),
                               ),
                             ],
@@ -495,6 +498,7 @@ class _TodayTab extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 14),
+        const NoticeList(),
         if (visits.isEmpty)
           const Text(
             'Für heute sind keine Einsätze geplant.',

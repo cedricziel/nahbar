@@ -25,7 +25,7 @@ const visitSelect = `
 	       COALESCE(v.invoice_id::text,''),
 	       ` + publishStateSQL + `, v.original_employee_id::text, oe.first_name || ' ' || oe.last_name,
 	       v.actual_start IS NOT NULL AND v.start_lat IS NULL, v.actual_end IS NOT NULL AND v.end_lat IS NULL,
-	       v.status_reason, v.short_notice, v.correction_reason, v.manual_entry, v.deviation_comment,
+	       v.status_reason, v.short_notice, v.cancelled_at, v.cancelled_by, v.correction_reason, v.manual_entry, v.deviation_comment,
 	       v.signed_at, ` + signatureSourceSQL + `
 	FROM visits v
 	JOIN clients c ON c.id=v.client_id
@@ -428,7 +428,7 @@ func scanVisit(row interface{ Scan(...any) error }) (Visit, error) {
 		&item.SignatureData, &photos, &item.VoiceNoteURL, &item.InvoiceID,
 		&item.PublishState, &item.OriginalEmployeeID, &item.OriginalEmployeeName,
 		&item.StartPositionMissing, &item.EndPositionMissing,
-		&item.StatusReason, &item.ShortNotice, &item.CorrectionReason, &item.ManualEntry, &item.DeviationComment,
+		&item.StatusReason, &item.ShortNotice, &item.CancelledAt, &item.CancelledBy, &item.CorrectionReason, &item.ManualEntry, &item.DeviationComment,
 		&item.SignedAt, &item.SignatureSource)
 	if err != nil {
 		return item, err
@@ -462,6 +462,9 @@ type clientVisit struct {
 // visitFor returns the view of v the caller may see.
 func visitFor(c *Caller, v Visit) any {
 	if !isClientAccount(c) {
+		if ownOnly(c, "einsaetze.lesen") {
+			v.StatusReason = "" // may be a health datum a carer has no need to know
+		}
 		return v
 	}
 	return clientVisit{

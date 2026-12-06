@@ -15,11 +15,11 @@ Ein AK ist erfüllt, wenn jedes Szenario, das es beschreibt, einen Story-Test ha
 
 | Bereich | Erfüllt | Anteil |
 |---|---|---|
-| Board, alle AK | 29/68 | 42 % |
-| Board, Phase 1 | 28/67 | 41 % |
+| Board, alle AK | 34/68 | 50 % |
+| Board, Phase 1 | 33/67 | 49 % |
 | Board, Phase 2 | 0/0 | – |
 | Board, Phase 3 | 1/1 | 100 % |
-| Spec-Backlog (Szenarien ohne Story-Bezug) | 17/636 | 2 % |
+| Spec-Backlog (Szenarien ohne Story-Bezug) | 17/650 | 2 % |
 
 ## Jobs
 
@@ -28,9 +28,9 @@ Ein AK ist erfüllt, wenn jedes Szenario, das es beschreibt, einen Story-Test ha
 | J1 | 2/12 | Mitarbeiter: Wenn ich beim Kunden ankomme, will ich den geplanten Einsatz und die Kundendaten sehen, damit ich richtig versorge. |
 | J2 | 9/13 | Mitarbeiter: Wenn ich eine Leistung erbracht habe, will ich sie mobil dokumentieren und quittieren lassen, damit sie abrechenbar ist. |
 | J3 | 4/9 | Mitarbeiter: Wenn ich zwischen Kunden fahre, will ich Fahrten automatisch erfasst haben, damit meine Fahrtkosten korrekt abgerechnet werden. |
-| J4 | 14/25 | Teamleitung: Wenn Kunden versorgt werden müssen, will ich Einsätze planen und freigeben, damit alle Termine abgedeckt sind. |
+| J4 | 19/25 | Teamleitung: Wenn Kunden versorgt werden müssen, will ich Einsätze planen und freigeben, damit alle Termine abgedeckt sind. |
 | J5 | 0/4 | Verwaltung: Wenn ein neuer Kunde kommt, will ich Kunde und Kostenträger anlegen, damit Leistungen geplant und abgerechnet werden können. |
-| J6 | 3/8 | Verwaltung: Wenn der Monat abgeschlossen ist, will ich Leistungen inkl. SGB-XI-Budget abrechnen und Rechnungen per E-Mail oder TI versenden. |
+| J6 | 8/8 | Verwaltung: Wenn der Monat abgeschlossen ist, will ich Leistungen inkl. SGB-XI-Budget abrechnen und Rechnungen per E-Mail oder TI versenden. |
 | J7 | 0/0 | Verwaltung: Wenn Zahlungen eingehen, will ich Avise und Bankexporte automatisch zuordnen und offene Posten mahnen, damit der Cashflow stimmt. |
 | J8 | 0/0 | Verwaltung: Wenn Mitarbeiter Dokumente schicken (Bescheid, Kostenzusage), will ich sie direkt beim Kunden ablegen. |
 | J9 | 5/11 | Teamleitung/Verwaltung: Ich will Dienstpläne, Zeiterfassung, Arbeitszeitkonten und Verträge an einem Ort führen. |
@@ -218,31 +218,31 @@ Noch keine Akzeptanzkriterien.
 
 ### S12: Frau Meier sagt einen Einsatz ab; Nicole streicht ihn und informiert Petra; kurzfristige Absage = 1 Stunde Ausfall
 
-Phase 1 · Jobs J4, J6 · 0/5 AK erfüllt
+Phase 1 · Jobs J4, J6 · 5/5 AK erfüllt
 
-- ⏸ **AK1** Nicole erfasst Absage mit Datum, Uhrzeit, Grund (Pflichtkommentar) und wer abgesagt hat (Kunde oder Dienst).
-  - ⏸ [einsatzkorrekturen: Absagezeitpunkt liegt in der Zukunft](../../openspec/changes/einsatzkorrekturen/specs/einsatzkorrekturen/spec.md)
-  - ⏸ [einsatzkorrekturen: Dienst sagt ab](../../openspec/changes/einsatzkorrekturen/specs/einsatzkorrekturen/spec.md)
-  - ⏸ [einsatzkorrekturen: Kunde sagt ab](../../openspec/changes/einsatzkorrekturen/specs/einsatzkorrekturen/spec.md)
-  - ⏸ [einsatzkorrekturen: Ohne Angabe, wer abgesagt hat](../../openspec/changes/einsatzkorrekturen/specs/einsatzkorrekturen/spec.md)
+- ✅ **AK1** Nicole erfasst Absage mit Datum, Uhrzeit, Grund (Pflichtkommentar) und wer abgesagt hat (Kunde oder Dienst).
+  - ✅ [einsatzkorrekturen: Absagezeitpunkt liegt in der Zukunft](../../openspec/changes/einsatzkorrekturen/specs/einsatzkorrekturen/spec.md)
+  - ✅ [einsatzkorrekturen: Dienst sagt ab](../../openspec/changes/einsatzkorrekturen/specs/einsatzkorrekturen/spec.md)
+  - ✅ [einsatzkorrekturen: Kunde sagt ab](../../openspec/changes/einsatzkorrekturen/specs/einsatzkorrekturen/spec.md)
+  - ✅ [einsatzkorrekturen: Ohne Angabe, wer abgesagt hat](../../openspec/changes/einsatzkorrekturen/specs/einsatzkorrekturen/spec.md)
   - ✅ [einsatzkorrekturen: Ohne Grund](../../openspec/changes/einsatzkorrekturen/specs/einsatzkorrekturen/spec.md)
-- ⏸ **AK2** Absage durch Kunden am gleichen Tag = kurzfristig: Einsatz wird Ausfall mit 1 Stunde.
-  - ⏸ [einsatzkorrekturen: Ausfall steht in der Rechnung](../../openspec/changes/einsatzkorrekturen/specs/einsatzkorrekturen/spec.md)
-  - ⏸ [einsatzkorrekturen: Ausfall zählt eine Stunde auch bei kürzerem Einsatz](../../openspec/changes/einsatzkorrekturen/specs/einsatzkorrekturen/spec.md)
-  - ⏸ [einsatzkorrekturen: Dienst sagt am Einsatztag ab](../../openspec/changes/einsatzkorrekturen/specs/einsatzkorrekturen/spec.md)
-  - ⏸ [einsatzkorrekturen: Kundin sagt am Einsatztag ab](../../openspec/changes/einsatzkorrekturen/specs/einsatzkorrekturen/spec.md)
-- ⏸ **AK3** Petra bekommt sofort einen Hinweis in der App.
-  - ⏸ [einsatzkorrekturen: Absage eines Entwurfs](../../openspec/changes/einsatzkorrekturen/specs/einsatzkorrekturen/spec.md)
-  - ⏸ [einsatzkorrekturen: Petra erfährt von der Absage](../../openspec/changes/einsatzkorrekturen/specs/einsatzkorrekturen/spec.md)
-- ⏸ **AK4** Frühere Absage: Einsatz einfach gestrichen.
+- ✅ **AK2** Absage durch Kunden am gleichen Tag = kurzfristig: Einsatz wird Ausfall mit 1 Stunde.
+  - ✅ [einsatzkorrekturen: Ausfall steht in der Rechnung](../../openspec/changes/einsatzkorrekturen/specs/einsatzkorrekturen/spec.md)
+  - ✅ [einsatzkorrekturen: Ausfall zählt eine Stunde auch bei kürzerem Einsatz](../../openspec/changes/einsatzkorrekturen/specs/einsatzkorrekturen/spec.md)
+  - ✅ [einsatzkorrekturen: Dienst sagt am Einsatztag ab](../../openspec/changes/einsatzkorrekturen/specs/einsatzkorrekturen/spec.md)
+  - ✅ [einsatzkorrekturen: Kundin sagt am Einsatztag ab](../../openspec/changes/einsatzkorrekturen/specs/einsatzkorrekturen/spec.md)
+- ✅ **AK3** Petra bekommt sofort einen Hinweis in der App.
+  - ✅ [einsatzkorrekturen: Absage eines Entwurfs](../../openspec/changes/einsatzkorrekturen/specs/einsatzkorrekturen/spec.md)
+  - ✅ [einsatzkorrekturen: Petra erfährt von der Absage](../../openspec/changes/einsatzkorrekturen/specs/einsatzkorrekturen/spec.md)
+- ✅ **AK4** Frühere Absage: Einsatz einfach gestrichen.
   - ✅ [einsatzkorrekturen: Gestrichener Einsatz bleibt sichtbar](../../openspec/changes/einsatzkorrekturen/specs/einsatzkorrekturen/spec.md)
-  - ⏸ [einsatzkorrekturen: Kundin sagt am Vortag ab](../../openspec/changes/einsatzkorrekturen/specs/einsatzkorrekturen/spec.md)
-- ⏸ **AK5** Geplante Kundenabwesenheiten im Voraus erfassbar (von/bis, Grund z. B. Urlaub, Krankenhaus); betroffene Einsätze werden automatisch ausgesetzt, Mitarbeiter informiert.
-  - ⏸ [kundenabwesenheiten: Ausgesetzte Einsätze werden nicht abgerechnet](../../openspec/changes/kundenabwesenheiten/specs/kundenabwesenheiten/spec.md)
-  - ⏸ [kundenabwesenheiten: Einsätze werden ausgesetzt](../../openspec/changes/kundenabwesenheiten/specs/kundenabwesenheiten/spec.md)
-  - ⏸ [kundenabwesenheiten: Frau Meier ist im Krankenhaus](../../openspec/changes/kundenabwesenheiten/specs/kundenabwesenheiten/spec.md)
-  - ⏸ [kundenabwesenheiten: Petra erfährt von den ausgesetzten Einsätzen](../../openspec/changes/kundenabwesenheiten/specs/kundenabwesenheiten/spec.md)
-  - ⏸ [kundenabwesenheiten: Serie läuft in die Abwesenheit hinein](../../openspec/changes/kundenabwesenheiten/specs/kundenabwesenheiten/spec.md)
+  - ✅ [einsatzkorrekturen: Kundin sagt am Vortag ab](../../openspec/changes/einsatzkorrekturen/specs/einsatzkorrekturen/spec.md)
+- ✅ **AK5** Geplante Kundenabwesenheiten im Voraus erfassbar (von/bis, Grund z. B. Urlaub, Krankenhaus); betroffene Einsätze werden automatisch ausgesetzt, Mitarbeiter informiert.
+  - ✅ [kundenabwesenheiten: Ausgesetzte Einsätze werden nicht abgerechnet](../../openspec/changes/kundenabwesenheiten/specs/kundenabwesenheiten/spec.md)
+  - ✅ [kundenabwesenheiten: Einsätze werden ausgesetzt](../../openspec/changes/kundenabwesenheiten/specs/kundenabwesenheiten/spec.md)
+  - ✅ [kundenabwesenheiten: Frau Meier ist im Krankenhaus](../../openspec/changes/kundenabwesenheiten/specs/kundenabwesenheiten/spec.md)
+  - ✅ [kundenabwesenheiten: Petra erfährt von den ausgesetzten Einsätzen](../../openspec/changes/kundenabwesenheiten/specs/kundenabwesenheiten/spec.md)
+  - ✅ [kundenabwesenheiten: Serie läuft in die Abwesenheit hinein](../../openspec/changes/kundenabwesenheiten/specs/kundenabwesenheiten/spec.md)
 
 ### S13: Petra meldet sich krank; Nicole findet betroffene Kunden, sucht eine Vertretung, klärt mit Mitarbeitern und dann mit Kunden
 

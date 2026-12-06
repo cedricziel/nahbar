@@ -66,3 +66,24 @@ Die App SHALL die Zahl ungelesener Hinweise an der Glocke zeigen, die Hinweise a
 
 - **WHEN** Petra keine ungelesenen Hinweise hat
 - **THEN** zeigt die Glocke keine Zahl, und die Liste sagt „Keine neuen Benachrichtigungen“
+
+### Requirement: Hinweise folgen den Betroffenenrechten
+
+Das System MUST die Hinweise einer Person in ihre Datenauskunft aufnehmen (`hinweise.json`) und beim Löschen oder Archivieren einer Kundin oder Mitarbeiterin die Hinweise löschen, die an ihre Zugänge gingen oder, bei einer Kundin, von ihren Einsätzen handeln, weil der Text Kunde, Tag und Uhrzeit nennt.
+
+#### Scenario: Kundin wird gelöscht
+
+- **GIVEN** Petra hat einen Hinweis zur Absage eines Einsatzes von Frau Meier
+- **WHEN** Frau Meier gelöscht oder archiviert wird
+- **THEN** ist der Hinweis gelöscht, und Hinweise ohne Bezug zu Frau Meier bleiben
+
+#### Scenario: Mitarbeiterin wird gelöscht
+
+- **GIVEN** Petra hat Hinweise
+- **WHEN** Petra gelöscht oder archiviert wird
+- **THEN** sind ihre Hinweise gelöscht
+
+#### Scenario: Datenauskunft nennt die Hinweise
+
+- **WHEN** das Büro die Datenauskunft für Petra abruft
+- **THEN** enthält sie `hinweise.json` mit ihren Hinweisen, aber nicht den Grund einer Absage

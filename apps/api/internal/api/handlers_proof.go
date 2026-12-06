@@ -78,17 +78,20 @@ func (s *Server) clientProofPDF(w http.ResponseWriter, r *http.Request) {
 	writePDF(w, "Leistungsnachweis_"+month, body)
 }
 
-// proofVisits loads the completed visits matching cond, where $1 is the tenant.
+// proofVisits loads the completed visits and the outages matching cond, where
+// $1 is the tenant. An outage stands on the day it was planned for.
 func (e actionEnv) proofVisits(cond string, args ...any) ([]pdf.ProofVisit, error) {
 	rows, err := e.Q.Query(e.Ctx, `
-		SELECT v.actual_start, v.actual_end, s.name, e.first_name || ' ' || e.last_name, v.signature_data,
-		       v.manual_entry, v.correction_reason <> ''
+		SELECT COALESCE(v.actual_start, v.planned_start), COALESCE(v.actual_end, v.planned_end), s.name,
+		       e.first_name || ' ' || e.last_name, v.signature_data,
+		       v.manual_entry, v.correction_reason <> '', v.status='cancelled'
 		FROM visits v
 		JOIN service_types s ON s.id=v.service_type_id
 		JOIN employees e ON e.id=v.employee_id
-		WHERE v.tenant_id=$1 AND v.status='completed'
-		  AND v.actual_start IS NOT NULL AND v.actual_end IS NOT NULL AND `+cond+`
-		ORDER BY v.actual_start`, args...)
+		WHERE v.tenant_id=$1 AND ((v.status='completed' AND v.actual_start IS NOT NULL AND v.actual_end IS NOT NULL)
+		                          OR (`+outageVisit+`))
+		  AND `+cond+`
+		ORDER BY COALESCE(v.actual_start, v.planned_start)`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -100,12 +103,15 @@ func (e actionEnv) proofVisits(cond string, args ...any) ([]pdf.ProofVisit, erro
 			v          pdf.ProofVisit
 			signature  string
 		)
-		if err := rows.Scan(&start, &end, &v.Service, &v.Employee, &signature, &v.Manual, &v.Corrected); err != nil {
+		if err := rows.Scan(&start, &end, &v.Service, &v.Employee, &signature, &v.Manual, &v.Corrected, &v.Outage); err != nil {
 			return nil, err
 		}
 		start, end = start.In(time.Local), end.In(time.Local)
 		v.Date, v.Start, v.End = deDay(start), start.Format("15:04"), end.Format("15:04")
 		v.Minutes = int(math.Round(end.Sub(start).Minutes()))
+		if v.Outage {
+			v.Start, v.End, v.Minutes = "–", "–", outageMinutes
+		}
 		v.Signature = signaturePNG(signature)
 		visits = append(visits, v)
 	}

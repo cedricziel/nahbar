@@ -28,6 +28,8 @@ var (
 var legacyRoutes = []legacyRoute{
 	{"POST", "/mcp", nil, ""},
 	{"GET", "/me", nil, ""},
+	{"GET", "/notices", nil, ""},
+	{"POST", "/notices/{id}/read", nil, ""},
 	{"POST", "/auth/password", nil, ""},
 	{"GET", "/assistant/capabilities", nil, ""},
 	{"POST", "/assistant/chat", nil, ""},
@@ -114,6 +116,10 @@ var legacyRoutes = []legacyRoute{
 	{"DELETE", "/assignments/{id}", officePDLTeamlead, "dienstplan.bearbeiten"},
 	{"POST", "/assignments/{id}/split", officePDLTeamlead, "dienstplan.bearbeiten"},
 	{"POST", "/schedule/publish", officePDLTeamlead, "dienstplan.bearbeiten"},
+	{"GET", "/clients/{id}/absences", officePDLTeamlead, "dienstplan.bearbeiten"},
+	{"POST", "/clients/{id}/absences", officePDLTeamlead, "dienstplan.bearbeiten"},
+	{"PUT", "/clients/{id}/absences/{absenceId}", officePDLTeamlead, "dienstplan.bearbeiten"},
+	{"DELETE", "/clients/{id}/absences/{absenceId}", officePDLTeamlead, "dienstplan.bearbeiten"},
 	{"GET", "/utilization", officePDLTeamlead, "dienstplan.lesen"},
 	{"GET", "/utilization/{id}", officePDLTeamlead, "dienstplan.lesen"},
 
