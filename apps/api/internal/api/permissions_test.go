@@ -170,6 +170,10 @@ var legacyRoutes = []legacyRoute{
 	{"DELETE", "/clients/{id}/care-proof/paper", officePDLTeamlead, "leistungen.freigeben"},
 	{"GET", "/care-proofs", officePDLTeamlead, "leistungen.freigeben"},
 	{"POST", "/care-proofs/release", officePDLTeamlead, "leistungen.freigeben"},
+	{"GET", "/visit-review", officePDLTeamlead, "leistungen.freigeben"},
+	{"POST", "/visit-review/release", officePDLTeamlead, "leistungen.freigeben"},
+	{"POST", "/visits/{id}/review", officePDLTeamlead, "leistungen.freigeben"},
+	{"PUT", "/visits/{id}/review-times", officePDLTeamlead, "leistungen.freigeben"},
 
 	{"GET", "/mileage-rates", nil, ""},
 	{"POST", "/mileage-rates", officePDL, "kilometersaetze.festlegen"},

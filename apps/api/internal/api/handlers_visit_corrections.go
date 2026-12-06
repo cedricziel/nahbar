@@ -48,12 +48,22 @@ func (s *Server) cancelVisit(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) correctVisitTimes(w http.ResponseWriter, r *http.Request) {
+	s.correctTimes(w, r, "einsaetze.korrigieren")
+}
+
+// correctReviewedTimes is the correction as the day review offers it to the
+// team lead, who corrects within the team they review.
+func (s *Server) correctReviewedTimes(w http.ResponseWriter, r *http.Request) {
+	s.correctTimes(w, r, reviewPermission)
+}
+
+func (s *Server) correctTimes(w http.ResponseWriter, r *http.Request, permission string) {
 	var req visitTimesRequest
 	if decode(r, &req) != nil {
 		fail(w, http.StatusBadRequest, "invalid payload")
 		return
 	}
-	item, refusal := s.env(r).correctVisitTimes(chi.URLParam(r, "id"), req)
+	item, refusal := s.env(r).correctVisitTimes(chi.URLParam(r, "id"), req, permission)
 	if refusal != nil {
 		refusal.write(w)
 		return
@@ -87,7 +97,7 @@ func (e actionEnv) cancelVisit(id string, req cancelVisitRequest) (Visit, *actio
 	if refusal != nil {
 		return Visit{}, refusal
 	}
-	v, refusal := e.lockVisitForCorrection(id)
+	v, refusal := e.lockVisitForCorrection(id, "einsaetze.korrigieren")
 	if refusal != nil {
 		return Visit{}, refusal
 	}
@@ -110,13 +120,16 @@ func (e actionEnv) cancelVisit(id string, req cancelVisitRequest) (Visit, *actio
 }
 
 // correctVisitTimes sets the actual times of a visit and completes it, which
-// also closes a visit nobody checked out of.
-func (e actionEnv) correctVisitTimes(id string, req visitTimesRequest) (Visit, *actionError) {
+// also closes a visit nobody checked out of. It takes back a release from the
+// day review, because the times it was based on have changed. The permission
+// names the scope the caller corrects within: the office corrects with
+// einsaetze.korrigieren, the team lead in the day review with leistungen.freigeben.
+func (e actionEnv) correctVisitTimes(id string, req visitTimesRequest, permission string) (Visit, *actionError) {
 	reason, refusal := checkVisitTimes(req)
 	if refusal != nil {
 		return Visit{}, refusal
 	}
-	v, refusal := e.lockVisitForCorrection(id)
+	v, refusal := e.lockVisitForCorrection(id, permission)
 	if refusal != nil {
 		return Visit{}, refusal
 	}
@@ -125,6 +138,7 @@ func (e actionEnv) correctVisitTimes(id string, req visitTimesRequest) (Visit, *
 	}
 	if _, err := e.Q.Exec(e.Ctx, `
 		UPDATE visits SET status='completed', actual_start=$1, actual_end=$2, correction_reason=$3,
+		       reviewed_at=NULL, reviewed_by=NULL,
 		       price_cents=CASE WHEN price_cents=0 THEN service_price_at(service_type_id, $4::date) ELSE price_cents END
 		WHERE tenant_id=$5 AND id=$6`,
 		req.ActualStart, req.ActualEnd, reason, v.plannedStart.In(time.Local).Format(dayLayout),
@@ -220,7 +234,7 @@ type lockedVisit struct {
 
 // lockVisitForCorrection locks a visit the caller may correct. A visit on an
 // invoice, even a draft, keeps its state: the invoice lines were summed from it.
-func (e actionEnv) lockVisitForCorrection(id string) (lockedVisit, *actionError) {
+func (e actionEnv) lockVisitForCorrection(id, permission string) (lockedVisit, *actionError) {
 	c := e.Claims
 	if !mustUUID(id) {
 		return lockedVisit{}, refuse(http.StatusNotFound, "visit not found")
@@ -242,7 +256,7 @@ func (e actionEnv) lockVisitForCorrection(id string) (lockedVisit, *actionError)
 	if err != nil {
 		return lockedVisit{}, refuse(http.StatusInternalServerError, "could not load visit")
 	}
-	if !canManageTeam(c, "einsaetze.korrigieren", team, employeeID) {
+	if !canManageTeam(c, permission, team, employeeID) {
 		return lockedVisit{}, refuse(http.StatusForbidden, "visit belongs to another team")
 	}
 	if invoiced == "draft" {

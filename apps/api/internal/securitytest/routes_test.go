@@ -186,6 +186,10 @@ var routes = []route{
 	{Method: "DELETE", Pattern: "/api/v1/clients/{id}/care-proof/paper", Roles: officePDLTeamlead, Kind: "client"},
 	{Method: "GET", Pattern: "/api/v1/care-proofs", Roles: officePDLTeamlead},
 	{Method: "POST", Pattern: "/api/v1/care-proofs/release", Roles: officePDLTeamlead},
+	{Method: "GET", Pattern: "/api/v1/visit-review", Roles: officePDLTeamlead},
+	{Method: "POST", Pattern: "/api/v1/visit-review/release", Roles: officePDLTeamlead},
+	{Method: "POST", Pattern: "/api/v1/visits/{id}/review", Roles: officePDLTeamlead, Kind: "visit"},
+	{Method: "PUT", Pattern: "/api/v1/visits/{id}/review-times", Roles: officePDLTeamlead, Kind: "visit"},
 
 	{Method: "GET", Pattern: "/api/v1/mileage-rates"},
 	{Method: "POST", Pattern: "/api/v1/mileage-rates", Roles: officePDL},
