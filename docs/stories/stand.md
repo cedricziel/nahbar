@@ -15,8 +15,8 @@ Ein AK ist erfüllt, wenn jedes Szenario, das es beschreibt, einen Story-Test ha
 
 | Bereich | Erfüllt | Anteil |
 |---|---|---|
-| Board, alle AK | 39/68 | 57 % |
-| Board, Phase 1 | 38/67 | 56 % |
+| Board, alle AK | 44/68 | 64 % |
+| Board, Phase 1 | 43/67 | 64 % |
 | Board, Phase 2 | 0/0 | – |
 | Board, Phase 3 | 1/1 | 100 % |
 | Spec-Backlog (Szenarien ohne Story-Bezug) | 17/650 | 2 % |
@@ -36,7 +36,7 @@ Ein AK ist erfüllt, wenn jedes Szenario, das es beschreibt, einen Story-Test ha
 | J9 | 8/11 | Teamleitung/Verwaltung: Ich will Dienstpläne, Zeiterfassung, Arbeitszeitkonten und Verträge an einem Ort führen. |
 | J10 | 0/0 | Geschäftsführung: Ich will Produktivität, Rentabilität und Cashflow jederzeit sehen, auch unterwegs auf dem iPad. |
 | J11 | 4/4 | Kunde: Ich will meine nächsten Termine, Rechnungen und mein SGB-XI-Budget sehen und Leistungen freigeben. |
-| J12 | 5/22 | Betrieb: Ich will Zugänge sicher vergeben und entziehen, Bestandsdaten übernehmen und Daten gesichert wissen. |
+| J12 | 10/22 | Betrieb: Ich will Zugänge sicher vergeben und entziehen, Bestandsdaten übernehmen und Daten gesichert wissen. |
 
 ## Stories
 
@@ -294,7 +294,7 @@ Phase 1 · Jobs J1 · 0/3 AK erfüllt
 
 ### S16: Zugang und Erst-Login
 
-Phase 1 · Jobs J12 · 2/5 AK erfüllt
+Phase 1 · Jobs J12 · 3/5 AK erfüllt
 
 - ✅ **AK1** Einladungslink pro Mitarbeiter, einmalig und zeitlich begrenzt.
   - ✅ [benutzerverwaltung: Ablaufzeitpunkt des Einladungslinks](../../openspec/changes/benutzerverwaltung/specs/benutzerverwaltung/spec.md)
@@ -311,18 +311,18 @@ Phase 1 · Jobs J12 · 2/5 AK erfüllt
   - ⏸ [zugangsversand: Petra setzt ihr Passwort selbst zurück](../../openspec/changes/zugangsversand/specs/zugangsversand/spec.md)
   - ⏸ [zugangsversand: Unbekannte Adresse](../../openspec/changes/zugangsversand/specs/zugangsversand/spec.md)
   - ⏸ [zugangsversand: Zu viele Anforderungen](../../openspec/changes/zugangsversand/specs/zugangsversand/spec.md)
-- ⏸ **AK5** Teamleitung kann die Einladung erneut senden und den Zugang sperren.
-  - ⏸ [benutzerverwaltung: Teamleitung verwaltet Zugang ihres Teams](../../openspec/changes/benutzerverwaltung/specs/benutzerverwaltung/spec.md)
-  - ⏸ [zugangsversand: Gesperrter Zugang](../../openspec/changes/zugangsversand/specs/zugangsversand/spec.md)
-  - ⏸ [zugangsversand: Nicole sendet die Einladung erneut](../../openspec/changes/zugangsversand/specs/zugangsversand/spec.md)
+- ✅ **AK5** Teamleitung kann die Einladung erneut senden und den Zugang sperren.
+  - ✅ [benutzerverwaltung: Teamleitung verwaltet Zugang ihres Teams](../../openspec/changes/benutzerverwaltung/specs/benutzerverwaltung/spec.md)
+  - ✅ [zugangsversand: Gesperrter Zugang](../../openspec/changes/zugangsversand/specs/zugangsversand/spec.md)
+  - ✅ [zugangsversand: Nicole sendet die Einladung erneut](../../openspec/changes/zugangsversand/specs/zugangsversand/spec.md)
 
 ### S17: Offboarding
 
-Phase 1 · Jobs J12 · 2/3 AK erfüllt
+Phase 1 · Jobs J12 · 3/3 AK erfüllt
 
-- ⏸ **AK1** Teamleitung sperrt den Zugang beim Austritt sofort, auch auf allen Geräten.
+- ✅ **AK1** Teamleitung sperrt den Zugang beim Austritt sofort, auch auf allen Geräten.
   - ✅ [benutzerverwaltung: Sperren beendet Sitzungen auf allen Geräten](../../openspec/changes/benutzerverwaltung/specs/benutzerverwaltung/spec.md)
-  - ⏸ [benutzerverwaltung: Teamleitung verwaltet Zugang ihres Teams](../../openspec/changes/benutzerverwaltung/specs/benutzerverwaltung/spec.md)
+  - ✅ [benutzerverwaltung: Teamleitung verwaltet Zugang ihres Teams](../../openspec/changes/benutzerverwaltung/specs/benutzerverwaltung/spec.md)
   - ✅ [benutzerverwaltung: Zugang sperren](../../openspec/changes/benutzerverwaltung/specs/benutzerverwaltung/spec.md)
 - ✅ **AK2** Erfasste Daten (Einsätze, Zeiten, Doku) bleiben vollständig erhalten.
   - ✅ [benutzerverwaltung: Sperren erhält erfasste Daten](../../openspec/changes/benutzerverwaltung/specs/benutzerverwaltung/spec.md)
@@ -331,20 +331,20 @@ Phase 1 · Jobs J12 · 2/3 AK erfüllt
 
 ### S18: Gerätewechsel
 
-Phase 1 · Jobs J12 · 0/3 AK erfüllt
+Phase 1 · Jobs J12 · 3/3 AK erfüllt
 
-- ⏸ **AK1** Anmeldung auf einem neuen Gerät erst nach Freigabe durch die Teamleitung.
-  - ⏸ [geraetefreigabe: Ablehnen](../../openspec/changes/geraetefreigabe/specs/geraetefreigabe/spec.md)
-  - ⏸ [geraetefreigabe: Anmeldung ohne Geräte-Kennung](../../openspec/changes/geraetefreigabe/specs/geraetefreigabe/spec.md)
-  - ⏸ [geraetefreigabe: Erstes Gerät bei der Einladung](../../openspec/changes/geraetefreigabe/specs/geraetefreigabe/spec.md)
-  - ⏸ [geraetefreigabe: Freigabe durch die Teamleitung](../../openspec/changes/geraetefreigabe/specs/geraetefreigabe/spec.md)
-  - ⏸ [geraetefreigabe: Petra meldet sich auf einem neuen Telefon an](../../openspec/changes/geraetefreigabe/specs/geraetefreigabe/spec.md)
-- ⏸ **AK2** Freigegebene Geräte je Mitarbeiter sichtbar.
-  - ⏸ [geraetefreigabe: Fremder Zugang](../../openspec/changes/geraetefreigabe/specs/geraetefreigabe/spec.md)
-  - ⏸ [geraetefreigabe: Nicole sieht Petras Geräte](../../openspec/changes/geraetefreigabe/specs/geraetefreigabe/spec.md)
-- ⏸ **AK3** Das alte Gerät wird abgemeldet.
-  - ⏸ [geraetefreigabe: Gerät entfernen](../../openspec/changes/geraetefreigabe/specs/geraetefreigabe/spec.md)
-  - ⏸ [geraetefreigabe: Gerätewechsel](../../openspec/changes/geraetefreigabe/specs/geraetefreigabe/spec.md)
+- ✅ **AK1** Anmeldung auf einem neuen Gerät erst nach Freigabe durch die Teamleitung.
+  - ✅ [geraetefreigabe: Ablehnen](../../openspec/changes/geraetefreigabe/specs/geraetefreigabe/spec.md)
+  - ✅ [geraetefreigabe: Anmeldung ohne Geräte-Kennung](../../openspec/changes/geraetefreigabe/specs/geraetefreigabe/spec.md)
+  - ✅ [geraetefreigabe: Erstes Gerät bei der Einladung](../../openspec/changes/geraetefreigabe/specs/geraetefreigabe/spec.md)
+  - ✅ [geraetefreigabe: Freigabe durch die Teamleitung](../../openspec/changes/geraetefreigabe/specs/geraetefreigabe/spec.md)
+  - ✅ [geraetefreigabe: Petra meldet sich auf einem neuen Telefon an](../../openspec/changes/geraetefreigabe/specs/geraetefreigabe/spec.md)
+- ✅ **AK2** Freigegebene Geräte je Mitarbeiter sichtbar.
+  - ✅ [geraetefreigabe: Fremder Zugang](../../openspec/changes/geraetefreigabe/specs/geraetefreigabe/spec.md)
+  - ✅ [geraetefreigabe: Nicole sieht Petras Geräte](../../openspec/changes/geraetefreigabe/specs/geraetefreigabe/spec.md)
+- ✅ **AK3** Das alte Gerät wird abgemeldet.
+  - ✅ [geraetefreigabe: Gerät entfernen](../../openspec/changes/geraetefreigabe/specs/geraetefreigabe/spec.md)
+  - ✅ [geraetefreigabe: Gerätewechsel](../../openspec/changes/geraetefreigabe/specs/geraetefreigabe/spec.md)
 
 ### S19: Bestandsdaten aus dem Altsystem übernehmen
 

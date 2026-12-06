@@ -15,7 +15,7 @@ import (
 func (s *Server) listOAuthGrants(w http.ResponseWriter, r *http.Request) {
 	claims := claimsFrom(r.Context())
 	wholeTenant := r.URL.Query().Get("scope") == "tenant"
-	if wholeTenant && !can(claims, "zugaenge.verwalten") {
+	if wholeTenant && !managesAllAccess(claims) {
 		fail(w, http.StatusForbidden, "not allowed for this role")
 		return
 	}
@@ -69,7 +69,7 @@ func (s *Server) deleteOAuthGrant(w http.ResponseWriter, r *http.Request) {
 	err := s.q(r).QueryRow(r.Context(), `
 		SELECT user_id::text FROM oauth_grants WHERE tenant_id = $1 AND id = $2 AND activated_at IS NOT NULL AND revoked_at IS NULL`,
 		claims.TenantID, id).Scan(&ownerID)
-	if err != nil || (ownerID != claims.UserID && !can(claims, "zugaenge.verwalten")) {
+	if err != nil || (ownerID != claims.UserID && !managesAllAccess(claims)) {
 		fail(w, http.StatusNotFound, "connected app not found")
 		return
 	}

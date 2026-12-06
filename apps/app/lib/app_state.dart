@@ -471,7 +471,7 @@ class AppState extends ChangeNotifier {
   Future<void> deleteApiKey(String id) => _api.deleteApiKey(id);
 
   Future<List<ConnectedApp>> getConnectedApps() =>
-      _api.connectedApps(tenant: can('zugaenge.verwalten'));
+      _api.connectedApps(tenant: can('zugaenge.verwalten', scope: Scope.alle));
   Future<void> disconnectApp(String id) => _api.disconnectApp(id);
 
   Future<void> setPasswordWithLink(String token, String password) =>

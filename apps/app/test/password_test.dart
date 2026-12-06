@@ -2,8 +2,10 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:nahbar/app_state.dart';
+import 'package:nahbar/device_identity.dart';
 import 'package:nahbar/screens/password.dart';
 
 import 'support/fake_api.dart';
@@ -29,6 +31,12 @@ FakeApi _api(List<Object?> bodies, {String? refused, String message = ''}) =>
 
 void main() {
   setUpAll(() => initializeDateFormatting('de_DE'));
+  setUp(() {
+    SharedPreferences.setMockInitialValues({
+      'nahbar.deviceId': 'test-device-1',
+    });
+    DeviceIdentity.reset();
+  });
 
   Future<void> pumpPage(WidgetTester tester, AppState state) async {
     final router = GoRouter(
@@ -75,7 +83,8 @@ void main() {
     await tester.tap(find.text('Passwort speichern'));
     await tester.pumpAndSettle();
     expect(bodies, [
-      '/auth/set-password {token: abc, password: Wolke-Tasse-Baum}',
+      '/auth/set-password {token: abc, password: Wolke-Tasse-Baum, '
+          'deviceId: test-device-1, deviceName: ${DeviceIdentity.name}}',
     ]);
     expect(tester.takeException(), isNull);
 

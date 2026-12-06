@@ -185,6 +185,13 @@ func (s *Server) loginStep(w http.ResponseWriter, r *http.Request, csrf string) 
 	claims, failure := s.checkCredentials(r, email, r.PostForm.Get("password"))
 	if failure == nil {
 		noteCaller(r.Context(), claims)
+		// This page cannot name a device, so staff of a tenant that requires
+		// device approval cannot connect apps here.
+		if _, refused := s.admitDevice(r.Context(), claims, device{}); refused != nil {
+			s.renderLogin(w, http.StatusForbidden, req, r.URL.RawQuery, csrf, email,
+				"Solange dein Betrieb Geräte freigeben muss, lassen sich hier keine externen Anwendungen verbinden.")
+			return
+		}
 	}
 	switch {
 	case failure != nil && failure.status == http.StatusTooManyRequests:

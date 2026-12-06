@@ -49,7 +49,7 @@ var routes = []route{
 	{Method: "GET", Pattern: "/api/v1/modules"},
 	{Method: "PUT", Pattern: "/api/v1/modules/{key}", Roles: office},
 	{Method: "GET", Pattern: "/api/v1/permissions"},
-	{Method: "GET", Pattern: "/api/v1/roles", Roles: officePDL},
+	{Method: "GET", Pattern: "/api/v1/roles", Roles: officePDLTeamlead},
 	{Method: "POST", Pattern: "/api/v1/roles", Roles: office},
 	{Method: "PUT", Pattern: "/api/v1/roles/{key}", Roles: office},
 	{Method: "DELETE", Pattern: "/api/v1/roles/{key}", Roles: office},
@@ -58,13 +58,19 @@ var routes = []route{
 	{Method: "POST", Pattern: "/api/v1/assistant/chat"},
 	{Method: "POST", Pattern: "/api/v1/assistant/confirm"},
 
-	{Method: "GET", Pattern: "/api/v1/users", Roles: officePDL},
-	{Method: "POST", Pattern: "/api/v1/users", Roles: officePDL},
-	{Method: "POST", Pattern: "/api/v1/users/{id}/block", Roles: officePDL, Kind: "user"},
-	{Method: "POST", Pattern: "/api/v1/users/{id}/unblock", Roles: officePDL, Kind: "user"},
-	{Method: "PUT", Pattern: "/api/v1/users/{id}/role", Roles: officePDL, Kind: "user"},
-	{Method: "PUT", Pattern: "/api/v1/users/{id}/roles", Roles: officePDL, Kind: "user"},
-	{Method: "POST", Pattern: "/api/v1/users/{id}/password-reset", Roles: officePDL, Kind: "user"},
+	{Method: "GET", Pattern: "/api/v1/users", Roles: officePDLTeamlead},
+	{Method: "POST", Pattern: "/api/v1/users", Roles: officePDLTeamlead},
+	{Method: "POST", Pattern: "/api/v1/users/{id}/block", Roles: officePDLTeamlead, Kind: "user"},
+	{Method: "POST", Pattern: "/api/v1/users/{id}/unblock", Roles: officePDLTeamlead, Kind: "user"},
+	{Method: "PUT", Pattern: "/api/v1/users/{id}/role", Roles: officePDLTeamlead, Kind: "user"},
+	{Method: "PUT", Pattern: "/api/v1/users/{id}/roles", Roles: officePDLTeamlead, Kind: "user"},
+	{Method: "POST", Pattern: "/api/v1/users/{id}/password-reset", Roles: officePDLTeamlead, Kind: "user"},
+	{Method: "POST", Pattern: "/api/v1/users/{id}/invitation", Roles: officePDLTeamlead, Kind: "user"},
+	{Method: "GET", Pattern: "/api/v1/users/{id}/devices", Roles: officePDLTeamlead, Kind: "user"},
+	{Method: "POST", Pattern: "/api/v1/users/{id}/devices/{deviceId}/approve", Roles: officePDLTeamlead, Kind: "user"},
+	{Method: "POST", Pattern: "/api/v1/users/{id}/devices/{deviceId}/reject", Roles: officePDLTeamlead, Kind: "user"},
+	{Method: "DELETE", Pattern: "/api/v1/users/{id}/devices/{deviceId}", Roles: officePDLTeamlead, Kind: "user"},
+	{Method: "GET", Pattern: "/api/v1/device-requests", Roles: officePDLTeamlead},
 
 	{Method: "GET", Pattern: "/api/v1/changes", Roles: officePDL},
 	{Method: "GET", Pattern: "/api/v1/access", Roles: officePDL},
@@ -124,6 +130,7 @@ var routes = []route{
 	{Method: "PUT", Pattern: "/api/v1/tenant", Roles: []string{"office"}},
 	{Method: "PUT", Pattern: "/api/v1/tenant/retention", Roles: []string{"office"}},
 	{Method: "PUT", Pattern: "/api/v1/tenant/profile", Roles: []string{"office"}},
+	{Method: "PUT", Pattern: "/api/v1/tenant/device-approval", Roles: []string{"office"}},
 
 	{Method: "GET", Pattern: "/api/v1/schedule", Roles: officePDLTeamlead},
 	{Method: "GET", Pattern: "/api/v1/assignments", Roles: officePDLTeamlead},
@@ -235,10 +242,10 @@ func (r route) deniedRoles() []string {
 	return out
 }
 
-// path fills the URL parameters: {id}, {deliveryId}, {paymentId} and {adjustmentId} with id, {level} and
+// path fills the URL parameters: {id}, {deliveryId}, {deviceId}, {paymentId} and {adjustmentId} with id, {level} and
 // {version} with 1, {entity} with client (the Kind of the history routes).
 func (r route) path(id string) string {
-	return strings.NewReplacer("{id}", id, "{deliveryId}", id, "{paymentId}", id, "{adjustmentId}", id, "{level}", "1", "{version}", "1", "{entity}", "client").Replace(r.Pattern)
+	return strings.NewReplacer("{id}", id, "{deliveryId}", id, "{deviceId}", id, "{paymentId}", id, "{adjustmentId}", id, "{level}", "1", "{version}", "1", "{entity}", "client").Replace(r.Pattern)
 }
 
 func TestRouteTableMatchesRouter(t *testing.T) {

@@ -116,8 +116,32 @@ func TestStoriesBenutzerverwaltung(t *testing.T) {
 
 	// Story: benutzerverwaltung: Teamleitung verwaltet Zugang ihres Teams
 	t.Run("Teamleitung verwaltet Zugang ihres Teams", func(t *testing.T) {
-		pending(t, "teamleitung hat zugaenge.verwalten nicht (module-und-berechtigungen 5.2)")
+		nicole := storyTeamLead(t, base, office)
+		petra := inviteStoryAccount(t, office, "betreuungskraft")
+		petra.activate(t, base)
+		nicole.must(t, http.StatusOK, "POST", "/api/v1/users/"+petra.id+"/block", nil)
+		nicole.must(t, http.StatusOK, "POST", "/api/v1/users/"+petra.id+"/unblock", nil)
+		link := nicole.must(t, http.StatusOK, "POST", "/api/v1/users/"+petra.id+"/password-reset", nil).object(t)
+		if link["token"] == nil {
+			t.Fatalf("no new link for Petra: %v", link)
+		}
+
+		otherTeam := inviteStoryAccountIn(t, office, e2ePrefix+" Andere", "betreuungskraft")
+		higher := inviteStoryAccount(t, office, "pdl")
+		officeID := office.must(t, http.StatusOK, "GET", "/api/v1/me", nil).object(t)["id"].(string)
+		for _, id := range []string{otherTeam.id, higher.id, officeID} {
+			for _, action := range []string{"/block", "/unblock", "/password-reset"} {
+				nicole.must(t, http.StatusForbidden, "POST", "/api/v1/users/"+id+action, nil)
+			}
+		}
 	})
+}
+
+// storyTeamLead signs in a new team lead of the E2E team, as Nicole.
+func storyTeamLead(t *testing.T, base string, office *session) *session {
+	t.Helper()
+	acc := inviteStoryAccount(t, office, "teamleitung")
+	return acc.signIn(t, base, acc.activate(t, base), http.StatusOK)
 }
 
 // storyAccount is a login the test created for an E2E employee.
@@ -131,7 +155,13 @@ type storyAccount struct {
 // blocks the login again when the test ends.
 func inviteStoryAccount(t *testing.T, office *session, roles ...string) storyAccount {
 	t.Helper()
-	employeeID, employee := createStoryEmployee(t, office)
+	return inviteStoryAccountIn(t, office, e2ePrefix, roles...)
+}
+
+// inviteStoryAccountIn is inviteStoryAccount for an employee of team.
+func inviteStoryAccountIn(t *testing.T, office *session, team string, roles ...string) storyAccount {
+	t.Helper()
+	employeeID, employee := createStoryEmployeeIn(t, office, team)
 	email := "e2e-story-" + strings.ToLower(rand.Text()[:10]) + "@example.invalid"
 	created := office.must(t, http.StatusCreated, "POST", "/api/v1/users", map[string]any{
 		"email": email, "roles": roles, "employeeId": employeeID,
@@ -191,11 +221,17 @@ func localToday() time.Time {
 // sent and deactivates it when the test ends.
 func createStoryEmployee(t *testing.T, office *session) (string, map[string]any) {
 	t.Helper()
+	return createStoryEmployeeIn(t, office, e2ePrefix)
+}
+
+// createStoryEmployeeIn is createStoryEmployee for team.
+func createStoryEmployeeIn(t *testing.T, office *session, team string) (string, map[string]any) {
+	t.Helper()
 	run := rand.Text()[:8]
 	employee := map[string]any{
 		"firstName": e2ePrefix, "lastName": "Story " + run, "email": "e2e-employee-" + strings.ToLower(run) + "@example.invalid",
 		"employmentType": "full_time", "weeklyHours": 40, "vacationDays": 30, "qualifications": []any{},
-		"team": e2ePrefix, "location": "Düsseldorf", "homeAddress": "Testweg 2, 40217 Düsseldorf",
+		"team": team, "location": "Düsseldorf", "homeAddress": "Testweg 2, 40217 Düsseldorf",
 		"homeLat": 51.20, "homeLng": 6.75, "startDate": day(localToday().AddDate(0, -3, 0)), "active": true,
 	}
 	id := office.must(t, http.StatusCreated, "POST", "/api/v1/employees", employee).object(t)["id"].(string)

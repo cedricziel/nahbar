@@ -20,9 +20,15 @@ func (s *Server) kernRoutes(m moduleRouter) {
 	m.put("/users/{id}/role", "zugaenge.verwalten", s.changeUserRole)
 	m.put("/users/{id}/roles", "zugaenge.verwalten", s.setUserRoles)
 	m.post("/users/{id}/password-reset", "zugaenge.verwalten", s.resetUserPassword)
-	m.get("/api-keys", "zugaenge.verwalten", s.listAPIKeys)
-	m.post("/api-keys", "zugaenge.verwalten", s.createAPIKey)
-	m.delete("/api-keys/{id}", "zugaenge.verwalten", s.deleteAPIKey)
+	m.post("/users/{id}/invitation", "zugaenge.verwalten", s.resendInvitation)
+	m.get("/users/{id}/devices", "zugaenge.verwalten", s.listUserDevices)
+	m.post("/users/{id}/devices/{deviceId}/approve", "zugaenge.verwalten", s.approveDevice)
+	m.post("/users/{id}/devices/{deviceId}/reject", "zugaenge.verwalten", s.rejectDevice)
+	m.delete("/users/{id}/devices/{deviceId}", "zugaenge.verwalten", s.removeDevice)
+	m.get("/device-requests", "zugaenge.verwalten", s.listDeviceRequests)
+	m.get("/api-keys", "zugaenge.verwalten", tenantWideAccess(s.listAPIKeys))
+	m.post("/api-keys", "zugaenge.verwalten", tenantWideAccess(s.createAPIKey))
+	m.delete("/api-keys/{id}", "zugaenge.verwalten", tenantWideAccess(s.deleteAPIKey))
 
 	m.get("/notices", "", s.listNotices)
 	m.post("/notices/{id}/read", "", s.readNotice)
@@ -72,6 +78,7 @@ func (s *Server) kernRoutes(m moduleRouter) {
 	m.put("/tenant", "mandant.verwalten", s.updateTenant)
 	m.put("/tenant/retention", "mandant.verwalten", s.updateRetention)
 	m.put("/tenant/profile", "mandant.verwalten", s.updateTenantProfile)
+	m.put("/tenant/device-approval", "mandant.verwalten", s.setDeviceApproval)
 
 	m.get("/holidays", "", s.listHolidays)
 }

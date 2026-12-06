@@ -18,8 +18,8 @@
 
 ## 3. Nachtrag Teamleitung
 
-- [ ] 3.1 Teamleitung darf Zugänge der Rolle `field` ihrer Teams verwalten (Berechtigung `zugaenge.verwalten`, siehe `module-und-berechtigungen` 5.2); Integrationstest „Teamleitung verwaltet Zugang ihres Teams“ und „Teamleitung außerhalb ihres Teams“ bestehen
-- [ ] 3.2 Story-Test „Teamleitung verwaltet Zugang ihres Teams“ ohne `pending`; `make score` zeigt S16 AK5 und S17 AK1 erfüllt, sobald auch `zugangsversand` 3.1 fertig ist
+- [x] 3.1 Teamleitung darf Zugänge der Rolle `field` ihrer Teams verwalten (Berechtigung `zugaenge.verwalten`, siehe `module-und-berechtigungen` 5.2); Integrationstest „Teamleitung verwaltet Zugang ihres Teams“ und „Teamleitung außerhalb ihres Teams“ bestehen
+- [x] 3.2 Story-Test „Teamleitung verwaltet Zugang ihres Teams“ ohne `pending`; `make score` zeigt S16 AK5 und S17 AK1 erfüllt, sobald auch `zugangsversand` 3.1 fertig ist
 
 ## 4. Auslieferung
 

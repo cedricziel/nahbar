@@ -370,6 +370,7 @@ const _systemRoleGrants = {
   ],
   'teamleitung': [
     'uebersicht.lesen:team',
+    'zugaenge.verwalten:team',
     'klienten.lesen:alle',
     'mitarbeitende.lesen:alle',
     'feiertage.lesen',

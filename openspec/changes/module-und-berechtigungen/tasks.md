@@ -29,7 +29,7 @@
 ## 5. Rollen Verwaltung, Geschäftsführung und Admin
 
 - [ ] 5.1 Systemrollen `verwaltung` und `geschaeftsfuehrung` mit den Berechtigungen aus der Spec, `buero` als „Admin“ angezeigt; Migration legt sie je Mandant an, ändert keine bestehende Zuordnung; Migrationstest und Test „Geschäftsführung ⊃ Verwaltung, Admin = alle“ bestehen
-- [ ] 5.2 `teamleitung` erhält `zugaenge.verwalten`; Rechteausweitungstest „Teamleitung verwaltet nur Zugänge ihrer Teams“ und Sicherheitssuite für die Zeilen `/users*` bestehen
+- [x] 5.2 `teamleitung` erhält `zugaenge.verwalten`; Rechteausweitungstest „Teamleitung verwaltet nur Zugänge ihrer Teams“ und Sicherheitssuite für die Zeilen `/users*` bestehen
 - [ ] 5.3 Story-Tests „Systemrollen stehen bereit“, „Geschäftsführung hat mehr Rechte als Verwaltung“ und „Admin darf alles“ ohne `pending`; `make score` zeigt S20 AK1 und AK3 erfüllt
 
 ## 6. Auslieferung
