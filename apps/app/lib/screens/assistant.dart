@@ -785,7 +785,7 @@ class _AssistantAside extends StatelessWidget {
                 const SizedBox(height: 5),
                 _CodeBox('Authorization: Bearer nk_…'),
                 const SizedBox(height: 12),
-                if (appState.can('zugaenge.verwalten')) ...[
+                if (appState.can('zugaenge.verwalten', scope: Scope.alle)) ...[
                   SizedBox(
                     width: double.infinity,
                     child: FilledButton.icon(

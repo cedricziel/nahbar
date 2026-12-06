@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../access.dart' show Scope;
 import '../app_state.dart';
 import '../models.dart';
 import '../theme.dart';
@@ -70,7 +71,8 @@ class SettingsPage extends StatelessWidget {
                     icon: const Icon(Icons.history, size: 16),
                     label: const Text('Änderungsprotokoll'),
                   ),
-                if (appState.connected && appState.can('zugaenge.verwalten'))
+                if (appState.connected &&
+                    appState.can('zugaenge.verwalten', scope: Scope.alle))
                   OutlinedButton.icon(
                     onPressed: () => showMcpKeys(context),
                     icon: const Icon(Icons.key_outlined, size: 16),
