@@ -31,6 +31,15 @@ void main() {
   );
   final old = notice('n3', 'Ein älterer Hinweis', read: true);
 
+  test('a visit handed to another carer is not opened', () async {
+    final state = await NoticesBackend(
+      notices: [notice('n4', 'Einsatz entfällt', kind: 'visit_removed')],
+    ).signIn();
+
+    expect(state.notices.single.visitId, 'v1');
+    expect(state.notices.single.openableVisitId, isNull);
+  });
+
   test('the unread notices are the ones without a read time', () async {
     final backend = NoticesBackend(notices: [cancelled, old]);
     final state = await backend.signIn();

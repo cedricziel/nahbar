@@ -763,7 +763,9 @@ class NotificationsButton extends StatelessWidget {
         } else if (notices.where((n) => n.id == value).firstOrNull
             case final notice?) {
           runApiAction(context, () => appState.readNotice(notice));
-          if (notice.visitId case final visit?) context.push('/visits/$visit');
+          if (notice.openableVisitId case final visit?) {
+            context.push('/visits/$visit');
+          }
         }
       },
       itemBuilder: (_) => [
@@ -788,7 +790,7 @@ class NotificationsButton extends StatelessWidget {
               leading: const Icon(Icons.event_busy_outlined),
               title: Text(notice.text),
               subtitle: Text(
-                notice.visitId == null
+                notice.openableVisitId == null
                     ? 'Tippen, um als gelesen zu markieren'
                     : 'Tippen, um den Einsatz zu öffnen',
               ),
