@@ -1,0 +1,46 @@
+-- The erasure of a client deletes the history of its month proofs and budget
+-- adjustments, which the tables reference. assert_history_erasable refuses an
+-- entity it does not know, so it learns these two. The rest is unchanged from
+-- 026_history_retention.sql.
+CREATE OR REPLACE FUNCTION assert_history_erasable(p_tenant UUID, p_entity TEXT, p_ids UUID[]) RETURNS VOID
+LANGUAGE plpgsql STABLE
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+    live BIGINT;
+BEGIN
+    SELECT count(*) INTO live FROM unnest(p_ids) AS i(id) WHERE CASE p_entity
+        WHEN 'client' THEN EXISTS (SELECT 1 FROM clients r WHERE r.tenant_id = p_tenant AND r.id = i.id)
+            AND NOT person_erased(p_tenant, i.id, NULL)
+        WHEN 'employee' THEN EXISTS (SELECT 1 FROM employees r WHERE r.tenant_id = p_tenant AND r.id = i.id)
+            AND NOT person_erased(p_tenant, NULL, i.id)
+        WHEN 'user' THEN EXISTS (SELECT 1 FROM users r WHERE r.tenant_id = p_tenant AND r.id = i.id
+                                 AND r.email NOT LIKE 'geloescht-%@invalid')
+        WHEN 'assignment' THEN EXISTS (SELECT 1 FROM assignments r WHERE r.tenant_id = p_tenant AND r.id = i.id
+                                       AND NOT person_erased(p_tenant, r.client_id, r.employee_id))
+        WHEN 'visit' THEN EXISTS (SELECT 1 FROM visits r WHERE r.tenant_id = p_tenant AND r.id = i.id
+                                  AND NOT person_erased(p_tenant, r.client_id, r.employee_id))
+        WHEN 'visit_attachment' THEN EXISTS (SELECT 1 FROM visit_attachments r JOIN visits v ON v.tenant_id = r.tenant_id AND v.id = r.visit_id
+                                             WHERE r.tenant_id = p_tenant AND r.id = i.id
+                                               AND NOT person_erased(p_tenant, v.client_id, v.employee_id))
+        WHEN 'client_document' THEN EXISTS (SELECT 1 FROM client_documents r WHERE r.tenant_id = p_tenant AND r.id = i.id
+                                            AND NOT person_erased(p_tenant, r.client_id, NULL))
+        WHEN 'care_proof' THEN EXISTS (SELECT 1 FROM care_proofs r WHERE r.tenant_id = p_tenant AND r.id = i.id
+                                       AND NOT person_erased(p_tenant, r.client_id, NULL))
+        WHEN 'budget_adjustment' THEN EXISTS (SELECT 1 FROM client_budget_adjustments r WHERE r.tenant_id = p_tenant AND r.id = i.id
+                                              AND NOT person_erased(p_tenant, r.client_id, NULL))
+        WHEN 'absence' THEN EXISTS (SELECT 1 FROM absences r WHERE r.tenant_id = p_tenant AND r.id = i.id
+                                    AND NOT person_erased(p_tenant, NULL, r.employee_id))
+        WHEN 'trip' THEN EXISTS (SELECT 1 FROM trips r WHERE r.tenant_id = p_tenant AND r.id = i.id
+                                 AND NOT person_erased(p_tenant, NULL, r.employee_id))
+        WHEN 'travel_statement' THEN EXISTS (SELECT 1 FROM travel_statements r WHERE r.tenant_id = p_tenant AND r.id = i.id
+                                             AND NOT person_erased(p_tenant, NULL, r.employee_id))
+        WHEN 'invoice' THEN EXISTS (SELECT 1 FROM invoices r WHERE r.tenant_id = p_tenant AND r.id = i.id)
+        WHEN 'invoice_line' THEN EXISTS (SELECT 1 FROM invoice_lines r WHERE r.tenant_id = p_tenant AND r.id = i.id)
+        ELSE true
+    END;
+    IF live > 0 THEN
+        RAISE EXCEPTION 'the history of a record that is still live cannot be erased' USING ERRCODE = '42501';
+    END IF;
+END;
+$$;
