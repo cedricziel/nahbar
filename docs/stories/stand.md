@@ -15,8 +15,8 @@ Ein AK ist erfüllt, wenn jedes Szenario, das es beschreibt, einen Story-Test ha
 
 | Bereich | Erfüllt | Anteil |
 |---|---|---|
-| Board, alle AK | 34/68 | 50 % |
-| Board, Phase 1 | 33/67 | 49 % |
+| Board, alle AK | 37/68 | 54 % |
+| Board, Phase 1 | 36/67 | 53 % |
 | Board, Phase 2 | 0/0 | – |
 | Board, Phase 3 | 1/1 | 100 % |
 | Spec-Backlog (Szenarien ohne Story-Bezug) | 17/650 | 2 % |
@@ -26,14 +26,14 @@ Ein AK ist erfüllt, wenn jedes Szenario, das es beschreibt, einen Story-Test ha
 | Job | Erfüllt | Job to be done |
 |---|---|---|
 | J1 | 2/12 | Mitarbeiter: Wenn ich beim Kunden ankomme, will ich den geplanten Einsatz und die Kundendaten sehen, damit ich richtig versorge. |
-| J2 | 9/13 | Mitarbeiter: Wenn ich eine Leistung erbracht habe, will ich sie mobil dokumentieren und quittieren lassen, damit sie abrechenbar ist. |
-| J3 | 4/9 | Mitarbeiter: Wenn ich zwischen Kunden fahre, will ich Fahrten automatisch erfasst haben, damit meine Fahrtkosten korrekt abgerechnet werden. |
+| J2 | 10/13 | Mitarbeiter: Wenn ich eine Leistung erbracht habe, will ich sie mobil dokumentieren und quittieren lassen, damit sie abrechenbar ist. |
+| J3 | 7/9 | Mitarbeiter: Wenn ich zwischen Kunden fahre, will ich Fahrten automatisch erfasst haben, damit meine Fahrtkosten korrekt abgerechnet werden. |
 | J4 | 19/25 | Teamleitung: Wenn Kunden versorgt werden müssen, will ich Einsätze planen und freigeben, damit alle Termine abgedeckt sind. |
 | J5 | 0/4 | Verwaltung: Wenn ein neuer Kunde kommt, will ich Kunde und Kostenträger anlegen, damit Leistungen geplant und abgerechnet werden können. |
 | J6 | 8/8 | Verwaltung: Wenn der Monat abgeschlossen ist, will ich Leistungen inkl. SGB-XI-Budget abrechnen und Rechnungen per E-Mail oder TI versenden. |
 | J7 | 0/0 | Verwaltung: Wenn Zahlungen eingehen, will ich Avise und Bankexporte automatisch zuordnen und offene Posten mahnen, damit der Cashflow stimmt. |
 | J8 | 0/0 | Verwaltung: Wenn Mitarbeiter Dokumente schicken (Bescheid, Kostenzusage), will ich sie direkt beim Kunden ablegen. |
-| J9 | 5/11 | Teamleitung/Verwaltung: Ich will Dienstpläne, Zeiterfassung, Arbeitszeitkonten und Verträge an einem Ort führen. |
+| J9 | 7/11 | Teamleitung/Verwaltung: Ich will Dienstpläne, Zeiterfassung, Arbeitszeitkonten und Verträge an einem Ort führen. |
 | J10 | 0/0 | Geschäftsführung: Ich will Produktivität, Rentabilität und Cashflow jederzeit sehen, auch unterwegs auf dem iPad. |
 | J11 | 4/4 | Kunde: Ich will meine nächsten Termine, Rechnungen und mein SGB-XI-Budget sehen und Leistungen freigeben. |
 | J12 | 5/22 | Betrieb: Ich will Zugänge sicher vergeben und entziehen, Bestandsdaten übernehmen und Daten gesichert wissen. |
@@ -82,20 +82,20 @@ Phase 1 · Jobs J4 · 4/4 AK erfüllt
 
 ### S3: Petra startet ihre Arbeitszeit in der App und fährt von zu Hause zum ersten Einsatz bei Frau Meier
 
-Phase 1 · Jobs J3, J9 · 1/5 AK erfüllt
+Phase 1 · Jobs J3, J9 · 3/5 AK erfüllt
 
 - ⏸ **AK1** Arbeitszeit mit einem Tipp starten.
   - ⏸ [arbeitszeit: Arbeitstag in der App starten](../../openspec/changes/arbeitszeit/specs/arbeitszeit/spec.md)
-  - ⏸ [arbeitszeit: Arbeitstag mit einem Tipp starten](../../openspec/changes/arbeitszeit/specs/arbeitszeit/spec.md)
-- ⏸ **AK2** Startort wird erfasst (Zuhause oder Büro).
-  - ⏸ [arbeitszeit: Startort Büro](../../openspec/changes/arbeitszeit/specs/arbeitszeit/spec.md)
-  - ⏸ [arbeitszeit: Startort Zuhause](../../openspec/changes/arbeitszeit/specs/arbeitszeit/spec.md)
+  - ✅ [arbeitszeit: Arbeitstag mit einem Tipp starten](../../openspec/changes/arbeitszeit/specs/arbeitszeit/spec.md)
+- ✅ **AK2** Startort wird erfasst (Zuhause oder Büro).
+  - ✅ [arbeitszeit: Startort Büro](../../openspec/changes/arbeitszeit/specs/arbeitszeit/spec.md)
+  - ✅ [arbeitszeit: Startort Zuhause](../../openspec/changes/arbeitszeit/specs/arbeitszeit/spec.md)
 - ✅ **AK3** Anfahrt zum ersten Kunden nach Günstigkeitsprinzip: kürzere Strecke zählt.
   - ✅ [fahrtkosten: Büro liegt näher](../../openspec/changes/mvp-prototyp/specs/fahrtkosten/spec.md)
   - ✅ [fahrtkosten: Wohnort liegt näher](../../openspec/changes/mvp-prototyp/specs/fahrtkosten/spec.md)
-- ⏸ **AK4** Vergessener Start nachtragbar, Nachtrag für Nicole sichtbar markiert.
-  - ⏸ [arbeitszeit: Nachtrag ist für die Teamleitung markiert](../../openspec/changes/arbeitszeit/specs/arbeitszeit/spec.md)
-  - ⏸ [arbeitszeit: Vergessenen Start nachtragen](../../openspec/changes/arbeitszeit/specs/arbeitszeit/spec.md)
+- ✅ **AK4** Vergessener Start nachtragbar, Nachtrag für Nicole sichtbar markiert.
+  - ✅ [arbeitszeit: Nachtrag ist für die Teamleitung markiert](../../openspec/changes/arbeitszeit/specs/arbeitszeit/spec.md)
+  - ✅ [arbeitszeit: Vergessenen Start nachtragen](../../openspec/changes/arbeitszeit/specs/arbeitszeit/spec.md)
 - ⏸ **AK5** Nicole kann Einträge korrigieren, jede Änderung wird dokumentiert (Audit-Log).
   - ⏸ [arbeitszeit: Korrektur im Audit-Protokoll](../../openspec/changes/arbeitszeit/specs/arbeitszeit/spec.md)
   - ⏸ [arbeitszeit: Teamleitung korrigiert Arbeitszeit](../../openspec/changes/arbeitszeit/specs/arbeitszeit/spec.md)
@@ -120,7 +120,7 @@ Phase 1 · Jobs J1, J2 · 1/4 AK erfüllt
 
 ### S5: Petra stoppt nach dem Einsatz die Einsatzzeit und fährt zum nächsten Kunden; Zeit geht je angefangene Viertelstunde in die Abrechnung
 
-Phase 1 · Jobs J2, J3 · 3/4 AK erfüllt
+Phase 1 · Jobs J2, J3 · 4/4 AK erfüllt
 
 - ✅ **AK1** Einsatzzeit endet per Tipp auf Stopp.
   - ✅ [feldapp: Einsatz beenden](../../openspec/changes/abrechnungstakt/specs/feldapp/spec.md)
@@ -129,8 +129,8 @@ Phase 1 · Jobs J2, J3 · 3/4 AK erfüllt
   - ✅ [abrechnungstakt: Aufrunden je Einsatz](../../openspec/changes/abrechnungstakt/specs/abrechnungstakt/spec.md)
   - ✅ [abrechnungstakt: Ist-Zeit bleibt gespeichert](../../openspec/changes/abrechnungstakt/specs/abrechnungstakt/spec.md)
   - ✅ [abrechnungstakt: Volle Viertelstunde bleibt unverändert](../../openspec/changes/abrechnungstakt/specs/abrechnungstakt/spec.md)
-- ⏸ **AK3** Fahrt zum nächsten Kunden läuft als Arbeitszeit weiter.
-  - ⏸ [arbeitszeit: Fahrt zum nächsten Kunden zählt als Arbeitszeit](../../openspec/changes/arbeitszeit/specs/arbeitszeit/spec.md)
+- ✅ **AK3** Fahrt zum nächsten Kunden läuft als Arbeitszeit weiter.
+  - ✅ [arbeitszeit: Fahrt zum nächsten Kunden zählt als Arbeitszeit](../../openspec/changes/arbeitszeit/specs/arbeitszeit/spec.md)
 - ✅ **AK4** Pflichtkommentar bei Absage/Ausfall und wenn die Ist-Zeit mehr als 30 Min. von der Planzeit abweicht (drüber oder drunter).
   - ✅ [feldapp: Abweichung bis 30 Minuten](../../openspec/changes/abrechnungstakt/specs/feldapp/spec.md)
   - ✅ [feldapp: Kommentar in der App abfragen](../../openspec/changes/abrechnungstakt/specs/feldapp/spec.md)
