@@ -309,11 +309,11 @@ func (e actionEnv) outageLines(plan billingPlan) ([]billableGroup, error) {
 		return nil, nil
 	}
 	rows, err := e.Q.Query(e.Ctx, `
-		SELECT v.service_type_id::text, v.price_cents, (v.planned_start AT TIME ZONE '`+tripTimezone+`')::date
+		SELECT v.service_type_id::text, v.price_cents, (v.planned_start AT TIME ZONE $5)::date
 		FROM visits v
 		WHERE v.tenant_id=$1 AND v.client_id=$2 AND `+billableOutage+`
 		  AND v.planned_start >= $3 AND v.planned_start < $4
-		ORDER BY v.planned_start, v.id`, e.Claims.TenantID, plan.ClientID, plan.Start, plan.End.AddDate(0, 0, 1))
+		ORDER BY v.planned_start, v.id`, e.Claims.TenantID, plan.ClientID, plan.Start, plan.End.AddDate(0, 0, 1), serverZoneName())
 	if err != nil {
 		return nil, err
 	}

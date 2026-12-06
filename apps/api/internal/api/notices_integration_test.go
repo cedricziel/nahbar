@@ -19,7 +19,6 @@ func TestNoticesOnCancellation(t *testing.T) {
 	fx := e.newTenant(t)
 	office, petra := fx.Tokens["office"], fx.Tokens["field"]
 	start := yesterdayAt(10, 0)
-	berlin := mustBerlin(t)
 	planned := func(published bool) string {
 		visit := e.addVisit(t, fx, fx.ClientID, "planned", start, 60)
 		e.exec(t, `UPDATE visits SET actual_start=NULL, actual_end=NULL, published_at=CASE WHEN $2 THEN now() END WHERE id=$1`, visit, published)
@@ -37,7 +36,7 @@ func TestNoticesOnCancellation(t *testing.T) {
 			t.Fatalf("notices: %v, unread %v", items, unread)
 		}
 		n := items[0].(map[string]any)
-		clock := start.In(berlin).Format("15:04")
+		clock := start.In(time.Local).Format("15:04")
 		if text := n["text"].(string); n["kind"] != "visit_cancelled" || n["visitId"] != visit || n["readAt"] != nil ||
 			!strings.HasPrefix(text, "Einsatz bei Karl Kunde am ") ||
 			!strings.HasSuffix(text, fmt.Sprintf(", %s Uhr, wurde vom Kunden abgesagt", clock)) || strings.Contains(text, "Krankenhaus") {
@@ -97,13 +96,4 @@ func TestNoticesOnCancellation(t *testing.T) {
 			t.Fatalf("after marking: %d notices, unread %v, want %d notices, unread %v", len(after), still, len(items), unread-1)
 		}
 	})
-}
-
-func mustBerlin(t *testing.T) *time.Location {
-	t.Helper()
-	loc, err := time.LoadLocation("Europe/Berlin")
-	if err != nil {
-		t.Fatal(err)
-	}
-	return loc
 }

@@ -129,7 +129,7 @@ func (e actionEnv) cancelVisit(id string, req cancelVisitRequest) (Visit, *actio
 		UPDATE visits SET status=$1, status_reason=$2, short_notice=$3, cancelled_by=$4, cancelled_at=$5,
 		       price_cents=CASE WHEN $3 AND price_cents=0 THEN service_price_at(service_type_id, $6::date) ELSE price_cents END
 		WHERE tenant_id=$7 AND id=$8`,
-		req.Status, reason, shortNotice, cancelledBy, cancelledAt, v.plannedStart.In(serviceLocation).Format(dayLayout),
+		req.Status, reason, shortNotice, cancelledBy, cancelledAt, v.plannedStart.In(time.Local).Format(dayLayout),
 		e.Claims.TenantID, id); err != nil {
 		return Visit{}, refuse(http.StatusInternalServerError, "could not cancel visit")
 	}
@@ -180,7 +180,7 @@ func cancellationOf(req cancelVisitRequest) (by string, at *time.Time, refusal *
 // sameServiceDay reports whether both times fall on the same calendar day of
 // the service.
 func sameServiceDay(a, b time.Time) bool {
-	return a.In(serviceLocation).Format(dayLayout) == b.In(serviceLocation).Format(dayLayout)
+	return a.In(time.Local).Format(dayLayout) == b.In(time.Local).Format(dayLayout)
 }
 
 // cancellationNotice is the text for the carer. It names no reason: that may

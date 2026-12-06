@@ -97,9 +97,9 @@ func (w *absageWorld) cancellationEvent(t *testing.T, hour int) map[string]any {
 	return nil
 }
 
-// berlinWhen is how a notice names the start of a visit.
-func berlinWhen(start time.Time) string {
-	local := start.In(mustLocation("Europe/Berlin"))
+// localWhen is how a notice names the start of a visit.
+func localWhen(start time.Time) string {
+	local := start.In(time.Local)
 	weekdays := []string{"Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"}
 	return fmt.Sprintf("%s, %s Uhr", weekdays[local.Weekday()], local.Format("15:04"))
 }
@@ -285,7 +285,7 @@ func TestStoriesEinsatzkorrekturen(t *testing.T) {
 		a.mustCancel(t, 10, cancelBody("client", "Frau Meier ist im Krankenhaus", a.at(-1, 16, 30)))
 
 		got := a.notices(t)
-		want := fmt.Sprintf("Einsatz bei %s am %s, wurde vom Kunden abgesagt", a.f.clientName, berlinWhen(a.f.visits[10].start))
+		want := fmt.Sprintf("Einsatz bei %s am %s, wurde vom Kunden abgesagt", a.f.clientName, localWhen(a.f.visits[10].start))
 		if len(got) != 1 || got[0]["text"] != want || got[0]["readAt"] != nil || got[0]["visitId"] != a.f.visits[10].id {
 			t.Fatalf("Petra's notices = %v, want one unread notice %q for the visit", got, want)
 		}

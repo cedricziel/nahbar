@@ -111,11 +111,8 @@ func (e actionEnv) notifyEmployee(employeeID, kind, text, visitID string) error 
 
 var germanWeekdays = [...]string{"Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"}
 
-// serviceLocation is the time zone in which the service counts days and clocks.
-var serviceLocation = budgetLocation
-
-// noticeWhen is a visit's start as the notices name it, in the service's time zone.
+// noticeWhen is a visit's start as the notices name it, in the server's time zone.
 func noticeWhen(start time.Time) string {
-	local := start.In(serviceLocation)
+	local := start.In(time.Local)
 	return fmt.Sprintf("%s, %s Uhr", germanWeekdays[local.Weekday()], local.Format("15:04"))
 }
