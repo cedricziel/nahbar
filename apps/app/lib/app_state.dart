@@ -19,6 +19,8 @@ import 'roles_model.dart';
 import 'offline_queue.dart';
 import 'dashboard_model.dart';
 import 'utilization_model.dart';
+import 'visit_deviation.dart';
+import 'visit_review_model.dart';
 import 'webhooks_model.dart';
 
 /// What a move changes: only the visit of the loaded week, the whole series,
@@ -951,6 +953,92 @@ class AppState extends ChangeNotifier {
     }
     final key = _demoMonthKey(clientId, month);
     paper ? _demoPaperMonths.add(key) : _demoPaperMonths.remove(key);
+  }
+
+  final _demoReleased = <String>{};
+
+  ReviewVisit _demoReview(Visit v) {
+    final start = v.actualStart;
+    final end = v.actualEnd;
+    return ReviewVisit(
+      id: v.id,
+      clientName: v.clientName,
+      employeeName: v.employeeName,
+      serviceName: v.serviceName,
+      status: v.status,
+      plannedStart: v.start,
+      plannedEnd: v.end,
+      actualStart: start,
+      actualEnd: end,
+      statusReason: v.statusReason,
+      deviationComment: v.deviationComment,
+      correctionReason: v.correctionReason,
+      signed: v.signature,
+      highlights: [
+        if (v.status == 'cancelled' || v.status == 'missed') v.status,
+        if (v.status == 'completed' &&
+            start != null &&
+            end != null &&
+            needsDeviationComment(
+              visitDeviationMinutes(
+                plannedStart: v.start,
+                plannedEnd: v.end,
+                actualStart: start,
+                stop: end,
+              ),
+            ))
+          'deviation',
+      ],
+      reviewedAt: _demoReleased.contains(v.id) ? DateTime.now() : null,
+      reviewedByName: _demoReleased.contains(v.id) ? userName : '',
+    );
+  }
+
+  /// The visits of [day] with their plan and actual times, for the day review.
+  Future<ReviewDay> visitReview(DateTime day) async {
+    if (connected) return _api.visitReview(day);
+    return ReviewDay(day, [
+      for (final v in visits)
+        if (v.start.year == day.year &&
+            v.start.month == day.month &&
+            v.start.day == day.day)
+          _demoReview(v),
+    ]);
+  }
+
+  /// Releases the [visits] to billing, each on its own.
+  Future<ReleaseResult> releaseVisits(List<ReviewVisit> visits) async {
+    if (connected) return _api.releaseVisits([for (final v in visits) v.id]);
+    final releasable = visits.where((v) => v.canRelease).toList();
+    _demoReleased.addAll(releasable.map((v) => v.id));
+    return ReleaseResult(
+      released: releasable.length,
+      refusals: [
+        for (final v in visits)
+          if (!v.finished) 'Der Einsatz ist noch nicht abgeschlossen und lässt sich noch nicht freigeben.',
+      ],
+    );
+  }
+
+  /// Sets the actual times of [visit] in the day review, which takes back its
+  /// release.
+  Future<void> correctReviewedTimes(
+    ReviewVisit visit, {
+    required DateTime start,
+    required DateTime end,
+    required String reason,
+  }) async {
+    if (connected) {
+      return _api.correctReviewedTimes(
+        visit.id,
+        start: start,
+        end: end,
+        reason: reason,
+      );
+    }
+    _demoReleased.remove(visit.id);
+    final demo = visits.firstWhere((v) => v.id == visit.id);
+    return correctVisitTimes(demo, start: start, end: end, reason: reason);
   }
 
   Future<List<BillingRunGroup>> billingRunPreview(DateTime month) =>

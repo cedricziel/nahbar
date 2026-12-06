@@ -16,6 +16,7 @@ import 'modules_model.dart';
 import 'roles_model.dart';
 import 'billing_run_model.dart';
 import 'care_proof_model.dart';
+import 'visit_review_model.dart';
 import 'webhooks_model.dart';
 
 class ApiError implements Exception {
@@ -802,6 +803,33 @@ class ApiClient {
       method: paper ? 'PUT' : 'DELETE',
       query: {'month': apiMonth(month)},
     ),
+  );
+
+  /// The visits of [day] in the caller's team, for the day review.
+  Future<ReviewDay> visitReview(DateTime day) async => ReviewDay(day, [
+    for (final v in jsonRows(
+      (await _request('/visit-review', query: {'date': apiDate(day)}))['items'],
+    ))
+      ReviewVisit.fromJson(v),
+  ]);
+
+  /// Releases the visits [ids] to billing, each on its own.
+  Future<ReleaseResult> releaseVisits(List<String> ids) async =>
+      ReleaseResult.fromJson(
+        await _request('/visit-review/release', data: {'visitIds': ids}),
+      );
+
+  /// Sets the actual times of a visit in the day review; the release of the
+  /// visit is taken back.
+  Future<void> correctReviewedTimes(
+    String visitId, {
+    required DateTime start,
+    required DateTime end,
+    required String reason,
+  }) async => _request(
+    '/visits/$visitId/review-times',
+    method: 'PUT',
+    data: _actualTimes(start, end, reason),
   );
 
   Future<List<BillingRunGroup>> billingRunPreview(DateTime month) async => [
