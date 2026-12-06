@@ -28,17 +28,6 @@ import (
 
 const e2ePrefix = "E2E"
 
-// berlin is the timezone the API plans and checks visits in.
-var berlin = mustLocation("Europe/Berlin")
-
-func mustLocation(name string) *time.Location {
-	loc, err := time.LoadLocation(name)
-	if err != nil {
-		panic(err)
-	}
-	return loc
-}
-
 const dateLayout = "2006-01-02"
 
 func day(t time.Time) string { return t.Format(dateLayout) }
@@ -56,7 +45,7 @@ func isoWeekday(d time.Time) int {
 }
 
 func monthBounds(d time.Time) (first, last time.Time) {
-	first = time.Date(d.Year(), d.Month(), 1, 0, 0, 0, 0, berlin)
+	first = time.Date(d.Year(), d.Month(), 1, 0, 0, 0, 0, time.Local)
 	return first, first.AddDate(0, 1, -1)
 }
 
@@ -89,11 +78,11 @@ type visit struct {
 
 func TestSmokeWalk(t *testing.T) {
 	base := baseURL(t)
-	now := time.Now().In(berlin)
+	now := time.Now()
 	w := &world{
 		root:  t,
 		run:   now.Format("20060102-150405-") + rand.Text()[:4],
-		today: time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, berlin),
+		today: time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.Local),
 	}
 	steps := []struct {
 		name string
@@ -251,7 +240,7 @@ func createMasterData(t *testing.T, w *world) {
 // after its migration. A demo tenant that is older than that month needs the
 // release for the month before the current one, and this walk does not do it.
 func planAndPublish(t *testing.T, w *world) {
-	lastMonthEnd := time.Date(w.today.Year(), w.today.Month(), 0, 0, 0, 0, 0, berlin)
+	lastMonthEnd := time.Date(w.today.Year(), w.today.Month(), 0, 0, 0, 0, 0, time.Local)
 	for back := 0; back < 28; back++ {
 		d := lastMonthEnd.AddDate(0, 0, -back)
 		if isoWeekday(d) > 5 || !w.dayIsFree(t, d) {

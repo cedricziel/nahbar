@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"matthias/api/internal/travel"
+	"matthias/api/internal/zone"
 )
 
 const (
@@ -17,9 +18,6 @@ const (
 	// Longer automatic legs need a manual confirmation before they are paid.
 	maxAutoLegKm = 300.0
 )
-
-// tripTimezone decides which calendar day a check-in belongs to.
-const tripTimezone = "Europe/Berlin"
 
 func (s *Server) tripCalculator() travel.Calculator {
 	calc := travel.Calculator{DetourFactor: s.cfg.RouteDetourFactor}
@@ -65,7 +63,7 @@ func (t existingTrip) frozen() bool {
 func (s *Server) deriveTrips(ctx context.Context, q Querier, tenantID, employeeID, visitID string) error {
 	var day time.Time
 	if err := q.QueryRow(ctx, `
-		SELECT (actual_start AT TIME ZONE '`+tripTimezone+`')::date FROM visits
+		SELECT (actual_start AT TIME ZONE '`+zone.Name()+`')::date FROM visits
 		WHERE tenant_id=$1 AND id=$2 AND actual_start IS NOT NULL`, tenantID, visitID).Scan(&day); err != nil {
 		return err
 	}
@@ -151,7 +149,7 @@ func dayStops(ctx context.Context, q Querier, tenantID, employeeID string, day t
 		FROM visits v JOIN clients c ON c.id=v.client_id
 		WHERE v.tenant_id=$1 AND v.employee_id=$2 AND v.status IN ('in_progress','completed')
 		  AND v.actual_start IS NOT NULL
-		  AND (v.actual_start AT TIME ZONE '`+tripTimezone+`')::date = $3
+		  AND (v.actual_start AT TIME ZONE '`+zone.Name()+`')::date = $3
 		ORDER BY v.actual_start, v.created_at`, tenantID, employeeID, day)
 	if err != nil {
 		return nil, err
@@ -188,15 +186,16 @@ func geotagOr(lat, lng *float64, address travel.Point) travel.Point {
 }
 
 // checkTime returns the client's check-in/out timestamp only when it falls on
-// the visit's planned day (Europe/Berlin), else the server clock. This stops a
+// the visit's planned day (the service's time zone), else the server clock. This stops a
 // check-in from rewriting the trip chain of another day.
 func (s *Server) checkTime(ctx context.Context, q Querier, tenantID, visitID string, claimed *time.Time) time.Time {
 	if claimed == nil {
 		return time.Now()
 	}
 	var sameDay bool
+	zoneName := zone.Name()
 	err := q.QueryRow(ctx, `
-		SELECT ($3::timestamptz AT TIME ZONE '`+tripTimezone+`')::date = (planned_start AT TIME ZONE '`+tripTimezone+`')::date
+		SELECT ($3::timestamptz AT TIME ZONE '`+zoneName+`')::date = (planned_start AT TIME ZONE '`+zoneName+`')::date
 		FROM visits WHERE tenant_id=$1 AND id=$2`, tenantID, visitID, *claimed).Scan(&sameDay)
 	if err != nil || !sameDay {
 		return time.Now()

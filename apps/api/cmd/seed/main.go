@@ -9,11 +9,16 @@ import (
 	"matthias/api/internal/config"
 	"matthias/api/internal/db"
 	"matthias/api/internal/seed"
+	"matthias/api/internal/zone"
 )
 
 func main() {
 	cleanupE2E := flag.Bool("cleanup-e2e", false, `delete the records the e2e suite created in the demo tenants (clients, employees and OAuth clients named "E2E …" with what belongs to them) and exit`)
 	flag.Parse()
+	if err := zone.Apply(); err != nil {
+		slog.Error("invalid time zone", "error", err)
+		os.Exit(1)
+	}
 	cfg := config.Load()
 	if *cleanupE2E {
 		os.Exit(runCleanupE2E(cfg.OwnerDatabaseURL))

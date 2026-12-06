@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"matthias/api/internal/auth"
+	"matthias/api/internal/zone"
 )
 
 const unknownUserID = "00000000-0000-4000-8000-000000000000"
@@ -46,10 +47,10 @@ func TestEmployeesCannotSignInAfterTheirExitDate(t *testing.T) {
 	email := "field@" + fx.Slug + ".test"
 	token := fx.Tokens["field"]
 
-	e.exec(t, `UPDATE employees SET start_date='2020-01-01', exit_date=(now() AT TIME ZONE 'Europe/Berlin')::date WHERE id=$1`, fx.EmployeeID)
+	e.exec(t, `UPDATE employees SET start_date='2020-01-01', exit_date=(now() AT TIME ZONE '`+zone.Name()+`')::date WHERE id=$1`, fx.EmployeeID)
 	e.expect(t, 200, "GET", "/api/v1/me", token, nil)
 
-	e.exec(t, `UPDATE employees SET exit_date=(now() AT TIME ZONE 'Europe/Berlin')::date - 1 WHERE id=$1`, fx.EmployeeID)
+	e.exec(t, `UPDATE employees SET exit_date=(now() AT TIME ZONE '`+zone.Name()+`')::date - 1 WHERE id=$1`, fx.EmployeeID)
 	e.expect(t, 401, "GET", "/api/v1/me", token, nil)
 	e.expect(t, 401, "POST", "/api/v1/auth/login", "", map[string]string{"email": email, "password": testPassword})
 }

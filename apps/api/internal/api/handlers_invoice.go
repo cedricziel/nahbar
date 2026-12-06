@@ -628,7 +628,7 @@ func (e actionEnv) payInvoice(id string, paidOn *time.Time) (Invoice, *actionErr
 	if status != "issued" {
 		return Invoice{}, refuse(http.StatusConflict, "only issued invoices can be paid")
 	}
-	local := paidAt.In(budgetLocation)
+	local := paidAt.In(time.Local)
 	day := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, time.UTC)
 	if total <= 0 {
 		// A credit note has nothing to book; settling it only closes it.

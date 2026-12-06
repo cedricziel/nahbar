@@ -9,6 +9,8 @@ import (
 
 	"golang.org/x/text/encoding"
 	"golang.org/x/text/encoding/charmap"
+
+	"matthias/api/internal/zone"
 )
 
 type exportedInvoice struct {
@@ -65,9 +67,10 @@ func (s *Server) exportInvoices(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) loadExportInvoices(r *http.Request, tenantID string, from, to time.Time) ([]exportedInvoice, error) {
+	zoneName := zone.Name()
 	rows, err := s.q(r).Query(r.Context(), `
-		SELECT i.number, (i.issued_at AT TIME ZONE 'Europe/Berlin')::date, i.due_date,
-		       (i.paid_at AT TIME ZONE 'Europe/Berlin')::date, c.first_name || ' ' || c.last_name,
+		SELECT i.number, (i.issued_at AT TIME ZONE '`+zoneName+`')::date, i.due_date,
+		       (i.paid_at AT TIME ZONE '`+zoneName+`')::date, c.first_name || ' ' || c.last_name,
 		       COALESCE(p.name,''), COALESCE(p.ik_number,''), i.status, i.subtotal_cents, i.total_cents,
 		       COALESCE(o.number,'')
 		FROM invoices i
@@ -75,7 +78,7 @@ func (s *Server) loadExportInvoices(r *http.Request, tenantID string, from, to t
 		LEFT JOIN payers p ON p.id=i.payer_id
 		LEFT JOIN invoices o ON o.id=i.cancels_invoice_id
 		WHERE i.tenant_id=$1 AND i.status <> 'draft' AND i.number IS NOT NULL
-		  AND (i.issued_at AT TIME ZONE 'Europe/Berlin')::date BETWEEN $2 AND $3
+		  AND (i.issued_at AT TIME ZONE '`+zoneName+`')::date BETWEEN $2 AND $3
 		ORDER BY i.issued_at, i.number`, tenantID, from, to)
 	if err != nil {
 		return nil, err

@@ -4,6 +4,8 @@ import (
 	"strconv"
 	"testing"
 	"time"
+
+	"matthias/api/internal/zone"
 )
 
 func TestContractEndEndsSeriesAndRemovesLaterVisits(t *testing.T) {
@@ -22,7 +24,7 @@ func TestContractEndEndsSeriesAndRemovesLaterVisits(t *testing.T) {
 	endsBefore := e.expect(t, 201, "POST", "/api/v1/assignments", office,
 		assignmentBody(fx, fx.EmployeeID, 2, "09:00", "10:00", map[string]any{"validTo": day(5)}))["id"].(string)
 
-	after := `tenant_id=$1 AND client_id=$2 AND planned_start >= ($3::date + 1)::timestamp AT TIME ZONE 'Europe/Berlin'`
+	after := `tenant_id=$1 AND client_id=$2 AND planned_start >= ($3::date + 1)::timestamp AT TIME ZONE '` + zone.Name() + `'`
 	pick := func(series string) string {
 		return e.scalar(t, `SELECT id::text FROM visits WHERE `+after+` AND assignment_id=$4 ORDER BY planned_start LIMIT 1`,
 			fx.ID, fx.ClientID, end, series)
