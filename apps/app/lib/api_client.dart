@@ -21,6 +21,7 @@ import 'care_proof_model.dart';
 import 'month_release_model.dart';
 import 'visit_review_model.dart';
 import 'webhooks_model.dart';
+import 'work_day_model.dart';
 
 class ApiError implements Exception {
   const ApiError(
@@ -424,6 +425,35 @@ class ApiClient {
   Future<List<Notice>> notices() => _list('/notices', noticeFromJson);
 
   Future<void> readNotice(String id) => _request('/notices/$id/read', data: {});
+
+  /// The caller's latest work day of today, or null before the first start.
+  Future<WorkDay?> todaysWorkDay(String employeeId) async {
+    final days = await _list(
+      '/work-days',
+      workDayFromJson,
+      query: {'employeeId': employeeId},
+    );
+    return days.isEmpty ? null : days.last;
+  }
+
+  /// Starts the caller's work day from `home` or `office`. The key makes a
+  /// second tap or a retry harmless.
+  Future<WorkDay> startWorkDay(String startOrt, String key) async =>
+      workDayFromJson(
+        await _request(
+          '/work-days/start',
+          data: {'startOrt': startOrt},
+          headers: {'Idempotency-Key': key},
+        ),
+      );
+
+  Future<WorkDay> endWorkDay(String id, String key) async => workDayFromJson(
+    await _request(
+      '/work-days/$id/end',
+      data: {},
+      headers: {'Idempotency-Key': key},
+    ),
+  );
 
   Future<List<ClientAbsence>> clientAbsences(String clientId) =>
       _list('/clients/$clientId/absences', clientAbsenceFromJson);

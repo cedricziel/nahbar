@@ -139,8 +139,8 @@ func Preview(ctx context.Context, db DB, tenantID string, kind Kind, id string, 
 		evidence = careYear != nil || billingYear != nil
 		p.CareRecordsUntil, p.careDue = retainedUntil(careYear, careYears, now)
 	case Employee:
-		// Working times, trips, travel statements and absences are payroll
-		// records and follow the billing period.
+		// Working times, work days, trips, travel statements and absences are
+		// payroll records and follow the billing period.
 		err = db.QueryRow(ctx, `
 			SELECT e.first_name || ' ' || e.last_name, e.archived_at, e.anonymized_at,
 			       t.billing_record_retention_years,
@@ -149,6 +149,7 @@ func Preview(ctx context.Context, db DB, tenantID string, kind Kind, id string, 
 			          WHERE v.tenant_id=e.tenant_id AND v.employee_id=e.id
 			            AND (v.actual_start IS NOT NULL OR v.status IN ('in_progress','completed'))
 			          UNION ALL SELECT max(trip_date) FROM trips WHERE tenant_id=e.tenant_id AND employee_id=e.id
+			          UNION ALL SELECT (max(started_at) AT TIME ZONE '`+zoneName+`')::date FROM work_days WHERE tenant_id=e.tenant_id AND employee_id=e.id
 			          UNION ALL SELECT max(period_end) FROM travel_statements WHERE tenant_id=e.tenant_id AND employee_id=e.id
 			          UNION ALL SELECT max(end_date) FROM absences WHERE tenant_id=e.tenant_id AND employee_id=e.id) AS last),
 			       EXISTS(SELECT 1 FROM visits v WHERE v.tenant_id=e.tenant_id AND v.employee_id=e.id

@@ -22,6 +22,7 @@ import 'shell.dart' show NotificationsButton;
 import 'sync_conflicts.dart';
 import 'visit_correction.dart';
 import 'history.dart';
+import 'work_day_card.dart';
 
 void _leaveField(BuildContext context) {
   if (context.canPop()) {
@@ -501,6 +502,11 @@ class _TodayTab extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 14),
+        if (appState.currentUser?.employeeId != null &&
+            appState.can('einsaetze.durchfuehren')) ...[
+          const WorkDayCard(),
+          const SizedBox(height: 10),
+        ],
         const NoticeList(),
         if (visits.isEmpty)
           const Text(
