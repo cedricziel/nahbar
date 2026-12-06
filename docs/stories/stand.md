@@ -15,8 +15,8 @@ Ein AK ist erfüllt, wenn jedes Szenario, das es beschreibt, einen Story-Test ha
 
 | Bereich | Erfüllt | Anteil |
 |---|---|---|
-| Board, alle AK | 34/68 | 50 % |
-| Board, Phase 1 | 33/67 | 49 % |
+| Board, alle AK | 35/68 | 51 % |
+| Board, Phase 1 | 34/67 | 50 % |
 | Board, Phase 2 | 0/0 | – |
 | Board, Phase 3 | 1/1 | 100 % |
 | Spec-Backlog (Szenarien ohne Story-Bezug) | 17/650 | 2 % |
@@ -25,10 +25,10 @@ Ein AK ist erfüllt, wenn jedes Szenario, das es beschreibt, einen Story-Test ha
 
 | Job | Erfüllt | Job to be done |
 |---|---|---|
-| J1 | 2/12 | Mitarbeiter: Wenn ich beim Kunden ankomme, will ich den geplanten Einsatz und die Kundendaten sehen, damit ich richtig versorge. |
+| J1 | 3/12 | Mitarbeiter: Wenn ich beim Kunden ankomme, will ich den geplanten Einsatz und die Kundendaten sehen, damit ich richtig versorge. |
 | J2 | 9/13 | Mitarbeiter: Wenn ich eine Leistung erbracht habe, will ich sie mobil dokumentieren und quittieren lassen, damit sie abrechenbar ist. |
 | J3 | 4/9 | Mitarbeiter: Wenn ich zwischen Kunden fahre, will ich Fahrten automatisch erfasst haben, damit meine Fahrtkosten korrekt abgerechnet werden. |
-| J4 | 19/25 | Teamleitung: Wenn Kunden versorgt werden müssen, will ich Einsätze planen und freigeben, damit alle Termine abgedeckt sind. |
+| J4 | 20/25 | Teamleitung: Wenn Kunden versorgt werden müssen, will ich Einsätze planen und freigeben, damit alle Termine abgedeckt sind. |
 | J5 | 0/4 | Verwaltung: Wenn ein neuer Kunde kommt, will ich Kunde und Kostenträger anlegen, damit Leistungen geplant und abgerechnet werden können. |
 | J6 | 8/8 | Verwaltung: Wenn der Monat abgeschlossen ist, will ich Leistungen inkl. SGB-XI-Budget abrechnen und Rechnungen per E-Mail oder TI versenden. |
 | J7 | 0/0 | Verwaltung: Wenn Zahlungen eingehen, will ich Avise und Bankexporte automatisch zuordnen und offene Posten mahnen, damit der Cashflow stimmt. |
@@ -42,14 +42,14 @@ Ein AK ist erfüllt, wenn jedes Szenario, das es beschreibt, einen Story-Test ha
 
 ### S1: Petra bekommt bis Donnerstag ihren Einsatzplan für die nächste Woche und weiß, wann sie zu Frau Meier fährt
 
-Phase 1 · Jobs J1, J4 · 1/5 AK erfüllt
+Phase 1 · Jobs J1, J4 · 2/5 AK erfüllt
 
-- ⏸ **AK1** Plan der Folgewoche spätestens donnerstags veröffentlicht und in der App sichtbar.
+- ✅ **AK1** Plan der Folgewoche spätestens donnerstags veröffentlicht und in der App sichtbar.
   - ✅ [dienstplanung: Plan veröffentlichen](../../openspec/changes/mvp-prototyp/specs/dienstplanung/spec.md)
-  - ⏸ [planveroeffentlichung: Alles veröffentlicht](../../openspec/changes/planveroeffentlichung/specs/planveroeffentlichung/spec.md)
-  - ⏸ [planveroeffentlichung: Betreuungskräfte erhalten keine Erinnerung](../../openspec/changes/planveroeffentlichung/specs/planveroeffentlichung/spec.md)
-  - ⏸ [planveroeffentlichung: Erinnerung vor der Frist](../../openspec/changes/planveroeffentlichung/specs/planveroeffentlichung/spec.md)
-  - ⏸ [planveroeffentlichung: Frist überschritten](../../openspec/changes/planveroeffentlichung/specs/planveroeffentlichung/spec.md)
+  - ✅ [planveroeffentlichung: Alles veröffentlicht](../../openspec/changes/planveroeffentlichung/specs/planveroeffentlichung/spec.md)
+  - ✅ [planveroeffentlichung: Betreuungskräfte erhalten keine Erinnerung](../../openspec/changes/planveroeffentlichung/specs/planveroeffentlichung/spec.md)
+  - ✅ [planveroeffentlichung: Erinnerung vor der Frist](../../openspec/changes/planveroeffentlichung/specs/planveroeffentlichung/spec.md)
+  - ✅ [planveroeffentlichung: Frist überschritten](../../openspec/changes/planveroeffentlichung/specs/planveroeffentlichung/spec.md)
 - ⏸ **AK2** Klar erkennbar: das ist der verbindliche Plan.
   - ⏸ [planveroeffentlichung: Plan noch nicht veröffentlicht](../../openspec/changes/planveroeffentlichung/specs/planveroeffentlichung/spec.md)
   - ⏸ [planveroeffentlichung: Verbindlicher Plan erkennbar](../../openspec/changes/planveroeffentlichung/specs/planveroeffentlichung/spec.md)
@@ -58,10 +58,10 @@ Phase 1 · Jobs J1, J4 · 1/5 AK erfüllt
   - ⏸ [planveroeffentlichung: Einsatzkarte zeigt alle Angaben](../../openspec/changes/planveroeffentlichung/specs/planveroeffentlichung/spec.md)
 - ⏸ **AK4** Änderungen nach Veröffentlichung lösen Hinweis aus.
   - ✅ [dienstplanung: Nach Veröffentlichung ändern](../../openspec/changes/mvp-prototyp/specs/dienstplanung/spec.md)
-  - ⏸ [hinweise: Entwurf ändern](../../openspec/changes/hinweise-in-der-app/specs/hinweise/spec.md)
+  - ✅ [hinweise: Entwurf ändern](../../openspec/changes/hinweise-in-der-app/specs/hinweise/spec.md)
   - ⏸ [hinweise: Glocke zeigt ungelesene Hinweise](../../openspec/changes/hinweise-in-der-app/specs/hinweise/spec.md)
-  - ⏸ [hinweise: Verschobener Einsatz](../../openspec/changes/hinweise-in-der-app/specs/hinweise/spec.md)
-  - ⏸ [hinweise: Wechsel der Mitarbeiterin](../../openspec/changes/hinweise-in-der-app/specs/hinweise/spec.md)
+  - ✅ [hinweise: Verschobener Einsatz](../../openspec/changes/hinweise-in-der-app/specs/hinweise/spec.md)
+  - ✅ [hinweise: Wechsel der Mitarbeiterin](../../openspec/changes/hinweise-in-der-app/specs/hinweise/spec.md)
 - ✅ **AK5** Kein PDF per WhatsApp mehr nötig.
   - ✅ [dienstplanung: Plan veröffentlichen](../../openspec/changes/mvp-prototyp/specs/dienstplanung/spec.md)
 
