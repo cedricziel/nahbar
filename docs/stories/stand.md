@@ -132,10 +132,10 @@ Phase 1 · Jobs J2, J3 · 2/4 AK erfüllt
 - ⏸ **AK3** Fahrt zum nächsten Kunden läuft als Arbeitszeit weiter.
   - ⏸ [arbeitszeit: Fahrt zum nächsten Kunden zählt als Arbeitszeit](../../openspec/changes/arbeitszeit/specs/arbeitszeit/spec.md)
 - ⏸ **AK4** Pflichtkommentar bei Absage/Ausfall und wenn die Ist-Zeit mehr als 30 Min. von der Planzeit abweicht (drüber oder drunter).
-  - ⏸ [feldapp: Abweichung bis 30 Minuten](../../openspec/changes/abrechnungstakt/specs/feldapp/spec.md)
+  - ✅ [feldapp: Abweichung bis 30 Minuten](../../openspec/changes/abrechnungstakt/specs/feldapp/spec.md)
   - ⏸ [feldapp: Kommentar in der App abfragen](../../openspec/changes/abrechnungstakt/specs/feldapp/spec.md)
-  - ⏸ [feldapp: Zu kurzer Einsatz braucht einen Kommentar](../../openspec/changes/abrechnungstakt/specs/feldapp/spec.md)
-  - ⏸ [feldapp: Zu langer Einsatz braucht einen Kommentar](../../openspec/changes/abrechnungstakt/specs/feldapp/spec.md)
+  - ✅ [feldapp: Zu kurzer Einsatz braucht einen Kommentar](../../openspec/changes/abrechnungstakt/specs/feldapp/spec.md)
+  - ✅ [feldapp: Zu langer Einsatz braucht einen Kommentar](../../openspec/changes/abrechnungstakt/specs/feldapp/spec.md)
 
 ### S6: Petra notiert Besonderheiten zum Einsatz (Berichtswesen)
 

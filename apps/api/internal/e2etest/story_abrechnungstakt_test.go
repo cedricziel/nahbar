@@ -130,16 +130,79 @@ func TestStoriesAbrechnungstakt(t *testing.T) {
 
 	// Story: feldapp: Zu langer Einsatz braucht einen Kommentar
 	t.Run("Zu langer Einsatz braucht einen Kommentar", func(t *testing.T) {
-		pending(t, "Check-out kennt keinen Kommentar zur Abweichung")
+		const comment = "Frau Meier wollte noch spazieren gehen"
+		d := newDeviationWorld(t, 10)
+		d.wantCommentRequired(t, 100)
+		done := d.checkout(t, 100, comment)
+		if done.status != http.StatusOK || done.object(t)["deviationComment"] != comment || done.object(t)["notes"] != "" {
+			t.Fatalf("check-out with a comment: status %d: %s, want it stored apart from the notes", done.status, done.body)
+		}
+		stored := d.f.office.must(t, http.StatusOK, "GET", "/api/v1/visits/"+d.visit.id, nil).object(t)
+		if stored["status"] != "completed" || stored["deviationComment"] != comment {
+			t.Fatalf("visit the office sees = %v, want completed with the comment", stored)
+		}
 	})
 
 	// Story: feldapp: Zu kurzer Einsatz braucht einen Kommentar
 	t.Run("Zu kurzer Einsatz braucht einen Kommentar", func(t *testing.T) {
-		pending(t, "Check-out kennt keinen Kommentar zur Abweichung")
+		newDeviationWorld(t, 10).wantCommentRequired(t, 25)
 	})
 
 	// Story: feldapp: Abweichung bis 30 Minuten
 	t.Run("Abweichung bis 30 Minuten", func(t *testing.T) {
-		pending(t, "Check-out kennt keinen Kommentar zur Abweichung")
+		for _, minutes := range []int{90, 30} {
+			got := newDeviationWorld(t, 10).checkout(t, minutes, "")
+			if got.status != http.StatusOK || got.object(t)["status"] != "completed" {
+				t.Fatalf("check-out after %d minutes without a comment: status %d: %s, want 200", minutes, got.status, got.body)
+			}
+		}
 	})
+}
+
+// deviationWorld is a visit at Frau Meier's from hour:00 to hour+1:00 that
+// the E2E employee has started on time.
+type deviationWorld struct {
+	f        *feldFixture
+	employee *session
+	visit    feldVisit
+	desk     feldSpot
+}
+
+func newDeviationWorld(t *testing.T, hour int) *deviationWorld {
+	t.Helper()
+	office := login(t, baseURL(t), envOr("E2E_OFFICE_EMAIL", "demo@matthias.de"))
+	d := &deviationWorld{desk: feldSpot{51.22, 6.78}}
+	d.f = newFeldFixture(t, office, d.desk, feldSpot{51.20, 6.75})
+	d.f.plan(t, hour)
+	d.f.publish(t)
+	d.employee = d.f.login(t)
+	d.visit = d.f.visits[hour]
+	if got := feldSend(t, d.employee, d.visit, "checkin", "", feldBody(d.visit.start, d.desk)); got.status != http.StatusOK {
+		t.Fatalf("check-in: status %d: %s", got.status, got.body)
+	}
+	return d
+}
+
+// checkout stops the visit the given minutes after its start.
+func (d *deviationWorld) checkout(t *testing.T, minutes int, comment string) response {
+	t.Helper()
+	body := feldBody(d.visit.start.Add(time.Duration(minutes)*time.Minute), d.desk)
+	if comment != "" {
+		body["deviationComment"] = comment
+	}
+	return feldSend(t, d.employee, d.visit, "checkout", "", body)
+}
+
+// wantCommentRequired checks that stopping after minutes is refused for the
+// missing comment and leaves the visit running.
+func (d *deviationWorld) wantCommentRequired(t *testing.T, minutes int) {
+	t.Helper()
+	got := d.checkout(t, minutes, "")
+	fields, _ := got.object(t)["fields"].(map[string]any)
+	if got.status != http.StatusUnprocessableEntity || fields["deviationComment"] != "required" {
+		t.Fatalf("check-out after %d minutes without a comment: status %d: %s, want 422 for deviationComment", minutes, got.status, got.body)
+	}
+	if status := d.f.office.must(t, http.StatusOK, "GET", "/api/v1/visits/"+d.visit.id, nil).object(t)["status"]; status != "in_progress" {
+		t.Fatalf("visit after the refused check-out is %v, want in_progress", status)
+	}
 }
