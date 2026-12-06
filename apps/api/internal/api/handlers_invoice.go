@@ -128,7 +128,7 @@ func (s *Server) getInvoice(w http.ResponseWriter, r *http.Request) {
 	item.Lines, _ = s.env(r).invoiceLines(id)
 	item.Payments, _ = s.env(r).invoicePayments(id)
 	item.Documents, _ = s.env(r).invoiceDocuments(id)
-	_ = s.q(r).QueryRow(r.Context(), `SELECT count(*) FROM visits WHERE tenant_id=$1 AND invoice_id=$2 AND signature_data=''`,
+	_ = s.q(r).QueryRow(r.Context(), `SELECT count(*) FROM visits WHERE tenant_id=$1 AND invoice_id=$2 AND status='completed' AND signature_data=''`,
 		c.TenantID, id).Scan(&item.UnsignedVisitCount)
 	writeJSON(w, http.StatusOK, item)
 }
@@ -136,10 +136,20 @@ func (s *Server) getInvoice(w http.ResponseWriter, r *http.Request) {
 // visitSeconds is the actual duration of visit v.
 const visitSeconds = `EXTRACT(EPOCH FROM (v.actual_end - v.actual_start))`
 
+// outageVisit is the condition on visits v that the client cancelled on the
+// day of the visit (openspec change "einsatzkorrekturen"). It requires the
+// caller, which cancellations from before it was stored lack.
+const outageVisit = `v.status='cancelled' AND v.short_notice AND v.cancelled_by='client'`
+
+// outageMinutes is what an outage bills, whatever the visit was planned to last.
+// billedMinutes states the same number in SQL.
+const outageMinutes = 60
+
 // billedMinutes is the duration of visit v in whole minutes, rounded up to
 // started quarter hours, per visit rather than per invoice line. Any positive
-// duration bills at least one quarter hour. Actual times stay untouched.
-const billedMinutes = `(CASE WHEN ` + visitSeconds + ` > 0
+// duration bills at least one quarter hour. Actual times stay untouched. An
+// outage bills one hour, whatever the visit was planned to last.
+const billedMinutes = `(CASE WHEN ` + outageVisit + ` THEN 60 WHEN ` + visitSeconds + ` > 0
 	THEN CEIL(GREATEST(1, FLOOR(` + visitSeconds + ` / 60)) / 15.0) * 15 ELSE 0 END)`
 
 // billableGroup is the billable time of one service type at one price.
@@ -189,8 +199,8 @@ func (p billingPlan) unsignedCount() int {
 }
 
 // billableVisit is the condition on visits v that an invoice may bill.
-const billableVisit = `v.status='completed' AND v.invoice_id IS NULL
-	AND v.actual_end IS NOT NULL AND v.actual_start IS NOT NULL AND v.actual_end > v.actual_start`
+const billableVisit = `v.invoice_id IS NULL AND ((v.status='completed'
+	AND v.actual_end IS NOT NULL AND v.actual_start IS NOT NULL AND v.actual_end > v.actual_start) OR (` + outageVisit + `))`
 
 // planInvoice validates the request and collects the billable visits.
 func (e actionEnv) planInvoice(req generateInvoiceRequest) (billingPlan, *actionError) {
@@ -243,7 +253,7 @@ func (e actionEnv) planInvoice(req generateInvoiceRequest) (billingPlan, *action
 	rows, err := e.Q.Query(e.Ctx, `
 		SELECT v.service_type_id::text, s.name, v.price_cents,
 		       SUM(`+billedMinutes+`)::int AS minutes,
-		       COUNT(*)::int, COUNT(*) FILTER (WHERE v.signature_data='')::int
+		       COUNT(*)::int, COUNT(*) FILTER (WHERE v.status='completed' AND v.signature_data='')::int
 		FROM visits v JOIN service_types s ON s.id=v.service_type_id
 		WHERE v.tenant_id=$1 AND v.client_id=$2 AND `+billableVisit+`
 		  AND v.planned_start >= $3 AND v.planned_start < $4
@@ -396,7 +406,7 @@ func (e actionEnv) issueInvoice(id string, req issueInvoiceRequest) (Invoice, *a
 		SELECT i.status, i.client_id::text, i.total_cents,
 		       (SELECT count(*) FROM invoice_lines l WHERE l.invoice_id=i.id),
 		       t.account_holder, t.iban, i.payer_id IS NOT NULL, cl.insurance_number,
-		       (SELECT count(*) FROM visits v WHERE v.invoice_id=i.id AND v.signature_data=''),
+		       (SELECT count(*) FROM visits v WHERE v.invoice_id=i.id AND v.status='completed' AND v.signature_data=''),
 		       to_char(i.period_start,'YYYY-MM-DD'), to_char(i.period_end,'YYYY-MM-DD'),
 		       to_char(cl.assignment_valid_from,'YYYY-MM-DD'), to_char(cl.assignment_valid_until,'YYYY-MM-DD')
 		FROM invoices i JOIN clients cl ON cl.id=i.client_id JOIN tenants t ON t.id=i.tenant_id

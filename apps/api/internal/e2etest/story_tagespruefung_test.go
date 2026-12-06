@@ -136,7 +136,8 @@ func TestStoriesTagespruefung(t *testing.T) {
 		w.finish(t, 8, 70, "")
 		const reason = e2ePrefix + " Frau Meier ist im Krankenhaus"
 		w.f.office.must(t, http.StatusOK, "POST", "/api/v1/visits/"+w.visit(9).id+"/cancel",
-			map[string]any{"status": "cancelled", "reason": reason})
+			map[string]any{"status": "cancelled", "cancelledBy": "client", "reason": reason,
+				"cancelledAt": w.f.day.AddDate(0, 0, -1).Add(18 * time.Hour).Format(time.RFC3339)})
 		const comment = e2ePrefix + " Frau Meier wollte reden"
 		w.finish(t, 10, 105, comment)
 

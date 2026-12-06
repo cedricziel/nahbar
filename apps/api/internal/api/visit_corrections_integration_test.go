@@ -24,47 +24,132 @@ func previewMinutes(t *testing.T, e *itEnv, fx tenantFx, day time.Time) (visits,
 	return out["visitCount"].(float64), minutes
 }
 
+// cancelBody is the cancellation of a visit by who, reached the service at the
+// given time ("" leaves the time to the server).
+func cancelBody(by, reason string, at time.Time) map[string]any {
+	body := map[string]any{"status": "cancelled", "cancelledBy": by, "reason": reason}
+	if !at.IsZero() {
+		body["cancelledAt"] = rfc(at)
+	}
+	return body
+}
+
 func TestCancelVisit(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
 	office := fx.Tokens["office"]
-	start := yesterdayAt(9, 0)
+	start := yesterdayAt(10, 0)
+	cancelPath := func(visit string) string { return "/api/v1/visits/" + visit + "/cancel" }
+	plannedVisit := func(minutes int) string {
+		visit := e.addVisit(t, fx, fx.ClientID, "planned", start, minutes)
+		e.exec(t, `UPDATE visits SET actual_start=NULL, actual_end=NULL, price_cents=3000 WHERE id=$1`, visit)
+		return visit
+	}
 
-	t.Run("a client cancellation keeps reason and short notice and is audited", func(t *testing.T) {
-		visit := e.addVisit(t, fx, fx.ClientID, "planned", start, 60)
-		e.exec(t, `UPDATE visits SET actual_start=NULL, actual_end=NULL WHERE id=$1`, visit)
-		out := e.expect(t, 200, "POST", "/api/v1/visits/"+visit+"/cancel", office,
-			map[string]any{"status": "cancelled", "reason": "Arzttermin", "shortNotice": true})
-		if out["status"] != "cancelled" || out["statusReason"] != "Arzttermin" || out["shortNotice"] != true {
+	t.Run("a client cancellation on the day is an outage billed with one hour", func(t *testing.T) {
+		visit := plannedVisit(30)
+		at := yesterdayAt(8, 15)
+		out := e.expect(t, 200, "POST", cancelPath(visit), office, cancelBody("client", "Arzttermin", at))
+		if out["status"] != "cancelled" || out["statusReason"] != "Arzttermin" || out["cancelledBy"] != "client" ||
+			out["shortNotice"] != true || out["cancelledAt"] == nil {
 			t.Fatalf("visit after cancel: %v", out)
 		}
-		if got := e.auditCount(t, "cancel", visit); got != "1" {
-			t.Fatalf("audit entries: %s", got)
+		if got := e.scalar(t, `SELECT after->>'cancelledBy' || '/' || (after->>'reason') FROM audit_log
+			WHERE tenant_id=$1 AND action='cancel' AND entity_id=$2`, fx.ID, visit); got != "client/Arzttermin" {
+			t.Fatalf("audit entry: %s", got)
+		}
+		if n, m := previewMinutes(t, e, fx, start); n != 1 || m != 60 {
+			t.Fatalf("preview: %v visits, %v minutes, want one outage of 60 minutes", n, m)
+		}
+		e.exec(t, `UPDATE visits SET short_notice=false WHERE id=$1`, visit) // keep later previews clean
+	})
+
+	t.Run("a client cancellation on an earlier day strikes the visit", func(t *testing.T) {
+		visit := plannedVisit(60)
+		out := e.expect(t, 200, "POST", cancelPath(visit), office, cancelBody("client", "Urlaub", start.Add(-18*time.Hour)))
+		if out["shortNotice"] != false {
+			t.Fatalf("visit after cancel: %v", out)
 		}
 		if n, _ := previewMinutes(t, e, fx, start); n != 0 {
-			t.Fatalf("a cancelled visit is billable: %v", n)
+			t.Fatalf("a struck visit is billable: %v", n)
+		}
+	})
+
+	t.Run("a service cancellation on the day is no outage", func(t *testing.T) {
+		visit := plannedVisit(60)
+		out := e.expect(t, 200, "POST", cancelPath(visit), office, cancelBody("service", "Keine Vertretung", yesterdayAt(8, 0)))
+		if out["shortNotice"] != false || out["cancelledBy"] != "service" {
+			t.Fatalf("visit after cancel: %v", out)
+		}
+		if n, _ := previewMinutes(t, e, fx, start); n != 0 {
+			t.Fatalf("a service cancellation is billable: %v", n)
+		}
+	})
+
+	t.Run("the time defaults to now", func(t *testing.T) {
+		visit := e.addVisit(t, fx, fx.ClientID, "planned", time.Now().Add(72*time.Hour), 60)
+		out := e.expect(t, 200, "POST", cancelPath(visit), office, cancelBody("client", "Besuch", time.Time{}))
+		at, err := time.Parse(time.RFC3339, out["cancelledAt"].(string))
+		if err != nil || time.Since(at) > time.Minute || out["shortNotice"] != false {
+			t.Fatalf("visit after cancel: %v (%v)", out, err)
+		}
+	})
+
+	t.Run("an outage is billed on the invoice without a signature", func(t *testing.T) {
+		client := e.addClient(t, fx)
+		visit := e.addVisit(t, fx, client, "planned", start, 30)
+		e.exec(t, `UPDATE visits SET actual_start=NULL, actual_end=NULL, signature_data='' WHERE id=$1`, visit)
+		e.expect(t, 200, "POST", cancelPath(visit), office, cancelBody("client", "Arzttermin", yesterdayAt(8, 15)))
+		d := start.Format("2006-01-02")
+		draft := e.expect(t, 201, "POST", "/api/v1/invoices/generate", office,
+			map[string]any{"clientId": client, "periodStart": d, "periodEnd": d})
+		lines := draft["lines"].([]any)
+		if len(lines) != 1 || lines[0].(map[string]any)["quantityMinutes"] != 60.0 || draft["totalCents"] != 3000.0 {
+			t.Fatalf("draft invoice: %v", draft)
+		}
+		if got := e.scalar(t, `SELECT billed_minutes::text FROM visits WHERE id=$1`, visit); got != "60" {
+			t.Fatalf("billed_minutes: %s", got)
+		}
+		if draft["unsignedVisitCount"] != 0.0 {
+			t.Fatalf("an outage counts as unsigned: %v", draft["unsignedVisitCount"])
+		}
+		e.expect(t, 409, "POST", cancelPath(visit), office, cancelBody("client", "nochmal", yesterdayAt(8, 15)))
+	})
+
+	t.Run("a cancellation recorded before the caller was stored is not billed", func(t *testing.T) {
+		visit := plannedVisit(60)
+		e.exec(t, `UPDATE visits SET status='cancelled', short_notice=true WHERE id=$1`, visit)
+		if n, _ := previewMinutes(t, e, fx, start); n != 0 {
+			t.Fatalf("a legacy cancellation is billable: %v", n)
 		}
 	})
 
 	t.Run("a visit in progress can be marked missed", func(t *testing.T) {
 		visit := e.addVisit(t, fx, fx.ClientID, "in_progress", start, 60)
-		out := e.expect(t, 200, "POST", "/api/v1/visits/"+visit+"/cancel", fx.Tokens["pdl"],
+		out := e.expect(t, 200, "POST", cancelPath(visit), fx.Tokens["pdl"],
 			map[string]any{"status": "missed", "reason": "Niemand öffnete"})
-		if out["status"] != "missed" || out["shortNotice"] != false {
+		if out["status"] != "missed" || out["shortNotice"] != false || out["cancelledBy"] != "" {
 			t.Fatalf("visit after miss: %v", out)
 		}
 	})
 
 	t.Run("refusals", func(t *testing.T) {
-		planned := e.addVisit(t, fx, fx.ClientID, "planned", start, 60)
-		path := "/api/v1/visits/" + planned + "/cancel"
-		e.expect(t, 400, "POST", path, office, map[string]any{"status": "cancelled", "reason": "  "})
+		planned := plannedVisit(60)
+		path := cancelPath(planned)
+		e.expect(t, 400, "POST", path, office, cancelBody("client", "  ", yesterdayAt(8, 0)))
+		e.expect(t, 400, "POST", path, office, cancelBody("", "Arzttermin", yesterdayAt(8, 0)))
+		e.expect(t, 400, "POST", path, office, cancelBody("neighbour", "Arzttermin", yesterdayAt(8, 0)))
+		e.expect(t, 400, "POST", path, office, cancelBody("client", "Arzttermin", time.Now().Add(time.Hour)))
+		e.expect(t, 400, "POST", path, office, cancelBody("client", "Arzttermin", yesterdayAt(11, 30)))
 		e.expect(t, 400, "POST", path, office, map[string]any{"status": "completed", "reason": "x"})
+		if got := e.scalar(t, `SELECT status FROM visits WHERE id=$1`, planned); got != "planned" {
+			t.Fatalf("status after refusals: %s", got)
+		}
 		for _, role := range []string{"field", "teamlead", "client"} {
-			e.expect(t, 403, "POST", path, fx.Tokens[role], map[string]any{"status": "cancelled", "reason": "x"})
+			e.expect(t, 403, "POST", path, fx.Tokens[role], cancelBody("client", "x", yesterdayAt(8, 0)))
 		}
 		done := e.addVisit(t, fx, fx.ClientID, "completed", start, 60)
-		e.expect(t, 409, "POST", "/api/v1/visits/"+done+"/cancel", office, map[string]any{"status": "cancelled", "reason": "x"})
+		e.expect(t, 409, "POST", cancelPath(done), office, cancelBody("client", "x", yesterdayAt(8, 0)))
 	})
 }
 

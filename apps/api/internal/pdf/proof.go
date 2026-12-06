@@ -11,18 +11,24 @@ import (
 
 // ProofVisit is one completed visit on a Leistungsnachweis. Signature holds
 // the PNG the client signed at check-out, empty when nobody signed. Manual
-// and Corrected say the office entered the visit or set its times.
+// and Corrected say the office entered the visit or set its times. Outage
+// marks a visit the client cancelled on the day: it took place on no clock
+// time and nobody signs it.
 type ProofVisit struct {
 	Date, Start, End  string
 	Minutes           int
 	Service, Employee string
 	Manual, Corrected bool
+	Outage            bool
 	Signature         []byte
 }
 
-// serviceText is the service with a note when the office set the times.
+// serviceText is the service with a note when the office set the times or the
+// visit was an outage.
 func (v ProofVisit) serviceText() string {
 	switch {
+	case v.Outage:
+		return v.Service + ", Ausfall (1 Stunde)"
 	case v.Manual:
 		return v.Service + " (nachgetragen)"
 	case v.Corrected:
@@ -132,7 +138,10 @@ func ServiceProofPDF(p Provider, proof ServiceProof) ([]byte, error) {
 		wrappedCell(doc, proofColumns[colEmployee].width, v.Employee)
 		sig := proofColumns[colSignature]
 		x, y := doc.GetX(), doc.GetY()
-		label := signatureCell(doc, v.Signature, fmt.Sprintf("sig%d", i), x, y, sig.width)
+		label := "–"
+		if !v.Outage {
+			label = signatureCell(doc, v.Signature, fmt.Sprintf("sig%d", i), x, y, sig.width)
+		}
 		cell(sig.width, proofRowHeight, label, "1", 1, sig.align, false)
 	}
 	doc.SetFont(fontFamily, "B", 9)
