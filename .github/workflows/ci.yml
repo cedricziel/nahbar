@@ -51,6 +51,8 @@ jobs:
         env:
           PORT: "18080"
           JWT_SECRET: ci-security-jwt-secret-0123456789abcdef
+          # The publication-deadline stories set the time they are judged at (X-Test-Now).
+          TEST_CLOCK: "true"
         run: |
           go build -o "$RUNNER_TEMP/api" ./cmd/server
           "$RUNNER_TEMP/api" > "$RUNNER_TEMP/api.log" 2>&1 &

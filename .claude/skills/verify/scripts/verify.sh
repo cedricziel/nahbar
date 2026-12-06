@@ -81,6 +81,8 @@ export UPLOAD_DIR="$WORK/uploads"
 # The e2e suite delivers a webhook test event to a receiver on 127.0.0.1.
 export WEBHOOK_ALLOW_PRIVATE_TARGETS=true
 export WEBHOOK_POLL_INTERVAL=1s
+# The publication-deadline stories set the time they are judged at (X-Test-Now).
+export TEST_CLOCK=true
 export GOFLAGS=-count=1
 
 cd "$API_DIR"

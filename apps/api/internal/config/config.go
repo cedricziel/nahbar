@@ -77,6 +77,9 @@ type Config struct {
 	// WebhookAllowPrivateTargets lifts the https and address checks of webhook
 	// targets. Tests and local development only.
 	WebhookAllowPrivateTargets bool
+	// TestClock lets a request set the time the publication deadline is judged
+	// at through the X-Test-Now header. End-to-end tests only.
+	TestClock bool
 
 	// BackupStatusFile is the status.json the backup service writes;
 	// /readyz?check=backup reads it. Empty disables that check.
@@ -123,6 +126,7 @@ func Load() Config {
 		WebhookWorkerEnabled:       envBool("WEBHOOK_WORKER_ENABLED", true),
 		WebhookPollInterval:        envDuration("WEBHOOK_POLL_INTERVAL", 5*time.Second),
 		WebhookAllowPrivateTargets: envBool("WEBHOOK_ALLOW_PRIVATE_TARGETS", false),
+		TestClock:                  envBool("TEST_CLOCK", false),
 
 		BackupStatusFile: env("BACKUP_STATUS_FILE", ""),
 		BackupMaxAge:     envDuration("BACKUP_MAX_AGE", 26*time.Hour),
