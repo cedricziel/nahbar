@@ -208,3 +208,33 @@ func TestReleaseLeavesAClientToTheTeamThatStillHasOpenVisits(t *testing.T) {
 		t.Fatalf("release by the office = %v, want the client locked", released)
 	}
 }
+
+// TestSeriesGenerationLeavesALockedMonthAlone creates a series that reaches
+// back into a released month, the way the visits of the last two weeks are
+// filled in, and checks that the month gets no new planned visit.
+func TestSeriesGenerationLeavesALockedMonthAlone(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	from := truncateDay(time.Now()).AddDate(0, 0, -14)
+	locked := monthStart(from)
+	e.exec(t, `INSERT INTO care_proofs (tenant_id, client_id, month, locked_at) VALUES ($1,$2,$3,now())`,
+		fx.ID, fx.ClientID, locked.Format(dayLayout))
+	weekday := int(from.Weekday())
+	if weekday == 0 {
+		weekday = 7
+	}
+
+	series := e.expect(t, 201, "POST", "/api/v1/assignments", fx.Tokens["office"],
+		assignmentBody(fx, fx.EmployeeID, weekday, "09:00", "10:00", map[string]any{"validFrom": from.Format(dayLayout)}))["id"].(string)
+
+	count := func(where string) string {
+		return e.scalar(t, `SELECT count(*)::text FROM visits WHERE tenant_id=$1 AND assignment_id=$2 AND `+where,
+			fx.ID, series, locked, locked.AddDate(0, 1, 0))
+	}
+	if got := count(`planned_start >= $3 AND planned_start < $4`); got != "0" {
+		t.Fatalf("%s visits were planned into the released month, want none", got)
+	}
+	if got := count(`NOT (planned_start >= $3 AND planned_start < $4)`); got == "0" {
+		t.Fatal("the series planned no visit in the open months")
+	}
+}
