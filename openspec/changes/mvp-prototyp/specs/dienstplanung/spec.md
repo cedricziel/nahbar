@@ -85,6 +85,7 @@ Das System SHALL vor dem Speichern eines Einsatzes auf Überschneidungen, Abwese
 
 #### Scenario: Doppelbelegung
 
+- **Story:** S2 AK2
 - **WHEN** ein Mitarbeiter zur gleichen Zeit bereits einem anderen Kunden zugeordnet ist
 - **THEN** blockiert das System den zweiten Einsatz mit einem Überschneidungshinweis
 
@@ -158,16 +159,19 @@ Das System SHALL zwischen Entwurf und veröffentlichtem Plan unterscheiden. Feld
 
 #### Scenario: Plan veröffentlichen
 
+- **Story:** S1 AK1, S1 AK5
 - **WHEN** die Teamleitung die Woche veröffentlicht
 - **THEN** erscheinen die Einsätze in der Feld-App der zugeordneten Mitarbeiter
 
 #### Scenario: Nach Veröffentlichung ändern
 
+- **Story:** S1 AK4
 - **WHEN** ein veröffentlichter Einsatz nachträglich verschoben wird
 - **THEN** markiert das System ihn als geändert und zeigt den Mitarbeitern einen Hinweis
 
 #### Scenario: Veröffentlichung pro Woche
 
+- **Story:** S2 AK3
 - **WHEN** die Teamleitung, PDL oder das Büro eine Woche veröffentlicht
 - **THEN** werden alle Entwürfe und seit der Veröffentlichung geänderten Einsätze dieser Woche veröffentlicht und die Anzahl zurückgemeldet
 - **AND** Teamleitungen veröffentlichen nur Einsätze ihres Teams

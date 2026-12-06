@@ -22,23 +22,118 @@ Das System MUST Absagen, Zeitkorrekturen und Nachträge nur Zugängen mit der Be
 
 ### Requirement: Einsatz absagen oder als nicht stattgefunden markieren
 
-Das System SHALL einen geplanten oder laufenden Einsatz auf `cancelled` (Absage durch den Kunden) oder `missed` (nicht stattgefunden) setzen. Ein Grund MUST angegeben sein; bei einer Absage MAY das Büro sie als kurzfristig kennzeichnen. Ein abgeschlossener, abgesagter oder nicht stattgefundener Einsatz MUST mit `409` abgelehnt werden. Abgesagte und nicht stattgefundene Einsätze MUST NOT abgerechnet werden.
+Das System SHALL einen geplanten oder laufenden Einsatz auf `cancelled` (Absage) oder `missed` (nicht stattgefunden) setzen. Bei einer Absage MUST das Büro den Zeitpunkt der Absage (Datum und Uhrzeit, Standard: jetzt), den Grund als Pflichtkommentar und angeben, wer abgesagt hat: der Kunde (`client`) oder der Dienst (`service`). Bei „nicht stattgefunden“ genügt der Grund. Der Absagezeitpunkt MUST in der Vergangenheit liegen und vor dem geplanten Ende des Einsatzes. Ein abgeschlossener, abgesagter oder nicht stattgefundener Einsatz MUST mit `409` abgelehnt werden. Abgesagte Einsätze, die kein Ausfall sind, und nicht stattgefundene Einsätze MUST NOT abgerechnet werden.
 
 #### Scenario: Kunde sagt ab
 
-- **GIVEN** ein geplanter Einsatz
-- **WHEN** das Büro ihn mit Grund „Arzttermin“ als kurzfristig abgesagt markiert
-- **THEN** hat der Einsatz den Status `cancelled`, Grund und Kennzeichen sind gespeichert, und das Audit-Protokoll enthält die Absage mit Grund
+- **Story:** S12 AK1
+- **GIVEN** ein geplanter Einsatz von Frau Meier bei Petra am Donnerstag um 10:00 Uhr
+- **WHEN** Nicole am Mittwoch um 16:30 Uhr eine Absage durch den Kunden mit Grund „Arzttermin“ erfasst
+- **THEN** hat der Einsatz den Status `cancelled`, und Absagezeitpunkt, Grund und „Kunde hat abgesagt“ sind gespeichert
+- **AND** das Audit-Protokoll enthält die Absage mit Grund und Absagendem
+
+#### Scenario: Dienst sagt ab
+
+- **Story:** S12 AK1
+- **GIVEN** ein geplanter Einsatz, für den keine Vertretung gefunden wurde
+- **WHEN** Nicole eine Absage durch den Dienst mit Grund „Keine Vertretung verfügbar“ erfasst
+- **THEN** hat der Einsatz den Status `cancelled` und „Dienst hat abgesagt“ ist gespeichert
 
 #### Scenario: Ohne Grund
 
+- **Story:** S12 AK1
 - **WHEN** das Büro einen Einsatz ohne Grund absagen will
 - **THEN** antwortet das System mit `400` und einer deutschen Meldung
 
+#### Scenario: Ohne Angabe, wer abgesagt hat
+
+- **Story:** S12 AK1
+- **WHEN** Nicole eine Absage mit Grund, aber ohne Angabe von Kunde oder Dienst erfasst
+- **THEN** antwortet das System mit `400` und einer deutschen Meldung, und der Einsatz bleibt `planned`
+
+#### Scenario: Absagezeitpunkt liegt in der Zukunft
+
+- **Story:** S12 AK1
+- **WHEN** Nicole einen Absagezeitpunkt eingibt, der nach dem aktuellen Zeitpunkt liegt
+- **THEN** antwortet das System mit `400` und der Einsatz bleibt unverändert
+
 #### Scenario: Abgesagt wird nicht abgerechnet
 
-- **WHEN** das Büro für den Zeitraum des abgesagten Einsatzes eine Rechnung erzeugt
+- **WHEN** das Büro für den Zeitraum eines abgesagten Einsatzes, der kein Ausfall ist, eine Rechnung erzeugt
 - **THEN** enthält sie den Einsatz nicht
+
+### Requirement: Kurzfristige Absage durch den Kunden ist ein Ausfall
+
+Das System SHALL eine Absage durch den Kunden, deren Zeitpunkt auf den Kalendertag (Europe/Berlin) des geplanten Einsatzbeginns fällt, als kurzfristig erkennen und den Einsatz als Ausfall führen. Ob eine Absage kurzfristig ist, MUST das System aus Absagezeitpunkt und Einsatztag ableiten; das Büro setzt das Kennzeichen nicht von Hand. Ein Ausfall MUST mit einer Stunde der geplanten Leistung zum Preis des Einsatztags abgerechnet werden, unabhängig von der geplanten Dauer. Eine Absage durch den Dienst oder an einem früheren Kalendertag ist kein Ausfall.
+
+#### Scenario: Kundin sagt am Einsatztag ab
+
+- **Story:** S12 AK2
+- **GIVEN** ein geplanter Einsatz von Frau Meier bei Petra heute von 10:00 bis 11:30 Uhr, Leistung Einzelbetreuung zu 35,00 EUR je Stunde
+- **WHEN** Nicole um 08:15 Uhr eine Absage durch den Kunden mit Grund „Arzttermin“ erfasst
+- **THEN** ist der Einsatz ein Ausfall (`cancelled`, kurzfristig)
+- **AND** die Abrechnungsvorschau enthält für ihn 60 Minuten Einzelbetreuung, also 35,00 EUR
+
+#### Scenario: Ausfall zählt eine Stunde auch bei kürzerem Einsatz
+
+- **Story:** S12 AK2
+- **GIVEN** ein geplanter Einsatz von 30 Minuten
+- **WHEN** der Kunde am Einsatztag absagt
+- **THEN** rechnet das System den Ausfall mit 60 Minuten ab
+
+#### Scenario: Dienst sagt am Einsatztag ab
+
+- **Story:** S12 AK2
+- **WHEN** Nicole am Einsatztag eine Absage durch den Dienst erfasst
+- **THEN** ist der Einsatz `cancelled`, aber kein Ausfall, und er erscheint nicht in der Abrechnungsvorschau
+
+#### Scenario: Ausfall steht in der Rechnung
+
+- **Story:** S12 AK2
+- **WHEN** das Büro nach einem Ausfall die Rechnung für den Monat erzeugt
+- **THEN** enthält sie eine Position über 60 Minuten der geplanten Leistung für diesen Tag
+
+#### Scenario: Ausfall im Leistungsnachweis
+
+- **WHEN** der Leistungsnachweis einen Ausfall enthält
+- **THEN** steht bei diesem Einsatz „Ausfall (1 Stunde)“ statt der geplanten Zeit
+
+### Requirement: Frühere Absage streicht den Einsatz
+
+Das System SHALL eine Absage durch den Kunden, die vor dem Kalendertag des Einsatzes erfolgt, als gestrichen führen: Der Einsatz hat den Status `cancelled`, ist kein Ausfall und wird nicht abgerechnet. Die Betreuungskraft sieht ihn weiter als abgesagt, damit sie nicht vergeblich losfährt.
+
+#### Scenario: Kundin sagt am Vortag ab
+
+- **Story:** S12 AK4
+- **GIVEN** ein geplanter Einsatz von Frau Meier am Donnerstag um 10:00 Uhr
+- **WHEN** Nicole am Mittwoch um 16:30 Uhr eine Absage durch den Kunden erfasst
+- **THEN** ist der Einsatz `cancelled` und kein Ausfall, und die Abrechnungsvorschau enthält ihn nicht
+
+#### Scenario: Gestrichener Einsatz bleibt sichtbar
+
+- **Story:** S12 AK4
+- **GIVEN** der abgesagte Einsatz war veröffentlicht
+- **WHEN** Petra ihre Einsätze der Woche öffnet
+- **THEN** erscheint er mit dem Status `cancelled` und der Kennzeichnung „abgesagt“
+
+### Requirement: Absage und Ausfall lösen einen Hinweis aus
+
+Das System MUST bei Absage oder Ausfall eines veröffentlichten Einsatzes sofort einen Hinweis in der App (siehe Capability `hinweise`) an die zugeordnete Betreuungskraft erzeugen. Der Hinweis nennt Kunde, Tag, Uhrzeit, wer abgesagt hat und ob der Einsatz als Ausfall gilt. Der Grund MUST nicht im Hinweis stehen, weil er Gesundheitsdaten enthalten kann. Für einen Entwurf MUST kein Hinweis entstehen, weil die Betreuungskraft ihn nicht sieht.
+
+#### Scenario: Petra erfährt von der Absage
+
+- **Story:** S12 AK3
+- **GIVEN** ein veröffentlichter Einsatz von Petra bei Frau Meier am Donnerstag um 10:00 Uhr
+- **WHEN** Nicole am Mittwoch eine Absage durch den Kunden erfasst
+- **THEN** hat Petra sofort einen ungelesenen Hinweis „Einsatz bei Frau Meier am Donnerstag, 10:00 Uhr, wurde vom Kunden abgesagt“
+- **AND** der Hinweis nennt den Grund nicht
+
+#### Scenario: Absage eines Entwurfs
+
+- **Story:** S12 AK3
+- **GIVEN** ein Einsatz von Petra im Entwurf der Folgewoche
+- **WHEN** Nicole ihn absagt
+- **THEN** erhält Petra keinen Hinweis
 
 ### Requirement: Tatsächliche Zeiten korrigieren
 

@@ -6,7 +6,7 @@ Mit 60 Kundinnen und Kunden wiederholt das Büro jeden Monat pro Person dieselbe
 
 ## What Changes
 
-- **Vorschau eines Monats:** listet jede Kundin und jeden Kunden mit abrechenbaren, abgeschlossenen und noch nicht abgerechneten Einsätzen im Monat, gruppiert nach Kostenträger (je Pflegekasse, Sozialamt usw., Selbstzahler), mit Summen je Kunde und je Kostenträger. Je Kunde stehen die Hinderungsgründe, die das Ausstellen heute auslösen würde: fehlende Versichertennummer, fehlende Bankverbindung des Dienstes, Einsätze ohne Unterschrift, Abtretungserklärung deckt den Monat nicht, Budget überschritten.
+- **Vorschau eines Monats:** listet jede Kundin und jeden Kunden mit abrechenbaren, abgeschlossenen und noch nicht abgerechneten Einsätzen im Monat, gruppiert nach Kostenträger (je Pflegekasse, Sozialamt usw., Selbstzahler), mit Summen je Kunde und je Kostenträger. Je Kunde stehen die Hinderungsgründe, die das Ausstellen heute auslösen würde: fehlende Versichertennummer, fehlende Bankverbindung des Dienstes, Einsätze ohne Unterschrift, Abtretungserklärung deckt den Monat nicht, Budget überschritten, Monat noch nicht zur Abrechnung freigegeben (Change `leistungsfreigabe`).
 - **Lauf:** erzeugt für alle ausgewählten Kunden in einer Aktion Entwürfe mit derselben Logik wie die Einzelerzeugung und stellt jeden Entwurf aus, der die Prüfungen ohne Bestätigung besteht. Jede Kundin wird für sich ganz oder gar nicht verarbeitet; Fehler stehen je Kunde mit deutschem Grund im Ergebnis. Ein Entwurf, der nicht ausgestellt werden kann, bleibt als Entwurf stehen, damit das Büro ihn wie bisher einzeln mit Bestätigung ausstellt.
 - **Paket je Kostenträger:** ein PDF mit Deckblatt (Kostenträger, Monat, Liste der Rechnungen, Gesamtsumme) und danach je Kunde Rechnung, Leistungsnachweis und, falls in den Kundendokumenten hinterlegt, die Abtretungserklärung. Alternativ dieselben Dateien als ZIP. Enthalten sind die ausgestellten und bezahlten Rechnungen des Monats.
 - **App:** Seite „Monatsabrechnung“ für Berechtigte mit Monatswahl, Vorschau, Auswahl, Lauf und Download je Kostenträger, nutzbar bei 320 px und 1280 px Breite; Eintrag in der Befehlspalette.
@@ -17,7 +17,7 @@ Nicht-Ziele:
 - Keine Bestätigungen im Lauf (unsignierte Einsätze, Abtretung, Budgetüberschreitung); solche Fälle bleiben Entwurf und werden einzeln ausgestellt.
 - Keine gespeicherten Lauf-Datensätze; Vorschau und Paket leiten sich aus Einsätzen und Rechnungen ab.
 - Bereits vorhandene Entwürfe werden vom Lauf nicht ausgestellt; ihre Einsätze sind schon gebunden und erscheinen nicht in der Vorschau.
-- Keine Änderung an den Abrechnungsregeln selbst.
+- Keine Änderung an den Abrechnungsregeln selbst. Einzige Ausnahme ist der Hinderungsgrund „Leistungen nicht zur Abrechnung freigegeben“ aus dem Change `leistungsfreigabe`.
 
 ## Capabilities
 

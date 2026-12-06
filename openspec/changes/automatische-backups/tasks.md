@@ -6,11 +6,13 @@
 - [ ] 1.2 Dienst `backup` in `docker-compose.yml` ohne Abhängigkeit der anderen Dienste; `deploy/hive/test/compose-env.sh` prüft Standardwerte und Pflichtverhalten
 - [ ] 1.3 Verweigerung ohne `BACKUP_AGE_RECIPIENT`, Aufbewahrung 14/12 ohne Fremddateien; geprüft in `deploy/hive/test/backup-restore.sh`
 - [ ] 1.4 Optionaler Upload per rclone (`BACKUP_S3_*`, `BACKUP_RCLONE_REMOTE`); im Test übersprungen, dokumentiert
+- [ ] 1.5 Upload nur mit ausdrücklicher Bestätigung des EU-Standorts, sonst fehlgeschlagene Sicherung mit Protokollmeldung; geprüft in `deploy/hive/test/backup-restore.sh`, Betriebshandbuch nennt die Variable
 
 ## 2. Restore
 
 - [ ] 2.1 `backup-restore` in eine neue Datenbank, Abbruch bei vorhandener; `deploy/hive/test/backup-restore.sh` vergleicht die Zeilenzahlen aller Tabellen
 - [ ] 2.2 CI: Docker-Job baut das Image und führt `backup-restore.sh` aus; Publish-Job veröffentlicht `nahbar-backup`
+- [ ] 2.3 Story-Tests der Capability `datensicherung` laufen ohne `pending`: ein Go-Test ruft `backup-now` und `backup-restore` gegen einen Wegwerf-Stack auf; `make score` zeigt S21 AK1 und AK2 erfüllt
 
 ## 3. Überwachung
 

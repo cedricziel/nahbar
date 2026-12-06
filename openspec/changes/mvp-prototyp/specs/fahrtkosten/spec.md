@@ -46,11 +46,13 @@ Das System SHALL je Arbeitstag die Fahrt vom Wohnort oder Büro zum ersten Kunde
 
 #### Scenario: Büro liegt näher
 
+- **Story:** S3 AK3
 - **WHEN** die Strecke Büro → erster Kunde 4 km und Wohnort → erster Kunde 9 km beträgt
 - **THEN** rechnet das System 4 km für die erste Fahrt ab
 
 #### Scenario: Wohnort liegt näher
 
+- **Story:** S3 AK3
 - **WHEN** die Strecke Wohnort → erster Kunde 3 km und Büro → erster Kunde 7 km beträgt
 - **THEN** rechnet das System 3 km für die erste Fahrt ab
 

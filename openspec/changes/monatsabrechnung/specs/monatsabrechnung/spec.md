@@ -83,3 +83,14 @@ Die App MUST Zugängen mit „Rechnungen erstellen“ eine Seite „Monatsabrech
 
 - **WHEN** ein Zugang mit „Rechnungen erstellen“, aber ohne „Rechnungen ausstellen“ die Seite öffnet
 - **THEN** sieht er die Vorschau und die Pakete, aber keine Schaltfläche für den Lauf
+
+### Requirement: Freigabe des Monats als Hinderungsgrund
+
+Das System MUST in Vorschau und Lauf bei jeder Kundin, deren Leistungsnachweis für den Monat nicht den Status `gesperrt` hat (Monatsfreigabe durch die Teamleitung, siehe Change `leistungsfreigabe`), den Hinderungsgrund „Leistungen nicht zur Abrechnung freigegeben“ ausweisen. Der Lauf MUST für sie keine Rechnung ausstellen; ein angelegter Entwurf bleibt Entwurf. Der Grund MUST sich nicht bestätigen lassen.
+
+#### Scenario: Monat noch nicht freigegeben
+
+- **Story:** S7 AK2
+- **GIVEN** der Leistungsnachweis von Frau Meier für November ist `freigegeben`, aber nicht `gesperrt`
+- **WHEN** Matthias die Vorschau für November abruft und den Lauf für Frau Meier startet
+- **THEN** steht bei Frau Meier der Grund „Leistungen nicht zur Abrechnung freigegeben“, und der Lauf lässt ihre Rechnung als Entwurf stehen

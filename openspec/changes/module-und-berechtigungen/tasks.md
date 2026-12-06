@@ -26,7 +26,13 @@
 - [x] 4.3 Einstellungsseite „Rollen“ mit Berechtigungen je Modul und Reichweite; Widget-Test besteht, auch bei 320 px
 - [x] 4.4 Mehrfachauswahl der Rollen auf „Benutzer & Zugänge“; Widget-Test besteht
 
-## 5. Auslieferung
+## 5. Rollen Verwaltung, Geschäftsführung und Admin
 
-- [ ] 5.1 `/verify` gegen eine Wegwerf-Instanz mit allen Systemrollen und einer eigenen Rolle besteht
-- [ ] 5.2 Auf Hive deployen; `https://nahbar.58lab.org` zeigt „Module“ und „Rollen“ in den Einstellungen
+- [ ] 5.1 Systemrollen `verwaltung` und `geschaeftsfuehrung` mit den Berechtigungen aus der Spec, `buero` als „Admin“ angezeigt; Migration legt sie je Mandant an, ändert keine bestehende Zuordnung; Migrationstest und Test „Geschäftsführung ⊃ Verwaltung, Admin = alle“ bestehen
+- [ ] 5.2 `teamleitung` erhält `zugaenge.verwalten`; Rechteausweitungstest „Teamleitung verwaltet nur Zugänge ihrer Teams“ und Sicherheitssuite für die Zeilen `/users*` bestehen
+- [ ] 5.3 Story-Tests „Systemrollen stehen bereit“, „Geschäftsführung hat mehr Rechte als Verwaltung“ und „Admin darf alles“ ohne `pending`; `make score` zeigt S20 AK1 und AK3 erfüllt
+
+## 6. Auslieferung
+
+- [ ] 6.1 `/verify` gegen eine Wegwerf-Instanz mit allen Systemrollen und einer eigenen Rolle besteht
+- [ ] 6.2 Auf Hive deployen; `https://nahbar.58lab.org` zeigt „Module“ und „Rollen“ in den Einstellungen

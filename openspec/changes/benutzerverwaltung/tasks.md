@@ -16,6 +16,11 @@
 - [x] 2.3 Seite „Passwort festlegen“ für den Link; Widget-Test besteht
 - [x] 2.4 „Passwort ändern“ im Benutzermenü; Widget-Test besteht
 
-## 3. Auslieferung
+## 3. Nachtrag Teamleitung
 
-- [ ] 3.1 Auf Hive deployen; `https://nahbar.58lab.org` zeigt „Benutzer & Zugänge“
+- [ ] 3.1 Teamleitung darf Zugänge der Rolle `field` ihrer Teams verwalten (Berechtigung `zugaenge.verwalten`, siehe `module-und-berechtigungen` 5.2); Integrationstest „Teamleitung verwaltet Zugang ihres Teams“ und „Teamleitung außerhalb ihres Teams“ bestehen
+- [ ] 3.2 Story-Test „Teamleitung verwaltet Zugang ihres Teams“ ohne `pending`; `make score` zeigt S16 AK5 und S17 AK1 erfüllt, sobald auch `zugangsversand` 3.1 fertig ist
+
+## 4. Auslieferung
+
+- [ ] 4.1 Auf Hive deployen; `https://nahbar.58lab.org` zeigt „Benutzer & Zugänge“

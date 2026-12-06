@@ -1,85 +1,85 @@
 {
   "aks": {
-    "S1 AK1": "unspecified",
-    "S1 AK2": "unspecified",
-    "S1 AK3": "unspecified",
-    "S1 AK4": "unspecified",
-    "S1 AK5": "unspecified",
-    "S12 AK1": "unspecified",
-    "S12 AK2": "unspecified",
-    "S12 AK3": "unspecified",
-    "S12 AK4": "unspecified",
-    "S12 AK5": "unspecified",
-    "S13 AK1": "unspecified",
-    "S13 AK2": "unspecified",
-    "S13 AK3": "unspecified",
-    "S13 AK4": "unspecified",
-    "S14 AK1": "unspecified",
-    "S14 AK2": "unspecified",
-    "S15 AK1": "unspecified",
-    "S15 AK2": "unspecified",
-    "S15 AK3": "unspecified",
-    "S16 AK1": "unspecified",
-    "S16 AK2": "unspecified",
-    "S16 AK3": "unspecified",
-    "S16 AK4": "unspecified",
-    "S16 AK5": "unspecified",
-    "S17 AK1": "unspecified",
-    "S17 AK2": "unspecified",
-    "S17 AK3": "unspecified",
-    "S18 AK1": "unspecified",
-    "S18 AK2": "unspecified",
-    "S18 AK3": "unspecified",
-    "S19 AK1": "unspecified",
-    "S19 AK2": "unspecified",
-    "S19 AK3": "unspecified",
-    "S19 AK4": "unspecified",
-    "S2 AK1": "unspecified",
-    "S2 AK2": "unspecified",
-    "S2 AK3": "unspecified",
-    "S2 AK4": "unspecified",
-    "S20 AK1": "unspecified",
-    "S20 AK2": "unspecified",
-    "S20 AK3": "unspecified",
-    "S21 AK1": "unspecified",
-    "S21 AK2": "unspecified",
-    "S3 AK1": "unspecified",
-    "S3 AK2": "unspecified",
-    "S3 AK3": "unspecified",
-    "S3 AK4": "unspecified",
-    "S3 AK5": "unspecified",
-    "S4 AK1": "unspecified",
-    "S4 AK2": "unspecified",
-    "S4 AK3": "unspecified",
-    "S4 AK4": "unspecified",
-    "S5 AK1": "unspecified",
-    "S5 AK2": "unspecified",
-    "S5 AK3": "unspecified",
-    "S5 AK4": "unspecified",
-    "S6 AK1": "unspecified",
-    "S7 AK1": "unspecified",
-    "S7 AK2": "unspecified",
-    "S7 AK3": "unspecified",
-    "S7 AK4": "unspecified",
-    "S8 AK1": "unspecified",
-    "S8 AK2": "unspecified",
-    "S8 AK3": "unspecified",
-    "S8 AK4": "unspecified",
-    "S9 AK1": "unspecified",
-    "S9 AK2": "unspecified",
-    "S9 AK3": "unspecified"
+    "S1 AK1": "pending",
+    "S1 AK2": "pending",
+    "S1 AK3": "pending",
+    "S1 AK4": "pending",
+    "S1 AK5": "done",
+    "S12 AK1": "pending",
+    "S12 AK2": "pending",
+    "S12 AK3": "pending",
+    "S12 AK4": "pending",
+    "S12 AK5": "pending",
+    "S13 AK1": "done",
+    "S13 AK2": "done",
+    "S13 AK3": "pending",
+    "S13 AK4": "pending",
+    "S14 AK1": "pending",
+    "S14 AK2": "pending",
+    "S15 AK1": "pending",
+    "S15 AK2": "pending",
+    "S15 AK3": "pending",
+    "S16 AK1": "done",
+    "S16 AK2": "pending",
+    "S16 AK3": "done",
+    "S16 AK4": "pending",
+    "S16 AK5": "pending",
+    "S17 AK1": "pending",
+    "S17 AK2": "done",
+    "S17 AK3": "done",
+    "S18 AK1": "pending",
+    "S18 AK2": "pending",
+    "S18 AK3": "pending",
+    "S19 AK1": "pending",
+    "S19 AK2": "pending",
+    "S19 AK3": "pending",
+    "S19 AK4": "pending",
+    "S2 AK1": "done",
+    "S2 AK2": "done",
+    "S2 AK3": "done",
+    "S2 AK4": "done",
+    "S20 AK1": "pending",
+    "S20 AK2": "done",
+    "S20 AK3": "pending",
+    "S21 AK1": "pending",
+    "S21 AK2": "pending",
+    "S3 AK1": "pending",
+    "S3 AK2": "pending",
+    "S3 AK3": "done",
+    "S3 AK4": "pending",
+    "S3 AK5": "pending",
+    "S4 AK1": "done",
+    "S4 AK2": "pending",
+    "S4 AK3": "pending",
+    "S4 AK4": "pending",
+    "S5 AK1": "done",
+    "S5 AK2": "pending",
+    "S5 AK3": "pending",
+    "S5 AK4": "pending",
+    "S6 AK1": "done",
+    "S7 AK1": "pending",
+    "S7 AK2": "pending",
+    "S7 AK3": "pending",
+    "S7 AK4": "pending",
+    "S8 AK1": "pending",
+    "S8 AK2": "pending",
+    "S8 AK3": "pending",
+    "S8 AK4": "pending",
+    "S9 AK1": "pending",
+    "S9 AK2": "pending",
+    "S9 AK3": "pending"
   },
   "backlog": {
     "done": 16,
-    "total": 629
+    "total": 636
   },
   "board": {
-    "done": 0,
+    "done": 16,
     "total": 68
   },
   "jobs": {
     "J1": {
-      "done": 0,
+      "done": 2,
       "total": 12
     },
     "J10": {
@@ -91,19 +91,19 @@
       "total": 4
     },
     "J12": {
-      "done": 0,
+      "done": 5,
       "total": 22
     },
     "J2": {
-      "done": 0,
+      "done": 3,
       "total": 13
     },
     "J3": {
-      "done": 0,
+      "done": 2,
       "total": 9
     },
     "J4": {
-      "done": 0,
+      "done": 7,
       "total": 25
     },
     "J5": {
@@ -123,13 +123,13 @@
       "total": 0
     },
     "J9": {
-      "done": 0,
+      "done": 1,
       "total": 11
     }
   },
   "phases": {
     "1": {
-      "done": 0,
+      "done": 15,
       "total": 67
     },
     "2": {
@@ -137,17 +137,17 @@
       "total": 0
     },
     "3": {
-      "done": 0,
+      "done": 1,
       "total": 1
     }
   },
   "scenarios": {
-    "done": 16,
-    "total": 629
+    "done": 48,
+    "total": 804
   },
   "stories": {
     "S1": {
-      "done": 0,
+      "done": 1,
       "total": 5
     },
     "S10": {
@@ -163,7 +163,7 @@
       "total": 5
     },
     "S13": {
-      "done": 0,
+      "done": 2,
       "total": 4
     },
     "S14": {
@@ -175,11 +175,11 @@
       "total": 3
     },
     "S16": {
-      "done": 0,
+      "done": 2,
       "total": 5
     },
     "S17": {
-      "done": 0,
+      "done": 2,
       "total": 3
     },
     "S18": {
@@ -191,11 +191,11 @@
       "total": 4
     },
     "S2": {
-      "done": 0,
+      "done": 4,
       "total": 4
     },
     "S20": {
-      "done": 0,
+      "done": 1,
       "total": 3
     },
     "S21": {
@@ -203,19 +203,19 @@
       "total": 2
     },
     "S3": {
-      "done": 0,
+      "done": 1,
       "total": 5
     },
     "S4": {
-      "done": 0,
+      "done": 1,
       "total": 4
     },
     "S5": {
-      "done": 0,
+      "done": 1,
       "total": 4
     },
     "S6": {
-      "done": 0,
+      "done": 1,
       "total": 1
     },
     "S7": {

@@ -12,6 +12,7 @@ Jeder Mandant bekommt heute alle Funktionen, ob er sie braucht oder nicht. Ein D
 - **Rollen als Bündel:** Eine Rolle ist eine benannte Menge von Berechtigungen. Die fünf heutigen Rollen werden zu Systemrollen mit unverändertem Zugriff. Das Büro legt eigene Rollen an.
 - **Mehrere Rollen je Zugang:** Ein Zugang kann mehrere Rollen haben. Seine Rechte sind die Vereinigung aller Rollen, bei Reichweiten gilt die weiteste.
 - **Keine Rechteausweitung:** Wer Rollen vergibt oder bearbeitet, darf nur Berechtigungen weitergeben, die er selbst besitzt. Das ersetzt die Sonderregel für `pdl`.
+- **Rollen des Planungsboards:** Neben den fünf bisherigen Systemrollen entstehen `verwaltung` und `geschaeftsfuehrung`; `buero` heißt in der Oberfläche „Admin“ und behält seinen Schlüssel und alle Rechte. Es gilt Verwaltung ⊂ Geschäftsführung ⊂ Admin. Die Teamleitung darf Zugänge der Mitarbeitenden ihrer Teams verwalten (sperren, Einladung erneut senden).
 - Bestehende Zugänge erhalten beim Migrieren genau ihre bisherige Rolle. Für Benutzer ändert sich ohne Zutun des Büros nichts. **BREAKING** für API-Clients: `role` in `/me`, Login-Antwort und Benutzerliste wird durch `roles`, `permissions` und `modules` ersetzt.
 
 Nicht-Ziele:

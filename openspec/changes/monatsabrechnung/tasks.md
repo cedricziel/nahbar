@@ -10,6 +10,8 @@
 - [x] 1.6 `GET /invoices/billing-run/bundle?month=&payer=&format=pdf|zip` (Integrationstest: Inhalt, 404 ohne Rechnungen)
 - [x] 1.7 Routen in Berechtigungs- und Sicherheitstabellen, deutsche Meldungen in `messages.go` (`TestUserFacingErrorsHaveGermanMessages`)
 
+- [ ] 1.8 Hinderungsgrund „Leistungen nicht zur Abrechnung freigegeben“ in Vorschau und Lauf, sobald der Status `gesperrt` im Change `leistungsfreigabe` existiert (Integrationstest: Kundin mit Status `freigegeben` bleibt im Lauf Entwurf; Story-Test „Monat noch nicht freigegeben“)
+
 ## 2. App
 
 - [x] 2.1 API-Client und Modelle für Vorschau, Lauf und Paket (Unit-Test)
