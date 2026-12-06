@@ -19,6 +19,10 @@ class Notice {
 
   /// The visit the notice is about; for several visits, the first.
   final String? visitId;
+
+  /// The visit to open on a tap: none for a visit handed to another carer,
+  /// which its previous carer can no longer see.
+  String? get openableVisitId => kind == 'visit_removed' ? null : visitId;
   final bool read;
 
   Notice asRead() => Notice(

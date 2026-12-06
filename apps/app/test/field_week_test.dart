@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:nahbar/app_state.dart';
 import 'package:nahbar/demo_data.dart';
@@ -18,6 +19,7 @@ Visit _visit(
   int hours = 1,
   String publishState = 'published',
   String status = 'planned',
+  DateTime? publishedAt,
 }) => Visit(
   id: id,
   clientName: client,
@@ -28,6 +30,7 @@ Visit _visit(
   end: DateTime(day.year, day.month, day.day, hour + hours),
   publishState: publishState,
   status: status,
+  publishedAt: publishedAt,
 );
 
 void main() {
@@ -38,7 +41,12 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
-      MaterialApp(theme: buildNahbarTheme(), home: const FieldShell()),
+      MaterialApp.router(
+        theme: buildNahbarTheme(),
+        routerConfig: GoRouter(
+          routes: [GoRoute(path: '/', builder: (_, _) => const FieldShell())],
+        ),
+      ),
     );
     await tester.tap(find.text('Woche'));
     await tester.pumpAndSettle();
@@ -81,17 +89,67 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('says so when nothing is published for the week', (
-      tester,
-    ) async {
-      appState.openDemo();
-      appState.visits.clear();
+    for (final size in const [Size(320, 900), Size(1280, 900)]) {
+      testWidgets('says the plan is not published yet at ${size.width} px', (
+        tester,
+      ) async {
+        appState.openDemo();
+        appState.visits
+          ..clear()
+          ..add(_visit('draft', 'Emil Entwurf', day(1), publishState: 'draft'));
 
-      await openWeekTab(tester, const Size(320, 900));
+        await openWeekTab(tester, size);
 
-      expect(find.textContaining('keine Einsätze'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
+        expect(find.text('Plan noch nicht veröffentlicht'), findsOneWidget);
+        expect(find.textContaining('Verbindlicher Plan'), findsNothing);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('marks the next week as binding with its publication at '
+          '${size.width} px', (tester) async {
+        appState.openDemo();
+        // Published on the Thursday before at 14:20.
+        final published = DateTime(
+          monday.year,
+          monday.month,
+          monday.day + 3,
+          14,
+          20,
+        );
+        appState.visits
+          ..clear()
+          ..add(
+            _visit(
+              'tue',
+              'Frieda Meier',
+              day(8),
+              hour: 9,
+              hours: 1,
+              publishedAt: published,
+            ),
+          );
+
+        await openWeekTab(tester, size);
+        expect(find.text('Plan noch nicht veröffentlicht'), findsOneWidget);
+
+        await tester.tap(find.byTooltip('Nächste Woche'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Nächste Woche'), findsOneWidget);
+        expect(
+          find.text(
+            'Verbindlicher Plan, veröffentlicht am Donnerstag, 14:20 Uhr',
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('Dienstag'), findsOneWidget);
+        expect(find.text('09:00 – 10:00'), findsOneWidget);
+        expect(find.text('60 Min.'), findsOneWidget);
+        expect(find.text('Frieda Meier'), findsOneWidget);
+        expect(find.text('Weg 1'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
 
     testWidgets('demo mode shows the demo visits instead of static text', (
       tester,
@@ -140,6 +198,7 @@ void main() {
                 'plannedEnd': '2026-12-01T10:00:00Z',
                 'status': 'planned',
                 'publishState': 'changed',
+                'publishedAt': '2026-11-26T13:20:00Z',
               },
             ],
           };
@@ -159,5 +218,9 @@ void main() {
     expect(requests.single, {'from': '2026-11-30', 'to': '2026-12-06'});
     expect(state.visits.map((v) => v.id), ['fresh', 'other-week']);
     expect(state.visits.first.publishState, 'changed');
+    expect(
+      state.visits.first.publishedAt,
+      DateTime.utc(2026, 11, 26, 13, 20).toLocal(),
+    );
   });
 }
