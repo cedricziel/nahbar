@@ -47,6 +47,13 @@ func scanNotice(row interface{ Scan(...any) error }) (Notice, error) {
 // of them are unread.
 func (s *Server) listNotices(w http.ResponseWriter, r *http.Request) {
 	c := claimsFrom(r.Context())
+	// From the Wednesday before, a planner's notices remind them of drafts in
+	// the coming week.
+	now := s.now(r)
+	if _, err := s.env(r).planPublication(mondayOf(now.In(time.Local)).AddDate(0, 0, 7), now); err != nil {
+		fail(w, http.StatusInternalServerError, "could not load notices")
+		return
+	}
 	rows, err := s.q(r).Query(r.Context(), `
 		SELECT `+noticeColumns+` FROM notices n WHERE n.tenant_id=$1 AND n.user_id=$2
 		ORDER BY n.created_at DESC, n.id LIMIT $3`, c.TenantID, c.UserID, noticeListLimit)

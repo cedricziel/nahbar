@@ -219,6 +219,8 @@ type ScheduleResponse struct {
 	WeekStart   string               `json:"weekStart"`
 	Employees   []ScheduleEmployee   `json:"employees"`
 	Assignments []ScheduleAssignment `json:"assignments"`
+	// Publication is there for a caller who may publish the week.
+	Publication *SchedulePublication `json:"publication,omitempty"`
 }
 
 type UtilizationItem struct {

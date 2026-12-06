@@ -3,6 +3,7 @@
 package e2etest
 
 import (
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -87,21 +88,125 @@ func TestStoriesPlanveroeffentlichung(t *testing.T) {
 
 	// Story: planveroeffentlichung: Erinnerung vor der Frist
 	t.Run("Erinnerung vor der Frist", func(t *testing.T) {
-		pending(t, "Frist, Zähler offener Entwürfe und Erinnerungshinweis fehlen")
+		wednesday := w.beforeWeek(5, 10)
+		// Counted on the Tuesday, which is too early for a reminder notice.
+		before := w.publication(t, w.nicole, w.beforeWeek(6, 10))["drafts"].(float64)
+		for _, start := range []string{"01:00", "02:00", "03:00"} {
+			w.plan(t, w.client(t)["id"].(string), w.petra.employeeID, start, start[:3]+"30")
+		}
+
+		want := drafts(int(before)+3) + " noch im Entwurf, Frist: Donnerstag"
+		if got := w.publication(t, w.nicole, wednesday); got["reminder"] != want {
+			t.Fatalf("Nicole's week view on Wednesday = %v, want the reminder %q", got, want)
+		}
+		notice := w.planReminder(t, w.nicole, wednesday)
+		if notice == nil || notice["text"] != w.reminderPrefix()+want || notice["readAt"] != nil {
+			t.Fatalf("Nicole's reminder = %v, want an unread notice %q", notice, w.reminderPrefix()+want)
+		}
 	})
 
 	// Story: planveroeffentlichung: Frist überschritten
 	t.Run("Frist überschritten", func(t *testing.T) {
-		pending(t, "Frist, Zähler offener Entwürfe und Erinnerungshinweis fehlen")
+		friday := w.beforeWeek(3, 10)
+		before := w.publication(t, w.nicole, friday)["drafts"].(float64)
+		w.plan(t, w.client(t)["id"].(string), w.petra.employeeID, "01:00", "01:30")
+
+		want := drafts(int(before)+1) + " noch im Entwurf, überfällig seit Donnerstag"
+		if got := w.publication(t, w.nicole, friday); got["reminder"] != want {
+			t.Fatalf("Nicole's week view on Friday = %v, want %q", got, want)
+		}
 	})
 
 	// Story: planveroeffentlichung: Alles veröffentlicht
 	t.Run("Alles veröffentlicht", func(t *testing.T) {
-		pending(t, "Frist, Zähler offener Entwürfe und Erinnerungshinweis fehlen")
+		thursday := w.beforeWeek(4, 14)
+		w.plan(t, w.client(t)["id"].(string), w.petra.employeeID, "01:00", "01:30")
+		w.publish(t, w.nicole)
+		before, _ := noticesAt(t, w.nicole, thursday)
+
+		if got := w.publication(t, w.nicole, thursday); got["reminder"] != "" || got["drafts"] != float64(0) || got["publishedAt"] == nil {
+			t.Fatalf("Nicole's week view after publishing = %v, want the publication time, no drafts and no reminder", got)
+		}
+		after, _ := noticesAt(t, w.nicole, thursday)
+		if len(after) != len(before) {
+			t.Fatalf("Nicole has %d notices after opening the week, %d before; want no new one", len(after), len(before))
+		}
+		if n := w.planReminder(t, w.nicole, thursday); n != nil && n["readAt"] == nil {
+			t.Fatalf("Nicole still has the unread reminder %v after publishing", n)
+		}
 	})
 
 	// Story: planveroeffentlichung: Betreuungskräfte erhalten keine Erinnerung
 	t.Run("Betreuungskräfte erhalten keine Erinnerung", func(t *testing.T) {
-		pending(t, "Hinweise (Change hinweise-in-der-app) fehlen")
+		wednesday := w.beforeWeek(5, 10)
+		w.plan(t, w.client(t)["id"].(string), w.petra.employeeID, "01:00", "01:30")
+		if w.publication(t, w.nicole, wednesday)["reminder"] == "" {
+			t.Fatal("Nicole has no reminder for the week, so the check proves nothing")
+		}
+
+		items, _ := noticesAt(t, w.petra, wednesday)
+		for _, n := range items {
+			if n["kind"] == "plan_deadline" {
+				t.Fatalf("Petra got the reminder %v", n)
+			}
+		}
 	})
+}
+
+// beforeWeek is the given clock hour daysBefore days before the Monday of
+// the planning week, as the X-Test-Now header the API judges deadlines by.
+func (w *planWorld) beforeWeek(daysBefore, hour int) string {
+	m := mondayOf(w.day)
+	return time.Date(m.Year(), m.Month(), m.Day()-daysBefore, hour, 0, 0, 0, time.Local).Format(time.RFC3339)
+}
+
+// publication is what the week view of the planning week tells s about
+// publishing it at the time at.
+func (w *planWorld) publication(t *testing.T, s *session, at string) map[string]any {
+	t.Helper()
+	res := s.send(t, "GET", "/api/v1/schedule?weekStart="+day(mondayOf(w.day)), nil, map[string]string{"X-Test-Now": at})
+	if res.status != http.StatusOK {
+		t.Fatalf("GET schedule: status %d: %s", res.status, res.body)
+	}
+	p, ok := res.object(t)["publication"].(map[string]any)
+	if !ok {
+		t.Fatalf("the week view of %s holds no publication state: %s", s.email, res.body)
+	}
+	return p
+}
+
+// noticesAt lists the notices of s at the time at.
+func noticesAt(t *testing.T, s *session, at string) ([]map[string]any, float64) {
+	t.Helper()
+	res := s.send(t, "GET", "/api/v1/notices", nil, map[string]string{"X-Test-Now": at})
+	if res.status != http.StatusOK {
+		t.Fatalf("GET notices: status %d: %s", res.status, res.body)
+	}
+	unread, _ := res.object(t)["unread"].(float64)
+	return res.items(t), unread
+}
+
+// reminderPrefix names the planning week in a reminder notice.
+func (w *planWorld) reminderPrefix() string {
+	return "Woche ab " + mondayOf(w.day).Format("02.01.") + ": "
+}
+
+// planReminder is the reminder of s for the planning week, or nil.
+func (w *planWorld) planReminder(t *testing.T, s *session, at string) map[string]any {
+	t.Helper()
+	items, _ := noticesAt(t, s, at)
+	for _, n := range items {
+		if text, _ := n["text"].(string); n["kind"] == "plan_deadline" && strings.HasPrefix(text, w.reminderPrefix()) {
+			return n
+		}
+	}
+	return nil
+}
+
+// drafts counts visits as the reminder does.
+func drafts(n int) string {
+	if n == 1 {
+		return "1 Einsatz"
+	}
+	return fmt.Sprintf("%d Einsätze", n)
 }

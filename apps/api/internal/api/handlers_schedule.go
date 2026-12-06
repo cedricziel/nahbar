@@ -155,10 +155,17 @@ func (s *Server) schedule(w http.ResponseWriter, r *http.Request) {
 		a.Status = "planned"
 		assignments = append(assignments, a)
 	}
+	rows.Close()
+	publication, err := s.env(r).planPublication(weekStart, s.now(r))
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not load schedule")
+		return
+	}
 	writeJSON(w, http.StatusOK, ScheduleResponse{
 		WeekStart:   weekStart.Format("2006-01-02"),
 		Employees:   employees,
 		Assignments: assignments,
+		Publication: publication,
 	})
 }
 

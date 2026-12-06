@@ -59,6 +59,10 @@ func (s *Server) publishSchedule(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not publish schedule")
 		return
 	}
+	if err := s.env(r).dropPlanReminder(mondayOf(day)); err != nil {
+		fail(w, http.StatusInternalServerError, "could not publish schedule")
+		return
+	}
 	result := map[string]any{"weekStart": weekStart, "published": published, "republished": republished}
 	s.audit(r, "publish", "schedule", "", nil, result)
 	writeJSON(w, http.StatusOK, result)
