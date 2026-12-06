@@ -265,6 +265,11 @@ ExitPlanning? exitPlanningFromJson(Object? raw) => raw is Json
       )
     : null;
 
+/// The reminder the API gives a planner about drafts of the week, e.g.
+/// "3 Einsätze noch im Entwurf, Frist: Donnerstag"; empty when there is none.
+String planReminderFromSchedule(Json row) =>
+    (row['publication'] as Json?)?.text('reminder') ?? '';
+
 List<Assignment> assignmentsFromSchedule(Json row) {
   final colors = {
     for (final employee in row.rows('employees'))

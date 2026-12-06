@@ -697,7 +697,7 @@ class _TopBar extends StatelessWidget {
           const SizedBox(width: 8),
           const _SyncButton(),
           const SizedBox(width: 8),
-          const _NotificationsButton(),
+          const NotificationsButton(),
           const SizedBox(width: 12),
           _AccountButton(onLogout: onLogout),
         ],
@@ -738,8 +738,10 @@ class _SyncButton extends StatelessWidget {
   }
 }
 
-class _NotificationsButton extends StatelessWidget {
-  const _NotificationsButton();
+/// The bell: open vacation requests and unread notices with their count. A
+/// tap on a notice marks it read and opens its visit, if it has one.
+class NotificationsButton extends StatelessWidget {
+  const NotificationsButton({super.key});
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -761,6 +763,9 @@ class _NotificationsButton extends StatelessWidget {
         } else if (notices.where((n) => n.id == value).firstOrNull
             case final notice?) {
           runApiAction(context, () => appState.readNotice(notice));
+          if (notice.openableVisitId case final visit?) {
+            context.push('/visits/$visit');
+          }
         }
       },
       itemBuilder: (_) => [
@@ -784,7 +789,11 @@ class _NotificationsButton extends StatelessWidget {
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.event_busy_outlined),
               title: Text(notice.text),
-              subtitle: const Text('Tippen, um als gelesen zu markieren'),
+              subtitle: Text(
+                notice.openableVisitId == null
+                    ? 'Tippen, um als gelesen zu markieren'
+                    : 'Tippen, um den Einsatz zu öffnen',
+              ),
             ),
           ),
         if (vacationRequests == 0 && notices.isEmpty)
