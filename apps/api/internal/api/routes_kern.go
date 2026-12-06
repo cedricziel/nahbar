@@ -24,6 +24,9 @@ func (s *Server) kernRoutes(m moduleRouter) {
 	m.post("/api-keys", "zugaenge.verwalten", s.createAPIKey)
 	m.delete("/api-keys/{id}", "zugaenge.verwalten", s.deleteAPIKey)
 
+	m.get("/notices", "", s.listNotices)
+	m.post("/notices/{id}/read", "", s.readNotice)
+
 	m.get("/oauth/grants", "", s.listOAuthGrants)
 	m.delete("/oauth/grants/{id}", "", s.deleteOAuthGrant)
 

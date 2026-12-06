@@ -383,3 +383,34 @@ func TestPurgeDeliveriesIgnoresNonPositiveRetention(t *testing.T) {
 		t.Fatalf("purged %d, %v", n, err)
 	}
 }
+
+func TestPurgeNoticesKeepsReadOnesThirtyDaysAndUnreadOnesNinety(t *testing.T) {
+	e := newEnv(t)
+	tn := e.newTenant(t)
+	user := e.scalar(t, `INSERT INTO users (tenant_id, email, password_hash, name, role, employee_id)
+		VALUES ($1,'petra@ret.test','x','Petra','field',$2) RETURNING id::text`, tn.id, tn.employee)
+	notice := func(created time.Time, read *time.Time) string {
+		return e.scalar(t, `INSERT INTO notices (tenant_id, user_id, kind, text, created_at, read_at)
+			VALUES ($1,$2,'visit_cancelled','Einsatz abgesagt',$3,$4) RETURNING id::text`, tn.id, user, created, read)
+	}
+	readAt := func(age int) *time.Time { d := days(age); return &d }
+	oldRead, freshRead := notice(days(40), readAt(31)), notice(days(40), readAt(29))
+	oldUnread, freshUnread := notice(days(91), nil), notice(days(89), nil)
+
+	n, err := PurgeNotices(context.Background(), e.app, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n < 2 {
+		t.Fatalf("purged %d notices, want at least the two old ones", n)
+	}
+	exists := func(id string) bool {
+		return e.scalar(t, `SELECT EXISTS(SELECT 1 FROM notices WHERE id=$1)::text`, id) == "true"
+	}
+	if exists(oldRead) || exists(oldUnread) {
+		t.Error("a notice past its retention is still there")
+	}
+	if !exists(freshRead) || !exists(freshUnread) {
+		t.Error("a notice within its retention was deleted")
+	}
+}

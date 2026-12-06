@@ -30,9 +30,10 @@ func main() {
 
 	purgeErr := retention.PurgeAndLog(ctx, pool, cfg.RetentionLocationDays)
 	deliveriesErr := retention.PurgeDeliveriesAndLog(ctx, pool)
+	noticesErr := retention.PurgeNoticesAndLog(ctx, pool)
 	oauthErr := retention.PurgeOAuthAndLog(ctx, pool)
 	accessErr := retention.MaintainAccessLogAndLog(ctx, pool)
-	if err := retention.EraseAndLog(ctx, pool); err != nil || purgeErr != nil || deliveriesErr != nil || oauthErr != nil || accessErr != nil {
+	if err := retention.EraseAndLog(ctx, pool); err != nil || purgeErr != nil || deliveriesErr != nil || noticesErr != nil || oauthErr != nil || accessErr != nil {
 		os.Exit(1)
 	}
 }

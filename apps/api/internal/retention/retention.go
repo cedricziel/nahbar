@@ -36,6 +36,13 @@ import (
 // WebhookDeliveryDays is how long the webhook delivery log is kept.
 const WebhookDeliveryDays = 30
 
+// NoticeReadDays and NoticeUnreadDays are how long a notice in the app is kept
+// after it was read and after it was created if nobody read it.
+const (
+	NoticeReadDays   = 30
+	NoticeUnreadDays = 90
+)
+
 // HistoryYears is how long the change history and the business events are kept,
 // like invoices (§ 147 AO).
 const HistoryYears = 10
@@ -114,6 +121,29 @@ func purgeTenantDeliveries(ctx context.Context, pool *pgxpool.Pool, tenantID str
 		return err
 	})
 	return n, err
+}
+
+// PurgeNotices deletes the notices read more than NoticeReadDays before now and
+// the unread ones created more than NoticeUnreadDays before now. It returns how
+// many it deleted.
+func PurgeNotices(ctx context.Context, pool *pgxpool.Pool, now time.Time) (int, error) {
+	ids, err := TenantIDs(ctx, pool)
+	if err != nil {
+		return 0, err
+	}
+	total := 0
+	for _, id := range ids {
+		err := InTenant(ctx, pool, id, jobRetention, func(tx pgx.Tx) error {
+			n, err := exec(ctx, tx, `DELETE FROM notices WHERE tenant_id=$1 AND (read_at < $2 OR created_at < $3)`,
+				id, now.AddDate(0, 0, -NoticeReadDays), now.AddDate(0, 0, -NoticeUnreadDays))
+			total += n
+			return err
+		})
+		if err != nil {
+			return total, fmt.Errorf("tenant %s: %w", id, err)
+		}
+	}
+	return total, nil
 }
 
 // TenantIDs lists every tenant, for jobs that run per tenant.
@@ -243,12 +273,14 @@ func Schedule(ctx context.Context, interval time.Duration, run func(context.Cont
 }
 
 // RunAndLog is the scheduled unit of work: the purge of location data and
-// history, then the webhook delivery log and OAuth purges and the erasure of
-// archived records, and the partitions of the access log. Outcomes are logged.
+// history, then the webhook delivery log, notice and OAuth purges and the
+// erasure of archived records, and the partitions of the access log. Outcomes
+// are logged.
 func RunAndLog(pool *pgxpool.Pool, days int) func(context.Context) {
 	return func(ctx context.Context) {
 		_ = PurgeAndLog(ctx, pool, days)
 		_ = PurgeDeliveriesAndLog(ctx, pool)
+		_ = PurgeNoticesAndLog(ctx, pool)
 		_ = PurgeOAuthAndLog(ctx, pool)
 		_ = EraseAndLog(ctx, pool)
 		_ = MaintainAccessLogAndLog(ctx, pool)
@@ -280,6 +312,17 @@ func PurgeDeliveriesAndLog(ctx context.Context, pool *pgxpool.Pool) error {
 		return err
 	}
 	slog.Info("webhook delivery retention finished", "days", WebhookDeliveryDays, "deliveries", n)
+	return nil
+}
+
+// PurgeNoticesAndLog deletes the notices past their retention.
+func PurgeNoticesAndLog(ctx context.Context, pool *pgxpool.Pool) error {
+	n, err := PurgeNotices(ctx, pool, time.Now())
+	if err != nil {
+		slog.Error("notice retention failed", "error", err)
+		return err
+	}
+	slog.Info("notice retention finished", "readDays", NoticeReadDays, "unreadDays", NoticeUnreadDays, "notices", n)
 	return nil
 }
 
