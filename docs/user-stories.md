@@ -101,3 +101,12 @@ make score
 Das Ziel schreibt [stories/stand.md](stories/stand.md) und `stand.json` und listet die nächsten zehn offenen AK, Phase 1 zuerst. Ein AK ist erfüllt, wenn jedes seiner Szenarien einen Story-Test ohne `pending` hat. Die CI führt alle API-Stories aus; ein AK mit API-Stories ist damit auch grün. Der UI-Story-Job ist in der CI derzeit abgeschaltet; AK, die nur UI-Stories haben, prüfst du vor dem Merge mit `make stories`.
 
 Die CI prüft im Job `openspec`, dass `stand.md` und `stand.json` aktuell sind, und vergleicht `stand.json` mit dem Zielbranch. Der Job schlägt fehl, wenn ein erfülltes AK nicht mehr erfüllt ist, ein AK aus dem Katalog verschwindet oder insgesamt weniger Szenarien erfüllt sind. Ebenso bei einer fehlerhaften `**Story:**`-Zeile oder einem Tag ohne Szenario. Committe `stand.md` und `stand.json` deshalb mit jeder Änderung an Specs, Tags oder `pending`-Aufrufen.
+
+## Handbuch
+
+```sh
+pip install -r docs/handbook/requirements.txt   # einmalig, am besten in einem venv
+make handbook
+```
+
+Das Ziel erzeugt aus Katalog, Szenarien und Tests ein Handbuch mit einer Seite je Persona, Job und Story samt Status jedes AK und baut es nach `.handbook/site`. Es nutzt dieselbe Auswertung wie `make score`; nichts darin ist von Hand geschrieben. Der Workflow `pages.yml` baut es in jedem Pull Request mit `--strict` und veröffentlicht es nach dem Merge auf GitHub Pages.
