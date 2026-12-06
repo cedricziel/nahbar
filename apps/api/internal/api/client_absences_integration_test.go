@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"matthias/api/internal/db"
+	"matthias/api/internal/zone"
 )
 
 func inDays(n int) string { return time.Now().AddDate(0, 0, n).Format(dayLayout) }
@@ -265,7 +266,7 @@ func TestPlanningAVisitAgainSkipsOneThatBeganOrLiesInAReleasedMonth(t *testing.T
 		map[string]any{"startDate": inDays(2), "endDate": inDays(45), "reason": "krankenhaus"})
 	e.exec(t, `UPDATE visits SET planned_start=now() - interval '2 hours', planned_end=now() - interval '1 hour' WHERE id=$1`, visits[4])
 	e.exec(t, `INSERT INTO care_proofs (tenant_id, client_id, month, locked_at)
-		SELECT tenant_id, client_id, date_trunc('month', planned_start AT TIME ZONE $2)::date, now() FROM visits WHERE id=$1`, visits[40], serverZoneName())
+		SELECT tenant_id, client_id, date_trunc('month', planned_start AT TIME ZONE $2)::date, now() FROM visits WHERE id=$1`, visits[40], zone.Name())
 
 	got := e.expect(t, 200, "DELETE", a.path(absence), a.fx.Tokens["office"], nil)
 
@@ -417,7 +418,7 @@ func TestARunOfASeriesWaitsForAnAbsenceBeingCapturedAndSuspendsItsVisit(t *testi
 		t.Fatal("the series did not run after the absence was committed")
 	}
 	state := e.scalar(t, `SELECT status || '/' || cancelled_by FROM visits
-		WHERE client_id=$1 AND (planned_start AT TIME ZONE $3)::date=$2::date`, a.client, second.Format(dayLayout), serverZoneName())
+		WHERE client_id=$1 AND (planned_start AT TIME ZONE $3)::date=$2::date`, a.client, second.Format(dayLayout), zone.Name())
 	if state != "cancelled/absence" {
 		t.Fatalf("visit of the series: %s, want it suspended by the absence it waited for", state)
 	}
@@ -437,7 +438,7 @@ func TestASeriesRunningIntoAnAbsenceCreatesSuspendedVisits(t *testing.T) {
 			"clientId": a.client, "employeeId": fx.EmployeeID, "serviceTypeId": fx.ServiceID,
 			"weekday": isoWeekday(day), "startTime": "10:00", "endTime": "11:00",
 			"validFrom": d, "validTo": d, "active": true})
-		return e.scalar(t, `SELECT id::text FROM visits WHERE client_id=$1 AND (planned_start AT TIME ZONE $3)::date=$2::date`, a.client, d, serverZoneName())
+		return e.scalar(t, `SELECT id::text FROM visits WHERE client_id=$1 AND (planned_start AT TIME ZONE $3)::date=$2::date`, a.client, d, zone.Name())
 	}
 	if state := e.absenceVisitState(t, plan(inside)); state != "cancelled/Kunde abwesend/absence/false" {
 		t.Fatalf("visit inside the absence: %s", state)
