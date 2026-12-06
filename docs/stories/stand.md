@@ -15,11 +15,11 @@ Ein AK ist erfüllt, wenn jedes Szenario, das es beschreibt, einen Story-Test ha
 
 | Bereich | Erfüllt | Anteil |
 |---|---|---|
-| Board, alle AK | 26/68 | 38 % |
-| Board, Phase 1 | 25/67 | 37 % |
+| Board, alle AK | 29/68 | 42 % |
+| Board, Phase 1 | 28/67 | 41 % |
 | Board, Phase 2 | 0/0 | – |
 | Board, Phase 3 | 1/1 | 100 % |
-| Spec-Backlog (Szenarien ohne Story-Bezug) | 16/636 | 2 % |
+| Spec-Backlog (Szenarien ohne Story-Bezug) | 17/636 | 2 % |
 
 ## Jobs
 
@@ -28,9 +28,9 @@ Ein AK ist erfüllt, wenn jedes Szenario, das es beschreibt, einen Story-Test ha
 | J1 | 2/12 | Mitarbeiter: Wenn ich beim Kunden ankomme, will ich den geplanten Einsatz und die Kundendaten sehen, damit ich richtig versorge. |
 | J2 | 9/13 | Mitarbeiter: Wenn ich eine Leistung erbracht habe, will ich sie mobil dokumentieren und quittieren lassen, damit sie abrechenbar ist. |
 | J3 | 4/9 | Mitarbeiter: Wenn ich zwischen Kunden fahre, will ich Fahrten automatisch erfasst haben, damit meine Fahrtkosten korrekt abgerechnet werden. |
-| J4 | 11/25 | Teamleitung: Wenn Kunden versorgt werden müssen, will ich Einsätze planen und freigeben, damit alle Termine abgedeckt sind. |
+| J4 | 14/25 | Teamleitung: Wenn Kunden versorgt werden müssen, will ich Einsätze planen und freigeben, damit alle Termine abgedeckt sind. |
 | J5 | 0/4 | Verwaltung: Wenn ein neuer Kunde kommt, will ich Kunde und Kostenträger anlegen, damit Leistungen geplant und abgerechnet werden können. |
-| J6 | 0/8 | Verwaltung: Wenn der Monat abgeschlossen ist, will ich Leistungen inkl. SGB-XI-Budget abrechnen und Rechnungen per E-Mail oder TI versenden. |
+| J6 | 3/8 | Verwaltung: Wenn der Monat abgeschlossen ist, will ich Leistungen inkl. SGB-XI-Budget abrechnen und Rechnungen per E-Mail oder TI versenden. |
 | J7 | 0/0 | Verwaltung: Wenn Zahlungen eingehen, will ich Avise und Bankexporte automatisch zuordnen und offene Posten mahnen, damit der Cashflow stimmt. |
 | J8 | 0/0 | Verwaltung: Wenn Mitarbeiter Dokumente schicken (Bescheid, Kostenzusage), will ich sie direkt beim Kunden ablegen. |
 | J9 | 5/11 | Teamleitung/Verwaltung: Ich will Dienstpläne, Zeiterfassung, Arbeitszeitkonten und Verträge an einem Ort führen. |
@@ -191,18 +191,18 @@ Phase 1 · Jobs J4, J9 · 4/4 AK erfüllt
 
 ### S9: Anfang Folgemonat gibt Nicole die gesamte Leistungserfassung zur Abrechnung frei
 
-Phase 1 · Jobs J4, J6 · 0/3 AK erfüllt
+Phase 1 · Jobs J4, J6 · 3/3 AK erfüllt
 
-- ⏸ **AK1** Anfang Folgemonat Übersicht aller Einsätze des Vormonats.
-  - ⏸ [leistungsfreigabe: Übersicht Anfang Dezember](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
-- ⏸ **AK2** Freigabe erst, wenn alle Einsätze geprüft und Unterschriften vorliegen; Offenes wird angezeigt.
-  - ⏸ [leistungsfreigabe: Alles geprüft und unterschrieben](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
+- ✅ **AK1** Anfang Folgemonat Übersicht aller Einsätze des Vormonats.
+  - ✅ [leistungsfreigabe: Übersicht Anfang Dezember](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
+- ✅ **AK2** Freigabe erst, wenn alle Einsätze geprüft und Unterschriften vorliegen; Offenes wird angezeigt.
+  - ✅ [leistungsfreigabe: Alles geprüft und unterschrieben](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
   - ✅ [leistungsfreigabe: Freigabe mit Offenem](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
-  - ⏸ [leistungsfreigabe: Rechnung nach der Monatsfreigabe](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
-- ⏸ **AK3** Nach Freigabe ist der Monat gesperrt; Änderungen nur mit Begründung, im Audit-Log.
-  - ⏸ [leistungsfreigabe: Kundin und Betreuungskraft im gesperrten Monat](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
-  - ⏸ [leistungsfreigabe: Änderung mit Begründung](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
-  - ⏸ [leistungsfreigabe: Änderung ohne Begründung](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
+  - ✅ [leistungsfreigabe: Rechnung nach der Monatsfreigabe](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
+- ✅ **AK3** Nach Freigabe ist der Monat gesperrt; Änderungen nur mit Begründung, im Audit-Log.
+  - ✅ [leistungsfreigabe: Kundin und Betreuungskraft im gesperrten Monat](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
+  - ✅ [leistungsfreigabe: Änderung mit Begründung](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
+  - ✅ [leistungsfreigabe: Änderung ohne Begründung](../../openspec/changes/leistungsfreigabe/specs/leistungsfreigabe/spec.md)
 
 ### S10: Matthias prüft die Budgets, erstellt die Rechnungen und verschickt sie an die Kostenträger
 

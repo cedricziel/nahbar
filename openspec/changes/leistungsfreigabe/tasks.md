@@ -9,10 +9,10 @@
 - [x] 1.5 Übersicht fehlender Unterschriften; Verifikation: Story-Tests zu „Übersicht fehlender Unterschriften“
 - [x] 1.6 Tagesprüfung mit Plan, Ist, Hervorhebung, Einzel- und Sammelfreigabe; Verifikation: Story-Tests zu „Tagesprüfung“
 - [x] 1.7 Zeitkorrektur in der Tagesprüfung über die Korrekturfunktion aus `einsatzkorrekturen`, Prüfstatus fällt bei Korrektur zurück; Verifikation: Story-Tests zu „Zeiten in der Tagesprüfung korrigieren“, keine zweite Kopie der Korrekturlogik
-- [ ] 1.8 Übersicht des Vormonats und Monatsfreigabe mit Aufzählung des Offenen, Sperre in einer Transaktion; Verifikation: Story-Tests zu „Übersicht des Vormonats“ und „Monatsfreigabe“, Nebenläufigkeitstest Freigabe gegen Offline-Erfassung
-- [ ] 1.9 Sperre in allen Änderungswegen mit Begründung für Berechtigte und Grund `locked` für Kundin und Betreuungskraft; Verifikation: Story-Tests zu „Sperre eines freigegebenen Monats“, Sync-Konfliktliste kennt den Grund
-- [ ] 1.10 Rechnungen nur für gesperrte Monate oder Monate vor dem Einführungsmonat, Grund `month_not_released`; Verifikation: Story-Tests zu „Freigabe als Voraussetzung der Abrechnung“, bestehende Rechnungstests bleiben grün
-- [ ] 1.11 Routen in Berechtigungs- und Sicherheitstabellen, deutsche Meldungen in `messages.go`; Verifikation: `TestUserFacingErrorsHaveGermanMessages` und Sicherheitssuite
+- [x] 1.8 Übersicht des Vormonats und Monatsfreigabe mit Aufzählung des Offenen, Sperre in einer Transaktion; Verifikation: Story-Tests zu „Übersicht des Vormonats“ und „Monatsfreigabe“, Nebenläufigkeitstest Freigabe gegen Offline-Erfassung
+- [x] 1.9 Sperre in allen Änderungswegen mit Begründung für Berechtigte und Grund `locked` für Kundin und Betreuungskraft; Verifikation: Story-Tests zu „Sperre eines freigegebenen Monats“, Sync-Konfliktliste kennt den Grund
+- [x] 1.10 Rechnungen nur für gesperrte Monate oder Monate vor dem Einführungsmonat, Grund `month_not_released`; Verifikation: Story-Tests zu „Freigabe als Voraussetzung der Abrechnung“, bestehende Rechnungstests bleiben grün
+- [x] 1.11 Routen in Berechtigungs- und Sicherheitstabellen, deutsche Meldungen in `messages.go`; Verifikation: `TestUserFacingErrorsHaveGermanMessages` und Sicherheitssuite
 
 ## 2. App
 

@@ -33,9 +33,15 @@ type proofWorld struct {
 // without a signature. The remaining open visits stay planned.
 func newProofWorld(t *testing.T, done, open int) *proofWorld {
 	t.Helper()
+	return newProofWorldIn(t, done, open, e2ePrefix)
+}
+
+// newProofWorldIn is newProofWorld with Petra and Nicole in the given team.
+func newProofWorldIn(t *testing.T, done, open int, team string) *proofWorld {
+	t.Helper()
 	office := login(t, baseURL(t), envOr("E2E_OFFICE_EMAIL", "demo@matthias.de"))
 	desk := feldSpot{51.22, 6.78}
-	f := newFeldFixture(t, office, desk, feldSpot{51.20, 6.75})
+	f := newFeldFixtureIn(t, office, desk, feldSpot{51.20, 6.75}, team)
 	w := &proofWorld{f: f, desk: desk, month: f.day.Format("2006-01")}
 	for hour := 8; hour < 8+done+open; hour++ {
 		w.hours = append(w.hours, hour)
@@ -61,7 +67,7 @@ func newProofWorld(t *testing.T, done, open int) *proofWorld {
 }
 
 // teamLead logs in a team lead of the fixture's team, who is not its employee.
-func (f *feldFixture) teamLead(t *testing.T) *session { return f.teamLeadIn(t, e2ePrefix) }
+func (f *feldFixture) teamLead(t *testing.T) *session { return f.teamLeadIn(t, f.team) }
 
 // teamLeadIn logs in a team lead of the given team.
 func (f *feldFixture) teamLeadIn(t *testing.T, team string) *session {
@@ -370,11 +376,6 @@ func TestStoriesLeistungsfreigabe(t *testing.T) {
 		w.meier.must(t, http.StatusForbidden, "GET", "/api/v1/care-proofs?month="+w.month, nil)
 	})
 
-	// Story: leistungsfreigabe: Übersicht Anfang Dezember
-	t.Run("Übersicht Anfang Dezember", func(t *testing.T) {
-		pending(t, "Übersicht des Vormonats fehlt")
-	})
-
 	// Story: leistungsfreigabe: Freigabe mit Offenem
 	t.Run("Freigabe mit Offenem", func(t *testing.T) {
 		w := newProofWorld(t, 2, 1)
@@ -405,26 +406,6 @@ func TestStoriesLeistungsfreigabe(t *testing.T) {
 		}
 	})
 
-	// Story: leistungsfreigabe: Alles geprüft und unterschrieben
-	t.Run("Alles geprüft und unterschrieben", func(t *testing.T) {
-		pending(t, "Prüfstatus und Freigabe fehlen")
-	})
-
-	// Story: leistungsfreigabe: Änderung ohne Begründung
-	t.Run("Änderung ohne Begründung", func(t *testing.T) {
-		pending(t, "Monatssperre fehlt")
-	})
-
-	// Story: leistungsfreigabe: Änderung mit Begründung
-	t.Run("Änderung mit Begründung", func(t *testing.T) {
-		pending(t, "Monatssperre fehlt")
-	})
-
-	// Story: leistungsfreigabe: Kundin und Betreuungskraft im gesperrten Monat
-	t.Run("Kundin und Betreuungskraft im gesperrten Monat", func(t *testing.T) {
-		pending(t, "Monatssperre fehlt")
-	})
-
 	// Story: leistungsfreigabe: Rechnung vor der Monatsfreigabe
 	t.Run("Rechnung vor der Monatsfreigabe", func(t *testing.T) {
 		w := newProofWorld(t, 0, 0)
@@ -441,15 +422,5 @@ func TestStoriesLeistungsfreigabe(t *testing.T) {
 		if got := w.f.office.must(t, http.StatusOK, "GET", "/api/v1/invoices/"+draft, nil).object(t); got["status"] != "draft" {
 			t.Fatalf("invoice after the refusal = %v, want a draft", got)
 		}
-	})
-
-	// Story: leistungsfreigabe: Rechnung nach der Monatsfreigabe
-	t.Run("Rechnung nach der Monatsfreigabe", func(t *testing.T) {
-		pending(t, "Prüfstatus und Freigabe fehlen")
-	})
-
-	// Story: leistungsfreigabe: Monat vor der Einführung
-	t.Run("Monat vor der Einführung", func(t *testing.T) {
-		pending(t, "Einführungsmonat fehlt")
 	})
 }

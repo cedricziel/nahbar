@@ -34,6 +34,7 @@ type feldFixture struct {
 	clientID      string
 	clientName    string
 	employeeID    string
+	team          string
 	homeLabel     string
 	day           time.Time
 	visits        map[int]feldVisit
@@ -41,9 +42,17 @@ type feldFixture struct {
 
 func newFeldFixture(t *testing.T, office *session, clientAt, homeAt feldSpot) *feldFixture {
 	t.Helper()
+	return newFeldFixtureIn(t, office, clientAt, homeAt, e2ePrefix)
+}
+
+// newFeldFixtureIn puts the E2E employee into the given team. A story that
+// releases a whole month needs a team of its own, because a release covers
+// every visit of the team and the shared E2E team holds the visits of all runs.
+func newFeldFixtureIn(t *testing.T, office *session, clientAt, homeAt feldSpot, team string) *feldFixture {
+	t.Helper()
 	now := time.Now().In(time.Local)
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.Local)
-	f := &feldFixture{office: office, run: strings.ToLower(rand.Text()[:8]), homeLabel: "Testweg 2, 40217 Düsseldorf"}
+	f := &feldFixture{office: office, run: strings.ToLower(rand.Text()[:8]), team: team, homeLabel: "Testweg 2, 40217 Düsseldorf"}
 
 	for _, st := range office.must(t, http.StatusOK, "GET", "/api/v1/service-types", nil).items(t) {
 		if active, _ := st["active"].(bool); active {
@@ -72,7 +81,7 @@ func newFeldFixture(t *testing.T, office *session, clientAt, homeAt feldSpot) *f
 	employee := map[string]any{
 		"firstName": e2ePrefix, "lastName": "Feld " + f.run, "email": "e2e-feld-" + f.run + "@example.invalid",
 		"employmentType": "full_time", "weeklyHours": 40, "vacationDays": 30, "qualifications": []any{},
-		"team": e2ePrefix, "location": "Düsseldorf", "homeAddress": f.homeLabel,
+		"team": team, "location": "Düsseldorf", "homeAddress": f.homeLabel,
 		"homeLat": homeAt.lat, "homeLng": homeAt.lng, "startDate": day(today.AddDate(0, -3, 0)), "active": true,
 	}
 	f.employeeID = office.must(t, http.StatusCreated, "POST", "/api/v1/employees", employee).object(t)["id"].(string)
