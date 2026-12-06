@@ -70,6 +70,11 @@ void main() {
             routerConfig: GoRouter(
               routes: [
                 GoRoute(path: '/', builder: (_, _) => const FieldShell()),
+                GoRoute(
+                  path: '/visits/:id',
+                  builder: (_, state) =>
+                      Text('Einsatz ${state.pathParameters['id']}'),
+                ),
               ],
             ),
           ),
@@ -100,10 +105,33 @@ void main() {
         expect(find.textContaining('2 Einsätze entfallen'), findsOne);
       });
 
+      testWidgets('the bell counts unread hints and opens the visit', (
+        tester,
+      ) async {
+        final backend = await openField(tester, [cancelled, suspended, old]);
+        final bell = find.byTooltip('Benachrichtigungen');
+        Finder count(int n) =>
+            find.descendant(of: bell, matching: find.text('$n'));
+        expect(count(2), findsOne);
+
+        await tester.tap(bell);
+        await tester.pumpAndSettle();
+        await tester.tap(find.textContaining('wurde vom Kunden abgesagt').last);
+        await tester.pumpAndSettle();
+
+        expect(backend.sent.containsKey('POST /notices/n1/read'), isTrue);
+        expect(find.text('Einsatz v1'), findsOne);
+        expect(appState.unreadNotices.length, 1);
+        expect(tester.takeException(), isNull);
+      });
+
       testWidgets('no hints, no hint cards', (tester) async {
         await openField(tester, [old]);
 
         expect(find.byTooltip('Als gelesen markieren'), findsNothing);
+        await tester.tap(find.byTooltip('Benachrichtigungen'));
+        await tester.pumpAndSettle();
+        expect(find.text('Keine neuen Benachrichtigungen'), findsOne);
       });
     });
   }
@@ -122,6 +150,11 @@ void main() {
         initialLocation: '/dashboard',
         routes: [
           GoRoute(path: '/login', builder: (_, _) => const Text('Login')),
+          GoRoute(
+            path: '/visits/:id',
+            builder: (_, state) =>
+                Text('Einsatz ${state.pathParameters['id']}'),
+          ),
           ShellRoute(
             builder: (_, state, child) =>
                 AdminShell(location: state.uri.path, child: child),
@@ -152,10 +185,8 @@ void main() {
       await tester.tap(find.textContaining('wurde vom Kunden abgesagt'));
       await tester.pumpAndSettle();
       expect(backend.sent.containsKey('POST /notices/n1/read'), isTrue);
-
-      await tester.tap(find.byTooltip('Benachrichtigungen'));
-      await tester.pumpAndSettle();
-      expect(find.text('Keine neuen Benachrichtigungen'), findsOne);
+      expect(find.text('Einsatz v1'), findsOne);
+      expect(appState.unreadNotices, isEmpty);
     });
   });
 }

@@ -18,6 +18,7 @@ import '../visit_deviation.dart';
 import '../widgets.dart';
 import 'notices.dart';
 import 'password.dart';
+import 'shell.dart' show NotificationsButton;
 import 'sync_conflicts.dart';
 import 'visit_correction.dart';
 import 'history.dart';
@@ -311,6 +312,8 @@ class _FieldContent extends StatelessWidget {
                             ),
                         ],
                       ),
+                      const SizedBox(width: 4),
+                      const NotificationsButton(),
                     ],
                   ),
                 ],
