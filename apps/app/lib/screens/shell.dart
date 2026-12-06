@@ -185,6 +185,12 @@ final navEntries = [
     badge: () => appState.pendingAbsences,
   ),
   NavEntry(
+    '/day-review',
+    'Tagesprüfung',
+    Icons.rate_review_outlined,
+    'Einsätze des Vortags prüfen und freigeben',
+  ),
+  NavEntry(
     '/proofs',
     'Unterschriften',
     Icons.draw_outlined,

@@ -10,6 +10,7 @@ import 'screens/change_log.dart';
 import 'screens/client_home.dart';
 import 'screens/clients.dart';
 import 'screens/dashboard.dart';
+import 'screens/day_review.dart';
 import 'screens/dunning.dart';
 import 'screens/employees.dart';
 import 'screens/field.dart';
@@ -154,6 +155,7 @@ GoRouter createRouter(String initialLocation) => GoRouter(
           ),
         ),
         GoRoute(path: '/vacation', builder: (_, _) => const VacationPage()),
+        GoRoute(path: '/day-review', builder: (_, _) => const DayReviewPage()),
         GoRoute(path: '/proofs', builder: (_, _) => const ProofsPage()),
         GoRoute(
           path: '/invoices',
