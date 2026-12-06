@@ -25,6 +25,7 @@ import 'visit_deviation.dart';
 import 'month_release_model.dart';
 import 'visit_review_model.dart';
 import 'webhooks_model.dart';
+import 'work_day_model.dart';
 
 /// What a move changes: only the visit of the loaded week, the whole series,
 /// or the series from a date on, which splits it there.
@@ -267,6 +268,10 @@ class AppState extends ChangeNotifier {
       load(payers, allClients ? _api.payers : null),
       load(absences, can('abwesenheiten.lesen') ? _api.absences : null),
       load(notices, _api.notices),
+      if (user.employeeId != null && can('einsaetze.durchfuehren'))
+        _api
+            .todaysWorkDay(user.employeeId!)
+            .then((day) => updates.add(() => workDay = day)),
       load(invoices, can('rechnungen.lesen') ? _api.invoices : null),
       load(
         visits,
@@ -353,6 +358,7 @@ class AppState extends ChangeNotifier {
     conflicts.clear();
     _attachments.clear();
     notices.clear();
+    workDay = null;
     _clientAbsences.clear();
     currentUser = null;
     scheduleWeek = null;
@@ -580,6 +586,33 @@ class AppState extends ChangeNotifier {
       'notice-${notice.id}',
       () => _api.readNotice(notice.id),
       (_) => _replace(notices, (n) => n.id == notice.id, notice.asRead()),
+    );
+  }
+
+  /// The carer's work day of today; null before the first start and in the
+  /// demo.
+  WorkDay? workDay;
+
+  /// Starts the work day from `home` or `office` with one tap.
+  Future<void> startWorkDay(String startOrt) async {
+    if (!connected) return;
+    final key = const Uuid().v4();
+    await _save(
+      'work-day',
+      () => _api.startWorkDay(startOrt, key),
+      (day) => workDay = day,
+    );
+  }
+
+  /// Ends the open work day; a visit's check-out does not.
+  Future<void> endWorkDay() async {
+    final day = workDay;
+    if (!connected || day == null || !day.open) return;
+    final key = const Uuid().v4();
+    await _save(
+      'work-day',
+      () => _api.endWorkDay(day.id, key),
+      (ended) => workDay = ended,
     );
   }
 

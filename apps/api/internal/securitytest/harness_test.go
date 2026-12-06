@@ -243,6 +243,7 @@ var listsByKind = map[string]string{
 	"invoice":         "/api/v1/invoices",
 	"trip":            "/api/v1/trips",
 	"travelStatement": "/api/v1/travel-statements",
+	"workDay":         "/api/v1/work-days",
 	"apiKey":          "/api/v1/api-keys",
 	"webhook":         "/api/v1/webhooks",
 	"user":            "/api/v1/users",
