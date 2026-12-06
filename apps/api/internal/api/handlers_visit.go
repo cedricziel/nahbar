@@ -462,6 +462,9 @@ type clientVisit struct {
 // visitFor returns the view of v the caller may see.
 func visitFor(c *Caller, v Visit) any {
 	if !isClientAccount(c) {
+		if ownOnly(c, "einsaetze.lesen") {
+			v.StatusReason = "" // may be a health datum a carer has no need to know
+		}
 		return v
 	}
 	return clientVisit{

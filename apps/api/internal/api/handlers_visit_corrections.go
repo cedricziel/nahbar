@@ -150,6 +150,10 @@ func (e actionEnv) cancelVisit(id string, req cancelVisitRequest) (Visit, *actio
 	return visit, nil
 }
 
+// clockSkew is how far ahead of the server a device's clock may run before a
+// time it sends counts as lying in the future.
+const clockSkew = 5 * time.Minute
+
 // cancellationOf validates who cancelled and when. A "missed" visit has no
 // caller and no time.
 func cancellationOf(req cancelVisitRequest) (by string, at *time.Time, refusal *actionError) {
@@ -164,8 +168,11 @@ func cancellationOf(req cancelVisitRequest) (by string, at *time.Time, refusal *
 	if req.CancelledAt != nil {
 		when = *req.CancelledAt
 	}
-	if when.After(now) {
+	if when.After(now.Add(clockSkew)) {
 		return "", nil, refuse(http.StatusBadRequest, "the cancellation time must not lie in the future")
+	}
+	if when.After(now) {
+		when = now
 	}
 	return req.CancelledBy, &when, nil
 }
