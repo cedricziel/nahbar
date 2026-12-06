@@ -364,7 +364,10 @@ type Visit struct {
 	// Why the office set the actual times; empty when check-in and check-out did.
 	CorrectionReason string `json:"correctionReason"`
 	// The office entered the visit after the fact; nobody planned it.
-	ManualEntry       bool `json:"manualEntry"`
+	ManualEntry bool `json:"manualEntry"`
+	// Why the visit ran more than 30 minutes over or under its plan, written at
+	// check-out; apart from the optional report in Notes.
+	DeviationComment  string `json:"deviationComment"`
 	employeeFirstName string
 }
 
