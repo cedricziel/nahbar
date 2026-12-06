@@ -53,6 +53,10 @@ class AppState extends ChangeNotifier {
   bool loading = false;
   DateTime? scheduleWeek;
 
+  /// What the API reminds the planner of for the loaded week, e.g.
+  /// "3 Einsätze noch im Entwurf, Frist: Donnerstag"; empty when nothing is due.
+  String planReminder = '';
+
   static DateTime currentMonday() {
     final now = DateTime.now();
     return DateTime(now.year, now.month, now.day - now.weekday + 1);
@@ -284,7 +288,13 @@ class AppState extends ChangeNotifier {
       ),
       load(
         assignments,
-        can('dienstplan.lesen') ? () => _api.schedule(monday) : null,
+        can('dienstplan.lesen')
+            ? () async {
+                final week = await _api.schedule(monday);
+                planReminder = week.reminder;
+                return week.assignments;
+              }
+            : null,
       ),
     ]);
     return updates;
@@ -352,6 +362,7 @@ class AppState extends ChangeNotifier {
     _clientAbsences.clear();
     currentUser = null;
     scheduleWeek = null;
+    planReminder = '';
     _api.token = null;
     error = null;
     _pending.clear();
@@ -1464,8 +1475,9 @@ class AppState extends ChangeNotifier {
 
   Future<void> loadSchedule(DateTime monday) async {
     if (!connected) return;
-    await _save('schedule', () => _api.schedule(monday), (items) {
-      _replaceAll(assignments, items);
+    await _save('schedule', () => _api.schedule(monday), (week) {
+      _replaceAll(assignments, week.assignments);
+      planReminder = week.reminder;
       scheduleWeek = monday;
     });
   }

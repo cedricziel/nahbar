@@ -219,6 +219,8 @@ type ScheduleResponse struct {
 	WeekStart   string               `json:"weekStart"`
 	Employees   []ScheduleEmployee   `json:"employees"`
 	Assignments []ScheduleAssignment `json:"assignments"`
+	// Publication is there for a caller who may publish the week.
+	Publication *SchedulePublication `json:"publication,omitempty"`
 }
 
 type UtilizationItem struct {
@@ -374,8 +376,10 @@ type Visit struct {
 	DeviationComment string `json:"deviationComment"`
 	// When the visit was signed and where: "carer_device" at check-out,
 	// "client_app" in the client's own app; empty while unsigned.
-	SignedAt          *time.Time `json:"signedAt,omitempty"`
-	SignatureSource   string     `json:"signatureSource"`
+	SignedAt        *time.Time `json:"signedAt,omitempty"`
+	SignatureSource string     `json:"signatureSource"`
+	// PublishedAt is when the visit was last published; nil for a draft.
+	PublishedAt       *time.Time `json:"publishedAt,omitempty"`
 	employeeFirstName string
 }
 

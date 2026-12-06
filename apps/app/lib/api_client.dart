@@ -616,13 +616,18 @@ class ApiClient {
   Future<List<TravelStatement>> statements() =>
       _list('/travel-statements', statementFromJson);
 
-  Future<List<Assignment>> schedule([DateTime? monday]) async =>
-      assignmentsFromSchedule(
-        await _request(
-          '/schedule',
-          query: monday == null ? null : {'weekStart': apiDate(monday)},
-        ),
-      );
+  Future<({List<Assignment> assignments, String reminder})> schedule([
+    DateTime? monday,
+  ]) async {
+    final row = await _request(
+      '/schedule',
+      query: monday == null ? null : {'weekStart': apiDate(monday)},
+    );
+    return (
+      assignments: assignmentsFromSchedule(row),
+      reminder: planReminderFromSchedule(row),
+    );
+  }
 
   Future<({int published, int republished})> publishWeek(
     DateTime monday,
