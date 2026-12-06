@@ -1,0 +1,369 @@
+#!/usr/bin/env python3
+"""Write the Nahbar handbook as Markdown pages for MkDocs.
+
+Personas, jobs, stories, acceptance criteria (AK), scenarios and their state
+come from the same sources and the same code as `make score`
+(scripts/story-coverage.py); the start page text from README.md and the
+glossary from docs/glossar.md. Nothing in the output is written by hand, so it
+cannot drift. The demo logins in the catalog are left out.
+
+    python3 scripts/handbook.py [--out DIR]
+
+`make handbook` runs this and then builds the site.
+"""
+
+import argparse
+import importlib.util
+import re
+import shutil
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+DEFAULT_OUT = ROOT / ".handbook/docs"
+REPO = "https://github.com/cedricziel/nahbar"
+MARKER = ".handbook-generated"
+
+_spec = importlib.util.spec_from_file_location("story_coverage", HERE / "story-coverage.py")
+sc = importlib.util.module_from_spec(_spec)
+sys.modules[_spec.name] = sc
+_spec.loader.exec_module(sc)
+
+LABEL = {"done": "erfüllt", "pending": "in Arbeit", "untested": "ungetestet", "unspecified": "unspezifiziert"}
+MEANING = {
+    "done": "Alle Szenarien des AK haben einen laufenden Story-Test.",
+    "pending": "Ein Test ist vorbereitet, das Verhalten ist noch nicht gebaut.",
+    "untested": "Das AK ist als Szenario beschrieben, ein Test fehlt.",
+    "unspecified": "Noch kein Szenario beschreibt das AK.",
+}
+# A job's role in the catalog is not always the persona's role word.
+ROLE_ALIAS = {"Mitarbeiter": "Betreuungskraft", "Kunde": "Kundin"}
+SCREENS = {
+    "Petra": ("field.png", "Die Feld-App: Tagesplan, Einsatz starten und beenden"),
+    "Nicole": ("schedule.png", "Der Dienstplan der Woche"),
+    "Matthias": ("dashboard.png", "Das Dashboard mit Kennzahlen und Budgetwarnungen"),
+}
+SUBPAGE = "../"
+
+
+def badge(state):
+    return f'<span class="badge badge-{state}">{LABEL[state]}</span>'
+
+
+def progress(t):
+    if not t["total"]:
+        return "noch keine Akzeptanzkriterien"
+    bar = f'<progress value="{t["done"]}" max="{t["total"]}"></progress>'
+    return f'<span class="stand">{bar} {sc.frac(t)} AK ({sc.percent(t)})</span>'
+
+
+def shorten(text, limit):
+    if len(text) <= limit:
+        return text
+    return text[:limit].rsplit(" ", 1)[0].rstrip(",;:") + " …"
+
+
+def slug(name):
+    return name.lower().replace(" ", "-")
+
+
+def split_job(text):
+    role, _, statement = text.partition(": ")
+    return role, statement
+
+
+def table(header, rows):
+    return ["| " + " | ".join(header) + " |", "|" + "---|" * len(header), *("| " + " | ".join(r) + " |" for r in rows)]
+
+
+class Handbook:
+    def __init__(self):
+        errors = []
+        scenarios, self.jobs, self.stories, self.by_ak, self.ak_state = sc.evaluate(errors)
+        self.personas = sc.read_personas(errors)
+        if errors:
+            sys.exit("\n".join(errors))
+        self.data = sc.summary(scenarios, self.jobs, self.stories, self.ak_state)
+        self.involved = {key: self.involvement(story) for key, story in self.stories.items()}
+
+    def tally(self, keys):
+        return sc.tally([self.ak_state[ref] for key in keys for ref in self.stories[key].refs()])
+
+    def job_personas(self, job):
+        """Personas whose role a job names; a job may name several roles, split by '/'."""
+        found = []
+        for word in split_job(self.jobs[job])[0].split("/"):
+            word = ROLE_ALIAS.get(word, word)
+            found += [name for name, role in self.personas if word in role and name not in found]
+        return found
+
+    def involvement(self, story):
+        """Personas named in the title, the first as lead; else those of its jobs."""
+        named = sorted(
+            (m.start(), name)
+            for name, _ in self.personas
+            if (m := re.search(rf"\b{re.escape(name)}\b", story.title))
+        )
+        if named:
+            return [(name, "Hauptperson" if i == 0 else "beteiligt") for i, (_, name) in enumerate(named)]
+        derived = [name for job in story.jobs for name in self.job_personas(job)]
+        return [(name, "über den Job") for name in dict.fromkeys(derived)]
+
+    def persona_link(self, name):
+        return f"[{name}]({SUBPAGE}personas/{slug(name)}.md)"
+
+    def job_link(self, job):
+        return f"[{job}]({SUBPAGE}jobs/{job.lower()}.md)"
+
+    def story_link(self, key):
+        return f"[{key}]({SUBPAGE}stories/{key.lower()}.md)"
+
+    def story_rows(self, keys):
+        return [
+            (
+                self.story_link(key),
+                self.stories[key].title,
+                ", ".join(self.persona_link(n) for n, _ in self.involved[key]) or "–",
+                ", ".join(self.job_link(j) for j in self.stories[key].jobs),
+                progress(self.data["stories"][key]),
+            )
+            for key in keys
+        ]
+
+    def index(self):
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        intro = re.search(r"^(Mandantenfähige Software .+)$", readme, re.M)
+        features = re.search(r"^## Was drin ist\n\n((?:- .+\n)+)", readme, re.M)
+        if not intro or not features:
+            sys.exit("README.md: intro paragraph or '## Was drin ist' list not found")
+        phases = [(f"Phase {p}", t) for p, t in self.data["phases"].items()]
+        names = ", ".join(n for n, _ in self.personas[:-1]) + f" und {self.personas[-1][0]}"
+        out = [
+            "# Nahbar: Handbuch für Personas, Jobs und Stories",
+            "",
+            intro.group(1),
+            "",
+            "![Dashboard von Nahbar](assets/screens/dashboard.png)",
+            "",
+            "## Was Nahbar kann",
+            "",
+            features.group(1).rstrip(),
+            "",
+            "## So ist das Handbuch aufgebaut",
+            "",
+            f"- [Personas](personas/index.md) sind die erfundenen Menschen, für die Nahbar gebaut wird: {names}. Personen und Demodaten sind fiktiv.",
+            "- [Jobs to be done](jobs/index.md) beschreiben, wofür jemand Nahbar braucht: Wenn etwas eintritt, will die Person ein Ergebnis erreichen.",
+            "- [User Stories](stories/index.md) erzählen einen Ablauf aus Sicht einer Persona. Jede gehört zu einer Phase; Phase 1 kommt zuerst.",
+            "- Jede Story hat Akzeptanzkriterien (AK). Ein AK sagt, woran sich zeigt, dass die Story funktioniert. Es ist durch OpenSpec-Szenarien beschrieben, mit Ausgangslage (GIVEN), Auslöser (WHEN) und Ergebnis (THEN).",
+            "- Das [Glossar](glossar.md) legt die Begriffe der Oberfläche fest.",
+            "",
+            "## Stand",
+            "",
+            f"Von {self.data['board']['total']} Akzeptanzkriterien sind {self.data['board']['done']} erfüllt ({sc.percent(self.data['board'])}).",
+            "",
+            *table(
+                ["Bereich", "Stand"],
+                [("Alle Stories", progress(self.data["board"])), *((n, progress(t)) for n, t in phases)],
+            ),
+            "",
+            "Ein AK zählt als erfüllt, wenn jedes seiner Szenarien einen laufenden Test hat. Jedes AK trägt einen Status:",
+            "",
+            *table(["Status", "Bedeutung"], [(badge(s), MEANING[s]) for s in LABEL]),
+            "",
+            "Das Handbuch wird bei jeder Änderung an Katalog, Specs oder Tests aus dem Repository neu erzeugt. "
+            f"Die Quellen stehen im [Repository]({REPO}).",
+        ]
+        return "\n".join(out) + "\n"
+
+    def persona_index(self):
+        rows = [
+            (self.persona_link(name), role, progress(self.tally(self.persona_stories(name))))
+            for name, role in self.personas
+        ]
+        out = [
+            "# Personas",
+            "",
+            "Die Personas stehen für die Rollen, die Nahbar im Alltag nutzen. Sie und ihre Demodaten sind erfunden.",
+            "",
+            *table(["Persona", "Rolle", "Stand ihrer Stories"], rows),
+        ]
+        return "\n".join(out) + "\n"
+
+    def persona_stories(self, name):
+        return [key for key in self.stories if any(n == name for n, _ in self.involved[key])]
+
+    def persona_page(self, name, role):
+        keys = self.persona_stories(name)
+        jobs = [j for j in self.jobs if name in self.job_personas(j)]
+        out = [f"# {name}", "", f"**Rolle:** {role}. {name} ist eine erfundene Demo-Persona.", ""]
+        if name in SCREENS:
+            file, caption = SCREENS[name]
+            out += [f"![{caption}]({SUBPAGE}assets/screens/{file})", "", f"*{caption}*", ""]
+        out += [f"Stand ihrer Stories: {progress(self.tally(keys))}", ""]
+        out += ["## Jobs", ""]
+        if jobs:
+            out += table(
+                ["Job", "Job to be done", "Stand"],
+                [(self.job_link(j), split_job(self.jobs[j])[1], progress(self.data["jobs"][j])) for j in jobs],
+            )
+        else:
+            out.append("Kein Job nennt diese Rolle.")
+        out += ["", "## Stories", ""]
+        rows = [
+            (
+                self.story_link(k),
+                self.stories[k].title,
+                dict(self.involved[k])[name],
+                f"Phase {self.stories[k].phase}",
+                progress(self.data["stories"][k]),
+            )
+            for k in keys
+        ]
+        out += table(["Story", "Titel", f"Rolle von {name}", "Phase", "Stand"], rows)
+        return "\n".join(out) + "\n"
+
+    def job_index(self):
+        rows = [
+            (self.job_link(j), role, statement, progress(self.data["jobs"][j]))
+            for j in self.jobs
+            for role, statement in [split_job(self.jobs[j])]
+        ]
+        out = [
+            "# Jobs to be done",
+            "",
+            "Ein Job beschreibt, wofür jemand Nahbar einsetzt: in welcher Lage, mit welchem Ziel. Mehrere Stories können denselben Job bedienen, eine Story auch mehrere Jobs.",
+            "",
+            *table(["Job", "Rolle", "Job to be done", "Stand"], rows),
+        ]
+        return "\n".join(out) + "\n"
+
+    def job_page(self, job):
+        role, statement = split_job(self.jobs[job])
+        keys = [k for k, s in self.stories.items() if job in s.jobs]
+        personas = ", ".join(self.persona_link(n) for n in self.job_personas(job)) or "keine einzelne Persona"
+        out = [
+            f"# {job}: {shorten(statement, 70)}",
+            "",
+            f"> {statement}",
+            "",
+            f"**Rolle:** {role} · **Personas:** {personas}",
+            "",
+            f"Stand: {progress(self.data['jobs'][job])}",
+            "",
+            "## Stories für diesen Job",
+            "",
+        ]
+        if keys:
+            out += table(["Story", "Titel", "Persona", "Jobs", "Stand"], self.story_rows(keys))
+        else:
+            out.append("Noch keine Story bedient diesen Job.")
+        return "\n".join(out) + "\n"
+
+    def story_index(self):
+        out = [
+            "# User Stories",
+            "",
+            "Jede Story ist einer Phase zugeordnet. Phase 1 kommt zuerst. Die Seite einer Story zeigt ihre Akzeptanzkriterien mit Status und den zugehörigen Szenarien.",
+        ]
+        for phase, t in self.data["phases"].items():
+            keys = [k for k, s in self.stories.items() if s.phase == phase]
+            out += ["", f"## Phase {phase}", "", f"Stand: {progress(t)}", ""]
+            out += table(["Story", "Titel", "Persona", "Jobs", "Stand"], self.story_rows(keys))
+        return "\n".join(out) + "\n"
+
+    def scenario(self, s):
+        body = "\n".join(s.body).strip()
+        indented = "\n".join(f"    {line}".rstrip() for line in body.splitlines())
+        title = s.title.replace('"', "&quot;")
+        return [
+            f'!!! note "{title}"',
+            f"    {badge(s.state)} · Capability `{s.capability}` · [Quelle]({REPO}/blob/main/{s.spec})",
+            "",
+            indented,
+            "",
+        ]
+
+    def story_page(self, key):
+        story = self.stories[key]
+        personas = ", ".join(f"{self.persona_link(n)} ({kind})" for n, kind in self.involved[key])
+        out = [
+            f"# {key}: {story.title}",
+            "",
+            f"**Phase:** {story.phase} · **Persona:** {personas or 'keine einzelne Persona'}"
+            f" · **Jobs:** {', '.join(self.job_link(j) for j in story.jobs)}",
+            "",
+            f"Stand: {progress(self.data['stories'][key])}",
+            "",
+            "## Jobs",
+            "",
+            *(f"- {self.job_link(j)}: {split_job(self.jobs[j])[1]}" for j in story.jobs),
+            "",
+            "## Akzeptanzkriterien",
+            "",
+        ]
+        if not story.aks:
+            out.append("Für diese Story sind noch keine Akzeptanzkriterien beschrieben.")
+        for ak, text in story.aks.items():
+            ref = f"{key} {ak}"
+            out += [f"### {ak} {{#{ak.lower()}}}", "", f"{badge(self.ak_state[ref])} {text}", ""]
+            linked = sorted(self.by_ak[ref], key=lambda s: (s.capability, s.title))
+            if not linked:
+                out += ["Noch kein OpenSpec-Szenario beschreibt dieses AK.", ""]
+            for s in linked:
+                out += self.scenario(s)
+        return "\n".join(out) + "\n"
+
+    def nav(self):
+        out = ["* [Start](index.md)", "* [Personas](personas/index.md)"]
+        out += [f"    * [{n}](personas/{slug(n)}.md)" for n, _ in self.personas]
+        out.append("* [Jobs to be done](jobs/index.md)")
+        out += [f"    * [{j}: {shorten(split_job(t)[1], 50)}](jobs/{j.lower()}.md)" for j, t in self.jobs.items()]
+        out.append("* [User Stories](stories/index.md)")
+        out += [f"    * [{k}: {shorten(s.title, 50)}](stories/{k.lower()}.md)" for k, s in self.stories.items()]
+        out.append("* [Glossar](glossar.md)")
+        return "\n".join(out) + "\n"
+
+    def pages(self):
+        yield "index.md", self.index()
+        yield "SUMMARY.md", self.nav()
+        yield "glossar.md", (ROOT / "docs/glossar.md").read_text(encoding="utf-8")
+        yield "personas/index.md", self.persona_index()
+        for name, role in self.personas:
+            yield f"personas/{slug(name)}.md", self.persona_page(name, role)
+        yield "jobs/index.md", self.job_index()
+        for job in self.jobs:
+            yield f"jobs/{job.lower()}.md", self.job_page(job)
+        yield "stories/index.md", self.story_index()
+        for key in self.stories:
+            yield f"stories/{key.lower()}.md", self.story_page(key)
+
+
+def write(out):
+    if out.exists() and any(out.iterdir()):
+        if not (out / MARKER).exists():
+            sys.exit(f"{out} is not empty and was not generated by this script; refusing to overwrite it")
+        shutil.rmtree(out)
+    out.mkdir(parents=True)
+    (out / MARKER).touch()
+    count = 0
+    for path, text in Handbook().pages():
+        target = out / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding="utf-8")
+        count += 1
+    shutil.copytree(ROOT / "docs/screens", out / "assets/screens")
+    (out / "stylesheets").mkdir()
+    shutil.copy(ROOT / "docs/handbook/extra.css", out / "stylesheets/extra.css")
+    return count
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--out", type=Path, default=DEFAULT_OUT, help="directory for the Markdown pages")
+    args = parser.parse_args()
+    print(f"{write(args.out.resolve())} pages in {args.out}")
+
+
+if __name__ == "__main__":
+    main()
