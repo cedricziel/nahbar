@@ -62,6 +62,10 @@ func auditJSON(col string, related ...string) string {
 	for _, table := range related {
 		about += ` OR a.entity_id IN (SELECT id FROM ` + table + ` WHERE tenant_id=$1 AND ` + col + `=$2)`
 	}
+	if col == "client_id" {
+		// A lifted absence is gone from its table; its entries still name the client.
+		about += ` OR (a.entity='client_absence' AND COALESCE(a.after, a.before) ->> 'clientId' = $2::text)`
+	}
 	return `SELECT COALESCE(jsonb_agg(CASE WHEN ` + about + ` THEN to_jsonb(a) ELSE to_jsonb(a) - 'before' - 'after' END
 			ORDER BY a.created_at, a.id), '[]')
 		FROM audit_log a
@@ -92,8 +96,10 @@ var exportSections = map[erasure.Kind][]exportSection{
 		{"anhaenge.json", `SELECT COALESCE(jsonb_agg(to_jsonb(a) - 'data' ORDER BY a.created_at, a.id), '[]')
 			FROM visit_attachments a JOIN visits v ON v.id=a.visit_id WHERE a.tenant_id=$1 AND v.client_id=$2`},
 		{"zugaenge.json", loginsJSON("client_id")},
+		{"abwesenheiten.json", `SELECT COALESCE(jsonb_agg(to_jsonb(a) - 'tenant_id' ORDER BY a.start_date, a.id), '[]')
+			FROM client_absences a WHERE a.tenant_id=$1 AND a.client_id=$2`},
 		{"hinweise.json", noticesJSON("client_id")},
-		{"protokoll.json", auditJSON("client_id", "visits", "assignments", "invoices")},
+		{"protokoll.json", auditJSON("client_id", "visits", "assignments", "invoices", "client_absences")},
 	},
 	// Visits leave out notes, signatures and files: they are the clients'
 	// health data (Art. 15 (4) DSGVO).

@@ -296,6 +296,12 @@ func deleteNotices(tenantID string, p Plan) stmt {
 		AND n.user_id IN (SELECT id FROM users WHERE tenant_id=$1 AND employee_id=$2)`, tenantID, p.ID)
 }
 
+// scrubAbsenceAudit empties the data copies of the audit entries of the
+// client's planned absences, whose reason may be a health datum.
+func scrubAbsenceAudit(p Plan) stmt {
+	return q(`SELECT scrub_client_absence_audit($1::uuid, $2)`, p.ID, ownActions)
+}
+
 func deleteRecord(ctx context.Context, db DB, tenantID string, p Plan) error {
 	if err := scrubAudit(ctx, db, tenantID, p); err != nil {
 		return err
@@ -308,6 +314,7 @@ func deleteRecord(ctx context.Context, db DB, tenantID string, p Plan) error {
 	if p.Kind == Client {
 		stmts = []stmt{
 			deleteNotices(tenantID, p),
+			scrubAbsenceAudit(p),
 			q(`SELECT erase_logins($1::uuid, NULL)`, p.ID),
 			q(`DELETE FROM invoices WHERE tenant_id=$1 AND client_id=$2 AND status='draft'`, tenantID, p.ID),
 			q(`DELETE FROM clients WHERE tenant_id=$1 AND id=$2`, tenantID, p.ID),
@@ -330,10 +337,12 @@ func archive(ctx context.Context, db DB, tenantID string, p Plan, now time.Time)
 			q(`UPDATE assignments SET notes='' WHERE tenant_id=$1 AND client_id=$2`, tenantID, p.ID),
 			q(`DELETE FROM invoices WHERE tenant_id=$1 AND client_id=$2 AND status='draft'`, tenantID, p.ID),
 			deleteNotices(tenantID, p),
+			scrubAbsenceAudit(p),
+			q(`DELETE FROM client_absences WHERE tenant_id=$1 AND client_id=$2`, tenantID, p.ID),
 			q(`SELECT erase_logins($1::uuid, NULL)`, p.ID),
 			rows.scrub(tenantID, "client", "phone", "email", "notes", "contacts"),
 			rows.scrub(tenantID, "assignment", "notes"),
-		}, append(rows.forget(tenantID, "invoice", "invoice_line"), rows.loginsErased(tenantID)...)...)...)
+		}, append(rows.forget(tenantID, "invoice", "invoice_line", "client_absence"), rows.loginsErased(tenantID)...)...)...)
 	}
 	return run(ctx, db, append([]stmt{
 		q(`UPDATE employees SET archived_at=$3, active=false, email='', phone='', qualifications='[]'

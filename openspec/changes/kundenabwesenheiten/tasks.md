@@ -8,7 +8,7 @@
 - [ ] 1.4 Einsätze vom Erfassungstag bleiben unverändert und stehen in der Antwort als „noch zu entscheiden“; Verifikation: Story-Test „Einsatz am Erfassungstag“
 - [x] 1.5 Hinweis je Betreuungskraft ohne Grund, nur für veröffentlichte Einsätze; setzt `hinweise-in-der-app` voraus; Verifikation: Story-Tests „Petra erfährt von den ausgesetzten Einsätzen“ und „Ausgesetzter Entwurf“
 - [x] 1.6 Verkürzen und Aufheben geben nur die durch diese Abwesenheit ausgesetzten Einsätze frei, die noch bevorstehen und nicht in einem freigegebenen Monat liegen, und informieren die Betreuungskräfte einmal; Verifikation: Integrationstests zu „Frau Meier ist früher zurück“, „Abwesenheit aufheben“ und „Begonnener Einsatz und freigegebener Monat“
-- [ ] 1.7 Kundenabwesenheiten im Auskunfts- und Löschumfang (`datenschutz-betroffenenrechte`); Verifikation: Test der Datenauskunft
+- [x] 1.7 Kundenabwesenheiten im Auskunfts- und Löschumfang (`datenschutz-betroffenenrechte`), samt Änderungsverlauf und Audit-Protokoll; Verifikation: Test der Datenauskunft und der Löschung, Test `TestEveryTrackedTableOfAPersonIsCoveredByTheirErasure`
 
 ## 2. App
 

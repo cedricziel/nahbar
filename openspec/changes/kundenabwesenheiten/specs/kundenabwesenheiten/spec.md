@@ -121,3 +121,18 @@ Das System SHALL beim Verkürzen oder Aufheben einer Kundenabwesenheit die dadur
 - **GIVEN** das Büro erfasst gerade eine Abwesenheit, und ihr Zeitraum ist noch nicht gespeichert
 - **WHEN** zur selben Zeit die Serie des Kunden neue Einsätze im Zeitraum anlegt
 - **THEN** wartet sie auf die Abwesenheit, und die neuen Einsätze sind ausgesetzt
+
+### Requirement: Kundenabwesenheiten folgen den Betroffenenrechten
+
+Das System MUST die Abwesenheiten eines Kunden in seine Datenauskunft aufnehmen (`abwesenheiten.json`, die Audit-Einträge der Abwesenheiten, auch der aufgehobenen, in `protokoll.json`). Beim Löschen oder Archivieren des Kunden MUST das System seine Abwesenheiten, deren Änderungsverlauf und die Datenkopien in den Audit-Einträgen löschen, weil der Grund einer Abwesenheit, etwa ein Krankenhausaufenthalt, ein Gesundheitsdatum ist.
+
+#### Scenario: Kunde wird gelöscht oder archiviert
+
+- **GIVEN** Frau Meier hat eine Abwesenheit „Krankenhaus“ und hatte eine aufgehobene
+- **WHEN** sie gelöscht oder archiviert wird
+- **THEN** sind ihre Abwesenheiten, deren Änderungsverlauf und die Datenkopien ihrer Audit-Einträge gelöscht
+
+#### Scenario: Datenauskunft nennt die Abwesenheiten
+
+- **WHEN** das Büro die Datenauskunft für Frau Meier abruft
+- **THEN** enthält sie `abwesenheiten.json` mit ihren Abwesenheiten und in `protokoll.json` die Audit-Einträge dazu

@@ -11,8 +11,8 @@ import "context"
 
 // touched lists the ids of the rows an erasure of one record reaches, by
 // history entity: the record itself, its series, visits, attachments, documents,
-// month proofs, budget adjustments, draft invoices, absences, trips, statements
-// and logins.
+// planned absences, month proofs, budget adjustments, draft invoices, absences,
+// trips, statements and logins.
 type touched map[string][]string
 
 // loginEntity is the history entity of the logins, which an erasure keeps but
@@ -47,6 +47,9 @@ const clientRows = `
 	UNION ALL SELECT 'visit_attachment', a.id::text FROM visit_attachments a JOIN visits v ON v.tenant_id=a.tenant_id AND v.id=a.visit_id
 	          WHERE a.tenant_id=$1 AND v.client_id=$2
 	UNION ALL SELECT 'client_document', id::text FROM client_documents WHERE tenant_id=$1 AND client_id=$2
+	UNION ALL SELECT 'client_absence', id::text FROM client_absences WHERE tenant_id=$1 AND client_id=$2
+	UNION ALL SELECT 'client_absence', entity_id::text FROM entity_changes
+	          WHERE tenant_id=$1 AND entity='client_absence' AND COALESCE(after, before) ->> 'client_id' = $2
 	UNION ALL SELECT 'care_proof', id::text FROM care_proofs WHERE tenant_id=$1 AND client_id=$2
 	UNION ALL SELECT 'budget_adjustment', id::text FROM client_budget_adjustments WHERE tenant_id=$1 AND client_id=$2
 	UNION ALL SELECT 'invoice', id::text FROM invoices WHERE tenant_id=$1 AND client_id=$2 AND status='draft'
@@ -108,6 +111,6 @@ func (t touched) redactTripLabels(tenantID string) stmt {
 // deletedWithRecord are the kinds of rows an erasure deletes by deleting the
 // record, whose history goes with them.
 var deletedWithRecord = map[Kind][]string{
-	Client:   {"client", "assignment", "visit", "visit_attachment", "client_document", "care_proof", "budget_adjustment", "invoice", "invoice_line"},
+	Client:   {"client", "assignment", "visit", "visit_attachment", "client_document", "client_absence", "care_proof", "budget_adjustment", "invoice", "invoice_line"},
 	Employee: {"employee", "assignment", "visit", "visit_attachment", "absence", "trip", "travel_statement"},
 }
