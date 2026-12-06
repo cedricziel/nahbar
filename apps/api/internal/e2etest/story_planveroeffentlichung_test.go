@@ -86,6 +86,25 @@ func TestStoriesPlanveroeffentlichung(t *testing.T) {
 		}
 	})
 
+	// Story: planveroeffentlichung: Verbindlicher Plan erkennbar
+	t.Run("Veröffentlichungszeitpunkt je Einsatz", func(t *testing.T) {
+		planned := w.plan(t, w.client(t)["id"].(string), w.petra.employeeID, "07:00", "07:30")
+		if planned["publishedAt"] != nil {
+			t.Fatalf("draft carries publishedAt %v", planned["publishedAt"])
+		}
+		before := time.Now().Add(-time.Minute)
+		w.publish(t, w.nicole)
+
+		v := planFind(w.visits(t, w.petra), planned["id"].(string))
+		if v == nil {
+			t.Fatal("Petra does not see the published visit")
+		}
+		at, err := time.Parse(time.RFC3339, fmt.Sprint(v["publishedAt"]))
+		if err != nil || at.Before(before) || at.After(time.Now().Add(time.Minute)) {
+			t.Fatalf("publishedAt %v, want the time Nicole published the week", v["publishedAt"])
+		}
+	})
+
 	// Story: planveroeffentlichung: Erinnerung vor der Frist
 	t.Run("Erinnerung vor der Frist", func(t *testing.T) {
 		wednesday := w.beforeWeek(5, 10)

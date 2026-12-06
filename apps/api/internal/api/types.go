@@ -376,8 +376,10 @@ type Visit struct {
 	DeviationComment string `json:"deviationComment"`
 	// When the visit was signed and where: "carer_device" at check-out,
 	// "client_app" in the client's own app; empty while unsigned.
-	SignedAt          *time.Time `json:"signedAt,omitempty"`
-	SignatureSource   string     `json:"signatureSource"`
+	SignedAt        *time.Time `json:"signedAt,omitempty"`
+	SignatureSource string     `json:"signatureSource"`
+	// PublishedAt is when the visit was last published; nil for a draft.
+	PublishedAt       *time.Time `json:"publishedAt,omitempty"`
 	employeeFirstName string
 }
 
