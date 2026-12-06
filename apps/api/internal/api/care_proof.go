@@ -385,6 +385,13 @@ func (e actionEnv) reloadProof(clientID string, month time.Time) (CareProof, *ac
 	return proof, nil
 }
 
+// releaseLockKey names the advisory lock that serialises the release of a month
+// against what its release reads: the release holds it exclusively, a change
+// to the paper note holds it shared.
+func (e actionEnv) releaseLockKey(month time.Time) string {
+	return e.Claims.TenantID + ":release:" + month.Format("2006-01")
+}
+
 // setPaperSignature notes, or withdraws the note, that the client's signature
 // for the month is on paper. Both leave an audit entry with who did it.
 func (e actionEnv) setPaperSignature(clientID, monthKey string, paper bool) (CareProof, *actionError) {
@@ -395,6 +402,12 @@ func (e actionEnv) setPaperSignature(clientID, monthKey string, paper bool) (Car
 	}
 	if !mustUUID(clientID) {
 		return CareProof{}, refuse(http.StatusNotFound, "client not found")
+	}
+	// A release that runs meanwhile waits for this change, and one that ran
+	// before is visible to it: the note never changes under a release that
+	// counted it.
+	if _, err := e.Q.Exec(e.Ctx, `SELECT pg_advisory_xact_lock_shared(hashtext($1))`, e.releaseLockKey(month)); err != nil {
+		return CareProof{}, refuse(http.StatusInternalServerError, "could not check the month")
 	}
 	if _, found, err := e.careProof(clientID, month, "leistungen.freigeben"); err != nil {
 		return CareProof{}, refuse(http.StatusInternalServerError, "could not load service proof")
@@ -554,8 +567,7 @@ func (e actionEnv) releaseMonth(monthKey string) (map[string]any, *actionError) 
 	if !ok {
 		return nil, refuse(http.StatusBadRequest, "month must be YYYY-MM")
 	}
-	if _, err := e.Q.Exec(e.Ctx, `SELECT pg_advisory_xact_lock(hashtext($1))`,
-		c.TenantID+":release:"+monthKey); err != nil {
+	if _, err := e.Q.Exec(e.Ctx, `SELECT pg_advisory_xact_lock(hashtext($1))`, e.releaseLockKey(month)); err != nil {
 		return nil, refuse(http.StatusInternalServerError, "could not lock the month")
 	}
 	open, err := e.openVisits(month)

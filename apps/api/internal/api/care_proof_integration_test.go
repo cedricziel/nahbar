@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"slices"
 	"strings"
 	"testing"
@@ -426,5 +427,53 @@ func TestCareProofHistoryKeepsTheSignatureOut(t *testing.T) {
 		if _, ok := c.After["signature_data"]; ok {
 			t.Fatalf("care proof history carries the signature image: %v", c.After)
 		}
+	}
+}
+
+// TestPaperNoteChangesWaitForARunningRelease holds the release lock of the
+// month the way a running release does and checks that withdrawing the note
+// waits for it, so a release never locks on a note that is gone a moment later.
+func TestPaperNoteChangesWaitForARunningRelease(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	month := careMonth()
+	e.addUnsignedVisit(t, fx, fx.ClientID, month, 3)
+	e.expect(t, 200, "PUT", "/api/v1/clients/"+fx.ClientID+"/care-proof/paper?month="+monthKey(month), fx.Tokens["office"], nil)
+
+	ctx := context.Background()
+	release, err := e.owner.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = release.Rollback(ctx) }()
+	if _, err := release.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext($1))`, fx.ID+":release:"+monthKey(month)); err != nil {
+		t.Fatal(err)
+	}
+
+	withdrawn := make(chan int, 1)
+	go func() {
+		status, _ := e.call(t, "DELETE", "/api/v1/clients/"+fx.ClientID+"/care-proof/paper?month="+monthKey(month), fx.Tokens["office"], nil)
+		withdrawn <- status
+	}()
+
+	deadline := time.Now().Add(10 * time.Second)
+	for e.scalar(t, `SELECT count(*)::text FROM pg_locks WHERE locktype='advisory' AND NOT granted`) == "0" {
+		select {
+		case status := <-withdrawn:
+			t.Fatalf("the withdrawal answered %d while a release held the month", status)
+		default:
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the withdrawal neither waited for the release nor finished")
+		}
+	}
+	if err := release.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if status := <-withdrawn; status != 200 {
+		t.Fatalf("withdrawal after the release finished: status %d, want 200", status)
+	}
+	if got := e.scalar(t, `SELECT (paper_at IS NULL)::text FROM care_proofs WHERE tenant_id=$1`, fx.ID); got != "true" {
+		t.Fatal("the paper note is still there")
 	}
 }
