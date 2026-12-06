@@ -335,8 +335,8 @@ Phase 1 · Jobs J12 · 0/3 AK erfüllt
 
 - ⏸ **AK1** Anmeldung auf einem neuen Gerät erst nach Freigabe durch die Teamleitung.
   - ⏸ [geraetefreigabe: Ablehnen](../../openspec/changes/geraetefreigabe/specs/geraetefreigabe/spec.md)
-  - ⏸ [geraetefreigabe: Anmeldung ohne Geräte-Kennung](../../openspec/changes/geraetefreigabe/specs/geraetefreigabe/spec.md)
-  - ⏸ [geraetefreigabe: Erstes Gerät bei der Einladung](../../openspec/changes/geraetefreigabe/specs/geraetefreigabe/spec.md)
+  - ✅ [geraetefreigabe: Anmeldung ohne Geräte-Kennung](../../openspec/changes/geraetefreigabe/specs/geraetefreigabe/spec.md)
+  - ✅ [geraetefreigabe: Erstes Gerät bei der Einladung](../../openspec/changes/geraetefreigabe/specs/geraetefreigabe/spec.md)
   - ⏸ [geraetefreigabe: Freigabe durch die Teamleitung](../../openspec/changes/geraetefreigabe/specs/geraetefreigabe/spec.md)
   - ⏸ [geraetefreigabe: Petra meldet sich auf einem neuen Telefon an](../../openspec/changes/geraetefreigabe/specs/geraetefreigabe/spec.md)
 - ⏸ **AK2** Freigegebene Geräte je Mitarbeiter sichtbar.
