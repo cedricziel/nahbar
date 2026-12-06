@@ -5,6 +5,7 @@ import 'models.dart';
 import 'notice_model.dart';
 import 'dashboard_model.dart';
 import 'utilization_model.dart';
+import 'work_day_model.dart';
 
 typedef Json = Map<String, dynamic>;
 
@@ -463,6 +464,14 @@ Notice noticeFromJson(Json row) => Notice(
   createdAt: row.timestamp('createdAt') ?? DateTime(1970),
   visitId: row.optionalText('visitId'),
   read: row.text('readAt').isNotEmpty,
+);
+
+WorkDay workDayFromJson(Json row) => WorkDay(
+  id: row.text('id'),
+  startedAt: row.timestamp('startedAt') ?? DateTime(1970),
+  endedAt: row.timestamp('endedAt'),
+  startOrt: row.text('startOrt'),
+  backfilled: row['backfilled'] == true,
 );
 
 ClientAbsence clientAbsenceFromJson(Json row) => ClientAbsence(
