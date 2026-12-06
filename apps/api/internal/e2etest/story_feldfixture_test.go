@@ -93,11 +93,17 @@ func newFeldFixture(t *testing.T, office *session, clientAt, homeAt feldSpot) *f
 // records the visits it materialises, keyed by hour.
 func (f *feldFixture) plan(t *testing.T, hours ...int) {
 	t.Helper()
+	f.planFor(t, 60, hours...)
+}
+
+// planFor is plan with assignments of the given length in minutes.
+func (f *feldFixture) planFor(t *testing.T, minutes int, hours ...int) {
+	t.Helper()
 	f.visits = map[int]feldVisit{}
 	for _, hour := range hours {
 		res := f.office.must(t, http.StatusCreated, "POST", "/api/v1/assignments", map[string]any{
 			"clientId": f.clientID, "employeeId": f.employeeID, "serviceTypeId": f.serviceTypeID,
-			"weekday": isoWeekday(f.day), "startTime": fmt.Sprintf("%02d:00", hour), "endTime": fmt.Sprintf("%02d:00", hour+1),
+			"weekday": isoWeekday(f.day), "startTime": fmt.Sprintf("%02d:00", hour), "endTime": fmt.Sprintf("%02d:%02d", hour+minutes/60, minutes%60),
 			"validFrom": day(f.day), "validTo": day(f.day), "active": true, "notes": e2ePrefix + " " + f.run,
 		}).object(t)
 		id := res["id"].(string)
