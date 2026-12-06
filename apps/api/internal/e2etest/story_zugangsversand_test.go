@@ -2,9 +2,14 @@
 
 package e2etest
 
-import "testing"
+import (
+	"net/http"
+	"testing"
+)
 
 func TestStoriesZugangsversand(t *testing.T) {
+	base := baseURL(t)
+	office := login(t, base, envOr("E2E_OFFICE_EMAIL", "demo@matthias.de"))
 	const noChannel = "kein E-Mail- und SMS-Versand im System (zugangsversand 1.1)"
 
 	// Story: zugangsversand: Petra hat E-Mail und Mobilnummer
@@ -17,10 +22,31 @@ func TestStoriesZugangsversand(t *testing.T) {
 	t.Run("Kein Kanal erreichbar", func(t *testing.T) { pending(t, noChannel) })
 
 	// Story: zugangsversand: Nicole sendet die Einladung erneut
-	t.Run("Nicole sendet die Einladung erneut", func(t *testing.T) { pending(t, noChannel) })
+	// No delivery channel exists yet, so the new link goes to Nicole, who
+	// hands it over (the spec's answer when no channel is reached).
+	t.Run("Nicole sendet die Einladung erneut", func(t *testing.T) {
+		nicole := storyTeamLead(t, base, office)
+		petra := inviteStoryAccount(t, office, "betreuungskraft")
+		again := nicole.must(t, http.StatusOK, "POST", "/api/v1/users/"+petra.id+"/invitation", nil).object(t)
+		token, _ := again["token"].(string)
+		if token == "" || token == petra.link {
+			t.Fatalf("no new link: %v", again)
+		}
+		anonymous(base).must(t, http.StatusBadRequest, "POST", "/api/v1/auth/set-password",
+			map[string]string{"token": petra.link, "password": storyPassword()})
+		petra.link = token
+		petra.signIn(t, base, petra.activate(t, base), http.StatusOK)
+	})
 
 	// Story: zugangsversand: Gesperrter Zugang
-	t.Run("Gesperrter Zugang", func(t *testing.T) { pending(t, "Route zum erneuten Senden fehlt (zugangsversand 1.3)") })
+	t.Run("Gesperrter Zugang", func(t *testing.T) {
+		nicole := storyTeamLead(t, base, office)
+		petra := inviteStoryAccount(t, office, "betreuungskraft")
+		office.must(t, http.StatusOK, "POST", "/api/v1/users/"+petra.id+"/block", nil)
+		if out := nicole.must(t, http.StatusConflict, "POST", "/api/v1/users/"+petra.id+"/invitation", nil).object(t); out["token"] != nil {
+			t.Fatalf("a blocked login got a link: %v", out)
+		}
+	})
 
 	// Story: zugangsversand: Petra setzt ihr Passwort selbst zurück
 	t.Run("Petra setzt ihr Passwort selbst zurück", func(t *testing.T) { pending(t, noChannel) })
