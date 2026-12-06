@@ -104,6 +104,7 @@ void main() {
           isIn([
             '/service-types',
             '/absences',
+            '/notices',
             '/visits',
             '/trips',
             '/travel-statements',

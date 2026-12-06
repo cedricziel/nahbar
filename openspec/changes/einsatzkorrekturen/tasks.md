@@ -22,7 +22,7 @@
 - [x] 3.2 Kurzfristig aus Absagezeitpunkt und Einsatztag ableiten, das Feld `shortNotice` der Anfrage entfällt; Verifikation: Story-Tests „Kundin sagt am Einsatztag ab“, „Dienst sagt am Einsatztag ab“, „Kundin sagt am Vortag ab“ ohne `pending`
 - [x] 3.3 Abrechnung nimmt einen Ausfall mit 60 Minuten zum Preis des Einsatztags auf, Leistungsnachweis zeigt „Ausfall (1 Stunde)“; Verifikation: Story-Tests „Ausfall zählt eine Stunde auch bei kürzerem Einsatz“ und „Ausfall steht in der Rechnung“ ohne `pending`
 - [x] 3.4 Hinweis an die Betreuungskraft bei Absage und Ausfall veröffentlichter Einsätze, ohne Grund im Text; setzt den Change `hinweise-in-der-app` voraus; Verifikation: Story-Tests „Petra erfährt von der Absage“ und „Absage eines Entwurfs“ ohne `pending`
-- [ ] 3.5 App: Absagedialog mit Zeitpunkt und Auswahl Kunde oder Dienst, Kennzeichen „Ausfall“; Verifikation: Widget-Test bei 320 px und 1280 px
+- [x] 3.5 App: Absagedialog mit Zeitpunkt und Auswahl Kunde oder Dienst, Kennzeichen „Ausfall“; Verifikation: Widget-Test bei 320 px und 1280 px
 
 ## 4. Verifikation und Auslieferung
 

@@ -1,0 +1,161 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:nahbar/app_state.dart';
+import 'package:nahbar/screens/field.dart';
+import 'package:nahbar/screens/shell.dart';
+import 'package:nahbar/theme.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/notices_backend.dart';
+
+const _sizes = [Size(320, 900), Size(1280, 900)];
+
+void main() {
+  setUpAll(() => initializeDateFormatting('de_DE'));
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  late AppState original;
+  setUp(() => original = appState);
+  tearDown(() => appState = original);
+
+  final cancelled = notice(
+    'n1',
+    'Einsatz bei Anna Müller, Dienstag, 09:00 Uhr, wurde vom Kunden abgesagt',
+  );
+  final suspended = notice(
+    'n2',
+    'Anna Müller ist vom 03.12. bis 10.12. abwesend, 2 Einsätze entfallen',
+    kind: 'visits_suspended',
+  );
+  final old = notice('n3', 'Ein älterer Hinweis', read: true);
+
+  test('the unread notices are the ones without a read time', () async {
+    final backend = NoticesBackend(notices: [cancelled, old]);
+    final state = await backend.signIn();
+
+    expect(state.notices.map((n) => n.id), ['n1', 'n3']);
+    expect(state.unreadNotices.map((n) => n.id), ['n1']);
+    expect(state.notices.first.visitId, 'v1');
+  });
+
+  test('reading a notice tells the API and keeps it as read', () async {
+    final backend = NoticesBackend(notices: [cancelled]);
+    final state = await backend.signIn();
+
+    await state.readNotice(state.notices.single);
+
+    expect(backend.sent.containsKey('POST /notices/n1/read'), isTrue);
+    expect(state.unreadNotices, isEmpty);
+    expect(state.notices.single.read, isTrue);
+  });
+
+  for (final size in _sizes) {
+    final width = size.width.toInt();
+
+    group('at $width px', () {
+      Future<NoticesBackend> openField(
+        WidgetTester tester,
+        List<Map<String, dynamic>> notices,
+      ) async {
+        final backend = NoticesBackend(notices: notices);
+        appState = (await tester.runAsync(backend.signIn))!;
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          MaterialApp.router(
+            theme: buildNahbarTheme(),
+            routerConfig: GoRouter(
+              routes: [
+                GoRoute(path: '/', builder: (_, _) => const FieldShell()),
+              ],
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        return backend;
+      }
+
+      testWidgets('Petra sees the hints on her day plan', (tester) async {
+        await openField(tester, [cancelled, suspended, old]);
+
+        expect(find.textContaining('wurde vom Kunden abgesagt'), findsOne);
+        expect(find.textContaining('2 Einsätze entfallen'), findsOne);
+        expect(find.text('Ein älterer Hinweis'), findsNothing);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('a hint can be marked as read and then disappears', (
+        tester,
+      ) async {
+        final backend = await openField(tester, [cancelled, suspended]);
+
+        await tester.tap(find.byTooltip('Als gelesen markieren').first);
+        await tester.pumpAndSettle();
+
+        expect(backend.sent.containsKey('POST /notices/n1/read'), isTrue);
+        expect(find.textContaining('wurde vom Kunden abgesagt'), findsNothing);
+        expect(find.textContaining('2 Einsätze entfallen'), findsOne);
+      });
+
+      testWidgets('no hints, no hint cards', (tester) async {
+        await openField(tester, [old]);
+
+        expect(find.byTooltip('Als gelesen markieren'), findsNothing);
+      });
+    });
+  }
+
+  group('the bell of the office', () {
+    Future<NoticesBackend> openShell(
+      WidgetTester tester,
+      List<Map<String, dynamic>> notices,
+    ) async {
+      final backend = NoticesBackend(role: 'office', notices: notices);
+      appState = (await tester.runAsync(backend.signIn))!;
+      tester.view.physicalSize = const Size(1400, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final router = GoRouter(
+        initialLocation: '/dashboard',
+        routes: [
+          GoRoute(path: '/login', builder: (_, _) => const Text('Login')),
+          ShellRoute(
+            builder: (_, state, child) =>
+                AdminShell(location: state.uri.path, child: child),
+            routes: [
+              GoRoute(
+                path: '/dashboard',
+                builder: (_, _) => const Text('Seite'),
+              ),
+            ],
+          ),
+        ],
+      );
+      await tester.pumpWidget(
+        MaterialApp.router(theme: buildNahbarTheme(), routerConfig: router),
+      );
+      await tester.pumpAndSettle();
+      return backend;
+    }
+
+    testWidgets('lists the unread hints and reads one on tap', (tester) async {
+      final backend = await openShell(tester, [cancelled, old]);
+
+      await tester.tap(find.byTooltip('Benachrichtigungen'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('wurde vom Kunden abgesagt'), findsOne);
+      expect(find.text('Ein älterer Hinweis'), findsNothing);
+
+      await tester.tap(find.textContaining('wurde vom Kunden abgesagt'));
+      await tester.pumpAndSettle();
+      expect(backend.sent.containsKey('POST /notices/n1/read'), isTrue);
+
+      await tester.tap(find.byTooltip('Benachrichtigungen'));
+      await tester.pumpAndSettle();
+      expect(find.text('Keine neuen Benachrichtigungen'), findsOne);
+    });
+  });
+}

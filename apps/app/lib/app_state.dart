@@ -9,11 +9,13 @@ import 'api_mapping.dart';
 import 'changes_model.dart';
 import 'billing_run_model.dart';
 import 'care_proof_model.dart';
+import 'client_absence_model.dart';
 import 'demo_data.dart';
 import 'device_files.dart';
 import 'download.dart';
 import 'file_saver.dart';
 import 'models.dart';
+import 'notice_model.dart';
 import 'modules_model.dart';
 import 'roles_model.dart';
 import 'offline_queue.dart';
@@ -260,6 +262,7 @@ class AppState extends ChangeNotifier {
       load(serviceTypes, _api.serviceTypes),
       load(payers, allClients ? _api.payers : null),
       load(absences, can('abwesenheiten.lesen') ? _api.absences : null),
+      load(notices, _api.notices),
       load(invoices, can('rechnungen.lesen') ? _api.invoices : null),
       load(
         visits,
@@ -339,6 +342,8 @@ class AppState extends ChangeNotifier {
     queue.clear();
     conflicts.clear();
     _attachments.clear();
+    notices.clear();
+    _clientAbsences.clear();
     currentUser = null;
     scheduleWeek = null;
     _api.token = null;
@@ -549,6 +554,78 @@ class AppState extends ChangeNotifier {
   late final List<Assignment> assignments = demoAssignments(clients);
   final List<Visit> visits = demoVisits();
   final List<Absence> absences = demoAbsences();
+
+  /// The hints of the signed-in person, newest first; the demo has none.
+  final List<Notice> notices = [];
+  List<Notice> get unreadNotices => [
+    for (final n in notices)
+      if (!n.read) n,
+  ];
+
+  /// Marks the notice as read for good; the API keeps only the own ones.
+  Future<void> readNotice(Notice notice) async {
+    if (!connected || notice.read) return;
+    await _save(
+      'notice-${notice.id}',
+      () => _api.readNotice(notice.id),
+      (_) => _replace(notices, (n) => n.id == notice.id, notice.asRead()),
+    );
+  }
+
+  final Map<String, List<ClientAbsence>> _clientAbsences = {};
+
+  /// The planned absences of the client, loaded by [loadClientAbsences].
+  List<ClientAbsence> clientAbsencesOf(String clientId) =>
+      List.unmodifiable(_clientAbsences[clientId] ?? const []);
+
+  Future<void> loadClientAbsences(String clientId) async {
+    if (!connected) return;
+    await _save(
+      'client-absences-$clientId',
+      () => _api.clientAbsences(clientId),
+      (items) => _clientAbsences[clientId] = items,
+    );
+  }
+
+  /// Captures a planned absence of [client]. The API suspends the visits in it
+  /// from tomorrow on and tells their carers; the visits are reloaded so the
+  /// plan shows them as suspended. An overlap or a past end is refused with
+  /// an [ApiError].
+  Future<ClientAbsenceResult> addClientAbsence(
+    Client client, {
+    required DateTime start,
+    required DateTime end,
+    required String reason,
+  }) async {
+    if (!connected) {
+      final absence = ClientAbsence(
+        id: const Uuid().v4(),
+        start: start,
+        end: end,
+        reason: reason,
+      );
+      (_clientAbsences[client.id] ??= []).insert(0, absence);
+      notifyListeners();
+      return ClientAbsenceResult(absence: absence, suspended: 0, undecided: []);
+    }
+    late ClientAbsenceResult result;
+    await _save(
+      'client-absences-${client.id}',
+      () => _api.createClientAbsence(
+        client.id,
+        start: start,
+        end: end,
+        reason: reason,
+      ),
+      (created) {
+        result = created;
+        (_clientAbsences[client.id] ??= []).insert(0, created.absence);
+      },
+    );
+    await refresh();
+    return result;
+  }
+
   late final List<Invoice> invoices = demoInvoices(clients);
   final List<Trip> trips = demoTrips();
   final List<TravelStatement> statements = demoStatements();
@@ -2114,24 +2191,38 @@ class AppState extends ChangeNotifier {
     return warnings;
   }
 
-  /// Marks [visit] as `cancelled` by the client or as `missed`. The API
-  /// refuses a visit that is done or already billed with an [ApiError].
+  /// Marks [visit] as `cancelled` by the client or the service, at
+  /// [cancelledAt], or as `missed`. A cancellation by the client on the day of
+  /// the visit counts as an outage. The API refuses a visit that is done or
+  /// already billed with an [ApiError].
   Future<void> cancelVisit(
     Visit visit, {
     required String status,
     required String reason,
-    bool shortNotice = false,
+    String? cancelledBy,
+    DateTime? cancelledAt,
   }) {
-    final short = shortNotice && status == 'cancelled';
+    final cancelled = status == 'cancelled';
     return _saveVisit(
       visit,
       () => _api.cancelVisit(
         visit.id,
         status: status,
         reason: reason,
-        shortNotice: short,
+        cancelledBy: cancelled ? cancelledBy : null,
+        cancelledAt: cancelled ? cancelledAt : null,
       ),
-      visit.copyWith(status: status, statusReason: reason, shortNotice: short),
+      visit.copyWith(
+        status: status,
+        statusReason: reason,
+        cancelledBy: cancelled ? cancelledBy : null,
+        cancelledAt: cancelled ? cancelledAt : null,
+        shortNotice:
+            cancelled &&
+            cancelledBy == 'client' &&
+            cancelledAt != null &&
+            apiDate(cancelledAt) == apiDate(visit.start),
+      ),
     );
   }
 

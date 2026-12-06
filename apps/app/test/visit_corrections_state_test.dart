@@ -14,29 +14,52 @@ void main() {
   final end = DateTime.utc(2026, 12, 1, 9, 30);
 
   test(
-    'cancelling sends status, reason and short notice and keeps them',
+    'cancelling sends who and when and keeps the answer of the API',
     () async {
       final backend = CorrectionsBackend();
       final state = await backend.signIn();
+      final at = DateTime.utc(2026, 12, 1, 7, 30);
 
       await state.cancelVisit(
         state.visits.single,
         status: 'cancelled',
         reason: 'Arzttermin',
-        shortNotice: true,
+        cancelledBy: 'client',
+        cancelledAt: at.toLocal(),
       );
 
       expect(backend.sent['POST /visits/v1/cancel'], {
         'status': 'cancelled',
         'reason': 'Arzttermin',
-        'shortNotice': true,
+        'cancelledBy': 'client',
+        'cancelledAt': at.toIso8601String(),
       });
       final visit = state.visits.single;
       expect(visit.status, 'cancelled');
       expect(visit.statusReason, 'Arzttermin');
-      expect(visit.shortNotice, isTrue);
+      expect(visit.cancelledBy, 'client');
+      expect(visit.cancelledAt?.toUtc(), at);
+      expect(visit.shortNotice, isTrue, reason: 'same day as the visit');
     },
   );
+
+  test('a missed visit names neither who nor when', () async {
+    final backend = CorrectionsBackend();
+    final state = await backend.signIn();
+
+    await state.cancelVisit(
+      state.visits.single,
+      status: 'missed',
+      reason: 'Kunde nicht angetroffen',
+      cancelledBy: 'client',
+      cancelledAt: DateTime.utc(2026, 12, 1, 7),
+    );
+
+    expect(backend.sent['POST /visits/v1/cancel'], {
+      'status': 'missed',
+      'reason': 'Kunde nicht angetroffen',
+    });
+  });
 
   test(
     'correcting times sends UTC timestamps and completes the visit',

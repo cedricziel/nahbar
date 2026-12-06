@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:nahbar/app_state.dart';
+import 'package:nahbar/models.dart';
 import 'package:nahbar/screens/field.dart';
 import 'package:nahbar/screens/visit_correction.dart';
 import 'package:nahbar/theme.dart';
@@ -80,7 +81,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Zeiten korrigieren'), findsOneWidget);
-        expect(find.text('Abgesagt (Kunde)'), findsOneWidget);
+        expect(find.text('Einsatz absagen'), findsOneWidget);
         expect(find.text('Nicht stattgefunden'), findsOneWidget);
       });
 
@@ -99,7 +100,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Zeiten korrigieren'), findsOneWidget);
-        expect(find.text('Abgesagt (Kunde)'), findsNothing);
+        expect(find.text('Einsatz absagen'), findsNothing);
       });
 
       testWidgets('a cancelled visit offers nothing and says why', (
@@ -114,7 +115,7 @@ void main() {
 
         expect(find.byTooltip('Einsatz korrigieren'), findsNothing);
         expect(find.text('Abgesagt'), findsWidgets);
-        expect(find.text('Arzttermin (kurzfristig)'), findsOneWidget);
+        expect(find.text('Arzttermin (Ausfall, 1 Stunde)'), findsOneWidget);
       });
 
       testWidgets('a missed visit shows its own status', (tester) async {
@@ -179,34 +180,60 @@ void main() {
         expect(find.text('Check-out vergessen'), findsOneWidget);
       });
 
-      testWidgets('a client cancellation can be marked as short notice', (
+      testWidgets('a cancellation names who cancelled and when', (
         tester,
       ) async {
         final backend = await openVisit(tester, size);
-        await choose(tester, 'Abgesagt (Kunde)');
+        await choose(tester, 'Einsatz absagen');
 
+        expect(find.text('Abgesagt von'), findsOneWidget);
+        expect(enabled(tester, save), isFalse);
         await tester.enterText(
           find.widgetWithText(TextField, 'Grund'),
           'Arzttermin',
         );
-        await tester.tap(find.text('Kurzfristig abgesagt'));
         await tester.pump();
         await tester.tap(save);
         await tester.pumpAndSettle();
 
+        // The visit is over, so the time starts at its beginning.
         expect(backend.sent['POST /visits/v1/cancel'], {
           'status': 'cancelled',
           'reason': 'Arzttermin',
-          'shortNotice': true,
+          'cancelledBy': 'client',
+          'cancelledAt': DateTime.utc(2026, 12, 1, 9).toIso8601String(),
         });
-        expect(find.text('Arzttermin (kurzfristig)'), findsOneWidget);
+        expect(find.text('Arzttermin (Ausfall, 1 Stunde)'), findsOneWidget);
+        expect(find.textContaining('Durch den Kunden'), findsOneWidget);
       });
 
-      testWidgets('a missed visit has no short-notice choice', (tester) async {
+      testWidgets('the service can be the one who cancelled', (tester) async {
+        final backend = await openVisit(tester, size);
+        await choose(tester, 'Einsatz absagen');
+
+        await tester.tap(find.text('Dienst'));
+        await tester.pump();
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Grund'),
+          'Krankmeldung',
+        );
+        await tester.pump();
+        await tester.tap(save);
+        await tester.pumpAndSettle();
+
+        expect(
+          (backend.sent['POST /visits/v1/cancel'] as Map)['cancelledBy'],
+          'service',
+        );
+        expect(find.text('Krankmeldung (Ausfall, 1 Stunde)'), findsNothing);
+        expect(find.textContaining('Durch den Dienst'), findsOneWidget);
+      });
+
+      testWidgets('a missed visit has no who and no time', (tester) async {
         final backend = await openVisit(tester, size);
         await choose(tester, 'Nicht stattgefunden');
 
-        expect(find.text('Kurzfristig abgesagt'), findsNothing);
+        expect(find.text('Abgesagt von'), findsNothing);
         expect(enabled(tester, save), isFalse);
         await tester.enterText(
           find.widgetWithText(TextField, 'Grund'),
@@ -219,8 +246,21 @@ void main() {
         expect(backend.sent['POST /visits/v1/cancel'], {
           'status': 'missed',
           'reason': 'Kunde nicht angetroffen',
-          'shortNotice': false,
         });
+      });
+
+      testWidgets('a visit suspended by an absence says so', (tester) async {
+        await openVisit(
+          tester,
+          size,
+          status: 'cancelled',
+          extra: {'statusReason': 'Kunde abwesend', 'cancelledBy': 'absence'},
+        );
+
+        expect(find.byTooltip('Einsatz korrigieren'), findsNothing);
+        expect(find.text('Ausgesetzt'), findsOneWidget);
+        expect(find.text('Kunde abwesend'), findsOneWidget);
+        expect(find.textContaining('Durch den'), findsNothing);
       });
 
       testWidgets('the German refusal of the API stays in the dialog', (
@@ -287,6 +327,44 @@ void main() {
           now: now,
         ),
         contains('Zukunft'),
+      );
+    });
+  });
+
+  group('cancellationProblem', () {
+    final now = DateTime(2026, 12, 5, 12);
+    final visit = Visit(
+      id: 'v',
+      clientName: 'Anna Müller',
+      address: '',
+      serviceName: '',
+      employeeName: '',
+      start: DateTime(2026, 12, 5, 14),
+      end: DateTime(2026, 12, 5, 15),
+    );
+
+    test('accepts a cancellation before the visit ends', () {
+      expect(
+        cancellationProblem(visit, DateTime(2026, 12, 5, 8), now: now),
+        isNull,
+      );
+    });
+
+    test('refuses a time in the future', () {
+      expect(
+        cancellationProblem(visit, DateTime(2026, 12, 5, 13), now: now),
+        contains('Zukunft'),
+      );
+    });
+
+    test('refuses a time after the end of the visit', () {
+      expect(
+        cancellationProblem(
+          visit,
+          DateTime(2026, 12, 5, 15, 30),
+          now: DateTime(2026, 12, 6),
+        ),
+        contains('Ende des Einsatzes'),
       );
     });
   });

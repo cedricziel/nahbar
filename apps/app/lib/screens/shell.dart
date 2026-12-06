@@ -742,15 +742,29 @@ class _NotificationsButton extends StatelessWidget {
   const _NotificationsButton();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: appState,
+    builder: (context, _) => _menu(context),
+  );
+
+  Widget _menu(BuildContext context) {
     final requests = appState.pendingAbsences;
     final showVacation = mayOpen(appState.access, '/vacation');
+    final vacationRequests = showVacation ? requests : 0;
+    final notices = appState.unreadNotices;
     return PopupMenuButton<String>(
       tooltip: 'Benachrichtigungen',
       position: PopupMenuPosition.under,
-      onSelected: context.go,
+      onSelected: (value) {
+        if (value.startsWith('/')) {
+          context.go(value);
+        } else if (notices.where((n) => n.id == value).firstOrNull
+            case final notice?) {
+          runApiAction(context, () => appState.readNotice(notice));
+        }
+      },
       itemBuilder: (_) => [
-        if (requests > 0 && showVacation)
+        if (vacationRequests > 0)
           PopupMenuItem(
             value: '/vacation',
             child: ListTile(
@@ -762,8 +776,18 @@ class _NotificationsButton extends StatelessWidget {
                     : '$requests Urlaubsanträge warten auf Freigabe',
               ),
             ),
-          )
-        else
+          ),
+        for (final notice in notices)
+          PopupMenuItem(
+            value: notice.id,
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.event_busy_outlined),
+              title: Text(notice.text),
+              subtitle: const Text('Tippen, um als gelesen zu markieren'),
+            ),
+          ),
+        if (vacationRequests == 0 && notices.isEmpty)
           const PopupMenuItem(
             enabled: false,
             child: Text('Keine neuen Benachrichtigungen'),
@@ -772,7 +796,7 @@ class _NotificationsButton extends StatelessWidget {
       child: _IconBadge(
         icon: Icons.notifications_none,
         color: NahbarColors.muted,
-        badge: showVacation ? requests : 0,
+        badge: vacationRequests + notices.length,
       ),
     );
   }

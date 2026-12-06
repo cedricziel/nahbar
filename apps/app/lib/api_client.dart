@@ -15,6 +15,8 @@ import 'changes_model.dart';
 import 'modules_model.dart';
 import 'roles_model.dart';
 import 'billing_run_model.dart';
+import 'client_absence_model.dart';
+import 'notice_model.dart';
 import 'care_proof_model.dart';
 import 'month_release_model.dart';
 import 'visit_review_model.dart';
@@ -419,6 +421,30 @@ class ApiClient {
       _list('/service-types', serviceTypeFromJson);
   Future<List<Payer>> payers() => _list('/payers', payerFromJson);
   Future<List<Absence>> absences() => _list('/absences', absenceFromJson);
+  Future<List<Notice>> notices() => _list('/notices', noticeFromJson);
+
+  Future<void> readNotice(String id) => _request('/notices/$id/read', data: {});
+
+  Future<List<ClientAbsence>> clientAbsences(String clientId) =>
+      _list('/clients/$clientId/absences', clientAbsenceFromJson);
+
+  /// Captures a planned absence of the client; the API suspends the client's
+  /// visits in it from tomorrow on.
+  Future<ClientAbsenceResult> createClientAbsence(
+    String clientId, {
+    required DateTime start,
+    required DateTime end,
+    required String reason,
+  }) async => clientAbsenceResultFromJson(
+    await _request(
+      '/clients/$clientId/absences',
+      data: {
+        'startDate': apiDate(start),
+        'endDate': apiDate(end),
+        'reason': reason,
+      },
+    ),
+  );
 
   /// The year's vacation figures of one employee (current year by default).
   Future<VacationBalance> vacationBalance(
@@ -602,17 +628,25 @@ class ApiClient {
     if (lockedMonthReason.isNotEmpty) 'lockedMonthReason': lockedMonthReason,
   };
 
-  /// Marks a planned or running visit as `cancelled` (by the client) or
-  /// `missed`.
+  /// Marks a planned or running visit as `cancelled` or `missed`. A
+  /// cancellation names who cancelled, `client` or `service`, and when; the
+  /// API decides from them whether it counts as an outage.
   Future<Visit> cancelVisit(
     String visitId, {
     required String status,
     required String reason,
-    required bool shortNotice,
+    String? cancelledBy,
+    DateTime? cancelledAt,
   }) async => visitFromJson(
     await _request(
       '/visits/$visitId/cancel',
-      data: {'status': status, 'reason': reason, 'shortNotice': shortNotice},
+      data: {
+        'status': status,
+        'reason': reason,
+        'cancelledBy': ?cancelledBy,
+        if (cancelledAt != null)
+          'cancelledAt': cancelledAt.toUtc().toIso8601String(),
+      },
     ),
   );
 
