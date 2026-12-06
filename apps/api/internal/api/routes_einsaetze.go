@@ -14,6 +14,10 @@ func (s *Server) einsaetzeRoutes(m moduleRouter) {
 	m.post("/visits/{id}/attachments", "anhaenge.hochladen", s.idempotent(s.uploadAttachment))
 	m.get("/visits/{id}/attachments/{attachmentId}", "anhaenge.lesen", s.downloadAttachment)
 
+	m.get("/work-days", "einsaetze.lesen", s.listWorkDays)
+	m.post("/work-days/start", "einsaetze.durchfuehren", s.idempotent(s.startWorkDay))
+	m.post("/work-days/{id}/end", "einsaetze.durchfuehren", s.idempotent(s.endWorkDay))
+
 	m.get("/clients/{id}/proof.pdf", "leistungsnachweise.lesen", s.clientProofPDF)
 
 	m.post("/visits/{id}/client-signature", "leistungsnachweise.lesen", s.signVisitAsClient)
