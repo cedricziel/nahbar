@@ -133,9 +133,9 @@ func (s *Server) getInvoice(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, item)
 }
 
-// billedMinutes is the duration of visit v rounded up to started quarter hours,
+// billedMinutes is the duration of visit v in whole minutes, rounded up to started quarter hours,
 // per visit rather than per invoice line. Actual times stay untouched.
-const billedMinutes = `(CEIL(EXTRACT(EPOCH FROM (v.actual_end - v.actual_start)) / 900.0) * 15)`
+const billedMinutes = `(CEIL(FLOOR(EXTRACT(EPOCH FROM (v.actual_end - v.actual_start)) / 60) / 15.0) * 15)`
 
 // billableGroup is the billable time of one service type at one price.
 type billableGroup struct {
