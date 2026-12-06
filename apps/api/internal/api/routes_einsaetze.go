@@ -22,6 +22,7 @@ func (s *Server) einsaetzeRoutes(m moduleRouter) {
 	m.put("/clients/{id}/care-proof/paper", "leistungen.freigeben", s.notePaperSignature)
 	m.delete("/clients/{id}/care-proof/paper", "leistungen.freigeben", s.withdrawPaperSignature)
 	m.get("/care-proofs", "leistungen.freigeben", s.listCareProofs)
+	m.get("/care-proofs/overview", "leistungen.freigeben", s.careProofOverview)
 	m.post("/care-proofs/release", "leistungen.freigeben", s.releaseMonth)
 
 	m.get("/visit-review", "leistungen.freigeben", s.listVisitReview)
