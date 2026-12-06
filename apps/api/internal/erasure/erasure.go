@@ -282,6 +282,20 @@ func run(ctx context.Context, db DB, stmts ...stmt) error {
 	return nil
 }
 
+// deleteNotices deletes the notices that name the record: those to its logins
+// and, for a client, those about its visits. A notice's text names client, day
+// and time, so it goes with the person it is about, and before the visit
+// deletion that would only detach it.
+func deleteNotices(tenantID string, p Plan) stmt {
+	if p.Kind == Client {
+		return q(`DELETE FROM notices n WHERE n.tenant_id=$1
+			AND (n.visit_id IN (SELECT id FROM visits WHERE tenant_id=$1 AND client_id=$2)
+			  OR n.user_id IN (SELECT id FROM users WHERE tenant_id=$1 AND client_id=$2))`, tenantID, p.ID)
+	}
+	return q(`DELETE FROM notices n WHERE n.tenant_id=$1
+		AND n.user_id IN (SELECT id FROM users WHERE tenant_id=$1 AND employee_id=$2)`, tenantID, p.ID)
+}
+
 func deleteRecord(ctx context.Context, db DB, tenantID string, p Plan) error {
 	if err := scrubAudit(ctx, db, tenantID, p); err != nil {
 		return err
@@ -290,9 +304,10 @@ func deleteRecord(ctx context.Context, db DB, tenantID string, p Plan) error {
 	if err != nil {
 		return err
 	}
-	stmts := []stmt{q(`SELECT erase_logins(NULL, $1::uuid)`, p.ID), q(`DELETE FROM employees WHERE tenant_id=$1 AND id=$2`, tenantID, p.ID)}
+	stmts := []stmt{deleteNotices(tenantID, p), q(`SELECT erase_logins(NULL, $1::uuid)`, p.ID), q(`DELETE FROM employees WHERE tenant_id=$1 AND id=$2`, tenantID, p.ID)}
 	if p.Kind == Client {
 		stmts = []stmt{
+			deleteNotices(tenantID, p),
 			q(`SELECT erase_logins($1::uuid, NULL)`, p.ID),
 			q(`DELETE FROM invoices WHERE tenant_id=$1 AND client_id=$2 AND status='draft'`, tenantID, p.ID),
 			q(`DELETE FROM clients WHERE tenant_id=$1 AND id=$2`, tenantID, p.ID),
@@ -314,6 +329,7 @@ func archive(ctx context.Context, db DB, tenantID string, p Plan, now time.Time)
 			 WHERE tenant_id=$1 AND id=$2`, tenantID, p.ID, now),
 			q(`UPDATE assignments SET notes='' WHERE tenant_id=$1 AND client_id=$2`, tenantID, p.ID),
 			q(`DELETE FROM invoices WHERE tenant_id=$1 AND client_id=$2 AND status='draft'`, tenantID, p.ID),
+			deleteNotices(tenantID, p),
 			q(`SELECT erase_logins($1::uuid, NULL)`, p.ID),
 			rows.scrub(tenantID, "client", "phone", "email", "notes", "contacts"),
 			rows.scrub(tenantID, "assignment", "notes"),
@@ -323,6 +339,7 @@ func archive(ctx context.Context, db DB, tenantID string, p Plan, now time.Time)
 		q(`UPDATE employees SET archived_at=$3, active=false, email='', phone='', qualifications='[]'
 		 WHERE tenant_id=$1 AND id=$2`, tenantID, p.ID, now),
 		q(`UPDATE absences SET note='' WHERE tenant_id=$1 AND employee_id=$2`, tenantID, p.ID),
+		deleteNotices(tenantID, p),
 		q(`SELECT erase_logins(NULL, $1::uuid)`, p.ID),
 		rows.scrub(tenantID, "employee", "email", "phone", "qualifications"),
 		rows.scrub(tenantID, "absence", "note"),
@@ -336,12 +353,12 @@ func eraseCareRecords(ctx context.Context, db DB, tenantID string, p Plan, now t
 	}
 	return run(ctx, db, append([]stmt{
 		q(`SELECT erase_visit_attachments($1::uuid)`, p.ID),
-		q(`UPDATE visits SET notes='', signature_data='', photo_urls='[]', voice_note_url=''
+		q(`UPDATE visits SET notes='', signature_data='', photo_urls='[]', voice_note_url='', status_reason=''
 		 WHERE tenant_id=$1 AND client_id=$2`, tenantID, p.ID),
 		q(`UPDATE care_proofs SET signature_data='' WHERE tenant_id=$1 AND client_id=$2`, tenantID, p.ID),
 		q(`UPDATE clients SET care_records_erased_at=$3 WHERE tenant_id=$1 AND id=$2`, tenantID, p.ID, now),
 	}, append(rows.forget(tenantID, "visit_attachment"),
-		rows.scrub(tenantID, "visit", "notes", "signature_data", "photo_urls", "voice_note_url"))...)...)
+		rows.scrub(tenantID, "visit", "notes", "signature_data", "photo_urls", "voice_note_url", "status_reason"))...)...)
 }
 
 // GeneralLabel maps a stored trip label (column col of trips, joined with
