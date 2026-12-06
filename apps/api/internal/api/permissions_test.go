@@ -118,6 +118,8 @@ var legacyRoutes = []legacyRoute{
 	{"POST", "/schedule/publish", officePDLTeamlead, "dienstplan.bearbeiten"},
 	{"GET", "/clients/{id}/absences", officePDLTeamlead, "dienstplan.bearbeiten"},
 	{"POST", "/clients/{id}/absences", officePDLTeamlead, "dienstplan.bearbeiten"},
+	{"PUT", "/clients/{id}/absences/{absenceId}", officePDLTeamlead, "dienstplan.bearbeiten"},
+	{"DELETE", "/clients/{id}/absences/{absenceId}", officePDLTeamlead, "dienstplan.bearbeiten"},
 	{"GET", "/utilization", officePDLTeamlead, "dienstplan.lesen"},
 	{"GET", "/utilization/{id}", officePDLTeamlead, "dienstplan.lesen"},
 

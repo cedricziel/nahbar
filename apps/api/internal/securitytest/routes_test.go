@@ -134,6 +134,8 @@ var routes = []route{
 	{Method: "POST", Pattern: "/api/v1/schedule/publish", Roles: officePDLTeamlead},
 	{Method: "GET", Pattern: "/api/v1/clients/{id}/absences", Roles: officePDLTeamlead, Kind: "client"},
 	{Method: "POST", Pattern: "/api/v1/clients/{id}/absences", Roles: officePDLTeamlead, Kind: "client"},
+	{Method: "PUT", Pattern: "/api/v1/clients/{id}/absences/{absenceId}", Roles: officePDLTeamlead, Kind: "client"},
+	{Method: "DELETE", Pattern: "/api/v1/clients/{id}/absences/{absenceId}", Roles: officePDLTeamlead, Kind: "client"},
 	{Method: "GET", Pattern: "/api/v1/utilization", Roles: officePDLTeamlead},
 	{Method: "GET", Pattern: "/api/v1/utilization/{id}", Roles: officePDLTeamlead, Kind: "employee"},
 

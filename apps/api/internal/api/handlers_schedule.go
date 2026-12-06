@@ -569,6 +569,12 @@ func (s *Server) ensureVisits(r *http.Request, tenantID, assignmentID string) {
 		to = *validTo
 	}
 	env := s.env(r)
+	// A capture of an absence holds the client's row until it commits. Waiting
+	// for it makes the read of the absences below see it; without the lock a
+	// visit of the series could be born planned inside an absence just recorded.
+	if _, err := s.q(r).Exec(r.Context(), `SELECT 1 FROM clients WHERE tenant_id=$1 AND id=$2 FOR SHARE`, tenantID, clientID); err != nil {
+		return
+	}
 	absences, err := env.absenceSpans(clientID, from, to)
 	if err != nil {
 		return
@@ -614,8 +620,9 @@ func (s *Server) ensureVisits(r *http.Request, tenantID, assignmentID string) {
 		}
 		_, _ = s.q(r).Exec(r.Context(), `
 			INSERT INTO visits (tenant_id, assignment_id, client_id, employee_id, service_type_id,
-				planned_start, planned_end, status, status_reason, cancelled_by, cancelled_at, price_cents)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,$9,$10,$11,CASE WHEN $11='' THEN NULL ELSE now() END,service_price_at($5, $8::date))`,
+				planned_start, planned_end, status, status_reason, cancelled_by, cancelled_at, reviewed_at, price_cents)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$9,$10,$11,CASE WHEN $11='' THEN NULL ELSE now() END,
+				CASE WHEN $11='' THEN NULL ELSE now() END,service_price_at($5, $8::date))`,
 			tenantID, assignmentID, clientID, employeeID, serviceTypeID, start, end, d.Format("2006-01-02"),
 			status, reason, by)
 	}
