@@ -133,6 +133,10 @@ func (s *Server) getInvoice(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, item)
 }
 
+// billedMinutes is the duration of visit v rounded up to started quarter hours,
+// per visit rather than per invoice line. Actual times stay untouched.
+const billedMinutes = `(CEIL(EXTRACT(EPOCH FROM (v.actual_end - v.actual_start)) / 900.0) * 15)`
+
 // billableGroup is the billable time of one service type at one price.
 type billableGroup struct {
 	ServiceID string
@@ -233,7 +237,7 @@ func (e actionEnv) planInvoice(req generateInvoiceRequest) (billingPlan, *action
 
 	rows, err := e.Q.Query(e.Ctx, `
 		SELECT v.service_type_id::text, s.name, v.price_cents,
-		       ROUND(SUM(EXTRACT(EPOCH FROM (v.actual_end - v.actual_start)) / 60.0))::int AS minutes,
+		       SUM(`+billedMinutes+`)::int AS minutes,
 		       COUNT(*)::int, COUNT(*) FILTER (WHERE v.signature_data='')::int
 		FROM visits v JOIN service_types s ON s.id=v.service_type_id
 		WHERE v.tenant_id=$1 AND v.client_id=$2 AND `+billableVisit+`

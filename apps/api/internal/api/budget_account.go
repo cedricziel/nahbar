@@ -16,8 +16,9 @@ import (
 	"matthias/api/internal/budget"
 )
 
-// visitAmount is the unrounded amount of one visit in cents.
-const visitAmount = `v.price_cents * EXTRACT(EPOCH FROM (v.actual_end - v.actual_start)) / 3600.0`
+// visitAmount is the unrounded amount of one visit in cents, for the minutes
+// the invoice bills.
+const visitAmount = `v.price_cents * ` + billedMinutes + ` / 60.0`
 
 // serviceMonth is the calendar month of a visit in the tenant's time zone.
 const serviceMonth = `date_trunc('month', v.planned_start AT TIME ZONE '` + tripTimezone + `')::date`

@@ -170,15 +170,15 @@ func TestInvoiceUsesTheBudgetWithTheInvoicedAmount(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
 	e.setBankDetails(t, fx.ID)
-	e.exec(t, `UPDATE clients SET start_date='2026-03-01', budget_cents=1502 WHERE id=$1`, fx.ClientID)
-	// Each 10-minute visit at 30,03 €/h rounds to 5,01 €; the line bills 30 minutes as 15,02 €.
+	e.exec(t, `UPDATE clients SET start_date='2026-03-01', budget_cents=2252 WHERE id=$1`, fx.ClientID)
+	// Each 15-minute visit at 30,03 €/h rounds to 7,51 €; the line bills 45 minutes as 22,52 €.
 	for d := 2; d <= 4; d++ {
-		v := e.addVisit(t, fx, fx.ClientID, "completed", time.Date(2026, 3, d, 9, 0, 0, 0, time.UTC), 10)
+		v := e.addVisit(t, fx, fx.ClientID, "completed", time.Date(2026, 3, d, 9, 0, 0, 0, time.UTC), 15)
 		e.exec(t, `UPDATE visits SET price_cents=3003 WHERE id=$1`, v)
 	}
 	id := e.generate(t, fx, fx.ClientID, "2026-03-01", "2026-03-31")
 	e.expect(t, 200, "POST", "/api/v1/invoices/"+id+"/issue", fx.Tokens["office"], nil)
-	if mar := month(e.budgetAccount(t, fx, fx.ClientID, 2026), 2); mar["billedCents"] != 1502.0 || mar["uncoveredCents"] != 0.0 {
+	if mar := month(e.budgetAccount(t, fx, fx.ClientID, 2026), 2); mar["billedCents"] != 2252.0 || mar["uncoveredCents"] != 0.0 {
 		t.Fatalf("march: %v", mar)
 	}
 }
