@@ -431,7 +431,7 @@ Visit visitFromJson(Json row) => Visit(
   actualStart: row.timestamp('actualStart'),
   actualEnd: row.timestamp('actualEnd'),
   status: row.text('status'),
-  signature: row.text('signatureData').isNotEmpty,
+  signature: row['signed'] == true || row.text('signatureData').isNotEmpty,
   signatureData: row.text('signatureData'),
   notes: row.text('notes'),
   publishState: row.text('publishState').isEmpty

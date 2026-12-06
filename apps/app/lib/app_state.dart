@@ -8,6 +8,7 @@ import 'api_client.dart';
 import 'api_mapping.dart';
 import 'changes_model.dart';
 import 'billing_run_model.dart';
+import 'care_proof_model.dart';
 import 'demo_data.dart';
 import 'device_files.dart';
 import 'download.dart';
@@ -864,6 +865,92 @@ class AppState extends ChangeNotifier {
     await saveFile(
       await _api.download(path, query: query, receiveTimeout: receiveTimeout),
     );
+  }
+
+  /// Whether the session sees where signatures are missing and notes paper
+  /// signatures.
+  bool get canReviewProofs => can('leistungen.freigeben');
+
+  final _demoSignedMonths = <String>{};
+  final _demoPaperMonths = <String>{};
+  String _demoMonthKey(String clientId, DateTime month) =>
+      '$clientId|${apiMonth(month)}';
+
+  /// The demo derives a proof from its visits; the API does it for a session.
+  CareProof _demoProof(Client client, DateTime month) {
+    final completed = visits.where(
+      (v) =>
+          v.belongsTo(client) &&
+          v.status == 'completed' &&
+          v.start.year == month.year &&
+          v.start.month == month.month,
+    );
+    final key = _demoMonthKey(client.id, month);
+    final unsigned = [
+      for (final v in completed)
+        if (!v.signature) v.id,
+    ];
+    final signed = _demoSignedMonths.contains(key);
+    final paper = _demoPaperMonths.contains(key);
+    return CareProof(
+      clientId: client.id,
+      clientName: client.name,
+      month: DateTime(month.year, month.month),
+      status: signed || paper || (completed.isNotEmpty && unsigned.isEmpty)
+          ? ProofStatus.signed
+          : ProofStatus.open,
+      visitCount: completed.length,
+      unsignedVisitIds: unsigned,
+      signedAt: signed ? DateTime.now() : null,
+      paperAt: paper ? DateTime.now() : null,
+    );
+  }
+
+  /// The service proof of [client] for [month].
+  Future<CareProof> careProofOf(Client client, DateTime month) async =>
+      connected ? _api.careProof(client.id, month) : _demoProof(client, month);
+
+  /// The own client signs the completed [visit] with the PNG data URL
+  /// [signatureData].
+  Future<void> signOwnVisit(Visit visit, String signatureData) => _saveVisit(
+    visit,
+    () => _api.signVisit(visit.id, signatureData),
+    visit.copyWith(signature: true),
+  );
+
+  /// The own client signs the whole [month].
+  Future<CareProof> signOwnMonth(DateTime month, String signatureData) async {
+    final client = ownClient;
+    if (client == null) throw const ApiError('Kein Kunde zugeordnet.');
+    if (connected) return _api.signCareProof(client.id, month, signatureData);
+    _demoSignedMonths.add(_demoMonthKey(client.id, month));
+    return _demoProof(client, month);
+  }
+
+  /// The clients with completed visits in [month] whose proof is still open.
+  Future<List<CareProof>> missingSignatures(DateTime month) async {
+    if (connected) return _api.missingSignatures(month);
+    return [
+      for (final c in clients)
+        if (_demoProof(c, month) case final p
+            when p.visitCount > 0 && p.status == ProofStatus.open)
+          p,
+    ];
+  }
+
+  /// Notes, or withdraws, that the signature of the client for [month] is on
+  /// paper.
+  Future<void> setPaperSignature(
+    String clientId,
+    DateTime month, {
+    required bool paper,
+  }) async {
+    if (connected) {
+      await _api.setPaperSignature(clientId, month, paper: paper);
+      return;
+    }
+    final key = _demoMonthKey(clientId, month);
+    paper ? _demoPaperMonths.add(key) : _demoPaperMonths.remove(key);
   }
 
   Future<List<BillingRunGroup>> billingRunPreview(DateTime month) =>
