@@ -116,9 +116,11 @@ var exportSections = map[erasure.Kind][]exportSection{
 			FROM trips t WHERE t.tenant_id=$1 AND t.employee_id=$2`},
 		{"reisekostenabrechnungen.json", `SELECT COALESCE(jsonb_agg(to_jsonb(s) ORDER BY s.period_start, s.id), '[]')
 			FROM travel_statements s WHERE s.tenant_id=$1 AND s.employee_id=$2`},
+		{"arbeitstage.json", `SELECT COALESCE(jsonb_agg(to_jsonb(w) - 'tenant_id' ORDER BY w.started_at, w.id), '[]')
+			FROM work_days w WHERE w.tenant_id=$1 AND w.employee_id=$2`},
 		{"zugaenge.json", loginsJSON("employee_id")},
 		{"hinweise.json", noticesJSON("employee_id")},
-		{"protokoll.json", auditJSON("employee_id", "assignments", "absences", "trips", "travel_statements")},
+		{"protokoll.json", auditJSON("employee_id", "assignments", "absences", "trips", "travel_statements", "work_days")},
 	},
 }
 
