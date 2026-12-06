@@ -24,25 +24,26 @@ type LoginResponse struct {
 }
 
 type Tenant struct {
-	ID            string  `json:"id"`
-	Name          string  `json:"name"`
-	Slug          string  `json:"slug"`
-	Street        string  `json:"street"`
-	Zip           string  `json:"zip"`
-	City          string  `json:"city"`
-	Phone         string  `json:"phone"`
-	Email         string  `json:"email"`
-	TaxID         string  `json:"taxId"`
-	IKNumber      string  `json:"ikNumber"`
-	LogoURL       string  `json:"logoUrl"`
-	OfficeAddress string  `json:"officeAddress"`
-	OfficeLat     float64 `json:"officeLat"`
-	OfficeLng     float64 `json:"officeLng"`
-	AccountHolder string  `json:"accountHolder"`
-	IBAN          string  `json:"iban"`
-	BIC           string  `json:"bic"`
-	BankName      string  `json:"bankName"`
-	InvoiceFooter string  `json:"invoiceFooter"`
+	DeviceApproval bool    `json:"deviceApproval"`
+	ID             string  `json:"id"`
+	Name           string  `json:"name"`
+	Slug           string  `json:"slug"`
+	Street         string  `json:"street"`
+	Zip            string  `json:"zip"`
+	City           string  `json:"city"`
+	Phone          string  `json:"phone"`
+	Email          string  `json:"email"`
+	TaxID          string  `json:"taxId"`
+	IKNumber       string  `json:"ikNumber"`
+	LogoURL        string  `json:"logoUrl"`
+	OfficeAddress  string  `json:"officeAddress"`
+	OfficeLat      float64 `json:"officeLat"`
+	OfficeLng      float64 `json:"officeLng"`
+	AccountHolder  string  `json:"accountHolder"`
+	IBAN           string  `json:"iban"`
+	BIC            string  `json:"bic"`
+	BankName       string  `json:"bankName"`
+	InvoiceFooter  string  `json:"invoiceFooter"`
 	// Retention periods in years for care and billing records (#139).
 	CareRecordRetentionYears    int `json:"careRecordRetentionYears"`
 	BillingRecordRetentionYears int `json:"billingRecordRetentionYears"`

@@ -58,7 +58,8 @@ void main() {
     expect(state.connected, isFalse);
     expect(await root.exists(), isFalse);
     await prefs.reload();
-    expect(prefs.getKeys(), {'nahbar.offline.someone-else'});
+    // The device key belongs to the device, not to the user.
+    expect(prefs.getKeys(), {'nahbar.offline.someone-else', 'nahbar.deviceId'});
 
     backend.up = true;
     final next = await signedIn(backend);

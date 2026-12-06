@@ -1,17 +1,20 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"net/http"
 
 	"github.com/jackc/pgx/v5"
 
 	"matthias/api/internal/auth"
+	"matthias/api/internal/db"
 )
 
 type setPasswordRequest struct {
 	Token    string `json:"token"`
 	Password string `json:"password"`
+	device
 }
 
 // setPassword redeems an invitation or reset link. Unknown, used, expired
@@ -38,9 +41,9 @@ func (s *Server) setPassword(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not hash password")
 		return
 	}
-	var userID string
-	err = s.db.QueryRow(r.Context(), `SELECT user_id::text FROM redeem_password_token($1, $2)`,
-		hashAPIKey(req.Token), hash).Scan(&userID)
+	err = pgx.BeginFunc(r.Context(), s.db, func(tx pgx.Tx) error {
+		return redeemLink(r.Context(), tx, hashAPIKey(req.Token), hash, req.normalized())
+	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		fail(w, http.StatusBadRequest, "invalid or expired link")
 		return
@@ -111,4 +114,26 @@ func (s *Server) takeFailureSlot(w http.ResponseWriter, key string) (refund func
 		fail(w, http.StatusTooManyRequests, "too many failed attempts, try again later")
 	}
 	return refund, ok
+}
+
+// redeemLink sets the password of the link's login. The device an invitation
+// is redeemed on becomes the login's first approved device.
+func redeemLink(ctx context.Context, tx pgx.Tx, tokenHash, passwordHash string, d device) error {
+	var userID, tenantID, purpose string
+	err := tx.QueryRow(ctx, `SELECT user_id::text, tenant_id::text FROM redeem_password_token($1, $2)`,
+		tokenHash, passwordHash).Scan(&userID, &tenantID)
+	if err != nil || !d.valid() {
+		return err
+	}
+	// The link's table is visible within its tenant only.
+	if err := db.WithActor(ctx, tx, db.Actor{TenantID: tenantID, Channel: "public", UserID: userID}); err != nil {
+		return err
+	}
+	if err := tx.QueryRow(ctx, `SELECT purpose FROM password_tokens WHERE token_hash=$1`, tokenHash).Scan(&purpose); err != nil {
+		return err
+	}
+	if purpose != "invite" {
+		return nil
+	}
+	return approveOwnDevice(ctx, tx, tenantID, userID, d)
 }

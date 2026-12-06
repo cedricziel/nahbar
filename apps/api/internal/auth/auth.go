@@ -25,6 +25,9 @@ type Claims struct {
 	OAuthGrantID string `json:"-"`
 	// TokenVersion must match users.token_version; bumping the column revokes the token.
 	TokenVersion int `json:"tv"`
+	// DeviceID names the approved device the session is bound to, if the
+	// tenant requires device approval; removing the device ends the session.
+	DeviceID string `json:"did,omitempty"`
 	jwt.RegisteredClaims
 }
 
