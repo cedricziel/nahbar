@@ -3,9 +3,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:nahbar/access.dart';
 import 'package:nahbar/app_state.dart';
+import 'package:nahbar/models.dart';
 import 'package:nahbar/screens/client_home.dart';
 import 'package:nahbar/theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:signature/signature.dart';
 
 void playClient() => appState.openDemo(
   name: 'Anna Berger',
@@ -13,10 +15,52 @@ void playClient() => appState.openDemo(
   access: Access.systemRole('kunde'),
 );
 
+/// Replaces Anna's visits by completed ones of this month, [signed] telling
+/// which carry a signature.
+void completedVisits(List<bool> signed) {
+  appState.visits.removeWhere((v) => v.clientName == 'Anna Berger');
+  final now = DateTime.now();
+  for (final (i, done) in signed.indexed) {
+    final start = DateTime(now.year, now.month, 1 + i, 9);
+    appState.visits.add(
+      Visit(
+        id: 'sign$i',
+        clientName: 'Anna Berger',
+        address: 'Teststraße 1',
+        serviceName: 'Alltagsbegleitung',
+        employeeName: 'Sabine Weber',
+        start: start,
+        end: start.add(const Duration(hours: 1)),
+        status: 'completed',
+        signature: done,
+      ),
+    );
+  }
+}
+
+Future<void> signOnThePad(WidgetTester tester) async {
+  await tester.drag(find.byType(Signature), const Offset(100, 30));
+  await tester.pump();
+  await tester.tap(
+    find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.text('Unterschreiben'),
+    ),
+  );
+  await tester.runAsync(() => Future<void>.delayed(const Duration(seconds: 1)));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   setUpAll(() => initializeDateFormatting('de_DE'));
   setUp(() => SharedPreferences.setMockInitialValues({}));
-  tearDown(() => appState.openDemo());
+
+  late AppState original;
+  setUp(() {
+    original = appState;
+    appState = AppState();
+  });
+  tearDown(() => appState = original);
 
   group('Meine Betreuung', () {
     for (final width in [320.0, 1280.0]) {
@@ -41,6 +85,69 @@ void main() {
         expect(find.textContaining('Vogt'), findsNothing);
         expect(find.byTooltip('PDF herunterladen'), findsWidgets);
         expect(tester.takeException(), isNull);
+      });
+    }
+
+    for (final width in [320.0, 1280.0]) {
+      group('signing at ${width}px', () {
+        Future<void> open(WidgetTester tester, List<bool> signed) async {
+          tester.view.physicalSize = Size(width, 2400);
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.reset);
+          playClient();
+          completedVisits(signed);
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: buildNahbarTheme(),
+              home: const ClientHomePage(),
+            ),
+          );
+          await tester.pumpAndSettle();
+        }
+
+        testWidgets('a completed visit is signed on the spot', (tester) async {
+          await open(tester, [false, true]);
+
+          expect(find.text('Unterschreiben'), findsOne);
+          expect(find.text('Unterschrieben'), findsWidgets);
+          await tester.tap(find.text('Unterschreiben'));
+          await tester.pumpAndSettle();
+          expect(find.text('Einsatz bestätigen'), findsOne);
+          await signOnThePad(tester);
+
+          expect(
+            appState.visits.where((v) => v.id == 'sign0').single.signature,
+            isTrue,
+          );
+          expect(find.text('Unterschreiben'), findsNothing);
+          expect(tester.takeException(), isNull);
+        });
+
+        testWidgets('the month is signed as a whole', (tester) async {
+          await open(tester, [false, false]);
+          final month = monthDe(DateTime.now());
+
+          expect(find.text('Leistungsnachweis $month'), findsOne);
+          expect(find.text('Unterschrieben'), findsNothing);
+          expect(find.text('0 von 2 Einsätzen unterschrieben'), findsOne);
+          await tester.tap(find.text('Monat unterschreiben'));
+          await tester.pumpAndSettle();
+          await signOnThePad(tester);
+
+          expect(find.text('Unterschrieben'), findsOne);
+          expect(find.text('Monat unterschreiben'), findsNothing);
+          expect(tester.takeException(), isNull);
+        });
+
+        testWidgets('a month with all visits signed offers nothing', (
+          tester,
+        ) async {
+          await open(tester, [true, true]);
+
+          expect(find.text('2 von 2 Einsätzen unterschrieben'), findsOne);
+          expect(find.text('Unterschreiben'), findsNothing);
+          expect(tester.takeException(), isNull);
+        });
       });
     }
 
