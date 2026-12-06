@@ -129,6 +129,8 @@ var userMessages = map[string]userMessage{
 	"device awaits approval":                                                {"device_pending", "Gerät wartet auf Freigabe. Die Teamleitung oder das Büro gibt es frei; danach kannst du dich anmelden."},
 	"switching on device approval needs the caller's device":                {"device_required", "Die Gerätefreigabe lässt sich nur aus der aktuellen App einschalten, damit dein Gerät freigegeben bleibt."},
 	"device was rejected":                                                   {"device_rejected", "Die Anmeldung auf diesem Gerät wurde abgelehnt."},
+	"device not found":                                                      {"", "Dieses Gerät gibt es bei diesem Zugang nicht."},
+	"device is not awaiting approval":                                       {"device_decided", "Über dieses Gerät wurde schon entschieden."},
 	"required is required":                                                  {"", "Bitte angeben, ob die Gerätefreigabe ein- oder ausgeschaltet werden soll."},
 	"login is blocked":                                                      {"login_blocked", "Dieser Zugang ist gesperrt. Bitte ihn zuerst entsperren."},
 	"maximum dunning level reached":                                         {"max_dunning_level", "Die höchste Mahnstufe ist bereits erreicht."},

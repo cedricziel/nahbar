@@ -43,6 +43,11 @@ var legacyRoutes = []legacyRoute{
 	{"PUT", "/users/{id}/roles", officePDLTeamlead, "zugaenge.verwalten"},
 	{"POST", "/users/{id}/password-reset", officePDLTeamlead, "zugaenge.verwalten"},
 	{"POST", "/users/{id}/invitation", officePDLTeamlead, "zugaenge.verwalten"},
+	{"GET", "/users/{id}/devices", officePDLTeamlead, "zugaenge.verwalten"},
+	{"POST", "/users/{id}/devices/{deviceId}/approve", officePDLTeamlead, "zugaenge.verwalten"},
+	{"POST", "/users/{id}/devices/{deviceId}/reject", officePDLTeamlead, "zugaenge.verwalten"},
+	{"DELETE", "/users/{id}/devices/{deviceId}", officePDLTeamlead, "zugaenge.verwalten"},
+	{"GET", "/device-requests", officePDLTeamlead, "zugaenge.verwalten"},
 	// The router lets teamlead through; tenantWideAccess turns the team scope away.
 	{"GET", "/api-keys", officePDLTeamlead, "zugaenge.verwalten"},
 	{"POST", "/api-keys", officePDLTeamlead, "zugaenge.verwalten"},
