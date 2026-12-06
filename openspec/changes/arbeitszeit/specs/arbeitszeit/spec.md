@@ -8,7 +8,7 @@ Die Arbeitszeit einer Betreuungskraft beginnt vor dem ersten Einsatz und läuft 
 
 ### Requirement: Arbeitstag starten und beenden
 
-Das System SHALL einer Betreuungskraft ermöglichen, ihren Arbeitstag mit einem einzigen Tipp zu starten und am Ende zu beenden. Je Mitarbeiter:in MUST es höchstens einen offenen Arbeitstag geben. Das System MUST Start und Ende mit der Uhrzeit des Servers festhalten, es sei denn, ein offline erfasster Zeitpunkt desselben Tages liegt vor. Eine Betreuungskraft MUST nur ihren eigenen Arbeitstag starten und beenden können.
+Das System SHALL einer Betreuungskraft ermöglichen, ihren Arbeitstag mit einem einzigen Tipp zu starten und am Ende zu beenden. Je Mitarbeiter:in MUST es höchstens einen offenen Arbeitstag geben. Das System MUST Start und Ende mit der Uhrzeit des Servers festhalten, es sei denn, ein offline erfasster Zeitpunkt desselben Tages liegt vor: beim Start der heutige Tag, beim Ende der Tag des Starts. Eine Betreuungskraft MUST nur ihren eigenen Arbeitstag starten und beenden können.
 
 #### Scenario: Arbeitstag mit einem Tipp starten
 
@@ -70,7 +70,7 @@ Das System SHALL den Arbeitstag nicht beenden, wenn ein Einsatz endet. Die Zeit 
 
 ### Requirement: Vergessenen Start nachtragen
 
-Das System SHALL einer Betreuungskraft erlauben, einen vergessenen Start des eigenen Arbeitstags mit Uhrzeit und Startort nachzutragen. Der Arbeitstag MUST als „nachgetragen“ gekennzeichnet sein. Die Startzeit eines Nachtrags MUST am selben Tag, nicht in der Zukunft und nicht nach dem Check-in des ersten Einsatzes dieses Tages liegen. Die Teamleitung MUST das Kennzeichen in der Liste der Arbeitstage ihres Teams sehen.
+Das System SHALL einer Betreuungskraft erlauben, einen vergessenen Start des eigenen Arbeitstags mit Uhrzeit und Startort nachzutragen. Der Arbeitstag MUST als „nachgetragen“ gekennzeichnet sein. Die Startzeit eines Nachtrags MUST in der Vergangenheit, höchstens sieben Tage zurück und nicht nach dem Check-in des ersten Einsatzes ihres Tages liegen, und für diesen Tag MUST noch kein Arbeitstag erfasst sein. Die Teamleitung MUST das Kennzeichen in der Liste der Arbeitstage ihres Teams sehen.
 
 #### Scenario: Vergessenen Start nachtragen
 
