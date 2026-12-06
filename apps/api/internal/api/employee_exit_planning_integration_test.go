@@ -4,6 +4,8 @@ import (
 	"strconv"
 	"testing"
 	"time"
+
+	"matthias/api/internal/zone"
 )
 
 func TestExitDateEndsSeriesAndFlagsLaterVisits(t *testing.T) {
@@ -21,7 +23,7 @@ func TestExitDateEndsSeriesAndFlagsLaterVisits(t *testing.T) {
 	endsBefore := e.expect(t, 201, "POST", "/api/v1/assignments", office,
 		assignmentBody(fx, fx.EmployeeID, 5, "09:00", "10:00", map[string]any{"validTo": day(5)}))["id"].(string)
 
-	after := `tenant_id=$1 AND employee_id=$2 AND planned_start >= ($3::date + 1)::timestamp AT TIME ZONE 'Europe/Berlin'`
+	after := `tenant_id=$1 AND employee_id=$2 AND planned_start >= ($3::date + 1)::timestamp AT TIME ZONE '` + zone.Name() + `'`
 	// A visit already checked in and one already invoiced keep their state and need no substitute.
 	e.exec(t, `UPDATE visits SET actual_start=planned_start WHERE id=(SELECT id FROM visits WHERE `+after+` AND assignment_id=$4 ORDER BY planned_start LIMIT 1)`,
 		fx.ID, fx.EmployeeID, exit, openEnded)
@@ -58,7 +60,7 @@ func TestExitDateEndsSeriesAndFlagsLaterVisits(t *testing.T) {
 		visit := e.scalar(t, `SELECT id::text FROM visits WHERE `+after+` AND assignment_id=$4 AND actual_start IS NULL ORDER BY planned_start LIMIT 1`,
 			fx.ID, fx.EmployeeID, exit, openEnded)
 		week := func() map[string]any {
-			start := e.scalar(t, `SELECT to_char(date_trunc('week', planned_start AT TIME ZONE 'Europe/Berlin'),'YYYY-MM-DD') FROM visits WHERE id=$1`, visit)
+			start := e.scalar(t, `SELECT to_char(date_trunc('week', planned_start AT TIME ZONE '`+zone.Name()+`'),'YYYY-MM-DD') FROM visits WHERE id=$1`, visit)
 			for _, raw := range e.expect(t, 200, "GET", "/api/v1/schedule?weekStart="+start, office, nil)["assignments"].([]any) {
 				if a := raw.(map[string]any); a["visitId"] == visit {
 					return a

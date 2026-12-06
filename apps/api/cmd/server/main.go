@@ -18,9 +18,14 @@ import (
 	"matthias/api/internal/retention"
 	"matthias/api/internal/telemetry"
 	"matthias/api/internal/webhooks"
+	"matthias/api/internal/zone"
 )
 
 func main() {
+	if err := zone.Apply(); err != nil {
+		slog.Error("invalid time zone", "error", err)
+		os.Exit(1)
+	}
 	cfg := config.Load()
 	ctx := context.Background()
 

@@ -10,6 +10,7 @@ context: |
   Stack: Go 1.27 API (apps/api), Flutter 3.50 App (apps/app), Postgres 16, Docker Compose auf TrueNAS Scale (deploy/hive).
   Deployment: früh und wiederkehrend manuell auf Hive; nach jedem Meilenstein URL melden.
   Domänenregeln: Entlastungsbetrag 131 EUR/Monat mit Übertrag bis 30.06. des Folgejahres, Gemeinsamer Jahresbetrag Verhinderungs- und Kurzzeitpflege 3.539 EUR/Jahr (§ 42a SGB XI, seit 01.07.2025); Beträge mit Gültigkeitsdatum, Kilometerpauschale 0,30 EUR, Geotagging nur bei Check-in/Check-out.
+  Zeitzone: Kalendertag und -monat eines Einsatzes zählen in der Zeitzone des Betriebs, in Deutschland Europe/Berlin. Der Betreiber stellt sie mit der Umgebungsvariable TZ ein; Specs nennen die Zone nur als Fachbegriff.
   Demo-Daten sind synthetisch; keine echten Personendaten.
 
 rules:

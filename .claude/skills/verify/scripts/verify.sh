@@ -60,6 +60,11 @@ wait_for() {
   return 1
 }
 
+# The service reads its time zone from TZ, like production, and sets it on
+# every database session.
+export TZ="${TZ:-Europe/Berlin}"
+echo "verify: time zone $TZ"
+
 PG_PORT=$(free_port)
 echo "verify: Postgres on 127.0.0.1:$PG_PORT in $WORK"
 initdb -D "$PGDATA" -U matthias --auth=trust -E UTF8 >/dev/null

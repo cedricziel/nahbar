@@ -14,6 +14,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"matthias/api/internal/budget"
+	"matthias/api/internal/zone"
 )
 
 // visitAmount is the unrounded amount of one visit in cents. An invoice's
@@ -24,7 +25,9 @@ const visitAmount = `v.price_cents / 60.0 * COALESCE(v.billed_minutes,
 	CASE WHEN v.invoice_id IS NULL THEN ` + billedMinutes + ` ELSE ` + visitSeconds + ` / 60.0 END)`
 
 // serviceMonth is the calendar month of a visit in the tenant's time zone.
-const serviceMonth = `date_trunc('month', v.planned_start AT TIME ZONE '` + tripTimezone + `')::date`
+func serviceMonth() string {
+	return `date_trunc('month', v.planned_start AT TIME ZONE '` + zone.Name() + `')::date`
+}
 
 // budgetSchedules loads the dated amounts per kind: legal defaults merged
 // with the tenant's own, the tenant winning on the same date.
@@ -116,7 +119,7 @@ func billedUsage(ctx context.Context, q Querier, where string, args []any, add f
 // usageShares calls visit with the total less cuts and the shares of each invoice matching where.
 func usageShares(ctx context.Context, q Querier, where string, args []any, visit func(total int, shares []usageShare)) error {
 	rows, err := q.Query(ctx, `
-		SELECT i.id::text, i.total_cents - pay.cut, v.client_id::text, `+serviceMonth+`, s.category = 'verhinderungspflege',
+		SELECT i.id::text, i.total_cents - pay.cut, v.client_id::text, `+serviceMonth()+`, s.category = 'verhinderungspflege',
 		       SUM(`+visitAmount+`)::float8
 		FROM visits v
 		JOIN invoices i ON i.id = v.invoice_id
@@ -247,18 +250,10 @@ func coverable(before budget.Input, shares []usageShare, total int) int {
 	return lo
 }
 
-var budgetLocation = func() *time.Location {
-	loc, err := time.LoadLocation(tripTimezone)
-	if err != nil {
-		return time.UTC
-	}
-	return loc
-}()
-
 // budgetToday is the calendar day in the tenant's time zone, as UTC midnight
 // like parsed dates.
 func budgetToday() time.Time {
-	now := time.Now().In(budgetLocation)
+	now := time.Now()
 	return time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
 }
 

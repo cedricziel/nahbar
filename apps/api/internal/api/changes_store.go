@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"matthias/api/internal/zone"
 )
 
 const (
@@ -168,13 +170,13 @@ func (f changeFilter) feedQuery(tenantID string) (string, []any) {
 	}
 	if f.from != "" {
 		p := arg(f.from)
-		start := "(" + p + "::date::timestamp AT TIME ZONE '" + tripTimezone + "')"
+		start := "(" + p + "::date::timestamp AT TIME ZONE '" + zone.Name() + "')"
 		change = append(change, "{c}.created_at >= "+start)
 		event = append(event, "a.created_at >= "+start)
 	}
 	if f.to != "" {
 		p := arg(f.to)
-		end := "((" + p + "::date + 1)::timestamp AT TIME ZONE '" + tripTimezone + "')"
+		end := "((" + p + "::date + 1)::timestamp AT TIME ZONE '" + zone.Name() + "')"
 		change = append(change, "{c}.created_at < "+end)
 		event = append(event, "a.created_at < "+end)
 	}

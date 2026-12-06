@@ -22,6 +22,7 @@ import (
 
 	"matthias/api/internal/db"
 	"matthias/api/internal/tenantadmin"
+	"matthias/api/internal/zone"
 )
 
 const usage = `Usage / Aufruf:
@@ -35,6 +36,10 @@ Needs MIGRATE_DATABASE_URL; links use --base-url or PUBLIC_BASE_URL.
 `
 
 func main() {
+	if err := zone.Apply(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
 	os.Exit(run(context.Background(), os.Args[1:], os.Getenv, os.Stdout, os.Stderr))
 }
 
@@ -141,18 +146,10 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 	return 0
 }
 
-// berlin is the zone of the German expiry time; the image ships tzdata.
-var berlin = func() *time.Location {
-	if loc, err := time.LoadLocation("Europe/Berlin"); err == nil {
-		return loc
-	}
-	return time.Local
-}()
-
 func printLink(w io.Writer, link tenantadmin.Link) {
 	fmt.Fprintf(w, "\nOne-time link to set the password, valid until %s / Einmaliger Link zum Festlegen des Passworts, gültig bis %s:\n%s\n\n"+
 		"Hand it over in person or by phone; it is shown only once. / Persönlich oder telefonisch weitergeben; er wird nur einmal angezeigt.\n",
-		link.ExpiresAt.Format(time.RFC3339), link.ExpiresAt.In(berlin).Format("02.01.2006 15:04"), link.URL)
+		link.ExpiresAt.Format(time.RFC3339), link.ExpiresAt.In(time.Local).Format("02.01.2006 15:04"), link.URL)
 }
 
 func failed(w io.Writer, err error) int {

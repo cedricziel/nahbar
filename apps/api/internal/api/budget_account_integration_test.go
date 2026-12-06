@@ -183,18 +183,22 @@ func TestInvoiceUsesTheBudgetWithTheInvoicedAmount(t *testing.T) {
 	}
 }
 
-func TestServiceMonthFollowsTheGermanCalendar(t *testing.T) {
-	e := newEnv(t)
-	fx := e.newTenant(t)
-	e.setBankDetails(t, fx.ID)
-	e.exec(t, `UPDATE clients SET start_date='2026-03-01', budget_cents=NULL WHERE id=$1`, fx.ClientID)
-	// 1 March, 00:30 in Berlin.
-	v := e.addVisit(t, fx, fx.ClientID, "completed", time.Date(2026, 2, 28, 23, 30, 0, 0, time.UTC), 60)
-	e.exec(t, `UPDATE visits SET price_cents=13100 WHERE id=$1`, v)
-	id := e.generate(t, fx, fx.ClientID, "2026-02-15", "2026-03-15")
-	e.expect(t, 200, "POST", "/api/v1/invoices/"+id+"/issue", fx.Tokens["office"], nil)
-	if mar := month(e.budgetAccount(t, fx, fx.ClientID, 2026), 2); mar["billedCents"] != 13100.0 {
-		t.Fatalf("march: %v", mar)
+func TestServiceMonthFollowsTheServiceCalendar(t *testing.T) {
+	for _, name := range serviceZones {
+		t.Run(name, func(t *testing.T) {
+			useZone(t, name)
+			e := newEnv(t)
+			fx := e.newTenant(t)
+			e.setBankDetails(t, fx.ID)
+			e.exec(t, `UPDATE clients SET start_date='2026-03-01', budget_cents=NULL WHERE id=$1`, fx.ClientID)
+			v := e.addVisit(t, fx, fx.ClientID, "completed", time.Date(2026, 3, 1, 0, 30, 0, 0, time.Local), 60)
+			e.exec(t, `UPDATE visits SET price_cents=13100 WHERE id=$1`, v)
+			id := e.generate(t, fx, fx.ClientID, "2026-02-15", "2026-03-15")
+			e.expect(t, 200, "POST", "/api/v1/invoices/"+id+"/issue", fx.Tokens["office"], nil)
+			if mar := month(e.budgetAccount(t, fx, fx.ClientID, 2026), 2); mar["billedCents"] != 13100.0 {
+				t.Fatalf("march: %v", mar)
+			}
+		})
 	}
 }
 

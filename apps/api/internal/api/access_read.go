@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"matthias/api/internal/zone"
 )
 
 // The access log is read through access_log_visible, which shows the caller's
@@ -125,10 +127,10 @@ func (f accessFilter) query() (string, []any) {
 		where = append(where, "a.status = "+arg(f.status))
 	}
 	if f.from != "" {
-		where = append(where, "a.at >= ("+arg(f.from)+"::date::timestamp AT TIME ZONE '"+tripTimezone+"')")
+		where = append(where, "a.at >= ("+arg(f.from)+"::date::timestamp AT TIME ZONE '"+zone.Name()+"')")
 	}
 	if f.to != "" {
-		where = append(where, "a.at < (("+arg(f.to)+"::date + 1)::timestamp AT TIME ZONE '"+tripTimezone+"')")
+		where = append(where, "a.at < (("+arg(f.to)+"::date + 1)::timestamp AT TIME ZONE '"+zone.Name()+"')")
 	}
 	if f.cursorID != "" {
 		at, id := arg(f.cursorAt), arg(f.cursorID)

@@ -19,10 +19,11 @@ import (
 	"errors"
 	"fmt"
 	"time"
-	_ "time/tzdata" // Europe/Berlin must resolve on hosts without zoneinfo.
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+
+	"matthias/api/internal/zone"
 )
 
 type Kind string
@@ -72,14 +73,6 @@ const (
 
 var ErrNotFound = errors.New("not found")
 
-var berlin = func() *time.Location {
-	loc, err := time.LoadLocation("Europe/Berlin")
-	if err != nil {
-		panic(err)
-	}
-	return loc
-}()
-
 // DB is what the package needs from a transaction.
 type DB interface {
 	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
@@ -111,7 +104,7 @@ func retainedUntil(lastYear *int, years int, now time.Time) (*string, bool) {
 		return nil, true
 	}
 	until := fmt.Sprintf("%04d-12-31", *lastYear+years)
-	return &until, now.In(berlin).Format(time.DateOnly) > until
+	return &until, now.In(time.Local).Format(time.DateOnly) > until
 }
 
 // Preview loads the record and works out the plan at now.
@@ -124,20 +117,21 @@ func Preview(ctx context.Context, db DB, tenantID string, kind Kind, id string, 
 		planned, open           bool
 	)
 	var err error
+	zoneName := zone.Name()
 	switch kind {
 	case Client:
 		err = db.QueryRow(ctx, `
 			SELECT c.first_name || ' ' || c.last_name, c.archived_at, c.care_records_erased_at, c.anonymized_at,
 			       t.care_record_retention_years, t.billing_record_retention_years,
-			       (SELECT extract(year FROM max(COALESCE(v.actual_start, v.planned_start)) AT TIME ZONE 'Europe/Berlin')::int
+			       (SELECT extract(year FROM max(COALESCE(v.actual_start, v.planned_start)) AT TIME ZONE '`+zoneName+`')::int
 			        FROM visits v WHERE v.tenant_id=c.tenant_id AND v.client_id=c.id
 			          AND (v.actual_start IS NOT NULL OR v.status IN ('in_progress','completed'))),
-			       (SELECT extract(year FROM max(COALESCE(i.issued_at, i.created_at)) AT TIME ZONE 'Europe/Berlin')::int
+			       (SELECT extract(year FROM max(COALESCE(i.issued_at, i.created_at)) AT TIME ZONE '`+zoneName+`')::int
 			        FROM invoices i WHERE i.tenant_id=c.tenant_id AND i.client_id=c.id AND i.status <> 'draft'),
 			       EXISTS(SELECT 1 FROM visits v WHERE v.tenant_id=c.tenant_id AND v.client_id=c.id
 			                AND v.status='planned' AND v.planned_start >= $3),
 			       EXISTS(SELECT 1 FROM assignments a WHERE a.tenant_id=c.tenant_id AND a.client_id=c.id
-			                AND a.active AND (a.valid_to IS NULL OR a.valid_to >= ($3::timestamptz AT TIME ZONE 'Europe/Berlin')::date))
+			                AND a.active AND (a.valid_to IS NULL OR a.valid_to >= ($3::timestamptz AT TIME ZONE '`+zoneName+`')::date))
 			FROM clients c JOIN tenants t ON t.id=c.tenant_id
 			WHERE c.tenant_id=$1 AND c.id::text=$2`, tenantID, id, now).
 			Scan(&p.Name, &p.ArchivedAt, &p.CareRecordsErasedAt, &p.AnonymizedAt, &careYears, &billingYears,
@@ -151,7 +145,7 @@ func Preview(ctx context.Context, db DB, tenantID string, kind Kind, id string, 
 			SELECT e.first_name || ' ' || e.last_name, e.archived_at, e.anonymized_at,
 			       t.billing_record_retention_years,
 			       (SELECT extract(year FROM max(d))::int FROM (
-			          SELECT max(COALESCE(v.actual_start, v.planned_start) AT TIME ZONE 'Europe/Berlin')::date AS d FROM visits v
+			          SELECT max(COALESCE(v.actual_start, v.planned_start) AT TIME ZONE '`+zoneName+`')::date AS d FROM visits v
 			          WHERE v.tenant_id=e.tenant_id AND v.employee_id=e.id
 			            AND (v.actual_start IS NOT NULL OR v.status IN ('in_progress','completed'))
 			          UNION ALL SELECT max(trip_date) FROM trips WHERE tenant_id=e.tenant_id AND employee_id=e.id
@@ -160,7 +154,7 @@ func Preview(ctx context.Context, db DB, tenantID string, kind Kind, id string, 
 			       EXISTS(SELECT 1 FROM visits v WHERE v.tenant_id=e.tenant_id AND v.employee_id=e.id
 			                AND v.status='planned' AND v.planned_start >= $3),
 			       EXISTS(SELECT 1 FROM assignments a WHERE a.tenant_id=e.tenant_id AND a.employee_id=e.id
-			                AND a.active AND (a.valid_to IS NULL OR a.valid_to >= ($3::timestamptz AT TIME ZONE 'Europe/Berlin')::date))
+			                AND a.active AND (a.valid_to IS NULL OR a.valid_to >= ($3::timestamptz AT TIME ZONE '`+zoneName+`')::date))
 			FROM employees e JOIN tenants t ON t.id=e.tenant_id
 			WHERE e.tenant_id=$1 AND e.id::text=$2`, tenantID, id, now).
 			Scan(&p.Name, &p.ArchivedAt, &p.AnonymizedAt, &billingYears, &billingYear, &planned, &open)

@@ -7,6 +7,8 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
+
+	"matthias/api/internal/zone"
 )
 
 // AffectedVisit is a live visit that falls into an absence and needs a substitute.
@@ -73,8 +75,8 @@ func (s *Server) absenceAffectedVisits(w http.ResponseWriter, r *http.Request) {
 			JOIN clients cl ON cl.id=v.client_id
 			JOIN service_types st ON st.id=v.service_type_id
 			WHERE v.tenant_id=$1 AND v.employee_id=$2 AND v.status IN ('planned','in_progress')
-			  AND v.planned_start >= ($3::date)::timestamp AT TIME ZONE 'Europe/Berlin'
-			  AND v.planned_start < ($4::date + 1)::timestamp AT TIME ZONE 'Europe/Berlin'`+published+`
+			  AND v.planned_start >= ($3::date)::timestamp AT TIME ZONE '`+zone.Name()+`'
+			  AND v.planned_start < ($4::date + 1)::timestamp AT TIME ZONE '`+zone.Name()+`'`+published+`
 			ORDER BY v.planned_start`, c.TenantID, employeeID, start, end)
 		if err != nil {
 			fail(w, http.StatusInternalServerError, "could not load affected visits")

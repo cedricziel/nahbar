@@ -59,23 +59,27 @@ func TestAbsenceAffectedVisitsListsLivePlannedVisitsInThePeriod(t *testing.T) {
 	}
 }
 
-// The planned day is the Berlin calendar day, whatever the database session zone.
-func TestAbsenceAffectedVisitsUseBerlinDays(t *testing.T) {
-	e := newEnv(t)
-	fx := e.newTenant(t)
-	atBerlin := func(day, hour, minute int) time.Time {
-		loc, _ := time.LoadLocation("Europe/Berlin")
-		return time.Date(2028, 7, day, hour, minute, 0, 0, loc)
-	}
-	earlyFirstDay := e.addVisit(t, fx, fx.ClientID, "planned", atBerlin(4, 0, 30), 30)
-	lateLastDay := e.addVisit(t, fx, fx.ClientID, "planned", atBerlin(5, 23, 30), 30)
-	e.addVisit(t, fx, fx.ClientID, "planned", atBerlin(3, 23, 30), 30)
-	e.addVisit(t, fx, fx.ClientID, "planned", atBerlin(6, 0, 30), 30)
+// The planned day is the calendar day of the service's time zone, whatever the database session zone.
+func TestAbsenceAffectedVisitsUseServiceDays(t *testing.T) {
+	for _, name := range serviceZones {
+		t.Run(name, func(t *testing.T) {
+			useZone(t, name)
+			e := newEnv(t)
+			fx := e.newTenant(t)
+			atLocal := func(day, hour, minute int) time.Time {
+				return time.Date(2028, 7, day, hour, minute, 0, 0, time.Local)
+			}
+			earlyFirstDay := e.addVisit(t, fx, fx.ClientID, "planned", atLocal(4, 0, 30), 30)
+			lateLastDay := e.addVisit(t, fx, fx.ClientID, "planned", atLocal(5, 23, 30), 30)
+			e.addVisit(t, fx, fx.ClientID, "planned", atLocal(3, 23, 30), 30)
+			e.addVisit(t, fx, fx.ClientID, "planned", atLocal(6, 0, 30), 30)
 
-	req := e.expect(t, 201, "POST", "/api/v1/absences", fx.Tokens["field"], vac("2028-07-04", "2028-07-05"))
-	out := e.expect(t, 200, "GET", "/api/v1/absences/"+req["id"].(string)+"/affected-visits", fx.Tokens["office"], nil)
-	if ids := visitIDs(out); out["total"] != 2.0 || !ids[earlyFirstDay] || !ids[lateLastDay] {
-		t.Fatalf("affected visits %v, want the first and last Berlin day only", out)
+			req := e.expect(t, 201, "POST", "/api/v1/absences", fx.Tokens["field"], vac("2028-07-04", "2028-07-05"))
+			out := e.expect(t, 200, "GET", "/api/v1/absences/"+req["id"].(string)+"/affected-visits", fx.Tokens["office"], nil)
+			if ids := visitIDs(out); out["total"] != 2.0 || !ids[earlyFirstDay] || !ids[lateLastDay] {
+				t.Fatalf("affected visits %v, want the first and last day of the service zone only", out)
+			}
+		})
 	}
 }
 

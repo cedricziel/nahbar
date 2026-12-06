@@ -38,6 +38,13 @@ expect "every role may connect an MCP app by default" "$(grep -c 'OAUTH_ALLOWED_
 expect "the OAuth role list reaches the api" \
   "$(render APP_DB_PASSWORD=s3cr3t OAUTH_ALLOWED_ROLES=office,pdl | grep -c 'OAUTH_ALLOWED_ROLES: office,pdl')" "1"
 
+expect "api, migrate and seed run in Europe/Berlin by default, the backup follows" "$(grep -c 'TZ: Europe/Berlin' <<<"$out")" "4"
+expect "TZ reaches api, migrate and seed, and the backup unless BACKUP_TZ says otherwise" \
+  "$(render APP_DB_PASSWORD=s3cr3t TZ=UTC | grep -c 'TZ: UTC')" "4"
+out_tokyo="$(render APP_DB_PASSWORD=s3cr3t TZ=UTC BACKUP_TZ=Asia/Tokyo)"
+expect "BACKUP_TZ overrides TZ for the backup only" \
+  "$(grep -c 'TZ: UTC' <<<"$out_tokyo")/$(grep -c 'TZ: Asia/Tokyo' <<<"$out_tokyo")" "3/1"
+
 expect "backups run at 02:30 by default" "$(grep -c 'BACKUP_TIME: "02:30"' <<<"$out")" "1"
 expect "backups keep 14 daily and 12 monthly dumps" \
   "$(grep -cE 'BACKUP_KEEP_(DAILY: "14"|MONTHLY: "12")' <<<"$out")" "2"

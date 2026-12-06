@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"matthias/api/internal/zone"
 )
 
 // defaultRateCents is the Kilometerpauschale in cents per km for tenants that
@@ -75,7 +77,7 @@ func (s *Server) listMileageRates(w http.ResponseWriter, r *http.Request) {
 	}
 	rows.Close()
 	current := defaultRateCents
-	if err := s.q(r).QueryRow(r.Context(), `SELECT `+rateAt("$1::uuid", "(now() AT TIME ZONE '"+tripTimezone+"')::date"), c.TenantID).Scan(&current); err != nil {
+	if err := s.q(r).QueryRow(r.Context(), `SELECT `+rateAt("$1::uuid", "(now() AT TIME ZONE '"+zone.Name()+"')::date"), c.TenantID).Scan(&current); err != nil {
 		fail(w, http.StatusInternalServerError, "could not load mileage rate")
 		return
 	}

@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+
+	"matthias/api/internal/zone"
 )
 
 type assignmentRequest struct {
@@ -537,9 +539,9 @@ const regenerableVisitsSQL = `tenant_id=$1 AND assignment_id=$2 AND status='plan
 const seriesDaySQL = "COALESCE(v.rescheduled_from, v.planned_start::date)"
 
 // afterExitSQL holds when plannedStart falls on a day after exitDate, both
-// SQL expressions, in the business time zone.
+// SQL expressions, in the service's time zone.
 func afterExitSQL(plannedStart, exitDate string) string {
-	return plannedStart + " >= (" + exitDate + " + 1)::timestamp AT TIME ZONE 'Europe/Berlin'"
+	return plannedStart + " >= (" + exitDate + " + 1)::timestamp AT TIME ZONE '" + zone.Name() + "'"
 }
 
 func (s *Server) ensureVisits(r *http.Request, tenantID, assignmentID string) {

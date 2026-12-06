@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+
+	"matthias/api/internal/zone"
 )
 
 const invoiceSelect = `
@@ -313,7 +315,7 @@ func (e actionEnv) outageLines(plan billingPlan) ([]billableGroup, error) {
 		FROM visits v
 		WHERE v.tenant_id=$1 AND v.client_id=$2 AND `+billableOutage+`
 		  AND v.planned_start >= $3 AND v.planned_start < $4
-		ORDER BY v.planned_start, v.id`, e.Claims.TenantID, plan.ClientID, plan.Start, plan.End.AddDate(0, 0, 1), serverZoneName())
+		ORDER BY v.planned_start, v.id`, e.Claims.TenantID, plan.ClientID, plan.Start, plan.End.AddDate(0, 0, 1), zone.Name())
 	if err != nil {
 		return nil, err
 	}
@@ -628,7 +630,7 @@ func (e actionEnv) payInvoice(id string, paidOn *time.Time) (Invoice, *actionErr
 	if status != "issued" {
 		return Invoice{}, refuse(http.StatusConflict, "only issued invoices can be paid")
 	}
-	local := paidAt.In(budgetLocation)
+	local := paidAt.In(time.Local)
 	day := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, time.UTC)
 	if total <= 0 {
 		// A credit note has nothing to book; settling it only closes it.
