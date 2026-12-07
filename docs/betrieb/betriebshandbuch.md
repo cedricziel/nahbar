@@ -6,9 +6,9 @@
 > nicht auf den Host, sondern in TrueNAS Apps. Es gibt nur einen Verwalter des
 > Stacks.
 
-Betrieb von Nahbar (Projekt Matthias) auf Hive. Stand 2026-12-04, Code auf `main` (Commit `2eebd27`).
+Betrieb von Nahbar (Projekt Matthias) auf Hive. Stand 2026-12-07, Code auf `main` (Commit `6bc3093`).
 
-Für Betreiber und Administratoren. Das Dokument beschreibt, was die Dateien in `deploy/hive/` und der Code tatsächlich tun. Die Befehle für Backup, Restore und Rollback hat der Autor gegen einen lokalen Compose-Stack mit denselben Dateien und Demo-Daten ausgeführt (Docker Compose v5, Postgres 16). Die laufende Instanz auf Hive wurde nicht angefasst. Was daher nur für Hive gilt und nicht belegt ist, steht in Abschnitt 11.
+Für Betreiber und Administratoren. Das Dokument beschreibt, was die Dateien in `deploy/hive/` und der Code tatsächlich tun. Die Befehle für Backup, Restore und Rollback hat der Autor gegen einen lokalen Compose-Stack mit denselben Dateien und Demo-Daten ausgeführt (Docker Compose v5, Postgres 16). Den Deploy über die TrueNAS-App hat er am 2026-12-07 auf Hive ausgeführt und mit `/healthz`, `/readyz` und einem Login geprüft. Was weiterhin nur für Hive gilt und nicht belegt ist, steht in Abschnitt 11.
 
 Datenschutzseitig gehören dazu das [Verarbeitungsverzeichnis](../datenschutz/verarbeitungsverzeichnis.md) und die [AVV-Vorlage](../datenschutz/avv-vorlage.md). Die Referenz für Assistent und MCP ist [assistent-und-mcp.md](../assistent-und-mcp.md). Die kurze Deploy-Anleitung steht in [deploy/hive/README.md](../../deploy/hive/README.md).
 
@@ -490,13 +490,10 @@ Erste Schritte, bevor jemand nachdenkt:
 
 Diese Angaben stammen nicht aus dem Code oder aus eigener Prüfung:
 
-- Name der TrueNAS-App (`matthias`) und tatsächlicher Compose-Projektname auf Hive. Ableitung aus dem Verzeichnisnamen.
 - Pangolin-Konfiguration (Ressource, SSO, Header `X-Forwarded-For`). `docs/assistent-und-mcp.md` nennt das ebenfalls ungeprüft und beschreibt vier Prüfschritte.
 - Ob das Dataset `/mnt/hive/apps/matthias` verschlüsselt ist und ob Snapshots laufen.
 - Rotation und Aufbewahrung der Docker-Logs auf Hive.
-- Ob das ghcr.io-Paket `ghcr.io/cedricziel/nahbar-backup` auf Hive lesbar ist. Die Sichtbarkeit (öffentlich oder privat) eines neu veröffentlichten Pakets steht nicht im Repository.
-- Ob der Bind-Mount `./backups` auf Hive nach `/mnt/hive/apps/matthias/backups` zeigt und der Container dort schreiben darf. Das Verzeichnis kommt aus der Projektbeschreibung, nicht aus einer Prüfung.
-- Der erste nächtliche Lauf auf Hive sowie Standort, Zugangsdaten und Erreichbarkeit des konkreten EU-Buckets. Die CI prüft die S3-Übertragung gegen einen lokalen Server.
-- Ob die Registry-Anmeldung für `ghcr.io` in TrueNAS eingerichtet ist und ob `pull_policy: always` beim Neu-Deploy der TrueNAS-App greift. Der Image-Deploy wurde lokal geprüft (Compose-Stack aus lokal gebauten Images, Wechsel des Tags, fehlgeschlagener Pull), nicht auf Hive.
+- Ob der Backup-Container in `/mnt/hive/apps/matthias/backups` schreiben darf. Der Pfad ist als `BACKUP_DIR` gesetzt; der erste nächtliche Lauf hat noch nicht geschrieben.
+- Der erste nächtliche Lauf auf Hive sowie Standort, Zugangsdaten und Erreichbarkeit des konkreten EU-Buckets. Die CI prüft die S3-Übertragung gegen einen lokalen Server. Ohne `BACKUP_UPLOAD_EU_CONFIRMED=true` lädt der Dienst nicht hoch.
 - Der Hinweis im [Hive-README](../../deploy/hive/README.md), wonach auf Hive ein Rollback der Anwendung ohne Datenverlust möglich sei. Er ist mit den Migrationen von heute konsistent, wurde aber nur im Test mit der Binärdatei von vor Pull Request #13 durchgespielt.
 - Die Aussage, `docker compose up` starte `migrate` bei jedem Deploy neu: lokal mit Compose v5.8 bestätigt, auf Hive nicht.
