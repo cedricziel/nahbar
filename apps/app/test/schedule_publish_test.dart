@@ -91,9 +91,7 @@ void main() {
       await tester.tap(find.text('Vertretung zuweisen'));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byType(DropdownButtonFormField<Employee>));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(substitute.name).last);
+      await tester.tap(find.byKey(ValueKey('suggestion-${substitute.id}')));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Zuweisen'));
       await tester.pumpAndSettle();

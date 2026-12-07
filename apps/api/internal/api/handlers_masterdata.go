@@ -25,7 +25,10 @@ const clientSelect = `
 	       COALESCE((SELECT ROUND(SUM(EXTRACT(EPOCH FROM (v.actual_end - v.actual_start)) / 3600.0))
 	                 FROM visits v WHERE v.client_id=c.id AND v.tenant_id=c.tenant_id
 	                 AND v.status='completed' AND v.actual_end IS NOT NULL
-	                 AND v.planned_start >= date_trunc('month', CURRENT_DATE) AND v.planned_start < date_trunc('month', CURRENT_DATE) + interval '1 month'),0)
+	                 AND v.planned_start >= date_trunc('month', CURRENT_DATE) AND v.planned_start < date_trunc('month', CURRENT_DATE) + interval '1 month'),0),
+	       c.substitute_wanted,
+	       ARRAY(SELECT e::text FROM unnest(c.preferred_employee_ids) e),
+	       ARRAY(SELECT e::text FROM unnest(c.excluded_employee_ids) e)
 	FROM clients c LEFT JOIN payers p ON p.id=c.payer_id`
 
 type clientRequest struct {
@@ -53,6 +56,10 @@ type clientRequest struct {
 	Notes                   string    `json:"notes"`
 	Contacts                []Contact `json:"contacts"`
 	InsuranceNumber         string    `json:"insuranceNumber"`
+	// The three wishes about a substitute; nil keeps the stored value on PUT.
+	SubstituteWanted     *bool    `json:"substituteWanted"`
+	PreferredEmployeeIDs []string `json:"preferredEmployeeIds"`
+	ExcludedEmployeeIDs  []string `json:"excludedEmployeeIds"`
 }
 
 func (s *Server) listClients(w http.ResponseWriter, r *http.Request) {
@@ -102,7 +109,7 @@ func (s *Server) listClients(w http.ResponseWriter, r *http.Request) {
 			fail(w, http.StatusInternalServerError, "could not read client")
 			return
 		}
-		items = append(items, item)
+		items = append(items, clientFor(c, item))
 	}
 	rows.Close()
 	if err := s.attachBudgets(r, items); err != nil {
@@ -144,8 +151,12 @@ func (s *Server) createClient(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not check payer")
 		return
 	}
+	if err := s.checkWishes(r, req, errs); err != nil {
+		fail(w, http.StatusInternalServerError, "could not check substitute wishes")
+		return
+	}
 	if len(errs) > 0 {
-		failValidation(w, errs)
+		failClientValidation(w, errs)
 		return
 	}
 	req.settleContractEnd()
@@ -154,16 +165,20 @@ func (s *Server) createClient(w http.ResponseWriter, r *http.Request) {
 	contacts, _ := json.Marshal(defaultContacts(req.Contacts))
 
 	var id string
+	wanted := req.SubstituteWanted == nil || *req.SubstituteWanted
 	err := s.q(r).QueryRow(r.Context(), `
 		INSERT INTO clients (tenant_id, first_name, last_name, birth_date, care_level, street, zip, city, lat, lng,
 			phone, email, payer_id, billing_mode, assignment_signed, budget_cents, verhinderung_budget_cents,
-			status, start_date, end_date, notes, contacts, insurance_number, assignment_valid_from, assignment_valid_until)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25)
+			status, start_date, end_date, notes, contacts, insurance_number, assignment_valid_from, assignment_valid_until,
+			substitute_wanted, preferred_employee_ids, excluded_employee_ids)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,
+			$26,$27::text[]::uuid[],$28::text[]::uuid[])
 		RETURNING id::text`,
 		c.TenantID, req.FirstName, req.LastName, req.BirthDate, req.CareLevel, req.Street, req.Zip, req.City,
 		req.Lat, req.Lng, req.Phone, req.Email, req.PayerID, req.BillingMode, req.AssignmentSigned,
 		req.BudgetCents, req.VerhinderungBudgetCents, req.Status, start, end, req.Notes, string(contacts), req.InsuranceNumber,
-		nilIfEmpty(derefString(req.AssignmentValidFrom)), nilIfEmpty(derefString(req.AssignmentValidUntil))).Scan(&id)
+		nilIfEmpty(derefString(req.AssignmentValidFrom)), nilIfEmpty(derefString(req.AssignmentValidUntil)),
+		wanted, req.PreferredEmployeeIDs, req.ExcludedEmployeeIDs).Scan(&id)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not create client")
 		return
@@ -210,8 +225,12 @@ func (s *Server) updateClient(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not check payer")
 		return
 	}
+	if err := s.checkWishes(r, req, errs); err != nil {
+		fail(w, http.StatusInternalServerError, "could not check substitute wishes")
+		return
+	}
 	if len(errs) > 0 {
-		failValidation(w, errs)
+		failClientValidation(w, errs)
 		return
 	}
 	req.settleContractEnd()
@@ -222,12 +241,14 @@ func (s *Server) updateClient(w http.ResponseWriter, r *http.Request) {
 		UPDATE clients SET first_name=$1, last_name=$2, birth_date=$3, care_level=$4, street=$5, zip=$6, city=$7,
 			lat=$8, lng=$9, phone=$10, email=$11, payer_id=$12, billing_mode=$13, assignment_signed=$14,
 			budget_cents=$15, verhinderung_budget_cents=$16, status=$17, start_date=$18, end_date=$19,
-			notes=$20, contacts=$21, insurance_number=$22, assignment_valid_from=$25, assignment_valid_until=$26
+			notes=$20, contacts=$21, insurance_number=$22, assignment_valid_from=$25, assignment_valid_until=$26,
+			substitute_wanted=$27, preferred_employee_ids=$28::text[]::uuid[], excluded_employee_ids=$29::text[]::uuid[]
 		WHERE tenant_id=$23 AND id=$24`,
 		req.FirstName, req.LastName, req.BirthDate, req.CareLevel, req.Street, req.Zip, req.City,
 		req.Lat, req.Lng, req.Phone, req.Email, req.PayerID, req.BillingMode, req.AssignmentSigned,
 		req.BudgetCents, req.VerhinderungBudgetCents, req.Status, start, end, req.Notes, string(contacts), req.InsuranceNumber,
-		c.TenantID, id, nilIfEmpty(derefString(req.AssignmentValidFrom)), nilIfEmpty(derefString(req.AssignmentValidUntil)))
+		c.TenantID, id, nilIfEmpty(derefString(req.AssignmentValidFrom)), nilIfEmpty(derefString(req.AssignmentValidUntil)),
+		req.SubstituteWanted == nil || *req.SubstituteWanted, req.PreferredEmployeeIDs, req.ExcludedEmployeeIDs)
 	if err != nil || tag.RowsAffected() == 0 {
 		fail(w, http.StatusInternalServerError, "could not update client")
 		return
@@ -256,6 +277,7 @@ func (c Client) request() clientRequest {
 		StartDate: c.StartDate.Format(dayLayout), Notes: c.Notes, Contacts: c.Contacts,
 		InsuranceNumber:     c.InsuranceNumber,
 		AssignmentValidFrom: formatOptionalDate(c.AssignmentValidFrom), AssignmentValidUntil: formatOptionalDate(c.AssignmentValidUntil),
+		SubstituteWanted: c.SubstituteWanted, PreferredEmployeeIDs: c.PreferredEmployeeIDs, ExcludedEmployeeIDs: c.ExcludedEmployeeIDs,
 	}
 	if c.PayerID != nil && *c.PayerID != "" {
 		payer := *c.PayerID
@@ -294,6 +316,46 @@ func (s *Server) checkPayer(r *http.Request, payerID *string, currentID string, 
 	return nil
 }
 
+// checkWishes verifies that every preferred and excluded employee belongs to
+// the tenant. A duplicate on both sides is caught by validateClient, which
+// answers 422.
+func (s *Server) checkWishes(r *http.Request, req clientRequest, errs fieldErrors) error {
+	for _, wish := range []struct {
+		field string
+		ids   []string
+	}{{"preferredEmployeeIds", req.PreferredEmployeeIDs}, {"excludedEmployeeIds", req.ExcludedEmployeeIDs}} {
+		unique := make(map[string]bool, len(wish.ids))
+		for _, id := range wish.ids {
+			if !mustUUID(id) {
+				errs.add(wish.field, "invalid")
+				continue
+			}
+			unique[id] = true
+		}
+		if len(unique) == 0 {
+			continue
+		}
+		var have int
+		if err := s.q(r).QueryRow(r.Context(),
+			`SELECT count(*) FROM employees WHERE tenant_id=$1 AND id::text = ANY($2)`,
+			claimsFrom(r.Context()).TenantID, keysOf(unique)).Scan(&have); err != nil {
+			return err
+		}
+		if have != len(unique) {
+			errs.add(wish.field, "unknown_reference")
+		}
+	}
+	return nil
+}
+
+func keysOf(set map[string]bool) []string {
+	out := make([]string, 0, len(set))
+	for key := range set {
+		out = append(out, key)
+	}
+	return out
+}
+
 // lockRow takes a row lock on a tenant's record so that concurrent partial
 // updates serialize instead of overwriting each other. It answers the request
 // and returns false when the record is missing or the lookup fails.
@@ -327,7 +389,21 @@ func (s *Server) loadClient(r *http.Request, id string) (Client, error) {
 	}
 	items := []Client{item}
 	err = s.attachBudgets(r, items)
-	return items[0], err
+	if err != nil {
+		return items[0], err
+	}
+	return clientFor(claimsFrom(r.Context()), items[0]), nil
+}
+
+// clientFor drops the substitute wishes for a caller who may not edit clients.
+// Field staff and team leads without the right never see whom a client prefers.
+func clientFor(c *Caller, item Client) Client {
+	if !can(c, "klienten.bearbeiten") {
+		item.SubstituteWanted = nil
+		item.PreferredEmployeeIDs = nil
+		item.ExcludedEmployeeIDs = nil
+	}
+	return item
 }
 
 func scanClient(row interface{ Scan(...any) error }) (Client, error) {
@@ -339,9 +415,16 @@ func scanClient(row interface{ Scan(...any) error }) (Client, error) {
 		&item.PayerID, &item.PayerName, &item.BillingMode, &item.AssignmentSigned,
 		&item.AssignmentValidFrom, &item.AssignmentValidUntil, &item.BudgetCents, &item.VerhinderungBudgetCents, &item.Status, &item.StartDate, &item.EndDate,
 		&item.Notes, &contacts, &item.InsuranceNumber, &item.ArchivedAt, &item.AnonymizedAt, &item.PlannedHours, &item.ActualHours,
+		&item.SubstituteWanted, &item.PreferredEmployeeIDs, &item.ExcludedEmployeeIDs,
 	)
 	if err != nil {
 		return item, err
+	}
+	if item.PreferredEmployeeIDs == nil {
+		item.PreferredEmployeeIDs = []string{}
+	}
+	if item.ExcludedEmployeeIDs == nil {
+		item.ExcludedEmployeeIDs = []string{}
 	}
 	_ = json.Unmarshal([]byte(contacts), &item.Contacts)
 	if item.Contacts == nil {
@@ -359,6 +442,12 @@ func (r *clientRequest) normalize() {
 		if *amount != nil && **amount == 0 {
 			*amount = nil
 		}
+	}
+	if r.PreferredEmployeeIDs == nil {
+		r.PreferredEmployeeIDs = []string{}
+	}
+	if r.ExcludedEmployeeIDs == nil {
+		r.ExcludedEmployeeIDs = []string{}
 	}
 }
 
@@ -423,7 +512,38 @@ func validateClient(req clientRequest) fieldErrors {
 		errs.require(prefix+"name", contact.Name)
 		errs.email(prefix+"email", contact.Email)
 	}
+	if bothWished(req.PreferredEmployeeIDs, req.ExcludedEmployeeIDs) {
+		errs.add("excludedEmployeeIds", "duplicate")
+	}
 	return errs
+}
+
+// failClientValidation answers a broken client payload, with the German wording
+// the form shows at the one field whose rule needs explaining.
+func failClientValidation(w http.ResponseWriter, errs fieldErrors) {
+	if errs["excludedEmployeeIds"] == "duplicate" {
+		writeJSON(w, http.StatusUnprocessableEntity, map[string]any{
+			"error":    "validation failed",
+			"fields":   errs,
+			"messages": map[string]string{"excludedEmployeeIds": "Diese Betreuungskraft ist zugleich als bevorzugt eingetragen."},
+		})
+		return
+	}
+	failValidation(w, errs)
+}
+
+// bothWished reports whether one employee is preferred and excluded at once.
+func bothWished(preferred, excluded []string) bool {
+	seen := make(map[string]bool, len(preferred))
+	for _, id := range preferred {
+		seen[id] = true
+	}
+	for _, id := range excluded {
+		if seen[id] {
+			return true
+		}
+	}
+	return false
 }
 
 const employeeSelect = `

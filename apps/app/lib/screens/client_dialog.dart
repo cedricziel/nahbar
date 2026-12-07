@@ -79,6 +79,11 @@ class _ClientDialogState extends State<ClientDialog>
   late DateTime? assignmentUntil = widget.existing?.assignmentValidUntil;
   late bool assignment = widget.existing?.billingMode != 'Privatrechnung';
   late bool signed = widget.existing?.assignmentSigned ?? false;
+  late bool substituteWanted = widget.existing?.substituteWanted ?? true;
+  late List<String> preferredStaff = [
+    ...?widget.existing?.preferredEmployeeIds,
+  ];
+  late List<String> excludedStaff = [...?widget.existing?.excludedEmployeeIds];
   late String? payerId = editing
       ? widget.existing!.payerId
       : appState.payers.where((p) => p.active).firstOrNull?.id;
@@ -185,6 +190,9 @@ class _ClientDialogState extends State<ClientDialog>
       endDate: endDate,
       assignmentValidFrom: assignment ? assignmentFrom : null,
       assignmentValidUntil: assignment ? assignmentUntil : null,
+      substituteWanted: substituteWanted,
+      preferredEmployeeIds: preferredStaff,
+      excludedEmployeeIds: excludedStaff,
       contacts: [
         for (final contact in contacts)
           ClientContact(
@@ -199,6 +207,41 @@ class _ClientDialogState extends State<ClientDialog>
 
     return editing ? appState.updateClient(client) : appState.addClient(client);
   });
+
+  /// Pickers for the client's preferred and excluded carers; one person can
+  /// only be on one side, so choosing there removes them from the other.
+  Widget _wishPicker({
+    required String label,
+    required List<String> selected,
+    required List<String> other,
+  }) {
+    final staff = appState.employees.where((e) => e.active).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: AppText.small),
+        Wrap(
+          spacing: 6,
+          runSpacing: 4,
+          children: [
+            for (final employee in staff)
+              FilterChip(
+                key: ValueKey('wish-${employee.id}-$label'),
+                label: Text(employee.name),
+                selected: selected.contains(employee.id),
+                onSelected: (on) => setState(() {
+                  selected.remove(employee.id);
+                  if (on) {
+                    selected.add(employee.id);
+                    other.remove(employee.id);
+                  }
+                }),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -324,6 +367,28 @@ class _ClientDialogState extends State<ClientDialog>
             errorText: fieldError('endDate'),
             onChanged: (value) => setState(() => endDate = value),
           ),
+        if (appState.can('klienten.bearbeiten')) ...[
+          const Text('Vertretung', style: AppText.h3),
+          SwitchListTile.adaptive(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Vertretung gewünscht'),
+            subtitle: const Text(
+              'Aus: Das System schlägt für diesen Kunden keine Vertretung vor.',
+            ),
+            value: substituteWanted,
+            onChanged: (value) => setState(() => substituteWanted = value),
+          ),
+          _wishPicker(
+            label: 'Bevorzugte Mitarbeitende',
+            selected: preferredStaff,
+            other: excludedStaff,
+          ),
+          _wishPicker(
+            label: 'Ausgeschlossene Mitarbeitende',
+            selected: excludedStaff,
+            other: preferredStaff,
+          ),
+        ],
         const Text('Kontakte und Angehörige', style: AppText.h3),
         for (var i = 0; i < contacts.length; i++)
           _ContactForm(

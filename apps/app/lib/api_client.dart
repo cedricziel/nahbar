@@ -670,6 +670,16 @@ class ApiClient {
     );
   }
 
+  /// The ranked substitutes for a visit, with reasons and warnings.
+  Future<SubstituteSuggestions> substituteSuggestions(String visitId) async =>
+      substituteSuggestionsFromJson(
+        await _request('/visits/$visitId/substitute-suggestions'),
+      );
+
+  /// Marks a client without app access as informed by phone.
+  Future<Visit> markClientInformed(String visitId) async =>
+      visitFromJson(await _request('/visits/$visitId/client-informed'));
+
   /// Moves one visit; the series stays as it is.
   Future<({Visit visit, List<String> warnings})> rescheduleVisit(
     String visitId, {

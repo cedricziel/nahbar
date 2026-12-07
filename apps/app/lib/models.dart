@@ -76,6 +76,9 @@ class Client {
     this.endDate,
     this.assignmentValidFrom,
     this.assignmentValidUntil,
+    this.substituteWanted = true,
+    this.preferredEmployeeIds = const [],
+    this.excludedEmployeeIds = const [],
   });
 
   final String id;
@@ -131,6 +134,12 @@ class Client {
   /// Period the Abtretungserklärung covers; null is open on that side.
   final DateTime? assignmentValidFrom;
   final DateTime? assignmentValidUntil;
+
+  /// Whether the client wants a substitute at all; the API hides all three
+  /// wishes from a login that may not edit clients.
+  final bool substituteWanted;
+  final List<String> preferredEmployeeIds;
+  final List<String> excludedEmployeeIds;
 
   String get address => '$street, $zip $city';
 
@@ -380,6 +389,9 @@ class Assignment {
     this.validTo = '',
     this.notes = '',
     this.needsSubstitute = false,
+    this.clientPhone = '',
+    this.clientHasApp = true,
+    this.clientInformed = false,
   });
   final String id;
   final String clientName;
@@ -409,6 +421,17 @@ class Assignment {
 
   /// The visit falls on a day after its employee's exit and nobody covers it.
   bool needsSubstitute;
+
+  /// The client's phone and whether their app login receives notices.
+  final String clientPhone;
+  bool clientHasApp;
+
+  /// The office already marked a client without app access as informed.
+  bool clientInformed;
+
+  /// A covered visit whose client has no app login still needs a phone call.
+  bool get clientNeedsCall =>
+      !clientHasApp && !clientInformed && originalEmployeeId != null;
 
   bool get needsPublishing =>
       publishState == 'draft' || publishState == 'changed';
@@ -441,6 +464,9 @@ class Assignment {
     validTo: validTo,
     notes: notes,
     needsSubstitute: needsSubstitute,
+    clientPhone: clientPhone,
+    clientHasApp: clientHasApp,
+    clientInformed: clientInformed,
   );
 }
 
@@ -494,6 +520,9 @@ class Visit {
     this.manualEntry = false,
     this.deviationComment = '',
     this.publishedAt,
+    this.clientPhone = '',
+    this.clientHasApp = true,
+    this.clientInformedAt,
   });
   final String publishState;
 
@@ -527,6 +556,15 @@ class Visit {
 
   /// Why the visit ran more than 30 minutes over or under its plan.
   final String deviationComment;
+
+  /// The client's phone and whether their app login can receive a notice.
+  final String clientPhone;
+  final bool clientHasApp;
+
+  /// When the office marked a client without app access as informed.
+  final DateTime? clientInformedAt;
+
+  bool get clientNeedsCall => !clientHasApp && clientInformedAt == null;
   final String id;
   final String? clientId;
 
@@ -586,6 +624,29 @@ class Visit {
     deviationComment: deviationComment ?? this.deviationComment,
     publishedAt: publishedAt,
   );
+}
+
+/// One possible substitute for a visit, ranked by the API.
+class SubstituteSuggestion {
+  const SubstituteSuggestion({
+    required this.employeeId,
+    required this.employeeName,
+    this.reasons = const [],
+    this.warnings = const [],
+  });
+
+  final String employeeId;
+  final String employeeName;
+  final List<String> reasons;
+  final List<String> warnings;
+}
+
+/// The ranked substitutes and the hint that explains an empty list.
+class SubstituteSuggestions {
+  const SubstituteSuggestions({required this.items, this.hint = ''});
+  final List<SubstituteSuggestion> items;
+  final String hint;
+  bool get noWishes => hint == 'Kunde wünscht keine Vertretung';
 }
 
 class Absence {

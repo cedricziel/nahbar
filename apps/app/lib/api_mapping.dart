@@ -69,6 +69,9 @@ Client clientFromJson(Json row) => Client(
   endDate: row.optionalDay('endDate'),
   assignmentValidFrom: row.optionalDay('assignmentValidFrom'),
   assignmentValidUntil: row.optionalDay('assignmentValidUntil'),
+  substituteWanted: row['substituteWanted'] != false,
+  preferredEmployeeIds: _stringList(row['preferredEmployeeIds']),
+  excludedEmployeeIds: _stringList(row['excludedEmployeeIds']),
   contacts: row
       .rows('contacts')
       .map(
@@ -128,6 +131,9 @@ Json clientToJson(Client client) => {
   'endDate': _optionalDate(client.endDate),
   'assignmentValidFrom': _optionalDate(client.assignmentValidFrom),
   'assignmentValidUntil': _optionalDate(client.assignmentValidUntil),
+  'substituteWanted': client.substituteWanted,
+  'preferredEmployeeIds': client.preferredEmployeeIds,
+  'excludedEmployeeIds': client.excludedEmployeeIds,
   'contacts': [
     for (final contact in client.contacts)
       {
@@ -256,7 +262,31 @@ Assignment assignmentFromJson(Json row, {int color = 0xFF0F766E}) => Assignment(
   validTo: row.text('validTo'),
   notes: row.text('notes'),
   needsSubstitute: row['needsSubstitute'] == true,
+  clientPhone: row.text('clientPhone'),
+  clientHasApp: row['clientHasApp'] != false,
+  clientInformed: row['clientInformed'] == true,
 );
+
+SubstituteSuggestions substituteSuggestionsFromJson(Json row) =>
+    SubstituteSuggestions(
+      items: [
+        for (final item in row.rows('items'))
+          SubstituteSuggestion(
+            employeeId: item.text('employeeId'),
+            employeeName: item.text('employeeName'),
+            reasons: _stringList(item['reasons']),
+            warnings: _stringList(item['warnings']),
+          ),
+      ],
+      hint: row.text('hint'),
+    );
+
+List<String> _stringList(Object? raw) => raw is List
+    ? [
+        for (final value in raw)
+          if (value is String) value,
+      ]
+    : const [];
 
 /// The `exitPlanning` summary of a saved employee; null when absent.
 ExitPlanning? exitPlanningFromJson(Object? raw) => raw is Json
@@ -461,6 +491,9 @@ Visit visitFromJson(Json row) => Visit(
   manualEntry: row['manualEntry'] == true,
   deviationComment: row.text('deviationComment'),
   publishedAt: row.timestamp('publishedAt'),
+  clientPhone: row.text('clientPhone'),
+  clientHasApp: row['clientHasApp'] != false,
+  clientInformedAt: row.timestamp('clientInformedAt'),
 );
 
 Notice noticeFromJson(Json row) => Notice(

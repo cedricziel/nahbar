@@ -1559,6 +1559,26 @@ void showSlotActions(BuildContext context, Assignment slot, DateTime monday) {
         style: const TextStyle(fontSize: 15),
       ),
       children: [
+        if (slot.clientNeedsCall)
+          ListTile(
+            leading: const Icon(
+              Icons.phone_outlined,
+              color: NahbarColors.amber,
+            ),
+            title: Text(
+              'Kunde bitte telefonisch informieren: ${slot.clientPhone}',
+              style: AppText.small,
+            ),
+            subtitle: const Text('Kein App-Zugang für diesen Kunden.'),
+            trailing: TextButton(
+              onPressed: () => runApiAction(
+                context,
+                () => appState.markClientInformed(slot),
+              ),
+              child: const Text('Kunde informiert'),
+            ),
+            onTap: () => showClientCallDialog(context, slot),
+          ),
         SimpleDialogOption(
           onPressed: () {
             Navigator.pop(dialogContext);
@@ -1852,117 +1872,279 @@ void showSubstituteDialog(
   DateTime monday,
 ) {
   if (!appState.can('dienstplan.bearbeiten')) return;
-  final day = DateTime(
-    monday.year,
-    monday.month,
-    monday.day + slot.weekday - 1,
-  );
-  final candidates = _planningStaff(
-    appState,
-    day,
-  ).where((e) => e.id != slot.employeeId).toList();
-  if (candidates.isEmpty) return;
-  final hasVisit = !appState.connected || slot.visitId != null;
-  const days = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
-  var substitute = candidates.first;
-  var saving = false;
-  String? problem;
-
   showDialog(
+    context: context,
+    builder: (_) => _SubstituteDialog(slot: slot, monday: monday),
+  );
+}
+
+/// Ranks the available substitutes for [slot], names the reasons and warnings,
+/// and explains an empty list instead of offering every active employee.
+class _SubstituteDialog extends StatefulWidget {
+  const _SubstituteDialog({required this.slot, required this.monday});
+  final Assignment slot;
+  final DateTime monday;
+
+  @override
+  State<_SubstituteDialog> createState() => _SubstituteDialogState();
+}
+
+class _SubstituteDialogState extends State<_SubstituteDialog> {
+  late final Future<SubstituteSuggestions> _suggestions = appState
+      .substituteSuggestions(widget.slot);
+  String? _selected;
+  bool _saving = false;
+  String? _problem;
+
+  static const _days = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+
+  bool get _hasVisit => !appState.connected || widget.slot.visitId != null;
+
+  Future<void> _assign() async {
+    final employee = appState.employees
+        .where((e) => e.id == _selected)
+        .firstOrNull;
+    if (employee == null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    setState(() {
+      _saving = true;
+      _problem = null;
+    });
+    try {
+      final result = await appState.substituteVisit(widget.slot, employee);
+      if (!mounted) return;
+      navigator.pop();
+      final visit = result.visit;
+      if (visit != null &&
+          !visit.clientHasApp &&
+          visit.clientPhone.isNotEmpty) {
+        showClientCallDialog(
+          navigator.context,
+          widget.slot,
+          phone: visit.clientPhone,
+        );
+        return;
+      }
+      _showWithWarnings(messenger, 'Vertretung zugewiesen.', result.warnings);
+    } on ApiError catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _problem = error.message;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final slot = widget.slot;
+    return AlertDialog(
+      title: const Text('Vertretung zuweisen'),
+      scrollable: true,
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 460),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '${slot.clientName} · ${_days[slot.weekday - 1]} ${slot.start}–${slot.end}',
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Bisher: ${_employeeName(slot.employeeId)}',
+              style: AppText.small,
+            ),
+            const SizedBox(height: 12),
+            if (!_hasVisit)
+              const Text(
+                'Für diesen Einsatz gibt es in dieser Woche noch keinen Termin.',
+                style: AppText.small,
+              )
+            else
+              FutureBuilder<SubstituteSuggestions>(
+                future: _suggestions,
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState != ConnectionState.done) {
+                    return const Text(
+                      'Vertretungen werden gesucht …',
+                      style: AppText.small,
+                    );
+                  }
+                  if (snapshot.hasError) {
+                    return const Text(
+                      'Vertretungen konnten nicht geladen werden.',
+                      style: AppText.small,
+                    );
+                  }
+                  final answer = snapshot.data!;
+                  if (answer.noWishes) {
+                    return const Text(
+                      'Kunde wünscht keine Vertretung',
+                      style: AppText.small,
+                    );
+                  }
+                  if (answer.items.isEmpty) {
+                    return Text(
+                      answer.hint.isEmpty
+                          ? 'Keine Vertretung verfügbar'
+                          : answer.hint,
+                      style: AppText.small,
+                    );
+                  }
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (final suggestion in answer.items)
+                        _SuggestionRow(
+                          suggestion: suggestion,
+                          selected: _selected == suggestion.employeeId,
+                          onTap: _saving
+                              ? null
+                              : () => setState(() {
+                                  _selected = suggestion.employeeId;
+                                  _problem = null;
+                                }),
+                        ),
+                    ],
+                  );
+                },
+              ),
+            if (_problem != null) ...[
+              const SizedBox(height: 10),
+              Text(
+                _problem!,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: NahbarColors.rose,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _saving ? null : () => Navigator.pop(context),
+          child: const Text('Abbrechen'),
+        ),
+        FilledButton(
+          onPressed: _saving || !_hasVisit || _selected == null
+              ? null
+              : _assign,
+          child: Text(_saving ? 'Wird gespeichert …' : 'Zuweisen'),
+        ),
+      ],
+    );
+  }
+}
+
+class _SuggestionRow extends StatelessWidget {
+  const _SuggestionRow({
+    required this.suggestion,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final SubstituteSuggestion suggestion;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      key: ValueKey('suggestion-${suggestion.employeeId}'),
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        decoration: BoxDecoration(
+          border: Border.all(
+            color: selected ? NahbarColors.green : NahbarColors.border,
+          ),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(
+              selected
+                  ? Icons.radio_button_checked
+                  : Icons.radio_button_unchecked,
+              size: 18,
+              color: selected ? NahbarColors.green : NahbarColors.muted,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    suggestion.employeeName,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  if (suggestion.reasons.isNotEmpty)
+                    Text(suggestion.reasons.join(' · '), style: AppText.small),
+                  for (final warning in suggestion.warnings)
+                    Text(
+                      '⚠ $warning',
+                      style: AppText.small.copyWith(color: NahbarColors.amber),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Tells the office that a client without app access still needs a call after
+/// a substitute took over, and records when the call happened.
+void showClientCallDialog(
+  BuildContext context,
+  Assignment slot, {
+  String? phone,
+}) {
+  final number = phone == null || phone.isEmpty ? slot.clientPhone : phone;
+  var saving = false;
+  showDialog<void>(
     context: context,
     builder: (dialogContext) => StatefulBuilder(
       builder: (context, setDialogState) => AlertDialog(
-        title: const Text('Vertretung zuweisen'),
-        scrollable: true,
-        content: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 460),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '${slot.clientName} · ${days[slot.weekday - 1]} ${slot.start}–${slot.end}',
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Bisher: ${_employeeName(slot.employeeId)}',
-                style: AppText.small,
-              ),
-              const SizedBox(height: 12),
-              if (!hasVisit)
-                const Text(
-                  'Für diesen Einsatz gibt es in dieser Woche noch keinen Termin.',
-                  style: AppText.small,
-                )
-              else
-                DropdownButtonFormField<Employee>(
-                  isExpanded: true,
-                  initialValue: substitute,
-                  decoration: const InputDecoration(labelText: 'Vertretung'),
-                  items: [
-                    for (final e in candidates)
-                      DropdownMenuItem(
-                        value: e,
-                        child: Text(e.name, overflow: TextOverflow.ellipsis),
-                      ),
-                  ],
-                  onChanged: saving
-                      ? null
-                      : (v) => setDialogState(() {
-                          substitute = v ?? substitute;
-                          problem = null;
-                        }),
-                ),
-              if (problem != null) ...[
-                const SizedBox(height: 10),
-                Text(
-                  problem!,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: NahbarColors.rose,
-                  ),
-                ),
-              ],
-            ],
-          ),
+        title: const Text('Kunde bitte telefonisch informieren'),
+        content: Text(
+          number.isEmpty
+              ? 'Der Kunde hat keinen App-Zugang. Bitte rufen Sie ihn an.'
+              : 'Kunde bitte telefonisch informieren: $number',
         ),
         actions: [
           TextButton(
             onPressed: saving ? null : () => Navigator.pop(dialogContext),
-            child: const Text('Abbrechen'),
+            child: const Text('Später'),
           ),
           FilledButton(
-            onPressed: saving || !hasVisit
+            onPressed: saving
                 ? null
                 : () async {
-                    final messenger = ScaffoldMessenger.of(dialogContext);
-                    setDialogState(() {
-                      saving = true;
-                      problem = null;
-                    });
+                    setDialogState(() => saving = true);
                     try {
-                      final warnings = await appState.substituteVisit(
-                        slot,
-                        substitute,
-                      );
+                      await appState.markClientInformed(slot);
                       if (!dialogContext.mounted) return;
                       Navigator.pop(dialogContext);
-                      _showWithWarnings(
-                        messenger,
-                        'Vertretung zugewiesen.',
-                        warnings,
-                      );
                     } on ApiError catch (error) {
                       if (!dialogContext.mounted) return;
-                      setDialogState(() {
-                        saving = false;
-                        problem = error.message;
-                      });
+                      setDialogState(() => saving = false);
+                      ScaffoldMessenger.of(context)
+                          .showSnackBar(SnackBar(content: Text(error.message)));
                     }
                   },
-            child: Text(saving ? 'Wird gespeichert …' : 'Zuweisen'),
+            child: Text(saving ? 'Wird gespeichert …' : 'Kunde informiert'),
           ),
         ],
       ),
