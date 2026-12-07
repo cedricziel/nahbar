@@ -48,6 +48,10 @@ func (s *Server) importRunHandler(kindKey string) http.HandlerFunc {
 		}
 		if plan.message == "" && len(plan.issues) == 0 {
 			result, err := s.commitImport(r, kind, req, plan)
+			if errors.Is(err, errImportOutsideTeam) {
+				fail(w, http.StatusForbidden, "you may not create logins outside your team")
+				return
+			}
 			if err != nil {
 				fail(w, http.StatusInternalServerError, "could not import")
 				return
@@ -105,9 +109,22 @@ func (p *importPlan) response(fileName string) importPreview {
 	}
 }
 
+// errImportOutsideTeam refuses an employee import that would create a login
+// outside the caller's access scope.
+var errImportOutsideTeam = errors.New("import creates a login outside the caller's team")
+
 func (s *Server) commitImport(r *http.Request, kind *importKind, req importRequest, plan *importPlan) (importResult, error) {
 	c := claimsFrom(r.Context())
 	result := importResult{Kind: kind.Key, FileName: req.FileName, Errors: []importIssue{}, InvitationLinks: []importLink{}}
+	if kind.Key == "employees" {
+		allowed, err := s.importMayCreateLogins(r, plan.employees)
+		if err != nil {
+			return result, err
+		}
+		if !allowed {
+			return result, errImportOutsideTeam
+		}
+	}
 	switch kind.Key {
 	case "clients":
 		for _, planned := range plan.clients {
@@ -140,6 +157,26 @@ func (s *Server) commitImport(r *http.Request, kind *importKind, req importReque
 		"fileName": req.FileName, "rows": result.Imported, "kind": kind.Key,
 	})
 	return result, nil
+}
+
+// importMayCreateLogins applies the containment createUser uses: the caller
+// must reach the imported login, and a team-scoped caller may only create it
+// for an employee of their own team. The employee row is not written yet, so a
+// non-nil marker stands in for its ID; withinAccessScope reads the team.
+func (s *Server) importMayCreateLogins(r *http.Request, employees []plannedEmployee) (bool, error) {
+	c := claimsFrom(r.Context())
+	catalog, err := s.roleCatalog(r)
+	if err != nil {
+		return false, err
+	}
+	for _, planned := range employees {
+		marker := ""
+		target := UserAccount{Team: planned.req.Team, employeeTeam: planned.req.Team, EmployeeID: &marker}
+		if !reachOf(c).contains(target.reach(catalog, []string{"betreuungskraft"})) || !withinAccessScope(c, target) {
+			return false, nil
+		}
+	}
+	return true, nil
 }
 
 func (s *Server) insertImportedClient(r *http.Request, req clientRequest) error {

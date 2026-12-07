@@ -372,3 +372,49 @@ func TestCsvImportNeedsTheImportPermission(t *testing.T) {
 	e.expect(t, http.StatusForbidden, "POST", "/api/v1/import/clients", fx.Tokens["field"],
 		importPayload("kunden.csv", "Nachname\nMuster\n", map[string]string{"lastName": "Nachname"}, ""))
 }
+
+func TestCsvImportTeamScopeCannotCreateLoginsOutsideTeam(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	office := fx.Tokens["office"]
+
+	// A custom role that may import staff but holds login management only for
+	// its own team, and covers what a field login gets.
+	permissions := []string{
+		"uebersicht.lesen:team", "mitarbeitende.lesen:alle", "mitarbeitende.bearbeiten",
+		"feiertage.lesen", "einsaetze.lesen:team", "einsaetze.durchfuehren:team",
+		"anhaenge.lesen:team", "anhaenge.hochladen:team",
+		"abwesenheiten.lesen:team", "abwesenheiten.beantragen:team",
+		"fahrten.lesen:team", "fahrtkostenabrechnungen.lesen:team",
+		"fahrtkostenabrechnungen.einreichen:team", "zugaenge.verwalten:team",
+	}
+	e.expect(t, http.StatusCreated, "POST", "/api/v1/roles", office, map[string]any{
+		"key": "importteam", "name": "Import Team", "kind": "personal", "permissions": permissions,
+	})
+	email := "import-team@" + fx.Slug + ".test"
+	userID := e.scalar(t, `INSERT INTO users (tenant_id, email, password_hash, name, role, team, employee_id)
+		VALUES ($1,$2,$3,'Import Team','field','Team A',$4) RETURNING id::text`,
+		fx.ID, email, e.hash, fx.EmployeeID)
+	e.exec(t, `INSERT INTO user_roles (tenant_id, user_id, role_key) VALUES ($1,$2,'importteam')`, fx.ID, userID)
+	token := e.expect(t, http.StatusOK, "POST", "/api/v1/auth/login", "",
+		map[string]string{"email": email, "password": testPassword})["token"].(string)
+
+	mapping := map[string]string{"lastName": "Nachname", "firstName": "Vorname", "email": "E-Mail", "team": "Team"}
+	otherTeam := "Nachname;Vorname;E-Mail;Team\nFremd;Kraft;fremd@example.test;Team B\n"
+	before := e.scalar(t, `SELECT count(*)::text FROM employees WHERE tenant_id=$1`, fx.ID)
+	e.expect(t, http.StatusForbidden, "POST", "/api/v1/import/employees", token,
+		importPayload("team-b.csv", otherTeam, mapping, ""))
+	if after := e.scalar(t, `SELECT count(*)::text FROM employees WHERE tenant_id=$1`, fx.ID); after != before {
+		t.Fatalf("refused import created an employee: %s -> %s", before, after)
+	}
+	if users := e.scalar(t, `SELECT count(*)::text FROM users WHERE tenant_id=$1 AND email='fremd@example.test'`, fx.ID); users != "0" {
+		t.Fatalf("refused import created %s logins", users)
+	}
+
+	sameTeam := "Nachname;Vorname;E-Mail;Team\nEigen;Kraft;eigen@example.test;Team A\n"
+	out := e.expect(t, http.StatusOK, "POST", "/api/v1/import/employees", token,
+		importPayload("team-a.csv", sameTeam, mapping, ""))
+	if out["accounts"] != float64(1) {
+		t.Fatalf("same-team import = %v, want one account", out)
+	}
+}
