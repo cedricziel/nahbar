@@ -32,6 +32,17 @@ void main() {
     expect(demoRoute('visit'), '/visits/v3');
   });
 
+  test('the field persona can link to a specific week', () {
+    expect(
+      demoRoute(
+        'field',
+        path: '/field/week',
+        query: 'demo=field&date=2020-07-14',
+      ),
+      '/field/week?demo=field&date=2020-07-14',
+    );
+  });
+
   test('the root path falls back to the demo shortcut', () {
     expect(demoRoute('4', path: '/'), '/employees');
   });

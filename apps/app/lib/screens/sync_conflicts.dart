@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../app_state.dart';
@@ -27,11 +28,7 @@ class SyncConflictBanner extends StatelessWidget {
             ),
           ),
           TextButton(
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => const SyncConflictsPage(),
-              ),
-            ),
+            onPressed: () => context.push(SyncConflictsPage.path),
             child: const Text('Ansehen', style: TextStyle(fontSize: 11)),
           ),
         ],
@@ -43,10 +40,18 @@ class SyncConflictBanner extends StatelessWidget {
 class SyncConflictsPage extends StatelessWidget {
   const SyncConflictsPage({super.key});
 
+  static const path = '/field/sync-conflicts';
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Sync-Konflikte')),
+      appBar: AppBar(
+        leading: BackButton(
+          onPressed: () =>
+              context.canPop() ? context.pop() : context.go('/field'),
+        ),
+        title: const Text('Sync-Konflikte'),
+      ),
       body: AnimatedBuilder(
         animation: appState,
         builder: (context, _) {

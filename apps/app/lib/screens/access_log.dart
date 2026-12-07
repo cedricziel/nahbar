@@ -13,7 +13,14 @@ import '../filter_bar.dart';
 /// first, whether or not the request succeeded. It shows the entries the API
 /// resolved; it never asks for a name itself.
 class AccessLogView extends StatefulWidget {
-  const AccessLogView({super.key, required this.state, required this.people});
+  const AccessLogView({
+    super.key,
+    required this.state,
+    required this.people,
+    this.initialFilter = const AccessFilter(),
+  });
+
+  final AccessFilter initialFilter;
 
   final AppState state;
 
@@ -25,7 +32,7 @@ class AccessLogView extends StatefulWidget {
 }
 
 class _AccessLogViewState extends State<AccessLogView> {
-  var _filter = const AccessFilter();
+  late var _filter = widget.initialFilter;
   final _items = <AccessEntry>[];
   String? _next;
   var _loading = true;
@@ -153,8 +160,8 @@ class _AccessFilters extends StatefulWidget {
 }
 
 class _AccessFiltersState extends State<_AccessFilters> {
-  final _route = TextEditingController();
-  final _entityId = TextEditingController();
+  late final _route = TextEditingController(text: widget.filter.route);
+  late final _entityId = TextEditingController(text: widget.filter.entityId);
   String? _entityIdProblem;
 
   @override

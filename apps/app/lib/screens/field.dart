@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:signature/signature.dart';
 
+import '../api_mapping.dart' show apiDate;
 import '../app_state.dart';
 import '../capture.dart';
 import '../models.dart';
@@ -70,15 +71,32 @@ Future<bool> _checkIn(BuildContext context, String id) =>
       );
     });
 
-class FieldShell extends StatefulWidget {
-  const FieldShell({super.key});
+enum FieldPage {
+  today('/field'),
+  week('/field/week'),
+  profile('/field/profile');
 
-  @override
-  State<FieldShell> createState() => _FieldShellState();
+  const FieldPage(this.path);
+  final String path;
 }
 
-class _FieldShellState extends State<FieldShell> {
-  int _index = 0;
+class FieldShell extends StatelessWidget {
+  const FieldShell({super.key, this.page = FieldPage.today, this.week});
+
+  final FieldPage page;
+  final DateTime? week;
+
+  void _open(BuildContext context, FieldPage page, {DateTime? week}) {
+    final location = Uri(
+      path: page.path,
+      queryParameters: week == null ? null : {'date': apiDate(week)},
+    ).toString();
+    if (context.canPop()) {
+      context.replace(location);
+    } else {
+      context.go(location);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -107,8 +125,12 @@ class _FieldShellState extends State<FieldShell> {
             ),
             clipBehavior: Clip.antiAlias,
             child: _FieldContent(
-              index: _index,
-              onIndex: (i) => setState(() => _index = i),
+              index: page.index,
+              onIndex: (i) {
+                if (i != page.index) _open(context, FieldPage.values[i]);
+              },
+              week: week,
+              onWeek: (week) => _open(context, FieldPage.week, week: week),
             ),
           );
           if (constraints.maxWidth < 760) {
@@ -200,9 +222,16 @@ class _FieldShellState extends State<FieldShell> {
 }
 
 class _FieldContent extends StatelessWidget {
-  const _FieldContent({required this.index, required this.onIndex});
+  const _FieldContent({
+    required this.index,
+    required this.onIndex,
+    required this.week,
+    required this.onWeek,
+  });
   final int index;
   final ValueChanged<int> onIndex;
+  final DateTime? week;
+  final ValueChanged<DateTime> onWeek;
 
   @override
   Widget build(BuildContext context) {
@@ -366,7 +395,11 @@ class _FieldContent extends StatelessWidget {
                     onRefresh: appState.refresh,
                     child: _TodayTab(),
                   ),
-                  1 => _WeekTab(),
+                  1 => _WeekTab(
+                    key: ValueKey(week),
+                    monday: week,
+                    onWeek: onWeek,
+                  ),
                   _ => _ProfileTab(),
                 },
               ),
@@ -729,25 +762,22 @@ class _FieldVisitCardState extends State<_FieldVisitCard> {
 }
 
 class _WeekTab extends StatefulWidget {
+  const _WeekTab({super.key, this.monday, required this.onWeek});
+
+  final DateTime? monday;
+  final ValueChanged<DateTime> onWeek;
+
   @override
   State<_WeekTab> createState() => _WeekTabState();
 }
 
 class _WeekTabState extends State<_WeekTab> {
-  DateTime _monday = AppState.currentMonday();
+  late final _monday = widget.monday ?? AppState.currentMonday();
   bool _stale = false;
 
-  /// Shows the week [weeks] weeks after the shown one and loads it.
-  void _move(int weeks) {
-    setState(
-      () => _monday = DateTime(
-        _monday.year,
-        _monday.month,
-        _monday.day + 7 * weeks,
-      ),
-    );
-    _load();
-  }
+  void _move(int weeks) => widget.onWeek(
+    DateTime(_monday.year, _monday.month, _monday.day + 7 * weeks),
+  );
 
   String get _title {
     final weeks = (_monday.difference(AppState.currentMonday()).inHours / 168)

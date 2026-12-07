@@ -8,10 +8,11 @@ import 'trip_correction.dart';
 import '../widgets.dart';
 
 class TravelPage extends StatefulWidget {
-  const TravelPage({super.key, this.state});
+  const TravelPage({super.key, this.state, this.initialMonth});
 
   /// Defaults to the global app state.
   final AppState? state;
+  final DateTime? initialMonth;
 
   @override
   State<TravelPage> createState() => _TravelPageState();
@@ -22,7 +23,9 @@ class _TravelPageState extends State<TravelPage> {
 
   String get _rate => euro(_state.mileageRateCents, precise: true);
 
-  late DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
+  late DateTime _month =
+      widget.initialMonth ??
+      DateTime(DateTime.now().year, DateTime.now().month);
 
   void _step(int months) =>
       setState(() => _month = DateTime(_month.year, _month.month + months));

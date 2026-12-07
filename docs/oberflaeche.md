@@ -1,9 +1,79 @@
 > Verbindlich für Agenten: [`.claude/skills/ui-components/SKILL.md`](../.claude/skills/ui-components/SKILL.md) — eine Implementierung je Komponente mit Varianten, inklusive Tabellen-Standard.
 
-# Auswahlfelder
+# Oberfläche
+
+## Auswahlfelder
 
 Verwende in der Flutter-App `SearchSelect<T>`, sobald ein Feld mehr als fünf mögliche Optionen hat. Das gilt auch für datenabhängige Listen und Filter, die bei kleinen Datenbeständen gerade weniger Einträge zeigen.
 
 Feste Auswahlen mit zwei bis fünf Einträgen können beim bisherigen Steuerelement bleiben. Kalenderbezogene Monats- und Wochentagsauswahlen sowie die feste Kanalauswahl behalten ihre spezialisierten Steuerelemente.
 
 Beschrifte jedes Suchfeld. Biete bei optionalen Auswahlen einen passenden Eintrag zum Zurücksetzen an, etwa „Alle Teams“ oder „Kein Kostenträger“. Prüfe das Feld mit Tastatur und bei 320 Pixeln Breite.
+
+## App-Routen
+
+Die Tabelle nennt die Berechtigung zum Öffnen einer Seite. Daten und Aktionen
+prüfen ihre eigenen Berechtigungen. Wo kein Bereich steht, genügt der kleinste
+vergebene Bereich. Datumswerte erwarten `JJJJ-MM-TT`, Monatswerte `JJJJ-MM`.
+**Neu** kennzeichnet die beim Routen-Audit hinzugekommenen Pfade.
+
+| Pfad | Ansicht | Berechtigung |
+| --- | --- | --- |
+| `/`, `/login` | Anmeldung | Öffentlich. `/` leitet weiter. |
+| `/passwort-festlegen?token=` | Passwort festlegen | Öffentlich. Das Speichern erfordert ein gültiges Token. |
+| `/field` | Feld-App, Heute | `einsaetze.durchfuehren` |
+| **Neu** `/field/week?date=` | Feld-App, Woche des Datums | `einsaetze.durchfuehren` |
+| **Neu** `/field/profile` | Feld-App, Profil | `einsaetze.durchfuehren` |
+| **Neu** `/field/sync-conflicts` | Sync-Konflikte | `einsaetze.durchfuehren` |
+| `/visits/:id` | Einsatzdetails | `einsaetze.durchfuehren` |
+| `/betreuung` | Meine Betreuung | Kundenzugang |
+| `/dashboard` | Übersicht | `uebersicht.lesen:team` |
+| `/termine?client=` | Termine | `einsaetze.lesen:team` |
+| `/clients`, `/clients/:id` | Kundenliste, Kundendetails | `klienten.lesen:alle` |
+| `/budgets` | Budgetsteuerung | `klienten.lesen:alle` und Modul `abrechnung` |
+| `/employees`, `/employees/:id` | Mitarbeitendenliste und -details | `mitarbeitende.lesen:alle` |
+| `/schedule` | Dienstplan. Query `date`, `team`, `employee`, `client`, `service`, `status`. | `dienstplan.lesen` |
+| `/utilization` | Auslastung. Query `month`, `team`, `location`. | `dienstplan.lesen` |
+| `/vacation` | Urlaub und Abwesenheit | `abwesenheiten.lesen:team` |
+| `/day-review?date=` | Tagesprüfung | `leistungen.freigeben:team` |
+| `/proofs?month=` | Fehlende Unterschriften | `leistungen.freigeben:team` |
+| `/month-release?month=` | Monatsfreigabe | `leistungen.freigeben:team` |
+| `/invoices` | Rechnungen. Query `status`, `client`, `team`, `location`. | `rechnungen.lesen:alle` |
+| `/invoices/:id` | Rechnungsdetails | `rechnungen.lesen:alle` |
+| `/billing-run?month=` | Monatsabrechnung | `rechnungen.erstellen` |
+| `/dunning` | Mahnwesen | `mahnungen.lesen` |
+| `/travel?month=` | Fahrtkosten | `fahrten.lesen:team` |
+| `/assistant` | Assistent | `uebersicht.lesen:team` und Modul `assistent` |
+| `/settings` | Einstellungen, erster verfügbarer Reiter | `uebersicht.lesen:team` |
+| **Neu** `/settings/services`, `/settings/payers` | Leistungen und Preise, Kostenträger | `uebersicht.lesen:team` |
+| **Neu** `/settings/tenant`, `/settings/billing`, `/settings/privacy` | Mandant, Rechnungsdaten, Datenschutz | `uebersicht.lesen:team` |
+| **Neu** `/settings/users` | Benutzer und Zugänge | Anmeldung, `uebersicht.lesen:team` und `zugaenge.verwalten` |
+| **Neu** `/settings/webhooks` | Webhook-Liste | Anmeldung, `uebersicht.lesen:team` und `webhooks.verwalten` |
+| `/settings/webhooks/:id` | Webhook-Details | `webhooks.verwalten` |
+| **Neu** `/settings/mileage`, `/settings/dunning` | Fahrtkosten, Mahnwesen | `uebersicht.lesen:team` und das jeweilige Modul `fahrtkosten` bzw. `mahnwesen` |
+| **Neu** `/settings/accounting` | Buchhaltung | `uebersicht.lesen:team` und `buchhaltung.exportieren` |
+| `/settings/modules` | Module | `module.verwalten` |
+| `/settings/roles` | Rollen | `rollen.verwalten`. Der Reiter setzt eine Anmeldung voraus. |
+| `/settings/changes` | Änderungsprotokoll | `aenderungen.lesen` |
+| **Neu** `/settings/changes/access` | Zugriffsprotokoll. Query `from`, `to`, `userId`, `status`, `route`, `entityId`. | Anmeldung und `aenderungen.lesen` |
+
+### Dialoge und eingebettete Ansichten
+
+Diese Abläufe öffnen sich als Dialog über der Ausgangsseite und behalten dort
+ihren Entwurf oder das ausgewählte Objekt.
+
+- Kunden und Mitarbeitende anlegen oder bearbeiten, Leistungen und Kostenträger
+  pflegen, Benutzer einladen, Rollen zuweisen und Webhooks einrichten.
+- Den CSV-Import mit Zuordnung, Vorschau und Bestätigung durchführen (S19).
+- Passwortrücksetzung anfordern oder Passwort ändern (S16), MCP-Zugang verwalten.
+- Rechnungen erstellen, exportieren oder stornieren, Mahnungen und
+  Fahrtkostenabrechnungen erzeugen.
+- Einsätze erfassen, korrigieren, absagen oder vertreten, Abwesenheiten
+  beantragen, Unterschriften oder Anhänge erfassen sowie Archivierung und Löschung
+  bestätigen. Datumsauswahl, Suche, Hinweise und Bestätigungen bleiben temporär.
+
+Verlauf und Versionsvergleich, Arbeitstag, Kundenabwesenheiten und
+Kundendokumente, Kontaktdaten und Anhänge am Einsatz sowie verbundene Apps
+sind eingebettete Ansichten. Dasselbe gilt für die Karten und Listen auf
+„Meine Betreuung“, die Auslastungsdetails im Dialog und die Kalenderdetails
+unter „Urlaub“. `AdminShell` liefert die Büro-Navigation für die Seiten.

@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:nahbar/app_state.dart';
 import 'package:nahbar/offline_queue.dart';
-import 'package:nahbar/screens/field.dart';
+import 'package:nahbar/router.dart';
 import 'package:nahbar/theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -43,8 +43,10 @@ void main() {
     tester.view.physicalSize = const Size(320, 640);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
+    final router = createRouter('/field');
+    addTearDown(router.dispose);
     await tester.pumpWidget(
-      MaterialApp(theme: buildNahbarTheme(), home: const FieldShell()),
+      MaterialApp.router(theme: buildNahbarTheme(), routerConfig: router),
     );
   }
 
