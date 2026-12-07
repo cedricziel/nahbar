@@ -5,15 +5,18 @@ package e2etest
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"math/rand/v2"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"os"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"matthias/api/internal/accessdelivery/deliverytest"
 	"matthias/api/internal/api"
@@ -184,9 +187,8 @@ func storySMSGateway(t *testing.T) (string, <-chan url.Values) {
 func startDeliveryStoryAPI(t *testing.T, smtpAddress, smsURL string) string {
 	t.Helper()
 	cfg := config.Load()
-	dsn, err := url.Parse(os.Getenv("DATABASE_URL"))
-	if err != nil || (dsn.Hostname() != "localhost" && dsn.Hostname() != "127.0.0.1" && dsn.Hostname() != "::1") {
-		t.Fatal("delivery stories need a local throwaway database")
+	if err := requireLocalDeliveryDatabase(cfg.DatabaseURL); err != nil {
+		t.Fatal(err)
 	}
 	pool, err := db.Open(t.Context(), cfg.DatabaseURL)
 	if err != nil {
@@ -212,6 +214,40 @@ func startDeliveryStoryAPI(t *testing.T, smtpAddress, smsURL string) string {
 		}
 	})
 	return web.URL
+}
+
+func requireLocalDeliveryDatabase(databaseURL string) error {
+	cfg, err := pgxpool.ParseConfig(databaseURL)
+	if err != nil {
+		return errors.New("invalid database configuration for delivery stories")
+	}
+	isLoopback := func(host string) bool {
+		return strings.EqualFold(host, "localhost") || net.ParseIP(host).IsLoopback()
+	}
+	if !isLoopback(cfg.ConnConfig.Host) {
+		return errors.New("delivery stories need a local throwaway database")
+	}
+	for _, fallback := range cfg.ConnConfig.Fallbacks {
+		if !isLoopback(fallback.Host) {
+			return errors.New("delivery stories need a local throwaway database")
+		}
+	}
+	return nil
+}
+
+func TestDeliveryStoryDatabaseGuard(t *testing.T) {
+	t.Setenv("DATABASE_URL", "")
+	if err := requireLocalDeliveryDatabase(config.Load().DatabaseURL); err != nil {
+		t.Fatalf("the default development database is local: %v", err)
+	}
+	for _, dsn := range []string{
+		"postgres://localhost/nahbar?host=db.example.invalid",
+		"postgres://localhost,db.example.invalid/nahbar",
+	} {
+		if err := requireLocalDeliveryDatabase(dsn); err == nil {
+			t.Fatal("non-loopback database host was accepted")
+		}
+	}
 }
 
 func createInvitationStoryUser(t *testing.T, base, phone string) (storyAccount, map[string]any) {
