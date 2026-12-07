@@ -78,6 +78,7 @@ Die `.env` liegt neben `docker-compose.yml` auf Hive (`/mnt/hive/apps/matthias/.
 | `BACKUP_KEEP_MONTHLY`           | nein    | `12`                       | Je Monat das neueste Backup der letzten N Monate bleibt.                                                                                                  |
 | `BACKUP_MAX_AGE`                | nein    | `26h`                      | Go-Dauer. Ist das letzte Backup älter, antwortet `/readyz?check=backup` mit 503. Wirkt im Dienst `api`.                                                   |
 | `BACKUP_RCLONE_REMOTE`          | nein    | leer                       | Optionales Upload-Ziel als rclone-Pfad, z. B. `:sftp,host=…,user=…:pfad`.                                                                                 |
+| `BACKUP_UPLOAD_EU_CONFIRMED`    | beim Upload | `false`               | Setze `true`, nachdem du den EU-Standort des Ziels bestätigt hast. Gilt für S3 und andere rclone-Ziele. |
 | `BACKUP_S3_ENDPOINT`, `_REGION`, `_BUCKET`, `_PREFIX`, `_ACCESS_KEY_ID`, `_SECRET_ACCESS_KEY` | nein | leer | Optionales Upload-Ziel, S3-kompatibel (jeweils mit Präfix `BACKUP_S3`). Wirkt nur ohne `BACKUP_RCLONE_REMOTE`. |
 
 Ein Tippfehler im Namen einer Variable fällt nicht auf. Compose ignoriert unbekannte Einträge in der `.env`.
@@ -262,7 +263,9 @@ docker compose exec backup backup-now
 
 ### Upload auf ein externes Ziel
 
-Optional, in der `.env`: `BACKUP_RCLONE_REMOTE` (rclone-Pfad, z. B. `:sftp,host=…,user=…:pfad`) oder die Variablen `BACKUP_S3_*` für ein S3-kompatibles Ziel. Hochgeladen wird nur die verschlüsselte Datei. Schlägt der Upload fehl, gilt der Lauf als fehlgeschlagen: Die Statusdatei wird nicht aktualisiert, die lokale Datei bleibt. Der S3-Weg ist nicht gegen ein echtes Ziel getestet; der Test nutzt ein lokales Verzeichnis als rclone-Ziel.
+Trage für die externe Kopie die Variablen `BACKUP_S3_*` für einen S3-kompatiblen Bucket oder `BACKUP_RCLONE_REMOTE` für ein anderes rclone-Ziel in die `.env` ein. Prüfe den Speicherort des Buckets beim Anbieter und setze danach `BACKUP_UPLOAD_EU_CONFIRMED=true`. Prüfe den Speicherort erneut, wenn du das Ziel wechselst. Fehlt die Bestätigung oder scheitert der Upload, bleibt die verschlüsselte lokale Datei erhalten und die Statusdatei behält den letzten erfolgreichen Lauf.
+
+Löse nach der Einrichtung `backup-now` aus. Lade das Objekt aus dem Bucket herunter und vergleiche seine SHA-256-Prüfsumme mit `sha256` in der Statusdatei. Nutze das heruntergeladene Objekt für den Restore-Test in eine neue Datenbank. Die Aufbewahrung im Bucket regelst du beim Anbieter. `backup-prune` räumt das lokale Verzeichnis auf.
 
 ### Restore aus dem verschlüsselten Backup
 
@@ -292,7 +295,7 @@ Danach `/readyz`, Anmeldung und Kundenliste prüfen. Erst wenn alles stimmt, sp�
 
 Frisches Volume (Totalausfall): `docker compose up -d postgres`, Restore in `matthias_restore` wie oben, dann die leere Datenbank `matthias` löschen (`DROP DATABASE matthias`), `matthias_restore` in `matthias` umbenennen und `docker compose up -d`. Die Backups in `./backups` überstehen den Verlust des Volumes, weil sie auf dem Host liegen.
 
-Lokal geprüft, nicht auf Hive: `deploy/hive/test/backup-restore.sh` sichert einen befüllten Stack, spielt das Backup in eine neue Datenbank ein und vergleicht die Zeilenzahl jeder Tabelle. Es prüft außerdem die Verweigerung ohne Schlüssel, dass nach einem Fehler keine Teildatei bleibt, die Aufbewahrung und den Upload auf ein lokales rclone-Ziel. CI führt es im Docker-Job aus. Das Umbenennen der Datenbanken deckt es nicht ab.
+Im Docker-Job der CI startet `TestStoriesDatensicherung` das Skript `deploy/hive/test/backup-restore.sh`. Es prüft die geplante Uhrzeit mit einer Testuhr und sichert eine befüllte PostgreSQL-Datenbank. Es vergleicht den verschlüsselten Dump mit dem Objekt aus einem lokalen S3-Server, stellt das heruntergeladene Objekt wieder her und vergleicht die Zeilenzahlen der Anwendungstabellen. Weitere Prüfungen decken fehlende Schlüssel, fehlende EU-Bestätigung, abgebrochene Dumps, bestehende Zieldatenbanken und die lokale Aufbewahrung ab.
 
 ### Manuelle Sicherung mit `pg_dump` (Ausweichweg)
 
@@ -494,7 +497,7 @@ Diese Angaben stammen nicht aus dem Code oder aus eigener Prüfung:
 - Rotation und Aufbewahrung der Docker-Logs auf Hive.
 - Ob das ghcr.io-Paket `ghcr.io/cedricziel/nahbar-backup` auf Hive lesbar ist. Die Sichtbarkeit (öffentlich oder privat) eines neu veröffentlichten Pakets steht nicht im Repository.
 - Ob der Bind-Mount `./backups` auf Hive nach `/mnt/hive/apps/matthias/backups` zeigt und der Container dort schreiben darf. Das Verzeichnis kommt aus der Projektbeschreibung, nicht aus einer Prüfung.
-- Der erste nächtliche Lauf auf Hive. Backup, Restore und Aufbewahrung sind nur lokal geprüft; der Upload nur gegen ein lokales Verzeichnis, nicht gegen SFTP oder S3.
+- Der erste nächtliche Lauf auf Hive sowie Standort, Zugangsdaten und Erreichbarkeit des konkreten EU-Buckets. Die CI prüft die S3-Übertragung gegen einen lokalen Server.
 - Ob die Registry-Anmeldung für `ghcr.io` in TrueNAS eingerichtet ist und ob `pull_policy: always` beim Neu-Deploy der TrueNAS-App greift. Der Image-Deploy wurde lokal geprüft (Compose-Stack aus lokal gebauten Images, Wechsel des Tags, fehlgeschlagener Pull), nicht auf Hive.
 - Der Hinweis im [Hive-README](../../deploy/hive/README.md), wonach auf Hive ein Rollback der Anwendung ohne Datenverlust möglich sei. Er ist mit den Migrationen von heute konsistent, wurde aber nur im Test mit der Binärdatei von vor Pull Request #13 durchgespielt.
 - Die Aussage, `docker compose up` starte `migrate` bei jedem Deploy neu: lokal mit Compose v5.8 bestätigt, auf Hive nicht.

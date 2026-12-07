@@ -66,7 +66,9 @@ einen mit age verschlüsselten `pg_dump` nach `./backups`
 Einmal von Hand: `docker compose exec backup backup-now`. Einrichtung, Upload,
 Restore und Austausch der Datenbank stehen im
 [Betriebshandbuch, Abschnitt 5](../../docs/betrieb/betriebshandbuch.md#5-backup).
-Der Alarm für ausbleibende Backups ist `/readyz?check=backup` (siehe Health).
+Setze für Uploads `BACKUP_UPLOAD_EU_CONFIRMED=true`, sobald du den EU-Standort
+des Ziels bestätigt hast. Der Alarm für ausbleibende Backups ist
+`/readyz?check=backup` (siehe Health).
 
 ## Sicherheits-Header
 

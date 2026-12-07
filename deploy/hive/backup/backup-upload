@@ -18,5 +18,10 @@ else
   exit 0
 fi
 
+if [ "${BACKUP_UPLOAD_EU_CONFIRMED:-}" != true ]; then
+  echo "backup: ERROR: set BACKUP_UPLOAD_EU_CONFIRMED=true after verifying the upload target is in the EU" >&2
+  exit 1
+fi
+
 echo "backup: uploading $(basename "$file")" >&2
 rclone copy --config /dev/null "$file" "$target"
