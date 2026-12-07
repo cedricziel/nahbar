@@ -115,6 +115,25 @@ specialised calendar control. Details are in `docs/oberflaeche.md`.
   run `flutter test test/design_system_lint_test.dart` before touching shared
   widgets.
 
+## Consolidation on touch
+
+A pull request that changes a page also consolidates **one** local duplicate on
+that page into the shared component, and lowers the matching lint budget in the
+same PR. That is how the budgets go down instead of merely staying flat.
+
+- Look at the page you are editing: a raw table, a local `*Card`/`*Chip`/`*Stat`
+  class, a local filter, a hand-rolled snackbar or progress bar.
+- Replace one of them with the shared component. If the shared component cannot
+  express the case, extend it with a variant first.
+- Lower the budget in `apps/app/test/design_system_lint_test.dart` by exactly
+  the number you removed; the test fails if the budget is higher than the
+  remaining count.
+- If the page has none of these, do nothing — do not manufacture busywork.
+
+New shared components follow the same rule: introduce the component and migrate
+one screen in the same PR, then add the ratchet rule. A component without a
+migrated user is just another layer.
+
 ## Review checklist
 
 - [ ] Did I extend an existing component instead of copying it?
@@ -123,4 +142,5 @@ specialised calendar control. Details are in `docs/oberflaeche.md`.
 - [ ] Did I use `KpiCard`/`SearchSelect` instead of local variants?
 - [ ] Are loading, empty and error states covered?
 - [ ] 320 px and 1280 px tests exist and pass?
+- [ ] Did I consolidate one local duplicate on the page I touched?
 - [ ] Did the design-system budgets stay the same or shrink?

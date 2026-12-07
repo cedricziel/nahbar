@@ -26,6 +26,9 @@ Nahbar is a monorepo: Go API in `apps/api`, Flutter app in `apps/app`, specs in
   dropdowns.
 - Every seamless page needs a real route (see `docs/oberflaeche.md`); dialogs
   stay dialogs only for short, focused decisions.
+- Every page change includes consolidation: replace one local duplicate on that
+  page with the shared component and lower the matching lint budget. If the
+  page has none, leave it alone.
 - Colours, text styles, breakpoints and date formats come from `theme.dart`,
   `models.dart` and `api_mapping.dart`. The budgets in
   `apps/app/test/design_system_lint_test.dart` may only shrink; add a rule when
