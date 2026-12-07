@@ -31,6 +31,7 @@ var userMessages = map[string]userMessage{
 	"amountCents must be between 0 and 100000 EUR":                          {"", "Der Betrag muss zwischen 0 und 100.000 € liegen."},
 	"fund must be entlastung or verhinderung":                               {"", "Bitte Entlastungsbetrag oder Verhinderungspflege wählen."},
 	"kind must be carry_over or external_use":                               {"", "Bitte Übertrag oder Nutzung bei anderen Anbietern wählen."},
+	"kind must be clients, employees or assignments":                        {"", "Bitte Kunden, Mitarbeitende oder Serien als Importart wählen."},
 	"choose either to split or to override the budget":                      {"", "Bitte entweder aufteilen oder die Überschreitung freigeben, nicht beides."},
 	"the budget covers nothing of this invoice":                             {"budget_nothing_covered", "Das verfügbare Budget deckt nichts von dieser Rechnung. Bitte die Überschreitung mit Begründung freigeben oder die Leistungen privat abrechnen."},
 	"amount exceeds the open amount":                                        {"amount_exceeds_open", "Der Betrag übersteigt den offenen Betrag der Rechnung."},

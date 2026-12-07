@@ -5,6 +5,8 @@ func (s *Server) einsatzplanungRoutes(m moduleRouter) {
 	m.post("/schedule/publish", "dienstplan.bearbeiten", s.publishSchedule)
 	m.get("/assignments", "dienstplan.lesen", s.listAssignments)
 	m.post("/assignments", "dienstplan.bearbeiten", s.createAssignment)
+	m.post("/import/assignments/preview", "dienstplan.bearbeiten", s.importPreviewHandler("assignments"))
+	m.post("/import/assignments", "dienstplan.bearbeiten", s.importRunHandler("assignments"))
 	m.put("/assignments/{id}", "dienstplan.bearbeiten", s.updateAssignment)
 	m.delete("/assignments/{id}", "dienstplan.bearbeiten", s.deleteAssignment)
 	m.post("/assignments/{id}/split", "dienstplan.bearbeiten", s.splitAssignment)

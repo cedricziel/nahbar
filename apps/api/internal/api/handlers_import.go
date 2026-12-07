@@ -1,0 +1,200 @@
+package api
+
+import (
+	"encoding/json"
+	"errors"
+	"net/http"
+
+	"matthias/api/internal/csvimport"
+)
+
+// importPreviewHandler and importRunHandler answer the two steps of one kind:
+// the preview checks without writing, the import writes only when no row failed.
+func (s *Server) importPreviewHandler(kindKey string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		kind := importKindByKey(kindKey)
+		if !s.importKindAllowed(w, r, kind) {
+			return
+		}
+		var req importRequest
+		if err := decodeImport(w, r, &req); err != nil {
+			fail(w, http.StatusBadRequest, "invalid payload")
+			return
+		}
+		plan, err := s.planImport(r, kind, req)
+		if err != nil {
+			s.failImportPlan(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, plan.response(req.FileName))
+	}
+}
+
+func (s *Server) importRunHandler(kindKey string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		kind := importKindByKey(kindKey)
+		if !s.importKindAllowed(w, r, kind) {
+			return
+		}
+		var req importRequest
+		if err := decodeImport(w, r, &req); err != nil {
+			fail(w, http.StatusBadRequest, "invalid payload")
+			return
+		}
+		plan, err := s.planImport(r, kind, req)
+		if err != nil {
+			s.failImportPlan(w, err)
+			return
+		}
+		if plan.message == "" && len(plan.issues) == 0 {
+			result, err := s.commitImport(r, kind, req, plan)
+			if err != nil {
+				fail(w, http.StatusInternalServerError, "could not import")
+				return
+			}
+			writeJSON(w, http.StatusOK, result)
+			return
+		}
+		preview := plan.response(req.FileName)
+		message := plan.message
+		if message == "" {
+			message = "Die Datei enthält Fehler. Es wurde nichts importiert."
+		}
+		writeJSON(w, http.StatusUnprocessableEntity, map[string]any{
+			"error": message, "message": message, "errors": preview.Errors,
+			"errorRows": preview.ErrorRows, "missingFields": preview.MissingFields,
+			"missingColumns": preview.MissingColumns,
+		})
+	}
+}
+
+func (s *Server) failImportPlan(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, errImportPresetNotFound):
+		fail(w, http.StatusNotFound, "preset not found")
+	case errors.Is(err, csvimport.ErrTooLarge), errors.Is(err, csvimport.ErrTooManyRows),
+		errors.Is(err, csvimport.ErrNoHeader), errors.Is(err, csvimport.ErrNoDelimiter):
+		writeJSON(w, http.StatusUnprocessableEntity, map[string]any{"error": err.Error(), "message": err.Error()})
+	default:
+		writeJSON(w, http.StatusUnprocessableEntity, map[string]any{"error": err.Error(), "message": err.Error()})
+	}
+}
+
+func (p *importPlan) errorRows() int {
+	rows := map[int]bool{}
+	for _, issue := range p.issues {
+		rows[issue.Row] = true
+	}
+	return len(rows)
+}
+
+func (p *importPlan) response(fileName string) importPreview {
+	if fileName == "" {
+		fileName = "import.csv"
+	}
+	delimiter := ";"
+	if p.table.Delimiter == ',' {
+		delimiter = ","
+	}
+	return importPreview{
+		Kind: p.kind.Key, FileName: fileName, Columns: p.table.Columns, Input: p.table.Input,
+		Delimiter: delimiter, Mapping: p.mapping, MissingFields: p.missingFields,
+		MissingColumns: p.missingColumns, Message: p.message, Rows: p.preview,
+		TotalRows: len(p.table.Rows), ErrorCount: len(p.issues), ErrorRows: p.errorRows(),
+		Errors: p.issues,
+	}
+}
+
+func (s *Server) commitImport(r *http.Request, kind *importKind, req importRequest, plan *importPlan) (importResult, error) {
+	c := claimsFrom(r.Context())
+	result := importResult{Kind: kind.Key, FileName: req.FileName, Errors: []importIssue{}, InvitationLinks: []importLink{}}
+	switch kind.Key {
+	case "clients":
+		for _, planned := range plan.clients {
+			if err := s.insertImportedClient(r, planned.req); err != nil {
+				return result, err
+			}
+		}
+		result.Imported = len(plan.clients)
+	case "employees":
+		for _, planned := range plan.employees {
+			link, err := s.insertImportedEmployee(r, planned.req)
+			if err != nil {
+				return result, err
+			}
+			result.InvitationLinks = append(result.InvitationLinks, link)
+		}
+		result.Imported = len(plan.employees)
+		result.Accounts = len(plan.employees)
+	case "assignments":
+		for _, planned := range plan.assignments {
+			id, err := s.insertAssignment(r, planned.req)
+			if err != nil {
+				return result, err
+			}
+			s.ensureVisits(r, c.TenantID, id)
+		}
+		result.Imported = len(plan.assignments)
+	}
+	s.audit(r, "import", kind.Entity, "", nil, map[string]any{
+		"fileName": req.FileName, "rows": result.Imported, "kind": kind.Key,
+	})
+	return result, nil
+}
+
+func (s *Server) insertImportedClient(r *http.Request, req clientRequest) error {
+	req.settleContractEnd()
+	start := parseDateOrToday(req.StartDate)
+	end, _ := parseOptionalDate(req.EndDate)
+	contacts, _ := json.Marshal(defaultContacts(req.Contacts))
+	_, err := s.q(r).Exec(r.Context(), `
+		INSERT INTO clients (tenant_id, first_name, last_name, birth_date, care_level, street, zip, city, lat, lng,
+			phone, email, payer_id, billing_mode, assignment_signed, budget_cents, verhinderung_budget_cents,
+			status, start_date, end_date, notes, contacts, insurance_number, assignment_valid_from, assignment_valid_until)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25)`,
+		claimsFrom(r.Context()).TenantID, req.FirstName, req.LastName, req.BirthDate, req.CareLevel, req.Street,
+		req.Zip, req.City, req.Lat, req.Lng, req.Phone, req.Email, req.PayerID, req.BillingMode, req.AssignmentSigned,
+		req.BudgetCents, req.VerhinderungBudgetCents, req.Status, start, end, req.Notes, string(contacts),
+		req.InsuranceNumber, nilIfEmpty(derefString(req.AssignmentValidFrom)), nilIfEmpty(derefString(req.AssignmentValidUntil)))
+	return err
+}
+
+// insertImportedEmployee creates the employee and its login of role
+// betreuungskraft without a password, then returns the one-time invitation link.
+// Until a delivery channel exists (change "zugangsversand"), the link goes to
+// the caller once and is never stored in readable form.
+func (s *Server) insertImportedEmployee(r *http.Request, req employeeRequest) (importLink, error) {
+	c := claimsFrom(r.Context())
+	start := parseDateOrToday(req.StartDate)
+	exit, _ := parseOptionalDate(req.ExitDate)
+	quals, _ := json.Marshal(defaultQualifications(req.Qualifications))
+	var employeeID string
+	err := s.q(r).QueryRow(r.Context(), `
+		INSERT INTO employees (tenant_id, first_name, last_name, email, phone, employment_type, weekly_hours,
+			vacation_days, vacation_carryover, qualifications, team, location, home_address, home_lat, home_lng,
+			start_date, exit_date, active)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18) RETURNING id::text`,
+		c.TenantID, req.FirstName, req.LastName, req.Email, req.Phone, req.EmploymentType, req.WeeklyHours,
+		req.VacationDays, req.VacationCarryover, string(quals), req.Team, req.Location, req.HomeAddress,
+		req.HomeLat, req.HomeLng, start, exit, req.Active).Scan(&employeeID)
+	if err != nil {
+		return importLink{}, err
+	}
+	name := req.FirstName + " " + req.LastName
+	var userID string
+	err = s.q(r).QueryRow(r.Context(), `
+		INSERT INTO users (tenant_id, email, name, role, team, employee_id)
+		VALUES ($1,$2,$3,'field',$4,$5) RETURNING id::text`,
+		c.TenantID, req.Email, name, req.Team, employeeID).Scan(&userID)
+	if err != nil {
+		return importLink{}, err
+	}
+	if err := s.writeRoles(r, userID, []string{"betreuungskraft"}); err != nil {
+		return importLink{}, err
+	}
+	link, err := s.issuePasswordLink(r, userID, "invite")
+	if err != nil {
+		return importLink{}, err
+	}
+	return importLink{Name: name, Email: req.Email, Token: link.Token, ExpiresAt: link.ExpiresAt}, nil
+}

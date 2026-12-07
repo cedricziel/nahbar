@@ -1,0 +1,214 @@
+package api
+
+import (
+	"sort"
+	"strings"
+)
+
+// importField is one target field of an import kind. Aliases are the column
+// headers the wizard suggests the field for; matching ignores case, spaces and
+// punctuation, so "Geb.-Datum" and "Geburtsdatum" both suggest birthDate.
+type importField struct {
+	Key      string
+	Label    string
+	Required bool
+	Aliases  []string
+}
+
+// importKind describes what an import creates and who may run it.
+type importKind struct {
+	Key        string // path segment: clients, employees, assignments
+	Entity     string // change-log entity: client, employee, assignment
+	Title      string // German plural for messages and the change log
+	Permission string
+	Fields     []importField
+}
+
+var importKinds = map[string]*importKind{
+	"clients": {
+		Key: "clients", Entity: "client", Title: "Kunden", Permission: "klienten.bearbeiten",
+		Fields: []importField{
+			{Key: "lastName", Label: "Nachname", Required: true, Aliases: []string{"Name", "Familienname"}},
+			{Key: "firstName", Label: "Vorname", Required: true, Aliases: []string{"Vornamen", "Rufname"}},
+			{Key: "birthDate", Label: "Geburtsdatum", Required: true, Aliases: []string{"Geb.-Datum", "GebDat", "Geburtstag"}},
+			{Key: "careLevel", Label: "Pflegegrad", Aliases: []string{"PG", "Pflegestufe"}},
+			{Key: "street", Label: "Straße", Aliases: []string{"Strasse", "Anschrift", "Adresse"}},
+			{Key: "zip", Label: "PLZ", Aliases: []string{"Postleitzahl", "Postleitzahl (PLZ)"}},
+			{Key: "city", Label: "Ort", Aliases: []string{"Wohnort"}},
+			{Key: "phone", Label: "Telefon", Aliases: []string{"Telefonnummer", "Mobil", "Handy"}},
+			{Key: "email", Label: "E-Mail", Aliases: []string{"Email", "E-Mail-Adresse", "Mail"}},
+			{Key: "insuranceNumber", Label: "Versichertennummer", Aliases: []string{"Vers.-Nr", "VersNr", "Versichertennr", "Versicherten-Nr"}},
+			{Key: "startDate", Label: "Beginn", Aliases: []string{"Startdatum", "Eintritt", "Vertragsbeginn"}},
+			{Key: "endDate", Label: "Ende", Aliases: []string{"Enddatum", "Vertragsende", "Austritt"}},
+			{Key: "notes", Label: "Notizen", Aliases: []string{"Bemerkung", "Kommentar"}},
+		},
+	},
+	"employees": {
+		Key: "employees", Entity: "employee", Title: "Mitarbeitende", Permission: "mitarbeitende.bearbeiten",
+		Fields: []importField{
+			{Key: "lastName", Label: "Nachname", Required: true, Aliases: []string{"Name", "Familienname"}},
+			{Key: "firstName", Label: "Vorname", Required: true, Aliases: []string{"Vornamen", "Rufname"}},
+			{Key: "email", Label: "E-Mail", Required: true, Aliases: []string{"Email", "E-Mail-Adresse", "Mail"}},
+			{Key: "phone", Label: "Telefon", Aliases: []string{"Telefonnummer", "Mobil", "Handy"}},
+			{Key: "employmentType", Label: "Beschäftigungsart", Aliases: []string{"Anstellung", "Vertragsart", "Art"}},
+			{Key: "weeklyHours", Label: "Wochenstunden", Aliases: []string{"Wochenstunden", "Std.", "Stunden", "Arbeitszeit"}},
+			{Key: "vacationDays", Label: "Urlaubstage", Aliases: []string{"Urlaub", "Jahresurlaub"}},
+			{Key: "team", Label: "Team", Aliases: []string{"Gruppe", "Teamname"}},
+			{Key: "location", Label: "Standort", Aliases: []string{"Ort", "Einsatzort"}},
+			{Key: "startDate", Label: "Beginn", Aliases: []string{"Startdatum", "Eintritt", "Eintrittsdatum"}},
+			{Key: "exitDate", Label: "Austrittsdatum", Aliases: []string{"Austritt", "Ende", "Enddatum"}},
+		},
+	},
+	"assignments": {
+		Key: "assignments", Entity: "assignment", Title: "Serien", Permission: "dienstplan.bearbeiten",
+		Fields: []importField{
+			{Key: "client", Label: "Kunde", Required: true, Aliases: []string{"Klient", "Kundin", "Kundenname"}},
+			{Key: "employee", Label: "Mitarbeiter:in", Required: true, Aliases: []string{"Mitarbeiter", "Mitarbeitende", "Kraft", "Betreuungskraft"}},
+			{Key: "weekday", Label: "Wochentag", Required: true, Aliases: []string{"Tag"}},
+			{Key: "startTime", Label: "Beginn", Required: true, Aliases: []string{"Von", "Uhrzeit von", "Startzeit"}},
+			{Key: "endTime", Label: "Ende", Required: true, Aliases: []string{"Bis", "Uhrzeit bis", "Endzeit"}},
+			{Key: "validFrom", Label: "Gültig ab", Required: true, Aliases: []string{"Ab", "Gültig von", "Startdatum"}},
+			{Key: "validTo", Label: "Gültig bis", Aliases: []string{"Bis", "Gültig bis zum", "Enddatum"}},
+			{Key: "serviceType", Label: "Leistungsart", Aliases: []string{"Leistung", "Betreuungsart"}},
+			{Key: "notes", Label: "Notizen", Aliases: []string{"Bemerkung", "Kommentar"}},
+		},
+	},
+}
+
+var importKindOrder = []string{"clients", "employees", "assignments"}
+
+func importKindByKey(key string) *importKind { return importKinds[key] }
+
+func (k *importKind) field(key string) (importField, bool) {
+	for _, f := range k.Fields {
+		if f.Key == key {
+			return f, true
+		}
+	}
+	return importField{}, false
+}
+
+func (k *importKind) fieldKeys() []string {
+	out := make([]string, 0, len(k.Fields))
+	for _, f := range k.Fields {
+		out = append(out, f.Key)
+	}
+	return out
+}
+
+// normalizedHeader makes a column header or alias comparable: lower case,
+// umlauts folded and everything but letters and digits removed.
+func normalizedHeader(value string) string {
+	replacer := strings.NewReplacer("ä", "ae", "ö", "oe", "ü", "ue", "ß", "ss")
+	value = strings.ToLower(replacer.Replace(strings.TrimSpace(value)))
+	var b strings.Builder
+	for _, r := range value {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+// suggestMapping assigns every unassigned field the first free column whose
+// header equals the field's name or one of its aliases.
+func (k *importKind) suggestMapping(columns []string) map[string]string {
+	used := map[int]bool{}
+	mapping := map[string]string{}
+	index := make(map[string]int, len(columns))
+	for i, column := range columns {
+		index[normalizedHeader(column)] = i
+	}
+	for _, field := range k.Fields {
+		names := append([]string{field.Key, field.Label}, field.Aliases...)
+		for _, name := range names {
+			i, ok := index[normalizedHeader(name)]
+			if !ok || used[i] {
+				continue
+			}
+			mapping[field.Key] = columns[i]
+			used[i] = true
+			break
+		}
+	}
+	return mapping
+}
+
+// columnIndex maps a lower-case column header to its position.
+func columnIndex(columns []string) map[string]int {
+	out := make(map[string]int, len(columns))
+	for i, column := range columns {
+		out[strings.ToLower(column)] = i
+	}
+	return out
+}
+
+// resolveMapping drops field keys the kind does not know and columns the file
+// does not have. The dropped columns are returned so the preview can name them.
+func (k *importKind) resolveMapping(columns []string, wanted map[string]string) (mapping map[string]string, missing []string) {
+	index := columnIndex(columns)
+	mapping = map[string]string{}
+	for _, key := range importSortedKeys(wanted) {
+		column := strings.TrimSpace(wanted[key])
+		if _, known := k.field(key); !known || column == "" {
+			continue
+		}
+		i, ok := index[strings.ToLower(column)]
+		if !ok {
+			missing = append(missing, column)
+			continue
+		}
+		mapping[key] = columns[i]
+	}
+	return mapping, missing
+}
+
+func importSortedKeys[V any](m map[string]V) []string {
+	keys := make([]string, 0, len(m))
+	for key := range m {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+// missingRequired lists the labels of required fields without a column.
+func (k *importKind) missingRequired(mapping map[string]string) []string {
+	out := []string{}
+	for _, field := range k.Fields {
+		if field.Required && mapping[field.Key] == "" {
+			out = append(out, field.Label)
+		}
+	}
+	return out
+}
+
+// rowValues reads the mapped columns of one row, keyed by target field. The
+// row number is 1-based and counts the header as row 1, as a spreadsheet does.
+type importRow struct {
+	Number int
+	values map[string]string
+}
+
+func (k *importKind) readRow(number int, row []string, mapping map[string]string, columns []string) importRow {
+	index := columnIndex(columns)
+	values := make(map[string]string, len(mapping))
+	for field, column := range mapping {
+		if i, ok := index[strings.ToLower(column)]; ok && i < len(row) {
+			values[field] = strings.TrimSpace(row[i])
+		}
+	}
+	return importRow{Number: number, values: values}
+}
+
+func (r importRow) get(field string) string { return r.values[field] }
+
+func (k *importKind) column(mapping map[string]string, field string) string {
+	if column := mapping[field]; column != "" {
+		return column
+	}
+	if f, ok := k.field(field); ok {
+		return f.Label
+	}
+	return field
+}
