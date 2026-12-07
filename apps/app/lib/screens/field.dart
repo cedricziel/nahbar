@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:signature/signature.dart';
 
+import '../api_client.dart' show ApiError;
 import '../api_mapping.dart' show apiDate;
 import '../app_state.dart';
 import '../capture.dart';
@@ -61,10 +62,12 @@ Future<Position?> _visitPosition() async {
 Future<bool> _checkIn(BuildContext context, String id) =>
     runApiAction(context, () async {
       final session = appState.currentUser;
+      final startedAt = DateTime.now();
       final position = await _visitPosition();
       if (!context.mounted || !identical(session, appState.currentUser)) return;
       await appState.startVisit(
         id,
+        startedAt: startedAt,
         lat: position?.latitude,
         lng: position?.longitude,
         accuracy: position?.accuracy,
@@ -358,39 +361,23 @@ class _FieldContent extends StatelessWidget {
                 ],
               ),
             ),
-            if (!appState.online)
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.lg,
-                  vertical: 9,
-                ),
-                color: NahbarColors.amberSoft,
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.cloud_off,
-                      size: 15,
-                      color: NahbarColors.amber,
-                    ),
-                    const SizedBox(width: 7),
-                    Expanded(
-                      child: Text(
-                        '${appState.pendingSync} Erfassungen warten auf Verbindung',
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: Color(0xFF6B3A08),
+            if (!appState.online ||
+                (appState.connected && appState.pendingSync > 0))
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+                child: WarningNotice(
+                  appState.pendingSync == 0
+                      ? 'Keine Verbindung zur API'
+                      : appState.online
+                      ? '${appState.pendingSync} Erfassungen warten auf Synchronisation'
+                      : '${appState.pendingSync} Erfassungen warten auf Verbindung',
+                  icon: appState.online ? Icons.sync : Icons.cloud_off,
+                  action: appState.pendingSync == 0
+                      ? null
+                      : TextButton(
+                          onPressed: appState.syncNow,
+                          child: const Text('Sync'),
                         ),
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: () {
-                        appState.setOnline(true);
-                        appState.syncNow();
-                      },
-                      child: const Text('Sync', style: TextStyle(fontSize: 11)),
-                    ),
-                  ],
                 ),
               ),
             if (appState.conflicts.isNotEmpty) const SyncConflictBanner(),
@@ -757,12 +744,12 @@ class _FieldVisitCardState extends State<_FieldVisitCard> {
                   ),
                   const SizedBox(width: 5),
                   Expanded(
-                    child: Text(
-                      visit.status == 'completed'
-                          ? 'Unterschrieben und synchronisiert'
-                          : label,
-                      style: TextStyle(fontSize: 10.5, color: color),
-                    ),
+                    child: Text(switch (visit.status) {
+                      'completed' when appState.hasPendingCapture(visit.id) =>
+                        'Wartet auf Synchronisation',
+                      'completed' when visit.signature => 'Unterschrieben',
+                      _ => label,
+                    }, style: TextStyle(fontSize: 10.5, color: color)),
                   ),
                   TextButton(
                     onPressed: () => context.push('/visits/${visit.id}'),
@@ -1267,7 +1254,13 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
   void initState() {
     super.initState();
     _notes.text = visit.notes;
-    appState.loadAttachments(widget.visitId).then((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted || !appState.online) return;
+      try {
+        await appState.loadAttachments(widget.visitId);
+      } on ApiError {
+        // A failed attachment lookup must leave the capture form usable.
+      }
       if (mounted) setState(() {});
     });
     if (appState.connected) _elapsed = Duration.zero;
@@ -1331,6 +1324,13 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
         overview: ListView(
           padding: const EdgeInsets.all(AppSpacing.lg),
           children: [
+            if (appState.hasPendingCapture(visit.id)) ...[
+              const WarningNotice(
+                'Lokal gespeichert. Wartet auf Synchronisation.',
+                icon: Icons.sync,
+              ),
+              const SizedBox(height: AppSpacing.md),
+            ],
             if (visit.careHints.isNotEmpty || visit.teamHint.isNotEmpty)
               _VisitHints(visit),
             Container(
@@ -1628,7 +1628,9 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
                       if (saved) {
                         showNotice(
                           context,
-                          live ? 'Einsatz abgeschlossen.' : 'Einsatz abgeschlossen und zur Synchronisation vorgemerkt.',
+                          appState.hasPendingCapture(visit.id)
+                              ? 'Einsatz abgeschlossen und zur Synchronisation vorgemerkt.'
+                              : 'Einsatz abgeschlossen.',
                           kind: NoticeKind.success,
                         );
                         context.canPop() ? context.pop() : context.go('/field');

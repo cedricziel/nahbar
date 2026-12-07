@@ -130,14 +130,14 @@ const _rules = [
     'colour literals',
     r'Color\(0x',
     'a NahbarColors token from theme.dart',
-    13,
+    12,
     ['lib/theme.dart'],
   ),
   _Rule(
     'inline font sizes',
     r'fontSize:',
     'an AppText style from theme.dart',
-    287,
+    285,
     ['lib/theme.dart'],
   ),
   _Rule(
@@ -172,7 +172,7 @@ const _rules = [
         r'\s*size\s*:\s*'
         '$_numericArgument',
     'an AppIconSize token from theme.dart',
-    90,
+    89,
     [],
   ),
 ];
