@@ -13,6 +13,8 @@ Personas für Szenarien und Demodaten:
 
 Format: `make score` liest diese Datei. Eine Story beginnt mit `### S<Nummer>: <Titel>`, darunter folgen die Zeilen `- Phase:`, `- Jobs:` und je AK eine Zeile `- AK<Nummer>: <Text>`.
 
+End-to-End-Abläufe je Persona stehen in [journeys.yaml](journeys.yaml). Sie verweisen auf Story und AK; `make handbook` rendert daraus die Seite „Abläufe“.
+
 ## Jobs
 
 | Job | Rolle                  | Job to be done                                                                                                                    | Module                                    |
