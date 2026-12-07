@@ -99,7 +99,8 @@ class _ClientAbsencesCardState extends State<ClientAbsencesCard> {
 
   /// Opens the dialog for [absence], or for a new one, and tells the result.
   Future<void> _edit([ClientAbsence? absence]) async {
-    final messenger = ScaffoldMessenger.of(context);
+    final noticeContext = context;
+    final messenger = ScaffoldMessenger.of(noticeContext);
     ClientAbsenceResult? result;
     final saved = await showDialog<bool>(
       context: context,
@@ -110,19 +111,19 @@ class _ClientAbsencesCardState extends State<ClientAbsencesCard> {
       ),
     );
     if (saved != true || result == null) return;
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          absence == null
-              ? absenceOutcome(result!)
-              : absenceChangeOutcome(result!, lifted: false),
-        ),
-      ),
+    showNotice(
+      noticeContext,
+      absence == null
+          ? absenceOutcome(result!)
+          : absenceChangeOutcome(result!, lifted: false),
+      kind: NoticeKind.success,
+      messenger: messenger,
     );
   }
 
   Future<void> _lift(ClientAbsence absence) async {
-    final messenger = ScaffoldMessenger.of(context);
+    final noticeContext = context;
+    final messenger = ScaffoldMessenger.of(noticeContext);
     final confirmed = await confirmAction(
       context,
       title: 'Abwesenheit aufheben?',
@@ -140,8 +141,11 @@ class _ClientAbsencesCardState extends State<ClientAbsencesCard> {
           result = await appState.removeClientAbsence(widget.client, absence),
     );
     if (ok && result != null) {
-      messenger.showSnackBar(
-        SnackBar(content: Text(absenceChangeOutcome(result!, lifted: true))),
+      showNotice(
+        noticeContext,
+        absenceChangeOutcome(result!, lifted: true),
+        kind: NoticeKind.success,
+        messenger: messenger,
       );
     }
   }

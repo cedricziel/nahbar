@@ -131,21 +131,11 @@ class _BudgetsPageState extends State<BudgetsPage> {
             subtitle: 'Anspruch ab Leistungsbeginn · Übertrag bis 30.06. des Folgejahres',
             action: Row(
               children: [
-                FilterChip(
-                  label: const Text('Nur Warnungen'),
+                StatusChip.filter(
+                  'Nur Warnungen',
+                  NahbarColors.rose,
                   selected: _onlyWarnings,
                   onSelected: (v) => setState(() => _onlyWarnings = v),
-                  labelStyle: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: _onlyWarnings ? Colors.white : NahbarColors.ink,
-                  ),
-                  selectedColor: NahbarColors.rose,
-                  backgroundColor: Colors.white,
-                  side: const BorderSide(color: NahbarColors.border),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(9),
-                  ),
                 ),
                 const SizedBox(width: 8),
                 const StatusChip('80 %', NahbarColors.amber),
@@ -319,13 +309,13 @@ class _BudgetsPageState extends State<BudgetsPage> {
             ),
             FilledButton(
               onPressed: () {
+                final messenger = ScaffoldMessenger.maybeOf(context);
                 Navigator.pop(dialogContext);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      'Überschreitung für ${client.name} freigegeben.',
-                    ),
-                  ),
+                showNotice(
+                  context,
+                  'Überschreitung für ${client.name} freigegeben.',
+                  kind: NoticeKind.success,
+                  messenger: messenger,
                 );
               },
               child: const Text('Freigeben'),

@@ -296,21 +296,25 @@ Color _levelColor(int level) => level >= 3
     ? NahbarColors.rose
     : NahbarColors.amber;
 
-void _snackWith(ScaffoldMessengerState messenger, String message) =>
-    messenger.showSnackBar(SnackBar(content: Text(message)));
-
 Future<void> _startRun(BuildContext context) async {
   final messenger = ScaffoldMessenger.of(context);
   try {
     final sent = await appState.runDunning();
-    _snackWith(
-      messenger,
+    showNotice(
+      context,
       sent == 0
           ? 'Keine Rechnung ohne Mahnung.'
           : 'Mahnlauf: $sent Rechnungen auf Stufe 1 gesetzt.',
+      kind: NoticeKind.success,
+      messenger: messenger,
     );
   } on ApiError catch (error) {
-    _snackWith(messenger, error.message);
+    showNotice(
+      context,
+      error.message,
+      kind: NoticeKind.error,
+      messenger: messenger,
+    );
   }
 }
 
@@ -488,6 +492,7 @@ class _ReminderDialogState extends State<ReminderDialog> {
 
   Future<void> _submit() async {
     final invoice = widget.invoice;
+    final noticeContext = context;
     final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
     setState(() => _saving = true);
@@ -498,15 +503,22 @@ class _ReminderDialogState extends State<ReminderDialog> {
         note: _note.text.trim(),
       );
       if (mounted) navigator.pop();
-      _snackWith(
-        messenger,
+      showNotice(
+        noticeContext,
         created
             ? '${invoice.letterName} für ${invoice.number} erstellt.'
             : 'Für ${invoice.number} wurde bereits gemahnt. Die Liste ist aktualisiert.',
+        kind: NoticeKind.success,
+        messenger: messenger,
       );
     } on ApiError catch (error) {
       if (mounted) setState(() => _saving = false);
-      _snackWith(messenger, error.message);
+      showNotice(
+        noticeContext,
+        error.message,
+        kind: NoticeKind.error,
+        messenger: messenger,
+      );
     }
   }
 

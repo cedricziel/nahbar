@@ -713,14 +713,13 @@ class _SyncButton extends StatelessWidget {
     final messenger = ScaffoldMessenger.of(context);
     if (!await runApiAction(context, appState.refresh)) return;
     final left = appState.pendingSync;
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          left == 0
-              ? 'Alles synchronisiert'
-              : '$left Erfassungen warten noch auf die Verbindung',
-        ),
-      ),
+    showNotice(
+      context,
+      left == 0
+          ? 'Alles synchronisiert'
+          : '$left Erfassungen warten noch auf die Verbindung',
+      kind: NoticeKind.success,
+      messenger: messenger,
     );
   }
 

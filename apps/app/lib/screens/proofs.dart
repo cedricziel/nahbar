@@ -62,26 +62,24 @@ class _ProofsPageState extends State<ProofsPage> {
   }
 
   Future<void> _notePaper(CareProof proof) async {
+    final noticeContext = context;
     final month = _month;
     final noted = await runApiAction(
       context,
       () => _app.setPaperSignature(proof.clientId, month, paper: true),
     );
     if (!noted || !mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Papierform für ${proof.clientName} vermerkt.'),
-        action: SnackBarAction(
-          label: 'Rückgängig',
-          onPressed: () async {
-            await runApiAction(
-              context,
-              () => _app.setPaperSignature(proof.clientId, month, paper: false),
-            );
-            if (mounted && _month == month) _load();
-          },
-        ),
-      ),
+    showNotice(
+      context,
+      'Papierform für ${proof.clientName} vermerkt.',
+      kind: NoticeKind.success,
+      onAction: () async {
+        await runApiAction(
+          noticeContext,
+          () => _app.setPaperSignature(proof.clientId, month, paper: false),
+        );
+        if (mounted && _month == month) _load();
+      },
     );
     await _load();
   }

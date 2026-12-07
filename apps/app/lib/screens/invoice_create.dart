@@ -220,7 +220,7 @@ class _PreviewBox extends StatelessWidget {
         style: AppText.small,
       );
     } else if (loading) {
-      body = const LinearProgressIndicator();
+      body = const SoftProgress.loading();
     } else if (preview == null) {
       body = const SizedBox.shrink();
     } else if (preview.lines.isEmpty) {

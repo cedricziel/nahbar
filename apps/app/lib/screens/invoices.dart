@@ -229,7 +229,7 @@ class _InvoicesPageState extends State<InvoicesPage> {
           if (_scopable) ...[const SizedBox(height: 14), _scopeFilters()],
           if (_scoping) ...[
             const SizedBox(height: 10),
-            const LinearProgressIndicator(minHeight: 2),
+            const SoftProgress.loading(height: 2),
           ],
           if (_scopeError case final message?) ...[
             const SizedBox(height: 10),
@@ -688,7 +688,7 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
               },
             ),
           ),
-          if (_state.saving(inv.id)) const LinearProgressIndicator(),
+          if (_state.saving(inv.id)) const SoftProgress.loading(),
           if (_state.connected && inv.lines.isEmpty && !_state.saving(inv.id))
             TextButton(
               onPressed: _loadDetails,

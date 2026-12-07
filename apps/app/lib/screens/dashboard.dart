@@ -282,7 +282,7 @@ class _DashboardPageState extends State<DashboardPage> {
           ),
           if (_loading) ...[
             const SizedBox(height: 10),
-            const LinearProgressIndicator(minHeight: 2),
+            const SoftProgress.loading(height: 2),
           ],
           if (_error != null) ...[
             const SizedBox(height: 12),

@@ -98,7 +98,7 @@ class _ErasureDialogState extends State<ErasureDialog> {
                       ? error.message
                       : 'Die Vorschau konnte nicht geladen werden.',
                 ),
-                _ when plan == null => const LinearProgressIndicator(),
+                _ when plan == null => const SoftProgress.loading(),
                 _ => _PlanDetails(
                   plan: plan,
                   confirm: _confirm,
@@ -245,7 +245,7 @@ class ArchiveDialog extends StatelessWidget {
               return const Text('Das Archiv konnte nicht geladen werden.');
             }
             final items = snapshot.data;
-            if (items == null) return const LinearProgressIndicator();
+            if (items == null) return const SoftProgress.loading();
             if (items.isEmpty) {
               return const Text('Keine archivierten Datensätze.');
             }
@@ -445,8 +445,10 @@ Future<void> runPersonDataAction(
     case 'erase':
       if (await showErasureDialog(context, kind: kind, id: id) &&
           context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${kind.label} gelöscht bzw. archiviert.')),
+        showNotice(
+          context,
+          '${kind.label} gelöscht bzw. archiviert.',
+          kind: NoticeKind.success,
         );
         backToList();
       }

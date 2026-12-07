@@ -73,8 +73,10 @@ class _RolesCardState extends State<RolesCard> {
       _reload();
     } on ApiError catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(roleErrorText(error, role: role))),
+        showNotice(
+          context,
+          roleErrorText(error, role: role),
+          kind: NoticeKind.error,
         );
       }
     }
@@ -106,7 +108,7 @@ class _RolesCardState extends State<RolesCard> {
           error: snapshot.error,
           onRetry: _reload,
         ),
-        _ when !snapshot.hasData => const LinearProgressIndicator(),
+        _ when !snapshot.hasData => const SoftProgress.loading(),
         _ => _list(snapshot.data!),
       },
     ),

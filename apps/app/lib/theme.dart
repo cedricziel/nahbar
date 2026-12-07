@@ -102,6 +102,11 @@ ThemeData buildNahbarTheme() {
 }
 
 class AppText {
+  static const filterChip = TextStyle(
+    fontSize: 11,
+    fontWeight: FontWeight.w600,
+  );
+
   static const h1 = TextStyle(
     fontSize: 26,
     fontWeight: FontWeight.w700,

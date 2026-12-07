@@ -24,6 +24,21 @@ für Kunde, Pflegegrad, Kostenträger, Budget und Status.
   Bildschirmen zeigt sie die Spalten als Karten. Übergib den
   `ExportButton` aus `headerBuilder` an den `PageHeader`.
 
+## Fortschritt, Filter und Rückmeldungen
+
+- Übergib `SoftProgress` einen Prozentwert zwischen 0 und 100. Verwende
+  `SoftProgress.loading()`, solange der Fortschritt unbekannt ist. Für die
+  schmale Anzeige beim Aktualisieren setze `height: 2`.
+- Verwende `StatusChip.filter` für einen umschaltbaren Filter. Übergib den
+  Auswahlzustand als `selected` und aktualisiere ihn in `onSelected`.
+- Verwende `ExportButton` für dateibasierte Listenexporte. Der Button erstellt
+  die Datei beim Antippen. Direkte Downloads von Anhängen laufen über
+  `AppState.download`.
+- Verwende `showNotice` für kurze Rückmeldungen. Wähle mit `NoticeKind`
+  Erfolg, Fehler oder Information. Mit `onAction` erscheint die Aktion
+  „Rückgängig“. Setze `actionLabel` für eine andere Aktion. Übergib Warnungen
+  mit `warnings`, damit sie länger sichtbar und schließbar sind.
+
 ## App-Routen
 
 Die Tabelle nennt die Berechtigung zum Öffnen einer Seite. Daten und Aktionen

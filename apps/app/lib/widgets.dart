@@ -385,13 +385,41 @@ class KpiCard extends StatelessWidget {
     };
 
 class StatusChip extends StatelessWidget {
-  const StatusChip(this.label, this.color, {super.key, this.soft});
+  const StatusChip(this.label, this.color, {super.key, this.soft})
+    : selected = false,
+      onSelected = null;
+
+  const StatusChip.filter(
+    this.label,
+    this.color, {
+    super.key,
+    required this.selected,
+    required ValueChanged<bool> this.onSelected,
+  }) : soft = null;
+
   final String label;
   final Color color;
   final Color? soft;
+  final bool selected;
+  final ValueChanged<bool>? onSelected;
 
   @override
   Widget build(BuildContext context) {
+    if (onSelected != null) {
+      return FilterChip(
+        label: Text(label),
+        selected: selected,
+        onSelected: onSelected,
+        labelStyle: AppText.filterChip.copyWith(
+          color: selected ? NahbarColors.surface : NahbarColors.ink,
+        ),
+        selectedColor: color,
+        backgroundColor: NahbarColors.surface,
+        side: const BorderSide(color: NahbarColors.border),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+      );
+    }
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
       decoration: BoxDecoration(
@@ -446,26 +474,83 @@ class Avatar extends StatelessWidget {
 class SoftProgress extends StatelessWidget {
   const SoftProgress({
     super.key,
-    required this.value,
-    this.color = NahbarColors.teal,
-    this.height = 8,
+    required double this.value,
+    Color this.color = NahbarColors.teal,
+    double this.height = 8,
   });
-  final double value;
-  final Color color;
-  final double height;
+
+  const SoftProgress.loading({super.key, this.height})
+    : value = null,
+      color = null;
+
+  final double? value;
+  final Color? color;
+  final double? height;
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(height),
-      child: LinearProgressIndicator(
-        value: (value / 100).clamp(0, 1),
-        minHeight: height,
-        backgroundColor: color.withValues(alpha: 0.12),
-        valueColor: AlwaysStoppedAnimation(color),
-      ),
+    final percent = value;
+    final indicator = LinearProgressIndicator(
+      value: percent == null ? null : (percent / 100).clamp(0, 1),
+      minHeight: height,
+      backgroundColor: color?.withValues(alpha: 0.12),
+      color: color,
     );
+    return percent == null
+        ? indicator
+        : ClipRRect(
+            borderRadius: BorderRadius.circular(height!),
+            child: indicator,
+          );
   }
+}
+
+enum NoticeKind { success, error, info }
+
+/// Shows transient feedback with an optional action, labelled „Rückgängig“
+/// by default. Pass a [messenger] captured before an operation when its
+/// originating widget may disappear before the result arrives.
+void showNotice(
+  BuildContext context,
+  String message, {
+  NoticeKind kind = NoticeKind.info,
+  String actionLabel = 'Rückgängig',
+  VoidCallback? onAction,
+  List<String> warnings = const [],
+  ScaffoldMessengerState? messenger,
+}) {
+  final target =
+      messenger ??
+      (context.mounted ? ScaffoldMessenger.maybeOf(context) : null);
+  if (target == null || !target.mounted) return;
+  target.showSnackBar(
+    SnackBar(
+      backgroundColor: switch (kind) {
+        NoticeKind.success => NahbarColors.tealDark,
+        NoticeKind.error => NahbarColors.rose,
+        NoticeKind.info => null,
+      },
+      duration: Duration(seconds: warnings.isEmpty ? 4 : 12),
+      showCloseIcon: warnings.isNotEmpty,
+      content: warnings.isEmpty
+          ? Text(message)
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(message),
+                for (final warning in warnings) Text('⚠ $warning'),
+              ],
+            ),
+      action: onAction == null
+          ? null
+          : SnackBarAction(
+              label: actionLabel,
+              onPressed: onAction,
+              textColor: kind == NoticeKind.error ? NahbarColors.surface : null,
+            ),
+    ),
+  );
 }
 
 class InfoRow extends StatelessWidget {
@@ -659,14 +744,13 @@ Future<bool> runApiAction(
     return true;
   } on ApiError catch (error) {
     if (context.mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(error.message)));
+      showNotice(context, error.message, kind: NoticeKind.error);
     }
     return false;
   }
 }
 
-/// Saves the CSV of a list as the screen shows it; [file] builds it on tap.
+/// Saves an export with [save], or through [state] when [save] is omitted.
 /// A null [file] disables the button.
 class ExportButton extends StatelessWidget {
   const ExportButton({
@@ -674,13 +758,15 @@ class ExportButton extends StatelessWidget {
     required this.file,
     this.label = 'Export',
     this.state,
-  });
+    this.save,
+  }) : assert(state == null || save == null);
 
   final Download Function()? file;
   final String label;
 
   /// Defaults to the global app state.
   final AppState? state;
+  final Future<void> Function(Download)? save;
 
   @override
   Widget build(BuildContext context) {
@@ -690,7 +776,7 @@ class ExportButton extends StatelessWidget {
           ? null
           : () => runApiAction(
               context,
-              () => (state ?? appState).saveFile(make()),
+              () => (save ?? (state ?? appState).saveFile)(make()),
             ),
       icon: const Icon(Icons.file_download_outlined, size: 16),
       label: Text(label),

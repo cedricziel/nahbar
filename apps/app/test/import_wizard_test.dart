@@ -161,73 +161,83 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('shows all delivery results and exports only fallback links', (
-    tester,
-  ) async {
-    final service = FakeImportService(
-      preview: previewWith(errors: const [], errorRows: 0),
-      result: ImportResult.fromJson({
-        'imported': 12,
-        'accounts': 12,
-        'errors': [],
-        'invitationLinks': [
-          {
-            'name': 'Petra Muster',
-            'email': 'petra@example.invalid',
-            'token': 'tok-einmal',
-            'delivery': {'email': 'failed', 'sms': 'missing'},
-          },
-          {
-            'name': 'Erika Muster',
-            'email': 'erika@example.invalid',
-            'delivery': {'email': 'sent', 'sms': 'failed'},
-          },
-        ],
-      }),
-    );
-    final saved = <Download>[];
-    tester.view.physicalSize = const Size(1280, 900);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
+  for (final width in [320.0, 1280.0]) {
+    testWidgets(
+      'exports only fallback invitation links at ${width.toInt()} px',
+      (tester) async {
+        final service = FakeImportService(
+          preview: previewWith(errors: const [], errorRows: 0),
+          result: ImportResult.fromJson({
+            'imported': 12,
+            'accounts': 12,
+            'errors': [],
+            'invitationLinks': [
+              {
+                'name': 'Petra Muster',
+                'email': 'petra@example.invalid',
+                'token': 'tok-einmal',
+                'delivery': {'email': 'failed', 'sms': 'missing'},
+              },
+              {
+                'name': 'Erika Muster',
+                'email': 'erika@example.invalid',
+                'delivery': {'email': 'sent', 'sms': 'failed'},
+              },
+            ],
+          }),
+        );
+        final saved = <Download>[];
+        tester.view.physicalSize = Size(width, 900);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: buildNahbarTheme(),
-        home: Scaffold(
-          body: ImportWizard(
-            kind: ImportKind.employees,
-            service: service,
-            pickFile: () async =>
-                (name: 'mitarbeitende.csv', bytes: Uint8List.fromList([65])),
-            saveFile: (file) async => saved.add(file),
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: buildNahbarTheme(),
+            home: Scaffold(
+              body: ImportWizard(
+                kind: ImportKind.employees,
+                service: service,
+                pickFile: () async => (
+                  name: 'mitarbeitende.csv',
+                  bytes: Uint8List.fromList([65]),
+                ),
+                saveFile: (file) async => saved.add(file),
+              ),
+            ),
           ),
-        ),
-      ),
-    );
-    await tester.tap(find.text('Datei auswählen'));
-    await tester.pumpAndSettle();
+        );
+        await tester.tap(find.text('Datei auswählen'));
+        await tester.pumpAndSettle();
 
-    await searchAndSelect(tester, insuranceColumn, 'Nicht zuordnen');
-    await tester.tap(find.text('Importieren'));
-    await tester.pumpAndSettle();
-    expect(service.runs, 1);
-    expect(service.lastMapping, isNot(contains('insuranceNumber')));
-    expect(find.text('12 Mitarbeitende importiert.'), findsOneWidget);
-    expect(find.textContaining('Einladungen konnten nicht'), findsOneWidget);
-    expect(find.text('Erika Muster'), findsOneWidget);
-    expect(
-      find.text('E-Mail · Gesendet\nSMS · Fehlgeschlagen'),
-      findsOneWidget,
-    );
+        await searchAndSelect(tester, insuranceColumn, 'Nicht zuordnen');
+        await tester.tap(find.text('Importieren'));
+        await tester.pumpAndSettle();
+        expect(service.runs, 1);
+        expect(service.lastMapping, isNot(contains('insuranceNumber')));
+        expect(find.text('12 Mitarbeitende importiert.'), findsOneWidget);
+        expect(
+          find.textContaining('Einladungen konnten nicht'),
+          findsOneWidget,
+        );
+        expect(find.text('Erika Muster'), findsOneWidget);
+        expect(
+          find.text('E-Mail · Gesendet\nSMS · Fehlgeschlagen'),
+          findsOneWidget,
+        );
 
-    await tester.tap(find.text('Linkliste herunterladen'));
-    await tester.pumpAndSettle();
-    expect(saved, hasLength(1));
-    final csv = utf8.decode(saved.single.bytes);
-    expect(csv, contains('petra@example.invalid'));
-    expect(csv, contains('tok-einmal'));
-    expect(csv, contains('passwort-festlegen'));
-    expect(csv, isNot(contains('erika@example.invalid')));
-    expect(tester.takeException(), isNull);
-  });
+        final export = find.text('Linkliste herunterladen');
+        await tester.ensureVisible(export);
+        await tester.tap(export);
+        await tester.pumpAndSettle();
+        expect(saved, hasLength(1));
+        final csv = utf8.decode(saved.single.bytes);
+        expect(csv, contains('petra@example.invalid'));
+        expect(csv, contains('tok-einmal'));
+        expect(csv, contains('passwort-festlegen'));
+        expect(csv, isNot(contains('erika@example.invalid')));
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
 }

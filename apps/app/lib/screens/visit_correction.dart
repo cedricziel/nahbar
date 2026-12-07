@@ -140,7 +140,8 @@ Future<void> _show(BuildContext context, Widget dialog, String done) async {
     context: context,
     builder: (_) => dialog,
   );
-  if (saved ?? false) messenger.showSnackBar(SnackBar(content: Text(done)));
+  if (saved ?? false)
+    showNotice(context, done, kind: NoticeKind.success, messenger: messenger);
 }
 
 Future<void> showVisitTimesDialog(BuildContext context, Visit visit) => _show(
