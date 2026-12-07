@@ -8,6 +8,8 @@ import 'package:nahbar/screens/client_dialog.dart';
 import 'package:nahbar/screens/schedule.dart';
 import 'package:nahbar/theme.dart';
 
+import 'support/search_select.dart';
+
 const _sizes = [Size(320, 900), Size(1280, 900)];
 
 Future<void> _pumpAction(
@@ -113,12 +115,11 @@ void main() {
       expect(tester.takeException(), isNull);
 
       final excluded = appState.employees.first;
-      final chip = find.byKey(
-        ValueKey('wish-${excluded.id}-Ausgeschlossene Mitarbeitende'),
+      await searchAndSelect(
+        tester,
+        find.widgetWithText(TextField, 'Ausgeschlossene Mitarbeitende'),
+        excluded.name,
       );
-      await tester.ensureVisible(chip);
-      await tester.tap(chip);
-      await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Speichern'));
       await tester.tap(find.text('Speichern'));
       await tester.pumpAndSettle();
@@ -169,7 +170,12 @@ void main() {
         showSubstituteDialog(context, slot, AppState.currentMonday());
       }, size: size);
 
-      expect(find.text(preferred.name), findsWidgets);
+      await tester.tap(find.widgetWithText(TextField, 'Vertretung'));
+      await tester.pumpAndSettle();
+      expect(
+        find.widgetWithText(MenuItemButton, preferred.name),
+        findsOneWidget,
+      );
       expect(find.text('bevorzugt'), findsOneWidget);
       expect(find.text(excluded.name), findsNothing);
       expect(tester.takeException(), isNull);

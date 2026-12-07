@@ -6,6 +6,8 @@ import 'download.dart';
 import 'models.dart';
 import 'theme.dart';
 
+export 'search_select.dart';
+
 class NahbarMark extends StatelessWidget {
   const NahbarMark({super.key, this.color = Colors.white, this.size = 22});
   final Color color;

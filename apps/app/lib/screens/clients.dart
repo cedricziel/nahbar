@@ -148,19 +148,17 @@ class _ClientsPageState extends State<ClientsPage> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                PopupMenuButton<String>(
-                  onSelected: (v) => setState(() => _care = v),
-                  itemBuilder: (_) => [
-                    const PopupMenuItem(
-                      value: 'all',
-                      child: Text('Alle Pflegegrade'),
-                    ),
-                    for (var i = 1; i <= 5; i++)
-                      PopupMenuItem(value: '$i', child: Text('Pflegegrad $i')),
-                  ],
-                  child: _FilterChip(
-                    label: _care == 'all' ? 'Pflegegrad' : 'PG $_care',
-                    active: _care != 'all',
+                SizedBox(
+                  width: 168,
+                  child: SearchSelect<String>(
+                    label: 'Pflegegrad',
+                    value: _care == 'all' ? null : _care,
+                    options: {
+                      for (var i = 1; i <= 5; i++) '$i': 'Pflegegrad $i',
+                    },
+                    clearLabel: 'Alle Pflegegrade',
+                    onChanged: (value) =>
+                        setState(() => _care = value ?? 'all'),
                   ),
                 ),
               ],

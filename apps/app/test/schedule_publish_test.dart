@@ -10,6 +10,7 @@ import 'package:nahbar/screens/schedule.dart';
 import 'package:nahbar/theme.dart';
 
 import 'support/me.dart';
+import 'support/search_select.dart';
 
 void main() {
   setUpAll(() => initializeDateFormatting('de_DE'));
@@ -91,8 +92,11 @@ void main() {
       await tester.tap(find.text('Vertretung zuweisen'));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(ValueKey('suggestion-${substitute.id}')));
-      await tester.pumpAndSettle();
+      await searchAndSelect(
+        tester,
+        find.widgetWithText(TextField, 'Vertretung'),
+        substitute.name,
+      );
       await tester.tap(find.text('Zuweisen'));
       await tester.pumpAndSettle();
 

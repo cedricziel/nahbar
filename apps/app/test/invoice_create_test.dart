@@ -13,6 +13,7 @@ import 'package:nahbar/screens/invoices.dart';
 import 'package:nahbar/theme.dart';
 
 import 'support/me.dart';
+import 'support/search_select.dart';
 
 class _Call {
   _Call(this.method, this.path, this.query, this.data, this.auth);
@@ -199,13 +200,22 @@ void main() {
   Future<void> chooseClient(
     WidgetTester tester, {
     String clientName = 'Karl Kunde',
+    String? payer,
   }) async {
     await tester.tap(find.text('Rechnung erstellen'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('invoice-client-null')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(clientName).last);
-    await tester.pumpAndSettle();
+    if (payer != null) {
+      await searchAndSelect(
+        tester,
+        find.widgetWithText(TextField, 'Kostenträger'),
+        payer,
+      );
+    }
+    await searchAndSelect(
+      tester,
+      find.widgetWithText(TextField, 'Kunde'),
+      clientName,
+    );
   }
 
   testWidgets(
@@ -230,10 +240,16 @@ void main() {
         reason: 'no client chosen yet',
       );
 
-      await tester.tap(find.byKey(const ValueKey('invoice-client-null')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Karl Kunde').last);
-      await tester.pumpAndSettle();
+      await searchAndSelect(
+        tester,
+        find.widgetWithText(TextField, 'Kostenträger'),
+        'Kasse',
+      );
+      await searchAndSelect(
+        tester,
+        find.widgetWithText(TextField, 'Kunde'),
+        'Karl Kunde',
+      );
 
       final now = DateTime.now();
       final preview = live.calls.singleWhere(
@@ -294,7 +310,7 @@ void main() {
     await tester.runAsync(() => live.state.connect('office@matthias.de', 'pw'));
     await pumpApp(tester, live.state, width: 320);
 
-    await chooseClient(tester);
+    await chooseClient(tester, payer: 'Kasse');
 
     expect(find.textContaining('Keine abrechenbaren Einsätze'), findsOneWidget);
     expect(

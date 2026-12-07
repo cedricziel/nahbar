@@ -263,7 +263,7 @@ class _DashboardPageState extends State<DashboardPage> {
                 month: _query.month,
                 onChanged: (m) => _filter(_query.copyWith(month: m)),
               ),
-              FilterDropdown(
+              FilterSearchSelect(
                 key: const Key('team-filter'),
                 label: 'Team',
                 value: _query.team,
@@ -271,7 +271,7 @@ class _DashboardPageState extends State<DashboardPage> {
                 onChanged: (v) => _filter(_query.copyWith(team: v)),
               ),
               if (summary.locations.isNotEmpty)
-                FilterDropdown(
+                FilterSearchSelect(
                   key: const Key('location-filter'),
                   label: 'Standort',
                   value: _query.location,

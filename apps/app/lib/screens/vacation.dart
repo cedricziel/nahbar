@@ -533,19 +533,12 @@ class _CalendarCardState extends State<_CalendarCard> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (teams.length > 1) ...[
-            DropdownButtonFormField<String?>(
+            SearchSelect<String>(
+              label: 'Team',
               key: const ValueKey('cal-team'),
-              initialValue: _team,
-              isExpanded: true,
-              decoration: const InputDecoration(
-                labelText: 'Team',
-                isDense: true,
-              ),
-              items: [
-                const DropdownMenuItem(value: null, child: Text('Alle Teams')),
-                for (final team in teams)
-                  DropdownMenuItem(value: team, child: Text(team)),
-              ],
+              value: _team,
+              options: {for (final team in teams) team: team},
+              clearLabel: 'Alle Teams',
               onChanged: (value) => setState(() => _team = value),
             ),
             const SizedBox(height: 12),
@@ -1204,16 +1197,10 @@ void showAbsenceDialog(BuildContext context, {Employee? employee}) {
                 ),
                 if (planner && staff.isNotEmpty) ...[
                   const SizedBox(height: 10),
-                  DropdownButtonFormField<Employee>(
-                    initialValue: employee,
-                    isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Mitarbeiter:in',
-                    ),
-                    items: [
-                      for (final e in staff)
-                        DropdownMenuItem(value: e, child: Text(e.name)),
-                    ],
+                  SearchSelect<Employee>(
+                    label: 'Mitarbeiter:in',
+                    value: employee,
+                    options: {for (final e in staff) e: e.name},
                     onChanged: saving
                         ? null
                         : (v) => setDialogState(() => employee = v),

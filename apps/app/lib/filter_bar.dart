@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'models.dart';
+import 'search_select.dart';
 import 'theme.dart';
 
 /// Steps through calendar months with previous and next buttons.
@@ -94,4 +95,31 @@ class FilterDropdown extends StatelessWidget {
       ),
     );
   }
+}
+
+class FilterSearchSelect extends StatelessWidget {
+  const FilterSearchSelect({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.options,
+    required this.onChanged,
+  });
+
+  final String label;
+  final String value;
+  final Map<String, String> options;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 168,
+    child: SearchSelect<String>(
+      label: label,
+      value: options.containsKey(value) ? value : null,
+      options: options,
+      clearLabel: 'Alle',
+      onChanged: (v) => onChanged(v ?? ''),
+    ),
+  );
 }

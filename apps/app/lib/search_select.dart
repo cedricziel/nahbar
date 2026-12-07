@@ -1,0 +1,193 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+/// A searchable form field. [options] maps submitted values to visible labels.
+/// Set [clearLabel] to offer an explicit choice that submits null.
+class SearchSelect<T extends Object> extends FormField<T> {
+  SearchSelect({
+    super.key,
+    required this.label,
+    required T? value,
+    required this.options,
+    required this.onChanged,
+    this.clearLabel,
+    this.helperText,
+    this.optionBuilder,
+    String? errorText,
+    super.validator,
+    super.onSaved,
+    super.autovalidateMode,
+  }) : super(
+         initialValue: value,
+         enabled: onChanged != null,
+         forceErrorText: errorText,
+         builder: (state) => (state as _SearchSelectState<T>)._buildField(),
+       );
+
+  final String label;
+  final Map<T, String> options;
+  final ValueChanged<T?>? onChanged;
+  final String? clearLabel;
+  final String? helperText;
+  final Widget Function(T)? optionBuilder;
+
+  @override
+  FormFieldState<T> createState() => _SearchSelectState<T>();
+}
+
+class _SearchSelectState<T extends Object> extends FormFieldState<T> {
+  SearchSelect<T> get _select => widget as SearchSelect<T>;
+
+  late final _controller = TextEditingController(text: _selectedLabel);
+  late final _focus = FocusNode(onKeyEvent: _handleKey);
+  final _menu = MenuController();
+
+  String get _selectedLabel =>
+      _select.options[value] ??
+      (value == null ? _select.clearLabel : null) ??
+      '';
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(_handleFocus);
+  }
+
+  @override
+  void didUpdateWidget(SearchSelect<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (value != widget.initialValue) {
+      setValue(widget.initialValue);
+      _restoreLabel();
+    } else if (oldWidget.options[value] != _select.options[value] ||
+        oldWidget.clearLabel != _select.clearLabel) {
+      if (!_focus.hasFocus) _restoreLabel();
+    }
+    if (!widget.enabled && oldWidget.enabled) {
+      _menu.close();
+      _restoreLabel();
+    }
+  }
+
+  @override
+  void reset() {
+    super.reset();
+    _restoreLabel();
+    _select.onChanged?.call(value);
+  }
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  KeyEventResult _handleKey(FocusNode _, KeyEvent event) {
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    if (event.logicalKey == LogicalKeyboardKey.escape && _menu.isOpen) {
+      _menu.close();
+      _restoreLabel();
+      return KeyEventResult.handled;
+    }
+    if (event.logicalKey == LogicalKeyboardKey.arrowDown && !_menu.isOpen) {
+      _menu.open();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  void _handleFocus() {
+    if (_focus.hasFocus) {
+      final text = _controller.text;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _focus.hasFocus && _controller.text == text) {
+          _controller.selection = TextSelection(
+            baseOffset: 0,
+            extentOffset: text.length,
+          );
+        }
+      });
+    } else {
+      _menu.close();
+      _restoreLabel();
+    }
+  }
+
+  void _restoreLabel() {
+    final text = _selectedLabel;
+    if (_controller.text == text) return;
+    _controller.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+  }
+
+  Widget _buildField() {
+    final select = _select;
+    return SizedBox(
+      width: double.infinity,
+      child: DropdownMenu<({T? value})>(
+        controller: _controller,
+        focusNode: _focus,
+        menuController: _menu,
+        enabled: select.enabled,
+        enableFilter: true,
+        expandedInsets: EdgeInsets.zero,
+        menuHeight: 280,
+        scrollPadding: EdgeInsets.zero,
+        textInputAction: TextInputAction.done,
+        inputDecorationTheme: Theme.of(context).inputDecorationTheme,
+        decorationBuilder: (_, _) => InputDecoration(
+          labelText: select.label,
+          helperText: select.helperText,
+          helperMaxLines: 2,
+          errorText: errorText,
+          errorMaxLines: 3,
+          isDense: true,
+        ),
+        dropdownMenuEntries: [
+          if (select.clearLabel case final label?)
+            DropdownMenuEntry(value: (value: null), label: label),
+          for (final entry in select.options.entries)
+            DropdownMenuEntry(
+              value: (value: entry.key),
+              label: entry.value,
+              labelWidget:
+                  select.optionBuilder?.call(entry.key) ??
+                  Text(entry.value, overflow: TextOverflow.ellipsis),
+            ),
+          if (select.options.isEmpty && select.clearLabel == null)
+            const DropdownMenuEntry(
+              value: (value: null),
+              label: 'Keine Optionen verfügbar',
+              enabled: false,
+            ),
+        ],
+        filterCallback: (entries, query) {
+          final search = query.toLowerCase();
+          final matches = entries
+              .where((entry) => entry.label.toLowerCase().contains(search))
+              .toList();
+          return matches.isEmpty
+              ? [
+                  DropdownMenuEntry<({T? value})>(
+                    value: (value: null),
+                    label: 'Keine Treffer',
+                    enabled: false,
+                  ),
+                ]
+              : matches;
+        },
+        onSelected: (entry) {
+          if (entry == null) {
+            _restoreLabel();
+            return;
+          }
+          didChange(entry.value);
+          _select.onChanged?.call(entry.value);
+        },
+      ),
+    );
+  }
+}

@@ -89,7 +89,7 @@ void main() {
     );
     final monday = today().subtract(Duration(days: today().weekday - 1));
 
-    tester.view.physicalSize = const Size(1000, 900);
+    tester.view.physicalSize = const Size(1280, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
@@ -107,9 +107,12 @@ void main() {
     );
     await tester.tap(find.text('öffnen'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(DropdownButtonFormField<Employee>));
+    await tester.tap(find.widgetWithText(TextField, 'Mitarbeiter:in'));
     await tester.pumpAndSettle();
-    expect(find.text(leaver.name), findsNothing);
-    expect(find.text(appState.employees[1].name), findsWidgets);
+    expect(find.widgetWithText(MenuItemButton, leaver.name), findsNothing);
+    expect(
+      find.widgetWithText(MenuItemButton, appState.employees[1].name),
+      findsOneWidget,
+    );
   });
 }

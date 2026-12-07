@@ -6,9 +6,11 @@ import 'package:nahbar/app_state.dart';
 import 'package:nahbar/models.dart';
 import 'package:nahbar/screens/schedule.dart';
 import 'package:nahbar/theme.dart';
+import 'package:nahbar/widgets.dart';
 
 import 'support/corrections_backend.dart';
 import 'support/fake_api.dart';
+import 'support/search_select.dart';
 
 void main() {
   setUpAll(() => initializeDateFormatting('de_DE'));
@@ -49,12 +51,15 @@ void main() {
     return backend;
   }
 
-  Future<void> pick<T>(WidgetTester tester, String name) async {
-    await tester.tap(find.byType(DropdownButtonFormField<T>));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(name).last);
-    await tester.pumpAndSettle();
-  }
+  Future<void> pick<T extends Object>(WidgetTester tester, String name) =>
+      searchAndSelect(
+        tester,
+        find.descendant(
+          of: find.byType(SearchSelect<T>),
+          matching: find.byType(TextField),
+        ),
+        name,
+      );
 
   final save = find.widgetWithText(FilledButton, 'Nachtragen');
   final reason = find.widgetWithText(TextField, 'Grund');

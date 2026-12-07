@@ -8,6 +8,7 @@ import 'package:nahbar/screens/utilization.dart';
 import 'package:nahbar/utilization_model.dart';
 
 import 'support/me.dart';
+import 'support/search_select.dart';
 
 Map<String, dynamic> _row(
   String id,
@@ -140,10 +141,14 @@ void main() {
         final env = (await tester.runAsync(_connect))!;
         await _pump(tester, env.state, width);
 
-        await tester.tap(find.byKey(const Key('team-filter')));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Team B').last);
-        await tester.pumpAndSettle();
+        await searchAndSelect(
+          tester,
+          find.descendant(
+            of: find.byKey(Key('team-filter')),
+            matching: find.byType(TextField),
+          ),
+          'Team B',
+        );
 
         expect(env.requests.last.path, '/utilization');
         expect(env.requests.last.queryParameters['team'], 'Team B');

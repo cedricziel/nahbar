@@ -7,8 +7,10 @@ import 'package:nahbar/access.dart';
 import 'package:nahbar/api_client.dart';
 import 'package:nahbar/app_state.dart';
 import 'package:nahbar/screens/users.dart';
+import 'package:nahbar/widgets.dart';
 
 import 'support/fake_api.dart';
+import 'support/search_select.dart';
 
 /// A login as the API sends it: with one legacy [role], or with [roles] as
 /// an API with several roles per login does.
@@ -168,9 +170,32 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Iterable<String> offered(WidgetTester tester) => tester
-      .widgetList<FilterChip>(find.byType(FilterChip))
-      .map((chip) => (chip.label as Text).data!);
+  Iterable<String> offered(WidgetTester tester) sync* {
+    final field = tester.widget<SearchSelect<String>>(
+      find.descendant(
+        of: find.byType(RolePicker),
+        matching: find.byType(SearchSelect<String>),
+      ),
+    );
+    yield* field.options.values;
+    yield* tester
+        .widgetList<InputChip>(find.byType(InputChip))
+        .map((chip) => (chip.label as Text).data!);
+  }
+
+  Future<void> chooseRole(WidgetTester tester, String name) => searchAndSelect(
+    tester,
+    find.descendant(
+      of: find.byType(RolePicker),
+      matching: find.byType(TextField),
+    ),
+    name,
+  );
+
+  final email = find.widgetWithText(
+    TextField,
+    'E-Mail-Adresse für die Anmeldung',
+  );
 
   for (final width in [320.0, 1280.0]) {
     testWidgets('lists logins with roles as chips at ${width.toInt()} px', (
@@ -187,7 +212,8 @@ void main() {
       expect(find.byTooltip('Aktionen für Ben Feld'), findsOneWidget);
 
       await openMenu(tester, 'Ben Feld', 'Rollen ändern');
-      expect(offered(tester), contains('Teamleitung'));
+      await chooseRole(tester, 'Teamleitung');
+      expect(find.widgetWithText(InputChip, 'Teamleitung'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }
@@ -217,8 +243,7 @@ void main() {
     await pump(tester, api().state());
 
     await openMenu(tester, 'Ben Feld', 'Rollen ändern');
-    await tester.tap(find.byKey(const ValueKey('pick-teamleitung')));
-    await tester.pumpAndSettle();
+    await chooseRole(tester, 'Teamleitung');
     await tester.tap(find.text('Speichern'));
     await tester.pumpAndSettle();
 
@@ -234,8 +259,7 @@ void main() {
     await pump(tester, api(rolesApi: false).state());
 
     await openMenu(tester, 'Ben Feld', 'Rollen ändern');
-    await tester.tap(find.byKey(const ValueKey('pick-teamleitung')));
-    await tester.pumpAndSettle();
+    await chooseRole(tester, 'Teamleitung');
     await tester.tap(find.text('Speichern'));
     await tester.pumpAndSettle();
 
@@ -291,19 +315,23 @@ void main() {
 
     await tester.tap(find.text('Zugang anlegen'));
     await tester.pumpAndSettle();
-    expect(offered(tester), [
-      'Admin',
-      'Teamleitung',
-      'Betreuungskraft',
-      'Abrechnungskraft',
-    ]);
-    await tester.tap(find.text('Mitarbeiter:in'));
-    await tester.pumpAndSettle();
+    expect(
+      offered(tester),
+      unorderedEquals([
+        'Admin',
+        'Teamleitung',
+        'Betreuungskraft',
+        'Abrechnungskraft',
+      ]),
+    );
     final employee = state.employees.first;
-    await tester.tap(find.text(employee.name).last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('pick-abrechnung')));
-    await tester.enterText(find.byType(TextField), ' neu@example.de ');
+    await searchAndSelect(
+      tester,
+      find.widgetWithText(TextField, 'Mitarbeiter:in'),
+      employee.name,
+    );
+    await chooseRole(tester, 'Abrechnungskraft');
+    await tester.enterText(email, ' neu@example.de ');
     await tester.tap(find.widgetWithText(FilledButton, 'Zugang anlegen'));
     await tester.pumpAndSettle();
 
@@ -334,12 +362,13 @@ void main() {
     await tester.tap(find.text('Kundenzugang'));
     await tester.pumpAndSettle();
     expect(offered(tester), ['Kunde']);
-    await tester.tap(find.text('Kundin/Kunde'));
-    await tester.pumpAndSettle();
     final client = state.clients.firstWhere((c) => c.id != 'c1');
-    await tester.tap(find.text(client.name).last);
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'k@example.de');
+    await searchAndSelect(
+      tester,
+      find.widgetWithText(TextField, 'Kundin/Kunde'),
+      client.name,
+    );
+    await tester.enterText(email, 'k@example.de');
     await tester.tap(find.widgetWithText(FilledButton, 'Zugang anlegen'));
     await tester.pumpAndSettle();
 
@@ -379,11 +408,12 @@ void main() {
 
     await tester.tap(find.text('Zugang anlegen'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Mitarbeiter:in'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(state.employees.first.name).last);
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'neu@example.de');
+    await searchAndSelect(
+      tester,
+      find.widgetWithText(TextField, 'Mitarbeiter:in'),
+      state.employees.first.name,
+    );
+    await tester.enterText(email, 'neu@example.de');
     await tester.tap(find.widgetWithText(FilledButton, 'Zugang anlegen'));
     await tester.pumpAndSettle();
 

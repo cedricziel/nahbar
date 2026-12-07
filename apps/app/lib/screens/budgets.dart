@@ -65,7 +65,7 @@ class _BudgetsPageState extends State<BudgetsPage> {
                 file: visible.isEmpty ? null : () => _budgetsCsv(visible),
               ),
               FilledButton.icon(
-                onPressed: _state.connected
+                onPressed: _state.connected || active.isEmpty
                     ? null
                     : () => _showRelease(context),
                 icon: const Icon(Icons.verified_outlined, size: 18),
@@ -273,7 +273,8 @@ class _BudgetsPageState extends State<BudgetsPage> {
   }
 
   void _showRelease(BuildContext context) {
-    var client = _state.clients.first;
+    final clients = _state.clients.where((c) => c.status == 'active').toList();
+    var client = clients.first;
     final reason = TextEditingController();
     showDialog(
       context: context,
@@ -285,20 +286,13 @@ class _BudgetsPageState extends State<BudgetsPage> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                DropdownButtonFormField<Client>(
+                SearchSelect<Client>(
+                  label: 'Kunde',
                   value: client,
-                  decoration: const InputDecoration(labelText: 'Kunde'),
-                  items: [
-                    for (final c in _state.clients.where(
-                      (c) => c.status == 'active',
-                    ))
-                      DropdownMenuItem(
-                        value: c,
-                        child: Text(
-                          '${c.name} · ${euro(c.usedCents)} offen / ${euro(c.account.availableCents)} verfügbar',
-                        ),
-                      ),
-                  ],
+                  options: {
+                    for (final c in clients)
+                      c: '${c.name} · ${euro(c.usedCents)} offen / ${euro(c.account.availableCents)} verfügbar',
+                  },
                   onChanged: (v) => setDialogState(() => client = v ?? client),
                 ),
                 const SizedBox(height: 10),

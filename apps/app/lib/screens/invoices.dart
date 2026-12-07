@@ -131,7 +131,7 @@ class _InvoicesPageState extends State<InvoicesPage> {
       runSpacing: 12,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        FilterDropdown(
+        FilterSearchSelect(
           key: const Key('team-filter'),
           label: 'Team',
           value: _team,
@@ -139,7 +139,7 @@ class _InvoicesPageState extends State<InvoicesPage> {
           onChanged: (v) => _setScope(team: v),
         ),
         if (locations.isNotEmpty || _location.isNotEmpty)
-          FilterDropdown(
+          FilterSearchSelect(
             key: const Key('location-filter'),
             label: 'Standort',
             value: _location,

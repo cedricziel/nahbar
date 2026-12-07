@@ -482,38 +482,29 @@ void showAssignmentDialog(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              DropdownButtonFormField<Employee>(
-                isExpanded: true,
-                initialValue: employee,
-                decoration: const InputDecoration(labelText: 'Mitarbeiter:in'),
-                items: [
-                  for (final e in staff)
-                    DropdownMenuItem(value: e, child: Text(e.name)),
-                ],
-                onChanged: (v) =>
-                    setDialogState(() => employee = v ?? employee),
+              SearchSelect<Employee>(
+                label: 'Mitarbeiter:in',
+                value: employee,
+                options: {for (final e in staff) e: e.name},
+                onChanged: saving
+                    ? null
+                    : (v) => setDialogState(() => employee = v ?? employee),
               ),
               const SizedBox(height: 10),
-              DropdownButtonFormField<Client>(
-                isExpanded: true,
-                initialValue: client,
-                decoration: const InputDecoration(labelText: 'Kunde'),
-                items: [
-                  for (final c in clients)
-                    DropdownMenuItem(value: c, child: Text(c.name)),
-                ],
-                onChanged: (v) => setDialogState(() => client = v ?? client),
+              SearchSelect<Client>(
+                label: 'Kunde',
+                value: client,
+                options: {for (final c in clients) c: c.name},
+                onChanged: saving
+                    ? null
+                    : (v) => setDialogState(() => client = v ?? client),
               ),
               const SizedBox(height: 10),
               if (live) ...[
-                DropdownButtonFormField<ServiceType>(
-                  isExpanded: true,
-                  initialValue: service,
-                  decoration: const InputDecoration(labelText: 'Leistung'),
-                  items: [
-                    for (final item in services)
-                      DropdownMenuItem(value: item, child: Text(item.name)),
-                  ],
+                SearchSelect<ServiceType>(
+                  label: 'Leistung',
+                  value: service,
+                  options: {for (final item in services) item: item.name},
                   onChanged: saving
                       ? null
                       : (item) => setDialogState(() => service = item),
@@ -1329,6 +1320,18 @@ class _FilterBar extends StatelessWidget {
       if (current != null && !options.any((o) => o.$1 == current)) {
         options = [...options, (current, 'Nicht verfügbar')];
       }
+      if (key != 'status') {
+        return SizedBox(
+          width: 210,
+          child: SearchSelect<String>(
+            label: label,
+            value: current,
+            options: {for (final (value, text) in options) value: text},
+            clearLabel: 'Alle',
+            onChanged: (value) => onChanged(filter.set(key, value)),
+          ),
+        );
+      }
       return SizedBox(
         width: 210,
         child: DropdownButtonFormField<String?>(
@@ -1750,19 +1753,10 @@ void showMoveDialog(
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 12),
-              DropdownButtonFormField<Employee>(
-                isExpanded: true,
-                initialValue: staff
-                    .where((e) => e.id == employeeId)
-                    .firstOrNull,
-                decoration: const InputDecoration(labelText: 'Mitarbeiter:in'),
-                items: [
-                  for (final e in staff)
-                    DropdownMenuItem(
-                      value: e,
-                      child: Text(e.name, overflow: TextOverflow.ellipsis),
-                    ),
-                ],
+              SearchSelect<Employee>(
+                label: 'Mitarbeiter:in',
+                value: staff.where((e) => e.id == employeeId).firstOrNull,
+                options: {for (final e in staff) e: e.name},
                 onChanged: saving
                     ? null
                     : (e) => setDialogState(
@@ -2064,20 +2058,33 @@ class _SubstituteDialogState extends State<_SubstituteDialog> {
                       style: AppText.small,
                     );
                   }
+                  final suggestions = {
+                    for (final item in answer.items) item.employeeId: item,
+                  };
+                  final selected = suggestions[_selected];
                   return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      for (final suggestion in answer.items)
-                        _SuggestionRow(
-                          suggestion: suggestion,
-                          selected: _selected == suggestion.employeeId,
-                          onTap: _saving
-                              ? null
-                              : () => setState(() {
-                                  _selected = suggestion.employeeId;
-                                  _problem = null;
-                                }),
-                        ),
+                      SearchSelect<String>(
+                        label: 'Vertretung',
+                        value: _selected,
+                        options: {
+                          for (final item in answer.items)
+                            item.employeeId: item.employeeName,
+                        },
+                        optionBuilder: (id) =>
+                            _SuggestionDetails(suggestion: suggestions[id]!),
+                        onChanged: _saving
+                            ? null
+                            : (id) => setState(() {
+                                _selected = id;
+                                _problem = null;
+                              }),
+                      ),
+                      if (selected != null) ...[
+                        const SizedBox(height: 8),
+                        _SuggestionDetails(suggestion: selected),
+                      ],
                     ],
                   );
                 },
@@ -2112,66 +2119,29 @@ class _SubstituteDialogState extends State<_SubstituteDialog> {
   }
 }
 
-class _SuggestionRow extends StatelessWidget {
-  const _SuggestionRow({
-    required this.suggestion,
-    required this.selected,
-    required this.onTap,
-  });
+class _SuggestionDetails extends StatelessWidget {
+  const _SuggestionDetails({required this.suggestion});
 
   final SubstituteSuggestion suggestion;
-  final bool selected;
-  final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      key: ValueKey('suggestion-${suggestion.employeeId}'),
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 6),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-        decoration: BoxDecoration(
-          border: Border.all(
-            color: selected ? NahbarColors.green : NahbarColors.border,
-          ),
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(
-              selected
-                  ? Icons.radio_button_checked
-                  : Icons.radio_button_unchecked,
-              size: 18,
-              color: selected ? NahbarColors.green : NahbarColors.muted,
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    suggestion.employeeName,
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  if (suggestion.reasons.isNotEmpty)
-                    Text(suggestion.reasons.join(' · '), style: AppText.small),
-                  for (final warning in suggestion.warnings)
-                    Text(
-                      '⚠ $warning',
-                      style: AppText.small.copyWith(color: NahbarColors.amber),
-                    ),
-                ],
-              ),
-            ),
-          ],
-        ),
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        suggestion.employeeName,
+        style: const TextStyle(fontWeight: FontWeight.w600),
       ),
-    );
-  }
+      if (suggestion.reasons.isNotEmpty)
+        Text(suggestion.reasons.join(' · '), style: AppText.small),
+      for (final warning in suggestion.warnings)
+        Text(
+          '⚠ $warning',
+          style: AppText.small.copyWith(color: NahbarColors.amber),
+        ),
+    ],
+  );
 }
 
 /// Tells the office that a client without app access still needs a call after

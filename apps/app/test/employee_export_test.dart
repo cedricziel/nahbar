@@ -1,3 +1,5 @@
+import 'package:flutter/material.dart';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:nahbar/app_state.dart';
@@ -5,6 +7,7 @@ import 'package:nahbar/download.dart';
 import 'package:nahbar/screens/employees.dart';
 
 import 'support/csv_capture.dart';
+import 'support/search_select.dart';
 
 void main() {
   setUpAll(() => initializeDateFormatting('de_DE'));
@@ -48,7 +51,11 @@ void main() {
     final inTeam = appState.employees.where((e) => e.team == team).toList();
     expect(inTeam.length, lessThan(appState.employees.length));
 
-    await tester.tap(find.text('Team $team'));
+    await searchAndSelect(
+      tester,
+      find.widgetWithText(TextField, 'Team'),
+      'Team $team',
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Export'));
     await tester.pumpAndSettle();

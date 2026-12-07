@@ -259,26 +259,27 @@ class _TravelPageState extends State<TravelPage> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                DropdownButtonFormField<Employee>(
-                  initialValue: employee,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Mitarbeiter:in',
-                  ),
-                  items: [
-                    for (final e in staff)
-                      DropdownMenuItem(value: e, child: Text(e.name)),
-                  ],
+                SearchSelect<Employee>(
+                  label: 'Mitarbeiter:in',
+                  value: employee,
+                  options: {for (final e in staff) e: e.name},
                   onChanged: (v) =>
                       setDialogState(() => employee = v ?? employee),
                 ),
                 const SizedBox(height: 10),
                 DropdownButtonFormField<DateTime>(
+                  isExpanded: true,
                   initialValue: month,
                   decoration: const InputDecoration(labelText: 'Monat'),
                   items: [
                     for (final m in months)
-                      DropdownMenuItem(value: m, child: Text(monthDe(m))),
+                      DropdownMenuItem(
+                        value: m,
+                        child: Text(
+                          monthDe(m),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
                   ],
                   onChanged: (v) => setDialogState(() => month = v ?? month),
                 ),
