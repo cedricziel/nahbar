@@ -51,7 +51,7 @@
     "S4 AK1": "done",
     "S4 AK2": "done",
     "S4 AK3": "done",
-    "S4 AK4": "pending",
+    "S4 AK4": "done",
     "S5 AK1": "done",
     "S5 AK2": "done",
     "S5 AK3": "done",
@@ -74,12 +74,12 @@
     "total": 650
   },
   "board": {
-    "done": 67,
+    "done": 68,
     "total": 68
   },
   "jobs": {
     "J1": {
-      "done": 11,
+      "done": 12,
       "total": 12
     },
     "J10": {
@@ -95,7 +95,7 @@
       "total": 22
     },
     "J2": {
-      "done": 12,
+      "done": 13,
       "total": 13
     },
     "J3": {
@@ -129,7 +129,7 @@
   },
   "phases": {
     "1": {
-      "done": 66,
+      "done": 67,
       "total": 67
     },
     "2": {
@@ -142,7 +142,7 @@
     }
   },
   "scenarios": {
-    "done": 185,
+    "done": 186,
     "total": 818
   },
   "stories": {
@@ -207,7 +207,7 @@
       "total": 5
     },
     "S4": {
-      "done": 3,
+      "done": 4,
       "total": 4
     },
     "S5": {

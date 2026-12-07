@@ -15,8 +15,8 @@ Ein AK ist erfüllt, wenn jedes Szenario, das es beschreibt, einen Story-Test ha
 
 | Bereich | Erfüllt | Anteil |
 |---|---|---|
-| Board, alle AK | 67/68 | 98 % |
-| Board, Phase 1 | 66/67 | 98 % |
+| Board, alle AK | 68/68 | 100 % |
+| Board, Phase 1 | 67/67 | 100 % |
 | Board, Phase 2 | 0/0 | – |
 | Board, Phase 3 | 1/1 | 100 % |
 | Spec-Backlog (Szenarien ohne Story-Bezug) | 18/650 | 2 % |
@@ -25,8 +25,8 @@ Ein AK ist erfüllt, wenn jedes Szenario, das es beschreibt, einen Story-Test ha
 
 | Job | Erfüllt | Job to be done |
 |---|---|---|
-| J1 | 11/12 | Mitarbeiter: Wenn ich beim Kunden ankomme, will ich den geplanten Einsatz und die Kundendaten sehen, damit ich richtig versorge. |
-| J2 | 12/13 | Mitarbeiter: Wenn ich eine Leistung erbracht habe, will ich sie mobil dokumentieren und quittieren lassen, damit sie abrechenbar ist. |
+| J1 | 12/12 | Mitarbeiter: Wenn ich beim Kunden ankomme, will ich den geplanten Einsatz und die Kundendaten sehen, damit ich richtig versorge. |
+| J2 | 13/13 | Mitarbeiter: Wenn ich eine Leistung erbracht habe, will ich sie mobil dokumentieren und quittieren lassen, damit sie abrechenbar ist. |
 | J3 | 9/9 | Mitarbeiter: Wenn ich zwischen Kunden fahre, will ich Fahrten automatisch erfasst haben, damit meine Fahrtkosten korrekt abgerechnet werden. |
 | J4 | 25/25 | Teamleitung: Wenn Kunden versorgt werden müssen, will ich Einsätze planen und freigeben, damit alle Termine abgedeckt sind. |
 | J5 | 4/4 | Verwaltung: Wenn ein neuer Kunde kommt, will ich Kunde und Kostenträger anlegen, damit Leistungen geplant und abgerechnet werden können. |
@@ -102,7 +102,7 @@ Phase 1 · Jobs J3, J9 · 5/5 AK erfüllt
 
 ### S4: Petra startet bei Ankunft bei Frau Meier die Einsatzzeiterfassung in der App
 
-Phase 1 · Jobs J1, J2 · 3/4 AK erfüllt
+Phase 1 · Jobs J1, J2 · 4/4 AK erfüllt
 
 - ✅ **AK1** Geplanten Einsatz sehen, Start per Tipp.
   - ✅ [feldapp: Einsatz starten](../../openspec/changes/mvp-prototyp/specs/feldapp/spec.md)
@@ -113,9 +113,9 @@ Phase 1 · Jobs J1, J2 · 3/4 AK erfüllt
 - ✅ **AK3** Einsatzspezifische Hinweise der Teamleitung je Einsatz hinterlegbar (z. B. Einkaufsfahrt beim nächsten Termin), frühzeitig sichtbar.
   - ✅ [einsatzhinweise: Hinweis in der Wochenübersicht](../../openspec/changes/einsatzhinweise-und-kontakte/specs/einsatzhinweise/spec.md)
   - ✅ [einsatzhinweise: Teamleitung hinterlegt Hinweis zum Einsatz](../../openspec/changes/einsatzhinweise-und-kontakte/specs/einsatzhinweise/spec.md)
-- ⏸ **AK4** Funktioniert offline, Sync später.
+- ✅ **AK4** Funktioniert offline, Sync später.
   - ✅ [feldapp: Doppelte Übertragung](../../openspec/changes/mvp-prototyp/specs/feldapp/spec.md)
-  - ⏸ [feldapp: Einsatz im Funkloch](../../openspec/changes/mvp-prototyp/specs/feldapp/spec.md)
+  - ✅ [feldapp: Einsatz im Funkloch](../../openspec/changes/mvp-prototyp/specs/feldapp/spec.md)
   - ✅ [feldapp: Zeitstempel einer Offline-Erfassung](../../openspec/changes/mvp-prototyp/specs/feldapp/spec.md)
 
 ### S5: Petra stoppt nach dem Einsatz die Einsatzzeit und fährt zum nächsten Kunden; Zeit geht je angefangene Viertelstunde in die Abrechnung
