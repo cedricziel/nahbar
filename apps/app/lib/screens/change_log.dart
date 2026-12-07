@@ -15,7 +15,18 @@ import 'form_dialog.dart';
 /// changes of their transaction under them, newest first. A second view lists
 /// the requests that were made, whether or not they changed anything.
 class ChangeLogPage extends StatefulWidget {
-  const ChangeLogPage({super.key, this.state});
+  const ChangeLogPage({
+    super.key,
+    this.state,
+    this.accessFilter,
+    this.onViewChanged,
+  });
+
+  static const path = '/settings/changes';
+  static const accessPath = '$path/access';
+
+  final AccessFilter? accessFilter;
+  final ValueChanged<bool>? onViewChanged;
 
   /// Defaults to the global app state.
   final AppState? state;
@@ -33,7 +44,7 @@ class _ChangeLogPageState extends State<ChangeLogPage> {
   var _loadingMore = false;
   ApiError? _error;
   var _people = const <String, String>{};
-  var _wantsAccess = false;
+  late var _wantsAccess = widget.accessFilter != null;
 
   /// The access view needs the permission, which a session can lose while the
   /// page is open.
@@ -45,7 +56,7 @@ class _ChangeLogPageState extends State<ChangeLogPage> {
   @override
   void initState() {
     super.initState();
-    _load();
+    if (!_showAccess) _load();
     _loadPeople();
   }
 
@@ -131,12 +142,18 @@ class _ChangeLogPageState extends State<ChangeLogPage> {
           if (_app.canViewChangeLog) ...[
             _ViewSwitch(
               showAccess: _showAccess,
-              onChanged: (value) => setState(() => _wantsAccess = value),
+              onChanged:
+                  widget.onViewChanged ??
+                  (value) => setState(() => _wantsAccess = value),
             ),
             const SizedBox(height: 16),
           ],
           if (_showAccess)
-            AccessLogView(state: _app, people: _people)
+            AccessLogView(
+              state: _app,
+              people: _people,
+              initialFilter: widget.accessFilter ?? const AccessFilter(),
+            )
           else ...[
             _Filters(filter: _filter, people: _people, onChanged: _filterBy),
             const SizedBox(height: 16),

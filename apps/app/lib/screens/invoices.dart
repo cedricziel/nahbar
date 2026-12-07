@@ -458,12 +458,7 @@ class _InvoiceRow extends StatelessWidget {
                   ),
                   IconButton(
                     tooltip: 'Öffnen',
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) =>
-                            InvoiceDetailPage(invoiceId: invoice.id),
-                      ),
-                    ),
+                    onPressed: () => context.push('/invoices/${invoice.id}'),
                     icon: const Icon(
                       Icons.chevron_right,
                       size: 18,

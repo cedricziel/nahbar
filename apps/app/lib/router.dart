@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import 'access.dart';
 import 'app_state.dart';
+import 'changes_model.dart';
 import 'screens/assistant.dart';
 import 'screens/billing_run.dart';
 import 'screens/budgets.dart';
@@ -22,6 +23,7 @@ import 'screens/proofs.dart';
 import 'screens/schedule.dart';
 import 'screens/settings.dart';
 import 'screens/shell.dart';
+import 'screens/sync_conflicts.dart';
 import 'screens/termine.dart';
 import 'screens/travel.dart';
 import 'screens/utilization.dart';
@@ -88,7 +90,11 @@ void openDemoPersona(String demo) {
 /// `/day-review?demo=3` opens the day review; otherwise the demo shortcut picks
 /// the screen. Also used by screenshots and the handbook.
 String demoRoute(String demo, {String path = '', String query = ''}) {
-  if (demo == 'field') return '/field';
+  if (demo == 'field' &&
+      path != SyncConflictsPage.path &&
+      !FieldPage.values.any((page) => page.path == path)) {
+    return '/field';
+  }
   if (demo == 'kunde') return '/betreuung';
   if (demo == 'client') return '/clients/c1';
   if (demo == 'invoice') return '/invoices/inv0';
@@ -116,7 +122,18 @@ GoRouter createRouter(String initialLocation) => GoRouter(
       builder: (_, state) =>
           SetPasswordPage(token: state.uri.queryParameters['token'] ?? ''),
     ),
-    GoRoute(path: '/field', builder: (_, _) => const FieldShell()),
+    for (final page in FieldPage.values)
+      GoRoute(
+        path: page.path,
+        builder: (_, state) => FieldShell(
+          page: page,
+          week: _weekOf(state.uri.queryParameters['date']),
+        ),
+      ),
+    GoRoute(
+      path: SyncConflictsPage.path,
+      builder: (_, _) => const SyncConflictsPage(),
+    ),
     GoRoute(path: '/betreuung', builder: (_, _) => const ClientHomePage()),
     GoRoute(
       path: '/visits/:id',
@@ -166,9 +183,7 @@ GoRouter createRouter(String initialLocation) => GoRouter(
           path: '/utilization',
           builder: (_, state) => UtilizationPage(
             key: ValueKey(state.uri.query),
-            initialMonth: DateTime.tryParse(
-              '${state.uri.queryParameters['month']}-01',
-            ),
+            initialMonth: _monthOf(state),
             initialTeam: state.uri.queryParameters['team'] ?? '',
             initialLocation: state.uri.queryParameters['location'] ?? '',
           ),
@@ -183,14 +198,18 @@ GoRouter createRouter(String initialLocation) => GoRouter(
             ),
           ),
         ),
-        GoRoute(path: '/proofs', builder: (_, _) => const ProofsPage()),
+        GoRoute(
+          path: '/proofs',
+          builder: (_, state) => ProofsPage(
+            key: ValueKey(state.uri.query),
+            initialMonth: _monthOf(state),
+          ),
+        ),
         GoRoute(
           path: '/month-release',
           builder: (_, state) => MonthReleasePage(
             key: ValueKey(state.uri.query),
-            initialMonth: DateTime.tryParse(
-              '${state.uri.queryParameters['month'] ?? ''}-01',
-            ),
+            initialMonth: _monthOf(state),
           ),
         ),
         GoRoute(
@@ -205,25 +224,74 @@ GoRouter createRouter(String initialLocation) => GoRouter(
         ),
         GoRoute(
           path: '/billing-run',
-          builder: (_, _) => const BillingRunPage(),
+          builder: (_, state) => BillingRunPage(
+            key: ValueKey(state.uri.query),
+            initialMonth: _monthOf(state),
+          ),
         ),
         GoRoute(path: '/dunning', builder: (_, _) => const DunningPage()),
-        GoRoute(path: '/travel', builder: (_, _) => const TravelPage()),
-        GoRoute(path: '/settings', builder: (_, _) => const SettingsPage()),
         GoRoute(
-          path: '/settings/modules',
-          builder: (_, _) => const SettingsPage(initialTab: 'Module'),
+          path: '/travel',
+          builder: (_, state) => TravelPage(
+            key: ValueKey(state.uri.query),
+            initialMonth: _monthOf(state),
+          ),
         ),
-        GoRoute(
-          path: '/settings/roles',
-          builder: (_, _) => const SettingsPage(initialTab: 'Rollen'),
-        ),
-        GoRoute(
-          path: '/settings/changes',
-          builder: (_, _) => const ChangeLogPage(),
-        ),
+        for (final section in <SettingsSection?>[
+          null,
+          ...SettingsSection.values,
+        ])
+          GoRoute(
+            path: section?.path ?? '/settings',
+            redirect:
+                section == null ||
+                    section == SettingsSection.roles ||
+                    section == SettingsSection.modules
+                ? null
+                : (_, _) =>
+                      redirectFor(appState.access, '/settings') ??
+                      (section.available ? null : '/settings'),
+            builder: (context, _) => SettingsPage(
+              section: section,
+              onSectionChanged: (section) => context.go(section.path),
+            ),
+          ),
+        for (final path in [ChangeLogPage.path, ChangeLogPage.accessPath])
+          GoRoute(
+            path: path,
+            redirect: path == ChangeLogPage.accessPath
+                ? (_, _) => appState.connected ? null : ChangeLogPage.path
+                : null,
+            builder: (context, state) => ChangeLogPage(
+              key: ValueKey(state.uri.query),
+              accessFilter: path == ChangeLogPage.accessPath
+                  ? _accessFilter(state.uri.queryParameters)
+                  : null,
+              onViewChanged: (showAccess) => context.go(
+                showAccess ? ChangeLogPage.accessPath : ChangeLogPage.path,
+              ),
+            ),
+          ),
         GoRoute(path: '/assistant', builder: (_, _) => const AssistantPage()),
       ],
     ),
   ],
+);
+
+DateTime? _weekOf(String? value) {
+  final date = DateTime.tryParse(value ?? '');
+  if (date == null) return null;
+  return DateTime(date.year, date.month, date.day - date.weekday + 1);
+}
+
+DateTime? _monthOf(GoRouterState state) =>
+    DateTime.tryParse('${state.uri.queryParameters['month'] ?? ''}-01');
+
+AccessFilter _accessFilter(Map<String, String> query) => AccessFilter(
+  from: DateTime.tryParse(query['from'] ?? ''),
+  to: DateTime.tryParse(query['to'] ?? ''),
+  userId: query['userId'] ?? '',
+  status: query['status'] ?? '',
+  route: query['route'] ?? '',
+  entityId: query['entityId'] ?? '',
 );

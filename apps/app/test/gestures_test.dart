@@ -1,10 +1,9 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:nahbar/app_state.dart';
-import 'package:nahbar/screens/field.dart';
+import 'package:nahbar/router.dart';
 import 'package:nahbar/screens/schedule.dart';
 import 'package:nahbar/theme.dart';
 
@@ -37,13 +36,10 @@ void main() {
       tester.view.physicalSize = const Size(390, 900);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
+      final router = createRouter('/field');
+      addTearDown(router.dispose);
       await tester.pumpWidget(
-        MaterialApp.router(
-          theme: buildNahbarTheme(),
-          routerConfig: GoRouter(
-            routes: [GoRoute(path: '/', builder: (_, _) => const FieldShell())],
-          ),
-        ),
+        MaterialApp.router(theme: buildNahbarTheme(), routerConfig: router),
       );
       await tester.pumpAndSettle();
     }

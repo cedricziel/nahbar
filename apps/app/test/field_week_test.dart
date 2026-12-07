@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:nahbar/app_state.dart';
 import 'package:nahbar/demo_data.dart';
 import 'package:nahbar/models.dart';
-import 'package:nahbar/screens/field.dart';
+import 'package:nahbar/router.dart';
 import 'package:nahbar/theme.dart';
 
 import 'schedule_publish_test.dart' show makeState;
@@ -40,13 +39,10 @@ void main() {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
+    final router = createRouter('/field');
+    addTearDown(router.dispose);
     await tester.pumpWidget(
-      MaterialApp.router(
-        theme: buildNahbarTheme(),
-        routerConfig: GoRouter(
-          routes: [GoRoute(path: '/', builder: (_, _) => const FieldShell())],
-        ),
-      ),
+      MaterialApp.router(theme: buildNahbarTheme(), routerConfig: router),
     );
     await tester.tap(find.text('Woche'));
     await tester.pumpAndSettle();

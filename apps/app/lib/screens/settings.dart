@@ -19,42 +19,70 @@ import 'tenant_profile.dart';
 import 'users.dart';
 import 'webhooks.dart';
 
-class SettingsPage extends StatelessWidget {
-  const SettingsPage({super.key, this.initialTab});
+enum SettingsSection {
+  users('users', 'Benutzer & Zugänge'),
+  webhooks('webhooks', 'Webhooks'),
+  services('services', 'Leistungen & Preise'),
+  payers('payers', 'Kostenträger'),
+  tenant('tenant', 'Mandant'),
+  billing('billing', 'Rechnungsdaten'),
+  mileage('mileage', 'Fahrtkosten'),
+  dunning('dunning', 'Mahnwesen'),
+  accounting('accounting', 'Buchhaltung'),
+  privacy('privacy', 'Datenschutz'),
+  modules('modules', 'Module'),
+  roles('roles', 'Rollen');
 
-  /// The label of the tab to open first, e.g. `Module`.
-  final String? initialTab;
+  const SettingsSection(this.slug, this.label);
+  final String slug;
+  final String label;
+
+  String get path => '/settings/$slug';
+
+  bool get available => switch (this) {
+    users => appState.connected && appState.can('zugaenge.verwalten'),
+    webhooks => appState.canManageWebhooks,
+    mileage => appState.access.moduleActive('fahrtkosten'),
+    dunning => appState.access.moduleActive('mahnwesen'),
+    accounting => appState.can('buchhaltung.exportieren'),
+    modules => appState.can('module.verwalten'),
+    roles => appState.connected && appState.can('rollen.verwalten'),
+    _ => true,
+  };
+
+  Widget get _view => switch (this) {
+    users => const SingleChildScrollView(child: UsersCard()),
+    webhooks => const SingleChildScrollView(child: WebhooksCard()),
+    services => _ServicesTab(),
+    payers => _PayersTab(),
+    tenant => const SingleChildScrollView(child: TenantProfileCard()),
+    billing => const SingleChildScrollView(child: BillingDetailsCard()),
+    mileage => const SingleChildScrollView(child: MileageRateCard()),
+    dunning => const SingleChildScrollView(child: DunningFeesCard()),
+    accounting => const SingleChildScrollView(child: DatevSettingsCard()),
+    privacy => const SingleChildScrollView(child: RetentionCard()),
+    modules => const SingleChildScrollView(child: ModulesCard()),
+    roles => const SingleChildScrollView(child: RolesCard()),
+  };
+}
+
+class SettingsPage extends StatelessWidget {
+  const SettingsPage({super.key, this.section, this.onSectionChanged});
+
+  final SettingsSection? section;
+  final ValueChanged<SettingsSection>? onSectionChanged;
 
   @override
   Widget build(BuildContext context) {
-    final manageUsers =
-        appState.connected && appState.can('zugaenge.verwalten');
-    final tabs = [
-      if (manageUsers)
-        ('Benutzer & Zugänge', const SingleChildScrollView(child: UsersCard())),
-      if (appState.canManageWebhooks)
-        ('Webhooks', const SingleChildScrollView(child: WebhooksCard())),
-      ('Leistungen & Preise', _ServicesTab()),
-      ('Kostenträger', _PayersTab()),
-      ('Mandant', SingleChildScrollView(child: TenantProfileCard())),
-      ('Rechnungsdaten', SingleChildScrollView(child: BillingDetailsCard())),
-      if (appState.access.moduleActive('fahrtkosten'))
-        ('Fahrtkosten', SingleChildScrollView(child: MileageRateCard())),
-      if (appState.access.moduleActive('mahnwesen'))
-        ('Mahnwesen', SingleChildScrollView(child: DunningFeesCard())),
-      if (appState.can('buchhaltung.exportieren'))
-        ('Buchhaltung', SingleChildScrollView(child: DatevSettingsCard())),
-      ('Datenschutz', SingleChildScrollView(child: RetentionCard())),
-      if (appState.can('module.verwalten'))
-        ('Module', const SingleChildScrollView(child: ModulesCard())),
-      if (appState.connected && appState.can('rollen.verwalten'))
-        ('Rollen', const SingleChildScrollView(child: RolesCard())),
-    ];
+    final tabs = SettingsSection.values.where((tab) => tab.available).toList();
+    final selected = tabs
+        .indexOf(section ?? tabs.first)
+        .clamp(0, tabs.length - 1);
+
     return DefaultTabController(
       length: tabs.length,
-      initialIndex: tabs
-          .indexWhere((tab) => tab.$1 == initialTab)
-          .clamp(0, tabs.length - 1),
+      initialIndex: selected,
+      key: ValueKey((section, tabs.length)),
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
@@ -94,13 +122,40 @@ class SettingsPage extends StatelessWidget {
                 unselectedLabelColor: NahbarColors.muted,
                 indicatorColor: NahbarColors.teal,
                 dividerColor: NahbarColors.border,
-                tabs: [for (final (label, _) in tabs) Tab(text: label)],
+                onTap: (i) {
+                  if (i != selected) onSectionChanged?.call(tabs[i]);
+                },
+                tabs: [for (final tab in tabs) Tab(text: tab.label)],
               ),
             ),
             const SizedBox(height: 16),
-            SizedBox(
-              height: 560,
-              child: TabBarView(children: [for (final (_, view) in tabs) view]),
+            Flexible(
+              child: SizedBox(
+                height: 560,
+                child: Builder(
+                  builder: (context) =>
+                      NotificationListener<ScrollEndNotification>(
+                        onNotification: (notification) {
+                          if (notification.depth == 0 &&
+                              notification.metrics.axis == Axis.horizontal &&
+                              onSectionChanged != null) {
+                            final index = DefaultTabController.of(context)
+                                .index;
+                            if (index != selected) {
+                              WidgetsBinding.instance.addPostFrameCallback((_) {
+                                if (context.mounted)
+                                  onSectionChanged!(tabs[index]);
+                              });
+                            }
+                          }
+                          return false;
+                        },
+                        child: TabBarView(
+                          children: [for (final tab in tabs) tab._view],
+                        ),
+                      ),
+                ),
+              ),
             ),
           ],
         ),

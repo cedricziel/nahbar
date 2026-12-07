@@ -2,11 +2,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:nahbar/api_mapping.dart';
 import 'package:nahbar/app_state.dart';
 import 'package:nahbar/models.dart';
+import 'package:nahbar/router.dart';
 import 'package:nahbar/screens/field.dart';
 import 'package:nahbar/theme.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
@@ -59,9 +59,7 @@ Future<void> showsTeamHintInDayAndWeek(WidgetTester tester) async {
   appState.visits
     ..clear()
     ..add(_hintVisit());
-  final router = GoRouter(
-    routes: [GoRoute(path: '/', builder: (_, _) => const FieldShell())],
-  );
+  final router = createRouter('/field');
   addTearDown(router.dispose);
   await tester.pumpWidget(
     MaterialApp.router(theme: buildNahbarTheme(), routerConfig: router),
