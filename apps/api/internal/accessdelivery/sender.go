@@ -6,9 +6,11 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"net/mail"
 	"net/smtp"
 	"net/url"
 	"strings"
+	"time"
 )
 
 type Channel string
@@ -124,7 +126,11 @@ func (s SMTPConfig) send(ctx context.Context, message Message) error {
 	if err != nil {
 		return err
 	}
-	body := "Subject: Dein Zugang zu Nahbar\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\nLege dein Passwort fest: " + message.Link
+	from := (&mail.Address{Address: s.From}).String()
+	to := (&mail.Address{Address: message.To}).String()
+	body := fmt.Sprintf("From: %s\r\nTo: %s\r\nDate: %s\r\nSubject: Dein Zugang zu Nahbar\r\n"+
+		"MIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\nLege dein Passwort fest: %s\r\n",
+		from, to, time.Now().Format(time.RFC1123Z), message.Link)
 	if _, err := data.Write([]byte(body)); err != nil {
 		return err
 	}

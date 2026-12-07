@@ -15,8 +15,8 @@ Ein AK ist erfüllt, wenn jedes Szenario, das es beschreibt, einen Story-Test ha
 
 | Bereich | Erfüllt | Anteil |
 |---|---|---|
-| Board, alle AK | 52/68 | 76 % |
-| Board, Phase 1 | 51/67 | 76 % |
+| Board, alle AK | 54/68 | 79 % |
+| Board, Phase 1 | 53/67 | 79 % |
 | Board, Phase 2 | 0/0 | – |
 | Board, Phase 3 | 1/1 | 100 % |
 | Spec-Backlog (Szenarien ohne Story-Bezug) | 18/650 | 2 % |
@@ -36,7 +36,7 @@ Ein AK ist erfüllt, wenn jedes Szenario, das es beschreibt, einen Story-Test ha
 | J9 | 10/11 | Teamleitung/Verwaltung: Ich will Dienstpläne, Zeiterfassung, Arbeitszeitkonten und Verträge an einem Ort führen. |
 | J10 | 0/0 | Geschäftsführung: Ich will Produktivität, Rentabilität und Cashflow jederzeit sehen, auch unterwegs auf dem iPad. |
 | J11 | 4/4 | Kunde: Ich will meine nächsten Termine, Rechnungen und mein SGB-XI-Budget sehen und Leistungen freigeben. |
-| J12 | 16/22 | Betrieb: Ich will Zugänge sicher vergeben und entziehen, Bestandsdaten übernehmen und Daten gesichert wissen. |
+| J12 | 18/22 | Betrieb: Ich will Zugänge sicher vergeben und entziehen, Bestandsdaten übernehmen und Daten gesichert wissen. |
 
 ## Stories
 
@@ -294,23 +294,23 @@ Phase 1 · Jobs J1 · 0/3 AK erfüllt
 
 ### S16: Zugang und Erst-Login
 
-Phase 1 · Jobs J12 · 3/5 AK erfüllt
+Phase 1 · Jobs J12 · 5/5 AK erfüllt
 
 - ✅ **AK1** Einladungslink pro Mitarbeiter, einmalig und zeitlich begrenzt.
   - ✅ [benutzerverwaltung: Ablaufzeitpunkt des Einladungslinks](../../openspec/changes/benutzerverwaltung/specs/benutzerverwaltung/spec.md)
   - ✅ [benutzerverwaltung: Link zweimal verwenden](../../openspec/changes/benutzerverwaltung/specs/benutzerverwaltung/spec.md)
-- ⏸ **AK2** Einladung gleichzeitig über alle vorhandenen Kanäle (SMS und E-Mail).
-  - ⏸ [zugangsversand: Kein Kanal erreichbar](../../openspec/changes/zugangsversand/specs/zugangsversand/spec.md)
-  - ⏸ [zugangsversand: Nur E-Mail hinterlegt](../../openspec/changes/zugangsversand/specs/zugangsversand/spec.md)
-  - ⏸ [zugangsversand: Petra hat E-Mail und Mobilnummer](../../openspec/changes/zugangsversand/specs/zugangsversand/spec.md)
+- ✅ **AK2** Einladung gleichzeitig über alle vorhandenen Kanäle (SMS und E-Mail).
+  - ✅ [zugangsversand: Kein Kanal erreichbar](../../openspec/changes/zugangsversand/specs/zugangsversand/spec.md)
+  - ✅ [zugangsversand: Nur E-Mail hinterlegt](../../openspec/changes/zugangsversand/specs/zugangsversand/spec.md)
+  - ✅ [zugangsversand: Petra hat E-Mail und Mobilnummer](../../openspec/changes/zugangsversand/specs/zugangsversand/spec.md)
 - ✅ **AK3** Mitarbeiter legt das Passwort selbst fest, der Arbeitgeber sieht es nie.
   - ✅ [benutzerverwaltung: Büro sieht das Passwort nie](../../openspec/changes/benutzerverwaltung/specs/benutzerverwaltung/spec.md)
   - ✅ [benutzerverwaltung: Passwort mit Einladungslink festlegen](../../openspec/changes/benutzerverwaltung/specs/benutzerverwaltung/spec.md)
-- ⏸ **AK4** Passwort-Reset per E-Mail oder SMS selbst auslösbar.
-  - ⏸ [zugangsversand: Altes Passwort bleibt gültig](../../openspec/changes/zugangsversand/specs/zugangsversand/spec.md)
-  - ⏸ [zugangsversand: Petra setzt ihr Passwort selbst zurück](../../openspec/changes/zugangsversand/specs/zugangsversand/spec.md)
-  - ⏸ [zugangsversand: Unbekannte Adresse](../../openspec/changes/zugangsversand/specs/zugangsversand/spec.md)
-  - ⏸ [zugangsversand: Zu viele Anforderungen](../../openspec/changes/zugangsversand/specs/zugangsversand/spec.md)
+- ✅ **AK4** Passwort-Reset per E-Mail oder SMS selbst auslösbar.
+  - ✅ [zugangsversand: Altes Passwort bleibt gültig](../../openspec/changes/zugangsversand/specs/zugangsversand/spec.md)
+  - ✅ [zugangsversand: Petra setzt ihr Passwort selbst zurück](../../openspec/changes/zugangsversand/specs/zugangsversand/spec.md)
+  - ✅ [zugangsversand: Unbekannte Adresse](../../openspec/changes/zugangsversand/specs/zugangsversand/spec.md)
+  - ✅ [zugangsversand: Zu viele Anforderungen](../../openspec/changes/zugangsversand/specs/zugangsversand/spec.md)
 - ✅ **AK5** Teamleitung kann die Einladung erneut senden und den Zugang sperren.
   - ✅ [benutzerverwaltung: Teamleitung verwaltet Zugang ihres Teams](../../openspec/changes/benutzerverwaltung/specs/benutzerverwaltung/spec.md)
   - ✅ [zugangsversand: Gesperrter Zugang](../../openspec/changes/zugangsversand/specs/zugangsversand/spec.md)

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"math/rand/v2"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -78,7 +79,9 @@ func TestForgotPasswordSMSUsesTheSavedNumberAndExpiresOlderLinks(t *testing.T) {
 		c.PublicBaseURL = "https://nahbar.example"
 	})
 	fx := e.newTenant(t)
-	e.exec(t, `UPDATE employees SET phone='0170 123-4567' WHERE id=$1`, fx.EmployeeID)
+	suffix := fmt.Sprintf("%07d", rand.IntN(10_000_000))
+	phone := "+49170" + suffix
+	e.exec(t, `UPDATE employees SET phone=$1 WHERE id=$2`, "0170 "+suffix[:3]+"-"+suffix[3:], fx.EmployeeID)
 	sender := &recordingDeliverySender{}
 	e.srv.delivery = sender
 
@@ -87,12 +90,12 @@ func TestForgotPasswordSMSUsesTheSavedNumberAndExpiresOlderLinks(t *testing.T) {
 	})
 	e.srv.passwordResets.jobs.Wait()
 	e.expect(t, http.StatusAccepted, "POST", forgotPasswordPath, "", map[string]string{
-		"phone": "0049 (170) 1234567", "channel": "sms",
+		"phone": "0049 (170) " + suffix, "channel": "sms",
 	})
 	e.srv.passwordResets.jobs.Wait()
 	if len(sender.messages) != 2 || sender.messages[0].channel != accessdelivery.SMS ||
-		sender.messages[1].channel != accessdelivery.SMS || sender.messages[0].To != "+491701234567" ||
-		sender.messages[1].To != "+491701234567" {
+		sender.messages[1].channel != accessdelivery.SMS || sender.messages[0].To != phone ||
+		sender.messages[1].To != phone {
 		t.Fatal("SMS requests did not both use the same saved number")
 	}
 	first := invitationToken(t, sender.messages[0].Link)

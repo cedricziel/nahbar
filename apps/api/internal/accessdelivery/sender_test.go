@@ -4,9 +4,52 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"net/mail"
 	"strings"
 	"testing"
+	"time"
+
+	"matthias/api/internal/accessdelivery/deliverytest"
 )
+
+func TestSMTPSenderHonorsTheResultOfTheRelay(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		dataStatus int
+		wantError  bool
+	}{
+		{"accepted", 250, false},
+		{"rejected", 554, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			relay := deliverytest.ListenSMTP(t, tc.dataStatus)
+			sender := MultiSender{Email: SMTPConfig{Address: relay.Address, From: "login@nahbar.example"}}
+			msg := Message{To: "petra@example.invalid", Link: "https://nahbar.example/passwort-festlegen?token=one"}
+			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+			defer cancel()
+			err := sender.Send(ctx, Email, msg)
+			if (err != nil) != tc.wantError {
+				t.Fatalf("send error = %v, want error %t", err, tc.wantError)
+			}
+			select {
+			case delivered := <-relay.Messages:
+				if delivered.To != msg.To || delivered.From != sender.Email.From || !strings.Contains(delivered.Body, msg.Link) {
+					t.Fatal("SMTP relay got the wrong sender, recipient or link")
+				}
+				mail, err := mail.ReadMessage(strings.NewReader(delivered.Body))
+				if err != nil {
+					t.Fatal(err)
+				}
+				from, err := mail.Header.AddressList("From")
+				if err != nil || len(from) != 1 || from[0].Address != sender.Email.From {
+					t.Fatal("SMTP message did not identify its sender")
+				}
+			default:
+				t.Fatal("SMTP relay got no message")
+			}
+		})
+	}
+}
 
 func TestSMSSenderPostsLinkToConfiguredGateway(t *testing.T) {
 	var body string

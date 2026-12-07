@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"matthias/api/internal/accessdelivery/deliverytest"
 	"matthias/api/internal/api"
 	"matthias/api/internal/config"
 	"matthias/api/internal/db"
@@ -25,20 +26,55 @@ const forgotPasswordPath = "/api/v1/auth/forgot-password"
 func TestStoriesZugangsversand(t *testing.T) {
 	base := baseURL(t)
 	office := login(t, base, envOr("E2E_OFFICE_EMAIL", "demo@matthias.de"))
-	const noChannel = "kein E-Mail- und SMS-Versand im System (zugangsversand 1.1)"
-
 	// Story: zugangsversand: Petra hat E-Mail und Mobilnummer
-	t.Run("Petra hat E-Mail und Mobilnummer", func(t *testing.T) { pending(t, noChannel) })
+	t.Run("Petra hat E-Mail und Mobilnummer", func(t *testing.T) {
+		mailbox := deliverytest.ListenSMTP(t, 250)
+		gateway, messages := storySMSGateway(t)
+		base := startDeliveryStoryAPI(t, mailbox.Address, gateway)
+		phone := storyPhone()
+		petra, created := createInvitationStoryUser(t, base, phone)
+		checkStoryInvitationDelivery(t, created, "sent", "sent", false)
+
+		emailToken := storyEmailToken(t, mailbox, petra.email)
+		if smsToken := storySMSToken(t, messages, phone); smsToken != emailToken {
+			t.Fatal("email and SMS contained different invitation links")
+		}
+		petra.link = emailToken
+		petra.signIn(t, base, petra.activate(t, base), http.StatusOK)
+	})
 
 	// Story: zugangsversand: Nur E-Mail hinterlegt
-	t.Run("Nur E-Mail hinterlegt", func(t *testing.T) { pending(t, noChannel) })
+	t.Run("Nur E-Mail hinterlegt", func(t *testing.T) {
+		mailbox := deliverytest.ListenSMTP(t, 250)
+		gateway, messages := storySMSGateway(t)
+		base := startDeliveryStoryAPI(t, mailbox.Address, gateway)
+		petra, created := createInvitationStoryUser(t, base, "")
+		checkStoryInvitationDelivery(t, created, "sent", "missing", false)
+
+		petra.link = storyEmailToken(t, mailbox, petra.email)
+		select {
+		case <-messages:
+			t.Fatal("SMS gateway was called for a login without a phone number")
+		default:
+		}
+		petra.signIn(t, base, petra.activate(t, base), http.StatusOK)
+	})
 
 	// Story: zugangsversand: Kein Kanal erreichbar
-	t.Run("Kein Kanal erreichbar", func(t *testing.T) { pending(t, noChannel) })
+	t.Run("Kein Kanal erreichbar", func(t *testing.T) {
+		mailbox := deliverytest.ListenSMTP(t, 554)
+		base := startDeliveryStoryAPI(t, mailbox.Address, "")
+		petra, created := createInvitationStoryUser(t, base, "")
+		checkStoryInvitationDelivery(t, created, "failed", "missing", true)
+
+		petra.link, _ = created["link"].(map[string]any)["token"].(string)
+		if petra.link == "" || petra.link != storyEmailToken(t, mailbox, petra.email) {
+			t.Fatal("fallback did not return the same invitation link")
+		}
+		petra.signIn(t, base, petra.activate(t, base), http.StatusOK)
+	})
 
 	// Story: zugangsversand: Nicole sendet die Einladung erneut
-	// No delivery channel exists yet, so the new link goes to Nicole, who
-	// hands it over (the spec's answer when no channel is reached).
 	t.Run("Nicole sendet die Einladung erneut", func(t *testing.T) {
 		nicole := storyTeamLead(t, base, office)
 		petra := inviteStoryAccount(t, office, "betreuungskraft")
@@ -71,7 +107,7 @@ func TestStoriesZugangsversand(t *testing.T) {
 		anon := anonymous(base)
 		anon.must(t, http.StatusAccepted, "POST", forgotPasswordPath,
 			map[string]string{"email": petra.email, "channel": "sms"})
-		token := resetStoryToken(t, messages, petra.employee["phone"].(string))
+		token := storySMSToken(t, messages, petra.employee["phone"].(string))
 		newPassword := storyPassword()
 		anon.must(t, http.StatusNoContent, "POST", "/api/v1/auth/set-password",
 			map[string]string{"token": token, "password": newPassword})
@@ -86,7 +122,7 @@ func TestStoriesZugangsversand(t *testing.T) {
 		anon := anonymous(base)
 		known := anon.must(t, http.StatusAccepted, "POST", forgotPasswordPath,
 			map[string]string{"email": petra.email, "channel": "sms"})
-		resetStoryToken(t, messages, petra.employee["phone"].(string))
+		storySMSToken(t, messages, petra.employee["phone"].(string))
 		unknown := anon.must(t, http.StatusAccepted, "POST", forgotPasswordPath,
 			map[string]string{"email": "unknown-" + petra.email, "channel": "sms"})
 		if !bytes.Equal(known.body, unknown.body) {
@@ -100,7 +136,7 @@ func TestStoriesZugangsversand(t *testing.T) {
 		petra, oldPassword := resetStoryAccount(t, base)
 		anonymous(base).must(t, http.StatusAccepted, "POST", forgotPasswordPath,
 			map[string]string{"email": petra.email, "channel": "sms"})
-		resetStoryToken(t, messages, petra.employee["phone"].(string))
+		storySMSToken(t, messages, petra.employee["phone"].(string))
 		petra.signIn(t, base, oldPassword, http.StatusOK)
 	})
 
@@ -122,16 +158,12 @@ func TestStoriesZugangsversand(t *testing.T) {
 
 func resetStoryAPI(t *testing.T) (string, <-chan url.Values) {
 	t.Helper()
-	cfg := config.Load()
-	dsn, err := url.Parse(os.Getenv("DATABASE_URL"))
-	if err != nil || (dsn.Hostname() != "localhost" && dsn.Hostname() != "127.0.0.1" && dsn.Hostname() != "::1") {
-		t.Fatal("reset stories need a local throwaway database")
-	}
-	pool, err := db.Open(t.Context(), cfg.DatabaseURL)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(pool.Close)
+	gateway, messages := storySMSGateway(t)
+	return startDeliveryStoryAPI(t, "", gateway), messages
+}
+
+func storySMSGateway(t *testing.T) (string, <-chan url.Values) {
+	t.Helper()
 	messages := make(chan url.Values, 8)
 	gateway := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if err := r.ParseForm(); err != nil {
@@ -146,10 +178,27 @@ func resetStoryAPI(t *testing.T) (string, <-chan url.Values) {
 		}
 	}))
 	t.Cleanup(gateway.Close)
+	return gateway.URL, messages
+}
 
+func startDeliveryStoryAPI(t *testing.T, smtpAddress, smsURL string) string {
+	t.Helper()
+	cfg := config.Load()
+	dsn, err := url.Parse(os.Getenv("DATABASE_URL"))
+	if err != nil || (dsn.Hostname() != "localhost" && dsn.Hostname() != "127.0.0.1" && dsn.Hostname() != "::1") {
+		t.Fatal("delivery stories need a local throwaway database")
+	}
+	pool, err := db.Open(t.Context(), cfg.DatabaseURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
 	cfg.PublicBaseURL = "https://nahbar.example"
-	cfg.DeliveryEmailAddress = ""
-	cfg.DeliverySMSURL = gateway.URL
+	cfg.DeliveryEmailAddress = smtpAddress
+	cfg.DeliveryEmailFrom = "login@nahbar.example"
+	cfg.DeliveryEmailUser = ""
+	cfg.DeliveryEmailPassword = ""
+	cfg.DeliverySMSURL = smsURL
 	cfg.DeliverySMSToken = ""
 	cfg.ClientIPHeader = ""
 	srv := api.New(cfg, pool)
@@ -162,7 +211,34 @@ func resetStoryAPI(t *testing.T) (string, <-chan url.Values) {
 			t.Errorf("close story API: %v", err)
 		}
 	})
-	return web.URL, messages
+	return web.URL
+}
+
+func createInvitationStoryUser(t *testing.T, base, phone string) (storyAccount, map[string]any) {
+	t.Helper()
+	office := login(t, base, envOr("E2E_OFFICE_EMAIL", "demo@matthias.de"))
+	employeeID, employee := createStoryEmployeeIn(t, office, e2ePrefix)
+	if phone != "" {
+		employee["phone"] = phone
+		office.must(t, http.StatusOK, "PUT", "/api/v1/employees/"+employeeID, employee)
+	}
+	email := "invite-" + strings.ToLower(storyPassword()) + "@example.invalid"
+	created := office.must(t, http.StatusCreated, "POST", "/api/v1/users", map[string]any{
+		"email": email, "roles": []string{"betreuungskraft"}, "employeeId": employeeID,
+	}).object(t)
+	id := created["user"].(map[string]any)["id"].(string)
+	t.Cleanup(func() { office.must(t, http.StatusOK, "POST", "/api/v1/users/"+id+"/block", nil) })
+	return storyAccount{id: id, email: email}, created
+}
+
+func checkStoryInvitationDelivery(t *testing.T, response map[string]any, email, sms string, fallback bool) {
+	t.Helper()
+	delivery, _ := response["delivery"].(map[string]any)
+	if delivery["email"] != email || delivery["sms"] != sms || (response["link"] != nil) != fallback {
+		t.Fatalf("delivery = %v, fallback = %t; want email = %s, SMS = %s, fallback = %t",
+			delivery, response["link"] != nil, email, sms, fallback)
+	}
+	t.Logf("E-Mail %s, SMS %s, Link in der Antwort %t", email, sms, fallback)
 }
 
 func resetStoryAccount(t *testing.T, base string) (storyAccount, string) {
@@ -170,27 +246,50 @@ func resetStoryAccount(t *testing.T, base string) (storyAccount, string) {
 	office := login(t, base, envOr("E2E_OFFICE_EMAIL", "demo@matthias.de"))
 	account := inviteStoryAccount(t, office, "betreuungskraft")
 	password := account.activate(t, base)
-	account.employee["phone"] = fmt.Sprintf("+4917%08d", rand.IntN(100_000_000))
+	account.employee["phone"] = storyPhone()
 	office.must(t, http.StatusOK, "PUT", "/api/v1/employees/"+account.employeeID, account.employee)
 	return account, password
 }
 
-func resetStoryToken(t *testing.T, messages <-chan url.Values, to string) string {
+func storyPhone() string {
+	return fmt.Sprintf("+4917%08d", rand.IntN(100_000_000))
+}
+
+func storySMSToken(t *testing.T, messages <-chan url.Values, to string) string {
 	t.Helper()
 	select {
 	case message := <-messages:
 		if message.Get("to") != to {
 			t.Fatal("SMS went to the wrong recipient")
 		}
-		_, link, found := strings.Cut(message.Get("text"), "https://")
-		parsed, err := url.Parse("https://" + link)
-		if !found || err != nil || parsed.Host != "nahbar.example" ||
-			parsed.Path != "/passwort-festlegen" || parsed.Query().Get("token") == "" {
-			t.Fatal("SMS did not contain a password reset link")
-		}
-		return parsed.Query().Get("token")
+		return storyDeliveryToken(t, message.Get("text"))
 	case <-time.After(5 * time.Second):
 		t.Fatal("SMS did not reach the test gateway")
 		return ""
 	}
+}
+
+func storyEmailToken(t *testing.T, mailbox deliverytest.SMTP, to string) string {
+	t.Helper()
+	select {
+	case message := <-mailbox.Messages:
+		if message.To != to {
+			t.Fatal("email went to the wrong recipient")
+		}
+		return storyDeliveryToken(t, message.Body)
+	default:
+		t.Fatal("email did not reach the test relay")
+		return ""
+	}
+}
+
+func storyDeliveryToken(t *testing.T, text string) string {
+	t.Helper()
+	_, link, found := strings.Cut(text, "https://")
+	parsed, err := url.Parse("https://" + strings.TrimSpace(link))
+	if !found || err != nil || parsed.Host != "nahbar.example" ||
+		parsed.Path != "/passwort-festlegen" || parsed.Query().Get("token") == "" {
+		t.Fatal("test receiver did not get a password link")
+	}
+	return parsed.Query().Get("token")
 }
