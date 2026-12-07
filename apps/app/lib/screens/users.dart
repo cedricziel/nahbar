@@ -72,14 +72,19 @@ class _UsersCardState extends State<UsersCard> {
   Future<void> _create(List<UserAccount> users) async {
     final choices = _grantable(await _choices);
     if (!mounted) return;
-    final created = await showDialog<({UserAccount user, PasswordLink link})>(
+    final created = await showDialog<({UserAccount user, PasswordLink? link})>(
       context: context,
       builder: (_) =>
           _CreateUserDialog(app: _app, choices: choices, users: users),
     );
     if (created == null || !mounted) return;
     _reload();
-    await showPasswordLink(context, created.link, created.user.name);
+    if (created.link case final link?) {
+      await showPasswordLink(context, link, created.user.name);
+    } else {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Einladung gesendet.')));
+    }
   }
 
   Future<void> _reset(UserAccount user) async {

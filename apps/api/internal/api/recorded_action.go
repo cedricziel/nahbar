@@ -25,8 +25,9 @@ type bufferedAction struct {
 }
 
 type actionBuffer struct {
-	mu      sync.Mutex
-	actions []bufferedAction
+	mu                  sync.Mutex
+	actions             []bufferedAction
+	flushedBeforeCommit bool
 	// replayed marks a request that only repeated an earlier answer and changed nothing.
 	replayed bool
 }
@@ -81,13 +82,18 @@ func newBufferedAction(c *Caller, action, entity, entityID string, before, after
 // write inserts the action into audit_log. A failed write panics with
 // auditFailure; see tenantTx.
 func (a bufferedAction) write(ctx context.Context, q Querier) {
-	if _, err := q.Exec(ctx, `
+	if err := a.insert(ctx, q); err != nil {
+		panic(auditFailure{err})
+	}
+}
+
+func (a bufferedAction) insert(ctx context.Context, q Querier) error {
+	_, err := q.Exec(ctx, `
 		INSERT INTO audit_log (tenant_id, user_id, api_key_id, oauth_grant_id, role, action, entity, entity_id, before, after)
 		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
 		a.claims.TenantID, a.claims.UserID, nilIfEmpty(a.claims.APIKeyID), nilIfEmpty(a.claims.OAuthGrantID),
-		nilIfEmpty(a.claims.roleKeys()), a.action, a.entity, nilIfEmpty(a.entityID), nullJSON(a.before), nullJSON(a.after)); err != nil {
-		panic(auditFailure{err})
-	}
+		nilIfEmpty(a.claims.roleKeys()), a.action, a.entity, nilIfEmpty(a.entityID), nullJSON(a.before), nullJSON(a.after))
+	return err
 }
 
 func writesData(method string) bool {
@@ -134,7 +140,7 @@ func (s *Server) recordAction(spec routeSpec) func(http.Handler) http.Handler {
 			r = r.WithContext(context.WithValue(r.Context(), actionBufferKey, buf))
 			flush := func(allowDefault bool) {
 				actions := buf.take()
-				if allowDefault && len(actions) == 0 && writesData(r.Method) && !spec.Dispatch && !buf.replayed && claimsFrom(r.Context()) != nil {
+				if allowDefault && len(actions) == 0 && writesData(r.Method) && !spec.Dispatch && !buf.replayed && !buf.flushedBeforeCommit && claimsFrom(r.Context()) != nil {
 					actions = append(actions, defaultAction(r, spec))
 				}
 				q := s.q(r)

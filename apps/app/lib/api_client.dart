@@ -1494,7 +1494,7 @@ class ApiClient {
   /// Creates a login with [roles]. A single system role goes out as its
   /// legacy `role`, which APIs before several roles per login need and
   /// later ones still accept.
-  Future<({UserAccount user, PasswordLink link})> createUser({
+  Future<({UserAccount user, PasswordLink? link})> createUser({
     required String email,
     required List<String> roles,
     String? employeeId,
@@ -1512,7 +1512,10 @@ class ApiClient {
     );
     return (
       user: UserAccount.fromJson(data['user'] as Json),
-      link: PasswordLink.fromJson(data['link'] as Json),
+      link: switch (data['link']) {
+        final Json link => PasswordLink.fromJson(link),
+        _ => null,
+      },
     );
   }
 

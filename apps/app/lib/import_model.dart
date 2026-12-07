@@ -148,6 +148,7 @@ class ImportResult {
     errors: jsonRows(json['errors']).map(ImportIssue.fromJson).toList(),
     invitationLinks: jsonRows(json['invitationLinks'])
         .map(InvitationLink.fromJson)
+        .where((link) => link.token.isNotEmpty)
         .toList(),
   );
 }

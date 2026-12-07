@@ -55,6 +55,14 @@ type Config struct {
 	// slash. It is the OAuth issuer and the base of the MCP resource
 	// identifier (PublicBaseURL + "/mcp"); request headers never take part.
 	PublicBaseURL string
+
+	DeliveryEmailAddress  string
+	DeliveryEmailUser     string
+	DeliveryEmailPassword string
+	DeliveryEmailFrom     string
+	DeliverySMSURL        string
+	DeliverySMSToken      string
+	DeliverySMSFrom       string
 	// OAuthAllowedRoles lists the system role keys that may connect apps over
 	// OAuth; a login needs one of them. OAUTH_ALLOWED_ROLES takes role keys or
 	// the legacy names (office, teamlead, field, client). nil allows every
@@ -116,6 +124,14 @@ func Load() Config {
 
 		PublicBaseURL:     strings.TrimRight(env("PUBLIC_BASE_URL", "http://localhost:"+env("PORT", "8080")), "/"),
 		OAuthAllowedRoles: oauthRoles(os.Getenv("OAUTH_ALLOWED_ROLES")),
+
+		DeliveryEmailAddress:  os.Getenv("DELIVERY_EMAIL_ADDRESS"),
+		DeliveryEmailUser:     os.Getenv("DELIVERY_EMAIL_USER"),
+		DeliveryEmailPassword: os.Getenv("DELIVERY_EMAIL_PASSWORD"),
+		DeliveryEmailFrom:     os.Getenv("DELIVERY_EMAIL_FROM"),
+		DeliverySMSURL:        os.Getenv("DELIVERY_SMS_URL"),
+		DeliverySMSToken:      os.Getenv("DELIVERY_SMS_TOKEN"),
+		DeliverySMSFrom:       os.Getenv("DELIVERY_SMS_FROM"),
 
 		OAuthRegisterRateLimitPerMinute: envInt("OAUTH_REGISTER_RATE_LIMIT_PER_MINUTE", 10),
 

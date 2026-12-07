@@ -34,10 +34,11 @@ type importIssue struct {
 }
 
 type importLink struct {
-	Name      string    `json:"name"`
-	Email     string    `json:"email"`
-	Token     string    `json:"token"`
-	ExpiresAt time.Time `json:"expiresAt"`
+	Name      string       `json:"name"`
+	Email     string       `json:"email"`
+	Token     string       `json:"token,omitempty"`
+	ExpiresAt time.Time    `json:"expiresAt"`
+	Delivery  linkDelivery `json:"delivery"`
 }
 
 type importFieldInfo struct {

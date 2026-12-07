@@ -116,6 +116,7 @@ var errImportOutsideTeam = errors.New("import creates a login outside the caller
 func (s *Server) commitImport(r *http.Request, kind *importKind, req importRequest, plan *importPlan) (importResult, error) {
 	c := claimsFrom(r.Context())
 	result := importResult{Kind: kind.Key, FileName: req.FileName, Errors: []importIssue{}, InvitationLinks: []importLink{}}
+	var pending []pendingLinkDelivery
 	if kind.Key == "employees" {
 		allowed, err := s.importMayCreateLogins(r, plan.employees)
 		if err != nil {
@@ -135,11 +136,14 @@ func (s *Server) commitImport(r *http.Request, kind *importKind, req importReque
 		result.Imported = len(plan.clients)
 	case "employees":
 		for _, planned := range plan.employees {
-			link, err := s.insertImportedEmployee(r, planned.req)
+			item, err := s.insertImportedEmployee(r, planned.req)
 			if err != nil {
 				return result, err
 			}
-			result.InvitationLinks = append(result.InvitationLinks, link)
+			pending = append(pending, item)
+			result.InvitationLinks = append(result.InvitationLinks, importLink{
+				Name: planned.req.FirstName + " " + planned.req.LastName, Email: item.email, ExpiresAt: item.link.ExpiresAt,
+			})
 		}
 		result.Imported = len(plan.employees)
 		result.Accounts = len(plan.employees)
@@ -156,6 +160,17 @@ func (s *Server) commitImport(r *http.Request, kind *importKind, req importReque
 	s.audit(r, "import", kind.Entity, "", nil, map[string]any{
 		"fileName": req.FileName, "rows": result.Imported, "kind": kind.Key,
 	})
+	if len(pending) > 0 {
+		if err := s.commitBeforeDelivery(r); err != nil {
+			return result, err
+		}
+		for i, delivery := range s.deliverLinks(r, pending) {
+			result.InvitationLinks[i].Delivery = delivery
+			if delivery.needsFallback() {
+				result.InvitationLinks[i].Token = pending[i].link.Token
+			}
+		}
+	}
 	return result, nil
 }
 
@@ -196,11 +211,7 @@ func (s *Server) insertImportedClient(r *http.Request, req clientRequest) error 
 	return err
 }
 
-// insertImportedEmployee creates the employee and its login of role
-// betreuungskraft without a password, then returns the one-time invitation link.
-// Until a delivery channel exists (change "zugangsversand"), the link goes to
-// the caller once and is never stored in readable form.
-func (s *Server) insertImportedEmployee(r *http.Request, req employeeRequest) (importLink, error) {
+func (s *Server) insertImportedEmployee(r *http.Request, req employeeRequest) (pendingLinkDelivery, error) {
 	c := claimsFrom(r.Context())
 	start := parseDateOrToday(req.StartDate)
 	exit, _ := parseOptionalDate(req.ExitDate)
@@ -215,7 +226,7 @@ func (s *Server) insertImportedEmployee(r *http.Request, req employeeRequest) (i
 		req.VacationDays, req.VacationCarryover, string(quals), req.Team, req.Location, req.HomeAddress,
 		req.HomeLat, req.HomeLng, start, exit, req.Active).Scan(&employeeID)
 	if err != nil {
-		return importLink{}, err
+		return pendingLinkDelivery{}, err
 	}
 	name := req.FirstName + " " + req.LastName
 	var userID string
@@ -224,14 +235,14 @@ func (s *Server) insertImportedEmployee(r *http.Request, req employeeRequest) (i
 		VALUES ($1,$2,$3,'field',$4,$5) RETURNING id::text`,
 		c.TenantID, req.Email, name, req.Team, employeeID).Scan(&userID)
 	if err != nil {
-		return importLink{}, err
+		return pendingLinkDelivery{}, err
 	}
 	if err := s.writeRoles(r, userID, []string{"betreuungskraft"}); err != nil {
-		return importLink{}, err
+		return pendingLinkDelivery{}, err
 	}
 	link, err := s.issuePasswordLink(r, userID, "invite")
 	if err != nil {
-		return importLink{}, err
+		return pendingLinkDelivery{}, err
 	}
-	return importLink{Name: name, Email: req.Email, Token: link.Token, ExpiresAt: link.ExpiresAt}, nil
+	return pendingLinkDelivery{userID: userID, email: req.Email, phone: req.Phone, link: link}, nil
 }

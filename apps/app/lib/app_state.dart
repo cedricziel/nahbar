@@ -535,7 +535,7 @@ class AppState extends ChangeNotifier implements ImportService {
   Future<void> deleteRole(String key) => _api.deleteRole(key);
 
   Future<List<UserAccount>> getUsers() => _api.users();
-  Future<({UserAccount user, PasswordLink link})> createUser({
+  Future<({UserAccount user, PasswordLink? link})> createUser({
     required String email,
     required List<String> roles,
     String? employeeId,

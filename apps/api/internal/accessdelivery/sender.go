@@ -2,7 +2,9 @@ package accessdelivery
 
 import (
 	"context"
+	"crypto/tls"
 	"fmt"
+	"net"
 	"net/http"
 	"net/smtp"
 	"net/url"
@@ -47,15 +49,7 @@ type MultiSender struct {
 func (s MultiSender) Send(ctx context.Context, channel Channel, message Message) error {
 	switch channel {
 	case Email:
-		if s.Email.Address == "" || s.Email.From == "" {
-			return fmt.Errorf("email channel is not configured")
-		}
-		auth := smtp.Auth(nil)
-		if s.Email.User != "" {
-			auth = smtp.PlainAuth("", s.Email.User, s.Email.Password, strings.Split(s.Email.Address, ":")[0])
-		}
-		body := "Subject: Dein Zugang zu Nahbar\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\nLege dein Passwort fest: " + message.Link
-		return smtp.SendMail(s.Email.Address, auth, s.Email.From, []string{message.To}, []byte(body))
+		return s.Email.send(ctx, message)
 	case SMS:
 		if s.SMS.Endpoint == "" {
 			return fmt.Errorf("sms channel is not configured")
@@ -85,4 +79,54 @@ func (s MultiSender) Send(ctx context.Context, channel Channel, message Message)
 	default:
 		return fmt.Errorf("unsupported delivery channel")
 	}
+}
+
+func (s SMTPConfig) send(ctx context.Context, message Message) error {
+	if s.Address == "" || s.From == "" {
+		return fmt.Errorf("email channel is not configured")
+	}
+	host, _, err := net.SplitHostPort(s.Address)
+	if err != nil {
+		return err
+	}
+	conn, err := (&net.Dialer{}).DialContext(ctx, "tcp", s.Address)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
+	defer stop()
+	client, err := smtp.NewClient(conn, host)
+	if err != nil {
+		return err
+	}
+	defer client.Close()
+
+	if ok, _ := client.Extension("STARTTLS"); ok {
+		if err := client.StartTLS(&tls.Config{ServerName: host, MinVersion: tls.VersionTLS12}); err != nil {
+			return err
+		}
+	} else if host != "localhost" && !net.ParseIP(host).IsLoopback() {
+		return fmt.Errorf("SMTP server does not offer STARTTLS")
+	}
+	if s.User != "" {
+		if err := client.Auth(smtp.PlainAuth("", s.User, s.Password, host)); err != nil {
+			return err
+		}
+	}
+	if err := client.Mail(s.From); err != nil {
+		return err
+	}
+	if err := client.Rcpt(message.To); err != nil {
+		return err
+	}
+	data, err := client.Data()
+	if err != nil {
+		return err
+	}
+	body := "Subject: Dein Zugang zu Nahbar\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\nLege dein Passwort fest: " + message.Link
+	if _, err := data.Write([]byte(body)); err != nil {
+		return err
+	}
+	return data.Close()
 }
