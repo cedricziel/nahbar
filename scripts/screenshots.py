@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
-"""Take one screenshot per user story for the handbook.
+"""Capture user story screenshots for the handbook.
 
-The manifest `docs/stories/screenshots.yaml` names, per story, the URL path,
-the demo persona and optionally the texts to click before the shot. The app
-serves demo data without login, so every shot is reproducible against a
-throwaway or the live instance:
+The manifest `docs/stories/screenshots.yaml` names each story's starting URL
+and the shots to capture in one page session. Authenticated stories need a
+local app backed by a seeded throwaway API:
 
-    SCREENSHOTS_BASE_URL=https://nahbar.58lab.org python3 scripts/screenshots.py
+    SCREENSHOTS_BASE_URL=http://127.0.0.1:8088 python3 scripts/screenshots.py
 
 `python3 scripts/screenshots.py --check` only checks that every story in the
 catalog has either an image or a stated reason why it has no screen. CI runs
@@ -20,9 +19,10 @@ import argparse
 import os
 import re
 import sys
-from datetime import date, timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
+from zoneinfo import ZoneInfo
 
 import yaml
 
@@ -31,6 +31,7 @@ MANIFEST = ROOT / "docs/stories/screenshots.yaml"
 CATALOG = ROOT / "docs/stories/katalog.md"
 OUT = ROOT / "docs/screens/stories"
 VIEWPORTS = {"desktop": (1280, 800, 1), "mobile": (390, 844, 2)}
+TIMEZONE = "Europe/Berlin"
 
 
 def load():
@@ -42,21 +43,33 @@ def catalog_stories():
     return list(dict.fromkeys(keys))
 
 
-def image_path(key):
-    return OUT / f"{key.lower()}.png"
+def story_shots(key, entry):
+    if not entry or entry.get("none"):
+        return []
+    stem = key.lower()
+    if "shots" in entry:
+        return [
+            (OUT / f"{stem}-{index}.png", shot)
+            for index, shot in enumerate(entry["shots"], 1)
+        ]
+    return [(OUT / f"{stem}.png", entry)]
 
 
 def expand(value):
-    """Fills {today}, {monday} and {current_month} from the capture clock.
+    """Fills the manifest's date placeholders from the capture clock.
 
     The demo data is generated around the current day, so a hard-coded date in
     the manifest would show an empty page on the next capture.
     """
-    today = date.today()
+    today = datetime.now(ZoneInfo(TIMEZONE)).date()
     monday = today - timedelta(days=today.weekday())
+    last_workday = today - timedelta(days=1)
+    while last_workday.weekday() >= 5:
+        last_workday -= timedelta(days=1)
     return value.format(
         today=today.isoformat(),
         monday=monday.isoformat(),
+        last_workday=last_workday.isoformat(),
         current_month=today.strftime("%Y-%m"),
     )
 
@@ -72,21 +85,32 @@ def check():
     if extra:
         problems.append(f"Story nicht im Katalog: {', '.join(extra)}")
     without_image = []
+    count = 0
     for key in stories:
         entry = manifest.get(key) or {}
         if entry.get("none"):
             continue
         if not entry.get("path") or entry.get("demo") is None:
             problems.append(f"{key}: path und demo fehlen (oder none nennen)")
-        elif not image_path(key).exists():
-            without_image.append(key)
+            continue
+        shots = entry.get("shots", [entry])
+        if not isinstance(shots, list) or not shots:
+            problems.append(f"{key}: shots muss eine Liste mit mindestens einer Aufnahme sein")
+            continue
+        for path, shot in story_shots(key, entry):
+            caption = shot.get("caption") if isinstance(shot, dict) else None
+            if "shots" in entry and (not isinstance(caption, str) or not caption.strip()):
+                problems.append(f"{path.name}: caption fehlt")
+            if not path.is_file():
+                without_image.append(path.name)
+            count += 1
     if without_image:
         problems.append(f"Aufnahme fehlt (make screens): {', '.join(without_image)}")
     if problems:
         print("screenshots: " + "; ".join(problems), file=sys.stderr)
         return 1
     silent = sum(1 for key in stories if (manifest.get(key) or {}).get("none"))
-    print(f"screenshots: {len(stories) - silent} Aufnahmen, {silent} ohne Oberfläche")
+    print(f"screenshots: {count} Aufnahmen für {len(stories) - silent} Stories, {silent} ohne Oberfläche")
     return 0
 
 
@@ -95,14 +119,27 @@ def enable_semantics(page):
     page.wait_for_timeout(800)
 
 
-def sign_in(page, base_url):
+def click_target(page, target):
+    if isinstance(target, str):
+        return page.get_by_text(target, exact=True).or_(
+            page.get_by_role("button", name=target, exact=True)
+        )
+    return page.get_by_role(
+        target["role"], name=target["name"], exact=target.get("exact", True)
+    )
+
+
+def sign_in(page, base_url, account):
     """Sign in with the seeded demo office account, for screens behind a session.
 
     Flutter web keeps its own text editing; typing into the input elements does
     not reach it reliably, so the fields are clicked by position in the
-    1280x800 desktop layout that every `login` screenshot uses.
+    1280x800 desktop layout used during sign-in.
     """
-    email = os.environ.get("SCREENSHOTS_EMAIL", "demo@matthias.de")
+    email = (
+        os.environ.get("SCREENSHOTS_EMAIL", "demo@matthias.de")
+        if account is True else account
+    )
     password = os.environ.get("SCREENSHOTS_PASSWORD", "demo1234")
     page.goto(f"{base_url.rstrip('/')}/login", wait_until="networkidle", timeout=60_000)
     page.wait_for_timeout(2_500)
@@ -130,7 +167,7 @@ def navigate(page, path):
 
 
 def capture(base_url, only):
-    from playwright.sync_api import sync_playwright
+    from playwright.sync_api import TimeoutError, sync_playwright
 
     manifest = load()
     unknown = sorted(set(only) - set(manifest))
@@ -138,6 +175,7 @@ def capture(base_url, only):
         sys.exit(f"unbekannte Story: {', '.join(unknown)}")
     OUT.mkdir(parents=True, exist_ok=True)
     failed = []
+    local = urlsplit(base_url).hostname in {"localhost", "127.0.0.1", "::1"}
     with sync_playwright() as p:
         browser = p.chromium.launch()
         for key, entry in manifest.items():
@@ -146,10 +184,16 @@ def capture(base_url, only):
             if entry.get("none"):
                 print(f"{key}: keine Oberfläche")
                 continue
+            if entry.get("local_only") and not local:
+                failed.append(f"{key}: Aufnahme braucht eine lokale Wegwerf-Instanz")
+                continue
             width, height, scale = VIEWPORTS.get(entry.get("viewport", "desktop"), VIEWPORTS["desktop"])
+            viewport = {"width": width, "height": height}
+            desktop = {"width": VIEWPORTS["desktop"][0], "height": VIEWPORTS["desktop"][1]}
             context = browser.new_context(
-                viewport={"width": width, "height": height},
+                viewport=desktop if entry.get("login") else viewport,
                 device_scale_factor=scale,
+                timezone_id=TIMEZONE,
             )
             page = context.new_page()
             query = f"demo={quote(str(entry['demo']))}"
@@ -157,29 +201,41 @@ def capture(base_url, only):
                 query += f"&{expand(str(entry['query']))}"
             path = f"{entry['path']}?{query}"
             url = f"{base_url.rstrip('/')}{path}"
+            location = key
             try:
                 if entry.get("login"):
-                    sign_in(page, base_url)
+                    sign_in(page, base_url, entry["login"])
+                    if viewport != desktop:
+                        page.set_viewport_size(viewport)
                     navigate(page, path)
                 else:
                     page.goto(url, wait_until="networkidle", timeout=60_000)
                     page.wait_for_timeout(2_500)
-                for text in entry.get("click") or []:
-                    enable_semantics(page)
-                    page.get_by_text(text, exact=True).first.click(timeout=8_000)
-                    page.wait_for_timeout(1_200)
-                for text in entry.get("optional_click") or []:
-                    try:
-                        enable_semantics(page)
-                        page.get_by_text(text, exact=True).first.click(timeout=5_000)
-                        page.wait_for_timeout(1_200)
-                    except Exception:  # noqa: BLE001 - the base screen still counts
-                        print(f"{key}: '{text}' not offered today", file=sys.stderr)
-                page.screenshot(path=image_path(key), animations="disabled")
-                print(f"{key}: {image_path(key).relative_to(ROOT)}")
-            except Exception as failure:  # noqa: BLE001 - report every story, keep going
-                failed.append(f"{key}: {failure}")
-                print(f"{key}: FEHLER {failure}", file=sys.stderr)
+                captures = []
+                for image, shot in story_shots(key, entry):
+                    location = image.name
+                    if shot.get("scroll"):
+                        page.mouse.move(width // 2, height // 2)
+                        page.mouse.wheel(0, shot["scroll"])
+                        page.wait_for_timeout(500)
+                    for field, timeout in (("click", 8_000), ("optional_click", 5_000)):
+                        for target in shot.get(field) or []:
+                            enable_semantics(page)
+                            try:
+                                click_target(page, target).first.click(timeout=timeout)
+                            except TimeoutError:
+                                if field == "click":
+                                    raise
+                                print(f"{image.name}: {target!r} not offered today", file=sys.stderr)
+                            page.wait_for_timeout(1_200)
+                    captures.append((image, page.screenshot(animations="disabled")))
+                for image, png in captures:
+                    location = image.name
+                    image.write_bytes(png)
+                    print(f"{key}: {image.relative_to(ROOT)}")
+            except Exception as failure:
+                failed.append(f"{location}: {failure}")
+                print(f"{location}: FEHLER {failure}", file=sys.stderr)
             finally:
                 context.close()
         browser.close()

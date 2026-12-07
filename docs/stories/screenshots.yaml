@@ -1,23 +1,24 @@
-# Ein Bild je Story für das Handbuch.
+# Story-Aufnahmen für das Handbuch.
 #
-# `path` und `demo` bauen die URL: <base>/<path>?demo=<demo>. Der Pfad gewinnt,
-# sobald er einen Bildschirm nennt; `demo` öffnet die passende Demo-Persona.
-# `click` klickt vor dem Auslösen der Aufnahme Texte in der App an; ein Treffer
-# muss da sein. `optional_click` ist dasselbe, darf aber fehlen (z. B. wenn die
-# Demo-Daten an einem Tag keinen Konflikt anbieten). `{today}`, `{monday}` und
-# `{current_month}` in `query` werden beim Aufnehmen auf den aktuellen Tag
-# gesetzt, weil die Demo-Daten um ihn herum entstehen.
-# Stories ohne Oberfläche tragen stattdessen `none` mit einer Begründung.
+# path, demo und query bestimmen die Start-URL. `login` meldet vorher ein
+# Konto aus der lokalen Demo-API an. Bei `shots` bleiben Seite und Sitzung
+# zwischen Aufnahmen offen. `click` verlangt einen sichtbaren Treffer,
+# `optional_click` toleriert einen fehlenden Treffer. `scroll` verschiebt die
+# Ansicht vor den Klicks vertikal. Die alte Form mit caption und click auf
+# Story-Ebene bleibt für einzelne Bilder gültig.
 #
-# Neu aufnehmen: siehe `make screens` und docs/handbook/README.md.
+# Neu aufnehmen: siehe docs/handbook/README.md.
 
 S1:
   path: /field
   demo: field
   persona: Petra
   viewport: mobile
-  click: ["Woche"]
-  caption: "Wochenplan in der Feld-App mit Tag, Uhrzeit, Adresse und Dauer je Einsatz."
+  shots:
+    - click: ["Woche"]
+      caption: "Der Wochenplan zeigt Kunden, Adressen, Uhrzeiten und Dauer der Einsätze."
+    - click: [{role: button, name: "Anna Berger", exact: false}]
+      caption: "Die Einsatzdetails zeigen Adresse, Zeitfenster und Leistung."
 S2:
   path: /schedule
   demo: "5"
@@ -29,46 +30,70 @@ S3:
   demo: field
   persona: Petra
   viewport: mobile
-  caption: "Feld-App am Morgen: Arbeitstag und nächste Einsätze mit einem Tipp."
+  login: feld@matthias.de
+  local_only: true
+  shots:
+    - caption: "Die Feld-App zeigt den Tagesplan und bietet den Start von zu Hause oder vom Büro an."
+    - click: ["Von zu Hause starten"]
+      caption: "Die Arbeitszeit läuft. Die Karte zeigt die Startzeit und den Startort „Zuhause“."
 S4:
   path: /field
   demo: field
   persona: Petra
   viewport: mobile
-  click: ["Details"]
-  caption: "Einsatzdetails in der Feld-App: Kundin, Adresse, Zeitfenster und Notizen."
+  shots:
+    - scroll: 420
+      caption: "Der Tagesplan zeigt geplante Einsätze mit der Schaltfläche zum Starten."
+    - click: [{role: group, name: "Günther Weber", exact: false}]
+      caption: "Vor dem Start stehen Adresse, Zeitfenster und Leistung in den Einsatzdetails."
+    - click: ["Einsatz starten"]
+      caption: "Nach dem Start zeigt die Einsatzansicht die laufende Zeit."
 S5:
   path: /field
   demo: field
   persona: Petra
   viewport: mobile
-  caption: "Laufender Einsatz mit Beenden-Schaltfläche; die Fahrt zählt als Arbeitszeit."
+  shots:
+    - scroll: 330
+      caption: "Für den laufenden Einsatz bietet der Tagesplan die Schaltfläche „Einsatz beenden“ an."
+    - click: ["Einsatz beenden"]
+      caption: "In den Einsatzdetails läuft der Zähler weiter."
+    - scroll: 640
+      caption: "Unter den Notizen und dem Unterschriftsfeld steht die Schaltfläche „Einsatz abschließen“."
 S6:
-  path: /visits/v3
-  demo: visit
+  path: /visits/v1
+  demo: "3"
   persona: Petra
   viewport: desktop
-  caption: "Einsatzdetails mit Bericht zu Besonderheiten."
+  caption: "Abgeschlossener Einsatz mit einer Notiz zum Spaziergang."
 S7:
   path: /betreuung
   demo: kunde
   persona: Frau Meier
   viewport: mobile
-  caption: "Kundenportal mit den nächsten Terminen und dem Leistungsnachweis."
+  login: kunde@matthias.de
+  shots:
+    - caption: "Im Kundenportal stehen das Budget und die Leistungsnachweise mit dem Stand der Unterschriften."
+    - click: ["Monat unterschreiben"]
+      caption: "Der Dialog für den Leistungsnachweis zeigt den Monat und das Feld für die digitale Unterschrift."
 S8:
   path: /day-review
   demo: "3"
-  query: date={today}
+  query: date={last_workday}
+  login: true
   persona: Nicole
   viewport: desktop
-  caption: "Tagesprüfung mit Plan- und Ist-Zeit sowie hervorgehobenen Abweichungen."
+  shots:
+    - caption: "Die Tagesprüfung stellt Plan- und Ist-Zeiten des gewählten Tages gegenüber."
+    - click: ["Zeiten korrigieren"]
+      caption: "Im Korrekturdialog lassen sich Ist-Zeiten und eine Begründung erfassen."
 S9:
   path: /month-release
   demo: "9"
   query: month={current_month}
   persona: Nicole
   viewport: desktop
-  caption: "Monatsfreigabe mit offenen Einsätzen und fehlenden Unterschriften."
+  caption: "Monatsfreigabe mit offenen Einsätzen und dem Stand der Unterschriften."
 S10:
   path: /budgets
   demo: "3"
@@ -82,63 +107,92 @@ S11:
   viewport: desktop
   caption: "Kundin mit Stammdaten, Kostenträger, Budget und letzten Einsätzen."
 S12:
-  path: /schedule
+  path: /visits/v4
   demo: "5"
   persona: Nicole
   viewport: desktop
-  caption: "Dienstplan mit Absage, Ausfall und Hinweis an die Betreuungskraft."
+  shots:
+    - caption: "Die Details zeigen den geplanten Einsatz mit Adresse und Zeitfenster."
+    - click: ["Einsatz korrigieren"]
+      caption: "Das Aktionsmenü bietet „Einsatz absagen“ und „Nicht stattgefunden“ an."
+    - click: [{role: menuitem, name: "Einsatz absagen"}]
+      caption: "Das Formular erfasst Zeitpunkt, Absender und Grund der Absage."
 S13:
   path: /schedule
   demo: "5"
+  query: date={today}
+  login: true
   persona: Nicole
   viewport: desktop
-  optional_click: ["Konflikte ansehen"]
-  caption: "Dienstplan mit Krankmeldung und Vorschlägen für die Vertretung."
+  shots:
+    - click: ["Konflikte ansehen"]
+      caption: "Der Konfliktdialog zeigt Abwesenheiten und die betroffenen Einsätze."
+    - click: ["Vertretung vorschlagen"]
+      caption: "Der Dialog nennt den Einsatz und die bisher eingeplante Betreuungskraft."
+    - click: [{role: button, name: ""}]
+      caption: "Das Auswahlmenü listet verfügbare Vertretungen in der Reihenfolge der Empfehlung."
 S14:
   path: /employees
   demo: "4"
   login: true
   persona: Matthias
   viewport: desktop
-  caption: "Mitarbeitende mit Rollen, Zugang und Einladung."
+  shots:
+    - caption: "Über die Mitarbeitendenliste lässt sich der Import öffnen."
+    - click: ["Import"]
+      caption: "Der Importdialog für Mitarbeitende beginnt mit der Dateiauswahl."
 S15:
-  path: /visits/v3
-  demo: visit
+  path: /field
+  demo: field
+  login: feld@matthias.de
   persona: Petra
   viewport: desktop
+  click: ["Einsatz beenden"]
   caption: "Einsatzdetails mit Kontaktdaten der Kundin und ihrer Angehörigen."
 S16:
   path: /login
   demo: "0"
   persona: Petra
   viewport: desktop
-  caption: "Anmeldung mit Demo-Zugängen; Einladung und erster Login führen hierher."
+  shots:
+    - caption: "Die Anmeldeseite bietet „Passwort vergessen?“ unter der Anmeldung an."
+    - click: ["Passwort vergessen?"]
+      caption: "Im Dialog lässt sich ein Link zum Zurücksetzen des Passworts anfordern."
 S17:
-  path: /settings
+  path: /settings/users
   demo: "12"
-  login: true
+  login: team@matthias.de
   persona: Nicole
   viewport: desktop
-  caption: "Benutzer und Zugänge, aus denen die Teamleitung Zugänge sperrt."
+  shots:
+    - caption: "Unter „Benutzer & Zugänge“ stehen die Konten mit Rollen und Zugangsstatus."
+    - click: ["Aktionen für Anna Müller"]
+      caption: "Das Aktionsmenü eines aktiven Kontos bietet „Sperren“ an."
 S18:
   path: /login
   demo: "0"
   persona: Petra
   viewport: desktop
-  caption: "Anmeldung auf einem neuen Gerät; die Teamleitung gibt es erst frei."
+  caption: "Anmeldeseite mit E-Mail- und Passwortfeld."
 S19:
   path: /clients
   demo: "2"
   login: true
   persona: Matthias
   viewport: desktop
-  caption: "Kundenliste mit Einstieg in den CSV-Import."
+  shots:
+    - caption: "Über die Kundenliste lässt sich der Import öffnen."
+    - click: ["Import"]
+      caption: "Der Importdialog für Kunden beginnt mit der Dateiauswahl."
 S20:
   path: /settings/roles
   demo: "12"
   login: true
   persona: Matthias
   viewport: desktop
-  caption: "Rollen und Rechte der Mitarbeitenden."
+  shots:
+    - caption: "Die Rollenübersicht zeigt die Systemrollen und die Zahl der zugeordneten Zugänge."
+    - click: [{role: button, name: "Teamleitung Systemrolle", exact: false}]
+      caption: "Die aufgeklappte Rolle zeigt ihre Rechte und deren Geltungsbereich."
 S21:
   none: "Datensicherung läuft auf dem Server; die App hat dafür keine Oberfläche."
