@@ -8,8 +8,9 @@ make handbook            # .handbook/site/index.html
 ```
 
 `make handbook` schreibt zuerst die Markdown-Seiten mit `scripts/handbook.py` und
-baut sie dann mit MkDocs. Es liest Katalog, OpenSpec-Szenarien und Story-Tests,
-also dieselben Quellen wie `make score`.
+baut sie dann mit MkDocs. Es liest Katalog, OpenSpec-Szenarien, Story-Tests und
+die Abläufe in [`docs/stories/journeys.yaml`](../stories/journeys.yaml), also
+dieselben Quellen wie `make score`.
 
 ## Bilder zu den Stories
 

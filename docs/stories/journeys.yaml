@@ -1,0 +1,239 @@
+# End-to-End-Abläufe (Journeys) aus Sicht der Personas.
+#
+# Jeder Schritt nennt Story und AK aus docs/stories/katalog.md. Das Handbuch
+# rendert daraus eine lesbare Erzählung mit Status und Bild; `make handbook`
+# bricht ab, wenn eine Referenz nicht existiert.
+#
+# Neue Abläufe hier ergänzen, nicht im Handbuch von Hand.
+
+- key: petra-einsatztag
+  title: "Petras Einsatztag"
+  persona: Petra
+  summary: "Vom Arbeitstag zu Hause bis zur Unterschrift nach dem letzten Einsatz."
+  steps:
+    - story: S1
+      ak: AK1
+      title: "Plan für die Woche"
+      text: "Petra öffnet die Feld-App und sieht den bis Donnerstag veröffentlichten Plan für die Folgewoche."
+    - story: S3
+      ak: AK1
+      title: "Arbeitstag starten"
+      text: "Mit einem Tipp startet sie ihren Arbeitstag, bevor sie losfährt."
+    - story: S3
+      ak: AK2
+      title: "Startort erfassen"
+      text: "Die App hält fest, ob der Tag zu Hause oder im Büro beginnt."
+    - story: S4
+      ak: AK1
+      title: "Einsatz starten"
+      text: "Bei der Kundin angekommen, sieht Petra den geplanten Einsatz und startet ihn per Tipp."
+    - story: S4
+      ak: AK2
+      title: "Wichtige Hinweise vor dem Start"
+      text: "Vor dem Start stehen die Hinweise zum Haushalt sichtbar über dem Startknopf, etwa Tiere im Haus."
+    - story: S15
+      ak: AK1
+      title: "Kontaktdaten zur Hand"
+      text: "Im Einsatz sieht Petra die Telefonnummern der Kundin und ihrer Angehörigen, ohne die Kundenakte zu öffnen."
+    - story: S15
+      ak: AK2
+      title: "Anrufen mit unterdrückter Nummer"
+      text: "Ein Tipp auf die Nummer startet den Anruf mit unterdrückter Rufnummer."
+    - story: S4
+      ak: AK3
+      title: "Hinweis der Teamleitung"
+      text: "Nicole kann für diesen Einsatz einen Hinweis hinterlegen, etwa einen Einkauf beim nächsten Termin."
+    - story: S5
+      ak: AK1
+      title: "Einsatz beenden"
+      text: "Nach der Betreuung beendet Petra den Einsatz per Tipp auf Stopp."
+    - story: S5
+      ak: AK3
+      title: "Weiterfahren"
+      text: "Die Fahrt zum nächsten Kunden läuft als Arbeitszeit weiter."
+    - story: S7
+      ak: AK1
+      title: "Leistung quittieren"
+      text: "Die Kundin unterschreibt den Einsatz direkt in der App, oder Petra markiert die Papierunterschrift."
+    - story: S6
+      ak: AK1
+      title: "Besonderheiten notieren"
+      text: "Optional hält Petra fest, was aufgefallen ist, am liebsten per Spracheingabe."
+
+- key: nicoles-planungswoche
+  title: "Nicoles Planungswoche"
+  persona: Nicole
+  summary: "Von der Krankmeldung über die Vertretung bis zum veröffentlichten Plan."
+  steps:
+    - story: S2
+      ak: AK1
+      title: "Woche als Entwurf bearbeiten"
+      text: "Nicole öffnet den Dienstplan und arbeitet an der Folgewoche, solange sie noch Entwurf ist."
+    - story: S2
+      ak: AK2
+      title: "Konflikte sehen"
+      text: "Urlaub, Krankheit und Doppelbelegungen erscheinen als Konflikte in der Wochenansicht."
+    - story: S13
+      ak: AK1
+      title: "Krankmeldung erfassen"
+      text: "Petra meldet sich krank; Nicole erfasst den Zeitraum."
+    - story: S13
+      ak: AK2
+      title: "Betroffene Einsätze"
+      text: "Die App zeigt sofort alle Einsätze, die in den Zeitraum fallen."
+    - story: S13
+      ak: AK3
+      title: "Vertretung vorschlagen"
+      text: "Je Einsatz erscheint eine begründete Rangliste: verfügbar, gewünscht, bevorzugt, bekannt, nie ausgeschlossen."
+    - story: S13
+      ak: AK4
+      title: "Menschen informieren"
+      text: "Nach der Umplanung erhalten die neue Betreuungskraft und die Kundin einen Hinweis, oder Nicole markiert den Telefonanruf."
+    - story: S12
+      ak: AK1
+      title: "Absage erfassen"
+      text: "Eine Absage wird mit Zeitpunkt, Grund und Absender erfasst."
+    - story: S12
+      ak: AK3
+      title: "Petra erfährt davon"
+      text: "Petra bekommt sofort einen Hinweis in der App, damit sie nicht umsonst fährt."
+    - story: S2
+      ak: AK3
+      title: "Woche veröffentlichen"
+      text: "Mit einem Klick wird der Plan verbindlich."
+    - story: S1
+      ak: AK3
+      title: "Jeder sieht seine Einsätze"
+      text: "Jede Betreuungskraft sieht danach ihre Einsätze mit Tag, Uhrzeit, Adresse und Dauer."
+
+- key: monatsabschluss
+  title: "Monatsabschluss"
+  persona: Nicole
+  summary: "Tagesprüfung, fehlende Unterschriften und die Freigabe des Vormonats."
+  steps:
+    - story: S8
+      ak: AK1
+      title: "Den Vortag prüfen"
+      text: "Nicole sieht alle Einsätze des Vortags mit Plan- und Ist-Zeit."
+    - story: S8
+      ak: AK2
+      title: "Abweichungen erkennen"
+      text: "Abweichungen über 30 Minuten und Pflichtkommentare sind hervorgehoben."
+    - story: S8
+      ak: AK4
+      title: "Zeiten korrigieren"
+      text: "Korrekturen sind möglich und landen mit Begründung im Audit-Log."
+    - story: S7
+      ak: AK4
+      title: "Fehlende Unterschriften sehen"
+      text: "Nicole erkennt, bei welchen Einsätzen die Unterschrift noch fehlt."
+    - story: S7
+      ak: AK2
+      title: "Monatliche Unterschrift"
+      text: "Ohne Unterschrift bis Monatsende gibt es keine Freigabe zur Abrechnung."
+    - story: S9
+      ak: AK1
+      title: "Vormonat überblicken"
+      text: "Anfang des Folgemonats sieht Nicole alle Einsätze des Vormonats."
+    - story: S9
+      ak: AK2
+      title: "Erst prüfen, dann freigeben"
+      text: "Die Freigabe ist erst möglich, wenn alle Einsätze geprüft sind und die Unterschriften vorliegen."
+    - story: S9
+      ak: AK3
+      title: "Monat sperren"
+      text: "Nach der Freigabe ist der Monat gesperrt; Änderungen brauchen eine Begründung."
+
+- key: matthias-aufbau
+  title: "Matthias richtet den Betrieb ein"
+  persona: Matthias
+  summary: "Bestandsdaten, Mitarbeitende, Zugänge, Geräte und Rollen."
+  steps:
+    - story: S19
+      ak: AK1
+      title: "Kunden übernehmen"
+      text: "Matthias importiert die Kundenliste aus dem Altsystem mit Feldzuordnung und Vorschau."
+    - story: S19
+      ak: AK4
+      title: "Vorher prüfen"
+      text: "Fehlerhafte Zeilen werden mit Zeile und Spalte gemeldet; nichts wird halb importiert."
+    - story: S14
+      ak: AK1
+      title: "Mitarbeitende übernehmen"
+      text: "Die Mitarbeitenden kommen per CSV-Import mit Rollen und Team."
+    - story: S14
+      ak: AK2
+      title: "Zugänge erzeugen"
+      text: "Für jede importierte Person entsteht ein App-Zugang mit Einladungslink."
+    - story: S16
+      ak: AK2
+      title: "Einladung auf allen Kanälen"
+      text: "Die Einladung geht gleichzeitig per E-Mail und SMS raus, sofern die Person beides hinterlegt hat."
+    - story: S16
+      ak: AK3
+      title: "Passwort selbst setzen"
+      text: "Die Person legt ihr Passwort über den Link selbst fest; das Büro sieht es nie."
+    - story: S18
+      ak: AK1
+      title: "Neues Gerät freigeben"
+      text: "Meldet sich jemand auf einem neuen Telefon an, wartet der Zugang auf die Freigabe der Teamleitung."
+    - story: S20
+      ak: AK1
+      title: "Rollen bereitstellen"
+      text: "Mitarbeiter, Teamleitung, Verwaltung, Geschäftsführung und Admin stehen bereit."
+    - story: S20
+      ak: AK3
+      title: "Rechte ordnen"
+      text: "Geschäftsführung hat mehr Rechte als Verwaltung; Admin darf alles."
+
+- key: frau-meier
+  title: "Frau Meiers Sicht"
+  persona: Frau Meier
+  summary: "Termine, Unterschriften, Absagen und wer als Vertretung kommt."
+  steps:
+    - story: S7
+      ak: AK1
+      title: "Einsatz quittieren"
+      text: "Frau Meier kann jeden Einsatz jederzeit in der App unterschreiben."
+    - story: S7
+      ak: AK2
+      title: "Monat bestätigen"
+      text: "Spätestens zum Monatsende bestätigt sie den Leistungsnachweis."
+    - story: S12
+      ak: AK1
+      title: "Einsatz absagen"
+      text: "Sie sagt einen Termin ab; Nicole erfasst Zeitpunkt, Grund und wer abgesagt hat."
+    - story: S12
+      ak: AK2
+      title: "Kurzfristige Absage"
+      text: "Eine Absage am selben Tag zählt als Ausfall mit einer Stunde."
+    - story: S13
+      ak: AK4
+      title: "Vertretung erfahren"
+      text: "Wird ein Einsatz umgeplant, erfährt Frau Meier in der App, wer jetzt kommt."
+
+- key: offboarding
+  title: "Zugang beenden"
+  persona: Nicole
+  summary: "Austritt sperren, Geräte abmelden und Daten behalten."
+  steps:
+    - story: S17
+      ak: AK1
+      title: "Zugang sofort sperren"
+      text: "Die Teamleitung sperrt den Zugang zum Austritt, auch auf allen Geräten."
+    - story: S18
+      ak: AK3
+      title: "Altes Gerät abmelden"
+      text: "Beim Gerätewechsel verliert das alte Telefon seinen Zugang."
+    - story: S17
+      ak: AK2
+      title: "Daten bleiben"
+      text: "Einsätze, Zeiten und Dokumentation bleiben vollständig erhalten."
+    - story: S17
+      ak: AK3
+      title: "Nicht mehr einplanen"
+      text: "Ausgetretene Mitarbeitende erscheinen nicht mehr in der Planung."
+    - story: S16
+      ak: AK5
+      title: "Einladung erneut senden"
+      text: "Die Teamleitung kann eine Einladung erneut senden und den Zugang sperren."

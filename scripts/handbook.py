@@ -90,6 +90,40 @@ class Handbook:
         self.involved = {key: self.involvement(story) for key, story in self.stories.items()}
         manifest = ROOT / "docs/stories/screenshots.yaml"
         self.screens = yaml.safe_load(manifest.read_text(encoding="utf-8")) if manifest.exists() else {}
+        journeys = ROOT / "docs/stories/journeys.yaml"
+        self.journeys = yaml.safe_load(journeys.read_text(encoding="utf-8")) if journeys.exists() else []
+        self.validate_journeys()
+
+    def validate_journeys(self):
+        names = {name for name, _ in self.personas}
+        for journey in self.journeys:
+            where = f"docs/stories/journeys.yaml: {journey.get('key', '?')}"
+            if journey.get("persona") not in names:
+                sys.exit(f"{where}: unknown persona {journey.get('persona')!r}")
+            for step in journey.get("steps") or []:
+                story = step.get("story")
+                if story not in self.stories:
+                    sys.exit(f"{where}: unknown story {story!r}")
+                if not self.screens.get(story):
+                    sys.exit(f"{where}: {story} has no screenshot entry")
+                ak = step.get("ak")
+                if ak and ak not in self.stories[story].aks:
+                    sys.exit(f"{where}: {story} has no {ak}")
+            if not journey.get("steps"):
+                sys.exit(f"{where}: no steps")
+
+    def journey_refs(self, journey):
+        refs = []
+        for step in journey["steps"]:
+            story = self.stories[step["story"]]
+            if step.get("ak"):
+                refs.append(f"{step['story']} {step['ak']}")
+            else:
+                refs.extend(story.refs())
+        return list(dict.fromkeys(refs))
+
+    def journey_status(self, journey):
+        return sc.tally([self.ak_state[ref] for ref in self.journey_refs(journey)])
 
     def tally(self, keys):
         return sc.tally([self.ak_state[ref] for key in keys for ref in self.stories[key].refs()])
@@ -159,6 +193,7 @@ class Handbook:
             f"- [Personas](personas/index.md) sind die erfundenen Menschen, für die Nahbar gebaut wird: {names}. Personen und Demodaten sind fiktiv.",
             "- [Jobs to be done](jobs/index.md) beschreiben, wofür jemand Nahbar braucht: Wenn etwas eintritt, will die Person ein Ergebnis erreichen.",
             "- [User Stories](stories/index.md) erzählen einen Ablauf aus Sicht einer Persona. Jede gehört zu einer Phase; Phase 1 kommt zuerst.",
+            "- [Abläufe](journeys/index.md) verbinden mehrere Stories zu einem Tag, einer Woche oder einem Abschluss.",
             "- Jede Story hat Akzeptanzkriterien (AK). Ein AK sagt, woran sich zeigt, dass die Story funktioniert. Es ist durch OpenSpec-Szenarien beschrieben, mit Ausgangslage (GIVEN), Auslöser (WHEN) und Ergebnis (THEN).",
             "- Das [Glossar](glossar.md) legt die Begriffe der Oberfläche fest.",
             "",
@@ -290,6 +325,87 @@ class Handbook:
             "",
         ]
 
+    def story_image(self, key):
+        """The first screenshot of a story, or None when it has no screen."""
+        shot = self.screens.get(key) or {}
+        if shot.get("none"):
+            return None
+        if shot.get("shots"):
+            return f"{key.lower()}-1.png" if shot["shots"] else None
+        return f"{key.lower()}.png" if shot.get("caption") else None
+
+    def story_caption(self, key):
+        shot = self.screens.get(key) or {}
+        if shot.get("shots"):
+            return shot["shots"][0].get("caption", "") if shot["shots"] else ""
+        return shot.get("caption", "")
+
+    def journey_index(self):
+        rows = []
+        for journey in self.journeys:
+            image = self.story_image(journey["steps"][0]["story"])
+            thumb = (
+                f'<img class="journey-thumb" src="{SUBPAGE}assets/screens/stories/{image}" alt="">'
+                if image else "–"
+            )
+            rows.append((
+                f"[{journey['title']}]({journey['key']}.md)",
+                thumb,
+                self.persona_link(journey["persona"]),
+                str(len(journey["steps"])),
+                progress(self.journey_status(journey)),
+            ))
+        return "\n".join([
+            "# Abläufe",
+            "",
+            "Ein Ablauf verbindet die Stories einer Persona zu dem, was sie an einem Tag, in einer Woche "
+            "oder bei einem Abschluss tatsächlich tut. Jeder Schritt nennt Story und Akzeptanzkriterium und "
+            "zeigt den Bildschirm; der Stand kommt aus denselben Tests wie das Board.",
+            "",
+            *table(["Ablauf", "Bild", "Persona", "Schritte", "Stand"], rows),
+            "",
+        ]) + "\n"
+
+    def journey_page(self, journey):
+        out = [
+            f"# {journey['title']}",
+            "",
+            f"**Persona:** {self.persona_link(journey['persona'])} · **Schritte:** {len(journey['steps'])}",
+            "",
+            f"Stand: {progress(self.journey_status(journey))}",
+            "",
+            f"> {journey['summary']}",
+            "",
+            "## Schritte",
+            "",
+        ]
+        shown = set()
+        for index, step in enumerate(journey["steps"], 1):
+            story, ak = step["story"], step.get("ak")
+            out += [f"### {index}. {step.get('title') or story}", "", step.get("text", ""), ""]
+            if ak:
+                out.append(
+                    f"[**{story} {ak}**]({SUBPAGE}stories/{story.lower()}.md#{ak.lower()}) "
+                    f"{badge(self.ak_state[f'{story} {ak}'])}"
+                )
+            else:
+                out.append(
+                    f"[**{story}**]({SUBPAGE}stories/{story.lower()}.md) "
+                    f"{progress(self.data['stories'][story])}"
+                )
+            out += ["", f"*{self.stories[story].title}*", ""]
+            image = self.story_image(story)
+            if image and story not in shown:
+                shown.add(story)
+                out += [
+                    f'<img class="journey-shot" src="{SUBPAGE}assets/screens/stories/{image}" alt="{self.story_caption(story)}">',
+                    "",
+                    f"*{self.story_caption(story)}*",
+                    "",
+                ]
+            out += ["---", ""]
+        return "\n".join(out) + "\n"
+
     def story_shot(self, key):
         shot = self.screens.get(key) or {}
         if shot.get("none"):
@@ -370,6 +486,8 @@ class Handbook:
         out += [f"    * [{j}: {shorten(split_job(t)[1], 50)}](jobs/{j.lower()}.md)" for j, t in self.jobs.items()]
         out.append("* [User Stories](stories/index.md)")
         out.append("    * [Bilder](stories/galerie.md)")
+        out.append("    * [Abläufe](journeys/index.md)")
+        out += [f"        * [{j['title']}](journeys/{j['key']}.md)" for j in self.journeys]
         out += [f"    * [{k}: {shorten(s.title, 50)}](stories/{k.lower()}.md)" for k, s in self.stories.items()]
         out.append("* [Glossar](glossar.md)")
         return "\n".join(out) + "\n"
@@ -386,6 +504,9 @@ class Handbook:
             yield f"jobs/{job.lower()}.md", self.job_page(job)
         yield "stories/index.md", self.story_index()
         yield "stories/galerie.md", self.gallery()
+        yield "journeys/index.md", self.journey_index()
+        for journey in self.journeys:
+            yield f"journeys/{journey['key']}.md", self.journey_page(journey)
         for key in self.stories:
             yield f"stories/{key.lower()}.md", self.story_page(key)
 

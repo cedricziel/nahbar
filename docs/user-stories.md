@@ -50,6 +50,13 @@ Die Tests steuern die echte Flutter-App in Headless-Chrome per `flutter drive` m
 
 Das Skript startet eine Wegwerf-Instanz. Für `--stories` muss ein `chromedriver` passend zum lokalen Chrome im `PATH` liegen oder in `CHROMEDRIVER` stehen. Es führt jede Datei `apps/app/integration_test/*_test.dart` einzeln aus.
 
+## Abläufe
+
+Mehrere Stories einer Persona lassen sich in `docs/stories/journeys.yaml` zu einem
+Ablauf verbinden (Tag, Woche, Abschluss). Jeder Schritt nennt Story und AK; das
+Handbuch rendert daraus eine lesbare Erzählung mit Status. Die Referenzen werden
+beim Bau geprüft, ein unbekannter Story- oder AK-Schlüssel bricht `make handbook` ab.
+
 ## Abdeckung prüfen
 
 ```sh

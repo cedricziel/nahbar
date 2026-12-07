@@ -66,3 +66,15 @@ progress {
 .story-card-text {
   justify-content: flex-start;
 }
+
+.journey-shot {
+  width: 100%;
+  max-width: 640px;
+  border: 1px solid var(--md-default-fg-color--lightest);
+  border-radius: 0.4rem;
+}
+.journey-thumb {
+  width: 8rem;
+  border-radius: 0.25rem;
+  display: block;
+}
