@@ -16,10 +16,27 @@ Tags je Image: der volle Commit-SHA (unveränderlich), `main` und `latest` (beid
 zeigen auf den letzten Stand von `main`). Veröffentlicht wird nur bei einem Push
 auf `main`, nachdem Backend- und Flutter-Job bestanden haben.
 
+## Compose-Befehle
+
+Die App hält die Compose-Datei; eine Kopie auf dem Host wird nicht gebraucht. Einzelbefehle
+wie `exec`, `run` und `logs` laufen deshalb gegen die Datei, die die App
+erzeugt hat. Einmal pro Shell definieren:
+
+```bash
+dc() {
+  docker compose -p ix-matthias \
+    -f /mnt/.ix-apps/app_configs/matthias/versions/1.0.0/templates/rendered/docker-compose.yaml "$@"
+}
+```
+
+`dc ps`, `dc logs api` und `dc run --rm migrate …` ändern den Stack nicht.
+`up`, `down` und `stop` bleiben in TrueNAS Apps.
+
 ## Einmalig
 
-1. Dataset auf Hive anlegen, z. B. `/mnt/hive/apps/matthias`, und
-   `docker-compose.yml` hineinkopieren. Mehr Dateien braucht der Stack nicht:
+1. Dataset auf Hive anlegen, z. B. `/mnt/hive/apps/matthias`. Es hält die
+   `.env` mit den Werten und später die Backups. Die Compose-Datei kommt aus
+   `deploy/hive/docker-compose.yml` in die App-Konfiguration (Schritt 6);
    `nginx.conf` steckt im Web-Image.
 2. `.env` aus `.env.example` kopieren und echte Werte setzen:
    `POSTGRES_PASSWORD`, `JWT_SECRET` (mindestens 32 Zeichen), `APP_DB_PASSWORD`
@@ -34,7 +51,7 @@ auf `main`, nachdem Backend- und Flutter-Job bestanden haben.
    - Die App bringt ihre eigene Anmeldung mit; Pangolin-SSO kann aus bleiben.
      Wenn SSO an bleibt, muss die App trotzdem erreichbar sein (Healthcheck).
 4. `TRUSTED_PROXY_CIDR` in `.env` auf die Adresse setzen, mit der Pangolin (newt)
-   nginx erreicht (siehe `docker compose logs web` bzw. die Quelladresse im
+   nginx erreicht (siehe `dc logs web` bzw. die Quelladresse im
    Zugriffslog; möglichst eine einzelne Adresse, kein ganzes LAN). Nur dieser
    Peer darf die Client-Adresse über `X-Forwarded-For` setzen; alle anderen
    Peers, auch LAN-Hosts auf Port 8088, gelten mit ihrer TCP-Adresse. Ohne die
@@ -45,14 +62,16 @@ auf `main`, nachdem Backend- und Flutter-Job bestanden haben.
    `WEB_BIND_ADDRESS=127.0.0.1` den Port zusätzlich vom LAN abschirmen.
    Prüfen: `deploy/hive/test/nginx-trust.sh`.
 5. DNS für `nahbar.58lab.org` auf Pangolin zeigen lassen.
-6. Die TrueNAS-App `matthias` lädt das Compose-Projekt aus
-   `/mnt/hive/apps/matthias`.
+6. In TrueNAS die Custom App `matthias` anlegen und die vollständige Compose-Datei
+   aus `deploy/hive/docker-compose.yml` einsetzen; die `${...}`-Platzhalter mit
+   den Werten aus `.env` auflösen. Kein `include` und keine Dateikopie: TrueNAS
+   rendert ein `include` als `services: {}` (siehe Deploy).
 7. Registry-Zugang: Sind die Pakete auf ghcr.io privat, legt man in TrueNAS
    unter Apps → Registries einen Eintrag für `ghcr.io` an. Benutzer ist ein GitHub-Konto, Passwort ein
    Personal Access Token (classic) mit dem Recht `read:packages`. Das Token
    gehört nicht in Repository oder `.env`. Sind die Pakete öffentlich, ist
    kein Zugang nötig.
-8. Backup-Schlüssel anlegen: `docker compose run --rm --no-deps backup age-keygen`
+8. Backup-Schlüssel anlegen: `dc run --rm --no-deps backup age-keygen`
    (oder `age-keygen -o key.txt` auf einem Admin-Rechner). Den privaten Schlüssel
    (`AGE-SECRET-KEY-…`) außerhalb von Hive aufbewahren, in zwei Kopien. Den
    öffentlichen (`age1…`) als `BACKUP_AGE_RECIPIENT` in `.env` eintragen. Ohne
@@ -61,9 +80,9 @@ auf `main`, nachdem Backend- und Flutter-Job bestanden haben.
 ## Backup
 
 Der Dienst `backup` schreibt täglich um `BACKUP_TIME` (02:30, `Europe/Berlin`)
-einen mit age verschlüsselten `pg_dump` nach `./backups`
+einen mit age verschlüsselten `pg_dump` nach `/mnt/hive/apps/matthias/backups`
 (`nahbar-YYYYMMDDTHHMMSSZ.dump.age`). Behalten werden 14 Tage und 12 Monate.
-Einmal von Hand: `docker compose exec backup backup-now`. Einrichtung, Upload,
+Einmal von Hand: `dc exec backup backup-now`. Einrichtung, Upload,
 Restore und Austausch der Datenbank stehen im
 [Betriebshandbuch, Abschnitt 5](../../docs/betrieb/betriebshandbuch.md#5-backup).
 Setze für Uploads `BACKUP_UPLOAD_EU_CONFIRMED=true`, sobald du den EU-Standort
@@ -157,7 +176,7 @@ Beim Anlegen löst die App die `${...}`-Platzhalter der Vorlage mit den Werten
 aus `.env` auf und speichert die aufgelöste Datei. Die App-Konfiguration ist
 danach die maßgebliche Fassung; `.env` bleibt die Vorlage für die Werte. Eine
 Kopie von `docker-compose.yml` unter `/mnt/hive/apps/matthias` ist damit
-überflüssig und kann gelöscht werden, damit niemand die falsche Datei ändert.
+überflüssig und kann gelöscht werden; die Befehle oben lesen die Datei der App.
 
 Ablauf:
 
@@ -224,14 +243,15 @@ Ein Rollback reicht nur bis zum ersten Commit mit den Image-Namen
 und `matthias-web` veröffentlicht; diese Pakete sind nach der Umbenennung
 gelöscht. Für einen älteren Stand baut man das Image aus dem Commit neu.
 
-Die Datenbank liegt im Volume `pgdata` und ist vom Image-Wechsel nicht
+Die Datenbank liegt im Volume `ix-matthias_pgdata` und ist vom Image-Wechsel nicht
 betroffen. Vor einem riskanten Deploy am einfachsten die App-Sicherung auslösen
 (`docker exec ix-matthias-backup-1 backup-now`, verschlüsselt, siehe Backup).
 Die manuelle Sicherung bleibt gültig und nennt das App-Projekt explizit:
 
 ```bash
-ssh hive "docker compose -p ix-matthias exec -T postgres \
-  pg_dump -U matthias matthias | gzip > backup-$(date +%F-%H%M).sql.gz"
+ssh hive "docker compose -p ix-matthias \
+  -f /mnt/.ix-apps/app_configs/matthias/versions/1.0.0/templates/rendered/docker-compose.yaml \
+  exec -T postgres pg_dump -U matthias matthias | gzip > backup-$(date +%F-%H%M).sql.gz"
 ```
 
 Migrationen sind additiv; ein Rollback der Anwendung ist ohne Datenverlust
@@ -254,7 +274,7 @@ eigenen Transaktion mit gesetztem Mandantenkontext, sodass Row-Level-Security
 gilt. Ein zweiter Lauf ändert nichts. Manuell:
 
 ```bash
-cd /mnt/hive/apps/matthias && docker compose exec -T api /app/retention
+dc exec -T api /app/retention
 ```
 
 Derselbe Lauf anonymisiert archivierte Kundinnen, Kunden und Mitarbeitende,
@@ -269,12 +289,11 @@ Verarbeitungsverzeichnis (`docs/datenschutz/verarbeitungsverzeichnis.md`).
 `migrate`. Das Compose-Projekt der TrueNAS-App heißt `ix-matthias`:
 
 ```bash
-cd /mnt/hive/apps/matthias
-docker compose -p ix-matthias run --rm migrate /app/tenant create \
+dc run --rm migrate /app/tenant create \
   --name "Betreuung Beispiel GmbH" --zip 40210 --city Düsseldorf \
   --admin-email buero@beispiel.example --admin-name "Erika Muster"
-docker compose -p ix-matthias run --rm migrate /app/tenant list
-docker compose -p ix-matthias run --rm migrate /app/tenant admin-reset \
+dc run --rm migrate /app/tenant list
+dc run --rm migrate /app/tenant admin-reset \
   --tenant betreuung-beispiel-gmbh --email buero@beispiel.example
 ```
 
@@ -323,8 +342,7 @@ Scopes `traces:write`, `logs:write` und `metrics:write`. SignalDB zeigt den
 Klartext nur einmal, beim Anlegen.
 
 Aktivieren: Werte in die `.env` eintragen, dann die TrueNAS-App `matthias`
-neu deployen (oder `docker compose up -d api`). Die Compose-Datei reicht die
-Variablen schon durch.
+neu deployen. Die Compose-Datei reicht die Variablen schon durch.
 
 Prüfen: In SignalDB (`https://o11y.58lab.org/ui`, Mandant `homelab`, Dataset `apps`) erscheint
 der Service `matthias-api`. Traces heißen nach dem Routenmuster, etwa
@@ -348,4 +366,4 @@ Datenschutz:
 - `GET /readyz` – Datenbank erreichbar
 - `GET /readyz?check=backup` – 200, wenn das letzte Backup jünger als `BACKUP_MAX_AGE`
   (26 h) ist, sonst 503. Für einen Uptime-Monitor; nicht als Proxy-Healthcheck nutzen.
-- Logs: `docker compose logs -f api`
+- Logs: `dc logs -f api`

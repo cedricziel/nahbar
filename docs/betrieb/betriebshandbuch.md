@@ -1,10 +1,19 @@
 # Betriebshandbuch
 
 > **Hive:** Der Stack läuft als TrueNAS Custom App `matthias` (Compose-Projekt
-> `ix-matthias`). Einzelbefehle in diesem Handbuch treffen die App-Container mit
-> `docker compose -p ix-matthias` (exec/run); `up`, `down` und `stop` gehören
-> nicht auf den Host, sondern in TrueNAS Apps. Es gibt nur einen Verwalter des
-> Stacks.
+> `ix-matthias`). Einzelbefehle treffen die App-Container über `dc`:
+>
+> ```bash
+> dc() {
+>   docker compose -p ix-matthias \
+>     -f /mnt/.ix-apps/app_configs/matthias/versions/1.0.0/templates/rendered/docker-compose.yaml "$@"
+> }
+> ```
+>
+> Ohne `-f` sucht Compose eine Datei im Arbeitsverzeichnis, die es auf Hive
+> nicht gibt; deshalb laufen alle Einzelbefehle über `dc`. `up`, `down` und
+> `stop` gehören nicht auf den Host, sondern in TrueNAS Apps. Es gibt nur einen
+> Verwalter des Stacks.
 
 Betrieb von Nahbar (Projekt Matthias) auf Hive. Stand 2026-12-07, Code auf `main` (Commit `6bc3093`).
 
@@ -22,19 +31,19 @@ Pangolin (TLS, nahbar.58lab.org)
       │ Tunnel (newt)
       ▼
 Hive: nginx "web"  :8088  ──►  API "api" :8080  ──►  Postgres "postgres" :5432
-      │ statische Flutter-Web-App          (Volume pgdata)
+      │ statische Flutter-Web-App          (Volume ix-matthias_pgdata)
       └─ /api/  /mcp  /healthz  /readyz  ──► api
 ```
 
-- Compose-Projekt auf Hive: `/mnt/hive/apps/matthias`. Das Verzeichnis gibt dem Projekt den Namen `matthias`, das Datenbank-Volume heißt damit `matthias_pgdata`. Der Name ist aus dem Pfad abgeleitet, nicht auf Hive geprüft. Prüfe ihn mit `docker volume ls | grep pgdata`.
-- TrueNAS-App-Name `matthias` und die Pangolin-Route auf Hive-Port 8088 stammen aus der Projektbeschreibung und dem README, nicht aus dem Code.
+- Compose-Projekt `ix-matthias` zur TrueNAS-App `matthias`, Datenbank-Volume `ix-matthias_pgdata` (am 2026-12-07 auf Hive geprüft).
+- Die Pangolin-Route auf Hive-Port 8088 stammt aus der Projektbeschreibung und dem README, nicht aus dem Code.
 - Öffentliche URL `https://nahbar.58lab.org`. Im LAN zusätzlich `http://192.168.178.6:8088` (README).
 
 Die sechs Compose-Dienste (`deploy/hive/docker-compose.yml`):
 
 | Dienst     | Image                                                | Aufgabe                                                                      | Läuft dauerhaft |
 | ---------- | ---------------------------------------------------- | ---------------------------------------------------------------------------- | --------------- |
-| `postgres` | `postgres:16-alpine`                                 | Datenbank, Volume `pgdata`, kein Host-Port                                   | ja              |
+| `postgres` | `postgres:16-alpine`                                 | Datenbank, Volume `ix-matthias_pgdata`, kein Host-Port                                   | ja              |
 | `migrate`  | `ghcr.io/cedricziel/nahbar-api:${IMAGE_TAG:-main}` | Wendet Migrationen an (`/app/migrate`) und beendet sich                      | nein, einmalig  |
 | `seed`     | `ghcr.io/cedricziel/nahbar-api:${IMAGE_TAG:-main}` | Legt nur mit `SEED_DEMO=true` Demo-Daten an, falls der Demo-Mandant fehlt    | nein, einmalig  |
 | `api`      | `ghcr.io/cedricziel/nahbar-api:${IMAGE_TAG:-main}` | Go-API auf Port 8080, Healthcheck über `wget` auf `/healthz`                 | ja              |
@@ -160,12 +169,12 @@ Die App führt Migration und Seed als einmalige Dienste vor der API aus. `/healt
 ### Migrationen
 
 - Dateien liegen in `apps/api/internal/db/migrations/` und sind in die Binärdatei eingebettet.
-- Der Dienst `migrate` (`/app/migrate`) läuft bei jedem `docker compose up`, auch beim erneuten Deploy mit einem anderen Image-Tag.
+- Der Dienst `migrate` (`/app/migrate`) läuft bei jedem App-Deploy, auch beim erneuten Deploy mit einem anderen Image-Tag.
 - Der Runner führt die Dateien in der Reihenfolge ihres Dateinamens aus (`sort.Strings`) und merkt sich jede in `schema_migrations(version)`. Bereits eingetragene Dateien überspringt er. Mehrere Dateien mit gleichem Nummernpräfix (`004_*`, `005_*`) laufen alphabetisch, zum Beispiel `004_api_key_ip_allowlist.sql` vor `004_dunning.sql`.
 - Es gibt keine Down-Migrationen und keinen Befehl zum Zurückdrehen.
 - Die Migrationen sind additiv: neue Tabellen, neue Spalten mit Standardwerten, neue Check-Constraints. Zwei ersetzen vorhandene Objekte. `004_api_key_ip_allowlist.sql` ersetzt die Funktion `lookup_api_key`, `005_absence_cancel.sql` und `006_trip_discard.sql` ersetzen je einen Check-Constraint durch einen weiteren.
 - Ein Fehler in einer Migration lässt `migrate` mit Fehlercode enden. Wegen `depends_on` starten dann weder `seed` noch `api` neu (Compose-Logik, der Fehlerfall wurde nicht nachgestellt).
-- Manuell, ohne den Rest des Stacks: `docker compose run --rm migrate`.
+- Manuell, ohne den Rest des Stacks: `dc run --rm migrate`.
 
 ### Seed
 
@@ -182,8 +191,7 @@ Folgen für den Echtbetrieb:
 Der Befehl `/app/tenant` im API-Image legt Mandanten an, listet und ändert sie und rettet ausgesperrte Büro-Zugänge. Er braucht die Owner-Verbindung `MIGRATE_DATABASE_URL` und bricht ohne sie ab. Deshalb läuft er im Dienst `migrate`, nicht in `api`. Links zum Festlegen des Passworts zeigen auf `PUBLIC_BASE_URL` (oder `--base-url`). Auf Hive ist der Stack die TrueNAS-App `matthias`, das Compose-Projekt heißt `ix-matthias`:
 
 ```bash
-cd /mnt/hive/apps/matthias
-dc() { docker compose -p ix-matthias "$@"; }
+# dc ist oben definiert.
 
 # Neuer Mandant mit erstem Büro-Zugang; gibt einen einmaligen Link aus
 dc run --rm migrate /app/tenant create --name "Betreuung Beispiel GmbH" \
@@ -209,16 +217,16 @@ dc run --rm migrate /app/tenant edit --tenant betreuung-beispiel-gmbh --slug bei
 
 ### Das Passwort der App-Rolle
 
-Migration 001 legt `matthias_app` mit dem Entwicklungspasswort `matthias_app_dev` an, das im Repository steht. Setzt man beim Lauf von `migrate` die Variable `APP_DB_PASSWORD`, ersetzt der Befehl das Passwort danach per `ALTER ROLE` (Wert wird serverseitig mit `format('%L')` quotiert) und die API verbindet sich damit. Compose verlangt die Variable (`:?`), ohne sie bricht jeder `docker compose`-Befehl ab. Ein Deploy mit Skript prüft sie vorab.
+Migration 001 legt `matthias_app` mit dem Entwicklungspasswort `matthias_app_dev` an, das im Repository steht. Setzt man beim Lauf von `migrate` die Variable `APP_DB_PASSWORD`, ersetzt der Befehl das Passwort danach per `ALTER ROLE` (Wert wird serverseitig mit `format('%L')` quotiert) und die API verbindet sich damit. Compose verlangt die Variable (`:?`), ohne sie bricht jeder Compose-Befehl ab. Ein Deploy mit Skript prüft sie vorab.
 
 - Erstmalig: `APP_DB_PASSWORD=$(openssl rand -hex 24)` in die `.env` auf Hive eintragen, dann deployen. Zwischen Migration 001 und dem `ALTER ROLE` liegen Sekunden; Postgres hat keinen Host-Port.
-- Rotation: Wert in der `.env` ändern, `docker compose up -d` (der Dienst `migrate` setzt das neue Passwort, `api` startet mit der neuen URL neu).
+- Rotation: Wert in der App-Konfiguration ändern und die App in TrueNAS neu deployen (der Dienst `migrate` setzt das neue Passwort, `api` startet mit der neuen URL neu).
 - Lokal und in CI bleibt ohne `APP_DB_PASSWORD` das Entwicklungspasswort. Das Passwort steht in einer URL: nur Buchstaben und Ziffern verwenden.
 - Prüfen: `deploy/hive/test/compose-env.sh`.
 
 ## 5. Backup
 
-Die Daten liegen im Docker-Volume `pgdata`. Der Dienst `backup` sichert sie jede Nacht verschlüsselt. Ein Snapshot des Datasets oder eine manuelle Sicherung ergänzt das, ersetzt es nicht. Teste die Wiederherstellung.
+Die Daten liegen im Docker-Volume `ix-matthias_pgdata`. Der Dienst `backup` sichert sie jede Nacht verschlüsselt. Ein Snapshot des Datasets oder eine manuelle Sicherung ergänzt das, ersetzt es nicht. Teste die Wiederherstellung.
 
 ### Automatisches Backup
 
@@ -242,7 +250,7 @@ Einmalig, vor dem ersten Deploy mit dem Dienst `backup`:
 1. Schlüsselpaar erzeugen, auf einem Admin-Rechner (`age-keygen -o key.txt`) oder mit dem Image:
 
    ```bash
-   docker compose run --rm --no-deps backup age-keygen
+   dc run --rm --no-deps backup age-keygen
    ```
 
    Die Ausgabe enthält den privaten Schlüssel (`AGE-SECRET-KEY-…`) und die Zeile `# public key: age1…`.
@@ -253,9 +261,9 @@ Einmalig, vor dem ersten Deploy mit dem Dienst `backup`:
 ### Status prüfen und von Hand sichern
 
 ```bash
-docker compose logs --tail=50 backup
-docker compose exec backup cat /var/lib/nahbar-backup/status.json   # last_success_at, file, size_bytes, sha256
-docker compose exec backup backup-now
+dc logs --tail=50 backup
+dc exec backup cat /var/lib/nahbar-backup/status.json   # last_success_at, file, size_bytes, sha256
+dc exec backup backup-now
 ```
 
 `backup-now` empfiehlt sich nach dem ersten Deploy und vor jedem riskanten Deploy (Abschnitt 3.2). Die Statusdatei liegt im Volume `backup-status`; `api` bindet es nur lesend ein.
@@ -271,8 +279,7 @@ Löse nach der Einrichtung `backup-now` aus. Lade das Objekt aus dem Bucket heru
 `backup-restore` spielt in eine neue Datenbank ein und fasst die laufende nicht an. Den privaten Schlüssel bindest du nur für diesen Aufruf ein:
 
 ```bash
-cd /mnt/hive/apps/matthias
-docker compose run --rm -v /pfad/zu/key.txt:/run/secrets/age-identity:ro \
+dc run --rm -v /pfad/zu/key.txt:/run/secrets/age-identity:ro \
   backup backup-restore /backups/nahbar-YYYYMMDDTHHMMSSZ.dump.age [ziel-db]
 ```
 
@@ -284,33 +291,32 @@ docker compose run --rm -v /pfad/zu/key.txt:/run/secrets/age-identity:ro \
 Wiederhergestellte Datenbank in Betrieb nehmen (von Hand, nicht automatisiert). Umbenennen scheitert, solange Sitzungen an `matthias` hängen. Stoppe deshalb `web`, `api` und `backup` (`backup` ist nur während eines Laufs verbunden):
 
 ```bash
-docker compose stop web api backup
-docker compose exec postgres psql -U matthias -d postgres -c 'ALTER DATABASE matthias RENAME TO matthias_alt'
-docker compose exec postgres psql -U matthias -d postgres -c 'ALTER DATABASE matthias_restore RENAME TO matthias'
-docker compose up -d
+dc stop web api backup
+dc exec postgres psql -U matthias -d postgres -c 'ALTER DATABASE matthias RENAME TO matthias_alt'
+dc exec postgres psql -U matthias -d postgres -c 'ALTER DATABASE matthias_restore RENAME TO matthias'
+dc start web api backup
 ```
 
 Danach `/readyz`, Anmeldung und Kundenliste prüfen. Erst wenn alles stimmt, später `DROP DATABASE matthias_alt` ausführen.
 
-Frisches Volume (Totalausfall): `docker compose up -d postgres`, Restore in `matthias_restore` wie oben, dann die leere Datenbank `matthias` löschen (`DROP DATABASE matthias`), `matthias_restore` in `matthias` umbenennen und `docker compose up -d`. Die Backups in `./backups` überstehen den Verlust des Volumes, weil sie auf dem Host liegen.
+Frisches Volume (Totalausfall): App in TrueNAS stoppen, Volume `ix-matthias_pgdata` löschen, App starten (der Dienst `migrate` legt Rolle und Schema an), Restore in `matthias_restore` wie oben, dann die leere Datenbank `matthias` löschen (`DROP DATABASE matthias`), `matthias_restore` in `matthias` umbenennen und die App in TrueNAS neu starten. Die Backups in `./backups` überstehen den Verlust des Volumes, weil sie auf dem Host liegen.
 
 Im Docker-Job der CI startet `TestStoriesDatensicherung` das Skript `deploy/hive/test/backup-restore.sh`. Es prüft die geplante Uhrzeit mit einer Testuhr und sichert eine befüllte PostgreSQL-Datenbank. Es vergleicht den verschlüsselten Dump mit dem Objekt aus einem lokalen S3-Server, stellt das heruntergeladene Objekt wieder her und vergleicht die Zeilenzahlen der Anwendungstabellen. Weitere Prüfungen decken fehlende Schlüssel, fehlende EU-Bestätigung, abgebrochene Dumps, bestehende Zieldatenbanken und die lokale Aufbewahrung ab.
 
 ### Manuelle Sicherung mit `pg_dump` (Ausweichweg)
 
-Wenn der Dienst `backup` nicht läuft oder du einen Stand außerhalb des Zeitplans brauchst. Auf Hive im Projektverzeichnis:
+Wenn der Dienst `backup` nicht läuft oder du einen Stand außerhalb des Zeitplans brauchst. Auf Hive:
 
 ```bash
-cd /mnt/hive/apps/matthias
 umask 077
-docker compose exec -T postgres pg_dump -U matthias -d matthias -Fc \
+dc exec -T postgres pg_dump -U matthias -d matthias -Fc \
   > /mnt/hive/backups/matthias-$(date +%F-%H%M).dump
 ```
 
 - `postgres` ist der Compose-Dienst, `matthias` Rolle und Datenbank. Das Format `-Fc` ist komprimiert und für `pg_restore` gedacht.
 - Als `matthias` laufen, nicht als `matthias_app`. Die Tabellen haben `FORCE ROW LEVEL SECURITY`. Die App-Rolle würde ohne Mandantenkontext leere Tabellen sichern, der Superuser sieht alles.
 - Lege das Zielverzeichnis `/mnt/hive/backups` vorher an, es gehört nicht zum Repository. Der Pfad ist ein Beispiel. Das Backup enthält alle personenbezogenen Daten: Rechte `600`, Ablage auf einem verschlüsselten Dataset, getrennt vom Volume.
-- Fotos und Sprachmemos der Feld-App liegen in der Datenbank (Tabelle `visit_attachments`, höchstens 10 MB je Datei, 20 je Einsatz) und sind deshalb im Dump enthalten. Rechne mit einem wachsenden Backup und sichere das Volume `pgdata` samt Dump, nicht nur Teile davon.
+- Fotos und Sprachmemos der Feld-App liegen in der Datenbank (Tabelle `visit_attachments`, höchstens 10 MB je Datei, 20 je Einsatz) und sind deshalb im Dump enthalten. Rechne mit einem wachsenden Backup und sichere das Volume `ix-matthias_pgdata` samt Dump, nicht nur Teile davon.
 - Prüfe jede Sicherung wenigstens auf Größe und Lesbarkeit: `pg_restore -l datei.dump | head`.
 
 Die Methode im [Hive-README](../../deploy/hive/README.md) (`pg_dump | gzip`) liefert eine Klartext-SQL-Datei. Sie lässt sich mit `psql` einspielen, aber nicht mit `pg_restore`.
@@ -322,15 +328,12 @@ Vorab prüfen: Der Dump muss zum Schema des laufenden Codes passen oder älter s
 Auf einem frischen Volume (Totalausfall, Umzug), ausgeführt gegen einen lokalen Stack mit denselben Dateien:
 
 ```bash
-cd /mnt/hive/apps/matthias
-docker compose stop web api
-docker compose down
-docker volume rm matthias_pgdata               # Namen vorher mit: docker volume ls | grep pgdata
-docker compose up -d postgres
-docker compose run --rm migrate                # legt Rolle matthias_app und leeres Schema an
-docker compose exec -T postgres pg_restore -U matthias -d matthias \
+# In TrueNAS Apps: matthias stoppen (entfernt Container, nicht das Volume).
+docker volume rm ix-matthias_pgdata            # Namen vorher mit: docker volume ls | grep pgdata
+# In TrueNAS Apps: matthias starten; migrate legt Rolle matthias_app und Schema an.
+dc exec -T postgres pg_restore -U matthias -d matthias \
   --clean --if-exists --exit-on-error < /mnt/hive/backups/matthias-DATUM.dump
-docker compose up -d
+dc restart api web
 ```
 
 - `docker volume rm` löscht alle Daten im Volume unwiderruflich. Tu das nur mit geprüftem Dump in der Hand.
@@ -339,7 +342,7 @@ docker compose up -d
 - Nach dem Start prüfen: `/readyz`, Anmeldung, Kundenliste.
 - Bei einem Dump aus der Zeit, in der der Demo-Mandant noch existierte, tut der `seed` danach nichts. Fehlt der Demo-Mandant im Dump, legt ihn der `seed` nur mit `SEED_DEMO=true` an (Abschnitt 4).
 
-In dasselbe Volume zurückspielen (versehentlich gelöschte oder veränderte Daten): erst `docker compose stop web api`, dann nur `pg_restore ... --clean --if-exists`, danach `docker compose up -d`. Das ersetzt alle Tabellen durch den Stand des Dumps. Daten, die nach dem Dump entstanden sind, gehen verloren.
+In dasselbe Volume zurückspielen (versehentlich gelöschte oder veränderte Daten): erst `dc stop web api`, dann nur `pg_restore ... --clean --if-exists`, danach `dc start web api`. Das ersetzt alle Tabellen durch den Stand des Dumps. Daten, die nach dem Dump entstanden sind, gehen verloren.
 
 ### Was die Sicherung nicht enthält
 
@@ -367,7 +370,7 @@ Nur wenn eine Migration oder der neue Code Daten beschädigt hat: Anwendung zur�
 
 Aus dem Betrieb kam die Annahme, ein Zurückrollen der API über Migration 004 hinaus entwerte die `nk_`-Schlüssel. Das ließ sich nicht bestätigen. Geprüft wurde es so: lokaler Stack mit aktuellem Code, API-Schlüssel erzeugt, dann die Binärdatei von vor dem Pull Request #13 (Commit `419b274^`, ohne IP-Allow-List) gegen dieselbe, bereits migrierte Datenbank gestartet. Der Schlüssel funktionierte weiter (`/mcp` antwortete 200). Der Grund: Der alte Code liest die Spalten von `lookup_api_key` beim Namen, und die zusätzliche Spalte `allowed_cidrs` stört ihn nicht.
 
-Das Gegenteil bricht tatsächlich. Läuft der neue Code gegen eine Datenbank, in der `004_api_key_ip_allowlist.sql` fehlt, scheitert die Abfrage `allowed_cidrs` und jeder `nk_`-Schlüssel bekommt 401 (nachgestellt auf SQL-Ebene). Das tritt ein, wenn jemand die neue API gegen ein Schema vor 004 startet. Zum Beispiel mit `docker compose up -d --no-deps api` nach dem Einspielen eines alten Dumps, ohne dass `migrate` lief. Wer einen Dump zurückspielt, startet deshalb immer den ganzen Stack mit `docker compose up -d` oder führt `docker compose run --rm migrate` aus.
+Das Gegenteil bricht tatsächlich. Läuft der neue Code gegen eine Datenbank, in der `004_api_key_ip_allowlist.sql` fehlt, scheitert die Abfrage `allowed_cidrs` und jeder `nk_`-Schlüssel bekommt 401 (nachgestellt auf SQL-Ebene). Das tritt ein, wenn jemand die neue API gegen ein Schema vor 004 startet. Zum Beispiel, wenn nach dem Einspielen eines alten Dumps nur `api` neu startet, ohne dass `migrate` lief. Wer einen Dump zurückspielt, startet deshalb immer die App in TrueNAS neu oder führt `dc run --rm migrate` aus.
 
 Zusätzlich gilt: Schlüssel mit IP-Allow-List verlieren beim Zurückrollen auf einen Stand vor Pull Request #13 die Einschränkung. Die alte API kennt die Liste nicht und wendet sie nicht an. Das Rate-Limit entfällt ebenso. Behandle einen solchen Rollback als Sicherheitsrückschritt und widerrufe in dem Fall betroffene Schlüssel.
 
@@ -377,7 +380,7 @@ Zusätzlich gilt: Schlüssel mit IP-Allow-List verlieren beim Zurückrollen auf 
 | -------------------------- | ------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | Prozess lebt               | `curl -fsS https://nahbar.58lab.org/healthz`                  | Antwort `{"status":"ok"}`. Sagt nichts über die Datenbank.                                   |
 | Datenbank erreichbar       | `curl -fsS https://nahbar.58lab.org/readyz`                   | `{"status":"ready"}` oder HTTP 503 `database unavailable`. Der Ping hat 2 Sekunden Zeit.     |
-| Container                  | `docker compose ps`                                           | `api` und `postgres` zeigen `healthy`.                                                       |
+| Container                  | `dc ps`                                                       | `api` und `postgres` zeigen `healthy`.                                                       |
 | Backup aktuell             | `curl -fsS https://nahbar.58lab.org/readyz?check=backup`      | 200, wenn das letzte Backup jünger als `BACKUP_MAX_AGE` ist (Standard 26 h). Sonst 503.      |
 | API-Healthcheck von Docker | in der Compose-Datei, `wget` auf `/healthz`, alle 10 Sekunden | Ein ungesunder `api`-Container startet `web` nicht und wird nicht automatisch neu gestartet. |
 
@@ -390,9 +393,9 @@ Für den Alarm: ein Uptime-Monitor (z. B. Uptime Kuma, Typ HTTP(s), Status 200 o
 Logs:
 
 ```bash
-docker compose logs -f api            # Anfragen, Warnungen, Fehler
-docker compose logs --tail=200 web    # nginx-Zugriffe
-docker compose logs migrate seed
+dc logs -f api            # Anfragen, Warnungen, Fehler
+dc logs --tail=200 web    # nginx-Zugriffe
+dc logs migrate seed
 ```
 
 Was in den Logs steht: Die API protokolliert mit dem Request-Logger von chi Methode, Pfad ohne Query-String, Status und Client-Adresse. Anfrage-Bodys und Header stehen nicht darin. nginx schreibt Client-Adresse, Methode, Pfad (`$uri`), Status, Größe und User-Agent, aber weder Query-String noch Referer (`log_format privacy` in `nginx.conf`, geprüft von `deploy/hive/test/nginx-log.sh`). Die Kundensuche (`?query=`) steht damit nicht mehr im Log. Das Fehlerprotokoll von nginx kann bei Upstream-Fehlern die Anfragezeile samt Query-String enthalten. Behandle die Logs weiter als personenbezogen: Sie enthalten Client-Adressen und Datensatz-IDs in Pfaden. Aufbewahrung und Rotation der Docker-Logs auf Hive sind nicht geprüft.
@@ -411,16 +414,16 @@ Die API exportiert Traces, Metriken und Logs per OpenTelemetry, sobald `OTEL_EXP
 
 | Aufgabe                  | Vorgehen                                                                                                                                                                                                                                                                                                                                                                                      |
 | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| API neu starten          | `docker compose restart api`. Die Zähler der Rate-Limits sind danach leer.                                                                                                                                                                                                                                                                                                                    |
-| LLM-Modus an oder aus    | `ASSISTANT_LLM_*` in der `.env` setzen oder leeren, dann `docker compose up -d api`. Vorher Datenschutz klären (Verarbeitungsverzeichnis, VT 10).                                                                                                                                                                                                                                             |
+| API neu starten          | `dc restart api`. Die Zähler der Rate-Limits sind danach leer.                                                                                                                                                                                                                                                                                                                    |
+| LLM-Modus an oder aus    | `ASSISTANT_LLM_*` in der `.env` setzen oder leeren, dann die App in TrueNAS neu deployen. Vorher Datenschutz klären (Verarbeitungsverzeichnis, VT 10).                                                                                                                                                                                                                                             |
 | API-Schlüssel widerrufen | App unter `Assistent`, oder `DELETE /api/v1/api-keys/{id}`. Sie wirken sofort. Siehe [assistent-und-mcp.md](../assistent-und-mcp.md).                                                                                                                                                                                                                                                         |
 | Nutzer sperren           | App unter `Einstellungen → Benutzer & Zugänge`, oder `POST /api/v1/users/{id}/block`. Wirkt sofort: Tokens und API-Schlüssel des Zugangs werden abgelehnt. Mitarbeitende nach ihrem Austrittsdatum sind automatisch gesperrt. Den letzten aktiven Zugang mit der Rolle Büro sperrt die API nicht (409).                                                                                                                                                                 |
 | Passwort zurücksetzen    | Auf der Anmeldeseite **Passwort vergessen?** wählen. Die API stellt einen Link per E-Mail oder SMS zu. Das bisherige Passwort gilt bis zum Festlegen des neuen. Wenn das Büro unter **Benutzer & Zugänge** zurücksetzt, endet die Gültigkeit des bisherigen Passworts sofort. Das Büro gibt den Link persönlich weiter. Beide Links gelten einmalig und 72 Stunden. |
-| Audit-Trail einsehen     | Kein Endpunkt, nur SQL: `docker compose exec postgres psql -U matthias -d matthias -c "SELECT created_at, action, entity FROM audit_log ORDER BY created_at DESC LIMIT 50"`. Der Superuser umgeht RLS.                                                                                                                                                                                        |
-| `JWT_SECRET` wechseln    | Neuen Wert in die `.env`, dann `docker compose up -d api`. Alle Sitzungen enden. API-Schlüssel (`nk_`) bleiben gültig, sie hängen nicht am Secret.                                                                                                                                                                                                                                            |
-| Proxy-Adresse ändern     | `TRUSTED_PROXY_CIDR` in der `.env`, dann `docker compose up -d web`. Prüfung: `WEB_IMAGE=<web-image> deploy/hive/test/nginx-trust.sh` (braucht Docker).                                                                                                                                                                                                                                       |
-| Löschjob                 | Läuft in der API beim Start und danach alle 24 Stunden. Archivierte Kunden und Mitarbeitende anonymisiert er nach Ablauf der Fristen des Mandanten (`record retention finished`, Zähler `careRecords` und `anonymized`), auch bei `RETENTION_LOCATION_DAYS=0`. Ergebnis im Log: `docker compose logs api \| grep retention` (`retention finished`, Zähler je Lauf). Manuell: `docker compose exec -T api /app/retention`. Der Job nullt Koordinaten und verallgemeinert Fahrtbezeichnungen samt ihrer Historieneinträge (Zähler `tripLabels`). Er löscht außerdem Änderungsprotokoll und Audit-Trail nach zehn Jahren (Zähler `historyChanges`, `historyEvents`) und läuft auch bei `RETENTION_LOCATION_DAYS=0`. Details im Verarbeitungsverzeichnis, Abschnitt 5. |
-| Updates der Basisimages  | Dependabot ist im Repository aktiv. Neue Basisimages stecken im nächsten CI-Build der Images und kommen mit dem nächsten Deploy. `postgres:16-alpine` ziehst du bei Bedarf mit `docker compose pull`.                                                                                                                                                                                         |
+| Audit-Trail einsehen     | Kein Endpunkt, nur SQL: `dc exec postgres psql -U matthias -d matthias -c "SELECT created_at, action, entity FROM audit_log ORDER BY created_at DESC LIMIT 50"`. Der Superuser umgeht RLS.                                                                                                                                                                                        |
+| `JWT_SECRET` wechseln    | Neuen Wert in die App-Konfiguration, dann die App in TrueNAS neu deployen. Alle Sitzungen enden. API-Schlüssel (`nk_`) bleiben gültig, sie hängen nicht am Secret.                                                                                                                                                                                                                                            |
+| Proxy-Adresse ändern     | `TRUSTED_PROXY_CIDR` in der App-Konfiguration, dann die App in TrueNAS neu deployen. Prüfung: `WEB_IMAGE=<web-image> deploy/hive/test/nginx-trust.sh` (braucht Docker).                                                                                                                                                                                                                                       |
+| Löschjob                 | Läuft in der API beim Start und danach alle 24 Stunden. Archivierte Kunden und Mitarbeitende anonymisiert er nach Ablauf der Fristen des Mandanten (`record retention finished`, Zähler `careRecords` und `anonymized`), auch bei `RETENTION_LOCATION_DAYS=0`. Ergebnis im Log: `dc logs api \| grep retention` (`retention finished`, Zähler je Lauf). Manuell: `dc exec -T api /app/retention`. Der Job nullt Koordinaten und verallgemeinert Fahrtbezeichnungen samt ihrer Historieneinträge (Zähler `tripLabels`). Er löscht außerdem Änderungsprotokoll und Audit-Trail nach zehn Jahren (Zähler `historyChanges`, `historyEvents`) und läuft auch bei `RETENTION_LOCATION_DAYS=0`. Details im Verarbeitungsverzeichnis, Abschnitt 5. |
+| Updates der Basisimages  | Dependabot ist im Repository aktiv. Neue Basisimages stecken im nächsten CI-Build der Images und kommen mit dem nächsten Deploy. `postgres:16-alpine` ziehst du bei Bedarf mit `dc pull`.                                                                                                                                                                                         |
 
 Bei SQL-Zugriff auf die Datenbank gelten die Datenschutzregeln aus dem Verarbeitungsverzeichnis. Jeder Zugriff als `matthias` umgeht die Mandantentrennung und taucht nicht im Audit-Trail auf. Halte solche Zugriffe schriftlich fest.
 
@@ -479,7 +482,7 @@ Vom Betreiber auszufüllen. Keine echten Zugangsdaten in dieses Dokument schreib
 
 Erste Schritte, bevor jemand nachdenkt:
 
-1. Dienst down: `docker compose ps`, `docker compose logs --tail=200 api web postgres`, `/readyz`. Disk voll? `docker system df`, `df -h`.
+1. Dienst down: `dc ps`, `dc logs --tail=200 api web postgres`, `/readyz`. Disk voll? `docker system df`, `df -h`.
 2. Nach einem Deploy kaputt: Abschnitt 6.
 3. Verdacht auf Datenpanne (Zugriff Unbefugter, verlorenes Gerät mit Schlüssel, ungewollter Export):
    - Schaden eingrenzen: betroffene API-Schlüssel widerrufen, Konten sperren, bei Bedarf `JWT_SECRET` wechseln.
