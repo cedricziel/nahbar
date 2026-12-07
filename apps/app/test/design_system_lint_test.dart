@@ -49,7 +49,7 @@ const _rules = [
     'screen-local stat or chip classes',
     r'^class _?\w*(Chip|Stat|Kpi|Empty)\b',
     'a shared component from widgets.dart',
-    4,
+    3,
     ['lib/widgets.dart', 'lib/theme.dart'],
   ),
   _Rule(
@@ -119,14 +119,14 @@ const _rules = [
     'inline font sizes',
     r'fontSize:',
     'an AppText style from theme.dart',
-    305,
+    289,
     ['lib/theme.dart'],
   ),
   _Rule(
     'breakpoint literals',
     r'(maxWidth|\.width) *[<>]=? *\d{3,}',
     'one shared breakpoint per layout change',
-    29,
+    28,
     [],
   ),
 ];

@@ -52,6 +52,8 @@ class NahbarTable<T> extends StatefulWidget {
     this.pageFilters = const [],
     this.pageFilter,
     this.export,
+    this.exportLabel = 'Export',
+    this.exportSave,
     this.onRowTap,
     this.loading = false,
     this.error,
@@ -74,6 +76,10 @@ class NahbarTable<T> extends StatefulWidget {
   final List<Widget> pageFilters;
   final bool Function(T)? pageFilter;
   final Download Function(List<T>)? export;
+  final String exportLabel;
+
+  /// Overrides the default session's file saver.
+  final Future<void> Function(Download)? exportSave;
   final void Function(BuildContext, T)? onRowTap;
   final bool loading;
   final LoadError? error;
@@ -375,7 +381,11 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
     final export = widget.export;
     final button = export == null
         ? null
-        : ExportButton(file: rows.isEmpty ? null : () => export(rows));
+        : ExportButton(
+            file: rows.isEmpty ? null : () => export(rows),
+            label: widget.exportLabel,
+            save: widget.exportSave,
+          );
     final header = widget.headerBuilder?.call(context, rows, button);
     final controls = _controls(header == null ? button : null);
     final empty = switch (widget) {

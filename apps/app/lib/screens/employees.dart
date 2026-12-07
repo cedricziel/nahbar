@@ -1,11 +1,15 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../access.dart';
 import '../app_state.dart';
 import '../csv_export.dart';
 import '../download.dart';
 import '../import_model.dart';
 import '../models.dart';
+import '../nahbar_table.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'employee_dialog.dart';
@@ -22,24 +26,58 @@ class EmployeesPage extends StatefulWidget {
 }
 
 class _EmployeesPageState extends State<EmployeesPage> {
-  String _team = 'all';
+  String? _team;
 
   @override
-  Widget build(BuildContext context) {
-    final teams = appState.employees.map((e) => e.team).toSet();
-    final employees = appState.employees
-        .where((e) => _team == 'all' || e.team == _team)
-        .toList();
+  Widget build(BuildContext context) =>
+      ListenableBuilder(listenable: appState, builder: _buildTable);
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
-      child: Column(
+  Widget _buildTable(BuildContext context, Widget? child) {
+    final employees = appState.employees;
+    final teams = employees.map((e) => e.team).toSet();
+    final error = appState.refreshError;
+
+    return NahbarTable<Employee>(
+      columns: _employeeColumns,
+      rows: employees,
+      title: 'Mitarbeiterliste',
+      loading: appState.loading && employees.isEmpty,
+      error: employees.isEmpty && error != null
+          ? LoadError(
+              title: 'Mitarbeitende konnten nicht geladen werden.',
+              error: error,
+              onRetry: () => runApiAction(context, appState.refresh),
+            )
+          : null,
+      empty: const EmptyState(
+        icon: Icons.people_outline,
+        title: 'Keine Mitarbeitenden gefunden.',
+        message: 'Ändere das Team oder setze einen Filter zurück.',
+      ),
+      pageFilters: [
+        SizedBox(
+          width: 210,
+          child: SearchSelect<String>(
+            label: 'Team',
+            value: _team,
+            options: {for (final team in teams) team: 'Team $team'},
+            clearLabel: 'Alle Teams',
+            onChanged: (team) => setState(() => _team = team),
+          ),
+        ),
+      ],
+      pageFilter: (employee) => _team == null || employee.team == _team,
+      export: _employeesCsv,
+      summary: (rows) => ['Gesamt: ${rows.length} Personen'],
+      onRowTap: (context, employee) =>
+          context.push('/employees/${employee.id}'),
+      headerBuilder: (context, rows, export) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           PageHeader(
             title: 'Mitarbeitende',
             subtitle:
-                '${employees.length} Personen · Verträge, Qualifikationen und Urlaub',
+                '${rows.length} Personen · Verträge, Qualifikationen und Urlaub',
             actions: [
               if (appState.connected &&
                   appState.can('mitarbeitende.bearbeiten'))
@@ -58,9 +96,7 @@ class _EmployeesPageState extends State<EmployeesPage> {
                   icon: const Icon(Icons.upload_file_outlined, size: 16),
                   label: const Text('Import'),
                 ),
-              ExportButton(
-                file: employees.isEmpty ? null : () => _employeesCsv(employees),
-              ),
+              if (export != null) export,
               FilledButton.icon(
                 onPressed: appState.can('mitarbeitende.bearbeiten')
                     ? () => showEmployeeDialog(context)
@@ -71,73 +107,181 @@ class _EmployeesPageState extends State<EmployeesPage> {
             ],
           ),
           const SizedBox(height: 18),
-          Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            children: [
-              _EmployeeStat(
-                label: 'Vollzeit',
-                value:
-                    '${appState.employees.where((e) => e.employmentType == 'full_time').length}',
-                color: NahbarColors.teal,
-              ),
-              _EmployeeStat(
-                label: 'Teilzeit',
-                value:
-                    '${appState.employees.where((e) => e.employmentType == 'part_time').length}',
-                color: NahbarColors.blue,
-              ),
-              _EmployeeStat(
-                label: 'Minijob',
-                value:
-                    '${appState.employees.where((e) => e.employmentType == 'minijob').length}',
-                color: NahbarColors.amber,
-              ),
-              _EmployeeStat(
-                label: 'Urlaubsanträge',
-                value: '${appState.pendingAbsences}',
-                color: NahbarColors.rose,
-              ),
-            ],
-          ),
+          _employeeStats(employees),
           const SizedBox(height: 16),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: SizedBox(
-              width: 210,
-              child: SearchSelect<String>(
-                label: 'Team',
-                value: _team == 'all' ? null : _team,
-                options: {for (final team in teams) team: 'Team $team'},
-                clearLabel: 'Alle Teams',
-                onChanged: (team) => setState(() => _team = team ?? 'all'),
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final cardWidth = constraints.maxWidth < 340
-                  ? constraints.maxWidth
-                  : 340.0;
-              return Wrap(
-                spacing: 14,
-                runSpacing: 14,
-                children: [
-                  for (final e in employees)
-                    SizedBox(
-                      width: cardWidth,
-                      child: _EmployeeCard(employee: e),
-                    ),
-                ],
-              );
-            },
-          ),
         ],
       ),
     );
   }
 }
+
+Widget _employeeStats(List<Employee> employees) {
+  final stats = [
+    ('full_time', 'Vollzeit', Icons.work_outline, NahbarColors.teal),
+    ('part_time', 'Teilzeit', Icons.schedule, NahbarColors.blue),
+    ('minijob', 'Minijob', Icons.work_outline, NahbarColors.amber),
+  ];
+  const gap = 12.0;
+  return LayoutBuilder(
+    builder: (_, constraints) {
+      final width = math.min(180.0, (constraints.maxWidth - gap) / 2);
+      return Wrap(
+        spacing: gap,
+        runSpacing: gap,
+        children: [
+          for (final (type, label, icon, color) in stats)
+            SizedBox(
+              width: width,
+              child: KpiCard(
+                label: label,
+                value:
+                    '${employees.where((e) => e.employmentType == type).length}',
+                icon: icon,
+                color: color,
+              ),
+            ),
+          SizedBox(
+            width: width,
+            child: KpiCard(
+              label: 'Urlaubsanträge',
+              value: '${appState.pendingAbsences}',
+              icon: Icons.beach_access_outlined,
+              color: NahbarColors.rose,
+            ),
+          ),
+        ],
+      );
+    },
+  );
+}
+
+final _employeeColumns = [
+  NahbarTableColumn<Employee>(
+    id: 'name',
+    label: 'Name',
+    flex: 3,
+    cell: (_, e) => Row(
+      children: [
+        Avatar(initials: initials(e.firstName, e.lastName)),
+        const SizedBox(width: 8),
+        Expanded(child: Text(e.name, style: AppText.h3)),
+      ],
+    ),
+    compare: (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+  ),
+  NahbarTableColumn<Employee>(
+    id: 'team',
+    label: 'Team',
+    flex: 2,
+    cell: (_, e) => Text(e.team),
+    compare: (a, b) => a.team.compareTo(b.team),
+  ),
+  NahbarTableColumn<Employee>(
+    id: 'employment',
+    label: 'Beschäftigung',
+    flex: 2,
+    cell: (_, e) => Text(e.employmentLabel),
+    compare: (a, b) => a.employmentLabel.compareTo(b.employmentLabel),
+    filterValue: (e) => e.employmentLabel,
+  ),
+  NahbarTableColumn<Employee>(
+    id: 'weekly',
+    label: 'Wochenstunden',
+    flex: 2,
+    cell: (_, e) => Text(e.weeklyHours > 0 ? hours(e.weeklyHours) : '–'),
+    compare: (a, b) => a.weeklyHours.compareTo(b.weeklyHours),
+  ),
+  NahbarTableColumn<Employee>(
+    id: 'utilization',
+    label: 'Auslastung',
+    flex: 2,
+    cell: (_, e) => _employeeUtilization(e),
+    compare: (a, b) => a.utilization.compareTo(b.utilization),
+  ),
+  NahbarTableColumn<Employee>(
+    id: 'vacation',
+    label: 'Urlaub',
+    flex: 2,
+    cell: (_, e) =>
+        Text('${e.vacationRemaining.toStringAsFixed(0)} Tage übrig'),
+    compare: (a, b) => a.vacationRemaining.compareTo(b.vacationRemaining),
+  ),
+  NahbarTableColumn<Employee>(
+    id: 'qualifications',
+    label: 'Qualifikationen',
+    flex: 3,
+    cell: (_, e) => Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      children: [
+        for (final q in e.qualifications) StatusChip(q, NahbarColors.violet),
+      ],
+    ),
+    compare: (a, b) =>
+        a.qualifications.join(', ').compareTo(b.qualifications.join(', ')),
+  ),
+  NahbarTableColumn<Employee>(
+    id: 'actions',
+    label: '',
+    width: 48,
+    alignment: Alignment.centerRight,
+    cell: _employeeActions,
+  ),
+];
+
+Widget _employeeUtilization(Employee employee) {
+  final utilization = employee.utilization;
+  final color = utilization < 70
+      ? NahbarColors.amber
+      : utilization > 100
+      ? NahbarColors.rose
+      : NahbarColors.teal;
+  return Padding(
+    padding: const EdgeInsets.only(right: 8),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(percent(utilization), style: AppText.h3.copyWith(color: color)),
+        Text('von ${hours(employee.targetHours)}', style: AppText.small),
+        const SizedBox(height: 4),
+        SoftProgress(value: utilization, color: color, height: 7),
+      ],
+    ),
+  );
+}
+
+Widget _employeeActions(BuildContext context, Employee employee) =>
+    PopupMenuButton<String>(
+      tooltip: 'Aktionen',
+      icon: const Icon(Icons.more_horiz, size: 18, color: NahbarColors.muted),
+      itemBuilder: (_) => [
+        PopupMenuItem(
+          value: 'edit',
+          enabled: appState.can('mitarbeitende.bearbeiten'),
+          child: const Text('Bearbeiten'),
+        ),
+        PopupMenuItem(
+          value: 'plan',
+          enabled: appState.can('dienstplan.lesen'),
+          child: const Text('Dienstplan öffnen'),
+        ),
+        PopupMenuItem(
+          value: 'vacation',
+          enabled: appState.can('abwesenheiten.beantragen', scope: Scope.team),
+          child: const Text('Urlaub eintragen'),
+        ),
+      ],
+      onSelected: (action) {
+        switch (action) {
+          case 'edit':
+            showEmployeeDialog(context, existing: employee);
+          case 'plan':
+            context.push('/schedule');
+          case 'vacation':
+            showAbsenceDialog(context, employee: employee);
+        }
+      },
+    );
 
 Download _employeesCsv(List<Employee> employees) =>
     csvDownload('mitarbeitende', [
@@ -169,204 +313,6 @@ Download _employeesCsv(List<Employee> employees) =>
         ],
       ),
     ]);
-
-class _EmployeeStat extends StatelessWidget {
-  const _EmployeeStat({
-    required this.label,
-    required this.value,
-    required this.color,
-  });
-  final String label;
-  final String value;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 180,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: NahbarColors.border),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-          ),
-          const SizedBox(width: 9),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                value,
-                style: const TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              Text(
-                label,
-                style: const TextStyle(fontSize: 11, color: NahbarColors.muted),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _EmployeeCard extends StatelessWidget {
-  const _EmployeeCard({required this.employee});
-  final Employee employee;
-
-  @override
-  Widget build(BuildContext context) {
-    final utilColor = employee.utilization < 70
-        ? NahbarColors.amber
-        : employee.utilization > 100
-        ? NahbarColors.rose
-        : NahbarColors.teal;
-    return InkWell(
-      onTap: () => context.push('/employees/${employee.id}'),
-      borderRadius: BorderRadius.circular(18),
-      child: Container(
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: NahbarColors.border),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Avatar(
-                  initials: initials(employee.firstName, employee.lastName),
-                  size: 44,
-                ),
-                const SizedBox(width: 11),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        employee.name,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      Text(
-                        '${employee.team} · ${employee.employmentLabel}',
-                        style: AppText.small,
-                      ),
-                    ],
-                  ),
-                ),
-                PopupMenuButton<String>(
-                  icon: const Icon(
-                    Icons.more_horiz,
-                    size: 18,
-                    color: NahbarColors.muted,
-                  ),
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(value: 'edit', child: Text('Bearbeiten')),
-                    PopupMenuItem(
-                      value: 'plan',
-                      child: Text('Dienstplan öffnen'),
-                    ),
-                    PopupMenuItem(
-                      value: 'vacation',
-                      child: Text('Urlaub eintragen'),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-            const SizedBox(height: 18),
-            Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text('Auslastung', style: AppText.label),
-                      const SizedBox(height: 3),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text(
-                            percent(employee.utilization),
-                            style: TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.w700,
-                              color: utilColor,
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 3),
-                            child: Text(
-                              'von ${hours(employee.targetHours)}',
-                              style: const TextStyle(
-                                fontSize: 10.5,
-                                color: NahbarColors.muted,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    const Text('Urlaub', style: AppText.label),
-                    const SizedBox(height: 3),
-                    Text(
-                      '${employee.vacationRemaining.toStringAsFixed(0)} Tage übrig',
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            SoftProgress(
-              value: employee.utilization,
-              color: utilColor,
-              height: 7,
-            ),
-            const SizedBox(height: 14),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final q in employee.qualifications)
-                  StatusChip(q, NahbarColors.violet),
-                if (employee.weeklyHours > 0)
-                  StatusChip(
-                    '${employee.weeklyHours.toStringAsFixed(0)} h/Woche',
-                    NahbarColors.blue,
-                  ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
 
 class EmployeeDetailPage extends StatelessWidget {
   const EmployeeDetailPage({super.key, required this.employeeId});
