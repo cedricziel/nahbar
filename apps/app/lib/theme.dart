@@ -21,6 +21,32 @@ class NahbarColors {
   static const violet = Color(0xFF6D28D9);
 }
 
+/// Padding and gaps in logical pixels.
+abstract final class AppSpacing {
+  static const xs = 4.0;
+  static const sm = 8.0;
+  static const md = 12.0;
+  static const lg = 16.0;
+  static const xl = 24.0;
+  static const xxl = 32.0;
+}
+
+/// Uniform corner radii for shapes, surfaces and their ink responses.
+abstract final class AppRadius {
+  static const sm = BorderRadius.all(Radius.circular(8));
+  static const md = BorderRadius.all(Radius.circular(10));
+  static const lg = BorderRadius.all(Radius.circular(12));
+  static const xl = BorderRadius.all(Radius.circular(18));
+}
+
+/// Explicit glyph sizes in logical pixels. Omit the size to inherit the theme.
+abstract final class AppIconSize {
+  static const sm = 16.0;
+  static const md = 18.0;
+  static const lg = 20.0;
+  static const xl = 24.0;
+}
+
 /// Bundled subsets for the arrows and key symbols Roboto lacks; the web build
 /// loads no fonts from a CDN, so without them these characters render as boxes.
 const symbolFallbackFonts = ['NotoSansMath', 'NotoSansSymbols2'];
@@ -54,18 +80,21 @@ ThemeData buildNahbarTheme() {
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: Colors.white,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: 14,
+        vertical: AppSpacing.md,
+      ),
       hintStyle: const TextStyle(color: NahbarColors.muted, fontSize: 14),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: AppRadius.lg,
         borderSide: const BorderSide(color: NahbarColors.border),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: AppRadius.lg,
         borderSide: const BorderSide(color: NahbarColors.border),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: AppRadius.lg,
         borderSide: const BorderSide(color: NahbarColors.teal, width: 1.4),
       ),
     ),
@@ -74,16 +103,19 @@ ThemeData buildNahbarTheme() {
         backgroundColor: NahbarColors.teal,
         foregroundColor: Colors.white,
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: RoundedRectangleBorder(borderRadius: AppRadius.lg),
         textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         foregroundColor: NahbarColors.ink,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg,
+          vertical: 13,
+        ),
         side: const BorderSide(color: NahbarColors.border),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: RoundedRectangleBorder(borderRadius: AppRadius.lg),
         textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
       ),
     ),
@@ -96,7 +128,7 @@ ThemeData buildNahbarTheme() {
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
       backgroundColor: NahbarColors.tealDark,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      shape: RoundedRectangleBorder(borderRadius: AppRadius.lg),
     ),
   );
 }

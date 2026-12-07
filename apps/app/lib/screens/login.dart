@@ -83,7 +83,7 @@ class _LoginPageState extends State<LoginPage> {
                 flex: 5,
                 child: Center(
                   child: SingleChildScrollView(
-                    padding: const EdgeInsets.all(32),
+                    padding: const EdgeInsets.all(AppSpacing.xxl),
                     child: SizedBox(
                       width: 420,
                       child: Column(
@@ -91,7 +91,7 @@ class _LoginPageState extends State<LoginPage> {
                         children: [
                           if (!wide) ...[
                             const NahbarMark(color: NahbarColors.teal),
-                            const SizedBox(height: 32),
+                            const SizedBox(height: AppSpacing.xxl),
                           ],
                           const Text('Willkommen zurück', style: AppText.h1),
                           const SizedBox(height: 6),
@@ -106,11 +106,14 @@ class _LoginPageState extends State<LoginPage> {
                             controller: _email,
                             keyboardType: TextInputType.emailAddress,
                             decoration: const InputDecoration(
-                              prefixIcon: Icon(Icons.alternate_email, size: 18),
+                              prefixIcon: Icon(
+                                Icons.alternate_email,
+                                size: AppIconSize.md,
+                              ),
                               hintText: 'name@betrieb.de',
                             ),
                           ),
-                          const SizedBox(height: 16),
+                          const SizedBox(height: AppSpacing.lg),
                           const Text('Passwort', style: AppText.label),
                           const SizedBox(height: 6),
                           TextField(
@@ -120,7 +123,7 @@ class _LoginPageState extends State<LoginPage> {
                             decoration: InputDecoration(
                               prefixIcon: const Icon(
                                 Icons.lock_outline,
-                                size: 18,
+                                size: AppIconSize.md,
                               ),
                               suffixIcon: IconButton(
                                 tooltip: _showPassword
@@ -133,12 +136,12 @@ class _LoginPageState extends State<LoginPage> {
                                   _showPassword
                                       ? Icons.visibility_off_outlined
                                       : Icons.visibility_outlined,
-                                  size: 18,
+                                  size: AppIconSize.md,
                                 ),
                               ),
                             ),
                           ),
-                          const SizedBox(height: 12),
+                          const SizedBox(height: AppSpacing.md),
                           FilledButton(
                             onPressed: appState.loading ? null : _signIn,
                             child: Text(
@@ -176,7 +179,7 @@ class _LoginPageState extends State<LoginPage> {
                               Flexible(
                                 child: Padding(
                                   padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
+                                    horizontal: AppSpacing.md,
                                   ),
                                   child: Text(
                                     'oder Demo-Rolle öffnen',
@@ -190,8 +193,8 @@ class _LoginPageState extends State<LoginPage> {
                           ),
                           const SizedBox(height: 14),
                           Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
+                            spacing: AppSpacing.sm,
+                            runSpacing: AppSpacing.sm,
                             children: [
                               _DemoButton(
                                 icon: Icons.badge_outlined,
@@ -372,7 +375,7 @@ class _DemoButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return OutlinedButton.icon(
       onPressed: onTap,
-      icon: Icon(icon, size: 16),
+      icon: Icon(icon, size: AppIconSize.sm),
       label: Text(label),
       style: OutlinedButton.styleFrom(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
@@ -484,14 +487,14 @@ class _BrandPanel extends StatelessWidget {
                     const Icon(
                       Icons.smartphone_outlined,
                       color: Colors.white70,
-                      size: 18,
+                      size: AppIconSize.md,
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: AppSpacing.sm),
                     const Text(
                       'Feld-App direkt ausprobieren',
                       style: TextStyle(color: Colors.white70, fontSize: 13),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: AppSpacing.sm),
                     TextButton(
                       onPressed: onField,
                       style: TextButton.styleFrom(
@@ -503,7 +506,7 @@ class _BrandPanel extends StatelessWidget {
                 ),
                 const Spacer(),
                 Container(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(AppSpacing.lg),
                   decoration: BoxDecoration(
                     color: Colors.white.withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(14),
@@ -513,7 +516,11 @@ class _BrandPanel extends StatelessWidget {
                   ),
                   child: const Row(
                     children: [
-                      Icon(Icons.lock_outline, size: 16, color: Colors.white60),
+                      Icon(
+                        Icons.lock_outline,
+                        size: AppIconSize.sm,
+                        color: Colors.white60,
+                      ),
                       SizedBox(width: 10),
                       Expanded(
                         child: Text(

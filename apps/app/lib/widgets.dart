@@ -25,7 +25,7 @@ class NahbarMark extends StatelessWidget {
           padding: const EdgeInsets.all(3),
           decoration: BoxDecoration(
             color: color.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: AppRadius.md,
           ),
           child: NahbarGlyph(color: color),
         ),
@@ -132,7 +132,7 @@ class PageHeader extends StatelessWidget {
             children: [
               heading,
               if (actions.isNotEmpty) ...[
-                const SizedBox(height: 12),
+                const SizedBox(height: AppSpacing.md),
                 actionRow,
               ],
             ],
@@ -142,7 +142,10 @@ class PageHeader extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(child: heading),
-            if (actions.isNotEmpty) ...[const SizedBox(width: 16), actionRow],
+            if (actions.isNotEmpty) ...[
+              const SizedBox(width: AppSpacing.lg),
+              actionRow,
+            ],
           ],
         );
       },
@@ -163,15 +166,18 @@ class MobileCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
         color: NahbarColors.paper,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: AppRadius.lg,
         border: Border.all(color: NahbarColors.border),
       ),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(12),
-          child: Padding(padding: const EdgeInsets.all(12), child: child),
+          borderRadius: AppRadius.lg,
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: child,
+          ),
         ),
       ),
     );
@@ -226,14 +232,14 @@ class SectionCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: NahbarColors.surface,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: AppRadius.xl,
         border: Border.all(color: NahbarColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 18, 16, 0),
+            padding: const EdgeInsets.fromLTRB(20, 18, AppSpacing.lg, 0),
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final heading = Column(
@@ -312,7 +318,7 @@ class KpiCard extends StatelessWidget {
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: NahbarColors.surface,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: AppRadius.xl,
         border: Border.all(color: NahbarColors.border),
       ),
       child: Column(
@@ -327,14 +333,14 @@ class KpiCard extends StatelessWidget {
                   color: color.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(11),
                 ),
-                child: Icon(icon, size: 20, color: color),
+                child: Icon(icon, size: AppIconSize.lg, color: color),
               ),
               const Spacer(),
               if (delta != null)
                 Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
+                    horizontal: AppSpacing.sm,
+                    vertical: AppSpacing.xs,
                   ),
                   decoration: BoxDecoration(
                     color: NahbarColors.greenSoft,
@@ -351,7 +357,7 @@ class KpiCard extends StatelessWidget {
                 ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.lg),
           Text(
             value,
             style: const TextStyle(
@@ -363,7 +369,7 @@ class KpiCard extends StatelessWidget {
           const SizedBox(height: 2),
           Text(label, style: AppText.small),
           if (footnote != null) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             Text(
               footnote!,
               style: const TextStyle(fontSize: 11.5, color: NahbarColors.muted),
@@ -422,7 +428,10 @@ class StatusChip extends StatelessWidget {
     }
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      padding: const EdgeInsets.symmetric(
+        horizontal: 9,
+        vertical: AppSpacing.xs,
+      ),
       decoration: BoxDecoration(
         color: soft ?? color.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(20),
@@ -573,8 +582,8 @@ class InfoRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (icon != null) ...[
-            Icon(icon, size: 16, color: NahbarColors.muted),
-            const SizedBox(width: 8),
+            Icon(icon, size: AppIconSize.sm, color: NahbarColors.muted),
+            const SizedBox(width: AppSpacing.sm),
           ],
           SizedBox(width: 150, child: Text(label, style: AppText.small)),
           Expanded(
@@ -632,7 +641,7 @@ class EmptyState extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(icon, size: 42, color: NahbarColors.muted),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
             Text(title, style: AppText.h2),
             const SizedBox(height: 6),
             Text(message, style: AppText.small, textAlign: TextAlign.center),
@@ -665,7 +674,7 @@ class LoadError extends StatelessWidget {
         style: const TextStyle(color: NahbarColors.rose),
       ),
       if (error case ApiError(:final message)) ...[
-        const SizedBox(height: 4),
+        const SizedBox(height: AppSpacing.xs),
         Text(message, textAlign: TextAlign.center, style: AppText.small),
       ],
       const SizedBox(height: 10),
@@ -779,7 +788,7 @@ class ExportButton extends StatelessWidget {
               context,
               () => (save ?? (state ?? appState).saveFile)(make()),
             ),
-      icon: const Icon(Icons.file_download_outlined, size: 16),
+      icon: const Icon(Icons.file_download_outlined, size: AppIconSize.sm),
       label: Text(label),
     );
   }
@@ -802,7 +811,10 @@ Future<bool> confirmAction(
         title: Text(title),
         scrollable: scrollable,
         insetPadding: scrollable
-            ? const EdgeInsets.symmetric(horizontal: 12, vertical: 24)
+            ? const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.xl,
+              )
             : null,
         content: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 460),
@@ -834,14 +846,17 @@ class WarningNotice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+    padding: const EdgeInsets.symmetric(
+      horizontal: AppSpacing.md,
+      vertical: 10,
+    ),
     decoration: BoxDecoration(
       color: NahbarColors.amberSoft,
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: AppRadius.md,
     ),
     child: Row(
       children: [
-        Icon(icon, size: 18, color: NahbarColors.amber),
+        Icon(icon, size: AppIconSize.md, color: NahbarColors.amber),
         const SizedBox(width: 10),
         Expanded(
           child: Text(

@@ -26,6 +26,9 @@ A second implementation is justified only when the _interaction model_ differs
 (e.g. `SearchSelect` for long lists vs. a native dropdown for five fixed
 values). Name it, document why, and list it here.
 
+When changing a local component's appearance or behavior, check the inventory
+and consolidate any copy into the shared implementation.
+
 ## Inventory
 
 | Component                                          | Home                 | What it is for                                               |
@@ -59,6 +62,18 @@ filter widgets. Never hand-roll a colour, font size, breakpoint or date format:
 `apps/app/test/design_system_lint_test.dart` counts those and its budgets may
 only shrink. When a new hand-rolled pattern appears more than once, add a lint
 rule there instead of relying on review.
+
+## Layout tokens
+
+Use the scales in `theme.dart` for padding and gaps (`AppSpacing`), uniform
+corner radii (`AppRadius`), and explicit icon sizes (`AppIconSize`). Let icons
+inherit their size where the theme already sets it. When touching a widget,
+replace its matching literals with tokens of the same value. Keep existing
+off-scale values until a visual change calls for adjusting them.
+
+The design-system lint counts numeric literals in `EdgeInsets.all`,
+`BorderRadius.circular`, and the `size` argument of `Icon` across `lib/`.
+Lower the corresponding budget when you remove a literal.
 
 ## Tables: the house standard
 

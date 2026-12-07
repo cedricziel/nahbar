@@ -78,12 +78,18 @@ class _ClientsPageState extends State<ClientsPage> {
             if (appState.connected && appState.can('klienten.bearbeiten')) ...[
               OutlinedButton.icon(
                 onPressed: () => showArchiveDialog(context, PersonKind.client),
-                icon: const Icon(Icons.inventory_2_outlined, size: 16),
+                icon: const Icon(
+                  Icons.inventory_2_outlined,
+                  size: AppIconSize.sm,
+                ),
                 label: const Text('Archiv'),
               ),
               OutlinedButton.icon(
                 onPressed: () => showImportWizard(context, ImportKind.clients),
-                icon: const Icon(Icons.upload_file_outlined, size: 16),
+                icon: const Icon(
+                  Icons.upload_file_outlined,
+                  size: AppIconSize.sm,
+                ),
                 label: const Text('Import'),
               ),
             ],
@@ -92,14 +98,14 @@ class _ClientsPageState extends State<ClientsPage> {
               onPressed: appState.can('klienten.bearbeiten')
                   ? () => showClientDialog(context)
                   : null,
-              icon: const Icon(Icons.add, size: 18),
+              icon: const Icon(Icons.add, size: AppIconSize.md),
               label: const Text('Neuer Kunde'),
             ),
           ],
         ),
         const SizedBox(height: 18),
         _clientStats(),
-        const SizedBox(height: 16),
+        const SizedBox(height: AppSpacing.lg),
       ],
     ),
   );
@@ -226,8 +232,11 @@ final _clientColumns = [
     label: '',
     width: 32,
     alignment: Alignment.centerRight,
-    cell: (_, _) =>
-        const Icon(Icons.chevron_right, size: 18, color: NahbarColors.muted),
+    cell: (_, _) => const Icon(
+      Icons.chevron_right,
+      size: AppIconSize.md,
+      color: NahbarColors.muted,
+    ),
   ),
 ];
 
@@ -384,7 +393,7 @@ class ClientDetailPage extends StatelessWidget {
       body: Column(
         children: [
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
             color: Colors.white,
             child: LayoutBuilder(
               builder: (context, constraints) {
@@ -429,30 +438,36 @@ class ClientDetailPage extends StatelessWidget {
                       ),
                       if (wide) ...[
                         CareLevelChip(client.careLevel),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: AppSpacing.sm),
                         StatusChip(
                           client.statusLabel,
                           client.status == 'active'
                               ? NahbarColors.green
                               : NahbarColors.amber,
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: AppSpacing.md),
                         OutlinedButton.icon(
                           onPressed: appState.can('klienten.bearbeiten')
                               ? () =>
                                     showClientDialog(context, existing: client)
                               : null,
-                          icon: const Icon(Icons.edit_outlined, size: 16),
+                          icon: const Icon(
+                            Icons.edit_outlined,
+                            size: AppIconSize.sm,
+                          ),
                           label: const Text('Bearbeiten'),
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: AppSpacing.sm),
                         OutlinedButton.icon(
                           onPressed: () =>
                               downloadClientServiceProof(context, client.id),
-                          icon: const Icon(Icons.draw_outlined, size: 16),
+                          icon: const Icon(
+                            Icons.draw_outlined,
+                            size: AppIconSize.sm,
+                          ),
                           label: const Text('Leistungsnachweis'),
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: AppSpacing.sm),
                         FilledButton.icon(
                           onPressed: appState.can('dienstplan.bearbeiten')
                               ? () => context.go(
@@ -462,7 +477,7 @@ class ClientDetailPage extends StatelessWidget {
                                   ).toString(),
                                 )
                               : null,
-                          icon: const Icon(Icons.add, size: 18),
+                          icon: const Icon(Icons.add, size: AppIconSize.md),
                           label: const Text('Einsatz planen'),
                         ),
                         if (appState.can('datenschutz.verwalten'))
@@ -513,7 +528,7 @@ class ClientDetailPage extends StatelessWidget {
               entity: 'client',
               entityId: client.id,
               overview: SingleChildScrollView(
-                padding: const EdgeInsets.all(24),
+                padding: const EdgeInsets.all(AppSpacing.xl),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -605,7 +620,7 @@ class ClientDetailPage extends StatelessWidget {
                                 'Geplante Leistungen',
                                 style: AppText.label,
                               ),
-                              const SizedBox(height: 8),
+                              const SizedBox(height: AppSpacing.sm),
                               if (appState.connected)
                                 Text(
                                   '${hours(client.plannedHours)} geplant · ${hours(client.actualHours)} erbracht',
@@ -630,7 +645,7 @@ class ClientDetailPage extends StatelessWidget {
                           return Column(
                             children: [
                               info,
-                              const SizedBox(height: 16),
+                              const SizedBox(height: AppSpacing.lg),
                               budget,
                             ],
                           );
@@ -638,13 +653,13 @@ class ClientDetailPage extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Expanded(child: info),
-                            const SizedBox(width: 16),
+                            const SizedBox(width: AppSpacing.lg),
                             Expanded(child: budget),
                           ],
                         );
                       },
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpacing.lg),
                     SectionCard(
                       title: 'Letzte Einsätze',
                       subtitle: 'Aus dem aktuellen Monat',
@@ -674,11 +689,11 @@ class ClientDetailPage extends StatelessWidget {
                     ),
                     if (appState.connected &&
                         appState.can('dienstplan.bearbeiten')) ...[
-                      const SizedBox(height: 16),
+                      const SizedBox(height: AppSpacing.lg),
                       ClientAbsencesCard(client: client),
                     ],
                     if (appState.can('kundendokumente.lesen')) ...[
-                      const SizedBox(height: 16),
+                      const SizedBox(height: AppSpacing.lg),
                       ClientDocumentsCard(clientId: client.id, state: appState),
                     ],
                   ],
@@ -754,7 +769,7 @@ class _VisitHistory extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
       child: Row(
         children: [
           SizedBox(

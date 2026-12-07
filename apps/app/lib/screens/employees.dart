@@ -84,7 +84,10 @@ class _EmployeesPageState extends State<EmployeesPage> {
                 OutlinedButton.icon(
                   onPressed: () =>
                       showArchiveDialog(context, PersonKind.employee),
-                  icon: const Icon(Icons.inventory_2_outlined, size: 16),
+                  icon: const Icon(
+                    Icons.inventory_2_outlined,
+                    size: AppIconSize.sm,
+                  ),
                   label: const Text('Archiv'),
                 ),
               if (appState.connected &&
@@ -93,7 +96,10 @@ class _EmployeesPageState extends State<EmployeesPage> {
                 OutlinedButton.icon(
                   onPressed: () =>
                       showImportWizard(context, ImportKind.employees),
-                  icon: const Icon(Icons.upload_file_outlined, size: 16),
+                  icon: const Icon(
+                    Icons.upload_file_outlined,
+                    size: AppIconSize.sm,
+                  ),
                   label: const Text('Import'),
                 ),
               if (export != null) export,
@@ -101,14 +107,17 @@ class _EmployeesPageState extends State<EmployeesPage> {
                 onPressed: appState.can('mitarbeitende.bearbeiten')
                     ? () => showEmployeeDialog(context)
                     : null,
-                icon: const Icon(Icons.person_add_alt_1_outlined, size: 18),
+                icon: const Icon(
+                  Icons.person_add_alt_1_outlined,
+                  size: AppIconSize.md,
+                ),
                 label: const Text('Neue Kraft'),
               ),
             ],
           ),
           const SizedBox(height: 18),
           _employeeStats(employees),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.lg),
         ],
       ),
     );
@@ -163,7 +172,7 @@ final _employeeColumns = [
     cell: (_, e) => Row(
       children: [
         Avatar(initials: initials(e.firstName, e.lastName)),
-        const SizedBox(width: 8),
+        const SizedBox(width: AppSpacing.sm),
         Expanded(child: Text(e.name, style: AppText.h3)),
       ],
     ),
@@ -237,13 +246,13 @@ Widget _employeeUtilization(Employee employee) {
       ? NahbarColors.rose
       : NahbarColors.teal;
   return Padding(
-    padding: const EdgeInsets.only(right: 8),
+    padding: const EdgeInsets.only(right: AppSpacing.sm),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(percent(utilization), style: AppText.h3.copyWith(color: color)),
         Text('von ${hours(employee.targetHours)}', style: AppText.small),
-        const SizedBox(height: 4),
+        const SizedBox(height: AppSpacing.xs),
         SoftProgress(value: utilization, color: color, height: 7),
       ],
     ),
@@ -253,7 +262,11 @@ Widget _employeeUtilization(Employee employee) {
 Widget _employeeActions(BuildContext context, Employee employee) =>
     PopupMenuButton<String>(
       tooltip: 'Aktionen',
-      icon: const Icon(Icons.more_horiz, size: 18, color: NahbarColors.muted),
+      icon: const Icon(
+        Icons.more_horiz,
+        size: AppIconSize.md,
+        color: NahbarColors.muted,
+      ),
       itemBuilder: (_) => [
         PopupMenuItem(
           value: 'edit',
@@ -341,7 +354,7 @@ class EmployeeDetailPage extends StatelessWidget {
       body: Column(
         children: [
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
             color: Colors.white,
             child: LayoutBuilder(
               builder: (context, constraints) {
@@ -387,10 +400,13 @@ class EmployeeDetailPage extends StatelessWidget {
                           onPressed: appState.can('mitarbeitende.bearbeiten')
                               ? () => showEmployeeDialog(context, existing: e)
                               : null,
-                          icon: const Icon(Icons.edit_outlined, size: 16),
+                          icon: const Icon(
+                            Icons.edit_outlined,
+                            size: AppIconSize.sm,
+                          ),
                           label: const Text('Bearbeiten'),
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: AppSpacing.sm),
                         FilledButton.icon(
                           onPressed: appState.can('dienstplan.bearbeiten')
                               ? () => context.go(
@@ -400,7 +416,7 @@ class EmployeeDetailPage extends StatelessWidget {
                                   ).toString(),
                                 )
                               : null,
-                          icon: const Icon(Icons.add, size: 18),
+                          icon: const Icon(Icons.add, size: AppIconSize.md),
                           label: const Text('Einsatz zuweisen'),
                         ),
                         if (appState.can('datenschutz.verwalten'))
@@ -445,7 +461,7 @@ class EmployeeDetailPage extends StatelessWidget {
               entity: 'employee',
               entityId: e.id,
               overview: SingleChildScrollView(
-                padding: const EdgeInsets.all(24),
+                padding: const EdgeInsets.all(AppSpacing.xl),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -475,9 +491,9 @@ class EmployeeDetailPage extends StatelessWidget {
                                   ),
                                 ],
                               ),
-                              const SizedBox(height: 16),
+                              const SizedBox(height: AppSpacing.lg),
                               SoftProgress(value: e.utilization, height: 9),
-                              const SizedBox(height: 8),
+                              const SizedBox(height: AppSpacing.sm),
                               Row(
                                 children: [
                                   Text(
@@ -568,7 +584,7 @@ class EmployeeDetailPage extends StatelessWidget {
                                 ),
                               if (absences.isEmpty)
                                 const Padding(
-                                  padding: EdgeInsets.all(16),
+                                  padding: EdgeInsets.all(AppSpacing.lg),
                                   child: Text(
                                     'Keine Abwesenheiten.',
                                     style: AppText.small,
@@ -581,7 +597,7 @@ class EmployeeDetailPage extends StatelessWidget {
                           return Column(
                             children: [
                               stats,
-                              const SizedBox(height: 16),
+                              const SizedBox(height: AppSpacing.lg),
                               absencesCard,
                             ],
                           );
@@ -589,13 +605,13 @@ class EmployeeDetailPage extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Expanded(child: stats),
-                            const SizedBox(width: 16),
+                            const SizedBox(width: AppSpacing.lg),
                             Expanded(child: absencesCard),
                           ],
                         );
                       },
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpacing.lg),
                     SectionCard(
                       title: 'Wiederkehrende Einsätze',
                       subtitle: '${assignments.length} Serien in dieser Woche',
@@ -614,7 +630,7 @@ class EmployeeDetailPage extends StatelessWidget {
                                     alignment: Alignment.center,
                                     decoration: BoxDecoration(
                                       color: NahbarColors.tealSoft,
-                                      borderRadius: BorderRadius.circular(8),
+                                      borderRadius: AppRadius.sm,
                                     ),
                                     child: Text(
                                       [

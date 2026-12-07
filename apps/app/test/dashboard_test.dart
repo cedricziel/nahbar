@@ -122,6 +122,37 @@ Future<GoRouter> _pump(
 void main() {
   setUpAll(() => initializeDateFormatting('de_DE'));
 
+  testWidgets(
+    'keeps the dashboard inset, card radius and icon size at both widths',
+    (tester) async {
+      final env = (await tester.runAsync(_connect))!;
+      await _pump(tester, env.state, 320);
+      final tile = find.byKey(const Key('tile-clients'));
+      final icon = find.descendant(
+        of: tile,
+        matching: find.byIcon(Icons.people_outline),
+      );
+      final glyph = find.descendant(of: icon, matching: find.byType(RichText));
+
+      void expectDashboardGeometry() {
+        expect(tester.getTopLeft(tile).dx, 24);
+        expect(
+          tester.widget<InkWell>(tile).borderRadius,
+          BorderRadius.circular(18),
+        );
+        expect(tester.widget<RichText>(glyph).text.style?.fontSize, 20);
+        expect(tester.takeException(), isNull);
+      }
+
+      expectDashboardGeometry();
+
+      tester.view.physicalSize = const Size(1280, 2600);
+      await tester.pumpAndSettle();
+
+      expectDashboardGeometry();
+    },
+  );
+
   testWidgets('team leads see no billing figures and request no invoices', (
     tester,
   ) async {

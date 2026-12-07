@@ -141,7 +141,7 @@ Widget _timePicker(BuildContext context, Widget? child) {
     context,
     TimePickerTheme(
       data: TimePickerTheme.of(context).copyWith(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         cancelButtonStyle: actionStyle,
         confirmButtonStyle: actionStyle,
       ),
@@ -195,7 +195,7 @@ class _PickerField<T> extends StatelessWidget {
                 final selected = await pick(context);
                 if (context.mounted && selected != null) change(selected);
               },
-        icon: Icon(icon, size: 16),
+        icon: Icon(icon, size: AppIconSize.sm),
         label: Text(text, textAlign: TextAlign.center),
       ),
     );
@@ -219,7 +219,10 @@ class _PickerField<T> extends StatelessWidget {
       children: [
         field,
         Padding(
-          padding: const EdgeInsets.only(top: 4, left: 12),
+          padding: const EdgeInsets.only(
+            top: AppSpacing.xs,
+            left: AppSpacing.md,
+          ),
           child: Semantics(
             liveRegion: true,
             child: Text(

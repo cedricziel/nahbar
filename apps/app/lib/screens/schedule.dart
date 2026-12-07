@@ -140,7 +140,7 @@ class _SchedulePageState extends State<SchedulePage> {
     final weekNumber = _isoWeek(monday);
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.all(AppSpacing.xl),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -154,7 +154,10 @@ class _SchedulePageState extends State<SchedulePage> {
                 OutlinedButton.icon(
                   onPressed: () =>
                       showImportWizard(context, ImportKind.assignments),
-                  icon: const Icon(Icons.upload_file_outlined, size: 16),
+                  icon: const Icon(
+                    Icons.upload_file_outlined,
+                    size: AppIconSize.sm,
+                  ),
                   label: const Text('Import'),
                 ),
               OutlinedButton.icon(
@@ -166,25 +169,31 @@ class _SchedulePageState extends State<SchedulePage> {
                         (!appState.connected || services.isNotEmpty)
                     ? () => showAssignmentDialog(context, monday: monday)
                     : null,
-                icon: const Icon(Icons.add, size: 16),
+                icon: const Icon(Icons.add, size: AppIconSize.sm),
                 label: const Text('Einsatz'),
               ),
               if (appState.canCorrectVisits)
                 OutlinedButton.icon(
                   onPressed: () => showManualVisitDialog(context),
-                  icon: const Icon(Icons.history_edu_outlined, size: 16),
+                  icon: const Icon(
+                    Icons.history_edu_outlined,
+                    size: AppIconSize.sm,
+                  ),
                   label: const Text('Einsatz nachtragen'),
                 ),
               FilledButton.icon(
                 onPressed: appState.can('dienstplan.bearbeiten') && !saving
                     ? () => _publish(context, monday)
                     : null,
-                icon: const Icon(Icons.check_circle_outline, size: 18),
+                icon: const Icon(
+                  Icons.check_circle_outline,
+                  size: AppIconSize.md,
+                ),
                 label: const Text('Woche veröffentlichen'),
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.lg),
           _PublishBanner(),
           _SubstituteBanner(monday: monday),
           _FilterBar(filter: _filter, staff: staff, onChanged: _setFilter),
@@ -200,20 +209,20 @@ class _SchedulePageState extends State<SchedulePage> {
               children: [
                 if (MediaQuery.sizeOf(context).width > 600) ...[
                   _Legend(color: NahbarColors.teal, label: 'Betreuung'),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: AppSpacing.md),
                   _Legend(color: NahbarColors.amber, label: 'Hauswirtschaft'),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: AppSpacing.md),
                   _Legend(color: NahbarColors.rose, label: 'Abwesend'),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: AppSpacing.md),
                   _Legend(color: NahbarColors.amber, label: 'Entwurf'),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: AppSpacing.md),
                   _Legend(color: NahbarColors.blue, label: 'Geändert'),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: AppSpacing.sm),
                 ],
                 IconButton(
                   tooltip: 'Vorherige Woche',
                   onPressed: saving ? null : () => _changeWeek(-1),
-                  icon: const Icon(Icons.chevron_left, size: 20),
+                  icon: const Icon(Icons.chevron_left, size: AppIconSize.lg),
                 ),
                 TextButton(
                   onPressed: saving ? null : () => _changeWeek(null),
@@ -222,7 +231,7 @@ class _SchedulePageState extends State<SchedulePage> {
                 IconButton(
                   tooltip: 'Nächste Woche',
                   onPressed: saving ? null : () => _changeWeek(1),
-                  icon: const Icon(Icons.chevron_right, size: 20),
+                  icon: const Icon(Icons.chevron_right, size: AppIconSize.lg),
                 ),
               ],
             ),
@@ -251,13 +260,13 @@ class _SchedulePageState extends State<SchedulePage> {
                             Expanded(
                               child: Container(
                                 padding: const EdgeInsets.symmetric(
-                                  vertical: 8,
+                                  vertical: AppSpacing.sm,
                                 ),
                                 decoration: BoxDecoration(
                                   color: _marked(d)
                                       ? NahbarColors.tealSoft
                                       : NahbarColors.paper,
-                                  borderRadius: BorderRadius.circular(8),
+                                  borderRadius: AppRadius.sm,
                                 ),
                                 child: Column(
                                   children: [
@@ -317,7 +326,7 @@ class _SchedulePageState extends State<SchedulePage> {
                                       ),
                                       size: 30,
                                     ),
-                                    const SizedBox(width: 8),
+                                    const SizedBox(width: AppSpacing.sm),
                                     Expanded(
                                       child: Column(
                                         mainAxisAlignment:
@@ -518,22 +527,22 @@ void showAssignmentDialog(
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpacing.md),
               if (!live)
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
                     color: NahbarColors.greenSoft,
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: AppRadius.md,
                   ),
                   child: const Row(
                     children: [
                       Icon(
                         Icons.check_circle_outline,
-                        size: 16,
+                        size: AppIconSize.sm,
                         color: NahbarColors.green,
                       ),
-                      SizedBox(width: 8),
+                      SizedBox(width: AppSpacing.sm),
                       Expanded(
                         child: Text(
                           'Keine Überschneidung, Qualifikation vorhanden, Budget im Rahmen.',
@@ -640,10 +649,10 @@ class _MobileSchedule extends StatelessWidget {
       rows.add(
         Container(
           margin: const EdgeInsets.only(bottom: 10),
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(AppSpacing.md),
           decoration: BoxDecoration(
             color: NahbarColors.paper,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: AppRadius.lg,
             border: Border.all(color: NahbarColors.border),
           ),
           child: Column(
@@ -655,7 +664,7 @@ class _MobileSchedule extends StatelessWidget {
                     initials: initials(employee.firstName, employee.lastName),
                     size: 30,
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: AppSpacing.sm),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -684,13 +693,15 @@ class _MobileSchedule extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpacing.sm),
               for (final a in items)
                 InkWell(
                   key: ValueKey('slot-${a.id}'),
                   onTap: () => showSlotActions(context, a, days.first),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      vertical: AppSpacing.xs,
+                    ),
                     child: Row(
                       children: [
                         SizedBox(
@@ -711,7 +722,7 @@ class _MobileSchedule extends StatelessWidget {
                             borderRadius: BorderRadius.circular(2),
                           ),
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: AppSpacing.sm),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -813,7 +824,7 @@ class _MobileSchedule extends StatelessWidget {
                 ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.md),
           if (rows.isEmpty)
             const Padding(
               padding: EdgeInsets.all(20),
@@ -861,7 +872,7 @@ class _DayCell extends StatelessWidget {
         padding: const EdgeInsets.all(3),
         decoration: BoxDecoration(
           color: absent ? NahbarColors.roseSoft.withValues(alpha: 0.5) : null,
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: AppRadius.sm,
           border: candidates.isEmpty
               ? null
               : Border.all(color: NahbarColors.teal, width: 2),
@@ -871,7 +882,7 @@ class _DayCell extends StatelessWidget {
             if (absent)
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.symmetric(vertical: 4),
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
                 decoration: BoxDecoration(
                   color: NahbarColors.rose,
                   borderRadius: BorderRadius.circular(5),
@@ -897,7 +908,7 @@ class _DayCell extends StatelessWidget {
                     margin: const EdgeInsets.only(bottom: 3),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 5,
-                      vertical: 4,
+                      vertical: AppSpacing.xs,
                     ),
                     decoration: BoxDecoration(
                       color: Color(a.color).withValues(alpha: 0.1),
@@ -1087,10 +1098,13 @@ class _ConflictBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final count = conflicts.length;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.lg,
+        vertical: AppSpacing.md,
+      ),
       decoration: BoxDecoration(
         color: NahbarColors.amberSoft,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: AppRadius.lg,
         border: Border.all(color: NahbarColors.amber.withValues(alpha: 0.25)),
       ),
       child: LayoutBuilder(
@@ -1200,11 +1214,11 @@ class _ConflictRow extends StatelessWidget {
       _ => Icons.event_busy_outlined,
     };
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 20, color: NahbarColors.amber),
+          Icon(icon, size: AppIconSize.lg, color: NahbarColors.amber),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -1226,7 +1240,7 @@ class _ConflictRow extends StatelessWidget {
                 for (final slot in conflict.slots)
                   Wrap(
                     crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 8,
+                    spacing: AppSpacing.sm,
                     children: [
                       Text(
                         '${_weekdayShort[slot.weekday - 1]} ${slot.start} · ${slot.clientName}',
@@ -1269,7 +1283,7 @@ class _StateDot extends StatelessWidget {
       child: Container(
         width: 7,
         height: 7,
-        margin: const EdgeInsets.only(left: 4),
+        margin: const EdgeInsets.only(left: AppSpacing.xs),
         decoration: BoxDecoration(color: color, shape: BoxShape.circle),
       ),
     );
@@ -1346,13 +1360,13 @@ class _FilterBar extends StatelessWidget {
       child: Container(
         decoration: BoxDecoration(
           color: NahbarColors.paper,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: AppRadius.lg,
           border: Border.all(color: NahbarColors.border),
         ),
         child: ExpansionTile(
           shape: const Border(),
           collapsedShape: const Border(),
-          leading: const Icon(Icons.filter_list, size: 18),
+          leading: const Icon(Icons.filter_list, size: AppIconSize.md),
           title: const Text('Filter'),
           subtitle: filter.isActive
               ? Text(
@@ -1365,12 +1379,17 @@ class _FilterBar extends StatelessWidget {
                 )
               : null,
           initiallyExpanded: filter.isActive,
-          childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          childrenPadding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            0,
+            AppSpacing.lg,
+            AppSpacing.md,
+          ),
           expandedAlignment: Alignment.centerLeft,
           children: [
             Wrap(
-              spacing: 12,
-              runSpacing: 12,
+              spacing: AppSpacing.md,
+              runSpacing: AppSpacing.md,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 field('team', 'Team', [for (final t in teams) (t, t)]),
@@ -1425,7 +1444,7 @@ class _SubstituteBanner extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
           color: NahbarColors.roseSoft,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: AppRadius.lg,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1434,7 +1453,7 @@ class _SubstituteBanner extends StatelessWidget {
               children: [
                 const Icon(
                   Icons.person_off_outlined,
-                  size: 18,
+                  size: AppIconSize.md,
                   color: NahbarColors.rose,
                 ),
                 const SizedBox(width: 10),
@@ -1453,7 +1472,7 @@ class _SubstituteBanner extends StatelessWidget {
             for (final slot in open)
               Wrap(
                 crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 8,
+                spacing: AppSpacing.sm,
                 children: [
                   Text(
                     '${_weekdayShort[slot.weekday - 1]} ${slot.start} · ${slot.clientName} · bisher ${_employeeName(slot.employeeId)}',
@@ -1523,13 +1542,10 @@ class _PublishBanner extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 14),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        decoration: BoxDecoration(
-          color: soft,
-          borderRadius: BorderRadius.circular(12),
-        ),
+        decoration: BoxDecoration(color: soft, borderRadius: AppRadius.lg),
         child: Row(
           children: [
-            Icon(icon, size: 18, color: color),
+            Icon(icon, size: AppIconSize.md, color: color),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
@@ -1741,7 +1757,7 @@ void showMoveDialog(
                 '${slot.clientName} · ${slot.serviceName}',
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpacing.md),
               SearchSelect<Employee>(
                 label: 'Mitarbeiter:in',
                 value: staff.where((e) => e.id == employeeId).firstOrNull,
@@ -2009,12 +2025,12 @@ class _SubstituteDialogState extends State<_SubstituteDialog> {
               '${slot.clientName} · ${_days[slot.weekday - 1]} ${slot.start}–${slot.end}',
               style: const TextStyle(fontWeight: FontWeight.w600),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: AppSpacing.xs),
             Text(
               'Bisher: ${_employeeName(slot.employeeId)}',
               style: AppText.small,
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
             if (!_hasVisit)
               const Text(
                 'Für diesen Einsatz gibt es in dieser Woche noch keinen Termin.',
@@ -2075,7 +2091,7 @@ class _SubstituteDialogState extends State<_SubstituteDialog> {
                               }),
                       ),
                       if (selected != null) ...[
-                        const SizedBox(height: 8),
+                        const SizedBox(height: AppSpacing.sm),
                         _SuggestionDetails(suggestion: selected),
                       ],
                     ],

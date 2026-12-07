@@ -276,7 +276,7 @@ class _Sidebar extends StatelessWidget {
           Padding(
             padding: EdgeInsets.fromLTRB(
               compact ? 18 : 22,
-              24,
+              AppSpacing.xl,
               compact ? 18 : 22,
               18,
             ),
@@ -327,7 +327,7 @@ class _Sidebar extends StatelessWidget {
                     icon: const Icon(
                       Icons.key_outlined,
                       color: Colors.white54,
-                      size: 20,
+                      size: AppIconSize.lg,
                     ),
                   ),
                 if (compact)
@@ -337,7 +337,7 @@ class _Sidebar extends StatelessWidget {
                     icon: const Icon(
                       Icons.logout,
                       color: Colors.white54,
-                      size: 20,
+                      size: AppIconSize.lg,
                     ),
                   )
                 else
@@ -376,7 +376,7 @@ class _TenantSwitcher extends StatelessWidget {
         padding: const EdgeInsets.all(11),
         decoration: BoxDecoration(
           color: Colors.white.withValues(alpha: 0.07),
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: AppRadius.lg,
           border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
         ),
         child: Row(
@@ -387,9 +387,13 @@ class _TenantSwitcher extends StatelessWidget {
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: NahbarColors.teal.withValues(alpha: 0.5),
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: AppRadius.sm,
               ),
-              child: const Icon(Icons.apartment, color: Colors.white, size: 16),
+              child: const Icon(
+                Icons.apartment,
+                color: Colors.white,
+                size: AppIconSize.sm,
+              ),
             ),
             const SizedBox(width: 9),
             Expanded(
@@ -413,7 +417,11 @@ class _TenantSwitcher extends StatelessWidget {
                 ],
               ),
             ),
-            const Icon(Icons.unfold_more, color: Colors.white38, size: 16),
+            const Icon(
+              Icons.unfold_more,
+              color: Colors.white38,
+              size: AppIconSize.sm,
+            ),
           ],
         ),
       ),
@@ -483,12 +491,12 @@ class _NavItem extends StatelessWidget {
                         top: -6,
                         child: Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 4,
+                            horizontal: AppSpacing.xs,
                             vertical: 1,
                           ),
                           decoration: BoxDecoration(
                             color: NahbarColors.amber,
-                            borderRadius: BorderRadius.circular(8),
+                            borderRadius: AppRadius.sm,
                           ),
                           child: Text(
                             '$badge',
@@ -538,7 +546,7 @@ class _UserCard extends StatelessWidget {
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: AppRadius.lg,
       ),
       child: Row(
         children: [
@@ -580,7 +588,7 @@ class _UserCard extends StatelessWidget {
               tooltip: 'Passwort ändern',
               icon: const Icon(
                 Icons.key_outlined,
-                size: 16,
+                size: AppIconSize.sm,
                 color: Colors.white38,
               ),
               visualDensity: VisualDensity.compact,
@@ -588,7 +596,11 @@ class _UserCard extends StatelessWidget {
           IconButton(
             onPressed: onLogout,
             tooltip: 'Abmelden',
-            icon: const Icon(Icons.logout, size: 16, color: Colors.white38),
+            icon: const Icon(
+              Icons.logout,
+              size: AppIconSize.sm,
+              color: Colors.white38,
+            ),
             visualDensity: VisualDensity.compact,
           ),
         ],
@@ -653,15 +665,18 @@ class _TopBar extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpacing.sm),
           compact ? const SearchIconButton() : const GlobalSearch(),
           if (!compact) ...[
             const SizedBox(width: 14),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 11,
+                vertical: AppSpacing.sm,
+              ),
               decoration: BoxDecoration(
                 color: NahbarColors.sand,
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: AppRadius.md,
                 border: Border.all(color: NahbarColors.border),
               ),
               child: Row(
@@ -679,7 +694,7 @@ class _TopBar extends StatelessWidget {
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                  const SizedBox(width: 4),
+                  const SizedBox(width: AppSpacing.xs),
                   const Icon(
                     Icons.keyboard_arrow_down,
                     size: 15,
@@ -694,11 +709,11 @@ class _TopBar extends StatelessWidget {
               appState.connected ? NahbarColors.teal : NahbarColors.muted,
             ),
           ],
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpacing.sm),
           const _SyncButton(),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpacing.sm),
           const NotificationsButton(),
-          const SizedBox(width: 12),
+          const SizedBox(width: AppSpacing.md),
           _AccountButton(onLogout: onLogout),
         ],
       ),
@@ -881,11 +896,7 @@ class _HeaderButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Tooltip(
       message: tooltip,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
-        child: child,
-      ),
+      child: InkWell(onTap: onTap, borderRadius: AppRadius.md, child: child),
     );
   }
 }
@@ -907,20 +918,23 @@ class _IconBadge extends StatelessWidget {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: NahbarColors.sand,
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: AppRadius.md,
             border: Border.all(color: NahbarColors.border),
           ),
-          child: Icon(icon, size: 18, color: color),
+          child: Icon(icon, size: AppIconSize.md, color: color),
         ),
         if (badge > 0)
           Positioned(
             right: -4,
             top: -4,
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.xs,
+                vertical: 1,
+              ),
               decoration: BoxDecoration(
                 color: NahbarColors.amber,
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: AppRadius.sm,
                 border: Border.all(color: Colors.white, width: 1.5),
               ),
               child: Text(
