@@ -4,10 +4,12 @@ import 'package:go_router/go_router.dart';
 import '../app_state.dart';
 import '../csv_export.dart';
 import '../download.dart';
+import '../import_model.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'employee_dialog.dart';
+import 'import_wizard.dart';
 import 'personal_data.dart';
 import 'history.dart';
 import 'vacation.dart' show showAbsenceDialog;
@@ -46,6 +48,15 @@ class _EmployeesPageState extends State<EmployeesPage> {
                       showArchiveDialog(context, PersonKind.employee),
                   icon: const Icon(Icons.inventory_2_outlined, size: 16),
                   label: const Text('Archiv'),
+                ),
+              if (appState.connected &&
+                  appState.can('mitarbeitende.bearbeiten') &&
+                  appState.can('zugaenge.verwalten'))
+                OutlinedButton.icon(
+                  onPressed: () =>
+                      showImportWizard(context, ImportKind.employees),
+                  icon: const Icon(Icons.upload_file_outlined, size: 16),
+                  label: const Text('Import'),
                 ),
               ExportButton(
                 file: employees.isEmpty ? null : () => _employeesCsv(employees),

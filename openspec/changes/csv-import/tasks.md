@@ -11,8 +11,8 @@
 
 ## 2. App
 
-- [ ] 2.1 Import-Assistent mit Dateiauswahl, Zuordnung, Preset-Auswahl, Vorschau und Ergebnis auf den Seiten Kunden, Mitarbeitende und Dienstplan; Widget-Test besteht, auch bei 320 px
-- [ ] 2.2 Fehlerliste mit Zeile, Spalte und Grund sowie Download der Linkliste für nicht zugestellte Einladungen; Widget-Test besteht
+- [x] 2.1 Import-Assistent mit Dateiauswahl, Zuordnung, Preset-Auswahl, Vorschau und Ergebnis auf den Seiten Kunden, Mitarbeitende und Dienstplan; Widget-Test besteht, auch bei 320 px
+- [x] 2.2 Fehlerliste mit Zeile, Spalte und Grund sowie Download der Linkliste für nicht zugestellte Einladungen; Widget-Test besteht
 
 ## 3. Story-Tests und Auslieferung
 

@@ -4,12 +4,14 @@ import 'package:go_router/go_router.dart';
 import '../access.dart';
 import '../api_client.dart';
 import '../app_state.dart';
+import '../import_model.dart';
 import '../models.dart';
 import '../schedule_conflicts.dart';
 import '../schedule_filter.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'history.dart';
+import 'import_wizard.dart';
 import 'visit_correction.dart';
 import 'visit_attachments.dart';
 
@@ -146,6 +148,14 @@ class _SchedulePageState extends State<SchedulePage> {
             subtitle:
                 'KW $weekNumber · ${dateShort(days.first)} – ${dateShort(days.last)} ${days.last.year}',
             actions: [
+              if (appState.connected &&
+                  appState.can('dienstplan.bearbeiten', scope: Scope.alle))
+                OutlinedButton.icon(
+                  onPressed: () =>
+                      showImportWizard(context, ImportKind.assignments),
+                  icon: const Icon(Icons.upload_file_outlined, size: 16),
+                  label: const Text('Import'),
+                ),
               OutlinedButton.icon(
                 onPressed:
                     appState.can('dienstplan.bearbeiten') &&

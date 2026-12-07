@@ -1,0 +1,211 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nahbar/download.dart';
+import 'package:nahbar/import_model.dart';
+import 'package:nahbar/screens/import_wizard.dart';
+import 'package:nahbar/theme.dart';
+
+class FakeImportService implements ImportService {
+  FakeImportService({required this.preview, required this.result});
+
+  ImportPreview preview;
+  ImportResult result;
+  final presets = <ImportPreset>[];
+  Map<String, String> lastMapping = const {};
+  String? lastPreset;
+  int previews = 0;
+  int runs = 0;
+
+  @override
+  Future<ImportPreview> importPreview(
+    ImportKind kind, {
+    required String fileName,
+    required Uint8List bytes,
+    Map<String, String> mapping = const {},
+    String? presetId,
+  }) async {
+    previews++;
+    lastMapping = mapping;
+    lastPreset = presetId;
+    return preview;
+  }
+
+  @override
+  Future<ImportResult> importRun(
+    ImportKind kind, {
+    required String fileName,
+    required Uint8List bytes,
+    required Map<String, String> mapping,
+    String? presetId,
+  }) async {
+    runs++;
+    lastMapping = mapping;
+    return result;
+  }
+
+  @override
+  Future<List<ImportPreset>> importPresets(ImportKind kind) async => presets;
+
+  @override
+  Future<ImportPreset> importSavePreset({
+    required ImportKind kind,
+    required String name,
+    required Map<String, String> mapping,
+    bool overwrite = false,
+  }) async =>
+      ImportPreset(id: 'p1', kind: kind.key, name: name, mapping: mapping);
+
+  @override
+  Future<void> importDeletePreset(String id) async {}
+}
+
+ImportPreview previewWith({
+  required List<ImportIssue> errors,
+  required int errorRows,
+}) => ImportPreview(
+  kind: 'clients',
+  fields: const [
+    ImportFieldInfo(key: 'lastName', label: 'Nachname', required: true),
+    ImportFieldInfo(key: 'firstName', label: 'Vorname', required: true),
+    ImportFieldInfo(
+      key: 'insuranceNumber',
+      label: 'Versichertennummer',
+      required: false,
+    ),
+  ],
+  columns: const ['Nachname', 'Vorname', 'Versichertennummer'],
+  mapping: const {
+    'lastName': 'Nachname',
+    'firstName': 'Vorname',
+    'insuranceNumber': 'Versichertennummer',
+  },
+  missingFields: const [],
+  missingColumns: const [],
+  message: '',
+  rows: const [
+    {
+      'Nachname': 'Muster',
+      'Vorname': 'Erika',
+      'Versichertennummer': 'A123456780',
+    },
+  ],
+  totalRows: 40,
+  errorRows: errorRows,
+  errors: errors,
+);
+
+void main() {
+  testWidgets('shows row, column and reason of a bad row at 320 px', (
+    tester,
+  ) async {
+    final service = FakeImportService(
+      preview: previewWith(
+        errorRows: 1,
+        errors: const [
+          ImportIssue(
+            row: 17,
+            column: 'Versichertennummer',
+            reason: 'Ungültige Versichertennummer',
+          ),
+        ],
+      ),
+      result: const ImportResult(
+        imported: 0,
+        accounts: 0,
+        errors: [],
+        invitationLinks: [],
+      ),
+    );
+    tester.view.physicalSize = const Size(320, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildNahbarTheme(),
+        home: Scaffold(
+          body: ImportWizard(
+            kind: ImportKind.clients,
+            service: service,
+            pickFile: () async =>
+                (name: 'kunden.csv', bytes: Uint8List.fromList([65])),
+            saveFile: (_) async {},
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Datei auswählen'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('40 Zeilen'), findsOneWidget);
+    expect(
+      find.textContaining('Zeile 17 · Versichertennummer'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Ungültige Versichertennummer'), findsOneWidget);
+    final import = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, 'Importieren'),
+    );
+    expect(import.onPressed, isNull);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('imports and downloads the undelivered invitation links', (
+    tester,
+  ) async {
+    final service = FakeImportService(
+      preview: previewWith(errors: const [], errorRows: 0),
+      result: const ImportResult(
+        imported: 12,
+        accounts: 12,
+        errors: [],
+        invitationLinks: [
+          InvitationLink(
+            name: 'Petra Muster',
+            email: 'petra@example.invalid',
+            token: 'tok-einmal',
+          ),
+        ],
+      ),
+    );
+    final saved = <Download>[];
+    tester.view.physicalSize = const Size(320, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildNahbarTheme(),
+        home: Scaffold(
+          body: ImportWizard(
+            kind: ImportKind.employees,
+            service: service,
+            pickFile: () async =>
+                (name: 'mitarbeitende.csv', bytes: Uint8List.fromList([65])),
+            saveFile: (file) async => saved.add(file),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Datei auswählen'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Importieren'));
+    await tester.pumpAndSettle();
+    expect(service.runs, 1);
+    expect(find.text('12 Mitarbeitende importiert.'), findsOneWidget);
+    expect(find.textContaining('Einladungen konnten nicht'), findsOneWidget);
+
+    await tester.tap(find.text('Linkliste herunterladen'));
+    await tester.pumpAndSettle();
+    expect(saved, hasLength(1));
+    final csv = utf8.decode(saved.single.bytes);
+    expect(csv, contains('petra@example.invalid'));
+    expect(csv, contains('tok-einmal'));
+    expect(csv, contains('passwort-festlegen'));
+    expect(tester.takeException(), isNull);
+  });
+}
