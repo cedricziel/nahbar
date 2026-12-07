@@ -67,11 +67,11 @@ class FilterDropdown extends StatelessWidget {
           labelText: label,
           isDense: true,
           contentPadding: const EdgeInsets.symmetric(
-            horizontal: 12,
+            horizontal: AppSpacing.md,
             vertical: 6,
           ),
           border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: AppRadius.md,
             borderSide: const BorderSide(color: NahbarColors.border),
           ),
         ),

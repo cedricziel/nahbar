@@ -159,7 +159,7 @@ class FieldShell extends StatelessWidget {
                           height: 1.15,
                         ),
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: AppSpacing.md),
                       const Text(
                         'Tagesplan, Check-in per GPS, Unterschrift, Fotos und Sprachmemo – auch ohne Netz. Beim nächsten Funkloch-Ende synchronisiert die App automatisch.',
                         style: TextStyle(
@@ -168,7 +168,7 @@ class FieldShell extends StatelessWidget {
                           height: 1.55,
                         ),
                       ),
-                      const SizedBox(height: 24),
+                      const SizedBox(height: AppSpacing.xl),
                       for (final item in [
                         ('Offline-Warteschlange', Icons.cloud_off_outlined),
                         ('Digitale Unterschrift', Icons.draw_outlined),
@@ -176,13 +176,13 @@ class FieldShell extends StatelessWidget {
                         ('Navigation in Karten-App', Icons.map_outlined),
                       ])
                         Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
+                          padding: const EdgeInsets.only(bottom: AppSpacing.md),
                           child: Row(
                             children: [
                               Icon(
                                 item.$2,
                                 color: const Color(0xFF9FE3D6),
-                                size: 18,
+                                size: AppIconSize.md,
                               ),
                               const SizedBox(width: 10),
                               Expanded(
@@ -197,10 +197,13 @@ class FieldShell extends StatelessWidget {
                             ],
                           ),
                         ),
-                      const SizedBox(height: 24),
+                      const SizedBox(height: AppSpacing.xl),
                       OutlinedButton.icon(
                         onPressed: () => _leaveField(context),
-                        icon: const Icon(Icons.arrow_back, size: 16),
+                        icon: const Icon(
+                          Icons.arrow_back,
+                          size: AppIconSize.sm,
+                        ),
                         label: Text(
                           context.canPop() ? 'Zurück zum Büro' : 'Abmelden',
                         ),
@@ -241,7 +244,12 @@ class _FieldContent extends StatelessWidget {
         return Column(
           children: [
             Container(
-              padding: const EdgeInsets.fromLTRB(18, 16, 18, 12),
+              padding: const EdgeInsets.fromLTRB(
+                18,
+                AppSpacing.lg,
+                18,
+                AppSpacing.md,
+              ),
               color: Colors.white,
               child: Column(
                 children: [
@@ -276,7 +284,7 @@ class _FieldContent extends StatelessWidget {
                             : () {
                                 appState.setOnline(!appState.online);
                               },
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: AppRadius.md,
                         child: Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 9,
@@ -318,7 +326,7 @@ class _FieldContent extends StatelessWidget {
                         children: [
                           const Icon(
                             Icons.sync,
-                            size: 20,
+                            size: AppIconSize.lg,
                             color: NahbarColors.muted,
                           ),
                           if (appState.pendingSync > 0)
@@ -343,7 +351,7 @@ class _FieldContent extends StatelessWidget {
                             ),
                         ],
                       ),
-                      const SizedBox(width: 4),
+                      const SizedBox(width: AppSpacing.xs),
                       const NotificationsButton(),
                     ],
                   ),
@@ -354,7 +362,7 @@ class _FieldContent extends StatelessWidget {
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
+                  horizontal: AppSpacing.lg,
                   vertical: 9,
                 ),
                 color: NahbarColors.amberSoft,
@@ -406,7 +414,10 @@ class _FieldContent extends StatelessWidget {
             ),
             Container(
               color: Colors.white,
-              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 18),
+              padding: const EdgeInsets.symmetric(
+                vertical: AppSpacing.sm,
+                horizontal: 18,
+              ),
               child: Row(
                 children: [
                   _BottomNavItem(
@@ -455,12 +466,12 @@ class _BottomNavItem extends StatelessWidget {
     return Expanded(
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: AppRadius.md,
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: Column(
             children: [
-              Icon(icon, size: 20, color: color),
+              Icon(icon, size: AppIconSize.lg, color: color),
               const SizedBox(height: 3),
               Text(
                 label,
@@ -493,7 +504,7 @@ class _TodayTab extends StatelessWidget {
         : published.toList();
     final done = visits.where((v) => v.status == 'completed').length;
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AppSpacing.lg),
       children: [
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -522,7 +533,7 @@ class _TodayTab extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
                 color: NahbarColors.tealSoft,
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: AppRadius.md,
               ),
               child: Text(
                 '$done / ${visits.length} erledigt',
@@ -561,7 +572,11 @@ class _TodayTab extends StatelessWidget {
             ),
             child: const Row(
               children: [
-                Icon(Icons.route_outlined, size: 18, color: NahbarColors.teal),
+                Icon(
+                  Icons.route_outlined,
+                  size: AppIconSize.md,
+                  color: NahbarColors.teal,
+                ),
                 SizedBox(width: 9),
                 Expanded(
                   child: Text(
@@ -569,7 +584,11 @@ class _TodayTab extends StatelessWidget {
                     style: TextStyle(fontSize: 11.5, color: NahbarColors.muted),
                   ),
                 ),
-                Icon(Icons.chevron_right, size: 18, color: NahbarColors.muted),
+                Icon(
+                  Icons.chevron_right,
+                  size: AppIconSize.md,
+                  color: NahbarColors.muted,
+                ),
               ],
             ),
           ),
@@ -611,7 +630,7 @@ class _FieldVisitCardState extends State<_FieldVisitCard> {
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 7,
-                    vertical: 4,
+                    vertical: AppSpacing.xs,
                   ),
                   decoration: BoxDecoration(
                     color: color.withValues(alpha: 0.1),
@@ -626,12 +645,12 @@ class _FieldVisitCardState extends State<_FieldVisitCard> {
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: Wrap(
                     alignment: WrapAlignment.end,
                     spacing: 6,
-                    runSpacing: 4,
+                    runSpacing: AppSpacing.xs,
                     children: [
                       if (visit.publishState == 'changed')
                         const StatusChip('Geändert', NahbarColors.amber),
@@ -675,7 +694,7 @@ class _FieldVisitCardState extends State<_FieldVisitCard> {
                 ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             Row(
               children: [
                 const Icon(
@@ -683,7 +702,7 @@ class _FieldVisitCardState extends State<_FieldVisitCard> {
                   size: 14,
                   color: NahbarColors.muted,
                 ),
-                const SizedBox(width: 4),
+                const SizedBox(width: AppSpacing.xs),
                 Expanded(
                   child: Text(
                     visit.address,
@@ -840,7 +859,7 @@ class _WeekTabState extends State<_WeekTab> {
     return PullToRefresh(
       onRefresh: _refresh,
       child: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         children: [
           Row(
             children: [
@@ -904,7 +923,11 @@ class _PlanState extends StatelessWidget {
     if (visits.isEmpty) {
       return const Row(
         children: [
-          Icon(Icons.hourglass_empty, size: 16, color: NahbarColors.muted),
+          Icon(
+            Icons.hourglass_empty,
+            size: AppIconSize.sm,
+            color: NahbarColors.muted,
+          ),
           SizedBox(width: 6),
           Expanded(
             child: Text('Plan noch nicht veröffentlicht', style: AppText.small),
@@ -918,7 +941,11 @@ class _PlanState extends StatelessWidget {
         .fold<DateTime?>(null, (a, b) => a == null || b.isAfter(a) ? b : a);
     return Row(
       children: [
-        const Icon(Icons.verified_outlined, size: 16, color: NahbarColors.teal),
+        const Icon(
+          Icons.verified_outlined,
+          size: AppIconSize.sm,
+          color: NahbarColors.teal,
+        ),
         const SizedBox(width: 6),
         Expanded(
           child: Text(
@@ -952,7 +979,7 @@ class _WeekDayCard extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Container(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(AppSpacing.md),
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(14),
@@ -969,7 +996,7 @@ class _WeekDayCard extends StatelessWidget {
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: NahbarColors.tealSoft,
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: AppRadius.md,
                   ),
                   child: Text(
                     name.substring(0, 2).toUpperCase(),
@@ -1020,7 +1047,7 @@ class _WeekVisitRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: () => context.push('/visits/${visit.id}'),
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: AppRadius.sm,
       child: Padding(
         padding: const EdgeInsets.only(top: 10),
         child: Row(
@@ -1065,12 +1092,12 @@ class _WeekVisitRow extends StatelessWidget {
                     Text(visit.address, style: AppText.small),
                   if (visit.teamHint.isNotEmpty)
                     Padding(
-                      padding: const EdgeInsets.only(top: 4),
+                      padding: const EdgeInsets.only(top: AppSpacing.xs),
                       child: Text(visit.teamHint, style: AppText.small),
                     ),
                   if (visit.publishState == 'changed')
                     const Padding(
-                      padding: EdgeInsets.only(top: 4),
+                      padding: EdgeInsets.only(top: AppSpacing.xs),
                       child: StatusChip('Geändert', NahbarColors.amber),
                     ),
                 ],
@@ -1079,7 +1106,7 @@ class _WeekVisitRow extends StatelessWidget {
             if (visit.status == 'completed')
               const Icon(
                 Icons.check_circle,
-                size: 16,
+                size: AppIconSize.sm,
                 color: NahbarColors.green,
               ),
           ],
@@ -1093,7 +1120,7 @@ class _ProfileTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AppSpacing.lg),
       children: [
         Container(
           padding: const EdgeInsets.all(18),
@@ -1105,7 +1132,7 @@ class _ProfileTab extends StatelessWidget {
           child: Column(
             children: [
               const Avatar(initials: 'SV', size: 58),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpacing.sm),
               Text(
                 appState.userName,
                 style: const TextStyle(
@@ -1136,7 +1163,7 @@ class _ProfileTab extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSpacing.md),
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
@@ -1148,7 +1175,7 @@ class _ProfileTab extends StatelessWidget {
             children: [
               const Icon(
                 Icons.security_outlined,
-                size: 18,
+                size: AppIconSize.md,
                 color: NahbarColors.teal,
               ),
               const SizedBox(width: 9),
@@ -1165,18 +1192,18 @@ class _ProfileTab extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSpacing.md),
         if (appState.connected) ...[
           OutlinedButton.icon(
             onPressed: () => showChangePassword(context),
-            icon: const Icon(Icons.key_outlined, size: 16),
+            icon: const Icon(Icons.key_outlined, size: AppIconSize.sm),
             label: const Text('Passwort ändern'),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.sm),
         ],
         OutlinedButton.icon(
           onPressed: () => _leaveField(context),
-          icon: const Icon(Icons.arrow_back, size: 16),
+          icon: const Icon(Icons.arrow_back, size: AppIconSize.sm),
           label: Text(context.canPop() ? 'Zurück zum Büro' : 'Abmelden'),
         ),
       ],
@@ -1190,11 +1217,11 @@ class _VisitHints extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    margin: const EdgeInsets.symmetric(vertical: 8),
-    padding: const EdgeInsets.all(12),
+    margin: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+    padding: const EdgeInsets.all(AppSpacing.md),
     decoration: BoxDecoration(
       color: NahbarColors.amber.withValues(alpha: 0.12),
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: AppRadius.md,
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1204,7 +1231,7 @@ class _VisitHints extends StatelessWidget {
           Text(visit.careHints),
         ],
         if (visit.careHints.isNotEmpty && visit.teamHint.isNotEmpty)
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.sm),
         if (visit.teamHint.isNotEmpty) ...[
           const Text('Einsatzhinweis', style: AppText.label),
           Text(visit.teamHint),
@@ -1302,7 +1329,7 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
         entity: 'visit',
         entityId: visit.id,
         overview: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(AppSpacing.lg),
           children: [
             if (visit.careHints.isNotEmpty || visit.teamHint.isNotEmpty)
               _VisitHints(visit),
@@ -1312,7 +1339,7 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
                 gradient: const LinearGradient(
                   colors: [NahbarColors.tealDark, NahbarColors.teal],
                 ),
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: AppRadius.xl,
               ),
               child: Column(
                 children: [
@@ -1340,7 +1367,7 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
                       letterSpacing: 1,
                     ),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: AppSpacing.xs),
                   Text(
                     '${visit.serviceName} · Check-in 10:30 Uhr',
                     style: const TextStyle(color: Colors.white60, fontSize: 11),
@@ -1351,7 +1378,10 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
                       Expanded(
                         child: OutlinedButton.icon(
                           onPressed: _navigate,
-                          icon: const Icon(Icons.map_outlined, size: 16),
+                          icon: const Icon(
+                            Icons.map_outlined,
+                            size: AppIconSize.sm,
+                          ),
                           label: const Text('Navigation'),
                           style: OutlinedButton.styleFrom(
                             foregroundColor: Colors.white,
@@ -1359,7 +1389,7 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
                           ),
                         ),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: AppSpacing.sm),
                       Expanded(
                         child: FilledButton.icon(
                           onPressed: _saving || visit.status != 'planned'
@@ -1371,7 +1401,7 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
                                 },
                           icon: Icon(
                             running ? Icons.pause : Icons.play_arrow,
-                            size: 18,
+                            size: AppIconSize.md,
                           ),
                           label: Text(running ? 'Läuft' : 'Einsatz starten'),
                           style: FilledButton.styleFrom(
@@ -1385,7 +1415,7 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
                 ],
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
@@ -1415,7 +1445,7 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
                 ],
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
             if (visit.clientPhone.isNotEmpty || visit.clientContacts.isNotEmpty)
               VisitContacts(visit),
             Container(
@@ -1447,7 +1477,7 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
                           onTap: _busy || !_canAttach ? null : _attachPhoto,
                         ),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: AppSpacing.sm),
                       Expanded(
                         child: _AttachButton(
                           icon: _recording
@@ -1462,7 +1492,7 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: AppSpacing.sm),
                   Text(
                     _attachmentSummary(),
                     style: const TextStyle(
@@ -1473,7 +1503,7 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
                 ],
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
@@ -1487,7 +1517,7 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
                   const Wrap(
                     alignment: WrapAlignment.spaceBetween,
                     crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 8,
+                    spacing: AppSpacing.sm,
                     children: [
                       Text('Unterschrift', style: AppText.label),
                       Text(
@@ -1499,7 +1529,7 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: AppSpacing.sm),
                   if (visit.status == 'completed')
                     CapturedSignature(visit.signatureData)
                   else ...[
@@ -1507,7 +1537,7 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
                       height: 150,
                       decoration: BoxDecoration(
                         color: NahbarColors.paper,
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: AppRadius.md,
                         border: Border.all(color: NahbarColors.border),
                       ),
                       child: Signature(
@@ -1542,7 +1572,7 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
                 ],
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.lg),
             FilledButton.icon(
               onPressed:
                   _saving ||
@@ -1616,7 +1646,7 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
                 padding: const EdgeInsets.symmetric(vertical: 15),
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             const Text(
               'Beim Abschluss werden Zeitstempel und – falls verfügbar – der aktuelle Standort gespeichert. Es findet keine dauerhafte Standortverfolgung statt.',
               style: TextStyle(
@@ -1737,7 +1767,10 @@ class _AttachButton extends StatelessWidget {
       label: Text(label, overflow: TextOverflow.ellipsis),
       style: OutlinedButton.styleFrom(
         foregroundColor: highlight ? Colors.red.shade700 : null,
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        padding: const EdgeInsets.symmetric(
+          horizontal: 10,
+          vertical: AppSpacing.sm,
+        ),
         textStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
       ),
     );
@@ -1777,10 +1810,10 @@ class _CapturedSignatureState extends State<CapturedSignature> {
     return Container(
       height: 150,
       width: double.infinity,
-      padding: const EdgeInsets.all(8),
+      padding: const EdgeInsets.all(AppSpacing.sm),
       decoration: BoxDecoration(
         color: NahbarColors.paper,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: AppRadius.md,
         border: Border.all(color: NahbarColors.border),
       ),
       child: Image.memory(

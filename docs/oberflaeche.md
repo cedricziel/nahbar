@@ -2,6 +2,24 @@
 
 # Oberfläche
 
+## Abstände, Ecken und Icons
+
+Verwende die folgenden Skalen aus `apps/app/lib/theme.dart`. Alle Maße sind
+logische Pixel.
+
+| Einsatz | Token und Werte |
+| --- | --- |
+| Innenabstände und Lücken | `AppSpacing`: `xs` (4), `sm` (8), `md` (12), `lg` (16), `xl` (24), `xxl` (32) |
+| Einheitlich gerundete Ecken | `AppRadius`: `sm` (8), `md` (10), `lg` (12), `xl` (18) |
+| Explizite Icon-Größen | `AppIconSize`: `sm` (16), `md` (18), `lg` (20), `xl` (24) |
+
+Ersetze beim Bearbeiten eines Widgets passende Literale durch gleich große
+Tokens. Behalte vorhandene Maße außerhalb der Skalen bei. Wenn du Darstellung
+oder Verhalten einer lokalen Komponente änderst, führe vorhandene Kopien in der
+gemeinsamen Implementierung zusammen. Senke das Lint-Budget, sobald weniger
+Literale in `EdgeInsets.all`, `BorderRadius.circular` oder `Icon(size: …)`
+verbleiben.
+
 ## Auswahlfelder
 
 Verwende in der Flutter-App `SearchSelect<T>`, sobald ein Feld mehr als fünf mögliche Optionen hat. Das gilt auch für datenabhängige Listen und Filter, die bei kleinen Datenbeständen gerade weniger Einträge zeigen.

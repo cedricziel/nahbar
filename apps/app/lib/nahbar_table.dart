@@ -238,7 +238,7 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
             children: [
               Flexible(child: text),
               if (active) ...[
-                const SizedBox(width: 4),
+                const SizedBox(width: AppSpacing.xs),
                 Icon(
                   _ascending ? Icons.arrow_upward : Icons.arrow_downward,
                   size: 14,
@@ -267,7 +267,7 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
         onTap: tap,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 8,
+          spacing: AppSpacing.sm,
           children: [
             for (final column in widget.columns)
               Column(
@@ -326,19 +326,19 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
         if (widget.subtitle case final subtitle?)
           Text(subtitle, style: AppText.small),
         if (controls.isNotEmpty) ...[
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.md),
           Wrap(
-            spacing: 8,
-            runSpacing: 8,
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: controls,
           ),
         ],
         if (_filters.isNotEmpty) ...[
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.sm),
           Wrap(
-            spacing: 8,
-            runSpacing: 8,
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
             children: [
               for (final entry in options.entries)
                 if (_filters[entry.key.id] case final value?)
@@ -360,7 +360,7 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
 
   Widget _columnHeaders({required bool compact}) => compact
       ? Wrap(
-          spacing: 12,
+          spacing: AppSpacing.md,
           children: [
             for (final column in widget.columns)
               if (column.compare != null) _heading(column, compact: true),
@@ -398,7 +398,7 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final compact = constraints.maxWidth < widget.minTableWidth;
-        final padding = compact ? 16.0 : 24.0;
+        final padding = compact ? AppSpacing.lg : AppSpacing.xl;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -441,11 +441,11 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
                   child: Padding(
                     padding: EdgeInsets.symmetric(
                       horizontal: padding,
-                      vertical: 12,
+                      vertical: AppSpacing.md,
                     ),
                     child: Wrap(
-                      spacing: 16,
-                      runSpacing: 4,
+                      spacing: AppSpacing.lg,
+                      runSpacing: AppSpacing.xs,
                       children: [
                         for (final text in widget.summary(rows))
                           Text(text, style: AppText.label),
@@ -461,26 +461,26 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
   }
 }
 
-const _rowInset = 16.0;
+const _rowInset = AppSpacing.lg;
 
 Widget _dataTableShell(Widget controls, Widget? header, Widget rows) =>
     DecoratedSliver(
       decoration: BoxDecoration(
         color: NahbarColors.surface,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: AppRadius.xl,
         border: Border.all(color: NahbarColors.border),
       ),
       sliver: SliverPadding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         sliver: SliverMainAxisGroup(
           slivers: [
             SliverToBoxAdapter(child: controls),
-            const SliverToBoxAdapter(child: SizedBox(height: 12)),
+            const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.md)),
             if (header != null)
               SliverToBoxAdapter(
                 child: Material(
                   color: NahbarColors.paper,
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: AppRadius.md,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: _rowInset),
                     child: header,

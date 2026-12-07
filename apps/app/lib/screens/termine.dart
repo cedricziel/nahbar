@@ -68,7 +68,7 @@ class _TerminePageState extends State<TerminePage> {
               : () => _assignmentsCsv(selectedAssignments, selectedDate));
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.all(AppSpacing.xl),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -96,13 +96,13 @@ class _TerminePageState extends State<TerminePage> {
                           _showNewAppointment(context);
                         }
                       },
-                icon: const Icon(Icons.add, size: 18),
+                icon: const Icon(Icons.add, size: AppIconSize.md),
                 label: const Text('Termin anlegen'),
               ),
             ],
           ),
           if (client != null) ...[
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
             Align(
               alignment: Alignment.centerLeft,
               child: InputChip(
@@ -163,7 +163,7 @@ class _TerminePageState extends State<TerminePage> {
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.lg),
           SectionCard(
             title: 'Woche',
             subtitle:
@@ -175,7 +175,7 @@ class _TerminePageState extends State<TerminePage> {
                   Expanded(
                     child: InkWell(
                       onTap: () => setState(() => _weekday = d.weekday),
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: AppRadius.lg,
                       child: Container(
                         margin: const EdgeInsets.symmetric(horizontal: 3),
                         padding: const EdgeInsets.symmetric(vertical: 10),
@@ -185,7 +185,7 @@ class _TerminePageState extends State<TerminePage> {
                               : d.weekday == DateTime.now().weekday
                               ? NahbarColors.tealSoft
                               : NahbarColors.paper,
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: AppRadius.lg,
                         ),
                         child: Column(
                           children: [
@@ -236,7 +236,7 @@ class _TerminePageState extends State<TerminePage> {
               ],
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.lg),
           LayoutBuilder(
             builder: (context, constraints) {
               final wide = constraints.maxWidth > 1000;
@@ -262,7 +262,7 @@ class _TerminePageState extends State<TerminePage> {
                         ? selectedVisits.isEmpty
                         : selectedAssignments.isEmpty)
                       const Padding(
-                        padding: EdgeInsets.all(24),
+                        padding: EdgeInsets.all(AppSpacing.xl),
                         child: Text(
                           'Keine Termine an diesem Tag.',
                           style: AppText.small,
@@ -289,13 +289,17 @@ class _TerminePageState extends State<TerminePage> {
               );
               if (!wide)
                 return Column(
-                  children: [dayCard, const SizedBox(height: 16), next],
+                  children: [
+                    dayCard,
+                    const SizedBox(height: AppSpacing.lg),
+                    next,
+                  ],
                 );
               return Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(flex: 3, child: dayCard),
-                  const SizedBox(width: 16),
+                  const SizedBox(width: AppSpacing.lg),
                   Expanded(flex: 2, child: next),
                 ],
               );
@@ -344,7 +348,7 @@ class _TerminePageState extends State<TerminePage> {
                   decoration: const InputDecoration(labelText: 'Uhrzeit'),
                   onChanged: (v) => time = v,
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: AppSpacing.md),
                 const Text(
                   'Konfliktprüfung: keine Überschneidung, Qualifikation vorhanden, Budget im Rahmen.',
                   style: TextStyle(fontSize: 11, color: NahbarColors.green),
@@ -503,7 +507,7 @@ class _AppointmentRow extends StatelessWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: AppSpacing.xs),
                 Text(
                   visit.address,
                   maxLines: 2,
@@ -566,13 +570,13 @@ class _AppointmentRow extends StatelessWidget {
                 ),
               ),
               StatusChip(label, color),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.sm),
               IconButton(
                 tooltip: 'Einsatz öffnen',
                 onPressed: () => context.push('/visits/${visit.id}'),
                 icon: const Icon(
                   Icons.chevron_right,
-                  size: 18,
+                  size: AppIconSize.md,
                   color: NahbarColors.muted,
                 ),
                 visualDensity: VisualDensity.compact,
@@ -656,7 +660,7 @@ class _NextRow extends StatelessWidget {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: NahbarColors.tealSoft,
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: AppRadius.md,
             ),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,

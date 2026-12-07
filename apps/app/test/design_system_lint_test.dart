@@ -23,6 +23,10 @@ class _Rule {
   final List<String> home;
 }
 
+const _numericArgument =
+    r'[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?\s*[,)]';
+const _iconArgument = r'(?:[^(),;]|\([^();]*\))*';
+
 const _rules = [
   _Rule(
     'confirm dialogs',
@@ -141,6 +145,34 @@ const _rules = [
     r'(maxWidth|\.width) *[<>]=? *\d{3,}',
     'one shared breakpoint per layout change',
     28,
+    [],
+  ),
+  _Rule(
+    'uniform padding literals',
+    r'\bEdgeInsets\s*\.\s*all\s*\(\s*'
+        '$_numericArgument',
+    'an AppSpacing token from theme.dart',
+    82,
+    [],
+  ),
+  _Rule(
+    'corner radius literals',
+    r'\bBorderRadius\s*\.\s*circular\s*\(\s*'
+        '$_numericArgument',
+    'an AppRadius token from theme.dart',
+    75,
+    [],
+  ),
+  _Rule(
+    'explicit icon size literals',
+    r'\bIcon\s*\('
+        '$_iconArgument,'
+        r'(?:\s*\w+\s*:'
+        '$_iconArgument,)*'
+        r'\s*size\s*:\s*'
+        '$_numericArgument',
+    'an AppIconSize token from theme.dart',
+    90,
     [],
   ),
 ];

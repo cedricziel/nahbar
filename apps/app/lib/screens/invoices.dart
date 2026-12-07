@@ -210,7 +210,7 @@ class _InvoicesPageState extends State<InvoicesPage> {
         ],
         Wrap(
           spacing: 6,
-          runSpacing: 4,
+          runSpacing: AppSpacing.xs,
           children: [
             for (final (value, label) in const [
               ('all', 'Alle'),
@@ -252,7 +252,10 @@ class _InvoicesPageState extends State<InvoicesPage> {
                 onPressed: canExport
                     ? () => showInvoiceExportDialog(context, _state)
                     : null,
-                icon: const Icon(Icons.file_download_outlined, size: 16),
+                icon: const Icon(
+                  Icons.file_download_outlined,
+                  size: AppIconSize.sm,
+                ),
                 label: const Text('Export'),
               ),
               if (export != null) export,
@@ -260,14 +263,14 @@ class _InvoicesPageState extends State<InvoicesPage> {
                 onPressed: _state.can('rechnungen.erstellen')
                     ? () => showInvoiceCreateDialog(context, state: _state)
                     : null,
-                icon: const Icon(Icons.add, size: 18),
+                icon: const Icon(Icons.add, size: AppIconSize.md),
                 label: const Text('Rechnung erstellen'),
               ),
             ],
           ),
           const SizedBox(height: 18),
           _invoiceStats(scoped),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.lg),
         ],
       ),
     );
@@ -349,7 +352,7 @@ class _InvoicesPageState extends State<InvoicesPage> {
             onPressed: () => _openInvoice(context, invoice),
             icon: const Icon(
               Icons.chevron_right,
-              size: 18,
+              size: AppIconSize.md,
               color: NahbarColors.muted,
             ),
             visualDensity: VisualDensity.compact,
@@ -500,7 +503,7 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
       body: Column(
         children: [
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
             color: Colors.white,
             child: LayoutBuilder(
               builder: (context, constraints) {
@@ -544,9 +547,9 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                         ),
                       ),
                       if (wide) ...[
-                        const SizedBox(width: 12),
+                        const SizedBox(width: AppSpacing.md),
                         InvoiceStatusChip.of(inv),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: AppSpacing.md),
                         OutlinedButton.icon(
                           onPressed: () => downloadInvoicePdf(
                             context,
@@ -555,11 +558,11 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                           ),
                           icon: const Icon(
                             Icons.picture_as_pdf_outlined,
-                            size: 16,
+                            size: AppIconSize.sm,
                           ),
                           label: const Text('PDF'),
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: AppSpacing.sm),
                         OutlinedButton.icon(
                           onPressed: () => downloadInvoicePdf(
                             context,
@@ -567,10 +570,13 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                             file: 'proof.pdf',
                             state: _state,
                           ),
-                          icon: const Icon(Icons.draw_outlined, size: 16),
+                          icon: const Icon(
+                            Icons.draw_outlined,
+                            size: AppIconSize.sm,
+                          ),
                           label: const Text('Leistungsnachweis'),
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: AppSpacing.sm),
                         if (inv.status == 'draft')
                           FilledButton(
                             onPressed: canIssue
@@ -590,7 +596,7 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                             child: const Text('Zahlung erfassen'),
                           ),
                         if (inv.canCancel) ...[
-                          const SizedBox(width: 8),
+                          const SizedBox(width: AppSpacing.sm),
                           OutlinedButton(
                             onPressed: canCancel ? () => _cancel(inv) : null,
                             child: const Text('Stornieren'),
@@ -665,7 +671,7 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
               entityId: inv.id,
               state: _state,
               overview: SingleChildScrollView(
-                padding: const EdgeInsets.all(24),
+                padding: const EdgeInsets.all(AppSpacing.xl),
                 child: Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 900),
@@ -687,7 +693,7 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                             padding: const EdgeInsets.all(28),
                             decoration: BoxDecoration(
                               color: Colors.white,
-                              borderRadius: BorderRadius.circular(18),
+                              borderRadius: AppRadius.xl,
                               border: Border.all(color: NahbarColors.border),
                             ),
                             child: Column(
@@ -704,7 +710,7 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                                           const NahbarMark(
                                             color: NahbarColors.teal,
                                           ),
-                                          const SizedBox(height: 12),
+                                          const SizedBox(height: AppSpacing.md),
                                           Text(
                                             _state.tenant,
                                             style: TextStyle(
@@ -753,7 +759,7 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                                   padding: const EdgeInsets.all(14),
                                   decoration: BoxDecoration(
                                     color: NahbarColors.paper,
-                                    borderRadius: BorderRadius.circular(10),
+                                    borderRadius: AppRadius.md,
                                   ),
                                   child: Column(
                                     crossAxisAlignment:
@@ -763,7 +769,7 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                                         'Rechnungsempfänger',
                                         style: AppText.label,
                                       ),
-                                      const SizedBox(height: 4),
+                                      const SizedBox(height: AppSpacing.xs),
                                       Text(
                                         inv.payerName,
                                         style: const TextStyle(
@@ -781,12 +787,12 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                                 const SizedBox(height: 22),
                                 Container(
                                   padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 8,
+                                    horizontal: AppSpacing.md,
+                                    vertical: AppSpacing.sm,
                                   ),
                                   decoration: BoxDecoration(
                                     color: NahbarColors.tealDark,
-                                    borderRadius: BorderRadius.circular(8),
+                                    borderRadius: AppRadius.sm,
                                   ),
                                   child: const Row(
                                     children: [
@@ -841,7 +847,7 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                                 for (final l in inv.lines)
                                   Container(
                                     padding: const EdgeInsets.symmetric(
-                                      horizontal: 12,
+                                      horizontal: AppSpacing.md,
                                       vertical: 11,
                                     ),
                                     decoration: const BoxDecoration(
@@ -974,7 +980,7 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                             ),
                           ),
                         ),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: AppSpacing.lg),
                         SectionCard(
                           title: 'Status',
                           child: Row(
@@ -998,7 +1004,7 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                           ),
                         ),
                         if (inv.status != 'draft' && inv.totalCents > 0) ...[
-                          const SizedBox(height: 16),
+                          const SizedBox(height: AppSpacing.lg),
                           InvoicePaymentsCard(
                             state: _state,
                             invoice: inv,
@@ -1047,7 +1053,7 @@ class _CancelInvoiceDialogState extends State<_CancelInvoiceDialog> {
           'mit negativem Betrag. Die Einsätze werden wieder abrechenbar.',
           style: AppText.small,
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSpacing.md),
         TextField(
           controller: _reason,
           decoration: const InputDecoration(labelText: 'Grund'),
@@ -1095,7 +1101,7 @@ class _TimelineStep extends StatelessWidget {
                 ? const Icon(Icons.check, size: 14, color: Colors.white)
                 : null,
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpacing.sm),
           Flexible(
             child: Text(
               label,

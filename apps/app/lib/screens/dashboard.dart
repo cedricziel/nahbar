@@ -98,7 +98,7 @@ class _DashboardPageState extends State<DashboardPage> {
     width: 255,
     child: InkWell(
       key: Key('tile-$key'),
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: AppRadius.xl,
       onTap: () => context.go(path),
       child: card,
     ),
@@ -229,7 +229,7 @@ class _DashboardPageState extends State<DashboardPage> {
     final summary = _summary;
     final stamp = summary.calculatedAt;
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.all(AppSpacing.xl),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -248,15 +248,15 @@ class _DashboardPageState extends State<DashboardPage> {
                 onPressed: _state.can('dienstplan.bearbeiten')
                     ? () => context.go('/schedule')
                     : null,
-                icon: const Icon(Icons.add, size: 18),
+                icon: const Icon(Icons.add, size: AppIconSize.md),
                 label: const Text('Neuer Einsatz'),
               ),
             ],
           ),
           const SizedBox(height: 14),
           Wrap(
-            spacing: 12,
-            runSpacing: 12,
+            spacing: AppSpacing.md,
+            runSpacing: AppSpacing.md,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               MonthStepper(
@@ -285,7 +285,7 @@ class _DashboardPageState extends State<DashboardPage> {
             const SoftProgress.loading(height: 2),
           ],
           if (_error != null) ...[
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
             SectionCard(
               title: 'Dashboard nicht verfügbar',
               subtitle: _error!,
@@ -378,7 +378,7 @@ class _DashboardPageState extends State<DashboardPage> {
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.lg),
           LayoutBuilder(
             builder: (context, constraints) {
               final wide = constraints.maxWidth > 1000;
@@ -412,20 +412,24 @@ class _DashboardPageState extends State<DashboardPage> {
               );
               if (!wide) {
                 return Column(
-                  children: [chart, const SizedBox(height: 16), warnings],
+                  children: [
+                    chart,
+                    const SizedBox(height: AppSpacing.lg),
+                    warnings,
+                  ],
                 );
               }
               return Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(flex: 3, child: chart),
-                  const SizedBox(width: 16),
+                  const SizedBox(width: AppSpacing.lg),
                   Expanded(flex: 2, child: warnings),
                 ],
               );
             },
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.lg),
           LayoutBuilder(
             builder: (context, constraints) {
               final wide = constraints.maxWidth > 1000;
@@ -467,20 +471,24 @@ class _DashboardPageState extends State<DashboardPage> {
               if (invoices == null) return todayCard;
               if (!wide) {
                 return Column(
-                  children: [todayCard, const SizedBox(height: 16), invoices],
+                  children: [
+                    todayCard,
+                    const SizedBox(height: AppSpacing.lg),
+                    invoices,
+                  ],
                 );
               }
               return Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(flex: 3, child: todayCard),
-                  const SizedBox(width: 16),
+                  const SizedBox(width: AppSpacing.lg),
                   Expanded(flex: 2, child: invoices),
                 ],
               );
             },
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: AppSpacing.xl),
           Text(
             'Nahbar · Betreuung, Planung und Abrechnung für anerkannte Betreuungsdienste',
             style: AppText.small,
@@ -624,7 +632,7 @@ class _BudgetWarningRow extends StatelessWidget {
         ? NahbarColors.rose
         : NahbarColors.amber;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -651,7 +659,7 @@ class _BudgetWarningRow extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           SoftProgress(value: warning.percent, color: color, height: 6),
-          const SizedBox(height: 4),
+          const SizedBox(height: AppSpacing.xs),
           Text(
             '${euro(warning.usedCents)} offen · ${euro(warning.budgetCents)} verfügbar',
             style: const TextStyle(fontSize: 11, color: NahbarColors.muted),
