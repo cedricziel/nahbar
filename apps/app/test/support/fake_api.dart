@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:nahbar/api_client.dart';
 import 'package:nahbar/app_state.dart';
+import 'package:nahbar/download.dart';
 
 /// Thrown by a [FakeApi] responder to answer with an HTTP error.
 class FakeHttpError implements Exception {
@@ -18,7 +19,7 @@ class FakeApi {
   final Map<String, dynamic> Function(RequestOptions request) respond;
   final calls = <String>[];
 
-  AppState state() {
+  AppState state({FileSaver? saver}) {
     final dio = Dio();
     dio.interceptors.add(
       InterceptorsWrapper(
@@ -45,6 +46,7 @@ class FakeApi {
       ),
     );
     return AppState(
+      saver: saver,
       api: ApiClient(dio: dio, baseUrl: 'http://localhost:8080/api/v1'),
     );
   }

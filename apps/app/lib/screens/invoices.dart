@@ -1,12 +1,17 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../api_client.dart';
 import '../app_state.dart';
 import '../budget_overrun.dart';
+import '../csv_export.dart';
+import '../download.dart';
 import '../invoice_payments.dart';
 import '../filter_bar.dart';
 import '../models.dart';
+import '../nahbar_table.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'invoice_create.dart';
@@ -72,12 +77,20 @@ class _InvoicesPageState extends State<InvoicesPage> {
       _team = '';
       _location = '';
     }
-    _loadScope();
+    if (_team.isNotEmpty || _location.isNotEmpty) _loadScope();
   }
 
   Future<void> _loadScope() async {
     final generation = ++_generation;
     _scopedSignature = _signature;
+    if (_team.isEmpty && _location.isEmpty) {
+      setState(() {
+        _scope = null;
+        _scoping = false;
+        _scopeError = null;
+      });
+      return;
+    }
     setState(() {
       _scoping = true;
       _scopeError = null;
@@ -124,32 +137,6 @@ class _InvoicesPageState extends State<InvoicesPage> {
     return {for (final v in values) v: v};
   }
 
-  Widget _scopeFilters() {
-    final locations = _options((e) => e.location, _location);
-    return Wrap(
-      spacing: 12,
-      runSpacing: 12,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        FilterSearchSelect(
-          key: const Key('team-filter'),
-          label: 'Team',
-          value: _team,
-          options: _options((e) => e.team, _team),
-          onChanged: (v) => _setScope(team: v),
-        ),
-        if (locations.isNotEmpty || _location.isNotEmpty)
-          FilterSearchSelect(
-            key: const Key('location-filter'),
-            label: 'Standort',
-            value: _location,
-            options: locations,
-            onChanged: (v) => _setScope(location: v),
-          ),
-      ],
-    );
-  }
-
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: _state,
@@ -157,39 +144,104 @@ class _InvoicesPageState extends State<InvoicesPage> {
   );
 
   Widget _buildList(BuildContext context) {
-    if ((_team.isNotEmpty || _location.isNotEmpty) &&
-        _signature != _scopedSignature) {
+    final hasScope = _team.isNotEmpty || _location.isNotEmpty;
+    final needsScope = hasScope && _signature != _scopedSignature;
+    if (needsScope) {
       _scopedSignature = _signature;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _loadScope();
       });
     }
     final scope = _scope;
-    final filtered = _team.isNotEmpty || _location.isNotEmpty;
-    final List<Invoice> inScope = _scoping && filtered
-        ? const []
-        : scope == null
-        ? _state.invoices
-        : _state.invoices.where((i) => scope.contains(i.id)).toList();
-    final scoped = _client.isEmpty
-        ? inScope
-        : inScope.where((i) => i.clientId == _client).toList();
-    final invoices = scoped
+    final scoping = _scoping || needsScope;
+    final scoped = _state.invoices
         .where(
           (i) =>
-              _filter == 'all' ||
-              (_filter == 'overdue' ? i.daysOverdue > 0 : i.status == _filter),
+              (!hasScope || (!scoping && (scope?.contains(i.id) ?? false))) &&
+              (_client.isEmpty || i.clientId == _client),
         )
         .toList();
-    final open = scoped.where((i) => i.status == 'issued');
-    final paid = scoped
-        .where((i) => i.status == 'paid')
-        .fold<int>(0, (s, i) => s + i.totalCents);
-    final drafts = scoped.where((i) => i.status == 'draft').length;
+    final locations = _options((e) => e.location, _location);
+    final canExport = _state.connected && _state.can('buchhaltung.exportieren');
+    final scopeError = _scopeError;
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
-      child: Column(
+    return NahbarTable<Invoice>(
+      columns: _invoiceColumns,
+      rows: scoped,
+      title: 'Rechnungsliste',
+      initialSort: 'period',
+      initialAscending: false,
+      minTableWidth: 1040,
+      loading: scoping || (_state.loading && scoped.isEmpty),
+      error: scopeError == null
+          ? null
+          : LoadError(title: scopeError, onRetry: _loadScope),
+      empty: const EmptyState(
+        icon: Icons.receipt_long_outlined,
+        title: 'Keine Rechnungen in dieser Auswahl.',
+        message: 'Setze einen Filter zurück, um mehr Belege zu sehen.',
+      ),
+      pageFilters: [
+        if (_client.isNotEmpty)
+          InputChip(
+            label: Text(
+              'Kunde: ${_state.clients.where((c) => c.id == _client).firstOrNull?.name ?? _client}',
+              overflow: TextOverflow.ellipsis,
+            ),
+            deleteButtonTooltipMessage: 'Kundenfilter entfernen',
+            onDeleted: () => setState(() => _client = ''),
+          ),
+        if (_scopable) ...[
+          FilterSearchSelect(
+            key: const Key('team-filter'),
+            label: 'Team',
+            value: _team,
+            options: _options((e) => e.team, _team),
+            onChanged: (v) => _setScope(team: v),
+          ),
+          if (locations.isNotEmpty)
+            FilterSearchSelect(
+              key: const Key('location-filter'),
+              label: 'Standort',
+              value: _location,
+              options: locations,
+              onChanged: (v) => _setScope(location: v),
+            ),
+        ],
+        Wrap(
+          spacing: 6,
+          runSpacing: 4,
+          children: [
+            for (final (value, label) in const [
+              ('all', 'Alle'),
+              ('draft', 'Entwürfe'),
+              ('issued', 'Offen'),
+              ('overdue', 'Überfällig'),
+              ('paid', 'Bezahlt'),
+            ])
+              StatusChip.filter(
+                label,
+                NahbarColors.teal,
+                selected: _filter == value,
+                onSelected: (_) => setState(() => _filter = value),
+              ),
+          ],
+        ),
+      ],
+      pageFilter: (invoice) => switch (_filter) {
+        'all' => true,
+        'overdue' => invoice.daysOverdue > 0,
+        _ => invoice.status == _filter,
+      },
+      summary: (rows) => [
+        'Gesamt: ${rows.length} Belege',
+        'Summe: ${euro(_invoiceTotal(rows))}',
+      ],
+      export: canExport ? _invoicesCsv : null,
+      exportLabel: 'Listen-CSV',
+      exportSave: _state.saveFile,
+      onRowTap: _openInvoice,
+      headerBuilder: (context, _, export) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           PageHeader(
@@ -197,13 +249,13 @@ class _InvoicesPageState extends State<InvoicesPage> {
             subtitle: '${scoped.length} Belege · Abrechnung je Kostenträger',
             actions: [
               OutlinedButton.icon(
-                onPressed:
-                    _state.connected && _state.can('buchhaltung.exportieren')
+                onPressed: canExport
                     ? () => showInvoiceExportDialog(context, _state)
                     : null,
                 icon: const Icon(Icons.file_download_outlined, size: 16),
                 label: const Text('Export'),
               ),
+              if (export != null) export,
               FilledButton.icon(
                 onPressed: _state.can('rechnungen.erstellen')
                     ? () => showInvoiceCreateDialog(context, state: _state)
@@ -213,268 +265,181 @@ class _InvoicesPageState extends State<InvoicesPage> {
               ),
             ],
           ),
-          if (_client.isNotEmpty) ...[
-            const SizedBox(height: 14),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: InputChip(
-                label: Text(
-                  'Kunde: ${_state.clients.where((c) => c.id == _client).firstOrNull?.name ?? _client}',
-                ),
-                deleteButtonTooltipMessage: 'Kundenfilter entfernen',
-                onDeleted: () => setState(() => _client = ''),
-              ),
-            ),
-          ],
-          if (_scopable) ...[const SizedBox(height: 14), _scopeFilters()],
-          if (_scoping) ...[
-            const SizedBox(height: 10),
-            const SoftProgress.loading(height: 2),
-          ],
-          if (_scopeError case final message?) ...[
-            const SizedBox(height: 10),
-            Text(message, style: const TextStyle(color: NahbarColors.rose)),
-          ],
           const SizedBox(height: 18),
-          Wrap(
-            spacing: 14,
-            runSpacing: 14,
-            children: [
-              SizedBox(
-                width: 250,
-                child: KpiCard(
-                  label: 'Offen',
-                  value: euro(open.fold<int>(0, (s, i) => s + i.totalCents)),
-                  icon: Icons.pending_outlined,
-                  color: NahbarColors.amber,
-                  footnote: '${open.length} Rechnungen',
-                ),
-              ),
-              SizedBox(
-                width: 250,
-                child: KpiCard(
-                  label: 'Bezahlt',
-                  value: euro(paid),
-                  icon: Icons.check_circle_outline,
-                  color: NahbarColors.green,
-                  footnote: 'Im laufenden Monat',
-                ),
-              ),
-              SizedBox(
-                width: 250,
-                child: KpiCard(
-                  label: 'Entwürfe',
-                  value: '$drafts',
-                  icon: Icons.edit_note_outlined,
-                  color: NahbarColors.blue,
-                  footnote: 'Noch nicht ausgestellt',
-                ),
-              ),
-              SizedBox(
-                width: 250,
-                child: KpiCard(
-                  label: 'Ø Rechnung',
-                  value: euro(
-                    scoped.isEmpty
-                        ? 0
-                        : scoped.fold<int>(0, (s, i) => s + i.totalCents) ~/
-                              scoped.length,
-                  ),
-                  icon: Icons.calculate_outlined,
-                  color: NahbarColors.violet,
-                ),
-              ),
-            ],
-          ),
+          _invoiceStats(scoped),
           const SizedBox(height: 16),
-          SectionCard(
-            title: 'Rechnungsliste',
-            table: true,
-            tableMinWidth: 1040,
-            mobileChild: _MobileInvoiceList(invoices: invoices),
-            subtitle: 'Nach Status filtern',
-            action: Row(
-              children: [
-                for (final f in [
-                  ('all', 'Alle'),
-                  ('draft', 'Entwürfe'),
-                  ('issued', 'Offen'),
-                  ('overdue', 'Überfällig'),
-                  ('paid', 'Bezahlt'),
-                ])
-                  Padding(
-                    padding: const EdgeInsets.only(left: 6),
-                    child: ChoiceChip(
-                      label: Text(f.$2),
-                      selected: _filter == f.$1,
-                      onSelected: (_) => setState(() => _filter = f.$1),
-                      labelStyle: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: _filter == f.$1
-                            ? Colors.white
-                            : NahbarColors.ink,
-                      ),
-                      selectedColor: NahbarColors.teal,
-                      backgroundColor: Colors.white,
-                      side: const BorderSide(color: NahbarColors.border),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(9),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-            child: Column(
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 9,
-                  ),
-                  decoration: BoxDecoration(
-                    color: NahbarColors.paper,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Row(
-                    children: [
-                      Cell(Text('NUMMER', style: AppText.label)),
-                      Cell(Text('KUNDE', style: AppText.label), flex: 2),
-                      Cell(Text('KOSTENTRÄGER', style: AppText.label), flex: 2),
-                      Cell(Text('ZEITRAUM', style: AppText.label), flex: 2),
-                      Cell(Text('BETRAG', style: AppText.label)),
-                      Cell(Text('STATUS', style: AppText.label)),
-                      SizedBox(width: 80),
-                    ],
-                  ),
-                ),
-                for (final inv in invoices)
-                  _InvoiceRow(invoice: inv, state: _state),
-                if (invoices.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.all(30),
-                    child: Text(
-                      'Keine Rechnungen in dieser Auswahl.',
-                      style: AppText.small,
-                    ),
-                  ),
-              ],
-            ),
-          ),
         ],
       ),
     );
   }
-}
 
-class _InvoiceRow extends StatelessWidget {
-  const _InvoiceRow({required this.invoice, required this.state});
-  final Invoice invoice;
-  final AppState state;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: () => context.push('/invoices/${invoice.id}'),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-        decoration: const BoxDecoration(
-          border: Border(bottom: BorderSide(color: NahbarColors.border)),
-        ),
-        child: Row(
-          children: [
-            Cell(
-              Text(
-                invoice.number,
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-            Expanded(
-              flex: 2,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    invoice.clientName,
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  Text(
-                    'fällig 14 Tage nach Ausstellung',
-                    style: const TextStyle(
-                      fontSize: 10.5,
-                      color: NahbarColors.muted,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              flex: 2,
-              child: Text(
-                invoice.payerName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12),
-              ),
-            ),
-            Expanded(
-              flex: 2,
-              child: Text(
-                '${dateShort(invoice.periodStart)} – ${dateShort(invoice.periodEnd)}',
-                style: const TextStyle(fontSize: 12),
-              ),
-            ),
-            Cell(
-              Text(
-                euro(invoice.totalCents),
-                style: const TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-            Cell(InvoiceStatusChip.of(invoice)),
-            SizedBox(
-              width: 80,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  IconButton(
-                    tooltip: 'PDF',
-                    onPressed: () =>
-                        downloadInvoicePdf(context, invoice.id, state: state),
-                    icon: const Icon(
-                      Icons.picture_as_pdf_outlined,
-                      size: 17,
-                      color: NahbarColors.muted,
-                    ),
-                    visualDensity: VisualDensity.compact,
-                  ),
-                  IconButton(
-                    tooltip: 'Öffnen',
-                    onPressed: () => context.push('/invoices/${invoice.id}'),
-                    icon: const Icon(
-                      Icons.chevron_right,
-                      size: 18,
-                      color: NahbarColors.muted,
-                    ),
-                    visualDensity: VisualDensity.compact,
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
+  late final _invoiceColumns = [
+    NahbarTableColumn<Invoice>(
+      id: 'number',
+      label: 'Nummer',
+      cell: (_, i) => Text(i.number, style: AppText.label),
+      compare: (a, b) => a.number.compareTo(b.number),
+    ),
+    NahbarTableColumn<Invoice>(
+      id: 'client',
+      label: 'Kunde',
+      flex: 2,
+      cell: (_, i) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(i.clientName, style: AppText.label),
+          const Text('fällig 14 Tage nach Ausstellung', style: AppText.small),
+        ],
       ),
-    );
-  }
+      compare: (a, b) =>
+          a.clientName.toLowerCase().compareTo(b.clientName.toLowerCase()),
+      filterValue: (i) => i.clientName,
+    ),
+    NahbarTableColumn<Invoice>(
+      id: 'payer',
+      label: 'Kostenträger',
+      flex: 2,
+      cell: (_, i) => Text(i.payerName),
+      compare: (a, b) =>
+          a.payerName.toLowerCase().compareTo(b.payerName.toLowerCase()),
+      filterValue: (i) => i.payerName,
+    ),
+    NahbarTableColumn<Invoice>(
+      id: 'period',
+      label: 'Zeitraum',
+      flex: 2,
+      cell: (_, i) =>
+          Text('${dateShort(i.periodStart)} – ${dateShort(i.periodEnd)}'),
+      compare: (a, b) => a.periodStart.compareTo(b.periodStart),
+    ),
+    NahbarTableColumn<Invoice>(
+      id: 'amount',
+      label: 'Betrag',
+      cell: (_, i) => Text(euro(i.totalCents), style: AppText.label),
+      compare: (a, b) => a.totalCents.compareTo(b.totalCents),
+    ),
+    NahbarTableColumn<Invoice>(
+      id: 'status',
+      label: 'Status',
+      flex: 2,
+      cell: (_, i) => InvoiceStatusChip.of(i),
+      compare: (a, b) => a.statusLabel.compareTo(b.statusLabel),
+    ),
+    NahbarTableColumn<Invoice>(
+      id: 'actions',
+      label: '',
+      width: 80,
+      alignment: Alignment.centerRight,
+      cell: (context, invoice) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            tooltip: 'PDF',
+            onPressed: () =>
+                downloadInvoicePdf(context, invoice.id, state: _state),
+            icon: const Icon(
+              Icons.picture_as_pdf_outlined,
+              size: 17,
+              color: NahbarColors.muted,
+            ),
+            visualDensity: VisualDensity.compact,
+          ),
+          IconButton(
+            tooltip: 'Öffnen',
+            onPressed: () => _openInvoice(context, invoice),
+            icon: const Icon(
+              Icons.chevron_right,
+              size: 18,
+              color: NahbarColors.muted,
+            ),
+            visualDensity: VisualDensity.compact,
+          ),
+        ],
+      ),
+    ),
+  ];
 }
+
+void _openInvoice(BuildContext context, Invoice invoice) =>
+    context.push('/invoices/${invoice.id}');
+
+int _invoiceTotal(Iterable<Invoice> invoices) =>
+    invoices.fold(0, (total, invoice) => total + invoice.totalCents);
+
+Widget _invoiceStats(List<Invoice> scoped) {
+  final open = scoped.where((i) => i.status == 'issued');
+  final paid = scoped.where((i) => i.status == 'paid');
+  final drafts = scoped.where((i) => i.status == 'draft').length;
+  final cards = [
+    KpiCard(
+      label: 'Offen',
+      value: euro(_invoiceTotal(open)),
+      icon: Icons.pending_outlined,
+      color: NahbarColors.amber,
+      footnote: '${open.length} Rechnungen',
+    ),
+    KpiCard(
+      label: 'Bezahlt',
+      value: euro(_invoiceTotal(paid)),
+      icon: Icons.check_circle_outline,
+      color: NahbarColors.green,
+      footnote: 'Im laufenden Monat',
+    ),
+    KpiCard(
+      label: 'Entwürfe',
+      value: '$drafts',
+      icon: Icons.edit_note_outlined,
+      color: NahbarColors.blue,
+      footnote: 'Noch nicht ausgestellt',
+    ),
+    KpiCard(
+      label: 'Ø Rechnung',
+      value: euro(scoped.isEmpty ? 0 : _invoiceTotal(scoped) ~/ scoped.length),
+      icon: Icons.calculate_outlined,
+      color: NahbarColors.violet,
+    ),
+  ];
+  const gap = 14.0;
+  return LayoutBuilder(
+    builder: (_, constraints) => Wrap(
+      spacing: gap,
+      runSpacing: gap,
+      children: [
+        for (final card in cards)
+          SizedBox(
+            width: math.min(250, (constraints.maxWidth - gap) / 2),
+            child: card,
+          ),
+      ],
+    ),
+  );
+}
+
+Download _invoicesCsv(List<Invoice> invoices) => csvDownload('rechnungsliste', [
+  CsvTable(
+    [
+      'Nummer',
+      'Kunde',
+      'Kostenträger',
+      'Zeitraum von',
+      'Zeitraum bis',
+      'Betrag (€)',
+      'Status',
+    ],
+    [
+      for (final i in invoices)
+        [
+          i.number,
+          i.clientName,
+          i.payerName,
+          i.periodStart,
+          i.periodEnd,
+          CsvNumber.cents(i.totalCents),
+          i.statusLabel,
+        ],
+    ],
+  ),
+]);
 
 /// Downloads the invoice PDF, or with [file] `proof.pdf` its
 /// Leistungsnachweis.
@@ -1154,72 +1119,6 @@ class _TimelineStep extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _MobileInvoiceList extends StatelessWidget {
-  const _MobileInvoiceList({required this.invoices});
-  final List<Invoice> invoices;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        for (final inv in invoices)
-          MobileCard(
-            onTap: () => context.push('/invoices/${inv.id}'),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        inv.number,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    InvoiceStatusChip.of(inv),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  inv.clientName,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                Text(inv.payerName, style: AppText.small),
-                const SizedBox(height: 8),
-                // Wraps the amount below the period on very narrow screens.
-                Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  spacing: 8,
-                  children: [
-                    Text(
-                      '${dateShort(inv.periodStart)} – ${dateShort(inv.periodEnd)}',
-                      style: AppText.small,
-                    ),
-                    Text(
-                      euro(inv.totalCents),
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-      ],
     );
   }
 }

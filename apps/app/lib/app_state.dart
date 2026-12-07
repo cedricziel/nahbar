@@ -302,6 +302,10 @@ class AppState extends ChangeNotifier implements ImportService {
   }
 
   int _refreshes = 0;
+  ApiError? _refreshError;
+
+  /// The last failed refresh for the current session.
+  ApiError? get refreshError => _refreshError;
 
   /// Sends the queued changes, then reloads everything from the server.
   /// A refresh overtaken by a later one drops its answers.
@@ -311,12 +315,22 @@ class AppState extends ChangeNotifier implements ImportService {
     await syncNow();
     final user = currentUser;
     if (user == null || loading) return;
-    final updates = await _fetchAll(user, scheduleWeek ?? currentMonday());
-    if (!identical(currentUser, user) || run != _refreshes) return;
-    for (final update in updates) {
-      update();
+    bool isCurrent() => identical(currentUser, user) && run == _refreshes;
+    try {
+      final updates = await _fetchAll(user, scheduleWeek ?? currentMonday());
+      if (!isCurrent()) return;
+      for (final update in updates) {
+        update();
+      }
+      _overlayQueue();
+      _refreshError = null;
+    } on ApiError catch (error) {
+      if (isCurrent()) {
+        _refreshError = error;
+        notifyListeners();
+      }
+      rethrow;
     }
-    _overlayQueue();
     notifyListeners();
   }
 
@@ -354,6 +368,7 @@ class AppState extends ChangeNotifier implements ImportService {
       online = true;
     }
     _demoPending = 2;
+    _refreshError = null;
     _fileWipe = _files.clear();
     queue.clear();
     conflicts.clear();

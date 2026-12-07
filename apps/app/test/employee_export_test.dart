@@ -41,7 +41,9 @@ void main() {
       'Urlaub übrig (Tage);Qualifikationen',
     );
     expect(lines, hasLength(appState.employees.length + 1));
-    final first = appState.employees.first;
+    final sorted = appState.employees.toList()
+      ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    final first = sorted.first;
     expect(lines[1], startsWith('${first.name};${first.team};'));
   });
 

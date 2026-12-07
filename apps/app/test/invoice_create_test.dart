@@ -166,6 +166,11 @@ Map<String, dynamic> _invoice(String status, {String number = ''}) {
   return (state: state, calls: calls, saved: saved);
 }
 
+Finder _createField(String label) => find.descendant(
+  of: find.byType(AlertDialog),
+  matching: find.widgetWithText(TextField, label),
+);
+
 void main() {
   setUpAll(() => initializeDateFormatting('de_DE'));
 
@@ -205,17 +210,9 @@ void main() {
     await tester.tap(find.text('Rechnung erstellen'));
     await tester.pumpAndSettle();
     if (payer != null) {
-      await searchAndSelect(
-        tester,
-        find.widgetWithText(TextField, 'Kostenträger'),
-        payer,
-      );
+      await searchAndSelect(tester, _createField('Kostenträger'), payer);
     }
-    await searchAndSelect(
-      tester,
-      find.widgetWithText(TextField, 'Kunde'),
-      clientName,
-    );
+    await searchAndSelect(tester, _createField('Kunde'), clientName);
   }
 
   testWidgets(
@@ -240,16 +237,8 @@ void main() {
         reason: 'no client chosen yet',
       );
 
-      await searchAndSelect(
-        tester,
-        find.widgetWithText(TextField, 'Kostenträger'),
-        'Kasse',
-      );
-      await searchAndSelect(
-        tester,
-        find.widgetWithText(TextField, 'Kunde'),
-        'Karl Kunde',
-      );
+      await searchAndSelect(tester, _createField('Kostenträger'), 'Kasse');
+      await searchAndSelect(tester, _createField('Kunde'), 'Karl Kunde');
 
       final now = DateTime.now();
       final preview = live.calls.singleWhere(
