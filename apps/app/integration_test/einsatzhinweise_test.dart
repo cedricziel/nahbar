@@ -1,17 +1,18 @@
-import 'story.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
+
+import '../test/support/visit_hints.dart';
 
 void main() {
-  setUpStories();
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  setUpVisitHints();
 
   // Story: einsatzhinweise: Kundenhinweis vor dem Start in der App
-  pending(
+  testWidgets(
     'Kundenhinweis vor dem Start in der App',
-    'Kundenhinweise fehlen im Einsatzdetail',
+    showsCareHintBeforeStart,
   );
 
   // Story: einsatzhinweise: Hinweis in der Wochenübersicht
-  pending(
-    'Hinweis in der Wochenübersicht',
-    'Hinweis der Teamleitung fehlt in der Wochenübersicht',
-  );
+  testWidgets('Hinweis in der Wochenübersicht', showsTeamHintInDayAndWeek);
 }

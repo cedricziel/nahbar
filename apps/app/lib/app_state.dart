@@ -2369,6 +2369,29 @@ class AppState extends ChangeNotifier implements ImportService {
     );
   }
 
+  Future<void> updateVisitHint(Assignment slot, String hint) async {
+    void apply() {
+      if (slot.teamHint != hint && slot.publishState == 'published') {
+        slot.publishState = 'changed';
+      }
+      slot.teamHint = hint;
+    }
+
+    if (!connected) {
+      apply();
+      notifyListeners();
+      return;
+    }
+    final session = currentUser;
+    final week = scheduleWeek;
+    await _save(
+      'schedule',
+      () => _api.updateVisitHint(slot.visitId!, hint),
+      (_) => apply(),
+    );
+    await _refreshSchedule(session, week);
+  }
+
   /// Records that the office telephoned the client about a substitute.
   Future<void> markClientInformed(Assignment slot) async {
     if (!connected) {

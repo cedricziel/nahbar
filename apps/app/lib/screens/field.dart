@@ -21,6 +21,7 @@ import 'password.dart';
 import 'shell.dart' show NotificationsButton;
 import 'sync_conflicts.dart';
 import 'visit_correction.dart';
+import 'visit_contacts.dart';
 import 'history.dart';
 import 'work_day_card.dart';
 
@@ -661,6 +662,8 @@ class _FieldVisitCardState extends State<_FieldVisitCard> {
                 ),
               ],
             ),
+            if (visit.careHints.isNotEmpty || visit.teamHint.isNotEmpty)
+              _VisitHints(visit),
             const SizedBox(height: 10),
             if (visit.status == 'planned' || visit.status == 'in_progress')
               SizedBox(
@@ -1030,6 +1033,11 @@ class _WeekVisitRow extends StatelessWidget {
                   ),
                   if (visit.address.isNotEmpty)
                     Text(visit.address, style: AppText.small),
+                  if (visit.teamHint.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(visit.teamHint, style: AppText.small),
+                    ),
                   if (visit.publishState == 'changed')
                     const Padding(
                       padding: EdgeInsets.only(top: 4),
@@ -1146,6 +1154,36 @@ class _ProfileTab extends StatelessWidget {
   }
 }
 
+class _VisitHints extends StatelessWidget {
+  const _VisitHints(this.visit);
+  final Visit visit;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    margin: const EdgeInsets.symmetric(vertical: 8),
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(
+      color: NahbarColors.amber.withValues(alpha: 0.12),
+      borderRadius: BorderRadius.circular(10),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (visit.careHints.isNotEmpty) ...[
+          const Text('Kundenhinweis', style: AppText.label),
+          Text(visit.careHints),
+        ],
+        if (visit.careHints.isNotEmpty && visit.teamHint.isNotEmpty)
+          const SizedBox(height: 8),
+        if (visit.teamHint.isNotEmpty) ...[
+          const Text('Einsatzhinweis', style: AppText.label),
+          Text(visit.teamHint),
+        ],
+      ],
+    ),
+  );
+}
+
 class VisitDetailPage extends StatefulWidget {
   const VisitDetailPage({super.key, required this.visitId});
   final String visitId;
@@ -1236,6 +1274,8 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
         overview: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            if (visit.careHints.isNotEmpty || visit.teamHint.isNotEmpty)
+              _VisitHints(visit),
             Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
@@ -1303,7 +1343,7 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
                             running ? Icons.pause : Icons.play_arrow,
                             size: 18,
                           ),
-                          label: Text(running ? 'Läuft' : 'Starten'),
+                          label: Text(running ? 'Läuft' : 'Einsatz starten'),
                           style: FilledButton.styleFrom(
                             backgroundColor: Colors.white,
                             foregroundColor: NahbarColors.teal,
@@ -1346,6 +1386,8 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
               ),
             ),
             const SizedBox(height: 12),
+            if (visit.clientPhone.isNotEmpty || visit.clientContacts.isNotEmpty)
+              VisitContacts(visit),
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(

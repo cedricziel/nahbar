@@ -65,6 +65,7 @@ Client clientFromJson(Json row) => Client(
   plannedHours: row.decimal('plannedHours'),
   actualHours: row.decimal('actualHours'),
   notes: row.text('notes'),
+  careHints: row.text('careHints'),
   insuranceNumber: row.text('insuranceNumber'),
   endDate: row.optionalDay('endDate'),
   assignmentValidFrom: row.optionalDay('assignmentValidFrom'),
@@ -72,18 +73,15 @@ Client clientFromJson(Json row) => Client(
   substituteWanted: row['substituteWanted'] != false,
   preferredEmployeeIds: _stringList(row['preferredEmployeeIds']),
   excludedEmployeeIds: _stringList(row['excludedEmployeeIds']),
-  contacts: row
-      .rows('contacts')
-      .map(
-        (contact) => ClientContact(
-          name: contact.text('name'),
-          relation: contact.text('relation'),
-          phone: contact.text('phone'),
-          email: contact.text('email'),
-          authorized: contact['authorized'] == true,
-        ),
-      )
-      .toList(),
+  contacts: row.rows('contacts').map(_contactFromJson).toList(),
+);
+
+ClientContact _contactFromJson(Json row) => ClientContact(
+  name: row.text('name'),
+  relation: row.text('relation'),
+  phone: row.text('phone'),
+  email: row.text('email'),
+  authorized: row['authorized'] == true,
 );
 
 BudgetSummary budgetSummaryFromJson(Json row) => BudgetSummary(
@@ -127,6 +125,7 @@ Json clientToJson(Client client) => {
   'budgetCents': client.budgetCents,
   'status': client.status,
   'notes': client.notes,
+  'careHints': client.careHints,
   'insuranceNumber': client.insuranceNumber,
   'endDate': _optionalDate(client.endDate),
   'assignmentValidFrom': _optionalDate(client.assignmentValidFrom),
@@ -263,6 +262,7 @@ Assignment assignmentFromJson(Json row, {int color = 0xFF0F766E}) => Assignment(
   notes: row.text('notes'),
   needsSubstitute: row['needsSubstitute'] == true,
   clientPhone: row.text('clientPhone'),
+  teamHint: row.text('teamHint'),
   clientHasApp: row['clientHasApp'] != false,
   clientInformed: row['clientInformed'] == true,
 );
@@ -492,6 +492,9 @@ Visit visitFromJson(Json row) => Visit(
   deviationComment: row.text('deviationComment'),
   publishedAt: row.timestamp('publishedAt'),
   clientPhone: row.text('clientPhone'),
+  teamHint: row.text('teamHint'),
+  careHints: row.text('careHints'),
+  clientContacts: row.rows('clientContacts').map(_contactFromJson).toList(),
   clientHasApp: row['clientHasApp'] != false,
   clientInformedAt: row.timestamp('clientInformedAt'),
 );

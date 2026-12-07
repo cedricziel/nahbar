@@ -1,17 +1,31 @@
-import 'story.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
+
+import '../test/support/visit_hints.dart';
 
 void main() {
-  setUpStories();
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  setUpVisitHints();
 
   // Story: feldkontakte: Kontaktanzeige in der Feld-App
-  pending(
+  testWidgets(
     'Kontaktanzeige in der Feld-App',
-    'Die Feld-App zeigt keine Kontakte und Angehörigen',
+    showsVisitContacts,
+    variant: clipboardPlatform,
   );
 
   // Story: feldkontakte: Anruf mit unterdrückter Nummer
-  pending(
+  testWidgets(
     'Anruf mit unterdrückter Nummer',
-    'Anruf per Tipp fehlt; der Anruf selbst ist im Headless-Lauf nicht prüfbar',
+    handsSuppressedNumberToDialer,
+    variant: mobilePlatforms,
+    skip: kIsWeb,
+  );
+
+  testWidgets(
+    'Telefonnummer kopieren',
+    copiesNumberWhenDialingUnavailable,
+    variant: clipboardPlatform,
   );
 }

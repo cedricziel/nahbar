@@ -709,6 +709,14 @@ class ApiClient {
         await _request('/visits/$visitId/substitute-suggestions'),
       );
 
+  Future<void> updateVisitHint(String visitId, String hint) async {
+    await _request(
+      '/visits/$visitId/hint',
+      method: 'PUT',
+      data: {'hint': hint},
+    );
+  }
+
   /// Marks a client without app access as informed by phone.
   Future<Visit> markClientInformed(String visitId) async =>
       visitFromJson(await _request('/visits/$visitId/client-informed'));

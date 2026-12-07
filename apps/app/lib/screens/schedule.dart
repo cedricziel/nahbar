@@ -10,6 +10,7 @@ import '../schedule_conflicts.dart';
 import '../schedule_filter.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'form_dialog.dart';
 import 'history.dart';
 import 'import_wizard.dart';
 import 'visit_correction.dart';
@@ -1560,7 +1561,10 @@ DateTime _mondayOf(DateTime date) =>
 
 /// Offers what a planner can do with the visit behind [slot].
 void showSlotActions(BuildContext context, Assignment slot, DateTime monday) {
-  if (!appState.can('dienstplan.bearbeiten')) return;
+  final canEditPlan = appState.can('dienstplan.bearbeiten');
+  final canEditHint =
+      slot.visitId != null && appState.can('einsaetze.hinweisen');
+  if (!canEditPlan && !canEditHint) return;
   showDialog(
     context: context,
     builder: (dialogContext) => SimpleDialog(
@@ -1569,7 +1573,7 @@ void showSlotActions(BuildContext context, Assignment slot, DateTime monday) {
         style: const TextStyle(fontSize: 15),
       ),
       children: [
-        if (slot.clientNeedsCall)
+        if (canEditPlan && slot.clientNeedsCall)
           ListTile(
             leading: const Icon(
               Icons.phone_outlined,
@@ -1589,20 +1593,33 @@ void showSlotActions(BuildContext context, Assignment slot, DateTime monday) {
             ),
             onTap: () => showClientCallDialog(context, slot),
           ),
-        SimpleDialogOption(
-          onPressed: () {
-            Navigator.pop(dialogContext);
-            showMoveDialog(context, slot, monday);
-          },
-          child: const Text('Bearbeiten/Verschieben'),
-        ),
-        SimpleDialogOption(
-          onPressed: () {
-            Navigator.pop(dialogContext);
-            showSubstituteDialog(context, slot, monday);
-          },
-          child: const Text('Vertretung zuweisen'),
-        ),
+        if (canEditPlan)
+          SimpleDialogOption(
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              showMoveDialog(context, slot, monday);
+            },
+            child: const Text('Bearbeiten/Verschieben'),
+          ),
+        if (canEditPlan)
+          SimpleDialogOption(
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              showSubstituteDialog(context, slot, monday);
+            },
+            child: const Text('Vertretung zuweisen'),
+          ),
+        if (canEditHint)
+          SimpleDialogOption(
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              showDialog<bool>(
+                context: context,
+                builder: (_) => _VisitHintDialog(slot),
+              );
+            },
+            child: const Text('Einsatzhinweis bearbeiten'),
+          ),
         if (appState.canViewChangeLog)
           SimpleDialogOption(
             onPressed: () {
@@ -1630,6 +1647,49 @@ void showSlotActions(BuildContext context, Assignment slot, DateTime monday) {
           ),
       ],
     ),
+  );
+}
+
+class _VisitHintDialog extends StatefulWidget {
+  const _VisitHintDialog(this.slot);
+  final Assignment slot;
+
+  @override
+  State<_VisitHintDialog> createState() => _VisitHintDialogState();
+}
+
+class _VisitHintDialogState extends State<_VisitHintDialog>
+    with SaveFlow<_VisitHintDialog> {
+  late final _hint = TextEditingController(text: widget.slot.teamHint);
+
+  @override
+  void dispose() {
+    _hint.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FormDialog(
+    title: 'Einsatzhinweis bearbeiten',
+    saveLabel: 'Speichern',
+    saving: saving,
+    error: error,
+    history: (entity: 'visit', id: widget.slot.visitId!),
+    onSave: () => submit({
+      if (_hint.text.runes.length > hintMaxLength) 'hint': hintLengthError,
+    }, () => appState.updateVisitHint(widget.slot, _hint.text.trim())),
+    children: [
+      TextField(
+        controller: _hint,
+        minLines: 2,
+        maxLines: 5,
+        maxLength: hintMaxLength,
+        decoration: InputDecoration(
+          labelText: 'Hinweis für die Betreuungskraft',
+          errorText: fieldError('hint'),
+        ),
+      ),
+    ],
   );
 }
 

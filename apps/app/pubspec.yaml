@@ -59,6 +59,7 @@ dependencies:
   file_picker: ^13.4.1
 
 dev_dependencies:
+  url_launcher_platform_interface: ^2.3.2
   flutter_test:
     sdk: flutter
   integration_test:
