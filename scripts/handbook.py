@@ -398,7 +398,7 @@ class Handbook:
             if image and story not in shown:
                 shown.add(story)
                 out += [
-                    f'<img class="journey-shot" src="{SUBPAGE}assets/screens/stories/{image}" alt="{self.story_caption(story)}">',
+                    f'<img class="journey-shot" src="../../assets/screens/stories/{image}" alt="{self.story_caption(story)}">',
                     "",
                     f"*{self.story_caption(story)}*",
                     "",
