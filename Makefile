@@ -17,7 +17,7 @@ help:
 	@echo "make screens – je Story ein Bild für das Handbuch aufnehmen (SCREENSHOTS_BASE_URL, playwright)"
 	@echo "make screens-check – prüfen, dass jede Story ein Bild oder einen Grund ohne Oberfläche hat"
 	@echo "make build   – API und Flutter-Web bauen"
-	@echo "make deploy  – Images ziehen und Stack neu starten (auf Hive ausführen)"
+	@echo "make deploy  – Hinweis: Deploy läuft über die TrueNAS-App matthias2"
 	@echo "make seed    – Demo-Daten in die lokale DB schreiben"
 	@echo "make retention – Standortdaten-Löschjob einmalig ausführen"
 
@@ -107,7 +107,8 @@ retention:
 	cd apps/api && go run ./cmd/retention
 
 deploy:
-	bash deploy/hive/deploy.sh
+	@echo "Hive wird als TrueNAS Custom App verwaltet."
+	@echo "Apps → matthias2 → Images ziehen, dann Redeploy; eine Operation zur Zeit."
 
 db:
 	@echo "Lokale DB: postgres://matthias@localhost:55432/matthias?sslmode=disable"

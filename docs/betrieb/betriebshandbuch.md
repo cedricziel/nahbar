@@ -1,5 +1,10 @@
 # Betriebshandbuch
 
+> **Hive:** Der Stack läuft als TrueNAS Custom App `matthias2`. Einzelbefehle
+> in diesem Handbuch treffen die App-Container mit `docker compose -p
+> ix-matthias2` (exec/run); `up`, `down` und `stop` gehören nicht auf den Host,
+> sondern in TrueNAS Apps. Es gibt nur einen Verwalter des Stacks.
+
 Betrieb von Nahbar (Projekt Matthias) auf Hive. Stand 2026-12-04, Code auf `main` (Commit `2eebd27`).
 
 Für Betreiber und Administratoren. Das Dokument beschreibt, was die Dateien in `deploy/hive/` und der Code tatsächlich tun. Die Befehle für Backup, Restore und Rollback hat der Autor gegen einen lokalen Compose-Stack mit denselben Dateien und Demo-Daten ausgeführt (Docker Compose v5, Postgres 16). Die laufende Instanz auf Hive wurde nicht angefasst. Was daher nur für Hive gilt und nicht belegt ist, steht in Abschnitt 11.
@@ -46,7 +51,7 @@ Zwei Datenbankrollen:
 
 ### 2.1 Datei `.env`
 
-Die `.env` liegt neben `docker-compose.yml` auf Hive (`/mnt/hive/apps/matthias/.env`). Vorlage ist `deploy/hive/.env.example`. Die Datei steht nicht im Repository. `deploy.sh` bricht ab, wenn sie fehlt, und fasst sie nie an. Lege sie mit Rechten `600` an und schreibe keine echten Werte in Tickets, Commits oder Dokumente.
+Die `.env` liegt neben `docker-compose.yml` auf Hive (`/mnt/hive/apps/matthias/.env`). Vorlage ist `deploy/hive/.env.example`. Die Datei steht nicht im Repository und wird nur von der TrueNAS-App gelesen. Lege sie mit Rechten `600` an und schreibe keine echten Werte in Tickets, Commits oder Dokumente.
 
 | Variable                        | Pflicht | Standard in Compose        | Bedeutung                                                                                                                                                 |
 | ------------------------------- | ------- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -132,28 +137,21 @@ Die API kennt weitere Variablen, die Compose nicht durchreicht: `LOGIN_MAX_FAILU
 ### 3.2 Vor dem Deploy
 
 1. Backup ziehen (Abschnitt 5). Der Deploy legt keines an.
-2. Notieren, welche Version läuft: `docker compose images api` zeigt das Tag. Steht dort `main`, hilft das nicht für einen Rollback. Setze deshalb für einen Deploy, den du zurückrollen können willst, `IMAGE_TAG` auf den Commit-SHA und notiere den vorherigen SHA.
+2. Notieren, welche Version läuft: `docker images | grep nahbar-api` zeigt das Tag. Steht dort `main`, hilft das nicht für einen Rollback. Setze deshalb für einen Deploy, den du zurückrollen können willst, `IMAGE_TAG` auf den Commit-SHA und notiere den vorherigen SHA.
 
 ### 3.3 Ausführen
 
 Standardweg über TrueNAS:
 
 1. Hat sich `deploy/hive/docker-compose.yml` geändert, die Datei nach `/mnt/hive/apps/matthias` kopieren.
-2. Die Images der App `matthias` ziehen und die App neu deployen (Web-Oberfläche oder API). `IMAGE_TAG` in der `.env` bestimmt die Version, Standard ist `main`.
+2. In TrueNAS unter Apps die Images der App `matthias2` ziehen und die App neu deployen. `IMAGE_TAG` in der `.env` bestimmt die Version, Standard ist `main`. Immer nur eine Operation gleichzeitig; nach dem Pull warten, bis der Job `SUCCESS` ist.
 
-Mit Shell-Zugang auf Hive (das Skript liegt neben der Compose-Datei):
-
-```bash
-cd /mnt/hive/apps/matthias
-IMAGE_TAG=<Commit-SHA> ./deploy.sh
-```
-
-Das Skript prüft, dass `.env` existiert, führt `docker compose pull` und `docker compose up -d --remove-orphans` aus und ruft `http://127.0.0.1:<Web-Port>/healthz` ab. `/healthz` sagt nur, dass der API-Prozess läuft. Prüfe danach auch `/readyz` (Abschnitt 7). Schlägt der Pull fehl, bricht `docker compose up` ab, bevor Container ersetzt werden, und die laufende Version bleibt aktiv.
+Die App führt Migration und Seed als einmalige Dienste vor der API aus. `/healthz` sagt nur, dass der API-Prozess läuft; prüfe danach auch `/readyz` (Abschnitt 7). Schlägt der Pull fehl, bleibt die laufende Version aktiv. Kein `docker compose` auf dem Host: Es würde ein zweites Projekt neben der App mit eigenem Volume und demselben Port erzeugen.
 
 ### 3.4 Nach dem Deploy
 
-1. `cd /mnt/hive/apps/matthias && docker compose ps`. Erwartet: `postgres`, `api`, `web` laufen, `api` und `postgres` sind `healthy`. `migrate` und `seed` stehen als beendet da.
-2. `docker compose logs migrate`. Erwartet: `migrations applied`.
+1. In TrueNAS Apps den Status der App `matthias2` prüfen (oder `docker ps --filter name=ix-matthias2-`). Erwartet: `postgres`, `api`, `web` laufen, `api` und `postgres` sind `healthy`. `migrate` und `seed` stehen als beendet da.
+2. `docker logs ix-matthias2-migrate-1`. Erwartet: `migrations applied`.
 3. `/readyz` prüfen und einmal anmelden.
 
 ## 4. Migrationen und Seed
@@ -184,7 +182,7 @@ Der Befehl `/app/tenant` im API-Image legt Mandanten an, listet und ändert sie 
 
 ```bash
 cd /mnt/hive/apps/matthias
-dc() { docker compose -p ix-matthias "$@"; }
+dc() { docker compose -p ix-matthias2 "$@"; }
 
 # Neuer Mandant mit erstem Büro-Zugang; gibt einen einmaligen Link aus
 dc run --rm migrate /app/tenant create --name "Betreuung Beispiel GmbH" \
@@ -350,19 +348,19 @@ In dasselbe Volume zurückspielen (versehentlich gelöschte oder veränderte Dat
 
 ## 6. Rollback
 
-Die Images sind pro Commit unveränderlich getaggt, ein Rollback ist ein Deploy des vorherigen Tags. Das Skript `deploy.sh` legt weder Backups an noch speichert es Versionen; die Versionsangabe steht in `IMAGE_TAG`.
+Die Images sind pro Commit unveränderlich getaggt, ein Rollback ist ein Deploy des vorherigen Tags. Die TrueNAS-App legt keine Backups an; die Versionsangabe steht in `IMAGE_TAG`.
 
 ### Anwendung zurückrollen
 
 1. Entscheiden, auf welchen Commit zurück: der bei Abschnitt 3.2 notierte SHA, oder ein früherer Commit von `main` aus der Commit-Liste auf GitHub.
-2. `IMAGE_TAG` in `/mnt/hive/apps/matthias/.env` auf diesen SHA setzen, Images ziehen, App neu deployen. Mit Shell: `IMAGE_TAG=<SHA> ./deploy.sh`. Das Image-Tag muss noch auf ghcr.io liegen.
+2. `IMAGE_TAG` in `/mnt/hive/apps/matthias/.env` auf diesen SHA setzen, in TrueNAS Apps die Images ziehen und die App neu deployen. Das Image-Tag muss noch auf ghcr.io liegen.
 3. Danach Abschnitt 3.4 abarbeiten. Soll Hive wieder dem neuesten Stand folgen, `IMAGE_TAG` auf `main` zurücksetzen.
 
 Die Datenbank wird dabei nicht zurückgesetzt. Das ältere Image arbeitet gegen das neuere Schema. Das ist möglich, weil die Migrationen additiv sind und neue Spalten Standardwerte haben. Der Rollback der Anwendung ist deshalb in der Regel ohne Datenverlust. Das gilt nicht für Funktionen des neueren Stands, die die ältere Version nicht kennt, etwa Statuswerte wie `cancelled` bei Abwesenheiten oder `discarded` bei Fahrten, die das ältere Programm eventuell falsch darstellt.
 
 ### Rollback mit Datenbank
 
-Nur wenn eine Migration oder der neue Code Daten beschädigt hat: Anwendung zurückrollen und die Datenbank aus dem Backup vor dem Deploy wiederherstellen (Abschnitt 5, "Restore aus dem verschlüsselten Backup" oder "Restore einer `pg_dump`-Sicherung"). Alles, was seit dem Backup erfasst wurde, geht verloren. Beim Zurückspielen und dem anschließenden `docker compose up` wendet `migrate` die Migrationen des gerade deployten Codes an. Ein Rollback auf eine ältere Anwendung kennt nur ihre eigenen, eingebetteten Migrationen und lässt neuere unberührt.
+Nur wenn eine Migration oder der neue Code Daten beschädigt hat: Anwendung zurückrollen und die Datenbank aus dem Backup vor dem Deploy wiederherstellen (Abschnitt 5, "Restore aus dem verschlüsselten Backup" oder "Restore einer `pg_dump`-Sicherung"). Alles, was seit dem Backup erfasst wurde, geht verloren. Beim Zurückspielen und dem anschließenden App-Deploy wendet `migrate` die Migrationen des gerade deployten Codes an. Ein Rollback auf eine ältere Anwendung kennt nur ihre eigenen, eingebetteten Migrationen und lässt neuere unberührt.
 
 ### Hinweis zur Migration 004 und API-Schlüsseln
 
