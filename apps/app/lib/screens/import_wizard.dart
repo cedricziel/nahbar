@@ -245,7 +245,7 @@ class _ImportWizardState extends State<ImportWizard> {
   );
 
   Future<void> _downloadLinks() async {
-    final links = _result?.invitationLinks ?? const <InvitationLink>[];
+    final links = _result?.fallbackLinks ?? const <InvitationLink>[];
     if (links.isEmpty) return;
     final base = Uri.base;
     final file = csvDownload('einladungslinks', [
@@ -491,6 +491,10 @@ class _ImportWizardState extends State<ImportWizard> {
 
   Widget _resultBox() {
     final result = _result!;
+    final fallbackCount = result.fallbackLinks.length;
+    final deliveries = result.invitationLinks
+        .where((invitation) => invitation.delivery.isNotEmpty)
+        .toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -499,10 +503,10 @@ class _ImportWizardState extends State<ImportWizard> {
         Text('${result.imported} ${widget.kind.title} importiert.'),
         if (result.accounts > 0)
           Text('${result.accounts} Zugänge angelegt, je mit Einladungslink.'),
-        if (result.invitationLinks.isNotEmpty) ...[
+        if (fallbackCount > 0) ...[
           const SizedBox(height: 10),
           Text(
-            '${result.invitationLinks.length} Einladungen konnten nicht '
+            '$fallbackCount Einladungen konnten nicht '
             'zugestellt werden. Die Linkliste gibt es nur jetzt.',
             style: AppText.small,
           ),
@@ -516,9 +520,43 @@ class _ImportWizardState extends State<ImportWizard> {
             ),
           ),
         ],
+        if (deliveries.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Text('Versandstatus', style: AppText.h3),
+          const SizedBox(height: 6),
+          SizedBox(
+            height: 224,
+            child: ListView.builder(
+              primary: false,
+              itemCount: deliveries.length,
+              itemBuilder: (_, index) {
+                final invitation = deliveries[index];
+                return ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(invitation.name),
+                  subtitle: Text(
+                    [
+                      if (invitation.delivery['email'] case final status?)
+                        'E-Mail · ${_deliveryStatus(status)}',
+                      if (invitation.delivery['sms'] case final status?)
+                        'SMS · ${_deliveryStatus(status)}',
+                    ].join('\n'),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
       ],
     );
   }
+
+  String _deliveryStatus(String status) => switch (status) {
+    'sent' => 'Gesendet',
+    'failed' => 'Fehlgeschlagen',
+    'missing' => 'Nicht hinterlegt',
+    _ => 'Unbekannt',
+  };
 
   Widget _errorBox(String message) => Container(
     padding: const EdgeInsets.all(10),
