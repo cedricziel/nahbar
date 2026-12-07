@@ -367,6 +367,7 @@ class AppState extends ChangeNotifier implements ImportService {
       tenantProfile = demoTenantProfile;
       online = true;
     }
+    _syncRetry?.cancel();
     _demoPending = 2;
     _refreshError = null;
     _fileWipe = _files.clear();
@@ -799,6 +800,9 @@ class AppState extends ChangeNotifier implements ImportService {
 
   List<AttachmentInfo> attachmentsOf(String visitId) =>
       List.unmodifiable(_attachments[visitId] ?? const []);
+
+  bool hasPendingCapture(String visitId) =>
+      queue.any((mutation) => mutation.visitId == visitId);
 
   int pendingAttachmentsOf(String visitId) => queue
       .where((m) => m.action == VisitAction.attachment && m.visitId == visitId)
@@ -1936,12 +1940,14 @@ class AppState extends ChangeNotifier implements ImportService {
 
   Future<void> startVisit(
     String id, {
+    DateTime? startedAt,
     double? lat,
     double? lng,
     double? accuracy,
   }) async {
     if (connected) {
       return _submit(id, VisitAction.checkIn, {
+        'timestamp': ?startedAt?.toUtc().toIso8601String(),
         'lat': ?lat,
         'lng': ?lng,
         'accuracy': ?accuracy,
@@ -2108,6 +2114,7 @@ class AppState extends ChangeNotifier implements ImportService {
           actualEnd: at,
           notes: mutation.payload['notes'] as String?,
           signature: mutation.payload['signatureData'] != null,
+          signatureData: mutation.payload['signatureData'] as String?,
           deviationComment: mutation.payload['deviationComment'] as String?,
         ),
         _ => visit,
@@ -2118,21 +2125,29 @@ class AppState extends ChangeNotifier implements ImportService {
   Future<void> _persist(ApiUser user) => _store.save(user.id, queue, conflicts);
 
   StreamSubscription<bool>? _network;
+  bool _deviceReachable = true;
+  Timer? _syncRetry;
 
-  /// Follows the device's connectivity: the online flag mirrors it, and
-  /// regaining the network sends the queue.
+  /// Pauses retries when the device is offline and sends the queue as soon
+  /// as it reports a connection again.
   void watchConnectivity(Stream<bool> reachable) {
     _network?.cancel();
     _network = reachable.listen((up) {
-      online = up;
+      _deviceReachable = up;
+      if (!up || queue.isEmpty) online = up;
       notifyListeners();
-      if (up && connected) syncNow();
+      if (!up) {
+        _syncRetry?.cancel();
+      } else if (connected) {
+        unawaited(syncNow());
+      }
     });
   }
 
   @override
   void dispose() {
     _network?.cancel();
+    _syncRetry?.cancel();
     super.dispose();
   }
 
@@ -2145,6 +2160,7 @@ class AppState extends ChangeNotifier implements ImportService {
       notifyListeners();
       return Future.value();
     }
+    _syncRetry?.cancel();
     return _draining ??= _drain().whenComplete(() => _draining = null);
   }
 
@@ -2155,11 +2171,17 @@ class AppState extends ChangeNotifier implements ImportService {
       try {
         await _send(mutation, user);
         if (!identical(currentUser, user)) return;
-        online = true;
+        online = _deviceReachable;
       } on ApiError catch (error) {
         if (!identical(currentUser, user)) return;
         if (!_isRefusal(error)) {
-          online = error.status != null;
+          online = _deviceReachable && error.status != null;
+          // The API can recover without a change in the device's network.
+          if (_deviceReachable && error.status != 401) {
+            _syncRetry = Timer(const Duration(seconds: 5), () {
+              unawaited(syncNow());
+            });
+          }
           notifyListeners();
           return;
         }

@@ -601,6 +601,7 @@ class Visit {
   Visit copyWith({
     String? status,
     bool? signature,
+    String? signatureData,
     String? notes,
     DateTime? actualStart,
     DateTime? actualEnd,
@@ -620,7 +621,7 @@ class Visit {
     end: end,
     status: status ?? this.status,
     signature: signature ?? this.signature,
-    signatureData: signatureData,
+    signatureData: signatureData ?? this.signatureData,
     notes: notes ?? this.notes,
     clientId: clientId,
     actualStart: actualStart ?? this.actualStart,

@@ -834,15 +834,17 @@ Future<bool> confirmAction(
     ) ??
     false;
 
-/// A one-line amber hint above content, e.g. a missing signature.
+/// An amber hint with an optional action.
 class WarningNotice extends StatelessWidget {
   const WarningNotice(
     this.text, {
     super.key,
     this.icon = Icons.warning_amber_outlined,
+    this.action,
   });
   final String text;
   final IconData icon;
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -868,6 +870,7 @@ class WarningNotice extends StatelessWidget {
             ),
           ),
         ),
+        if (action case final button?) button,
       ],
     ),
   );
