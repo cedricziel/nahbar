@@ -79,14 +79,13 @@ func (s *Server) forgotPassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	const limitMessage = "too many password reset requests, try again later"
 	limits := s.passwordResets
 	if _, retry, ok := limits.perAddress.Take(s.clientIP(r).String()); !ok {
-		failRateLimited(w, retry, limitMessage)
+		failRateLimited(w, retry, "too many password reset requests, try again later")
 		return
 	}
 	if _, retry, ok := limits.perContact.Take("contact:" + auth.HashToken(req.Email+"|"+req.Phone)); !ok {
-		failRateLimited(w, retry, limitMessage)
+		failRateLimited(w, retry, "too many password reset requests, try again later")
 		return
 	}
 
@@ -99,7 +98,7 @@ func (s *Server) forgotPassword(w http.ResponseWriter, r *http.Request) {
 			s.sendPasswordReset(ctx, requestID, req)
 		})
 	default:
-		failRateLimited(w, time.Second, limitMessage)
+		failRateLimited(w, time.Second, "too many password reset requests, try again later")
 		return
 	}
 	writeJSON(w, http.StatusAccepted, map[string]string{
