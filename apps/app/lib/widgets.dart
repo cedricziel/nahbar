@@ -630,29 +630,6 @@ class InvoiceStatusChip extends StatelessWidget {
   }
 }
 
-class DataTableShell extends StatelessWidget {
-  const DataTableShell({super.key, required this.header, required this.rows});
-  final List<Widget> header;
-  final List<Widget> rows;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-          decoration: BoxDecoration(
-            color: NahbarColors.paper,
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Row(children: header),
-        ),
-        ...rows,
-      ],
-    );
-  }
-}
-
 class Cell extends StatelessWidget {
   const Cell(
     this.child, {
