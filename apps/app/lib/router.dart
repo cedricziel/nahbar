@@ -177,6 +177,7 @@ GoRouter createRouter(String initialLocation) => GoRouter(
         GoRoute(
           path: '/day-review',
           builder: (_, state) => DayReviewPage(
+            key: ValueKey(state.uri.query),
             initialDay: DateTime.tryParse(
               state.uri.queryParameters['date'] ?? '',
             ),
@@ -186,6 +187,7 @@ GoRouter createRouter(String initialLocation) => GoRouter(
         GoRoute(
           path: '/month-release',
           builder: (_, state) => MonthReleasePage(
+            key: ValueKey(state.uri.query),
             initialMonth: DateTime.tryParse(
               '${state.uri.queryParameters['month'] ?? ''}-01',
             ),

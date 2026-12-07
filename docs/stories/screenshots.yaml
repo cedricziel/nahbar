@@ -2,7 +2,11 @@
 #
 # `path` und `demo` bauen die URL: <base>/<path>?demo=<demo>. Der Pfad gewinnt,
 # sobald er einen Bildschirm nennt; `demo` öffnet die passende Demo-Persona.
-# `click` klickt vor dem Auslösen der Aufnahme Texte in der App an (optional).
+# `click` klickt vor dem Auslösen der Aufnahme Texte in der App an; ein Treffer
+# muss da sein. `optional_click` ist dasselbe, darf aber fehlen (z. B. wenn die
+# Demo-Daten an einem Tag keinen Konflikt anbieten). `{today}`, `{monday}` und
+# `{current_month}` in `query` werden beim Aufnehmen auf den aktuellen Tag
+# gesetzt, weil die Demo-Daten um ihn herum entstehen.
 # Stories ohne Oberfläche tragen stattdessen `none` mit einer Begründung.
 #
 # Neu aufnehmen: siehe `make screens` und docs/handbook/README.md.
@@ -54,14 +58,14 @@ S7:
 S8:
   path: /day-review
   demo: "3"
-  query: date=2026-12-07
+  query: date={today}
   persona: Nicole
   viewport: desktop
   caption: "Tagesprüfung mit Plan- und Ist-Zeit sowie hervorgehobenen Abweichungen."
 S9:
   path: /month-release
   demo: "9"
-  query: month=2026-12
+  query: month={current_month}
   persona: Nicole
   viewport: desktop
   caption: "Monatsfreigabe mit offenen Einsätzen und fehlenden Unterschriften."
@@ -88,7 +92,7 @@ S13:
   demo: "5"
   persona: Nicole
   viewport: desktop
-  click: ["Konflikte ansehen"]
+  optional_click: ["Konflikte ansehen"]
   caption: "Dienstplan mit Krankmeldung und Vorschlägen für die Vertretung."
 S14:
   path: /employees

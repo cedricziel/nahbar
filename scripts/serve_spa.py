@@ -26,6 +26,10 @@ def main():
         def do_GET(self):
             path = self.translate_path(self.path)
             if not os.path.exists(path):
+                # A missing file with an extension is a broken asset, not a
+                # route; let the server answer 404 so a broken build is visible.
+                if os.path.splitext(path)[1]:
+                    return super().do_GET()
                 self.path = "/index.html"
             return super().do_GET()
 

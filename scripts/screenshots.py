@@ -20,6 +20,7 @@ import argparse
 import os
 import re
 import sys
+from datetime import date, timedelta
 from pathlib import Path
 from urllib.parse import quote
 
@@ -43,6 +44,21 @@ def catalog_stories():
 
 def image_path(key):
     return OUT / f"{key.lower()}.png"
+
+
+def expand(value):
+    """Fills {today}, {monday} and {current_month} from the capture clock.
+
+    The demo data is generated around the current day, so a hard-coded date in
+    the manifest would show an empty page on the next capture.
+    """
+    today = date.today()
+    monday = today - timedelta(days=today.weekday())
+    return value.format(
+        today=today.isoformat(),
+        monday=monday.isoformat(),
+        current_month=today.strftime("%Y-%m"),
+    )
 
 
 def check():
@@ -95,7 +111,13 @@ def sign_in(page, base_url):
     page.mouse.click(960, 388)
     page.keyboard.type(password, delay=40)
     page.mouse.click(960, 450)
-    page.wait_for_timeout(6_000)
+    try:
+        page.wait_for_url(lambda url: "/login" not in url, timeout=15_000)
+    except Exception as failure:  # noqa: BLE001 - report the login, not the timeout
+        raise RuntimeError(
+            f"login as {email} failed; is the API seeded and reachable from the web app?"
+        ) from failure
+    page.wait_for_timeout(2_000)
 
 
 def navigate(page, path):
@@ -132,7 +154,7 @@ def capture(base_url, only):
             page = context.new_page()
             query = f"demo={quote(str(entry['demo']))}"
             if entry.get("query"):
-                query += f"&{entry['query']}"
+                query += f"&{expand(str(entry['query']))}"
             path = f"{entry['path']}?{query}"
             url = f"{base_url.rstrip('/')}{path}"
             try:
@@ -146,6 +168,13 @@ def capture(base_url, only):
                     enable_semantics(page)
                     page.get_by_text(text, exact=True).first.click(timeout=8_000)
                     page.wait_for_timeout(1_200)
+                for text in entry.get("optional_click") or []:
+                    try:
+                        enable_semantics(page)
+                        page.get_by_text(text, exact=True).first.click(timeout=5_000)
+                        page.wait_for_timeout(1_200)
+                    except Exception:  # noqa: BLE001 - the base screen still counts
+                        print(f"{key}: '{text}' not offered today", file=sys.stderr)
                 page.screenshot(path=image_path(key), animations="disabled")
                 print(f"{key}: {image_path(key).relative_to(ROOT)}")
             except Exception as failure:  # noqa: BLE001 - report every story, keep going
@@ -164,8 +193,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument(
         "--base-url",
-        default="http://127.0.0.1:8088",
-        help="running web app (default: %(default)s)",
+        default=os.environ.get("SCREENSHOTS_BASE_URL", "http://127.0.0.1:8088"),
+        help="running web app (default: $SCREENSHOTS_BASE_URL or %(default)s)",
     )
     parser.add_argument("--only", nargs="*", default=[], help="only these stories, e.g. S1 S13")
     parser.add_argument("--check", action="store_true", help="check coverage, take no screens")

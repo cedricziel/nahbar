@@ -320,12 +320,12 @@ class Handbook:
             title = shorten(story.title, 80)
             if shot.get("none"):
                 out.append(
-                    f'<a class="story-card story-card-text" href="{key.lower()}.md">'
+                    f'<a class="story-card story-card-text" href="../{key.lower()}/">'
                     f"<strong>{key}</strong><span>{title}</span><em>{shot['none']}</em></a>"
                 )
             else:
                 out.append(
-                    f'<a class="story-card" href="{key.lower()}.md">'
+                    f'<a class="story-card" href="../{key.lower()}/">'
                     f'<img src="../../assets/screens/stories/{key.lower()}.png" alt="{shot.get("caption", "")}">'
                     f"<strong>{key}</strong><span>{title}</span></a>"
                 )
