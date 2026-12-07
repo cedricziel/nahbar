@@ -104,6 +104,8 @@ class Handbook:
                 story = step.get("story")
                 if story not in self.stories:
                     sys.exit(f"{where}: unknown story {story!r}")
+                if not self.screens.get(story):
+                    sys.exit(f"{where}: {story} has no screenshot entry")
                 ak = step.get("ak")
                 if ak and ak not in self.stories[story].aks:
                     sys.exit(f"{where}: {story} has no {ak}")
@@ -323,24 +325,44 @@ class Handbook:
             "",
         ]
 
+    def story_image(self, key):
+        """The first screenshot of a story, or None when it has no screen."""
+        shot = self.screens.get(key) or {}
+        if shot.get("none"):
+            return None
+        if shot.get("shots"):
+            return f"{key.lower()}-1.png" if shot["shots"] else None
+        return f"{key.lower()}.png" if shot.get("caption") else None
+
+    def story_caption(self, key):
+        shot = self.screens.get(key) or {}
+        if shot.get("shots"):
+            return shot["shots"][0].get("caption", "") if shot["shots"] else ""
+        return shot.get("caption", "")
+
     def journey_index(self):
-        rows = [
-            (
+        rows = []
+        for journey in self.journeys:
+            image = self.story_image(journey["steps"][0]["story"])
+            thumb = (
+                f'<img class="journey-thumb" src="{SUBPAGE}assets/screens/stories/{image}" alt="">'
+                if image else "–"
+            )
+            rows.append((
                 f"[{journey['title']}]({journey['key']}.md)",
+                thumb,
                 self.persona_link(journey["persona"]),
                 str(len(journey["steps"])),
                 progress(self.journey_status(journey)),
-            )
-            for journey in self.journeys
-        ]
+            ))
         return "\n".join([
             "# Abläufe",
             "",
             "Ein Ablauf verbindet die Stories einer Persona zu dem, was sie an einem Tag, in einer Woche "
-            "oder bei einem Abschluss tatsächlich tut. Jeder Schritt nennt Story und Akzeptanzkriterium; "
-            "der Stand kommt aus denselben Tests wie das Board.",
+            "oder bei einem Abschluss tatsächlich tut. Jeder Schritt nennt Story und Akzeptanzkriterium und "
+            "zeigt den Bildschirm; der Stand kommt aus denselben Tests wie das Board.",
             "",
-            *table(["Ablauf", "Persona", "Schritte", "Stand"], rows),
+            *table(["Ablauf", "Bild", "Persona", "Schritte", "Stand"], rows),
             "",
         ]) + "\n"
 
@@ -357,6 +379,7 @@ class Handbook:
             "## Schritte",
             "",
         ]
+        shown = set()
         for index, step in enumerate(journey["steps"], 1):
             story, ak = step["story"], step.get("ak")
             out += [f"### {index}. {step.get('title') or story}", "", step.get("text", ""), ""]
@@ -370,7 +393,17 @@ class Handbook:
                     f"[**{story}**]({SUBPAGE}stories/{story.lower()}.md) "
                     f"{progress(self.data['stories'][story])}"
                 )
-            out += ["", f"*{self.stories[story].title}*", "", "---", ""]
+            out += ["", f"*{self.stories[story].title}*", ""]
+            image = self.story_image(story)
+            if image and story not in shown:
+                shown.add(story)
+                out += [
+                    f'<img class="journey-shot" src="{SUBPAGE}assets/screens/stories/{image}" alt="{self.story_caption(story)}">',
+                    "",
+                    f"*{self.story_caption(story)}*",
+                    "",
+                ]
+            out += ["---", ""]
         return "\n".join(out) + "\n"
 
     def story_shot(self, key):
