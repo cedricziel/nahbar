@@ -569,6 +569,13 @@ func (s *Server) ensureVisits(r *http.Request, tenantID, assignmentID string) {
 	if err != nil || !active {
 		return
 	}
+	// validFrom and validTo arrive as UTC midnight dates; the loop below works
+	// in the service zone, where they must be local midnights too.
+	validFrom = truncateDay(validFrom.In(time.Local))
+	if validTo != nil {
+		local := truncateDay(validTo.In(time.Local))
+		validTo = &local
+	}
 	from := truncateDay(time.Now()).AddDate(0, 0, -14)
 	if validFrom.After(from) {
 		from = validFrom
