@@ -327,16 +327,18 @@ func archive(ctx context.Context, db DB, tenantID string, p Plan, now time.Time)
 	}
 	if p.Kind == Client {
 		return run(ctx, db, append([]stmt{
-			q(`UPDATE clients SET archived_at=$3, status='ended', phone='', email='', notes='', contacts='[]'
+			q(`UPDATE clients SET archived_at=$3, status='ended', phone='', email='', notes='', care_hints='', contacts='[]'
 			 WHERE tenant_id=$1 AND id=$2`, tenantID, p.ID, now),
 			q(`UPDATE assignments SET notes='' WHERE tenant_id=$1 AND client_id=$2`, tenantID, p.ID),
+			q(`UPDATE visits SET team_hint='' WHERE tenant_id=$1 AND client_id=$2`, tenantID, p.ID),
 			q(`DELETE FROM invoices WHERE tenant_id=$1 AND client_id=$2 AND status='draft'`, tenantID, p.ID),
 			deleteNotices(tenantID, p),
 			scrubAbsenceAudit(p),
 			q(`DELETE FROM client_absences WHERE tenant_id=$1 AND client_id=$2`, tenantID, p.ID),
 			q(`SELECT erase_logins($1::uuid, NULL)`, p.ID),
-			rows.scrub(tenantID, "client", "phone", "email", "notes", "contacts"),
+			rows.scrub(tenantID, "client", "phone", "email", "notes", "care_hints", "contacts"),
 			rows.scrub(tenantID, "assignment", "notes"),
+			rows.scrub(tenantID, "visit", "team_hint"),
 		}, append(rows.forget(tenantID, "invoice", "invoice_line", "client_absence"), rows.loginsErased(tenantID)...)...)...)
 	}
 	return run(ctx, db, append([]stmt{
@@ -357,12 +359,12 @@ func eraseCareRecords(ctx context.Context, db DB, tenantID string, p Plan, now t
 	}
 	return run(ctx, db, append([]stmt{
 		q(`SELECT erase_visit_attachments($1::uuid)`, p.ID),
-		q(`UPDATE visits SET notes='', signature_data='', photo_urls='[]', voice_note_url='', status_reason=''
+		q(`UPDATE visits SET notes='', team_hint='', signature_data='', photo_urls='[]', voice_note_url='', status_reason=''
 		 WHERE tenant_id=$1 AND client_id=$2`, tenantID, p.ID),
 		q(`UPDATE care_proofs SET signature_data='' WHERE tenant_id=$1 AND client_id=$2`, tenantID, p.ID),
 		q(`UPDATE clients SET care_records_erased_at=$3 WHERE tenant_id=$1 AND id=$2`, tenantID, p.ID, now),
 	}, append(rows.forget(tenantID, "visit_attachment"),
-		rows.scrub(tenantID, "visit", "notes", "signature_data", "photo_urls", "voice_note_url", "status_reason"))...)...)
+		rows.scrub(tenantID, "visit", "notes", "team_hint", "signature_data", "photo_urls", "voice_note_url", "status_reason"))...)...)
 }
 
 // GeneralLabel maps a stored trip label (column col of trips, joined with
@@ -391,12 +393,12 @@ func anonymize(ctx context.Context, db DB, tenantID string, p Plan, now time.Tim
 			 WHERE tenant_id=$1 AND client_id=$2`, tenantID, p.ID),
 			q(`UPDATE clients c SET first_name='`+anonymousFirstName+`', last_name='K-' || left(c.id::text, 8),
 			        birth_date='`+anonymousBirthDate+`', care_level=0, street='', zip='', city='',
-			        lat=t.office_lat, lng=t.office_lng, phone='', email='', notes='', contacts='[]',
+			        lat=t.office_lat, lng=t.office_lng, phone='', email='', notes='', care_hints='', contacts='[]',
 			        insurance_number='', anonymized_at=$3
 			 FROM tenants t WHERE t.id=c.tenant_id AND c.tenant_id=$1 AND c.id=$2`, tenantID, p.ID, now),
 		}, append(rows.forget(tenantID, "client_document"),
 			rows.scrub(tenantID, "client", "first_name", "last_name", "birth_date", "care_level",
-				"street", "zip", "city", "lat", "lng", "phone", "email", "notes", "contacts", "insurance_number"))...)...)
+				"street", "zip", "city", "lat", "lng", "phone", "email", "notes", "care_hints", "contacts", "insurance_number"))...)...)
 	}
 	return run(ctx, db,
 		q(`UPDATE trips t SET from_label=`+GeneralLabel("t.from_label")+`, to_label=`+GeneralLabel("t.to_label")+`,

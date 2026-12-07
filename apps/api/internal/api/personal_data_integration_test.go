@@ -184,10 +184,10 @@ func TestClientWithoutEvidenceIsDeleted(t *testing.T) {
 func TestClientWithInvoiceIsArchivedAndReadOnly(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
-	e.exec(t, `UPDATE clients SET phone='0211 123', email='karl@example.org', notes='mag Kaffee',
+	e.exec(t, `UPDATE clients SET phone='0211 123', email='karl@example.org', notes='mag Kaffee', care_hints='Hund im Haus',
 		contacts='[{"name":"Tochter Anna"}]', status='ended', end_date=CURRENT_DATE - 1 WHERE id=$1`, fx.ClientID)
 	visit := e.addVisit(t, fx, fx.ClientID, "completed", time.Now().AddDate(0, -2, 0), 60)
-	e.exec(t, `UPDATE visits SET notes='Blutdruck gemessen' WHERE id=$1`, visit)
+	e.exec(t, `UPDATE visits SET notes='Blutdruck gemessen', team_hint='Einkaufsfahrt' WHERE id=$1`, visit)
 	invoice := e.addIssuedInvoice(t, fx, fx.ClientID, visit, time.Now().AddDate(0, -1, 0), 3000)
 	path := "/api/v1/clients/" + fx.ClientID + "/erasure"
 
@@ -201,6 +201,14 @@ func TestClientWithInvoiceIsArchivedAndReadOnly(t *testing.T) {
 	got := e.expect(t, 200, "GET", "/api/v1/clients/"+fx.ClientID, fx.Tokens["office"], nil)
 	if got["phone"] != "" || got["email"] != "" || got["notes"] != "" || len(got["contacts"].([]any)) != 0 || got["archivedAt"] == nil {
 		t.Errorf("archived client keeps data without retention duty: %v", got)
+	}
+	if got["careHints"] != nil || e.scalar(t, `SELECT team_hint FROM visits WHERE id=$1`, visit) != "" {
+		t.Error("archived client still has operational hints")
+	}
+	if count := e.scalar(t, `SELECT count(*)::text FROM entity_changes WHERE tenant_id=$1
+		AND ((entity_id=$2 AND (before ->> 'care_hints' <> '' OR after ->> 'care_hints' <> ''))
+		  OR (entity_id=$3 AND (before ->> 'team_hint' <> '' OR after ->> 'team_hint' <> '')))`, fx.ID, fx.ClientID, visit); count != "0" {
+		t.Errorf("history contains hints in %s entries after archiving", count)
 	}
 	if got["lastName"] != "Kunde" || got["insuranceNumber"] != "A123456780" {
 		t.Errorf("archived client lost billing data: %v", got)
@@ -223,6 +231,7 @@ func TestClientWithInvoiceIsArchivedAndReadOnly(t *testing.T) {
 	}
 	body := clientBody()
 	e.expect(t, 409, "PUT", "/api/v1/clients/"+fx.ClientID, fx.Tokens["office"], body)
+	e.expect(t, 409, "PUT", "/api/v1/visits/"+visit+"/hint", fx.Tokens["office"], map[string]string{"hint": "Einkauf"})
 	e.expect(t, 404, "POST", "/api/v1/assignments", fx.Tokens["office"], map[string]any{
 		"clientId": fx.ClientID, "employeeId": fx.EmployeeID, "serviceTypeId": fx.ServiceID,
 		"weekday": 1, "startTime": "09:00", "endTime": "10:00", "validFrom": time.Now().Format(dayLayout),

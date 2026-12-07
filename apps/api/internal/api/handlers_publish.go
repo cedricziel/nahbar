@@ -288,17 +288,17 @@ func missingQualifications(current, substitute string, day time.Time) []string {
 	return missing
 }
 
-// visitCarry remembers the publication a regenerated visit inherits from the
-// visit it replaces.
 type visitCarry struct {
 	Day         string
-	PublishedAt time.Time
+	PublishedAt *time.Time
+	ClientID    string
+	TeamHint    string
 }
 
 func (s *Server) snapshotFutureVisits(r *http.Request, tenantID, assignmentID string, previousEnd *time.Time) []visitCarry {
 	rows, err := s.q(r).Query(r.Context(), `
-		SELECT to_char(planned_start,'YYYY-MM-DD'), published_at FROM visits
-		WHERE `+regenerableVisitsSQL+` AND published_at IS NOT NULL`, tenantID, assignmentID, previousEnd)
+		SELECT to_char(planned_start,'YYYY-MM-DD'), published_at, client_id::text, team_hint FROM visits
+		WHERE `+regenerableVisitsSQL+` ORDER BY id FOR UPDATE`, tenantID, assignmentID, previousEnd)
 	if err != nil {
 		return nil
 	}
@@ -306,22 +306,22 @@ func (s *Server) snapshotFutureVisits(r *http.Request, tenantID, assignmentID st
 	var out []visitCarry
 	for rows.Next() {
 		var v visitCarry
-		if rows.Scan(&v.Day, &v.PublishedAt) == nil {
+		if rows.Scan(&v.Day, &v.PublishedAt, &v.ClientID, &v.TeamHint) == nil && (v.PublishedAt != nil || v.TeamHint != "") {
 			out = append(out, v)
 		}
 	}
 	return out
 }
 
-// restoreVisitState re-applies publication to the regenerated visit of the
-// same week, which differs in day when the weekday changed, and flags it as
-// changed.
+// A series edit can regenerate a visit on another day of the same week.
+// Its hint follows the visit only if it still concerns the same client.
 func (s *Server) restoreVisitState(r *http.Request, tenantID, assignmentID string, carry []visitCarry) {
 	for _, v := range carry {
 		_, _ = s.q(r).Exec(r.Context(), `
-			UPDATE visits SET published_at=$1, changed=true
+			UPDATE visits SET published_at=$1, changed=($1::timestamptz IS NOT NULL),
+				team_hint=CASE WHEN client_id=$5 THEN $6 ELSE team_hint END
 			WHERE tenant_id=$2 AND assignment_id=$3 AND published_at IS NULL
 			  AND planned_start::date BETWEEN date_trunc('week', $4::date)::date AND date_trunc('week', $4::date)::date + 6`,
-			v.PublishedAt, tenantID, assignmentID, v.Day)
+			v.PublishedAt, tenantID, assignmentID, v.Day, v.ClientID, v.TeamHint)
 	}
 }

@@ -93,6 +93,7 @@ var permissions = []Permission{
 
 	{Key: "einsaetze.lesen", Name: "Einsätze ansehen", Module: "einsaetze", Scopes: allTeamOwn},
 	{Key: "einsaetze.durchfuehren", Name: "Einsätze durchführen", Module: "einsaetze", Scopes: allTeamOwn},
+	{Key: "einsaetze.hinweisen", Name: "Einsatzhinweise bearbeiten", Module: "einsaetze", Scopes: allTeam},
 	{Key: "einsaetze.umplanen", Name: "Einsätze umplanen und vertreten", Module: "einsaetze", Scopes: allTeam},
 	{Key: "einsaetze.korrigieren", Name: "Einsätze absagen, korrigieren und nachtragen", Module: "einsaetze", Scopes: allTeam},
 	{Key: "anhaenge.lesen", Name: "Anhänge ansehen", Module: "einsaetze", Scopes: allTeamOwn},
@@ -167,7 +168,7 @@ var systemRoles = []SystemRole{
 		"mitarbeitende.lesen:alle", "mitarbeitende.bearbeiten", "kataloge.bearbeiten",
 		"bankverbindung.lesen", "datenschutz.verwalten", "aenderungen.lesen", "feiertage.lesen",
 		"dienstplan.lesen:alle", "dienstplan.bearbeiten:alle",
-		"einsaetze.lesen:alle", "einsaetze.durchfuehren:alle", "einsaetze.umplanen:alle",
+		"einsaetze.lesen:alle", "einsaetze.durchfuehren:alle", "einsaetze.umplanen:alle", "einsaetze.hinweisen:alle",
 		"einsaetze.korrigieren:alle", "leistungen.freigeben:alle", "arbeitszeit.korrigieren:alle",
 		"anhaenge.lesen:alle", "anhaenge.hochladen:alle", "leistungsnachweise.lesen:alle",
 		"abwesenheiten.lesen:alle", "abwesenheiten.beantragen:alle", "abwesenheiten.freigeben:alle",
@@ -184,7 +185,7 @@ var systemRoles = []SystemRole{
 	{Key: "teamleitung", Name: "Teamleitung", Legacy: "teamlead", Kind: kindStaff, Grants: []string{
 		"uebersicht.lesen:team", "zugaenge.verwalten:team", "klienten.lesen:alle", "mitarbeitende.lesen:alle",
 		"feiertage.lesen", "dienstplan.lesen:team", "dienstplan.bearbeiten:team",
-		"einsaetze.lesen:team", "einsaetze.durchfuehren:team", "einsaetze.umplanen:team",
+		"einsaetze.lesen:team", "einsaetze.durchfuehren:team", "einsaetze.umplanen:team", "einsaetze.hinweisen:team",
 		"leistungen.freigeben:team", "arbeitszeit.korrigieren:team",
 		"anhaenge.lesen:team", "anhaenge.hochladen:team",
 		"abwesenheiten.lesen:team", "abwesenheiten.beantragen:team", "abwesenheiten.freigeben:team",

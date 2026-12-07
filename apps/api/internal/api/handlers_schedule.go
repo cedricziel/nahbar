@@ -122,7 +122,7 @@ func (s *Server) schedule(w http.ResponseWriter, r *http.Request) {
 		       COALESCE(v.status='planned' AND `+afterExitSQL("v.planned_start", "e.exit_date")+`, false),
 		       c.phone,
 		       EXISTS (SELECT 1 FROM users u WHERE u.tenant_id=c.tenant_id AND u.client_id=c.id AND u.active),
-		       v.client_informed_at IS NOT NULL
+		       v.client_informed_at IS NOT NULL, COALESCE(v.team_hint, '')
 		FROM assignments a
 		JOIN clients c ON c.id=a.client_id
 		JOIN service_types s ON s.id=a.service_type_id
@@ -145,7 +145,7 @@ func (s *Server) schedule(w http.ResponseWriter, r *http.Request) {
 		if err := rows.Scan(&a.ID, &a.ClientID, &a.ClientName, &a.EmployeeID, &a.ServiceTypeID,
 			&a.ServiceName, &a.Weekday, &a.StartTime, &a.EndTime, &a.Notes, &a.ValidFrom, &a.ValidTo,
 			&a.VisitID, &a.PublishState, &a.OriginalEmployeeID, &plannedStart, &plannedEnd, &a.NeedsSubstitute,
-			&a.ClientPhone, &a.ClientHasApp, &a.ClientInformed); err != nil {
+			&a.ClientPhone, &a.ClientHasApp, &a.ClientInformed, &a.TeamHint); err != nil {
 			fail(w, http.StatusInternalServerError, "could not read schedule")
 			return
 		}

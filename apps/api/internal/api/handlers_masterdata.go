@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
@@ -17,7 +18,7 @@ const clientSelect = `
 	       c.street, c.zip, c.city, c.lat, c.lng, c.phone, c.email,
 	       COALESCE(c.payer_id::text,''), COALESCE(p.name,''), c.billing_mode, c.assignment_signed,
 	       c.assignment_valid_from, c.assignment_valid_until, c.budget_cents, c.verhinderung_budget_cents, c.status, c.start_date, c.end_date,
-	       c.notes, c.contacts::text, c.insurance_number, c.archived_at, c.anonymized_at,
+	       c.notes, c.care_hints, c.contacts::text, c.insurance_number, c.archived_at, c.anonymized_at,
 	       COALESCE((SELECT ROUND(SUM(EXTRACT(EPOCH FROM (v.planned_end - v.planned_start)) / 3600.0))
 	                 FROM visits v WHERE v.client_id=c.id AND v.tenant_id=c.tenant_id
 	                 AND v.status IN ('planned','in_progress','completed')
@@ -54,6 +55,7 @@ type clientRequest struct {
 	StartDate               string    `json:"startDate"`
 	EndDate                 *string   `json:"endDate"`
 	Notes                   string    `json:"notes"`
+	CareHints               string    `json:"careHints"`
 	Contacts                []Contact `json:"contacts"`
 	InsuranceNumber         string    `json:"insuranceNumber"`
 	// The three wishes about a substitute; nil keeps the stored value on PUT.
@@ -170,15 +172,15 @@ func (s *Server) createClient(w http.ResponseWriter, r *http.Request) {
 		INSERT INTO clients (tenant_id, first_name, last_name, birth_date, care_level, street, zip, city, lat, lng,
 			phone, email, payer_id, billing_mode, assignment_signed, budget_cents, verhinderung_budget_cents,
 			status, start_date, end_date, notes, contacts, insurance_number, assignment_valid_from, assignment_valid_until,
-			substitute_wanted, preferred_employee_ids, excluded_employee_ids)
+			substitute_wanted, preferred_employee_ids, excluded_employee_ids, care_hints)
 		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,
-			$26,$27::text[]::uuid[],$28::text[]::uuid[])
+			$26,$27::text[]::uuid[],$28::text[]::uuid[],$29)
 		RETURNING id::text`,
 		c.TenantID, req.FirstName, req.LastName, req.BirthDate, req.CareLevel, req.Street, req.Zip, req.City,
 		req.Lat, req.Lng, req.Phone, req.Email, req.PayerID, req.BillingMode, req.AssignmentSigned,
 		req.BudgetCents, req.VerhinderungBudgetCents, req.Status, start, end, req.Notes, string(contacts), req.InsuranceNumber,
 		nilIfEmpty(derefString(req.AssignmentValidFrom)), nilIfEmpty(derefString(req.AssignmentValidUntil)),
-		wanted, req.PreferredEmployeeIDs, req.ExcludedEmployeeIDs).Scan(&id)
+		wanted, req.PreferredEmployeeIDs, req.ExcludedEmployeeIDs, req.CareHints).Scan(&id)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not create client")
 		return
@@ -242,13 +244,13 @@ func (s *Server) updateClient(w http.ResponseWriter, r *http.Request) {
 			lat=$8, lng=$9, phone=$10, email=$11, payer_id=$12, billing_mode=$13, assignment_signed=$14,
 			budget_cents=$15, verhinderung_budget_cents=$16, status=$17, start_date=$18, end_date=$19,
 			notes=$20, contacts=$21, insurance_number=$22, assignment_valid_from=$25, assignment_valid_until=$26,
-			substitute_wanted=$27, preferred_employee_ids=$28::text[]::uuid[], excluded_employee_ids=$29::text[]::uuid[]
+			substitute_wanted=$27, preferred_employee_ids=$28::text[]::uuid[], excluded_employee_ids=$29::text[]::uuid[], care_hints=$30
 		WHERE tenant_id=$23 AND id=$24`,
 		req.FirstName, req.LastName, req.BirthDate, req.CareLevel, req.Street, req.Zip, req.City,
 		req.Lat, req.Lng, req.Phone, req.Email, req.PayerID, req.BillingMode, req.AssignmentSigned,
 		req.BudgetCents, req.VerhinderungBudgetCents, req.Status, start, end, req.Notes, string(contacts), req.InsuranceNumber,
 		c.TenantID, id, nilIfEmpty(derefString(req.AssignmentValidFrom)), nilIfEmpty(derefString(req.AssignmentValidUntil)),
-		req.SubstituteWanted == nil || *req.SubstituteWanted, req.PreferredEmployeeIDs, req.ExcludedEmployeeIDs)
+		req.SubstituteWanted == nil || *req.SubstituteWanted, req.PreferredEmployeeIDs, req.ExcludedEmployeeIDs, req.CareHints)
 	if err != nil || tag.RowsAffected() == 0 {
 		fail(w, http.StatusInternalServerError, "could not update client")
 		return
@@ -274,7 +276,7 @@ func (c Client) request() clientRequest {
 		Phone: c.Phone, Email: c.Email, BillingMode: c.BillingMode,
 		AssignmentSigned: c.AssignmentSigned, BudgetCents: c.BudgetCents,
 		VerhinderungBudgetCents: c.VerhinderungBudgetCents, Status: c.Status,
-		StartDate: c.StartDate.Format(dayLayout), Notes: c.Notes, Contacts: c.Contacts,
+		StartDate: c.StartDate.Format(dayLayout), Notes: c.Notes, CareHints: c.CareHints, Contacts: c.Contacts,
 		InsuranceNumber:     c.InsuranceNumber,
 		AssignmentValidFrom: formatOptionalDate(c.AssignmentValidFrom), AssignmentValidUntil: formatOptionalDate(c.AssignmentValidUntil),
 		SubstituteWanted: c.SubstituteWanted, PreferredEmployeeIDs: c.PreferredEmployeeIDs, ExcludedEmployeeIDs: c.ExcludedEmployeeIDs,
@@ -399,6 +401,7 @@ func (s *Server) loadClient(r *http.Request, id string) (Client, error) {
 // Field staff and team leads without the right never see whom a client prefers.
 func clientFor(c *Caller, item Client) Client {
 	if !can(c, "klienten.bearbeiten") {
+		item.CareHints = ""
 		item.SubstituteWanted = nil
 		item.PreferredEmployeeIDs = nil
 		item.ExcludedEmployeeIDs = nil
@@ -414,7 +417,7 @@ func scanClient(row interface{ Scan(...any) error }) (Client, error) {
 		&item.Street, &item.Zip, &item.City, &item.Lat, &item.Lng, &item.Phone, &item.Email,
 		&item.PayerID, &item.PayerName, &item.BillingMode, &item.AssignmentSigned,
 		&item.AssignmentValidFrom, &item.AssignmentValidUntil, &item.BudgetCents, &item.VerhinderungBudgetCents, &item.Status, &item.StartDate, &item.EndDate,
-		&item.Notes, &contacts, &item.InsuranceNumber, &item.ArchivedAt, &item.AnonymizedAt, &item.PlannedHours, &item.ActualHours,
+		&item.Notes, &item.CareHints, &contacts, &item.InsuranceNumber, &item.ArchivedAt, &item.AnonymizedAt, &item.PlannedHours, &item.ActualHours,
 		&item.SubstituteWanted, &item.PreferredEmployeeIDs, &item.ExcludedEmployeeIDs,
 	)
 	if err != nil {
@@ -467,6 +470,7 @@ func (req *clientRequest) settleContractEnd() {
 
 func validateClient(req clientRequest) fieldErrors {
 	errs := fieldErrors{}
+	errs.ensure(utf8.RuneCountInString(req.CareHints) <= maxHintLength, "careHints", "too_long")
 	errs.require("firstName", req.FirstName)
 	errs.require("lastName", req.LastName)
 	errs.ensure(len(req.FirstName) <= 100, "firstName", "invalid")
@@ -521,11 +525,16 @@ func validateClient(req clientRequest) fieldErrors {
 // failClientValidation answers a broken client payload, with the German wording
 // the form shows at the one field whose rule needs explaining.
 func failClientValidation(w http.ResponseWriter, errs fieldErrors) {
+	messages := map[string]string{}
 	if errs["excludedEmployeeIds"] == "duplicate" {
+		messages["excludedEmployeeIds"] = "Diese Betreuungskraft ist zugleich als bevorzugt eingetragen."
+	}
+	if errs["careHints"] == "too_long" {
+		messages["careHints"] = hintLengthMessage
+	}
+	if len(messages) > 0 {
 		writeJSON(w, http.StatusUnprocessableEntity, map[string]any{
-			"error":    "validation failed",
-			"fields":   errs,
-			"messages": map[string]string{"excludedEmployeeIds": "Diese Betreuungskraft ist zugleich als bevorzugt eingetragen."},
+			"error": "validation failed", "fields": errs, "messages": messages,
 		})
 		return
 	}
