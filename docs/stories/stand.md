@@ -15,11 +15,11 @@ Ein AK ist erfüllt, wenn jedes Szenario, das es beschreibt, einen Story-Test ha
 
 | Bereich | Erfüllt | Anteil |
 |---|---|---|
-| Board, alle AK | 46/68 | 67 % |
-| Board, Phase 1 | 45/67 | 67 % |
+| Board, alle AK | 52/68 | 76 % |
+| Board, Phase 1 | 51/67 | 76 % |
 | Board, Phase 2 | 0/0 | – |
 | Board, Phase 3 | 1/1 | 100 % |
-| Spec-Backlog (Szenarien ohne Story-Bezug) | 17/650 | 2 % |
+| Spec-Backlog (Szenarien ohne Story-Bezug) | 18/650 | 2 % |
 
 ## Jobs
 
@@ -29,14 +29,14 @@ Ein AK ist erfüllt, wenn jedes Szenario, das es beschreibt, einen Story-Test ha
 | J2 | 10/13 | Mitarbeiter: Wenn ich eine Leistung erbracht habe, will ich sie mobil dokumentieren und quittieren lassen, damit sie abrechenbar ist. |
 | J3 | 8/9 | Mitarbeiter: Wenn ich zwischen Kunden fahre, will ich Fahrten automatisch erfasst haben, damit meine Fahrtkosten korrekt abgerechnet werden. |
 | J4 | 22/25 | Teamleitung: Wenn Kunden versorgt werden müssen, will ich Einsätze planen und freigeben, damit alle Termine abgedeckt sind. |
-| J5 | 0/4 | Verwaltung: Wenn ein neuer Kunde kommt, will ich Kunde und Kostenträger anlegen, damit Leistungen geplant und abgerechnet werden können. |
+| J5 | 4/4 | Verwaltung: Wenn ein neuer Kunde kommt, will ich Kunde und Kostenträger anlegen, damit Leistungen geplant und abgerechnet werden können. |
 | J6 | 8/8 | Verwaltung: Wenn der Monat abgeschlossen ist, will ich Leistungen inkl. SGB-XI-Budget abrechnen und Rechnungen per E-Mail oder TI versenden. |
 | J7 | 0/0 | Verwaltung: Wenn Zahlungen eingehen, will ich Avise und Bankexporte automatisch zuordnen und offene Posten mahnen, damit der Cashflow stimmt. |
 | J8 | 0/0 | Verwaltung: Wenn Mitarbeiter Dokumente schicken (Bescheid, Kostenzusage), will ich sie direkt beim Kunden ablegen. |
-| J9 | 8/11 | Teamleitung/Verwaltung: Ich will Dienstpläne, Zeiterfassung, Arbeitszeitkonten und Verträge an einem Ort führen. |
+| J9 | 10/11 | Teamleitung/Verwaltung: Ich will Dienstpläne, Zeiterfassung, Arbeitszeitkonten und Verträge an einem Ort führen. |
 | J10 | 0/0 | Geschäftsführung: Ich will Produktivität, Rentabilität und Cashflow jederzeit sehen, auch unterwegs auf dem iPad. |
 | J11 | 4/4 | Kunde: Ich will meine nächsten Termine, Rechnungen und mein SGB-XI-Budget sehen und Leistungen freigeben. |
-| J12 | 10/22 | Betrieb: Ich will Zugänge sicher vergeben und entziehen, Bestandsdaten übernehmen und Daten gesichert wissen. |
+| J12 | 16/22 | Betrieb: Ich will Zugänge sicher vergeben und entziehen, Bestandsdaten übernehmen und Daten gesichert wissen. |
 
 ## Stories
 
@@ -270,14 +270,14 @@ Phase 1 · Jobs J4 · 4/4 AK erfüllt
 
 ### S14: Matthias legt einen neuen Mitarbeiter an, das System erzeugt Zugangsdaten; Nicole richtet die App mit ihm ein
 
-Phase 1 · Jobs J9, J12 · 0/2 AK erfüllt
+Phase 1 · Jobs J9, J12 · 2/2 AK erfüllt
 
-- ⏸ **AK1** Mitarbeiterdaten per CSV-Import einpflegen.
-  - ⏸ [csv-import: Mitarbeitende importieren](../../openspec/changes/csv-import/specs/csv-import/spec.md)
-- ⏸ **AK2** Für alle importierten Mitarbeiter werden Zugangsdaten für die App erzeugt.
-  - ⏸ [csv-import: Einladungslinks nur einmal](../../openspec/changes/csv-import/specs/csv-import/spec.md)
-  - ⏸ [csv-import: Vergebene E-Mail-Adresse](../../openspec/changes/csv-import/specs/csv-import/spec.md)
-  - ⏸ [csv-import: Zugänge für alle importierten Mitarbeitenden](../../openspec/changes/csv-import/specs/csv-import/spec.md)
+- ✅ **AK1** Mitarbeiterdaten per CSV-Import einpflegen.
+  - ✅ [csv-import: Mitarbeitende importieren](../../openspec/changes/csv-import/specs/csv-import/spec.md)
+- ✅ **AK2** Für alle importierten Mitarbeiter werden Zugangsdaten für die App erzeugt.
+  - ✅ [csv-import: Einladungslinks nur einmal](../../openspec/changes/csv-import/specs/csv-import/spec.md)
+  - ✅ [csv-import: Vergebene E-Mail-Adresse](../../openspec/changes/csv-import/specs/csv-import/spec.md)
+  - ✅ [csv-import: Zugänge für alle importierten Mitarbeitenden](../../openspec/changes/csv-import/specs/csv-import/spec.md)
 
 ### S15: Petra sieht in der App die Kontaktdaten ihrer Kunden und deren Angehörigen und kann sie direkt anrufen
 
@@ -348,21 +348,21 @@ Phase 1 · Jobs J12 · 3/3 AK erfüllt
 
 ### S19: Bestandsdaten aus dem Altsystem übernehmen
 
-Phase 1 · Jobs J5, J12 · 0/4 AK erfüllt
+Phase 1 · Jobs J5, J12 · 4/4 AK erfüllt
 
-- ⏸ **AK1** Kunden per CSV-Import übernehmen, mit Feld-Mapping und Vorschau.
-  - ⏸ [csv-import: Kunden importieren](../../openspec/changes/csv-import/specs/csv-import/spec.md)
-  - ⏸ [csv-import: Pflichtfeld ohne Spalte](../../openspec/changes/csv-import/specs/csv-import/spec.md)
-  - ⏸ [csv-import: Spalten zuordnen und Vorschau](../../openspec/changes/csv-import/specs/csv-import/spec.md)
-- ⏸ **AK2** Laufende Einsatzpläne per CSV-Import übernehmen.
-  - ⏸ [csv-import: Laufende Serien importieren](../../openspec/changes/csv-import/specs/csv-import/spec.md)
-- ⏸ **AK3** Feld-Mappings als Preset speichern und wiederverwenden.
-  - ⏸ [csv-import: Preset mit fehlender Spalte](../../openspec/changes/csv-import/specs/csv-import/spec.md)
-  - ⏸ [csv-import: Preset speichern und wiederverwenden](../../openspec/changes/csv-import/specs/csv-import/spec.md)
-- ⏸ **AK4** Plausibilitätsprüfung vor dem Import; fehlerhafte Zeilen werden gemeldet, nichts wird halb importiert.
-  - ⏸ [csv-import: Bestehender Kunde in der Datei](../../openspec/changes/csv-import/specs/csv-import/spec.md)
-  - ⏸ [csv-import: Eine fehlerhafte Zeile verhindert den Import](../../openspec/changes/csv-import/specs/csv-import/spec.md)
-  - ⏸ [csv-import: Serie mit unbekanntem Kunden](../../openspec/changes/csv-import/specs/csv-import/spec.md)
+- ✅ **AK1** Kunden per CSV-Import übernehmen, mit Feld-Mapping und Vorschau.
+  - ✅ [csv-import: Kunden importieren](../../openspec/changes/csv-import/specs/csv-import/spec.md)
+  - ✅ [csv-import: Pflichtfeld ohne Spalte](../../openspec/changes/csv-import/specs/csv-import/spec.md)
+  - ✅ [csv-import: Spalten zuordnen und Vorschau](../../openspec/changes/csv-import/specs/csv-import/spec.md)
+- ✅ **AK2** Laufende Einsatzpläne per CSV-Import übernehmen.
+  - ✅ [csv-import: Laufende Serien importieren](../../openspec/changes/csv-import/specs/csv-import/spec.md)
+- ✅ **AK3** Feld-Mappings als Preset speichern und wiederverwenden.
+  - ✅ [csv-import: Preset mit fehlender Spalte](../../openspec/changes/csv-import/specs/csv-import/spec.md)
+  - ✅ [csv-import: Preset speichern und wiederverwenden](../../openspec/changes/csv-import/specs/csv-import/spec.md)
+- ✅ **AK4** Plausibilitätsprüfung vor dem Import; fehlerhafte Zeilen werden gemeldet, nichts wird halb importiert.
+  - ✅ [csv-import: Bestehender Kunde in der Datei](../../openspec/changes/csv-import/specs/csv-import/spec.md)
+  - ✅ [csv-import: Eine fehlerhafte Zeile verhindert den Import](../../openspec/changes/csv-import/specs/csv-import/spec.md)
+  - ✅ [csv-import: Serie mit unbekanntem Kunden](../../openspec/changes/csv-import/specs/csv-import/spec.md)
 
 ### S20: Rollen und Rechte
 

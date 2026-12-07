@@ -1,0 +1,719 @@
+package api
+
+import (
+	"encoding/base64"
+	"errors"
+	"net/http"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"matthias/api/internal/csvimport"
+	"matthias/api/internal/fieldcheck"
+)
+
+// importRequest carries the file as text plus the chosen mapping. The API
+// never stores the content, neither here nor on the way to the preview.
+type importRequest struct {
+	FileName string `json:"fileName"`
+	// Content is the CSV text of tests and scripts; ContentBase64 carries the
+	// raw bytes of the app's file, so Windows-1252 survives the JSON transport.
+	Content       string            `json:"content"`
+	ContentBase64 string            `json:"contentBase64"`
+	Mapping       map[string]string `json:"mapping"`
+	PresetID      string            `json:"presetId"`
+}
+
+type importIssue struct {
+	Row    int    `json:"row"`
+	Column string `json:"column"`
+	Reason string `json:"reason"`
+}
+
+type importLink struct {
+	Name      string    `json:"name"`
+	Email     string    `json:"email"`
+	Token     string    `json:"token"`
+	ExpiresAt time.Time `json:"expiresAt"`
+}
+
+type importFieldInfo struct {
+	Key      string `json:"key"`
+	Label    string `json:"label"`
+	Required bool   `json:"required"`
+}
+
+type importPreview struct {
+	Kind           string              `json:"kind"`
+	Fields         []importFieldInfo   `json:"fields"`
+	FileName       string              `json:"fileName"`
+	Columns        []string            `json:"columns"`
+	Input          string              `json:"input"`
+	Delimiter      string              `json:"delimiter"`
+	Mapping        map[string]string   `json:"mapping"`
+	MissingFields  []string            `json:"missingFields"`
+	MissingColumns []string            `json:"missingColumns"`
+	Message        string              `json:"message,omitempty"`
+	Rows           []map[string]string `json:"rows"`
+	TotalRows      int                 `json:"totalRows"`
+	ErrorCount     int                 `json:"errorCount"`
+	ErrorRows      int                 `json:"errorRows"`
+	Errors         []importIssue       `json:"errors"`
+}
+
+type importResult struct {
+	Kind            string        `json:"kind"`
+	FileName        string        `json:"fileName"`
+	Imported        int           `json:"imported"`
+	Accounts        int           `json:"accounts"`
+	Errors          []importIssue `json:"errors"`
+	InvitationLinks []importLink  `json:"invitationLinks"`
+}
+
+const (
+	importPreviewRows = 20
+	importMaxIssues   = 200
+	// importBodyBytes leaves room for the escaped 5 MB file inside JSON.
+	importBodyBytes = 12 << 20
+)
+
+type plannedClient struct {
+	row int
+	req clientRequest
+}
+
+type plannedEmployee struct {
+	row int
+	req employeeRequest
+}
+
+type plannedAssignment struct {
+	row          int
+	req          assignmentRequest
+	clientName   string
+	employeeName string
+	serviceName  string
+}
+
+// plannedSlot is a series already planned within the file, so overlaps inside
+// the file are caught before anything is written.
+type plannedSlot struct {
+	employeeID string
+	weekday    int
+	start, end string
+	from, to   *time.Time
+	row        int
+}
+
+type importPlan struct {
+	s              *Server
+	kind           *importKind
+	table          *csvimport.Table
+	mapping        map[string]string
+	missingFields  []string
+	missingColumns []string
+	message        string
+	issues         []importIssue
+	preview        []map[string]string
+
+	clients     []plannedClient
+	employees   []plannedEmployee
+	assignments []plannedAssignment
+	slots       []plannedSlot
+}
+
+func (p *importPlan) addIssue(row int, column, reason string) {
+	for _, issue := range p.issues {
+		if issue.Row == row && issue.Column == column {
+			return
+		}
+	}
+	if len(p.issues) < importMaxIssues {
+		p.issues = append(p.issues, importIssue{Row: row, Column: column, Reason: reason})
+	}
+}
+
+func (p *importPlan) addFieldIssues(row int, errs fieldErrors) {
+	fields := make([]string, 0, len(errs))
+	for field := range errs {
+		fields = append(fields, field)
+	}
+	sortStrings(fields)
+	for _, field := range fields {
+		p.addIssue(row, p.kind.column(p.mapping, field), importReason(field, errs[field]))
+	}
+}
+
+func importReason(field, code string) string {
+	switch code {
+	case "required":
+		return "Pflichtfeld"
+	case "duplicate":
+		return "Wert bereits vergeben"
+	case "out_of_range":
+		return "Wert außerhalb des erlaubten Bereichs"
+	case "before_start":
+		return "Liegt vor dem Eintrittsdatum"
+	case "invalid":
+		switch field {
+		case "email":
+			return "Ungültige E-Mail-Adresse"
+		case "zip":
+			return "Ungültige Postleitzahl"
+		case "insuranceNumber":
+			return "Ungültige Versichertennummer"
+		case "birthDate":
+			return "Ungültiges Datum (erwartet TT.MM.JJJJ)"
+		}
+	}
+	return "Ungültige Eingabe"
+}
+
+// planImport decodes the file, applies the preset and mapping, and checks every
+// row with the rules of the manual entry. It writes nothing.
+func (s *Server) planImport(r *http.Request, kind *importKind, req importRequest) (*importPlan, error) {
+	wanted := map[string]string{}
+	blocked := map[string]bool{}
+	if req.PresetID != "" {
+		preset, err := s.loadImportPreset(r, req.PresetID, kind.Key)
+		if err != nil {
+			return nil, err
+		}
+		for field, column := range preset.Mapping {
+			wanted[field] = column
+		}
+	}
+	data := []byte(req.Content)
+	if req.ContentBase64 != "" {
+		decoded, err := base64.StdEncoding.DecodeString(req.ContentBase64)
+		if err != nil {
+			return nil, errors.New("die Datei ist nicht lesbar")
+		}
+		data = decoded
+	}
+	table, err := csvimport.Read(data)
+	if err != nil {
+		return nil, err
+	}
+	for field, column := range req.Mapping {
+		if _, known := kind.field(field); known {
+			wanted[field] = strings.TrimSpace(column)
+		}
+	}
+	mapping, missing := kind.resolveMapping(table.Columns, wanted)
+	for _, field := range importSortedKeys(wanted) {
+		if _, ok := mapping[field]; !ok && wanted[field] != "" {
+			blocked[field] = true
+		}
+	}
+	for field, column := range kind.suggestMapping(table.Columns) {
+		if _, set := mapping[field]; set || blocked[field] {
+			continue
+		}
+		mapping[field] = column
+	}
+	p := &importPlan{s: s, kind: kind, table: table, mapping: mapping, missingColumns: missing,
+		issues: []importIssue{}, preview: []map[string]string{}}
+	p.missingFields = kind.missingRequired(mapping)
+	if len(p.missingFields) > 0 {
+		parts := make([]string, 0, len(p.missingFields))
+		for _, label := range p.missingFields {
+			parts = append(parts, label+" ist keiner Spalte zugeordnet")
+		}
+		p.message = strings.Join(parts, "; ")
+		return p, nil
+	}
+	for i, raw := range table.Rows {
+		row := kind.readRow(i+1, raw, mapping, table.Columns)
+		switch kind.Key {
+		case "clients":
+			p.planClient(r, row)
+		case "employees":
+			p.planEmployee(r, row)
+		case "assignments":
+			p.planAssignment(r, row)
+		}
+	}
+	return p, nil
+}
+
+func (p *importPlan) keepPreview(row map[string]string) {
+	if len(p.preview) < importPreviewRows {
+		p.preview = append(p.preview, row)
+	}
+}
+
+func (p *importPlan) planClient(r *http.Request, row importRow) {
+	s := p.s
+	req := clientRequest{
+		FirstName: row.get("firstName"),
+		LastName:  row.get("lastName"),
+		Street:    row.get("street"),
+		Zip:       row.get("zip"),
+		City:      row.get("city"),
+		Phone:     row.get("phone"),
+		Email:     row.get("email"),
+		Notes:     row.get("notes"),
+	}
+	req.BillingMode, req.Status = "private", "active"
+	if raw := row.get("birthDate"); raw != "" {
+		if birth, err := csvimport.Date(raw); err != nil {
+			p.addIssue(row.Number, p.kind.column(p.mapping, "birthDate"), "Ungültiges Datum (erwartet TT.MM.JJJJ)")
+		} else {
+			req.BirthDate = birth.Format(dayLayout)
+		}
+	}
+	if raw := row.get("careLevel"); raw != "" {
+		level, err := strconv.Atoi(strings.TrimSpace(raw))
+		if err != nil {
+			p.addIssue(row.Number, p.kind.column(p.mapping, "careLevel"), "Ungültiger Pflegegrad")
+		}
+		req.CareLevel = level
+	}
+	req.InsuranceNumber = strings.ToUpper(strings.TrimSpace(row.get("insuranceNumber")))
+	for field, key := range map[string]string{"startDate": "startDate", "endDate": "endDate"} {
+		if raw := row.get(field); raw != "" {
+			parsed, err := csvimport.Date(raw)
+			if err != nil {
+				p.addIssue(row.Number, p.kind.column(p.mapping, field), "Ungültiges Datum (erwartet TT.MM.JJJJ)")
+				continue
+			}
+			value := parsed.Format(dayLayout)
+			if key == "startDate" {
+				req.StartDate = value
+			} else {
+				req.EndDate = &value
+			}
+		}
+	}
+	req.normalize()
+	p.addFieldIssues(row.Number, validateClient(req))
+
+	if req.InsuranceNumber != "" || (req.FirstName != "" && req.LastName != "" && req.BirthDate != "") {
+		exists, err := s.clientImportDuplicate(r, req)
+		if err != nil {
+			p.addIssue(row.Number, p.kind.column(p.mapping, "lastName"), "Prüfung auf Dubletten fehlgeschlagen")
+		} else if exists {
+			column := "insuranceNumber"
+			if req.InsuranceNumber != "" {
+				column = "insuranceNumber"
+			} else {
+				column = "lastName"
+			}
+			p.addIssue(row.Number, p.kind.column(p.mapping, column), "Kunde existiert bereits")
+		}
+		if inFile := p.clientFileDuplicate(req); inFile {
+			p.addIssue(row.Number, p.kind.column(p.mapping, "lastName"), "Kunde existiert bereits")
+		}
+	}
+	p.keepPreview(map[string]string{
+		"Nachname":           req.LastName,
+		"Vorname":            req.FirstName,
+		"Geburtsdatum":       req.BirthDate,
+		"Pflegegrad":         strconv.Itoa(req.CareLevel),
+		"Straße":             req.Street,
+		"PLZ":                req.Zip,
+		"Ort":                req.City,
+		"Telefon":            req.Phone,
+		"E-Mail":             req.Email,
+		"Versichertennummer": req.InsuranceNumber,
+		"Beginn":             req.StartDate,
+		"Ende":               derefString(req.EndDate),
+		"Notizen":            req.Notes,
+	})
+	p.clients = append(p.clients, plannedClient{row: row.Number, req: req})
+}
+
+func (s *Server) clientImportDuplicate(r *http.Request, req clientRequest) (bool, error) {
+	if req.InsuranceNumber == "" && (req.FirstName == "" || req.LastName == "" || req.BirthDate == "") {
+		return false, nil
+	}
+	var exists bool
+	err := s.q(r).QueryRow(r.Context(), `
+		SELECT EXISTS (SELECT 1 FROM clients
+			WHERE tenant_id=$1 AND archived_at IS NULL AND (
+				($2 <> '' AND insurance_number = $2) OR
+				(NULLIF($5,'') IS NOT NULL AND lower(first_name)=lower($3) AND lower(last_name)=lower($4) AND birth_date=NULLIF($5,'')::date)))`,
+		claimsFrom(r.Context()).TenantID, req.InsuranceNumber, req.FirstName, req.LastName, req.BirthDate).Scan(&exists)
+	return exists, err
+}
+
+func (p *importPlan) clientFileDuplicate(req clientRequest) bool {
+	key := strings.ToLower(req.InsuranceNumber)
+	if key == "" {
+		key = strings.ToLower(req.FirstName) + "|" + strings.ToLower(req.LastName) + "|" + req.BirthDate
+	}
+	for _, planned := range p.clients {
+		other := strings.ToLower(planned.req.InsuranceNumber)
+		if other == "" {
+			other = strings.ToLower(planned.req.FirstName) + "|" + strings.ToLower(planned.req.LastName) + "|" + planned.req.BirthDate
+		}
+		if other == key {
+			return true
+		}
+	}
+	return false
+}
+
+func (p *importPlan) planEmployee(r *http.Request, row importRow) {
+	s := p.s
+	req := employeeRequest{
+		FirstName:      row.get("firstName"),
+		LastName:       row.get("lastName"),
+		Email:          strings.ToLower(row.get("email")),
+		Phone:          row.get("phone"),
+		EmploymentType: importEmploymentType(row.get("employmentType")),
+		WeeklyHours:    20,
+		Team:           row.get("team"),
+		Location:       row.get("location"),
+		Active:         true,
+	}
+	if raw := row.get("weeklyHours"); raw != "" {
+		hours, err := csvimport.Number(raw)
+		if err != nil {
+			p.addIssue(row.Number, p.kind.column(p.mapping, "weeklyHours"), "Ungültige Wochenstunden")
+		}
+		req.WeeklyHours = hours
+	}
+	if raw := row.get("vacationDays"); raw != "" {
+		days, err := csvimport.Number(raw)
+		if err != nil {
+			p.addIssue(row.Number, p.kind.column(p.mapping, "vacationDays"), "Ungültige Urlaubstage")
+		}
+		req.VacationDays = days
+	}
+	for _, field := range []string{"startDate", "exitDate"} {
+		raw := row.get(field)
+		if raw == "" {
+			continue
+		}
+		parsed, err := csvimport.Date(raw)
+		if err != nil {
+			p.addIssue(row.Number, p.kind.column(p.mapping, field), "Ungültiges Datum (erwartet TT.MM.JJJJ)")
+			continue
+		}
+		value := parsed.Format(dayLayout)
+		if field == "startDate" {
+			req.StartDate = value
+		} else {
+			req.ExitDate = &value
+		}
+	}
+	if req.Email == "" {
+		p.addIssue(row.Number, p.kind.column(p.mapping, "email"), "Pflichtfeld")
+	}
+	p.addFieldIssues(row.Number, validateEmployee(req))
+
+	if req.Email != "" && fieldcheck.Email.MatchString(req.Email) {
+		var used bool
+		if err := s.q(r).QueryRow(r.Context(), `SELECT email_in_use($1)`, req.Email).Scan(&used); err != nil {
+			p.addIssue(row.Number, p.kind.column(p.mapping, "email"), "Prüfung der E-Mail-Adresse fehlgeschlagen")
+		} else if used || p.employeeFileDuplicate(req.Email) {
+			p.addIssue(row.Number, p.kind.column(p.mapping, "email"), "E-Mail-Adresse schon vergeben")
+		}
+	}
+	p.keepPreview(map[string]string{
+		"Nachname":          req.LastName,
+		"Vorname":           req.FirstName,
+		"E-Mail":            req.Email,
+		"Telefon":           req.Phone,
+		"Beschäftigungsart": req.EmploymentType,
+		"Wochenstunden":     strconv.FormatFloat(req.WeeklyHours, 'f', -1, 64),
+		"Urlaubstage":       strconv.FormatFloat(req.VacationDays, 'f', -1, 64),
+		"Team":              req.Team,
+		"Standort":          req.Location,
+		"Beginn":            req.StartDate,
+		"Austrittsdatum":    derefString(req.ExitDate),
+	})
+	p.employees = append(p.employees, plannedEmployee{row: row.Number, req: req})
+}
+
+func (p *importPlan) employeeFileDuplicate(email string) bool {
+	for _, planned := range p.employees {
+		if planned.req.Email != "" && strings.EqualFold(planned.req.Email, email) {
+			return true
+		}
+	}
+	return false
+}
+
+// importEmploymentType accepts the API keys and the German labels of the
+// employment types; anything else stays as sent so validation reports it.
+func importEmploymentType(value string) string {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "", "teilzeit", "part_time", "part time", "part-time":
+		return "part_time"
+	case "vollzeit", "full_time", "full time", "full-time":
+		return "full_time"
+	case "minijob", "geringfügig", "geringfuegig":
+		return "minijob"
+	case "ehrenamt", "honorary":
+		return "honorary"
+	}
+	return value
+}
+
+func (p *importPlan) planAssignment(r *http.Request, row importRow) {
+	s := p.s
+	req := assignmentRequest{Active: true, Notes: row.get("notes")}
+	clientID, clientName, reason := s.resolveImportClient(r, row.get("client"))
+	if reason != "" {
+		p.addIssue(row.Number, p.kind.column(p.mapping, "client"), reason)
+	}
+	employeeID, employeeName, reason := s.resolveImportEmployee(r, row.get("employee"))
+	if reason != "" {
+		p.addIssue(row.Number, p.kind.column(p.mapping, "employee"), reason)
+	}
+	serviceID, serviceName, err := s.resolveImportServiceType(r, row.get("serviceType"))
+	if err != nil {
+		p.addIssue(row.Number, p.kind.column(p.mapping, "serviceType"), err.Error())
+	}
+	if weekday, err := csvimport.Weekday(row.get("weekday")); err != nil {
+		p.addIssue(row.Number, p.kind.column(p.mapping, "weekday"), "Ungültiger Wochentag")
+	} else {
+		req.Weekday = weekday
+	}
+	if start, err := csvimport.Clock(row.get("startTime")); err != nil {
+		p.addIssue(row.Number, p.kind.column(p.mapping, "startTime"), "Ungültige Uhrzeit (erwartet HH:MM)")
+	} else {
+		req.StartTime = start
+	}
+	if end, err := csvimport.Clock(row.get("endTime")); err != nil {
+		p.addIssue(row.Number, p.kind.column(p.mapping, "endTime"), "Ungültige Uhrzeit (erwartet HH:MM)")
+	} else {
+		req.EndTime = end
+	}
+	if raw := row.get("validFrom"); raw != "" {
+		if from, err := csvimport.Date(raw); err != nil {
+			p.addIssue(row.Number, p.kind.column(p.mapping, "validFrom"), "Ungültiges Datum (erwartet TT.MM.JJJJ)")
+		} else {
+			req.ValidFrom = from.Format(dayLayout)
+		}
+	}
+	if raw := row.get("validTo"); raw != "" {
+		if to, err := csvimport.Date(raw); err != nil {
+			p.addIssue(row.Number, p.kind.column(p.mapping, "validTo"), "Ungültiges Datum (erwartet TT.MM.JJJJ)")
+		} else {
+			value := to.Format(dayLayout)
+			req.ValidTo = &value
+		}
+	}
+	p.keepPreview(map[string]string{
+		"Kunde":          clientName,
+		"Mitarbeiter:in": employeeName,
+		"Wochentag":      weekdayLabel(req.Weekday),
+		"Beginn":         req.StartTime,
+		"Ende":           req.EndTime,
+		"Gültig ab":      req.ValidFrom,
+		"Gültig bis":     derefString(req.ValidTo),
+		"Leistungsart":   serviceName,
+		"Notizen":        req.Notes,
+	})
+	if clientID != "" {
+		req.ClientID = clientID
+	}
+	if employeeID != "" {
+		req.EmployeeID = employeeID
+	}
+	if serviceID != "" {
+		req.ServiceTypeID = serviceID
+	}
+	p.assignments = append(p.assignments, plannedAssignment{row: row.Number, req: req, clientName: clientName,
+		employeeName: employeeName, serviceName: serviceName})
+	if clientID == "" || employeeID == "" || serviceID == "" || req.Weekday == 0 || req.StartTime == "" || req.EndTime == "" || req.ValidFrom == "" {
+		return
+	}
+	if p.slotOverlaps(req) {
+		p.addIssue(row.Number, p.kind.column(p.mapping, "employee"), "Mitarbeiter:in hat bereits einen überschneidenden Einsatz in der Datei")
+	}
+	p.slots = append(p.slots, plannedSlot{employeeID: employeeID, weekday: req.Weekday, start: req.StartTime,
+		end: req.EndTime, from: parseDatePtr(req.ValidFrom), to: parseDatePtr(derefString(req.ValidTo)), row: row.Number})
+	conflicts, _, err := s.validateAssignment(r, req, "")
+	if err != nil {
+		p.addIssue(row.Number, p.kind.column(p.mapping, "employee"), "Konfliktprüfung fehlgeschlagen")
+		return
+	}
+	for _, conflict := range conflicts {
+		p.addIssue(row.Number, p.kind.column(p.mapping, conflictColumn(conflict)), conflict)
+	}
+}
+
+func conflictColumn(conflict string) string {
+	switch {
+	case strings.Contains(conflict, "Kunde"), strings.Contains(conflict, "Einsatz beginnt"), strings.Contains(conflict, "Einsatz endet"):
+		return "client"
+	case strings.Contains(conflict, "Wochentag"):
+		return "weekday"
+	case strings.Contains(conflict, "Ende muss"):
+		return "endTime"
+	}
+	return "employee"
+}
+
+func (p *importPlan) slotOverlaps(req assignmentRequest) bool {
+	from, to := parseDatePtr(req.ValidFrom), parseDatePtr(derefString(req.ValidTo))
+	for _, slot := range p.slots {
+		if slot.employeeID != req.EmployeeID || slot.weekday != req.Weekday {
+			continue
+		}
+		if slot.start >= req.EndTime || slot.end <= req.StartTime {
+			continue
+		}
+		if !rangesOverlap(from, to, slot.from, slot.to) {
+			continue
+		}
+		return true
+	}
+	return false
+}
+
+func rangesOverlap(aFrom, aTo, bFrom, bTo *time.Time) bool {
+	if aFrom == nil || bFrom == nil {
+		return true
+	}
+	if aTo != nil && aTo.Before(*bFrom) {
+		return false
+	}
+	if bTo != nil && bTo.Before(*aFrom) {
+		return false
+	}
+	return true
+}
+
+func parseDatePtr(value string) *time.Time {
+	if value == "" {
+		return nil
+	}
+	parsed, err := parseDate(value)
+	if err != nil {
+		return nil
+	}
+	return &parsed
+}
+
+func weekdayLabel(weekday int) string {
+	names := []string{"", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"}
+	if weekday < 1 || weekday > 7 {
+		return ""
+	}
+	return names[weekday]
+}
+
+func (s *Server) resolveImportClient(r *http.Request, value string) (string, string, string) {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return "", "", "Pflichtfeld"
+	}
+	if mustUUID(value) {
+		var name string
+		err := s.q(r).QueryRow(r.Context(), `SELECT first_name || ' ' || last_name FROM clients
+			WHERE tenant_id=$1 AND id=$2::uuid AND archived_at IS NULL`, claimsFrom(r.Context()).TenantID, value).Scan(&name)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return "", "", "Kunde nicht gefunden"
+		}
+		if err != nil {
+			return "", "", "Kunde nicht gefunden"
+		}
+		return value, name, ""
+	}
+	rows, err := s.q(r).Query(r.Context(), `
+		SELECT id::text, first_name, last_name FROM clients
+		WHERE tenant_id=$1 AND archived_at IS NULL AND (
+			lower(first_name || ' ' || last_name)=lower($2) OR
+			lower(last_name || ' ' || first_name)=lower($2) OR
+			lower(last_name || ', ' || first_name)=lower($2))`,
+		claimsFrom(r.Context()).TenantID, value)
+	if err != nil {
+		return "", "", "Kunde nicht gefunden"
+	}
+	defer rows.Close()
+	type clientMatch struct{ id, first, last string }
+	matches := []clientMatch{}
+	for rows.Next() {
+		var match clientMatch
+		if err := rows.Scan(&match.id, &match.first, &match.last); err != nil {
+			return "", "", "Kunde nicht gefunden"
+		}
+		matches = append(matches, match)
+	}
+	switch len(matches) {
+	case 0:
+		return "", "", "Kunde nicht gefunden"
+	case 1:
+		return matches[0].id, matches[0].first + " " + matches[0].last, ""
+	default:
+		return "", "", "Kunde nicht eindeutig"
+	}
+}
+
+func (s *Server) resolveImportEmployee(r *http.Request, value string) (string, string, string) {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return "", "", "Pflichtfeld"
+	}
+	if mustUUID(value) {
+		var name string
+		err := s.q(r).QueryRow(r.Context(), `SELECT first_name || ' ' || last_name FROM employees
+			WHERE tenant_id=$1 AND id=$2::uuid AND archived_at IS NULL`, claimsFrom(r.Context()).TenantID, value).Scan(&name)
+		if err != nil {
+			return "", "", "Mitarbeiter:in nicht gefunden"
+		}
+		return value, name, ""
+	}
+	rows, err := s.q(r).Query(r.Context(), `
+		SELECT id::text, first_name, last_name FROM employees
+		WHERE tenant_id=$1 AND archived_at IS NULL AND (
+			lower(first_name || ' ' || last_name)=lower($2) OR
+			lower(last_name || ' ' || first_name)=lower($2) OR
+			lower(last_name || ', ' || first_name)=lower($2) OR
+			($3 AND lower(email)=lower($2)))`,
+		claimsFrom(r.Context()).TenantID, value, strings.Contains(value, "@"))
+	if err != nil {
+		return "", "", "Mitarbeiter:in nicht gefunden"
+	}
+	defer rows.Close()
+	type match struct{ id, first, last string }
+	matches := []match{}
+	for rows.Next() {
+		var m match
+		if err := rows.Scan(&m.id, &m.first, &m.last); err != nil {
+			return "", "", "Mitarbeiter:in nicht gefunden"
+		}
+		matches = append(matches, m)
+	}
+	switch len(matches) {
+	case 0:
+		return "", "", "Mitarbeiter:in nicht gefunden"
+	case 1:
+		return matches[0].id, matches[0].first + " " + matches[0].last, ""
+	default:
+		return "", "", "Mitarbeiter:in nicht eindeutig"
+	}
+}
+
+func (s *Server) resolveImportServiceType(r *http.Request, value string) (string, string, error) {
+	tenantID := claimsFrom(r.Context()).TenantID
+	value = strings.TrimSpace(value)
+	var id, name string
+	var err error
+	if value == "" {
+		err = s.q(r).QueryRow(r.Context(), `SELECT id::text, name FROM service_types
+			WHERE tenant_id=$1 ORDER BY name, id LIMIT 1`, tenantID).Scan(&id, &name)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return "", "", errors.New("Keine Leistungsart im Mandanten")
+		}
+		return id, name, err
+	}
+	err = s.q(r).QueryRow(r.Context(), `SELECT id::text, name FROM service_types
+		WHERE tenant_id=$1 AND (lower(name)=lower($2) OR lower(code)=lower($2)) ORDER BY name, id LIMIT 1`,
+		tenantID, value).Scan(&id, &name)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", "", errors.New("Leistungsart nicht gefunden")
+	}
+	return id, name, err
+}
+
+func sortStrings(values []string) { sort.Strings(values) }

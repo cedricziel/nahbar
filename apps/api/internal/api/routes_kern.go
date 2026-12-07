@@ -41,10 +41,16 @@ func (s *Server) kernRoutes(m moduleRouter) {
 	m.get("/history/{entity}/{id}", "aenderungen.lesen", s.entityHistory)
 	m.get("/history/{entity}/{id}/{version}", "aenderungen.lesen", s.entityVersion)
 
+	m.get("/import/presets", "", s.listImportPresets)
+	m.post("/import/presets", "", s.saveImportPreset)
+	m.delete("/import/presets/{id}", "", s.deleteImportPreset)
+
 	m.get("/dashboard", "uebersicht.lesen", s.dashboard)
 
 	m.get("/clients", "", s.listClients)
 	m.post("/clients", "klienten.bearbeiten", s.createClient)
+	m.post("/import/clients/preview", "klienten.bearbeiten", s.importPreviewHandler("clients"))
+	m.post("/import/clients", "klienten.bearbeiten", s.importRunHandler("clients"))
 	m.get("/clients/{id}", "", s.getClient)
 	m.put("/clients/{id}", "klienten.bearbeiten", s.updateClient)
 	m.get("/clients/{id}/budget-account", "klienten.lesen", s.getBudgetAccount)
@@ -57,6 +63,8 @@ func (s *Server) kernRoutes(m moduleRouter) {
 
 	m.get("/employees", "", s.listEmployees)
 	m.post("/employees", "mitarbeitende.bearbeiten", s.createEmployee)
+	m.post("/import/employees/preview", "mitarbeitende.bearbeiten", s.importPreviewHandler("employees"))
+	m.post("/import/employees", "mitarbeitende.bearbeiten", s.importRunHandler("employees"))
 	m.get("/employees/{id}", "", s.getEmployee)
 	m.put("/employees/{id}", "mitarbeitende.bearbeiten", s.updateEmployee)
 	m.get("/employees/{id}/export", "datenschutz.verwalten", s.exportPersonalData(erasure.Employee))
