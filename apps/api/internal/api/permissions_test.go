@@ -256,8 +256,8 @@ func TestSystemRolesMapTheLegacyRoles(t *testing.T) {
 			t.Errorf("legacy role %s maps to %q, want %q", legacy, got, key)
 		}
 	}
-	if len(systemRoles) != len(want) {
-		t.Errorf("got %d system roles, want %d", len(systemRoles), len(want))
+	if len(systemRoleByLegacy) != len(want) {
+		t.Errorf("got %d legacy role mappings, want %d", len(systemRoleByLegacy), len(want))
 	}
 }
 
@@ -267,6 +267,28 @@ func TestBueroHoldsEveryPermissionAtTheWidestScope(t *testing.T) {
 		if g.scope(p.Key) != ScopeAll {
 			t.Errorf("buero holds %s at %v", p.Key, g.scope(p.Key))
 		}
+	}
+}
+
+func TestManagementSystemRoleGrants(t *testing.T) {
+	adminOnly := []string{"module.verwalten", "rollen.verwalten", "webhooks.verwalten"}
+	executiveOnly := []string{
+		"mandant.verwalten", "kilometersaetze.festlegen", "buchhaltung.einstellen",
+		"mahnwesen.einstellen", "datenschutz.verwalten",
+	}
+	for _, role := range []string{"verwaltung", "geschaeftsfuehrung"} {
+		t.Run(role, func(t *testing.T) {
+			grants := effectiveGrants(role)
+			for _, p := range permissions {
+				want := ScopeAll
+				if slices.Contains(adminOnly, p.Key) || (role == "verwaltung" && slices.Contains(executiveOnly, p.Key)) {
+					want = ScopeNone
+				}
+				if got := grants.scope(p.Key); got != want {
+					t.Errorf("%s: scope %d, want %d", p.Key, got, want)
+				}
+			}
+		})
 	}
 }
 

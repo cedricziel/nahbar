@@ -178,9 +178,28 @@ void main() {
   for (final width in [320.0, 1280.0]) {
     testWidgets('lists roles with kind, users and scopes at ${width.toInt()} '
         'px', (tester) async {
-      await pump(tester, signedIn(), width: width);
+      final state = signedIn(
+        respond: (request) => request.path == '/roles'
+            ? {
+                'items': [
+                  for (final (key, name) in [
+                    ('buero', 'Admin'),
+                    ('verwaltung', 'Verwaltung'),
+                    ('geschaeftsfuehrung', 'Geschäftsführung'),
+                  ])
+                    {..._pdl, 'key': key, 'name': name},
+                  _pdl,
+                  _billing,
+                ],
+              }
+            : null,
+      );
+      await pump(tester, state, width: width);
 
-      expect(find.text('Systemrolle'), findsOneWidget);
+      for (final name in ['Admin', 'Verwaltung', 'Geschäftsführung']) {
+        expect(find.text(name), findsOneWidget);
+      }
+      expect(find.text('Systemrolle'), findsNWidgets(4));
       expect(find.text('Eigene Rolle'), findsOneWidget);
       expect(find.text('Personal · 2 Zugänge'), findsOneWidget);
       await expand(tester, 'Pflegedienstleitung');

@@ -101,6 +101,32 @@ void main() {
     );
   });
 
+  testWidgets('uses current system roles for the owners', (tester) async {
+    final api = FakeApi(
+      (_) => {
+        'items': [
+          {
+            ...grant('g1', 'ChatGPT', 'Matthias'),
+            'userRole': 'office',
+            'userRoles': ['buero'],
+          },
+          {
+            ...grant('g2', 'Claude', 'Anna'),
+            'userRoles': ['geschaeftsfuehrung', 'verwaltung'],
+          },
+        ],
+      },
+    );
+    appState = signedIn(api, 'office');
+    await show(tester);
+
+    expect(find.textContaining('Matthias (Admin)'), findsOneWidget);
+    expect(
+      find.textContaining('Anna (Geschäftsführung, Verwaltung)'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('without apps it says how to connect one', (tester) async {
     appState = signedIn(FakeApi((_) => {'items': []}), 'field');
     await show(tester);

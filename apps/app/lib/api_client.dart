@@ -190,6 +190,9 @@ class ConnectedApp {
       redirectHost = data['redirectHost'] as String,
       userName = data['userName'] as String,
       userRole = data['userRole'] as String,
+      userRoles = [
+        for (final key in data['userRoles'] as List? ?? const []) key as String,
+      ],
       connectedAt = DateTime.parse(data['connectedAt'] as String).toLocal(),
       lastUsedAt = switch (data['lastUsedAt']) {
         final String at => DateTime.parse(at).toLocal(),
@@ -201,6 +204,7 @@ class ConnectedApp {
   final String redirectHost;
   final String userName;
   final String userRole;
+  final List<String> userRoles;
   final DateTime connectedAt;
   final DateTime? lastUsedAt;
 }

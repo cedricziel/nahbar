@@ -15,8 +15,8 @@ Ein AK ist erfüllt, wenn jedes Szenario, das es beschreibt, einen Story-Test ha
 
 | Bereich | Erfüllt | Anteil |
 |---|---|---|
-| Board, alle AK | 59/68 | 86 % |
-| Board, Phase 1 | 58/67 | 86 % |
+| Board, alle AK | 61/68 | 89 % |
+| Board, Phase 1 | 60/67 | 89 % |
 | Board, Phase 2 | 0/0 | – |
 | Board, Phase 3 | 1/1 | 100 % |
 | Spec-Backlog (Szenarien ohne Story-Bezug) | 18/650 | 2 % |
@@ -36,7 +36,7 @@ Ein AK ist erfüllt, wenn jedes Szenario, das es beschreibt, einen Story-Test ha
 | J9 | 10/11 | Teamleitung/Verwaltung: Ich will Dienstpläne, Zeiterfassung, Arbeitszeitkonten und Verträge an einem Ort führen. |
 | J10 | 0/0 | Geschäftsführung: Ich will Produktivität, Rentabilität und Cashflow jederzeit sehen, auch unterwegs auf dem iPad. |
 | J11 | 4/4 | Kunde: Ich will meine nächsten Termine, Rechnungen und mein SGB-XI-Budget sehen und Leistungen freigeben. |
-| J12 | 18/22 | Betrieb: Ich will Zugänge sicher vergeben und entziehen, Bestandsdaten übernehmen und Daten gesichert wissen. |
+| J12 | 20/22 | Betrieb: Ich will Zugänge sicher vergeben und entziehen, Bestandsdaten übernehmen und Daten gesichert wissen. |
 
 ## Stories
 
@@ -366,15 +366,15 @@ Phase 1 · Jobs J5, J12 · 4/4 AK erfüllt
 
 ### S20: Rollen und Rechte
 
-Phase 1 · Jobs J12 · 1/3 AK erfüllt
+Phase 1 · Jobs J12 · 3/3 AK erfüllt
 
-- ⏸ **AK1** Rollen Mitarbeiter, Teamleitung, Verwaltung, Geschäftsführung und Admin stehen bereit.
-  - ⏸ [module-und-berechtigungen: Systemrollen stehen bereit](../../openspec/changes/module-und-berechtigungen/specs/module-und-berechtigungen/spec.md)
+- ✅ **AK1** Rollen Mitarbeiter, Teamleitung, Verwaltung, Geschäftsführung und Admin stehen bereit.
+  - ✅ [module-und-berechtigungen: Systemrollen stehen bereit](../../openspec/changes/module-und-berechtigungen/specs/module-und-berechtigungen/spec.md)
 - ✅ **AK2** Ein Login kann mehrere Rollen haben.
   - ✅ [module-und-berechtigungen: Teamleitung fährt selbst Einsätze](../../openspec/changes/module-und-berechtigungen/specs/module-und-berechtigungen/spec.md)
-- ⏸ **AK3** Geschäftsführung hat mehr Rechte als die Verwaltung, Admin darf alles.
-  - ⏸ [module-und-berechtigungen: Admin darf alles](../../openspec/changes/module-und-berechtigungen/specs/module-und-berechtigungen/spec.md)
-  - ⏸ [module-und-berechtigungen: Geschäftsführung hat mehr Rechte als Verwaltung](../../openspec/changes/module-und-berechtigungen/specs/module-und-berechtigungen/spec.md)
+- ✅ **AK3** Geschäftsführung hat mehr Rechte als die Verwaltung, Admin darf alles.
+  - ✅ [module-und-berechtigungen: Admin darf alles](../../openspec/changes/module-und-berechtigungen/specs/module-und-berechtigungen/spec.md)
+  - ✅ [module-und-berechtigungen: Geschäftsführung hat mehr Rechte als Verwaltung](../../openspec/changes/module-und-berechtigungen/specs/module-und-berechtigungen/spec.md)
 
 ### S21: Datensicherung
 

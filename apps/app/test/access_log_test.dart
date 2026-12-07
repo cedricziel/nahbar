@@ -251,7 +251,7 @@ void main() {
 
       expect(accessRequests, hasLength(1));
       expect(find.textContaining('Anna Muster'), findsWidgets);
-      expect(find.textContaining('Büro / Verwaltung'), findsOneWidget);
+      expect(find.textContaining('Admin'), findsOneWidget);
       expect(find.textContaining('03.12.2026'), findsWidgets);
       expect(find.text('GET /api/v1/clients/{id}'), findsOneWidget);
       expect(find.text('200'), findsOneWidget);

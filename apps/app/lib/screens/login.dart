@@ -47,7 +47,7 @@ class _LoginPageState extends State<LoginPage> {
 
   void _enterDemo({
     String name = 'Sabine Weber',
-    String role = 'Büro / Verwaltung',
+    String role = 'Admin',
     Access? access,
   }) {
     if (appState.loading) return;
@@ -195,7 +195,7 @@ class _LoginPageState extends State<LoginPage> {
                             children: [
                               _DemoButton(
                                 icon: Icons.badge_outlined,
-                                label: 'Büro',
+                                label: 'Admin',
                                 onTap: () => _enterDemo(),
                               ),
                               _DemoButton(

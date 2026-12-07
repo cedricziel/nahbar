@@ -4,11 +4,13 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"net/url"
 	"os"
 	"slices"
 	"testing"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -176,5 +178,92 @@ func TestLegacyRoleChangeReplacesTheRoles(t *testing.T) {
 	var n int
 	if err := db.QueryRow(ctx, `SELECT count(*) FROM user_roles WHERE user_id = $1`, user).Scan(&n); err != nil || n != 2 {
 		t.Errorf("roles after another change: %d %v", n, err)
+	}
+}
+
+func TestManagementRolesMigration(t *testing.T) {
+	pool := freshDatabase(t)
+	ctx := context.Background()
+	if err := migrateBefore(ctx, pool, "058"); err != nil {
+		t.Fatal(err)
+	}
+	for _, slug := range []string{"nord", "sued"} {
+		var user string
+		err := pool.QueryRow(ctx, `
+			WITH tenant AS (INSERT INTO tenants (name, slug) VALUES ($1, $1) RETURNING id)
+			INSERT INTO users (tenant_id, email, name, role)
+			SELECT id, $1 || '@example.test', $1, 'office' FROM tenant
+			RETURNING id::text`, slug).Scan(&user)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := Migrate(ctx, pool); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, slug := range []string{"nord", "sued"} {
+		t.Run(slug, func(t *testing.T) {
+			var keys []string
+			if err := pool.QueryRow(ctx, `SELECT role_keys FROM lookup_login_roles($1)`,
+				slug+"@example.test").Scan(&keys); err != nil || !slices.Equal(keys, []string{"buero"}) {
+				t.Fatalf("existing assignments = %v (%v), want [buero]", keys, err)
+			}
+			for _, key := range []string{"verwaltung", "geschaeftsfuehrung"} {
+				_, err := pool.Exec(ctx, `
+					INSERT INTO user_roles (tenant_id, user_id, role_key)
+					SELECT tenant_id, id, $2 FROM users WHERE email = $1`, slug+"@example.test", key)
+				if err != nil {
+					t.Errorf("could not assign %s: %v", key, err)
+				}
+				_, err = pool.Exec(ctx, `
+					INSERT INTO roles (tenant_id, key, name, kind)
+					SELECT id, $2, $2, 'personal' FROM tenants WHERE slug = $1`, slug, key)
+				var constraint *pgconn.PgError
+				if !errors.As(err, &constraint) || constraint.Code != "23514" {
+					t.Errorf("custom role %s: got %v, want check constraint violation", key, err)
+				}
+			}
+		})
+	}
+}
+
+func TestManagementRolesMigrationRejectsCustomKeyCollision(t *testing.T) {
+	pool := freshDatabase(t)
+	ctx := context.Background()
+	if err := migrateBefore(ctx, pool, "058"); err != nil {
+		t.Fatal(err)
+	}
+	_, err := pool.Exec(ctx, `
+		WITH tenant AS (INSERT INTO tenants (name, slug) VALUES ('Alt', 'alt') RETURNING id),
+		custom AS (
+			INSERT INTO roles (tenant_id, key, name, kind, permissions)
+			SELECT id, 'verwaltung', 'Abrechnung', 'personal', '{rechnungen.lesen:alle}' FROM tenant
+			RETURNING tenant_id, key
+		),
+		account AS (
+			INSERT INTO users (tenant_id, email, name, role)
+			SELECT id, 'alt@example.test', 'Alt', 'field' FROM tenant
+			RETURNING tenant_id, id
+		)
+		INSERT INTO user_roles (tenant_id, user_id, role_key)
+		SELECT a.tenant_id, a.id, c.key FROM account a JOIN custom c USING (tenant_id)`)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var constraint *pgconn.PgError
+	if err := Migrate(ctx, pool); !errors.As(err, &constraint) || constraint.Code != "23514" {
+		t.Fatalf("migration returned %v, want check constraint violation", err)
+	}
+
+	var keys, grants []string
+	err = pool.QueryRow(ctx, `
+		SELECT access.role_keys, access.custom_grants
+		FROM lookup_login_roles('alt@example.test') AS login
+		CROSS JOIN LATERAL session_access(login.user_id, login.tenant_id) AS access`).Scan(&keys, &grants)
+	if err != nil || !slices.Equal(keys, []string{"betreuungskraft", "verwaltung"}) ||
+		!slices.Equal(grants, []string{"rechnungen.lesen:alle"}) {
+		t.Errorf("existing roles and custom grants = %v, %v (%v)", keys, grants, err)
 	}
 }

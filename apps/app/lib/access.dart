@@ -292,18 +292,40 @@ bool mayOpen(Access access, String path) {
 String? redirectFor(Access access, String path) =>
     mayOpen(access, path) ? null : homeFor(access);
 
-// The five system roles exactly as in systemRoles of
-// apps/api/internal/api/permissions.go (plus aenderungen.lesen for pdl from
-// #237), for the demo personas and an API without /roles. buero holds every
-// permission.
+// System role defaults for demo sessions and APIs without /roles.
 
 /// `kunde` for the client role, `personal` for the other system roles.
 String systemRoleKind(String key) => key == 'kunde' ? 'kunde' : 'personal';
 
 /// The permissions of a system role as the API stores them.
-List<String> systemRolePermissions(String key) => key == 'buero'
-    ? permissionModules.keys.toList()
-    : _systemRoleGrants[key] ?? const [];
+List<String> systemRolePermissions(String key) => switch (key) {
+  'buero' => permissionModules.keys.toList(),
+  'geschaeftsfuehrung' => [
+    for (final p in permissionModules.keys)
+      if (!_adminOnlyPermissions.contains(p)) p,
+  ],
+  'verwaltung' => [
+    for (final p in permissionModules.keys)
+      if (!_adminOnlyPermissions.contains(p) &&
+          !_executivePermissions.contains(p))
+        p,
+  ],
+  _ => _systemRoleGrants[key] ?? const [],
+};
+
+const _adminOnlyPermissions = {
+  'module.verwalten',
+  'rollen.verwalten',
+  'webhooks.verwalten',
+};
+
+const _executivePermissions = {
+  'mandant.verwalten',
+  'kilometersaetze.festlegen',
+  'buchhaltung.einstellen',
+  'mahnwesen.einstellen',
+  'datenschutz.verwalten',
+};
 
 /// The system role behind each role name of an API that still sends one
 /// `role` per login; drop it once every API sends `roles`.
@@ -316,7 +338,9 @@ const legacyRoleKeys = {
 };
 
 const systemRoleNames = {
-  'buero': 'Büro / Verwaltung',
+  'buero': 'Admin',
+  'geschaeftsfuehrung': 'Geschäftsführung',
+  'verwaltung': 'Verwaltung',
   'pdl': 'Pflegedienstleitung',
   'teamleitung': 'Teamleitung',
   'betreuungskraft': 'Betreuungskraft',
