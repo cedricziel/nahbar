@@ -109,6 +109,7 @@ void main() {
   });
 
   group('in the palette', () {
+    // Story: befehlspalette: Einsatz für einen Kunden planen
     testWidgets('→ shows the actions and Enter runs the chosen one', (
       tester,
     ) async {

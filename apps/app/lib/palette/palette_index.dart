@@ -307,10 +307,21 @@ class PaletteIndex {
         );
       }
     }
-    return [
-      ?smart,
+    final groups = [
       for (final e in bySection.entries) PaletteGroup(e.key, e.value),
     ];
+    // People before records: a matching employee group stands ahead of the
+    // client group even when a client ranks higher.
+    final clients = groups.indexWhere(
+      (g) => g.section == PaletteSection.clients,
+    );
+    final employees = groups.indexWhere(
+      (g) => g.section == PaletteSection.employees,
+    );
+    if (clients >= 0 && employees > clients) {
+      groups.insert(clients, groups.removeAt(employees));
+    }
+    return [?smart, ...groups];
   }
 
   /// Date words and invoice status words as ready-made commands, for the pages

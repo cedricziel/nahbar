@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:nahbar/app_state.dart';
+import 'package:nahbar/palette/palette_index.dart';
+import 'package:nahbar/palette/palette_item.dart';
 import 'package:nahbar/palette/palette_panel.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -156,6 +158,7 @@ void main() {
     expect(router.canPop(), isTrue);
   });
 
+  // Story: befehlspalette: Keine Treffer
   testWidgets('says so when nothing matches', (tester) async {
     await pumpPaletteApp(tester);
     await openPaletteIn(tester);
@@ -181,5 +184,19 @@ void main() {
 
     expect(find.bySemanticsLabel(RegExp('^Seiten: Termine')), findsOneWidget);
     semantics.dispose();
+  });
+
+  // Story: befehlspalette: Rangfolge über Gruppen
+  test('Mitarbeitende stehen als Gruppe vor Kunden', () {
+    final groups = PaletteIndex(appState)
+        .query('berger', now: DateTime(2026, 12, 7));
+    final sections = [for (final group in groups) group.section];
+
+    expect(sections, contains(PaletteSection.employees));
+    expect(sections, contains(PaletteSection.clients));
+    expect(
+      sections.indexOf(PaletteSection.employees),
+      lessThan(sections.indexOf(PaletteSection.clients)),
+    );
   });
 }

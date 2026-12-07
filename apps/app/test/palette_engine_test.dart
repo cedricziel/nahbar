@@ -59,6 +59,7 @@ void main() {
       ('Zeitberg', ''),
     ]);
 
+    // Story: befehlspalette: Rangfolge
     test('orders exact before prefix before word start before substring', () {
       expect(titles(index, 'berger'), [
         'Berger',
@@ -96,6 +97,7 @@ void main() {
   group('german folding in queries', () {
     final index = indexOf([('Köln', ''), ('Müller', ''), ('Straße', '')]);
 
+    // Story: befehlspalette: Umlaute
     test('matches umlauts typed with or without the mark', () {
       for (final query in ['köln', 'KÖLN', 'koeln', 'koln']) {
         expect(titles(index, query), ['Köln'], reason: query);
@@ -119,6 +121,7 @@ void main() {
       ('Köln Hauptbahnhof', 'Ort'),
     ]);
 
+    // Story: befehlspalette: Mehrere Suchbegriffe
     test('requires every token in title or detail, in any order', () {
       expect(titles(index, 'berger köln'), ['Anna Berger']);
       expect(titles(index, 'köln berger'), ['Anna Berger']);
@@ -142,6 +145,7 @@ void main() {
   });
 
   group('matched ranges', () {
+    // Story: befehlspalette: Trefferpositionen
     test('marks a substring in the title', () {
       final result = indexOf([('Hohenberger', '')]).search('berg').single;
       expect(highlighted('Hohenberger', result.titleSpans), 'berg');

@@ -35,7 +35,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-TEST_DIRS = [ROOT / "apps/api/internal/e2etest", ROOT / "apps/app/integration_test"]
+TEST_DIRS = [
+    ROOT / "apps/api/internal/e2etest",
+    ROOT / "apps/app/integration_test",
+    ROOT / "apps/app/test",
+]
 CATALOG = ROOT / "docs/stories/katalog.md"
 STAND_MD = ROOT / "docs/stories/stand.md"
 STAND_JSON = ROOT / "docs/stories/stand.json"
