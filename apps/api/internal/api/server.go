@@ -49,10 +49,11 @@ const (
 )
 
 type Server struct {
-	delivery accessdelivery.Sender
-	cfg      config.Config
-	db       *pgxpool.Pool
-	limiter  *ratelimit.Limiter
+	delivery       accessdelivery.Sender
+	passwordResets *passwordResetRequests
+	cfg            config.Config
+	db             *pgxpool.Pool
+	limiter        *ratelimit.Limiter
 	// loginFailures counts failed logins per client address and per email.
 	loginFailures *ratelimit.FailureLimiter
 	llm           *llm.Client // nil unless the assistant LLM mode is configured
@@ -73,7 +74,8 @@ type Server struct {
 
 func New(cfg config.Config, pool *pgxpool.Pool) *Server {
 	s := &Server{
-		cfg: cfg, db: pool, limiter: ratelimit.New(cfg.APIKeyRateLimitPerMinute, nil),
+		passwordResets: newPasswordResetRequests(),
+		cfg:            cfg, db: pool, limiter: ratelimit.New(cfg.APIKeyRateLimitPerMinute, nil),
 		loginFailures:    ratelimit.NewFailureLimiter(cfg.LoginMaxFailures, time.Duration(cfg.LoginWindowMinutes)*time.Minute, nil),
 		telemetryLimiter: ratelimit.New(cfg.TelemetryRateLimitPerMinute, nil),
 		telemetryRelay:   telemetry.NewRelayFromEnv(),
@@ -104,13 +106,26 @@ func New(cfg config.Config, pool *pgxpool.Pool) *Server {
 	return s
 }
 
-// Close writes the access log entries that are still buffered. Call it after
-// the HTTP server has stopped.
+// Close flushes the access log and drains password reset requests after HTTP stops.
 func (s *Server) Close(ctx context.Context) error {
-	if s.access == nil {
-		return nil
+	var err error
+	if s.access != nil {
+		err = s.access.Close(ctx)
 	}
-	return s.access.Close(ctx)
+	if s.passwordResets == nil {
+		return err
+	}
+	done := make(chan struct{})
+	go func() {
+		s.passwordResets.jobs.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+		return err
+	case <-ctx.Done():
+		return errors.Join(err, ctx.Err())
+	}
 }
 
 // accessLog receives one line per request.
@@ -175,7 +190,7 @@ func (s *Server) Handler() http.Handler {
 		AllowedOrigins:   origins,
 		AllowedMethods:   []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
 		AllowedHeaders:   []string{"Accept", "Authorization", "Content-Type", "Idempotency-Key", "traceparent", "tracestate"},
-		ExposedHeaders:   []string{"Content-Disposition"},
+		ExposedHeaders:   []string{"Content-Disposition", "Retry-After"},
 		AllowCredentials: false,
 		MaxAge:           300,
 	}))
@@ -204,6 +219,7 @@ func (s *Server) Handler() http.Handler {
 	r.Route("/api/v1", func(r chi.Router) {
 		r.Use(s.logAccess)
 		r.Post("/auth/login", s.login)
+		r.Post("/auth/forgot-password", s.forgotPassword)
 		r.Post("/auth/set-password", s.setPassword)
 		// Unauthenticated so the app can report errors before sign-in.
 		r.With(s.limitTelemetry).Post("/telemetry/v1/{signal}", s.telemetryRelay.ServeHTTP)

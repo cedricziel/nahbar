@@ -4,7 +4,6 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
-	"net/url"
 	"strings"
 	"sync"
 	"time"
@@ -14,6 +13,7 @@ import (
 
 	"matthias/api/internal/accessdelivery"
 	"matthias/api/internal/db"
+	"matthias/api/internal/passwordlink"
 )
 
 type pendingLinkDelivery struct {
@@ -51,8 +51,7 @@ func (s *Server) deliverLinks(r *http.Request, pending []pendingLinkDelivery) []
 	var sends sync.WaitGroup
 	slots := make(chan struct{}, 8)
 	for i, item := range pending {
-		link := strings.TrimRight(s.cfg.PublicBaseURL, "/") + "/passwort-festlegen?" +
-			url.Values{"token": {item.link.Token}}.Encode()
+		link := passwordlink.URL(s.cfg.PublicBaseURL, item.link.Token)
 		for _, target := range []struct {
 			channel accessdelivery.Channel
 			to      string

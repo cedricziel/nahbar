@@ -173,6 +173,8 @@ var userMessages = map[string]userMessage{
 	"too many failed attempts, try again later":                             {"", "Zu viele Fehlversuche. Bitte später erneut versuchen."},
 	"rate limit exceeded":                                                   {"", "Zu viele Anfragen. Bitte kurz warten und erneut versuchen."},
 	"too many failed login attempts, try again later":                       {"", "Zu viele fehlgeschlagene Anmeldungen. Bitte später erneut versuchen."},
+	"too many password reset requests, try again later":                     {"", "Zu viele Anfragen zum Zurücksetzen des Passworts. Bitte später erneut versuchen."},
+	"a valid contact and delivery channel are required":                     {"", "Gib eine gültige E-Mail-Adresse oder Handynummer an und wähle den Versandweg."},
 	"idempotency key was used for a different request":                      {"", "Diese Anfrage wurde bereits mit anderen Daten gesendet. Bitte neu laden."},
 	"only JPEG, PNG and WebP photos and MP4, WebM, Ogg, MP3, AAC and WAV audio are accepted": {"", "Erlaubt sind Fotos (JPEG, PNG, WebP) und Audio (MP4, WebM, Ogg, MP3, AAC, WAV)."},
 	"only PDF documents and JPEG or PNG scans are accepted":                                  {"", "Erlaubt sind PDF-Dokumente und Scans als JPEG oder PNG."},

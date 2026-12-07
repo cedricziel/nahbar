@@ -46,7 +46,13 @@ Das System SHALL Benutzern, die Zugänge verwalten dürfen (Büro, PDL, Teamleit
 
 ### Requirement: Passwort selbst zurücksetzen
 
-Das System SHALL der Person erlauben, ohne Anmeldung einen Link zum Festlegen eines neuen Passworts anzufordern, indem sie ihre E-Mail-Adresse angibt und den Kanal E-Mail oder SMS wählt (SMS nur, wenn eine Mobilnummer hinterlegt ist). Die Antwort MUST für bekannte, unbekannte und gesperrte Adressen gleich lauten, damit niemand erfährt, wer einen Zugang hat. Für unbekannte und gesperrte Zugänge MUST das System nichts versenden. Der Link folgt den Regeln der Einladungslinks (einmalig, 72 Stunden, ältere Links ungültig). Das bisherige Passwort MUST bis zum Festlegen des neuen gültig bleiben, damit Dritte niemanden durch Anfordern aussperren können. Das Festlegen MUST alle bestehenden Sitzungen beenden. Das System MUST Anforderungen je Client-Adresse und je Zugang begrenzen und danach mit 429 und `Retry-After` antworten.
+Das System SHALL der Person erlauben, ohne Anmeldung einen Link anzufordern. Sie gibt ihre E-Mail-Adresse an und wählt E-Mail oder SMS. Für SMS kann sie ihren Zugang auch über eine eindeutig zugeordnete Mobilnummer angeben.
+
+Die Antwort MUST für bekannte, unbekannte und gesperrte Kontaktdaten gleich lauten. Für unbekannte und gesperrte Zugänge MUST das System nichts versenden.
+
+Der Link gilt einmalig und 72 Stunden. Ein neuer Link macht ältere Links ungültig. Das bisherige Passwort MUST bis zum Festlegen des neuen gültig bleiben. Das Festlegen MUST alle bestehenden Sitzungen beenden.
+
+Das System MUST Anforderungen je Client-Adresse und je angegebenem Kontakt begrenzen und danach mit 429 und `Retry-After` antworten. Der Versand je Zugang MUST auch über mehrere Kontaktdaten zusammen begrenzt sein. Die Antwort MUST dabei gleich bleiben, damit sie keine Zuordnung von E-Mail-Adresse und Mobilnummer verrät.
 
 #### Scenario: Petra setzt ihr Passwort selbst zurück
 
