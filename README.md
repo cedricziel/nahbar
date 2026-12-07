@@ -140,7 +140,7 @@ openspec validate mvp-prototyp --strict
 
 ## Deployment
 
-Auf Hive liegen `docker-compose.yml` und `.env` unter `/mnt/hive/apps/matthias`. Ein Deploy zieht die neuen Images und startet die TrueNAS-App `matthias` neu; `IMAGE_TAG` wählt die Version (Commit-SHA oder `main`). Mit Shell-Zugang auf Hive geht dasselbe über `./deploy/hive/deploy.sh`. Ablauf, Rollback und Einrichtung der Registry-Anmeldung: [deploy/hive/README.md](deploy/hive/README.md).
+Auf Hive liegen `docker-compose.yml` und `.env` unter `/mnt/hive/apps/matthias`. Ein Deploy zieht die neuen Images und startet die TrueNAS-App `matthias2` neu; `IMAGE_TAG` wählt die Version (Commit-SHA oder `main`). Der Stack wird ausschließlich über TrueNAS Apps verwaltet, nicht über `docker compose` auf dem Host. Ablauf, Rollback und Einrichtung der Registry-Anmeldung: [deploy/hive/README.md](deploy/hive/README.md).
 
 Ziel-URL: `https://nahbar.58lab.org` (Pangolin → Hive:8088).
 

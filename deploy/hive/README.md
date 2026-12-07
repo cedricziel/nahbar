@@ -140,77 +140,62 @@ anlegt. Die Demo-Zugangsdaten stehen in der `README.md` im Wurzelverzeichnis.
 
 ## Deploy
 
-Der Standardweg läuft über die TrueNAS-App `matthias` (Web-Oberfläche oder API):
+Der Stack wird ausschließlich als TrueNAS Custom App verwaltet. Die App
+referenziert nur Dateien; Compose läuft nicht von Hand auf Hive.
 
-1. Warten, bis der CI-Lauf auf `main` grün ist. Er veröffentlicht die Images
-   `ghcr.io/cedricziel/nahbar-{api,web,backup}:<Commit-SHA>`, `:main` und `:latest`.
+- App: `matthias2` (der frühere Name `matthias` wird erst nach einem
+  Wartungsfenster mit Datenübernahme wiederhergestellt).
+- Compose: `/mnt/hive/apps/matthias/docker-compose.yml`
+- Umgebung: `/mnt/hive/apps/matthias/.env`
+- Die App-Konfiguration ist ein Compose-`include` auf diese beiden Dateien.
+
+Ablauf:
+
+1. Warten, bis der CI-Lauf auf `main` grün ist. Er veröffentlicht
+   `ghcr.io/cedricziel/nahbar-{api,web,backup}:<Commit-SHA>`, `:main` und
+   `:latest`.
 2. Hat sich `deploy/hive/docker-compose.yml` geändert, die Datei nach
-   `/mnt/hive/apps/matthias` kopieren. Bei reinen Code-Änderungen entfällt das.
-3. In TrueNAS die Images der App `matthias` ziehen und die App neu deployen
-   (Web-Oberfläche oder API). Mit `IMAGE_TAG=main` zieht das den
-   neuesten Stand; `pull_policy: always` in der Compose-Datei holt die Images
-   auch bei einem Neustart des Projekts frisch.
-4. Prüfen: `https://nahbar.58lab.org/healthz` und `/readyz` liefern 200
-   (siehe Health).
+   `/mnt/hive/apps/matthias/docker-compose.yml` kopieren. Reine Code-Änderungen
+   brauchen diesen Schritt nicht.
+3. In TrueNAS unter Apps die Images ziehen und die App neu deployen. Genau
+   **eine** Operation gleichzeitig: nach dem Pull warten, bis der Job
+   `SUCCESS` ist, erst dann Redeploy/Start.
+4. Prüfen: `https://nahbar.58lab.org/healthz` und `/readyz` liefern 200,
+   danach ein Login-Smoke.
 
 Migration und Seed laufen bei jedem Deploy als einmalige Dienste vor der API.
-Schlägt der Pull fehl (falsches Tag, fehlende Registry-Anmeldung), bricht
-`docker compose up` ab, bevor Container ersetzt werden; die laufende Version
-bleibt aktiv (lokal mit einem nicht vorhandenen Tag geprüft).
+`IMAGE_TAG=main` folgt dem neuesten Stand; `pull_policy: always` in der
+Compose-Datei zieht die Images auch bei einem Neustart des Projekts frisch.
 
-Mit Shell-Zugang auf Hive erledigt `deploy.sh` Schritt 3 und 4 in einem Aufruf:
-
-```bash
-cd /mnt/hive/apps/matthias
-./deploy.sh                          # IMAGE_TAG aus .env, sonst main
-IMAGE_TAG=<Commit-SHA> ./deploy.sh   # feste Version
-```
-
-Das Skript führt zuerst `preflight.sh` aus, dann `docker compose pull`,
-`docker compose down --remove-orphans`, `docker compose up -d --remove-orphans`
-und einen Healthcheck. Das `down` ist Absicht: ein abgebrochenes `up` kann
-Container hinterlassen, die Compose nicht mehr übernimmt (siehe unten). Das
-Skript liegt im Repository neben der Compose-Datei; für den Shell-Weg müssen
-**beide** Dateien nach Hive kopiert und ausführbar sein: `deploy.sh` und
-`preflight.sh` (das Deploy-Skript ruft das Preflight im selben Verzeichnis auf).
-Für den Standardweg über die TrueNAS-App braucht Hive sie nicht.
+**Kein `docker compose` auf Hive.** `deploy.sh`, `preflight.sh` und ein
+manuelles `up` würden ein zweites Compose-Projekt (`matthias-*`) neben der App
+(`ix-matthias2`) mit eigenem Volume und demselben Port erzeugen. Die App ist die
+einzige Quelle für Container, Netzwerk und Volumes.
 
 ### Wenn ein Deploy hängt
 
-Ein abgebrochenes oder überlapptes `docker compose up` kann einen Container in
-`created`-Zustand hinterlassen, dessen Compose-Projekt-Label nicht mehr zum
-Projekt passt. Jedes weitere `up` scheitert dann mit
-`Conflict. The container name "/ix-matthias-postgres-1" is already in use`.
-`app.stop` entfernt ihn nicht, und ein `down`/`app.delete` fasst ihn nicht an,
-weil er nicht mehr zum Projekt gehört.
+Ein abgebrochenes oder überlapptes `docker compose up` der App kann einen
+Container in `created`-Zustand hinterlassen, den die App nicht mehr übernimmt.
+Jedes weitere `up` scheitert dann mit
+`Conflict. The container name "/ix-matthias2-postgres-1" is already in use`.
 
-Regeln:
-
-1. Immer nur **eine** Deploy-Operation gleichzeitig. Nach `pull` warten, bis der
-   Job `SUCCESS` ist, erst dann `redeploy`/`start`. Kein `stop`/`start`/`redeploy`
-   während ein App-Job noch `RUNNING` ist.
-2. Bei einem Fehler zuerst `/var/log/app_lifecycle.log` lesen. Steht dort
-   `name is already in use`, den genannten Container auf Hive entfernen:
-   `docker rm -f <container>`; danach einmal neu deployen. Keinen
-   Docker-Dienst-Neustart als Reparatur verwenden.
-3. `preflight.sh` entfernt solche Fremd-Container vor dem Deploy automatisch,
-   wenn sie das Namenspräfix des Stacks tragen.
-4. Nicht parallel zur TrueNAS-App `matthias` ein zweites Compose-Projekt mit
-   demselben Port/Volume starten; das Skript bricht ab, wenn `ix-<projekt>`
-   bereits als App läuft.
-
-Ein Deploy aus GitHub Actions gibt es nicht: Die GitHub-Runner erreichen Hive im
-LAN nicht. Der frühere Workflow `Deploy` (SSH und rsync) ist entfernt.
+1. Immer nur eine App-Operation gleichzeitig; keinen zweiten Pull/Redeploy
+   starten, solange ein Job `RUNNING` ist.
+2. `/var/log/app_lifecycle.log` lesen. Steht dort `name is already in use`, den
+   genannten Container auf Hive entfernen:
+   `docker rm -f <container>`, danach einmal neu deployen.
+3. Keinen Docker-Dienst-Neustart als Reparatur verwenden; er nimmt alle Apps
+   mit und löst das Compose-Problem nicht.
+4. Nicht parallel zur App ein Compose-Projekt von Hand starten.
 
 ## Rollback
 
 Die Images sind pro Commit unveränderlich getaggt. Ein Rollback setzt
 `IMAGE_TAG` in `/mnt/hive/apps/matthias/.env` auf den Commit-SHA der vorherigen
-Version, zieht die Images und startet die App neu (oder
-`IMAGE_TAG=<vorheriger SHA> ./deploy.sh`). Den laufenden Stand zeigt
-`docker compose images`; den vorherigen SHA liefert die Commit-Liste auf
-GitHub oder ein früherer Wert von `IMAGE_TAG`. Danach `IMAGE_TAG` auf `main`
-zurückzustellen, holt wieder den neuesten Stand.
+Version, zieht die Images und startet die App in TrueNAS neu. Den laufenden
+Stand zeigt `docker images | grep nahbar`; den vorherigen SHA liefert die
+Commit-Liste auf GitHub oder ein früherer Wert von `IMAGE_TAG`. Danach
+`IMAGE_TAG` auf `main` zurückzustellen, holt wieder den neuesten Stand.
 
 Ein Rollback reicht nur bis zum ersten Commit mit den Image-Namen
 `nahbar-api` und `nahbar-web` zurück. Ältere Stände wurden als `matthias-api`
@@ -218,11 +203,12 @@ und `matthias-web` veröffentlicht; diese Pakete sind nach der Umbenennung
 gelöscht. Für einen älteren Stand baut man das Image aus dem Commit neu.
 
 Die Datenbank liegt im Volume `pgdata` und ist vom Image-Wechsel nicht
-betroffen. Vor einem riskanten Deploy am einfachsten `docker compose exec backup backup-now`
-(verschlüsselt, siehe Backup). Die manuelle Sicherung bleibt gültig:
+betroffen. Vor einem riskanten Deploy am einfachsten die App-Sicherung auslösen
+(`docker exec ix-matthias2-backup-1 backup-now`, verschlüsselt, siehe Backup).
+Die manuelle Sicherung bleibt gültig und nennt das App-Projekt explizit:
 
 ```bash
-ssh hive "cd /mnt/hive/apps/matthias && docker compose exec -T postgres \
+ssh hive "docker compose -p ix-matthias2 exec -T postgres \
   pg_dump -U matthias matthias | gzip > backup-$(date +%F-%H%M).sql.gz"
 ```
 
