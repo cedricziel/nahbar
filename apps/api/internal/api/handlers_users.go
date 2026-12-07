@@ -230,8 +230,8 @@ func (s *Server) createUser(w http.ResponseWriter, r *http.Request) {
 		linkField = "clientId"
 		target.ClientID = &req.ClientID
 		err = s.q(r).QueryRow(r.Context(), `
-			SELECT first_name || ' ' || last_name, EXISTS (SELECT 1 FROM users WHERE client_id = c.id)
-			FROM clients c WHERE c.id = $1`, req.ClientID).Scan(&target.Name, &linked)
+			SELECT first_name || ' ' || last_name, phone, EXISTS (SELECT 1 FROM users WHERE client_id = c.id)
+			FROM clients c WHERE c.id = $1`, req.ClientID).Scan(&target.Name, &phone, &linked)
 	} else {
 		target.EmployeeID = &req.EmployeeID
 		err = s.q(r).QueryRow(r.Context(), `
@@ -549,11 +549,11 @@ func (s *Server) resendInvitation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var phone string
-	if u.EmployeeID != nil {
-		if err := s.q(r).QueryRow(r.Context(), `SELECT phone FROM employees WHERE id=$1`, *u.EmployeeID).Scan(&phone); err != nil {
-			fail(w, http.StatusInternalServerError, "could not load user")
-			return
-		}
+	if err := s.q(r).QueryRow(r.Context(), `
+		SELECT coalesce((SELECT phone FROM employees WHERE id=$1), (SELECT phone FROM clients WHERE id=$2), '')`,
+		u.EmployeeID, u.ClientID).Scan(&phone); err != nil {
+		fail(w, http.StatusInternalServerError, "could not load user")
+		return
 	}
 	link, err := s.issuePasswordLink(r, u.ID, "invite")
 	if err != nil {

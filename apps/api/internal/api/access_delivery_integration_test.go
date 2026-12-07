@@ -38,6 +38,37 @@ func TestCreateUserInvitationDelivery(t *testing.T) {
 	testInvitationDelivery(t, false)
 }
 
+func TestClientInvitationUsesSavedPhoneOnCreateAndResend(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	client := e.addClient(t, fx)
+	const phone = "+491701234560"
+	e.exec(t, `UPDATE clients SET phone=$1 WHERE id=$2`, phone, client)
+	sender := &recordingDeliverySender{}
+	e.srv.delivery = sender
+
+	created := e.expect(t, http.StatusCreated, "POST", "/api/v1/users", fx.Tokens["office"], map[string]any{
+		"email": "new-client@" + fx.Slug + ".test", "clientId": client, "role": "client",
+	})
+	userID := created["user"].(map[string]any)["id"].(string)
+	resent := e.expect(t, http.StatusOK, "POST", "/api/v1/users/"+userID+"/invitation", fx.Tokens["office"], nil)
+	for _, response := range []map[string]any{created, resent} {
+		delivery, _ := response["delivery"].(map[string]any)
+		if delivery["sms"] != "sent" {
+			t.Fatalf("SMS delivery status = %v, want sent", delivery["sms"])
+		}
+	}
+	var recipients []string
+	for _, msg := range sender.messages {
+		if msg.channel == accessdelivery.SMS {
+			recipients = append(recipients, msg.To)
+		}
+	}
+	if len(recipients) != 2 || recipients[0] != phone || recipients[1] != phone {
+		t.Fatal("create and resend must both send SMS to the saved client phone")
+	}
+}
+
 func TestCsvImportInvitationDelivery(t *testing.T) {
 	testInvitationDelivery(t, true)
 }
