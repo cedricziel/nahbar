@@ -535,9 +535,6 @@ func (s *Server) resetUserPassword(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, link)
 }
 
-// resendInvitation replaces the open links of a login without a password with
-// a new invitation link. No delivery channel exists yet, so the caller hands
-// the link over, as when the login was created.
 func (s *Server) resendInvitation(w http.ResponseWriter, r *http.Request) {
 	u, _, ok := s.managedTarget(w, r)
 	if !ok {
@@ -551,10 +548,29 @@ func (s *Server) resendInvitation(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusConflict, "login has a password, reset it instead")
 		return
 	}
+	var phone string
+	if u.EmployeeID != nil {
+		if err := s.q(r).QueryRow(r.Context(), `SELECT phone FROM employees WHERE id=$1`, *u.EmployeeID).Scan(&phone); err != nil {
+			fail(w, http.StatusInternalServerError, "could not load user")
+			return
+		}
+	}
 	link, err := s.issuePasswordLink(r, u.ID, "invite")
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not create link")
 		return
 	}
-	writeJSON(w, http.StatusOK, link)
+	if err := s.commitBeforeDelivery(r); err != nil {
+		fail(w, http.StatusInternalServerError, "could not create link")
+		return
+	}
+	delivery := s.deliverLinks(r, []pendingLinkDelivery{{userID: u.ID, email: u.Email, phone: phone, link: link}})[0]
+	response := struct {
+		*PasswordLink
+		Delivery linkDelivery `json:"delivery"`
+	}{Delivery: delivery}
+	if delivery.needsFallback() {
+		response.PasswordLink = &link
+	}
+	writeJSON(w, http.StatusOK, response)
 }

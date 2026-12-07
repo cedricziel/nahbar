@@ -4,7 +4,7 @@
 
 - [ ] 1.1 Versandschnittstelle mit E-Mail- und SMS-Kanal, im Test durch einen aufzeichnenden Ersatz ersetzt; Unit-Tests für beide Kanäle, Teilausfall und Gesamtausfall bestehen
 - [x] 1.2 Anlegen und Import senden über alle hinterlegten Kanäle und melden das Ergebnis je Kanal; Link nur bei Gesamtausfall oder ohne Kanal in der Antwort; Integrationstests bestehen, das Protokoll enthält weder Link noch Adresse
-- [ ] 1.3 Route zum erneuten Senden mit Berechtigungsprüfung für Büro, PDL und Teamleitung ihres Teams; Integrationstest und Sicherheitssuite bestehen
+- [x] 1.3 Route zum erneuten Senden mit Berechtigungsprüfung für Büro, PDL und Teamleitung ihres Teams; Integrationstest und Sicherheitssuite bestehen
 
 ## 2. Selbstbedienung
 

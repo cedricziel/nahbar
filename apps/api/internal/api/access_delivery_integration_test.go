@@ -42,6 +42,60 @@ func TestCsvImportInvitationDelivery(t *testing.T) {
 	testInvitationDelivery(t, true)
 }
 
+func TestResendingAnInvitationDeliversNewLink(t *testing.T) {
+	e := newEnvWith(t, func(cfg *config.Config) {
+		cfg.PublicBaseURL = "https://nahbar.example"
+	})
+	fx := e.newTenant(t)
+	emp := e.addEmployee(t, fx.ID, "Team A")
+	const phone = "+491701234567"
+	e.exec(t, `UPDATE employees SET phone=$1 WHERE id=$2`, phone, emp)
+	email := "petra@" + fx.Slug + ".test"
+	created := e.expect(t, http.StatusCreated, "POST", "/api/v1/users", fx.Tokens["office"],
+		map[string]any{"email": email, "employeeId": emp, "roles": []string{"betreuungskraft"}})
+	id := created["user"].(map[string]any)["id"].(string)
+	previous := created["link"].(map[string]any)["token"].(string)
+	path := "/api/v1/users/" + id + "/invitation"
+
+	for _, role := range []string{"teamlead", "pdl", "office"} {
+		t.Run(role, func(t *testing.T) {
+			sender := &recordingDeliverySender{}
+			e.srv.delivery = sender
+			out := e.expect(t, http.StatusOK, "POST", path, fx.Tokens[role], nil)
+			delivery, _ := out["delivery"].(map[string]any)
+			if out["token"] != nil || delivery["email"] != "sent" || delivery["sms"] != "sent" {
+				t.Fatal("resend must report both deliveries without returning the token")
+			}
+			if len(sender.messages) != 2 {
+				t.Fatalf("resend handed off %d messages, want 2", len(sender.messages))
+			}
+			destinations := map[accessdelivery.Channel]string{accessdelivery.Email: email, accessdelivery.SMS: phone}
+			first, second := sender.messages[0], sender.messages[1]
+			if first.channel == second.channel || first.To != destinations[first.channel] || second.To != destinations[second.channel] || first.Link != second.Link {
+				t.Fatal("resend did not deliver the same link to both saved recipients")
+			}
+			next := invitationToken(t, first.Link)
+			if next == previous {
+				t.Fatal("resend did not issue a new link")
+			}
+			e.expect(t, http.StatusBadRequest, "POST", "/api/v1/auth/set-password", "",
+				map[string]string{"token": previous, "password": testPassword})
+			previous = next
+		})
+	}
+
+	e.expect(t, http.StatusNoContent, "POST", "/api/v1/auth/set-password", "",
+		map[string]string{"token": previous, "password": testPassword})
+	sender := &recordingDeliverySender{}
+	e.srv.delivery = sender
+	e.expect(t, http.StatusConflict, "POST", path, fx.Tokens["teamlead"], nil)
+	e.expect(t, http.StatusOK, "POST", "/api/v1/users/"+id+"/block", fx.Tokens["office"], nil)
+	e.expect(t, http.StatusConflict, "POST", path, fx.Tokens["teamlead"], nil)
+	if len(sender.messages) != 0 {
+		t.Fatal("resend sent a message to a blocked login or one with a password")
+	}
+}
+
 func testInvitationDelivery(t *testing.T, imported bool) {
 	e := newEnvWith(t, func(cfg *config.Config) {
 		cfg.PublicBaseURL = "https://nahbar.example"
