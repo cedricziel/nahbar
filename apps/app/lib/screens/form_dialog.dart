@@ -132,6 +132,9 @@ class _FormDialogState extends State<FormDialog> {
   }
 }
 
+const hintMaxLength = 500;
+const hintLengthError = 'Der Hinweis darf höchstens 500 Zeichen lang sein.';
+
 Widget textField(
   TextEditingController controller,
   String label, {

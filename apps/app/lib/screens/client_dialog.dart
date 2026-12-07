@@ -56,6 +56,9 @@ class _ClientDialogState extends State<ClientDialog>
     text: widget.existing?.city ?? 'Düsseldorf',
   );
   late final phone = TextEditingController(text: widget.existing?.phone);
+  late final careHints = TextEditingController(
+    text: widget.existing?.careHints,
+  );
   late final notes = TextEditingController(text: widget.existing?.notes);
   late final insuranceNumber = TextEditingController(
     text: widget.existing?.insuranceNumber,
@@ -100,6 +103,7 @@ class _ClientDialogState extends State<ClientDialog>
       city,
       phone,
       notes,
+      careHints,
       budget,
       insuranceNumber,
     ]) {
@@ -119,6 +123,8 @@ class _ClientDialogState extends State<ClientDialog>
     return {
       if (kvnr.isNotEmpty && !_kvnrPattern.hasMatch(kvnr))
         'insuranceNumber': 'Ein Buchstabe und neun Ziffern, z. B. A123456780.',
+      if (careHints.text.runes.length > hintMaxLength)
+        'careHints': hintLengthError,
       if (first.text.trim().isEmpty) 'firstName': 'Pflichtfeld',
       if (last.text.trim().isEmpty) 'lastName': 'Pflichtfeld',
       if (birthDate == null) 'birthDate': 'Pflichtfeld',
@@ -186,6 +192,7 @@ class _ClientDialogState extends State<ClientDialog>
       plannedHours: widget.existing?.plannedHours ?? 0,
       actualHours: widget.existing?.actualHours ?? 0,
       notes: notes.text.trim(),
+      careHints: careHints.text.trim(),
       insuranceNumber: normalizedInsuranceNumber,
       endDate: endDate,
       assignmentValidFrom: assignment ? assignmentFrom : null,
@@ -404,6 +411,18 @@ class _ClientDialogState extends State<ClientDialog>
             onPressed: () => setState(() => contacts.add(_ContactDraft())),
             icon: const Icon(Icons.add, size: 16),
             label: const Text('Kontakt hinzufügen'),
+          ),
+        ),
+        TextField(
+          controller: careHints,
+          minLines: 2,
+          maxLines: 4,
+          maxLength: hintMaxLength,
+          decoration: InputDecoration(
+            labelText: 'Kundenhinweis',
+            helperText: 'Für Betreuungskräfte am Einsatz sichtbar.',
+            helperMaxLines: 2,
+            errorText: fieldError('careHints'),
           ),
         ),
         textField(notes, 'Notizen'),

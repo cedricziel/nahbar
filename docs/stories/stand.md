@@ -15,8 +15,8 @@ Ein AK ist erfüllt, wenn jedes Szenario, das es beschreibt, einen Story-Test ha
 
 | Bereich | Erfüllt | Anteil |
 |---|---|---|
-| Board, alle AK | 54/68 | 79 % |
-| Board, Phase 1 | 53/67 | 79 % |
+| Board, alle AK | 59/68 | 86 % |
+| Board, Phase 1 | 58/67 | 86 % |
 | Board, Phase 2 | 0/0 | – |
 | Board, Phase 3 | 1/1 | 100 % |
 | Spec-Backlog (Szenarien ohne Story-Bezug) | 18/650 | 2 % |
@@ -25,8 +25,8 @@ Ein AK ist erfüllt, wenn jedes Szenario, das es beschreibt, einen Story-Test ha
 
 | Job | Erfüllt | Job to be done |
 |---|---|---|
-| J1 | 3/12 | Mitarbeiter: Wenn ich beim Kunden ankomme, will ich den geplanten Einsatz und die Kundendaten sehen, damit ich richtig versorge. |
-| J2 | 10/13 | Mitarbeiter: Wenn ich eine Leistung erbracht habe, will ich sie mobil dokumentieren und quittieren lassen, damit sie abrechenbar ist. |
+| J1 | 8/12 | Mitarbeiter: Wenn ich beim Kunden ankomme, will ich den geplanten Einsatz und die Kundendaten sehen, damit ich richtig versorge. |
+| J2 | 12/13 | Mitarbeiter: Wenn ich eine Leistung erbracht habe, will ich sie mobil dokumentieren und quittieren lassen, damit sie abrechenbar ist. |
 | J3 | 8/9 | Mitarbeiter: Wenn ich zwischen Kunden fahre, will ich Fahrten automatisch erfasst haben, damit meine Fahrtkosten korrekt abgerechnet werden. |
 | J4 | 22/25 | Teamleitung: Wenn Kunden versorgt werden müssen, will ich Einsätze planen und freigeben, damit alle Termine abgedeckt sind. |
 | J5 | 4/4 | Verwaltung: Wenn ein neuer Kunde kommt, will ich Kunde und Kostenträger anlegen, damit Leistungen geplant und abgerechnet werden können. |
@@ -102,17 +102,17 @@ Phase 1 · Jobs J3, J9 · 4/5 AK erfüllt
 
 ### S4: Petra startet bei Ankunft bei Frau Meier die Einsatzzeiterfassung in der App
 
-Phase 1 · Jobs J1, J2 · 1/4 AK erfüllt
+Phase 1 · Jobs J1, J2 · 3/4 AK erfüllt
 
 - ✅ **AK1** Geplanten Einsatz sehen, Start per Tipp.
   - ✅ [feldapp: Einsatz starten](../../openspec/changes/mvp-prototyp/specs/feldapp/spec.md)
   - ✅ [feldapp: Tagesplan öffnen](../../openspec/changes/mvp-prototyp/specs/feldapp/spec.md)
-- ⏸ **AK2** Vorher wichtige Kundenhinweise sichtbar (z. B. Tiere im Haus).
-  - ⏸ [einsatzhinweise: Kundenhinweis im Einsatz](../../openspec/changes/einsatzhinweise-und-kontakte/specs/einsatzhinweise/spec.md)
-  - ⏸ [einsatzhinweise: Kundenhinweis vor dem Start in der App](../../openspec/changes/einsatzhinweise-und-kontakte/specs/einsatzhinweise/spec.md)
-- ⏸ **AK3** Einsatzspezifische Hinweise der Teamleitung je Einsatz hinterlegbar (z. B. Einkaufsfahrt beim nächsten Termin), frühzeitig sichtbar.
-  - ⏸ [einsatzhinweise: Hinweis in der Wochenübersicht](../../openspec/changes/einsatzhinweise-und-kontakte/specs/einsatzhinweise/spec.md)
-  - ⏸ [einsatzhinweise: Teamleitung hinterlegt Hinweis zum Einsatz](../../openspec/changes/einsatzhinweise-und-kontakte/specs/einsatzhinweise/spec.md)
+- ✅ **AK2** Vorher wichtige Kundenhinweise sichtbar (z. B. Tiere im Haus).
+  - ✅ [einsatzhinweise: Kundenhinweis im Einsatz](../../openspec/changes/einsatzhinweise-und-kontakte/specs/einsatzhinweise/spec.md)
+  - ✅ [einsatzhinweise: Kundenhinweis vor dem Start in der App](../../openspec/changes/einsatzhinweise-und-kontakte/specs/einsatzhinweise/spec.md)
+- ✅ **AK3** Einsatzspezifische Hinweise der Teamleitung je Einsatz hinterlegbar (z. B. Einkaufsfahrt beim nächsten Termin), frühzeitig sichtbar.
+  - ✅ [einsatzhinweise: Hinweis in der Wochenübersicht](../../openspec/changes/einsatzhinweise-und-kontakte/specs/einsatzhinweise/spec.md)
+  - ✅ [einsatzhinweise: Teamleitung hinterlegt Hinweis zum Einsatz](../../openspec/changes/einsatzhinweise-und-kontakte/specs/einsatzhinweise/spec.md)
 - ⏸ **AK4** Funktioniert offline, Sync später.
   - ✅ [feldapp: Doppelte Übertragung](../../openspec/changes/mvp-prototyp/specs/feldapp/spec.md)
   - ⏸ [feldapp: Einsatz im Funkloch](../../openspec/changes/mvp-prototyp/specs/feldapp/spec.md)
@@ -281,16 +281,16 @@ Phase 1 · Jobs J9, J12 · 2/2 AK erfüllt
 
 ### S15: Petra sieht in der App die Kontaktdaten ihrer Kunden und deren Angehörigen und kann sie direkt anrufen
 
-Phase 1 · Jobs J1 · 0/3 AK erfüllt
+Phase 1 · Jobs J1 · 3/3 AK erfüllt
 
-- ⏸ **AK1** Kontaktdaten von Kunde und Angehörigen je Einsatz sichtbar (nur eigene Kunden).
+- ✅ **AK1** Kontaktdaten von Kunde und Angehörigen je Einsatz sichtbar (nur eigene Kunden).
   - ✅ [feldkontakte: Keine Kontakte fremder Kunden](../../openspec/changes/einsatzhinweise-und-kontakte/specs/feldkontakte/spec.md)
-  - ⏸ [feldkontakte: Kontaktanzeige in der Feld-App](../../openspec/changes/einsatzhinweise-und-kontakte/specs/feldkontakte/spec.md)
-  - ⏸ [feldkontakte: Kontakte im Einsatz](../../openspec/changes/einsatzhinweise-und-kontakte/specs/feldkontakte/spec.md)
-- ⏸ **AK2** Anruf per Tipp mit unterdrückter Nummer.
-  - ⏸ [feldkontakte: Anruf mit unterdrückter Nummer](../../openspec/changes/einsatzhinweise-und-kontakte/specs/feldkontakte/spec.md)
-- ⏸ **AK3** Ersetzt die Kontaktanzeige der alten App.
-  - ⏸ [feldkontakte: Kontaktanzeige in der Feld-App](../../openspec/changes/einsatzhinweise-und-kontakte/specs/feldkontakte/spec.md)
+  - ✅ [feldkontakte: Kontaktanzeige in der Feld-App](../../openspec/changes/einsatzhinweise-und-kontakte/specs/feldkontakte/spec.md)
+  - ✅ [feldkontakte: Kontakte im Einsatz](../../openspec/changes/einsatzhinweise-und-kontakte/specs/feldkontakte/spec.md)
+- ✅ **AK2** Anruf per Tipp mit unterdrückter Nummer.
+  - ✅ [feldkontakte: Anruf mit unterdrückter Nummer](../../openspec/changes/einsatzhinweise-und-kontakte/specs/feldkontakte/spec.md)
+- ✅ **AK3** Ersetzt die Kontaktanzeige der alten App.
+  - ✅ [feldkontakte: Kontaktanzeige in der Feld-App](../../openspec/changes/einsatzhinweise-und-kontakte/specs/feldkontakte/spec.md)
 
 ### S16: Zugang und Erst-Login
 

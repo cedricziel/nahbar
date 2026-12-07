@@ -246,3 +246,27 @@ func TestSplitSeriesTeamScope(t *testing.T) {
 	e.expect(t, 403, "POST", "/api/v1/assignments/"+series+"/split", fx.Tokens["teamlead"], map[string]any{"from": from})
 	e.expect(t, 403, "POST", "/api/v1/assignments/"+series+"/split", fx.Tokens["field"], map[string]any{"from": from})
 }
+
+func TestSeriesEditPreservesVisitHintForSameClient(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	office := fx.Tokens["office"]
+	week := mondayOf(time.Now()).AddDate(0, 0, 7)
+	body := assignmentBody(fx, fx.EmployeeID, 1, "08:00", "09:00", map[string]any{"validFrom": week.Format(dayLayout)})
+	series := e.expect(t, 201, "POST", "/api/v1/assignments", office, body)["id"].(string)
+	slot := func() map[string]any { return scheduleSlot(t, e, office, week, series) }
+
+	visitID := slot()["visitId"].(string)
+	e.expect(t, 204, "PUT", "/api/v1/visits/"+visitID+"/hint", office, map[string]string{"hint": "Einkauf"})
+	body["startTime"], body["endTime"] = "08:30", "09:30"
+	e.expect(t, 200, "PUT", "/api/v1/assignments/"+series, office, body)
+	if got := slot(); got["teamHint"] != "Einkauf" || got["publishState"] != "draft" {
+		t.Fatalf("Neu geplanter Entwurf: %v", got)
+	}
+
+	body["clientId"] = e.addClient(t, fx)
+	e.expect(t, 200, "PUT", "/api/v1/assignments/"+series, office, body)
+	if got := slot()["teamHint"]; got != nil {
+		t.Fatalf("Hinweis für einen anderen Kunden: %v", got)
+	}
+}

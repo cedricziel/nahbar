@@ -9,6 +9,7 @@ func (s *Server) einsaetzeRoutes(m moduleRouter) {
 	m.post("/visits/{id}/substitute", "einsaetze.umplanen", s.substituteVisit)
 	m.get("/visits/{id}/substitute-suggestions", "einsaetze.umplanen", s.substituteSuggestions)
 	m.post("/visits/{id}/client-informed", "einsaetze.umplanen", s.markClientInformed)
+	m.put("/visits/{id}/hint", "einsaetze.hinweisen", s.updateVisitHint)
 	m.put("/visits/{id}/reschedule", "einsaetze.umplanen", s.rescheduleVisit)
 	m.post("/visits/{id}/checkin", "", s.idempotent(s.checkIn))
 	m.post("/visits/{id}/checkout", "", s.idempotent(s.checkOut))

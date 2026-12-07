@@ -90,6 +90,13 @@ type Contact struct {
 	Authorized bool   `json:"authorized"`
 }
 
+type VisitContact struct {
+	Name       string `json:"name"`
+	Relation   string `json:"relation"`
+	Phone      string `json:"phone"`
+	Authorized bool   `json:"authorized"`
+}
+
 type Employee struct {
 	ID                string          `json:"id"`
 	FirstName         string          `json:"firstName"`
@@ -146,6 +153,7 @@ type Client struct {
 	StartDate               time.Time  `json:"startDate"`
 	EndDate                 *time.Time `json:"endDate,omitempty"`
 	Notes                   string     `json:"notes"`
+	CareHints               string     `json:"careHints,omitempty"`
 	Contacts                []Contact  `json:"contacts"`
 	InsuranceNumber         string     `json:"insuranceNumber"`
 	// BudgetUsedCents is the amount of completed visits not billed yet,
@@ -207,6 +215,7 @@ type ScheduleAssignment struct {
 	// VisitID and PublishState describe the visit this series produces in the
 	// requested week; the employee is the effective one after a substitution.
 	VisitID            string  `json:"visitId"`
+	TeamHint           string  `json:"teamHint,omitempty"`
 	PublishState       string  `json:"publishState"`
 	OriginalEmployeeID *string `json:"originalEmployeeId,omitempty"`
 	// NeedsSubstitute marks a planned visit on a day after its employee's exit.
@@ -362,6 +371,7 @@ type Visit struct {
 	PhotoURLs     []string   `json:"photoUrls"`
 	VoiceNoteURL  string     `json:"voiceNoteUrl"`
 	InvoiceID     *string    `json:"invoiceId,omitempty"`
+	TeamHint      string     `json:"teamHint,omitempty"`
 	// PublishState is "draft", "published" or "changed" (edited since publishing).
 	PublishState         string  `json:"publishState"`
 	OriginalEmployeeID   *string `json:"originalEmployeeId,omitempty"`
@@ -397,6 +407,8 @@ type Visit struct {
 	// ClientHasApp reports whether the client's login can receive a notice.
 	ClientHasApp      bool `json:"clientHasApp"`
 	employeeFirstName string
+	careHints         string
+	clientContacts    []VisitContact
 }
 
 type Trip struct {

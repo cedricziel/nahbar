@@ -69,6 +69,7 @@ class Client {
     this.plannedHours = 0,
     this.actualHours = 0,
     this.notes = '',
+    this.careHints = '',
     this.payerId,
     this.assignmentSigned = false,
     this.contacts = const [],
@@ -106,6 +107,7 @@ class Client {
   final double plannedHours;
   final double actualHours;
   final String notes;
+  final String careHints;
 
   String get name => '$firstName $lastName';
   BudgetSummary get account =>
@@ -384,6 +386,7 @@ class Assignment {
     this.serviceTypeId,
     this.visitId,
     this.publishState = 'draft',
+    this.teamHint = '',
     this.originalEmployeeId,
     this.validFrom = '',
     this.validTo = '',
@@ -415,6 +418,7 @@ class Assignment {
   /// 'draft', 'published', 'changed' (edited since the last publish) or 'none'
   /// when no visit exists yet for the loaded week.
   String publishState;
+  String teamHint;
 
   /// Set while a substitute covers for the employee in [originalEmployeeId].
   String? originalEmployeeId;
@@ -459,6 +463,7 @@ class Assignment {
     serviceTypeId: serviceTypeId,
     visitId: visitId,
     publishState: publishState,
+    teamHint: teamHint,
     originalEmployeeId: originalEmployeeId,
     validFrom: validFrom,
     validTo: validTo,
@@ -521,6 +526,9 @@ class Visit {
     this.deviationComment = '',
     this.publishedAt,
     this.clientPhone = '',
+    this.careHints = '',
+    this.teamHint = '',
+    this.clientContacts = const [],
     this.clientHasApp = true,
     this.clientInformedAt,
   });
@@ -559,6 +567,9 @@ class Visit {
 
   /// The client's phone and whether their app login can receive a notice.
   final String clientPhone;
+  final String careHints;
+  final String teamHint;
+  final List<ClientContact> clientContacts;
   final bool clientHasApp;
 
   /// When the office marked a client without app access as informed.
@@ -623,6 +634,12 @@ class Visit {
     manualEntry: manualEntry,
     deviationComment: deviationComment ?? this.deviationComment,
     publishedAt: publishedAt,
+    clientPhone: clientPhone,
+    clientHasApp: clientHasApp,
+    clientInformedAt: clientInformedAt,
+    careHints: careHints,
+    teamHint: teamHint,
+    clientContacts: clientContacts,
   );
 }
 

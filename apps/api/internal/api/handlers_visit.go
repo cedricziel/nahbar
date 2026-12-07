@@ -27,7 +27,8 @@ const visitSelect = `
 	       v.actual_start IS NOT NULL AND v.start_lat IS NULL, v.actual_end IS NOT NULL AND v.end_lat IS NULL,
 	       v.status_reason, v.short_notice, v.cancelled_at, v.cancelled_by, v.correction_reason, v.manual_entry, v.deviation_comment,
 	       v.signed_at, ` + signatureSourceSQL + `, v.published_at, v.client_informed_at,
-	       EXISTS (SELECT 1 FROM users u WHERE u.tenant_id=v.tenant_id AND u.client_id=v.client_id AND u.active)
+	       EXISTS (SELECT 1 FROM users u WHERE u.tenant_id=v.tenant_id AND u.client_id=v.client_id AND u.active),
+ v.team_hint, c.care_hints, c.contacts
 	FROM visits v
 	JOIN clients c ON c.id=v.client_id
 	JOIN employees e ON e.id=v.employee_id
@@ -140,6 +141,10 @@ func (s *Server) listVisits(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) getVisit(w http.ResponseWriter, r *http.Request) {
 	c := claimsFrom(r.Context())
+	if !can(c, "einsaetze.lesen") {
+		fail(w, http.StatusForbidden, "not allowed for this role")
+		return
+	}
 	id := chi.URLParam(r, "id")
 	if !mustUUID(id) {
 		fail(w, http.StatusBadRequest, "invalid visit id")
@@ -237,7 +242,7 @@ func (s *Server) checkIn(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not load visit")
 		return
 	}
-	writeJSON(w, http.StatusOK, item)
+	writeJSON(w, http.StatusOK, visitFor(c, item))
 }
 
 func (s *Server) checkOut(w http.ResponseWriter, r *http.Request) {
@@ -293,7 +298,7 @@ func (s *Server) checkOut(w http.ResponseWriter, r *http.Request) {
 	if status != "in_progress" {
 		if status == "completed" {
 			item, _ := scanVisit(s.q(r).QueryRow(r.Context(), visitSelect+" WHERE v.tenant_id=$1 AND v.id=$2", c.TenantID, id))
-			writeJSON(w, http.StatusOK, item)
+			writeJSON(w, http.StatusOK, visitFor(c, item))
 			return
 		}
 		reason := status
@@ -343,7 +348,7 @@ func (s *Server) checkOut(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not load visit")
 		return
 	}
-	writeJSON(w, http.StatusOK, item)
+	writeJSON(w, http.StatusOK, visitFor(c, item))
 }
 
 // maxUncommentedDeviation is how many whole minutes a visit may run over or
@@ -430,7 +435,7 @@ func scanVisit(row interface{ Scan(...any) error }) (Visit, error) {
 		&item.PublishState, &item.OriginalEmployeeID, &item.OriginalEmployeeName,
 		&item.StartPositionMissing, &item.EndPositionMissing,
 		&item.StatusReason, &item.ShortNotice, &item.CancelledAt, &item.CancelledBy, &item.CorrectionReason, &item.ManualEntry, &item.DeviationComment,
-		&item.SignedAt, &item.SignatureSource, &item.PublishedAt, &item.ClientInformedAt, &item.ClientHasApp)
+		&item.SignedAt, &item.SignatureSource, &item.PublishedAt, &item.ClientInformedAt, &item.ClientHasApp, &item.TeamHint, &item.careHints, &item.clientContacts)
 	if err != nil {
 		return item, err
 	}
@@ -463,8 +468,20 @@ type clientVisit struct {
 // visitFor returns the view of v the caller may see.
 func visitFor(c *Caller, v Visit) any {
 	if !isClientAccount(c) {
+		ownPublished := c.EmployeeID != "" && v.EmployeeID == c.EmployeeID && v.PublishedAt != nil
 		if ownOnly(c, "einsaetze.lesen") {
 			v.StatusReason = "" // may be a health datum a carer has no need to know
+			if !ownPublished {
+				v.ClientPhone = ""
+				v.TeamHint = ""
+			}
+		}
+		if ownPublished {
+			return struct {
+				Visit
+				CareHints      string         `json:"careHints,omitempty"`
+				ClientContacts []VisitContact `json:"clientContacts,omitempty"`
+			}{v, v.careHints, v.clientContacts}
 		}
 		return v
 	}
