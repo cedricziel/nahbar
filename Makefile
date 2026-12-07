@@ -10,7 +10,7 @@ help:
 	@echo "make perf    – Antwortzeiten der Listen-Endpunkte gegen 100 ms prüfen (Seed- und Großmandant)"
 	@echo "make security – Mandanten-, Rollen- und Objektzugriffe gegen eine laufende API prüfen (SECURITY_BASE_URL)"
 	@echo "make e2e     – Kernabläufe als Rauchtest gegen eine laufende API durchspielen (E2E_BASE_URL)"
-	@echo "make stories – API- und UI-Stories gegen eine Wegwerf-Instanz prüfen (braucht chromedriver)"
+	@echo "make stories – API- und UI-Stories gegen eine Wegwerf-Instanz prüfen (braucht chromedriver und GNU Coreutils)"
 	@echo "make stories-coverage – zeigen, welche OpenSpec-Szenarien ein Story-Test abdeckt"
 	@echo "make score   – Stand der Board-Stories berechnen, docs/stories/stand.md schreiben und die nächsten offenen AK zeigen"
 	@echo "make handbook – Handbuch aus Katalog, Specs und Tests nach .handbook/site bauen (pip install -r docs/handbook/requirements.txt)"

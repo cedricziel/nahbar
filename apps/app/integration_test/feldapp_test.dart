@@ -4,7 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nahbar/app_state.dart';
 import 'package:nahbar/models.dart';
-import 'package:nahbar/router.dart';
+import 'package:nahbar/screens/field.dart';
+import 'package:nahbar/theme.dart';
 
 import 'story.dart';
 
@@ -37,7 +38,14 @@ void main() {
     unawaited(appState.startVisit(visit.id));
     await pumpUntil(tester, () => appState.pendingSync == 0, 'the check-in');
 
-    appRouter.go('/visits/${visit.id}');
+    // Mount the detail without a day plan behind it. The initial attachment
+    // load otherwise notifies the mounted plan during the detail's build.
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildNahbarTheme(),
+        home: VisitDetailPage(visitId: visit.id),
+      ),
+    );
     await pumpUntilFound(tester, find.text('Einsatz abschließen'));
     await tester.ensureVisible(find.text('Einsatz abschließen'));
     await tester.tap(find.text('Einsatz abschließen'));
@@ -53,7 +61,10 @@ void main() {
     await tester.pump();
     expect(tester.widget<FilledButton>(end).onPressed, isNotNull);
     await tester.tap(find.text('Abbrechen'));
-    await tester.pump();
-    expect(find.text('Kommentar zur Abweichung'), findsNothing);
+    await pumpUntil(
+      tester,
+      () => find.text('Kommentar zur Abweichung').evaluate().isEmpty,
+      'den geschlossenen Kommentardialog',
+    );
   });
 }

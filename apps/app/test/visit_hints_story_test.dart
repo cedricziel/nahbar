@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'support/visit_hints.dart';
+import '../integration_test/support/visit_hints.dart';
 
 void main() {
   setUpVisitHints();

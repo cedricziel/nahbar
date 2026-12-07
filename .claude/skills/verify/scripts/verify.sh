@@ -23,20 +23,17 @@ for tool in initdb pg_ctl createdb go curl python3; do
   command -v "$tool" >/dev/null || { echo "verify: missing $tool" >&2; exit 2; }
 done
 [ "$WEB$STORIES" = 00 ] || command -v flutter >/dev/null || { echo "verify: missing flutter" >&2; exit 2; }
-CHROMEDRIVER=${CHROMEDRIVER:-$(command -v chromedriver || true)}
-[ "$STORIES" = 0 ] || [ -x "$CHROMEDRIVER" ] || { echo "verify: missing chromedriver (set CHROMEDRIVER)" >&2; exit 2; }
 
 REPO=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
 API_DIR="$REPO/apps/api"
 TMP_ROOT=${TMPDIR:-/tmp}
 WORK=$(mktemp -d "${TMP_ROOT%/}/matthias-verify.XXXXXX")
 PGDATA="$WORK/pgdata"
-API_PID="" WEB_PID="" DRIVER_PID=""
+API_PID="" WEB_PID=""
 
 cleanup() {
   local status=$?
   set +e
-  [ -n "$DRIVER_PID" ] && kill "$DRIVER_PID" 2>/dev/null && wait "$DRIVER_PID" 2>/dev/null
   [ -n "$WEB_PID" ] && kill "$WEB_PID" 2>/dev/null && wait "$WEB_PID" 2>/dev/null
   [ -n "$API_PID" ] && kill "$API_PID" 2>/dev/null && wait "$API_PID" 2>/dev/null
   [ -f "$PGDATA/postmaster.pid" ] && pg_ctl -D "$PGDATA" -m fast -w stop >/dev/null
@@ -135,17 +132,7 @@ if [ "$WEB" = 1 ]; then
 fi
 
 if [ "$STORIES" = 1 ]; then
-  DRIVER_PORT=$(free_port)
-  "$CHROMEDRIVER" --port="$DRIVER_PORT" >"$WORK/chromedriver.log" 2>&1 &
-  DRIVER_PID=$!
-  wait_for "http://127.0.0.1:$DRIVER_PORT/status"
-  for story in "$REPO"/apps/app/integration_test/*_test.dart; do
-    echo "verify: UI stories in ${story#"$REPO"/}"
-    (cd "$REPO/apps/app" && flutter drive -d web-server --browser-name=chrome --headless \
-      --driver-port="$DRIVER_PORT" --web-port="$STORY_PORT" \
-      --dart-define=API_URL="$API/api/v1" --dart-define=OTEL=false \
-      --driver=test_driver/integration_test.dart --target="$story")
-  done
+  bash "$REPO/scripts/ui-stories.sh" "$API/api/v1" "$STORY_PORT"
 fi
 
 echo "verify: all checks passed"

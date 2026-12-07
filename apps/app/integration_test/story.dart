@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:nahbar/api_client.dart';
 import 'package:nahbar/app_state.dart';
 import 'package:nahbar/main.dart';
 import 'package:nahbar/router.dart';
@@ -21,6 +22,12 @@ void setUpStories() {
     await appState.signOut();
     appRouter.go('/login');
   });
+}
+
+Future<ApiClient> storyApi(String email) async {
+  final api = ApiClient();
+  api.token = await api.login(email, _password);
+  return api;
 }
 
 /// Starts the app and signs in through the login screen.
