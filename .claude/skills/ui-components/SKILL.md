@@ -43,10 +43,14 @@ values). Name it, document why, and list it here.
 | `ExportButton`                                     | `widgets.dart`       | CSV/download action in a `PageHeader`                        |
 | `confirmAction`, `runApiAction`                    | `widgets.dart`       | Confirmation and async action with error handling            |
 | `SearchSelect<T>`                                  | `search_select.dart` | Searchable select for more than five options                 |
-| `FilterBar`                                        | `filter_bar.dart`    | Shared filter row/chips                                      |
+| `MonthStepper`                                    | `filter_bar.dart`    | Month navigation for list pages                              |
+| `FilterDropdown`                                   | `filter_bar.dart`    | Filter with a few fixed values                               |
+| `FilterSearchSelect`                               | `filter_bar.dart`    | Filter with a long or data-driven list                       |
 
 Brand marks (`NahbarMark`, `NahbarGlyph`) and colours/text styles live in
-`theme.dart`. Never hand-roll a colour, font size, breakpoint or date format:
+`theme.dart`. `filter_bar.dart` is the home of filter controls. The local
+`_FilterBar` in `schedule.dart` is a known leftover; new screens use the shared
+filter widgets. Never hand-roll a colour, font size, breakpoint or date format:
 `apps/app/test/design_system_lint_test.dart` counts those and its budgets may
 only shrink. When a new hand-rolled pattern appears more than once, add a lint
 rule there instead of relying on review.
@@ -70,7 +74,7 @@ done when it has:
 - **Column filters where they help.** A column with more than five possible
   values gets a filter with `SearchSelect` (or a text filter). Small fixed enums
   use a compact dropdown. Active filters are visible as chips and can be reset.
-  The page-level `FilterBar` and the column filters must compose.
+  The page-level filter widgets and the column filters must compose.
 - **Export.** `ExportButton` in the `PageHeader`, exporting the current
   filtered and sorted rows — not the raw unfiltered list.
 - **All four states.** Loading (skeleton or spinner), empty (`EmptyState`),
