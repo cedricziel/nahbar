@@ -23,6 +23,7 @@ import 'month_release_model.dart';
 import 'visit_review_model.dart';
 import 'webhooks_model.dart';
 import 'work_day_model.dart';
+import 'import_model.dart';
 
 class ApiError implements Exception {
   const ApiError(
@@ -1649,4 +1650,65 @@ class ApiClient {
   ) async => WebhookDelivery.fromJson(
     await _request('/webhooks/$id/deliveries/$deliveryId/retry', data: {}),
   );
+
+  Future<ImportPreview> importPreview(
+    ImportKind kind, {
+    required String fileName,
+    required Uint8List bytes,
+    Map<String, String> mapping = const {},
+    String? presetId,
+  }) async => ImportPreview.fromJson(
+    await _request(
+      '/import/${kind.key}/preview',
+      data: {
+        'fileName': fileName,
+        'contentBase64': base64Encode(bytes),
+        'mapping': mapping,
+        'presetId': ?presetId,
+      },
+    ),
+  );
+
+  Future<ImportResult> runImport(
+    ImportKind kind, {
+    required String fileName,
+    required Uint8List bytes,
+    required Map<String, String> mapping,
+    String? presetId,
+  }) async => ImportResult.fromJson(
+    await _request(
+      '/import/${kind.key}',
+      data: {
+        'fileName': fileName,
+        'contentBase64': base64Encode(bytes),
+        'mapping': mapping,
+        'presetId': ?presetId,
+      },
+    ),
+  );
+
+  Future<List<ImportPreset>> importPresets(ImportKind kind) => _list(
+    '/import/presets',
+    ImportPreset.fromJson,
+    query: {'kind': kind.key},
+  );
+
+  Future<ImportPreset> saveImportPreset({
+    required ImportKind kind,
+    required String name,
+    required Map<String, String> mapping,
+    bool overwrite = false,
+  }) async => ImportPreset.fromJson(
+    await _request(
+      '/import/presets',
+      data: {
+        'kind': kind.key,
+        'name': name,
+        'mapping': mapping,
+        'overwrite': overwrite,
+      },
+    ),
+  );
+
+  Future<void> deleteImportPreset(String id) => _delete('/import/presets/$id');
 }
