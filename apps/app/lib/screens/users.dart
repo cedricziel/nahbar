@@ -11,7 +11,8 @@ import 'form_dialog.dart';
 import 'roles.dart' show beyondOwnRights;
 
 const roleLabels = {
-  'office': 'Büro',
+  'office': 'Admin',
+  'buero': 'Admin',
   'pdl': 'Pflegedienstleitung',
   'teamlead': 'Teamleitung',
   'field': 'Betreuungskraft',
@@ -21,7 +22,7 @@ const roleLabels = {
 /// German text for a refused change of a login's roles.
 String userRolesErrorText(ApiError error) => switch (error) {
   ApiError(reason: 'last_office') =>
-    'Mindestens ein aktiver Zugang muss die Rolle „Büro / Verwaltung“ '
+    'Mindestens ein aktiver Zugang muss die Rolle „Admin“ '
         'behalten.',
   ApiError(reason: 'role_kind') =>
     'Diese Rollen passen nicht zum Zugang: Kundenzugänge erhalten nur '

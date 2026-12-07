@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../api_client.dart';
-import '../access.dart' show Scope;
+import '../access.dart' show Scope, systemRoleNames;
 import '../app_state.dart';
 import '../models.dart';
 import '../theme.dart';
@@ -48,8 +48,11 @@ class _ConnectedAppsState extends State<ConnectedApps> {
       final at? => 'Zuletzt genutzt: ${dateDe(at)}, ${timeDe(at)}',
       null => 'Noch nie genutzt',
     };
+    final roles = app.userRoles.isEmpty
+        ? roleLabels[app.userRole] ?? app.userRole
+        : app.userRoles.map((key) => systemRoleNames[key] ?? key).join(', ');
     final owner = appState.can('zugaenge.verwalten', scope: Scope.alle)
-        ? '${app.userName} (${roleLabels[app.userRole] ?? app.userRole}) · '
+        ? '${app.userName} ($roles) · '
         : '';
     return '$owner${app.redirectHost} · Verbunden am ${dateDe(app.connectedAt)} · $used';
   }

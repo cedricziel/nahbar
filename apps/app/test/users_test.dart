@@ -59,7 +59,7 @@ Map<String, dynamic> _role(
 };
 
 final _roles = [
-  _role('buero', 'Büro / Verwaltung', permissionModules.keys.toList()),
+  _role('buero', 'Admin', permissionModules.keys.toList()),
   _role('teamleitung', 'Teamleitung', ['uebersicht.lesen:team']),
   _role('betreuungskraft', 'Betreuungskraft', ['einsaetze.lesen:eigene']),
   _role('kunde', 'Kunde', ['rechnungen.lesen:eigene'], kind: 'kunde'),
@@ -178,7 +178,7 @@ void main() {
     ) async {
       await pump(tester, api().state(), width: width);
 
-      expect(find.text('Büro / Verwaltung'), findsOneWidget);
+      expect(find.text('Admin'), findsOneWidget);
       expect(find.text('Betreuungskraft'), findsNWidgets(3));
       expect(find.text('Gesperrt'), findsOneWidget);
       expect(find.text('Link offen bis 07.12.2026, 11:00'), findsOneWidget);
@@ -263,7 +263,7 @@ void main() {
   for (final (refusal, text) in [
     (
       const FakeHttpError(409, {'reason': 'last_office'}),
-      'Mindestens ein aktiver Zugang muss die Rolle „Büro / Verwaltung“ '
+      'Mindestens ein aktiver Zugang muss die Rolle „Admin“ '
           'behalten.',
     ),
     (
@@ -292,7 +292,7 @@ void main() {
     await tester.tap(find.text('Zugang anlegen'));
     await tester.pumpAndSettle();
     expect(offered(tester), [
-      'Büro / Verwaltung',
+      'Admin',
       'Teamleitung',
       'Betreuungskraft',
       'Abrechnungskraft',

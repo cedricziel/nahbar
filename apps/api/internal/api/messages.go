@@ -63,7 +63,7 @@ var userMessages = map[string]userMessage{
 	"absence range is too long":                                             {"", "Der Zeitraum ist zu lang."},
 	"asOf must be a date (YYYY-MM-DD)":                                      {"", "Bitte ein gültiges Datum angeben."},
 	"roles must exist and match the kind of the login":                      {"role_kind", "Bitte eine oder mehrere vorhandene Rollen wählen. Kundenzugänge erhalten nur Kundenrollen, alle anderen Zugänge nur Personalrollen."},
-	"the last office login must stay":                                       {"last_office", "Mindestens ein aktiver Zugang muss die Rolle Büro behalten."},
+	"the last office login must stay":                                       {"last_office", "Mindestens ein aktiver Zugang muss die Rolle „Admin“ behalten."},
 	"client has assignment billing but no payer":                            {"", "Für die Abrechnung per Abtretung fehlt beim Kunden die Pflegekasse."},
 	"clientIds must list up to 500 clients":                                 {"", "Bitte zwischen einem und 500 Kunden für die Abrechnung auswählen."},
 	"format must be pdf or zip":                                             {"", "Bitte PDF oder ZIP als Format wählen."},

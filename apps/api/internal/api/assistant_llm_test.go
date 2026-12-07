@@ -313,14 +313,14 @@ func TestAssistantLLMIntegration(t *testing.T) {
 	}
 
 	t.Run("tool call, execution and final answer", func(t *testing.T) {
-		fake := newFakeLLM(t, toolCallReply([2]string{"whoami", "{}"}), textReply("Du bist im Büro."))
+		fake := newFakeLLM(t, toolCallReply([2]string{"whoami", "{}"}), textReply("Du hast die Rolle Admin."))
 		before := auditCount(t, "assistant.tool")
 		out := chat(t, fake, "demo@matthias.de", "Wer bin ich?")
-		if out["mode"] != "llm" || out["reply"] != "Du bist im Büro." {
+		if out["mode"] != "llm" || out["reply"] != "Du hast die Rolle Admin." {
 			t.Fatalf("response: %v", out)
 		}
 		call := out["toolCalls"].([]any)[0].(map[string]any)
-		if call["name"] != "whoami" || call["result"].(map[string]any)["roles"] != "Büro" {
+		if call["name"] != "whoami" || call["result"].(map[string]any)["roles"] != "Admin" {
 			t.Fatalf("tool call: %v", call)
 		}
 		if got := len(fake.toolNames(0)); got != len(toolsFor(legacyCaller("office"))) {
@@ -328,7 +328,7 @@ func TestAssistantLLMIntegration(t *testing.T) {
 		}
 		last := fake.requests[1]["messages"].([]any)
 		toolMsg := last[len(last)-1].(map[string]any)
-		if toolMsg["role"] != "tool" || toolMsg["tool_call_id"] != "call_1" || !strings.Contains(toolMsg["content"].(string), "Büro") {
+		if toolMsg["role"] != "tool" || toolMsg["tool_call_id"] != "call_1" || !strings.Contains(toolMsg["content"].(string), `"roles":"Admin"`) {
 			t.Fatalf("tool result not returned to the model: %v", toolMsg)
 		}
 		if got := auditCount(t, "assistant.tool"); got != before+1 {

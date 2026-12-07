@@ -159,10 +159,10 @@ type SystemRole struct {
 	Grants []string
 }
 
-// systemRoles reproduce exactly what the old roles could reach. buero needs
-// no list: it holds every permission at its widest scope.
 var systemRoles = []SystemRole{
-	{Key: "buero", Name: "Büro", Legacy: "office", Kind: kindStaff},
+	{Key: "buero", Name: "Admin", Legacy: "office", Kind: kindStaff},
+	{Key: "geschaeftsfuehrung", Name: "Geschäftsführung", Kind: kindStaff},
+	{Key: "verwaltung", Name: "Verwaltung", Kind: kindStaff},
 	{Key: "pdl", Name: "Pflegedienstleitung", Legacy: "pdl", Kind: kindStaff, Grants: []string{
 		"uebersicht.lesen:alle", "zugaenge.verwalten:alle", "klienten.lesen:alle", "klienten.bearbeiten",
 		"mitarbeitende.lesen:alle", "mitarbeitende.bearbeiten", "kataloge.bearbeiten",
@@ -231,7 +231,9 @@ func init() {
 	}
 	for _, r := range systemRoles {
 		systemRoleByKey[r.Key] = r
-		systemRoleByLegacy[r.Legacy] = r
+		if r.Legacy != "" {
+			systemRoleByLegacy[r.Legacy] = r
+		}
 		g, err := roleGrants(r)
 		if err != nil {
 			panic(err)
@@ -240,16 +242,34 @@ func init() {
 	}
 }
 
-// roleGrants parses a role's grants against the catalog. buero gets every
-// permission at its widest scope.
-func roleGrants(r SystemRole) (Grants, error) {
-	g := Grants{}
-	if r.Key == "buero" {
-		for _, p := range permissions {
-			g[p.Key] = ScopeAll
-		}
-		return g, nil
+var (
+	adminOnlyPermissions = []string{"module.verwalten", "rollen.verwalten", "webhooks.verwalten"}
+	executivePermissions = []string{
+		"mandant.verwalten", "kilometersaetze.festlegen", "buchhaltung.einstellen",
+		"mahnwesen.einstellen", "datenschutz.verwalten",
 	}
+)
+
+func allGrantsExcept(excluded ...string) Grants {
+	grants := Grants{}
+	for _, p := range permissions {
+		if !slices.Contains(excluded, p.Key) {
+			grants[p.Key] = ScopeAll
+		}
+	}
+	return grants
+}
+
+func roleGrants(r SystemRole) (Grants, error) {
+	switch r.Key {
+	case "buero":
+		return allGrantsExcept(), nil
+	case "geschaeftsfuehrung":
+		return allGrantsExcept(adminOnlyPermissions...), nil
+	case "verwaltung":
+		return allGrantsExcept(slices.Concat(adminOnlyPermissions, executivePermissions)...), nil
+	}
+	g := Grants{}
 	for _, grant := range r.Grants {
 		key, scope, err := parseGrant(grant)
 		if err != nil {

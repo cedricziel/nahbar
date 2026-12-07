@@ -100,10 +100,10 @@ typedef RoleChoices = ({List<RoleInfo> roles, bool single});
 
 /// The system roles as an API without `/roles` knows them.
 final systemRoles = [
-  for (final MapEntry(:key, :value) in systemRoleNames.entries)
+  for (final key in legacyRoleKeys.values)
     RoleInfo(
       key: key,
-      name: value,
+      name: systemRoleNames[key]!,
       kind: systemRoleKind(key),
       system: true,
       permissions: systemRolePermissions(key),

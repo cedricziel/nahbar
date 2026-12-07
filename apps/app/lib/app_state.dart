@@ -321,7 +321,7 @@ class AppState extends ChangeNotifier implements ImportService {
   }
 
   static const _demoName = 'Sabine Weber';
-  static const _demoRole = 'Büro / Verwaltung';
+  static const _demoRole = 'Admin';
   static const _demoTenant = 'Lebensnah Betreuung Düsseldorf';
 
   /// Ends any session, removing its loaded data and the files it wrote to the

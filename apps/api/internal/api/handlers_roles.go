@@ -140,8 +140,12 @@ func (s *Server) listRoles(w http.ResponseWriter, r *http.Request) {
 
 // countSystemRoles fills in how many logins hold each system role.
 func (s *Server) countSystemRoles(r *http.Request, roles []RoleInfo) error {
+	keys := make([]string, 0, len(systemRoles))
+	for _, role := range systemRoles {
+		keys = append(keys, role.Key)
+	}
 	rows, err := s.q(r).Query(r.Context(), `SELECT role_key, count(*)::int FROM user_roles
-		WHERE role_key IN ('buero', 'pdl', 'teamleitung', 'betreuungskraft', 'kunde') GROUP BY role_key`)
+		WHERE role_key = ANY($1) GROUP BY role_key`, keys)
 	if err != nil {
 		return err
 	}

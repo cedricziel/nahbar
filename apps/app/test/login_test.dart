@@ -47,6 +47,7 @@ void main() {
       find.text('Demo-Zugang: demo@matthias.de · Passwort: demo1234'),
       findsOneWidget,
     );
+    expect(find.text('Admin'), findsOneWidget);
   });
 
   testWidgets('requests an SMS reset on a 320 px screen', (tester) async {

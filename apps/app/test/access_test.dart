@@ -46,12 +46,39 @@ void main() {
     expect(homeFor(access), '/login');
   });
 
-  test('only office and the Pflegedienstleitung may correct visits', () {
+  test('management roles can bill and only Admin can manage modules', () {
+    final admin = Access.systemRole('buero');
+    final executive = Access.systemRole('geschaeftsfuehrung');
+    final administration = Access.systemRole('verwaltung');
+
+    expect(admin.roleNames, ['Admin']);
+    expect(executive.roleNames, ['Geschäftsführung']);
+    expect(administration.roleNames, ['Verwaltung']);
+    for (final access in [admin, executive, administration]) {
+      expect(mayOpen(access, '/invoices'), isTrue);
+    }
+    expect(admin.can('mandant.verwalten'), isTrue);
+    expect(executive.can('mandant.verwalten'), isTrue);
+    expect(administration.can('mandant.verwalten'), isFalse);
+    for (final path in [
+      '/settings/modules',
+      '/settings/roles',
+      '/settings/webhooks',
+    ]) {
+      expect(mayOpen(admin, path), isTrue);
+      expect(mayOpen(executive, path), isFalse);
+      expect(mayOpen(administration, path), isFalse);
+    }
+  });
+
+  test('visit corrections follow the system role grants', () {
     bool may(String role) =>
         Access.systemRole(role).can('einsaetze.korrigieren');
 
     expect(may('buero'), isTrue);
     expect(may('pdl'), isTrue);
+    expect(may('verwaltung'), isTrue);
+    expect(may('geschaeftsfuehrung'), isTrue);
     expect(may('teamleitung'), isFalse);
     expect(may('betreuungskraft'), isFalse);
     expect(may('kunde'), isFalse);
