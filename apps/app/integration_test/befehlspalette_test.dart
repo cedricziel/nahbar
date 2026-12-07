@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nahbar/app_state.dart';
-import 'package:nahbar/main.dart';
 import 'package:nahbar/palette/palette_panel.dart';
 import 'package:nahbar/router.dart';
 
@@ -13,18 +12,14 @@ void main() {
 
   String location() => appRouter.state.uri.path;
 
-  // The live client detail loads absences during build and triggers a Flutter
-  // assertion. Use demo clients to exercise the palette on the same route.
-  Future<void> openDemoOffice(WidgetTester tester) async {
-    appState.openDemo();
-    await tester.pumpWidget(const NahbarApp());
-    appRouter.go('/dashboard');
-    await pumpUntil(tester, () => location() == '/dashboard', 'overview');
+  Future<void> openOffice(WidgetTester tester) async {
+    await signIn(tester, 'demo@matthias.de');
+    await pumpUntil(tester, () => appState.clients.isNotEmpty, 'clients');
   }
 
   // Story: befehlspalette: Kürzel auf einer Detailseite
   testWidgets('Kürzel auf einer Detailseite', (tester) async {
-    await openDemoOffice(tester);
+    await openOffice(tester);
     appRouter.go('/clients/${appState.clients.first.id}');
     await pumpUntil(
       tester,
@@ -41,7 +36,7 @@ void main() {
 
   // Story: befehlspalette: Mit der Tastatur öffnen
   testWidgets('Mit der Tastatur öffnen', (tester) async {
-    await openDemoOffice(tester);
+    await openOffice(tester);
     final client = appState.clients.first;
 
     await tester.sendKeyEvent(LogicalKeyboardKey.slash);
@@ -99,7 +94,7 @@ void main() {
 
   // Story: befehlspalette: Zuletzt geöffneten Kunden wiederfinden
   testWidgets('Zuletzt geöffneten Kunden wiederfinden', (tester) async {
-    await openDemoOffice(tester);
+    await openOffice(tester);
     final client = appState.clients.first;
 
     await openPaletteWith(tester, client.name);
