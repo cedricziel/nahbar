@@ -15,6 +15,23 @@ func TestStoriesGeraetefreigabe(t *testing.T) {
 	nicole := storyTeamLead(t, base, office)
 	requireDeviceApproval(t, office)
 
+	// Story: geraetefreigabe: Pflicht ausgeschaltet
+	t.Run("Pflicht ausgeschaltet", func(t *testing.T) {
+		office.must(t, http.StatusOK, "PUT", "/api/v1/tenant/device-approval", map[string]any{"required": false})
+		t.Cleanup(func() {
+			office.must(t, http.StatusOK, "PUT", "/api/v1/tenant/device-approval", map[string]any{
+				"required": true, "deviceId": newStoryDevice(), "deviceName": "E2E-Büro",
+			})
+		})
+
+		petra := newDevicePerson(t, base, office)
+		petra.signInOn(t, base, petra.password, newStoryDevice(), http.StatusOK).
+			must(t, http.StatusOK, "GET", "/api/v1/me", nil)
+		if req := petra.requestOf(t, nicole); req != nil {
+			t.Fatalf("a new phone filed a request although approval is off: %v", req)
+		}
+	})
+
 	// Story: geraetefreigabe: Petra meldet sich auf einem neuen Telefon an
 	t.Run("Petra meldet sich auf einem neuen Telefon an", func(t *testing.T) {
 		petra := newDevicePerson(t, base, office)
