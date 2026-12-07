@@ -208,7 +208,7 @@ class _AssistantPageState extends State<AssistantPage> {
                           ),
                   ),
                 ),
-                if (_sending) const LinearProgressIndicator(),
+                if (_sending) const SoftProgress.loading(),
                 _Suggestions(onPick: _send),
                 _Composer(controller: _input, onSend: _sending ? null : _send),
               ],
@@ -953,7 +953,7 @@ class _McpKeysDialogState extends State<_McpKeysDialog> {
               future: _keys,
               builder: (context, snapshot) {
                 if (snapshot.connectionState != ConnectionState.done) {
-                  return const LinearProgressIndicator();
+                  return const SoftProgress.loading();
                 }
                 if (snapshot.hasError) {
                   return Column(

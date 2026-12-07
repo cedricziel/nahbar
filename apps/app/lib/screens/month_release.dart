@@ -92,14 +92,12 @@ class _MonthReleasePageState extends State<MonthReleasePage> {
     if (!mounted) return;
     if (done && result != null) {
       final waiting = result!.waiting;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            waiting == 0
-                ? '${monthDe(_month)} freigegeben, ${kunden(result!.locked)} gesperrt.'
-                : '${kunden(result!.locked)} gesperrt, ${kunden(waiting)} warten auf andere Teams.',
-          ),
-        ),
+      showNotice(
+        context,
+        waiting == 0
+            ? '${monthDe(_month)} freigegeben, ${kunden(result!.locked)} gesperrt.'
+            : '${kunden(result!.locked)} gesperrt, ${kunden(waiting)} warten auf andere Teams.',
+        kind: NoticeKind.success,
       );
     }
     await _load();

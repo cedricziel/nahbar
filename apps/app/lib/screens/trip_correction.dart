@@ -5,6 +5,7 @@ import '../api_client.dart';
 import '../app_state.dart';
 import '../models.dart';
 import '../theme.dart';
+import '../widgets.dart';
 
 String _km(double km) => '${km.toStringAsFixed(1).replaceAll('.', ',')} km';
 
@@ -137,7 +138,7 @@ class _TripCorrectionDialogState extends State<TripCorrectionDialog> {
                     style: AppText.small,
                   );
                 }
-                if (items == null) return const LinearProgressIndicator();
+                if (items == null) return const SoftProgress.loading();
                 if (items.isEmpty) {
                   return const Text(
                     'Noch keine Korrekturen.',

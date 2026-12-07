@@ -37,12 +37,14 @@ values). Name it, document why, and list it here.
 | `Cell`                                            | `widgets.dart`       | Flexible cell used by legacy layouts                         |
 | `MobileCard`                                       | `widgets.dart`       | List row for narrow layouts                                  |
 | `KpiCard`                                          | `widgets.dart`       | One statistic; `delta`/`footnote` are its variants           |
-| `StatusChip`, `CareLevelChip`, `InvoiceStatusChip` | `widgets.dart`       | Status/level/state chips                                     |
-| `SoftProgress`, `Avatar`, `InfoRow`, `EntryCard`   | `widgets.dart`       | Small repeated blocks                                        |
+| `StatusChip`, `CareLevelChip`, `InvoiceStatusChip` | `widgets.dart`       | Status chips and selectable filters with `StatusChip.filter` |
+| `SoftProgress`                                     | `widgets.dart`       | Percentage or indeterminate `SoftProgress.loading`. Set `height: 2` for compact refresh indicators |
+| `Avatar`, `InfoRow`, `EntryCard`                   | `widgets.dart`       | Small repeated blocks                                        |
 | `EmptyState`, `LoadError`, `WarningNotice`         | `widgets.dart`       | The three non-happy states                                   |
 | `PullToRefresh`, `SwipeSwitcher`                   | `widgets.dart`       | Gesture wrappers                                             |
-| `ExportButton`                                     | `widgets.dart`       | CSV/download action in a `PageHeader`                        |
+| `ExportButton`                                     | `widgets.dart`       | File export built on tap. Supply `save` when the caller provides the file saver |
 | `confirmAction`, `runApiAction`                    | `widgets.dart`       | Confirmation and async action with error handling            |
+| `showNotice`                                       | `widgets.dart`       | Success, error or info feedback, with optional undo, custom action or warnings |
 | `SearchSelect<T>`                                  | `search_select.dart` | Searchable select for more than five options                 |
 | `MonthStepper`                                    | `filter_bar.dart`    | Month navigation for list pages                              |
 | `FilterDropdown`                                   | `filter_bar.dart`    | Filter with a few fixed values                               |

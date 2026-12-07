@@ -4,6 +4,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:nahbar/api_client.dart';
 import 'package:nahbar/app_state.dart';
 import 'package:nahbar/screens/connected_apps.dart';
+import 'package:nahbar/widgets.dart';
 
 import 'support/fake_api.dart';
 import 'support/me.dart';
@@ -47,6 +48,27 @@ void main() {
       const MaterialApp(home: Scaffold(body: ConnectedApps())),
     );
     await tester.pumpAndSettle();
+  }
+
+  for (final width in [320.0, 1280.0]) {
+    testWidgets('shows loading before the apps arrive at ${width.toInt()} px', (
+      tester,
+    ) async {
+      appState = signedIn(FakeApi((_) => {'items': []}), 'field');
+      tester.view.physicalSize = Size(width, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        const MaterialApp(home: Scaffold(body: ConnectedApps())),
+      );
+
+      final progress = find.byType(SoftProgress);
+      expect(progress, findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(progress, findsNothing);
+      expect(find.textContaining('Keine App verbunden'), findsOneWidget);
+    });
   }
 
   testWidgets('a field user sees their own apps and may disconnect one', (

@@ -163,7 +163,7 @@ class _EntityHistoryViewState extends State<EntityHistoryView> {
         );
       }
       final history = snapshot.data;
-      if (history == null) return const LinearProgressIndicator();
+      if (history == null) return const SoftProgress.loading();
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -309,7 +309,7 @@ class _Differences extends StatelessWidget {
         );
       }
       final data = snapshot.data;
-      if (data == null) return const LinearProgressIndicator();
+      if (data == null) return const SoftProgress.loading();
       final differences = data.differences;
       if (differences.isEmpty) {
         return const Text('Keine Feldänderungen.', style: AppText.small);

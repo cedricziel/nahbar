@@ -62,7 +62,7 @@ class _ConnectedAppsState extends State<ConnectedApps> {
     future: _apps,
     builder: (context, snapshot) {
       if (snapshot.connectionState != ConnectionState.done) {
-        return const LinearProgressIndicator();
+        return const SoftProgress.loading();
       }
       if (snapshot.hasError) {
         return Row(

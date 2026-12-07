@@ -1596,9 +1596,10 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
                       if (!context.mounted) return;
                       setState(() => _saving = false);
                       if (saved) {
-                        _toast(
+                        showNotice(
                           context,
                           live ? 'Einsatz abgeschlossen.' : 'Einsatz abgeschlossen und zur Synchronisation vorgemerkt.',
+                          kind: NoticeKind.success,
                         );
                         context.canPop() ? context.pop() : context.go('/field');
                       }
@@ -1634,7 +1635,11 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
 
   Future<void> _navigate() async {
     if (!await openNavigation(visit.address) && mounted) {
-      _toast(context, 'Es konnte keine Karten-App geöffnet werden.');
+      showNotice(
+        context,
+        'Es konnte keine Karten-App geöffnet werden.',
+        kind: NoticeKind.error,
+      );
     }
   }
 
@@ -1655,7 +1660,11 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
     }
     if (!await captureSource.startVoice()) {
       if (mounted) {
-        _toast(context, 'Der Zugriff auf das Mikrofon ist nicht erlaubt.');
+        showNotice(
+          context,
+          'Der Zugriff auf das Mikrofon ist nicht erlaubt.',
+          kind: NoticeKind.error,
+        );
       }
       return;
     }
@@ -1705,11 +1714,6 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
     final m = (d.inMinutes % 60).toString().padLeft(2, '0');
     final s = (d.inSeconds % 60).toString().padLeft(2, '0');
     return '$h:$m:$s';
-  }
-
-  void _toast(BuildContext context, String message) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
   }
 }
 

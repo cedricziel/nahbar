@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../api_client.dart';
 import '../app_state.dart';
 import '../theme.dart';
+import '../widgets.dart';
 
 const _minLength = 10;
 
@@ -205,12 +206,11 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
       if (!mounted) return;
       final messenger = ScaffoldMessenger.maybeOf(context);
       Navigator.pop(context);
-      messenger?.showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Passwort geändert. Andere Geräte sind jetzt abgemeldet.',
-          ),
-        ),
+      showNotice(
+        context,
+        'Passwort geändert. Andere Geräte sind jetzt abgemeldet.',
+        kind: NoticeKind.success,
+        messenger: messenger,
       );
     } on ApiError catch (error) {
       setState(() {

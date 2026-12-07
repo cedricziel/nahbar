@@ -165,7 +165,7 @@ class _ChangeLogPageState extends State<ChangeLogPage> {
   }
 
   List<Widget> _body() {
-    if (_loading) return const [LinearProgressIndicator()];
+    if (_loading) return const [SoftProgress.loading()];
     if (_error case final error?) {
       return [
         LoadError(
@@ -195,7 +195,7 @@ class _ChangeLogPageState extends State<ChangeLogPage> {
         const SizedBox(height: 10),
       ],
       if (_loadingMore)
-        const LinearProgressIndicator()
+        const SoftProgress.loading()
       else if (_next != null)
         Align(
           alignment: Alignment.center,

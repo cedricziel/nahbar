@@ -59,8 +59,7 @@ class _UsersCardState extends State<UsersCard> {
       await action();
     } on ApiError catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(error.message)));
+        showNotice(context, error.message, kind: NoticeKind.error);
       }
     }
     if (mounted) _reload();
@@ -171,7 +170,7 @@ class _UsersCardState extends State<UsersCard> {
               '${snapshot.error}',
               style: const TextStyle(color: NahbarColors.rose),
             ),
-            _ when !snapshot.hasData => const LinearProgressIndicator(),
+            _ when !snapshot.hasData => const SoftProgress.loading(),
             _ => Column(
               children: [
                 for (final user in users)

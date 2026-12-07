@@ -244,11 +244,9 @@ class _ImportWizardState extends State<ImportWizard> {
     },
   );
 
-  Future<void> _downloadLinks() async {
-    final links = _result?.fallbackLinks ?? const <InvitationLink>[];
-    if (links.isEmpty) return;
+  Download _linksCsv(Iterable<InvitationLink> links) {
     final base = Uri.base;
-    final file = csvDownload('einladungslinks', [
+    return csvDownload('einladungslinks', [
       CsvTable(
         const ['Name', 'E-Mail-Adresse', 'Link'],
         [
@@ -268,7 +266,6 @@ class _ImportWizardState extends State<ImportWizard> {
         ],
       ),
     ]);
-    await runApiAction(context, () => widget.saveFile(file));
   }
 
   @override
@@ -492,10 +489,10 @@ class _ImportWizardState extends State<ImportWizard> {
           const SizedBox(height: 6),
           Align(
             alignment: Alignment.centerLeft,
-            child: OutlinedButton.icon(
-              onPressed: _downloadLinks,
-              icon: const Icon(Icons.file_download_outlined, size: 16),
-              label: const Text('Linkliste herunterladen'),
+            child: ExportButton(
+              file: () => _linksCsv(result.fallbackLinks),
+              save: widget.saveFile,
+              label: 'Linkliste herunterladen',
             ),
           ),
         ],

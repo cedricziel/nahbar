@@ -68,7 +68,7 @@ class _ModulesCardState extends State<ModulesCard> {
         'core_module' => 'Der Kern ist immer eingeschaltet.',
         _ => error.message,
       };
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+      showNotice(context, text, kind: NoticeKind.error);
       _reload();
     } finally {
       if (mounted) setState(() => _switching = null);
@@ -89,7 +89,7 @@ class _ModulesCardState extends State<ModulesCard> {
           error: snapshot.error,
           onRetry: _reload,
         ),
-        _ when !snapshot.hasData => const LinearProgressIndicator(),
+        _ when !snapshot.hasData => const SoftProgress.loading(),
         _ => _list(snapshot.data!),
       },
     ),

@@ -91,7 +91,7 @@ class _ClientDocumentsCardState extends State<ClientDocumentsCard> {
             );
           }
           final documents = snapshot.data;
-          if (documents == null) return const LinearProgressIndicator();
+          if (documents == null) return const SoftProgress.loading();
           if (documents.isEmpty) {
             return const Text(
               'Noch keine Dokumente hinterlegt.',

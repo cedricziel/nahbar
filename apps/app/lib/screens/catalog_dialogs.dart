@@ -44,18 +44,22 @@ Future<void> confirmRemoval(
   final messenger = ScaffoldMessenger.of(context);
   final error = await tryApi(() async {
     final removed = await remove();
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          removed
-              ? '$label wurde entfernt.'
-              : '$label wird noch verwendet und wurde deaktiviert.',
-        ),
-      ),
+    showNotice(
+      context,
+      removed
+          ? '$label wurde entfernt.'
+          : '$label wird noch verwendet und wurde deaktiviert.',
+      kind: NoticeKind.success,
+      messenger: messenger,
     );
   });
   if (error != null) {
-    messenger.showSnackBar(SnackBar(content: Text(error.message)));
+    showNotice(
+      context,
+      error.message,
+      kind: NoticeKind.error,
+      messenger: messenger,
+    );
   }
 }
 

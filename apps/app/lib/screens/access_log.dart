@@ -104,7 +104,7 @@ class _AccessLogViewState extends State<AccessLogView> {
   );
 
   List<Widget> _body() {
-    if (_loading) return const [LinearProgressIndicator()];
+    if (_loading) return const [SoftProgress.loading()];
     if (_error case final error?) {
       return [
         LoadError(
@@ -131,7 +131,7 @@ class _AccessLogViewState extends State<AccessLogView> {
         const SizedBox(height: 10),
       ],
       if (_loadingMore)
-        const LinearProgressIndicator()
+        const SoftProgress.loading()
       else if (_next != null)
         Align(
           alignment: Alignment.center,

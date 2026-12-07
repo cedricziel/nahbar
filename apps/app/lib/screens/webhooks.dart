@@ -85,7 +85,7 @@ class _WebhooksCardState extends State<WebhooksCard> {
                 '${snapshot.error}',
                 style: const TextStyle(color: NahbarColors.rose),
               ),
-              _ when !snapshot.hasData => const LinearProgressIndicator(),
+              _ when !snapshot.hasData => const SoftProgress.loading(),
               _ when hooks.isEmpty => const Text(
                 'Noch keine Webhooks angelegt.',
                 style: AppText.small,
@@ -385,7 +385,7 @@ class _Loaded<T> extends StatelessWidget {
         '${snapshot.error}',
         style: const TextStyle(color: NahbarColors.rose),
       ),
-      _ when !snapshot.hasData => const LinearProgressIndicator(),
+      _ when !snapshot.hasData => const SoftProgress.loading(),
       _ => builder(snapshot.data as T),
     },
   );
@@ -479,8 +479,7 @@ class _WebhookDetailPageState extends State<WebhookDetailPage> {
     }
   }
 
-  void _say(String text) =>
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  void _say(String text) => showNotice(context, text, kind: NoticeKind.info);
 
   Future<void> _edit(WebhookSubscription hook) async {
     final saved = await showDialog<Object>(

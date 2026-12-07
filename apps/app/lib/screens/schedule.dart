@@ -188,7 +188,7 @@ class _SchedulePageState extends State<SchedulePage> {
           _PublishBanner(),
           _SubstituteBanner(monday: monday),
           _FilterBar(filter: _filter, staff: staff, onChanged: _setFilter),
-          if (saving) const LinearProgressIndicator(),
+          if (saving) const SoftProgress.loading(),
           if (conflicts.isNotEmpty)
             _ConflictBanner(conflicts: conflicts, monday: monday),
           const SizedBox(height: 14),
@@ -381,14 +381,13 @@ class _SchedulePageState extends State<SchedulePage> {
       count = result.published + result.republished;
     });
     if (!ok) return;
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          count == 0
-              ? 'Es gibt nichts zu veröffentlichen.'
-              : '${einsaetze(count)} veröffentlicht.',
-        ),
-      ),
+    showNotice(
+      context,
+      count == 0
+          ? 'Es gibt nichts zu veröffentlichen.'
+          : '${einsaetze(count)} veröffentlicht.',
+      kind: NoticeKind.success,
+      messenger: messenger,
     );
   }
 
@@ -420,31 +419,6 @@ const _timeHint = 'Gib eine Start- und Endzeit im Format HH:MM ein.';
 bool _validTimes(String start, String end) {
   final time = RegExp(r'^([01][0-9]|2[0-3]):[0-5][0-9]$');
   return time.hasMatch(start) && time.hasMatch(end) && start.compareTo(end) < 0;
-}
-
-/// Confirms a save and lists the soft warnings that came with it. The
-/// snackbar stays long enough to read and can be dismissed.
-void _showWithWarnings(
-  ScaffoldMessengerState messenger,
-  String saved,
-  List<String> warnings,
-) {
-  messenger.showSnackBar(
-    SnackBar(
-      duration: warnings.isEmpty
-          ? const Duration(seconds: 4)
-          : const Duration(seconds: 12),
-      showCloseIcon: warnings.isNotEmpty,
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(saved),
-          for (final warning in warnings) Text('⚠ $warning'),
-        ],
-      ),
-    ),
-  );
 }
 
 void showAssignmentDialog(
@@ -585,9 +559,7 @@ void showAssignmentDialog(
                 ? null
                 : () async {
                     if (!_validTimes(start, end)) {
-                      ScaffoldMessenger.of(
-                        context,
-                      ).showSnackBar(const SnackBar(content: Text(_timeHint)));
+                      showNotice(context, _timeHint, kind: NoticeKind.error);
                       return;
                     }
                     setDialogState(() => saving = true);
@@ -618,10 +590,12 @@ void showAssignmentDialog(
                     if (saved) {
                       Navigator.pop(dialogContext);
                       if (warnings.isNotEmpty) {
-                        _showWithWarnings(
-                          messenger,
+                        showNotice(
+                          context,
                           'Einsatz gespeichert.',
-                          warnings,
+                          kind: NoticeKind.success,
+                          warnings: warnings,
+                          messenger: messenger,
                         );
                       }
                       if (live && pageContext.mounted) {
@@ -1038,10 +1012,9 @@ Future<void> dropSlot(
   DateTime date,
 ) async {
   final messenger = ScaffoldMessenger.of(context);
-  void say(String message) =>
-      messenger.showSnackBar(SnackBar(content: Text(message)));
   if (app.connected && slot.visitId == null) {
-    say(
+    showNotice(
+      context,
       'Für diesen Einsatz gibt es in dieser Woche noch keinen Termin. '
       'Ändere die Serie über „Bearbeiten/Verschieben“.',
     );
@@ -1055,11 +1028,27 @@ Future<void> dropSlot(
       end: slot.end,
       employeeId: employee.id,
     );
-    _showWithWarnings(messenger, 'Termin verschoben.', warnings);
+    showNotice(
+      context,
+      'Termin verschoben.',
+      kind: NoticeKind.success,
+      warnings: warnings,
+      messenger: messenger,
+    );
   } on ApiError catch (error) {
-    say(error.message);
+    showNotice(
+      context,
+      error.message,
+      kind: NoticeKind.error,
+      messenger: messenger,
+    );
   } catch (_) {
-    say('Der Termin konnte nicht verschoben werden.');
+    showNotice(
+      context,
+      'Der Termin konnte nicht verschoben werden.',
+      kind: NoticeKind.error,
+      messenger: messenger,
+    );
   }
 }
 
@@ -1902,10 +1891,12 @@ void showMoveDialog(
                       );
                       if (!dialogContext.mounted) return;
                       Navigator.pop(dialogContext);
-                      _showWithWarnings(
-                        messenger,
+                      showNotice(
+                        context,
                         'Termin gespeichert.',
-                        warnings,
+                        kind: NoticeKind.success,
+                        warnings: warnings,
+                        messenger: messenger,
                       );
                     } on ApiError catch (error) {
                       if (!dialogContext.mounted) return;
@@ -1990,7 +1981,13 @@ class _SubstituteDialogState extends State<_SubstituteDialog> {
         );
         return;
       }
-      _showWithWarnings(messenger, 'Vertretung zugewiesen.', result.warnings);
+      showNotice(
+        context,
+        'Vertretung zugewiesen.',
+        kind: NoticeKind.success,
+        warnings: result.warnings,
+        messenger: messenger,
+      );
     } on ApiError catch (error) {
       if (!mounted) return;
       setState(() {
@@ -2180,8 +2177,11 @@ void showClientCallDialog(
                     } on ApiError catch (error) {
                       if (!dialogContext.mounted) return;
                       setDialogState(() => saving = false);
-                      ScaffoldMessenger.of(context)
-                          .showSnackBar(SnackBar(content: Text(error.message)));
+                      showNotice(
+                        context,
+                        error.message,
+                        kind: NoticeKind.error,
+                      );
                     }
                   },
             child: Text(saving ? 'Wird gespeichert …' : 'Kunde informiert'),

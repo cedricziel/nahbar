@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../models.dart';
 import '../theme.dart';
+import '../widgets.dart';
 
 class VisitContacts extends StatelessWidget {
   const VisitContacts(this.visit, {super.key});
@@ -99,8 +100,7 @@ class _ContactNumberState extends State<_ContactNumber> {
     }
     await Clipboard.setData(ClipboardData(text: widget.phone));
     if (mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Nummer kopiert')));
+      showNotice(context, 'Nummer kopiert', kind: NoticeKind.success);
     }
   }
 

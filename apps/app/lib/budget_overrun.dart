@@ -83,13 +83,11 @@ Future<bool> issueInvoiceConfirming(
 /// Names both invoices a split produced.
 void _announceSplit(BuildContext context, AppState state, String invoiceId) {
   final issued = state.invoices.firstWhere((i) => i.id == invoiceId);
-  ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(
-      content: Text(
-        '${issued.number} geht an ${issued.payerName}, '
-        '${issued.splitInvoiceNumber} berechnet den Rest privat.',
-      ),
-    ),
+  showNotice(
+    context,
+    '${issued.number} geht an ${issued.payerName}, '
+    '${issued.splitInvoiceNumber} berechnet den Rest privat.',
+    kind: NoticeKind.success,
   );
 }
 

@@ -72,14 +72,12 @@ class _DayReviewPageState extends State<DayReviewPage> {
     if (!mounted) return;
     if (done && result != null) {
       final left = result!.refusals;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            left.isEmpty
-                ? '${einsaetze(result!.released)} freigegeben.'
-                : '${einsaetze(result!.released)} freigegeben, ${left.length} nicht: ${left.first}',
-          ),
-        ),
+      showNotice(
+        context,
+        left.isEmpty
+            ? '${einsaetze(result!.released)} freigegeben.'
+            : '${einsaetze(result!.released)} freigegeben, ${left.length} nicht: ${left.first}',
+        kind: NoticeKind.success,
       );
     }
     await _load();
