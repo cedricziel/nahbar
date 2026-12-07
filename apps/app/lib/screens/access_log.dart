@@ -6,7 +6,6 @@ import '../changes_model.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
-import 'form_dialog.dart';
 import '../filter_bar.dart';
 
 /// The tenant's access log for office and pdl: who requested what, newest
@@ -199,10 +198,10 @@ class _AccessFiltersState extends State<_AccessFilters> {
     Widget date(String label, DateTime? value, ValueChanged<DateTime?> pick) =>
         SizedBox(
           width: 220,
-          child: OptionalDateField(
+          child: DateField(
+            clearable: true,
             value: value,
             label: label,
-            valueText: dateDe,
             icon: Icons.event_outlined,
             onChanged: pick,
           ),

@@ -148,18 +148,15 @@ class _ServiceTypeDialogState extends State<ServiceTypeDialog>
           errorText: fieldError('priceCents'),
           keyboard: const TextInputType.numberWithOptions(decimal: true),
         ),
-        OutlinedButton.icon(
-          onPressed: () async {
-            final picked = await showDatePicker(
-              context: context,
-              initialDate: validFrom,
-              firstDate: DateTime(2020),
-              lastDate: DateTime(2100),
-            );
+        DateField(
+          label: 'Preis gültig ab',
+          value: validFrom,
+          valuePrefix: 'Preis gültig ab',
+          firstDate: DateTime(2020),
+          lastDate: DateTime(2100),
+          onChanged: (picked) {
             if (picked != null) setState(() => validFrom = picked);
           },
-          icon: const Icon(Icons.calendar_today_outlined, size: 16),
-          label: Text('Preis gültig ab ${dateDe(validFrom)}'),
         ),
         if (upcoming != null && upcomingFrom != null)
           Text(

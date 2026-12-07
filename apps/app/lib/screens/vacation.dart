@@ -1154,23 +1154,23 @@ void showAbsenceDialog(BuildContext context, {Employee? employee}) {
     context: context,
     builder: (dialogContext) => StatefulBuilder(
       builder: (context, setDialogState) {
-        Future<void> pick(bool isStart) async {
-          final picked = await showDatePicker(
-            context: context,
-            initialDate: isStart ? start : end,
-            firstDate: DateTime(today.year - 1),
-            lastDate: DateTime(today.year + 2, 12, 31),
-          );
-          if (picked == null) return;
-          setDialogState(() {
-            if (isStart) {
-              start = picked;
-              if (end.isBefore(start)) end = start;
-            } else {
-              end = picked.isBefore(start) ? start : picked;
-            }
-          });
-        }
+        DateField day(
+          String label,
+          DateTime value,
+          ValueChanged<DateTime> set,
+        ) => DateField(
+          label: label,
+          value: value,
+          valuePrefix: label,
+          icon: Icons.event,
+          firstDate: DateTime(today.year - 1),
+          lastDate: DateTime(today.year + 2, 12, 31),
+          onChanged: saving
+              ? null
+              : (picked) {
+                  if (picked != null) setDialogState(() => set(picked));
+                },
+        );
 
         return AlertDialog(
           title: const Text('Abwesenheit erfassen'),
@@ -1211,16 +1211,13 @@ void showAbsenceDialog(BuildContext context, {Employee? employee}) {
                   spacing: 10,
                   runSpacing: 10,
                   children: [
-                    OutlinedButton.icon(
-                      onPressed: saving ? null : () => pick(true),
-                      icon: const Icon(Icons.event, size: 16),
-                      label: Text('Von ${dateDe(start)}'),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: saving ? null : () => pick(false),
-                      icon: const Icon(Icons.event, size: 16),
-                      label: Text('Bis ${dateDe(end)}'),
-                    ),
+                    day('Von', start, (picked) {
+                      start = picked;
+                      if (end.isBefore(start)) end = start;
+                    }),
+                    day('Bis', end, (picked) {
+                      end = picked.isBefore(start) ? start : picked;
+                    }),
                   ],
                 ),
                 const SizedBox(height: 10),
