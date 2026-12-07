@@ -16,11 +16,12 @@ import (
 
 // Notice kinds.
 const (
-	noticeVisitCancelled  = "visit_cancelled"
-	noticeVisitsSuspended = "visits_suspended"
-	noticeVisitMoved      = "visit_moved"
-	noticeVisitRemoved    = "visit_removed"
-	noticeVisitAssigned   = "visit_assigned"
+	noticeVisitCancelled   = "visit_cancelled"
+	noticeVisitsSuspended  = "visits_suspended"
+	noticeVisitMoved       = "visit_moved"
+	noticeVisitRemoved     = "visit_removed"
+	noticeVisitAssigned    = "visit_assigned"
+	noticeVisitSubstituted = "visit_substituted"
 )
 
 // noticeListLimit bounds the list; retention deletes notices long before it matters.
@@ -117,6 +118,24 @@ func (e actionEnv) notifyEmployee(employeeID, kind, text, visitID string) error 
 		SELECT u.tenant_id, u.id, $3, $4, NULLIF($5,'')::uuid
 		FROM users u WHERE u.tenant_id=$1 AND u.employee_id=$2 AND u.active`,
 		e.Claims.TenantID, employeeID, kind, text, visitID)
+	return err
+}
+
+// notifyClientSubstituted tells a client's app logins who now comes, naming the
+// substitute by first name only. A client without a login gets no notice; the
+// office marks the phone call instead.
+func (e actionEnv) notifyClientSubstituted(clientID, substituteFirstName string, start time.Time, visitID string) error {
+	if substituteFirstName == "" {
+		return nil
+	}
+	local := start.In(time.Local)
+	text := fmt.Sprintf("Ihr Termin am %s um %s Uhr wird von %s übernommen",
+		germanWeekdays[local.Weekday()], local.Format("15:04"), substituteFirstName)
+	_, err := e.Q.Exec(e.Ctx, `
+		INSERT INTO notices (tenant_id, user_id, kind, text, visit_id)
+		SELECT u.tenant_id, u.id, $3, $4, NULLIF($5,'')::uuid
+		FROM users u WHERE u.tenant_id=$1 AND u.client_id=$2 AND u.active`,
+		e.Claims.TenantID, clientID, noticeVisitSubstituted, text, visitID)
 	return err
 }
 

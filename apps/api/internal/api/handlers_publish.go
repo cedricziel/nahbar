@@ -109,13 +109,15 @@ func (e actionEnv) substituteVisit(id string, req substituteRequest) (visitMoveR
 		currentID, clientID, clientName, status, currentTeam string
 		start, end, day                                      time.Time
 		published                                            bool
+		excluded                                             []string
 	)
 	err := e.Q.QueryRow(e.Ctx, `
 		SELECT v.employee_id::text, v.client_id::text, cl.first_name || ' ' || cl.last_name, v.status, e.team,
-		       v.planned_start, v.planned_end, v.planned_start::date, v.published_at IS NOT NULL
+		       v.planned_start, v.planned_end, v.planned_start::date, v.published_at IS NOT NULL,
+		       ARRAY(SELECT x::text FROM unnest(cl.excluded_employee_ids) x)
 		FROM visits v JOIN employees e ON e.id=v.employee_id JOIN clients cl ON cl.id=v.client_id
 		WHERE v.tenant_id=$1 AND v.id=$2 FOR UPDATE OF v`, c.TenantID, id).
-		Scan(&currentID, &clientID, &clientName, &status, &currentTeam, &start, &end, &day, &published)
+		Scan(&currentID, &clientID, &clientName, &status, &currentTeam, &start, &end, &day, &published, &excluded)
 	if err != nil {
 		return visitMoveResult{}, refuse(http.StatusNotFound, "visit not found")
 	}
@@ -134,11 +136,11 @@ func (e actionEnv) substituteVisit(id string, req substituteRequest) (visitMoveR
 	}
 
 	var active bool
-	var subTeam, subQuals, currentQuals string
+	var subTeam, subQuals, currentQuals, subFirstName string
 	err = e.Q.QueryRow(e.Ctx, `
-		SELECT e.active, e.team, e.qualifications::text, (SELECT qualifications::text FROM employees WHERE tenant_id=$1 AND id=$3)
+		SELECT e.active, e.team, e.qualifications::text, e.first_name, (SELECT qualifications::text FROM employees WHERE tenant_id=$1 AND id=$3)
 		FROM employees e WHERE e.tenant_id=$1 AND e.id=$2`, c.TenantID, employeeID, currentID).
-		Scan(&active, &subTeam, &subQuals, &currentQuals)
+		Scan(&active, &subTeam, &subQuals, &subFirstName, &currentQuals)
 	if err != nil {
 		return visitMoveResult{}, refuse(http.StatusNotFound, "employee not found")
 	}
@@ -156,12 +158,15 @@ func (e actionEnv) substituteVisit(id string, req substituteRequest) (visitMoveR
 	if len(conflicts) > 0 {
 		return visitMoveResult{}, conflictRefusal(conflicts, warnings)
 	}
+	if slices.Contains(excluded, employeeID) {
+		warnings = append(warnings, "Der Kunde möchte diese Betreuungskraft nicht")
+	}
 
 	// The first replaced employee stays the original; handing the visit back clears it.
 	if _, err := e.Q.Exec(e.Ctx, `
 		UPDATE visits SET employee_id=$1,
 		       original_employee_id=NULLIF(COALESCE(original_employee_id, employee_id), $1::uuid),
-		       changed=(published_at IS NOT NULL)
+		       changed=(published_at IS NOT NULL), client_informed_at=NULL
 		WHERE tenant_id=$2 AND id=$3`, employeeID, c.TenantID, id); err != nil {
 		return visitMoveResult{}, refuse(http.StatusInternalServerError, "could not substitute visit")
 	}
@@ -171,6 +176,9 @@ func (e actionEnv) substituteVisit(id string, req substituteRequest) (visitMoveR
 			fromStart: start, toStart: start, fromEnd: end, toEnd: end,
 		}); err != nil {
 			return visitMoveResult{}, refuse(http.StatusInternalServerError, "could not notify the employees")
+		}
+		if err := e.notifyClientSubstituted(clientID, subFirstName, start, id); err != nil {
+			return visitMoveResult{}, refuse(http.StatusInternalServerError, "could not notify the client")
 		}
 	}
 	e.audit("substitute", "visit", id,

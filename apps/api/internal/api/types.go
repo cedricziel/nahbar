@@ -158,6 +158,10 @@ type Client struct {
 	ActualHours          float64       `json:"actualHours"`
 	ArchivedAt           *time.Time    `json:"archivedAt"`
 	AnonymizedAt         *time.Time    `json:"anonymizedAt"`
+	// Wishes about a substitute; hidden from logins that may not edit clients.
+	SubstituteWanted     *bool    `json:"substituteWanted,omitempty"`
+	PreferredEmployeeIDs []string `json:"preferredEmployeeIds,omitempty"`
+	ExcludedEmployeeIDs  []string `json:"excludedEmployeeIds,omitempty"`
 }
 
 type Assignment struct {
@@ -207,6 +211,12 @@ type ScheduleAssignment struct {
 	OriginalEmployeeID *string `json:"originalEmployeeId,omitempty"`
 	// NeedsSubstitute marks a planned visit on a day after its employee's exit.
 	NeedsSubstitute bool `json:"needsSubstitute"`
+	// What the office needs to inform the client about a substitute: their
+	// phone, whether their app login can receive a notice and whether the office
+	// already marked them informed.
+	ClientPhone    string `json:"clientPhone"`
+	ClientHasApp   bool   `json:"clientHasApp"`
+	ClientInformed bool   `json:"clientInformed"`
 }
 
 // ExitPlanning summarizes what setting or moving an exit date did to the
@@ -380,7 +390,12 @@ type Visit struct {
 	SignedAt        *time.Time `json:"signedAt,omitempty"`
 	SignatureSource string     `json:"signatureSource"`
 	// PublishedAt is when the visit was last published; nil for a draft.
-	PublishedAt       *time.Time `json:"publishedAt,omitempty"`
+	PublishedAt *time.Time `json:"publishedAt,omitempty"`
+	// ClientInformedAt is when the office noted that a client without app
+	// access was told about a substitute; nil until then.
+	ClientInformedAt *time.Time `json:"clientInformedAt,omitempty"`
+	// ClientHasApp reports whether the client's login can receive a notice.
+	ClientHasApp      bool `json:"clientHasApp"`
 	employeeFirstName string
 }
 

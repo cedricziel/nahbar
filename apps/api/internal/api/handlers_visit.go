@@ -26,7 +26,8 @@ const visitSelect = `
 	       ` + publishStateSQL + `, v.original_employee_id::text, oe.first_name || ' ' || oe.last_name,
 	       v.actual_start IS NOT NULL AND v.start_lat IS NULL, v.actual_end IS NOT NULL AND v.end_lat IS NULL,
 	       v.status_reason, v.short_notice, v.cancelled_at, v.cancelled_by, v.correction_reason, v.manual_entry, v.deviation_comment,
-	       v.signed_at, ` + signatureSourceSQL + `, v.published_at
+	       v.signed_at, ` + signatureSourceSQL + `, v.published_at, v.client_informed_at,
+	       EXISTS (SELECT 1 FROM users u WHERE u.tenant_id=v.tenant_id AND u.client_id=v.client_id AND u.active)
 	FROM visits v
 	JOIN clients c ON c.id=v.client_id
 	JOIN employees e ON e.id=v.employee_id
@@ -429,7 +430,7 @@ func scanVisit(row interface{ Scan(...any) error }) (Visit, error) {
 		&item.PublishState, &item.OriginalEmployeeID, &item.OriginalEmployeeName,
 		&item.StartPositionMissing, &item.EndPositionMissing,
 		&item.StatusReason, &item.ShortNotice, &item.CancelledAt, &item.CancelledBy, &item.CorrectionReason, &item.ManualEntry, &item.DeviationComment,
-		&item.SignedAt, &item.SignatureSource, &item.PublishedAt)
+		&item.SignedAt, &item.SignatureSource, &item.PublishedAt, &item.ClientInformedAt, &item.ClientHasApp)
 	if err != nil {
 		return item, err
 	}
