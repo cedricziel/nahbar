@@ -10,6 +10,19 @@ Feste Auswahlen mit zwei bis fünf Einträgen können beim bisherigen Steuerelem
 
 Beschrifte jedes Suchfeld. Biete bei optionalen Auswahlen einen passenden Eintrag zum Zurücksetzen an, etwa „Alle Teams“ oder „Kein Kostenträger“. Prüfe das Feld mit Tastatur und bei 320 Pixeln Breite.
 
+## Datum und Uhrzeit
+
+Verwende `DateField` für einzelne Tage und `TimeField` für Uhrzeiten. Beide
+öffnen die deutschen Material-Dialoge mit Tastatureingabe. `TimeField` zeigt
+Uhrzeiten im 24-Stunden-Format.
+
+- Setze `firstDate` und `lastDate`, wenn das Formular eigene Datumsgrenzen hat.
+  Beide Grenztage sind auswählbar.
+- Übergib die aktuelle Auswahl als `value`. Für ein leeres Feld kannst du mit
+  `initialDate` oder `initialTime` festlegen, wo sich der Dialog öffnet.
+- Setze `clearable`, wenn ein Wert entfernt werden darf. Das Feld meldet
+  dann `null` über `onChanged`. Übergib Validierungsmeldungen als `errorText`.
+
 ## Tabellen
 
 `NahbarTable<T>` ist die gemeinsame Tabelle. Die Kundenliste verwendet sie

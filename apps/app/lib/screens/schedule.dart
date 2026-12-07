@@ -1826,23 +1826,19 @@ void showMoveDialog(
                 ),
               ],
               if (scope == MoveScope.fromDate)
-                OutlinedButton.icon(
-                  onPressed: saving
+                DateField(
+                  label: 'Ändern ab',
+                  value: splitFrom,
+                  valuePrefix: 'Ab',
+                  firstDate: firstSplit,
+                  lastDate: lastSplit,
+                  onChanged: saving
                       ? null
-                      : () async {
-                          final picked = await showDatePicker(
-                            context: context,
-                            initialDate: splitFrom,
-                            firstDate: firstSplit,
-                            lastDate: lastSplit,
-                            helpText: 'Ändern ab',
-                          );
+                      : (picked) {
                           if (picked != null) {
                             setDialogState(() => splitFrom = picked);
                           }
                         },
-                  icon: const Icon(Icons.calendar_today_outlined, size: 16),
-                  label: Text('Ab ${dateDe(splitFrom)}'),
                 ),
               if (problem != null) ...[
                 const SizedBox(height: 10),

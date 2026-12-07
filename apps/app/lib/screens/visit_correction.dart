@@ -47,30 +47,19 @@ class _TimeRangeFields extends StatelessWidget {
   final bool enabled;
   final VoidCallback onChanged;
 
-  Widget _time(
-    BuildContext context,
-    String label,
-    TimeOfDay value,
-    ValueChanged<TimeOfDay> set,
-  ) => OutlinedButton.icon(
-    onPressed: enabled
-        ? () async {
-            final picked = await showTimePicker(
-              context: context,
-              initialTime: value,
-              helpText: label,
-            );
-            if (picked == null) return;
-            set(picked);
-            onChanged();
-          }
-        : null,
-    icon: const Icon(Icons.schedule_outlined, size: 16),
-    label: Text(
-      '$label ${MaterialLocalizations.of(context).formatTimeOfDay(value, alwaysUse24HourFormat: true)}',
-      overflow: TextOverflow.ellipsis,
-    ),
-  );
+  Widget _time(String label, TimeOfDay value, ValueChanged<TimeOfDay> set) =>
+      TimeField(
+        label: label,
+        value: value,
+        valuePrefix: label,
+        onChanged: enabled
+            ? (picked) {
+                if (picked == null) return;
+                set(picked);
+                onChanged();
+              }
+            : null,
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -78,34 +67,25 @@ class _TimeRangeFields extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        OutlinedButton.icon(
-          onPressed: enabled
-              ? () async {
-                  final picked = await showDatePicker(
-                    context: context,
-                    initialDate: range.day,
-                    firstDate: DateTime(2000),
-                    lastDate: DateTime.now(),
-                    helpText: 'Tag des Einsatzes',
-                  );
+        DateField(
+          label: 'Tag des Einsatzes',
+          value: range.day,
+          firstDate: DateTime(2000),
+          lastDate: DateTime.now(),
+          onChanged: enabled
+              ? (picked) {
                   if (picked == null) return;
                   range.day = picked;
                   onChanged();
                 }
               : null,
-          icon: const Icon(Icons.calendar_today_outlined, size: 16),
-          label: Text(dateDe(range.day)),
         ),
         const SizedBox(height: 8),
         Row(
           children: [
-            Expanded(
-              child: _time(context, 'Von', range.from, (t) => range.from = t),
-            ),
+            Expanded(child: _time('Von', range.from, (t) => range.from = t)),
             const SizedBox(width: 8),
-            Expanded(
-              child: _time(context, 'Bis', range.to, (t) => range.to = t),
-            ),
+            Expanded(child: _time('Bis', range.to, (t) => range.to = t)),
           ],
         ),
         if (problem != null)
@@ -333,26 +313,6 @@ class _CancelDialogState extends State<_CancelDialog>
     super.dispose();
   }
 
-  Future<void> _pickDay() async {
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: _day ?? widget.visit.start,
-      firstDate: DateTime(2000),
-      lastDate: DateTime.now(),
-      helpText: 'Tag der Absage',
-    );
-    if (picked != null) setState(() => _day = picked);
-  }
-
-  Future<void> _pickTime() async {
-    final picked = await showTimePicker(
-      context: context,
-      initialTime: _time ?? TimeOfDay.fromDateTime(widget.visit.start),
-      helpText: 'Uhrzeit der Absage',
-    );
-    if (picked != null) setState(() => _time = picked);
-  }
-
   @override
   Widget build(BuildContext context) {
     final at = _at;
@@ -400,26 +360,29 @@ class _CancelDialogState extends State<_CancelDialog>
           Row(
             children: [
               Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: saving ? null : _pickDay,
-                  icon: const Icon(Icons.calendar_today_outlined, size: 16),
-                  label: Text(
-                    _day == null ? 'Tag wählen' : dateDe(_day!),
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                child: DateField(
+                  label: 'Tag der Absage',
+                  value: _day,
+                  emptyText: 'Tag wählen',
+                  initialDate: widget.visit.start,
+                  firstDate: DateTime(2000),
+                  lastDate: DateTime.now(),
+                  onChanged: saving
+                      ? null
+                      : (day) => setState(() => _day = day),
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: saving ? null : _pickTime,
-                  icon: const Icon(Icons.schedule_outlined, size: 16),
-                  label: Text(
-                    _time == null
-                        ? 'Uhrzeit wählen'
-                        : '${timeDe(DateTime(0, 1, 1, _time!.hour, _time!.minute))} Uhr',
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                child: TimeField(
+                  label: 'Uhrzeit der Absage',
+                  value: _time,
+                  emptyText: 'Uhrzeit wählen',
+                  initialTime: TimeOfDay.fromDateTime(widget.visit.start),
+                  valueSuffix: 'Uhr',
+                  onChanged: saving
+                      ? null
+                      : (time) => setState(() => _time = time),
                 ),
               ),
             ],

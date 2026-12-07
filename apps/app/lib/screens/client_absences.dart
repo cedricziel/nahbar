@@ -254,24 +254,18 @@ class _AbsenceDialogState extends State<_AbsenceDialog>
   late var _end = widget.absence?.end ?? _start;
   late var _reason = widget.absence?.reason ?? 'krankenhaus';
 
-  Future<DateTime?> _pick(DateTime initial, String help) => showDatePicker(
-    context: context,
-    initialDate: initial,
-    firstDate: DateTime(2000),
-    lastDate: DateTime.now().add(const Duration(days: 365 * 2)),
-    helpText: help,
-  );
-
   Widget _day(String label, DateTime value, ValueChanged<DateTime> set) =>
-      OutlinedButton.icon(
-        onPressed: saving
+      DateField(
+        label: label,
+        value: value,
+        valuePrefix: label,
+        firstDate: DateTime(2000),
+        lastDate: DateTime.now().add(const Duration(days: 365 * 2)),
+        onChanged: saving
             ? null
-            : () async {
-                final picked = await _pick(value, label);
+            : (picked) {
                 if (picked != null) setState(() => set(picked));
               },
-        icon: const Icon(Icons.calendar_today_outlined, size: 16),
-        label: Text('$label ${dateDe(value)}', overflow: TextOverflow.ellipsis),
       );
 
   @override

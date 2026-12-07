@@ -9,6 +9,7 @@ import 'package:nahbar/screens/catalog_dialogs.dart';
 import 'package:nahbar/screens/client_dialog.dart';
 import 'package:nahbar/screens/employee_dialog.dart';
 import 'package:nahbar/screens/form_dialog.dart';
+import 'package:nahbar/widgets.dart';
 
 import 'support/me.dart';
 
@@ -52,7 +53,13 @@ void main() {
 
     await tester.tap(find.text('Anlegen'));
     await tester.pumpAndSettle();
-    expect(find.text('Pflichtfeld'), findsWidgets);
+    expect(
+      find.descendant(
+        of: find.byType(DateField),
+        matching: find.text('Pflichtfeld'),
+      ),
+      findsOneWidget,
+    );
     expect(appState.clients, hasLength(before));
 
     await tester.enterText(field('Vorname'), 'Erika');
@@ -395,6 +402,37 @@ void main() {
     );
     expect(tester.takeException(), isNull);
   });
+
+  for (final width in [320.0, 1280.0]) {
+    testWidgets('a contract end can be picked and cleared at $width px', (
+      tester,
+    ) async {
+      await pumpHost(
+        tester,
+        (context) =>
+            showClientDialog(context, existing: appState.clients.first),
+        size: Size(width, 800),
+      );
+
+      final empty = find.text('Vertragsende festlegen');
+      await tester.ensureVisible(empty);
+      await tester.tap(empty);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Vertragsende am ${dateDe(DateTime.now())}'),
+        findsOneWidget,
+      );
+      final clear = find.byTooltip('Vertragsende entfernen');
+      await tester.ensureVisible(clear);
+      await tester.tap(clear);
+      await tester.pumpAndSettle();
+      expect(empty, findsOneWidget);
+      expect(clear, findsNothing);
+    });
+  }
 
   group('API', () {
     test('updating a client sends PUT and replaces the list entry', () async {

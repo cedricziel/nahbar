@@ -278,10 +278,15 @@ class _ClientDialogState extends State<ClientDialog>
       children: [
         textField(first, 'Vorname', errorText: fieldError('firstName')),
         textField(last, 'Nachname', errorText: fieldError('lastName')),
-        _BirthDateButton(
+        DateField(
+          label: 'Geburtsdatum',
           value: birthDate,
+          emptyText: 'Geburtsdatum auswählen',
+          initialDate: DateTime(1950),
+          firstDate: DateTime(1900),
+          lastDate: DateTime.now(),
           errorText: fieldError('birthDate'),
-          onPicked: (date) => setState(() => birthDate = date),
+          onChanged: (date) => setState(() => birthDate = date),
         ),
         SearchSelect<int>(
           label: 'Pflegegrad',
@@ -342,18 +347,20 @@ class _ClientDialogState extends State<ClientDialog>
             onChanged: (value) => setState(() => signed = value ?? false),
           ),
         if (assignment) ...[
-          OptionalDateField(
+          DateField(
+            clearable: true,
             value: assignmentFrom,
             label: 'Abtretung gültig ab',
-            valueText: (day) => 'Abtretung gültig ab ${dateDe(day)}',
+            valuePrefix: 'Abtretung gültig ab',
             icon: Icons.event_available_outlined,
             errorText: fieldError('assignmentValidFrom'),
             onChanged: (value) => setState(() => assignmentFrom = value),
           ),
-          OptionalDateField(
+          DateField(
+            clearable: true,
             value: assignmentUntil,
             label: 'Abtretung gültig bis',
-            valueText: (day) => 'Abtretung gültig bis ${dateDe(day)}',
+            valuePrefix: 'Abtretung gültig bis',
             icon: Icons.event_busy_outlined,
             errorText: fieldError('assignmentValidUntil'),
             onChanged: (value) => setState(() => assignmentUntil = value),
@@ -377,10 +384,11 @@ class _ClientDialogState extends State<ClientDialog>
           onChanged: (v) => setState(() => status = v ?? status),
         ),
         if (editing)
-          OptionalDateField(
+          DateField(
+            clearable: true,
             value: endDate,
             label: 'Vertragsende',
-            valueText: (day) => 'Vertragsende am ${dateDe(day)}',
+            valuePrefix: 'Vertragsende am',
             icon: Icons.event_busy_outlined,
             errorText: fieldError('endDate'),
             onChanged: (value) => setState(() => endDate = value),
@@ -443,50 +451,6 @@ class _ClientDialogState extends State<ClientDialog>
 }
 
 final _kvnrPattern = RegExp(r'^[A-Z]\d{9}$');
-
-class _BirthDateButton extends StatelessWidget {
-  const _BirthDateButton({
-    required this.value,
-    required this.onPicked,
-    this.errorText,
-  });
-
-  final DateTime? value;
-  final ValueChanged<DateTime> onPicked;
-  final String? errorText;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        OutlinedButton.icon(
-          onPressed: () async {
-            final selected = await showDatePicker(
-              context: context,
-              initialDate: value ?? DateTime(1950, 1, 1),
-              firstDate: DateTime(1900),
-              lastDate: DateTime.now(),
-            );
-            if (selected != null) onPicked(selected);
-          },
-          icon: const Icon(Icons.calendar_today_outlined, size: 16),
-          label: Text(
-            value == null ? 'Geburtsdatum auswählen' : dateDe(value!),
-          ),
-        ),
-        if (errorText case final text?)
-          Padding(
-            padding: const EdgeInsets.only(top: 4, left: 12),
-            child: Text(
-              text,
-              style: const TextStyle(color: NahbarColors.rose, fontSize: 12),
-            ),
-          ),
-      ],
-    );
-  }
-}
 
 class _ContactForm extends StatelessWidget {
   const _ContactForm({

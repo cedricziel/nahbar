@@ -5,11 +5,9 @@ import '../api_client.dart';
 import '../app_state.dart';
 import '../changes_model.dart';
 import '../filter_bar.dart';
-import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'access_log.dart';
-import 'form_dialog.dart';
 
 /// The tenant's change log for office and pdl: business events with the data
 /// changes of their transaction under them, newest first. A second view lists
@@ -246,10 +244,10 @@ class _Filters extends StatelessWidget {
     Widget date(String label, DateTime? value, ValueChanged<DateTime?> pick) =>
         SizedBox(
           width: 220,
-          child: OptionalDateField(
+          child: DateField(
+            clearable: true,
             value: value,
             label: label,
-            valueText: dateDe,
             icon: Icons.event_outlined,
             onChanged: pick,
           ),

@@ -60,6 +60,20 @@ const _rules = [
     ['lib/filter_bar.dart', 'lib/widgets.dart'],
   ),
   _Rule(
+    'direct date pickers',
+    r'\bshowDatePicker\s*\(',
+    'DateField from date_time_fields.dart',
+    0,
+    ['lib/date_time_fields.dart'],
+  ),
+  _Rule(
+    'direct time pickers',
+    r'\bshowTimePicker\s*\(',
+    'TimeField from date_time_fields.dart',
+    0,
+    ['lib/date_time_fields.dart'],
+  ),
+  _Rule(
     'raw linear progress indicators',
     r'\bLinearProgressIndicator\s*\(',
     'SoftProgress from widgets.dart',
@@ -119,7 +133,7 @@ const _rules = [
     'inline font sizes',
     r'fontSize:',
     'an AppText style from theme.dart',
-    289,
+    287,
     ['lib/theme.dart'],
   ),
   _Rule(
@@ -135,6 +149,7 @@ const _componentHomes = [
   'lib/widgets.dart',
   'lib/nahbar_table.dart',
   'lib/search_select.dart',
+  'lib/date_time_fields.dart',
   'lib/filter_bar.dart',
 ];
 

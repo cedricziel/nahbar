@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../app_state.dart';
 import '../models.dart';
+import '../widgets.dart';
 import 'form_dialog.dart';
 
 /// Create ([existing] null) or edit an employee: employment type, weekly
@@ -201,10 +202,11 @@ class _EmployeeDialogState extends State<EmployeeDialog>
           'Qualifikationen (durch Komma getrennt)',
           errorText: fieldError('qualifications'),
         ),
-        OptionalDateField(
+        DateField(
+          clearable: true,
           value: exitDate,
           label: 'Austrittsdatum',
-          valueText: (day) => 'Austritt am ${dateDe(day)}',
+          valuePrefix: 'Austritt am',
           icon: Icons.event_busy_outlined,
           errorText: fieldError('exitDate'),
           onChanged: (value) => setState(() => exitDate = value),

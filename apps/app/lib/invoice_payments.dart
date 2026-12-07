@@ -104,10 +104,11 @@ class _PaymentDialogState extends State<PaymentDialog>
           errorText: fieldError('amount'),
           keyboard: const TextInputType.numberWithOptions(decimal: true),
         ),
-        OptionalDateField(
+        DateField(
+          clearable: true,
           value: _date,
           label: 'Zahlungsdatum',
-          valueText: (d) => 'Gezahlt am ${dateDe(d)}',
+          valuePrefix: 'Gezahlt am',
           icon: Icons.event,
           onChanged: (d) => setState(() => _date = d ?? DateTime.now()),
         ),

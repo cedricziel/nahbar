@@ -46,6 +46,8 @@ values). Name it, document why, and list it here.
 | `confirmAction`, `runApiAction`                    | `widgets.dart`       | Confirmation and async action with error handling            |
 | `showNotice`                                       | `widgets.dart`       | Success, error or info feedback, with optional undo, custom action or warnings |
 | `SearchSelect<T>`                                  | `search_select.dart` | Searchable select for more than five options                 |
+| `DateField`                                        | `date_time_fields.dart` | Bounded date selection with calendar and keyboard entry. Set `clearable` for an optional value |
+| `TimeField`                                        | `date_time_fields.dart` | 24-hour time selection with dial and keyboard entry. Set `clearable` for an optional value |
 | `MonthStepper`                                    | `filter_bar.dart`    | Month navigation for list pages                              |
 | `FilterDropdown`                                   | `filter_bar.dart`    | Filter with a few fixed values                               |
 | `FilterSearchSelect`                               | `filter_bar.dart`    | Filter with a long or data-driven list                       |

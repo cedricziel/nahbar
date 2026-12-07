@@ -241,10 +241,10 @@ class _AdjustmentDialogState extends State<_AdjustmentDialog>
             options: budgetFundLabels,
             onChanged: (v) => setState(() => _fund = v ?? _fund),
           ),
-          OptionalDateField(
+          DateField(
             value: _date,
             label: 'Leistungsdatum',
-            valueText: (d) => 'Genutzt am ${dateDe(d)}',
+            valuePrefix: 'Genutzt am',
             icon: Icons.event,
             onChanged: (d) => setState(() => _date = d ?? _date),
           ),
