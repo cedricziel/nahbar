@@ -82,6 +82,26 @@ Die `.env` liegt neben `docker-compose.yml` auf Hive (`/mnt/hive/apps/matthias/.
 
 Ein Tippfehler im Namen einer Variable fällt nicht auf. Compose ignoriert unbekannte Einträge in der `.env`.
 
+#### Versand von Einladungen und Links zum Zurücksetzen
+
+Setze `PUBLIC_BASE_URL` auf die öffentliche Adresse der App. Die Versandlinks öffnen dort `/passwort-festlegen`. Die sieben Versandvariablen sind standardmäßig leer. Compose reicht sie ausschließlich an den Dienst `api` weiter.
+
+| Variable | Wert und Beispiel |
+| --- | --- |
+| `DELIVERY_EMAIL_ADDRESS` | SMTP-Server als Host und Port, z. B. `smtp.example.org:587`. Der Server muss STARTTLS mit einem gültigen Zertifikat anbieten. |
+| `DELIVERY_EMAIL_USER` | Benutzername für SMTP AUTH PLAIN. Leer bei einem Relay ohne Anmeldung. |
+| `DELIVERY_EMAIL_PASSWORD` | Passwort für die SMTP-Anmeldung. |
+| `DELIVERY_EMAIL_FROM` | Absenderadresse, die das Relay zulässt, z. B. `zugang@example.org`. |
+| `DELIVERY_SMS_URL` | HTTPS-Adresse des SMS-Gateways, z. B. `https://sms.example.org/send`. |
+| `DELIVERY_SMS_TOKEN` | Token für den HTTP-Header `Authorization: Bearer …`, falls das Gateway ihn verlangt. |
+| `DELIVERY_SMS_FROM` | Absender, den das Gateway erwartet, z. B. `Nahbar`. |
+
+E-Mail-Versand setzt `DELIVERY_EMAIL_ADDRESS` und `DELIVERY_EMAIL_FROM` voraus. Für SMS sendet die API einen HTTP-POST an `DELIVERY_SMS_URL` mit `application/x-www-form-urlencoded` und den Feldern `to`, `from` und `text`. Eine Antwort mit Status 2xx gilt als angenommen.
+
+Beim Anlegen, Importieren und erneuten Senden versucht die API alle hinterlegten Kanäle. Sind die Variablen leer oder akzeptiert kein Kanal die Einladung, erhält das Büro einmalig den Link zur manuellen Weitergabe. Für den Selbstservice stellt die API den Link ausschließlich über den gewählten Kanal zu. Ohne eingerichteten Kanal kann das Büro einen Link zur manuellen Weitergabe erstellen.
+
+Der Versand protokolliert Kanal und Ergebnis. Die Anbieter erhalten die Empfängeradresse oder Mobilnummer und den einmalig nutzbaren Link im Nachrichtentext.
+
 ### 2.2 Fest in `docker-compose.yml`
 
 Diese Werte lassen sich nicht über die `.env` ändern, nur durch Bearbeiten der Compose-Datei:
@@ -393,7 +413,7 @@ Die API exportiert Traces, Metriken und Logs per OpenTelemetry, sobald `OTEL_EXP
 | LLM-Modus an oder aus    | `ASSISTANT_LLM_*` in der `.env` setzen oder leeren, dann `docker compose up -d api`. Vorher Datenschutz klären (Verarbeitungsverzeichnis, VT 10).                                                                                                                                                                                                                                             |
 | API-Schlüssel widerrufen | App unter `Assistent`, oder `DELETE /api/v1/api-keys/{id}`. Sie wirken sofort. Siehe [assistent-und-mcp.md](../assistent-und-mcp.md).                                                                                                                                                                                                                                                         |
 | Nutzer sperren           | App unter `Einstellungen → Benutzer & Zugänge`, oder `POST /api/v1/users/{id}/block`. Wirkt sofort: Tokens und API-Schlüssel des Zugangs werden abgelehnt. Mitarbeitende nach ihrem Austrittsdatum sind automatisch gesperrt. Den letzten aktiven Zugang mit der Rolle Büro sperrt die API nicht (409).                                                                                                                                                                 |
-| Passwort zurücksetzen    | App unter `Einstellungen → Benutzer & Zugänge`, oder `POST /api/v1/users/{id}/password-reset`. Das alte Passwort gilt sofort nicht mehr. Der einmalige Link gilt 72 Stunden; das Büro gibt ihn persönlich weiter, E-Mails verschickt die Anwendung nicht.                                                                                                                                     |
+| Passwort zurücksetzen    | Auf der Anmeldeseite **Passwort vergessen?** wählen. Die API stellt einen Link per E-Mail oder SMS zu. Das bisherige Passwort gilt bis zum Festlegen des neuen. Wenn das Büro unter **Benutzer & Zugänge** zurücksetzt, endet die Gültigkeit des bisherigen Passworts sofort. Das Büro gibt den Link persönlich weiter. Beide Links gelten einmalig und 72 Stunden. |
 | Audit-Trail einsehen     | Kein Endpunkt, nur SQL: `docker compose exec postgres psql -U matthias -d matthias -c "SELECT created_at, action, entity FROM audit_log ORDER BY created_at DESC LIMIT 50"`. Der Superuser umgeht RLS.                                                                                                                                                                                        |
 | `JWT_SECRET` wechseln    | Neuen Wert in die `.env`, dann `docker compose up -d api`. Alle Sitzungen enden. API-Schlüssel (`nk_`) bleiben gültig, sie hängen nicht am Secret.                                                                                                                                                                                                                                            |
 | Proxy-Adresse ändern     | `TRUSTED_PROXY_CIDR` in der `.env`, dann `docker compose up -d web`. Prüfung: `WEB_IMAGE=<web-image> deploy/hive/test/nginx-trust.sh` (braucht Docker).                                                                                                                                                                                                                                       |
@@ -434,7 +454,7 @@ Karl Kunde,Erika Muster,1,08:00,09:00,01.01.2026
 2. Zuordnung prüfen oder ein Preset anwenden. Fehlt eine Spalte des Presets in der Datei, nennt das System sie und behält die übrigen Zuordnungen. Ein vorhandener Presetname wird nur nach Bestätigung überschrieben.
 3. Vorschau: Zahl der Zeilen und der fehlerhaften, die ersten 20 Zeilen wie gespeichert, jeder Fehler mit Zeile, Spalte und deutschem Grund. Die Vorschau schreibt nichts.
 4. Importieren. Die Prüfung nutzt dieselben Regeln wie die manuelle Eingabe, dazu Dubletten in der Datei und im Bestand (Kunde: gleiche Versichertennummer oder gleicher Name mit Geburtsdatum; Mitarbeiter:in: gleiche E-Mail-Adresse) und bei Serien die Verweise auf Kunden und Mitarbeitende samt Überschneidung, Abwesenheit und Austrittsdatum. Bei mindestens einem Fehler speichert das System nichts, auch keine Zugänge.
-5. Ergebnis: Zahl der Datensätze. Beim Mitarbeitenden-Import entsteht je Person ein Zugang der Rolle Betreuungskraft ohne Passwort. Bis der Versand aus `zugangsversand` eingerichtet ist, gibt die Antwort je Person einen Einladungslink einmalig aus; die Linkliste lässt sich als CSV herunterladen (Spalten Name, E-Mail-Adresse, Link). Danach ist der Link nicht mehr abrufbar; die Einladung lässt sich je Zugang unter **Benutzer & Zugänge** erneut senden.
+5. Beim Mitarbeitenden-Import entsteht je Person ein Zugang der Rolle Betreuungskraft ohne Passwort. Das System sendet die Einladung über alle hinterlegten Kanäle. Wenn kein Versand gelingt, gibt das Ergebnis den Link einmalig aus. Lade solche Links als CSV herunter. Die Datei enthält Name, E-Mail-Adresse und Link. Unter **Benutzer & Zugänge** lässt sich eine Einladung erneut senden.
 
 Jeder erfolgreiche Import steht als ein Vorgang im Änderungsprotokoll: handelnde Person, Art, Dateiname und Zeilenzahl, ohne Inhalte oder Links. Die Beispiele oben wurden gegen eine Wegwerf-Instanz mit derselben Migration und Demo-Daten geprüft; dabei liefen Vorschau, Import, Dubletten-, Serien- und Preset-Prüfung sowie die Zugangsanlage durch.
 

@@ -34,6 +34,39 @@ expect "the public URL defaults to the production origin in api and migrate" \
   "$(grep -c 'PUBLIC_BASE_URL: https://nahbar.58lab.org' <<<"$out")" "2"
 expect "the public URL reaches api and migrate, whose /app/tenant prints links with it" \
   "$(render APP_DB_PASSWORD=s3cr3t PUBLIC_BASE_URL=https://example.test | grep -c 'PUBLIC_BASE_URL: https://example.test')" "2"
+
+delivery_vars=(
+  DELIVERY_EMAIL_ADDRESS=smtp.example.org:587
+  DELIVERY_EMAIL_USER=test-user
+  DELIVERY_EMAIL_PASSWORD=test-password
+  DELIVERY_EMAIL_FROM=zugang@example.org
+  DELIVERY_SMS_URL=https://sms.example.org/send
+  DELIVERY_SMS_TOKEN=test-token
+  DELIVERY_SMS_FROM=Nahbar
+)
+delivery_settings() {
+  local env_file="$1"
+  shift
+  env -i PATH="$PATH" HOME="$HOME" "$@" docker compose --env-file "$env_file" -f docker-compose.yml config --format json |
+    python3 -c 'import json, sys
+services = json.load(sys.stdin)["services"]
+for service, spec in services.items():
+    for key, value in sorted(spec.get("environment", {}).items()):
+        if key.startswith("DELIVERY_"):
+            print(f"{service}.{key}=" + (value or ""))'
+}
+expected_delivery() {
+  printf 'api.%s\n' "$@" | sort
+}
+delivery_blank=()
+for setting in "${delivery_vars[@]}"; do delivery_blank+=("${setting%%=*}="); done
+expect "delivery credentials default to empty and reach only the API" \
+  "$(delivery_settings /dev/null "${base[@]}" APP_DB_PASSWORD=s3cr3t)" "$(expected_delivery "${delivery_blank[@]}")"
+expect "the checked-in .env example keeps delivery disabled" \
+  "$(delivery_settings .env.example)" "$(expected_delivery "${delivery_blank[@]}")"
+expect "the example delivery values reach only the API" \
+  "$(delivery_settings .env.example "${delivery_vars[@]}")" "$(expected_delivery "${delivery_vars[@]}")"
+
 expect "every role may connect an MCP app by default" "$(grep -c 'OAUTH_ALLOWED_ROLES: ""' <<<"$out")" "1"
 expect "the OAuth role list reaches the api" \
   "$(render APP_DB_PASSWORD=s3cr3t OAUTH_ALLOWED_ROLES=office,pdl | grep -c 'OAUTH_ALLOWED_ROLES: office,pdl')" "1"

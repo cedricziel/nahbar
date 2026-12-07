@@ -14,5 +14,5 @@
 ## 3. Story-Tests und Auslieferung
 
 - [ ] 3.1 Story-Tests der Capability `zugangsversand` ohne `pending`, E-Mail und SMS gegen einen Testempfänger in der Wegwerf-Instanz; `make score` zeigt S16 AK2, AK4 und AK5 erfüllt
-- [ ] 3.2 `.env.example`, Hive-Compose und Betriebshandbuch beschreiben die Variablen für E-Mail und SMS; Beispiele gegen die Compose-Datei geprüft
+- [x] 3.2 `.env.example`, Hive-Compose und Betriebshandbuch beschreiben die Variablen für E-Mail und SMS; Beispiele gegen die Compose-Datei geprüft
 - [ ] 3.3 Auf Hive deployen; die Anmeldeseite von `https://nahbar.58lab.org` zeigt „Passwort vergessen“
