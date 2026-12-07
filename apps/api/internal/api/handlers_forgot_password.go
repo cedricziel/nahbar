@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/jackc/pgx/v5"
@@ -47,7 +48,6 @@ type forgotPasswordRequest struct {
 var (
 	internationalResetPhone = regexp.MustCompile(`^[+][1-9][0-9]{6,14}$`)
 	nationalResetPhone      = regexp.MustCompile(`^0[1-9][0-9]{5,12}$`)
-	phoneSeparators         = strings.NewReplacer(" ", "", "(", "", ")", "", "-", "", ".", "", "/", "")
 )
 
 func (req *forgotPasswordRequest) normalize() bool {
@@ -62,7 +62,12 @@ func (req *forgotPasswordRequest) normalize() bool {
 	if req.Channel != accessdelivery.SMS || len(req.Phone) > 40 {
 		return false
 	}
-	req.Phone = phoneSeparators.Replace(req.Phone)
+	req.Phone = strings.Map(func(r rune) rune {
+		if unicode.IsSpace(r) || strings.ContainsRune("()-./", r) {
+			return -1
+		}
+		return r
+	}, req.Phone)
 	if strings.HasPrefix(req.Phone, "00") {
 		req.Phone = "+" + req.Phone[2:]
 	} else if nationalResetPhone.MatchString(req.Phone) {

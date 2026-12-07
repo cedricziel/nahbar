@@ -11,7 +11,8 @@ AS $$
         WHEN digits ~ '^0[1-9][0-9]{5,12}$' THEN '+49' || substr(digits, 2)
         ELSE NULL
     END
-    FROM (SELECT translate(btrim(p_phone), ' ()-./', '') AS digits) AS phone;
+    -- Unicode White_Space, matching Go's unicode.IsSpace, plus phone punctuation.
+    FROM (SELECT translate(p_phone, U&' ()-./\0009\000A\000B\000C\000D\0085\00A0\1680\2000\2001\2002\2003\2004\2005\2006\2007\2008\2009\200A\2028\2029\202F\205F\3000', '') AS digits) AS phone;
 $$;
 REVOKE ALL ON FUNCTION password_reset_phone(TEXT) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION password_reset_phone(TEXT) TO matthias_app;

@@ -81,7 +81,7 @@ func TestForgotPasswordSMSUsesTheSavedNumberAndExpiresOlderLinks(t *testing.T) {
 	fx := e.newTenant(t)
 	suffix := fmt.Sprintf("%07d", rand.IntN(10_000_000))
 	phone := "+49170" + suffix
-	e.exec(t, `UPDATE employees SET phone=$1 WHERE id=$2`, "0170 "+suffix[:3]+"-"+suffix[3:], fx.EmployeeID)
+	e.exec(t, `UPDATE employees SET phone=$1 WHERE id=$2`, "\t0170\u00a0"+suffix[:3]+"-"+suffix[3:]+"\r\n", fx.EmployeeID)
 	sender := &recordingDeliverySender{}
 	e.srv.delivery = sender
 
@@ -90,7 +90,7 @@ func TestForgotPasswordSMSUsesTheSavedNumberAndExpiresOlderLinks(t *testing.T) {
 	})
 	e.srv.passwordResets.jobs.Wait()
 	e.expect(t, http.StatusAccepted, "POST", forgotPasswordPath, "", map[string]string{
-		"phone": "0049 (170) " + suffix, "channel": "sms",
+		"phone": "\t0049 (170)\u2009" + suffix + "\n", "channel": "sms",
 	})
 	e.srv.passwordResets.jobs.Wait()
 	if len(sender.messages) != 2 || sender.messages[0].channel != accessdelivery.SMS ||
