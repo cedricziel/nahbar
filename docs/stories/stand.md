@@ -15,8 +15,8 @@ Ein AK ist erfüllt, wenn jedes Szenario, das es beschreibt, einen Story-Test ha
 
 | Bereich | Erfüllt | Anteil |
 |---|---|---|
-| Board, alle AK | 61/68 | 89 % |
-| Board, Phase 1 | 60/67 | 89 % |
+| Board, alle AK | 65/68 | 95 % |
+| Board, Phase 1 | 64/67 | 95 % |
 | Board, Phase 2 | 0/0 | – |
 | Board, Phase 3 | 1/1 | 100 % |
 | Spec-Backlog (Szenarien ohne Story-Bezug) | 18/650 | 2 % |
@@ -25,15 +25,15 @@ Ein AK ist erfüllt, wenn jedes Szenario, das es beschreibt, einen Story-Test ha
 
 | Job | Erfüllt | Job to be done |
 |---|---|---|
-| J1 | 8/12 | Mitarbeiter: Wenn ich beim Kunden ankomme, will ich den geplanten Einsatz und die Kundendaten sehen, damit ich richtig versorge. |
+| J1 | 11/12 | Mitarbeiter: Wenn ich beim Kunden ankomme, will ich den geplanten Einsatz und die Kundendaten sehen, damit ich richtig versorge. |
 | J2 | 12/13 | Mitarbeiter: Wenn ich eine Leistung erbracht habe, will ich sie mobil dokumentieren und quittieren lassen, damit sie abrechenbar ist. |
-| J3 | 8/9 | Mitarbeiter: Wenn ich zwischen Kunden fahre, will ich Fahrten automatisch erfasst haben, damit meine Fahrtkosten korrekt abgerechnet werden. |
-| J4 | 22/25 | Teamleitung: Wenn Kunden versorgt werden müssen, will ich Einsätze planen und freigeben, damit alle Termine abgedeckt sind. |
+| J3 | 9/9 | Mitarbeiter: Wenn ich zwischen Kunden fahre, will ich Fahrten automatisch erfasst haben, damit meine Fahrtkosten korrekt abgerechnet werden. |
+| J4 | 25/25 | Teamleitung: Wenn Kunden versorgt werden müssen, will ich Einsätze planen und freigeben, damit alle Termine abgedeckt sind. |
 | J5 | 4/4 | Verwaltung: Wenn ein neuer Kunde kommt, will ich Kunde und Kostenträger anlegen, damit Leistungen geplant und abgerechnet werden können. |
 | J6 | 8/8 | Verwaltung: Wenn der Monat abgeschlossen ist, will ich Leistungen inkl. SGB-XI-Budget abrechnen und Rechnungen per E-Mail oder TI versenden. |
 | J7 | 0/0 | Verwaltung: Wenn Zahlungen eingehen, will ich Avise und Bankexporte automatisch zuordnen und offene Posten mahnen, damit der Cashflow stimmt. |
 | J8 | 0/0 | Verwaltung: Wenn Mitarbeiter Dokumente schicken (Bescheid, Kostenzusage), will ich sie direkt beim Kunden ablegen. |
-| J9 | 10/11 | Teamleitung/Verwaltung: Ich will Dienstpläne, Zeiterfassung, Arbeitszeitkonten und Verträge an einem Ort führen. |
+| J9 | 11/11 | Teamleitung/Verwaltung: Ich will Dienstpläne, Zeiterfassung, Arbeitszeitkonten und Verträge an einem Ort führen. |
 | J10 | 0/0 | Geschäftsführung: Ich will Produktivität, Rentabilität und Cashflow jederzeit sehen, auch unterwegs auf dem iPad. |
 | J11 | 4/4 | Kunde: Ich will meine nächsten Termine, Rechnungen und mein SGB-XI-Budget sehen und Leistungen freigeben. |
 | J12 | 20/22 | Betrieb: Ich will Zugänge sicher vergeben und entziehen, Bestandsdaten übernehmen und Daten gesichert wissen. |
@@ -42,7 +42,7 @@ Ein AK ist erfüllt, wenn jedes Szenario, das es beschreibt, einen Story-Test ha
 
 ### S1: Petra bekommt bis Donnerstag ihren Einsatzplan für die nächste Woche und weiß, wann sie zu Frau Meier fährt
 
-Phase 1 · Jobs J1, J4 · 2/5 AK erfüllt
+Phase 1 · Jobs J1, J4 · 5/5 AK erfüllt
 
 - ✅ **AK1** Plan der Folgewoche spätestens donnerstags veröffentlicht und in der App sichtbar.
   - ✅ [dienstplanung: Plan veröffentlichen](../../openspec/changes/mvp-prototyp/specs/dienstplanung/spec.md)
@@ -50,16 +50,16 @@ Phase 1 · Jobs J1, J4 · 2/5 AK erfüllt
   - ✅ [planveroeffentlichung: Betreuungskräfte erhalten keine Erinnerung](../../openspec/changes/planveroeffentlichung/specs/planveroeffentlichung/spec.md)
   - ✅ [planveroeffentlichung: Erinnerung vor der Frist](../../openspec/changes/planveroeffentlichung/specs/planveroeffentlichung/spec.md)
   - ✅ [planveroeffentlichung: Frist überschritten](../../openspec/changes/planveroeffentlichung/specs/planveroeffentlichung/spec.md)
-- ⏸ **AK2** Klar erkennbar: das ist der verbindliche Plan.
-  - ⏸ [planveroeffentlichung: Plan noch nicht veröffentlicht](../../openspec/changes/planveroeffentlichung/specs/planveroeffentlichung/spec.md)
-  - ⏸ [planveroeffentlichung: Verbindlicher Plan erkennbar](../../openspec/changes/planveroeffentlichung/specs/planveroeffentlichung/spec.md)
-- ⏸ **AK3** Je Einsatz Tag, Uhrzeit, Kunde, Adresse, Dauer.
+- ✅ **AK2** Klar erkennbar: das ist der verbindliche Plan.
+  - ✅ [planveroeffentlichung: Plan noch nicht veröffentlicht](../../openspec/changes/planveroeffentlichung/specs/planveroeffentlichung/spec.md)
+  - ✅ [planveroeffentlichung: Verbindlicher Plan erkennbar](../../openspec/changes/planveroeffentlichung/specs/planveroeffentlichung/spec.md)
+- ✅ **AK3** Je Einsatz Tag, Uhrzeit, Kunde, Adresse, Dauer.
   - ✅ [planveroeffentlichung: Einsatzangaben im veröffentlichten Plan](../../openspec/changes/planveroeffentlichung/specs/planveroeffentlichung/spec.md)
-  - ⏸ [planveroeffentlichung: Einsatzkarte zeigt alle Angaben](../../openspec/changes/planveroeffentlichung/specs/planveroeffentlichung/spec.md)
-- ⏸ **AK4** Änderungen nach Veröffentlichung lösen Hinweis aus.
+  - ✅ [planveroeffentlichung: Einsatzkarte zeigt alle Angaben](../../openspec/changes/planveroeffentlichung/specs/planveroeffentlichung/spec.md)
+- ✅ **AK4** Änderungen nach Veröffentlichung lösen Hinweis aus.
   - ✅ [dienstplanung: Nach Veröffentlichung ändern](../../openspec/changes/mvp-prototyp/specs/dienstplanung/spec.md)
   - ✅ [hinweise: Entwurf ändern](../../openspec/changes/hinweise-in-der-app/specs/hinweise/spec.md)
-  - ⏸ [hinweise: Glocke zeigt ungelesene Hinweise](../../openspec/changes/hinweise-in-der-app/specs/hinweise/spec.md)
+  - ✅ [hinweise: Glocke zeigt ungelesene Hinweise](../../openspec/changes/hinweise-in-der-app/specs/hinweise/spec.md)
   - ✅ [hinweise: Verschobener Einsatz](../../openspec/changes/hinweise-in-der-app/specs/hinweise/spec.md)
   - ✅ [hinweise: Wechsel der Mitarbeiterin](../../openspec/changes/hinweise-in-der-app/specs/hinweise/spec.md)
 - ✅ **AK5** Kein PDF per WhatsApp mehr nötig.
@@ -82,10 +82,10 @@ Phase 1 · Jobs J4 · 4/4 AK erfüllt
 
 ### S3: Petra startet ihre Arbeitszeit in der App und fährt von zu Hause zum ersten Einsatz bei Frau Meier
 
-Phase 1 · Jobs J3, J9 · 4/5 AK erfüllt
+Phase 1 · Jobs J3, J9 · 5/5 AK erfüllt
 
-- ⏸ **AK1** Arbeitszeit mit einem Tipp starten.
-  - ⏸ [arbeitszeit: Arbeitstag in der App starten](../../openspec/changes/arbeitszeit/specs/arbeitszeit/spec.md)
+- ✅ **AK1** Arbeitszeit mit einem Tipp starten.
+  - ✅ [arbeitszeit: Arbeitstag in der App starten](../../openspec/changes/arbeitszeit/specs/arbeitszeit/spec.md)
   - ✅ [arbeitszeit: Arbeitstag mit einem Tipp starten](../../openspec/changes/arbeitszeit/specs/arbeitszeit/spec.md)
 - ✅ **AK2** Startort wird erfasst (Zuhause oder Büro).
   - ✅ [arbeitszeit: Startort Büro](../../openspec/changes/arbeitszeit/specs/arbeitszeit/spec.md)

@@ -87,8 +87,6 @@ jobs:
           retention-days: 1
           if-no-files-found: error
   stories:
-    # Switched off: the browser stories hang and hold back the queue on main.
-    if: false
     runs-on: ubuntu-latest
     timeout-minutes: 20
     services:
@@ -122,19 +120,16 @@ jobs:
           PORT: "18080"
           JWT_SECRET: ci-stories-jwt-secret-0123456789abcdef
           CORS_ORIGINS: http://localhost:18081
+          TZ: Europe/Berlin
         run: |
           (cd apps/api && go run ./cmd/migrate && go run ./cmd/seed && go build -o "$RUNNER_TEMP/api" ./cmd/server)
           "$RUNNER_TEMP/api" > "$RUNNER_TEMP/api.log" 2>&1 &
+          api_pid=$!
+          trap 'kill "$api_pid" 2>/dev/null || true' EXIT
           for _ in $(seq 30); do curl -sf http://127.0.0.1:18080/readyz >/dev/null && break; sleep 1; done
-          "$CHROMEWEBDRIVER/chromedriver" --port=4444 > "$RUNNER_TEMP/chromedriver.log" 2>&1 &
-          cd apps/app
-          flutter pub get
-          for story in integration_test/*_test.dart; do
-            flutter drive -d web-server --browser-name=chrome --headless --web-port=18081 \
-              --dart-define=API_URL=http://127.0.0.1:18080/api/v1 --dart-define=OTEL=false \
-              --driver=test_driver/integration_test.dart --target="$story" \
-              || { tail -n 100 "$RUNNER_TEMP/api.log"; exit 1; }
-          done
+          curl -sf http://127.0.0.1:18080/readyz >/dev/null || { tail -n 100 "$RUNNER_TEMP/api.log"; exit 1; }
+          CHROMEDRIVER="$CHROMEWEBDRIVER/chromedriver" bash scripts/ui-stories.sh http://127.0.0.1:18080/api/v1 18081 \
+            || { status=$?; tail -n 100 "$RUNNER_TEMP/api.log"; exit "$status"; }
   screens:
     runs-on: ubuntu-latest
     timeout-minutes: 5

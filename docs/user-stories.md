@@ -48,7 +48,15 @@ Die Tests steuern die echte Flutter-App in Headless-Chrome per `flutter drive` m
 .claude/skills/verify/scripts/verify.sh --stories  # zusätzlich alle UI-Stories (auch: make stories)
 ```
 
-Das Skript startet eine Wegwerf-Instanz. Für `--stories` muss ein `chromedriver` passend zum lokalen Chrome im `PATH` liegen oder in `CHROMEDRIVER` stehen. Es führt jede Datei `apps/app/integration_test/*_test.dart` einzeln aus.
+Das Skript startet eine Wegwerf-Instanz. Installiere für `--stories` GNU Coreutils und einen `chromedriver`, der zu deinem Chrome passt. Lege `chromedriver` in den `PATH` oder setze `CHROMEDRIVER` auf seinen Pfad.
+
+Der lokale Lauf und der CI-Job `stories` verwenden dasselbe Skript. Es führt jede Datei `apps/app/integration_test/*_test.dart` einzeln aus, protokolliert ihre Laufzeit und bricht beim ersten Fehler ab. Pro Datei hat Flutter 150 Sekunden Zeit, einschließlich Kompilierung.
+
+Gegen eine laufende Demo-API mit CORS-Freigabe für `http://localhost:18081` kannst du den UI-Lauf direkt starten.
+
+```sh
+bash scripts/ui-stories.sh http://127.0.0.1:18080/api/v1 18081
+```
 
 ## Abläufe
 
@@ -105,7 +113,7 @@ Der Test wird übersprungen und die Suite bleibt grün. Wer das Verhalten baut, 
 make score
 ```
 
-Das Ziel schreibt [stories/stand.md](stories/stand.md) und `stand.json` und listet die nächsten zehn offenen AK, Phase 1 zuerst. Ein AK ist erfüllt, wenn jedes seiner Szenarien einen Story-Test ohne `pending` hat. Die CI führt alle API-Stories aus; ein AK mit API-Stories ist damit auch grün. Der UI-Story-Job ist in der CI derzeit abgeschaltet; AK, die nur UI-Stories haben, prüfst du vor dem Merge mit `make stories`.
+Das Ziel schreibt [stories/stand.md](stories/stand.md) und `stand.json` und listet die nächsten zehn offenen AK, Phase 1 zuerst. Ein AK ist erfüllt, wenn jedes seiner Szenarien einen Story-Test ohne `pending` hat. Die CI prüft die API- und UI-Stories. Mit `make stories` kannst du beide lokal gegen eine Wegwerf-Instanz prüfen.
 
 Die CI prüft im Job `openspec`, dass `stand.md` und `stand.json` aktuell sind, und vergleicht `stand.json` mit dem Zielbranch. Der Job schlägt fehl, wenn ein erfülltes AK nicht mehr erfüllt ist, ein AK aus dem Katalog verschwindet oder insgesamt weniger Szenarien erfüllt sind. Ebenso bei einer fehlerhaften `**Story:**`-Zeile oder einem Tag ohne Szenario. Committe `stand.md` und `stand.json` deshalb mit jeder Änderung an Specs, Tags oder `pending`-Aufrufen.
 

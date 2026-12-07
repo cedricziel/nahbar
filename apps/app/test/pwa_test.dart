@@ -72,7 +72,7 @@ void main() {
       // deploy/hive/version-web.sh replaces exactly these lines.
       expect(bootstrap, contains('\nconst BUILD_DIR = "";\n'));
       expect(bootstrap, contains('entrypointBaseUrl: BUILD_DIR,'));
-      expect(bootstrap, contains('assetBase: BUILD_DIR,'));
+      expect(bootstrap, contains('assetBase: BUILD_DIR || undefined,'));
       expect(
         bootstrap,
         contains('canvasKitBaseUrl: BUILD_DIR + "canvaskit/",'),

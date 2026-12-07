@@ -46,9 +46,11 @@ The service takes its time zone from `TZ`, as in production. The script exports 
 6. With `--web`, builds the app with `--dart-define=API_URL=<api>/api/v1` into the temp
    directory. It serves the build with `python3 -m http.server` on a free port and checks
    that the API's CORS preflight allows that origin.
-7. With `--stories`, starts chromedriver on a free port and runs each
+7. With `--stories`, calls `scripts/ui-stories.sh`, the same runner the CI job uses.
+   The runner starts chromedriver on a free port and runs each
    `apps/app/integration_test/*_test.dart` with `flutter drive -d web-server --headless`
-   against that API. The API allows CORS from the story port. These include the command palette
+   against that API. It logs the duration of each file, gives Flutter 150 seconds per file,
+   and stops at the first failure. The API allows CORS from the story port. These include the command palette
    stories in `befehlspalette_test.dart`: shortcuts, keyboard opening, commands per role,
    recents, "morgen" and "überfällig".
 8. A trap on exit, error, `INT` and `TERM` stops chromedriver, the web server, the API and Postgres, then
@@ -60,7 +62,8 @@ writes inside the repo are Go and Flutter build caches, such as `apps/app/.dart_
 git ignores them.
 
 Requirements: PostgreSQL 16 client and server binaries on `PATH` (`initdb`, `pg_ctl`,
-`createdb`), plus Go, `curl`, `python3`, and `flutter` for `--web` and `--stories`. `--stories` also needs a
+`createdb`), plus Go, `curl`, `python3`, and `flutter` for `--web` and `--stories`. `--stories` also needs GNU
+Coreutils for `timeout` or `gtimeout`, and a
 chromedriver that matches the local Chrome, on `PATH` or in `CHROMEDRIVER`; for example
 `npx @puppeteer/browsers install chromedriver@<chrome major>`.
 
