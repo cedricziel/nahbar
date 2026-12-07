@@ -12,7 +12,8 @@ const BUILD_DIR = "";
 _flutter.loader.load({
   config: {
     entrypointBaseUrl: BUILD_DIR,
-    assetBase: BUILD_DIR,
+    // Flutter asserts that an explicit asset base ends with a slash.
+    assetBase: BUILD_DIR || undefined,
     canvasKitBaseUrl: BUILD_DIR + "canvaskit/",
     fontFallbackBaseUrl: "fallback-fonts/",
   },
