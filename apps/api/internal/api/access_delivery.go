@@ -44,9 +44,14 @@ func (s *Server) commitBeforeDelivery(r *http.Request) error {
 }
 
 func (s *Server) deliverLinks(r *http.Request, pending []pendingLinkDelivery) []linkDelivery {
-	ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
-	defer cancel()
+	// Once the links are committed, a disconnected caller cannot recover them.
+	// Finish the handoff so all recipients still get a delivery attempt.
+	results := s.sendLinks(context.WithoutCancel(r.Context()), pending)
+	s.auditLinkDelivery(r, pending, results)
+	return results
+}
 
+func (s *Server) sendLinks(ctx context.Context, pending []pendingLinkDelivery) []linkDelivery {
 	results := make([]linkDelivery, len(pending))
 	var sends sync.WaitGroup
 	slots := make(chan struct{}, 8)
@@ -65,20 +70,18 @@ func (s *Server) deliverLinks(r *http.Request, pending []pendingLinkDelivery) []
 				continue
 			}
 			*target.result = "failed"
-			select {
-			case slots <- struct{}{}:
-				sends.Go(func() {
-					defer func() { <-slots }()
-					if ctx.Err() == nil && s.delivery.Send(ctx, target.channel, accessdelivery.Message{To: target.to, Link: link}) == nil {
-						*target.result = "sent"
-					}
-				})
-			case <-ctx.Done():
-			}
+			slots <- struct{}{}
+			sends.Go(func() {
+				defer func() { <-slots }()
+				attemptCtx, cancel := context.WithTimeout(ctx, 8*time.Second)
+				defer cancel()
+				if s.delivery.Send(attemptCtx, target.channel, accessdelivery.Message{To: target.to, Link: link}) == nil {
+					*target.result = "sent"
+				}
+			})
 		}
 	}
 	sends.Wait()
-	s.auditLinkDelivery(r, pending, results)
 	return results
 }
 
