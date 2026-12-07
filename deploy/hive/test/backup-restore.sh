@@ -116,7 +116,12 @@ s3_path=":s3:$BACKUP_S3_BUCKET/$BACKUP_S3_PREFIX"
 # Check that the bucket is reachable before testing the refusal to upload.
 objects="$(s3 lsf ":s3:$BACKUP_S3_BUCKET")"
 expect "S3 starts without objects" "$objects" ""
-compose exec -T backup sh -c 'touch /backups/nahbar-20200101T000000Z.dump.age'
+# A realistic backlog: 14 newer days and 12 newer months put the 2020 dump
+# outside both retention windows (retention counts backups, not ages).
+compose exec -T backup sh -c '
+  for d in $(seq -w 1 14); do touch "/backups/nahbar-202612${d}T000000Z.dump.age"; done
+  for m in $(seq -w 1 12); do touch "/backups/nahbar-2025${m}01T000000Z.dump.age"; done
+  touch /backups/nahbar-20200101T000000Z.dump.age'
 if out="$(compose exec -T backup backup-now 2>&1)"; then refused=no; else refused=yes; fi
 expect "S3 without EU confirmation: backup-now fails" "$refused" yes
 expect "S3 without EU confirmation: expired local dumps are still pruned" \
