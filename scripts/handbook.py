@@ -388,7 +388,9 @@ class Handbook:
             shots = self.story_shots(story)
             if shots and story not in shown:
                 shown.add(story)
-                image, shot = shots[-1]
+                # The first shot is the story's entry screen; later shots show
+                # an interaction, which reads as the wrong outcome in a journey step.
+                image, shot = shots[0]
                 out += self.captioned_shot(image.name, shot.get("caption", ""), "journey-shot")
             out += ["---", ""]
         return "\n".join(out) + "\n"

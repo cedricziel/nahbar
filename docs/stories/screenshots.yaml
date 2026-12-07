@@ -99,13 +99,21 @@ S10:
   demo: "3"
   persona: Matthias
   viewport: desktop
-  caption: "Budgets und offene Rechnungen je Kundin."
+  shots:
+    - caption: "Budgets und offene Rechnungen je Kundin."
+    - caption: "Der Dialog für die Freigabe nennt Kundin und offenen Betrag und verlangt eine Begründung."
+      click:
+        - "Freigabe erteilen"
 S11:
   path: /clients/c1
   demo: client
   persona: Nicole
   viewport: desktop
-  caption: "Kundin mit Stammdaten, Kostenträger, Budget und letzten Einsätzen."
+  shots:
+    - caption: "Kundin mit Stammdaten, Kostenträger, Budget und letzten Einsätzen."
+    - caption: "Der Bearbeiten-Dialog zeigt die Stammdaten zum Ändern."
+      click:
+        - "Bearbeiten"
 S12:
   path: /visits/v4
   demo: "5"
@@ -173,7 +181,11 @@ S18:
   demo: "0"
   persona: Petra
   viewport: desktop
-  caption: "Anmeldeseite mit E-Mail- und Passwortfeld."
+  shots:
+    - caption: "Anmeldeseite mit E-Mail- und Passwortfeld."
+    - caption: "Ohne Eingabe nennt das Formular die fehlenden Felder."
+      click:
+        - "Anmelden"
 S19:
   path: /clients
   demo: "2"
