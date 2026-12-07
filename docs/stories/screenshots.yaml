@@ -97,6 +97,7 @@ S13:
 S14:
   path: /employees
   demo: "4"
+  login: true
   persona: Matthias
   viewport: desktop
   caption: "Mitarbeitende mit Rollen, Zugang und Einladung."
@@ -128,6 +129,7 @@ S18:
 S19:
   path: /clients
   demo: "2"
+  login: true
   persona: Matthias
   viewport: desktop
   caption: "Kundenliste mit Einstieg in den CSV-Import."
