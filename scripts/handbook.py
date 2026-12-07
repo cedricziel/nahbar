@@ -17,9 +17,12 @@ import importlib.util
 import re
 import shutil
 import sys
+from html import escape
 from pathlib import Path
 
 import yaml
+
+from screenshots import story_shots
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
@@ -325,28 +328,16 @@ class Handbook:
             "",
         ]
 
-    def story_image(self, key):
-        """The first screenshot of a story, or None when it has no screen."""
-        shot = self.screens.get(key) or {}
-        if shot.get("none"):
-            return None
-        if shot.get("shots"):
-            return f"{key.lower()}-1.png" if shot["shots"] else None
-        return f"{key.lower()}.png" if shot.get("caption") else None
-
-    def story_caption(self, key):
-        shot = self.screens.get(key) or {}
-        if shot.get("shots"):
-            return shot["shots"][0].get("caption", "") if shot["shots"] else ""
-        return shot.get("caption", "")
+    def story_shots(self, key):
+        return story_shots(key, self.screens.get(key))
 
     def journey_index(self):
         rows = []
         for journey in self.journeys:
-            image = self.story_image(journey["steps"][0]["story"])
+            shots = self.story_shots(journey["steps"][0]["story"])
             thumb = (
-                f'<img class="journey-thumb" src="{SUBPAGE}assets/screens/stories/{image}" alt="">'
-                if image else "–"
+                f'<img class="journey-thumb" src="{SUBPAGE}assets/screens/stories/{shots[0][0].name}" alt="">'
+                if shots else "–"
             )
             rows.append((
                 f"[{journey['title']}]({journey['key']}.md)",
@@ -394,40 +385,42 @@ class Handbook:
                     f"{progress(self.data['stories'][story])}"
                 )
             out += ["", f"*{self.stories[story].title}*", ""]
-            image = self.story_image(story)
-            if image and story not in shown:
+            shots = self.story_shots(story)
+            if shots and story not in shown:
                 shown.add(story)
-                out += [
-                    f'<img class="journey-shot" src="../../assets/screens/stories/{image}" alt="{self.story_caption(story)}">',
-                    "",
-                    f"*{self.story_caption(story)}*",
-                    "",
-                ]
+                image, shot = shots[-1]
+                out += self.captioned_shot(image.name, shot.get("caption", ""), "journey-shot")
             out += ["---", ""]
         return "\n".join(out) + "\n"
 
-    def story_shot(self, key):
-        shot = self.screens.get(key) or {}
-        if shot.get("none"):
-            return ['!!! info "Ohne Oberfläche"', f"    {shot['none']}", ""]
-        if not shot.get("caption"):
-            return []
+    @staticmethod
+    def captioned_shot(image, caption, css_class):
         # Raw HTML is not rewritten by MkDocs; from /stories/<key>/ the shared
         # asset directory is two levels up.
-        source = f"../../assets/screens/stories/{key.lower()}.png"
+        source = f"../../assets/screens/stories/{image}"
+        caption = escape(caption)
         return [
-            f'<img class="story-shot" src="{source}" alt="{shot["caption"]}">',
+            f'<img class="{css_class}" src="{source}" alt="{caption}">',
             "",
-            f"*{shot['caption']}*",
+            f"*{caption}*",
             "",
         ]
+
+    def story_sequence(self, key):
+        entry = self.screens.get(key) or {}
+        if entry.get("none"):
+            return ['!!! info "Ohne Oberfläche"', f"    {entry['none']}", ""]
+        out = []
+        for image, shot in self.story_shots(key):
+            out += self.captioned_shot(image.name, shot.get("caption", ""), "story-shot")
+        return out
 
     def gallery(self):
         out = [
             "# Bilder zu den Stories",
             "",
-            "Je Story ein Bildschirm, so wie die Persona ihn sieht. Die Aufnahmen entstehen aus den Demo-Daten "
-            "mit `make screens`; sie werden nicht von Hand bearbeitet. Stories ohne Oberfläche nennen den Grund.",
+            "Die Galerie zeigt das erste Bild jeder Story. Öffne eine Story, um alle ihre Aufnahmen zu sehen. "
+            "Stories ohne Oberfläche nennen den Grund.",
             "",
             '<div class="story-grid">',
         ]
@@ -439,11 +432,13 @@ class Handbook:
                     f'<a class="story-card story-card-text" href="../{key.lower()}/">'
                     f"<strong>{key}</strong><span>{title}</span><em>{shot['none']}</em></a>"
                 )
-            else:
+            elif (shots := self.story_shots(key)):
+                image, first = shots[0]
+                count = f"{len(shots)} Aufnahmen" if len(shots) > 1 else "1 Aufnahme"
                 out.append(
                     f'<a class="story-card" href="../{key.lower()}/">'
-                    f'<img src="../../assets/screens/stories/{key.lower()}.png" alt="{shot.get("caption", "")}">'
-                    f"<strong>{key}</strong><span>{title}</span></a>"
+                    f'<img src="../../assets/screens/stories/{image.name}" alt="{escape(first.get("caption", ""))}">'
+                    f"<strong>{key}</strong><span>{title}</span><em>{count}</em></a>"
                 )
         out += ["</div>", ""]
         return "\n".join(out) + "\n"
@@ -459,7 +454,7 @@ class Handbook:
             "",
             f"Stand: {progress(self.data['stories'][key])}",
             "",
-            *self.story_shot(key),
+            *self.story_sequence(key),
             "## Jobs",
             "",
             *(f"- {self.job_link(j)}: {split_job(self.jobs[j])[1]}" for j in story.jobs),

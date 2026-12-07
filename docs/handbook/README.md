@@ -14,13 +14,31 @@ dieselben Quellen wie `make score`.
 
 ## Bilder zu den Stories
 
-Jede Story hat ein Bild oder einen genannten Grund, warum sie keine Oberfläche
-hat. Die Zuordnung steht in [`docs/stories/screenshots.yaml`](../stories/screenshots.yaml),
-die Aufnahmen liegen in [`docs/screens/stories/`](../screens/stories/).
+Jede Story zeigt ihre Aufnahmen in der Reihenfolge des Ablaufs. Die Galerie
+zeigt das erste Bild und die Anzahl. In einem Ablauf erscheint pro Story die
+letzte Aufnahme. Stories ohne Oberfläche nennen den Grund.
 
-Neu aufnehmen, zum Beispiel nach einer UI-Änderung. Die beiden Stories mit
-`login` (S17, S20) brauchen eine laufende, geseedete API; der Verify-Harness
-startet API und Web-Build zusammen:
+Die Aufnahmen stehen in [`docs/stories/screenshots.yaml`](../stories/screenshots.yaml).
+Unter `shots` bekommt jedes Bild eine `caption` und bei Bedarf eine
+`click`-Liste. Ein Eintrag ist ein sichtbarer Text oder eine Auswahl über
+`role` und `name`. Mit `exact: false` reicht ein Teil des Namens.
+Klicks bauen auf dem Zustand der vorigen Aufnahme auf. `scroll` verschiebt
+den Bildausschnitt vor den Klicks um die angegebene Pixelzahl.
+
+Für Datumsangaben in `query` stehen `{today}`, `{monday}`, `{current_month}`
+und `{last_workday}` (der vorige Werktag von Montag bis Freitag) zur Verfügung.
+
+Eine Sequenz für S1 erzeugt `s1-1.png`, `s1-2.png` und so weiter unter
+[`docs/screens/stories/`](../screens/stories/). Einträge mit `caption` direkt
+unter der Story behalten den bisherigen Namen wie `s2.png`.
+
+### Aufnahmen erneuern
+
+Starte den Verify-Harness für alle Stories mit `login`. Er baut die App
+gegen eine lokale, geseedete Wegwerf-API. `login: true` meldet das Bürokonto
+an. Für andere Rollen steht die E-Mail-Adresse des Demokontos im Manifest.
+S3 startet einen Arbeitstag in den Demo-Daten und benötigt für jede
+Neuaufnahme eine frische Instanz.
 
 ```sh
 python3 -m pip install -r scripts/requirements-screens.txt
@@ -44,10 +62,11 @@ cd ../.. && python3 scripts/serve_spa.py 8088 apps/app/build/web
 SCREENSHOTS_BASE_URL=http://127.0.0.1:8088 make screens
 ```
 
-`make screens` läuft immer aus dem Repository-Wurzelverzeichnis und nimmt alle
-Bilder neu auf; `--only S1 S13` beschränkt den Lauf. `make screens-check` prüft
-ohne Browser, dass jede Story im Katalog entweder ein Bild oder eine Begründung
-in der Zuordnung hat. CI führt diese Prüfung aus.
+Führe `make screens` im Repository-Wurzelverzeichnis aus, um alle Bilder neu
+aufzunehmen. Für einzelne Stories verwende
+`python3 scripts/screenshots.py --base-url <Web-URL> --only S1 S13`.
+`make screens-check` prüft ohne Browser jede im Manifest erwartete Bilddatei
+und die Abdeckung des Katalogs. CI führt diese Prüfung aus.
 
 Die Aufnahmen sind eingecheckt, damit eine UI-Änderung im Pull Request sichtbar
 wird. Nach dem Merge baut GitHub Pages das Handbuch neu.
