@@ -84,6 +84,10 @@ expect "backups keep 14 daily and 12 monthly dumps" \
 expect "no backup recipient by default" "$(grep -c 'BACKUP_AGE_RECIPIENT: ""' <<<"$out")" "1"
 expect "the backup recipient reaches the backup service" \
   "$(render APP_DB_PASSWORD=s3cr3t BACKUP_AGE_RECIPIENT=age1test | grep -c 'BACKUP_AGE_RECIPIENT: age1test')" "1"
+expect "uploads require explicit EU confirmation by default" \
+  "$(grep -c 'BACKUP_UPLOAD_EU_CONFIRMED: "false"' <<<"$out")" "1"
+expect "the EU confirmation reaches the backup service" \
+  "$(render APP_DB_PASSWORD=s3cr3t BACKUP_UPLOAD_EU_CONFIRMED=true | grep -c 'BACKUP_UPLOAD_EU_CONFIRMED: "true"')" "1"
 expect "backups land in ./backups by default" \
   "$(grep -cE "source: $(pwd)/backups$" <<<"$out")" "1"
 expect "no other service waits for the backup service" \

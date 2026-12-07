@@ -227,8 +227,13 @@ jobs:
         run: deploy/hive/test/preflight.sh
       - name: Smoke-test the compose stack
         run: IMAGE_TAG=ci deploy/hive/test/compose-smoke.sh
-      - name: Back up and restore the compose stack
-        run: IMAGE_TAG=ci deploy/hive/test/backup-restore.sh
+      - uses: actions/setup-go@v7
+        with:
+          go-version: "1.27"
+          cache-dependency-path: apps/api/go.sum
+      - name: Run the backup and restore stories against a throwaway stack
+        working-directory: apps/api
+        run: IMAGE_TAG=ci go test -tags 'e2e backup' -count=1 -v -run '^TestStoriesDatensicherung$' ./internal/e2etest/
 
   # Only pushes to main may write packages; PR and branch runs never get the token scope.
   publish:

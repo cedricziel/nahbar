@@ -15,8 +15,8 @@ Ein AK ist erfüllt, wenn jedes Szenario, das es beschreibt, einen Story-Test ha
 
 | Bereich | Erfüllt | Anteil |
 |---|---|---|
-| Board, alle AK | 65/68 | 95 % |
-| Board, Phase 1 | 64/67 | 95 % |
+| Board, alle AK | 67/68 | 98 % |
+| Board, Phase 1 | 66/67 | 98 % |
 | Board, Phase 2 | 0/0 | – |
 | Board, Phase 3 | 1/1 | 100 % |
 | Spec-Backlog (Szenarien ohne Story-Bezug) | 18/650 | 2 % |
@@ -36,7 +36,7 @@ Ein AK ist erfüllt, wenn jedes Szenario, das es beschreibt, einen Story-Test ha
 | J9 | 11/11 | Teamleitung/Verwaltung: Ich will Dienstpläne, Zeiterfassung, Arbeitszeitkonten und Verträge an einem Ort führen. |
 | J10 | 0/0 | Geschäftsführung: Ich will Produktivität, Rentabilität und Cashflow jederzeit sehen, auch unterwegs auf dem iPad. |
 | J11 | 4/4 | Kunde: Ich will meine nächsten Termine, Rechnungen und mein SGB-XI-Budget sehen und Leistungen freigeben. |
-| J12 | 20/22 | Betrieb: Ich will Zugänge sicher vergeben und entziehen, Bestandsdaten übernehmen und Daten gesichert wissen. |
+| J12 | 22/22 | Betrieb: Ich will Zugänge sicher vergeben und entziehen, Bestandsdaten übernehmen und Daten gesichert wissen. |
 
 ## Stories
 
@@ -378,12 +378,12 @@ Phase 1 · Jobs J12 · 3/3 AK erfüllt
 
 ### S21: Datensicherung
 
-Phase 1 · Jobs J12 · 0/2 AK erfüllt
+Phase 1 · Jobs J12 · 2/2 AK erfüllt
 
-- ⏸ **AK1** Tägliche Vollsicherung auf Object Storage in der EU.
-  - ⏸ [datensicherung: S3-Ziel konfiguriert](../../openspec/changes/automatische-backups/specs/datensicherung/spec.md)
-  - ⏸ [datensicherung: Sicherung zur eingestellten Zeit](../../openspec/changes/automatische-backups/specs/datensicherung/spec.md)
-  - ⏸ [datensicherung: Ziel ohne EU-Bestätigung](../../openspec/changes/automatische-backups/specs/datensicherung/spec.md)
-- ⏸ **AK2** Eine Sicherung lässt sich nachweislich wiederherstellen.
-  - ⏸ [datensicherung: Wiederherstellbarkeit nachgewiesen](../../openspec/changes/automatische-backups/specs/datensicherung/spec.md)
-  - ⏸ [datensicherung: Wiederherstellung in eine neue Datenbank](../../openspec/changes/automatische-backups/specs/datensicherung/spec.md)
+- ✅ **AK1** Tägliche Vollsicherung auf Object Storage in der EU.
+  - ✅ [datensicherung: S3-Ziel konfiguriert](../../openspec/changes/automatische-backups/specs/datensicherung/spec.md)
+  - ✅ [datensicherung: Sicherung zur eingestellten Zeit](../../openspec/changes/automatische-backups/specs/datensicherung/spec.md)
+  - ✅ [datensicherung: Ziel ohne EU-Bestätigung](../../openspec/changes/automatische-backups/specs/datensicherung/spec.md)
+- ✅ **AK2** Eine Sicherung lässt sich nachweislich wiederherstellen.
+  - ✅ [datensicherung: Wiederherstellbarkeit nachgewiesen](../../openspec/changes/automatische-backups/specs/datensicherung/spec.md)
+  - ✅ [datensicherung: Wiederherstellung in eine neue Datenbank](../../openspec/changes/automatische-backups/specs/datensicherung/spec.md)

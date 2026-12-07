@@ -19,7 +19,7 @@ Hive erhält nur `docker-compose.yml` und `.env`; Images kommen von ghcr.io. Die
 1. Ohne `BACKUP_AGE_RECIPIENT` bricht der Lauf mit einer Fehlermeldung ab, ohne eine Datei anzulegen.
 2. `pg_dump -Fc` als `matthias` (Superuser, sieht alle Mandanten trotz RLS) wird direkt in `age -r` geleitet. Der Klartext berührt nie die Platte.
 3. Die Ausgabe entsteht als versteckte temporäre Datei mit Rechten `600` und wird erst nach Erfolg der ganzen Pipe umbenannt: `nahbar-<UTC-Zeitstempel>.dump.age`.
-4. Optional: Upload per `rclone copy`. Schlägt er fehl, gilt der Lauf als fehlgeschlagen; die lokale Datei bleibt.
+4. Bei konfiguriertem Upload-Ziel prüft der Dienst `BACKUP_UPLOAD_EU_CONFIRMED=true` und lädt die verschlüsselte Datei per `rclone copy` hoch. Fehlt die Bestätigung oder scheitert der Upload, gilt der Lauf als fehlgeschlagen und die lokale Datei bleibt erhalten.
 5. Aufbewahrung, dann Statusdatei.
 
 ### Aufbewahrung
