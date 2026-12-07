@@ -14,6 +14,7 @@ import 'demo_data.dart';
 import 'device_files.dart';
 import 'download.dart';
 import 'file_saver.dart';
+import 'import_model.dart';
 import 'models.dart';
 import 'notice_model.dart';
 import 'modules_model.dart';
@@ -31,7 +32,7 @@ import 'work_day_model.dart';
 /// or the series from a date on, which splits it there.
 enum MoveScope { visit, series, fromDate }
 
-class AppState extends ChangeNotifier {
+class AppState extends ChangeNotifier implements ImportService {
   AppState({
     ApiClient? api,
     FileSaver? saver,
@@ -1320,6 +1321,66 @@ class AppState extends ChangeNotifier {
 
   /// Hands [file] to the platform, also without a connection: the exports
   /// the app builds from its loaded lists need no API.
+  @override
+  Future<ImportPreview> importPreview(
+    ImportKind kind, {
+    required String fileName,
+    required Uint8List bytes,
+    Map<String, String> mapping = const {},
+    String? presetId,
+  }) => _api.importPreview(
+    kind,
+    fileName: fileName,
+    bytes: bytes,
+    mapping: mapping,
+    presetId: presetId,
+  );
+
+  @override
+  Future<ImportResult> importRun(
+    ImportKind kind, {
+    required String fileName,
+    required Uint8List bytes,
+    required Map<String, String> mapping,
+    String? presetId,
+  }) async {
+    final result = await _api.runImport(
+      kind,
+      fileName: fileName,
+      bytes: bytes,
+      mapping: mapping,
+      presetId: presetId,
+    );
+    // The import succeeded even if the list reload fails; the next refresh
+    // then shows the new records.
+    try {
+      await refresh();
+    } on ApiError {
+      // Keep the result the server already confirmed.
+    }
+    return result;
+  }
+
+  @override
+  Future<List<ImportPreset>> importPresets(ImportKind kind) =>
+      _api.importPresets(kind);
+
+  @override
+  Future<ImportPreset> importSavePreset({
+    required ImportKind kind,
+    required String name,
+    required Map<String, String> mapping,
+    bool overwrite = false,
+  }) => _api.saveImportPreset(
+    kind: kind,
+    name: name,
+    mapping: mapping,
+    overwrite: overwrite,
+  );
+
+  @override
+  Future<void> importDeletePreset(String id) => _api.deleteImportPreset(id);
+
   Future<void> saveFile(Download file) async {
     try {
       await _saver(file);

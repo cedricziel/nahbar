@@ -402,6 +402,42 @@ Die API exportiert Traces, Metriken und Logs per OpenTelemetry, sobald `OTEL_EXP
 
 Bei SQL-Zugriff auf die Datenbank gelten die Datenschutzregeln aus dem Verarbeitungsverzeichnis. Jeder Zugriff als `matthias` umgeht die Mandantentrennung und taucht nicht im Audit-Trail auf. Halte solche Zugriffe schriftlich fest.
 
+### CSV-Import von Bestandsdaten
+
+Das Büro übernimmt Kunden, Mitarbeitende und laufende Einsatzserien aus dem Altsystem über den Import-Assistenten auf den Seiten **Kunden**, **Mitarbeitende** und **Dienstplan** (Knopf „Import“). Der Assistent führt in drei Schritten: Datei wählen, Spalten zuordnen und Vorschau prüfen, importieren. Er speichert die Datei nicht, auch nicht bei der Vorschau. Presets enthalten nur Spaltenüberschriften und Zielfelder.
+
+**Format der Datei**
+
+- CSV mit Kopfzeile. Trennzeichen ist Semikolon oder Komma; erkannt wird das Zeichen, das in der Kopfzeile häufiger vorkommt.
+- Kodierung UTF-8 (mit oder ohne BOM) oder Windows-1252, wie Excel auf einem deutschen Windows speichert.
+- Deutsche Daten als `TT.MM.JJJJ` (auch `T.M.JJJJ`) oder `JJJJ-MM-TT`, deutsche Dezimalkommas (`1.234,56`, `20,5`). Uhrzeiten als `HH:MM`.
+- Höchstens 5 MB und 5.000 Datenzeilen. Eine leere Zeile zählt nicht.
+- Pflichtspalten je Art: Kunden `Nachname`, `Vorname`, `Geburtsdatum`; Mitarbeitende `Nachname`, `Vorname`, `E-Mail`; Serien `Kunde`, `Mitarbeiter`, `Wochentag`, `Beginn`, `Ende`, `Gültig ab`. Fehlt eine Pflichtspalte, nennt die Vorschau sie und der Import wird abgelehnt.
+
+Beispiel Kunden (Semikolon, Windows-1252 aus Excel):
+
+```csv
+Nachname;Vorname;Geb.-Datum;Straße;PLZ;Ort;Vers.-Nr
+Müller;Jürgen;01.02.1940;Hauptstraße 1;40217;Düsseldorf;A123456780
+```
+
+Beispiel Serien (Komma, UTF-8). `Kunde` und `Mitarbeiter` nennen den Namen wie in der App; `Wochentag` ist 1–7 (Montag = 1) oder ein deutscher Tagesname. Die Leistungsart ist optional und fällt auf die erste Leistungsart des Mandanten zurück.
+
+```csv
+Kunde,Mitarbeiter,Wochentag,Beginn,Ende,Gültig ab
+Karl Kunde,Erika Muster,1,08:00,09:00,01.01.2026
+```
+
+**Ablauf und Prüfung**
+
+1. Datei wählen. Der Assistent schlägt gleichnamige Spalten automatisch zu und listet die vorhandenen Presets.
+2. Zuordnung prüfen oder ein Preset anwenden. Fehlt eine Spalte des Presets in der Datei, nennt das System sie und behält die übrigen Zuordnungen. Ein vorhandener Presetname wird nur nach Bestätigung überschrieben.
+3. Vorschau: Zahl der Zeilen und der fehlerhaften, die ersten 20 Zeilen wie gespeichert, jeder Fehler mit Zeile, Spalte und deutschem Grund. Die Vorschau schreibt nichts.
+4. Importieren. Die Prüfung nutzt dieselben Regeln wie die manuelle Eingabe, dazu Dubletten in der Datei und im Bestand (Kunde: gleiche Versichertennummer oder gleicher Name mit Geburtsdatum; Mitarbeiter:in: gleiche E-Mail-Adresse) und bei Serien die Verweise auf Kunden und Mitarbeitende samt Überschneidung, Abwesenheit und Austrittsdatum. Bei mindestens einem Fehler speichert das System nichts, auch keine Zugänge.
+5. Ergebnis: Zahl der Datensätze. Beim Mitarbeitenden-Import entsteht je Person ein Zugang der Rolle Betreuungskraft ohne Passwort. Bis der Versand aus `zugangsversand` eingerichtet ist, gibt die Antwort je Person einen Einladungslink einmalig aus; die Linkliste lässt sich als CSV herunterladen (Spalten Name, E-Mail-Adresse, Link). Danach ist der Link nicht mehr abrufbar; die Einladung lässt sich je Zugang unter **Benutzer & Zugänge** erneut senden.
+
+Jeder erfolgreiche Import steht als ein Vorgang im Änderungsprotokoll: handelnde Person, Art, Dateiname und Zeilenzahl, ohne Inhalte oder Links. Die Beispiele oben wurden gegen eine Wegwerf-Instanz mit derselben Migration und Demo-Daten geprüft; dabei liefen Vorschau, Import, Dubletten-, Serien- und Preset-Prüfung sowie die Zugangsanlage durch.
+
 ## 9. Notfallkontakte
 
 Vom Betreiber auszufüllen. Keine echten Zugangsdaten in dieses Dokument schreiben.

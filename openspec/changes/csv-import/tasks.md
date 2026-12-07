@@ -11,11 +11,11 @@
 
 ## 2. App
 
-- [ ] 2.1 Import-Assistent mit Dateiauswahl, Zuordnung, Preset-Auswahl, Vorschau und Ergebnis auf den Seiten Kunden, Mitarbeitende und Dienstplan; Widget-Test besteht, auch bei 320 px
-- [ ] 2.2 Fehlerliste mit Zeile, Spalte und Grund sowie Download der Linkliste für nicht zugestellte Einladungen; Widget-Test besteht
+- [x] 2.1 Import-Assistent mit Dateiauswahl, Zuordnung, Preset-Auswahl, Vorschau und Ergebnis auf den Seiten Kunden, Mitarbeitende und Dienstplan; Widget-Test besteht, auch bei 320 px
+- [x] 2.2 Fehlerliste mit Zeile, Spalte und Grund sowie Download der Linkliste für nicht zugestellte Einladungen; Widget-Test besteht
 
 ## 3. Story-Tests und Auslieferung
 
 - [x] 3.1 Story-Tests der Capability `csv-import` ohne `pending`; `make score` zeigt S14 AK1 und AK2 sowie S19 AK1 bis AK4 erfüllt
-- [ ] 3.2 Betriebshandbuch beschreibt den Ablauf des Imports und das Format der Dateien; die Beispiele laufen gegen eine Wegwerf-Instanz
+- [x] 3.2 Betriebshandbuch beschreibt den Ablauf des Imports und das Format der Dateien; die Beispiele laufen gegen eine Wegwerf-Instanz
 - [ ] 3.3 Auf Hive deployen; `https://nahbar.58lab.org` zeigt „Import“ auf der Kundenseite

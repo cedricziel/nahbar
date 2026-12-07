@@ -7,6 +7,7 @@ import '../budget_account_view.dart';
 import '../budget_adjustments.dart';
 import '../csv_export.dart';
 import '../download.dart';
+import '../import_model.dart';
 import '../models.dart';
 import 'client_absences.dart';
 import 'client_dialog.dart';
@@ -15,6 +16,7 @@ import 'personal_data.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'history.dart';
+import 'import_wizard.dart';
 
 class ClientsPage extends StatefulWidget {
   const ClientsPage({super.key});
@@ -56,6 +58,13 @@ class _ClientsPageState extends State<ClientsPage> {
                       showArchiveDialog(context, PersonKind.client),
                   icon: const Icon(Icons.inventory_2_outlined, size: 16),
                   label: const Text('Archiv'),
+                ),
+              if (appState.connected && appState.can('klienten.bearbeiten'))
+                OutlinedButton.icon(
+                  onPressed: () =>
+                      showImportWizard(context, ImportKind.clients),
+                  icon: const Icon(Icons.upload_file_outlined, size: 16),
+                  label: const Text('Import'),
                 ),
               ExportButton(
                 file: clients.isEmpty ? null : () => _clientsCsv(clients),
