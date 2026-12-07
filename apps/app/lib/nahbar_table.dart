@@ -1,0 +1,484 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+
+import 'download.dart';
+import 'filter_bar.dart';
+import 'search_select.dart';
+import 'theme.dart';
+import 'widgets.dart';
+
+/// Use a unique [id] per column. A null [compare] means an unsortable column.
+/// A null [filterValue] disables filtering. With [filterValue] alone, options
+/// come from the full input list. Supply [filterOptions] for fixed values,
+/// using nonempty keys. [width] takes precedence over [flex] on wide layouts.
+class NahbarTableColumn<T> {
+  const NahbarTableColumn({
+    required this.id,
+    required this.label,
+    required this.cell,
+    this.compare,
+    this.filterValue,
+    this.filterOptions,
+    this.alignment = Alignment.centerLeft,
+    this.width,
+    this.flex = 1,
+  });
+
+  final String id;
+  final String label;
+  final Widget Function(BuildContext, T) cell;
+  final Comparator<T>? compare;
+  final String Function(T)? filterValue;
+  final Map<String, String>? filterOptions;
+  final AlignmentGeometry alignment;
+  final double? width;
+  final int flex;
+}
+
+/// A scrollable table for a bounded viewport. [pageFilter] combines with the
+/// column filters. [summary] and [export] receive all matching rows in display
+/// order, including rows that have yet to scroll into view.
+class NahbarTable<T> extends StatefulWidget {
+  const NahbarTable({
+    super.key,
+    required this.columns,
+    required this.rows,
+    required this.title,
+    required this.summary,
+    required this.empty,
+    this.subtitle,
+    this.headerBuilder,
+    this.pageFilters = const [],
+    this.pageFilter,
+    this.export,
+    this.onRowTap,
+    this.loading = false,
+    this.error,
+    this.initialSort,
+    this.initialAscending = true,
+    this.pageSize = 50,
+    this.minTableWidth = 900,
+  }) : assert(pageSize > 0);
+
+  final List<NahbarTableColumn<T>> columns;
+  final List<T> rows;
+  final String title;
+  final String? subtitle;
+  final List<String> Function(List<T>) summary;
+  final EmptyState empty;
+
+  /// Use the supplied button in the page header. Without a header builder, the
+  /// button appears with the table controls.
+  final Widget Function(BuildContext, List<T>, ExportButton?)? headerBuilder;
+  final List<Widget> pageFilters;
+  final bool Function(T)? pageFilter;
+  final Download Function(List<T>)? export;
+  final void Function(BuildContext, T)? onRowTap;
+  final bool loading;
+  final LoadError? error;
+
+  /// Defaults to the first sortable column.
+  final String? initialSort;
+  final bool initialAscending;
+  final int pageSize;
+  final double minTableWidth;
+
+  @override
+  State<NahbarTable<T>> createState() => _NahbarTableState<T>();
+}
+
+class _NahbarTableState<T> extends State<NahbarTable<T>> {
+  static const _controlWidth = 168.0;
+
+  final _scroll = ScrollController();
+  final _filters = <String, String>{};
+  late String? _sortId = widget.initialSort;
+  late bool _ascending = widget.initialAscending;
+  late int _limit = widget.pageSize;
+  int _resultCount = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(_loadMore);
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(NahbarTable<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.pageSize != oldWidget.pageSize) _limit = widget.pageSize;
+    _filters.removeWhere(
+      (id, _) =>
+          !widget.columns.any((col) => col.id == id && col.filterValue != null),
+    );
+  }
+
+  void _loadMore() {
+    if (_limit < _resultCount && _scroll.position.extentAfter < 320) {
+      setState(() => _limit += widget.pageSize);
+    }
+  }
+
+  void _setFilter(String id, String? value) {
+    setState(() {
+      if (value == null) {
+        _filters.remove(id);
+      } else {
+        _filters[id] = value;
+      }
+      _limit = widget.pageSize;
+    });
+  }
+
+  NahbarTableColumn<T>? get _sortColumn {
+    final sortable = widget.columns.where((column) => column.compare != null);
+    return sortable.where((column) => column.id == _sortId).firstOrNull ??
+        sortable.firstOrNull;
+  }
+
+  List<T> _displayRows(NahbarTableColumn<T>? sortColumn) {
+    final pageFilter = widget.pageFilter;
+    final activeColumns = widget.columns.where(
+      (column) => _filters.containsKey(column.id),
+    );
+    final indexed = widget.rows.indexed
+        .where(
+          (entry) =>
+              (pageFilter?.call(entry.$2) ?? true) &&
+              activeColumns.every(
+                (column) =>
+                    column.filterValue!(entry.$2) == _filters[column.id],
+              ),
+        )
+        .toList();
+    final compare = sortColumn?.compare;
+    if (compare != null) {
+      indexed.sort((a, b) {
+        final order = _ascending ? compare(a.$2, b.$2) : compare(b.$2, a.$2);
+        return order == 0 ? a.$1.compareTo(b.$1) : order;
+      });
+    }
+    return List.unmodifiable(indexed.map((entry) => entry.$2));
+  }
+
+  Map<String, String> _options(NahbarTableColumn<T> column) {
+    final fixed = column.filterOptions;
+    if (fixed != null) return fixed;
+    final value = column.filterValue!;
+    final values = widget.rows.map(value).toSet().toList()
+      ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    return {
+      for (final option in values)
+        option: option.isEmpty ? 'Ohne Angabe' : option,
+    };
+  }
+
+  Widget _filterControl(
+    NahbarTableColumn<T> column,
+    Map<String, String> options,
+  ) {
+    final value = _filters[column.id];
+    final key = ValueKey(column.id);
+    if (column.filterOptions != null && options.length <= 5) {
+      return FilterDropdown(
+        key: key,
+        label: column.label,
+        value: value ?? '',
+        options: options,
+        onChanged: (value) =>
+            _setFilter(column.id, value.isEmpty ? null : value),
+      );
+    }
+    return SizedBox(
+      key: key,
+      width: _controlWidth,
+      child: SearchSelect<String>(
+        label: column.label,
+        value: value,
+        options: options,
+        clearLabel: 'Alle',
+        onChanged: (value) => _setFilter(column.id, value),
+      ),
+    );
+  }
+
+  Widget _heading(NahbarTableColumn<T> column, {required bool compact}) {
+    final label = compact ? column.label : column.label.toUpperCase();
+    final text = Text(label, style: AppText.label);
+    if (column.compare == null) return text;
+    final active = _sortColumn == column;
+    final direction = _ascending ? 'aufsteigend' : 'absteigend';
+    return Semantics(
+      selected: active,
+      value: active ? direction : null,
+      child: InkWell(
+        key: ValueKey('sort-${column.id}'),
+        onTap: () => setState(() {
+          _ascending = !active || !_ascending;
+          _sortId = column.id;
+          _limit = widget.pageSize;
+        }),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(child: text),
+              if (active) ...[
+                const SizedBox(width: 4),
+                Icon(
+                  _ascending ? Icons.arrow_upward : Icons.arrow_downward,
+                  size: 14,
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _cell(NahbarTableColumn<T> column, Widget child) {
+    final content = Align(alignment: column.alignment, child: child);
+    final width = column.width;
+    return width == null
+        ? Expanded(flex: column.flex, child: content)
+        : SizedBox(width: width, child: content);
+  }
+
+  Widget _row(BuildContext context, T row, {required bool compact}) {
+    final onTap = widget.onRowTap;
+    final tap = onTap == null ? null : () => onTap(context, row);
+    if (compact) {
+      return MobileCard(
+        onTap: tap,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 8,
+          children: [
+            for (final column in widget.columns)
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (column.label.isNotEmpty)
+                    Text(column.label, style: AppText.label),
+                  Align(
+                    alignment: column.alignment,
+                    child: column.cell(context, row),
+                  ),
+                ],
+              ),
+          ],
+        ),
+      );
+    }
+    return Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        onTap: tap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: _rowInset,
+            vertical: 11,
+          ),
+          decoration: const BoxDecoration(
+            border: Border(bottom: BorderSide(color: NahbarColors.border)),
+          ),
+          child: Row(
+            children: [
+              for (final column in widget.columns)
+                _cell(column, column.cell(context, row)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _controls(ExportButton? export) {
+    final options = {
+      for (final column in widget.columns)
+        if (column.filterValue != null) column: _options(column),
+    };
+    final controls = [
+      ...widget.pageFilters,
+      for (final entry in options.entries)
+        _filterControl(entry.key, entry.value),
+      if (export != null) export,
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(widget.title, style: AppText.h3),
+        if (widget.subtitle case final subtitle?)
+          Text(subtitle, style: AppText.small),
+        if (controls.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: controls,
+          ),
+        ],
+        if (_filters.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final entry in options.entries)
+                if (_filters[entry.key.id] case final value?)
+                  InputChip(
+                    label: Text(
+                      '${entry.key.label}: ${entry.value[value] ?? value}',
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    deleteButtonTooltipMessage:
+                        '${entry.key.label} zurücksetzen',
+                    onDeleted: () => _setFilter(entry.key.id, null),
+                  ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _columnHeaders({required bool compact}) => compact
+      ? Wrap(
+          spacing: 12,
+          children: [
+            for (final column in widget.columns)
+              if (column.compare != null) _heading(column, compact: true),
+          ],
+        )
+      : Row(
+          children: [
+            for (final column in widget.columns)
+              _cell(column, _heading(column, compact: false)),
+          ],
+        );
+
+  @override
+  Widget build(BuildContext context) {
+    final ready = !widget.loading && widget.error == null;
+    final rows = ready ? _displayRows(_sortColumn) : List<T>.empty();
+    _resultCount = rows.length;
+    final export = widget.export;
+    final button = export == null
+        ? null
+        : ExportButton(file: rows.isEmpty ? null : () => export(rows));
+    final header = widget.headerBuilder?.call(context, rows, button);
+    final controls = _controls(header == null ? button : null);
+    final empty = switch (widget) {
+      NahbarTable(loading: true) => const Center(
+        child: CircularProgressIndicator(),
+      ),
+      NahbarTable(error: final error?) => error,
+      _ => widget.empty,
+    };
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxWidth < widget.minTableWidth;
+        final padding = compact ? 16.0 : 24.0;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: CustomScrollView(
+                controller: _scroll,
+                slivers: [
+                  SliverPadding(
+                    padding: EdgeInsets.all(padding),
+                    sliver: SliverMainAxisGroup(
+                      slivers: [
+                        if (header != null) SliverToBoxAdapter(child: header),
+                        _dataTableShell(
+                          controls,
+                          rows.isEmpty
+                              ? null
+                              : _columnHeaders(compact: compact),
+                          rows.isEmpty
+                              ? SliverToBoxAdapter(child: empty)
+                              : SliverList.builder(
+                                  itemCount: math.min(_limit, rows.length),
+                                  itemBuilder: (context, index) => _row(
+                                    context,
+                                    rows[index],
+                                    compact: compact,
+                                  ),
+                                ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (ready)
+              Material(
+                color: NahbarColors.surface,
+                child: SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: padding,
+                      vertical: 12,
+                    ),
+                    child: Wrap(
+                      spacing: 16,
+                      runSpacing: 4,
+                      children: [
+                        for (final text in widget.summary(rows))
+                          Text(text, style: AppText.label),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+const _rowInset = 16.0;
+
+Widget _dataTableShell(Widget controls, Widget? header, Widget rows) =>
+    DecoratedSliver(
+      decoration: BoxDecoration(
+        color: NahbarColors.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: NahbarColors.border),
+      ),
+      sliver: SliverPadding(
+        padding: const EdgeInsets.all(16),
+        sliver: SliverMainAxisGroup(
+          slivers: [
+            SliverToBoxAdapter(child: controls),
+            const SliverToBoxAdapter(child: SizedBox(height: 12)),
+            if (header != null)
+              SliverToBoxAdapter(
+                child: Material(
+                  color: NahbarColors.paper,
+                  borderRadius: BorderRadius.circular(10),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: _rowInset),
+                    child: header,
+                  ),
+                ),
+              ),
+            rows,
+          ],
+        ),
+      ),
+    );

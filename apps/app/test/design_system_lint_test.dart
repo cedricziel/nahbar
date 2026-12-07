@@ -34,29 +34,29 @@ const _rules = [
   _Rule(
     'raw table widgets',
     r'\b(Table|DataTable|PaginatedDataTable)\(',
-    'a shared table widget from widgets.dart',
+    'NahbarTable from nahbar_table.dart',
     1,
     ['lib/widgets.dart'],
   ),
   _Rule(
     'screen-local table shells',
-    r'DataTableShell\(',
-    'a shared table widget from widgets.dart',
+    r'DataTableShell\s*\(',
+    'NahbarTable from nahbar_table.dart',
     0,
-    ['lib/widgets.dart'],
+    ['lib/nahbar_table.dart'],
   ),
   _Rule(
     'screen-local stat or chip classes',
     r'^class _?\w*(Chip|Stat|Kpi|Empty)\b',
     'a shared component from widgets.dart',
-    6,
+    4,
     ['lib/widgets.dart', 'lib/theme.dart'],
   ),
   _Rule(
     'screen-local filter widgets',
     r'^class _?\w*Filter\w* extends (StatelessWidget|StatefulWidget)',
     'MonthStepper, FilterDropdown or FilterSearchSelect from filter_bar.dart',
-    4,
+    3,
     ['lib/filter_bar.dart', 'lib/widgets.dart'],
   ),
   _Rule(
@@ -84,7 +84,7 @@ const _rules = [
     'inline font sizes',
     r'fontSize:',
     'an AppText style from theme.dart',
-    318,
+    306,
     ['lib/theme.dart'],
   ),
   _Rule(
@@ -98,6 +98,7 @@ const _rules = [
 
 const _componentHomes = [
   'lib/widgets.dart',
+  'lib/nahbar_table.dart',
   'lib/search_select.dart',
   'lib/filter_bar.dart',
 ];

@@ -33,7 +33,8 @@ values). Name it, document why, and list it here.
 | `PageHeader`                                       | `widgets.dart`       | Page title, subtitle, actions row; every page starts with it |
 | `SectionCard`                                      | `widgets.dart`       | Titled card with optional action; groups content             |
 | `ResponsiveTable`                                  | `widgets.dart`       | Horizontal scroll below a minimum width                      |
-| `DataTableShell` / `Cell`                          | `widgets.dart`       | Shared table header and flexible cells                       |
+| `NahbarTable` / `NahbarTableColumn`                 | `nahbar_table.dart`  | Sortable tables with filters, sticky summary, paging and CSV |
+| `Cell`                                            | `widgets.dart`       | Flexible cell used by legacy layouts                         |
 | `MobileCard`                                       | `widgets.dart`       | List row for narrow layouts                                  |
 | `KpiCard`                                          | `widgets.dart`       | One statistic; `delta`/`footnote` are its variants           |
 | `StatusChip`, `CareLevelChip`, `InvoiceStatusChip` | `widgets.dart`       | Status/level/state chips                                     |
@@ -57,9 +58,13 @@ rule there instead of relying on review.
 
 ## Tables: the house standard
 
-Every table uses the shared table widget. When a table grows beyond the basic
-`DataTableShell`, extend that widget — do not build a local table. A table is
-done when it has:
+Use `NahbarTable<T>` in a bounded viewport. Define each column with
+`NahbarTableColumn<T>`. The customer list shows how to plug in a page
+filter and put the export button in a `PageHeader`. Extend `NahbarTable<T>`
+when a migration needs a new variant. The lint budget for `DataTableShell(`
+is zero outside `nahbar_table.dart`.
+
+A table is done when it has the following features.
 
 - **Sortable columns.** A sensible default (date descending, name ascending),
   a visible indicator, stable sort, and sorting applied to the filtered set.
@@ -72,14 +77,16 @@ done when it has:
   once. A page size around 50 is a good default. If the API supports it, page
   and sort on the server; otherwise page the loaded list.
 - **Column filters where they help.** A column with more than five possible
-  values gets a filter with `SearchSelect` (or a text filter). Small fixed enums
-  use a compact dropdown. Active filters are visible as chips and can be reset.
+  values gets a filter with `SearchSelect`. Set `filterValue` to derive options
+  from the rows. Set `filterOptions` for fixed values. Up to five fixed values
+  use `FilterDropdown`. Active filters are visible as chips and can be reset.
   The page-level filter widgets and the column filters must compose.
 - **Export.** `ExportButton` in the `PageHeader`, exporting the current
   filtered and sorted rows — not the raw unfiltered list.
 - **All four states.** Loading (skeleton or spinner), empty (`EmptyState`),
-  error (`LoadError`), and the data state. At 320 px the table becomes
-  `ResponsiveTable`/`MobileCard`; the summary and the export stay available.
+  error (`LoadError`), and the data state. On narrow screens the table renders
+  the same columns as `MobileCard` entries. The summary and export remain
+  available.
 
 ## Statistics
 

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -9,6 +11,7 @@ import '../csv_export.dart';
 import '../download.dart';
 import '../import_model.dart';
 import '../models.dart';
+import '../nahbar_table.dart';
 import 'client_absences.dart';
 import 'client_dialog.dart';
 import 'client_documents.dart';
@@ -27,177 +30,253 @@ class ClientsPage extends StatefulWidget {
 
 class _ClientsPageState extends State<ClientsPage> {
   String _query = '';
-  String _status = 'all';
-  String _care = 'all';
 
   @override
-  Widget build(BuildContext context) {
-    final clients = appState.clients.where((c) {
-      final matchesQuery =
-          _query.isEmpty ||
-          c.name.toLowerCase().contains(_query.toLowerCase()) ||
-          c.city.toLowerCase().contains(_query.toLowerCase());
-      final matchesStatus = _status == 'all' || c.status == _status;
-      final matchesCare = _care == 'all' || '${c.careLevel}' == _care;
-      return matchesQuery && matchesStatus && matchesCare;
-    }).toList();
+  Widget build(BuildContext context) =>
+      ListenableBuilder(listenable: appState, builder: _buildTable);
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
+  Widget _buildTable(
+    BuildContext context,
+    Widget? child,
+  ) => NahbarTable<Client>(
+    columns: _clientColumns,
+    rows: appState.clients,
+    title: 'Kundenliste',
+    subtitle: 'Nach Name, Ort oder Pflegegrad filtern',
+    empty: const EmptyState(
+      icon: Icons.people_outline,
+      title: 'Keine Kunden gefunden.',
+      message: 'Ändere die Suche oder setze einen Filter zurück.',
+    ),
+    pageFilters: [
+      SizedBox(
+        width: 240,
+        child: TextField(
+          onChanged: (value) =>
+              setState(() => _query = value.trim().toLowerCase()),
+          decoration: const InputDecoration(
+            hintText: 'Suchen …',
+            prefixIcon: Icon(Icons.search),
+          ),
+        ),
+      ),
+    ],
+    pageFilter: (client) =>
+        client.name.toLowerCase().contains(_query) ||
+        client.city.toLowerCase().contains(_query),
+    export: _clientsCsv,
+    summary: _clientSummary,
+    onRowTap: (context, client) => context.push('/clients/${client.id}'),
+    headerBuilder: (context, rows, export) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        PageHeader(
+          title: 'Kunden',
+          subtitle:
+              '${rows.length} von ${appState.clients.length} Kunden · Stammdaten und Budgets',
+          actions: [
+            if (appState.connected && appState.can('klienten.bearbeiten')) ...[
+              OutlinedButton.icon(
+                onPressed: () => showArchiveDialog(context, PersonKind.client),
+                icon: const Icon(Icons.inventory_2_outlined, size: 16),
+                label: const Text('Archiv'),
+              ),
+              OutlinedButton.icon(
+                onPressed: () => showImportWizard(context, ImportKind.clients),
+                icon: const Icon(Icons.upload_file_outlined, size: 16),
+                label: const Text('Import'),
+              ),
+            ],
+            if (export != null) export,
+            FilledButton.icon(
+              onPressed: appState.can('klienten.bearbeiten')
+                  ? () => showClientDialog(context)
+                  : null,
+              icon: const Icon(Icons.add, size: 18),
+              label: const Text('Neuer Kunde'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 18),
+        _clientStats(),
+        const SizedBox(height: 16),
+      ],
+    ),
+  );
+}
+
+Widget _clientStats() {
+  final clients = appState.clients;
+  final average = clients.isEmpty
+      ? 0.0
+      : clients.fold<int>(0, (sum, c) => sum + c.careLevel) / clients.length;
+  final active = clients.where((client) => client.status == 'active').length;
+  final paused = clients.where((client) => client.status == 'paused').length;
+  final stats = [
+    ('Aktiv', '$active', Icons.people_outline, NahbarColors.teal),
+    ('Pausiert', '$paused', Icons.pause, NahbarColors.amber),
+    (
+      'Budget-Warnungen',
+      '${appState.budgetWarnings.length}',
+      Icons.warning_amber,
+      NahbarColors.rose,
+    ),
+    (
+      'Ø Pflegegrad',
+      average.toStringAsFixed(1),
+      Icons.favorite_border,
+      NahbarColors.violet,
+    ),
+  ];
+  const gap = 12.0;
+  return LayoutBuilder(
+    builder: (context, constraints) => Wrap(
+      spacing: gap,
+      runSpacing: gap,
+      children: [
+        for (final (label, value, icon, color) in stats)
+          SizedBox(
+            width: math.min(180, (constraints.maxWidth - gap) / 2),
+            child: KpiCard(
+              label: label,
+              value: value,
+              icon: icon,
+              color: color,
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
+List<String> _clientSummary(List<Client> clients) {
+  var used = 0;
+  var available = 0;
+  for (final client in clients) {
+    used += client.usedCents;
+    available += client.account.availableCents;
+  }
+  return [
+    'Gesamt: ${clients.length} Kunden',
+    '${euro(used)} offen / ${euro(available)} verfügbar',
+  ];
+}
+
+final _clientColumns = [
+  NahbarTableColumn<Client>(
+    id: 'name',
+    label: 'Kunde',
+    flex: 3,
+    cell: (_, client) => _clientName(client),
+    compare: (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+    filterValue: (client) => client.name,
+  ),
+  NahbarTableColumn<Client>(
+    id: 'care',
+    label: 'Pflegegrad',
+    cell: (_, client) => CareLevelChip(client.careLevel),
+    compare: (a, b) => a.careLevel.compareTo(b.careLevel),
+    filterValue: (client) => '${client.careLevel}',
+    filterOptions: {for (var i = 0; i <= 5; i++) '$i': 'Pflegegrad $i'},
+  ),
+  NahbarTableColumn<Client>(
+    id: 'payer',
+    label: 'Kostenträger',
+    flex: 2,
+    cell: (_, client) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          client.payer,
+          style: AppText.label,
+          overflow: TextOverflow.ellipsis,
+        ),
+        Text(client.billingMode, style: AppText.small),
+      ],
+    ),
+    compare: (a, b) => a.payer.toLowerCase().compareTo(b.payer.toLowerCase()),
+    filterValue: (client) => client.payer,
+  ),
+  NahbarTableColumn<Client>(
+    id: 'budget',
+    label: 'Budget',
+    flex: 2,
+    cell: (_, client) => _clientBudget(client),
+    compare: (a, b) => a.budgetPercent.compareTo(b.budgetPercent),
+    filterValue: _clientBudgetAmounts,
+  ),
+  NahbarTableColumn<Client>(
+    id: 'status',
+    label: 'Status',
+    cell: (_, client) => StatusChip(client.statusLabel, switch (client.status) {
+      'active' => NahbarColors.green,
+      'paused' => NahbarColors.amber,
+      _ => NahbarColors.muted,
+    }),
+    compare: (a, b) => a.statusLabel.compareTo(b.statusLabel),
+    filterValue: (client) => client.status,
+    filterOptions: const {
+      'active': 'Aktiv',
+      'paused': 'Pausiert',
+      'ended': 'Beendet',
+    },
+  ),
+  NahbarTableColumn<Client>(
+    id: 'details',
+    label: '',
+    width: 32,
+    alignment: Alignment.centerRight,
+    cell: (_, _) =>
+        const Icon(Icons.chevron_right, size: 18, color: NahbarColors.muted),
+  ),
+];
+
+Widget _clientName(Client client) => Row(
+  children: [
+    Avatar(initials: initials(client.firstName, client.lastName)),
+    const SizedBox(width: 10),
+    Expanded(
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          PageHeader(
-            title: 'Kunden',
-            subtitle:
-                '${clients.length} von ${appState.clients.length} Kunden · Stammdaten und Budgets',
-            actions: [
-              if (appState.connected && appState.can('klienten.bearbeiten'))
-                OutlinedButton.icon(
-                  onPressed: () =>
-                      showArchiveDialog(context, PersonKind.client),
-                  icon: const Icon(Icons.inventory_2_outlined, size: 16),
-                  label: const Text('Archiv'),
-                ),
-              if (appState.connected && appState.can('klienten.bearbeiten'))
-                OutlinedButton.icon(
-                  onPressed: () =>
-                      showImportWizard(context, ImportKind.clients),
-                  icon: const Icon(Icons.upload_file_outlined, size: 16),
-                  label: const Text('Import'),
-                ),
-              ExportButton(
-                file: clients.isEmpty ? null : () => _clientsCsv(clients),
-              ),
-              FilledButton.icon(
-                onPressed: appState.can('klienten.bearbeiten')
-                    ? () => showClientDialog(context)
-                    : null,
-                icon: const Icon(Icons.add, size: 18),
-                label: const Text('Neuer Kunde'),
-              ),
-            ],
+          Text(
+            client.name,
+            style: AppText.body.copyWith(fontWeight: FontWeight.w600),
           ),
-          const SizedBox(height: 18),
-          Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            children: [
-              _MiniStat(
-                label: 'Aktiv',
-                value:
-                    '${appState.clients.where((c) => c.status == 'active').length}',
-                color: NahbarColors.teal,
-              ),
-              _MiniStat(
-                label: 'Pausiert',
-                value:
-                    '${appState.clients.where((c) => c.status == 'paused').length}',
-                color: NahbarColors.amber,
-              ),
-              _MiniStat(
-                label: 'Budget-Warnungen',
-                value: '${appState.budgetWarnings.length}',
-                color: NahbarColors.rose,
-              ),
-              _MiniStat(
-                label: 'Ø Pflegegrad',
-                value:
-                    (appState.clients.fold<int>(0, (s, c) => s + c.careLevel) /
-                            (appState.clients.isEmpty
-                                ? 1
-                                : appState.clients.length))
-                        .toStringAsFixed(1),
-                color: NahbarColors.violet,
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          SectionCard(
-            title: 'Kundenliste',
-            table: true,
-            tableMinWidth: 980,
-            mobileChild: _MobileClientList(clients: clients),
-            subtitle: 'Nach Name, Ort oder Pflegegrad filtern',
-            action: Row(
-              children: [
-                SizedBox(
-                  width: 240,
-                  height: 38,
-                  child: TextField(
-                    onChanged: (v) => setState(() => _query = v),
-                    decoration: const InputDecoration(
-                      hintText: 'Suchen …',
-                      prefixIcon: Icon(Icons.search, size: 17),
-                      contentPadding: EdgeInsets.zero,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                PopupMenuButton<String>(
-                  onSelected: (v) => setState(() => _status = v),
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(value: 'all', child: Text('Alle Status')),
-                    PopupMenuItem(value: 'active', child: Text('Aktiv')),
-                    PopupMenuItem(value: 'paused', child: Text('Pausiert')),
-                    PopupMenuItem(value: 'ended', child: Text('Beendet')),
-                  ],
-                  child: _FilterChip(
-                    label: _status == 'all' ? 'Status' : _status,
-                    active: _status != 'all',
-                  ),
-                ),
-                const SizedBox(width: 8),
-                SizedBox(
-                  width: 168,
-                  child: SearchSelect<String>(
-                    label: 'Pflegegrad',
-                    value: _care == 'all' ? null : _care,
-                    options: {
-                      for (var i = 1; i <= 5; i++) '$i': 'Pflegegrad $i',
-                    },
-                    clearLabel: 'Alle Pflegegrade',
-                    onChanged: (value) =>
-                        setState(() => _care = value ?? 'all'),
-                  ),
-                ),
-              ],
-            ),
-            child: Column(
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 9,
-                  ),
-                  decoration: BoxDecoration(
-                    color: NahbarColors.paper,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Row(
-                    children: [
-                      Cell(Text('KUNDE', style: AppText.label), flex: 3),
-                      Cell(Text('PFLEGEGRAD', style: AppText.label)),
-                      Cell(Text('KOSTENTRÄGER', style: AppText.label), flex: 2),
-                      Cell(Text('BUDGET', style: AppText.label), flex: 2),
-                      Cell(Text('STATUS', style: AppText.label)),
-                      SizedBox(width: 32),
-                    ],
-                  ),
-                ),
-                for (final c in clients) _ClientRow(client: c),
-                if (clients.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.all(40),
-                    child: Text('Keine Kunden gefunden.', style: AppText.small),
-                  ),
-              ],
-            ),
+          Text(
+            '${client.city} · geb. ${dateDe(client.birthDate)} · ${client.age} Jahre',
+            style: AppText.small,
           ),
         ],
       ),
-    );
-  }
+    ),
+  ],
+);
+
+String _clientBudgetAmounts(Client client) =>
+    '${euro(client.usedCents)} / ${euro(client.account.availableCents)}';
+
+Widget _clientBudget(Client client) {
+  final percent = client.budgetPercent;
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(_clientBudgetAmounts(client), style: AppText.label),
+      const SizedBox(height: 5),
+      SizedBox(
+        width: 120,
+        child: SoftProgress(
+          value: percent,
+          color: percent >= 100
+              ? NahbarColors.rose
+              : percent >= 80
+              ? NahbarColors.amber
+              : NahbarColors.teal,
+          height: 5,
+        ),
+      ),
+    ],
+  );
 }
 
 Download _clientsCsv(List<Client> clients) => csvDownload('kunden', [
@@ -231,227 +310,6 @@ Download _clientsCsv(List<Client> clients) => csvDownload('kunden', [
     ],
   ),
 ]);
-
-class _FilterChip extends StatelessWidget {
-  const _FilterChip({required this.label, required this.active});
-  final String label;
-  final bool active;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 38,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      decoration: BoxDecoration(
-        color: active ? NahbarColors.tealSoft : Colors.white,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: active ? NahbarColors.teal : NahbarColors.border,
-        ),
-      ),
-      child: Row(
-        children: [
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: active ? NahbarColors.teal : NahbarColors.ink,
-            ),
-          ),
-          const SizedBox(width: 4),
-          Icon(
-            Icons.keyboard_arrow_down,
-            size: 15,
-            color: active ? NahbarColors.teal : NahbarColors.muted,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _MiniStat extends StatelessWidget {
-  const _MiniStat({
-    required this.label,
-    required this.value,
-    required this.color,
-  });
-  final String label;
-  final String value;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 180,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: NahbarColors.border),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-          ),
-          const SizedBox(width: 9),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                value,
-                style: const TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              Text(
-                label,
-                style: const TextStyle(fontSize: 11, color: NahbarColors.muted),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ClientRow extends StatelessWidget {
-  const _ClientRow({required this.client});
-  final Client client;
-
-  @override
-  Widget build(BuildContext context) {
-    final warning = client.budgetPercent >= 100
-        ? NahbarColors.rose
-        : client.budgetPercent >= 80
-        ? NahbarColors.amber
-        : NahbarColors.teal;
-    return InkWell(
-      onTap: () => context.push('/clients/${client.id}'),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-        decoration: const BoxDecoration(
-          border: Border(bottom: BorderSide(color: NahbarColors.border)),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              flex: 3,
-              child: Row(
-                children: [
-                  Avatar(initials: initials(client.firstName, client.lastName)),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          client.name,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        Text(
-                          '${client.city} · geb. ${dateDe(client.birthDate)} · ${client.age} Jahre',
-                          style: AppText.small,
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Cell(CareLevelChip(client.careLevel)),
-            Expanded(
-              flex: 2,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    client.payer,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  Text(
-                    client.billingMode,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: NahbarColors.muted,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              flex: 2,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Text(
-                        euro(client.usedCents),
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      Text(
-                        ' / ${euro(client.account.availableCents)}',
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: NahbarColors.muted,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 5),
-                  SizedBox(
-                    width: 120,
-                    child: SoftProgress(
-                      value: client.budgetPercent,
-                      color: warning,
-                      height: 5,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Cell(
-              StatusChip(
-                client.statusLabel,
-                client.status == 'active'
-                    ? NahbarColors.green
-                    : client.status == 'paused'
-                    ? NahbarColors.amber
-                    : NahbarColors.muted,
-              ),
-            ),
-            const SizedBox(
-              width: 32,
-              child: Icon(
-                Icons.chevron_right,
-                size: 18,
-                color: NahbarColors.muted,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
 
 /// Asks for a month, by default the last one, and downloads the client's
 /// Leistungsnachweis for it.
@@ -931,112 +789,6 @@ class _VisitHistory extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _MobileClientList extends StatelessWidget {
-  const _MobileClientList({required this.clients});
-  final List<Client> clients;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        for (final c in clients)
-          MobileCard(
-            onTap: () => context.push('/clients/${c.id}'),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Avatar(initials: initials(c.firstName, c.lastName)),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            c.name,
-                            style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          Text(
-                            '${c.city} · ${c.age} Jahre',
-                            style: AppText.small,
-                          ),
-                        ],
-                      ),
-                    ),
-                    CareLevelChip(c.careLevel),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        c.payer,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 11.5,
-                          color: NahbarColors.muted,
-                        ),
-                      ),
-                    ),
-                    StatusChip(
-                      c.status == 'active'
-                          ? 'Aktiv'
-                          : c.status == 'paused'
-                          ? 'Pausiert'
-                          : 'Beendet',
-                      c.status == 'active'
-                          ? NahbarColors.green
-                          : NahbarColors.amber,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        '${euro(c.usedCents)} offen / ${euro(c.account.availableCents)} verfügbar',
-                        style: const TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                    const Spacer(),
-                    Text(
-                      '${c.budgetPercent.toStringAsFixed(0)} %',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                        color: c.budgetPercent >= 80
-                            ? NahbarColors.amber
-                            : NahbarColors.teal,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 5),
-                SoftProgress(
-                  value: c.budgetPercent,
-                  color: c.budgetPercent >= 80
-                      ? NahbarColors.amber
-                      : NahbarColors.teal,
-                  height: 5,
-                ),
-              ],
-            ),
-          ),
-      ],
     );
   }
 }

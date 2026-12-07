@@ -10,6 +10,20 @@ Feste Auswahlen mit zwei bis fünf Einträgen können beim bisherigen Steuerelem
 
 Beschrifte jedes Suchfeld. Biete bei optionalen Auswahlen einen passenden Eintrag zum Zurücksetzen an, etwa „Alle Teams“ oder „Kein Kostenträger“. Prüfe das Feld mit Tastatur und bei 320 Pixeln Breite.
 
+## Tabellen
+
+`NahbarTable<T>` ist die gemeinsame Tabelle. Die Kundenliste verwendet sie
+für Kunde, Pflegegrad, Kostenträger, Budget und Status.
+
+- Definiere Darstellung, Vergleich und Filterwerte mit `NahbarTableColumn<T>`.
+  `pageFilter` kombiniert die Seitensuche mit den Spaltenfiltern.
+- `summary` und `export` erhalten alle gefilterten und sortierten Zeilen.
+  Beim Scrollen gibt die Tabelle jeweils weitere 50 Zeilen frei. Die
+  Zusammenfassung bleibt am unteren Rand sichtbar.
+- Setze die Tabelle in einen Bereich mit begrenzter Höhe. Auf schmalen
+  Bildschirmen zeigt sie die Spalten als Karten. Übergib den
+  `ExportButton` aus `headerBuilder` an den `PageHeader`.
+
 ## App-Routen
 
 Die Tabelle nennt die Berechtigung zum Öffnen einer Seite. Daten und Aktionen
