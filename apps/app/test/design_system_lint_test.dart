@@ -32,6 +32,34 @@ const _rules = [
     ['lib/widgets.dart'],
   ),
   _Rule(
+    'raw table widgets',
+    r'\b(Table|DataTable|PaginatedDataTable)\(',
+    'a shared table widget from widgets.dart',
+    1,
+    ['lib/widgets.dart'],
+  ),
+  _Rule(
+    'screen-local table shells',
+    r'DataTableShell\(',
+    'a shared table widget from widgets.dart',
+    0,
+    ['lib/widgets.dart'],
+  ),
+  _Rule(
+    'screen-local stat or chip classes',
+    r'^class _?\w*(Chip|Stat|Kpi|Empty)\b',
+    'a shared component from widgets.dart',
+    6,
+    ['lib/widgets.dart', 'lib/theme.dart'],
+  ),
+  _Rule(
+    'screen-local filter widgets',
+    r'^class _?\w*Filter\w* extends (StatelessWidget|StatefulWidget)',
+    'MonthStepper, FilterDropdown or FilterSearchSelect from filter_bar.dart',
+    4,
+    ['lib/filter_bar.dart', 'lib/widgets.dart'],
+  ),
+  _Rule(
     'hand-padded clock times',
     r"\.minute\.toString\(\)\.padLeft",
     'timeDe() from models.dart',
@@ -68,14 +96,40 @@ const _rules = [
   ),
 ];
 
+const _componentHomes = [
+  'lib/widgets.dart',
+  'lib/search_select.dart',
+  'lib/filter_bar.dart',
+];
+
 int _count(_Rule rule) {
-  final pattern = RegExp(rule.pattern, dotAll: true);
+  final pattern = RegExp(rule.pattern, dotAll: true, multiLine: true);
   return _sources.entries
       .where((entry) => !rule.home.contains(entry.key))
       .fold(0, (sum, entry) => sum + pattern.allMatches(entry.value).length);
 }
 
 void main() {
+  test('shared components are listed in the UI skill inventory', () {
+    final skill = File('../../.claude/skills/ui-components/SKILL.md')
+        .readAsStringSync();
+    for (final path in _componentHomes) {
+      final source = File(path).readAsStringSync();
+      for (final match in RegExp(
+        r'^class ([A-Z]\w+)',
+        multiLine: true,
+      ).allMatches(source)) {
+        final name = match.group(1)!;
+        expect(
+          skill.contains('`$name`'),
+          isTrue,
+          reason:
+              'Add $name to the inventory in .claude/skills/ui-components/SKILL.md.',
+        );
+      }
+    }
+  });
+
   for (final rule in _rules) {
     test('${rule.name} stay within budget', () {
       final count = _count(rule);
