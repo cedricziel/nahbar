@@ -47,6 +47,7 @@ void main() {
       expect(find.byType(PalettePanel), findsOneWidget);
     });
 
+    // Story: befehlspalette: Schrägstrich beim Tippen
     testWidgets('a slash in a text field stays a character', (tester) async {
       await pumpPaletteApp(tester);
       await tester.tap(find.byKey(const Key('page-field')));

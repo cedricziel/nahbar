@@ -147,6 +147,7 @@ void main() {
       expect(find.text(appState.clients.first.name), findsOneWidget);
     });
 
+    // Story: befehlspalette: Abmelden
     testWidgets('signing out clears them', (tester) async {
       await pumpPaletteApp(tester);
       await openClient(tester);
