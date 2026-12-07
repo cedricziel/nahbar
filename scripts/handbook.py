@@ -19,6 +19,8 @@ import shutil
 import sys
 from pathlib import Path
 
+import yaml
+
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 DEFAULT_OUT = ROOT / ".handbook/docs"
@@ -86,6 +88,8 @@ class Handbook:
             sys.exit("\n".join(errors))
         self.data = sc.summary(scenarios, self.jobs, self.stories, self.ak_state)
         self.involved = {key: self.involvement(story) for key, story in self.stories.items()}
+        manifest = ROOT / "docs/stories/screenshots.yaml"
+        self.screens = yaml.safe_load(manifest.read_text(encoding="utf-8")) if manifest.exists() else {}
 
     def tally(self, keys):
         return sc.tally([self.ak_state[ref] for key in keys for ref in self.stories[key].refs()])
@@ -265,6 +269,8 @@ class Handbook:
             "# User Stories",
             "",
             "Jede Story ist einer Phase zugeordnet. Phase 1 kommt zuerst. Die Seite einer Story zeigt ihre Akzeptanzkriterien mit Status und den zugehörigen Szenarien.",
+            "",
+            "Alle Bilder auf einmal zeigt die [Bildergalerie](galerie.md).",
         ]
         for phase, t in self.data["phases"].items():
             keys = [k for k, s in self.stories.items() if s.phase == phase]
@@ -284,6 +290,48 @@ class Handbook:
             "",
         ]
 
+    def story_shot(self, key):
+        shot = self.screens.get(key) or {}
+        if shot.get("none"):
+            return ['!!! info "Ohne Oberfläche"', f"    {shot['none']}", ""]
+        if not shot.get("caption"):
+            return []
+        # Raw HTML is not rewritten by MkDocs; from /stories/<key>/ the shared
+        # asset directory is two levels up.
+        source = f"../../assets/screens/stories/{key.lower()}.png"
+        return [
+            f'<img class="story-shot" src="{source}" alt="{shot["caption"]}">',
+            "",
+            f"*{shot['caption']}*",
+            "",
+        ]
+
+    def gallery(self):
+        out = [
+            "# Bilder zu den Stories",
+            "",
+            "Je Story ein Bildschirm, so wie die Persona ihn sieht. Die Aufnahmen entstehen aus den Demo-Daten "
+            "mit `make screens`; sie werden nicht von Hand bearbeitet. Stories ohne Oberfläche nennen den Grund.",
+            "",
+            '<div class="story-grid">',
+        ]
+        for key, story in self.stories.items():
+            shot = self.screens.get(key) or {}
+            title = shorten(story.title, 80)
+            if shot.get("none"):
+                out.append(
+                    f'<a class="story-card story-card-text" href="{key.lower()}.md">'
+                    f"<strong>{key}</strong><span>{title}</span><em>{shot['none']}</em></a>"
+                )
+            else:
+                out.append(
+                    f'<a class="story-card" href="{key.lower()}.md">'
+                    f'<img src="../../assets/screens/stories/{key.lower()}.png" alt="{shot.get("caption", "")}">'
+                    f"<strong>{key}</strong><span>{title}</span></a>"
+                )
+        out += ["</div>", ""]
+        return "\n".join(out) + "\n"
+
     def story_page(self, key):
         story = self.stories[key]
         personas = ", ".join(f"{self.persona_link(n)} ({kind})" for n, kind in self.involved[key])
@@ -295,6 +343,7 @@ class Handbook:
             "",
             f"Stand: {progress(self.data['stories'][key])}",
             "",
+            *self.story_shot(key),
             "## Jobs",
             "",
             *(f"- {self.job_link(j)}: {split_job(self.jobs[j])[1]}" for j in story.jobs),
@@ -320,6 +369,7 @@ class Handbook:
         out.append("* [Jobs to be done](jobs/index.md)")
         out += [f"    * [{j}: {shorten(split_job(t)[1], 50)}](jobs/{j.lower()}.md)" for j, t in self.jobs.items()]
         out.append("* [User Stories](stories/index.md)")
+        out.append("    * [Bilder](stories/galerie.md)")
         out += [f"    * [{k}: {shorten(s.title, 50)}](stories/{k.lower()}.md)" for k, s in self.stories.items()]
         out.append("* [Glossar](glossar.md)")
         return "\n".join(out) + "\n"
@@ -335,6 +385,7 @@ class Handbook:
         for job in self.jobs:
             yield f"jobs/{job.lower()}.md", self.job_page(job)
         yield "stories/index.md", self.story_index()
+        yield "stories/galerie.md", self.gallery()
         for key in self.stories:
             yield f"stories/{key.lower()}.md", self.story_page(key)
 

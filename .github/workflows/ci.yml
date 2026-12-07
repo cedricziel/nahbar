@@ -135,6 +135,17 @@ jobs:
               --driver=test_driver/integration_test.dart --target="$story" \
               || { tail -n 100 "$RUNNER_TEMP/api.log"; exit 1; }
           done
+  screens:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: python3 -m pip install PyYAML==6.0.4
+      - name: Every story has a screenshot or a stated reason
+        run: make screens-check
   openspec:
     runs-on: ubuntu-latest
     timeout-minutes: 20

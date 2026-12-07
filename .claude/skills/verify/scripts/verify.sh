@@ -123,9 +123,9 @@ if [ "$WEB" = 1 ]; then
   (cd "$REPO/apps/app" && flutter build web --release --no-web-resources-cdn \
     --dart-define=API_URL="$API/api/v1" -o "$WORK/web" >"$WORK/flutter.log" 2>&1) \
     || { tail -n 50 "$WORK/flutter.log" >&2; exit 1; }
-  python3 -m http.server "$WEB_PORT" --bind 127.0.0.1 --directory "$WORK/web" >/dev/null 2>&1 &
+  python3 "$REPO/scripts/serve_spa.py" "$WEB_PORT" "$WORK/web" >/dev/null 2>&1 &
   WEB_PID=$!
-  wait_for "$WEB_URL/"
+  for _ in $(seq 30); do curl -sf -o /dev/null "$WEB_URL/" && break; sleep 1; done
   curl -sf -o /dev/null "$WEB_URL/main.dart.js"
   PREFLIGHT=$(curl -sf -o /dev/null -D - -X OPTIONS "$API/api/v1/auth/login" \
     -H "Origin: $WEB_URL" -H 'Access-Control-Request-Method: POST')

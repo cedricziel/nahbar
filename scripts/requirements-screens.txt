@@ -1,0 +1,5 @@
+# For scripts/screenshots.py; install with
+#   python3 -m pip install -r scripts/requirements-screens.txt
+#   python3 -m playwright install chromium
+playwright==1.60.0
+PyYAML==6.0.4
