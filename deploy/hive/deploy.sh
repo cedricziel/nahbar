@@ -21,10 +21,23 @@ grep -q '^APP_DB_PASSWORD=.' .env || {
   exit 1
 }
 
+echo "==> Preflight: remove containers left by interrupted deploys"
+DEST="$DEST" "$(dirname "${BASH_SOURCE[0]}")/preflight.sh" "$DEST"
+
+project="$(docker compose config --format json |
+  python3 -c 'import json, sys; print(json.load(sys.stdin).get("name", ""))')"
+if docker compose ls --format json | grep -q "\"Name\":\"ix-${project}\""; then
+  echo "The TrueNAS app ix-${project} manages this stack. Deploy it under Apps → ${project} instead." >&2
+  exit 1
+fi
+
 echo "==> Pull images (tag: ${IMAGE_TAG:-from .env, default main})"
 docker compose pull
 
-echo "==> Start stack"
+echo "==> Recreate stack"
+# down first: an interrupted up can leave a container that compose cannot
+# replace, and every later up fails on the name conflict.
+docker compose down --remove-orphans
 docker compose up -d --remove-orphans
 docker compose ps
 

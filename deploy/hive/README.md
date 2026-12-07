@@ -6,11 +6,11 @@ Ziel: Docker Compose auf TrueNAS Scale, erreichbar über Pangolin unter
 CI baut die Images und veröffentlicht sie auf ghcr.io. Hive baut nichts und
 bekommt keine Dateien per SSH oder rsync, es zieht nur Images:
 
-| Image                           | Inhalt                                                               |
-| ------------------------------- | -------------------------------------------------------------------- |
-| `ghcr.io/cedricziel/nahbar-api` | Go-Befehle `/app/api`, `/app/migrate`, `/app/seed`, `/app/retention`, `/app/tenant` |
-| `ghcr.io/cedricziel/nahbar-web` | nginx mit Flutter-Web und `nginx.conf`                               |
-| `ghcr.io/cedricziel/nahbar-backup` | `pg_dump`, `age` und `rclone` für das nächtliche Backup           |
+| Image                              | Inhalt                                                                              |
+| ---------------------------------- | ----------------------------------------------------------------------------------- |
+| `ghcr.io/cedricziel/nahbar-api`    | Go-Befehle `/app/api`, `/app/migrate`, `/app/seed`, `/app/retention`, `/app/tenant` |
+| `ghcr.io/cedricziel/nahbar-web`    | nginx mit Flutter-Web und `nginx.conf`                                              |
+| `ghcr.io/cedricziel/nahbar-backup` | `pg_dump`, `age` und `rclone` für das nächtliche Backup                             |
 
 Tags je Image: der volle Commit-SHA (unveränderlich), `main` und `latest` (beide
 zeigen auf den letzten Stand von `main`). Veröffentlicht wird nur bei einem Push
@@ -164,10 +164,36 @@ cd /mnt/hive/apps/matthias
 IMAGE_TAG=<Commit-SHA> ./deploy.sh   # feste Version
 ```
 
-Das Skript führt `docker compose pull`, `docker compose up -d --remove-orphans`
-und einen Healthcheck aus. Es liegt im Repository neben der Compose-Datei und
-muss dafür ebenfalls nach Hive kopiert werden; für den Standardweg braucht Hive
-es nicht.
+Das Skript führt zuerst `preflight.sh` aus, dann `docker compose pull`,
+`docker compose down --remove-orphans`, `docker compose up -d --remove-orphans`
+und einen Healthcheck. Das `down` ist Absicht: ein abgebrochenes `up` kann
+Container hinterlassen, die Compose nicht mehr übernimmt (siehe unten). Das
+Skript liegt im Repository neben der Compose-Datei und muss dafür ebenfalls nach
+Hive kopiert werden; für den Standardweg braucht Hive es nicht.
+
+### Wenn ein Deploy hängt
+
+Ein abgebrochenes oder überlapptes `docker compose up` kann einen Container in
+`created`-Zustand hinterlassen, dessen Compose-Projekt-Label nicht mehr zum
+Projekt passt. Jedes weitere `up` scheitert dann mit
+`Conflict. The container name "/ix-matthias-postgres-1" is already in use`.
+`app.stop` entfernt ihn nicht, und ein `down`/`app.delete` fasst ihn nicht an,
+weil er nicht mehr zum Projekt gehört.
+
+Regeln:
+
+1. Immer nur **eine** Deploy-Operation gleichzeitig. Nach `pull` warten, bis der
+   Job `SUCCESS` ist, erst dann `redeploy`/`start`. Kein `stop`/`start`/`redeploy`
+   während ein App-Job noch `RUNNING` ist.
+2. Bei einem Fehler zuerst `/var/log/app_lifecycle.log` lesen. Steht dort
+   `name is already in use`, den genannten Container auf Hive entfernen:
+   `docker rm -f <container>`; danach einmal neu deployen. Keinen
+   Docker-Dienst-Neustart als Reparatur verwenden.
+3. `preflight.sh` entfernt solche Fremd-Container vor dem Deploy automatisch,
+   wenn sie das Namenspräfix des Stacks tragen.
+4. Nicht parallel zur TrueNAS-App `matthias` ein zweites Compose-Projekt mit
+   demselben Port/Volume starten; das Skript bricht ab, wenn `ix-<projekt>`
+   bereits als App läuft.
 
 Ein Deploy aus GitHub Actions gibt es nicht: Die GitHub-Runner erreichen Hive im
 LAN nicht. Der frühere Workflow `Deploy` (SSH und rsync) ist entfernt.
