@@ -1,0 +1,142 @@
+# Ein Bild je Story für das Handbuch.
+#
+# `path` und `demo` bauen die URL: <base>/<path>?demo=<demo>. Der Pfad gewinnt,
+# sobald er einen Bildschirm nennt; `demo` öffnet die passende Demo-Persona.
+# `click` klickt vor dem Auslösen der Aufnahme Texte in der App an; ein Treffer
+# muss da sein. `optional_click` ist dasselbe, darf aber fehlen (z. B. wenn die
+# Demo-Daten an einem Tag keinen Konflikt anbieten). `{today}`, `{monday}` und
+# `{current_month}` in `query` werden beim Aufnehmen auf den aktuellen Tag
+# gesetzt, weil die Demo-Daten um ihn herum entstehen.
+# Stories ohne Oberfläche tragen stattdessen `none` mit einer Begründung.
+#
+# Neu aufnehmen: siehe `make screens` und docs/handbook/README.md.
+
+S1:
+  path: /field
+  demo: field
+  persona: Petra
+  viewport: mobile
+  click: ["Woche"]
+  caption: "Wochenplan in der Feld-App mit Tag, Uhrzeit, Adresse und Dauer je Einsatz."
+S2:
+  path: /schedule
+  demo: "5"
+  persona: Nicole
+  viewport: desktop
+  caption: "Dienstplan der Woche mit offenen Konflikten und noch nicht veröffentlichtem Plan."
+S3:
+  path: /field
+  demo: field
+  persona: Petra
+  viewport: mobile
+  caption: "Feld-App am Morgen: Arbeitstag und nächste Einsätze mit einem Tipp."
+S4:
+  path: /field
+  demo: field
+  persona: Petra
+  viewport: mobile
+  click: ["Details"]
+  caption: "Einsatzdetails in der Feld-App: Kundin, Adresse, Zeitfenster und Notizen."
+S5:
+  path: /field
+  demo: field
+  persona: Petra
+  viewport: mobile
+  caption: "Laufender Einsatz mit Beenden-Schaltfläche; die Fahrt zählt als Arbeitszeit."
+S6:
+  path: /visits/v3
+  demo: visit
+  persona: Petra
+  viewport: desktop
+  caption: "Einsatzdetails mit Bericht zu Besonderheiten."
+S7:
+  path: /betreuung
+  demo: kunde
+  persona: Frau Meier
+  viewport: mobile
+  caption: "Kundenportal mit den nächsten Terminen und dem Leistungsnachweis."
+S8:
+  path: /day-review
+  demo: "3"
+  query: date={today}
+  persona: Nicole
+  viewport: desktop
+  caption: "Tagesprüfung mit Plan- und Ist-Zeit sowie hervorgehobenen Abweichungen."
+S9:
+  path: /month-release
+  demo: "9"
+  query: month={current_month}
+  persona: Nicole
+  viewport: desktop
+  caption: "Monatsfreigabe mit offenen Einsätzen und fehlenden Unterschriften."
+S10:
+  path: /budgets
+  demo: "3"
+  persona: Matthias
+  viewport: desktop
+  caption: "Budgets und offene Rechnungen je Kundin."
+S11:
+  path: /clients/c1
+  demo: client
+  persona: Nicole
+  viewport: desktop
+  caption: "Kundin mit Stammdaten, Kostenträger, Budget und letzten Einsätzen."
+S12:
+  path: /schedule
+  demo: "5"
+  persona: Nicole
+  viewport: desktop
+  caption: "Dienstplan mit Absage, Ausfall und Hinweis an die Betreuungskraft."
+S13:
+  path: /schedule
+  demo: "5"
+  persona: Nicole
+  viewport: desktop
+  optional_click: ["Konflikte ansehen"]
+  caption: "Dienstplan mit Krankmeldung und Vorschlägen für die Vertretung."
+S14:
+  path: /employees
+  demo: "4"
+  persona: Matthias
+  viewport: desktop
+  caption: "Mitarbeitende mit Rollen, Zugang und Einladung."
+S15:
+  path: /visits/v3
+  demo: visit
+  persona: Petra
+  viewport: desktop
+  caption: "Einsatzdetails mit Kontaktdaten der Kundin und ihrer Angehörigen."
+S16:
+  path: /login
+  demo: "0"
+  persona: Petra
+  viewport: desktop
+  caption: "Anmeldung mit Demo-Zugängen; Einladung und erster Login führen hierher."
+S17:
+  path: /settings
+  demo: "12"
+  login: true
+  persona: Nicole
+  viewport: desktop
+  caption: "Benutzer und Zugänge, aus denen die Teamleitung Zugänge sperrt."
+S18:
+  path: /login
+  demo: "0"
+  persona: Petra
+  viewport: desktop
+  caption: "Anmeldung auf einem neuen Gerät; die Teamleitung gibt es erst frei."
+S19:
+  path: /clients
+  demo: "2"
+  persona: Matthias
+  viewport: desktop
+  caption: "Kundenliste mit Einstieg in den CSV-Import."
+S20:
+  path: /settings/roles
+  demo: "12"
+  login: true
+  persona: Matthias
+  viewport: desktop
+  caption: "Rollen und Rechte der Mitarbeitenden."
+S21:
+  none: "Datensicherung läuft auf dem Server; die App hat dafür keine Oberfläche."

@@ -14,6 +14,8 @@ help:
 	@echo "make stories-coverage – zeigen, welche OpenSpec-Szenarien ein Story-Test abdeckt"
 	@echo "make score   – Stand der Board-Stories berechnen, docs/stories/stand.md schreiben und die nächsten offenen AK zeigen"
 	@echo "make handbook – Handbuch aus Katalog, Specs und Tests nach .handbook/site bauen (pip install -r docs/handbook/requirements.txt)"
+	@echo "make screens – je Story ein Bild für das Handbuch aufnehmen (SCREENSHOTS_BASE_URL, playwright)"
+	@echo "make screens-check – prüfen, dass jede Story ein Bild oder einen Grund ohne Oberfläche hat"
 	@echo "make build   – API und Flutter-Web bauen"
 	@echo "make deploy  – Images ziehen und Stack neu starten (auf Hive ausführen)"
 	@echo "make seed    – Demo-Daten in die lokale DB schreiben"
@@ -72,6 +74,17 @@ score:
 handbook:
 	python3 scripts/handbook.py
 	NO_MKDOCS_2_WARNING=1 python3 -m mkdocs build --strict -f docs/handbook/mkdocs.yml
+
+# Takes one screenshot per story against a running, seeded web app.
+.PHONY: screens
+screens: SCREENSHOTS_BASE_URL ?= http://127.0.0.1:8088
+screens:
+	python3 scripts/screenshots.py --base-url $(SCREENSHOTS_BASE_URL)
+
+# Fails when a story has neither an image nor a stated reason (no browser needed).
+.PHONY: screens-check
+screens-check:
+	python3 scripts/screenshots.py --check
 
 lint: analyze
 	cd apps/api && go vet ./...

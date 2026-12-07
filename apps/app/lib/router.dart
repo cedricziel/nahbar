@@ -47,37 +47,55 @@ const adminPaths = [
 ];
 
 String initialRoute() {
-  final demo = Uri.base.queryParameters['demo'];
+  final base = Uri.base;
+  final demo = base.queryParameters['demo'];
   if (demo == null || demo.isEmpty) {
-    if (kIsWeb) {
-      final path = Uri.base.path;
+    if (kIsWeb && base.path.isNotEmpty && base.path != '/') {
       // Keeps the query, e.g. the token of a set-password link.
-      final query = Uri.base.query;
-      if (path.isNotEmpty && path != '/') {
-        return query.isEmpty ? path : '$path?$query';
-      }
+      return base.query.isEmpty ? base.path : '${base.path}?${base.query}';
     }
     return '/login';
   }
+  openDemoPersona(demo);
+  return demoRoute(
+    demo,
+    path: kIsWeb ? base.path : '',
+    query: kIsWeb ? base.query : '',
+  );
+}
+
+/// Opens the demo session a `?demo=` link asks for: the field persona, the
+/// client persona, or the office demo for the numbered admin shortcuts.
+void openDemoPersona(String demo) {
   if (demo == 'field') {
     appState.openDemo(
       name: 'Sabine Vogt',
       demoRole: 'Betreuungskraft',
       access: Access.systemRole('betreuungskraft'),
     );
-    return '/field';
-  }
-  if (demo == 'kunde') {
+  } else if (demo == 'kunde') {
     appState.openDemo(
       name: 'Anna Berger',
       demoRole: 'Kunde',
       access: Access.systemRole('kunde'),
     );
-    return '/betreuung';
+  } else {
+    appState.openDemo();
   }
+}
+
+/// The route a `?demo=` link opens. A URL path that names a screen wins, so
+/// `/day-review?demo=3` opens the day review; otherwise the demo shortcut picks
+/// the screen. Also used by screenshots and the handbook.
+String demoRoute(String demo, {String path = '', String query = ''}) {
+  if (demo == 'field') return '/field';
+  if (demo == 'kunde') return '/betreuung';
   if (demo == 'client') return '/clients/c1';
   if (demo == 'invoice') return '/invoices/inv0';
   if (demo == 'visit') return '/visits/v3';
+  if (path.isNotEmpty && path != '/') {
+    return query.isEmpty ? path : '$path?$query';
+  }
   final index = (int.tryParse(demo) ?? 0).clamp(0, adminPaths.length - 1);
   return adminPaths[index];
 }
@@ -156,11 +174,24 @@ GoRouter createRouter(String initialLocation) => GoRouter(
           ),
         ),
         GoRoute(path: '/vacation', builder: (_, _) => const VacationPage()),
-        GoRoute(path: '/day-review', builder: (_, _) => const DayReviewPage()),
+        GoRoute(
+          path: '/day-review',
+          builder: (_, state) => DayReviewPage(
+            key: ValueKey(state.uri.query),
+            initialDay: DateTime.tryParse(
+              state.uri.queryParameters['date'] ?? '',
+            ),
+          ),
+        ),
         GoRoute(path: '/proofs', builder: (_, _) => const ProofsPage()),
         GoRoute(
           path: '/month-release',
-          builder: (_, _) => const MonthReleasePage(),
+          builder: (_, state) => MonthReleasePage(
+            key: ValueKey(state.uri.query),
+            initialMonth: DateTime.tryParse(
+              '${state.uri.queryParameters['month'] ?? ''}-01',
+            ),
+          ),
         ),
         GoRoute(
           path: '/invoices',

@@ -22,3 +22,47 @@ progress {
 .stand {
   white-space: nowrap;
 }
+
+.story-shot {
+  width: 100%;
+  max-width: 960px;
+  border: 1px solid var(--md-default-fg-color--lightest);
+  border-radius: 0.4rem;
+}
+
+.story-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: 1rem;
+}
+.story-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.6rem;
+  border: 1px solid var(--md-default-fg-color--lightest);
+  border-radius: 0.4rem;
+  color: var(--md-default-fg-color);
+  text-decoration: none;
+}
+.story-card:hover {
+  border-color: var(--md-primary-fg-color);
+}
+.story-card img {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  object-position: top;
+  border-radius: 0.25rem;
+  background: var(--md-default-bg-color--light);
+}
+.story-card strong {
+  color: var(--md-primary-fg-color);
+}
+.story-card em {
+  color: var(--md-default-fg-color--light);
+  font-size: 0.8rem;
+}
+.story-card-text {
+  justify-content: flex-start;
+}
