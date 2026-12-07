@@ -1,9 +1,10 @@
 # Betriebshandbuch
 
-> **Hive:** Der Stack läuft als TrueNAS Custom App `matthias2`. Einzelbefehle
-> in diesem Handbuch treffen die App-Container mit `docker compose -p
-> ix-matthias2` (exec/run); `up`, `down` und `stop` gehören nicht auf den Host,
-> sondern in TrueNAS Apps. Es gibt nur einen Verwalter des Stacks.
+> **Hive:** Der Stack läuft als TrueNAS Custom App `matthias` (Compose-Projekt
+> `ix-matthias`). Einzelbefehle in diesem Handbuch treffen die App-Container mit
+> `docker compose -p ix-matthias` (exec/run); `up`, `down` und `stop` gehören
+> nicht auf den Host, sondern in TrueNAS Apps. Es gibt nur einen Verwalter des
+> Stacks.
 
 Betrieb von Nahbar (Projekt Matthias) auf Hive. Stand 2026-12-04, Code auf `main` (Commit `2eebd27`).
 
@@ -63,8 +64,8 @@ Die `.env` liegt neben `docker-compose.yml` auf Hive (`/mnt/hive/apps/matthias/.
 | `CORS_ORIGINS`                  | nein    | `https://nahbar.58lab.org` | Erlaubte Browser-Ursprünge, kommagetrennt.                                                                                                                |
 | `WEB_PORT`                      | nein    | `8088`                     | Host-Port von nginx.                                                                                                                                      |
 | `WEB_BIND_ADDRESS`              | nein    | `0.0.0.0`                  | Schnittstelle für den Host-Port. `127.0.0.1`, wenn der Proxy auf Hive selbst läuft.                                                                       |
-| `TRUSTED_PROXY_CIDR`            | nein    | `127.0.0.1/32`             | Adresse, mit der Pangolin (newt) nginx erreicht. Nur dieser Peer darf `X-Forwarded-For` setzen. Auf Hive: `10.242.17.1/32`, das Gateway von `APP_SUBNET`. |
-| `APP_SUBNET`                    | nein    | `10.242.17.0/24`           | Festes Subnetz des App-Netzes, damit dessen Gateway bei jedem Deployment gleich bleibt.                                                                   |
+| `TRUSTED_PROXY_CIDR`            | nein    | `127.0.0.1/32`             | Adresse, mit der Pangolin (newt) nginx erreicht. Nur dieser Peer darf `X-Forwarded-For` setzen. Auf Hive: `10.242.20.1/32`, das Gateway von `APP_SUBNET`. |
+| `APP_SUBNET`                    | nein    | `10.242.17.0/24`           | Festes Subnetz des App-Netzes, damit dessen Gateway bei jedem Deployment gleich bleibt. Auf Hive: `10.242.20.0/24`.                                      |
 | `OSRM_URL`                      | nein    | leer                       | Routing-Server. Leer: Luftlinie mal Umwegfaktor.                                                                                                          |
 | `ROUTE_DETOUR_FACTOR`           | nein    | `1.3`                      | Umwegfaktor für den Luftlinien-Fallback.                                                                                                                  |
 | `API_KEY_RATE_LIMIT_PER_MINUTE` | nein    | `60`                       | Anfragen je API-Schlüssel und Minute auf `/mcp`. `0` schaltet ab.                                                                                         |
@@ -143,15 +144,15 @@ Die API kennt weitere Variablen, die Compose nicht durchreicht: `LOGIN_MAX_FAILU
 
 Standardweg über TrueNAS:
 
-1. Hat sich `deploy/hive/docker-compose.yml` geändert, die Datei nach `/mnt/hive/apps/matthias` kopieren.
-2. In TrueNAS unter Apps die Images der App `matthias2` ziehen und die App neu deployen. `IMAGE_TAG` in der `.env` bestimmt die Version, Standard ist `main`. Immer nur eine Operation gleichzeitig; nach dem Pull warten, bis der Job `SUCCESS` ist.
+1. Hat sich `deploy/hive/docker-compose.yml` geändert, die Platzhalter mit den Werten aus `.env` auflösen und die Compose-Datei in der App ersetzen (Apps → `matthias` → Edit). Die App speichert die aufgelöste Fassung; `.env` ist nur die Vorlage.
+2. In TrueNAS unter Apps die Images der App `matthias` ziehen und die App neu deployen. `IMAGE_TAG` in der App-Konfiguration bestimmt die Version, Standard ist `main`. Immer nur eine Operation gleichzeitig; nach dem Pull warten, bis der Job `SUCCESS` ist.
 
 Die App führt Migration und Seed als einmalige Dienste vor der API aus. `/healthz` sagt nur, dass der API-Prozess läuft; prüfe danach auch `/readyz` (Abschnitt 7). Schlägt der Pull fehl, bleibt die laufende Version aktiv. Kein `docker compose` auf dem Host: Es würde ein zweites Projekt neben der App mit eigenem Volume und demselben Port erzeugen.
 
 ### 3.4 Nach dem Deploy
 
-1. In TrueNAS Apps den Status der App `matthias2` prüfen (oder `docker ps --filter name=ix-matthias2-`). Erwartet: `postgres`, `api`, `web` laufen, `api` und `postgres` sind `healthy`. `migrate` und `seed` stehen als beendet da.
-2. `docker logs ix-matthias2-migrate-1`. Erwartet: `migrations applied`.
+1. In TrueNAS Apps den Status der App `matthias` prüfen (oder `docker ps --filter name=ix-matthias-`). Erwartet: `postgres`, `api`, `web` laufen, `api` und `postgres` sind `healthy`. `migrate` und `seed` stehen als beendet da.
+2. `docker logs ix-matthias-migrate-1`. Erwartet: `migrations applied`.
 3. `/readyz` prüfen und einmal anmelden.
 
 ## 4. Migrationen und Seed
@@ -182,7 +183,7 @@ Der Befehl `/app/tenant` im API-Image legt Mandanten an, listet und ändert sie 
 
 ```bash
 cd /mnt/hive/apps/matthias
-dc() { docker compose -p ix-matthias2 "$@"; }
+dc() { docker compose -p ix-matthias "$@"; }
 
 # Neuer Mandant mit erstem Büro-Zugang; gibt einen einmaligen Link aus
 dc run --rm migrate /app/tenant create --name "Betreuung Beispiel GmbH" \
