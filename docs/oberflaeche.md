@@ -1,3 +1,5 @@
+> Verbindlich für Agenten: [`.claude/skills/ui-components/SKILL.md`](../.claude/skills/ui-components/SKILL.md) — eine Implementierung je Komponente mit Varianten, inklusive Tabellen-Standard.
+
 # Auswahlfelder
 
 Verwende in der Flutter-App `SearchSelect<T>`, sobald ein Feld mehr als fünf mögliche Optionen hat. Das gilt auch für datenabhängige Listen und Filter, die bei kleinen Datenbeständen gerade weniger Einträge zeigen.
