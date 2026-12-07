@@ -163,6 +163,8 @@ services:
 # A fixed subnet keeps the gateway address stable across redeploys. A proxy
 # that reaches the web port from another container on the same host (newt on
 # Hive) arrives from this gateway, so TRUSTED_PROXY_CIDR can name it.
+# The app stores the resolved values; this file is the template for them. Hive runs
+# 10.242.20.0/24 with TRUSTED_PROXY_CIDR=10.242.20.1/32 (see .env.example).
 networks:
   default:
     ipam:

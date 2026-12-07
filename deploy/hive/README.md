@@ -155,7 +155,9 @@ vollständige Compose-Datei; es gibt kein `include`, keine Dateikopie und kein
 
 Beim Anlegen löst die App die `${...}`-Platzhalter der Vorlage mit den Werten
 aus `.env` auf und speichert die aufgelöste Datei. Die App-Konfiguration ist
-danach die maßgebliche Fassung; `.env` ist nur noch die Vorlage für die Werte.
+danach die maßgebliche Fassung; `.env` bleibt die Vorlage für die Werte. Eine
+Kopie von `docker-compose.yml` unter `/mnt/hive/apps/matthias` ist damit
+überflüssig und kann gelöscht werden, damit niemand die falsche Datei ändert.
 
 Ablauf:
 
