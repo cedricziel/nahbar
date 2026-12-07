@@ -88,6 +88,13 @@ const _rules = [
     ['lib/widgets.dart'],
   ),
   _Rule(
+    'notice after pop without a messenger',
+    r'Navigator\.pop\([^;]*\);\s*showNotice\((?:(?!messenger:)[\s\S])*?\)',
+    'capture ScaffoldMessenger.maybeOf(context) before pop and pass messenger:',
+    0,
+    ['lib/widgets.dart'],
+  ),
+  _Rule(
     'hand-padded clock times',
     r"\.minute\.toString\(\)\.padLeft",
     'timeDe() from models.dart',

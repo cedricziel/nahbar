@@ -309,11 +309,13 @@ class _BudgetsPageState extends State<BudgetsPage> {
             ),
             FilledButton(
               onPressed: () {
+                final messenger = ScaffoldMessenger.maybeOf(context);
                 Navigator.pop(dialogContext);
                 showNotice(
                   context,
                   'Überschreitung für ${client.name} freigegeben.',
                   kind: NoticeKind.success,
+                  messenger: messenger,
                 );
               },
               child: const Text('Freigeben'),
