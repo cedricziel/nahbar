@@ -122,6 +122,15 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    // Story: deutsche-oberflaeche: Filter im Dienstplan
+    testWidgets('der Personalfilter heißt Mitarbeiter:in', (tester) async {
+      await pump(tester);
+      await tester.tap(find.text('Filter'));
+      await tester.pumpAndSettle();
+
+      expect(find.widgetWithText(TextField, 'Mitarbeiter:in'), findsOneWidget);
+    });
+
     testWidgets('filtering by team narrows the day to that team', (
       tester,
     ) async {

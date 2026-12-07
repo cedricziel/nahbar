@@ -221,6 +221,7 @@ void main() {
     expect(error.reason, 'insufficient_balance');
   });
 
+  // Story: deutsche-oberflaeche: Fehler ohne deutsche Meldung
   test('a refusal without German message never shows the server text', () {
     for (final (status, text) in [
       (400, 'Die Anfrage ist ungültig. Bitte die Eingaben prüfen.'),
