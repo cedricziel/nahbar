@@ -9,7 +9,7 @@
 ## 2. Selbstbedienung
 
 - [x] 2.1 Öffentliche Route „Passwort vergessen“ mit gleicher Antwort für bekannte, unbekannte und gesperrte Adressen, Ratenbegrenzung, altes Passwort bleibt gültig; Integrationstests und Sicherheitssuite bestehen
-- [ ] 2.2 App: „Passwort vergessen“ auf der Anmeldeseite mit Kanalwahl, Versandstatus im Dialog „Zugang anlegen“, „Einladung erneut senden“ auf „Benutzer & Zugänge“; Widget-Tests bestehen, auch bei 320 px
+- [x] 2.2 App: „Passwort vergessen“ auf der Anmeldeseite mit Kanalwahl, Versandstatus im Dialog „Zugang anlegen“, „Einladung erneut senden“ auf „Benutzer & Zugänge“; Widget-Tests bestehen, auch bei 320 px
 
 ## 3. Story-Tests und Auslieferung
 

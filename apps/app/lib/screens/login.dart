@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../access.dart';
+import '../api_client.dart';
 import '../app_state.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'form_dialog.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key, this.demo = const bool.fromEnvironment('DEMO')});
@@ -60,6 +62,11 @@ class _LoginPageState extends State<LoginPage> {
   );
 
   void _openHome() => context.go(homeFor(appState.access));
+
+  Future<void> _forgotPassword() => showDialog<bool>(
+    context: context,
+    builder: (_) => _PasswordResetRequest(email: _email.text.trim()),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -139,6 +146,12 @@ class _LoginPageState extends State<LoginPage> {
                                   ? 'Anmeldung läuft …'
                                   : 'Anmelden',
                             ),
+                          ),
+                          TextButton(
+                            onPressed: appState.loading
+                                ? null
+                                : _forgotPassword,
+                            child: const Text('Passwort vergessen?'),
                           ),
                           if (appState.error case final error?) ...[
                             const SizedBox(height: 10),
@@ -237,6 +250,110 @@ class _LoginPageState extends State<LoginPage> {
           );
         },
       ),
+    );
+  }
+}
+
+class _PasswordResetRequest extends StatefulWidget {
+  const _PasswordResetRequest({required this.email});
+
+  final String email;
+
+  @override
+  State<_PasswordResetRequest> createState() => _PasswordResetRequestState();
+}
+
+class _PasswordResetRequestState extends State<_PasswordResetRequest> {
+  late final _contact = TextEditingController(text: widget.email);
+  DeliveryChannel _channel = DeliveryChannel.email;
+  bool _sending = false;
+  String? _error;
+  String? _message;
+
+  @override
+  void dispose() {
+    _contact.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    final contact = _contact.text.trim();
+    if (_sending || contact.isEmpty) return;
+    setState(() {
+      _sending = true;
+      _error = null;
+    });
+    try {
+      final message = await appState.requestPasswordReset(contact, _channel);
+      if (!mounted) return;
+      setState(() {
+        _sending = false;
+        _message = message;
+      });
+    } on ApiError catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _sending = false;
+        _error = error.message;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_message case final message?) {
+      return AlertDialog(
+        title: const Text('Link angefordert'),
+        content: Semantics(liveRegion: true, child: Text(message)),
+        scrollable: true,
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Zur Anmeldung'),
+          ),
+        ],
+      );
+    }
+    final sms = _channel == DeliveryChannel.sms;
+    return FormDialog(
+      title: 'Passwort vergessen',
+      saveLabel: 'Link anfordern',
+      saving: _sending,
+      canSave: _contact.text.trim().isNotEmpty,
+      onSave: _send,
+      error: _error,
+      children: [
+        const Text('Versandweg', style: AppText.label),
+        SegmentedButton<DeliveryChannel>(
+          segments: const [
+            ButtonSegment(value: DeliveryChannel.email, label: Text('E-Mail')),
+            ButtonSegment(value: DeliveryChannel.sms, label: Text('SMS')),
+          ],
+          selected: {_channel},
+          onSelectionChanged: _sending
+              ? null
+              : (selection) => setState(() {
+                  _channel = selection.single;
+                  _error = null;
+                }),
+        ),
+        TextField(
+          key: const Key('password-reset-contact'),
+          controller: _contact,
+          enabled: !_sending,
+          keyboardType: sms ? TextInputType.text : TextInputType.emailAddress,
+          autofillHints: [
+            AutofillHints.email,
+            if (sms) AutofillHints.telephoneNumber,
+          ],
+          autocorrect: false,
+          onChanged: (_) => setState(() => _error = null),
+          onSubmitted: (_) => _send(),
+          decoration: InputDecoration(
+            labelText: sms ? 'E-Mail oder Handynummer' : 'E-Mail-Adresse',
+          ),
+        ),
+      ],
     );
   }
 }

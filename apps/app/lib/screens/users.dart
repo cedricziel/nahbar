@@ -62,7 +62,7 @@ class _UsersCardState extends State<UsersCard> {
             .showSnackBar(SnackBar(content: Text(error.message)));
       }
     }
-    _reload();
+    if (mounted) _reload();
   }
 
   /// The roles of [choices] the signed-in user may grant.
@@ -72,19 +72,19 @@ class _UsersCardState extends State<UsersCard> {
   Future<void> _create(List<UserAccount> users) async {
     final choices = _grantable(await _choices);
     if (!mounted) return;
-    final created = await showDialog<({UserAccount user, PasswordLink? link})>(
+    final created = await showDialog<CreatedUser>(
       context: context,
       builder: (_) =>
           _CreateUserDialog(app: _app, choices: choices, users: users),
     );
     if (created == null || !mounted) return;
     _reload();
-    if (created.link case final link?) {
-      await showPasswordLink(context, link, created.user.name);
-    } else {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Einladung gesendet.')));
-    }
+    await _showAccessResult(
+      context,
+      created.user.name,
+      link: created.invitation.link,
+      delivery: created.invitation.delivery,
+    );
   }
 
   Future<void> _reset(UserAccount user) async {
@@ -98,7 +98,27 @@ class _UsersCardState extends State<UsersCard> {
     if (!ok) return;
     await _run(() async {
       final link = await _app.resetUserPassword(user.id);
-      if (mounted) await showPasswordLink(context, link, user.name);
+      if (mounted) await _showAccessResult(context, user.name, link: link);
+    });
+  }
+
+  Future<void> _resend(UserAccount user) async {
+    final ok = await _confirm(
+      'Einladung erneut senden?',
+      '${user.name} erhält eine neue Einladung. Der bisherige Link wird ungültig.',
+      'Erneut senden',
+    );
+    if (!ok) return;
+    await _run(() async {
+      final result = await _app.resendInvitation(user.id);
+      if (mounted) {
+        await _showAccessResult(
+          context,
+          user.name,
+          link: result.link,
+          delivery: result.delivery,
+        );
+      }
     });
   }
 
@@ -157,6 +177,7 @@ class _UsersCardState extends State<UsersCard> {
                   _UserRow(
                     user: user,
                     onReset: () => _reset(user),
+                    onResend: () => _resend(user),
                     onToggleBlocked: () => _toggleBlocked(user),
                     onChangeRoles: () => _changeRoles(user),
                   ),
@@ -173,12 +194,13 @@ class _UserRow extends StatelessWidget {
   const _UserRow({
     required this.user,
     required this.onReset,
+    required this.onResend,
     required this.onToggleBlocked,
     required this.onChangeRoles,
   });
 
   final UserAccount user;
-  final VoidCallback onReset, onToggleBlocked, onChangeRoles;
+  final VoidCallback onReset, onResend, onToggleBlocked, onChangeRoles;
 
   String get _status => switch (user) {
     UserAccount(active: false) => 'Gesperrt',
@@ -234,11 +256,11 @@ class _UserRow extends StatelessWidget {
                 ),
                 if (user.active)
                   PopupMenuItem(
-                    value: onReset,
+                    value: user.hasPassword ? onReset : onResend,
                     child: Text(
                       user.hasPassword
                           ? 'Passwort zurücksetzen'
-                          : 'Neuen Einladungslink erzeugen',
+                          : 'Einladung erneut senden',
                     ),
                   ),
                 PopupMenuItem(
@@ -435,6 +457,7 @@ class _CreateUserDialogState extends State<_CreateUserDialog> {
       );
       if (mounted) Navigator.pop(context, created);
     } on ApiError catch (error) {
+      if (!mounted) return;
       setState(() {
         _error = error;
         _saving = false;
@@ -532,58 +555,70 @@ class _CreateUserDialogState extends State<_CreateUserDialog> {
           onPressed: _saving || _personId == null || _roles.isEmpty
               ? null
               : _save,
-          child: const Text('Anlegen und Link erzeugen'),
+          child: const Text('Zugang anlegen'),
         ),
       ],
     );
   }
 }
 
-/// Shows a password link once, with a copy button. The API cannot show the
-/// link again, so the dialog says so.
-Future<void> showPasswordLink(
+Future<void> _showAccessResult(
   BuildContext context,
-  PasswordLink link,
   String name, {
-  Uri? appBase,
+  PasswordLink? link,
+  Map<DeliveryChannel, String> delivery = const {},
 }) {
-  final url = link.url(appBase ?? Uri.base).toString();
-  final invite = link.purpose == 'invite';
+  final url = link?.url(Uri.base).toString();
   return showDialog<void>(
     context: context,
-    barrierDismissible: false,
+    barrierDismissible: link == null,
     builder: (context) => AlertDialog(
-      title: Text(invite ? 'Einladungslink' : 'Link zum Zurücksetzen'),
+      title: Text(switch (link?.purpose) {
+        'reset' => 'Link zum Zurücksetzen',
+        'invite' => 'Einladungslink',
+        _ => 'Einladung für $name',
+      }),
+      scrollable: true,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 24),
       content: SizedBox(
         width: 460,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Gib diesen Link persönlich an $name weiter. Damit legt $name '
-              'ein eigenes Passwort fest. Der Link gilt einmal, bis '
-              '${_expiry.format(link.expiresAt)}, und wird nur jetzt angezeigt.',
-            ),
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: NahbarColors.paper,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: NahbarColors.border),
+            for (final entry in delivery.entries)
+              if (_deliveryLabel(entry.value) case final status?)
+                Text(
+                  '${entry.key == DeliveryChannel.email ? 'E-Mail' : 'SMS'} · $status',
+                ),
+            if (link != null && url != null) ...[
+              if (delivery.isNotEmpty) const SizedBox(height: 12),
+              Text(
+                'Gib diesen Link persönlich an $name weiter. Damit legt $name '
+                'ein eigenes Passwort fest. Der Link gilt einmal, bis '
+                '${_expiry.format(link.expiresAt)}, und wird nur jetzt angezeigt.',
               ),
-              child: SelectableText(url, key: const Key('password-link')),
-            ),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: NahbarColors.paper,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: NahbarColors.border),
+                ),
+                child: SelectableText(url, key: const Key('password-link')),
+              ),
+            ],
           ],
         ),
       ),
       actions: [
-        TextButton.icon(
-          onPressed: () => Clipboard.setData(ClipboardData(text: url)),
-          icon: const Icon(Icons.copy, size: 15),
-          label: const Text('Link kopieren'),
-        ),
+        if (url != null)
+          TextButton.icon(
+            onPressed: () => Clipboard.setData(ClipboardData(text: url)),
+            icon: const Icon(Icons.copy, size: 15),
+            label: const Text('Link kopieren'),
+          ),
         FilledButton(
           onPressed: () => Navigator.pop(context),
           child: const Text('Fertig'),
@@ -592,3 +627,10 @@ Future<void> showPasswordLink(
     ),
   );
 }
+
+String? _deliveryLabel(String status) => switch (status) {
+  'sent' => 'Gesendet',
+  'failed' => 'Fehlgeschlagen',
+  'missing' => 'Nicht hinterlegt',
+  _ => null,
+};

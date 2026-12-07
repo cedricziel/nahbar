@@ -477,6 +477,11 @@ class AppState extends ChangeNotifier implements ImportService {
 
   Future<void> setPasswordWithLink(String token, String password) =>
       _api.setPasswordWithLink(token, password);
+
+  Future<String> requestPasswordReset(
+    String contact,
+    DeliveryChannel channel,
+  ) => _api.requestPasswordReset(contact, channel);
   Future<void> changePassword(String current, String next) =>
       _api.changePassword(current, next);
 
@@ -535,7 +540,7 @@ class AppState extends ChangeNotifier implements ImportService {
   Future<void> deleteRole(String key) => _api.deleteRole(key);
 
   Future<List<UserAccount>> getUsers() => _api.users();
-  Future<({UserAccount user, PasswordLink? link})> createUser({
+  Future<CreatedUser> createUser({
     required String email,
     required List<String> roles,
     String? employeeId,
@@ -564,6 +569,9 @@ class AppState extends ChangeNotifier implements ImportService {
 
   Future<PasswordLink> resetUserPassword(String id) =>
       _api.resetUserPassword(id);
+
+  Future<InvitationResult> resendInvitation(String id) =>
+      _api.resendInvitation(id);
 
   final List<Client> clients = demoClients();
   final List<Employee> employees = demoEmployees();
