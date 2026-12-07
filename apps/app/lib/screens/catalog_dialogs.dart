@@ -131,7 +131,7 @@ class _ServiceTypeDialogState extends State<ServiceTypeDialog>
       children: [
         textField(code, 'Code', errorText: fieldError('code')),
         textField(name, 'Bezeichnung', errorText: fieldError('name')),
-        dropdownField<String>(
+        SearchSelect<String>(
           label: 'Kategorie',
           value: category,
           options: ServiceType.categories,
@@ -238,7 +238,7 @@ class _PayerDialogState extends State<PayerDialog> with SaveFlow<PayerDialog> {
       error: error,
       children: [
         textField(name, 'Name', errorText: fieldError('name')),
-        dropdownField<String>(
+        SearchSelect<String>(
           label: 'Art',
           value: type,
           options: Payer.types,

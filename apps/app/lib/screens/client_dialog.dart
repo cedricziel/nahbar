@@ -223,29 +223,42 @@ class _ClientDialogState extends State<ClientDialog>
     required List<String> other,
   }) {
     final staff = appState.employees.where((e) => e.active).toList();
+    final options = {
+      for (final employee in staff)
+        if (!selected.contains(employee.id)) employee.id: employee.name,
+    };
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(label, style: AppText.small),
-        Wrap(
-          spacing: 6,
-          runSpacing: 4,
-          children: [
-            for (final employee in staff)
-              FilterChip(
-                key: ValueKey('wish-${employee.id}-$label'),
-                label: Text(employee.name),
-                selected: selected.contains(employee.id),
-                onSelected: (on) => setState(() {
-                  selected.remove(employee.id);
-                  if (on) {
-                    selected.add(employee.id);
-                    other.remove(employee.id);
-                  }
-                }),
-              ),
-          ],
+        SearchSelect<String>(
+          label: label,
+          value: null,
+          options: options,
+          onChanged: options.isEmpty
+              ? null
+              : (id) {
+                  if (id == null) return;
+                  setState(() {
+                    selected.add(id);
+                    other.remove(id);
+                  });
+                },
         ),
+        if (selected.isNotEmpty)
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            children: [
+              for (final employee in staff)
+                if (selected.contains(employee.id))
+                  InputChip(
+                    label: Text(employee.name),
+                    onDeleted: () =>
+                        setState(() => selected.remove(employee.id)),
+                    deleteButtonTooltipMessage: '${employee.name} entfernen',
+                  ),
+            ],
+          ),
       ],
     );
   }
@@ -270,7 +283,7 @@ class _ClientDialogState extends State<ClientDialog>
           errorText: fieldError('birthDate'),
           onPicked: (date) => setState(() => birthDate = date),
         ),
-        dropdownField<int>(
+        SearchSelect<int>(
           label: 'Pflegegrad',
           value: careLevel,
           options: {for (var i = 0; i <= 5; i++) i: 'Pflegegrad $i'},
@@ -295,13 +308,11 @@ class _ClientDialogState extends State<ClientDialog>
           errorText: fieldError('phone'),
           keyboard: TextInputType.phone,
         ),
-        dropdownField<String?>(
+        SearchSelect<String>(
           label: 'Kostenträger',
           value: payerId,
-          options: {
-            null: 'Kein Kostenträger',
-            for (final p in payers) p.id: p.name,
-          },
+          options: {for (final p in payers) p.id: p.name},
+          clearLabel: 'Kein Kostenträger',
           errorText: fieldError('payerId'),
           onChanged: (v) => setState(() => payerId = v),
         ),

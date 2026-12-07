@@ -8,6 +8,8 @@ import 'package:nahbar/schedule_filter.dart';
 import 'package:nahbar/screens/schedule.dart';
 import 'package:nahbar/theme.dart';
 
+import 'support/search_select.dart';
+
 void main() {
   setUpAll(() => initializeDateFormatting('de_DE'));
 
@@ -100,6 +102,13 @@ void main() {
     int weekday() => DateTime.now().weekday <= 5 ? DateTime.now().weekday : 1;
 
     Future<void> pick(WidgetTester tester, String label, String option) async {
+      if (label != 'Status') {
+        return searchAndSelect(
+          tester,
+          find.widgetWithText(TextField, label),
+          option,
+        );
+      }
       await tester.ensureVisible(
         find.widgetWithText(DropdownButtonFormField<String?>, label),
       );

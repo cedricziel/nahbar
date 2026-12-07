@@ -353,21 +353,11 @@ class _ImportWizardState extends State<ImportWizard> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        DropdownButtonFormField<String?>(
-          initialValue: value,
-          isExpanded: true,
-          decoration: const InputDecoration(labelText: 'Preset'),
-          items: [
-            const DropdownMenuItem<String?>(
-              value: null,
-              child: Text('Kein Preset'),
-            ),
-            for (final preset in _presets)
-              DropdownMenuItem<String?>(
-                value: preset.id,
-                child: Text(preset.name, overflow: TextOverflow.ellipsis),
-              ),
-          ],
+        SearchSelect<String>(
+          label: 'Preset',
+          value: value,
+          options: {for (final preset in _presets) preset.id: preset.name},
+          clearLabel: 'Kein Preset',
           onChanged: _busy ? null : _selectPreset,
         ),
         Align(
@@ -391,25 +381,14 @@ class _ImportWizardState extends State<ImportWizard> {
         for (final field in preview.fields)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
-            child: DropdownButtonFormField<String?>(
-              initialValue: preview.columns.contains(_mapping[field.key])
+            child: SearchSelect<String>(
+              label: field.required ? '${field.label} *' : field.label,
+              key: ValueKey(field.key),
+              value: preview.columns.contains(_mapping[field.key])
                   ? _mapping[field.key]
                   : null,
-              isExpanded: true,
-              decoration: InputDecoration(
-                labelText: field.required ? '${field.label} *' : field.label,
-              ),
-              items: [
-                const DropdownMenuItem<String?>(
-                  value: null,
-                  child: Text('Nicht zuordnen'),
-                ),
-                for (final column in preview.columns)
-                  DropdownMenuItem<String?>(
-                    value: column,
-                    child: Text(column, overflow: TextOverflow.ellipsis),
-                  ),
-              ],
+              options: {for (final column in preview.columns) column: column},
+              clearLabel: 'Nicht zuordnen',
               onChanged: _busy
                   ? null
                   : (column) => setState(() {

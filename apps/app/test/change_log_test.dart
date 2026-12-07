@@ -12,6 +12,7 @@ import 'package:nahbar/screens/settings.dart';
 import 'package:nahbar/theme.dart';
 
 import 'support/me.dart';
+import 'support/search_select.dart';
 
 Map<String, dynamic> _change({
   int seq = 10,
@@ -298,6 +299,13 @@ void main() {
       expect(requests.single.queryParameters, isNot(contains('entity')));
 
       Future<void> choose(String label, String option) async {
+        if (label == 'Datensatz' || label == 'Person') {
+          return searchAndSelect(
+            tester,
+            find.widgetWithText(TextField, label),
+            option,
+          );
+        }
         await tester.tap(dropdown(label));
         await tester.pumpAndSettle();
         await tester.tap(find.text(option).last);

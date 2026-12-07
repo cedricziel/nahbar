@@ -121,7 +121,7 @@ class _UtilizationPageState extends State<UtilizationPage> {
                 month: _query.month,
                 onChanged: (m) => _filter(_query.copyWith(month: m)),
               ),
-              FilterDropdown(
+              FilterSearchSelect(
                 key: const Key('team-filter'),
                 label: 'Team',
                 value: _query.team,
@@ -136,7 +136,7 @@ class _UtilizationPageState extends State<UtilizationPage> {
                 onChanged: (v) => _filter(_query.copyWith(employmentType: v)),
               ),
               if (report != null && report.locations.isNotEmpty)
-                FilterDropdown(
+                FilterSearchSelect(
                   key: const Key('location-filter'),
                   label: 'Standort',
                   value: _query.location,

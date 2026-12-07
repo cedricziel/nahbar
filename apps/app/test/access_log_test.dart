@@ -9,6 +9,7 @@ import 'package:nahbar/screens/history.dart';
 import 'package:nahbar/theme.dart';
 
 import 'support/me.dart';
+import 'support/search_select.dart';
 
 const _clientId = '11111111-1111-4111-8111-111111111111';
 
@@ -225,11 +226,6 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Finder dropdown(String label) => find.descendant(
-    of: find.widgetWithText(InputDecorator, label),
-    matching: find.byType(DropdownButton<String>),
-  );
-
   group('Zugriffe in the change log', () {
     testWidgets('start on the changes and load nothing until chosen', (
       tester,
@@ -318,12 +314,11 @@ void main() {
       await openAccess(tester, await connected(tester));
       expect(accessRequests.single.queryParameters, {'limit': 50});
 
-      Future<void> choose(String label, String option) async {
-        await tester.tap(dropdown(label));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text(option).last);
-        await tester.pumpAndSettle();
-      }
+      Future<void> choose(String label, String option) => searchAndSelect(
+        tester,
+        find.widgetWithText(TextField, label),
+        option,
+      );
 
       await choose('Person', 'Ben Beispiel');
       await choose('Status', '403 Verboten');
@@ -447,7 +442,7 @@ void main() {
       expect(find.text('GET /api/v1/clients/{id}'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
-      await tester.tap(dropdown('Status'));
+      await tester.tap(find.widgetWithText(TextField, 'Status'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     });
@@ -471,7 +466,7 @@ void main() {
       resize(tester, 1200);
       await openAccess(tester, await connected(tester));
 
-      await tester.tap(dropdown('Status'));
+      await tester.tap(find.widgetWithText(TextField, 'Status'));
       await tester.pumpAndSettle();
 
       expect(find.text('422 Nicht verarbeitbar'), findsWidgets);

@@ -9,6 +9,7 @@ import 'package:nahbar/theme.dart';
 
 import 'support/fake_api.dart';
 import 'support/me.dart';
+import 'support/search_select.dart';
 
 Map<String, dynamic> _invoice(String id, String client, int cents) => {
   'id': id,
@@ -104,12 +105,15 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<void> choose(WidgetTester tester, String filter, String value) async {
-    await tester.tap(find.byKey(Key(filter)));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(value).last);
-    await tester.pumpAndSettle();
-  }
+  Future<void> choose(WidgetTester tester, String filter, String value) =>
+      searchAndSelect(
+        tester,
+        find.descendant(
+          of: find.byKey(Key(filter)),
+          matching: find.byType(TextField),
+        ),
+        value,
+      );
 
   testWidgets('team and location narrow the list and the figures', (
     tester,

@@ -113,6 +113,8 @@ Die App nutzt `go_router` mit echten Pfad-URLs statt Hash-Navigation:
 
 Deep Links benötigen einen SPA-Fallback (`try_files $uri $uri/ /index.html`); die nginx-Konfiguration unter `deploy/hive/nginx.conf` bringt ihn mit. Die Demo-Einstiege `?demo=0` bis `?demo=12` bleiben für Screenshots erhalten.
 
+Konventionen für Auswahlfelder stehen unter [Oberfläche](docs/oberflaeche.md).
+
 ## Tests
 
 ```bash

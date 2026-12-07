@@ -8,6 +8,8 @@ import 'package:nahbar/import_model.dart';
 import 'package:nahbar/screens/import_wizard.dart';
 import 'package:nahbar/theme.dart';
 
+import 'support/search_select.dart';
+
 class FakeImportService implements ImportService {
   FakeImportService({required this.preview, required this.result});
 
@@ -98,6 +100,11 @@ ImportPreview previewWith({
 );
 
 void main() {
+  final insuranceColumn = find.descendant(
+    of: find.byKey(const ValueKey('insuranceNumber')),
+    matching: find.byType(TextField),
+  );
+
   testWidgets('shows row, column and reason of a bad row at 320 px', (
     tester,
   ) async {
@@ -140,6 +147,7 @@ void main() {
     await tester.tap(find.text('Datei auswählen'));
     await tester.pumpAndSettle();
 
+    await searchAndSelect(tester, insuranceColumn, 'Nicht zuordnen');
     expect(find.textContaining('40 Zeilen'), findsOneWidget);
     expect(
       find.textContaining('Zeile 17 · Versichertennummer'),
@@ -178,7 +186,7 @@ void main() {
       }),
     );
     final saved = <Download>[];
-    tester.view.physicalSize = const Size(320, 900);
+    tester.view.physicalSize = const Size(1280, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
@@ -199,9 +207,11 @@ void main() {
     await tester.tap(find.text('Datei auswählen'));
     await tester.pumpAndSettle();
 
+    await searchAndSelect(tester, insuranceColumn, 'Nicht zuordnen');
     await tester.tap(find.text('Importieren'));
     await tester.pumpAndSettle();
     expect(service.runs, 1);
+    expect(service.lastMapping, isNot(contains('insuranceNumber')));
     expect(find.text('12 Mitarbeitende importiert.'), findsOneWidget);
     expect(find.textContaining('Einladungen konnten nicht'), findsOneWidget);
     expect(find.text('Erika Muster'), findsOneWidget);

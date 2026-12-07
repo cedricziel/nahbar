@@ -497,23 +497,23 @@ class _ManualVisitDialogState extends State<_ManualVisitDialog>
       ),
       error: error,
       children: [
-        dropdownField<Client>(
+        SearchSelect<Client>(
           label: 'Kunde',
           value: _client,
           options: {for (final c in clients) c: c.name},
-          onChanged: (c) => setState(() => _client = c),
+          onChanged: saving ? null : (c) => setState(() => _client = c),
         ),
-        dropdownField<Employee>(
+        SearchSelect<Employee>(
           label: 'Mitarbeiter:in',
           value: _employee,
           options: {for (final e in staff) e: e.name},
-          onChanged: (e) => setState(() => _employee = e),
+          onChanged: saving ? null : (e) => setState(() => _employee = e),
         ),
-        dropdownField<ServiceType>(
+        SearchSelect<ServiceType>(
           label: 'Leistung',
           value: _service,
           options: {for (final s in services) s: s.name},
-          onChanged: (s) => setState(() => _service = s),
+          onChanged: saving ? null : (s) => setState(() => _service = s),
         ),
         _TimeRangeFields(
           range: _range,

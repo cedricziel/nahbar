@@ -276,8 +276,7 @@ class _UserRow extends StatelessWidget {
   }
 }
 
-/// Chips to pick roles from [choices]; with `single` a pick replaces the
-/// one before.
+/// Picks assignable roles while preserving single- and multi-role policies.
 class RolePicker extends StatelessWidget {
   const RolePicker({
     super.key,
@@ -289,46 +288,61 @@ class RolePicker extends StatelessWidget {
 
   final RoleChoices choices;
   final List<String> selected;
-  final ValueChanged<List<String>> onChanged;
+  final ValueChanged<List<String>>? onChanged;
   final String? errorText;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text(choices.single ? 'Rolle' : 'Rollen', style: AppText.label),
-      const SizedBox(height: 6),
-      if (choices.roles.isEmpty)
-        const Text(
-          'Keine Rolle, die du vergeben darfst.',
-          style: AppText.small,
+  Widget build(BuildContext context) {
+    final roles = choices.roles;
+    final options = {
+      for (final role in roles)
+        if (choices.single || !selected.contains(role.key)) role.key: role.name,
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SearchSelect<String>(
+          label: choices.single ? 'Rolle' : 'Rollen',
+          value: choices.single ? selected.firstOrNull : null,
+          options: options,
+          clearLabel: choices.single && roles.isNotEmpty ? 'Keine Rolle' : null,
+          helperText: roles.isEmpty
+              ? 'Keine Rolle, die du vergeben darfst.'
+              : null,
+          errorText: errorText,
+          onChanged: onChanged == null || options.isEmpty
+              ? null
+              : (key) => onChanged!(
+                  key == null
+                      ? []
+                      : choices.single
+                      ? [key]
+                      : [...selected, key],
+                ),
         ),
-      Wrap(
-        spacing: 6,
-        runSpacing: 6,
-        children: [
-          for (final role in choices.roles)
-            FilterChip(
-              key: ValueKey('pick-${role.key}'),
-              label: Text(role.name),
-              selected: selected.contains(role.key),
-              onSelected: (on) => onChanged(switch ((on, choices.single)) {
-                (true, true) => [role.key],
-                (true, false) => [...selected, role.key],
-                (false, _) => [
-                  for (final k in selected)
-                    if (k != role.key) k,
-                ],
-              }),
-            ),
+        if (!choices.single && selected.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final role in roles)
+                if (selected.contains(role.key))
+                  InputChip(
+                    label: Text(role.name),
+                    onDeleted: onChanged == null
+                        ? null
+                        : () => onChanged!(
+                            selected.where((key) => key != role.key).toList(),
+                          ),
+                    deleteButtonTooltipMessage: '${role.name} entfernen',
+                  ),
+            ],
+          ),
         ],
-      ),
-      if (errorText case final text?) ...[
-        const SizedBox(height: 6),
-        Text(text, style: const TextStyle(color: NahbarColors.rose)),
       ],
-    ],
-  );
+    );
+  }
 }
 
 class _UserRolesDialog extends StatefulWidget {
@@ -379,7 +393,7 @@ class _UserRolesDialogState extends State<_UserRolesDialog> {
       RolePicker(
         choices: widget.choices,
         selected: _selected,
-        onChanged: (keys) => setState(() => _selected = keys),
+        onChanged: _saving ? null : (keys) => setState(() => _selected = keys),
         errorText: _selected.isEmpty ? 'Mindestens eine Rolle wählen.' : null,
       ),
     ],
@@ -500,28 +514,26 @@ class _CreateUserDialogState extends State<_CreateUserDialog> {
                 ),
                 const SizedBox(height: 12),
               ],
-              DropdownButtonFormField<String>(
+              SearchSelect<String>(
+                label: _isClient ? 'Kundin/Kunde' : 'Mitarbeiter:in',
                 key: ValueKey(personField),
-                initialValue: _personId,
-                isExpanded: true,
-                decoration: InputDecoration(
-                  labelText: _isClient ? 'Kundin/Kunde' : 'Mitarbeiter:in',
-                  errorText: error?.fieldMessage(personField),
-                  helperText: people.isEmpty
-                      ? 'Alle haben bereits einen Zugang.'
-                      : null,
-                ),
-                items: [
-                  for (final p in people)
-                    DropdownMenuItem(value: p.id, child: Text(p.name)),
-                ],
-                onChanged: (id) => setState(() => _personId = id),
+                value: _personId,
+                options: {for (final p in people) p.id: p.name},
+                errorText: error?.fieldMessage(personField),
+                helperText: people.isEmpty
+                    ? 'Alle haben bereits einen Zugang.'
+                    : null,
+                onChanged: _saving || people.isEmpty
+                    ? null
+                    : (id) => setState(() => _personId = id),
               ),
               const SizedBox(height: 12),
               RolePicker(
                 choices: _kindChoices,
                 selected: _roles,
-                onChanged: (keys) => setState(() => _roles = keys),
+                onChanged: _saving
+                    ? null
+                    : (keys) => setState(() => _roles = keys),
                 errorText: error == null || error.fields.isEmpty
                     ? null
                     : error.fieldMessage('roles') ?? error.fieldMessage('role'),

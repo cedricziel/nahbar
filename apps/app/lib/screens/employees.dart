@@ -26,7 +26,7 @@ class _EmployeesPageState extends State<EmployeesPage> {
 
   @override
   Widget build(BuildContext context) {
-    final teams = ['all', ...appState.employees.map((e) => e.team).toSet()];
+    final teams = appState.employees.map((e) => e.team).toSet();
     final employees = appState.employees
         .where((e) => _team == 'all' || e.team == _team)
         .toList();
@@ -101,29 +101,18 @@ class _EmployeesPageState extends State<EmployeesPage> {
             ],
           ),
           const SizedBox(height: 16),
-          Row(
-            children: [
-              for (final t in teams)
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ChoiceChip(
-                    label: Text(t == 'all' ? 'Alle Teams' : 'Team $t'),
-                    selected: _team == t,
-                    onSelected: (_) => setState(() => _team = t),
-                    labelStyle: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: _team == t ? Colors.white : NahbarColors.ink,
-                    ),
-                    selectedColor: NahbarColors.teal,
-                    backgroundColor: Colors.white,
-                    side: const BorderSide(color: NahbarColors.border),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                ),
-            ],
+          Align(
+            alignment: Alignment.centerLeft,
+            child: SizedBox(
+              width: 210,
+              child: SearchSelect<String>(
+                label: 'Team',
+                value: _team == 'all' ? null : _team,
+                options: {for (final team in teams) team: 'Team $team'},
+                clearLabel: 'Alle Teams',
+                onChanged: (team) => setState(() => _team = team ?? 'all'),
+              ),
+            ),
           ),
           const SizedBox(height: 16),
           LayoutBuilder(

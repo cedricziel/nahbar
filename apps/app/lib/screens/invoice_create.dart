@@ -121,22 +121,12 @@ class _InvoiceCreateDialogState extends State<_InvoiceCreateDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              DropdownButtonFormField<String?>(
+              SearchSelect<String>(
+                label: 'Kostenträger',
                 key: const Key('invoice-payer'),
-                initialValue: _payerId,
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Kostenträger'),
-                items: [
-                  const DropdownMenuItem(
-                    value: null,
-                    child: Text('Alle Kostenträger'),
-                  ),
-                  for (final p in _state.payers)
-                    DropdownMenuItem(
-                      value: p.id,
-                      child: Text(p.name, overflow: TextOverflow.ellipsis),
-                    ),
-                ],
+                value: _payerId,
+                options: {for (final p in _state.payers) p.id: p.name},
+                clearLabel: 'Alle Kostenträger',
                 onChanged: (value) {
                   _payerId = value;
                   if (!_clients.contains(_client)) _client = null;
@@ -144,18 +134,11 @@ class _InvoiceCreateDialogState extends State<_InvoiceCreateDialog> {
                 },
               ),
               const SizedBox(height: 12),
-              DropdownButtonFormField<Client>(
+              SearchSelect<Client>(
+                label: 'Kunde',
                 key: ValueKey('invoice-client-$_payerId'),
-                initialValue: _client,
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Kunde'),
-                items: [
-                  for (final c in _clients)
-                    DropdownMenuItem(
-                      value: c,
-                      child: Text(c.name, overflow: TextOverflow.ellipsis),
-                    ),
-                ],
+                value: _client,
+                options: {for (final c in _clients) c: c.name},
                 onChanged: (value) {
                   _client = value;
                   _loadPreview();

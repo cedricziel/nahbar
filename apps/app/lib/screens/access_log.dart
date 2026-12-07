@@ -234,14 +234,14 @@ class _AccessFiltersState extends State<_AccessFilters> {
           filter.to,
           (day) => widget.onChanged(filter.copyWith(to: () => day)),
         ),
-        FilterDropdown(
+        FilterSearchSelect(
           label: 'Person',
           value: filter.userId,
           options: widget.people,
           onChanged: (value) =>
               widget.onChanged(filter.copyWith(userId: value)),
         ),
-        FilterDropdown(
+        FilterSearchSelect(
           label: 'Status',
           value: filter.status,
           options: accessStatusLabels,

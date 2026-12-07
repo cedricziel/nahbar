@@ -82,7 +82,7 @@ class _TerminePageState extends State<TerminePage> {
                 onPressed:
                     !appState.can('dienstplan.bearbeiten') ||
                         appState.saving('schedule') ||
-                        appState.clients.isEmpty ||
+                        appState.clients.every((c) => c.status != 'active') ||
                         appState.employees.isEmpty
                     ? null
                     : () {
@@ -307,7 +307,11 @@ class _TerminePageState extends State<TerminePage> {
   }
 
   void _showNewAppointment(BuildContext context) {
-    var client = appState.clients.first;
+    final clients = appState.clients
+        .where((c) => c.status == 'active')
+        .toList();
+    if (clients.isEmpty) return;
+    var client = clients.first;
     var employee = appState.employees.first;
     var time = '09:00';
     showDialog(
@@ -320,27 +324,17 @@ class _TerminePageState extends State<TerminePage> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                DropdownButtonFormField<Client>(
+                SearchSelect<Client>(
+                  label: 'Kunde',
                   value: client,
-                  decoration: const InputDecoration(labelText: 'Kunde'),
-                  items: [
-                    for (final c in appState.clients.where(
-                      (c) => c.status == 'active',
-                    ))
-                      DropdownMenuItem(value: c, child: Text(c.name)),
-                  ],
+                  options: {for (final c in clients) c: c.name},
                   onChanged: (v) => setDialogState(() => client = v ?? client),
                 ),
                 const SizedBox(height: 10),
-                DropdownButtonFormField<Employee>(
+                SearchSelect<Employee>(
+                  label: 'Mitarbeiter:in',
                   value: employee,
-                  decoration: const InputDecoration(
-                    labelText: 'Mitarbeiter:in',
-                  ),
-                  items: [
-                    for (final e in appState.employees)
-                      DropdownMenuItem(value: e, child: Text(e.name)),
-                  ],
+                  options: {for (final e in appState.employees) e: e.name},
                   onChanged: (v) =>
                       setDialogState(() => employee = v ?? employee),
                 ),

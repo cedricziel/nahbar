@@ -6,6 +6,8 @@ import 'package:nahbar/models.dart';
 import 'package:nahbar/screens/vacation.dart';
 import 'package:nahbar/theme.dart';
 
+import 'support/search_select.dart';
+
 Absence _absence(
   String id,
   Employee employee,
@@ -202,9 +204,11 @@ void main() {
       testWidgets('the team filter narrows the calendar', (tester) async {
         await pump(tester, size);
 
-        await tapKey(tester, 'cal-team');
-        await tester.tap(find.text(guenther.team).last);
-        await tester.pumpAndSettle();
+        await searchAndSelect(
+          tester,
+          find.widgetWithText(TextField, 'Team'),
+          guenther.team,
+        );
 
         expect(_mark('vacation', 22), findsNothing);
         expect(_mark('pending', 24), findsOneWidget);

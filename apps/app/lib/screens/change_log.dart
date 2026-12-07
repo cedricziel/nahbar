@@ -252,13 +252,13 @@ class _Filters extends StatelessWidget {
           filter.to,
           (day) => onChanged(filter.copyWith(to: () => day)),
         ),
-        FilterDropdown(
+        FilterSearchSelect(
           label: 'Datensatz',
           value: filter.entity,
           options: changeEntityOptions,
           onChanged: (value) => onChanged(filter.copyWith(entity: value)),
         ),
-        FilterDropdown(
+        FilterSearchSelect(
           label: 'Person',
           value: filter.actorUserId,
           options: people,
