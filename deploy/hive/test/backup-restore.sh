@@ -116,8 +116,11 @@ s3_path=":s3:$BACKUP_S3_BUCKET/$BACKUP_S3_PREFIX"
 # Check that the bucket is reachable before testing the refusal to upload.
 objects="$(s3 lsf ":s3:$BACKUP_S3_BUCKET")"
 expect "S3 starts without objects" "$objects" ""
+compose exec -T backup sh -c 'touch /backups/nahbar-20200101T000000Z.dump.age'
 if out="$(compose exec -T backup backup-now 2>&1)"; then refused=no; else refused=yes; fi
 expect "S3 without EU confirmation: backup-now fails" "$refused" yes
+expect "S3 without EU confirmation: expired local dumps are still pruned" \
+  "$(fails compose exec -T backup test -e /backups/nahbar-20200101T000000Z.dump.age)" yes
 expect "S3 without EU confirmation: the error names the setting" \
   "$(grep -c 'BACKUP_UPLOAD_EU_CONFIRMED' <<<"$out" || true)" 1
 objects="$(s3 lsf ":s3:$BACKUP_S3_BUCKET")"

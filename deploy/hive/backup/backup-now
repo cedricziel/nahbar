@@ -29,8 +29,12 @@ mv "$tmp" "$BACKUP_DIR/$name"
 size="$(wc -c <"$BACKUP_DIR/$name" | tr -d ' ')"
 sha="$(sha256sum "$BACKUP_DIR/$name" | cut -d' ' -f1)"
 
-backup-upload "$BACKUP_DIR/$name"
+# Prune even when the upload is refused (e.g. EU not confirmed yet), so local
+# encrypted dumps do not outlive the retention window; keep the run failed.
+upload_status=0
+backup-upload "$BACKUP_DIR/$name" || upload_status=$?
 backup-prune
+if [ "$upload_status" -ne 0 ]; then exit "$upload_status"; fi
 
 mkdir -p "$(dirname "$BACKUP_STATUS_FILE")"
 printf '{"last_success_at":"%s","file":"%s","size_bytes":%s,"sha256":"%s"}\n' \
