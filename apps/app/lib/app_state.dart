@@ -2217,8 +2217,8 @@ class AppState extends ChangeNotifier {
   }
 
   /// Hands the visit behind [slot] to [substitute]. Returns the soft-conflict
-  /// warnings; hard conflicts surface as an [ApiError].
-  Future<List<String>> substituteVisit(
+  /// warnings and the stored visit; hard conflicts surface as an [ApiError].
+  Future<({List<String> warnings, Visit? visit})> substituteVisit(
     Assignment slot,
     Employee substitute,
   ) async {
@@ -2231,20 +2231,89 @@ class AppState extends ChangeNotifier {
       }
       if (slot.publishState == 'published') slot.publishState = 'changed';
       notifyListeners();
-      return const [];
+      return (warnings: const <String>[], visit: null);
     }
     final session = currentUser;
     var warnings = <String>[];
+    Visit? stored;
     await _save(
       'schedule',
       () => _api.substituteVisit(slot.visitId!, substitute.id),
       (result) {
         warnings = result.warnings;
+        stored = result.visit;
         _replace(visits, (v) => v.id == slot.visitId, result.visit);
       },
     );
     await _refreshSchedule(session, scheduleWeek);
-    return warnings;
+    return (warnings: warnings, visit: stored);
+  }
+
+  /// The ranked substitutes for a visit. The demo ranks the local employees
+  /// with the client's wishes, so the dialog behaves the same offline.
+  Future<SubstituteSuggestions> substituteSuggestions(Assignment slot) async {
+    if (!connected) return _demoSubstituteSuggestions(slot);
+    if (slot.visitId == null) {
+      return const SubstituteSuggestions(items: []);
+    }
+    return _api.substituteSuggestions(slot.visitId!);
+  }
+
+  SubstituteSuggestions _demoSubstituteSuggestions(Assignment slot) {
+    final client = clients
+        .where(
+          (c) => slot.clientId == null
+              ? c.name == slot.clientName
+              : c.id == slot.clientId,
+        )
+        .firstOrNull;
+    if (client != null && !client.substituteWanted) {
+      return const SubstituteSuggestions(
+        items: [],
+        hint: 'Kunde wünscht keine Vertretung',
+      );
+    }
+    final excluded = client?.excludedEmployeeIds ?? const <String>[];
+    final preferred = client?.preferredEmployeeIds ?? const <String>[];
+    final items = [
+      for (final employee in employees)
+        if (employee.active &&
+            employee.id != slot.employeeId &&
+            !excluded.contains(employee.id))
+          SubstituteSuggestion(
+            employeeId: employee.id,
+            employeeName: employee.name,
+            reasons: [if (preferred.contains(employee.id)) 'bevorzugt'],
+          ),
+    ];
+    items.sort((a, b) {
+      final byPreference =
+          (preferred.contains(b.employeeId) ? 1 : 0) -
+          (preferred.contains(a.employeeId) ? 1 : 0);
+      return byPreference != 0
+          ? byPreference
+          : a.employeeName.compareTo(b.employeeName);
+    });
+    return SubstituteSuggestions(
+      items: items,
+      hint: items.isEmpty ? 'Keine Vertretung verfügbar' : '',
+    );
+  }
+
+  /// Records that the office telephoned the client about a substitute.
+  Future<void> markClientInformed(Assignment slot) async {
+    if (!connected) {
+      slot.clientInformed = true;
+      notifyListeners();
+      return;
+    }
+    final session = currentUser;
+    await _save(
+      'schedule',
+      () => _api.markClientInformed(slot.visitId!),
+      (_) => slot.clientInformed = true,
+    );
+    await _refreshSchedule(session, scheduleWeek);
   }
 
   /// Moves [slot] to [date], [start]-[end] and [employeeId]: this visit only or
