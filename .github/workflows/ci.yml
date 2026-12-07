@@ -228,6 +228,8 @@ jobs:
         run: deploy/hive/test/nginx-log.sh
       - name: Check compose settings
         run: deploy/hive/test/compose-env.sh
+      - name: Check the deploy preflight removes only foreign containers
+        run: deploy/hive/test/preflight.sh
       - name: Smoke-test the compose stack
         run: IMAGE_TAG=ci deploy/hive/test/compose-smoke.sh
       - name: Back up and restore the compose stack

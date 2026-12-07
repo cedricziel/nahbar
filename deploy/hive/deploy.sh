@@ -9,7 +9,8 @@
 # the same from a shell. Nothing is built or copied here: CI publishes the images.
 set -euo pipefail
 
-DEST="${HIVE_DEST:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+DEST="${HIVE_DEST:-$SCRIPT_DIR}"
 cd "$DEST"
 
 test -f .env || {
@@ -21,11 +22,26 @@ grep -q '^APP_DB_PASSWORD=.' .env || {
   exit 1
 }
 
+echo "==> Preflight: remove containers left by interrupted deploys"
+"$SCRIPT_DIR/preflight.sh" "$DEST"
+
+project="$(docker compose config --format json |
+  python3 -c 'import json, sys; print(json.load(sys.stdin).get("name", ""))')"
+if docker compose ls --format json | grep -q "\"Name\":\"ix-${project}\""; then
+  echo "The TrueNAS app ix-${project} manages this stack. Deploy it under Apps → ${project} instead." >&2
+  exit 1
+fi
+
 echo "==> Pull images (tag: ${IMAGE_TAG:-from .env, default main})"
 docker compose pull
 
-echo "==> Start stack"
-docker compose up -d --remove-orphans
+echo "==> Recreate stack"
+# down first: an interrupted up can leave a container that compose cannot
+# replace, and every later up fails on the name conflict.
+docker compose down --remove-orphans
+# --pull never: the explicit pull above already fetched; a second pull after
+# `down` would leave the stack stopped if the registry failed just then.
+docker compose up -d --remove-orphans --pull never
 docker compose ps
 
 echo "==> Healthcheck"
