@@ -11,12 +11,13 @@ mkdir -p "$tmp/bin"
 cat > "$tmp/bin/docker" <<'SH'
 #!/usr/bin/env bash
 case "$1" in
-  compose) echo '{"name":"ix-matthias"}' ;;
-  ps) printf 'ix-matthias-postgres-1\nix-matthias-api-1\nix-other-db-1\n' ;;
+  compose) echo '{"name":"ix-matthias","services":{"postgres":{},"api":{}}}' ;;
+  ps) printf 'ix-matthias-postgres-1\nix-matthias-api-1\nmatthias-dev-api-1\nix-other-db-1\n' ;;
   inspect)
     case "$4" in
       ix-matthias-postgres-1) echo old-project ;;
       ix-matthias-api-1) echo ix-matthias ;;
+      matthias-dev-api-1) echo matthias-dev ;;
       *) echo ix-other ;;
     esac
     ;;
@@ -37,6 +38,11 @@ if grep -qx 'ix-matthias-api-1' "$tmp/removed"; then
   echo "FAIL running stack container was removed"; exit 1
 else
   echo "ok   stack container kept"
+fi
+if grep -qx 'matthias-dev-api-1' "$tmp/removed"; then
+  echo "FAIL sibling project container was removed"; exit 1
+else
+  echo "ok   sibling project container kept"
 fi
 if grep -qx 'ix-other-db-1' "$tmp/removed"; then
   echo "FAIL unrelated container was removed"; exit 1

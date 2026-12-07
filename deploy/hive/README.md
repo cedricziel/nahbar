@@ -168,8 +168,10 @@ Das Skript führt zuerst `preflight.sh` aus, dann `docker compose pull`,
 `docker compose down --remove-orphans`, `docker compose up -d --remove-orphans`
 und einen Healthcheck. Das `down` ist Absicht: ein abgebrochenes `up` kann
 Container hinterlassen, die Compose nicht mehr übernimmt (siehe unten). Das
-Skript liegt im Repository neben der Compose-Datei und muss dafür ebenfalls nach
-Hive kopiert werden; für den Standardweg braucht Hive es nicht.
+Skript liegt im Repository neben der Compose-Datei; für den Shell-Weg müssen
+**beide** Dateien nach Hive kopiert und ausführbar sein: `deploy.sh` und
+`preflight.sh` (das Deploy-Skript ruft das Preflight im selben Verzeichnis auf).
+Für den Standardweg über die TrueNAS-App braucht Hive sie nicht.
 
 ### Wenn ein Deploy hängt
 
