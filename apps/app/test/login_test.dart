@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:nahbar/app_state.dart';
 import 'package:nahbar/screens/login.dart';
 import 'package:nahbar/theme.dart';
+
+import 'support/fake_api.dart';
 
 void main() {
   setUpAll(() => initializeDateFormatting('de_DE'));
@@ -44,5 +47,43 @@ void main() {
       find.text('Demo-Zugang: demo@matthias.de · Passwort: demo1234'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('requests an SMS reset on a 320 px screen', (tester) async {
+    final oldState = appState;
+    final fake = FakeApi((request) {
+      expect(request.data, {'phone': '+49 170 1234567', 'channel': 'sms'});
+      expect(request.headers['Authorization'], isNull);
+      return {
+        'message':
+            'Wenn der Zugang erreichbar ist, erhältst du einen Link '
+            'zum Zurücksetzen deines Passworts.',
+      };
+    });
+    appState = fake.state();
+    addTearDown(() {
+      appState.dispose();
+      appState = oldState;
+    });
+
+    await fieldTexts(tester);
+    await tester.tap(find.text('Passwort vergessen?'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('SMS'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('password-reset-contact')),
+      '+49 170 1234567',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Link anfordern'));
+    await tester.pumpAndSettle();
+
+    expect(fake.calls, ['POST /api/v1/auth/forgot-password']);
+    expect(
+      find.textContaining('Wenn der Zugang erreichbar ist'),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
   });
 }

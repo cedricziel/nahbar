@@ -190,7 +190,7 @@ type createUserRequest struct {
 	ClientID   string   `json:"clientId"`
 }
 
-// createUser adds a login without a password and returns its invitation link.
+// createUser adds a login without a password and delivers its invitation.
 // A login links an employee or a client, which sets its kind.
 func (s *Server) createUser(w http.ResponseWriter, r *http.Request) {
 	c := claimsFrom(r.Context())
@@ -224,18 +224,19 @@ func (s *Server) createUser(w http.ResponseWriter, r *http.Request) {
 	// RLS hides other tenants' records, so a foreign ID is simply not found.
 	target := UserAccount{}
 	var linked bool
+	var phone string
 	linkField := "employeeId"
 	if isClient {
 		linkField = "clientId"
 		target.ClientID = &req.ClientID
 		err = s.q(r).QueryRow(r.Context(), `
-			SELECT first_name || ' ' || last_name, EXISTS (SELECT 1 FROM users WHERE client_id = c.id)
-			FROM clients c WHERE c.id = $1`, req.ClientID).Scan(&target.Name, &linked)
+			SELECT first_name || ' ' || last_name, phone, EXISTS (SELECT 1 FROM users WHERE client_id = c.id)
+			FROM clients c WHERE c.id = $1`, req.ClientID).Scan(&target.Name, &phone, &linked)
 	} else {
 		target.EmployeeID = &req.EmployeeID
 		err = s.q(r).QueryRow(r.Context(), `
-			SELECT first_name || ' ' || last_name, team, EXISTS (SELECT 1 FROM users WHERE employee_id = e.id)
-			FROM employees e WHERE e.id = $1`, req.EmployeeID).Scan(&target.Name, &target.Team, &linked)
+			SELECT first_name || ' ' || last_name, team, phone, EXISTS (SELECT 1 FROM users WHERE employee_id = e.id)
+			FROM employees e WHERE e.id = $1`, req.EmployeeID).Scan(&target.Name, &target.Team, &phone, &linked)
 		target.employeeTeam = target.Team
 	}
 	if err != nil {
@@ -268,7 +269,7 @@ func (s *Server) createUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.audit(r, "create", "user", target.ID, nil, map[string]any{
-		"email": req.Email, "roles": roles, "employeeId": req.EmployeeID, "clientId": req.ClientID,
+		"roles": roles, "employeeId": req.EmployeeID, "clientId": req.ClientID,
 	})
 	link, err := s.issuePasswordLink(r, target.ID, "invite")
 	if err != nil {
@@ -280,7 +281,16 @@ func (s *Server) createUser(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not reload user")
 		return
 	}
-	writeJSON(w, http.StatusCreated, map[string]any{"user": user, "link": link})
+	if err := s.commitBeforeDelivery(r); err != nil {
+		fail(w, http.StatusInternalServerError, "could not create invitation")
+		return
+	}
+	delivery := s.deliverLinks(r, []pendingLinkDelivery{{userID: user.ID, email: user.Email, phone: phone, link: link}})[0]
+	response := map[string]any{"user": user, "delivery": delivery}
+	if delivery.needsFallback() {
+		response["link"] = link
+	}
+	writeJSON(w, http.StatusCreated, response)
 }
 
 // legacyOrder lists the legacy roles from the most rights to the fewest.
@@ -525,9 +535,6 @@ func (s *Server) resetUserPassword(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, link)
 }
 
-// resendInvitation replaces the open links of a login without a password with
-// a new invitation link. No delivery channel exists yet, so the caller hands
-// the link over, as when the login was created.
 func (s *Server) resendInvitation(w http.ResponseWriter, r *http.Request) {
 	u, _, ok := s.managedTarget(w, r)
 	if !ok {
@@ -541,10 +548,29 @@ func (s *Server) resendInvitation(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusConflict, "login has a password, reset it instead")
 		return
 	}
+	var phone string
+	if err := s.q(r).QueryRow(r.Context(), `
+		SELECT coalesce((SELECT phone FROM employees WHERE id=$1), (SELECT phone FROM clients WHERE id=$2), '')`,
+		u.EmployeeID, u.ClientID).Scan(&phone); err != nil {
+		fail(w, http.StatusInternalServerError, "could not load user")
+		return
+	}
 	link, err := s.issuePasswordLink(r, u.ID, "invite")
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not create link")
 		return
 	}
-	writeJSON(w, http.StatusOK, link)
+	if err := s.commitBeforeDelivery(r); err != nil {
+		fail(w, http.StatusInternalServerError, "could not create link")
+		return
+	}
+	delivery := s.deliverLinks(r, []pendingLinkDelivery{{userID: u.ID, email: u.Email, phone: phone, link: link}})[0]
+	response := struct {
+		*PasswordLink
+		Delivery linkDelivery `json:"delivery"`
+	}{Delivery: delivery}
+	if delivery.needsFallback() {
+		response.PasswordLink = &link
+	}
+	writeJSON(w, http.StatusOK, response)
 }

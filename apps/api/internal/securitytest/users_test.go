@@ -108,7 +108,7 @@ func TestPDLCannotGrantOrTakeOverHigherRoles(t *testing.T) {
 	if res := pdl.do(t, "PUT", "/api/v1/users/"+ids["field"]+"/roles", map[string]any{"roles": []string{"buero"}}); res.status != http.StatusForbidden {
 		t.Errorf("pdl gives a field login buero: status %d, want 403: %s", res.status, res.body)
 	}
-	for _, path := range []string{"/block", "/unblock", "/password-reset"} {
+	for _, path := range []string{"/block", "/unblock", "/password-reset", "/invitation"} {
 		if res := pdl.do(t, "POST", "/api/v1/users/"+ids["office"]+path, nil); res.status != http.StatusForbidden {
 			t.Errorf("pdl calls %s on an office login: status %d, want 403: %s", path, res.status, res.body)
 		}
@@ -130,7 +130,7 @@ func TestTeamLeadCannotTakeOverAnotherTeam(t *testing.T) {
 	_, leadBID := throwawayLogin(t, a, "Security B "+suffix, "teamleitung")
 	_, peerID := throwawayLogin(t, a, "Security A "+suffix, "betreuungskraft")
 
-	for _, path := range []string{"/password-reset", "/block"} {
+	for _, path := range []string{"/password-reset", "/block", "/invitation"} {
 		if res := leadA.do(t, "POST", "/api/v1/users/"+leadBID+path, nil); res.status != http.StatusForbidden {
 			t.Errorf("team lead A calls %s on team lead B: status %d, want 403: %s", path, res.status, res.body)
 		}

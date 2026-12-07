@@ -272,6 +272,26 @@ class PasswordLink {
   );
 }
 
+enum DeliveryChannel { email, sms }
+
+class InvitationResult {
+  InvitationResult.fromJson(Json data, {required Json? fallback})
+    : link = fallback == null ? null : PasswordLink.fromJson(fallback),
+      delivery = data['delivery'] is Json
+          ? {
+              for (final channel in DeliveryChannel.values)
+                if ((data['delivery'] as Json)[channel.name]
+                    case final String status)
+                  channel: status,
+            }
+          : const {};
+
+  final PasswordLink? link;
+  final Map<DeliveryChannel, String> delivery;
+}
+
+typedef CreatedUser = ({UserAccount user, InvitationResult invitation});
+
 /// What the assistant can do for the signed-in user: whether a language model
 /// answers ([llm]) or the built-in keyword router, and the role's tool names.
 class AssistantCapabilities {
@@ -402,6 +422,18 @@ class ApiClient {
       },
     );
     return data['token'] as String;
+  }
+
+  Future<String> requestPasswordReset(
+    String contact,
+    DeliveryChannel channel,
+  ) async {
+    final byPhone = channel == DeliveryChannel.sms && !contact.contains('@');
+    final data = await _request(
+      '/auth/forgot-password',
+      data: {byPhone ? 'phone' : 'email': contact, 'channel': channel.name},
+    );
+    return data['message'] as String;
   }
 
   /// Redeems an invitation or reset link; needs no session.
@@ -1494,7 +1526,7 @@ class ApiClient {
   /// Creates a login with [roles]. A single system role goes out as its
   /// legacy `role`, which APIs before several roles per login need and
   /// later ones still accept.
-  Future<({UserAccount user, PasswordLink link})> createUser({
+  Future<CreatedUser> createUser({
     required String email,
     required List<String> roles,
     String? employeeId,
@@ -1512,7 +1544,10 @@ class ApiClient {
     );
     return (
       user: UserAccount.fromJson(data['user'] as Json),
-      link: PasswordLink.fromJson(data['link'] as Json),
+      invitation: InvitationResult.fromJson(
+        data,
+        fallback: data['link'] as Json?,
+      ),
     );
   }
 
@@ -1565,6 +1600,14 @@ class ApiClient {
       PasswordLink.fromJson(
         await _request('/users/$id/password-reset', data: {}),
       );
+
+  Future<InvitationResult> resendInvitation(String id) async {
+    final data = await _request('/users/$id/invitation', data: {});
+    return InvitationResult.fromJson(
+      data,
+      fallback: data['token'] is String ? data : null,
+    );
+  }
 
   /// One page of the tenant's change log, newest first. [cursor] is the
   /// `nextCursor` of the page before.

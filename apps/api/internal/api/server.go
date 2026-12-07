@@ -23,6 +23,7 @@ import (
 	semconv "go.opentelemetry.io/otel/semconv/v1.40.0"
 	"go.opentelemetry.io/otel/trace"
 
+	"matthias/api/internal/accessdelivery"
 	"matthias/api/internal/accesslog"
 	"matthias/api/internal/auth"
 	"matthias/api/internal/config"
@@ -42,14 +43,17 @@ type Querier interface {
 type ctxKey string
 
 const (
-	claimsKey ctxKey = "claims"
-	txKey     ctxKey = "tx"
+	claimsKey       ctxKey = "claims"
+	txKey           ctxKey = "tx"
+	commitTenantKey ctxKey = "commit-tenant"
 )
 
 type Server struct {
-	cfg     config.Config
-	db      *pgxpool.Pool
-	limiter *ratelimit.Limiter
+	delivery       accessdelivery.Sender
+	passwordResets *passwordResetRequests
+	cfg            config.Config
+	db             *pgxpool.Pool
+	limiter        *ratelimit.Limiter
 	// loginFailures counts failed logins per client address and per email.
 	loginFailures *ratelimit.FailureLimiter
 	llm           *llm.Client // nil unless the assistant LLM mode is configured
@@ -70,7 +74,8 @@ type Server struct {
 
 func New(cfg config.Config, pool *pgxpool.Pool) *Server {
 	s := &Server{
-		cfg: cfg, db: pool, limiter: ratelimit.New(cfg.APIKeyRateLimitPerMinute, nil),
+		passwordResets: newPasswordResetRequests(),
+		cfg:            cfg, db: pool, limiter: ratelimit.New(cfg.APIKeyRateLimitPerMinute, nil),
 		loginFailures:    ratelimit.NewFailureLimiter(cfg.LoginMaxFailures, time.Duration(cfg.LoginWindowMinutes)*time.Minute, nil),
 		telemetryLimiter: ratelimit.New(cfg.TelemetryRateLimitPerMinute, nil),
 		telemetryRelay:   telemetry.NewRelayFromEnv(),
@@ -79,6 +84,18 @@ func New(cfg config.Config, pool *pgxpool.Pool) *Server {
 		// office behind one address does not.
 		registerAllLimiter: ratelimit.New(cfg.OAuthRegisterRateLimitPerMinute*10, nil),
 		ticketKey:          ticketKeyFor(cfg.JWTSecret),
+		delivery: accessdelivery.MultiSender{
+			Email: accessdelivery.SMTPConfig{
+				Address: cfg.DeliveryEmailAddress, User: cfg.DeliveryEmailUser,
+				Password: cfg.DeliveryEmailPassword, From: cfg.DeliveryEmailFrom,
+			},
+			SMS: accessdelivery.HTTPConfig{
+				Endpoint: cfg.DeliverySMSURL, Token: cfg.DeliverySMSToken, From: cfg.DeliverySMSFrom,
+			},
+			Client: &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error {
+				return http.ErrUseLastResponse
+			}},
+		},
 	}
 	if cfg.AssistantLLMBaseURL != "" && cfg.AssistantLLMModel != "" {
 		s.llm = llm.New(cfg.AssistantLLMBaseURL, cfg.AssistantLLMAPIKey, cfg.AssistantLLMModel)
@@ -89,13 +106,26 @@ func New(cfg config.Config, pool *pgxpool.Pool) *Server {
 	return s
 }
 
-// Close writes the access log entries that are still buffered. Call it after
-// the HTTP server has stopped.
+// Close flushes the access log and drains password reset requests after HTTP stops.
 func (s *Server) Close(ctx context.Context) error {
-	if s.access == nil {
-		return nil
+	var err error
+	if s.access != nil {
+		err = s.access.Close(ctx)
 	}
-	return s.access.Close(ctx)
+	if s.passwordResets == nil {
+		return err
+	}
+	done := make(chan struct{})
+	go func() {
+		s.passwordResets.jobs.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+		return err
+	case <-ctx.Done():
+		return errors.Join(err, ctx.Err())
+	}
 }
 
 // accessLog receives one line per request.
@@ -160,7 +190,7 @@ func (s *Server) Handler() http.Handler {
 		AllowedOrigins:   origins,
 		AllowedMethods:   []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
 		AllowedHeaders:   []string{"Accept", "Authorization", "Content-Type", "Idempotency-Key", "traceparent", "tracestate"},
-		ExposedHeaders:   []string{"Content-Disposition"},
+		ExposedHeaders:   []string{"Content-Disposition", "Retry-After"},
 		AllowCredentials: false,
 		MaxAge:           300,
 	}))
@@ -189,6 +219,7 @@ func (s *Server) Handler() http.Handler {
 	r.Route("/api/v1", func(r chi.Router) {
 		r.Use(s.logAccess)
 		r.Post("/auth/login", s.login)
+		r.Post("/auth/forgot-password", s.forgotPassword)
 		r.Post("/auth/set-password", s.setPassword)
 		// Unauthenticated so the app can report errors before sign-in.
 		r.With(s.limitTelemetry).Post("/telemetry/v1/{signal}", s.telemetryRelay.ServeHTTP)
@@ -288,7 +319,17 @@ func (s *Server) tenantTx(next http.Handler) http.Handler {
 		ww := middleware.NewWrapResponseWriter(w, r.ProtoMajor)
 		defer abortOnAuditFailure(ww)
 		ctx := context.WithValue(context.WithValue(r.Context(), txKey, tx), claimsKey, caller)
+		committed := false
+		commit := func(ctx context.Context) error {
+			err := tx.Commit(ctx)
+			committed = err == nil
+			return err
+		}
+		ctx = context.WithValue(ctx, commitTenantKey, commit)
 		next.ServeHTTP(ww, r.WithContext(ctx))
+		if committed {
+			return
+		}
 		// An error answer leaves no trace: the user was told it failed, so neither
 		// its changes nor their history entries may exist. A handler that must keep
 		// something despite an error writes it in a transaction of its own.
@@ -300,7 +341,7 @@ func (s *Server) tenantTx(next http.Handler) http.Handler {
 		if ww.Status() == 0 && errors.Is(r.Context().Err(), context.DeadlineExceeded) {
 			return
 		}
-		if err := tx.Commit(context.Background()); err != nil {
+		if err := commit(context.Background()); err != nil {
 			slog.Error("commit failed", "error", err)
 		}
 	})

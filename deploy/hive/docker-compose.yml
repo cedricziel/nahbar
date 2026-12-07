@@ -66,6 +66,13 @@ services:
       # The origin MCP clients reach the app at. OAuth metadata and the token
       # audience (PUBLIC_BASE_URL/mcp) are built from it, never from request headers.
       PUBLIC_BASE_URL: *public-base-url
+      DELIVERY_EMAIL_ADDRESS: ${DELIVERY_EMAIL_ADDRESS:-}
+      DELIVERY_EMAIL_USER: ${DELIVERY_EMAIL_USER:-}
+      DELIVERY_EMAIL_PASSWORD: ${DELIVERY_EMAIL_PASSWORD:-}
+      DELIVERY_EMAIL_FROM: ${DELIVERY_EMAIL_FROM:-}
+      DELIVERY_SMS_URL: ${DELIVERY_SMS_URL:-}
+      DELIVERY_SMS_TOKEN: ${DELIVERY_SMS_TOKEN:-}
+      DELIVERY_SMS_FROM: ${DELIVERY_SMS_FROM:-}
       OAUTH_ALLOWED_ROLES: ${OAUTH_ALLOWED_ROLES:-}
       OAUTH_REGISTER_RATE_LIMIT_PER_MINUTE: ${OAUTH_REGISTER_RATE_LIMIT_PER_MINUTE:-10}
       OSRM_URL: ${OSRM_URL:-}

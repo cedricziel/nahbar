@@ -95,9 +95,11 @@ void main() {
 
   /// The API of a tenant. [rolesApi] false answers as an API before
   /// `/roles`; [refuse] answers role changes with that error.
-  FakeApi api({bool rolesApi = true, FakeHttpError? refuse}) => FakeApi((
-    RequestOptions request,
-  ) {
+  FakeApi api({
+    bool rolesApi = true,
+    FakeHttpError? refuse,
+    Map<String, String>? delivery,
+  }) => FakeApi((RequestOptions request) {
     if (request.method != 'GET') {
       bodies.add('${request.method} ${request.path} ${request.data}');
     }
@@ -128,7 +130,10 @@ void main() {
       'GET /api/v1/roles' => {'items': _roles},
       'POST /api/v1/users' => {
         'user': _user('u5', 'Erika Muster', hasPassword: false),
-        'link': _link,
+        if (delivery == null) 'link': _link else 'delivery': delivery,
+      },
+      'POST /api/v1/users/u4/invitation' => {
+        'delivery': {'email': 'sent', 'sms': 'missing'},
       },
       'PUT /api/v1/users/u2/roles' ||
       'PUT /api/v1/users/u2/role' => _user('u2', 'Ben Feld'),
@@ -299,7 +304,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('pick-abrechnung')));
     await tester.enterText(find.byType(TextField), ' neu@example.de ');
-    await tester.tap(find.text('Anlegen und Link erzeugen'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Zugang anlegen'));
     await tester.pumpAndSettle();
 
     expect(bodies, [
@@ -335,7 +340,7 @@ void main() {
     await tester.tap(find.text(client.name).last);
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'k@example.de');
-    await tester.tap(find.text('Anlegen und Link erzeugen'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Zugang anlegen'));
     await tester.pumpAndSettle();
 
     // One system role goes out as the legacy name both APIs accept.
@@ -364,6 +369,42 @@ void main() {
 
     expect(bodies, ['POST /users/u2/password-reset {}']);
     expect(find.text('Link zum Zurücksetzen'), findsOneWidget);
+  });
+
+  testWidgets('shows partial delivery without a link at 320 px', (
+    tester,
+  ) async {
+    final state = api(delivery: {'email': 'sent', 'sms': 'failed'}).state();
+    await pump(tester, state, width: 320);
+
+    await tester.tap(find.text('Zugang anlegen'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mitarbeiter:in'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(state.employees.first.name).last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'neu@example.de');
+    await tester.tap(find.widgetWithText(FilledButton, 'Zugang anlegen'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('E-Mail · Gesendet'), findsOneWidget);
+    expect(find.text('SMS · Fehlgeschlagen'), findsOneWidget);
+    expect(find.byKey(const Key('password-link')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('resends a pending invitation at 320 px', (tester) async {
+    await pump(tester, api().state(), width: 320);
+
+    await openMenu(tester, 'Dora Neu', 'Einladung erneut senden');
+    await tester.tap(find.widgetWithText(FilledButton, 'Erneut senden'));
+    await tester.pumpAndSettle();
+
+    expect(bodies, ['POST /users/u4/invitation {}']);
+    expect(find.text('E-Mail · Gesendet'), findsOneWidget);
+    expect(find.text('SMS · Nicht hinterlegt'), findsOneWidget);
+    expect(find.byKey(const Key('password-link')), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   test('a link points at the set-password page of the app', () {

@@ -109,23 +109,32 @@ class ImportPreview {
   );
 }
 
-/// A one-time invitation link the import could not deliver itself.
+/// The delivery result for one imported login, with a token for manual delivery.
 class InvitationLink {
   const InvitationLink({
     required this.name,
     required this.email,
     required this.token,
+    this.delivery = const {},
   });
 
   final String name;
   final String email;
   final String token;
+  final Map<String, String> delivery;
 
-  factory InvitationLink.fromJson(Json json) => InvitationLink(
-    name: json['name'] as String? ?? '',
-    email: json['email'] as String? ?? '',
-    token: json['token'] as String? ?? '',
-  );
+  factory InvitationLink.fromJson(Json json) {
+    final delivery = json['delivery'] as Json? ?? const {};
+    return InvitationLink(
+      name: json['name'] as String? ?? '',
+      email: json['email'] as String? ?? '',
+      token: json['token'] as String? ?? '',
+      delivery: {
+        for (final MapEntry(:key, :value) in delivery.entries)
+          if (value is String) key: value,
+      },
+    );
+  }
 }
 
 /// The outcome of one import.
@@ -150,6 +159,9 @@ class ImportResult {
         .map(InvitationLink.fromJson)
         .toList(),
   );
+
+  Iterable<InvitationLink> get fallbackLinks =>
+      invitationLinks.where((link) => link.token.isNotEmpty);
 }
 
 /// A saved column mapping. It holds column headers and target fields only.

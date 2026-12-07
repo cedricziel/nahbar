@@ -110,12 +110,10 @@ func main() {
 	if err := server.Shutdown(shutdownCtx); err != nil {
 		slog.Error("shutdown failed", "error", err)
 	}
-	// Requests are done; write the access log entries still in the buffer. Close
-	// gets its own time: Shutdown may have used up the context above, and the
-	// pool, closed by the deferred pool.Close, outlives the writer.
+	// Give pending resets and the access log their own time before closing the pool.
 	closeCtx, cancelClose := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancelClose()
 	if err := app.Close(closeCtx); err != nil {
-		slog.Error("access log not fully written", "error", err)
+		slog.Error("API shutdown incomplete", "error", err)
 	}
 }

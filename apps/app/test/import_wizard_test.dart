@@ -153,23 +153,29 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('imports and downloads the undelivered invitation links', (
+  testWidgets('shows all delivery results and exports only fallback links', (
     tester,
   ) async {
     final service = FakeImportService(
       preview: previewWith(errors: const [], errorRows: 0),
-      result: const ImportResult(
-        imported: 12,
-        accounts: 12,
-        errors: [],
-        invitationLinks: [
-          InvitationLink(
-            name: 'Petra Muster',
-            email: 'petra@example.invalid',
-            token: 'tok-einmal',
-          ),
+      result: ImportResult.fromJson({
+        'imported': 12,
+        'accounts': 12,
+        'errors': [],
+        'invitationLinks': [
+          {
+            'name': 'Petra Muster',
+            'email': 'petra@example.invalid',
+            'token': 'tok-einmal',
+            'delivery': {'email': 'failed', 'sms': 'missing'},
+          },
+          {
+            'name': 'Erika Muster',
+            'email': 'erika@example.invalid',
+            'delivery': {'email': 'sent', 'sms': 'failed'},
+          },
         ],
-      ),
+      }),
     );
     final saved = <Download>[];
     tester.view.physicalSize = const Size(320, 900);
@@ -198,6 +204,11 @@ void main() {
     expect(service.runs, 1);
     expect(find.text('12 Mitarbeitende importiert.'), findsOneWidget);
     expect(find.textContaining('Einladungen konnten nicht'), findsOneWidget);
+    expect(find.text('Erika Muster'), findsOneWidget);
+    expect(
+      find.text('E-Mail · Gesendet\nSMS · Fehlgeschlagen'),
+      findsOneWidget,
+    );
 
     await tester.tap(find.text('Linkliste herunterladen'));
     await tester.pumpAndSettle();
@@ -206,6 +217,7 @@ void main() {
     expect(csv, contains('petra@example.invalid'));
     expect(csv, contains('tok-einmal'));
     expect(csv, contains('passwort-festlegen'));
+    expect(csv, isNot(contains('erika@example.invalid')));
     expect(tester.takeException(), isNull);
   });
 }
