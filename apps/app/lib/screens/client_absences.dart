@@ -86,7 +86,11 @@ class _ClientAbsencesCardState extends State<ClientAbsencesCard> {
   @override
   void initState() {
     super.initState();
-    _load();
+    // The load notifies listeners before it awaits, so calling it here would
+    // rebuild the page while it is still building.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _load();
+    });
   }
 
   Future<void> _load() async {
