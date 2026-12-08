@@ -231,6 +231,34 @@ func TestClientQuestionsRunTheClientToolsOnOwnData(t *testing.T) {
 	}
 }
 
+// Story: assistent: Kunde fragt nach eigenen Rechnungen
+func TestClientQuestionsRouteToTheClientToolsWithoutAModel(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	other := e.addClient(t, fx)
+	invoice := func(clientID, number string) string {
+		return e.scalar(t, `INSERT INTO invoices (tenant_id, client_id, number, period_start, period_end, status, subtotal_cents, total_cents)
+			VALUES ($1,$2,$3,'2030-03-01','2030-03-31','issued',5000,5000) RETURNING id::text`, fx.ID, clientID, number)
+	}
+	own := invoice(fx.ClientID, "R-1")
+	invoice(other, "R-2")
+	ownVisit := e.addVisitOn(t, fx, fx.ClientID, fx.EmployeeID, 1, true)
+	e.addVisitOn(t, fx, other, fx.EmployeeID, 1, true)
+
+	for _, tc := range []struct{ message, tool, key, want string }{
+		{"Wo sind meine Rechnungen?", "list_my_invoices", "invoices", own},
+		{"Wann kommt der nächste Einsatz?", "list_my_visits", "visits", ownVisit},
+	} {
+		call := firstToolCall(t, e.chatRules(t, fx.Tokens["client"], tc.message))
+		if call["name"] != tc.tool || call["error"] != nil {
+			t.Fatalf("%s: %v", tc.message, call)
+		}
+		if got := ids(t, call["result"].(map[string]any), tc.key); !sameSet(got, tc.want) {
+			t.Fatalf("%s: %v, want only %s", tc.message, got, tc.want)
+		}
+	}
+}
+
 // Story: assistent: Feldkraft bleibt bei den eigenen Daten
 func TestFieldStaffCannotChangeForeignAbsencesOrStatementsThroughTheAssistant(t *testing.T) {
 	e := newEnv(t)

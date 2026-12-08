@@ -37,7 +37,7 @@ func TestHelpListsOnlyTheToolsAndExamplesOfTheRole(t *testing.T) {
 				t.Fatalf("no example in %s", reply)
 			}
 			for _, m := range shown {
-				if name, _ := routeIntent(m[1]); !slices.Contains(available, name) {
+				if name, _ := routeIntent(m[1], toolsFor(legacyCaller(role))); !slices.Contains(available, name) {
 					t.Errorf("the example %q triggers %s, which %s may not use", m[1], name, role)
 				}
 			}

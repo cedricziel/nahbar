@@ -100,7 +100,7 @@ func (s *Server) ruleBasedChat(r *http.Request, message, role string, available 
 		return assistantChatResponse{Reply: helpText(role, available), ToolCalls: []assistantToolCall{}}
 	}
 
-	name, args := routeIntent(message)
+	name, args := routeIntent(message, available)
 	result, err := s.runTool(r, name, args)
 	call := assistantToolCall{Name: name, Arguments: args}
 	if err != nil {
@@ -114,10 +114,19 @@ func (s *Server) ruleBasedChat(r *http.Request, message, role string, available 
 	return assistantChatResponse{Reply: summarize(name, result), ToolCalls: []assistantToolCall{call}}
 }
 
-func routeIntent(message string) (string, map[string]any) {
+// routeIntent maps a message to a tool. Clients only own the list_my_* tools,
+// so their invoice and visit questions route there instead of to the staff tools.
+func routeIntent(message string, available []Tool) (string, map[string]any) {
 	msg := strings.ToLower(message)
 	args := map[string]any{}
+	has := func(name string) bool {
+		return slices.ContainsFunc(available, func(t Tool) bool { return t.Name == name })
+	}
 	switch {
+	case (strings.Contains(msg, "rechnung") || strings.Contains(msg, "mahn")) && has("list_my_invoices") && !has("list_open_invoices"):
+		return "list_my_invoices", args
+	case (strings.Contains(msg, "termin") || strings.Contains(msg, "einsatz") || strings.Contains(msg, "einsätze")) && has("list_my_visits") && !has("list_today_visits"):
+		return "list_my_visits", args
 	case strings.Contains(msg, "budget"):
 		return "budget_warnings", args
 	case strings.Contains(msg, "urlaub") && (strings.Contains(msg, "genehm") || strings.Contains(msg, "freig")):
@@ -225,6 +234,27 @@ func summarize(name string, result any) string {
 			fmt.Fprintf(&b, " %v über %v.", row["number"], euroFromCents(row["amountCents"]))
 		}
 		return b.String()
+	case "list_my_invoices":
+		items := toSlice(m["invoices"])
+		if len(items) == 0 {
+			return "Es liegen keine Rechnungen für dich vor."
+		}
+		var b strings.Builder
+		fmt.Fprintf(&b, "%d Rechnungen:", len(items))
+		for i, it := range items {
+			if i >= 5 {
+				break
+			}
+			row, _ := it.(map[string]any)
+			fmt.Fprintf(&b, " %v über %v.", row["number"], euroFromCents(row["totalCents"]))
+		}
+		return b.String()
+	case "list_my_visits":
+		items := toSlice(m["visits"])
+		if len(items) == 0 {
+			return "In den nächsten 30 Tagen sind keine Einsätze geplant."
+		}
+		return fmt.Sprintf("In den nächsten 30 Tagen sind %d Einsätze geplant.", len(items))
 	case "list_trips":
 		return fmt.Sprintf("Im laufenden Monat: %v Fahrten, %v km, %v Erstattung.", m["count"], m["kilometers"], euroFromCents(m["amountCents"]))
 	case "approve_travel_statement":
@@ -287,6 +317,8 @@ var helpExamples = []struct{ tool, phrase string }{
 	{"list_today_visits", "Welche Einsätze sind heute?"},
 	{"approve_absence", "Genehmige den Urlaub von Sabine Vogt"},
 	{"dashboard_summary", "Wie ist die Auslastung?"},
+	{"list_my_invoices", "Wo sind meine Rechnungen?"},
+	{"list_my_visits", "Wann kommt der nächste Einsatz?"},
 	{"whoami", "Wer bin ich?"},
 }
 
