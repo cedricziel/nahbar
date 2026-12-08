@@ -227,6 +227,7 @@ void main() {
       expect(find.byType(Switch), findsNWidgets(2));
     });
 
+    // Story: webhooks: Andere Rolle
     testWidgets('pdl does not see the Webhooks tab', (tester) async {
       resize(tester, 1600);
       appState = await connected(tester, role: 'pdl');
@@ -319,6 +320,7 @@ void main() {
       expect(save().onPressed, isNotNull);
     });
 
+    // Story: webhooks: Geheimnis kopieren
     testWidgets('shows the secret once with a copy button', (tester) async {
       await openForm(tester);
 
