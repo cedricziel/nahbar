@@ -122,6 +122,52 @@ func (e actionEnv) requestAbsence(req absenceRequest) (Absence, *actionError) {
 	return item, nil
 }
 
+// approveAbsence grants a requested absence. A vacation must fit the
+// employee's remaining balance for its year.
+func (e actionEnv) approveAbsence(id string) (Absence, *actionError) {
+	c := e.Claims
+	if !mustUUID(id) {
+		return Absence{}, refuse(http.StatusBadRequest, "invalid absence id")
+	}
+	var (
+		employeeID, absenceType, status, team string
+		days                                  float64
+		start                                 time.Time
+	)
+	err := e.Q.QueryRow(e.Ctx, `
+		SELECT a.employee_id::text, a.type, a.status, a.days, a.start_date, e.team
+		FROM absences a JOIN employees e ON e.id=a.employee_id
+		WHERE a.tenant_id=$1 AND a.id=$2`, c.TenantID, id).
+		Scan(&employeeID, &absenceType, &status, &days, &start, &team)
+	if err != nil {
+		return Absence{}, refuse(http.StatusNotFound, "absence not found")
+	}
+	if !canManageTeam(c, "abwesenheiten.freigeben", team, employeeID) {
+		return Absence{}, refuse(http.StatusForbidden, "absence is not in your team")
+	}
+	if status != "requested" {
+		return Absence{}, refuse(http.StatusConflict, "only requested absences can be approved")
+	}
+	if absenceType == "vacation" {
+		balance, err := loadVacationBalance(e.Ctx, e.Q, c.TenantID, employeeID, start.Year())
+		if err != nil {
+			return Absence{}, refuse(http.StatusInternalServerError, "could not check vacation balance")
+		}
+		if days > balance.Remaining() {
+			return Absence{}, insufficientBalance(days, balance.Remaining())
+		}
+	}
+	tag, err := e.Q.Exec(e.Ctx, `
+		UPDATE absences SET status='approved', decided_at=now(), decided_by=$1
+		WHERE tenant_id=$2 AND id=$3 AND status='requested'`, nilIfEmpty(c.UserID), c.TenantID, id)
+	if err != nil || tag.RowsAffected() == 0 {
+		return Absence{}, refuse(http.StatusConflict, "absence could not be approved")
+	}
+	e.audit("approve", "absence", id, map[string]any{"status": "requested"}, map[string]any{"status": "approved"})
+	item, _ := e.loadAbsence(id)
+	return item, nil
+}
+
 // rejectAbsence turns a requested absence into a rejected one. A blank reason
 // becomes the default text.
 func (e actionEnv) rejectAbsence(id, reason string) (Absence, *actionError) {

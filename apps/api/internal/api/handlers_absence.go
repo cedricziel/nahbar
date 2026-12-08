@@ -106,54 +106,11 @@ func (s *Server) createAbsence(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) approveAbsence(w http.ResponseWriter, r *http.Request) {
-	c := claimsFrom(r.Context())
-	id := chi.URLParam(r, "id")
-	if !mustUUID(id) {
-		fail(w, http.StatusBadRequest, "invalid absence id")
+	item, aerr := s.env(r).approveAbsence(chi.URLParam(r, "id"))
+	if aerr != nil {
+		aerr.write(w)
 		return
 	}
-	var (
-		employeeID, absenceType, status, team string
-		days                                  float64
-		start                                 time.Time
-	)
-	err := s.q(r).QueryRow(r.Context(), `
-		SELECT a.employee_id::text, a.type, a.status, a.days, a.start_date, e.team
-		FROM absences a JOIN employees e ON e.id=a.employee_id
-		WHERE a.tenant_id=$1 AND a.id=$2`, c.TenantID, id).
-		Scan(&employeeID, &absenceType, &status, &days, &start, &team)
-	if err != nil {
-		fail(w, http.StatusNotFound, "absence not found")
-		return
-	}
-	if !canManageTeam(c, "abwesenheiten.freigeben", team, employeeID) {
-		fail(w, http.StatusForbidden, "absence is not in your team")
-		return
-	}
-	if status != "requested" {
-		fail(w, http.StatusConflict, "only requested absences can be approved")
-		return
-	}
-	if absenceType == "vacation" {
-		balance, err := s.vacationBalance(r, c.TenantID, employeeID, start.Year())
-		if err != nil {
-			fail(w, http.StatusInternalServerError, "could not check vacation balance")
-			return
-		}
-		if days > balance.Remaining() {
-			failInsufficientBalance(w, days, balance.Remaining())
-			return
-		}
-	}
-	tag, err := s.q(r).Exec(r.Context(), `
-		UPDATE absences SET status='approved', decided_at=now(), decided_by=$1
-		WHERE tenant_id=$2 AND id=$3 AND status='requested'`, nilIfEmpty(c.UserID), c.TenantID, id)
-	if err != nil || tag.RowsAffected() == 0 {
-		fail(w, http.StatusConflict, "absence could not be approved")
-		return
-	}
-	s.audit(r, "approve", "absence", id, map[string]any{"status": "requested"}, map[string]any{"status": "approved"})
-	item, _ := scanAbsence(s.q(r).QueryRow(r.Context(), absenceSelect+" WHERE a.tenant_id=$1 AND a.id=$2", c.TenantID, id))
 	writeJSON(w, http.StatusOK, item)
 }
 

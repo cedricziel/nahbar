@@ -541,19 +541,11 @@ func runApproveAbsence(tc *ToolContext, args map[string]any) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	var start, end string
-	err = tc.Q.QueryRow(tc.Ctx, `
-		UPDATE absences SET status='approved', decided_at=now(), decided_by=$3
-		WHERE id=$1 AND tenant_id=$2 AND status='requested'
-		RETURNING to_char(start_date,'DD.MM.YYYY'), to_char(end_date,'DD.MM.YYYY')`,
-		absence.ID, tc.TenantID, tc.Claims.UserID).Scan(&start, &end)
-	if err == pgx.ErrNoRows {
-		return nil, fmt.Errorf("kein offener Urlaubsantrag gefunden")
+	item, aerr := tc.env().approveAbsence(absence.ID)
+	if aerr != nil {
+		return nil, toolRefusal(aerr)
 	}
-	if err != nil {
-		return nil, err
-	}
-	return map[string]any{"approved": true, "id": absence.ID, "employee": absence.Name, "start": start, "end": end}, nil
+	return map[string]any{"approved": true, "id": item.ID, "employee": absence.Name, "start": germanDate(item.StartDate), "end": germanDate(item.EndDate)}, nil
 }
 
 func runOpenInvoices(tc *ToolContext, _ map[string]any) (any, error) {
@@ -624,20 +616,12 @@ func runApproveTravelStatement(tc *ToolContext, args map[string]any) (any, error
 	if err != nil {
 		return nil, err
 	}
-	var start, end string
-	var cents int
-	err = tc.Q.QueryRow(tc.Ctx, `
-		UPDATE travel_statements SET status='approved', approved_at=now(), approved_by=$3
-		WHERE id=$1 AND tenant_id=$2 AND status='submitted'
-		RETURNING to_char(period_start,'DD.MM.YYYY'), to_char(period_end,'DD.MM.YYYY'), total_cents`,
-		statement.ID, tc.TenantID, tc.Claims.UserID).Scan(&start, &end, &cents)
-	if err == pgx.ErrNoRows {
-		return nil, fmt.Errorf("keine eingereichte Fahrtkostenabrechnung gefunden")
+	item, aerr := tc.env().approveTravelStatement(statement.ID)
+	if aerr != nil {
+		return nil, toolRefusal(aerr)
 	}
-	if err != nil {
-		return nil, err
-	}
-	return map[string]any{"approved": true, "id": statement.ID, "employee": statement.Name, "period": start + " – " + end, "amountCents": cents}, nil
+	return map[string]any{"approved": true, "id": item.ID, "employee": statement.Name,
+		"period": germanDate(item.PeriodStart) + " – " + germanDate(item.PeriodEnd), "amountCents": item.TotalCents}, nil
 }
 
 func runPlanVisit(tc *ToolContext, args map[string]any) (any, error) {
@@ -725,3 +709,12 @@ func newAPIKey() (string, string, error) {
 }
 
 func hashAPIKey(key string) string { return auth.HashToken(key) }
+
+// germanDate turns YYYY-MM-DD into DD.MM.YYYY and leaves anything else as it is.
+func germanDate(iso string) string {
+	t, err := time.Parse("2006-01-02", iso)
+	if err != nil {
+		return iso
+	}
+	return t.Format("02.01.2006")
+}
