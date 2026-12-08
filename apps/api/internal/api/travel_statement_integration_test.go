@@ -5,6 +5,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"matthias/api/internal/pdf/pdftest"
 )
 
 func (e *itEnv) addTrip(t *testing.T, fx tenantFx, date, from, to string, km float64, cents int) {
@@ -31,6 +33,7 @@ func (e *itEnv) raw(method, path, token string) *httptest.ResponseRecorder {
 // Story: fahrtkosten: Erneut einreichen nach Korrektur
 // Story: fahrtkosten: Ungültiger Statuswechsel
 // Story: fahrtkosten: Export nicht genehmigter Abrechnungen
+// Story: fahrtkosten: PDF einer Abrechnung
 func TestTravelStatementLifecycle(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -92,6 +95,12 @@ func TestTravelStatementLifecycle(t *testing.T) {
 	pdf := e.raw("GET", path+"/export.pdf", fx.Tokens["field"])
 	if pdf.Code != 200 || pdf.Header().Get("Content-Type") != "application/pdf" || !strings.HasPrefix(pdf.Body.String(), "%PDF") {
 		t.Fatalf("pdf export: %d %s", pdf.Code, pdf.Header())
+	}
+	text := pdftest.Text(pdf.Body.Bytes())
+	for _, want := range []string{"Erika Muster", "Team A", "01.05.2030", "0,30", "Büro", "Karl Kunde", "8,0", "2,40"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("travel statement PDF is missing %q\n%s", want, text)
+		}
 	}
 	other := e.addEmployee(t, fx.ID, "Team A")
 	e.exec(t, `INSERT INTO users (tenant_id, email, password_hash, name, role, team, employee_id)
