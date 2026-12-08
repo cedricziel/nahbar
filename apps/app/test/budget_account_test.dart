@@ -105,6 +105,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    // Story: budgetkonto: Hinweis auf verfallenden Übertrag
     testWidgets('the client detail shows the yearly account at ${width}px', (
       tester,
     ) async {
