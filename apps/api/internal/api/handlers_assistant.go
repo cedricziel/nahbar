@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -279,9 +280,32 @@ func warningsText(v any) string {
 	return " Hinweise: " + strings.Join(warnings, "; ") + "."
 }
 
+// helpExamples are phrases the rule-based router understands, each bound to the
+// tool it triggers, so help offers a role only what that role may run.
+var helpExamples = []struct{ tool, phrase string }{
+	{"budget_warnings", "Zeige die Budget-Warnungen"},
+	{"list_today_visits", "Welche Einsätze sind heute?"},
+	{"approve_absence", "Genehmige den Urlaub von Sabine Vogt"},
+	{"dashboard_summary", "Wie ist die Auslastung?"},
+	{"whoami", "Wer bin ich?"},
+}
+
 func helpText(role string, tools []Tool) string {
-	names := toolNames(tools)
-	return fmt.Sprintf("Ich arbeite mit deinen Rechten als %v. Verfügbar sind: %v. Frag z. B. „Zeige die Budget-Warnungen“, „Welche Einsätze sind heute?“, „Genehmige den Urlaub von Sabine Vogt“ oder „Wie ist die Auslastung?“", role, names)
+	var examples []string
+	for _, ex := range helpExamples {
+		if slices.ContainsFunc(tools, func(t Tool) bool { return t.Name == ex.tool }) {
+			examples = append(examples, "„"+ex.phrase+"“")
+		}
+	}
+	return fmt.Sprintf("Ich arbeite mit deinen Rechten als %v. Verfügbar sind: %v. Frag z. B. %s.", role, toolNames(tools), joinOr(examples))
+}
+
+// joinOr writes "a, b oder c".
+func joinOr(items []string) string {
+	if len(items) < 2 {
+		return strings.Join(items, "")
+	}
+	return strings.Join(items[:len(items)-1], ", ") + " oder " + items[len(items)-1]
 }
 
 func toolNames(tools []Tool) string {
