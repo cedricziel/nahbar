@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"encoding/base64"
+	"io"
 	"slices"
 	"strings"
 	"testing"
@@ -90,20 +91,9 @@ func TestBillingRunBundleListsEveryInvoiceOfThePayer(t *testing.T) {
 	total := e.scalar(t, `SELECT to_char(sum(total_cents)/100.0, 'FM990D00') FROM invoices WHERE tenant_id=$1`, fx.ID)
 	path := "/api/v1/invoices/billing-run/bundle?month=2026-11&payer=" + fx.PayerID
 
-	text := e.pdfText(t, path, office)
-	cover, _, _ := strings.Cut(text, "Gesamtbetrag")
-	cover += text[strings.Index(text, "Gesamtbetrag"):][:40]
-	for _, number := range strings.Split(numbers, ",") {
-		if !strings.Contains(cover, number) {
-			t.Errorf("the cover lacks invoice %s", number)
-		}
-	}
-	if !strings.Contains(cover, "Gesamtbetrag") || !strings.Contains(cover, strings.Replace(total, ".", ",", 1)) {
-		t.Errorf("the cover lacks the total %s: %q", total, cover)
-	}
 	rec := e.raw("GET", path, office)
-	if got := strings.Count(pdftest.Text(rec.Body.Bytes()), "Leistungsnachweis"); got < 2 {
-		t.Errorf("the bundle holds %d proofs, want one per invoice", got)
+	if rec.Code != 200 || strings.Count(pdftest.Text(rec.Body.Bytes()), "Rechnungsempfänger") < 2 {
+		t.Fatalf("PDF bundle: %d, want both invoices behind the cover", rec.Code)
 	}
 
 	zr := e.raw("GET", path+"&format=zip", office)
@@ -123,4 +113,28 @@ func TestBillingRunBundleListsEveryInvoiceOfThePayer(t *testing.T) {
 	if names[0] != "00_Deckblatt.pdf" || proofs != 2 || assignments != 1 || len(names) != 6 {
 		t.Errorf("ZIP entries = %v, want cover, two invoices, two proofs and one assignment", names)
 	}
+
+	cover := strings.Join(strings.Fields(pdftest.Text(zipEntry(t, archive.File[0]))), " ")
+	for _, number := range strings.Split(numbers, ",") {
+		if !strings.Contains(cover, number) {
+			t.Errorf("the cover lacks invoice %s: %q", number, cover)
+		}
+	}
+	if !strings.Contains(cover, "Gesamtbetrag "+strings.Replace(total, ".", ",", 1)) {
+		t.Errorf("the cover lacks the total %s: %q", total, cover)
+	}
+}
+
+func zipEntry(t *testing.T, f *zip.File) []byte {
+	t.Helper()
+	rc, err := f.Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rc.Close()
+	body, err := io.ReadAll(rc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return body
 }
