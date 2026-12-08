@@ -24,6 +24,7 @@ GoRouter fakeRouter(String initial) => GoRouter(
       '/dashboard',
       '/clients/:id',
       '/visits/:id',
+      '/invoices/:id',
       ...pageAccess.keys.where((p) => p != '/field'),
     ])
       GoRoute(

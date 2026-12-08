@@ -49,6 +49,7 @@ void main() {
     );
   });
 
+  // Story: bedienbare-oberflaeche: Gefilterte Kundenliste exportieren
   testWidgets('the export follows the search and the filters', (tester) async {
     await pumpClients(tester);
     final kept = appState.clients.first;

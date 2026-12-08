@@ -54,6 +54,7 @@ void main() {
     return schedule;
   }
 
+  // Story: bedienbare-oberflaeche: Einsatz für einen Kunden planen
   testWidgets('"Einsatz planen" opens the schedule filtered to the client', (
     tester,
   ) async {
@@ -78,6 +79,7 @@ void main() {
     expect(schedule.value?.queryParameters, {'employee': employee.id});
   });
 
+  // Story: bedienbare-oberflaeche: Urlaub für eine Person eintragen
   testWidgets('"Urlaub eintragen" preselects the person', (tester) async {
     final employee = appState.employees[1];
     await pumpAt(tester, '/employees/${employee.id}');

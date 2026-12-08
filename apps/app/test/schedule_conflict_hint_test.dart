@@ -76,6 +76,7 @@ void main() {
     return absence;
   }
 
+  // Story: bedienbare-oberflaeche: Keine betroffenen Einsätze
   testWidgets('no conflict card without absences over planned visits', (
     tester,
   ) async {
@@ -86,6 +87,7 @@ void main() {
     expect(find.textContaining('Konflikt'), findsNothing);
   });
 
+  // Story: bedienbare-oberflaeche: Krankmeldung über geplanten Einsätzen
   testWidgets('names the absent staff and offers a substitute for the visits', (
     tester,
   ) async {
@@ -124,6 +126,7 @@ void main() {
     expect(find.text('ZIEL /vacation'), findsOneWidget);
   });
 
+  // Story: bedienbare-oberflaeche: Vertretung gefunden
   testWidgets('a handed-over visit resolves the conflict', (tester) async {
     final slot = soleSlot();
     absenceOver(slot);
