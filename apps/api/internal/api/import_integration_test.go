@@ -447,3 +447,56 @@ func TestCsvImportKeepsAnExplicitlyUnmappedFieldUnmapped(t *testing.T) {
 		t.Fatalf("preview row = %v, want an empty city", row)
 	}
 }
+
+// Story: csv-import: Kostenträger wird zugeordnet
+// Story: csv-import: Privatversichert ist Selbstzahler
+// Story: csv-import: Unbekannter Kostenträger
+func TestCsvImportMapsTheInsurerToAPayer(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	office := fx.Tokens["office"]
+	tkID := e.scalar(t, `INSERT INTO payers (tenant_id, name, type) VALUES ($1,'Techniker Krankenkasse','pflegekasse') RETURNING id::text`, fx.ID)
+	e.scalar(t, `INSERT INTO payers (tenant_id, name, type) VALUES ($1,'DAK-Gesundheit','pflegekasse') RETURNING id::text`, fx.ID)
+	mapping := map[string]string{"lastName": "Nachname", "firstName": "Vorname", "birthDate": "Geb.-Datum", "payer": "Krankenkasse"}
+	payersBefore := e.scalar(t, `SELECT count(*)::text FROM payers WHERE tenant_id=$1`, fx.ID)
+
+	good := "Nachname;Vorname;Geb.-Datum;Krankenkasse\n" +
+		"Eins;Kunde;01.02.1940;techniker krankenkasse\n" +
+		"Zwei;Kunde;01.02.1940;DAK Gesundheit\n" +
+		"Drei;Kunde;01.02.1940;Privatversichert\n" +
+		"Vier;Kunde;01.02.1940;\n"
+	e.expect(t, http.StatusOK, "POST", "/api/v1/import/clients", office, importPayload("kunden.csv", good, mapping, ""))
+	if got := e.scalar(t, `SELECT payer_id::text FROM clients WHERE tenant_id=$1 AND last_name='Eins'`, fx.ID); got != tkID {
+		t.Fatalf("payer of Eins = %q, want %q", got, tkID)
+	}
+	if got := e.scalar(t, `SELECT p.name FROM clients c JOIN payers p ON p.id=c.payer_id WHERE c.tenant_id=$1 AND c.last_name='Zwei'`, fx.ID); got != "DAK-Gesundheit" {
+		t.Fatalf("payer of Zwei = %q", got)
+	}
+	for _, name := range []string{"Drei", "Vier"} {
+		if got := e.scalar(t, `SELECT coalesce(payer_id::text,'') || '/' || billing_mode FROM clients WHERE tenant_id=$1 AND last_name=$2`, fx.ID, name); got != "/private" {
+			t.Fatalf("%s: payer/billing = %q, want a self-payer", name, got)
+		}
+	}
+	if n := e.scalar(t, `SELECT count(*)::text FROM payers WHERE tenant_id=$1`, fx.ID); n != payersBefore {
+		t.Fatalf("import created a payer: %s payers, was %s", n, payersBefore)
+	}
+
+	bad := "Nachname;Vorname;Geb.-Datum;Krankenkasse\n" +
+		"Fuenf;Kunde;01.02.1940;Techniker Krankenkasse\n" +
+		"Sechs;Kunde;01.02.1940;TK\n"
+	preview := e.expect(t, http.StatusOK, "POST", "/api/v1/import/clients/preview", office, importPayload("bad.csv", bad, mapping, ""))
+	issue := findImportIssue(importErrors(t, preview), 2)
+	if issue == nil || issue["column"] != "Krankenkasse" || issue["reason"] != "Kostenträger nicht gefunden" {
+		t.Fatalf("issue for the unknown insurer = %v", issue)
+	}
+	if preview["rows"].([]any)[0].(map[string]any)["Kostenträger"] != "Techniker Krankenkasse" {
+		t.Fatalf("preview row = %v", preview["rows"])
+	}
+	out := e.expect(t, http.StatusUnprocessableEntity, "POST", "/api/v1/import/clients", office, importPayload("bad.csv", bad, mapping, ""))
+	if findImportIssue(importErrors(t, out), 2) == nil {
+		t.Fatalf("import did not refuse the unknown insurer: %v", out)
+	}
+	if n := e.scalar(t, `SELECT count(*)::text FROM clients WHERE tenant_id=$1 AND last_name IN ('Fuenf','Sechs')`, fx.ID); n != "0" {
+		t.Fatalf("a refused file left %s clients", n)
+	}
+}

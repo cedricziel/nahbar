@@ -353,8 +353,10 @@ Phase 1 · Jobs J5, J12 · 4/4 AK erfüllt
 - ✅ **AK1** Kunden per CSV-Import übernehmen, mit Feld-Mapping und Vorschau.
   - ✅ [csv-import: Blatt der Arbeitsmappe wählen](../../openspec/changes/csv-import-excel/specs/csv-import/spec.md)
   - ✅ [csv-import: Excel-Datei hochladen](../../openspec/changes/csv-import-excel/specs/csv-import/spec.md)
+  - ✅ [csv-import: Kostenträger wird zugeordnet](../../openspec/changes/csv-import-kostentraeger/specs/csv-import/spec.md)
   - ✅ [csv-import: Kunden importieren](../../openspec/changes/csv-import/specs/csv-import/spec.md)
   - ✅ [csv-import: Pflichtfeld ohne Spalte](../../openspec/changes/csv-import/specs/csv-import/spec.md)
+  - ✅ [csv-import: Privatversichert ist Selbstzahler](../../openspec/changes/csv-import-kostentraeger/specs/csv-import/spec.md)
   - ✅ [csv-import: Spalten zuordnen und Vorschau](../../openspec/changes/csv-import/specs/csv-import/spec.md)
 - ✅ **AK2** Laufende Einsatzpläne per CSV-Import übernehmen.
   - ✅ [csv-import: Laufende Serien importieren](../../openspec/changes/csv-import/specs/csv-import/spec.md)
@@ -365,6 +367,7 @@ Phase 1 · Jobs J5, J12 · 4/4 AK erfüllt
   - ✅ [csv-import: Bestehender Kunde in der Datei](../../openspec/changes/csv-import/specs/csv-import/spec.md)
   - ✅ [csv-import: Eine fehlerhafte Zeile verhindert den Import](../../openspec/changes/csv-import/specs/csv-import/spec.md)
   - ✅ [csv-import: Serie mit unbekanntem Kunden](../../openspec/changes/csv-import/specs/csv-import/spec.md)
+  - ✅ [csv-import: Unbekannter Kostenträger](../../openspec/changes/csv-import-kostentraeger/specs/csv-import/spec.md)
 
 ### S20: Rollen und Rechte
 
