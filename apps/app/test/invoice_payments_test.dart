@@ -137,6 +137,7 @@ void main() {
   }
 
   for (final width in [1280.0, 320.0]) {
+    // Story: zahlungseingang: Teilzahlung in der App
     testWidgets('a partial payment leaves the rest open at $width px', (
       tester,
     ) async {

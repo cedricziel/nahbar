@@ -72,7 +72,15 @@ Future<({AppState state, List<String> requests, List<Map> bodies})> _live(
               'monthlyRateCents': 13100,
               'accruedCents': 39300,
               'billedCents': 0,
-              'availableCents': 39300,
+              // The server takes use at other providers off the balance.
+              'availableCents':
+                  39300 -
+                  adjustments
+                      .where((a) => a['kind'] == 'external_use')
+                      .fold<int>(
+                        0,
+                        (sum, a) => sum + (a['amountCents'] as int),
+                      ),
             },
           },
         ],
@@ -105,7 +113,15 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: buildNahbarTheme(),
-        home: const Scaffold(body: ClientDetailPage(clientId: 'c1')),
+        home: Scaffold(
+          // The shell rebuilds its pages when the app state changes.
+          body: ListenableBuilder(
+            listenable: live.state,
+            // Not const: an identical widget would not be rebuilt.
+            // ignore: prefer_const_constructors
+            builder: (_, _) => ClientDetailPage(clientId: 'c1'),
+          ),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -113,6 +129,7 @@ void main() {
   }
 
   for (final width in [1280.0, 320.0]) {
+    // Story: budgetkonto: Fremdnutzung in der App erfassen
     testWidgets('use at other providers is recorded at $width px', (
       tester,
     ) async {
@@ -144,6 +161,11 @@ void main() {
       });
       expect(find.text('Haushaltshilfe Müller'), findsOneWidget);
       expect(find.text(euro(12050, precise: true)), findsWidgets);
+      expect(live.state.clients.single.account.availableCents, 39300 - 12050);
+      expect(
+        find.textContaining('${euro(39300 - 12050, precise: true)} verfügbar'),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
     });
 
