@@ -140,7 +140,7 @@ func (s *Server) sendPasswordReset(ctx context.Context, requestID string, req fo
 			SELECT CASE WHEN $4 = 'email' THEN u.email ELSE password_reset_phone(e.phone) END
 			FROM users u LEFT JOIN employees e ON e.id = u.employee_id
 			WHERE u.id=$1 AND u.active AND u.password_hash IS NOT NULL
-			  AND (e.exit_date IS NULL OR e.exit_date >= (now() AT TIME ZONE 'Europe/Berlin')::date)
+			  AND (e.exit_date IS NULL OR e.exit_date >= CURRENT_DATE)
 			  AND ($2 = '' OR lower(u.email) = $2)
 			  AND ($3 = '' OR password_reset_phone(e.phone) = $3)
 			  AND ($4 = 'email' OR password_reset_phone(e.phone) IS NOT NULL)`,
