@@ -19,7 +19,7 @@ import (
 // changes committed so far into deliveries.
 func (e *itEnv) dispatch(t *testing.T) {
 	t.Helper()
-	if _, err := webhooks.NewDispatcher(e.app).RunOnce(context.Background()); err != nil {
+	if _, err := webhooks.NewDispatcher(e.app, 0).RunOnce(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 }

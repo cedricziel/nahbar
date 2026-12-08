@@ -82,6 +82,9 @@ type Config struct {
 	WebhookWorkerEnabled bool
 	// WebhookPollInterval is how often the worker looks for due deliveries.
 	WebhookPollInterval time.Duration
+	// WebhookDispatchTimeout bounds one round of the dispatcher that turns
+	// changes into deliveries.
+	WebhookDispatchTimeout time.Duration
 	// WebhookAllowPrivateTargets lifts the https and address checks of webhook
 	// targets. Tests and local development only.
 	WebhookAllowPrivateTargets bool
@@ -141,6 +144,7 @@ func Load() Config {
 
 		WebhookWorkerEnabled:       envBool("WEBHOOK_WORKER_ENABLED", true),
 		WebhookPollInterval:        envDuration("WEBHOOK_POLL_INTERVAL", 5*time.Second),
+		WebhookDispatchTimeout:     envDuration("WEBHOOK_DISPATCH_TIMEOUT", 30*time.Second),
 		WebhookAllowPrivateTargets: envBool("WEBHOOK_ALLOW_PRIVATE_TARGETS", false),
 		TestClock:                  envBool("TEST_CLOCK", false),
 
