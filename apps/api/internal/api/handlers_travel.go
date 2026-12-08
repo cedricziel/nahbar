@@ -409,36 +409,11 @@ func (s *Server) submitTravelStatement(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) approveTravelStatement(w http.ResponseWriter, r *http.Request) {
-	c := claimsFrom(r.Context())
-	id := chi.URLParam(r, "id")
-	if !mustUUID(id) {
-		fail(w, http.StatusBadRequest, "invalid travel statement id")
+	item, aerr := s.env(r).approveTravelStatement(chi.URLParam(r, "id"))
+	if aerr != nil {
+		aerr.write(w)
 		return
 	}
-	var employeeID, status, team string
-	if err := s.q(r).QueryRow(r.Context(), `
-		SELECT ts.employee_id::text, ts.status, e.team FROM travel_statements ts
-		JOIN employees e ON e.id=ts.employee_id
-		WHERE ts.tenant_id=$1 AND ts.id=$2`, c.TenantID, id).Scan(&employeeID, &status, &team); err != nil {
-		fail(w, http.StatusNotFound, "travel statement not found")
-		return
-	}
-	if !canManageTeam(c, "fahrtkostenabrechnungen.freigeben", team, employeeID) {
-		fail(w, http.StatusForbidden, "travel statement is not in your team")
-		return
-	}
-	if status != "submitted" {
-		fail(w, http.StatusConflict, "only submitted statements can be approved")
-		return
-	}
-	if _, err := s.q(r).Exec(r.Context(), `
-		UPDATE travel_statements SET status='approved', approved_at=now(), approved_by=$1
-		WHERE tenant_id=$2 AND id=$3`, nilIfEmpty(c.UserID), c.TenantID, id); err != nil {
-		fail(w, http.StatusInternalServerError, "could not approve travel statement")
-		return
-	}
-	s.audit(r, "approve", "travel_statement", id, map[string]any{"status": "submitted"}, map[string]any{"status": "approved"})
-	item, _ := scanTravelStatement(s.q(r).QueryRow(r.Context(), travelStatementSelect+" WHERE ts.tenant_id=$1 AND ts.id=$2", c.TenantID, id))
 	writeJSON(w, http.StatusOK, item)
 }
 

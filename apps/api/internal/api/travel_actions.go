@@ -51,6 +51,35 @@ func (e actionEnv) submitTravelStatement(id string) (TravelStatement, *actionErr
 	return item, nil
 }
 
+// approveTravelStatement accepts a submitted statement for payout.
+func (e actionEnv) approveTravelStatement(id string) (TravelStatement, *actionError) {
+	c := e.Claims
+	if !mustUUID(id) {
+		return TravelStatement{}, refuse(http.StatusBadRequest, "invalid travel statement id")
+	}
+	var employeeID, status, team string
+	if err := e.Q.QueryRow(e.Ctx, `
+		SELECT ts.employee_id::text, ts.status, e.team FROM travel_statements ts
+		JOIN employees e ON e.id=ts.employee_id
+		WHERE ts.tenant_id=$1 AND ts.id=$2`, c.TenantID, id).Scan(&employeeID, &status, &team); err != nil {
+		return TravelStatement{}, refuse(http.StatusNotFound, "travel statement not found")
+	}
+	if !canManageTeam(c, "fahrtkostenabrechnungen.freigeben", team, employeeID) {
+		return TravelStatement{}, refuse(http.StatusForbidden, "travel statement is not in your team")
+	}
+	if status != "submitted" {
+		return TravelStatement{}, refuse(http.StatusConflict, "only submitted statements can be approved")
+	}
+	if _, err := e.Q.Exec(e.Ctx, `
+		UPDATE travel_statements SET status='approved', approved_at=now(), approved_by=$1
+		WHERE tenant_id=$2 AND id=$3`, nilIfEmpty(c.UserID), c.TenantID, id); err != nil {
+		return TravelStatement{}, refuse(http.StatusInternalServerError, "could not approve travel statement")
+	}
+	e.audit("approve", "travel_statement", id, map[string]any{"status": "submitted"}, map[string]any{"status": "approved"})
+	item, _ := e.loadTravelStatement(id)
+	return item, nil
+}
+
 // rejectTravelStatement sends a submitted statement back with a mandatory reason.
 func (e actionEnv) rejectTravelStatement(id, reason string) (TravelStatement, *actionError) {
 	c := e.Claims
