@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"reflect"
 	"testing"
+	"time"
 )
 
 const careImportHeader = "Nachname;Vorname;Geburtsdatum;Besuchsrhythmus;Dauer je Besuch (Minuten)"
@@ -187,14 +188,16 @@ func TestStoriesBetreuungsbedarf(t *testing.T) {
 
 	// Story: betreuungsbedarf: Kunde ohne Bedarf
 	t.Run("Kunde ohne Bedarf", func(t *testing.T) {
-		office := login(t, baseURL(t), envOr("E2E_OFFICE_EMAIL", "demo@matthias.de"))
-		id := createStoryClient(t, office, newStoryClient())["id"].(string)
+		w := newPlanWorld(t)
+		id := w.demandClient(t, "active", nil, nil, nil)
 
-		page := office.must(t, http.StatusOK, "GET", "/api/v1/clients/"+id, nil).object(t)
+		page := w.office.must(t, http.StatusOK, "GET", "/api/v1/clients/"+id, nil).object(t)
 		if value, present := page["careDemand"]; !present || value != nil {
 			t.Fatalf("client without demand = %v, want careDemand null", page)
 		}
-		pending(t, "Der Kunde fehlt im offenen Bedarf, die Liste fehlt noch (betreuungsbedarf, Task 6.1)")
+		if entry := openEntry(t, w.office, w.demandWeek(), id); entry != nil {
+			t.Fatalf("client without demand is on the open demand: %v", entry)
+		}
 	})
 
 	// Story: betreuungsbedarf: Matthias' Kundenliste mit Bedarf
@@ -302,37 +305,92 @@ func TestStoriesBetreuungsbedarf(t *testing.T) {
 
 	// Story: betreuungsbedarf: Ungeplanter Kunde erscheint
 	t.Run("Ungeplanter Kunde erscheint", func(t *testing.T) {
-		pending(t, "die Liste des offenen Bedarfs fehlt (betreuungsbedarf, Task 6.1)")
+		w := newPlanWorld(t)
+		id := w.demandClient(t, "active", 2, 1, 90)
+
+		wantCoverage(t, openEntry(t, w.nicole, w.demandWeek(), id), 0, 2, 0, 180.0)
 	})
 
 	// Story: betreuungsbedarf: 14-tägiger Bedarf zählt halb
 	t.Run("14-tägiger Bedarf zählt halb", func(t *testing.T) {
-		pending(t, "die Liste des offenen Bedarfs fehlt (betreuungsbedarf, Task 6.1)")
+		w := newPlanWorld(t)
+		id := w.demandClient(t, "active", 1, 2, 180)
+		before := openEntry(t, w.office, w.demandWeek(), id)
+		wantCoverage(t, before, 0, 0.5, 0, 90.0)
+
+		w.demandSeries(t, seriesSpec{clientID: id, employeeID: w.employee(t, "E2E Team"), weekday: 2, start: "09:00", end: "12:00",
+			intervalWeeks: 2, anchorWeek: day(w.demandWeek())})
+
+		for _, week := range []time.Time{w.demandWeek(), w.demandWeek().AddDate(0, 0, 7)} {
+			if entry := openEntry(t, w.office, week, id); entry != nil {
+				t.Fatalf("week of %s: a covered 14-day demand is open: %v", day(week), entry)
+			}
+		}
 	})
 
 	// Story: betreuungsbedarf: Teilweise gedeckter Bedarf
 	t.Run("Teilweise gedeckter Bedarf", func(t *testing.T) {
-		pending(t, "die Liste des offenen Bedarfs fehlt (betreuungsbedarf, Task 6.1)")
+		w := newPlanWorld(t)
+		id := w.demandClient(t, "active", 2, 1, 90)
+		w.demandSeries(t, seriesSpec{clientID: id, employeeID: w.employee(t, "E2E Team"), weekday: 1, start: "10:00", end: "11:30"})
+
+		wantCoverage(t, openEntry(t, w.office, w.demandWeek(), id), 1, 2, 90, 180.0)
 	})
 
 	// Story: betreuungsbedarf: Zu kurze Serie
 	t.Run("Zu kurze Serie", func(t *testing.T) {
-		pending(t, "die Liste des offenen Bedarfs fehlt (betreuungsbedarf, Task 6.1)")
+		w := newPlanWorld(t)
+		id := w.demandClient(t, "active", 1, 1, 120)
+		w.demandSeries(t, seriesSpec{clientID: id, employeeID: w.employee(t, "E2E Team"), weekday: 1, start: "10:00", end: "11:30"})
+
+		wantCoverage(t, openEntry(t, w.office, w.demandWeek(), id), 1, 1, 90, 120.0)
 	})
 
 	// Story: betreuungsbedarf: Liste aktualisiert sich
 	t.Run("Liste aktualisiert sich", func(t *testing.T) {
-		pending(t, "die Liste des offenen Bedarfs fehlt (betreuungsbedarf, Task 6.1)")
+		w := newPlanWorld(t)
+		id := w.demandClient(t, "active", 2, 1, 90)
+		employee := w.employee(t, "E2E Team")
+		first := seriesSpec{clientID: id, employeeID: employee, weekday: 1, start: "10:00", end: "11:30"}
+		firstID := w.demandSeries(t, first)
+		wantCoverage(t, openEntry(t, w.office, w.demandWeek(), id), 1, 2, 90, 180.0)
+
+		w.demandSeries(t, seriesSpec{clientID: id, employeeID: employee, weekday: 3, start: "10:00", end: "11:30"})
+		if entry := openEntry(t, w.office, w.demandWeek(), id); entry != nil {
+			t.Fatalf("two series cover the demand, the client is still open: %v", entry)
+		}
+
+		_, monthEnd := monthBounds(w.day)
+		first.validTo = day(monthEnd)
+		w.office.must(t, http.StatusOK, "PUT", "/api/v1/assignments/"+firstID, w.seriesBody(first))
+		if entry := openEntry(t, w.office, w.demandWeek(), id); entry != nil {
+			t.Fatalf("both series run until the end of the month, the client is open: %v", entry)
+		}
+		afterwards := mondayOf(monthEnd).AddDate(0, 0, 7)
+		wantCoverage(t, openEntry(t, w.office, afterwards, id), 1, 2, 90, 180.0)
 	})
 
 	// Story: betreuungsbedarf: Bedarf ohne Dauer
 	t.Run("Bedarf ohne Dauer", func(t *testing.T) {
-		pending(t, "die Liste des offenen Bedarfs fehlt (betreuungsbedarf, Task 6.1)")
+		w := newPlanWorld(t)
+		id := w.demandClient(t, "active", 1, 2, nil)
+
+		entry := openEntry(t, w.office, w.demandWeek(), id)
+
+		wantCoverage(t, entry, 0, 0.5, 0, nil)
+		if entry["minutes"] != nil {
+			t.Fatalf("entry %v, want no duration", entry)
+		}
 	})
 
 	// Story: betreuungsbedarf: Inaktive Kunden fehlen
 	t.Run("Inaktive Kunden fehlen", func(t *testing.T) {
-		pending(t, "die Liste des offenen Bedarfs fehlt (betreuungsbedarf, Task 6.1)")
+		w := newPlanWorld(t)
+		id := w.demandClient(t, "paused", 2, 1, 90)
+
+		if entry := openEntry(t, w.office, w.demandWeek(), id); entry != nil {
+			t.Fatalf("paused client is on the open demand: %v", entry)
+		}
 	})
 
 	// Story: betreuungsbedarf: Zwei Wochentage einplanen
@@ -395,7 +453,7 @@ func TestStoriesBetreuungsbedarf(t *testing.T) {
 		if got := storedDemand(t, office, id); !reflect.DeepEqual(got, map[string]any{"visits": float64(2), "intervalWeeks": float64(1), "minutes": float64(90)}) {
 			t.Fatalf("care demand = %v, want it unchanged", got)
 		}
-		pending(t, "Petra ruft den offenen Bedarf ab, die Liste fehlt noch (betreuungsbedarf, Task 6.1)")
+		field.must(t, http.StatusForbidden, "GET", "/api/v1/care-demand/open", nil)
 	})
 
 	// Story: betreuungsbedarf: Kundin sieht ihren Bedarf
