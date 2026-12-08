@@ -79,6 +79,7 @@ void main() {
       .text;
 
   for (final width in [320.0, 1280.0]) {
+    // Story: buchhaltungsexport: Beraternummer ändern
     testWidgets('office saves the DATEV numbers at ${width.toInt()} px', (
       tester,
     ) async {
@@ -109,6 +110,7 @@ void main() {
     });
   }
 
+  // Story: buchhaltungsexport: Ungültige Mandantennummer
   testWidgets('invalid numbers are refused with German messages', (
     tester,
   ) async {
