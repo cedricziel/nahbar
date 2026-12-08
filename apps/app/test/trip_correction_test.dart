@@ -262,4 +262,32 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('→ 1,5 km'), findsOneWidget);
   });
+
+  for (final size in const [Size(320, 900), Size(1200, 900)]) {
+    // Story: fahrtkosten: Fahrt prüfen
+    testWidgets('a trip shows its route, distance, kind, amount and history at '
+        '${size.width.toInt()} px', (tester) async {
+      final state = await connected(tester, {
+        'GET /trips/t1/corrections': (_) => {
+          'items': [_correction(4.8, 4.2, 'Umweg über die Apotheke')],
+        },
+      }, role: 'teamlead');
+      await pumpTravel(tester, state, size);
+      final trip = state.trips.single;
+
+      expect(find.text(dateShort(trip.date)), findsWidgets);
+      expect(find.textContaining('Büro'), findsWidgets);
+      expect(find.textContaining('Anna Berger'), findsWidgets);
+      expect(find.textContaining('4,2 km'), findsWidgets);
+      expect(find.text('Routing'), findsWidgets);
+      expect(find.text(euro(trip.amountCents)), findsWidgets);
+
+      await tester.ensureVisible(find.text('Korrigieren').first);
+      await tester.tap(find.text('Korrigieren').first);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('4,8 km → 4,2 km'), findsOneWidget);
+      expect(find.textContaining('Tamara Teamleitung'), findsOneWidget);
+      expect(find.textContaining('Umweg über die Apotheke'), findsOneWidget);
+    });
+  }
 }

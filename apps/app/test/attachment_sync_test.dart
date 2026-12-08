@@ -38,6 +38,34 @@ void main() {
     expect((listed.kind, listed.filename), (AttachmentKind.photo, 'foto.jpg'));
   });
 
+  // Story: feldapp: Foto aufnehmen
+  test('a photo taken offline is kept on the device, sent with its own key '
+      'and then removed', () async {
+    final backend = AttachmentBackend();
+    final state = await signedIn(backend);
+    backend.up = false;
+    await state.attachFile(
+      'v1',
+      kind: AttachmentKind.photo,
+      filename: 'foto.jpg',
+      bytes: photo,
+    );
+    final key = state.queue.single.key;
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getKeys().where((k) => k.contains('.file.')), isNotEmpty);
+
+    backend.up = true;
+    final restarted = await signedIn(backend);
+
+    expect(restarted.pendingSync, 0);
+    expect(backend.uploads.single.headers['Idempotency-Key'], key);
+    expect(
+      (backend.uploads.single.data as FormData).files.single.value.filename,
+      'foto.jpg',
+    );
+    expect(prefs.getKeys().where((k) => k.contains('.file.')), isEmpty);
+  });
+
   test('a voice memo recorded offline survives a restart and is sent once '
       'with its original key', () async {
     final backend = AttachmentBackend();

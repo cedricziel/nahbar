@@ -124,4 +124,55 @@ void main() {
     expect(opened.single.toString(), contains('Weg%201'));
     expect(tester.takeException(), isNull);
   });
+
+  for (final width in [320.0, 1280.0]) {
+    // Story: feldapp: Keine Karten-App
+    testWidgets('without a maps app the browser opens, else a notice shows at '
+        '${width.toInt()} px', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await initializeDateFormatting('de_DE');
+      final original = appState;
+      addTearDown(() => appState = original);
+      appState = (await tester.runAsync(() => signedIn(AttachmentBackend())))!;
+      final tried = <Uri>[];
+      var browserWorks = true;
+      urlOpener = (uri) async {
+        tried.add(uri);
+        return uri.scheme != 'geo' && browserWorks;
+      };
+      addTearDown(() => urlOpener = launchExternally);
+      tester.view.physicalSize = Size(width, 1800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp.router(
+          theme: buildNahbarTheme(),
+          routerConfig: GoRouter(
+            initialLocation: '/visits/v1',
+            routes: [
+              GoRoute(
+                path: '/visits/:id',
+                builder: (_, state) =>
+                    VisitDetailPage(visitId: state.pathParameters['id']!),
+              ),
+            ],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      const message = 'Es konnte keine Karten-App geöffnet werden.';
+
+      await tester.tap(find.text('Navigation'));
+      await tester.pumpAndSettle();
+      expect(tried.map((u) => u.scheme), ['geo', 'https']);
+      expect(find.text(message), findsNothing);
+
+      browserWorks = false;
+      tried.clear();
+      await tester.tap(find.text('Navigation'));
+      await tester.pumpAndSettle();
+      expect(tried.map((u) => u.scheme), ['geo', 'https']);
+      expect(find.text(message), findsOneWidget);
+    });
+  }
 }
