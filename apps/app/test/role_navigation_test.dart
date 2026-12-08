@@ -204,20 +204,25 @@ void main() {
       });
     }
 
-    testWidgets('a client deep link to the dashboard shows Meine Betreuung', (
-      tester,
-    ) async {
-      playRole('kunde');
-      final router = createRouter('/dashboard');
-      addTearDown(router.dispose);
-      await tester.pumpWidget(
-        MaterialApp.router(theme: buildNahbarTheme(), routerConfig: router),
-      );
-      await tester.pumpAndSettle();
-      expect(router.state.uri.path, '/betreuung');
-      expect(find.byType(ClientHomePage), findsOne);
-      expect(find.byType(AdminShell), findsNothing);
-    });
+    // Story: rollenbasierte-navigation: Kunde folgt einem Link auf Mitarbeitende
+    for (final path in ['/employees', '/dashboard']) {
+      testWidgets('a client deep link to $path shows Meine Betreuung', (
+        tester,
+      ) async {
+        playRole('kunde');
+        final router = createRouter(path);
+        addTearDown(router.dispose);
+        await tester.pumpWidget(
+          MaterialApp.router(theme: buildNahbarTheme(), routerConfig: router),
+        );
+        await tester.pumpAndSettle();
+        expect(router.state.uri.path, '/betreuung');
+        expect(find.byType(ClientHomePage), findsOne);
+        expect(find.text('Hallo Anna'), findsOne);
+        expect(find.byType(AdminShell), findsNothing);
+      });
+    }
+
     test('a custom billing role starts on Rechnungen', () {
       expect(homeFor(billingClerk), '/invoices');
       expect(redirectFor(billingClerk, '/schedule'), '/invoices');
