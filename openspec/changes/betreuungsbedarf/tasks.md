@@ -34,7 +34,7 @@ Beginnt erst, wenn #446 und #449 gemerged sind; beide ändern `import_fields.go`
 
 ## 6. Offener Bedarf
 
-- [ ] 6.1 API `GET /care-demand/open?week=` mit der Deckungsrechnung aus dem Design. Verifikation: Story-Tests der Anforderung „Offener Betreuungsbedarf in der Planung“ laufen ohne `pending`.
+- [x] 6.1 API `GET /care-demand/open?week=` mit der Deckungsrechnung aus dem Design. Verifikation: Story-Tests der Anforderung „Offener Betreuungsbedarf in der Planung“ laufen ohne `pending`.
 - [ ] 6.2 App: Seite `/schedule/open-demand` mit `NahbarTable`, Wochenwahl als gemeinsames Widget, `KpiCard` im Dienstplan, Eintrag in `docs/oberflaeche.md` und im Inventar des Skills `ui-components`. Verifikation: Widget-Test für Tabelle, Summenzeile, leeren Zustand und Export; Budgets in `design_system_lint_test.dart` steigen nicht.
 
 ## 7. Bedarf einplanen
