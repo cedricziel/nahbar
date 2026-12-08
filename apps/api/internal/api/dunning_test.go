@@ -31,6 +31,8 @@ func dunningHistory(t *testing.T, e *itEnv, token, invoiceID string) []any {
 	return e.expect(t, 200, "GET", "/api/v1/invoices/"+invoiceID+"/dunning", token, nil)["items"].([]any)
 }
 
+// Story: mahnwesen: Rechnung wird überfällig
+// Story: mahnwesen: Erste Mahnung
 func TestDunningEscalation(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -65,6 +67,7 @@ func TestDunningEscalation(t *testing.T) {
 	}
 }
 
+// Story: mahnwesen: Stufe über das Maximum
 func TestDunningRefusedBeyondLevelThree(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -79,6 +82,7 @@ func TestDunningRefusedBeyondLevelThree(t *testing.T) {
 	}
 }
 
+// Story: mahnwesen: Gutschrift
 func TestDunningRefusedForNonOverdueInvoices(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -99,6 +103,7 @@ func TestDunningRefusedForNonOverdueInvoices(t *testing.T) {
 	}
 }
 
+// Story: mahnwesen: Bezahlte Rechnung
 func TestDunningEndsWhenInvoiceIsPaid(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -116,6 +121,7 @@ func TestDunningEndsWhenInvoiceIsPaid(t *testing.T) {
 	}
 }
 
+// Story: mahnwesen: Abweichende Mandantengebühr
 func TestDunningUsesTenantFeeSettings(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -132,6 +138,7 @@ func TestDunningUsesTenantFeeSettings(t *testing.T) {
 	}
 }
 
+// Story: mahnwesen: Feldkraft ruft Mahnliste auf
 func TestDunningRoles(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -143,6 +150,7 @@ func TestDunningRoles(t *testing.T) {
 	e.expect(t, 400, "POST", "/api/v1/invoices/not-a-uuid/dunning", fx.Tokens["office"], map[string]any{"fromLevel": 0})
 }
 
+// Story: mahnwesen: Fremde Rechnung mahnen
 func TestDunningTenantIsolation(t *testing.T) {
 	e := newEnv(t)
 	a, b := e.newTenant(t), e.newTenant(t)
@@ -159,6 +167,7 @@ func TestDunningTenantIsolation(t *testing.T) {
 	}
 }
 
+// Story: mahnwesen: Wiederholte Anfrage
 func TestDunningRejectsStaleLevel(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -200,6 +209,7 @@ func TestDunningRequiresValidFromLevel(t *testing.T) {
 	}
 }
 
+// Story: mahnwesen: Wiederholte Anfrage
 func TestDunningConcurrentEscalationAppliesOnce(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
