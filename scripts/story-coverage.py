@@ -39,6 +39,8 @@ TEST_DIRS = [
     ROOT / "apps/api/internal/api",
     ROOT / "apps/api/internal/db",
     ROOT / "apps/api/internal/e2etest",
+    ROOT / "apps/api/internal/pdf",
+    ROOT / "apps/api/internal/retention",
     ROOT / "apps/app/integration_test",
     ROOT / "apps/app/test",
 ]

@@ -144,6 +144,8 @@ func (r tripRow) hasCoordinates() bool {
 	return r.fromLat != nil || r.fromLng != nil || r.toLat != nil || r.toLng != nil
 }
 
+// Story: fahrtkosten: Standortdaten löschen
+// Story: fahrtkosten: Täglicher Löschjob
 func TestPurgeRemovesOldCoordinatesAndKeepsBilling(t *testing.T) {
 	e := newEnv(t)
 	a, b := e.newTenant(t), e.newTenant(t)
@@ -250,6 +252,7 @@ func TestPurgeIgnoresNonPositiveRetention(t *testing.T) {
 	}
 }
 
+// Story: fahrtkosten: Täglicher Löschjob
 func TestScheduleRunsImmediatelyAndOnEveryTick(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	var runs atomic.Int32
@@ -295,6 +298,8 @@ func (e *env) labels(t *testing.T, id string) (string, string) {
 	return r.fromLabel, r.toLabel
 }
 
+// Story: fahrtkosten: Fahrtbezeichnungen verallgemeinern
+// Story: fahrtkosten: Bezeichnungen einer laufenden oder genehmigten Abrechnung bleiben
 func TestPurgeGeneralisesLabelsOfTripsOutsideActiveStatements(t *testing.T) {
 	e := newEnv(t)
 	tn := e.newTenant(t)
@@ -307,6 +312,7 @@ func TestPurgeGeneralisesLabelsOfTripsOutsideActiveStatements(t *testing.T) {
 	recent := e.tripWithLabels(t, tn, days(10), home, client)
 	approved := e.tripWithLabels(t, tn, days(100), home, client)
 	e.statementFor(t, tn, approved, "approved")
+	e.scalar(t, `UPDATE trips SET from_lat=51.2, from_lng=6.7, to_lat=51.3, to_lng=6.8 WHERE id=$1 RETURNING id::text`, approved)
 	submitted := e.tripWithLabels(t, tn, days(100), home, client)
 	e.statementFor(t, tn, submitted, "submitted")
 	rejected := e.tripWithLabels(t, tn, days(100), home, client)
@@ -331,6 +337,9 @@ func TestPurgeGeneralisesLabelsOfTripsOutsideActiveStatements(t *testing.T) {
 		if from, to := e.labels(t, tc.id); from != tc.from || to != tc.to {
 			t.Errorf("%s: labels %q -> %q, want %q -> %q", name, from, to, tc.from, tc.to)
 		}
+	}
+	if e.trip(t, approved).hasCoordinates() {
+		t.Fatal("approved trip kept its coordinates")
 	}
 	if r := e.trip(t, toClient); r.km != "4.2" || r.amount != 126 {
 		t.Fatalf("billing data changed: %+v", r)
