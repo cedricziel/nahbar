@@ -96,13 +96,16 @@ func (p *importPlan) response(fileName string) importPreview {
 	if fileName == "" {
 		fileName = "import.csv"
 	}
-	delimiter := ";"
-	if p.table.Delimiter == ',' {
+	delimiter := ""
+	switch p.table.Delimiter {
+	case ',':
 		delimiter = ","
+	case ';':
+		delimiter = ";"
 	}
 	return importPreview{
 		Kind: p.kind.Key, FileName: fileName, Columns: p.table.Columns, Input: p.table.Input,
-		Delimiter: delimiter, Mapping: p.mapping, MissingFields: p.missingFields,
+		Delimiter: delimiter, Sheets: p.table.Sheets, Sheet: p.table.Sheet, Mapping: p.mapping, MissingFields: p.missingFields,
 		MissingColumns: p.missingColumns, Message: p.message, Rows: p.preview,
 		TotalRows: len(p.table.Rows), ErrorCount: len(p.issues), ErrorRows: p.errorRows(),
 		Errors: p.issues,

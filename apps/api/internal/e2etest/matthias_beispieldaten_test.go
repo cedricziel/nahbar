@@ -405,11 +405,92 @@ func TestMatthiasSampleDataImport(t *testing.T) {
 	})
 
 	t.Run("Excel-Datei", func(t *testing.T) {
-		// Gap: .xlsx is not a CSV. The importer reads the zip container as text and finds no header.
-		res := sampleImport(t, office, "clients", true, "matthias-testdaten.xlsx", sampleFile(t, "matthias-testdaten.xlsx"), nil, "")
-		if res.status == http.StatusOK {
-			t.Fatalf(".xlsx is accepted now; cover it with the sample file: %s", res.body)
+		// The customer's original workbook has the same rows as the CSVs, split
+		// over the sheets Kunden, Mitarbeiterinnen and Hinweise.
+		const book = "matthias-testdaten.xlsx"
+		data := sampleFile(t, book)
+		sheetImport := func(kind string, preview bool, sheet string, mapping map[string]string) response {
+			body := map[string]any{"fileName": book, "contentBase64": base64.StdEncoding.EncodeToString(data),
+				"sheet": sheet, "mapping": mapping}
+			path := "/api/v1/import/" + kind
+			if preview {
+				path += "/preview"
+			}
+			return office.send(t, "POST", path, body, nil)
 		}
-		t.Logf(".xlsx upload: %d %s", res.status, res.body)
+
+		// Story: csv-import: Excel-Datei hochladen
+		t.Run("Excel-Datei hochladen", func(t *testing.T) {
+			// Clients: the first sheet is read by default and equals the CSV preview.
+			csvClients := sampleImport(t, office, "clients", true, "kunden-windows1252.csv", sampleFile(t, "kunden-windows1252.csv"), nil, "").expectStatus(t, http.StatusOK).object(t)
+			clients := sheetImport("clients", true, "", nil).expectStatus(t, http.StatusOK).object(t)
+			if clients["input"] != "xlsx" || clients["sheet"] != "Kunden" || fmt.Sprint(clients["sheets"]) != "[Kunden Mitarbeiterinnen Hinweise]" {
+				t.Fatalf("input %v, sheet %v, sheets %v", clients["input"], clients["sheet"], clients["sheets"])
+			}
+			if clients["totalRows"] != 20.0 || clients["errorCount"] != 0.0 {
+				t.Fatalf("xlsx clients: %v", clients)
+			}
+			for _, key := range []string{"rows", "mapping", "columns"} {
+				if fmt.Sprint(clients[key]) != fmt.Sprint(csvClients[key]) {
+					t.Fatalf("xlsx %s = %v, CSV %s = %v", key, clients[key], key, csvClients[key])
+				}
+			}
+
+			// Importing the clients sheet creates the same clients the CSV does.
+			t.Cleanup(func() {
+				for _, row := range sampleRows(t, "kunden-windows1252.csv") {
+					for _, client := range clientsNamed(t, office, row["Nachname"]) {
+						if client["firstName"] == row["Vorname"] && client["lastName"] == row["Nachname"] {
+							eraseRecord(t, office, "clients", client["id"].(string), fullName(client))
+						}
+					}
+				}
+			})
+			mapping := map[string]string{"street": "Straße / Hausnummer", "phone": "Telefon Kunde"}
+			for field, column := range clients["mapping"].(map[string]any) {
+				mapping[field] = column.(string)
+			}
+			result := sheetImport("clients", false, "Kunden", mapping).expectStatus(t, http.StatusOK).object(t)
+			if result["imported"] != 20.0 {
+				t.Fatalf("imported = %v, want 20", result["imported"])
+			}
+			var helga map[string]any
+			for _, client := range clientsNamed(t, office, "Schneider") {
+				if client["firstName"] == "Helga" {
+					helga = client
+				}
+			}
+			if helga == nil {
+				t.Fatal("Helga Schneider was not imported from the workbook")
+			}
+			found := office.must(t, http.StatusOK, "GET", "/api/v1/clients/"+helga["id"].(string), nil).object(t)
+			if got := strings.TrimSuffix(fmt.Sprint(found["birthDate"]), "T00:00:00Z"); got != "1942-03-14" ||
+				fmt.Sprint(found["careLevel"]) != "3" || found["phone"] != "02353-000101" || found["zip"] != "58553" {
+				t.Fatalf("client from the workbook = %v", found)
+			}
+		})
+
+		// Story: csv-import: Blatt der Arbeitsmappe wählen
+		t.Run("Blatt der Arbeitsmappe wählen", func(t *testing.T) {
+			// Employees: the person picks the second sheet. Dates, 26 hours and 30 days
+			// arrive as in the CSV preview.
+			csvEmployees := sampleImport(t, office, "employees", true, "mitarbeiterinnen-windows1252.csv", sampleFile(t, "mitarbeiterinnen-windows1252.csv"), nil, "").expectStatus(t, http.StatusOK).object(t)
+			employees := sheetImport("employees", true, "Mitarbeiterinnen", nil).expectStatus(t, http.StatusOK).object(t)
+			if employees["sheet"] != "Mitarbeiterinnen" || employees["totalRows"] != 10.0 || employees["errorCount"] != 0.0 {
+				t.Fatalf("xlsx employees: %v", employees)
+			}
+			for _, key := range []string{"rows", "mapping", "columns"} {
+				if fmt.Sprint(employees[key]) != fmt.Sprint(csvEmployees[key]) {
+					t.Fatalf("xlsx %s = %v, CSV %s = %v", key, employees[key], key, csvEmployees[key])
+				}
+			}
+
+			// The notes sheet is no client list, and a sheet that does not exist is refused.
+			notes := sheetImport("clients", true, "Hinweise", nil).expectStatus(t, http.StatusOK).object(t)
+			if missing, _ := notes["missingFields"].([]any); len(missing) == 0 {
+				t.Fatalf("the notes sheet maps to clients: %v", notes)
+			}
+			sheetImport("clients", true, "Gibt es nicht", nil).expectStatus(t, http.StatusUnprocessableEntity)
+		})
 	})
 }
