@@ -106,34 +106,6 @@ func wantRefused(t *testing.T, res response, field string) {
 	}
 }
 
-// Scenarios of openspec/changes/betreuungsbedarf: series that run every other week.
-func TestStoriesVierzehntaegigeSerien(t *testing.T) {
-	// Story: vierzehntaegige-serien: Abwechselnde Serien ohne Doppelbelegung
-	t.Run("Abwechselnde Serien ohne Doppelbelegung", func(t *testing.T) {
-		pending(t, "Konfliktprüfung kennt keine 14-tägigen Serien (betreuungsbedarf, Task 1.3)")
-	})
-
-	// Story: vierzehntaegige-serien: Doppelbelegung in derselben Woche
-	t.Run("Doppelbelegung in derselben Woche", func(t *testing.T) {
-		pending(t, "Konfliktprüfung kennt keine 14-tägigen Serien (betreuungsbedarf, Task 1.3)")
-	})
-
-	// Story: vierzehntaegige-serien: Urlaub in der freien Woche
-	t.Run("Urlaub in der freien Woche", func(t *testing.T) {
-		pending(t, "Konfliktprüfung kennt keine 14-tägigen Serien (betreuungsbedarf, Task 1.3)")
-	})
-
-	// Story: vierzehntaegige-serien: Plan mit 14-tägiger Serie veröffentlichen
-	t.Run("Plan mit 14-tägiger Serie veröffentlichen", func(t *testing.T) {
-		pending(t, "Konfliktprüfung kennt keine 14-tägigen Serien (betreuungsbedarf, Task 1.3)")
-	})
-
-	// Story: vierzehntaegige-serien: Vertretung für einen 14-tägigen Besuch
-	t.Run("Vertretung für einen 14-tägigen Besuch", func(t *testing.T) {
-		pending(t, "Konfliktprüfung kennt keine 14-tägigen Serien (betreuungsbedarf, Task 1.3)")
-	})
-}
-
 // Scenarios of openspec/changes/betreuungsbedarf: the care demand on the client,
 // its import from testdata/matthias/matthias-testdaten-besuchsrhythmus.xlsx,
 // the open demand in planning and turning it into series.

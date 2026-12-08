@@ -40,7 +40,7 @@ and consolidate any copy into the shared implementation.
 | `Cell`                                            | `widgets.dart`       | Flexible cell used by legacy layouts                         |
 | `MobileCard`                                       | `widgets.dart`       | List row for narrow layouts                                  |
 | `KpiCard`                                          | `widgets.dart`       | One statistic; `delta`/`footnote` are its variants           |
-| `StatusChip`, `CareLevelChip`, `InvoiceStatusChip` | `widgets.dart`       | Status chips and selectable filters with `StatusChip.filter` |
+| `StatusChip`, `CareLevelChip`, `InvoiceStatusChip` | `widgets.dart`       | Status chips; `StatusChip.filter` for selectable filters, `StatusChip.fortnightly` for „alle 14 Tage“ |
 | `SoftProgress`                                     | `widgets.dart`       | Percentage or indeterminate `SoftProgress.loading`. Set `height: 2` for compact refresh indicators |
 | `Avatar`, `InfoRow`, `EntryCard`                   | `widgets.dart`       | Small repeated blocks; `InfoRow.trailing` holds a row action |
 | `EmptyState`, `LoadError`, `WarningNotice`         | `widgets.dart`       | The three non-happy states                                   |
@@ -51,6 +51,7 @@ and consolidate any copy into the shared implementation.
 | `SearchSelect<T>`                                  | `search_select.dart` | Searchable select for more than five options                 |
 | `DateField`                                        | `date_time_fields.dart` | Bounded date selection with calendar and keyboard entry. Set `clearable` for an optional value |
 | `TimeField`                                        | `date_time_fields.dart` | 24-hour time selection with dial and keyboard entry. Set `clearable` for an optional value |
+| `SeriesRhythmFields`                               | `series_rhythm_fields.dart` | Rhythm of a series: weekly or 14-day with a Monday start week |
 | `MonthStepper`                                    | `filter_bar.dart`    | Month navigation for list pages                              |
 | `FilterDropdown`                                   | `filter_bar.dart`    | Filter with a few fixed values                               |
 | `FilterSearchSelect`                               | `filter_bar.dart`    | Filter with a long or data-driven list                       |

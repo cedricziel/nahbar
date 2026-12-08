@@ -396,6 +396,16 @@ class StatusChip extends StatelessWidget {
     : selected = false,
       onSelected = null;
 
+  /// Marks a series that runs every second week.
+  const StatusChip.fortnightly({super.key})
+    : label = fortnightlyLabel,
+      color = NahbarColors.blue,
+      soft = null,
+      selected = false,
+      onSelected = null;
+
+  static const fortnightlyLabel = 'alle 14 Tage';
+
   const StatusChip.filter(
     this.label,
     this.color, {

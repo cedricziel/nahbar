@@ -825,22 +825,25 @@ class ApiClient {
   );
 
   /// Saves [assignment] over its series and returns the soft warnings.
-  Future<List<String>> updateAssignment(Assignment assignment) async =>
-      _warningsOf(
-        await _request(
-          '/assignments/${assignment.id}',
-          method: 'PUT',
-          data: assignmentUpdateToJson(assignment),
-        ),
-      );
+  Future<List<String>> updateAssignment(
+    Assignment assignment, {
+    SeriesRhythm? rhythm,
+  }) async => _warningsOf(
+    await _request(
+      '/assignments/${assignment.id}',
+      method: 'PUT',
+      data: assignmentUpdateToJson(assignment, rhythm: rhythm),
+    ),
+  );
 
   /// Ends the series of [assignment] the day before [from] and continues it
   /// from [from] with the employee, weekday and time of [assignment]. Returns
   /// the soft warnings.
   Future<List<String>> splitAssignment(
     Assignment assignment,
-    DateTime from,
-  ) async => _warningsOf(
+    DateTime from, {
+    SeriesRhythm? rhythm,
+  }) async => _warningsOf(
     await _request(
       '/assignments/${assignment.id}/split',
       data: {
@@ -849,6 +852,7 @@ class ApiClient {
         'weekday': assignment.weekday,
         'startTime': assignment.start,
         'endTime': assignment.end,
+        if (rhythm != null) ...seriesRhythmToJson(rhythm),
       },
     ),
   );

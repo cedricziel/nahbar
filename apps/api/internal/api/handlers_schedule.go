@@ -131,7 +131,8 @@ func (s *Server) schedule(w http.ResponseWriter, r *http.Request) {
 		       COALESCE(v.status='planned' AND `+afterExitSQL("v.planned_start", "e.exit_date")+`, false),
 		       c.phone,
 		       EXISTS (SELECT 1 FROM users u WHERE u.tenant_id=c.tenant_id AND u.client_id=c.id AND u.active),
-		       v.client_informed_at IS NOT NULL, COALESCE(v.team_hint, ''), a.interval_weeks
+		       v.client_informed_at IS NOT NULL, COALESCE(v.team_hint, ''), a.interval_weeks,
+		       COALESCE(to_char(a.anchor_week,'YYYY-MM-DD'),'')
 		FROM assignments a
 		JOIN clients c ON c.id=a.client_id
 		JOIN service_types s ON s.id=a.service_type_id
@@ -154,7 +155,7 @@ func (s *Server) schedule(w http.ResponseWriter, r *http.Request) {
 		if err := rows.Scan(&a.ID, &a.ClientID, &a.ClientName, &a.EmployeeID, &a.ServiceTypeID,
 			&a.ServiceName, &a.Weekday, &a.StartTime, &a.EndTime, &a.Notes, &a.ValidFrom, &a.ValidTo,
 			&a.VisitID, &a.PublishState, &a.OriginalEmployeeID, &plannedStart, &plannedEnd, &a.NeedsSubstitute,
-			&a.ClientPhone, &a.ClientHasApp, &a.ClientInformed, &a.TeamHint, &a.IntervalWeeks); err != nil {
+			&a.ClientPhone, &a.ClientHasApp, &a.ClientInformed, &a.TeamHint, &a.IntervalWeeks, &a.AnchorWeek); err != nil {
 			fail(w, http.StatusInternalServerError, "could not read schedule")
 			return
 		}
@@ -469,7 +470,8 @@ func (s *Server) validateAssignment(r *http.Request, req assignmentRequest, excl
 	if req.StartTime >= req.EndTime {
 		return []string{"Das Ende muss nach dem Beginn liegen"}, nil, nil
 	}
-	if _, _, problem := req.rhythm(); problem != "" {
+	interval, anchor, problem := req.rhythm()
+	if problem != "" {
 		return []string{problem}, nil, nil
 	}
 	conflicts, warnings = []string{}, []string{}
@@ -477,8 +479,10 @@ func (s *Server) validateAssignment(r *http.Request, req assignmentRequest, excl
 	err = s.q(r).QueryRow(r.Context(), `
 		SELECT count(*) FROM assignments
 		WHERE tenant_id=$1 AND employee_id=$2 AND weekday=$3 AND active=true AND id IS DISTINCT FROM $4::uuid
-		  AND start_time < $6::time AND end_time > $5::time`,
-		c.TenantID, req.EmployeeID, req.Weekday, nilIfEmpty(excludeID), req.StartTime, req.EndTime).Scan(&overlaps)
+		  AND start_time < $6::time AND end_time > $5::time
+		  AND `+seriesShareWeeksSQL("assignments", "$7::int", "$8::date"),
+		c.TenantID, req.EmployeeID, req.Weekday, nilIfEmpty(excludeID), req.StartTime, req.EndTime,
+		interval, nilIfZeroDate(anchor)).Scan(&overlaps)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -488,7 +492,7 @@ func (s *Server) validateAssignment(r *http.Request, req assignmentRequest, excl
 
 	validFrom := parseDateOrToday(req.ValidFrom)
 	validTo, _ := parseOptionalDate(req.ValidTo)
-	absentDay, err := s.absenceInSeries(r, req, validFrom, validTo)
+	absentDay, err := s.absenceInSeries(r, req, interval, anchor, validFrom, validTo)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -521,6 +525,9 @@ func (s *Server) validateAssignment(r *http.Request, req assignmentRequest, excl
 		week = validFrom
 	}
 	week = mondayOf(week)
+	if !seriesRunsIn(week, interval, anchor) {
+		week = week.AddDate(0, 0, 7)
+	}
 	start, _ := time.Parse("15:04", req.StartTime)
 	end, _ := time.Parse("15:04", req.EndTime)
 	w, err := s.env(r).weekHoursWarning(req.EmployeeID, week, end.Sub(start).Hours(), seriesWeekHoursSQL, nilIfEmpty(excludeID))
@@ -535,7 +542,7 @@ func (s *Server) validateAssignment(r *http.Request, req assignmentRequest, excl
 
 // absenceInSeries returns the first day of the series (looking 90 days ahead
 // for open-ended ones) that falls into an approved or requested absence.
-func (s *Server) absenceInSeries(r *http.Request, req assignmentRequest, validFrom time.Time, validTo *time.Time) (time.Time, error) {
+func (s *Server) absenceInSeries(r *http.Request, req assignmentRequest, interval int, anchor, validFrom time.Time, validTo *time.Time) (time.Time, error) {
 	c := claimsFrom(r.Context())
 	until := validFrom.AddDate(0, 0, 90)
 	if validTo != nil {
@@ -556,7 +563,7 @@ func (s *Server) absenceInSeries(r *http.Request, req assignmentRequest, validFr
 			return time.Time{}, err
 		}
 		for d := validFrom; !d.After(until); d = d.AddDate(0, 0, 1) {
-			if int(d.Weekday()) == req.Weekday%7 && !d.Before(start) && !d.After(end) {
+			if int(d.Weekday()) == req.Weekday%7 && !d.Before(start) && !d.After(end) && seriesRunsIn(mondayOf(d), interval, anchor) {
 				return d, nil
 			}
 		}
