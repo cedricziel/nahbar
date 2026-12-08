@@ -20,6 +20,7 @@ func (e *itEnv) grantItems(t *testing.T, token, query string) []map[string]any {
 	return items
 }
 
+// Story: mcp-schnittstelle: Büro sieht alle Freigaben
 func TestGrantsListIsPerUserWithATenantViewForOfficeAndPDL(t *testing.T) {
 	e := oauthEnv(t, nil)
 	a, b := e.newTenant(t), e.newTenant(t)
@@ -57,6 +58,7 @@ func TestGrantsListIsPerUserWithATenantViewForOfficeAndPDL(t *testing.T) {
 	e.expect(t, 401, "GET", "/api/v1/oauth/grants", "", nil)
 }
 
+// Story: mcp-schnittstelle: Fremde Freigabe
 func TestGrantsAreRevokedByTheirOwnerOrByOfficeAndPDL(t *testing.T) {
 	e := oauthEnv(t, nil)
 	a, b := e.newTenant(t), e.newTenant(t)
@@ -97,6 +99,7 @@ func TestGrantsAreRevokedByTheirOwnerOrByOfficeAndPDL(t *testing.T) {
 	}
 }
 
+// Story: mcp-schnittstelle: Höchstdauer einer Freigabe
 func TestGrantsPastTheirLifetimeAreNotListedAsConnected(t *testing.T) {
 	e := oauthEnv(t, nil)
 	fx := e.newTenant(t)

@@ -60,6 +60,7 @@ func TestCSRFCookieKeepsAPlainNameOverLocalHTTP(t *testing.T) {
 	}
 }
 
+// Story: mcp-schnittstelle: Fremde Weiterleitungs-URI
 func TestAuthorizeNeverRedirectsForBadClientOrRedirectURI(t *testing.T) {
 	e := oauthEnv(t, nil)
 	_, challenge := pkcePair()
@@ -86,6 +87,8 @@ func TestAuthorizeNeverRedirectsForBadClientOrRedirectURI(t *testing.T) {
 	}
 }
 
+// Story: mcp-schnittstelle: Fehlende PKCE-Angaben
+// Story: mcp-schnittstelle: Falsche Ressource
 func TestAuthorizeReportsParameterErrorsToTheVerifiedRedirect(t *testing.T) {
 	e := oauthEnv(t, nil)
 	_, challenge := pkcePair()
@@ -127,6 +130,7 @@ func TestAuthorizeEscapesTheClientName(t *testing.T) {
 	}
 }
 
+// Story: mcp-schnittstelle: Anmeldung eines gesperrten Benutzers
 func TestLoginStepRefusesBadCredentialsAndUnsafeRequests(t *testing.T) {
 	e := oauthEnv(t, nil)
 	fx := e.newTenant(t)
@@ -145,6 +149,10 @@ func TestLoginStepRefusesBadCredentialsAndUnsafeRequests(t *testing.T) {
 		t.Errorf("blocked user: %d", rec.Code)
 	}
 	e.exec(t, `UPDATE users SET active=true WHERE tenant_id=$1 AND role='office'`, fx.ID)
+	e.exec(t, `UPDATE employees SET start_date = current_date - 30, exit_date = current_date - 1 WHERE id=(SELECT employee_id FROM users WHERE tenant_id=$1 AND role='field')`, fx.ID)
+	if rec := e.loginStep(q, cookie, "field@"+fx.Slug+".test", testPassword); rec.Code != 401 || strings.Contains(rec.Body.String(), `name="ticket"`) {
+		t.Errorf("departed employee: %d", rec.Code)
+	}
 
 	if rec := e.loginStep(q, cookie, email, testPassword, withHeader("Sec-Fetch-Site", "cross-site")); rec.Code != 403 {
 		t.Errorf("cross-site post: %d", rec.Code)
@@ -194,6 +202,7 @@ func TestLoginStepIsLockedAfterRepeatedFailures(t *testing.T) {
 	}
 }
 
+// Story: mcp-schnittstelle: Rolle nicht zugelassen
 func TestLoginStepHonoursTheRolePolicy(t *testing.T) {
 	e := oauthEnv(t, func(c *config.Config) { c.OAuthAllowedRoles = []string{"buero", "pdl"} })
 	fx := e.newTenant(t)
@@ -229,6 +238,8 @@ func TestConsentPageNamesClientHostAndRole(t *testing.T) {
 	}
 }
 
+// Story: mcp-schnittstelle: Erfolgreiche Autorisierung
+// Story: mcp-schnittstelle: Einwilligung protokollieren
 func TestConsentCreatesGrantAndCodeWithoutStoringTheCode(t *testing.T) {
 	e := oauthEnv(t, nil)
 	fx := e.newTenant(t)
@@ -248,12 +259,14 @@ func TestConsentCreatesGrantAndCodeWithoutStoringTheCode(t *testing.T) {
 	if got := e.scalar(t, `SELECT g.resource || '|' || (g.activated_at IS NULL)::text FROM oauth_grants g JOIN oauth_codes c ON c.grant_id=g.id WHERE c.code_hash=$1`, hashOpaqueToken(code)); got != testBase+"/mcp|true" {
 		t.Fatalf("grant = %q", got)
 	}
-	audit := e.scalar(t, `SELECT coalesce(oauth_grant_id::text,'') || '|' || role || '|' || coalesce(after::text,'') FROM audit_log WHERE tenant_id=$1 AND action='oauth.consent'`, fx.ID)
-	if !strings.Contains(audit, "|buero|") || strings.Contains(audit, code) || !strings.Contains(audit, "Mein Assistent") {
+	audit := e.scalar(t, `SELECT coalesce(oauth_grant_id::text,'') || '|' || role || '|' || coalesce(after::text,'') || '|' || coalesce(user_id::text,'') FROM audit_log WHERE tenant_id=$1 AND action='oauth.consent'`, fx.ID)
+	user := e.scalar(t, `SELECT id::text FROM users WHERE tenant_id=$1 AND role='office'`, fx.ID)
+	if !strings.HasSuffix(audit, "|"+user) || !strings.Contains(audit, "|buero|") || strings.Contains(audit, code) || !strings.Contains(audit, "Mein Assistent") {
 		t.Fatalf("audit entry %q", audit)
 	}
 }
 
+// Story: mcp-schnittstelle: Verweigerung
 func TestConsentDenialRedirectsWithAccessDeniedAndCreatesNothing(t *testing.T) {
 	e := oauthEnv(t, nil)
 	fx := e.newTenant(t)
@@ -272,6 +285,7 @@ func TestConsentDenialRedirectsWithAccessDeniedAndCreatesNothing(t *testing.T) {
 	}
 }
 
+// Story: mcp-schnittstelle: Fremdseitige Formularübermittlung
 func TestConsentRejectsForgedStaleAndForeignTickets(t *testing.T) {
 	e := oauthEnv(t, nil)
 	fx := e.newTenant(t)
@@ -299,6 +313,10 @@ func TestConsentRejectsForgedStaleAndForeignTickets(t *testing.T) {
 	otherBrowser := csrfOf(t, e.send("GET", "/oauth/authorize?"+q.Encode(), nil))
 	if rec := e.consentStep(ticket, otherBrowser, "allow"); rec.Code != 400 {
 		t.Errorf("ticket used with another browser's CSRF value: %d", rec.Code)
+	}
+	noCookie := url.Values{"step": {"consent"}, "csrf": {cookie.Value}, "ticket": {ticket}, "decision": {"allow"}}
+	if rec := e.postForm("/oauth/authorize", noCookie); rec.Code != 400 || rec.Header().Get("Location") != "" {
+		t.Errorf("consent without the CSRF cookie: %d", rec.Code)
 	}
 
 	// A ticket with a lapsed expiry, correctly signed, is refused.
@@ -345,6 +363,7 @@ func TestLoginStillWorksForTheApp(t *testing.T) {
 	e.expect(t, 401, "POST", "/api/v1/auth/login", "", map[string]string{"email": "office@" + fx.Slug + ".test", "password": "nope"})
 }
 
+// Story: mcp-schnittstelle: Ticket doppelt verwendet
 func TestConsentTicketWorksOnce(t *testing.T) {
 	e := oauthEnv(t, nil)
 	fx := e.newTenant(t)
