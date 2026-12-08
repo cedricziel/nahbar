@@ -20,9 +20,11 @@ import (
 type importRequest struct {
 	FileName string `json:"fileName"`
 	// Content is the CSV text of tests and scripts; ContentBase64 carries the
-	// raw bytes of the app's file, so Windows-1252 survives the JSON transport.
+	// raw bytes of the app's file, so Windows-1252 and .xlsx survive the JSON
+	// transport. Sheet names the worksheet of an .xlsx and defaults to the first.
 	Content       string            `json:"content"`
 	ContentBase64 string            `json:"contentBase64"`
+	Sheet         string            `json:"sheet"`
 	Mapping       map[string]string `json:"mapping"`
 	PresetID      string            `json:"presetId"`
 }
@@ -54,6 +56,8 @@ type importPreview struct {
 	Columns        []string            `json:"columns"`
 	Input          string              `json:"input"`
 	Delimiter      string              `json:"delimiter"`
+	Sheets         []string            `json:"sheets,omitempty"`
+	Sheet          string              `json:"sheet,omitempty"`
 	Mapping        map[string]string   `json:"mapping"`
 	MissingFields  []string            `json:"missingFields"`
 	MissingColumns []string            `json:"missingColumns"`
@@ -195,7 +199,7 @@ func (s *Server) planImport(r *http.Request, kind *importKind, req importRequest
 		}
 		data = decoded
 	}
-	table, err := csvimport.Read(data)
+	table, err := csvimport.ReadSheet(data, strings.TrimSpace(req.Sheet))
 	if err != nil {
 		return nil, err
 	}

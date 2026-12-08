@@ -71,7 +71,7 @@
   },
   "backlog": {
     "done": 614,
-    "total": 635
+    "total": 636
   },
   "board": {
     "done": 68,
@@ -142,8 +142,8 @@
     }
   },
   "scenarios": {
-    "done": 782,
-    "total": 803
+    "done": 784,
+    "total": 806
   },
   "stories": {
     "S1": {

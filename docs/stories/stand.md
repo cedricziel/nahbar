@@ -19,7 +19,7 @@ Ein AK ist erfüllt, wenn jedes Szenario, das es beschreibt, einen Story-Test ha
 | Board, Phase 1 | 67/67 | 100 % |
 | Board, Phase 2 | 0/0 | – |
 | Board, Phase 3 | 1/1 | 100 % |
-| Spec-Backlog (Szenarien ohne Story-Bezug) | 614/635 | 96 % |
+| Spec-Backlog (Szenarien ohne Story-Bezug) | 614/636 | 96 % |
 
 ## Jobs
 
@@ -351,6 +351,8 @@ Phase 1 · Jobs J12 · 3/3 AK erfüllt
 Phase 1 · Jobs J5, J12 · 4/4 AK erfüllt
 
 - ✅ **AK1** Kunden per CSV-Import übernehmen, mit Feld-Mapping und Vorschau.
+  - ✅ [csv-import: Blatt der Arbeitsmappe wählen](../../openspec/changes/csv-import-excel/specs/csv-import/spec.md)
+  - ✅ [csv-import: Excel-Datei hochladen](../../openspec/changes/csv-import-excel/specs/csv-import/spec.md)
   - ✅ [csv-import: Kunden importieren](../../openspec/changes/csv-import/specs/csv-import/spec.md)
   - ✅ [csv-import: Pflichtfeld ohne Spalte](../../openspec/changes/csv-import/specs/csv-import/spec.md)
   - ✅ [csv-import: Spalten zuordnen und Vorschau](../../openspec/changes/csv-import/specs/csv-import/spec.md)

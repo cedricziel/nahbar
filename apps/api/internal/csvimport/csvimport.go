@@ -29,8 +29,8 @@ var (
 	ErrTooManyRows = errors.New("die Datei hat mehr als 5.000 Zeilen")
 	ErrNoHeader    = errors.New("die Datei hat keine Kopfzeile")
 	ErrNoDelimiter = errors.New("das Trennzeichen ist weder Semikolon noch Komma")
-	// ErrExcelWorkbook is the answer to an .xlsx or .xls upload.
-	ErrExcelWorkbook = errors.New("Excel-Dateien (.xlsx, .xls) kann der Import nicht lesen. Bitte in Excel über „Speichern unter“ als „CSV UTF-8 (durch Trennzeichen getrennt)“ speichern und diese Datei hochladen")
+	// ErrExcelWorkbook is the answer to a legacy .xls upload.
+	ErrExcelWorkbook = errors.New("Das alte Excel-Format (.xls) kann der Import nicht lesen. Bitte in Excel über „Speichern unter“ als „Excel-Arbeitsmappe (.xlsx)“ oder als „CSV UTF-8 (durch Trennzeichen getrennt)“ speichern und diese Datei hochladen")
 )
 
 // Table is a decoded CSV file.
@@ -38,18 +38,30 @@ type Table struct {
 	Columns   []string
 	Rows      [][]string
 	Delimiter rune
-	Input     string // "utf-8", "utf-8-bom" or "windows-1252"
+	Input     string // "utf-8", "utf-8-bom", "windows-1252" or "xlsx"
+	// Sheets and Sheet are set for a workbook: the visible sheets in file
+	// order and the one that was read.
+	Sheets []string
+	Sheet  string
 }
 
 // Read decodes data and splits it into a header and its rows. The encoding is
 // UTF-8 when it is valid UTF-8 (a leading BOM is removed), Windows-1252
 // otherwise. The delimiter is the one that occurs more often in the header.
-func Read(data []byte) (*Table, error) {
+func Read(data []byte) (*Table, error) { return ReadSheet(data, "") }
+
+// ReadSheet is Read for a file that may be an .xlsx workbook; sheet names the
+// worksheet to read and defaults to the first visible one. A CSV has no sheets
+// and ignores it.
+func ReadSheet(data []byte, sheet string) (*Table, error) {
 	if len(data) > MaxBytes {
 		return nil, ErrTooLarge
 	}
-	if isExcelWorkbook(data) {
+	if bytes.HasPrefix(data, legacyExcelMagic) {
 		return nil, ErrExcelWorkbook
+	}
+	if bytes.HasPrefix(data, zipMagic) {
+		return readWorkbook(data, sheet)
 	}
 	text, encoding, err := decode(data)
 	if err != nil {
@@ -68,6 +80,16 @@ func Read(data []byte) (*Table, error) {
 	if err != nil {
 		return nil, fmt.Errorf("die Datei ist kein gültiges CSV: %w", err)
 	}
+	table, err := tableFrom(records)
+	if err != nil {
+		return nil, err
+	}
+	table.Delimiter, table.Input = delimiter, encoding
+	return table, nil
+}
+
+// tableFrom turns the records of a file, header first, into a Table.
+func tableFrom(records [][]string) (*Table, error) {
 	if len(records) == 0 {
 		return nil, ErrNoHeader
 	}
@@ -103,15 +125,14 @@ func Read(data []byte) (*Table, error) {
 		}
 		rows = append(rows, row)
 	}
-	return &Table{Columns: columns, Rows: rows, Delimiter: delimiter, Input: encoding}, nil
+	return &Table{Columns: columns, Rows: rows}, nil
 }
 
-// isExcelWorkbook recognises the zip container of .xlsx and the compound file
-// of .xls by their magic bytes.
-func isExcelWorkbook(data []byte) bool {
-	return bytes.HasPrefix(data, []byte("PK\x03\x04")) ||
-		bytes.HasPrefix(data, []byte{0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1})
-}
+var (
+	// zipMagic starts an .xlsx; legacyExcelMagic starts the compound file of an .xls.
+	zipMagic         = []byte("PK\x03\x04")
+	legacyExcelMagic = []byte{0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1}
+)
 
 func blank(record []string) bool {
 	for _, value := range record {
