@@ -171,6 +171,7 @@ func TestCorrectVisitTimes(t *testing.T) {
 		return map[string]any{"actualStart": rfc(from), "actualEnd": rfc(to), "reason": reason}
 	}
 
+	// Story: einsatzkorrekturen: Vergessener Check-out
 	t.Run("a forgotten check-out completes the visit and makes it billable", func(t *testing.T) {
 		visit := e.addVisit(t, fx, fx.ClientID, "in_progress", start, 60)
 		e.exec(t, `UPDATE visits SET actual_end=NULL, price_cents=0 WHERE id=$1`, visit)
@@ -257,6 +258,7 @@ func TestManualVisitEntry(t *testing.T) {
 	})
 }
 
+// Story: einsatzkorrekturen: Nachgetragener Einsatz im Nachweis
 func TestProofMarksCorrectedAndManualVisits(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
