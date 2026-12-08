@@ -22,6 +22,7 @@ func toolNamesIn(body string) []string {
 	return names
 }
 
+// Story: mcp-schnittstelle: Gültiges OAuth-Token
 func TestMCPAcceptsAnOAuthAccessToken(t *testing.T) {
 	e := oauthEnv(t, nil)
 	fx := e.newTenant(t)
@@ -45,6 +46,7 @@ func TestMCPAcceptsAnOAuthAccessToken(t *testing.T) {
 	}
 }
 
+// Story: mcp-schnittstelle: OAuth-Token an der REST-API
 func TestOAuthTokenWorksOnMCPOnlyNeverOnTheRESTAPI(t *testing.T) {
 	e := oauthEnv(t, nil)
 	fx := e.newTenant(t)
@@ -60,6 +62,7 @@ func TestOAuthTokenWorksOnMCPOnlyNeverOnTheRESTAPI(t *testing.T) {
 	}
 }
 
+// Story: mcp-schnittstelle: Token für eine andere Ressource
 func TestMCPRejectsTokensOfTheWrongAudienceExpiredAndRevoked(t *testing.T) {
 	e := oauthEnv(t, nil)
 	fx := e.newTenant(t)
@@ -92,6 +95,8 @@ func TestMCPRejectsTokensOfTheWrongAudienceExpiredAndRevoked(t *testing.T) {
 	}
 }
 
+// Story: mcp-schnittstelle: Rollenwechsel wirkt sofort
+// Story: mcp-schnittstelle: Gesperrter Benutzer
 func TestMCPFollowsTheUsersCurrentRoleAndState(t *testing.T) {
 	e := oauthEnv(t, nil)
 	fx := e.newTenant(t)
@@ -128,6 +133,7 @@ func TestMCPFollowsTheUsersCurrentRoleAndState(t *testing.T) {
 	}
 }
 
+// Story: mcp-schnittstelle: Rolle nicht zugelassen
 func TestMCPAppliesTheRolePolicyToExistingGrants(t *testing.T) {
 	e := oauthEnv(t, nil)
 	fx := e.newTenant(t)
@@ -142,6 +148,7 @@ func TestMCPAppliesTheRolePolicyToExistingGrants(t *testing.T) {
 	}
 }
 
+// Story: mcp-schnittstelle: Limit für OAuth-Freigaben
 func TestMCPRateLimitsPerGrant(t *testing.T) {
 	e := oauthEnv(t, func(c *config.Config) { c.APIKeyRateLimitPerMinute = 2 })
 	fx := e.newTenant(t)

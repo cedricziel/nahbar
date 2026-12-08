@@ -43,6 +43,7 @@ func TestProtectedResourceMetadataNamesResourceAndIssuer(t *testing.T) {
 	}
 }
 
+// Story: mcp-schnittstelle: Metadaten des Autorisierungsservers
 func TestAuthorizationServerMetadata(t *testing.T) {
 	h := metadataServer(nil)
 	var first map[string]any

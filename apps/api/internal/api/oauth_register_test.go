@@ -21,6 +21,7 @@ func registration(overrides map[string]any) map[string]any {
 	return body
 }
 
+// Story: mcp-schnittstelle: Gültige Registrierung
 func TestRegisterPublicClient(t *testing.T) {
 	e := oauthEnv(t, nil)
 	rec := e.postJSON("/oauth/register", registration(map[string]any{
@@ -59,6 +60,8 @@ func TestRegisterAcceptsLoopbackWithAnyPort(t *testing.T) {
 	t.Cleanup(func() { _, _ = e.owner.Exec(context.Background(), `DELETE FROM oauth_clients WHERE id=$1`, id) })
 }
 
+// Story: mcp-schnittstelle: Unsichere Weiterleitungs-URI
+// Story: mcp-schnittstelle: Vertraulicher Client
 func TestRegisterRejectsInvalidMetadata(t *testing.T) {
 	e := oauthEnv(t, nil)
 	long := strings.Repeat("a", 600)
@@ -107,6 +110,7 @@ func TestRegisterRejectsMalformedAndOversizedBodies(t *testing.T) {
 	}
 }
 
+// Story: mcp-schnittstelle: Registrierungsflut
 func TestRegisterIsRateLimitedPerAddress(t *testing.T) {
 	e := oauthEnv(t, func(c *config.Config) { c.OAuthRegisterRateLimitPerMinute = 2 })
 	var ids []string
@@ -133,6 +137,7 @@ func TestRegisterIsRateLimitedPerAddress(t *testing.T) {
 	ids = append(ids, decodeBody(t, other)["client_id"].(string))
 }
 
+// Story: mcp-schnittstelle: Doppelgänger-Host
 func TestRegisterStoresRedirectHostsAsPunycode(t *testing.T) {
 	e := oauthEnv(t, nil)
 	// The first "a" of "chаtgpt" is Cyrillic U+0430.
@@ -152,6 +157,7 @@ func TestRegisterStoresRedirectHostsAsPunycode(t *testing.T) {
 	}
 }
 
+// Story: mcp-schnittstelle: Doppelgänger-Host
 func TestRegisterRejectsLookalikeAndMalformedHosts(t *testing.T) {
 	e := oauthEnv(t, nil)
 	for name, uri := range map[string]string{
@@ -178,6 +184,7 @@ func TestRegisterRejectsLookalikeAndMalformedHosts(t *testing.T) {
 	}
 }
 
+// Story: mcp-schnittstelle: Unsichtbare Zeichen im Namen
 func TestRegisterRejectsInvisibleCharactersInTheClientName(t *testing.T) {
 	e := oauthEnv(t, nil)
 	for name, clientName := range map[string]string{
@@ -202,6 +209,7 @@ func TestRegisterRejectsInvisibleCharactersInTheClientName(t *testing.T) {
 	t.Cleanup(func() { _, _ = e.owner.Exec(context.Background(), `DELETE FROM oauth_clients WHERE id=$1`, id) })
 }
 
+// Story: mcp-schnittstelle: Registrierungsflut
 func TestRegisterBudgetCoversAnIPv6PrefixAndAllAddressesTogether(t *testing.T) {
 	e := oauthEnv(t, func(c *config.Config) { c.OAuthRegisterRateLimitPerMinute = 2 })
 	var ids []string

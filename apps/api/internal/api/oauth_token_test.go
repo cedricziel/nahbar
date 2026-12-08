@@ -9,6 +9,7 @@ import (
 	"matthias/api/internal/config"
 )
 
+// Story: mcp-schnittstelle: Code einlösen
 func TestTokenExchangeIssuesBoundHashedTokens(t *testing.T) {
 	e := oauthEnv(t, nil)
 	fx := e.newTenant(t)
@@ -50,6 +51,7 @@ func TestTokenExchangeIssuesBoundHashedTokens(t *testing.T) {
 	}
 }
 
+// Story: mcp-schnittstelle: Code wiederverwendet
 func TestCodeReplayIsRejectedAndRevokesTheGrant(t *testing.T) {
 	e := oauthEnv(t, nil)
 	fx := e.newTenant(t)
@@ -68,6 +70,7 @@ func TestCodeReplayIsRejectedAndRevokesTheGrant(t *testing.T) {
 	}
 }
 
+// Story: mcp-schnittstelle: PKCE passt nicht
 func TestCodeExchangeChecksPKCEClientRedirectAndExpiry(t *testing.T) {
 	e := oauthEnv(t, nil)
 	fx := e.newTenant(t)
@@ -118,6 +121,8 @@ func TestCodeExchangeIsRefusedForABlockedUser(t *testing.T) {
 	oauthErrorOf(t, e.postForm("/oauth/token", tokenForm(clientID, code, verifier)), 400, "invalid_grant")
 }
 
+// Story: mcp-schnittstelle: Refresh-Rotation
+// Story: mcp-schnittstelle: Wiederverwendung eines rotierten Tokens
 func TestRefreshRotatesAndReuseRevokesTheWholeGrant(t *testing.T) {
 	e := oauthEnv(t, nil)
 	fx := e.newTenant(t)
@@ -222,6 +227,7 @@ func TestRevokeDoesNotRevealOrTouchForeignTokens(t *testing.T) {
 	_ = clientID
 }
 
+// Story: mcp-schnittstelle: Passwortwechsel beendet Freigaben
 func TestPasswordChangeEndsEveryGrantOfTheUser(t *testing.T) {
 	for name, change := range map[string]string{
 		"new password": `UPDATE users SET password_hash='$argon2id$other', password_changed_at=now() WHERE tenant_id=$1 AND role='office'`,
@@ -252,6 +258,7 @@ func TestPasswordChangeEndsEveryGrantOfTheUser(t *testing.T) {
 	}
 }
 
+// Story: mcp-schnittstelle: Passwortwechsel beendet Freigaben
 func TestRoleChangeKeepsTheGrantAlive(t *testing.T) {
 	e := oauthEnv(t, nil)
 	fx := e.newTenant(t)
@@ -290,6 +297,7 @@ func (e *itEnv) registerAndConnect(t *testing.T, fx tenantFx, grantTypes []strin
 	return clientID, decodeBody(t, rec)
 }
 
+// Story: mcp-schnittstelle: Kein Refresh ohne Registrierung
 func TestRefreshTokensFollowTheRegisteredGrantTypes(t *testing.T) {
 	e := oauthEnv(t, nil)
 	fx := e.newTenant(t)
@@ -313,6 +321,7 @@ func TestRefreshTokensFollowTheRegisteredGrantTypes(t *testing.T) {
 	oauthErrorOf(t, e.postForm("/oauth/token", refreshForm(clientID, "nrt_anything")), 400, "unauthorized_client")
 }
 
+// Story: mcp-schnittstelle: Unbekannter Client am Tokenendpunkt
 func TestUnknownClientAtTheTokenEndpointGets401WithAChallenge(t *testing.T) {
 	e := oauthEnv(t, nil)
 	rec := e.postForm("/oauth/token", url.Values{"grant_type": {"refresh_token"}, "client_id": {"00000000-0000-0000-0000-000000000000"}})
@@ -322,6 +331,7 @@ func TestUnknownClientAtTheTokenEndpointGets401WithAChallenge(t *testing.T) {
 	}
 }
 
+// Story: mcp-schnittstelle: Höchstdauer einer Freigabe
 func TestGrantLifetimeIsCapped(t *testing.T) {
 	e := oauthEnv(t, nil)
 	fx := e.newTenant(t)

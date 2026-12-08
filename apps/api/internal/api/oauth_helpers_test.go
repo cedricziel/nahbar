@@ -140,6 +140,9 @@ func (e *itEnv) authorize(t *testing.T, fx tenantFx, role, clientID, challenge s
 	if err != nil || loc.Query().Get("code") == "" {
 		t.Fatalf("no code in %q", rec.Header().Get("Location"))
 	}
+	if loc.Query().Get("iss") != testBase {
+		t.Fatalf("redirect lacks the issuer: %q", rec.Header().Get("Location"))
+	}
 	return loc.Query().Get("code"), loc.Query().Get("state")
 }
 
