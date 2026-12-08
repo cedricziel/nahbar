@@ -351,9 +351,9 @@ Phase 1 · Jobs J12 · 3/3 AK erfüllt
 Phase 1 · Jobs J5, J12 · 4/4 AK erfüllt
 
 - ✅ **AK1** Kunden per CSV-Import übernehmen, mit Feld-Mapping und Vorschau.
-  - ✅ [betreuungsbedarf: Fehlende Angaben im Import](../../openspec/changes/betreuungsbedarf/specs/betreuungsbedarf/spec.md)
-  - ✅ [betreuungsbedarf: Matthias' Kundenliste mit Bedarf](../../openspec/changes/betreuungsbedarf/specs/betreuungsbedarf/spec.md)
-  - ✅ [betreuungsbedarf: Schreibweisen des Rhythmus](../../openspec/changes/betreuungsbedarf/specs/betreuungsbedarf/spec.md)
+  - ✅ [betreuungsbedarf: Fehlende Angaben im Import](../../openspec/specs/betreuungsbedarf/spec.md)
+  - ✅ [betreuungsbedarf: Matthias' Kundenliste mit Bedarf](../../openspec/specs/betreuungsbedarf/spec.md)
+  - ✅ [betreuungsbedarf: Schreibweisen des Rhythmus](../../openspec/specs/betreuungsbedarf/spec.md)
   - ✅ [csv-import: Angehöriger wird Kontakt des Kunden](../../openspec/changes/csv-import-angehoerige/specs/csv-import/spec.md)
   - ✅ [csv-import: Blatt der Arbeitsmappe wählen](../../openspec/changes/csv-import-excel/specs/csv-import/spec.md)
   - ✅ [csv-import: Excel-Datei hochladen](../../openspec/changes/csv-import-excel/specs/csv-import/spec.md)
@@ -368,8 +368,8 @@ Phase 1 · Jobs J5, J12 · 4/4 AK erfüllt
   - ✅ [csv-import: Preset mit fehlender Spalte](../../openspec/changes/csv-import/specs/csv-import/spec.md)
   - ✅ [csv-import: Preset speichern und wiederverwenden](../../openspec/changes/csv-import/specs/csv-import/spec.md)
 - ✅ **AK4** Plausibilitätsprüfung vor dem Import; fehlerhafte Zeilen werden gemeldet, nichts wird halb importiert.
-  - ✅ [betreuungsbedarf: Unbekannter Rhythmus](../../openspec/changes/betreuungsbedarf/specs/betreuungsbedarf/spec.md)
-  - ✅ [betreuungsbedarf: Unplausible Dauer im Import](../../openspec/changes/betreuungsbedarf/specs/betreuungsbedarf/spec.md)
+  - ✅ [betreuungsbedarf: Unbekannter Rhythmus](../../openspec/specs/betreuungsbedarf/spec.md)
+  - ✅ [betreuungsbedarf: Unplausible Dauer im Import](../../openspec/specs/betreuungsbedarf/spec.md)
   - ✅ [csv-import: Bestehender Kunde in der Datei](../../openspec/changes/csv-import/specs/csv-import/spec.md)
   - ✅ [csv-import: Eine fehlerhafte Zeile verhindert den Import](../../openspec/changes/csv-import/specs/csv-import/spec.md)
   - ✅ [csv-import: Kontakt ohne Namen](../../openspec/changes/csv-import-angehoerige/specs/csv-import/spec.md)
