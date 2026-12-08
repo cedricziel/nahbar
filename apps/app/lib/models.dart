@@ -372,6 +372,27 @@ class Payer {
   );
 }
 
+/// How often a series runs: every week, or every second week counted from the
+/// Monday [anchorWeek].
+class SeriesRhythm {
+  const SeriesRhythm(this.intervalWeeks, this.anchorWeek);
+  const SeriesRhythm.weekly() : this(1, null);
+
+  final int intervalWeeks;
+  final DateTime? anchorWeek;
+
+  bool get fortnightly => intervalWeeks == 2;
+
+  @override
+  bool operator ==(Object other) =>
+      other is SeriesRhythm &&
+      other.intervalWeeks == intervalWeeks &&
+      other.anchorWeek == anchorWeek;
+
+  @override
+  int get hashCode => Object.hash(intervalWeeks, anchorWeek);
+}
+
 class Assignment {
   Assignment({
     required this.id,
@@ -390,6 +411,8 @@ class Assignment {
     this.originalEmployeeId,
     this.validFrom = '',
     this.validTo = '',
+    this.intervalWeeks = 1,
+    this.anchorWeek = '',
     this.notes = '',
     this.needsSubstitute = false,
     this.clientPhone = '',
@@ -410,7 +433,14 @@ class Assignment {
   /// Validity of the series (`yyyy-MM-dd`, [validTo] empty while open-ended).
   final String validFrom;
   final String validTo;
+
+  /// 1 for a weekly series, 2 for one that runs every second week, counted
+  /// from the Monday [anchorWeek] (`yyyy-MM-dd`, empty when weekly).
+  final int intervalWeeks;
+  final String anchorWeek;
   final String notes;
+
+  bool get fortnightly => intervalWeeks == 2;
 
   /// The visit this series produces in the loaded week (live mode only).
   final String? visitId;
@@ -467,6 +497,8 @@ class Assignment {
     originalEmployeeId: originalEmployeeId,
     validFrom: validFrom,
     validTo: validTo,
+    intervalWeeks: intervalWeeks,
+    anchorWeek: anchorWeek,
     notes: notes,
     needsSubstitute: needsSubstitute,
     clientPhone: clientPhone,

@@ -259,6 +259,8 @@ Assignment assignmentFromJson(Json row, {int color = 0xFF0F766E}) => Assignment(
       : row.text('originalEmployeeId'),
   validFrom: row.text('validFrom'),
   validTo: row.text('validTo'),
+  intervalWeeks: row.integer('intervalWeeks') == 2 ? 2 : 1,
+  anchorWeek: row.text('anchorWeek'),
   notes: row.text('notes'),
   needsSubstitute: row['needsSubstitute'] == true,
   clientPhone: row.text('clientPhone'),
@@ -329,10 +331,20 @@ Json assignmentToJson(Assignment assignment, DateTime validFrom) => {
   'endTime': assignment.end,
   'validFrom': apiDate(validFrom),
   'active': true,
+  'intervalWeeks': assignment.intervalWeeks,
+  'anchorWeek': assignment.anchorWeek.isEmpty ? null : assignment.anchorWeek,
 };
 
-/// The whole series as the update endpoint expects it.
-Json assignmentUpdateToJson(Assignment assignment) => {
+/// The rhythm fields of a request. Requests leave them out while the rhythm
+/// stays as it is, and the server keeps the stored one.
+Json seriesRhythmToJson(SeriesRhythm rhythm) => {
+  'intervalWeeks': rhythm.intervalWeeks,
+  'anchorWeek': rhythm.anchorWeek == null ? null : apiDate(rhythm.anchorWeek!),
+};
+
+/// The whole series as the update endpoint expects it. [rhythm] is given when
+/// the user changed it.
+Json assignmentUpdateToJson(Assignment assignment, {SeriesRhythm? rhythm}) => {
   'clientId': assignment.clientId,
   'employeeId': assignment.employeeId,
   'serviceTypeId': assignment.serviceTypeId,
@@ -343,6 +355,7 @@ Json assignmentUpdateToJson(Assignment assignment) => {
   'validTo': assignment.validTo.isEmpty ? null : assignment.validTo,
   'active': true,
   'notes': assignment.notes,
+  if (rhythm != null) ...seriesRhythmToJson(rhythm),
 };
 
 Absence absenceFromJson(Json row) => Absence(

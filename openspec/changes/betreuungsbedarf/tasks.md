@@ -12,7 +12,7 @@ Wenn 1.2 und 1.3 zusammen unter 500 Zeilen bleiben, dürfen sie ein PR sein.
 
 ## 2. 14-tägige Serien, App
 
-- [ ] 2.1 Seriendialog mit Rhythmus und Startwoche, Chip „alle 14 Tage“ im Dienstplan; `models.dart`/`api_mapping.dart` lesen `intervalWeeks` und `anchorWeek`. Verifikation: Widget-Test für Dialog und Chip, `flutter analyze --no-fatal-infos` sauber.
+- [x] 2.1 Seriendialog mit Rhythmus und Startwoche, Chip „alle 14 Tage“ im Dienstplan; `models.dart`/`api_mapping.dart` lesen `intervalWeeks` und `anchorWeek`. Verifikation: Widget-Test für Dialog und Chip, `flutter analyze --no-fatal-infos` sauber.
 - [ ] 2.2 Meilenstein: Deploy auf Hive durch den Orchestrator und URL melden. Verifikation: Matthias kann auf der gemeldeten URL eine 14-tägige Serie anlegen.
 
 ## 3. Bedarf am Kunden, API

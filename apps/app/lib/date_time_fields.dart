@@ -21,11 +21,16 @@ class DateField extends StatelessWidget {
     this.valuePrefix,
     this.icon = Icons.calendar_today_outlined,
     this.errorText,
+    this.selectableDayPredicate,
   });
 
   final String label;
   final DateTime? value;
   final ValueChanged<DateTime?>? onChanged;
+
+  /// Limits the days the calendar offers, e.g. to Mondays. [value] and
+  /// [initialDate] must satisfy it.
+  final SelectableDayPredicate? selectableDayPredicate;
   final DateTime? firstDate;
   final DateTime? lastDate;
   final DateTime? initialDate;
@@ -52,6 +57,7 @@ class DateField extends StatelessWidget {
       firstDate: first,
       lastDate: last,
       helpText: label,
+      selectableDayPredicate: selectableDayPredicate,
       builder: _germanPicker,
     );
   }

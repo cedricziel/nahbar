@@ -2450,7 +2450,8 @@ class AppState extends ChangeNotifier implements ImportService {
   }
 
   /// Moves [slot] to [date], [start]-[end] and [employeeId]: this visit only or
-  /// the whole series from now on. Returns the soft-conflict warnings; hard
+  /// the whole series from now on. A series keeps its rhythm unless [rhythm]
+  /// is given. Returns the soft-conflict warnings; hard
   /// conflicts surface as an [ApiError].
   Future<List<String>> moveAssignment(
     Assignment slot, {
@@ -2460,6 +2461,7 @@ class AppState extends ChangeNotifier implements ImportService {
     required String employeeId,
     MoveScope scope = MoveScope.visit,
     DateTime? splitFrom,
+    SeriesRhythm? rhythm,
   }) async {
     final moved = slot.movedTo(
       weekday: date.weekday,
@@ -2480,8 +2482,8 @@ class AppState extends ChangeNotifier implements ImportService {
       await _save(
         'schedule',
         () => scope == MoveScope.fromDate
-            ? _api.splitAssignment(moved, splitFrom!)
-            : _api.updateAssignment(moved),
+            ? _api.splitAssignment(moved, splitFrom!, rhythm: rhythm)
+            : _api.updateAssignment(moved, rhythm: rhythm),
         (result) => warnings = result,
       );
       // The server regenerated the future visits of the series.
