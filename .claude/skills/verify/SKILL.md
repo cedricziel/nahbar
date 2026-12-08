@@ -32,7 +32,7 @@ The service takes its time zone from `TZ`, as in production. The script exports 
    It then runs `go run ./cmd/seed` with `SEED_DEMO=true`, which creates the demo tenants with
    password `demo1234`.
 4. Builds `./cmd/server` and starts it on a free port. The API connects as `matthias_app`.
-5. Checks `/readyz`, then logs in as `demo@matthias.de`, then runs
+5. Checks `/readyz` (`commit` is `dev` for this local build; after a Hive deploy it must equal the main SHA), then logs in as `demo@matthias.de`, then runs
    `go test -tags security ./internal/securitytest/` and
    `go test -tags e2e ./internal/e2etest/` against that API. The API runs with
    `WEBHOOK_ALLOW_PRIVATE_TARGETS=true` and a 1 s poll interval, so the e2e suite can send a

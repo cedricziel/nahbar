@@ -196,7 +196,7 @@ func (s *Server) Handler() http.Handler {
 	}))
 
 	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+		writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "commit": Commit})
 	})
 	r.Get("/readyz", s.readyz)
 	s.routes = nil
@@ -255,7 +255,7 @@ func (s *Server) readyz(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"status": "database unavailable"})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]string{"status": "ready"})
+	writeJSON(w, http.StatusOK, map[string]string{"status": "ready", "commit": Commit})
 }
 
 func (s *Server) authenticate(next http.Handler) http.Handler {

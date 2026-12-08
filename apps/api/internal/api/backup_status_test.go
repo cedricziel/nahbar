@@ -92,3 +92,17 @@ func TestReadinessIgnoresAStaleBackup(t *testing.T) {
 		t.Fatalf("backup check of the same backup: %d, want 503", rec.Code)
 	}
 }
+
+func TestHealthAndReadinessReportTheBuildCommit(t *testing.T) {
+	old := Commit
+	Commit = "abc123"
+	t.Cleanup(func() { Commit = old })
+	e := newEnv(t)
+
+	for _, path := range []string{"/healthz", "/readyz"} {
+		rec := e.raw(http.MethodGet, path, "")
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"commit":"abc123"`) {
+			t.Fatalf("%s: %d %s", path, rec.Code, rec.Body.String())
+		}
+	}
+}

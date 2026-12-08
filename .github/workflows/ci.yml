@@ -186,6 +186,7 @@ jobs:
         with:
           context: .
           file: deploy/hive/api.Dockerfile
+          build-args: COMMIT=${{ github.sha }}
           load: true
           tags: ${{ env.API_IMAGE }}:ci
           cache-from: type=gha,scope=api
@@ -289,6 +290,7 @@ jobs:
         with:
           context: .
           file: deploy/hive/api.Dockerfile
+          build-args: COMMIT=${{ github.sha }}
           push: true
           tags: ${{ steps.api_meta.outputs.tags }}
           labels: ${{ steps.api_meta.outputs.labels }}
