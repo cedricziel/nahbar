@@ -119,6 +119,9 @@ func TestRBACClientRole(t *testing.T) {
 
 // A client sees the published visits of its own care and only the first name
 // of the carer; drafts, other clients and the carer's notes stay hidden.
+//
+// Story: rollenbasierte-navigation: Kunde ruft Einsätze ab
+// Story: rollenbasierte-navigation: Kunde ruft einen fremden Einsatz ab
 func TestRBACClientVisits(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)

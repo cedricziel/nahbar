@@ -163,3 +163,29 @@ func TestInvoiceRejectsForeignPayer(t *testing.T) {
 		t.Fatalf("%s invoices of tenant A name tenant B's payer", n)
 	}
 }
+
+// Story: mandanten-und-zugriff: Mandant beim Anlegen ignorieren
+
+// TestCreateRejectsForeignTenantID proves a client cannot pick the tenant of a
+// new record: the API refuses the body and writes nothing, to either tenant.
+func TestCreateRejectsForeignTenantID(t *testing.T) {
+	e := newEnv(t)
+	a, b := e.newTenant(t), e.newTenant(t)
+	count := func(tenantID string) string {
+		return e.scalar(t, `SELECT count(*)::text FROM clients WHERE tenant_id=$1`, tenantID)
+	}
+	ownBefore, foreignBefore := count(a.ID), count(b.ID)
+
+	for _, field := range []string{"tenant_id", "tenantId"} {
+		body := clientBody()
+		body[field] = b.ID
+		e.expect(t, 400, "POST", "/api/v1/clients", a.Tokens["office"], body)
+	}
+
+	if got := count(b.ID); got != foreignBefore {
+		t.Errorf("foreign tenant has %s clients, want %s", got, foreignBefore)
+	}
+	if got := count(a.ID); got != ownBefore {
+		t.Errorf("own tenant has %s clients, want %s: the rejected request created one", got, ownBefore)
+	}
+}
