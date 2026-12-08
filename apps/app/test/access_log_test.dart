@@ -503,6 +503,7 @@ void main() {
       ),
     );
 
+    // Story: implizite-protokollierung: Wer hat die Kundin gesehen
     testWidgets('lists each person with count and last access', (tester) async {
       resize(tester, 1000);
       await pumpView(tester, await connected(tester));

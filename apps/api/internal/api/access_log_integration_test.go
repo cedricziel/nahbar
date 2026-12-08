@@ -65,6 +65,7 @@ func (e *itEnv) withRequestID(t *testing.T, id, method, path, token string, body
 	return rec.Code
 }
 
+// Story: implizite-protokollierung: Kundin geöffnet
 func TestOpeningAClientIsLogged(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -82,6 +83,7 @@ func TestOpeningAClientIsLogged(t *testing.T) {
 	}
 }
 
+// Story: implizite-protokollierung: Verweigerter Zugriff
 func TestRefusedAccessIsLoggedWithItsStatus(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -93,6 +95,7 @@ func TestRefusedAccessIsLoggedWithItsStatus(t *testing.T) {
 	}
 }
 
+// Story: implizite-protokollierung: Suche
 func TestSearchTermsAndQueryParametersAreNeverStored(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -110,6 +113,7 @@ func TestSearchTermsAndQueryParametersAreNeverStored(t *testing.T) {
 	}
 }
 
+// Story: implizite-protokollierung: Anmeldeversuch
 func TestFailedLoginIsLoggedWithoutTheEmail(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -169,6 +173,7 @@ func TestRolledBackRequestStaysInTheAccessLog(t *testing.T) {
 	}
 }
 
+// Story: implizite-protokollierung: Werkzeug über MCP
 func TestToolCallsAreLoggedWithTheirIds(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)

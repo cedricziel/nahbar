@@ -29,6 +29,7 @@ func appPool(t *testing.T, pool *pgxpool.Pool) *pgxpool.Pool {
 
 const insertPayer = `INSERT INTO payers (tenant_id, name, type) VALUES (current_setting('app.tenant_id')::uuid, 'Kasse', 'pflegekasse')`
 
+// Story: implizite-protokollierung: Job ohne Akteur
 func TestApplicationRoleCannotChangeTrackedRowsWithoutAChannel(t *testing.T) {
 	p, tenant := migrated(t)
 	app := appPool(t, p.pool)
@@ -44,6 +45,12 @@ func TestApplicationRoleCannotChangeTrackedRowsWithoutAChannel(t *testing.T) {
 	_, err = tx.Exec(ctx, insertPayer)
 	if err == nil || !strings.Contains(err.Error(), "app.channel") {
 		t.Fatalf("got %v, want a refusal that names app.channel", err)
+	}
+	if err := tx.Rollback(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := p.scalar(`SELECT count(*)::text FROM payers WHERE tenant_id=$1`, tenant); got != "0" {
+		t.Fatalf("%s payers committed without an actor", got)
 	}
 }
 

@@ -72,6 +72,7 @@ func TestRouteWithoutAuditCallLeavesTheDefaultAction(t *testing.T) {
 	}
 }
 
+// Story: implizite-protokollierung: Eigener Vorgang bleibt
 func TestNamedActionReplacesTheDefault(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)

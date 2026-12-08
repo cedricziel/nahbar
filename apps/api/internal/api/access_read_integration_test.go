@@ -130,6 +130,7 @@ func TestAccessLogShowsTheNameOfTheMoment(t *testing.T) {
 	}
 }
 
+// Story: implizite-protokollierung: Wer hat die Kundin gesehen
 func TestHistoryShowsWhoViewedTheRecord(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
