@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nahbar/download.dart';
 import 'package:nahbar/import_model.dart';
 import 'package:nahbar/screens/import_wizard.dart';
+import 'package:nahbar/search_select.dart';
 import 'package:nahbar/theme.dart';
 
 import 'support/search_select.dart';
@@ -18,6 +19,7 @@ class FakeImportService implements ImportService {
   final presets = <ImportPreset>[];
   Map<String, String> lastMapping = const {};
   String? lastPreset;
+  String? lastSheet;
   int previews = 0;
   int runs = 0;
 
@@ -28,8 +30,10 @@ class FakeImportService implements ImportService {
     required Uint8List bytes,
     Map<String, String> mapping = const {},
     String? presetId,
+    String? sheet,
   }) async {
     previews++;
+    lastSheet = sheet;
     lastMapping = mapping;
     lastPreset = presetId;
     return preview;
@@ -42,8 +46,10 @@ class FakeImportService implements ImportService {
     required Uint8List bytes,
     required Map<String, String> mapping,
     String? presetId,
+    String? sheet,
   }) async {
     runs++;
+    lastSheet = sheet;
     lastMapping = mapping;
     return result;
   }
@@ -242,4 +248,62 @@ void main() {
       },
     );
   }
+
+  testWidgets('offers the sheets of a workbook and reads the chosen one', (
+    tester,
+  ) async {
+    final service = FakeImportService(
+      preview: ImportPreview.fromJson({
+        'kind': 'clients',
+        'columns': ['Nachname'],
+        'sheets': ['Kunden', 'Mitarbeiterinnen', 'Hinweise'],
+        'sheet': 'Kunden',
+        'totalRows': 20,
+      }),
+      result: const ImportResult(
+        imported: 20,
+        accounts: 0,
+        errors: [],
+        invitationLinks: [],
+      ),
+    );
+    tester.view.physicalSize = const Size(320, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildNahbarTheme(),
+        home: Scaffold(
+          body: ImportWizard(
+            kind: ImportKind.clients,
+            service: service,
+            pickFile: () async =>
+                (name: 'testdaten.xlsx', bytes: Uint8List.fromList([80, 75])),
+            saveFile: (_) async {},
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Datei auswählen'));
+    await tester.pumpAndSettle();
+    expect(service.lastSheet, isNull);
+
+    final sheetField = find.descendant(
+      of: find.widgetWithText(SearchSelect<String>, 'Blatt der Arbeitsmappe'),
+      matching: find.byType(TextField),
+    );
+    await searchAndSelect(tester, sheetField, 'Mitarbeiterinnen');
+    expect(service.lastSheet, 'Mitarbeiterinnen');
+
+    service.preview = ImportPreview.fromJson({
+      'kind': 'clients',
+      'columns': ['Nachname'],
+    });
+    await tester.tap(find.text('Andere Datei'));
+    await tester.pumpAndSettle();
+    expect(find.text('Blatt der Arbeitsmappe'), findsNothing);
+    expect(service.lastSheet, isNull);
+    expect(tester.takeException(), isNull);
+  });
 }

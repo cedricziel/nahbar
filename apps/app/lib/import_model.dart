@@ -78,6 +78,8 @@ class ImportPreview {
     required this.totalRows,
     required this.errorRows,
     required this.errors,
+    this.sheets = const [],
+    this.sheet = '',
   });
 
   final String kind;
@@ -91,6 +93,11 @@ class ImportPreview {
   final int totalRows;
   final int errorRows;
   final List<ImportIssue> errors;
+
+  /// The visible sheets of an Excel workbook and the one that was read; both
+  /// are empty for a CSV file.
+  final List<String> sheets;
+  final String sheet;
 
   bool get blocked => missingFields.isNotEmpty;
 
@@ -106,6 +113,8 @@ class ImportPreview {
     totalRows: (json['totalRows'] as num?)?.toInt() ?? 0,
     errorRows: (json['errorRows'] as num?)?.toInt() ?? 0,
     errors: jsonRows(json['errors']).map(ImportIssue.fromJson).toList(),
+    sheets: jsonStrings(json['sheets']),
+    sheet: json['sheet'] as String? ?? '',
   );
 }
 
@@ -202,6 +211,7 @@ abstract class ImportService {
     required Uint8List bytes,
     Map<String, String> mapping = const {},
     String? presetId,
+    String? sheet,
   });
 
   Future<ImportResult> importRun(
@@ -210,6 +220,7 @@ abstract class ImportService {
     required Uint8List bytes,
     required Map<String, String> mapping,
     String? presetId,
+    String? sheet,
   });
 
   Future<List<ImportPreset>> importPresets(ImportKind kind);

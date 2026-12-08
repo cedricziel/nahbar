@@ -1712,6 +1712,7 @@ class ApiClient {
     required Uint8List bytes,
     Map<String, String> mapping = const {},
     String? presetId,
+    String? sheet,
   }) async => ImportPreview.fromJson(
     await _request(
       '/import/${kind.key}/preview',
@@ -1720,6 +1721,7 @@ class ApiClient {
         'contentBase64': base64Encode(bytes),
         'mapping': mapping,
         'presetId': ?presetId,
+        'sheet': ?sheet,
       },
     ),
   );
@@ -1730,6 +1732,7 @@ class ApiClient {
     required Uint8List bytes,
     required Map<String, String> mapping,
     String? presetId,
+    String? sheet,
   }) async => ImportResult.fromJson(
     await _request(
       '/import/${kind.key}',
@@ -1738,6 +1741,7 @@ class ApiClient {
         'contentBase64': base64Encode(bytes),
         'mapping': mapping,
         'presetId': ?presetId,
+        'sheet': ?sheet,
       },
     ),
   );
