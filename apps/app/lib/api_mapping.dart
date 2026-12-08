@@ -1,5 +1,6 @@
 import 'package:intl/intl.dart';
 
+import 'care_demand_model.dart';
 import 'client_absence_model.dart';
 import 'models.dart';
 import 'notice_model.dart';
@@ -74,7 +75,25 @@ Client clientFromJson(Json row) => Client(
   preferredEmployeeIds: _stringList(row['preferredEmployeeIds']),
   excludedEmployeeIds: _stringList(row['excludedEmployeeIds']),
   contacts: row.rows('contacts').map(_contactFromJson).toList(),
+  careDemand: careDemandFromJson(row['careDemand']),
 );
+
+/// The care demand of a client answer; null while none is recorded.
+CareDemand? careDemandFromJson(Object? value) {
+  if (value is! Json) return null;
+  final demand = CareDemand(
+    visits: (value['visits'] as num?)?.toInt(),
+    intervalWeeks: (value['intervalWeeks'] as num?)?.toInt(),
+    minutes: (value['minutes'] as num?)?.toInt(),
+  );
+  return demand.isEmpty ? null : demand;
+}
+
+Json careDemandToJson(CareDemand? demand) => {
+  'visits': demand?.visits,
+  'intervalWeeks': demand?.intervalWeeks,
+  'minutes': demand?.minutes,
+};
 
 ClientContact _contactFromJson(Json row) => ClientContact(
   name: row.text('name'),
@@ -133,6 +152,9 @@ Json clientToJson(Client client) => {
   'substituteWanted': client.substituteWanted,
   'preferredEmployeeIds': client.preferredEmployeeIds,
   'excludedEmployeeIds': client.excludedEmployeeIds,
+  'careDemand': client.careDemand == null
+      ? null
+      : careDemandToJson(client.careDemand),
   'contacts': [
     for (final contact in client.contacts)
       {

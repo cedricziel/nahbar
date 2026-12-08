@@ -1,0 +1,256 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:nahbar/access.dart';
+import 'package:nahbar/api_mapping.dart';
+import 'package:nahbar/app_state.dart';
+import 'package:nahbar/care_demand_model.dart';
+import 'package:nahbar/screens/care_demand_dialog.dart';
+import 'package:nahbar/screens/client_dialog.dart';
+import 'package:nahbar/screens/clients.dart';
+import 'package:nahbar/theme.dart';
+
+const _sizes = [Size(320, 2400), Size(1280, 1400)];
+
+void main() {
+  setUpAll(() => initializeDateFormatting('de_DE'));
+
+  group('CareDemand.label', () {
+    test('words rhythm and duration like the client page', () {
+      expect(
+        const CareDemand(visits: 2, intervalWeeks: 1, minutes: 90).label,
+        'wöchentlich 2x, je 90 Minuten',
+      );
+      expect(
+        const CareDemand(visits: 1, intervalWeeks: 2, minutes: 120).label,
+        '14-tägig, je 120 Minuten',
+      );
+    });
+
+    test('marks the missing part', () {
+      expect(
+        const CareDemand(visits: 1, intervalWeeks: 2).label,
+        '14-tägig, Dauer fehlt',
+      );
+      expect(
+        const CareDemand(minutes: 90).label,
+        'Rhythmus fehlt, je 90 Minuten',
+      );
+      expect(const CareDemand().label, 'Kein Betreuungsbedarf erfasst');
+    });
+  });
+
+  group('the API shape', () {
+    test('a client answer without demand maps to null', () {
+      expect(careDemandFromJson(null), isNull);
+      expect(
+        careDemandFromJson({
+          'visits': null,
+          'intervalWeeks': null,
+          'minutes': null,
+        }),
+        isNull,
+      );
+    });
+
+    test('keeps the missing parts of a demand', () {
+      final demand = careDemandFromJson({
+        'visits': 1,
+        'intervalWeeks': 2,
+        'minutes': null,
+      });
+      expect(demand, const CareDemand(visits: 1, intervalWeeks: 2));
+      expect(careDemandToJson(demand), {
+        'visits': 1,
+        'intervalWeeks': 2,
+        'minutes': null,
+      });
+    });
+  });
+
+  group('CareDemandDraft', () {
+    test('accepts the bounds of the duration and the visits', () {
+      final draft = CareDemandDraft(
+        const CareDemand(visits: 7, intervalWeeks: 1, minutes: 15),
+      );
+      expect(draft.problems, isEmpty);
+      draft.minutes.text = '600';
+      expect(draft.problems, isEmpty);
+      draft.dispose();
+    });
+
+    test('refuses a duration outside 15 to 600 minutes', () {
+      final draft = CareDemandDraft();
+      for (final text in ['10', '601', '0', 'abc', '1,5']) {
+        draft.minutes.text = text;
+        expect(draft.problems['careDemand.minutes'], careMinutesMessage);
+      }
+      draft.minutes.text = '';
+      expect(draft.problems, isEmpty);
+      draft.dispose();
+    });
+
+    test('refuses visits outside 1 to 7 for a weekly rhythm only', () {
+      final draft = CareDemandDraft(
+        const CareDemand(visits: 2, intervalWeeks: 1),
+      );
+      for (final text in ['0', '8', '']) {
+        draft.visits.text = text;
+        expect(draft.problems['careDemand.visits'], careVisitsMessage);
+      }
+      draft.rhythm = CareRhythm.fortnight;
+      expect(draft.problems, isEmpty);
+      expect(draft.demand, const CareDemand(visits: 1, intervalWeeks: 2));
+      draft.dispose();
+    });
+
+    test('says nothing for an empty form', () {
+      final draft = CareDemandDraft();
+      expect(draft.demand, isNull);
+      draft.dispose();
+    });
+  });
+
+  for (final size in _sizes) {
+    final width = size.width.toInt();
+
+    group('at $width px', () {
+      void openAs(WidgetTester tester, String role, {CareDemand? demand}) {
+        appState.openDemo(
+          name: 'Test Person',
+          demoRole: role == 'buero' ? 'office' : 'field',
+          access: Access.systemRole(role),
+        );
+        final client = appState.clients.first;
+        appState.clients[0] = client.withCareDemand(demand);
+        // The demo visit table is not what these tests are about and does not
+        // fit 320 px.
+        appState.visits.clear();
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+      }
+
+      Future<void> pumpPage(WidgetTester tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: buildNahbarTheme(),
+            home: ListenableBuilder(
+              listenable: appState,
+              builder: (_, _) =>
+                  ClientDetailPage(clientId: appState.clients.first.id),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      final editButton = find.byTooltip('Betreuungsbedarf bearbeiten');
+
+      testWidgets('the client page shows the demand', (tester) async {
+        openAs(
+          tester,
+          'buero',
+          demand: const CareDemand(visits: 2, intervalWeeks: 1, minutes: 90),
+        );
+        await pumpPage(tester);
+
+        expect(find.text('Betreuungsbedarf'), findsOneWidget);
+        expect(find.text('wöchentlich 2x, je 90 Minuten'), findsOneWidget);
+      });
+
+      testWidgets('the client page marks a client without demand', (
+        tester,
+      ) async {
+        openAs(tester, 'buero');
+        await pumpPage(tester);
+
+        expect(find.text('Kein Betreuungsbedarf erfasst'), findsOneWidget);
+      });
+
+      testWidgets('field staff only read the demand', (tester) async {
+        openAs(
+          tester,
+          'betreuungskraft',
+          demand: const CareDemand(visits: 1, intervalWeeks: 2),
+        );
+        await pumpPage(tester);
+
+        expect(find.text('14-tägig, Dauer fehlt'), findsOneWidget);
+        expect(editButton, findsNothing);
+      });
+
+      testWidgets('editing validates the duration, then saves the demand', (
+        tester,
+      ) async {
+        openAs(
+          tester,
+          'buero',
+          demand: const CareDemand(visits: 2, intervalWeeks: 1, minutes: 90),
+        );
+        await pumpPage(tester);
+
+        await tester.tap(editButton);
+        await tester.pumpAndSettle();
+        final minutes = find.widgetWithText(
+          TextField,
+          'Dauer je Besuch in Minuten (15–600)',
+        );
+        for (final text in ['10', '601']) {
+          await tester.enterText(minutes, text);
+          await tester.tap(find.text('Speichern'));
+          await tester.pumpAndSettle();
+          expect(find.text(careMinutesMessage), findsOneWidget);
+        }
+        expect(appState.clients.first.careDemand?.minutes, 90);
+
+        await tester.tap(find.text('Wöchentlich'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('14-tägig').last);
+        await tester.pumpAndSettle();
+        expect(
+          find.widgetWithText(TextField, 'Besuche je Woche (1–7)'),
+          findsNothing,
+        );
+        await tester.enterText(minutes, '120');
+        await tester.tap(find.text('Speichern'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('14-tägig, je 120 Minuten'), findsOneWidget);
+
+        await tester.tap(editButton);
+        await tester.pumpAndSettle();
+        await tester.enterText(minutes, '');
+        await tester.tap(find.text('Speichern'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('14-tägig, Dauer fehlt'), findsOneWidget);
+      });
+
+      testWidgets('a new client takes its demand with the master data', (
+        tester,
+      ) async {
+        openAs(tester, 'buero');
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: buildNahbarTheme(),
+            home: const Scaffold(body: ClientDialog()),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Besuchsrhythmus'), findsOneWidget);
+        final minutes = find.widgetWithText(
+          TextField,
+          'Dauer je Besuch in Minuten (15–600)',
+        );
+        expect(minutes, findsOneWidget);
+
+        await tester.enterText(minutes, '5');
+        await tester.tap(find.text('Anlegen'));
+        await tester.pumpAndSettle();
+        expect(find.text(careMinutesMessage), findsOneWidget);
+      });
+    });
+  }
+}

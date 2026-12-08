@@ -29,7 +29,7 @@ Beginnt erst, wenn #446 und #449 gemerged sind; beide ändern `import_fields.go`
 
 ## 5. Bedarf am Kunden, App
 
-- [ ] 5.1 Zeile „Betreuungsbedarf“ auf der Kundenseite, Bearbeiten-Dialog, Felder im Kundendialog. Verifikation: Widget-Test für Anzeige, fehlende Teile und Validierung 15–600.
+- [x] 5.1 Zeile „Betreuungsbedarf“ auf der Kundenseite, Bearbeiten-Dialog, Felder im Kundendialog. Verifikation: Widget-Test für Anzeige, fehlende Teile und Validierung 15–600.
 - [ ] 5.2 Meilenstein: Deploy durch den Orchestrator und URL melden. Verifikation: Matthias importiert seine zweite Arbeitsmappe auf der gemeldeten URL und sieht den Bedarf auf den Kundenseiten.
 
 ## 6. Offener Bedarf

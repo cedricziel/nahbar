@@ -1,5 +1,7 @@
 import 'package:intl/intl.dart';
 
+import 'care_demand_model.dart';
+
 final _euro = NumberFormat.currency(
   locale: 'de_DE',
   symbol: '€',
@@ -80,6 +82,7 @@ class Client {
     this.substituteWanted = true,
     this.preferredEmployeeIds = const [],
     this.excludedEmployeeIds = const [],
+    this.careDemand,
   });
 
   final String id;
@@ -142,6 +145,44 @@ class Client {
   final bool substituteWanted;
   final List<String> preferredEmployeeIds;
   final List<String> excludedEmployeeIds;
+
+  /// How often and how long the client is cared for; null while neither is
+  /// recorded.
+  final CareDemand? careDemand;
+
+  /// This client with another care demand.
+  Client withCareDemand(CareDemand? demand) => Client(
+    id: id,
+    firstName: firstName,
+    lastName: lastName,
+    birthDate: birthDate,
+    careLevel: careLevel,
+    street: street,
+    zip: zip,
+    city: city,
+    phone: phone,
+    payer: payer,
+    billingMode: billingMode,
+    budgetCents: budgetCents,
+    usedCents: usedCents,
+    budget: budget,
+    status: status,
+    plannedHours: plannedHours,
+    actualHours: actualHours,
+    notes: notes,
+    careHints: careHints,
+    payerId: payerId,
+    assignmentSigned: assignmentSigned,
+    contacts: contacts,
+    insuranceNumber: insuranceNumber,
+    endDate: endDate,
+    assignmentValidFrom: assignmentValidFrom,
+    assignmentValidUntil: assignmentValidUntil,
+    substituteWanted: substituteWanted,
+    preferredEmployeeIds: preferredEmployeeIds,
+    excludedEmployeeIds: excludedEmployeeIds,
+    careDemand: demand,
+  );
 
   String get address => '$street, $zip $city';
 

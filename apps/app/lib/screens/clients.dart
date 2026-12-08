@@ -7,11 +7,13 @@ import '../api_mapping.dart';
 import '../app_state.dart';
 import '../budget_account_view.dart';
 import '../budget_adjustments.dart';
+import '../care_demand_model.dart';
 import '../csv_export.dart';
 import '../download.dart';
 import '../import_model.dart';
 import '../models.dart';
 import '../nahbar_table.dart';
+import 'care_demand_dialog.dart';
 import 'client_absences.dart';
 import 'client_dialog.dart';
 import 'client_documents.dart';
@@ -369,6 +371,11 @@ Future<void> downloadClientServiceProof(
   );
 }
 
+/// Whoever plans or edits clients may change a client's care demand.
+bool get _canEditCareDemand =>
+    appState.can('dienstplan.bearbeiten') ||
+    appState.can('klienten.bearbeiten');
+
 class ClientDetailPage extends StatelessWidget {
   const ClientDetailPage({super.key, required this.clientId});
   final String clientId;
@@ -539,6 +546,27 @@ class ClientDetailPage extends StatelessWidget {
                           title: 'Stammdaten',
                           child: Column(
                             children: [
+                              InfoRow(
+                                label: 'Betreuungsbedarf',
+                                value:
+                                    client.careDemand?.label ??
+                                    const CareDemand().label,
+                                icon: Icons.schedule_outlined,
+                                trailing: _canEditCareDemand
+                                    ? IconButton(
+                                        tooltip: 'Betreuungsbedarf bearbeiten',
+                                        visualDensity: VisualDensity.compact,
+                                        onPressed: () => showCareDemandDialog(
+                                          context,
+                                          client,
+                                        ),
+                                        icon: const Icon(
+                                          Icons.edit_outlined,
+                                          size: AppIconSize.sm,
+                                        ),
+                                      )
+                                    : null,
+                              ),
                               InfoRow(
                                 label: 'Geburtsdatum',
                                 value: dateDe(client.birthDate),
