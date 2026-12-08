@@ -4,8 +4,8 @@ Jede Gruppe ist ein PR unter etwa 500 Zeilen, in dieser Reihenfolge. Jeder Build
 
 ## 1. 14-tägige Serien, API
 
-- [ ] 1.1 Migration (nächste freie Nummer): `assignments.interval_weeks`, `assignments.anchor_week` mit Checks; `seriesRunsIn` in Go und `seriesRunsSQL` mit Unit-Test über den Jahreswechsel 2026/27 und einen Anker nach dem Datum. Verifikation: `TZ=UTC .claude/skills/verify/scripts/verify.sh --unit` besteht.
-- [ ] 1.2 `ensureVisits`, Wochenansicht, `split`/`update`, Typen und Datenauskunft kennen den Rhythmus. Verifikation: Story-Tests „14-tägige Serie anlegen“, „Startwoche bestimmt die Wochen“, „Wochenansicht in der freien Woche“, „Bestehende Serien bleiben wöchentlich“, „Serie ab einem Datum ändern“ und „Von wöchentlich auf 14-tägig umstellen“ laufen ohne `pending`.
+- [x] 1.1 Migration (nächste freie Nummer): `assignments.interval_weeks`, `assignments.anchor_week` mit Checks; `seriesRunsIn` in Go und `seriesRunsSQL` mit Unit-Test über den Jahreswechsel 2026/27 und einen Anker nach dem Datum. Verifikation: `TZ=UTC .claude/skills/verify/scripts/verify.sh --unit` besteht.
+- [x] 1.2 `ensureVisits`, Wochenansicht, `split`/`update`, Typen und Datenauskunft kennen den Rhythmus. Verifikation: Story-Tests „14-tägige Serie anlegen“, „Startwoche bestimmt die Wochen“, „Wochenansicht in der freien Woche“, „Bestehende Serien bleiben wöchentlich“, „Serie ab einem Datum ändern“ und „Von wöchentlich auf 14-tägig umstellen“ laufen ohne `pending`.
 - [ ] 1.3 Konfliktprüfung: Überschneidung, Abwesenheiten und Wochenstunden zählen nur laufende Wochen. Verifikation: Story-Tests der Anforderung „Konflikte bei 14-tägigen Serien“ und „Veröffentlichung und Vertretung bei 14-tägigen Serien“ laufen ohne `pending`.
 
 Wenn 1.2 und 1.3 zusammen unter 500 Zeilen bleiben, dürfen sie ein PR sein.

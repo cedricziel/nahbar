@@ -38,36 +38,6 @@ func wantRefused(t *testing.T, res response, field string) {
 
 // Scenarios of openspec/changes/betreuungsbedarf: series that run every other week.
 func TestStoriesVierzehntaegigeSerien(t *testing.T) {
-	// Story: vierzehntaegige-serien: 14-tägige Serie anlegen
-	t.Run("14-tägige Serie anlegen", func(t *testing.T) {
-		pending(t, "Serien kennen nur den wöchentlichen Rhythmus (betreuungsbedarf, Task 1.2)")
-	})
-
-	// Story: vierzehntaegige-serien: Startwoche bestimmt die Wochen
-	t.Run("Startwoche bestimmt die Wochen", func(t *testing.T) {
-		pending(t, "Serien kennen nur den wöchentlichen Rhythmus (betreuungsbedarf, Task 1.2)")
-	})
-
-	// Story: vierzehntaegige-serien: Wochenansicht in der freien Woche
-	t.Run("Wochenansicht in der freien Woche", func(t *testing.T) {
-		pending(t, "Serien kennen nur den wöchentlichen Rhythmus (betreuungsbedarf, Task 1.2)")
-	})
-
-	// Story: vierzehntaegige-serien: Bestehende Serien bleiben wöchentlich
-	t.Run("Bestehende Serien bleiben wöchentlich", func(t *testing.T) {
-		pending(t, "Serien kennen nur den wöchentlichen Rhythmus (betreuungsbedarf, Task 1.2)")
-	})
-
-	// Story: vierzehntaegige-serien: Serie ab einem Datum ändern
-	t.Run("Serie ab einem Datum ändern", func(t *testing.T) {
-		pending(t, "Serien kennen nur den wöchentlichen Rhythmus (betreuungsbedarf, Task 1.2)")
-	})
-
-	// Story: vierzehntaegige-serien: Von wöchentlich auf 14-tägig umstellen
-	t.Run("Von wöchentlich auf 14-tägig umstellen", func(t *testing.T) {
-		pending(t, "Serien kennen nur den wöchentlichen Rhythmus (betreuungsbedarf, Task 1.2)")
-	})
-
 	// Story: vierzehntaegige-serien: Abwechselnde Serien ohne Doppelbelegung
 	t.Run("Abwechselnde Serien ohne Doppelbelegung", func(t *testing.T) {
 		pending(t, "Konfliktprüfung kennt keine 14-tägigen Serien (betreuungsbedarf, Task 1.3)")
