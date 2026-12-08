@@ -469,7 +469,8 @@ func (s *Server) validateAssignment(r *http.Request, req assignmentRequest, excl
 	if req.StartTime >= req.EndTime {
 		return []string{"Das Ende muss nach dem Beginn liegen"}, nil, nil
 	}
-	if _, _, problem := req.rhythm(); problem != "" {
+	interval, anchor, problem := req.rhythm()
+	if problem != "" {
 		return []string{problem}, nil, nil
 	}
 	conflicts, warnings = []string{}, []string{}
@@ -477,8 +478,10 @@ func (s *Server) validateAssignment(r *http.Request, req assignmentRequest, excl
 	err = s.q(r).QueryRow(r.Context(), `
 		SELECT count(*) FROM assignments
 		WHERE tenant_id=$1 AND employee_id=$2 AND weekday=$3 AND active=true AND id IS DISTINCT FROM $4::uuid
-		  AND start_time < $6::time AND end_time > $5::time`,
-		c.TenantID, req.EmployeeID, req.Weekday, nilIfEmpty(excludeID), req.StartTime, req.EndTime).Scan(&overlaps)
+		  AND start_time < $6::time AND end_time > $5::time
+		  AND `+seriesShareWeeksSQL("assignments", "$7::int", "$8::date"),
+		c.TenantID, req.EmployeeID, req.Weekday, nilIfEmpty(excludeID), req.StartTime, req.EndTime,
+		interval, nilIfZeroDate(anchor)).Scan(&overlaps)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -488,7 +491,7 @@ func (s *Server) validateAssignment(r *http.Request, req assignmentRequest, excl
 
 	validFrom := parseDateOrToday(req.ValidFrom)
 	validTo, _ := parseOptionalDate(req.ValidTo)
-	absentDay, err := s.absenceInSeries(r, req, validFrom, validTo)
+	absentDay, err := s.absenceInSeries(r, req, interval, anchor, validFrom, validTo)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -521,6 +524,9 @@ func (s *Server) validateAssignment(r *http.Request, req assignmentRequest, excl
 		week = validFrom
 	}
 	week = mondayOf(week)
+	if !seriesRunsIn(week, interval, anchor) {
+		week = week.AddDate(0, 0, 7)
+	}
 	start, _ := time.Parse("15:04", req.StartTime)
 	end, _ := time.Parse("15:04", req.EndTime)
 	w, err := s.env(r).weekHoursWarning(req.EmployeeID, week, end.Sub(start).Hours(), seriesWeekHoursSQL, nilIfEmpty(excludeID))
@@ -535,7 +541,7 @@ func (s *Server) validateAssignment(r *http.Request, req assignmentRequest, excl
 
 // absenceInSeries returns the first day of the series (looking 90 days ahead
 // for open-ended ones) that falls into an approved or requested absence.
-func (s *Server) absenceInSeries(r *http.Request, req assignmentRequest, validFrom time.Time, validTo *time.Time) (time.Time, error) {
+func (s *Server) absenceInSeries(r *http.Request, req assignmentRequest, interval int, anchor, validFrom time.Time, validTo *time.Time) (time.Time, error) {
 	c := claimsFrom(r.Context())
 	until := validFrom.AddDate(0, 0, 90)
 	if validTo != nil {
@@ -556,7 +562,7 @@ func (s *Server) absenceInSeries(r *http.Request, req assignmentRequest, validFr
 			return time.Time{}, err
 		}
 		for d := validFrom; !d.After(until); d = d.AddDate(0, 0, 1) {
-			if int(d.Weekday()) == req.Weekday%7 && !d.Before(start) && !d.After(end) {
+			if int(d.Weekday()) == req.Weekday%7 && !d.Before(start) && !d.After(end) && seriesRunsIn(mondayOf(d), interval, anchor) {
 				return d, nil
 			}
 		}

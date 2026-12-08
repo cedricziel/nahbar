@@ -78,3 +78,10 @@ func anchorOrZero(anchor *time.Time) time.Time {
 	}
 	return *anchor
 }
+
+// seriesShareWeeksSQL holds when the series a can run in the same week as a
+// series with the rhythm interval (SQL int) and anchor (SQL date or NULL): one
+// of them runs weekly, or their start weeks are an even number of weeks apart.
+func seriesShareWeeksSQL(a, interval, anchor string) string {
+	return "(" + a + ".interval_weeks = 1 OR " + interval + " = 1 OR mod((" + a + ".anchor_week - " + anchor + ") / 7, 2) = 0)"
+}

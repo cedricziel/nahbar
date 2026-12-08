@@ -57,11 +57,12 @@ func (e actionEnv) weekHoursWarning(employeeID string, week time.Time, extraHour
 	return weeklyHoursWarning(planned+extraHours, contracted, week), nil
 }
 
-// seriesWeekHoursSQL sums the other active series valid in the week ($4 is the
-// series being edited, if any).
-const seriesWeekHoursSQL = `(SELECT SUM(EXTRACT(EPOCH FROM (a.end_time-a.start_time))/3600.0) FROM assignments a
+// seriesWeekHoursSQL sums the other active series that run in the week ($4 is
+// the series being edited, if any).
+var seriesWeekHoursSQL = `(SELECT SUM(EXTRACT(EPOCH FROM (a.end_time-a.start_time))/3600.0) FROM assignments a
 	WHERE a.tenant_id=e.tenant_id AND a.employee_id=e.id AND a.active AND a.id IS DISTINCT FROM $4::uuid
-	  AND a.valid_from <= $3::date + 6 AND (a.valid_to IS NULL OR a.valid_to >= $3::date))`
+	  AND a.valid_from <= $3::date + 6 AND (a.valid_to IS NULL OR a.valid_to >= $3::date)
+	  AND ` + seriesRunsSQL("a", "$3") + `)`
 
 // visitWeekHoursSQL sums the live visits planned in the week ($4 is the visit
 // being moved, whose hours the caller adds itself).
