@@ -97,6 +97,7 @@ func TestEmployeeExitBlocksPlanningAfterIt(t *testing.T) {
 	})
 }
 
+// Story: auslastungsplanung: Monat nach dem Austritt
 func TestUtilizationAndDashboardEndWithTheExitMonth(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newUtilizationTenant(t)
@@ -114,11 +115,18 @@ func TestUtilizationAndDashboardEndWithTheExitMonth(t *testing.T) {
 	if got := dashboardNumber(t, e.expect(t, 200, "GET", "/api/v1/dashboard?month=2027-02", pdl, nil), "activeEmployees"); got != 2 {
 		t.Errorf("February activeEmployees = %v, want 2", got)
 	}
-	if got := dashboardNumber(t, e.expect(t, 200, "GET", "/api/v1/dashboard?month=2027-03", pdl, nil), "activeEmployees"); got != 1 {
+	// Bernd works 43.3 h of his 86.6 h March target; Erika's target would drag the average to 25 %.
+	e.addCompletedVisit(t, fx.tenantFx, fx.teamBEmployee, "2027-03-02 08:00+01", 2598)
+	marDash := e.expect(t, 200, "GET", "/api/v1/dashboard?month=2027-03", pdl, nil)
+	if got := dashboardNumber(t, marDash, "activeEmployees"); got != 1 {
 		t.Errorf("March activeEmployees = %v, want 1", got)
+	}
+	if got := dashboardNumber(t, marDash, "averageUtilization"); got != 50 {
+		t.Errorf("March averageUtilization = %v, want 50 without the leaver's target", got)
 	}
 }
 
+// Story: auslastungsplanung: Soll-Stunden in der Mitarbeiterliste
 func TestEmployeeListProratesTargetLikeUtilization(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -144,6 +152,7 @@ func TestEmployeeListProratesTargetLikeUtilization(t *testing.T) {
 	}
 }
 
+// Story: auslastungsplanung: Filteroptionen ohne ausgeschiedene Mitarbeitende
 func TestFilterOptionsLeaveOutTeamsOfLeavers(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newUtilizationTenant(t)

@@ -6,6 +6,10 @@ import (
 	"time"
 )
 
+// Story: auslastungsplanung: Anteilige Berechnung nach Arbeitstagen
+// Story: auslastungsplanung: Soll-Stunden bei Austritt im Monat
+// Story: auslastungsplanung: Nur genehmigte Abwesenheiten an Arbeitstagen zählen
+// Story: auslastungsplanung: Abwesenheit über den Monatswechsel
 func TestMonthlyTarget(t *testing.T) {
 	day := func(s string) time.Time {
 		v, err := time.Parse("2006-01-02", s)
@@ -61,6 +65,8 @@ func TestMonthlyTarget(t *testing.T) {
 	}
 }
 
+// Story: auslastungsplanung: Unterauslastung
+// Story: auslastungsplanung: Überauslastung
 func TestUtilizationStatus(t *testing.T) {
 	tests := []struct {
 		name           string
@@ -85,12 +91,17 @@ func TestUtilizationStatus(t *testing.T) {
 	}
 }
 
+// Story: auslastungsplanung: Anteilige Berechnung nach Arbeitstagen
+// Story: auslastungsplanung: Soll-Stunden bei Austritt im Monat
 func TestRoundingKeepsSignsSymmetric(t *testing.T) {
 	if got := round1(-8.04); got != -8.0 {
 		t.Errorf("round1(-8.04) = %v, want -8", got)
 	}
 	if got := round1(8.05); got != 8.1 {
 		t.Errorf("round1(8.05) = %v, want 8.1", got)
+	}
+	if got := round2(54.125); got != 54.13 {
+		t.Errorf("round2(54.125) = %v, want 54.13", got)
 	}
 	if got := round2(-54.125); got != -54.13 {
 		t.Errorf("round2(-54.125) = %v, want -54.13", got)
