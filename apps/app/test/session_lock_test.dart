@@ -38,8 +38,10 @@ void main() {
     );
   }
 
+  // Story: feldapp: Sitzung abgelaufen
   testWidgets('inactivity signs the user out and says why', (tester) async {
     await openApp(tester);
+    expect(state.visits.map((v) => v.clientName), contains('Anna Müller'));
 
     await tester.pump(const Duration(minutes: 14, seconds: 59));
     expect(state.connected, isTrue);
@@ -47,6 +49,11 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     expect(state.connected, isFalse);
     expect(state.error, contains('15 Minuten'));
+    expect(
+      state.visits.map((v) => v.clientName),
+      isNot(contains('Anna Müller')),
+      reason: 'client data leaves the memory',
+    );
     expect(expired, 1);
   });
 

@@ -48,6 +48,7 @@ void main() {
     return (backend, state);
   }
 
+  // Story: feldapp: Abmeldung auf privatem Gerät
   test('signing out removes what the user left on the device', () async {
     final (backend, state) = await leftovers();
     final prefs = await SharedPreferences.getInstance();
@@ -67,6 +68,7 @@ void main() {
     expect(backend.uploads, isEmpty);
   });
 
+  // Story: feldapp: Sitzung abgelaufen
   test(
     'an expired session removes the files but keeps unsent captures',
     () async {
@@ -111,6 +113,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    // Story: feldapp: Abmeldung mit nicht übertragenen Erfassungen
     testWidgets('warns before deleting unsent captures', (tester) async {
       await openApp(tester);
 

@@ -339,6 +339,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    // Story: feldapp: Unterschrift ansehen
     testWidgets('shows the captured signature of a completed visit', (
       tester,
     ) async {

@@ -5,6 +5,8 @@ import (
 	"testing"
 )
 
+// Story: feldapp: Einsatz ohne GPS-Signal
+// Story: feldapp: Unvollständige Position
 func TestMissingGPSIsRecordedAndHalfAPositionIsRefused(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -42,6 +44,7 @@ func TestCheckOutBeforeCheckInIsClampedToTheStart(t *testing.T) {
 	}
 }
 
+// Story: feldapp: Konflikt nach Rechnungsstellung
 func TestQueuedChangesAgainstChangedVisitsAreRejectedWithAReason(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
