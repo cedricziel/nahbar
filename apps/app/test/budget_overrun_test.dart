@@ -235,6 +235,7 @@ void main() {
   }
 
   for (final width in [1280.0, 320.0]) {
+    // Story: budgetueberschreitung: Aufteilen in der App
     testWidgets('splitting bills the uncovered part privately at $width px', (
       tester,
     ) async {
@@ -260,6 +261,8 @@ void main() {
       final invoices = {for (final i in live.state.invoices) i.id: i};
       expect(invoices['inv-1']!.status, 'issued');
       expect(invoices['inv-2']!.number, 'RE-2026-0002');
+      expect(invoices['inv-1']!.number, 'RE-2026-0001');
+      expect(find.textContaining('RE-2026-0001 geht an'), findsOneWidget);
       expect(
         find.textContaining('RE-2026-0002 berechnet den Rest privat'),
         findsOneWidget,

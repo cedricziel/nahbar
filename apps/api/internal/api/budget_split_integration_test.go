@@ -17,6 +17,7 @@ func (e *itEnv) overBudgetDraft(t *testing.T, fx tenantFx) string {
 	return e.expect(t, 201, "POST", "/api/v1/invoices/generate", fx.Tokens["office"], generateMarch(fx.ClientID))["id"].(string)
 }
 
+// Story: budgetueberschreitung: Überschreitung aufteilen
 func TestSplitIssuesTheCoveredPartToThePayer(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -56,6 +57,8 @@ func TestSplitIssuesTheCoveredPartToThePayer(t *testing.T) {
 	}
 }
 
+// Story: budgetueberschreitung: Nichts gedeckt
+// Story: budgetueberschreitung: Aufteilung und Freigabe zugleich
 func TestSplitRefusals(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
