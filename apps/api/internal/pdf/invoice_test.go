@@ -23,6 +23,7 @@ func invoiceFixture() (Provider, Recipient, Invoice) {
 	}
 }
 
+// Story: rechnungsstellung: PDF herunterladen
 func TestInvoicePDFRendersMandatoryFieldsWithUmlauts(t *testing.T) {
 	p, r, inv := invoiceFixture()
 	out, err := InvoicePDF(p, r, inv)

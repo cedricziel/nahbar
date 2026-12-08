@@ -13,7 +13,7 @@ Ein Story-Test nennt sein Szenario in einer Kommentarzeile direkt über dem Test
 t.Run("Kunden anlegen", func(t *testing.T) {
 ```
 
-Dasselbe Format gilt in Dart. Die Auswertung liest Tags in `apps/api/internal/e2etest`, `apps/api/internal/api` (Integrationstests), `apps/api/internal/db` (Migrationstests), `apps/app/integration_test` und `apps/app/test`; ein Test zählt nur, wenn die CI ihn ausführt. Vorlagen sind `apps/api/internal/e2etest/story_kundenverwaltung_test.go` und `apps/app/integration_test/rollenbasierte_navigation_test.dart`.
+Dasselbe Format gilt in Dart. Die Auswertung liest Tags in `apps/api/internal/e2etest`, `apps/api/internal/api` (Integrationstests), `apps/api/internal/db` (Migrationstests), `apps/api/internal/pdf` (PDF-Inhalt), `apps/api/internal/retention` (Löschjobs), `apps/app/integration_test` und `apps/app/test`; ein Test zählt nur, wenn die CI ihn ausführt. Vorlagen sind `apps/api/internal/e2etest/story_kundenverwaltung_test.go` und `apps/app/integration_test/rollenbasierte_navigation_test.dart`.
 
 ## Welche Ebene?
 
