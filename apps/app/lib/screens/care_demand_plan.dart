@@ -239,7 +239,7 @@ class _CareDemandPlanPageState extends State<CareDemandPlanPage> {
       );
       final router = GoRouter.maybeOf(context);
       if (router != null) {
-        router.go(OpenDemandPage.location(_week));
+        _leave(router, planned: true);
       } else {
         setState(() => _saving = false);
       }
@@ -255,9 +255,19 @@ class _CareDemandPlanPageState extends State<CareDemandPlanPage> {
     }
   }
 
+  /// Back to the list: pops the page the list pushed, so the list can load
+  /// again after planning; opened by its link, the page goes to the list.
+  void _leave(GoRouter router, {required bool planned}) {
+    if (router.canPop()) {
+      router.pop(planned);
+    } else {
+      router.go(OpenDemandPage.location(_week));
+    }
+  }
+
   void _back() {
     final router = GoRouter.maybeOf(context);
-    if (router != null) router.go(OpenDemandPage.location(_week));
+    if (router != null) _leave(router, planned: false);
   }
 
   @override
