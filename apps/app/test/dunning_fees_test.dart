@@ -95,6 +95,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  // Story: mahnwesen: Gebühren in den Einstellungen
   testWidgets('office saves new fees through the API', (tester) async {
     Object? sent;
     var stored = [0, 500, 1000];
@@ -170,6 +171,7 @@ void main() {
     expect(state.dunningFees, defaultDunningFees);
   });
 
+  // Story: mahnwesen: Gebühren in den Einstellungen
   testWidgets('only the office edits the fees', (tester) async {
     final state = await connected(tester, {
       'GET /dunning': (_) => _overview([0, 500, 1000]),

@@ -17,6 +17,7 @@ func (e *itEnv) letter(token, invoiceID string, level any) (*httptest.ResponseRe
 	return rec, pdftest.Text(rec.Body.Bytes())
 }
 
+// Story: mahnwesen: Schreiben der ersten Mahnung abrufen
 func TestDunningLetterPerLevel(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -51,6 +52,7 @@ func TestDunningLetterPerLevel(t *testing.T) {
 	}
 }
 
+// Story: mahnwesen: Gebühr nach dem Versand geändert
 func TestDunningLetterKeepsTheFeeThatWasCharged(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -66,6 +68,7 @@ func TestDunningLetterKeepsTheFeeThatWasCharged(t *testing.T) {
 	}
 }
 
+// Story: mahnwesen: Stufe noch nicht erfasst
 func TestDunningLetterRequiresRecordedLevel(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -99,6 +102,7 @@ func TestDunningLetterRolesAndTenants(t *testing.T) {
 	}
 }
 
+// Story: mahnwesen: Schreiben an eine Pflegekasse
 func TestDunningLetterToPublicPayerIsAReminderWithoutFees(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)

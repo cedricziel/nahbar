@@ -7,6 +7,7 @@ import (
 
 func feeSettings(list map[string]any) []any { return list["feeCents"].([]any) }
 
+// Story: mahnwesen: Gebühr ändern
 func TestDunningFeesEditedByOfficeApplyToNextEscalation(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -33,6 +34,7 @@ func TestDunningFeesEditedByOfficeApplyToNextEscalation(t *testing.T) {
 	}
 }
 
+// Story: mahnwesen: Ungültiger Betrag
 func TestDunningFeesRejectInvalidValues(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -53,6 +55,7 @@ func TestDunningFeesRejectInvalidValues(t *testing.T) {
 	}
 }
 
+// Story: mahnwesen: Andere Rolle
 func TestDunningFeesAreOfficeOnly(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
