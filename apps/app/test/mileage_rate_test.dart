@@ -92,6 +92,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  // Story: fahrtkosten: Satz in den Einstellungen pflegen
   testWidgets('only the office sets rates', (tester) async {
     final state = await connected(tester, {}, role: 'teamlead');
     await pump(tester, MileageRateCard(state: state), const Size(320, 900));
@@ -106,6 +107,7 @@ void main() {
     expect(find.text('Neuen Satz festlegen'), findsNothing);
   });
 
+  // Story: fahrtkosten: Satz in den Einstellungen pflegen
   testWidgets('a new rate is validated, sent and listed afterwards', (
     tester,
   ) async {
@@ -194,6 +196,7 @@ void main() {
     expect(find.textContaining('zwischen 0,01 €'), findsOneWidget);
   });
 
+  // Story: fahrtkosten: Satz in den Einstellungen pflegen
   testWidgets('the travel view shows the rate in force', (tester) async {
     final state = await connected(tester, {
       'GET /mileage-rates': (_) => _rates([('2020-01-01', 35)], 35),

@@ -23,6 +23,14 @@ func (e *itEnv) raw(method, path, token string) *httptest.ResponseRecorder {
 	return rec
 }
 
+// Story: fahrtkosten: Monatsabrechnung erstellen
+// Story: fahrtkosten: Abrechnung einreichen
+// Story: fahrtkosten: Abrechnung genehmigen
+// Story: fahrtkosten: Abrechnung ablehnen
+// Story: fahrtkosten: Ablehnung ohne Begründung
+// Story: fahrtkosten: Erneut einreichen nach Korrektur
+// Story: fahrtkosten: Ungültiger Statuswechsel
+// Story: fahrtkosten: Export nicht genehmigter Abrechnungen
 func TestTravelStatementLifecycle(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -45,6 +53,7 @@ func TestTravelStatementLifecycle(t *testing.T) {
 	e.expect(t, 409, "POST", path+"/approve", fx.Tokens["teamlead"], nil)
 	e.expect(t, 409, "POST", path+"/reject", fx.Tokens["teamlead"], map[string]any{"reason": "x"})
 	e.expect(t, 409, "GET", path+"/export.csv", fx.Tokens["office"], nil)
+	e.expect(t, 409, "GET", path+"/export.pdf", fx.Tokens["office"], nil)
 	e.expect(t, 403, "POST", path+"/submit", fx.Tokens["client"], nil)
 
 	e.expect(t, 200, "POST", path+"/submit", fx.Tokens["field"], nil)
@@ -104,6 +113,7 @@ func TestTravelStatementLifecycle(t *testing.T) {
 	}
 }
 
+// Story: fahrtkosten: CSV für die Lohnabrechnung
 func TestMonthlyPayrollCSV(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
