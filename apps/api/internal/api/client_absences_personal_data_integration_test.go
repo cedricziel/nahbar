@@ -31,6 +31,7 @@ func (e *itEnv) captureAbsences(t *testing.T, a absenceFixture) {
 		map[string]any{"startDate": inDays(10), "endDate": inDays(12), "reason": "reha"})
 }
 
+// Story: kundenabwesenheiten: Kunde wird gelöscht oder archiviert
 func TestErasingAClientDeletesItsAbsencesAndWhatRecordedThem(t *testing.T) {
 	for _, withEvidence := range []bool{false, true} {
 		e := newEnv(t)
@@ -55,6 +56,7 @@ func TestErasingAClientDeletesItsAbsencesAndWhatRecordedThem(t *testing.T) {
 	}
 }
 
+// Story: kundenabwesenheiten: Datenauskunft nennt die Abwesenheiten
 func TestTheClientExportListsTheAbsencesAndTheirAudit(t *testing.T) {
 	e := newEnv(t)
 	a := e.absenceFixture(t)
