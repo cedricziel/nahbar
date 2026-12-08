@@ -46,6 +46,10 @@ func hexSHA256(b []byte) string {
 	return hex.EncodeToString(sum[:])
 }
 
+// Story: festgeschriebene-rechnungen: Ausstellen schreibt fest
+// Story: festgeschriebene-rechnungen: Storno schreibt die Stornorechnung fest
+// Story: festgeschriebene-rechnungen: Umzug nach dem Ausstellen
+// Story: festgeschriebene-rechnungen: Entwurf zeigt aktuelle Daten
 func TestIssuedInvoiceDocumentsStayUnchangedAfterMasterDataChanges(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -106,6 +110,8 @@ func TestIssuedInvoiceDocumentsStayUnchangedAfterMasterDataChanges(t *testing.T)
 	}
 }
 
+// Story: festgeschriebene-rechnungen: Ändern wird abgewiesen
+// Story: festgeschriebene-rechnungen: Löschen vor Fristablauf wird abgewiesen
 func TestInvoiceDocumentsCannotBeChangedOrDeleted(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -139,6 +145,7 @@ func TestInvoiceDocumentsCannotBeChangedOrDeleted(t *testing.T) {
 	}
 }
 
+// Story: festgeschriebene-rechnungen: Altbestand
 func TestBackfillFreezesInvoicesIssuedBefore(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)

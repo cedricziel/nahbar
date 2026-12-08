@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -35,6 +36,7 @@ func writeBackupStatus(t *testing.T, lastSuccess time.Time) string {
 	return path
 }
 
+// Story: datensicherung: Aktuelle Sicherung
 func TestBackupCheckRecentBackupIsOK(t *testing.T) {
 	last := time.Now().Add(-3 * time.Hour)
 	code, body := backupCheck(t, writeBackupStatus(t, last))
@@ -51,6 +53,7 @@ func TestBackupCheckRecentBackupIsOK(t *testing.T) {
 	}
 }
 
+// Story: datensicherung: Veraltete oder fehlende Sicherung
 func TestBackupCheckStaleBackupIsUnavailable(t *testing.T) {
 	code, body := backupCheck(t, writeBackupStatus(t, time.Now().Add(-27*time.Hour)))
 	if code != http.StatusServiceUnavailable || body["status"] != "backup stale" {
@@ -58,6 +61,7 @@ func TestBackupCheckStaleBackupIsUnavailable(t *testing.T) {
 	}
 }
 
+// Story: datensicherung: Veraltete oder fehlende Sicherung
 func TestBackupCheckWithoutBackupIsUnavailable(t *testing.T) {
 	code, body := backupCheck(t, filepath.Join(t.TempDir(), "status.json"))
 	if code != http.StatusServiceUnavailable || body["status"] != "no backup yet" {
@@ -69,5 +73,22 @@ func TestBackupCheckWithoutStatusFileIsUnavailable(t *testing.T) {
 	code, body := backupCheck(t, "")
 	if code != http.StatusServiceUnavailable || body["status"] != "backup monitoring not configured" {
 		t.Fatalf("got %d %v", code, body)
+	}
+}
+
+// Story: datensicherung: Bereitschaftsprüfung ohne Zusatz
+func TestReadinessIgnoresAStaleBackup(t *testing.T) {
+	status := writeBackupStatus(t, time.Now().Add(-27*time.Hour))
+	e := newEnvWith(t, func(c *config.Config) {
+		c.BackupStatusFile = status
+		c.BackupMaxAge = 26 * time.Hour
+	})
+
+	rec := e.raw(http.MethodGet, "/readyz", "")
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"ready"`) {
+		t.Fatalf("readiness with a stale backup: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := e.raw(http.MethodGet, "/readyz?check=backup", ""); rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("backup check of the same backup: %d, want 503", rec.Code)
 	}
 }
