@@ -327,7 +327,8 @@ func archive(ctx context.Context, db DB, tenantID string, p Plan, now time.Time)
 	}
 	if p.Kind == Client {
 		return run(ctx, db, append([]stmt{
-			q(`UPDATE clients SET archived_at=$3, status='ended', phone='', email='', notes='', care_hints='', contacts='[]'
+			q(`UPDATE clients SET archived_at=$3, status='ended', phone='', email='', notes='', care_hints='', contacts='[]',
+			        care_visits=NULL, care_interval_weeks=NULL, care_minutes=NULL
 			 WHERE tenant_id=$1 AND id=$2`, tenantID, p.ID, now),
 			q(`UPDATE assignments SET notes='' WHERE tenant_id=$1 AND client_id=$2`, tenantID, p.ID),
 			q(`UPDATE visits SET team_hint='' WHERE tenant_id=$1 AND client_id=$2`, tenantID, p.ID),
@@ -336,7 +337,8 @@ func archive(ctx context.Context, db DB, tenantID string, p Plan, now time.Time)
 			scrubAbsenceAudit(p),
 			q(`DELETE FROM client_absences WHERE tenant_id=$1 AND client_id=$2`, tenantID, p.ID),
 			q(`SELECT erase_logins($1::uuid, NULL)`, p.ID),
-			rows.scrub(tenantID, "client", "phone", "email", "notes", "care_hints", "contacts"),
+			rows.scrub(tenantID, "client", "phone", "email", "notes", "care_hints", "contacts",
+				"care_visits", "care_interval_weeks", "care_minutes"),
 			rows.scrub(tenantID, "assignment", "notes"),
 			rows.scrub(tenantID, "visit", "team_hint"),
 		}, append(rows.forget(tenantID, "invoice", "invoice_line", "client_absence"), rows.loginsErased(tenantID)...)...)...)
