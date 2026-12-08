@@ -418,3 +418,32 @@ func TestCsvImportTeamScopeCannotCreateLoginsOutsideTeam(t *testing.T) {
 		t.Fatalf("same-team import = %v, want one account", out)
 	}
 }
+
+// "Nicht zuordnen" on a column the wizard suggested must stick: an empty
+// column in the mapping means the person left the field out, so the header
+// match must not map it again.
+func TestCsvImportKeepsAnExplicitlyUnmappedFieldUnmapped(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	office := fx.Tokens["office"]
+
+	file := "Nachname;Vorname;Geb.-Datum;Ort\nMuster;Erika;01.02.1940;Hagen\n"
+	suggested := e.expect(t, http.StatusOK, "POST", "/api/v1/import/clients/preview", office,
+		importPayload("kunden.csv", file, nil, ""))
+	if suggested["mapping"].(map[string]any)["city"] != "Ort" {
+		t.Fatalf("the header Ort is no longer suggested for the city: %v", suggested["mapping"])
+	}
+
+	preview := e.expect(t, http.StatusOK, "POST", "/api/v1/import/clients/preview", office,
+		importPayload("kunden.csv", file, map[string]string{"city": ""}, ""))
+	mapping := preview["mapping"].(map[string]any)
+	if _, mapped := mapping["city"]; mapped {
+		t.Fatalf("city is mapped again after the person left it out: %v", mapping)
+	}
+	if mapping["lastName"] != "Nachname" {
+		t.Fatalf("the other suggestions were lost: %v", mapping)
+	}
+	if row := preview["rows"].([]any)[0].(map[string]any); row["Ort"] != "" {
+		t.Fatalf("preview row = %v, want an empty city", row)
+	}
+}
