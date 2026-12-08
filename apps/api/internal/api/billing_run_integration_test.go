@@ -58,6 +58,8 @@ func reasonsOf(client map[string]any) []string {
 	return out
 }
 
+// Story: monatsabrechnung: Gruppen und Summen
+// Story: monatsabrechnung: Hinderungsgründe vorab
 func TestBillingRunPreviewGroupsByPayerWithBlockers(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newBillingRunFx(t)
@@ -127,6 +129,8 @@ func TestBillingRunPreviewShowsBudgetShortfall(t *testing.T) {
 	}
 }
 
+// Story: monatsabrechnung: Lauf mit gemischtem Ergebnis
+// Story: monatsabrechnung: Nichts mehr abzurechnen
 func TestBillingRunIssuesWhatPassesAndReportsTheRest(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newBillingRunFx(t)
@@ -189,6 +193,8 @@ func TestBillingRunValidatesItsInput(t *testing.T) {
 	}
 }
 
+// Story: monatsabrechnung: ZIP-Paket
+// Story: monatsabrechnung: Entwürfe zählen nicht
 func TestBillingRunBundlePerPayer(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newBillingRunFx(t)
