@@ -87,6 +87,31 @@ void main() {
     });
 
     for (final size in const [Size(320, 900), Size(1280, 900)]) {
+      // Story: feldapp: Woche öffnen
+      testWidgets('lists the visits of this week per day with time, client '
+          'and service at ${size.width} px', (tester) async {
+        appState.openDemo();
+        appState.visits
+          ..clear()
+          ..addAll([
+            _visit('mon', 'Anna Montag', day(0), hours: 2),
+            _visit('next', 'Dora Nächste', day(7)),
+            _visit('draft', 'Emil Entwurf', day(1), publishState: 'draft'),
+          ]);
+
+        await openWeekTab(tester, size);
+
+        expect(find.text('Diese Woche'), findsOneWidget);
+        expect(find.text('Montag'), findsOneWidget);
+        expect(find.text('Anna Montag'), findsOneWidget);
+        expect(find.textContaining('09:00'), findsWidgets);
+        expect(find.textContaining('11:00'), findsWidgets);
+        expect(find.textContaining('Einzelbetreuung'), findsOneWidget);
+        expect(find.text('Dora Nächste'), findsNothing);
+        expect(find.text('Emil Entwurf'), findsNothing);
+        expect(tester.takeException(), isNull);
+      });
+
       testWidgets('says the plan is not published yet at ${size.width} px', (
         tester,
       ) async {
