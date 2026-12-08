@@ -217,7 +217,7 @@ func (e *Engine) claim(ctx context.Context, tenantID string) (claimed []claimedD
 			UPDATE webhook_deliveries d SET next_attempt_at=$4, attempts=d.attempts+1
 			FROM due, webhook_subscriptions s
 			WHERE d.id=due.id AND s.tenant_id=d.tenant_id AND s.id=d.subscription_id AND s.active
-			RETURNING d.id::text, d.tenant_id::text, d.subscription_id::text, d.source, d.source_id::text,
+			RETURNING d.id::text, d.tenant_id::text, d.subscription_id::text, d.source, d.source_seq,
 			          d.event_type, d.created_at, d.attempts, s.url, s.secret`,
 			tenantID, now, batchSize, now.Add(lease))
 		if err != nil {
@@ -225,7 +225,7 @@ func (e *Engine) claim(ctx context.Context, tenantID string) (claimed []claimedD
 		}
 		deliveries, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (Delivery, error) {
 			var d Delivery
-			err := row.Scan(&d.ID, &d.TenantID, &d.SubscriptionID, &d.Source, &d.SourceID,
+			err := row.Scan(&d.ID, &d.TenantID, &d.SubscriptionID, &d.Source, &d.SourceSeq,
 				&d.EventType, &d.CreatedAt, &d.Attempts, &d.URL, &d.Secret)
 			return d, err
 		})
