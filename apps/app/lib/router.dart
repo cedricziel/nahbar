@@ -6,6 +6,7 @@ import 'app_state.dart';
 import 'changes_model.dart';
 import 'screens/assistant.dart';
 import 'screens/billing_run.dart';
+import 'screens/care_demand_plan.dart';
 import 'screens/budgets.dart';
 import 'screens/change_log.dart';
 import 'screens/client_home.dart';
@@ -184,6 +185,14 @@ GoRouter createRouter(String initialLocation) => GoRouter(
           path: OpenDemandPage.path,
           builder: (_, state) => OpenDemandPage(
             key: ValueKey(state.uri.query),
+            initialWeek: _weekOf(state.uri.queryParameters['week']),
+          ),
+        ),
+        GoRoute(
+          path: CareDemandPlanPage.path,
+          builder: (_, state) => CareDemandPlanPage(
+            key: ValueKey(state.uri.query),
+            clientId: state.pathParameters['clientId']!,
             initialWeek: _weekOf(state.uri.queryParameters['week']),
           ),
         ),

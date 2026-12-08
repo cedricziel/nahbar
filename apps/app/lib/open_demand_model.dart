@@ -1,3 +1,4 @@
+import 'api_mapping.dart' show apiDate;
 import 'care_demand_model.dart';
 import 'models.dart';
 
@@ -125,3 +126,74 @@ int _clock(String time) {
   final parts = time.split(':');
   return int.parse(parts[0]) * 60 + int.parse(parts[1]);
 }
+
+/// What the office chooses when it plans a care demand into series: weekdays
+/// 1 (Monday) to 7, the start (`HH:MM`), the end only for a demand without a
+/// duration, the first day and, for a 14-day demand, the start week.
+class CareSeriesChoice {
+  const CareSeriesChoice({
+    required this.weekdays,
+    required this.start,
+    required this.validFrom,
+    this.end,
+    this.anchorWeek,
+    this.employeeId,
+    this.serviceTypeId,
+  });
+
+  final List<int> weekdays;
+  final String start;
+  final String? end;
+  final DateTime validFrom;
+  final DateTime? anchorWeek;
+  final String? employeeId;
+  final String? serviceTypeId;
+
+  /// The query of the candidates request.
+  Map<String, String> toQuery() => {
+    'weekdays': (weekdays.toList()..sort()).join(','),
+    'start': start,
+    'end': ?end,
+    'validFrom': apiDate(validFrom),
+    if (anchorWeek != null) 'anchorWeek': apiDate(anchorWeek!),
+  };
+
+  /// The body of the request that creates the series.
+  Map<String, Object?> toJson() => {
+    'employeeId': employeeId,
+    'serviceTypeId': serviceTypeId,
+    'weekdays': weekdays.toList()..sort(),
+    'startTime': start,
+    'endTime': end,
+    'validFrom': apiDate(validFrom),
+    if (anchorWeek != null) 'anchorWeek': apiDate(anchorWeek!),
+  };
+
+  CareSeriesChoice withEmployee(String? employee, String? service) =>
+      CareSeriesChoice(
+        weekdays: weekdays,
+        start: start,
+        end: end,
+        validFrom: validFrom,
+        anchorWeek: anchorWeek,
+        employeeId: employee,
+        serviceTypeId: service,
+      );
+}
+
+/// The end of a visit that starts at [start] (`HH:MM`) and lasts [minutes],
+/// or null when it would pass midnight or [start] is not a time.
+String? careSeriesEnd(String start, int minutes) {
+  final parts = start.split(':');
+  if (parts.length != 2) return null;
+  final from = (int.tryParse(parts[0]), int.tryParse(parts[1]));
+  if (from.$1 == null || from.$2 == null) return null;
+  final total = from.$1! * 60 + from.$2! + minutes;
+  if (total >= 24 * 60) return null;
+  return '${(total ~/ 60).toString().padLeft(2, '0')}:${(total % 60).toString().padLeft(2, '0')}';
+}
+
+/// How many weekdays the office may choose for [demand]: one for a 14-day
+/// demand, else as many as visits still miss in the week.
+int careSeriesWeekdayLimit(OpenDemand demand) =>
+    demand.demand.intervalWeeks == 2 ? 1 : demand.missingVisits.floor();

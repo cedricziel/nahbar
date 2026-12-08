@@ -54,6 +54,7 @@ and consolidate any copy into the shared implementation.
 | `SeriesRhythmFields`                               | `series_rhythm_fields.dart` | Rhythm of a series: weekly or 14-day with a Monday start week |
 | `MonthStepper`                                    | `filter_bar.dart`    | Month navigation for list pages                              |
 | `WeekStepper`                                     | `filter_bar.dart`    | Week navigation (Mondays) with „Heute“ and an optional label; the schedule and the open demand use it |
+| `SuggestionDetails`                               | `widgets.dart`       | One ranked carer with reasons and soft warnings; the substitute dialog and the care demand planning use it as `SearchSelect.optionBuilder` |
 | `FilterDropdown`                                   | `filter_bar.dart`    | Filter with a few fixed values                               |
 | `FilterSearchSelect`                               | `filter_bar.dart`    | Filter with a long or data-driven list                       |
 

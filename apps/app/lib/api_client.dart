@@ -619,6 +619,35 @@ class ApiClient {
     query: {'week': apiDate(monday)},
   );
 
+  /// The carers who can take the weekdays of [choice], ranked.
+  Future<SubstituteSuggestions> careCandidates(
+    String clientId,
+    CareSeriesChoice choice,
+  ) async => substituteSuggestionsFromJson(
+    await _request(
+      '/clients/$clientId/care-demand/candidates',
+      query: choice.toQuery(),
+    ),
+  );
+
+  /// Plans the demand of a client into one series per weekday, all or none.
+  /// A conflict throws an [ApiError] whose details list them per weekday.
+  Future<({List<Assignment> series, List<String> warnings})> planCareDemand(
+    String clientId,
+    CareSeriesChoice choice,
+  ) async {
+    final data = await _request(
+      '/clients/$clientId/care-demand/series',
+      data: choice.toJson(),
+    );
+    return (
+      series: [
+        for (final row in jsonRows(data['items'])) assignmentFromJson(row),
+      ],
+      warnings: _warningsOf(data),
+    );
+  }
+
   Future<UtilizationReport> utilization(UtilizationQuery query) async =>
       utilizationReportFromJson(
         await _request(
