@@ -176,6 +176,7 @@ void main() {
   }
 
   group('issuing an invoice with unsigned visits', () {
+    // Story: rechnungsstellung: Einsätze ohne Unterschrift
     testWidgets('warns on the draft and asks before issuing', (tester) async {
       final live = _live();
       await pump(

@@ -27,6 +27,8 @@ func TestClientInsuranceNumberIsValidatedAndNormalized(t *testing.T) {
 	}
 }
 
+// Story: rechnungsstellung: Rechnung an die Pflegekasse
+// Story: rechnungsstellung: Versichertennummer fehlt
 func TestPayerInvoiceNeedsAndNamesTheInsuredPerson(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -53,6 +55,7 @@ func TestPayerInvoiceNeedsAndNamesTheInsuredPerson(t *testing.T) {
 	}
 }
 
+// Story: rechnungsstellung: Privatrechnung
 func TestPrivateInvoiceNeedsNoInsuranceNumber(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -62,7 +65,11 @@ func TestPrivateInvoiceNeedsNoInsuranceNumber(t *testing.T) {
 	e.addVisit(t, fx, fx.ClientID, "completed", march, 60)
 	id := e.expect(t, 201, "POST", "/api/v1/invoices/generate", office, generateMarch(fx.ClientID))["id"].(string)
 	e.expect(t, 200, "POST", "/api/v1/invoices/"+id+"/issue", office, nil)
-	if text := e.pdfText(t, "/api/v1/invoices/"+id+"/pdf", office); strings.Contains(text, "Versicherte Person") {
+	text := e.pdfText(t, "/api/v1/invoices/"+id+"/pdf", office)
+	if strings.Contains(text, "Versicherte Person") {
 		t.Fatalf("private invoice names an insured person:\n%s", text)
+	}
+	if !strings.Contains(text, "Karl Kunde") || strings.Contains(text, "Kasse") {
+		t.Fatalf("private invoice must be addressed to the client, not the payer:\n%s", text)
 	}
 }

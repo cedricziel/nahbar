@@ -28,6 +28,7 @@ func dashboardNumber(t *testing.T, out map[string]any, key string) float64 {
 	return v
 }
 
+// Story: reporting: Teamleitung kann den Zuschnitt nicht erweitern
 func TestDashboardFilters(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTeamScopeTenant(t)
@@ -135,6 +136,7 @@ func TestDashboardMonthAndTargetHours(t *testing.T) {
 	assertNumber(t, "team averageUtilization", team["averageUtilization"], 115.5)
 }
 
+// Story: reporting: Dashboard öffnen
 func TestDashboardKeepsTenantsApart(t *testing.T) {
 	e := newEnv(t)
 	a, b := e.newTeamScopeTenant(t), e.newTeamScopeTenant(t)
@@ -143,6 +145,11 @@ func TestDashboardKeepsTenantsApart(t *testing.T) {
 	out := e.expect(t, 200, "GET", "/api/v1/dashboard", b.Tokens["pdl"], nil)
 	if dashboardNumber(t, out, "openInvoices") != 0 || dashboardNumber(t, out, "activeEmployees") != 2 {
 		t.Errorf("tenant B sees tenant A data: %v", out)
+	}
+	own := e.expect(t, 200, "GET", "/api/v1/dashboard", a.Tokens["pdl"], nil)
+	if own["month"] != time.Now().Format("2006-01") || dashboardNumber(t, own, "openInvoices") != 1 ||
+		dashboardNumber(t, own, "plannedHours") != 2 {
+		t.Errorf("pdl of tenant A does not see the current month of its tenant: %v", own)
 	}
 	out = e.expect(t, 200, "GET", "/api/v1/dashboard?team=Team+A", b.Tokens["pdl"], nil)
 	if dashboardNumber(t, out, "openInvoices") != 0 {

@@ -404,6 +404,7 @@ func vacation(t *testing.T, w *world) {
 		fmt.Sprintf("/api/v1/absences/balance?employeeId=%s&year=%d", w.employeeID, start.Year()), nil)
 }
 
+// Story: rechnungsstellung: Rechnung ausstellen
 func invoice(t *testing.T, w *world) {
 	first, last := monthBounds(w.day)
 	query := fmt.Sprintf("clientId=%s&periodStart=%s&periodEnd=%s", w.clientID, day(first), day(last))

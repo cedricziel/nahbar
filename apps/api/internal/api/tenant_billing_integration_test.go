@@ -16,6 +16,7 @@ func billingBody() map[string]any {
 	}
 }
 
+// Story: rechnungsstellung: Gültige Bankverbindung speichern
 func TestOfficeUpdatesBillingDetails(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -39,6 +40,7 @@ func TestOfficeUpdatesBillingDetails(t *testing.T) {
 	}
 }
 
+// Story: rechnungsstellung: Änderung ohne Büro-Rolle
 func TestOnlyOfficeMayWriteBillingDetails(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -51,6 +53,7 @@ func TestOnlyOfficeMayWriteBillingDetails(t *testing.T) {
 	}
 }
 
+// Story: rechnungsstellung: IBAN mit falscher Prüfsumme
 func TestBillingDetailsValidation(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)

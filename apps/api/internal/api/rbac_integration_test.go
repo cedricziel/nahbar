@@ -84,6 +84,7 @@ func TestRBACFieldScope(t *testing.T) {
 }
 
 // Story: mandanten-und-zugriff: Kunde sieht fremde Rechnung
+// Story: rechnungsstellung: Kunde ruft eigene Rechnung ab
 func TestRBACClientRole(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -99,6 +100,9 @@ func TestRBACClientRole(t *testing.T) {
 		t.Fatalf("client sees invoices %v, want only own", items)
 	}
 	e.expect(t, 200, "GET", "/api/v1/invoices/"+mine, token, nil)
+	if got := e.raw("GET", "/api/v1/invoices/"+mine+"/pdf", token).Code; got != 200 {
+		t.Fatalf("own invoice PDF: status %d, want 200", got)
+	}
 	e.expect(t, 404, "GET", "/api/v1/invoices/"+theirs, token, nil)
 	e.expect(t, 404, "GET", "/api/v1/invoices/"+theirs+"/pdf", token, nil)
 	e.expect(t, 403, "POST", "/api/v1/invoices/"+mine+"/issue", token, nil)
@@ -143,6 +147,7 @@ func TestRBACClientVisits(t *testing.T) {
 
 // Story: mandanten-und-zugriff: Feldkraft öffnet Rechnungen
 // Story: mandanten-und-zugriff: Teamleitung öffnet Rechnungen
+// Story: rechnungsstellung: Teamleitung ruft Rechnungs-PDF ab
 
 // Invoices carry client names, amounts and care data; only billing roles and
 // the owning client may read them.
