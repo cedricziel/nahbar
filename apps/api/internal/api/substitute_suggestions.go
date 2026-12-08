@@ -1,9 +1,7 @@
 package api
 
 import (
-	"fmt"
 	"net/http"
-	"sort"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -119,13 +117,7 @@ func (e actionEnv) substituteSuggestions(id string) (substituteSuggestionsAnswer
 	}
 	rows.Close()
 
-	type ranked struct {
-		substituteSuggestion
-		preferred bool
-		known     int
-		warned    bool
-	}
-	candidates := make([]ranked, 0, len(people))
+	candidates := make([]suggestionCandidate, 0, len(people))
 	for _, person := range people {
 		conflicts, warnings, err := e.visitMoveConflicts(substituteWho, person.id, id, start, end, day, currentQuals, person.qualifications)
 		if err != nil {
@@ -134,37 +126,9 @@ func (e actionEnv) substituteSuggestions(id string) (substituteSuggestionsAnswer
 		if len(conflicts) > 0 {
 			continue
 		}
-		candidate := ranked{substituteSuggestion: substituteSuggestion{
-			EmployeeID: person.id, EmployeeName: person.name, Reasons: []string{}, Warnings: warnings,
-		}, known: person.known, warned: len(warnings) > 0}
-		candidate.preferred = preferredSet[person.id]
-		if candidate.preferred {
-			candidate.Reasons = append(candidate.Reasons, "bevorzugt")
-		}
-		if candidate.known > 0 {
-			candidate.Reasons = append(candidate.Reasons, fmt.Sprintf("war %d-mal bei diesem Kunden", candidate.known))
-		}
-		candidates = append(candidates, candidate)
+		candidates = append(candidates, newSuggestionCandidate(person.id, person.name, person.known, preferredSet[person.id], warnings))
 	}
-	sort.SliceStable(candidates, func(i, j int) bool {
-		a, b := candidates[i], candidates[j]
-		if a.preferred != b.preferred {
-			return a.preferred
-		}
-		// Preferred first; among them and among the rest the order is warning,
-		// then name. Only the known group sorts by the number of visits first.
-		if !a.preferred && a.known != b.known {
-			return a.known > b.known
-		}
-		if a.warned != b.warned {
-			return !a.warned
-		}
-		return a.EmployeeName < b.EmployeeName
-	})
-	items := make([]substituteSuggestion, 0, len(candidates))
-	for _, candidate := range candidates {
-		items = append(items, candidate.substituteSuggestion)
-	}
+	items := rankSuggestions(candidates)
 	hint := ""
 	if len(items) == 0 {
 		hint = "Keine Vertretung verfügbar"

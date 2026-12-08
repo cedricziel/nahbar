@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 )
@@ -395,32 +396,127 @@ func TestStoriesBetreuungsbedarf(t *testing.T) {
 
 	// Story: betreuungsbedarf: Zwei Wochentage einplanen
 	t.Run("Zwei Wochentage einplanen", func(t *testing.T) {
-		pending(t, "Bedarf lässt sich noch nicht in Serien einplanen (betreuungsbedarf, Task 7.1)")
+		w := newPlanWorld(t)
+		id := w.demandClient(t, "active", 2, 1, 90)
+		petra := w.employee(t, "E2E Team")
+
+		res := w.planDemand(t, w.office, id, w.careSeriesBody(petra, "10:00", 1, 4))
+
+		res.expectStatus(t, http.StatusCreated)
+		series := res.items(t)
+		if len(series) != 2 {
+			t.Fatalf("answer %s, want two series", res.body)
+		}
+		for i, weekday := range []float64{1, 4} {
+			s := series[i]
+			if s["weekday"] != weekday || s["startTime"] != "10:00" || s["endTime"] != "11:30" ||
+				s["intervalWeeks"] != 1.0 || s["employeeId"] != petra || s["clientId"] != id {
+				t.Fatalf("series %d = %v, want weekly on weekday %v, 10:00-11:30 with Petra", i, s, weekday)
+			}
+		}
+		if entry := openEntry(t, w.office, w.demandWeek(), id); entry != nil {
+			t.Fatalf("the demand is planned, the client is still open: %v", entry)
+		}
 	})
 
 	// Story: betreuungsbedarf: 14-tägigen Bedarf einplanen
 	t.Run("14-tägigen Bedarf einplanen", func(t *testing.T) {
-		pending(t, "Bedarf lässt sich noch nicht in Serien einplanen (betreuungsbedarf, Task 7.1)")
+		w := newPlanWorld(t)
+		id := w.demandClient(t, "active", 1, 2, 180)
+		petra := w.employee(t, "E2E Team")
+		body := w.careSeriesBody(petra, "09:00", 2)
+		body["anchorWeek"] = day(w.demandWeek())
+
+		res := w.planDemand(t, w.office, id, body)
+
+		res.expectStatus(t, http.StatusCreated)
+		series := res.items(t)
+		if len(series) != 1 {
+			t.Fatalf("answer %s, want one series", res.body)
+		}
+		s := series[0]
+		if s["weekday"] != 2.0 || s["startTime"] != "09:00" || s["endTime"] != "12:00" ||
+			s["intervalWeeks"] != 2.0 || s["anchorWeek"] != day(w.demandWeek()) {
+			t.Fatalf("series = %v, want every second week on Tuesday, 09:00-12:00 from the chosen week", s)
+		}
 	})
 
 	// Story: betreuungsbedarf: Vorschläge für die Betreuungskraft
 	t.Run("Vorschläge für die Betreuungskraft", func(t *testing.T) {
-		pending(t, "Bedarf lässt sich noch nicht in Serien einplanen (betreuungsbedarf, Task 7.1)")
+		w := newPlanWorld(t)
+		id := w.demandClient(t, "active", 2, 1, 90)
+		petra := w.employee(t, "E2E Team")
+		kathrin := w.employee(t, "E2E Team")
+		claudia := w.employee(t, "E2E Team")
+		sandra := w.employee(t, "E2E Team")
+		w.office.must(t, http.StatusOK, "PUT", "/api/v1/clients/"+id, map[string]any{
+			"preferredEmployeeIds": []string{petra}, "excludedEmployeeIds": []string{kathrin},
+		})
+		w.demandSeries(t, seriesSpec{clientID: w.client(t)["id"].(string), employeeID: claudia, weekday: 1, start: "09:00", end: "11:00"})
+
+		items := w.candidates(t, w.office, id, "1", "10:00")
+
+		ids := candidateIDs(items)
+		if len(ids) == 0 || ids[0] != petra {
+			t.Fatalf("suggestions %v, want Petra on top", ids)
+		}
+		if reasons := stringsOf(items[0]["reasons"]); len(reasons) == 0 || reasons[0] != "bevorzugt" {
+			t.Fatalf("Petra's reasons = %v, want bevorzugt", items[0]["reasons"])
+		}
+		if !contains(ids, sandra) || contains(ids, kathrin) || contains(ids, claudia) {
+			t.Fatalf("suggestions %v, want Sandra, but neither the excluded Kathrin nor the busy Claudia", ids)
+		}
+		wantCoverage(t, openEntry(t, w.office, w.demandWeek(), id), 0, 2, 0, 180.0)
 	})
 
 	// Story: betreuungsbedarf: Konflikt verhindert alle Serien
 	t.Run("Konflikt verhindert alle Serien", func(t *testing.T) {
-		pending(t, "Bedarf lässt sich noch nicht in Serien einplanen (betreuungsbedarf, Task 7.1)")
+		w := newPlanWorld(t)
+		id := w.demandClient(t, "active", 2, 1, 90)
+		petra := w.employee(t, "E2E Team")
+		w.demandSeries(t, seriesSpec{clientID: w.client(t)["id"].(string), employeeID: petra, weekday: 4, start: "10:00", end: "11:00"})
+
+		res := w.planDemand(t, w.office, id, w.careSeriesBody(petra, "10:00", 1, 4))
+
+		res.expectStatus(t, http.StatusConflict)
+		answer := res.object(t)
+		byWeekday, _ := answer["conflictsByWeekday"].(map[string]any)
+		if _, monday := byWeekday["1"]; monday || len(byWeekday["4"].([]any)) == 0 {
+			t.Fatalf("answer %v, want a conflict on Thursday only", answer)
+		}
+		if conflicts := stringsOf(answer["conflicts"]); len(conflicts) != 1 || !strings.HasPrefix(conflicts[0], "Donnerstag: ") {
+			t.Fatalf("conflicts %v, want the one on Thursday", conflicts)
+		}
+		wantCoverage(t, openEntry(t, w.office, w.demandWeek(), id), 0, 2, 0, 180.0)
 	})
 
 	// Story: betreuungsbedarf: Mehr Wochentage als Bedarf
 	t.Run("Mehr Wochentage als Bedarf", func(t *testing.T) {
-		pending(t, "Bedarf lässt sich noch nicht in Serien einplanen (betreuungsbedarf, Task 7.1)")
+		w := newPlanWorld(t)
+		id := w.demandClient(t, "active", 1, 1, 120)
+
+		res := w.planDemand(t, w.office, id, w.careSeriesBody(w.employee(t, "E2E Team"), "10:00", 1, 3))
+
+		res.expectStatus(t, http.StatusUnprocessableEntity)
+		if message, _ := res.object(t)["error"].(string); !strings.Contains(message, "nur noch 1 Besuch je Woche") {
+			t.Fatalf("answer %s, want the hint that one visit per week is missing", res.body)
+		}
+		wantCoverage(t, openEntry(t, w.office, w.demandWeek(), id), 0, 1, 0, 120.0)
 	})
 
 	// Story: betreuungsbedarf: Bedarf auf zwei Betreuungskräfte verteilen
 	t.Run("Bedarf auf zwei Betreuungskräfte verteilen", func(t *testing.T) {
-		pending(t, "Bedarf lässt sich noch nicht in Serien einplanen (betreuungsbedarf, Task 7.1)")
+		w := newPlanWorld(t)
+		id := w.demandClient(t, "active", 2, 1, 90)
+		petra, sandra := w.employee(t, "E2E Team"), w.employee(t, "E2E Team")
+
+		w.planDemand(t, w.office, id, w.careSeriesBody(petra, "10:00", 1)).expectStatus(t, http.StatusCreated)
+
+		wantCoverage(t, openEntry(t, w.office, w.demandWeek(), id), 1, 2, 90, 180.0)
+		w.planDemand(t, w.office, id, w.careSeriesBody(sandra, "10:00", 4)).expectStatus(t, http.StatusCreated)
+		if entry := openEntry(t, w.office, w.demandWeek(), id); entry != nil {
+			t.Fatalf("both visits are planned, the client is still open: %v", entry)
+		}
 	})
 
 	// Story: betreuungsbedarf: Teamleitung pflegt den Bedarf
@@ -482,6 +578,20 @@ func TestStoriesBetreuungsbedarf(t *testing.T) {
 
 	// Story: betreuungsbedarf: Teamleitung plant nur ihr Team ein
 	t.Run("Teamleitung plant nur ihr Team ein", func(t *testing.T) {
-		pending(t, "Bedarf lässt sich noch nicht in Serien einplanen (betreuungsbedarf, Task 7.1)")
+		w := newPlanWorld(t)
+		id := w.demandClient(t, "active", 2, 1, 90)
+		team := e2ePrefix + " Bedarf " + strings.ToLower(rand.Text()[:8])
+		own, colleague := w.employee(t, team), w.employee(t, team)
+		foreign := w.employee(t, e2ePrefix+" Fremd "+strings.ToLower(rand.Text()[:8]))
+		lead := storyLoginAs(t, w.office, "teamlead", own, "")
+
+		ids := candidateIDs(w.candidates(t, lead, id, "1", "10:00"))
+
+		if len(ids) != 2 || !contains(ids, own) || !contains(ids, colleague) {
+			t.Fatalf("suggestions %v, want only the team's %s and %s", ids, own, colleague)
+		}
+		w.planDemand(t, lead, id, w.careSeriesBody(foreign, "10:00", 1)).expectStatus(t, http.StatusForbidden)
+		wantCoverage(t, openEntry(t, w.office, w.demandWeek(), id), 0, 2, 0, 180.0)
+		w.planDemand(t, lead, id, w.careSeriesBody(colleague, "10:00", 1)).expectStatus(t, http.StatusCreated)
 	})
 }

@@ -99,3 +99,43 @@ func wantCoverage(t *testing.T, entry map[string]any, plannedVisits, neededVisit
 			entry, plannedVisits, neededVisits, plannedMinutes, neededMinutes)
 	}
 }
+
+func careSeriesPath(clientID string) string { return careDemandPath(clientID) + "/series" }
+
+// careSeriesBody is the choice of the office for the demand of a client:
+// weekdays and start, from the Monday of the demand week on.
+func (w *planWorld) careSeriesBody(employeeID string, start string, weekdays ...int) map[string]any {
+	return map[string]any{
+		"employeeId": employeeID, "serviceTypeId": w.serviceID, "weekdays": weekdays,
+		"startTime": start, "validFrom": day(w.demandWeek()),
+	}
+}
+
+// planDemand asks to plan the demand and, when the series come back, removes
+// them again when the test finishes.
+func (w *planWorld) planDemand(t *testing.T, who *session, clientID string, body map[string]any) response {
+	t.Helper()
+	res := who.send(t, "POST", careSeriesPath(clientID), body, nil)
+	if res.status == http.StatusCreated {
+		for _, item := range res.items(t) {
+			w.removeSeriesLater(t, clientID, item["id"].(string))
+		}
+	}
+	return res
+}
+
+// candidates asks who can take the weekdays, as who.
+func (w *planWorld) candidates(t *testing.T, who *session, clientID, weekdays, start string) []map[string]any {
+	t.Helper()
+	path := careDemandPath(clientID) + "/candidates?weekdays=" + weekdays + "&start=" + start + "&validFrom=" + day(w.demandWeek())
+	return who.must(t, http.StatusOK, "GET", path, nil).items(t)
+}
+
+// candidateIDs lists the employee IDs of the suggestions in order.
+func candidateIDs(items []map[string]any) []string {
+	ids := make([]string, 0, len(items))
+	for _, item := range items {
+		ids = append(ids, item["employeeId"].(string))
+	}
+	return ids
+}
