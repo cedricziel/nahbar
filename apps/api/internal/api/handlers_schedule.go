@@ -23,6 +23,10 @@ type assignmentRequest struct {
 	ValidTo       *string `json:"validTo"`
 	Active        bool    `json:"active"`
 	Notes         string  `json:"notes"`
+	// IntervalWeeks is 1 for weekly or 2 for every second week; 0 means not
+	// given. AnchorWeek is the Monday a 14-day series counts from.
+	IntervalWeeks int    `json:"intervalWeeks"`
+	AnchorWeek    string `json:"anchorWeek"`
 }
 
 // assignmentResponse is a saved series plus the soft warnings found on the way.
@@ -37,7 +41,7 @@ const assignmentSelect = `
 	       a.service_type_id::text, s.name, a.weekday,
 	       to_char(a.start_time,'HH24:MI'), to_char(a.end_time,'HH24:MI'),
 	       to_char(a.valid_from,'YYYY-MM-DD'), COALESCE(to_char(a.valid_to,'YYYY-MM-DD'),''),
-	       a.active, a.notes
+	       a.active, a.notes, a.interval_weeks, COALESCE(to_char(a.anchor_week,'YYYY-MM-DD'),'')
 	FROM assignments a
 	JOIN clients c ON c.id=a.client_id
 	JOIN employees e ON e.id=a.employee_id
@@ -62,7 +66,7 @@ func (s *Server) listAssignments(w http.ResponseWriter, r *http.Request) {
 		var a Assignment
 		if err := rows.Scan(&a.ID, &a.ClientID, &a.ClientName, &a.EmployeeID, &a.EmployeeName,
 			&a.ServiceTypeID, &a.ServiceName, &a.Weekday, &a.StartTime, &a.EndTime,
-			&a.ValidFrom, &a.ValidTo, &a.Active, &a.Notes); err != nil {
+			&a.ValidFrom, &a.ValidTo, &a.Active, &a.Notes, &a.IntervalWeeks, &a.AnchorWeek); err != nil {
 			fail(w, http.StatusInternalServerError, "could not read assignment")
 			return
 		}
@@ -111,7 +115,8 @@ func (s *Server) schedule(w http.ResponseWriter, r *http.Request) {
 	args := []any{c.TenantID, weekStart, weekEnd, weekStart.Format("2006-01-02")}
 	// A visit kept after its series ended or was removed, e.g. at an employee's
 	// exit, still shows.
-	where := "a.tenant_id=$1 AND (a.active OR v.id IS NOT NULL) AND a.valid_from <= $3 AND (a.valid_to IS NULL OR a.valid_to >= $2 OR v.id IS NOT NULL)"
+	where := "a.tenant_id=$1 AND (a.active OR v.id IS NOT NULL) AND a.valid_from <= $3 AND (a.valid_to IS NULL OR a.valid_to >= $2 OR v.id IS NOT NULL)" +
+		" AND (v.id IS NOT NULL OR " + seriesRunsSQL("a", "$4") + ")"
 	if scopeOf(c, "dienstplan.lesen") == ScopeTeam {
 		where += " AND " + teamScopeCond("e.team", "e.id", len(args)+1)
 		args = append(args, teamScopeParams(c, "dienstplan.lesen")...)
@@ -126,7 +131,7 @@ func (s *Server) schedule(w http.ResponseWriter, r *http.Request) {
 		       COALESCE(v.status='planned' AND `+afterExitSQL("v.planned_start", "e.exit_date")+`, false),
 		       c.phone,
 		       EXISTS (SELECT 1 FROM users u WHERE u.tenant_id=c.tenant_id AND u.client_id=c.id AND u.active),
-		       v.client_informed_at IS NOT NULL, COALESCE(v.team_hint, '')
+		       v.client_informed_at IS NOT NULL, COALESCE(v.team_hint, ''), a.interval_weeks
 		FROM assignments a
 		JOIN clients c ON c.id=a.client_id
 		JOIN service_types s ON s.id=a.service_type_id
@@ -149,7 +154,7 @@ func (s *Server) schedule(w http.ResponseWriter, r *http.Request) {
 		if err := rows.Scan(&a.ID, &a.ClientID, &a.ClientName, &a.EmployeeID, &a.ServiceTypeID,
 			&a.ServiceName, &a.Weekday, &a.StartTime, &a.EndTime, &a.Notes, &a.ValidFrom, &a.ValidTo,
 			&a.VisitID, &a.PublishState, &a.OriginalEmployeeID, &plannedStart, &plannedEnd, &a.NeedsSubstitute,
-			&a.ClientPhone, &a.ClientHasApp, &a.ClientInformed, &a.TeamHint); err != nil {
+			&a.ClientPhone, &a.ClientHasApp, &a.ClientInformed, &a.TeamHint, &a.IntervalWeeks); err != nil {
 			fail(w, http.StatusInternalServerError, "could not read schedule")
 			return
 		}
@@ -259,13 +264,14 @@ func (s *Server) createAssignment(w http.ResponseWriter, r *http.Request) {
 func (s *Server) insertAssignment(r *http.Request, req assignmentRequest) (string, error) {
 	validFrom := parseDateOrToday(req.ValidFrom)
 	validTo, _ := parseOptionalDate(req.ValidTo)
+	interval, anchor, _ := req.rhythm()
 	var id string
 	err := s.q(r).QueryRow(r.Context(), `
 		INSERT INTO assignments (tenant_id, client_id, employee_id, service_type_id, weekday,
-			start_time, end_time, valid_from, valid_to, active, notes)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id::text`,
+			start_time, end_time, valid_from, valid_to, active, notes, interval_weeks, anchor_week)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id::text`,
 		claimsFrom(r.Context()).TenantID, req.ClientID, req.EmployeeID, req.ServiceTypeID, req.Weekday,
-		req.StartTime, req.EndTime, validFrom, validTo, req.Active, req.Notes).Scan(&id)
+		req.StartTime, req.EndTime, validFrom, validTo, req.Active, req.Notes, interval, nilIfZeroDate(anchor)).Scan(&id)
 	return id, err
 }
 
@@ -281,6 +287,9 @@ func (s *Server) updateAssignment(w http.ResponseWriter, r *http.Request) {
 		!s.assignmentInTenant(w, r, req, id) {
 		return
 	}
+	if stored, err := scanAssignment(s.q(r).QueryRow(r.Context(), assignmentSelect+" WHERE a.tenant_id=$1 AND a.id=$2", c.TenantID, id)); err == nil {
+		req.keepRhythm(stored)
+	}
 	conflicts, warnings, err := s.validateAssignment(r, req, id)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not check conflicts")
@@ -295,12 +304,14 @@ func (s *Server) updateAssignment(w http.ResponseWriter, r *http.Request) {
 	var previousEnd *time.Time
 	_ = s.q(r).QueryRow(r.Context(), `SELECT valid_to FROM assignments WHERE tenant_id=$1 AND id=$2`, c.TenantID, id).Scan(&previousEnd)
 	carry := s.snapshotFutureVisits(r, c.TenantID, id, previousEnd)
+	interval, anchor, _ := req.rhythm()
 	tag, err := s.q(r).Exec(r.Context(), `
 		UPDATE assignments SET client_id=$1, employee_id=$2, service_type_id=$3, weekday=$4,
-			start_time=$5, end_time=$6, valid_from=$7, valid_to=$8, active=$9, notes=$10
+			start_time=$5, end_time=$6, valid_from=$7, valid_to=$8, active=$9, notes=$10,
+			interval_weeks=$13, anchor_week=$14
 		WHERE tenant_id=$11 AND id=$12`,
 		req.ClientID, req.EmployeeID, req.ServiceTypeID, req.Weekday, req.StartTime, req.EndTime,
-		validFrom, validTo, req.Active, req.Notes, c.TenantID, id)
+		validFrom, validTo, req.Active, req.Notes, c.TenantID, id, interval, nilIfZeroDate(anchor))
 	if err != nil || tag.RowsAffected() == 0 {
 		fail(w, http.StatusNotFound, "assignment not found")
 		return
@@ -339,6 +350,8 @@ type splitRequest struct {
 	StartTime     *string `json:"startTime"`
 	EndTime       *string `json:"endTime"`
 	Notes         *string `json:"notes"`
+	IntervalWeeks *int    `json:"intervalWeeks"`
+	AnchorWeek    *string `json:"anchorWeek"`
 }
 
 // splitAssignment ends a series the day before From and continues it as a new
@@ -379,6 +392,7 @@ func (s *Server) splitAssignment(w http.ResponseWriter, r *http.Request) {
 	next := assignmentRequest{
 		ClientID: old.ClientID, EmployeeID: old.EmployeeID, ServiceTypeID: old.ServiceTypeID, Weekday: old.Weekday,
 		StartTime: old.StartTime, EndTime: old.EndTime, ValidFrom: req.From, Active: true, Notes: old.Notes,
+		IntervalWeeks: old.IntervalWeeks, AnchorWeek: old.AnchorWeek,
 	}
 	if old.ValidTo != "" {
 		next.ValidTo = &old.ValidTo
@@ -389,6 +403,12 @@ func (s *Server) splitAssignment(w http.ResponseWriter, r *http.Request) {
 	override(&next.StartTime, req.StartTime)
 	override(&next.EndTime, req.EndTime)
 	override(&next.Notes, req.Notes)
+	override(&next.IntervalWeeks, req.IntervalWeeks)
+	if req.IntervalWeeks != nil && *req.IntervalWeeks != old.IntervalWeeks && req.AnchorWeek == nil {
+		// A new rhythm brings its own start week; the old one belongs to the old rhythm.
+		next.AnchorWeek = ""
+	}
+	override(&next.AnchorWeek, req.AnchorWeek)
 	if !s.allowTeam(w, r, employeeTeamSQL, next.EmployeeID, "employee") || !s.assignmentInTenant(w, r, next, "") {
 		return
 	}
@@ -448,6 +468,9 @@ func (s *Server) validateAssignment(r *http.Request, req assignmentRequest, excl
 	}
 	if req.StartTime >= req.EndTime {
 		return []string{"Das Ende muss nach dem Beginn liegen"}, nil, nil
+	}
+	if _, _, problem := req.rhythm(); problem != "" {
+		return []string{problem}, nil, nil
 	}
 	conflicts, warnings = []string{}, []string{}
 	var overlaps int
@@ -563,17 +586,19 @@ func (s *Server) ensureVisits(r *http.Request, tenantID, assignmentID string) {
 	c := claimsFrom(r.Context())
 	var (
 		clientID, employeeID, serviceTypeID, startTime, endTime string
-		weekday                                                 int
+		weekday, intervalWeeks                                  int
 		validFrom                                               time.Time
-		validTo                                                 *time.Time
+		validTo, anchor                                         *time.Time
 		active                                                  bool
 	)
 	err := s.q(r).QueryRow(r.Context(), `
 		SELECT a.client_id::text, a.employee_id::text, a.service_type_id::text, a.weekday,
-		       to_char(a.start_time,'HH24:MI'), to_char(a.end_time,'HH24:MI'), a.valid_from, a.valid_to, a.active
+		       to_char(a.start_time,'HH24:MI'), to_char(a.end_time,'HH24:MI'), a.valid_from, a.valid_to, a.active,
+		       a.interval_weeks, a.anchor_week
 		FROM assignments a
 		WHERE a.tenant_id=$1 AND a.id=$2`, tenantID, assignmentID).
-		Scan(&clientID, &employeeID, &serviceTypeID, &weekday, &startTime, &endTime, &validFrom, &validTo, &active)
+		Scan(&clientID, &employeeID, &serviceTypeID, &weekday, &startTime, &endTime, &validFrom, &validTo, &active,
+			&intervalWeeks, &anchor)
 	if err != nil || !active {
 		return
 	}
@@ -605,7 +630,7 @@ func (s *Server) ensureVisits(r *http.Request, tenantID, assignmentID string) {
 	}
 	lockedMonths := map[string]bool{}
 	for d := from; !d.After(to); d = d.AddDate(0, 0, 1) {
-		if int(d.Weekday()) != weekday%7 {
+		if int(d.Weekday()) != weekday%7 || !seriesRunsIn(mondayOf(d), intervalWeeks, anchorOrZero(anchor)) {
 			continue
 		}
 		start, err1 := localClock(d.Format("2006-01-02"), startTime)
@@ -657,7 +682,7 @@ func scanAssignment(row interface{ Scan(...any) error }) (Assignment, error) {
 	var a Assignment
 	err := row.Scan(&a.ID, &a.ClientID, &a.ClientName, &a.EmployeeID, &a.EmployeeName,
 		&a.ServiceTypeID, &a.ServiceName, &a.Weekday, &a.StartTime, &a.EndTime,
-		&a.ValidFrom, &a.ValidTo, &a.Active, &a.Notes)
+		&a.ValidFrom, &a.ValidTo, &a.Active, &a.Notes, &a.IntervalWeeks, &a.AnchorWeek)
 	return a, err
 }
 

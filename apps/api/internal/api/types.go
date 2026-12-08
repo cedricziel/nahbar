@@ -187,6 +187,10 @@ type Assignment struct {
 	ValidTo       string `json:"validTo"`
 	Active        bool   `json:"active"`
 	Notes         string `json:"notes"`
+	// IntervalWeeks is 1 for a weekly series and 2 for one that runs every
+	// second week, counted from AnchorWeek (a Monday, empty when weekly).
+	IntervalWeeks int    `json:"intervalWeeks"`
+	AnchorWeek    string `json:"anchorWeek"`
 }
 
 type ScheduleEmployee struct {
@@ -212,6 +216,7 @@ type ScheduleAssignment struct {
 	Notes         string `json:"notes"`
 	ValidFrom     string `json:"validFrom"`
 	ValidTo       string `json:"validTo"`
+	IntervalWeeks int    `json:"intervalWeeks"`
 	// VisitID and PublishState describe the visit this series produces in the
 	// requested week; the employee is the effective one after a substitution.
 	VisitID            string  `json:"visitId"`
