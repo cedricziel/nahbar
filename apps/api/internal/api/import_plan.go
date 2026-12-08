@@ -202,6 +202,11 @@ func (s *Server) planImport(r *http.Request, kind *importKind, req importRequest
 	for field, column := range req.Mapping {
 		if _, known := kind.field(field); known {
 			wanted[field] = strings.TrimSpace(column)
+			if wanted[field] == "" {
+				// An empty column is the person's "Nicht zuordnen"; the
+				// header match below must not map the field again.
+				blocked[field] = true
+			}
 		}
 	}
 	mapping, missing := kind.resolveMapping(table.Columns, wanted)
