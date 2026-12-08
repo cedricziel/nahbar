@@ -62,6 +62,7 @@ func TestLoginHoldsSeveralRoles(t *testing.T) {
 }
 
 // Spec: Mehrere Rollen je Zugang – Arten mischen.
+// Story: module-und-berechtigungen: Arten mischen
 func TestRolesMatchTheKindOfTheLogin(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -106,6 +107,7 @@ func TestOwnRolesOnlyLockThePreviousImageOut(t *testing.T) {
 }
 
 // Spec: Keine Rechteausweitung – Andere Teams.
+// Story: module-und-berechtigungen: Andere Teams
 func TestTeamScopedManagersStayInTheirTeam(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -149,6 +151,7 @@ func TestTeamScopedManagersStayInTheirTeam(t *testing.T) {
 }
 
 // Spec: Keine Rechteausweitung – Letztes Büro.
+// Story: module-und-berechtigungen: Letztes Büro
 func TestTheLastOfficeLoginStays(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)

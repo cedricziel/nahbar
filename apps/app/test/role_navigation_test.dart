@@ -93,6 +93,27 @@ void main() {
       expect(navEntriesFor(billingClerk).map((e) => e.label), ['Rechnungen']);
     });
 
+    // Story: module-und-berechtigungen: Menü nach Rechten
+    test(
+      'a custom role without billing rights sees no Rechnungen or Mahnwesen',
+      () {
+        final planner = Access.fromJson(const {
+          'kind': 'personal',
+          'roles': [
+            {'key': 'planung', 'name': 'Planung', 'system': false},
+          ],
+          'permissions': ['dienstplan.lesen:alle', 'einsaetze.lesen:alle'],
+          'modules': ['kern', 'einsaetze', 'abrechnung', 'mahnwesen'],
+        });
+        final labels = navEntriesFor(planner).map((e) => e.label);
+        expect(labels, ['Termine']);
+        expect(labels, isNot(contains('Rechnungen')));
+        expect(labels, isNot(contains('Mahnwesen')));
+        expect(redirectFor(planner, '/invoices'), homeFor(planner));
+        expect(redirectFor(planner, '/invoices'), isNotNull);
+      },
+    );
+
     test('a switched-off module drops its entry', () {
       expect(
         navEntriesFor(officeWithoutDunning).map((e) => e.label),

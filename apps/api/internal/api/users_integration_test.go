@@ -85,6 +85,7 @@ func TestCreatingALoginValidatesItsLink(t *testing.T) {
 
 // Spec: Keine Rechteausweitung – PDL vergibt Büro. pdl may grant and manage
 // pdl, whose rights do not exceed its own, but never buero.
+// Story: module-und-berechtigungen: PDL vergibt Büro
 func TestPDLCannotGrantOrTakeOverHigherRoles(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
