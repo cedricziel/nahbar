@@ -351,6 +351,7 @@ Phase 1 · Jobs J12 · 3/3 AK erfüllt
 Phase 1 · Jobs J5, J12 · 4/4 AK erfüllt
 
 - ✅ **AK1** Kunden per CSV-Import übernehmen, mit Feld-Mapping und Vorschau.
+  - ✅ [csv-import: Angehöriger wird Kontakt des Kunden](../../openspec/changes/csv-import-angehoerige/specs/csv-import/spec.md)
   - ✅ [csv-import: Blatt der Arbeitsmappe wählen](../../openspec/changes/csv-import-excel/specs/csv-import/spec.md)
   - ✅ [csv-import: Excel-Datei hochladen](../../openspec/changes/csv-import-excel/specs/csv-import/spec.md)
   - ✅ [csv-import: Kostenträger wird zugeordnet](../../openspec/changes/csv-import-kostentraeger/specs/csv-import/spec.md)
@@ -366,6 +367,7 @@ Phase 1 · Jobs J5, J12 · 4/4 AK erfüllt
 - ✅ **AK4** Plausibilitätsprüfung vor dem Import; fehlerhafte Zeilen werden gemeldet, nichts wird halb importiert.
   - ✅ [csv-import: Bestehender Kunde in der Datei](../../openspec/changes/csv-import/specs/csv-import/spec.md)
   - ✅ [csv-import: Eine fehlerhafte Zeile verhindert den Import](../../openspec/changes/csv-import/specs/csv-import/spec.md)
+  - ✅ [csv-import: Kontakt ohne Namen](../../openspec/changes/csv-import-angehoerige/specs/csv-import/spec.md)
   - ✅ [csv-import: Serie mit unbekanntem Kunden](../../openspec/changes/csv-import/specs/csv-import/spec.md)
   - ✅ [csv-import: Unbekannter Kostenträger](../../openspec/changes/csv-import-kostentraeger/specs/csv-import/spec.md)
 
