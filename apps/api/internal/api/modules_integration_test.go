@@ -17,6 +17,7 @@ func (e *itEnv) moduleStates(t *testing.T, token string) map[string]bool {
 	return states
 }
 
+// Story: module-und-berechtigungen: Katalog abrufen
 func TestModuleCatalogListsEveryModule(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -36,6 +37,9 @@ func TestModuleCatalogListsEveryModule(t *testing.T) {
 	}
 }
 
+// Story: module-und-berechtigungen: Kern ausschalten
+// Story: module-und-berechtigungen: Voraussetzung abschalten
+// Story: module-und-berechtigungen: Mahnwesen ausschalten
 func TestSwitchingModules(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -61,6 +65,18 @@ func TestSwitchingModules(t *testing.T) {
 	// An inactive module's routes do not exist, whatever the caller may do.
 	e.expect(t, 404, "GET", "/api/v1/dunning", office, nil)
 	e.expect(t, 404, "GET", "/api/v1/dunning", field, nil)
+	for _, route := range [][2]string{
+		{"PUT", "/api/v1/dunning/fees"}, {"GET", "/api/v1/invoices/" + fx.ClientID + "/dunning"},
+		{"POST", "/api/v1/invoices/" + fx.ClientID + "/dunning"}, {"GET", "/api/v1/invoices/" + fx.ClientID + "/dunning/1/pdf"},
+	} {
+		e.expect(t, 404, route[0], route[1], office, nil)
+	}
+	_, mcpBody, _ := e.mcpRaw(office, toolsList)
+	for _, tool := range allTools() {
+		if tool.Module() == "mahnwesen" && slices.Contains(toolNamesIn(mcpBody), tool.Name) {
+			t.Errorf("the tool list still offers %s of the switched-off dunning module", tool.Name)
+		}
+	}
 	if states := e.moduleStates(t, field); states["mahnwesen"] || !states["abrechnung"] {
 		t.Errorf("states %v", states)
 	}

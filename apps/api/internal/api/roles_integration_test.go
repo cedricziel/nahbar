@@ -54,6 +54,9 @@ func TestPermissionCatalogIsGroupedByModule(t *testing.T) {
 	}
 }
 
+// Story: module-und-berechtigungen: Unbekannte Berechtigung
+// Story: module-und-berechtigungen: Systemrolle ändern
+// Story: module-und-berechtigungen: Zugeordnete Rolle löschen
 func TestOfficeManagesOwnRoles(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -144,6 +147,7 @@ func TestRoleChangeAppliesWithTheNextRequest(t *testing.T) {
 }
 
 // Spec: Keine Rechteausweitung – Rolle über eigene Rechte hinaus.
+// Story: module-und-berechtigungen: Rolle über eigene Rechte hinaus
 func TestRoleEditorCannotExceedOwnRights(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)

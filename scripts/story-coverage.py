@@ -36,6 +36,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 TEST_DIRS = [
+    ROOT / "apps/api/internal/api",
+    ROOT / "apps/api/internal/db",
     ROOT / "apps/api/internal/e2etest",
     ROOT / "apps/app/integration_test",
     ROOT / "apps/app/test",

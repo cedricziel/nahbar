@@ -47,6 +47,8 @@ func freshDatabase(t *testing.T) *pgxpool.Pool {
 	return pool
 }
 
+// Story: module-und-berechtigungen: Migration bestehender Zugänge
+// Story: module-und-berechtigungen: Bestehender Zugang ohne Verknüpfung
 func TestRolesMigrationCarriesLegacyRoles(t *testing.T) {
 	db := freshDatabase(t)
 	ctx := context.Background()
