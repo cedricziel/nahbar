@@ -1,0 +1,371 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:nahbar/api_mapping.dart';
+import 'package:nahbar/app_state.dart';
+import 'package:nahbar/care_demand_model.dart';
+import 'package:nahbar/download.dart';
+import 'package:nahbar/models.dart';
+import 'package:nahbar/open_demand_model.dart';
+import 'package:nahbar/screens/open_demand.dart';
+import 'package:nahbar/screens/schedule.dart';
+import 'package:nahbar/theme.dart';
+
+import 'support/csv_capture.dart';
+import 'support/search_select.dart';
+
+OpenDemand _open(
+  String name,
+  String city,
+  CareDemand demand, {
+  double planned = 0,
+  double plannedMinutes = 0,
+}) {
+  final needed = (demand.visits ?? 0) / (demand.intervalWeeks ?? 1);
+  return OpenDemand(
+    clientId: 'c-$name',
+    clientName: name,
+    city: city,
+    demand: demand,
+    neededVisits: needed,
+    plannedVisits: planned,
+    neededMinutes: demand.minutes == null ? null : needed * demand.minutes!,
+    plannedMinutes: plannedMinutes,
+  );
+}
+
+class _State extends AppState {
+  _State(this.rows, {List<Download>? saved})
+    : super(saver: (file) async => saved?.add(file));
+
+  final List<OpenDemand> rows;
+  final weeks = <DateTime>[];
+
+  @override
+  Future<List<OpenDemand>> openDemand(DateTime monday) async {
+    weeks.add(monday);
+    return rows;
+  }
+}
+
+Client _client(String id, String name, CareDemand? demand, {String? status}) =>
+    Client(
+      id: id,
+      firstName: name,
+      lastName: 'Test',
+      birthDate: DateTime(1940),
+      careLevel: 2,
+      street: 'Weg 1',
+      zip: '40213',
+      city: 'Düsseldorf',
+      phone: '',
+      payer: '',
+      payerId: '',
+      billingMode: 'Selbstzahler',
+      insuranceNumber: '',
+      usedCents: 0,
+      status: status ?? 'active',
+      plannedHours: 0,
+      actualHours: 0,
+      careDemand: demand,
+    );
+
+Assignment _series(
+  String clientId,
+  String start,
+  String end, {
+  int interval = 1,
+  String validFrom = '2026-11-02',
+  String validTo = '',
+}) => Assignment(
+  id: 'a-$clientId-$start-$interval',
+  clientId: clientId,
+  clientName: '',
+  employeeId: 'e1',
+  weekday: 1,
+  start: start,
+  end: end,
+  serviceName: 'Betreuung',
+  color: 0,
+  validFrom: validFrom,
+  validTo: validTo,
+  intervalWeeks: interval,
+  anchorWeek: interval == 2 ? validFrom : '',
+);
+
+void main() {
+  setUpAll(() => initializeDateFormatting('de_DE'));
+
+  group('demoOpenDemand', () {
+    final monday = DateTime(2026, 12, 7);
+    const twice = CareDemand(visits: 2, intervalWeeks: 1, minutes: 90);
+
+    test('lists a client without series with nothing planned', () {
+      final open = demoOpenDemand([_client('c1', 'Renate', twice)], [], monday);
+
+      expect(open.single.plannedVisits, 0);
+      expect(open.single.neededVisits, 2);
+      expect(open.single.neededMinutes, 180);
+      expect(visitsCoverage(open.single), '0 von 2 Besuchen je Woche');
+    });
+
+    test('counts a 14-day series half, also in the week it does not run', () {
+      const fortnightly = CareDemand(visits: 1, intervalWeeks: 2, minutes: 180);
+      final clients = [_client('c1', 'Werner', fortnightly)];
+      final series = [_series('c1', '09:00', '12:00', interval: 2)];
+
+      for (final week in [monday, monday.add(const Duration(days: 7))]) {
+        expect(demoOpenDemand(clients, series, week), isEmpty);
+      }
+    });
+
+    test('keeps a client with a series that is too short or too few', () {
+      final open = demoOpenDemand(
+        [
+          _client('c1', 'Renate', twice),
+          _client(
+            'c2',
+            'Helga',
+            const CareDemand(visits: 1, intervalWeeks: 1, minutes: 120),
+          ),
+        ],
+        [_series('c1', '10:00', '11:30'), _series('c2', '10:00', '11:30')],
+        monday,
+      );
+
+      expect(open.map(visitsCoverage), [
+        '1 von 1 Besuch je Woche',
+        '1 von 2 Besuchen je Woche',
+      ]);
+      expect(open.map(minutesCoverage), [
+        '90 von 120 Minuten je Woche',
+        '90 von 180 Minuten je Woche',
+      ]);
+    });
+
+    test('skips paused clients, clients without demand and ended series', () {
+      final clients = [
+        _client('c1', 'Gerda', twice, status: 'paused'),
+        _client('c2', 'Frieda', null),
+        _client('c3', 'Hans', twice),
+      ];
+      final series = [
+        _series('c3', '10:00', '11:30'),
+        _series('c3', '10:00', '11:30', validTo: '2026-11-30'),
+      ];
+
+      expect(
+        demoOpenDemand(clients, series, monday).single.clientName,
+        'Hans Test',
+      );
+      expect(demoOpenDemand(clients, series, monday).single.plannedVisits, 1);
+    });
+
+    test('shows a demand without duration and says so', () {
+      final open = demoOpenDemand(
+        [_client('c1', 'Hans', const CareDemand(visits: 1, intervalWeeks: 2))],
+        [],
+        monday,
+      );
+
+      expect(visitsCoverage(open.single), '0 von 0,5 Besuchen je Woche');
+      expect(minutesCoverage(open.single), isNull);
+      expect(open.single.durationKnown, isFalse);
+    });
+  });
+
+  test('openDemandFromJson reads the API answer', () {
+    final row = openDemandFromJson({
+      'clientId': 'c1',
+      'clientName': 'Renate Lange',
+      'city': 'Essen',
+      'visits': 2,
+      'intervalWeeks': 1,
+      'minutes': 90,
+      'neededVisitsPerWeek': 2,
+      'plannedVisitsPerWeek': 0.5,
+      'neededMinutesPerWeek': 180,
+      'plannedMinutesPerWeek': 45.5,
+    });
+
+    expect(row.clientName, 'Renate Lange');
+    expect(
+      row.demand,
+      const CareDemand(visits: 2, intervalWeeks: 1, minutes: 90),
+    );
+    expect(row.plannedVisits, 0.5);
+    expect(row.missingMinutes, 134.5);
+    expect(amountDe(row.plannedVisits), '0,5');
+  });
+
+  group('OpenDemandPage', () {
+    final renate = _open(
+      'Renate Lange',
+      'Essen',
+      const CareDemand(visits: 2, intervalWeeks: 1, minutes: 90),
+      planned: 1,
+      plannedMinutes: 90,
+    );
+    final helga = _open(
+      'Helga Schneider',
+      'Düsseldorf',
+      const CareDemand(visits: 1, intervalWeeks: 1, minutes: 120),
+      planned: 1,
+      plannedMinutes: 90,
+    );
+    final hans = _open(
+      'Hans Becker',
+      'Düsseldorf',
+      const CareDemand(visits: 1, intervalWeeks: 2),
+    );
+
+    Future<_State> pump(
+      WidgetTester tester,
+      double width,
+      List<OpenDemand> rows, {
+      List<Download>? saved,
+    }) async {
+      tester.view.physicalSize = Size(width, 4000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final state = _State(rows, saved: saved);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildNahbarTheme(),
+          home: Scaffold(
+            body: OpenDemandPage(
+              state: state,
+              initialWeek: DateTime(2026, 12, 9),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return state;
+    }
+
+    for (final width in [320.0, 1280.0]) {
+      testWidgets('${width.toInt()} px lists the open clients with a summary', (
+        tester,
+      ) async {
+        final state = await pump(tester, width, [renate, helga, hans]);
+
+        expect(state.weeks, [DateTime(2026, 12, 7)]);
+        expect(find.text('Renate Lange'), findsOneWidget);
+        expect(find.text('Hans Becker'), findsOneWidget);
+        expect(find.text('Dauer fehlt'), findsOneWidget);
+        expect(find.text('Gesamt: 3 Kunden'), findsOneWidget);
+        expect(find.text('Fehlend: 120 Minuten je Woche'), findsOneWidget);
+        expect(find.text('Dauer fehlt bei 1 Kunde'), findsOneWidget);
+      });
+    }
+
+    testWidgets('sorts by a column', (tester) async {
+      await pump(tester, 1280, [renate, helga, hans]);
+      double top(String name) => tester.getTopLeft(find.text(name)).dy;
+
+      expect(top('Hans Becker'), lessThan(top('Helga Schneider')));
+      await tester.tap(find.byKey(const ValueKey('sort-name')));
+      await tester.pumpAndSettle();
+      expect(top('Renate Lange'), lessThan(top('Helga Schneider')));
+    });
+
+    testWidgets('the summary and the export follow the city filter', (
+      tester,
+    ) async {
+      final saved = <Download>[];
+      await pump(tester, 1280, [renate, helga, hans], saved: saved);
+
+      await searchAndSelect(
+        tester,
+        find.descendant(
+          of: find.byKey(const ValueKey('city')),
+          matching: find.byType(TextField),
+        ),
+        'Düsseldorf',
+      );
+
+      expect(find.text('Renate Lange'), findsNothing);
+      expect(find.text('Gesamt: 2 Kunden'), findsOneWidget);
+      expect(find.text('Fehlend: 30 Minuten je Woche'), findsOneWidget);
+      await tester.tap(find.text('Export'));
+      await tester.pumpAndSettle();
+      expect(csvLines(saved.single), hasLength(3));
+    });
+
+    testWidgets('shows the empty state', (tester) async {
+      await pump(tester, 1280, []);
+
+      expect(
+        find.text('Alle Kunden mit Bedarf sind eingeplant.'),
+        findsOneWidget,
+      );
+      expect(find.text('Gesamt: 0 Kunden'), findsOneWidget);
+    });
+
+    testWidgets('the week stepper loads the next week', (tester) async {
+      final state = await pump(tester, 1280, [renate]);
+
+      await tester.tap(find.byKey(const Key('week-next')));
+      await tester.pumpAndSettle();
+
+      expect(state.weeks, [DateTime(2026, 12, 7), DateTime(2026, 12, 14)]);
+      expect(find.textContaining('KW 51'), findsOneWidget);
+    });
+
+    testWidgets('the export holds the filtered rows in display order', (
+      tester,
+    ) async {
+      final saved = <Download>[];
+      await pump(tester, 1280, [renate, helga, hans], saved: saved);
+
+      await tester.tap(find.text('Export'));
+      await tester.pumpAndSettle();
+
+      final file = saved.single;
+      expect(file.name, 'offener-bedarf-2026-12-07-${_today()}.csv');
+      final lines = csvLines(file);
+      expect(
+        lines.first,
+        startsWith('Kunde;Ort;Rhythmus;Dauer je Besuch (Min.)'),
+      );
+      expect(lines, hasLength(4));
+      expect(lines[1], startsWith('Hans Becker;Düsseldorf;14-tägig;;0,0;0,5;'));
+      expect(
+        lines[3],
+        'Renate Lange;Essen;wöchentlich 2x;90;1,0;2,0;90,0;180,0;1,0;90,0',
+      );
+    });
+  });
+
+  group('the schedule', () {
+    late AppState original;
+    setUp(() => original = appState);
+    tearDown(() => appState = original);
+
+    testWidgets('counts the open clients in a card above the plan', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1400, 2000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      appState = _State([
+        _open('Renate', 'Essen', const CareDemand(visits: 2, intervalWeeks: 1)),
+      ]);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildNahbarTheme(),
+          home: const Scaffold(body: SchedulePage()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('open-demand-card')), findsOneWidget);
+      expect(find.text('1 Kunde'), findsOneWidget);
+      expect(find.text('Offener Bedarf'), findsWidgets);
+    });
+  });
+}
+
+String _today() => apiDate(DateTime.now());

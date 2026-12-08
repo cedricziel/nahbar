@@ -19,6 +19,7 @@ import 'roles_model.dart';
 import 'billing_run_model.dart';
 import 'client_absence_model.dart';
 import 'notice_model.dart';
+import 'open_demand_model.dart';
 import 'care_proof_model.dart';
 import 'month_release_model.dart';
 import 'visit_review_model.dart';
@@ -609,6 +610,14 @@ class ApiClient {
           },
         ),
       );
+
+  /// The clients whose series do not cover their care demand in the week of
+  /// [monday].
+  Future<List<OpenDemand>> openDemand(DateTime monday) => _list(
+    '/care-demand/open',
+    openDemandFromJson,
+    query: {'week': apiDate(monday)},
+  );
 
   Future<UtilizationReport> utilization(UtilizationQuery query) async =>
       utilizationReportFromJson(

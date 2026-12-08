@@ -5,6 +5,7 @@ import '../access.dart';
 import '../api_client.dart';
 import '../api_mapping.dart' show apiDate;
 import '../app_state.dart';
+import '../filter_bar.dart';
 import '../import_model.dart';
 import '../models.dart';
 import '../schedule_conflicts.dart';
@@ -15,6 +16,7 @@ import '../widgets.dart';
 import 'form_dialog.dart';
 import 'history.dart';
 import 'import_wizard.dart';
+import 'open_demand.dart';
 import 'visit_correction.dart';
 import 'visit_attachments.dart';
 
@@ -100,15 +102,16 @@ class _SchedulePageState extends State<SchedulePage> {
   DateTime _offsetWeek(DateTime base, int weeks) =>
       DateTime(base.year, base.month, base.day + weeks * 7);
 
-  Future<void> _changeWeek(int? offset) async {
+  Future<void> _goToWeek(DateTime week) async {
     if (!appState.connected) {
-      setState(() => _weekOffset = offset == null ? 0 : _weekOffset + offset);
+      setState(
+        () => _weekOffset =
+            (week.difference(AppState.currentMonday()).inHours / (24 * 7))
+                .round(),
+      );
       return;
     }
-    final monday = offset == null
-        ? AppState.currentMonday()
-        : _offsetWeek(_monday, offset);
-    await runApiAction(context, () => appState.loadSchedule(monday));
+    await runApiAction(context, () => appState.loadSchedule(week));
   }
 
   @override
@@ -139,7 +142,7 @@ class _SchedulePageState extends State<SchedulePage> {
         .toList();
     final services = appState.serviceTypes.where((s) => s.active).toList();
     final saving = appState.saving('schedule');
-    final weekNumber = _isoWeek(monday);
+    final weekNumber = isoWeekNumber(monday);
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(AppSpacing.xl),
@@ -151,6 +154,15 @@ class _SchedulePageState extends State<SchedulePage> {
             subtitle:
                 'KW $weekNumber · ${dateShort(days.first)} – ${dateShort(days.last)} ${days.last.year}',
             actions: [
+              IconButton.outlined(
+                key: const Key('open-demand-action'),
+                tooltip: 'Offener Bedarf',
+                onPressed: () => context.go(OpenDemandPage.location(monday)),
+                icon: const Icon(
+                  Icons.assignment_late_outlined,
+                  size: AppIconSize.md,
+                ),
+              ),
               if (appState.connected &&
                   appState.can('dienstplan.bearbeiten', scope: Scope.alle))
                 OutlinedButton.icon(
@@ -196,6 +208,7 @@ class _SchedulePageState extends State<SchedulePage> {
             ],
           ),
           const SizedBox(height: AppSpacing.lg),
+          _OpenDemandCard(monday: monday),
           _PublishBanner(),
           _SubstituteBanner(monday: monday),
           _FilterBar(filter: _filter, staff: staff, onChanged: _setFilter),
@@ -221,19 +234,10 @@ class _SchedulePageState extends State<SchedulePage> {
                   _Legend(color: NahbarColors.blue, label: 'Geändert'),
                   const SizedBox(width: AppSpacing.sm),
                 ],
-                IconButton(
-                  tooltip: 'Vorherige Woche',
-                  onPressed: saving ? null : () => _changeWeek(-1),
-                  icon: const Icon(Icons.chevron_left, size: AppIconSize.lg),
-                ),
-                TextButton(
-                  onPressed: saving ? null : () => _changeWeek(null),
-                  child: const Text('Heute'),
-                ),
-                IconButton(
-                  tooltip: 'Nächste Woche',
-                  onPressed: saving ? null : () => _changeWeek(1),
-                  icon: const Icon(Icons.chevron_right, size: AppIconSize.lg),
+                WeekStepper(
+                  week: monday,
+                  enabled: !saving,
+                  onChanged: _goToWeek,
                 ),
               ],
             ),
@@ -400,12 +404,6 @@ class _SchedulePageState extends State<SchedulePage> {
       kind: NoticeKind.success,
       messenger: messenger,
     );
-  }
-
-  int _isoWeek(DateTime date) {
-    final thursday = date.add(Duration(days: 3 - (date.weekday - 1)));
-    final firstJan = DateTime(thursday.year, 1, 1);
-    return ((thursday.difference(firstJan).inDays) / 7).floor() + 1;
   }
 }
 
@@ -2251,4 +2249,89 @@ void showClientCallDialog(
       ),
     ),
   );
+}
+
+/// How many clients the series leave open in the shown week; opens the list.
+/// Stays out of the way while the figure loads or when it cannot be read.
+class _OpenDemandCard extends StatefulWidget {
+  const _OpenDemandCard({required this.monday});
+
+  final DateTime monday;
+
+  @override
+  State<_OpenDemandCard> createState() => _OpenDemandCardState();
+}
+
+class _OpenDemandCardState extends State<_OpenDemandCard> {
+  int? _count;
+  int _generation = 0;
+  int _plan = 0;
+
+  /// Changes whenever the loaded series do, so the figure follows an edit.
+  int get _planVersion => Object.hashAll([
+    for (final a in appState.assignments)
+      Object.hash(
+        a.id,
+        a.employeeId,
+        a.weekday,
+        a.start,
+        a.end,
+        a.validFrom,
+        a.validTo,
+        a.intervalWeeks,
+      ),
+    for (final c in appState.clients) c.careDemand,
+  ]);
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(_OpenDemandCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.monday != widget.monday || _plan != _planVersion) _load();
+  }
+
+  Future<void> _load() async {
+    final generation = ++_generation;
+    _plan = _planVersion;
+    try {
+      final rows = await appState.openDemand(widget.monday);
+      if (mounted && generation == _generation) {
+        setState(() => _count = rows.length);
+      }
+    } on Exception {
+      if (mounted && generation == _generation) setState(() => _count = null);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final count = _count;
+    if (count == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: SizedBox(
+          width: 250,
+          child: InkWell(
+            key: const Key('open-demand-card'),
+            borderRadius: AppRadius.xl,
+            onTap: () => context.go(OpenDemandPage.location(widget.monday)),
+            child: KpiCard(
+              label: 'Offener Bedarf',
+              value: count == 1 ? '1 Kunde' : '$count Kunden',
+              icon: Icons.assignment_late_outlined,
+              color: count == 0 ? NahbarColors.teal : NahbarColors.amber,
+              footnote: 'Serien decken den Bedarf nicht',
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

@@ -18,6 +18,7 @@ import 'screens/field.dart';
 import 'screens/invoices.dart';
 import 'screens/login.dart';
 import 'screens/month_release.dart';
+import 'screens/open_demand.dart';
 import 'screens/password.dart';
 import 'screens/proofs.dart';
 import 'screens/schedule.dart';
@@ -178,6 +179,13 @@ GoRouter createRouter(String initialLocation) => GoRouter(
         GoRoute(
           path: '/schedule',
           builder: (_, state) => SchedulePage(query: state.uri.queryParameters),
+        ),
+        GoRoute(
+          path: OpenDemandPage.path,
+          builder: (_, state) => OpenDemandPage(
+            key: ValueKey(state.uri.query),
+            initialWeek: _weekOf(state.uri.queryParameters['week']),
+          ),
         ),
         GoRoute(
           path: '/utilization',

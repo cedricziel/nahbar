@@ -18,6 +18,7 @@ import 'file_saver.dart';
 import 'import_model.dart';
 import 'models.dart';
 import 'notice_model.dart';
+import 'open_demand_model.dart';
 import 'modules_model.dart';
 import 'roles_model.dart';
 import 'offline_queue.dart';
@@ -834,6 +835,12 @@ class AppState extends ChangeNotifier implements ImportService {
   /// employees in demo mode.
   Future<UtilizationReport> utilizationReport(UtilizationQuery query) async =>
       _staffApi ? _api.utilization(query) : demoUtilization(employees, query);
+
+  /// The clients whose series leave their care demand open in the week of
+  /// [monday]: from the API when connected, from the local lists in demo mode.
+  Future<List<OpenDemand>> openDemand(DateTime monday) async => _staffApi
+      ? _api.openDemand(monday)
+      : demoOpenDemand(clients, assignments, monday);
 
   /// Tenant-wide figures come from the API only for staff; a client login
   /// works with the lists it may read and a demo session with local data.
