@@ -7,6 +7,9 @@ import (
 	"testing"
 )
 
+// Story: mandanten-und-zugriff: Kundensuche
+
+// The API half of the scenario; deploy/hive/test/nginx-log.sh covers nginx.
 func TestRequestLogOmitsQueryString(t *testing.T) {
 	e := newEnv(t)
 	var buf bytes.Buffer

@@ -57,7 +57,7 @@ func TestToolRoles(t *testing.T) {
 func TestRouteIntent(t *testing.T) {
 	for _, tc := range []struct{ message, want string }{{"budget", "budget_warnings"}, {"urlaub genehmigen", "approve_absence"}, {"rechnungen", "list_open_invoices"}, {"fahrten", "list_trips"}, {"termine", "list_today_visits"}, {"auslastung", "dashboard_summary"}, {"hallo", "whoami"}} {
 		t.Run(tc.message, func(t *testing.T) {
-			got, _ := routeIntent(tc.message)
+			got, _ := routeIntent(tc.message, toolsFor(legacyCaller("office")))
 			if got != tc.want {
 				t.Fatalf("got %s, want %s", got, tc.want)
 			}

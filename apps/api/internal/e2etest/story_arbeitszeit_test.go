@@ -3,8 +3,10 @@
 package e2etest
 
 import (
+	"crypto/rand"
 	"fmt"
 	"net/http"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -68,7 +70,13 @@ func (w *workWorld) end(t *testing.T, workDay map[string]any, at *time.Time) map
 // listed is Petra's work day as s finds it in the list of the days from to to.
 func (w *workWorld) listed(t *testing.T, s *session, id string, from, to time.Time) map[string]any {
 	t.Helper()
-	path := "/api/v1/work-days?employeeId=" + w.f.employeeID + "&from=" + day(from) + "&to=" + day(to)
+	return w.listedFor(t, s, w.f.employeeID, id, from, to)
+}
+
+// listedFor is the work day of the employee as s finds it in the list of the days from to to.
+func (w *workWorld) listedFor(t *testing.T, s *session, employeeID, id string, from, to time.Time) map[string]any {
+	t.Helper()
+	path := "/api/v1/work-days?employeeId=" + employeeID + "&from=" + day(from) + "&to=" + day(to)
 	for _, item := range s.must(t, http.StatusOK, "GET", path, nil).items(t) {
 		if item["id"] == id {
 			return item
@@ -101,6 +109,43 @@ func (w *workWorld) closedDay(t *testing.T, from, to time.Time) map[string]any {
 	return w.end(t, w.mustStart(t, "home", map[string]any{"startedAt": from.Format(time.RFC3339)}), &to)
 }
 
+// unchanged fails when the work day as the office lists it differs from before.
+func (w *workWorld) unchanged(t *testing.T, before map[string]any) {
+	t.Helper()
+	after := w.listedFor(t, w.f.office, before["employeeId"].(string), before["id"].(string), w.f.day, time.Now())
+	if !reflect.DeepEqual(before, after) {
+		t.Fatalf("work day = %v, want it unchanged from %v", after, before)
+	}
+}
+
+// noWorkDayToday fails when Petra has a work day that started today.
+func (w *workWorld) noWorkDayToday(t *testing.T) {
+	t.Helper()
+	today := time.Now()
+	path := "/api/v1/work-days?employeeId=" + w.f.employeeID + "&from=" + day(today) + "&to=" + day(today)
+	if got := w.f.office.must(t, http.StatusOK, "GET", path, nil).items(t); len(got) != 0 {
+		t.Fatalf("work days of Petra today = %v, want none", got)
+	}
+}
+
+// colleague is a second carer of the tenant with a login.
+func (w *workWorld) colleague(t *testing.T) *session {
+	t.Helper()
+	today := time.Now().In(time.Local)
+	employee := map[string]any{
+		"firstName": e2ePrefix, "lastName": "Kollegin " + rand.Text()[:8], "email": "",
+		"employmentType": "full_time", "weeklyHours": 40, "vacationDays": 30, "qualifications": []any{},
+		"team": w.f.team, "location": "Düsseldorf", "homeAddress": w.f.homeLabel,
+		"startDate": day(today.AddDate(0, -3, 0)), "active": true,
+	}
+	id := w.f.office.must(t, http.StatusCreated, "POST", "/api/v1/employees", employee).object(t)["id"].(string)
+	t.Cleanup(func() {
+		employee["active"] = false
+		w.f.office.must(t, http.StatusOK, "PUT", "/api/v1/employees/"+id, employee)
+	})
+	return w.f.loginAs(t, "field", map[string]any{"employeeId": id})
+}
+
 // correction moves the start to 07:30.
 func (w *workWorld) correction() map[string]any {
 	return map[string]any{"startedAt": w.at(7, 30).Format(time.RFC3339), "reason": correctionReason}
@@ -119,14 +164,65 @@ func TestStoriesArbeitszeit(t *testing.T) {
 			started.Before(before.Add(-time.Minute)) || started.After(time.Now().Add(time.Minute)) {
 			t.Fatalf("started work day = %v, want Petra's open day from now, not backfilled", got)
 		}
-		again := w.start(t, "home", nil)
+	})
+
+	// Story: arbeitszeit: Zweiter offener Arbeitstag
+	t.Run("Zweiter offener Arbeitstag", func(t *testing.T) {
+		w := newWorkWorld(t)
+		open := w.mustStart(t, "home", nil)
+		before := w.listed(t, w.f.office, open["id"].(string), w.f.day, time.Now())
+
+		again := w.start(t, "office", nil)
+
 		if again.status != http.StatusConflict || again.object(t)["reason"] != "already_started" {
 			t.Fatalf("second start: status %d: %s, want 409 already_started", again.status, again.body)
 		}
-		ended := w.end(t, got, nil)
-		if ended["endedAt"] == nil || w.end(t, got, nil)["endedAt"] != ended["endedAt"] {
-			t.Fatalf("ended work day = %v, want an end that a second tap leaves unchanged", ended)
+		w.unchanged(t, before)
+		if before["endedAt"] != nil || before["startOrt"] != "home" {
+			t.Fatalf("open work day = %v, want it still open from home", before)
 		}
+	})
+
+	// Story: arbeitszeit: Arbeitstag beenden
+	t.Run("Arbeitstag beenden", func(t *testing.T) {
+		w := newWorkWorld(t)
+		workDay := w.mustStart(t, "home", nil)
+		before := time.Now()
+
+		ended := w.end(t, workDay, nil)
+
+		endedAt := parseTime(t, ended["endedAt"])
+		if endedAt.Before(before.Add(-time.Minute)) || endedAt.After(time.Now().Add(time.Minute)) {
+			t.Fatalf("ended work day = %v, want the end at the server's time", ended)
+		}
+		if again := w.end(t, workDay, nil); again["endedAt"] != ended["endedAt"] || again["minutes"] != ended["minutes"] {
+			t.Fatalf("second end = %v, want %v unchanged", again, ended)
+		}
+		if listed := w.listed(t, w.petra, workDay["id"].(string), w.f.day, time.Now()); listed["endedAt"] != ended["endedAt"] {
+			t.Fatalf("listed work day = %v, want it closed at %v", listed, ended["endedAt"])
+		}
+		next := w.start(t, "office", nil)
+		if next.status != http.StatusCreated {
+			t.Fatalf("start after the end: status %d: %s, want the closed day to leave room for a new one", next.status, next.body)
+		}
+		t.Cleanup(func() { w.end(t, next.object(t), nil) })
+	})
+
+	// Story: arbeitszeit: Fremder Arbeitstag
+	t.Run("Fremder Arbeitstag", func(t *testing.T) {
+		w := newWorkWorld(t)
+		colleague := w.colleague(t)
+		res := colleague.must(t, http.StatusCreated, "POST", "/api/v1/work-days/start", map[string]any{"startOrt": "home"}).object(t)
+		id := res["id"].(string)
+		t.Cleanup(func() { colleague.must(t, http.StatusOK, "POST", "/api/v1/work-days/"+id+"/end", map[string]any{}) })
+		theirs := w.listedFor(t, w.f.office, res["employeeId"].(string), id, w.f.day, time.Now())
+
+		got := w.petra.send(t, "POST", "/api/v1/work-days/"+id+"/end", map[string]any{}, nil)
+
+		if got.status != http.StatusForbidden {
+			t.Fatalf("end of a colleague's work day: status %d: %s, want 403", got.status, got.body)
+		}
+		w.unchanged(t, theirs)
 	})
 
 	// Story: arbeitszeit: Startort Zuhause
@@ -149,13 +245,23 @@ func TestStoriesArbeitszeit(t *testing.T) {
 		if got["startOrt"] != "office" || w.listed(t, w.petra, got["id"].(string), today, today)["startOrt"] != "office" {
 			t.Fatalf("work day = %v, want the start place office", got)
 		}
+	})
+
+	// Story: arbeitszeit: Ungültiger Startort
+	t.Run("Ungültiger Startort", func(t *testing.T) {
+		w := newWorkWorld(t)
+
 		for _, place := range []string{"", "auto"} {
 			res := w.start(t, place, nil)
-			fields, _ := res.object(t)["fields"].(map[string]any)
-			if res.status != http.StatusUnprocessableEntity || fields["startOrt"] == nil {
-				t.Fatalf("start from %q: status %d: %s, want 422 on startOrt", place, res.status, res.body)
+			body := res.object(t)
+			fields, _ := body["fields"].(map[string]any)
+			message, _ := body["message"].(string)
+			if res.status != http.StatusUnprocessableEntity || fields["startOrt"] == nil || !strings.Contains(message, "zu Hause") {
+				t.Fatalf("start from %q: status %d: %s, want 422 with a German message on startOrt", place, res.status, res.body)
 			}
 		}
+
+		w.noWorkDayToday(t)
 	})
 
 	// Story: arbeitszeit: Fahrt zum nächsten Kunden zählt als Arbeitszeit
@@ -186,17 +292,33 @@ func TestStoriesArbeitszeit(t *testing.T) {
 		w.f.publish(t)
 		w.visit(t, 9, w.at(9, 30), w.at(10, 15))
 
-		for _, late := range []time.Time{w.at(9, 45), time.Now().Add(time.Hour)} {
-			res := w.start(t, "home", map[string]any{"startedAt": late.Format(time.RFC3339)})
-			fields, _ := res.object(t)["fields"].(map[string]any)
-			if res.status != http.StatusUnprocessableEntity || fields["startedAt"] == nil {
-				t.Fatalf("backfill at %s: status %d: %s, want 422 on startedAt", late, res.status, res.body)
-			}
-		}
 		got := w.mustStart(t, "home", map[string]any{"startedAt": w.at(8, 45).Format(time.RFC3339)})
 
 		if !parseTime(t, got["startedAt"]).Equal(w.at(8, 45)) || got["backfilled"] != true || got["startOrt"] != "home" {
 			t.Fatalf("backfilled work day = %v, want 08:45 from home, marked as backfilled", got)
+		}
+	})
+
+	// Story: arbeitszeit: Unplausibler Nachtrag
+	t.Run("Unplausibler Nachtrag", func(t *testing.T) {
+		w := newWorkWorld(t)
+		w.f.plan(t, 9)
+		w.f.publish(t)
+		w.visit(t, 9, w.at(9, 30), w.at(10, 15))
+
+		for name, late := range map[string]time.Time{"after the check-in": w.at(9, 45), "in the future": time.Now().Add(time.Hour)} {
+			res := w.start(t, "home", map[string]any{"startedAt": late.Format(time.RFC3339)})
+			body := res.object(t)
+			fields, _ := body["fields"].(map[string]any)
+			message, _ := body["message"].(string)
+			if res.status != http.StatusUnprocessableEntity || fields["startedAt"] == nil || !strings.Contains(message, "Der nachgetragene Start") {
+				t.Fatalf("backfill %s: status %d: %s, want 422 with a German message on startedAt", name, res.status, res.body)
+			}
+		}
+
+		w.noWorkDayToday(t)
+		if got := w.f.office.must(t, http.StatusOK, "GET", "/api/v1/work-days?employeeId="+w.f.employeeID+"&from="+day(w.f.day)+"&to="+day(w.f.day), nil).items(t); len(got) != 0 {
+			t.Fatalf("work days of Petra on the fixture's day = %v, want none", got)
 		}
 	})
 
@@ -224,21 +346,62 @@ func TestStoriesArbeitszeit(t *testing.T) {
 		w := newWorkWorld(t)
 		workDay := w.closedDay(t, w.at(8, 0), w.at(16, 0))
 		path := "/api/v1/work-days/" + workDay["id"].(string)
-
-		for name, s := range map[string]*session{"Petra": w.petra, "Nicole of another team": w.f.teamLeadIn(t, e2ePrefix+" Anderes Team")} {
-			if res := s.send(t, "PUT", path, w.correction(), nil); res.status != http.StatusForbidden {
-				t.Fatalf("correction by %s: status %d: %s, want 403", name, res.status, res.body)
-			}
-		}
-		missing := w.correction()
-		missing["reason"] = " "
-		if res := w.nicole.send(t, "PUT", path, missing, nil); res.status != http.StatusUnprocessableEntity {
-			t.Fatalf("correction without reason: status %d: %s, want 422", res.status, res.body)
-		}
 		got := w.nicole.must(t, http.StatusOK, "PUT", path, w.correction()).object(t)
 
 		if !parseTime(t, got["startedAt"]).Equal(w.at(7, 30)) || got["corrected"] != true || got["minutes"] != float64(8*60+30) {
 			t.Fatalf("corrected work day = %v, want 07:30 to 16:00, 8.5 hours, marked as corrected", got)
+		}
+	})
+
+	// Story: arbeitszeit: Korrektur ohne Grund
+	t.Run("Korrektur ohne Grund", func(t *testing.T) {
+		w := newWorkWorld(t)
+		workDay := w.closedDay(t, w.at(8, 0), w.at(16, 0))
+		before := w.listed(t, w.f.office, workDay["id"].(string), w.f.day, time.Now())
+
+		for name, reason := range map[string]any{"blank": " ", "empty": "", "missing": nil} {
+			body := w.correction()
+			if reason == nil {
+				delete(body, "reason")
+			} else {
+				body["reason"] = reason
+			}
+			if res := w.nicole.send(t, "PUT", "/api/v1/work-days/"+workDay["id"].(string), body, nil); res.status != http.StatusUnprocessableEntity {
+				t.Fatalf("correction with a %s reason: status %d: %s, want 422", name, res.status, res.body)
+			}
+		}
+
+		w.unchanged(t, before)
+	})
+
+	// Story: arbeitszeit: Betreuungskraft darf nicht korrigieren
+	t.Run("Betreuungskraft darf nicht korrigieren", func(t *testing.T) {
+		w := newWorkWorld(t)
+		workDay := w.closedDay(t, w.at(8, 0), w.at(16, 0))
+		before := w.listed(t, w.f.office, workDay["id"].(string), w.f.day, time.Now())
+
+		res := w.petra.send(t, "PUT", "/api/v1/work-days/"+workDay["id"].(string), w.correction(), nil)
+
+		if res.status != http.StatusForbidden {
+			t.Fatalf("correction by Petra: status %d: %s, want 403", res.status, res.body)
+		}
+		w.unchanged(t, before)
+	})
+
+	// Story: arbeitszeit: Fremdes Team
+	t.Run("Fremdes Team", func(t *testing.T) {
+		w := newWorkWorld(t)
+		workDay := w.closedDay(t, w.at(8, 0), w.at(16, 0))
+		before := w.listed(t, w.f.office, workDay["id"].(string), w.f.day, time.Now())
+
+		res := w.f.teamLeadIn(t, e2ePrefix+" Anderes Team").send(t, "PUT", "/api/v1/work-days/"+workDay["id"].(string), w.correction(), nil)
+
+		if res.status != http.StatusForbidden {
+			t.Fatalf("correction by the lead of another team: status %d: %s, want 403", res.status, res.body)
+		}
+		w.unchanged(t, before)
+		if own := w.nicole.send(t, "PUT", "/api/v1/work-days/"+workDay["id"].(string), w.correction(), nil); own.status != http.StatusOK {
+			t.Fatalf("correction by the lead of Petra's team: status %d: %s, want 200", own.status, own.body)
 		}
 	})
 

@@ -88,6 +88,42 @@ void main() {
       });
     }
 
+    // Story: rollenbasierte-navigation: Schmaler Bildschirm
+    testWidgets('visits, budget and invoices fit a 320px screen without '
+        'horizontal scrolling', (tester) async {
+      const width = 320.0;
+      tester.view.physicalSize = const Size(width, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      playClient();
+      await tester.pumpWidget(
+        MaterialApp(theme: buildNahbarTheme(), home: const ClientHomePage()),
+      );
+
+      for (final section in [
+        'Nächste Termine',
+        'Vergangene Termine',
+        'Entlastungsbetrag',
+        'Rechnungen',
+      ]) {
+        expect(find.text(section), findsOne, reason: section);
+      }
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is Scrollable && w.axis == Axis.horizontal,
+        ),
+        findsNothing,
+        reason: 'nothing on the page scrolls sideways',
+      );
+      final texts = find.byType(Text);
+      for (var i = 0; i < texts.evaluate().length; i++) {
+        final box = tester.getRect(texts.at(i));
+        expect(box.left, greaterThanOrEqualTo(0), reason: 'text $i');
+        expect(box.right, lessThanOrEqualTo(width), reason: 'text $i');
+      }
+      expect(tester.takeException(), isNull, reason: 'no overflow');
+    });
+
     for (final width in [320.0, 1280.0]) {
       group('signing at ${width}px', () {
         Future<void> open(WidgetTester tester, List<bool> signed) async {
