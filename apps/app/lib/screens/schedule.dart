@@ -3,11 +3,13 @@ import 'package:go_router/go_router.dart';
 
 import '../access.dart';
 import '../api_client.dart';
+import '../api_mapping.dart' show apiDate;
 import '../app_state.dart';
 import '../import_model.dart';
 import '../models.dart';
 import '../schedule_conflicts.dart';
 import '../schedule_filter.dart';
+import '../series_rhythm_fields.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'form_dialog.dart';
@@ -453,6 +455,7 @@ void showAssignmentDialog(
   var weekday = initialWeekday;
   var start = '09:00';
   var end = '10:30';
+  var rhythm = const SeriesRhythm.weekly();
 
   showDialog(
     context: context,
@@ -527,6 +530,14 @@ void showAssignmentDialog(
                   ),
                 ],
               ),
+              const SizedBox(height: 10),
+              SeriesRhythmFields(
+                value: rhythm,
+                defaultStartWeek: _mondayOf(monday),
+                onChanged: saving
+                    ? null
+                    : (v) => setDialogState(() => rhythm = v),
+              ),
               const SizedBox(height: AppSpacing.md),
               if (!live)
                 Container(
@@ -587,6 +598,10 @@ void showAssignmentDialog(
                           serviceTypeId: service?.id,
                           serviceName: live ? service!.name : 'Einzelbetreuung',
                           color: 0xFF0F766E,
+                          intervalWeeks: rhythm.intervalWeeks,
+                          anchorWeek: rhythm.anchorWeek == null
+                              ? ''
+                              : apiDate(rhythm.anchorWeek!),
                         ),
                         validFrom: DateTime(
                           monday.year,
@@ -741,6 +756,7 @@ class _MobileSchedule extends StatelessWidget {
                                   color: NahbarColors.muted,
                                 ),
                               ),
+                              if (a.fortnightly) const StatusChip.fortnightly(),
                               if (a.originalEmployeeId != null)
                                 Text(
                                   'Vertretung für ${_employeeName(a.originalEmployeeId)}',
@@ -938,9 +954,11 @@ class _DayCell extends StatelessWidget {
                           ],
                         ),
                         Text(
-                          a.originalEmployeeId != null
-                              ? 'Vertretung · ${a.serviceName}'
-                              : a.serviceName,
+                          [
+                            if (a.originalEmployeeId != null) 'Vertretung',
+                            a.serviceName,
+                            if (a.fortnightly) StatusChip.fortnightlyLabel,
+                          ].join(' · '),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
@@ -1576,9 +1594,18 @@ void showSlotActions(BuildContext context, Assignment slot, DateTime monday) {
   showDialog(
     context: context,
     builder: (dialogContext) => SimpleDialog(
-      title: Text(
-        '${slot.clientName} · ${weekdayNames[slot.weekday - 1]} ${slot.start}–${slot.end}',
-        style: const TextStyle(fontSize: 15),
+      title: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '${slot.clientName} · ${weekdayNames[slot.weekday - 1]} ${slot.start}–${slot.end}',
+            style: const TextStyle(fontSize: 15),
+          ),
+          if (slot.fortnightly) ...[
+            const SizedBox(height: AppSpacing.xs),
+            const StatusChip.fortnightly(),
+          ],
+        ],
       ),
       children: [
         if (canEditPlan && slot.clientNeedsCall)
@@ -1738,6 +1765,11 @@ void showMoveDialog(
       ? lastSplit
       : slotDay;
   final canSplit = !firstSplit.isAfter(lastSplit);
+  final storedRhythm = SeriesRhythm(
+    slot.intervalWeeks,
+    DateTime.tryParse(slot.anchorWeek),
+  );
+  var rhythm = storedRhythm;
   var saving = false;
   String? problem;
 
@@ -1841,6 +1873,19 @@ void showMoveDialog(
                   ),
                 ),
               ],
+              if (live && scope != MoveScope.visit) ...[
+                const SizedBox(height: 10),
+                SeriesRhythmFields(
+                  value: rhythm,
+                  defaultStartWeek: _mondayOf(
+                    scope == MoveScope.fromDate ? splitFrom : slotDay,
+                  ),
+                  onChanged: saving
+                      ? null
+                      : (v) => setDialogState(() => rhythm = v),
+                ),
+                const SizedBox(height: 10),
+              ],
               if (scope == MoveScope.fromDate)
                 DateField(
                   label: 'Ändern ab',
@@ -1900,6 +1945,10 @@ void showMoveDialog(
                         employeeId: employeeId,
                         scope: scope,
                         splitFrom: splitFrom,
+                        rhythm:
+                            scope != MoveScope.visit && rhythm != storedRhythm
+                            ? rhythm
+                            : null,
                       );
                       if (!dialogContext.mounted) return;
                       Navigator.pop(dialogContext);
