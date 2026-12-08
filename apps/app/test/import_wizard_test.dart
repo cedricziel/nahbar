@@ -214,7 +214,9 @@ void main() {
         await tester.tap(find.text('Importieren'));
         await tester.pumpAndSettle();
         expect(service.runs, 1);
-        expect(service.lastMapping, isNot(contains('insuranceNumber')));
+        // The server suggests a column again unless it is told the field was
+        // left out, so the wizard sends an empty column.
+        expect(service.lastMapping, containsPair('insuranceNumber', ''));
         expect(find.text('12 Mitarbeitende importiert.'), findsOneWidget);
         expect(
           find.textContaining('Einladungen konnten nicht'),
