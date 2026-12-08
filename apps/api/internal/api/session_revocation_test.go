@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"matthias/api/internal/auth"
+	"matthias/api/internal/config"
 	"matthias/api/internal/zone"
 )
 
@@ -53,6 +54,38 @@ func TestEmployeesCannotSignInAfterTheirExitDate(t *testing.T) {
 	e.exec(t, `UPDATE employees SET exit_date=(now() AT TIME ZONE '`+zone.Name()+`')::date - 1 WHERE id=$1`, fx.EmployeeID)
 	e.expect(t, 401, "GET", "/api/v1/me", token, nil)
 	e.expect(t, 401, "POST", "/api/v1/auth/login", "", map[string]string{"email": email, "password": testPassword})
+}
+
+// The exit date ends at midnight of the service zone (TZ), not of a zone the
+// SQL fixes for itself. Two zones 25 hours apart never share a calendar day,
+// so at any wall-clock time at least one of them differs from Europe/Berlin
+// and from UTC; CI runs with TZ unset, which is UTC.
+func TestExitDateEndsAtMidnightOfTheServiceZone(t *testing.T) {
+	for _, name := range []string{"Pacific/Kiritimati", "Pacific/Pago_Pago"} {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv("TZ", name)
+			e := newEnvWith(t, func(c *config.Config) { c.PublicBaseURL = "https://nahbar.example" })
+			fx := e.newTenant(t)
+			sender := &recordingDeliverySender{}
+			e.srv.delivery = sender
+			email := "field@" + fx.Slug + ".test"
+			token := fx.Tokens["field"]
+			today := `(now() AT TIME ZONE '` + name + `')::date`
+
+			e.exec(t, `UPDATE employees SET start_date='2020-01-01', exit_date=`+today+` WHERE id=$1`, fx.EmployeeID)
+			e.expect(t, 200, "GET", "/api/v1/me", token, nil)
+			e.expect(t, 200, "POST", "/api/v1/auth/login", "", map[string]string{"email": email, "password": testPassword})
+			e.expect(t, 202, "POST", forgotPasswordPath, "", map[string]string{"email": email, "channel": "email"})
+			e.srv.passwordResets.jobs.Wait()
+			if len(sender.messages) != 1 {
+				t.Fatalf("got %d reset deliveries on the exit date, want 1", len(sender.messages))
+			}
+
+			e.exec(t, `UPDATE employees SET exit_date=`+today+` - 1 WHERE id=$1`, fx.EmployeeID)
+			e.expect(t, 401, "GET", "/api/v1/me", token, nil)
+			e.expect(t, 401, "POST", "/api/v1/auth/login", "", map[string]string{"email": email, "password": testPassword})
+		})
+	}
 }
 
 func TestBumpingTheTokenVersionRevokesEarlierTokens(t *testing.T) {
