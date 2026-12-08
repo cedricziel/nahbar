@@ -90,6 +90,7 @@ func TestToolsEnforceTeamScopeForTeamLeads(t *testing.T) {
 	absenceStatus := func(id string) string { return e.scalar(t, `SELECT status FROM absences WHERE id=$1`, id) }
 	statementStatus := func(id string) string { return e.scalar(t, `SELECT status FROM travel_statements WHERE id=$1`, id) }
 
+	// Story: assistent: Teamleitung genehmigt Urlaub eines anderen Teams
 	t.Run("approve_absence over MCP", func(t *testing.T) {
 		fx := e.newTeamScopeTenant(t)
 		lead := fx.Tokens["teamlead"]
@@ -113,6 +114,7 @@ func TestToolsEnforceTeamScopeForTeamLeads(t *testing.T) {
 		}
 	})
 
+	// Story: assistent: Teamleitung genehmigt Urlaub eines anderen Teams
 	t.Run("approve_absence by the own team, office and pdl", func(t *testing.T) {
 		fx := e.newTeamScopeTenant(t)
 		e.mcpJSON(t, fx.Tokens["teamlead"], "approve_absence", map[string]any{"absenceId": fx.absenceA})
@@ -149,6 +151,7 @@ func TestToolsEnforceTeamScopeForTeamLeads(t *testing.T) {
 		}
 	})
 
+	// Story: assistent: Teamleitung genehmigt Urlaub eines anderen Teams
 	t.Run("confirming an assistant action is scoped too", func(t *testing.T) {
 		fx := e.newTeamScopeTenant(t)
 		confirm := func(token, tool, args string) map[string]any {

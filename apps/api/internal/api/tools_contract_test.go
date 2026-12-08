@@ -183,6 +183,7 @@ func (e *itEnv) newAmbiguityTenant(t *testing.T) ambiguityFx {
 }
 
 // Story: mcp-schnittstelle: Mehrdeutiger Name
+// Story: assistent: Mehrdeutiger Name im Schreib-Tool
 func TestWriteToolsRefuseAnAmbiguousNameAndListTheCandidates(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newAmbiguityTenant(t)
@@ -228,6 +229,7 @@ func merge(a, b map[string]any) map[string]any {
 }
 
 // Story: mcp-schnittstelle: Aufruf per ID
+// Story: assistent: Mehrdeutiger Name im Schreib-Tool
 func TestWriteToolsAcceptIDs(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newAmbiguityTenant(t)

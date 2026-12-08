@@ -70,6 +70,7 @@ func TestAssistantWriteToolsNeedConfirmation(t *testing.T) {
 		return count(`SELECT count(*)::text FROM audit_log WHERE tenant_id=$1 AND action=$2`, fx.ID, action)
 	}
 
+	// Story: assistent: Schreibendes Tool wird nur vorgemerkt
 	t.Run("the model's write call is not executed", func(t *testing.T) {
 		_, action, fake := proposeViaChat(t, e, fx.Tokens["office"], newClientArgs)
 		if action["tool"] != "create_client" || action["id"] == "" || action["expiresAt"] == nil ||
@@ -85,6 +86,7 @@ func TestAssistantWriteToolsNeedConfirmation(t *testing.T) {
 		}
 	})
 
+	// Story: assistent: Bestätigung führt die Aktion einmal aus
 	t.Run("confirming runs the action exactly once", func(t *testing.T) {
 		call, action, _ := proposeViaChat(t, e, fx.Tokens["office"], newClientArgs)
 		code, out := call(t, "POST", "/api/v1/assistant/confirm", fx.Tokens["office"], map[string]string{"id": action["id"].(string)})
@@ -102,6 +104,7 @@ func TestAssistantWriteToolsNeedConfirmation(t *testing.T) {
 		}
 	})
 
+	// Story: assistent: Fremde oder abgelaufene Bestätigung
 	t.Run("another user or tenant cannot confirm, and the owner still can", func(t *testing.T) {
 		call, action, _ := proposeViaChat(t, e, fx.Tokens["office"], strings.Replace(newClientArgs, "Anna", "Berta", 1))
 		body := map[string]string{"id": action["id"].(string)}
@@ -119,6 +122,7 @@ func TestAssistantWriteToolsNeedConfirmation(t *testing.T) {
 		}
 	})
 
+	// Story: assistent: Fremde oder abgelaufene Bestätigung
 	t.Run("an expired action is rejected", func(t *testing.T) {
 		call, action, _ := proposeViaChat(t, e, fx.Tokens["office"], strings.Replace(newClientArgs, "Anna", "Clara", 1))
 		e.exec(t, `UPDATE assistant_pending_actions SET expires_at = now() - interval '1 minute' WHERE id=$1`, action["id"])
