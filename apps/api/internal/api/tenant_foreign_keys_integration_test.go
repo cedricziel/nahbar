@@ -10,6 +10,8 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
+// Story: mandanten-und-zugriff: Fremdverweis an der API vorbei
+
 // TestForeignKeysStayWithinTenant writes rows that point at another tenant's
 // records straight into the database, past every handler check. Each write
 // must fail with a foreign key violation.

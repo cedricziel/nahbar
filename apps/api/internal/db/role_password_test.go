@@ -7,6 +7,7 @@ import (
 	"testing"
 )
 
+// Story: mandanten-und-zugriff: Passwort der App-Rolle gesetzt
 func TestSetRolePasswordAcceptsAnyCharacters(t *testing.T) {
 	ownerURL := os.Getenv("TEST_DATABASE_URL")
 	if ownerURL == "" {

@@ -5,6 +5,7 @@ import (
 	"time"
 )
 
+// Story: mandanten-und-zugriff: Feldkraft oder Kunde öffnet den Wochenplan
 func TestRBACForbiddenWrites(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -82,6 +83,7 @@ func TestRBACFieldScope(t *testing.T) {
 	e.expect(t, 200, "GET", "/api/v1/employees/"+fx.EmployeeID, token, nil)
 }
 
+// Story: mandanten-und-zugriff: Kunde sieht fremde Rechnung
 func TestRBACClientRole(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -139,6 +141,9 @@ func TestRBACClientVisits(t *testing.T) {
 	e.expect(t, 403, "GET", "/api/v1/visits/"+foreign, token, nil)
 }
 
+// Story: mandanten-und-zugriff: Feldkraft öffnet Rechnungen
+// Story: mandanten-und-zugriff: Teamleitung öffnet Rechnungen
+
 // Invoices carry client names, amounts and care data; only billing roles and
 // the owning client may read them.
 func TestRBACInvoiceReadsAreLimitedToBillingRoles(t *testing.T) {
@@ -161,6 +166,7 @@ func TestRBACInvoiceReadsAreLimitedToBillingRoles(t *testing.T) {
 	}
 }
 
+// Story: mandanten-und-zugriff: Kundenbenutzer ohne Kundenzuordnung
 func TestClientWithoutClientLinkSeesNoInvoices(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -174,6 +180,7 @@ func TestClientWithoutClientLinkSeesNoInvoices(t *testing.T) {
 	}
 }
 
+// Story: mandanten-und-zugriff: Teamleitung sieht Abrechnungskennzahlen
 func TestDashboardHidesBillingFiguresFromTeamLeads(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)

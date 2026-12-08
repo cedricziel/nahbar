@@ -8,6 +8,7 @@ import (
 	"matthias/api/internal/zone"
 )
 
+// Story: mitarbeiterverwaltung: Austrittsdatum beendet bestehende Planung
 func TestExitDateEndsSeriesAndFlagsLaterVisits(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)

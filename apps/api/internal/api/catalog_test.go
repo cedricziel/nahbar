@@ -24,6 +24,7 @@ func mdAssignTo(t *testing.T, e *mdEnv, clientID, employeeID, serviceID string, 
 	}).want(t, 201)
 }
 
+// Story: leistungsplanung: Doppelter Code
 func TestServiceTypeCRUD(t *testing.T) {
 	e := newMDEnv(t)
 	code := mdUnique("T")
@@ -91,6 +92,7 @@ func TestServiceTypeDeactivatedWhenReferenced(t *testing.T) {
 	}
 }
 
+// Story: leistungsplanung: Preis erhöhen
 func TestServiceTypePriceVersioningAndSnapshot(t *testing.T) {
 	e := newMDEnv(t)
 	code := mdUnique("V")

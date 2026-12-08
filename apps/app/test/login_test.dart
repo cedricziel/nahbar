@@ -27,6 +27,7 @@ void main() {
     ];
   }
 
+  // Story: mandanten-und-zugriff: Regulärer Build
   testWidgets(
     'a regular build leaves the login empty and shows no demo account',
     (tester) async {
@@ -38,6 +39,7 @@ void main() {
     },
   );
 
+  // Story: mandanten-und-zugriff: Demo-Build
   testWidgets('a demo build fills in the demo account', (tester) async {
     expect(await fieldTexts(tester, demo: true), [
       'demo@matthias.de',
