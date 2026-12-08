@@ -51,6 +51,8 @@ func (cs changedSeries) assertKept(t *testing.T, e *itEnv) {
 // Saving a series regenerates its untouched planned visits only; a visit that
 // was substituted, moved or started keeps its state, also when the series ends
 // before it.
+// Story: dienstplanung: Serie beenden
+// Story: dienstplanung: Serie mit einzeln geänderten Terminen bearbeiten
 func TestSeriesEditKeepsIndividuallyChangedVisits(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -79,6 +81,19 @@ func TestSeriesEditKeepsIndividuallyChangedVisits(t *testing.T) {
 		}
 	})
 
+	t.Run("a billed visit keeps its time", func(t *testing.T) {
+		invoice := e.scalar(t, `INSERT INTO invoices (tenant_id, client_id, period_start, period_end, status, subtotal_cents, total_cents)
+			VALUES ($1,$2,CURRENT_DATE,CURRENT_DATE,'draft',0,0) RETURNING id::text`, fx.ID, fx.ClientID)
+		billed := e.scalar(t, `SELECT id::text FROM visits WHERE assignment_id=$1 AND planned_start::date=$2::date`, series, day(3))
+		e.exec(t, `UPDATE visits SET invoice_id=$2 WHERE id=$1`, billed, invoice)
+		body["startTime"], body["endTime"] = "09:00", "10:00"
+		e.expect(t, 200, "PUT", "/api/v1/assignments/"+series, office, body)
+		if got := e.scalar(t, `SELECT to_char(planned_start,'HH24:MI') || ' ' || (invoice_id IS NOT NULL)::text FROM visits WHERE id=$1`, billed); got != "08:30 true" {
+			t.Errorf("billed visit = %q, want it kept at 08:30", got)
+		}
+		kept(t)
+	})
+
 	t.Run("a new weekday leaves weeks with a kept visit alone", func(t *testing.T) {
 		body["weekday"] = 4
 		e.expect(t, 200, "PUT", "/api/v1/assignments/"+series, office, body)
@@ -92,7 +107,7 @@ func TestSeriesEditKeepsIndividuallyChangedVisits(t *testing.T) {
 		body["validTo"] = day(0)
 		e.expect(t, 200, "PUT", "/api/v1/assignments/"+series, office, body)
 		kept(t)
-		if got := e.scalar(t, `SELECT count(*)::text FROM visits WHERE assignment_id=$1 AND planned_start::date >= $2::date`, series, day(3)); got != "0" {
+		if got := e.scalar(t, `SELECT count(*)::text FROM visits WHERE assignment_id=$1 AND invoice_id IS NULL AND planned_start::date >= $2::date`, series, day(3)); got != "0" {
 			t.Errorf("untouched visits after the new end: %s, want 0", got)
 		}
 	})
@@ -126,6 +141,7 @@ func TestSeriesEditAfterExitKeepsVisitsNeedingSubstitute(t *testing.T) {
 
 // Removing or deactivating a series drops its untouched future visits but keeps
 // the ones changed one by one, and the week plan still shows them.
+// Story: dienstplanung: Serie löschen oder deaktivieren
 func TestSeriesRemovalKeepsIndividuallyChangedVisits(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
@@ -161,6 +177,7 @@ func TestSeriesRemovalKeepsIndividuallyChangedVisits(t *testing.T) {
 // Splitting a series from a date ends it the day before and continues with a
 // new series that takes over the later visits: untouched ones follow the new
 // rhythm, changed ones keep their change.
+// Story: dienstplanung: Serie ab einem Datum ändern
 func TestSplitSeries(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)

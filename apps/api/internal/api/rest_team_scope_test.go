@@ -142,6 +142,7 @@ func TestDashboardIsTeamScopedForTeamLeads(t *testing.T) {
 	})
 }
 
+// Story: dienstplanung: Vertretung aus einem anderen Team
 func TestSubstitutionTargetMustBeInTheTeamLeadsTeam(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTeamScopeTenant(t)
@@ -152,6 +153,7 @@ func TestSubstitutionTargetMustBeInTheTeamLeadsTeam(t *testing.T) {
 	e.expect(t, 403, "POST", path, fx.Tokens["teamlead"], map[string]any{"employeeId": fx.teamBEmployee})
 	e.expect(t, 200, "POST", path, fx.Tokens["teamlead"], map[string]any{"employeeId": sameTeam})
 	e.expect(t, 200, "POST", path, fx.Tokens["office"], map[string]any{"employeeId": fx.teamBEmployee})
+	e.expect(t, 200, "POST", path, fx.Tokens["pdl"], map[string]any{"employeeId": sameTeam})
 }
 
 func TestSubmittingATravelStatementIsTeamScopedForTeamLeads(t *testing.T) {
