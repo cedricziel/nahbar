@@ -44,11 +44,22 @@ func buildSourceMaps() (changes, procs sourceMap) {
 // rolled-back change leaves nothing behind and the dispatcher needs no hook in
 // the request path.
 type Dispatcher struct {
-	pool *pgxpool.Pool
+	pool    *pgxpool.Pool
+	timeout time.Duration
 }
 
-// NewDispatcher returns a dispatcher that reads and queues through pool.
-func NewDispatcher(pool *pgxpool.Pool) *Dispatcher { return &Dispatcher{pool: pool} }
+// DefaultDispatchTimeout bounds one dispatch round.
+const DefaultDispatchTimeout = 30 * time.Second
+
+// NewDispatcher returns a dispatcher that reads and queues through pool. A
+// round that takes longer than timeout is rolled back; a timeout of zero or
+// less selects DefaultDispatchTimeout.
+func NewDispatcher(pool *pgxpool.Pool, timeout time.Duration) *Dispatcher {
+	if timeout <= 0 {
+		timeout = DefaultDispatchTimeout
+	}
+	return &Dispatcher{pool: pool, timeout: timeout}
+}
 
 // Run dispatches every interval until ctx ends.
 func (d *Dispatcher) Run(ctx context.Context, interval time.Duration) {
@@ -75,13 +86,28 @@ func (d *Dispatcher) Run(ctx context.Context, interval time.Duration) {
 // transaction below that has ended, so each row is read once, and a late
 // transaction is picked up as soon as it ends. Cursor and deliveries move in
 // one transaction, so a crash repeats the window, and the unique key on the
-// source row drops what was queued already. Concurrent runs wait for the
-// cursor and then find an empty window.
+// source row drops what was queued already.
+//
+// A run that finds the cursor locked returns 0: another replica is dispatching
+// the same window, and waiting would pin a connection. A stuck run must not
+// hold the cursor row and its transaction id either, because that stalls
+// pg_snapshot_xmin for every tenant. The round therefore runs under a deadline,
+// and the lock and statement timeouts end a query the deadline cannot reach.
 func (d *Dispatcher) RunOnce(ctx context.Context) (int, error) {
+	ctx, cancel := context.WithTimeout(ctx, d.timeout)
+	defer cancel()
 	queued := 0
 	err := pgx.BeginFunc(ctx, d.pool, func(tx pgx.Tx) error {
+		limit := fmt.Sprintf("%dms", d.timeout.Milliseconds())
+		if _, err := tx.Exec(ctx, `SELECT set_config('lock_timeout', $1, true), set_config('statement_timeout', $1, true)`, limit); err != nil {
+			return err
+		}
 		var from, to string
-		if err := tx.QueryRow(ctx, `SELECT next_tx::text FROM webhook_dispatch_cursor FOR UPDATE`).Scan(&from); err != nil {
+		err := tx.QueryRow(ctx, `SELECT next_tx::text FROM webhook_dispatch_cursor FOR UPDATE SKIP LOCKED`).Scan(&from)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
 			return err
 		}
 		if err := tx.QueryRow(ctx, `SELECT pg_snapshot_xmin(pg_current_snapshot())::text`).Scan(&to); err != nil {

@@ -311,6 +311,7 @@ Zielen der Mandanten. Die Variablen stehen in `.env.example`:
 | ------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `WEBHOOK_WORKER_ENABLED`        | `true`   | `false` schaltet die Zustellung in diesem Container ab. Mehrere Instanzen dürfen laufen, jede Zustellung wird nur einmal vergeben.                              |
 | `WEBHOOK_POLL_INTERVAL`         | `5s`     | Wie oft der Prozess nach fälligen Zustellungen sucht (Go-Dauer, z. B. `10s`). Ungültige oder nicht positive Werte ergeben `5s`.                                 |
+| `WEBHOOK_DISPATCH_TIMEOUT`      | `30s`    | Obergrenze für eine Runde des Verteilers, der Änderungen in Zustellungen umwandelt. Eine längere Runde wird zurückgerollt und beim nächsten Takt wiederholt. |
 | `WEBHOOK_ALLOW_PRIVATE_TARGETS` | `false`  | Hebt die Prüfung auf HTTPS und auf Loopback-, private, Link-Local-, CGNAT- und Multicast-Adressen auf. Nur für Tests und lokale Entwicklung, nie in Produktion. |
 
 Das Zustellprotokoll löscht der Aufbewahrungsjob (siehe oben) nach 30 Tagen.
