@@ -215,6 +215,7 @@ func TestPublishAndSubstituteIntegration(t *testing.T) {
 		}
 	})
 
+	// Story: feldapp: Geänderter Einsatz
 	t.Run("editing a published assignment marks the visit changed", func(t *testing.T) {
 		body := `{"clientId":"` + clientID + `","employeeId":"` + fieldEmp + `","serviceTypeId":"` + serviceID + `","weekday":` +
 			itoa(weekday) + `,"startTime":"13:15","endTime":"13:50","validFrom":"` + dayStr + `","active":true}`
@@ -346,6 +347,7 @@ func TestPublishAndSubstituteIntegration(t *testing.T) {
 	})
 
 	// Story: dienstplanung: Vertretung übernehmen
+	// Story: feldapp: Geänderter Einsatz
 	t.Run("substitution reassigns and keeps history", func(t *testing.T) {
 		out := substitute(office, free[1], 200)
 		got := out["visit"].(map[string]any)

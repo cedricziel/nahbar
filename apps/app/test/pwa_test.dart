@@ -17,6 +17,8 @@ void main() {
   final index = File('web/index.html').readAsStringSync();
 
   group('web manifest', () {
+    // Story: feldapp: Installation
+    // Story: feldapp: Installation auf Android und iOS
     test('describes an installable app called Nahbar', () {
       expect(manifest['name'], 'Nahbar');
       expect(manifest['short_name'], 'Nahbar');
@@ -47,8 +49,14 @@ void main() {
     });
   });
 
+  // Story: feldapp: Installation auf Android und iOS
   test('index.html links the manifest and names the app', () {
     expect(index, contains('<link rel="manifest" href="manifest.json">'));
+    expect(index, contains('name="mobile-web-app-capable" content="yes"'));
+    expect(
+      index,
+      contains('rel="apple-touch-icon" href="icons/apple-touch-icon.png"'),
+    );
     expect(index, contains('<title>Nahbar</title>'));
     expect(index, contains('name="theme-color" content="#0F766E"'));
     expect(index, contains('apple-mobile-web-app-title" content="Nahbar"'));
@@ -80,11 +88,13 @@ void main() {
       expect(worker, contains("\nconst CACHE = 'nahbar-app';\n"));
     });
 
+    // Story: feldapp: Neue Version
     test('a new service worker drops the caches of older builds', () {
       expect(worker, contains("name.startsWith('nahbar-') && name !== CACHE"));
       expect(worker, contains('caches.delete(name)'));
     });
 
+    // Story: feldapp: Startbildschirm
     test('a splash shows until the first frame', () {
       expect(index, contains('<div id="splash">'));
       expect(bootstrap, contains('"flutter-first-frame"'));
@@ -108,6 +118,7 @@ void main() {
       expect(bootstrap, isNot(contains('gstatic.com')));
     });
 
+    // Story: feldapp: Installation
     test('no web file loads a remote stylesheet, script or font', () {
       final remote = RegExp(r'(src|href)\s*=\s*"https?://[^"]*"');
       expect(remote.allMatches(index), isEmpty);

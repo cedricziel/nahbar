@@ -6,6 +6,8 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
+// Story: feldapp: Anhang vor dem Einsatzstart
+// Story: feldapp: Zugriff auf Anhänge
 func TestAttachmentUploadRespectsVisitState(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -53,6 +55,7 @@ func TestAttachmentUploadRespectsVisitState(t *testing.T) {
 	}
 }
 
+// Story: feldapp: Anhang nicht zulässig
 func TestAttachmentUploadValidatesTheFile(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -79,6 +82,7 @@ func TestAttachmentUploadValidatesTheFile(t *testing.T) {
 	}
 }
 
+// Story: feldapp: Anhang nicht zulässig
 func TestAttachmentsPerVisitAreLimited(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -93,6 +97,7 @@ func TestAttachmentsPerVisitAreLimited(t *testing.T) {
 	}
 }
 
+// Story: feldapp: Zugriff auf Anhänge
 func TestAttachmentAccessFollowsRoleAndTenant(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTeamScopeTenant(t)
@@ -130,6 +135,7 @@ func TestAttachmentAccessFollowsRoleAndTenant(t *testing.T) {
 	}
 }
 
+// Story: feldapp: Anhänge unveränderbar
 func TestAttachmentsAreImmutableForTheApplication(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)

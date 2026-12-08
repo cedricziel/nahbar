@@ -10,6 +10,7 @@ import 'package:nahbar/app_state.dart';
 import 'package:nahbar/audio_playback.dart';
 import 'package:nahbar/download.dart';
 import 'package:nahbar/models.dart';
+import 'package:nahbar/screens/schedule.dart';
 import 'package:nahbar/screens/visit_attachments.dart';
 import 'package:nahbar/theme.dart';
 
@@ -128,6 +129,7 @@ void main() {
   }
 
   for (final size in [const Size(320, 700), const Size(1280, 900)]) {
+    // Story: feldapp: Anhänge im Büro ansehen
     testWidgets(
       'lists photos and voice memos with kind, size and time at ${size.width.toInt()} px',
       (tester) async {
@@ -150,6 +152,63 @@ void main() {
     );
   }
 
+  // Story: feldapp: Anhänge im Büro ansehen
+  testWidgets('a photo is downloaded with the session', (tester) async {
+    final office = _office([_attachment('a1', 'photo', 'Wunde_links.png')]);
+    final state = await connected(tester, office);
+    await pump(tester, state, const Size(320, 700));
+
+    await tester.tap(find.byTooltip('Herunterladen'));
+    await tester.pumpAndSettle();
+
+    expect(office.saved.single.name, 'Wunde_links.png');
+    expect(office.saved.single.mimeType, 'image/png');
+  });
+
+  // Story: feldapp: Anhänge im Büro ansehen
+  testWidgets('the Dienstplan opens the attachments of a visit', (
+    tester,
+  ) async {
+    final office = _office([_attachment('a1', 'photo', 'Wunde_links.png')]);
+    appState = await connected(tester, office);
+    addTearDown(() => appState = AppState());
+    final slot = Assignment(
+      id: 's1',
+      clientName: 'Anna Muster',
+      employeeId: 'e1',
+      weekday: 1,
+      start: '08:00',
+      end: '10:00',
+      serviceName: 'Einzelbetreuung',
+      color: 0xFF2E7D6B,
+      visitId: 'v1',
+    );
+    tester.view.physicalSize = const Size(800, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildNahbarTheme(),
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () =>
+                showSlotActions(context, slot, DateTime(2026, 12, 7)),
+            child: const Text('öffnen'),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('öffnen'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Fotos und Sprachmemos'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Fotos und Sprachmemos · Anna Muster'), findsOneWidget);
+    expect(find.text('Wunde_links.png'), findsOneWidget);
+  });
+
+  // Story: feldapp: Anhänge im Büro ansehen
   testWidgets('a voice memo is downloaded with the session', (tester) async {
     final office = _office([_attachment('a2', 'voice', 'sprachmemo.webm')]);
     final state = await connected(tester, office);
@@ -162,6 +221,7 @@ void main() {
     expect(office.saved.single.mimeType, 'audio/webm');
   });
 
+  // Story: feldapp: Sprachmemo in der App anhören
   testWidgets('a voice memo plays in the app with the session', (tester) async {
     final audio = FakeAudio();
     audioBackend = () => audio;
@@ -181,6 +241,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  // Story: feldapp: Anhänge im Büro ansehen
   testWidgets('tapping a photo opens a preview', (tester) async {
     final office = _office([_attachment('a1', 'photo', 'Wunde_links.png')]);
     final state = await connected(tester, office);

@@ -110,6 +110,7 @@ void main() {
     expect(tester.takeException(), isNull, reason: 'no overflow at 320 px');
   });
 
+  // Story: feldapp: Anhang vor dem Einsatzstart
   testWidgets('a planned visit cannot take files yet', (tester) async {
     final backend = await openVisit(tester, status: 'planned');
 

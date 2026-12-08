@@ -127,6 +127,7 @@ void main() {
   setUpAll(() => initializeDateFormatting('de_DE'));
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
+  // Story: feldapp: Verbindung kehrt zurück
   test('a visit captured without network is kept and synced later', () async {
     final backend = FakeBackend();
     final state = await signedIn(backend);
@@ -151,8 +152,13 @@ void main() {
     expect(state.visits.single.status, 'completed');
     final keys = backend.requests.map((r) => r.headers['Idempotency-Key']);
     expect(keys.toSet().length, 2, reason: 'one key per queued change');
+    expect(backend.requests.map((r) => r.path.split('/').last), [
+      'checkin',
+      'checkout',
+    ], reason: 'sent in the order they were captured');
   });
 
+  // Story: feldapp: Lokale Warteschlange nach Neustart
   test('the queue survives an app restart', () async {
     final backend = FakeBackend();
     final first = await signedIn(backend);
@@ -188,6 +194,7 @@ void main() {
     expect(backend.processed, 1);
   });
 
+  // Story: feldapp: Konflikt nach Rechnungsstellung
   test(
     'a rejected change becomes a conflict instead of blocking the queue',
     () async {

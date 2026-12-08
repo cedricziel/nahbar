@@ -6,6 +6,7 @@ import "testing"
 
 // Task 6.1: the Tagesplan of a field user holds their own published visits and
 // nothing else, whatever the request asks for.
+// Story: feldapp: Fremde Einsätze
 func TestFieldUserSeesOnlyOwnPublishedVisits(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)

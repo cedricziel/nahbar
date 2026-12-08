@@ -50,6 +50,7 @@ void main() {
     );
   }
 
+  // Story: feldapp: Konfliktliste
   testWidgets('conflicts are announced and listed with their reason', (
     tester,
   ) async {
@@ -65,6 +66,7 @@ void main() {
 
     expect(find.text('Sync-Konflikte'), findsOneWidget);
     expect(find.text('Anna Müller'), findsOneWidget);
+    expect(find.textContaining('Einsatz 07.12. 09:00'), findsNWidgets(2));
     expect(
       find.text('Der Einsatz wurde inzwischen abgerechnet.'),
       findsOneWidget,
