@@ -1,0 +1,138 @@
+package api
+
+import (
+	"net/http"
+
+	"github.com/go-chi/chi/v5"
+)
+
+// Care demand of a client (openspec change "betreuungsbedarf"): the rhythm as
+// visits per interval of one or two weeks, and the minutes per visit.
+
+const (
+	minCareMinutes = 15
+	maxCareMinutes = 600
+	maxCareVisits  = 7
+)
+
+// CareDemand is what a client needs; a missing part is null. The rhythm is
+// the pair of visits and intervalWeeks: "wöchentlich 2x" is (2, 1) and
+// "14-tägig" is (1, 2).
+type CareDemand struct {
+	Visits        *int `json:"visits"`
+	IntervalWeeks *int `json:"intervalWeeks"`
+	Minutes       *int `json:"minutes"`
+}
+
+var careDemandMessages = map[string]string{
+	"careDemand.minutes": "Die Dauer je Besuch muss zwischen 15 und 600 Minuten liegen",
+	"careDemand.rhythm":  "Zulässig sind „wöchentlich“ mit 1 bis 7 Besuchen oder „14-tägig“ mit einem Besuch",
+}
+
+func (d *CareDemand) visits() *int {
+	if d == nil {
+		return nil
+	}
+	return d.Visits
+}
+
+func (d *CareDemand) intervalWeeks() *int {
+	if d == nil {
+		return nil
+	}
+	return d.IntervalWeeks
+}
+
+func (d *CareDemand) minutes() *int {
+	if d == nil {
+		return nil
+	}
+	return d.Minutes
+}
+
+// orNil reports a demand with no part recorded as nil.
+func (d CareDemand) orNil() *CareDemand {
+	if d.Visits == nil && d.IntervalWeeks == nil && d.Minutes == nil {
+		return nil
+	}
+	return &d
+}
+
+// clone copies the demand so that decoding a request cannot write through
+// into the stored one.
+func (d *CareDemand) clone() *CareDemand {
+	if d == nil {
+		return nil
+	}
+	return CareDemand{Visits: copyInt(d.Visits), IntervalWeeks: copyInt(d.IntervalWeeks), Minutes: copyInt(d.Minutes)}.orNil()
+}
+
+func copyInt(v *int) *int {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+// validate rejects a duration outside 15 to 600 minutes and a rhythm other
+// than weekly with 1 to 7 visits or every second week with one visit.
+func (d *CareDemand) validate(errs fieldErrors) {
+	if d == nil {
+		return
+	}
+	if m := d.Minutes; m != nil && (*m < minCareMinutes || *m > maxCareMinutes) {
+		errs.add("careDemand.minutes", "out_of_range")
+	}
+	v, w := d.Visits, d.IntervalWeeks
+	switch {
+	case v == nil && w == nil:
+	case v == nil || w == nil:
+		errs.add("careDemand.rhythm", "invalid")
+	case *w != 1 && *w != 2, *v < 1 || *v > maxCareVisits, *w == 2 && *v != 1:
+		errs.add("careDemand.rhythm", "invalid")
+	}
+}
+
+// putCareDemand replaces the care demand of a client, the one client field a
+// team lead may change without the right to edit the rest.
+func (s *Server) putCareDemand(w http.ResponseWriter, r *http.Request) {
+	c := claimsFrom(r.Context())
+	id := chi.URLParam(r, "id")
+	if !mustUUID(id) {
+		fail(w, http.StatusNotFound, "client not found")
+		return
+	}
+	if !s.lockRow(w, r, "clients", id, "client") {
+		return
+	}
+	current, err := s.loadClient(r, id)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not load client")
+		return
+	}
+	if current.ArchivedAt != nil {
+		fail(w, http.StatusConflict, "an archived client is read-only")
+		return
+	}
+	var demand CareDemand
+	if err := decode(r, &demand); err != nil {
+		fail(w, http.StatusBadRequest, "invalid payload")
+		return
+	}
+	errs := fieldErrors{}
+	demand.validate(errs)
+	if len(errs) > 0 {
+		failClientValidation(w, errs)
+		return
+	}
+	if _, err := s.q(r).Exec(r.Context(), `
+		UPDATE clients SET care_visits=$3, care_interval_weeks=$4, care_minutes=$5
+		WHERE tenant_id=$1 AND id=$2`, c.TenantID, id, demand.Visits, demand.IntervalWeeks, demand.Minutes); err != nil {
+		fail(w, http.StatusInternalServerError, "could not update care demand")
+		return
+	}
+	stored := demand.orNil()
+	s.audit(r, "update_care_demand", "client", id, map[string]any{"careDemand": current.CareDemand}, map[string]any{"careDemand": stored})
+	writeJSON(w, http.StatusOK, map[string]any{"careDemand": stored})
+}

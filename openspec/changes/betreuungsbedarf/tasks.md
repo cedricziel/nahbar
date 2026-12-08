@@ -17,7 +17,7 @@ Wenn 1.2 und 1.3 zusammen unter 500 Zeilen bleiben, dürfen sie ein PR sein.
 
 ## 3. Bedarf am Kunden, API
 
-- [ ] 3.1 Migration: `clients.care_visits`, `care_interval_weeks`, `care_minutes` mit Checks; `careDemand` in `GET/POST/PUT /clients`, `PUT /clients/{id}/care-demand` mit `dienstplan.bearbeiten` oder `klienten.bearbeiten`; Datenauskunft und Löschung (`erasure.go`) berücksichtigen die Spalten. Verifikation: Story-Tests der Anforderungen „Betreuungsbedarf am Kunden“ und „Berechtigungen für den Betreuungsbedarf“ (ohne „Teamleitung plant nur ihr Team ein“) laufen ohne `pending`; ein Löschtest prüft die geleerten Spalten.
+- [x] 3.1 Migration (061): `clients.care_visits`, `care_interval_weeks`, `care_minutes` mit Checks; `careDemand` in `GET/POST/PUT /clients`, `PUT /clients/{id}/care-demand` mit `dienstplan.bearbeiten` oder `klienten.bearbeiten`; Datenauskunft und Löschung (`erasure.go`) berücksichtigen die Spalten. Verifikation: Story-Tests der Anforderungen „Betreuungsbedarf am Kunden“ und „Berechtigungen für den Betreuungsbedarf“ (ohne „Teamleitung plant nur ihr Team ein“) laufen ohne `pending`; ein Löschtest prüft die geleerten Spalten.
 
 ## 4. Bedarf im Import
 

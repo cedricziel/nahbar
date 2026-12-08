@@ -29,7 +29,8 @@ const clientSelect = `
 	                 AND v.planned_start >= date_trunc('month', CURRENT_DATE) AND v.planned_start < date_trunc('month', CURRENT_DATE) + interval '1 month'),0),
 	       c.substitute_wanted,
 	       ARRAY(SELECT e::text FROM unnest(c.preferred_employee_ids) e),
-	       ARRAY(SELECT e::text FROM unnest(c.excluded_employee_ids) e)
+	       ARRAY(SELECT e::text FROM unnest(c.excluded_employee_ids) e),
+	       c.care_visits, c.care_interval_weeks, c.care_minutes
 	FROM clients c LEFT JOIN payers p ON p.id=c.payer_id`
 
 type clientRequest struct {
@@ -62,6 +63,8 @@ type clientRequest struct {
 	SubstituteWanted     *bool    `json:"substituteWanted"`
 	PreferredEmployeeIDs []string `json:"preferredEmployeeIds"`
 	ExcludedEmployeeIDs  []string `json:"excludedEmployeeIds"`
+	// CareDemand: nil keeps the stored demand on PUT, null clears it.
+	CareDemand *CareDemand `json:"careDemand"`
 }
 
 func (s *Server) listClients(w http.ResponseWriter, r *http.Request) {
@@ -172,15 +175,17 @@ func (s *Server) createClient(w http.ResponseWriter, r *http.Request) {
 		INSERT INTO clients (tenant_id, first_name, last_name, birth_date, care_level, street, zip, city, lat, lng,
 			phone, email, payer_id, billing_mode, assignment_signed, budget_cents, verhinderung_budget_cents,
 			status, start_date, end_date, notes, contacts, insurance_number, assignment_valid_from, assignment_valid_until,
-			substitute_wanted, preferred_employee_ids, excluded_employee_ids, care_hints)
+			substitute_wanted, preferred_employee_ids, excluded_employee_ids, care_hints,
+			care_visits, care_interval_weeks, care_minutes)
 		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,
-			$26,$27::text[]::uuid[],$28::text[]::uuid[],$29)
+			$26,$27::text[]::uuid[],$28::text[]::uuid[],$29,$30,$31,$32)
 		RETURNING id::text`,
 		c.TenantID, req.FirstName, req.LastName, req.BirthDate, req.CareLevel, req.Street, req.Zip, req.City,
 		req.Lat, req.Lng, req.Phone, req.Email, req.PayerID, req.BillingMode, req.AssignmentSigned,
 		req.BudgetCents, req.VerhinderungBudgetCents, req.Status, start, end, req.Notes, string(contacts), req.InsuranceNumber,
 		nilIfEmpty(derefString(req.AssignmentValidFrom)), nilIfEmpty(derefString(req.AssignmentValidUntil)),
-		wanted, req.PreferredEmployeeIDs, req.ExcludedEmployeeIDs, req.CareHints).Scan(&id)
+		wanted, req.PreferredEmployeeIDs, req.ExcludedEmployeeIDs, req.CareHints,
+		req.CareDemand.visits(), req.CareDemand.intervalWeeks(), req.CareDemand.minutes()).Scan(&id)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not create client")
 		return
@@ -244,13 +249,15 @@ func (s *Server) updateClient(w http.ResponseWriter, r *http.Request) {
 			lat=$8, lng=$9, phone=$10, email=$11, payer_id=$12, billing_mode=$13, assignment_signed=$14,
 			budget_cents=$15, verhinderung_budget_cents=$16, status=$17, start_date=$18, end_date=$19,
 			notes=$20, contacts=$21, insurance_number=$22, assignment_valid_from=$25, assignment_valid_until=$26,
-			substitute_wanted=$27, preferred_employee_ids=$28::text[]::uuid[], excluded_employee_ids=$29::text[]::uuid[], care_hints=$30
+			substitute_wanted=$27, preferred_employee_ids=$28::text[]::uuid[], excluded_employee_ids=$29::text[]::uuid[], care_hints=$30,
+			care_visits=$31, care_interval_weeks=$32, care_minutes=$33
 		WHERE tenant_id=$23 AND id=$24`,
 		req.FirstName, req.LastName, req.BirthDate, req.CareLevel, req.Street, req.Zip, req.City,
 		req.Lat, req.Lng, req.Phone, req.Email, req.PayerID, req.BillingMode, req.AssignmentSigned,
 		req.BudgetCents, req.VerhinderungBudgetCents, req.Status, start, end, req.Notes, string(contacts), req.InsuranceNumber,
 		c.TenantID, id, nilIfEmpty(derefString(req.AssignmentValidFrom)), nilIfEmpty(derefString(req.AssignmentValidUntil)),
-		req.SubstituteWanted == nil || *req.SubstituteWanted, req.PreferredEmployeeIDs, req.ExcludedEmployeeIDs, req.CareHints)
+		req.SubstituteWanted == nil || *req.SubstituteWanted, req.PreferredEmployeeIDs, req.ExcludedEmployeeIDs, req.CareHints,
+		req.CareDemand.visits(), req.CareDemand.intervalWeeks(), req.CareDemand.minutes())
 	if err != nil || tag.RowsAffected() == 0 {
 		fail(w, http.StatusInternalServerError, "could not update client")
 		return
@@ -280,6 +287,7 @@ func (c Client) request() clientRequest {
 		InsuranceNumber:     c.InsuranceNumber,
 		AssignmentValidFrom: formatOptionalDate(c.AssignmentValidFrom), AssignmentValidUntil: formatOptionalDate(c.AssignmentValidUntil),
 		SubstituteWanted: c.SubstituteWanted, PreferredEmployeeIDs: c.PreferredEmployeeIDs, ExcludedEmployeeIDs: c.ExcludedEmployeeIDs,
+		CareDemand: c.CareDemand.clone(),
 	}
 	if c.PayerID != nil && *c.PayerID != "" {
 		payer := *c.PayerID
@@ -412,6 +420,7 @@ func clientFor(c *Caller, item Client) Client {
 func scanClient(row interface{ Scan(...any) error }) (Client, error) {
 	var item Client
 	var contacts string
+	var demand CareDemand
 	err := row.Scan(
 		&item.ID, &item.FirstName, &item.LastName, &item.BirthDate, &item.CareLevel,
 		&item.Street, &item.Zip, &item.City, &item.Lat, &item.Lng, &item.Phone, &item.Email,
@@ -419,10 +428,12 @@ func scanClient(row interface{ Scan(...any) error }) (Client, error) {
 		&item.AssignmentValidFrom, &item.AssignmentValidUntil, &item.BudgetCents, &item.VerhinderungBudgetCents, &item.Status, &item.StartDate, &item.EndDate,
 		&item.Notes, &item.CareHints, &contacts, &item.InsuranceNumber, &item.ArchivedAt, &item.AnonymizedAt, &item.PlannedHours, &item.ActualHours,
 		&item.SubstituteWanted, &item.PreferredEmployeeIDs, &item.ExcludedEmployeeIDs,
+		&demand.Visits, &demand.IntervalWeeks, &demand.Minutes,
 	)
 	if err != nil {
 		return item, err
 	}
+	item.CareDemand = demand.orNil()
 	if item.PreferredEmployeeIDs == nil {
 		item.PreferredEmployeeIDs = []string{}
 	}
@@ -519,6 +530,7 @@ func validateClient(req clientRequest) fieldErrors {
 	if bothWished(req.PreferredEmployeeIDs, req.ExcludedEmployeeIDs) {
 		errs.add("excludedEmployeeIds", "duplicate")
 	}
+	req.CareDemand.validate(errs)
 	return errs
 }
 
@@ -531,6 +543,11 @@ func failClientValidation(w http.ResponseWriter, errs fieldErrors) {
 	}
 	if errs["careHints"] == "too_long" {
 		messages["careHints"] = hintLengthMessage
+	}
+	for field, message := range careDemandMessages {
+		if errs[field] != "" {
+			messages[field] = message
+		}
 	}
 	if len(messages) > 0 {
 		writeJSON(w, http.StatusUnprocessableEntity, map[string]any{

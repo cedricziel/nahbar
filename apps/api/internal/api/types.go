@@ -170,6 +170,9 @@ type Client struct {
 	SubstituteWanted     *bool    `json:"substituteWanted,omitempty"`
 	PreferredEmployeeIDs []string `json:"preferredEmployeeIds,omitempty"`
 	ExcludedEmployeeIDs  []string `json:"excludedEmployeeIds,omitempty"`
+	// CareDemand is how often and how long the client is cared for; null while
+	// neither is recorded.
+	CareDemand *CareDemand `json:"careDemand"`
 }
 
 type Assignment struct {
