@@ -67,8 +67,8 @@ type Engine struct {
 	builders map[string]PayloadBuilder
 }
 
-// NewEngine returns an engine that sends test events; Register adds the
-// builders of other sources.
+// NewEngine returns an engine that sends test events and the events of the
+// change log; Register adds or replaces the builder of a source.
 func NewEngine(pool *pgxpool.Pool, opts Options) *Engine {
 	if opts.Now == nil {
 		opts.Now = time.Now
@@ -96,7 +96,11 @@ func NewEngine(pool *pgxpool.Pool, opts Options) *Engine {
 			},
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		},
-		builders: map[string]PayloadBuilder{SourceTest: testBuilder{}},
+		builders: map[string]PayloadBuilder{
+			SourceTest:         testBuilder{},
+			SourceEntityChange: changeBuilder{},
+			SourceAuditLog:     auditBuilder{},
+		},
 	}
 }
 

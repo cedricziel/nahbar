@@ -71,3 +71,56 @@ func TestWebhookTestEventReachesAReceiver(t *testing.T) {
 		t.Errorf("signature %q, want %q", got[0].Get("webhook-signature"), want)
 	}
 }
+
+// TestWebhookChangeReachesAReceiver checks the wiring of the fan-out in the
+// running server: a committed change is dispatched by the worker and sent
+// signed to a local receiver. Like the test above, it skips on a server that
+// refuses local targets.
+func TestWebhookChangeReachesAReceiver(t *testing.T) {
+	office := login(t, baseURL(t), envOr("E2E_OFFICE_EMAIL", "demo@matthias.de"))
+
+	events := make(chan string, 64)
+	receiver := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		events <- string(body)
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer receiver.Close()
+
+	res := office.send(t, "POST", "/api/v1/webhooks", map[string]any{
+		"url": receiver.URL, "eventTypes": []string{"client.created"}}, nil)
+	if res.status == http.StatusUnprocessableEntity {
+		t.Skip("the server refuses local webhook targets (WEBHOOK_ALLOW_PRIVATE_TARGETS is off)")
+	}
+	if res.status != http.StatusCreated {
+		t.Fatalf("create webhook: status %d: %s", res.status, res.body)
+	}
+	defer office.send(t, "DELETE", "/api/v1/webhooks/"+res.object(t)["id"].(string), nil, nil)
+
+	client := map[string]any{
+		"firstName": e2ePrefix, "lastName": "Webhook " + time.Now().Format("150405.000"), "birthDate": "1940-01-01",
+		"careLevel": 2, "street": "Teststraße 1", "zip": "40217", "city": "Düsseldorf",
+		"billingMode": "private", "status": "active", "startDate": time.Now().AddDate(0, -3, 0).Format("2006-01-02"),
+		"notes": "Automatischer End-to-End-Test, darf gelöscht werden", "contacts": []any{},
+	}
+	id := office.must(t, http.StatusCreated, "POST", "/api/v1/clients", client).object(t)["id"].(string)
+	defer func() {
+		client["status"], client["endDate"] = "ended", time.Now().Format("2006-01-02")
+		office.send(t, "PUT", "/api/v1/clients/"+id, client, nil)
+	}()
+
+	deadline := time.After(30 * time.Second)
+	for {
+		select {
+		case body := <-events:
+			if strings.Contains(body, id) {
+				if !strings.Contains(body, `"type":"client.created"`) {
+					t.Errorf("unexpected event %s", body)
+				}
+				return
+			}
+		case <-deadline:
+			t.Fatal("client.created not delivered within 30s")
+		}
+	}
+}
