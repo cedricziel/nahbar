@@ -91,7 +91,10 @@ func TestAVisitOfTodayStaysPlannedAndCanBeCancelledByHand(t *testing.T) {
 	if len(undecided) != 1 || undecided[0].(map[string]any)["id"] != today {
 		t.Fatalf("undecided visits: %v, want today's visit", got["undecidedVisits"])
 	}
-	e.expect(t, 200, "POST", "/api/v1/visits/"+today+"/cancel", office, cancelBody("client", "Krankenhaus", time.Time{}))
+	// Entered before the visit ends, whatever the time of day the test runs at.
+	now := time.Now()
+	startOfToday := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.Local)
+	e.expect(t, 200, "POST", "/api/v1/visits/"+today+"/cancel", office, cancelBody("client", "Krankenhaus", startOfToday))
 	if state := e.absenceVisitState(t, today); !strings.HasPrefix(state, "cancelled/Krankenhaus/client/") {
 		t.Fatalf("visit of today after the cancellation: %s", state)
 	}
