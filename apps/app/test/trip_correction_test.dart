@@ -113,6 +113,7 @@ void main() {
   }
 
   for (final size in const [Size(320, 900), Size(1200, 900)]) {
+    // Story: fahrtkosten: Korrektur in der App
     testWidgets('office corrects a trip at ${size.width.toInt()} px', (
       tester,
     ) async {
@@ -162,6 +163,7 @@ void main() {
     });
   }
 
+  // Story: fahrtkosten: Korrektur in der App
   testWidgets('an invalid distance is rejected before the request', (
     tester,
   ) async {
@@ -189,6 +191,7 @@ void main() {
     expect(posted, isFalse);
   });
 
+  // Story: fahrtkosten: Korrektur in der App
   testWidgets('a locked statement keeps the dialog open with a German hint', (
     tester,
   ) async {
@@ -209,6 +212,7 @@ void main() {
     expect(state.trips.single.km, 4.2);
   });
 
+  // Story: fahrtkosten: Korrektur in der App
   testWidgets('field staff cannot correct trips', (tester) async {
     final state = await connected(tester, {}, role: 'field');
     await pumpTravel(tester, state, const Size(1200, 900));

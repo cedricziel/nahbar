@@ -7,6 +7,7 @@ import (
 
 const ratesPath = "/api/v1/mileage-rates"
 
+// Story: fahrtkosten: Standardpauschale anwenden
 func TestMileageRateDefaultsToThirtyCents(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -18,6 +19,7 @@ func TestMileageRateDefaultsToThirtyCents(t *testing.T) {
 	e.expect(t, 403, "GET", ratesPath, fx.Tokens["client"], nil)
 }
 
+// Story: fahrtkosten: Satz verwalten
 func TestMileageRateIsManagedByOffice(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -58,6 +60,8 @@ func TestMileageRateIsTenantScoped(t *testing.T) {
 	}
 }
 
+// Story: fahrtkosten: Satz erhöhen
+// Story: fahrtkosten: Satzwechsel mitten im Monat
 func TestRateChangeMidMonthSplitsStatement(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -87,8 +91,12 @@ func TestRateChangeMidMonthSplitsStatement(t *testing.T) {
 	if !strings.Contains(csv, ";20;gemischt;6,50 EUR;") {
 		t.Fatalf("csv must flag the mixed rate: %q", csv)
 	}
+	if text := e.pdfText(t, "/api/v1/travel-statements/"+id+"/export.pdf", fx.Tokens["field"]); !strings.Contains(text, "gemischt") {
+		t.Fatalf("pdf must flag the mixed rate\n%s", text)
+	}
 }
 
+// Story: fahrtkosten: Bestehende Abrechnungen bleiben unverändert
 func TestRateChangeLeavesExistingStatementsUnchanged(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)

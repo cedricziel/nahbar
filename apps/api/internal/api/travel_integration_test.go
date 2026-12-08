@@ -131,6 +131,10 @@ var chainRoutes = map[string]float64{
 	"51.04>51.02": 11,  // B → home
 }
 
+// Story: fahrtkosten: Rückfahrt
+// Story: fahrtkosten: Fahrt zwischen zwei Kunden
+// Story: fahrtkosten: Routing erfolgreich
+// Story: fahrtkosten: Geotag fehlt
 func TestTripChainFollowsCheckInAndOut(t *testing.T) {
 	e := newEnv(t)
 	e.withRouting(routeStub(t, chainRoutes), 1.3)
@@ -187,6 +191,7 @@ func TestTripUsesPlausibleCheckInGeotag(t *testing.T) {
 	}
 }
 
+// Story: fahrtkosten: Unplausible Position
 func TestImplausibleGeotagFallsBackToClientAddress(t *testing.T) {
 	e := newEnv(t)
 	e.withRouting(routeStub(t, map[string]float64{"51.01>51.03": 4, "51.02>51.03": 9}), 1.3)
@@ -200,6 +205,7 @@ func TestImplausibleGeotagFallsBackToClientAddress(t *testing.T) {
 	}
 }
 
+// Story: fahrtkosten: Sehr lange automatische Fahrt
 func TestVeryLongAutomaticLegNeedsConfirmation(t *testing.T) {
 	e := newEnv(t)
 	e.withRouting("", 1.3)
@@ -211,8 +217,17 @@ func TestVeryLongAutomaticLegNeedsConfirmation(t *testing.T) {
 	if len(got) != 1 || got[0].Status != "incomplete" || got[0].Km != 0 {
 		t.Fatalf("got %+v, want one incomplete trip", got)
 	}
+
+	// Until the leg is confirmed it is not part of any statement.
+	month := e.scalar(t, `SELECT to_char(trip_date,'YYYY-MM') FROM trips WHERE tenant_id=$1`, fx.ID)
+	generate := map[string]any{"employeeId": fx.EmployeeID, "month": month}
+	e.expect(t, 400, "POST", "/api/v1/travel-statements/generate", fx.Tokens["office"], generate)
+	trip := e.scalar(t, `SELECT id::text FROM trips WHERE tenant_id=$1`, fx.ID)
+	e.expect(t, 200, "POST", "/api/v1/trips/"+trip+"/correct", fx.Tokens["teamlead"], map[string]any{"distanceKm": 440, "reason": "bestätigt"})
+	e.expect(t, 201, "POST", "/api/v1/travel-statements/generate", fx.Tokens["office"], generate)
 }
 
+// Story: fahrtkosten: Zeitstempel eines anderen Tages
 func TestCheckInTimestampOutsideThePlannedDayIsIgnored(t *testing.T) {
 	e := newEnv(t)
 	e.withRouting("", 1.3)
@@ -226,8 +241,14 @@ func TestCheckInTimestampOutsideThePlannedDayIsIgnored(t *testing.T) {
 	if day := e.scalar(t, `SELECT trip_date::text FROM trips WHERE tenant_id=$1`, fx.ID); day == "2030-06-12" {
 		t.Fatalf("trip landed on the claimed day %s", day)
 	}
+
+	e.expect(t, 200, "POST", "/api/v1/visits/"+v1+"/checkout", fx.Tokens["field"], map[string]any{"timestamp": "2030-06-12T07:00:00Z", "deviationComment": "Fehlbedienung"})
+	if year := e.scalar(t, `SELECT extract(year FROM actual_end)::text FROM visits WHERE id=$1`, v1); year == "2030" {
+		t.Fatal("a check-out time on another day must be replaced by the server clock")
+	}
 }
 
+// Story: fahrtkosten: Routing nicht verfügbar
 func TestTripFallsBackToDetourEstimateWhenRoutingIsDown(t *testing.T) {
 	e := newEnv(t)
 	dead := httptest.NewServer(http.NotFoundHandler())
@@ -240,6 +261,7 @@ func TestTripFallsBackToDetourEstimateWhenRoutingIsDown(t *testing.T) {
 	expectTrips(t, e.trips(t, fx.ID), tripRow{"to", "Büro", "Karl Kunde", "haversine", "complete", 166.8})
 }
 
+// Story: fahrtkosten: Fehlende Position
 func TestTripWithoutPositionIsIncompleteUntilCompletedOrDiscarded(t *testing.T) {
 	e := newEnv(t)
 	e.withRouting("", 1.3)
@@ -278,6 +300,9 @@ func TestTripWithoutPositionIsIncompleteUntilCompletedOrDiscarded(t *testing.T) 
 	e.expect(t, 403, "POST", "/api/v1/trips/"+first+"/discard", fx.Tokens["field"], map[string]any{"reason": "x"})
 }
 
+// Story: fahrtkosten: Fahrtenkette wird bei jedem Check-in und Check-out neu ermittelt
+// Story: fahrtkosten: Fahrt korrigieren
+// Story: fahrtkosten: Korrekturhistorie einsehen
 func TestManualCorrectionIsAuditedAndSurvivesRechaining(t *testing.T) {
 	e := newEnv(t)
 	e.withRouting(routeStub(t, chainRoutes), 1.3)
@@ -319,4 +344,15 @@ func TestManualCorrectionIsAuditedAndSurvivesRechaining(t *testing.T) {
 	if got[0].Km != 3.8 || got[0].Source != "manual" || len(got) != 2 {
 		t.Fatalf("corrected leg was overwritten: %+v", got)
 	}
+}
+
+// Story: fahrtkosten: Routing erfolgreich
+func TestRoutedDistanceIsRoundedToOneDecimal(t *testing.T) {
+	e := newEnv(t)
+	e.withRouting(routeStub(t, map[string]float64{"51.01>51.03": 4.04, "51.02>51.03": 9}), 1.3)
+	fx := e.newGeoTenant(t, 51.01, 51.02, 51.03, 51.04)
+	v1 := e.plannedVisit(t, fx.tenantFx, fx.ClientID, "2030-06-10T06:00:00Z")
+
+	e.checkIn(t, fx.tenantFx, v1, "2030-06-10T06:00:00Z", nil)
+	expectTrips(t, e.trips(t, fx.ID), tripRow{"to", "Büro", "Karl Kunde", "routing", "complete", 4})
 }
