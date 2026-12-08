@@ -38,6 +38,9 @@ func (e *env) count(t *testing.T, sql string, args ...any) string {
 	return e.scalar(t, `SELECT (`+sql+`)::text`, args...)
 }
 
+// Story: datenschutz-betroffenenrechte: Pflegefrist abgelaufen
+// Story: datenschutz-betroffenenrechte: Alle Fristen abgelaufen
+// Story: datenschutz-betroffenenrechte: Andere Mandanten bleiben unberührt
 func TestEraseHonoursEachTenantsPeriods(t *testing.T) {
 	e := newEnv(t)
 	a, b := e.newTenant(t), e.newTenant(t)

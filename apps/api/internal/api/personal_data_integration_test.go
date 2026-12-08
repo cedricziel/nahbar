@@ -52,6 +52,8 @@ func (e *itEnv) addIssuedInvoice(t *testing.T, fx tenantFx, clientID, visitID st
 
 func clientLogin(fx tenantFx) string { return "client@" + fx.Slug + ".test" }
 
+// Story: datenschutz-betroffenenrechte: Auskunft über einen Kunden
+// Story: datenschutz-betroffenenrechte: Auskunft ohne Geheimnisse
 func TestClientExportContainsEverythingButSecrets(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -96,6 +98,16 @@ func TestClientExportContainsEverythingButSecrets(t *testing.T) {
 	if got := fileNamed(files, "unterschriften/monat-"); string(got) != "monatsunterschrift" {
 		t.Errorf("monthly signature = %q", got)
 	}
+	var logins []map[string]any
+	if err := json.Unmarshal(files["zugaenge.json"], &logins); err != nil || len(logins) != 1 {
+		t.Fatalf("zugaenge.json = %s (%v)", files["zugaenge.json"], err)
+	}
+	if logins[0]["email"] != clientLogin(fx) || logins[0]["role"] != "client" || logins[0]["created_at"] == nil {
+		t.Errorf("login in the export = %v, want e-mail, role and creation time", logins[0])
+	}
+	if keys, _ := logins[0]["api_keys"].([]any); len(keys) != 1 || keys[0].(map[string]any)["name"] != "Schlüssel" {
+		t.Errorf("api keys in the export = %v, want the key by name only", logins[0]["api_keys"])
+	}
 	all := bytes.Join(values(files), nil)
 	for _, secret := range []string{e.hash, "secret-key-hash", "password_hash", "token_version", "key_hash"} {
 		if bytes.Contains(all, []byte(secret)) {
@@ -135,6 +147,7 @@ func TestEmployeeExportLeavesOutClientsCareRecords(t *testing.T) {
 	}
 }
 
+// Story: datenschutz-betroffenenrechte: Andere Rollen und Mandanten
 func TestPersonalDataRoutesStayInTenant(t *testing.T) {
 	e := newEnv(t)
 	a, b := e.newTenant(t), e.newTenant(t)
@@ -158,6 +171,8 @@ func TestPersonalDataRoutesStayInTenant(t *testing.T) {
 	}
 }
 
+// Story: datenschutz-betroffenenrechte: Kunde ohne Belege
+// Story: datenschutz-betroffenenrechte: Falsche Bestätigung
 func TestClientWithoutEvidenceIsDeleted(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -181,6 +196,8 @@ func TestClientWithoutEvidenceIsDeleted(t *testing.T) {
 	}
 }
 
+// Story: datenschutz-betroffenenrechte: Kunde mit Rechnung
+// Story: datenschutz-betroffenenrechte: Archivierter Kunde ist nur lesbar
 func TestClientWithInvoiceIsArchivedAndReadOnly(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -241,9 +258,30 @@ func TestClientWithInvoiceIsArchivedAndReadOnly(t *testing.T) {
 	}); !isErr {
 		t.Errorf("the assistant planned a visit for an archived client: %s", text)
 	}
+	e.expect(t, 404, "POST", "/api/v1/invoices/generate", fx.Tokens["office"], generateMarch(fx.ClientID))
 	e.expect(t, 409, "POST", path, fx.Tokens["pdl"], map[string]string{"confirmName": "Karl Kunde"})
 }
 
+// Story: datenschutz-betroffenenrechte: Offene Planung
+func TestErasureWaitsForRunningAssignments(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	e.addAssignment(t, fx, fx.EmployeeID, "09:00", "10:00")
+	path := "/api/v1/clients/" + fx.ClientID + "/erasure"
+	plan := e.expect(t, 200, "GET", path, fx.Tokens["office"], nil)
+	if blockers := plan["blockers"].([]any); len(blockers) != 1 || blockers[0] != "open_assignments" {
+		t.Fatalf("blockers = %v", plan["blockers"])
+	}
+	out := e.expect(t, 409, "POST", path, fx.Tokens["office"], map[string]string{"confirmName": "Karl Kunde"})
+	if out["reason"] != "erasure_blocked" || out["message"] == "" {
+		t.Errorf("409 without a reason: %v", out)
+	}
+	if n := e.scalar(t, `SELECT count(*)::text FROM clients WHERE id=$1`, fx.ClientID); n != "1" {
+		t.Error("a blocked erasure removed the client")
+	}
+}
+
+// Story: datenschutz-betroffenenrechte: Offene Planung
 func TestErasureWaitsForOpenPlanning(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -316,6 +354,8 @@ func TestEmployeeWithTripsIsArchived(t *testing.T) {
 	}
 }
 
+// Story: datenschutz-betroffenenrechte: Standardfristen
+// Story: datenschutz-betroffenenrechte: Zu kurze Abrechnungsfrist
 func TestRetentionSettings(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
