@@ -54,6 +54,10 @@ FakeApi _office({double usedAfterApproval = 15}) {
         };
       case '/api/v1/absences/absence/approve':
         return _absence('approved');
+      case '/api/v1/absences/absence/reject':
+        return _absence('rejected');
+      case '/api/v1/absences/absence/cancel':
+        return _absence('cancelled');
       case '/api/v1/absences/balance':
         return {
           'employeeId': 'emp-1',
@@ -82,6 +86,7 @@ FakeApi _office({double usedAfterApproval = 15}) {
 void main() {
   setUpAll(() => initializeDateFormatting('de_DE'));
 
+  // Story: urlaubsplanung: Saldo nach einer Änderung aktualisieren
   test(
     'a decision refreshes only that employee through the balance endpoint',
     () async {
@@ -104,6 +109,26 @@ void main() {
       expect(employee.vacationRemaining, 16);
     },
   );
+
+  // Story: urlaubsplanung: Saldo nach einer Änderung aktualisieren
+  test('rejecting and cancelling also reload only that balance', () async {
+    final api = _office();
+    final state = api.state();
+    addTearDown(state.dispose);
+    await state.connect('b@x.de', 'pw');
+    api.calls.clear();
+
+    await state.rejectAbsence('absence');
+    await state.cancelAbsence('absence');
+
+    expect(api.calls, [
+      'POST /api/v1/absences/absence/reject',
+      'GET /api/v1/absences/balance?employeeId=emp-1',
+      'POST /api/v1/absences/absence/cancel',
+      'GET /api/v1/absences/balance?employeeId=emp-1',
+    ]);
+    expect(state.employees.single.vacationPending, 4);
+  });
 
   test(
     'a failing balance reload leaves the finished decision intact',

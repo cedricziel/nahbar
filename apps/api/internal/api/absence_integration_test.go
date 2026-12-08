@@ -2,6 +2,8 @@ package api
 
 import (
 	"testing"
+
+	"matthias/api/internal/zone"
 )
 
 type absenceBody = map[string]string
@@ -15,6 +17,10 @@ func (e *itEnv) balance(t *testing.T, token, employeeID string, year int) map[st
 	return e.expect(t, 200, "GET", "/api/v1/absences/balance?employeeId="+employeeID+"&year="+itoa(year), token, nil)
 }
 
+// Story: urlaubsplanung: Urlaub über ein Wochenende
+// Story: urlaubsplanung: Feiertag im Zeitraum
+// Story: urlaubsplanung: Feiertage in späteren Jahren
+// Story: urlaubsplanung: Antrag über den Jahreswechsel
 func TestAbsenceCountsOnlyWorkingDays(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -43,10 +49,13 @@ func TestAbsenceCountsOnlyWorkingDays(t *testing.T) {
 	// A range of weekend and holiday only has nothing to book.
 	e.expect(t, 400, "POST", "/api/v1/absences", field, vac("2027-01-01", "2027-01-03"))
 	// Requests may not straddle a year: the balance is kept per calendar year.
-	e.expect(t, 400, "POST", "/api/v1/absences", field, vac("2027-12-28", "2028-01-05"))
+	if out := e.expect(t, 400, "POST", "/api/v1/absences", field, vac("2027-12-28", "2028-01-05")); !anyContains([]string{out["error"].(string)}, "calendar years") {
+		t.Errorf("year-straddling request answered %v, want the hint to file one request per year", out["error"])
+	}
 }
 
 // Story: mitarbeiterverwaltung: Resturlaub anzeigen
+// Story: urlaubsplanung: Saldo anzeigen
 func TestAbsenceBalanceIncludesCarryoverAndPending(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -74,6 +83,7 @@ func TestAbsenceBalanceIncludesCarryoverAndPending(t *testing.T) {
 	}
 }
 
+// Story: urlaubsplanung: Offene Anträge reservieren Tage
 func TestAbsencePendingRequestsReserveBalance(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -81,6 +91,9 @@ func TestAbsencePendingRequestsReserveBalance(t *testing.T) {
 	field := fx.Tokens["field"]
 
 	e.expect(t, 201, "POST", "/api/v1/absences", field, vac("2028-02-07", "2028-02-09")) // 3 days
+	if b := e.balance(t, field, fx.EmployeeID, 2028); b["remaining"] != 5.0 || b["pending"] != 3.0 || b["available"] != 2.0 {
+		t.Fatalf("balance with 3 pending days %v, want 5 remaining and 2 available", b)
+	}
 	// 3 more would exceed the 5 days once the pending request is counted.
 	e.expect(t, 409, "POST", "/api/v1/absences", field, vac("2028-03-06", "2028-03-08"))
 	e.expect(t, 201, "POST", "/api/v1/absences", field, vac("2028-03-06", "2028-03-07")) // 2 days fit
@@ -117,6 +130,7 @@ func TestAbsenceSickNote(t *testing.T) {
 	}
 }
 
+// Story: urlaubsplanung: Überschneidung mit vorhandener Abwesenheit
 func TestAbsenceOverlapRejected(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -130,8 +144,15 @@ func TestAbsenceOverlapRejected(t *testing.T) {
 	// A cancelled or rejected absence frees its days again.
 	e.expect(t, 200, "POST", "/api/v1/absences/"+first["id"].(string)+"/cancel", field, nil)
 	e.expect(t, 201, "POST", "/api/v1/absences", field, vac("2028-05-08", "2028-05-12"))
+
+	// Same for a rejected request.
+	rejected := e.expect(t, 201, "POST", "/api/v1/absences", field, vac("2028-06-05", "2028-06-09"))
+	e.expect(t, 409, "POST", "/api/v1/absences", field, vac("2028-06-07", "2028-06-08"))
+	e.expect(t, 200, "POST", "/api/v1/absences/"+rejected["id"].(string)+"/reject", fx.Tokens["office"], nil)
+	e.expect(t, 201, "POST", "/api/v1/absences", field, vac("2028-06-07", "2028-06-08"))
 }
 
+// Story: urlaubsplanung: Urlaub stornieren
 func TestAbsenceCancelRestoresBalance(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -140,6 +161,12 @@ func TestAbsenceCancelRestoresBalance(t *testing.T) {
 	req := e.expect(t, 201, "POST", "/api/v1/absences", field, vac("2028-07-03", "2028-07-07"))
 	id := req["id"].(string)
 	e.expect(t, 200, "POST", "/api/v1/absences/"+id+"/approve", office, nil)
+	// While the vacation stands, the employee cannot take over a visit of that week.
+	colleague := e.addEmployee(t, fx.ID, "Team A")
+	visit := e.scalar(t, `INSERT INTO visits (tenant_id, client_id, employee_id, service_type_id, planned_start, planned_end, status, price_cents)
+		VALUES ($1,$2,$3,$4,'2028-07-04 10:00'::timestamp AT TIME ZONE '`+zone.Name()+`','2028-07-04 11:00'::timestamp AT TIME ZONE '`+zone.Name()+`','planned',3000) RETURNING id::text`,
+		fx.ID, fx.ClientID, colleague, fx.ServiceID)
+	e.expect(t, 409, "POST", "/api/v1/visits/"+visit+"/substitute", office, map[string]string{"employeeId": fx.EmployeeID})
 	if b := e.balance(t, office, fx.EmployeeID, 2028); b["approved"] != 5.0 || b["remaining"] != 25.0 {
 		t.Fatalf("balance before cancel %v", b)
 	}
@@ -154,6 +181,7 @@ func TestAbsenceCancelRestoresBalance(t *testing.T) {
 	if got := e.scalar(t, `SELECT count(*)::text FROM audit_log WHERE tenant_id=$1 AND entity_id=$2 AND action='cancel'`, fx.ID, id); got != "1" {
 		t.Fatalf("cancel audit entries: %s", got)
 	}
+	e.expect(t, 200, "POST", "/api/v1/visits/"+visit+"/substitute", office, map[string]string{"employeeId": fx.EmployeeID})
 
 	// Cancelling twice, or deciding a cancelled absence, is a conflict.
 	e.expect(t, 409, "POST", "/api/v1/absences/"+id+"/cancel", field, nil)
@@ -171,6 +199,7 @@ func TestAbsenceCancelRules(t *testing.T) {
 	}
 	path := func(id string) string { return "/api/v1/absences/" + id + "/cancel" }
 
+	// Story: urlaubsplanung: Vergangener Urlaub
 	t.Run("fully past absences stay", func(t *testing.T) {
 		e.expect(t, 409, "POST", path(insert(fx.EmployeeID, "approved", "2020-03-02", "2020-03-04")), fx.Tokens["office"], nil)
 	})

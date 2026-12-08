@@ -47,6 +47,8 @@ func assertNumber(t *testing.T, what string, got any, want float64) {
 	}
 }
 
+// Story: auslastungsplanung: Soll-Stunden bei Eintritt im Monat
+// Story: auslastungsplanung: Überstunden im Monat
 func TestUtilizationProratesTargetHours(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newUtilizationTenant(t)
@@ -70,6 +72,7 @@ func TestUtilizationProratesTargetHours(t *testing.T) {
 	assertNumber(t, "total target", out["totalTarget"], 129.9)
 }
 
+// Story: auslastungsplanung: Feldkraft ruft die Auslastung auf
 func TestUtilizationIsClosedToFieldStaffAndClients(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -95,6 +98,7 @@ func TestTargetHoursFollowTheConfiguredFactorEverywhere(t *testing.T) {
 	assertNumber(t, "utilization target", out["items"].([]any)[0].(map[string]any)["targetHours"], 100)
 }
 
+// Story: auslastungsplanung: Soll-Stunden für Teilzeit
 func TestTotalTargetKeepsTwoDecimals(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -105,6 +109,8 @@ func TestTotalTargetKeepsTwoDecimals(t *testing.T) {
 	assertNumber(t, "total target", out["totalTarget"], 108.25)
 }
 
+// Story: auslastungsplanung: Team filtern
+// Story: auslastungsplanung: Filter nach Beschäftigungsart
 func TestUtilizationFilters(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newUtilizationTenant(t)
@@ -155,6 +161,7 @@ func TestUtilizationFilters(t *testing.T) {
 	})
 }
 
+// Story: auslastungsplanung: Drilldown
 func TestUtilizationDrilldown(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newUtilizationTenant(t)
@@ -204,6 +211,8 @@ func TestUtilizationDrilldown(t *testing.T) {
 	})
 }
 
+// Story: auslastungsplanung: Genehmigter Urlaub mindert das Soll
+// Story: auslastungsplanung: Nur genehmigte Abwesenheiten an Arbeitstagen zählen
 func TestApprovedVacationAndSickLeaveReduceTheTarget(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newUtilizationTenant(t)

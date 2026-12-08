@@ -83,6 +83,7 @@ func TestAbsenceAffectedVisitsUseServiceDays(t *testing.T) {
 	}
 }
 
+// Story: urlaubsplanung: Konflikte einer anderen Teamleitung
 func TestAbsenceAffectedVisitsAccessRules(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)

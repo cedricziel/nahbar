@@ -11,6 +11,7 @@ void main() {
   setUp(() => appState.openDemo());
 
   for (final size in [const Size(320, 900), const Size(1280, 900)]) {
+    // Story: urlaubsplanung: Saldo nach einer Änderung aktualisieren
     testWidgets(
       'balances show reserved days of open requests at ${size.width.toInt()}px',
       (tester) async {

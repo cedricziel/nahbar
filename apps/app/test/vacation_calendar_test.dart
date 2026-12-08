@@ -116,6 +116,7 @@ void main() {
 
   for (final size in [const Size(320, 900), const Size(1280, 900)]) {
     group('absence calendar at ${size.width.toInt()}px', () {
+      // Story: urlaubsplanung: Monate blättern
       testWidgets('the chevrons move between months', (tester) async {
         await pump(tester, size);
         expect(find.text(monthDe(DateTime(2027, 3))), findsOneWidget);
@@ -156,6 +157,7 @@ void main() {
         expect(tester.takeException(), isNull);
       });
 
+      // Story: urlaubsplanung: Feiertage und Wochenenden
       testWidgets('weekends and holidays are marked', (tester) async {
         final semantics = tester.ensureSemantics();
         await pump(tester, size);
@@ -166,6 +168,7 @@ void main() {
         semantics.dispose();
       });
 
+      // Story: urlaubsplanung: Abwesende eines Tages
       testWidgets('a day lists who is absent and the request status', (
         tester,
       ) async {
@@ -201,6 +204,7 @@ void main() {
         );
       });
 
+      // Story: urlaubsplanung: Teamkalender öffnen
       testWidgets('the team filter narrows the calendar', (tester) async {
         await pump(tester, size);
 

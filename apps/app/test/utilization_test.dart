@@ -124,6 +124,9 @@ void main() {
 
   for (final width in [320.0, 1280.0]) {
     group('at ${width.toInt()} px', () {
+      // Story: auslastungsplanung: Überstunden im Monat
+      // Story: auslastungsplanung: Unterauslastung
+      // Story: auslastungsplanung: Überauslastung
       testWidgets('shows 60 percent as under-utilized', (tester) async {
         final env = (await tester.runAsync(_connect))!;
         await _pump(tester, env.state, width);
@@ -133,6 +136,10 @@ void main() {
         expect(find.text('Unterausgelastet'), findsWidgets);
         expect(find.text('105 %'), findsWidgets);
         expect(find.text('Überausgelastet'), findsWidgets);
+        if (width > 600) {
+          expect(find.text('+5,0 h'), findsWidgets);
+          expect(find.text('-40,0 h'), findsWidgets);
+        }
         expect(find.textContaining('Februar 2027'), findsWidgets);
         expect(tester.takeException(), isNull);
       });
