@@ -8,6 +8,8 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
+// Story: mandanten-und-zugriff: Fremden Kunden abrufen
+
 // TestTenantIsolationAPI proves tenant B can neither see nor change tenant A's
 // records through the HTTP API.
 func TestTenantIsolationAPI(t *testing.T) {
@@ -111,6 +113,8 @@ func TestRLSEnforcedByDatabase(t *testing.T) {
 	}
 }
 
+// Story: mandanten-und-zugriff: Verweis auf fremde Datensätze
+
 // TestAssignmentsRejectForeignReferences: foreign keys are checked without
 // row-level security, so the handler must make sure every referenced row
 // belongs to the caller's tenant.
@@ -145,6 +149,7 @@ func TestAssignmentsRejectForeignReferences(t *testing.T) {
 	e.expect(t, 404, "PUT", "/api/v1/assignments/"+own, office, body(a.ClientID, a.EmployeeID, b.ServiceID))
 }
 
+// Story: mandanten-und-zugriff: Verweis auf fremde Datensätze
 func TestInvoiceRejectsForeignPayer(t *testing.T) {
 	e := newEnv(t)
 	a, b := e.newTenant(t), e.newTenant(t)

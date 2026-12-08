@@ -5,6 +5,8 @@ import (
 	"time"
 )
 
+// Story: mitarbeiterverwaltung: Austrittsdatum erfassen
+// Story: mitarbeiterverwaltung: Austritt vor Eintritt
 func TestEmployeeExitDateIsValidatedAndCleared(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)

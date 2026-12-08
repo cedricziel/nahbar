@@ -16,6 +16,8 @@ import (
 	"matthias/api/internal/config"
 )
 
+// Story: mandanten-und-zugriff: Erfolgreiche Anmeldung
+// Story: mandanten-und-zugriff: Falsches Passwort
 func TestLogin(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -35,6 +37,7 @@ func TestLogin(t *testing.T) {
 	e.expect(t, 401, "POST", "/api/v1/auth/login", "", map[string]string{"email": email, "password": testPassword})
 }
 
+// Story: mandanten-und-zugriff: Abgelaufenes Token
 func TestTokenValidation(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -90,6 +93,7 @@ func (e *itEnv) loginFrom(t *testing.T, ip, email, password string) (int, string
 	return rec.Code, rec.Header().Get("Retry-After")
 }
 
+// Story: mandanten-und-zugriff: Zu viele Fehlversuche
 func TestLoginRateLimit(t *testing.T) {
 	const maxFailures = 3
 	e := newEnvWith(t, func(c *config.Config) {

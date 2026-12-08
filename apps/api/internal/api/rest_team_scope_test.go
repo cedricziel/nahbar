@@ -21,6 +21,7 @@ func (fx tenantFx) assignmentBody(employee, start, end string) map[string]any {
 	}
 }
 
+// Story: mandanten-und-zugriff: Teamleitung plant für ein anderes Team
 func TestAssignmentsAreTeamScopedForTeamLeads(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTeamScopeTenant(t)
@@ -52,6 +53,7 @@ func TestAssignmentsAreTeamScopedForTeamLeads(t *testing.T) {
 	})
 }
 
+// Story: mandanten-und-zugriff: Teamleitung ruft Einsätze eines anderen Teams ab
 func TestVisitsAreTeamScopedForTeamLeads(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTeamScopeTenant(t)
@@ -100,6 +102,7 @@ func TestVisitsAreTeamScopedForTeamLeads(t *testing.T) {
 	})
 }
 
+// Story: mandanten-und-zugriff: Teamleitung ohne Team öffnet das Dashboard
 func TestDashboardIsTeamScopedForTeamLeads(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTeamScopeTenant(t)

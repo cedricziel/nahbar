@@ -46,6 +46,7 @@ func TestAbsenceCountsOnlyWorkingDays(t *testing.T) {
 	e.expect(t, 400, "POST", "/api/v1/absences", field, vac("2027-12-28", "2028-01-05"))
 }
 
+// Story: mitarbeiterverwaltung: Resturlaub anzeigen
 func TestAbsenceBalanceIncludesCarryoverAndPending(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
