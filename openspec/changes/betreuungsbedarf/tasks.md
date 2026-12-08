@@ -39,6 +39,6 @@ Beginnt erst, wenn #446 und #449 gemerged sind; beide ändern `import_fields.go`
 
 ## 7. Bedarf einplanen
 
-- [ ] 7.1 API: gemeinsame Rangfolge aus `substituteSuggestions` herausziehen; `GET /clients/{id}/care-demand/candidates` und `POST /clients/{id}/care-demand/series` mit Transaktion und Konflikten je Wochentag. Verifikation: Story-Tests der Anforderung „Bedarf in Serien einplanen“ und „Teamleitung plant nur ihr Team ein“ laufen ohne `pending`; die Story-Tests des Vertretungsvorschlags bleiben grün.
+- [x] 7.1 API: gemeinsame Rangfolge aus `substituteSuggestions` herausziehen; `GET /clients/{id}/care-demand/candidates` und `POST /clients/{id}/care-demand/series` mit Transaktion und Konflikten je Wochentag. Verifikation: Story-Tests der Anforderung „Bedarf in Serien einplanen“ und „Teamleitung plant nur ihr Team ein“ laufen ohne `pending`; die Story-Tests des Vertretungsvorschlags bleiben grün.
 - [ ] 7.2 App: Seite `/schedule/open-demand/:clientId` mit Wochentagen, Beginn, Datum, Startwoche und `SearchSelect` der Vorschläge. Verifikation: Widget-Test für Auswahl, berechnetes Ende, Konfliktanzeige und Rückkehr zur Liste.
 - [ ] 7.3 Meilenstein: Deploy durch den Orchestrator und URL melden. Verifikation: Nicole plant auf der gemeldeten URL Renate Lange mit zwei Wochentagen ein, und Renate Lange verschwindet aus dem offenen Bedarf.

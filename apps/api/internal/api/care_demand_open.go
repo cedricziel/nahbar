@@ -2,6 +2,7 @@ package api
 
 import (
 	"net/http"
+	"time"
 )
 
 // OpenDemand is a client whose series do not cover the care demand in a week.
@@ -23,7 +24,8 @@ type OpenDemand struct {
 // openDemandSQL compares need and plan in halves of a visit and of a minute,
 // so that a 14-day series (half a visit) and a 14-day demand are whole numbers
 // and no float rounding turns a covered client into an open one. $1 is the
-// tenant, $2 the Monday of the week.
+// tenant, $2 the Monday of the week, $3 one client or ” for all, $4 whether
+// covered clients are left out.
 const openDemandSQL = `
 	WITH plan AS (
 		SELECT cl.id AS client_id,
@@ -41,20 +43,19 @@ const openDemandSQL = `
 	       cl.care_visits * 2 / cl.care_interval_weeks * cl.care_minutes, p.minutes2
 	FROM clients cl JOIN plan p ON p.client_id=cl.id
 	WHERE cl.tenant_id=$1 AND cl.status='active' AND cl.archived_at IS NULL
-	  AND cl.care_visits IS NOT NULL
+	  AND cl.care_visits IS NOT NULL AND ($3 = '' OR cl.id::text = $3)
 	  AND cl.start_date <= $2::date + 6 AND (cl.end_date IS NULL OR cl.end_date >= $2::date)
-	  AND (p.visits2 < cl.care_visits * 2 / cl.care_interval_weeks
+	  AND (NOT $4 OR p.visits2 < cl.care_visits * 2 / cl.care_interval_weeks
 	       OR p.minutes2 < cl.care_visits * 2 / cl.care_interval_weeks * cl.care_minutes)
 	ORDER BY cl.last_name, cl.first_name, cl.id`
 
-// openCareDemand lists the active clients whose series do not cover their care
-// demand in the week of ?week=, by default the current one.
-func (s *Server) openCareDemand(w http.ResponseWriter, r *http.Request) {
-	week := parseWeekStart(r.URL.Query().Get("week"))
-	rows, err := s.q(r).Query(r.Context(), openDemandSQL, claimsFrom(r.Context()).TenantID, week.Format(dayLayout))
+// careCoverage compares the care demand with the series in the week that
+// starts on the Monday week: one client (clientID) or all, only the open ones
+// or every client with a demand.
+func (s *Server) careCoverage(r *http.Request, week time.Time, clientID string, onlyOpen bool) ([]OpenDemand, error) {
+	rows, err := s.q(r).Query(r.Context(), openDemandSQL, claimsFrom(r.Context()).TenantID, week.Format(dayLayout), clientID, onlyOpen)
 	if err != nil {
-		fail(w, http.StatusInternalServerError, "could not load the open care demand")
-		return
+		return nil, err
 	}
 	defer rows.Close()
 	items := make([]OpenDemand, 0, 32)
@@ -66,8 +67,7 @@ func (s *Server) openCareDemand(w http.ResponseWriter, r *http.Request) {
 		)
 		if err := rows.Scan(&d.ClientID, &d.ClientName, &d.City, &d.Visits, &d.IntervalWeeks, &d.Minutes,
 			&needVisits2, &plannedVisits2, &needMinutes2, &plannedMinutes2); err != nil {
-			fail(w, http.StatusInternalServerError, "could not read the open care demand")
-			return
+			return nil, err
 		}
 		d.NeededVisitsPerWeek = float64(needVisits2) / 2
 		d.PlannedVisitsPerWeek = float64(plannedVisits2) / 2
@@ -78,8 +78,16 @@ func (s *Server) openCareDemand(w http.ResponseWriter, r *http.Request) {
 		}
 		items = append(items, d)
 	}
-	if err := rows.Err(); err != nil {
-		fail(w, http.StatusInternalServerError, "could not read the open care demand")
+	return items, rows.Err()
+}
+
+// openCareDemand lists the active clients whose series do not cover their care
+// demand in the week of ?week=, by default the current one.
+func (s *Server) openCareDemand(w http.ResponseWriter, r *http.Request) {
+	week := parseWeekStart(r.URL.Query().Get("week"))
+	items, err := s.careCoverage(r, week, "", true)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not load the open care demand")
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"weekStart": week.Format(dayLayout), "items": items})
