@@ -44,6 +44,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    // Story: bedienbare-oberflaeche: Tab in der Feld-App wechseln
     testWidgets('swiping left and right switches the tabs', (tester) async {
       await pump(tester);
       final content = find.byType(Scrollable).first;
@@ -107,11 +108,12 @@ void main() {
     Future<void> pump(WidgetTester tester) =>
         pumpAt(tester, const Size(1200, 700), const SchedulePage());
 
+    // Story: bedienbare-oberflaeche: Dienstplan auf dem Tablet scrollen
     testWidgets('a swipe over a slot scrolls the plan', (tester) async {
       await pump(tester);
-      final slot = find.byKey(
-        ValueKey('slot-${appState.assignments.first.id}'),
-      );
+      final planned = appState.assignments.first;
+      final where = (planned.employeeId, planned.weekday, planned.start);
+      final slot = find.byKey(ValueKey('slot-${planned.id}'));
       final scrollable = find.byType(Scrollable).first;
       final before = tester.state<ScrollableState>(scrollable).position.pixels;
 
@@ -128,6 +130,8 @@ void main() {
         greaterThan(before),
       );
       expect(find.text('Termin verschoben.'), findsNothing);
+      final after = appState.assignments.firstWhere((a) => a.id == planned.id);
+      expect((after.employeeId, after.weekday, after.start), where);
     }, variant: touch);
 
     testWidgets('long-pressing a slot drags it to another day', (tester) async {

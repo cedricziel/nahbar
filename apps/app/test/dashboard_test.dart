@@ -248,13 +248,14 @@ void main() {
       expect(lines, contains('Aktive Kunden;4'));
     });
 
+    // Story: bedienbare-oberflaeche: Teamleitung exportiert den Bericht
     testWidgets('leaves out the billing figures for a team lead', (
       tester,
     ) async {
       final lines = await report(tester, role: 'teamlead');
 
       expect(lines, contains('Aktive Kunden;12'));
-      expect(lines.where((l) => l.startsWith('Offene Rechnungen')), isEmpty);
+      expect(lines.where((l) => l.contains('Rechnung')), isEmpty);
     });
   });
 
