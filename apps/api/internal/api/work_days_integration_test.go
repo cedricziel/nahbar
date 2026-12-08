@@ -63,11 +63,22 @@ func TestWorkDayTakesTheDeviceTimeOfTheSameDay(t *testing.T) {
 		t.Fatalf("end claimed for another day = %v, want the server time", ended["endedAt"])
 	}
 
-	e.exec(t, `UPDATE work_days SET started_at=$2, ended_at=$2 WHERE id=$1`, id, now.Add(-48*time.Hour))
-	twoDaysAgo := now.Add(-48 * time.Hour)
+	// The day of a backfill is the service day (TZ) of the time entered, from
+	// its 00:00 to its 24:00, whatever time of day the test runs.
+	atServiceTime := func(daysAgo, hour, minute int) time.Time {
+		d := now.AddDate(0, 0, -daysAgo)
+		return time.Date(d.Year(), d.Month(), d.Day(), hour, minute, 0, 0, time.Local)
+	}
+	e.exec(t, `UPDATE work_days SET started_at=$2, ended_at=$2 WHERE id=$1`, id, atServiceTime(2, 0, 30))
+	for _, backfill := range []time.Time{atServiceTime(2, 0, 45), atServiceTime(2, 23, 30)} {
+		if code, out := e.call(t, "POST", "/api/v1/work-days/start", petra,
+			map[string]any{"startOrt": "home", "startedAt": backfill.Format(time.RFC3339)}); code != 409 || out["reason"] != "day_taken" {
+			t.Fatalf("backfill at %s on a day with a work day: %d %v, want 409 day_taken", backfill, code, out)
+		}
+	}
 	if code, out := e.call(t, "POST", "/api/v1/work-days/start", petra,
-		map[string]any{"startOrt": "home", "startedAt": twoDaysAgo.Add(time.Hour).Format(time.RFC3339)}); code != 409 || out["reason"] != "day_taken" {
-		t.Fatalf("backfill on a day with a work day: %d %v, want 409 day_taken", code, out)
+		map[string]any{"startOrt": "home", "startedAt": atServiceTime(3, 23, 30).Format(time.RFC3339)}); code != 201 {
+		t.Fatalf("backfill on the day before: %d %v, want 201", code, out)
 	}
 	if code, out := e.call(t, "POST", "/api/v1/work-days/start", petra,
 		map[string]any{"startOrt": "home", "startedAt": now.AddDate(0, 0, -maxBackfillDays-1).Format(time.RFC3339)}); code != 422 {
