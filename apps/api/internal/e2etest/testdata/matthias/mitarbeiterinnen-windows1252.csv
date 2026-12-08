@@ -1,0 +1,11 @@
+Beschäftigtennummer;Vorname;Nachname;Geburtsdatum;Straße / Hausnummer;PLZ;Ort;E-Mail;Beschäftigungsart;Eintrittsdatum;Befristet bis;Wochenstunden;Urlaubstage (5-Tage-Woche);Grundlohn €/Std.;Zulage §45b €/Std.;Gesamtlohn €/Std.;Rechnerische Monatsstunden;Rechnerischer Monatsbruttolohn €
+1001;Sandra;Hoffmeister;12.04.1982;Musterpflegeweg 11;58511;Lüdenscheid;sandra.hoffmeister@example.com;Teilzeit;01.02.2025;31.01.2027;26;30;14,50;0,50;15,00;112,67;1.690,00
+1002;Melanie;Krüger;23.08.1975;Testbetreuungsstraße 8;58553;Halver;melanie.krueger@example.com;Teilzeit;01.04.2025;31.03.2027;22;30;14,50;0,50;15,00;95,33;1.430,00
+1003;Claudia;Bergmann;05.02.1990;Demopfad 14;58579;Schalksmühle;claudia.bergmann@example.com;Teilzeit;01.07.2025;30.06.2027;18;30;14,50;0,50;15,00;78,00;1.170,00
+1004;Nicole;Hartwig;17.11.1985;Musterpflegeweg 22;58513;Lüdenscheid;nicole.hartwig@example.com;Teilzeit;01.09.2025;31.08.2027;24;30;14,50;0,50;15,00;104,00;1.560,00
+1005;Stefanie;Albrecht;29.06.1978;Testbetreuungsstraße 17;58553;Halver;stefanie.albrecht@example.com;Teilzeit;01.11.2025;31.10.2027;16;30;14,50;0,50;15,00;69,33;1.040,00
+1006;Andrea;Schulte;08.03.1969;Demopfad 6;58579;Schalksmühle;andrea.schulte@example.com;Geringfügig;01.01.2026;31.12.2027;6;30;14,50;0,50;15,00;26,00;390,00
+1007;Kathrin;Neumann;14.09.1993;Musterpflegeweg 31;58509;Lüdenscheid;kathrin.neumann@example.com;Teilzeit;01.03.2026;29.02.2028;20;30;14,50;0,50;15,00;86,67;1.300,00
+1008;Birgit;Feldmann;21.01.1980;Testbetreuungsstraße 25;58553;Halver;birgit.feldmann@example.com;Geringfügig;01.05.2026;30.04.2028;8;30;14,50;0,50;15,00;34,67;520,00
+1009;Daniela;Richter;03.07.1988;Demopfad 19;58579;Schalksmühle;daniela.richter@example.com;Teilzeit;01.08.2026;31.07.2028;12;30;14,50;0,50;15,00;52,00;780,00
+1010;Sabine;Peters;26.12.1972;Musterpflegeweg 40;58515;Lüdenscheid;sabine.peters@example.com;Geringfügig;01.10.2026;30.09.2028;4;30;14,50;0,50;15,00;17,33;260,00

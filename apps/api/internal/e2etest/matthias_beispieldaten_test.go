@@ -1,0 +1,415 @@
+//go:build e2e
+
+package e2etest
+
+import (
+	"bytes"
+	"crypto/rand"
+	"encoding/base64"
+	"encoding/csv"
+	"fmt"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"golang.org/x/text/encoding/charmap"
+)
+
+// The care service's sample data (testdata/matthias, invented persons) goes
+// through the real import endpoints the wizard uses: preview, preset, import,
+// second import. Where Nahbar cannot take a column, the test pins the loss, so
+// closing a gap makes it fail and forces the expectation to be updated.
+//
+// Windows-1252 is what German Excel writes for "CSV (Trennzeichen-getrennt)",
+// UTF-8 with BOM for "CSV UTF-8". Both files carry the same rows.
+
+func sampleFile(t *testing.T, name string) []byte {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join("testdata", "matthias", name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
+}
+
+// sampleRows decodes a Windows-1252 fixture independently of the importer, so
+// the expectations do not depend on the code under test.
+func sampleRows(t *testing.T, name string) []map[string]string {
+	t.Helper()
+	text, err := charmap.Windows1252.NewDecoder().Bytes(sampleFile(t, name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	reader := csv.NewReader(bytes.NewReader(text))
+	reader.Comma = ';'
+	records, err := reader.ReadAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rows []map[string]string
+	for _, record := range records[1:] {
+		row := map[string]string{}
+		for i, column := range records[0] {
+			row[column] = record[i]
+		}
+		rows = append(rows, row)
+	}
+	return rows
+}
+
+// isoDay turns a German date (14.03.1942) into the API's 1942-03-14.
+func isoDay(german string) string {
+	parts := strings.Split(german, ".")
+	return parts[2] + "-" + parts[1] + "-" + parts[0]
+}
+
+func sampleImport(t *testing.T, s *session, kind string, preview bool, fileName string, data []byte,
+	mapping map[string]string, presetID string) response {
+	t.Helper()
+	body := map[string]any{"fileName": fileName, "contentBase64": base64.StdEncoding.EncodeToString(data), "mapping": mapping}
+	if presetID != "" {
+		body["presetId"] = presetID
+	}
+	path := "/api/v1/import/" + kind
+	if preview {
+		path += "/preview"
+	}
+	return s.send(t, "POST", path, body, nil)
+}
+
+func savePreset(t *testing.T, s *session, kind, name string, mapping map[string]string) string {
+	t.Helper()
+	created := s.must(t, http.StatusCreated, "POST", "/api/v1/import/presets",
+		map[string]any{"kind": kind, "name": name, "mapping": mapping}).object(t)
+	id := created["id"].(string)
+	t.Cleanup(func() { s.send(t, "DELETE", "/api/v1/import/presets/"+id, nil, nil) })
+	return id
+}
+
+func presetNamed(t *testing.T, s *session, kind, name string) bool {
+	t.Helper()
+	for _, preset := range s.must(t, http.StatusOK, "GET", "/api/v1/import/presets?kind="+kind, nil).items(t) {
+		if preset["name"] == name {
+			return true
+		}
+	}
+	return false
+}
+
+// eraseRecord removes an imported record again so a rerun against the same
+// database sees no duplicates. It never fails the test.
+func eraseRecord(t *testing.T, s *session, kind, id, name string) {
+	t.Helper()
+	res := s.send(t, "POST", "/api/v1/"+kind+"/"+id+"/erasure", map[string]any{"confirmName": name}, nil)
+	if res.status != http.StatusOK {
+		t.Logf("could not erase %s %s: %d %s", kind, name, res.status, res.body)
+	}
+}
+
+func fullName(record map[string]any) string {
+	return fmt.Sprintf("%s %s", record["firstName"], record["lastName"])
+}
+
+func TestMatthiasSampleDataImport(t *testing.T) {
+	base := baseURL(t)
+	office := login(t, base, envOr("E2E_OFFICE_EMAIL", "demo@matthias.de"))
+	run := strings.ToLower(rand.Text()[:6])
+
+	t.Run("Kunden", func(t *testing.T) {
+		const windows, withBOM = "kunden-windows1252.csv", "kunden-utf8-bom.csv"
+		sample := sampleRows(t, windows)
+		if len(sample) != 20 {
+			t.Fatalf("fixture holds %d clients, want 20", len(sample))
+		}
+		t.Cleanup(func() {
+			for _, row := range sample {
+				for _, client := range clientsNamed(t, office, row["Nachname"]) {
+					if client["firstName"] == row["Vorname"] && client["lastName"] == row["Nachname"] {
+						eraseRecord(t, office, "clients", client["id"].(string), fullName(client))
+					}
+				}
+			}
+		})
+
+		// Excel's two CSV flavours decode to the same rows.
+		first := sampleImport(t, office, "clients", true, windows, sampleFile(t, windows), nil, "").expectStatus(t, http.StatusOK).object(t)
+		bom := sampleImport(t, office, "clients", true, withBOM, sampleFile(t, withBOM), nil, "").expectStatus(t, http.StatusOK).object(t)
+		if first["input"] != "windows-1252" || bom["input"] != "utf-8-bom" || first["delimiter"] != ";" || bom["delimiter"] != ";" {
+			t.Fatalf("encodings = %v/%v, delimiters = %v/%v", first["input"], bom["input"], first["delimiter"], bom["delimiter"])
+		}
+		if fmt.Sprint(first["rows"]) != fmt.Sprint(bom["rows"]) || first["totalRows"] != 20.0 || first["errorCount"] != 0.0 {
+			t.Fatalf("preview differs between encodings or has errors: %v | %v", first, bom)
+		}
+
+		// Gap: the wizard suggests only headers that equal a field name or alias.
+		suggested := first["mapping"].(map[string]any)
+		want := map[string]string{"lastName": "Nachname", "firstName": "Vorname", "birthDate": "Geburtsdatum",
+			"careLevel": "Pflegegrad", "zip": "PLZ", "city": "Ort", "insuranceNumber": "Versichertennummer"}
+		if len(suggested) != len(want) {
+			t.Fatalf("suggested mapping = %v, want %v", suggested, want)
+		}
+		for field, column := range want {
+			if suggested[field] != column {
+				t.Fatalf("suggested mapping = %v, want %v", suggested, want)
+			}
+		}
+
+		mapping := map[string]string{"street": "Straße / Hausnummer", "phone": "Telefon Kunde"}
+		for field, column := range want {
+			mapping[field] = column
+		}
+		manual := sampleImport(t, office, "clients", true, windows, sampleFile(t, windows), mapping, "").expectStatus(t, http.StatusOK).object(t)
+		if manual["errorCount"] != 0.0 {
+			t.Fatalf("manual mapping has errors: %v", manual["errors"])
+		}
+		firstRow := manual["rows"].([]any)[0].(map[string]any)
+		if firstRow["Straße"] != "Thomasstraße 18" || firstRow["Telefon"] != "02353-000101" || firstRow["Geburtsdatum"] != "1942-03-14" {
+			t.Fatalf("preview row = %v", firstRow)
+		}
+
+		// Preset: save the mapping, then import with the preset alone.
+		presetName := "Matthias Kunden " + run
+		presetID := savePreset(t, office, "clients", presetName, mapping)
+		if !presetNamed(t, office, "clients", presetName) {
+			t.Fatalf("preset list does not name %q", presetName)
+		}
+		viaPreset := sampleImport(t, office, "clients", true, windows, sampleFile(t, windows), nil, presetID).expectStatus(t, http.StatusOK).object(t)
+		if fmt.Sprint(viaPreset["mapping"]) != fmt.Sprint(manual["mapping"]) {
+			t.Fatalf("preset mapping = %v, want %v", viaPreset["mapping"], manual["mapping"])
+		}
+
+		result := sampleImport(t, office, "clients", false, windows, sampleFile(t, windows), nil, presetID).expectStatus(t, http.StatusOK).object(t)
+		if result["imported"] != 20.0 {
+			t.Fatalf("imported = %v, want 20", result["imported"])
+		}
+
+		for _, row := range sample {
+			var found map[string]any
+			for _, client := range clientsNamed(t, office, row["Nachname"]) {
+				if client["firstName"] == row["Vorname"] && client["lastName"] == row["Nachname"] {
+					found = office.must(t, http.StatusOK, "GET", "/api/v1/clients/"+client["id"].(string), nil).object(t)
+				}
+			}
+			who := row["Vorname"] + " " + row["Nachname"]
+			if found == nil {
+				t.Fatalf("%s was not imported", who)
+			}
+			street, _ := found["street"].(string)
+			checks := map[string][2]any{
+				"birthDate":       {strings.TrimSuffix(fmt.Sprint(found["birthDate"]), "T00:00:00Z"), isoDay(row["Geburtsdatum"])},
+				"careLevel":       {fmt.Sprint(found["careLevel"]), row["Pflegegrad"]},
+				"street":          {street, row["Straße / Hausnummer"]},
+				"zip":             {found["zip"], row["PLZ"]},
+				"city":            {found["city"], row["Ort"]},
+				"phone":           {found["phone"], row["Telefon Kunde"]},
+				"insuranceNumber": {found["insuranceNumber"], row["Versichertennummer"]},
+				"status":          {found["status"], "active"},
+				"billingMode":     {found["billingMode"], "private"},
+			}
+			if row["Krankenkasse"] == "Privatversichert" {
+				// Privatversichert has no insurance number; the client is created without one.
+				checks["insuranceNumber"] = [2]any{found["insuranceNumber"], ""}
+			}
+			for field, pair := range checks {
+				if pair[0] != pair[1] {
+					t.Errorf("%s: %s = %q, want %q", who, field, pair[0], pair[1])
+				}
+			}
+
+			// Gaps: these columns have no field in the client import.
+			// Krankenkasse -> payer, Angehöriger (+ Beziehung, Telefon, Anschrift, E-Mail) -> contacts.
+			if id, _ := found["payerId"].(string); id != "" {
+				t.Errorf("%s: payerId = %v; Krankenkasse is now imported, update the gap list", who, found["payerId"])
+			}
+			if contacts, _ := found["contacts"].([]any); len(contacts) != 0 {
+				t.Errorf("%s: contacts = %v; relatives are now imported, update the gap list", who, contacts)
+			}
+		}
+		for _, name := range []string{"Müller", "Krüger", "Köhler", "Schröder", "Braun"} {
+			if len(clientsNamed(t, office, name)) == 0 {
+				t.Errorf("no imported client named %s", name)
+			}
+		}
+		if len(clientsNamed(t, office, "Karl-Heinz")) == 0 && len(clientsNamed(t, office, "Fischer")) == 0 {
+			t.Error("Karl-Heinz Fischer is missing")
+		}
+
+		// A second import of the same file is refused as duplicates; nothing is added.
+		before := len(clientsNamed(t, office, "Schmidt"))
+		for _, file := range []string{windows, withBOM} {
+			again := sampleImport(t, office, "clients", false, file, sampleFile(t, file), nil, presetID).expectStatus(t, http.StatusUnprocessableEntity).object(t)
+			if again["errorRows"] != 20.0 {
+				t.Fatalf("%s: second import flags %v rows, want 20: %v", file, again["errorRows"], again["errors"])
+			}
+			// Row 7 is Gerda Schmidt, Privatversichert without a number: found by name and birth date.
+			if issue := issueAt(t, again, 7); issue["reason"] != "Kunde existiert bereits" {
+				t.Fatalf("%s: row 7 = %v", file, issue)
+			}
+		}
+		if after := len(clientsNamed(t, office, "Schmidt")); after != before {
+			t.Fatalf("a refused import changed the client list (Schmidt: %d -> %d)", before, after)
+		}
+	})
+
+	t.Run("Mitarbeiterinnen", func(t *testing.T) {
+		const windows, withBOM = "mitarbeiterinnen-windows1252.csv", "mitarbeiterinnen-utf8-bom.csv"
+		sample := sampleRows(t, windows)
+		if len(sample) != 10 {
+			t.Fatalf("fixture holds %d employees, want 10", len(sample))
+		}
+		// example.com addresses belong to the sample; a per-run domain keeps reruns from colliding.
+		unique := func(data []byte) []byte {
+			return bytes.ReplaceAll(data, []byte("@example.com"), []byte("@"+run+".example.com"))
+		}
+		emailOf := func(row map[string]string) string {
+			return strings.Replace(row["E-Mail"], "@example.com", "@"+run+".example.com", 1)
+		}
+		var emails []string
+		for _, row := range sample {
+			emails = append(emails, emailOf(row))
+		}
+		t.Cleanup(func() {
+			blockLogins(t, office, emails)
+			for _, row := range sample {
+				for _, employee := range employeesNamed(t, office, row["Nachname"]) {
+					if employee["firstName"] == row["Vorname"] && employee["lastName"] == row["Nachname"] {
+						eraseRecord(t, office, "employees", employee["id"].(string), fullName(employee))
+						office.send(t, "PUT", "/api/v1/employees/"+employee["id"].(string), map[string]any{"active": false}, nil)
+					}
+				}
+			}
+		})
+
+		first := sampleImport(t, office, "employees", true, windows, unique(sampleFile(t, windows)), nil, "").expectStatus(t, http.StatusOK).object(t)
+		bom := sampleImport(t, office, "employees", true, withBOM, unique(sampleFile(t, withBOM)), nil, "").expectStatus(t, http.StatusOK).object(t)
+		if first["input"] != "windows-1252" || bom["input"] != "utf-8-bom" {
+			t.Fatalf("encodings = %v/%v", first["input"], bom["input"])
+		}
+		if fmt.Sprint(first["rows"]) != fmt.Sprint(bom["rows"]) || first["totalRows"] != 10.0 || first["errorCount"] != 0.0 {
+			t.Fatalf("preview differs between encodings or has errors: %v | %v", first, bom)
+		}
+
+		// Suggested from the headers: no Urlaubstage ("Urlaubstage (5-Tage-Woche)"), and the
+		// home city "Ort" lands in Standort, the only field that carries an "Ort" alias.
+		suggested := first["mapping"].(map[string]any)
+		for field, column := range map[string]string{"lastName": "Nachname", "firstName": "Vorname", "email": "E-Mail",
+			"employmentType": "Beschäftigungsart", "weeklyHours": "Wochenstunden", "startDate": "Eintrittsdatum", "location": "Ort"} {
+			if suggested[field] != column {
+				t.Fatalf("suggested %s = %v, want %s (all: %v)", field, suggested[field], column, suggested)
+			}
+		}
+		if _, ok := suggested["vacationDays"]; ok {
+			t.Fatalf("vacation days are suggested now: %v", suggested)
+		}
+
+		mapping := map[string]string{"vacationDays": "Urlaubstage (5-Tage-Woche)"}
+		for field, column := range suggested {
+			mapping[field] = column.(string)
+		}
+		presetName := "Matthias Mitarbeiterinnen " + run
+		presetID := savePreset(t, office, "employees", presetName, mapping)
+		if !presetNamed(t, office, "employees", presetName) {
+			t.Fatalf("preset list does not name %q", presetName)
+		}
+		viaPreset := sampleImport(t, office, "employees", true, windows, unique(sampleFile(t, windows)), nil, presetID).expectStatus(t, http.StatusOK).object(t)
+		if viaPreset["mapping"].(map[string]any)["vacationDays"] != "Urlaubstage (5-Tage-Woche)" {
+			t.Fatalf("preset mapping = %v", viaPreset["mapping"])
+		}
+
+		result := sampleImport(t, office, "employees", false, windows, unique(sampleFile(t, windows)), nil, presetID).expectStatus(t, http.StatusOK).object(t)
+		if result["imported"] != 10.0 || result["accounts"] != 10.0 {
+			t.Fatalf("result = %v, want 10 employees and 10 accounts", result)
+		}
+		links, _ := result["invitationLinks"].([]any)
+		if len(links) != 10 {
+			t.Fatalf("the answer holds %d invitation links, want 10", len(links))
+		}
+		linked := map[string]map[string]any{}
+		for _, entry := range links {
+			link := entry.(map[string]any)
+			linked[fmt.Sprint(link["email"])] = link
+		}
+
+		users := map[string]map[string]any{}
+		for _, user := range office.must(t, http.StatusOK, "GET", "/api/v1/users", nil).items(t) {
+			users[fmt.Sprint(user["email"])] = user
+		}
+		types := map[string]string{"Teilzeit": "part_time", "Geringfügig": "minijob"}
+		for _, row := range sample {
+			who := row["Vorname"] + " " + row["Nachname"]
+			email := emailOf(row)
+			link := linked[email]
+			if link == nil || link["name"] != who || link["expiresAt"] == "" {
+				t.Errorf("%s: invitation link = %v", who, link)
+			} else if delivery := fmt.Sprint(link["delivery"]); link["token"] == nil && !strings.Contains(delivery, "sent") {
+				t.Errorf("%s: link was neither returned nor delivered: %v", who, link)
+			}
+			if user := users[email]; user == nil || user["hasPassword"] != false || !strings.Contains(fmt.Sprint(user["roles"]), "betreuungskraft") {
+				t.Errorf("%s: login = %v", who, user)
+			}
+
+			var found map[string]any
+			for _, employee := range employeesNamed(t, office, row["Nachname"]) {
+				if employee["firstName"] == row["Vorname"] && employee["lastName"] == row["Nachname"] {
+					found = office.must(t, http.StatusOK, "GET", "/api/v1/employees/"+employee["id"].(string), nil).object(t)
+				}
+			}
+			if found == nil {
+				t.Errorf("%s was not imported", who)
+				continue
+			}
+			hours, days := fmt.Sprint(found["weeklyHours"]), fmt.Sprint(found["vacationDays"])
+			checks := map[string][2]any{
+				"email":          {found["email"], email},
+				"employmentType": {found["employmentType"], types[row["Beschäftigungsart"]]},
+				"weeklyHours":    {hours, row["Wochenstunden"]},
+				"vacationDays":   {days, row["Urlaubstage (5-Tage-Woche)"]},
+				"startDate":      {strings.TrimSuffix(fmt.Sprint(found["startDate"]), "T00:00:00Z"), isoDay(row["Eintrittsdatum"])},
+				"location":       {found["location"], row["Ort"]},
+				"active":         {found["active"], true},
+			}
+			for field, pair := range checks {
+				if pair[0] != pair[1] {
+					t.Errorf("%s: %s = %v, want %v", who, field, pair[0], pair[1])
+				}
+			}
+
+			// Gaps: no field in the employee import or model for these columns.
+			// Beschäftigtennummer, Geburtsdatum, Straße/PLZ (home address), Befristet bis,
+			// Grundlohn, Zulage §45b, Gesamtlohn, Monatsstunden, Monatsbrutto.
+			if found["exitDate"] != nil {
+				t.Errorf("%s: exitDate = %v; Befristet bis is now imported, update the gap list", who, found["exitDate"])
+			}
+			if found["homeAddress"] != "" {
+				t.Errorf("%s: homeAddress = %v; the home address is now imported, update the gap list", who, found["homeAddress"])
+			}
+		}
+		for _, name := range []string{"Krüger", "Schulte", "Hoffmeister"} {
+			if len(employeesNamed(t, office, name)) == 0 {
+				t.Errorf("no imported employee named %s", name)
+			}
+		}
+
+		// A second import of the same file is refused: the e-mail addresses are taken.
+		for _, file := range []string{windows, withBOM} {
+			again := sampleImport(t, office, "employees", false, file, unique(sampleFile(t, file)), nil, presetID).expectStatus(t, http.StatusUnprocessableEntity).object(t)
+			if again["errorRows"] != 10.0 {
+				t.Fatalf("%s: second import flags %v rows, want 10: %v", file, again["errorRows"], again["errors"])
+			}
+			if issue := issueAt(t, again, 1); issue["reason"] != "E-Mail-Adresse schon vergeben" {
+				t.Fatalf("%s: row 1 = %v", file, issue)
+			}
+		}
+	})
+
+	t.Run("Excel-Datei", func(t *testing.T) {
+		// Gap: .xlsx is not a CSV. The importer reads the zip container as text and finds no header.
+		res := sampleImport(t, office, "clients", true, "matthias-testdaten.xlsx", sampleFile(t, "matthias-testdaten.xlsx"), nil, "")
+		if res.status == http.StatusOK {
+			t.Fatalf(".xlsx is accepted now; cover it with the sample file: %s", res.body)
+		}
+		t.Logf(".xlsx upload: %d %s", res.status, res.body)
+	})
+}
