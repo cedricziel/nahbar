@@ -106,7 +106,7 @@ void main() {
     final touch = TargetPlatformVariant.only(TargetPlatform.iOS);
 
     Future<void> pump(WidgetTester tester) =>
-        pumpAt(tester, const Size(1200, 700), const SchedulePage());
+        pumpAt(tester, const Size(1200, 900), const SchedulePage());
 
     // Story: bedienbare-oberflaeche: Dienstplan auf dem Tablet scrollen
     testWidgets('a swipe over a slot scrolls the plan', (tester) async {

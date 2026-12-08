@@ -213,7 +213,12 @@ void main() {
         await settle(tester);
         await showMonday();
 
-        expect(requests.last.queryParameters['weekStart'], apiDate(nextMonday));
+        expect(
+          requests
+              .lastWhere((r) => r.path == '/schedule')
+              .queryParameters['weekStart'],
+          apiDate(nextMonday),
+        );
         expect(planned('a2', 'Berta Schmidt'), findsOneWidget);
         expect(planned('a1', 'Anna Müller'), findsNothing);
       });

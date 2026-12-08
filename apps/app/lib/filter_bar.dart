@@ -41,6 +41,68 @@ class MonthStepper extends StatelessWidget {
   }
 }
 
+/// Steps through calendar weeks with previous and next buttons and a "Heute"
+/// button; [week] and the value passed to [onChanged] are Mondays. A [label]
+/// follows the buttons, [enabled] false greys them out while a load runs.
+class WeekStepper extends StatelessWidget {
+  const WeekStepper({
+    super.key,
+    required this.week,
+    required this.onChanged,
+    this.label,
+    this.enabled = true,
+  });
+
+  final DateTime week;
+  final ValueChanged<DateTime> onChanged;
+  final String? label;
+  final bool enabled;
+
+  /// The Monday of the week that contains [day].
+  static DateTime mondayOf(DateTime day) =>
+      DateTime(day.year, day.month, day.day - (day.weekday - 1));
+
+  DateTime _shifted(int weeks) =>
+      DateTime(week.year, week.month, week.day + weeks * 7);
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton(
+          key: const Key('week-prev'),
+          tooltip: 'Vorherige Woche',
+          onPressed: enabled ? () => onChanged(_shifted(-1)) : null,
+          icon: const Icon(Icons.chevron_left, size: AppIconSize.lg),
+        ),
+        TextButton(
+          key: const Key('week-today'),
+          onPressed: enabled ? () => onChanged(mondayOf(DateTime.now())) : null,
+          child: const Text('Heute'),
+        ),
+        IconButton(
+          key: const Key('week-next'),
+          tooltip: 'Nächste Woche',
+          onPressed: enabled ? () => onChanged(_shifted(1)) : null,
+          icon: const Icon(Icons.chevron_right, size: AppIconSize.lg),
+        ),
+        if (label case final text?)
+          Flexible(
+            child: Padding(
+              padding: const EdgeInsets.only(left: AppSpacing.sm),
+              child: Text(
+                text,
+                style: AppText.label,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
 /// A labelled drop-down whose first entry, with the empty value, means "all".
 class FilterDropdown extends StatelessWidget {
   const FilterDropdown({

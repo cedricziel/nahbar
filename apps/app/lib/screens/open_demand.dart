@@ -1,0 +1,259 @@
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import '../api_mapping.dart' show apiDate;
+import '../app_state.dart';
+import '../csv_export.dart';
+import '../download.dart';
+import '../filter_bar.dart';
+import '../models.dart';
+import '../nahbar_table.dart';
+import '../open_demand_model.dart';
+import '../theme.dart';
+import '../widgets.dart';
+
+/// The clients whose series do not cover their care demand in one week,
+/// reached from the schedule at [path].
+class OpenDemandPage extends StatefulWidget {
+  const OpenDemandPage({super.key, this.initialWeek, this.state});
+
+  static const path = '/schedule/open-demand';
+
+  /// A day of the week to show; defaults to the current week.
+  final DateTime? initialWeek;
+
+  /// Defaults to the app-wide state; tests pass their own.
+  final AppState? state;
+
+  /// The route of the page for the week of [monday].
+  static String location(DateTime monday) =>
+      Uri(path: path, queryParameters: {'week': apiDate(monday)}).toString();
+
+  @override
+  State<OpenDemandPage> createState() => _OpenDemandPageState();
+}
+
+class _OpenDemandPageState extends State<OpenDemandPage> {
+  late DateTime _week = WeekStepper.mondayOf(
+    widget.initialWeek ?? DateTime.now(),
+  );
+  List<OpenDemand> _rows = const [];
+  Object? _error;
+  bool _loading = true;
+  int _generation = 0;
+
+  AppState get _state => widget.state ?? appState;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final generation = ++_generation;
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final rows = await _state.openDemand(_week);
+      if (!mounted || generation != _generation) return;
+      setState(() {
+        _rows = rows;
+        _loading = false;
+      });
+    } catch (failure) {
+      if (!mounted || generation != _generation) return;
+      setState(() {
+        _error = failure;
+        _loading = false;
+      });
+    }
+  }
+
+  void _setWeek(DateTime week) {
+    setState(() => _week = week);
+    GoRouter.maybeOf(context)?.replace(OpenDemandPage.location(week));
+    _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final monday = _week;
+    final sunday = DateTime(monday.year, monday.month, monday.day + 6);
+    return NahbarTable<OpenDemand>(
+      columns: _columns,
+      rows: _rows,
+      title: 'Offener Bedarf',
+      subtitle: 'Kunden, deren Serien den Bedarf in dieser Woche nicht decken',
+      loading: _loading,
+      error: _error == null
+          ? null
+          : LoadError(
+              title: 'Der offene Bedarf konnte nicht geladen werden.',
+              error: _error,
+              onRetry: _load,
+            ),
+      empty: const EmptyState(
+        icon: Icons.task_alt_outlined,
+        title: 'Alle Kunden mit Bedarf sind eingeplant.',
+        message: 'Wähle eine andere Woche oder setze einen Filter zurück.',
+      ),
+      initialSort: 'name',
+      pageFilters: [
+        WeekStepper(
+          week: monday,
+          onChanged: _setWeek,
+          label:
+              'KW ${isoWeekNumber(monday)} · ${dateShort(monday)} – '
+              '${dateShort(sunday)} ${sunday.year}',
+        ),
+      ],
+      summary: _summary,
+      export: (rows) => _csv(rows, monday),
+      exportSave: _state.saveFile,
+      onRowTap: (context, row) => context.push('/clients/${row.clientId}'),
+      headerBuilder: (context, rows, export) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          PageHeader(
+            title: 'Offener Bedarf',
+            subtitle:
+                '${rows.length} von ${_rows.length} Kunden · '
+                'Betreuungsbedarf je Woche gegen die Serien',
+            actions: [?export],
+          ),
+          const SizedBox(height: AppSpacing.lg),
+        ],
+      ),
+    );
+  }
+}
+
+List<String> _summary(List<OpenDemand> rows) {
+  final minutes = rows
+      .map((row) => row.missingMinutes)
+      .whereType<double>()
+      .fold<double>(0, (sum, value) => sum + value);
+  final unknown = rows.where((row) => !row.durationKnown).length;
+  return [
+    'Gesamt: ${rows.length} Kunden',
+    'Fehlend: ${amountDe(minutes)} Minuten je Woche',
+    if (unknown > 0)
+      'Dauer fehlt bei $unknown ${unknown == 1 ? 'Kunde' : 'Kunden'}',
+  ];
+}
+
+Download _csv(List<OpenDemand> rows, DateTime monday) =>
+    csvDownload('offener-bedarf-${apiDate(monday)}', [
+      CsvTable(
+        [
+          'Kunde',
+          'Ort',
+          'Rhythmus',
+          'Dauer je Besuch (Min.)',
+          'Besuche geplant je Woche',
+          'Besuche benötigt je Woche',
+          'Minuten geplant je Woche',
+          'Minuten benötigt je Woche',
+          'Fehlende Besuche',
+          'Fehlende Minuten',
+        ],
+        [
+          for (final row in rows)
+            [
+              row.clientName,
+              row.city,
+              row.rhythm,
+              row.demand.minutes,
+              CsvNumber(row.plannedVisits, 1),
+              CsvNumber(row.neededVisits, 1),
+              CsvNumber(row.plannedMinutes, 1),
+              if (row.neededMinutes case final needed?)
+                CsvNumber(needed, 1)
+              else
+                null,
+              CsvNumber(row.missingVisits, 1),
+              if (row.missingMinutes case final missing?)
+                CsvNumber(missing, 1)
+              else
+                null,
+            ],
+        ],
+      ),
+    ]);
+
+final _columns = [
+  NahbarTableColumn<OpenDemand>(
+    id: 'name',
+    label: 'Kunde',
+    flex: 3,
+    cell: (_, row) => Text(
+      row.clientName,
+      style: AppText.body.copyWith(fontWeight: FontWeight.w600),
+    ),
+    compare: (a, b) =>
+        a.clientName.toLowerCase().compareTo(b.clientName.toLowerCase()),
+  ),
+  NahbarTableColumn<OpenDemand>(
+    id: 'city',
+    label: 'Ort',
+    flex: 2,
+    cell: (_, row) => Text(row.city),
+    compare: (a, b) => a.city.toLowerCase().compareTo(b.city.toLowerCase()),
+    filterValue: (row) => row.city,
+  ),
+  NahbarTableColumn<OpenDemand>(
+    id: 'rhythm',
+    label: 'Rhythmus',
+    flex: 2,
+    cell: (_, row) => Text(row.rhythm),
+    compare: (a, b) => a.neededVisits.compareTo(b.neededVisits),
+    filterValue: (row) => row.rhythm,
+  ),
+  NahbarTableColumn<OpenDemand>(
+    id: 'duration',
+    label: 'Dauer',
+    cell: (_, row) => row.demand.minutes == null
+        ? const StatusChip('Dauer fehlt', NahbarColors.amber)
+        : Text('${row.demand.minutes} Min.'),
+    compare: (a, b) => (a.demand.minutes ?? 0).compareTo(b.demand.minutes ?? 0),
+  ),
+  NahbarTableColumn<OpenDemand>(
+    id: 'visits',
+    label: 'Besuche (geplant/benötigt)',
+    flex: 2,
+    cell: (_, row) =>
+        Text('${amountDe(row.plannedVisits)} / ${amountDe(row.neededVisits)}'),
+    compare: (a, b) => a.missingVisits.compareTo(b.missingVisits),
+  ),
+  NahbarTableColumn<OpenDemand>(
+    id: 'minutes',
+    label: 'Minuten (geplant/benötigt)',
+    flex: 2,
+    cell: (_, row) => Text(
+      row.neededMinutes == null
+          ? '${amountDe(row.plannedMinutes)} / –'
+          : '${amountDe(row.plannedMinutes)} / ${amountDe(row.neededMinutes!)}',
+    ),
+    compare: (a, b) => a.plannedMinutes.compareTo(b.plannedMinutes),
+  ),
+  NahbarTableColumn<OpenDemand>(
+    id: 'missing',
+    label: 'Fehlend',
+    flex: 2,
+    cell: (_, row) => Text(_missing(row), style: AppText.label),
+    compare: (a, b) => (a.missingMinutes ?? 0).compareTo(b.missingMinutes ?? 0),
+  ),
+];
+
+String _missing(OpenDemand row) {
+  final visits = row.missingVisits;
+  final parts = [
+    if (visits > 0) '${amountDe(visits)} ${visits == 1 ? 'Besuch' : 'Besuche'}',
+    if (row.missingMinutes case final minutes? when minutes > 0)
+      '${amountDe(minutes)} Min.',
+  ];
+  return parts.isEmpty ? '–' : parts.join(' · ');
+}

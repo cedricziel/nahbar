@@ -53,6 +53,7 @@ and consolidate any copy into the shared implementation.
 | `TimeField`                                        | `date_time_fields.dart` | 24-hour time selection with dial and keyboard entry. Set `clearable` for an optional value |
 | `SeriesRhythmFields`                               | `series_rhythm_fields.dart` | Rhythm of a series: weekly or 14-day with a Monday start week |
 | `MonthStepper`                                    | `filter_bar.dart`    | Month navigation for list pages                              |
+| `WeekStepper`                                     | `filter_bar.dart`    | Week navigation (Mondays) with „Heute“ and an optional label; the schedule and the open demand use it |
 | `FilterDropdown`                                   | `filter_bar.dart`    | Filter with a few fixed values                               |
 | `FilterSearchSelect`                               | `filter_bar.dart`    | Filter with a long or data-driven list                       |
 

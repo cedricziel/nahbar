@@ -1,0 +1,127 @@
+import 'care_demand_model.dart';
+import 'models.dart';
+
+/// A client whose series do not cover the care demand in one week. All figures
+/// are per week: a 14-day series counts half its visits and minutes in every
+/// week, also in the one it does not run in.
+class OpenDemand {
+  const OpenDemand({
+    required this.clientId,
+    required this.clientName,
+    required this.city,
+    required this.demand,
+    required this.neededVisits,
+    required this.plannedVisits,
+    required this.neededMinutes,
+    required this.plannedMinutes,
+  });
+
+  final String clientId;
+  final String clientName;
+  final String city;
+  final CareDemand demand;
+  final double neededVisits;
+  final double plannedVisits;
+
+  /// Null while the client's demand has no duration.
+  final double? neededMinutes;
+  final double plannedMinutes;
+
+  bool get durationKnown => neededMinutes != null;
+
+  double get missingVisits =>
+      (neededVisits - plannedVisits).clamp(0, double.infinity);
+
+  /// Null without a duration, else what the series still lack.
+  double? get missingMinutes => neededMinutes == null
+      ? null
+      : (neededMinutes! - plannedMinutes).clamp(0, double.infinity);
+
+  /// "wöchentlich 2x", "14-tägig", or "Rhythmus fehlt".
+  String get rhythm => demand.rhythmLabel ?? 'Rhythmus fehlt';
+}
+
+/// A count of visits or minutes as the list shows it: whole numbers without
+/// decimals, halves with a comma ("0,5").
+String amountDe(double value) {
+  final text = value == value.roundToDouble()
+      ? value.toStringAsFixed(0)
+      : value.toStringAsFixed(1);
+  return text.replaceAll('.', ',');
+}
+
+/// "1 von 2 Besuchen je Woche" as the spec words it.
+String visitsCoverage(OpenDemand d) {
+  final needed = amountDe(d.neededVisits);
+  return '${amountDe(d.plannedVisits)} von $needed '
+      '${needed == '1' ? 'Besuch' : 'Besuchen'} je Woche';
+}
+
+/// "90 von 180 Minuten je Woche", or null while the duration is unknown.
+String? minutesCoverage(OpenDemand d) => d.neededMinutes == null
+    ? null
+    : '${amountDe(d.plannedMinutes)} von ${amountDe(d.neededMinutes!)} '
+          'Minuten je Woche';
+
+/// The open demand computed from local data, for the demo session. A series
+/// counts when it is active, touches the week of [monday] and belongs to the
+/// client; one running every second week counts half.
+List<OpenDemand> demoOpenDemand(
+  List<Client> clients,
+  List<Assignment> series,
+  DateTime monday,
+) {
+  final weekEnd = DateTime(monday.year, monday.month, monday.day + 6);
+  bool touches(Assignment a) =>
+      (a.validFrom.isEmpty ||
+          DateTime.parse(a.validFrom).compareTo(weekEnd) <= 0) &&
+      (a.validTo.isEmpty || DateTime.parse(a.validTo).compareTo(monday) >= 0);
+  int minutesOf(Assignment a) => _clock(a.end) - _clock(a.start);
+
+  final open = <OpenDemand>[];
+  for (final client in clients) {
+    final demand = client.careDemand;
+    final visits = demand?.visits;
+    final interval = demand?.intervalWeeks;
+    if (client.status != 'active' ||
+        demand == null ||
+        visits == null ||
+        interval == null) {
+      continue;
+    }
+    final mine = series.where((a) => a.clientId == client.id && touches(a));
+    final plannedVisits = mine.fold<double>(
+      0,
+      (sum, a) => sum + 1 / a.intervalWeeks,
+    );
+    final plannedMinutes = mine.fold<double>(
+      0,
+      (sum, a) => sum + minutesOf(a) / a.intervalWeeks,
+    );
+    final neededVisits = visits / interval;
+    final minutes = demand.minutes;
+    final neededMinutes = minutes == null ? null : neededVisits * minutes;
+    if (plannedVisits < neededVisits ||
+        (neededMinutes != null && plannedMinutes < neededMinutes)) {
+      open.add(
+        OpenDemand(
+          clientId: client.id,
+          clientName: client.name,
+          city: client.city,
+          demand: demand,
+          neededVisits: neededVisits,
+          plannedVisits: plannedVisits,
+          neededMinutes: neededMinutes,
+          plannedMinutes: plannedMinutes,
+        ),
+      );
+    }
+  }
+  open.sort((a, b) => a.clientName.compareTo(b.clientName));
+  return open;
+}
+
+int _clock(String time) {
+  final parts = time.split(':');
+  return int.parse(parts[0]) * 60 + int.parse(parts[1]);
+}

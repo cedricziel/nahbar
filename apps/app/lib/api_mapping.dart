@@ -4,6 +4,7 @@ import 'care_demand_model.dart';
 import 'client_absence_model.dart';
 import 'models.dart';
 import 'notice_model.dart';
+import 'open_demand_model.dart';
 import 'dashboard_model.dart';
 import 'utilization_model.dart';
 import 'work_day_model.dart';
@@ -88,6 +89,22 @@ CareDemand? careDemandFromJson(Object? value) {
   );
   return demand.isEmpty ? null : demand;
 }
+
+/// One row of the open care demand answer.
+OpenDemand openDemandFromJson(Json row) => OpenDemand(
+  clientId: row.text('clientId'),
+  clientName: row.text('clientName'),
+  city: row.text('city'),
+  demand: CareDemand(
+    visits: row.integer('visits'),
+    intervalWeeks: row.integer('intervalWeeks'),
+    minutes: (row['minutes'] as num?)?.toInt(),
+  ),
+  neededVisits: row.decimal('neededVisitsPerWeek'),
+  plannedVisits: row.decimal('plannedVisitsPerWeek'),
+  neededMinutes: (row['neededMinutesPerWeek'] as num?)?.toDouble(),
+  plannedMinutes: row.decimal('plannedMinutesPerWeek'),
+);
 
 Json careDemandToJson(CareDemand? demand) => {
   'visits': demand?.visits,
