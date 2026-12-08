@@ -148,3 +148,20 @@ func TestGermanParsers(t *testing.T) {
 		}
 	}
 }
+
+// Matthias will most likely upload the .xlsx he has; the importer reads CSV
+// only and must say so instead of reporting a column count of the zip bytes.
+func TestReadRefusesExcelWorkbooks(t *testing.T) {
+	for name, data := range map[string][]byte{
+		"xlsx": append([]byte("PK\x03\x04"), bytes.Repeat([]byte{0, 1, 2, ';'}, 64)...),
+		"xls":  append([]byte{0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1}, bytes.Repeat([]byte{0, 1, 2, ';'}, 64)...),
+	} {
+		_, err := Read(data)
+		if !errors.Is(err, ErrExcelWorkbook) {
+			t.Errorf("%s: err = %v, want ErrExcelWorkbook", name, err)
+		}
+	}
+	if !strings.Contains(ErrExcelWorkbook.Error(), "CSV") {
+		t.Errorf("message %q does not name CSV as the way out", ErrExcelWorkbook)
+	}
+}
