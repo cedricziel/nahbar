@@ -174,6 +174,7 @@ void main() {
   }
 
   for (final width in [320.0, 1280.0]) {
+    // Story: monatsabrechnung: Schmale Ansicht
     testWidgets(
       'lists the month by payer with blockers at ${width.toInt()} px',
       (tester) async {
@@ -246,6 +247,7 @@ void main() {
     expect(backend.saved, hasLength(2));
   });
 
+  // Story: monatsabrechnung: Ohne Ausstellrecht
   testWidgets('without the right to issue there is no run', (tester) async {
     final backend = _Backend(
       permissions: ['rechnungen.lesen:alle', 'rechnungen.erstellen'],
