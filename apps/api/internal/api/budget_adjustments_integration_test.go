@@ -5,6 +5,8 @@ import (
 	"time"
 )
 
+// Story: budgetkonto: Neukunde mit Restguthaben
+// Story: budgetkonto: Leistungen eines anderen Anbieters
 func TestOpeningCarryOverAndExternalUse(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -13,7 +15,7 @@ func TestOpeningCarryOverAndExternalUse(t *testing.T) {
 	path := "/api/v1/clients/" + fx.ClientID + "/budget-adjustments"
 
 	account := e.expect(t, 201, "POST", path, office, map[string]any{"kind": "carry_over", "year": 2026, "amountCents": 30000, "note": "Laut Pflegekasse"})
-	if account["carryOverCents"] != 30000.0 || account["year"] != 2026.0 {
+	if account["carryOverCents"] != 30000.0 || account["year"] != 2026.0 || account["carryOverExpiresOn"] != "2026-06-30" {
 		t.Fatalf("after the carry-over: %v", account)
 	}
 	account = e.expect(t, 201, "POST", path, office, map[string]any{
@@ -44,6 +46,7 @@ func TestOpeningCarryOverAndExternalUse(t *testing.T) {
 	}
 }
 
+// Story: budgetkonto: Leistungen eines anderen Anbieters
 func TestExternalUseCountsWhenIssuing(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -60,6 +63,7 @@ func TestExternalUseCountsWhenIssuing(t *testing.T) {
 	}
 }
 
+// Story: budgetkonto: Ohne Berechtigung
 func TestBudgetAdjustmentRefusals(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)

@@ -15,6 +15,9 @@ func payment(cents int, date string) map[string]any {
 	return map[string]any{"kind": "payment", "amountCents": cents, "date": date, "method": "ueberweisung", "reference": "RE-Test"}
 }
 
+// Story: zahlungseingang: Teilzahlung
+// Story: zahlungseingang: Ausgleich durch zweite Zahlung
+// Story: zahlungseingang: Überzahlung
 func TestPartialPaymentsSettleTheInvoice(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -49,6 +52,8 @@ func TestPartialPaymentsSettleTheInvoice(t *testing.T) {
 	}
 }
 
+// Story: zahlungseingang: Kasse kürzt
+// Story: zahlungseingang: Kürzung ohne Grund
 func TestCutSettlesTheRestAndNeedsAReason(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -67,6 +72,7 @@ func TestCutSettlesTheRestAndNeedsAReason(t *testing.T) {
 	}
 }
 
+// Story: zahlungseingang: Falsche Zahlung löschen
 func TestDeletingAPaymentReopensTheInvoice(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -112,6 +118,7 @@ func TestPaymentsAreRefusedWhereNothingIsOwed(t *testing.T) {
 	e.book(t, 404, foreign.Tokens["office"], issued, payment(100, "2026-11-10"))
 }
 
+// Story: zahlungseingang: Restbetrag nach Teilzahlung
 func TestPayRecordsTheOpenAmount(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -133,6 +140,9 @@ func TestPayRecordsTheOpenAmount(t *testing.T) {
 	}
 }
 
+// Story: mahnwesen: Teilzahlung
+// Story: mahnwesen: Mahnung nach Teilzahlung
+// Story: mahnwesen: Ausgleich durch Kürzung
 func TestDunningUsesTheOpenAmount(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -158,6 +168,7 @@ func TestDunningUsesTheOpenAmount(t *testing.T) {
 	}
 }
 
+// Story: budgetkonto: Kasse kürzt
 func TestCutsReduceTheBudgetUse(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
