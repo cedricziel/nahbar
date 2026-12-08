@@ -34,6 +34,9 @@ func (e *itEnv) seedExportInvoices(t *testing.T, fx tenantFx) {
 
 const marchExport = "/api/v1/invoices/export?from=2026-03-01&to=2026-03-31&format="
 
+// Story: buchhaltungsexport: Zeitraum mit Storno
+// Story: buchhaltungsexport: Anderer Mandant
+// Story: buchhaltungsexport: Private Rechnung
 func TestInvoiceExportCSVListsIssuedInvoicesOfThePeriod(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -68,6 +71,8 @@ func TestInvoiceExportCSVListsIssuedInvoicesOfThePeriod(t *testing.T) {
 	}
 }
 
+// Story: buchhaltungsexport: Storno als Gegenbuchung
+// Story: buchhaltungsexport: Beraternummer ändern
 func TestInvoiceExportDATEVMatchesGoldenFile(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -99,6 +104,18 @@ func TestInvoiceExportDATEVMatchesGoldenFile(t *testing.T) {
 	if got != string(want) {
 		t.Fatalf("DATEV export mismatch\ngot:\n%s\nwant:\n%s", got, want)
 	}
+	var debit, credit []string
+	for _, line := range strings.Split(got, "\n") {
+		switch {
+		case strings.HasPrefix(line, `30,00;"S"`) && strings.Contains(line, `"RE-2026-0003"`):
+			debit = strings.Split(line, ";")
+		case strings.HasPrefix(line, `30,00;"H"`):
+			credit = strings.Split(line, ";")
+		}
+	}
+	if debit == nil || credit == nil || debit[10] != credit[10] || credit[10] != `"RE-2026-0003"` || credit[11] != `"ST-2026-0001"` {
+		t.Fatalf("want the 30,00 invoice in Soll and its credit note in Haben under the same Belegfeld 1\ndebit %v\ncredit %v", debit, credit)
+	}
 }
 
 func TestInvoiceExportValidatesParameters(t *testing.T) {
@@ -109,10 +126,37 @@ func TestInvoiceExportValidatesParameters(t *testing.T) {
 		"from=2026-03-01&to=2026-03-31&format=xlsx",
 		"from=2026-03-31&to=2026-03-01&format=csv",
 		"from=2026-03&to=2026-03-31&format=csv",
-		"from=2025-12-01&to=2026-01-31&format=datev", // DATEV batches stay within one fiscal year
 	} {
 		e.expect(t, 400, "GET", "/api/v1/invoices/export?"+q, office, nil)
 	}
-	e.expect(t, 403, "GET", marchExport+"csv", fx.Tokens["teamlead"], nil)
-	e.expect(t, 403, "GET", marchExport+"csv", fx.Tokens["client"], nil)
+}
+
+// Story: buchhaltungsexport: Jahreswechsel
+func TestDATEVExportRefusesAPeriodAcrossTheYearEnd(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	e.seedExportInvoices(t, fx)
+	const period = "/api/v1/invoices/export?from=2025-12-01&to=2026-01-31&format="
+
+	e.expect(t, 400, "GET", period+"datev", fx.Tokens["office"], nil)
+
+	// The CSV has no fiscal-year limit.
+	if rec := e.raw("GET", period+"csv", fx.Tokens["office"]); rec.Code != 200 {
+		t.Fatalf("csv across the year end: %d", rec.Code)
+	}
+}
+
+// Story: buchhaltungsexport: Unberechtigte Rolle
+func TestInvoiceExportIsRefusedToTeamLeadAndClient(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	e.seedExportInvoices(t, fx)
+	for _, role := range []string{"teamlead", "client"} {
+		for _, format := range []string{"csv", "datev"} {
+			e.expect(t, 403, "GET", marchExport+format, fx.Tokens[role], nil)
+		}
+	}
+	if n := e.scalar(t, `SELECT count(*)::text FROM audit_log WHERE tenant_id=$1 AND action='export' AND entity='invoice'`, fx.ID); n != "0" {
+		t.Fatalf("%s refused exports reached the audit trail", n)
+	}
 }

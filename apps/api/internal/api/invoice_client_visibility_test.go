@@ -5,6 +5,8 @@ import (
 	"time"
 )
 
+// Story: rechnungsstellung-kundensicht: Liste ohne Entwürfe
+// Story: rechnungsstellung-kundensicht: Entwurf direkt aufrufen
 func TestClientSeesNoDraftInvoices(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -34,4 +36,25 @@ func TestClientSeesNoDraftInvoices(t *testing.T) {
 		}
 	}
 	e.expect(t, 200, "GET", "/api/v1/invoices/"+issued, client, nil)
+}
+
+// Story: rechnungsstellung-kundensicht: Ausgestellte Rechnung bleibt sichtbar
+func TestIssuedDraftAppearsForTheClient(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	e.setBankDetails(t, fx.ID)
+	office, client := fx.Tokens["office"], fx.Tokens["client"]
+	e.addVisit(t, fx, fx.ClientID, "completed", march, 60)
+	id := e.expect(t, 201, "POST", "/api/v1/invoices/generate", office, generateMarch(fx.ClientID))["id"].(string)
+	if items := e.expect(t, 200, "GET", "/api/v1/invoices", client, nil)["items"].([]any); len(items) != 0 {
+		t.Fatalf("client list before issuing = %v, want it empty", items)
+	}
+
+	e.expect(t, 200, "POST", "/api/v1/invoices/"+id+"/issue", office, nil)
+
+	items := e.expect(t, 200, "GET", "/api/v1/invoices", client, nil)["items"].([]any)
+	if len(items) != 1 || items[0].(map[string]any)["id"] != id {
+		t.Fatalf("client list after issuing = %v, want the invoice", items)
+	}
+	e.expect(t, 200, "GET", "/api/v1/invoices/"+id, client, nil)
 }

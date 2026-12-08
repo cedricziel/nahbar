@@ -5,6 +5,7 @@ import (
 	"testing"
 )
 
+// Story: buchhaltungsexport: Pflegedienstleitung ändert Einstellungen
 func TestDATEVSettingsDefaultsAndValidation(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -15,6 +16,9 @@ func TestDATEVSettingsDefaultsAndValidation(t *testing.T) {
 	}
 	valid := map[string]int{"consultantNumber": 1001, "clientNumber": 1, "revenueAccount": 4100, "debtorAccount": 10000}
 	e.expect(t, 403, "PUT", "/api/v1/invoices/export/settings", fx.Tokens["pdl"], valid)
+	if after := e.expect(t, 200, "GET", "/api/v1/invoices/export/settings", fx.Tokens["pdl"], nil); after["revenueAccount"] != 8100.0 {
+		t.Fatalf("settings changed by a refused request: %v", after)
+	}
 	for field, bad := range map[string]int{"consultantNumber": 1000, "clientNumber": 0, "revenueAccount": 999, "debtorAccount": 9999} {
 		body := maps.Clone(valid)
 		body[field] = bad
