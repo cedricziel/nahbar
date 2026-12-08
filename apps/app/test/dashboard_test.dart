@@ -6,12 +6,13 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:nahbar/api_client.dart';
 import 'package:nahbar/app_state.dart';
 import 'package:nahbar/download.dart';
+import 'package:nahbar/models.dart';
 import 'package:nahbar/screens/dashboard.dart';
 
 import 'support/csv_capture.dart';
 import 'support/me.dart';
 
-Map<String, dynamic> _summary(String? team) => {
+Map<String, dynamic> _summary(String? team, List<String> locations) => {
   'month': '2027-02',
   'activeClients': team == null ? 12 : 4,
   'activeEmployees': team == null ? 6 : 2,
@@ -31,13 +32,15 @@ Map<String, dynamic> _summary(String? team) => {
     },
   ],
   'teams': ['Team A', 'Team B'],
-  'locations': <String>[],
+  'locations': locations,
   'calculatedAt': '2027-02-20T10:00:00Z',
 };
 
 Future<({AppState state, List<RequestOptions> requests})> _connect({
   String role = 'office',
   FileSaver? saver,
+  List<String> locations = const [],
+  List<Map<String, dynamic>> visits = const [],
 }) async {
   final requests = <RequestOptions>[];
   final dio = Dio();
@@ -57,7 +60,8 @@ Future<({AppState state, List<RequestOptions> requests})> _connect({
             'tenantName': 'Testbetrieb',
             'team': '',
           },
-          '/dashboard' => _summary(team),
+          '/dashboard' => _summary(team, locations),
+          '/visits' => {'items': visits},
           '/utilization' => {
             'items': [
               {
@@ -320,6 +324,73 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('ZIEL /invoices?status=issued'), findsOneWidget);
+      });
+
+      // Story: reporting: Offene Rechnungen öffnen
+      testWidgets('open invoices carry the chosen team and location', (
+        tester,
+      ) async {
+        final env = (await tester.runAsync(
+          () => _connect(locations: ['Köln', 'Düsseldorf']),
+        ))!;
+        await _pump(tester, env.state, width);
+        await tester.tap(find.byKey(const Key('team-filter')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Team B').last);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('location-filter')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Köln').last);
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('tile-invoices')));
+        await tester.pumpAndSettle();
+
+        final target = Uri(
+          path: '/invoices',
+          queryParameters: {
+            'status': 'issued',
+            'team': 'Team B',
+            'location': 'Köln',
+          },
+        );
+        expect(find.text('ZIEL $target'), findsOneWidget);
+      });
+
+      // Story: reporting: Laufende Einsätze
+      testWidgets('a visit under way shows "Läuft" with start and employee', (
+        tester,
+      ) async {
+        final start = DateTime.now().subtract(const Duration(minutes: 30));
+        final env = (await tester.runAsync(
+          () => _connect(
+            visits: [
+              {
+                'id': 'v-run',
+                'clientId': 'c1',
+                'clientName': 'Karl Kunde',
+                'employeeName': 'Anna Weiss',
+                'serviceName': 'Einzelbetreuung',
+                'plannedStart': start.toUtc().toIso8601String(),
+                'plannedEnd': start
+                    .add(const Duration(hours: 1))
+                    .toUtc()
+                    .toIso8601String(),
+                'actualStart': start.toUtc().toIso8601String(),
+                'status': 'in_progress',
+                'publishState': 'published',
+              },
+            ],
+          ),
+        ))!;
+        await _pump(tester, env.state, width);
+
+        expect(find.text('Läuft'), findsOneWidget);
+        expect(find.text('Einzelbetreuung · Anna Weiss'), findsOneWidget);
+        expect(
+          find.text(timeDe(env.state.visits.single.start)),
+          findsOneWidget,
+        );
       });
 
       testWidgets('utilization carries month and team into its view', (

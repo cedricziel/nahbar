@@ -223,6 +223,29 @@ void main() {
       });
     }
 
+    for (final width in [320.0, 1280.0]) {
+      // Story: reporting: Feldkraft öffnet Dashboard
+      testWidgets('a field worker opening the dashboard gets the own day and '
+          'week at $width px', (tester) async {
+        playRole('betreuungskraft');
+        tester.view.physicalSize = Size(width, 900);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final router = createRouter('/dashboard');
+        addTearDown(router.dispose);
+        await tester.pumpWidget(
+          MaterialApp.router(theme: buildNahbarTheme(), routerConfig: router),
+        );
+        await tester.pumpAndSettle();
+
+        expect(router.state.uri.path, '/field');
+        expect(find.text('Heute'), findsWidgets);
+        expect(find.text('Woche'), findsWidgets);
+        expect(find.byType(AdminShell), findsNothing);
+        expect(find.text('Aktive Kunden'), findsNothing);
+      });
+    }
+
     test('a custom billing role starts on Rechnungen', () {
       expect(homeFor(billingClerk), '/invoices');
       expect(redirectFor(billingClerk, '/schedule'), '/invoices');
