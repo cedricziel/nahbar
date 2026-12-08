@@ -178,7 +178,8 @@ func (s *Server) createWebhook(w http.ResponseWriter, r *http.Request) {
 // database: the worker can pause the subscription meanwhile, and writing back
 // a value read earlier would resume it. Pausing ends the pending deliveries;
 // resuming clears the failure counter, so the subscription does not pause
-// again at the next failure.
+// again at the next failure, and starts a new active period: events of the
+// pause are not delivered, not even when they are dispatched after the resume.
 func (s *Server) updateWebhook(w http.ResponseWriter, r *http.Request) {
 	before, ok := s.routeWebhook(w, r)
 	if !ok {
@@ -215,6 +216,7 @@ func (s *Server) updateWebhook(w http.ResponseWriter, r *http.Request) {
 		UPDATE webhook_subscriptions
 		SET url=COALESCE($3, url), event_types=COALESCE($4::text[], event_types),
 		    consecutive_failures=CASE WHEN $5::boolean AND NOT active THEN 0 ELSE consecutive_failures END,
+		    active_since=CASE WHEN $5::boolean AND NOT active THEN now() ELSE active_since END,
 		    active=COALESCE($5, active), updated_at=now()
 		WHERE tenant_id=$1 AND id=$2 RETURNING `+webhookColumns,
 		tenantID, before.ID, target, types, req.Active))
