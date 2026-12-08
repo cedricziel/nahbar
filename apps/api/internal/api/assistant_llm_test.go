@@ -312,6 +312,7 @@ func TestAssistantLLMIntegration(t *testing.T) {
 		return n
 	}
 
+	// Story: assistent: Tool-Aufruf über das Modell
 	t.Run("tool call, execution and final answer", func(t *testing.T) {
 		fake := newFakeLLM(t, toolCallReply([2]string{"whoami", "{}"}), textReply("Du hast die Rolle Admin."))
 		before := auditCount(t, "assistant.tool")
@@ -336,6 +337,7 @@ func TestAssistantLLMIntegration(t *testing.T) {
 		}
 	})
 
+	// Story: assistent: Modell ruft ein nicht freigegebenes Tool auf
 	t.Run("the role restricts the offered and the executable tools", func(t *testing.T) {
 		fake := newFakeLLM(t, toolCallReply([2]string{"budget_warnings", "{}"}), textReply("Das darf ich nicht."))
 		before := auditCount(t, "assistant.tool")
@@ -356,6 +358,7 @@ func TestAssistantLLMIntegration(t *testing.T) {
 		}
 	})
 
+	// Story: assistent: Modell nicht erreichbar
 	t.Run("an LLM error falls back to the rule-based router", func(t *testing.T) {
 		fake := newFakeLLM(t, cannedReply{500, "boom"})
 		out := chat(t, fake, "demo@matthias.de", "budget")
@@ -365,6 +368,7 @@ func TestAssistantLLMIntegration(t *testing.T) {
 		}
 	})
 
+	// Story: assistent: Modell nicht erreichbar
 	t.Run("a rejected call followed by an LLM error still falls back to the router", func(t *testing.T) {
 		fake := newFakeLLM(t, toolCallReply([2]string{"whoami", "{not json"}), cannedReply{500, "boom"})
 		out := chat(t, fake, "demo@matthias.de", "budget")
