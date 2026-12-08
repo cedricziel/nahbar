@@ -128,9 +128,14 @@ class _ImportWizardState extends State<ImportWizard> {
         presetId: presetId ?? _presetId,
       );
       if (!mounted) return;
+      final sent = mapping ?? _mapping;
       setState(() {
         _preview = preview;
-        _mapping = Map.of(preview.mapping);
+        _mapping = {
+          for (final entry in sent.entries)
+            if (entry.value.isEmpty) entry.key: '',
+          ...preview.mapping,
+        };
         _presetId = presetId ?? _presetId;
       });
     } on ApiError catch (error) {
@@ -139,6 +144,12 @@ class _ImportWizardState extends State<ImportWizard> {
       if (mounted) setState(() => _busy = false);
     }
   }
+
+  /// The columns the person assigned, without the fields left out.
+  Map<String, String> get _chosenMapping => {
+    for (final entry in _mapping.entries)
+      if (entry.value.isNotEmpty) entry.key: entry.value,
+  };
 
   Future<void> _selectPreset(String? id) async {
     if (id == null) {
@@ -188,7 +199,7 @@ class _ImportWizardState extends State<ImportWizard> {
         final saved = await widget.service.importSavePreset(
           kind: widget.kind,
           name: name.trim(),
-          mapping: _mapping,
+          mapping: _chosenMapping,
           overwrite: overwrite,
         );
         if (!mounted) return;
@@ -360,7 +371,7 @@ class _ImportWizardState extends State<ImportWizard> {
         Align(
           alignment: Alignment.centerRight,
           child: TextButton(
-            onPressed: _busy || _mapping.isEmpty ? null : _savePreset,
+            onPressed: _busy || _chosenMapping.isEmpty ? null : _savePreset,
             child: const Text('Als Preset speichern'),
           ),
         ),
@@ -391,7 +402,9 @@ class _ImportWizardState extends State<ImportWizard> {
                   : (column) => setState(() {
                       final next = Map.of(_mapping);
                       if (column == null) {
-                        next.remove(field.key);
+                        // An empty column tells the server the field was left
+                        // out; without it the header match maps it again.
+                        next[field.key] = '';
                       } else {
                         next[field.key] = column;
                       }
