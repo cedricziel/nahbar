@@ -15,6 +15,7 @@ func generateMarch(clientID string) map[string]string {
 	return map[string]string{"clientId": clientID, "periodStart": "2026-03-01", "periodEnd": "2026-03-31"}
 }
 
+// Story: rechnungsstellung: Bereits abgerechneter Einsatz
 func TestGenerateInvoiceFromCompletedVisits(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -44,6 +45,7 @@ func TestGenerateInvoiceFromCompletedVisits(t *testing.T) {
 	e.expect(t, 400, "POST", "/api/v1/invoices/generate", office, generateMarch(fx.ClientID))
 }
 
+// Story: rechnungsstellung: Erste Rechnung im Jahr
 func TestInvoiceNumbersAreGaplessUnderParallelIssue(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -84,6 +86,7 @@ func TestInvoiceNumbersAreGaplessUnderParallelIssue(t *testing.T) {
 	}
 }
 
+// Story: rechnungsstellung: Rechnung stornieren
 func TestCancelInvoiceCreatesCreditNote(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -139,6 +142,7 @@ func TestIssuedInvoiceIsImmutable(t *testing.T) {
 	e.expect(t, 409, "POST", "/api/v1/invoices/"+id+"/issue", office, nil)
 }
 
+// Story: rechnungsstellung: Zwei Leistungsarten abrechnen
 func TestGenerateInvoiceGroupsVisitsPerServiceType(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -164,6 +168,8 @@ func TestGenerateInvoiceGroupsVisitsPerServiceType(t *testing.T) {
 	}
 }
 
+// Story: rechnungsstellung: Freigabe mit Begründung
+// Story: rechnungsstellung: Freigabe ohne Begründung
 func TestIssueOverBudgetNeedsConfirmationWithReason(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)

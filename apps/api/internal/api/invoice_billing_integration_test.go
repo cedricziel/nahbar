@@ -24,6 +24,8 @@ func (e *itEnv) pdfText(t *testing.T, path, token string) string {
 	return pdftest.Text(rec.Body.Bytes())
 }
 
+// Story: rechnungsstellung: Entwurf ohne Bankverbindung
+// Story: rechnungsstellung: Ausstellen ohne Bankverbindung
 func TestIssueInvoiceNeedsBankDetails(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)

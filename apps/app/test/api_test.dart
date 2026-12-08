@@ -171,6 +171,7 @@ void main() {
     expect(clientToJson(client)['insuranceNumber'], 'M123456789');
   });
 
+  // Story: rechnungsstellung: Versichertennummer fehlt
   test('a refused invoice says which master data is missing', () {
     const message =
         'Die Rechnung kann nicht ausgestellt werden: Für die Abrechnung mit der '

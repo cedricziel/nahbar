@@ -37,6 +37,7 @@ func lineTexts(invoice map[string]any) []string {
 	return out
 }
 
+// Story: rechnungsstellung: Rechnung an Selbstzahler
 func TestAnOutageIsItsOwnLineOnThePrivateInvoice(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -59,6 +60,7 @@ func TestAnOutageIsItsOwnLineOnThePrivateInvoice(t *testing.T) {
 	}
 }
 
+// Story: rechnungsstellung: Rechnung an Pflegekasse
 func TestAnOutageOfAnAssignmentClientGoesToTheClientNotToThePayer(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -69,7 +71,7 @@ func TestAnOutageOfAnAssignmentClientGoesToTheClientNotToThePayer(t *testing.T) 
 	outage := e.outageOn(t, fx, client, yesterdayAt(14, 0))
 
 	payerInvoice := e.generateInvoiceAs(t, fx, 201, map[string]any{"clientId": client, "periodStart": d, "periodEnd": d})
-	if payerInvoice["payerId"] == "" || len(lineTexts(payerInvoice)) != 1 {
+	if payerInvoice["payerId"] != fx.PayerID || len(lineTexts(payerInvoice)) != 1 {
 		t.Fatalf("payer invoice: %v, want the completed visit only", payerInvoice)
 	}
 	if got := e.scalar(t, `SELECT coalesce(invoice_id::text,'-') FROM visits WHERE id=$1`, outage); got != "-" {

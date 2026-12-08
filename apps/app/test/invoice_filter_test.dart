@@ -115,6 +115,7 @@ void main() {
         value,
       );
 
+  // Story: reporting: Rechnungsliste nach Team und Standort filtern
   testWidgets('team and location narrow the list and the figures', (
     tester,
   ) async {

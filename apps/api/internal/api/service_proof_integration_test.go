@@ -13,6 +13,7 @@ func (e *itEnv) unsign(t *testing.T, visitID string) {
 
 func clock(t time.Time) string { return t.In(time.Local).Format("15:04") }
 
+// Story: rechnungsstellung: Leistungsnachweis zur Rechnung
 func TestInvoiceServiceProofListsVisitsAndSignatures(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -58,6 +59,7 @@ func TestInvoiceServiceProofListsVisitsAndSignatures(t *testing.T) {
 	}
 }
 
+// Story: rechnungsstellung: Fremder Leistungsnachweis
 func TestInvoiceServiceProofIsHiddenFromOtherClients(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -70,6 +72,7 @@ func TestInvoiceServiceProofIsHiddenFromOtherClients(t *testing.T) {
 	}
 }
 
+// Story: rechnungsstellung: Fremder Leistungsnachweis
 func TestClientServiceProofCoversTheMonth(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
