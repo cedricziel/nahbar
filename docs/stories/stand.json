@@ -70,7 +70,7 @@
     "S9 AK3": "done"
   },
   "backlog": {
-    "done": 71,
+    "done": 87,
     "total": 650
   },
   "board": {
@@ -142,7 +142,7 @@
     }
   },
   "scenarios": {
-    "done": 239,
+    "done": 255,
     "total": 818
   },
   "stories": {
