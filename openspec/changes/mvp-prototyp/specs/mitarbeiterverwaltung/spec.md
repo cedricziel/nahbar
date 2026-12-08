@@ -66,8 +66,8 @@ Das System SHALL Qualifikationen wie Basisqualifikation nach § 45a SGB XI, Betr
 
 #### Scenario: Einsatz ohne Pflichtqualifikation
 
-- **WHEN** ein Mitarbeiter ohne gültige Basisqualifikation für einen Betreuungseinsatz eingeplant wird
-- **THEN** blockiert die Dienstplanung den Einsatz mit einem Qualifikationskonflikt
+- **WHEN** einem Einsatz eine Vertretung zugewiesen wird, der eine am Einsatztag gültige Qualifikation des ursprünglichen Mitarbeiters fehlt
+- **THEN** weist das System den Einsatz zu und gibt eine Warnung mit der fehlenden Qualifikation zurück, ohne den Einsatz zu blockieren
 
 ### Requirement: Urlaubsanspruch
 

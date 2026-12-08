@@ -23,7 +23,7 @@ Das System SHALL jeden fachlichen Datensatz genau einem Mandanten zuordnen. Die 
 #### Scenario: Mandant beim Anlegen ignorieren
 
 - **WHEN** ein Client beim Anlegen eines Kunden eine fremde `tenant_id` mitschickt
-- **THEN** wird der Datensatz dem Mandanten der Sitzung zugeordnet
+- **THEN** lehnt die API die Anfrage mit `400 Bad Request` ab und legt nichts an
 
 #### Scenario: Fremdverweis an der API vorbei
 
@@ -108,14 +108,7 @@ Das System SHALL die Rollen `office`, `pdl`, `teamlead`, `field` und `client` un
 - **WHEN** ein Kundenbenutzer ohne zugeordneten Kunden die Rechnungsliste aufruft
 - **THEN** ist die Liste leer
 
-### Requirement: Mandantenstammdaten
-
-Das System SHALL Mandanten mit Name, eindeutigem Kürzel, Anschrift, Steuernummer, IK-Nummer, Logo und Zeitzone verwalten. Das Kürzel MUST innerhalb der Installation eindeutig sein.
-
-#### Scenario: Neuen Träger anlegen
-
-- **WHEN** ein Benutzer mit der Rolle `office` einen neuen Träger mit bereits vergebenem Kürzel anlegt
-- **THEN** lehnt das System die Anlage mit einem Validierungsfehler ab
+> Die Einrichtung von Mandanten und ihrer Stammdaten ersetzt der Change `mandanten-einrichtung`.
 
 ### Requirement: Audit-Trail
 
