@@ -61,6 +61,7 @@ func TestAnOutageIsItsOwnLineOnThePrivateInvoice(t *testing.T) {
 }
 
 // Story: rechnungsstellung: Rechnung an Pflegekasse
+// Story: einsatzkorrekturen: Ausfall geht an den Kunden und nicht an den Kostenträger
 func TestAnOutageOfAnAssignmentClientGoesToTheClientNotToThePayer(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -88,6 +89,7 @@ func TestAnOutageOfAnAssignmentClientGoesToTheClientNotToThePayer(t *testing.T) 
 	}
 }
 
+// Story: einsatzkorrekturen: Ausfall mindert den Entlastungsbetrag nicht
 func TestAnOutageUsesNoEntlastungsbetrag(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -123,6 +125,7 @@ func TestTheBillingRunBillsAnOutageOfAnAssignmentClientPrivately(t *testing.T) {
 	}
 }
 
+// Story: einsatzkorrekturen: Monat mit nur einem Ausfall braucht die Unterschrift
 func TestAMonthWithOnlyAnOutageNeedsTheClientsSignatureBeforeItLocks(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
