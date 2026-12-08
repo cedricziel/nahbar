@@ -46,6 +46,8 @@ var importKinds = map[string]*importKind{
 			{Key: "startDate", Label: "Beginn", Aliases: []string{"Startdatum", "Eintritt", "Eintrittsdatum", "Vertragsbeginn"}},
 			{Key: "endDate", Label: "Ende", Aliases: []string{"Enddatum", "Vertragsende", "Austritt"}},
 			{Key: "notes", Label: "Notizen", Aliases: []string{"Bemerkung", "Kommentar"}},
+			{Key: "careRhythm", Label: "Besuchsrhythmus", Aliases: []string{"Rhythmus", "Turnus", "Häufigkeit"}},
+			{Key: "careMinutes", Label: "Dauer je Besuch (Minuten)", Aliases: []string{"Dauer", "Besuchsdauer", "Minuten je Besuch"}},
 		},
 	},
 	"employees": {

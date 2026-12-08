@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -291,6 +292,59 @@ func TestMatthiasSampleDataImport(t *testing.T) {
 		}
 		if after := len(clientsNamed(t, office, "Schmidt")); after != before {
 			t.Fatalf("a refused import changed the client list (Schmidt: %d -> %d)", before, after)
+		}
+	})
+
+	// The second workbook adds the visit rhythm and the duration per visit. Every
+	// column but the computed age and the relative's address ends up in Nahbar.
+	t.Run("Kunden mit Besuchsrhythmus", func(t *testing.T) {
+		const windows, withBOM, book = "kunden-besuchsrhythmus-windows1252.csv", "kunden-besuchsrhythmus-utf8-bom.csv", "matthias-testdaten-besuchsrhythmus.xlsx"
+		sample := sampleRows(t, windows)
+		if len(sample) != 20 {
+			t.Fatalf("fixture holds %d clients, want 20", len(sample))
+		}
+		t.Cleanup(func() { eraseSampleClients(t, office, windows) })
+		samplePayers(t, office)
+
+		csvPreview := sampleImport(t, office, "clients", true, windows, sampleFile(t, windows), nil, "").expectStatus(t, http.StatusOK).object(t)
+		bomPreview := sampleImport(t, office, "clients", true, withBOM, sampleFile(t, withBOM), nil, "").expectStatus(t, http.StatusOK).object(t)
+		sheet := office.send(t, "POST", "/api/v1/import/clients/preview", map[string]any{
+			"fileName": book, "contentBase64": base64.StdEncoding.EncodeToString(sampleFile(t, book)), "sheet": "Kunden"}, nil).expectStatus(t, http.StatusOK).object(t)
+		for _, other := range []map[string]any{bomPreview, sheet} {
+			for _, key := range []string{"rows", "mapping", "columns"} {
+				if fmt.Sprint(other[key]) != fmt.Sprint(csvPreview[key]) {
+					t.Fatalf("preview %s = %v, want the CSV's %v", key, other[key], csvPreview[key])
+				}
+			}
+		}
+		mapping := csvPreview["mapping"].(map[string]any)
+		if len(mapping) != 16 || mapping["careRhythm"] != "Besuchsrhythmus" || mapping["careMinutes"] != "Dauer je Besuch (Minuten)" {
+			t.Fatalf("suggested mapping = %v, want the 14 known fields and both demand columns", mapping)
+		}
+		if csvPreview["totalRows"] != 20.0 || csvPreview["errorCount"] != 0.0 {
+			t.Fatalf("preview of the second workbook: %v", csvPreview)
+		}
+
+		result := sampleImport(t, office, "clients", false, windows, sampleFile(t, windows), nil, "").expectStatus(t, http.StatusOK).object(t)
+		if result["imported"] != 20.0 {
+			t.Fatalf("imported = %v, want 20", result["imported"])
+		}
+		rhythms := map[string][2]float64{"wöchentlich 1x": {1, 1}, "wöchentlich 2x": {2, 1}, "14-tägig": {1, 2}}
+		for _, row := range sample {
+			who := row["Vorname"] + " " + row["Nachname"]
+			client := sampleClient(t, office, row["Vorname"], row["Nachname"])
+			if client == nil {
+				t.Fatalf("%s was not imported", who)
+			}
+			rhythm, ok := rhythms[row["Besuchsrhythmus"]]
+			var minutes float64
+			if _, err := fmt.Sscan(row["Dauer je Besuch (Minuten)"], &minutes); err != nil || !ok {
+				t.Fatalf("%s: rhythm %q and duration %q in the fixture", who, row["Besuchsrhythmus"], row["Dauer je Besuch (Minuten)"])
+			}
+			want := wantDemand(rhythm[0], rhythm[1], minutes)
+			if !reflect.DeepEqual(client["careDemand"], want) {
+				t.Errorf("%s: care demand %v, want %v", who, client["careDemand"], want)
+			}
 		}
 	})
 

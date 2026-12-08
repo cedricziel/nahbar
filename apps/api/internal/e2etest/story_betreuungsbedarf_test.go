@@ -3,10 +3,80 @@
 package e2etest
 
 import (
+	"crypto/rand"
+	"encoding/base64"
+	"fmt"
 	"net/http"
 	"reflect"
 	"testing"
 )
+
+const careImportHeader = "Nachname;Vorname;Geburtsdatum;Besuchsrhythmus;Dauer je Besuch (Minuten)"
+
+// careImport is a client list whose rows carry the rhythm and the duration; the
+// last names share a per-test prefix so the clients can be found and removed.
+type careImport struct {
+	prefix string
+	rows   [][]string
+}
+
+func newCareImport() *careImport {
+	return &careImport{prefix: "E2E Bedarf " + rand.Text()[:6]}
+}
+
+// add appends a client and returns the last name it gets.
+func (c *careImport) add(rhythm, minutes string) string {
+	name := fmt.Sprintf("%s %d", c.prefix, len(c.rows)+1)
+	c.rows = append(c.rows, []string{name, "Kunde", "01.02.1940", rhythm, minutes})
+	return name
+}
+
+func (c *careImport) content() string { return csvFile(careImportHeader, c.rows) }
+
+func (c *careImport) run(t *testing.T, s *session) response {
+	t.Helper()
+	t.Cleanup(func() {
+		for _, client := range clientsNamed(t, s, c.prefix) {
+			eraseRecord(t, s, "clients", client["id"].(string), fullName(client))
+		}
+	})
+	return importRun(t, s, "clients", "kunden-besuchsrhythmus.csv", c.content(), nil, "")
+}
+
+// sampleClient finds an imported client of the sample data by name.
+func sampleClient(t *testing.T, s *session, first, last string) map[string]any {
+	t.Helper()
+	for _, client := range clientsNamed(t, s, last) {
+		if client["firstName"] == first && client["lastName"] == last {
+			return client
+		}
+	}
+	return nil
+}
+
+// eraseSampleClients removes the clients of a sample CSV again.
+func eraseSampleClients(t *testing.T, s *session, csvName string) {
+	t.Helper()
+	for _, row := range sampleRows(t, csvName) {
+		if client := sampleClient(t, s, row["Vorname"], row["Nachname"]); client != nil {
+			eraseRecord(t, s, "clients", client["id"].(string), fullName(client))
+		}
+	}
+}
+
+// demandOf is the care demand of the one imported client with this last name.
+func demandOf(t *testing.T, s *session, lastName string) any {
+	t.Helper()
+	found := clientsNamed(t, s, lastName)
+	if len(found) != 1 {
+		t.Fatalf("clients named %q: %v, want the one imported", lastName, found)
+	}
+	return found[0]["careDemand"]
+}
+
+func wantDemand(visits, intervalWeeks, minutes any) map[string]any {
+	return map[string]any{"visits": visits, "intervalWeeks": intervalWeeks, "minutes": minutes}
+}
 
 const careDemandMinutesMessage = "Die Dauer je Besuch muss zwischen 15 und 600 Minuten liegen"
 
@@ -157,27 +227,105 @@ func TestStoriesBetreuungsbedarf(t *testing.T) {
 
 	// Story: betreuungsbedarf: Matthias' Kundenliste mit Bedarf
 	t.Run("Matthias' Kundenliste mit Bedarf", func(t *testing.T) {
-		pending(t, "der Kundenimport kennt Besuchsrhythmus und Dauer noch nicht (betreuungsbedarf, Task 4.2)")
+		office := login(t, baseURL(t), envOr("E2E_OFFICE_EMAIL", "demo@matthias.de"))
+		const book = "matthias-testdaten-besuchsrhythmus.xlsx"
+		samplePayers(t, office)
+		t.Cleanup(func() { eraseSampleClients(t, office, "kunden-besuchsrhythmus-windows1252.csv") })
+		body := map[string]any{"fileName": book, "contentBase64": base64.StdEncoding.EncodeToString(sampleFile(t, book)), "sheet": "Kunden"}
+		send := func(path string) response { return office.send(t, "POST", "/api/v1/import/clients"+path, body, nil) }
+
+		preview := send("/preview").expectStatus(t, http.StatusOK).object(t)
+		mapping := preview["mapping"].(map[string]any)
+		if mapping["careRhythm"] != "Besuchsrhythmus" || mapping["careMinutes"] != "Dauer je Besuch (Minuten)" || preview["errorCount"] != 0.0 {
+			t.Fatalf("preview mapping %v, errors %v, want both columns mapped by themselves", mapping, preview["errors"])
+		}
+		send("").expectStatus(t, http.StatusOK)
+
+		for who, want := range map[[2]string]map[string]any{
+			{"Helga", "Schneider"}: wantDemand(1.0, 1.0, 120.0),
+			{"Werner", "Müller"}:   wantDemand(1.0, 2.0, 180.0),
+			{"Renate", "Lange"}:    wantDemand(2.0, 1.0, 90.0),
+		} {
+			client := sampleClient(t, office, who[0], who[1])
+			if client == nil || !reflect.DeepEqual(client["careDemand"], want) {
+				t.Fatalf("%s %s: client %v, want care demand %v", who[0], who[1], client, want)
+			}
+		}
 	})
 
 	// Story: betreuungsbedarf: Schreibweisen des Rhythmus
 	t.Run("Schreibweisen des Rhythmus", func(t *testing.T) {
-		pending(t, "der Kundenimport kennt Besuchsrhythmus und Dauer noch nicht (betreuungsbedarf, Task 4.2)")
+		office := login(t, baseURL(t), envOr("E2E_OFFICE_EMAIL", "demo@matthias.de"))
+		list := newCareImport()
+		var names []string
+		for _, rhythm := range []string{"1x wöchentlich", "zweimal wöchentlich", "alle 14 Tage", "Vierzehntägig"} {
+			names = append(names, list.add(rhythm, "60"))
+		}
+
+		list.run(t, office).expectStatus(t, http.StatusOK)
+
+		for i, want := range []map[string]any{
+			wantDemand(1.0, 1.0, 60.0), wantDemand(2.0, 1.0, 60.0), wantDemand(1.0, 2.0, 60.0), wantDemand(1.0, 2.0, 60.0),
+		} {
+			if got := demandOf(t, office, names[i]); !reflect.DeepEqual(got, want) {
+				t.Errorf("%q: care demand %v, want %v", list.rows[i][3], got, want)
+			}
+		}
 	})
 
 	// Story: betreuungsbedarf: Unbekannter Rhythmus
 	t.Run("Unbekannter Rhythmus", func(t *testing.T) {
-		pending(t, "der Kundenimport kennt Besuchsrhythmus und Dauer noch nicht (betreuungsbedarf, Task 4.2)")
+		office := login(t, baseURL(t), envOr("E2E_OFFICE_EMAIL", "demo@matthias.de"))
+		list := newCareImport()
+		for _, rhythm := range []string{"wöchentlich 1x", "14-tägig", "1x wöchentlich", "monatlich", "wöchentlich 2x"} {
+			list.add(rhythm, "60")
+		}
+
+		res := list.run(t, office).expectStatus(t, http.StatusUnprocessableEntity).object(t)
+
+		issue := issueAt(t, res, 4)
+		if issue["column"] != "Besuchsrhythmus" || issue["reason"] != "Unbekannter Besuchsrhythmus „monatlich“" || res["errorRows"] != 1.0 {
+			t.Fatalf("answer %v, want only row 4 refused with the unknown rhythm", res)
+		}
+		if created := clientsNamed(t, office, list.prefix); len(created) != 0 {
+			t.Fatalf("a refused import created %d clients", len(created))
+		}
 	})
 
 	// Story: betreuungsbedarf: Unplausible Dauer im Import
 	t.Run("Unplausible Dauer im Import", func(t *testing.T) {
-		pending(t, "der Kundenimport kennt Besuchsrhythmus und Dauer noch nicht (betreuungsbedarf, Task 4.2)")
+		office := login(t, baseURL(t), envOr("E2E_OFFICE_EMAIL", "demo@matthias.de"))
+		list := newCareImport()
+		for _, minutes := range []string{"60", "90", "120", "45", "30", "5", "60"} {
+			list.add("wöchentlich 1x", minutes)
+		}
+
+		res := list.run(t, office).expectStatus(t, http.StatusUnprocessableEntity).object(t)
+
+		issue := issueAt(t, res, 6)
+		if issue["column"] != "Dauer je Besuch (Minuten)" || issue["reason"] != careDemandMinutesMessage || res["errorRows"] != 1.0 {
+			t.Fatalf("answer %v, want only row 6 refused with the duration range", res)
+		}
+		if created := clientsNamed(t, office, list.prefix); len(created) != 0 {
+			t.Fatalf("a refused import created %d clients", len(created))
+		}
 	})
 
 	// Story: betreuungsbedarf: Fehlende Angaben im Import
 	t.Run("Fehlende Angaben im Import", func(t *testing.T) {
-		pending(t, "der Kundenimport kennt Besuchsrhythmus und Dauer noch nicht (betreuungsbedarf, Task 4.2)")
+		office := login(t, baseURL(t), envOr("E2E_OFFICE_EMAIL", "demo@matthias.de"))
+		list := newCareImport()
+		withoutMinutes := list.add("wöchentlich 2x", "")
+		withoutRhythm := list.add("", "90 Min.")
+
+		list.run(t, office).expectStatus(t, http.StatusOK)
+
+		if got := demandOf(t, office, withoutMinutes); !reflect.DeepEqual(got, wantDemand(2.0, 1.0, nil)) {
+			t.Errorf("client without duration: care demand %v, want only the rhythm", got)
+		}
+		if got := demandOf(t, office, withoutRhythm); !reflect.DeepEqual(got, wantDemand(nil, nil, 90.0)) {
+			t.Errorf("client without rhythm: care demand %v, want only the duration", got)
+		}
 	})
 
 	// Story: betreuungsbedarf: Ungeplanter Kunde erscheint

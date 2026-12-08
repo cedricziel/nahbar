@@ -23,9 +23,9 @@ Wenn 1.2 und 1.3 zusammen unter 500 Zeilen bleiben, dürfen sie ein PR sein.
 
 Beginnt erst, wenn #446 und #449 gemerged sind; beide ändern `import_fields.go` und den Import-E2E-Test.
 
-- [ ] 4.1 Parser `csvimport.CareRhythm` und `csvimport.CareMinutes` mit Tabellentest über alle Schreibweisen der Spec und unbekannte Texte. Verifikation: Unit-Tests bestehen.
-- [ ] 4.2 Felder `care_rhythm` („Besuchsrhythmus“; Aliasse „Rhythmus“, „Turnus“, „Häufigkeit“) und `care_minutes` („Dauer je Besuch (Minuten)“; Aliasse „Dauer“, „Besuchsdauer“, „Minuten je Besuch“) für die Art `clients` in `import_fields.go`; `import_plan.go` meldet Zeilenfehler in der Spalte und setzt den Bedarf. Verifikation: Story-Tests der Anforderung „Betreuungsbedarf importieren“ laufen ohne `pending`, mit `testdata/matthias/matthias-testdaten-besuchsrhythmus.xlsx` und den CSV-Fassungen.
-- [ ] 4.3 `matthias_beispieldaten_test.go` deckt die zweite Arbeitsmappe ab: alle 20 Kunden mit Bedarf, keine verlorenen Spalten mehr außer den bekannten. Verifikation: `go test -tags e2e` gegen eine Wegwerf-Instanz (`verify`-Skill) besteht.
+- [x] 4.1 Parser `csvimport.CareRhythm` und `csvimport.CareMinutes` mit Tabellentest über alle Schreibweisen der Spec und unbekannte Texte. Verifikation: Unit-Tests bestehen.
+- [x] 4.2 Felder `care_rhythm` („Besuchsrhythmus“; Aliasse „Rhythmus“, „Turnus“, „Häufigkeit“) und `care_minutes` („Dauer je Besuch (Minuten)“; Aliasse „Dauer“, „Besuchsdauer“, „Minuten je Besuch“) für die Art `clients` in `import_fields.go`; `import_plan.go` meldet Zeilenfehler in der Spalte und setzt den Bedarf. Verifikation: Story-Tests der Anforderung „Betreuungsbedarf importieren“ laufen ohne `pending`, mit `testdata/matthias/matthias-testdaten-besuchsrhythmus.xlsx` und den CSV-Fassungen.
+- [x] 4.3 `matthias_beispieldaten_test.go` deckt die zweite Arbeitsmappe ab: alle 20 Kunden mit Bedarf, keine verlorenen Spalten mehr außer den bekannten. Verifikation: `go test -tags e2e` gegen eine Wegwerf-Instanz (`verify`-Skill) besteht.
 
 ## 5. Bedarf am Kunden, App
 
