@@ -128,6 +128,7 @@ type importPlan struct {
 	employees   []plannedEmployee
 	assignments []plannedAssignment
 	slots       []plannedSlot
+	payers      payerIndex
 }
 
 func (p *importPlan) addIssue(row int, column, reason string) {
@@ -236,6 +237,11 @@ func (s *Server) planImport(r *http.Request, kind *importKind, req importRequest
 		p.message = strings.Join(parts, "; ")
 		return p, nil
 	}
+	if kind.Key == "clients" && mapping["payer"] != "" {
+		if p.payers, err = s.loadPayerIndex(r); err != nil {
+			return nil, err
+		}
+	}
 	for i, raw := range table.Rows {
 		row := kind.readRow(i+1, raw, mapping, table.Columns)
 		switch kind.Key {
@@ -299,6 +305,17 @@ func (p *importPlan) planClient(r *http.Request, row importRow) {
 			}
 		}
 	}
+	payerName := ""
+	if p.payers != nil {
+		// A named insurer is recorded as the client's payer. The billing mode
+		// stays private: an assignment declaration cannot come from a CSV.
+		id, name, reason := p.payers.resolve(row.get("payer"))
+		if reason != "" {
+			p.addIssue(row.Number, p.kind.column(p.mapping, "payer"), reason)
+		} else if id != "" {
+			req.PayerID, payerName = &id, name
+		}
+	}
 	req.normalize()
 	p.addFieldIssues(row.Number, validateClient(req))
 
@@ -330,6 +347,7 @@ func (p *importPlan) planClient(r *http.Request, row importRow) {
 		"Telefon":            req.Phone,
 		"E-Mail":             req.Email,
 		"Versichertennummer": req.InsuranceNumber,
+		"Kostenträger":       payerName,
 		"Beginn":             req.StartDate,
 		"Ende":               derefString(req.EndDate),
 		"Notizen":            req.Notes,

@@ -133,6 +133,25 @@ func TestMatthiasSampleDataImport(t *testing.T) {
 			}
 		})
 
+		// Insurers the tenant does not know are refused with the row, never created.
+		unknown := sampleImport(t, office, "clients", false, windows, sampleFile(t, windows),
+			map[string]string{"payer": "Krankenkasse"}, "").expectStatus(t, http.StatusUnprocessableEntity).object(t)
+		if unknown["errorRows"] != 19.0 {
+			t.Fatalf("unknown insurers flag %v rows, want 19 (all but Privatversichert): %v", unknown["errorRows"], unknown["errors"])
+		}
+		if issue := issueAt(t, unknown, 1); issue["reason"] != "Kostenträger nicht gefunden" || issue["column"] != "Krankenkasse" {
+			t.Fatalf("row 1 = %v", issue)
+		}
+
+		payerIDs := map[string]string{}
+		for _, name := range []string{"AOK NordWest", "Techniker Krankenkasse", "DAK-Gesundheit", "BARMER", "IKK classic"} {
+			created := office.must(t, http.StatusCreated, "POST", "/api/v1/payers",
+				map[string]any{"name": name, "type": "pflegekasse"}).object(t)
+			id := created["id"].(string)
+			payerIDs[name] = id
+			t.Cleanup(func() { office.send(t, "DELETE", "/api/v1/payers/"+id, nil, nil) })
+		}
+
 		// Excel's two CSV flavours decode to the same rows.
 		first := sampleImport(t, office, "clients", true, windows, sampleFile(t, windows), nil, "").expectStatus(t, http.StatusOK).object(t)
 		bom := sampleImport(t, office, "clients", true, withBOM, sampleFile(t, withBOM), nil, "").expectStatus(t, http.StatusOK).object(t)
@@ -148,7 +167,7 @@ func TestMatthiasSampleDataImport(t *testing.T) {
 		suggested := first["mapping"].(map[string]any)
 		want := map[string]string{"lastName": "Nachname", "firstName": "Vorname", "birthDate": "Geburtsdatum",
 			"careLevel": "Pflegegrad", "zip": "PLZ", "city": "Ort", "insuranceNumber": "Versichertennummer",
-			"street": "Straße / Hausnummer", "phone": "Telefon Kunde"}
+			"street": "Straße / Hausnummer", "phone": "Telefon Kunde", "payer": "Krankenkasse"}
 		if len(suggested) != len(want) {
 			t.Fatalf("suggested mapping = %v, want %v", suggested, want)
 		}
@@ -220,11 +239,13 @@ func TestMatthiasSampleDataImport(t *testing.T) {
 				}
 			}
 
-			// Gaps: these columns have no field in the client import.
-			// Krankenkasse -> payer, Angehöriger (+ Beziehung, Telefon, Anschrift, E-Mail) -> contacts.
-			if id, _ := found["payerId"].(string); id != "" {
-				t.Errorf("%s: payerId = %v; Krankenkasse is now imported, update the gap list", who, found["payerId"])
+			// Krankenkasse -> payer; Privatversichert is a self-payer without payer.
+			wantPayer := payerIDs[row["Krankenkasse"]]
+			if gotPayer, _ := found["payerId"].(string); gotPayer != wantPayer {
+				t.Errorf("%s: payerId = %q, want %q (%s)", who, gotPayer, wantPayer, row["Krankenkasse"])
 			}
+
+			// Gap: Angehöriger (+ Beziehung, Telefon, Anschrift, E-Mail) -> contacts.
 			if contacts, _ := found["contacts"].([]any); len(contacts) != 0 {
 				t.Errorf("%s: contacts = %v; relatives are now imported, update the gap list", who, contacts)
 			}

@@ -38,6 +38,7 @@ var importKinds = map[string]*importKind{
 			{Key: "phone", Label: "Telefon", Aliases: []string{"Telefonnummer", "Telefon Kunde", "Tel.", "Tel.-Nr.", "Mobil", "Mobilnummer", "Handy"}},
 			{Key: "email", Label: "E-Mail", Aliases: []string{"Email", "E-Mail-Adresse", "Mail"}},
 			{Key: "insuranceNumber", Label: "Versichertennummer", Aliases: []string{"Vers.-Nr", "VersNr", "Versichertennr", "Versicherten-Nr"}},
+			{Key: "payer", Label: "Kostenträger", Aliases: []string{"Krankenkasse", "Pflegekasse", "Kasse"}},
 			{Key: "startDate", Label: "Beginn", Aliases: []string{"Startdatum", "Eintritt", "Eintrittsdatum", "Vertragsbeginn"}},
 			{Key: "endDate", Label: "Ende", Aliases: []string{"Enddatum", "Vertragsende", "Austritt"}},
 			{Key: "notes", Label: "Notizen", Aliases: []string{"Bemerkung", "Kommentar"}},
