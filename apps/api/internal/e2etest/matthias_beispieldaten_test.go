@@ -143,10 +143,12 @@ func TestMatthiasSampleDataImport(t *testing.T) {
 			t.Fatalf("preview differs between encodings or has errors: %v | %v", first, bom)
 		}
 
-		// Gap: the wizard suggests only headers that equal a field name or alias.
+		// The wizard suggests the German headers by alias; the computed age
+		// and the relative's columns stay unmapped.
 		suggested := first["mapping"].(map[string]any)
 		want := map[string]string{"lastName": "Nachname", "firstName": "Vorname", "birthDate": "Geburtsdatum",
-			"careLevel": "Pflegegrad", "zip": "PLZ", "city": "Ort", "insuranceNumber": "Versichertennummer"}
+			"careLevel": "Pflegegrad", "zip": "PLZ", "city": "Ort", "insuranceNumber": "Versichertennummer",
+			"street": "Straße / Hausnummer", "phone": "Telefon Kunde"}
 		if len(suggested) != len(want) {
 			t.Fatalf("suggested mapping = %v, want %v", suggested, want)
 		}
@@ -156,7 +158,7 @@ func TestMatthiasSampleDataImport(t *testing.T) {
 			}
 		}
 
-		mapping := map[string]string{"street": "Straße / Hausnummer", "phone": "Telefon Kunde"}
+		mapping := map[string]string{}
 		for field, column := range want {
 			mapping[field] = column
 		}
@@ -291,20 +293,24 @@ func TestMatthiasSampleDataImport(t *testing.T) {
 			t.Fatalf("preview differs between encodings or has errors: %v | %v", first, bom)
 		}
 
-		// Suggested from the headers: no Urlaubstage ("Urlaubstage (5-Tage-Woche)"), and the
-		// home city "Ort" lands in Standort, the only field that carries an "Ort" alias.
+		// Suggested from the headers, including "Urlaubstage (5-Tage-Woche)"; the home city
+		// "Ort" lands in Standort, the only field that carries an "Ort" alias. Computed
+		// columns such as the monthly hours and gross pay stay unmapped.
 		suggested := first["mapping"].(map[string]any)
 		for field, column := range map[string]string{"lastName": "Nachname", "firstName": "Vorname", "email": "E-Mail",
-			"employmentType": "Beschäftigungsart", "weeklyHours": "Wochenstunden", "startDate": "Eintrittsdatum", "location": "Ort"} {
+			"employmentType": "Beschäftigungsart", "weeklyHours": "Wochenstunden", "startDate": "Eintrittsdatum", "location": "Ort",
+			"vacationDays": "Urlaubstage (5-Tage-Woche)"} {
 			if suggested[field] != column {
 				t.Fatalf("suggested %s = %v, want %s (all: %v)", field, suggested[field], column, suggested)
 			}
 		}
-		if _, ok := suggested["vacationDays"]; ok {
-			t.Fatalf("vacation days are suggested now: %v", suggested)
+		for _, column := range suggested {
+			if strings.Contains(column.(string), "Rechnerisch") || strings.Contains(column.(string), "Gesamtlohn") {
+				t.Fatalf("computed column %v is suggested: %v", column, suggested)
+			}
 		}
 
-		mapping := map[string]string{"vacationDays": "Urlaubstage (5-Tage-Woche)"}
+		mapping := map[string]string{}
 		for field, column := range suggested {
 			mapping[field] = column.(string)
 		}
