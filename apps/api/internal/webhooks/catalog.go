@@ -31,29 +31,39 @@ var entities = []struct{ name, label string }{
 	{"visit", "Einsatz"},
 }
 
-// processes are the business operations with their own event type.
-var processes = []EventType{
-	{"absence.approved", "Eine Abwesenheit wurde genehmigt."},
-	{"absence.cancelled", "Eine Abwesenheit wurde zurückgenommen."},
-	{"absence.rejected", "Eine Abwesenheit wurde abgelehnt."},
-	{"client.contract_ended", "Der Vertrag eines Kunden wurde beendet."},
-	{"employee.exited", "Ein:e Mitarbeiter:in ist ausgeschieden."},
-	{"invoice.cancelled", "Eine Rechnung wurde storniert."},
-	{"invoice.dunned", "Zu einer Rechnung wurde eine Mahnung erstellt."},
-	{"invoice.generated", "Eine Rechnung wurde erzeugt."},
-	{"invoice.issued", "Eine Rechnung wurde ausgestellt."},
-	{"invoice.paid", "Eine Rechnung wurde als bezahlt markiert."},
-	{"schedule.published", "Ein Dienstplan wurde veröffentlicht."},
-	{"visit.checked_in", "Ein Einsatz wurde begonnen (Check-in)."},
-	{"visit.checked_out", "Ein Einsatz wurde beendet (Check-out)."},
-	{"visit.rescheduled", "Ein Einsatz wurde verschoben."},
-	{"visit.substituted", "Für einen Einsatz wurde eine Vertretung eingeteilt."},
+// processes are the business operations with their own event type. Entity and
+// action name the audit_log entry that raises the event.
+var processes = []struct {
+	entity, action string
+	EventType
+}{
+	{"absence", "approve", EventType{"absence.approved", "Eine Abwesenheit wurde genehmigt."}},
+	{"absence", "cancel", EventType{"absence.cancelled", "Eine Abwesenheit wurde zurückgenommen."}},
+	{"absence", "reject", EventType{"absence.rejected", "Eine Abwesenheit wurde abgelehnt."}},
+	{"client", "end_planning_at_contract_end", EventType{"client.contract_ended", "Der Vertrag eines Kunden wurde beendet."}},
+	{"employee", "end_planning_at_exit", EventType{"employee.exited", "Ein:e Mitarbeiter:in ist ausgeschieden."}},
+	{"invoice", "cancel", EventType{"invoice.cancelled", "Eine Rechnung wurde storniert."}},
+	{"invoice", "dunning", EventType{"invoice.dunned", "Zu einer Rechnung wurde eine Mahnung erstellt."}},
+	{"invoice", "generate", EventType{"invoice.generated", "Eine Rechnung wurde erzeugt."}},
+	{"invoice", "issue", EventType{"invoice.issued", "Eine Rechnung wurde ausgestellt."}},
+	{"invoice", "pay", EventType{"invoice.paid", "Eine Rechnung wurde als bezahlt markiert."}},
+	{"schedule", "publish", EventType{"schedule.published", "Ein Dienstplan wurde veröffentlicht."}},
+	{"visit", "checkin", EventType{"visit.checked_in", "Ein Einsatz wurde begonnen (Check-in)."}},
+	{"visit", "checkout", EventType{"visit.checked_out", "Ein Einsatz wurde beendet (Check-out)."}},
+	{"visit", "reschedule", EventType{"visit.rescheduled", "Ein Einsatz wurde verschoben."}},
+	{"visit", "substitute", EventType{"visit.substituted", "Für einen Einsatz wurde eine Vertretung eingeteilt."}},
 }
+
+// changeOps maps the op of an entity_changes row to its event suffix.
+var changeOps = []struct{ op, suffix string }{{"create", "created"}, {"update", "updated"}, {"delete", "deleted"}}
 
 var catalog = buildCatalog()
 
 func buildCatalog() []EventType {
-	out := slices.Clone(processes)
+	var out []EventType
+	for _, p := range processes {
+		out = append(out, p.EventType)
+	}
 	for _, e := range entities {
 		out = append(out,
 			EventType{e.name + ".created", e.label + " wurde angelegt."},

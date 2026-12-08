@@ -414,8 +414,8 @@ func TestUnknownSourceFailsWithoutCountingAgainstTheSubscription(t *testing.T) {
 	srv := httptest.NewTLSServer(&recorder{script: []int{200}})
 	defer srv.Close()
 	fx := e.newSubscription(t, srv.URL)
-	id := e.scalar(t, `INSERT INTO webhook_deliveries (tenant_id, subscription_id, source, source_id, event_type)
-		VALUES ($1,$2,'nowhere',gen_random_uuid(),'invoice.issued') RETURNING id::text`, fx.tenant, fx.sub)
+	id := e.scalar(t, `INSERT INTO webhook_deliveries (tenant_id, subscription_id, source, source_seq, event_type)
+		VALUES ($1,$2,'nowhere',1,'invoice.issued') RETURNING id::text`, fx.tenant, fx.sub)
 
 	_, _ = e.engine(t, srv, newClock()).RunTenant(context.Background(), fx.tenant)
 	d := e.delivery(t, id)

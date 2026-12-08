@@ -67,8 +67,8 @@ type Engine struct {
 	builders map[string]PayloadBuilder
 }
 
-// NewEngine returns an engine that sends test events; Register adds the
-// builders of other sources.
+// NewEngine returns an engine that sends test events and the events of the
+// change log; Register adds or replaces the builder of a source.
 func NewEngine(pool *pgxpool.Pool, opts Options) *Engine {
 	if opts.Now == nil {
 		opts.Now = time.Now
@@ -96,7 +96,11 @@ func NewEngine(pool *pgxpool.Pool, opts Options) *Engine {
 			},
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		},
-		builders: map[string]PayloadBuilder{SourceTest: testBuilder{}},
+		builders: map[string]PayloadBuilder{
+			SourceTest:         testBuilder{},
+			SourceEntityChange: changeBuilder{},
+			SourceAuditLog:     auditBuilder{},
+		},
 	}
 }
 
@@ -217,7 +221,7 @@ func (e *Engine) claim(ctx context.Context, tenantID string) (claimed []claimedD
 			UPDATE webhook_deliveries d SET next_attempt_at=$4, attempts=d.attempts+1
 			FROM due, webhook_subscriptions s
 			WHERE d.id=due.id AND s.tenant_id=d.tenant_id AND s.id=d.subscription_id AND s.active
-			RETURNING d.id::text, d.tenant_id::text, d.subscription_id::text, d.source, d.source_id::text,
+			RETURNING d.id::text, d.tenant_id::text, d.subscription_id::text, d.source, d.source_seq,
 			          d.event_type, d.created_at, d.attempts, s.url, s.secret`,
 			tenantID, now, batchSize, now.Add(lease))
 		if err != nil {
@@ -225,7 +229,7 @@ func (e *Engine) claim(ctx context.Context, tenantID string) (claimed []claimedD
 		}
 		deliveries, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (Delivery, error) {
 			var d Delivery
-			err := row.Scan(&d.ID, &d.TenantID, &d.SubscriptionID, &d.Source, &d.SourceID,
+			err := row.Scan(&d.ID, &d.TenantID, &d.SubscriptionID, &d.Source, &d.SourceSeq,
 				&d.EventType, &d.CreatedAt, &d.Attempts, &d.URL, &d.Secret)
 			return d, err
 		})

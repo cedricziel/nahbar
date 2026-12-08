@@ -18,8 +18,9 @@ type Delivery struct {
 	TenantID       string
 	SubscriptionID string
 	Source         string
-	// SourceID is the row the event comes from; nil for test events.
-	SourceID  *string
+	// SourceSeq is the seq of the change-log row the event comes from; nil for
+	// test events.
+	SourceSeq *int64
 	EventType string
 	CreatedAt time.Time
 	Attempts  int

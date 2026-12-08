@@ -82,6 +82,7 @@ func main() {
 	if cfg.WebhookWorkerEnabled {
 		engine := webhooks.NewEngine(pool, webhooks.Options{AllowPrivateTargets: cfg.WebhookAllowPrivateTargets})
 		go engine.Run(jobsCtx, cfg.WebhookPollInterval)
+		go webhooks.NewDispatcher(pool).Run(jobsCtx, cfg.WebhookPollInterval)
 	} else {
 		slog.Info("webhook worker disabled")
 	}
