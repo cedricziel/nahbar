@@ -213,22 +213,19 @@ jobs:
           provenance: false
       - name: Check nginx client-address trust
         run: WEB_IMAGE="$WEB_IMAGE:ci" deploy/hive/test/nginx-trust.sh
-      - name: Check nginx security headers
-        run: WEB_IMAGE="$WEB_IMAGE:ci" deploy/hive/test/nginx-headers.sh
       - name: Check nginx starts quickly without the API
         run: WEB_IMAGE="$WEB_IMAGE:ci" deploy/hive/test/nginx-startup.sh
       - name: Check the versioned web build layout
         run: deploy/hive/test/version-web.sh
-      - name: Check nginx access log hides query strings
-        run: deploy/hive/test/nginx-log.sh
-      - name: Check compose settings
-        run: deploy/hive/test/compose-env.sh
       - name: Smoke-test the compose stack
         run: IMAGE_TAG=ci deploy/hive/test/compose-smoke.sh
       - uses: actions/setup-go@v7
         with:
           go-version: "1.27"
           cache-dependency-path: apps/api/go.sum
+      - name: Run the web server and compose stories (headers, framing, logs, variables)
+        working-directory: apps/api
+        run: WEB_IMAGE="$WEB_IMAGE:ci" go test -tags 'e2e deploy' -count=1 -v -run '^TestStoriesBetrieb$' ./internal/e2etest/
       - name: Run the backup and restore stories against a throwaway stack
         working-directory: apps/api
         run: IMAGE_TAG=ci go test -tags 'e2e backup' -count=1 -v -run '^TestStoriesDatensicherung$' ./internal/e2etest/
