@@ -220,6 +220,7 @@ type ScheduleAssignment struct {
 	ValidFrom     string `json:"validFrom"`
 	ValidTo       string `json:"validTo"`
 	IntervalWeeks int    `json:"intervalWeeks"`
+	AnchorWeek    string `json:"anchorWeek"`
 	// VisitID and PublishState describe the visit this series produces in the
 	// requested week; the employee is the effective one after a substitution.
 	VisitID            string  `json:"visitId"`

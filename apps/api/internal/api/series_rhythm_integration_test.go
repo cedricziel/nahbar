@@ -91,7 +91,7 @@ func TestFourteenDaySeriesCreatesEverySecondWeek(t *testing.T) {
 		t.Fatalf("visits = %v, want %v (and none in the weeks between)", got, want)
 	}
 	slot := inWeek(t, e, fx.Tokens["office"], w.week(2), series["id"].(string))
-	if slot == nil || slot["intervalWeeks"] != 2.0 || slot["visitId"] == "" {
+	if slot == nil || slot["intervalWeeks"] != 2.0 || slot["anchorWeek"] != w.day(0) || slot["visitId"] == "" {
 		t.Fatalf("week view of a running week = %v, want the series with its visit and its rhythm for the \"alle 14 Tage\" hint", slot)
 	}
 }
