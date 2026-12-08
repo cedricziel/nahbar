@@ -19,6 +19,7 @@ func (e *itEnv) noticeCount(t *testing.T, fx tenantFx, text string) string {
 	return e.scalar(t, `SELECT count(*)::text FROM notices WHERE tenant_id=$1 AND text=$2`, fx.ID, text)
 }
 
+// Story: hinweise: Kundin wird gelöscht
 func TestErasingAClientDeletesTheNoticesThatNameIt(t *testing.T) {
 	for _, withEvidence := range []bool{false, true} {
 		e := newEnv(t)
@@ -42,18 +43,36 @@ func TestErasingAClientDeletesTheNoticesThatNameIt(t *testing.T) {
 	}
 }
 
+// Story: hinweise: Mitarbeiterin wird gelöscht
 func TestErasingAnEmployeeDeletesTheNoticesOfTheirLogins(t *testing.T) {
-	e := newEnv(t)
-	fx := e.newTenant(t)
-	e.addNotice(t, fx, fx.EmployeeID, "", "Einsatz bei Karl Kunde abgesagt")
+	for _, withEvidence := range []bool{false, true} {
+		e := newEnv(t)
+		fx := e.newTenant(t)
+		if withEvidence {
+			e.addVisit(t, fx, fx.ClientID, "completed", time.Now().AddDate(0, -2, 0), 60)
+		}
+		e.addNotice(t, fx, fx.EmployeeID, "", "Einsatz bei Karl Kunde abgesagt")
+		e.addNotice(t, fx, fx.EmployeeID, "", "Neuer Einsatz bei Karl Kunde")
 
-	e.expect(t, 200, "POST", "/api/v1/employees/"+fx.EmployeeID+"/erasure", fx.Tokens["pdl"], map[string]string{"confirmName": "Erika Muster"})
+		out := e.expect(t, 200, "POST", "/api/v1/employees/"+fx.EmployeeID+"/erasure", fx.Tokens["pdl"], map[string]string{"confirmName": "Erika Muster"})
+		plan, _ := out["plan"].(map[string]any)
 
-	if got := e.noticeCount(t, fx, "Einsatz bei Karl Kunde abgesagt"); got != "0" {
-		t.Errorf("%s notices of the erased employee's logins remain", got)
+		wantMode := "delete"
+		if withEvidence {
+			wantMode = "archive"
+		}
+		if plan["mode"] != wantMode {
+			t.Fatalf("evidence=%v: erasure mode %v, want %s", withEvidence, plan["mode"], wantMode)
+		}
+		for _, text := range []string{"Einsatz bei Karl Kunde abgesagt", "Neuer Einsatz bei Karl Kunde"} {
+			if got := e.noticeCount(t, fx, text); got != "0" {
+				t.Errorf("evidence=%v: %s notices of the erased employee's logins remain", withEvidence, got)
+			}
+		}
 	}
 }
 
+// Story: hinweise: Datenauskunft nennt die Hinweise
 func TestExportsCarryTheNoticesButNotTheReasonsOfOthers(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
