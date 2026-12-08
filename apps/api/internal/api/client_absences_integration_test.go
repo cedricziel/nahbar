@@ -74,6 +74,32 @@ func TestClientAbsenceSuspendsTheVisitsInBetween(t *testing.T) {
 	}
 }
 
+// Story: kundenabwesenheiten: Einsatz am Erfassungstag
+func TestAVisitOfTodayStaysPlannedAndCanBeCancelledByHand(t *testing.T) {
+	e := newEnv(t)
+	a := e.absenceFixture(t)
+	fx, office := a.fx, a.fx.Tokens["office"]
+	today := e.addVisitOn(t, fx, a.client, fx.EmployeeID, 0, true)
+
+	got := e.expect(t, 201, "POST", "/api/v1/clients/"+a.client+"/absences", office,
+		map[string]any{"startDate": inDays(0), "endDate": inDays(5), "reason": "krankenhaus"})
+
+	if state := e.absenceVisitState(t, today); !strings.HasPrefix(state, "planned/") {
+		t.Fatalf("visit of today: %s, want it still planned", state)
+	}
+	undecided, _ := got["undecidedVisits"].([]any)
+	if len(undecided) != 1 || undecided[0].(map[string]any)["id"] != today {
+		t.Fatalf("undecided visits: %v, want today's visit", got["undecidedVisits"])
+	}
+	// Entered before the visit ends, whatever the time of day the test runs at.
+	now := time.Now()
+	startOfToday := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.Local)
+	e.expect(t, 200, "POST", "/api/v1/visits/"+today+"/cancel", office, cancelBody("client", "Krankenhaus", startOfToday))
+	if state := e.absenceVisitState(t, today); !strings.HasPrefix(state, "cancelled/Krankenhaus/client/") {
+		t.Fatalf("visit of today after the cancellation: %s", state)
+	}
+}
+
 func TestClientAbsenceNotifiesTheCarerOnceWithoutTheReason(t *testing.T) {
 	e := newEnv(t)
 	a := e.absenceFixture(t)
@@ -96,6 +122,7 @@ func TestClientAbsenceNotifiesTheCarerOnceWithoutTheReason(t *testing.T) {
 	}
 }
 
+// Story: kundenabwesenheiten: Ausgesetzter Entwurf
 func TestClientAbsenceOfDraftsNotifiesNobody(t *testing.T) {
 	e := newEnv(t)
 	a := e.absenceFixture(t)
@@ -123,6 +150,7 @@ func TestClientAbsenceRefusals(t *testing.T) {
 	}
 	field := func(out map[string]any, name string) any { return out["fields"].(map[string]any)[name] }
 
+	// Story: kundenabwesenheiten: Ende vor Beginn
 	t.Run("an end before the start", func(t *testing.T) {
 		out := e.expect(t, 422, "POST", path, office, body(5, 1, "urlaub"))
 		if field(out, "endDate") == nil || out["message"] == nil {
@@ -137,6 +165,7 @@ func TestClientAbsenceRefusals(t *testing.T) {
 	t.Run("a start in the past is fine", func(t *testing.T) {
 		e.expect(t, 201, "POST", path, office, body(-2, 1, "krankenhaus"))
 	})
+	// Story: kundenabwesenheiten: Überschneidung
 	t.Run("overlap names the existing absence", func(t *testing.T) {
 		out := e.expect(t, 409, "POST", path, office, body(0, 8, "urlaub"))
 		if message, _ := out["message"].(string); !strings.Contains(message, germanDay(-2)) || !strings.Contains(message, germanDay(1)) {
@@ -187,6 +216,7 @@ func (a absenceFixture) path(absence string) string {
 	return "/api/v1/clients/" + a.client + "/absences/" + absence
 }
 
+// Story: kundenabwesenheiten: Frau Meier ist früher zurück
 func TestShorteningAnAbsencePlansOnlyItsOwnVisitsAgainAndTellsTheCarerOnce(t *testing.T) {
 	e := newEnv(t)
 	a := e.absenceFixture(t)
@@ -227,6 +257,7 @@ func TestShorteningAnAbsencePlansOnlyItsOwnVisitsAgainAndTellsTheCarerOnce(t *te
 	}
 }
 
+// Story: kundenabwesenheiten: Abwesenheit aufheben
 func TestLiftingAnAbsencePlansItsVisitsAgain(t *testing.T) {
 	e := newEnv(t)
 	a := e.absenceFixture(t)
@@ -244,6 +275,9 @@ func TestLiftingAnAbsencePlansItsVisitsAgain(t *testing.T) {
 		if state := e.absenceVisitState(t, id); state != "planned///false" {
 			t.Fatalf("visit after lifting: %s", state)
 		}
+		if at := e.scalar(t, `SELECT (cancelled_at IS NULL)::text FROM visits WHERE id=$1`, id); at != "true" {
+			t.Fatalf("visit after lifting still carries the time of its cancellation")
+		}
 	}
 	if state := e.absenceVisitState(t, earlier); !strings.HasPrefix(state, "cancelled/Arzttermin/client/") {
 		t.Fatalf("visit cancelled before the absence: %s, want it still cancelled", state)
@@ -258,6 +292,7 @@ func TestLiftingAnAbsencePlansItsVisitsAgain(t *testing.T) {
 	e.expect(t, 404, "DELETE", a.path(absence), office, nil)
 }
 
+// Story: kundenabwesenheiten: Begonnener Einsatz und freigegebener Monat
 func TestPlanningAVisitAgainSkipsOneThatBeganOrLiesInAReleasedMonth(t *testing.T) {
 	e := newEnv(t)
 	a := e.absenceFixture(t)
@@ -280,6 +315,7 @@ func TestPlanningAVisitAgainSkipsOneThatBeganOrLiesInAReleasedMonth(t *testing.T
 	}
 }
 
+// Story: kundenabwesenheiten: Abwesenheit verlängern
 func TestExtendingAnAbsenceSuspendsTheVisitsItNowCovers(t *testing.T) {
 	e := newEnv(t)
 	a := e.absenceFixture(t)
@@ -325,13 +361,21 @@ func TestChangingAnAbsenceRefusesWhatCreatingRefuses(t *testing.T) {
 	}
 }
 
+// Story: kundenabwesenheiten: Zu lange Abwesenheit
 func TestAnAbsenceLastsSixMonthsAtMost(t *testing.T) {
 	e := newEnv(t)
 	a := e.absenceFixture(t)
 	office := a.fx.Tokens["office"]
 	path := "/api/v1/clients/" + a.client + "/absences"
+	visit := e.addVisitOn(t, a.fx, a.client, a.fx.EmployeeID, 5, true)
 
 	long := e.expect(t, 422, "POST", path, office, map[string]any{"startDate": inDays(1), "endDate": inDays(1 + 190), "reason": "urlaub"})
+	if state := e.absenceVisitState(t, visit); !strings.HasPrefix(state, "planned/") {
+		t.Fatalf("visit after the refused absence: %s, want nothing suspended", state)
+	}
+	if n := e.scalar(t, `SELECT count(*)::text FROM client_absences WHERE client_id=$1`, a.client); n != "0" {
+		t.Fatalf("%s absences stored after the refusal", n)
+	}
 
 	if message, _ := long["message"].(string); !strings.Contains(message, "6 Monate") || long["fields"].(map[string]any)["endDate"] != "too_long" {
 		t.Fatalf("answer: %v, want the German limit named at the end", long)
@@ -341,6 +385,7 @@ func TestAnAbsenceLastsSixMonthsAtMost(t *testing.T) {
 	e.expect(t, 422, "PUT", a.path(id), office, map[string]any{"startDate": inDays(1), "endDate": inDays(1 + 190), "reason": "urlaub"})
 }
 
+// Story: kundenabwesenheiten: Ausgesetzter Einsatz blockiert die Monatsfreigabe nicht
 func TestSuspendedVisitsDoNotKeepAMonthFromBeingReleased(t *testing.T) {
 	e := newEnv(t)
 	a := e.absenceFixture(t)
@@ -383,6 +428,7 @@ func (e *itEnv) captureHeld(t *testing.T, fx tenantFx, client string, start, end
 	}
 }
 
+// Story: kundenabwesenheiten: Serie wartet auf eine Abwesenheit, die gerade erfasst wird
 func TestARunOfASeriesWaitsForAnAbsenceBeingCapturedAndSuspendsItsVisit(t *testing.T) {
 	e := newEnv(t)
 	a := e.absenceFixture(t)
