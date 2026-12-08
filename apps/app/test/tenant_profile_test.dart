@@ -120,6 +120,7 @@ void main() {
     });
   }
 
+  // Story: mandanten-einrichtung: Leerer Name
   testWidgets('a field error from the server appears under its field', (
     tester,
   ) async {
@@ -150,6 +151,7 @@ void main() {
     expect(state.tenantProfile.name, 'Nahbar Betreuung');
   });
 
+  // Story: mandanten-einrichtung: Ohne Berechtigung
   testWidgets('without mandant.verwalten the fields are read-only', (
     tester,
   ) async {
