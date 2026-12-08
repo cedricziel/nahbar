@@ -625,13 +625,7 @@ class _Suggestions extends StatelessWidget {
         border: Border(top: BorderSide(color: NahbarColors.border)),
       ),
       child: _chipLayout(context, [
-        for (final s in [
-          'Wie ist die Auslastung?',
-          'Zeige offene Rechnungen',
-          'Zeige Urlaubsanträge',
-          'Zeige Fahrtkosten',
-          'Was kannst du?',
-        ])
+        for (final s in [...assistantExamples(), 'Was kannst du?'])
           ActionChip(
             label: Text(s),
             onPressed: () => onPick(s),
@@ -1162,11 +1156,16 @@ class AssistantTool {
     this.description, [
     this.permission,
     this.scope = Scope.eigene,
+    this.example,
   ]);
   final String name;
   final String description;
   final String? permission;
   final Scope scope;
+
+  /// A phrase the router understands for this tool; help and the suggestion
+  /// chips offer it only to roles that may run the tool.
+  final String? example;
 
   bool allowed(Access access) =>
       permission == null || access.can(permission!, scope: scope);
@@ -1178,6 +1177,7 @@ const assistantTools = [
     'Kennzahlen und Auslastung',
     'uebersicht.lesen',
     Scope.team,
+    'Wie ist die Auslastung?',
   ),
   AssistantTool(
     'list_clients',
@@ -1190,29 +1190,43 @@ const assistantTools = [
     'Kunden ab 80 % Verbrauch',
     'uebersicht.lesen',
     Scope.team,
+    'Zeige die Budget-Warnungen',
   ),
   AssistantTool(
     'list_today_visits',
     'Heutige Einsätze',
     'einsaetze.durchfuehren',
+    Scope.eigene,
+    'Welche Einsätze sind heute?',
   ),
   AssistantTool(
     'list_pending_absences',
     'Offene Urlaubsanträge',
     'abwesenheiten.freigeben',
+    Scope.eigene,
+    'Zeige Urlaubsanträge',
   ),
   AssistantTool(
     'approve_absence',
     'Urlaub genehmigen',
     'abwesenheiten.freigeben',
+    Scope.eigene,
+    'Genehmige den Urlaub von Sabine Vogt',
   ),
   AssistantTool(
     'list_open_invoices',
     'Offene Rechnungen',
     'rechnungen.lesen',
     Scope.alle,
+    'Zeige offene Rechnungen',
   ),
-  AssistantTool('list_trips', 'Fahrtkosten', 'fahrten.lesen', Scope.team),
+  AssistantTool(
+    'list_trips',
+    'Fahrtkosten',
+    'fahrten.lesen',
+    Scope.team,
+    'Zeige Fahrtkosten',
+  ),
   AssistantTool(
     'approve_travel_statement',
     'Fahrtkosten freigeben',
@@ -1220,11 +1234,27 @@ const assistantTools = [
   ),
   AssistantTool('plan_visit', 'Einsatz planen', 'dienstplan.bearbeiten'),
   AssistantTool('create_client', 'Kunde anlegen', 'klienten.bearbeiten'),
-  AssistantTool('whoami', 'Eigene Rolle'),
+  AssistantTool('whoami', 'Eigene Rolle', null, Scope.eigene, 'Wer bin ich?'),
 ];
 
 List<AssistantTool> allowedTools() =>
     assistantTools.where((t) => t.allowed(appState.access)).toList();
+
+/// Example phrases of the tools the signed-in role may run.
+List<String> assistantExamples() => [
+  for (final t in allowedTools())
+    if (t.example != null) t.example!,
+];
+
+/// The reply to "Was kannst du?": the role's tools and examples only.
+String assistantHelpText() {
+  final names = allowedTools().map((t) => t.name).join(', ');
+  final examples = [for (final e in assistantExamples()) '„$e“'];
+  final list = examples.length < 2
+      ? examples.join()
+      : '${examples.take(examples.length - 1).join(', ')} oder ${examples.last}';
+  return 'Ich arbeite mit deinen Rechten als ${appState.role}. Verfügbar sind: $names. Frag z. B. $list.';
+}
 
 class AssistantReply {
   AssistantReply(this.text, this.call);
@@ -1241,11 +1271,7 @@ class AssistantEngine {
 
   (String, AssistantToolCall?) _route(String msg, String original) {
     if (msg.contains('hilfe') || msg.contains('was kannst du')) {
-      final names = allowedTools().map((t) => t.name).join(', ');
-      return (
-        'Ich arbeite mit deinen Rechten als ${appState.role}. Verfügbar sind: $names. Frag z. B. „Zeige die Budget-Warnungen“, „Welche Einsätze sind heute?“ oder „Genehmige den Urlaub von Sabine Vogt“.',
-        null,
-      );
+      return (assistantHelpText(), null);
     }
 
     if (msg.contains('budget')) {
