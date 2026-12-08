@@ -26,10 +26,14 @@ DunningItem _item(int level) => DunningItem(
   nextFeeCents: 0,
 );
 
-({AppState state, List<String> paths, List<Download> saved}) _live() {
+({AppState state, List<String> paths, List<String?> auth, List<Download> saved})
+_live() {
   final paths = <String>[];
+  final auth = <String?>[];
   final saved = <Download>[];
   final dio = Dio();
+  final client = ApiClient(dio: dio, baseUrl: 'http://localhost:8080/api/v1');
+  // Added after the client's own interceptor, so it sees the session header.
   dio.interceptors.add(
     InterceptorsWrapper(
       onRequest: (request, handler) {
@@ -55,6 +59,7 @@ DunningItem _item(int level) => DunningItem(
         }
         if (request.path.endsWith('/pdf')) {
           paths.add(request.path);
+          auth.add(request.headers['Authorization'] as String?);
           return handler.resolve(
             Response(
               requestOptions: request,
@@ -72,9 +77,8 @@ DunningItem _item(int level) => DunningItem(
       },
     ),
   );
-  final client = ApiClient(dio: dio, baseUrl: 'http://localhost:8080/api/v1');
   final state = AppState(api: client, saver: (file) async => saved.add(file));
-  return (state: state, paths: paths, saved: saved);
+  return (state: state, paths: paths, auth: auth, saved: saved);
 }
 
 void main() {
@@ -86,6 +90,7 @@ void main() {
     ),
   );
 
+  // Story: mahnwesen: Mahnschreiben herunterladen
   testWidgets('the button downloads the letter of the current level', (
     tester,
   ) async {
@@ -98,6 +103,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(live.paths, ['/invoices/inv/dunning/2/pdf']);
+    expect(live.auth, ['Bearer token']);
     expect(live.saved.single.name, 'Mahnung_RE-1_Stufe2.pdf');
   });
 

@@ -16,6 +16,7 @@ void main() {
   setUpAll(() => initializeDateFormatting('de_DE'));
 
   for (final width in [320.0, 1280.0]) {
+    // Story: mahnwesen: Demo-Modus
     testWidgets(
       'demo dunning page escalates an invoice at ${width.toInt()} px',
       (tester) async {
@@ -80,6 +81,7 @@ void main() {
     });
 
     for (final width in [320.0, 1280.0]) {
+      // Story: mahnwesen: Erinnerung an die Pflegekasse
       testWidgets('reminder dialog names no fee at ${width.toInt()} px', (
         tester,
       ) async {
@@ -103,6 +105,7 @@ void main() {
     }
   });
 
+  // Story: mahnwesen: Mahnlauf
   testWidgets('row actions and the Mahnlauf are disabled during a run', (
     tester,
   ) async {
@@ -139,6 +142,73 @@ void main() {
     expect(enabled(row), isFalse);
     expect(enabled(run), isFalse);
   });
+
+  // Story: mahnwesen: Mahnlauf
+  test(
+    'the Mahnlauf skips an invoice that left level 0 in the meantime',
+    () async {
+      final posted = <String>[];
+      var reloads = 0;
+      Map<String, dynamic> row(String id, int level) => {
+        'invoiceId': id,
+        'number': 'RE-$id',
+        'clientName': 'Werner Klein',
+        'payerName': 'Kasse',
+        'dueDate': '2026-11-14',
+        'daysOverdue': 20,
+        'totalCents': 10000,
+        'feesCents': 0,
+        'level': level,
+        'nextLevel': level + 1,
+        'nextFeeCents': 0,
+      };
+      final dio = Dio();
+      dio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (request, handler) {
+            final Map<String, dynamic> data = switch (request.path) {
+              '/auth/login' => {'token': 'token'},
+              '/me' => {
+                'id': 'user',
+                'name': 'Sabine Weber',
+                'email': 'demo@matthias.de',
+                ...meAccess('office'),
+                'tenantId': 'tenant',
+                'tenantName': 'Testbetrieb',
+                'team': '',
+              },
+              '/dunning' => {
+                'feeCents': [0, 500, 1000],
+                // Somebody else escalated "b" while the run was sending "a".
+                'items': [
+                  row('a', reloads++ == 0 ? 0 : 1),
+                  row('b', reloads == 1 ? 0 : 1),
+                ],
+              },
+              '/schedule' => {'assignments': []},
+              _ => {},
+            };
+            if (request.method == 'POST') posted.add(request.path);
+            handler.resolve(Response(requestOptions: request, data: data));
+          },
+        ),
+      );
+      final state = AppState(
+        api: ApiClient(dio: dio, baseUrl: 'http://localhost/api/v1'),
+      );
+      addTearDown(state.dispose);
+      await state.connect('demo@matthias.de', 'demo1234');
+      expect(state.dunningItems.map((i) => i.level), [0, 0]);
+
+      final sent = await state.runDunning();
+
+      expect(sent, 1);
+      expect(posted.where((p) => p.endsWith('/dunning')), [
+        '/invoices/a/dunning',
+      ]);
+      expect(state.dunningRunActive, isFalse);
+    },
+  );
 
   group('reminder dialog', () {
     late Completer<void> release;
@@ -237,6 +307,8 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    // Story: mahnwesen: Dialog während der Anfrage
+    // Story: mahnwesen: Mahnung auslösen
     testWidgets('cannot be dismissed while the request runs', (tester) async {
       await openDialog(tester);
       await tester.tap(find.text('Mahnung erstellen'));
@@ -261,8 +333,10 @@ void main() {
       expect(find.text('open'), findsOneWidget);
       expect(find.text('Mahnung für RE-1 erstellt.'), findsOneWidget);
       expect(posts, 1);
+      expect(state.dunningItems.single.level, 1);
     });
 
+    // Story: mahnwesen: Doppelte Mahnung vermeiden
     testWidgets('closes and reports an invoice that was already escalated', (
       tester,
     ) async {
