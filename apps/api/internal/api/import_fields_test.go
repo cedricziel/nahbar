@@ -29,12 +29,12 @@ func TestSuggestMappingKnowsGermanHeaderVariants(t *testing.T) {
 	}
 }
 
-func TestSuggestMappingLeavesComputedAndRelativeColumnsAlone(t *testing.T) {
+func TestSuggestMappingLeavesComputedAndRelativeAddressColumnsAlone(t *testing.T) {
 	columns := []string{"Alter (08.12.2026)", "Rechnerische Monatsstunden", "Rechnerischer Monatsbruttolohn €",
-		"Gesamtlohn €/Std.", "Telefon Angehöriger", "Straße Angehöriger", "Ort Angehöriger", "Monatsbrutto"}
+		"Gesamtlohn €/Std.", "Straße Angehöriger", "Ort Angehöriger", "Monatsbrutto"}
 	for _, key := range importKindOrder {
 		if got := importKindByKey(key).suggestMapping(columns); len(got) != 0 {
-			t.Fatalf("%s suggests %v for computed or relative columns", key, got)
+			t.Fatalf("%s suggests %v for computed or relative address columns", key, got)
 		}
 	}
 }
