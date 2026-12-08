@@ -149,7 +149,14 @@ func (p *importPlan) addFieldIssues(row int, errs fieldErrors) {
 	}
 	sortStrings(fields)
 	for _, field := range fields {
-		p.addIssue(row, p.kind.column(p.mapping, field), importReason(field, errs[field]))
+		column, key := field, field
+		switch field {
+		case "contacts[0].name":
+			column = "contactName"
+		case "contacts[0].email":
+			column, key = "contactEmail", "email"
+		}
+		p.addIssue(row, p.kind.column(p.mapping, column), importReason(key, errs[field]))
 	}
 }
 
@@ -316,6 +323,13 @@ func (p *importPlan) planClient(r *http.Request, row importRow) {
 			req.PayerID, payerName = &id, name
 		}
 	}
+	contactName := row.get("contactName")
+	if contactName != "" {
+		req.Contacts = []Contact{{Name: contactName, Relation: row.get("contactRelation"),
+			Phone: row.get("contactPhone"), Email: row.get("contactEmail")}}
+	} else if row.get("contactRelation")+row.get("contactPhone")+row.get("contactEmail") != "" {
+		p.addIssue(row.Number, p.kind.column(p.mapping, "contactName"), "Name des Kontakts fehlt")
+	}
 	req.normalize()
 	p.addFieldIssues(row.Number, validateClient(req))
 
@@ -348,6 +362,7 @@ func (p *importPlan) planClient(r *http.Request, row importRow) {
 		"E-Mail":             req.Email,
 		"Versichertennummer": req.InsuranceNumber,
 		"Kostenträger":       payerName,
+		"Kontakt":            contactName,
 		"Beginn":             req.StartDate,
 		"Ende":               derefString(req.EndDate),
 		"Notizen":            req.Notes,

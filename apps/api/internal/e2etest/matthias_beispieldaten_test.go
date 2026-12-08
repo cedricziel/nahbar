@@ -170,11 +170,13 @@ func TestMatthiasSampleDataImport(t *testing.T) {
 		}
 
 		// The wizard suggests the German headers by alias; the computed age
-		// and the relative's columns stay unmapped.
+		// and the relative's address stays unmapped.
 		suggested := first["mapping"].(map[string]any)
 		want := map[string]string{"lastName": "Nachname", "firstName": "Vorname", "birthDate": "Geburtsdatum",
 			"careLevel": "Pflegegrad", "zip": "PLZ", "city": "Ort", "insuranceNumber": "Versichertennummer",
-			"street": "Straße / Hausnummer", "phone": "Telefon Kunde", "payer": "Krankenkasse"}
+			"street": "Straße / Hausnummer", "phone": "Telefon Kunde", "payer": "Krankenkasse",
+			"contactName": "Angehöriger", "contactRelation": "Beziehung",
+			"contactPhone": "Telefon Angehöriger", "contactEmail": "E-Mail Angehöriger"}
 		if len(suggested) != len(want) {
 			t.Fatalf("suggested mapping = %v, want %v", suggested, want)
 		}
@@ -252,9 +254,18 @@ func TestMatthiasSampleDataImport(t *testing.T) {
 				t.Errorf("%s: payerId = %q, want %q (%s)", who, gotPayer, wantPayer, row["Krankenkasse"])
 			}
 
-			// Gap: Angehöriger (+ Beziehung, Telefon, Anschrift, E-Mail) -> contacts.
-			if contacts, _ := found["contacts"].([]any); len(contacts) != 0 {
-				t.Errorf("%s: contacts = %v; relatives are now imported, update the gap list", who, contacts)
+			// Angehöriger -> one contact. The relative's address has no contact field and stays unmapped.
+			contacts, _ := found["contacts"].([]any)
+			if len(contacts) != 1 {
+				t.Fatalf("%s: contacts = %v, want the relative", who, contacts)
+			}
+			contact, _ := contacts[0].(map[string]any)
+			wantContact := map[string]string{"name": row["Angehöriger"], "relation": row["Beziehung"],
+				"phone": row["Telefon Angehöriger"], "email": row["E-Mail Angehöriger"]}
+			for field, want := range wantContact {
+				if contact[field] != want {
+					t.Errorf("%s: contact %s = %v, want %q", who, field, contact[field], want)
+				}
 			}
 		}
 		for _, name := range []string{"Müller", "Krüger", "Köhler", "Schröder", "Braun"} {

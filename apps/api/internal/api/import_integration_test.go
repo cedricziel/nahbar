@@ -500,3 +500,37 @@ func TestCsvImportMapsTheInsurerToAPayer(t *testing.T) {
 		t.Fatalf("a refused file left %s clients", n)
 	}
 }
+
+// Story: csv-import: Angehöriger wird Kontakt des Kunden
+// Story: csv-import: Kontakt ohne Namen
+func TestCsvImportMapsTheRelativeToAContact(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	office := fx.Tokens["office"]
+	mapping := map[string]string{"lastName": "Nachname", "firstName": "Vorname", "birthDate": "Geb.-Datum",
+		"contactName": "Angehöriger", "contactRelation": "Beziehung", "contactPhone": "Telefon Angehöriger", "contactEmail": "E-Mail Angehöriger"}
+	header := "Nachname;Vorname;Geb.-Datum;Angehöriger;Beziehung;Telefon Angehöriger;E-Mail Angehöriger\n"
+
+	e.expect(t, http.StatusOK, "POST", "/api/v1/import/clients", office, importPayload("kunden.csv",
+		header+"Eins;Kunde;01.02.1940;Thomas Eins;Sohn;0151-1;thomas@example.com\nZwei;Kunde;01.02.1940;;;;\n", mapping, ""))
+	contact := e.scalar(t, `SELECT contacts->0->>'name' || '|' || (contacts->0->>'relation') || '|' || (contacts->0->>'phone') || '|' ||
+		(contacts->0->>'email') || '|' || (contacts->0->>'authorized') FROM clients WHERE tenant_id=$1 AND last_name='Eins'`, fx.ID)
+	if contact != "Thomas Eins|Sohn|0151-1|thomas@example.com|false" {
+		t.Fatalf("contact = %q", contact)
+	}
+	if n := e.scalar(t, `SELECT jsonb_array_length(contacts)::text FROM clients WHERE tenant_id=$1 AND last_name='Zwei'`, fx.ID); n != "0" {
+		t.Fatalf("a row without a relative has %s contacts", n)
+	}
+
+	bad := header + "Drei;Kunde;01.02.1940;;Tochter;0151-3;\nVier;Kunde;01.02.1940;Eva Vier;Tochter;;keine-mail\n"
+	out := e.expect(t, http.StatusUnprocessableEntity, "POST", "/api/v1/import/clients", office, importPayload("bad.csv", bad, mapping, ""))
+	if issue := findImportIssue(importErrors(t, out), 1); issue == nil || issue["column"] != "Angehöriger" || issue["reason"] != "Name des Kontakts fehlt" {
+		t.Fatalf("issue for the nameless contact = %v", issue)
+	}
+	if issue := findImportIssue(importErrors(t, out), 2); issue == nil || issue["column"] != "E-Mail Angehöriger" || issue["reason"] != "Ungültige E-Mail-Adresse" {
+		t.Fatalf("issue for the bad e-mail = %v", issue)
+	}
+	if n := e.scalar(t, `SELECT count(*)::text FROM clients WHERE tenant_id=$1 AND last_name IN ('Drei','Vier')`, fx.ID); n != "0" {
+		t.Fatalf("a refused file left %s clients", n)
+	}
+}
