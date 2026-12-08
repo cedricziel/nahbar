@@ -73,6 +73,19 @@ class _OpenDemandPageState extends State<OpenDemandPage> {
     }
   }
 
+  /// Opens the plan page of [row]; it answers true when it planned series, and
+  /// the list then loads again, so the client is gone from it.
+  Future<void> _plan(
+    BuildContext context,
+    OpenDemand row,
+    DateTime monday,
+  ) async {
+    final planned = await context.push<bool>(
+      CareDemandPlanPage.location(row.clientId, monday),
+    );
+    if (planned == true && mounted) _load();
+  }
+
   void _setWeek(DateTime week) {
     setState(() => _week = week);
     GoRouter.maybeOf(context)?.replace(OpenDemandPage.location(week));
@@ -115,8 +128,7 @@ class _OpenDemandPageState extends State<OpenDemandPage> {
       export: (rows) => _csv(rows, monday),
       exportSave: _state.saveFile,
       onRowTap: _state.can('dienstplan.bearbeiten')
-          ? (context, row) =>
-                context.push(CareDemandPlanPage.location(row.clientId, monday))
+          ? (context, row) => _plan(context, row, monday)
           : null,
       headerBuilder: (context, rows, export) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
