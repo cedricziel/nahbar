@@ -29,6 +29,8 @@ var (
 	ErrTooManyRows = errors.New("die Datei hat mehr als 5.000 Zeilen")
 	ErrNoHeader    = errors.New("die Datei hat keine Kopfzeile")
 	ErrNoDelimiter = errors.New("das Trennzeichen ist weder Semikolon noch Komma")
+	// ErrExcelWorkbook is the answer to an .xlsx or .xls upload.
+	ErrExcelWorkbook = errors.New("Excel-Dateien (.xlsx, .xls) kann der Import nicht lesen. Bitte in Excel über „Speichern unter“ als „CSV UTF-8 (durch Trennzeichen getrennt)“ speichern und diese Datei hochladen")
 )
 
 // Table is a decoded CSV file.
@@ -45,6 +47,9 @@ type Table struct {
 func Read(data []byte) (*Table, error) {
 	if len(data) > MaxBytes {
 		return nil, ErrTooLarge
+	}
+	if isExcelWorkbook(data) {
+		return nil, ErrExcelWorkbook
 	}
 	text, encoding, err := decode(data)
 	if err != nil {
@@ -99,6 +104,13 @@ func Read(data []byte) (*Table, error) {
 		rows = append(rows, row)
 	}
 	return &Table{Columns: columns, Rows: rows, Delimiter: delimiter, Input: encoding}, nil
+}
+
+// isExcelWorkbook recognises the zip container of .xlsx and the compound file
+// of .xls by their magic bytes.
+func isExcelWorkbook(data []byte) bool {
+	return bytes.HasPrefix(data, []byte("PK\x03\x04")) ||
+		bytes.HasPrefix(data, []byte{0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1})
 }
 
 func blank(record []string) bool {
