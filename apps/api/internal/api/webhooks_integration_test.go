@@ -82,6 +82,7 @@ func (e *itEnv) deliveries(t *testing.T, token, webhookID, query string) []any {
 	return out["items"].([]any)
 }
 
+// Story: webhooks: Abonnement anlegen
 func TestWebhookLifecycle(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -127,6 +128,7 @@ func TestWebhookLifecycle(t *testing.T) {
 	e.expect(t, http.StatusNotFound, "GET", "/api/v1/webhooks/"+id, office, nil)
 }
 
+// Story: webhooks: Unsichere oder interne URL
 func TestWebhookValidation(t *testing.T) {
 	e := newEnv(t)
 	office := e.newTenant(t).Tokens["office"]
@@ -166,6 +168,7 @@ func TestWebhookValidation(t *testing.T) {
 	}
 }
 
+// Story: webhooks: Katalog abrufen
 func TestWebhookEventTypes(t *testing.T) {
 	e := newEnv(t)
 	out := e.expect(t, 200, "GET", "/api/v1/webhooks/event-types", e.newTenant(t).Tokens["office"], nil)
@@ -181,6 +184,11 @@ func TestWebhookEventTypes(t *testing.T) {
 	if seen["invoice.issued"] == "" {
 		t.Error("invoice.issued is missing or has no description")
 	}
+	for name, description := range seen {
+		if description == "" {
+			t.Errorf("%s has no description", name)
+		}
+	}
 	for name := range seen {
 		if strings.HasPrefix(name, "user.") || strings.HasPrefix(name, "api_key.") {
 			t.Errorf("catalog exposes %s", name)
@@ -188,6 +196,7 @@ func TestWebhookEventTypes(t *testing.T) {
 	}
 }
 
+// Story: webhooks: Unberechtigte Rolle
 func TestWebhookRolesOtherThanOfficeAreRefused(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -210,6 +219,7 @@ func TestWebhookRolesOtherThanOfficeAreRefused(t *testing.T) {
 	}
 }
 
+// Story: webhooks: Anderer Mandant
 func TestWebhookOfAnotherTenantDoesNotExist(t *testing.T) {
 	e := newEnv(t)
 	a, b := e.newTenant(t), e.newTenant(t)
@@ -265,6 +275,7 @@ func TestWebhookChangesAreAuditedWithoutTheSecret(t *testing.T) {
 	}
 }
 
+// Story: webhooks: Testereignis
 func TestWebhookTestEventIsDeliveredSigned(t *testing.T) {
 	e := newWebhookEnv(t)
 	fx := e.newTenant(t)
@@ -303,6 +314,7 @@ func TestWebhookTestEventIsDeliveredSigned(t *testing.T) {
 	}
 }
 
+// Story: webhooks: Empfänger vorübergehend nicht erreichbar
 func TestWebhookDeliveryRecoversAfterTwoFailures(t *testing.T) {
 	e := newWebhookEnv(t)
 	fx := e.newTenant(t)
@@ -331,6 +343,7 @@ func TestWebhookDeliveryRecoversAfterTwoFailures(t *testing.T) {
 	}
 }
 
+// Story: webhooks: Erneut senden
 func TestWebhookRetryResendsAFailedDelivery(t *testing.T) {
 	e := newWebhookEnv(t)
 	fx := e.newTenant(t)
