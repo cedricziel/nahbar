@@ -963,3 +963,30 @@ class SwipeSwitcher extends StatelessWidget {
     );
   }
 }
+
+/// One suggested employee: the name, the reasons the ranking put them there and
+/// the soft warnings the office should know about.
+class SuggestionDetails extends StatelessWidget {
+  const SuggestionDetails({super.key, required this.suggestion});
+
+  final SubstituteSuggestion suggestion;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        suggestion.employeeName,
+        style: const TextStyle(fontWeight: FontWeight.w600),
+      ),
+      if (suggestion.reasons.isNotEmpty)
+        Text(suggestion.reasons.join(' · '), style: AppText.small),
+      for (final warning in suggestion.warnings)
+        Text(
+          '⚠ $warning',
+          style: AppText.small.copyWith(color: NahbarColors.amber),
+        ),
+    ],
+  );
+}

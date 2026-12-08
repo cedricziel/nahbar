@@ -1,0 +1,513 @@
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import '../api_client.dart';
+import '../api_mapping.dart' show apiDate;
+import '../app_state.dart';
+import '../filter_bar.dart';
+import '../models.dart';
+import '../open_demand_model.dart';
+import '../theme.dart';
+import '../widgets.dart';
+import 'open_demand.dart';
+
+/// Plans the open care demand of one client into series: the office picks
+/// weekdays, start and first day, then one of the ranked carers. Nothing is
+/// chosen for it. Reached from the open demand at [path]`/:clientId`.
+class CareDemandPlanPage extends StatefulWidget {
+  const CareDemandPlanPage({
+    super.key,
+    required this.clientId,
+    this.initialWeek,
+    this.state,
+  });
+
+  static const path = '/schedule/open-demand/:clientId';
+
+  final String clientId;
+
+  /// A day of the week whose demand is planned; defaults to the current week.
+  final DateTime? initialWeek;
+
+  /// Defaults to the app-wide state; tests pass their own.
+  final AppState? state;
+
+  /// The route of the page for [clientId] in the week of [monday].
+  static String location(String clientId, DateTime monday) => Uri(
+    path: '${OpenDemandPage.path}/$clientId',
+    queryParameters: {'week': apiDate(monday)},
+  ).toString();
+
+  @override
+  State<CareDemandPlanPage> createState() => _CareDemandPlanPageState();
+}
+
+class _CareDemandPlanPageState extends State<CareDemandPlanPage> {
+  late final DateTime _week = WeekStepper.mondayOf(
+    widget.initialWeek ?? DateTime.now(),
+  );
+  late DateTime _validFrom = _initialValidFrom();
+  DateTime? _anchor;
+  Client? _client;
+  OpenDemand? _open;
+  Object? _error;
+  bool _loading = true;
+
+  final _weekdays = <int>{};
+  TimeOfDay? _start;
+  TimeOfDay? _end;
+  ServiceType? _service;
+  String? _employee;
+  String? _limitHint;
+
+  SubstituteSuggestions? _candidates;
+  bool _searching = false;
+  int _generation = 0;
+
+  List<String> _conflicts = const [];
+  bool _saving = false;
+
+  AppState get _state => widget.state ?? appState;
+
+  /// The first day offered: the Monday of the week, but never in the past.
+  DateTime _initialValidFrom() {
+    final monday = WeekStepper.mondayOf(widget.initialWeek ?? DateTime.now());
+    final today = DateUtils.dateOnly(DateTime.now());
+    return monday.isBefore(today) ? today : monday;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _service = _state.serviceTypes.where((s) => s.active).firstOrNull;
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final rows = await _state.openDemand(_week);
+      if (!mounted) return;
+      setState(() {
+        _open = rows.where((r) => r.clientId == widget.clientId).firstOrNull;
+        _client = _state.clients
+            .where((c) => c.id == widget.clientId)
+            .firstOrNull;
+        _loading = false;
+      });
+    } catch (failure) {
+      if (!mounted) return;
+      setState(() {
+        _error = failure;
+        _loading = false;
+      });
+    }
+  }
+
+  bool get _fortnightly => _open?.demand.intervalWeeks == 2;
+
+  DateTime get _anchorWeek => _anchor ?? WeekStepper.mondayOf(_validFrom);
+
+  static String _clock(TimeOfDay time) =>
+      timeDe(DateTime(0, 1, 1, time.hour, time.minute));
+
+  /// The end of a visit: the start plus the duration, else the chosen end.
+  String? get _endText {
+    final start = _start;
+    if (start == null) return null;
+    final minutes = _open?.demand.minutes;
+    if (minutes != null) return careSeriesEnd(_clock(start), minutes);
+    final end = _end;
+    return end == null ? null : _clock(end);
+  }
+
+  /// What the office has chosen so far, or null while something is missing.
+  CareSeriesChoice? get _choice {
+    final start = _start;
+    final end = _endText;
+    if (start == null || end == null || _weekdays.isEmpty) return null;
+    return CareSeriesChoice(
+      weekdays: _weekdays.toList()..sort(),
+      start: _clock(start),
+      end: _open?.demand.minutes == null ? end : null,
+      validFrom: _validFrom,
+      anchorWeek: _fortnightly ? _anchorWeek : null,
+      employeeId: _employee,
+      serviceTypeId: _service?.id,
+    );
+  }
+
+  /// Asks for the carers again whenever weekdays, times or dates change.
+  Future<void> _search() async {
+    final choice = _choice;
+    final client = _client;
+    final generation = ++_generation;
+    if (choice == null || client == null) {
+      setState(() {
+        _candidates = null;
+        _searching = false;
+        _employee = null;
+      });
+      return;
+    }
+    setState(() {
+      _searching = true;
+      _conflicts = const [];
+    });
+    try {
+      final answer = await _state.careCandidates(client, choice);
+      if (!mounted || generation != _generation) return;
+      setState(() {
+        _candidates = answer;
+        _searching = false;
+        if (!answer.items.any((item) => item.employeeId == _employee)) {
+          _employee = null;
+        }
+      });
+    } catch (failure) {
+      if (!mounted || generation != _generation) return;
+      setState(() {
+        _candidates = const SubstituteSuggestions(
+          items: [],
+          hint: 'Die Betreuungskräfte konnten nicht geladen werden.',
+        );
+        _searching = false;
+        _employee = null;
+      });
+    }
+  }
+
+  void _change(VoidCallback change) {
+    setState(change);
+    _search();
+  }
+
+  void _toggle(int weekday, bool selected) {
+    final open = _open;
+    if (open == null) return;
+    final limit = careSeriesWeekdayLimit(open);
+    if (!selected) {
+      _change(() {
+        _weekdays.remove(weekday);
+        _limitHint = null;
+      });
+    } else if (limit == 1) {
+      _change(() {
+        _weekdays
+          ..clear()
+          ..add(weekday);
+        _limitHint = null;
+      });
+    } else if (_weekdays.length >= limit) {
+      setState(
+        () => _limitHint = 'Es fehlen nur noch $limit Besuche je Woche.',
+      );
+    } else {
+      _change(() {
+        _weekdays.add(weekday);
+        _limitHint = null;
+      });
+    }
+  }
+
+  Future<void> _submit() async {
+    final choice = _choice;
+    final client = _client;
+    if (choice == null || client == null || _employee == null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() {
+      _saving = true;
+      _conflicts = const [];
+    });
+    try {
+      final warnings = await _state.planCareDemand(
+        client,
+        choice.withEmployee(_employee, _service?.id),
+      );
+      if (!mounted) return;
+      showNotice(
+        context,
+        _weekdays.length == 1
+            ? 'Eine Serie angelegt.'
+            : '${_weekdays.length} Serien angelegt.',
+        kind: NoticeKind.success,
+        warnings: warnings,
+        messenger: messenger,
+      );
+      final router = GoRouter.maybeOf(context);
+      if (router != null) {
+        router.go(OpenDemandPage.location(_week));
+      } else {
+        setState(() => _saving = false);
+      }
+    } on ApiError catch (error) {
+      if (!mounted) return;
+      final listed = error.details['conflicts'];
+      setState(() {
+        _saving = false;
+        _conflicts = listed is List && listed.isNotEmpty
+            ? [for (final conflict in listed) '$conflict']
+            : [error.message];
+      });
+    }
+  }
+
+  void _back() {
+    final router = GoRouter.maybeOf(context);
+    if (router != null) router.go(OpenDemandPage.location(_week));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final open = _open;
+    final client = _client;
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(AppSpacing.xl),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          PageHeader(
+            title: 'Bedarf einplanen',
+            subtitle: open == null
+                ? 'Offener Bedarf'
+                : '${open.clientName} · ${open.demand.label}',
+            actions: [
+              OutlinedButton.icon(
+                key: const Key('back-to-open-demand'),
+                onPressed: _back,
+                icon: const Icon(Icons.arrow_back, size: AppIconSize.sm),
+                label: const Text('Offener Bedarf'),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          if (_loading)
+            const SoftProgress.loading()
+          else if (_error != null)
+            LoadError(
+              title: 'Der offene Bedarf konnte nicht geladen werden.',
+              error: _error,
+              onRetry: _load,
+            )
+          else if (open == null || client == null)
+            const EmptyState(
+              icon: Icons.task_alt_outlined,
+              title: 'Für diesen Kunden ist nichts mehr einzuplanen.',
+              message: 'Der Bedarf ist in dieser Woche gedeckt.',
+            )
+          else if (!_state.can('dienstplan.bearbeiten'))
+            const EmptyState(
+              icon: Icons.lock_outline,
+              title: 'Du darfst den Dienstplan nicht bearbeiten.',
+              message: 'Den offenen Bedarf kannst du trotzdem ansehen.',
+            )
+          else ...[
+            _coverage(open),
+            const SizedBox(height: AppSpacing.lg),
+            _form(open),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _coverage(OpenDemand open) => SectionCard(
+    title: 'Bedarf je Woche',
+    subtitle:
+        'KW ${isoWeekNumber(_week)} · '
+        'Fehlend: ${_missingText(open)}',
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(visitsCoverage(open)),
+        if (minutesCoverage(open) case final minutes?) Text(minutes),
+        if (!open.durationKnown)
+          const Text('Dauer fehlt', style: AppText.small),
+      ],
+    ),
+  );
+
+  String _missingText(OpenDemand open) {
+    final visits = open.missingVisits;
+    final parts = [
+      if (visits > 0)
+        '${amountDe(visits)} ${visits == 1 ? 'Besuch' : 'Besuche'}',
+      if (open.missingMinutes case final minutes? when minutes > 0)
+        '${amountDe(minutes)} Min.',
+    ];
+    return parts.isEmpty ? '–' : parts.join(' · ');
+  }
+
+  Widget _form(OpenDemand open) {
+    final limit = careSeriesWeekdayLimit(open);
+    final services = _state.serviceTypes.where((s) => s.active).toList();
+    final candidates = _candidates;
+    final suggestions = {
+      for (final item in candidates?.items ?? const <SubstituteSuggestion>[])
+        item.employeeId: item,
+    };
+    final ready = _choice != null && _employee != null && !_saving;
+    return SectionCard(
+      title: 'Serien anlegen',
+      subtitle: limit <= 0
+          ? 'In dieser Woche fehlt kein ganzer Besuch.'
+          : _fortnightly
+          ? 'Wähle einen Wochentag und die Startwoche.'
+          : limit == 1
+          ? 'Es fehlt noch 1 Besuch je Woche: wähle einen Wochentag.'
+          : 'Es fehlen noch $limit Besuche je Woche: wähle bis zu $limit Wochentage.',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
+            children: [
+              for (var day = 1; day <= 7; day++)
+                StatusChip.filter(
+                  weekdayNames[day - 1].substring(0, 2),
+                  NahbarColors.teal,
+                  key: Key('weekday-$day'),
+                  selected: _weekdays.contains(day),
+                  onSelected: (selected) => _toggle(day, selected),
+                ),
+            ],
+          ),
+          if (_limitHint != null) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Text(_limitHint!, style: AppText.small),
+          ],
+          const SizedBox(height: AppSpacing.lg),
+          Wrap(
+            spacing: AppSpacing.md,
+            runSpacing: AppSpacing.md,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              SizedBox(
+                width: 220,
+                child: TimeField(
+                  key: const Key('start-time'),
+                  label: 'Beginn',
+                  value: _start,
+                  initialTime: const TimeOfDay(hour: 9, minute: 0),
+                  onChanged: (time) => _change(() => _start = time),
+                ),
+              ),
+              if (open.demand.minutes == null)
+                SizedBox(
+                  width: 220,
+                  child: TimeField(
+                    key: const Key('end-time'),
+                    label: 'Ende',
+                    value: _end,
+                    onChanged: (time) => _change(() => _end = time),
+                  ),
+                )
+              else
+                Text(
+                  _endText == null
+                      ? 'Ende: Beginn + ${open.demand.minutes} Min.'
+                      : 'Ende: $_endText Uhr '
+                            '(${open.demand.minutes} Min. je Besuch)',
+                  key: const Key('end-time'),
+                  style: AppText.label,
+                ),
+              SizedBox(
+                width: 220,
+                child: DateField(
+                  key: const Key('valid-from'),
+                  label: 'Erstes Datum',
+                  value: _validFrom,
+                  onChanged: (date) => _change(() {
+                    if (date != null) _validFrom = date;
+                  }),
+                ),
+              ),
+              if (_fortnightly)
+                SizedBox(
+                  width: 220,
+                  child: DateField(
+                    key: const Key('anchor-week'),
+                    label: 'Startwoche',
+                    valuePrefix: 'Woche ab',
+                    value: _anchorWeek,
+                    selectableDayPredicate: (day) =>
+                        day.weekday == DateTime.monday,
+                    onChanged: (date) => _change(() => _anchor = date),
+                  ),
+                ),
+            ],
+          ),
+          if (_state.connected && services.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.lg),
+            SearchSelect<ServiceType>(
+              key: const Key('service'),
+              label: 'Leistung',
+              value: _service,
+              options: {for (final item in services) item: item.name},
+              onChanged: (item) => setState(() => _service = item),
+            ),
+          ],
+          const SizedBox(height: AppSpacing.lg),
+          if (_choice == null)
+            const Text(
+              'Wähle Wochentage und Beginn, dann erscheinen die Vorschläge.',
+              style: AppText.small,
+            )
+          else if (_searching)
+            const Text(
+              'Betreuungskräfte werden gesucht …',
+              style: AppText.small,
+            )
+          else if (candidates != null && candidates.items.isEmpty)
+            Text(
+              candidates.hint.isEmpty
+                  ? 'Keine Betreuungskraft verfügbar'
+                  : candidates.hint,
+              key: const Key('no-candidates'),
+              style: AppText.small,
+            )
+          else if (candidates != null) ...[
+            SearchSelect<String>(
+              key: const Key('employee'),
+              label: 'Betreuungskraft',
+              value: _employee,
+              options: {
+                for (final item in candidates.items)
+                  item.employeeId: item.employeeName,
+              },
+              optionBuilder: (id) =>
+                  SuggestionDetails(suggestion: suggestions[id]!),
+              onChanged: _saving
+                  ? null
+                  : (id) => setState(() {
+                      _employee = id;
+                      _conflicts = const [];
+                    }),
+            ),
+            if (suggestions[_employee] case final selected?) ...[
+              const SizedBox(height: AppSpacing.sm),
+              SuggestionDetails(suggestion: selected),
+            ],
+          ],
+          for (final conflict in _conflicts) ...[
+            const SizedBox(height: AppSpacing.sm),
+            WarningNotice(conflict),
+          ],
+          const SizedBox(height: AppSpacing.lg),
+          Align(
+            alignment: Alignment.centerRight,
+            child: FilledButton(
+              key: const Key('plan-series'),
+              onPressed: ready ? _submit : null,
+              child: Text(_saving ? 'Wird gespeichert …' : 'Einplanen'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

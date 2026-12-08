@@ -2129,7 +2129,7 @@ class _SubstituteDialogState extends State<_SubstituteDialog> {
                             item.employeeId: item.employeeName,
                         },
                         optionBuilder: (id) =>
-                            _SuggestionDetails(suggestion: suggestions[id]!),
+                            SuggestionDetails(suggestion: suggestions[id]!),
                         onChanged: _saving
                             ? null
                             : (id) => setState(() {
@@ -2139,7 +2139,7 @@ class _SubstituteDialogState extends State<_SubstituteDialog> {
                       ),
                       if (selected != null) ...[
                         const SizedBox(height: AppSpacing.sm),
-                        _SuggestionDetails(suggestion: selected),
+                        SuggestionDetails(suggestion: selected),
                       ],
                     ],
                   );
@@ -2173,31 +2173,6 @@ class _SubstituteDialogState extends State<_SubstituteDialog> {
       ],
     );
   }
-}
-
-class _SuggestionDetails extends StatelessWidget {
-  const _SuggestionDetails({required this.suggestion});
-
-  final SubstituteSuggestion suggestion;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    mainAxisSize: MainAxisSize.min,
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text(
-        suggestion.employeeName,
-        style: const TextStyle(fontWeight: FontWeight.w600),
-      ),
-      if (suggestion.reasons.isNotEmpty)
-        Text(suggestion.reasons.join(' · '), style: AppText.small),
-      for (final warning in suggestion.warnings)
-        Text(
-          '⚠ $warning',
-          style: AppText.small.copyWith(color: NahbarColors.amber),
-        ),
-    ],
-  );
 }
 
 /// Tells the office that a client without app access still needs a call after

@@ -842,6 +842,67 @@ class AppState extends ChangeNotifier implements ImportService {
       ? _api.openDemand(monday)
       : demoOpenDemand(clients, assignments, monday);
 
+  /// The carers who can take the weekdays of [choice] for [client], ranked.
+  Future<SubstituteSuggestions> careCandidates(
+    Client client,
+    CareSeriesChoice choice,
+  ) async {
+    if (_staffApi) return _api.careCandidates(client.id, choice);
+    final answer = _demoRanking(client);
+    return SubstituteSuggestions(
+      items: answer.items,
+      hint: answer.items.isEmpty ? 'Keine Betreuungskraft verfügbar' : '',
+    );
+  }
+
+  /// Plans the care demand of [client] into one series per weekday of
+  /// [choice]; returns the warnings. The demo adds the series locally.
+  Future<List<String>> planCareDemand(
+    Client client,
+    CareSeriesChoice choice,
+  ) async {
+    if (_staffApi) {
+      final session = currentUser;
+      var warnings = <String>[];
+      await _save(
+        'schedule',
+        () => _api.planCareDemand(client.id, choice),
+        (result) => warnings = result.warnings,
+      );
+      await _refreshSchedule(session, scheduleWeek);
+      return warnings;
+    }
+    final demand = client.careDemand;
+    final minutes = demand?.minutes;
+    final end = minutes == null
+        ? choice.end ?? choice.start
+        : careSeriesEnd(choice.start, minutes) ?? choice.start;
+    final interval = demand?.intervalWeeks ?? 1;
+    final from = choice.validFrom;
+    for (final weekday in choice.weekdays) {
+      assignments.add(
+        Assignment(
+          id: 'a${assignments.length + 1}',
+          clientId: client.id,
+          clientName: client.name,
+          employeeId: choice.employeeId ?? '',
+          weekday: weekday,
+          start: choice.start,
+          end: end,
+          serviceName: 'Einzelbetreuung',
+          color: 0xFF0F766E,
+          validFrom: apiDate(from),
+          intervalWeeks: interval,
+          anchorWeek: interval == 2 && choice.anchorWeek != null
+              ? apiDate(choice.anchorWeek!)
+              : '',
+        ),
+      );
+    }
+    notifyListeners();
+    return const [];
+  }
+
   /// Tenant-wide figures come from the API only for staff; a client login
   /// works with the lists it may read and a demo session with local data.
   bool get _staffApi => connected && !access.isClient;
@@ -2391,12 +2452,21 @@ class AppState extends ChangeNotifier implements ImportService {
         hint: 'Kunde wünscht keine Vertretung',
       );
     }
+    return _demoRanking(client, exceptEmployeeId: slot.employeeId);
+  }
+
+  /// The local employees ranked with the wishes of [client]: preferred first,
+  /// excluded ones never. The demo knows no conflicts.
+  SubstituteSuggestions _demoRanking(
+    Client? client, {
+    String? exceptEmployeeId,
+  }) {
     final excluded = client?.excludedEmployeeIds ?? const <String>[];
     final preferred = client?.preferredEmployeeIds ?? const <String>[];
     final items = [
       for (final employee in employees)
         if (employee.active &&
-            employee.id != slot.employeeId &&
+            employee.id != exceptEmployeeId &&
             !excluded.contains(employee.id))
           SubstituteSuggestion(
             employeeId: employee.id,

@@ -11,6 +11,7 @@ import '../nahbar_table.dart';
 import '../open_demand_model.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'care_demand_plan.dart';
 
 /// The clients whose series do not cover their care demand in one week,
 /// reached from the schedule at [path].
@@ -113,7 +114,10 @@ class _OpenDemandPageState extends State<OpenDemandPage> {
       summary: _summary,
       export: (rows) => _csv(rows, monday),
       exportSave: _state.saveFile,
-      onRowTap: (context, row) => context.push('/clients/${row.clientId}'),
+      onRowTap: _state.can('dienstplan.bearbeiten')
+          ? (context, row) =>
+                context.push(CareDemandPlanPage.location(row.clientId, monday))
+          : null,
       headerBuilder: (context, rows, export) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

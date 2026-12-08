@@ -94,6 +94,7 @@ vergebene Bereich. Datumswerte erwarten `JJJJ-MM-TT`, Monatswerte `JJJJ-MM`.
 | `/employees`, `/employees/:id` | Mitarbeitendenliste und -details | `mitarbeitende.lesen:alle` |
 | `/schedule` | Dienstplan. Query `date`, `team`, `employee`, `client`, `service`, `status`. | `dienstplan.lesen` |
 | `/schedule/open-demand` | Offener Bedarf: Kunden, deren Serien den Betreuungsbedarf in einer Woche nicht decken. Query `week`. | `dienstplan.lesen` |
+| `/schedule/open-demand/:clientId` | Bedarf einplanen: Wochentage, Beginn, Datum und Startwoche wählen, dann eine Betreuungskraft aus den Vorschlägen; legt je Wochentag eine Serie an. Query `week`. | `dienstplan.bearbeiten` |
 | `/utilization` | Auslastung. Query `month`, `team`, `location`. | `dienstplan.lesen` |
 | `/vacation` | Urlaub und Abwesenheit | `abwesenheiten.lesen:team` |
 | `/day-review?date=` | Tagesprüfung | `leistungen.freigeben:team` |
