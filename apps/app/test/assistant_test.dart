@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:nahbar/access.dart';
+import 'package:nahbar/app_state.dart';
 import 'package:nahbar/screens/assistant.dart';
 
 PendingAction action({Duration expiresIn = const Duration(minutes: 10)}) =>
@@ -85,5 +88,49 @@ void main() {
     );
 
     expect(tester.takeException(), isNull);
+  });
+
+  setUpAll(() => initializeDateFormatting('de_DE'));
+
+  group('the offline demo assistant offers only what the role may run', () {
+    tearDown(() => appState.openDemo());
+
+    // Story: assistent: Hilfe anfordern
+    test('help names only the tools and examples of the role', () {
+      appState.openDemo(
+        demoRole: 'Betreuungskraft',
+        access: Access.systemRole('betreuungskraft'),
+      );
+      final reply = AssistantEngine().handle('Was kannst du?').text;
+
+      expect(reply, contains('Welche Einsätze sind heute?'));
+      expect(reply, contains('Wer bin ich?'));
+      expect(reply, isNot(contains('Budget-Warnungen')));
+      expect(reply, isNot(contains('Sabine Vogt')));
+      expect(reply, isNot(contains('budget_warnings')));
+    });
+
+    test('the suggestion chips follow the role', () {
+      appState.openDemo(
+        demoRole: 'Betreuungskraft',
+        access: Access.systemRole('betreuungskraft'),
+      );
+      expect(assistantExamples(), contains('Welche Einsätze sind heute?'));
+      expect(assistantExamples(), isNot(contains('Zeige offene Rechnungen')));
+
+      appState.openDemo();
+      expect(assistantExamples(), contains('Zeige offene Rechnungen'));
+      expect(assistantExamples(), contains('Zeige die Budget-Warnungen'));
+    });
+
+    test('every example triggers a tool of the same role', () {
+      for (final role in ['buero', 'betreuungskraft']) {
+        appState.openDemo(access: Access.systemRole(role));
+        for (final example in assistantExamples()) {
+          final call = AssistantEngine().handle(example).call;
+          expect(call?.error, isNull, reason: '$role: $example');
+        }
+      }
+    });
   });
 }
