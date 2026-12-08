@@ -72,6 +72,10 @@ func (e *itEnv) wantToolError(t *testing.T, token, tool string, args map[string]
 	}
 }
 
+// Story: mcp-schnittstelle: Einsätze einer Woche
+// Story: mcp-schnittstelle: Zeitraum zu lang
+// Story: mcp-schnittstelle: Feldkraft sieht nur eigene Einsätze
+// Story: mcp-schnittstelle: Teamleitung und fremdes Team
 func TestListVisitsToolCoversADateRange(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTeamScopeTenant(t)
@@ -205,6 +209,8 @@ func TestListTripsToolTakesAMonth(t *testing.T) {
 	e.wantToolError(t, fx.Tokens["field"], "list_trips", nil, "not available")
 }
 
+// Story: mcp-schnittstelle: Abrechnung finden und genehmigen
+// Story: mcp-schnittstelle: Teamleitung und fremdes Team
 func TestListTravelStatementsTool(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTeamScopeTenant(t)
@@ -244,10 +250,17 @@ func TestListTravelStatementsTool(t *testing.T) {
 	e.wantToolError(t, office, "list_travel_statements", map[string]any{"month": "05/2030"}, "JJJJ-MM")
 	e.wantToolError(t, fx.Tokens["client"], "list_travel_statements", nil, "not available")
 
-	// The listed ID feeds approve_travel_statement.
-	e.mcpJSON(t, lead, "approve_travel_statement", map[string]any{"statementId": fx.statementA})
+	// The listed ID feeds approve_travel_statement and approves exactly that statement.
+	e.mcpJSON(t, office, "approve_travel_statement", map[string]any{"statementId": first["id"]})
+	if got := e.scalar(t, `SELECT status FROM travel_statements WHERE id=$1`, fx.statementA); got != "approved" {
+		t.Fatalf("the listed statement is %s, want approved", got)
+	}
+	if got := e.scalar(t, `SELECT count(*)::text FROM travel_statements WHERE tenant_id=$1 AND status='approved'`, fx.ID); got != "2" {
+		t.Fatalf("%s statements are approved, want only the listed one and the one approved up front", got)
+	}
 }
 
+// Story: mcp-schnittstelle: Teamleitung und fremdes Team
 func TestListAbsencesTool(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTeamScopeTenant(t)
@@ -299,6 +312,8 @@ func TestListAbsencesTool(t *testing.T) {
 	e.wantToolError(t, fx.Tokens["client"], "list_absences", nil, "not available")
 }
 
+// Story: mcp-schnittstelle: Urlaubskonto
+// Story: mcp-schnittstelle: Teamleitung und fremdes Team
 func TestAbsenceBalanceTool(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTeamScopeTenant(t)
@@ -341,6 +356,7 @@ func TestAbsenceBalanceTool(t *testing.T) {
 	e.wantToolError(t, fx.Tokens["client"], "absence_balance", nil, "not available")
 }
 
+// Story: mcp-schnittstelle: Kunde sieht nur Eigenes
 func TestClientToolsShowOnlyTheOwnPublishedData(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)

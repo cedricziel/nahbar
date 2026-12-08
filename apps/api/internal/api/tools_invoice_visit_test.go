@@ -32,6 +32,9 @@ func (e *itEnv) invoiceStatus(t *testing.T, id string) string {
 	return e.scalar(t, `SELECT status FROM invoices WHERE id=$1`, id)
 }
 
+// Story: mcp-schnittstelle: Rechnung über MCP ausstellen
+// Story: mcp-schnittstelle: Abtretungserklärung deckt den Zeitraum nicht ab
+// Story: mcp-schnittstelle: Teamleitung stellt keine Rechnung aus
 func TestIssueInvoiceTool(t *testing.T) {
 	e := newEnv(t)
 
@@ -146,6 +149,7 @@ func TestIssueInvoiceTool(t *testing.T) {
 	})
 }
 
+// Story: mcp-schnittstelle: Teamleitung stellt keine Rechnung aus
 func TestMarkInvoicePaidTool(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -234,6 +238,7 @@ func (e *itEnv) visitState(t *testing.T, id string) string {
 	return e.scalar(t, `SELECT employee_id::text || ' ' || to_char(planned_start,'YYYY-MM-DD HH24:MI') || ' ' || status FROM visits WHERE id=$1`, id)
 }
 
+// Story: mcp-schnittstelle: Teamleitung verschiebt fremden Einsatz
 func TestRescheduleVisitTool(t *testing.T) {
 	e := newEnv(t)
 
@@ -340,6 +345,7 @@ func TestRescheduleVisitTool(t *testing.T) {
 	})
 }
 
+// Story: mcp-schnittstelle: Teamleitung verschiebt fremden Einsatz
 func TestSubstituteVisitTool(t *testing.T) {
 	e := newEnv(t)
 
