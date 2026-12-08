@@ -108,6 +108,20 @@ func eraseRecord(t *testing.T, s *session, kind, id, name string) {
 	}
 }
 
+// samplePayers creates the insurers of the sample data and removes them when
+// the test ends; the client import refuses insurers the tenant does not know.
+func samplePayers(t *testing.T, s *session) map[string]string {
+	t.Helper()
+	ids := map[string]string{}
+	for _, name := range []string{"AOK NordWest", "Techniker Krankenkasse", "DAK-Gesundheit", "BARMER", "IKK classic"} {
+		id := s.must(t, http.StatusCreated, "POST", "/api/v1/payers",
+			map[string]any{"name": name, "type": "pflegekasse"}).object(t)["id"].(string)
+		ids[name] = id
+		t.Cleanup(func() { s.send(t, "DELETE", "/api/v1/payers/"+id, nil, nil) })
+	}
+	return ids
+}
+
 func fullName(record map[string]any) string {
 	return fmt.Sprintf("%s %s", record["firstName"], record["lastName"])
 }
@@ -143,14 +157,7 @@ func TestMatthiasSampleDataImport(t *testing.T) {
 			t.Fatalf("row 1 = %v", issue)
 		}
 
-		payerIDs := map[string]string{}
-		for _, name := range []string{"AOK NordWest", "Techniker Krankenkasse", "DAK-Gesundheit", "BARMER", "IKK classic"} {
-			created := office.must(t, http.StatusCreated, "POST", "/api/v1/payers",
-				map[string]any{"name": name, "type": "pflegekasse"}).object(t)
-			id := created["id"].(string)
-			payerIDs[name] = id
-			t.Cleanup(func() { office.send(t, "DELETE", "/api/v1/payers/"+id, nil, nil) })
-		}
+		payerIDs := samplePayers(t, office)
 
 		// Excel's two CSV flavours decode to the same rows.
 		first := sampleImport(t, office, "clients", true, windows, sampleFile(t, windows), nil, "").expectStatus(t, http.StatusOK).object(t)
@@ -435,6 +442,7 @@ func TestMatthiasSampleDataImport(t *testing.T) {
 		// The customer's original workbook has the same rows as the CSVs, split
 		// over the sheets Kunden, Mitarbeiterinnen and Hinweise.
 		const book = "matthias-testdaten.xlsx"
+		samplePayers(t, office)
 		data := sampleFile(t, book)
 		sheetImport := func(kind string, preview bool, sheet string, mapping map[string]string) response {
 			body := map[string]any{"fileName": book, "contentBase64": base64.StdEncoding.EncodeToString(data),
