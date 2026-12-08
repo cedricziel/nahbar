@@ -29,6 +29,7 @@ func month(account map[string]any, i int) map[string]any {
 	return account["months"].([]any)[i].(map[string]any)
 }
 
+// Story: budgetkonto: Jahreswechsel
 func TestBudgetAccountCarriesOverTheRemainderUntilJune(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -60,6 +61,7 @@ func TestBudgetAccountCarriesOverTheRemainderUntilJune(t *testing.T) {
 	}
 }
 
+// Story: budgetkonto: Kunde liest fremdes Konto
 func TestBudgetAccountRoles(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -77,6 +79,8 @@ func TestBudgetAccountRoles(t *testing.T) {
 	e.expect(t, 404, "GET", "/api/v1/clients/"+foreign.ClientID+"/budget-account", fx.Tokens["office"], nil)
 }
 
+// Story: budgetkonto: Quartalsrechnung im Rahmen
+// Story: budgetkonto: Überschreitung mit Freigabe
 func TestIssueChecksTheAvailableBalanceOfTheServiceMonths(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -121,6 +125,7 @@ func TestPrivateInvoicesDoNotUseTheBudget(t *testing.T) {
 	}
 }
 
+// Story: budgetkonto: Gemeinsamer Jahresbetrag
 func TestVerhinderungspflegeCountsAgainstTheYearlyAmount(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -134,7 +139,7 @@ func TestVerhinderungspflegeCountsAgainstTheYearlyAmount(t *testing.T) {
 	if vp["yearlyCents"] != 353900.0 || vp["billedCents"] != 100000.0 || vp["availableCents"] != 253900.0 {
 		t.Fatalf("verhinderung: %v", vp)
 	}
-	if account["billedCents"] != 0.0 {
+	if account["billedCents"] != 0.0 || account["availableCents"] != account["accruedCents"] {
 		t.Fatalf("Entlastungsbetrag used: %v", account)
 	}
 }
