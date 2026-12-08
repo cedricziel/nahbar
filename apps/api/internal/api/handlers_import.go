@@ -205,12 +205,14 @@ func (s *Server) insertImportedClient(r *http.Request, req clientRequest) error 
 	_, err := s.q(r).Exec(r.Context(), `
 		INSERT INTO clients (tenant_id, first_name, last_name, birth_date, care_level, street, zip, city, lat, lng,
 			phone, email, payer_id, billing_mode, assignment_signed, budget_cents, verhinderung_budget_cents,
-			status, start_date, end_date, notes, contacts, insurance_number, assignment_valid_from, assignment_valid_until)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25)`,
+			status, start_date, end_date, notes, contacts, insurance_number, assignment_valid_from, assignment_valid_until,
+			care_visits, care_interval_weeks, care_minutes)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28)`,
 		claimsFrom(r.Context()).TenantID, req.FirstName, req.LastName, req.BirthDate, req.CareLevel, req.Street,
 		req.Zip, req.City, req.Lat, req.Lng, req.Phone, req.Email, req.PayerID, req.BillingMode, req.AssignmentSigned,
 		req.BudgetCents, req.VerhinderungBudgetCents, req.Status, start, end, req.Notes, string(contacts),
-		req.InsuranceNumber, nilIfEmpty(derefString(req.AssignmentValidFrom)), nilIfEmpty(derefString(req.AssignmentValidUntil)))
+		req.InsuranceNumber, nilIfEmpty(derefString(req.AssignmentValidFrom)), nilIfEmpty(derefString(req.AssignmentValidUntil)),
+		req.CareDemand.visits(), req.CareDemand.intervalWeeks(), req.CareDemand.minutes())
 	return err
 }
 

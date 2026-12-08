@@ -47,26 +47,31 @@ Die Dauer MUST als ganze Minutenzahl gelesen werden, auch mit dem Zusatz „Min.
 
 #### Scenario: Matthias' Kundenliste mit Bedarf
 
+- **Story:** S19 AK1
 - **WHEN** Matthias die Arbeitsmappe mit den Spalten „Besuchsrhythmus“ und „Dauer je Besuch (Minuten)“ hochlädt
 - **THEN** ordnet die Vorschau beide Spalten von selbst zu, und nach dem Import hat Helga Schneider „wöchentlich 1x, je 120 Minuten“, Werner Müller „14-tägig, je 180 Minuten“ und Renate Lange „wöchentlich 2x, je 90 Minuten“
 
 #### Scenario: Schreibweisen des Rhythmus
 
+- **Story:** S19 AK1
 - **WHEN** Matthias eine Kundenliste importiert, deren Zeilen „1x wöchentlich“, „zweimal wöchentlich“, „alle 14 Tage“ und „Vierzehntägig“ als Rhythmus tragen
 - **THEN** erhalten die Kunden der Reihe nach „wöchentlich 1x“, „wöchentlich 2x“, „14-tägig“ und „14-tägig“
 
 #### Scenario: Unbekannter Rhythmus
 
+- **Story:** S19 AK4
 - **WHEN** Matthias eine Kundenliste hochlädt, in der Zeile 4 den Rhythmus „monatlich“ trägt
 - **THEN** meldet die Vorschau für Zeile 4 in der Spalte „Besuchsrhythmus“ den Fehler „Unbekannter Besuchsrhythmus „monatlich““, und der Import legt keinen einzigen Kunden an
 
 #### Scenario: Unplausible Dauer im Import
 
+- **Story:** S19 AK4
 - **WHEN** Matthias eine Kundenliste hochlädt, in der Zeile 6 die Dauer „5“ trägt
 - **THEN** meldet die Vorschau für Zeile 6 den Fehler „Die Dauer je Besuch muss zwischen 15 und 600 Minuten liegen“, und der Import legt nichts an
 
 #### Scenario: Fehlende Angaben im Import
 
+- **Story:** S19 AK1
 - **WHEN** Matthias eine Kundenliste importiert, in der bei einem Kunden die Dauer und bei einem anderen der Rhythmus leer ist
 - **THEN** importiert Nahbar beide Kunden, der erste hat nur einen Rhythmus, der zweite nur eine Dauer, und beide Kundenseiten kennzeichnen die fehlende Angabe
 

@@ -155,8 +155,16 @@ func (p *importPlan) addFieldIssues(row int, errs fieldErrors) {
 			column = "contactName"
 		case "contacts[0].email":
 			column, key = "contactEmail", "email"
+		case "careDemand.rhythm":
+			column = "careRhythm"
+		case "careDemand.minutes":
+			column = "careMinutes"
 		}
-		p.addIssue(row, p.kind.column(p.mapping, column), importReason(key, errs[field]))
+		reason := importReason(key, errs[field])
+		if message, ok := careDemandMessages[field]; ok {
+			reason = message
+		}
+		p.addIssue(row, p.kind.column(p.mapping, column), reason)
 	}
 }
 
@@ -330,6 +338,8 @@ func (p *importPlan) planClient(r *http.Request, row importRow) {
 	} else if row.get("contactRelation")+row.get("contactPhone")+row.get("contactEmail") != "" {
 		p.addIssue(row.Number, p.kind.column(p.mapping, "contactName"), "Name des Kontakts fehlt")
 	}
+	rhythm := row.get("careRhythm")
+	req.CareDemand = p.careDemand(row, rhythm, row.get("careMinutes"))
 	req.normalize()
 	p.addFieldIssues(row.Number, validateClient(req))
 
@@ -366,6 +376,8 @@ func (p *importPlan) planClient(r *http.Request, row importRow) {
 		"Beginn":             req.StartDate,
 		"Ende":               derefString(req.EndDate),
 		"Notizen":            req.Notes,
+		"Besuchsrhythmus":    careRhythmLabel(req.CareDemand),
+		"Dauer je Besuch":    careMinutesLabel(req.CareDemand),
 	})
 	p.clients = append(p.clients, plannedClient{row: row.Number, req: req})
 }

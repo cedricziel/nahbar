@@ -2,8 +2,11 @@ package api
 
 import (
 	"net/http"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
+
+	"matthias/api/internal/csvimport"
 )
 
 // Care demand of a client (openspec change "betreuungsbedarf"): the rhythm as
@@ -135,4 +138,45 @@ func (s *Server) putCareDemand(w http.ResponseWriter, r *http.Request) {
 	stored := demand.orNil()
 	s.audit(r, "update_care_demand", "client", id, map[string]any{"careDemand": current.CareDemand}, map[string]any{"careDemand": stored})
 	writeJSON(w, http.StatusOK, map[string]any{"careDemand": stored})
+}
+
+// careDemand reads the rhythm and duration cells of an import row. A cell that
+// cannot be read is a row error and leaves its part of the demand empty; an
+// empty cell leaves the part empty without a complaint.
+func (p *importPlan) careDemand(row importRow, rhythm, minutes string) *CareDemand {
+	var demand CareDemand
+	if rhythm = strings.TrimSpace(rhythm); rhythm != "" {
+		if visits, weeks, err := csvimport.CareRhythm(rhythm); err != nil {
+			p.addIssue(row.Number, p.kind.column(p.mapping, "careRhythm"), err.Error())
+		} else {
+			demand.Visits, demand.IntervalWeeks = &visits, &weeks
+		}
+	}
+	if minutes = strings.TrimSpace(minutes); minutes != "" {
+		if value, err := csvimport.CareMinutes(minutes); err != nil {
+			p.addIssue(row.Number, p.kind.column(p.mapping, "careMinutes"), err.Error())
+		} else {
+			demand.Minutes = &value
+		}
+	}
+	return demand.orNil()
+}
+
+// careRhythmLabel is the rhythm as the client page words it.
+func careRhythmLabel(d *CareDemand) string {
+	switch {
+	case d == nil || d.Visits == nil || d.IntervalWeeks == nil:
+		return ""
+	case *d.IntervalWeeks == 2:
+		return "14-tägig"
+	default:
+		return "wöchentlich " + itoa(*d.Visits) + "x"
+	}
+}
+
+func careMinutesLabel(d *CareDemand) string {
+	if d == nil || d.Minutes == nil {
+		return ""
+	}
+	return itoa(*d.Minutes)
 }
