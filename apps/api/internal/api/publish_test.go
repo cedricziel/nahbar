@@ -295,6 +295,7 @@ func TestPublishAndSubstituteIntegration(t *testing.T) {
 		return api.do("POST", "/api/v1/visits/"+visitID+"/substitute", token, `{"employeeId":"`+employeeID+`"}`, status)
 	}
 
+	// Story: dienstplanung: Vertretung mit hartem Konflikt
 	t.Run("substitution refuses hard conflicts", func(t *testing.T) {
 		substitute(field, free[0], 403)
 		substitute(office, "00000000-0000-0000-0000-000000000000", 404)
@@ -344,6 +345,7 @@ func TestPublishAndSubstituteIntegration(t *testing.T) {
 		}
 	})
 
+	// Story: dienstplanung: Vertretung übernehmen
 	t.Run("substitution reassigns and keeps history", func(t *testing.T) {
 		out := substitute(office, free[1], 200)
 		got := out["visit"].(map[string]any)
@@ -368,6 +370,7 @@ func TestPublishAndSubstituteIntegration(t *testing.T) {
 		}
 	})
 
+	// Story: dienstplanung: Vertretung mit weichem Konflikt
 	t.Run("soft conflicts return warnings", func(t *testing.T) {
 		tx, err := pool.Begin(context.Background())
 		if err != nil {

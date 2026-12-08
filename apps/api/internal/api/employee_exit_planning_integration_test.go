@@ -57,6 +57,7 @@ func TestExitDateEndsSeriesAndFlagsLaterVisits(t *testing.T) {
 		t.Error("visits after the exit were removed")
 	}
 
+	// Story: dienstplanung: Einsätze nach dem Austritt
 	t.Run("week view flags the visits for a substitute", func(t *testing.T) {
 		visit := e.scalar(t, `SELECT id::text FROM visits WHERE `+after+` AND assignment_id=$4 AND actual_start IS NULL ORDER BY planned_start LIMIT 1`,
 			fx.ID, fx.EmployeeID, exit, openEnded)

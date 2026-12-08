@@ -33,6 +33,7 @@ func TestEmployeeExitDateIsValidatedAndCleared(t *testing.T) {
 	}
 }
 
+// Story: dienstplanung: Einsatz nach dem Austritt
 func TestEmployeeExitBlocksPlanningAfterIt(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)

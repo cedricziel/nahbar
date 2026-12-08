@@ -91,6 +91,8 @@ func mdEmployeePayload() map[string]any {
 	}
 }
 
+// Story: kundenverwaltung: Individuelles Budget setzen
+// Story: kundenverwaltung: Abtretung ohne Erklärung
 func TestClientValidationAndAccess(t *testing.T) {
 	e := newMDEnv(t)
 	payer := e.fx.PayerID

@@ -5,6 +5,7 @@ import (
 	"testing"
 )
 
+// Story: kundenverwaltung: Gültigkeit der Abtretung
 func TestAssignmentValidityIsStoredAndChecked(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -24,6 +25,7 @@ func TestAssignmentValidityIsStoredAndChecked(t *testing.T) {
 	}
 }
 
+// Story: kundenverwaltung: Rechnung außerhalb der Abtretung
 func TestPayerInvoiceOutsideTheAssignmentNeedsConfirmation(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -59,5 +61,9 @@ func TestPayerInvoiceOutsideTheAssignmentNeedsConfirmation(t *testing.T) {
 	if got := e.scalar(t, `SELECT count(*)::text FROM audit_log WHERE tenant_id=$1 AND action='issue'
 		AND after ? 'assignmentOverride'`, fx.ID); got != "1" {
 		t.Errorf("%s audited assignment overrides, want 1", got)
+	}
+	if got := e.scalar(t, `SELECT concat_ws(' ', after->'assignmentOverride'->>'validFrom', after->'assignmentOverride'->>'periodStart',
+		after->'assignmentOverride'->>'periodEnd') FROM audit_log WHERE tenant_id=$1 AND action='issue' AND after ? 'assignmentOverride'`, fx.ID); got != "2026-03-10 2026-03-01 2026-03-31" {
+		t.Errorf("audited override carries %q, want the validity and the invoice period", got)
 	}
 }

@@ -8,6 +8,9 @@ import (
 
 var pdfBytes = append([]byte("%PDF-1.7\n"), bytes.Repeat([]byte{'x'}, 64)...)
 
+// Story: kundenverwaltung: Vertragsdokument hochladen
+// Story: kundenverwaltung: Unzulässiges Dokument
+// Story: kundenverwaltung: Dokumente nur für Büro und PDL
 func TestOfficeStoresAndServesClientDocuments(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)

@@ -8,6 +8,9 @@ import (
 	"matthias/api/internal/zone"
 )
 
+// Story: kundenverwaltung: Vertrag beenden
+// Story: kundenverwaltung: Planung zum Vertragsende beenden
+// Story: kundenverwaltung: Beendeter Kunde ohne Datum
 func TestContractEndEndsSeriesAndRemovesLaterVisits(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)

@@ -56,6 +56,7 @@ func TestAssignmentWeeklyHoursWarnings(t *testing.T) {
 		}
 	})
 
+	// Story: dienstplanung: Wochenstunden überschritten
 	t.Run("slightly above contract is a plain warning", func(t *testing.T) {
 		out := e.expect(t, 201, "POST", "/api/v1/assignments", office, assignmentBody(fx, fx.EmployeeID, 3, "08:00", "09:00", nil))
 		w := stringsOf(t, out, "warnings")
@@ -67,6 +68,7 @@ func TestAssignmentWeeklyHoursWarnings(t *testing.T) {
 		}
 	})
 
+	// Story: dienstplanung: Wochenstunden deutlich überschritten
 	t.Run("above 120 percent gets a distinct warning but still saves", func(t *testing.T) {
 		out := e.expect(t, 201, "POST", "/api/v1/assignments", office, assignmentBody(fx, fx.EmployeeID, 4, "08:00", "12:00", nil))
 		w := stringsOf(t, out, "warnings")
@@ -99,6 +101,7 @@ func TestAssignmentClientConflicts(t *testing.T) {
 		}
 	}
 
+	// Story: dienstplanung: Inaktiver Kunde
 	t.Run("inactive client blocks", func(t *testing.T) {
 		for _, status := range []string{"paused", "ended"} {
 			e.exec(t, `UPDATE clients SET status=$2 WHERE id=$1`, fx.ClientID, status)
@@ -107,16 +110,17 @@ func TestAssignmentClientConflicts(t *testing.T) {
 		e.exec(t, `UPDATE clients SET status='active' WHERE id=$1`, fx.ClientID)
 	})
 
+	// Story: dienstplanung: Einsatz außerhalb des Kundenzeitraums
 	t.Run("series before the client start blocks", func(t *testing.T) {
 		e.exec(t, `UPDATE clients SET start_date=CURRENT_DATE + 7 WHERE id=$1`, fx.ClientID)
-		conflict(t, body(nil), "vor dem Kundenstart")
+		conflict(t, body(nil), "vor dem Kundenstart am "+time.Now().AddDate(0, 0, 7).Format("02.01.2006"))
 		later := time.Now().AddDate(0, 0, 7).Format("2006-01-02")
 		e.expect(t, 201, "POST", "/api/v1/assignments", office, body(map[string]any{"validFrom": later}))
 	})
 
 	t.Run("series beyond the client end blocks", func(t *testing.T) {
 		e.exec(t, `UPDATE clients SET start_date=CURRENT_DATE - 30, end_date=CURRENT_DATE + 10 WHERE id=$1`, fx.ClientID)
-		conflict(t, body(nil), "nach dem Kundenende")
+		conflict(t, body(nil), "nach dem Kundenende am "+time.Now().AddDate(0, 0, 10).Format("02.01.2006"))
 		inside := time.Now().AddDate(0, 0, 9).Format("2006-01-02")
 		conflict(t, body(map[string]any{"validTo": time.Now().AddDate(0, 0, 11).Format("2006-01-02")}), "nach dem Kundenende")
 		e.expect(t, 201, "POST", "/api/v1/assignments", office, body(map[string]any{"validTo": inside, "weekday": 3}))
@@ -171,6 +175,23 @@ func TestSubstituteWeeklyHoursWarning(t *testing.T) {
 		w := stringsOf(t, out, "warnings")
 		if len(w) != 1 || !strings.Contains(w[0], "deutlich") {
 			t.Fatalf("warnings: %v", w)
+		}
+	})
+
+	// Story: dienstplanung: Vertretung mit weichem Konflikt
+	t.Run("substitute with an open absence request is warned", func(t *testing.T) {
+		requested := e.addEmployee(t, fx.ID, "Team A")
+		day := monday.AddDate(0, 0, 5)
+		e.exec(t, `INSERT INTO absences (tenant_id, employee_id, type, start_date, end_date, days, status)
+			VALUES ($1,$2,'vacation',$3,$3,1,'requested')`, fx.ID, requested, day)
+		visit := addVisit(other, 5, 1)
+		out := e.expect(t, 200, "POST", "/api/v1/visits/"+visit+"/substitute", office, map[string]string{"employeeId": requested})
+		w := stringsOf(t, out, "warnings")
+		if len(w) != 1 || !strings.Contains(w[0], "offener Antrag") || !strings.Contains(w[0], day.Format("02.01.2006")) {
+			t.Fatalf("warnings: %v", w)
+		}
+		if got := e.scalar(t, `SELECT employee_id::text FROM visits WHERE id=$1`, visit); got != requested {
+			t.Errorf("visit with %s, want the substitute %s", got, requested)
 		}
 	})
 

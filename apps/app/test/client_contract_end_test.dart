@@ -60,6 +60,7 @@ void main() {
       'status': 'active',
     };
 
+    // Story: kundenverwaltung: Betroffene Einsätze vor dem Speichern zeigen
     testWidgets('ending a client confirms the affected planning first', (
       tester,
     ) async {

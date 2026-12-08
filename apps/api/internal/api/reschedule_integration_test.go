@@ -29,6 +29,7 @@ func scheduleSlot(t *testing.T, e *itEnv, token string, monday time.Time, assign
 	return nil
 }
 
+// Story: dienstplanung: Einzelnen Termin verschieben
 func TestRescheduleVisit(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -129,6 +130,31 @@ func TestRescheduleVisit(t *testing.T) {
 	})
 }
 
+// Story: dienstplanung: Vertretung nach Veröffentlichung
+func TestSubstitutedVisitIsOnlyVisibleToTheSubstitute(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	office := fx.Tokens["office"]
+	monday, assignmentID, visitID := rescheduleFixture(t, e, fx, fx.EmployeeID)
+	substitute := e.addEmployee(t, fx.ID, "Team A")
+	substituteLogin := e.addLogin(t, fx, "field", "Team A", substitute, "")
+	path := "/api/v1/visits/" + visitID
+
+	e.expect(t, 200, "POST", "/api/v1/schedule/publish", office, map[string]any{"weekStart": monday.Format("2006-01-02")})
+	e.expect(t, 200, "GET", path, fx.Tokens["field"], nil)
+	e.expect(t, 403, "GET", path, substituteLogin, nil)
+
+	e.expect(t, 200, "POST", path+"/substitute", office, map[string]string{"employeeId": substitute})
+	e.expect(t, 403, "GET", path, fx.Tokens["field"], nil)
+	if got := e.expect(t, 200, "GET", path, substituteLogin, nil); got["publishState"] != "changed" {
+		t.Errorf("substitute sees the visit as %v, want changed", got["publishState"])
+	}
+	if slot := scheduleSlot(t, e, office, monday, assignmentID); slot["publishState"] != "changed" {
+		t.Errorf("week slot = %v, want changed", slot)
+	}
+}
+
+// Story: dienstplanung: Einzelnen Termin verschieben
 func TestRescheduleVisitTeamScope(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
