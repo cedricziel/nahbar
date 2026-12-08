@@ -1355,12 +1355,14 @@ class AppState extends ChangeNotifier implements ImportService {
     required Uint8List bytes,
     Map<String, String> mapping = const {},
     String? presetId,
+    String? sheet,
   }) => _api.importPreview(
     kind,
     fileName: fileName,
     bytes: bytes,
     mapping: mapping,
     presetId: presetId,
+    sheet: sheet,
   );
 
   @override
@@ -1370,6 +1372,7 @@ class AppState extends ChangeNotifier implements ImportService {
     required Uint8List bytes,
     required Map<String, String> mapping,
     String? presetId,
+    String? sheet,
   }) async {
     final result = await _api.runImport(
       kind,
@@ -1377,6 +1380,7 @@ class AppState extends ChangeNotifier implements ImportService {
       bytes: bytes,
       mapping: mapping,
       presetId: presetId,
+      sheet: sheet,
     );
     // The import succeeded even if the list reload fails; the next refresh
     // then shows the new records.

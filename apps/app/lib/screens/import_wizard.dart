@@ -15,10 +15,10 @@ import '../widgets.dart';
 typedef PickedImportFile = ({String name, Uint8List bytes});
 typedef ImportFilePicker = Future<PickedImportFile?> Function();
 
-Future<PickedImportFile?> pickCsvFile() async {
+Future<PickedImportFile?> pickImportFile() async {
   final file = await FilePicker.pickFile(
     type: FileType.custom,
-    allowedExtensions: const ['csv', 'txt'],
+    allowedExtensions: const ['csv', 'txt', 'xlsx'],
   );
   if (file == null) return null;
   return (name: file.name, bytes: await file.readAsBytes());
@@ -30,7 +30,7 @@ Future<void> showImportWizard(
   BuildContext context,
   ImportKind kind, {
   AppState? state,
-  ImportFilePicker pickFile = pickCsvFile,
+  ImportFilePicker pickFile = pickImportFile,
 }) {
   final app = state ?? appState;
   return showDialog<void>(
@@ -61,7 +61,7 @@ class ImportWizard extends StatefulWidget {
     required this.kind,
     required this.service,
     required this.saveFile,
-    this.pickFile = pickCsvFile,
+    this.pickFile = pickImportFile,
     this.onImported,
   });
 
@@ -78,6 +78,7 @@ class ImportWizard extends StatefulWidget {
 class _ImportWizardState extends State<ImportWizard> {
   PickedImportFile? _file;
   ImportPreview? _preview;
+  String? _sheet;
   List<ImportPreset> _presets = const [];
   String? _presetId;
   Map<String, String> _mapping = const {};
@@ -94,6 +95,7 @@ class _ImportWizardState extends State<ImportWizard> {
       _preview = null;
       _error = null;
       _presetId = null;
+      _sheet = null;
       _mapping = const {};
     });
     await _refresh();
@@ -112,6 +114,7 @@ class _ImportWizardState extends State<ImportWizard> {
   Future<void> _refresh({
     String? presetId,
     Map<String, String>? mapping,
+    String? sheet,
   }) async {
     final file = _file;
     if (file == null) return;
@@ -126,6 +129,7 @@ class _ImportWizardState extends State<ImportWizard> {
         bytes: file.bytes,
         mapping: mapping ?? _mapping,
         presetId: presetId ?? _presetId,
+        sheet: sheet ?? _sheet,
       );
       if (!mounted) return;
       final sent = mapping ?? _mapping;
@@ -137,6 +141,7 @@ class _ImportWizardState extends State<ImportWizard> {
           ...preview.mapping,
         };
         _presetId = presetId ?? _presetId;
+        _sheet = preview.sheet.isEmpty ? null : preview.sheet;
       });
     } on ApiError catch (error) {
       if (mounted) setState(() => _error = error.message);
@@ -179,6 +184,7 @@ class _ImportWizardState extends State<ImportWizard> {
         bytes: file.bytes,
         mapping: _mapping,
         presetId: _presetId,
+        sheet: _sheet,
       );
       if (!mounted) return;
       setState(() => _result = result);
@@ -302,8 +308,9 @@ class _ImportWizardState extends State<ImportWizard> {
         ),
         const SizedBox(height: 4),
         Text(
-          'CSV mit Kopfzeile, Semikolon oder Komma, UTF-8 oder Windows-1252, '
-          'höchstens 5 MB und 5.000 Zeilen. Die Datei wird nicht gespeichert.',
+          'CSV (Semikolon oder Komma, UTF-8 oder Windows-1252) oder Excel (.xlsx) '
+          'mit Kopfzeile, höchstens 5 MB und 5.000 Zeilen. '
+          'Die Datei wird nicht gespeichert.',
           style: AppText.small,
         ),
         const SizedBox(height: 14),
@@ -319,6 +326,10 @@ class _ImportWizardState extends State<ImportWizard> {
                 ],
                 if (_file != null && _preview != null && _result == null) ...[
                   const SizedBox(height: 16),
+                  if (_preview!.sheets.length > 1) ...[
+                    _sheetRow(_preview!),
+                    const SizedBox(height: 12),
+                  ],
                   _presetRow(),
                   const SizedBox(height: 12),
                   _mappingList(),
@@ -354,6 +365,20 @@ class _ImportWizardState extends State<ImportWizard> {
         label: Text(_file == null ? 'Datei auswählen' : 'Andere Datei'),
       ),
     ],
+  );
+
+  /// Only a workbook with several visible sheets asks which one to read.
+  Widget _sheetRow(ImportPreview preview) => SearchSelect<String>(
+    label: 'Blatt der Arbeitsmappe',
+    value: preview.sheet,
+    options: {for (final name in preview.sheets) name: name},
+    onChanged: _busy
+        ? null
+        : (name) {
+            if (name == null || name == _sheet) return;
+            setState(() => _mapping = const {});
+            _refresh(sheet: name, mapping: const {});
+          },
   );
 
   Widget _presetRow() {
