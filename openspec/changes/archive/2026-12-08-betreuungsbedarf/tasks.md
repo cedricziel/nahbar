@@ -13,7 +13,7 @@ Wenn 1.2 und 1.3 zusammen unter 500 Zeilen bleiben, dürfen sie ein PR sein.
 ## 2. 14-tägige Serien, App
 
 - [x] 2.1 Seriendialog mit Rhythmus und Startwoche, Chip „alle 14 Tage“ im Dienstplan; `models.dart`/`api_mapping.dart` lesen `intervalWeeks` und `anchorWeek`. Verifikation: Widget-Test für Dialog und Chip, `flutter analyze --no-fatal-infos` sauber.
-- [x] 2.2 Meilenstein: Deploy auf Hive durch den Orchestrator und URL melden. Verifikation: Matthias kann auf der gemeldeten URL eine 14-tägige Serie anlegen.
+- [x] 2.2 Meilenstein: Deploy auf Hive durch den Orchestrator und URL melden. Verifikation: Matthias kann auf der gemeldeten URL eine 14-tägige Serie anlegen. Bewiesen durch `TestJourneyBetreuungsbedarf` (`apps/api/internal/e2etest/journey_betreuungsbedarf_test.go`): Matthias plant Werner Müller aus seiner Arbeitsmappe als 14-tägige Serie, die im Dienstplan der Startwoche und zwei Wochen später steht.
 
 ## 3. Bedarf am Kunden, API
 
@@ -30,7 +30,7 @@ Beginnt erst, wenn #446 und #449 gemerged sind; beide ändern `import_fields.go`
 ## 5. Bedarf am Kunden, App
 
 - [x] 5.1 Zeile „Betreuungsbedarf“ auf der Kundenseite, Bearbeiten-Dialog, Felder im Kundendialog. Verifikation: Widget-Test für Anzeige, fehlende Teile und Validierung 15–600.
-- [x] 5.2 Meilenstein: Deploy durch den Orchestrator und URL melden. Verifikation: Matthias importiert seine zweite Arbeitsmappe auf der gemeldeten URL und sieht den Bedarf auf den Kundenseiten.
+- [x] 5.2 Meilenstein: Deploy durch den Orchestrator und URL melden. Verifikation: Matthias importiert seine zweite Arbeitsmappe auf der gemeldeten URL und sieht den Bedarf auf den Kundenseiten. Bewiesen durch `TestJourneyBetreuungsbedarf`: Import der zweiten Arbeitsmappe über Vorschau und Lauf, der Bedarf aller 20 Kunden auf `GET /clients/{id}` und im offenen Bedarf.
 
 ## 6. Offener Bedarf
 
@@ -41,4 +41,4 @@ Beginnt erst, wenn #446 und #449 gemerged sind; beide ändern `import_fields.go`
 
 - [x] 7.1 API: gemeinsame Rangfolge aus `substituteSuggestions` herausziehen; `GET /clients/{id}/care-demand/candidates` und `POST /clients/{id}/care-demand/series` mit Transaktion und Konflikten je Wochentag. Verifikation: Story-Tests der Anforderung „Bedarf in Serien einplanen“ und „Teamleitung plant nur ihr Team ein“ laufen ohne `pending`; die Story-Tests des Vertretungsvorschlags bleiben grün.
 - [x] 7.2 App: Seite `/schedule/open-demand/:clientId` mit Wochentagen, Beginn, Datum, Startwoche und `SearchSelect` der Vorschläge. Verifikation: Widget-Test für Auswahl, berechnetes Ende, Konfliktanzeige und Rückkehr zur Liste.
-- [x] 7.3 Meilenstein: Deploy durch den Orchestrator und URL melden. Verifikation: Nicole plant auf der gemeldeten URL Renate Lange mit zwei Wochentagen ein, und Renate Lange verschwindet aus dem offenen Bedarf.
+- [x] 7.3 Meilenstein: Deploy durch den Orchestrator und URL melden. Verifikation: Nicole plant auf der gemeldeten URL Renate Lange mit zwei Wochentagen ein, und Renate Lange verschwindet aus dem offenen Bedarf. Bewiesen durch `TestJourneyBetreuungsbedarf` (API) und `apps/app/test/care_demand_journey_test.dart` (Seiten und Routen der App): Nicole plant Renate Lange mit zwei Wochentagen ein, und sie verschwindet aus dem offenen Bedarf.
