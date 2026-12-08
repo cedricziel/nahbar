@@ -89,11 +89,6 @@ Das System SHALL vor dem Speichern eines Einsatzes auf Überschneidungen, Abwese
 - **WHEN** ein Mitarbeiter zur gleichen Zeit bereits einem anderen Kunden zugeordnet ist
 - **THEN** blockiert das System den zweiten Einsatz mit einem Überschneidungshinweis
 
-#### Scenario: Urlaub
-
-- **WHEN** ein Einsatz in den genehmigten Urlaub eines Mitarbeiters fällt
-- **THEN** blockiert das System den Einsatz und schlägt eine Vertretung vor
-
 #### Scenario: Wochenstunden überschritten
 
 - **WHEN** die geplanten Stunden eines Mitarbeiters in der ISO-Kalenderwoche seine vertraglichen Wochenstunden überschreiten
@@ -181,11 +176,4 @@ Das System SHALL zwischen Entwurf und veröffentlichtem Plan unterscheiden. Feld
 - **WHEN** ein veröffentlichter Einsatz an eine Vertretung übergeben wird
 - **THEN** sieht ihn nur noch die Vertretung, als geändert markiert, bis die Woche erneut veröffentlicht wird
 
-### Requirement: Änderungshistorie
-
-Das System SHALL Änderungen an Einsätzen mit Benutzer, Zeitpunkt und geänderten Feldern dokumentieren. Die Historie MUST für Teamleitung und PDL einsehbar sein.
-
-#### Scenario: Einsatzänderung nachvollziehen
-
-- **WHEN** ein Einsatz nachträglich einem anderen Kunden zugeordnet wird
-- **THEN** zeigt die Historie alten und neuen Kunden sowie den auslösenden Benutzer
+> Die Änderungshistorie von Einsätzen ersetzt der Change `aenderungsprotokoll`.

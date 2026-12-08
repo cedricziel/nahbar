@@ -24,11 +24,6 @@ Das System SHALL auf dem Dashboard mindestens aktive Kunden, aktive Mitarbeiter,
 
 Das System SHALL die Dashboard-Kennzahlen nach Monat, Team und Standort filtern. Die Filter MUST sich auf alle Kennzahlen und Listen auswirken.
 
-#### Scenario: Team auswählen
-
-- **WHEN** eine Teamleitung das Dashboard auf ihr Team filtert
-- **THEN** beziehen sich Kunden, Stunden, Auslastung und Rechnungen nur auf dieses Team
-
 #### Scenario: Teamleitung kann den Zuschnitt nicht erweitern
 
 - **WHEN** eine Teamleitung ein fremdes Team als Filter wählt

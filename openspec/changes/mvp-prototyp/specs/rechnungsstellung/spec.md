@@ -115,11 +115,6 @@ Das System SHALL die Status `draft`, `issued`, `paid` und `cancelled` führen. D
 - **WHEN** ein Benutzer einen Entwurf freigibt, obwohl der Mandant weder Kontoinhaber noch IBAN hinterlegt hat
 - **THEN** antwortet das System mit `422` und der Meldung, die Bankverbindung unter den Rechnungsdaten zu ergänzen, und der Entwurf bleibt unverändert
 
-#### Scenario: Zahlung erfassen
-
-- **WHEN** das Büro den Zahlungseingang erfasst
-- **THEN** wechselt der Status auf `paid` und das Zahlungsdatum wird gespeichert
-
 ### Requirement: Storno
 
 Das System SHALL ausgestellte Rechnungen stornieren können, ohne sie zu löschen. Ein Storno MUST eine Gegenrechnung mit Bezug auf die Originalrechnung erzeugen und den Grund protokollieren.
@@ -132,11 +127,6 @@ Das System SHALL ausgestellte Rechnungen stornieren können, ohne sie zu lösche
 ### Requirement: Budgetprüfung vor Rechnung
 
 Das System SHALL vor dem Ausstellen prüfen, ob der Rechnungsbetrag das Monatsbudget des Kunden überschreitet. Bei Überschreitung MUST die API das Ausstellen mit `409 Conflict`, `reason: "budget_exceeded"` sowie `totalCents` und `budgetCents` ablehnen. Die App MUST daraufhin eine Warnung mit Freigabeoption zeigen. Eine Freigabe (`overrideBudget: true`) MUST eine Begründung (`overrideReason`) enthalten und wird mit Benutzer, Begründung, Rechnungsbetrag und Budget im Audit-Trail protokolliert.
-
-#### Scenario: Budgetüberschreitung in Rechnung
-
-- **WHEN** der Rechnungsbetrag das Monatsbudget um 12,00 € überschreitet
-- **THEN** zeigt das System eine Warnung und verlangt eine Freigabe durch PDL oder Büro
 
 #### Scenario: Freigabe mit Begründung
 
@@ -176,14 +166,7 @@ Das System SHALL in der Rechnungsvorschau, am neuen Entwurf und in der Rechnungs
 - **WHEN** das Büro eine Rechnung mit zwei nicht unterschriebenen Einsätzen ausstellen will
 - **THEN** warnt die App „2 Einsätze ohne Unterschrift“ und stellt erst nach Bestätigung aus
 
-### Requirement: Export
-
-Das System SHALL Rechnungslisten und einzelne Rechnungen als CSV sowie PDF exportieren. Der Export MUST den aktiven Mandanten und die gewählten Filter respektieren.
-
-#### Scenario: Monatsliste exportieren
-
-- **WHEN** das Büro die Rechnungsliste eines Monats als CSV exportiert
-- **THEN** enthält die Datei ausschließlich Rechnungen des aktiven Mandanten und Monats
+> Den Export von Rechnungslisten ersetzt der Change `buchhaltungsexport`.
 
 ### Requirement: Lesezugriff auf Rechnungen
 

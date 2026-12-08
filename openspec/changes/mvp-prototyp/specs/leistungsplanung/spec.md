@@ -34,28 +34,9 @@ Das System SHALL Preisänderungen mit Gültigkeitsdatum erfassen. Bereits abgesc
 - **WHEN** eine Rechnung für einen Zeitraum vor der Preiserhöhung erstellt wird
 - **THEN** verwendet sie den damals gültigen Preis
 
-### Requirement: Monatsbudget je Kunde
+> Das Monatsbudget je Kunde ersetzt der Change `entlastungsbetrag-jahreskonto` durch ein Jahreskonto.
 
-Das System SHALL je Kunde das monatliche Entlastungsbudget, den verbrauchten Betrag und das Restbudget anzeigen. Der Verbrauch MUST aus abgeschlossenen, nicht stornierten Einsätzen des Kalendermonats berechnet werden.
-
-#### Scenario: Restbudget im Monat
-
-- **WHEN** ein Kunde ein Budget von 131,00 € hat und Einsätze im Wert von 96,00 € abgeschlossen sind
-- **THEN** zeigt das System 35,00 € Restbudget und 73 % Verbrauch
-
-#### Scenario: Monatswechsel
-
-- **WHEN** ein neuer Kalendermonat beginnt
-- **THEN** startet der Budgetverbrauch wieder bei 0 €, während die Historie erhalten bleibt
-
-### Requirement: Verhinderungspflege-Budget
-
-Das System SHALL zusätzlich ein jährliches Budget für Verhinderungspflege führen. Der Standardwert MUST 1.612,00 € betragen und pro Kunde überschreibbar sein; Verbrauch und Rest MUST getrennt vom Entlastungsbetrag angezeigt werden.
-
-#### Scenario: Verhinderungspflege abrechnen
-
-- **WHEN** ein Einsatz der Kategorie Verhinderungspflege abgeschlossen wird
-- **THEN** reduziert sich das Jahresbudget für Verhinderungspflege, nicht das monatliche Entlastungsbudget
+> Das Verhinderungspflege-Budget ersetzt der Change `entlastungsbetrag-jahreskonto` durch das Konto des Gemeinsamen Jahresbetrags.
 
 ### Requirement: Planung und Verbrauch je Kunde
 
@@ -66,16 +47,4 @@ Das System SHALL je Kunde die geplanten Stunden aus dem Dienstplan und die tats�
 - **WHEN** für einen Kunden 12 Stunden Betreuung geplant und 10,5 Stunden abgeschlossen sind
 - **THEN** zeigt die Kundenansicht 12,0 Soll-, 10,5 Ist-Stunden und eine Abweichung von −1,5 Stunden
 
-### Requirement: Freigabe bei Budgetüberschreitung
-
-Das System SHALL Einsätze, die das Monatsbudget überschreiten würden, blockieren, solange keine Freigabe durch `pdl` oder `office` mit Begründung vorliegt. Die Freigabe MUST im Audit-Trail erscheinen.
-
-#### Scenario: Überschreitung ohne Freigabe
-
-- **WHEN** ein Einsatz das Restbudget um 5,00 € überschreiten würde und keine Freigabe vorliegt
-- **THEN** speichert das System den Einsatz nicht und zeigt die Überschreitung an
-
-#### Scenario: Freigabe durch PDL
-
-- **WHEN** die PDL die Überschreitung mit Begründung „medizinisch notwendige Betreuung" freigibt
-- **THEN** wird der Einsatz gespeichert und als freigegebene Überschreitung markiert
+> Die Freigabe bei Budgetüberschreitung ersetzt der Change `entlastungsbetrag-jahreskonto`; sie erfolgt beim Ausstellen der Rechnung.

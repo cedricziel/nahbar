@@ -73,19 +73,7 @@ Das System SHALL je Kunde die Krankenversichertennummer (Versichertennummer) erf
 - **WHEN** ein Benutzer die Versichertennummer ` a123456780 ` speichert
 - **THEN** speichert das System `A123456780`
 
-### Requirement: Budgetverbrauch und Warnschwellen
-
-Das System SHALL den Verbrauch des Monatsbudgets aus abgeschlossenen Einsätzen berechnen und Restbudget sowie Verbrauchsprozent anzeigen. Bei 80 % MUST eine Warnung, bei 100 % MUST eine Sperre mit Freigabemöglichkeit greifen.
-
-#### Scenario: Warnung bei 80 Prozent
-
-- **WHEN** der Monatsverbrauch eines Kunden 80 % des Budgets erreicht
-- **THEN** markiert das System den Kunden in Liste und Detailansicht als „Budget fast ausgeschöpft"
-
-#### Scenario: Überschreitung freigeben
-
-- **WHEN** ein Einsatz das Monatsbudget überschreiten würde und die PDL die Überschreitung mit Begründung freigibt
-- **THEN** wird der Einsatz gespeichert und die Freigabe im Audit-Trail protokolliert
+> Budgetverbrauch und Warnschwellen ersetzt der Change `entlastungsbetrag-jahreskonto`.
 
 ### Requirement: Vertrag und Dokumente
 
@@ -145,11 +133,4 @@ Das System SHALL Kunden nach Name, Pflegegrad, Kostenträger, Status und Team fi
 - **WHEN** ein Benutzer nach Pflegegrad 3 filtert
 - **THEN** zeigt die Liste ausschließlich aktive und pausierte Kunden mit Pflegegrad 3
 
-### Requirement: Löschung und Aufbewahrung
-
-Das System SHALL Kunden mit abrechnungsrelevanten Belegen nicht löschen, sondern archivieren. Eine endgültige Löschung oder Anonymisierung MUST erst nach Ablauf der gesetzlichen Aufbewahrungsfrist möglich sein.
-
-#### Scenario: Kunde mit Rechnung löschen
-
-- **WHEN** ein Benutzer einen Kunden mit ausgestellten Rechnungen löschen will
-- **THEN** bietet das System ausschließlich die Archivierung an
+> Löschung, Archivierung und Aufbewahrung von Kunden ersetzt der Change `datenschutz-betroffenenrechte`.
