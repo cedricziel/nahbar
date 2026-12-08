@@ -25,11 +25,15 @@ func TestJobsNameThemselvesInTheHistory(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
 
+	// Story: implizite-protokollierung: Aufbewahrungslauf
 	t.Run("location purge", func(t *testing.T) {
 		tn := e.newTenant(t)
-		e.geotaggedTrip(t, tn, days(200))
+		trip := e.geotaggedTrip(t, tn, days(200))
 		if _, err := Purge(ctx, e.app, now, 90); err != nil {
 			t.Fatal(err)
+		}
+		if got := e.scalar(t, `SELECT (from_lat IS NULL AND from_lng IS NULL AND to_lat IS NULL AND to_lng IS NULL)::text FROM trips WHERE id=$1`, trip); got != "true" {
+			t.Fatal("the run did not remove the coordinates")
 		}
 		if ch, actor := e.newestChange(t, tn, "trip"); ch != "system" || actor != "Aufbewahrung" {
 			t.Fatalf("recorded as %s/%q, want system/Aufbewahrung", ch, actor)

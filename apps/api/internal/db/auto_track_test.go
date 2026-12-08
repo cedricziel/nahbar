@@ -36,6 +36,7 @@ func (p *pgxTest) scalar(sql string, args ...any) string {
 	return scalar(p.t, p.pool, sql, args...)
 }
 
+// Story: implizite-protokollierung: Neue Tabelle ohne Zutun
 func TestNewTenantTableIsTrackedWithoutACall(t *testing.T) {
 	p, tenant := migrated(t)
 	p.exec(`CREATE TABLE widgets (id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -47,6 +48,7 @@ func TestNewTenantTableIsTrackedWithoutACall(t *testing.T) {
 	}
 }
 
+// Story: implizite-protokollierung: Geheime Spalte nachträglich
 func TestSecretColumnAddedLaterStaysOutOfTheHistory(t *testing.T) {
 	p, tenant := migrated(t)
 	p.exec(`CREATE TABLE widgets (id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -103,6 +105,7 @@ func TestExemptTableIsLeftAlone(t *testing.T) {
 	}
 }
 
+// Story: implizite-protokollierung: Ausnahme ohne Begründung
 func TestExemptionNeedsAReason(t *testing.T) {
 	p, _ := migrated(t)
 	for _, reason := range []string{"", "   "} {
