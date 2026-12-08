@@ -134,10 +134,18 @@ void main() {
         expect(tester.takeException(), isNull);
       });
 
+      // Story: hinweise: Keine Hinweise
       testWidgets('no hints, no hint cards', (tester) async {
         await openField(tester, [old]);
 
         expect(find.byTooltip('Als gelesen markieren'), findsNothing);
+        expect(
+          find.descendant(
+            of: find.byTooltip('Benachrichtigungen'),
+            matching: find.textContaining(RegExp(r'\d')),
+          ),
+          findsNothing,
+        );
         await tester.tap(find.byTooltip('Benachrichtigungen'));
         await tester.pumpAndSettle();
         expect(find.text('Keine neuen Benachrichtigungen'), findsOne);
