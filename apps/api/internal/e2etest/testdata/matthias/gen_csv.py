@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regenerates the CSV fixtures from matthias-testdaten.xlsx.
+"""Regenerates the CSV fixtures from the care service's sample workbooks.
 
 Usage: python3 -I gen_csv.py   (standard library only)
 
@@ -14,10 +14,14 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-SOURCE = HERE / "matthias-testdaten.xlsx"
+# Workbook -> {sheet: file stem}. The second workbook adds the care demand
+# columns "Besuchsrhythmus" and "Dauer je Besuch (Minuten)" to the clients.
+SOURCES = {
+    "matthias-testdaten.xlsx": {"Kunden": "kunden", "Mitarbeiterinnen": "mitarbeiterinnen"},
+    "matthias-testdaten-besuchsrhythmus.xlsx": {"Kunden": "kunden-besuchsrhythmus"},
+}
 NS = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main",
       "r": "http://schemas.openxmlformats.org/officeDocument/2006/relationships"}
-SHEETS = {"Kunden": "kunden", "Mitarbeiterinnen": "mitarbeiterinnen"}
 
 
 def column_index(ref):
@@ -87,12 +91,13 @@ def csv_text(rows):
 
 
 def main():
-    book = read_workbook(SOURCE)
-    for sheet, stem in SHEETS.items():
-        text = csv_text(book[sheet])
-        (HERE / f"{stem}-windows1252.csv").write_bytes(text.encode("cp1252"))
-        (HERE / f"{stem}-utf8-bom.csv").write_bytes(b"\xef\xbb\xbf" + text.encode("utf-8"))
-        print(sheet, len(book[sheet]) - 1, "Datenzeilen")
+    for source, sheets in SOURCES.items():
+        book = read_workbook(HERE / source)
+        for sheet, stem in sheets.items():
+            text = csv_text(book[sheet])
+            (HERE / f"{stem}-windows1252.csv").write_bytes(text.encode("cp1252"))
+            (HERE / f"{stem}-utf8-bom.csv").write_bytes(b"\xef\xbb\xbf" + text.encode("utf-8"))
+            print(source, sheet, len(book[sheet]) - 1, "Datenzeilen")
 
 
 if __name__ == "__main__":
