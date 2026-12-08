@@ -64,6 +64,7 @@ func TestStructuredResultAlwaysIsAnObject(t *testing.T) {
 	}
 }
 
+// Story: mcp-schnittstelle: Annotationen eines schreibenden Tools
 func TestMCPToolsListCarriesAnnotations(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -92,6 +93,7 @@ func TestMCPToolsListCarriesAnnotations(t *testing.T) {
 	}
 }
 
+// Story: mcp-schnittstelle: Ergebnis als Objekt
 func TestMCPToolCallReturnsStructuredContent(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -180,6 +182,7 @@ func (e *itEnv) newAmbiguityTenant(t *testing.T) ambiguityFx {
 	return fx
 }
 
+// Story: mcp-schnittstelle: Mehrdeutiger Name
 func TestWriteToolsRefuseAnAmbiguousNameAndListTheCandidates(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newAmbiguityTenant(t)
@@ -197,7 +200,7 @@ func TestWriteToolsRefuseAnAmbiguousNameAndListTheCandidates(t *testing.T) {
 			}
 		}
 	}
-	refused("approve_absence", map[string]any{"employeeName": "Erika"}, fx.absenceA, fx.otherAbsence)
+	refused("approve_absence", map[string]any{"employeeName": "Erika"}, fx.absenceA, fx.otherAbsence, fx.EmployeeID, fx.otherEmployee)
 	refused("approve_travel_statement", map[string]any{"employeeName": "Erika"}, fx.statementA, fx.otherStatement)
 	plan := map[string]any{"weekday": 3, "startTime": "08:00", "endTime": "09:00"}
 	refused("plan_visit", merge(plan, map[string]any{"clientName": "Kunde", "employeeName": teamAName}), fx.ClientID, fx.otherClient)
@@ -224,6 +227,7 @@ func merge(a, b map[string]any) map[string]any {
 	return out
 }
 
+// Story: mcp-schnittstelle: Aufruf per ID
 func TestWriteToolsAcceptIDs(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newAmbiguityTenant(t)
@@ -272,6 +276,7 @@ func TestWriteToolsAcceptIDs(t *testing.T) {
 	}
 }
 
+// Story: mcp-schnittstelle: Teamleitung und fremde ID
 func TestTeamLeadCannotReachAnotherTeamByID(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTeamScopeTenant(t)

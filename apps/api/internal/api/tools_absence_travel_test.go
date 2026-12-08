@@ -55,6 +55,7 @@ func (e *itEnv) addStatement(t *testing.T, tenantID, employeeID, status string) 
 	return id
 }
 
+// Story: mcp-schnittstelle: Antrag über MCP ablehnen
 func TestRejectAbsenceToolMatchesTheRESTAction(t *testing.T) {
 	e := newEnv(t)
 	rest, tool := e.newTeamScopeTenant(t), e.newTeamScopeTenant(t)
@@ -84,6 +85,7 @@ func TestRejectAbsenceToolMatchesTheRESTAction(t *testing.T) {
 	})
 }
 
+// Story: mcp-schnittstelle: Ablehnen im falschen Status
 func TestRejectAbsenceToolRefusesWrongStateAndTarget(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTeamScopeTenant(t)
@@ -138,6 +140,7 @@ func TestAbsenceTravelToolsAreReachableByTheRightRolesOnly(t *testing.T) {
 	}
 }
 
+// Story: mcp-schnittstelle: Teamleitung und fremdes Team
 func TestRejectToolsStayInsideTheTeamLeadsTeam(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTeamScopeTenant(t)
@@ -164,6 +167,7 @@ func TestRejectToolsStayInsideTheTeamLeadsTeam(t *testing.T) {
 	}
 }
 
+// Story: mcp-schnittstelle: Ablehnen im falschen Status
 func TestRejectTravelStatementToolMatchesTheRESTAction(t *testing.T) {
 	e := newEnv(t)
 	rest, tool := e.newTeamScopeTenant(t), e.newTeamScopeTenant(t)
@@ -218,6 +222,8 @@ func TestSubmitTravelStatementToolMatchesTheRESTAction(t *testing.T) {
 	}
 }
 
+// Story: mcp-schnittstelle: Feldkraft und fremde Datensätze
+// Story: mcp-schnittstelle: Teamleitung und fremdes Team
 func TestSubmitTravelStatementToolScopes(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTeamScopeTenant(t)
@@ -290,6 +296,8 @@ func TestCancelAbsenceToolMatchesTheRESTAction(t *testing.T) {
 	}
 }
 
+// Story: mcp-schnittstelle: Feldkraft und fremde Datensätze
+// Story: mcp-schnittstelle: Teamleitung und fremdes Team
 func TestCancelAbsenceToolScopesAndStates(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTeamScopeTenant(t)
@@ -375,6 +383,7 @@ func TestRequestAbsenceToolMatchesTheRESTAction(t *testing.T) {
 	}
 }
 
+// Story: mcp-schnittstelle: Feldkraft beantragt Urlaub
 func TestRequestAbsenceToolAppliesTheRESTRules(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTeamScopeTenant(t)

@@ -2,6 +2,7 @@ package api
 
 import "testing"
 
+// Story: mcp-schnittstelle: Letzte Nutzung
 func TestAPIKeyLastUsedAt(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -20,6 +21,11 @@ func TestAPIKeyLastUsedAt(t *testing.T) {
 	first := lastUsed()
 	if first == "" {
 		t.Fatal("lastUsedAt not set after the key authenticated")
+	}
+	for _, item := range e.expect(t, 200, "GET", "/api/v1/api-keys", office, nil)["items"].([]any) {
+		if item := item.(map[string]any); item["id"] == id && item["lastUsedAt"] == nil {
+			t.Fatalf("the key list shows no lastUsedAt: %v", item)
+		}
 	}
 
 	e.expect(t, 200, "POST", "/mcp", key, ping)
