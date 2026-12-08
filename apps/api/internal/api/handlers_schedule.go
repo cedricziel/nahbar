@@ -76,8 +76,12 @@ func (s *Server) schedule(w http.ResponseWriter, r *http.Request) {
 	weekStart := parseWeekStart(r.URL.Query().Get("weekStart"))
 	weekEnd := weekStart.AddDate(0, 0, 6)
 
-	empWhere := []string{"tenant_id=$1", "active=true", "(exit_date IS NULL OR exit_date >= $2)"}
-	empArgs := []any{c.TenantID, weekStart}
+	// A deactivated employee stays in the weeks they worked, so their visits
+	// keep a row; no later week offers them.
+	empWhere := []string{"tenant_id=$1", "(exit_date IS NULL OR exit_date >= $2)", `(active=true OR EXISTS (
+		SELECT 1 FROM visits v WHERE v.tenant_id=employees.tenant_id AND v.employee_id=employees.id
+		  AND v.status IN ('in_progress','completed') AND v.planned_start >= $2 AND v.planned_start < $3))`}
+	empArgs := []any{c.TenantID, weekStart, weekStart.AddDate(0, 0, 7)}
 	if scopeOf(c, "dienstplan.lesen") == ScopeTeam {
 		empWhere = append(empWhere, teamScopeCond("team", "id", len(empArgs)+1))
 		empArgs = append(empArgs, teamScopeParams(c, "dienstplan.lesen")...)
