@@ -569,10 +569,14 @@ class InfoRow extends StatelessWidget {
     required this.label,
     required this.value,
     this.icon,
+    this.trailing,
   });
   final String label;
   final String value;
   final IconData? icon;
+
+  /// An action for this row, such as an edit button.
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -595,6 +599,7 @@ class InfoRow extends StatelessWidget {
               ),
             ),
           ),
+          if (trailing != null) trailing!,
         ],
       ),
     );

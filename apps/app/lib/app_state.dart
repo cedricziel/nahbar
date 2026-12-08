@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 import 'access.dart';
 import 'api_client.dart';
 import 'api_mapping.dart';
+import 'care_demand_model.dart';
 import 'changes_model.dart';
 import 'billing_run_model.dart';
 import 'care_proof_model.dart';
@@ -2666,6 +2667,35 @@ class AppState extends ChangeNotifier implements ImportService {
     }
     _replace(clients, (x) => x.id == c.id, c);
     notifyListeners();
+  }
+
+  /// Saves the care demand of [client]. Planning logins without the right to
+  /// edit clients use the dedicated route; the others save it with the client.
+  Future<void> saveCareDemand(Client client, CareDemand? demand) async {
+    if (!connected) {
+      _replace(
+        clients,
+        (x) => x.id == client.id,
+        client.withCareDemand(demand),
+      );
+      notifyListeners();
+      return;
+    }
+    if (can('dienstplan.bearbeiten')) {
+      await _save(
+        'care-demand-${client.id}',
+        () => _api.putCareDemand(client.id, demand),
+        (saved) {
+          _replace(
+            clients,
+            (x) => x.id == client.id,
+            client.withCareDemand(saved),
+          );
+        },
+      );
+      return;
+    }
+    await updateClient(client.withCareDemand(demand));
   }
 
   /// The client's contract documents; demo mode keeps none.

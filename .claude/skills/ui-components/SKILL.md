@@ -42,7 +42,7 @@ and consolidate any copy into the shared implementation.
 | `KpiCard`                                          | `widgets.dart`       | One statistic; `delta`/`footnote` are its variants           |
 | `StatusChip`, `CareLevelChip`, `InvoiceStatusChip` | `widgets.dart`       | Status chips and selectable filters with `StatusChip.filter` |
 | `SoftProgress`                                     | `widgets.dart`       | Percentage or indeterminate `SoftProgress.loading`. Set `height: 2` for compact refresh indicators |
-| `Avatar`, `InfoRow`, `EntryCard`                   | `widgets.dart`       | Small repeated blocks                                        |
+| `Avatar`, `InfoRow`, `EntryCard`                   | `widgets.dart`       | Small repeated blocks; `InfoRow.trailing` holds a row action |
 | `EmptyState`, `LoadError`, `WarningNotice`         | `widgets.dart`       | The three non-happy states                                   |
 | `PullToRefresh`, `SwipeSwitcher`                   | `widgets.dart`       | Gesture wrappers                                             |
 | `ExportButton`                                     | `widgets.dart`       | File export built on tap. Supply `save` when the caller provides the file saver |

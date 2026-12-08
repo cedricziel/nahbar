@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
 import 'access.dart';
+import 'care_demand_model.dart';
 import 'device_identity.dart';
 import 'api_mapping.dart';
 import 'download.dart';
@@ -1367,6 +1368,19 @@ class ApiClient {
       contractEnd: contractEndFromJson(row['contractEnd']),
     );
   }
+
+  /// Replaces the care demand of a client without touching the other client
+  /// data; the answer is what the server stored.
+  Future<CareDemand?> putCareDemand(
+    String clientId,
+    CareDemand? demand,
+  ) async => careDemandFromJson(
+    (await _request(
+      '/clients/$clientId/care-demand',
+      data: careDemandToJson(demand),
+      method: 'PUT',
+    ))['careDemand'],
+  );
 
   Future<List<ClientDocument>> clientDocuments(String clientId) =>
       _list('/clients/$clientId/documents', clientDocumentFromJson);

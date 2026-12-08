@@ -5,6 +5,7 @@ import '../app_state.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'care_demand_dialog.dart';
 import 'form_dialog.dart';
 
 /// Create ([existing] null) or edit a client: master data, contacts, payer,
@@ -74,6 +75,7 @@ class _ClientDialogState extends State<ClientDialog>
       _ContactDraft(contact),
   ];
 
+  late final careDemand = CareDemandDraft(widget.existing?.careDemand);
   late DateTime? birthDate = widget.existing?.birthDate;
   late int careLevel = widget.existing?.careLevel ?? 2;
   late String status = widget.existing?.status ?? 'active';
@@ -112,6 +114,7 @@ class _ClientDialogState extends State<ClientDialog>
     for (final contact in contacts) {
       contact.dispose();
     }
+    careDemand.dispose();
     super.dispose();
   }
 
@@ -134,6 +137,7 @@ class _ClientDialogState extends State<ClientDialog>
         'assignmentValidUntil': 'Das Ende liegt vor dem Beginn.',
       if (budget.text.trim().isNotEmpty && parseCents(budget.text) == null)
         'budgetCents': 'Gib einen Betrag in Euro an.',
+      if (!editing) ...careDemand.problems,
     };
   }
 
@@ -200,6 +204,7 @@ class _ClientDialogState extends State<ClientDialog>
       substituteWanted: substituteWanted,
       preferredEmployeeIds: preferredStaff,
       excludedEmployeeIds: excludedStaff,
+      careDemand: editing ? widget.existing!.careDemand : careDemand.demand,
       contacts: [
         for (final contact in contacts)
           ClientContact(
@@ -393,6 +398,8 @@ class _ClientDialogState extends State<ClientDialog>
             errorText: fieldError('endDate'),
             onChanged: (value) => setState(() => endDate = value),
           ),
+        // A client that exists keeps its demand on the client page.
+        if (!editing) ...careDemand.fields(() => setState(() {}), fieldError),
         if (appState.can('klienten.bearbeiten')) ...[
           const Text('Vertretung', style: AppText.h3),
           SwitchListTile.adaptive(
