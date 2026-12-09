@@ -23,12 +23,12 @@ Meldungen: „Bitte ein gültiges Datum eingeben, z. B. 12011936“ und „Das G
 - **Quelle:** GeoNames-Postleitzahlen für Deutschland, Lizenz CC BY 4.0. Die Namensnennung steht im Handbuch unter „Datenquellen“. Amtliche Verzeichnisse (Deutsche Post) sind lizenzpflichtig.
 - **Form:** eine aufbereitete Datei `PLZ → Orte` (rund 8.200 Postleitzahlen, etwa 0,5 MB), die ins API-Binary eingebettet wird. Keine Tabelle, keine Migration: Die Daten sind mandantenunabhängig und ändern sich selten.
 - **Aktualisierung:** ein Skript `scripts/update-plz.sh` lädt die Quelle, normalisiert sie und schreibt die Datei; ein PR pro Jahr reicht. Die Datei nennt Quelle und Abrufdatum.
-- **Route:** `GET /api/v1/postcodes/{plz}` für Zugänge mit `klienten.bearbeiten`; Antwort `{"plz":"40210","places":["Düsseldorf"]}`. Unbekannt → `200` mit leerer Liste (kein Fehler, weil eine fehlende Postleitzahl die Eingabe nicht blockieren soll). Kein fünfstelliges Zahlformat → `422`.
+- **Route:** `POST /api/v1/postcodes/lookup` mit `{"plz":"40210"}` im Body, für Zugänge mit `klienten.bearbeiten`. Die Postleitzahl steht nicht im Pfad, weil das Zugriffsprotokoll von nginx (`deploy/hive/nginx.conf`) und der Anfrage-Logger der API (`server.go`) den Pfad festhalten, den Body aber nicht. Antwort `{"plz":"40210","places":["Düsseldorf"]}`. Unbekannt → `200` mit leerer Liste (kein Fehler, weil eine fehlende Postleitzahl die Eingabe nicht blockieren soll). Kein fünfstelliges Zahlformat → `422`.
 - Der Vorschlag überschreibt keinen von Hand eingegebenen Ort: Ist „Ort“ gefüllt und passt nicht, zeigt der Dialog „Zur Postleitzahl gehört: …“.
 
 ### Datenschutz und Aufbewahrung
 
-Die Postleitzahl geht nur an die eigene API und wird dort weder gespeichert noch im Zugriffsprotokoll vermerkt (sie ist ohne Bezug zu einer Person). Zur Laufzeit wird kein externer Dienst gefragt.
+Die Postleitzahl geht nur im Body an die eigene API und wird dort weder gespeichert noch in einem Protokoll (nginx, API-Anfrage-Logger, Zugriffsprotokoll) vermerkt (sie ist ohne Bezug zu einer Person). Zur Laufzeit wird kein externer Dienst gefragt.
 
 ## Deployment
 

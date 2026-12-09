@@ -8,7 +8,7 @@ Matthias legt Kunden im Erstgespräch schnell an: Er tippt das Geburtsdatum ab u
 
 ### Requirement: Geburtsdatum tippen
 
-Der Dialog zum Anlegen und Bearbeiten eines Kunden SHALL das Geburtsdatum als Tippeingabe annehmen. Er MUST acht Ziffern ohne Trennzeichen als Tag, Monat und vierstelliges Jahr lesen und die Schreibweise mit Punkten (`TT.MM.JJJJ`, Tag und Monat auch einstellig) annehmen. Nach der Übernahme MUST das Feld das Datum als `TT.MM.JJJJ` zeigen. Ein Datum, das es nicht gibt, oder eine andere Eingabe MUST mit der Meldung „Bitte ein gültiges Datum eingeben, z. B. 12011936“ am Feld abgelehnt werden. Ein Datum nach dem heutigen Tag MUST mit der Meldung „Das Geburtsdatum darf nicht in der Zukunft liegen“ abgelehnt werden, im Dialog und in der API. Der Kalender MUST als Alternative bleiben und bei leerem Feld im Jahr 1940 öffnen.
+Der Dialog zum Anlegen und Bearbeiten eines Kunden SHALL das Geburtsdatum als Tippeingabe annehmen. Er MUST acht Ziffern ohne Trennzeichen als Tag, Monat und vierstelliges Jahr lesen und die Schreibweise mit Punkten (`TT.MM.JJJJ`, Tag und Monat auch einstellig) annehmen. Nach der Übernahme MUST das Feld das Datum als `TT.MM.JJJJ` zeigen. Ein Datum, das es nicht gibt, oder eine andere Eingabe MUST mit der Meldung „Bitte ein gültiges Datum eingeben, z. B. 12011936“ am Feld abgelehnt werden. Ein Datum vor dem 01.01.1900 MUST wie ein ungültiges Datum abgelehnt werden. Ein Datum nach dem heutigen Tag MUST mit der Meldung „Das Geburtsdatum darf nicht in der Zukunft liegen“ abgelehnt werden, im Dialog und in der API; die API-Antwort MUST diese Meldung am Feld nennen. Der Kalender MUST als Alternative bleiben und bei leerem Feld im Jahr 1940 öffnen.
 
 #### Scenario: Geburtsdatum ohne Trennzeichen
 
@@ -22,13 +22,13 @@ Der Dialog zum Anlegen und Bearbeiten eines Kunden SHALL das Geburtsdatum als Ti
 
 #### Scenario: Unmögliches Datum
 
-- **WHEN** Matthias `31021936` oder `120136` tippt
+- **WHEN** Matthias `31021936`, `120136` oder `31121899` tippt
 - **THEN** zeigt das Feld die Meldung „Bitte ein gültiges Datum eingeben, z. B. 12011936“, und der Dialog speichert nicht
 
 #### Scenario: Geburtsdatum in der Zukunft
 
 - **WHEN** Matthias ein Geburtsdatum nach dem heutigen Tag eingibt oder ein solches Datum direkt an die API sendet
-- **THEN** lehnt der Dialog es mit „Das Geburtsdatum darf nicht in der Zukunft liegen“ ab, und die API antwortet mit `422` am Feld „birthDate“
+- **THEN** lehnt der Dialog es mit „Das Geburtsdatum darf nicht in der Zukunft liegen“ ab, und die API antwortet beim Anlegen und beim Ändern mit `422` und der Meldung „Das Geburtsdatum darf nicht in der Zukunft liegen“ am Feld „birthDate“
 
 #### Scenario: Kalender öffnet 1940
 
@@ -37,7 +37,7 @@ Der Dialog zum Anlegen und Bearbeiten eines Kunden SHALL das Geburtsdatum als Ti
 
 ### Requirement: Ort aus der Postleitzahl
 
-Nahbar SHALL zu einer deutschen Postleitzahl die zugehörigen Orte kennen, ohne zur Laufzeit einen externen Dienst zu fragen. Sobald im Kundendialog eine fünfstellige Postleitzahl steht, MUST der Dialog bei genau einem Ort das leere Feld „Ort“ damit füllen und bei mehreren Orten eine Auswahl anbieten. Ein bereits eingetragener Ort MUST NOT überschrieben werden; passt er nicht, SHALL der Dialog den Ort zur Postleitzahl als Vorschlag zeigen. Eine unbekannte Postleitzahl MUST das Feld „Ort“ frei lassen, ohne Fehlermeldung, und das Speichern nicht verhindern. Die Abfrage MUST nur Zugängen offenstehen, die Kunden bearbeiten dürfen, und eine Eingabe, die nicht aus fünf Ziffern besteht, mit `422` ablehnen.
+Nahbar SHALL zu einer deutschen Postleitzahl die zugehörigen Orte kennen, ohne zur Laufzeit einen externen Dienst zu fragen. Sobald im Kundendialog eine fünfstellige Postleitzahl steht, MUST der Dialog bei genau einem Ort das leere Feld „Ort“ damit füllen und bei mehreren Orten eine Auswahl anbieten. Ein bereits eingetragener Ort MUST NOT überschrieben werden; passt er nicht, SHALL der Dialog den Ort zur Postleitzahl als Vorschlag zeigen. Eine unbekannte Postleitzahl MUST das Feld „Ort“ frei lassen, ohne Fehlermeldung, und das Speichern nicht verhindern. Die Abfrage MUST nur Zugängen offenstehen, MUST die Postleitzahl nicht in Adresse oder Protokollen von Webserver und API hinterlassen, die Kunden bearbeiten dürfen, und eine Eingabe, die nicht aus fünf Ziffern besteht, mit `422` ablehnen.
 
 #### Scenario: Ort wird gefüllt
 
