@@ -755,6 +755,10 @@ class _MobileSchedule extends StatelessWidget {
                                 ),
                               ),
                               if (a.fortnightly) const StatusChip.fortnightly(),
+                              if (a.partnerMissing)
+                                const StatusChip.partnerMissing()
+                              else if (a.doubleStaffed)
+                                StatusChip.doubleStaffed(a.partnerFirstName),
                               if (a.originalEmployeeId != null)
                                 Text(
                                   'Vertretung für ${_employeeName(a.originalEmployeeId)}',
@@ -956,6 +960,10 @@ class _DayCell extends StatelessWidget {
                             if (a.originalEmployeeId != null) 'Vertretung',
                             a.serviceName,
                             if (a.fortnightly) StatusChip.fortnightlyLabel,
+                            if (a.partnerMissing)
+                              StatusChip.partnerMissingLabel
+                            else if (a.doubleStaffed)
+                              '2 Kräfte · ${a.partnerFirstName}',
                           ].join(' · '),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -1602,6 +1610,13 @@ void showSlotActions(BuildContext context, Assignment slot, DateTime monday) {
           if (slot.fortnightly) ...[
             const SizedBox(height: AppSpacing.xs),
             const StatusChip.fortnightly(),
+          ],
+          if (slot.doubleStaffed) ...[
+            const SizedBox(height: AppSpacing.xs),
+            if (slot.partnerMissing)
+              const StatusChip.partnerMissing()
+            else
+              StatusChip.doubleStaffed(slot.partnerFirstName),
           ],
         ],
       ),

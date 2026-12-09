@@ -406,6 +406,24 @@ class StatusChip extends StatelessWidget {
 
   static const fortnightlyLabel = 'alle 14 Tage';
 
+  /// Marks a series or visit two carers serve together, with the other carer.
+  StatusChip.doubleStaffed(String partnerName, {super.key})
+    : label = '2 Kräfte · $partnerName',
+      color = NahbarColors.blue,
+      soft = null,
+      selected = false,
+      onSelected = null;
+
+  /// Marks a double staffing whose second seat is open.
+  const StatusChip.partnerMissing({super.key})
+    : label = partnerMissingLabel,
+      color = NahbarColors.amber,
+      soft = null,
+      selected = false,
+      onSelected = null;
+
+  static const partnerMissingLabel = '2. Kraft fehlt';
+
   const StatusChip.filter(
     this.label,
     this.color, {
