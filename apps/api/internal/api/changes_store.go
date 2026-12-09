@@ -186,14 +186,19 @@ func (f changeFilter) feedQuery(tenantID string, wages bool) (string, []any) {
 		cursorEvent, cursorChange = " AND a.seq < "+p, " AND c.seq < "+p
 	}
 	changeWhere, eventWhere := "", "true"
+	hideWages := ""
+	if !wages {
+		hideWages = " AND {c}.entity <> '" + wageEntity + "'"
+	}
 	if len(change) > 0 {
-		conds := strings.Join(change, " AND ")
+		conds := strings.Join(change, " AND ") + hideWages
 		changeWhere = " AND " + strings.ReplaceAll(conds, "{c}", "c")
 		eventWhere = "(" + strings.Join(event, " AND ") + " OR EXISTS (SELECT 1 FROM entity_changes c2 WHERE c2.tenant_id = a.tenant_id AND c2.tx_id = a.tx_id AND " +
 			strings.ReplaceAll(conds, "{c}", "c2") + "))"
+	} else {
+		changeWhere = strings.ReplaceAll(hideWages, "{c}", "c")
 	}
 	if !wages {
-		changeWhere += " AND c.entity <> '" + wageEntity + "'"
 		eventWhere = "a.entity <> '" + wageEntity + "' AND " + eventWhere
 	}
 	return `
@@ -310,17 +315,14 @@ func (cr changeReader) events(seqs []int64) (map[int64]*feedEvent, error) {
 	// A transaction can write several events, a tool call for one. Its changes
 	// belong to the first of them, so each change is read together with the seq
 	// of that event and kept only where the event is on this page.
-	// A transaction can write several events, a tool call for one. Its changes
-	// belong to the first of them, so each change is read together with the seq
-	// of that event and kept only where the event is on this page.
 	grouped, err := cr.q.Query(cr.ctx, `
 		SELECT `+changeColumns+`, count(*) OVER (PARTITION BY c.tx_id), row_number() OVER (PARTITION BY c.tx_id ORDER BY c.seq), first.seq
 		FROM entity_changes c
 		CROSS JOIN LATERAL (SELECT min(a.seq) AS seq FROM audit_log a WHERE a.tenant_id = $1 AND a.tx_id = c.tx_id) first
 		WHERE c.tenant_id = $1 AND first.seq = ANY($2)
 		  AND c.tx_id IN (SELECT tx_id FROM audit_log WHERE tenant_id = $1 AND seq = ANY($2))
-		  AND ($3 OR c.entity <> '"+wageEntity+"')
-		ORDER BY c.seq`, cr.tenantID, seqs, cr.wages)
+		  AND ($3 OR c.entity <> $4)
+		ORDER BY c.seq`, cr.tenantID, seqs, cr.wages, wageEntity)
 	if err != nil {
 		return nil, err
 	}

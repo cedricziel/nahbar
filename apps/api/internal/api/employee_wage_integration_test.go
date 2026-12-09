@@ -213,6 +213,40 @@ func TestWagesAreVisibleOnlyWithThePermission(t *testing.T) {
 		}
 	})
 
+	// An import writes one event and the wage entries of its employees in one
+	// transaction, so the wages travel with an event the PDL may see.
+	t.Run("wages imported with employees stay out of the event the import wrote", func(t *testing.T) {
+		const secret = 7654321
+		e.expect(t, 200, "POST", "/api/v1/import/employees", office, importPayload("lohn.csv",
+			"Nachname;Vorname;E-Mail;Stundenlohn\nGeheimlohn;Ida;geheimlohn@example.test;76543,21\n",
+			map[string]string{"lastName": "Nachname", "firstName": "Vorname", "email": "E-Mail", "hourlyWage": "Stundenlohn"}, ""))
+		wageVisible := func(token, query string) bool {
+			raw := fmt.Sprint(e.expect(t, 200, "GET", "/api/v1/changes?limit=200"+query, token, nil))
+			return strings.Contains(raw, fmt.Sprint(secret)) || strings.Contains(raw, "employee_wage")
+		}
+		if !wageVisible(office, "") {
+			t.Fatal("setup: the office change log does not show the imported wage")
+		}
+		// A filter must not find the event through the wage it wrote either.
+		for _, query := range []string{"", "&entity=employee_wage", "&op=create", "&entity=employee"} {
+			if wageVisible(fx.Tokens["pdl"], query) {
+				t.Errorf("the pdl change log %q shows the imported wage", query)
+			}
+		}
+		if out := e.expect(t, 200, "GET", "/api/v1/changes?entity=employee_wage", fx.Tokens["pdl"], nil); len(out["items"].([]any)) != 0 {
+			t.Errorf("the pdl finds events by the wage entity: %v", out["items"])
+		}
+		for _, role := range []string{"pdl", "office"} {
+			feed, isErr := e.callTool(t, fx.Tokens[role], "list_changes", map[string]any{"limit": 200})
+			if isErr {
+				continue // the role has no change log tool at all
+			}
+			if raw := fmt.Sprint(feed); strings.Contains(raw, fmt.Sprint(secret)) || strings.Contains(raw, "employee_wage") {
+				t.Errorf("the list_changes tool shows the wage to %s: %s", role, raw)
+			}
+		}
+	})
+
 	t.Run("the permissions go to the three roles the design names", func(t *testing.T) {
 		for _, role := range []struct {
 			key  string

@@ -4,6 +4,7 @@ package securitytest
 
 import (
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -269,7 +270,10 @@ func TestWagesStayWithTheRolesThatMayReadThem(t *testing.T) {
 	office := a.office()
 	employeeID := a.first(t, "employee")
 	wages := "/api/v1/employees/" + employeeID + "/wages"
-	if res := office.do(t, "POST", wages, map[string]any{"validFrom": "2020-01-01", "hourlyCents": 4242}); res.status != http.StatusCreated {
+	// The amount has seven digits so that no UUID, timestamp or counter in a
+	// change log page contains it by chance.
+	const amount = 7654321
+	if res := office.do(t, "POST", wages, map[string]any{"validFrom": "2020-01-01", "hourlyCents": amount}); res.status != http.StatusCreated {
 		t.Fatalf("POST wage as office: status %d: %s", res.status, res.body)
 	}
 	if _, ok := office.get(t, "/api/v1/employees/"+employeeID).json(t)["currentWage"]; !ok {
@@ -282,12 +286,12 @@ func TestWagesStayWithTheRolesThatMayReadThem(t *testing.T) {
 				t.Errorf("GET %s as %s: status %d, want 403", path, role, res.status)
 			}
 		}
-		for _, path := range []string{"/api/v1/employees", "/api/v1/employees/" + employeeID, "/api/v1/changes?limit=200"} {
+		for _, path := range []string{"/api/v1/employees", "/api/v1/employees/" + employeeID, "/api/v1/changes?limit=200", "/api/v1/changes?entity=employee_wage"} {
 			res := user.do(t, "GET", path, nil)
 			if res.status == http.StatusForbidden || res.status == http.StatusNotFound {
 				continue // a field user may not list or open a colleague at all
 			}
-			for _, leak := range []string{"currentWage", "hourlyCents", "hourly_cents", "4242"} {
+			for _, leak := range []string{"currentWage", "hourlyCents", "hourly_cents", "employee_wage", strconv.Itoa(amount)} {
 				if strings.Contains(string(res.body), leak) {
 					t.Errorf("GET %s as %s leaks %q", path, role, leak)
 				}
