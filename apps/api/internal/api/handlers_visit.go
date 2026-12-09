@@ -507,20 +507,6 @@ func defaultStrings(v []string) []string {
 	return v
 }
 
-func atoiSafe(s string) int {
-	n := 0
-	for _, r := range s {
-		if r < '0' || r > '9' {
-			return 0
-		}
-		n = n*10 + int(r-'0')
-		if n > 1000000 {
-			return 0
-		}
-	}
-	return n
-}
-
 // employeeInTeamScope reports whether a team scope of permission covers the employee.
 // It runs as its own query after the visit row is locked: joining employees
 // into the locking SELECT would recheck a concurrently reassigned visit

@@ -283,6 +283,13 @@ func (s *Server) listTravelStatements(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusForbidden, "not allowed for this role")
 		return
 	}
+	filters := newListFilters(r)
+	filters.only("month", "status")
+	start, hasMonth := filters.month("month")
+	status := filters.oneOf("status", "all", "draft", "submitted", "approved", "rejected")
+	if filters.refused(w) {
+		return
+	}
 	where := []string{"ts.tenant_id=$1"}
 	args := []any{c.TenantID}
 	switch scopeOf(c, "fahrtkostenabrechnungen.lesen") {
@@ -293,14 +300,12 @@ func (s *Server) listTravelStatements(w http.ResponseWriter, r *http.Request) {
 		where = append(where, teamScopeCond("e.team", "e.id", len(args)+1))
 		args = append(args, teamScopeParams(c, "fahrtkostenabrechnungen.lesen")...)
 	}
-	if v := strings.TrimSpace(r.URL.Query().Get("month")); v != "" {
-		if start, err := time.Parse("2006-01", v); err == nil {
-			args = append(args, start, start.AddDate(0, 1, 0))
-			where = append(where, fmt.Sprintf("ts.period_start >= $%d AND ts.period_start < $%d", len(args)-1, len(args)))
-		}
+	if hasMonth {
+		args = append(args, start, start.AddDate(0, 1, 0))
+		where = append(where, fmt.Sprintf("ts.period_start >= $%d AND ts.period_start < $%d", len(args)-1, len(args)))
 	}
-	if v := strings.TrimSpace(r.URL.Query().Get("status")); v != "" && v != "all" {
-		args = append(args, v)
+	if status != "" && status != "all" {
+		args = append(args, status)
 		where = append(where, "ts.status=$"+itoa(len(args)))
 	}
 	rows, err := s.q(r).Query(r.Context(), travelStatementSelect+" WHERE "+strings.Join(where, " AND ")+

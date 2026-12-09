@@ -92,6 +92,11 @@ Das System SHALL eine Zustellung nur bei einer 2xx-Antwort als erfolgreich werte
 - **WHEN** `office` für ein Abonnement ein Testereignis auslöst
 - **THEN** erhält die URL ein signiertes Ereignis `webhook.test` und das Protokoll zeigt das Ergebnis
 
+#### Scenario: Zustellprotokoll mit ungültigem Filter
+
+- **WHEN** das Zustellprotokoll mit einem `limit`, der keine ganze Zahl von 1 bis 200 ist, einem `status` außerhalb von `pending`, `succeeded` und `failed` oder einem unbekannten Filter abgerufen wird
+- **THEN** antwortet die API mit `400 Bad Request` und einer deutschen Meldung, statt die ungefilterte Liste zu liefern
+
 ### Requirement: Webhooks in der App
 
 Die App SHALL Benutzern der Rolle `office` unter Einstellungen eine Seite „Webhooks“ anbieten, auf der sie Abonnements anlegen, bearbeiten, pausieren, löschen, das Geheimnis rotieren, ein Testereignis senden und das Zustellprotokoll ansehen können. Beim Anlegen MUST die App darauf hinweisen, dass der Empfänger Personendaten erhält und ein Auftragsverarbeiter des Mandanten ist, und das Geheimnis einmalig zum Kopieren anzeigen.

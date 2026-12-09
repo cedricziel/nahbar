@@ -289,14 +289,12 @@ func (s *Server) listWebhookDeliveries(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	c := claimsFrom(r.Context())
-	status := r.URL.Query().Get("status")
-	if status != "" && !slices.Contains(deliveryStatuses, status) {
-		failValidation(w, fieldErrors{"status": "invalid"})
+	filters := newListFilters(r)
+	filters.only("status", "limit")
+	status := filters.oneOf("status", deliveryStatuses...)
+	limit := filters.limit("limit", 50, 200)
+	if filters.refused(w) {
 		return
-	}
-	limit := 50
-	if n := atoiSafe(r.URL.Query().Get("limit")); n > 0 && n <= 200 {
-		limit = n
 	}
 	var total int
 	if err := s.q(r).QueryRow(r.Context(), `SELECT count(*) FROM webhook_deliveries
