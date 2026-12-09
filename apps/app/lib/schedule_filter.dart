@@ -5,12 +5,16 @@ import 'models.dart';
 class ScheduleFilter {
   const ScheduleFilter([this._values = const {}]);
 
-  /// Keeps only the known, non-empty criteria of a URL query.
-  factory ScheduleFilter.fromQuery(Map<String, String> query) =>
-      ScheduleFilter({
-        for (final key in keys)
-          if (query[key] case final value? when value.isNotEmpty) key: value,
-      });
+  /// Keeps only the known, non-empty criteria of a URL query. A query without
+  /// a team starts on [defaultTeam], the team the session starts on.
+  factory ScheduleFilter.fromQuery(
+    Map<String, String> query, {
+    String defaultTeam = '',
+  }) => ScheduleFilter({
+    if (defaultTeam.isNotEmpty) 'team': defaultTeam,
+    for (final key in keys)
+      if (query[key] case final value? when value.isNotEmpty) key: value,
+  });
 
   /// `team` and `employee` pick rows, `client`, `service` (by name) and
   /// `status` (draft, published, changed) pick slots.

@@ -166,12 +166,16 @@ class FilterSearchSelect extends StatelessWidget {
     required this.value,
     required this.options,
     required this.onChanged,
+    this.clearLabel = 'Alle',
   });
 
   final String label;
   final String value;
   final Map<String, String> options;
   final ValueChanged<String> onChanged;
+
+  /// The entry that clears the filter, e.g. „Alle Teams“.
+  final String clearLabel;
 
   @override
   Widget build(BuildContext context) => SizedBox(
@@ -180,7 +184,7 @@ class FilterSearchSelect extends StatelessWidget {
       label: label,
       value: options.containsKey(value) ? value : null,
       options: options,
-      clearLabel: 'Alle',
+      clearLabel: clearLabel,
       onChanged: (v) => onChanged(v ?? ''),
     ),
   );
