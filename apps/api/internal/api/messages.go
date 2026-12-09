@@ -77,6 +77,7 @@ var userMessages = map[string]userMessage{
 	"currentPassword and newPassword are required":                          {"", "Bitte aktuelles und neues Passwort eingeben."},
 	"date must lie within the active series and not in the past":            {"", "Das Datum muss nach dem Beginn der aktiven Serie, innerhalb ihrer Laufzeit und nicht in der Vergangenheit liegen."},
 	"use second-employee to add a second carer":                             {"", "Die zweite Kraft wird über „2. Kraft hinzufügen“ eingetragen."},
+	"only planned visits can get a second carer":                            {"not_planned", "Nur geplante Einsätze können eine zweite Kraft bekommen."},
 	"an ended series cannot get a second carer":                             {"series_ended", "Eine beendete Serie kann keine zweite Kraft bekommen."},
 	"date must lie within both active series and not in the past":           {"", "Das Datum muss nach dem Beginn beider aktiven Serien, innerhalb ihrer Laufzeit und nicht in der Vergangenheit liegen."},
 	"the series has no staffing pair":                                       {"no_staffing_pair", "Die Serie ist keine Doppelbesetzung."},

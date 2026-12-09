@@ -426,7 +426,14 @@ type Visit struct {
 	// access was told about a substitute; nil until then.
 	ClientInformedAt *time.Time `json:"clientInformedAt,omitempty"`
 	// ClientHasApp reports whether the client's login can receive a notice.
-	ClientHasApp      bool `json:"clientHasApp"`
+	ClientHasApp bool `json:"clientHasApp"`
+	// StaffingPairKey is shared by the visits of a double staffing, one per
+	// carer. Partner is the other carer, null while the seat is open;
+	// PartnerMissing marks a live visit of a pair whose second seat is open.
+	StaffingPairKey   *string       `json:"staffingPairKey"`
+	Partner           *VisitPartner `json:"partner"`
+	PartnerMissing    bool          `json:"partnerMissing"`
+	partnerFirstName  string
 	employeeFirstName string
 	careHints         string
 	clientContacts    []VisitContact
