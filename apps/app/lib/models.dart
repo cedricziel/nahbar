@@ -319,6 +319,30 @@ class Employee {
         !end.isAfter(DateTime(from.year, from.month, from.day + days));
   }
 
+  /// The qualifications that run out within [days] days of [today], or have
+  /// run out already, soonest first.
+  List<ExpiringQualification> expiringQualifications(
+    DateTime today, {
+    int days = 60,
+  }) {
+    final from = DateTime(today.year, today.month, today.day);
+    final limit = DateTime(from.year, from.month, from.day + days);
+    return [
+      for (final entry in qualificationValidUntil.entries)
+        if (DateTime.tryParse(entry.value) case final until?
+            when !until.isAfter(limit))
+          ExpiringQualification(
+            entry.key,
+            until,
+            DateTime.utc(
+              until.year,
+              until.month,
+              until.day,
+            ).difference(DateTime.utc(from.year, from.month, from.day)).inDays,
+          ),
+    ]..sort((a, b) => a.daysLeft.compareTo(b.daysLeft));
+  }
+
   /// Last working day of an employee who leaves; null when no exit is planned.
   final DateTime? exitDate;
 
@@ -1445,6 +1469,22 @@ class TravelStatement {
     'approved' => 'Genehmigt',
     'rejected' => 'Abgelehnt',
     _ => status,
+  };
+}
+
+/// A qualification that runs out [daysLeft] days from today; negative when it
+/// has run out.
+class ExpiringQualification {
+  const ExpiringQualification(this.name, this.validUntil, this.daysLeft);
+  final String name;
+  final DateTime validUntil;
+  final int daysLeft;
+
+  String get label => switch (daysLeft) {
+    < 0 => '$name abgelaufen',
+    0 => '$name läuft heute ab',
+    1 => '$name läuft in 1 Tag ab',
+    _ => '$name läuft in $daysLeft Tagen ab',
   };
 }
 

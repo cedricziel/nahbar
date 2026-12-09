@@ -244,13 +244,26 @@ final _employeeColumns = [
     id: 'qualifications',
     label: 'Qualifikationen',
     flex: 3,
-    cell: (_, e) => Wrap(
-      spacing: 6,
-      runSpacing: 6,
-      children: [
-        for (final q in e.qualifications) StatusChip(q, NahbarColors.violet),
-      ],
-    ),
+    cell: (_, e) {
+      final expiring = {
+        for (final q in e.expiringQualifications(DateTime.now())) q.name: q,
+      };
+      return Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        children: [
+          for (final q in e.qualifications)
+            if (expiring[q] case final warning?)
+              StatusChip(
+                warning.label,
+                NahbarColors.amber,
+                key: Key('expiring-${e.id}-$q'),
+              )
+            else
+              StatusChip(q, NahbarColors.violet),
+        ],
+      );
+    },
     compare: (a, b) =>
         a.qualifications.join(', ').compareTo(b.qualifications.join(', ')),
   ),
