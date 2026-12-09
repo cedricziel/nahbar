@@ -58,7 +58,7 @@ func TestClientExportContainsEverythingButSecrets(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
 	e.exec(t, `UPDATE clients SET phone='0211 123', notes='mag Kaffee', contacts='[{"name":"Tochter Anna"}]',
-		care_visits=2, care_interval_weeks=1, care_minutes=90 WHERE id=$1`, fx.ClientID)
+		care_visits=2, care_interval_weeks=1, care_minutes=90, care_service_type_id=$2 WHERE id=$1`, fx.ClientID, fx.ServiceID)
 	visit := e.addVisit(t, fx, fx.ClientID, "completed", time.Now().AddDate(0, -1, 0), 60)
 	e.exec(t, `UPDATE visits SET notes='Blutdruck gemessen' WHERE id=$1`, visit)
 	e.exec(t, `INSERT INTO visit_attachments (tenant_id, visit_id, kind, content_type, filename, size_bytes, data)
@@ -88,6 +88,9 @@ func TestClientExportContainsEverythingButSecrets(t *testing.T) {
 	}
 	if master["care_visits"] != float64(2) || master["care_interval_weeks"] != float64(1) || master["care_minutes"] != float64(90) {
 		t.Errorf("export master data lacks the care demand: %v", master)
+	}
+	if master["care_service_type_id"] != fx.ServiceID || master["care_service_type_name"] == nil {
+		t.Errorf("export master data lacks the service type of the care demand: %v", master)
 	}
 	for _, want := range []string{"0211 123", "Tochter Anna", "Blutdruck gemessen", "client@"} {
 		if !bytes.Contains(bytes.Join(values(files), nil), []byte(want)) {
@@ -212,7 +215,7 @@ func TestClientWithInvoiceIsArchivedAndReadOnly(t *testing.T) {
 	e.exec(t, `UPDATE clients SET phone='0211 123', email='karl@example.org', notes='mag Kaffee', care_hints='Hund im Haus',
 		contacts='[{"name":"Tochter Anna"}]', status='ended', end_date=CURRENT_DATE - 1 WHERE id=$1`, fx.ClientID)
 	e.expect(t, 200, "PUT", "/api/v1/clients/"+fx.ClientID+"/care-demand", fx.Tokens["office"],
-		map[string]any{"visits": 2, "intervalWeeks": 1, "minutes": 90})
+		map[string]any{"visits": 2, "intervalWeeks": 1, "minutes": 90, "serviceTypeId": fx.ServiceID})
 	visit := e.addVisit(t, fx, fx.ClientID, "completed", time.Now().AddDate(0, -2, 0), 60)
 	e.exec(t, `UPDATE visits SET notes='Blutdruck gemessen', team_hint='Einkaufsfahrt' WHERE id=$1`, visit)
 	invoice := e.addIssuedInvoice(t, fx, fx.ClientID, visit, time.Now().AddDate(0, -1, 0), 3000)
@@ -241,8 +244,12 @@ func TestClientWithInvoiceIsArchivedAndReadOnly(t *testing.T) {
 		t.Errorf("archived client keeps its care demand: %v", got["careDemand"])
 	}
 	if count := e.scalar(t, `SELECT count(*)::text FROM entity_changes WHERE tenant_id=$1 AND entity_id=$2
-		AND (before ->> 'care_minutes' IS NOT NULL OR after ->> 'care_minutes' IS NOT NULL)`, fx.ID, fx.ClientID); count != "0" {
+		AND (before ->> 'care_minutes' IS NOT NULL OR after ->> 'care_minutes' IS NOT NULL
+		  OR before ->> 'care_service_type_id' IS NOT NULL OR after ->> 'care_service_type_id' IS NOT NULL)`, fx.ID, fx.ClientID); count != "0" {
 		t.Errorf("history contains the care demand in %s entries after archiving", count)
+	}
+	if column := e.scalar(t, `SELECT (care_service_type_id IS NULL)::text FROM clients WHERE id=$1`, fx.ClientID); column != "true" {
+		t.Error("archived client keeps the service type of its care demand")
 	}
 	if got["lastName"] != "Kunde" || got["insuranceNumber"] != "A123456780" {
 		t.Errorf("archived client lost billing data: %v", got)

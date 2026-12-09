@@ -75,8 +75,10 @@ func auditJSON(col string, related ...string) string {
 
 var exportSections = map[erasure.Kind][]exportSection{
 	erasure.Client: {
-		{"stammdaten.json", `SELECT to_jsonb(c) || jsonb_build_object('payer_name', p.name)
-			FROM clients c LEFT JOIN payers p ON p.id=c.payer_id WHERE c.tenant_id=$1 AND c.id=$2`},
+		{"stammdaten.json", `SELECT to_jsonb(c) || jsonb_build_object('payer_name', p.name, 'care_service_type_name', cst.name)
+			FROM clients c LEFT JOIN payers p ON p.id=c.payer_id
+			LEFT JOIN service_types cst ON cst.tenant_id=c.tenant_id AND cst.id=c.care_service_type_id
+			WHERE c.tenant_id=$1 AND c.id=$2`},
 		{"zuordnungen.json", `SELECT COALESCE(jsonb_agg(to_jsonb(a) ORDER BY a.valid_from, a.id), '[]')
 			FROM assignments a WHERE a.tenant_id=$1 AND a.client_id=$2`},
 		{"einsaetze.json", `SELECT COALESCE(jsonb_agg((to_jsonb(v) - 'signature_data') || jsonb_build_object(

@@ -1,10 +1,12 @@
 package api
 
 import (
+	"errors"
 	"net/http"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5"
 
 	"matthias/api/internal/csvimport"
 )
@@ -20,16 +22,21 @@ const (
 
 // CareDemand is what a client needs; a missing part is null. The rhythm is
 // the pair of visits and intervalWeeks: "wöchentlich 2x" is (2, 1) and
-// "14-tägig" is (1, 2).
+// "14-tägig" is (1, 2). The service type is a catalog entry; its name and
+// whether it is still active only appear in answers.
 type CareDemand struct {
-	Visits        *int `json:"visits"`
-	IntervalWeeks *int `json:"intervalWeeks"`
-	Minutes       *int `json:"minutes"`
+	Visits            *int    `json:"visits"`
+	IntervalWeeks     *int    `json:"intervalWeeks"`
+	Minutes           *int    `json:"minutes"`
+	ServiceTypeID     *string `json:"serviceTypeId,omitempty"`
+	ServiceTypeName   *string `json:"serviceTypeName,omitempty"`
+	ServiceTypeActive *bool   `json:"serviceTypeActive,omitempty"`
 }
 
 var careDemandMessages = map[string]string{
-	"careDemand.minutes": "Die Dauer je Besuch muss zwischen 15 und 600 Minuten liegen",
-	"careDemand.rhythm":  "Zulässig sind „wöchentlich“ mit 1 bis 7 Besuchen oder „14-tägig“ mit einem Besuch",
+	"careDemand.serviceTypeId": "Bitte eine aktive Leistung aus dem Katalog wählen",
+	"careDemand.minutes":       "Die Dauer je Besuch muss zwischen 15 und 600 Minuten liegen",
+	"careDemand.rhythm":        "Zulässig sind „wöchentlich“ mit 1 bis 7 Besuchen oder „14-tägig“ mit einem Besuch",
 }
 
 func (d *CareDemand) visits() *int {
@@ -53,9 +60,16 @@ func (d *CareDemand) minutes() *int {
 	return d.Minutes
 }
 
+func (d *CareDemand) serviceTypeID() *string {
+	if d == nil {
+		return nil
+	}
+	return d.ServiceTypeID
+}
+
 // orNil reports a demand with no part recorded as nil.
 func (d CareDemand) orNil() *CareDemand {
-	if d.Visits == nil && d.IntervalWeeks == nil && d.Minutes == nil {
+	if d.Visits == nil && d.IntervalWeeks == nil && d.Minutes == nil && d.ServiceTypeID == nil {
 		return nil
 	}
 	return &d
@@ -67,7 +81,18 @@ func (d *CareDemand) clone() *CareDemand {
 	if d == nil {
 		return nil
 	}
-	return CareDemand{Visits: copyInt(d.Visits), IntervalWeeks: copyInt(d.IntervalWeeks), Minutes: copyInt(d.Minutes)}.orNil()
+	return CareDemand{
+		Visits: copyInt(d.Visits), IntervalWeeks: copyInt(d.IntervalWeeks), Minutes: copyInt(d.Minutes),
+		ServiceTypeID: copyString(d.ServiceTypeID),
+	}.orNil()
+}
+
+func copyString(v *string) *string {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
 }
 
 func copyInt(v *int) *int {
@@ -95,6 +120,32 @@ func (d *CareDemand) validate(errs fieldErrors) {
 	case *w != 1 && *w != 2, *v < 1 || *v > maxCareVisits, *w == 2 && *v != 1:
 		errs.add("careDemand.rhythm", "invalid")
 	}
+}
+
+// checkServiceType accepts a service type that is an active entry of the
+// tenant's catalog, or the one already stored, which may have been
+// deactivated since. Anything else is a field error.
+func (s *Server) checkServiceType(r *http.Request, d *CareDemand, stored *CareDemand, errs fieldErrors) error {
+	id := d.serviceTypeID()
+	if id == nil {
+		return nil
+	}
+	if kept := stored.serviceTypeID(); kept != nil && *kept == *id {
+		return nil
+	}
+	if !mustUUID(*id) {
+		errs.add("careDemand.serviceTypeId", "invalid")
+		return nil
+	}
+	var active bool
+	err := s.q(r).QueryRow(r.Context(), `SELECT active FROM service_types WHERE tenant_id=$1 AND id=$2`,
+		claimsFrom(r.Context()).TenantID, *id).Scan(&active)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows), err == nil && !active:
+		errs.add("careDemand.serviceTypeId", "invalid")
+		return nil
+	}
+	return err
 }
 
 // putCareDemand replaces the care demand of a client, the one client field a
@@ -125,19 +176,27 @@ func (s *Server) putCareDemand(w http.ResponseWriter, r *http.Request) {
 	}
 	errs := fieldErrors{}
 	demand.validate(errs)
+	if err := s.checkServiceType(r, &demand, current.CareDemand, errs); err != nil {
+		fail(w, http.StatusInternalServerError, "could not check service type")
+		return
+	}
 	if len(errs) > 0 {
 		failClientValidation(w, errs)
 		return
 	}
 	if _, err := s.q(r).Exec(r.Context(), `
-		UPDATE clients SET care_visits=$3, care_interval_weeks=$4, care_minutes=$5
-		WHERE tenant_id=$1 AND id=$2`, c.TenantID, id, demand.Visits, demand.IntervalWeeks, demand.Minutes); err != nil {
+		UPDATE clients SET care_visits=$3, care_interval_weeks=$4, care_minutes=$5, care_service_type_id=$6
+		WHERE tenant_id=$1 AND id=$2`, c.TenantID, id, demand.Visits, demand.IntervalWeeks, demand.Minutes, demand.ServiceTypeID); err != nil {
 		fail(w, http.StatusInternalServerError, "could not update care demand")
 		return
 	}
-	stored := demand.orNil()
-	s.audit(r, "update_care_demand", "client", id, map[string]any{"careDemand": current.CareDemand}, map[string]any{"careDemand": stored})
-	writeJSON(w, http.StatusOK, map[string]any{"careDemand": stored})
+	s.audit(r, "update_care_demand", "client", id, map[string]any{"careDemand": current.CareDemand}, map[string]any{"careDemand": demand.orNil()})
+	updated, err := s.loadClient(r, id)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not load client")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"careDemand": updated.CareDemand})
 }
 
 // careDemand reads the rhythm and duration cells of an import row. A cell that
