@@ -668,11 +668,8 @@ class ClientDetailPage extends StatelessWidget {
                                 style: AppText.label,
                               ),
                               const SizedBox(height: AppSpacing.sm),
-                              if (appState.connected)
-                                Text(
-                                  '${hours(client.plannedHours)} geplant · ${hours(client.actualHours)} erbracht',
-                                )
-                              else ...[
+                              PlanActualLine(client),
+                              if (!appState.connected) ...[
                                 _ServiceLine(
                                   name: 'Einzelbetreuung',
                                   detail:
@@ -853,4 +850,18 @@ class _VisitHistory extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The month's planned (Soll) and completed (Ist) hours of a client with the
+/// difference between them.
+class PlanActualLine extends StatelessWidget {
+  const PlanActualLine(this.client, {super.key});
+  final Client client;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    '${hours(client.plannedHours)} Soll · ${hours(client.actualHours)} Ist · '
+    'Abweichung ${signedHours(client.actualHours - client.plannedHours)}',
+    key: const Key('plan-actual'),
+  );
 }
