@@ -9,7 +9,7 @@ Jede Gruppe ist ein PR unter etwa 500 Zeilen, in dieser Reihenfolge. Jeder Build
 ## 2. Doppelbesetzte Serien, API
 
 - [x] 2.1 `secondEmployeeId` in `POST /assignments`; gemeinsame Felder in `PUT`, `split` und `DELETE`; `second-employee` und `staffing-pair` an Serien; `pairOf`; Felder `partner*` an `Assignment` und `ScheduleAssignment`. Verifikation: Story-Tests „Serie mit zwei Kräften anlegen“ (API-Teil), „Zweimal dieselbe Kraft“, „Konfliktprüfung je Kraft“, „Gemeinsame Angaben ändern“, „Kraft einer Doppelbesetzung tauschen“, „Zweite Kraft fehlt“ und „Arbeitszeit beider Kräfte“ laufen ohne `pending`; die Story-Tests von `vierzehntaegige-serien` bleiben grün.
-- [ ] 2.2 `POST /clients/{id}/care-demand/series` mit zweiter Kraft, `excludeEmployeeId` für Vorschläge. Verifikation: Story-Test „Doppelbesetzten Bedarf einplanen“ läuft ohne `pending`; die Story-Tests von „Bedarf in Serien einplanen“ bleiben grün.
+- [x] 2.2 `POST /clients/{id}/care-demand/series` mit zweiter Kraft, `excludeEmployeeId` für Vorschläge. Verifikation: Story-Test „Doppelbesetzten Bedarf einplanen“ läuft ohne `pending`; die Story-Tests von „Bedarf in Serien einplanen“ bleiben grün.
 
 ## 3. Doppelbesetzte Einsätze, API
 

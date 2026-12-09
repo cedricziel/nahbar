@@ -259,7 +259,61 @@ func TestStoriesDoppelbesetzung(t *testing.T) {
 
 	// Story: doppelbesetzung: Doppelbesetzten Bedarf einplanen
 	t.Run("Doppelbesetzten Bedarf einplanen", func(t *testing.T) {
-		pending(t, "Bedarf einplanen kennt keine zweite Kraft (doppelbesetzung, Task 2.2)")
+		w := newPlanWorld(t)
+		id := w.staffedClient(t, 1, 1, 120, 2)
+		petra, sandra, claudia := w.employee(t, "E2E Team"), w.employee(t, "E2E Team"), w.employee(t, "E2E Team")
+		body := func(first, second string) map[string]any {
+			b := w.careSeriesBody(first, "10:00", 1)
+			if second != "" {
+				b["secondEmployeeId"] = second
+			}
+			return b
+		}
+		noSeries := func(why string) {
+			t.Helper()
+			wantCoverage(t, openEntry(t, w.office, w.demandWeek(), id), 0, 1, 0, 120.0)
+			if series := w.office.must(t, http.StatusOK, "GET", "/api/v1/assignments?clientId="+id, nil).items(t); len(series) != 0 {
+				t.Fatalf("%s: series %v, want none", why, series)
+			}
+		}
+
+		// Both seats are needed, and they need two different carers.
+		w.planDemand(t, w.office, id, body(petra, "")).expectStatus(t, http.StatusUnprocessableEntity)
+		w.planDemand(t, w.office, id, body(petra, petra)).expectStatus(t, http.StatusBadRequest)
+		noSeries("refused choices")
+		// A hard conflict of the second carer prevents both seats.
+		w.plan(t, w.client(t)["id"].(string), sandra, "11:00", "12:00")
+		res := w.planDemand(t, w.office, id, body(petra, sandra)).expectStatus(t, http.StatusConflict)
+		if byEmployee, _ := res.object(t)["conflictsByEmployee"].(map[string]any); len(byEmployee) != 1 || byEmployee[sandra] == nil {
+			t.Fatalf("conflicts by carer %v, want only Sandra", byEmployee)
+		}
+		noSeries("conflict")
+		// The suggestions for the second seat leave out the first carer.
+		suggestions := w.office.must(t, http.StatusOK, "GET", careDemandPath(id)+"/candidates?weekdays=1&start=10:00&validFrom="+
+			day(w.demandWeek())+"&excludeEmployeeId="+claudia, nil).items(t)
+		if ids := candidateIDs(suggestions); contains(ids, claudia) || !contains(ids, petra) {
+			t.Fatalf("suggestions %v, want the others but not Claudia", ids)
+		}
+
+		res = w.planDemand(t, w.office, id, body(petra, claudia)).expectStatus(t, http.StatusCreated)
+
+		items := res.items(t)
+		if len(items) != 2 || items[0]["staffingPairId"] == nil || items[0]["staffingPairId"] != items[1]["staffingPairId"] ||
+			items[0]["employeeId"] != petra || items[1]["employeeId"] != claudia {
+			t.Fatalf("series %v, want one pair of Petra and Claudia", items)
+		}
+		for _, item := range items {
+			if item["weekday"] != 1.0 || item["startTime"] != "10:00" || item["endTime"] != "12:00" || item["partnerMissing"] != false {
+				t.Fatalf("series %v, want Monday 10:00-12:00 with both seats filled", item)
+			}
+		}
+		if entry := openEntry(t, w.office, w.demandWeek(), id); entry != nil {
+			t.Fatalf("the double staffing covers the demand, the client is open: %v", entry)
+		}
+
+		// A client who needs one carer takes no second one.
+		single := w.demandClient(t, "active", 1, 1, 120)
+		w.planDemand(t, w.office, single, body(petra, claudia)).expectStatus(t, http.StatusUnprocessableEntity)
 	})
 
 	// Story: doppelbesetzung: Doppelbesetzter Bedarf mit nur einer Kraft
