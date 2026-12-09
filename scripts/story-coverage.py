@@ -22,8 +22,12 @@ Scenarios that name no AK form the backlog, scored apart from the board.
 
 Specs come from openspec/specs and from open changes; the archive does not
 count. The ratchet fails when a done AK is no longer done, an AK disappears
-from the catalog, or fewer scenarios are done than on the base branch. Exits 1 on a tag that names no scenario, a malformed or unknown trace
-line, a malformed catalog, and with --check or --ratchet on their failures.
+from the catalog, or fewer scenarios are done than on the base branch. The
+score is not committed: CI scores the base commit with --root and --json, then
+compares the pull request with it through --ratchet, and the handbook build
+publishes the score of main as stand.json. Exits 1 on a tag that names no
+scenario, a malformed or unknown trace line, a malformed catalog, and with
+--ratchet on its failures.
 """
 
 import argparse
@@ -45,8 +49,6 @@ TEST_DIRS = [
     ROOT / "apps/app/test",
 ]
 CATALOG = ROOT / "docs/stories/katalog.md"
-STAND_MD = ROOT / "docs/stories/stand.md"
-STAND_JSON = ROOT / "docs/stories/stand.json"
 
 SCENARIO = re.compile(r"^#### Scenario:\s*(.+?)\s*$")
 HEADING = re.compile(r"^#{1,4} ")
@@ -105,6 +107,14 @@ class Story:
 
     def refs(self):
         return [f"{self.key} {ak}" for ak in self.aks]
+
+
+def use_root(root):
+    """Score the checkout at root instead of the one this script lives in."""
+    global ROOT, TEST_DIRS, CATALOG
+    TEST_DIRS = [root / d.relative_to(ROOT) for d in TEST_DIRS]
+    CATALOG = root / CATALOG.relative_to(ROOT)
+    ROOT = root
 
 
 def spec_files():
@@ -258,47 +268,6 @@ def percent(t):
     return f"{100 * t['done'] // t['total']} %" if t["total"] else "–"
 
 
-def render_md(data, jobs, stories, by_ak):
-    out = [
-        "# Stand der User Stories",
-        "",
-        "Erzeugt von `make score` aus [katalog.md](katalog.md), den OpenSpec-Szenarien und den Story-Tests. Nicht von Hand bearbeiten.",
-        "",
-        "Ein AK ist erfüllt, wenn jedes Szenario, das es beschreibt, einen Story-Test hat, der nicht mehr als `pending` markiert ist. Die CI führt alle API-Stories aus; UI-Stories laufen mit `make stories`.",
-        "",
-        "| Status | Bedeutung |",
-        "|---|---|",
-        *(f"| {icon} | {label} |" for _, icon, label in reversed(STATES)),
-        "",
-        "## Übersicht",
-        "",
-        "| Bereich | Erfüllt | Anteil |",
-        "|---|---|---|",
-        f"| Board, alle AK | {frac(data['board'])} | {percent(data['board'])} |",
-        *(f"| Board, Phase {p} | {frac(t)} | {percent(t)} |" for p, t in data["phases"].items()),
-        f"| Spec-Backlog (Szenarien ohne Story-Bezug) | {frac(data['backlog'])} | {percent(data['backlog'])} |",
-        "",
-        "## Jobs",
-        "",
-        "| Job | Erfüllt | Job to be done |",
-        "|---|---|---|",
-        *(f"| {j} | {frac(data['jobs'][j])} | {text} |" for j, text in jobs.items()),
-        "",
-        "## Stories",
-    ]
-    for key, story in stories.items():
-        out += ["", f"### {key}: {story.title}", ""]
-        out += [f"Phase {story.phase} · Jobs {', '.join(story.jobs)} · {frac(data['stories'][key])} AK erfüllt", ""]
-        if not story.aks:
-            out.append("Noch keine Akzeptanzkriterien.")
-        for ak, text in story.aks.items():
-            ref = f"{key} {ak}"
-            out.append(f"- {ICON[data['aks'][ref]]} **{ak}** {text}")
-            for s in sorted(by_ak[ref], key=lambda s: (s.capability, s.title)):
-                out.append(f"  - {ICON[s.state]} [{s.capability}: {s.title}](../../{s.spec})")
-    return "\n".join(out) + "\n"
-
-
 def print_report(scenarios, data, missing):
     per_capability = defaultdict(list)
     for s in scenarios.values():
@@ -354,10 +323,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--missing", action="store_true", help="list the scenarios no story test covers")
     parser.add_argument("--next", type=int, metavar="N", help="list the first N open board AKs, Phase 1 first")
-    parser.add_argument("--write", action="store_true", help="write docs/stories/stand.md and stand.json")
-    parser.add_argument("--check", action="store_true", help="fail when stand.md or stand.json is out of date")
-    parser.add_argument("--ratchet", type=Path, metavar="BASE", help="fail when the score drops below this stand.json")
+    parser.add_argument("--json", type=Path, metavar="FILE", help="write the score as JSON")
+    parser.add_argument("--root", type=Path, metavar="DIR", help="score this checkout instead of the repository of the script")
+    parser.add_argument("--ratchet", type=Path, metavar="BASE", help="fail when the score drops below this JSON score")
     args = parser.parse_args()
+    if args.root:
+        use_root(args.root.resolve())
 
     errors = []
     scenarios, jobs, stories, by_ak, ak_state = evaluate(errors)
@@ -367,15 +338,8 @@ def main():
     if args.next:
         print_next(stories, by_ak, ak_state, args.next)
 
-    md = render_md(data, jobs, stories, by_ak)
-    js = json.dumps(data, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
-    if args.write:
-        STAND_MD.write_text(md, encoding="utf-8")
-        STAND_JSON.write_text(js, encoding="utf-8")
-    if args.check:
-        for path, want in ((STAND_MD, md), (STAND_JSON, js)):
-            if not path.exists() or path.read_text(encoding="utf-8") != want:
-                errors.append(f"{path.relative_to(ROOT)} is out of date; run `make score`")
+    if args.json:
+        args.json.write_text(json.dumps(data, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     if args.ratchet:
         errors += ratchet(data, json.loads(args.ratchet.read_text(encoding="utf-8")))
 

@@ -150,18 +150,19 @@ jobs:
         with:
           node-version: "22"
       - run: npx -y @fission-ai/openspec@2.2.0 validate --all
-      - name: Story score is current and does not drop
+      # The score is computed, never committed: pull requests that each add a
+      # scenario would conflict on a committed file. The checkout is the merge
+      # of the pull request into its base, so a drop here is the pull request's.
+      - name: Story score is valid and does not drop
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          args="--check"
-          if [ -n "$BASE_SHA" ]; then
-            git fetch --depth 1 origin "$BASE_SHA"
-            if git show FETCH_HEAD:docs/stories/stand.json > "$RUNNER_TEMP/base.json" 2>/dev/null; then
-              args="$args --ratchet $RUNNER_TEMP/base.json"
-            fi
-          fi
-          python3 scripts/story-coverage.py $args
+          python3 scripts/story-coverage.py
+          [ -n "$BASE_SHA" ] || exit 0
+          git fetch --depth 1 origin "$BASE_SHA"
+          git worktree add --detach "$RUNNER_TEMP/base" FETCH_HEAD
+          python3 scripts/story-coverage.py --root "$RUNNER_TEMP/base" --json "$RUNNER_TEMP/base.json" > /dev/null
+          python3 scripts/story-coverage.py --ratchet "$RUNNER_TEMP/base.json" > /dev/null
   docker:
     needs: [backend, flutter]
     runs-on: ubuntu-latest
