@@ -8,4 +8,4 @@ Ein Build-PR genügt. Er ersetzt die `pending`-Aufrufe in `apps/app/test/field_d
 
 ## 2. Meilenstein
 
-- [ ] 2.1 Deploy auf Hive durch den Orchestrator und URL melden. Verifikation: Petra sieht auf der gemeldeten URL in „Heute“ und im Einsatzdetail „90 Min.“ für einen Einsatz von 09:00 bis 10:30. Bewiesen durch die Journey `apps/app/integration_test/feldapp_dauer_test.dart` (`make stories`): Petra meldet sich an, sieht im Tagesplan Beginn, Ende und Dauer ihres veröffentlichten Einsatzes und dieselben Werte im Einsatzdetail.
+- [x] 2.1 Deploy auf Hive durch den Orchestrator und URL melden. Verifikation: Petra sieht auf der gemeldeten URL in „Heute“ und im Einsatzdetail „90 Min.“ für einen Einsatz von 09:00 bis 10:30. Bewiesen durch die Journey `apps/app/integration_test/feldapp_dauer_test.dart` (`make stories`): Petra meldet sich an, sieht im Tagesplan Beginn, Ende und Dauer ihres veröffentlichten Einsatzes und dieselben Werte im Einsatzdetail.

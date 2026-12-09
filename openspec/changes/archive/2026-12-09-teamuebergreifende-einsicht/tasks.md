@@ -18,4 +18,4 @@ Wenn 1.1 und 2.1 zusammen unter 500 Zeilen bleiben, dürfen sie ein PR sein.
 
 ## 4. Meilenstein
 
-- [ ] 4.1 Deploy auf Hive durch den Orchestrator und URL melden. Verifikation: Nicole sieht auf der gemeldeten URL den Dienstplan von Team Süd und kann dort nichts ändern. Bewiesen durch `TestJourneyTeamuebergreifendeEinsicht` (`apps/api/internal/e2etest/journey_teamuebergreifende_einsicht_test.go`): Nicole liest Dienstplan, Einsätze, Urlaubskalender und Auslastung von Team Süd, scheitert mit 403 beim Ändern einer Serie und bei einer Vertretung dort, und plant im eigenen Team weiter ein.
+- [x] 4.1 Deploy auf Hive durch den Orchestrator und URL melden. Verifikation: Nicole sieht auf der gemeldeten URL den Dienstplan von Team Süd und kann dort nichts ändern. Bewiesen durch `TestJourneyTeamuebergreifendeEinsicht` (`apps/api/internal/e2etest/journey_teamuebergreifende_einsicht_test.go`): Nicole liest Dienstplan, Einsätze, Urlaubskalender und Auslastung von Team Süd, scheitert mit 403 beim Ändern einer Serie und bei einer Vertretung dort, und plant im eigenen Team weiter ein.

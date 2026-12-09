@@ -7,7 +7,7 @@ Ein eingebauter Assistent, der Anfragen in natürlicher Sprache versteht und aus
 
 ### Requirement: Rollenparität
 
-Der Assistent SHALL ausschließlich Tools ausführen, die für die Rolle des angemeldeten Benutzers freigegeben sind. Er MUST NOT durch Umformulierung, Verkettung oder Wiederholung Rechte erweitern. Teamleitungen MUST in Assistent und MCP wie in der REST-API auf ihr eigenes Team beschränkt bleiben: Listen, Kennzahlen und Planung zeigen und ändern nur Mitarbeitende des eigenen Teams, auch bei der Bestätigung einer vorgemerkten Aktion.
+Der Assistent SHALL ausschließlich Tools ausführen, die für die Rolle des angemeldeten Benutzers freigegeben sind. Er MUST NOT durch Umformulierung, Verkettung oder Wiederholung Rechte erweitern. Teamleitungen MUST in Assistent und MCP dieselbe Reichweite haben wie in der REST-API: Listen und Kennzahlen zu Einsätzen, Abwesenheiten, Übersicht und Auslastung zeigen alle Teams, Fahrten und Fahrtkostenabrechnungen nur das eigene Team. Planen, Verschieben, Vertreten und Freigeben MUST auf Mitarbeitende des eigenen Teams beschränkt bleiben, auch bei der Bestätigung einer vorgemerkten Aktion.
 
 #### Scenario: Feldkraft fragt nach Budgets
 
@@ -33,6 +33,11 @@ Der Assistent SHALL ausschließlich Tools ausführen, die für die Rolle des ang
 
 - **WHEN** ein Benutzer der Rolle `office` nach Budget-Warnungen fragt
 - **THEN** führt der Assistent `budget_warnings` aus und zeigt die betroffenen Kunden
+
+#### Scenario: Teamleitung fragt nach einem anderen Team
+
+- **WHEN** Nicole als Teamleitung von Team Nord den Assistenten nach den Einsätzen von Sandra aus Team Süd in dieser Woche fragt und ihn danach bittet, einen davon Petra zu übertragen
+- **THEN** nennt der Assistent Sandras Einsätze, und die Vertretung lehnt das Tool mit einem Fehler ab
 
 ### Requirement: Tool-Registry
 

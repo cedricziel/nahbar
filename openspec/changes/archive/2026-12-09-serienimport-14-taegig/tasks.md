@@ -10,4 +10,4 @@ Beginnt erst, wenn keine andere Import-Aufgabe (`bedarf-leistungsart` Task 2, `i
 
 ## 2. Meilenstein
 
-- [ ] 2.1 Deploy auf Hive durch den Orchestrator und URL melden. Verifikation: Matthias importiert auf der gemeldeten URL einen Einsatzplan mit 14-tägigen Zeilen, und die Serien stehen nur in ihren Wochen im Dienstplan. Bewiesen durch `TestJourneySerienimport14Taegig` (`apps/api/internal/e2etest/journey_serienimport_14_taegig_test.go`): Import von `einsatzplan-14-taegig.csv` über Vorschau und Lauf, danach `GET /schedule` für die Startwoche und die Woche danach.
+- [x] 2.1 Deploy auf Hive durch den Orchestrator und URL melden. Verifikation: Matthias importiert auf der gemeldeten URL einen Einsatzplan mit 14-tägigen Zeilen, und die Serien stehen nur in ihren Wochen im Dienstplan. Bewiesen durch `TestJourneySerienimport14Taegig` (`apps/api/internal/e2etest/journey_serienimport_14_taegig_test.go`): Import von `einsatzplan-14-taegig.csv` über Vorschau und Lauf, danach `GET /schedule` für die Startwoche und die Woche danach.

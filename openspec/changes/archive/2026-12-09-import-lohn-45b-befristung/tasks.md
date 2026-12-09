@@ -4,7 +4,7 @@ Jede Gruppe ist ein PR unter etwa 500 Zeilen, in dieser Reihenfolge. Jeder Build
 
 ## 1. Stammdaten, API
 
-- [ ] 1.1 Migration 064; `contractEnd` an Mitarbeitenden mit Prüfung und weicher Warnung in Serien- und Einsatzprüfung; Berechtigungen `verguetung.lesen` und `verguetung.bearbeiten`; Lohnhistorie-Endpunkte und `currentWage`; Datenauskunft und Löschung. Verifikation: Story-Tests der Anforderungen „Lohn mit Gültigkeit“ und „Befristung“ (ohne „Befristung endet bald“) laufen ohne `pending`; Sicherheitstest gegen Lohnangaben für Teamleitung und Betreuungskraft; `TZ=UTC .claude/skills/verify/scripts/verify.sh --unit` besteht.
+- [x] 1.1 Migration 064; `contractEnd` an Mitarbeitenden mit Prüfung und weicher Warnung in Serien- und Einsatzprüfung; Berechtigungen `verguetung.lesen` und `verguetung.bearbeiten`; Lohnhistorie-Endpunkte und `currentWage`; Datenauskunft und Löschung. Verifikation: Story-Tests der Anforderungen „Lohn mit Gültigkeit“ und „Befristung“ (ohne „Befristung endet bald“) laufen ohne `pending`; Sicherheitstest gegen Lohnangaben für Teamleitung und Betreuungskraft; `TZ=UTC .claude/skills/verify/scripts/verify.sh --unit` besteht.
 - [x] 1.2 `reliefInUse`, `reliefEntitlementCents` und Filter `reliefInUse` an `GET /clients`. Verifikation: Story-Tests „Anspruch aus dem Pflegegrad“, „Nutzung erfassen“ und „Kunden nach Nutzung filtern“ (API) laufen ohne `pending`.
 
 ## 2. Import
@@ -19,4 +19,4 @@ Beginnt erst, wenn keine andere Import-Aufgabe (`bedarf-leistungsart` Task 2, `s
 
 ## 4. Meilenstein
 
-- [ ] 4.1 Deploy auf Hive durch den Orchestrator und URL melden. Verifikation: Matthias importiert seine Mitarbeiterliste auf der gemeldeten URL und sieht Lohn und Befristung je Mitarbeiterin; Nicole sieht keine Löhne. Bewiesen durch `TestJourneyLohnBefristung` (`apps/api/internal/e2etest/journey_lohn_befristung_test.go`): Import der Arbeitsmappe über Vorschau und Lauf, Lohn und Befristung aller zehn Mitarbeiterinnen auf `GET /employees/{id}` und `GET /employees/{id}/wages`, Lohnerhöhung per API, Warnung beim Planen über die Befristung hinaus, 403 auf die Lohnhistorie für die Teamleitung, und Import einer Kundenliste mit Nutzung des Entlastungsbetrags.
+- [x] 4.1 Deploy auf Hive durch den Orchestrator und URL melden. Verifikation: Matthias importiert seine Mitarbeiterliste auf der gemeldeten URL und sieht Lohn und Befristung je Mitarbeiterin; Nicole sieht keine Löhne. Bewiesen durch `TestJourneyLohnBefristung` (`apps/api/internal/e2etest/journey_lohn_befristung_test.go`): Import der Arbeitsmappe über Vorschau und Lauf, Lohn und Befristung aller zehn Mitarbeiterinnen auf `GET /employees/{id}` und `GET /employees/{id}/wages`, Lohnerhöhung per API, Warnung beim Planen über die Befristung hinaus, 403 auf die Lohnhistorie für die Teamleitung, und Import einer Kundenliste mit Nutzung des Entlastungsbetrags.
