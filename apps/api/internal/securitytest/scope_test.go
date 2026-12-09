@@ -162,17 +162,29 @@ func TestTeamLeadReadsAllTeamsAndChangesOnlyTheOwn(t *testing.T) {
 			break
 		}
 	}
-	for _, kind := range []struct{ list, action string }{
-		{"/api/v1/absences", "approve"}, {"/api/v1/absences", "reject"},
-		{"/api/v1/trips", "discard"}, {"/api/v1/travel-statements", "approve"},
+	for _, kind := range []struct {
+		list, action string
+		body         map[string]any
+	}{
+		{"/api/v1/absences", "approve", nil}, {"/api/v1/absences", "reject", map[string]any{"reason": "security probe"}},
+		{"/api/v1/trips", "discard", map[string]any{"reason": "security probe"}}, {"/api/v1/trips", "correct", map[string]any{"distanceKm": 1.0, "reason": "security probe"}},
+		{"/api/v1/travel-statements", "approve", nil}, {"/api/v1/travel-statements", "reject", map[string]any{"reason": "security probe"}},
 	} {
 		for _, item := range a.office().get(t, kind.list).items(t) {
 			if !inTeam(item["employeeId"]) {
-				probes = append(probes, probe{"POST", kind.list + "/" + item["id"].(string) + "/" + kind.action, map[string]any{"reason": "security probe"}})
+				probes = append(probes, probe{"POST", kind.list + "/" + item["id"].(string) + "/" + kind.action, kind.body})
 				break
 			}
 		}
 	}
+	for _, item := range a.office().get(t, "/api/v1/work-days").items(t) {
+		if !inTeam(item["employeeId"]) {
+			probes = append(probes, probe{"PUT", "/api/v1/work-days/" + item["id"].(string), map[string]any{"startOrt": "office", "reason": "security probe"}})
+			break
+		}
+	}
+	probes = append(probes,
+		probe{"POST", "/api/v1/travel-statements/generate", map[string]any{"employeeId": foreignEmployee, "month": "2030-05"}})
 	// Logins outside the team: the office's own and those of other teams' staff.
 	for _, u := range a.office().get(t, "/api/v1/users").items(t) {
 		if u["email"] != lead.email && (u["employeeId"] == nil || !inTeam(u["employeeId"])) {

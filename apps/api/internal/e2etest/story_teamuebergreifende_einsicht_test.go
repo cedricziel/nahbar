@@ -198,17 +198,106 @@ func TestStoriesTeamuebergreifendeEinsicht(t *testing.T) {
 
 	// Story: teamuebergreifende-einsicht: Fremde Serie nur lesen
 	t.Run("Fremde Serie nur lesen", func(t *testing.T) {
-		pending(t, "Regressionstests fehlen (teamuebergreifende-einsicht, Task 2.1)")
+		w := newInsightWorld(t)
+		var foreign map[string]any
+		for _, a := range w.office.must(t, http.StatusOK, "GET", "/api/v1/assignments", nil).items(t) {
+			if a["employeeId"] == w.sandra && a["clientId"] == w.lange["id"] {
+				foreign = a
+			}
+		}
+		if foreign == nil {
+			t.Fatal("the series of Sandra is missing")
+		}
+		path := "/api/v1/assignments/" + foreign["id"].(string)
+		body := map[string]any{
+			"clientId": foreign["clientId"], "employeeId": foreign["employeeId"], "serviceTypeId": foreign["serviceTypeId"],
+			"weekday": foreign["weekday"], "startTime": "13:00", "endTime": "14:00",
+			"validFrom": foreign["validFrom"], "validTo": foreign["validTo"], "active": true,
+		}
+
+		if res := w.nicole.send(t, "PUT", path, body, nil); !denied(res.status) {
+			t.Fatalf("PUT of Sandra's series by Nicole: status %d, want 403 or 404: %s", res.status, res.body)
+		}
+		if res := w.nicole.send(t, "DELETE", path, nil, nil); !denied(res.status) {
+			t.Fatalf("DELETE of Sandra's series by Nicole: status %d, want 403 or 404: %s", res.status, res.body)
+		}
+		if res := w.nicole.send(t, "POST", path+"/split", map[string]any{"from": day(w.day)}, nil); !denied(res.status) {
+			t.Fatalf("split of Sandra's series by Nicole: status %d, want 403 or 404: %s", res.status, res.body)
+		}
+		demandClient := w.demandClient(t, "active", 1, 1, 60)
+		if res := w.nicole.send(t, "POST", careSeriesPath(demandClient), w.careSeriesBody(w.sandra, "08:00", 2), nil); !denied(res.status) {
+			t.Fatalf("care series for Sandra by Nicole: status %d, want 403 or 404: %s", res.status, res.body)
+		}
+
+		var after map[string]any
+		for _, a := range w.office.must(t, http.StatusOK, "GET", "/api/v1/assignments", nil).items(t) {
+			if a["id"] == foreign["id"] {
+				after = a
+			}
+		}
+		if after == nil || after["startTime"] != "09:00" || after["endTime"] != "10:00" || after["active"] != true {
+			t.Fatalf("Sandra's series after Nicole's attempts: %v, want 09:00-10:00 and active", after)
+		}
+		if got := idsOfItems(w.visits(t, w.office), "id"); !got[w.sandrasVisit["id"].(string)] {
+			t.Fatal("Sandra's visit disappeared after Nicole's attempts")
+		}
+		// Planning for the own team still works.
+		own := w.nicole.send(t, "POST", "/api/v1/assignments", map[string]any{
+			"clientId": w.ownClient["id"], "employeeId": w.nicoleEmployee, "serviceTypeId": w.serviceID,
+			"weekday": isoWeekday(w.day), "startTime": "14:00", "endTime": "15:00",
+			"validFrom": day(w.day), "validTo": day(w.day), "active": true, "notes": e2ePrefix,
+		}, nil)
+		if own.status != http.StatusCreated {
+			t.Fatalf("Nicole plans in her own team: status %d: %s", own.status, own.body)
+		}
+		t.Cleanup(func() {
+			w.office.must(t, http.StatusNoContent, "DELETE", "/api/v1/assignments/"+own.object(t)["id"].(string), nil)
+		})
 	})
 
 	// Story: teamuebergreifende-einsicht: Keine Vertretung in einem anderen Team
 	t.Run("Keine Vertretung in einem anderen Team", func(t *testing.T) {
-		pending(t, "Regressionstests fehlen (teamuebergreifende-einsicht, Task 2.1)")
+		w := newInsightWorld(t)
+		visit := w.sandrasVisit["id"].(string)
+
+		res := w.nicole.send(t, "POST", "/api/v1/visits/"+visit+"/substitute", map[string]any{"employeeId": w.nicoleEmployee}, nil)
+		if !denied(res.status) {
+			t.Fatalf("Nicole substitutes Sandra's visit: status %d, want 403 or 404: %s", res.status, res.body)
+		}
+		resched := w.nicole.send(t, "PUT", "/api/v1/visits/"+visit+"/reschedule",
+			map[string]any{"date": day(w.day), "startTime": "15:00", "endTime": "16:00"}, nil)
+		if !denied(resched.status) {
+			t.Fatalf("Nicole reschedules Sandra's visit: status %d, want 403 or 404: %s", resched.status, resched.body)
+		}
+		got := w.office.must(t, http.StatusOK, "GET", "/api/v1/visits/"+visit, nil).object(t)
+		if got["employeeId"] != w.sandra || got["status"] != "planned" {
+			t.Fatalf("Sandra's visit after Nicole's attempts: %v, want Sandra and planned", got)
+		}
+		// Reading the visit stays possible.
+		w.nicole.must(t, http.StatusOK, "GET", "/api/v1/visits/"+visit, nil)
 	})
 
 	// Story: teamuebergreifende-einsicht: Fremden Urlaubsantrag sehen, nicht freigeben
 	t.Run("Fremden Urlaubsantrag sehen, nicht freigeben", func(t *testing.T) {
-		pending(t, "Regressionstests fehlen (teamuebergreifende-einsicht, Task 2.1)")
+		w := newInsightWorld(t)
+		vacation := w.absence(t, w.sandra, "vacation")
+		id := vacation["id"].(string)
+		suedLead := storyLoginAs(t, w.office, "teamlead", w.employee(t, w.sued), "")
+
+		if got := idsOfItems(w.nicole.must(t, http.StatusOK, "GET", "/api/v1/absences?month="+w.month(), nil).items(t), "id"); !got[id] {
+			t.Fatalf("Nicole does not see Sandra's request in %s", w.month())
+		}
+		for _, action := range []string{"approve", "reject"} {
+			if res := w.nicole.send(t, "POST", "/api/v1/absences/"+id+"/"+action, map[string]any{"reason": "nein"}, nil); !denied(res.status) {
+				t.Fatalf("Nicole %ss Sandra's request: status %d, want 403 or 404: %s", action, res.status, res.body)
+			}
+		}
+		for _, a := range w.office.must(t, http.StatusOK, "GET", "/api/v1/absences?month="+w.month(), nil).items(t) {
+			if a["id"] == id && a["status"] != "requested" {
+				t.Fatalf("Sandra's request is %v after Nicole's attempts, want requested", a["status"])
+			}
+		}
+		suedLead.must(t, http.StatusOK, "POST", "/api/v1/absences/"+id+"/approve", map[string]any{})
 	})
 
 	// Story: teamuebergreifende-einsicht: Fahrten bleiben im eigenen Team

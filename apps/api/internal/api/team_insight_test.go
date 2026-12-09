@@ -287,6 +287,66 @@ func TestToolsReadAllTeamsButChangeOnlyTheOwn(t *testing.T) {
 	}
 }
 
+// Story: teamuebergreifende-einsicht: Fremde Serie nur lesen
+// Story: teamuebergreifende-einsicht: Keine Vertretung in einem anderen Team
+func TestTeamLeadCannotPlanPublishOrCorrectInAnotherTeam(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTeamScopeTenant(t)
+	lead := fx.Tokens["teamlead"]
+	foreignVisit := fx.visitOf(e, t, fx.teamBEmployee)
+
+	// Planning a care series for Team B's carer.
+	e.expect(t, 200, "PUT", "/api/v1/clients/"+fx.ClientID+"/care-demand", fx.Tokens["office"],
+		map[string]any{"visits": 1, "intervalWeeks": 1, "minutes": 60})
+	series := map[string]any{"employeeId": fx.teamBEmployee, "serviceTypeId": fx.ServiceID,
+		"weekdays": []int{2}, "startTime": "08:00", "validFrom": "2030-03-04"}
+	before := e.scalar(t, `SELECT count(*)::text FROM assignments WHERE employee_id=$1`, fx.teamBEmployee)
+	e.expect(t, 403, "POST", "/api/v1/clients/"+fx.ClientID+"/care-demand/series", lead, series)
+	if got := e.scalar(t, `SELECT count(*)::text FROM assignments WHERE employee_id=$1`, fx.teamBEmployee); got != before {
+		t.Fatalf("Team B has %s series, want %s after the refused care series", got, before)
+	}
+
+	// Publishing a week touches the own team only.
+	week := e.scalar(t, `SELECT to_char(date_trunc('week', planned_start), 'YYYY-MM-DD') FROM visits WHERE id=$1`, foreignVisit)
+	e.exec(t, `UPDATE visits SET published_at=NULL WHERE tenant_id=$1`, fx.ID)
+	e.expect(t, 200, "POST", "/api/v1/schedule/publish", lead, map[string]any{"weekStart": week})
+	if got := e.scalar(t, `SELECT published_at IS NOT NULL FROM visits WHERE id=$1`, foreignVisit); got != "f" {
+		t.Fatalf("visit of Team B is published by the team lead of Team A: published_at set = %s", got)
+	}
+	if got := e.scalar(t, `SELECT published_at IS NOT NULL FROM visits WHERE id=$1`, fx.visitOf(e, t, fx.EmployeeID)); got != "t" {
+		t.Fatalf("the team lead's own visit stays unpublished: published_at set = %s", got)
+	}
+
+	// Corrections of work days, trips and statements of Team B.
+	workDay := e.scalar(t, `INSERT INTO work_days (tenant_id, employee_id, started_at, ended_at, start_place)
+		VALUES ($1,$2,now() - interval '3 hours', now() - interval '2 hours', 'home') RETURNING id::text`, fx.ID, fx.teamBEmployee)
+	started := e.scalar(t, `SELECT started_at::text FROM work_days WHERE id=$1`, workDay)
+	e.expect(t, 403, "PUT", "/api/v1/work-days/"+workDay, lead, map[string]any{"startOrt": "office", "reason": "fremd"})
+	if got := e.scalar(t, `SELECT started_at::text || '/' || start_place || '/' || corrected::text FROM work_days WHERE id=$1`, workDay); got != started+"/home/false" {
+		t.Fatalf("work day of Team B is %s after the team lead's correction", got)
+	}
+	trip := e.scalar(t, `SELECT id::text FROM trips WHERE tenant_id=$1 AND employee_id=$2`, fx.ID, fx.teamBEmployee)
+	tripBefore := e.scalar(t, `SELECT status || '/' || coalesce(distance_km::text, '') FROM trips WHERE id=$1`, trip)
+	e.expect(t, 403, "POST", "/api/v1/trips/"+trip+"/correct", lead, map[string]any{"distanceKm": 1.0, "reason": "fremd"})
+	e.expect(t, 403, "POST", "/api/v1/trips/"+trip+"/discard", lead, map[string]any{"reason": "fremd"})
+	if got := e.scalar(t, `SELECT status || '/' || coalesce(distance_km::text, '') FROM trips WHERE id=$1`, trip); got != tripBefore {
+		t.Fatalf("trip of Team B is %s, was %s before the team lead's attempts", got, tripBefore)
+	}
+	e.expect(t, 403, "POST", "/api/v1/travel-statements/generate", lead,
+		map[string]any{"employeeId": fx.teamBEmployee, "month": "2030-05"})
+	e.expect(t, 403, "POST", "/api/v1/travel-statements/"+fx.statementB+"/submit", lead, nil)
+
+	// An upload to a visit of Team B.
+	e.exec(t, `UPDATE visits SET status='in_progress', actual_start=planned_start WHERE id=$1`, foreignVisit)
+	status, _, _ := e.upload(t, foreignVisit, lead, "team-insight-"+foreignVisit, "foto.jpg", jpegBytes)
+	if status != 403 && status != 404 {
+		t.Fatalf("upload to a visit of Team B: status %d, want 403 or 404", status)
+	}
+	if got := e.scalar(t, `SELECT count(*)::text FROM visit_attachments WHERE visit_id=$1`, foreignVisit); got != "0" {
+		t.Fatalf("visit of Team B has %s attachments after the refused upload", got)
+	}
+}
+
 // Story: teamuebergreifende-einsicht: Betreuungskraft sieht nur Eigenes
 func TestCarersAndClientsSeeNothingNewFromTheTeamLeadChange(t *testing.T) {
 	e := newEnv(t)
