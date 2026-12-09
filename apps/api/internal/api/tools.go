@@ -36,6 +36,11 @@ type Tool struct {
 	// Permission is what a caller needs to see and run the tool; empty means
 	// every signed-in caller. The tool belongs to the permission's module.
 	Permission string `json:"-"`
+	// ReadPermission, when set, is the permission whose scope narrows the data
+	// the tool returns instead of Permission's. The caller needs both. A read
+	// tool that the permission to carry out a visit makes available uses it to
+	// follow the read grant, so the tool reads what the REST list reads.
+	ReadPermission string `json:"-"`
 	// MinScope is the narrowest scope of Permission that suffices; tools that
 	// report across employees or clients need more than an own scope.
 	MinScope Scope `json:"-"`
@@ -78,7 +83,18 @@ func (t Tool) Allowed(g Grants) bool {
 		return true
 	}
 	scope := g.scope(t.Permission)
+	if t.ReadPermission != "" && !g.has(t.ReadPermission) {
+		return false
+	}
 	return scope >= max(t.MinScope, ScopeOwn) && (t.MaxScope == ScopeNone || scope <= t.MaxScope)
+}
+
+// scopePermission is the permission whose scope narrows the tool's data.
+func (t Tool) scopePermission() string {
+	if t.ReadPermission != "" {
+		return t.ReadPermission
+	}
+	return t.Permission
 }
 
 // Module is the module the tool's permission belongs to; tools without a
@@ -354,7 +370,7 @@ func (s *Server) runToolIsolated(r *http.Request, tool Tool, args map[string]any
 		}
 		tx, q = sp, sp
 	}
-	result, err := tool.Run(&ToolContext{Ctx: r.Context(), Q: q, TenantID: claims.TenantID, Claims: claims, Permission: tool.Permission}, args)
+	result, err := tool.Run(&ToolContext{Ctx: r.Context(), Q: q, TenantID: claims.TenantID, Claims: claims, Permission: tool.scopePermission()}, args)
 	if inTx {
 		if err != nil {
 			_ = tx.Rollback(context.Background())

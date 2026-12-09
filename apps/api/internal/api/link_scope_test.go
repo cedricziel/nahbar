@@ -56,8 +56,8 @@ func TestTeamLeadReachesOwnRecordsOutsideTheTeam(t *testing.T) {
 	}
 
 	t.Run("lists", func(t *testing.T) {
-		sees("/api/v1/visits", visitA, selfVisit)
-		sees("/api/v1/absences", fx.absenceA, selfAbsence)
+		sees("/api/v1/visits", visitA, visitB, selfVisit)
+		sees("/api/v1/absences", fx.absenceA, fx.absenceB, selfAbsence)
 		sees("/api/v1/travel-statements", fx.statementA, selfStatement)
 		if got := e.expect(t, 200, "GET", "/api/v1/trips", lead, nil)["total"]; got != float64(2) {
 			t.Fatalf("trips = %v, want 2 (own team and own)", got)
@@ -66,11 +66,11 @@ func TestTeamLeadReachesOwnRecordsOutsideTheTeam(t *testing.T) {
 
 	t.Run("by id", func(t *testing.T) {
 		e.expect(t, 200, "GET", "/api/v1/visits/"+selfVisit, lead, nil)
-		e.expect(t, 404, "GET", "/api/v1/visits/"+visitB, lead, nil)
+		e.expect(t, 200, "GET", "/api/v1/visits/"+visitB, lead, nil)
 		e.expect(t, 200, "GET", "/api/v1/utilization/"+self, lead, nil)
-		e.expect(t, 404, "GET", "/api/v1/utilization/"+fx.teamBEmployee, lead, nil)
+		e.expect(t, 200, "GET", "/api/v1/utilization/"+fx.teamBEmployee, lead, nil)
 		e.expect(t, 200, "GET", "/api/v1/absences/balance?employeeId="+self, lead, nil)
-		e.expect(t, 403, "GET", "/api/v1/absences/balance?employeeId="+fx.teamBEmployee, lead, nil)
+		e.expect(t, 200, "GET", "/api/v1/absences/balance?employeeId="+fx.teamBEmployee, lead, nil)
 		e.expect(t, 200, "POST", "/api/v1/travel-statements/"+selfStatement+"/approve", lead, nil)
 		e.expect(t, 403, "POST", "/api/v1/travel-statements/"+fx.statementB+"/approve", lead, nil)
 		e.expect(t, 200, "POST", "/api/v1/visits/"+selfVisit+"/checkin", lead, nil)
@@ -79,15 +79,15 @@ func TestTeamLeadReachesOwnRecordsOutsideTheTeam(t *testing.T) {
 
 	t.Run("dashboard", func(t *testing.T) {
 		out := e.expect(t, 200, "GET", "/api/v1/dashboard", lead, nil)
-		if dashboardNumber(t, out, "activeEmployees") != 2 || dashboardNumber(t, out, "todayVisits") != 2 || dashboardNumber(t, out, "pendingAbsences") != 2 {
+		if dashboardNumber(t, out, "activeEmployees") != 3 || dashboardNumber(t, out, "todayVisits") != 3 || dashboardNumber(t, out, "pendingAbsences") != 3 {
 			t.Fatalf("dashboard: %v", out)
 		}
 	})
 
 	t.Run("tools", func(t *testing.T) {
 		visits := e.mcpJSON(t, lead, "list_visits", nil)["visits"].([]any)
-		if len(visits) != 2 {
-			t.Fatalf("list_visits: %v, want the own team's visit and the own one", visits)
+		if len(visits) != 3 {
+			t.Fatalf("list_visits: %v, want the visits of every team", visits)
 		}
 		e.mcpJSON(t, lead, "approve_absence", map[string]any{"absenceId": selfAbsence})
 		if text, isErr := e.mcpTool(t, lead, "approve_absence", map[string]any{"absenceId": fx.absenceB}); !isErr {
