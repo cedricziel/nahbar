@@ -194,6 +194,13 @@ type Assignment struct {
 	// second week, counted from AnchorWeek (a Monday, empty when weekly).
 	IntervalWeeks int    `json:"intervalWeeks"`
 	AnchorWeek    string `json:"anchorWeek"`
+	// StaffingPairID is shared by the two series of a double staffing. The
+	// partner is the other carer; PartnerMissing marks a running series whose
+	// second seat is open.
+	StaffingPairID      *string `json:"staffingPairId"`
+	PartnerEmployeeID   *string `json:"partnerEmployeeId"`
+	PartnerEmployeeName *string `json:"partnerEmployeeName"`
+	PartnerMissing      bool    `json:"partnerMissing"`
 }
 
 type ScheduleEmployee struct {
@@ -221,6 +228,11 @@ type ScheduleAssignment struct {
 	ValidTo       string `json:"validTo"`
 	IntervalWeeks int    `json:"intervalWeeks"`
 	AnchorWeek    string `json:"anchorWeek"`
+	// The staffing pair of the series, as on Assignment.
+	StaffingPairID      *string `json:"staffingPairId"`
+	PartnerEmployeeID   *string `json:"partnerEmployeeId"`
+	PartnerEmployeeName *string `json:"partnerEmployeeName"`
+	PartnerMissing      bool    `json:"partnerMissing"`
 	// VisitID and PublishState describe the visit this series produces in the
 	// requested week; the employee is the effective one after a substitution.
 	VisitID            string  `json:"visitId"`
