@@ -113,9 +113,9 @@ Der Test wird übersprungen und die Suite bleibt grün. Wer das Verhalten baut, 
 make score
 ```
 
-Das Ziel schreibt [stories/stand.md](stories/stand.md) und `stand.json` und listet die nächsten zehn offenen AK, Phase 1 zuerst. Ein AK ist erfüllt, wenn jedes seiner Szenarien einen Story-Test ohne `pending` hat. Die CI prüft die API- und UI-Stories. Mit `make stories` kannst du beide lokal gegen eine Wegwerf-Instanz prüfen.
+Das Ziel berechnet den Stand, zeigt ihn je Capability, Phase und Story und listet die nächsten zehn offenen AK, Phase 1 zuerst. Es schreibt keine Datei. Mit `python3 scripts/story-coverage.py --json stand.json` bekommst du den Stand als JSON, mit `--next 200` mehr offene AK. Ein AK ist erfüllt, wenn jedes seiner Szenarien einen Story-Test ohne `pending` hat. Die CI prüft die API- und UI-Stories. Mit `make stories` kannst du beide lokal gegen eine Wegwerf-Instanz prüfen.
 
-Die CI prüft im Job `openspec`, dass `stand.md` und `stand.json` aktuell sind, und vergleicht `stand.json` mit dem Zielbranch. Der Job schlägt fehl, wenn ein erfülltes AK nicht mehr erfüllt ist, ein AK aus dem Katalog verschwindet oder insgesamt weniger Szenarien erfüllt sind. Ebenso bei einer fehlerhaften `**Story:**`-Zeile oder einem Tag ohne Szenario. Committe `stand.md` und `stand.json` deshalb mit jeder Änderung an Specs, Tags oder `pending`-Aufrufen.
+Der Stand wird nicht eingecheckt. Mehrere Pull Requests, die je ein Szenario ergänzen, würden sich sonst an jeder Stand-Datei gegenseitig in Konflikt bringen. Die CI berechnet stattdessen im Job `openspec` den Stand des Pull Requests (genauer: seines Merge-Ergebnisses mit dem Zielbranch) und den des Zielbranchs und vergleicht beide. Der Job schlägt fehl, wenn ein erfülltes AK nicht mehr erfüllt ist, ein AK aus dem Katalog verschwindet oder insgesamt weniger Szenarien erfüllt sind. Ebenso bei einer fehlerhaften `**Story:**`-Zeile oder einem Tag ohne Szenario. Du musst dafür nichts committen. Den Stand von `main` zeigt das [Handbuch](#handbuch); es veröffentlicht ihn auch als `stand.json`.
 
 ## Handbuch
 

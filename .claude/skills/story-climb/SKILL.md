@@ -5,7 +5,7 @@ description: Raise the Nahbar board-story score one cluster at a time — pick t
 
 # Story climb
 
-The score lives in `docs/stories/stand.md`; the catalog of jobs, stories and AK in `docs/stories/katalog.md`; conventions in `docs/user-stories.md`. Read those three first.
+The score is computed, not committed: `make score` prints it, CI ratchets it against the base commit, the handbook publishes `stand.json` for `main`. The catalog of jobs, stories and AK is `docs/stories/katalog.md`; conventions are in `docs/user-stories.md`. Read those two first.
 
 ## One round
 
@@ -14,8 +14,8 @@ The score lives in `docs/stories/stand.md`; the catalog of jobs, stories and AK 
    - `untested`: scenarios exist, no story test.
    - `pending`: tests exist and call `pending`.
 2. Pick one cluster: the AK that share a capability or a missing building block (for example everything about cancellations). Prefer clusters that unblock others and the Phase 1 deadline.
-3. **Spec PR** (when `unspecified`): open an OpenSpec change named after the cluster (`openspec/changes/<name>/` with proposal, specs and tasks; rules in `openspec/config.yaml`). Write each AK as requirements with concrete WHEN/THEN scenarios that use the personas Petra, Nicole, Matthias and Frau Meier, and add `- **Story:** S<n> AK<m>` under each title. If an existing scenario already describes the AK, add the trace line there instead of a new scenario. In the same PR add a tagged story test per scenario: a real test where the behavior already exists, `pending(...)` where it does not. Run `openspec validate --all` and `make score`, and commit `stand.md` and `stand.json`.
-4. **Build PR**: implement the behavior test-first, replace `pending` with the real test, tick the change's tasks, run `make score` and the `verify` skill, and commit the new stand.
+3. **Spec PR** (when `unspecified`): open an OpenSpec change named after the cluster (`openspec/changes/<name>/` with proposal, specs and tasks; rules in `openspec/config.yaml`). Write each AK as requirements with concrete WHEN/THEN scenarios that use the personas Petra, Nicole, Matthias and Frau Meier, and add `- **Story:** S<n> AK<m>` under each title. If an existing scenario already describes the AK, add the trace line there instead of a new scenario. In the same PR add a tagged story test per scenario: a real test where the behavior already exists, `pending(...)` where it does not. Run `openspec validate --all` and `make score`. Commit no score file; CI compares the score with `main` and fails a drop.
+4. **Build PR**: implement the behavior test-first, replace `pending` with the real test, tick the change's tasks, run `make score` and the `verify` skill.
 5. Merge when CI is green (the `openspec` job rejects a stale or dropping score), deploy as `openspec/config.yaml` asks, and report the new board score.
 
 ## Rules
