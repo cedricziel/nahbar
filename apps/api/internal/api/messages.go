@@ -14,6 +14,8 @@ type userMessage struct {
 // userMessages maps the English message of each user-facing 4xx to its German
 // text. TestUserFacingErrorsHaveGermanMessages keeps it complete.
 var userMessages = map[string]userMessage{
+	"unknown filter":                                                        {"", "Dieser Filter wird nicht unterstützt."},
+	"invalid filter value":                                                  {"", "Der Filterwert ist ungültig."},
 	"a required module is not active":                                       {"module_prerequisite_inactive", "Erst die vorausgesetzten Module einschalten."},
 	"active modules require this module":                                    {"module_in_use", "Andere eingeschaltete Module setzen dieses Modul voraus. Bitte sie zuerst ausschalten."},
 	"enabled is required":                                                   {"", "Bitte angeben, ob das Modul ein- oder ausgeschaltet werden soll."},

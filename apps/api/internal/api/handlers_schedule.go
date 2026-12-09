@@ -51,6 +51,25 @@ func (s *Server) listAssignments(w http.ResponseWriter, r *http.Request) {
 	c := claimsFrom(r.Context())
 	where := []string{"a.tenant_id=$1"}
 	args := []any{c.TenantID}
+	query := r.URL.Query()
+	for name, values := range query {
+		if name != "clientId" && name != "employeeId" {
+			fail(w, http.StatusBadRequest, "unknown filter")
+			return
+		}
+		if !uuidPattern.MatchString(values[0]) {
+			fail(w, http.StatusBadRequest, "invalid filter value")
+			return
+		}
+	}
+	if v := query.Get("clientId"); v != "" {
+		args = append(args, v)
+		where = append(where, "a.client_id=$"+itoa(len(args)))
+	}
+	if v := query.Get("employeeId"); v != "" {
+		args = append(args, v)
+		where = append(where, "a.employee_id=$"+itoa(len(args)))
+	}
 	if scopeOf(c, "dienstplan.lesen") == ScopeTeam {
 		where = append(where, teamScopeCond("e.team", "e.id", len(args)+1))
 		args = append(args, teamScopeParams(c, "dienstplan.lesen")...)
