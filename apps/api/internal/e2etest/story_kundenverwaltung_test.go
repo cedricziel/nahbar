@@ -24,6 +24,41 @@ func TestStoriesKundenverwaltung(t *testing.T) {
 		}
 	})
 
+	// Story: kundenverwaltung: Nach Pflegegrad filtern
+	t.Run("Nach Pflegegrad filtern", func(t *testing.T) {
+		run := "Pflegegrad " + rand.Text()[:8]
+		made := map[string]string{}
+		for _, c := range []struct {
+			name, status string
+			level        int
+		}{{"aktiv", "active", 3}, {"pausiert", "paused", 3}, {"beendet", "ended", 3}, {"anderer", "active", 2}} {
+			client := newStoryClient()
+			client["lastName"], client["status"], client["careLevel"] = run+" "+c.name, c.status, c.level
+			made[c.name] = createStoryClient(t, office, client)["id"].(string)
+		}
+		listed := func(filter string) map[string]bool {
+			ids := map[string]bool{}
+			for _, c := range office.must(t, http.StatusOK, "GET", "/api/v1/clients?"+url.Values{"query": {run}}.Encode()+filter, nil).items(t) {
+				ids[c["id"].(string)] = true
+				if filter != "" && c["careLevel"] != float64(3) {
+					t.Fatalf("filter %q lists %v with care level %v", filter, c["lastName"], c["careLevel"])
+				}
+			}
+			return ids
+		}
+
+		if got := listed(""); len(got) != 4 {
+			t.Fatalf("unfiltered list holds %d of the four clients", len(got))
+		}
+		got := listed("&careLevel=3")
+		if len(got) != 3 || !got[made["aktiv"]] || !got[made["pausiert"]] || !got[made["beendet"]] || got[made["anderer"]] {
+			t.Fatalf("care level 3 lists %v, want the active, paused and ended clients of that level and no other", got)
+		}
+		if got := listed("&careLevel=3&status=active"); len(got) != 1 || !got[made["aktiv"]] {
+			t.Fatalf("care level 3 and status active lists %v, want only the active client", got)
+		}
+	})
+
 	// Story: kundenverwaltung: Pflichtfeld fehlt
 	t.Run("Pflichtfeld fehlt", func(t *testing.T) {
 		client := newStoryClient()

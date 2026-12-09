@@ -131,6 +131,7 @@ Das System SHALL Kunden nach Name, Pflegegrad, Kostenträger, Status und Team fi
 #### Scenario: Nach Pflegegrad filtern
 
 - **WHEN** ein Benutzer nach Pflegegrad 3 filtert
-- **THEN** zeigt die Liste ausschließlich aktive und pausierte Kunden mit Pflegegrad 3
+- **THEN** zeigt die Liste ausschließlich Kunden mit Pflegegrad 3
+- **AND** Kunden mit Status `ended` bleiben in der Liste, weil die Liste alle Status zeigt; der Statusfilter blendet sie aus
 
 > Löschung, Archivierung und Aufbewahrung von Kunden ersetzt der Change `datenschutz-betroffenenrechte`.
