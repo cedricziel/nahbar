@@ -32,7 +32,10 @@ class SchedulePage extends StatefulWidget {
 
 class _SchedulePageState extends State<SchedulePage> {
   int _weekOffset = 0;
-  late ScheduleFilter _filter = ScheduleFilter.fromQuery(widget.query);
+  late ScheduleFilter _filter = ScheduleFilter.fromQuery(
+    widget.query,
+    defaultTeam: appState.teamFilter,
+  );
   int _mobileDay = DateTime.now().weekday <= 5 ? DateTime.now().weekday : 1;
 
   /// The day asked for with `?date=`, shown in its week and marked.
@@ -81,7 +84,10 @@ class _SchedulePageState extends State<SchedulePage> {
   void didUpdateWidget(SchedulePage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.query != oldWidget.query) {
-      _filter = ScheduleFilter.fromQuery(widget.query);
+      _filter = ScheduleFilter.fromQuery(
+        widget.query,
+        defaultTeam: appState.teamFilter,
+      );
       if (widget.query['date'] != oldWidget.query['date']) {
         _showDate(widget.query['date'], rebuild: false);
       }
@@ -89,6 +95,7 @@ class _SchedulePageState extends State<SchedulePage> {
   }
 
   void _setFilter(ScheduleFilter filter) {
+    appState.rememberTeamFilter(filter['team'] ?? '');
     setState(() => _filter = filter);
     final query = filter.toQuery();
     GoRouter.maybeOf(context)?.replace(
@@ -121,7 +128,7 @@ class _SchedulePageState extends State<SchedulePage> {
       7,
       (i) => DateTime(monday.year, monday.month, monday.day + i),
     );
-    final staff = _planningStaff(appState, monday);
+    final staff = _visibleStaff(appState, monday);
     final slots = appState.assignments.where(_filter.matchesSlot).toList();
     final conflicts = scheduleConflicts(
       monday: monday,
@@ -178,7 +185,7 @@ class _SchedulePageState extends State<SchedulePage> {
                 onPressed:
                     appState.can('dienstplan.bearbeiten') &&
                         !saving &&
-                        staff.isNotEmpty &&
+                        _planningStaff(appState, monday).isNotEmpty &&
                         activeClients.isNotEmpty &&
                         (!appState.connected || services.isNotEmpty)
                     ? () => showAssignmentDialog(context, monday: monday)
@@ -407,18 +414,18 @@ class _SchedulePageState extends State<SchedulePage> {
   }
 }
 
-/// The employees who can be planned from [from] on: active, still employed
-/// and, for a team lead, in the own team.
-List<Employee> _planningStaff(AppState app, DateTime from) => app.employees
-    .where(
-      (e) =>
-          e.employedFrom(from) &&
-          (!app.connected ||
-              (e.active &&
-                  (app.can('dienstplan.bearbeiten', scope: Scope.alle) ||
-                      e.team == app.currentUser?.team))),
-    )
+/// The employees the week view shows from [from] on: active and still
+/// employed, whatever team they work in, as the session reads every team.
+List<Employee> _visibleStaff(AppState app, DateTime from) => app.employees
+    .where((e) => e.employedFrom(from) && (!app.connected || e.active))
     .toList();
+
+/// The employees who can be planned from [from] on: the visible ones that
+/// the session may change, which for a team lead are those of the own team.
+List<Employee> _planningStaff(AppState app, DateTime from) => _visibleStaff(
+  app,
+  from,
+).where((e) => app.canChangeFor('dienstplan.bearbeiten', e.id)).toList();
 
 const _weekdayShort = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 
@@ -916,6 +923,7 @@ class _DayCell extends StatelessWidget {
     return DragTarget<Assignment>(
       onWillAcceptWithDetails: (details) =>
           details.data.partnerEmployeeId != employee.id &&
+          appState.canChangeFor('dienstplan.bearbeiten', employee.id) &&
           (details.data.employeeId != employee.id ||
               details.data.weekday != weekday),
       onAcceptWithDetails: (details) =>
@@ -1032,7 +1040,9 @@ class _Draggable extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!appState.can('dienstplan.bearbeiten')) return child;
+    if (!appState.canChangeFor('dienstplan.bearbeiten', slot.employeeId)) {
+      return child;
+    }
     final feedback = Material(
       color: Colors.transparent,
       child: Container(
@@ -1306,7 +1316,11 @@ class _ConflictRow extends StatelessWidget {
                         style: const TextStyle(fontSize: 12),
                       ),
                       TextButton(
-                        onPressed: appState.can('dienstplan.bearbeiten')
+                        onPressed:
+                            appState.canChangeFor(
+                              'dienstplan.bearbeiten',
+                              slot.employeeId,
+                            )
                             ? () => onSubstitute(slot)
                             : null,
                         child: const Text('Vertretung vorschlagen'),
@@ -1389,7 +1403,7 @@ class _FilterBar extends StatelessWidget {
             label: label,
             value: current,
             options: {for (final (value, text) in options) value: text},
-            clearLabel: 'Alle',
+            clearLabel: key == 'team' ? 'Alle Teams' : 'Alle',
             onChanged: (value) => onChanged(filter.set(key, value)),
           ),
         );
@@ -1537,7 +1551,10 @@ class _SubstituteBanner extends StatelessWidget {
                     '${_weekdayShort[slot.weekday - 1]} ${slot.start} · ${slot.clientName} · bisher ${_employeeName(slot.employeeId)}',
                     style: const TextStyle(fontSize: 12),
                   ),
-                  if (appState.can('dienstplan.bearbeiten'))
+                  if (appState.canChangeFor(
+                    'dienstplan.bearbeiten',
+                    slot.employeeId,
+                  ))
                     TextButton(
                       onPressed: () =>
                           showSubstituteDialog(context, slot, monday),
@@ -1628,9 +1645,13 @@ DateTime _mondayOf(DateTime date) =>
 
 /// Offers what a planner can do with the visit behind [slot].
 void showSlotActions(BuildContext context, Assignment slot, DateTime monday) {
-  final canEditPlan = appState.can('dienstplan.bearbeiten');
+  final canEditPlan = appState.canChangeFor(
+    'dienstplan.bearbeiten',
+    slot.employeeId,
+  );
   final canEditHint =
-      slot.visitId != null && appState.can('einsaetze.hinweisen');
+      slot.visitId != null &&
+      appState.canChangeFor('einsaetze.hinweisen', slot.employeeId);
   if (!canEditPlan && !canEditHint) return;
   showDialog(
     context: context,
@@ -2108,7 +2129,7 @@ void showSubstituteDialog(
   Assignment slot,
   DateTime monday,
 ) {
-  if (!appState.can('dienstplan.bearbeiten')) return;
+  if (!appState.canChangeFor('dienstplan.bearbeiten', slot.employeeId)) return;
   showDialog(
     context: context,
     builder: (_) => _SubstituteDialog(slot: slot, monday: monday),
