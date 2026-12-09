@@ -198,3 +198,53 @@ func TestDashboardIsClosedToClients(t *testing.T) {
 		e.expect(t, 200, "GET", "/api/v1/dashboard", fx.Tokens[role], nil)
 	}
 }
+
+// Story: reporting: Abwesende Mitarbeiter
+func TestDashboardNamesTheEmployeesAbsentToday(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTeamScopeTenant(t)
+	e.exec(t, `INSERT INTO absences (tenant_id, employee_id, type, start_date, end_date, days, status)
+		VALUES ($1,$2,'sick',CURRENT_DATE,CURRENT_DATE,1,'approved')`, fx.ID, fx.EmployeeID)
+	// An open request for today and an approved absence for tomorrow do not make anyone absent today.
+	e.exec(t, `INSERT INTO absences (tenant_id, employee_id, type, start_date, end_date, days, status)
+		VALUES ($1,$2,'vacation',CURRENT_DATE,CURRENT_DATE,1,'requested'), ($1,$2,'vacation',CURRENT_DATE+1,CURRENT_DATE+1,1,'approved')`,
+		fx.ID, fx.teamBEmployee)
+
+	absent := func(query string) []string {
+		var names []string
+		out := e.expect(t, 200, "GET", "/api/v1/dashboard"+query, fx.Tokens["office"], nil)
+		for _, item := range out["absentEmployees"].([]any) {
+			row := item.(map[string]any)
+			names = append(names, row["name"].(string)+"|"+row["type"].(string))
+		}
+		if got := dashboardNumber(t, out, "absentToday"); int(got) != len(names) {
+			t.Errorf("absentToday = %v for the names %v", got, names)
+		}
+		return names
+	}
+	if got := absent(""); !slices.Equal(got, []string{"Erika Muster|sick"}) {
+		t.Fatalf("absent today = %v, want only Erika Muster, sick", got)
+	}
+	if got := absent("?team=Team+B"); len(got) != 0 {
+		t.Fatalf("absent today in Team B = %v, want nobody", got)
+	}
+}
+
+// Story: reporting: Keine Daten
+func TestDashboardOfATenantWithoutDataShowsOnlyZeros(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	e.exec(t, `UPDATE users SET employee_id=NULL, client_id=NULL WHERE tenant_id=$1`, fx.ID)
+	e.exec(t, `DELETE FROM clients WHERE tenant_id=$1`, fx.ID)
+	e.exec(t, `DELETE FROM employees WHERE tenant_id=$1`, fx.ID)
+
+	out := e.expect(t, 200, "GET", "/api/v1/dashboard", fx.Tokens["office"], nil)
+	for _, key := range []string{"activeClients", "activeEmployees", "todayVisits", "pendingAbsences", "absentToday", "plannedHours", "actualHours", "openInvoices"} {
+		if got := dashboardNumber(t, out, key); got != 0 {
+			t.Errorf("%s = %v for a tenant without data, want 0", key, got)
+		}
+	}
+	if absent, ok := out["absentEmployees"].([]any); !ok || len(absent) != 0 {
+		t.Errorf("absentEmployees = %v, want an empty list", out["absentEmployees"])
+	}
+}

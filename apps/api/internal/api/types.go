@@ -482,24 +482,32 @@ type TravelStatement struct {
 }
 
 type Dashboard struct {
-	Month              string          `json:"month"`
-	ActiveClients      int             `json:"activeClients"`
-	ActiveEmployees    int             `json:"activeEmployees"`
-	PlannedHours       float64         `json:"plannedHours"`
-	ActualHours        float64         `json:"actualHours"`
-	AverageUtilization float64         `json:"averageUtilization"`
-	OpenInvoices       int             `json:"openInvoices"`
-	OpenInvoiceCents   int             `json:"openInvoiceCents"`
-	PendingAbsences    int             `json:"pendingAbsences"`
-	BudgetWarnings     []BudgetWarning `json:"budgetWarnings"`
-	TodayVisits        int             `json:"todayVisits"`
-	RunningVisits      int             `json:"runningVisits"`
-	AbsentToday        int             `json:"absentToday"`
-	RevenueCents       int             `json:"revenueCents"`
+	Month              string           `json:"month"`
+	ActiveClients      int              `json:"activeClients"`
+	ActiveEmployees    int              `json:"activeEmployees"`
+	PlannedHours       float64          `json:"plannedHours"`
+	ActualHours        float64          `json:"actualHours"`
+	AverageUtilization float64          `json:"averageUtilization"`
+	OpenInvoices       int              `json:"openInvoices"`
+	OpenInvoiceCents   int              `json:"openInvoiceCents"`
+	PendingAbsences    int              `json:"pendingAbsences"`
+	BudgetWarnings     []BudgetWarning  `json:"budgetWarnings"`
+	TodayVisits        int              `json:"todayVisits"`
+	RunningVisits      int              `json:"runningVisits"`
+	AbsentToday        int              `json:"absentToday"`
+	AbsentEmployees    []AbsentEmployee `json:"absentEmployees"`
+	RevenueCents       int              `json:"revenueCents"`
 	// Teams and Locations are the filter options; empty for field staff.
 	Teams        []string  `json:"teams"`
 	Locations    []string  `json:"locations"`
 	CalculatedAt time.Time `json:"calculatedAt"`
+}
+
+// AbsentEmployee is someone with an approved absence today; Type is vacation, sick or other.
+type AbsentEmployee struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Type string `json:"type"`
 }
 
 // BudgetWarning compares completed, unbilled visits (UsedCents) with the

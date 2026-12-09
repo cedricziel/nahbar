@@ -12,10 +12,21 @@ import 'package:nahbar/screens/dashboard.dart';
 import 'support/csv_capture.dart';
 import 'support/me.dart';
 
-Map<String, dynamic> _summary(String? team, List<String> locations) => {
+Map<String, dynamic> _summary(
+  String? team,
+  List<String> locations, {
+  bool empty = false,
+}) => {
   'month': '2027-02',
-  'activeClients': team == null ? 12 : 4,
-  'activeEmployees': team == null ? 6 : 2,
+  'activeClients': empty ? 0 : (team == null ? 12 : 4),
+  'activeEmployees': empty ? 0 : (team == null ? 6 : 2),
+  'absentToday': 2,
+  'absentEmployees': empty
+      ? []
+      : [
+          {'id': 'e2', 'name': 'Anna Weiss', 'type': 'sick'},
+          {'id': 'e3', 'name': 'Bernd Braun', 'type': 'vacation'},
+        ],
   'plannedHours': 410.5,
   'actualHours': 388.0,
   'averageUtilization': 72.0,
@@ -41,6 +52,7 @@ Future<({AppState state, List<RequestOptions> requests})> _connect({
   FileSaver? saver,
   List<String> locations = const [],
   List<Map<String, dynamic>> visits = const [],
+  bool empty = false,
 }) async {
   final requests = <RequestOptions>[];
   final dio = Dio();
@@ -60,7 +72,7 @@ Future<({AppState state, List<RequestOptions> requests})> _connect({
             'tenantName': 'Testbetrieb',
             'team': '',
           },
-          '/dashboard' => _summary(team, locations),
+          '/dashboard' => _summary(team, locations, empty: empty),
           '/visits' => {'items': visits},
           '/utilization' => {
             'items': [
@@ -185,6 +197,86 @@ void main() {
       isEmpty,
     );
     expect(tester.takeException(), isNull);
+  });
+
+  // Story: reporting: Abwesende Mitarbeiter
+  for (final width in [320.0, 1280.0]) {
+    testWidgets('names who is absent today and why at ${width.toInt()} px', (
+      tester,
+    ) async {
+      final env = (await tester.runAsync(_connect))!;
+      await _pump(tester, env.state, width);
+
+      final card = find.byKey(const Key('absent-today'));
+      expect(card, findsOneWidget);
+      expect(
+        find.descendant(of: card, matching: find.text('Heute abwesend')),
+        findsOneWidget,
+      );
+      for (final line in [
+        'Anna Weiss',
+        'Krankmeldung',
+        'Bernd Braun',
+        'Urlaub',
+      ]) {
+        expect(
+          find.descendant(of: card, matching: find.text(line)),
+          findsOneWidget,
+        );
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('shows no absence card while nobody is absent', (tester) async {
+    final env = (await tester.runAsync(() => _connect(empty: true)))!;
+    await _pump(tester, env.state, 1280);
+
+    expect(find.byKey(const Key('absent-today')), findsNothing);
+  });
+
+  group('a tenant without data', () {
+    // Story: reporting: Keine Daten
+    for (final width in [320.0, 1280.0]) {
+      testWidgets('shows zeros and where to start at ${width.toInt()} px', (
+        tester,
+      ) async {
+        final env = (await tester.runAsync(() => _connect(empty: true)))!;
+        await _pump(tester, env.state, width);
+
+        final hint = find.byKey(const Key('first-steps'));
+        expect(hint, findsOneWidget);
+        expect(
+          find.descendant(of: hint, matching: find.text('Noch keine Daten')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('tile-clients')),
+            matching: find.text('0'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('tile-employees')),
+            matching: find.text('0'),
+          ),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.text('Ersten Kunden anlegen'));
+        await tester.pumpAndSettle();
+        expect(find.text('ZIEL /clients'), findsOneWidget);
+      });
+    }
+
+    testWidgets('shows no hint once there is data', (tester) async {
+      final env = (await tester.runAsync(_connect))!;
+      await _pump(tester, env.state, 1280);
+
+      expect(find.byKey(const Key('first-steps')), findsNothing);
+    });
   });
 
   group('"Bericht"', () {

@@ -896,6 +896,12 @@ class SubstituteSuggestions {
   bool get noWishes => hint == 'Kunde wünscht keine Vertretung';
 }
 
+String absenceTypeLabel(String type) => switch (type) {
+  'vacation' => 'Urlaub',
+  'sick' => 'Krankmeldung',
+  _ => 'Sonstige Abwesenheit',
+};
+
 class Absence {
   Absence({
     required this.id,
@@ -923,11 +929,7 @@ class Absence {
       ? employeeName == employee.name
       : employeeId == employee.id;
 
-  String get typeLabel => switch (type) {
-    'vacation' => 'Urlaub',
-    'sick' => 'Krankmeldung',
-    _ => 'Sonstige Abwesenheit',
-  };
+  String get typeLabel => absenceTypeLabel(type);
 
   String get statusLabel => switch (status) {
     'approved' => 'Genehmigt',

@@ -303,6 +303,34 @@ class _DashboardPageState extends State<DashboardPage> {
               child: const SizedBox.shrink(),
             ),
           ],
+          if (!_loading &&
+              _error == null &&
+              summary.activeClients == 0 &&
+              summary.activeEmployees == 0 &&
+              visits.isEmpty) ...[
+            const SizedBox(height: AppSpacing.md),
+            SectionCard(
+              key: const Key('first-steps'),
+              title: 'Noch keine Daten',
+              subtitle: 'Legen Sie zuerst Kunden und Mitarbeitende an, dann füllt sich das Dashboard.',
+              child: Wrap(
+                spacing: AppSpacing.md,
+                runSpacing: AppSpacing.sm,
+                children: [
+                  if (_state.can('klienten.bearbeiten'))
+                    FilledButton(
+                      onPressed: () => context.go('/clients'),
+                      child: const Text('Ersten Kunden anlegen'),
+                    ),
+                  if (_state.can('mitarbeitende.bearbeiten'))
+                    OutlinedButton(
+                      onPressed: () => context.go('/employees'),
+                      child: const Text('Ersten Mitarbeitenden anlegen'),
+                    ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 18),
           Wrap(
             spacing: 14,
@@ -458,6 +486,33 @@ class _DashboardPageState extends State<DashboardPage> {
                   ],
                 ),
               );
+              final absent = summary.absentEmployees.isEmpty
+                  ? null
+                  : SectionCard(
+                      key: const Key('absent-today'),
+                      title: 'Heute abwesend',
+                      subtitle:
+                          '${summary.absentEmployees.length} Mitarbeitende',
+                      action: TextButton(
+                        onPressed: () => context.go('/vacation'),
+                        child: const Text('Urlaubsplanung'),
+                      ),
+                      child: Column(
+                        children: [
+                          for (final a in summary.absentEmployees)
+                            _AbsentRow(a),
+                        ],
+                      ),
+                    );
+              final left = absent == null
+                  ? todayCard
+                  : Column(
+                      children: [
+                        todayCard,
+                        const SizedBox(height: AppSpacing.lg),
+                        absent,
+                      ],
+                    );
               final invoices = !_state.readsAllInvoices
                   ? null
                   : SectionCard(
@@ -475,11 +530,11 @@ class _DashboardPageState extends State<DashboardPage> {
                         ],
                       ),
                     );
-              if (invoices == null) return todayCard;
+              if (invoices == null) return left;
               if (!wide) {
                 return Column(
                   children: [
-                    todayCard,
+                    left,
                     const SizedBox(height: AppSpacing.lg),
                     invoices,
                   ],
@@ -488,7 +543,7 @@ class _DashboardPageState extends State<DashboardPage> {
               return Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(flex: 3, child: todayCard),
+                  Expanded(flex: 3, child: left),
                   const SizedBox(width: AppSpacing.lg),
                   Expanded(flex: 2, child: invoices),
                 ],
@@ -670,6 +725,36 @@ class _BudgetWarningRow extends StatelessWidget {
           Text(
             '${euro(warning.usedCents)} offen · ${euro(warning.budgetCents)} verfügbar',
             style: const TextStyle(fontSize: 11, color: NahbarColors.muted),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AbsentRow extends StatelessWidget {
+  const _AbsentRow(this.absent);
+  final AbsentEmployee absent;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 9),
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: NahbarColors.border)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              absent.name,
+              style: AppText.body.copyWith(fontWeight: FontWeight.w600),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          StatusChip(
+            absent.typeLabel,
+            absent.type == 'sick' ? NahbarColors.rose : NahbarColors.blue,
           ),
         ],
       ),
