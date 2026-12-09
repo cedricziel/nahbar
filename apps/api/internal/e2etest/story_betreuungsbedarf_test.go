@@ -77,7 +77,7 @@ func demandOf(t *testing.T, s *session, lastName string) any {
 }
 
 func wantDemand(visits, intervalWeeks, minutes any) map[string]any {
-	return map[string]any{"visits": visits, "intervalWeeks": intervalWeeks, "minutes": minutes}
+	return wantStaffedDemand(visits, intervalWeeks, minutes, 1.0)
 }
 
 const careDemandMinutesMessage = "Die Dauer je Besuch muss zwischen 15 und 600 Minuten liegen"
@@ -120,7 +120,7 @@ func TestStoriesBetreuungsbedarf(t *testing.T) {
 
 		office.must(t, http.StatusOK, "PUT", careDemandPath(id), demand(2, 1, 90))
 
-		want := map[string]any{"visits": float64(2), "intervalWeeks": float64(1), "minutes": float64(90)}
+		want := wantDemand(2.0, 1.0, 90.0)
 		if got := storedDemand(t, office, id); !reflect.DeepEqual(got, want) {
 			t.Fatalf("care demand = %v, want %v", got, want)
 		}
@@ -140,12 +140,12 @@ func TestStoriesBetreuungsbedarf(t *testing.T) {
 		office.must(t, http.StatusOK, "PUT", careDemandPath(id), demand(2, 1, 90))
 
 		office.must(t, http.StatusOK, "PUT", careDemandPath(id), demand(1, 2, 120))
-		if got := storedDemand(t, office, id); !reflect.DeepEqual(got, map[string]any{"visits": float64(1), "intervalWeeks": float64(2), "minutes": float64(120)}) {
+		if got := storedDemand(t, office, id); !reflect.DeepEqual(got, wantDemand(1.0, 2.0, 120.0)) {
 			t.Fatalf("care demand = %v, want 14-tägig with 120 minutes", got)
 		}
 
 		office.must(t, http.StatusOK, "PUT", careDemandPath(id), demand(1, 2, nil))
-		if got := storedDemand(t, office, id); !reflect.DeepEqual(got, map[string]any{"visits": float64(1), "intervalWeeks": float64(2), "minutes": nil}) {
+		if got := storedDemand(t, office, id); !reflect.DeepEqual(got, wantDemand(1.0, 2.0, nil)) {
 			t.Fatalf("care demand = %v, want 14-tägig with the duration missing", got)
 		}
 	})
@@ -539,7 +539,7 @@ func TestStoriesBetreuungsbedarf(t *testing.T) {
 
 		teamlead.must(t, http.StatusOK, "PUT", careDemandPath(id), demand(2, 1, 120))
 
-		if got := storedDemand(t, office, id); !reflect.DeepEqual(got, map[string]any{"visits": float64(2), "intervalWeeks": float64(1), "minutes": float64(120)}) {
+		if got := storedDemand(t, office, id); !reflect.DeepEqual(got, wantDemand(2.0, 1.0, 120.0)) {
 			t.Fatalf("care demand = %v, want 120 minutes", got)
 		}
 		teamlead.must(t, http.StatusForbidden, "PUT", "/api/v1/clients/"+id, map[string]any{"phone": "0211 555555"})
@@ -555,7 +555,7 @@ func TestStoriesBetreuungsbedarf(t *testing.T) {
 
 		field.must(t, http.StatusForbidden, "PUT", careDemandPath(id), demand(1, 1, 60))
 
-		if got := storedDemand(t, office, id); !reflect.DeepEqual(got, map[string]any{"visits": float64(2), "intervalWeeks": float64(1), "minutes": float64(90)}) {
+		if got := storedDemand(t, office, id); !reflect.DeepEqual(got, wantDemand(2.0, 1.0, 90.0)) {
 			t.Fatalf("care demand = %v, want it unchanged", got)
 		}
 		field.must(t, http.StatusForbidden, "GET", "/api/v1/care-demand/open", nil)
@@ -574,7 +574,7 @@ func TestStoriesBetreuungsbedarf(t *testing.T) {
 		t.Cleanup(func() { office.must(t, http.StatusOK, "PUT", careDemandPath(id), demand(nil, nil, nil)) })
 		office.must(t, http.StatusOK, "PUT", careDemandPath(id), demand(2, 1, 90))
 
-		want := map[string]any{"visits": float64(2), "intervalWeeks": float64(1), "minutes": float64(90)}
+		want := wantDemand(2.0, 1.0, 90.0)
 		if got := storedDemand(t, customer, id); !reflect.DeepEqual(got, want) {
 			t.Fatalf("care demand in the customer's own data = %v, want %v", got, want)
 		}

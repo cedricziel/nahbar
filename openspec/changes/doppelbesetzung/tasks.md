@@ -4,11 +4,11 @@ Jede Gruppe ist ein PR unter etwa 500 Zeilen, in dieser Reihenfolge. Jeder Build
 
 ## 1. Datenmodell, Bedarf und Deckung
 
-- [ ] 1.1 Migration 065; `careDemand.staff`; `openDemandSQL` gruppiert nach Platz und zählt Paare einmal; `staff` und `incompletePairs` in `GET /care-demand/open`. Verifikation: Story-Tests „Bedarf mit zwei Kräften erfassen“, „Doppelbesetzung zählt einmal“ und „Doppelbesetzter Bedarf mit nur einer Kraft“ laufen ohne `pending`; die Story-Tests von „Offener Betreuungsbedarf in der Planung“ bleiben grün; `TZ=UTC .claude/skills/verify/scripts/verify.sh --unit` besteht.
+- [x] 1.1 Migration 065; `careDemand.staff`; `openDemandSQL` gruppiert nach Platz und zählt Paare einmal; `staff` und `incompletePairs` in `GET /care-demand/open`. Verifikation: Story-Tests „Bedarf mit zwei Kräften erfassen“, „Doppelbesetzung zählt einmal“ und „Doppelbesetzter Bedarf mit nur einer Kraft“ laufen ohne `pending`; die Story-Tests von „Offener Betreuungsbedarf in der Planung“ bleiben grün; `TZ=UTC .claude/skills/verify/scripts/verify.sh --unit` besteht.
 
 ## 2. Doppelbesetzte Serien, API
 
-- [ ] 2.1 `secondEmployeeId` in `POST /assignments`; gemeinsame Felder in `PUT`, `split` und `DELETE`; `second-employee` und `staffing-pair` an Serien; `pairOf`; Felder `partner*` an `Assignment` und `ScheduleAssignment`. Verifikation: Story-Tests „Serie mit zwei Kräften anlegen“ (API-Teil), „Zweimal dieselbe Kraft“, „Konfliktprüfung je Kraft“, „Gemeinsame Angaben ändern“, „Kraft einer Doppelbesetzung tauschen“, „Zweite Kraft fehlt“ und „Arbeitszeit beider Kräfte“ laufen ohne `pending`; die Story-Tests von `vierzehntaegige-serien` bleiben grün.
+- [x] 2.1 `secondEmployeeId` in `POST /assignments`; gemeinsame Felder in `PUT`, `split` und `DELETE`; `second-employee` und `staffing-pair` an Serien; `pairOf`; Felder `partner*` an `Assignment` und `ScheduleAssignment`. Verifikation: Story-Tests „Serie mit zwei Kräften anlegen“ (API-Teil), „Zweimal dieselbe Kraft“, „Konfliktprüfung je Kraft“, „Gemeinsame Angaben ändern“, „Kraft einer Doppelbesetzung tauschen“, „Zweite Kraft fehlt“ und „Arbeitszeit beider Kräfte“ laufen ohne `pending`; die Story-Tests von `vierzehntaegige-serien` bleiben grün.
 - [ ] 2.2 `POST /clients/{id}/care-demand/series` mit zweiter Kraft, `excludeEmployeeId` für Vorschläge. Verifikation: Story-Test „Doppelbesetzten Bedarf einplanen“ läuft ohne `pending`; die Story-Tests von „Bedarf in Serien einplanen“ bleiben grün.
 
 ## 3. Doppelbesetzte Einsätze, API

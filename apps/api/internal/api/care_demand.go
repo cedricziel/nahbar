@@ -25,10 +25,14 @@ type CareDemand struct {
 	Visits        *int `json:"visits"`
 	IntervalWeeks *int `json:"intervalWeeks"`
 	Minutes       *int `json:"minutes"`
+	// Staff is the number of carers a visit needs, 1 or 2. A request that
+	// leaves it out means 1.
+	Staff int `json:"staff"`
 }
 
 var careDemandMessages = map[string]string{
 	"careDemand.minutes": "Die Dauer je Besuch muss zwischen 15 und 600 Minuten liegen",
+	"careDemand.staff":   "Ein Besuch braucht eine oder zwei Betreuungskräfte",
 	"careDemand.rhythm":  "Zulässig sind „wöchentlich“ mit 1 bis 7 Besuchen oder „14-tägig“ mit einem Besuch",
 }
 
@@ -53,9 +57,19 @@ func (d *CareDemand) minutes() *int {
 	return d.Minutes
 }
 
-// orNil reports a demand with no part recorded as nil.
+// staff is the number of carers a visit needs, one unless the demand says two.
+func (d *CareDemand) staff() int {
+	if d == nil || d.Staff != 2 {
+		return 1
+	}
+	return 2
+}
+
+// orNil reports a demand with no part recorded as nil. Staff counts as
+// recorded once it is two.
 func (d CareDemand) orNil() *CareDemand {
-	if d.Visits == nil && d.IntervalWeeks == nil && d.Minutes == nil {
+	d.Staff = d.staff()
+	if d.Visits == nil && d.IntervalWeeks == nil && d.Minutes == nil && d.Staff == 1 {
 		return nil
 	}
 	return &d
@@ -67,7 +81,7 @@ func (d *CareDemand) clone() *CareDemand {
 	if d == nil {
 		return nil
 	}
-	return CareDemand{Visits: copyInt(d.Visits), IntervalWeeks: copyInt(d.IntervalWeeks), Minutes: copyInt(d.Minutes)}.orNil()
+	return CareDemand{Visits: copyInt(d.Visits), IntervalWeeks: copyInt(d.IntervalWeeks), Minutes: copyInt(d.Minutes), Staff: d.Staff}.orNil()
 }
 
 func copyInt(v *int) *int {
@@ -78,11 +92,15 @@ func copyInt(v *int) *int {
 	return &c
 }
 
-// validate rejects a duration outside 15 to 600 minutes and a rhythm other
-// than weekly with 1 to 7 visits or every second week with one visit.
+// validate rejects a duration outside 15 to 600 minutes, a rhythm other
+// than weekly with 1 to 7 visits or every second week with one visit, and a
+// number of carers other than 1 or 2 (0 means the default 1).
 func (d *CareDemand) validate(errs fieldErrors) {
 	if d == nil {
 		return
+	}
+	if d.Staff < 0 || d.Staff > 2 {
+		errs.add("careDemand.staff", "invalid")
 	}
 	if m := d.Minutes; m != nil && (*m < minCareMinutes || *m > maxCareMinutes) {
 		errs.add("careDemand.minutes", "out_of_range")
@@ -130,8 +148,8 @@ func (s *Server) putCareDemand(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err := s.q(r).Exec(r.Context(), `
-		UPDATE clients SET care_visits=$3, care_interval_weeks=$4, care_minutes=$5
-		WHERE tenant_id=$1 AND id=$2`, c.TenantID, id, demand.Visits, demand.IntervalWeeks, demand.Minutes); err != nil {
+		UPDATE clients SET care_visits=$3, care_interval_weeks=$4, care_minutes=$5, care_staff=$6
+		WHERE tenant_id=$1 AND id=$2`, c.TenantID, id, demand.Visits, demand.IntervalWeeks, demand.Minutes, demand.staff()); err != nil {
 		fail(w, http.StatusInternalServerError, "could not update care demand")
 		return
 	}
