@@ -986,10 +986,33 @@ class AppState extends ChangeNotifier implements ImportService {
       openInvoices: openInvoices,
       openInvoiceCents: openInvoiceCents,
       pendingAbsences: pendingAbsences,
+      absentEmployees: _absentToday(report),
       budgetWarnings: budgetWarnings,
       teams: report.teams,
       locations: report.locations,
     );
+  }
+
+  /// Employees of the report's scope with an approved absence covering today,
+  /// once each and by name.
+  List<AbsentEmployee> _absentToday(UtilizationReport report) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    DateTime day(DateTime d) => DateTime(d.year, d.month, d.day);
+    final inScope = {for (final row in report.rows) row.name};
+    final absent = <String, AbsentEmployee>{};
+    for (final a in absences) {
+      if (a.status == 'approved' &&
+          !day(a.start).isAfter(today) &&
+          !day(a.end).isBefore(today) &&
+          inScope.contains(a.employeeName)) {
+        absent.putIfAbsent(
+          a.employeeName,
+          () => AbsentEmployee(a.employeeName, a.type),
+        );
+      }
+    }
+    return absent.values.toList()..sort((a, b) => a.name.compareTo(b.name));
   }
 
   /// Issued invoices, narrowed to the dashboard's team and location when

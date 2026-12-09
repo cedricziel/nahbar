@@ -26,6 +26,14 @@ class DashboardQuery {
       UtilizationQuery(month: month, team: team, location: location);
 }
 
+/// An employee whose approved absence covers today.
+class AbsentEmployee {
+  const AbsentEmployee(this.name, this.type);
+  final String name;
+  final String type;
+  String get typeLabel => absenceTypeLabel(type);
+}
+
 /// The figures of GET /dashboard.
 class DashboardSummary {
   const DashboardSummary({
@@ -37,6 +45,7 @@ class DashboardSummary {
     this.openInvoices = 0,
     this.openInvoiceCents = 0,
     this.pendingAbsences = 0,
+    this.absentEmployees = const [],
     this.budgetWarnings = const [],
     this.teams = const [],
     this.locations = const [],
@@ -51,6 +60,9 @@ class DashboardSummary {
   final int openInvoices;
   final int openInvoiceCents;
   final int pendingAbsences;
+
+  /// Who is absent today, by name.
+  final List<AbsentEmployee> absentEmployees;
   final List<BudgetWarning> budgetWarnings;
   final List<String> teams;
   final List<String> locations;

@@ -731,6 +731,10 @@ DashboardSummary dashboardSummaryFromJson(Json body) => DashboardSummary(
   openInvoices: body.integer('openInvoices'),
   openInvoiceCents: body.integer('openInvoiceCents'),
   pendingAbsences: body.integer('pendingAbsences'),
+  absentEmployees: [
+    for (final a in body.rows('absentEmployees'))
+      AbsentEmployee(a.text('name'), a.text('type')),
+  ],
   budgetWarnings: [
     for (final w in body.rows('budgetWarnings'))
       BudgetWarning(

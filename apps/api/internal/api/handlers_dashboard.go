@@ -170,11 +170,23 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request) {
 		WHERE v.tenant_id=$1 AND v.status='in_progress'
 		  AND `+employeeFilterCond("e.", "v.employee_id", 2), withScope(c.TenantID)...).
 		Scan(&resp.RunningVisits)
-	_ = s.q(r).QueryRow(r.Context(), `
-		SELECT count(DISTINCT a.employee_id) FROM absences a JOIN employees e ON e.id=a.employee_id
-		WHERE a.tenant_id=$1 AND a.status='approved' AND a.start_date <= $2 AND a.end_date >= $2
-		  AND `+employeeFilterCond("e.", "a.employee_id", 3), withScope(c.TenantID, today)...).
-		Scan(&resp.AbsentToday)
+	resp.AbsentEmployees = []AbsentEmployee{}
+	if rows, err := s.q(r).Query(r.Context(), `
+		SELECT DISTINCT ON (e.id) e.id::text, e.first_name || ' ' || e.last_name, a.type
+		FROM absences a JOIN employees e ON e.id=a.employee_id
+		WHERE a.tenant_id=$1 AND a.status='approved' AND a.start_date <= $2::timestamptz::date AND a.end_date >= $2::timestamptz::date
+		  AND `+employeeFilterCond("e.", "a.employee_id", 3)+`
+		ORDER BY e.id, a.type`, withScope(c.TenantID, today)...); err == nil {
+		for rows.Next() {
+			var absent AbsentEmployee
+			if rows.Scan(&absent.ID, &absent.Name, &absent.Type) == nil {
+				resp.AbsentEmployees = append(resp.AbsentEmployees, absent)
+			}
+		}
+		rows.Close()
+		sort.Slice(resp.AbsentEmployees, func(i, j int) bool { return resp.AbsentEmployees[i].Name < resp.AbsentEmployees[j].Name })
+	}
+	resp.AbsentToday = len(resp.AbsentEmployees)
 
 	// Revenue: paid invoices whose payment was booked in the month.
 	if billing {
