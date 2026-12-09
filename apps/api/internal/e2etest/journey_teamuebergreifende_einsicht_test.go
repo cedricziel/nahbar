@@ -13,15 +13,14 @@ import (
 // public API: Nicole leads Team Nord, reads the schedule, the visits, the
 // vacation calendar and the utilization of Team Süd, is refused when she
 // changes a series, a substitution or a vacation request there, and goes on
-// planning in her own team. The client of Sandra's visit is the first one of
-// Matthias' workbook. It carries no "Story:" tag: the scenarios are tagged on
-// the finer tests of story_teamuebergreifende_einsicht_test.go.
+// planning in her own team. The client of Sandra's visit is an E2E client with
+// a name of its own: one named like a client of Matthias' workbook would be
+// found by the sample-data tests, which look clients up by that name. It
+// carries no "Story:" tag: the scenarios are tagged on the finer tests of
+// story_teamuebergreifende_einsicht_test.go.
 func TestJourneyTeamuebergreifendeEinsicht(t *testing.T) {
 	w := newInsightWorld(t)
-	row := sampleRows(t, "kunden-besuchsrhythmus-windows1252.csv")[0]
-	client := newStoryClient()
-	client["firstName"], client["lastName"] = row["Vorname"], row["Nachname"]
-	matthiasClient := createStoryClient(t, w.office, client)
+	matthiasClient := createStoryClient(t, w.office, newStoryClient())
 	visit := w.plan(t, matthiasClient["id"].(string), w.sandra, "13:00", "14:00")
 	vacation := w.absence(t, w.sandra, "vacation")
 
@@ -34,7 +33,7 @@ func TestJourneyTeamuebergreifendeEinsicht(t *testing.T) {
 		}
 	}
 	if series == nil || series["startTime"] != "13:00" {
-		t.Fatalf("Nicole's schedule shows no 13:00 series of Sandra for %s %s: %v", row["Vorname"], row["Nachname"], week["assignments"])
+		t.Fatalf("Nicole's schedule shows no 13:00 series of Sandra for the client %s: %v", matthiasClient["id"], week["assignments"])
 	}
 	opened := w.nicole.must(t, http.StatusOK, "GET", "/api/v1/visits/"+visit["id"].(string), nil).object(t)
 	if opened["employeeId"] != w.sandra {
