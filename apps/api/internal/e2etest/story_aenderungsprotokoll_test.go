@@ -244,8 +244,11 @@ func TestStoriesAenderungsprotokoll(t *testing.T) {
 			t.Fatalf("entry of the key = %v, want the channel api", found)
 		}
 		t.Cleanup(func() {
-			for _, a := range office.must(t, http.StatusOK, "GET", "/api/v1/assignments?clientId="+f.clientID, nil).items(t) {
-				office.must(t, http.StatusNoContent, "DELETE", "/api/v1/assignments/"+a["id"].(string), nil)
+			// The list ignores a clientId query, so pick the fixture's own assignments.
+			for _, a := range office.must(t, http.StatusOK, "GET", "/api/v1/assignments", nil).items(t) {
+				if a["clientId"] == f.clientID {
+					office.must(t, http.StatusNoContent, "DELETE", "/api/v1/assignments/"+a["id"].(string), nil)
+				}
 			}
 		})
 	})

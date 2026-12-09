@@ -104,7 +104,8 @@ class _DashboardPageState extends State<DashboardPage> {
     ),
   );
 
-  /// Today's visits of the team and location the dashboard is scoped to.
+  /// Today's visits of the team and location the dashboard is scoped to, plus
+  /// visits still under way that began before midnight.
   List<Visit> get _todayVisits {
     final scoped = {
       for (final e in _state.employees)
@@ -117,7 +118,8 @@ class _DashboardPageState extends State<DashboardPage> {
     return _state.visits
         .where(
           (v) =>
-              DateUtils.isSameDay(v.start, today) &&
+              (DateUtils.isSameDay(v.start, today) ||
+                  v.status == 'in_progress') &&
               (!filtered || scoped.contains(v.employeeName)),
         )
         .toList();
