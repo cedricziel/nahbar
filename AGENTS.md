@@ -34,6 +34,7 @@ Nahbar is a monorepo: Go API in `apps/api`, Flutter app in `apps/app`, specs in
 ## Workflow
 
 - Keep PRs semantic and reviewable; specs and build work can be separate.
-- Run `make score`, `openspec validate --all`, `flutter analyze --no-fatal-infos`
+- Run `make score` (read-only; never commit a score file, CI computes it and
+  fails a PR that drops a done scenario), `openspec validate --all`, `flutter analyze --no-fatal-infos`
   and the relevant tests before opening a PR.
 - Never deploy or merge from a worker branch; the orchestrator deploys.
