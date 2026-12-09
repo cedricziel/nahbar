@@ -133,6 +133,7 @@ class Access {
     required this._modules,
     required this.kind,
     this.roleNames = const [],
+    this.ownTeam,
   });
 
   /// Reads `kind`, `roles`, `permissions` and `modules` of a `/me` user.
@@ -149,6 +150,7 @@ class Access {
         for (final r in data['roles'] as List? ?? const [])
           (r as Map)['name'] as String,
       ],
+      ownTeam: data['team'] as String? ?? '',
     );
   }
 
@@ -172,6 +174,10 @@ class Access {
   final String kind;
   final List<String> roleNames;
 
+  /// The team of the logged-in employee, empty without one. Null in the demo,
+  /// which has no team and lets team scopes through.
+  final String? ownTeam;
+
   bool get isClient => kind == 'kunde';
 
   /// Whether this session holds every one of [grants], each with at least
@@ -191,7 +197,18 @@ class Access {
     modules: modules,
     kind: kind,
     roleNames: roleNames,
+    ownTeam: ownTeam,
   );
+
+  /// Whether this session changes things of an employee in [employeeTeam]: a
+  /// team scope reaches only the own team, even where the session reads every
+  /// team.
+  bool canChangeFor(String permission, String employeeTeam) {
+    if (!can(permission)) return false;
+    if (can(permission, scope: Scope.alle)) return true;
+    final own = ownTeam;
+    return own == null || (own.isNotEmpty && own == employeeTeam);
+  }
 
   /// Whether the permission is held with at least [scope] and its module is
   /// active. Permissions without a scope count as `alle`.

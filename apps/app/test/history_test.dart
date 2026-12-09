@@ -154,6 +154,17 @@ void main() {
               'tenantName': 'Testbetrieb',
               'team': 'Team A',
             },
+            'GET /employees' => {
+              'items': [
+                {
+                  'id': demoAssignments(demoClients()).first.employeeId,
+                  'firstName': 'Erika',
+                  'lastName': 'Muster',
+                  'team': 'Team A',
+                  'active': true,
+                },
+              ],
+            },
             _ when request.path.startsWith('/invoices/') => {
               'id': request.path.split('/').last,
               'number': 'RE-2026-0001',
