@@ -56,7 +56,7 @@ Das System SHALL eine Anmeldung per E-Mail und Passwort bereitstellen. Nach erfo
 
 ### Requirement: Rollen und Berechtigungen
 
-Das System SHALL die Rollen `office`, `pdl`, `teamlead`, `field` und `client` unterscheiden. Jede Rolle MUST nur die für sie vorgesehenen Aktionen ausführen dürfen; insbesondere MUST Feldkräfte ausschließlich ihre eigenen Einsätze und Kunden sehen und Kunden MUST ausschließlich ihre eigenen Daten sehen. Teamleitungen MUST auf ihr eigenes Team beschränkt sein: Einsatzserien, Einsätze und Kennzahlen zeigen und ändern nur Mitarbeitende des eigenen Teams. Eine Teamleitung ohne Team MUST keine teambezogenen Daten sehen.
+Das System SHALL die Rollen `office`, `pdl`, `teamlead`, `field` und `client` unterscheiden. Jede Rolle MUST nur die für sie vorgesehenen Aktionen ausführen dürfen; insbesondere MUST Feldkräfte ausschließlich ihre eigenen Einsätze und Kunden sehen und Kunden MUST ausschließlich ihre eigenen Daten sehen. Teamleitungen MUST alle Teams sehen, aber nur Mitarbeitende des eigenen Teams ändern: Einsatzserien, Einsätze und Kennzahlen aller Teams stehen ihnen lesend offen (Capability `teamuebergreifende-einsicht`); Serien anlegen, Einsätze verschieben, vertreten, ein- und auschecken oder korrigieren, Abwesenheiten und Abrechnungen freigeben dürfen sie nur für das eigene Team. Eine Teamleitung ohne Team ändert nichts, sieht aber dieselben Daten wie jede Teamleitung.
 
 #### Scenario: Feldkraft öffnet Rechnungen
 
@@ -91,12 +91,12 @@ Das System SHALL die Rollen `office`, `pdl`, `teamlead`, `field` und `client` un
 #### Scenario: Teamleitung ruft Einsätze eines anderen Teams ab
 
 - **WHEN** eine Teamleitung die Einsatzliste oder einen einzelnen Einsatz eines Mitarbeiters eines anderen Teams abruft
-- **THEN** enthält die Liste nur Einsätze des eigenen Teams und der fremde Einsatz antwortet mit `404 Not Found`, auch beim Ein- und Auschecken
+- **THEN** enthält die Liste auch die Einsätze des anderen Teams und der fremde Einsatz antwortet mit seinen Daten; Ein- und Auschecken des fremden Einsatzes antwortet mit `404 Not Found`
 
 #### Scenario: Teamleitung ohne Team öffnet das Dashboard
 
 - **WHEN** eine Teamleitung ohne zugewiesenes Team das Dashboard aufruft
-- **THEN** zeigt das Dashboard keine teambezogenen Kennzahlen, statt die Zahlen aller Teams zu liefern
+- **THEN** zeigt das Dashboard die Zahlen aller Teams mit dem Filter „Alle Teams“
 
 #### Scenario: Kunde sieht fremde Rechnung
 

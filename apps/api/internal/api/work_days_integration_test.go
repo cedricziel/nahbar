@@ -21,7 +21,7 @@ func TestWorkDayBelongsToItsCarer(t *testing.T) {
 	}
 	for role, want := range map[string]map[string]bool{
 		"field":    {mine["id"].(string): true},
-		"teamlead": {mine["id"].(string): true},
+		"teamlead": {mine["id"].(string): true, theirs["id"].(string): true},
 		"office":   {mine["id"].(string): true, theirs["id"].(string): true},
 	} {
 		got := e.listedIDs(t, fx.Tokens[role], "/api/v1/work-days")

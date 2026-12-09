@@ -30,7 +30,7 @@ func TestMeDescribesRolesPermissionsAndModules(t *testing.T) {
 		t.Errorf("roles %v", roles)
 	}
 	perms := stringsOf(t, me, "permissions")
-	for _, want := range []string{"einsaetze.lesen:team", "dienstplan.bearbeiten:team", "uebersicht.lesen:team", "feiertage.lesen"} {
+	for _, want := range []string{"einsaetze.lesen:alle", "dienstplan.lesen:alle", "abwesenheiten.lesen:alle", "uebersicht.lesen:alle", "dienstplan.bearbeiten:team", "einsaetze.umplanen:team", "feiertage.lesen"} {
 		if !slices.Contains(perms, want) {
 			t.Errorf("permissions lack %s: %v", want, perms)
 		}

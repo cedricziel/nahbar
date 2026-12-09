@@ -78,16 +78,21 @@ func TestDashboardFilters(t *testing.T) {
 		}
 	})
 
-	t.Run("a team lead cannot widen the scope with a filter and never sees billing figures", func(t *testing.T) {
+	t.Run("a team lead filters any team and never sees billing figures", func(t *testing.T) {
 		lead := fx.Tokens["teamlead"]
-		own := get(lead, "?team=Team+A")
-		if dashboardNumber(t, own, "activeEmployees") != 1 || dashboardNumber(t, own, "openInvoices") != 0 {
-			t.Errorf("own team: %v", own)
+		for query, want := range map[string]float64{"?team=Team+A": 1, "?team=Team+B": 1, "": 2} {
+			out := get(lead, query)
+			if got := dashboardNumber(t, out, "activeEmployees"); got != want {
+				t.Errorf("activeEmployees for %q = %v, want %v", query, got, want)
+			}
+			if dashboardNumber(t, out, "openInvoices") != 0 || dashboardNumber(t, out, "openInvoiceCents") != 0 {
+				t.Errorf("a team lead sees billing figures for %q: %v", query, out)
+			}
 		}
 		other := get(lead, "?team=Team+B")
-		for _, key := range []string{"activeEmployees", "plannedHours", "todayVisits", "pendingAbsences"} {
-			if got := dashboardNumber(t, other, key); got != 0 {
-				t.Errorf("%s = %v for a foreign team, want 0", key, got)
+		for _, key := range []string{"plannedHours", "todayVisits", "pendingAbsences"} {
+			if got := dashboardNumber(t, other, key); got != 1 {
+				t.Errorf("%s = %v for Team B, want 1", key, got)
 			}
 		}
 	})
@@ -178,9 +183,9 @@ func TestDashboardBudgetWarningsFollowTheScope(t *testing.T) {
 	if got := warnings(fx.Tokens["office"], "?team=Team+C"); got != 0 {
 		t.Errorf("office for a team that served nobody: %d warnings, want 0", got)
 	}
-	// A team lead of Team A must not learn which clients Team B left near their budget.
-	if got := warnings(fx.Tokens["teamlead"], "?team=Team+B"); got != 0 {
-		t.Errorf("team lead for a foreign team: %d warnings, want 0", got)
+	// A team lead reads the clients of every team already, so Team B's budget warnings show too.
+	if got := warnings(fx.Tokens["teamlead"], "?team=Team+B"); got != 1 {
+		t.Errorf("team lead for another team: %d warnings, want 1", got)
 	}
 }
 
