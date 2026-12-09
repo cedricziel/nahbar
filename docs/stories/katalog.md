@@ -1,6 +1,6 @@
 # Story-Katalog
 
-Jobs, User Stories und Akzeptanzkriterien (AK) aus dem Planungsboard „Nahbar“. Jedes AK wird durch ein oder mehrere OpenSpec-Szenarien beschrieben. Ein Szenario nennt seine AK in einer Zeile `- **Story:** S12 AK2`. Wie weit die AK erfüllt sind, zeigt [stand.md](stand.md). Die Datei erzeugt `make score`.
+Jobs, User Stories und Akzeptanzkriterien (AK) aus dem Planungsboard „Nahbar“. Jedes AK wird durch ein oder mehrere OpenSpec-Szenarien beschrieben. Ein Szenario nennt seine AK in einer Zeile `- **Story:** S12 AK2`. Wie weit die AK erfüllt sind, zeigt `make score`; den Stand von `main` zeigt das Handbuch auf GitHub Pages.
 
 Personas für Szenarien und Demodaten:
 
