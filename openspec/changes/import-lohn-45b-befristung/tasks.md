@@ -15,7 +15,7 @@ Beginnt erst, wenn keine andere Import-Aufgabe (`bedarf-leistungsart` Task 2, `s
 
 ## 3. App
 
-- [ ] 3.1 Mitarbeiterseite mit Befristung und Abschnitt „Vergütung“, Lohndialog, Feld im Mitarbeiterdialog, Markierung und Spalte in der Mitarbeiterliste; Entlastungsbetrag auf der Kundenseite, im Kundendialog und als Filter der Kundenliste. Verifikation: Widget-Tests `employee_wage_test.dart` und `client_relief_test.dart` bei 320 px und 1280 px (Abschnitt fehlt ohne `verguetung.lesen`, Markierung 30 Tage, Filter und Export); Story-Test „Befristung endet bald“ läuft ohne `pending`; `flutter analyze --no-fatal-infos` sauber; Budgets in `design_system_lint_test.dart` steigen nicht.
+- [x] 3.1 Mitarbeiterseite mit Befristung und Abschnitt „Vergütung“, Lohndialog, Feld im Mitarbeiterdialog, Markierung und Spalte in der Mitarbeiterliste; Entlastungsbetrag auf der Kundenseite, im Kundendialog und als Filter der Kundenliste. Verifikation: Widget-Tests `employee_wage_test.dart` und `client_relief_test.dart` bei 320 px und 1280 px (Abschnitt fehlt ohne `verguetung.lesen`, Markierung 30 Tage, Filter und Export); Story-Test „Befristung endet bald“ läuft ohne `pending`; `flutter analyze --no-fatal-infos` sauber; Budgets in `design_system_lint_test.dart` steigen nicht.
 
 ## 4. Meilenstein
 

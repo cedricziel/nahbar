@@ -379,6 +379,7 @@ class AppState extends ChangeNotifier implements ImportService {
     notices.clear();
     workDay = null;
     _clientAbsences.clear();
+    _demoWages.clear();
     currentUser = null;
     scheduleWeek = null;
     planReminder = '';
@@ -1973,6 +1974,50 @@ class AppState extends ChangeNotifier implements ImportService {
     }
     notifyListeners();
   }
+
+  final Map<String, List<EmployeeWage>> _demoWages = {};
+
+  /// The wage history of [employeeId], newest first; kept in memory offline.
+  Future<List<EmployeeWage>> employeeWages(String employeeId) async => connected
+      ? _api.employeeWages(employeeId)
+      : _sortedWages(_demoWages[employeeId] ?? const []);
+
+  Future<List<EmployeeWage>> saveEmployeeWage(
+    String employeeId,
+    EmployeeWage wage,
+  ) async {
+    if (connected) {
+      await _api.saveEmployeeWage(employeeId, wage);
+      return _api.employeeWages(employeeId);
+    }
+    final wages = _demoWages[employeeId] ??= [];
+    wages.removeWhere((w) => w.validFrom == wage.validFrom);
+    wages.add(
+      EmployeeWage(
+        id: const Uuid().v4(),
+        validFrom: wage.validFrom,
+        hourlyCents: wage.hourlyCents,
+        monthlyCents: wage.monthlyCents,
+      ),
+    );
+    return _sortedWages(wages);
+  }
+
+  Future<List<EmployeeWage>> deleteEmployeeWage(
+    String employeeId,
+    String wageId,
+  ) async {
+    if (connected) {
+      await _api.deleteEmployeeWage(employeeId, wageId);
+      return _api.employeeWages(employeeId);
+    }
+    final wages = _demoWages[employeeId] ??= [];
+    wages.removeWhere((w) => w.id == wageId);
+    return _sortedWages(wages);
+  }
+
+  static List<EmployeeWage> _sortedWages(List<EmployeeWage> wages) =>
+      wages.toList()..sort((a, b) => b.validFrom.compareTo(a.validFrom));
 
   /// The adjustments of [clientId]'s account of [year]; none offline.
   Future<List<BudgetAdjustment>> budgetAdjustments(String clientId, int year) =>

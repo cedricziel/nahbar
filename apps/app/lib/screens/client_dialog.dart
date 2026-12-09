@@ -76,6 +76,7 @@ class _ClientDialogState extends State<ClientDialog>
   ];
 
   late final careDemand = CareDemandDraft(widget.existing?.careDemand);
+  late String reliefKey = widget.existing?.reliefKey ?? 'unknown';
   late DateTime? birthDate = widget.existing?.birthDate;
   late int careLevel = widget.existing?.careLevel ?? 2;
   late String status = widget.existing?.status ?? 'active';
@@ -191,6 +192,11 @@ class _ClientDialogState extends State<ClientDialog>
       assignmentSigned: assignment && signed,
       billingMode: assignment ? 'Abtretung' : 'Privatrechnung',
       budgetCents: parseCents(budget.text),
+      reliefInUse: switch (reliefKey) {
+        'true' => true,
+        'false' => false,
+        _ => null,
+      },
       usedCents: widget.existing?.usedCents ?? 0,
       status: status,
       plannedHours: widget.existing?.plannedHours ?? 0,
@@ -376,6 +382,17 @@ class _ClientDialogState extends State<ClientDialog>
           'Eigener Monatsbetrag in € (leer: gesetzlicher Betrag)',
           errorText: fieldError('budgetCents'),
           keyboard: const TextInputType.numberWithOptions(decimal: true),
+        ),
+        dropdownField<String>(
+          label: 'Entlastungsbetrag genutzt',
+          value: reliefKey,
+          options: {
+            'unknown': 'Nicht erfasst',
+            'true': 'Genutzt',
+            'false': 'Nicht genutzt',
+          },
+          errorText: fieldError('reliefInUse'),
+          onChanged: (v) => setState(() => reliefKey = v ?? reliefKey),
         ),
         dropdownField<String>(
           label: 'Status',
