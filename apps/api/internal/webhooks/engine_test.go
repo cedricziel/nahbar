@@ -54,6 +54,54 @@ func newEnv(t *testing.T) *env {
 	return &env{owner: owner, app: app}
 }
 
+// newOwnEnv migrates a database of its own and returns an env on it. A test
+// that stalls or moves the dispatch cursor needs it: on the shared test
+// database the dispatcher of a running API, or of another package's tests,
+// holds and moves the same single cursor row.
+func newOwnEnv(t *testing.T) *env {
+	t.Helper()
+	ownerURL := os.Getenv("TEST_DATABASE_URL")
+	if ownerURL == "" {
+		t.Skip("TEST_DATABASE_URL is unset")
+	}
+	ctx := context.Background()
+	admin, err := db.Open(ctx, ownerURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := make([]byte, 6)
+	_, _ = rand.Read(b)
+	name := "whtest_" + hex.EncodeToString(b)
+	if _, err := admin.Exec(ctx, `CREATE DATABASE `+name); err != nil {
+		admin.Close()
+		t.Fatal(err)
+	}
+	u, err := url.Parse(ownerURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	u.Path = "/" + name
+	owner, err := db.Open(ctx, u.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Migrate(ctx, owner); err != nil {
+		t.Fatal(err)
+	}
+	u.User = url.UserPassword("matthias_app", "matthias_app_dev")
+	app, err := db.Open(ctx, u.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		app.Close()
+		owner.Close()
+		_, _ = admin.Exec(ctx, `DROP DATABASE IF EXISTS `+name+` WITH (FORCE)`)
+		admin.Close()
+	})
+	return &env{owner: owner, app: app}
+}
+
 func (e *env) exec(t *testing.T, sql string, args ...any) {
 	t.Helper()
 	if _, err := e.owner.Exec(context.Background(), sql, args...); err != nil {
