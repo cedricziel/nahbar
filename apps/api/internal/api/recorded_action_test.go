@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
@@ -104,6 +105,28 @@ func TestFailedRequestLeavesNoAction(t *testing.T) {
 	probeCall(h, "POST", "/api/v1/empty/"+probeID, fx.Tokens["office"])
 	if got := e.actions(t, fx.ID); len(got) != 0 {
 		t.Fatalf("actions %v after refused requests, want none", got)
+	}
+}
+
+// Story: aenderungsprotokoll: Fehlgeschlagene Anfrage
+func TestFailedRequestLeavesNeitherChangeNorEntry(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	visit := e.addVisit(t, fx, fx.ClientID, "planned", time.Now(), 60)
+	h := e.probeServer(t, func(s *Server, m moduleRouter) {
+		m.post("/probe/{id}", "klienten.bearbeiten", func(w http.ResponseWriter, r *http.Request) {
+			_, _ = s.q(r).Exec(r.Context(), `UPDATE visits SET status='cancelled' WHERE id=$1`, visit)
+			fail(w, http.StatusConflict, "conflict")
+		})
+	})
+	if got := probeCall(h, "POST", "/api/v1/probe/"+probeID, fx.Tokens["office"]); got != http.StatusConflict {
+		t.Fatalf("status %d, want 409", got)
+	}
+	if got := e.scalar(t, `SELECT status FROM visits WHERE id=$1`, visit); got != "planned" {
+		t.Fatalf("the visit is %q after the refused request, want planned", got)
+	}
+	if got := e.changes(t, fx.ID, "visit", visit); len(got) != 1 || got[0].Op != "create" {
+		t.Fatalf("history of the visit = %+v, want only its creation", got)
 	}
 }
 

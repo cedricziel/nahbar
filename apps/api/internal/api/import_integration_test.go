@@ -1,6 +1,8 @@
 package api
 
 import (
+	"bytes"
+	"encoding/base64"
 	"fmt"
 	"net/http"
 	"strings"
@@ -8,6 +10,9 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/xuri/excelize/v2"
+
+	"matthias/api/internal/csvimport"
 )
 
 func importPayload(fileName, content string, mapping map[string]string, presetID string) map[string]any {
@@ -299,6 +304,7 @@ func TestCsvImportSeriesReferencesAndConflicts(t *testing.T) {
 	}
 }
 
+// Story: csv-import: Preset eines anderen Mandanten
 func TestCsvImportPresetsAndTenantIsolation(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -532,5 +538,38 @@ func TestCsvImportMapsTheRelativeToAContact(t *testing.T) {
 	}
 	if n := e.scalar(t, `SELECT count(*)::text FROM clients WHERE tenant_id=$1 AND last_name IN ('Drei','Vier')`, fx.ID); n != "0" {
 		t.Fatalf("a refused file left %s clients", n)
+	}
+}
+
+// Story: csv-import: Zu große Arbeitsmappe
+func TestCsvImportRefusesAWorkbookOverTheRowLimit(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	office := fx.Tokens["office"]
+	book := excelize.NewFile()
+	rows := csvimport.MaxRows + 1
+	if err := book.SetSheetRow("Sheet1", "A1", &[]string{"Nachname", "Vorname"}); err != nil {
+		t.Fatal(err)
+	}
+	for i := 2; i <= rows+1; i++ {
+		if err := book.SetSheetRow("Sheet1", fmt.Sprintf("A%d", i), &[]string{fmt.Sprintf("Import%d", i), "Kunde"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var file bytes.Buffer
+	if err := book.Write(&file); err != nil {
+		t.Fatal(err)
+	}
+	before := e.scalar(t, `SELECT count(*) FROM clients WHERE tenant_id=$1`, fx.ID)
+
+	out := e.expect(t, http.StatusUnprocessableEntity, "POST", "/api/v1/import/clients", office, map[string]any{
+		"fileName": "kunden.xlsx", "contentBase64": base64.StdEncoding.EncodeToString(file.Bytes()),
+		"mapping": map[string]string{"lastName": "Nachname", "firstName": "Vorname"},
+	})
+	if message, _ := out["message"].(string); !strings.Contains(message, "5.000 Zeilen") {
+		t.Fatalf("message = %q, want it to name the limit of 5.000 rows", message)
+	}
+	if after := e.scalar(t, `SELECT count(*) FROM clients WHERE tenant_id=$1`, fx.ID); after != before {
+		t.Fatalf("the refused workbook left %s clients behind the %s before", after, before)
 	}
 }
