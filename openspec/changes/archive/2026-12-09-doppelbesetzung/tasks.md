@@ -26,6 +26,6 @@ Jede Gruppe ist ein PR unter etwa 500 Zeilen, in dieser Reihenfolge. Jeder Build
 
 ## 6. Meilenstein
 
-- [ ] 6.1 Deploy auf Hive durch den Orchestrator und URL melden. Verifikation: Nicole plant auf der gemeldeten URL Herrn Krause mit Petra und Sandra ein, beide sehen sich in der Feld-App, und die Januarrechnung zeigt die doppelte Zeit. Bewiesen durch `TestJourneyDoppelbesetzung` (`apps/api/internal/e2etest/journey_doppelbesetzung_test.go`): Bedarf „braucht 2 Kräfte“ setzen, aus dem offenen Bedarf mit zwei Kräften einplanen, Vertretung für Sandra an einem Tag, beide Kräfte checken getrennt ein und aus, Rechnung mit Position „…, 2 Kräfte“ über die doppelte Zeit, zwei Zeilen im Leistungsnachweis und je eine Fahrt pro Kraft.
+- [x] 6.1 Deploy auf Hive durch den Orchestrator und URL melden. Verifikation: Nicole plant auf der gemeldeten URL Herrn Krause mit Petra und Sandra ein, beide sehen sich in der Feld-App, und die Januarrechnung zeigt die doppelte Zeit. Bewiesen durch `TestJourneyDoppelbesetzung` (`apps/api/internal/e2etest/journey_doppelbesetzung_test.go`): Bedarf „braucht 2 Kräfte“ setzen, aus dem offenen Bedarf mit zwei Kräften einplanen, Vertretung für Sandra an einem Tag, beide Kräfte checken getrennt ein und aus, Rechnung mit Position „…, 2 Kräfte“ über die doppelte Zeit, zwei Zeilen im Leistungsnachweis und je eine Fahrt pro Kraft.
 
 Das Szenario „Eine lange Serie ersetzt keine zwei Besuche“ beschreibt heutiges Verhalten. Sein Story-Test in `story_betreuungsbedarf_test.go` ist schon echt und muss in 1.1 grün bleiben.

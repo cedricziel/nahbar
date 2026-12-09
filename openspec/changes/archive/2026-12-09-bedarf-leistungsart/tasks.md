@@ -22,4 +22,4 @@ Beginnt erst, wenn keine andere Import-Aufgabe (`serienimport-14-taegig`, `impor
 
 ## 5. Meilenstein
 
-- [ ] 5.1 Deploy auf Hive durch den Orchestrator und URL melden. Verifikation: Matthias importiert eine Kundenliste mit Leistungsart, und Nicole plant daraus eine Serie mit vorausgewählter Leistung. Bewiesen durch `TestJourneyBedarfLeistungsart` (`apps/api/internal/e2etest/journey_bedarf_leistungsart_test.go`): Import einer Kundenliste mit Spalte „Leistung“ über Vorschau und Lauf, Leistungsart auf `GET /clients/{id}` und im offenen Bedarf, Einplanen ohne `serviceTypeId` und Serien mit der Leistung des Bedarfs.
+- [x] 5.1 Deploy auf Hive durch den Orchestrator und URL melden. Verifikation: Matthias importiert eine Kundenliste mit Leistungsart, und Nicole plant daraus eine Serie mit vorausgewählter Leistung. Bewiesen durch `TestJourneyBedarfLeistungsart` (`apps/api/internal/e2etest/journey_bedarf_leistungsart_test.go`): Import einer Kundenliste mit Spalte „Leistung“ über Vorschau und Lauf, Leistungsart auf `GET /clients/{id}` und im offenen Bedarf, Einplanen ohne `serviceTypeId` und Serien mit der Leistung des Bedarfs.

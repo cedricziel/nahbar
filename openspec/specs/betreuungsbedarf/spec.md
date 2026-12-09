@@ -77,7 +77,7 @@ Die Dauer MUST als ganze Minutenzahl gelesen werden, auch mit dem Zusatz „Min.
 
 ### Requirement: Offener Betreuungsbedarf in der Planung
 
-Die Planung MUST eine Liste „Offener Bedarf“ anbieten. Sie SHALL für eine wählbare Woche, vorgegeben die aktuelle, jeden aktiven Kunden mit Rhythmus zeigen, dessen Serien den Bedarf nicht decken. Bedarf und Planung MUST dafür auf eine Woche umgerechnet werden: Ein wöchentlicher Bedarf mit n Besuchen zählt n Besuche, ein 14-tägiger einen halben Besuch, jeweils mal Dauer in Minuten. Jede aktive Serie des Kunden, die in der Woche gilt, MUST mit ihrer Dauer zählen, eine 14-tägige Serie mit einem halben Besuch und der Hälfte ihrer Minuten, auch in einer Woche, in der sie nicht läuft. Ein Kunde SHALL offen sein, wenn weniger Besuche geplant sind als gebraucht oder, bei bekannter Dauer, weniger Minuten. Einzelne Besuche ohne Serie und Abwesenheiten MUST die Deckung nicht ändern. Die Liste MUST je Kunde geplante und benötigte Besuche und Minuten je Woche zeigen und eine fehlende Dauer kennzeichnen. Sie MUST nach dem Anlegen, Ändern oder Beenden einer Serie den neuen Stand zeigen.
+Die Planung MUST eine Liste „Offener Bedarf“ anbieten. Sie SHALL für eine wählbare Woche, vorgegeben die aktuelle, jeden aktiven Kunden mit Rhythmus zeigen, dessen Serien den Bedarf nicht decken. Bedarf und Planung MUST dafür auf eine Woche umgerechnet werden: Ein wöchentlicher Bedarf mit n Besuchen zählt n Besuche, ein 14-tägiger einen halben Besuch, jeweils mal Dauer in Minuten. Jede aktive Serie des Kunden, die in der Woche gilt, MUST mit ihrer Dauer zählen, eine 14-tägige Serie mit einem halben Besuch und der Hälfte ihrer Minuten, auch in einer Woche, in der sie nicht läuft. Ein Kunde SHALL offen sein, wenn weniger Besuche geplant sind als gebraucht oder, bei bekannter Dauer, weniger Minuten. Jeder Besuch MUST einzeln geplant sein: Eine längere Serie ersetzt keinen fehlenden Besuch, auch wenn ihre Minuten reichen. Eine Doppelbesetzung (dieselbe Serie mit zwei Kräften) MUST als ein Besuch mit ihrer Dauer zählen; braucht der Kunde zwei Kräfte, MUST nur eine Doppelbesetzung mit beiden Kräften zählen und eine Serie mit einer Kraft nicht. Einzelne Besuche ohne Serie und Abwesenheiten MUST die Deckung nicht ändern. Die Liste MUST je Kunde geplante und benötigte Besuche und Minuten je Woche zeigen und eine fehlende Dauer kennzeichnen. Sie MUST nach dem Anlegen, Ändern oder Beenden einer Serie den neuen Stand zeigen.
 
 #### Scenario: Ungeplanter Kunde erscheint
 
@@ -113,6 +113,11 @@ Die Planung MUST eine Liste „Offener Bedarf“ anbieten. Sie SHALL für eine w
 
 - **WHEN** Gerda Schmidt einen Bedarf hat, aber pausiert ist, und Nicole den offenen Bedarf öffnet
 - **THEN** fehlt Gerda Schmidt in der Liste
+
+#### Scenario: Eine lange Serie ersetzt keine zwei Besuche
+
+- **WHEN** Renate Lange „wöchentlich 2x, je 90 Minuten“ braucht und nur eine wöchentliche Serie über 180 Minuten hat
+- **THEN** steht sie im offenen Bedarf mit „1 von 2 Besuchen, 180 von 180 Minuten je Woche“
 
 ### Requirement: Bedarf in Serien einplanen
 
@@ -171,3 +176,57 @@ Den Bedarf eines Kunden MUST sehen dürfen, wer den Kunden sehen darf. Ändern M
 
 - **WHEN** Nicole im offenen Bedarf eine Betreuungskraft aus einem anderen Team wählt
 - **THEN** fehlt diese Betreuungskraft schon in den Vorschlägen, und das Anlegen lehnt Nahbar ab
+
+### Requirement: Leistungsart am Betreuungsbedarf
+
+Der Betreuungsbedarf eines Kunden SHALL eine optionale Leistungsart aus dem Leistungskatalog des Mandanten haben können. Beim Speichern MUST die Leistungsart eine aktive Leistung des Mandanten sein. Die Kundenseite MUST sie mit dem Bedarf zeigen, etwa „wöchentlich 2x, je 90 Minuten, Alltagsbegleitung“; ist die Leistung inzwischen inaktiv, MUST sie mit dem Zusatz „inaktiv“ erscheinen. Der Kundenimport SHALL das Feld „Leistungsart“ anbieten und Spalten namens „Leistungsart“, „Leistung“, „Betreuungsart“ oder „Art der Betreuung“ von selbst zuordnen; er MUST Name oder Kürzel einer Leistung ohne Rücksicht auf Groß- und Kleinschreibung erkennen, eine unbekannte Leistungsart als Fehler der Zeile melden und dann nichts anlegen, und eine leere Zelle als „nicht erfasst“ lesen. Serien, die aus dem Bedarf entstehen, MUST die Leistungsart des Bedarfs übernehmen, wenn Nicole keine andere wählt; fehlt sie am Bedarf oder ist sie inaktiv, MUST Nicole eine aktive Leistung wählen. Eine spätere Änderung der Leistungsart am Bedarf MUST bestehende Serien nicht ändern. Jede Änderung SHALL im Änderungsverlauf des Kunden stehen.
+
+#### Scenario: Leistungsart erfassen
+
+- **WHEN** Matthias bei Frau Meier zum Bedarf „wöchentlich 2x, je 90 Minuten“ die Leistungsart „Alltagsbegleitung“ wählt und speichert
+- **THEN** zeigt ihre Kundenseite „wöchentlich 2x, je 90 Minuten, Alltagsbegleitung“, und der Änderungsverlauf nennt die neue Leistungsart
+
+#### Scenario: Leistungsart nachpflegen und entfernen
+
+- **WHEN** Nicole bei Renate Lange, deren Bedarf ohne Leistungsart importiert wurde, „Hauswirtschaft“ nachträgt und die Leistungsart später wieder leert
+- **THEN** zeigt die Kundenseite zuerst „…, Hauswirtschaft“ und danach den Bedarf ohne Leistungsart, Rhythmus und Dauer bleiben unverändert
+
+#### Scenario: Nur Leistungen des Katalogs
+
+- **WHEN** Matthias für Frau Meier eine inaktive Leistung oder die Leistung eines anderen Mandanten als Leistungsart speichern will
+- **THEN** lehnt Nahbar die Eingabe mit dem Hinweis „Bitte eine aktive Leistung aus dem Katalog wählen“ ab und behält den bisherigen Bedarf
+
+#### Scenario: Leistungsart importieren
+
+- **WHEN** Matthias eine Kundenliste mit den Spalten „Besuchsrhythmus“, „Dauer je Besuch (Minuten)“ und „Leistung“ importiert, in der Zeilen „Alltagsbegleitung“, „hauswirtschaft“, das Kürzel „EB“ und eine leere Zelle stehen
+- **THEN** ordnet die Vorschau „Leistung“ dem Feld „Leistungsart“ zu, und die Kunden erhalten der Reihe nach Alltagsbegleitung, Hauswirtschaft, Einzelbetreuung und keine Leistungsart
+
+#### Scenario: Unbekannte Leistungsart im Import
+
+- **WHEN** Matthias eine Kundenliste hochlädt, in der Zeile 5 die Leistungsart „Gartenpflege“ trägt, die der Katalog nicht kennt
+- **THEN** meldet die Vorschau für Zeile 5 in der Spalte „Leistungsart“ den Fehler „Leistungsart „Gartenpflege“ nicht gefunden“, und der Import legt keinen Kunden an
+
+#### Scenario: Serien übernehmen die Leistungsart
+
+- **WHEN** Nicole für Renate Lange („wöchentlich 2x, je 90 Minuten, Alltagsbegleitung“) im offenen Bedarf Petra, Montag und Donnerstag 10:00 wählt, ohne die Leistung anzufassen
+- **THEN** ist „Alltagsbegleitung“ vorausgewählt, und beide Serien tragen die Leistung Alltagsbegleitung
+
+#### Scenario: Abweichende Leistung beim Einplanen
+
+- **WHEN** Nicole für Renate Lange mit Bedarf „Alltagsbegleitung“ den Montag mit der Leistung „Hauswirtschaft“ einplant
+- **THEN** trägt die Serie am Montag Hauswirtschaft, der Bedarf bleibt bei Alltagsbegleitung, und Renate Lange fehlt danach noch ein Besuch je Woche
+
+#### Scenario: Einplanen ohne Leistungsart am Bedarf
+
+- **WHEN** Nicole für Helga Schneider, deren Bedarf keine Leistungsart hat, einen Wochentag einplanen will, ohne eine Leistung zu wählen
+- **THEN** lehnt Nahbar das mit dem Hinweis „Bitte eine Leistung wählen“ ab und legt keine Serie an
+
+#### Scenario: Inaktive Leistungsart am Bedarf
+
+- **WHEN** Matthias die Leistung „Alltagsbegleitung“ im Katalog deaktiviert und Nicole danach den Bedarf von Renate Lange öffnet und einplant
+- **THEN** zeigt die Kundenseite „Alltagsbegleitung (inaktiv)“, die Planungsseite wählt keine Leistung vor, und Nicole muss eine aktive Leistung wählen
+
+#### Scenario: Leistungsart im offenen Bedarf
+
+- **WHEN** Nicole den offenen Bedarf öffnet und nach der Leistungsart „Alltagsbegleitung“ filtert
+- **THEN** zeigt die Tabelle nur offene Kunden mit dieser Leistungsart, und der Export enthält die Spalte „Leistungsart“
