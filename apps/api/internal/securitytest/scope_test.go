@@ -4,6 +4,7 @@ package securitytest
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 )
 
@@ -216,4 +217,39 @@ func otherID(t *testing.T, ids []string, not string) string {
 	}
 	t.Skip("no second object to probe")
 	return ""
+}
+
+// Wages are visible to roles with verguetung.lesen only. The PDL, team leads
+// and field staff get no wage in any employee answer, no wage history entry in
+// the change log and 403 on the wage routes; a carer cannot read a colleague's.
+func TestWagesStayWithTheRolesThatMayReadThem(t *testing.T) {
+	a, _ := tenants(t)
+	office := a.office()
+	employeeID := a.first(t, "employee")
+	wages := "/api/v1/employees/" + employeeID + "/wages"
+	if res := office.do(t, "POST", wages, map[string]any{"validFrom": "2020-01-01", "hourlyCents": 4242}); res.status != http.StatusCreated {
+		t.Fatalf("POST wage as office: status %d: %s", res.status, res.body)
+	}
+	if _, ok := office.get(t, "/api/v1/employees/"+employeeID).json(t)["currentWage"]; !ok {
+		t.Fatal("the office role does not see the wage it saved")
+	}
+	for _, role := range []string{"pdl", "teamlead", "field"} {
+		user := a.user(t, role)
+		for _, path := range []string{wages} {
+			if res := user.do(t, "GET", path, nil); res.status != http.StatusForbidden {
+				t.Errorf("GET %s as %s: status %d, want 403", path, role, res.status)
+			}
+		}
+		for _, path := range []string{"/api/v1/employees", "/api/v1/employees/" + employeeID, "/api/v1/changes?limit=200"} {
+			res := user.do(t, "GET", path, nil)
+			if res.status == http.StatusForbidden || res.status == http.StatusNotFound {
+				continue // a field user may not list or open a colleague at all
+			}
+			for _, leak := range []string{"currentWage", "hourlyCents", "hourly_cents", "4242"} {
+				if strings.Contains(string(res.body), leak) {
+					t.Errorf("GET %s as %s leaks %q", path, role, leak)
+				}
+			}
+		}
+	}
 }

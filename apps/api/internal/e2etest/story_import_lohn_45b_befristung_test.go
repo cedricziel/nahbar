@@ -2,38 +2,110 @@
 
 package e2etest
 
-import "testing"
+import (
+	"fmt"
+	"net/http"
+	"strings"
+	"testing"
+)
+
+func wagesPath(employeeID string) string { return "/api/v1/employees/" + employeeID + "/wages" }
 
 // Scenarios of openspec/changes/import-lohn-45b-befristung: wages, fixed-term contracts and the relief amount in master data and import.
 func TestStoriesImportLohn45bBefristung(t *testing.T) {
+	base := baseURL(t)
+	office := login(t, base, envOr("E2E_OFFICE_EMAIL", "demo@matthias.de"))
+
 	// Story: lohn-und-befristung: Stundenlohn erfassen
 	t.Run("Stundenlohn erfassen", func(t *testing.T) {
-		pending(t, "Kein Lohn an Mitarbeitenden (import-lohn-45b-befristung, Task 1.1)")
+		id, _ := createStoryEmployee(t, office)
+		from := day(localToday().AddDate(0, 0, -5))
+		office.must(t, http.StatusCreated, "POST", wagesPath(id), map[string]any{"validFrom": from, "hourlyCents": 1500})
+		wage := office.must(t, http.StatusOK, "GET", "/api/v1/employees/"+id, nil).object(t)["currentWage"].(map[string]any)
+		if wage["hourlyCents"] != float64(1500) || wage["validFrom"] != from {
+			t.Fatalf("currentWage = %v", wage)
+		}
+		changes := office.must(t, http.StatusOK, "GET", "/api/v1/changes?entity=employee_wage&limit=5", nil).object(t)
+		if raw := fmt.Sprint(changes["items"]); !strings.Contains(raw, "hourly_cents") {
+			t.Errorf("the change log does not name the amount: %s", raw)
+		}
 	})
 
 	// Story: lohn-und-befristung: Lohnerhöhung ab einem Datum
 	t.Run("Lohnerhöhung ab einem Datum", func(t *testing.T) {
-		pending(t, "Kein Lohn an Mitarbeitenden (import-lohn-45b-befristung, Task 1.1)")
+		id, _ := createStoryEmployee(t, office)
+		office.must(t, http.StatusCreated, "POST", wagesPath(id), map[string]any{"validFrom": day(localToday().AddDate(0, 0, -30)), "hourlyCents": 1500})
+		office.must(t, http.StatusCreated, "POST", wagesPath(id), map[string]any{"validFrom": day(localToday().AddDate(0, 0, 30)), "hourlyCents": 1560})
+		items := office.must(t, http.StatusOK, "GET", wagesPath(id), nil).items(t)
+		if len(items) != 2 || items[0]["hourlyCents"] != float64(1560) || items[1]["hourlyCents"] != float64(1500) {
+			t.Fatalf("history = %v, want the raise first", items)
+		}
+		wage := office.must(t, http.StatusOK, "GET", "/api/v1/employees/"+id, nil).object(t)["currentWage"].(map[string]any)
+		if wage["hourlyCents"] != float64(1500) {
+			t.Fatalf("currentWage = %v, the raise is not due yet", wage)
+		}
 	})
 
 	// Story: lohn-und-befristung: Monatsgehalt statt Stundenlohn
 	t.Run("Monatsgehalt statt Stundenlohn", func(t *testing.T) {
-		pending(t, "Kein Lohn an Mitarbeitenden (import-lohn-45b-befristung, Task 1.1)")
+		id, _ := createStoryEmployee(t, office)
+		office.must(t, http.StatusCreated, "POST", wagesPath(id), map[string]any{"validFrom": day(localToday()), "monthlyCents": 55600})
+		wage := office.must(t, http.StatusOK, "GET", "/api/v1/employees/"+id, nil).object(t)["currentWage"].(map[string]any)
+		if wage["monthlyCents"] != float64(55600) || wage["hourlyCents"] != nil {
+			t.Fatalf("currentWage = %v", wage)
+		}
 	})
 
 	// Story: lohn-und-befristung: Lohn ohne Betrag
 	t.Run("Lohn ohne Betrag", func(t *testing.T) {
-		pending(t, "Kein Lohn an Mitarbeitenden (import-lohn-45b-befristung, Task 1.1)")
+		id, _ := createStoryEmployee(t, office)
+		for _, body := range []map[string]any{
+			{"validFrom": day(localToday())},
+			{"validFrom": day(localToday()), "hourlyCents": 0, "monthlyCents": 0},
+		} {
+			res := office.must(t, http.StatusBadRequest, "POST", wagesPath(id), body).object(t)
+			if res["message"] != "Bitte einen Stundenlohn oder ein Monatsgehalt angeben" {
+				t.Errorf("message = %v", res["message"])
+			}
+		}
+		if n := len(office.must(t, http.StatusOK, "GET", wagesPath(id), nil).items(t)); n != 0 {
+			t.Errorf("%d wages saved", n)
+		}
 	})
 
 	// Story: lohn-und-befristung: Lohn nur für Berechtigte
 	t.Run("Lohn nur für Berechtigte", func(t *testing.T) {
-		pending(t, "Kein Lohn an Mitarbeitenden (import-lohn-45b-befristung, Task 1.1)")
+		id, _ := createStoryEmployee(t, office)
+		office.must(t, http.StatusCreated, "POST", wagesPath(id), map[string]any{"validFrom": day(localToday()), "hourlyCents": 1500})
+		nicole := storyTeamLead(t, base, office)
+		nicoleEmployee := nicole.must(t, http.StatusOK, "GET", "/api/v1/employees/"+id, nil).object(t)
+		if _, ok := nicoleEmployee["currentWage"]; ok {
+			t.Errorf("the team lead sees a wage: %v", nicoleEmployee)
+		}
+		nicole.must(t, http.StatusForbidden, "GET", wagesPath(id), nil)
+		for _, e := range nicole.must(t, http.StatusOK, "GET", "/api/v1/employees", nil).items(t) {
+			if _, ok := e["currentWage"]; ok {
+				t.Fatalf("the team lead sees a wage in the list: %v", e)
+			}
+		}
+		petra := login(t, base, envOr("E2E_FIELD_EMAIL", "feld@matthias.de"))
+		petra.must(t, http.StatusForbidden, "GET", wagesPath(id), nil)
+		petra.must(t, http.StatusForbidden, "POST", wagesPath(id), map[string]any{"validFrom": day(localToday()), "hourlyCents": 9900})
+		petra.must(t, http.StatusForbidden, "GET", "/api/v1/employees/"+id, nil)
 	})
 
 	// Story: lohn-und-befristung: Befristung erfassen
 	t.Run("Befristung erfassen", func(t *testing.T) {
-		pending(t, "Keine Befristung an Mitarbeitenden (import-lohn-45b-befristung, Task 1.1)")
+		id, employee := createStoryEmployee(t, office)
+		employee["contractEnd"] = day(localToday().AddDate(0, 0, 60))
+		office.must(t, http.StatusOK, "PUT", "/api/v1/employees/"+id, employee)
+		got := office.must(t, http.StatusOK, "GET", "/api/v1/employees/"+id, nil).object(t)
+		if end, _ := got["contractEnd"].(string); !strings.HasPrefix(end, employee["contractEnd"].(string)) {
+			t.Errorf("contractEnd = %v", got["contractEnd"])
+		}
+		if got["exitDate"] != nil {
+			t.Errorf("exitDate = %v", got["exitDate"])
+		}
 	})
 
 	// Story: lohn-und-befristung: Befristung endet bald
@@ -43,12 +115,44 @@ func TestStoriesImportLohn45bBefristung(t *testing.T) {
 
 	// Story: lohn-und-befristung: Serie über die Befristung hinaus
 	t.Run("Serie über die Befristung hinaus", func(t *testing.T) {
-		pending(t, "Keine Befristung an Mitarbeitenden (import-lohn-45b-befristung, Task 1.1)")
+		nicole := storyTeamLead(t, base, office)
+		team := nicole.must(t, http.StatusOK, "GET", "/api/v1/me", nil).object(t)["team"].(string)
+		id, employee := createStoryEmployeeIn(t, office, team)
+		end := localToday().AddDate(0, 0, 10)
+		employee["contractEnd"] = day(end)
+		office.must(t, http.StatusOK, "PUT", "/api/v1/employees/"+id, employee)
+		client := createStoryClient(t, office, newStoryClient())
+		serviceID := office.must(t, http.StatusOK, "GET", "/api/v1/service-types", nil).items(t)[0]["id"].(string)
+
+		res := nicole.must(t, http.StatusCreated, "POST", "/api/v1/assignments", map[string]any{
+			"clientId": client["id"], "employeeId": id, "serviceTypeId": serviceID, "weekday": isoWeekday(localToday()),
+			"startTime": "09:00", "endTime": "10:00", "validFrom": day(localToday()), "active": true, "notes": e2ePrefix,
+		}).object(t)
+		series := res["id"].(string)
+		t.Cleanup(func() {
+			office.must(t, http.StatusNoContent, "DELETE", "/api/v1/assignments/"+series, nil)
+			for _, v := range office.must(t, http.StatusOK, "GET", "/api/v1/visits?clientId="+client["id"].(string), nil).items(t) {
+				if v["status"] == "planned" || v["status"] == "in_progress" {
+					office.must(t, http.StatusOK, "POST", "/api/v1/visits/"+v["id"].(string)+"/cancel",
+						map[string]any{"status": "missed", "reason": e2ePrefix + " cleanup"})
+				}
+			}
+		})
+		want := "Die Befristung von " + e2ePrefix + " endet am " + end.Format("02.01.2006")
+		if raw := fmt.Sprint(res["warnings"]); !strings.Contains(raw, want) {
+			t.Errorf("warnings = %v, want %q", res["warnings"], want)
+		}
 	})
 
 	// Story: lohn-und-befristung: Befristung vor dem Eintritt
 	t.Run("Befristung vor dem Eintritt", func(t *testing.T) {
-		pending(t, "Keine Befristung an Mitarbeitenden (import-lohn-45b-befristung, Task 1.1)")
+		id, employee := createStoryEmployee(t, office)
+		employee["contractEnd"] = day(localToday().AddDate(0, -6, 0))
+		res := office.must(t, http.StatusUnprocessableEntity, "PUT", "/api/v1/employees/"+id, employee).object(t)
+		if fields, _ := res["fields"].(map[string]any); fields["contractEnd"] != "before_start" {
+			t.Errorf("fields = %v", res["fields"])
+		}
+		delete(employee, "contractEnd") // the cleanup saves this map again
 	})
 
 	// Story: lohn-und-befristung: Matthias' Mitarbeiterliste mit Lohn und Befristung

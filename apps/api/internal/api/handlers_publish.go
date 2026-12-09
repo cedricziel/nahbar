@@ -252,6 +252,12 @@ func (e actionEnv) visitMoveConflicts(m mover, employeeID, visitID string, start
 		return nil, nil, err
 	}
 
+	if w, err := e.contractEndWarning(employeeID, &day); err != nil {
+		return nil, nil, err
+	} else if w != "" {
+		warnings = append(warnings, w)
+	}
+
 	week := mondayOf(day)
 	w, err := e.weekHoursWarning(employeeID, week, end.Sub(start).Hours(), visitWeekHoursSQL, visitID)
 	if err != nil {

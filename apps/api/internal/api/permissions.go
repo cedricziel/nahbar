@@ -80,6 +80,8 @@ var permissions = []Permission{
 	{Key: "klienten.bearbeiten", Name: "Kunden bearbeiten", Module: "kern"},
 	{Key: "mitarbeitende.lesen", Name: "Mitarbeitende ansehen", Module: "kern", Scopes: allOwn},
 	{Key: "mitarbeitende.bearbeiten", Name: "Mitarbeitende bearbeiten", Module: "kern"},
+	{Key: "verguetung.lesen", Name: "Löhne ansehen", Module: "kern"},
+	{Key: "verguetung.bearbeiten", Name: "Löhne pflegen", Module: "kern"},
 	{Key: "kataloge.bearbeiten", Name: "Leistungen, Kostenträger und Budgetsätze pflegen", Module: "kern"},
 	{Key: "mandant.verwalten", Name: "Mandant verwalten", Module: "kern"},
 	{Key: "module.verwalten", Name: "Module schalten", Module: "kern"},

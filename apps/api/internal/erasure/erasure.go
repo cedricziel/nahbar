@@ -344,14 +344,16 @@ func archive(ctx context.Context, db DB, tenantID string, p Plan, now time.Time)
 		}, append(rows.forget(tenantID, "invoice", "invoice_line", "client_absence"), rows.loginsErased(tenantID)...)...)...)
 	}
 	return run(ctx, db, append([]stmt{
-		q(`UPDATE employees SET archived_at=$3, active=false, email='', phone='', qualifications='[]'
+		q(`UPDATE employees SET archived_at=$3, active=false, email='', phone='', qualifications='[]', contract_end=NULL
 		 WHERE tenant_id=$1 AND id=$2`, tenantID, p.ID, now),
 		q(`UPDATE absences SET note='' WHERE tenant_id=$1 AND employee_id=$2`, tenantID, p.ID),
+		// Payroll keeps the wage records, not Nahbar.
+		q(`DELETE FROM employee_wages WHERE tenant_id=$1 AND employee_id=$2`, tenantID, p.ID),
 		deleteNotices(tenantID, p),
 		q(`SELECT erase_logins(NULL, $1::uuid)`, p.ID),
-		rows.scrub(tenantID, "employee", "email", "phone", "qualifications"),
+		rows.scrub(tenantID, "employee", "email", "phone", "qualifications", "contract_end"),
 		rows.scrub(tenantID, "absence", "note"),
-	}, rows.loginsErased(tenantID)...)...)
+	}, append(rows.forget(tenantID, "employee_wage"), rows.loginsErased(tenantID)...)...)...)
 }
 
 func eraseCareRecords(ctx context.Context, db DB, tenantID string, p Plan, now time.Time) error {

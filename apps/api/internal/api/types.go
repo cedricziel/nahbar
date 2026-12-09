@@ -1,6 +1,9 @@
 package api
 
-import "time"
+import (
+	"encoding/json"
+	"time"
+)
 
 // User is the signed-in login as /me and the login answer describe it.
 type User struct {
@@ -117,13 +120,17 @@ type Employee struct {
 	HomeLng           float64         `json:"homeLng"`
 	StartDate         time.Time       `json:"startDate"`
 	ExitDate          *time.Time      `json:"exitDate"`
-	Active            bool            `json:"active"`
-	ArchivedAt        *time.Time      `json:"archivedAt"`
-	AnonymizedAt      *time.Time      `json:"anonymizedAt"`
-	TargetHours       float64         `json:"targetHours"`
-	PlannedHours      float64         `json:"plannedHours"`
-	ActualHours       float64         `json:"actualHours"`
-	Utilization       float64         `json:"utilization"`
+	ContractEnd       *time.Time      `json:"contractEnd"`
+	// CurrentWage is only set for callers with verguetung.lesen: the wage valid
+	// today, or null without one. Everyone else gets no key at all.
+	CurrentWage  json.RawMessage `json:"currentWage,omitempty"`
+	Active       bool            `json:"active"`
+	ArchivedAt   *time.Time      `json:"archivedAt"`
+	AnonymizedAt *time.Time      `json:"anonymizedAt"`
+	TargetHours  float64         `json:"targetHours"`
+	PlannedHours float64         `json:"plannedHours"`
+	ActualHours  float64         `json:"actualHours"`
+	Utilization  float64         `json:"utilization"`
 }
 
 type Client struct {

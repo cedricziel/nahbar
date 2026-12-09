@@ -530,6 +530,12 @@ func (s *Server) validateAssignment(r *http.Request, req assignmentRequest, excl
 		conflicts = append(conflicts, conflict)
 	}
 
+	if w, err := s.env(r).contractEndWarning(req.EmployeeID, validTo); err != nil {
+		return nil, nil, err
+	} else if w != "" {
+		warnings = append(warnings, w)
+	}
+
 	// The series is judged in the first week it runs: today or later.
 	week := truncateDay(time.Now())
 	if validFrom.After(week) {
