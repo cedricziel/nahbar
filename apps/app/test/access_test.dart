@@ -21,6 +21,43 @@ void main() {
     expect(access.isClient, isFalse);
   });
 
+  test('a team scope changes only the own team, an all scope every team', () {
+    final lead = Access.fromJson(const {
+      'kind': 'personal',
+      'team': 'Team Nord',
+      'permissions': ['dienstplan.lesen:alle', 'dienstplan.bearbeiten:team'],
+      'modules': ['kern', 'einsatzplanung'],
+    });
+    final pdl = Access.fromJson(const {
+      'kind': 'personal',
+      'team': 'Team Nord',
+      'permissions': ['dienstplan.bearbeiten:alle'],
+      'modules': ['kern', 'einsatzplanung'],
+    });
+
+    expect(lead.canChangeFor('dienstplan.bearbeiten', 'Team Nord'), isTrue);
+    expect(lead.canChangeFor('dienstplan.bearbeiten', 'Team Süd'), isFalse);
+    expect(lead.canChangeFor('dienstplan.lesen', 'Team Süd'), isTrue);
+    expect(lead.canChangeFor('abwesenheiten.freigeben', 'Team Nord'), isFalse);
+    expect(pdl.canChangeFor('dienstplan.bearbeiten', 'Team Süd'), isTrue);
+  });
+
+  test('a lead without a team changes nothing, the demo has no team', () {
+    final noTeam = Access.fromJson(const {
+      'kind': 'personal',
+      'team': '',
+      'permissions': ['dienstplan.bearbeiten:team'],
+      'modules': ['kern', 'einsatzplanung'],
+    });
+
+    expect(noTeam.canChangeFor('dienstplan.bearbeiten', 'Team Nord'), isFalse);
+    expect(
+      Access.systemRole('teamleitung')
+          .canChangeFor('dienstplan.bearbeiten', 'Team Süd'),
+      isTrue,
+    );
+  });
+
   test('a permission of a switched-off module does not count', () {
     final access = Access.fromJson(const {
       'kind': 'personal',

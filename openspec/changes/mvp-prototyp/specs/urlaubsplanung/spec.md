@@ -136,8 +136,8 @@ Das System SHALL einen Monatskalender mit Urlauben, offenen Anträgen und Krankm
 
 #### Scenario: Teamkalender öffnen
 
-- **WHEN** eine Teamleitung den Kalender ihres Teams öffnet oder nach einem Team filtert
-- **THEN** sieht sie nur die Abwesenheiten dieses Teams im gewählten Monat
+- **WHEN** eine Teamleitung den Kalender öffnet oder nach einem Team filtert
+- **THEN** steht der Teamfilter auf ihrem Team und zeigt dessen Abwesenheiten im gewählten Monat, und nach der Wahl von „Alle Teams“ oder eines anderen Teams zeigt er die Abwesenheiten dieser Teams
 
 ### Requirement: Stornierung von Urlaub
 

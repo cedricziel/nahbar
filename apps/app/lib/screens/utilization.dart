@@ -56,7 +56,9 @@ class _UtilizationPageState extends State<UtilizationPage> {
     final month = widget.initialMonth ?? DateTime.now();
     _query = UtilizationQuery(
       month: DateTime(month.year, month.month),
-      team: widget.initialTeam,
+      team: widget.initialTeam.isNotEmpty
+          ? widget.initialTeam
+          : _state.teamFilter,
       location: widget.initialLocation,
     );
     _load();
@@ -85,6 +87,7 @@ class _UtilizationPageState extends State<UtilizationPage> {
   }
 
   void _filter(UtilizationQuery query) {
+    _state.rememberTeamFilter(query.team);
     _query = query;
     _load();
   }
@@ -124,6 +127,7 @@ class _UtilizationPageState extends State<UtilizationPage> {
               FilterSearchSelect(
                 key: const Key('team-filter'),
                 label: 'Team',
+                clearLabel: 'Alle Teams',
                 value: _query.team,
                 options: {for (final t in report?.teams ?? const []) t: t},
                 onChanged: (v) => _filter(_query.copyWith(team: v)),
