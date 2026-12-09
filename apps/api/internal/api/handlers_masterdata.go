@@ -19,11 +19,11 @@ const clientSelect = `
 	       COALESCE(c.payer_id::text,''), COALESCE(p.name,''), c.billing_mode, c.assignment_signed,
 	       c.assignment_valid_from, c.assignment_valid_until, c.budget_cents, c.verhinderung_budget_cents, c.relief_in_use, c.status, c.start_date, c.end_date,
 	       c.notes, c.care_hints, c.contacts::text, c.insurance_number, c.archived_at, c.anonymized_at,
-	       COALESCE((SELECT ROUND(SUM(EXTRACT(EPOCH FROM (v.planned_end - v.planned_start)) / 3600.0))
+	       COALESCE((SELECT ROUND(SUM(EXTRACT(EPOCH FROM (v.planned_end - v.planned_start)) / 3600.0)::numeric, 1)
 	                 FROM visits v WHERE v.client_id=c.id AND v.tenant_id=c.tenant_id
 	                 AND v.status IN ('planned','in_progress','completed')
 	                 AND v.planned_start >= date_trunc('month', CURRENT_DATE) AND v.planned_start < date_trunc('month', CURRENT_DATE) + interval '1 month'),0),
-	       COALESCE((SELECT ROUND(SUM(EXTRACT(EPOCH FROM (v.actual_end - v.actual_start)) / 3600.0))
+	       COALESCE((SELECT ROUND(SUM(EXTRACT(EPOCH FROM (v.actual_end - v.actual_start)) / 3600.0)::numeric, 1)
 	                 FROM visits v WHERE v.client_id=c.id AND v.tenant_id=c.tenant_id
 	                 AND v.status='completed' AND v.actual_end IS NOT NULL
 	                 AND v.planned_start >= date_trunc('month', CURRENT_DATE) AND v.planned_start < date_trunc('month', CURRENT_DATE) + interval '1 month'),0),
