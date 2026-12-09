@@ -20,6 +20,12 @@ Das System SHALL Einsätze als Serie mit Kunde, Mitarbeiter, Wochentag, Startzei
 - **WHEN** eine Serie zum 31. des Monats beendet wird
 - **THEN** werden danach keine neuen Termine mehr erzeugt, bestehende Historieneinträge bleiben erhalten
 
+#### Scenario: Serien nach Kunde oder Mitarbeiter filtern
+
+- **WHEN** die Serienliste mit einem Kunden oder einem Mitarbeiter als Filter abgerufen wird
+- **THEN** enthält sie nur die Serien dieses Kunden bzw. Mitarbeiters innerhalb der für den Aufrufer sichtbaren Teams
+- **AND** ein unbekannter Filter oder ein ungültiger Filterwert wird mit einem Fehler abgelehnt, statt ignoriert zu werden
+
 ### Requirement: Wochenansicht
 
 Das System SHALL eine Wochenansicht mit Mitarbeitern als Zeilen und Kalendertagen als Spalten bereitstellen. Einsätze MUST mit Kunde, Zeitraum und Leistungsart sichtbar sein, per Formular angelegt, geändert oder verschoben und nach Team, Mitarbeiter, Kunde, Leistungsart und Status (Entwurf, veröffentlicht, geändert) gefiltert werden können.
