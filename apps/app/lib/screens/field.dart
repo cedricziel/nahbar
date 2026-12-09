@@ -614,21 +614,23 @@ class _FieldVisitCardState extends State<_FieldVisitCard> {
           children: [
             Row(
               children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 7,
-                    vertical: AppSpacing.xs,
-                  ),
-                  decoration: BoxDecoration(
-                    color: color.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    '${timeDe(visit.start)} – ${timeDe(visit.end)}',
-                    style: TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w700,
-                      color: color,
+                Flexible(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: AppSpacing.xs,
+                    ),
+                    decoration: BoxDecoration(
+                      color: color.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      '${timeDe(visit.start)} – ${timeDe(visit.end)} · ${minutesDe(visit.minutes)}',
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                        color: color,
+                      ),
                     ),
                   ),
                 ),
@@ -1053,7 +1055,7 @@ class _WeekVisitRow extends StatelessWidget {
                       color: NahbarColors.teal,
                     ),
                   ),
-                  Text('${visit.minutes} Min.', style: AppText.small),
+                  Text(minutesDe(visit.minutes), style: AppText.small),
                 ],
               ),
             ),
@@ -1433,7 +1435,7 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
                   InfoRow(
                     label: 'Zeitfenster',
                     value:
-                        '${dateDe(visit.start)} · ${visit.start.hour}:${visit.start.minute.toString().padLeft(2, '0')} – ${visit.end.hour}:${visit.end.minute.toString().padLeft(2, '0')}',
+                        '${dateDe(visit.start)} · ${timeDe(visit.start)} – ${timeDe(visit.end)} · ${minutesDe(visit.minutes)}',
                     icon: Icons.schedule_outlined,
                   ),
                   InfoRow(
