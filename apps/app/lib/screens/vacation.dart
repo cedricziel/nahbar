@@ -235,7 +235,10 @@ class _RequestRow extends StatelessWidget {
                 ),
               ),
               if (absence.status == 'requested' &&
-                  appState.can('abwesenheiten.freigeben')) ...[
+                  appState.canChangeFor(
+                    'abwesenheiten.freigeben',
+                    absence.employeeId,
+                  )) ...[
                 OutlinedButton(
                   onPressed: appState.saving(absence.id)
                       ? null
@@ -314,7 +317,10 @@ class _ConflictPanelState extends State<_ConflictPanel> {
 
   /// Only planners see the panel, and only until the absence is over.
   bool get _relevant =>
-      appState.can('abwesenheiten.freigeben') &&
+      appState.canChangeFor(
+        'abwesenheiten.freigeben',
+        widget.absence.employeeId,
+      ) &&
       widget.absence.canCancel(DateUtils.dateOnly(DateTime.now()));
 
   void _load() {
@@ -473,7 +479,7 @@ class _CalendarCard extends StatefulWidget {
 class _CalendarCardState extends State<_CalendarCard> {
   late DateTime _month = _firstOfMonth(widget.initialMonth ?? DateTime.now());
   DateTime? _selected;
-  String? _team;
+  String? _team = appState.teamFilter.isEmpty ? null : appState.teamFilter;
 
   @override
   void initState() {
@@ -539,7 +545,10 @@ class _CalendarCardState extends State<_CalendarCard> {
               value: _team,
               options: {for (final team in teams) team: team},
               clearLabel: 'Alle Teams',
-              onChanged: (value) => setState(() => _team = value),
+              onChanged: (value) {
+                appState.rememberTeamFilter(value ?? '');
+                setState(() => _team = value);
+              },
             ),
             const SizedBox(height: 12),
           ],
@@ -1021,7 +1030,10 @@ class _MobileAbsenceList extends StatelessWidget {
                   style: AppText.small,
                 ),
                 if (a.status == 'requested' &&
-                    appState.can('abwesenheiten.freigeben')) ...[
+                    appState.canChangeFor(
+                      'abwesenheiten.freigeben',
+                      a.employeeId,
+                    )) ...[
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,

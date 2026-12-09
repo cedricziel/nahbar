@@ -96,6 +96,36 @@ class AppState extends ChangeNotifier implements ImportService {
   bool can(String permission, {Scope scope = Scope.eigene}) =>
       access.can(permission, scope: scope);
 
+  /// Whether the session changes things of [employeeId], who may work in
+  /// another team than the session's own.
+  bool canChangeFor(String permission, String? employeeId) {
+    final team = employees.where((e) => e.id == employeeId).firstOrNull?.team;
+    return access.canChangeFor(permission, team ?? '');
+  }
+
+  bool _teamChosen = false;
+  String _teamChoice = '';
+
+  /// The team the schedule, the vacation calendar, the dashboard and the
+  /// utilization start on: the own team for someone who reads every team but
+  /// changes only their own, else all teams. The pick of a team, or of all
+  /// teams, holds until sign-out.
+  String get teamFilter {
+    if (_teamChosen) return _teamChoice;
+    final own = currentUser?.team ?? '';
+    final readsAll = access.can('dienstplan.lesen', scope: Scope.alle);
+    final changesTeam =
+        access.can('dienstplan.bearbeiten') &&
+        !access.can('dienstplan.bearbeiten', scope: Scope.alle);
+    return readsAll && changesTeam ? own : '';
+  }
+
+  /// Remembers the team picked in a filter; empty means all teams.
+  void rememberTeamFilter(String team) {
+    _teamChosen = true;
+    _teamChoice = team;
+  }
+
   /// Whether the session may cancel, correct and add visits after the fact.
   bool get canCorrectVisits => can('einsaetze.korrigieren');
 
@@ -380,6 +410,8 @@ class AppState extends ChangeNotifier implements ImportService {
     workDay = null;
     _clientAbsences.clear();
     currentUser = null;
+    _teamChosen = false;
+    _teamChoice = '';
     scheduleWeek = null;
     planReminder = '';
     _api.token = null;

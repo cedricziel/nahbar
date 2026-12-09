@@ -191,10 +191,7 @@ func TestStoriesTeamuebergreifendeEinsicht(t *testing.T) {
 		}
 	})
 
-	// Story: teamuebergreifende-einsicht: Eigenes Team ist vorausgewählt
-	t.Run("Eigenes Team ist vorausgewählt", func(t *testing.T) {
-		pending(t, "Teamfilter ohne Vorgabe (teamuebergreifende-einsicht, Task 3.1)")
-	})
+	// "Eigenes Team ist vorausgewählt" is an app scenario: apps/app/test/team_insight_test.dart.
 
 	// Story: teamuebergreifende-einsicht: Fremde Serie nur lesen
 	t.Run("Fremde Serie nur lesen", func(t *testing.T) {
