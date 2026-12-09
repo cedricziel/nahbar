@@ -127,6 +127,18 @@ func (e actionEnv) rescheduleVisit(id string, req rescheduleRequest) (visitMoveR
 		return visitMoveResult{}, conflictRefusal(conflicts, warnings)
 	}
 
+	// A double-staffed visit moves for both carers; the other carer must be free too.
+	partner, err := e.partnerVisit(id)
+	if err != nil {
+		return visitMoveResult{}, refuse(http.StatusInternalServerError, "could not load the staffing pair")
+	}
+	if partner != nil && partner.status == "planned" {
+		more, refusal := e.movePartner(partner, start, end, day, clientName)
+		if refusal != nil {
+			return visitMoveResult{}, refusal
+		}
+		warnings = append(warnings, more...)
+	}
 	if _, err := e.Q.Exec(e.Ctx, `
 		UPDATE visits SET planned_start=$1, planned_end=$2, employee_id=$3,
 		       rescheduled_from=COALESCE(rescheduled_from, planned_start::date),

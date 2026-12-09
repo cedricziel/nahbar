@@ -330,10 +330,13 @@ void main() {
         startsWith('Kunde;Ort;Rhythmus;Dauer je Besuch (Min.)'),
       );
       expect(lines, hasLength(4));
-      expect(lines[1], startsWith('Hans Becker;Düsseldorf;14-tägig;;0,0;0,5;'));
+      expect(
+        lines[1],
+        startsWith('Hans Becker;Düsseldorf;14-tägig;;1;0,0;0,5;'),
+      );
       expect(
         lines[3],
-        'Renate Lange;Essen;wöchentlich 2x;90;1,0;2,0;90,0;180,0;1,0;90,0',
+        'Renate Lange;Essen;wöchentlich 2x;90;1;1,0;2,0;90,0;180,0;1,0;90,0',
       );
     });
   });

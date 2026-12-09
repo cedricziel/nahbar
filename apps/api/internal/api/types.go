@@ -206,6 +206,13 @@ type Assignment struct {
 	// second week, counted from AnchorWeek (a Monday, empty when weekly).
 	IntervalWeeks int    `json:"intervalWeeks"`
 	AnchorWeek    string `json:"anchorWeek"`
+	// StaffingPairID is shared by the two series of a double staffing. The
+	// partner is the other carer; PartnerMissing marks a running series whose
+	// second seat is open.
+	StaffingPairID      *string `json:"staffingPairId"`
+	PartnerEmployeeID   *string `json:"partnerEmployeeId"`
+	PartnerEmployeeName *string `json:"partnerEmployeeName"`
+	PartnerMissing      bool    `json:"partnerMissing"`
 }
 
 type ScheduleEmployee struct {
@@ -233,6 +240,11 @@ type ScheduleAssignment struct {
 	ValidTo       string `json:"validTo"`
 	IntervalWeeks int    `json:"intervalWeeks"`
 	AnchorWeek    string `json:"anchorWeek"`
+	// The staffing pair of the series, as on Assignment.
+	StaffingPairID      *string `json:"staffingPairId"`
+	PartnerEmployeeID   *string `json:"partnerEmployeeId"`
+	PartnerEmployeeName *string `json:"partnerEmployeeName"`
+	PartnerMissing      bool    `json:"partnerMissing"`
 	// VisitID and PublishState describe the visit this series produces in the
 	// requested week; the employee is the effective one after a substitution.
 	VisitID            string  `json:"visitId"`
@@ -426,7 +438,14 @@ type Visit struct {
 	// access was told about a substitute; nil until then.
 	ClientInformedAt *time.Time `json:"clientInformedAt,omitempty"`
 	// ClientHasApp reports whether the client's login can receive a notice.
-	ClientHasApp      bool `json:"clientHasApp"`
+	ClientHasApp bool `json:"clientHasApp"`
+	// StaffingPairKey is shared by the visits of a double staffing, one per
+	// carer. Partner is the other carer, null while the seat is open;
+	// PartnerMissing marks a live visit of a pair whose second seat is open.
+	StaffingPairKey   *string       `json:"staffingPairKey"`
+	Partner           *VisitPartner `json:"partner"`
+	PartnerMissing    bool          `json:"partnerMissing"`
+	partnerFirstName  string
 	employeeFirstName string
 	careHints         string
 	clientContacts    []VisitContact

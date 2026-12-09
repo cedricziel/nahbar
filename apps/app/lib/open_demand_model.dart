@@ -15,6 +15,7 @@ class OpenDemand {
     required this.plannedVisits,
     required this.neededMinutes,
     required this.plannedMinutes,
+    this.incompletePairs = 0,
   });
 
   final String clientId;
@@ -27,6 +28,9 @@ class OpenDemand {
   /// Null while the client's demand has no duration.
   final double? neededMinutes;
   final double plannedMinutes;
+
+  /// Double-staffed series of the week that lost one of their two carers.
+  final int incompletePairs;
 
   bool get durationKnown => neededMinutes != null;
 

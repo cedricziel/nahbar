@@ -531,10 +531,29 @@ class Assignment {
     this.clientPhone = '',
     this.clientHasApp = true,
     this.clientInformed = false,
+    this.staffingPairId,
+    this.partnerEmployeeId,
+    this.partnerName = '',
+    this.partnerMissing = false,
   });
   final String id;
   final String clientName;
   String employeeId;
+
+  /// Shared by the two series of a double staffing.
+  final String? staffingPairId;
+
+  /// The other carer of a double staffing; null while the seat is open.
+  final String? partnerEmployeeId;
+  final String partnerName;
+
+  /// A running double staffing whose second seat is open.
+  final bool partnerMissing;
+
+  bool get doubleStaffed => staffingPairId != null;
+
+  /// First name of the other carer, for the chip „2 Kräfte · Sandra“.
+  String get partnerFirstName => partnerName.split(' ').first;
   final int weekday;
   final String start;
   final String end;
@@ -617,6 +636,10 @@ class Assignment {
     clientPhone: clientPhone,
     clientHasApp: clientHasApp,
     clientInformed: clientInformed,
+    staffingPairId: staffingPairId,
+    partnerEmployeeId: partnerEmployeeId,
+    partnerName: partnerName,
+    partnerMissing: partnerMissing,
   );
 }
 
@@ -676,8 +699,30 @@ class Visit {
     this.clientContacts = const [],
     this.clientHasApp = true,
     this.clientInformedAt,
+    this.staffingPairKey,
+    this.partnerName = '',
+    this.partnerMissing = false,
   });
   final String publishState;
+
+  /// Shared by the visits of a double staffing, one per carer.
+  final String? staffingPairKey;
+
+  /// Full name of the other carer of a double staffing; empty while the seat is open.
+  final String partnerName;
+
+  /// A visit of a double staffing whose second seat is open.
+  final bool partnerMissing;
+
+  bool get doubleStaffed => staffingPairKey != null;
+
+  /// „mit Sandra Koch“, or „2. Kraft fehlt“ while the second seat is open;
+  /// empty for a visit one carer serves alone.
+  String get partnerNote => partnerMissing
+      ? '2. Kraft fehlt'
+      : partnerName.isEmpty
+      ? ''
+      : 'mit $partnerName';
 
   /// When the visit was last published; null for a draft or in the demo.
   final DateTime? publishedAt;
@@ -786,6 +831,9 @@ class Visit {
     careHints: careHints,
     teamHint: teamHint,
     clientContacts: clientContacts,
+    staffingPairKey: staffingPairKey,
+    partnerName: partnerName,
+    partnerMissing: partnerMissing,
   );
 }
 

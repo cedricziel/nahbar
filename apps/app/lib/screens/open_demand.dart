@@ -169,6 +169,7 @@ Download _csv(List<OpenDemand> rows, DateTime monday) =>
           'Ort',
           'Rhythmus',
           'Dauer je Besuch (Min.)',
+          'Kräfte',
           'Besuche geplant je Woche',
           'Besuche benötigt je Woche',
           'Minuten geplant je Woche',
@@ -183,6 +184,7 @@ Download _csv(List<OpenDemand> rows, DateTime monday) =>
               row.city,
               row.rhythm,
               row.demand.minutes,
+              row.demand.staff,
               CsvNumber(row.plannedVisits, 1),
               CsvNumber(row.neededVisits, 1),
               CsvNumber(row.plannedMinutes, 1),
@@ -235,6 +237,22 @@ final _columns = [
         ? const StatusChip('Dauer fehlt', NahbarColors.amber)
         : Text('${row.demand.minutes} Min.'),
     compare: (a, b) => (a.demand.minutes ?? 0).compareTo(b.demand.minutes ?? 0),
+  ),
+  NahbarTableColumn<OpenDemand>(
+    id: 'staff',
+    label: 'Kräfte',
+    flex: 2,
+    cell: (_, row) => Wrap(
+      spacing: AppSpacing.xs,
+      runSpacing: AppSpacing.xs,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Text('${row.demand.staff}'),
+        if (row.incompletePairs > 0) const StatusChip.partnerMissing(),
+      ],
+    ),
+    compare: (a, b) => a.demand.staff.compareTo(b.demand.staff),
+    filterValue: (row) => '${row.demand.staff}',
   ),
   NahbarTableColumn<OpenDemand>(
     id: 'visits',

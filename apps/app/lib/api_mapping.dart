@@ -88,6 +88,7 @@ CareDemand? careDemandFromJson(Object? value) {
     visits: (value['visits'] as num?)?.toInt(),
     intervalWeeks: (value['intervalWeeks'] as num?)?.toInt(),
     minutes: (value['minutes'] as num?)?.toInt(),
+    staff: (value['staff'] as num?)?.toInt() == 2 ? 2 : 1,
   );
   return demand.isEmpty ? null : demand;
 }
@@ -101,7 +102,9 @@ OpenDemand openDemandFromJson(Json row) => OpenDemand(
     visits: row.integer('visits'),
     intervalWeeks: row.integer('intervalWeeks'),
     minutes: (row['minutes'] as num?)?.toInt(),
+    staff: row.integer('staff') == 2 ? 2 : 1,
   ),
+  incompletePairs: row.integer('incompletePairs'),
   neededVisits: row.decimal('neededVisitsPerWeek'),
   plannedVisits: row.decimal('plannedVisitsPerWeek'),
   neededMinutes: (row['neededMinutesPerWeek'] as num?)?.toDouble(),
@@ -112,6 +115,7 @@ Json careDemandToJson(CareDemand? demand) => {
   'visits': demand?.visits,
   'intervalWeeks': demand?.intervalWeeks,
   'minutes': demand?.minutes,
+  'staff': demand?.staff ?? 1,
 };
 
 ClientContact _contactFromJson(Json row) => ClientContact(
@@ -318,6 +322,10 @@ Assignment assignmentFromJson(Json row, {int color = 0xFF0F766E}) => Assignment(
   teamHint: row.text('teamHint'),
   clientHasApp: row['clientHasApp'] != false,
   clientInformed: row['clientInformed'] == true,
+  staffingPairId: row.optionalText('staffingPairId'),
+  partnerEmployeeId: row.optionalText('partnerEmployeeId'),
+  partnerName: row.text('partnerEmployeeName'),
+  partnerMissing: row['partnerMissing'] == true,
 );
 
 SubstituteSuggestions substituteSuggestionsFromJson(Json row) =>
@@ -561,7 +569,14 @@ Visit visitFromJson(Json row) => Visit(
   clientContacts: row.rows('clientContacts').map(_contactFromJson).toList(),
   clientHasApp: row['clientHasApp'] != false,
   clientInformedAt: row.timestamp('clientInformedAt'),
+  staffingPairKey: row.optionalText('staffingPairKey'),
+  partnerName: _partnerName(row['partner']),
+  partnerMissing: row['partnerMissing'] == true,
 );
+
+String _partnerName(Object? partner) => partner is Json
+    ? '${partner.text('firstName')} ${partner.text('lastName')}'.trim()
+    : '';
 
 Notice noticeFromJson(Json row) => Notice(
   id: row.text('id'),

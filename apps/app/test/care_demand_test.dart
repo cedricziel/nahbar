@@ -64,6 +64,7 @@ void main() {
         'visits': 1,
         'intervalWeeks': 2,
         'minutes': null,
+        'staff': 1,
       });
     });
   });
