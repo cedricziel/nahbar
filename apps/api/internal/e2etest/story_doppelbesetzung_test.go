@@ -257,7 +257,23 @@ func TestStoriesDoppelbesetzung(t *testing.T) {
 
 	// Story: doppelbesetzung: Doppelbesetzung im Dienstplan
 	t.Run("Doppelbesetzung im Dienstplan", func(t *testing.T) {
-		pending(t, "Dienstplan zeigt keine Doppelbesetzung (doppelbesetzung, Task 5.1)")
+		w := newPlanWorld(t)
+		clientID := w.client(t)["id"].(string)
+		petra, sandra := w.employee(t, "E2E Team"), w.employee(t, "E2E Team")
+		both := w.planDouble(t, clientID, petra, sandra, "10:00", "12:00")
+		half := w.planDouble(t, clientID, petra, sandra, "14:00", "16:00")
+		w.office.must(t, http.StatusNoContent, "DELETE", "/api/v1/assignments/"+half[1]["id"].(string), nil)
+
+		pairID := both[0]["staffingPairId"]
+		for _, series := range both {
+			row := w.scheduleRow(t, series["id"].(string))
+			other := sandra
+			if row["employeeId"] == sandra {
+				other = petra
+			}
+			wantPartner(t, row, pairID, other, w.nameOf(t, other), false)
+		}
+		wantPartner(t, w.scheduleRow(t, half[0]["id"].(string)), half[0]["staffingPairId"], nil, nil, true)
 	})
 
 	// Story: doppelbesetzung: Doppelbesetzten Bedarf einplanen

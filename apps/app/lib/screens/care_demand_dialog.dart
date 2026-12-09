@@ -23,9 +23,13 @@ class CareDemandDraft {
         _ => CareRhythm.none,
       },
       visits = TextEditingController(text: '${demand?.visits ?? 1}'),
-      minutes = TextEditingController(text: demand?.minutes?.toString() ?? '');
+      minutes = TextEditingController(text: demand?.minutes?.toString() ?? ''),
+      needsTwo = demand?.needsTwo ?? false;
 
   CareRhythm rhythm;
+
+  /// The client needs two carers at every visit.
+  bool needsTwo;
   final TextEditingController visits;
   final TextEditingController minutes;
 
@@ -60,6 +64,7 @@ class CareDemandDraft {
         CareRhythm.fortnight => 2,
       },
       minutes: _minutes,
+      staff: needsTwo ? 2 : 1,
     );
     return result.isEmpty ? null : result;
   }
@@ -95,6 +100,19 @@ class CareDemandDraft {
       'Dauer je Besuch in Minuten ($minCareMinutes–$maxCareMinutes)',
       errorText: errorFor('careDemand.minutes'),
       keyboard: TextInputType.number,
+    ),
+    CheckboxListTile(
+      contentPadding: EdgeInsets.zero,
+      controlAffinity: ListTileControlAffinity.leading,
+      title: const Text('Braucht 2 Kräfte'),
+      subtitle: const Text(
+        'Ein Besuch zählt erst, wenn beide Kräfte geplant sind.',
+      ),
+      value: needsTwo,
+      onChanged: (value) {
+        needsTwo = value ?? false;
+        changed();
+      },
     ),
   ];
 }

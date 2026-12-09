@@ -9,14 +9,24 @@ const maxCareVisits = 7;
 /// rhythm is the pair of [visits] per [intervalWeeks]: "wöchentlich 2x" is
 /// (2, 1) and "14-tägig" is (1, 2).
 class CareDemand {
-  const CareDemand({this.visits, this.intervalWeeks, this.minutes});
+  const CareDemand({
+    this.visits,
+    this.intervalWeeks,
+    this.minutes,
+    this.staff = 1,
+  });
 
   final int? visits;
   final int? intervalWeeks;
   final int? minutes;
 
+  /// How many carers a visit needs, 1 or 2.
+  final int staff;
+
+  bool get needsTwo => staff == 2;
+
   bool get isEmpty =>
-      visits == null && intervalWeeks == null && minutes == null;
+      visits == null && intervalWeeks == null && minutes == null && staff == 1;
 
   /// "wöchentlich 2x" or "14-tägig"; null while no rhythm is recorded.
   String? get rhythmLabel => switch ((visits, intervalWeeks)) {
@@ -32,7 +42,8 @@ class CareDemand {
     if (rhythm == null && duration == null) {
       return 'Kein Betreuungsbedarf erfasst';
     }
-    return '${rhythm ?? 'Rhythmus fehlt'}, ${duration ?? 'Dauer fehlt'}';
+    final text = '${rhythm ?? 'Rhythmus fehlt'}, ${duration ?? 'Dauer fehlt'}';
+    return needsTwo ? '$text, 2 Kräfte' : text;
   }
 
   @override
@@ -40,8 +51,9 @@ class CareDemand {
       other is CareDemand &&
       other.visits == visits &&
       other.intervalWeeks == intervalWeeks &&
-      other.minutes == minutes;
+      other.minutes == minutes &&
+      other.staff == staff;
 
   @override
-  int get hashCode => Object.hash(visits, intervalWeeks, minutes);
+  int get hashCode => Object.hash(visits, intervalWeeks, minutes, staff);
 }
