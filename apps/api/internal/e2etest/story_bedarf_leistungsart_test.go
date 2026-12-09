@@ -53,6 +53,40 @@ func setServiceTypeActive(t *testing.T, s *session, id string, active bool) {
 	t.Fatalf("service type %s is not in the catalog", id)
 }
 
+// typedDemandClient creates an E2E client with a care demand of two weekly
+// visits of 90 minutes and the service type; "" leaves the service type empty.
+func (w *planWorld) typedDemandClient(t *testing.T, serviceTypeID string) string {
+	t.Helper()
+	client := newStoryClient()
+	client["status"] = "active"
+	var typeID any
+	if serviceTypeID != "" {
+		typeID = serviceTypeID
+	}
+	client["careDemand"] = demandWithType(2, 1, 90, typeID)
+	return createStoryClient(t, w.office, client)["id"].(string)
+}
+
+// careBody is careSeriesBody without a service type: the office leaves the choice to the demand.
+func (w *planWorld) careBody(employeeID, start string, weekdays ...int) map[string]any {
+	body := w.careSeriesBody(employeeID, start, weekdays...)
+	delete(body, "serviceTypeId")
+	return body
+}
+
+func wantSeriesType(t *testing.T, res response, typeID string, count int) {
+	t.Helper()
+	series := res.items(t)
+	if len(series) != count {
+		t.Fatalf("answer %s, want %d series", res.body, count)
+	}
+	for _, s := range series {
+		if s["serviceTypeId"] != typeID {
+			t.Fatalf("series %v, want the service type %s", s, typeID)
+		}
+	}
+}
+
 func demandWithType(visits, intervalWeeks, minutes, serviceTypeID any) map[string]any {
 	d := demand(visits, intervalWeeks, minutes)
 	d["serviceTypeId"] = serviceTypeID
@@ -166,22 +200,92 @@ func TestStoriesBedarfLeistungsart(t *testing.T) {
 
 	// Story: betreuungsbedarf: Serien übernehmen die Leistungsart
 	t.Run("Serien übernehmen die Leistungsart", func(t *testing.T) {
-		pending(t, "Einplanen ignoriert die Leistungsart des Bedarfs (bedarf-leistungsart, Task 3.1)")
+		w := newPlanWorld(t)
+		alltag := storyServiceType(t, w.office, "Alltagsbegleitung")
+		id := w.typedDemandClient(t, alltag)
+		petra := w.employee(t, "E2E Team")
+		entry := openEntry(t, w.office, w.demandWeek(), id)
+		if entry == nil || entry["serviceTypeId"] != alltag || entry["serviceTypeName"] != serviceTypeNamed(t, w.office, alltag) {
+			t.Fatalf("open demand = %v, want the service type of the demand", entry)
+		}
+
+		res := w.planDemand(t, w.office, id, w.careBody(petra, "10:00", 1, 4))
+
+		res.expectStatus(t, http.StatusCreated)
+		wantSeriesType(t, res, alltag, 2)
+		// A later change of the demand leaves the series alone.
+		other := storyServiceType(t, w.office, "Hauswirtschaft")
+		w.office.must(t, http.StatusOK, "PUT", careDemandPath(id), demandWithType(2, 1, 90, other))
+		for _, s := range w.office.must(t, http.StatusOK, "GET", "/api/v1/assignments?clientId="+id, nil).items(t) {
+			if s["serviceTypeId"] != alltag {
+				t.Fatalf("series %v changed with the demand, want %s", s, alltag)
+			}
+		}
 	})
 
 	// Story: betreuungsbedarf: Abweichende Leistung beim Einplanen
 	t.Run("Abweichende Leistung beim Einplanen", func(t *testing.T) {
-		pending(t, "Einplanen ignoriert die Leistungsart des Bedarfs (bedarf-leistungsart, Task 3.1)")
+		w := newPlanWorld(t)
+		alltag := storyServiceType(t, w.office, "Alltagsbegleitung")
+		hauswirtschaft := storyServiceType(t, w.office, "Hauswirtschaft")
+		id := w.typedDemandClient(t, alltag)
+		petra := w.employee(t, "E2E Team")
+		body := w.careBody(petra, "10:00", 1)
+		body["serviceTypeId"] = hauswirtschaft
+
+		res := w.planDemand(t, w.office, id, body)
+
+		res.expectStatus(t, http.StatusCreated)
+		wantSeriesType(t, res, hauswirtschaft, 1)
+		if got := storedDemandMap(t, w.office, id); got["serviceTypeId"] != alltag {
+			t.Fatalf("care demand = %v, want the service type unchanged", got)
+		}
+		wantCoverage(t, openEntry(t, w.office, w.demandWeek(), id), 1, 2, 90, 180.0)
+		// The missing visit keeps the service type of the demand.
+		rest := w.planDemand(t, w.office, id, w.careBody(petra, "10:00", 4))
+		rest.expectStatus(t, http.StatusCreated)
+		wantSeriesType(t, rest, alltag, 1)
 	})
 
 	// Story: betreuungsbedarf: Einplanen ohne Leistungsart am Bedarf
 	t.Run("Einplanen ohne Leistungsart am Bedarf", func(t *testing.T) {
-		pending(t, "Einplanen ignoriert die Leistungsart des Bedarfs (bedarf-leistungsart, Task 3.1)")
+		w := newPlanWorld(t)
+		id := w.typedDemandClient(t, "")
+		petra := w.employee(t, "E2E Team")
+		if entry := openEntry(t, w.office, w.demandWeek(), id); entry == nil || entry["serviceTypeId"] != nil || entry["serviceTypeName"] != nil {
+			t.Fatalf("open demand = %v, want no service type", entry)
+		}
+
+		res := w.planDemand(t, w.office, id, w.careBody(petra, "10:00", 1))
+
+		if res.status != http.StatusUnprocessableEntity || res.object(t)["error"] != "Bitte eine Leistung wählen" {
+			t.Fatalf("answer %d %s, want 422 \"Bitte eine Leistung wählen\"", res.status, res.body)
+		}
+		wantCoverage(t, openEntry(t, w.office, w.demandWeek(), id), 0, 2, 0, 180.0)
 	})
 
 	// Story: betreuungsbedarf: Inaktive Leistungsart am Bedarf
 	t.Run("Inaktive Leistungsart am Bedarf", func(t *testing.T) {
-		pending(t, "Einplanen ignoriert die Leistungsart des Bedarfs (bedarf-leistungsart, Task 3.1)")
+		w := newPlanWorld(t)
+		alltag := storyServiceType(t, w.office, "Alltagsbegleitung")
+		other := storyServiceType(t, w.office, "Hauswirtschaft")
+		id := w.typedDemandClient(t, alltag)
+		petra := w.employee(t, "E2E Team")
+		setServiceTypeActive(t, w.office, alltag, false)
+
+		if got := storedDemandMap(t, w.office, id); got["serviceTypeId"] != alltag || got["serviceTypeActive"] != false {
+			t.Fatalf("care demand = %v, want the inactive service type shown", got)
+		}
+		res := w.planDemand(t, w.office, id, w.careBody(petra, "10:00", 1))
+		if res.status != http.StatusUnprocessableEntity || res.object(t)["error"] != "Bitte eine Leistung wählen" {
+			t.Fatalf("answer %d %s, want 422 without a service type", res.status, res.body)
+		}
+
+		body := w.careBody(petra, "10:00", 1)
+		body["serviceTypeId"] = other
+		res = w.planDemand(t, w.office, id, body)
+		res.expectStatus(t, http.StatusCreated)
+		wantSeriesType(t, res, other, 1)
 	})
 
 	// Story: betreuungsbedarf: Leistungsart im offenen Bedarf

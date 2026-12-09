@@ -46,12 +46,14 @@ type careClient struct {
 func (s *Server) loadCareClient(r *http.Request, id string) (careClient, error) {
 	var c careClient
 	err := s.q(r).QueryRow(r.Context(), `
-		SELECT status, care_visits, care_interval_weeks, care_minutes, care_staff,
-		       ARRAY(SELECT x::text FROM unnest(preferred_employee_ids) x),
-		       ARRAY(SELECT x::text FROM unnest(excluded_employee_ids) x)
-		FROM clients WHERE tenant_id=$1 AND id=$2 AND archived_at IS NULL`,
+		SELECT c.status, c.care_visits, c.care_interval_weeks, c.care_minutes, c.care_staff, c.care_service_type_id::text, st.active,
+		       ARRAY(SELECT x::text FROM unnest(c.preferred_employee_ids) x),
+		       ARRAY(SELECT x::text FROM unnest(c.excluded_employee_ids) x)
+		FROM clients c LEFT JOIN service_types st ON st.tenant_id=c.tenant_id AND st.id=c.care_service_type_id
+		WHERE c.tenant_id=$1 AND c.id=$2 AND c.archived_at IS NULL`,
 		claimsFrom(r.Context()).TenantID, id).
-		Scan(&c.status, &c.demand.Visits, &c.demand.IntervalWeeks, &c.demand.Minutes, &c.demand.Staff, &c.preferred, &c.exclude)
+		Scan(&c.status, &c.demand.Visits, &c.demand.IntervalWeeks, &c.demand.Minutes, &c.demand.Staff,
+			&c.demand.ServiceTypeID, &c.demand.ServiceTypeActive, &c.preferred, &c.exclude)
 	return c, err
 }
 
@@ -263,7 +265,13 @@ func (s *Server) createCareSeries(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not load client")
 		return
 	}
+	if in.ServiceTypeID == "" && client.demand.ServiceTypeID != nil && client.demand.ServiceTypeActive != nil && *client.demand.ServiceTypeActive {
+		in.ServiceTypeID = *client.demand.ServiceTypeID
+	}
 	reqs, problem := client.requests(id, in)
+	if problem == "" && in.ServiceTypeID == "" {
+		problem = "Bitte eine Leistung wählen"
+	}
 	if problem != "" {
 		writeCareProblem(w, http.StatusUnprocessableEntity, problem)
 		return
