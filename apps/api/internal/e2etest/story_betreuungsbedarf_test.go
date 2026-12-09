@@ -347,6 +347,15 @@ func TestStoriesBetreuungsbedarf(t *testing.T) {
 		wantCoverage(t, openEntry(t, w.office, w.demandWeek(), id), 1, 1, 90, 120.0)
 	})
 
+	// Story: betreuungsbedarf: Eine lange Serie ersetzt keine zwei Besuche
+	t.Run("Eine lange Serie ersetzt keine zwei Besuche", func(t *testing.T) {
+		w := newPlanWorld(t)
+		id := w.demandClient(t, "active", 2, 1, 90)
+		w.demandSeries(t, seriesSpec{clientID: id, employeeID: w.employee(t, "E2E Team"), weekday: 1, start: "10:00", end: "13:00"})
+
+		wantCoverage(t, openEntry(t, w.office, w.demandWeek(), id), 1, 2, 180, 180.0)
+	})
+
 	// Story: betreuungsbedarf: Liste aktualisiert sich
 	t.Run("Liste aktualisiert sich", func(t *testing.T) {
 		w := newPlanWorld(t)
