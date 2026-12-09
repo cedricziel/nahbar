@@ -11,7 +11,7 @@ Jede Gruppe ist ein PR unter etwa 500 Zeilen, in dieser Reihenfolge. Jeder Build
 
 Beginnt erst, wenn keine andere Import-Aufgabe (`bedarf-leistungsart` Task 2, `serienimport-14-taegig` Task 1) offen ist.
 
-- [ ] 2.1 `csvimport.Euro` mit Tabellentest; vier Mitarbeiterfelder und zwei Kundenfelder; Berechtigungsprüfung für Lohnfelder; `matthias_beispieldaten_test.go` ohne die Lücken „Befristet bis“ und „Gesamtlohn“. Verifikation: Story-Tests der Anforderung „Lohn und Befristung importieren“ sowie „Entlastungsbetrag importieren“ und „Unlesbare Nutzung im Import“ laufen ohne `pending`, mit `testdata/matthias/matthias-testdaten.xlsx` und den CSV-Fassungen.
+- [x] 2.1 `csvimport.Euro` mit Tabellentest; vier Mitarbeiterfelder und zwei Kundenfelder; Berechtigungsprüfung für Lohnfelder; `matthias_beispieldaten_test.go` ohne die Lücken „Befristet bis“ und „Gesamtlohn“. Verifikation: Story-Tests der Anforderung „Lohn und Befristung importieren“ sowie „Entlastungsbetrag importieren“ und „Unlesbare Nutzung im Import“ laufen ohne `pending`, mit `testdata/matthias/matthias-testdaten.xlsx` und den CSV-Fassungen.
 
 ## 3. App
 

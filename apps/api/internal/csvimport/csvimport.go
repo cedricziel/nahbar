@@ -9,6 +9,7 @@ import (
 	"encoding/csv"
 	"errors"
 	"fmt"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -256,4 +257,33 @@ func Clock(value string) (string, error) {
 		return "", fmt.Errorf("%q ist keine Uhrzeit (erwartet HH:MM)", value)
 	}
 	return fmt.Sprintf("%02d:%02d", hour, minute), nil
+}
+
+// euroPattern is a German amount: digits with optional thousands dots and up
+// to two decimals after the comma. "15.60" is no amount: a dot always groups
+// three digits.
+var euroPattern = regexp.MustCompile(`^(\d{1,3}(\.\d{3})+|\d+)(,\d{1,2})?$`)
+
+// Euro parses a German amount in euros ("15,00", "1.690,00", "15,00 €", "15")
+// into cents. It refuses zero, negative amounts and more than two decimals.
+func Euro(value string) (int, error) {
+	text := strings.NewReplacer(" ", "", " ", "", "€", "", "EUR", "", "eur", "").Replace(value)
+	if !euroPattern.MatchString(text) {
+		return 0, fmt.Errorf("%q ist kein Betrag", value)
+	}
+	whole, fraction, _ := strings.Cut(strings.ReplaceAll(text, ".", ""), ",")
+	euros, err := strconv.Atoi(whole)
+	if err != nil {
+		return 0, fmt.Errorf("%q ist kein Betrag", value)
+	}
+	cents := 0
+	if fraction != "" {
+		if cents, err = strconv.Atoi((fraction + "0")[:2]); err != nil {
+			return 0, fmt.Errorf("%q ist kein Betrag", value)
+		}
+	}
+	if total := euros*100 + cents; total > 0 {
+		return total, nil
+	}
+	return 0, fmt.Errorf("%q ist kein Betrag über null", value)
 }

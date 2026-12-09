@@ -20,6 +20,13 @@ func TestSuggestMappingKnowsGermanHeaderVariants(t *testing.T) {
 		{"employees", []string{"Urlaubstage (5-Tage-Woche)", "Stunden/Woche", "Eintritt", "Tel."},
 			map[string]string{"vacationDays": "Urlaubstage (5-Tage-Woche)", "weeklyHours": "Stunden/Woche",
 				"startDate": "Eintritt", "phone": "Tel."}},
+		{"employees", []string{"Befristet bis", "Gesamtlohn €/Std.", "Lohn gültig ab"},
+			map[string]string{"contractEnd": "Befristet bis", "hourlyWage": "Gesamtlohn €/Std.", "wageValidFrom": "Lohn gültig ab"}},
+		{"employees", []string{"Vertragsende", "Lohn €/Std.", "Gehalt", "Lohn ab"},
+			map[string]string{"contractEnd": "Vertragsende", "hourlyWage": "Lohn €/Std.", "monthlySalary": "Gehalt", "wageValidFrom": "Lohn ab"}},
+		{"clients", []string{"Entlastungsbetrag genutzt", "Entlastungsbetrag (€/Monat)"},
+			map[string]string{"reliefInUse": "Entlastungsbetrag genutzt", "reliefAmount": "Entlastungsbetrag (€/Monat)"}},
+		{"clients", []string{"45b genutzt", "Betrag 45b"}, map[string]string{"reliefInUse": "45b genutzt", "reliefAmount": "Betrag 45b"}},
 	}
 	for _, c := range cases {
 		got := importKindByKey(c.kind).suggestMapping(c.columns)
@@ -36,7 +43,7 @@ func TestSuggestMappingKnowsGermanHeaderVariants(t *testing.T) {
 
 func TestSuggestMappingLeavesComputedAndRelativeAddressColumnsAlone(t *testing.T) {
 	columns := []string{"Alter (08.12.2026)", "Rechnerische Monatsstunden", "Rechnerischer Monatsbruttolohn €",
-		"Gesamtlohn €/Std.", "Straße Angehöriger", "Ort Angehöriger", "Monatsbrutto"}
+		"Grundlohn €/Std.", "Zulage §45b €/Std.", "Straße Angehöriger", "Ort Angehöriger"}
 	for _, key := range importKindOrder {
 		if got := importKindByKey(key).suggestMapping(columns); len(got) != 0 {
 			t.Fatalf("%s suggests %v for computed or relative address columns", key, got)

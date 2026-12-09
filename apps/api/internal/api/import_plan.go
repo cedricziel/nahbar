@@ -3,6 +3,7 @@ package api
 import (
 	"encoding/base64"
 	"errors"
+	"fmt"
 	"net/http"
 	"sort"
 	"strconv"
@@ -91,8 +92,15 @@ type plannedClient struct {
 }
 
 type plannedEmployee struct {
-	row int
-	req employeeRequest
+	row  int
+	req  employeeRequest
+	wage *plannedWage
+}
+
+// plannedWage is the first wage entry an imported employee gets.
+type plannedWage struct {
+	validFrom       string
+	hourly, monthly *int
 }
 
 type plannedAssignment struct {
@@ -131,6 +139,8 @@ type importPlan struct {
 	assignments []plannedAssignment
 	slots       []plannedSlot
 	payers      payerIndex
+	// reliefRate is the monthly Entlastungsbetrag valid on the import day.
+	reliefRate int
 }
 
 func (p *importPlan) addIssue(row int, column, reason string) {
@@ -232,13 +242,21 @@ func (s *Server) planImport(r *http.Request, kind *importKind, req importRequest
 		}
 	}
 	mapping, missing := kind.resolveMapping(table.Columns, wanted)
+	mayImportWages := can(claimsFrom(r.Context()), "verguetung.bearbeiten")
+	if kind.Key == "employees" && !mayImportWages {
+		for _, field := range wageImportFields {
+			if mapping[field] != "" {
+				return nil, errImportWageDenied
+			}
+		}
+	}
 	for _, field := range importSortedKeys(wanted) {
 		if _, ok := mapping[field]; !ok && wanted[field] != "" {
 			blocked[field] = true
 		}
 	}
 	for field, column := range kind.suggestMapping(table.Columns) {
-		if _, set := mapping[field]; set || blocked[field] {
+		if _, set := mapping[field]; set || blocked[field] || (isWageImportField(field) && !mayImportWages) {
 			continue
 		}
 		mapping[field] = column
@@ -258,6 +276,13 @@ func (s *Server) planImport(r *http.Request, kind *importKind, req importRequest
 		if p.payers, err = s.loadPayerIndex(r); err != nil {
 			return nil, err
 		}
+	}
+	if kind.Key == "clients" && mapping["reliefAmount"] != "" {
+		schedules, err := budgetSchedules(r.Context(), s.q(r), claimsFrom(r.Context()).TenantID)
+		if err != nil {
+			return nil, err
+		}
+		p.reliefRate = schedules["entlastung"].At(budgetToday())
 	}
 	for i, raw := range table.Rows {
 		row := kind.readRow(i+1, raw, mapping, table.Columns)
@@ -342,6 +367,7 @@ func (p *importPlan) planClient(r *http.Request, row importRow) {
 	}
 	rhythm := row.get("careRhythm")
 	req.CareDemand = p.careDemand(row, rhythm, row.get("careMinutes"))
+	p.planRelief(row, &req)
 	req.normalize()
 	p.addFieldIssues(row.Number, validateClient(req))
 
@@ -363,25 +389,53 @@ func (p *importPlan) planClient(r *http.Request, row importRow) {
 		}
 	}
 	p.keepPreview(map[string]string{
-		"Nachname":           req.LastName,
-		"Vorname":            req.FirstName,
-		"Geburtsdatum":       req.BirthDate,
-		"Pflegegrad":         strconv.Itoa(req.CareLevel),
-		"Straße":             req.Street,
-		"PLZ":                req.Zip,
-		"Ort":                req.City,
-		"Telefon":            req.Phone,
-		"E-Mail":             req.Email,
-		"Versichertennummer": req.InsuranceNumber,
-		"Kostenträger":       payerName,
-		"Kontakt":            contactName,
-		"Beginn":             req.StartDate,
-		"Ende":               derefString(req.EndDate),
-		"Notizen":            req.Notes,
-		"Besuchsrhythmus":    careRhythmLabel(req.CareDemand),
-		"Dauer je Besuch":    careMinutesLabel(req.CareDemand),
+		"Nachname":                  req.LastName,
+		"Vorname":                   req.FirstName,
+		"Geburtsdatum":              req.BirthDate,
+		"Pflegegrad":                strconv.Itoa(req.CareLevel),
+		"Straße":                    req.Street,
+		"PLZ":                       req.Zip,
+		"Ort":                       req.City,
+		"Telefon":                   req.Phone,
+		"E-Mail":                    req.Email,
+		"Versichertennummer":        req.InsuranceNumber,
+		"Kostenträger":              payerName,
+		"Kontakt":                   contactName,
+		"Beginn":                    req.StartDate,
+		"Ende":                      derefString(req.EndDate),
+		"Notizen":                   req.Notes,
+		"Besuchsrhythmus":           careRhythmLabel(req.CareDemand),
+		"Dauer je Besuch":           careMinutesLabel(req.CareDemand),
+		"Entlastungsbetrag genutzt": reliefLabel(req.ReliefInUse),
+		"Entlastungsbetrag":         reliefAmountLabel(req.BudgetCents),
 	})
 	p.clients = append(p.clients, plannedClient{row: row.Number, req: req})
+}
+
+// planRelief reads the use of the Entlastungsbetrag and a monthly amount that
+// differs from the rate valid today; an amount equal to the rate is no own amount.
+func (p *importPlan) planRelief(row importRow, req *clientRequest) {
+	if raw := strings.ToLower(row.get("reliefInUse")); raw != "" {
+		switch raw {
+		case "ja", "x", "true", "1":
+			use := true
+			req.ReliefInUse = &use
+		case "nein", "false", "0":
+			use := false
+			req.ReliefInUse = &use
+		default:
+			p.addIssue(row.Number, p.kind.column(p.mapping, "reliefInUse"), "Bitte ja oder nein angeben")
+		}
+	}
+	if raw := row.get("reliefAmount"); raw != "" {
+		cents, err := csvimport.Euro(raw)
+		switch {
+		case err != nil:
+			p.addIssue(row.Number, p.kind.column(p.mapping, "reliefAmount"), "Ungültiger Betrag (erwartet z. B. 131,00)")
+		case cents != p.reliefRate:
+			req.BudgetCents = &cents
+		}
+	}
 }
 
 func (s *Server) clientImportDuplicate(r *http.Request, req clientRequest) (bool, error) {
@@ -442,7 +496,7 @@ func (p *importPlan) planEmployee(r *http.Request, row importRow) {
 		}
 		req.VacationDays = days
 	}
-	for _, field := range []string{"startDate", "exitDate"} {
+	for _, field := range []string{"startDate", "exitDate", "contractEnd"} {
 		raw := row.get(field)
 		if raw == "" {
 			continue
@@ -453,12 +507,16 @@ func (p *importPlan) planEmployee(r *http.Request, row importRow) {
 			continue
 		}
 		value := parsed.Format(dayLayout)
-		if field == "startDate" {
+		switch field {
+		case "startDate":
 			req.StartDate = value
-		} else {
+		case "exitDate":
 			req.ExitDate = &value
+		default:
+			req.ContractEnd = &value
 		}
 	}
+	wage := p.plannedWage(row, req.StartDate)
 	if req.Email == "" {
 		p.addIssue(row.Number, p.kind.column(p.mapping, "email"), "Pflichtfeld")
 	}
@@ -484,8 +542,65 @@ func (p *importPlan) planEmployee(r *http.Request, row importRow) {
 		"Standort":          req.Location,
 		"Beginn":            req.StartDate,
 		"Austrittsdatum":    derefString(req.ExitDate),
+		"Befristet bis":     derefString(req.ContractEnd),
+		"Stundenlohn":       wage.label(func(w *plannedWage) *int { return w.hourly }),
+		"Monatsgehalt":      wage.label(func(w *plannedWage) *int { return w.monthly }),
+		"Lohn gültig ab":    wage.validFromLabel(),
 	})
-	p.employees = append(p.employees, plannedEmployee{row: row.Number, req: req})
+	p.employees = append(p.employees, plannedEmployee{row: row.Number, req: req, wage: wage})
+}
+
+// plannedWage reads the wage columns of a row. A wage without "Lohn gültig ab"
+// counts from the start date, and without one from the day of the import.
+func (p *importPlan) plannedWage(row importRow, startDate string) *plannedWage {
+	wage := &plannedWage{}
+	for _, field := range []struct {
+		key    string
+		target **int
+	}{{"hourlyWage", &wage.hourly}, {"monthlySalary", &wage.monthly}} {
+		raw := row.get(field.key)
+		if raw == "" {
+			continue
+		}
+		cents, err := csvimport.Euro(raw)
+		if err != nil {
+			p.addIssue(row.Number, p.kind.column(p.mapping, field.key), "Ungültiger Betrag (erwartet z. B. 15,00)")
+			continue
+		}
+		*field.target = &cents
+	}
+	if wage.hourly == nil && wage.monthly == nil {
+		return nil
+	}
+	wage.validFrom = startDate
+	if wage.validFrom == "" {
+		wage.validFrom = today()
+	}
+	if raw := row.get("wageValidFrom"); raw != "" {
+		parsed, err := csvimport.Date(raw)
+		if err != nil {
+			p.addIssue(row.Number, p.kind.column(p.mapping, "wageValidFrom"), "Ungültiges Datum (erwartet TT.MM.JJJJ)")
+		} else {
+			wage.validFrom = parsed.Format(dayLayout)
+		}
+	}
+	return wage
+}
+
+// label shows one amount of the wage in the preview, in euros.
+func (w *plannedWage) label(amount func(*plannedWage) *int) string {
+	if w == nil || amount(w) == nil {
+		return ""
+	}
+	cents := *amount(w)
+	return fmt.Sprintf("%d,%02d", cents/100, cents%100)
+}
+
+func (w *plannedWage) validFromLabel() string {
+	if w == nil {
+		return ""
+	}
+	return w.validFrom
 }
 
 func (p *importPlan) employeeFileDuplicate(email string) bool {
@@ -821,3 +936,20 @@ func (s *Server) resolveImportServiceType(r *http.Request, value string) (string
 }
 
 func sortStrings(values []string) { sort.Strings(values) }
+
+func reliefLabel(use *bool) string {
+	switch {
+	case use == nil:
+		return ""
+	case *use:
+		return "ja"
+	}
+	return "nein"
+}
+
+func reliefAmountLabel(cents *int) string {
+	if cents == nil {
+		return ""
+	}
+	return fmt.Sprintf("%d,%02d", *cents/100, *cents%100)
+}
