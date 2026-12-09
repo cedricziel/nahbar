@@ -14,7 +14,7 @@ Beginnt erst, wenn keine andere Import-Aufgabe (`serienimport-14-taegig`, `impor
 
 ## 3. Einplanen und offener Bedarf, API
 
-- [ ] 3.1 `serviceTypeId` optional in `POST /clients/{id}/care-demand/series` mit Vorgabe aus dem Bedarf; Leistungsart in `GET /care-demand/open`. Verifikation: Story-Tests „Serien übernehmen die Leistungsart“, „Abweichende Leistung beim Einplanen“, „Einplanen ohne Leistungsart am Bedarf“ und „Inaktive Leistungsart am Bedarf“ (API-Teil) laufen ohne `pending`; die Story-Tests von „Bedarf in Serien einplanen“ bleiben grün.
+- [x] 3.1 `serviceTypeId` optional in `POST /clients/{id}/care-demand/series` mit Vorgabe aus dem Bedarf; Leistungsart in `GET /care-demand/open`. Verifikation: Story-Tests „Serien übernehmen die Leistungsart“, „Abweichende Leistung beim Einplanen“, „Einplanen ohne Leistungsart am Bedarf“ und „Inaktive Leistungsart am Bedarf“ (API-Teil) laufen ohne `pending`; die Story-Tests von „Bedarf in Serien einplanen“ bleiben grün.
 
 ## 4. App
 
