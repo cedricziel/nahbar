@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../app_state.dart';
 import '../care_demand_model.dart';
 import '../models.dart';
+import '../search_select.dart';
 import 'form_dialog.dart';
 
 const careMinutesMessage =
@@ -24,9 +25,11 @@ class CareDemandDraft {
       },
       visits = TextEditingController(text: '${demand?.visits ?? 1}'),
       minutes = TextEditingController(text: demand?.minutes?.toString() ?? ''),
-      needsTwo = demand?.needsTwo ?? false;
+      needsTwo = demand?.needsTwo ?? false,
+      serviceTypeId = demand?.serviceTypeId;
 
   CareRhythm rhythm;
+  String? serviceTypeId;
 
   /// The client needs two carers at every visit.
   bool needsTwo;
@@ -54,9 +57,20 @@ class CareDemandDraft {
       'careDemand.minutes': careMinutesMessage,
   };
 
+  /// The catalog entries to choose from: the active ones and the one the
+  /// demand already has, which may have been switched off since.
+  List<ServiceType> get _choices => [
+    for (final item in appState.serviceTypes)
+      if (item.active || item.id == serviceTypeId) item,
+  ];
+
   /// What the fields say; null while they are all empty.
   CareDemand? get demand {
+    final service = _choices.where((s) => s.id == serviceTypeId).firstOrNull;
     final result = CareDemand(
+      serviceTypeId: serviceTypeId,
+      serviceTypeName: service?.name,
+      serviceTypeActive: service?.active ?? true,
       visits: rhythm == CareRhythm.none ? null : _visits,
       intervalWeeks: switch (rhythm) {
         CareRhythm.none => null,
@@ -72,6 +86,29 @@ class CareDemandDraft {
   /// The form fields; [changed] rebuilds the form, [errorFor] gives the
   /// message of a field the form marks as wrong.
   List<Widget> fields(
+    VoidCallback changed,
+    String? Function(String field) errorFor,
+  ) => [
+    ..._rhythmFields(changed, errorFor),
+    if (appState.serviceTypes.isNotEmpty)
+      SearchSelect<ServiceType>(
+        key: const Key('care-service-type'),
+        label: 'Leistungsart',
+        value: _choices.where((s) => s.id == serviceTypeId).firstOrNull,
+        options: {
+          for (final item in _choices)
+            item: item.active ? item.name : '${item.name} (inaktiv)',
+        },
+        clearLabel: 'Nicht erfasst',
+        errorText: errorFor('careDemand.serviceTypeId'),
+        onChanged: (item) {
+          serviceTypeId = item?.id;
+          changed();
+        },
+      ),
+  ];
+
+  List<Widget> _rhythmFields(
     VoidCallback changed,
     String? Function(String field) errorFor,
   ) => [
