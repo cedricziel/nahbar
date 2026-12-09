@@ -191,7 +191,8 @@ Ablauf:
    **eine** Operation gleichzeitig: nach dem Pull warten, bis der Job
    `SUCCESS` ist, erst dann Redeploy/Start.
 4. Prüfen: `https://nahbar.58lab.org/healthz` und `/readyz` liefern 200,
-   danach ein Login-Smoke.
+   danach ein Login-Smoke. `curl -fsS https://nahbar.58lab.org/readyz` muss in
+   `commit` den SHA von `main` nennen; sonst läuft noch ein älteres Image.
 
 Migration und Seed laufen bei jedem Deploy als einmalige Dienste vor der API.
 `IMAGE_TAG=main` folgt dem neuesten Stand; `pull_policy: always` in der
