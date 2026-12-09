@@ -84,7 +84,10 @@ func TestClientUserSeesOnlyOwnData(t *testing.T) {
 	}
 }
 
-func TestTeamLeadStaysInOwnTeam(t *testing.T) {
+// A team lead reads the schedule, visits, absences and utilization of every
+// team (teamuebergreifende-einsicht), but trips, travel statements and
+// attachments stay in the team, and every change stays in the team.
+func TestTeamLeadReadsAllTeamsAndChangesOnlyTheOwn(t *testing.T) {
 	a, _ := tenants(t)
 	lead := a.user(t, "teamlead")
 	teams := map[string]string{}
@@ -93,11 +96,18 @@ func TestTeamLeadStaysInOwnTeam(t *testing.T) {
 	}
 	inTeam := func(employeeID any) bool { id, _ := employeeID.(string); return teams[id] == lead.team }
 
-	for _, path := range []string{
-		"/api/v1/visits?limit=2000", "/api/v1/assignments", "/api/v1/trips", "/api/v1/travel-statements",
-		"/api/v1/absences", "/api/v1/utilization",
-	} {
+	for _, path := range []string{"/api/v1/trips", "/api/v1/travel-statements"} {
 		assertOnly(t, lead, path, "employeeId", inTeam)
+	}
+	for _, path := range []string{"/api/v1/visits?limit=2000", "/api/v1/assignments", "/api/v1/absences", "/api/v1/utilization"} {
+		assertSome(t, lead, path, func(item map[string]any) bool { return !inTeam(item["employeeId"]) })
+	}
+	foreignRow := false
+	for _, e := range lead.get(t, "/api/v1/schedule").json(t)["employees"].([]any) {
+		foreignRow = foreignRow || !inTeam(e.(map[string]any)["id"])
+	}
+	if !foreignRow {
+		t.Error("GET /api/v1/schedule as team lead lists no employee of another team")
 	}
 	dashboard := lead.get(t, "/api/v1/dashboard").json(t)
 	for _, field := range []string{"openInvoices", "openInvoiceCents", "revenueCents"} {
@@ -117,16 +127,23 @@ func TestTeamLeadStaysInOwnTeam(t *testing.T) {
 		t.Skip("tenant A has no employee outside the team lead's team")
 	}
 	foreignVisits := otherEmployeesVisits(t, a, func(v map[string]any) bool { return !inTeam(v["employeeId"]) })
+	for _, path := range []string{"/api/v1/utilization/" + foreignEmployee, "/api/v1/employees/" + foreignEmployee} {
+		if res := lead.do(t, "GET", path, nil); res.status != http.StatusOK {
+			t.Errorf("GET %s as team lead: status %d, want 200: %s", path, res.status, res.body)
+		}
+	}
 	probes := []probe{
-		{"GET", "/api/v1/utilization/" + foreignEmployee, nil},
 		{"POST", "/api/v1/assignments", map[string]any{
 			"clientId": a.first(t, "client"), "employeeId": foreignEmployee, "serviceTypeId": a.first(t, "serviceType"),
 			"weekday": 7, "startTime": "05:00", "endTime": "05:30", "validFrom": "2030-01-07", "active": true,
 		}},
 	}
 	for _, id := range foreignVisits {
+		if res := lead.do(t, "GET", "/api/v1/visits/"+id, nil); res.status != http.StatusOK {
+			t.Errorf("GET /api/v1/visits/%s as team lead: status %d, want 200: %s", id, res.status, res.body)
+		}
 		probes = append(probes,
-			probe{"GET", "/api/v1/visits/" + id, nil},
+			probe{"GET", "/api/v1/visits/" + id + "/attachments", nil},
 			probe{"POST", "/api/v1/visits/" + id + "/checkin", map[string]any{}},
 			probe{"POST", "/api/v1/visits/" + id + "/checkout", map[string]any{}},
 			probe{"POST", "/api/v1/visits/" + id + "/substitute", map[string]any{"employeeId": foreignEmployee}},
@@ -145,17 +162,29 @@ func TestTeamLeadStaysInOwnTeam(t *testing.T) {
 			break
 		}
 	}
-	for _, kind := range []struct{ list, action string }{
-		{"/api/v1/absences", "approve"}, {"/api/v1/absences", "reject"},
-		{"/api/v1/trips", "discard"}, {"/api/v1/travel-statements", "approve"},
+	for _, kind := range []struct {
+		list, action string
+		body         map[string]any
+	}{
+		{"/api/v1/absences", "approve", nil}, {"/api/v1/absences", "reject", map[string]any{"reason": "security probe"}},
+		{"/api/v1/trips", "discard", map[string]any{"reason": "security probe"}}, {"/api/v1/trips", "correct", map[string]any{"distanceKm": 1.0, "reason": "security probe"}},
+		{"/api/v1/travel-statements", "approve", nil}, {"/api/v1/travel-statements", "reject", map[string]any{"reason": "security probe"}},
 	} {
 		for _, item := range a.office().get(t, kind.list).items(t) {
 			if !inTeam(item["employeeId"]) {
-				probes = append(probes, probe{"POST", kind.list + "/" + item["id"].(string) + "/" + kind.action, map[string]any{"reason": "security probe"}})
+				probes = append(probes, probe{"POST", kind.list + "/" + item["id"].(string) + "/" + kind.action, kind.body})
 				break
 			}
 		}
 	}
+	for _, item := range a.office().get(t, "/api/v1/work-days").items(t) {
+		if !inTeam(item["employeeId"]) {
+			probes = append(probes, probe{"PUT", "/api/v1/work-days/" + item["id"].(string), map[string]any{"startOrt": "office", "reason": "security probe"}})
+			break
+		}
+	}
+	probes = append(probes,
+		probe{"POST", "/api/v1/travel-statements/generate", map[string]any{"employeeId": foreignEmployee, "month": "2030-05"}})
 	// Logins outside the team: the office's own and those of other teams' staff.
 	for _, u := range a.office().get(t, "/api/v1/users").items(t) {
 		if u["email"] != lead.email && (u["employeeId"] == nil || !inTeam(u["employeeId"])) {
@@ -171,6 +200,19 @@ func TestTeamLeadStaysInOwnTeam(t *testing.T) {
 			t.Errorf("%s %s as team lead for another team: status %d, want 403 or 404: %s", p.method, p.path, res.status, res.body)
 		}
 	}
+}
+
+// assertSome fails when no item of the list at path matches want: the caller
+// has to see something outside its own team.
+func assertSome(t *testing.T, s *session, path string, want func(map[string]any) bool) {
+	t.Helper()
+	items := s.get(t, path).items(t)
+	for _, item := range items {
+		if want(item) {
+			return
+		}
+	}
+	t.Errorf("GET %s as %s lists %d items, none of another team", path, s.role, len(items))
 }
 
 // assertOnly fails once per list when items of the list at path have a key

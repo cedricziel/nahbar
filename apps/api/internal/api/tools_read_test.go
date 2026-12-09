@@ -1,6 +1,7 @@
 package api
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -110,18 +111,19 @@ func TestListVisitsToolCoversADateRange(t *testing.T) {
 			t.Fatalf("from only returned %v, want %v", got, []string{soonA, soonB})
 		}
 	})
-	t.Run("team lead sees the own team only", func(t *testing.T) {
-		got := ids(t, e.mcpJSON(t, lead, "list_visits", week), "visits")
-		if len(got) != 3 {
-			t.Fatalf("team lead sees %v, want the 3 visits of Team A", got)
+	t.Run("team lead sees every team", func(t *testing.T) {
+		want := append(append([]string{}, today...), soonA, soonB, draftA)
+		if got := ids(t, e.mcpJSON(t, lead, "list_visits", week), "visits"); !sameSet(got, want...) {
+			t.Fatalf("team lead sees %v, want the visits of both teams %v", got, want)
 		}
-		for _, id := range got {
-			if id == soonB {
-				t.Fatalf("team lead sees the visit of Team B: %v", got)
+		for name, args := range map[string]map[string]any{
+			"by name": {"employeeName": teamBName}, "by id": {"employeeId": fx.teamBEmployee},
+		} {
+			got := ids(t, e.mcpJSON(t, lead, "list_visits", merge(week, args)), "visits")
+			if len(got) != 2 || !slices.Contains(got, soonB) {
+				t.Fatalf("team lead filtering Bernd %s sees %v, want his two visits", name, got)
 			}
 		}
-		e.wantToolError(t, lead, "list_visits", map[string]any{"employeeName": teamBName}, "nicht gefunden")
-		e.wantToolError(t, lead, "list_visits", map[string]any{"employeeId": fx.teamBEmployee}, "nicht gefunden")
 	})
 	t.Run("field sees own published visits only", func(t *testing.T) {
 		got := ids(t, e.mcpJSON(t, field, "list_visits", week), "visits")
@@ -272,8 +274,8 @@ func TestListAbsencesTool(t *testing.T) {
 			t.Fatalf("%s sees %v", role, got)
 		}
 	}
-	if got := ids(t, e.mcpJSON(t, lead, "list_absences", nil), "absences"); !sameSet(got, fx.absenceA) {
-		t.Fatalf("team lead sees %v, want only Team A's", got)
+	if got := ids(t, e.mcpJSON(t, lead, "list_absences", nil), "absences"); !sameSet(got, fx.absenceA, fx.absenceB) {
+		t.Fatalf("team lead sees %v, want the absences of both teams", got)
 	}
 	if got := ids(t, e.mcpJSON(t, field, "list_absences", nil), "absences"); !sameSet(got, fx.absenceA) {
 		t.Fatalf("field sees %v, want only the own", got)
@@ -281,7 +283,9 @@ func TestListAbsencesTool(t *testing.T) {
 	if got := ids(t, e.mcpJSON(t, field, "list_absences", map[string]any{"employeeId": fx.teamBEmployee}), "absences"); !sameSet(got, fx.absenceA) {
 		t.Fatalf("field with a foreign employeeId sees %v", got)
 	}
-	e.wantToolError(t, lead, "list_absences", map[string]any{"employeeId": fx.teamBEmployee}, "nicht gefunden")
+	if got := ids(t, e.mcpJSON(t, lead, "list_absences", map[string]any{"employeeId": fx.teamBEmployee}), "absences"); !sameSet(got, fx.absenceB) {
+		t.Fatalf("team lead asking for Bernd sees %v, want his absence", got)
+	}
 
 	if got := ids(t, e.mcpJSON(t, office, "list_absences", map[string]any{"status": "requested"}), "absences"); !sameSet(got, fx.absenceA) {
 		t.Fatalf("status requested returned %v", got)
@@ -343,8 +347,14 @@ func TestAbsenceBalanceTool(t *testing.T) {
 
 	// A field user always gets the own balance, whoever the arguments name.
 	check("field naming another", e.mcpJSON(t, field, "absence_balance", merge(year, map[string]any{"employeeId": fx.teamBEmployee})))
-	e.wantToolError(t, lead, "absence_balance", merge(year, map[string]any{"employeeId": fx.teamBEmployee}), "nicht gefunden")
-	e.wantToolError(t, lead, "absence_balance", merge(year, map[string]any{"employeeName": "Bernd"}), "nicht gefunden")
+	for name, args := range map[string]map[string]any{
+		"by id": {"employeeId": fx.teamBEmployee}, "by name": {"employeeName": "Bernd"},
+	} {
+		foreign := e.mcpJSON(t, lead, "absence_balance", merge(year, args))
+		if foreign["employeeId"] != fx.teamBEmployee || foreign["entitlement"] == nil {
+			t.Fatalf("team lead asking for Bernd's balance %s: %v", name, foreign)
+		}
+	}
 
 	current := e.mcpJSON(t, field, "absence_balance", nil)
 	if current["entitlement"] != 30.0 || current["year"] == nil {

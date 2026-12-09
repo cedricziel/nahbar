@@ -94,9 +94,9 @@ Das System SHALL optional ein Benutzerkonto mit dem Mitarbeiter verknüpfen und 
 
 ### Requirement: Teams und Standorte
 
-Das System SHALL Mitarbeiter Teams und Standorten zuordnen. Teamleitungen MUST nur die Mitarbeiter und Einsätze ihrer zugeordneten Teams sehen und freigeben können.
+Das System SHALL Mitarbeiter Teams und Standorten zuordnen. Teamleitungen MUST die Mitarbeiter und Einsätze aller Teams sehen, aber nur die ihrer zugeordneten Teams freigeben können.
 
 #### Scenario: Teamleitung sieht fremdes Team
 
-- **WHEN** eine Teamleitung einen Mitarbeiter eines anderen Teams öffnet
-- **THEN** verweigert das System den Zugriff
+- **WHEN** eine Teamleitung einen Mitarbeiter eines anderen Teams öffnet und dessen Urlaubsantrag oder Abrechnung freigeben will
+- **THEN** zeigt das System den Mitarbeiter und verweigert die Freigabe
