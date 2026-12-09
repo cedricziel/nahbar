@@ -63,7 +63,9 @@ func TestStoriesImportProtokoll(t *testing.T) {
 			t.Fatalf("import event = actor %v, after %v, want %v, %s and 40 rows", event["actorUserId"], after, me["id"], file)
 		}
 		raw, _ := json.Marshal(event)
-		for _, personal := range []string{run, fmt.Sprintf("a%09d", seed+1)} {
+		// The import stores the insurance number upper-cased, so both spellings count.
+		insurance := fmt.Sprintf("a%09d", seed+1)
+		for _, personal := range []string{run, insurance, strings.ToUpper(insurance)} {
 			if strings.Contains(string(raw), personal) {
 				t.Fatalf("the import event repeats %q: %s", personal, raw)
 			}
