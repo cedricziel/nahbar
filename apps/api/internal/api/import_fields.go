@@ -49,6 +49,7 @@ var importKinds = map[string]*importKind{
 			{Key: "notes", Label: "Notizen", Aliases: []string{"Bemerkung", "Kommentar"}},
 			{Key: "careRhythm", Label: "Besuchsrhythmus", Aliases: []string{"Rhythmus", "Turnus", "Häufigkeit"}},
 			{Key: "careMinutes", Label: "Dauer je Besuch (Minuten)", Aliases: []string{"Dauer", "Besuchsdauer", "Minuten je Besuch"}},
+			{Key: "careServiceType", Label: "Leistungsart", Aliases: []string{"Leistung", "Betreuungsart", "Art der Betreuung"}},
 			{Key: "reliefInUse", Label: "Entlastungsbetrag genutzt", Aliases: []string{"45b genutzt", "Nutzt Entlastungsbetrag"}},
 			{Key: "reliefAmount", Label: "Entlastungsbetrag (€/Monat)", Aliases: []string{"Entlastungsbetrag €", "Betrag 45b"}},
 		},

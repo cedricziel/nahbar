@@ -10,7 +10,7 @@ Jede Gruppe ist ein PR unter etwa 500 Zeilen, in dieser Reihenfolge. Jeder Build
 
 Beginnt erst, wenn keine andere Import-Aufgabe (`serienimport-14-taegig`, `import-lohn-45b-befristung`) offen ist.
 
-- [ ] 2.1 Feld `careServiceType` der Art `clients` mit Aliassen, Auflösung ohne Rückfall, Zeilenfehler. Verifikation: Story-Tests „Leistungsart importieren“ und „Unbekannte Leistungsart im Import“ laufen ohne `pending`; Tabellentest der Auflösung (Name, Kürzel, Groß-/Kleinschreibung, leer, unbekannt, inaktiv).
+- [x] 2.1 Feld `careServiceType` der Art `clients` mit Aliassen, Auflösung ohne Rückfall, Zeilenfehler. Verifikation: Story-Tests „Leistungsart importieren“ und „Unbekannte Leistungsart im Import“ laufen ohne `pending`; Tabellentest der Auflösung (Name, Kürzel, Groß-/Kleinschreibung, leer, unbekannt, inaktiv).
 
 ## 3. Einplanen und offener Bedarf, API
 

@@ -26,6 +26,11 @@ func TestSuggestMappingKnowsGermanHeaderVariants(t *testing.T) {
 			map[string]string{"contractEnd": "Vertragsende", "hourlyWage": "Lohn €/Std.", "monthlySalary": "Gehalt", "wageValidFrom": "Lohn ab"}},
 		{"clients", []string{"Entlastungsbetrag genutzt", "Entlastungsbetrag (€/Monat)"},
 			map[string]string{"reliefInUse": "Entlastungsbetrag genutzt", "reliefAmount": "Entlastungsbetrag (€/Monat)"}},
+		{"clients", []string{"Leistungsart"}, map[string]string{"careServiceType": "Leistungsart"}},
+		{"clients", []string{"Leistung"}, map[string]string{"careServiceType": "Leistung"}},
+		{"clients", []string{"Betreuungsart"}, map[string]string{"careServiceType": "Betreuungsart"}},
+		{"clients", []string{"Art der Betreuung", "Dauer"}, map[string]string{"careServiceType": "Art der Betreuung", "careMinutes": "Dauer"}},
+		{"assignments", []string{"Leistung"}, map[string]string{"serviceType": "Leistung"}},
 		{"clients", []string{"45b genutzt", "Betrag 45b"}, map[string]string{"reliefInUse": "45b genutzt", "reliefAmount": "Betrag 45b"}},
 	}
 	for _, c := range cases {
