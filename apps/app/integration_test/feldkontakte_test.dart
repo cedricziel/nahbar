@@ -23,6 +23,7 @@ void main() {
     skip: kIsWeb,
   );
 
+  // Story: feldkontakte: Plattform ohne Unterdrückung
   testWidgets(
     'Telefonnummer kopieren',
     copiesNumberWhenDialingUnavailable,

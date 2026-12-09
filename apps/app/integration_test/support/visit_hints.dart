@@ -142,6 +142,8 @@ Future<void> copiesNumberWhenDialingUnavailable(WidgetTester tester) async {
 
   expect(dialer.urls, isEmpty);
   expect(copied, '0211 1234567');
+  expect(find.text('Nummer kopiert'), findsOneWidget);
+  expect(find.text('0211 1234567'), findsOneWidget);
 }
 
 Visit _hintVisit() {
