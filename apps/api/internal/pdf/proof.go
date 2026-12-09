@@ -13,13 +13,15 @@ import (
 // the PNG the client signed at check-out, empty when nobody signed. Manual
 // and Corrected say the office entered the visit or set its times. Outage
 // marks a visit the client cancelled on the day: it took place on no clock
-// time and nobody signs it.
+// time and nobody signs it. DoubleStaffed marks a visit two carers served
+// together; each of them has a row of their own.
 type ProofVisit struct {
 	Date, Start, End  string
 	Minutes           int
 	Service, Employee string
 	Manual, Corrected bool
 	Outage            bool
+	DoubleStaffed     bool
 	Signature         []byte
 }
 
@@ -135,7 +137,7 @@ func ServiceProofPDF(p Provider, proof ServiceProof) ([]byte, error) {
 			cell(proofColumns[j].width, proofRowHeight, s, "1", 0, proofColumns[j].align, false)
 		}
 		wrappedCell(doc, proofColumns[colService].width, v.serviceText())
-		wrappedCell(doc, proofColumns[colEmployee].width, v.Employee)
+		employeeCell(doc, proofColumns[colEmployee].width, v.Employee, v.DoubleStaffed)
 		sig := proofColumns[colSignature]
 		x, y := doc.GetX(), doc.GetY()
 		label := "–"
@@ -181,17 +183,38 @@ func ServiceProofPDF(p Provider, proof ServiceProof) ([]byte, error) {
 // wrappedCell prints s on up to two lines in a bordered row cell and moves
 // right, like CellFormat with ln 0.
 func wrappedCell(doc *fpdf.Fpdf, width float64, s string) {
-	const lineHeight, pad = 4.0, 1.0
-	x, y := doc.GetX(), doc.GetY()
-	doc.Rect(x, y, width, proofRowHeight, "D")
+	drawCell(doc, width, fitLines(doc, width, s, 2))
+}
+
+// employeeCell is the carer's name, followed by a line of its own when a
+// colleague served the visit too, so a long name cannot push the note out.
+func employeeCell(doc *fpdf.Fpdf, width float64, name string, doubleStaffed bool) {
+	if !doubleStaffed {
+		wrappedCell(doc, width, name)
+		return
+	}
+	drawCell(doc, width, append(fitLines(doc, width, name, 2), "Doppelbesetzung"))
+}
+
+// fitLines wraps s to width and cuts it to max lines, the last one ending in an ellipsis.
+func fitLines(doc *fpdf.Fpdf, width float64, s string, max int) []string {
+	const pad = 1.0
 	lines := doc.SplitText(s, width-2*pad)
-	if len(lines) > 2 {
-		cut := []rune(strings.TrimSpace(lines[1]))
+	if len(lines) > max {
+		cut := []rune(strings.TrimSpace(lines[max-1]))
 		for len(cut) > 0 && doc.GetStringWidth(string(cut)+"…") > width-2*pad {
 			cut = cut[:len(cut)-1]
 		}
-		lines = []string{lines[0], string(cut) + "…"}
+		lines = append(lines[:max-1:max-1], string(cut)+"…")
 	}
+	return lines
+}
+
+// drawCell frames a cell of the proof's row height and centres lines in it.
+func drawCell(doc *fpdf.Fpdf, width float64, lines []string) {
+	const lineHeight = 4.0
+	x, y := doc.GetX(), doc.GetY()
+	doc.Rect(x, y, width, proofRowHeight, "D")
 	top := y + (proofRowHeight-lineHeight*float64(len(lines)))/2
 	for i, l := range lines {
 		doc.SetXY(x, top+lineHeight*float64(i))

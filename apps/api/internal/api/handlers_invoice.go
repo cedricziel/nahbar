@@ -162,8 +162,12 @@ const outageMinutes = 60
 const billedMinutes = `(CASE WHEN ` + outageVisit + ` THEN 60 WHEN ` + visitSeconds + ` > 0
 	THEN CEIL(GREATEST(1, FLOOR(` + visitSeconds + ` / 60)) / 15.0) * 15 ELSE 0 END)`
 
+// doubleStaffedSuffix names the invoice line of visits two carers served
+// together. It names nobody; the minutes are the sum of both carers' times.
+const doubleStaffedSuffix = ", 2 Kräfte"
+
 // billableGroup is the billable time of one service type at one price, or one
-// outage with its own line.
+// outage with its own line. Double-staffed visits form their own groups.
 type billableGroup struct {
 	ServiceID string
 	Name      string
@@ -280,14 +284,14 @@ func (e actionEnv) planInvoice(req generateInvoiceRequest) (billingPlan, *action
 	}
 
 	rows, err := e.Q.Query(e.Ctx, `
-		SELECT v.service_type_id::text, s.name, v.price_cents,
-		       SUM(`+billedMinutes+`)::int AS minutes,
+		SELECT v.service_type_id::text, s.name || CASE WHEN v.staffing_pair_key IS NULL THEN '' ELSE '`+doubleStaffedSuffix+`' END,
+		       v.price_cents, SUM(`+billedMinutes+`)::int AS minutes,
 		       COUNT(*)::int, COUNT(*) FILTER (WHERE v.signature_data='')::int
 		FROM visits v JOIN service_types s ON s.id=v.service_type_id
 		WHERE v.tenant_id=$1 AND v.client_id=$2 AND v.status='completed' AND (`+visits+`)
 		  AND v.planned_start >= $3 AND v.planned_start < $4
-		GROUP BY v.service_type_id, s.name, v.price_cents
-		ORDER BY s.name, v.price_cents`, c.TenantID, req.ClientID, start, end.AddDate(0, 0, 1))
+		GROUP BY v.service_type_id, s.name, v.staffing_pair_key IS NULL, v.price_cents
+		ORDER BY s.name, v.staffing_pair_key IS NULL DESC, v.price_cents`, c.TenantID, req.ClientID, start, end.AddDate(0, 0, 1))
 	if err != nil {
 		return billingPlan{}, refuse(http.StatusInternalServerError, "could not load billable visits")
 	}
