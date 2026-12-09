@@ -100,8 +100,8 @@ Das System SHALL die Auslastung nach Monat, Team, Beschäftigungsart und Standor
 
 #### Scenario: Team filtern
 
-- **WHEN** eine Teamleitung ihr Team auswählt
-- **THEN** sieht sie ausschließlich die Auslastung der eigenen Mitarbeiter
+- **WHEN** eine Teamleitung ein Team auswählt, auch ein fremdes
+- **THEN** sieht sie die Auslastung der Mitarbeitenden dieses Teams
 
 #### Scenario: Filteroptionen ohne ausgeschiedene Mitarbeitende
 

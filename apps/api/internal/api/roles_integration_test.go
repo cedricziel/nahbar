@@ -162,8 +162,8 @@ func TestRoleEditorCannotExceedOwnRights(t *testing.T) {
 
 	for name, perms := range map[string][]string{
 		"a permission it lacks":       {"mandant.verwalten"},
-		"its team scope for anybody":  {"einsaetze.lesen:team"},
-		"a wider scope than its own":  {"einsaetze.lesen:alle"},
+		"its team scope for anybody":  {"einsaetze.umplanen:team"},
+		"a wider scope than its own":  {"einsaetze.umplanen:alle"},
 		"an own scope for anybody":    {"abwesenheiten.beantragen:eigene"},
 		"one bad among good grants":   {"feiertage.lesen", "rechnungen.lesen:alle"},
 		"the role editor and billing": {"rollen.verwalten", "rechnungen.erstellen"},

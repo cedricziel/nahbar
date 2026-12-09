@@ -342,8 +342,11 @@ func TestGrantStoredBeforeItsScopesReachesEverything(t *testing.T) {
 
 func TestEffectiveGrantsTakeTheWidestScope(t *testing.T) {
 	g := effectiveGrants("betreuungskraft", "teamleitung")
-	if got := g.scope("einsaetze.lesen"); got != ScopeTeam {
-		t.Errorf("einsaetze.lesen = %v, want team", got)
+	if got := g.scope("einsaetze.lesen"); got != ScopeAll {
+		t.Errorf("einsaetze.lesen = %v, want alle", got)
+	}
+	if got := g.scope("einsaetze.umplanen"); got != ScopeTeam {
+		t.Errorf("einsaetze.umplanen = %v, want team", got)
 	}
 	if got := g.scope("fahrtkostenabrechnungen.einreichen"); got != ScopeTeam {
 		t.Errorf("fahrtkostenabrechnungen.einreichen = %v, want team", got)

@@ -133,8 +133,9 @@ func TestUtilizationFilters(t *testing.T) {
 		{"employment type", "pdl", "&employmentType=part_time", []string{"Erika Muster"}},
 		{"location", "pdl", "&location=D%C3%BCsseldorf", []string{"Bernd Teamb"}},
 		{"filters combine", "pdl", "&team=Team+B&employmentType=part_time", nil},
-		{"team lead sees the own team", "teamlead", "", []string{"Erika Muster"}},
-		{"team lead cannot widen the scope", "teamlead", "&team=Team+B", nil},
+		{"team lead sees every team", "teamlead", "", []string{"Erika Muster", "Bernd Teamb"}},
+		{"team lead picks the own team", "teamlead", "&team=Team+A", []string{"Erika Muster"}},
+		{"team lead picks another team", "teamlead", "&team=Team+B", []string{"Bernd Teamb"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got := names(fx.Tokens[tc.token], tc.query)
@@ -151,8 +152,8 @@ func TestUtilizationFilters(t *testing.T) {
 			t.Errorf("teams = %v, want Team A and Team B", teams)
 		}
 		lead := e.expect(t, 200, "GET", "/api/v1/utilization?month=2027-02", fx.Tokens["teamlead"], nil)
-		if teams := lead["teams"].([]any); len(teams) != 1 || teams[0] != "Team A" {
-			t.Errorf("team lead teams = %v, want only Team A", teams)
+		if teams := lead["teams"].([]any); len(teams) != 2 || teams[0] != "Team A" || teams[1] != "Team B" {
+			t.Errorf("team lead teams = %v, want Team A and Team B", teams)
 		}
 	})
 
@@ -192,9 +193,11 @@ func TestUtilizationDrilldown(t *testing.T) {
 		t.Fatalf("got %d absences, want the approved one overlapping the month start and the request: %v", len(absences), absences)
 	}
 
-	t.Run("team lead scope", func(t *testing.T) {
+	t.Run("team lead reads every team", func(t *testing.T) {
 		e.expect(t, 200, "GET", "/api/v1/utilization/"+fx.EmployeeID+"?month=2027-02", fx.Tokens["teamlead"], nil)
-		e.expect(t, 404, "GET", "/api/v1/utilization/"+fx.teamBEmployee+"?month=2027-02", fx.Tokens["teamlead"], nil)
+		if got := e.expect(t, 200, "GET", "/api/v1/utilization/"+fx.teamBEmployee+"?month=2027-02", fx.Tokens["teamlead"], nil)["name"]; got != "Bernd Teamb" {
+			t.Errorf("drilldown of Team B shows %v", got)
+		}
 		e.expect(t, 200, "GET", "/api/v1/utilization/"+fx.teamBEmployee+"?month=2027-02", fx.Tokens["office"], nil)
 	})
 	t.Run("roles", func(t *testing.T) {
