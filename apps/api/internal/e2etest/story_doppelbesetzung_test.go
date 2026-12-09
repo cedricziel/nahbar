@@ -575,7 +575,8 @@ func TestStoriesDoppelbesetzung(t *testing.T) {
 			office.must(t, http.StatusCreated, "POST", "/api/v1/invoices/"+id+"/cancel", map[string]any{"reason": e2ePrefix + " cleanup"})
 		})
 
-		text := pdftest.Text(office.must(t, http.StatusOK, "GET", "/api/v1/invoices/"+id+"/proof.pdf", nil).body)
+		// The cell wraps a long name onto a second line.
+		text := strings.Join(strings.Fields(pdftest.Text(office.must(t, http.StatusOK, "GET", "/api/v1/invoices/"+id+"/proof.pdf", nil).body)), " ")
 
 		for _, want := range []string{d.nameOf(t, d.f.employeeID), d.nameOf(t, d.sandraID), "10:00", "12:00", "2 Einsätze", "4:00"} {
 			if !strings.Contains(text, want) {
