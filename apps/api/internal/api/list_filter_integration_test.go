@@ -23,6 +23,14 @@ func (e *itEnv) expectBadFilter(t *testing.T, token, path string, queries []stri
 	}
 }
 
+func (e *itEnv) expectUnknownFilter(t *testing.T, token, path, query string) {
+	t.Helper()
+	status, body := e.call(t, "GET", path+query, token, nil)
+	if status != 400 || body["message"] != "Dieser Filter wird nicht unterstützt." {
+		t.Errorf("GET %s%s = %d %v, want 400 and the unknown-filter text", path, query, status, body["message"])
+	}
+}
+
 func listIDs(t *testing.T, e *itEnv, path, token string) []string {
 	t.Helper()
 	var ids []string
@@ -171,4 +179,57 @@ func TestWorkDayListRejectsBadFilters(t *testing.T) {
 		}
 	}
 	e.expect(t, 200, "GET", "/api/v1/work-days?employeeId="+fx.EmployeeID, office, nil)
+}
+
+// Story: webhooks: Zustellprotokoll mit ungültigem Filter
+func TestWebhookDeliveryListRejectsBadFilters(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	office := fx.Tokens["office"]
+	id := e.createWebhook(t, office, "https://erp.example.org/hook", "invoice.issued")["id"].(string)
+	path := "/api/v1/webhooks/" + id + "/deliveries"
+	for _, status := range []string{"failed", "succeeded"} {
+		e.scalar(t, `INSERT INTO webhook_deliveries (tenant_id, subscription_id, source, event_type, status)
+			VALUES ($1,$2,'test','invoice.issued',$3) RETURNING id::text`, fx.ID, id, status)
+	}
+
+	e.expectBadFilter(t, office, path, []string{
+		"?limit=0", "?limit=-1", "?limit=abc", "?limit=201", "?limit=",
+		"?status=kaputt", "?status=",
+	})
+	e.expectUnknownFilter(t, office, path, "?unbekannt=1")
+	if got := listIDs(t, e, path+"?status=failed", office); len(got) != 1 {
+		t.Errorf("status=failed returned %d deliveries, want 1", len(got))
+	}
+	if got := listIDs(t, e, path+"?limit=1", office); len(got) != 1 {
+		t.Errorf("limit=1 returned %d deliveries, want 1", len(got))
+	}
+	if got := listIDs(t, e, path+"?limit=200", office); len(got) != 2 {
+		t.Errorf("limit=200 returned %d deliveries, want 2", len(got))
+	}
+}
+
+// Story: fahrtkosten: Abrechnungsliste mit ungültigem Filter
+func TestTravelStatementListRejectsBadFilters(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	office := fx.Tokens["office"]
+	statement := func(start, end, status string) string {
+		return e.scalar(t, `INSERT INTO travel_statements (tenant_id, employee_id, period_start, period_end, total_cents, status)
+			VALUES ($1,$2,$3,$4,900,$5) RETURNING id::text`, fx.ID, fx.EmployeeID, start, end, status)
+	}
+	may := statement("2030-05-01", "2030-05-31", "submitted")
+	statement("2030-06-01", "2030-06-30", "draft")
+
+	e.expectBadFilter(t, office, "/api/v1/travel-statements", []string{
+		"?month=2030-13", "?month=Mai", "?month=", "?status=offen", "?status=",
+	})
+	e.expectUnknownFilter(t, office, "/api/v1/travel-statements", "?unbekannt=1")
+	path := "/api/v1/travel-statements?month=2030-05"
+	wantOnly(t, listIDs(t, e, path, office), may, path)
+	path = "/api/v1/travel-statements?status=submitted"
+	wantOnly(t, listIDs(t, e, path, office), may, path)
+	if got := listIDs(t, e, "/api/v1/travel-statements?status=all", office); len(got) != 2 {
+		t.Errorf("status=all returned %d statements, want 2", len(got))
+	}
 }

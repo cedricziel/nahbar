@@ -418,8 +418,8 @@ func TestWebhookDeliveriesListFiltersAndLimits(t *testing.T) {
 	if d := e.deliveries(t, office, id, "?status=failed"); len(d) != 1 {
 		t.Errorf("status filter: %v", d)
 	}
-	if status, _ := e.call(t, "GET", "/api/v1/webhooks/"+id+"/deliveries?status=weird", office, nil); status != http.StatusUnprocessableEntity {
-		t.Errorf("unknown status: %d, want 422", status)
+	if status, _ := e.call(t, "GET", "/api/v1/webhooks/"+id+"/deliveries?status=weird", office, nil); status != http.StatusBadRequest {
+		t.Errorf("unknown status: %d, want 400", status)
 	}
 }
 
