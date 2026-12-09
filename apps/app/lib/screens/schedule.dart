@@ -450,6 +450,7 @@ void showAssignmentDialog(
   var employee = staff.first;
   var client = clients.first;
   var service = services.firstOrNull;
+  Employee? second;
   var weekday = initialWeekday;
   var start = '09:00';
   var end = '10:30';
@@ -472,7 +473,31 @@ void showAssignmentDialog(
                 options: {for (final e in staff) e: e.name},
                 onChanged: saving
                     ? null
-                    : (v) => setDialogState(() => employee = v ?? employee),
+                    : (v) => setDialogState(() {
+                        employee = v ?? employee;
+                        if (second?.id == employee.id) second = null;
+                      }),
+              ),
+              const SizedBox(height: 10),
+              SearchSelect<Employee>(
+                key: const Key('second-employee'),
+                label: client.careDemand?.needsTwo == true
+                    ? '2. Kraft'
+                    : '2. Kraft (optional)',
+                value: second,
+                options: {
+                  for (final e in staff)
+                    if (e.id != employee.id) e: e.name,
+                },
+                clearLabel: client.careDemand?.needsTwo == true
+                    ? null
+                    : 'Keine zweite Kraft',
+                helperText: client.careDemand?.needsTwo == true
+                    ? '${client.name} braucht 2 Kräfte.'
+                    : null,
+                onChanged: saving
+                    ? null
+                    : (v) => setDialogState(() => second = v),
               ),
               const SizedBox(height: 10),
               SearchSelect<Client>(
@@ -580,6 +605,14 @@ void showAssignmentDialog(
                       showNotice(context, _timeHint, kind: NoticeKind.error);
                       return;
                     }
+                    if (client.careDemand?.needsTwo == true && second == null) {
+                      showNotice(
+                        context,
+                        '${client.name} braucht 2 Kräfte. Wähle die 2. Kraft.',
+                        kind: NoticeKind.error,
+                      );
+                      return;
+                    }
                     setDialogState(() => saving = true);
                     var warnings = <String>[];
                     final saved = await runApiAction(
@@ -606,6 +639,7 @@ void showAssignmentDialog(
                           monday.month,
                           monday.day + weekday - 1,
                         ),
+                        secondEmployeeId: second?.id,
                       ),
                     );
                     if (!dialogContext.mounted) return;
@@ -881,8 +915,9 @@ class _DayCell extends StatelessWidget {
     );
     return DragTarget<Assignment>(
       onWillAcceptWithDetails: (details) =>
-          details.data.employeeId != employee.id ||
-          details.data.weekday != weekday,
+          details.data.partnerEmployeeId != employee.id &&
+          (details.data.employeeId != employee.id ||
+              details.data.weekday != weekday),
       onAcceptWithDetails: (details) =>
           dropSlot(context, appState, details.data, employee, date),
       builder: (context, candidates, _) => Container(
@@ -1657,6 +1692,14 @@ void showSlotActions(BuildContext context, Assignment slot, DateTime monday) {
             },
             child: const Text('Vertretung zuweisen'),
           ),
+        if (canEditPlan && (!slot.doubleStaffed || slot.partnerMissing))
+          SimpleDialogOption(
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              showSecondEmployeeDialog(context, slot, monday);
+            },
+            child: const Text('2. Kraft hinzufügen'),
+          ),
         if (canEditHint)
           SimpleDialogOption(
             onPressed: () {
@@ -1696,6 +1739,68 @@ void showSlotActions(BuildContext context, Assignment slot, DateTime monday) {
       ],
     ),
   );
+}
+
+/// Lets a planner give the series of [slot] a second carer: the open seat of
+/// a double staffing, or a partner for a series one carer serves alone.
+void showSecondEmployeeDialog(
+  BuildContext context,
+  Assignment slot,
+  DateTime monday,
+) {
+  if (!appState.can('dienstplan.bearbeiten')) return;
+  showDialog<bool>(
+    context: context,
+    builder: (_) => _SecondEmployeeDialog(slot: slot, monday: monday),
+  );
+}
+
+class _SecondEmployeeDialog extends StatefulWidget {
+  const _SecondEmployeeDialog({required this.slot, required this.monday});
+  final Assignment slot;
+  final DateTime monday;
+
+  @override
+  State<_SecondEmployeeDialog> createState() => _SecondEmployeeDialogState();
+}
+
+class _SecondEmployeeDialogState extends State<_SecondEmployeeDialog>
+    with SaveFlow<_SecondEmployeeDialog> {
+  Employee? _second;
+
+  @override
+  Widget build(BuildContext context) {
+    final slot = widget.slot;
+    final staff = _planningStaff(appState, widget.monday);
+    return FormDialog(
+      title: '2. Kraft hinzufügen',
+      saveLabel: 'Hinzufügen',
+      saving: saving,
+      error: error,
+      onSave: () => submit({
+        if (_second == null) 'employeeId': 'Wähle die 2. Kraft.',
+      }, () => appState.addSecondEmployee(slot, _second!)),
+      children: [
+        Text(
+          '${slot.clientName} · ${weekdayNames[slot.weekday - 1]} '
+          '${slot.start}–${slot.end}',
+          style: const TextStyle(fontWeight: FontWeight.w600),
+        ),
+        Text('Bisher: ${_employeeName(slot.employeeId)}', style: AppText.small),
+        SearchSelect<Employee>(
+          key: const Key('second-employee'),
+          label: '2. Kraft',
+          value: _second,
+          options: {
+            for (final e in staff)
+              if (e.id != slot.employeeId) e: e.name,
+          },
+          errorText: fieldError('employeeId'),
+          onChanged: saving ? null : (e) => setState(() => _second = e),
+        ),
+      ],
+    );
+  }
 }
 
 class _VisitHintDialog extends StatefulWidget {
@@ -1806,7 +1911,10 @@ void showMoveDialog(
               SearchSelect<Employee>(
                 label: 'Mitarbeiter:in',
                 value: staff.where((e) => e.id == employeeId).firstOrNull,
-                options: {for (final e in staff) e: e.name},
+                options: {
+                  for (final e in staff)
+                    if (e.id != slot.partnerEmployeeId) e: e.name,
+                },
                 onChanged: saving
                     ? null
                     : (e) => setDialogState(

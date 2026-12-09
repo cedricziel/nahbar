@@ -542,6 +542,42 @@ class Assignment {
   bool belongsTo(Client client) =>
       clientId == null ? clientName == client.name : clientId == client.id;
 
+  /// This series as one of a double staffing with [partnerId]. The copy keeps
+  /// the id, so it replaces the series in the demo plan.
+  Assignment pairedWith(
+    String pairId,
+    String partnerId,
+    String partnerName, {
+    String? id,
+  }) => Assignment(
+    id: id ?? this.id,
+    clientName: clientName,
+    employeeId: employeeId,
+    weekday: weekday,
+    start: start,
+    end: end,
+    serviceName: serviceName,
+    color: color,
+    clientId: clientId,
+    serviceTypeId: serviceTypeId,
+    visitId: visitId,
+    publishState: publishState,
+    teamHint: teamHint,
+    originalEmployeeId: originalEmployeeId,
+    validFrom: validFrom,
+    validTo: validTo,
+    intervalWeeks: intervalWeeks,
+    anchorWeek: anchorWeek,
+    notes: notes,
+    needsSubstitute: needsSubstitute,
+    clientPhone: clientPhone,
+    clientHasApp: clientHasApp,
+    clientInformed: clientInformed,
+    staffingPairId: pairId,
+    partnerEmployeeId: partnerId,
+    partnerName: partnerName,
+  );
+
   /// The same slot on another day, time or employee.
   Assignment movedTo({
     required int weekday,

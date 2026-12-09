@@ -848,7 +848,10 @@ class AppState extends ChangeNotifier implements ImportService {
     CareSeriesChoice choice,
   ) async {
     if (_staffApi) return _api.careCandidates(client.id, choice);
-    final answer = _demoRanking(client);
+    final answer = _demoRanking(
+      client,
+      exceptEmployeeId: choice.excludeEmployeeId,
+    );
     return SubstituteSuggestions(
       items: answer.items,
       hint: answer.items.isEmpty ? 'Keine Betreuungskraft verfügbar' : '',
@@ -898,9 +901,37 @@ class AppState extends ChangeNotifier implements ImportService {
               : '',
         ),
       );
+      if (choice.secondEmployeeId case final second?) {
+        _pairDemoSeries(assignments.removeLast(), second);
+      }
     }
     notifyListeners();
     return const [];
+  }
+
+  /// Adds [first] and a copy for [secondId] to the demo plan, each naming the
+  /// other carer, as the API does for a double staffing.
+  void _pairDemoSeries(Assignment first, String secondId) {
+    final pairId = 'pair-${first.id}';
+    String nameOf(String id) =>
+        employees.where((e) => e.id == id).firstOrNull?.name ?? '';
+    assignments
+      ..add(first.pairedWith(pairId, secondId, nameOf(secondId)))
+      ..add(
+        first
+            .movedTo(
+              weekday: first.weekday,
+              start: first.start,
+              end: first.end,
+              employeeId: secondId,
+            )
+            .pairedWith(
+              pairId,
+              first.employeeId,
+              nameOf(first.employeeId),
+              id: '${first.id}-2',
+            ),
+      );
   }
 
   /// Tenant-wide figures come from the API only for staff; a client login
@@ -2356,21 +2387,50 @@ class AppState extends ChangeNotifier implements ImportService {
   Future<List<String>> addAssignment(
     Assignment a, {
     required DateTime validFrom,
+    String? secondEmployeeId,
   }) async {
     if (connected) {
       final session = currentUser;
       var warnings = <String>[];
       await _save(
         'schedule',
-        () => _api.createAssignment(a, validFrom),
+        () => _api.createAssignment(
+          a,
+          validFrom,
+          secondEmployeeId: secondEmployeeId,
+        ),
         (result) => warnings = result.warnings,
       );
       await _refreshSchedule(session, scheduleWeek);
       return warnings;
     }
-    assignments.add(a);
+    if (secondEmployeeId == null) {
+      assignments.add(a);
+    } else {
+      _pairDemoSeries(a, secondEmployeeId);
+    }
     notifyListeners();
     return const [];
+  }
+
+  /// Gives the series of [slot] a second carer, for a double staffing that
+  /// lost one or for a single series. Hard conflicts surface as an [ApiError].
+  Future<void> addSecondEmployee(Assignment slot, Employee second) async {
+    if (connected) {
+      final session = currentUser;
+      await _save(
+        'schedule',
+        () => _api.addSecondEmployee(slot.id, second.id),
+        (_) {},
+      );
+      await _refreshSchedule(session, scheduleWeek);
+      return;
+    }
+    final index = assignments.indexWhere((a) => a.id == slot.id);
+    if (index < 0) return;
+    assignments.removeAt(index);
+    _pairDemoSeries(slot, second.id);
+    notifyListeners();
   }
 
   /// Publishes all draft and changed visits of the week. Returns how many
