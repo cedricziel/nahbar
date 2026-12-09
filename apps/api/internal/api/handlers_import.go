@@ -74,6 +74,8 @@ func (s *Server) importRunHandler(kindKey string) http.HandlerFunc {
 
 func (s *Server) failImportPlan(w http.ResponseWriter, err error) {
 	switch {
+	case errors.Is(err, errImportWageDenied):
+		fail(w, http.StatusForbidden, "not allowed to import wages")
 	case errors.Is(err, errImportPresetNotFound):
 		fail(w, http.StatusNotFound, "preset not found")
 	case errors.Is(err, csvimport.ErrTooLarge), errors.Is(err, csvimport.ErrTooManyRows),
@@ -112,6 +114,9 @@ func (p *importPlan) response(fileName string) importPreview {
 	}
 }
 
+// errImportWageDenied refuses a mapping of wage columns without verguetung.bearbeiten.
+var errImportWageDenied = errors.New("import maps wage columns without the right to edit wages")
+
 // errImportOutsideTeam refuses an employee import that would create a login
 // outside the caller's access scope.
 var errImportOutsideTeam = errors.New("import creates a login outside the caller's team")
@@ -139,7 +144,7 @@ func (s *Server) commitImport(r *http.Request, kind *importKind, req importReque
 		result.Imported = len(plan.clients)
 	case "employees":
 		for _, planned := range plan.employees {
-			item, err := s.insertImportedEmployee(r, planned.req)
+			item, err := s.insertImportedEmployee(r, planned)
 			if err != nil {
 				return result, err
 			}
@@ -206,32 +211,41 @@ func (s *Server) insertImportedClient(r *http.Request, req clientRequest) error 
 		INSERT INTO clients (tenant_id, first_name, last_name, birth_date, care_level, street, zip, city, lat, lng,
 			phone, email, payer_id, billing_mode, assignment_signed, budget_cents, verhinderung_budget_cents,
 			status, start_date, end_date, notes, contacts, insurance_number, assignment_valid_from, assignment_valid_until,
-			care_visits, care_interval_weeks, care_minutes)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28)`,
+			care_visits, care_interval_weeks, care_minutes, relief_in_use)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29)`,
 		claimsFrom(r.Context()).TenantID, req.FirstName, req.LastName, req.BirthDate, req.CareLevel, req.Street,
 		req.Zip, req.City, req.Lat, req.Lng, req.Phone, req.Email, req.PayerID, req.BillingMode, req.AssignmentSigned,
 		req.BudgetCents, req.VerhinderungBudgetCents, req.Status, start, end, req.Notes, string(contacts),
 		req.InsuranceNumber, nilIfEmpty(derefString(req.AssignmentValidFrom)), nilIfEmpty(derefString(req.AssignmentValidUntil)),
-		req.CareDemand.visits(), req.CareDemand.intervalWeeks(), req.CareDemand.minutes())
+		req.CareDemand.visits(), req.CareDemand.intervalWeeks(), req.CareDemand.minutes(), req.ReliefInUse)
 	return err
 }
 
-func (s *Server) insertImportedEmployee(r *http.Request, req employeeRequest) (pendingLinkDelivery, error) {
+func (s *Server) insertImportedEmployee(r *http.Request, planned plannedEmployee) (pendingLinkDelivery, error) {
+	req := planned.req
 	c := claimsFrom(r.Context())
 	start := parseDateOrToday(req.StartDate)
 	exit, _ := parseOptionalDate(req.ExitDate)
+	contractEnd, _ := parseOptionalDate(req.ContractEnd)
 	quals, _ := json.Marshal(defaultQualifications(req.Qualifications))
 	var employeeID string
 	err := s.q(r).QueryRow(r.Context(), `
 		INSERT INTO employees (tenant_id, first_name, last_name, email, phone, employment_type, weekly_hours,
 			vacation_days, vacation_carryover, qualifications, team, location, home_address, home_lat, home_lng,
-			start_date, exit_date, active)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18) RETURNING id::text`,
+			start_date, exit_date, contract_end, active)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19) RETURNING id::text`,
 		c.TenantID, req.FirstName, req.LastName, req.Email, req.Phone, req.EmploymentType, req.WeeklyHours,
 		req.VacationDays, req.VacationCarryover, string(quals), req.Team, req.Location, req.HomeAddress,
-		req.HomeLat, req.HomeLng, start, exit, req.Active).Scan(&employeeID)
+		req.HomeLat, req.HomeLng, start, exit, contractEnd, req.Active).Scan(&employeeID)
 	if err != nil {
 		return pendingLinkDelivery{}, err
+	}
+	if w := planned.wage; w != nil {
+		if _, err := s.q(r).Exec(r.Context(), `
+			INSERT INTO employee_wages (tenant_id, employee_id, valid_from, hourly_cents, monthly_cents)
+			VALUES ($1,$2,$3,$4,$5)`, c.TenantID, employeeID, w.validFrom, w.hourly, w.monthly); err != nil {
+			return pendingLinkDelivery{}, err
+		}
 	}
 	name := req.FirstName + " " + req.LastName
 	var userID string
