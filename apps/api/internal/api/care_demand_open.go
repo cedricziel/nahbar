@@ -22,8 +22,10 @@ type OpenDemand struct {
 	// Staff is the number of carers the client needs per visit; only a visit
 	// with that many carers counts as planned. IncompletePairs is the number
 	// of double-staffed series in the week that lost one carer.
-	Staff           int `json:"staff"`
-	IncompletePairs int `json:"incompletePairs"`
+	Staff           int     `json:"staff"`
+	IncompletePairs int     `json:"incompletePairs"`
+	ServiceTypeID   *string `json:"serviceTypeId"`
+	ServiceTypeName *string `json:"serviceTypeName"`
 }
 
 // openDemandSQL compares need and plan in halves of a visit and of a minute,
@@ -60,8 +62,9 @@ const openDemandSQL = `
 	       cl.care_visits, cl.care_interval_weeks, cl.care_minutes,
 	       cl.care_visits * 2 / cl.care_interval_weeks, p.visits2,
 	       cl.care_visits * 2 / cl.care_interval_weeks * cl.care_minutes, p.minutes2,
-	       cl.care_staff, p.incomplete
+	       cl.care_staff, p.incomplete, cl.care_service_type_id::text, st.name
 	FROM clients cl JOIN plan p ON p.client_id=cl.id
+	LEFT JOIN service_types st ON st.tenant_id=cl.tenant_id AND st.id=cl.care_service_type_id
 	WHERE cl.tenant_id=$1 AND cl.status='active' AND cl.archived_at IS NULL
 	  AND cl.care_visits IS NOT NULL AND ($3 = '' OR cl.id::text = $3)
 	  AND cl.start_date <= $2::date + 6 AND (cl.end_date IS NULL OR cl.end_date >= $2::date)
@@ -86,7 +89,8 @@ func (s *Server) careCoverage(r *http.Request, week time.Time, clientID string, 
 			needMinutes2                                 *int
 		)
 		if err := rows.Scan(&d.ClientID, &d.ClientName, &d.City, &d.Visits, &d.IntervalWeeks, &d.Minutes,
-			&needVisits2, &plannedVisits2, &needMinutes2, &plannedMinutes2, &d.Staff, &d.IncompletePairs); err != nil {
+			&needVisits2, &plannedVisits2, &needMinutes2, &plannedMinutes2, &d.Staff, &d.IncompletePairs,
+			&d.ServiceTypeID, &d.ServiceTypeName); err != nil {
 			return nil, err
 		}
 		d.NeededVisitsPerWeek = float64(needVisits2) / 2
