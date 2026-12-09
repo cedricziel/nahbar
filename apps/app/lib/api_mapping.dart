@@ -549,7 +549,14 @@ Visit visitFromJson(Json row) => Visit(
   clientContacts: row.rows('clientContacts').map(_contactFromJson).toList(),
   clientHasApp: row['clientHasApp'] != false,
   clientInformedAt: row.timestamp('clientInformedAt'),
+  staffingPairKey: row.optionalText('staffingPairKey'),
+  partnerName: _partnerName(row['partner']),
+  partnerMissing: row['partnerMissing'] == true,
 );
+
+String _partnerName(Object? partner) => partner is Json
+    ? '${partner.text('firstName')} ${partner.text('lastName')}'.trim()
+    : '';
 
 Notice noticeFromJson(Json row) => Notice(
   id: row.text('id'),
