@@ -4,7 +4,7 @@ Jede Gruppe ist ein PR unter etwa 500 Zeilen, in dieser Reihenfolge. Jeder Build
 
 ## 1. Datenmodell, Bedarf und Deckung
 
-- [ ] 1.1 Migration 065; `careDemand.staff`; `openDemandSQL` gruppiert nach Platz und zählt Paare einmal; `staff` und `incompletePairs` in `GET /care-demand/open`. Verifikation: Story-Tests „Bedarf mit zwei Kräften erfassen“, „Doppelbesetzung zählt einmal“ und „Doppelbesetzter Bedarf mit nur einer Kraft“ laufen ohne `pending`; die Story-Tests von „Offener Betreuungsbedarf in der Planung“ bleiben grün; `TZ=UTC .claude/skills/verify/scripts/verify.sh --unit` besteht.
+- [x] 1.1 Migration 065; `careDemand.staff`; `openDemandSQL` gruppiert nach Platz und zählt Paare einmal; `staff` und `incompletePairs` in `GET /care-demand/open`. Verifikation: Story-Tests „Bedarf mit zwei Kräften erfassen“, „Doppelbesetzung zählt einmal“ und „Doppelbesetzter Bedarf mit nur einer Kraft“ laufen ohne `pending`; die Story-Tests von „Offener Betreuungsbedarf in der Planung“ bleiben grün; `TZ=UTC .claude/skills/verify/scripts/verify.sh --unit` besteht.
 
 ## 2. Doppelbesetzte Serien, API
 
