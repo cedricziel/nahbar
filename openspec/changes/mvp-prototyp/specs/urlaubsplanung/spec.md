@@ -73,6 +73,12 @@ Das System SHALL Urlaubsanträge durch `teamlead`, `pdl` oder `office` genehmige
 - **WHEN** eine Teamleitung einen Antrag mit Begründung ablehnt
 - **THEN** wechselt der Status auf `rejected`, der Saldo bleibt unverändert und der Mitarbeiter sieht die Begründung
 
+#### Scenario: Antragsliste mit ungültigem Filter
+
+- **WHEN** die Abwesenheitsliste mit einem `month`, der kein Monat im Format JJJJ-MM ist, einer `employeeId`, die keine ID ist, oder einem `status` oder `type` außerhalb der bekannten Werte (und `all`) abgerufen wird
+- **THEN** antwortet die API mit `400 Bad Request` und einer deutschen Meldung, statt die ungefilterte Liste zu liefern
+- **AND** das gilt auch für Aufrufer, die nur ihre eigenen Anträge sehen
+
 ### Requirement: Krankmeldung und sonstige Abwesenheit
 
 Das System SHALL Krankmeldungen und sonstige Abwesenheiten durch `office`, `pdl` oder die Teamleitung des Teams erfassen. Mitarbeiter SHALL sich selbst krankmelden können. Krankmeldungen MUST sofort wirksam erfasst werden (ohne Genehmigungsschritt), die Verfügbarkeit im Dienstplan reduzieren, aber keinen Urlaubstag verbrauchen.

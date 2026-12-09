@@ -61,6 +61,16 @@ func (s *Server) listVisits(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusForbidden, "not allowed for this role")
 		return
 	}
+	filters := newListFilters(r)
+	day, hasDay := filters.date("date")
+	from, hasFrom := filters.date("from")
+	to, hasTo := filters.date("to")
+	status := filters.oneOf("status", "all", "planned", "in_progress", "completed", "missed", "cancelled")
+	employeeID, clientID := filters.uuid("employeeId"), filters.uuid("clientId")
+	limit := filters.limit("limit", 500, 2000)
+	if filters.refused(w) {
+		return
+	}
 	ownClient := ownOnly(c, "einsaetze.lesen") && isClientAccount(c)
 	ownStaff := ownOnly(c, "einsaetze.lesen") && !isClientAccount(c)
 	where := []string{"v.tenant_id=$1"}
@@ -77,46 +87,31 @@ func (s *Server) listVisits(w http.ResponseWriter, r *http.Request) {
 		where = append(where, teamScopeCond("e.team", "e.id", len(args)+1))
 		args = append(args, teamScopeParams(c, "einsaetze.lesen")...)
 	}
-	if v := strings.TrimSpace(r.URL.Query().Get("date")); v != "" {
-		if d, err := parseDate(v); err == nil {
-			args = append(args, d, d.AddDate(0, 0, 1))
-			where = append(where, fmt.Sprintf("v.planned_start >= $%d AND v.planned_start < $%d", len(args)-1, len(args)))
-		}
+	if hasDay {
+		args = append(args, day, day.AddDate(0, 0, 1))
+		where = append(where, fmt.Sprintf("v.planned_start >= $%d AND v.planned_start < $%d", len(args)-1, len(args)))
 	}
-	from := strings.TrimSpace(r.URL.Query().Get("from"))
-	to := strings.TrimSpace(r.URL.Query().Get("to"))
-	if from != "" || to != "" {
-		if from == "" {
+	if hasFrom || hasTo {
+		if !hasFrom {
 			from = to
 		}
-		fromDate, err1 := parseDate(from)
-		toDate := fromDate
-		var err2 error
-		if to != "" {
-			toDate, err2 = parseDate(to)
+		if !hasTo {
+			to = from
 		}
-		if err1 == nil && err2 == nil {
-			args = append(args, fromDate, toDate.AddDate(0, 0, 1))
-			where = append(where, fmt.Sprintf("v.planned_start >= $%d AND v.planned_start < $%d", len(args)-1, len(args)))
-		}
+		args = append(args, from, to.AddDate(0, 0, 1))
+		where = append(where, fmt.Sprintf("v.planned_start >= $%d AND v.planned_start < $%d", len(args)-1, len(args)))
 	}
-	if v := strings.TrimSpace(r.URL.Query().Get("status")); v != "" && v != "all" {
-		args = append(args, v)
+	if status != "" && status != "all" {
+		args = append(args, status)
 		where = append(where, "v.status=$"+itoa(len(args)))
 	}
-	if v := strings.TrimSpace(r.URL.Query().Get("employeeId")); v != "" && !ownStaff {
-		args = append(args, v)
+	if employeeID != "" && !ownStaff {
+		args = append(args, employeeID)
 		where = append(where, "v.employee_id=$"+itoa(len(args)))
 	}
-	if v := strings.TrimSpace(r.URL.Query().Get("clientId")); v != "" && !ownClient {
-		args = append(args, v)
+	if clientID != "" && !ownClient {
+		args = append(args, clientID)
 		where = append(where, "v.client_id=$"+itoa(len(args)))
-	}
-	limit := 500
-	if v := strings.TrimSpace(r.URL.Query().Get("limit")); v != "" {
-		if n := atoiSafe(v); n > 0 && n <= 2000 {
-			limit = n
-		}
 	}
 	args = append(args, limit)
 

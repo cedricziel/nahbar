@@ -39,6 +39,15 @@ func (s *Server) listAbsences(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	filters := newListFilters(r)
+	status := filters.oneOf("status", "all", "requested", "approved", "rejected", "cancelled")
+	kind := filters.oneOf("type", "all", "vacation", "sick", "other")
+	employeeID := filters.uuid("employeeId")
+	start, hasMonth := filters.month("month")
+	if filters.refused(w) {
+		return
+	}
+
 	where := []string{"a.tenant_id=$1"}
 	args := []any{c.TenantID}
 	switch scopeOf(c, "abwesenheiten.lesen") {
@@ -49,23 +58,21 @@ func (s *Server) listAbsences(w http.ResponseWriter, r *http.Request) {
 		where = append(where, teamScopeCond("e.team", "e.id", len(args)+1))
 		args = append(args, teamScopeParams(c, "abwesenheiten.lesen")...)
 	}
-	if v := strings.TrimSpace(r.URL.Query().Get("status")); v != "" && v != "all" {
-		args = append(args, v)
+	if status != "" && status != "all" {
+		args = append(args, status)
 		where = append(where, "a.status=$"+itoa(len(args)))
 	}
-	if v := strings.TrimSpace(r.URL.Query().Get("type")); v != "" && v != "all" {
-		args = append(args, v)
+	if kind != "" && kind != "all" {
+		args = append(args, kind)
 		where = append(where, "a.type=$"+itoa(len(args)))
 	}
-	if v := strings.TrimSpace(r.URL.Query().Get("employeeId")); v != "" && !ownOnly(c, "abwesenheiten.lesen") {
-		args = append(args, v)
+	if employeeID != "" && !ownOnly(c, "abwesenheiten.lesen") {
+		args = append(args, employeeID)
 		where = append(where, "a.employee_id=$"+itoa(len(args)))
 	}
-	if month := strings.TrimSpace(r.URL.Query().Get("month")); month != "" {
-		if start, err := time.Parse("2006-01", month); err == nil {
-			args = append(args, start, start.AddDate(0, 1, 0))
-			where = append(where, fmt.Sprintf("a.start_date < $%d AND a.end_date >= $%d", len(args), len(args)-1))
-		}
+	if hasMonth {
+		args = append(args, start, start.AddDate(0, 1, 0))
+		where = append(where, fmt.Sprintf("a.start_date < $%d AND a.end_date >= $%d", len(args), len(args)-1))
 	}
 
 	rows, err := s.q(r).Query(r.Context(), absenceSelect+" WHERE "+strings.Join(where, " AND ")+

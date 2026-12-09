@@ -157,6 +157,11 @@ Das System SHALL je Mitarbeiter und Monat eine Fahrtkostenabrechnung mit allen F
 - **WHEN** der Mitarbeiter die Monatsabrechnung einreicht
 - **THEN** wechselt der Status auf `submitted` und die Abrechnung ist für Korrekturen gesperrt
 
+#### Scenario: Fahrtenliste mit ungültigem Filter
+
+- **WHEN** die Fahrtenliste mit einem `month`, der kein Monat im Format JJJJ-MM ist, einer `employeeId` oder `statementId`, die keine ID ist, oder einem `status` außerhalb von `planned`, `complete`, `incomplete`, `discarded` und `all` abgerufen wird
+- **THEN** antwortet die API mit `400 Bad Request` und einer deutschen Meldung, statt die ungefilterte Liste zu liefern
+
 ### Requirement: Freigabe
 
 Das System SHALL Fahrtkostenabrechnungen durch `teamlead`, `pdl` oder `office` genehmigen oder mit Begründung ablehnen. Nur genehmigte Abrechnungen MUST exportiert werden dürfen.

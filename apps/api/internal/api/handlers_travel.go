@@ -48,6 +48,15 @@ func (s *Server) listTrips(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusForbidden, "not allowed for this role")
 		return
 	}
+	filters := newListFilters(r)
+	start, hasMonth := filters.month("month")
+	employeeID := filters.uuid("employeeId")
+	status := filters.oneOf("status", "all", "planned", "complete", "incomplete", "discarded")
+	statementID := filters.uuid("statementId")
+	if filters.refused(w) {
+		return
+	}
+
 	where := []string{"t.tenant_id=$1"}
 	args := []any{c.TenantID}
 	switch scopeOf(c, "fahrten.lesen") {
@@ -58,24 +67,22 @@ func (s *Server) listTrips(w http.ResponseWriter, r *http.Request) {
 		where = append(where, teamScopeCond("e.team", "e.id", len(args)+1))
 		args = append(args, teamScopeParams(c, "fahrten.lesen")...)
 	}
-	if v := strings.TrimSpace(r.URL.Query().Get("month")); v != "" {
-		if start, err := time.Parse("2006-01", v); err == nil {
-			args = append(args, start, start.AddDate(0, 1, 0))
-			where = append(where, fmt.Sprintf("t.trip_date >= $%d AND t.trip_date < $%d", len(args)-1, len(args)))
-		}
+	if hasMonth {
+		args = append(args, start, start.AddDate(0, 1, 0))
+		where = append(where, fmt.Sprintf("t.trip_date >= $%d AND t.trip_date < $%d", len(args)-1, len(args)))
 	}
-	if v := strings.TrimSpace(r.URL.Query().Get("employeeId")); v != "" && !ownOnly(c, "fahrten.lesen") {
-		args = append(args, v)
+	if employeeID != "" && !ownOnly(c, "fahrten.lesen") {
+		args = append(args, employeeID)
 		where = append(where, "t.employee_id=$"+itoa(len(args)))
 	}
-	if v := strings.TrimSpace(r.URL.Query().Get("status")); v != "" && v != "all" {
-		args = append(args, v)
+	if status != "" && status != "all" {
+		args = append(args, status)
 		where = append(where, "t.status=$"+itoa(len(args)))
 	} else {
 		where = append(where, "t.status <> 'discarded'")
 	}
-	if v := strings.TrimSpace(r.URL.Query().Get("statementId")); v != "" {
-		args = append(args, v)
+	if statementID != "" {
+		args = append(args, statementID)
 		where = append(where, "t.statement_id=$"+itoa(len(args)))
 	}
 	rows, err := s.q(r).Query(r.Context(), tripSelect+" WHERE "+strings.Join(where, " AND ")+
