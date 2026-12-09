@@ -70,7 +70,8 @@ Das System SHALL Benutzern der Rollen `office` und `pdl` ein mandantenweites Pro
 #### Scenario: Rechnung gestellt
 
 - **WHEN** ein Benutzer der Rolle `office` eine Rechnung stellt
-- **THEN** zeigt das Protokoll den Vorgang „Rechnung gestellt“ und darunter die Änderungen an Rechnung und Rechnungspositionen aus derselben Transaktion
+- **THEN** zeigt das Protokoll den Vorgang „Rechnung gestellt“ und darunter die Änderungen an der Rechnung und ihren Rechnungsdokumenten (Rechnungs-PDF und Leistungsnachweis) aus derselben Transaktion
+- **AND** die Rechnungspositionen stehen nicht darunter, weil sie schon mit dem Entwurf entstanden sind
 
 #### Scenario: Fremder Mandant
 

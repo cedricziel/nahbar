@@ -3,6 +3,7 @@
 package e2etest
 
 import (
+	"context"
 	"crypto/rand"
 	"net/http"
 	"net/url"
@@ -295,6 +296,45 @@ func TestStoriesTeamuebergreifendeEinsicht(t *testing.T) {
 			}
 		}
 		suedLead.must(t, http.StatusOK, "POST", "/api/v1/absences/"+id+"/approve", map[string]any{})
+	})
+
+	// Story: mitarbeiterverwaltung: Teamleitung sieht fremdes Team
+	t.Run("Teamleitung sieht fremdes Team", func(t *testing.T) {
+		w := newInsightWorld(t)
+		vacation := w.absence(t, w.sandra, "vacation")
+		id := vacation["id"].(string)
+
+		opened := w.nicole.must(t, http.StatusOK, "GET", "/api/v1/employees/"+w.sandra, nil).object(t)
+		if opened["id"] != w.sandra || opened["team"] != w.sued {
+			t.Fatalf("Nicole opened %v, want Sandra of %s", opened, w.sued)
+		}
+		if res := w.nicole.send(t, "POST", "/api/v1/absences/"+id+"/approve", map[string]any{}, nil); res.status != http.StatusForbidden {
+			t.Fatalf("Nicole approves Sandra's vacation: status %d: %s, want 403", res.status, res.body)
+		}
+
+		// The same goes for Sandra's travel statement, once it is submitted.
+		owner, ctx, me := ownerPool(t), context.Background(), w.office.must(t, http.StatusOK, "GET", "/api/v1/me", nil).object(t)
+		var trip string
+		if err := owner.QueryRow(ctx, `INSERT INTO trips (tenant_id, employee_id, trip_date, from_label, to_label, distance_km, distance_source, rate_cents, amount_cents, status)
+			VALUES ($1,$2,$3,'Büro','Kunde',4.2,'routing',30,126,'complete') RETURNING id::text`, me["tenantId"], w.sandra, day(w.day)).Scan(&trip); err != nil {
+			t.Fatal(err)
+		}
+		statement := w.office.must(t, http.StatusCreated, "POST", "/api/v1/travel-statements/generate", map[string]any{"employeeId": w.sandra, "month": w.month()}).object(t)["id"].(string)
+		t.Cleanup(func() {
+			_, _ = owner.Exec(ctx, `DELETE FROM trips WHERE id = $1`, trip)
+			_, _ = owner.Exec(ctx, `DELETE FROM travel_statements WHERE id = $1`, statement)
+			deleteHistory(t, owner, trip)
+			deleteHistory(t, owner, statement)
+		})
+		w.office.must(t, http.StatusOK, "POST", "/api/v1/travel-statements/"+statement+"/submit", nil)
+		if res := w.nicole.send(t, "POST", "/api/v1/travel-statements/"+statement+"/approve", nil, nil); res.status != http.StatusForbidden {
+			t.Fatalf("Nicole approves Sandra's travel statement: status %d: %s, want 403", res.status, res.body)
+		}
+		for _, a := range w.office.must(t, http.StatusOK, "GET", "/api/v1/absences?month="+w.month(), nil).items(t) {
+			if a["id"] == id && a["status"] != "requested" {
+				t.Fatalf("Sandra's vacation is %v after Nicole's attempt, want requested", a["status"])
+			}
+		}
 	})
 
 	// Story: teamuebergreifende-einsicht: Fahrten bleiben im eigenen Team

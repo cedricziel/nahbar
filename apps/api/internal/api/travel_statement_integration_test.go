@@ -157,3 +157,37 @@ func TestMonthlyPayrollCSV(t *testing.T) {
 		t.Errorf("audit entries for payroll export: %s, want 1", n)
 	}
 }
+
+// Story: fahrtkosten: Unbefugter Zugriff
+func TestFieldStaffCannotOpenAColleaguesTravelCosts(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	e.addTrip(t, fx, "2030-05-06", "Büro", "Karl Kunde", 4.2, 126)
+	colleague := e.addEmployee(t, fx.ID, "Team A")
+	trip := e.scalar(t, `INSERT INTO trips (tenant_id, employee_id, trip_date, from_label, to_label, distance_km,
+			distance_source, rate_cents, amount_cents, status)
+		VALUES ($1,$2,'2030-05-07','Büro','Erika Muster',5,'routing',30,150,'complete') RETURNING id::text`, fx.ID, colleague)
+	statement := e.expect(t, 201, "POST", "/api/v1/travel-statements/generate", fx.Tokens["office"],
+		map[string]any{"employeeId": colleague, "month": "2030-05"})["id"].(string)
+	e.expect(t, 200, "POST", "/api/v1/travel-statements/"+statement+"/submit", fx.Tokens["office"], nil)
+	e.expect(t, 200, "POST", "/api/v1/travel-statements/"+statement+"/approve", fx.Tokens["office"], nil)
+	field := fx.Tokens["field"]
+
+	// Opening a colleague's trip or statement is refused.
+	e.expect(t, 403, "GET", "/api/v1/trips/"+trip+"/corrections", field, nil)
+	for _, path := range []string{"/export.pdf", "/export.csv"} {
+		if got := e.raw("GET", "/api/v1/travel-statements/"+statement+path, field).Code; got != 403 {
+			t.Fatalf("GET statement%s as a colleague: status %d, want 403", path, got)
+		}
+	}
+	e.expect(t, 403, "POST", "/api/v1/travel-statements/"+statement+"/approve", field, nil)
+
+	// The lists never carry a colleague's rows, not even when the trips are asked for by name.
+	trips := e.expect(t, 200, "GET", "/api/v1/trips?month=2030-05&employeeId="+colleague, field, nil)["items"].([]any)
+	if len(trips) != 1 || trips[0].(map[string]any)["employeeId"] != fx.EmployeeID {
+		t.Fatalf("trips filtered by the colleague = %v, want only the caller's own", trips)
+	}
+	if statements := e.expect(t, 200, "GET", "/api/v1/travel-statements", field, nil)["items"].([]any); len(statements) != 0 {
+		t.Fatalf("statements of the caller = %v, want none: the only one belongs to the colleague", statements)
+	}
+}

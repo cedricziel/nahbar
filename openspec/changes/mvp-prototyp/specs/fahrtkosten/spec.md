@@ -257,8 +257,9 @@ Das System SHALL Standortdaten zweckgebunden speichern, nur autorisierten Rollen
 
 #### Scenario: Unbefugter Zugriff
 
-- **WHEN** eine Feldkraft die Fahrtkosten einer Kollegin aufruft
+- **WHEN** eine Feldkraft eine Fahrt oder Abrechnung einer Kollegin über ihre ID aufruft, ihre Korrekturhistorie, ihr PDF oder ihre CSV abruft oder die Abrechnung freigeben will
 - **THEN** antwortet die API mit `403 Forbidden`
+- **AND** die Fahrtenliste und die Abrechnungsliste enthalten auch bei einem Filter auf die Kollegin nur eigene Einträge; eine Liste antwortet nicht mit 403, sie filtert
 
 ### Requirement: Nachvollziehbarkeit
 
