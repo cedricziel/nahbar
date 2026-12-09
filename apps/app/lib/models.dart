@@ -44,6 +44,7 @@ const weekdayNames = [
 ];
 String weekdayShort(DateTime d) => _weekdayShort.format(d);
 String timeDe(DateTime d) => _time.format(d);
+String minutesDe(int minutes) => '$minutes Min.';
 String dateTimeDe(DateTime d) => '${dateDe(d)}, ${timeDe(d)}';
 
 /// The ISO week number of the week that contains [day].
