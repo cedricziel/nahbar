@@ -398,7 +398,7 @@ func anonymize(ctx context.Context, db DB, tenantID string, p Plan, now time.Tim
 			q(`UPDATE clients c SET first_name='`+anonymousFirstName+`', last_name='K-' || left(c.id::text, 8),
 			        birth_date='`+anonymousBirthDate+`', care_level=0, street='', zip='', city='',
 			        lat=t.office_lat, lng=t.office_lng, phone='', email='', notes='', care_hints='', contacts='[]',
-			        insurance_number='', anonymized_at=$3
+			        insurance_number='', relief_in_use=NULL, anonymized_at=$3
 			 FROM tenants t WHERE t.id=c.tenant_id AND c.tenant_id=$1 AND c.id=$2`, tenantID, p.ID, now),
 		}, append(rows.forget(tenantID, "client_document"),
 			rows.scrub(tenantID, "client", "first_name", "last_name", "birth_date", "care_level",

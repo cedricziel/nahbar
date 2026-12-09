@@ -5,7 +5,7 @@ Jede Gruppe ist ein PR unter etwa 500 Zeilen, in dieser Reihenfolge. Jeder Build
 ## 1. Stammdaten, API
 
 - [ ] 1.1 Migration 064; `contractEnd` an Mitarbeitenden mit Prüfung und weicher Warnung in Serien- und Einsatzprüfung; Berechtigungen `verguetung.lesen` und `verguetung.bearbeiten`; Lohnhistorie-Endpunkte und `currentWage`; Datenauskunft und Löschung. Verifikation: Story-Tests der Anforderungen „Lohn mit Gültigkeit“ und „Befristung“ (ohne „Befristung endet bald“) laufen ohne `pending`; Sicherheitstest gegen Lohnangaben für Teamleitung und Betreuungskraft; `TZ=UTC .claude/skills/verify/scripts/verify.sh --unit` besteht.
-- [ ] 1.2 `reliefInUse`, `reliefEntitlementCents` und Filter `reliefInUse` an `GET /clients`. Verifikation: Story-Tests „Anspruch aus dem Pflegegrad“, „Nutzung erfassen“ und „Kunden nach Nutzung filtern“ (API) laufen ohne `pending`.
+- [x] 1.2 `reliefInUse`, `reliefEntitlementCents` und Filter `reliefInUse` an `GET /clients`. Verifikation: Story-Tests „Anspruch aus dem Pflegegrad“, „Nutzung erfassen“ und „Kunden nach Nutzung filtern“ (API) laufen ohne `pending`.
 
 ## 2. Import
 
