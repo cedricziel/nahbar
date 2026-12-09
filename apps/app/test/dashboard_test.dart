@@ -393,6 +393,41 @@ void main() {
         );
       });
 
+      // Story: reporting: Laufende Einsätze
+      testWidgets('a visit that began before midnight and still runs shows '
+          'as "Läuft"', (tester) async {
+        final midnight = DateUtils.dateOnly(DateTime.now());
+        final start = midnight.subtract(const Duration(minutes: 15));
+        Map<String, dynamic> visit(String id, String status) => {
+          'id': id,
+          'clientId': 'c1',
+          'clientName': 'Karl Kunde',
+          'employeeName': 'Anna Weiss',
+          'serviceName': 'Einzelbetreuung',
+          'plannedStart': start.toUtc().toIso8601String(),
+          'plannedEnd': start
+              .add(const Duration(hours: 1))
+              .toUtc()
+              .toIso8601String(),
+          if (status == 'in_progress')
+            'actualStart': start.toUtc().toIso8601String(),
+          'status': status,
+          'publishState': 'published',
+        };
+        final env = (await tester.runAsync(
+          () => _connect(
+            visits: [
+              visit('v-run', 'in_progress'),
+              visit('v-done', 'completed'),
+            ],
+          ),
+        ))!;
+        await _pump(tester, env.state, width);
+
+        expect(find.text('Läuft'), findsOneWidget);
+        expect(find.text('Abgeschlossen'), findsNothing);
+      });
+
       testWidgets('utilization carries month and team into its view', (
         tester,
       ) async {
