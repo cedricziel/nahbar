@@ -5,6 +5,7 @@ package e2etest
 import (
 	"fmt"
 	"net/http"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -177,17 +178,79 @@ func TestStoriesImportLohn45bBefristung(t *testing.T) {
 
 	// Story: entlastungsbetrag-nutzung: Anspruch aus dem Pflegegrad
 	t.Run("Anspruch aus dem Pflegegrad", func(t *testing.T) {
-		pending(t, "Keine Nutzung des Entlastungsbetrags am Kunden (import-lohn-45b-befristung, Task 1.2)")
+		meier := newStoryClient()
+		meier["careLevel"] = 2
+		meierID := createStoryClient(t, office, meier)["id"].(string)
+		krause := newStoryClient()
+		krause["careLevel"] = 0
+		krauseID := createStoryClient(t, office, krause)["id"].(string)
+
+		got := office.must(t, http.StatusOK, "GET", "/api/v1/clients/"+meierID, nil).object(t)
+		rate := got["budget"].(map[string]any)["monthlyRateCents"]
+		if rate == float64(0) || got["reliefEntitlementCents"] != rate {
+			t.Errorf("reliefEntitlementCents = %v, want the budget rate %v", got["reliefEntitlementCents"], rate)
+		}
+		if got := office.must(t, http.StatusOK, "GET", "/api/v1/clients/"+krauseID, nil).object(t); got["reliefEntitlementCents"] != float64(0) {
+			t.Errorf("a client without a care level has an entitlement of %v", got["reliefEntitlementCents"])
+		}
+
+		meier["budgetCents"] = 10000
+		office.must(t, http.StatusOK, "PUT", "/api/v1/clients/"+meierID, meier)
+		if got := office.must(t, http.StatusOK, "GET", "/api/v1/clients/"+meierID, nil).object(t); got["reliefEntitlementCents"] != float64(10000) {
+			t.Errorf("reliefEntitlementCents = %v, want the client's own amount", got["reliefEntitlementCents"])
+		}
 	})
 
 	// Story: entlastungsbetrag-nutzung: Nutzung erfassen
 	t.Run("Nutzung erfassen", func(t *testing.T) {
-		pending(t, "Keine Nutzung des Entlastungsbetrags am Kunden (import-lohn-45b-befristung, Task 1.2)")
+		meier := newStoryClient()
+		meier["careLevel"] = 2
+		created := createStoryClient(t, office, meier)
+		id := created["id"].(string)
+		if created["reliefInUse"] != nil {
+			t.Fatalf("reliefInUse = %v, want not recorded", created["reliefInUse"])
+		}
+
+		meier["reliefInUse"] = false
+		office.must(t, http.StatusOK, "PUT", "/api/v1/clients/"+id, meier)
+		got := office.must(t, http.StatusOK, "GET", "/api/v1/clients/"+id, nil).object(t)
+		if got["reliefInUse"] != false || got["reliefEntitlementCents"] == float64(0) {
+			t.Errorf("client = in use %v, entitlement %v", got["reliefInUse"], got["reliefEntitlementCents"])
+		}
+
+		me := office.must(t, http.StatusOK, "GET", "/api/v1/me", nil).object(t)
+		versions, _ := historyOf(t, office, "client", id)
+		if newest := versions[0]; newest["actorUserId"] != me["id"] || !reflect.DeepEqual(fieldsOf(newest), []string{"relief_in_use"}) {
+			t.Errorf("newest version = %v, want a change of relief_in_use by %v", newest, me["id"])
+		}
+
+		delete(meier, "reliefInUse")
+		office.must(t, http.StatusOK, "PUT", "/api/v1/clients/"+id, meier)
+		if got := office.must(t, http.StatusOK, "GET", "/api/v1/clients/"+id, nil).object(t); got["reliefInUse"] != false {
+			t.Errorf("a save without reliefInUse changed it to %v", got["reliefInUse"])
+		}
 	})
 
 	// Story: entlastungsbetrag-nutzung: Kunden nach Nutzung filtern
 	t.Run("Kunden nach Nutzung filtern", func(t *testing.T) {
-		pending(t, "Keine Nutzung des Entlastungsbetrags am Kunden (import-lohn-45b-befristung, Task 1.2)")
+		ids := map[string]string{}
+		for name, use := range map[string]any{"true": true, "false": false, "unknown": nil} {
+			client := newStoryClient()
+			client["reliefInUse"] = use
+			ids[name] = createStoryClient(t, office, client)["id"].(string)
+		}
+		for filter, want := range map[string]string{"true": "true", "false": "false", "unknown": "unknown"} {
+			seen := map[string]bool{}
+			for _, c := range office.must(t, http.StatusOK, "GET", "/api/v1/clients?reliefInUse="+filter, nil).items(t) {
+				seen[c["id"].(string)] = true
+			}
+			for name, id := range ids {
+				if seen[id] != (name == want) {
+					t.Errorf("reliefInUse=%s lists the %q client: %v", filter, name, seen[id])
+				}
+			}
+		}
+		office.must(t, http.StatusBadRequest, "GET", "/api/v1/clients?reliefInUse=vielleicht", nil)
 	})
 
 	// Story: entlastungsbetrag-nutzung: Entlastungsbetrag importieren

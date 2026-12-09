@@ -154,15 +154,20 @@ type Client struct {
 	AssignmentValidUntil *time.Time `json:"assignmentValidUntil,omitempty"`
 	// BudgetCents and VerhinderungBudgetCents are the client's own amounts;
 	// null follows the tenant's and the legal amounts.
-	BudgetCents             *int       `json:"budgetCents"`
-	VerhinderungBudgetCents *int       `json:"verhinderungBudgetCents"`
-	Status                  string     `json:"status"`
-	StartDate               time.Time  `json:"startDate"`
-	EndDate                 *time.Time `json:"endDate,omitempty"`
-	Notes                   string     `json:"notes"`
-	CareHints               string     `json:"careHints,omitempty"`
-	Contacts                []Contact  `json:"contacts"`
-	InsuranceNumber         string     `json:"insuranceNumber"`
+	BudgetCents             *int `json:"budgetCents"`
+	VerhinderungBudgetCents *int `json:"verhinderungBudgetCents"`
+	// ReliefInUse says whether the client uses the Entlastungsbetrag for this
+	// service; null while not recorded. ReliefEntitlementCents is the monthly
+	// entitlement today, 0 without a care level.
+	ReliefInUse            *bool      `json:"reliefInUse"`
+	ReliefEntitlementCents int        `json:"reliefEntitlementCents"`
+	Status                 string     `json:"status"`
+	StartDate              time.Time  `json:"startDate"`
+	EndDate                *time.Time `json:"endDate,omitempty"`
+	Notes                  string     `json:"notes"`
+	CareHints              string     `json:"careHints,omitempty"`
+	Contacts               []Contact  `json:"contacts"`
+	InsuranceNumber        string     `json:"insuranceNumber"`
 	// BudgetUsedCents is the amount of completed visits not billed yet,
 	// BudgetPercent its share of the available Entlastungsbetrag.
 	BudgetUsedCents      int           `json:"budgetUsedCents"`

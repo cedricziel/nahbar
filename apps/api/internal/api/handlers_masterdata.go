@@ -17,7 +17,7 @@ const clientSelect = `
 	SELECT c.id::text, c.first_name, c.last_name, c.birth_date, c.care_level,
 	       c.street, c.zip, c.city, c.lat, c.lng, c.phone, c.email,
 	       COALESCE(c.payer_id::text,''), COALESCE(p.name,''), c.billing_mode, c.assignment_signed,
-	       c.assignment_valid_from, c.assignment_valid_until, c.budget_cents, c.verhinderung_budget_cents, c.status, c.start_date, c.end_date,
+	       c.assignment_valid_from, c.assignment_valid_until, c.budget_cents, c.verhinderung_budget_cents, c.relief_in_use, c.status, c.start_date, c.end_date,
 	       c.notes, c.care_hints, c.contacts::text, c.insurance_number, c.archived_at, c.anonymized_at,
 	       COALESCE((SELECT ROUND(SUM(EXTRACT(EPOCH FROM (v.planned_end - v.planned_start)) / 3600.0))
 	                 FROM visits v WHERE v.client_id=c.id AND v.tenant_id=c.tenant_id
@@ -52,6 +52,7 @@ type clientRequest struct {
 	AssignmentValidUntil    *string   `json:"assignmentValidUntil"`
 	BudgetCents             *int      `json:"budgetCents"`
 	VerhinderungBudgetCents *int      `json:"verhinderungBudgetCents"`
+	ReliefInUse             *bool     `json:"reliefInUse"`
 	Status                  string    `json:"status"`
 	StartDate               string    `json:"startDate"`
 	EndDate                 *string   `json:"endDate"`
@@ -98,6 +99,19 @@ func (s *Server) listClients(w http.ResponseWriter, r *http.Request) {
 	if payer := r.URL.Query().Get("payerId"); payer != "" {
 		args = append(args, payer)
 		where = append(where, "c.payer_id=$"+itoa(len(args)))
+	}
+
+	filters := newListFilters(r)
+	switch filters.oneOf("reliefInUse", "true", "false", "unknown") {
+	case "true":
+		where = append(where, "c.relief_in_use IS TRUE")
+	case "false":
+		where = append(where, "c.relief_in_use IS FALSE")
+	case "unknown":
+		where = append(where, "c.relief_in_use IS NULL")
+	}
+	if filters.refused(w) {
+		return
 	}
 
 	rows, err := s.q(r).Query(r.Context(), clientSelect+" WHERE "+strings.Join(where, " AND ")+" ORDER BY c.last_name, c.first_name", args...)
@@ -176,16 +190,16 @@ func (s *Server) createClient(w http.ResponseWriter, r *http.Request) {
 			phone, email, payer_id, billing_mode, assignment_signed, budget_cents, verhinderung_budget_cents,
 			status, start_date, end_date, notes, contacts, insurance_number, assignment_valid_from, assignment_valid_until,
 			substitute_wanted, preferred_employee_ids, excluded_employee_ids, care_hints,
-			care_visits, care_interval_weeks, care_minutes)
+			care_visits, care_interval_weeks, care_minutes, relief_in_use)
 		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,
-			$26,$27::text[]::uuid[],$28::text[]::uuid[],$29,$30,$31,$32)
+			$26,$27::text[]::uuid[],$28::text[]::uuid[],$29,$30,$31,$32,$33)
 		RETURNING id::text`,
 		c.TenantID, req.FirstName, req.LastName, req.BirthDate, req.CareLevel, req.Street, req.Zip, req.City,
 		req.Lat, req.Lng, req.Phone, req.Email, req.PayerID, req.BillingMode, req.AssignmentSigned,
 		req.BudgetCents, req.VerhinderungBudgetCents, req.Status, start, end, req.Notes, string(contacts), req.InsuranceNumber,
 		nilIfEmpty(derefString(req.AssignmentValidFrom)), nilIfEmpty(derefString(req.AssignmentValidUntil)),
 		wanted, req.PreferredEmployeeIDs, req.ExcludedEmployeeIDs, req.CareHints,
-		req.CareDemand.visits(), req.CareDemand.intervalWeeks(), req.CareDemand.minutes()).Scan(&id)
+		req.CareDemand.visits(), req.CareDemand.intervalWeeks(), req.CareDemand.minutes(), req.ReliefInUse).Scan(&id)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not create client")
 		return
@@ -250,14 +264,14 @@ func (s *Server) updateClient(w http.ResponseWriter, r *http.Request) {
 			budget_cents=$15, verhinderung_budget_cents=$16, status=$17, start_date=$18, end_date=$19,
 			notes=$20, contacts=$21, insurance_number=$22, assignment_valid_from=$25, assignment_valid_until=$26,
 			substitute_wanted=$27, preferred_employee_ids=$28::text[]::uuid[], excluded_employee_ids=$29::text[]::uuid[], care_hints=$30,
-			care_visits=$31, care_interval_weeks=$32, care_minutes=$33
+			care_visits=$31, care_interval_weeks=$32, care_minutes=$33, relief_in_use=$34
 		WHERE tenant_id=$23 AND id=$24`,
 		req.FirstName, req.LastName, req.BirthDate, req.CareLevel, req.Street, req.Zip, req.City,
 		req.Lat, req.Lng, req.Phone, req.Email, req.PayerID, req.BillingMode, req.AssignmentSigned,
 		req.BudgetCents, req.VerhinderungBudgetCents, req.Status, start, end, req.Notes, string(contacts), req.InsuranceNumber,
 		c.TenantID, id, nilIfEmpty(derefString(req.AssignmentValidFrom)), nilIfEmpty(derefString(req.AssignmentValidUntil)),
 		req.SubstituteWanted == nil || *req.SubstituteWanted, req.PreferredEmployeeIDs, req.ExcludedEmployeeIDs, req.CareHints,
-		req.CareDemand.visits(), req.CareDemand.intervalWeeks(), req.CareDemand.minutes())
+		req.CareDemand.visits(), req.CareDemand.intervalWeeks(), req.CareDemand.minutes(), req.ReliefInUse)
 	if err != nil || tag.RowsAffected() == 0 {
 		fail(w, http.StatusInternalServerError, "could not update client")
 		return
@@ -282,7 +296,7 @@ func (c Client) request() clientRequest {
 		CareLevel: c.CareLevel, Street: c.Street, Zip: c.Zip, City: c.City, Lat: c.Lat, Lng: c.Lng,
 		Phone: c.Phone, Email: c.Email, BillingMode: c.BillingMode,
 		AssignmentSigned: c.AssignmentSigned, BudgetCents: c.BudgetCents,
-		VerhinderungBudgetCents: c.VerhinderungBudgetCents, Status: c.Status,
+		VerhinderungBudgetCents: c.VerhinderungBudgetCents, ReliefInUse: c.ReliefInUse, Status: c.Status,
 		StartDate: c.StartDate.Format(dayLayout), Notes: c.Notes, CareHints: c.CareHints, Contacts: c.Contacts,
 		InsuranceNumber:     c.InsuranceNumber,
 		AssignmentValidFrom: formatOptionalDate(c.AssignmentValidFrom), AssignmentValidUntil: formatOptionalDate(c.AssignmentValidUntil),
@@ -425,7 +439,7 @@ func scanClient(row interface{ Scan(...any) error }) (Client, error) {
 		&item.ID, &item.FirstName, &item.LastName, &item.BirthDate, &item.CareLevel,
 		&item.Street, &item.Zip, &item.City, &item.Lat, &item.Lng, &item.Phone, &item.Email,
 		&item.PayerID, &item.PayerName, &item.BillingMode, &item.AssignmentSigned,
-		&item.AssignmentValidFrom, &item.AssignmentValidUntil, &item.BudgetCents, &item.VerhinderungBudgetCents, &item.Status, &item.StartDate, &item.EndDate,
+		&item.AssignmentValidFrom, &item.AssignmentValidUntil, &item.BudgetCents, &item.VerhinderungBudgetCents, &item.ReliefInUse, &item.Status, &item.StartDate, &item.EndDate,
 		&item.Notes, &item.CareHints, &contacts, &item.InsuranceNumber, &item.ArchivedAt, &item.AnonymizedAt, &item.PlannedHours, &item.ActualHours,
 		&item.SubstituteWanted, &item.PreferredEmployeeIDs, &item.ExcludedEmployeeIDs,
 		&demand.Visits, &demand.IntervalWeeks, &demand.Minutes,
