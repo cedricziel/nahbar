@@ -678,6 +678,7 @@ class _FieldVisitCardState extends State<_FieldVisitCard> {
                           color: NahbarColors.muted,
                         ),
                       ),
+                      _PartnerNote(visit),
                     ],
                   ),
                 ),
@@ -1028,6 +1029,25 @@ class _WeekDayCard extends StatelessWidget {
   }
 }
 
+/// „mit Sandra Koch“ under a double-staffed visit, or „2. Kraft fehlt“ while the
+/// second seat is open. Nothing for a visit one carer serves alone.
+class _PartnerNote extends StatelessWidget {
+  const _PartnerNote(this.visit);
+  final Visit visit;
+
+  @override
+  Widget build(BuildContext context) {
+    if (visit.partnerNote.isEmpty) return const SizedBox.shrink();
+    return Text(
+      visit.partnerNote,
+      style: AppText.small.copyWith(
+        color: visit.partnerMissing ? NahbarColors.amber : NahbarColors.muted,
+        fontWeight: visit.partnerMissing ? FontWeight.w700 : null,
+      ),
+    );
+  }
+}
+
 class _WeekVisitRow extends StatelessWidget {
   const _WeekVisitRow({required this.visit});
   final Visit visit;
@@ -1079,6 +1099,7 @@ class _WeekVisitRow extends StatelessWidget {
                   ),
                   if (visit.address.isNotEmpty)
                     Text(visit.address, style: AppText.small),
+                  _PartnerNote(visit),
                   if (visit.teamHint.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: AppSpacing.xs),
@@ -1443,6 +1464,12 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
                     value: visit.serviceName,
                     icon: Icons.volunteer_activism_outlined,
                   ),
+                  if (visit.partnerNote.isNotEmpty)
+                    InfoRow(
+                      label: 'Zweite Kraft',
+                      value: visit.partnerNote,
+                      icon: Icons.group_outlined,
+                    ),
                   ...visitCorrectionRows(visit),
                 ],
               ),

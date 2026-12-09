@@ -464,7 +464,38 @@ func TestStoriesDoppelbesetzung(t *testing.T) {
 
 	// Story: doppelbesetzung: Kollegin in der Feld-App
 	t.Run("Kollegin in der Feld-App", func(t *testing.T) {
-		pending(t, "Feld-App zeigt keine Kollegin (doppelbesetzung, Task 5.2)")
+		office := login(t, baseURL(t), envOr("E2E_OFFICE_EMAIL", "demo@matthias.de"))
+		d := newDoubleWorld(t, office, time.Time{}, 120, true, 10, 14)
+		petra, sandra := d.nameOf(t, d.f.employeeID), d.nameOf(t, d.sandraID)
+		partnerOf := func(carer *session, v feldVisit) map[string]any {
+			t.Helper()
+			p, _ := carer.must(t, http.StatusOK, "GET", "/api/v1/visits/"+v.id, nil).object(t)["partner"].(map[string]any)
+			return p
+		}
+
+		for who, c := range map[string]struct {
+			carer   *session
+			visit   feldVisit
+			partner string
+			other   string
+		}{
+			"Petra":  {d.petra, d.petraVisits[10], sandra, d.sandraID},
+			"Sandra": {d.sandra, d.sandraVisits[10], petra, d.f.employeeID},
+		} {
+			p := partnerOf(c.carer, c.visit)
+			if got := fmt.Sprintf("%s %s", p["firstName"], p["lastName"]); got != c.partner || p["employeeId"] != c.other {
+				t.Fatalf("%s sees partner %v, want %q", who, p, c.partner)
+			}
+			if len(p) != 3 {
+				t.Fatalf("%s sees %v of the colleague, want the id and the name only", who, p)
+			}
+		}
+
+		// The day list carries the colleague too.
+		day := d.petra.must(t, http.StatusOK, "GET", "/api/v1/visits?date="+day(d.f.day), nil).items(t)
+		if len(day) != 2 || day[0]["partner"] == nil || day[1]["partner"] == nil {
+			t.Fatalf("Petra's day = %v, want both visits with their colleague", day)
+		}
 	})
 
 	// Story: doppelbesetzung: Jede Kraft checkt selbst ein
