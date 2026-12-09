@@ -139,6 +139,7 @@ type importPlan struct {
 	assignments []plannedAssignment
 	slots       []plannedSlot
 	payers      payerIndex
+	services    serviceTypeIndex
 	// reliefRate is the monthly Entlastungsbetrag valid on the import day.
 	reliefRate int
 }
@@ -277,6 +278,11 @@ func (s *Server) planImport(r *http.Request, kind *importKind, req importRequest
 			return nil, err
 		}
 	}
+	if kind.Key == "clients" && mapping["careServiceType"] != "" {
+		if p.services, err = s.loadServiceTypeIndex(r); err != nil {
+			return nil, err
+		}
+	}
 	if kind.Key == "clients" && mapping["reliefAmount"] != "" {
 		schedules, err := budgetSchedules(r.Context(), s.q(r), claimsFrom(r.Context()).TenantID)
 		if err != nil {
@@ -367,6 +373,20 @@ func (p *importPlan) planClient(r *http.Request, row importRow) {
 	}
 	rhythm := row.get("careRhythm")
 	req.CareDemand = p.careDemand(row, rhythm, row.get("careMinutes"))
+	serviceName := ""
+	if p.services != nil {
+		id, name, reason := p.services.resolve(row.get("careServiceType"))
+		if reason != "" {
+			p.addIssue(row.Number, p.kind.column(p.mapping, "careServiceType"), reason)
+		} else if id != "" {
+			demand := CareDemand{ServiceTypeID: &id}
+			if req.CareDemand != nil {
+				demand = *req.CareDemand
+				demand.ServiceTypeID = &id
+			}
+			req.CareDemand, serviceName = &demand, name
+		}
+	}
 	p.planRelief(row, &req)
 	req.normalize()
 	p.addFieldIssues(row.Number, validateClient(req))
@@ -406,6 +426,7 @@ func (p *importPlan) planClient(r *http.Request, row importRow) {
 		"Notizen":                   req.Notes,
 		"Besuchsrhythmus":           careRhythmLabel(req.CareDemand),
 		"Dauer je Besuch":           careMinutesLabel(req.CareDemand),
+		"Leistungsart":              serviceName,
 		"Entlastungsbetrag genutzt": reliefLabel(req.ReliefInUse),
 		"Entlastungsbetrag":         reliefAmountLabel(req.BudgetCents),
 	})

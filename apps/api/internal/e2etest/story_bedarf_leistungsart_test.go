@@ -4,8 +4,10 @@ package e2etest
 
 import (
 	"crypto/rand"
+	"fmt"
 	"net/http"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -15,8 +17,16 @@ const catalogRefusal = "Bitte eine aktive Leistung aus dem Katalog wählen"
 // and deactivates it again when the test finishes.
 func storyServiceType(t *testing.T, s *session, name string) string {
 	t.Helper()
+	id, _, _ := storyServiceTypeNamed(t, s, name, "E"+rand.Text()[:6])
+	return id
+}
+
+// storyServiceTypeNamed is storyServiceType with a chosen code; it returns the
+// id, the full name and the code.
+func storyServiceTypeNamed(t *testing.T, s *session, name, code string) (string, string, string) {
+	t.Helper()
 	body := map[string]any{
-		"code": "E" + rand.Text()[:6], "name": name + " " + rand.Text()[:4], "category": "begleitung",
+		"code": code, "name": name + " " + rand.Text()[:4], "category": "begleitung",
 		"unit": "hour", "priceCents": 3000, "active": true,
 	}
 	id := s.must(t, http.StatusCreated, "POST", "/api/v1/service-types", body).object(t)["id"].(string)
@@ -24,7 +34,31 @@ func storyServiceType(t *testing.T, s *session, name string) string {
 		body["active"] = false
 		s.must(t, http.StatusOK, "PUT", "/api/v1/service-types/"+id, body)
 	})
-	return id
+	return id, body["name"].(string), code
+}
+
+const serviceImportHeader = "Nachname;Vorname;Geburtsdatum;Besuchsrhythmus;Dauer je Besuch (Minuten);Leistung"
+
+// serviceImport is a client list with a service type column; the last names
+// share a per-test prefix so the clients can be found and removed.
+type serviceImport struct {
+	prefix string
+	rows   [][]string
+}
+
+func (c *serviceImport) add(serviceType string) {
+	name := fmt.Sprintf("%s %d", c.prefix, len(c.rows)+1)
+	c.rows = append(c.rows, []string{name, "Kunde", "01.02.1940", "wöchentlich 2x", "90", serviceType})
+}
+
+func (c *serviceImport) content() string { return csvFile(serviceImportHeader, c.rows) }
+
+func (c *serviceImport) cleanup(t *testing.T, s *session) {
+	t.Cleanup(func() {
+		for _, client := range clientsNamed(t, s, c.prefix) {
+			eraseRecord(t, s, "clients", client["id"].(string), fullName(client))
+		}
+	})
 }
 
 func serviceTypeNamed(t *testing.T, s *session, id string) string {
@@ -190,12 +224,73 @@ func TestStoriesBedarfLeistungsart(t *testing.T) {
 
 	// Story: betreuungsbedarf: Leistungsart importieren
 	t.Run("Leistungsart importieren", func(t *testing.T) {
-		pending(t, "Import liest keine Leistungsart (bedarf-leistungsart, Task 2.1)")
+		office := login(t, baseURL(t), envOr("E2E_OFFICE_EMAIL", "demo@matthias.de"))
+		alltagID, alltag, _ := storyServiceTypeNamed(t, office, "Alltagsbegleitung", "E"+rand.Text()[:6])
+		hausID, haus, _ := storyServiceTypeNamed(t, office, "Hauswirtschaft", "E"+rand.Text()[:6])
+		einzelID, _, einzelCode := storyServiceTypeNamed(t, office, "Einzelbetreuung", "EB"+rand.Text()[:4])
+		list := &serviceImport{prefix: "E2E Leistung " + rand.Text()[:6]}
+		list.add(alltag)
+		list.add(strings.ToLower(haus))
+		list.add(strings.ToLower(einzelCode))
+		list.add("")
+		list.cleanup(t, office)
+
+		preview := importPreview(t, office, "clients", "kunden-leistung.csv", list.content(), nil, "").
+			expectStatus(t, http.StatusOK).object(t)
+		mapping := preview["mapping"].(map[string]any)
+		if mapping["careServiceType"] != "Leistung" || preview["errorCount"] != 0.0 {
+			t.Fatalf("preview mapping %v, errors %v, want the Leistung column mapped to the service type", mapping, preview["errors"])
+		}
+		importRun(t, office, "clients", "kunden-leistung.csv", list.content(), nil, "").expectStatus(t, http.StatusOK)
+
+		for i, want := range []any{alltagID, hausID, einzelID, nil} {
+			found := clientsNamed(t, office, fmt.Sprintf("%s %d", list.prefix, i+1))
+			if len(found) != 1 {
+				t.Fatalf("clients named %s %d: %v, want the one imported", list.prefix, i+1, found)
+			}
+			got, _ := found[0]["careDemand"].(map[string]any)
+			if got == nil || got["serviceTypeId"] != want || got["visits"] != float64(2) {
+				t.Fatalf("row %d: care demand %v, want service type %v with the rhythm", i+1, found[0]["careDemand"], want)
+			}
+		}
 	})
 
 	// Story: betreuungsbedarf: Unbekannte Leistungsart im Import
 	t.Run("Unbekannte Leistungsart im Import", func(t *testing.T) {
-		pending(t, "Import liest keine Leistungsart (bedarf-leistungsart, Task 2.1)")
+		office := login(t, baseURL(t), envOr("E2E_OFFICE_EMAIL", "demo@matthias.de"))
+		_, known, _ := storyServiceTypeNamed(t, office, "Alltagsbegleitung", "E"+rand.Text()[:6])
+		inactiveID, inactive, _ := storyServiceTypeNamed(t, office, "Gruppenangebot", "E"+rand.Text()[:6])
+		setServiceTypeActive(t, office, inactiveID, false)
+		list := &serviceImport{prefix: "E2E Leistung " + rand.Text()[:6]}
+		for _, value := range []string{known, known, known, known, "Gartenpflege"} {
+			list.add(value)
+		}
+		list.cleanup(t, office)
+
+		preview := importPreview(t, office, "clients", "kunden-leistung.csv", list.content(), nil, "").
+			expectStatus(t, http.StatusOK).object(t)
+		issue := issueAt(t, preview, 5)
+		if issue["column"] != "Leistung" || issue["reason"] != "Leistungsart „Gartenpflege“ nicht gefunden" || preview["errorCount"] != 1.0 {
+			t.Fatalf("preview %v, want only row 5 refused with the unknown service type", preview)
+		}
+		res := importRun(t, office, "clients", "kunden-leistung.csv", list.content(), nil, "").
+			expectStatus(t, http.StatusUnprocessableEntity).object(t)
+		if issueAt(t, res, 5) == nil || res["errorRows"] != 1.0 {
+			t.Fatalf("answer %v, want row 5 refused", res)
+		}
+		if created := clientsNamed(t, office, list.prefix); len(created) != 0 {
+			t.Fatalf("a refused import created %d clients", len(created))
+		}
+
+		// An inactive service type is as unknown as one that is not in the catalog.
+		list = &serviceImport{prefix: "E2E Leistung " + rand.Text()[:6]}
+		list.add(inactive)
+		list.cleanup(t, office)
+		res = importRun(t, office, "clients", "kunden-leistung.csv", list.content(), nil, "").
+			expectStatus(t, http.StatusUnprocessableEntity).object(t)
+		if issue := issueAt(t, res, 1); issue == nil || issue["column"] != "Leistung" {
+			t.Fatalf("answer %v, want the inactive service type refused", res)
+		}
 	})
 
 	// Story: betreuungsbedarf: Serien übernehmen die Leistungsart
