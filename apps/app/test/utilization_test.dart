@@ -16,22 +16,25 @@ Map<String, dynamic> _row(
   String team,
   double target,
   double actual,
-  String type,
-) => {
+  String type, {
+  double? planned,
+}) => {
   'employeeId': id,
   'name': name,
   'team': team,
   'location': '',
   'employmentType': type,
   'targetHours': target,
-  'plannedHours': actual,
+  'plannedHours': planned ?? actual,
   'actualHours': actual,
   'utilization': actual / target * 100,
   'status': utilizationStatus(actual, target),
 };
 
 /// A connected [AppState] backed by canned utilization responses.
-Future<({AppState state, List<RequestOptions> requests})> _connect() async {
+Future<({AppState state, List<RequestOptions> requests})> _connect({
+  List<Map<String, dynamic>> Function(Map<String, dynamic> query)? rows,
+}) async {
   final requests = <RequestOptions>[];
   final dio = Dio();
   dio.interceptors.add(
@@ -52,12 +55,14 @@ Future<({AppState state, List<RequestOptions> requests})> _connect() async {
           },
           '/utilization' => {
             'month': '2027-02',
-            'items': [
-              if (team == null || team == 'Team A')
-                _row('e1', 'Anna Weiss', 'Team A', 100, 60, 'part_time'),
-              if (team == null || team == 'Team B')
-                _row('e2', 'Ben Braun', 'Team B', 100, 105, 'full_time'),
-            ],
+            'items':
+                rows?.call(request.queryParameters) ??
+                [
+                  if (team == null || team == 'Team A')
+                    _row('e1', 'Anna Weiss', 'Team A', 100, 60, 'part_time'),
+                  if (team == null || team == 'Team B')
+                    _row('e2', 'Ben Braun', 'Team B', 100, 105, 'full_time'),
+                ],
             'totalTarget': 200.0,
             'totalPlanned': 165.0,
             'totalActual': 165.0,
@@ -141,6 +146,88 @@ void main() {
           expect(find.text('-40,0 h'), findsWidgets);
         }
         expect(find.textContaining('Februar 2027'), findsWidgets);
+        expect(tester.takeException(), isNull);
+      });
+
+      // Story: auslastungsplanung: Plan und Ist nebeneinander
+      testWidgets(
+        'shows Soll, Plan and Ist side by side with the differences',
+        (tester) async {
+          final env = (await tester.runAsync(
+            () => _connect(
+              rows: (_) => [
+                _row(
+                  'e3',
+                  'Carla Cohen',
+                  'Team A',
+                  120,
+                  104,
+                  'part_time',
+                  planned: 110,
+                ),
+              ],
+            ),
+          ))!;
+          await _pump(tester, env.state, width);
+
+          if (width > 600) {
+            for (final value in ['120,0 h', '110,0 h', '104,0 h', '-16,0 h']) {
+              expect(find.text(value), findsWidgets);
+            }
+            expect(
+              tester
+                  .widget<Text>(find.byKey(const Key('plan-variance-e3')))
+                  .data,
+              '−10,0 h',
+            );
+          } else {
+            expect(find.text('Soll 120,0 h'), findsOneWidget);
+            expect(find.text('Plan 110,0 h (−10,0 h)'), findsOneWidget);
+            expect(find.text('Ist 104,0 h (−16,0 h)'), findsOneWidget);
+          }
+          expect(tester.takeException(), isNull);
+        },
+      );
+
+      // Story: auslastungsplanung: Jahresübersicht
+      testWidgets('sums a chosen range of months', (tester) async {
+        final env = (await tester.runAsync(
+          () => _connect(
+            rows: (query) => [
+              query['to'] == null
+                  ? _row('e1', 'Anna Weiss', 'Team A', 100, 60, 'part_time')
+                  : _row(
+                      'e1',
+                      'Anna Weiss',
+                      'Team A',
+                      520,
+                      440,
+                      'part_time',
+                      planned: 500,
+                    ),
+            ],
+          ),
+        ))!;
+        await _pump(tester, env.state, width);
+        expect(find.byKey(const Key('range-end-next')), findsNothing);
+
+        await tester.tap(find.byKey(const Key('range-toggle')));
+        await tester.pumpAndSettle();
+        expect(env.requests.last.queryParameters['to'], '2027-02');
+        for (var i = 0; i < 4; i++) {
+          await tester.tap(find.byKey(const Key('range-end-next')));
+          await tester.pumpAndSettle();
+        }
+
+        expect(env.requests.last.queryParameters['month'], '2027-02');
+        expect(env.requests.last.queryParameters['to'], '2027-06');
+        expect(find.textContaining('Februar 2027 bis Juni 2027'), findsWidgets);
+        expect(find.textContaining('520,0 h'), findsWidgets);
+        expect(find.textContaining('440,0 h'), findsWidgets);
+
+        await tester.tap(find.byKey(const Key('range-toggle')));
+        await tester.pumpAndSettle();
+        expect(env.requests.last.queryParameters.containsKey('to'), isFalse);
         expect(tester.takeException(), isNull);
       });
 

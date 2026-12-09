@@ -98,6 +98,7 @@ var userMessages = map[string]userMessage{
 	"from and to must be YYYY-MM-DD":                                        {"", "Bitte einen gültigen Zeitraum angeben."},
 	"fromLevel must be between 0 and 3":                                     {"", "Die Mahnstufe muss zwischen 0 und 3 liegen."},
 	"id is required":                                                        {"", "Bitte einen Eintrag auswählen."},
+	"invalid utilization range":                                             {"", "Der Zeitraum muss mit dem Startmonat beginnen und darf höchstens 24 Monate umfassen."},
 	"invalid employmentType":                                                {"", "Bitte eine gültige Beschäftigungsart wählen."},
 	"invalid or expired link":                                               {"", "Der Link ist ungültig, abgelaufen oder wurde schon benutzt. Bitte im Büro einen neuen anfordern."},
 	"message is required":                                                   {"", "Bitte eine Nachricht eingeben."},

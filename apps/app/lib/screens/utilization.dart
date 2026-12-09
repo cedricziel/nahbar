@@ -92,11 +92,14 @@ class _UtilizationPageState extends State<UtilizationPage> {
     _load();
   }
 
-  void _openDetail(UtilizationRow row) => showDialog<void>(
-    context: context,
-    builder: (_) =>
-        _DrilldownDialog(row: row, month: _query.month, state: _state),
-  );
+  /// The drilldown shows one month, so a range has none.
+  void _openDetail(UtilizationRow row) => _query.to != null
+      ? null
+      : showDialog<void>(
+          context: context,
+          builder: (_) =>
+              _DrilldownDialog(row: row, month: _query.month, state: _state),
+        );
 
   @override
   Widget build(BuildContext context) {
@@ -111,7 +114,7 @@ class _UtilizationPageState extends State<UtilizationPage> {
           PageHeader(
             title: 'Auslastung',
             subtitle:
-                '${monthDe(_query.month)} · Soll, Plan und Ist je Mitarbeiter:in'
+                '${_period(_query)} · Soll, Plan und Ist je Mitarbeiter:in'
                 '${stamp == null ? '' : ' · berechnet um ${timeDe(stamp.toLocal())} Uhr'}',
           ),
           const SizedBox(height: 14),
@@ -122,8 +125,36 @@ class _UtilizationPageState extends State<UtilizationPage> {
             children: [
               MonthStepper(
                 month: _query.month,
-                onChanged: (m) => _filter(_query.copyWith(month: m)),
+                onChanged: (m) => _filter(
+                  _query.copyWith(
+                    month: m,
+                    to: _query.to != null && _query.to!.isBefore(m) ? m : null,
+                  ),
+                ),
               ),
+              StatusChip.filter(
+                'Mehrere Monate',
+                NahbarColors.teal,
+                key: const Key('range-toggle'),
+                selected: _query.to != null,
+                onSelected: (on) => _filter(
+                  on
+                      ? _query.copyWith(to: _query.month)
+                      : _query.copyWith(singleMonth: true),
+                ),
+              ),
+              if (_query.to != null) ...[
+                const Text('bis', style: AppText.small),
+                MonthStepper(
+                  keyPrefix: 'range-end',
+                  month: _query.to!,
+                  onChanged: (m) => _filter(
+                    _query.copyWith(
+                      to: m.isBefore(_query.month) ? _query.month : m,
+                    ),
+                  ),
+                ),
+              ],
               FilterSearchSelect(
                 key: const Key('team-filter'),
                 label: 'Team',
@@ -252,6 +283,7 @@ class _UtilizationPageState extends State<UtilizationPage> {
                       Cell(Text('PLAN', style: AppText.label)),
                       Cell(Text('IST', style: AppText.label)),
                       Cell(Text('AUSLASTUNG', style: AppText.label), flex: 2),
+                      Cell(Text('PLAN-DIFF.', style: AppText.label)),
                       Cell(Text('DIFFERENZ', style: AppText.label)),
                       Cell(Text('STATUS', style: AppText.label)),
                     ],
@@ -540,6 +572,11 @@ class _UtilizationChart extends StatelessWidget {
   }
 }
 
+/// The month, or the first to the last month of a range.
+String _period(UtilizationQuery query) => query.to == null
+    ? monthDe(query.month)
+    : '${monthDe(query.month)} bis ${monthDe(query.to!)}';
+
 class _UtilizationRow extends StatelessWidget {
   const _UtilizationRow({required this.employee, required this.onTap});
   final UtilizationRow employee;
@@ -632,6 +669,13 @@ class _UtilizationRow extends StatelessWidget {
                     ),
                   ),
                 ],
+              ),
+            ),
+            Cell(
+              Text(
+                signedHours(employee.planVariance),
+                key: Key('plan-variance-${employee.employeeId}'),
+                style: AppText.small.copyWith(color: NahbarColors.ink),
               ),
             ),
             Cell(
@@ -772,8 +816,14 @@ class _MobileUtilizationList extends StatelessWidget {
                   children: [
                     StatusChip(e.statusLabel, _statusColor(e)),
                     Text('Soll ${hours(e.targetHours)}', style: AppText.small),
-                    Text('Plan ${hours(e.plannedHours)}', style: AppText.small),
-                    Text('Ist ${hours(e.actualHours)}', style: AppText.small),
+                    Text(
+                      'Plan ${hours(e.plannedHours)} (${signedHours(e.planVariance)})',
+                      style: AppText.small,
+                    ),
+                    Text(
+                      'Ist ${hours(e.actualHours)} (${signedHours(e.variance)})',
+                      style: AppText.small,
+                    ),
                   ],
                 ),
                 const SizedBox(height: 6),

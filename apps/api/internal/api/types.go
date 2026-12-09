@@ -292,7 +292,9 @@ type UtilizationItem struct {
 }
 
 type UtilizationResponse struct {
+	// Month is the first and To the last month the figures sum up; they are equal for a single month.
 	Month        string            `json:"month"`
+	To           string            `json:"to"`
 	Items        []UtilizationItem `json:"items"`
 	TotalTarget  float64           `json:"totalTarget"`
 	TotalPlanned float64           `json:"totalPlanned"`

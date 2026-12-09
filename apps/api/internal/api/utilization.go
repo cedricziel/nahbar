@@ -92,6 +92,9 @@ func utilizationStatus(hours, target float64) (float64, string) {
 	return percent, "ok"
 }
 
+// maxUtilizationMonths caps the range of months one utilization request sums up.
+const maxUtilizationMonths = 24
+
 var employmentTypes = map[string]bool{"full_time": true, "part_time": true, "minijob": true, "honorary": true}
 
 // utilization lists target, planned and actual hours per active employee for a
@@ -101,17 +104,31 @@ func (s *Server) utilization(w http.ResponseWriter, r *http.Request) {
 	c := claimsFrom(r.Context())
 	q := r.URL.Query()
 	month := parseMonth(q.Get("month"))
-	monthEnd := month.AddDate(0, 1, 0)
+	last := month
+	if to := q.Get("to"); to != "" {
+		parsed, err := time.Parse("2006-01", to)
+		if err != nil || parsed.Before(month) || parsed.After(month.AddDate(0, maxUtilizationMonths-1, 0)) {
+			fail(w, http.StatusBadRequest, "invalid utilization range")
+			return
+		}
+		last = parsed
+	}
+	monthEnd := last.AddDate(0, 1, 0)
 	employmentType := q.Get("employmentType")
 	if employmentType != "" && !employmentTypes[employmentType] {
 		fail(w, http.StatusBadRequest, "invalid employmentType")
 		return
 	}
 
-	absences, err := s.approvedAbsences(r, month)
-	if err != nil {
-		fail(w, http.StatusInternalServerError, "could not load utilization")
-		return
+	var months []time.Time
+	absences := map[time.Time]map[string][]period{}
+	for m := month; !m.After(last); m = m.AddDate(0, 1, 0) {
+		approved, err := s.approvedAbsences(r, m)
+		if err != nil {
+			fail(w, http.StatusInternalServerError, "could not load utilization")
+			return
+		}
+		months, absences[m] = append(months, m), approved
 	}
 	rows, err := s.q(r).Query(r.Context(), `
 		SELECT e.id::text, e.first_name || ' ' || e.last_name, e.team, e.location, e.employment_type, e.weekly_hours, e.start_date, e.exit_date,
@@ -133,7 +150,7 @@ func (s *Server) utilization(w http.ResponseWriter, r *http.Request) {
 	}
 	defer rows.Close()
 
-	resp := UtilizationResponse{Month: month.Format("2006-01"), Items: make([]UtilizationItem, 0, 32), CalculatedAt: time.Now()}
+	resp := UtilizationResponse{Month: month.Format("2006-01"), To: last.Format("2006-01"), Items: make([]UtilizationItem, 0, 32), CalculatedAt: time.Now()}
 	for rows.Next() {
 		var item UtilizationItem
 		var weekly float64
@@ -144,7 +161,10 @@ func (s *Server) utilization(w http.ResponseWriter, r *http.Request) {
 			fail(w, http.StatusInternalServerError, "could not read utilization")
 			return
 		}
-		item.TargetHours = round2(monthlyTarget(weekly, s.targetFactor(), start, exit, absences[item.EmployeeID], month))
+		for _, m := range months {
+			item.TargetHours += round2(monthlyTarget(weekly, s.targetFactor(), start, exit, absences[m][item.EmployeeID], m))
+		}
+		item.TargetHours = round2(item.TargetHours)
 		item.PlannedHours = round1(item.PlannedHours)
 		item.ActualHours = round1(item.ActualHours)
 		item.Utilization, item.Status = utilizationStatus(item.ActualHours, item.TargetHours)

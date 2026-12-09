@@ -6,7 +6,15 @@ import 'theme.dart';
 
 /// Steps through calendar months with previous and next buttons.
 class MonthStepper extends StatelessWidget {
-  const MonthStepper({super.key, required this.month, required this.onChanged});
+  const MonthStepper({
+    super.key,
+    required this.month,
+    required this.onChanged,
+    this.keyPrefix = 'month',
+  });
+
+  /// The step buttons are keyed `<keyPrefix>-prev` and `<keyPrefix>-next`.
+  final String keyPrefix;
 
   /// First day of the shown month.
   final DateTime month;
@@ -18,7 +26,7 @@ class MonthStepper extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         IconButton(
-          key: const Key('month-prev'),
+          key: Key('$keyPrefix-prev'),
           tooltip: 'Vorheriger Monat',
           icon: const Icon(Icons.chevron_left),
           onPressed: () => onChanged(DateTime(month.year, month.month - 1)),
@@ -31,7 +39,7 @@ class MonthStepper extends StatelessWidget {
           ),
         ),
         IconButton(
-          key: const Key('month-next'),
+          key: Key('$keyPrefix-next'),
           tooltip: 'Nächster Monat',
           icon: const Icon(Icons.chevron_right),
           onPressed: () => onChanged(DateTime(month.year, month.month + 1)),

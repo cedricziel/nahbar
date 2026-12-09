@@ -686,6 +686,7 @@ class ApiClient {
           '/utilization',
           query: {
             'month': apiMonth(query.month),
+            if (query.to != null) 'to': apiMonth(query.to!),
             if (query.team.isNotEmpty) 'team': query.team,
             if (query.employmentType.isNotEmpty)
               'employmentType': query.employmentType,
