@@ -181,3 +181,8 @@ Das System SHALL Rechnungsliste, Rechnungsdetails und Rechnungs-PDF nur den Roll
 
 - **WHEN** ein Kundenbenutzer eine eigene Rechnung oder deren PDF abruft
 - **THEN** liefert die API die Rechnung
+
+#### Scenario: Rechnungsliste mit ungültigem Filter
+
+- **WHEN** die Rechnungsliste mit einem `month` abgerufen wird, der kein Monat im Format JJJJ-MM ist, mit einer `clientId`, die keine ID ist, oder mit einem `status` außerhalb von `draft`, `issued`, `paid`, `cancelled` und `all`
+- **THEN** antwortet die API mit `400 Bad Request` und einer deutschen Meldung, statt die ungefilterte Liste zu liefern

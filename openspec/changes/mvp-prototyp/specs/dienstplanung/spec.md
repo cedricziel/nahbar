@@ -80,6 +80,12 @@ Das System SHALL eine Wochenansicht mit Mitarbeitern als Zeilen und Kalendertage
 - **THEN** zeigt sie nur passende Einsätze und blendet Mitarbeiterzeilen ohne Treffer aus
 - **AND** der Filter steht in der URL (`/schedule?team=…&status=draft`) und überlebt ein Neuladen
 
+#### Scenario: Einsatzliste mit ungültigem Filter
+
+- **WHEN** die Einsatzliste mit einem Filter abgerufen wird, dessen Wert nicht passt: Mitarbeiter oder Kunde keine ID, `date`, `from` oder `to` kein Datum, `limit` keine ganze Zahl von 1 bis 2000 oder `status` kein bekannter Einsatzstatus
+- **THEN** antwortet die API mit `400 Bad Request` und einer deutschen Meldung, statt den Filter zu ignorieren oder die Anfrage mit `500` scheitern zu lassen
+- **AND** die Eigenbeschränkung auf eigene Einsätze bleibt auch bei einem ungültigen Filter unverändert
+
 #### Scenario: Woche wechseln
 
 - **WHEN** ein Benutzer zur nächsten Woche navigiert
