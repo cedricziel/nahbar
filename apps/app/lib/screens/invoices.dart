@@ -487,6 +487,16 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
     await runApiAction(context, () => _state.cancelInvoice(inv.id, reason));
   }
 
+  /// The client's contacts marked as authorized, who may receive the invoice.
+  Iterable<ClientContact> _authorizedContacts(Invoice inv) => _state.clients
+      .where(
+        (c) => inv.clientId.isNotEmpty
+            ? c.id == inv.clientId
+            : c.name == inv.clientName,
+      )
+      .expand((c) => c.contacts)
+      .where((contact) => contact.authorized);
+
   Future<void> _loadDetails() =>
       runApiAction(context, () => _state.loadInvoice(widget.invoiceId));
 
@@ -781,6 +791,15 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                                         '${inv.clientName} · Abtretungserklärung liegt vor',
                                         style: AppText.small,
                                       ),
+                                      for (final contact in _authorizedContacts(
+                                        inv,
+                                      ))
+                                        Text(
+                                          'Empfangsberechtigt: ${contact.name}'
+                                          '${contact.relation.isEmpty ? '' : ' (${contact.relation})'}',
+                                          key: Key('recipient-${contact.name}'),
+                                          style: AppText.small,
+                                        ),
                                     ],
                                   ),
                                 ),
