@@ -22,10 +22,13 @@ func TestScopeHelpersKeepTheLegacyRoleRules(t *testing.T) {
 		{role: "client", otherTeam: true, foreignVisit: false, ownVisit: false, clientVisit: true},
 	} {
 		c := claims(tc.role)
-		if got := canManageTeam(c, "einsaetze.lesen", "Süd", "e2"); got != tc.otherTeam {
+		if got := canManageTeam(c, "einsaetze.umplanen", "Süd", "e2"); got != tc.otherTeam {
 			t.Errorf("%s: canManageTeam(other team) = %v, want %v", tc.role, got, tc.otherTeam)
 		}
-		if !canManageTeam(c, "einsaetze.lesen", "Nord", "e2") {
+		if !canManageTeam(c, "einsaetze.lesen", "Süd", "e2") {
+			t.Errorf("%s: canManageTeam(other team) with the read grant = false; every role that reads visits reads them in all teams or is confined elsewhere", tc.role)
+		}
+		if !canManageTeam(c, "einsaetze.umplanen", "Nord", "e2") {
 			t.Errorf("%s: canManageTeam(own team) = false", tc.role)
 		}
 		if got := visitScopeOK(c, "einsaetze.lesen", "e2", "c2"); got != tc.foreignVisit {
@@ -45,14 +48,14 @@ func TestScopeHelpersKeepTheLegacyRoleRules(t *testing.T) {
 
 func TestTeamScopeIncludesTheHoldersOwnEmployee(t *testing.T) {
 	lead := callerAs("teamlead", auth.Claims{Team: "Nord", EmployeeID: "e1"})
-	if !canManageTeam(lead, "einsaetze.lesen", "Süd", "e1") {
+	if !canManageTeam(lead, "einsaetze.umplanen", "Süd", "e1") {
 		t.Error("team lead cannot reach the linked employee of another team")
 	}
-	if canManageTeam(lead, "einsaetze.lesen", "Süd", "e2") {
+	if canManageTeam(lead, "einsaetze.umplanen", "Süd", "e2") {
 		t.Error("team lead reaches an employee of another team")
 	}
 	unlinked := callerAs("teamlead", auth.Claims{Team: "Nord"})
-	if canManageTeam(unlinked, "einsaetze.lesen", "Süd", "") {
+	if canManageTeam(unlinked, "einsaetze.umplanen", "Süd", "") {
 		t.Error("an empty employee ID matched the unlinked team lead")
 	}
 }

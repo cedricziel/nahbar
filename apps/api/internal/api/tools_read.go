@@ -58,8 +58,9 @@ func readTools() []Tool {
 			Name:  "list_visits",
 			Title: "Einsätze eines Zeitraums auflisten",
 			Description: "Listet Einsätze eines Zeitraums von höchstens 31 Tagen, standardmäßig den heutigen Tag. " +
-				"Optional nach Mitarbeiter:in oder Kunde (Name oder ID) filtern. Feldkräfte sehen ausschließlich ihre eigenen veröffentlichten Einsätze.",
-			Permission: "einsaetze.durchfuehren",
+				"Optional nach Mitarbeiter:in oder Kunde (Name oder ID) filtern. Feldkräfte sehen ausschließlich ihre eigenen veröffentlichten Einsätze, Teamleitungen die Einsätze aller Teams.",
+			Permission:     "einsaetze.durchfuehren",
+			ReadPermission: "einsaetze.lesen",
 			InputSchema: object(withEmployee(map[string]any{
 				"from":       from,
 				"to":         to,

@@ -1,6 +1,9 @@
 package api
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 // Story: dienstplanung: Serien nach Kunde oder Mitarbeiter filtern
 func TestAssignmentListFiltersByClientAndEmployee(t *testing.T) {
@@ -47,19 +50,19 @@ func TestAssignmentListFiltersByClientAndEmployee(t *testing.T) {
 }
 
 // Story: dienstplanung: Serien nach Kunde oder Mitarbeiter filtern
-func TestAssignmentListFilterRespectsTeamScope(t *testing.T) {
+func TestAssignmentListFilterShowsAllTeamsToTeamLeads(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTeamScopeTenant(t)
 	own := e.addAssignment(t, fx.tenantFx, fx.EmployeeID, "08:00", "09:00")
-	e.addAssignment(t, fx.tenantFx, fx.teamBEmployee, "10:00", "11:00")
+	foreign := e.addAssignment(t, fx.tenantFx, fx.teamBEmployee, "10:00", "11:00")
 
 	out := e.expect(t, 200, "GET", "/api/v1/assignments?clientId="+fx.ClientID, fx.Tokens["teamlead"], nil)
-	items := out["items"].([]any)
-	if len(items) != 1 || items[0].(map[string]any)["id"] != own {
-		t.Errorf("team lead sees %v, want only the own team's series %s", items, own)
+	if got := idsOf(t, out, "items", "id"); len(got) != 2 || !slices.Contains(got, own) || !slices.Contains(got, foreign) {
+		t.Errorf("team lead sees %v, want the series of both teams %s and %s", got, own, foreign)
 	}
 	out = e.expect(t, 200, "GET", "/api/v1/assignments?employeeId="+fx.teamBEmployee, fx.Tokens["teamlead"], nil)
-	if items := out["items"].([]any); len(items) != 0 {
-		t.Errorf("team lead filtering a foreign employee sees %v, want none", items)
+	if got := idsOf(t, out, "items", "id"); len(got) != 1 || got[0] != foreign {
+		t.Errorf("team lead filtering a foreign employee sees %v, want %s", got, foreign)
 	}
+	e.expect(t, 403, "GET", "/api/v1/assignments?employeeId="+fx.teamBEmployee, fx.Tokens["field"], nil)
 }

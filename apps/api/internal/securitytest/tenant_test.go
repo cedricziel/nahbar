@@ -60,6 +60,8 @@ func foreignBody(r route, b *tenantFx) any {
 		body := pick("clientId", "employeeId", "serviceTypeId", "weekday", "startTime", "endTime", "validFrom", "active", "notes")
 		body["notes"] = "overwritten by another tenant"
 		return body
+	case "POST /api/v1/assignments/{id}/second-employee":
+		return map[string]any{"employeeId": b.ids["employee"][len(b.ids["employee"])-1]}
 	case "POST /api/v1/visits/{id}/substitute":
 		return map[string]any{"employeeId": b.ids["employee"][len(b.ids["employee"])-1]}
 	case "POST /api/v1/visits/{id}/cancel":

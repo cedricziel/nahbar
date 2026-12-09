@@ -92,14 +92,19 @@ func TestAbsenceAffectedVisitsAccessRules(t *testing.T) {
 
 	own := e.expect(t, 201, "POST", "/api/v1/absences", fx.Tokens["field"], vac("2028-07-04", "2028-07-05"))
 	foreign := e.expect(t, 201, "POST", "/api/v1/absences", fx.Tokens["office"],
-		absenceBody{"type": "sick", "employeeId": teamB, "startDate": "2028-07-04", "endDate": "2028-07-05"})
+		absenceBody{"type": "vacation", "employeeId": teamB, "startDate": "2028-07-04", "endDate": "2028-07-05"})
 	ownPath := "/api/v1/absences/" + own["id"].(string) + "/affected-visits"
 	foreignPath := "/api/v1/absences/" + foreign["id"].(string) + "/affected-visits"
 
 	e.expect(t, 200, "GET", ownPath, fx.Tokens["teamlead"], nil)
 	e.expect(t, 200, "GET", foreignPath, fx.Tokens["pdl"], nil)
-	// Team leads stay within their team, field staff within their own absences.
-	e.expect(t, 403, "GET", foreignPath, fx.Tokens["teamlead"], nil)
+	// A team lead reads the conflicts of every team but decides only for the own
+	// team; field staff stay within their own absences.
+	e.expect(t, 200, "GET", foreignPath, fx.Tokens["teamlead"], nil)
+	e.expect(t, 403, "POST", "/api/v1/absences/"+foreign["id"].(string)+"/approve", fx.Tokens["teamlead"], nil)
+	if got := e.scalar(t, `SELECT status FROM absences WHERE id=$1`, foreign["id"].(string)); got != "requested" {
+		t.Fatalf("the absence of another team is %s after the team lead's approval", got)
+	}
 	e.expect(t, 403, "GET", foreignPath, fx.Tokens["field"], nil)
 	e.expect(t, 403, "GET", ownPath, fx.Tokens["client"], nil)
 	e.expect(t, 400, "GET", "/api/v1/absences/not-an-id/affected-visits", fx.Tokens["office"], nil)

@@ -149,7 +149,9 @@ func TestTeamScopeTreatsVisitsOutsideTheTeamsAsMissing(t *testing.T) {
 	fx := e.newTenant(t)
 	inTeam := e.publishedVisit(t, fx, fx.EmployeeID)
 	outside := e.publishedVisit(t, fx, e.addEmployee(t, fx.ID, "Team B"))
-	lead := fx.Tokens["teamlead"]
+	// The system role of a team lead reads every team; a role of the tenant can still confine reading to the team.
+	e.newRole(t, fx.Tokens["office"], "teamsicht", "einsaetze.lesen:team")
+	lead := e.holdOnly(t, fx.Tokens["office"], "teamlead@"+fx.Slug+".test", "teamsicht")
 
 	e.expect(t, 200, "GET", "/api/v1/visits/"+inTeam, lead, nil)
 	e.expect(t, 404, "GET", "/api/v1/visits/"+outside, lead, nil)
@@ -168,7 +170,8 @@ func TestWidestScopeOfSeveralRolesWins(t *testing.T) {
 	// The team lead drives visits herself, as an employee of another team.
 	e.exec(t, `UPDATE users SET employee_id=$2 WHERE email=$1`, "teamlead@"+fx.Slug+".test", ownEmployee)
 	e.newRole(t, office, "eigene", "einsaetze.lesen:eigene")
-	lead := e.holdOnly(t, office, "teamlead@"+fx.Slug+".test", "eigene", "teamleitung")
+	e.newRole(t, office, "teamsicht", "einsaetze.lesen:team")
+	lead := e.holdOnly(t, office, "teamlead@"+fx.Slug+".test", "eigene", "teamsicht")
 
 	got := listedIDs(t, e.expect(t, 200, "GET", "/api/v1/visits", lead, nil))
 	if !slices.Contains(got, inTeam) || !slices.Contains(got, own) || slices.Contains(got, foreign) {

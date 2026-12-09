@@ -227,8 +227,8 @@ func TestToolsEnforceTeamScopeForTeamLeads(t *testing.T) {
 		fx := e.newTeamScopeTenant(t)
 		lead := e.mcpJSON(t, fx.Tokens["teamlead"], "dashboard_summary", nil)
 		office := e.mcpJSON(t, fx.Tokens["office"], "dashboard_summary", nil)
-		if lead["activeEmployees"].(float64) != 1 || lead["pendingAbsences"].(float64) != 1 {
-			t.Fatalf("team lead dashboard: %v", lead)
+		if lead["activeEmployees"].(float64) != 2 || lead["pendingAbsences"].(float64) != 2 {
+			t.Fatalf("team lead dashboard, which counts every team: %v", lead)
 		}
 		if office["activeEmployees"].(float64) != 2 || office["pendingAbsences"].(float64) != 2 {
 			t.Fatalf("office dashboard: %v", office)

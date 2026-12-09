@@ -5,8 +5,9 @@ import (
 	"testing"
 )
 
-// The REST endpoints confine team leads to their own team, the same rule the
-// tools apply (see tools_team_scope_test.go).
+// The REST endpoints let team leads read every team and change only their own,
+// the same rule the tools apply (see tools_team_scope_test.go and
+// team_insight_test.go).
 
 func (e *itEnv) addAssignment(t *testing.T, fx tenantFx, employee, start, end string) string {
 	t.Helper()
@@ -54,7 +55,7 @@ func TestAssignmentsAreTeamScopedForTeamLeads(t *testing.T) {
 }
 
 // Story: mandanten-und-zugriff: Teamleitung ruft Einsätze eines anderen Teams ab
-func TestVisitsAreTeamScopedForTeamLeads(t *testing.T) {
+func TestTeamLeadsReadVisitsOfAllTeamsButActOnlyInTheirTeam(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTeamScopeTenant(t)
 	lead := fx.Tokens["teamlead"]
@@ -72,11 +73,11 @@ func TestVisitsAreTeamScopedForTeamLeads(t *testing.T) {
 	}
 
 	t.Run("list", func(t *testing.T) {
-		if got := ids(lead, ""); len(got) != 1 || !got[ownVisit] {
-			t.Fatalf("team lead sees %v, want only %s", got, ownVisit)
+		if got := ids(lead, ""); len(got) != 2 || !got[ownVisit] || !got[foreignVisit] {
+			t.Fatalf("team lead sees %v, want %s and %s", got, ownVisit, foreignVisit)
 		}
-		if got := ids(lead, "?employeeId="+fx.teamBEmployee); len(got) != 0 {
-			t.Fatalf("team lead filtered to a foreign employee sees %v", got)
+		if got := ids(lead, "?employeeId="+fx.teamBEmployee); len(got) != 1 || !got[foreignVisit] {
+			t.Fatalf("team lead filtered to a foreign employee sees %v, want %s", got, foreignVisit)
 		}
 		for _, role := range []string{"office", "pdl"} {
 			if got := ids(fx.Tokens[role], ""); len(got) != 2 {
@@ -87,7 +88,7 @@ func TestVisitsAreTeamScopedForTeamLeads(t *testing.T) {
 
 	t.Run("detail", func(t *testing.T) {
 		e.expect(t, 200, "GET", "/api/v1/visits/"+ownVisit, lead, nil)
-		e.expect(t, 404, "GET", "/api/v1/visits/"+foreignVisit, lead, nil)
+		e.expect(t, 200, "GET", "/api/v1/visits/"+foreignVisit, lead, nil)
 		e.expect(t, 200, "GET", "/api/v1/visits/"+foreignVisit, fx.Tokens["office"], nil)
 	})
 
@@ -103,7 +104,7 @@ func TestVisitsAreTeamScopedForTeamLeads(t *testing.T) {
 }
 
 // Story: mandanten-und-zugriff: Teamleitung ohne Team öffnet das Dashboard
-func TestDashboardIsTeamScopedForTeamLeads(t *testing.T) {
+func TestDashboardShowsAllTeamsToTeamLeads(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTeamScopeTenant(t)
 	number := func(out map[string]any, key string) float64 {
@@ -114,8 +115,12 @@ func TestDashboardIsTeamScopedForTeamLeads(t *testing.T) {
 		return v
 	}
 
-	t.Run("team lead sees own team", func(t *testing.T) {
+	t.Run("team lead sees every team, or one by filter", func(t *testing.T) {
 		out := e.expect(t, 200, "GET", "/api/v1/dashboard", fx.Tokens["teamlead"], nil)
+		if number(out, "activeEmployees") != 2 || number(out, "todayVisits") != 2 || number(out, "pendingAbsences") != 2 {
+			t.Fatalf("dashboard of all teams: %v", out)
+		}
+		out = e.expect(t, 200, "GET", "/api/v1/dashboard?team=Team+A", fx.Tokens["teamlead"], nil)
 		if number(out, "activeEmployees") != 1 || number(out, "todayVisits") != 1 || number(out, "pendingAbsences") != 1 {
 			t.Fatalf("team A dashboard: %v", out)
 		}
@@ -128,16 +133,14 @@ func TestDashboardIsTeamScopedForTeamLeads(t *testing.T) {
 		}
 	})
 
-	t.Run("team lead without a team sees nothing team specific", func(t *testing.T) {
+	t.Run("team lead without a team sees the numbers of all teams", func(t *testing.T) {
 		email := "noteam@" + fx.Slug + ".test"
 		e.exec(t, `INSERT INTO users (tenant_id, email, password_hash, name, role, team) VALUES ($1,$2,$3,'Ohne Team','teamlead','')`,
 			fx.ID, email, e.hash)
 		token := e.expect(t, 200, "POST", "/api/v1/auth/login", "", map[string]string{"email": email, "password": testPassword})["token"].(string)
 		out := e.expect(t, 200, "GET", "/api/v1/dashboard", token, nil)
-		for _, key := range []string{"activeEmployees", "todayVisits", "pendingAbsences", "plannedHours", "absentToday", "runningVisits"} {
-			if got := number(out, key); got != 0 {
-				t.Fatalf("%s = %v for a team lead without a team, want 0: %v", key, got, out)
-			}
+		if number(out, "activeEmployees") != 2 || number(out, "todayVisits") != 2 || number(out, "pendingAbsences") != 2 {
+			t.Fatalf("dashboard of a team lead without a team: %v", out)
 		}
 	})
 }

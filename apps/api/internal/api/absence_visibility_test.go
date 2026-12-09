@@ -6,7 +6,9 @@ import (
 	"matthias/api/internal/auth"
 )
 
-func TestAbsencesVisibleKeepsTeamLeadsInTheirTeam(t *testing.T) {
+// Absences are read in every team by the team lead; only a team scope on the
+// read grant would confine them.
+func TestAbsencesVisibleToTeamLeadsInAllTeams(t *testing.T) {
 	for _, tc := range []struct {
 		role, ownTeam, team string
 		want                bool
@@ -14,8 +16,8 @@ func TestAbsencesVisibleKeepsTeamLeadsInTheirTeam(t *testing.T) {
 		{"office", "", "Team B", true},
 		{"pdl", "", "Team B", true},
 		{"teamlead", "Team A", "Team A", true},
-		{"teamlead", "Team A", "Team B", false},
-		{"teamlead", "Team A", "", false},
+		{"teamlead", "Team A", "Team B", true},
+		{"teamlead", "Team A", "", true},
 	} {
 		c := callerAs(tc.role, auth.Claims{Team: tc.ownTeam})
 		if got := absencesVisible(c, tc.team, "e2"); got != tc.want {
