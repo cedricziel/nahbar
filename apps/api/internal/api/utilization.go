@@ -1,7 +1,6 @@
 package api
 
 import (
-	"fmt"
 	"maps"
 	"net/http"
 	"slices"
@@ -109,7 +108,7 @@ func (s *Server) utilization(w http.ResponseWriter, r *http.Request) {
 	if to := q.Get("to"); to != "" {
 		parsed, err := time.Parse("2006-01", to)
 		if err != nil || parsed.Before(month) || parsed.After(month.AddDate(0, maxUtilizationMonths-1, 0)) {
-			fail(w, http.StatusBadRequest, fmt.Sprintf("to must be a month from %s up to %d months later", month.Format("2006-01"), maxUtilizationMonths))
+			fail(w, http.StatusBadRequest, "invalid utilization range")
 			return
 		}
 		last = parsed
