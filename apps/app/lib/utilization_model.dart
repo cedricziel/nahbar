@@ -22,10 +22,15 @@ class UtilizationQuery {
     this.team = '',
     this.employmentType = '',
     this.location = '',
+    this.to,
   });
 
   /// First day of the month.
   final DateTime month;
+
+  /// First day of the last month of a range that starts at [month]; null for
+  /// a single month.
+  final DateTime? to;
   final String team;
   final String employmentType;
   final String location;
@@ -35,7 +40,10 @@ class UtilizationQuery {
     String? team,
     String? employmentType,
     String? location,
+    DateTime? to,
+    bool singleMonth = false,
   }) => UtilizationQuery(
+    to: singleMonth ? null : to ?? this.to,
     month: month ?? this.month,
     team: team ?? this.team,
     employmentType: employmentType ?? this.employmentType,
@@ -71,6 +79,9 @@ class UtilizationRow {
   String get firstName => name.split(' ').first;
   String get lastName => name.split(' ').last;
   double get variance => actualHours - targetHours;
+
+  /// Planned against target hours.
+  double get planVariance => plannedHours - targetHours;
   bool get under => status == 'unterausgelastet';
   bool get over => status == 'ueberausgelastet';
   String get statusLabel => switch (status) {

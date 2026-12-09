@@ -54,6 +54,9 @@ int isoWeekNumber(DateTime day) {
 }
 
 String hours(double h) => '${h.toStringAsFixed(1).replaceAll('.', ',')} h';
+
+/// [h] with its sign, for a difference between two hour counts.
+String signedHours(double h) => '${h < 0 ? '−' : '+'}${hours(h.abs())}';
 String percent(double p) => '${p.toStringAsFixed(0)} %';
 String initials(String first, String last) =>
     '${first.isEmpty ? '' : first[0]}${last.isEmpty ? '' : last[0]}'
