@@ -40,7 +40,10 @@ class _DashboardPageState extends State<DashboardPage> {
   void initState() {
     super.initState();
     final month = widget.initialMonth ?? DateTime.now();
-    _query = DashboardQuery(month: DateTime(month.year, month.month));
+    _query = DashboardQuery(
+      month: DateTime(month.year, month.month),
+      team: _state.teamFilter,
+    );
     _load();
   }
 
@@ -73,6 +76,7 @@ class _DashboardPageState extends State<DashboardPage> {
   }
 
   void _filter(DashboardQuery query) {
+    _state.rememberTeamFilter(query.team);
     _query = query;
     _load();
   }
@@ -268,6 +272,7 @@ class _DashboardPageState extends State<DashboardPage> {
               FilterSearchSelect(
                 key: const Key('team-filter'),
                 label: 'Team',
+                clearLabel: 'Alle Teams',
                 value: _query.team,
                 options: {for (final t in summary.teams) t: t},
                 onChanged: (v) => _filter(_query.copyWith(team: v)),
