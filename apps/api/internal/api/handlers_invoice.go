@@ -68,18 +68,23 @@ func (s *Server) listInvoices(w http.ResponseWriter, r *http.Request) {
 	c := claimsFrom(r.Context())
 	where := []string{"i.tenant_id=$1"}
 	args := []any{c.TenantID}
-	if v := strings.TrimSpace(r.URL.Query().Get("status")); v != "" && v != "all" {
-		args = append(args, v)
+	filters := newListFilters(r)
+	status := filters.oneOf("status", "all", "draft", "issued", "paid", "cancelled")
+	start, hasMonth := filters.month("month")
+	clientID := filters.uuid("clientId")
+	if filters.refused(w) {
+		return
+	}
+	if status != "" && status != "all" {
+		args = append(args, status)
 		where = append(where, "i.status=$"+itoa(len(args)))
 	}
-	if v := strings.TrimSpace(r.URL.Query().Get("month")); v != "" {
-		if start, err := time.Parse("2006-01", v); err == nil {
-			args = append(args, start, start.AddDate(0, 1, 0))
-			where = append(where, fmt.Sprintf("i.period_start < $%d AND i.period_end >= $%d", len(args), len(args)-1))
-		}
+	if hasMonth {
+		args = append(args, start, start.AddDate(0, 1, 0))
+		where = append(where, fmt.Sprintf("i.period_start < $%d AND i.period_end >= $%d", len(args), len(args)-1))
 	}
-	if v := strings.TrimSpace(r.URL.Query().Get("clientId")); v != "" {
-		args = append(args, v)
+	if clientID != "" {
+		args = append(args, clientID)
 		where = append(where, "i.client_id=$"+itoa(len(args)))
 	}
 	if team, location := r.URL.Query().Get("team"), r.URL.Query().Get("location"); team != "" || location != "" {
