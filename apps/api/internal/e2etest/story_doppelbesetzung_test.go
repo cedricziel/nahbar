@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"matthias/api/internal/pdf/pdftest"
 )
 
 // staffedDemand is a care demand that also says how many carers a visit needs.
@@ -496,17 +498,91 @@ func TestStoriesDoppelbesetzung(t *testing.T) {
 
 	// Story: doppelbesetzung: Doppelte Zeit auf der Rechnung
 	t.Run("Doppelte Zeit auf der Rechnung", func(t *testing.T) {
-		pending(t, "Abrechnung kennt keine Doppelbesetzung (doppelbesetzung, Task 4.1)")
+		office := login(t, baseURL(t), envOr("E2E_OFFICE_EMAIL", "demo@matthias.de"))
+		d := newDoubleWorld(t, office, lastMonthDay(), 120, true, 10)
+		single := d.addSingle(t, 14, 120)
+		d.f.publish(t)
+		d.work(t, d.petra, d.petraVisits[10], 120)
+		d.work(t, d.sandra, d.sandraVisits[10], 120)
+		d.work(t, d.petra, single, 120)
+
+		preview := d.billable(t)
+
+		lines, _ := preview["lines"].([]any)
+		if len(lines) != 2 {
+			t.Fatalf("preview = %v, want one line for the single and one for the double staffing", preview)
+		}
+		alone, pair := lines[0].(map[string]any), lines[1].(map[string]any)
+		price := alone["unitPriceCents"].(float64)
+		service := strings.TrimSuffix(pair["description"].(string), ", 2 Kräfte")
+		if alone["description"] != service || pair["description"] != service+", 2 Kräfte" {
+			t.Fatalf("lines %v / %v, want the service and the same service with \", 2 Kräfte\"", alone, pair)
+		}
+		if alone["quantityMinutes"] != 120.0 || alone["amountCents"] != price*2 || alone["visitCount"] != 1.0 {
+			t.Fatalf("single line = %v, want 120 minutes costing two hours at %v", alone, price)
+		}
+		if pair["quantityMinutes"] != 240.0 || pair["amountCents"] != price*4 || pair["unitPriceCents"] != price || pair["visitCount"] != 2.0 {
+			t.Fatalf("double line = %v, want 240 minutes costing four hours at %v, twice the single line", pair, price)
+		}
+		if preview["totalCents"] != price*6 {
+			t.Fatalf("total = %v, want %v for six hours", preview["totalCents"], price*6)
+		}
 	})
 
 	// Story: doppelbesetzung: Leistungsnachweis mit zwei Kräften
 	t.Run("Leistungsnachweis mit zwei Kräften", func(t *testing.T) {
-		pending(t, "Abrechnung kennt keine Doppelbesetzung (doppelbesetzung, Task 4.1)")
+		office := login(t, baseURL(t), envOr("E2E_OFFICE_EMAIL", "demo@matthias.de"))
+		d := newDoubleWorld(t, office, lastMonthDay(), 120, true, 10)
+		d.work(t, d.petra, d.petraVisits[10], 120)
+		d.work(t, d.sandra, d.sandraVisits[10], 120)
+		invoice := office.must(t, http.StatusCreated, "POST", "/api/v1/invoices/generate", map[string]any{
+			"clientId": d.f.clientID, "periodStart": day(d.f.day), "periodEnd": day(d.f.day),
+		}).object(t)
+		id := invoice["id"].(string)
+		office.must(t, http.StatusOK, "POST", "/api/v1/invoices/"+id+"/issue", map[string]any{"confirmUnsigned": true})
+		t.Cleanup(func() {
+			office.must(t, http.StatusCreated, "POST", "/api/v1/invoices/"+id+"/cancel", map[string]any{"reason": e2ePrefix + " cleanup"})
+		})
+
+		text := pdftest.Text(office.must(t, http.StatusOK, "GET", "/api/v1/invoices/"+id+"/proof.pdf", nil).body)
+
+		for _, want := range []string{d.nameOf(t, d.f.employeeID), d.nameOf(t, d.sandraID), "10:00", "12:00", "2 Einsätze", "4:00"} {
+			if !strings.Contains(text, want) {
+				t.Errorf("proof lacks %q:\n%s", want, text)
+			}
+		}
+		if n := strings.Count(text, "Doppelbesetzung"); n != 2 {
+			t.Errorf("proof says Doppelbesetzung %d times, want once per carer:\n%s", n, text)
+		}
 	})
 
 	// Story: doppelbesetzung: Fahrten beider Kräfte
 	t.Run("Fahrten beider Kräfte", func(t *testing.T) {
-		pending(t, "Abrechnung kennt keine Doppelbesetzung (doppelbesetzung, Task 4.1)")
+		office := login(t, baseURL(t), envOr("E2E_OFFICE_EMAIL", "demo@matthias.de"))
+		d := newDoubleWorld(t, office, lastMonthDay(), 120, true, 10)
+		d.work(t, d.petra, d.petraVisits[10], 120)
+		d.work(t, d.sandra, d.sandraVisits[10], 120)
+
+		month := d.f.day.Format("2006-01")
+		for who, carer := range map[string]string{"Petra": d.f.employeeID, "Sandra": d.sandraID} {
+			var toClient []map[string]any
+			for _, trip := range office.must(t, http.StatusOK, "GET", fmt.Sprintf("/api/v1/trips?employeeId=%s&month=%s", carer, month), nil).items(t) {
+				if trip["toLabel"] == d.f.clientName {
+					toClient = append(toClient, trip)
+				}
+			}
+			if len(toClient) != 1 {
+				t.Fatalf("%s has %d trips to the client, want one: %v", who, len(toClient), toClient)
+			}
+			if km, _ := toClient[0]["distanceKm"].(float64); km <= 0 || toClient[0]["amountCents"].(float64) <= 0 {
+				t.Fatalf("%s's trip = %v, want kilometres and mileage money of their own", who, toClient[0])
+			}
+			statement := office.must(t, http.StatusCreated, "POST", "/api/v1/travel-statements/generate",
+				map[string]any{"employeeId": carer, "month": month}).object(t)
+			if cents, _ := statement["totalCents"].(float64); cents < toClient[0]["amountCents"].(float64) || statement["employeeId"] != carer {
+				t.Fatalf("%s's statement = %v, want it to carry their own trip %v", who, statement, toClient[0])
+			}
+		}
 	})
 }
 

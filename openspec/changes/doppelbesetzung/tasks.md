@@ -17,7 +17,7 @@ Jede Gruppe ist ein PR unter etwa 500 Zeilen, in dieser Reihenfolge. Jeder Build
 
 ## 4. Abrechnung
 
-- [ ] 4.1 Eigene Rechnungsposition „…, 2 Kräfte“; `DoubleStaffed` im Leistungsnachweis; Tests für Budgetverbrauch und Fahrten je Kraft. Verifikation: Story-Tests der Anforderung „Abrechnung der Doppelbesetzung“ laufen ohne `pending` (der Leistungsnachweis mit PDF-Inhaltstest in `apps/api/internal/pdf`); die Story-Tests von `monatsabrechnung` und `fahrtkosten` bleiben grün.
+- [x] 4.1 Eigene Rechnungsposition „…, 2 Kräfte“; `DoubleStaffed` im Leistungsnachweis; Tests für Budgetverbrauch und Fahrten je Kraft. Verifikation: Story-Tests der Anforderung „Abrechnung der Doppelbesetzung“ laufen ohne `pending` (der Leistungsnachweis mit PDF-Inhaltstest in `apps/api/internal/pdf`); die Story-Tests von `monatsabrechnung` und `fahrtkosten` bleiben grün.
 
 ## 5. App
 

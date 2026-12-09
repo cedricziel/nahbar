@@ -184,3 +184,60 @@ func (d *doubleWorld) visit(t *testing.T, v feldVisit) map[string]any {
 	t.Helper()
 	return d.f.office.must(t, http.StatusOK, "GET", "/api/v1/visits/"+v.id, nil).object(t)
 }
+
+// lastMonthDay is the fixture day of stories whose invoices need no release.
+func lastMonthDay() time.Time {
+	f := &feldFixture{}
+	f.inLastMonth()
+	return f.day
+}
+
+// addSingle plans one more visit of Petra alone at the client, and returns it.
+func (d *doubleWorld) addSingle(t *testing.T, hour, minutes int) feldVisit {
+	t.Helper()
+	f := d.f
+	res := f.office.must(t, http.StatusCreated, "POST", "/api/v1/assignments", map[string]any{
+		"clientId": f.clientID, "employeeId": f.employeeID, "serviceTypeId": f.serviceTypeID,
+		"weekday": isoWeekday(f.day), "startTime": fmt.Sprintf("%02d:00", hour),
+		"endTime":   fmt.Sprintf("%02d:%02d", hour+minutes/60, minutes%60),
+		"validFrom": day(f.day), "validTo": day(f.day), "active": true, "notes": e2ePrefix + " " + f.run,
+	}).object(t)
+	id := res["id"].(string)
+	t.Cleanup(func() { f.office.must(t, http.StatusNoContent, "DELETE", "/api/v1/assignments/"+id, nil) })
+	path := fmt.Sprintf("/api/v1/visits?clientId=%s&employeeId=%s&date=%s", f.clientID, f.employeeID, day(f.day))
+	for _, item := range f.office.must(t, http.StatusOK, "GET", path, nil).items(t) {
+		start, err := time.Parse(time.RFC3339, item["plannedStart"].(string))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if start.In(time.Local).Hour() == hour {
+			v := feldVisit{id: item["id"].(string), start: start}
+			d.petraVisits[hour] = v
+			return v
+		}
+	}
+	t.Fatalf("no visit at %02d:00 after planning it", hour)
+	return feldVisit{}
+}
+
+// work has the carer check in and out of v at the client's desk on schedule.
+func (d *doubleWorld) work(t *testing.T, carer *session, v feldVisit, minutes int) {
+	t.Helper()
+	desk := feldSpot{51.22, 6.78}
+	feldSend(t, carer, v, "checkin", "", feldBody(v.start, desk)).expectStatus(t, http.StatusOK)
+	feldSend(t, carer, v, "checkout", "", feldBody(v.start.Add(time.Duration(minutes)*time.Minute), desk)).expectStatus(t, http.StatusOK)
+}
+
+// nameOf is the full name of the employee as the office lists it.
+func (d *doubleWorld) nameOf(t *testing.T, employeeID string) string {
+	t.Helper()
+	e := d.f.office.must(t, http.StatusOK, "GET", "/api/v1/employees/"+employeeID, nil).object(t)
+	return fmt.Sprintf("%s %s", e["firstName"], e["lastName"])
+}
+
+// billable is the billing preview of the client's day.
+func (d *doubleWorld) billable(t *testing.T) map[string]any {
+	t.Helper()
+	query := fmt.Sprintf("clientId=%s&periodStart=%s&periodEnd=%s", d.f.clientID, day(d.f.day), day(d.f.day))
+	return d.f.office.must(t, http.StatusOK, "GET", "/api/v1/invoices/billable?"+query, nil).object(t)
+}

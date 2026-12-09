@@ -141,3 +141,25 @@ func TestProofPDFWithoutVisitsSaysSo(t *testing.T) {
 		t.Errorf("empty proof has no hint:\n%s", text)
 	}
 }
+
+func TestProofPDFMarksBothCarersOfADoubleStaffedVisit(t *testing.T) {
+	p, proof := proofFixture(t)
+	proof.Visits = []ProofVisit{
+		{Date: "04.01.2027", Start: "10:00", End: "12:00", Minutes: 120, Service: "Einzelbetreuung", Employee: "Petra Müller", DoubleStaffed: true},
+		{Date: "04.01.2027", Start: "10:00", End: "12:00", Minutes: 120, Service: "Einzelbetreuung", Employee: "Sandra Schmidt", DoubleStaffed: true},
+		{Date: "05.01.2027", Start: "10:00", End: "11:00", Minutes: 60, Service: "Einzelbetreuung", Employee: "Petra Müller"},
+	}
+	out, err := ServiceProofPDF(p, proof)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := pdftest.Text(out)
+	if n := strings.Count(text, "Doppelbesetzung"); n != 2 {
+		t.Errorf("the proof says Doppelbesetzung %d times, want once per carer of the pair:\n%s", n, text)
+	}
+	for _, want := range []string{"Petra Müller", "Sandra Schmidt", "3 Einsätze", "5:00"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("PDF text is missing %q\n%s", want, text)
+		}
+	}
+}
