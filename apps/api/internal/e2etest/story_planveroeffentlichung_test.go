@@ -40,7 +40,9 @@ func TestStoriesPlanveroeffentlichung(t *testing.T) {
 
 	// Story: planveroeffentlichung: Mitarbeitende sehen nur eigene Einsätze
 	t.Run("Mitarbeitende sehen nur eigene Einsätze", func(t *testing.T) {
-		from := time.Now().In(time.Local)
+		// From tomorrow, so the week does not lean on the seeded visit under
+		// way today, which is the only one left on the day after the seed ran.
+		from := time.Now().In(time.Local).AddDate(0, 0, 1)
 		path := "/api/v1/visits?from=" + day(from) + "&to=" + day(from.AddDate(0, 0, 7))
 		own := w.petra.must(t, http.StatusOK, "GET", path, nil).items(t)
 		all := w.office.must(t, http.StatusOK, "GET", path, nil).items(t)
