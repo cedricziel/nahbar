@@ -5,7 +5,7 @@ Personas, jobs, stories, acceptance criteria (AK), scenarios and their state
 come from the same sources and the same code as `make score`
 (scripts/story-coverage.py); the start page text from README.md and the
 glossary from docs/glossar.md. Nothing in the output is written by hand, so it
-cannot drift. The demo logins in the catalog are left out.
+cannot drift. The score as JSON goes to stand.json on the site. The demo logins in the catalog are left out.
 
     python3 scripts/handbook.py [--out DIR]
 
@@ -14,6 +14,7 @@ cannot drift. The demo logins in the catalog are left out.
 
 import argparse
 import importlib.util
+import json
 import re
 import shutil
 import sys
@@ -516,11 +517,16 @@ def write(out):
     out.mkdir(parents=True)
     (out / MARKER).touch()
     count = 0
-    for path, text in Handbook().pages():
+    handbook = Handbook()
+    for path, text in handbook.pages():
         target = out / path
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(text, encoding="utf-8")
         count += 1
+    # The score of main is published, not committed: parallel pull requests would conflict on it.
+    (out / "stand.json").write_text(
+        json.dumps(handbook.data, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+    )
     shutil.copytree(ROOT / "docs/screens", out / "assets/screens")
     (out / "stylesheets").mkdir()
     shutil.copy(ROOT / "docs/handbook/extra.css", out / "stylesheets/extra.css")
