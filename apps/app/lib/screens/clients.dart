@@ -214,6 +214,18 @@ final _clientColumns = [
     filterValue: _clientBudgetAmounts,
   ),
   NahbarTableColumn<Client>(
+    id: 'relief',
+    label: 'Entlastungsbetrag',
+    flex: 2,
+    cell: (_, client) => Text(client.reliefUseLabel),
+    compare: (a, b) => a.reliefUseLabel.compareTo(b.reliefUseLabel),
+    filterValue: (client) => client.reliefKey,
+    filterOptions: {
+      for (final entry in reliefUseLabels.entries)
+        entry.key: entry.value[0].toUpperCase() + entry.value.substring(1),
+    },
+  ),
+  NahbarTableColumn<Client>(
     id: 'status',
     label: 'Status',
     cell: (_, client) => StatusChip(client.statusLabel, switch (client.status) {
@@ -302,6 +314,7 @@ Download _clientsCsv(List<Client> clients) => csvDownload('kunden', [
       'Abrechnung',
       'Budget (€)',
       'Verbraucht (€)',
+      'Entlastungsbetrag',
       'Status',
     ],
     [
@@ -316,6 +329,7 @@ Download _clientsCsv(List<Client> clients) => csvDownload('kunden', [
           c.billingMode,
           CsvNumber.cents(c.account.monthlyRateCents),
           CsvNumber.cents(c.usedCents),
+          c.reliefUseLabel,
           c.statusLabel,
         ],
     ],
@@ -636,6 +650,11 @@ class ClientDetailPage extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
+                              InfoRow(
+                                label: 'Entlastungsbetrag',
+                                value: client.reliefLabel,
+                                icon: Icons.volunteer_activism_outlined,
+                              ),
                               BudgetAccountView(client),
                               if (appState.connected)
                                 BudgetAdjustmentsSection(

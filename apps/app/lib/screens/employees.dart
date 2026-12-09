@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../access.dart';
 import '../app_state.dart';
 import '../csv_export.dart';
+import '../employee_wages.dart';
 import '../download.dart';
 import '../import_model.dart';
 import '../models.dart';
@@ -173,7 +174,22 @@ final _employeeColumns = [
       children: [
         Avatar(initials: initials(e.firstName, e.lastName)),
         const SizedBox(width: AppSpacing.sm),
-        Expanded(child: Text(e.name, style: AppText.h3)),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(e.name, style: AppText.h3),
+              if (e.contractEndsSoon(DateTime.now()))
+                Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.xs),
+                  child: StatusChip(
+                    'Befristung endet ${dateDe(e.contractEnd!)}',
+                    NahbarColors.amber,
+                  ),
+                ),
+            ],
+          ),
+        ),
       ],
     ),
     compare: (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
@@ -199,6 +215,15 @@ final _employeeColumns = [
     flex: 2,
     cell: (_, e) => Text(e.weeklyHours > 0 ? hours(e.weeklyHours) : '–'),
     compare: (a, b) => a.weeklyHours.compareTo(b.weeklyHours),
+  ),
+  NahbarTableColumn<Employee>(
+    id: 'contractEnd',
+    label: 'Befristet bis',
+    flex: 2,
+    cell: (_, e) => Text(e.contractEnd == null ? '–' : dateDe(e.contractEnd!)),
+    compare: (a, b) => (a.contractEnd ?? DateTime(9999)).compareTo(
+      b.contractEnd ?? DateTime(9999),
+    ),
   ),
   NahbarTableColumn<Employee>(
     id: 'utilization',
@@ -304,6 +329,7 @@ Download _employeesCsv(List<Employee> employees) =>
           'Team',
           'Beschäftigung',
           'Wochenstunden',
+          'Befristet bis',
           'Soll (h)',
           'Ist (h)',
           'Auslastung (%)',
@@ -317,6 +343,7 @@ Download _employeesCsv(List<Employee> employees) =>
               e.team,
               e.employmentLabel,
               CsvNumber(e.weeklyHours, 1),
+              e.contractEnd ?? '',
               CsvNumber(e.targetHours, 1),
               CsvNumber(e.actualHours, 1),
               CsvNumber(e.utilization, 0),
@@ -509,6 +536,13 @@ class EmployeeDetailPage extends StatelessWidget {
                               ),
                               const Divider(height: 28),
                               InfoRow(
+                                label: 'Befristung',
+                                value: e.contractEnd == null
+                                    ? 'unbefristet'
+                                    : 'befristet bis ${dateDe(e.contractEnd!)}',
+                                icon: Icons.event_repeat_outlined,
+                              ),
+                              InfoRow(
                                 label: 'Resturlaub',
                                 value:
                                     '${e.vacationRemaining.toStringAsFixed(0)} von ${e.vacationDays.toStringAsFixed(0)} Tagen',
@@ -611,6 +645,10 @@ class EmployeeDetailPage extends StatelessWidget {
                         );
                       },
                     ),
+                    if (appState.can('verguetung.lesen')) ...[
+                      const SizedBox(height: AppSpacing.lg),
+                      EmployeeWagesSection(employeeId: e.id),
+                    ],
                     const SizedBox(height: AppSpacing.lg),
                     SectionCard(
                       title: 'Wiederkehrende Einsätze',

@@ -111,11 +111,6 @@ func TestStoriesImportLohn45bBefristung(t *testing.T) {
 		}
 	})
 
-	// Story: lohn-und-befristung: Befristung endet bald
-	t.Run("Befristung endet bald", func(t *testing.T) {
-		pending(t, "Mitarbeiterliste markiert keine Befristung (import-lohn-45b-befristung, Task 3.1)")
-	})
-
 	// Story: lohn-und-befristung: Serie über die Befristung hinaus
 	t.Run("Serie über die Befristung hinaus", func(t *testing.T) {
 		nicole := storyTeamLead(t, base, office)

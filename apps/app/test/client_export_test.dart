@@ -36,7 +36,7 @@ void main() {
     expect(
       lines.first,
       'Name;Ort;Geburtsdatum;Alter;Pflegegrad;Kostenträger;Abrechnung;'
-      'Budget (€);Verbraucht (€);Status',
+      'Budget (€);Verbraucht (€);Entlastungsbetrag;Status',
     );
     expect(lines, hasLength(appState.clients.length + 1));
     expect(
@@ -45,7 +45,9 @@ void main() {
     );
     expect(
       lines[1],
-      endsWith(';3;AOK Rheinland/Hamburg;Abtretung;131,00;104,80;Aktiv'),
+      endsWith(
+        ';3;AOK Rheinland/Hamburg;Abtretung;131,00;104,80;nicht erfasst;Aktiv',
+      ),
     );
   });
 

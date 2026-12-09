@@ -55,6 +55,8 @@ class ApiError implements Exception {
     'out_of_range' => 'Wert außerhalb des erlaubten Bereichs',
     'unknown_reference' => 'Eintrag existiert nicht.',
     'inactive' => 'Eintrag ist deaktiviert.',
+    'before_start' when field == 'contractEnd' =>
+      'Die Befristung darf nicht vor dem Eintritt enden.',
     'before_start' => 'Liegt vor dem Eintrittsdatum.',
     _ => 'Ungültige Eingabe',
   };
@@ -358,6 +360,7 @@ class ApiClient {
     String? method,
     Map<String, String>? headers,
     Duration? receiveTimeout,
+    bool emptyOk = false,
   }) async {
     try {
       final response = await _dio.request<Json>(
@@ -371,6 +374,7 @@ class ApiClient {
         ),
       );
       final body = response.data;
+      if (body == null && emptyOk) return {};
       if (body == null) {
         throw const ApiError('Die API hat eine leere Antwort gesendet.');
       }
@@ -471,6 +475,34 @@ class ApiClient {
   Future<ApiUser> me() async => ApiUser.fromJson(await _request('/me'));
   Future<List<Client>> clients() => _list('/clients', clientFromJson);
   Future<List<Employee>> employees() => _list('/employees', employeeFromJson);
+
+  /// The wage history of an employee, newest first. Needs `verguetung.lesen`.
+  Future<List<EmployeeWage>> employeeWages(String employeeId) =>
+      _list('/employees/$employeeId/wages', employeeWageFromJson);
+
+  /// Enters a wage; the same day replaces the entry that day has.
+  Future<EmployeeWage> saveEmployeeWage(
+    String employeeId,
+    EmployeeWage wage,
+  ) async => employeeWageFromJson(
+    await _request(
+      '/employees/$employeeId/wages',
+      data: {
+        'validFrom': apiDate(wage.validFrom),
+        'hourlyCents': wage.hourlyCents,
+        'monthlyCents': wage.monthlyCents,
+      },
+    ),
+  );
+
+  Future<void> deleteEmployeeWage(String employeeId, String wageId) async {
+    await _request(
+      '/employees/$employeeId/wages/$wageId',
+      method: 'DELETE',
+      emptyOk: true,
+    );
+  }
+
   Future<List<ServiceType>> serviceTypes() =>
       _list('/service-types', serviceTypeFromJson);
   Future<List<Payer>> payers() => _list('/payers', payerFromJson);
