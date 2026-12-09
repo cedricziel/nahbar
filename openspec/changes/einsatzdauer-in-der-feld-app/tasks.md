@@ -4,7 +4,7 @@ Ein Build-PR genügt. Er ersetzt die `pending`-Aufrufe in `apps/app/test/field_d
 
 ## 1. Dauer anzeigen
 
-- [ ] 1.1 `minutesDe` in `models.dart`; `_WeekVisitRow`, Karte im Reiter „Heute“ und Zeile „Zeitfenster“ im Einsatzdetail nutzen `timeDe` und `minutesDe`. Verifikation: Die vier Szenarien in `apps/app/test/field_duration_test.dart` laufen ohne `pending`, bei 320 px und 1280 px ohne Überlauf; `field_week_test.dart` bleibt grün; `flutter analyze --no-fatal-infos` sauber.
+- [x] 1.1 `minutesDe` in `models.dart`; `_WeekVisitRow`, Karte im Reiter „Heute“ und Zeile „Zeitfenster“ im Einsatzdetail nutzen `timeDe` und `minutesDe`. Verifikation: Die vier Szenarien in `apps/app/test/field_duration_test.dart` laufen ohne `pending`, bei 320 px und 1280 px ohne Überlauf; `field_week_test.dart` bleibt grün; `flutter analyze --no-fatal-infos` sauber.
 
 ## 2. Meilenstein
 

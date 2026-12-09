@@ -1,0 +1,6 @@
+﻿Kunde;Mitarbeiter;Wochentag;Beginn;Ende;Gültig ab;Besuchsrhythmus;Startwoche
+Werner Müller;{Mitarbeiter};Dienstag;09:00;12:00;04.01.2027;14-tägig;11.01.2027
+Hans Becker;{Mitarbeiter};Montag;10:00;11:30;04.01.2027;14-tägig;04.01.2027
+Helga Schneider;{Mitarbeiter};Montag;10:00;11:30;04.01.2027;14-tägig;11.01.2027
+Ingrid Weber;{Mitarbeiter};Mittwoch;08:00;09:00;04.01.2027;wöchentlich;
+Karl-Heinz Fischer;{Mitarbeiter};Donnerstag;14:00;15:00;04.01.2027;alle 14 Tage;14.01.2027

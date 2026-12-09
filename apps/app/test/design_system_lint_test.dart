@@ -116,7 +116,7 @@ const _rules = [
     'hand-padded clock times',
     r"\.minute\.toString\(\)\.padLeft",
     'timeDe() from models.dart',
-    3,
+    1,
     ['lib/models.dart'],
   ),
   _Rule(
