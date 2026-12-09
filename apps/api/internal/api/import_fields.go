@@ -76,6 +76,8 @@ var importKinds = map[string]*importKind{
 			{Key: "endTime", Label: "Ende", Required: true, Aliases: []string{"Bis", "Uhrzeit bis", "Endzeit"}},
 			{Key: "validFrom", Label: "Gültig ab", Required: true, Aliases: []string{"Ab", "Gültig von", "Startdatum"}},
 			{Key: "validTo", Label: "Gültig bis", Aliases: []string{"Bis", "Gültig bis zum", "Enddatum"}},
+			{Key: "rhythm", Label: "Besuchsrhythmus", Aliases: []string{"Rhythmus", "Turnus", "Häufigkeit"}},
+			{Key: "anchorWeek", Label: "Startwoche", Aliases: []string{"Erste Woche", "Ab Woche"}},
 			{Key: "serviceType", Label: "Leistungsart", Aliases: []string{"Leistung", "Betreuungsart"}},
 			{Key: "notes", Label: "Notizen", Aliases: []string{"Bemerkung", "Kommentar"}},
 		},
