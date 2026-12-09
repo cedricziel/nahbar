@@ -13,7 +13,6 @@ import (
 func TestStoriesPlanveroeffentlichung(t *testing.T) {
 	w := newPlanWorld(t)
 
-	// Story: planveroeffentlichung: Entwurf bleibt für Mitarbeitende unsichtbar
 	t.Run("Entwurf bleibt für Mitarbeitende unsichtbar", func(t *testing.T) {
 		draft := w.plan(t, w.client(t)["id"].(string), w.petra.employeeID, "04:00", "04:30")
 		id := draft["id"].(string)
