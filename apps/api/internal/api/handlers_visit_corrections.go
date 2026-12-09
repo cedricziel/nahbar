@@ -140,6 +140,18 @@ func (e actionEnv) cancelVisit(id string, req cancelVisitRequest) (Visit, *actio
 	e.audit(action, "visit", id, map[string]any{"status": v.status}, withLockNote(map[string]any{
 		"status": req.Status, "reason": reason, "shortNotice": shortNotice,
 		"cancelledBy": cancelledBy, "cancelledAt": cancelledAt}, v.lockNote))
+	// The client or the office calls the whole visit off: a double-staffed
+	// visit is cancelled for both carers. A carer who drops out is a
+	// substitution, not a cancellation.
+	if req.Status == "cancelled" {
+		if partner, err := e.partnerVisit(id); err != nil {
+			return Visit{}, refuse(http.StatusInternalServerError, "could not load the staffing pair")
+		} else if partner != nil && (partner.status == "planned" || partner.status == "in_progress") {
+			if _, refusal := e.cancelVisit(partner.id, req); refusal != nil {
+				return Visit{}, refusal
+			}
+		}
+	}
 	visit, refusal := e.loadVisit(id)
 	if refusal != nil || req.Status != "cancelled" || visit.PublishState == "draft" {
 		return visit, refusal

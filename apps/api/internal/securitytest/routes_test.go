@@ -199,6 +199,7 @@ var routes = []route{
 	{Method: "GET", Pattern: "/api/v1/visits"},
 	{Method: "GET", Pattern: "/api/v1/visits/{id}", Kind: "visit"},
 	{Method: "POST", Pattern: "/api/v1/visits/{id}/substitute", Roles: officePDLTeamlead, Kind: "visit"},
+	{Method: "POST", Pattern: "/api/v1/visits/{id}/second-employee", Roles: officePDLTeamlead, Kind: "visit"},
 	{Method: "GET", Pattern: "/api/v1/visits/{id}/substitute-suggestions", Roles: officePDLTeamlead, Kind: "visit"},
 	{Method: "POST", Pattern: "/api/v1/visits/{id}/client-informed", Roles: officePDLTeamlead, Kind: "visit"},
 	{Method: "PUT", Pattern: "/api/v1/visits/{id}/hint", Roles: officePDLTeamlead, Kind: "visit"},

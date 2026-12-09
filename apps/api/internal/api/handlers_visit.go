@@ -15,7 +15,7 @@ import (
 // before the source was recorded were signed at check-out.
 const signatureSourceSQL = `CASE WHEN v.signature_data='' THEN '' ELSE COALESCE(NULLIF(v.signature_source,''),'carer_device') END`
 
-const visitSelect = `
+var visitSelect = `
 	SELECT v.id::text, v.client_id::text, c.first_name || ' ' || c.last_name,
 	       c.street, c.zip, c.city, c.phone,
 	       v.employee_id::text, e.first_name || ' ' || e.last_name, e.first_name,
@@ -28,12 +28,13 @@ const visitSelect = `
 	       v.status_reason, v.short_notice, v.cancelled_at, v.cancelled_by, v.correction_reason, v.manual_entry, v.deviation_comment,
 	       v.signed_at, ` + signatureSourceSQL + `, v.published_at, v.client_informed_at,
 	       EXISTS (SELECT 1 FROM users u WHERE u.tenant_id=v.tenant_id AND u.client_id=v.client_id AND u.active),
- v.team_hint, c.care_hints, c.contacts
+ v.team_hint, c.care_hints, c.contacts,
+	       ` + partnerVisitColumns + `
 	FROM visits v
 	JOIN clients c ON c.id=v.client_id
 	JOIN employees e ON e.id=v.employee_id
 	JOIN service_types s ON s.id=v.service_type_id
-	LEFT JOIN employees oe ON oe.id=v.original_employee_id`
+	LEFT JOIN employees oe ON oe.id=v.original_employee_id` + partnerVisitSQL
 
 type checkInRequest struct {
 	Lat       *float64   `json:"lat"`
@@ -422,6 +423,7 @@ func validPosition(lat, lng, accuracy *float64) bool {
 func scanVisit(row interface{ Scan(...any) error }) (Visit, error) {
 	var item Visit
 	var photos string
+	var partnerID, partnerFirst, partnerLast *string
 	err := row.Scan(&item.ID, &item.ClientID, &item.ClientName, &item.ClientStreet, &item.ClientZip,
 		&item.ClientCity, &item.ClientPhone, &item.EmployeeID, &item.EmployeeName, &item.employeeFirstName,
 		&item.ServiceTypeID, &item.ServiceName, &item.PlannedStart, &item.PlannedEnd,
@@ -430,9 +432,14 @@ func scanVisit(row interface{ Scan(...any) error }) (Visit, error) {
 		&item.PublishState, &item.OriginalEmployeeID, &item.OriginalEmployeeName,
 		&item.StartPositionMissing, &item.EndPositionMissing,
 		&item.StatusReason, &item.ShortNotice, &item.CancelledAt, &item.CancelledBy, &item.CorrectionReason, &item.ManualEntry, &item.DeviationComment,
-		&item.SignedAt, &item.SignatureSource, &item.PublishedAt, &item.ClientInformedAt, &item.ClientHasApp, &item.TeamHint, &item.careHints, &item.clientContacts)
+		&item.SignedAt, &item.SignatureSource, &item.PublishedAt, &item.ClientInformedAt, &item.ClientHasApp, &item.TeamHint, &item.careHints, &item.clientContacts,
+		&item.StaffingPairKey, &partnerID, &partnerFirst, &partnerLast, &item.PartnerMissing)
 	if err != nil {
 		return item, err
+	}
+	if partnerID != nil {
+		item.Partner = &VisitPartner{EmployeeID: *partnerID, FirstName: derefString(partnerFirst), LastName: derefString(partnerLast)}
+		item.partnerFirstName = item.Partner.FirstName
 	}
 	_ = json.Unmarshal([]byte(photos), &item.PhotoURLs)
 	if item.PhotoURLs == nil {
@@ -453,6 +460,9 @@ type clientVisit struct {
 	PlannedEnd   time.Time `json:"plannedEnd"`
 	Status       string    `json:"status"`
 	PublishState string    `json:"publishState"`
+	// PartnerFirstName is the first name of the second carer of a
+	// double-staffed visit.
+	PartnerFirstName string `json:"partnerFirstName,omitempty"`
 	// Signed is whether the client's signature is on the visit; the image
 	// stays with the care service.
 	Signed          bool       `json:"signed"`
@@ -483,7 +493,7 @@ func visitFor(c *Caller, v Visit) any {
 	return clientVisit{
 		ID: v.ID, ClientID: v.ClientID, ClientName: v.ClientName, ServiceName: v.ServiceName,
 		EmployeeName: v.employeeFirstName, PlannedStart: v.PlannedStart, PlannedEnd: v.PlannedEnd,
-		Status: v.Status, PublishState: v.PublishState,
+		Status: v.Status, PublishState: v.PublishState, PartnerFirstName: v.partnerFirstName,
 		Signed: v.SignatureData != "", SignedAt: v.SignedAt, SignatureSource: v.SignatureSource,
 	}
 }

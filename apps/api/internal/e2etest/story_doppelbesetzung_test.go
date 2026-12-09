@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 )
 
 // staffedDemand is a care demand that also says how many carers a visit needs.
@@ -349,22 +350,114 @@ func TestStoriesDoppelbesetzung(t *testing.T) {
 
 	// Story: doppelbesetzung: Zweite Kraft für einen einzelnen Einsatz
 	t.Run("Zweite Kraft für einen einzelnen Einsatz", func(t *testing.T) {
-		pending(t, "Einsätze haben genau eine Kraft (doppelbesetzung, Task 3.1)")
+		w := newPlanWorld(t)
+		clientID := w.client(t)["id"].(string)
+		petra, sandra := w.employee(t, "E2E Team"), w.employee(t, "E2E Team")
+		visit := w.plan(t, clientID, petra, "10:00", "12:00")
+		add := func(visitID, employeeID string) response {
+			return w.office.send(t, "POST", "/api/v1/visits/"+visitID+"/second-employee", map[string]any{"employeeId": employeeID}, nil)
+		}
+		add(visit["id"].(string), petra).expectStatus(t, http.StatusBadRequest)
+
+		res := add(visit["id"].(string), sandra).expectStatus(t, http.StatusCreated).object(t)
+
+		second := res["visit"].(map[string]any)
+		wantVisitTimes(t, second, "Sandra", "10:00", "12:00")
+		first := planFind(w.visits(t, w.office), visit["id"].(string))
+		if second["employeeId"] != sandra || second["clientId"] != clientID || second["serviceTypeId"] != visit["serviceTypeId"] ||
+			second["priceCents"] != visit["priceCents"] || second["status"] != "planned" {
+			t.Fatalf("Sandra's visit %v, want the client, service and price of %v", second, visit)
+		}
+		if key := first["staffingPairKey"]; key == nil || key != second["staffingPairKey"] {
+			t.Fatalf("keys %v / %v, want both visits to carry the same key", first["staffingPairKey"], second["staffingPairKey"])
+		}
+		partnerOf := func(v map[string]any) any { p, _ := v["partner"].(map[string]any); return p["employeeId"] }
+		if partnerOf(first) != sandra || partnerOf(second) != petra || first["partnerMissing"] != false {
+			t.Fatalf("partners %v / %v, want each the other carer", first["partner"], second["partner"])
+		}
+		add(visit["id"].(string), w.employee(t, "E2E Team")).expectStatus(t, http.StatusConflict)
 	})
 
 	// Story: doppelbesetzung: Vertretung für eine Kraft
 	t.Run("Vertretung für eine Kraft", func(t *testing.T) {
-		pending(t, "Einsätze haben genau eine Kraft (doppelbesetzung, Task 3.1)")
+		w := newPlanWorld(t)
+		clientID := w.client(t)["id"].(string)
+		petra, sandra, claudia := w.employee(t, "E2E Team"), w.employee(t, "E2E Team"), w.employee(t, "E2E Team")
+		w.planDouble(t, clientID, petra, sandra, "10:00", "12:00")
+		petraVisit, sandraVisit := w.visitOf(t, clientID, petra), w.visitOf(t, clientID, sandra)
+		absence := w.office.must(t, http.StatusCreated, "POST", "/api/v1/absences", map[string]any{
+			"employeeId": sandra, "type": "vacation", "startDate": day(w.day), "endDate": day(w.day), "note": e2ePrefix,
+		}).object(t)
+		t.Cleanup(func() {
+			w.office.must(t, http.StatusOK, "POST", "/api/v1/absences/"+absence["id"].(string)+"/cancel", map[string]any{})
+		})
+		w.office.must(t, http.StatusOK, "POST", "/api/v1/absences/"+absence["id"].(string)+"/approve", map[string]any{})
+
+		suggested := candidateIDs(w.office.must(t, http.StatusOK, "GET",
+			"/api/v1/visits/"+sandraVisit["id"].(string)+"/substitute-suggestions", nil).items(t))
+		if contains(suggested, petra) || !contains(suggested, claudia) {
+			t.Fatalf("suggestions %v, want Claudia but not Petra, who works the same visit", suggested)
+		}
+		w.office.must(t, http.StatusConflict, "POST", "/api/v1/visits/"+sandraVisit["id"].(string)+"/substitute", map[string]any{"employeeId": petra})
+
+		w.office.must(t, http.StatusOK, "POST", "/api/v1/visits/"+sandraVisit["id"].(string)+"/substitute", map[string]any{"employeeId": claudia})
+
+		wantVisitTimes(t, w.visitOf(t, clientID, claudia), "Claudia", "10:00", "12:00")
+		if got := w.visitOf(t, clientID, sandra); got != nil {
+			t.Fatalf("Sandra still has the visit %v", got)
+		}
+		kept := w.visitOf(t, clientID, petra)
+		if kept["id"] != petraVisit["id"] || kept["plannedStart"] != petraVisit["plannedStart"] || kept["originalEmployeeId"] != nil {
+			t.Fatalf("Petra's visit %v, want it unchanged from %v", kept, petraVisit)
+		}
+		if partner, _ := kept["partner"].(map[string]any); partner["employeeId"] != claudia {
+			t.Fatalf("Petra's partner %v, want Claudia", kept["partner"])
+		}
 	})
 
 	// Story: doppelbesetzung: Doppelbesetzten Einsatz verschieben
 	t.Run("Doppelbesetzten Einsatz verschieben", func(t *testing.T) {
-		pending(t, "Einsätze haben genau eine Kraft (doppelbesetzung, Task 3.1)")
+		w := newPlanWorld(t)
+		d := newDoubleWorld(t, w.office, w.day, 120, true, 10)
+		moved := w.office.must(t, http.StatusOK, "PUT", "/api/v1/visits/"+d.petraVisits[10].id+"/reschedule", map[string]any{
+			"date": day(w.day), "startTime": "14:00", "endTime": "16:00",
+		}).object(t)["visit"].(map[string]any)
+
+		wantVisitTimes(t, moved, "Petra", "14:00", "16:00")
+		wantVisitTimes(t, d.visit(t, d.sandraVisits[10]), "Sandra", "14:00", "16:00")
+		want := fmt.Sprintf("Einsatz bei %s am %s verschoben: 10:00 Uhr auf 14:00 Uhr", d.f.clientName, weekdayDe(w.day))
+		wantNotice(t, "Petra", d.petra, want)
+		wantNotice(t, "Sandra", d.sandra, want)
+
+		// The other carer must be free too: a move onto Sandra's other visit is refused for both.
+		busy := w.plan(t, w.client(t)["id"].(string), d.sandraID, "18:00", "19:00")
+		refused := w.office.send(t, "PUT", "/api/v1/visits/"+d.petraVisits[10].id+"/reschedule", map[string]any{
+			"date": day(w.day), "startTime": "18:00", "endTime": "20:00",
+		}, nil).expectStatus(t, http.StatusConflict)
+		if msg, _ := refused.object(t)["error"].(string); !strings.Contains(msg, "überschneidet") {
+			t.Fatalf("refusal %v, want an overlap", refused.object(t))
+		}
+		wantVisitTimes(t, d.visit(t, d.petraVisits[10]), "Petra", "14:00", "16:00")
+		wantVisitTimes(t, d.visit(t, d.sandraVisits[10]), "Sandra", "14:00", "16:00")
+		_ = busy
 	})
 
 	// Story: doppelbesetzung: Doppelbesetzten Einsatz absagen
 	t.Run("Doppelbesetzten Einsatz absagen", func(t *testing.T) {
-		pending(t, "Einsätze haben genau eine Kraft (doppelbesetzung, Task 3.1)")
+		w := newPlanWorld(t)
+		d := newDoubleWorld(t, w.office, w.day, 120, true, 10)
+
+		w.office.must(t, http.StatusOK, "POST", "/api/v1/visits/"+d.petraVisits[10].id+"/cancel",
+			cancelBody("client", e2ePrefix+" Absage", time.Time{}))
+
+		for who, v := range map[string]feldVisit{"Petra": d.petraVisits[10], "Sandra": d.sandraVisits[10]} {
+			if got := d.visit(t, v); got["status"] != "cancelled" || got["cancelledBy"] != "client" {
+				t.Fatalf("%s's visit = %v, want it cancelled by the client", who, got)
+			}
+		}
+		want := fmt.Sprintf("Einsatz bei %s am %s, wurde vom Kunden abgesagt", d.f.clientName, localWhen(d.petraVisits[10].start))
+		wantNotice(t, "Petra", d.petra, want)
+		wantNotice(t, "Sandra", d.sandra, want)
 	})
 
 	// Story: doppelbesetzung: Kollegin in der Feld-App
@@ -374,7 +467,31 @@ func TestStoriesDoppelbesetzung(t *testing.T) {
 
 	// Story: doppelbesetzung: Jede Kraft checkt selbst ein
 	t.Run("Jede Kraft checkt selbst ein", func(t *testing.T) {
-		pending(t, "Einsätze haben genau eine Kraft (doppelbesetzung, Task 3.1)")
+		office := login(t, baseURL(t), envOr("E2E_OFFICE_EMAIL", "demo@matthias.de"))
+		d := newDoubleWorld(t, office, time.Time{}, 120, true, 10)
+		desk := feldSpot{51.22, 6.78}
+		petraVisit, sandraVisit := d.petraVisits[10], d.sandraVisits[10]
+		started := func(v feldVisit) any { return d.visit(t, v)["actualStart"] }
+
+		in := petraVisit.start.Add(2 * time.Minute)
+		feldSend(t, d.petra, petraVisit, "checkin", "", feldBody(in, desk)).expectStatus(t, http.StatusOK)
+
+		if started(sandraVisit) != nil || d.visit(t, sandraVisit)["status"] != "planned" {
+			t.Fatalf("Sandra's visit = %v, want it not started while only Petra checked in", d.visit(t, sandraVisit))
+		}
+		feldSend(t, d.sandra, petraVisit, "checkin", "", feldBody(in, desk)).expectStatus(t, http.StatusForbidden)
+		later := sandraVisit.start.Add(10 * time.Minute)
+		feldSend(t, d.sandra, sandraVisit, "checkin", "", feldBody(later, desk)).expectStatus(t, http.StatusOK)
+
+		for who, want := range map[string]struct {
+			v  feldVisit
+			at time.Time
+		}{"Petra": {petraVisit, in}, "Sandra": {sandraVisit, later}} {
+			got, err := time.Parse(time.RFC3339, d.visit(t, want.v)["actualStart"].(string))
+			if err != nil || !got.Equal(want.at) {
+				t.Fatalf("%s checked in at %v, want %v", who, got, want.at)
+			}
+		}
 	})
 
 	// Story: doppelbesetzung: Doppelte Zeit auf der Rechnung

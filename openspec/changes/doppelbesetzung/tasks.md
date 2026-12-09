@@ -13,7 +13,7 @@ Jede Gruppe ist ein PR unter etwa 500 Zeilen, in dieser Reihenfolge. Jeder Build
 
 ## 3. Doppelbesetzte Einsätze, API
 
-- [ ] 3.1 `staffing_pair_key` in `ensureVisits`; `POST /visits/{id}/second-employee`; Verschieben beider Zeilen, Absage beider Zeilen, Vertretung einer Zeile; `partner` an `Visit`. Verifikation: Story-Tests der Anforderung „Doppelbesetzte Einsätze“ sowie „Jede Kraft checkt selbst ein“ laufen ohne `pending`.
+- [x] 3.1 `staffing_pair_key` in `ensureVisits`; `POST /visits/{id}/second-employee`; Verschieben beider Zeilen, Absage beider Zeilen, Vertretung einer Zeile; `partner` an `Visit`. Verifikation: Story-Tests der Anforderung „Doppelbesetzte Einsätze“ sowie „Jede Kraft checkt selbst ein“ laufen ohne `pending`.
 
 ## 4. Abrechnung
 

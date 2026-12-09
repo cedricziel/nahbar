@@ -120,3 +120,67 @@ func wantPartner(t *testing.T, series map[string]any, pairID any, partnerID, par
 		t.Fatalf("series %v, want pair %v with partner %v (%v), missing %v", series, pairID, partnerID, partnerName, missing)
 	}
 }
+
+// doubleWorld is one E2E client cared for by two E2E carers who both have a
+// login: the fixture's employee (Petra) and a second one (Sandra), planned as
+// double staffings on the fixture's day.
+type doubleWorld struct {
+	f             *feldFixture
+	sandraID      string
+	petra, sandra *session
+	petraVisits   map[int]feldVisit
+	sandraVisits  map[int]feldVisit
+}
+
+// newDoubleWorld plans one double staffing of the given length in minutes per
+// hour on dayAt (the fixture's past workday when zero) and publishes the week
+// when asked.
+func newDoubleWorld(t *testing.T, office *session, dayAt time.Time, minutes int, publish bool, hours ...int) *doubleWorld {
+	t.Helper()
+	f := newFeldFixture(t, office, feldSpot{51.22, 6.78}, feldSpot{51.20, 6.75})
+	if !dayAt.IsZero() {
+		f.day = dayAt
+	}
+	sandraID, _ := createStoryEmployee(t, office)
+	d := &doubleWorld{f: f, sandraID: sandraID, petraVisits: map[int]feldVisit{}, sandraVisits: map[int]feldVisit{}}
+	for _, hour := range hours {
+		res := office.must(t, http.StatusCreated, "POST", "/api/v1/assignments", map[string]any{
+			"clientId": f.clientID, "employeeId": f.employeeID, "secondEmployeeId": sandraID, "serviceTypeId": f.serviceTypeID,
+			"weekday": isoWeekday(f.day), "startTime": fmt.Sprintf("%02d:00", hour),
+			"endTime":   fmt.Sprintf("%02d:%02d", hour+minutes/60, minutes%60),
+			"validFrom": day(f.day), "validTo": day(f.day), "active": true, "notes": e2ePrefix + " " + f.run,
+		})
+		for _, item := range res.object(t)["assignments"].([]any) {
+			id := item.(map[string]any)["id"].(string)
+			t.Cleanup(func() { office.must(t, http.StatusNoContent, "DELETE", "/api/v1/assignments/"+id, nil) })
+		}
+	}
+	read := func(employeeID string, into map[int]feldVisit) {
+		path := fmt.Sprintf("/api/v1/visits?clientId=%s&employeeId=%s&date=%s", f.clientID, employeeID, day(f.day))
+		items := office.must(t, http.StatusOK, "GET", path, nil).items(t)
+		if len(items) != len(hours) {
+			t.Fatalf("carer %s has %d visits on %s, want %d", employeeID, len(items), day(f.day), len(hours))
+		}
+		for _, item := range items {
+			start, err := time.Parse(time.RFC3339, item["plannedStart"].(string))
+			if err != nil {
+				t.Fatal(err)
+			}
+			into[start.In(time.Local).Hour()] = feldVisit{id: item["id"].(string), start: start}
+		}
+	}
+	read(f.employeeID, d.petraVisits)
+	read(sandraID, d.sandraVisits)
+	if publish {
+		f.publish(t)
+	}
+	d.petra = f.login(t)
+	d.sandra = f.loginAs(t, "field", map[string]any{"employeeId": sandraID})
+	return d
+}
+
+// visit reads a visit as the office sees it.
+func (d *doubleWorld) visit(t *testing.T, v feldVisit) map[string]any {
+	t.Helper()
+	return d.f.office.must(t, http.StatusOK, "GET", "/api/v1/visits/"+v.id, nil).object(t)
+}

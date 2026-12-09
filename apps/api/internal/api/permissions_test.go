@@ -187,6 +187,7 @@ var legacyRoutes = []legacyRoute{
 	{"POST", "/visits/{id}/client-informed", officePDLTeamlead, "einsaetze.umplanen"},
 	{"PUT", "/visits/{id}/hint", officePDLTeamlead, "einsaetze.hinweisen"},
 	{"PUT", "/visits/{id}/reschedule", officePDLTeamlead, "einsaetze.umplanen"},
+	{"POST", "/visits/{id}/second-employee", officePDLTeamlead, "einsaetze.umplanen"},
 	{"POST", "/visits", officePDL, "einsaetze.korrigieren"},
 	{"POST", "/visits/{id}/cancel", officePDL, "einsaetze.korrigieren"},
 	{"PUT", "/visits/{id}/actual-times", officePDL, "einsaetze.korrigieren"},
