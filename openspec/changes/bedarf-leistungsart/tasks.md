@@ -4,7 +4,7 @@ Jede Gruppe ist ein PR unter etwa 500 Zeilen, in dieser Reihenfolge. Jeder Build
 
 ## 1. Leistungsart am Bedarf, API
 
-- [ ] 1.1 Migration 063 (`clients.care_service_type_id` mit mandantenbezogenem Fremdschlüssel); `careDemand.serviceTypeId`, `serviceTypeName`, `serviceTypeActive` in Kunden- und Bedarfsendpunkten; Prüfung auf aktive Leistung; Datenauskunft und Löschung. Verifikation: Story-Tests „Leistungsart erfassen“, „Leistungsart nachpflegen und entfernen“ und „Nur Leistungen des Katalogs“ laufen ohne `pending`; ein Löschtest prüft die geleerte Spalte; `TZ=UTC .claude/skills/verify/scripts/verify.sh --unit` besteht.
+- [x] 1.1 Migration 063 (`clients.care_service_type_id` mit mandantenbezogenem Fremdschlüssel); `careDemand.serviceTypeId`, `serviceTypeName`, `serviceTypeActive` in Kunden- und Bedarfsendpunkten; Prüfung auf aktive Leistung; Datenauskunft und Löschung. Verifikation: Story-Tests „Leistungsart erfassen“, „Leistungsart nachpflegen und entfernen“ und „Nur Leistungen des Katalogs“ laufen ohne `pending`; ein Löschtest prüft die geleerte Spalte; `TZ=UTC .claude/skills/verify/scripts/verify.sh --unit` besteht.
 
 ## 2. Import
 
