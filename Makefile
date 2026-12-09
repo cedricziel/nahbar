@@ -12,7 +12,8 @@ help:
 	@echo "make e2e     – Kernabläufe als Rauchtest gegen eine laufende API durchspielen (E2E_BASE_URL)"
 	@echo "make stories – API- und UI-Stories gegen eine Wegwerf-Instanz prüfen (braucht chromedriver und GNU Coreutils)"
 	@echo "make stories-coverage – zeigen, welche OpenSpec-Szenarien ein Story-Test abdeckt"
-	@echo "make score   – Stand der Board-Stories berechnen, docs/stories/stand.md schreiben und die nächsten offenen AK zeigen"
+	@echo "make score   – Stand der Board-Stories berechnen und die nächsten offenen AK zeigen (nichts wird geschrieben)"
+	@echo "make score-ratchet – prüfen, dass der Stand gegenüber BASE (origin/main) nicht sinkt, wie die CI"
 	@echo "make handbook – Handbuch aus Katalog, Specs und Tests nach .handbook/site bauen (pip install -r docs/handbook/requirements.txt)"
 	@echo "make screens – Story-Bilder für das Handbuch aufnehmen (SCREENSHOTS_BASE_URL, playwright)"
 	@echo "make screens-check – geplante Story-Bilder und Abdeckung des Katalogs prüfen"
@@ -64,10 +65,21 @@ stories:
 stories-coverage:
 	python3 scripts/story-coverage.py --missing
 
-# Scores the board stories (docs/stories/katalog.md), writes docs/stories/stand.md and .json.
+# Scores the board stories (docs/stories/katalog.md) and lists the next open AK.
+# Nothing is written: CI computes the score, the handbook publishes it as stand.json.
 .PHONY: score
 score:
-	python3 scripts/story-coverage.py --write --next 10
+	python3 scripts/story-coverage.py --next 10
+
+# Runs the CI ratchet locally: fails when this checkout scores below BASE (default origin/main).
+.PHONY: score-ratchet
+score-ratchet: BASE ?= origin/main
+score-ratchet:
+	-git worktree remove --force .tmp/score-base 2>/dev/null
+	git worktree add --detach .tmp/score-base $(BASE)
+	python3 scripts/story-coverage.py --root .tmp/score-base --json .tmp/score-base.json > /dev/null; \
+	status=$$?; git worktree remove --force .tmp/score-base; [ $$status -eq 0 ] || exit $$status
+	python3 scripts/story-coverage.py --ratchet .tmp/score-base.json > /dev/null
 
 # Builds the handbook (personas, jobs, stories) from the same sources as `make score`.
 .PHONY: handbook
