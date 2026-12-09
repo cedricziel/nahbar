@@ -22,13 +22,17 @@ import (
 // careSeriesRequest is what the office chooses. EndTime is read only for a
 // demand without a duration; AnchorWeek only for a 14-day demand.
 type careSeriesRequest struct {
-	EmployeeID    string `json:"employeeId"`
-	ServiceTypeID string `json:"serviceTypeId"`
-	Weekdays      []int  `json:"weekdays"`
-	StartTime     string `json:"startTime"`
-	EndTime       string `json:"endTime"`
-	ValidFrom     string `json:"validFrom"`
-	AnchorWeek    string `json:"anchorWeek"`
+	EmployeeID string `json:"employeeId"`
+	// SecondEmployeeID is the second carer of a client who needs two: each
+	// weekday becomes a double staffing. It is required then and refused
+	// otherwise.
+	SecondEmployeeID string `json:"secondEmployeeId"`
+	ServiceTypeID    string `json:"serviceTypeId"`
+	Weekdays         []int  `json:"weekdays"`
+	StartTime        string `json:"startTime"`
+	EndTime          string `json:"endTime"`
+	ValidFrom        string `json:"validFrom"`
+	AnchorWeek       string `json:"anchorWeek"`
 }
 
 // careClient is the part of a client the planning of its demand needs, read
@@ -42,12 +46,12 @@ type careClient struct {
 func (s *Server) loadCareClient(r *http.Request, id string) (careClient, error) {
 	var c careClient
 	err := s.q(r).QueryRow(r.Context(), `
-		SELECT status, care_visits, care_interval_weeks, care_minutes,
+		SELECT status, care_visits, care_interval_weeks, care_minutes, care_staff,
 		       ARRAY(SELECT x::text FROM unnest(preferred_employee_ids) x),
 		       ARRAY(SELECT x::text FROM unnest(excluded_employee_ids) x)
 		FROM clients WHERE tenant_id=$1 AND id=$2 AND archived_at IS NULL`,
 		claimsFrom(r.Context()).TenantID, id).
-		Scan(&c.status, &c.demand.Visits, &c.demand.IntervalWeeks, &c.demand.Minutes, &c.preferred, &c.exclude)
+		Scan(&c.status, &c.demand.Visits, &c.demand.IntervalWeeks, &c.demand.Minutes, &c.demand.Staff, &c.preferred, &c.exclude)
 	return c, err
 }
 
@@ -152,8 +156,9 @@ func (s *Server) careCandidates(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	args := []any{c.TenantID, id, client.exclude}
-	where := "e.tenant_id=$1 AND e.active AND e.archived_at IS NULL AND e.id::text <> ALL($3::text[])"
+	// The first carer of a double staffing is not suggested for the second seat.
+	args := []any{c.TenantID, id, client.exclude, query.Get("excludeEmployeeId")}
+	where := "e.tenant_id=$1 AND e.active AND e.archived_at IS NULL AND e.id::text <> ALL($3::text[]) AND e.id::text <> $4"
 	if scopeOf(c, "dienstplan.bearbeiten") == ScopeTeam {
 		where += " AND " + teamScopeCond("e.team", "e.id", len(args)+1)
 		args = append(args, teamScopeParams(c, "dienstplan.bearbeiten")...)
@@ -266,6 +271,24 @@ func (s *Server) createCareSeries(w http.ResponseWriter, r *http.Request) {
 	if !s.allowTeam(w, r, employeeTeamSQL, in.EmployeeID, "employee") || !s.assignmentInTenant(w, r, reqs[0], "") {
 		return
 	}
+	needsPair := client.demand.staff() == 2
+	switch {
+	case needsPair && in.SecondEmployeeID == "":
+		writeCareProblem(w, http.StatusUnprocessableEntity, "Dieser Kunde braucht zwei Kräfte. Bitte eine zweite Betreuungskraft wählen")
+		return
+	case !needsPair && in.SecondEmployeeID != "":
+		writeCareProblem(w, http.StatusUnprocessableEntity, "Dieser Kunde braucht nur eine Kraft")
+		return
+	case needsPair && in.SecondEmployeeID == in.EmployeeID:
+		writeCareProblem(w, http.StatusBadRequest, sameCarersMessage)
+		return
+	}
+	if needsPair {
+		second := reqs[0].forCarer(in.SecondEmployeeID)
+		if !s.allowTeam(w, r, employeeTeamSQL, in.SecondEmployeeID, "employee") || !s.assignmentInTenant(w, r, second, "") {
+			return
+		}
+	}
 
 	week := mondayOf(parseDateOrToday(in.ValidFrom))
 	coverage, err := s.careCoverage(r, week, id, false)
@@ -288,42 +311,74 @@ func (s *Server) createCareSeries(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// A double staffing is judged for both carers; the conflict names the carer.
+	carers := []string{in.EmployeeID}
+	if needsPair {
+		carers = append(carers, in.SecondEmployeeID)
+	}
 	var conflicts, warnings []string
 	byWeekday := map[string][]string{}
+	byEmployee := map[string][]string{}
 	for _, req := range reqs {
-		found, soft, err := s.validateAssignment(r, req, "")
-		if err != nil {
-			fail(w, http.StatusInternalServerError, "could not check conflicts")
-			return
-		}
-		if len(found) > 0 {
-			byWeekday[strconv.Itoa(req.Weekday)] = found
-		}
-		for _, conflict := range found {
-			conflicts = append(conflicts, germanWeekdays[req.Weekday%7]+": "+conflict)
-		}
-		for _, warning := range soft {
-			if !slices.Contains(warnings, warning) {
-				warnings = append(warnings, warning)
+		for _, carer := range carers {
+			found, soft, err := s.validateAssignment(r, req.forCarer(carer), "")
+			if err != nil {
+				fail(w, http.StatusInternalServerError, "could not check conflicts")
+				return
+			}
+			prefix := germanWeekdays[req.Weekday%7] + ": "
+			if needsPair {
+				prefix += s.employeeName(r, carer) + ": "
+			}
+			for _, conflict := range found {
+				byWeekday[strconv.Itoa(req.Weekday)] = append(byWeekday[strconv.Itoa(req.Weekday)], conflict)
+				byEmployee[carer] = append(byEmployee[carer], conflict)
+				conflicts = append(conflicts, prefix+conflict)
+			}
+			for _, warning := range soft {
+				if !slices.Contains(warnings, warning) {
+					warnings = append(warnings, warning)
+				}
 			}
 		}
 	}
 	if len(conflicts) > 0 {
-		writeGerman(w, http.StatusConflict, map[string]any{
+		body := map[string]any{
 			"error": conflicts[0], "conflicts": conflicts, "conflictsByWeekday": byWeekday, "warnings": warnings,
-		})
+		}
+		if needsPair {
+			body["conflictsByEmployee"] = byEmployee
+		}
+		writeGerman(w, http.StatusConflict, body)
 		return
 	}
 
-	items := make([]assignmentResponse, 0, len(reqs))
+	ids := make([]string, 0, len(reqs)*len(carers))
 	for _, req := range reqs {
-		seriesID, err := s.insertAssignment(r, req)
-		if err != nil {
-			fail(w, http.StatusInternalServerError, "could not create assignment")
-			return
+		pairID := ""
+		if needsPair {
+			var err error
+			if pairID, err = s.newPairID(r); err != nil {
+				fail(w, http.StatusInternalServerError, "could not create assignment")
+				return
+			}
 		}
-		s.ensureVisits(r, c.TenantID, seriesID)
-		s.audit(r, "create", "assignment", seriesID, nil, req)
+		for _, carer := range carers {
+			seatReq := req.forCarer(carer)
+			seatReq.pairID = pairID
+			seriesID, err := s.insertAssignment(r, seatReq)
+			if err != nil {
+				fail(w, http.StatusInternalServerError, "could not create assignment")
+				return
+			}
+			s.ensureVisits(r, c.TenantID, seriesID)
+			s.audit(r, "create", "assignment", seriesID, nil, seatReq)
+			ids = append(ids, seriesID)
+		}
+	}
+	// Read the series once all exist, so each names its partner.
+	items := make([]assignmentResponse, 0, len(ids))
+	for _, seriesID := range ids {
 		item, err := scanAssignment(s.q(r).QueryRow(r.Context(), assignmentSelect+" WHERE a.tenant_id=$1 AND a.id=$2", c.TenantID, seriesID))
 		if err != nil {
 			fail(w, http.StatusInternalServerError, "could not read assignment")
