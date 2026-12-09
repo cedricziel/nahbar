@@ -111,6 +111,8 @@ type plannedSlot struct {
 	start, end string
 	from, to   *time.Time
 	row        int
+	interval   int
+	anchor     time.Time
 }
 
 type importPlan struct {
@@ -556,6 +558,7 @@ func (p *importPlan) planAssignment(r *http.Request, row importRow) {
 			req.ValidTo = &value
 		}
 	}
+	p.readRhythm(row, &req)
 	p.keepPreview(map[string]string{
 		"Kunde":          clientName,
 		"Mitarbeiter:in": employeeName,
@@ -564,6 +567,8 @@ func (p *importPlan) planAssignment(r *http.Request, row importRow) {
 		"Ende":           req.EndTime,
 		"Gültig ab":      req.ValidFrom,
 		"Gültig bis":     derefString(req.ValidTo),
+		"Rhythmus":       rhythmLabel(req.IntervalWeeks),
+		"Startwoche":     req.AnchorWeek,
 		"Leistungsart":   serviceName,
 		"Notizen":        req.Notes,
 	})
@@ -581,11 +586,13 @@ func (p *importPlan) planAssignment(r *http.Request, row importRow) {
 	if clientID == "" || employeeID == "" || serviceID == "" || req.Weekday == 0 || req.StartTime == "" || req.EndTime == "" || req.ValidFrom == "" {
 		return
 	}
-	if p.slotOverlaps(req) {
+	interval, anchor, _ := req.rhythm()
+	if p.slotOverlaps(req, interval, anchor) {
 		p.addIssue(row.Number, p.kind.column(p.mapping, "employee"), "Mitarbeiter:in hat bereits einen überschneidenden Einsatz in der Datei")
 	}
 	p.slots = append(p.slots, plannedSlot{employeeID: employeeID, weekday: req.Weekday, start: req.StartTime,
-		end: req.EndTime, from: parseDatePtr(req.ValidFrom), to: parseDatePtr(derefString(req.ValidTo)), row: row.Number})
+		end: req.EndTime, from: parseDatePtr(req.ValidFrom), to: parseDatePtr(derefString(req.ValidTo)), row: row.Number,
+		interval: interval, anchor: anchor})
 	conflicts, _, err := s.validateAssignment(r, req, "")
 	if err != nil {
 		p.addIssue(row.Number, p.kind.column(p.mapping, "employee"), "Konfliktprüfung fehlgeschlagen")
@@ -594,6 +601,45 @@ func (p *importPlan) planAssignment(r *http.Request, row importRow) {
 	for _, conflict := range conflicts {
 		p.addIssue(row.Number, p.kind.column(p.mapping, conflictColumn(conflict)), conflict)
 	}
+}
+
+// readRhythm reads the rhythm and the start week of a series row into req. An
+// empty rhythm is weekly; a row describes one weekday, so more than one visit
+// per week is an error. The start week counts only for 14-day series and
+// stands for the Monday of its week; without it rhythm() takes the week of
+// validFrom.
+func (p *importPlan) readRhythm(row importRow, req *assignmentRequest) {
+	req.IntervalWeeks = 1
+	if raw := row.get("rhythm"); raw != "" {
+		visits, interval, err := csvimport.CareRhythm(raw)
+		switch {
+		case err != nil:
+			p.addIssue(row.Number, p.kind.column(p.mapping, "rhythm"), err.Error())
+			return
+		case visits > 1:
+			p.addIssue(row.Number, p.kind.column(p.mapping, "rhythm"), "Eine Serie läuft an einem Wochentag; bitte je Wochentag eine Zeile anlegen")
+			return
+		}
+		req.IntervalWeeks = interval
+	}
+	if req.IntervalWeeks != 2 {
+		return
+	}
+	if raw := row.get("anchorWeek"); raw != "" {
+		anchor, err := csvimport.Date(raw)
+		if err != nil {
+			p.addIssue(row.Number, p.kind.column(p.mapping, "anchorWeek"), "Ungültiges Datum (erwartet TT.MM.JJJJ)")
+			return
+		}
+		req.AnchorWeek = mondayOf(anchor).Format(dayLayout)
+	}
+}
+
+func rhythmLabel(intervalWeeks int) string {
+	if intervalWeeks == 2 {
+		return "14-tägig"
+	}
+	return "wöchentlich"
 }
 
 func conflictColumn(conflict string) string {
@@ -608,7 +654,7 @@ func conflictColumn(conflict string) string {
 	return "employee"
 }
 
-func (p *importPlan) slotOverlaps(req assignmentRequest) bool {
+func (p *importPlan) slotOverlaps(req assignmentRequest, interval int, anchor time.Time) bool {
 	from, to := parseDatePtr(req.ValidFrom), parseDatePtr(derefString(req.ValidTo))
 	for _, slot := range p.slots {
 		if slot.employeeID != req.EmployeeID || slot.weekday != req.Weekday {
@@ -618,6 +664,9 @@ func (p *importPlan) slotOverlaps(req assignmentRequest) bool {
 			continue
 		}
 		if !rangesOverlap(from, to, slot.from, slot.to) {
+			continue
+		}
+		if !seriesShareWeeks(interval, anchor, slot.interval, slot.anchor) {
 			continue
 		}
 		return true
