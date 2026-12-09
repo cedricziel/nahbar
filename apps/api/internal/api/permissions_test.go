@@ -132,6 +132,8 @@ var legacyRoutes = []legacyRoute{
 	{"PUT", "/assignments/{id}", officePDLTeamlead, "dienstplan.bearbeiten"},
 	{"DELETE", "/assignments/{id}", officePDLTeamlead, "dienstplan.bearbeiten"},
 	{"POST", "/assignments/{id}/split", officePDLTeamlead, "dienstplan.bearbeiten"},
+	{"POST", "/assignments/{id}/second-employee", officePDLTeamlead, "dienstplan.bearbeiten"},
+	{"DELETE", "/assignments/{id}/staffing-pair", officePDLTeamlead, "dienstplan.bearbeiten"},
 	{"POST", "/schedule/publish", officePDLTeamlead, "dienstplan.bearbeiten"},
 	{"GET", "/clients/{id}/absences", officePDLTeamlead, "dienstplan.bearbeiten"},
 	{"POST", "/clients/{id}/absences", officePDLTeamlead, "dienstplan.bearbeiten"},

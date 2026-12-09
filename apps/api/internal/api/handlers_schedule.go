@@ -27,6 +27,10 @@ type assignmentRequest struct {
 	// given. AnchorWeek is the Monday a 14-day series counts from.
 	IntervalWeeks int    `json:"intervalWeeks"`
 	AnchorWeek    string `json:"anchorWeek"`
+	// SecondEmployeeID, on create, makes the series a double staffing with a
+	// second carer; pairID is the pair a new series joins.
+	SecondEmployeeID string `json:"secondEmployeeId"`
+	pairID           string
 }
 
 // assignmentResponse is a saved series plus the soft warnings found on the way.
@@ -35,17 +39,21 @@ type assignmentResponse struct {
 	Warnings []string `json:"warnings"`
 }
 
-const assignmentSelect = `
+var assignmentSelect = `
 	SELECT a.id::text, a.client_id::text, c.first_name || ' ' || c.last_name,
 	       a.employee_id::text, e.first_name || ' ' || e.last_name,
 	       a.service_type_id::text, s.name, a.weekday,
 	       to_char(a.start_time,'HH24:MI'), to_char(a.end_time,'HH24:MI'),
 	       to_char(a.valid_from,'YYYY-MM-DD'), COALESCE(to_char(a.valid_to,'YYYY-MM-DD'),''),
-	       a.active, a.notes, a.interval_weeks, COALESCE(to_char(a.anchor_week,'YYYY-MM-DD'),'')
+	       a.active, a.notes, a.interval_weeks, COALESCE(to_char(a.anchor_week,'YYYY-MM-DD'),''),
+	       ` + partnerColumnsSQL + `
 	FROM assignments a
 	JOIN clients c ON c.id=a.client_id
 	JOIN employees e ON e.id=a.employee_id
-	JOIN service_types s ON s.id=a.service_type_id`
+	JOIN service_types s ON s.id=a.service_type_id` +
+	// The partner is the other carer of a double staffing that still runs.
+	`
+	` + partnerLateralSQL("GREATEST(a.valid_from, current_date)", "COALESCE(a.valid_to, 'infinity'::date)")
 
 func (s *Server) listAssignments(w http.ResponseWriter, r *http.Request) {
 	c := claimsFrom(r.Context())
@@ -80,7 +88,8 @@ func (s *Server) listAssignments(w http.ResponseWriter, r *http.Request) {
 		var a Assignment
 		if err := rows.Scan(&a.ID, &a.ClientID, &a.ClientName, &a.EmployeeID, &a.EmployeeName,
 			&a.ServiceTypeID, &a.ServiceName, &a.Weekday, &a.StartTime, &a.EndTime,
-			&a.ValidFrom, &a.ValidTo, &a.Active, &a.Notes, &a.IntervalWeeks, &a.AnchorWeek); err != nil {
+			&a.ValidFrom, &a.ValidTo, &a.Active, &a.Notes, &a.IntervalWeeks, &a.AnchorWeek,
+			&a.StaffingPairID, &a.PartnerEmployeeID, &a.PartnerEmployeeName, &a.PartnerMissing); err != nil {
 			fail(w, http.StatusInternalServerError, "could not read assignment")
 			return
 		}
@@ -146,10 +155,11 @@ func (s *Server) schedule(w http.ResponseWriter, r *http.Request) {
 		       c.phone,
 		       EXISTS (SELECT 1 FROM users u WHERE u.tenant_id=c.tenant_id AND u.client_id=c.id AND u.active),
 		       v.client_informed_at IS NOT NULL, COALESCE(v.team_hint, ''), a.interval_weeks,
-		       COALESCE(to_char(a.anchor_week,'YYYY-MM-DD'),'')
+		       COALESCE(to_char(a.anchor_week,'YYYY-MM-DD'),''),
+		       `+partnerColumnsSQL+`
 		FROM assignments a
 		JOIN clients c ON c.id=a.client_id
-		JOIN service_types s ON s.id=a.service_type_id
+		JOIN service_types s ON s.id=a.service_type_id`+partnerLateralSQL("$2::date", "$3::date")+`
 		LEFT JOIN visits v ON v.tenant_id=a.tenant_id AND v.assignment_id=a.id AND v.status <> 'cancelled'
 		     AND v.planned_start >= $4::date - 1 AND v.planned_start < $4::date + 8
 		     AND `+seriesDaySQL+` BETWEEN $4::date AND $4::date + 6
@@ -169,7 +179,8 @@ func (s *Server) schedule(w http.ResponseWriter, r *http.Request) {
 		if err := rows.Scan(&a.ID, &a.ClientID, &a.ClientName, &a.EmployeeID, &a.ServiceTypeID,
 			&a.ServiceName, &a.Weekday, &a.StartTime, &a.EndTime, &a.Notes, &a.ValidFrom, &a.ValidTo,
 			&a.VisitID, &a.PublishState, &a.OriginalEmployeeID, &plannedStart, &plannedEnd, &a.NeedsSubstitute,
-			&a.ClientPhone, &a.ClientHasApp, &a.ClientInformed, &a.TeamHint, &a.IntervalWeeks, &a.AnchorWeek); err != nil {
+			&a.ClientPhone, &a.ClientHasApp, &a.ClientInformed, &a.TeamHint, &a.IntervalWeeks, &a.AnchorWeek,
+			&a.StaffingPairID, &a.PartnerEmployeeID, &a.PartnerEmployeeName, &a.PartnerMissing); err != nil {
 			fail(w, http.StatusInternalServerError, "could not read schedule")
 			return
 		}
@@ -253,6 +264,10 @@ func (s *Server) createAssignment(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "invalid payload")
 		return
 	}
+	if req.SecondEmployeeID != "" {
+		s.createDoubleAssignment(w, r, req)
+		return
+	}
 	if !s.allowTeam(w, r, employeeTeamSQL, req.EmployeeID, "employee") || !s.assignmentInTenant(w, r, req, "") {
 		return
 	}
@@ -283,10 +298,11 @@ func (s *Server) insertAssignment(r *http.Request, req assignmentRequest) (strin
 	var id string
 	err := s.q(r).QueryRow(r.Context(), `
 		INSERT INTO assignments (tenant_id, client_id, employee_id, service_type_id, weekday,
-			start_time, end_time, valid_from, valid_to, active, notes, interval_weeks, anchor_week)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id::text`,
+			start_time, end_time, valid_from, valid_to, active, notes, interval_weeks, anchor_week, staffing_pair_id)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::uuid) RETURNING id::text`,
 		claimsFrom(r.Context()).TenantID, req.ClientID, req.EmployeeID, req.ServiceTypeID, req.Weekday,
-		req.StartTime, req.EndTime, validFrom, validTo, req.Active, req.Notes, interval, nilIfZeroDate(anchor)).Scan(&id)
+		req.StartTime, req.EndTime, validFrom, validTo, req.Active, req.Notes, interval, nilIfZeroDate(anchor),
+		nilIfEmpty(req.pairID)).Scan(&id)
 	return id, err
 }
 
@@ -298,6 +314,10 @@ func (s *Server) updateAssignment(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "invalid payload")
 		return
 	}
+	if req.SecondEmployeeID != "" {
+		fail(w, http.StatusBadRequest, "use second-employee to add a second carer")
+		return
+	}
 	if !s.allowTeam(w, r, assignmentTeamSQL, id, "assignment") || !s.allowTeam(w, r, employeeTeamSQL, req.EmployeeID, "employee") ||
 		!s.assignmentInTenant(w, r, req, id) {
 		return
@@ -305,20 +325,76 @@ func (s *Server) updateAssignment(w http.ResponseWriter, r *http.Request) {
 	if stored, err := scanAssignment(s.q(r).QueryRow(r.Context(), assignmentSelect+" WHERE a.tenant_id=$1 AND a.id=$2", c.TenantID, id)); err == nil {
 		req.keepRhythm(stored)
 	}
-	conflicts, warnings, err := s.validateAssignment(r, req, id)
+	// The shared fields of a double staffing change for both carers; the carer
+	// of this seat changes only here, and must not become the partner.
+	partner, err := s.partnerOf(r, id)
 	if err != nil {
-		fail(w, http.StatusInternalServerError, "could not check conflicts")
+		fail(w, http.StatusInternalServerError, "could not load the staffing pair")
 		return
 	}
-	if len(conflicts) > 0 {
-		writeConflict(w, conflicts, warnings)
+	if partner != nil && req.EmployeeID == partner.EmployeeID {
+		writeGerman(w, http.StatusBadRequest, map[string]any{"error": sameCarersMessage})
 		return
 	}
+	var warnings []string
+	if partner == nil {
+		conflicts, soft, err := s.validateAssignment(r, req, id)
+		if err != nil {
+			fail(w, http.StatusInternalServerError, "could not check conflicts")
+			return
+		}
+		if len(conflicts) > 0 {
+			writeConflict(w, conflicts, soft)
+			return
+		}
+		warnings = soft
+	} else {
+		seats := []seat{{req.EmployeeID, id}}
+		if !partner.sharedMatches(req) {
+			if !s.allowTeam(w, r, assignmentTeamSQL, partner.ID, "assignment") {
+				return
+			}
+			seats = append(seats, seat{partner.EmployeeID, partner.ID})
+		}
+		conflicts, byEmployee, soft, err := s.carerConflicts(r, req, seats)
+		if err != nil {
+			fail(w, http.StatusInternalServerError, "could not check conflicts")
+			return
+		}
+		if len(conflicts) > 0 {
+			writeCarerConflict(w, conflicts, byEmployee, soft)
+			return
+		}
+		warnings = soft[req.EmployeeID]
+		if len(seats) == 2 {
+			warnings = append(slices.Clone(warnings), soft[partner.EmployeeID]...)
+		}
+	}
+	if !s.applyAssignment(r, c.TenantID, id, req) {
+		fail(w, http.StatusNotFound, "assignment not found")
+		return
+	}
+	s.audit(r, "update", "assignment", id, nil, req)
+	if partner != nil && !partner.sharedMatches(req) {
+		seatReq := req.forCarer(partner.EmployeeID)
+		if !s.applyAssignment(r, c.TenantID, partner.ID, seatReq) {
+			fail(w, http.StatusNotFound, "assignment not found")
+			return
+		}
+		s.audit(r, "update", "assignment", partner.ID, nil, seatReq)
+	}
+	item, _ := scanAssignment(s.q(r).QueryRow(r.Context(), assignmentSelect+" WHERE a.tenant_id=$1 AND a.id=$2", c.TenantID, id))
+	writeJSON(w, http.StatusOK, assignmentResponse{item, warnings})
+}
+
+// applyAssignment writes req into the series and plans its visits again, the
+// way a series edit does; it reports false when the series does not exist.
+func (s *Server) applyAssignment(r *http.Request, tenantID, id string, req assignmentRequest) bool {
 	validFrom := parseDateOrToday(req.ValidFrom)
 	validTo, _ := parseOptionalDate(req.ValidTo)
 	var previousEnd *time.Time
-	_ = s.q(r).QueryRow(r.Context(), `SELECT valid_to FROM assignments WHERE tenant_id=$1 AND id=$2`, c.TenantID, id).Scan(&previousEnd)
-	carry := s.snapshotFutureVisits(r, c.TenantID, id, previousEnd)
+	_ = s.q(r).QueryRow(r.Context(), `SELECT valid_to FROM assignments WHERE tenant_id=$1 AND id=$2`, tenantID, id).Scan(&previousEnd)
+	carry := s.snapshotFutureVisits(r, tenantID, id, previousEnd)
 	interval, anchor, _ := req.rhythm()
 	tag, err := s.q(r).Exec(r.Context(), `
 		UPDATE assignments SET client_id=$1, employee_id=$2, service_type_id=$3, weekday=$4,
@@ -326,17 +402,14 @@ func (s *Server) updateAssignment(w http.ResponseWriter, r *http.Request) {
 			interval_weeks=$13, anchor_week=$14
 		WHERE tenant_id=$11 AND id=$12`,
 		req.ClientID, req.EmployeeID, req.ServiceTypeID, req.Weekday, req.StartTime, req.EndTime,
-		validFrom, validTo, req.Active, req.Notes, c.TenantID, id, interval, nilIfZeroDate(anchor))
+		validFrom, validTo, req.Active, req.Notes, tenantID, id, interval, nilIfZeroDate(anchor))
 	if err != nil || tag.RowsAffected() == 0 {
-		fail(w, http.StatusNotFound, "assignment not found")
-		return
+		return false
 	}
-	_, _ = s.q(r).Exec(r.Context(), `DELETE FROM visits WHERE `+regenerableVisitsSQL, c.TenantID, id, previousEnd)
-	s.ensureVisits(r, c.TenantID, id)
-	s.restoreVisitState(r, c.TenantID, id, carry)
-	s.audit(r, "update", "assignment", id, nil, req)
-	item, _ := scanAssignment(s.q(r).QueryRow(r.Context(), assignmentSelect+" WHERE a.tenant_id=$1 AND a.id=$2", c.TenantID, id))
-	writeJSON(w, http.StatusOK, assignmentResponse{item, warnings})
+	_, _ = s.q(r).Exec(r.Context(), `DELETE FROM visits WHERE `+regenerableVisitsSQL, tenantID, id, previousEnd)
+	s.ensureVisits(r, tenantID, id)
+	s.restoreVisitState(r, tenantID, id, carry)
+	return true
 }
 
 func (s *Server) deleteAssignment(w http.ResponseWriter, r *http.Request) {
@@ -427,44 +500,120 @@ func (s *Server) splitAssignment(w http.ResponseWriter, r *http.Request) {
 	if !s.allowTeam(w, r, employeeTeamSQL, next.EmployeeID, "employee") || !s.assignmentInTenant(w, r, next, "") {
 		return
 	}
-	conflicts, warnings, err := s.validateAssignment(r, next, id)
+	// A double staffing continues for both carers from the same day, as a new pair.
+	partner, err := s.partnerOf(r, id)
 	if err != nil {
-		fail(w, http.StatusInternalServerError, "could not check conflicts")
+		fail(w, http.StatusInternalServerError, "could not load the staffing pair")
 		return
 	}
-	if len(conflicts) > 0 {
-		writeConflict(w, conflicts, warnings)
-		return
-	}
-
-	previousEnd, _ := parseOptionalDate(next.ValidTo)
-	// Visits before the split stay with the old series and are not regenerated.
-	carry := slices.DeleteFunc(s.snapshotFutureVisits(r, c.TenantID, id, previousEnd),
-		func(v visitCarry) bool { return v.Day < req.From })
-	nextID, err := s.insertAssignment(r, next)
-	if err != nil {
-		fail(w, http.StatusInternalServerError, "could not create assignment")
-		return
-	}
-	for _, step := range []struct {
-		sql  string
-		args []any
-	}{
-		{`UPDATE assignments SET valid_to=$3::date - 1 WHERE tenant_id=$1 AND id=$2`, []any{c.TenantID, id, req.From}},
-		{`DELETE FROM visits WHERE ` + regenerableVisitsSQL + ` AND planned_start::date >= $4::date`, []any{c.TenantID, id, previousEnd, req.From}},
-		{`UPDATE visits v SET assignment_id=$3 WHERE v.tenant_id=$1 AND v.assignment_id=$2 AND ` + seriesDaySQL + ` >= $4::date`,
-			[]any{c.TenantID, id, nextID, req.From}},
-	} {
-		if _, err := s.q(r).Exec(r.Context(), step.sql, step.args...); err != nil {
+	var warnings []string
+	if partner == nil {
+		conflicts, soft, err := s.validateAssignment(r, next, id)
+		if err != nil {
+			fail(w, http.StatusInternalServerError, "could not check conflicts")
+			return
+		}
+		if len(conflicts) > 0 {
+			writeConflict(w, conflicts, soft)
+			return
+		}
+		warnings = soft
+	} else {
+		if next.EmployeeID == partner.EmployeeID {
+			writeGerman(w, http.StatusBadRequest, map[string]any{"error": sameCarersMessage})
+			return
+		}
+		if !partner.Active || req.From <= partner.ValidFrom || (partner.ValidTo != "" && req.From > partner.ValidTo) {
+			fail(w, http.StatusBadRequest, "date must lie within both active series and not in the past")
+			return
+		}
+		if !s.allowTeam(w, r, assignmentTeamSQL, partner.ID, "assignment") {
+			return
+		}
+		conflicts, byEmployee, soft, err := s.carerConflicts(r, next, []seat{{next.EmployeeID, id}, {partner.EmployeeID, partner.ID}})
+		if err != nil {
+			fail(w, http.StatusInternalServerError, "could not check conflicts")
+			return
+		}
+		if len(conflicts) > 0 {
+			writeCarerConflict(w, conflicts, byEmployee, soft)
+			return
+		}
+		warnings = append(slices.Clone(soft[next.EmployeeID]), soft[partner.EmployeeID]...)
+		pairID, err := s.newPairID(r)
+		if err != nil {
 			fail(w, http.StatusInternalServerError, "could not split assignment")
 			return
 		}
+		next.pairID = pairID
 	}
-	s.ensureVisits(r, c.TenantID, nextID)
-	s.restoreVisitState(r, c.TenantID, nextID, carry)
+
+	nextID, err := s.continueSeries(r, id, old.ValidTo, old.StaffingPairID, next, req.From)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not split assignment")
+		return
+	}
 	s.audit(r, "split", "assignment", id, nil, map[string]any{"from": req.From, "next": nextID})
+	if partner != nil {
+		partnerNext := next.forCarer(partner.EmployeeID)
+		partnerNext.pairID = next.pairID
+		partnerNextID, err := s.continueSeries(r, partner.ID, partner.ValidTo, partner.StaffingPairID, partnerNext, req.From)
+		if err != nil {
+			fail(w, http.StatusInternalServerError, "could not split assignment")
+			return
+		}
+		s.audit(r, "split", "assignment", partner.ID, nil, map[string]any{"from": req.From, "next": partnerNextID})
+	}
 	item, _ := scanAssignment(s.q(r).QueryRow(r.Context(), assignmentSelect+" WHERE a.tenant_id=$1 AND a.id=$2", c.TenantID, nextID))
 	writeJSON(w, http.StatusCreated, assignmentResponse{item, warnings})
+}
+
+// continueSeries ends series oldID the day before from and continues it as
+// the new series next. The new series takes over the old one's visits from
+// from on: the untouched ones are planned again, the ones changed one by one
+// move as they are. oldValidTo is the end of the old series, oldPairID its
+// staffing pair: the visits that moved keep their place in the pair by taking
+// the key of the new pair.
+func (s *Server) continueSeries(r *http.Request, oldID, oldValidTo string, oldPairID *string, next assignmentRequest, from string) (string, error) {
+	tenantID := claimsFrom(r.Context()).TenantID
+	var previousEnd *time.Time
+	if oldValidTo != "" {
+		end, _ := parseDate(oldValidTo)
+		previousEnd = &end
+	}
+	// Visits before the split stay with the old series and are not regenerated.
+	carry := slices.DeleteFunc(s.snapshotFutureVisits(r, tenantID, oldID, previousEnd),
+		func(v visitCarry) bool { return v.Day < from })
+	nextID, err := s.insertAssignment(r, next)
+	if err != nil {
+		return "", err
+	}
+	steps := []struct {
+		sql  string
+		args []any
+	}{
+		{`UPDATE assignments SET valid_to=$3::date - 1 WHERE tenant_id=$1 AND id=$2`, []any{tenantID, oldID, from}},
+		{`DELETE FROM visits WHERE ` + regenerableVisitsSQL + ` AND planned_start::date >= $4::date`, []any{tenantID, oldID, previousEnd, from}},
+		{`UPDATE visits v SET assignment_id=$3 WHERE v.tenant_id=$1 AND v.assignment_id=$2 AND ` + seriesDaySQL + ` >= $4::date`,
+			[]any{tenantID, oldID, nextID, from}},
+	}
+	if oldPairID != nil && next.pairID != "" {
+		steps = append(steps, struct {
+			sql  string
+			args []any
+		}{`UPDATE visits v SET staffing_pair_key=md5($4::text || ':' || to_char(` + seriesDaySQL + `, 'YYYY-MM-DD'))::uuid
+			WHERE v.tenant_id=$1 AND v.assignment_id=$2
+			  AND v.staffing_pair_key=md5($3::text || ':' || to_char(` + seriesDaySQL + `, 'YYYY-MM-DD'))::uuid`,
+			[]any{tenantID, nextID, *oldPairID, next.pairID}})
+	}
+	for _, step := range steps {
+		if _, err := s.q(r).Exec(r.Context(), step.sql, step.args...); err != nil {
+			return "", err
+		}
+	}
+	s.ensureVisits(r, tenantID, nextID)
+	s.restoreVisitState(r, tenantID, nextID, carry)
+	return nextID, nil
 }
 
 // override replaces *dst with *src when src is set.
@@ -608,6 +757,7 @@ func (s *Server) ensureVisits(r *http.Request, tenantID, assignmentID string) {
 	var (
 		clientID, employeeID, serviceTypeID, startTime, endTime string
 		weekday, intervalWeeks                                  int
+		pairID                                                  string
 		validFrom                                               time.Time
 		validTo, anchor                                         *time.Time
 		active                                                  bool
@@ -615,11 +765,11 @@ func (s *Server) ensureVisits(r *http.Request, tenantID, assignmentID string) {
 	err := s.q(r).QueryRow(r.Context(), `
 		SELECT a.client_id::text, a.employee_id::text, a.service_type_id::text, a.weekday,
 		       to_char(a.start_time,'HH24:MI'), to_char(a.end_time,'HH24:MI'), a.valid_from, a.valid_to, a.active,
-		       a.interval_weeks, a.anchor_week
+		       a.interval_weeks, a.anchor_week, COALESCE(a.staffing_pair_id::text, '')
 		FROM assignments a
 		WHERE a.tenant_id=$1 AND a.id=$2`, tenantID, assignmentID).
 		Scan(&clientID, &employeeID, &serviceTypeID, &weekday, &startTime, &endTime, &validFrom, &validTo, &active,
-			&intervalWeeks, &anchor)
+			&intervalWeeks, &anchor, &pairID)
 	if err != nil || !active {
 		return
 	}
@@ -690,11 +840,13 @@ func (s *Server) ensureVisits(r *http.Request, tenantID, assignmentID string) {
 		}
 		_, _ = s.q(r).Exec(r.Context(), `
 			INSERT INTO visits (tenant_id, assignment_id, client_id, employee_id, service_type_id,
-				planned_start, planned_end, status, status_reason, cancelled_by, cancelled_at, reviewed_at, price_cents)
+				planned_start, planned_end, status, status_reason, cancelled_by, cancelled_at, reviewed_at, price_cents,
+				staffing_pair_key)
 			VALUES ($1,$2,$3,$4,$5,$6,$7,$9,$10,$11,CASE WHEN $11='' THEN NULL ELSE now() END,
-				CASE WHEN $11='' THEN NULL ELSE now() END,service_price_at($5, $8::date))`,
+				CASE WHEN $11='' THEN NULL ELSE now() END,service_price_at($5, $8::date),
+				CASE WHEN $12::text = '' THEN NULL ELSE md5($12::text || ':' || $8::text)::uuid END)`,
 			tenantID, assignmentID, clientID, employeeID, serviceTypeID, start, end, d.Format("2006-01-02"),
-			status, reason, by)
+			status, reason, by, pairID)
 	}
 	_ = c
 }
@@ -703,7 +855,8 @@ func scanAssignment(row interface{ Scan(...any) error }) (Assignment, error) {
 	var a Assignment
 	err := row.Scan(&a.ID, &a.ClientID, &a.ClientName, &a.EmployeeID, &a.EmployeeName,
 		&a.ServiceTypeID, &a.ServiceName, &a.Weekday, &a.StartTime, &a.EndTime,
-		&a.ValidFrom, &a.ValidTo, &a.Active, &a.Notes, &a.IntervalWeeks, &a.AnchorWeek)
+		&a.ValidFrom, &a.ValidTo, &a.Active, &a.Notes, &a.IntervalWeeks, &a.AnchorWeek,
+		&a.StaffingPairID, &a.PartnerEmployeeID, &a.PartnerEmployeeName, &a.PartnerMissing)
 	return a, err
 }
 
