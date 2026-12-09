@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -67,6 +68,34 @@ func TestStoriesVertretungsvorschlag(t *testing.T) {
 		hidden := w.nicole.must(t, http.StatusOK, "GET", "/api/v1/clients/"+clientID, nil).object(t)
 		if _, ok := hidden["preferredEmployeeIds"]; ok {
 			t.Fatalf("team lead saw substitute wishes: %v", hidden)
+		}
+	})
+
+	// Story: vertretungsvorschlag: Betreuungskräfte sehen die Wünsche nicht
+	t.Run("Betreuungskräfte sehen die Wünsche nicht", func(t *testing.T) {
+		h := newHinweisWorld(t, w, true)
+		anna := w.employee(t, h.f.team)
+		ben := w.employee(t, h.f.team)
+		w.office.must(t, http.StatusOK, "PUT", "/api/v1/clients/"+h.f.clientID, map[string]any{
+			"substituteWanted": true, "preferredEmployeeIds": []string{anna}, "excludedEmployeeIds": []string{ben},
+		})
+
+		// Every route that carries the client to Petra, whether she may call it or not.
+		for _, path := range []string{
+			"/api/v1/clients/" + h.f.clientID,
+			"/api/v1/clients?query=" + url.QueryEscape(h.f.clientName),
+			"/api/v1/visits/" + h.visit.id,
+			"/api/v1/visits?clientId=" + h.f.clientID,
+		} {
+			body := string(h.petra.send(t, "GET", path, nil, nil).body)
+			for _, wish := range []string{"preferredEmployeeIds", "excludedEmployeeIds", "substituteWanted", anna, ben} {
+				if strings.Contains(body, wish) {
+					t.Fatalf("GET %s shows Petra %q: %s", path, wish, body)
+				}
+			}
+		}
+		if own := h.petra.must(t, http.StatusOK, "GET", "/api/v1/visits/"+h.visit.id, nil).object(t); own["clientName"] == nil {
+			t.Fatalf("Petra's visit lacks the client, so the check above proves nothing: %v", own)
 		}
 	})
 
