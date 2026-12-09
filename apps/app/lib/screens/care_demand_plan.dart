@@ -82,7 +82,6 @@ class _CareDemandPlanPageState extends State<CareDemandPlanPage> {
   @override
   void initState() {
     super.initState();
-    _service = _state.serviceTypes.where((s) => s.active).firstOrNull;
     _load();
   }
 
@@ -96,6 +95,9 @@ class _CareDemandPlanPageState extends State<CareDemandPlanPage> {
       if (!mounted) return;
       setState(() {
         _open = rows.where((r) => r.clientId == widget.clientId).firstOrNull;
+        _service = _state.serviceTypes
+            .where((s) => s.active && s.id == _open?.demand.serviceTypeId)
+            .firstOrNull;
         _client = _state.clients
             .where((c) => c.id == widget.clientId)
             .firstOrNull;
@@ -410,10 +412,12 @@ class _CareDemandPlanPageState extends State<CareDemandPlanPage> {
       for (final item in candidates?.items ?? const <SubstituteSuggestion>[])
         item.employeeId: item,
     };
+    final needsService = _state.connected && services.isNotEmpty;
     final ready =
         _choice != null &&
         _employee != null &&
         (!_needsTwo || _second != null) &&
+        (_service != null || !needsService) &&
         !_saving;
     final secondCandidates = _secondCandidates;
     final secondSuggestions = {
@@ -512,13 +516,16 @@ class _CareDemandPlanPageState extends State<CareDemandPlanPage> {
                 ),
             ],
           ),
-          if (_state.connected && services.isNotEmpty) ...[
+          if (needsService) ...[
             const SizedBox(height: AppSpacing.lg),
             SearchSelect<ServiceType>(
               key: const Key('service'),
               label: 'Leistung',
               value: _service,
               options: {for (final item in services) item: item.name},
+              helperText: _service == null
+                  ? 'Wähle eine Leistung für die neuen Serien.'
+                  : null,
               onChanged: (item) => setState(() => _service = item),
             ),
           ],

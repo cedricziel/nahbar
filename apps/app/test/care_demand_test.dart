@@ -10,6 +10,8 @@ import 'package:nahbar/screens/client_dialog.dart';
 import 'package:nahbar/screens/clients.dart';
 import 'package:nahbar/theme.dart';
 
+import 'support/search_select.dart';
+
 const _sizes = [Size(320, 2400), Size(1280, 1400)];
 
 void main() {
@@ -24,6 +26,28 @@ void main() {
       expect(
         const CareDemand(visits: 1, intervalWeeks: 2, minutes: 120).label,
         '14-tägig, je 120 Minuten',
+      );
+    });
+
+    test('appends the service type, marked once it is inactive', () {
+      const demand = CareDemand(
+        visits: 2,
+        intervalWeeks: 1,
+        minutes: 90,
+        serviceTypeId: 't1',
+        serviceTypeName: 'Alltagsbegleitung',
+      );
+      expect(demand.label, 'wöchentlich 2x, je 90 Minuten, Alltagsbegleitung');
+      expect(
+        const CareDemand(
+          visits: 2,
+          intervalWeeks: 1,
+          minutes: 90,
+          serviceTypeId: 't1',
+          serviceTypeName: 'Alltagsbegleitung',
+          serviceTypeActive: false,
+        ).label,
+        'wöchentlich 2x, je 90 Minuten, Alltagsbegleitung (inaktiv)',
       );
     });
 
@@ -65,7 +89,28 @@ void main() {
         'intervalWeeks': 2,
         'minutes': null,
         'staff': 1,
+        'serviceTypeId': null,
       });
+    });
+  });
+
+  group('the service type in the API shape', () {
+    test('is read from an answer and sent as its id', () {
+      final demand = careDemandFromJson({
+        'visits': 2,
+        'intervalWeeks': 1,
+        'minutes': 90,
+        'serviceTypeId': 't1',
+        'serviceTypeName': 'Alltagsbegleitung',
+        'serviceTypeActive': false,
+      });
+      expect(demand?.serviceTypeName, 'Alltagsbegleitung');
+      expect(demand?.serviceTypeActive, isFalse);
+      expect(careDemandToJson(demand)['serviceTypeId'], 't1');
+    });
+
+    test('a demand with only a service type is not empty', () {
+      expect(careDemandFromJson({'serviceTypeId': 't1'}), isNotNull);
     });
   });
 
@@ -226,6 +271,69 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('14-tägig, Dauer fehlt'), findsOneWidget);
+      });
+
+      testWidgets('the demand dialog saves and clears the service type', (
+        tester,
+      ) async {
+        openAs(
+          tester,
+          'buero',
+          demand: const CareDemand(visits: 2, intervalWeeks: 1, minutes: 90),
+        );
+        await pumpPage(tester);
+
+        await tester.tap(editButton);
+        await tester.pumpAndSettle();
+        final select = find.descendant(
+          of: find.byKey(const Key('care-service-type')),
+          matching: find.byType(TextField),
+        );
+        expect(
+          tester.widget<TextField>(select).controller!.text,
+          'Nicht erfasst',
+        );
+        await searchAndSelect(tester, select, 'Begleitung im Alltag');
+        await tester.tap(find.text('Speichern'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('wöchentlich 2x, je 90 Minuten, Begleitung im Alltag'),
+          findsOneWidget,
+        );
+
+        await tester.tap(editButton);
+        await tester.pumpAndSettle();
+        await searchAndSelect(tester, select, 'Nicht erfasst', query: 'Nicht');
+        await tester.tap(find.text('Speichern'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('wöchentlich 2x, je 90 Minuten'), findsOneWidget);
+      });
+
+      testWidgets('the client page marks an inactive service type', (
+        tester,
+      ) async {
+        openAs(
+          tester,
+          'buero',
+          demand: const CareDemand(
+            visits: 2,
+            intervalWeeks: 1,
+            minutes: 90,
+            serviceTypeId: 's4',
+            serviceTypeName: 'Begleitung im Alltag',
+            serviceTypeActive: false,
+          ),
+        );
+        await pumpPage(tester);
+
+        expect(
+          find.text(
+            'wöchentlich 2x, je 90 Minuten, Begleitung im Alltag (inaktiv)',
+          ),
+          findsOneWidget,
+        );
       });
 
       testWidgets('a new client takes its demand with the master data', (

@@ -290,6 +290,20 @@ func TestStoriesBedarfLeistungsart(t *testing.T) {
 
 	// Story: betreuungsbedarf: Leistungsart im offenen Bedarf
 	t.Run("Leistungsart im offenen Bedarf", func(t *testing.T) {
-		pending(t, "Offener Bedarf zeigt keine Leistungsart (bedarf-leistungsart, Task 3.1 und 4.1)")
+		// The filter and the export of the column are checked by open_demand_test.dart.
+		w := newPlanWorld(t)
+		alltag := storyServiceType(t, w.office, "Alltagsbegleitung")
+		haus := storyServiceType(t, w.office, "Hauswirtschaft")
+		withAlltag, withHaus, without := w.typedDemandClient(t, alltag), w.typedDemandClient(t, haus), w.typedDemandClient(t, "")
+
+		for id, want := range map[string]any{withAlltag: alltag, withHaus: haus, without: nil} {
+			entry := openEntry(t, w.office, w.demandWeek(), id)
+			if entry == nil || entry["serviceTypeId"] != want {
+				t.Fatalf("open demand = %v, want service type %v", entry, want)
+			}
+			if want != nil && entry["serviceTypeName"] != serviceTypeNamed(t, w.office, want.(string)) {
+				t.Fatalf("open demand = %v, want the name of %v", entry, want)
+			}
+		}
 	})
 }

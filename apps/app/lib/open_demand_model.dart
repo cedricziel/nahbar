@@ -42,6 +42,9 @@ class OpenDemand {
       ? null
       : (neededMinutes! - plannedMinutes).clamp(0, double.infinity);
 
+  /// The service type of the demand, or "Nicht erfasst".
+  String get serviceType => demand.serviceTypeName ?? 'Nicht erfasst';
+
   /// "wöchentlich 2x", "14-tägig", or "Rhythmus fehlt".
   String get rhythm => demand.rhythmLabel ?? 'Rhythmus fehlt';
 }

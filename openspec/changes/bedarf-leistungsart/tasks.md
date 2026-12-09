@@ -18,7 +18,7 @@ Beginnt erst, wenn keine andere Import-Aufgabe (`serienimport-14-taegig`, `impor
 
 ## 4. App
 
-- [ ] 4.1 Auswahl „Leistungsart“ im Bedarfs- und Kundendialog, Anzeige auf der Kundenseite, Vorauswahl auf der Planungsseite, Spalte mit Filter und Export im offenen Bedarf. Verifikation: Widget-Tests in `care_demand_test.dart`, `care_demand_plan_test.dart` und `open_demand_test.dart` bei 320 px und 1280 px; Story-Test „Leistungsart im offenen Bedarf“ läuft ohne `pending` (API-Feld und Widget-Test für Filter und Export); `flutter analyze --no-fatal-infos` sauber; Budgets in `design_system_lint_test.dart` steigen nicht.
+- [x] 4.1 Auswahl „Leistungsart“ im Bedarfs- und Kundendialog, Anzeige auf der Kundenseite, Vorauswahl auf der Planungsseite, Spalte mit Filter und Export im offenen Bedarf. Verifikation: Widget-Tests in `care_demand_test.dart`, `care_demand_plan_test.dart` und `open_demand_test.dart` bei 320 px und 1280 px; Story-Test „Leistungsart im offenen Bedarf“ läuft ohne `pending` (API-Feld und Widget-Test für Filter und Export); `flutter analyze --no-fatal-infos` sauber; Budgets in `design_system_lint_test.dart` steigen nicht.
 
 ## 5. Meilenstein
 

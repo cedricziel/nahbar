@@ -186,13 +186,14 @@ void main() {
       'plannedVisitsPerWeek': 0.5,
       'neededMinutesPerWeek': 180,
       'plannedMinutesPerWeek': 45.5,
+      'serviceTypeId': 't1',
+      'serviceTypeName': 'Alltagsbegleitung',
     });
 
+    expect(row.demand.serviceTypeId, 't1');
+    expect(row.serviceType, 'Alltagsbegleitung');
     expect(row.clientName, 'Renate Lange');
-    expect(
-      row.demand,
-      const CareDemand(visits: 2, intervalWeeks: 1, minutes: 90),
-    );
+    expect(row.demand.minutes, 90);
     expect(row.plannedVisits, 0.5);
     expect(row.missingMinutes, 134.5);
     expect(amountDe(row.plannedVisits), '0,5');
@@ -293,6 +294,78 @@ void main() {
       expect(csvLines(saved.single), hasLength(3));
     });
 
+    // Story: betreuungsbedarf: Leistungsart im offenen Bedarf
+    testWidgets('the service type column filters, summarises and exports', (
+      tester,
+    ) async {
+      const alltag = CareDemand(
+        visits: 2,
+        intervalWeeks: 1,
+        minutes: 90,
+        serviceTypeId: 't1',
+        serviceTypeName: 'Alltagsbegleitung',
+      );
+      const haus = CareDemand(
+        visits: 1,
+        intervalWeeks: 1,
+        minutes: 120,
+        serviceTypeId: 't2',
+        serviceTypeName: 'Hauswirtschaft',
+      );
+      final saved = <Download>[];
+      await pump(tester, 1280, [
+        _open('Renate Lange', 'Essen', alltag, planned: 1),
+        _open('Helga Schneider', 'Düsseldorf', haus),
+        hans,
+      ], saved: saved);
+
+      expect(find.text('Alltagsbegleitung'), findsOneWidget);
+      expect(find.text('Hauswirtschaft'), findsOneWidget);
+      expect(find.text('Nicht erfasst'), findsOneWidget);
+
+      await searchAndSelect(
+        tester,
+        find.descendant(
+          of: find.byKey(const ValueKey('serviceType')),
+          matching: find.byType(TextField),
+        ),
+        'Alltagsbegleitung',
+      );
+
+      expect(find.text('Helga Schneider'), findsNothing);
+      expect(find.text('Hans Becker'), findsNothing);
+      expect(find.text('Gesamt: 1 Kunden'), findsOneWidget);
+      await tester.tap(find.text('Export'));
+      await tester.pumpAndSettle();
+      final lines = csvLines(saved.single);
+      expect(lines, hasLength(2));
+      expect(lines.first, contains('Leistungsart'));
+      expect(
+        lines[1],
+        startsWith('Renate Lange;Essen;wöchentlich 2x;Alltagsbegleitung;'),
+      );
+    });
+
+    for (final width in [320.0, 1280.0]) {
+      testWidgets('${width.toInt()} px shows the service type', (tester) async {
+        await pump(tester, width, [
+          _open(
+            'Renate Lange',
+            'Essen',
+            const CareDemand(
+              visits: 2,
+              intervalWeeks: 1,
+              minutes: 90,
+              serviceTypeId: 't1',
+              serviceTypeName: 'Alltagsbegleitung',
+            ),
+          ),
+        ]);
+
+        expect(find.text('Alltagsbegleitung'), findsOneWidget);
+      });
+    }
+
     testWidgets('shows the empty state', (tester) async {
       await pump(tester, 1280, []);
 
@@ -327,16 +400,16 @@ void main() {
       final lines = csvLines(file);
       expect(
         lines.first,
-        startsWith('Kunde;Ort;Rhythmus;Dauer je Besuch (Min.)'),
+        startsWith('Kunde;Ort;Rhythmus;Leistungsart;Dauer je Besuch (Min.)'),
       );
       expect(lines, hasLength(4));
       expect(
         lines[1],
-        startsWith('Hans Becker;Düsseldorf;14-tägig;;1;0,0;0,5;'),
+        startsWith('Hans Becker;Düsseldorf;14-tägig;Nicht erfasst;;1;0,0;0,5;'),
       );
       expect(
         lines[3],
-        'Renate Lange;Essen;wöchentlich 2x;90;1;1,0;2,0;90,0;180,0;1,0;90,0',
+        'Renate Lange;Essen;wöchentlich 2x;Nicht erfasst;90;1;1,0;2,0;90,0;180,0;1,0;90,0',
       );
     });
   });

@@ -168,6 +168,7 @@ Download _csv(List<OpenDemand> rows, DateTime monday) =>
           'Kunde',
           'Ort',
           'Rhythmus',
+          'Leistungsart',
           'Dauer je Besuch (Min.)',
           'Kräfte',
           'Besuche geplant je Woche',
@@ -183,6 +184,7 @@ Download _csv(List<OpenDemand> rows, DateTime monday) =>
               row.clientName,
               row.city,
               row.rhythm,
+              row.serviceType,
               row.demand.minutes,
               row.demand.staff,
               CsvNumber(row.plannedVisits, 1),
@@ -229,6 +231,15 @@ final _columns = [
     cell: (_, row) => Text(row.rhythm),
     compare: (a, b) => a.neededVisits.compareTo(b.neededVisits),
     filterValue: (row) => row.rhythm,
+  ),
+  NahbarTableColumn<OpenDemand>(
+    id: 'serviceType',
+    label: 'Leistungsart',
+    flex: 2,
+    cell: (_, row) => Text(row.serviceType),
+    compare: (a, b) =>
+        a.serviceType.toLowerCase().compareTo(b.serviceType.toLowerCase()),
+    filterValue: (row) => row.serviceType,
   ),
   NahbarTableColumn<OpenDemand>(
     id: 'duration',

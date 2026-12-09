@@ -89,6 +89,9 @@ CareDemand? careDemandFromJson(Object? value) {
     intervalWeeks: (value['intervalWeeks'] as num?)?.toInt(),
     minutes: (value['minutes'] as num?)?.toInt(),
     staff: (value['staff'] as num?)?.toInt() == 2 ? 2 : 1,
+    serviceTypeId: value['serviceTypeId'] as String?,
+    serviceTypeName: value['serviceTypeName'] as String?,
+    serviceTypeActive: value['serviceTypeActive'] != false,
   );
   return demand.isEmpty ? null : demand;
 }
@@ -103,6 +106,8 @@ OpenDemand openDemandFromJson(Json row) => OpenDemand(
     intervalWeeks: row.integer('intervalWeeks'),
     minutes: (row['minutes'] as num?)?.toInt(),
     staff: row.integer('staff') == 2 ? 2 : 1,
+    serviceTypeId: row['serviceTypeId'] as String?,
+    serviceTypeName: row['serviceTypeName'] as String?,
   ),
   incompletePairs: row.integer('incompletePairs'),
   neededVisits: row.decimal('neededVisitsPerWeek'),
@@ -116,6 +121,7 @@ Json careDemandToJson(CareDemand? demand) => {
   'intervalWeeks': demand?.intervalWeeks,
   'minutes': demand?.minutes,
   'staff': demand?.staff ?? 1,
+  'serviceTypeId': demand?.serviceTypeId,
 };
 
 ClientContact _contactFromJson(Json row) => ClientContact(

@@ -15,13 +15,23 @@ import 'package:nahbar/widgets.dart';
 import 'support/search_select.dart';
 
 class _State extends AppState {
-  _State(this.open, {this.failure, this.warnings = const []});
+  _State(
+    this.open, {
+    this.failure,
+    this.warnings = const [],
+    this.signedIn = false,
+  });
+
+  final bool signedIn;
 
   final OpenDemand? open;
   final ApiError? failure;
   final List<String> warnings;
   final asked = <CareSeriesChoice>[];
   final planned = <CareSeriesChoice>[];
+
+  @override
+  bool get connected => signedIn || super.connected;
 
   @override
   Future<List<OpenDemand>> openDemand(DateTime monday) async => [?open];
@@ -102,11 +112,19 @@ void main() {
     ApiError? failure,
     List<String> warnings = const [],
     bool inRouter = false,
+    bool online = false,
+    void Function(_State state)? prepare,
   }) async {
     tester.view.physicalSize = Size(width, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final state = _State(open, failure: failure, warnings: warnings);
+    final state = _State(
+      open,
+      failure: failure,
+      warnings: warnings,
+      signedIn: online,
+    );
+    prepare?.call(state);
     state.clients
       ..clear()
       ..add(_client());
@@ -159,6 +177,111 @@ void main() {
   }
 
   const twice = CareDemand(visits: 2, intervalWeeks: 1, minutes: 90);
+
+  const withType = CareDemand(
+    visits: 2,
+    intervalWeeks: 1,
+    minutes: 90,
+    serviceTypeId: 's4',
+    serviceTypeName: 'Begleitung im Alltag',
+  );
+
+  Finder serviceText() => find.descendant(
+    of: find.byKey(const Key('service')),
+    matching: find.byType(TextField),
+  );
+
+  Future<void> chooseCarer(WidgetTester tester) async {
+    await pickDay(tester, 1);
+    await pickStart(tester);
+    await searchAndSelect(
+      tester,
+      find.descendant(
+        of: find.byKey(const Key('employee')),
+        matching: find.byType(TextField),
+      ),
+      'Anna Bauer',
+    );
+  }
+
+  bool planEnabled(WidgetTester tester) =>
+      tester
+          .widget<FilledButton>(find.byKey(const Key('plan-series')))
+          .onPressed !=
+      null;
+
+  for (final width in [320.0, 1280.0]) {
+    group('${width.toInt()} px service type', () {
+      // Story: betreuungsbedarf: Serien übernehmen die Leistungsart
+      testWidgets('is preselected from the demand and sent', (tester) async {
+        final state = await pump(tester, width, _open(withType), online: true);
+
+        expect(
+          tester.widget<TextField>(serviceText()).controller!.text,
+          'Begleitung im Alltag',
+        );
+        await chooseCarer(tester);
+        await tester.tap(find.byKey(const Key('plan-series')));
+        await tester.pumpAndSettle();
+
+        expect(state.planned.single.serviceTypeId, 's4');
+      });
+
+      // Story: betreuungsbedarf: Abweichende Leistung beim Einplanen
+      testWidgets('can differ from the demand for these series', (
+        tester,
+      ) async {
+        final state = await pump(tester, width, _open(withType), online: true);
+
+        await searchAndSelect(tester, serviceText(), 'Individuelle Hilfe');
+        await chooseCarer(tester);
+        await tester.tap(find.byKey(const Key('plan-series')));
+        await tester.pumpAndSettle();
+
+        expect(state.planned.single.serviceTypeId, 's6');
+      });
+
+      // Story: betreuungsbedarf: Einplanen ohne Leistungsart am Bedarf
+      testWidgets('must be chosen when the demand has none', (tester) async {
+        final state = await pump(tester, width, _open(twice), online: true);
+
+        expect(tester.widget<TextField>(serviceText()).controller!.text, '');
+        await chooseCarer(tester);
+        expect(planEnabled(tester), isFalse);
+
+        await searchAndSelect(tester, serviceText(), 'Individuelle Hilfe');
+        expect(planEnabled(tester), isTrue);
+        await tester.tap(find.byKey(const Key('plan-series')));
+        await tester.pumpAndSettle();
+        expect(state.planned.single.serviceTypeId, 's6');
+      });
+
+      // Story: betreuungsbedarf: Inaktive Leistungsart am Bedarf
+      testWidgets('is not preselected once it is inactive', (tester) async {
+        await pump(
+          tester,
+          width,
+          _open(withType),
+          online: true,
+          prepare: (state) {
+            final index = state.serviceTypes.indexWhere((s) => s.id == 's4');
+            final old = state.serviceTypes[index];
+            state.serviceTypes[index] = ServiceType(
+              old.id,
+              old.name,
+              old.category,
+              old.priceCents,
+              active: false,
+            );
+          },
+        );
+
+        expect(tester.widget<TextField>(serviceText()).controller!.text, '');
+        await chooseCarer(tester);
+        expect(planEnabled(tester), isFalse);
+      });
+    });
+  }
 
   for (final width in [320.0, 1280.0]) {
     group('${width.toInt()} px', () {
