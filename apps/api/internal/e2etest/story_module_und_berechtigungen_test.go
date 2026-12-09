@@ -33,7 +33,7 @@ func TestStoriesModuleUndBerechtigungen(t *testing.T) {
 		for _, p := range me["permissions"].([]any) {
 			granted[p] = true
 		}
-		for _, want := range []string{"dienstplan.lesen:team", "einsaetze.durchfuehren:team"} {
+		for _, want := range []string{"dienstplan.lesen:alle", "dienstplan.bearbeiten:team", "einsaetze.durchfuehren:team"} {
 			if !granted[want] {
 				t.Errorf("permissions lack %s: %v", want, me["permissions"])
 			}

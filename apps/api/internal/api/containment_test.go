@@ -49,7 +49,7 @@ func TestRoleWithoutLoginNeedsTheWidestScope(t *testing.T) {
 	leadA := reach{Grants: grantsOfRoles("teamleitung"), Team: "A", EmployeeID: "e", EmployeeTeam: "A", Login: true}
 	pdl := reach{Grants: grantsOfRoles("pdl"), Login: true}
 	teamRole := reach{Grants: grantsOfRoles("teamleitung")}
-	ownRole := reach{Grants: Grants{"einsaetze.lesen": ScopeOwn}}
+	ownRole := reach{Grants: Grants{"einsaetze.durchfuehren": ScopeOwn}}
 	plain := reach{Grants: Grants{"feiertage.lesen": ScopeAll}}
 	if leadA.contains(teamRole) {
 		t.Error("a team scope contains a role with team scopes")
