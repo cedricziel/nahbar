@@ -485,6 +485,9 @@ func (s *Server) attachBudgets(r *http.Request, items []Client) error {
 		items[i].BudgetUsedCents = b.PendingCents
 		items[i].BudgetRemainingCents = b.AvailableCents - b.PendingCents
 		items[i].BudgetPercent = b.Percent
+		if items[i].CareLevel > 0 {
+			items[i].ReliefEntitlementCents = b.MonthlyRateCents
+		}
 	}
 	return nil
 }

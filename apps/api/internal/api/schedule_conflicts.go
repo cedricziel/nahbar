@@ -125,3 +125,22 @@ func seriesExitConflict(exit *time.Time, validFrom time.Time, validTo *time.Time
 	}
 	return ""
 }
+
+// contractEndWarning warns when planning runs past the end of the employee's
+// fixed-term contract; lastDay is the last day planned, nil for an open-ended
+// series. Unlike the exit date the contract end never blocks: such contracts
+// are often extended.
+func (e actionEnv) contractEndWarning(employeeID string, lastDay *time.Time) (string, error) {
+	var (
+		firstName string
+		end       *time.Time
+	)
+	if err := e.Q.QueryRow(e.Ctx, `SELECT first_name, contract_end FROM employees WHERE tenant_id=$1 AND id=$2`,
+		e.Claims.TenantID, employeeID).Scan(&firstName, &end); err != nil {
+		return "", err
+	}
+	if end == nil || (lastDay != nil && !lastDay.After(*end)) {
+		return "", nil
+	}
+	return "Die Befristung von " + firstName + " endet am " + end.Format("02.01.2006"), nil
+}

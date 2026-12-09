@@ -77,6 +77,7 @@ class _EmployeeDialogState extends State<EmployeeDialog>
   late String type = widget.existing?.employmentType ?? 'part_time';
   late bool active = widget.existing?.active ?? true;
   late DateTime? exitDate = widget.existing?.exitDate;
+  late DateTime? contractEnd = widget.existing?.contractEnd;
 
   bool get editing => widget.existing != null;
 
@@ -142,6 +143,7 @@ class _EmployeeDialogState extends State<EmployeeDialog>
       },
       active: active,
       exitDate: exitDate,
+      contractEnd: contractEnd,
     );
 
     widget.onExitPlanning?.call(await appState.saveEmployee(employee));
@@ -210,6 +212,15 @@ class _EmployeeDialogState extends State<EmployeeDialog>
           icon: Icons.event_busy_outlined,
           errorText: fieldError('exitDate'),
           onChanged: (value) => setState(() => exitDate = value),
+        ),
+        DateField(
+          clearable: true,
+          value: contractEnd,
+          label: 'Befristet bis',
+          valuePrefix: 'Befristet bis',
+          icon: Icons.event_repeat_outlined,
+          errorText: fieldError('contractEnd'),
+          onChanged: (value) => setState(() => contractEnd = value),
         ),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,

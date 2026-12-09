@@ -1,6 +1,7 @@
 package api
 
 import (
+	"slices"
 	"sort"
 	"strings"
 )
@@ -48,6 +49,8 @@ var importKinds = map[string]*importKind{
 			{Key: "notes", Label: "Notizen", Aliases: []string{"Bemerkung", "Kommentar"}},
 			{Key: "careRhythm", Label: "Besuchsrhythmus", Aliases: []string{"Rhythmus", "Turnus", "Häufigkeit"}},
 			{Key: "careMinutes", Label: "Dauer je Besuch (Minuten)", Aliases: []string{"Dauer", "Besuchsdauer", "Minuten je Besuch"}},
+			{Key: "reliefInUse", Label: "Entlastungsbetrag genutzt", Aliases: []string{"45b genutzt", "Nutzt Entlastungsbetrag"}},
+			{Key: "reliefAmount", Label: "Entlastungsbetrag (€/Monat)", Aliases: []string{"Entlastungsbetrag €", "Betrag 45b"}},
 		},
 	},
 	"employees": {
@@ -64,6 +67,10 @@ var importKinds = map[string]*importKind{
 			{Key: "location", Label: "Standort", Aliases: []string{"Ort", "Einsatzort"}},
 			{Key: "startDate", Label: "Beginn", Aliases: []string{"Startdatum", "Eintritt", "Eintrittsdatum"}},
 			{Key: "exitDate", Label: "Austrittsdatum", Aliases: []string{"Austritt", "Ende", "Enddatum"}},
+			{Key: "contractEnd", Label: "Befristet bis", Aliases: []string{"Befristung", "Befristet", "Vertragsende"}},
+			{Key: "hourlyWage", Label: "Stundenlohn", Aliases: []string{"Gesamtlohn €/Std.", "Lohn €/Std.", "Stundenlohn €"}},
+			{Key: "monthlySalary", Label: "Monatsgehalt", Aliases: []string{"Monatslohn", "Gehalt", "Monatsbrutto"}},
+			{Key: "wageValidFrom", Label: "Lohn gültig ab", Aliases: []string{"Lohn ab"}},
 		},
 	},
 	"assignments": {
@@ -87,6 +94,11 @@ var importKinds = map[string]*importKind{
 var importKindOrder = []string{"clients", "employees", "assignments"}
 
 func importKindByKey(key string) *importKind { return importKinds[key] }
+
+// wageImportFields are the employee columns that write the wage history.
+var wageImportFields = []string{"hourlyWage", "monthlySalary", "wageValidFrom"}
+
+func isWageImportField(key string) bool { return slices.Contains(wageImportFields, key) }
 
 func (k *importKind) field(key string) (importField, bool) {
 	for _, f := range k.Fields {

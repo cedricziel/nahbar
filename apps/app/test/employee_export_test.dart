@@ -37,7 +37,7 @@ void main() {
     final lines = csvLines(file);
     expect(
       lines.first,
-      'Name;Team;Beschäftigung;Wochenstunden;Soll (h);Ist (h);Auslastung (%);'
+      'Name;Team;Beschäftigung;Wochenstunden;Befristet bis;Soll (h);Ist (h);Auslastung (%);'
       'Urlaub übrig (Tage);Qualifikationen',
     );
     expect(lines, hasLength(appState.employees.length + 1));

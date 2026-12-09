@@ -39,6 +39,21 @@ func TestCatalogExcludesInternalEntities(t *testing.T) {
 	}
 }
 
+// Wages hold pay data that only verguetung.lesen may read, and a webhook
+// carries the full row of a change to whoever receives it.
+func TestCatalogHasNoWageEvents(t *testing.T) {
+	for _, e := range Catalog() {
+		if strings.Contains(e.Type, "wage") || strings.Contains(e.Type, "verguetung") {
+			t.Errorf("catalog exposes the wage event %s", e.Type)
+		}
+	}
+	for _, source := range changeSources.entity {
+		if strings.Contains(source, "wage") {
+			t.Errorf("a change of %q becomes a webhook event", source)
+		}
+	}
+}
+
 func TestCatalogIsDescribedSortedAndUnique(t *testing.T) {
 	types := []string{}
 	for _, e := range Catalog() {

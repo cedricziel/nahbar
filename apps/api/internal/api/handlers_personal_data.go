@@ -31,6 +31,11 @@ func (s *Server) clientArchived(r *http.Request, id string) (bool, error) {
 	return archived, err
 }
 
+// wageExportFile holds the wage history of an employee's data access export.
+// Only callers with verguetung.lesen get it, as the PDL may run the export
+// without being allowed to see wages.
+const wageExportFile = "verguetung.json"
+
 // exportSection is one JSON file of a data access export. Its query takes
 // the tenant ($1) and the person ($2) and returns one JSON value.
 type exportSection struct{ file, sql string }
@@ -105,6 +110,8 @@ var exportSections = map[erasure.Kind][]exportSection{
 	// health data (Art. 15 (4) DSGVO).
 	erasure.Employee: {
 		{"stammdaten.json", `SELECT to_jsonb(e) FROM employees e WHERE e.tenant_id=$1 AND e.id=$2`},
+		{wageExportFile, `SELECT COALESCE(jsonb_agg(to_jsonb(w) - 'tenant_id' ORDER BY w.valid_from, w.id), '[]')
+			FROM employee_wages w WHERE w.tenant_id=$1 AND w.employee_id=$2`},
 		{"zuordnungen.json", `SELECT COALESCE(jsonb_agg(to_jsonb(a) - 'notes' ORDER BY a.valid_from, a.id), '[]')
 			FROM assignments a WHERE a.tenant_id=$1 AND a.employee_id=$2`},
 		{"einsaetze.json", `SELECT COALESCE(jsonb_agg(to_jsonb(v) - 'notes' - 'team_hint' - 'signature_data' - 'photo_urls' - 'voice_note_url' - 'status_reason'
@@ -169,6 +176,9 @@ func (s *Server) exportPersonalData(kind erasure.Kind) http.HandlerFunc {
 		for _, sec := range exportSections[kind] {
 			if err != nil {
 				break
+			}
+			if sec.file == wageExportFile && !can(c, "verguetung.lesen") {
+				continue
 			}
 			var doc []byte
 			if err = s.q(r).QueryRow(r.Context(), `SELECT jsonb_pretty((`+sec.sql+`))`, c.TenantID, id).Scan(&doc); err == nil {

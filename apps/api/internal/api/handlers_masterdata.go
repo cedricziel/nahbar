@@ -17,7 +17,7 @@ const clientSelect = `
 	SELECT c.id::text, c.first_name, c.last_name, c.birth_date, c.care_level,
 	       c.street, c.zip, c.city, c.lat, c.lng, c.phone, c.email,
 	       COALESCE(c.payer_id::text,''), COALESCE(p.name,''), c.billing_mode, c.assignment_signed,
-	       c.assignment_valid_from, c.assignment_valid_until, c.budget_cents, c.verhinderung_budget_cents, c.status, c.start_date, c.end_date,
+	       c.assignment_valid_from, c.assignment_valid_until, c.budget_cents, c.verhinderung_budget_cents, c.relief_in_use, c.status, c.start_date, c.end_date,
 	       c.notes, c.care_hints, c.contacts::text, c.insurance_number, c.archived_at, c.anonymized_at,
 	       COALESCE((SELECT ROUND(SUM(EXTRACT(EPOCH FROM (v.planned_end - v.planned_start)) / 3600.0))
 	                 FROM visits v WHERE v.client_id=c.id AND v.tenant_id=c.tenant_id
@@ -52,6 +52,7 @@ type clientRequest struct {
 	AssignmentValidUntil    *string   `json:"assignmentValidUntil"`
 	BudgetCents             *int      `json:"budgetCents"`
 	VerhinderungBudgetCents *int      `json:"verhinderungBudgetCents"`
+	ReliefInUse             *bool     `json:"reliefInUse"`
 	Status                  string    `json:"status"`
 	StartDate               string    `json:"startDate"`
 	EndDate                 *string   `json:"endDate"`
@@ -98,6 +99,19 @@ func (s *Server) listClients(w http.ResponseWriter, r *http.Request) {
 	if payer := r.URL.Query().Get("payerId"); payer != "" {
 		args = append(args, payer)
 		where = append(where, "c.payer_id=$"+itoa(len(args)))
+	}
+
+	filters := newListFilters(r)
+	switch filters.oneOf("reliefInUse", "true", "false", "unknown") {
+	case "true":
+		where = append(where, "c.relief_in_use IS TRUE")
+	case "false":
+		where = append(where, "c.relief_in_use IS FALSE")
+	case "unknown":
+		where = append(where, "c.relief_in_use IS NULL")
+	}
+	if filters.refused(w) {
+		return
 	}
 
 	rows, err := s.q(r).Query(r.Context(), clientSelect+" WHERE "+strings.Join(where, " AND ")+" ORDER BY c.last_name, c.first_name", args...)
@@ -176,16 +190,16 @@ func (s *Server) createClient(w http.ResponseWriter, r *http.Request) {
 			phone, email, payer_id, billing_mode, assignment_signed, budget_cents, verhinderung_budget_cents,
 			status, start_date, end_date, notes, contacts, insurance_number, assignment_valid_from, assignment_valid_until,
 			substitute_wanted, preferred_employee_ids, excluded_employee_ids, care_hints,
-			care_visits, care_interval_weeks, care_minutes, care_staff)
+			care_visits, care_interval_weeks, care_minutes, care_staff, relief_in_use)
 		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,
-			$26,$27::text[]::uuid[],$28::text[]::uuid[],$29,$30,$31,$32,$33)
+			$26,$27::text[]::uuid[],$28::text[]::uuid[],$29,$30,$31,$32,$33,$34)
 		RETURNING id::text`,
 		c.TenantID, req.FirstName, req.LastName, req.BirthDate, req.CareLevel, req.Street, req.Zip, req.City,
 		req.Lat, req.Lng, req.Phone, req.Email, req.PayerID, req.BillingMode, req.AssignmentSigned,
 		req.BudgetCents, req.VerhinderungBudgetCents, req.Status, start, end, req.Notes, string(contacts), req.InsuranceNumber,
 		nilIfEmpty(derefString(req.AssignmentValidFrom)), nilIfEmpty(derefString(req.AssignmentValidUntil)),
 		wanted, req.PreferredEmployeeIDs, req.ExcludedEmployeeIDs, req.CareHints,
-		req.CareDemand.visits(), req.CareDemand.intervalWeeks(), req.CareDemand.minutes(), req.CareDemand.staff()).Scan(&id)
+		req.CareDemand.visits(), req.CareDemand.intervalWeeks(), req.CareDemand.minutes(), req.CareDemand.staff(), req.ReliefInUse).Scan(&id)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not create client")
 		return
@@ -250,14 +264,14 @@ func (s *Server) updateClient(w http.ResponseWriter, r *http.Request) {
 			budget_cents=$15, verhinderung_budget_cents=$16, status=$17, start_date=$18, end_date=$19,
 			notes=$20, contacts=$21, insurance_number=$22, assignment_valid_from=$25, assignment_valid_until=$26,
 			substitute_wanted=$27, preferred_employee_ids=$28::text[]::uuid[], excluded_employee_ids=$29::text[]::uuid[], care_hints=$30,
-			care_visits=$31, care_interval_weeks=$32, care_minutes=$33, care_staff=$34
+			care_visits=$31, care_interval_weeks=$32, care_minutes=$33, care_staff=$34, relief_in_use=$35
 		WHERE tenant_id=$23 AND id=$24`,
 		req.FirstName, req.LastName, req.BirthDate, req.CareLevel, req.Street, req.Zip, req.City,
 		req.Lat, req.Lng, req.Phone, req.Email, req.PayerID, req.BillingMode, req.AssignmentSigned,
 		req.BudgetCents, req.VerhinderungBudgetCents, req.Status, start, end, req.Notes, string(contacts), req.InsuranceNumber,
 		c.TenantID, id, nilIfEmpty(derefString(req.AssignmentValidFrom)), nilIfEmpty(derefString(req.AssignmentValidUntil)),
 		req.SubstituteWanted == nil || *req.SubstituteWanted, req.PreferredEmployeeIDs, req.ExcludedEmployeeIDs, req.CareHints,
-		req.CareDemand.visits(), req.CareDemand.intervalWeeks(), req.CareDemand.minutes(), req.CareDemand.staff())
+		req.CareDemand.visits(), req.CareDemand.intervalWeeks(), req.CareDemand.minutes(), req.CareDemand.staff(), req.ReliefInUse)
 	if err != nil || tag.RowsAffected() == 0 {
 		fail(w, http.StatusInternalServerError, "could not update client")
 		return
@@ -282,7 +296,7 @@ func (c Client) request() clientRequest {
 		CareLevel: c.CareLevel, Street: c.Street, Zip: c.Zip, City: c.City, Lat: c.Lat, Lng: c.Lng,
 		Phone: c.Phone, Email: c.Email, BillingMode: c.BillingMode,
 		AssignmentSigned: c.AssignmentSigned, BudgetCents: c.BudgetCents,
-		VerhinderungBudgetCents: c.VerhinderungBudgetCents, Status: c.Status,
+		VerhinderungBudgetCents: c.VerhinderungBudgetCents, ReliefInUse: c.ReliefInUse, Status: c.Status,
 		StartDate: c.StartDate.Format(dayLayout), Notes: c.Notes, CareHints: c.CareHints, Contacts: c.Contacts,
 		InsuranceNumber:     c.InsuranceNumber,
 		AssignmentValidFrom: formatOptionalDate(c.AssignmentValidFrom), AssignmentValidUntil: formatOptionalDate(c.AssignmentValidUntil),
@@ -425,7 +439,7 @@ func scanClient(row interface{ Scan(...any) error }) (Client, error) {
 		&item.ID, &item.FirstName, &item.LastName, &item.BirthDate, &item.CareLevel,
 		&item.Street, &item.Zip, &item.City, &item.Lat, &item.Lng, &item.Phone, &item.Email,
 		&item.PayerID, &item.PayerName, &item.BillingMode, &item.AssignmentSigned,
-		&item.AssignmentValidFrom, &item.AssignmentValidUntil, &item.BudgetCents, &item.VerhinderungBudgetCents, &item.Status, &item.StartDate, &item.EndDate,
+		&item.AssignmentValidFrom, &item.AssignmentValidUntil, &item.BudgetCents, &item.VerhinderungBudgetCents, &item.ReliefInUse, &item.Status, &item.StartDate, &item.EndDate,
 		&item.Notes, &item.CareHints, &contacts, &item.InsuranceNumber, &item.ArchivedAt, &item.AnonymizedAt, &item.PlannedHours, &item.ActualHours,
 		&item.SubstituteWanted, &item.PreferredEmployeeIDs, &item.ExcludedEmployeeIDs,
 		&demand.Visits, &demand.IntervalWeeks, &demand.Minutes, &demand.Staff,
@@ -575,7 +589,7 @@ func bothWished(preferred, excluded []string) bool {
 const employeeSelect = `
 	SELECT e.id::text, e.first_name, e.last_name, e.email, e.phone, e.employment_type,
 	       e.weekly_hours, e.vacation_days, e.vacation_carryover, e.qualifications::text,
-	       e.team, e.location, e.home_address, e.home_lat, e.home_lng, e.start_date, e.exit_date, e.active,
+	       e.team, e.location, e.home_address, e.home_lat, e.home_lng, e.start_date, e.exit_date, e.contract_end, e.active,
 	       e.archived_at, e.anonymized_at,
 	       COALESCE((SELECT SUM(a.days) FROM absences a WHERE a.employee_id=e.id AND a.tenant_id=e.tenant_id
 	                 AND a.type='vacation' AND a.status='approved'
@@ -607,6 +621,7 @@ type employeeRequest struct {
 	HomeLng           float64         `json:"homeLng"`
 	StartDate         string          `json:"startDate"`
 	ExitDate          *string         `json:"exitDate"`
+	ContractEnd       *string         `json:"contractEnd"`
 	Active            bool            `json:"active"`
 }
 
@@ -654,6 +669,10 @@ func (s *Server) listEmployees(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not load employees")
 		return
 	}
+	if err := s.currentWages(r, items); err != nil {
+		fail(w, http.StatusInternalServerError, "could not load employees")
+		return
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": items, "total": len(items)})
 }
 
@@ -689,16 +708,17 @@ func (s *Server) createEmployee(w http.ResponseWriter, r *http.Request) {
 	}
 	start := parseDateOrToday(req.StartDate)
 	exit, _ := parseOptionalDate(req.ExitDate)
+	contractEnd, _ := parseOptionalDate(req.ContractEnd)
 	quals, _ := json.Marshal(defaultQualifications(req.Qualifications))
 	var id string
 	err := s.q(r).QueryRow(r.Context(), `
 		INSERT INTO employees (tenant_id, first_name, last_name, email, phone, employment_type, weekly_hours,
 			vacation_days, vacation_carryover, qualifications, team, location, home_address, home_lat, home_lng,
-			start_date, exit_date, active)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18) RETURNING id::text`,
+			start_date, exit_date, contract_end, active)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19) RETURNING id::text`,
 		c.TenantID, req.FirstName, req.LastName, req.Email, req.Phone, req.EmploymentType, req.WeeklyHours,
 		req.VacationDays, req.VacationCarryover, string(quals), req.Team, req.Location, req.HomeAddress,
-		req.HomeLat, req.HomeLng, start, exit, req.Active).Scan(&id)
+		req.HomeLat, req.HomeLng, start, exit, contractEnd, req.Active).Scan(&id)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not create employee")
 		return
@@ -744,15 +764,16 @@ func (s *Server) updateEmployee(w http.ResponseWriter, r *http.Request) {
 	}
 	start := parseDateOrToday(req.StartDate)
 	exit, _ := parseOptionalDate(req.ExitDate)
+	contractEnd, _ := parseOptionalDate(req.ContractEnd)
 	quals, _ := json.Marshal(defaultQualifications(req.Qualifications))
 	tag, err := s.q(r).Exec(r.Context(), `
 		UPDATE employees SET first_name=$1, last_name=$2, email=$3, phone=$4, employment_type=$5,
 			weekly_hours=$6, vacation_days=$7, vacation_carryover=$8, qualifications=$9, team=$10,
-			location=$11, home_address=$12, home_lat=$13, home_lng=$14, start_date=$15, exit_date=$16, active=$17
-		WHERE tenant_id=$18 AND id=$19`,
+			location=$11, home_address=$12, home_lat=$13, home_lng=$14, start_date=$15, exit_date=$16, contract_end=$17, active=$18
+		WHERE tenant_id=$19 AND id=$20`,
 		req.FirstName, req.LastName, req.Email, req.Phone, req.EmploymentType, req.WeeklyHours,
 		req.VacationDays, req.VacationCarryover, string(quals), req.Team, req.Location, req.HomeAddress,
-		req.HomeLat, req.HomeLng, start, exit, req.Active, c.TenantID, id)
+		req.HomeLat, req.HomeLng, start, exit, contractEnd, req.Active, c.TenantID, id)
 	if err != nil || tag.RowsAffected() == 0 {
 		fail(w, http.StatusInternalServerError, "could not update employee")
 		return
@@ -806,7 +827,7 @@ func (e Employee) request() employeeRequest {
 		EmploymentType: e.EmploymentType, WeeklyHours: e.WeeklyHours, VacationDays: e.VacationDays,
 		VacationCarryover: e.VacationCarryover, Qualifications: e.Qualifications, Team: e.Team,
 		Location: e.Location, HomeAddress: e.HomeAddress, HomeLat: e.HomeLat, HomeLng: e.HomeLng,
-		StartDate: e.StartDate.Format(dayLayout), ExitDate: formatOptionalDate(e.ExitDate), Active: e.Active,
+		StartDate: e.StartDate.Format(dayLayout), ExitDate: formatOptionalDate(e.ExitDate), ContractEnd: formatOptionalDate(e.ContractEnd), Active: e.Active,
 	}
 }
 
@@ -819,7 +840,9 @@ func (s *Server) employeeByID(r *http.Request, id string) (Employee, error) {
 		return item, err
 	}
 	items := []Employee{item}
-	err = s.setMonthTargets(r, items)
+	if err = s.setMonthTargets(r, items); err == nil {
+		err = s.currentWages(r, items)
+	}
 	return items[0], err
 }
 
@@ -860,7 +883,7 @@ func scanEmployee(row interface{ Scan(...any) error }) (Employee, error) {
 	var used float64
 	err := row.Scan(&item.ID, &item.FirstName, &item.LastName, &item.Email, &item.Phone, &item.EmploymentType,
 		&item.WeeklyHours, &item.VacationDays, &item.VacationCarryover, &quals, &item.Team, &item.Location,
-		&item.HomeAddress, &item.HomeLat, &item.HomeLng, &item.StartDate, &item.ExitDate, &item.Active,
+		&item.HomeAddress, &item.HomeLat, &item.HomeLng, &item.StartDate, &item.ExitDate, &item.ContractEnd, &item.Active,
 		&item.ArchivedAt, &item.AnonymizedAt, &used,
 		&item.PlannedHours, &item.ActualHours)
 	if err != nil {
@@ -899,6 +922,11 @@ func validateEmployee(req employeeRequest) fieldErrors {
 		exit, err := parseDate(*req.ExitDate)
 		errs.ensure(err == nil, "exitDate", "invalid")
 		errs.ensure(err != nil || !exit.Before(parseDateOrToday(req.StartDate)), "exitDate", "before_start")
+	}
+	if req.ContractEnd != nil && *req.ContractEnd != "" {
+		end, err := parseDate(*req.ContractEnd)
+		errs.ensure(err == nil, "contractEnd", "invalid")
+		errs.ensure(err != nil || !end.Before(parseDateOrToday(req.StartDate)), "contractEnd", "before_start")
 	}
 	for i, q := range req.Qualifications {
 		prefix := "qualifications[" + itoa(i) + "]."

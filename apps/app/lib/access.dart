@@ -17,6 +17,8 @@ const permissionModules = {
   'klienten.bearbeiten': 'kern',
   'mitarbeitende.lesen': 'kern',
   'mitarbeitende.bearbeiten': 'kern',
+  'verguetung.lesen': 'kern',
+  'verguetung.bearbeiten': 'kern',
   'kataloge.bearbeiten': 'kern',
   'mandant.verwalten': 'kern',
   'bankverbindung.lesen': 'kern',

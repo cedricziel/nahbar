@@ -344,14 +344,16 @@ func archive(ctx context.Context, db DB, tenantID string, p Plan, now time.Time)
 		}, append(rows.forget(tenantID, "invoice", "invoice_line", "client_absence"), rows.loginsErased(tenantID)...)...)...)
 	}
 	return run(ctx, db, append([]stmt{
-		q(`UPDATE employees SET archived_at=$3, active=false, email='', phone='', qualifications='[]'
+		q(`UPDATE employees SET archived_at=$3, active=false, email='', phone='', qualifications='[]', contract_end=NULL
 		 WHERE tenant_id=$1 AND id=$2`, tenantID, p.ID, now),
 		q(`UPDATE absences SET note='' WHERE tenant_id=$1 AND employee_id=$2`, tenantID, p.ID),
+		// Payroll keeps the wage records, not Nahbar.
+		q(`DELETE FROM employee_wages WHERE tenant_id=$1 AND employee_id=$2`, tenantID, p.ID),
 		deleteNotices(tenantID, p),
 		q(`SELECT erase_logins(NULL, $1::uuid)`, p.ID),
-		rows.scrub(tenantID, "employee", "email", "phone", "qualifications"),
+		rows.scrub(tenantID, "employee", "email", "phone", "qualifications", "contract_end"),
 		rows.scrub(tenantID, "absence", "note"),
-	}, rows.loginsErased(tenantID)...)...)
+	}, append(rows.forget(tenantID, "employee_wage"), rows.loginsErased(tenantID)...)...)...)
 }
 
 func eraseCareRecords(ctx context.Context, db DB, tenantID string, p Plan, now time.Time) error {
@@ -396,7 +398,7 @@ func anonymize(ctx context.Context, db DB, tenantID string, p Plan, now time.Tim
 			q(`UPDATE clients c SET first_name='`+anonymousFirstName+`', last_name='K-' || left(c.id::text, 8),
 			        birth_date='`+anonymousBirthDate+`', care_level=0, street='', zip='', city='',
 			        lat=t.office_lat, lng=t.office_lng, phone='', email='', notes='', care_hints='', contacts='[]',
-			        insurance_number='', anonymized_at=$3
+			        insurance_number='', relief_in_use=NULL, anonymized_at=$3
 			 FROM tenants t WHERE t.id=c.tenant_id AND c.tenant_id=$1 AND c.id=$2`, tenantID, p.ID, now),
 		}, append(rows.forget(tenantID, "client_document"),
 			rows.scrub(tenantID, "client", "first_name", "last_name", "birth_date", "care_level",

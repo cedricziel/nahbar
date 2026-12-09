@@ -77,6 +77,8 @@ Client clientFromJson(Json row) => Client(
   excludedEmployeeIds: _stringList(row['excludedEmployeeIds']),
   contacts: row.rows('contacts').map(_contactFromJson).toList(),
   careDemand: careDemandFromJson(row['careDemand']),
+  reliefInUse: row['reliefInUse'] as bool?,
+  reliefEntitlementCents: (row['reliefEntitlementCents'] as num?)?.toInt(),
 );
 
 /// The care demand of a client answer; null while none is recorded.
@@ -163,6 +165,7 @@ Json clientToJson(Client client) => {
   'billingMode': client.billingMode == 'Abtretung' ? 'assignment' : 'private',
   'assignmentSigned': client.assignmentSigned,
   'budgetCents': client.budgetCents,
+  'reliefInUse': client.reliefInUse,
   'status': client.status,
   'notes': client.notes,
   'careHints': client.careHints,
@@ -209,10 +212,18 @@ Employee employeeFromJson(Json row) => Employee(
   email: row.text('email'),
   location: row.text('location'),
   exitDate: row.optionalDay('exitDate'),
+  contractEnd: row.optionalDay('contractEnd'),
   qualificationValidUntil: {
     for (final q in row.rows('qualifications'))
       if (q.text('validUntil').isNotEmpty) q.text('name'): q.text('validUntil'),
   },
+);
+
+EmployeeWage employeeWageFromJson(Json row) => EmployeeWage(
+  id: row.text('id'),
+  validFrom: row.day('validFrom'),
+  hourlyCents: (row['hourlyCents'] as num?)?.toInt(),
+  monthlyCents: (row['monthlyCents'] as num?)?.toInt(),
 );
 
 Json employeeToJson(Employee employee) => {
@@ -226,6 +237,7 @@ Json employeeToJson(Employee employee) => {
   'team': employee.team,
   'location': employee.location,
   'exitDate': employee.exitDate == null ? null : apiDate(employee.exitDate!),
+  'contractEnd': _optionalDate(employee.contractEnd),
   'active': employee.active,
   'qualifications': [
     for (final name in employee.qualifications)

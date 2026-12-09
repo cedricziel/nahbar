@@ -59,6 +59,13 @@ String initials(String first, String last) =>
     '${first.isEmpty ? '' : first[0]}${last.isEmpty ? '' : last[0]}'
         .toUpperCase();
 
+/// Labels of [Client.reliefKey], also the options of the client filter.
+const reliefUseLabels = {
+  'true': 'genutzt',
+  'false': 'nicht genutzt',
+  'unknown': 'nicht erfasst',
+};
+
 class Client {
   Client({
     required this.id,
@@ -91,6 +98,8 @@ class Client {
     this.preferredEmployeeIds = const [],
     this.excludedEmployeeIds = const [],
     this.careDemand,
+    this.reliefInUse,
+    this.reliefEntitlementCents,
   });
 
   final String id;
@@ -119,6 +128,28 @@ class Client {
   final double actualHours;
   final String notes;
   final String careHints;
+
+  /// Whether the client uses the Entlastungsbetrag for this service; null
+  /// while it is not recorded.
+  final bool? reliefInUse;
+
+  /// The monthly Entlastungsbetrag the API reports; null in the offline demo.
+  final int? reliefEntitlementCents;
+
+  /// The monthly entitlement, 0 without a care level.
+  int get reliefEntitlement =>
+      reliefEntitlementCents ?? (careLevel > 0 ? account.monthlyRateCents : 0);
+
+  /// Filter key of the client list: `true`, `false` or `unknown`.
+  String get reliefKey => reliefInUse == null ? 'unknown' : '$reliefInUse';
+
+  /// "genutzt", "nicht genutzt" or "nicht erfasst".
+  String get reliefUseLabel => reliefUseLabels[reliefKey]!;
+
+  /// The client page line: "Anspruch 131,00 €/Monat, genutzt" or "kein Anspruch".
+  String get reliefLabel => reliefEntitlement == 0
+      ? 'kein Anspruch'
+      : 'Anspruch ${euro(reliefEntitlement, precise: true)}/Monat, $reliefUseLabel';
 
   String get name => '$firstName $lastName';
   BudgetSummary get account =>
@@ -227,6 +258,25 @@ class ClientContact {
   final bool authorized;
 }
 
+/// One entry of an employee's wage history, amounts in cents.
+class EmployeeWage {
+  const EmployeeWage({
+    this.id = '',
+    required this.validFrom,
+    this.hourlyCents,
+    this.monthlyCents,
+  });
+
+  final String id;
+  final DateTime validFrom;
+  final int? hourlyCents;
+  final int? monthlyCents;
+
+  /// "15,00 €/Std. seit 01.01.2027" or "556,00 €/Monat seit 01.01.2027".
+  String get label =>
+      '${[if (hourlyCents != null) '${euro(hourlyCents!, precise: true)}/Std.', if (monthlyCents != null) '${euro(monthlyCents!, precise: true)}/Monat'].join(' · ')} seit ${dateDe(validFrom)}';
+}
+
 class Employee {
   Employee({
     required this.id,
@@ -248,9 +298,23 @@ class Employee {
     this.qualificationValidUntil = const {},
     this.vacationPending = 0,
     this.exitDate,
+    this.contractEnd,
   });
 
   final String email;
+
+  /// End of a fixed-term contract; null for an open-ended one. Unlike
+  /// [exitDate] it does not stop planning.
+  final DateTime? contractEnd;
+
+  /// Whether the contract ends within the next [days] days of [today].
+  bool contractEndsSoon(DateTime today, {int days = 30}) {
+    final end = contractEnd;
+    if (end == null) return false;
+    final from = DateTime(today.year, today.month, today.day);
+    return !end.isBefore(from) &&
+        !end.isAfter(DateTime(from.year, from.month, from.day + days));
+  }
 
   /// Last working day of an employee who leaves; null when no exit is planned.
   final DateTime? exitDate;
