@@ -58,11 +58,14 @@ class _CareDemandPlanPageState extends State<CareDemandPlanPage> {
   TimeOfDay? _end;
   ServiceType? _service;
   String? _employee;
+  String? _second;
   String? _limitHint;
 
   SubstituteSuggestions? _candidates;
+  SubstituteSuggestions? _secondCandidates;
   bool _searching = false;
   int _generation = 0;
+  int _secondGeneration = 0;
 
   List<String> _conflicts = const [];
   bool _saving = false;
@@ -109,6 +112,9 @@ class _CareDemandPlanPageState extends State<CareDemandPlanPage> {
 
   bool get _fortnightly => _open?.demand.intervalWeeks == 2;
 
+  /// The client needs two carers at every visit.
+  bool get _needsTwo => _open?.demand.needsTwo ?? false;
+
   DateTime get _anchorWeek => _anchor ?? WeekStepper.mondayOf(_validFrom);
 
   static String _clock(TimeOfDay time) =>
@@ -150,6 +156,8 @@ class _CareDemandPlanPageState extends State<CareDemandPlanPage> {
         _candidates = null;
         _searching = false;
         _employee = null;
+        _second = null;
+        _secondCandidates = null;
       });
       return;
     }
@@ -167,6 +175,7 @@ class _CareDemandPlanPageState extends State<CareDemandPlanPage> {
           _employee = null;
         }
       });
+      await _searchSecond();
     } catch (failure) {
       if (!mounted || generation != _generation) return;
       setState(() {
@@ -176,6 +185,47 @@ class _CareDemandPlanPageState extends State<CareDemandPlanPage> {
         );
         _searching = false;
         _employee = null;
+        _second = null;
+        _secondCandidates = null;
+      });
+    }
+  }
+
+  /// Asks for the carers of the second seat, without the first carer.
+  Future<void> _searchSecond() async {
+    final choice = _choice;
+    final client = _client;
+    final first = _employee;
+    final generation = ++_secondGeneration;
+    if (!_needsTwo || choice == null || client == null || first == null) {
+      if (mounted) {
+        setState(() {
+          _second = null;
+          _secondCandidates = null;
+        });
+      }
+      return;
+    }
+    try {
+      final answer = await _state.careCandidates(
+        client,
+        choice.excluding(first),
+      );
+      if (!mounted || generation != _secondGeneration) return;
+      setState(() {
+        _secondCandidates = answer;
+        if (!answer.items.any((item) => item.employeeId == _second)) {
+          _second = null;
+        }
+      });
+    } catch (failure) {
+      if (!mounted || generation != _secondGeneration) return;
+      setState(() {
+        _secondCandidates = const SubstituteSuggestions(
+          items: [],
+          hint: 'Die Betreuungskräfte konnten nicht geladen werden.',
+        );
+        _second = null;
       });
     }
   }
@@ -217,6 +267,7 @@ class _CareDemandPlanPageState extends State<CareDemandPlanPage> {
     final choice = _choice;
     final client = _client;
     if (choice == null || client == null || _employee == null) return;
+    if (_needsTwo && _second == null) return;
     final messenger = ScaffoldMessenger.of(context);
     setState(() {
       _saving = true;
@@ -225,7 +276,7 @@ class _CareDemandPlanPageState extends State<CareDemandPlanPage> {
     try {
       final warnings = await _state.planCareDemand(
         client,
-        choice.withEmployee(_employee, _service?.id),
+        choice.withEmployee(_employee, _service?.id, second: _second),
       );
       if (!mounted) return;
       showNotice(
@@ -359,7 +410,17 @@ class _CareDemandPlanPageState extends State<CareDemandPlanPage> {
       for (final item in candidates?.items ?? const <SubstituteSuggestion>[])
         item.employeeId: item,
     };
-    final ready = _choice != null && _employee != null && !_saving;
+    final ready =
+        _choice != null &&
+        _employee != null &&
+        (!_needsTwo || _second != null) &&
+        !_saving;
+    final secondCandidates = _secondCandidates;
+    final secondSuggestions = {
+      for (final item
+          in secondCandidates?.items ?? const <SubstituteSuggestion>[])
+        item.employeeId: item,
+    };
     return SectionCard(
       title: 'Serien anlegen',
       subtitle: limit <= 0
@@ -483,7 +544,7 @@ class _CareDemandPlanPageState extends State<CareDemandPlanPage> {
           else if (candidates != null) ...[
             SearchSelect<String>(
               key: const Key('employee'),
-              label: 'Betreuungskraft',
+              label: _needsTwo ? '1. Kraft' : 'Betreuungskraft',
               value: _employee,
               options: {
                 for (final item in candidates.items)
@@ -496,11 +557,51 @@ class _CareDemandPlanPageState extends State<CareDemandPlanPage> {
                   : (id) => setState(() {
                       _employee = id;
                       _conflicts = const [];
+                      _searchSecond();
                     }),
             ),
             if (suggestions[_employee] case final selected?) ...[
               const SizedBox(height: AppSpacing.sm),
               SuggestionDetails(suggestion: selected),
+            ],
+            if (_needsTwo && _employee != null) ...[
+              const SizedBox(height: AppSpacing.lg),
+              if (secondCandidates == null)
+                const Text(
+                  'Betreuungskräfte werden gesucht …',
+                  style: AppText.small,
+                )
+              else if (secondCandidates.items.isEmpty)
+                Text(
+                  secondCandidates.hint.isEmpty
+                      ? 'Keine zweite Betreuungskraft verfügbar'
+                      : secondCandidates.hint,
+                  key: const Key('no-second-candidates'),
+                  style: AppText.small,
+                )
+              else ...[
+                SearchSelect<String>(
+                  key: const Key('second-employee'),
+                  label: '2. Kraft',
+                  value: _second,
+                  options: {
+                    for (final item in secondCandidates.items)
+                      item.employeeId: item.employeeName,
+                  },
+                  optionBuilder: (id) =>
+                      SuggestionDetails(suggestion: secondSuggestions[id]!),
+                  onChanged: _saving
+                      ? null
+                      : (id) => setState(() {
+                          _second = id;
+                          _conflicts = const [];
+                        }),
+                ),
+                if (secondSuggestions[_second] case final selected?) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  SuggestionDetails(suggestion: selected),
+                ],
+              ],
             ],
           ],
           for (final conflict in _conflicts) ...[

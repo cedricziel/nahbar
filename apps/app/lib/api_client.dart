@@ -1529,19 +1529,37 @@ class ApiClient {
       (await _request('/$collection/$id', method: 'DELETE'))['result']
           as String;
 
+  /// Creates a series; with [secondEmployeeId] the two series of a double
+  /// staffing, of which the first is returned.
   Future<({Assignment assignment, List<String> warnings})> createAssignment(
     Assignment assignment,
-    DateTime validFrom,
-  ) async {
+    DateTime validFrom, {
+    String? secondEmployeeId,
+  }) async {
     final data = await _request(
       '/assignments',
-      data: assignmentToJson(assignment, validFrom),
+      data: assignmentToJson(
+        assignment,
+        validFrom,
+        secondEmployeeId: secondEmployeeId,
+      ),
     );
+    final pair = jsonRows(data['assignments']);
     return (
-      assignment: assignmentFromJson(data, color: assignment.color),
+      assignment: assignmentFromJson(
+        pair.isEmpty ? data : pair.first,
+        color: assignment.color,
+      ),
       warnings: _warningsOf(data),
     );
   }
+
+  /// Gives the series [id] a second carer: fills the open seat of a double
+  /// staffing or makes a single series a double one.
+  Future<void> addSecondEmployee(String id, String employeeId) => _request(
+    '/assignments/$id/second-employee',
+    data: {'employeeId': employeeId},
+  );
 
   Future<Json> chat(String message, List<Json> history) => _request(
     '/assistant/chat',

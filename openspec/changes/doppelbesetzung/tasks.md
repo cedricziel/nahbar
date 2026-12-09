@@ -21,7 +21,7 @@ Jede Gruppe ist ein PR unter etwa 500 Zeilen, in dieser Reihenfolge. Jeder Build
 
 ## 5. App
 
-- [ ] 5.1 Bedarfsdialog, Seriendialog mit zweiter Kraft, `StatusChip.doubleStaffed` und `StatusChip.partnerMissing` im Dienstplan und im Inventar des Skills, „2. Kraft hinzufügen“, offener Bedarf mit Spalte „Kräfte“, Planungsseite mit zwei Plätzen. Verifikation: Widget-Tests `double_staffing_test.dart` bei 320 px und 1280 px; Story-Test „Doppelbesetzung im Dienstplan“ läuft ohne `pending`; Budgets in `design_system_lint_test.dart` steigen nicht.
+- [x] 5.1 Bedarfsdialog, Seriendialog mit zweiter Kraft, `StatusChip.doubleStaffed` und `StatusChip.partnerMissing` im Dienstplan und im Inventar des Skills, „2. Kraft hinzufügen“, offener Bedarf mit Spalte „Kräfte“, Planungsseite mit zwei Plätzen. Verifikation: Widget-Tests `double_staffing_test.dart` bei 320 px und 1280 px; Story-Test „Doppelbesetzung im Dienstplan“ läuft ohne `pending`; Budgets in `design_system_lint_test.dart` steigen nicht.
 - [x] 5.2 Feld-App zeigt „mit <Name>“ und „2. Kraft fehlt“ in Heute, Woche und Detail. Verifikation: Story-Test „Kollegin in der Feld-App“ (API-Feld `partner` und Widget-Test in `field_double_staffing_test.dart`) läuft ohne `pending`; `flutter analyze --no-fatal-infos` sauber.
 
 ## 6. Meilenstein

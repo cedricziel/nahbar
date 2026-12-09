@@ -143,6 +143,8 @@ class CareSeriesChoice {
     this.anchorWeek,
     this.employeeId,
     this.serviceTypeId,
+    this.secondEmployeeId,
+    this.excludeEmployeeId,
   });
 
   final List<int> weekdays;
@@ -153,8 +155,16 @@ class CareSeriesChoice {
   final String? employeeId;
   final String? serviceTypeId;
 
+  /// The second carer of a client who needs two.
+  final String? secondEmployeeId;
+
+  /// A carer to leave out of the suggestions: the first carer, when the
+  /// suggestions are for the second.
+  final String? excludeEmployeeId;
+
   /// The query of the candidates request.
   Map<String, String> toQuery() => {
+    'excludeEmployeeId': ?excludeEmployeeId,
     'weekdays': (weekdays.toList()..sort()).join(','),
     'start': start,
     'end': ?end,
@@ -165,6 +175,7 @@ class CareSeriesChoice {
   /// The body of the request that creates the series.
   Map<String, Object?> toJson() => {
     'employeeId': employeeId,
+    'secondEmployeeId': ?secondEmployeeId,
     'serviceTypeId': serviceTypeId,
     'weekdays': weekdays.toList()..sort(),
     'startTime': start,
@@ -173,16 +184,30 @@ class CareSeriesChoice {
     if (anchorWeek != null) 'anchorWeek': apiDate(anchorWeek!),
   };
 
-  CareSeriesChoice withEmployee(String? employee, String? service) =>
-      CareSeriesChoice(
-        weekdays: weekdays,
-        start: start,
-        end: end,
-        validFrom: validFrom,
-        anchorWeek: anchorWeek,
-        employeeId: employee,
-        serviceTypeId: service,
-      );
+  CareSeriesChoice withEmployee(
+    String? employee,
+    String? service, {
+    String? second,
+  }) => CareSeriesChoice(
+    weekdays: weekdays,
+    start: start,
+    end: end,
+    validFrom: validFrom,
+    anchorWeek: anchorWeek,
+    employeeId: employee,
+    serviceTypeId: service,
+    secondEmployeeId: second,
+  );
+
+  /// The same choice, asking for suggestions without [employee].
+  CareSeriesChoice excluding(String? employee) => CareSeriesChoice(
+    weekdays: weekdays,
+    start: start,
+    end: end,
+    validFrom: validFrom,
+    anchorWeek: anchorWeek,
+    excludeEmployeeId: employee,
+  );
 }
 
 /// The end of a visit that starts at [start] (`HH:MM`) and lasts [minutes],

@@ -369,9 +369,14 @@ List<Assignment> assignmentsFromSchedule(Json row) {
       .toList();
 }
 
-Json assignmentToJson(Assignment assignment, DateTime validFrom) => {
+Json assignmentToJson(
+  Assignment assignment,
+  DateTime validFrom, {
+  String? secondEmployeeId,
+}) => {
   'clientId': assignment.clientId,
   'employeeId': assignment.employeeId,
+  'secondEmployeeId': ?secondEmployeeId,
   'serviceTypeId': assignment.serviceTypeId,
   'weekday': assignment.weekday,
   'startTime': assignment.start,
