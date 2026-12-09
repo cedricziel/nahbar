@@ -23,7 +23,7 @@ Das Kontrollkästchen schreibt oder entfernt in `employees.qualifications` den E
 
 ## Personalangaben
 
-Neue nullbare Spalten an `employees` (Texte als `TEXT NOT NULL DEFAULT ''`):
+Neue Tabelle `employee_personnel` (1:1 zu `employees`, `employee_id` als Primärschlüssel, `tenant_id`). Die Angaben liegen bewusst nicht an `employees`: Dessen Zeilenabbild ist der Inhalt der Webhooks `employee.*`, der Verlaufseinträge und der MCP-Werkzeuge `entity_version`, `compare` und `list_changes`. Spalten (Texte als `TEXT NOT NULL DEFAULT ''`):
 
 - `birth_name`, `gender` (`weiblich`, `maennlich`, `divers`, `ohne_angabe`), `marital_status` (`ledig`, `verheiratet`, `eingetragene_partnerschaft`, `geschieden`, `verwitwet`, `ohne_angabe`), `birth_date`, `birth_place`, `nationality`;
 - `street`, `zip`, `city`, `private_phone`, `private_email`;
@@ -34,7 +34,7 @@ Neue nullbare Spalten an `employees` (Texte als `TEXT NOT NULL DEFAULT ''`):
 - `iban` (Prüfsumme nach ISO 13616), `account_holder`;
 - `other_minijob` (bool, nur bei Minijob), `pension_insurance_waiver` (bool, nur bei Minijob).
 
-Die Spalten hängen am bestehenden `track_entity('employees', …)`, erscheinen also im Änderungsverlauf. Weil der Verlauf für `aenderungen.lesen` lesbar ist, maskiert die API die Werte dieser Spalten („geändert“) für Zugänge ohne `personalakte.lesen`.
+`employee_personnel` wird erfasst, aber der Eintrag im Änderungsverlauf speichert nur Zeitpunkt, Person und die Namen der geänderten Felder, nie alte oder neue Werte (kein Zeilenabbild). Damit kann kein Leseweg des Verlaufs Werte liefern, für keine Rolle. Die Tabelle löst kein Webhook-Ereignis aus; `employee.*`-Ereignisse enthalten weiter nur das Abbild von `employees` ohne Personalangaben. `TestEveryTenantTableIsTrackedOrExempt` bekommt dafür die Kategorie „erfasst ohne Werte“.
 
 ## Rechte
 
@@ -44,8 +44,8 @@ Neue Berechtigungen im Modul `kern`: `personalakte.lesen` („Personalangaben an
 
 - Rechtsgrundlage ist das Beschäftigungsverhältnis (§ 26 BDSG, Art. 9 Abs. 2 lit. b DSGVO für die Schwerbehinderung). Pflichtfelder gibt es im Abschnitt keine; der Betrieb erfasst nur, was er braucht.
 - Die Personalangaben gehören zur Datenauskunft und zur Löschung der Kraft (`datenschutz-betroffenenrechte`). Nach Ablauf der Aufbewahrungsfrist werden sie mit der Kraft gelöscht; Lohnunterlagen folgen weiter `lohn-und-befristung`.
-- Assistent und MCP-Werkzeuge geben Personalangaben nicht aus.
+- Assistent, MCP-Werkzeuge und Webhooks geben Personalangaben für keine Rolle aus, auch nicht für Büro und PDL. Die Angaben verlassen Nahbar nur über die Mitarbeiterseite, die Datenauskunft und deren Export.
 
 ## Deployment
 
-Eine Migration, keine neue Umgebungsvariable. Bestehende Kräfte behalten ihren `employment_type`; die Kontrollkästchen zeigen ihn beim Öffnen an.
+Eine Migration (neue Tabelle, Spalte an `tenants`), keine neue Umgebungsvariable. Bestehende Kräfte behalten ihren `employment_type`; die Kontrollkästchen zeigen ihn beim Öffnen an.

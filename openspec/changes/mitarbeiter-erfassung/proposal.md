@@ -40,7 +40,7 @@ Keine. Die Anforderung „Beschäftigungsart und Wochenstunden“ aus `mvp-proto
 
 ## Impact
 
-- **Backend:** Migration mit den Personalfeldern an `employees` und der Einstellung `full_time_weekly_hours` an `tenants`; Ableitung der Beschäftigungsart beim Speichern; zwei neue Berechtigungen im Katalog.
+- **Backend:** Migration mit der Tabelle `employee_personnel` (Verlauf ohne Werte, keine Webhooks) und der Einstellung `full_time_weekly_hours` an `tenants`; Ableitung der Beschäftigungsart beim Speichern; zwei neue Berechtigungen im Katalog.
 - **Frontend:** Mitarbeiterdialog, Betriebsdaten, Mitarbeiterseite.
 - **Deployment:** nur die Migration; der Hive-Compose-Stack bleibt unverändert.
 - **Datenschutz:** Schwerbehinderung ist ein Gesundheitsdatum (Art. 9 DSGVO); SV-Nummer, Steuer-ID und Bankverbindung sind besonders schutzwürdig. Siehe `design.md`.

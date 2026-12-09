@@ -117,14 +117,33 @@ Personalangaben MUST nur Zugänge mit der Berechtigung `personalakte.lesen` sehe
 
 ### Requirement: Personalangaben in Verlauf, Auskunft und Löschung
 
-Jede Änderung der Personalangaben SHALL im Änderungsverlauf der Kraft stehen. Ohne `personalakte.lesen` MUST der Verlauf nur nennen, welches Feld geändert wurde, nicht den Wert. Die Personalangaben MUST zur Datenauskunft und zur Löschung der Kraft gehören.
+Jede Änderung der Personalangaben SHALL im Änderungsverlauf der Kraft stehen. Der Verlauf MUST für jede Rolle nur nennen, wer wann welches Feld geändert hat, nie den alten oder neuen Wert; das gilt auch für den Vergleich zweier Stände. Die Personalangaben MUST zur Datenauskunft und zur Löschung der Kraft gehören.
 
 #### Scenario: Maskierter Änderungsverlauf
 
 - **WHEN** Matthias Petras Steuer-ID ändert und eine Teamleitung mit `aenderungen.lesen`, aber ohne `personalakte.lesen` den Änderungsverlauf öffnet
 - **THEN** zeigt der Verlauf „Steuer-ID geändert“ ohne alten und neuen Wert
 
+#### Scenario: Verlauf ohne Werte auch für das Büro
+
+- **WHEN** Matthias Petras IBAN ändert und danach selbst im Änderungsverlauf die beiden Stände von Petra vergleicht
+- **THEN** nennt der Verlauf „IBAN geändert“, und weder Verlauf noch Vergleich enthalten die alte oder die neue IBAN
+
 #### Scenario: Personalangaben in der Datenauskunft
 
 - **WHEN** Matthias für Petra eine Datenauskunft erstellt
 - **THEN** enthält sie ihre Personalangaben
+
+### Requirement: Personalangaben verlassen Nahbar nicht über Schnittstellen
+
+Webhooks, Assistent und MCP-Werkzeuge MUST Personalangaben für keine Rolle ausgeben, auch nicht für Büro und PDL mit `personalakte.lesen`. Ereignisse zu Mitarbeitenden MUST ohne Personalangaben ausgeliefert werden, auch wenn eine Änderung sie betrifft.
+
+#### Scenario: Webhook ohne Personalangaben
+
+- **WHEN** ein Mandant das Ereignis „Mitarbeiter geändert“ abonniert hat und Matthias bei Petra zuerst die Wochenstunden und dann die IBAN ändert
+- **THEN** enthält das Ereignis zu den Wochenstunden weder IBAN noch Steuer-ID, Sozialversicherungsnummer oder Schwerbehinderung, und die Änderung der IBAN löst kein Ereignis mit ihrem Wert aus
+
+#### Scenario: MCP-Werkzeuge des Büros ohne Personalangaben
+
+- **WHEN** Matthias als Büro mit `personalakte.lesen` über einen MCP-Client Petras Mitarbeiterdaten, ihre Änderungen und einen früheren Stand abruft
+- **THEN** enthalten die Antworten keine Personalangaben, und die Änderung der IBAN erscheint nur als „IBAN geändert“
