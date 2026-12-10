@@ -72,7 +72,13 @@ and consolidate any copy into the shared implementation.
 | `YearPlanner`                                     | `year_planner.dart`  | One row per employee, one column per day of a year under month headings; weekends and holidays shaded, absences marked U/K/S (open requests only outlined), names pinned while the days scroll, legend included; `absenceKindColor` is the colour of a kind |
 
 Brand marks (`NahbarMark`, `NahbarGlyph`) and colours/text styles live in
-`theme.dart`. `filter_bar.dart` is the home of filter controls. The local
+`theme.dart`. Colours are **roles**, not constants: read them with
+`context.colors.rose` (`NahbarPalette` in `theme.dart`, one instance per light
+and dark theme), never `NahbarColors.rose`, `Colors.white` or `Color(0x…)` in a
+screen. The lint counts all three forms and the budgets only shrink. Need a
+colour no role covers (for example a new chart series)? Add a role to both
+palettes and keep `test/theme_contrast_test.dart` green. Documents and the
+signature pad stay light in both themes (`SignaturePalette`). `filter_bar.dart` is the home of filter controls. The local
 `_FilterBar` in `schedule.dart` is a known leftover; new screens use the shared
 filter widgets. Never hand-roll a colour, font size, breakpoint or date format:
 `apps/app/test/design_system_lint_test.dart` counts those and its budgets may
