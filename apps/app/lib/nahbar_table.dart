@@ -49,6 +49,7 @@ class NahbarTable<T> extends StatefulWidget {
     required this.empty,
     this.subtitle,
     this.headerBuilder,
+    this.footer,
     this.pageFilters = const [],
     this.pageFilter,
     this.export,
@@ -73,6 +74,9 @@ class NahbarTable<T> extends StatefulWidget {
   /// Use the supplied button in the page header. Without a header builder, the
   /// button appears with the table controls.
   final Widget Function(BuildContext, List<T>, ExportButton?)? headerBuilder;
+
+  /// Content below the table that scrolls with it, such as a note or a card.
+  final Widget? footer;
   final List<Widget> pageFilters;
   final bool Function(T)? pageFilter;
   final Download Function(List<T>)? export;
@@ -427,6 +431,11 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
                                   ),
                                 ),
                         ),
+                        if (widget.footer case final footer?)
+                          SliverPadding(
+                            padding: const EdgeInsets.only(top: AppSpacing.lg),
+                            sliver: SliverToBoxAdapter(child: footer),
+                          ),
                       ],
                     ),
                   ),

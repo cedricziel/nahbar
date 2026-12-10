@@ -122,7 +122,7 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request) {
 	// Clients whose completed, unbilled visits reach 80 percent of the
 	// Entlastungsbetrag available today.
 	if employeeID == "" {
-		budgets, err := clientBudgets(r.Context(), s.q(r), c.TenantID, nil)
+		budgets, err := clientBudgets(r.Context(), s.q(r), c.TenantID, nil, budgetDay(s.now(r)), false)
 		var rows pgx.Rows
 		if err == nil {
 			rows, err = s.q(r).Query(r.Context(), `

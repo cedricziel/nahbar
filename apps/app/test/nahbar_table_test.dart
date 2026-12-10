@@ -166,6 +166,25 @@ void main() {
         expect(retried, isTrue);
       },
     );
+
+    testWidgets('${width.toInt()} px puts the footer below the last row', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        width,
+        rows: [
+          (id: 1, amount: 10, group: 'Gruppe A', status: 'open'),
+          (id: 2, amount: 20, group: 'Gruppe A', status: 'open'),
+        ],
+        footer: const Text('Hinweis unter der Tabelle'),
+      );
+
+      expect(
+        tester.getTopLeft(find.text('Hinweis unter der Tabelle')).dy,
+        greaterThan(tester.getBottomLeft(find.text('Eintrag 2')).dy),
+      );
+    });
   }
 }
 
@@ -175,6 +194,7 @@ Future<void> _pump(
   required List<_Entry> rows,
   bool loading = false,
   LoadError? error,
+  Widget? footer,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = Size(width, 900);
@@ -191,6 +211,7 @@ Future<void> _pump(
             rows: rows,
             loading: loading,
             error: error,
+            footer: footer,
             empty: const EmptyState(
               icon: Icons.search_off,
               title: 'Keine Einträge',

@@ -39,7 +39,7 @@ and consolidate any copy into the shared implementation.
 | `NahbarTable` / `NahbarTableColumn`                 | `nahbar_table.dart`  | Sortable tables with filters, sticky summary, paging and CSV |
 | `Cell`                                            | `widgets.dart`       | Flexible cell used by legacy layouts                         |
 | `MobileCard`                                       | `widgets.dart`       | List row for narrow layouts                                  |
-| `KpiCard`                                          | `widgets.dart`       | One statistic; `delta`/`footnote` are its variants           |
+| `KpiCard`                                          | `widgets.dart`       | One statistic; `delta`/`footnote` are its variants, `warning` tints it as a warning and `onTap` makes it a link |
 | `StatusChip`, `CareLevelChip`, `InvoiceStatusChip` | `widgets.dart`       | Status chips; `StatusChip.filter` for selectable filters, `StatusChip.fortnightly` for „alle 14 Tage“, `StatusChip.doubleStaffed(partnerName)` for „2 Kräfte · <Vorname>“, `StatusChip.partnerMissing` for „2. Kraft fehlt“ |
 | `SoftProgress`                                     | `widgets.dart`       | Percentage or indeterminate `SoftProgress.loading`. Set `height: 2` for compact refresh indicators |
 | `Avatar`, `InfoRow`, `EntryCard`                   | `widgets.dart`       | Small repeated blocks; `InfoRow.trailing` holds a row action |
@@ -49,7 +49,7 @@ and consolidate any copy into the shared implementation.
 | `confirmAction`, `runApiAction`                    | `widgets.dart`       | Confirmation and async action with error handling            |
 | `showNotice`                                       | `widgets.dart`       | Success, error or info feedback, with optional undo, custom action or warnings |
 | `SearchSelect<T>`                                  | `search_select.dart` | Searchable select for more than five options                 |
-| `DateField`                                        | `date_time_fields.dart` | Bounded date selection with calendar and keyboard entry. Set `clearable` for an optional value |
+| `DateField`                                        | `date_time_fields.dart` | Bounded date selection with calendar and keyboard entry. Set `clearable` for an optional value; `DateField.typed` takes the date as typed text (`12011936`, `3.7.1941`) with the calendar one tap away, for dates far in the past such as a birth date |
 | `TimeField`                                        | `date_time_fields.dart` | 24-hour time selection with dial and keyboard entry. Set `clearable` for an optional value |
 | `SeriesRhythmFields`                               | `series_rhythm_fields.dart` | Rhythm of a series: weekly or 14-day with a Monday start week |
 | `DayTimeline` / `TimelineRow` / `TimelineBar`      | `day_timeline.dart`  | Soll and Ist of one day per carer on a shared hour axis (working day, planned visits, visits as they happened); bars carry marks (open, called off, deviating, reviewed) and a tap callback |
@@ -59,6 +59,7 @@ and consolidate any copy into the shared implementation.
 | `SuggestionDetails`                               | `widgets.dart`       | One ranked carer with reasons and soft warnings; the substitute dialog and the care demand planning use it as `SearchSelect.optionBuilder` |
 | `FilterDropdown`                                   | `filter_bar.dart`    | Filter with a few fixed values                               |
 | `FilterSearchSelect`                               | `filter_bar.dart`    | Filter with a long or data-driven list                       |
+| `YearPlanner`                                     | `year_planner.dart`  | One row per employee, one column per day of a year under month headings; weekends and holidays shaded, absences marked U/K/S (open requests only outlined), names pinned while the days scroll, legend included; `absenceKindColor` is the colour of a kind |
 
 Brand marks (`NahbarMark`, `NahbarGlyph`) and colours/text styles live in
 `theme.dart`. `filter_bar.dart` is the home of filter controls. The local

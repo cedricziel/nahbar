@@ -96,7 +96,7 @@ vergebene Bereich. Datumswerte erwarten `JJJJ-MM-TT`, Monatswerte `JJJJ-MM`.
 | `/schedule/open-demand` | Offener Bedarf: Kunden, deren Serien den Betreuungsbedarf in einer Woche nicht decken. Query `week`. | `dienstplan.lesen` |
 | `/schedule/open-demand/:clientId` | Bedarf einplanen: Wochentage, Beginn, Datum und Startwoche wählen, dann eine Betreuungskraft aus den Vorschlägen; legt je Wochentag eine Serie an. Query `week`. | `dienstplan.bearbeiten` |
 | `/utilization` | Auslastung. Query `month`, `team`, `location`. | `dienstplan.lesen` |
-| `/vacation` | Urlaub und Abwesenheit | `abwesenheiten.lesen:team` |
+| `/vacation?view=&year=` | Urlaub und Abwesenheit. `view=jahr` zeigt den Jahresplaner (eine Zeile je Mitarbeitende, eine Spalte je Tag) für `year` (Vorgabe: das aktuelle Jahr), ohne `view` den Monatskalender. | `abwesenheiten.lesen:team` |
 | `/day-review?date=&view=` | Tagesprüfung. `view=zeitstrahl` zeigt Soll und Ist je Betreuungskraft als Zeitstrahl mit der Tabelle „Soll und Ist“ darunter, ohne `view` die Liste. | `leistungen.freigeben:team` |
 | `/proofs?month=` | Fehlende Unterschriften | `leistungen.freigeben:team` |
 | `/month-release?month=` | Monatsfreigabe | `leistungen.freigeben:team` |

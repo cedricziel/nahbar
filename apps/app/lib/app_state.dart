@@ -915,7 +915,10 @@ class AppState extends ChangeNotifier implements ImportService {
         : careSeriesEnd(choice.start, minutes) ?? choice.start;
     final interval = demand?.intervalWeeks ?? 1;
     final from = choice.validFrom;
-    for (final weekday in choice.weekdays) {
+    final single =
+        demand != null &&
+        (demand.pattern == 'daily' || demand.pattern == 'monthly');
+    for (final weekday in single ? const [1] : choice.weekdays) {
       assignments.add(
         Assignment(
           id: 'a${assignments.length + 1}',
@@ -929,9 +932,16 @@ class AppState extends ChangeNotifier implements ImportService {
           color: 0xFF0F766E,
           validFrom: apiDate(from),
           intervalWeeks: interval,
-          anchorWeek: interval == 2 && choice.anchorWeek != null
+          anchorWeek: interval >= 2 && choice.anchorWeek != null
               ? apiDate(choice.anchorWeek!)
               : '',
+          pattern: single ? demand.pattern : 'weekly',
+          dailyKind: single && demand.dailyKind.isNotEmpty
+              ? demand.dailyKind
+              : 'every_n',
+          intervalDays: demand?.intervalDays ?? 1,
+          monthOrdinal: demand?.monthOrdinal ?? 1,
+          skipHolidays: demand?.skipHolidays ?? false,
         ),
       );
       if (choice.secondEmployeeId case final second?) {

@@ -37,13 +37,13 @@ void main() {
     expect(
       lines.first,
       'Kunde;Pflegegrad;Budget (€);Verbraucht (€);Rest (€);Auslastung (%);'
-      'Status',
+      'Prognose Jahresende (€);Ausgeschöpft am;Status',
     );
     final active = appState.clients.where((c) => c.status == 'active');
     expect(lines, hasLength(active.length + 1));
     expect(
       lines[1],
-      '${active.first.name};3;131,00;104,80;26,20;80;Fast ausgeschöpft',
+      '${active.first.name};3;131,00;104,80;26,20;80;;;Fast ausgeschöpft',
     );
   });
 
@@ -51,7 +51,7 @@ void main() {
     testWidgets('"Nur Warnungen" narrows the export at ${width.toInt()} px', (
       tester,
     ) async {
-      tester.view.physicalSize = Size(width, 1000);
+      tester.view.physicalSize = Size(width, 3200);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
@@ -62,12 +62,9 @@ void main() {
       );
       await tester.pumpAndSettle();
       final filter = find.text('Nur Warnungen');
-      await tester.ensureVisible(filter);
       await tester.tap(filter);
       await tester.pumpAndSettle();
-      final export = find.text('Export');
-      await tester.ensureVisible(export);
-      await tester.tap(export);
+      await tester.tap(find.text('Export'));
       await tester.pumpAndSettle();
 
       final warned = appState.clients.where(
