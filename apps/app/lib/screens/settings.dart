@@ -9,6 +9,7 @@ import '../widgets.dart';
 import 'assistant.dart' show showMcpKeys;
 import 'billing_details.dart';
 import 'catalog_dialogs.dart';
+import 'client_choices.dart';
 import 'datev_settings.dart';
 import 'dunning_fees.dart';
 import 'mileage_rate.dart';
@@ -25,6 +26,7 @@ enum SettingsSection {
   webhooks('webhooks', 'Webhooks'),
   services('services', 'Leistungen & Preise'),
   payers('payers', 'Kostenträger'),
+  clientChoices('client-choices', 'Kundenlisten'),
   tenant('tenant', 'Mandant'),
   billing('billing', 'Rechnungsdaten'),
   mileage('mileage', 'Fahrtkosten'),
@@ -43,6 +45,7 @@ enum SettingsSection {
   bool get available => switch (this) {
     users => appState.connected && appState.can('zugaenge.verwalten'),
     webhooks => appState.canManageWebhooks,
+    clientChoices => appState.can('klienten.lesen'),
     mileage => appState.access.moduleActive('fahrtkosten'),
     dunning => appState.access.moduleActive('mahnwesen'),
     accounting => appState.can('buchhaltung.exportieren'),
@@ -56,6 +59,7 @@ enum SettingsSection {
     webhooks => const SingleChildScrollView(child: WebhooksCard()),
     services => _ServicesTab(),
     payers => _PayersTab(),
+    clientChoices => const SingleChildScrollView(child: ClientChoicesCard()),
     tenant => SingleChildScrollView(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

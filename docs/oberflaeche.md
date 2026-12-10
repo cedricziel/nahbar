@@ -108,6 +108,7 @@ vergebene Bereich. Datumswerte erwarten `JJJJ-MM-TT`, Monatswerte `JJJJ-MM`.
 | `/assistant` | Assistent | `uebersicht.lesen:team` und Modul `assistent` |
 | `/settings` | Einstellungen, erster verfügbarer Reiter | `uebersicht.lesen:team` |
 | **Neu** `/settings/services`, `/settings/payers` | Leistungen und Preise, Kostenträger | `uebersicht.lesen:team` |
+| **Neu** `/settings/client-choices` | Kundenlisten: Aufgaben, Besonderheiten und Herkunft für das Erstgespräch | `uebersicht.lesen:team` und `klienten.lesen`, bearbeiten mit `kataloge.bearbeiten` |
 | **Neu** `/settings/tenant`, `/settings/billing`, `/settings/privacy` | Mandant, Rechnungsdaten, Datenschutz | `uebersicht.lesen:team` |
 | **Neu** `/settings/users` | Benutzer und Zugänge | Anmeldung, `uebersicht.lesen:team` und `zugaenge.verwalten` |
 | **Neu** `/settings/webhooks` | Webhook-Liste | Anmeldung, `uebersicht.lesen:team` und `webhooks.verwalten` |
