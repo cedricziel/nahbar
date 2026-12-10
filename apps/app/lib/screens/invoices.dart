@@ -521,6 +521,12 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
         label: 'Zahltermin verschieben',
         run: () => moveDueDate(context, _state, inv),
       ),
+    if (canCarryOver(inv) && _state.can('zahlungen.erfassen'))
+      (
+        value: 'carryover',
+        label: 'Rest auf Folgerechnung übertragen',
+        run: () => carryOverRest(context, _state, inv),
+      ),
     if (inv.dunningBlocked && _state.can('mahnungen.erstellen'))
       (
         value: 'unblock',
@@ -978,7 +984,9 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                                         SizedBox(
                                           width: 80,
                                           child: Text(
-                                            '${l.quantity.toStringAsFixed(1).replaceAll('.', ',')} h',
+                                            l.carryover
+                                                ? ''
+                                                : '${l.quantity.toStringAsFixed(1).replaceAll('.', ',')} h',
                                             style: const TextStyle(
                                               fontSize: 12,
                                             ),
@@ -987,7 +995,9 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                                         SizedBox(
                                           width: 100,
                                           child: Text(
-                                            '${(l.unitPriceCents / 100).toStringAsFixed(2)} €',
+                                            l.carryover
+                                                ? ''
+                                                : '${(l.unitPriceCents / 100).toStringAsFixed(2)} €',
                                             style: const TextStyle(
                                               fontSize: 12,
                                             ),
@@ -1104,7 +1114,7 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                                 active: inv.status == 'issued',
                               ),
                               _TimelineStep(
-                                label: 'Bezahlt',
+                                label: inv.carried ? 'Übertragen' : 'Bezahlt',
                                 done: inv.status == 'paid',
                                 active: inv.status == 'paid',
                               ),

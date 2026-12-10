@@ -16,6 +16,30 @@ Future<void> recordPayment(
   builder: (_) => PaymentDialog(state: state, invoice: invoice),
 );
 
+/// Whether the open rest of [invoice] can be moved onto the next invoice.
+bool canCarryOver(Invoice invoice) =>
+    invoice.status == 'issued' && invoice.openCents > 0;
+
+/// Asks for confirmation, then books the whole open amount as a carry-over
+/// that the next invoice for the same recipient carries.
+Future<void> carryOverRest(
+  BuildContext context,
+  AppState state,
+  Invoice invoice,
+) async {
+  final confirmed = await confirmAction(
+    context,
+    title: 'Rest auf Folgerechnung übertragen',
+    message:
+        '${euro(invoice.openCents, precise: true)} von ${invoice.title} '
+        'gehen als eigene Position auf die nächste Rechnung. '
+        'Diese Rechnung gilt dann als übertragen und wird nicht gemahnt.',
+    confirmLabel: 'Übertragen',
+  );
+  if (!confirmed || !context.mounted) return;
+  await runApiAction(context, () => state.carryOver(invoice.id));
+}
+
 /// Books a payment, a cut by the payer, or both, against an issued invoice.
 /// The amount starts as the open amount, so a full payment is one click.
 class PaymentDialog extends StatefulWidget {
@@ -197,6 +221,8 @@ class InvoicePaymentsCard extends StatelessWidget {
         children: [
           _Amount('Gezahlt', invoice.paidCents),
           if (invoice.cutCents > 0) _Amount('Gekürzt', invoice.cutCents),
+          if (invoice.carriedCents > 0)
+            _Amount('Übertragen', invoice.carriedCents),
           _Amount('Offen', invoice.openCents, strong: true),
           if (invoice.payments.isNotEmpty) const Divider(height: 20),
           for (final p in invoice.payments)

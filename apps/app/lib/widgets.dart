@@ -732,18 +732,32 @@ class CareLevelChip extends StatelessWidget {
 }
 
 class InvoiceStatusChip extends StatelessWidget {
-  const InvoiceStatusChip(this.status, {super.key, this.partiallyPaid = false});
+  const InvoiceStatusChip(
+    this.status, {
+    super.key,
+    this.partiallyPaid = false,
+    this.carried = false,
+  });
 
   InvoiceStatusChip.of(Invoice invoice, {Key? key})
-    : this(invoice.status, key: key, partiallyPaid: invoice.partiallyPaid);
+    : this(
+        invoice.status,
+        key: key,
+        partiallyPaid: invoice.partiallyPaid,
+        carried: invoice.carried,
+      );
   final String status;
 
   /// Something but not all of an issued invoice is paid or cut.
   final bool partiallyPaid;
 
+  /// The open rest of a paid invoice went onto the next invoice.
+  final bool carried;
+
   @override
   Widget build(BuildContext context) {
     return switch (status) {
+      'paid' when carried => const StatusChip('Übertragen', NahbarColors.teal),
       'paid' => const StatusChip('Bezahlt', NahbarColors.green),
       'issued' when partiallyPaid => const StatusChip(
         'Teilweise bezahlt',
