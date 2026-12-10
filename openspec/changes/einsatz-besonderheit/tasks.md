@@ -24,8 +24,8 @@
 
 ## 4. Story-Tests
 
-- [ ] 4.1 `pending` in `apps/api/internal/e2etest/story_einsatz_besonderheit_test.go` und `apps/app/integration_test/einsatz_besonderheit_test.dart` durch echte Tests ersetzen, Journey `TestStoriesEinsatzBesonderheit/Arztfahrt in der Tagesprüfung` eingeschlossen, und erst dann unter „Arztfahrt beim Check-out“, „Besonderheit während des Einsatzes“, „Besonderheit vom Büro ergänzen“, „Arztfahrt ohne Netz“, „Schnellwahl Arztfahrt“, „Arztfahrt in der Tagesprüfung“ und „Spalte Besonderheit“ die Zeile `- **Story:** S6 AK1` ergänzen (vorher würde der Ratchet S6 AK1 als gesunken melden, weil `abrechnungstakt` „Bericht ist optional“ sie schon erfüllt); Verifikation: `make score` und `make score-ratchet` zeigen S6 AK1 weiter als erfüllt
-- [ ] 4.2 `flutter analyze --no-fatal-infos`, `flutter test`, `verify.sh --unit` und `openspec validate --all` bestehen; Verifikation: CI grün
+- [x] 4.1 `pending` in `apps/api/internal/e2etest/story_einsatz_besonderheit_test.go` und `apps/app/integration_test/einsatz_besonderheit_test.dart` durch echte Tests ersetzen, Journey `TestStoriesEinsatzBesonderheit/Arztfahrt in der Tagesprüfung` eingeschlossen, und erst dann unter „Arztfahrt beim Check-out“, „Besonderheit während des Einsatzes“, „Besonderheit vom Büro ergänzen“, „Arztfahrt ohne Netz“, „Schnellwahl Arztfahrt“, „Arztfahrt in der Tagesprüfung“ und „Spalte Besonderheit“ die Zeile `- **Story:** S6 AK1` ergänzen (vorher würde der Ratchet S6 AK1 als gesunken melden, weil `abrechnungstakt` „Bericht ist optional“ sie schon erfüllt); Verifikation: `make score` und `make score-ratchet` zeigen S6 AK1 weiter als erfüllt
+- [x] 4.2 `flutter analyze --no-fatal-infos`, `flutter test`, `verify.sh --unit` und `openspec validate --all` bestehen; Verifikation: CI grün
 
 ## 5. Deployment
 

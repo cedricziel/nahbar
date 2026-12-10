@@ -4,6 +4,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:nahbar/api_mapping.dart';
 import 'package:nahbar/app_state.dart';
 import 'package:nahbar/screens/client_dialog.dart';
+import 'package:nahbar/screens/clients.dart';
 import 'package:nahbar/screens/schedule.dart';
 import 'package:nahbar/theme.dart';
 
@@ -13,6 +14,7 @@ void main() {
   tearDown(() => appState.openDemo());
 
   for (final width in [320.0, 1280.0]) {
+    // Story: einsatz-besonderheit: Besonderheiten des Kunden in der Kundenmaske
     testWidgets('Besonderheiten des Kunden speichern bei ${width.toInt()} px', (
       tester,
     ) async {
@@ -33,6 +35,45 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    // Story: einsatz-besonderheit: Besonderheiten des Kunden in der Kundenmaske
+    testWidgets('the client record shows the Besonderheiten des Kunden as a '
+        'read field at ${width.toInt()} px', (tester) async {
+      final demo = appState.clients.first;
+      appState.clients[0] = clientFromJson({
+        ...clientToJson(demo),
+        'id': demo.id,
+        'payerName': demo.payer,
+        'careHints': 'Hund im Haus',
+      });
+      await openDialog(tester, width, (context) {
+        showClientDialog(context, existing: appState.clients.first);
+      });
+      expect(
+        tester
+            .widget<TextField>(
+              find.widgetWithText(TextField, 'Besonderheiten des Kunden'),
+            )
+            .controller!
+            .text,
+        'Hund im Haus',
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+
+      tester.view.physicalSize = Size(width, 2400);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildNahbarTheme(),
+          home: ClientDetailPage(clientId: demo.id),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Besonderheiten des Kunden'), findsOneWidget);
+      expect(find.text('Hund im Haus'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    // Story: einsatz-besonderheit: Besonderheit im Dienstplan bearbeiten
     testWidgets('Besonderheit vom Büro speichern bei ${width.toInt()} px', (
       tester,
     ) async {

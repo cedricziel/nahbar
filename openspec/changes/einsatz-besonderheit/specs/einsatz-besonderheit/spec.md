@@ -15,12 +15,14 @@ Das System SHALL der Betreuungskraft erlauben, an ihrem eigenen Einsatz eine Bes
 - **GIVEN** Petra (feld@) hat heute ihren Einsatz bei Frau Meier gestartet
 - **WHEN** Petra mit der Besonderheit „Arztfahrt“ auscheckt
 - **THEN** ist der Einsatz abgeschlossen, trägt die Besonderheit „Arztfahrt“ mit Petra als Autorin und dem Zeitpunkt des Check-outs
+- **Story:** S6 AK1
 
 #### Scenario: Besonderheit während des Einsatzes
 
 - **GIVEN** Petras Einsatz bei Frau Meier läuft
 - **WHEN** Petra die Besonderheit „Einkauf erledigt“ speichert
 - **THEN** trägt der laufende Einsatz die Besonderheit, und ein späterer Check-out ohne Text lässt sie stehen
+- **Story:** S6 AK1
 
 #### Scenario: Nachtrag nach dem Check-out
 
@@ -43,6 +45,7 @@ Das System SHALL der Betreuungskraft erlauben, an ihrem eigenen Einsatz eine Bes
 - **GIVEN** Nicole hat an Petras Einsatz bei Frau Meier vorab die Besonderheit „Arztfahrt“ hinterlegt
 - **WHEN** Petra beim Check-out „Arzttermin verschoben, nur Apotheke“ einträgt
 - **THEN** trägt der Einsatz beide Besonderheiten: „Arztfahrt“ von Nicole und „Arzttermin verschoben, nur Apotheke“ von Petra
+- **Story:** S6 AK1
 
 ### Requirement: Frist für die Besonderheit
 
@@ -68,6 +71,7 @@ Die Feld-App MUST eine Besonderheit ohne Netz annehmen und auf demselben Weg wie
 - **GIVEN** Petra hat keine Verbindung
 - **WHEN** sie mit der Besonderheit „Arztfahrt“ auscheckt und später wieder Netz hat
 - **THEN** zeigt die App bis dahin „1 Erfassung wartet auf Verbindung“, und danach trägt der Einsatz auf dem Server die Besonderheit „Arztfahrt“
+- **Story:** S6 AK1
 
 ### Requirement: Besonderheiten in der Feld-App
 
@@ -88,6 +92,7 @@ Die Feld-App MUST Schnellwahl-Chips „Arztfahrt“, „Einkauf“ und „Beglei
 - **GIVEN** Petras Einsatz läuft, und das Feld „Besonderheit von Petra“ enthält „Apotheke“
 - **WHEN** Petra auf den Chip „Arztfahrt“ tippt
 - **THEN** enthält das Feld „Apotheke, Arztfahrt“, und Petra kann den Text weiter bearbeiten
+- **Story:** S6 AK1
 
 ### Requirement: Besonderheiten im Büro
 
@@ -124,6 +129,7 @@ Die Tagesprüfung MUST einen Einsatz als „mit Besonderheit“ zählen, wenn di
 - **GIVEN** Petra hat gestern bei Frau Meier mit der Besonderheit „Arztfahrt“ ausgecheckt
 - **WHEN** Nicole die Tagesprüfung für gestern öffnet
 - **THEN** trägt Petras Einsatz bei Frau Meier das Kennzeichen „Besonderheit“ mit „Arztfahrt“ und Petras Namen
+- **Story:** S6 AK1
 
 #### Scenario: Nur Einsätze mit Besonderheit
 
