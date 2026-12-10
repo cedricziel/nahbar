@@ -219,7 +219,7 @@ void main() {
 
     testWidgets('${width.toInt()} px: the section is missing without '
         'verguetung.lesen', (tester) async {
-      signIn('teamleitung');
+      signIn('betreuungskraft');
       final id = appState.employees.first.id;
       await _pump(tester, width, EmployeeDetailPage(employeeId: id));
 

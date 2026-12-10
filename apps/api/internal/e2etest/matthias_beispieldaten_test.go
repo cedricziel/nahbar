@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -388,8 +389,8 @@ func TestMatthiasSampleDataImport(t *testing.T) {
 
 		// Suggested from the headers, including "Urlaubstage (5-Tage-Woche)"; the home city
 		// "Ort" lands in Standort, the only field that carries an "Ort" alias. Computed
-		// columns such as the monthly hours and gross pay stay unmapped; Befristet bis and
-		// Gesamtlohn €/Std. are suggested.
+		// columns such as the monthly hours, the total wage and gross pay stay unmapped;
+		// Befristet bis, Grundlohn €/Std. and Zulage §45b €/Std. are suggested.
 		suggested := first["mapping"].(map[string]any)
 		for field, column := range map[string]string{"lastName": "Nachname", "firstName": "Vorname", "email": "E-Mail",
 			"employmentType": "Beschäftigungsart", "weeklyHours": "Wochenstunden", "startDate": "Eintrittsdatum", "location": "Ort",
@@ -399,12 +400,12 @@ func TestMatthiasSampleDataImport(t *testing.T) {
 			}
 		}
 		for _, column := range suggested {
-			if strings.Contains(column.(string), "Rechnerisch") || strings.Contains(column.(string), "Grundlohn") || strings.Contains(column.(string), "Zulage") {
+			if strings.Contains(column.(string), "Rechnerisch") || strings.Contains(column.(string), "Gesamtlohn") {
 				t.Fatalf("computed column %v is suggested: %v", column, suggested)
 			}
 		}
-		if suggested["contractEnd"] != "Befristet bis" || suggested["hourlyWage"] != "Gesamtlohn €/Std." {
-			t.Fatalf("suggested = %v, want Befristet bis and Gesamtlohn €/Std.", suggested)
+		if suggested["contractEnd"] != "Befristet bis" || suggested["hourlyWage"] != "Grundlohn €/Std." || suggested["allowance45b"] != "Zulage §45b €/Std." {
+			t.Fatalf("suggested = %v, want Befristet bis, Grundlohn €/Std. and Zulage §45b €/Std.", suggested)
 		}
 
 		mapping := map[string]string{}
@@ -479,19 +480,26 @@ func TestMatthiasSampleDataImport(t *testing.T) {
 				}
 			}
 
-			// Befristet bis and Gesamtlohn €/Std. are imported as the contract end and the wage from the start.
+			// Befristet bis, Grundlohn €/Std. and Zulage §45b €/Std. are imported as the contract end and the wage from the start.
 			if end, _ := found["contractEnd"].(string); !strings.HasPrefix(end, isoDay(row["Befristet bis"])) {
 				t.Errorf("%s: contractEnd = %v, want %s", who, found["contractEnd"], isoDay(row["Befristet bis"]))
 			}
+			euros := func(amount string) string {
+				n, _ := strconv.Atoi(strings.NewReplacer(",", "", ".", "").Replace(amount))
+				return strconv.Itoa(n)
+			}
 			if wage, _ := found["currentWage"].(map[string]any); wage == nil ||
-				fmt.Sprint(wage["hourlyCents"]) != strings.NewReplacer(",", "", ".", "").Replace(row["Gesamtlohn €/Std."]) ||
+				fmt.Sprint(wage["hourlyCents"]) != euros(row["Grundlohn €/Std."]) ||
+				fmt.Sprint(wage["allowance45bCents"]) != euros(row["Zulage §45b €/Std."]) ||
+				fmt.Sprint(wage["totalHourlyCents"]) != euros(row["Gesamtlohn €/Std."]) ||
 				wage["validFrom"] != isoDay(row["Eintrittsdatum"]) {
-				t.Errorf("%s: currentWage = %v, want %s €/Std. since %s", who, found["currentWage"], row["Gesamtlohn €/Std."], row["Eintrittsdatum"])
+				t.Errorf("%s: currentWage = %v, want %s + %s = %s €/Std. since %s", who, found["currentWage"],
+					row["Grundlohn €/Std."], row["Zulage §45b €/Std."], row["Gesamtlohn €/Std."], row["Eintrittsdatum"])
 			}
 
 			// Gaps: no field in the employee import or model for these columns.
-			// Beschäftigtennummer, Geburtsdatum, Straße/PLZ (home address), Grundlohn,
-			// Zulage §45b, Monatsstunden, Monatsbrutto. Befristet bis is no exit date.
+			// Beschäftigtennummer, Geburtsdatum, Straße/PLZ (home address),
+			// Monatsstunden, Monatsbrutto. Befristet bis is no exit date.
 			if found["exitDate"] != nil {
 				t.Errorf("%s: exitDate = %v; Befristet bis must not set the exit date", who, found["exitDate"])
 			}

@@ -27,6 +27,11 @@ const _catalog = {
           'name': 'Zugänge verwalten',
           'scopes': [],
         },
+        {
+          'key': 'verguetung.lesen',
+          'name': 'Löhne ansehen',
+          'scopes': ['alle', 'team'],
+        },
       ],
     },
     {
@@ -274,6 +279,37 @@ void main() {
     ]);
     expect(find.text('Rolle bearbeiten'), findsNothing);
   });
+
+  testWidgets(
+    'wages are read for the own team until the scope is widened to all',
+    (tester) async {
+      await pump(tester, signedIn());
+
+      await tester.tap(find.text('Rolle anlegen'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Name'),
+        'Lohn Süd',
+      );
+      await expand(tester, 'Kern');
+      await tester.tap(find.text('Löhne ansehen'));
+      await tester.pumpAndSettle();
+      final scope = find.byKey(const ValueKey('scope-verguetung.lesen'));
+      expect(tester.widget<DropdownButton<Scope>>(scope).value, Scope.team);
+      await tester.tap(scope);
+      await tester.pumpAndSettle();
+      expect(find.text('Eigene Teams'), findsWidgets);
+      await tester.tap(find.text('Alle').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Rolle anlegen'));
+      await tester.pumpAndSettle();
+
+      expect(bodies, [
+        'POST /roles {key: lohn-sued, name: Lohn Süd, kind: personal, '
+            'permissions: [verguetung.lesen:alle]}',
+      ]);
+    },
+  );
 
   testWidgets('offers only permissions and scopes the user holds', (
     tester,

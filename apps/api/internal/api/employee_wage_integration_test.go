@@ -127,6 +127,15 @@ func TestWagesAreVisibleOnlyWithThePermission(t *testing.T) {
 	colleague := e.addEmployee(t, fx.ID, "Team A")
 	e.expect(t, 201, "POST", wagesPath(colleague), office, map[string]any{"validFrom": "2020-01-01", "hourlyCents": 1700})
 
+	// The PDL reads wages since lohn-zulage-und-einsicht; a login whose role
+	// lacks verguetung.lesen but may read the history and run the export stands in.
+	e.exec(t, `INSERT INTO roles (tenant_id, key, name, kind, permissions)
+		VALUES ($1, 'ohne-lohn', 'Ohne Lohn', 'personal', '{datenschutz.verwalten,aenderungen.lesen,mitarbeitende.lesen:alle}')`, fx.ID)
+	noWageEmail := "pdl@" + fx.Slug + ".test"
+	e.exec(t, `DELETE FROM user_roles WHERE user_id = (SELECT id FROM users WHERE email=$1)`, noWageEmail)
+	e.assignRole(t, fx, noWageEmail, "ohne-lohn")
+	noWage := e.token(t, noWageEmail)
+
 	hasWage := func(out map[string]any) bool { _, ok := out["currentWage"]; return ok }
 
 	t.Run("roles with the permission", func(t *testing.T) {
@@ -140,7 +149,7 @@ func TestWagesAreVisibleOnlyWithThePermission(t *testing.T) {
 		}
 	})
 
-	for _, role := range []string{"pdl", "teamlead", "field", "client"} {
+	for _, role := range []string{"field", "client"} {
 		t.Run(role+" gets no wage data", func(t *testing.T) {
 			token := fx.Tokens[role]
 			for _, path := range []string{wagesPath(fx.EmployeeID), wagesPath(colleague)} {
@@ -148,21 +157,6 @@ func TestWagesAreVisibleOnlyWithThePermission(t *testing.T) {
 				e.expect(t, 403, "POST", path, token, map[string]any{"validFrom": "2027-01-01", "hourlyCents": 9900})
 			}
 			e.expect(t, 403, "DELETE", wagesPath(fx.EmployeeID)+"/00000000-0000-0000-0000-000000000001", token, nil)
-			if role == "client" {
-				return
-			}
-			if role == "pdl" || role == "teamlead" {
-				for _, item := range e.expect(t, 200, "GET", "/api/v1/employees", token, nil)["items"].([]any) {
-					if hasWage(item.(map[string]any)) {
-						t.Fatalf("%s sees a wage in the employee list: %v", role, item)
-					}
-				}
-				for _, id := range []string{fx.EmployeeID, colleague} {
-					if hasWage(e.expect(t, 200, "GET", "/api/v1/employees/"+id, token, nil)) {
-						t.Fatalf("%s sees a wage on employee %s", role, id)
-					}
-				}
-			}
 		})
 	}
 
@@ -197,17 +191,17 @@ func TestWagesAreVisibleOnlyWithThePermission(t *testing.T) {
 		if got := export(office); !strings.Contains(got, "verguetung.json") {
 			t.Errorf("office export lacks verguetung.json: %s", got)
 		}
-		if got := export(fx.Tokens["pdl"]); strings.Contains(got, "verguetung.json") {
-			t.Errorf("pdl export holds the wages: %s", got)
+		if got := export(noWage); strings.Contains(got, "verguetung.json") {
+			t.Errorf("an export without verguetung.lesen holds the wages: %s", got)
 		}
 	})
 
 	t.Run("the change history of a wage is hidden from callers without the permission", func(t *testing.T) {
 		id := wageItems(t, e, office, fx.EmployeeID)[0].(map[string]any)["id"].(string)
 		e.expect(t, 200, "GET", "/api/v1/history/employee_wage/"+id, office, nil)
-		e.expect(t, 404, "GET", "/api/v1/history/employee_wage/"+id, fx.Tokens["pdl"], nil)
-		e.expect(t, 404, "GET", "/api/v1/history/employee_wage/"+id+"/1", fx.Tokens["pdl"], nil)
-		out := e.expect(t, 200, "GET", "/api/v1/changes?limit=200", fx.Tokens["pdl"], nil)
+		e.expect(t, 404, "GET", "/api/v1/history/employee_wage/"+id, noWage, nil)
+		e.expect(t, 404, "GET", "/api/v1/history/employee_wage/"+id+"/1", noWage, nil)
+		out := e.expect(t, 200, "GET", "/api/v1/changes?limit=200", noWage, nil)
 		if raw := fmt.Sprint(out); strings.Contains(raw, "employee_wage") || strings.Contains(raw, "hourly") {
 			t.Errorf("the pdl change log shows wages: %s", raw)
 		}
@@ -229,15 +223,15 @@ func TestWagesAreVisibleOnlyWithThePermission(t *testing.T) {
 		}
 		// A filter must not find the event through the wage it wrote either.
 		for _, query := range []string{"", "&entity=employee_wage", "&op=create", "&entity=employee"} {
-			if wageVisible(fx.Tokens["pdl"], query) {
+			if wageVisible(noWage, query) {
 				t.Errorf("the pdl change log %q shows the imported wage", query)
 			}
 		}
-		if out := e.expect(t, 200, "GET", "/api/v1/changes?entity=employee_wage", fx.Tokens["pdl"], nil); len(out["items"].([]any)) != 0 {
+		if out := e.expect(t, 200, "GET", "/api/v1/changes?entity=employee_wage", noWage, nil); len(out["items"].([]any)) != 0 {
 			t.Errorf("the pdl finds events by the wage entity: %v", out["items"])
 		}
 		for _, role := range []string{"pdl", "office"} {
-			feed, isErr := e.callTool(t, fx.Tokens[role], "list_changes", map[string]any{"limit": 200})
+			feed, isErr := e.callTool(t, map[string]string{"pdl": noWage, "office": office}[role], "list_changes", map[string]any{"limit": 200})
 			if isErr {
 				continue // the role has no change log tool at all
 			}
@@ -247,17 +241,20 @@ func TestWagesAreVisibleOnlyWithThePermission(t *testing.T) {
 		}
 	})
 
-	t.Run("the permissions go to the three roles the design names", func(t *testing.T) {
+	t.Run("the permissions go to the roles the design names", func(t *testing.T) {
 		for _, role := range []struct {
 			key  string
 			want bool
 		}{{"buero", true}, {"geschaeftsfuehrung", true}, {"verwaltung", true},
 			{"pdl", false}, {"teamleitung", false}, {"betreuungskraft", false}, {"kunde", false}} {
-			g := systemRoleGrantsMap[role.key]
-			for _, p := range []string{"verguetung.lesen", "verguetung.bearbeiten"} {
-				if g.has(p) != role.want {
-					t.Errorf("role %s permission %s = %v, want %v", role.key, p, g.has(p), role.want)
-				}
+			if got := systemRoleGrantsMap[role.key].has("verguetung.bearbeiten"); got != role.want {
+				t.Errorf("role %s edits wages = %v, want %v", role.key, got, role.want)
+			}
+		}
+		for key, want := range map[string]Scope{"buero": ScopeAll, "geschaeftsfuehrung": ScopeAll, "verwaltung": ScopeAll,
+			"pdl": ScopeAll, "teamleitung": ScopeTeam, "betreuungskraft": ScopeNone, "kunde": ScopeNone} {
+			if got := systemRoleGrantsMap[key].scope("verguetung.lesen"); got != want {
+				t.Errorf("role %s reads wages at scope %v, want %v", key, got, want)
 			}
 		}
 	})
@@ -373,5 +370,89 @@ func TestErasingAnEmployeeDeletesWagesAndContractEnd(t *testing.T) {
 	}
 	if got := e.scalar(t, `SELECT (contract_end IS NULL)::text FROM employees WHERE id=$1`, fx.EmployeeID); got != "true" {
 		t.Error("contract_end is still set")
+	}
+}
+
+// Story: lohn-und-befristung: Grundlohn mit Zulage § 45b
+func TestAWageSplitsTheBaseWageFromTheAllowance(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	office := fx.Tokens["office"]
+
+	saved := e.expect(t, 201, "POST", wagesPath(fx.EmployeeID), office,
+		map[string]any{"validFrom": "2025-02-01", "hourlyCents": 1450, "allowance45bCents": 50})
+	if saved["hourlyCents"] != float64(1450) || saved["allowance45bCents"] != float64(50) || saved["totalHourlyCents"] != float64(1500) {
+		t.Errorf("the saved wage = %v, want 1450 + 50 = 1500", saved)
+	}
+	current, _ := e.expect(t, 200, "GET", "/api/v1/employees/"+fx.EmployeeID, office, nil)["currentWage"].(map[string]any)
+	if current["hourlyCents"] != float64(1450) || current["allowance45bCents"] != float64(50) || current["totalHourlyCents"] != float64(1500) {
+		t.Errorf("currentWage = %v, want 1450 + 50 = 1500", current)
+	}
+	entry, _ := wageItems(t, e, office, fx.EmployeeID)[0].(map[string]any)
+	if entry["allowance45bCents"] != float64(50) || entry["totalHourlyCents"] != float64(1500) {
+		t.Errorf("the history entry = %v", entry)
+	}
+
+	t.Run("the same day replaces the allowance", func(t *testing.T) {
+		e.expect(t, 201, "POST", wagesPath(fx.EmployeeID), office,
+			map[string]any{"validFrom": "2025-02-01", "hourlyCents": 1450})
+		entry, _ := wageItems(t, e, office, fx.EmployeeID)[0].(map[string]any)
+		if entry["allowance45bCents"] != nil || entry["totalHourlyCents"] != float64(1450) {
+			t.Errorf("the entry keeps the allowance: %v", entry)
+		}
+	})
+}
+
+// Story: lohn-und-befristung: Kraft ohne Zulage
+func TestAWageWithoutAnAllowanceTotalsTheBaseWage(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	office := fx.Tokens["office"]
+	for name, allowance := range map[string]any{"absent": nil, "zero": 0} {
+		t.Run(name, func(t *testing.T) {
+			body := map[string]any{"validFrom": "2025-02-01", "hourlyCents": 1450}
+			if allowance != nil {
+				body["allowance45bCents"] = allowance
+			}
+			saved := e.expect(t, 201, "POST", wagesPath(fx.EmployeeID), office, body)
+			if saved["allowance45bCents"] != nil || saved["totalHourlyCents"] != float64(1450) {
+				t.Errorf("the saved wage = %v, want no allowance and a total of 1450", saved)
+			}
+			current, _ := e.expect(t, 200, "GET", "/api/v1/employees/"+fx.EmployeeID, office, nil)["currentWage"].(map[string]any)
+			if current["allowance45bCents"] != nil || current["totalHourlyCents"] != float64(1450) {
+				t.Errorf("currentWage = %v", current)
+			}
+		})
+	}
+	t.Run("a monthly salary has no hourly total", func(t *testing.T) {
+		other := e.addEmployee(t, fx.ID, "Team A")
+		saved := e.expect(t, 201, "POST", wagesPath(other), office, map[string]any{"validFrom": "2025-02-01", "monthlyCents": 55600})
+		if saved["totalHourlyCents"] != nil || saved["allowance45bCents"] != nil {
+			t.Errorf("the saved wage = %v", saved)
+		}
+	})
+}
+
+// Story: lohn-und-befristung: Zulage nur mit Stundenlohn
+func TestAnAllowanceNeedsAnHourlyWage(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	office := fx.Tokens["office"]
+	for name, body := range map[string]map[string]any{
+		"monthly salary":       {"validFrom": "2025-02-01", "monthlyCents": 55600, "allowance45bCents": 50},
+		"zero hourly":          {"validFrom": "2025-02-01", "monthlyCents": 55600, "hourlyCents": 0, "allowance45bCents": 50},
+		"allowance on its own": {"validFrom": "2025-02-01", "allowance45bCents": 50},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got, out := e.call(t, "POST", wagesPath(fx.EmployeeID), office, body)
+			fields, _ := out["fields"].(map[string]any)
+			if got != 422 || fields["allowance45bCents"] != "needs_hourly" ||
+				out["message"] != "Die Zulage § 45b gilt nur zusammen mit einem Stundenlohn" {
+				t.Fatalf("status %d: %v", got, out)
+			}
+		})
+	}
+	if n := len(wageItems(t, e, office, fx.EmployeeID)); n != 0 {
+		t.Errorf("%d entries saved", n)
 	}
 }

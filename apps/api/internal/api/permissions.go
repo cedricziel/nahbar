@@ -80,7 +80,7 @@ var permissions = []Permission{
 	{Key: "klienten.bearbeiten", Name: "Kunden bearbeiten", Module: "kern"},
 	{Key: "mitarbeitende.lesen", Name: "Mitarbeitende ansehen", Module: "kern", Scopes: allOwn},
 	{Key: "mitarbeitende.bearbeiten", Name: "Mitarbeitende bearbeiten", Module: "kern"},
-	{Key: "verguetung.lesen", Name: "Löhne ansehen", Module: "kern"},
+	{Key: "verguetung.lesen", Name: "Löhne ansehen", Module: "kern", Scopes: allTeam},
 	{Key: "verguetung.bearbeiten", Name: "Löhne pflegen", Module: "kern"},
 	{Key: "personalakte.lesen", Name: "Personalangaben ansehen", Module: "kern"},
 	{Key: "personalakte.bearbeiten", Name: "Personalangaben pflegen", Module: "kern"},
@@ -171,7 +171,7 @@ var systemRoles = []SystemRole{
 		"uebersicht.lesen:alle", "zugaenge.verwalten:alle", "klienten.lesen:alle", "klienten.bearbeiten",
 		"mitarbeitende.lesen:alle", "mitarbeitende.bearbeiten", "kataloge.bearbeiten",
 		"bankverbindung.lesen", "datenschutz.verwalten", "aenderungen.lesen", "feiertage.lesen",
-		"personalakte.lesen",
+		"personalakte.lesen", "verguetung.lesen:alle",
 		"dienstplan.lesen:alle", "dienstplan.bearbeiten:alle",
 		"einsaetze.lesen:alle", "einsaetze.durchfuehren:alle", "einsaetze.umplanen:alle", "einsaetze.hinweisen:alle",
 		"einsaetze.korrigieren:alle", "leistungen.freigeben:alle", "arbeitszeit.korrigieren:alle",
@@ -189,7 +189,7 @@ var systemRoles = []SystemRole{
 	}},
 	{Key: "teamleitung", Name: "Teamleitung", Legacy: "teamlead", Kind: kindStaff, Grants: []string{
 		"uebersicht.lesen:alle", "zugaenge.verwalten:team", "klienten.lesen:alle", "mitarbeitende.lesen:alle",
-		"feiertage.lesen", "dienstplan.lesen:alle", "dienstplan.bearbeiten:team",
+		"feiertage.lesen", "verguetung.lesen:team", "dienstplan.lesen:alle", "dienstplan.bearbeiten:team",
 		"einsaetze.lesen:alle", "einsaetze.durchfuehren:team", "einsaetze.umplanen:team", "einsaetze.hinweisen:team",
 		"leistungen.freigeben:team", "arbeitszeit.korrigieren:team",
 		"anhaenge.lesen:team", "anhaenge.hochladen:team",
@@ -335,7 +335,7 @@ func isClientAccount(c *Caller) bool { return c.ClientID != "" }
 
 // scopedLater lists permissions that gained scopes after roles stored them
 // without one; such a stored grant reaches the whole tenant, as it did.
-var scopedLater = []string{"zugaenge.verwalten"}
+var scopedLater = []string{"zugaenge.verwalten", "verguetung.lesen"}
 
 // parseGrant reads a stored grant against the catalog: the permission and the
 // scope it is held with (ScopeAll for a permission without scopes).

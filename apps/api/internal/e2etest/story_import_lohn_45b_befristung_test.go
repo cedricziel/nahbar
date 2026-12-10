@@ -78,23 +78,14 @@ func TestStoriesImportLohn45bBefristung(t *testing.T) {
 
 	// Story: lohn-und-befristung: Lohn nur für Berechtigte
 	t.Run("Lohn nur für Berechtigte", func(t *testing.T) {
-		id, _ := createStoryEmployee(t, office)
-		office.must(t, http.StatusCreated, "POST", wagesPath(id), map[string]any{"validFrom": day(localToday()), "hourlyCents": 1500})
-		nicole := storyTeamLead(t, base, office)
-		nicoleEmployee := nicole.must(t, http.StatusOK, "GET", "/api/v1/employees/"+id, nil).object(t)
-		if _, ok := nicoleEmployee["currentWage"]; ok {
-			t.Errorf("the team lead sees a wage: %v", nicoleEmployee)
-		}
-		nicole.must(t, http.StatusForbidden, "GET", wagesPath(id), nil)
-		for _, e := range nicole.must(t, http.StatusOK, "GET", "/api/v1/employees", nil).items(t) {
-			if _, ok := e["currentWage"]; ok {
-				t.Fatalf("the team lead sees a wage in the list: %v", e)
-			}
-		}
 		petra := login(t, base, envOr("E2E_FIELD_EMAIL", "feld@matthias.de"))
-		petra.must(t, http.StatusForbidden, "GET", wagesPath(id), nil)
-		petra.must(t, http.StatusForbidden, "POST", wagesPath(id), map[string]any{"validFrom": day(localToday()), "hourlyCents": 9900})
-		petra.must(t, http.StatusForbidden, "GET", "/api/v1/employees/"+id, nil)
+		own := petra.must(t, http.StatusOK, "GET", "/api/v1/me", nil).object(t)["employeeId"].(string)
+		mine := petra.must(t, http.StatusOK, "GET", "/api/v1/employees/"+own, nil).object(t)
+		if _, ok := mine["currentWage"]; ok {
+			t.Errorf("Petra sees a wage in her own data: %v", mine)
+		}
+		petra.must(t, http.StatusForbidden, "GET", wagesPath(own), nil)
+		petra.must(t, http.StatusForbidden, "POST", wagesPath(own), map[string]any{"validFrom": day(localToday()), "hourlyCents": 9900})
 	})
 
 	// Story: lohn-und-befristung: Befristung erfassen
@@ -157,11 +148,11 @@ func TestStoriesImportLohn45bBefristung(t *testing.T) {
 	t.Run("Matthias' Mitarbeiterliste mit Lohn und Befristung", func(t *testing.T) {
 		preview, found := importMatthiasEmployees(t, office)
 		mapping := preview["mapping"].(map[string]any)
-		if mapping["contractEnd"] != "Befristet bis" || mapping["hourlyWage"] != "Gesamtlohn €/Std." {
+		if mapping["contractEnd"] != "Befristet bis" || mapping["hourlyWage"] != "Grundlohn €/Std." || mapping["allowance45b"] != "Zulage §45b €/Std." {
 			t.Errorf("suggested mapping = %v", mapping)
 		}
 		for field, column := range mapping {
-			if strings.Contains(column.(string), "Rechnerischer Monatsbruttolohn") || strings.Contains(column.(string), "Grundlohn") || strings.Contains(column.(string), "Zulage") {
+			if strings.Contains(column.(string), "Rechnerischer Monatsbruttolohn") || strings.Contains(column.(string), "Gesamtlohn") {
 				t.Errorf("%s is mapped to the computed column %v", field, column)
 			}
 		}
@@ -170,8 +161,9 @@ func TestStoriesImportLohn45bBefristung(t *testing.T) {
 			t.Errorf("Sandra's contractEnd = %v", sandra["contractEnd"])
 		}
 		wage, _ := sandra["currentWage"].(map[string]any)
-		if wage["hourlyCents"] != float64(1500) || wage["validFrom"] != "2025-02-01" || wage["monthlyCents"] != nil {
-			t.Errorf("Sandra's wage = %v", wage)
+		if wage["hourlyCents"] != float64(1450) || wage["allowance45bCents"] != float64(50) || wage["totalHourlyCents"] != float64(1500) ||
+			wage["validFrom"] != "2025-02-01" || wage["monthlyCents"] != nil {
+			t.Errorf("Sandra's wage = %v, want 14,50 € + 0,50 € = 15,00 € since 2025-02-01", wage)
 		}
 	})
 

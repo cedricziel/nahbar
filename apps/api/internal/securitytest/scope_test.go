@@ -262,9 +262,10 @@ func otherID(t *testing.T, ids []string, not string) string {
 	return ""
 }
 
-// Wages are visible to roles with verguetung.lesen only. The PDL, team leads
-// and field staff get no wage in any employee answer, no wage history entry in
-// the change log and 403 on the wage routes; a carer cannot read a colleague's.
+// Wages are visible to roles with verguetung.lesen only. The PDL reads every
+// wage and the team lead those of the own team, neither may change one; field
+// staff get no wage in any employee answer, no wage history entry in the
+// change log and 403 on the wage routes. A team lead gets nothing of another team.
 func TestWagesStayWithTheRolesThatMayReadThem(t *testing.T) {
 	a, _ := tenants(t)
 	office := a.office()
@@ -279,19 +280,40 @@ func TestWagesStayWithTheRolesThatMayReadThem(t *testing.T) {
 	if _, ok := office.get(t, "/api/v1/employees/"+employeeID).json(t)["currentWage"]; !ok {
 		t.Fatal("the office role does not see the wage it saved")
 	}
+	employeeTeam, _ := office.get(t, "/api/v1/employees/"+employeeID).json(t)["team"].(string)
+	leadTeam, _ := a.user(t, "teamlead").get(t, "/api/v1/me").json(t)["team"].(string)
+
+	readsIt := map[string]bool{"pdl": true, "teamlead": employeeTeam != "" && employeeTeam == leadTeam, "field": false}
 	for _, role := range []string{"pdl", "teamlead", "field"} {
 		user := a.user(t, role)
-		for _, path := range []string{wages} {
-			if res := user.do(t, "GET", path, nil); res.status != http.StatusForbidden {
-				t.Errorf("GET %s as %s: status %d, want 403", path, role, res.status)
-			}
+		want := http.StatusForbidden
+		if readsIt[role] {
+			want = http.StatusOK
+		}
+		if res := user.do(t, "GET", wages, nil); res.status != want {
+			t.Errorf("GET %s as %s: status %d, want %d", wages, role, res.status, want)
+		} else if readsIt[role] && !strings.Contains(string(res.body), strconv.Itoa(amount)) {
+			t.Errorf("GET %s as %s misses the wage", wages, role)
+		}
+		if res := user.do(t, "POST", wages, map[string]any{"validFrom": "2021-01-01", "hourlyCents": amount + 1}); res.status != http.StatusForbidden {
+			t.Errorf("POST %s as %s: status %d, want 403", wages, role, res.status)
+		}
+		if readsIt[role] {
+			continue
 		}
 		for _, path := range []string{"/api/v1/employees", "/api/v1/employees/" + employeeID, "/api/v1/changes?limit=200", "/api/v1/changes?entity=employee_wage"} {
 			res := user.do(t, "GET", path, nil)
 			if res.status == http.StatusForbidden || res.status == http.StatusNotFound {
 				continue // a field user may not list or open a colleague at all
 			}
-			for _, leak := range []string{"currentWage", "hourlyCents", "hourly_cents", "employee_wage", strconv.Itoa(amount)} {
+			leaks := []string{strconv.Itoa(amount)}
+			if role == "field" || path == "/api/v1/employees/"+employeeID {
+				leaks = append(leaks, "currentWage", "hourlyCents")
+			}
+			if role == "field" {
+				leaks = append(leaks, "hourly_cents", "employee_wage")
+			}
+			for _, leak := range leaks {
 				if strings.Contains(string(res.body), leak) {
 					t.Errorf("GET %s as %s leaks %q", path, role, leak)
 				}

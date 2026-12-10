@@ -179,6 +179,15 @@ func (s *Server) exportPersonalData(kind erasure.Kind) http.HandlerFunc {
 			fail(w, http.StatusNotFound, string(kind)+" not found")
 			return
 		}
+		wagesReach := can(c, "verguetung.lesen")
+		if wagesReach && kind == erasure.Employee {
+			var team string
+			if err := s.q(r).QueryRow(r.Context(), `SELECT team FROM employees WHERE tenant_id=$1 AND id=$2`, c.TenantID, id).Scan(&team); err != nil {
+				fail(w, http.StatusInternalServerError, "could not load "+string(kind))
+				return
+			}
+			wagesReach = canReadWageOf(c, team)
+		}
 		var buf bytes.Buffer
 		zw := zip.NewWriter(&buf)
 		files := 0
@@ -195,7 +204,7 @@ func (s *Server) exportPersonalData(kind erasure.Kind) http.HandlerFunc {
 			if err != nil {
 				break
 			}
-			if sec.file == wageExportFile && !can(c, "verguetung.lesen") ||
+			if sec.file == wageExportFile && !wagesReach ||
 				(sec.file == personnelExportFile || sec.file == documentsExportFile) && !can(c, "personalakte.lesen") {
 				continue
 			}

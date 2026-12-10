@@ -134,7 +134,7 @@ func parseChangeFilter(get func(string) string) (changeFilter, string) {
 // entries. Those are business events and data changes that belong to no event.
 // With filters, an event is listed when it matches itself or one of its data
 // changes does, so filtering for invoice lines finds the event that caused them.
-func (f changeFilter) feedQuery(tenantID string, hidden []string) (string, []any) {
+func (f changeFilter) feedQuery(tenantID string, hidden []string, wageTeam *string) (string, []any) {
 	args := []any{tenantID}
 	arg := func(v any) string {
 		args = append(args, v)
@@ -190,6 +190,9 @@ func (f changeFilter) feedQuery(tenantID string, hidden []string) (string, []any
 	for _, entity := range hidden {
 		hideWages += " AND {c}.entity <> '" + entity + "'"
 	}
+	if wageTeam != nil {
+		hideWages += " AND " + wageReachCond("{c}", arg(*wageTeam))
+	}
 	if len(change) > 0 {
 		conds := strings.Join(change, " AND ") + hideWages
 		changeWhere = " AND " + strings.ReplaceAll(conds, "{c}", "c")
@@ -200,6 +203,9 @@ func (f changeFilter) feedQuery(tenantID string, hidden []string) (string, []any
 	}
 	for _, entity := range hidden {
 		eventWhere = "a.entity <> '" + entity + "' AND " + eventWhere
+	}
+	if wageTeam != nil {
+		eventWhere = "(a.entity <> '" + wageEntity + "' OR " + wageEventReach(arg(*wageTeam)) + ") AND " + eventWhere
 	}
 	return `
 		SELECT kind, seq FROM (
@@ -220,6 +226,9 @@ type changeReader struct {
 	// wages lets the reader show the history of wage entries. They hold pay data
 	// that only verguetung.lesen may see, so every other reader hides them.
 	wages bool
+	// wageTeam confines the wage entries to the employees of that team, for a
+	// reader whose verguetung.lesen stops at the own team. Nil reaches all.
+	wageTeam *string
 	// documents does the same for the documents of an employee, which only
 	// personalakte.lesen may see.
 	documents bool
@@ -230,6 +239,52 @@ const wageEntity = "employee_wage"
 
 // documentEntity is the history entity of the documents of an employee.
 const documentEntity = "employee_document"
+
+// wageReachCond is the SQL condition that keeps a wage change of an employee
+// outside the team. It leaves every other entity alone. The change names its
+// employee in its state, so a deleted wage is still placed. teamParam is the
+// placeholder of the team.
+func wageReachCond(alias, teamParam string) string {
+	return "(" + alias + ".entity <> '" + wageEntity + "' OR EXISTS (SELECT 1 FROM employees we WHERE we.tenant_id = " + alias + ".tenant_id" +
+		" AND we.id = (COALESCE(" + alias + ".after, " + alias + ".before) ->> 'employee_id')::uuid" +
+		" AND " + teamParam + " <> '' AND we.team = " + teamParam + "))"
+}
+
+// wageEventReach is wageReachCond for a business event on a wage entry: the
+// wage names its employee in the event, in the audit data.
+func wageEventReach(teamParam string) string {
+	return "EXISTS (SELECT 1 FROM employees we WHERE we.tenant_id = a.tenant_id" +
+		" AND we.id = (COALESCE(a.after, a.before) ->> 'employeeId')::uuid" +
+		" AND " + teamParam + " <> '' AND we.team = " + teamParam + ")"
+}
+
+// wageHistoryReaches reports whether the wage entry id of the history belongs
+// to an employee the reader's team scope reaches.
+func (cr changeReader) wageHistoryReaches(id string) (bool, error) {
+	if cr.wageTeam == nil {
+		return true, nil
+	}
+	var ok bool
+	err := cr.q.QueryRow(cr.ctx, `SELECT EXISTS (SELECT 1 FROM entity_changes c WHERE c.tenant_id = $1 AND c.entity = $2 AND c.entity_id = $3
+		AND `+wageReachCond("c", "$4")+`)`, cr.tenantID, wageEntity, id, *cr.wageTeam).Scan(&ok)
+	return ok, err
+}
+
+// requireWageReach answers pgx.ErrNoRows for the history of a wage entry
+// outside the reader's team, so it looks like one that does not exist.
+func (cr changeReader) requireWageReach(entity, id string) error {
+	if entity != wageEntity {
+		return nil
+	}
+	ok, err := cr.wageHistoryReaches(id)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return pgx.ErrNoRows
+	}
+	return nil
+}
 
 // hidden lists the entities this reader may not see in any history.
 func (cr changeReader) hidden() []string {
@@ -245,7 +300,7 @@ func (cr changeReader) hidden() []string {
 
 // feed returns one page of the change log and the cursor of the next page.
 func (cr changeReader) feed(f changeFilter) ([]any, *string, error) {
-	query, args := f.feedQuery(cr.tenantID, cr.hidden())
+	query, args := f.feedQuery(cr.tenantID, cr.hidden(), cr.wageTeam)
 	rows, err := cr.q.Query(cr.ctx, query, args...)
 	if err != nil {
 		return nil, nil, err
@@ -333,14 +388,18 @@ func (cr changeReader) events(seqs []int64) (map[int64]*feedEvent, error) {
 	// A transaction can write several events, a tool call for one. Its changes
 	// belong to the first of them, so each change is read together with the seq
 	// of that event and kept only where the event is on this page.
+	reach, args := "true", []any{cr.tenantID, seqs, append([]string{}, cr.hidden()...)}
+	if cr.wageTeam != nil {
+		reach, args = wageReachCond("c", "$4"), append(args, *cr.wageTeam)
+	}
 	grouped, err := cr.q.Query(cr.ctx, `
 		SELECT `+changeColumns+`, count(*) OVER (PARTITION BY c.tx_id), row_number() OVER (PARTITION BY c.tx_id ORDER BY c.seq), first.seq
 		FROM entity_changes c
 		CROSS JOIN LATERAL (SELECT min(a.seq) AS seq FROM audit_log a WHERE a.tenant_id = $1 AND a.tx_id = c.tx_id) first
 		WHERE c.tenant_id = $1 AND first.seq = ANY($2)
 		  AND c.tx_id IN (SELECT tx_id FROM audit_log WHERE tenant_id = $1 AND seq = ANY($2))
-		  AND c.entity <> ALL($3::text[])
-		ORDER BY c.seq`, cr.tenantID, seqs, append([]string{}, cr.hidden()...))
+		  AND c.entity <> ALL($3::text[]) AND `+reach+`
+		ORDER BY c.seq`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -391,6 +450,9 @@ func (cr changeReader) history(entity, id string) (map[string]any, error) {
 	if slices.Contains(cr.hidden(), entity) {
 		return nil, pgx.ErrNoRows
 	}
+	if err := cr.requireWageReach(entity, id); err != nil {
+		return nil, err
+	}
 	rows, err := cr.q.Query(cr.ctx, `SELECT `+changeColumns+` FROM entity_changes c
 		WHERE c.tenant_id = $1 AND c.entity = $2 AND c.entity_id = $3 ORDER BY c.version DESC`,
 		cr.tenantID, entity, id)
@@ -434,6 +496,9 @@ func (cr changeReader) version(entity, id string, version int) (versionDetail, e
 	var d versionDetail
 	if slices.Contains(cr.hidden(), entity) {
 		return d, pgx.ErrNoRows
+	}
+	if err := cr.requireWageReach(entity, id); err != nil {
+		return d, err
 	}
 	var before, after []byte
 	c, err := scanChangeEntry(cr.q.QueryRow(cr.ctx, `SELECT `+changeColumns+`, c.before, c.after FROM entity_changes c
