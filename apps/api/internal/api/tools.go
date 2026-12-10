@@ -567,8 +567,8 @@ func runApproveAbsence(tc *ToolContext, args map[string]any) (any, error) {
 func runOpenInvoices(tc *ToolContext, _ map[string]any) (any, error) {
 	rows, err := tc.Q.Query(tc.Ctx, `
 		SELECT i.id::text, i.client_id::text, COALESCE(i.number,'—'), c.first_name || ' ' || c.last_name, i.total_cents,
-		       COALESCE(to_char(i.issued_at + interval '14 days','DD.MM.YYYY'),''),
-		       GREATEST(0, EXTRACT(DAY FROM (now() - (i.issued_at + interval '14 days')))::int)
+		       COALESCE(to_char(i.due_date,'DD.MM.YYYY'),''),
+		       GREATEST(0, CURRENT_DATE - COALESCE(i.due_date, CURRENT_DATE))::int, `+activeDunningBlock+`
 		FROM invoices i JOIN clients c ON c.id=i.client_id
 		WHERE i.tenant_id=$1 AND i.status='issued'
 		ORDER BY i.issued_at`, tc.TenantID)
@@ -580,10 +580,12 @@ func runOpenInvoices(tc *ToolContext, _ map[string]any) (any, error) {
 	for rows.Next() {
 		var id, clientID, number, client, due string
 		var cents, overdue int
-		if err := rows.Scan(&id, &clientID, &number, &client, &cents, &due, &overdue); err != nil {
+		var blocked bool
+		if err := rows.Scan(&id, &clientID, &number, &client, &cents, &due, &overdue, &blocked); err != nil {
 			return nil, err
 		}
-		out = append(out, map[string]any{"id": id, "clientId": clientID, "number": number, "client": client, "amountCents": cents, "dueDate": due, "daysOverdue": overdue})
+		// The reason of a dunning block stays with the invoice; the tool only says there is one.
+		out = append(out, map[string]any{"id": id, "clientId": clientID, "number": number, "client": client, "amountCents": cents, "dueDate": due, "daysOverdue": overdue, "dunningBlocked": blocked})
 	}
 	return map[string]any{"count": len(out), "invoices": out}, nil
 }

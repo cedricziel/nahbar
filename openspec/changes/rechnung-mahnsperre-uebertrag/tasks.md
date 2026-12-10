@@ -10,8 +10,8 @@ Jeder Test wird zuerst rot geschrieben und läuft in CI.
 
 ## 2. Mahnsperre
 
-- [ ] 2.1 Migration der Sperrspalten, Routen zum Setzen und Aufheben, Ablauf ohne Job; Verifikation: Integrationstests „Rechnung in Klärung mit der Pflegekasse“, „Sperre ohne Grund“ und „Sperre läuft ab“
-- [ ] 2.2 Mahnen gesperrter Rechnungen ablehnen (API, Assistent, MCP), Filter `blocked` in der Mahnliste, kein Grund in Mahnschreiben und Assistent; Verifikation: Integrationstests „Mahnung trotz Sperre“, „Mahnliste ohne gesperrte Rechnungen“ und „Assistent nennt keinen Grund“
+- [x] 2.1 Migration der Sperrspalten, Routen zum Setzen und Aufheben, Ablauf ohne Job; Verifikation: Integrationstests „Rechnung in Klärung mit der Pflegekasse“, „Sperre ohne Grund“ und „Sperre läuft ab“
+- [x] 2.2 Mahnen gesperrter Rechnungen ablehnen (API, Assistent, MCP), Filter `blocked` in der Mahnliste, kein Grund in Mahnschreiben und Assistent; Verifikation: Integrationstests „Mahnung trotz Sperre“, „Mahnliste ohne gesperrte Rechnungen“ und „Assistent nennt keinen Grund“
 - [ ] 2.3 App: Kennzeichen und Filter in der Mahnliste, Aktion in der Rechnungsansicht; Verifikation: Widget-Test
 
 ## 3. Übertrag

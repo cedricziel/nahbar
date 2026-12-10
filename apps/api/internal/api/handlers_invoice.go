@@ -19,7 +19,8 @@ const invoiceSelect = `
 	       COALESCE(i.payer_id::text,''), COALESCE(p.name,''),
 	       to_char(i.period_start,'YYYY-MM-DD'), to_char(i.period_end,'YYYY-MM-DD'),
 	       i.status, i.subtotal_cents, i.total_cents, i.issued_at, i.due_date, i.paid_at, i.notes, pay.paid, pay.cut,
-	       i.split_from_invoice_id::text, sp.id, sp.number, i.original_due_date
+	       i.split_from_invoice_id::text, sp.id, sp.number, i.original_due_date,
+	       i.dunning_block_reason, i.dunning_block_until, ` + activeDunningBlock + `
 	FROM invoices i
 	JOIN clients c ON c.id=i.client_id
 	LEFT JOIN payers p ON p.id=i.payer_id
@@ -114,6 +115,9 @@ func (s *Server) listInvoices(w http.ResponseWriter, r *http.Request) {
 			fail(w, http.StatusInternalServerError, "could not read invoice")
 			return
 		}
+		if ownOnly(c, "rechnungen.lesen") {
+			item.DunningBlock = nil
+		}
 		items = append(items, item)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": items, "total": len(items)})
@@ -134,6 +138,9 @@ func (s *Server) getInvoice(w http.ResponseWriter, r *http.Request) {
 	if hiddenFromClient(c, item) {
 		fail(w, http.StatusNotFound, "invoice not found")
 		return
+	}
+	if ownOnly(c, "rechnungen.lesen") {
+		item.DunningBlock = nil
 	}
 	item.Lines, _ = s.env(r).invoiceLines(id)
 	item.Payments, _ = s.env(r).invoicePayments(id)
@@ -795,15 +802,24 @@ func (e actionEnv) invoiceLines(invoiceID string) ([]InvoiceLine, error) {
 
 func scanInvoice(row interface{ Scan(...any) error }) (Invoice, error) {
 	var item Invoice
-	var dueDate, originalDueDate *time.Time
+	var dueDate, originalDueDate, blockUntil *time.Time
+	var blockReason string
+	var blockActive bool
 	err := row.Scan(&item.ID, &item.Number, &item.ClientID, &item.ClientName, &item.PayerID, &item.PayerName,
 		&item.PeriodStart, &item.PeriodEnd, &item.Status, &item.SubtotalCents, &item.TotalCents,
 		&item.IssuedAt, &dueDate, &item.PaidAt, &item.Notes, &item.PaidCents, &item.CutCents,
-		&item.SplitFromInvoiceID, &item.SplitInvoiceID, &item.SplitInvoiceNumber, &originalDueDate)
+		&item.SplitFromInvoiceID, &item.SplitInvoiceID, &item.SplitInvoiceNumber, &originalDueDate, &blockReason, &blockUntil, &blockActive)
 	if err != nil {
 		return item, err
 	}
 	item.settle()
+	if blockReason != "" {
+		item.DunningBlock = &DunningBlock{Reason: blockReason, Active: blockActive}
+		if blockUntil != nil {
+			v := blockUntil.Format("2006-01-02")
+			item.DunningBlock.Until = &v
+		}
+	}
 	if originalDueDate != nil {
 		v := originalDueDate.Format("2006-01-02")
 		item.OriginalDueDate = &v
