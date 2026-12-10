@@ -19,6 +19,20 @@ ALTER TABLE clients DISABLE TRIGGER entity_change;
 UPDATE clients SET care_pattern = 'weekly' WHERE care_visits IS NOT NULL;
 ALTER TABLE clients ENABLE TRIGGER entity_change;
 
+-- A writer that knows only visits and weeks (the previous release during a
+-- rolling deploy, a script) still means a weekly rhythm.
+CREATE FUNCTION clients_care_pattern_default() RETURNS trigger AS $$
+BEGIN
+    IF NEW.care_pattern IS NULL AND NEW.care_visits IS NOT NULL AND NEW.care_interval_weeks IS NOT NULL THEN
+        NEW.care_pattern := 'weekly';
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER clients_care_pattern_default BEFORE INSERT OR UPDATE ON clients
+    FOR EACH ROW EXECUTE FUNCTION clients_care_pattern_default();
+
 -- Every Nth week up to 12; a 14-day demand may have more than one visit.
 ALTER TABLE clients
     DROP CONSTRAINT clients_care_rhythm_check,
