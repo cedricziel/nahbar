@@ -38,7 +38,7 @@ func TestJourneyRechnungMahnsperreUebertrag(t *testing.T) {
 	journey := t
 	office := login(t, baseURL(t), envOr("E2E_OFFICE_EMAIL", "demo@matthias.de"))
 	f := newFeldFixture(t, office, feldSpot{51.22, 6.78}, feldSpot{51.20, 6.75})
-	f.inLastMonth(t)
+	f.inLastMonth()
 	// Both days stay in the previous month, whose invoices need no release.
 	secondDay := f.day
 	f.day = secondDay.AddDate(0, 0, -1)
