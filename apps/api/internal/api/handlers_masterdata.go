@@ -5,6 +5,7 @@ import (
 	"errors"
 	"math"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -13,7 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-const clientSelect = `
+var clientSelect = `
 	SELECT c.id::text, c.first_name, c.last_name, c.birth_date, c.care_level,
 	       c.street, c.zip, c.city, c.lat, c.lng, c.phone, c.email,
 	       COALESCE(c.payer_id::text,''), COALESCE(p.name,''), c.billing_mode, c.assignment_signed,
@@ -32,7 +33,8 @@ const clientSelect = `
 	       ARRAY(SELECT e::text FROM unnest(c.excluded_employee_ids) e),
 	       c.care_visits, c.care_interval_weeks, c.care_minutes, c.care_staff,
 	       c.care_service_type_id::text, cst.name, cst.active,
-	       c.care_pattern, c.care_weekdays, c.care_daily_kind, c.care_interval_days, c.care_month_ordinal, c.care_weekday, c.care_skip_holidays
+	       c.care_pattern, c.care_weekdays, c.care_daily_kind, c.care_interval_days, c.care_month_ordinal, c.care_weekday, c.care_skip_holidays,
+	       ` + intakeColumns + `
 	FROM clients c LEFT JOIN payers p ON p.id=c.payer_id
 	LEFT JOIN service_types cst ON cst.tenant_id=c.tenant_id AND cst.id=c.care_service_type_id`
 
@@ -69,6 +71,8 @@ type clientRequest struct {
 	ExcludedEmployeeIDs  []string `json:"excludedEmployeeIds"`
 	// CareDemand: nil keeps the stored demand on PUT, null clears it.
 	CareDemand *CareDemand `json:"careDemand"`
+	// ClientIntake is the Erstgespräch; a missing key keeps the stored value.
+	ClientIntake
 }
 
 func (s *Server) listClients(w http.ResponseWriter, r *http.Request) {
@@ -199,17 +203,18 @@ func (s *Server) createClient(w http.ResponseWriter, r *http.Request) {
 		nilIfEmpty(derefString(req.AssignmentValidFrom)), nilIfEmpty(derefString(req.AssignmentValidUntil)),
 		wanted, req.PreferredEmployeeIDs, req.ExcludedEmployeeIDs, req.CareHints,
 		req.CareDemand.visits(), req.CareDemand.intervalWeeks(), req.CareDemand.minutes(), req.CareDemand.staff(), req.ReliefInUse, req.CareDemand.serviceTypeID(),
-	}, req.CareDemand.patternArgs()...)
+	}, append(req.CareDemand.patternArgs(), req.ClientIntake.args()...)...)
 	err := s.q(r).QueryRow(r.Context(), `
 		INSERT INTO clients (tenant_id, first_name, last_name, birth_date, care_level, street, zip, city, lat, lng,
 			phone, email, payer_id, billing_mode, assignment_signed, budget_cents, verhinderung_budget_cents,
 			status, start_date, end_date, notes, contacts, insurance_number, assignment_valid_from, assignment_valid_until,
 			substitute_wanted, preferred_employee_ids, excluded_employee_ids, care_hints,
 			care_visits, care_interval_weeks, care_minutes, care_staff, relief_in_use, care_service_type_id,
-			`+careDemandPatternColumns+`)
+			`+careDemandPatternColumns+`, `+intakeInsertColumns+`)
 		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,
 			$26,$27::text[]::uuid[],$28::text[]::uuid[],$29,$30,$31,$32,$33,$34,$35,
-			$36::text,$37::smallint[],$38::text,$39::smallint,$40::smallint,$41::smallint,$42::boolean)
+			$36::text,$37::smallint[],$38::text,$39::smallint,$40::smallint,$41::smallint,$42::boolean,
+			`+placeholders(43, 14)+`)
 		RETURNING id::text`, args...).Scan(&id)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not create client")
@@ -244,6 +249,7 @@ func (s *Server) updateClient(w http.ResponseWriter, r *http.Request) {
 	before := current.request()
 	req := current.request() // separate copy: decoding writes through pointer fields
 	req.Contacts = nil       // a decoded array must not inherit fields of the stored elements
+	req.ClientIntake.expectDependents()
 	if err := decode(r, &req); err != nil {
 		fail(w, http.StatusBadRequest, "invalid payload")
 		return
@@ -251,6 +257,7 @@ func (s *Server) updateClient(w http.ResponseWriter, r *http.Request) {
 	if req.Contacts == nil {
 		req.Contacts = current.Contacts
 	}
+	req.ClientIntake.settle(*current.ClientIntake)
 	req.normalize()
 	errs := validateClient(req)
 	if err := s.checkPayer(r, req.PayerID, derefString(current.PayerID), errs); err != nil {
@@ -280,7 +287,7 @@ func (s *Server) updateClient(w http.ResponseWriter, r *http.Request) {
 		c.TenantID, id, nilIfEmpty(derefString(req.AssignmentValidFrom)), nilIfEmpty(derefString(req.AssignmentValidUntil)),
 		req.SubstituteWanted == nil || *req.SubstituteWanted, req.PreferredEmployeeIDs, req.ExcludedEmployeeIDs, req.CareHints,
 		req.CareDemand.visits(), req.CareDemand.intervalWeeks(), req.CareDemand.minutes(), req.CareDemand.staff(), req.ReliefInUse, req.CareDemand.serviceTypeID(),
-	}, req.CareDemand.patternArgs()...)
+	}, append(req.CareDemand.patternArgs(), req.ClientIntake.args()...)...)
 	tag, err := s.q(r).Exec(r.Context(), `
 		UPDATE clients SET first_name=$1, last_name=$2, birth_date=$3, care_level=$4, street=$5, zip=$6, city=$7,
 			lat=$8, lng=$9, phone=$10, email=$11, payer_id=$12, billing_mode=$13, assignment_signed=$14,
@@ -288,7 +295,8 @@ func (s *Server) updateClient(w http.ResponseWriter, r *http.Request) {
 			notes=$20, contacts=$21, insurance_number=$22, assignment_valid_from=$25, assignment_valid_until=$26,
 			substitute_wanted=$27, preferred_employee_ids=$28::text[]::uuid[], excluded_employee_ids=$29::text[]::uuid[], care_hints=$30,
 			care_visits=$31, care_interval_weeks=$32, care_minutes=$33, care_staff=$34, relief_in_use=$35, care_service_type_id=$36,
-			(`+careDemandPatternColumns+`) = ($37::text, $38::smallint[], $39::text, $40::smallint, $41::smallint, $42::smallint, $43::boolean)
+			(`+careDemandPatternColumns+`) = ($37::text, $38::smallint[], $39::text, $40::smallint, $41::smallint, $42::smallint, $43::boolean),
+			`+intakeAssignments(44)+`
 		WHERE tenant_id=$23 AND id=$24`, args...)
 	if err != nil || tag.RowsAffected() == 0 {
 		fail(w, http.StatusInternalServerError, "could not update client")
@@ -320,6 +328,9 @@ func (c Client) request() clientRequest {
 		AssignmentValidFrom: formatOptionalDate(c.AssignmentValidFrom), AssignmentValidUntil: formatOptionalDate(c.AssignmentValidUntil),
 		SubstituteWanted: c.SubstituteWanted, PreferredEmployeeIDs: c.PreferredEmployeeIDs, ExcludedEmployeeIDs: c.ExcludedEmployeeIDs,
 		CareDemand: c.CareDemand.clone(),
+	}
+	if c.ClientIntake != nil {
+		req.ClientIntake = c.ClientIntake.clone()
 	}
 	if c.PayerID != nil && *c.PayerID != "" {
 		payer := *c.PayerID
@@ -440,6 +451,9 @@ func (s *Server) loadClient(r *http.Request, id string) (Client, error) {
 // clientFor drops the substitute wishes for a caller who may not edit clients.
 // Field staff and team leads without the right never see whom a client prefers.
 func clientFor(c *Caller, item Client) Client {
+	if ownOnly(c, "klienten.lesen") {
+		item.ClientIntake = nil // health data a client's own login never gets
+	}
 	if !can(c, "klienten.bearbeiten") {
 		item.CareHints = ""
 		item.SubstituteWanted = nil
@@ -451,9 +465,10 @@ func clientFor(c *Caller, item Client) Client {
 
 func scanClient(row interface{ Scan(...any) error }) (Client, error) {
 	var item Client
-	var contacts string
+	var contacts, tasks, healthNotes string
 	var demand CareDemand
 	var pattern careDemandRead
+	var intake ClientIntake
 	err := row.Scan(append([]any{
 		&item.ID, &item.FirstName, &item.LastName, &item.BirthDate, &item.CareLevel,
 		&item.Street, &item.Zip, &item.City, &item.Lat, &item.Lng, &item.Phone, &item.Email,
@@ -463,11 +478,13 @@ func scanClient(row interface{ Scan(...any) error }) (Client, error) {
 		&item.SubstituteWanted, &item.PreferredEmployeeIDs, &item.ExcludedEmployeeIDs,
 		&demand.Visits, &demand.IntervalWeeks, &demand.Minutes, &demand.Staff,
 		&demand.ServiceTypeID, &demand.ServiceTypeName, &demand.ServiceTypeActive,
-	}, pattern.targets()...)...)
+	}, append(pattern.targets(), intake.scanTargets(&tasks, &healthNotes)...)...)...)
 	if err != nil {
 		return item, err
 	}
 	pattern.apply(&demand)
+	intake.finish(tasks, healthNotes)
+	item.ClientIntake = &intake
 	item.CareDemand = demand.orNil()
 	if item.PreferredEmployeeIDs == nil {
 		item.PreferredEmployeeIDs = []string{}
@@ -486,6 +503,7 @@ func scanClient(row interface{ Scan(...any) error }) (Client, error) {
 // spaces, and treats an own budget amount of 0 as none: the app never sends
 // the Verhinderungspflege amount, and 0 used to mean "not checked".
 func (r *clientRequest) normalize() {
+	r.ClientIntake.normalize()
 	r.InsuranceNumber = strings.ToUpper(strings.TrimSpace(r.InsuranceNumber))
 	for _, amount := range []**int{&r.BudgetCents, &r.VerhinderungBudgetCents} {
 		if *amount != nil && **amount == 0 {
@@ -568,6 +586,7 @@ func validateClient(req clientRequest) fieldErrors {
 		errs.add("excludedEmployeeIds", "duplicate")
 	}
 	req.CareDemand.validate(errs)
+	req.ClientIntake.validate(errs)
 	return errs
 }
 
@@ -587,6 +606,11 @@ func failClientValidation(w http.ResponseWriter, errs fieldErrors) {
 		messages["careHints"] = hintLengthMessage
 	}
 	for field, message := range careDemandMessages {
+		if errs[field] != "" {
+			messages[field] = message
+		}
+	}
+	for field, message := range intakeMessages {
 		if errs[field] != "" {
 			messages[field] = message
 		}
@@ -638,6 +662,8 @@ type employeeRequest struct {
 	Email             string          `json:"email"`
 	Phone             string          `json:"phone"`
 	EmploymentType    string          `json:"employmentType"`
+	Honorary          *bool           `json:"honorary,omitempty"`
+	Minijob           *bool           `json:"minijob,omitempty"`
 	WeeklyHours       float64         `json:"weeklyHours"`
 	VacationDays      float64         `json:"vacationDays"`
 	VacationCarryover float64         `json:"vacationCarryover"`
@@ -651,6 +677,8 @@ type employeeRequest struct {
 	ExitDate          *string         `json:"exitDate"`
 	ContractEnd       *string         `json:"contractEnd"`
 	Active            bool            `json:"active"`
+	// Personnel is applied on the stored personnel record. It never enters the audit log.
+	Personnel json.RawMessage `json:"personnel,omitempty"`
 }
 
 func (s *Server) listEmployees(w http.ResponseWriter, r *http.Request) {
@@ -701,6 +729,17 @@ func (s *Server) listEmployees(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not load employees")
 		return
 	}
+	if err := s.attachPersonnel(r, items); err != nil {
+		fail(w, http.StatusInternalServerError, "could not load employees")
+		return
+	}
+	if err := s.attachDocumentInfo(r, items); err != nil {
+		fail(w, http.StatusInternalServerError, "could not load employees")
+		return
+	}
+	if r.URL.Query().Get("reminders") == "due" {
+		items = slices.DeleteFunc(items, func(e Employee) bool { return len(e.DocumentReminders) == 0 })
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": items, "total": len(items)})
 }
 
@@ -730,8 +769,25 @@ func (s *Server) createEmployee(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "invalid payload")
 		return
 	}
-	if errs := validateEmployee(req); len(errs) > 0 {
-		failValidation(w, errs)
+	if refusePersonnelWrite(w, r, req.Personnel) {
+		return
+	}
+	fullTime, err := s.fullTimeHours(r)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not load the full-time hours")
+		return
+	}
+	errs := req.check(fullTime)
+	personnel, personnelErrs, perr := preparePersonnel(req.Personnel, Personnel{})
+	if perr != nil {
+		fail(w, http.StatusBadRequest, "invalid payload")
+		return
+	}
+	for field, code := range personnelErrs {
+		errs.add(field, code)
+	}
+	if len(errs) > 0 {
+		failEmployeeValidation(w, errs)
 		return
 	}
 	start := parseDateOrToday(req.StartDate)
@@ -739,7 +795,7 @@ func (s *Server) createEmployee(w http.ResponseWriter, r *http.Request) {
 	contractEnd, _ := parseOptionalDate(req.ContractEnd)
 	quals, _ := json.Marshal(defaultQualifications(req.Qualifications))
 	var id string
-	err := s.q(r).QueryRow(r.Context(), `
+	err = s.q(r).QueryRow(r.Context(), `
 		INSERT INTO employees (tenant_id, first_name, last_name, email, phone, employment_type, weekly_hours,
 			vacation_days, vacation_carryover, qualifications, team, location, home_address, home_lat, home_lng,
 			start_date, exit_date, contract_end, active)
@@ -751,6 +807,13 @@ func (s *Server) createEmployee(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not create employee")
 		return
 	}
+	if personnel != nil {
+		if err := s.savePersonnel(r, id, req.EmploymentType == "minijob", personnel.before, personnel.after); err != nil {
+			fail(w, http.StatusInternalServerError, "could not save the personnel record")
+			return
+		}
+	}
+	req.Personnel = nil
 	s.audit(r, "create", "employee", id, nil, req)
 	item, _ := s.employeeByID(r, id)
 	writeJSON(w, http.StatusCreated, item)
@@ -783,11 +846,36 @@ func (s *Server) updateEmployee(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "invalid payload")
 		return
 	}
+	if refusePersonnelWrite(w, r, req.Personnel) {
+		return
+	}
 	if req.Qualifications == nil {
 		req.Qualifications = current.Qualifications
 	}
-	if errs := validateEmployee(req); len(errs) > 0 {
-		failValidation(w, errs)
+	fullTime, err := s.fullTimeHours(r)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not load the full-time hours")
+		return
+	}
+	errs := req.check(fullTime)
+	var personnel *preparedPersonnel
+	if hasPersonnelBlock(req.Personnel) {
+		stored, err := readPersonnel(r.Context(), s.q(r), c.TenantID, []string{id})
+		if err != nil {
+			fail(w, http.StatusInternalServerError, "could not load the personnel record")
+			return
+		}
+		var personnelErrs fieldErrors
+		if personnel, personnelErrs, err = preparePersonnel(req.Personnel, *stored[id]); err != nil {
+			fail(w, http.StatusBadRequest, "invalid payload")
+			return
+		}
+		for field, code := range personnelErrs {
+			errs.add(field, code)
+		}
+	}
+	if len(errs) > 0 {
+		failEmployeeValidation(w, errs)
 		return
 	}
 	start := parseDateOrToday(req.StartDate)
@@ -806,6 +894,13 @@ func (s *Server) updateEmployee(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not update employee")
 		return
 	}
+	if personnel != nil {
+		if err := s.savePersonnel(r, id, req.EmploymentType == "minijob", personnel.before, personnel.after); err != nil {
+			fail(w, http.StatusInternalServerError, "could not save the personnel record")
+			return
+		}
+	}
+	req.Personnel = nil
 	s.audit(r, "update", "employee", id, before, req)
 	resp := employeeResponse{}
 	if exit != nil && (current.ExitDate == nil || !current.ExitDate.Equal(*exit)) {
@@ -871,6 +966,12 @@ func (s *Server) employeeByID(r *http.Request, id string) (Employee, error) {
 	if err = s.setMonthTargets(r, items); err == nil {
 		err = s.currentWages(r, items)
 	}
+	if err == nil {
+		err = s.attachPersonnel(r, items)
+	}
+	if err == nil {
+		err = s.attachDocumentInfo(r, items)
+	}
 	return items[0], err
 }
 
@@ -917,6 +1018,7 @@ func scanEmployee(row interface{ Scan(...any) error }) (Employee, error) {
 	if err != nil {
 		return item, err
 	}
+	item.Honorary, item.Minijob = item.EmploymentType == "honorary", item.EmploymentType == "minijob"
 	_ = json.Unmarshal([]byte(quals), &item.Qualifications)
 	if item.Qualifications == nil {
 		item.Qualifications = []Qualification{}

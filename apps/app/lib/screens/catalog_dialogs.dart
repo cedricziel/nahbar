@@ -83,9 +83,17 @@ class _ServiceTypeDialogState extends State<ServiceTypeDialog>
       ? widget.existing!.category
       : ServiceType.categories.keys.first;
   late bool active = widget.existing?.active ?? true;
+  late bool perVisit = widget.existing?.perVisit ?? false;
+  late String? addonId = widget.existing?.addonServiceTypeId;
   DateTime validFrom = DateTime.now();
 
   bool get editing => widget.existing != null;
+
+  /// The flat services another service may name as its add-on.
+  Map<String, String> get addonOptions => {
+    for (final s in appState.serviceTypes)
+      if (s.perVisit && s.active && s.id != widget.existing?.id) s.id: s.name,
+  };
 
   @override
   void dispose() {
@@ -112,10 +120,47 @@ class _ServiceTypeDialogState extends State<ServiceTypeDialog>
           cents!,
           active: active,
           code: code.text.trim(),
-          unit: existing?.unit ?? 'hour',
+          unit: perVisit ? 'Einsatz' : _timedUnit(existing),
+          perVisit: perVisit,
+          addonServiceTypeId: perVisit ? null : addonId,
+          addonServiceTypeName: perVisit ? null : addonOptions[addonId],
         );
         return appState.saveServiceType(service, validFrom: validFrom);
       },
+    );
+  }
+
+  String _timedUnit(ServiceType? existing) =>
+      existing == null || existing.perVisit ? 'hour' : existing.unit;
+
+  Widget _addonField() {
+    final options = addonOptions;
+    if (options.isEmpty) {
+      return const Text(
+        'Lege zuerst eine Leistung mit der Abrechnungsart „pauschal je Einsatz“ an, um sie hier als Zusatzleistung zu wählen.',
+        style: AppText.small,
+      );
+    }
+    const label = 'Zusatzleistung je Einsatz';
+    final error = fieldError('addonServiceTypeId');
+    void choose(String? v) => setState(() => addonId = v);
+    // Up to five choices stay a dropdown; more need the search.
+    if (options.length <= 5) {
+      return dropdownField<String?>(
+        label: label,
+        value: addonId,
+        options: {null: 'Keine', ...options},
+        errorText: error,
+        onChanged: choose,
+      );
+    }
+    return SearchSelect<String>(
+      label: label,
+      value: addonId,
+      options: options,
+      clearLabel: 'Keine',
+      errorText: error,
+      onChanged: choose,
     );
   }
 
@@ -142,12 +187,20 @@ class _ServiceTypeDialogState extends State<ServiceTypeDialog>
           errorText: fieldError('category'),
           onChanged: (v) => setState(() => category = v ?? category),
         ),
+        dropdownField<bool>(
+          label: 'Abrechnungsart',
+          value: perVisit,
+          options: const {false: 'nach Zeit', true: 'pauschal je Einsatz'},
+          errorText: fieldError('billingUnit'),
+          onChanged: (v) => setState(() => perVisit = v ?? perVisit),
+        ),
         textField(
           price,
-          'Preis pro Stunde in €',
+          perVisit ? 'Preis je Einsatz in €' : 'Preis pro Stunde in €',
           errorText: fieldError('priceCents'),
           keyboard: const TextInputType.numberWithOptions(decimal: true),
         ),
+        if (!perVisit) _addonField(),
         DateField(
           label: 'Preis gültig ab',
           value: validFrom,

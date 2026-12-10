@@ -17,6 +17,8 @@ import 'download.dart';
 import 'file_saver.dart';
 import 'import_model.dart';
 import 'models.dart';
+import 'employee_document_model.dart';
+import 'personnel_model.dart';
 import 'notice_model.dart';
 import 'open_demand_model.dart';
 import 'modules_model.dart';
@@ -282,7 +284,10 @@ class AppState extends ChangeNotifier implements ImportService {
           }),
         ),
       // Settings show the master data; invoices need the bank details.
-      if (!client && (mayOpen(access, '/settings') || readsBankDetails))
+      if (!client &&
+          (mayOpen(access, '/settings') ||
+              readsBankDetails ||
+              can('mitarbeitende.bearbeiten')))
         _api.tenantSettings().then(
           (settings) => updates.add(() {
             tenantProfile = settings.profile;
@@ -1866,6 +1871,7 @@ class AppState extends ChangeNotifier implements ImportService {
               'Storno: ${l.description}',
               -l.minutes,
               l.unitPriceCents,
+              visits: l.visits == null ? null : -l.visits!,
             ),
         ],
       ),
@@ -1935,6 +1941,31 @@ class AppState extends ChangeNotifier implements ImportService {
       return;
     }
     await _save('tenant-profile', () => _api.saveTenantProfile(profile), apply);
+  }
+
+  /// Sets the full-time weekly hours of the tenant. The API allows 10 to 48
+  /// hours; a refusal is thrown as [ApiError].
+  Future<void> saveFullTimeHours(double hours) async {
+    TenantProfile withHours(TenantProfile base) => TenantProfile(
+      name: base.name,
+      slug: base.slug,
+      street: base.street,
+      zip: base.zip,
+      city: base.city,
+      phone: base.phone,
+      email: base.email,
+      fullTimeWeeklyHours: hours,
+    );
+    if (!connected) {
+      tenantProfile = withHours(tenantProfile);
+      notifyListeners();
+      return;
+    }
+    await _save(
+      'full-time-hours',
+      () => _api.saveFullTimeHours(hours),
+      (saved) => tenantProfile = saved,
+    );
   }
 
   /// Stores the details printed on invoices and dunning letters. The API
@@ -2360,15 +2391,11 @@ class AppState extends ChangeNotifier implements ImportService {
     Uint8List? file,
   }) async {
     final visit = visits.where((v) => v.id == id).firstOrNull;
-    final user = currentUser;
-    if (visit == null || user == null) {
+    if (visit == null || currentUser == null) {
       throw const ApiError('Der Einsatz ist auf diesem Gerät nicht geladen.');
     }
-    if (!_pending.add(id)) {
-      throw const ApiError('Diese Änderung wird bereits gespeichert.');
-    }
-    try {
-      final mutation = QueuedMutation(
+    return _enqueue(
+      QueuedMutation(
         key: const Uuid().v4(),
         action: action,
         visitId: id,
@@ -2379,7 +2406,19 @@ class AppState extends ChangeNotifier implements ImportService {
           ...payload,
         },
         queuedAt: DateTime.now(),
-      );
+      ),
+      file: file,
+    );
+  }
+
+  /// Queues [mutation], shows its effect and sends it when the network allows.
+  Future<void> _enqueue(QueuedMutation mutation, {Uint8List? file}) async {
+    final id = mutation.visitId;
+    final user = currentUser!;
+    if (!_pending.add(id)) {
+      throw const ApiError('Diese Änderung wird bereits gespeichert.');
+    }
+    try {
       if (file != null && !await _store.saveFile(user.id, mutation.key, file)) {
         throw const ApiError(
           'Die Datei passt nicht mehr in den Speicher dieses Geräts. '
@@ -2411,10 +2450,80 @@ class AppState extends ChangeNotifier implements ImportService {
     }
   }
 
+  /// Signs the approved [statement] with the PNG data URL [signatureData].
+  /// Without a connection the signature is queued, the statement counts as
+  /// signed at once and the server hears of it, with the day it was signed,
+  /// as soon as the network is back.
+  Future<void> signStatement(
+    TravelStatement statement,
+    String signatureData,
+  ) async {
+    if (!connected) {
+      statement
+        ..signatureState = 'signed'
+        ..signedAt = DateTime.now();
+      notifyListeners();
+      return;
+    }
+    if (currentUser == null) {
+      throw const ApiError('Nicht angemeldet.');
+    }
+    await _enqueue(
+      QueuedMutation(
+        key: const Uuid().v4(),
+        action: VisitAction.statementSignature,
+        visitId: statement.id,
+        clientName: 'Fahrtkosten ${statement.period}',
+        visitStart: statement.month ?? DateTime.now(),
+        payload: {
+          'timestamp': DateTime.now().toUtc().toIso8601String(),
+          'signature': signatureData,
+        },
+        queuedAt: DateTime.now(),
+      ),
+    );
+  }
+
+  /// The approved statements of the signed-in employee that still wait for
+  /// their signature.
+  List<TravelStatement> get statementsToSign {
+    final employeeId = currentUser?.employeeId;
+    return [
+      for (final s in statements)
+        if (s.signatureOpen && (!connected || s.employeeId == employeeId)) s,
+    ];
+  }
+
+  /// The trips of [statement]: its employee's complete trips of its month.
+  List<Trip> tripsOf(TravelStatement statement) {
+    final month = statement.month;
+    if (month == null) return const [];
+    return [
+      for (final t in trips)
+        if (t.employeeName == statement.employeeName &&
+            t.status == 'complete' &&
+            t.date.year == month.year &&
+            t.date.month == month.month)
+          t,
+    ];
+  }
+
   /// Applies the queued captures to the visits as they were loaded, so the
   /// user keeps seeing what they did while the server has not heard of it.
   void _overlayQueue() {
     for (final mutation in queue) {
+      if (mutation.action == VisitAction.statementSignature) {
+        final signed = statements
+            .where((s) => s.id == mutation.visitId)
+            .firstOrNull;
+        if (signed != null) {
+          signed
+            ..signatureState = 'signed'
+            ..signedAt = DateTime.parse(mutation.payload['timestamp'] as String)
+                .toLocal();
+        }
+        continue;
+      }
       final index = visits.indexWhere((v) => v.id == mutation.visitId);
       if (index < 0) continue;
       final visit = visits[index];
@@ -2510,7 +2619,11 @@ class AppState extends ChangeNotifier implements ImportService {
           ),
         );
         await _store.deleteFile(user.id, mutation.key);
-        await _reloadVisit(mutation.visitId);
+        if (mutation.action == VisitAction.statementSignature) {
+          await _reloadStatements();
+        } else {
+          await _reloadVisit(mutation.visitId);
+        }
       }
       queue.remove(mutation);
       _overlayQueue();
@@ -2520,6 +2633,13 @@ class AppState extends ChangeNotifier implements ImportService {
   }
 
   Future<void> _send(QueuedMutation mutation, ApiUser user) async {
+    if (mutation.action == VisitAction.statementSignature) {
+      final statement = await _api.sendStatementSignature(mutation);
+      if (identical(currentUser, user)) {
+        _replace(statements, (s) => s.id == mutation.visitId, statement);
+      }
+      return;
+    }
     if (mutation.action != VisitAction.attachment) {
       final visit = await _api.sendVisitMutation(mutation);
       if (identical(currentUser, user)) {
@@ -2548,6 +2668,14 @@ class AppState extends ChangeNotifier implements ImportService {
         status >= 400 &&
         status < 500 &&
         !const {401, 408, 429}.contains(status);
+  }
+
+  Future<void> _reloadStatements() async {
+    try {
+      _replaceAll(statements, await _api.statements());
+    } on ApiError {
+      // The next full load brings them back.
+    }
   }
 
   Future<void> _reloadVisit(String id) async {
@@ -3070,6 +3198,84 @@ class AppState extends ChangeNotifier implements ImportService {
   Future<void> downloadClientDocument(String clientId, String documentId) =>
       download('/clients/$clientId/documents/$documentId');
 
+  /// The documents of an employee; demo mode keeps none.
+  Future<List<EmployeeDocument>> employeeDocuments(String employeeId) async =>
+      connected ? _api.employeeDocuments(employeeId) : const [];
+
+  /// Files a document and refreshes the employee, whose reminders change with it.
+  Future<void> uploadEmployeeDocument(
+    String employeeId, {
+    required String kind,
+    required DateTime checkedOn,
+    DateTime? validUntil,
+    String note = '',
+    String? filename,
+    Uint8List? bytes,
+  }) async {
+    if (!connected) {
+      throw const ApiError(
+        'Dokumente lassen sich nur mit verbundener API ablegen.',
+      );
+    }
+    await _api.uploadEmployeeDocument(
+      employeeId,
+      kind: kind,
+      checkedOn: checkedOn,
+      validUntil: validUntil,
+      note: note,
+      filename: filename,
+      bytes: bytes,
+    );
+    await refresh();
+  }
+
+  Future<void> downloadEmployeeDocument(String employeeId, String id) =>
+      download('/employees/$employeeId/documents/$id');
+
+  Future<void> deleteEmployeeDocument(String employeeId, String id) async {
+    if (!connected) {
+      throw const ApiError('Dokumente lassen sich nur mit API löschen.');
+    }
+    await _api.deleteEmployeeDocument(employeeId, id);
+    await refresh();
+  }
+
+  /// The review intervals per kind; demo mode shows the defaults.
+  Future<List<DocumentInterval>> documentIntervals() async => connected
+      ? _api.documentIntervals()
+      : [
+          for (final kind in employeeDocumentKinds.keys)
+            DocumentInterval(
+              kind: kind,
+              months:
+                  kind == 'fuehrerschein' ||
+                      kind == 'fuehrungszeugnis' ||
+                      kind == 'erste_hilfe'
+                  ? 24
+                  : null,
+              defaultMonths:
+                  kind == 'fuehrerschein' ||
+                      kind == 'fuehrungszeugnis' ||
+                      kind == 'erste_hilfe'
+                  ? 24
+                  : null,
+            ),
+        ];
+
+  Future<void> setDocumentInterval(
+    String kind, {
+    int? months,
+    bool reset = false,
+  }) async {
+    if (!connected) {
+      throw const ApiError(
+        'Prüfabstände lassen sich nur mit verbundener API ändern.',
+      );
+    }
+    await _api.setDocumentInterval(kind, months: months, reset: reset);
+    await refresh();
+  }
+
   /// Saves everything stored about the person as a ZIP (Art. 15 DSGVO).
   Future<void> downloadPersonalData(PersonKind kind, String id) =>
       download('/${kind.path}/$id/export');
@@ -3156,6 +3362,26 @@ class AppState extends ChangeNotifier implements ImportService {
     return null;
   }
 
+  /// Stores the personnel record of the employee [employeeId]. The API
+  /// validates it; a refusal is thrown as [ApiError].
+  Future<void> saveEmployeePersonnel(
+    String employeeId,
+    Personnel personnel,
+  ) async {
+    void apply(Employee saved) =>
+        _replace(employees, (x) => x.id == employeeId, saved);
+    if (!connected) {
+      employees.firstWhere((x) => x.id == employeeId).personnel = personnel;
+      notifyListeners();
+      return;
+    }
+    await _save(
+      'employee-personnel-$employeeId',
+      () => _api.saveEmployeePersonnel(employeeId, personnel),
+      apply,
+    );
+  }
+
   /// Creates [s] when no service type with its id exists, otherwise updates
   /// it; a changed price applies from [validFrom].
   Future<void> saveServiceType(ServiceType s, {DateTime? validFrom}) async {
@@ -3194,6 +3420,14 @@ class AppState extends ChangeNotifier implements ImportService {
           unit: s.unit,
           nextPriceCents: scheduled ? s.priceCents : current.nextPriceCents,
           nextValidFrom: scheduled ? from : current.nextValidFrom,
+          perVisit: s.perVisit,
+          addonServiceTypeId: s.addonServiceTypeId,
+          addonServiceTypeName: s.addonServiceTypeId == null
+              ? null
+              : serviceTypes
+                    .where((x) => x.id == s.addonServiceTypeId)
+                    .map((x) => x.name)
+                    .firstOrNull,
         ),
       );
     }

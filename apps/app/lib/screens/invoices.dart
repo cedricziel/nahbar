@@ -983,9 +983,7 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                                         SizedBox(
                                           width: 80,
                                           child: Text(
-                                            l.carryover
-                                                ? ''
-                                                : '${l.quantity.toStringAsFixed(1).replaceAll('.', ',')} h',
+                                            l.carryover ? '' : l.quantityLabel,
                                             style: const TextStyle(
                                               fontSize: 12,
                                             ),

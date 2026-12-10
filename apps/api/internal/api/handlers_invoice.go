@@ -175,10 +175,29 @@ type billableGroup struct {
 	Minutes   int
 	Count     int
 	Unsigned  int
+	// Flat marks a group billed per visit: Quantity visits at Price, whatever
+	// their duration. An add-on group counts no visits of its own (Count 0).
+	Flat     bool
+	Quantity int
 }
 
 func (g billableGroup) amountCents() int {
+	if g.Flat {
+		return g.Quantity * g.Price
+	}
 	return int(math.Round(float64(g.Minutes) * float64(g.Price) / 60.0))
+}
+
+// firstOfPair is the condition on visits v that makes a visit count once: it
+// is no part of a double staffing, or the first of the completed visits of
+// its pair. A flat price or add-on is due once per visit, not per carer.
+const firstOfPair = `(v.staffing_pair_key IS NULL OR NOT EXISTS (
+	SELECT 1 FROM visits p WHERE p.tenant_id=v.tenant_id AND p.staffing_pair_key=v.staffing_pair_key
+	  AND p.status=v.status AND p.id < v.id))`
+
+// addonPrice is the price of the add-on service s names on the day of visit v.
+func addonPrice() string {
+	return `service_price_at(s.addon_service_type_id, (v.planned_start AT TIME ZONE '` + zone.Name() + `')::date)`
 }
 
 // billingPlan is what an invoice for a client and period would contain.
@@ -289,6 +308,7 @@ func (e actionEnv) planInvoice(req generateInvoiceRequest) (billingPlan, *action
 		       COUNT(*)::int, COUNT(*) FILTER (WHERE v.signature_data='')::int
 		FROM visits v JOIN service_types s ON s.id=v.service_type_id
 		WHERE v.tenant_id=$1 AND v.client_id=$2 AND v.status='completed' AND (`+visits+`)
+		  AND s.billing_unit='minutes'
 		  AND v.planned_start >= $3 AND v.planned_start < $4
 		GROUP BY v.service_type_id, s.name, v.staffing_pair_key IS NULL, v.price_cents
 		ORDER BY s.name, v.staffing_pair_key IS NULL DESC, v.price_cents`, c.TenantID, req.ClientID, start, end.AddDate(0, 0, 1))
@@ -305,12 +325,56 @@ func (e actionEnv) planInvoice(req generateInvoiceRequest) (billingPlan, *action
 		plan.Groups = append(plan.Groups, g)
 	}
 	rows.Close()
+	flat, err := e.flatLines(plan)
+	if err != nil {
+		return billingPlan{}, refuse(http.StatusInternalServerError, "could not load flat services")
+	}
+	plan.Groups = append(plan.Groups, flat...)
 	outages, err := e.outageLines(plan)
 	if err != nil {
 		return billingPlan{}, refuse(http.StatusInternalServerError, "could not load outages")
 	}
 	plan.Groups = append(plan.Groups, outages...)
 	return plan, nil
+}
+
+// flatLines gives the visits the plan bills their flat lines: first the
+// visits of a service billed per visit, then the add-on services of the
+// services by time, each one line per service and price. A visit of a double
+// staffing counts once. An outage triggers no add-on.
+func (e actionEnv) flatLines(plan billingPlan) ([]billableGroup, error) {
+	rows, err := e.Q.Query(e.Ctx, `
+		SELECT g.service_id, g.name, g.price, g.quantity, g.visits, g.unsigned FROM (
+			SELECT 1 AS part, v.service_type_id::text AS service_id, s.name AS name, v.price_cents AS price,
+			       COUNT(*) FILTER (WHERE `+firstOfPair+`)::int AS quantity, COUNT(*)::int AS visits,
+			       COUNT(*) FILTER (WHERE v.signature_data='')::int AS unsigned
+			FROM visits v JOIN service_types s ON s.id=v.service_type_id
+			WHERE v.tenant_id=$1 AND v.client_id=$2 AND v.status='completed' AND (`+plan.visits+`)
+			  AND s.billing_unit='per_visit' AND v.planned_start >= $3 AND v.planned_start < $4
+			GROUP BY v.service_type_id, s.name, v.price_cents
+			UNION ALL
+			SELECT 2, s.addon_service_type_id::text, a.name, `+addonPrice()+`,
+			       COUNT(*)::int, 0, 0
+			FROM visits v JOIN service_types s ON s.id=v.service_type_id
+			JOIN service_types a ON a.id=s.addon_service_type_id
+			WHERE v.tenant_id=$1 AND v.client_id=$2 AND v.status='completed' AND (`+plan.visits+`)
+			  AND s.billing_unit='minutes' AND `+firstOfPair+` AND v.planned_start >= $3 AND v.planned_start < $4
+			GROUP BY s.addon_service_type_id, a.name, `+addonPrice()+`) g
+		WHERE g.quantity > 0
+		ORDER BY g.part, g.name, g.price`, e.Claims.TenantID, plan.ClientID, plan.Start, plan.End.AddDate(0, 0, 1))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []billableGroup
+	for rows.Next() {
+		g := billableGroup{Flat: true}
+		if err := rows.Scan(&g.ServiceID, &g.Name, &g.Price, &g.Quantity, &g.Count, &g.Unsigned); err != nil {
+			return nil, err
+		}
+		out = append(out, g)
+	}
+	return out, rows.Err()
 }
 
 // outageLines gives each outage the plan bills its own line, at the price of
@@ -358,10 +422,14 @@ func (s *Server) billablePreview(w http.ResponseWriter, r *http.Request) {
 	}
 	lines := make([]map[string]any, 0, len(plan.Groups))
 	for _, g := range plan.Groups {
-		lines = append(lines, map[string]any{
+		line := map[string]any{
 			"description": g.Name, "quantityMinutes": g.Minutes, "unitPriceCents": g.Price,
 			"amountCents": g.amountCents(), "visitCount": g.Count,
-		})
+		}
+		if g.Flat {
+			line["quantity"] = g.Quantity
+		}
+		lines = append(lines, line)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"clientId": plan.ClientID, "payerId": plan.PayerID,
@@ -407,18 +475,25 @@ func (e actionEnv) generateInvoice(req generateInvoiceRequest) (Invoice, *action
 		return Invoice{}, refuse(http.StatusInternalServerError, "could not create invoice")
 	}
 	for i, g := range plan.Groups {
+		var quantity *int
+		if g.Flat {
+			quantity = &g.Quantity
+		}
 		_, err = e.Q.Exec(e.Ctx, `
 			INSERT INTO invoice_lines (tenant_id, invoice_id, service_type_id, description, quantity_minutes,
-				unit_price_cents, amount_cents, line_no)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
-			c.TenantID, invoiceID, g.ServiceID, g.Name, g.Minutes, g.Price, g.amountCents(), i+1)
+				unit_price_cents, amount_cents, line_no, quantity)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+			c.TenantID, invoiceID, g.ServiceID, g.Name, g.Minutes, g.Price, g.amountCents(), i+1, quantity)
 		if err != nil {
 			return Invoice{}, refuse(http.StatusInternalServerError, "could not create invoice line")
 		}
 	}
 	_, err = e.Q.Exec(e.Ctx, `
-		UPDATE visits v SET invoice_id=$1, billed_minutes=`+billedMinutes+`
-		WHERE v.tenant_id=$2 AND v.client_id=$3 AND (`+plan.visits+`)
+		UPDATE visits v SET invoice_id=$1, billed_minutes=`+billedMinutes+`,
+			addon_cents=CASE WHEN s.addon_service_type_id IS NULL THEN NULL
+			                 WHEN v.status='completed' AND `+firstOfPair+` THEN `+addonPrice()+` ELSE 0 END
+		FROM service_types s
+		WHERE s.id=v.service_type_id AND v.tenant_id=$2 AND v.client_id=$3 AND (`+plan.visits+`)
 		  AND v.planned_start >= $4 AND v.planned_start < $5`,
 		invoiceID, c.TenantID, req.ClientID, plan.Start, plan.End.AddDate(0, 0, 1))
 	if err != nil {
@@ -712,9 +787,9 @@ func (s *Server) cancelInvoice(w http.ResponseWriter, r *http.Request) {
 	for i, l := range lines {
 		_, err = s.q(r).Exec(r.Context(), `
 			INSERT INTO invoice_lines (tenant_id, invoice_id, description, quantity_minutes, unit_price_cents,
-				amount_cents, line_no)
-			VALUES ($1,$2,$3,$4,$5,$6,$7)`,
-			c.TenantID, stornoID, "Storno: "+l.Description, -l.QuantityMinutes, l.UnitPriceCents, -l.AmountCents, i+1)
+				amount_cents, line_no, quantity)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+			c.TenantID, stornoID, "Storno: "+l.Description, -l.QuantityMinutes, l.UnitPriceCents, -l.AmountCents, i+1, negated(l.Quantity))
 		if err != nil {
 			fail(w, http.StatusInternalServerError, "could not create credit note line")
 			return
@@ -730,7 +805,7 @@ func (s *Server) cancelInvoice(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Release the visits so a corrected invoice can be generated.
-	if _, err := s.q(r).Exec(r.Context(), `UPDATE visits SET invoice_id=NULL, billed_minutes=NULL WHERE tenant_id=$1 AND invoice_id=$2`, c.TenantID, id); err != nil {
+	if _, err := s.q(r).Exec(r.Context(), `UPDATE visits SET invoice_id=NULL, billed_minutes=NULL, addon_cents=NULL WHERE tenant_id=$1 AND invoice_id=$2`, c.TenantID, id); err != nil {
 		fail(w, http.StatusInternalServerError, "could not release visits")
 		return
 	}
@@ -775,7 +850,7 @@ func writePDF(w http.ResponseWriter, filename string, body []byte) {
 
 func (e actionEnv) invoiceLines(invoiceID string) ([]InvoiceLine, error) {
 	rows, err := e.Q.Query(e.Ctx, `
-		SELECT id::text, description, quantity_minutes, unit_price_cents, amount_cents, line_no
+		SELECT id::text, description, quantity_minutes, quantity, unit_price_cents, amount_cents, line_no
 		FROM invoice_lines WHERE tenant_id=$1 AND invoice_id=$2 ORDER BY line_no`, e.Claims.TenantID, invoiceID)
 	if err != nil {
 		return nil, err
@@ -784,7 +859,7 @@ func (e actionEnv) invoiceLines(invoiceID string) ([]InvoiceLine, error) {
 	lines := make([]InvoiceLine, 0, 8)
 	for rows.Next() {
 		var l InvoiceLine
-		if err := rows.Scan(&l.ID, &l.Description, &l.QuantityMinutes, &l.UnitPriceCents, &l.AmountCents, &l.LineNo); err != nil {
+		if err := rows.Scan(&l.ID, &l.Description, &l.QuantityMinutes, &l.Quantity, &l.UnitPriceCents, &l.AmountCents, &l.LineNo); err != nil {
 			return nil, err
 		}
 		lines = append(lines, l)
@@ -834,6 +909,16 @@ func decodeOptional(r *http.Request, v any) error {
 		return nil
 	}
 	return err
+}
+
+// negated is the count of a credit note line: the invoice's count reversed, or
+// none for a line by time.
+func negated(quantity *int) *int {
+	if quantity == nil {
+		return nil
+	}
+	n := -*quantity
+	return &n
 }
 
 // deDay formats a timestamp as a German calendar date.

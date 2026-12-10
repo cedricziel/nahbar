@@ -127,6 +127,11 @@ var routes = []route{
 	{Method: "POST", Pattern: "/api/v1/employees/{id}/wages", Roles: office, Kind: "employee"},
 	{Method: "DELETE", Pattern: "/api/v1/employees/{id}/wages/{wageId}", Roles: office, Kind: "employee"},
 	{Method: "GET", Pattern: "/api/v1/employees/{id}/export", Roles: officePDL, Kind: "employee"},
+	{Method: "GET", Pattern: "/api/v1/employees/{id}/documents", Roles: officePDL, Kind: "employee"},
+	{Method: "POST", Pattern: "/api/v1/employees/{id}/documents", Roles: office, Kind: "employee"},
+	{Method: "GET", Pattern: "/api/v1/employees/{id}/documents/{documentId}", Roles: officePDL, Kind: "employee"},
+	{Method: "PUT", Pattern: "/api/v1/employees/{id}/documents/{documentId}", Roles: office, Kind: "employee"},
+	{Method: "DELETE", Pattern: "/api/v1/employees/{id}/documents/{documentId}", Roles: office, Kind: "employee"},
 	{Method: "GET", Pattern: "/api/v1/employees/{id}/erasure", Roles: officePDL, Kind: "employee"},
 	{Method: "POST", Pattern: "/api/v1/employees/{id}/erasure", Roles: officePDL, Kind: "employee"},
 
@@ -141,6 +146,9 @@ var routes = []route{
 	{Method: "GET", Pattern: "/api/v1/tenant"},
 	{Method: "PUT", Pattern: "/api/v1/tenant", Roles: []string{"office"}},
 	{Method: "PUT", Pattern: "/api/v1/tenant/retention", Roles: []string{"office"}},
+	{Method: "PUT", Pattern: "/api/v1/tenant/full-time-hours", Roles: []string{"office"}},
+	{Method: "GET", Pattern: "/api/v1/tenant/document-intervals", Roles: []string{"office"}},
+	{Method: "PUT", Pattern: "/api/v1/tenant/document-intervals", Roles: []string{"office"}},
 	{Method: "PUT", Pattern: "/api/v1/tenant/profile", Roles: []string{"office"}},
 	{Method: "PUT", Pattern: "/api/v1/tenant/device-approval", Roles: []string{"office"}},
 
@@ -235,6 +243,8 @@ var routes = []route{
 
 	{Method: "GET", Pattern: "/api/v1/mileage-rates"},
 	{Method: "POST", Pattern: "/api/v1/mileage-rates", Roles: officePDL},
+	{Method: "GET", Pattern: "/api/v1/settings/client-choices/{kind}", Roles: []string{"office", "pdl", "teamlead", "client"}},
+	{Method: "PUT", Pattern: "/api/v1/settings/client-choices/{kind}", Roles: officePDL},
 	{Method: "GET", Pattern: "/api/v1/budget-rates", Roles: officePDL},
 	{Method: "POST", Pattern: "/api/v1/budget-rates", Roles: officePDL},
 
@@ -270,7 +280,7 @@ func (r route) deniedRoles() []string {
 // path fills the URL parameters: {id}, {deliveryId}, {deviceId}, {paymentId} and {adjustmentId} with id, {level} and
 // {version} with 1, {entity} with client (the Kind of the history routes).
 func (r route) path(id string) string {
-	return strings.NewReplacer("{id}", id, "{deliveryId}", id, "{deviceId}", id, "{paymentId}", id, "{adjustmentId}", id, "{level}", "1", "{version}", "1", "{entity}", "client").Replace(r.Pattern)
+	return strings.NewReplacer("{id}", id, "{deliveryId}", id, "{deviceId}", id, "{paymentId}", id, "{adjustmentId}", id, "{level}", "1", "{version}", "1", "{entity}", "client", "{kind}", "task").Replace(r.Pattern)
 }
 
 func TestRouteTableMatchesRouter(t *testing.T) {

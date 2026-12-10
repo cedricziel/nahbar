@@ -14,8 +14,11 @@ import '../nahbar_table.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'employee_dialog.dart';
+import 'employee_personnel.dart';
 import 'import_wizard.dart';
 import 'personal_data.dart';
+import '../employee_document_model.dart';
+import 'employee_documents.dart';
 import 'history.dart';
 import 'vacation.dart' show showAbsenceDialog;
 
@@ -28,6 +31,7 @@ class EmployeesPage extends StatefulWidget {
 
 class _EmployeesPageState extends State<EmployeesPage> {
   String? _team;
+  bool _reminderDue = false;
 
   @override
   Widget build(BuildContext context) =>
@@ -66,8 +70,16 @@ class _EmployeesPageState extends State<EmployeesPage> {
             onChanged: (team) => setState(() => _team = team),
           ),
         ),
+        StatusChip.filter(
+          'Wiedervorlage fällig',
+          NahbarColors.amber,
+          selected: _reminderDue,
+          onSelected: (value) => setState(() => _reminderDue = value),
+        ),
       ],
-      pageFilter: (employee) => _team == null || employee.team == _team,
+      pageFilter: (employee) =>
+          (_team == null || employee.team == _team) &&
+          (!_reminderDue || employee.documentReminders.isNotEmpty),
       export: _employeesCsv,
       summary: (rows) => ['Gesamt: ${rows.length} Personen'],
       onRowTap: (context, employee) =>
@@ -261,6 +273,18 @@ final _employeeColumns = [
               )
             else
               StatusChip(q, NahbarColors.violet),
+          for (final reminder in e.documentReminders)
+            StatusChip(
+              reminder.label,
+              NahbarColors.amber,
+              key: Key('reminder-${e.id}-${reminder.kind}'),
+            ),
+          for (final kind in e.missingProofs)
+            StatusChip(
+              missingProofLabel(kind),
+              NahbarColors.amber,
+              key: Key('missing-proof-${e.id}-$kind'),
+            ),
         ],
       );
     },
@@ -427,7 +451,7 @@ class EmployeeDetailPage extends StatelessWidget {
                               ),
                             ),
                             Text(
-                              '${e.team} · ${e.employmentLabel} · ${e.weeklyHours.toStringAsFixed(0)} h/Woche',
+                              '${e.team} · ${e.employmentLabel} · ${weeklyHoursWithShare(e.weeklyHours, appState.tenantProfile.fullTimeWeeklyHours)}/Woche',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: AppText.small,
@@ -566,6 +590,14 @@ class EmployeeDetailPage extends StatelessWidget {
                                 value: e.qualifications.join(', '),
                                 icon: Icons.workspace_premium_outlined,
                               ),
+                              if (e.documentReminders.isNotEmpty ||
+                                  e.missingProofs.isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.only(
+                                    top: AppSpacing.sm,
+                                  ),
+                                  child: DocumentWarningChips(employee: e),
+                                ),
                             ],
                           ),
                         );
@@ -661,6 +693,14 @@ class EmployeeDetailPage extends StatelessWidget {
                     if (appState.can('verguetung.lesen')) ...[
                       const SizedBox(height: AppSpacing.lg),
                       EmployeeWagesSection(employeeId: e.id),
+                    ],
+                    if (showsPersonnel(e)) ...[
+                      const SizedBox(height: AppSpacing.lg),
+                      EmployeePersonnelSection(employee: e),
+                    ],
+                    if (appState.can('personalakte.lesen')) ...[
+                      const SizedBox(height: AppSpacing.lg),
+                      EmployeeDocumentsSection(employee: e, state: appState),
                     ],
                     const SizedBox(height: AppSpacing.lg),
                     SectionCard(

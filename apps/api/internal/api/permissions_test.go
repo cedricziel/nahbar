@@ -88,6 +88,11 @@ var legacyRoutes = []legacyRoute{
 	{"POST", "/import/employees", officePDL, "mitarbeitende.bearbeiten"},
 	{"GET", "/employees/{id}", nil, ""},
 	{"PUT", "/employees/{id}", officePDL, "mitarbeitende.bearbeiten"},
+	{"GET", "/employees/{id}/documents", officePDL, "personalakte.lesen"},
+	{"POST", "/employees/{id}/documents", officeOnly, "personalakte.bearbeiten"},
+	{"GET", "/employees/{id}/documents/{documentId}", officePDL, "personalakte.lesen"},
+	{"PUT", "/employees/{id}/documents/{documentId}", officeOnly, "personalakte.bearbeiten"},
+	{"DELETE", "/employees/{id}/documents/{documentId}", officeOnly, "personalakte.bearbeiten"},
 	{"GET", "/employees/{id}/wages", officeOnly, "verguetung.lesen"},
 	{"POST", "/employees/{id}/wages", officeOnly, "verguetung.bearbeiten"},
 	{"DELETE", "/employees/{id}/wages/{wageId}", officeOnly, "verguetung.bearbeiten"},
@@ -108,6 +113,9 @@ var legacyRoutes = []legacyRoute{
 	{"PUT", "/tenant/retention", officeOnly, "mandant.verwalten"},
 	{"PUT", "/tenant/profile", officeOnly, "mandant.verwalten"},
 	{"PUT", "/tenant/device-approval", officeOnly, "mandant.verwalten"},
+	{"PUT", "/tenant/full-time-hours", officeOnly, "mandant.verwalten"},
+	{"GET", "/tenant/document-intervals", officeOnly, "mandant.verwalten"},
+	{"PUT", "/tenant/document-intervals", officeOnly, "mandant.verwalten"},
 	{"GET", "/modules", nil, ""},
 	{"PUT", "/modules/{key}", officeOnly, "module.verwalten"},
 	{"GET", "/permissions", nil, ""},
@@ -219,6 +227,8 @@ var legacyRoutes = []legacyRoute{
 
 	{"GET", "/mileage-rates", nil, ""},
 	{"POST", "/mileage-rates", officePDL, "kilometersaetze.festlegen"},
+	{"GET", "/settings/client-choices/{kind}", []string{"office", "pdl", "teamlead", "client"}, "klienten.lesen"},
+	{"PUT", "/settings/client-choices/{kind}", officePDL, "kataloge.bearbeiten"},
 	{"GET", "/budget-rates", officePDL, "kataloge.bearbeiten"},
 	{"POST", "/budget-rates", officePDL, "kataloge.bearbeiten"},
 	{"POST", "/clients/{id}/budget-adjustments", officePDL, "klienten.bearbeiten"},
@@ -367,5 +377,35 @@ func TestEffectiveGrantsTakeTheWidestScope(t *testing.T) {
 	}
 	if got := effectiveGrants("kunde", "unbekannt"); len(got) != len(systemRoleGrantsMap["kunde"]) {
 		t.Errorf("unknown role changed the grants: %v", got)
+	}
+}
+
+// The personnel record is a health datum and bank data: only the office
+// templates may change it, the PDL may read it, nobody else sees it.
+func TestPersonnelPermissionsPerRoleTemplate(t *testing.T) {
+	for _, tc := range []struct {
+		role        string
+		read, write bool
+	}{
+		{"buero", true, true},
+		{"geschaeftsfuehrung", true, true},
+		{"verwaltung", true, true},
+		{"pdl", true, false},
+		{"teamleitung", false, false},
+		{"betreuungskraft", false, false},
+		{"kunde", false, false},
+	} {
+		g := effectiveGrants(tc.role)
+		if got := g.has("personalakte.lesen"); got != tc.read {
+			t.Errorf("%s: personalakte.lesen = %v, want %v", tc.role, got, tc.read)
+		}
+		if got := g.has("personalakte.bearbeiten"); got != tc.write {
+			t.Errorf("%s: personalakte.bearbeiten = %v, want %v", tc.role, got, tc.write)
+		}
+	}
+	for _, key := range []string{"personalakte.lesen", "personalakte.bearbeiten"} {
+		if permissionByKey[key].Module != "kern" {
+			t.Errorf("%s belongs to module %q, want kern", key, permissionByKey[key].Module)
+		}
 	}
 }
