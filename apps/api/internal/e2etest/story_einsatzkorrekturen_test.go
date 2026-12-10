@@ -24,7 +24,7 @@ func newAbsageWorld(t *testing.T, minutes int, publish bool, hours ...int) *absa
 	t.Helper()
 	office := login(t, baseURL(t), envOr("E2E_OFFICE_EMAIL", "demo@matthias.de"))
 	f := newFeldFixture(t, office, feldSpot{51.22, 6.78}, feldSpot{51.20, 6.75})
-	f.inLastMonth()
+	f.inLastMonth(t)
 	f.planFor(t, minutes, hours...)
 	if publish {
 		f.publish(t)
