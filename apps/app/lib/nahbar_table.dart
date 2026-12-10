@@ -12,6 +12,9 @@ import 'widgets.dart';
 /// A null [filterValue] disables filtering. With [filterValue] alone, options
 /// come from the full input list. Supply [filterOptions] for fixed values,
 /// using nonempty keys. [width] takes precedence over [flex] on wide layouts.
+/// Neighbouring columns with the same [group] share a heading band above the
+/// column headings; a narrow layout prefixes each label with its group.
+/// Columns of one group must all have a [width] or all use [flex].
 class NahbarTableColumn<T> {
   const NahbarTableColumn({
     required this.id,
@@ -23,6 +26,7 @@ class NahbarTableColumn<T> {
     this.alignment = Alignment.centerLeft,
     this.width,
     this.flex = 1,
+    this.group,
   });
 
   final String id;
@@ -34,6 +38,10 @@ class NahbarTableColumn<T> {
   final AlignmentGeometry alignment;
   final double? width;
   final int flex;
+  final String? group;
+
+  /// The label with its group in front, for layouts without a heading band.
+  String get fullLabel => group == null ? label : '$group · $label';
 }
 
 /// A scrollable table for a bounded viewport. [pageFilter] combines with the
@@ -220,7 +228,7 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
   }
 
   Widget _heading(NahbarTableColumn<T> column, {required bool compact}) {
-    final label = compact ? column.label : column.label.toUpperCase();
+    final label = compact ? column.fullLabel : column.label.toUpperCase();
     final text = Text(label, style: AppText.label);
     if (column.compare == null) return text;
     final active = _sortColumn == column;
@@ -278,7 +286,7 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   if (column.label.isNotEmpty)
-                    Text(column.label, style: AppText.label),
+                    Text(column.fullLabel, style: AppText.label),
                   Align(
                     alignment: column.alignment,
                     child: column.cell(context, row),
@@ -362,20 +370,74 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
     );
   }
 
-  Widget _columnHeaders({required bool compact}) => compact
-      ? Wrap(
-          spacing: AppSpacing.md,
-          children: [
-            for (final column in widget.columns)
-              if (column.compare != null) _heading(column, compact: true),
-          ],
-        )
-      : Row(
-          children: [
-            for (final column in widget.columns)
-              _cell(column, _heading(column, compact: false)),
-          ],
-        );
+  /// The heading band over runs of neighbouring columns of one group.
+  Widget _groupBand() {
+    final runs = <List<NahbarTableColumn<T>>>[];
+    for (final column in widget.columns) {
+      if (runs.isNotEmpty && runs.last.last.group == column.group) {
+        runs.last.add(column);
+      } else {
+        runs.add([column]);
+      }
+    }
+    return Row(
+      children: [
+        for (final run in runs)
+          if (run.first.group case final group?)
+            _groupCell(run, group)
+          else
+            for (final column in run) _cell(column, const SizedBox.shrink()),
+      ],
+    );
+  }
+
+  Widget _groupCell(List<NahbarTableColumn<T>> run, String group) {
+    assert(
+      run.every(
+        (column) => (column.width == null) == (run.first.width == null),
+      ),
+      'Columns of group "$group" mix a fixed width with flex',
+    );
+    final label = Container(
+      key: ValueKey('group-$group'),
+      padding: const EdgeInsets.only(top: AppSpacing.sm),
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: NahbarColors.border)),
+      ),
+      child: Text(group, style: AppText.label),
+    );
+    final width = run.first.width;
+    return width == null
+        ? Expanded(
+            flex: run.fold<int>(0, (sum, column) => sum + column.flex),
+            child: label,
+          )
+        : SizedBox(
+            width: run.fold<double>(0, (sum, column) => sum + column.width!),
+            child: label,
+          );
+  }
+
+  Widget _columnHeaders({required bool compact}) {
+    if (compact) {
+      return Wrap(
+        spacing: AppSpacing.md,
+        children: [
+          for (final column in widget.columns)
+            if (column.compare != null) _heading(column, compact: true),
+        ],
+      );
+    }
+    final headings = Row(
+      children: [
+        for (final column in widget.columns)
+          _cell(column, _heading(column, compact: false)),
+      ],
+    );
+    return widget.columns.any((column) => column.group != null)
+        ? Column(children: [_groupBand(), headings])
+        : headings;
+  }
 
   @override
   Widget build(BuildContext context) {
