@@ -197,6 +197,19 @@ func TestProofShowsTheAnfahrtOfVisitsNotYetBilled(t *testing.T) {
 	}
 }
 
+// Both carers of a double staffing travel, so the Anfahrt row counts two.
+func TestProofCountsTwoAnfahrtenForADoubleStaffing(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	e.withAddon(t, fx, e.addFlatService(t, fx, "AP", 500))
+	e.addPair(t, fx, fx.ClientID, time.Date(2026, 3, 10, 10, 0, 0, 0, time.UTC), 60)
+
+	text := strings.Join(strings.Fields(e.pdfText(t, "/api/v1/clients/"+fx.ClientID+"/proof.pdf?month=2026-03", fx.Tokens["office"])), " ")
+	if !strings.Contains(text, "Anfahrt 2 2") {
+		t.Errorf("proof lacks two Anfahrten for the two carers\n%s", text)
+	}
+}
+
 // Story: leistungsnachweis-vordruck: Ohne Anfahrtspauschale
 func TestProofHasNoAnfahrtWithoutAddon(t *testing.T) {
 	e := newEnv(t)

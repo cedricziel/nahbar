@@ -79,8 +79,8 @@ func TestJourneyLeistungsnachweisVordruck(t *testing.T) {
 		if billedMinutes != 2*120+2*120+60 {
 			t.Fatalf("the invoice bills %d minutes, want 540", billedMinutes)
 		}
-		if travel != 3 {
-			t.Fatalf("the invoice bills %d Anfahrtspauschalen, want 3 (a double staffing counts once)", travel)
+		if travel != 5 {
+			t.Fatalf("the invoice bills %d Anfahrtspauschalen, want 5 (each carer of a double staffing travels)", travel)
 		}
 	})
 
@@ -90,7 +90,7 @@ func TestJourneyLeistungsnachweisVordruck(t *testing.T) {
 		for _, want := range []string{
 			fmt.Sprintf("abgerechnet: %d:%02d Std.", billedMinutes/60, billedMinutes%60),
 			d.nameOf(t, petra), d.nameOf(t, sandra), "Doppelbesetzung", "3 Einsätze",
-			"Anfahrt "+strings.Repeat("1 ", travel)+fmt.Sprint(travel),
+			"Anfahrt 2 2 1 "+fmt.Sprint(travel),
 			"Uhrzeit Beginn 09:00 13:00 16:00", "Uhrzeit Ende 11:00 15:00 17:00",
 		} {
 			if !strings.Contains(text, want) {
