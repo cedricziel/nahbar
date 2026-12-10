@@ -200,6 +200,10 @@ var routes = []route{
 	{Method: "POST", Pattern: "/api/v1/invoices/{id}/pay", Roles: officePDL, Kind: "invoice"},
 	{Method: "POST", Pattern: "/api/v1/invoices/{id}/payments", Roles: officePDL, Kind: "invoice"},
 	{Method: "DELETE", Pattern: "/api/v1/invoices/{id}/payments/{paymentId}", Roles: officePDL, Kind: "invoice"},
+	{Method: "PUT", Pattern: "/api/v1/invoices/{id}/due-date", Roles: officePDL, Kind: "invoice"},
+	{Method: "PUT", Pattern: "/api/v1/invoices/{id}/dunning-block", Roles: officePDL, Kind: "invoice"},
+	{Method: "DELETE", Pattern: "/api/v1/invoices/{id}/dunning-block", Roles: officePDL, Kind: "invoice"},
+	{Method: "GET", Pattern: "/api/v1/clients/{id}/carryovers", Roles: officePDL, Kind: "client"},
 	{Method: "POST", Pattern: "/api/v1/invoices/{id}/cancel", Roles: officePDL, Kind: "invoice"},
 
 	{Method: "GET", Pattern: "/api/v1/dunning", Roles: officePDL},

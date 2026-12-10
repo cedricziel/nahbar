@@ -182,8 +182,12 @@ var legacyRoutes = []legacyRoute{
 	{"GET", "/invoices/{id}/proof.pdf", officePDLClient, "rechnungen.lesen"},
 	{"POST", "/invoices/{id}/issue", officePDL, "rechnungen.ausstellen"},
 	{"POST", "/invoices/{id}/pay", officePDL, "zahlungen.erfassen"},
+	{"GET", "/clients/{id}/carryovers", officePDL, "zahlungen.erfassen"},
 	{"POST", "/invoices/{id}/payments", officePDL, "zahlungen.erfassen"},
 	{"DELETE", "/invoices/{id}/payments/{paymentId}", officePDL, "zahlungen.erfassen"},
+	{"PUT", "/invoices/{id}/due-date", officePDL, "zahlungen.erfassen"},
+	{"PUT", "/invoices/{id}/dunning-block", officePDL, "mahnungen.erstellen"},
+	{"DELETE", "/invoices/{id}/dunning-block", officePDL, "mahnungen.erstellen"},
 	{"POST", "/invoices/{id}/cancel", officePDL, "rechnungen.stornieren"},
 
 	{"GET", "/dunning", officePDL, "mahnungen.lesen"},

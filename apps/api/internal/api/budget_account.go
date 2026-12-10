@@ -128,7 +128,7 @@ func billedUsage(ctx context.Context, q Querier, where string, args []any, add f
 // usageShares calls visit with the total less cuts and the shares of each invoice matching where.
 func usageShares(ctx context.Context, q Querier, where string, args []any, visit func(total int, shares []usageShare)) error {
 	rows, err := q.Query(ctx, `
-		SELECT i.id::text, i.total_cents - pay.cut, v.client_id::text, `+serviceMonth()+`, s.category = 'verhinderungspflege',
+		SELECT i.id::text, i.total_cents - pay.cut - `+carryoverSum+`, v.client_id::text, `+serviceMonth()+`, s.category = 'verhinderungspflege',
 		       SUM(`+visitAmount()+`)::float8
 		FROM visits v
 		JOIN invoices i ON i.id = v.invoice_id

@@ -47,6 +47,8 @@ type Tenant struct {
 	BIC            string  `json:"bic"`
 	BankName       string  `json:"bankName"`
 	InvoiceFooter  string  `json:"invoiceFooter"`
+	// PaymentTermDays is the days from issuing to the due date of an invoice.
+	PaymentTermDays int `json:"paymentTermDays"`
 	// Retention periods in years for care and billing records (#139).
 	CareRecordRetentionYears    int `json:"careRecordRetentionYears"`
 	BillingRecordRetentionYears int `json:"billingRecordRetentionYears"`
@@ -376,28 +378,35 @@ type Absence struct {
 }
 
 type Invoice struct {
-	ID            string        `json:"id"`
-	Number        string        `json:"number"`
-	ClientID      string        `json:"clientId"`
-	ClientName    string        `json:"clientName"`
-	PayerID       *string       `json:"payerId,omitempty"`
-	PayerName     string        `json:"payerName"`
-	PeriodStart   string        `json:"periodStart"`
-	PeriodEnd     string        `json:"periodEnd"`
-	Status        string        `json:"status"`
-	SubtotalCents int           `json:"subtotalCents"`
-	TotalCents    int           `json:"totalCents"`
-	IssuedAt      *time.Time    `json:"issuedAt,omitempty"`
-	DueDate       *string       `json:"dueDate,omitempty"`
-	PaidAt        *time.Time    `json:"paidAt,omitempty"`
-	Notes         string        `json:"notes"`
-	Lines         []InvoiceLine `json:"lines,omitempty"`
+	ID            string     `json:"id"`
+	Number        string     `json:"number"`
+	ClientID      string     `json:"clientId"`
+	ClientName    string     `json:"clientName"`
+	PayerID       *string    `json:"payerId,omitempty"`
+	PayerName     string     `json:"payerName"`
+	PeriodStart   string     `json:"periodStart"`
+	PeriodEnd     string     `json:"periodEnd"`
+	Status        string     `json:"status"`
+	SubtotalCents int        `json:"subtotalCents"`
+	TotalCents    int        `json:"totalCents"`
+	IssuedAt      *time.Time `json:"issuedAt,omitempty"`
+	DueDate       *string    `json:"dueDate,omitempty"`
+	// OriginalDueDate is the date the invoice was issued with, set once the
+	// office moved the payment date.
+	OriginalDueDate *string       `json:"originalDueDate,omitempty"`
+	PaidAt          *time.Time    `json:"paidAt,omitempty"`
+	Notes           string        `json:"notes"`
+	Lines           []InvoiceLine `json:"lines,omitempty"`
+	// DunningBlock is the Mahnsperre, with its reason only for staff.
+	DunningBlock *DunningBlock `json:"dunningBlock,omitempty"`
 	// UnsignedVisitCount counts the billed visits the client did not sign.
 	UnsignedVisitCount int `json:"unsignedVisitCount"`
 	PaidCents          int `json:"paidCents"`
 	CutCents           int `json:"cutCents"`
-	OpenCents          int `json:"openCents"`
-	// PaymentState is open, partial or paid for invoices that are owed.
+	// CarriedCents is the part moved onto the next invoice (Übertrag).
+	CarriedCents int `json:"carriedCents"`
+	OpenCents    int `json:"openCents"`
+	// PaymentState is open, partial, paid or carried for invoices that are owed.
 	PaymentState string           `json:"paymentState,omitempty"`
 	Payments     []InvoicePayment `json:"payments,omitempty"`
 	// SplitFromInvoiceID is the payer invoice whose uncovered part this
@@ -419,6 +428,8 @@ type InvoiceLine struct {
 	UnitPriceCents int  `json:"unitPriceCents"`
 	AmountCents    int  `json:"amountCents"`
 	LineNo         int  `json:"lineNo"`
+	// Carryover marks a line that carries the rest of an earlier invoice.
+	Carryover bool `json:"carryover,omitempty"`
 }
 
 type Visit struct {

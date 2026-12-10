@@ -36,6 +36,9 @@ type DunningItem struct {
 	LastSentAt   *time.Time `json:"lastSentAt,omitempty"`
 	NextLevel    int        `json:"nextLevel"`
 	NextFeeCents int        `json:"nextFeeCents"`
+	// DunningBlock is set while the invoice is blocked; it names the end date
+	// and no reason, which stays with the invoice.
+	DunningBlock *DunningBlock `json:"dunningBlock,omitempty"`
 }
 
 type DunningEntry struct {
@@ -113,10 +116,19 @@ func (s *Server) listDunning(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not load dunning settings")
 		return
 	}
+	filters := newListFilters(r)
+	blocked := filters.oneOf("blocked", "all", "yes", "no")
+	if filters.refused(w) {
+		return
+	}
+	if blocked == "" {
+		blocked = "all"
+	}
 	rows, err := s.q(r).Query(r.Context(), `
 		SELECT i.id::text, COALESCE(i.number,''), i.client_id::text, c.first_name || ' ' || c.last_name,
 		       COALESCE(p.name,''), to_char(i.due_date,'YYYY-MM-DD'), (CURRENT_DATE - i.due_date)::int,
-		       i.total_cents, pay.paid, pay.cut, d.fees, d.level, d.last_sent, COALESCE(p.type,'')
+		       i.total_cents, pay.paid, pay.cut, d.fees, d.level, d.last_sent, COALESCE(p.type,''),
+		       `+activeDunningBlock+`, i.dunning_block_until
 		FROM invoices i
 		JOIN clients c ON c.id=i.client_id
 		LEFT JOIN payers p ON p.id=i.payer_id`+invoicePaymentSums+`
@@ -124,7 +136,8 @@ func (s *Server) listDunning(w http.ResponseWriter, r *http.Request) {
 			SELECT COALESCE(SUM(e.fee_cents),0)::int AS fees, COALESCE(MAX(e.level),0)::int AS level, MAX(e.sent_at) AS last_sent
 			FROM dunning_entries e WHERE e.tenant_id=i.tenant_id AND e.invoice_id=i.id) d
 		WHERE i.tenant_id=$1 AND i.status='issued' AND i.total_cents - pay.paid - pay.cut > 0 AND i.due_date < CURRENT_DATE
-		ORDER BY i.due_date, i.number`, c.TenantID)
+		  AND ($2 = 'all' OR ($2 = 'yes') = `+activeDunningBlock+`)
+		ORDER BY i.due_date, i.number`, c.TenantID, blocked)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not load dunning")
 		return
@@ -133,13 +146,23 @@ func (s *Server) listDunning(w http.ResponseWriter, r *http.Request) {
 	items := make([]DunningItem, 0, 16)
 	for rows.Next() {
 		var (
-			it        DunningItem
-			payerType string
+			it         DunningItem
+			payerType  string
+			blocked    bool
+			blockUntil *time.Time
 		)
 		if err := rows.Scan(&it.InvoiceID, &it.Number, &it.ClientID, &it.ClientName, &it.PayerName, &it.DueDate,
-			&it.DaysOverdue, &it.TotalCents, &it.PaidCents, &it.CutCents, &it.FeesCents, &it.Level, &it.LastSentAt, &payerType); err != nil {
+			&it.DaysOverdue, &it.TotalCents, &it.PaidCents, &it.CutCents, &it.FeesCents, &it.Level, &it.LastSentAt, &payerType,
+			&blocked, &blockUntil); err != nil {
 			fail(w, http.StatusInternalServerError, "could not read dunning")
 			return
+		}
+		if blocked {
+			it.DunningBlock = &DunningBlock{Active: true}
+			if blockUntil != nil {
+				v := blockUntil.Format(dayLayout)
+				it.DunningBlock.Until = &v
+			}
 		}
 		it.OpenCents = it.TotalCents - it.PaidCents - it.CutCents + it.FeesCents
 		it.PublicPayer = isPublicPayerType(payerType)
@@ -233,6 +256,13 @@ func (s *Server) escalateDunning(w http.ResponseWriter, r *http.Request) {
 		SELECT COALESCE(MAX(level),0) FROM dunning_entries WHERE tenant_id=$1 AND invoice_id=$2`,
 		c.TenantID, id).Scan(&level); err != nil {
 		fail(w, http.StatusInternalServerError, "could not load dunning")
+		return
+	}
+	if block, err := s.env(r).blockedInvoice(id); err != nil {
+		fail(w, http.StatusInternalServerError, "could not load dunning")
+		return
+	} else if block != nil {
+		failWith(w, http.StatusConflict, block.blockMessage(), userMessage{reason: "dunning_blocked", text: block.blockMessage()})
 		return
 	}
 	switch {

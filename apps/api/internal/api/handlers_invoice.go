@@ -18,8 +18,9 @@ const invoiceSelect = `
 	SELECT i.id::text, COALESCE(i.number,''), i.client_id::text, c.first_name || ' ' || c.last_name,
 	       COALESCE(i.payer_id::text,''), COALESCE(p.name,''),
 	       to_char(i.period_start,'YYYY-MM-DD'), to_char(i.period_end,'YYYY-MM-DD'),
-	       i.status, i.subtotal_cents, i.total_cents, i.issued_at, i.due_date, i.paid_at, i.notes, pay.paid, pay.cut,
-	       i.split_from_invoice_id::text, sp.id, sp.number
+	       i.status, i.subtotal_cents, i.total_cents, i.issued_at, i.due_date, i.paid_at, i.notes, pay.paid, pay.cut, pay.carried,
+	       i.split_from_invoice_id::text, sp.id, sp.number, i.original_due_date,
+	       i.dunning_block_reason, i.dunning_block_until, ` + activeDunningBlock + `
 	FROM invoices i
 	JOIN clients c ON c.id=i.client_id
 	LEFT JOIN payers p ON p.id=i.payer_id
@@ -114,6 +115,9 @@ func (s *Server) listInvoices(w http.ResponseWriter, r *http.Request) {
 			fail(w, http.StatusInternalServerError, "could not read invoice")
 			return
 		}
+		if ownOnly(c, "rechnungen.lesen") {
+			item.DunningBlock = nil
+		}
 		items = append(items, item)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": items, "total": len(items)})
@@ -134,6 +138,9 @@ func (s *Server) getInvoice(w http.ResponseWriter, r *http.Request) {
 	if hiddenFromClient(c, item) {
 		fail(w, http.StatusNotFound, "invoice not found")
 		return
+	}
+	if ownOnly(c, "rechnungen.lesen") {
+		item.DunningBlock = nil
 	}
 	item.Lines, _ = s.env(r).invoiceLines(id)
 	item.Payments, _ = s.env(r).invoicePayments(id)
@@ -206,6 +213,8 @@ type billingPlan struct {
 	PayerID    *string
 	Start, End time.Time
 	Groups     []billableGroup
+	// Carryovers are the rests of earlier invoices this one takes over.
+	Carryovers []OpenCarryover
 	// visits is the condition on visits v that the plan bills.
 	visits string
 }
@@ -214,6 +223,14 @@ func (p billingPlan) totalCents() int {
 	total := 0
 	for _, g := range p.Groups {
 		total += g.amountCents()
+	}
+	return total
+}
+
+func (p billingPlan) carryoverCents() int {
+	total := 0
+	for _, c := range p.Carryovers {
+		total += c.AmountCents
 	}
 	return total
 }
@@ -335,6 +352,9 @@ func (e actionEnv) planInvoice(req generateInvoiceRequest) (billingPlan, *action
 		return billingPlan{}, refuse(http.StatusInternalServerError, "could not load outages")
 	}
 	plan.Groups = append(plan.Groups, outages...)
+	if plan.Carryovers, err = e.carryoversFor(req.ClientID, true, plan.PayerID); err != nil {
+		return billingPlan{}, refuse(http.StatusInternalServerError, "could not load carry-overs")
+	}
 	return plan, nil
 }
 
@@ -431,11 +451,17 @@ func (s *Server) billablePreview(w http.ResponseWriter, r *http.Request) {
 		}
 		lines = append(lines, line)
 	}
+	for _, c := range plan.Carryovers {
+		lines = append(lines, map[string]any{
+			"description": "Übertrag aus Rechnung " + c.InvoiceNumber, "quantityMinutes": 0, "unitPriceCents": 0,
+			"amountCents": c.AmountCents, "visitCount": 0,
+		})
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"clientId": plan.ClientID, "payerId": plan.PayerID,
 		"periodStart": req.PeriodStart, "periodEnd": req.PeriodEnd,
 		"visitCount": plan.visitCount(), "unsignedVisitCount": plan.unsignedCount(),
-		"totalCents": plan.totalCents(), "lines": lines,
+		"totalCents": plan.totalCents() + plan.carryoverCents(), "lines": lines,
 	})
 }
 
@@ -465,7 +491,7 @@ func (e actionEnv) generateInvoice(req generateInvoiceRequest) (Invoice, *action
 		return Invoice{}, refuse(http.StatusBadRequest, "no billable visits in this period")
 	}
 
-	total := plan.totalCents()
+	total := plan.totalCents() + plan.carryoverCents()
 	var invoiceID string
 	err := e.Q.QueryRow(e.Ctx, `
 		INSERT INTO invoices (tenant_id, client_id, payer_id, period_start, period_end, status, subtotal_cents, total_cents)
@@ -486,6 +512,16 @@ func (e actionEnv) generateInvoice(req generateInvoiceRequest) (Invoice, *action
 			c.TenantID, invoiceID, g.ServiceID, g.Name, g.Minutes, g.Price, g.amountCents(), i+1, quantity)
 		if err != nil {
 			return Invoice{}, refuse(http.StatusInternalServerError, "could not create invoice line")
+		}
+	}
+	for i, c := range plan.Carryovers {
+		_, err = e.Q.Exec(e.Ctx, `
+			INSERT INTO invoice_lines (tenant_id, invoice_id, description, quantity_minutes, unit_price_cents, amount_cents,
+				line_no, carryover, carryover_payment_id)
+			VALUES ($1,$2,$3,0,0,$4,$5,true,$6)`,
+			e.Claims.TenantID, invoiceID, "Übertrag aus Rechnung "+c.InvoiceNumber, c.AmountCents, len(plan.Groups)+i+1, c.PaymentID)
+		if err != nil {
+			return Invoice{}, refuse(http.StatusInternalServerError, "could not create carry-over line")
 		}
 	}
 	_, err = e.Q.Exec(e.Ctx, `
@@ -614,13 +650,13 @@ func (e actionEnv) issueInvoice(id string, req issueInvoiceRequest) (Invoice, *a
 		case req.SplitBudget:
 			split = shortfall
 		case !req.OverrideBudget:
-			return Invoice{}, refuseBudgetExceeded(total, covered)
+			return Invoice{}, refuseBudgetExceeded(billed, covered)
 		default:
 			reason := strings.TrimSpace(req.OverrideReason)
 			if reason == "" {
 				return Invoice{}, refuse(http.StatusBadRequest, "a reason is required to exceed the budget")
 			}
-			override = map[string]any{"reason": reason, "totalCents": total, "budgetCents": covered, "shortfallCents": shortfall}
+			override = map[string]any{"reason": reason, "totalCents": billed, "budgetCents": covered, "shortfallCents": shortfall}
 		}
 	}
 
@@ -631,7 +667,8 @@ func (e actionEnv) issueInvoice(id string, req issueInvoiceRequest) (Invoice, *a
 	}
 	number := e.nextInvoiceNumber("RE", year)
 	_, err = e.Q.Exec(e.Ctx, `
-		UPDATE invoices SET status='issued', number=$1, issued_at=now(), due_date=CURRENT_DATE + 14
+		UPDATE invoices SET status='issued', number=$1, issued_at=now(),
+		       due_date=CURRENT_DATE + (SELECT payment_term_days FROM tenants WHERE id=$2)::int
 		WHERE tenant_id=$2 AND id=$3 AND status='draft'`, number, c.TenantID, id)
 	if err != nil {
 		return Invoice{}, refuse(http.StatusInternalServerError, "could not issue invoice")
@@ -764,6 +801,14 @@ func (s *Server) cancelInvoice(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusConflict, "only issued or paid invoices can be cancelled")
 		return
 	}
+	if booked, err := s.env(r).hasCarryover(id); err != nil || booked {
+		if err != nil {
+			fail(w, http.StatusInternalServerError, "could not check the carry-over")
+			return
+		}
+		fail(w, http.StatusConflict, "take the carry-over back first")
+		return
+	}
 
 	year := time.Now().Year()
 	if _, err := s.q(r).Exec(r.Context(), `SELECT pg_advisory_xact_lock(hashtext($1))`,
@@ -787,9 +832,9 @@ func (s *Server) cancelInvoice(w http.ResponseWriter, r *http.Request) {
 	for i, l := range lines {
 		_, err = s.q(r).Exec(r.Context(), `
 			INSERT INTO invoice_lines (tenant_id, invoice_id, description, quantity_minutes, unit_price_cents,
-				amount_cents, line_no, quantity)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
-			c.TenantID, stornoID, "Storno: "+l.Description, -l.QuantityMinutes, l.UnitPriceCents, -l.AmountCents, i+1, negated(l.Quantity))
+				amount_cents, line_no, quantity, carryover)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+			c.TenantID, stornoID, "Storno: "+l.Description, -l.QuantityMinutes, l.UnitPriceCents, -l.AmountCents, i+1, negated(l.Quantity), l.Carryover)
 		if err != nil {
 			fail(w, http.StatusInternalServerError, "could not create credit note line")
 			return
@@ -850,7 +895,7 @@ func writePDF(w http.ResponseWriter, filename string, body []byte) {
 
 func (e actionEnv) invoiceLines(invoiceID string) ([]InvoiceLine, error) {
 	rows, err := e.Q.Query(e.Ctx, `
-		SELECT id::text, description, quantity_minutes, quantity, unit_price_cents, amount_cents, line_no
+		SELECT id::text, description, quantity_minutes, quantity, unit_price_cents, amount_cents, line_no, carryover
 		FROM invoice_lines WHERE tenant_id=$1 AND invoice_id=$2 ORDER BY line_no`, e.Claims.TenantID, invoiceID)
 	if err != nil {
 		return nil, err
@@ -859,7 +904,7 @@ func (e actionEnv) invoiceLines(invoiceID string) ([]InvoiceLine, error) {
 	lines := make([]InvoiceLine, 0, 8)
 	for rows.Next() {
 		var l InvoiceLine
-		if err := rows.Scan(&l.ID, &l.Description, &l.QuantityMinutes, &l.Quantity, &l.UnitPriceCents, &l.AmountCents, &l.LineNo); err != nil {
+		if err := rows.Scan(&l.ID, &l.Description, &l.QuantityMinutes, &l.Quantity, &l.UnitPriceCents, &l.AmountCents, &l.LineNo, &l.Carryover); err != nil {
 			return nil, err
 		}
 		lines = append(lines, l)
@@ -869,15 +914,28 @@ func (e actionEnv) invoiceLines(invoiceID string) ([]InvoiceLine, error) {
 
 func scanInvoice(row interface{ Scan(...any) error }) (Invoice, error) {
 	var item Invoice
-	var dueDate *time.Time
+	var dueDate, originalDueDate, blockUntil *time.Time
+	var blockReason string
+	var blockActive bool
 	err := row.Scan(&item.ID, &item.Number, &item.ClientID, &item.ClientName, &item.PayerID, &item.PayerName,
 		&item.PeriodStart, &item.PeriodEnd, &item.Status, &item.SubtotalCents, &item.TotalCents,
-		&item.IssuedAt, &dueDate, &item.PaidAt, &item.Notes, &item.PaidCents, &item.CutCents,
-		&item.SplitFromInvoiceID, &item.SplitInvoiceID, &item.SplitInvoiceNumber)
+		&item.IssuedAt, &dueDate, &item.PaidAt, &item.Notes, &item.PaidCents, &item.CutCents, &item.CarriedCents,
+		&item.SplitFromInvoiceID, &item.SplitInvoiceID, &item.SplitInvoiceNumber, &originalDueDate, &blockReason, &blockUntil, &blockActive)
 	if err != nil {
 		return item, err
 	}
 	item.settle()
+	if blockReason != "" {
+		item.DunningBlock = &DunningBlock{Reason: blockReason, Active: blockActive}
+		if blockUntil != nil {
+			v := blockUntil.Format("2006-01-02")
+			item.DunningBlock.Until = &v
+		}
+	}
+	if originalDueDate != nil {
+		v := originalDueDate.Format("2006-01-02")
+		item.OriginalDueDate = &v
+	}
 	if dueDate != nil {
 		v := dueDate.Format("2006-01-02")
 		item.DueDate = &v
