@@ -14,8 +14,7 @@ class BudgetsPage extends StatefulWidget {
   const BudgetsPage({super.key, this.state, this.clientId});
   final AppState? state;
 
-  /// Narrows the table to one client, as the budget card of the client page
-  /// asks for it.
+  /// The `client` query parameter: shows only this client when it is known.
   final String? clientId;
 
   @override
@@ -24,15 +23,8 @@ class BudgetsPage extends StatefulWidget {
 
 class _BudgetsPageState extends State<BudgetsPage> {
   bool _onlyWarnings = false;
-  late String? _clientId = widget.clientId;
 
   AppState get _state => widget.state ?? appState;
-
-  @override
-  void didUpdateWidget(BudgetsPage oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.clientId != oldWidget.clientId) _clientId = widget.clientId;
-  }
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -183,7 +175,14 @@ class _BudgetsPageState extends State<BudgetsPage> {
   ];
 
   Widget _build(BuildContext context) {
-    final active = _state.clients.where((c) => c.status == 'active').toList();
+    final allActive = _state.clients
+        .where((c) => c.status == 'active')
+        .toList();
+    final focus = widget.clientId == null
+        ? null
+        : allActive.where((c) => c.id == widget.clientId).firstOrNull;
+    final unknownClient = widget.clientId != null && focus == null;
+    final active = focus == null ? allActive : [focus];
     final year = DateTime.now().year;
     final totalAvailable = active.fold<int>(
       0,
@@ -200,7 +199,6 @@ class _BudgetsPageState extends State<BudgetsPage> {
     final totalUsed = active.fold<int>(0, (s, c) => s + c.usedCents);
     final warnings = active.where((c) => c.budgetPercent >= 80).toList();
     final rates = _rates(active);
-    final selected = active.where((c) => c.id == _clientId).firstOrNull;
 
     return NahbarTable<Client>(
       columns: _columns,
@@ -223,16 +221,8 @@ class _BudgetsPageState extends State<BudgetsPage> {
           selected: _onlyWarnings,
           onSelected: (v) => setState(() => _onlyWarnings = v),
         ),
-        if (selected != null)
-          InputChip(
-            label: Text('Kunde: ${selected.name}'),
-            deleteButtonTooltipMessage: 'Kunde zurücksetzen',
-            onDeleted: () => setState(() => _clientId = null),
-          ),
       ],
-      pageFilter: (c) =>
-          (!_onlyWarnings || c.budgetPercent >= 80) &&
-          (_clientId == null || c.id == _clientId),
+      pageFilter: (c) => !_onlyWarnings || c.budgetPercent >= 80,
       export: _budgetsCsv,
       summary: _summary,
       onRowTap: (context, c) => context.push('/clients/${c.id}'),
@@ -254,6 +244,29 @@ class _BudgetsPageState extends State<BudgetsPage> {
               ),
             ],
           ),
+          if (focus != null) ...[
+            const SizedBox(height: AppSpacing.md),
+            Wrap(
+              spacing: AppSpacing.sm,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                StatusChip.filter(
+                  focus.name,
+                  NahbarColors.teal,
+                  selected: true,
+                  onSelected: (_) => context.go('/budgets'),
+                ),
+                TextButton(
+                  onPressed: () => context.go('/budgets'),
+                  child: const Text('Alle Kunden'),
+                ),
+              ],
+            ),
+          ],
+          if (unknownClient) ...[
+            const SizedBox(height: AppSpacing.md),
+            const WarningNotice('Kunde nicht gefunden'),
+          ],
           const SizedBox(height: 18),
           Wrap(
             spacing: 14,

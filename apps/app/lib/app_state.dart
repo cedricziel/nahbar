@@ -1341,6 +1341,9 @@ class AppState extends ChangeNotifier implements ImportService {
     return ReviewVisit(
       id: v.id,
       clientName: v.clientName,
+      // The demo visits carry no carer ID; the name tells carers apart.
+      employeeId: v.employeeName,
+      staffingPairKey: v.staffingPairKey ?? '',
       employeeName: v.employeeName,
       serviceName: v.serviceName,
       status: v.status,
@@ -3006,6 +3009,11 @@ class AppState extends ChangeNotifier implements ImportService {
   /// null in demo mode, which keeps no series to end.
   Future<ContractEnd?> contractEndPreview(Client client, DateTime endDate) =>
       connected ? _api.contractEndPreview(client.id, endDate) : Future.value();
+
+  /// The places of the postal code [plz]; empty when it is unknown and in
+  /// demo mode, which carries no postal code list.
+  Future<List<String>> postcodePlaces(String plz) =>
+      connected ? _api.postcodePlaces(plz) : Future.value(const []);
 
   /// Creates [e] when no employee with its id exists, otherwise updates it.
   /// Returns what a set or moved exit date did to the planning, if anything.

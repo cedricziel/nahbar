@@ -143,11 +143,6 @@ GoRouter createRouter(String initialLocation) => GoRouter(
           VisitDetailPage(visitId: state.pathParameters['id']!),
     ),
     GoRoute(
-      path: '/clients/:id',
-      builder: (_, state) =>
-          ClientDetailPage(clientId: state.pathParameters['id']!),
-    ),
-    GoRoute(
       path: '/employees/:id',
       builder: (_, state) =>
           EmployeeDetailPage(employeeId: state.pathParameters['id']!),
@@ -177,8 +172,15 @@ GoRouter createRouter(String initialLocation) => GoRouter(
         GoRoute(path: '/clients', builder: (_, _) => const ClientsPage()),
         GoRoute(
           path: '/budgets',
+          builder: (_, state) => BudgetsPage(
+            key: ValueKey(state.uri.query),
+            clientId: state.uri.queryParameters['client'],
+          ),
+        ),
+        GoRoute(
+          path: '/clients/:id',
           builder: (_, state) =>
-              BudgetsPage(clientId: state.uri.queryParameters['client']),
+              ClientDetailPage(clientId: state.pathParameters['id']!),
         ),
         GoRoute(path: '/employees', builder: (_, _) => const EmployeesPage()),
         GoRoute(
@@ -213,10 +215,10 @@ GoRouter createRouter(String initialLocation) => GoRouter(
         GoRoute(
           path: '/day-review',
           builder: (_, state) => DayReviewPage(
-            key: ValueKey(state.uri.query),
             initialDay: DateTime.tryParse(
               state.uri.queryParameters['date'] ?? '',
             ),
+            initialView: DayReviewView.parse(state.uri.queryParameters['view']),
           ),
         ),
         GoRoute(
