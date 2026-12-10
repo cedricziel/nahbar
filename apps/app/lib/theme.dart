@@ -31,6 +31,9 @@ abstract final class AppSpacing {
   static const xxl = 32.0;
 }
 
+/// Viewport width below which a layout folds away its secondary sections.
+const compactWidth = 600.0;
+
 /// Uniform corner radii for shapes, surfaces and their ink responses.
 abstract final class AppRadius {
   static const sm = BorderRadius.all(Radius.circular(8));

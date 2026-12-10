@@ -11,6 +11,7 @@ import 'changes_model.dart';
 import 'billing_run_model.dart';
 import 'care_proof_model.dart';
 import 'client_absence_model.dart';
+import 'client_intake_model.dart';
 import 'demo_data.dart';
 import 'device_files.dart';
 import 'download.dart';
@@ -304,6 +305,14 @@ class AppState extends ChangeNotifier implements ImportService {
       ),
       load(serviceTypes, _api.serviceTypes),
       load(payers, allClients ? _api.payers : null),
+      if (!client && can('klienten.lesen'))
+        for (final kind in ChoiceKind.values)
+          _api
+              .clientChoices(kind)
+              .then(
+                (entries) =>
+                    updates.add(() => _replaceAll(choiceLists[kind]!, entries)),
+              ),
       load(absences, can('abwesenheiten.lesen') ? _api.absences : null),
       load(notices, _api.notices),
       if (user.employeeId != null && can('einsaetze.durchfuehren'))
@@ -388,6 +397,9 @@ class AppState extends ChangeNotifier implements ImportService {
       _replaceAll(employees, demoEmployees());
       _replaceAll(serviceTypes, demoServiceTypes());
       _replaceAll(payers, demoPayers());
+      demoChoiceLists().forEach(
+        (kind, entries) => _replaceAll(choiceLists[kind]!, entries),
+      );
       _replaceAll(assignments, demoAssignments(clients));
       _replaceAll(visits, demoVisits());
       _replaceAll(absences, demoAbsences());
@@ -633,6 +645,41 @@ class AppState extends ChangeNotifier implements ImportService {
   final List<Employee> employees = demoEmployees();
   final List<ServiceType> serviceTypes = demoServiceTypes();
   final List<Payer> payers = demoPayers();
+
+  /// The lists the Erstgespräch chooses from, in the tenant's order, with the
+  /// deactivated entries; the offline demo has the defaults of a new tenant.
+  final Map<ChoiceKind, List<ChoiceEntry>> choiceLists = demoChoiceLists();
+
+  /// The entries a form offers: the active ones of [kind].
+  List<ChoiceEntry> activeChoices(ChoiceKind kind) => [
+    for (final entry in choiceLists[kind]!)
+      if (entry.active) entry,
+  ];
+
+  /// Saves the whole list [kind]; the server's answer is what stays.
+  Future<void> saveChoiceList(
+    ChoiceKind kind,
+    List<ChoiceEntry> entries,
+  ) async {
+    if (!connected) {
+      _replaceAll(choiceLists[kind]!, [
+        for (final (index, entry) in entries.indexed)
+          ChoiceEntry(
+            id: entry.id.isEmpty ? 'demo-${kind.key}-$index' : entry.id,
+            label: entry.label,
+            active: entry.active,
+          ),
+      ]);
+      notifyListeners();
+      return;
+    }
+    await _save(
+      'choices-${kind.key}',
+      () => _api.saveClientChoices(kind, entries),
+      (saved) => _replaceAll(choiceLists[kind]!, saved),
+    );
+  }
+
   late final List<Assignment> assignments = demoAssignments(clients);
   final List<Visit> visits = demoVisits();
   final List<Absence> absences = demoAbsences();

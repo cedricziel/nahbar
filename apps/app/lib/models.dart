@@ -1,10 +1,13 @@
 import 'package:intl/intl.dart';
 
 import 'care_demand_model.dart';
+import 'client_intake_model.dart';
 import 'employee_document_model.dart' show DocumentReminder;
 import 'personnel_model.dart';
 import 'series_pattern.dart';
 
+export 'client_intake_model.dart'
+    show ChoiceEntry, ChoiceKind, ClientIntake, VisitIntake;
 export 'series_pattern.dart' show SeriesRhythm;
 
 final _euro = NumberFormat.currency(
@@ -152,6 +155,7 @@ class Client {
     this.careDemand,
     this.reliefInUse,
     this.reliefEntitlementCents,
+    this.intake = const ClientIntake(),
   });
 
   final String id;
@@ -180,6 +184,9 @@ class Client {
   final double actualHours;
   final String notes;
   final String careHints;
+
+  /// The answers of the Erstgespräch; empty for logins that may not read them.
+  final ClientIntake intake;
 
   /// Whether the client uses the Entlastungsbetrag for this service; null
   /// while it is not recorded.
@@ -273,6 +280,7 @@ class Client {
     preferredEmployeeIds: preferredEmployeeIds,
     excludedEmployeeIds: excludedEmployeeIds,
     careDemand: demand,
+    intake: intake,
   );
 
   String get address => '$street, $zip $city';
@@ -858,8 +866,13 @@ class Visit {
     this.staffingPairKey,
     this.partnerName = '',
     this.partnerMissing = false,
+    this.intake = const VisitIntake(),
   });
   final String publishState;
+
+  /// Wegbeschreibung, Aufgaben, Absprachen und Besonderheiten of the client;
+  /// only an own published visit carries them.
+  final VisitIntake intake;
 
   /// Shared by the visits of a double staffing, one per carer.
   final String? staffingPairKey;
@@ -990,6 +1003,7 @@ class Visit {
     staffingPairKey: staffingPairKey,
     partnerName: partnerName,
     partnerMissing: partnerMissing,
+    intake: intake,
   );
 }
 

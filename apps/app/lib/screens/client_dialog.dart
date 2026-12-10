@@ -3,17 +3,23 @@ import 'package:flutter/material.dart';
 import '../api_client.dart';
 import '../app_state.dart';
 import '../models.dart';
+import '../search_select.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'care_demand_dialog.dart';
+import 'client_intake_fields.dart';
 import 'form_dialog.dart';
 
 /// Create ([existing] null) or edit a client: master data, contacts, payer,
 /// assignment of benefits (Abtretung) and an own monthly Entlastungsbetrag.
-Future<bool> showClientDialog(BuildContext context, {Client? existing}) async {
+Future<bool> showClientDialog(
+  BuildContext context, {
+  Client? existing,
+  bool openIntake = false,
+}) async {
   final saved = await showDialog<bool>(
     context: context,
-    builder: (_) => ClientDialog(existing: existing),
+    builder: (_) => ClientDialog(existing: existing, openIntake: openIntake),
   );
   return saved ?? false;
 }
@@ -43,8 +49,11 @@ class _ContactDraft {
 }
 
 class ClientDialog extends StatefulWidget {
-  const ClientDialog({super.key, this.existing});
+  const ClientDialog({super.key, this.existing, this.openIntake = false});
   final Client? existing;
+
+  /// Opens the section "Erstgespräch" even on a narrow screen.
+  final bool openIntake;
 
   @override
   State<ClientDialog> createState() => _ClientDialogState();
@@ -76,6 +85,7 @@ class _ClientDialogState extends State<ClientDialog>
       _ContactDraft(contact),
   ];
 
+  late final intake = IntakeDraft(widget.existing?.intake);
   late final careDemand = CareDemandDraft(widget.existing?.careDemand);
   late String reliefKey = widget.existing?.reliefKey ?? 'unknown';
   late DateTime? birthDate = widget.existing?.birthDate;
@@ -190,6 +200,7 @@ class _ClientDialogState extends State<ClientDialog>
     for (final contact in contacts) {
       contact.dispose();
     }
+    intake.dispose();
     careDemand.dispose();
     super.dispose();
   }
@@ -278,6 +289,7 @@ class _ClientDialogState extends State<ClientDialog>
       actualHours: widget.existing?.actualHours ?? 0,
       notes: notes.text.trim(),
       careHints: careHints.text.trim(),
+      intake: intake.intake,
       insuranceNumber: normalizedInsuranceNumber,
       endDate: endDate,
       assignmentValidFrom: assignment ? assignmentFrom : null,
@@ -308,44 +320,22 @@ class _ClientDialogState extends State<ClientDialog>
     required List<String> selected,
     required List<String> other,
   }) {
-    final staff = appState.employees.where((e) => e.active).toList();
-    final options = {
-      for (final employee in staff)
-        if (!selected.contains(employee.id)) employee.id: employee.name,
+    final staff = {
+      for (final employee in appState.employees)
+        if (employee.active) employee.id: employee.name,
     };
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SearchSelect<String>(
-          label: label,
-          value: null,
-          options: options,
-          onChanged: options.isEmpty
-              ? null
-              : (id) {
-                  if (id == null) return;
-                  setState(() {
-                    selected.add(id);
-                    other.remove(id);
-                  });
-                },
-        ),
-        if (selected.isNotEmpty)
-          Wrap(
-            spacing: 6,
-            runSpacing: 4,
-            children: [
-              for (final employee in staff)
-                if (selected.contains(employee.id))
-                  InputChip(
-                    label: Text(employee.name),
-                    onDeleted: () =>
-                        setState(() => selected.remove(employee.id)),
-                    deleteButtonTooltipMessage: '${employee.name} entfernen',
-                  ),
-            ],
-          ),
-      ],
+    return MultiSearchSelect<String>(
+      label: label,
+      options: staff,
+      selected: selected,
+      labelOf: (id) =>
+          appState.employees.where((e) => e.id == id).firstOrNull?.name ?? id,
+      onChanged: (ids) => setState(() {
+        selected
+          ..clear()
+          ..addAll(ids);
+        other.removeWhere(ids.contains);
+      }),
     );
   }
 
@@ -545,6 +535,12 @@ class _ClientDialogState extends State<ClientDialog>
           ),
         ),
         textField(notes, 'Notizen'),
+        intake.section(
+          context,
+          changed: () => setState(() {}),
+          fieldError: fieldError,
+          expand: widget.openIntake,
+        ),
       ],
     );
   }
