@@ -13,7 +13,7 @@ Builders schreiben jeden genannten Test zuerst und sehen ihn rot, bevor sie das 
 
 - [x] 2.1 Variante des gemeinsamen `Avatar` mit Bild und Initialen als Rückfall (Skill `ui-components`); Verifikation: Widget-Test zu „Ohne Foto bleiben Initialen“
 - [x] 2.2 Kundenseite mit Foto im Kopf und Aktionen Hochladen, Ersetzen, Entfernen samt Einwilligungsbestätigung; Kundenliste mit Foto-Avatar; Verifikation: Widget-Test bei 320 px und 1280 px zu „Foto hochladen“ und „Foto entfernen“
-- [ ] 2.3 Einsatzkarte der Feld-App zeigt das Foto; Verifikation: Widget-Test zu „Petra erkennt Frau Meier“
+- [x] 2.3 Einsatzkarte der Feld-App zeigt das Foto; Verifikation: Widget-Test zu „Petra erkennt Frau Meier“
 
 ## 3. Verifikation und Auslieferung
 
