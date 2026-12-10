@@ -44,11 +44,6 @@ func TestStoryAbweichendAusgestellteRechnungBleibt(t *testing.T) {
 	pending(t, anfahrtAbweichendPending)
 }
 
-// Story: anfahrtspauschale: Überschneidende Vereinbarung
-func TestStoryAbweichendUeberschneidendeVereinbarung(t *testing.T) {
-	pending(t, anfahrtAbweichendPending)
-}
-
 // Story: anfahrtspauschale: Budget zählt den vereinbarten Betrag
 func TestStoryAbweichendBudgetZaehltDenVereinbartenBetrag(t *testing.T) {
 	pending(t, anfahrtAbweichendPending)
@@ -56,15 +51,5 @@ func TestStoryAbweichendBudgetZaehltDenVereinbartenBetrag(t *testing.T) {
 
 // Story: anfahrtspauschale: Vereinbarung im PDF und im Leistungsnachweis
 func TestStoryAbweichendVereinbarungImPDFUndImLeistungsnachweis(t *testing.T) {
-	pending(t, anfahrtAbweichendPending)
-}
-
-// Story: anfahrtspauschale: Teamleitung darf keine Vereinbarung festlegen
-func TestStoryAbweichendTeamleitungDarfKeineVereinbarungFestlegen(t *testing.T) {
-	pending(t, anfahrtAbweichendPending)
-}
-
-// Story: anfahrtspauschale: Änderung steht in der Historie
-func TestStoryAbweichendAenderungStehtInDerHistorie(t *testing.T) {
 	pending(t, anfahrtAbweichendPending)
 }
