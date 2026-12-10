@@ -18,7 +18,7 @@ Jeder Test entsteht zuerst rot und wird mit dem Verhalten grün. Baut auf `anfah
 
 ## 3. App
 
-- [ ] 3.1 Karte „Abweichende Vereinbarungen“ im Bereich „Abrechnung“ der Kundenseite und Dialog nach `.claude/skills/ui-components/SKILL.md`; Verifikation: Pending-Tests „Vereinbarung in der Kundenseite anlegen“ und „Verwaltung sieht die Vereinbarung nur“ in `apps/app/integration_test/anfahrtspauschale_abweichend_test.dart` gebaut, bei 320 px und 1280 px; `flutter analyze --no-fatal-infos` ohne neue Befunde
+- [x] 3.1 Karte „Abweichende Vereinbarungen“ im Bereich „Abrechnung“ der Kundenseite und Dialog nach `.claude/skills/ui-components/SKILL.md`; Verifikation: Tests „Vereinbarung in der Kundenseite anlegen“ und „Verwaltung sieht die Vereinbarung nur“ in `apps/app/test/client_addon_prices_test.dart` gebaut, bei 320 px und 1280 px; `flutter analyze --no-fatal-infos` ohne neue Befunde
 
 ## 4. Verifikation und Auslieferung
 

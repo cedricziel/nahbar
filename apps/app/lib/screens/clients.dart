@@ -15,6 +15,7 @@ import '../import_model.dart';
 import '../models.dart';
 import '../nahbar_table.dart';
 import 'client_absences.dart';
+import 'client_addon_prices.dart';
 import 'client_dialog.dart';
 import 'client_intake_card.dart';
 import 'client_documents.dart';
@@ -747,6 +748,11 @@ class ClientDetailPage extends StatelessWidget {
                         ],
                       ),
                     ),
+                    if (appState.connected &&
+                        appState.can('rechnungen.lesen')) ...[
+                      const SizedBox(height: AppSpacing.lg),
+                      ClientAddonPricesCard(client: client),
+                    ],
                     if (appState.connected &&
                         appState.can('dienstplan.bearbeiten')) ...[
                       const SizedBox(height: AppSpacing.lg),
