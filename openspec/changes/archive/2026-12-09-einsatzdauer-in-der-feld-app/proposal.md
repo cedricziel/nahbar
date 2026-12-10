@@ -39,7 +39,7 @@ Capability `feldapp` (neue Anforderung „Geplante Dauer im Tagesplan und im Ein
 
 ## Offene Fragen
 
-- Reicht die Dauer in Minuten („150 Min.“), oder will Petra ab einer Stunde „2 Std. 30 Min.“ lesen? Die Spec folgt der Wochenübersicht, die heute Minuten zeigt.
+- Beantwortet am 10.12.2026 (A33): Die Dauer bleibt in Minuten („150 Min.“).
 
 ## Auswirkungen
 

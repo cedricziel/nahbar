@@ -44,4 +44,4 @@ Keine neuen Personendaten. Pauschalpositionen sind Rechnungsdaten und werden wie
 
 - Eine Pauschale je Einsatz auch bei Doppelbesetzung, oder je eingesetzter Kraft?
 - Keine Pauschale bei einem Ausfall (kurzfristige Absage), obwohl die Kraft angefahren ist?
-- Wie hoch ist die Anfahrtspauschale, und ist sie mit der Pflegekasse als Teil der Leistung nach § 45b SGB XI vereinbart?
+- ~~Wie hoch ist die Anfahrtspauschale, und ist sie mit der Pflegekasse als Teil der Leistung nach § 45b SGB XI vereinbart?~~ Beantwortet am 10.12.2026 (A8): 5 €, die Pflegekasse zahlt sie mit; umgesetzt in der Change `anfahrtspauschale-vorgabe`. Die beiden Fragen oben sind als Rückfragen R1 und R2 neu gestellt.

@@ -21,7 +21,7 @@ Es fehlt:
 - **Mahnsperre je Rechnung** mit Grund und optionalem Enddatum. Gesperrte Rechnungen bleiben in der Mahnliste, tragen ein Kennzeichen und lassen sich nicht mahnen.
 - **Rest auf Folgerechnung übertragen:** Eine Buchung „Übertrag“ schließt den offenen Rest der alten Rechnung. Die nächste Rechnung an denselben Empfänger erhält die Position „Übertrag aus Rechnung <Nr>“. Der Übertrag verbraucht kein Budget, und der Buchhaltungsexport bucht ihn nicht erneut als Erlös.
 
-Nicht-Ziele: Mahnsperre für einen ganzen Kunden oder Kostenträger, Ratenpläne mit mehreren Zahlterminen, Zinsen, automatische Mahnläufe, Übertrag zwischen verschiedenen Empfängern, Änderung des festgeschriebenen PDFs nach dem Ausstellen.
+Nicht-Ziele: Mahnsperre für einen ganzen Kunden oder Kostenträger (Matthias hat am 10.12.2026 bestätigt, dass die Sperre je Rechnung reicht, A13), Ratenpläne mit mehreren Zahlterminen, Zinsen, automatische Mahnläufe, Übertrag zwischen verschiedenen Empfängern, Änderung des festgeschriebenen PDFs nach dem Ausstellen.
 
 ## Capabilities
 

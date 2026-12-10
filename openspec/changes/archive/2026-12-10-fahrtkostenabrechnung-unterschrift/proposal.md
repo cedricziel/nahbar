@@ -20,7 +20,7 @@ Es fehlt die Unterschrift der Kraft. Heute druckt das Büro das PDF aus und läs
 Nicht-Ziele:
 
 - Export in eine Buchhaltungs- oder Lohnsoftware (Lexware oder andere): Zielsystem und Format sind eine offene Entscheidung (siehe `docs/feedback/2026-12-09-matthias-video.md`).
-- Sperre des Lohnexports bis zur Unterschrift; ob das Büro auf die Unterschrift warten muss, ist ebenfalls eine offene Frage. Bis dahin bleibt der Export nach der Genehmigung möglich.
+- Sperre des Lohnexports bis zur Unterschrift. Matthias hat am 10.12.2026 entschieden (A16), dass das Büro Fahrtkosten erst nach der Unterschrift auszahlt; die Sperre folgt in der Change `lohnexport-nach-unterschrift`.
 - Qualifizierte elektronische Signatur, Unterschrift auf Papier einscannen, Unterschrift durch das Büro.
 
 ## Capabilities

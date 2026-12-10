@@ -15,7 +15,7 @@ Die Tagesprüfung (`leistungsfreigabe`) listet die Einsätze eines Tages unterei
 - Festgelegtes Verhalten für fehlenden Check-out, abgesagte und nicht stattgefundene Einsätze, Doppelbesetzung, Tage ohne Einsätze und schmale Bildschirme (320 px).
 - Freigeben und Zeiten korrigieren bleiben in beiden Ansichten möglich; ein Tipp auf einen Balken öffnet den Einsatz mit diesen Aktionen.
 
-Nicht-Ziele: Schichten oder Dienste im Dienstplan, Fahrtbalken zwischen den Einsätzen, eine Wochen- oder Monatsansicht des Zeitstrahls, Bearbeiten durch Ziehen der Balken, neue Prüf- oder Freigaberegeln (sie bleiben wie in `leistungsfreigabe`), ein PDF der Ansicht, Einsätze anderer Teams für die Teamleitung.
+Nicht-Ziele: Schichten oder Dienste im Dienstplan (Matthias hat am 10.12.2026 bestätigt, dass der Tag vom ersten bis zum letzten Einsatz reicht, A30), Fahrtbalken zwischen den Einsätzen, eine Wochen- oder Monatsansicht des Zeitstrahls, Bearbeiten durch Ziehen der Balken, neue Prüf- oder Freigaberegeln (sie bleiben wie in `leistungsfreigabe`), ein PDF der Ansicht, Einsätze anderer Teams für die Teamleitung.
 
 ## Capabilities
 

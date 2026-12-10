@@ -11,7 +11,7 @@ Der Leistungsnachweis von Nahbar ist eine Liste: eine Zeile je Einsatz mit Datum
 - Eine Summenspalte nennt je Zeile die Summe; darunter stehen die abgerechneten Stunden nach angefangener Viertelstunde, die zur Rechnung passen.
 - **Vertragsart** im Kopf: aus den Leistungen des Zeitraums, etwa „§ 45b SGB XI“ oder „Verhinderungspflege § 39 SGB XI“. Hat die Kundin eine Pflegekasse, steht diese als Kostenträger, auch bei Privatzahlung; „Selbstzahler“ steht nur bei einer Kundin ohne Pflegekasse.
 - Die bisherige Einsatzliste mit der Unterschrift je Einsatz folgt als zweiter Teil desselben PDFs.
-- Die Unterschriftszeile der Einrichtung bleibt. Ob sie entfallen darf, entscheidet Matthias (Entscheidungsliste).
+- Die Unterschriftszeile der Einrichtung bleibt. Matthias hat das am 10.12.2026 bestätigt (A11): Sie flankiert die Freigabe des Leistungsnachweises bei der Abrechnung.
 
 Nicht-Ziele: ein frei gestaltbarer Vordruck je Kostenträger, Vordrucke nach Mandant, ein Raster je Woche, ICD- oder Pflegedaten im Nachweis, eine elektronische Übermittlung an die Pflegekasse, Änderungen an der Unterschrift in der Feld-App.
 

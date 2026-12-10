@@ -44,6 +44,6 @@ Eine Migration, keine Änderung am Hive-Compose-Stack, keine neuen Dienste. Die 
 
 ## Offene Fragen
 
+- Beantwortet am 10.12.2026 (A14): Eine Monatsunterschrift gilt weiter, wenn danach ein Einsatz des Monats korrigiert wird; der Änderungsverlauf zeigt die Korrektur.
 - Teilfreigabe je Kundin (Nicht-Ziel, aber erwartbar, sobald eine Kundin dauerhaft nicht unterschreibt).
-- Gilt eine Monatsunterschrift weiter, wenn danach ein Einsatz des Monats korrigiert wird? Dieser Change lässt sie gelten, der Änderungsverlauf zeigt die Korrektur. Rechtlich ist ein Neuzeichnen denkbar.
 - Reihenfolge mit dem Change `einsatzkorrekturen`: Dessen Backend ist gebaut, die Tasks sind nicht abgehakt. Beim Bau der Zeitkorrektur in der Tagesprüfung auf den aktuellen Stand achten.
