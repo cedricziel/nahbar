@@ -131,3 +131,26 @@ func TestEraseAnonymisesArchivedEmployees(t *testing.T) {
 		t.Errorf("trip after anonymisation: %q", got)
 	}
 }
+
+// The handwritten signature is a biometric identifier: once the employee is
+// anonymised, the retained payroll row keeps the day it was signed and loses
+// the image.
+func TestEraseDropsTheSignatureImageOfAnonymisedEmployees(t *testing.T) {
+	e := newEnv(t)
+	tn := e.newTenant(t)
+	e.scalar(t, `UPDATE employees SET archived_at=now(), active=false WHERE id=$1 RETURNING id::text`, tn.employee)
+	statement := e.scalar(t, `INSERT INTO travel_statements (tenant_id, employee_id, period_start, period_end, total_km, total_cents,
+			status, approved_at, signed_at, signature_data)
+		VALUES ($1,$2,$3,$4,7.5,225,'approved',now(),now(),'data:image/png;base64,AAAA') RETURNING id::text`,
+		tn.id, tn.employee, now.AddDate(-12, 0, 0).Format("2006-01-02"), now.AddDate(-12, 0, 29).Format("2006-01-02"))
+
+	if _, err := Erase(context.Background(), e.app, now); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.count(t, `SELECT first_name FROM employees WHERE id=$1`, tn.employee); got != "Anonymisiert" {
+		t.Fatalf("employee not anonymised: %q", got)
+	}
+	if got := e.count(t, `SELECT signature_data || '|' || (signed_at IS NOT NULL) FROM travel_statements WHERE id=$1`, statement); got != "|true" {
+		t.Errorf("signature after anonymisation: %q, want no image and the signing date kept", got)
+	}
+}

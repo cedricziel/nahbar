@@ -114,7 +114,9 @@ func travelConfirmation(doc *fpdf.Fpdf, st TravelStatement, width float64) {
 	caption := "Unterschrift der Mitarbeiterin / des Mitarbeiters"
 	if st.SignedAt != "" {
 		caption = st.Employee + ", " + st.SignedAt
-		if b, ok := registerSignature(doc, st.Signature, "travelSignature"); ok {
+		if len(st.Signature) == 0 {
+			// The image was erased with the employee's data; the date stays.
+		} else if b, ok := registerSignature(doc, st.Signature, "travelSignature"); ok {
 			drawSignature(doc, "travelSignature", b, x, y, 75, signatureHeight)
 		} else {
 			doc.SetFont(fontFamily, "", 9)
