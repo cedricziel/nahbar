@@ -31,13 +31,9 @@ var clientSelect = `
 	       c.substitute_wanted,
 	       ARRAY(SELECT e::text FROM unnest(c.preferred_employee_ids) e),
 	       ARRAY(SELECT e::text FROM unnest(c.excluded_employee_ids) e),
-	       c.care_visits, c.care_interval_weeks, c.care_minutes, c.care_staff,
-	       c.care_service_type_id::text, cst.name, cst.active,
-	       c.care_pattern, c.care_weekdays, c.care_daily_kind, c.care_interval_days, c.care_month_ordinal, c.care_weekday, c.care_skip_holidays,
 	       ph.client_id IS NOT NULL, COALESCE(` + strings.ReplaceAll(photoVersionSQL, "p.", "ph.") + `, ''),
 	       ` + intakeColumns + `
 	FROM clients c LEFT JOIN payers p ON p.id=c.payer_id
-	LEFT JOIN service_types cst ON cst.tenant_id=c.tenant_id AND cst.id=c.care_service_type_id
 	LEFT JOIN client_photos ph ON ph.tenant_id=c.tenant_id AND ph.client_id=c.id`
 
 type clientRequest struct {
@@ -140,6 +136,10 @@ func (s *Server) listClients(w http.ResponseWriter, r *http.Request) {
 		items = append(items, clientFor(c, item))
 	}
 	rows.Close()
+	if err := s.attachCareSlots(r, items); err != nil {
+		fail(w, http.StatusInternalServerError, "could not load care demand")
+		return
+	}
 	if err := s.attachBudgets(r, items); err != nil {
 		fail(w, http.StatusInternalServerError, "could not load budgets")
 		return
@@ -204,22 +204,23 @@ func (s *Server) createClient(w http.ResponseWriter, r *http.Request) {
 		req.BudgetCents, req.VerhinderungBudgetCents, req.Status, start, end, req.Notes, string(contacts), req.InsuranceNumber,
 		nilIfEmpty(derefString(req.AssignmentValidFrom)), nilIfEmpty(derefString(req.AssignmentValidUntil)),
 		wanted, req.PreferredEmployeeIDs, req.ExcludedEmployeeIDs, req.CareHints,
-		req.CareDemand.visits(), req.CareDemand.intervalWeeks(), req.CareDemand.minutes(), req.CareDemand.staff(), req.ReliefInUse, req.CareDemand.serviceTypeID(),
-	}, append(req.CareDemand.patternArgs(), req.ClientIntake.args()...)...)
+		req.ReliefInUse,
+	}, req.ClientIntake.args()...)
 	err := s.q(r).QueryRow(r.Context(), `
 		INSERT INTO clients (tenant_id, first_name, last_name, birth_date, care_level, street, zip, city, lat, lng,
 			phone, email, payer_id, billing_mode, assignment_signed, budget_cents, verhinderung_budget_cents,
 			status, start_date, end_date, notes, contacts, insurance_number, assignment_valid_from, assignment_valid_until,
-			substitute_wanted, preferred_employee_ids, excluded_employee_ids, care_hints,
-			care_visits, care_interval_weeks, care_minutes, care_staff, relief_in_use, care_service_type_id,
-			`+careDemandPatternColumns+`, `+intakeInsertColumns+`)
+			substitute_wanted, preferred_employee_ids, excluded_employee_ids, care_hints, relief_in_use, `+intakeInsertColumns+`)
 		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,
-			$26,$27::text[]::uuid[],$28::text[]::uuid[],$29,$30,$31,$32,$33,$34,$35,
-			$36::text,$37::smallint[],$38::text,$39::smallint,$40::smallint,$41::smallint,$42::boolean,
-			`+placeholders(43, 14)+`)
+			$26,$27::text[]::uuid[],$28::text[]::uuid[],$29,$30,
+			`+placeholders(31, 14)+`)
 		RETURNING id::text`, args...).Scan(&id)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not create client")
+		return
+	}
+	if err := s.writeFlatCareDemand(r, id, req.CareDemand); err != nil {
+		fail(w, http.StatusInternalServerError, "could not create care demand")
 		return
 	}
 	s.audit(r, "create", "client", id, nil, req)
@@ -239,7 +240,7 @@ func (s *Server) updateClient(w http.ResponseWriter, r *http.Request) {
 	if !s.lockRow(w, r, "clients", id, "client") {
 		return
 	}
-	current, err := scanClient(s.q(r).QueryRow(r.Context(), clientSelect+" WHERE c.tenant_id=$1 AND c.id=$2", c.TenantID, id))
+	current, err := s.loadStoredClient(r, id)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not load client")
 		return
@@ -288,21 +289,32 @@ func (s *Server) updateClient(w http.ResponseWriter, r *http.Request) {
 		req.BudgetCents, req.VerhinderungBudgetCents, req.Status, start, end, req.Notes, string(contacts), req.InsuranceNumber,
 		c.TenantID, id, nilIfEmpty(derefString(req.AssignmentValidFrom)), nilIfEmpty(derefString(req.AssignmentValidUntil)),
 		req.SubstituteWanted == nil || *req.SubstituteWanted, req.PreferredEmployeeIDs, req.ExcludedEmployeeIDs, req.CareHints,
-		req.CareDemand.visits(), req.CareDemand.intervalWeeks(), req.CareDemand.minutes(), req.CareDemand.staff(), req.ReliefInUse, req.CareDemand.serviceTypeID(),
-	}, append(req.CareDemand.patternArgs(), req.ClientIntake.args()...)...)
+		req.ReliefInUse,
+	}, req.ClientIntake.args()...)
 	tag, err := s.q(r).Exec(r.Context(), `
 		UPDATE clients SET first_name=$1, last_name=$2, birth_date=$3, care_level=$4, street=$5, zip=$6, city=$7,
 			lat=$8, lng=$9, phone=$10, email=$11, payer_id=$12, billing_mode=$13, assignment_signed=$14,
 			budget_cents=$15, verhinderung_budget_cents=$16, status=$17, start_date=$18, end_date=$19,
 			notes=$20, contacts=$21, insurance_number=$22, assignment_valid_from=$25, assignment_valid_until=$26,
 			substitute_wanted=$27, preferred_employee_ids=$28::text[]::uuid[], excluded_employee_ids=$29::text[]::uuid[], care_hints=$30,
-			care_visits=$31, care_interval_weeks=$32, care_minutes=$33, care_staff=$34, relief_in_use=$35, care_service_type_id=$36,
-			(`+careDemandPatternColumns+`) = ($37::text, $38::smallint[], $39::text, $40::smallint, $41::smallint, $42::smallint, $43::boolean),
-			`+intakeAssignments(44)+`
+			relief_in_use=$31,
+			`+intakeAssignments(32)+`
 		WHERE tenant_id=$23 AND id=$24`, args...)
 	if err != nil || tag.RowsAffected() == 0 {
 		fail(w, http.StatusInternalServerError, "could not update client")
 		return
+	}
+	// A client with several Einsätze has no single flat demand: a form that sends none keeps them all.
+	keepSlots := req.CareDemand == nil && len(current.CareSlots) > 1
+	if !keepSlots && !sameDemand(current.CareDemand, req.CareDemand) {
+		switch err := s.writeFlatCareDemand(r, id, req.CareDemand); {
+		case errors.Is(err, errSeveralCareSlots):
+			writeGerman(w, http.StatusConflict, map[string]any{"error": severalCareSlotsMessage})
+			return
+		case err != nil:
+			fail(w, http.StatusInternalServerError, "could not update care demand")
+			return
+		}
 	}
 	s.audit(r, "update", "client", id, before, req)
 	resp := clientResponse{}
@@ -437,8 +449,19 @@ func derefString(s *string) string {
 }
 
 // loadClient reads one client of the caller's tenant with its budget figures.
-func (s *Server) loadClient(r *http.Request, id string) (Client, error) {
+// loadStoredClient reads a client with its care slots, as stored.
+func (s *Server) loadStoredClient(r *http.Request, id string) (Client, error) {
 	item, err := scanClient(s.q(r).QueryRow(r.Context(), clientSelect+" WHERE c.tenant_id=$1 AND c.id=$2", claimsFrom(r.Context()).TenantID, id))
+	if err != nil {
+		return item, err
+	}
+	items := []Client{item}
+	err = s.attachCareSlots(r, items)
+	return items[0], err
+}
+
+func (s *Server) loadClient(r *http.Request, id string) (Client, error) {
+	item, err := s.loadStoredClient(r, id)
 	if err != nil {
 		return item, err
 	}
@@ -469,8 +492,6 @@ func clientFor(c *Caller, item Client) Client {
 func scanClient(row interface{ Scan(...any) error }) (Client, error) {
 	var item Client
 	var contacts, tasks, healthNotes string
-	var demand CareDemand
-	var pattern careDemandRead
 	var intake ClientIntake
 	err := row.Scan(append([]any{
 		&item.ID, &item.FirstName, &item.LastName, &item.BirthDate, &item.CareLevel,
@@ -479,16 +500,12 @@ func scanClient(row interface{ Scan(...any) error }) (Client, error) {
 		&item.AssignmentValidFrom, &item.AssignmentValidUntil, &item.BudgetCents, &item.VerhinderungBudgetCents, &item.ReliefInUse, &item.Status, &item.StartDate, &item.EndDate,
 		&item.Notes, &item.CareHints, &contacts, &item.InsuranceNumber, &item.ArchivedAt, &item.AnonymizedAt, &item.PlannedHours, &item.ActualHours,
 		&item.SubstituteWanted, &item.PreferredEmployeeIDs, &item.ExcludedEmployeeIDs,
-		&demand.Visits, &demand.IntervalWeeks, &demand.Minutes, &demand.Staff,
-		&demand.ServiceTypeID, &demand.ServiceTypeName, &demand.ServiceTypeActive,
-	}, append(append(pattern.targets(), &item.HasPhoto, &item.PhotoVersion), intake.scanTargets(&tasks, &healthNotes)...)...)...)
+	}, append([]any{&item.HasPhoto, &item.PhotoVersion}, intake.scanTargets(&tasks, &healthNotes)...)...)...)
 	if err != nil {
 		return item, err
 	}
-	pattern.apply(&demand)
 	intake.finish(tasks, healthNotes)
 	item.ClientIntake = &intake
-	item.CareDemand = demand.orNil()
 	if item.PreferredEmployeeIDs == nil {
 		item.PreferredEmployeeIDs = []string{}
 	}

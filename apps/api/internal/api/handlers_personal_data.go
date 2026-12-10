@@ -88,10 +88,16 @@ func auditJSON(col string, related ...string) string {
 
 var exportSections = map[erasure.Kind][]exportSection{
 	erasure.Client: {
-		{"stammdaten.json", `SELECT to_jsonb(c) || jsonb_build_object('payer_name', p.name, 'care_service_type_name', cst.name)
+		{"stammdaten.json", `SELECT to_jsonb(c) || jsonb_build_object('payer_name', p.name)
 			FROM clients c LEFT JOIN payers p ON p.id=c.payer_id
-			LEFT JOIN service_types cst ON cst.tenant_id=c.tenant_id AND cst.id=c.care_service_type_id
 			WHERE c.tenant_id=$1 AND c.id=$2`},
+		{"betreuungsbedarf.json", `SELECT COALESCE(jsonb_agg((to_jsonb(s) - 'tenant_id') || jsonb_build_object(
+				'care_service_type_name', st.name, 'employee_name', e.first_name || ' ' || e.last_name)
+			ORDER BY s.position), '[]')
+			FROM client_care_slots s
+			LEFT JOIN service_types st ON st.tenant_id=s.tenant_id AND st.id=s.care_service_type_id
+			LEFT JOIN employees e ON e.tenant_id=s.tenant_id AND e.id=s.employee_id
+			WHERE s.tenant_id=$1 AND s.client_id=$2`},
 		{"zuordnungen.json", `SELECT COALESCE(jsonb_agg(to_jsonb(a) ORDER BY a.valid_from, a.id), '[]')
 			FROM assignments a WHERE a.tenant_id=$1 AND a.client_id=$2`},
 		{"einsaetze.json", `SELECT COALESCE(jsonb_agg((to_jsonb(v) - 'signature_data') || jsonb_build_object(

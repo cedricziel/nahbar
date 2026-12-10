@@ -302,10 +302,12 @@ func (s *Server) checkServiceType(r *http.Request, d *CareDemand, stored *CareDe
 	return err
 }
 
-// putCareDemand replaces the care demand of a client, the one client field a
-// team lead may change without the right to edit the rest.
+// putCareDemand replaces the care demand of a client that knows one demand: it
+// writes the first slot ("Einsatz 1") and creates it if needed. It is the one
+// client field a team lead may change without the right to edit the rest. A
+// client with several slots has no single demand to replace; the slots are
+// edited one by one.
 func (s *Server) putCareDemand(w http.ResponseWriter, r *http.Request) {
-	c := claimsFrom(r.Context())
 	id := chi.URLParam(r, "id")
 	if !mustUUID(id) {
 		fail(w, http.StatusNotFound, "client not found")
@@ -314,7 +316,7 @@ func (s *Server) putCareDemand(w http.ResponseWriter, r *http.Request) {
 	if !s.lockRow(w, r, "clients", id, "client") {
 		return
 	}
-	current, err := s.loadClient(r, id)
+	current, err := s.loadStoredClient(r, id)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not load client")
 		return
@@ -338,11 +340,11 @@ func (s *Server) putCareDemand(w http.ResponseWriter, r *http.Request) {
 		failClientValidation(w, errs)
 		return
 	}
-	if _, err := s.q(r).Exec(r.Context(), `
-		UPDATE clients SET care_visits=$3, care_interval_weeks=$4, care_minutes=$5, care_staff=$6, care_service_type_id=$7,
-			(`+careDemandPatternColumns+`) = ($8::text, $9::smallint[], $10::text, $11::smallint, $12::smallint, $13::smallint, $14::boolean)
-		WHERE tenant_id=$1 AND id=$2`,
-		append([]any{c.TenantID, id, demand.Visits, demand.IntervalWeeks, demand.Minutes, demand.staff(), demand.ServiceTypeID}, demand.patternArgs()...)...); err != nil {
+	switch err := s.writeFlatCareDemand(r, id, &demand); {
+	case errors.Is(err, errSeveralCareSlots):
+		writeGerman(w, http.StatusConflict, map[string]any{"error": severalCareSlotsMessage})
+		return
+	case err != nil:
 		fail(w, http.StatusInternalServerError, "could not update care demand")
 		return
 	}
@@ -352,7 +354,7 @@ func (s *Server) putCareDemand(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not load client")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"careDemand": updated.CareDemand})
+	writeJSON(w, http.StatusOK, map[string]any{"careDemand": updated.CareDemand, "careSlots": updated.CareSlots})
 }
 
 // careDemand reads the rhythm and duration cells of an import row. A cell that

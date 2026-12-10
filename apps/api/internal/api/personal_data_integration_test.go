@@ -57,8 +57,10 @@ func clientLogin(fx tenantFx) string { return "client@" + fx.Slug + ".test" }
 func TestClientExportContainsEverythingButSecrets(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
-	e.exec(t, `UPDATE clients SET phone='0211 123', notes='mag Kaffee', contacts='[{"name":"Tochter Anna"}]',
-		care_visits=2, care_interval_weeks=1, care_minutes=90, care_service_type_id=$2 WHERE id=$1`, fx.ClientID, fx.ServiceID)
+	e.exec(t, `UPDATE clients SET phone='0211 123', notes='mag Kaffee', contacts='[{"name":"Tochter Anna"}]' WHERE id=$1`, fx.ClientID)
+	e.exec(t, `INSERT INTO client_care_slots (tenant_id, client_id, position, label, care_pattern, care_visits, care_interval_weeks,
+			care_minutes, care_service_type_id, time_from)
+		VALUES ($1, $2, 1, 'morgens', 'weekly', 2, 1, 90, $3, '08:00')`, fx.ID, fx.ClientID, fx.ServiceID)
 	visit := e.addVisit(t, fx, fx.ClientID, "completed", time.Now().AddDate(0, -1, 0), 60)
 	e.exec(t, `UPDATE visits SET notes='Blutdruck gemessen' WHERE id=$1`, visit)
 	e.exec(t, `INSERT INTO visit_attachments (tenant_id, visit_id, kind, content_type, filename, size_bytes, data)
@@ -77,7 +79,7 @@ func TestClientExportContainsEverythingButSecrets(t *testing.T) {
 		t.Fatalf("export: status %d: %s", status, body)
 	}
 	files := unzip(t, body)
-	for _, want := range []string{"LIESMICH.txt", "stammdaten.json", "einsaetze.json", "rechnungen.json", "leistungsnachweise.json", "zugaenge.json", "protokoll.json"} {
+	for _, want := range []string{"LIESMICH.txt", "stammdaten.json", "betreuungsbedarf.json", "einsaetze.json", "rechnungen.json", "leistungsnachweise.json", "zugaenge.json", "protokoll.json"} {
 		if files[want] == nil {
 			t.Errorf("export lacks %s; has %v", want, keys(files))
 		}
@@ -86,11 +88,16 @@ func TestClientExportContainsEverythingButSecrets(t *testing.T) {
 	if err := json.Unmarshal(files["stammdaten.json"], &master); err != nil {
 		t.Fatal(err)
 	}
-	if master["care_visits"] != float64(2) || master["care_interval_weeks"] != float64(1) || master["care_minutes"] != float64(90) {
-		t.Errorf("export master data lacks the care demand: %v", master)
+	var slots []map[string]any
+	if err := json.Unmarshal(files["betreuungsbedarf.json"], &slots); err != nil {
+		t.Fatal(err)
 	}
-	if master["care_service_type_id"] != fx.ServiceID || master["care_service_type_name"] == nil {
-		t.Errorf("export master data lacks the service type of the care demand: %v", master)
+	if len(slots) != 1 || slots[0]["label"] != "morgens" || slots[0]["care_visits"] != float64(2) ||
+		slots[0]["care_interval_weeks"] != float64(1) || slots[0]["care_minutes"] != float64(90) || slots[0]["time_from"] != "08:00:00" {
+		t.Errorf("export lacks the care demand slot: %v", slots)
+	}
+	if slots[0]["care_service_type_id"] != fx.ServiceID || slots[0]["care_service_type_name"] == nil {
+		t.Errorf("export lacks the service type of the care demand slot: %v", slots[0])
 	}
 	for _, want := range []string{"0211 123", "Tochter Anna", "Blutdruck gemessen", "client@"} {
 		if !bytes.Contains(bytes.Join(values(files), nil), []byte(want)) {
@@ -243,13 +250,11 @@ func TestClientWithInvoiceIsArchivedAndReadOnly(t *testing.T) {
 	if got["careDemand"] != nil {
 		t.Errorf("archived client keeps its care demand: %v", got["careDemand"])
 	}
-	if count := e.scalar(t, `SELECT count(*)::text FROM entity_changes WHERE tenant_id=$1 AND entity_id=$2
-		AND (before ->> 'care_minutes' IS NOT NULL OR after ->> 'care_minutes' IS NOT NULL
-		  OR before ->> 'care_service_type_id' IS NOT NULL OR after ->> 'care_service_type_id' IS NOT NULL)`, fx.ID, fx.ClientID); count != "0" {
-		t.Errorf("history contains the care demand in %s entries after archiving", count)
+	if count := e.scalar(t, `SELECT count(*)::text FROM entity_changes WHERE tenant_id=$1 AND entity='client_care_slot'`, fx.ID); count != "0" {
+		t.Errorf("history contains the care demand slots in %s entries after archiving", count)
 	}
-	if column := e.scalar(t, `SELECT (care_service_type_id IS NULL)::text FROM clients WHERE id=$1`, fx.ClientID); column != "true" {
-		t.Error("archived client keeps the service type of its care demand")
+	if count := e.scalar(t, `SELECT count(*)::text FROM client_care_slots WHERE client_id=$1`, fx.ClientID); count != "0" {
+		t.Errorf("archived client keeps %s care demand slots", count)
 	}
 	if got["lastName"] != "Kunde" || got["insuranceNumber"] != "A123456780" {
 		t.Errorf("archived client lost billing data: %v", got)

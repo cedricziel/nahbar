@@ -42,6 +42,10 @@ type assignmentRequest struct {
 	// second carer; pairID is the pair a new series joins.
 	SecondEmployeeID string `json:"secondEmployeeId"`
 	pairID           string
+	// CareSlotID is the care demand slot of the client the series belongs to
+	// ("Bedarfseinsatz"); "" on update takes the series out of its slot, and a
+	// request that leaves it out keeps the stored one.
+	CareSlotID *string `json:"careSlotId"`
 }
 
 // assignmentResponse is a saved series plus the soft warnings found on the way.
@@ -58,7 +62,7 @@ var assignmentSelect = `
 	       to_char(a.valid_from,'YYYY-MM-DD'), COALESCE(to_char(a.valid_to,'YYYY-MM-DD'),''),
 	       a.active, a.notes, a.interval_weeks, COALESCE(to_char(a.anchor_week,'YYYY-MM-DD'),''),
 	       ` + patternColumnsSQL + `,
-	       ` + partnerColumnsSQL + `
+	       ` + partnerColumnsSQL + `, a.care_slot_id::text
 	FROM assignments a
 	JOIN clients c ON c.id=a.client_id
 	JOIN employees e ON e.id=a.employee_id
@@ -358,7 +362,7 @@ func (s *Server) createAssignment(w http.ResponseWriter, r *http.Request) {
 		s.createDoubleAssignment(w, r, req)
 		return
 	}
-	if !s.allowTeam(w, r, employeeTeamSQL, req.EmployeeID, "employee") || !s.assignmentInTenant(w, r, req, "") {
+	if !s.allowTeam(w, r, employeeTeamSQL, req.EmployeeID, "employee") || !s.assignmentInTenant(w, r, req, "") || !s.careSlotOfClient(w, r, req) {
 		return
 	}
 	conflicts, warnings, err := s.validateAssignment(r, req, "")
@@ -389,11 +393,11 @@ func (s *Server) insertAssignment(r *http.Request, req assignmentRequest) (strin
 	err := s.q(r).QueryRow(r.Context(), `
 		INSERT INTO assignments (tenant_id, client_id, employee_id, service_type_id,
 			start_time, end_time, valid_from, valid_to, active, notes, staffing_pair_id,
-			`+patternWriteColumns+`)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::uuid,$12,$13,$14,$15,$16,$17,$18,$19,$20) RETURNING id::text`,
-		append([]any{claimsFrom(r.Context()).TenantID, req.ClientID, req.EmployeeID, req.ServiceTypeID,
+			`+patternWriteColumns+`, care_slot_id)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::uuid,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21::text::uuid) RETURNING id::text`,
+		append(append([]any{claimsFrom(r.Context()).TenantID, req.ClientID, req.EmployeeID, req.ServiceTypeID,
 			req.StartTime, req.EndTime, validFrom, validTo, req.Active, req.Notes, nilIfEmpty(req.pairID)},
-			pattern.sqlArgs()...)...).Scan(&id)
+			pattern.sqlArgs()...), nilIfEmpty(derefString(req.CareSlotID)))...).Scan(&id)
 	return id, err
 }
 
@@ -410,7 +414,7 @@ func (s *Server) updateAssignment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !s.allowTeam(w, r, assignmentTeamSQL, id, "assignment") || !s.allowTeam(w, r, employeeTeamSQL, req.EmployeeID, "employee") ||
-		!s.assignmentInTenant(w, r, req, id) {
+		!s.assignmentInTenant(w, r, req, id) || !s.careSlotOfClient(w, r, req) {
 		return
 	}
 	if stored, err := scanAssignment(s.q(r).QueryRow(r.Context(), assignmentSelect+" WHERE a.tenant_id=$1 AND a.id=$2", c.TenantID, id)); err == nil {
@@ -491,10 +495,11 @@ func (s *Server) applyAssignment(r *http.Request, tenantID, id string, req assig
 		UPDATE assignments SET client_id=$1, employee_id=$2, service_type_id=$3,
 			start_time=$4, end_time=$5, valid_from=$6, valid_to=$7, active=$8, notes=$9,
 			weekday=$12, pattern=$13, weekdays=$14, daily_kind=$15, interval_days=$16, month_ordinal=$17,
-			skip_holidays=$18, interval_weeks=$19, anchor_week=$20
+			skip_holidays=$18, interval_weeks=$19, anchor_week=$20,
+			care_slot_id = CASE WHEN $21::text IS NULL THEN care_slot_id WHEN $21::text = '' THEN NULL ELSE $21::text::uuid END
 		WHERE tenant_id=$10 AND id=$11`,
-		append([]any{req.ClientID, req.EmployeeID, req.ServiceTypeID, req.StartTime, req.EndTime,
-			validFrom, validTo, req.Active, req.Notes, tenantID, id}, pattern.sqlArgs()...)...)
+		append(append([]any{req.ClientID, req.EmployeeID, req.ServiceTypeID, req.StartTime, req.EndTime,
+			validFrom, validTo, req.Active, req.Notes, tenantID, id}, pattern.sqlArgs()...), req.CareSlotID)...)
 	if err != nil || tag.RowsAffected() == 0 {
 		return false
 	}
@@ -580,7 +585,7 @@ func (s *Server) splitAssignment(w http.ResponseWriter, r *http.Request) {
 		StartTime: old.StartTime, EndTime: old.EndTime, ValidFrom: req.From, Active: true, Notes: old.Notes,
 		IntervalWeeks: old.IntervalWeeks, AnchorWeek: old.AnchorWeek,
 		Pattern: old.Pattern, Weekdays: old.Weekdays, DailyKind: old.DailyKind, IntervalDays: old.IntervalDays,
-		MonthOrdinal: old.MonthOrdinal, SkipHolidays: old.SkipHolidays,
+		MonthOrdinal: old.MonthOrdinal, SkipHolidays: old.SkipHolidays, CareSlotID: old.CareSlotID,
 	}
 	if old.ValidTo != "" {
 		next.ValidTo = &old.ValidTo
@@ -961,7 +966,7 @@ func scanAssignment(row interface{ Scan(...any) error }) (Assignment, error) {
 	targets := append([]any{&a.ID, &a.ClientID, &a.ClientName, &a.EmployeeID, &a.EmployeeName,
 		&a.ServiceTypeID, &a.ServiceName, &a.Weekday, &a.StartTime, &a.EndTime,
 		&a.ValidFrom, &a.ValidTo, &a.Active, &a.Notes, &a.IntervalWeeks, &a.AnchorWeek}, a.PatternFields.targets()...)
-	err := row.Scan(append(targets, &a.StaffingPairID, &a.PartnerEmployeeID, &a.PartnerEmployeeName, &a.PartnerMissing)...)
+	err := row.Scan(append(targets, &a.StaffingPairID, &a.PartnerEmployeeID, &a.PartnerEmployeeName, &a.PartnerMissing, &a.CareSlotID)...)
 	return a, err
 }
 

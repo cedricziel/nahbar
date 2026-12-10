@@ -12,16 +12,16 @@ Unverändert grün bleiben müssen die Story-Tests der Anforderung „Bedarf in 
 
 ## 1. Datenmodell
 
-- [ ] 1.1 Migration `083_care_slots.sql` mit `client_care_slots`, `assignments.care_slot_id`, Übernahme als „Einsatz 1“, Zählprüfung und Löschen der Bedarfsspalten an `clients`; Verifikation: Migrationstest „Bedarf wird Einsatz 1“ für wöchentlich, 14-tägig, täglich, monatlich, nach Bedarf, nur „2 Kräfte“ und Kunde ohne Bedarf
-- [ ] 1.2 Datenauskunft und Löschung (`erasure.go`) um Einsätze erweitern; Verifikation: angepasster `personal_data_integration_test.go`
+- [x] 1.1 Migration `083_care_slots.sql` mit `client_care_slots`, `assignments.care_slot_id`, Übernahme als „Einsatz 1“, Zählprüfung und Löschen der Bedarfsspalten an `clients`; Verifikation: Migrationstest „Bedarf wird Einsatz 1“ für wöchentlich, 14-tägig, täglich, monatlich, nach Bedarf, nur „2 Kräfte“ und Kunde ohne Bedarf
+- [x] 1.2 Datenauskunft und Löschung (`erasure.go`) um Einsätze erweitern; Verifikation: angepasster `personal_data_integration_test.go`
 
 ## 2. Backend
 
-- [ ] 2.1 `CareDemand` je Einsatz lesen und schreiben, Routen `…/care-demand/slots`, flache Route schreibt Einsatz 1 und antwortet bei mehreren Einsätzen mit 409; Verifikation: Story-Tests der Anforderung „Bedarfseinsätze am Kunden“ und „Bestehender Bedarf wird Einsatz 1“
-- [ ] 2.2 Zuordnung Serie → Einsatz nach `design.md` und offener Bedarf je Einsatz mit `unassignedSeries`; Verifikation: Unit-Tabellentest der Zuordnung (verknüpft, ein Einsatz, Beginn, Fenstergrenzen, mehrdeutig, keiner) und Story-Tests „Offener Bedarf je Bedarfseinsatz“
-- [ ] 2.3 `careSlotId` an Serien mit Prüfung auf denselben Kunden; Verifikation: Story-Test „Einsatz eines anderen Kunden“
-- [ ] 2.4 Vorschläge und Einplanen mit `slotId`: Stammkraft zuerst, Vorauswahl mit Grund bei Konflikt, Fensterwarnung, Serien mit `care_slot_id`; Verifikation: Story-Tests „Einsatz mit Stammkraft einplanen“, „Stammkraft mit Konflikt“, „Beginn außerhalb des Zeitfensters“; die bestehenden Szenarios der Anforderung bleiben grün
-- [ ] 2.5 Import legt „Einsatz 1“ an; Verifikation: Story-Test „Import legt Einsatz 1 an“, bestehende Import-Story-Tests bleiben grün
+- [x] 2.1 `CareDemand` je Einsatz lesen und schreiben, Routen `…/care-demand/slots`, flache Route schreibt Einsatz 1 und antwortet bei mehreren Einsätzen mit 409; Verifikation: Story-Tests der Anforderung „Bedarfseinsätze am Kunden“ und „Bestehender Bedarf wird Einsatz 1“
+- [x] 2.2 Zuordnung Serie → Einsatz nach `design.md` und offener Bedarf je Einsatz mit `unassignedSeries`; Verifikation: Unit-Tabellentest der Zuordnung (verknüpft, ein Einsatz, Beginn, Fenstergrenzen, mehrdeutig, keiner) und Story-Tests „Offener Bedarf je Bedarfseinsatz“
+- [x] 2.3 `careSlotId` an Serien mit Prüfung auf denselben Kunden; Verifikation: Story-Test „Einsatz eines anderen Kunden“
+- [x] 2.4 Vorschläge und Einplanen mit `slotId`: Stammkraft zuerst, Vorauswahl mit Grund bei Konflikt, Fensterwarnung, Serien mit `care_slot_id`; Verifikation: Story-Tests „Einsatz mit Stammkraft einplanen“, „Stammkraft mit Konflikt“, „Beginn außerhalb des Zeitfensters“; die bestehenden Szenarios der Anforderung bleiben grün
+- [x] 2.5 Import legt „Einsatz 1“ an; Verifikation: Story-Test „Import legt Einsatz 1 an“, bestehende Import-Story-Tests bleiben grün
 
 ## 3. App
 
@@ -32,6 +32,6 @@ Unverändert grün bleiben müssen die Story-Tests der Anforderung „Bedarf in 
 
 ## 4. Verifikation und Auslieferung
 
-- [ ] 4.1 Journey-Test `TestJourneyBedarfEinsaetze` in `apps/api/internal/e2etest/journey_bedarf_einsaetze_test.go`; Story-Tests ohne `pending`; Verifikation: beide laufen in CI grün
+- [x] 4.1 Journey-Test `TestJourneyBedarfEinsaetze` in `apps/api/internal/e2etest/journey_bedarf_einsaetze_test.go`; Story-Tests ohne `pending`; Verifikation: beide laufen in CI grün
 - [ ] 4.2 `verify`-Skill, `flutter analyze --no-fatal-infos`, `flutter test`, `openspec validate --all`; Verifikation: alle grün, `make score-ratchet` besteht
 - [ ] 4.3 Deploy nach Hive (Orchestrator) und URL melden; Verifikation: nächtliche Sicherung vor dem Deploy vorhanden, `/readyz` der neuen Version antwortet, ein Bestandskunde zeigt auf Hive seinen Bedarf als „Einsatz 1“ unverändert

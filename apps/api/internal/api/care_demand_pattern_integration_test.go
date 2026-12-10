@@ -91,7 +91,7 @@ func TestCareDemandKeepsPatternsAndWishDays(t *testing.T) {
 	}
 
 	history := e.scalar(t, `SELECT after ->> 'care_pattern' || '/' || (after ->> 'care_skip_holidays') FROM entity_changes
-		WHERE entity_id=$1 ORDER BY version DESC LIMIT 1`, fx.ClientID)
+		WHERE entity='client_care_slot' AND after ->> 'client_id' = $1 ORDER BY version DESC LIMIT 1`, fx.ClientID)
 	if history != "daily/true" {
 		t.Errorf("newest history version = %q, want the pattern and the holiday option in it", history)
 	}
@@ -155,6 +155,7 @@ func TestCareRhythmLabels(t *testing.T) {
 }
 
 // Story: betreuungsbedarf: Import bildet auf das neue Muster ab
+// Story: betreuungsbedarf: Import legt Einsatz 1 an
 func TestCareDemandImportWritesTheWeeklyPattern(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -165,13 +166,14 @@ func TestCareDemandImportWritesTheWeeklyPattern(t *testing.T) {
 	e.expect(t, 200, "POST", "/api/v1/import/clients", office, importPayload("kunden.csv", file, nil, ""))
 
 	got := func(last string) string {
-		return e.scalar(t, `SELECT care_pattern || '/' || care_visits || '/' || care_interval_weeks || '/' || COALESCE(care_weekdays::text, '-')
-			FROM clients WHERE tenant_id=$1 AND last_name=$2`, fx.ID, last)
+		return e.scalar(t, `SELECT s.label || '/' || s.care_pattern || '/' || s.care_visits || '/' || s.care_interval_weeks || '/' || COALESCE(s.care_weekdays::text, '-')
+			FROM client_care_slots s JOIN clients c ON c.tenant_id=s.tenant_id AND c.id=s.client_id
+			WHERE c.tenant_id=$1 AND c.last_name=$2`, fx.ID, last)
 	}
-	if v := got("Lange"); v != "weekly/2/1/-" {
-		t.Errorf("Renate Lange: pattern/visits/weeks/weekdays = %s, want weekly/2/1/-", v)
+	if v := got("Lange"); v != "Einsatz 1/weekly/2/1/-" {
+		t.Errorf("Renate Lange: slot/pattern/visits/weeks/weekdays = %s, want Einsatz 1/weekly/2/1/-", v)
 	}
-	if v := got("Müller"); v != "weekly/1/2/-" {
-		t.Errorf("Werner Müller: pattern/visits/weeks/weekdays = %s, want weekly/1/2/-", v)
+	if v := got("Müller"); v != "Einsatz 1/weekly/1/2/-" {
+		t.Errorf("Werner Müller: slot/pattern/visits/weeks/weekdays = %s, want Einsatz 1/weekly/1/2/-", v)
 	}
 }

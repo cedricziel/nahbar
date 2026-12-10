@@ -22,6 +22,8 @@ import (
 // careSeriesRequest is what the office chooses. EndTime is read only for a
 // demand without a duration; AnchorWeek only for a 14-day demand.
 type careSeriesRequest struct {
+	// SlotID is the care demand slot to plan; without it the first slot.
+	SlotID     string `json:"slotId"`
 	EmployeeID string `json:"employeeId"`
 	// SecondEmployeeID is the second carer of a client who needs two: each
 	// weekday becomes a double staffing. It is required then and refused
@@ -36,28 +38,61 @@ type careSeriesRequest struct {
 }
 
 // careClient is the part of a client the planning of its demand needs, read
-// without the narrowing a role applies to client data.
+// without the narrowing a role applies to client data: the demand of the slot
+// being planned, and the slot itself, nil while the client has none.
 type careClient struct {
 	status             string
 	demand             CareDemand
+	slot               *CareSlot
 	preferred, exclude []string
 }
 
-func (s *Server) loadCareClient(r *http.Request, id string) (careClient, error) {
+var errNoCareSlot = errors.New("care slot not found")
+
+// loadCareClient reads the client and the slot slotID of its demand; an empty
+// slotID is the first slot.
+func (s *Server) loadCareClient(r *http.Request, id, slotID string) (careClient, error) {
 	var c careClient
-	var pattern careDemandRead
 	err := s.q(r).QueryRow(r.Context(), `
-		SELECT c.status, c.care_visits, c.care_interval_weeks, c.care_minutes, c.care_staff, c.care_service_type_id::text, st.active,
+		SELECT c.status,
 		       ARRAY(SELECT x::text FROM unnest(c.preferred_employee_ids) x),
-		       ARRAY(SELECT x::text FROM unnest(c.excluded_employee_ids) x),
-		       c.care_pattern, c.care_weekdays, c.care_daily_kind, c.care_interval_days, c.care_month_ordinal, c.care_weekday, c.care_skip_holidays
-		FROM clients c LEFT JOIN service_types st ON st.tenant_id=c.tenant_id AND st.id=c.care_service_type_id
+		       ARRAY(SELECT x::text FROM unnest(c.excluded_employee_ids) x)
+		FROM clients c
 		WHERE c.tenant_id=$1 AND c.id=$2 AND c.archived_at IS NULL`,
-		claimsFrom(r.Context()).TenantID, id).
-		Scan(append([]any{&c.status, &c.demand.Visits, &c.demand.IntervalWeeks, &c.demand.Minutes, &c.demand.Staff,
-			&c.demand.ServiceTypeID, &c.demand.ServiceTypeActive, &c.preferred, &c.exclude}, pattern.targets()...)...)
-	pattern.apply(&c.demand)
-	return c, err
+		claimsFrom(r.Context()).TenantID, id).Scan(&c.status, &c.preferred, &c.exclude)
+	if err != nil {
+		return c, err
+	}
+	if slotID != "" && !mustUUID(slotID) {
+		return c, errNoCareSlot
+	}
+	slots, err := s.careSlotsOf(r, id)
+	if err != nil {
+		return c, err
+	}
+	for i, slot := range slots[id] {
+		if slotID == "" && i == 0 || slot.ID == slotID {
+			c.slot, c.demand = &slots[id][i], slot.CareDemand
+			break
+		}
+	}
+	if slotID != "" && c.slot == nil {
+		return c, errNoCareSlot
+	}
+	return c, nil
+}
+
+// windowWarning is the soft warning for a start outside the time window of the
+// slot, or "".
+func (c careClient) windowWarning(start string) string {
+	slot := c.slot
+	if slot == nil || slot.TimeFrom == nil || slot.TimeTo == nil {
+		return ""
+	}
+	if at, err := time.Parse(slotTimeLayout, start); err == nil && (at.Format(slotTimeLayout) < *slot.TimeFrom || at.Format(slotTimeLayout) > *slot.TimeTo) {
+		return "Beginn liegt außerhalb des Zeitfensters " + *slot.TimeFrom + "–" + *slot.TimeTo
+	}
+	return ""
 }
 
 // requests builds one series request per chosen weekday. The returned problem
@@ -91,6 +126,10 @@ func (c careClient) requests(clientID string, in careSeriesRequest) ([]assignmen
 		ClientID: clientID, EmployeeID: in.EmployeeID, ServiceTypeID: in.ServiceTypeID,
 		StartTime: start.Format("15:04"), EndTime: end, ValidFrom: in.ValidFrom, Active: true,
 		SkipHolidays: d.SkipHolidays,
+	}
+	if c.slot != nil {
+		slotID := c.slot.ID
+		base.CareSlotID = &slotID
 	}
 	// A daily or monthly demand becomes one series with its own pattern; the
 	// weekdays are not asked for.
@@ -155,16 +194,11 @@ func (s *Server) careCandidates(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "client not found")
 		return
 	}
-	client, err := s.loadCareClient(r, id)
-	if errors.Is(err, pgx.ErrNoRows) {
-		fail(w, http.StatusNotFound, "client not found")
-		return
-	}
-	if err != nil {
-		fail(w, http.StatusInternalServerError, "could not load client")
-		return
-	}
 	query := r.URL.Query()
+	client, err := s.loadCareClient(r, id, query.Get("slotId"))
+	if !s.careClientLoaded(w, err) {
+		return
+	}
 	in := careSeriesRequest{
 		StartTime: query.Get("start"), EndTime: query.Get("end"),
 		ValidFrom: query.Get("validFrom"), AnchorWeek: query.Get("anchorWeek"),
@@ -221,6 +255,7 @@ func (s *Server) careCandidates(w http.ResponseWriter, r *http.Request) {
 	rows.Close()
 
 	candidates := make([]suggestionCandidate, 0, len(people))
+	conflictOf := map[string]string{}
 	for _, p := range people {
 		conflicted := false
 		var warnings []string
@@ -232,6 +267,7 @@ func (s *Server) careCandidates(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			if conflicted = len(conflicts) > 0; conflicted {
+				conflictOf[p.id] = conflicts[0]
 				break
 			}
 			for _, warning := range found {
@@ -245,11 +281,61 @@ func (s *Server) careCandidates(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	items := rankSuggestions(candidates)
-	hint := ""
-	if len(items) == 0 {
-		hint = "Keine Betreuungskraft verfügbar"
+	answer := careCandidatesAnswer{Items: items, Warnings: []string{}}
+	if warning := client.windowWarning(in.StartTime); warning != "" {
+		answer.Warnings = append(answer.Warnings, warning)
 	}
-	writeJSON(w, http.StatusOK, substituteSuggestionsAnswer{Items: items, Hint: hint})
+	if client.slot != nil && client.slot.EmployeeID != nil && query.Get("excludeEmployeeId") == "" {
+		id := *client.slot.EmployeeID
+		inTeam := slices.ContainsFunc(people, func(p person) bool { return p.id == id })
+		var first string
+		_ = s.q(r).QueryRow(r.Context(), `SELECT first_name FROM employees WHERE tenant_id=$1 AND id=$2`, c.TenantID, id).Scan(&first)
+		answer.putRegularCarerFirst(client.slot, first, in.StartTime, slices.Contains(client.exclude, id), inTeam, conflictOf[id])
+	}
+	if len(answer.Items) == 0 {
+		answer.Hint = "Keine Betreuungskraft verfügbar"
+	}
+	writeJSON(w, http.StatusOK, answer)
+}
+
+// careCandidatesAnswer is the ranking of carers for a slot, with the carer
+// the planning preselects and, when the regular carer cannot be, why not.
+type careCandidatesAnswer struct {
+	Items                 []substituteSuggestion `json:"items"`
+	Hint                  string                 `json:"hint"`
+	PreselectedEmployeeID *string                `json:"preselectedEmployeeId"`
+	PreselectHint         string                 `json:"preselectHint,omitempty"`
+	Warnings              []string               `json:"warnings"`
+}
+
+// putRegularCarerFirst moves the regular carer of the slot to the top and
+// preselects them. The regular carer is among the items only when active, in
+// the team the caller plans for, not excluded and free at the start; otherwise
+// nobody is preselected, and the answer says why. conflict is the first hard
+// conflict found for the carer.
+func (a *careCandidatesAnswer) putRegularCarerFirst(slot *CareSlot, first, start string, excluded, inTeam bool, conflict string) {
+	id := *slot.EmployeeID
+	for i, item := range a.Items {
+		if item.EmployeeID != id {
+			continue
+		}
+		item.Reasons = append([]string{"Stammkraft"}, item.Reasons...)
+		a.Items = slices.Concat([]substituteSuggestion{item}, a.Items[:i], a.Items[i+1:])
+		a.PreselectedEmployeeID = &id
+		return
+	}
+	switch {
+	case slot.EmployeeActive != nil && !*slot.EmployeeActive:
+		a.PreselectHint = first + " ist ausgeschieden"
+	case excluded:
+		a.PreselectHint = first + " ist bei diesem Kunden ausgeschlossen"
+	case !inTeam:
+		a.PreselectHint = first + " gehört zu einem anderen Team"
+	case strings.HasPrefix(conflict, "Mitarbeiter:in hat bereits einen überschneidenden Einsatz"):
+		a.PreselectHint = first + " ist um " + start + " schon eingeplant"
+	case conflict != "":
+		a.PreselectHint = strings.Replace(conflict, "Mitarbeiter:in", first, 1)
+	}
 }
 
 // coverageProblem is the German reason when the chosen series would plan more
@@ -307,13 +393,8 @@ func (s *Server) createCareSeries(w http.ResponseWriter, r *http.Request) {
 	if !s.lockRow(w, r, "clients", id, "client") {
 		return
 	}
-	client, err := s.loadCareClient(r, id)
-	if errors.Is(err, pgx.ErrNoRows) {
-		fail(w, http.StatusNotFound, "client not found")
-		return
-	}
-	if err != nil {
-		fail(w, http.StatusInternalServerError, "could not load client")
+	client, err := s.loadCareClient(r, id, in.SlotID)
+	if !s.careClientLoaded(w, err) {
 		return
 	}
 	if in.ServiceTypeID == "" && client.demand.ServiceTypeID != nil && client.demand.ServiceTypeActive != nil && *client.demand.ServiceTypeActive {
@@ -355,11 +436,12 @@ func (s *Server) createCareSeries(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not check the care demand")
 		return
 	}
-	if len(coverage) == 0 {
+	slotCoverage := slices.IndexFunc(coverage, func(d OpenDemand) bool { return d.SlotID == client.slot.ID })
+	if slotCoverage < 0 {
 		writeCareProblem(w, http.StatusUnprocessableEntity, "Für diesen Kunden besteht in der gewählten Woche kein Bedarf")
 		return
 	}
-	if problem := coverageProblem(client.demand, coverage[0], len(reqs)); problem != "" {
+	if problem := coverageProblem(client.demand, coverage[slotCoverage], len(reqs)); problem != "" {
 		writeCareProblem(w, http.StatusUnprocessableEntity, problem)
 		return
 	}
@@ -370,6 +452,9 @@ func (s *Server) createCareSeries(w http.ResponseWriter, r *http.Request) {
 		carers = append(carers, in.SecondEmployeeID)
 	}
 	var conflicts, warnings []string
+	if warning := client.windowWarning(reqs[0].StartTime); warning != "" {
+		warnings = append(warnings, warning)
+	}
 	byWeekday := map[string][]string{}
 	byEmployee := map[string][]string{}
 	for _, req := range reqs {
@@ -440,4 +525,20 @@ func (s *Server) createCareSeries(w http.ResponseWriter, r *http.Request) {
 		items = append(items, assignmentResponse{item, warnings})
 	}
 	writeJSON(w, http.StatusCreated, map[string]any{"items": items, "warnings": warnings})
+}
+
+// careClientLoaded answers a failed loadCareClient and reports whether the
+// client and slot were found.
+func (s *Server) careClientLoaded(w http.ResponseWriter, err error) bool {
+	switch {
+	case err == nil:
+		return true
+	case errors.Is(err, pgx.ErrNoRows):
+		fail(w, http.StatusNotFound, "client not found")
+	case errors.Is(err, errNoCareSlot):
+		fail(w, http.StatusNotFound, "care slot not found")
+	default:
+		fail(w, http.StatusInternalServerError, "could not load client")
+	}
+	return false
 }
