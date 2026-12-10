@@ -4,8 +4,8 @@ Jede Verifikation beginnt als roter Test, bevor das Verhalten gebaut wird.
 
 ## 1. Backend
 
-- [ ] 1.1 Antwort der Tagesprüfung um Betreuungskraft-ID je Einsatz, km je Einsatz (Summe der Fahrten mit Verweis auf den Einsatz) und den Arbeitstag je Betreuungskraft des Datums erweitern, im bisherigen Umfang nach Team; Verifikation: API-Integrationstest in `apps/api/internal/api` mit zwei Fahrten zu einem Einsatz, einem Einsatz ohne Fahrt, einem erfassten Arbeitstag und einem Einsatz eines anderen Teams, der fehlt
-- [ ] 1.2 Journey-Test `apps/api/internal/e2etest/journey_tagespruefung_zeitstrahl_test.go`: Petra checkt zweimal ein und aus, erfasst Arbeitstag und Fahrten; Nicole ruft die Tagesprüfung ab und erhält Plan, Ist, km und Arbeitstag wie in „Petras Tag“ und „Tabelle zu Petras Tag“
+- [x] 1.1 Antwort der Tagesprüfung um Betreuungskraft-ID je Einsatz, km je Einsatz (Summe der Fahrten mit Verweis auf den Einsatz) und den Arbeitstag je Betreuungskraft des Datums erweitern, im bisherigen Umfang nach Team; Verifikation: API-Integrationstest in `apps/api/internal/api` mit zwei Fahrten zu einem Einsatz, einem Einsatz ohne Fahrt, einem erfassten Arbeitstag und einem Einsatz eines anderen Teams, der fehlt
+- [x] 1.2 Journey-Test `apps/api/internal/e2etest/journey_tagespruefung_zeitstrahl_test.go`: Petra checkt zweimal ein und aus, erfasst Arbeitstag und Fahrten; Nicole ruft die Tagesprüfung ab und erhält Plan, Ist, km und Arbeitstag wie in „Petras Tag“ und „Tabelle zu Petras Tag“
 
 ## 2. App
 
