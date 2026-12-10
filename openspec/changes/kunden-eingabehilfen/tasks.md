@@ -10,8 +10,8 @@ Builders schreiben jeden genannten Test zuerst und sehen ihn rot, bevor sie das 
 
 ## 2. App
 
-- [ ] 2.1 Variante des gemeinsamen `DateField` mit Tippeingabe (Skill `ui-components`: eine Implementierung, keine Kopie im Dialog); Verifikation: Widget-Test `apps/app/test/date_field_typed_test.dart` zu „Geburtsdatum ohne Trennzeichen“, „Geburtsdatum mit Punkten“, „Unmögliches Datum“ und „Geburtsdatum in der Zukunft“
-- [ ] 2.2 Kundendialog nutzt die Variante, Kalender öffnet bei leerem Feld im Jahr 1940; Verifikation: Widget-Test zu „Kalender öffnet 1940“
+- [x] 2.1 Variante des gemeinsamen `DateField` mit Tippeingabe (Skill `ui-components`: eine Implementierung, keine Kopie im Dialog); Verifikation: Widget-Test `apps/app/test/date_field_typed_test.dart` zu „Geburtsdatum ohne Trennzeichen“, „Geburtsdatum mit Punkten“, „Unmögliches Datum“ und „Geburtsdatum in der Zukunft“
+- [x] 2.2 Kundendialog nutzt die Variante, Kalender öffnet bei leerem Feld im Jahr 1940; Verifikation: Widget-Test zu „Kalender öffnet 1940“
 - [x] 2.3 Ortsvorschlag im Kundendialog; Verifikation: Widget-Test mit gefälschtem API-Client zu „Ort wird gefüllt“, „Postleitzahl mit mehreren Orten“, „Unbekannte Postleitzahl“ und „Ort bereits eingetragen“ bei 320 px und 1280 px
 - [x] 2.4 Handbuch: Abschnitt „Datenquellen“ mit Namensnennung GeoNames (CC BY 4.0); Verifikation: `make handbook` baut ohne Fehler
 
