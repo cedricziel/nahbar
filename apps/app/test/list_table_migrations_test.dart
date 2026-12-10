@@ -79,7 +79,9 @@ void main() {
         await _reveal(tester, find.byType(EmptyState));
         expect(find.text('Gesamt: 0 Personen'), findsOneWidget);
         expect(
-          tester.widget<ExportButton>(find.byType(ExportButton)).file,
+          tester
+              .widget<ExportButton>(find.widgetWithText(ExportButton, 'Export'))
+              .file,
           isNull,
         );
 

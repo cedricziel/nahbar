@@ -348,4 +348,5 @@ AccessFilter _accessFilter(Map<String, String> query) => AccessFilter(
   status: query['status'] ?? '',
   route: query['route'] ?? '',
   entityId: query['entityId'] ?? '',
+  entity: query['entity'] ?? '',
 );

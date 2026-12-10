@@ -13,6 +13,7 @@ import '../models.dart';
 import '../nahbar_table.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'change_log.dart' show ChangeLogPage;
 import 'contract_decisions.dart';
 import 'employee_dialog.dart';
 import 'employee_personnel.dart';
@@ -117,6 +118,15 @@ class _EmployeesPageState extends State<EmployeesPage> {
                   label: const Text('Import'),
                 ),
               if (export != null) export,
+              if (canExportPersonnelSheets)
+                ExportButton.fetch(
+                  label: 'Personalbögen (CSV)',
+                  fetch: rows.isEmpty
+                      ? null
+                      : () => appState.personnelSheetsCsv([
+                          for (final employee in rows) employee.id,
+                        ]),
+                ),
               FilledButton.icon(
                 onPressed: appState.can('mitarbeitende.bearbeiten')
                     ? () => showEmployeeDialog(context)
@@ -359,6 +369,21 @@ Widget _employeeActions(BuildContext context, Employee employee) =>
       },
     );
 
+/// Whether the personnel sheets may be exported: the permission and a server
+/// that holds them.
+bool get canExportPersonnelSheets =>
+    appState.connected && appState.can('personalbogen.exportieren');
+
+/// Where the exports of one employee's personnel sheet are on record.
+String personnelSheetLogPath(String employeeId) => Uri(
+  path: ChangeLogPage.accessPath,
+  queryParameters: {'entity': 'personnel_sheet', 'entityId': employeeId},
+).toString();
+
+/// The link to the access log of the exports needs the log and the export.
+bool get canSeePersonnelSheetLog =>
+    canExportPersonnelSheets && appState.canViewChangeLog;
+
 Download _employeesCsv(List<Employee> employees) =>
     csvDownload('mitarbeitende', [
       CsvTable(
@@ -484,12 +509,30 @@ class EmployeeDetailPage extends StatelessWidget {
                           icon: const Icon(Icons.add, size: AppIconSize.md),
                           label: const Text('Einsatz zuweisen'),
                         ),
-                        if (appState.can('datenschutz.verwalten'))
+                        if (canExportPersonnelSheets) ...[
+                          const SizedBox(width: AppSpacing.sm),
+                          ExportButton.fetch(
+                            label: 'Personalbogen exportieren',
+                            fetch: () => appState.personnelSheetPdf(e.id),
+                          ),
+                        ],
+                        if (appState.can('datenschutz.verwalten') ||
+                            canSeePersonnelSheetLog)
                           PopupMenuButton<String>(
                             icon: const Icon(Icons.more_vert),
                             tooltip: 'Datenschutz',
-                            onSelected: personData,
-                            itemBuilder: (_) => personDataMenuItems,
+                            onSelected: (value) => value == 'sheetLog'
+                                ? context.push(personnelSheetLogPath(e.id))
+                                : personData(value),
+                            itemBuilder: (_) => [
+                              if (canSeePersonnelSheetLog)
+                                const PopupMenuItem(
+                                  value: 'sheetLog',
+                                  child: Text('Personalbogen-Exporte ansehen'),
+                                ),
+                              if (appState.can('datenschutz.verwalten'))
+                                ...personDataMenuItems,
+                            ],
                           ),
                       ] else
                         PopupMenuButton<String>(
@@ -497,6 +540,13 @@ class EmployeeDetailPage extends StatelessWidget {
                           onSelected: (value) {
                             if (value == 'edit') {
                               showEmployeeDialog(context, existing: e);
+                            } else if (value == 'sheet') {
+                              saveExport(
+                                context,
+                                () => appState.personnelSheetPdf(e.id),
+                              );
+                            } else if (value == 'sheetLog') {
+                              context.push(personnelSheetLogPath(e.id));
                             } else if (value != 'plan') {
                               personData(value);
                             }
@@ -511,6 +561,16 @@ class EmployeeDetailPage extends StatelessWidget {
                               value: 'plan',
                               child: Text('Einsatz zuweisen'),
                             ),
+                            if (canExportPersonnelSheets)
+                              const PopupMenuItem(
+                                value: 'sheet',
+                                child: Text('Personalbogen exportieren'),
+                              ),
+                            if (canSeePersonnelSheetLog)
+                              const PopupMenuItem(
+                                value: 'sheetLog',
+                                child: Text('Personalbogen-Exporte ansehen'),
+                              ),
                             if (appState.can('datenschutz.verwalten'))
                               ...personDataMenuItems,
                           ],
