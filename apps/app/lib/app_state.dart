@@ -3331,8 +3331,8 @@ class AppState extends ChangeNotifier implements ImportService {
     required DateTime checkedOn,
     DateTime? validUntil,
     String note = '',
-    String? filename,
-    Uint8List? bytes,
+    required String filename,
+    required Uint8List bytes,
   }) async {
     if (!connected) {
       throw const ApiError(

@@ -1614,16 +1614,15 @@ class ApiClient {
   Future<List<EmployeeDocument>> employeeDocuments(String employeeId) =>
       _list('/employees/$employeeId/documents', employeeDocumentFromJson);
 
-  /// Files a document of [kind]. Without [bytes] it is only noted as seen,
-  /// which the API accepts for the police certificate alone.
+  /// Files a document of [kind] with its file.
   Future<EmployeeDocument> uploadEmployeeDocument(
     String employeeId, {
     required String kind,
     required DateTime checkedOn,
     DateTime? validUntil,
     String note = '',
-    String? filename,
-    Uint8List? bytes,
+    required String filename,
+    required Uint8List bytes,
   }) async {
     final fields = {
       'kind': kind,
@@ -1634,12 +1633,10 @@ class ApiClient {
     return employeeDocumentFromJson(
       await _request(
         '/employees/$employeeId/documents',
-        data: bytes == null
-            ? fields
-            : FormData.fromMap({
-                ...fields,
-                'file': MultipartFile.fromBytes(bytes, filename: filename),
-              }),
+        data: FormData.fromMap({
+          ...fields,
+          'file': MultipartFile.fromBytes(bytes, filename: filename),
+        }),
       ),
     );
   }

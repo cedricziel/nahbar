@@ -68,7 +68,7 @@ void main() {
   });
 
   test('a tenant keeps its full-time hours when the profile is read', () {
-    expect(tenantProfileFromJson({'name': 'A'}).fullTimeWeeklyHours, 40);
+    expect(tenantProfileFromJson({'name': 'A'}).fullTimeWeeklyHours, 39.5);
     expect(
       tenantProfileFromJson({'fullTimeWeeklyHours': 39}).fullTimeWeeklyHours,
       39,
@@ -280,6 +280,36 @@ void main() {
       final created = saved('Ehre$at');
       expect(created.employmentType, 'honorary');
       expect(created.targetHours, 0);
+    });
+
+    // Story: mitarbeiter-erfassung: Vollzeit ab 39,5 Stunden
+    testWidgets('the master data of a fresh tenant show 39,5 full-time hours '
+        'at $at', (tester) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final fresh = AppState();
+      addTearDown(fresh.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildNahbarTheme(),
+          home: Scaffold(
+            body: SingleChildScrollView(child: FullTimeHoursCard(state: fresh)),
+          ),
+        ),
+      );
+      expect(
+        tester
+            .widget<TextField>(field('Vollzeit-Wochenstunden'))
+            .controller!
+            .text,
+        '39,5',
+      );
+      await tester.enterText(field('Vollzeit-Wochenstunden'), '39,5');
+      await tester.tap(find.text('Speichern'));
+      await tester.pumpAndSettle();
+      expect(fresh.tenantProfile.fullTimeWeeklyHours, 39.5);
+      expect(find.text('Vollzeit gespeichert.'), findsOneWidget);
     });
 
     // Story: mitarbeiter-erfassung: Vollzeit auf 39 Stunden stellen
