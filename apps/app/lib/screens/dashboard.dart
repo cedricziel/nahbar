@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../api_client.dart';
 import '../api_mapping.dart';
 import '../app_state.dart';
+import '../contract_decision_model.dart';
 import '../csv_export.dart';
 import '../dashboard_model.dart';
 import '../download.dart';
@@ -13,6 +14,7 @@ import '../models.dart';
 import '../theme.dart';
 import '../utilization_model.dart';
 import '../widgets.dart';
+import 'contract_decisions.dart';
 
 class DashboardPage extends StatefulWidget {
   const DashboardPage({super.key, this.state, this.initialMonth});
@@ -30,6 +32,7 @@ class _DashboardPageState extends State<DashboardPage> {
   DashboardSummary _summary = const DashboardSummary();
   List<UtilizationRow> _rows = const [];
   List<Invoice> _openInvoices = const [];
+  List<ContractQuestion> _contractQuestions = const [];
   String? _error;
   bool _loading = true;
   int _generation = 0;
@@ -51,16 +54,18 @@ class _DashboardPageState extends State<DashboardPage> {
     final generation = ++_generation;
     setState(() => _loading = true);
     try {
-      final (summary, report, invoices) = await (
+      final (summary, report, invoices, questions) = await (
         _state.dashboardSummary(_query),
         _state.utilizationReport(_query.utilization),
         _state.openInvoiceList(_query),
+        _state.openContractQuestions(),
       ).wait;
       if (!mounted || generation != _generation) return;
       setState(() {
         _summary = summary;
         _rows = report.rows;
         _openInvoices = invoices;
+        _contractQuestions = questions;
         _error = null;
         _loading = false;
       });
@@ -414,6 +419,13 @@ class _DashboardPageState extends State<DashboardPage> {
             ],
           ),
           const SizedBox(height: AppSpacing.lg),
+          if (_contractQuestions.isNotEmpty) ...[
+            ContractQuestionsCard(
+              questions: _contractQuestions,
+              onDecided: _load,
+            ),
+            const SizedBox(height: AppSpacing.lg),
+          ],
           LayoutBuilder(
             builder: (context, constraints) {
               final wide = constraints.maxWidth > 1000;
