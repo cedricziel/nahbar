@@ -90,7 +90,7 @@ vergebene Bereich. Datumswerte erwarten `JJJJ-MM-TT`, Monatswerte `JJJJ-MM`.
 | `/dashboard` | Übersicht | `uebersicht.lesen:team` |
 | `/termine?client=` | Termine | `einsaetze.lesen:team` |
 | `/clients`, `/clients/:id` | Kundenliste, Kundendetails | `klienten.lesen:alle` |
-| `/budgets` | Budgetsteuerung | `klienten.lesen:alle` und Modul `abrechnung` |
+| `/budgets?client=` | Budgetsteuerung. Mit `client` nur dieser Kunde, „Alle Kunden“ setzt zurück; eine unbekannte ID zeigt alle mit dem Hinweis „Kunde nicht gefunden“. | `klienten.lesen:alle` und Modul `abrechnung` |
 | `/employees`, `/employees/:id` | Mitarbeitendenliste und -details | `mitarbeitende.lesen:alle` |
 | `/schedule` | Dienstplan. Query `date`, `team`, `employee`, `client`, `service`, `status`. | `dienstplan.lesen` |
 | `/schedule/open-demand` | Offener Bedarf: Kunden, deren Serien den Betreuungsbedarf in einer Woche nicht decken. Query `week`. | `dienstplan.lesen` |
@@ -138,4 +138,4 @@ Verlauf und Versionsvergleich, Arbeitstag, Kundenabwesenheiten und
 Kundendokumente, Kontaktdaten und Anhänge am Einsatz sowie verbundene Apps
 sind eingebettete Ansichten. Dasselbe gilt für die Karten und Listen auf
 „Meine Betreuung“, die Auslastungsdetails im Dialog und die Kalenderdetails
-unter „Urlaub“. `AdminShell` liefert die Büro-Navigation für die Seiten.
+unter „Urlaub“. `AdminShell` liefert die Büro-Navigation für die Seiten: „Übersicht“, die Gruppen „Kunde“, „Abrechnung“ und „Mitarbeiter“ mit Überschrift (in der schmalen Seitenleiste als Trennlinie), darunter „Assistent“ und „Einstellungen“. „Budgetsteuerung“ steht eingerückt unter „Kunden“. `/clients/:id` liegt in der Shell und hebt „Kunden“ hervor.
