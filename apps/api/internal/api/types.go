@@ -368,8 +368,10 @@ type Invoice struct {
 	UnsignedVisitCount int `json:"unsignedVisitCount"`
 	PaidCents          int `json:"paidCents"`
 	CutCents           int `json:"cutCents"`
-	OpenCents          int `json:"openCents"`
-	// PaymentState is open, partial or paid for invoices that are owed.
+	// CarriedCents is the part moved onto the next invoice (Übertrag).
+	CarriedCents int `json:"carriedCents"`
+	OpenCents    int `json:"openCents"`
+	// PaymentState is open, partial, paid or carried for invoices that are owed.
 	PaymentState string           `json:"paymentState,omitempty"`
 	Payments     []InvoicePayment `json:"payments,omitempty"`
 	// SplitFromInvoiceID is the payer invoice whose uncovered part this
