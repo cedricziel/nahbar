@@ -80,6 +80,51 @@ func TestBudgetForecastCountsDeliveredUnbilledVisits(t *testing.T) {
 	}
 }
 
+// Story: budgetprognose: Zusatzleistung zählt in der Prognose
+func TestBudgetForecastCountsTheAddonOfDeliveredAndPlannedVisits(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	series := e.forecastClient(t, fx, 60000, "2026-01-06")
+	e.exec(t, `UPDATE assignments SET active=false WHERE id=$1`, series)
+	addon := e.addFlatService(t, fx, "AP", 500)
+	e.withAddon(t, fx, addon)
+	// From December the client's agreement lowers the 5,00 € to 2,50 €.
+	e.expect(t, 201, "POST", addonPricePath(fx.ClientID), fx.Tokens["office"], addonPriceBody(addon, 250, "2026-12-01", "", ""))
+	// Delivered: a visit and a double staffing of 45,00 €, each carer with the add-on.
+	e.addVisit(t, fx, fx.ClientID, "completed", time.Date(2026, 11, 3, 9, 0, 0, 0, time.Local), 90)
+	e.addPair(t, fx, fx.ClientID, time.Date(2026, 11, 17, 9, 0, 0, 0, time.Local), 90)
+	// Planned: one at the catalogue add-on, one under the agreement.
+	e.addVisit(t, fx, fx.ClientID, "planned", time.Date(2026, 11, 26, 9, 0, 0, 0, time.Local), 90)
+	e.addVisit(t, fx, fx.ClientID, "planned", time.Date(2026, 12, 8, 9, 0, 0, 0, time.Local), 90)
+	e.at("2026-11-25T08:00:00+01:00")
+
+	f := e.forecastOf(t, fx, fx.Tokens["office"], 2026)
+
+	// The account counts the delivered visits at 150,00 €: 3 × (45,00 € + 5,00 €).
+	if pending := e.pendingOf(t, fx); pending != 15000 {
+		t.Fatalf("the account's pending = %v, want 15000", pending)
+	}
+	if f["deliveredCents"] != 15000.0 {
+		t.Fatalf("forecast = %v, want the delivered visits at the account's 150,00 €", f)
+	}
+	// Planned: 50,00 € and 47,50 €; 1200,00 € less 600,00 € billed, 150,00 € delivered and 97,50 € planned.
+	wantForecast(t, f, 9750, 35250, "")
+}
+
+// Story: budgetprognose: Zusatzleistung zählt in der Prognose
+func TestBudgetForecastCountsTheAddonOfSeriesVisits(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	e.forecastClient(t, fx, 60000, "2026-10-20")
+	addon := e.addFlatService(t, fx, "AP", 500)
+	e.withAddon(t, fx, addon)
+	e.expect(t, 201, "POST", addonPricePath(fx.ClientID), fx.Tokens["office"], addonPriceBody(addon, 250, "2026-10-14", "", ""))
+	e.at("2026-10-01T08:00:00+02:00")
+
+	// The 6th and 13th at 45,00 € and 5,00 €, the 20th under the agreement at 2,50 €.
+	wantForecast(t, e.forecastOf(t, fx, fx.Tokens["office"], 2026), 14750, 45250, "")
+}
+
 // Story: budgetprognose: Privat abgerechnete und abgesagte Einsätze
 func TestBudgetForecastSkipsCancelledAndPrivateVisits(t *testing.T) {
 	e := newEnv(t)
