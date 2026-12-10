@@ -142,6 +142,15 @@ BudgetSummary budgetSummaryFromJson(Json row) => BudgetSummary(
   carryOverExpiresOn: row.optionalDay('carryOverExpiresOn'),
   verhinderungYearlyCents: row.integer('verhinderungYearlyCents'),
   verhinderungAvailableCents: row.integer('verhinderungAvailableCents'),
+  forecast: row['forecast'] is Json
+      ? _budgetForecastFromJson(row['forecast'] as Json)
+      : null,
+);
+
+BudgetForecast _budgetForecastFromJson(Json row) => BudgetForecast(
+  plannedCents: row.integer('plannedCents'),
+  restCents: row.integer('restCents'),
+  exhaustedOn: row.optionalDay('exhaustedOn'),
 );
 
 BudgetAdjustment _budgetAdjustmentFromJson(Json row) => BudgetAdjustment(
