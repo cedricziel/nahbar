@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"fmt"
 	"strings"
+
+	"github.com/go-pdf/fpdf"
 )
 
 type TravelTrip struct {
@@ -20,6 +22,10 @@ type TravelStatement struct {
 	TotalKm                                  float64
 	TotalCents                               int
 	Trips                                    []TravelTrip
+	// Signature is the PNG the employee signed with and SignedAt the day,
+	// both empty before the signature.
+	Signature []byte
+	SignedAt  string
 }
 
 func TravelStatementPDF(p Provider, st TravelStatement) ([]byte, error) {
@@ -77,7 +83,9 @@ func TravelStatementPDF(p Provider, st TravelStatement) ([]byte, error) {
 	cell(126, 8, "Summe", "LRTB", 0, "R", false)
 	cell(18, 8, formatKm(st.TotalKm), "LRTB", 0, "R", false)
 	cell(26, 8, formatMoney(st.TotalCents)+" €", "LRTB", 1, "R", false)
-	doc.Ln(5)
+	doc.Ln(8)
+	travelConfirmation(doc, st, width)
+	doc.Ln(8)
 	doc.SetFont(fontFamily, "", 8)
 	doc.MultiCell(width, 4.5, "Interne Erstattung an Mitarbeitende, nicht auf Kunden- oder Kostenträgerrechnungen umlegbar.", "", "L", false)
 
@@ -86,6 +94,37 @@ func TravelStatementPDF(p Provider, st TravelStatement) ([]byte, error) {
 		return nil, err
 	}
 	return buf.Bytes(), nil
+}
+
+// travelConfirmation is the employee's confirmation under the totals: her
+// signature with name and date, or an empty line to sign on paper.
+func travelConfirmation(doc *fpdf.Fpdf, st TravelStatement, width float64) {
+	const (
+		signatureHeight = 18.0
+		blockHeight     = 12 + signatureHeight + 12
+		bottomMargin    = 20.0
+	)
+	if _, pageHeight := doc.GetPageSize(); doc.GetY()+blockHeight > pageHeight-bottomMargin {
+		doc.AddPage()
+	}
+	doc.SetFont(fontFamily, "", 9)
+	doc.MultiCell(width, 5, "Ich bestätige, dass ich die aufgeführten Fahrten dienstlich durchgeführt habe.", "", "L", false)
+	doc.Ln(2)
+	x, y := doc.GetX(), doc.GetY()
+	caption := "Unterschrift der Mitarbeiterin / des Mitarbeiters"
+	if st.SignedAt != "" {
+		caption = st.Employee + ", " + st.SignedAt
+		if b, ok := registerSignature(doc, st.Signature, "travelSignature"); ok {
+			drawSignature(doc, "travelSignature", b, x, y, 75, signatureHeight)
+		} else {
+			doc.SetFont(fontFamily, "", 9)
+			doc.CellFormat(75, signatureHeight, "Unterschrift nicht lesbar", "", 0, "L", false, 0, "")
+		}
+	}
+	doc.Line(x, y+signatureHeight, x+75, y+signatureHeight)
+	doc.SetXY(x, y+signatureHeight+1)
+	doc.SetFont(fontFamily, "", 8)
+	doc.CellFormat(width, 5, caption, "", 1, "L", false, 0, "")
 }
 
 func rateText(cents int) string {

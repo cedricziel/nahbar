@@ -22,6 +22,8 @@ const (
 	noticeVisitRemoved     = "visit_removed"
 	noticeVisitAssigned    = "visit_assigned"
 	noticeVisitSubstituted = "visit_substituted"
+
+	noticeTravelStatementApproved = "travel_statement_approved"
 )
 
 // noticeListLimit bounds the list; retention deletes notices long before it matters.

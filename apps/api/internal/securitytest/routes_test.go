@@ -245,6 +245,7 @@ var routes = []route{
 	{Method: "GET", Pattern: "/api/v1/travel-statements"},
 	{Method: "POST", Pattern: "/api/v1/travel-statements/generate", Roles: officePDL},
 	{Method: "POST", Pattern: "/api/v1/travel-statements/{id}/submit", Kind: "travelStatement"},
+	{Method: "POST", Pattern: "/api/v1/travel-statements/{id}/sign", Kind: "travelStatement"},
 	{Method: "POST", Pattern: "/api/v1/travel-statements/{id}/approve", Roles: officePDLTeamlead, Kind: "travelStatement"},
 	{Method: "POST", Pattern: "/api/v1/travel-statements/{id}/reject", Roles: officePDLTeamlead, Kind: "travelStatement"},
 	{Method: "GET", Pattern: "/api/v1/travel-statements/{id}/export.csv", Kind: "travelStatement"},
