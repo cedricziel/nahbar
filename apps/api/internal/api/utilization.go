@@ -39,8 +39,19 @@ type period struct{ start, end time.Time }
 func monthlyTarget(weeklyHours, factor float64, start time.Time, exit *time.Time, absent []period, month time.Time) float64 {
 	loc := month.Location()
 	monthStart := time.Date(month.Year(), month.Month(), 1, 0, 0, 0, 0, loc)
-	monthEnd := monthStart.AddDate(0, 1, -1)
-	from, to := monthStart, monthEnd
+	due, total := dueWorkingDays(start, exit, absent, monthStart, monthStart.AddDate(0, 1, -1))
+	if total == 0 {
+		return 0
+	}
+	return weeklyHours * factor * due / total
+}
+
+// dueWorkingDays counts the working days of first to last, both inclusive, and
+// among them those the employee is employed and not absent: from the start
+// date to the exit date, minus the days within absent.
+func dueWorkingDays(start time.Time, exit *time.Time, absent []period, first, last time.Time) (due, total float64) {
+	loc := first.Location()
+	from, to := first, last
 	if day := inLocation(start, loc); day.After(from) {
 		from = day
 	}
@@ -49,17 +60,12 @@ func monthlyTarget(weeklyHours, factor float64, start time.Time, exit *time.Time
 			to = day
 		}
 	}
-	total := workingDays(monthStart, monthEnd)
-	if total == 0 {
-		return 0
-	}
-	due := 0.0
 	for d := from; !d.After(to); d = d.AddDate(0, 0, 1) {
 		if isWorkingDay(d) && !absentOn(absent, d) {
 			due++
 		}
 	}
-	return weeklyHours * factor * due / total
+	return due, workingDays(first, last)
 }
 
 func absentOn(absent []period, day time.Time) bool {
@@ -191,11 +197,16 @@ func (s *Server) utilization(w http.ResponseWriter, r *http.Request) {
 // approvedAbsences returns the approved vacation and sick leave overlapping
 // month, keyed by employee id; they reduce the target hours.
 func (s *Server) approvedAbsences(r *http.Request, month time.Time) (map[string][]period, error) {
+	return s.approvedAbsencesBetween(r, month, month.AddDate(0, 1, 0))
+}
+
+// approvedAbsencesBetween is approvedAbsences for the days from to before.
+func (s *Server) approvedAbsencesBetween(r *http.Request, from, before time.Time) (map[string][]period, error) {
 	rows, err := s.q(r).Query(r.Context(), `
 		SELECT employee_id::text, start_date, end_date FROM absences
 		WHERE tenant_id=$1 AND status='approved' AND type IN ('vacation','sick')
 		  AND start_date < $3::date AND end_date >= $2::date`,
-		claimsFrom(r.Context()).TenantID, month.Format(dayLayout), month.AddDate(0, 1, 0).Format(dayLayout))
+		claimsFrom(r.Context()).TenantID, from.Format(dayLayout), before.Format(dayLayout))
 	if err != nil {
 		return nil, err
 	}
