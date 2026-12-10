@@ -139,3 +139,42 @@ WidgetbookComponent dropBar() => component('DropBar', [
   ),
   useCase('prüft', (context) => _dropBar(context, checking: true)),
 ]);
+
+WidgetbookComponent moveBar() => component('MoveBar', [
+  useCase(
+    'Standard',
+    (context) => MoveBar(
+      drop: fixtureMoveDrop(),
+      today: DateTime(2026, 12, 10),
+      saving: false,
+      problems: const [],
+      onFrom: (_) => tapped(context, 'Datum gewählt')(),
+      onConfirm: tapped(context, 'Verschieben'),
+      onCancel: tapped(context, 'Abbrechen'),
+    ),
+  ),
+  useCase(
+    'Konflikt',
+    (context) => MoveBar(
+      drop: fixtureMoveDrop(),
+      today: DateTime(2026, 12, 10),
+      saving: false,
+      problems: const ['Überschneidung mit einem Einsatz um 09:00'],
+      onFrom: (_) => tapped(context, 'Datum gewählt')(),
+      onConfirm: tapped(context, 'Verschieben'),
+      onCancel: tapped(context, 'Abbrechen'),
+    ),
+  ),
+  useCase(
+    'verschiebt',
+    (context) => MoveBar(
+      drop: fixtureMoveDrop(),
+      today: DateTime(2026, 12, 10),
+      saving: true,
+      problems: const [],
+      onFrom: (_) => tapped(context, 'Datum gewählt')(),
+      onConfirm: tapped(context, 'Verschieben'),
+      onCancel: tapped(context, 'Abbrechen'),
+    ),
+  ),
+]);

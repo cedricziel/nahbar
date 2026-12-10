@@ -193,3 +193,18 @@ BoardCard fixtureDemandCard({bool draggable = false, String? carer}) =>
         employeeName: carer,
       ),
     );
+
+/// The first entry of the first carer's Monday, moved to Wednesday of week B
+/// of the second carer.
+BoardMoveDrop fixtureMoveDrop() => BoardMoveDrop(
+  move: BoardMove(
+    visit: fixtureBoardRows[0].daysA.first.visits.first,
+    row: fixtureBoardRows[0],
+    weekA: true,
+    weekday: 1,
+  ),
+  row: fixtureBoardRows[1],
+  weekA: false,
+  weekday: 3,
+  from: DateTime(2027, 1, 5),
+);
