@@ -41,26 +41,29 @@ func seriesRunsSQL(a, week string) string {
 	return "(" + a + ".interval_weeks = 1 OR mod((" + week + "::date - " + a + ".anchor_week) / 7, 2) = 0)"
 }
 
-// rhythm resolves the rhythm of a request: the number of weeks between visits
-// and the start week of a 14-day series (the zero time for weekly series). A
-// 14-day series without a start week starts in the week of validFrom. The
+// rhythm resolves the weeks of a weekly request: the number of weeks between
+// visits and the start week from N = 2 on (the zero time for N = 1). A series
+// every Nth week without a start week starts in the week of validFrom. The
 // problem is a German message when the request cannot be saved.
 func (req assignmentRequest) rhythm() (intervalWeeks int, anchor time.Time, problem string) {
-	switch req.IntervalWeeks {
-	case 0, 1:
+	n := req.IntervalWeeks
+	if n == 0 {
+		n = 1
+	}
+	if n < 1 || n > 12 {
+		return 0, time.Time{}, "Das Intervall muss zwischen 1 und 12 Wochen liegen"
+	}
+	if n == 1 {
 		return 1, time.Time{}, ""
-	case 2:
-	default:
-		return 0, time.Time{}, "Der Rhythmus muss wöchentlich oder 14-tägig sein"
 	}
 	if req.AnchorWeek == "" {
-		return 2, mondayOf(parseDateOrToday(req.ValidFrom)), ""
+		return n, mondayOf(parseDateOrToday(req.ValidFrom)), ""
 	}
 	anchor, err := time.ParseInLocation("2006-01-02", req.AnchorWeek, time.Local)
 	if err != nil || isoWeekday(anchor) != 1 {
 		return 0, time.Time{}, "Die Startwoche muss ein Montag sein"
 	}
-	return 2, anchor, ""
+	return n, anchor, ""
 }
 
 // nilIfZeroDate is the SQL value of a start week: NULL for weekly series.
@@ -71,9 +74,24 @@ func nilIfZeroDate(d time.Time) any {
 	return d.Format("2006-01-02")
 }
 
-// keepRhythm fills a rhythm the request leaves out from the stored series, so
-// a client that does not know the rhythm cannot turn a 14-day series weekly.
+// keepRhythm fills the pattern a request leaves out from the stored series, so
+// a client that does not know patterns cannot reset one: it sends weekday and
+// perhaps intervalWeeks, but no pattern. A stored series it can show (weekly,
+// one weekday, every week or every second week) takes the request's weekday
+// and rhythm as before; any other keeps its pattern whole.
 func (req *assignmentRequest) keepRhythm(stored Assignment) {
+	if req.Pattern != "" {
+		return
+	}
+	if stored.Pattern != patternWeekly || len(stored.Weekdays) > 1 || stored.IntervalWeeks > 2 {
+		req.Pattern, req.Weekday = stored.Pattern, stored.Weekday
+		req.Weekdays = stored.Weekdays
+		req.DailyKind, req.IntervalDays, req.MonthOrdinal = stored.DailyKind, stored.IntervalDays, stored.MonthOrdinal
+		req.IntervalWeeks, req.AnchorWeek = stored.IntervalWeeks, stored.AnchorWeek
+		req.SkipHolidays = stored.SkipHolidays
+		return
+	}
+	req.SkipHolidays = stored.SkipHolidays
 	if req.IntervalWeeks != 0 {
 		return
 	}
