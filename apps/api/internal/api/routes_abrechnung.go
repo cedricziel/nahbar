@@ -7,6 +7,7 @@ func (s *Server) abrechnungRoutes(m moduleRouter) {
 	m.get("/invoices/billing-run", "rechnungen.erstellen", s.billingRunPreview)
 	m.post("/invoices/billing-run", "rechnungen.ausstellen", s.runBilling)
 	m.get("/invoices/billing-run/bundle", "rechnungen.erstellen", s.billingBundle)
+	m.get("/clients/{id}/carryovers", "rechnungen.lesen", s.listCarryovers)
 	m.get("/invoices/{id}", "rechnungen.lesen", s.getInvoice)
 	m.get("/invoices/{id}/pdf", "rechnungen.lesen", s.invoicePDF)
 	m.get("/invoices/{id}/proof.pdf", "rechnungen.lesen", s.invoiceProofPDF)

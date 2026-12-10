@@ -18,7 +18,7 @@ const invoiceSelect = `
 	SELECT i.id::text, COALESCE(i.number,''), i.client_id::text, c.first_name || ' ' || c.last_name,
 	       COALESCE(i.payer_id::text,''), COALESCE(p.name,''),
 	       to_char(i.period_start,'YYYY-MM-DD'), to_char(i.period_end,'YYYY-MM-DD'),
-	       i.status, i.subtotal_cents, i.total_cents, i.issued_at, i.due_date, i.paid_at, i.notes, pay.paid, pay.cut,
+	       i.status, i.subtotal_cents, i.total_cents, i.issued_at, i.due_date, i.paid_at, i.notes, pay.paid, pay.cut, pay.carried,
 	       i.split_from_invoice_id::text, sp.id, sp.number, i.original_due_date,
 	       i.dunning_block_reason, i.dunning_block_until, ` + activeDunningBlock + `
 	FROM invoices i
@@ -697,6 +697,14 @@ func (s *Server) cancelInvoice(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusConflict, "only issued or paid invoices can be cancelled")
 		return
 	}
+	if booked, err := s.env(r).hasCarryover(id); err != nil || booked {
+		if err != nil {
+			fail(w, http.StatusInternalServerError, "could not check the carry-over")
+			return
+		}
+		fail(w, http.StatusConflict, "take the carry-over back first")
+		return
+	}
 
 	year := time.Now().Year()
 	if _, err := s.q(r).Exec(r.Context(), `SELECT pg_advisory_xact_lock(hashtext($1))`,
@@ -807,7 +815,7 @@ func scanInvoice(row interface{ Scan(...any) error }) (Invoice, error) {
 	var blockActive bool
 	err := row.Scan(&item.ID, &item.Number, &item.ClientID, &item.ClientName, &item.PayerID, &item.PayerName,
 		&item.PeriodStart, &item.PeriodEnd, &item.Status, &item.SubtotalCents, &item.TotalCents,
-		&item.IssuedAt, &dueDate, &item.PaidAt, &item.Notes, &item.PaidCents, &item.CutCents,
+		&item.IssuedAt, &dueDate, &item.PaidAt, &item.Notes, &item.PaidCents, &item.CutCents, &item.CarriedCents,
 		&item.SplitFromInvoiceID, &item.SplitInvoiceID, &item.SplitInvoiceNumber, &originalDueDate, &blockReason, &blockUntil, &blockActive)
 	if err != nil {
 		return item, err

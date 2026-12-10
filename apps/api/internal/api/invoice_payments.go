@@ -35,13 +35,19 @@ const defaultPaymentMethod = "sonstige"
 var paymentMethods = map[string]bool{"ueberweisung": true, "lastschrift": true, "bar": true, defaultPaymentMethod: true}
 
 // bookingActions names the audit event of a booking kind.
-var bookingActions = map[string]string{"payment": "pay", "cut": "cut"}
+var bookingActions = map[string]string{"payment": "pay", "cut": "cut", carryoverKind: "carryover"}
 
-// invoicePaymentSums is joined into invoiceSelect as pay.paid and pay.cut.
+// carryoverKind closes the open amount of an invoice by moving it onto the
+// next invoice to the same recipient.
+const carryoverKind = "carryover"
+
+// invoicePaymentSums is joined into invoiceSelect as pay.paid, pay.cut and
+// pay.carried.
 const invoicePaymentSums = `
 	CROSS JOIN LATERAL (
 		SELECT COALESCE(SUM(x.amount_cents) FILTER (WHERE x.kind='payment'),0)::int AS paid,
-		       COALESCE(SUM(x.amount_cents) FILTER (WHERE x.kind='cut'),0)::int AS cut
+		       COALESCE(SUM(x.amount_cents) FILTER (WHERE x.kind='cut'),0)::int AS cut,
+		       COALESCE(SUM(x.amount_cents) FILTER (WHERE x.kind='carryover'),0)::int AS carried
 		FROM invoice_payments x WHERE x.tenant_id=i.tenant_id AND x.invoice_id=i.id) pay`
 
 // settle derives the open amount and payment state. Only issued invoices with
@@ -49,10 +55,12 @@ const invoicePaymentSums = `
 // bookings.
 func (inv *Invoice) settle() {
 	switch {
+	case inv.Status == "paid" && inv.CarriedCents > 0:
+		inv.PaymentState = "carried"
 	case inv.Status == "paid":
 		inv.PaymentState = "paid"
 	case inv.Status == "issued" && inv.TotalCents > 0:
-		inv.OpenCents = inv.TotalCents - inv.PaidCents - inv.CutCents
+		inv.OpenCents = inv.TotalCents - inv.PaidCents - inv.CutCents - inv.CarriedCents
 		inv.PaymentState = "open"
 		if inv.PaidCents+inv.CutCents > 0 {
 			inv.PaymentState = "partial"
@@ -106,11 +114,13 @@ func (e actionEnv) bookPayment(id string, req bookPaymentRequest) (Invoice, *act
 	}
 	day, err := parseDate(strings.TrimSpace(req.Date))
 	switch {
-	case req.Kind != "payment" && req.Kind != "cut":
-		return Invoice{}, refuse(http.StatusBadRequest, "kind must be payment or cut")
+	case req.Kind != "payment" && req.Kind != "cut" && req.Kind != carryoverKind:
+		return Invoice{}, refuse(http.StatusBadRequest, "kind must be payment, cut or carryover")
 	case err != nil:
 		return Invoice{}, refuse(http.StatusBadRequest, "date must be YYYY-MM-DD")
-	case req.AmountCents <= 0:
+	case req.AmountCents <= 0 && req.Kind != carryoverKind:
+		return Invoice{}, refuse(http.StatusBadRequest, "amountCents must be positive")
+	case req.AmountCents < 0:
 		return Invoice{}, refuse(http.StatusBadRequest, "amountCents must be positive")
 	case len([]rune(req.Reference)) > 200 || len([]rune(req.Reason)) > 500:
 		return Invoice{}, refuse(http.StatusBadRequest, "reference or reason is too long")
@@ -119,7 +129,7 @@ func (e actionEnv) bookPayment(id string, req bookPaymentRequest) (Invoice, *act
 	case req.Kind == "payment" && !paymentMethods[req.Method]:
 		return Invoice{}, refuse(http.StatusBadRequest, "invalid payment method")
 	}
-	if req.Kind == "cut" {
+	if req.Kind != "payment" {
 		req.Method = ""
 	}
 	status, total, open, refusal := e.lockOpenAmount(id)
@@ -128,6 +138,14 @@ func (e actionEnv) bookPayment(id string, req bookPaymentRequest) (Invoice, *act
 	}
 	if status != "issued" || total <= 0 {
 		return Invoice{}, refuse(http.StatusConflict, "only open invoices take payments")
+	}
+	if req.Kind == carryoverKind {
+		if req.AmountCents == 0 {
+			req.AmountCents = open
+		}
+		if req.AmountCents != open {
+			return Invoice{}, refuse(http.StatusUnprocessableEntity, "a carry-over takes the whole open amount")
+		}
 	}
 	if req.AmountCents > open {
 		return Invoice{}, refuse(http.StatusUnprocessableEntity, "amount exceeds the open amount")
@@ -171,6 +189,9 @@ func (e actionEnv) deletePayment(id, paymentID string) (Invoice, *actionError) {
 	}
 	if status != "issued" && status != "paid" {
 		return Invoice{}, refuse(http.StatusConflict, "only open invoices take payments")
+	}
+	if refusal := e.releaseCarryover(id, paymentID); refusal != nil {
+		return Invoice{}, refusal
 	}
 	var deleted InvoicePayment
 	err := e.Q.QueryRow(e.Ctx, `
