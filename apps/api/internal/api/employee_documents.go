@@ -28,9 +28,8 @@ const reminderLeadDays = 60
 // documentKind is a kind of employee document with the review interval a tenant
 // without its own setting uses; nil means no interval.
 type documentKind struct {
-	Key            string
-	DefaultMonths  *int
-	inspectionOnly bool
+	Key           string
+	DefaultMonths *int
 }
 
 func months(n int) *int { return &n }
@@ -38,7 +37,7 @@ func months(n int) *int { return &n }
 // employeeDocumentKinds is the fixed list of kinds, in the order the app shows them.
 var employeeDocumentKinds = []documentKind{
 	{Key: "fuehrerschein", DefaultMonths: months(24)},
-	{Key: "fuehrungszeugnis", DefaultMonths: months(24), inspectionOnly: true},
+	{Key: "fuehrungszeugnis", DefaultMonths: months(24)},
 	{Key: "erste_hilfe", DefaultMonths: months(24)},
 	{Key: "infektionsschutz"},
 	{Key: "krankenversicherungskarte"},
@@ -82,14 +81,16 @@ func resubmissionDate(checkedOn time.Time, validUntil *time.Time, interval *int)
 // EmployeeDocument describes a stored document; the file is only served by the
 // download endpoint.
 type EmployeeDocument struct {
-	ID          string     `json:"id"`
-	EmployeeID  string     `json:"employeeId"`
-	Kind        string     `json:"kind"`
-	CheckedOn   string     `json:"checkedOn"`
-	ValidUntil  *string    `json:"validUntil"`
-	DueOn       *string    `json:"dueOn"`
-	Current     bool       `json:"current"`
-	HasFile     bool       `json:"hasFile"`
+	ID         string  `json:"id"`
+	EmployeeID string  `json:"employeeId"`
+	Kind       string  `json:"kind"`
+	CheckedOn  string  `json:"checkedOn"`
+	ValidUntil *string `json:"validUntil"`
+	DueOn      *string `json:"dueOn"`
+	Current    bool    `json:"current"`
+	HasFile    bool    `json:"hasFile"`
+	// SeenOnly marks an inspection noted before a file was required for every kind.
+	SeenOnly    bool       `json:"seenOnly"`
 	ContentType string     `json:"contentType,omitempty"`
 	Filename    string     `json:"filename,omitempty"`
 	SizeBytes   int        `json:"sizeBytes,omitempty"`
@@ -99,7 +100,7 @@ type EmployeeDocument struct {
 	until       *time.Time `json:"-"`
 }
 
-const employeeDocumentColumns = `id::text, employee_id::text, kind, checked_on, valid_until, content_type, filename, size_bytes, note, created_at`
+const employeeDocumentColumns = `id::text, employee_id::text, kind, checked_on, valid_until, content_type, filename, size_bytes, note, created_at, seen_only`
 
 func scanEmployeeDocument(row interface{ Scan(...any) error }) (EmployeeDocument, error) {
 	var (
@@ -108,7 +109,7 @@ func scanEmployeeDocument(row interface{ Scan(...any) error }) (EmployeeDocument
 		contentType, filename *string
 		size                  *int
 	)
-	if err := row.Scan(&d.ID, &d.EmployeeID, &d.Kind, &d.checked, &until, &contentType, &filename, &size, &d.Note, &d.CreatedAt); err != nil {
+	if err := row.Scan(&d.ID, &d.EmployeeID, &d.Kind, &d.checked, &until, &contentType, &filename, &size, &d.Note, &d.CreatedAt, &d.SeenOnly); err != nil {
 		return d, err
 	}
 	d.CheckedOn, d.until = d.checked.Format(dayLayout), until
@@ -322,8 +323,7 @@ func (s *Server) listEmployeeDocuments(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"items": items, "total": len(items)})
 }
 
-// documentUpload is what an upload carries: the fields of the form and, for a
-// document that is more than an inspection, a file.
+// documentUpload is what an upload carries: the fields of the form and the file.
 type documentUpload struct {
 	Kind       string `json:"kind"`
 	CheckedOn  string `json:"checkedOn"`
@@ -333,9 +333,9 @@ type documentUpload struct {
 	data       []byte
 }
 
-// readDocumentUpload reads a JSON body (an inspection without file) or a
-// multipart form with the fields kind, checkedOn, validUntil and note and the
-// part "file".
+// readDocumentUpload reads a multipart form with the fields kind, checkedOn,
+// validUntil and note and the part "file". A JSON body carries no file, so the
+// upload is refused for it later with the field error "file".
 func readDocumentUpload(w http.ResponseWriter, r *http.Request) (up documentUpload, code int, message string) {
 	if !strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/") {
 		if err := decode(r, &up); err != nil {
@@ -423,24 +423,19 @@ func (s *Server) uploadEmployeeDocument(w http.ResponseWriter, r *http.Request) 
 	errs.ensure(known, "kind", "invalid")
 	up.Note = strings.TrimSpace(up.Note)
 	checked, until := documentDates(errs, up.CheckedOn, up.ValidUntil, up.Note)
-	errs.ensure(up.data != nil || kind.inspectionOnly, "file", "required")
+	errs.ensure(up.data != nil, "file", "required")
 	if len(errs) > 0 {
 		failValidation(w, errs)
 		return
 	}
-	var contentType, filename *string
-	var size *int
-	if up.data != nil {
-		i := slices.IndexFunc(documentTypes, func(t fileType) bool { return t.matches(up.data) })
-		if i < 0 {
-			failWith(w, http.StatusUnsupportedMediaType, "only PDF documents and JPEG or PNG scans are accepted",
-				userMessage{"", "Erlaubt sind nur PDF, JPEG und PNG."})
-			return
-		}
-		file := documentTypes[i]
-		name, n := cleanFilename(up.filename, kind.Key+file.extension), len(up.data)
-		contentType, filename, size = &file.contentType, &name, &n
+	i := slices.IndexFunc(documentTypes, func(t fileType) bool { return t.matches(up.data) })
+	if i < 0 {
+		failWith(w, http.StatusUnsupportedMediaType, "only PDF documents and JPEG or PNG scans are accepted",
+			userMessage{"", "Erlaubt sind nur PDF, JPEG und PNG."})
+		return
 	}
+	file := documentTypes[i]
+	filename := cleanFilename(up.filename, kind.Key+file.extension)
 	c := claimsFrom(r.Context())
 	var existing int
 	if err := s.q(r).QueryRow(r.Context(), `SELECT count(*) FROM employee_documents WHERE tenant_id=$1 AND employee_id=$2`,
@@ -456,22 +451,14 @@ func (s *Server) uploadEmployeeDocument(w http.ResponseWriter, r *http.Request) 
 	d, err := scanEmployeeDocument(s.q(r).QueryRow(r.Context(), `
 		INSERT INTO employee_documents (tenant_id, employee_id, kind, checked_on, valid_until, content_type, filename, size_bytes, data, note, created_by)
 		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
-		RETURNING `+employeeDocumentColumns, c.TenantID, employeeID, kind.Key, checked, until, contentType, filename, size,
-		nilIfEmptyBytes(up.data), up.Note, nilIfEmpty(c.UserID)))
+		RETURNING `+employeeDocumentColumns, c.TenantID, employeeID, kind.Key, checked, until, file.contentType, filename, len(up.data),
+		up.data, up.Note, nilIfEmpty(c.UserID)))
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not store document")
 		return
 	}
 	s.audit(r, "add", documentEntity, d.ID, nil, map[string]any{"employeeId": employeeID, "kind": kind.Key, "hasFile": d.HasFile})
 	writeJSON(w, http.StatusCreated, d)
-}
-
-// nilIfEmptyBytes stores NULL instead of an empty file.
-func nilIfEmptyBytes(b []byte) any {
-	if len(b) == 0 {
-		return nil
-	}
-	return b
 }
 
 func (s *Server) downloadEmployeeDocument(w http.ResponseWriter, r *http.Request) {

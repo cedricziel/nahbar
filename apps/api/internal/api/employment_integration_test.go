@@ -116,6 +116,23 @@ func TestImportWithOldEmploymentTypeIsDerivedFromTheHours(t *testing.T) {
 	}
 }
 
+// Story: mitarbeiter-erfassung: Vollzeit ab 39,5 Stunden
+func TestAFreshTenantCountsFullTimeFromThirtyNineAndAHalfHours(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	office := fx.Tokens["office"]
+	if got := newKraft(e, t, office, map[string]any{"lastName": "Voll", "weeklyHours": 39.5}); got["employmentType"] != "full_time" {
+		t.Errorf("39.5 h is %v, want full_time", got["employmentType"])
+	}
+	if got := newKraft(e, t, office, map[string]any{"lastName": "Teil", "weeklyHours": 39}); got["employmentType"] != "part_time" {
+		t.Errorf("39 h is %v, want part_time", got["employmentType"])
+	}
+	if got := e.expect(t, 200, "GET", "/api/v1/tenant", office, nil); got["fullTimeWeeklyHours"] != 39.5 {
+		t.Errorf("the tenant shows %v full-time hours, want 39.5", got["fullTimeWeeklyHours"])
+	}
+	e.expect(t, 200, "PUT", "/api/v1/tenant/full-time-hours", office, map[string]any{"fullTimeWeeklyHours": 39.5})
+}
+
 // Story: mitarbeiter-erfassung: Vollzeit auf 39 Stunden stellen
 func TestFullTimeHoursOfThe39HourTenantDecideFullTime(t *testing.T) {
 	e := newEnv(t)
@@ -155,7 +172,7 @@ func TestFullTimeHoursOutsideTenAndFortyEightAreRefused(t *testing.T) {
 			t.Errorf("%v h: answer %d %v", hours, status, out)
 		}
 	}
-	if got := e.scalar(t, `SELECT full_time_weekly_hours::text FROM tenants WHERE id=$1`, fx.ID); got != "40.00" {
+	if got := e.scalar(t, `SELECT full_time_weekly_hours::text FROM tenants WHERE id=$1`, fx.ID); got != "39.50" {
 		t.Errorf("the value changed to %s", got)
 	}
 	for _, role := range []string{"pdl", "teamlead", "field"} {
@@ -179,6 +196,8 @@ func TestDeriveEmploymentTable(t *testing.T) {
 		{"both", employeeRequest{Honorary: &yes, Minijob: &yes}, 40, "", "employment"},
 		{"full time at the limit", employeeRequest{WeeklyHours: 40}, 40, "full_time", ""},
 		{"just below", employeeRequest{WeeklyHours: 39.99}, 40, "part_time", ""},
+		{"39.5 h at the default of 39.5", employeeRequest{WeeklyHours: 39.5}, defaultFullTimeHours, "full_time", ""},
+		{"39.4 h at the default of 39.5", employeeRequest{WeeklyHours: 39.4}, defaultFullTimeHours, "part_time", ""},
 		{"39 h tenant", employeeRequest{WeeklyHours: 39}, 39, "full_time", ""},
 		{"explicit no flags", employeeRequest{Honorary: &no, Minijob: &no, WeeklyHours: 20, EmploymentType: "honorary"}, 40, "part_time", ""},
 		{"legacy honorary", employeeRequest{EmploymentType: "honorary"}, 40, "honorary", ""},
