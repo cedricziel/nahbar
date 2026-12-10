@@ -9,6 +9,7 @@ Future<void> _pump(WidgetTester tester, double width) async {
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     MaterialApp(
+      theme: buildNahbarTheme(),
       home: Scaffold(
         body: SectionCard(
           title: 'Auslastung im Team',

@@ -267,15 +267,8 @@ class _UtilizationPageState extends State<UtilizationPage> {
           const SizedBox(height: 16),
           SectionCard(
             title: 'Plan und Ist im Vergleich',
-            subtitle: 'Dunkel = Ist, hell = Plan',
-            action: const Wrap(
-              spacing: 6,
-              children: [
-                StatusChip('Unter 70 %', NahbarColors.amber),
-                StatusChip('Über 100 %', NahbarColors.rose),
-              ],
-            ),
-            child: SizedBox(height: 250, child: UtilizationChart(rows: rows)),
+            subtitle: 'Ist- und Soll-Stunden je Mitarbeitende',
+            child: UtilizationChart(rows: rows, height: 250),
           ),
           const SizedBox(height: 16),
           SectionCard(

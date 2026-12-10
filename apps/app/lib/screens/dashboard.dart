@@ -433,13 +433,11 @@ class _DashboardPageState extends State<DashboardPage> {
                 title: 'Auslastung im Team',
                 subtitle: 'Ist-Stunden im Verhältnis zum Monats-Soll',
                 action: StatusChip(monthDe(_query.month), NahbarColors.teal),
-                child: SizedBox(
-                  height: 230,
-                  child: UtilizationChart(
-                    rows: _rows,
-                    showPlan: true,
-                    limit: 8,
-                  ),
+                child: UtilizationChart(
+                  rows: _rows,
+                  mode: UtilizationMode.percent,
+                  limit: 8,
+                  onShowAll: () => context.go(_utilizationRoute),
                 ),
               );
               final warnings = SectionCard(

@@ -92,6 +92,27 @@ List<String> contrastFailures(String theme, NahbarPalette palette) {
       _graphicMinimum,
     );
   }
+  check(
+    'tealMuted',
+    palette.tealMuted,
+    'surface',
+    palette.surface,
+    _graphicMinimum,
+  );
+  check(
+    'onTooltip',
+    palette.onTooltip,
+    'tooltip',
+    palette.tooltip,
+    _textMinimum,
+  );
+  check(
+    'onTooltipMuted',
+    palette.onTooltipMuted,
+    'tooltip',
+    palette.tooltip,
+    _textMinimum,
+  );
   return failures;
 }
 
