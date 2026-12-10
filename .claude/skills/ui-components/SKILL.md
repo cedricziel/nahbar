@@ -49,7 +49,7 @@ and consolidate any copy into the shared implementation.
 | `confirmAction`, `runApiAction`                    | `widgets.dart`       | Confirmation and async action with error handling            |
 | `showNotice`                                       | `widgets.dart`       | Success, error or info feedback, with optional undo, custom action or warnings |
 | `SearchSelect<T>`                                  | `search_select.dart` | Searchable select for more than five options                 |
-| `DateField`                                        | `date_time_fields.dart` | Bounded date selection with calendar and keyboard entry. Set `clearable` for an optional value |
+| `DateField`                                        | `date_time_fields.dart` | Bounded date selection with calendar and keyboard entry. Set `clearable` for an optional value; `DateField.typed` takes the date as typed text (`12011936`, `3.7.1941`) with the calendar one tap away, for dates far in the past such as a birth date |
 | `TimeField`                                        | `date_time_fields.dart` | 24-hour time selection with dial and keyboard entry. Set `clearable` for an optional value |
 | `SeriesRhythmFields`                               | `series_rhythm_fields.dart` | Rhythm of a series: weekly or 14-day with a Monday start week |
 | `DayTimeline` / `TimelineRow` / `TimelineBar`      | `day_timeline.dart`  | Soll and Ist of one day per carer on a shared hour axis (working day, planned visits, visits as they happened); bars carry marks (open, called off, deviating, reviewed) and a tap callback |

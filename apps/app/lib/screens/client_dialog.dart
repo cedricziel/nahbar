@@ -18,6 +18,9 @@ Future<bool> showClientDialog(BuildContext context, {Client? existing}) async {
   return saved ?? false;
 }
 
+const birthDateFutureMessage =
+    'Das Geburtsdatum darf nicht in der Zukunft liegen';
+
 class _ContactDraft {
   _ContactDraft([ClientContact? contact])
     : name = TextEditingController(text: contact?.name),
@@ -361,13 +364,13 @@ class _ClientDialogState extends State<ClientDialog>
       children: [
         textField(first, 'Vorname', errorText: fieldError('firstName')),
         textField(last, 'Nachname', errorText: fieldError('lastName')),
-        DateField(
+        DateField.typed(
           label: 'Geburtsdatum',
           value: birthDate,
-          emptyText: 'Geburtsdatum auswählen',
-          initialDate: DateTime(1950),
+          initialDate: DateTime(1940),
           firstDate: DateTime(1900),
           lastDate: DateTime.now(),
+          lastDateMessage: birthDateFutureMessage,
           errorText: fieldError('birthDate'),
           onChanged: (date) => setState(() => birthDate = date),
         ),
