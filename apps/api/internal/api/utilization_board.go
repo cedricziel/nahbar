@@ -160,10 +160,12 @@ func (s *Server) utilizationBoard(w http.ResponseWriter, r *http.Request) {
 
 // boardFilter narrows the rows of the board; an empty field matches all.
 // employees limits it to those carers, which the routes that change a plan use
-// to answer with the rows they touched.
+// to answer with the rows they touched. noDemand leaves the cards out, for the
+// routes that need only the tours.
 type boardFilter struct {
 	team, location, employmentType string
 	employees                      []string
+	noDemand                       bool
 }
 
 // boardOf is the board of the pair of weeks that holds day.
@@ -193,12 +195,14 @@ func (s *Server) boardOf(r *http.Request, day time.Time, f boardFilter) (BoardRe
 	delete(locations, "")
 	resp.Teams, resp.Locations = sortedKeys(teams), sortedKeys(locations)
 
-	open, err := s.careCoverage(r, weekA, "", true)
-	if err != nil {
-		return resp, err
-	}
-	for _, d := range open {
-		resp.Demand = append(resp.Demand, BoardCard{OpenDemand: d, Draggable: draggable(d)})
+	if !f.noDemand {
+		open, err := s.careCoverage(r, weekA, "", true)
+		if err != nil {
+			return resp, err
+		}
+		for _, d := range open {
+			resp.Demand = append(resp.Demand, BoardCard{OpenDemand: d, Draggable: draggable(d)})
+		}
 	}
 
 	if len(shown) > 0 {

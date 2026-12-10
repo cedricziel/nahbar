@@ -23,36 +23,6 @@ func TestStoriesAuslastungsplanung(t *testing.T) {
 		pending(t, "the planning board does not exist yet")
 	})
 
-	// Story: auslastungsplanung: Vorschläge mit Gründen
-	t.Run("Vorschläge mit Gründen", func(t *testing.T) {
-		pending(t, "the planning board does not exist yet")
-	})
-
-	// Story: auslastungsplanung: Weg unbekannt
-	t.Run("Weg unbekannt", func(t *testing.T) {
-		pending(t, "the planning board does not exist yet")
-	})
-
-	// Story: auslastungsplanung: Ausgeschlossen, nicht verfügbar oder belegt
-	t.Run("Ausgeschlossen, nicht verfügbar oder belegt", func(t *testing.T) {
-		pending(t, "the planning board does not exist yet")
-	})
-
-	// Story: auslastungsplanung: Stammkraft zuerst
-	t.Run("Stammkraft zuerst", func(t *testing.T) {
-		pending(t, "the planning board does not exist yet")
-	})
-
-	// Story: auslastungsplanung: Über dem Soll nachrangig
-	t.Run("Über dem Soll nachrangig", func(t *testing.T) {
-		pending(t, "the planning board does not exist yet")
-	})
-
-	// Story: auslastungsplanung: Teamleitung bekommt ihr Team vorgeschlagen
-	t.Run("Teamleitung bekommt ihr Team vorgeschlagen", func(t *testing.T) {
-		pending(t, "the planning board does not exist yet")
-	})
-
 	// Story: auslastungsplanung: Antwortzeit bei voller Tafel
 	t.Run("Antwortzeit bei voller Tafel", func(t *testing.T) {
 		pending(t, "the planning board does not exist yet")
