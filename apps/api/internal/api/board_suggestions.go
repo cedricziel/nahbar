@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -16,8 +17,14 @@ import (
 	"matthias/api/internal/travel"
 )
 
-// The suggestions look at the working days of both weeks of the board.
-const boardSuggestionDays = 5
+// The suggestions look at the working days of both weeks of the board. With a
+// routing service the best routedCells cells are measured by road, together
+// within routeBudget; the others keep an estimate.
+const (
+	boardSuggestionDays = 5
+	routedCells         = 10
+	routeBudget         = 600 * time.Millisecond
+)
 
 const reasonRegularCarer = "Stammkraft"
 
@@ -57,6 +64,11 @@ type boardCell struct {
 	group int
 	known int
 	name  string
+	// tour, startMin and endMin are what the detour is measured on, and
+	// detourAt is where its reason stands in Reasons (-1 while none).
+	tour             BoardDay
+	startMin, endMin int
+	detourAt         int
 }
 
 // orderBoardCells sorts the cells and numbers those that fit. Blocked cells
@@ -110,23 +122,33 @@ func detourKey(c boardCell) float64 {
 }
 
 // boardDistances measures distances between positions, each pair once per
-// request. Only an estimate is used: Luftlinie times the detour factor.
+// request, safe for the parallel routing of the best cells.
 type boardDistances struct {
 	ctx   context.Context
 	calc  travel.Calculator
+	mu    sync.Mutex
 	cache map[[2]travel.Point]*travel.Distance
+}
+
+func newBoardDistances(ctx context.Context, calc travel.Calculator) *boardDistances {
+	return &boardDistances{ctx: ctx, calc: calc, cache: map[[2]travel.Point]*travel.Distance{}}
 }
 
 // between is the distance from a to b; ok is false while a position is missing.
 func (d *boardDistances) between(a, b travel.Point) (travel.Distance, bool) {
 	key := [2]travel.Point{a, b}
-	if known, seen := d.cache[key]; seen {
+	d.mu.Lock()
+	known, seen := d.cache[key]
+	d.mu.Unlock()
+	if seen {
 		if known == nil {
 			return travel.Distance{}, false
 		}
 		return *known, true
 	}
 	got, ok := d.calc.Distance(d.ctx, a, b)
+	d.mu.Lock()
+	defer d.mu.Unlock()
 	if !ok {
 		d.cache[key] = nil
 		return got, false
@@ -199,6 +221,7 @@ func (s *Server) boardSuggestions(w http.ResponseWriter, r *http.Request) {
 		cells = append(cells, facts.cellsOf(row, card, window, in.Start != "", map[string]time.Time{"a": weekA, "b": weekB})...)
 	}
 	orderBoardCells(cells)
+	facts.routeBest(cells)
 	out := make([]BoardSuggestion, len(cells))
 	for i, cell := range cells {
 		out[i] = cell.BoardSuggestion
@@ -230,7 +253,10 @@ func minutesClock(minutes int) string { return fmt.Sprintf("%02d:%02d", minutes/
 // suggestionFacts is what the cells are judged by besides the tours: positions,
 // the client's preferences and the earlier visits at the client.
 type suggestionFacts struct {
-	distances  *boardDistances
+	// estimates measure every leg by Luftlinie; routes, set while a routing
+	// service is configured, measure by road for the best cells.
+	estimates  *boardDistances
+	routes     *boardDistances
 	clientPos  map[string]travel.Point
 	homePos    map[string]travel.Point
 	contractTo map[string]*time.Time
@@ -245,7 +271,7 @@ type suggestionFacts struct {
 func (s *Server) suggestionFacts(r *http.Request, card OpenDemand, rows []BoardRow, from, before time.Time) (*suggestionFacts, error) {
 	tenant := claimsFrom(r.Context()).TenantID
 	f := &suggestionFacts{
-		distances:  &boardDistances{ctx: r.Context(), calc: travel.Calculator{DetourFactor: s.cfg.RouteDetourFactor}, cache: map[[2]travel.Point]*travel.Distance{}},
+		estimates:  newBoardDistances(r.Context(), travel.Calculator{DetourFactor: s.cfg.RouteDetourFactor}),
 		clientPos:  map[string]travel.Point{},
 		homePos:    map[string]travel.Point{},
 		contractTo: map[string]*time.Time{},
@@ -254,6 +280,9 @@ func (s *Server) suggestionFacts(r *http.Request, card OpenDemand, rows []BoardR
 	}
 	if card.EmployeeID != nil {
 		f.regular = *card.EmployeeID
+	}
+	if calc := s.tripCalculator(); calc.Router != nil {
+		f.routes = newBoardDistances(r.Context(), calc)
 	}
 	clients, carers := []string{card.ClientID}, make([]string, 0, len(rows))
 	for _, row := range rows {
@@ -370,7 +399,7 @@ func (f *suggestionFacts) cellsOf(row BoardRow, card OpenDemand, window gapWindo
 			stops := make([]gapStop, len(tour.Visits))
 			for j, visit := range tour.Visits {
 				stops[j] = gapStop{start: clockMinutes(visit.Start), end: clockMinutes(visit.End), km: -1}
-				if d, ok := f.distances.between(f.clientPos[visit.ClientID], f.target); ok {
+				if d, ok := f.estimates.between(f.clientPos[visit.ClientID], f.target); ok {
 					stops[j].km = d.Km
 				}
 			}
@@ -424,17 +453,10 @@ func (f *suggestionFacts) judge(cell *boardCell, row BoardRow, first string, tou
 		cell.Reasons = append(cell.Reasons, reasonPreferred)
 	}
 	cell.Reasons = append(cell.Reasons, "passt "+cell.Start+"–"+cell.End)
-	if km, ok := f.detour(tour, row.EmployeeID, start, start+duration); ok {
-		minutes := int(math.Round(km * 60 / boardKmPerHour))
-		cell.DetourKm, cell.DetourMinutes, cell.DistanceSource = &km, &minutes, travel.SourceEstimate
-		if km > 0 {
-			cell.Reasons = append(cell.Reasons, "+"+germanHours(km)+" km Umweg")
-		} else {
-			cell.Reasons = append(cell.Reasons, "kein Umweg")
-		}
-	} else {
-		cell.Reasons = append(cell.Reasons, "Weg unbekannt")
-	}
+	cell.tour, cell.startMin, cell.endMin = tour, start, start+duration
+	cell.detourAt = len(cell.Reasons)
+	cell.Reasons = append(cell.Reasons, "")
+	f.setDetour(cell, f.estimates)
 	if cell.RemainingHours > 0 {
 		cell.Reasons = append(cell.Reasons, germanHours(cell.RemainingHours)+" Std. bis Soll")
 	}
@@ -443,11 +465,55 @@ func (f *suggestionFacts) judge(cell *boardCell, row BoardRow, first string, tou
 	}
 }
 
+// setDetour measures the detour of the cell with the distances and words it.
+// While a routing service is configured, a cell measured by Luftlinie is marked
+// with ≈, because its way is an estimate next to routed ones.
+func (f *suggestionFacts) setDetour(cell *boardCell, distances *boardDistances) {
+	km, source, ok := f.detour(distances, cell.tour, cell.EmployeeID, cell.startMin, cell.endMin)
+	if !ok {
+		cell.DetourKm, cell.DetourMinutes, cell.DistanceSource = nil, nil, ""
+		cell.Reasons[cell.detourAt] = "Weg unbekannt"
+		return
+	}
+	minutes := int(math.Round(km * 60 / boardKmPerHour))
+	cell.DetourKm, cell.DetourMinutes, cell.DistanceSource = &km, &minutes, source
+	text := "kein Umweg"
+	if km > 0 {
+		text = "+" + germanHours(km) + " km Umweg"
+	}
+	if f.routes != nil && source != travel.SourceRouting {
+		text = "≈ " + text
+	}
+	cell.Reasons[cell.detourAt] = text
+}
+
+// routeBest measures the detour of the best cells by road, all at once and
+// within routeBudget; a cell whose legs are not answered in time keeps its
+// estimate. The cells are ordered again afterwards.
+func (f *suggestionFacts) routeBest(cells []boardCell) {
+	if f.routes == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(f.routes.ctx, routeBudget)
+	defer cancel()
+	f.routes.ctx = ctx
+	var wg sync.WaitGroup
+	for i := 0; i < len(cells) && i < routedCells && cells[i].Fits; i++ {
+		wg.Add(1)
+		go func(cell *boardCell) {
+			defer wg.Done()
+			f.setDetour(cell, f.routes)
+		}(&cells[i])
+	}
+	wg.Wait()
+	orderBoardCells(cells)
+}
+
 // detour is the extra distance of the tour when the visit between start and
 // end is added: from the stop before to the new client and on to the stop
 // after, less the way between the two stops. The tour begins and ends at the
 // home of the carer. ok is false while a position needed for it is missing.
-func (f *suggestionFacts) detour(tour BoardDay, employeeID string, start, end int) (float64, bool) {
+func (f *suggestionFacts) detour(distances *boardDistances, tour BoardDay, employeeID string, start, end int) (km float64, source string, ok bool) {
 	home := f.homePos[employeeID]
 	before, after := home, home
 	latestEnd, earliestStart := -1, 24*60+1
@@ -460,11 +526,18 @@ func (f *suggestionFacts) detour(tour BoardDay, employeeID string, start, end in
 			after, earliestStart = f.clientPos[visit.ClientID], vs
 		}
 	}
-	in, ok1 := f.distances.between(before, f.target)
-	out, ok2 := f.distances.between(f.target, after)
-	direct, ok3 := f.distances.between(before, after)
-	if !ok1 || !ok2 || !ok3 {
-		return 0, false
+	in, ok1 := distances.between(before, f.target)
+	out, ok2 := distances.between(f.target, after)
+	direct, ok3 := travel.Distance{Source: travel.SourceRouting}, before.Valid()
+	if before != after {
+		direct, ok3 = distances.between(before, after)
 	}
-	return math.Max(0, round1(in.Km+out.Km-direct.Km)), true
+	if !ok1 || !ok2 || !ok3 {
+		return 0, "", false
+	}
+	source = travel.SourceRouting
+	if in.Source != source || out.Source != source || direct.Source != source {
+		source = travel.SourceEstimate
+	}
+	return math.Max(0, round1(in.Km+out.Km-direct.Km)), source, true
 }

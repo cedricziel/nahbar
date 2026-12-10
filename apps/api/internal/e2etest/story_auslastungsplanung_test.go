@@ -23,11 +23,6 @@ func TestStoriesAuslastungsplanung(t *testing.T) {
 		pending(t, "the planning board does not exist yet")
 	})
 
-	// Story: auslastungsplanung: Antwortzeit bei voller Tafel
-	t.Run("Antwortzeit bei voller Tafel", func(t *testing.T) {
-		pending(t, "the planning board does not exist yet")
-	})
-
 	// Story: auslastungsplanung: Betreuungskraft ohne Zugriff
 	t.Run("Betreuungskraft ohne Zugriff", func(t *testing.T) {
 		pending(t, "the planning board does not exist yet")

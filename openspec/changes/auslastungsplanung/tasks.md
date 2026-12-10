@@ -52,7 +52,7 @@ Jede Gruppe ist ein PR mit weniger als etwa 500 Zeilen.
 
 - [x] 6.1 `POST /utilization/board/suggestions` (eingetragen in `securitytest/routes_test.go`): Zellen mit Lücke, Umweg (Luftlinie mal Umwegfaktor), Reststunden, Gründen, Warnungen und Sperrgrund; ausgeschlossene, nicht verfügbare, belegte Zellen fallen weg; Verifikation: Story-Tests „Vorschläge mit Gründen“, „Weg unbekannt“, „Ausgeschlossen, nicht verfügbar oder belegt“
 - [x] 6.2 Reihenfolge Stammkraft, bevorzugt, übrige; darin ohne Warnung, Umweg, Reststunden, Bekanntheit; nur das eigene Team für Teamleitungen; Gründe-Texte aus `suggestion_ranking.go` wiederverwenden; Verifikation: Unit-Tabellentest der Sortierung, Story-Tests „Stammkraft zuerst“, „Über dem Soll nachrangig“, „Teamleitung bekommt ihr Team vorgeschlagen“
-- [ ] 6.3 OSRM nur für die besten zehn Zellen, parallel, Budget 600 ms, Rest „≈“; Entfernungen je Anfrage zwischengespeichert; Verifikation: `TestBoardSuggestionsUnderOneSecond` mit Router-Stub (50 ms) und Story-Test „Antwortzeit bei voller Tafel“
+- [x] 6.3 OSRM nur für die besten zehn Zellen, parallel, Budget 600 ms, Rest „≈“; Entfernungen je Anfrage zwischengespeichert; Verifikation: `TestBoardSuggestionsUnderOneSecond` mit Router-Stub (50 ms) und Story-Test „Antwortzeit bei voller Tafel“
 
 ## 7. Hervorhebung der Vorschläge (App)
 

@@ -1,10 +1,15 @@
 package api
 
 import (
+	"fmt"
 	"math"
+	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"matthias/api/internal/travel"
 )
@@ -292,4 +297,114 @@ func TestBoardSuggestionsRefuseAnUnknownOrUndraggableCard(t *testing.T) {
 	e.expect(t, 404, "POST", "/api/v1/utilization/board/suggestions", fx.Tokens["office"],
 		map[string]any{"slotId": "00000000-0000-0000-0000-000000000000", "week": "2027-01-04"})
 	e.expect(t, 400, "POST", "/api/v1/utilization/board/suggestions", fx.Tokens["office"], map[string]any{"slotId": slot, "week": "morgen"})
+}
+
+// slowRoutes is a routing service that answers every leg with 10 km after
+// delay (0 km between equal points) and counts the requests.
+func slowRoutes(t *testing.T, delay time.Duration) (url string, calls *atomic.Int32) {
+	t.Helper()
+	calls = &atomic.Int32{}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		select {
+		case <-time.After(delay):
+		case <-r.Context().Done():
+			return
+		}
+		pair := strings.Split(strings.TrimPrefix(r.URL.Path, "/route/v1/driving/"), ";")
+		km := 10.0
+		if len(pair) == 2 && pair[0] == pair[1] {
+			km = 0
+		}
+		fmt.Fprintf(w, `{"code":"Ok","routes":[{"distance":%f}]}`, km*1000)
+	}))
+	t.Cleanup(srv.Close)
+	return srv.URL, calls
+}
+
+// Story: auslastungsplanung: Vorschläge mit Gründen
+func TestBoardSuggestionsRouteOnlyTheBestTenCells(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTwoWeeksTenant(t)
+	helga := e.petraTuesday(t, fx)
+	url, _ := slowRoutes(t, 0)
+	e.withRouting(url, 0)
+
+	cells := e.suggest(t, fx, fx.Tokens["office"], helga, nil)
+
+	var routed, estimated int
+	for i, cell := range cells {
+		if cell["fits"] != true {
+			continue
+		}
+		reasons := cellReasons(cell)
+		switch {
+		case cell["distanceSource"] == "routing" && !slices.ContainsFunc(reasons, func(r string) bool { return strings.HasPrefix(r, "≈") }):
+			routed++
+		case cell["distanceSource"] == "haversine" && slices.ContainsFunc(reasons, func(r string) bool { return strings.HasPrefix(r, "≈ ") }):
+			estimated++
+		default:
+			t.Fatalf("cell %d = %v, want it routed or marked ≈", i, cell)
+		}
+	}
+	if routed != 10 || estimated == 0 {
+		t.Errorf("%d routed and %d estimated cells, want ten routed and the rest estimated with ≈", routed, estimated)
+	}
+}
+
+func TestBoardSuggestionsKeepTheEstimateWhenRoutingIsTooSlow(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTwoWeeksTenant(t)
+	helga := e.petraTuesday(t, fx)
+	url, _ := slowRoutes(t, 5*time.Second)
+	e.withRouting(url, 0)
+
+	started := time.Now()
+	cells := e.suggest(t, fx, fx.Tokens["office"], helga, nil)
+
+	if took := time.Since(started); took > 2*time.Second {
+		t.Errorf("answered after %v, want the routing budget of 600 ms to cut it off", took)
+	}
+	if cells[0]["distanceSource"] != "haversine" || !slices.Contains(cellReasons(cells[0]), "≈ +4 km Umweg") {
+		t.Errorf("first cell = %v, want the estimate of 4 km marked ≈", cells[0])
+	}
+}
+
+// Story: auslastungsplanung: Antwortzeit bei voller Tafel
+func TestBoardSuggestionsUnderOneSecond(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTwoWeeksTenant(t)
+	helga := e.boardClient(t, fx.tenantFx, "Helga", "Schneider")
+	e.boardSlot(t, fx.tenantFx, helga, "vormittags", "weekly", 120, "10:00", "13:00")
+	stops := []string{e.boardClient(t, fx.tenantFx, "Frau", "Meier"), e.boardClient(t, fx.tenantFx, "Herr", "Zander"), e.boardClient(t, fx.tenantFx, "Frau", "Wolf")}
+	for i, stop := range stops {
+		e.placeClient(t, stop, float64(i*3), float64(i*2))
+	}
+	// 30 carers with three visits on every weekday of both weeks.
+	e.exec(t, `INSERT INTO employees (tenant_id, first_name, last_name, employment_type, weekly_hours, team, start_date, home_lat, home_lng)
+		SELECT $1, 'Kraft', 'Nr' || n, 'part_time', 20, 'Team A', '2020-01-01', 51.2277 + n / 1000.0, 6.7735 FROM generate_series(1, 30) n`, fx.ID)
+	for i, start := range []string{"08:00", "14:00", "16:00"} {
+		e.exec(t, `INSERT INTO assignments (tenant_id, client_id, employee_id, service_type_id, weekday, weekdays, start_time, end_time, valid_from, interval_weeks)
+			SELECT $1, $2, e.id, $3, d, ARRAY[d::smallint], $4::time, $4::time + interval '1 hour', '2026-01-05', 1
+			FROM employees e, generate_series(1, 5) d WHERE e.tenant_id=$1 AND e.last_name LIKE 'Nr%'`, fx.ID, stops[i], fx.ServiceID, start)
+	}
+	url, _ := slowRoutes(t, 50*time.Millisecond)
+	e.withRouting(url, 0)
+
+	started := time.Now()
+	cells := e.suggest(t, fx, fx.Tokens["office"], helga, nil)
+	took := time.Since(started)
+
+	fitting := 0
+	for _, cell := range cells {
+		if cell["fits"] == true {
+			fitting++
+		}
+	}
+	if fitting < 30*10 {
+		t.Fatalf("%d cells fit, want at least the 300 of the 30 carers", fitting)
+	}
+	if took > time.Second {
+		t.Errorf("suggestions for %d cells took %v, want under a second", len(cells), took)
+	}
 }
