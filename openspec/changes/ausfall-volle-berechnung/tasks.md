@@ -17,6 +17,6 @@ Jeder Test wird zuerst auf das neue Verhalten umgestellt und ist dann rot.
 ## 2. Verifikation und Auslieferung
 
 - [x] 2.1 Journey-Test `TestJourneyAusfallVolleBerechnung` in `apps/api/internal/e2etest/journey_ausfall_volle_berechnung_test.go`; Verifikation: grün im `verify`-Skill
-- [ ] 2.2 `verify`-Skill, `openspec validate --all` und `make score-ratchet` bestehen; Verifikation: Ausgaben im PR
+- [x] 2.2 `verify`-Skill, `openspec validate --all` und `make score-ratchet` bestehen; Verifikation: Ausgaben im PR
 - [ ] 2.3 Archivreihenfolge: `einsatzkorrekturen` wird vor diesem Change archiviert, weil der Delta-Spec deren Requirement ändert; Verifikation: `openspec archive ausfall-volle-berechnung` meldet keinen fehlenden Ziel-Spec
 - [ ] 2.4 Deploy nach Hive (Orchestrator) und URL melden; Verifikation: `GET /readyz` auf https://nahbar.58lab.org antwortet `200`, und die Abrechnungsvorschau eines Ausfalls von 90 Minuten zeigt 90 Minuten
