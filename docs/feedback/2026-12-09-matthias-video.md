@@ -183,7 +183,7 @@ solange Matthias nichts anderes sagt. Punkte ohne Spec warten auf die Antwort.
 ## Antwortbogen für Matthias
 
 Alle offenen Fragen an einer Stelle, auch die zum Urlaub und die aus früheren
-Runden. Bitte schreiben Sie Ihre Antwort hinter „Antwort:“. Wo ein Vorschlag
+Runden. Matthias hat am 10. Dezember 2026 auf dem Planungsboard geantwortet; die Antworten stehen sinngemäß hinter „Antwort:“. Wo ein Vorschlag
 steht, ist Nahbar heute so gebaut; ein „passt“ genügt dann. In Klammern steht,
 wo die Frage ausführlicher beschrieben ist.
 
@@ -194,70 +194,70 @@ Höhe der Anfahrtspauschale und die Vertragsdokumente offen.
 
 **A1** Welche Budgets dürfen Sie 2027 nach dem PNOG abrechnen? (F1.3)
 
-> Antwort:
+> Antwort: offen; Matthias klärt das PNOG.
 
 **A2** Welche Töpfe erfassen Sie im Erstgespräch (Privat, § 45b, § 45a,
 Verhinderungspflege, Vorjahr, laufendes Jahr), in welcher Reihenfolge werden
 sie verbraucht, und soll die Prognose alle einbeziehen? Heute rechnet sie nur
 mit § 45b. (F1.1, F1.2)
 
-> Antwort:
+> Antwort: offen.
 
 **A3** Gibt es Leistungen nach § 45a SGB XI, die als eigene Vertragsart auf dem
 Leistungsnachweis stehen müssen? (F6.2)
 
-> Antwort:
+> Antwort: Nein. Die Vertragsgrundlage muss aber auf Leistungsnachweis und Rechnung stehen.
 
 **A4** Ein Kunde kann „Entlastungsbetrag nicht genutzt“ haben. Soll das Folgen
 haben, etwa keine Budgetwarnung oder Rechnungen nur an den Kunden? Vorschlag:
 keine Folgen, nur die Anzeige.
 
-> Antwort:
+> Antwort: Genau (Vorschlag).
 
 ### Planungsrhythmus
 
 **A5** Zählt bei „jeden Werktag“ der Samstag mit? Vorschlag: Montag bis
 Freitag. (F2.1)
 
-> Antwort:
+> Antwort: Montag bis Freitag.
 
 **A6** Ist „monatlich“ ein Wochentag (zum Beispiel jeder 1. Montag) oder ein
 fester Kalendertag (jeden 15.)? Vorschlag: Wochentag. Fällt ein Besuch am
 Feiertag ersatzlos aus? Vorschlag: ja. (F2.2, F2.3)
 
-> Antwort:
+> Antwort: Nach Wochentag. Kollidiert ein Einsatz mit einem Feiertag, wird er als ungeplanter Einsatz markiert (nicht ersatzlos gestrichen).
 
 **A7** Brauchen Sie aus dem bisherigen Programm die Einsatz-Slots 1–4, die
 Preiskategorie, „Leistung berechnen“ oder „Keine Folgeverordnung“? Soll der
 Kundenimport „werktags“, „täglich“ und „monatlich“ verstehen? (F3)
 
-> Antwort:
+> Antwort: offen.
 
 ### Anfahrtspauschale
 
 **A8** Wie hoch ist die Pauschale, und ist sie mit der Pflegekasse als Teil der
 Leistung nach § 45b vereinbart? (F4.1)
 
-> Antwort:
+> Antwort: Aktuell 5 €; die Pflegekasse zahlt sie mit.
 
 **A9** Fällt sie bei Doppelbesetzung einmal je Einsatz oder je Kraft an?
 Vorschlag: einmal je Einsatz. Fällt sie bei kurzfristiger Absage an?
 Vorschlag: nein. (F4.2, F4.3)
 
-> Antwort:
+> Antwort: Rückfrage: „Was meinst du?“ Frage neu stellen.
 
 **A10** Eine deaktivierte Leistung, die noch als Anfahrt an einer anderen hängt,
 wird weiter abgerechnet. Soll das so bleiben, oder soll Nahbar die
 Deaktivierung verweigern? Vorschlag: so lassen. (F4.4)
 
-> Antwort:
+> Antwort: Rückfrage: „?“ Frage neu stellen.
 
 ### Leistungsnachweis und Rechnungen
 
 **A11** Darf die Unterschriftszeile der Einrichtung entfallen? Vorschlag: sie
 bleibt. (F6.1)
 
-> Antwort:
+> Antwort: Bleibt. Sie flankiert den Freigabeprozess des Leistungsnachweises bei der Abrechnung.
 
 **A12** Der offene Rest wird auf der alten Rechnung als „übertragen“ ausgebucht
 und steht als eigene Position auf der nächsten Rechnung an denselben
@@ -265,28 +265,28 @@ Empfänger, auch bei Pflegekassen. Passt das, und bestätigt Ihre
 Steuerberatung, dass der Übertrag nicht noch einmal als Erlös gebucht wird?
 (F7.1, F7.2)
 
-> Antwort:
+> Antwort: Rückfrage: „?“ Frage neu stellen.
 
 **A13** Brauchen Sie die Mahnsperre auch für einen ganzen Kunden oder
 Kostenträger, nicht nur je Rechnung? Vorschlag: nur je Rechnung. (F7.3)
 
-> Antwort:
+> Antwort: Nur je Rechnung.
 
 **A14** Gilt die Monatsunterschrift des Kunden weiter, wenn danach ein Einsatz
 des Monats korrigiert wird? Vorschlag: ja, der Änderungsverlauf zeigt die
 Korrektur.
 
-> Antwort:
+> Antwort: Genau (Vorschlag).
 
 **A15** Welches Importformat nimmt Ihr ADDISON an (zum Beispiel Buchungsstapel
 als CSV), und sollen dort auch die Kundenrechnungen hin? (F13.1)
 
-> Antwort:
+> Antwort: Muss noch geklärt werden.
 
 **A16** Darf das Büro Fahrtkosten erst auszahlen, wenn die Kraft unterschrieben
 hat? Vorschlag: ja. (F13.2)
 
-> Antwort:
+> Antwort: Ja.
 
 ### Dokumente
 
@@ -294,46 +294,46 @@ hat? Vorschlag: ja. (F13.2)
 Kostenvoranschlag, Abtretungserklärung, Anträge)? Bitte schicken Sie uns Ihre
 Vorlagen ohne Kundendaten. (F5)
 
-> Antwort:
+> Antwort: Genau. Vorlagen kommen, sobald klar ist, welche Budgets wie bespielt werden können.
 
 ### Mitarbeitende
 
 **A18** Brauchen Sie „Minijob“ noch als eigene Angabe? Ab wie vielen
 Wochenstunden gilt jemand als Vollzeit? Vorschlag: 40. (F8)
 
-> Antwort:
+> Antwort: Vollzeit = 39,5 Stunden je Woche. Minijob: keine Antwort.
 
 **A19** Führerschein alle 18 oder 24 Monate wieder vorlegen? Vorschlag: 24.
 Brauchen Erste Hilfe und Infektionsschutzbelehrung einen festen Prüfabstand?
 Führungszeugnis als Datei ablegen oder nur „eingesehen am“ vermerken? (F9)
 
-> Antwort:
+> Antwort: Führerschein 24 Monate; Erste Hilfe und Infektionsschutz prüft er noch. Führungszeugnis als Datei. Später: digitale Personalakte („digitaler Mitarbeiter“).
 
 **A20** Welche Vertragsdaten braucht Ihre Steuerberatung, und in welcher Form?
 (F10)
 
-> Antwort:
+> Antwort: Format egal; alle Daten des Personalbogens.
 
 **A21** Nahbar speichert einen Gesamtstundenlohn. Brauchen Sie die
 „Zulage § 45b“ getrennt vom Grundlohn?
 
-> Antwort:
+> Antwort: Ja, getrennt, weil nicht alle die Zulage automatisch bekommen.
 
 **A22** Löhne sehen Büro, Geschäftsführung und Verwaltung, nicht aber PDL,
 Teamleitung und die Kraft selbst. Passt das?
 
-> Antwort:
+> Antwort: Nein: PDL und Teamleitung dürfen Löhne auch sehen, gerade für die wirtschaftliche Auslastung.
 
 **A23** Eine Serie über das Vertragsende einer Befristung hinaus ist nur eine
 Warnung, das Austrittsdatum ist die harte Grenze. Passt das?
 
-> Antwort:
+> Antwort: Vier Monate vor dem Vertragsende soll Nahbar die Entscheidungsfrage stellen, ob die Kraft übernommen wird.
 
 **A24** Soll Nahbar Ihre Excel-Planung mit gerader und ungerader Woche
 nachbilden, oder reichen 14-tägige Serien plus Soll-Ist je Kraft? Wie soll
 die Fahrzeit dazukommen: per Routenplaner oder pauschal je Einsatz? (F11)
 
-> Antwort:
+> Antwort: Die Excel-Planung ist schon in zwei Wochen geteilt, damit man die Wochen gleichmäßig bebuchen kann. Fahrzeit: keine Antwort.
 
 ### Urlaub
 
@@ -341,13 +341,13 @@ die Fahrzeit dazukommen: per Routenplaner oder pauschal je Einsatz? (F11)
 höchstens wie viele Kräfte eines Teams gleichzeitig, Sperrzeiten, Vorrang für
 Eltern in den Schulferien? (F12)
 
-> Antwort:
+> Antwort: Liefern wir nach.
 
 **A26** Bis wann muss Resturlaub aus dem Vorjahr genommen sein, und wird er
 zuerst verbraucht? Vorschlag: bis 31. März, je Mandant einstellbar, Übertrag
 zuerst; danach verfällt er und mindert den Rest. (`docs/offene-entscheidungen-urlaub.md`)
 
-> Antwort:
+> Antwort: Vorschlag folgen.
 
 **A27** Wer im laufenden Jahr eintritt oder austritt: Vorschlag: ein Zwölftel
 je vollem Monat (Eintritt am 1. zählt voll, sonst ab dem Folgemonat), ab einem
@@ -355,7 +355,7 @@ halben Tag aufrunden nach § 5 BUrlG, gleich für gesetzlichen und
 Mehrurlaub. Eintritt am 1. Juli bei 30 Tagen ergibt 15 Tage.
 (`docs/offene-entscheidungen-urlaub.md`)
 
-> Antwort:
+> Antwort: Genau, Teilmonate zählen nicht.
 
 ### Kleinigkeiten
 
@@ -363,29 +363,63 @@ Mehrurlaub. Eintritt am 1. Juli bei 30 Tagen ergibt 15 Tage.
 vorliegt, oder soll die unterschriebene Einwilligung hochgeladen werden?
 Vorschlag: Bestätigung reicht. (F14.1)
 
-> Antwort:
+> Antwort: Bestätigung reicht.
 
 **A29** Soll die Feld-App den Hausarzt mit Telefonnummer zeigen? (F14.2)
 
-> Antwort:
+> Antwort: Nein, aber die Angehörigen.
 
 **A30** Soll die Tagesprüfung geplante Dienste zeigen, oder reicht der Tag vom
 ersten bis zum letzten Einsatz? Vorschlag: der Tag reicht. (F14.3)
 
-> Antwort:
+> Antwort: Vorschlag.
 
 **A31** Passen „Tagesprüfung unter Abrechnung“ und „Fahrtkosten unter
 Mitarbeiter“ im Menü? Ist es richtig, dass mit dem Modul Abrechnung auch
 „Rechnungen“ aus dem Menü verschwindet? (F14.4, F14.5)
 
-> Antwort:
+> Antwort: Rückfrage zu „Rechnungen verschwinden“. Die Fahrtkostenabrechnung gehört thematisch zur Arbeitszeitkontrolle und Freigabe.
 
 **A32** Soll eine Serie mit einer anderen Leistung als der des Bedarfs den
 Bedarf trotzdem decken? Vorschlag: ja.
 
-> Antwort:
+> Antwort: Rückfrage: „hä?“ Frage neu stellen.
 
 **A33** Reicht in der Feld-App die Dauer in Minuten („150 Min.“), oder lieber
 „2 Std. 30 Min.“? Vorschlag: Minuten.
+
+> Antwort: Minuten.
+
+## Rückfragen, zweite Runde
+
+Fünf Antworten waren Rückfragen. Hier sind die Fragen einfacher gestellt.
+
+**R1 (zu A9)** Zwei Kräfte besuchen einen Kunden gemeinsam. Berechnet Nahbar
+die Anfahrt von 5 € einmal oder zweimal? Und: Der Kunde sagt kurzfristig ab,
+die Kraft ist schon unterwegs. Berechnet Nahbar dann die 5 €?
+
+> Antwort:
+
+**R2 (zu A10)** Sie schalten im Leistungskatalog die Leistung „Anfahrt“ ab.
+Soll sie danach trotzdem automatisch an Einsätzen „Unterstützung im Alltag“
+erscheinen und abgerechnet werden?
+
+> Antwort:
+
+**R3 (zu A12)** Eine Rechnung über 100 € wird nur mit 80 € bezahlt. Was soll
+mit den 20 € passieren: auf dieser Rechnung offen lassen und mahnen, oder auf
+die nächste Monatsrechnung übernehmen?
+
+> Antwort:
+
+**R4 (zu A31)** In Nahbar lässt sich das Modul Abrechnung pro Betrieb
+abschalten; dann fehlt auch der Menüpunkt „Rechnungen“. Ist das für Sie
+egal, weil Sie das Modul immer nutzen?
+
+> Antwort:
+
+**R5 (zu A32)** Ein Kunde hat als Bedarf „Unterstützung im Alltag, zweimal
+pro Woche“. Das Büro plant einen Einsatz mit einer anderen Leistung, zum
+Beispiel Begleitung. Zählt dieser Einsatz für den Bedarf mit?
 
 > Antwort:
