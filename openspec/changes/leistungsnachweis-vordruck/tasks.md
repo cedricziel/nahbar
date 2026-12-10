@@ -14,5 +14,5 @@ Jede Task beginnt mit einem roten Test; erst danach folgt der Code. PDF-Tests pr
 
 ## 2. Verifikation und Auslieferung
 
-- [ ] 2.1 `verify.sh --unit` und `openspec validate --all` bestehen; `make score` sinkt nicht; ein Beispiel-PDF aus den Demo-Daten an Matthias zur Sichtprüfung
+- [x] 2.1 `verify.sh --unit` und `openspec validate --all` bestehen; `make score` sinkt nicht; ein Beispiel-PDF aus den Demo-Daten an Matthias zur Sichtprüfung
 - [ ] 2.2 Deploy auf Hive durch den Orchestrator und URL melden (https://nahbar.58lab.org)
