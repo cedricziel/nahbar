@@ -5,7 +5,7 @@ import "testing"
 // flatServiceBody is the catalog entry of a service billed per visit.
 func flatServiceBody(code, name string, cents int) map[string]any {
 	return map[string]any{"code": code, "name": name, "category": "einzelbetreuung", "unit": "Einsatz",
-		"priceCents": cents, "active": true, "billingUnit": "per_visit"}
+		"priceCents": cents, "active": true, "billingUnit": "per_visit", "validFrom": "2000-01-01"}
 }
 
 // timedServiceBody is the catalog entry of a service billed by time, with an

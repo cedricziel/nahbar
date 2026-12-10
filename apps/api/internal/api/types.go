@@ -402,9 +402,12 @@ type InvoiceLine struct {
 	ID              string `json:"id"`
 	Description     string `json:"description"`
 	QuantityMinutes int    `json:"quantityMinutes"`
-	UnitPriceCents  int    `json:"unitPriceCents"`
-	AmountCents     int    `json:"amountCents"`
-	LineNo          int    `json:"lineNo"`
+	// Quantity is the count of a flat line, such as visits billed with an
+	// Anfahrtspauschale; absent on lines by time.
+	Quantity       *int `json:"quantity,omitempty"`
+	UnitPriceCents int  `json:"unitPriceCents"`
+	AmountCents    int  `json:"amountCents"`
+	LineNo         int  `json:"lineNo"`
 }
 
 type Visit struct {
