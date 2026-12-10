@@ -260,3 +260,34 @@ func TestEditChangesOnlyTheGivenFields(t *testing.T) {
 	}
 	t.Errorf("tenant %s missing from the list", edited.Slug)
 }
+
+// Story: erstgespraech: Vorgaben für neue Mandanten
+func TestNewTenantStartsWithTheChoiceLists(t *testing.T) {
+	pool := testPool(t)
+	tenant, _, _ := newTenant(t, pool)
+
+	for kind, want := range map[string]string{
+		"task":     "Saugen, Wischen, Bad, Fenster, Küche",
+		"health":   "insulinpflichtig / Unterzuckerung möglich, immobil, dement",
+		"referral": "Pflegekasse, Pflegeberatung, Hausarzt, Angehörige oder Bekannte, Internet, Zeitung, Sonstiges",
+	} {
+		var got string
+		if err := pool.QueryRow(context.Background(), `
+			SELECT string_agg(label, ', ' ORDER BY position) FROM client_choice_lists
+			WHERE tenant_id = $1 AND kind = $2 AND active`, tenant.ID, kind).Scan(&got); err != nil {
+			t.Fatal(err)
+		}
+		if got != want {
+			t.Errorf("Liste %s des neuen Mandanten = %q, erwartet %q", kind, got, want)
+		}
+	}
+	// Setting up the same tenant again leaves the lists alone.
+	if _, _, existed, err := Create(context.Background(), pool, Values{"name": tenant.Name, "slug": tenant.Slug},
+		Admin{Email: "zweiter@" + tenant.Slug + ".test", Name: "Zweite"}, baseURL); err != nil || !existed {
+		t.Fatalf("zweites Create: existed %v, %v", existed, err)
+	}
+	var count int
+	if err := pool.QueryRow(context.Background(), `SELECT count(*) FROM client_choice_lists WHERE tenant_id = $1`, tenant.ID).Scan(&count); err != nil || count != 15 {
+		t.Errorf("Einträge nach zweitem Create: %d, %v, erwartet 15", count, err)
+	}
+}

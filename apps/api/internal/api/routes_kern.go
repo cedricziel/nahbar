@@ -88,6 +88,8 @@ func (s *Server) kernRoutes(m moduleRouter) {
 	m.post("/payers", "kataloge.bearbeiten", s.createPayer)
 	m.put("/payers/{id}", "kataloge.bearbeiten", s.updatePayer)
 	m.delete("/payers/{id}", "kataloge.bearbeiten", s.deletePayer)
+	m.get("/settings/client-choices/{kind}", "klienten.lesen", s.listClientChoices)
+	m.put("/settings/client-choices/{kind}", "kataloge.bearbeiten", s.saveClientChoices)
 	m.get("/budget-rates", "kataloge.bearbeiten", s.listBudgetRates)
 	m.post("/budget-rates", "kataloge.bearbeiten", s.setBudgetRate)
 
