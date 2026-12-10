@@ -548,6 +548,11 @@ type Visit struct {
 	NotesAt    *time.Time `json:"notesAt,omitempty"`
 	TeamHintBy string     `json:"teamHintBy,omitempty"`
 	TeamHintAt *time.Time `json:"teamHintAt,omitempty"`
+	// ReviewedAt and ReviewedBy say when and by whom the team lead reviewed the
+	// visit in the day review; until then the carer may still change the
+	// Besonderheit.
+	ReviewedAt *time.Time `json:"reviewedAt,omitempty"`
+	ReviewedBy string     `json:"reviewedBy,omitempty"`
 	// ReplanReason is "holiday" while the visit is unplanned: a series visit on a
 	// holiday the office has not resolved yet. Field staff and clients never get it.
 	ReplanReason string `json:"replanReason,omitempty"`

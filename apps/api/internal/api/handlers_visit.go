@@ -31,7 +31,7 @@ var visitSelect = `
  v.team_hint, COALESCE(v.replan_reason, ''), c.care_hints, c.contacts,
 	       c.directions, c.tasks::text, c.tasks_note, c.agreements, c.health_notes::text, c.health_note,
 	       ph.client_id IS NOT NULL, COALESCE(` + strings.ReplaceAll(photoVersionSQL, "p.", "ph.") + `, ''),
-	       COALESCE(nu.name, ''), v.notes_at, COALESCE(hu.name, ''), v.team_hint_at, e.team,
+	       COALESCE(nu.name, ''), v.notes_at, COALESCE(hu.name, ''), v.team_hint_at, e.team, v.reviewed_at, COALESCE(ru.name, ''),
 	       ` + partnerVisitColumns + `
 	FROM visits v
 	JOIN clients c ON c.id=v.client_id
@@ -40,7 +40,8 @@ var visitSelect = `
 	LEFT JOIN employees oe ON oe.id=v.original_employee_id
 	LEFT JOIN client_photos ph ON ph.tenant_id=v.tenant_id AND ph.client_id=v.client_id
 	LEFT JOIN users nu ON nu.tenant_id=v.tenant_id AND nu.id=v.notes_by
-	LEFT JOIN users hu ON hu.tenant_id=v.tenant_id AND hu.id=v.team_hint_by` + partnerVisitSQL
+	LEFT JOIN users hu ON hu.tenant_id=v.tenant_id AND hu.id=v.team_hint_by
+	LEFT JOIN users ru ON ru.tenant_id=v.tenant_id AND ru.id=v.reviewed_by` + partnerVisitSQL
 
 type checkInRequest struct {
 	Lat       *float64   `json:"lat"`
@@ -449,7 +450,7 @@ func scanVisit(row interface{ Scan(...any) error }) (Visit, error) {
 		&item.SignedAt, &item.SignatureSource, &item.PublishedAt, &item.ClientInformedAt, &item.ClientHasApp, &item.TeamHint, &item.ReplanReason, &item.careHints, &item.clientContacts,
 		&item.intake.Directions, &tasks, &item.intake.TasksNote, &item.intake.Agreements, &healthNotes, &item.intake.HealthNote,
 		&item.ClientHasPhoto, &item.ClientPhotoVersion,
-		&item.NotesBy, &item.NotesAt, &item.TeamHintBy, &item.TeamHintAt, &item.employeeTeam,
+		&item.NotesBy, &item.NotesAt, &item.TeamHintBy, &item.TeamHintAt, &item.employeeTeam, &item.ReviewedAt, &item.ReviewedBy,
 		&item.StaffingPairKey, &partnerID, &partnerFirst, &partnerLast, &item.PartnerMissing)
 	if err != nil {
 		return item, err

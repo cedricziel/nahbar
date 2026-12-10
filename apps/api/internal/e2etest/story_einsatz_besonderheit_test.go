@@ -129,8 +129,12 @@ func TestStoriesEinsatzBesonderheit(t *testing.T) {
 		if refused["reason"] != "reviewed" || refused["message"] != "Der Einsatz ist bereits geprüft." {
 			t.Fatalf("answer to a change after the review: %v", refused)
 		}
-		if got := w.detail(t, w.petra, v)["notes"]; got != "Arztfahrt" {
-			t.Fatalf("the Besonderheit after the refused change = %v", got)
+		after := w.detail(t, w.petra, v)
+		if after["notes"] != "Arztfahrt" {
+			t.Fatalf("the Besonderheit after the refused change = %v", after["notes"])
+		}
+		if after["reviewedAt"] == nil || after["reviewedBy"] == nil || after["reviewedBy"] == "" {
+			t.Fatalf("the visit does not tell the carer who reviewed it: %v", after)
 		}
 	})
 
