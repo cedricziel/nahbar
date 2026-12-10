@@ -11,9 +11,9 @@
 
 ## 2. Feld-App
 
-- [ ] 2.1 Einsatzansicht: Reihenfolge „Besonderheiten des Kunden“, Erstgespräch, „Besonderheit vom Büro“ (Autor, Zeitpunkt), Abschnitt „Besonderheit von <Vorname>“ statt „Notizen zum Einsatz“ mit `maxLength: 500` und Sperre nach der Prüfung; Verifikation: Widget-Test bei 320 px und 1280 px
-- [ ] 2.2 Chips „Arztfahrt“, „Einkauf“, „Begleitung“ und „Wie vom Büro vermerkt“; Verifikation: Widget-Test „Schnellwahl Arztfahrt“
-- [ ] 2.3 „Speichern“ legt `PUT /visits/{id}/notes` in die Warteschlange, `409` erscheint unter den Sync-Konflikten; Verifikation: Widget-Test offline mit „1 Erfassung wartet auf Verbindung“
+- [x] 2.1 Einsatzansicht: Reihenfolge „Besonderheiten des Kunden“, Erstgespräch, „Besonderheit vom Büro“ (Autor, Zeitpunkt), Abschnitt „Besonderheit von <Vorname>“ statt „Notizen zum Einsatz“ mit `maxLength: 500` und Sperre nach der Prüfung; Verifikation: Widget-Test bei 320 px und 1280 px
+- [x] 2.2 Chips „Arztfahrt“, „Einkauf“, „Begleitung“ und „Wie vom Büro vermerkt“; Verifikation: Widget-Test „Schnellwahl Arztfahrt“
+- [x] 2.3 „Speichern“ legt `PUT /visits/{id}/notes` in die Warteschlange, `409` erscheint unter den Sync-Konflikten; Verifikation: Widget-Test offline mit „1 Erfassung wartet auf Verbindung“
 
 ## 3. Büro-Oberfläche
 

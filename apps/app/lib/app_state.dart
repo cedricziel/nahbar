@@ -2446,6 +2446,21 @@ class AppState extends ChangeNotifier implements ImportService {
     notifyListeners();
   }
 
+  /// Saves the carer's Besonderheit of [id] on its own: queued like a
+  /// check-out, so it survives a missing network. Without a server (demo) it
+  /// is only stored on the visit.
+  Future<void> saveVisitNotes(String id, String notes) async {
+    if (connected) {
+      return _submit(id, VisitAction.notes, {'notes': notes.trim()});
+    }
+    final index = visits.indexWhere((x) => x.id == id);
+    visits[index] = visits[index].copyWith(
+      notes: notes.trim(),
+      notesAt: DateTime.now(),
+    );
+    notifyListeners();
+  }
+
   /// Adds a photo or voice memo to a visit: queued with the file kept on the
   /// device, then sent when the network allows. Without a server (demo) it is
   /// only listed.
@@ -2654,6 +2669,11 @@ class AppState extends ChangeNotifier implements ImportService {
           signature: mutation.payload['signatureData'] != null,
           signatureData: mutation.payload['signatureData'] as String?,
           deviationComment: mutation.payload['deviationComment'] as String?,
+        ),
+        VisitAction.notes => visit.copyWith(
+          notes: mutation.payload['notes'] as String?,
+          notesAt: at,
+          notesBy: currentUser?.name,
         ),
         _ => visit,
       };

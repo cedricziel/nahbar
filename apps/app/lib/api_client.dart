@@ -1549,7 +1549,8 @@ class ApiClient {
       visitFromJson(
         await _request(
           mutation.path,
-          data: mutation.payload,
+          data: mutation.body,
+          method: mutation.method,
           headers: {'Idempotency-Key': mutation.key},
         ),
       );
