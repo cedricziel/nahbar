@@ -8,7 +8,7 @@ WidgetbookComponent loadError() => component('LoadError', [
   useCase(
     'Fehler',
     (context) => LoadError(
-      title: 'Klienten konnten nicht geladen werden.',
+      title: 'Verbindung zum Server fehlgeschlagen.',
       onRetry: tapped(context, 'Erneut versucht'),
     ),
   ),
@@ -17,8 +17,8 @@ WidgetbookComponent loadError() => component('LoadError', [
     (context) => LoadError(
       title: 'Klienten konnten nicht geladen werden.',
       error: const ApiError(
-        'Der Dienst ist gerade nicht erreichbar.',
-        status: 503,
+        'Für diese Auswertung fehlt die Berechtigung.',
+        status: 403,
       ),
       onRetry: tapped(context, 'Erneut versucht'),
     ),

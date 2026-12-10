@@ -1,8 +1,13 @@
 import 'package:widgetbook/widgetbook.dart';
 
 import 'use_case.dart';
-
+import 'use_cases/date_time_fields/date_field.dart';
+import 'use_cases/date_time_fields/time_field.dart';
+import 'use_cases/filter_bar/filter_bar.dart';
+import 'use_cases/nahbar_table/nahbar_table.dart';
 import 'use_cases/screens/visit_besonderheiten.dart';
+import 'use_cases/search_select/search_select.dart';
+import 'use_cases/series_rhythm_fields/series_rhythm_fields.dart';
 import 'use_cases/widgets/avatar.dart';
 import 'use_cases/widgets/care_level_chip.dart';
 import 'use_cases/widgets/cell.dart';
@@ -58,6 +63,18 @@ final List<WidgetbookNode> catalog = [
     softProgress(),
     suggestionDetails(),
     swipeSwitcher(),
+  ]),
+  home('nahbar_table.dart', [nahbarTable()]),
+  home('search_select.dart', [searchSelect(), multiSearchSelect()]),
+  home('date_time_fields.dart', [dateField(), timeField()]),
+  home('series_rhythm_fields.dart', [seriesRhythmFields()]),
+  home('filter_bar.dart', [
+    monthStepper(),
+    weekStepper(),
+    weekPairStepper(),
+    utilizationViewSwitch(),
+    filterDropdown(),
+    filterSearchSelect(),
   ]),
   home('screens/visit_besonderheiten.dart', [visitBesonderheiten()]),
 ];

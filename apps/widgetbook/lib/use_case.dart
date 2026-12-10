@@ -86,3 +86,25 @@ Widget trigger(String label, void Function(BuildContext context) action) =>
         ),
       ),
     );
+
+/// State for a use case that reacts to its own input, such as a stepper that
+/// moves or a select that keeps its choice. [builder] gets the current value
+/// and a setter.
+class Interactive<T> extends StatefulWidget {
+  const Interactive({super.key, required this.initial, required this.builder});
+
+  final T initial;
+  final Widget Function(BuildContext context, T value, ValueChanged<T> set)
+  builder;
+
+  @override
+  State<Interactive<T>> createState() => _InteractiveState<T>();
+}
+
+class _InteractiveState<T> extends State<Interactive<T>> {
+  late T value = widget.initial;
+
+  @override
+  Widget build(BuildContext context) =>
+      widget.builder(context, value, (next) => setState(() => value = next));
+}
