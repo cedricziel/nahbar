@@ -255,6 +255,57 @@ func TestMonatsblattNamesBothContractsAndOneRowPerService(t *testing.T) {
 	}
 }
 
+func TestContractBasis(t *testing.T) {
+	for _, c := range []struct {
+		name       string
+		private    bool
+		categories []string
+		want       []string
+	}{
+		{"Kasse, Entlastung", false, []string{"entlastung"}, []string{"§ 45b SGB XI"}},
+		{"Kasse, jede andere Kategorie", false, []string{"begleitung", "pflege"}, []string{"§ 45b SGB XI"}},
+		{"Kasse, nur Verhinderungspflege", false, []string{"verhinderungspflege"}, []string{"Verhinderungspflege § 39 SGB XI"}},
+		{"Kasse, beides in fester Reihenfolge", false, []string{"verhinderungspflege", "begleitung"}, []string{"§ 45b SGB XI", "Verhinderungspflege § 39 SGB XI"}},
+		{"privat", true, []string{"begleitung", "verhinderungspflege"}, []string{"Privat"}},
+		{"ohne Leistung", false, nil, nil},
+	} {
+		if got := ContractBasis(c.private, c.categories); !slices.Equal(got, c.want) {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
+// Story: leistungsnachweis-vordruck: Kein Selbstzahler bei Versicherten
+func TestMonatsblattNamesPrivateInsteadOfThe45bContract(t *testing.T) {
+	visit := marchVisit(3, "09:00", "10:30", 90, "Petra Sommer")
+	visit.Private = true
+	proof, p := march(t, visit)
+	proof.PayerName = "AOK Musterland"
+	proof.Insured.InsuranceNumber = "A123456789"
+	out, _ := render(t, proof, p)
+
+	head := headerOf(out)
+	if !strings.Contains(head, "AOK Musterland – Privat") || strings.Contains(head, "Selbstzahler") || strings.Contains(head, "§ 45b") {
+		t.Errorf("header of a private month:\n%s", head)
+	}
+}
+
+func TestMonatsblattNamesTheContractsOfPayerAndPrivateVisits(t *testing.T) {
+	kasse := marchVisit(3, "09:00", "10:30", 90, "Petra Sommer")
+	private := marchVisit(10, "09:00", "10:30", 90, "Petra Sommer")
+	private.Private = true
+	respite := marchVisit(17, "09:00", "11:00", 120, "Petra Sommer")
+	respite.Service, respite.Category = "Verhinderungspflege", "verhinderungspflege"
+	proof, p := march(t, kasse, private, respite)
+	proof.PayerName = "AOK Musterland"
+	out, _ := render(t, proof, p)
+
+	want := "AOK Musterland – § 45b SGB XI, Verhinderungspflege § 39 SGB XI, Privat"
+	if head := headerOf(out); !strings.Contains(head, want) {
+		t.Errorf("header lacks %q:\n%s", want, head)
+	}
+}
+
 // Story: leistungsnachweis-vordruck: Anfahrt im Raster
 func TestMonatsblattCountsTravelFeesPerDay(t *testing.T) {
 	var visits []ProofVisit

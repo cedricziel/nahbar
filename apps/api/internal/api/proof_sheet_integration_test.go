@@ -73,9 +73,25 @@ func TestProofNamesThePflegekasseWhenTheMonthIsBilledPrivately(t *testing.T) {
 		"month":   "/api/v1/clients/" + fx.ClientID + "/proof.pdf?month=2026-03",
 	} {
 		text := e.pdfText(t, path, office)
-		if !strings.Contains(text, "Kasse – § 45b SGB XI") || strings.Contains(text, "Selbstzahler") {
-			t.Errorf("proof per %s names the wrong payer\n%s", name, text)
+		if !strings.Contains(text, "Kasse – Privat") || strings.Contains(text, "Selbstzahler") || strings.Contains(text, "§ 45b SGB XI") {
+			t.Errorf("proof per %s names the wrong payer or contract\n%s", name, text)
 		}
+	}
+}
+
+func TestProofOfAnUnbilledMonthFollowsTheBillingMode(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	e.addVisit(t, fx, fx.ClientID, "completed", march, 60)
+	path := "/api/v1/clients/" + fx.ClientID + "/proof.pdf?month=2026-03"
+	office := fx.Tokens["office"]
+
+	if text := e.pdfText(t, path, office); !strings.Contains(text, "Kasse – § 45b SGB XI") || strings.Contains(text, "Privat") {
+		t.Errorf("a client with Abtretung is billed to the Kasse\n%s", text)
+	}
+	e.exec(t, `UPDATE clients SET billing_mode='private' WHERE id=$1`, fx.ClientID)
+	if text := e.pdfText(t, path, office); !strings.Contains(text, "Kasse – Privat") || strings.Contains(text, "§ 45b SGB XI") {
+		t.Errorf("a private client's month is Privat\n%s", text)
 	}
 }
 
