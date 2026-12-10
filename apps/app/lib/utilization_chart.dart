@@ -161,114 +161,123 @@ class UtilizationChart extends StatelessWidget {
       maxIntervals: _percent ? 6 : 5,
     );
     return ClipRect(
-      child: BarChart(
-        BarChartData(
-          maxY: axis.max,
-          minY: 0,
-          alignment: BarChartAlignment.spaceAround,
-          gridData: FlGridData(
-            drawVerticalLine: false,
-            horizontalInterval: axis.step,
-            getDrawingHorizontalLine: (_) =>
-                FlLine(color: colors.border, strokeWidth: 1),
-          ),
-          borderData: FlBorderData(show: false),
-          rangeAnnotations: RangeAnnotations(
-            horizontalRangeAnnotations: [
-              if (_percent)
-                HorizontalRangeAnnotation(
-                  y1: underUtilizedBelow,
-                  y2: overUtilizedAbove,
-                  color: colors.tealSoft,
-                ),
-            ],
-          ),
-          extraLinesData: ExtraLinesData(
-            horizontalLines: [
-              if (_percent)
-                HorizontalLine(
-                  y: overUtilizedAbove,
-                  color: colors.teal,
-                  strokeWidth: 1,
-                  dashArray: const [4, 4],
-                ),
-            ],
-          ),
-          titlesData: FlTitlesData(
-            topTitles: const AxisTitles(),
-            rightTitles: const AxisTitles(),
-            leftTitles: AxisTitles(
-              sideTitles: SideTitles(
-                showTitles: true,
-                reservedSize: _axisReserved,
-                interval: axis.step,
-                getTitlesWidget: (value, _) => Text(
-                  _percent ? percent(value) : '${value.toInt()} h',
-                  style: AppText.chartAxis.copyWith(color: colors.muted),
+      child: Padding(
+        padding: const EdgeInsets.only(top: AppSpacing.sm),
+        child: BarChart(
+          BarChartData(
+            maxY: axis.max,
+            minY: 0,
+            alignment: BarChartAlignment.spaceAround,
+            gridData: FlGridData(
+              drawVerticalLine: false,
+              horizontalInterval: axis.step,
+              getDrawingHorizontalLine: (_) =>
+                  FlLine(color: colors.border, strokeWidth: 1),
+            ),
+            borderData: FlBorderData(show: false),
+            rangeAnnotations: RangeAnnotations(
+              horizontalRangeAnnotations: [
+                if (_percent)
+                  HorizontalRangeAnnotation(
+                    y1: underUtilizedBelow,
+                    y2: overUtilizedAbove,
+                    color: colors.tealSoft,
+                  ),
+              ],
+            ),
+            extraLinesData: ExtraLinesData(
+              horizontalLines: [
+                if (_percent)
+                  HorizontalLine(
+                    y: overUtilizedAbove,
+                    color: colors.teal,
+                    strokeWidth: 1,
+                    dashArray: const [4, 4],
+                  ),
+              ],
+            ),
+            titlesData: FlTitlesData(
+              topTitles: const AxisTitles(),
+              rightTitles: const AxisTitles(),
+              leftTitles: AxisTitles(
+                sideTitles: SideTitles(
+                  showTitles: true,
+                  reservedSize: _axisReserved,
+                  interval: axis.step,
+                  getTitlesWidget: (value, _) => Text(
+                    _percent ? percent(value) : '${value.toInt()} h',
+                    style: AppText.chartAxis.copyWith(color: colors.muted),
+                  ),
                 ),
               ),
-            ),
-            bottomTitles: AxisTitles(
-              sideTitles: SideTitles(
-                showTitles: true,
-                reservedSize: 28,
-                getTitlesWidget: (value, _) {
-                  final i = value.toInt();
-                  if (i < 0 || i >= employees.length) {
-                    return const SizedBox.shrink();
-                  }
-                  return Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: Text(
-                      employees[i].firstName,
-                      style: AppText.chartAxisLabel.copyWith(
-                        color: colors.muted,
+              bottomTitles: AxisTitles(
+                sideTitles: SideTitles(
+                  showTitles: true,
+                  reservedSize: 28,
+                  getTitlesWidget: (value, meta) {
+                    final i = value.toInt();
+                    if (i < 0 || i >= employees.length) {
+                      return const SizedBox.shrink();
+                    }
+                    return Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: SizedBox(
+                        width: meta.parentAxisSize / employees.length,
+                        child: Text(
+                          employees[i].firstName,
+                          style: AppText.chartAxisLabel.copyWith(
+                            color: colors.muted,
+                          ),
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
-                    ),
-                  );
-                },
+                    );
+                  },
+                ),
               ),
             ),
-          ),
-          barTouchData: BarTouchData(
-            touchTooltipData: BarTouchTooltipData(
-              getTooltipColor: (_) => colors.tooltip,
-              fitInsideHorizontally: true,
-              fitInsideVertically: true,
-              getTooltipItem: (group, groupIndex, rod, rodIndex) =>
-                  _tooltip(colors, employees[groupIndex]),
-            ),
-          ),
-          barGroups: [
-            for (var i = 0; i < employees.length; i++)
-              BarChartGroupData(
-                x: i,
-                barsSpace: AppSpacing.xs,
-                barRods: _percent
-                    ? [
-                        BarChartRodData(
-                          toY: _share(employees[i]),
-                          width: _percentBarWidth,
-                          color: _statusColor(colors, employees[i]),
-                          borderRadius: _barRadius,
-                        ),
-                      ]
-                    : [
-                        BarChartRodData(
-                          toY: employees[i].targetHours,
-                          width: _hoursBarWidth,
-                          color: colors.tealMuted,
-                          borderRadius: _barRadius,
-                        ),
-                        BarChartRodData(
-                          toY: employees[i].actualHours,
-                          width: _hoursBarWidth,
-                          color: _statusColor(colors, employees[i]),
-                          borderRadius: _barRadius,
-                        ),
-                      ],
+            barTouchData: BarTouchData(
+              touchTooltipData: BarTouchTooltipData(
+                getTooltipColor: (_) => colors.tooltip,
+                fitInsideHorizontally: true,
+                fitInsideVertically: true,
+                getTooltipItem: (group, groupIndex, rod, rodIndex) =>
+                    _tooltip(colors, employees[groupIndex]),
               ),
-          ],
+            ),
+            barGroups: [
+              for (var i = 0; i < employees.length; i++)
+                BarChartGroupData(
+                  x: i,
+                  barsSpace: AppSpacing.xs,
+                  barRods: _percent
+                      ? [
+                          BarChartRodData(
+                            toY: _share(employees[i]),
+                            width: _percentBarWidth,
+                            color: _statusColor(colors, employees[i]),
+                            borderRadius: _barRadius,
+                          ),
+                        ]
+                      : [
+                          BarChartRodData(
+                            toY: employees[i].targetHours,
+                            width: _hoursBarWidth,
+                            color: colors.tealMuted,
+                            borderRadius: _barRadius,
+                          ),
+                          BarChartRodData(
+                            toY: employees[i].actualHours,
+                            width: _hoursBarWidth,
+                            color: _statusColor(colors, employees[i]),
+                            borderRadius: _barRadius,
+                          ),
+                        ],
+                ),
+            ],
+          ),
         ),
       ),
     );
