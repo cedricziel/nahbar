@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../api_client.dart';
 import '../api_mapping.dart';
 import '../app_state.dart';
+import '../day_review_table.dart';
 import '../day_timeline.dart';
 import '../models.dart';
 import '../theme.dart';
@@ -47,6 +48,9 @@ class DayReviewPage extends StatefulWidget {
   @override
   State<DayReviewPage> createState() => _DayReviewPageState();
 }
+
+/// The table scrolls inside the page, so it needs a height of its own.
+const _tableHeight = 560.0;
 
 class _DayReviewPageState extends State<DayReviewPage> {
   late final AppState _app = widget.state ?? appState;
@@ -175,7 +179,10 @@ class _DayReviewPageState extends State<DayReviewPage> {
       for (final v in review.visits) v.employeeId: v.employeeName,
     };
     final ids = carers.keys.toList()
-      ..sort((a, b) => _sortName(carers[a]!).compareTo(_sortName(carers[b]!)));
+      ..sort(
+        (a, b) =>
+            carerSortName(carers[a]!).compareTo(carerSortName(carers[b]!)),
+      );
     return [for (final id in ids) _timelineRow(review, id, carers[id]!)];
   }
 
@@ -325,13 +332,26 @@ class _DayReviewPageState extends State<DayReviewPage> {
               title: 'Keine Einsätze',
               message: 'An diesem Tag gab es im Team keine Einsätze.',
             )
-          else if (timeline)
+          else if (timeline) ...[
             SectionCard(
               title: '${weekdayDe(_day)}, ${dateDe(_day)}',
               subtitle: 'Soll und Ist je Betreuungskraft',
               child: DayTimeline(day: _day, rows: rows),
-            )
-          else
+            ),
+            if (review.visits.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.lg),
+              SizedBox(
+                height: _tableHeight,
+                child: SollIstTable(
+                  key: const Key('soll-ist'),
+                  visits: review.visits,
+                  day: _day,
+                  onOpen: _open,
+                  save: _app.saveFile,
+                ),
+              ),
+            ],
+          ] else
             SectionCard(
               title: '${weekdayDe(_day)}, ${dateDe(_day)}',
               subtitle:
@@ -387,13 +407,6 @@ String _minutes(Duration d) => '${d.inMinutes} Min.';
 
 String _calledOff(ReviewVisit v) =>
     v.status == 'cancelled' ? 'Abgesagt' : 'Nicht stattgefunden';
-
-/// "Nachname Vorname" so a list of carers sorts by last name.
-String _sortName(String name) {
-  final parts = name.split(' ');
-  return '${parts.last} ${parts.take(parts.length - 1).join(' ')}'
-      .toLowerCase();
-}
 
 class _VisitRow extends StatelessWidget {
   const _VisitRow({

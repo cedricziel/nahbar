@@ -13,7 +13,7 @@ Jede Verifikation beginnt als roter Test, bevor das Verhalten gebaut wird.
 - [x] 2.2 Gemeinsames Zeitstrahl-Widget mit drei Spuren und gemeinsamer Achse, im Inventar von `.claude/skills/ui-components/SKILL.md` eingetragen; Verifikation: Widget-Tests „Petras Tag“, „Ohne erfassten Arbeitstag“ und „Frühe Einsätze erweitern die Achse“
 - [x] 2.3 Sonderfälle: fehlender Check-out, abgesagt, nicht stattgefunden, Doppelbesetzung, kein Einsatz; Verifikation: Widget-Tests „Check-out vergessen“, „Abgesagter Einsatz“, „Doppelbesetzung im Zeitstrahl“ und „Tag ohne Einsätze“
 - [x] 2.4 Tipp auf einen Balken öffnet den Einsatz mit „Freigeben“ und „Zeiten korrigieren“; Verifikation: Widget-Test „Balken antippen“
-- [ ] 2.5 Tabelle „Soll und Ist“ mit `NahbarTable`: Sortierung, Filter Betreuungskraft, Summenzeile, CSV-Export; Verifikation: Widget-Tests „Tabelle zu Petras Tag“, „Offene und abgesagte Einsätze in der Tabelle“ und „Gefilterter Export“
+- [x] 2.5 Tabelle „Soll und Ist“ mit `NahbarTable`: Sortierung, Filter Betreuungskraft, Summenzeile, CSV-Export; Verifikation: Widget-Tests „Tabelle zu Petras Tag“, „Offene und abgesagte Einsätze in der Tabelle“ und „Gefilterter Export“
 - [x] 2.6 Schmale Darstellung; Verifikation: Widget-Test „Zeitstrahl auf dem Handy“ bei 320 px ohne Überlauf; `design_system_lint_test.dart` bleibt im Budget
 - [x] 2.7 `docs/oberflaeche.md` nennt den Query-Parameter `view` an `/day-review`; Verifikation: Review der Routentabelle
 
