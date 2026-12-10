@@ -57,6 +57,8 @@ class ApiError implements Exception {
     'required' => 'Pflichtfeld',
     'duplicate' => 'Dieser Wert ist bereits vergeben.',
     'out_of_range' => 'Wert außerhalb des erlaubten Bereichs',
+    'below_weekly_hours' => maxBelowWeeklyHoursMessage,
+    'too_long' => 'Zu lang.',
     'unknown_reference' => 'Eintrag existiert nicht.',
     'inactive' => 'Eintrag ist deaktiviert.',
     'before_start' when field == 'contractEnd' =>

@@ -422,6 +422,12 @@ class EmployeeWage {
   }
 }
 
+const planningNoteMaxLength = 80;
+
+/// What the form and the API say when the maximum is below the weekly hours.
+const maxBelowWeeklyHoursMessage =
+    'Höchststunden dürfen nicht unter den Wochenstunden liegen';
+
 class Employee {
   Employee({
     required this.id,
@@ -448,6 +454,9 @@ class Employee {
     this.vacationPending = 0,
     this.exitDate,
     this.contractEnd,
+    this.unavailableWeekdays = const [],
+    this.planningNote = '',
+    this.maxWeeklyHours,
     this.personnel,
     this.documentReminders = const [],
     this.missingProofs = const [],
@@ -468,6 +477,16 @@ class Employee {
   /// End of a fixed-term contract; null for an open-ended one. Unlike
   /// [exitDate] it does not stop planning.
   final DateTime? contractEnd;
+
+  /// Weekdays (1 = Monday to 7 = Sunday) on which the carer cannot be planned.
+  final List<int> unavailableWeekdays;
+
+  /// A short note for the planner such as „ganzer Tag“; at most
+  /// [planningNoteMaxLength] characters.
+  final String planningNote;
+
+  /// Most hours per week the carer may be planned for; null for no limit.
+  final double? maxWeeklyHours;
 
   /// Whether the contract ends within the next [days] days of [today].
   bool contractEndsSoon(DateTime today, {int days = 30}) {
