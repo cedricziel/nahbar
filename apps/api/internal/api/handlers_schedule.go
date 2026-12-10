@@ -807,7 +807,7 @@ func (s *Server) ensureVisits(r *http.Request, tenantID, assignmentID string) {
 	}
 	lockedMonths := map[string]bool{}
 	for d := from; !d.After(to); d = d.AddDate(0, 0, 1) {
-		if int(d.Weekday()) != weekday%7 || !seriesRunsIn(mondayOf(d), intervalWeeks, anchorOrZero(anchor)) {
+		if !seriesRunsOn(d, weekday, intervalWeeks, anchorOrZero(anchor)) {
 			continue
 		}
 		start, err1 := localClock(d.Format("2006-01-02"), startTime)
