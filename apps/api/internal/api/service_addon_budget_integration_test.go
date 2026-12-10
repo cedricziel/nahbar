@@ -69,8 +69,8 @@ func TestUnbilledVisitsCountTheirFutureAddon(t *testing.T) {
 		t.Fatalf("pending = %v cents, want the hour and the add-on: 35,00 €", got)
 	}
 	e.addPair(t, fx, fx.ClientID, yesterdayAt(14, 0), 60)
-	if got := e.pendingOf(t, fx); got != 3500+6500 {
-		t.Fatalf("pending = %v cents, want 65,00 € more for two carers and one add-on", got)
+	if got := e.pendingOf(t, fx); got != 3500+7000 {
+		t.Fatalf("pending = %v cents, want 70,00 € more for two carers and an add-on each", got)
 	}
 }
 

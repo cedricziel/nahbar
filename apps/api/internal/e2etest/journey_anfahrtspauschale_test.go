@@ -16,8 +16,8 @@ import (
 // service "Anfahrtspauschale" into the catalog and names it as the add-on of
 // "Unterstützung im Alltag", Frau Meier is cared for last month once by Petra
 // alone and once by Petra and Sandra together, and the invoice bills the time
-// of all and one Anfahrtspauschale per visit. The budget counts the add-ons
-// before the invoice exists, and the PDF shows "2 Einsätze" instead of hours.
+// of all and one Anfahrtspauschale per carer and visit. The budget counts the add-ons
+// before the invoice exists, and the PDF shows "3 Einsätze" instead of hours.
 // It carries no "Story:" tag: the scenarios are tagged on the finer
 // integration tests of service_addon_*_integration_test.go.
 func TestJourneyAnfahrtspauschale(t *testing.T) {
@@ -89,9 +89,9 @@ func TestJourneyAnfahrtspauschale(t *testing.T) {
 		client := office.must(t, http.StatusOK, "GET", "/api/v1/clients/"+d.f.clientID, nil).object(t)
 		budget, _ := client["budget"].(map[string]any)
 
-		// 1 + 2 + 2 hours at 30,00 € and two visits (the pair counts once) at 5,00 €.
-		if budget["pendingCents"] != 16000.0 {
-			t.Fatalf("budget = %v, want 160,00 € pending with the two add-ons", budget)
+		// 1 + 2 + 2 hours at 30,00 € and an add-on of 5,00 € for each of the three carers' visits.
+		if budget["pendingCents"] != 16500.0 {
+			t.Fatalf("budget = %v, want 165,00 € pending with the three add-ons", budget)
 		}
 	})
 
@@ -99,8 +99,8 @@ func TestJourneyAnfahrtspauschale(t *testing.T) {
 	step("Die Rechnung zeigt die Zeit und je Einsatz eine Pauschale", func(t *testing.T) {
 		preview := d.billable(t)
 		lines, _ := preview["lines"].([]any)
-		if len(lines) != 3 || preview["totalCents"] != 16000.0 {
-			t.Fatalf("preview = %v, want the single hour, the pair's four hours and one add-on line worth 160,00 €", preview)
+		if len(lines) != 3 || preview["totalCents"] != 16500.0 {
+			t.Fatalf("preview = %v, want the single hour, the pair's four hours and one add-on line worth 165,00 €", preview)
 		}
 		var addon map[string]any
 		for _, l := range lines {
@@ -108,8 +108,8 @@ func TestJourneyAnfahrtspauschale(t *testing.T) {
 				addon = line
 			}
 		}
-		if addon == nil || addon["quantity"] != 2.0 || addon["quantityMinutes"] != 0.0 || addon["amountCents"] != 1000.0 {
-			t.Fatalf("lines = %v, want one add-on line of two visits worth 10,00 €", lines)
+		if addon == nil || addon["quantity"] != 3.0 || addon["quantityMinutes"] != 0.0 || addon["amountCents"] != 1500.0 {
+			t.Fatalf("lines = %v, want one add-on line of three carers' visits worth 15,00 €", lines)
 		}
 
 		invoice := office.must(t, http.StatusCreated, "POST", "/api/v1/invoices/generate", map[string]any{
@@ -125,7 +125,7 @@ func TestJourneyAnfahrtspauschale(t *testing.T) {
 	step("Das Rechnungs-PDF nennt die Einsätze statt Stunden", func(t *testing.T) {
 		text := strings.Join(strings.Fields(pdftest.Text(office.must(t, http.StatusOK, "GET", "/api/v1/invoices/"+invoiceID+"/pdf", nil).body)), " ")
 
-		for _, want := range []string{"Anfahrtspauschale", "2 Einsätze", "160,00"} {
+		for _, want := range []string{"Anfahrtspauschale", "3 Einsätze", "165,00"} {
 			if !strings.Contains(text, want) {
 				t.Errorf("invoice PDF lacks %q:\n%s", want, text)
 			}

@@ -203,10 +203,15 @@ func (g billableGroup) amountCents() int {
 
 // firstOfPair is the condition on visits v that makes a visit count once: it
 // is no part of a double staffing, or the first of the completed visits of
-// its pair. A flat price or add-on is due once per visit, not per carer.
+// its pair. A flat service is due once per visit, not per carer; its add-on
+// is due per carer, because both carers travel to the client.
 const firstOfPair = `(v.staffing_pair_key IS NULL OR NOT EXISTS (
 	SELECT 1 FROM visits p WHERE p.tenant_id=v.tenant_id AND p.staffing_pair_key=v.staffing_pair_key
 	  AND p.status=v.status AND p.id < v.id))`
+
+// addonVisit is the condition on visits v that trigger the add-on of their
+// service: each completed visit and each outage, per carer.
+const addonVisit = `(v.status='completed' OR (` + outageVisit + `))`
 
 // addonPrice is the price of the add-on service s names on the day of visit v.
 func addonPrice() string {
@@ -366,8 +371,9 @@ func (e actionEnv) planInvoice(req generateInvoiceRequest) (billingPlan, *action
 
 // flatLines gives the visits the plan bills their flat lines: first the
 // visits of a service billed per visit, then the add-on services of the
-// services by time, each one line per service and price. A visit of a double
-// staffing counts once. An outage triggers no add-on.
+// services by time, each one line per service and price. A flat service of a
+// double staffing counts once, its add-on once per carer. An outage triggers
+// the add-on like a completed visit.
 func (e actionEnv) flatLines(plan billingPlan) ([]billableGroup, error) {
 	rows, err := e.Q.Query(e.Ctx, `
 		SELECT g.service_id, g.name, g.price, g.quantity, g.visits, g.unsigned FROM (
@@ -383,8 +389,8 @@ func (e actionEnv) flatLines(plan billingPlan) ([]billableGroup, error) {
 			       COUNT(*)::int, 0, 0
 			FROM visits v JOIN service_types s ON s.id=v.service_type_id
 			JOIN service_types a ON a.id=s.addon_service_type_id
-			WHERE v.tenant_id=$1 AND v.client_id=$2 AND v.status='completed' AND (`+plan.visits+`)
-			  AND s.billing_unit='minutes' AND `+firstOfPair+` AND v.planned_start >= $3 AND v.planned_start < $4
+			WHERE v.tenant_id=$1 AND v.client_id=$2 AND (`+plan.visits+`)
+			  AND s.billing_unit='minutes' AND v.planned_start >= $3 AND v.planned_start < $4
 			GROUP BY s.addon_service_type_id, a.name, `+addonPrice()+`) g
 		WHERE g.quantity > 0
 		ORDER BY g.part, g.name, g.price`, e.Claims.TenantID, plan.ClientID, plan.Start, plan.End.AddDate(0, 0, 1))
@@ -533,7 +539,7 @@ func (e actionEnv) generateInvoice(req generateInvoiceRequest) (Invoice, *action
 	_, err = e.Q.Exec(e.Ctx, `
 		UPDATE visits v SET invoice_id=$1, billed_minutes=`+billedMinutes+`,
 			addon_cents=CASE WHEN s.addon_service_type_id IS NULL THEN NULL
-			                 WHEN v.status='completed' AND `+firstOfPair+` THEN `+addonPrice()+` ELSE 0 END
+			                 WHEN `+addonVisit+` THEN `+addonPrice()+` ELSE 0 END
 		FROM service_types s
 		WHERE s.id=v.service_type_id AND v.tenant_id=$2 AND v.client_id=$3 AND (`+plan.visits+`)
 		  AND v.planned_start >= $4 AND v.planned_start < $5`,

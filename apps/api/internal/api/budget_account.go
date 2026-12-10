@@ -23,8 +23,8 @@ import (
 // (no snapshot) keep their exact minutes so they still match their invoice,
 // and visits not yet invoiced count as they will bill. A visit of a flat
 // service counts its price once per visit (a double staffing once), and the
-// add-on of its service is added the same way: the amount frozen at invoicing,
-// or for a visit not yet invoiced the price it will bill.
+// add-on of its service is added for every visit, so per carer: the amount
+// frozen at invoicing, or for a visit not yet invoiced the price it will bill.
 func visitAmount() string {
 	return `(CASE WHEN s.billing_unit='per_visit' THEN (CASE WHEN ` + firstOfPair + ` THEN v.price_cents ELSE 0 END)
 		ELSE v.price_cents / 60.0 * COALESCE(v.billed_minutes,
@@ -34,11 +34,11 @@ func visitAmount() string {
 
 // addonCents is the add-on amount of visit v in cents, in a query that joins
 // its service type as s: the amount frozen at invoicing, or for a visit not
-// yet invoiced the price it will bill. It is zero for the second carer of a
-// double staffing.
+// yet invoiced the price it will bill. Each carer of a double staffing
+// triggers it.
 func addonCents() string {
-	return `COALESCE(v.addon_cents, CASE WHEN v.invoice_id IS NULL AND v.status='completed'
-			AND s.addon_service_type_id IS NOT NULL AND ` + firstOfPair + ` THEN ` + addonPrice() + ` ELSE 0 END)`
+	return `COALESCE(v.addon_cents, CASE WHEN v.invoice_id IS NULL AND ` + addonVisit + `
+			AND s.addon_service_type_id IS NOT NULL THEN ` + addonPrice() + ` ELSE 0 END)`
 }
 
 // serviceMonth is the calendar month of a visit in the tenant's time zone.
