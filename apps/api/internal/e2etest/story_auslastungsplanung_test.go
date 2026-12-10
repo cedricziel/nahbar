@@ -8,16 +8,6 @@ import "testing"
 // week A and B per carer, open demand as cards, series by drag and drop and
 // suggestions by time and distance.
 func TestStoriesAuslastungsplanung(t *testing.T) {
-	// Story: auslastungsplanung: Karte eines offenen Bedarfseinsatzes
-	t.Run("Karte eines offenen Bedarfseinsatzes", func(t *testing.T) {
-		pending(t, "the planning board does not exist yet")
-	})
-
-	// Story: auslastungsplanung: Täglicher Bedarf wird nicht gezogen
-	t.Run("Täglicher Bedarf wird nicht gezogen", func(t *testing.T) {
-		pending(t, "the planning board does not exist yet")
-	})
-
 	// Story: auslastungsplanung: Wöchentlich in Woche A und B
 	t.Run("Wöchentlich in Woche A und B", func(t *testing.T) {
 		pending(t, "the planning board does not exist yet")
