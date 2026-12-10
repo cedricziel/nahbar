@@ -646,9 +646,6 @@ const employeeSelect = `
 	       e.weekly_hours, e.vacation_days, e.vacation_carryover, e.qualifications::text,
 	       e.team, e.location, e.home_address, e.home_lat, e.home_lng, e.start_date, e.exit_date, e.contract_end, e.active,
 	       e.archived_at, e.anonymized_at,
-	       COALESCE((SELECT SUM(a.days) FROM absences a WHERE a.employee_id=e.id AND a.tenant_id=e.tenant_id
-	                 AND a.type='vacation' AND a.status='approved'
-	                 AND EXTRACT(YEAR FROM a.start_date)=EXTRACT(YEAR FROM CURRENT_DATE)),0),
 	       COALESCE((SELECT ROUND(SUM(EXTRACT(EPOCH FROM (v.planned_end-v.planned_start))/3600.0))
 	                 FROM visits v WHERE v.employee_id=e.id AND v.tenant_id=e.tenant_id
 	                 AND v.status IN ('planned','in_progress','completed')
@@ -725,6 +722,10 @@ func (s *Server) listEmployees(w http.ResponseWriter, r *http.Request) {
 	}
 	rows.Close()
 	if err := s.setMonthTargets(r, items); err != nil {
+		fail(w, http.StatusInternalServerError, "could not load employees")
+		return
+	}
+	if err := s.setVacationFigures(r, items); err != nil {
 		fail(w, http.StatusInternalServerError, "could not load employees")
 		return
 	}
@@ -967,6 +968,9 @@ func (s *Server) employeeByID(r *http.Request, id string) (Employee, error) {
 	}
 	items := []Employee{item}
 	if err = s.setMonthTargets(r, items); err == nil {
+		err = s.setVacationFigures(r, items)
+	}
+	if err == nil {
 		err = s.currentWages(r, items)
 	}
 	if err == nil {
@@ -1007,16 +1011,15 @@ func absencesVisible(c *Caller, team, employeeID string) bool {
 	return canManageTeam(c, "abwesenheiten.lesen", team, employeeID)
 }
 
-// scanEmployee reads a row of employeeSelect; target hours and utilization
-// are left to setMonthTargets.
+// scanEmployee reads a row of employeeSelect; target hours, utilization and
+// the vacation account are left to setMonthTargets and setVacationFigures.
 func scanEmployee(row interface{ Scan(...any) error }) (Employee, error) {
 	var item Employee
 	var quals string
-	var used float64
 	err := row.Scan(&item.ID, &item.FirstName, &item.LastName, &item.Email, &item.Phone, &item.EmploymentType,
 		&item.WeeklyHours, &item.VacationDays, &item.VacationCarryover, &quals, &item.Team, &item.Location,
 		&item.HomeAddress, &item.HomeLat, &item.HomeLng, &item.StartDate, &item.ExitDate, &item.ContractEnd, &item.Active,
-		&item.ArchivedAt, &item.AnonymizedAt, &used,
+		&item.ArchivedAt, &item.AnonymizedAt,
 		&item.PlannedHours, &item.ActualHours)
 	if err != nil {
 		return item, err
@@ -1026,9 +1029,6 @@ func scanEmployee(row interface{ Scan(...any) error }) (Employee, error) {
 	if item.Qualifications == nil {
 		item.Qualifications = []Qualification{}
 	}
-	item.VacationUsed = used
-	item.VacationEntitlement = proratedVacation(item.VacationDays, time.Now().Year(), item.StartDate, item.ExitDate)
-	item.VacationRemaining = item.VacationEntitlement + item.VacationCarryover - used
 	return item, nil
 }
 

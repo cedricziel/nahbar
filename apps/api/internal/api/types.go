@@ -55,6 +55,9 @@ type Tenant struct {
 	// FullTimeWeeklyHours decides whether an employee without the honorary or
 	// minijob flag counts as full time or part time.
 	FullTimeWeeklyHours float64 `json:"fullTimeWeeklyHours"`
+	// The day of the year by which carried-over vacation must be taken.
+	VacationCarryoverCutoffMonth int `json:"vacationCarryoverCutoffMonth"`
+	VacationCarryoverCutoffDay   int `json:"vacationCarryoverCutoffDay"`
 }
 
 type Payer struct {
@@ -111,29 +114,34 @@ type VisitContact struct {
 }
 
 type Employee struct {
-	ID                  string          `json:"id"`
-	FirstName           string          `json:"firstName"`
-	LastName            string          `json:"lastName"`
-	Email               string          `json:"email"`
-	Phone               string          `json:"phone"`
-	EmploymentType      string          `json:"employmentType"`
-	Honorary            bool            `json:"honorary"`
-	Minijob             bool            `json:"minijob"`
-	WeeklyHours         float64         `json:"weeklyHours"`
-	VacationDays        float64         `json:"vacationDays"`
-	VacationEntitlement float64         `json:"vacationEntitlement"`
-	VacationCarryover   float64         `json:"vacationCarryover"`
-	VacationUsed        float64         `json:"vacationUsed"`
-	VacationRemaining   float64         `json:"vacationRemaining"`
-	Qualifications      []Qualification `json:"qualifications"`
-	Team                string          `json:"team"`
-	Location            string          `json:"location"`
-	HomeAddress         string          `json:"homeAddress"`
-	HomeLat             float64         `json:"homeLat"`
-	HomeLng             float64         `json:"homeLng"`
-	StartDate           time.Time       `json:"startDate"`
-	ExitDate            *time.Time      `json:"exitDate"`
-	ContractEnd         *time.Time      `json:"contractEnd"`
+	ID                  string  `json:"id"`
+	FirstName           string  `json:"firstName"`
+	LastName            string  `json:"lastName"`
+	Email               string  `json:"email"`
+	Phone               string  `json:"phone"`
+	EmploymentType      string  `json:"employmentType"`
+	Honorary            bool    `json:"honorary"`
+	Minijob             bool    `json:"minijob"`
+	WeeklyHours         float64 `json:"weeklyHours"`
+	VacationDays        float64 `json:"vacationDays"`
+	VacationEntitlement float64 `json:"vacationEntitlement"`
+	VacationCarryover   float64 `json:"vacationCarryover"`
+	VacationUsed        float64 `json:"vacationUsed"`
+	VacationRemaining   float64 `json:"vacationRemaining"`
+	// VacationCarryoverLapsing are the carried-over days not taken (or reserved) by the cutoff;
+	// VacationCarryoverLapsed says the cutoff has passed and they no longer count.
+	VacationCarryoverLapsing float64         `json:"vacationCarryoverLapsing"`
+	VacationCarryoverLapsed  bool            `json:"vacationCarryoverLapsed"`
+	VacationCarryoverExpires string          `json:"vacationCarryoverExpires"`
+	Qualifications           []Qualification `json:"qualifications"`
+	Team                     string          `json:"team"`
+	Location                 string          `json:"location"`
+	HomeAddress              string          `json:"homeAddress"`
+	HomeLat                  float64         `json:"homeLat"`
+	HomeLng                  float64         `json:"homeLng"`
+	StartDate                time.Time       `json:"startDate"`
+	ExitDate                 *time.Time      `json:"exitDate"`
+	ContractEnd              *time.Time      `json:"contractEnd"`
 	// CurrentWage is only set for callers with verguetung.lesen: the wage valid
 	// today, or null without one. Everyone else gets no key at all.
 	CurrentWage json.RawMessage `json:"currentWage,omitempty"`

@@ -173,9 +173,11 @@ func TestEmployeeValidationAndAccess(t *testing.T) {
 	// Employed all month, so the target is not pro-rated.
 	payload := mdEmployeePayload()
 	payload["startDate"] = "2020-01-01"
+	// No carry-over: after its cutoff the remaining days would depend on the date.
+	payload["vacationCarryover"] = 0
 	created := e.do("POST", "/api/v1/employees", mdOffice, payload).want(t, 201)
 	id := created.Body["id"].(string)
-	if created.Body["targetHours"].(float64) != 86.6 || created.Body["vacationRemaining"].(float64) != 30 {
+	if created.Body["targetHours"].(float64) != 86.6 || created.Body["vacationRemaining"].(float64) != 28 {
 		t.Fatalf("derived values: %v", created.Body)
 	}
 
