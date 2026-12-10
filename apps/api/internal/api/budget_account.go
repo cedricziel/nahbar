@@ -29,8 +29,16 @@ func visitAmount() string {
 	return `(CASE WHEN s.billing_unit='per_visit' THEN (CASE WHEN ` + firstOfPair + ` THEN v.price_cents ELSE 0 END)
 		ELSE v.price_cents / 60.0 * COALESCE(v.billed_minutes,
 			CASE WHEN v.invoice_id IS NULL THEN ` + billedMinutes + ` ELSE ` + visitSeconds + ` / 60.0 END) END
-		+ COALESCE(v.addon_cents, CASE WHEN v.invoice_id IS NULL AND v.status='completed'
-			AND s.addon_service_type_id IS NOT NULL AND ` + firstOfPair + ` THEN ` + addonPrice() + ` ELSE 0 END))`
+		+ ` + addonCents() + `)`
+}
+
+// addonCents is the add-on amount of visit v in cents, in a query that joins
+// its service type as s: the amount frozen at invoicing, or for a visit not
+// yet invoiced the price it will bill. It is zero for the second carer of a
+// double staffing.
+func addonCents() string {
+	return `COALESCE(v.addon_cents, CASE WHEN v.invoice_id IS NULL AND v.status='completed'
+			AND s.addon_service_type_id IS NOT NULL AND ` + firstOfPair + ` THEN ` + addonPrice() + ` ELSE 0 END)`
 }
 
 // serviceMonth is the calendar month of a visit in the tenant's time zone.
