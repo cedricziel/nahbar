@@ -14,8 +14,8 @@ Jede Task beginnt mit einem roten Test; erst danach folgt der Code.
 
 ## 2. App
 
-- [ ] 2.1 Katalogdialog mit Abrechnungsart und Zusatzleistung (`SearchSelect<T>` erst ab mehr als fünf Leistungen), Hinweis in der Katalogliste; Verifikation: Widget-Test „Zusatzleistung wählen“ bei 320 px und 1280 px
-- [ ] 2.2 Rechnungsdetail zeigt „Anzahl“ bei Pauschalpositionen; Verifikation: Widget-Test
+- [x] 2.1 Katalogdialog mit Abrechnungsart und Zusatzleistung (`SearchSelect<T>` erst ab mehr als fünf Leistungen), Hinweis in der Katalogliste; Verifikation: Widget-Test „Zusatzleistung wählen“ bei 320 px und 1280 px
+- [x] 2.2 Rechnungsdetail zeigt „Anzahl“ bei Pauschalpositionen; Verifikation: Widget-Test
 
 ## 3. Verifikation und Auslieferung
 

@@ -429,6 +429,9 @@ class ServiceType {
     this.unit = 'hour',
     this.nextPriceCents,
     this.nextValidFrom,
+    this.perVisit = false,
+    this.addonServiceTypeId,
+    this.addonServiceTypeName,
   });
   final String id;
   final String name;
@@ -437,6 +440,13 @@ class ServiceType {
   final bool active;
   final String code;
   final String unit;
+
+  /// Billed as a flat amount per visit instead of by time.
+  final bool perVisit;
+
+  /// The flat service every billed visit of this service adds, if any.
+  final String? addonServiceTypeId;
+  final String? addonServiceTypeName;
 
   /// Scheduled price change, if one is already recorded.
   final int? nextPriceCents;
@@ -464,6 +474,9 @@ class ServiceType {
     unit: unit,
     nextPriceCents: nextPriceCents,
     nextValidFrom: nextValidFrom,
+    perVisit: perVisit,
+    addonServiceTypeId: addonServiceTypeId,
+    addonServiceTypeName: addonServiceTypeName,
   );
 }
 
@@ -1054,14 +1067,27 @@ class InvoiceLine {
     this.minutes,
     this.unitPriceCents, {
     this.serverAmountCents,
+    this.visits,
   });
   final String description;
   final int minutes;
   final int unitPriceCents;
   final int? serverAmountCents;
+
+  /// The number of visits of a flat line, such as an Anfahrtspauschale; null
+  /// on a line by time.
+  final int? visits;
   int get amountCents =>
-      serverAmountCents ?? (unitPriceCents * minutes / 60).round();
+      serverAmountCents ??
+      (visits != null
+          ? unitPriceCents * visits!
+          : (unitPriceCents * minutes / 60).round());
   double get quantity => minutes / 60;
+
+  /// „Anzahl 4“ for a flat line, the hours otherwise.
+  String get quantityLabel => visits != null
+      ? 'Anzahl $visits'
+      : '${quantity.toStringAsFixed(1).replaceAll('.', ',')} h';
 }
 
 /// What an invoice for one client and period would bill, before any draft exists.

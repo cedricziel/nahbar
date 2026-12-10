@@ -243,7 +243,9 @@ class _PreviewBox extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    '${l.quantity.toStringAsFixed(2).replaceAll('.', ',')} h',
+                    l.visits != null
+                        ? l.quantityLabel
+                        : '${l.quantity.toStringAsFixed(2).replaceAll('.', ',')} h',
                     style: const TextStyle(
                       fontSize: 11,
                       color: NahbarColors.muted,
