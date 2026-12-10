@@ -1,6 +1,7 @@
 package api
 
 import (
+	"encoding/json"
 	"net/http"
 	"strings"
 
@@ -41,8 +42,10 @@ const serviceTypeSelect = `
 	SELECT s.id::text, s.code, s.name, s.category, service_price_at(s.id, $2::date), s.unit, s.active,
 	       COALESCE((SELECT to_char(max(v.valid_from), 'YYYY-MM-DD') FROM service_price_versions v
 	                 WHERE v.service_type_id=s.id AND v.valid_from <= $2::date), ''),
-	       n.price_cents, to_char(n.valid_from, 'YYYY-MM-DD')
+	       n.price_cents, to_char(n.valid_from, 'YYYY-MM-DD'),
+	       s.billing_unit, s.addon_service_type_id::text, ad.name
 	FROM service_types s
+	LEFT JOIN service_types ad ON ad.id=s.addon_service_type_id AND ad.tenant_id=s.tenant_id
 	LEFT JOIN LATERAL (
 		SELECT v.price_cents, v.valid_from FROM service_price_versions v
 		WHERE v.service_type_id=s.id AND v.valid_from > $2::date ORDER BY v.valid_from LIMIT 1
@@ -56,6 +59,12 @@ type serviceTypeRequest struct {
 	PriceCents int    `json:"priceCents"`
 	ValidFrom  string `json:"validFrom"`
 	Active     *bool  `json:"active"`
+	// BillingUnit is "minutes" (the default) or "per_visit"; left out on an
+	// update it stays as it is.
+	BillingUnit string `json:"billingUnit"`
+	// AddonServiceTypeID is the flat service every billed visit of a service
+	// by time triggers once; null removes it, leaving it out on an update keeps it.
+	AddonServiceTypeID json.RawMessage `json:"addonServiceTypeId"`
 }
 
 type payerRequest struct {
@@ -73,7 +82,8 @@ type payerRequest struct {
 func scanServiceType(row interface{ Scan(...any) error }) (ServiceType, error) {
 	var item ServiceType
 	err := row.Scan(&item.ID, &item.Code, &item.Name, &item.Category, &item.PriceCents, &item.Unit,
-		&item.Active, &item.ValidFrom, &item.NextPriceCents, &item.NextValidFrom)
+		&item.Active, &item.ValidFrom, &item.NextPriceCents, &item.NextValidFrom,
+		&item.BillingUnit, &item.AddonServiceTypeID, &item.AddonServiceTypeName)
 	return item, err
 }
 
@@ -133,6 +143,82 @@ func (r *serviceTypeRequest) normalize() {
 	}
 }
 
+// Messages of the catalog fields whose rule needs explaining.
+const (
+	addonMessage = "Als Zusatzleistung ist nur eine aktive Leistung möglich, die pauschal je Einsatz abgerechnet wird " +
+		"und selbst keine Zusatzleistung hat. Eine Zusatzleistung hat nur eine Leistung nach Zeit."
+	billingUnitMessage = "Diese Leistung ist bei einer anderen als Zusatzleistung eingetragen und muss pauschal je Einsatz bleiben."
+)
+
+func failCatalogValidation(w http.ResponseWriter, errs fieldErrors) {
+	messages := map[string]string{}
+	if errs["addonServiceTypeId"] != "" {
+		messages["addonServiceTypeId"] = addonMessage
+	}
+	if errs["billingUnit"] == "in_use" {
+		messages["billingUnit"] = billingUnitMessage
+	}
+	if len(messages) == 0 {
+		failValidation(w, errs)
+		return
+	}
+	writeJSON(w, http.StatusUnprocessableEntity, map[string]any{"error": "validation failed", "fields": errs, "messages": messages})
+}
+
+// resolveBilling reads the billing unit and the add-on of a catalog request.
+// selfID is empty for a new service; currentUnit and currentAddon are what
+// an update leaves alone when the request does not mention them. It refuses
+// an unknown unit, an add-on that is not an active flat service of the tenant
+// without add-on of its own, an add-on on a flat service, and, for an
+// existing service, the change to "by time" while another service names it.
+func (s *Server) resolveBilling(r *http.Request, selfID, currentUnit string, currentAddon *string, req serviceTypeRequest) (string, *string, fieldErrors) {
+	errs := fieldErrors{}
+	unit := req.BillingUnit
+	if unit == "" {
+		unit = currentUnit
+	}
+	if unit != "minutes" && unit != "per_visit" {
+		errs.add("billingUnit", "invalid")
+		return unit, nil, errs
+	}
+	addon := currentAddon
+	if len(req.AddonServiceTypeID) > 0 {
+		addon = nil
+		var named *string
+		if err := json.Unmarshal(req.AddonServiceTypeID, &named); err != nil {
+			errs.add("addonServiceTypeId", "invalid")
+			return unit, nil, errs
+		}
+		if named != nil && *named != "" {
+			addon = named
+		}
+	}
+	c := claimsFrom(r.Context())
+	if addon != nil {
+		var ok bool
+		if !mustUUID(*addon) || *addon == selfID || unit != "minutes" {
+			errs.add("addonServiceTypeId", "invalid")
+		} else if err := s.q(r).QueryRow(r.Context(), `
+			SELECT EXISTS(SELECT 1 FROM service_types WHERE tenant_id=$1 AND id=$2 AND active
+			              AND billing_unit='per_visit' AND addon_service_type_id IS NULL)`,
+			c.TenantID, *addon).Scan(&ok); err != nil || !ok {
+			errs.add("addonServiceTypeId", "invalid")
+		}
+	}
+	if selfID != "" && unit == "minutes" {
+		var named bool
+		if err := s.q(r).QueryRow(r.Context(), `
+			SELECT EXISTS(SELECT 1 FROM service_types WHERE tenant_id=$1 AND addon_service_type_id=$2)`,
+			c.TenantID, selfID).Scan(&named); err == nil && named {
+			errs.add("billingUnit", "in_use")
+		}
+	}
+	if len(errs) > 0 {
+		return unit, nil, errs
+	}
+	return unit, addon, errs
+}
+
 func isUniqueViolation(err error) bool { return db.IsUniqueViolation(err) }
 
 func (s *Server) createServiceType(w http.ResponseWriter, r *http.Request) {
@@ -147,13 +233,18 @@ func (s *Server) createServiceType(w http.ResponseWriter, r *http.Request) {
 		failValidation(w, errs)
 		return
 	}
+	unit, addon, errs := s.resolveBilling(r, "", "minutes", nil, req)
+	if len(errs) > 0 {
+		failCatalogValidation(w, errs)
+		return
+	}
 	validFrom := parseDateOrToday(req.ValidFrom).Format(dayLayout)
 	active := req.Active == nil || *req.Active
 	var id string
 	err := s.q(r).QueryRow(r.Context(), `
-		INSERT INTO service_types (tenant_id, code, name, category, price_cents, unit, active)
-		VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id::text`,
-		c.TenantID, req.Code, req.Name, req.Category, req.PriceCents, req.Unit, active).Scan(&id)
+		INSERT INTO service_types (tenant_id, code, name, category, price_cents, unit, active, billing_unit, addon_service_type_id)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::uuid) RETURNING id::text`,
+		c.TenantID, req.Code, req.Name, req.Category, req.PriceCents, req.Unit, active, unit, addon).Scan(&id)
 	if err != nil {
 		if isUniqueViolation(err) {
 			failConflict(w, "code", "duplicate")
@@ -199,6 +290,11 @@ func (s *Server) updateServiceType(w http.ResponseWriter, r *http.Request) {
 		failValidation(w, errs)
 		return
 	}
+	unit, addon, errs := s.resolveBilling(r, id, before.BillingUnit, before.AddonServiceTypeID, req)
+	if len(errs) > 0 {
+		failCatalogValidation(w, errs)
+		return
+	}
 	validFrom := parseDateOrToday(req.ValidFrom).Format(dayLayout)
 
 	// Catalogue entries created before price versions existed get their base version first.
@@ -228,9 +324,9 @@ func (s *Server) updateServiceType(w http.ResponseWriter, r *http.Request) {
 	}
 	_, err = s.q(r).Exec(r.Context(), `
 		UPDATE service_types SET code=$1, name=$2, category=$3, unit=$4, active=COALESCE($5, active),
-			price_cents=service_price_at(id, CURRENT_DATE)
+			price_cents=service_price_at(id, CURRENT_DATE), billing_unit=$8, addon_service_type_id=$9::uuid
 		WHERE tenant_id=$6 AND id=$7`,
-		req.Code, req.Name, req.Category, req.Unit, req.Active, c.TenantID, id)
+		req.Code, req.Name, req.Category, req.Unit, req.Active, c.TenantID, id, unit, addon)
 	if err != nil {
 		if isUniqueViolation(err) {
 			failConflict(w, "code", "duplicate")
