@@ -33,7 +33,9 @@ func TestNewEmployeeHasNoAvailabilityLimits(t *testing.T) {
 }
 
 // Matthias saves the availability of Melanie; the change history names him.
-// The board's own part of the scenario is asserted with the board.
+// The board's own part of the scenario is asserted with the board
+// (TestBoardMarksAbsentAndUnavailableDays).
+// Story: auslastungsplanung: Verfügbarkeit erfassen
 func TestSavingAvailabilityShowsInTheEmployeeAndTheHistory(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
