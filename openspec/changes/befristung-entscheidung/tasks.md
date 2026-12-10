@@ -11,8 +11,8 @@ Jeder Test wird zuerst rot geschrieben und läuft in CI. Die Story-Tests stehen 
 
 ## 2. App
 
-- [ ] 2.1 Abschnitt „Befristungen entscheiden“ in der Übersicht über die gemeinsame Listenkomponente; Verifikation: Widget-Test bei 320 px und 1280 px, mit und ohne `mitarbeitende.bearbeiten`
-- [ ] 2.2 Dialog „Befristung entscheiden“ und Verlauf auf der Mitarbeiterseite, Hinweis öffnet die Mitarbeiterseite; Verifikation: Widget-Test für alle drei Antworten
+- [x] 2.1 Abschnitt „Befristungen entscheiden“ in der Übersicht über die gemeinsame Listenkomponente; Verifikation: Widget-Test bei 320 px und 1280 px, mit und ohne `mitarbeitende.bearbeiten`
+- [x] 2.2 Dialog „Befristung entscheiden“ und Verlauf auf der Mitarbeiterseite, Hinweis öffnet die Mitarbeiterseite; Verifikation: Widget-Test für alle drei Antworten
 
 ## 3. Verifikation und Auslieferung
 

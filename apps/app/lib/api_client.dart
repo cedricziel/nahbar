@@ -21,6 +21,7 @@ import 'modules_model.dart';
 import 'roles_model.dart';
 import 'billing_run_model.dart';
 import 'client_absence_model.dart';
+import 'contract_decision_model.dart';
 import 'notice_model.dart';
 import 'open_demand_model.dart';
 import 'care_proof_model.dart';
@@ -497,6 +498,41 @@ class ApiClient {
       },
     ),
   );
+
+  /// The employees whose fixed term awaits a decision, soonest end first.
+  /// Needs `mitarbeitende.bearbeiten`.
+  Future<List<ContractQuestion>> openContractQuestions() =>
+      _list('/contract-decisions/open', contractQuestionFromJson);
+
+  /// The decisions about an employee's fixed term, newest first.
+  Future<List<ContractDecision>> contractDecisions(String employeeId) async {
+    final row = await _request('/employees/$employeeId');
+    return jsonRows(row['contractDecisions'])
+        .map(contractDecisionFromJson)
+        .toList();
+  }
+
+  /// Answers the open question about the employee's fixed term and returns
+  /// the employee as saved, with what a leaving date did to the planning.
+  Future<({Employee employee, ExitPlanning? exitPlanning})> decideContract(
+    String employeeId,
+    ContractAnswer answer, {
+    DateTime? newContractEnd,
+    String note = '',
+  }) async {
+    final row = await _request(
+      '/employees/$employeeId/contract-decision',
+      data: {
+        'decision': answer.key,
+        if (newContractEnd != null) 'newContractEnd': apiDate(newContractEnd),
+        'note': note,
+      },
+    );
+    return (
+      employee: employeeFromJson(row),
+      exitPlanning: exitPlanningFromJson(row['exitPlanning']),
+    );
+  }
 
   Future<void> deleteEmployeeWage(String employeeId, String wageId) async {
     await _request(

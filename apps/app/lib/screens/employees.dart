@@ -13,6 +13,7 @@ import '../models.dart';
 import '../nahbar_table.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'contract_decisions.dart';
 import 'employee_dialog.dart';
 import 'employee_personnel.dart';
 import 'import_wizard.dart';
@@ -529,6 +530,10 @@ class EmployeeDetailPage extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    if (appState.can('mitarbeitende.lesen')) ...[
+                      EmployeeContractSection(employee: e),
+                      const SizedBox(height: AppSpacing.lg),
+                    ],
                     LayoutBuilder(
                       builder: (context, constraints) {
                         final wide = constraints.maxWidth > 1000;

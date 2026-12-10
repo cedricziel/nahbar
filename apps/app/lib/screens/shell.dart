@@ -887,9 +887,7 @@ class NotificationsButton extends StatelessWidget {
         } else if (notices.where((n) => n.id == value).firstOrNull
             case final notice?) {
           runApiAction(context, () => appState.readNotice(notice));
-          if (notice.openableVisitId case final visit?) {
-            context.push('/visits/$visit');
-          }
+          if (notice.openableRoute case final route?) context.push(route);
         }
       },
       itemBuilder: (_) => [
@@ -911,13 +909,20 @@ class NotificationsButton extends StatelessWidget {
             value: notice.id,
             child: ListTile(
               contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.event_busy_outlined),
-              title: Text(notice.text),
-              subtitle: Text(
-                notice.openableVisitId == null
-                    ? 'Tippen, um als gelesen zu markieren'
-                    : 'Tippen, um den Einsatz zu öffnen',
+              leading: Icon(
+                notice.employeeId == null
+                    ? Icons.event_busy_outlined
+                    : Icons.event_repeat_outlined,
               ),
+              title: Text(notice.text),
+              subtitle: Text(switch ((
+                notice.openableVisitId,
+                notice.employeeId,
+              )) {
+                (final _?, _) => 'Tippen, um den Einsatz zu öffnen',
+                (_, final _?) => 'Tippen, um die Mitarbeiterseite zu öffnen',
+                _ => 'Tippen, um als gelesen zu markieren',
+              }),
             ),
           ),
         if (vacationRequests == 0 && notices.isEmpty)

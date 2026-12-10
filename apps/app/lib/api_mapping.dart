@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'care_demand_model.dart';
 import 'client_absence_model.dart';
 import 'client_intake_model.dart';
+import 'contract_decision_model.dart';
 import 'models.dart';
 import 'notice_model.dart';
 import 'personnel_model.dart';
@@ -811,12 +812,31 @@ String _partnerName(Object? partner) => partner is Json
     ? '${partner.text('firstName')} ${partner.text('lastName')}'.trim()
     : '';
 
+ContractQuestion contractQuestionFromJson(Json row) => ContractQuestion(
+  employeeId: row.text('employeeId'),
+  firstName: row.text('firstName'),
+  lastName: row.text('lastName'),
+  team: row.text('team'),
+  contractEnd: row.day('contractEnd'),
+  dueSince: row.day('dueSince'),
+);
+
+ContractDecision contractDecisionFromJson(Json row) => ContractDecision(
+  answer: ContractAnswer.of(row.text('decision')) ?? ContractAnswer.takeOn,
+  contractEnd: row.day('contractEnd'),
+  newContractEnd: row.optionalDay('newContractEnd'),
+  note: row.text('note'),
+  decidedBy: row.text('decidedBy'),
+  decidedAt: row.timestamp('decidedAt') ?? DateTime(1970),
+);
+
 Notice noticeFromJson(Json row) => Notice(
   id: row.text('id'),
   kind: row.text('kind'),
   text: row.text('text'),
   createdAt: row.timestamp('createdAt') ?? DateTime(1970),
   visitId: row.optionalText('visitId'),
+  employeeId: row.optionalText('employeeId'),
   read: row.text('readAt').isNotEmpty,
 );
 

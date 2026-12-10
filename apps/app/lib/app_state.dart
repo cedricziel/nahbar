@@ -20,6 +20,7 @@ import 'import_model.dart';
 import 'models.dart';
 import 'employee_document_model.dart';
 import 'personnel_model.dart';
+import 'contract_decision_model.dart';
 import 'notice_model.dart';
 import 'open_demand_model.dart';
 import 'modules_model.dart';
@@ -701,6 +702,53 @@ class AppState extends ChangeNotifier implements ImportService {
       () => _api.readNotice(notice.id),
       (_) => _replace(notices, (n) => n.id == notice.id, notice.asRead()),
     );
+  }
+
+  /// The employees whose fixed term awaits a decision; none without
+  /// `mitarbeitende.bearbeiten` and in the demo, which has no clock the API
+  /// could judge by.
+  Future<List<ContractQuestion>> openContractQuestions() async =>
+      _staffApi && can('mitarbeitende.bearbeiten')
+      ? _api.openContractQuestions()
+      : const [];
+
+  /// The decisions about [employeeId]'s fixed term, newest first.
+  Future<List<ContractDecision>> contractDecisions(String employeeId) async =>
+      _staffApi && can('mitarbeitende.lesen')
+      ? _api.contractDecisions(employeeId)
+      : const [];
+
+  /// Answers the open question about [employeeId]'s fixed term. The employee
+  /// changes with it, and the notices of the question are read for everyone.
+  Future<void> decideContract(
+    String employeeId,
+    ContractAnswer answer, {
+    DateTime? newContractEnd,
+    String note = '',
+  }) async {
+    if (!connected) return;
+    final session = currentUser;
+    ExitPlanning? planning;
+    await _save(
+      'contract-$employeeId',
+      () => _api.decideContract(
+        employeeId,
+        answer,
+        newContractEnd: newContractEnd,
+        note: note,
+      ),
+      (saved) {
+        _replace(employees, (e) => e.id == employeeId, saved.employee);
+        planning = saved.exitPlanning;
+      },
+    );
+    final notices = await _api.notices();
+    if (identical(currentUser, session)) {
+      _replaceAll(this.notices, notices);
+      notifyListeners();
+    }
+    if (planning?.message != null)
+      await _refreshSchedule(session, scheduleWeek);
   }
 
   /// The carer's work day of today; null before the first start and in the
