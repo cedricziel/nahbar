@@ -123,12 +123,12 @@ End-to-End-Abläufe je Persona stehen in [journeys.yaml](journeys.yaml). Sie ver
 - Phase: 2
 - Jobs: J5
 
-### S12: Frau Meier sagt einen Einsatz ab; Nicole streicht ihn und informiert Petra; kurzfristige Absage = 1 Stunde Ausfall
+### S12: Frau Meier sagt einen Einsatz ab; Nicole streicht ihn und informiert Petra; kurzfristige Absage = Ausfall mit voller Dauer
 
 - Phase: 1
 - Jobs: J4, J6
 - AK1: Nicole erfasst Absage mit Datum, Uhrzeit, Grund (Pflichtkommentar) und wer abgesagt hat (Kunde oder Dienst).
-- AK2: Absage durch Kunden am gleichen Tag = kurzfristig: Einsatz wird Ausfall mit 1 Stunde.
+- AK2: Absage durch Kunden am gleichen Tag = kurzfristig: Einsatz wird Ausfall mit der vollen geplanten Dauer und Anfahrtspauschale (Matthias, A9, 10.12.2026).
 - AK3: Petra bekommt sofort einen Hinweis in der App.
 - AK4: Frühere Absage: Einsatz einfach gestrichen.
 - AK5: Geplante Kundenabwesenheiten im Voraus erfassbar (von/bis, Grund z. B. Urlaub, Krankenhaus); betroffene Einsätze werden automatisch ausgesetzt, Mitarbeiter informiert.
