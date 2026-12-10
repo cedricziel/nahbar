@@ -209,10 +209,10 @@ GoRouter createRouter(String initialLocation) => GoRouter(
         GoRoute(
           path: '/day-review',
           builder: (_, state) => DayReviewPage(
-            key: ValueKey(state.uri.query),
             initialDay: DateTime.tryParse(
               state.uri.queryParameters['date'] ?? '',
             ),
+            initialView: DayReviewView.parse(state.uri.queryParameters['view']),
           ),
         ),
         GoRoute(
