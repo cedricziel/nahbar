@@ -68,7 +68,7 @@ func TestTeamLeadReadsVisitsOfAllTeams(t *testing.T) {
 	}
 	e.expect(t, 200, "GET", "/api/v1/visits/"+ownVisit, lead, nil)
 
-	e.exec(t, `INSERT INTO work_days (tenant_id, employee_id, started_at, ended_at, start_place) VALUES ($1,$2,now() - interval '2 hours', now() - interval '1 hour', 'home')`, fx.ID, fx.teamBEmployee)
+	e.exec(t, `INSERT INTO work_days (tenant_id, employee_id, started_at, ended_at, start_place) VALUES ($1,$2,now() - interval '2 seconds', now() - interval '1 second', 'home')`, fx.ID, fx.teamBEmployee)
 	if got := idsOf(t, e.expect(t, 200, "GET", "/api/v1/work-days", lead, nil), "items", "employeeId"); !slices.Contains(got, fx.teamBEmployee) {
 		t.Fatalf("work days %v lack Team B", got)
 	}
