@@ -150,28 +150,40 @@ func (s *Server) utilizationBoard(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "invalid employmentType")
 		return
 	}
-	weekA, weekB := weekPair(day)
-	end := weekB.AddDate(0, 0, 7)
-
-	carers, err := s.boardCarers(r, weekA)
+	resp, err := s.boardOf(r, day, boardFilter{team: q.Get("team"), location: q.Get("location"), employmentType: employmentType})
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not load the board")
 		return
 	}
+	writeJSON(w, http.StatusOK, resp)
+}
+
+// boardFilter narrows the rows of the board; an empty field matches all.
+// employees limits it to those carers, which the routes that change a plan use
+// to answer with the rows they touched.
+type boardFilter struct {
+	team, location, employmentType string
+	employees                      []string
+}
+
+// boardOf is the board of the pair of weeks that holds day.
+func (s *Server) boardOf(r *http.Request, day time.Time, f boardFilter) (BoardResponse, error) {
+	weekA, weekB := weekPair(day)
+	end := weekB.AddDate(0, 0, 7)
 	resp := BoardResponse{WeekA: twoWeeksWeek(weekA), WeekB: twoWeeksWeek(weekB),
 		Rows: []BoardRow{}, Demand: []BoardCard{}, Teams: []string{}, Locations: []string{}}
+	carers, err := s.boardCarers(r, weekA)
+	if err != nil {
+		return resp, err
+	}
 	teams, locations := map[string]bool{}, map[string]bool{}
 	var shown []*boardCarer
 	byID := map[string]*boardCarer{}
 	for _, carer := range carers {
 		teams[carer.row.Team], locations[carer.row.Location] = true, true
-		if team := q.Get("team"); team != "" && carer.row.Team != team {
-			continue
-		}
-		if location := q.Get("location"); location != "" && carer.row.Location != location {
-			continue
-		}
-		if employmentType != "" && carer.row.EmploymentType != employmentType {
+		if f.team != "" && carer.row.Team != f.team || f.location != "" && carer.row.Location != f.location ||
+			f.employmentType != "" && carer.row.EmploymentType != f.employmentType ||
+			f.employees != nil && !slices.Contains(f.employees, carer.row.EmployeeID) {
 			continue
 		}
 		shown = append(shown, carer)
@@ -183,8 +195,7 @@ func (s *Server) utilizationBoard(w http.ResponseWriter, r *http.Request) {
 
 	open, err := s.careCoverage(r, weekA, "", true)
 	if err != nil {
-		fail(w, http.StatusInternalServerError, "could not load the board")
-		return
+		return resp, err
 	}
 	for _, d := range open {
 		resp.Demand = append(resp.Demand, BoardCard{OpenDemand: d, Draggable: draggable(d)})
@@ -192,20 +203,18 @@ func (s *Server) utilizationBoard(w http.ResponseWriter, r *http.Request) {
 
 	if len(shown) > 0 {
 		if err := s.boardTours(r, byID, weekA, end); err != nil {
-			fail(w, http.StatusInternalServerError, "could not load the board")
-			return
+			return resp, err
 		}
 		absences, err := s.approvedAbsencesBetween(r, weekA, end)
 		if err != nil {
-			fail(w, http.StatusInternalServerError, "could not load the board")
-			return
+			return resp, err
 		}
 		for _, carer := range shown {
 			resp.HiddenWeekendVisits += carer.finish(weekA, weekB, absences[carer.row.EmployeeID])
 			resp.Rows = append(resp.Rows, carer.row)
 		}
 	}
-	writeJSON(w, http.StatusOK, resp)
+	return resp, nil
 }
 
 func sortedKeys(set map[string]bool) []string {

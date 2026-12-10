@@ -35,6 +35,10 @@ type careSeriesRequest struct {
 	EndTime          string `json:"endTime"`
 	ValidFrom        string `json:"validFrom"`
 	AnchorWeek       string `json:"anchorWeek"`
+	// IntervalWeeks (1 or 2) overrides the rhythm of a weekly or 14-day demand:
+	// the planning board plans a weekly demand into one week only with 2. Nil
+	// keeps the rhythm of the demand.
+	IntervalWeeks *int `json:"intervalWeeks"`
 }
 
 // careClient is the part of a client the planning of its demand needs, read
@@ -106,6 +110,9 @@ func (c careClient) requests(clientID string, in careSeriesRequest) ([]assignmen
 	case careOnDemand:
 		return nil, "Dieser Kunde wird nach Bedarf betreut, es gibt nichts einzuplanen"
 	}
+	if in.IntervalWeeks != nil && (d.kind() != patternWeekly || d.IntervalWeeks == nil || *d.IntervalWeeks > 2 || *in.IntervalWeeks < 1 || *in.IntervalWeeks > 2) {
+		return nil, "Der Rhythmus lässt sich nur bei wöchentlichem oder 14-tägigem Bedarf auf 1 oder 2 Wochen setzen"
+	}
 	start, err := time.Parse("15:04", in.StartTime)
 	if err != nil {
 		return nil, "Der Beginn muss als HH:MM angegeben werden"
@@ -165,11 +172,15 @@ func (c careClient) requests(clientID string, in careSeriesRequest) ([]assignmen
 		}
 		seen[weekday] = true
 	}
+	weeks := *d.IntervalWeeks
+	if in.IntervalWeeks != nil {
+		weeks = *in.IntervalWeeks
+	}
 	reqs := make([]assignmentRequest, 0, len(in.Weekdays))
 	for _, weekday := range in.Weekdays {
 		req := base
-		req.Weekday, req.IntervalWeeks = weekday, *d.IntervalWeeks
-		if *d.IntervalWeeks > 1 {
+		req.Weekday, req.IntervalWeeks = weekday, weeks
+		if weeks > 1 {
 			req.AnchorWeek = in.AnchorWeek
 		}
 		reqs = append(reqs, req)
@@ -342,7 +353,7 @@ func (a *careCandidatesAnswer) putRegularCarerFirst(slot *CareSlot, first, start
 // than the demand lacks in the week, or "". A weekly demand takes up to as many
 // weekdays as it lacks visits (each series counts one visit per N weeks); a
 // daily or monthly one takes its one series only while nothing of it is planned.
-func coverageProblem(d CareDemand, c OpenDemand, series int) string {
+func coverageProblem(d CareDemand, c OpenDemand, series, seriesWeeks int) string {
 	missing := max(c.NeededVisitsPerWeek-c.PlannedVisitsPerWeek, 0)
 	if d.kind() != patternWeekly {
 		if missing+0.01 < d.rate().perWeek() {
@@ -350,7 +361,7 @@ func coverageProblem(d CareDemand, c OpenDemand, series int) string {
 		}
 		return ""
 	}
-	weeks := float64(max(*d.IntervalWeeks, 1))
+	weeks := float64(max(seriesWeeks, 1))
 	allowed := int(math.Floor((missing+0.01)*weeks + 1e-9))
 	switch {
 	case series <= allowed:
@@ -388,6 +399,10 @@ func (s *Server) createCareSeries(w http.ResponseWriter, r *http.Request) {
 	var in careSeriesRequest
 	if err := decode(r, &in); err != nil {
 		fail(w, http.StatusBadRequest, "invalid payload")
+		return
+	}
+	board, ok := boardParam(w, r)
+	if !ok {
 		return
 	}
 	if !s.lockRow(w, r, "clients", id, "client") {
@@ -441,7 +456,7 @@ func (s *Server) createCareSeries(w http.ResponseWriter, r *http.Request) {
 		writeCareProblem(w, http.StatusUnprocessableEntity, "Für diesen Kunden besteht in der gewählten Woche kein Bedarf")
 		return
 	}
-	if problem := coverageProblem(client.demand, coverage[slotCoverage], len(reqs)); problem != "" {
+	if problem := coverageProblem(client.demand, coverage[slotCoverage], len(reqs), reqs[0].IntervalWeeks); problem != "" {
 		writeCareProblem(w, http.StatusUnprocessableEntity, problem)
 		return
 	}
@@ -524,7 +539,32 @@ func (s *Server) createCareSeries(w http.ResponseWriter, r *http.Request) {
 		}
 		items = append(items, assignmentResponse{item, warnings})
 	}
-	writeJSON(w, http.StatusCreated, map[string]any{"items": items, "warnings": warnings})
+	answer := map[string]any{"items": items, "warnings": warnings}
+	if board != nil {
+		resp, err := s.boardOf(r, *board, boardFilter{employees: carers})
+		if err != nil {
+			fail(w, http.StatusInternalServerError, "could not load the board")
+			return
+		}
+		answer["board"] = map[string]any{"rows": resp.Rows, "demand": resp.Demand, "hiddenWeekendVisits": resp.HiddenWeekendVisits}
+	}
+	writeJSON(w, http.StatusCreated, answer)
+}
+
+// boardParam reads ?board=YYYY-MM-DD, a day of the pair of weeks whose rows a
+// route that changes a plan answers with. It is nil without the parameter; a
+// malformed value is answered with 400 and reported as not ok.
+func boardParam(w http.ResponseWriter, r *http.Request) (day *time.Time, ok bool) {
+	raw := r.URL.Query().Get("board")
+	if raw == "" {
+		return nil, true
+	}
+	parsed, err := time.ParseInLocation(dayLayout, raw, time.Local)
+	if err != nil {
+		fail(w, http.StatusBadRequest, "board must be YYYY-MM-DD")
+		return nil, false
+	}
+	return &parsed, true
 }
 
 // careClientLoaded answers a failed loadCareClient and reports whether the
