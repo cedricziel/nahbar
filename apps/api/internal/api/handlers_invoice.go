@@ -194,6 +194,8 @@ type billingPlan struct {
 	PayerID    *string
 	Start, End time.Time
 	Groups     []billableGroup
+	// Carryovers are the rests of earlier invoices this one takes over.
+	Carryovers []OpenCarryover
 	// visits is the condition on visits v that the plan bills.
 	visits string
 }
@@ -202,6 +204,14 @@ func (p billingPlan) totalCents() int {
 	total := 0
 	for _, g := range p.Groups {
 		total += g.amountCents()
+	}
+	return total
+}
+
+func (p billingPlan) carryoverCents() int {
+	total := 0
+	for _, c := range p.Carryovers {
+		total += c.AmountCents
 	}
 	return total
 }
@@ -317,6 +327,9 @@ func (e actionEnv) planInvoice(req generateInvoiceRequest) (billingPlan, *action
 		return billingPlan{}, refuse(http.StatusInternalServerError, "could not load outages")
 	}
 	plan.Groups = append(plan.Groups, outages...)
+	if plan.Carryovers, err = e.carryoversFor(req.ClientID, true, plan.PayerID); err != nil {
+		return billingPlan{}, refuse(http.StatusInternalServerError, "could not load carry-overs")
+	}
 	return plan, nil
 }
 
@@ -370,11 +383,17 @@ func (s *Server) billablePreview(w http.ResponseWriter, r *http.Request) {
 			"amountCents": g.amountCents(), "visitCount": g.Count,
 		})
 	}
+	for _, c := range plan.Carryovers {
+		lines = append(lines, map[string]any{
+			"description": "Übertrag aus Rechnung " + c.InvoiceNumber, "quantityMinutes": 0, "unitPriceCents": 0,
+			"amountCents": c.AmountCents, "visitCount": 0,
+		})
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"clientId": plan.ClientID, "payerId": plan.PayerID,
 		"periodStart": req.PeriodStart, "periodEnd": req.PeriodEnd,
 		"visitCount": plan.visitCount(), "unsignedVisitCount": plan.unsignedCount(),
-		"totalCents": plan.totalCents(), "lines": lines,
+		"totalCents": plan.totalCents() + plan.carryoverCents(), "lines": lines,
 	})
 }
 
@@ -404,7 +423,7 @@ func (e actionEnv) generateInvoice(req generateInvoiceRequest) (Invoice, *action
 		return Invoice{}, refuse(http.StatusBadRequest, "no billable visits in this period")
 	}
 
-	total := plan.totalCents()
+	total := plan.totalCents() + plan.carryoverCents()
 	var invoiceID string
 	err := e.Q.QueryRow(e.Ctx, `
 		INSERT INTO invoices (tenant_id, client_id, payer_id, period_start, period_end, status, subtotal_cents, total_cents)
@@ -421,6 +440,16 @@ func (e actionEnv) generateInvoice(req generateInvoiceRequest) (Invoice, *action
 			c.TenantID, invoiceID, g.ServiceID, g.Name, g.Minutes, g.Price, g.amountCents(), i+1)
 		if err != nil {
 			return Invoice{}, refuse(http.StatusInternalServerError, "could not create invoice line")
+		}
+	}
+	for i, c := range plan.Carryovers {
+		_, err = e.Q.Exec(e.Ctx, `
+			INSERT INTO invoice_lines (tenant_id, invoice_id, description, quantity_minutes, unit_price_cents, amount_cents,
+				line_no, carryover, carryover_payment_id)
+			VALUES ($1,$2,$3,0,0,$4,$5,true,$6)`,
+			e.Claims.TenantID, invoiceID, "Übertrag aus Rechnung "+c.InvoiceNumber, c.AmountCents, len(plan.Groups)+i+1, c.PaymentID)
+		if err != nil {
+			return Invoice{}, refuse(http.StatusInternalServerError, "could not create carry-over line")
 		}
 	}
 	_, err = e.Q.Exec(e.Ctx, `
@@ -546,13 +575,13 @@ func (e actionEnv) issueInvoice(id string, req issueInvoiceRequest) (Invoice, *a
 		case req.SplitBudget:
 			split = shortfall
 		case !req.OverrideBudget:
-			return Invoice{}, refuseBudgetExceeded(total, covered)
+			return Invoice{}, refuseBudgetExceeded(billed, covered)
 		default:
 			reason := strings.TrimSpace(req.OverrideReason)
 			if reason == "" {
 				return Invoice{}, refuse(http.StatusBadRequest, "a reason is required to exceed the budget")
 			}
-			override = map[string]any{"reason": reason, "totalCents": total, "budgetCents": covered, "shortfallCents": shortfall}
+			override = map[string]any{"reason": reason, "totalCents": billed, "budgetCents": covered, "shortfallCents": shortfall}
 		}
 	}
 
@@ -728,9 +757,9 @@ func (s *Server) cancelInvoice(w http.ResponseWriter, r *http.Request) {
 	for i, l := range lines {
 		_, err = s.q(r).Exec(r.Context(), `
 			INSERT INTO invoice_lines (tenant_id, invoice_id, description, quantity_minutes, unit_price_cents,
-				amount_cents, line_no)
-			VALUES ($1,$2,$3,$4,$5,$6,$7)`,
-			c.TenantID, stornoID, "Storno: "+l.Description, -l.QuantityMinutes, l.UnitPriceCents, -l.AmountCents, i+1)
+				amount_cents, line_no, carryover)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+			c.TenantID, stornoID, "Storno: "+l.Description, -l.QuantityMinutes, l.UnitPriceCents, -l.AmountCents, i+1, l.Carryover)
 		if err != nil {
 			fail(w, http.StatusInternalServerError, "could not create credit note line")
 			return
@@ -791,7 +820,7 @@ func writePDF(w http.ResponseWriter, filename string, body []byte) {
 
 func (e actionEnv) invoiceLines(invoiceID string) ([]InvoiceLine, error) {
 	rows, err := e.Q.Query(e.Ctx, `
-		SELECT id::text, description, quantity_minutes, unit_price_cents, amount_cents, line_no
+		SELECT id::text, description, quantity_minutes, unit_price_cents, amount_cents, line_no, carryover
 		FROM invoice_lines WHERE tenant_id=$1 AND invoice_id=$2 ORDER BY line_no`, e.Claims.TenantID, invoiceID)
 	if err != nil {
 		return nil, err
@@ -800,7 +829,7 @@ func (e actionEnv) invoiceLines(invoiceID string) ([]InvoiceLine, error) {
 	lines := make([]InvoiceLine, 0, 8)
 	for rows.Next() {
 		var l InvoiceLine
-		if err := rows.Scan(&l.ID, &l.Description, &l.QuantityMinutes, &l.UnitPriceCents, &l.AmountCents, &l.LineNo); err != nil {
+		if err := rows.Scan(&l.ID, &l.Description, &l.QuantityMinutes, &l.UnitPriceCents, &l.AmountCents, &l.LineNo, &l.Carryover); err != nil {
 			return nil, err
 		}
 		lines = append(lines, l)

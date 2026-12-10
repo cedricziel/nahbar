@@ -18,8 +18,8 @@ Jeder Test wird zuerst rot geschrieben und läuft in CI.
 
 - [x] 3.1 Migration: Buchungsart `carryover`, `invoice_lines.carryover_payment_id`; Verifikation: Migrationstest, bestehende Buchungen unverändert
 - [x] 3.2 Übertrag buchen und löschen, Zahlungsstand „übertragen“, Storno-Sperre; Verifikation: Integrationstests „Teilzahlung und Übertrag“, „Bezahlte Rechnung übertragen“, „Übertrag vor dem Ausstellen zurücknehmen“, „Übertrag nach dem Ausstellen“ und „Storno der alten Rechnung“
-- [ ] 3.3 Übertrag in der Rechnungserzeugung je Kunde und Empfänger, Rückfall bei Verwerfen und Storno; Verifikation: Integrationstests „Übertrag in der Januarrechnung“, „Storno der Folgerechnung“ und „Anderer Empfänger“
-- [ ] 3.4 Budgetkonto, Budgetprüfung, Aufteilung und Buchhaltungsexport ohne Übertragspositionen; Verifikation: Integrationstests „Budget bleibt unberührt“ und „Buchhaltungsexport ohne doppelten Erlös“
+- [x] 3.3 Übertrag in der Rechnungserzeugung je Kunde und Empfänger, Rückfall bei Verwerfen und Storno; Verifikation: Integrationstests „Übertrag in der Januarrechnung“, „Storno der Folgerechnung“ und „Anderer Empfänger“
+- [x] 3.4 Budgetkonto, Budgetprüfung, Aufteilung und Buchhaltungsexport ohne Übertragspositionen; Verifikation: Integrationstests „Budget bleibt unberührt“ und „Buchhaltungsexport ohne doppelten Erlös“
 - [ ] 3.5 App: Aktion „Rest auf Folgerechnung übertragen“ und Zahlungsstand „übertragen“ in der Rechnungsansicht; Verifikation: Widget-Test
 - [ ] 3.6 Journey-Test in `apps/api/internal/e2etest`: Rechnung ausstellen, Teilzahlung, Übertrag, Folgerechnung mit Übertragsposition, Mahnsperre auf einer anderen Rechnung verhindert die Mahnung; Verifikation: Test läuft in CI grün
 

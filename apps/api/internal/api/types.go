@@ -390,6 +390,8 @@ type InvoiceLine struct {
 	UnitPriceCents  int    `json:"unitPriceCents"`
 	AmountCents     int    `json:"amountCents"`
 	LineNo          int    `json:"lineNo"`
+	// Carryover marks a line that carries the rest of an earlier invoice.
+	Carryover bool `json:"carryover,omitempty"`
 }
 
 type Visit struct {

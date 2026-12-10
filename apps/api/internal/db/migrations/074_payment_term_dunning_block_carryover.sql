@@ -28,6 +28,7 @@ ALTER TABLE invoice_payments
 ALTER TABLE invoice_payments
     ADD CONSTRAINT invoice_payments_tenant_id_key UNIQUE (tenant_id, id);
 ALTER TABLE invoice_lines
+    ADD COLUMN IF NOT EXISTS carryover BOOLEAN NOT NULL DEFAULT false,
     ADD COLUMN IF NOT EXISTS carryover_payment_id UUID,
     ADD CONSTRAINT invoice_lines_carryover_fk FOREIGN KEY (tenant_id, carryover_payment_id)
         REFERENCES invoice_payments (tenant_id, id);

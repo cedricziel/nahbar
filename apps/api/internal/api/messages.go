@@ -46,6 +46,8 @@ var userMessages = map[string]userMessage{
 	"a carry-over takes the whole open amount":                              {"carryover_whole_amount", "Ein Übertrag nimmt immer den gesamten offenen Betrag der Rechnung."},
 	"the carry-over is on an issued invoice":                                {"carryover_issued", "Der Übertrag steht schon auf einer ausgestellten Rechnung und lässt sich nicht mehr zurücknehmen."},
 	"take the carry-over back first":                                        {"carryover_booked", "Der Rest dieser Rechnung wurde auf die Folgerechnung übertragen. Bitte zuerst den Übertrag zurücknehmen."},
+	"only open invoices have a payment date":                                {"not_open", "Den Zahltermin lässt sich nur bei ausgestellten Rechnungen mit offenem Betrag verschieben."},
+	"only issued invoices take a dunning block":                             {"not_issued", "Eine Mahnsperre lässt sich nur bei ausgestellten Rechnungen setzen."},
 	"only open invoices take payments":                                      {"not_open", "Zahlungen und Kürzungen lassen sich nur bei ausgestellten Rechnungen mit offenem Betrag buchen oder ändern."},
 	"reference or reason is too long":                                       {"", "Verwendungszweck oder Grund sind zu lang."},
 	"a rejection reason is required":                                        {"", "Bitte einen Grund für die Ablehnung angeben."},

@@ -188,7 +188,7 @@ func (e actionEnv) previewClient(m billingMonth, cand billingCandidate, bankDeta
 		out.Blockers = append(out.Blockers, blockerOf(refusal))
 		return out, nil
 	}
-	out.VisitCount, out.TotalCents = plan.visitCount(), plan.totalCents()
+	out.VisitCount, out.TotalCents = plan.visitCount(), plan.totalCents()+plan.carryoverCents()
 	toPayer := plan.PayerID != nil
 	if toPayer {
 		out.payerKey = *plan.PayerID
