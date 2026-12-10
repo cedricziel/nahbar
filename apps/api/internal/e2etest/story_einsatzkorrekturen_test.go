@@ -196,10 +196,7 @@ func TestStoriesEinsatzkorrekturen(t *testing.T) {
 			t.Fatalf("visit after the cancellation = %v, want an outage (cancelled, short notice)", got)
 		}
 		line := lineOf(t, a.billable(t))
-		wantBilled(t, line, 60)
-		if line["amountCents"] != line["unitPriceCents"] {
-			t.Fatalf("billing line = %v, want one hour at the unit price", line)
-		}
+		wantBilled(t, line, 90)
 	})
 
 	// Story: einsatzkorrekturen: Ausfall zählt eine Stunde auch bei kürzerem Einsatz
@@ -207,7 +204,7 @@ func TestStoriesEinsatzkorrekturen(t *testing.T) {
 		a := newAbsageWorld(t, 30, false, 10)
 
 		a.mustCancel(t, 10, cancelBody("client", "Arzttermin", a.at(0, 8, 15)))
-		wantBilled(t, lineOf(t, a.billable(t)), 60)
+		wantBilled(t, lineOf(t, a.billable(t)), 30)
 	})
 
 	// Story: einsatzkorrekturen: Dienst sagt am Einsatztag ab
@@ -223,7 +220,7 @@ func TestStoriesEinsatzkorrekturen(t *testing.T) {
 
 	// Story: einsatzkorrekturen: Ausfall steht in der Rechnung
 	t.Run("Ausfall steht in der Rechnung", func(t *testing.T) {
-		a := newAbsageWorld(t, 30, false, 10)
+		a := newAbsageWorld(t, 90, false, 10)
 		a.mustCancel(t, 10, cancelBody("client", "Arzttermin", a.at(0, 8, 15)))
 
 		invoice := a.f.office.must(t, http.StatusCreated, "POST", "/api/v1/invoices/generate", map[string]any{
@@ -240,12 +237,16 @@ func TestStoriesEinsatzkorrekturen(t *testing.T) {
 		if issued["status"] != "issued" || len(lines) != 1 {
 			t.Fatalf("invoice = %v, want it issued without a signature with one line", stored)
 		}
-		wantBilled(t, lines[0].(map[string]any), 60)
+		line := lines[0].(map[string]any)
+		wantBilled(t, line, 90)
+		if want := "Ausfall am " + a.f.day.Format("02.01.2006") + " (90 Minuten)"; line["description"] != want {
+			t.Fatalf("line text = %v, want %q", line["description"], want)
+		}
 		if got := a.stored(t, 10); got["invoiceId"] != invoiceID || got["status"] != "cancelled" {
 			t.Fatalf("visit after invoicing = %v, want it cancelled and on the invoice", got)
 		}
 		proof := a.f.office.must(t, http.StatusOK, "GET", "/api/v1/invoices/"+invoiceID+"/proof.pdf", nil)
-		if text := pdftest.Text(proof.body); !strings.Contains(text, "Ausfall (1") || !strings.Contains(text, "Stunde)") {
+		if text := pdftest.Text(proof.body); !strings.Contains(strings.Join(strings.Fields(text), " "), "Ausfall (90 Minuten)") {
 			t.Fatalf("proof lacks the outage:\n%s", text)
 		}
 	})

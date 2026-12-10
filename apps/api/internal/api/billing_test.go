@@ -1,8 +1,6 @@
 package api
 
 import (
-	"strconv"
-	"strings"
 	"testing"
 )
 
@@ -60,11 +58,5 @@ func TestValidBIC(t *testing.T) {
 		if validBIC(bic) {
 			t.Errorf("validBIC(%q) = true, want false", bic)
 		}
-	}
-}
-
-func TestBilledMinutesBillsOutagesWithOutageMinutes(t *testing.T) {
-	if !strings.Contains(billedMinutes, "THEN "+strconv.Itoa(outageMinutes)+" WHEN") {
-		t.Fatalf("billedMinutes does not bill an outage with %d minutes:\n%s", outageMinutes, billedMinutes)
 	}
 }

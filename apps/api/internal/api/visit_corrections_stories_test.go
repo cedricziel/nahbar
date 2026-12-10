@@ -76,21 +76,21 @@ func TestCancelledVisitsThatAreNoOutageAreNotInvoiced(t *testing.T) {
 }
 
 // Story: einsatzkorrekturen: Ausfall im Leistungsnachweis
-func TestTheProofMarksAnOutageWithOneHour(t *testing.T) {
+func TestTheProofMarksAnOutageWithItsPlannedDuration(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
 	office := fx.Tokens["office"]
 	client := e.addClient(t, fx)
 	e.exec(t, `UPDATE clients SET billing_mode='private', payer_id=NULL WHERE id=$1`, client)
 	start := yesterdayAt(14, 0)
-	e.outageOn(t, fx, client, start)
+	e.outageOfMinutes(t, fx, client, start, 90)
 	d := start.Format(dayLayout)
 	id := e.expect(t, 201, "POST", "/api/v1/invoices/generate", office,
 		map[string]any{"clientId": client, "periodStart": d, "periodEnd": d})["id"].(string)
 
 	text := strings.Join(strings.Fields(e.pdfText(t, "/api/v1/invoices/"+id+"/proof.pdf", office)), " ")
 
-	if !strings.Contains(text, "Ausfall (1 Stunde)") {
+	if !strings.Contains(text, "Ausfall (90 Minuten)") {
 		t.Fatalf("proof does not mark the outage:\n%s", text)
 	}
 }

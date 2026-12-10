@@ -109,8 +109,8 @@ func TestAnOutageTriggersNoAddon(t *testing.T) {
 
 	invoice := e.generateInvoiceAs(t, fx, 201, map[string]any{"clientId": client, "periodStart": d, "periodEnd": d, "outagesOnly": true})
 
-	if got := lineTexts(invoice); len(got) != 1 || invoice["totalCents"] != 3000.0 {
-		t.Fatalf("lines %v total %v, want the outage hour alone", got, invoice["totalCents"])
+	if got := lineTexts(invoice); len(got) != 1 || invoice["totalCents"] != 1500.0 {
+		t.Fatalf("lines %v total %v, want the outage alone, planned for half an hour", got, invoice["totalCents"])
 	}
 }
 
