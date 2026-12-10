@@ -125,16 +125,17 @@ func (e actionEnv) rejectTravelStatement(id, reason string) (TravelStatement, *a
 
 // signTravelStatement lets the employee a statement belongs to confirm it once
 // it is approved. Nobody else signs for her, not even the office.
-func (e actionEnv) signTravelStatement(id, signature string) (TravelStatement, *actionError) {
+func (e actionEnv) signTravelStatement(id, signature string, claimed *time.Time) (TravelStatement, *actionError) {
 	c := e.Claims
 	if !mustUUID(id) {
 		return TravelStatement{}, refuse(http.StatusNotFound, "travel statement not found")
 	}
 	var employeeID, status string
 	var signed bool
+	var approvedAt *time.Time
 	if err := e.Q.QueryRow(e.Ctx, `
-		SELECT employee_id::text, status, signed_at IS NOT NULL FROM travel_statements
-		WHERE tenant_id=$1 AND id=$2 FOR UPDATE`, c.TenantID, id).Scan(&employeeID, &status, &signed); err != nil {
+		SELECT employee_id::text, status, signed_at IS NOT NULL, approved_at FROM travel_statements
+		WHERE tenant_id=$1 AND id=$2 FOR UPDATE`, c.TenantID, id).Scan(&employeeID, &status, &signed, &approvedAt); err != nil {
 		return TravelStatement{}, refuse(http.StatusNotFound, "travel statement not found")
 	}
 	if c.EmployeeID == "" || c.EmployeeID != employeeID {
@@ -149,9 +150,15 @@ func (e actionEnv) signTravelStatement(id, signature string) (TravelStatement, *
 	if !validSignatureImage(signature) {
 		return TravelStatement{}, refuse(http.StatusUnprocessableEntity, "a signature is required")
 	}
+	// A signature taken without a connection keeps the day it was signed, as
+	// long as that lies between the approval and now.
+	at := time.Now()
+	if claimed != nil && !claimed.After(at) && approvedAt != nil && claimed.After(*approvedAt) {
+		at = *claimed
+	}
 	if _, err := e.Q.Exec(e.Ctx, `
-		UPDATE travel_statements SET signed_at=now(), signed_by=$1, signature_data=$2
-		WHERE tenant_id=$3 AND id=$4`, nilIfEmpty(c.UserID), signature, c.TenantID, id); err != nil {
+		UPDATE travel_statements SET signed_at=$1, signed_by=$2, signature_data=$3
+		WHERE tenant_id=$4 AND id=$5`, at, nilIfEmpty(c.UserID), signature, c.TenantID, id); err != nil {
 		return TravelStatement{}, refuse(http.StatusInternalServerError, "could not sign travel statement")
 	}
 	// The image is not repeated in the audit log.

@@ -438,8 +438,12 @@ func (s *Server) approveTravelStatement(w http.ResponseWriter, r *http.Request) 
 	writeJSON(w, http.StatusOK, item)
 }
 
+// signStatementRequest carries the signature as a PNG data URL. Timestamp is
+// the time the app took it, which differs from the arrival of the request
+// when it was signed without a connection.
 type signStatementRequest struct {
-	Signature string `json:"signature"`
+	Signature string     `json:"signature"`
+	Timestamp *time.Time `json:"timestamp"`
 }
 
 func (s *Server) signTravelStatement(w http.ResponseWriter, r *http.Request) {
@@ -448,7 +452,7 @@ func (s *Server) signTravelStatement(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "invalid payload")
 		return
 	}
-	item, aerr := s.env(r).signTravelStatement(chi.URLParam(r, "id"), req.Signature)
+	item, aerr := s.env(r).signTravelStatement(chi.URLParam(r, "id"), req.Signature, req.Timestamp)
 	if aerr != nil {
 		aerr.write(w)
 		return

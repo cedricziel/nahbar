@@ -44,6 +44,21 @@ func (s signatureFixture) statement(t *testing.T, employeeID, through string) st
 	return id
 }
 
+// colleague is a further employee with a login and an approved statement.
+type colleague struct{ id, token string }
+
+func (s signatureFixture) statementFor(t *testing.T, through string) colleague {
+	t.Helper()
+	e, fx := s.e, s.fx
+	employee := e.addEmployee(t, fx.ID, "Team A")
+	email := employee[:8] + "@" + fx.Slug + ".test"
+	e.exec(t, `INSERT INTO users (tenant_id, email, password_hash, name, role, team, employee_id)
+		VALUES ($1,$2,$3,'colleague','field','Team A',$4)`, fx.ID, email, e.hash, employee)
+	token := e.expect(t, 200, "POST", "/api/v1/auth/login", "",
+		map[string]string{"email": email, "password": testPassword})["token"].(string)
+	return colleague{id: s.statement(t, employee, through), token: token}
+}
+
 func (s signatureFixture) get(t *testing.T, token, id string) map[string]any {
 	t.Helper()
 	for _, item := range s.e.expect(t, 200, "GET", "/api/v1/travel-statements", token, nil)["items"].([]any) {
@@ -340,5 +355,55 @@ func TestStatementListFiltersOnTheSignature(t *testing.T) {
 	_ = json.Unmarshal(rec.Body.Bytes(), &out)
 	if msg, _ := out["message"].(string); !strings.Contains(msg, "ungültig") {
 		t.Fatalf("error = %v, want a German message naming the signature filter", out)
+	}
+}
+
+// Story: fahrtkosten-unterschrift: Unterschrift ohne Netz
+func TestSignatureSentLaterKeepsTheDayOfSigning(t *testing.T) {
+	s := newSignatureFixture(t)
+	e, fx := s.e, s.fx
+	id := s.statement(t, fx.EmployeeID, "approved")
+	path := "/api/v1/travel-statements/" + id + "/sign"
+	field := fx.Tokens["field"]
+	e.exec(t, `UPDATE travel_statements SET approved_at=now() - interval '5 days' WHERE id=$1`, id)
+
+	// A time before the approval or in the future cannot be true; it counts as now.
+	future := time.Now().Add(48 * time.Hour).Format(time.RFC3339)
+	signed := e.expect(t, 200, "POST", path, field, map[string]any{"signature": testSignature, "timestamp": future})
+	if !strings.HasPrefix(signed["signedAt"].(string), time.Now().Format("2006-01-02")) {
+		t.Fatalf("signedAt with a future timestamp = %v, want today", signed["signedAt"])
+	}
+
+	other := s.statementFor(t, "approved")
+	e.exec(t, `UPDATE travel_statements SET approved_at=now() - interval '5 days' WHERE id=$1`, other.id)
+	early := time.Now().Add(-10 * 24 * time.Hour).Format(time.RFC3339)
+	signed = e.expect(t, 200, "POST", "/api/v1/travel-statements/"+other.id+"/sign", other.token,
+		map[string]any{"signature": testSignature, "timestamp": early})
+	if !strings.HasPrefix(signed["signedAt"].(string), time.Now().Format("2006-01-02")) {
+		t.Fatalf("signedAt with a timestamp before the approval = %v, want today", signed["signedAt"])
+	}
+
+	third := s.statementFor(t, "approved")
+	e.exec(t, `UPDATE travel_statements SET approved_at=now() - interval '5 days' WHERE id=$1`, third.id)
+	offline := time.Now().Add(-48 * time.Hour)
+	signed = e.expect(t, 200, "POST", "/api/v1/travel-statements/"+third.id+"/sign", third.token,
+		map[string]any{"signature": testSignature, "timestamp": offline.Format(time.RFC3339)})
+	if !strings.HasPrefix(signed["signedAt"].(string), offline.Format("2006-01-02")) {
+		t.Fatalf("signedAt of a signature taken offline = %v, want %s", signed["signedAt"], offline.Format("2006-01-02"))
+	}
+}
+
+// Retrying a signature the server already took, with the same Idempotency-Key,
+// answers the first response instead of a conflict.
+func TestSigningTwiceWithTheSameKeyIsHarmless(t *testing.T) {
+	s := newSignatureFixture(t)
+	e, fx := s.e, s.fx
+	id := s.statement(t, fx.EmployeeID, "approved")
+	path := "/api/v1/travel-statements/" + id + "/sign"
+	body := map[string]any{"signature": testSignature}
+	for i := 0; i < 2; i++ {
+		if got, out, _ := e.keyed(t, path, fx.Tokens["field"], "sign-1", body); got != 200 {
+			t.Fatalf("attempt %d: status %d: %v, want 200", i+1, got, out)
+		}
 	}
 }
