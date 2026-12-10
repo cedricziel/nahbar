@@ -225,6 +225,7 @@ var routes = []route{
 	{Method: "POST", Pattern: "/api/v1/visits/{id}/client-informed", Roles: officePDLTeamlead, Kind: "visit"},
 	{Method: "PUT", Pattern: "/api/v1/visits/{id}/hint", Roles: officePDLTeamlead, Kind: "visit"},
 	{Method: "PUT", Pattern: "/api/v1/visits/{id}/reschedule", Roles: officePDLTeamlead, Kind: "visit"},
+	{Method: "POST", Pattern: "/api/v1/visits/{id}/resolve-unplanned", Roles: officePDLTeamlead, Kind: "visit"},
 	{Method: "POST", Pattern: "/api/v1/visits", Roles: officePDL},
 	{Method: "POST", Pattern: "/api/v1/visits/{id}/cancel", Roles: officePDL, Kind: "visit"},
 	{Method: "PUT", Pattern: "/api/v1/visits/{id}/actual-times", Roles: officePDL, Kind: "visit"},

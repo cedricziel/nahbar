@@ -117,3 +117,102 @@ func TestUnplannedVisitCountsNeitherInUtilizationNorInConflicts(t *testing.T) {
 	h.e.expect(t, 200, "PUT", "/api/v1/visits/"+other+"/reschedule", h.fx.Tokens["office"],
 		map[string]any{"date": "2027-03-29", "startTime": "09:30", "endTime": "10:30"})
 }
+
+func TestOfficeKeepsAnUnplannedVisitOnTheHoliday(t *testing.T) {
+	h := newHolidayFixture(t)
+	id := h.unplanned(t)
+	out := h.e.expect(t, 200, "POST", "/api/v1/visits/"+id+"/resolve-unplanned", h.fx.Tokens["teamlead"], map[string]string{"action": "keep"})
+	if out["status"] != "planned" || out["replanReason"] != nil {
+		t.Fatalf("kept visit = %v, want a normal planned visit", out)
+	}
+	h.e.expect(t, 200, "POST", "/api/v1/schedule/publish", h.fx.Tokens["office"], map[string]string{"weekStart": easterWeek})
+	day := h.e.expect(t, 200, "GET", "/api/v1/visits?date="+easterWeek, h.fx.Tokens["field"], nil)
+	if items := day["items"].([]any); len(items) != 1 {
+		t.Fatalf("Petra's day plan after keep and publish = %v, want the visit", items)
+	}
+	items := utilizationItems(t, h.e.expect(t, 200, "GET", "/api/v1/utilization?month=2027-03", h.fx.Tokens["pdl"], nil))
+	assertNumber(t, "planned hours in March after keep", items["Erika Muster"]["plannedHours"], 2)
+	if got := h.e.expect(t, 200, "GET", "/api/v1/schedule?weekStart="+easterWeek, h.fx.Tokens["office"], nil); got["unplannedCount"] != 0.0 {
+		t.Errorf("unplannedCount after keep = %v, want 0", got["unplannedCount"])
+	}
+}
+
+func TestOfficeMovesAnUnplannedVisitToTuesday(t *testing.T) {
+	h := newHolidayFixture(t)
+	id := h.unplanned(t)
+	h.e.expect(t, 200, "PUT", "/api/v1/visits/"+id+"/reschedule", h.fx.Tokens["teamlead"],
+		map[string]any{"date": "2027-03-30", "startTime": "14:00", "endTime": "15:00"})
+	if got := h.e.scalar(t, `SELECT COALESCE(replan_reason, '-') || ' ' || to_char(planned_start, 'YYYY-MM-DD HH24:MI') FROM visits WHERE id=$1`, id); got != "- 2027-03-30 14:00" {
+		t.Errorf("moved visit = %q, want a normal visit on 30 March 14:00", got)
+	}
+	out := h.e.expect(t, 200, "GET", "/api/v1/schedule?weekStart="+easterWeek, h.fx.Tokens["office"], nil)
+	if out["unplannedCount"] != 0.0 {
+		t.Errorf("unplannedCount after the move = %v, want 0", out["unplannedCount"])
+	}
+	if got := weekDays(t, h.e, h.fx.Tokens["office"], easterWeek, h.series); !sameList(stringsOfInts(got), []string{"2"}) {
+		t.Errorf("series shows on weekdays %v, want only Tuesday", got)
+	}
+}
+
+func TestOfficeCancelsAnUnplannedVisitWithoutAFee(t *testing.T) {
+	h := newHolidayFixture(t)
+	id := h.unplanned(t)
+	h.e.expect(t, 200, "POST", "/api/v1/visits/"+id+"/resolve-unplanned", h.fx.Tokens["office"], map[string]string{"action": "cancel"})
+	if got := h.e.scalar(t, `SELECT status || '|' || status_reason || '|' || short_notice::text || '|' || COALESCE(replan_reason, '-') FROM visits WHERE id=$1`, id); got != "cancelled|Feiertag|false|-" {
+		t.Errorf("cancelled visit = %q, want cancelled with reason Feiertag, no short notice, no replan reason", got)
+	}
+	// Billing sees no outage for it.
+	if got := h.e.scalar(t, `SELECT count(*)::text FROM visits v WHERE v.id=$1 AND `+billableVisit, id); got != "0" {
+		t.Errorf("cancelled holiday visit is billable")
+	}
+	// The visit is gone from the week, not shown again as an unplanned series entry.
+	out := h.e.expect(t, 200, "GET", "/api/v1/schedule?weekStart="+easterWeek, h.fx.Tokens["office"], nil)
+	if out["unplannedCount"] != 0.0 || len(weekDays(t, h.e, h.fx.Tokens["office"], easterWeek, h.series)) != 0 {
+		t.Errorf("week after cancel: unplannedCount %v, series on %v, want neither", out["unplannedCount"], weekDays(t, h.e, h.fx.Tokens["office"], easterWeek, h.series))
+	}
+	// A later ensureVisits does not bring the visit back.
+	h.e.expect(t, 200, "PUT", "/api/v1/assignments/"+h.series, h.fx.Tokens["office"],
+		assignmentBody(h.fx, h.fx.EmployeeID, 1, "09:00", "10:00", map[string]any{"validFrom": "2027-03-22", "pattern": "weekly", "weekdays": []int{1}, "skipHolidays": true, "notes": "x"}))
+	if got := h.e.scalar(t, `SELECT count(*)::text FROM visits WHERE assignment_id=$1 AND planned_start::date='2027-03-29' AND status <> 'cancelled'`, h.series); got != "0" {
+		t.Errorf("visits on Ostermontag after a series edit = %s, want none: the office cancelled it", got)
+	}
+}
+
+func TestResolvingChecksTheRoleAndTheState(t *testing.T) {
+	h := newHolidayFixture(t)
+	id := h.unplanned(t)
+	h.e.expect(t, 403, "POST", "/api/v1/visits/"+id+"/resolve-unplanned", h.fx.Tokens["field"], map[string]string{"action": "keep"})
+	if _, reason := h.visitOn(t, easterWeek); reason != "holiday" {
+		t.Errorf("the visit is %q after Petra's refused attempt, want it still unplanned", reason)
+	}
+	h.e.expect(t, 400, "POST", "/api/v1/visits/"+id+"/resolve-unplanned", h.fx.Tokens["office"], map[string]string{"action": "later"})
+
+	normal, _ := h.visitOn(t, "2027-04-05")
+	out := h.e.expect(t, 409, "POST", "/api/v1/visits/"+normal+"/resolve-unplanned", h.fx.Tokens["office"], map[string]string{"action": "keep"})
+	if out["message"] != "Dieser Einsatz ist bereits geplant." {
+		t.Errorf("refusal = %v, want %q", out, "Dieser Einsatz ist bereits geplant.")
+	}
+}
+
+func TestResolvingAnUnplannedVisitIsInTheChangeHistory(t *testing.T) {
+	h := newHolidayFixture(t)
+	id := h.unplanned(t)
+	h.e.expect(t, 200, "POST", "/api/v1/visits/"+id+"/resolve-unplanned", h.fx.Tokens["teamlead"], map[string]string{"action": "cancel"})
+	var created, resolved bool
+	for _, entry := range items(t, h.e.expect(t, 200, "GET", "/api/v1/changes?entityId="+id, h.fx.Tokens["office"], nil)) {
+		if entry["action"] == "unplanned_cancel" && entry["actorName"] == "teamlead" {
+			resolved = true
+		}
+		for _, c := range append([]any{entry}, asList(entry["changes"])...) {
+			change := c.(map[string]any)
+			if change["op"] == "create" && change["entityId"] == id {
+				created = true
+			}
+		}
+	}
+	if !created || !resolved {
+		t.Errorf("history of the visit: created %v, resolved %v, want the creation and the cancel by teamlead", created, resolved)
+	}
+}
+
+func asList(v any) []any { l, _ := v.([]any); return l }

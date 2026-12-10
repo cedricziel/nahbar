@@ -83,7 +83,7 @@ func (e actionEnv) movePartner(p *partnerOfVisit, start, end, day time.Time, cli
 	if _, err := e.Q.Exec(e.Ctx, `
 		UPDATE visits SET planned_start=$1, planned_end=$2,
 		       rescheduled_from=COALESCE(rescheduled_from, planned_start::date),
-		       changed=(published_at IS NOT NULL)
+		       changed=(published_at IS NOT NULL), replan_reason=NULL
 		WHERE tenant_id=$3 AND id=$4`, start, end, e.Claims.TenantID, p.id); err != nil {
 		return nil, refuse(http.StatusInternalServerError, "could not reschedule visit")
 	}

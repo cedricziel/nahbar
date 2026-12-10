@@ -146,24 +146,87 @@ func TestStoryUngeplanterEinsatzVerborgen(t *testing.T) {
 	}
 }
 
-const feiertagPending = "resolving an unplanned visit is built in the next change step"
-
 // Story: planungsrhythmus: Feiertagseinsatz findet statt
 func TestStoryFeiertagseinsatzFindetStatt(t *testing.T) {
-	pending(t, feiertagPending)
+	w := newFeiertagWorld(t, 2)
+	v := w.unplanned(t)
+
+	res := w.resolve(t, w.nicole, http.StatusOK, v["id"].(string), "keep").object(t)
+	if res["status"] != "planned" || res["replanReason"] != nil {
+		t.Fatalf("kept visit = %v, want a normal planned visit", res)
+	}
+	w.publishWeek(t)
+	seen := planFind(w.petraSees(t, ostermontag), v["id"].(string))
+	if seen == nil || seen["publishState"] != "published" {
+		t.Fatalf("Petra sees %v after the week was published, want the visit", seen)
+	}
+	if got, want := w.petraMarchHours(t), w.marchHoursBefore+2; got != want {
+		t.Fatalf("planned hours of Petra in March = %v, want %v: the 22nd and Ostermontag count for her now", got, want)
+	}
+	if got := w.unplannedCount(t); got != 0 {
+		t.Fatalf("the week head counts %v unplanned visits after keep, want 0", got)
+	}
 }
 
 // Story: planungsrhythmus: Feiertagseinsatz verschieben
 func TestStoryFeiertagseinsatzVerschieben(t *testing.T) {
-	pending(t, feiertagPending)
+	w := newFeiertagWorld(t, 3)
+	v := w.unplanned(t)
+
+	w.nicole.must(t, http.StatusOK, "PUT", "/api/v1/visits/"+v["id"].(string)+"/reschedule",
+		map[string]any{"date": "2027-03-30", "startTime": "14:00", "endTime": "15:00"})
+
+	moved := w.visitOn(t, w.office, "2027-03-30")
+	if moved == nil || moved["id"] != v["id"] || moved["replanReason"] != nil || moved["employeeId"] != w.petra.employeeID {
+		t.Fatalf("visit on 30 March = %v, want the moved visit as a normal visit of Petra", moved)
+	}
+	if start, end := planTimes(t, moved); start.In(time.Local).Format("15:04") != "14:00" || end.In(time.Local).Format("15:04") != "15:00" {
+		t.Fatalf("moved visit runs %v to %v, want 14:00 to 15:00", start, end)
+	}
+	if left := w.visitOn(t, w.office, ostermontag); left != nil {
+		t.Fatalf("Ostermontag still holds %v", left)
+	}
+	if got := w.unplannedCount(t); got != 0 {
+		t.Fatalf("the week head counts %v unplanned visits after the move, want 0", got)
+	}
 }
 
 // Story: planungsrhythmus: Feiertagseinsatz absagen
 func TestStoryFeiertagseinsatzAbsagen(t *testing.T) {
-	pending(t, feiertagPending)
+	w := newFeiertagWorld(t, 4)
+	v := w.unplanned(t)
+
+	w.resolve(t, w.nicole, http.StatusOK, v["id"].(string), "cancel")
+
+	got := w.office.must(t, http.StatusOK, "GET", "/api/v1/visits/"+v["id"].(string), nil).object(t)
+	if got["status"] != "cancelled" || got["statusReason"] != "Feiertag" || got["shortNotice"] == true {
+		t.Fatalf("cancelled visit = %v, want status cancelled, reason Feiertag and no short notice", got)
+	}
+	query := fmt.Sprintf("clientId=%s&periodStart=2027-03-01&periodEnd=2027-03-31", w.clientID)
+	if preview := w.office.must(t, http.StatusOK, "GET", "/api/v1/invoices/billable?"+query, nil).object(t); preview["visitCount"] != float64(0) {
+		t.Fatalf("billing preview of March = %v, want neither the visit nor a cancellation fee", preview)
+	}
+
+	nicole := w.nicole.must(t, http.StatusOK, "GET", "/api/v1/me", nil).object(t)["name"]
+	var found map[string]any
+	for _, entry := range w.office.must(t, http.StatusOK, "GET", "/api/v1/changes?entityId="+v["id"].(string), nil).items(t) {
+		if entry["action"] == "unplanned_cancel" {
+			found = entry
+		}
+	}
+	if found == nil || found["actorName"] != nicole {
+		t.Fatalf("change history of the visit holds %v, want the cancellation (unplanned_cancel) by %v", found, nicole)
+	}
 }
 
 // Story: planungsrhythmus: Feldkraft darf nicht auflösen
 func TestStoryFeldkraftDarfNichtAufloesen(t *testing.T) {
-	pending(t, feiertagPending)
+	w := newFeiertagWorld(t, 5)
+	v := w.unplanned(t)
+
+	w.resolve(t, w.petra, http.StatusForbidden, v["id"].(string), "keep")
+
+	if again := w.unplanned(t); again["id"] != v["id"] {
+		t.Fatalf("visit after Petra's attempt = %v, want the same unplanned visit", again)
+	}
 }
