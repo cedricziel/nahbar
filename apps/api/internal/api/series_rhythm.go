@@ -5,15 +5,16 @@ import (
 )
 
 // seriesRunsIn reports whether a series with the rhythm runs in the week that
-// starts on the Monday week. A 14-day series runs in its anchor week and every
-// second week from there, also backwards. The parity counts the days between
-// the two Mondays, not ISO week numbers, so a year with 53 weeks causes no jump.
+// starts on the Monday week. A series every Nth week runs in its anchor week
+// and every Nth week from there, also backwards. The count uses the days
+// between the two Mondays, not ISO week numbers, so a year with 53 weeks
+// causes no jump.
 func seriesRunsIn(week time.Time, intervalWeeks int, anchor time.Time) bool {
 	if intervalWeeks <= 1 || anchor.IsZero() {
 		return true
 	}
 	weeks := daysBetween(anchor, week) / 7
-	return weeks%2 == 0
+	return (weeks%intervalWeeks+intervalWeeks)%intervalWeeks == 0
 }
 
 // seriesShareWeeks reports whether two series can run in the same week: one of
