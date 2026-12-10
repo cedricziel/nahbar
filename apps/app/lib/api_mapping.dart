@@ -1084,17 +1084,41 @@ BoardRow _boardRowFromJson(Json row) {
   );
 }
 
+BoardSuggestion boardSuggestionFromJson(Json cell) => BoardSuggestion(
+  employeeId: cell.text('employeeId'),
+  weekA: cell['week'] == 'a',
+  weekday: cell.integer('weekday'),
+  rank: cell.integer('rank'),
+  start: cell.text('start'),
+  end: cell.text('end'),
+  fits: cell['fits'] == true,
+  detourKm: (cell['detourKm'] as num?)?.toDouble(),
+  detourMinutes: (cell['detourMinutes'] as num?)?.toInt(),
+  remainingHours: cell.decimal('remainingHours'),
+  conflicts: _strings(cell['conflicts']),
+  warnings: _strings(cell['warnings']),
+  reasons: _strings(cell['reasons']),
+);
+
+List<BoardCard> _boardCardsFromJson(Json body) => [
+  for (final card in body.rows('demand'))
+    BoardCard(
+      demand: openDemandFromJson(card),
+      draggable: card['draggable'] == true,
+    ),
+];
+
+/// The `board` of an answer of a route that changes the plan.
+BoardChanges boardChangesFromJson(Json body) => BoardChanges(
+  rows: body.rows('rows').map(_boardRowFromJson).toList(),
+  demand: _boardCardsFromJson(body),
+);
+
 BoardReport boardReportFromJson(Json body) => BoardReport(
   weekA: (body['weekA'] as Json).day('start'),
   weekB: (body['weekB'] as Json).day('start'),
   rows: body.rows('rows').map(_boardRowFromJson).toList(),
-  demand: [
-    for (final card in body.rows('demand'))
-      BoardCard(
-        demand: openDemandFromJson(card),
-        draggable: card['draggable'] == true,
-      ),
-  ],
+  demand: _boardCardsFromJson(body),
   hiddenWeekendVisits: body.integer('hiddenWeekendVisits'),
   teams: _strings(body['teams']),
   locations: _strings(body['locations']),

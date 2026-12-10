@@ -168,6 +168,123 @@ class BoardCard {
   }
 }
 
+/// How a cell judges a card: where the visit would start and end, what speaks
+/// against it and for it. A cell that does not [fits] is blocked, named by
+/// [conflicts]; [warnings] ask for "Trotzdem anlegen".
+class BoardSuggestion {
+  const BoardSuggestion({
+    required this.employeeId,
+    required this.weekA,
+    required this.weekday,
+    required this.rank,
+    required this.start,
+    required this.end,
+    required this.fits,
+    this.detourKm,
+    this.detourMinutes,
+    this.remainingHours = 0,
+    this.conflicts = const [],
+    this.warnings = const [],
+    this.reasons = const [],
+  });
+
+  final String employeeId;
+  final bool weekA;
+
+  /// 1 = Monday.
+  final int weekday;
+
+  /// 1 for the best cell, 0 for a cell that is blocked.
+  final int rank;
+  final String start;
+  final String end;
+  final bool fits;
+  final double? detourKm;
+  final int? detourMinutes;
+  final double remainingHours;
+  final List<String> conflicts;
+  final List<String> warnings;
+  final List<String> reasons;
+
+  /// The key of the cell the suggestion is for, as the cells name themselves.
+  String get cellKey => boardCellKey(employeeId, weekA, weekday);
+}
+
+String boardCellKey(String employeeId, bool weekA, int weekday) =>
+    '$employeeId-${weekA ? 'a' : 'b'}-$weekday';
+
+/// The rows and cards a route that changes the plan answers with.
+class BoardChanges {
+  const BoardChanges({required this.rows, required this.demand});
+
+  /// The rows of the carers that were touched.
+  final List<BoardRow> rows;
+
+  /// All open cards.
+  final List<BoardCard> demand;
+}
+
+/// What a card dropped on a cell asks for: the rhythm (1 = every week, 2 = one
+/// week in two, starting in the week of the cell) and the start time.
+class BoardDrop {
+  const BoardDrop({
+    required this.card,
+    required this.row,
+    required this.weekA,
+    required this.weekday,
+    required this.intervalWeeks,
+    this.start,
+  });
+
+  final BoardCard card;
+  final BoardRow row;
+  final bool weekA;
+  final int weekday;
+  final int intervalWeeks;
+
+  /// A start time the user chose; null while the board proposes one.
+  final String? start;
+
+  /// Only a weekly demand offers the choice of the rhythm.
+  bool get choosesRhythm => card.demand.demand.intervalWeeks == 1;
+
+  BoardDrop copyWith({int? intervalWeeks, String? start}) => BoardDrop(
+    card: card,
+    row: row,
+    weekA: weekA,
+    weekday: weekday,
+    intervalWeeks: intervalWeeks ?? this.intervalWeeks,
+    start: start ?? this.start,
+  );
+
+  /// The first day the series takes place: the weekday of the cell, in the
+  /// weeks the rhythm counts, from [from] on. [weekAStart] is the Monday of
+  /// week A.
+  DateTime firstDay(DateTime weekAStart, DateTime from) {
+    final monday = intervalWeeks == 1 || weekA
+        ? weekAStart
+        : _plusDays(weekAStart, 7);
+    var day = _plusDays(monday, weekday - 1);
+    final step = 7 * intervalWeeks;
+    while (day.isBefore(from)) {
+      day = _plusDays(day, step);
+    }
+    return day;
+  }
+
+  /// The series is valid from today, or from week A if that lies ahead, so
+  /// that the card counts as planned in week A.
+  DateTime validFrom(DateTime weekAStart, DateTime today) =>
+      weekAStart.isAfter(today) ? weekAStart : today;
+
+  /// The Monday of the week the series starts in, for a 14-day rhythm.
+  DateTime anchorWeek(DateTime weekAStart) =>
+      weekA ? weekAStart : _plusDays(weekAStart, 7);
+}
+
+DateTime _plusDays(DateTime day, int days) =>
+    DateTime(day.year, day.month, day.day + days);
+
 class BoardQuery {
   const BoardQuery({
     required this.week,
@@ -217,6 +334,21 @@ class BoardReport {
   final int hiddenWeekendVisits;
   final List<String> teams;
   final List<String> locations;
+
+  /// The report with the rows of [changes] in place of those of the same
+  /// carers and its cards in place of the open ones.
+  BoardReport withChanges(BoardChanges changes) {
+    final changed = {for (final row in changes.rows) row.employeeId: row};
+    return BoardReport(
+      weekA: weekA,
+      weekB: weekB,
+      rows: [for (final row in rows) changed[row.employeeId] ?? row],
+      demand: changes.demand,
+      hiddenWeekendVisits: hiddenWeekendVisits,
+      teams: teams,
+      locations: locations,
+    );
+  }
 }
 
 /// The board computed from the local employees and series, for the demo

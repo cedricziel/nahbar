@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -147,7 +148,12 @@ final _melanie = _row(
 
 typedef _Env = ({AppState state, List<RequestOptions> requests});
 
-Future<_Env> _connect({bool fail = false, bool withDemand = true}) async {
+Future<_Env> _connect({
+  bool fail = false,
+  bool withDemand = true,
+  List<Map<String, dynamic>>? rows,
+  Map<String, dynamic>? Function(RequestOptions request)? answer,
+}) async {
   final requests = <RequestOptions>[];
   final dio = Dio();
   dio.interceptors.add(
@@ -167,39 +173,47 @@ Future<_Env> _connect({bool fail = false, bool withDemand = true}) async {
             ),
           );
         }
-        final Map<String, dynamic> data = switch (request.path) {
-          '/auth/login' => {'token': 'token'},
-          '/me' => {
-            'id': 'user',
-            'name': 'Sabine Weber',
-            'email': 'demo@matthias.de',
-            ...meAccess('office'),
-            'tenantId': 'tenant',
-            'tenantName': 'Testbetrieb',
-            'team': '',
-          },
-          '/utilization/board' => {
-            'weekA': {'start': '2027-01-04', 'isoWeek': 1},
-            'weekB': {'start': '2027-01-11', 'isoWeek': 2},
-            'rows': [_petra, _sandra, _melanie],
-            'demand': [
-              if (withDemand) ...[
-                _card('s1', 'Helga Schneider', 'vormittags', draggable: true),
-                _card(
-                  's2',
-                  'Frau Meier',
-                  'abends',
-                  draggable: false,
-                  rhythm: 'daily',
-                ),
-              ],
-            ],
-            'hiddenWeekendVisits': 1,
-            'teams': ['Team A'],
-            'locations': <String>[],
-          },
-          _ => {'items': []},
-        };
+        final custom = answer?.call(request);
+        final Map<String, dynamic> data =
+            custom ??
+            switch (request.path) {
+              '/auth/login' => {'token': 'token'},
+              '/me' => {
+                'id': 'user',
+                'name': 'Sabine Weber',
+                'email': 'demo@matthias.de',
+                ...meAccess('office'),
+                'tenantId': 'tenant',
+                'tenantName': 'Testbetrieb',
+                'team': '',
+              },
+              '/utilization/board' => {
+                'weekA': {'start': '2027-01-04', 'isoWeek': 1},
+                'weekB': {'start': '2027-01-11', 'isoWeek': 2},
+                'rows': rows ?? [_petra, _sandra, _melanie],
+                'demand': [
+                  if (withDemand) ...[
+                    _card(
+                      's1',
+                      'Helga Schneider',
+                      'vormittags',
+                      draggable: true,
+                    ),
+                    _card(
+                      's2',
+                      'Frau Meier',
+                      'abends',
+                      draggable: false,
+                      rhythm: 'daily',
+                    ),
+                  ],
+                ],
+                'hiddenWeekendVisits': 1,
+                'teams': ['Team A'],
+                'locations': <String>[],
+              },
+              _ => {'items': []},
+            };
         handler.resolve(Response(requestOptions: request, data: data));
       },
     ),
@@ -211,7 +225,56 @@ Future<_Env> _connect({bool fail = false, bool withDemand = true}) async {
   return (state: state, requests: requests);
 }
 
-Future<void> _pump(WidgetTester tester, _Env env, double width) async {
+Future<_Env?> _connectWith(
+  Map<String, dynamic> check,
+  Map<String, dynamic> petraAfter,
+  List<Map<String, dynamic>>? rows,
+) => _connect(
+  rows: rows,
+  answer: (request) => switch ((request.method, request.path)) {
+    ('POST', '/utilization/board/suggestions') => {
+      'cells': [check],
+    },
+    ('POST', '/clients/c-Helga Schneider/care-demand/series') => {
+      'items': [
+        {
+          'id': 'new1',
+          'clientId': 'c-Helga Schneider',
+          'clientName': 'Helga Schneider',
+          'employeeId': 'p1',
+          'weekday': 2,
+          'startTime': '10:15',
+          'endTime': '12:15',
+          'validFrom': '2027-01-04',
+          'intervalWeeks': 1,
+        },
+      ],
+      'warnings': <String>[],
+      'board': {
+        'rows': [petraAfter],
+        'demand': [
+          _card(
+            's2',
+            'Frau Meier',
+            'abends',
+            draggable: false,
+            rhythm: 'daily',
+          ),
+        ],
+        'hiddenWeekendVisits': 0,
+      },
+    },
+    ('DELETE', '/assignments/new1') => <String, dynamic>{},
+    _ => null,
+  },
+);
+
+Future<void> _pump(
+  WidgetTester tester,
+  _Env env,
+  double width, {
+  DateTime? now,
+}) async {
   tester.view.physicalSize = Size(width, 4000);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -224,6 +287,7 @@ Future<void> _pump(WidgetTester tester, _Env env, double width) async {
           body: PlanningBoardPage(
             state: env.state,
             initialWeek: DateTime(2027, 1, 4),
+            now: () => now ?? DateTime(2026, 12, 10),
           ),
         ),
       ),
@@ -378,6 +442,305 @@ void main() {
       find.text('Die Planungstafel konnte nicht geladen werden.'),
       findsOne,
     );
+  });
+
+  group('laying a card into a cell', () {
+    final petraAfter = _row(
+      'p1',
+      'Petra Pfeiffer',
+      soll: 20,
+      a: 19,
+      b: 19,
+      level: 'under',
+      plusMinus: -2,
+      visitsA: {
+        2: [
+          _visit('Frau Meier', '08:00', '10:00', 2),
+          _visit('Helga Schneider', '10:15', '12:15', 2),
+        ],
+      },
+    );
+
+    Map<String, dynamic> suggestion({
+      bool fits = true,
+      List<String> conflicts = const [],
+      List<String> warnings = const [],
+    }) => {
+      'employeeId': 'p1',
+      'week': 'a',
+      'weekday': 2,
+      'rank': fits ? 1 : 0,
+      'start': fits ? '10:15' : '',
+      'end': fits ? '12:15' : '',
+      'fits': fits,
+      'detourKm': 4.0,
+      'detourMinutes': 8,
+      'distanceSource': 'haversine',
+      'remainingHours': 3,
+      'conflicts': conflicts,
+      'warnings': warnings,
+      'reasons': ['passt 10:15–12:15'],
+    };
+
+    Future<_Env> connect({
+      Map<String, dynamic>? check,
+      List<Map<String, dynamic>>? rows,
+    }) async => (await _connectWith(check ?? suggestion(), petraAfter, rows))!;
+
+    Future<void> dragCardOnto(WidgetTester tester, String cell) async {
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byKey(const Key('drag-s1'))),
+      );
+      await tester.pump();
+      await gesture.moveBy(const Offset(0, 40));
+      await tester.pump();
+      await gesture.moveTo(tester.getCenter(find.byKey(Key(cell))));
+      await tester.pump();
+      await gesture.up();
+      await tester.pumpAndSettle();
+    }
+
+    int boardLoads(_Env env) => env.requests
+        .where((r) => r.path == '/utilization/board' && r.method == 'GET')
+        .length;
+
+    // Story: auslastungsplanung: Karte in die vorgeschlagene Zelle ziehen
+    // Story: auslastungsplanung: Wöchentlich in Woche A und B
+    testWidgets('drag, confirm and the board changes without reloading', (
+      tester,
+    ) async {
+      final env = await tester.runAsync(connect) as _Env;
+      await _pump(tester, env, 1280);
+
+      await dragCardOnto(tester, 'cell-p1-a-2');
+
+      expect(find.byKey(const Key('drop-bar')), findsOne);
+      expect(find.text('Helga Schneider · vormittags'), findsWidgets);
+      expect(find.text('Beginn 10:15 – 12:15'), findsOne);
+      expect(
+        tester.widget<Text>(find.byKey(const Key('drop-first-day'))).data,
+        'Erster Termin Dienstag, 05.01.2027',
+      );
+      final check = env.requests.lastWhere(
+        (r) => r.path == '/utilization/board/suggestions',
+      );
+      expect(check.data, {
+        'slotId': 's1',
+        'week': '2027-01-04',
+        'cell': {'employeeId': 'p1', 'week': 'a', 'weekday': 2},
+        'intervalWeeks': 1,
+      });
+
+      await tester.tap(find.byKey(const Key('drop-confirm')));
+      await tester.pumpAndSettle();
+
+      final post = env.requests.lastWhere(
+        (r) => r.method == 'POST' && r.path.endsWith('/care-demand/series'),
+      );
+      expect(post.queryParameters, {'board': '2027-01-04'});
+      expect(post.data, {
+        'slotId': 's1',
+        'employeeId': 'p1',
+        'serviceTypeId': null,
+        'weekdays': [2],
+        'startTime': '10:15',
+        'endTime': '12:15',
+        'validFrom': '2027-01-04',
+        'intervalWeeks': 1,
+      });
+      expect(find.byKey(const Key('drop-bar')), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('cell-p1-a-2')),
+          matching: find.text('Helga Schneider · 2,0 · 10:15–12:15'),
+        ),
+        findsOne,
+      );
+      expect(
+        tester.widget<StatusChip>(find.byKey(const Key('plusminus-p1'))).label,
+        '−2,0 Std.',
+      );
+      expect(find.byKey(const Key('card-summary-s1')), findsNothing);
+      expect(boardLoads(env), 1, reason: 'the board is not loaded again');
+
+      await tester.tap(find.text('Rückgängig'));
+      await tester.pumpAndSettle();
+      expect(
+        env.requests.any(
+          (r) => r.method == 'DELETE' && r.path == '/assignments/new1',
+        ),
+        isTrue,
+      );
+      expect(boardLoads(env), 2, reason: 'undoing loads the board again');
+    });
+
+    testWidgets('a tap picks the card up and a tap on a cell drops it', (
+      tester,
+    ) async {
+      final env = await tester.runAsync(connect) as _Env;
+      await _pump(tester, env, 1280);
+
+      await tester.tap(find.byKey(const Key('pick-s1')));
+      await tester.pump();
+      expect(find.byKey(const Key('pick-hint')), findsOne);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+      expect(find.byKey(const Key('pick-hint')), findsNothing);
+
+      await tester.tap(find.byKey(const Key('pick-s1')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('cell-p1-a-2')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('drop-bar')), findsOne);
+
+      await tester.tap(find.byKey(const Key('drop-cancel')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('drop-bar')), findsNothing);
+      expect(find.byKey(const Key('card-summary-s1')), findsOne);
+    });
+
+    testWidgets('the keyboard picks the card and chooses the cell', (
+      tester,
+    ) async {
+      final env = await tester.runAsync(connect) as _Env;
+      await _pump(tester, env, 1280);
+
+      Future<void> activate(Finder finder) async {
+        final element = tester.element(
+          find.descendant(of: finder, matching: find.byType(Semantics)).first,
+        );
+        Focus.of(element).requestFocus();
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pump();
+      }
+
+      await activate(find.byKey(const Key('pick-s1')));
+      expect(find.byKey(const Key('pick-hint')), findsOne);
+      await activate(
+        find.descendant(
+          of: find.byKey(const Key('cell-p1-a-2')),
+          matching: find.byType(InkWell),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('drop-bar')), findsOne);
+    });
+
+    // Story: auslastungsplanung: Überschneidung verhindert das Anlegen
+    testWidgets('a conflict blocks the drop and nothing is planned', (
+      tester,
+    ) async {
+      final env = (await tester.runAsync(
+        () => connect(
+          check: suggestion(
+            fits: false,
+            conflicts: ['Petra ist um 09:00 schon eingeplant'],
+          ),
+        ),
+      ))!;
+      await _pump(tester, env, 1280);
+      await dragCardOnto(tester, 'cell-p1-a-2');
+
+      expect(find.text('Petra ist um 09:00 schon eingeplant'), findsOne);
+      expect(
+        tester
+            .widget<FilledButton>(find.byKey(const Key('drop-confirm')))
+            .onPressed,
+        isNull,
+      );
+      await tester.tap(find.byKey(const Key('drop-cancel')));
+      await tester.pumpAndSettle();
+      expect(
+        env.requests.any((r) => r.path.endsWith('/care-demand/series')),
+        isFalse,
+      );
+      expect(find.byKey(const Key('card-summary-s1')), findsOne);
+    });
+
+    // Story: auslastungsplanung: Ausgeschlossene Kraft
+    testWidgets('a warning asks for "Trotzdem anlegen"', (tester) async {
+      final env = (await tester.runAsync(
+        () => connect(
+          check: suggestion(
+            warnings: ['Der Kunde möchte diese Betreuungskraft nicht'],
+          ),
+        ),
+      ))!;
+      await _pump(tester, env, 1280);
+      await dragCardOnto(tester, 'cell-p1-a-2');
+
+      expect(
+        find.text('Der Kunde möchte diese Betreuungskraft nicht'),
+        findsOne,
+      );
+      expect(find.text('Trotzdem anlegen'), findsOne);
+      expect(
+        env.requests.any((r) => r.path.endsWith('/care-demand/series')),
+        isFalse,
+      );
+      await tester.tap(find.text('Trotzdem anlegen'));
+      await tester.pumpAndSettle();
+      expect(
+        env.requests.any((r) => r.path.endsWith('/care-demand/series')),
+        isTrue,
+      );
+    });
+
+    // Story: auslastungsplanung: 14-tägig in der gewählten Woche
+    testWidgets('"nur diese Woche" plans one week in two from the cell week', (
+      tester,
+    ) async {
+      final env = await tester.runAsync(connect) as _Env;
+      await _pump(tester, env, 1280);
+      await dragCardOnto(tester, 'cell-p1-a-2');
+
+      await tester.tap(find.text('nur diese Woche'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('drop-confirm')));
+      await tester.pumpAndSettle();
+
+      final post = env.requests.lastWhere(
+        (r) => r.path.endsWith('/care-demand/series'),
+      );
+      expect((post.data as Map)['intervalWeeks'], 2);
+      expect((post.data as Map)['anchorWeek'], '2027-01-04');
+      expect(
+        env.requests
+            .where((r) => r.path == '/utilization/board/suggestions')
+            .last
+            .data,
+        containsPair('intervalWeeks', 2),
+      );
+    });
+
+    // Story: auslastungsplanung: Teamleitung plant nur ihr Team
+    testWidgets('a carer of another team takes no card', (tester) async {
+      final env = (await tester.runAsync(
+        () => connect(
+          rows: [
+            {..._petra, 'editable': false},
+            _sandra,
+          ],
+        ),
+      ))!;
+      await _pump(tester, env, 1280);
+
+      await tester.tap(find.byKey(const Key('pick-s1')));
+      await tester.pump();
+      await tester.tap(
+        find.byKey(const Key('cell-p1-a-2')),
+        warnIfMissed: false,
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('drop-bar')), findsNothing);
+      expect(
+        env.requests.any((r) => r.path == '/utilization/board/suggestions'),
+        isFalse,
+      );
+    });
   });
 
   testWidgets('says so without open demand', (tester) async {

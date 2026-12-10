@@ -41,7 +41,7 @@ Jede Gruppe ist ein PR mit weniger als etwa 500 Zeilen.
 - [ ] 4.1 `POST /clients/{id}/care-demand/series` nimmt `intervalWeeks` (1 oder 2, nur bei wöchentlichem oder 14-tägigem Bedarf, sonst 422) und `?board=`; Verifikation: Story-Tests „Wöchentlich in Woche A und B“, „14-tägig in der gewählten Woche“, „Wöchentlicher Bedarf nur in einer Woche“
 - [ ] 4.2 Lückensuche: fester Beginn, Zeitfenster, 08:00–18:00; Fahrzeit = km / 30 km/h, auf 5 Minuten aufgerundet; Verifikation: Unit-Tabellentest mit leerem Tag, Lücke zwischen zwei Besuchen, zu kleiner Lücke, Fenster ohne Platz und Fenstergrenze
 - [ ] 4.3 Konflikte sperren, Warnungen brauchen „Trotzdem anlegen“; Verifikation: Story-Tests „Überschneidung verhindert das Anlegen“, „Ausgeschlossene Kraft“, „Befristung und Abwesenheit“, „Teamleitung plant nur ihr Team“, „Matthias plant alle Teams“
-- [ ] 4.4 App: Ziehen und Ablegen, Bestätigungsleiste mit Beginn, Rhythmus, erstem Datum und Warnungen, „Rückgängig“; Auswahl per Tippen und Tastatur; Zeilen und Karten aus der Antwort ersetzen; Verifikation: Widget-Test für Ziehen, Tippen und Tastatur, Plus/Minus ändert sich ohne Neuladen
+- [x] 4.4 App: Ziehen und Ablegen, Bestätigungsleiste mit Beginn, Rhythmus, erstem Datum und Warnungen, „Rückgängig“; Auswahl per Tippen und Tastatur; Zeilen und Karten aus der Antwort ersetzen; Verifikation: Widget-Test für Ziehen, Tippen und Tastatur, Plus/Minus ändert sich ohne Neuladen
 
 ## 5. Eintrag verschieben
 

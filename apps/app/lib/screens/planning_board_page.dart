@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
+import '../api_client.dart' show ApiError;
 import '../api_mapping.dart' show apiDate;
 import '../app_state.dart';
+import '../models.dart' show Assignment, timeDe;
 import '../csv_export.dart';
 import '../download.dart';
 import '../filter_bar.dart';
+import '../open_demand_model.dart';
 import '../planning_board.dart';
 import '../planning_board_model.dart';
 import '../theme.dart';
@@ -28,9 +32,13 @@ class PlanningBoardPage extends StatefulWidget {
     this.initialWeek,
     this.initialTeam = '',
     this.initialLocation = '',
+    this.now = DateTime.now,
   });
 
   static const path = '/utilization/board';
+
+  /// The clock; tests set their own.
+  final DateTime Function() now;
 
   /// Defaults to the app-wide state; tests pass their own.
   final AppState? state;
@@ -67,6 +75,16 @@ class _PlanningBoardPageState extends State<PlanningBoardPage> {
   bool _listShowsCarers = true;
   bool _listWeekA = true;
   int _generation = 0;
+
+  /// The card picked up, by drag, tap or key, and the drop it is asked to
+  /// confirm; [_check] is the answer of the server to that drop.
+  BoardCard? _picked;
+  BoardDrop? _drop;
+  BoardSuggestion? _check;
+  bool _checking = false;
+  bool _saving = false;
+  List<String> _problems = const [];
+  int _checkGeneration = 0;
 
   AppState get _state => widget.state ?? appState;
 
@@ -105,6 +123,146 @@ class _PlanningBoardPageState extends State<PlanningBoardPage> {
         _loading = false;
       });
     }
+  }
+
+  DateTime get _today {
+    final now = widget.now();
+    return DateTime(now.year, now.month, now.day);
+  }
+
+  void _pick(BoardCard card) => setState(() {
+    _picked = identical(_picked, card) ? null : card;
+    _drop = null;
+  });
+
+  void _cancel() => setState(() {
+    _picked = null;
+    _drop = null;
+    _check = null;
+    _problems = const [];
+  });
+
+  void _dropOn(BoardRow row, bool weekA, int weekday) {
+    final card = _picked;
+    if (card == null) return;
+    setState(() {
+      _drop = BoardDrop(
+        card: card,
+        row: row,
+        weekA: weekA,
+        weekday: weekday,
+        intervalWeeks: card.demand.demand.intervalWeeks == 2 ? 2 : 1,
+      );
+      _picked = null;
+    });
+    _recheck();
+  }
+
+  /// Asks how the cell of the drop judges the card, with the rhythm and start
+  /// the drop has now.
+  Future<void> _recheck() async {
+    final drop = _drop;
+    if (drop == null) return;
+    final generation = ++_checkGeneration;
+    setState(() {
+      _checking = true;
+      _check = null;
+      _problems = const [];
+    });
+    try {
+      final cells = await _state.boardSuggestions(
+        slotId: drop.card.demand.slotId ?? '',
+        week: _weekA,
+        cell: (
+          employeeId: drop.row.employeeId,
+          weekA: drop.weekA,
+          weekday: drop.weekday,
+        ),
+        intervalWeeks: drop.intervalWeeks,
+        start: drop.start,
+      );
+      if (!mounted || generation != _checkGeneration) return;
+      setState(() {
+        _check = cells.isEmpty ? null : cells.first;
+        _checking = false;
+      });
+    } catch (failure) {
+      if (!mounted || generation != _checkGeneration) return;
+      setState(() {
+        _problems = [failure is ApiError ? failure.message : '$failure'];
+        _checking = false;
+      });
+    }
+  }
+
+  void _pickStart(TimeOfDay chosen) {
+    final drop = _drop;
+    if (drop == null) return;
+    final text = timeDe(DateTime(0, 1, 1, chosen.hour, chosen.minute));
+    setState(() => _drop = drop.copyWith(start: text));
+    _recheck();
+  }
+
+  Future<void> _confirm() async {
+    final drop = _drop;
+    final check = _check;
+    final report = _report;
+    if (drop == null || check == null || report == null) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final weekA = report.weekA;
+    setState(() {
+      _saving = true;
+      _problems = const [];
+    });
+    try {
+      final answer = await _state.dropBoardCard(
+        drop.card,
+        CareSeriesChoice(
+          slotId: drop.card.demand.slotId,
+          employeeId: drop.row.employeeId,
+          weekdays: [drop.weekday],
+          start: check.start,
+          end: check.end,
+          validFrom: drop.validFrom(weekA, _today),
+          anchorWeek: drop.intervalWeeks == 2 ? drop.anchorWeek(weekA) : null,
+          intervalWeeks: drop.intervalWeeks,
+        ),
+        weekA,
+      );
+      if (!mounted) return;
+      final changes = answer?.board;
+      setState(() {
+        _saving = false;
+        _drop = null;
+        _check = null;
+        if (changes != null) _report = report.withChanges(changes);
+      });
+      if (answer != null) {
+        showNotice(
+          context,
+          'Serie angelegt: ${drop.card.demand.clientName} · '
+          '${drop.card.demand.slotName} bei ${drop.row.name}.',
+          kind: NoticeKind.success,
+          warnings: answer.warnings,
+          messenger: messenger,
+          onAction: () => _undo(answer.series),
+        );
+      }
+    } on ApiError catch (error) {
+      if (!mounted) return;
+      final listed = error.details['conflicts'];
+      setState(() {
+        _saving = false;
+        _problems = listed is List && listed.isNotEmpty
+            ? [for (final conflict in listed) '$conflict']
+            : [error.message];
+      });
+    }
+  }
+
+  Future<void> _undo(List<Assignment> series) async {
+    await _state.undoBoardDrop(series);
+    if (mounted) await _load();
   }
 
   void _filter(BoardQuery query, {bool team = false}) {
@@ -162,109 +320,147 @@ class _PlanningBoardPageState extends State<PlanningBoardPage> {
     final weekA = report?.weekA ?? _weekA;
     final weekB =
         report?.weekB ?? DateTime(weekA.year, weekA.month, weekA.day + 7);
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(AppSpacing.xl),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          PageHeader(
-            title: 'Auslastung',
-            subtitle:
-                '${calendarWeekLabel(weekA)} und ${calendarWeekLabel(weekB)} · '
-                '${report?.rows.length ?? 0} Kräfte, '
-                '${report?.demand.length ?? 0} offene Einsätze',
-            actions: [
-              UtilizationViewSwitch(
-                view: UtilizationView.board,
-                onChanged: _openView,
-              ),
-              ExportButton(
-                file: report == null || report.rows.isEmpty
-                    ? null
-                    : () => boardCsv(report, showWeekend: _showWeekend),
-                save: _state.saveFile,
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          Wrap(
-            spacing: AppSpacing.md,
-            runSpacing: AppSpacing.md,
-            crossAxisAlignment: WrapCrossAlignment.center,
+    return CallbackShortcuts(
+      bindings: {const SingleActivator(LogicalKeyboardKey.escape): _cancel},
+      child: Focus(
+        autofocus: true,
+        skipTraversal: true,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(AppSpacing.xl),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              WeekPairStepper(
-                weekA: weekA,
-                enabled: !_loading,
-                onChanged: (week) => _filter(_query.copyWith(week: week)),
-              ),
-              FilterSearchSelect(
-                key: const Key('team-filter'),
-                label: 'Team',
-                clearLabel: 'Alle Teams',
-                value: _query.team,
-                options: {
-                  for (final t in report?.teams ?? const <String>[]) t: t,
-                },
-                onChanged: (v) => _filter(_query.copyWith(team: v), team: true),
-              ),
-              FilterDropdown(
-                key: const Key('type-filter'),
-                label: 'Beschäftigung',
-                value: _query.employmentType,
-                options: employmentTypeLabels,
-                onChanged: (v) => _filter(_query.copyWith(employmentType: v)),
-              ),
-              if (report != null && report.locations.isNotEmpty)
-                FilterSearchSelect(
-                  key: const Key('location-filter'),
-                  label: 'Standort',
-                  value: _query.location,
-                  options: {for (final l in report.locations) l: l},
-                  onChanged: (v) => _filter(_query.copyWith(location: v)),
-                ),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Switch(
-                    key: const Key('weekend-switch'),
-                    value: _showWeekend,
-                    onChanged: (on) => setState(() => _showWeekend = on),
+              PageHeader(
+                title: 'Auslastung',
+                subtitle:
+                    '${calendarWeekLabel(weekA)} und ${calendarWeekLabel(weekB)} · '
+                    '${report?.rows.length ?? 0} Kräfte, '
+                    '${report?.demand.length ?? 0} offene Einsätze',
+                actions: [
+                  UtilizationViewSwitch(
+                    view: UtilizationView.board,
+                    onChanged: _openView,
                   ),
-                  const Flexible(child: Text('Wochenende anzeigen')),
+                  ExportButton(
+                    file: report == null || report.rows.isEmpty
+                        ? null
+                        : () => boardCsv(report, showWeekend: _showWeekend),
+                    save: _state.saveFile,
+                  ),
                 ],
               ),
+              const SizedBox(height: AppSpacing.lg),
+              Wrap(
+                spacing: AppSpacing.md,
+                runSpacing: AppSpacing.md,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  WeekPairStepper(
+                    weekA: weekA,
+                    enabled: !_loading,
+                    onChanged: (week) => _filter(_query.copyWith(week: week)),
+                  ),
+                  FilterSearchSelect(
+                    key: const Key('team-filter'),
+                    label: 'Team',
+                    clearLabel: 'Alle Teams',
+                    value: _query.team,
+                    options: {
+                      for (final t in report?.teams ?? const <String>[]) t: t,
+                    },
+                    onChanged: (v) =>
+                        _filter(_query.copyWith(team: v), team: true),
+                  ),
+                  FilterDropdown(
+                    key: const Key('type-filter'),
+                    label: 'Beschäftigung',
+                    value: _query.employmentType,
+                    options: employmentTypeLabels,
+                    onChanged: (v) =>
+                        _filter(_query.copyWith(employmentType: v)),
+                  ),
+                  if (report != null && report.locations.isNotEmpty)
+                    FilterSearchSelect(
+                      key: const Key('location-filter'),
+                      label: 'Standort',
+                      value: _query.location,
+                      options: {for (final l in report.locations) l: l},
+                      onChanged: (v) => _filter(_query.copyWith(location: v)),
+                    ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Switch(
+                        key: const Key('weekend-switch'),
+                        value: _showWeekend,
+                        onChanged: (on) => setState(() => _showWeekend = on),
+                      ),
+                      const Flexible(child: Text('Wochenende anzeigen')),
+                    ],
+                  ),
+                ],
+              ),
+              if (!_showWeekend && (report?.hiddenWeekendVisits ?? 0) > 0)
+                Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.sm),
+                  child: Text(
+                    report!.hiddenWeekendVisits == 1
+                        ? '1 Besuch am Wochenende ausgeblendet'
+                        : '${report.hiddenWeekendVisits} Besuche am Wochenende '
+                              'ausgeblendet',
+                    key: const Key('hidden-weekend'),
+                    style: AppText.small.copyWith(color: NahbarColors.muted),
+                  ),
+                ),
+              const SizedBox(height: AppSpacing.lg),
+              if (_drop case final drop? when report != null) ...[
+                DropBar(
+                  drop: drop,
+                  firstDay: drop.firstDay(report.weekA, _today),
+                  check: _check,
+                  checking: _checking,
+                  saving: _saving,
+                  problems: _problems,
+                  onRhythm: (weeks) {
+                    setState(() => _drop = drop.copyWith(intervalWeeks: weeks));
+                    _recheck();
+                  },
+                  onStart: _pickStart,
+                  onConfirm: _confirm,
+                  onCancel: _cancel,
+                ),
+                const SizedBox(height: AppSpacing.lg),
+              ] else if (_picked case final card?)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+                  child: Text(
+                    'Karte „${card.demand.clientName} · ${card.demand.slotName}“ '
+                    'aufgenommen: auf eine Zelle ziehen oder eine Zelle antippen. '
+                    'Esc bricht ab.',
+                    key: const Key('pick-hint'),
+                    style: AppText.small,
+                  ),
+                ),
+              if (_loading && report == null)
+                const SoftProgress.loading()
+              else if (_error != null)
+                LoadError(
+                  title: 'Die Planungstafel konnte nicht geladen werden.',
+                  error: _error,
+                  onRetry: _load,
+                )
+              else if (report != null)
+                _content(report, weekA, weekB),
             ],
           ),
-          if (!_showWeekend && (report?.hiddenWeekendVisits ?? 0) > 0)
-            Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.sm),
-              child: Text(
-                report!.hiddenWeekendVisits == 1
-                    ? '1 Besuch am Wochenende ausgeblendet'
-                    : '${report.hiddenWeekendVisits} Besuche am Wochenende '
-                          'ausgeblendet',
-                key: const Key('hidden-weekend'),
-                style: AppText.small.copyWith(color: NahbarColors.muted),
-              ),
-            ),
-          const SizedBox(height: AppSpacing.lg),
-          if (_loading && report == null)
-            const SoftProgress.loading()
-          else if (_error != null)
-            LoadError(
-              title: 'Die Planungstafel konnte nicht geladen werden.',
-              error: _error,
-              onRetry: _load,
-            )
-          else if (report != null)
-            _content(report, weekA, weekB),
-        ],
+        ),
       ),
     );
   }
 
   Widget _content(BoardReport report, DateTime weekA, DateTime weekB) {
-    final demand = _demandColumn(report);
+    final wide = MediaQuery.sizeOf(context).width >= boardSideBySideWidth;
+    final demand = _demandColumn(report, wide: wide);
     final board = report.rows.isEmpty
         ? const EmptyState(
             icon: Icons.insights_outlined,
@@ -277,8 +473,10 @@ class _PlanningBoardPageState extends State<PlanningBoardPage> {
             weekA: weekA,
             weekB: weekB,
             showWeekend: _showWeekend,
+            picked: _picked,
+            onDrop: _dropOn,
           );
-    return MediaQuery.sizeOf(context).width >= boardSideBySideWidth
+    return wide
         ? Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -342,7 +540,7 @@ class _PlanningBoardPageState extends State<PlanningBoardPage> {
     ],
   );
 
-  Widget _demandColumn(BoardReport report) => Column(
+  Widget _demandColumn(BoardReport report, {required bool wide}) => Column(
     key: const Key('demand-list'),
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
@@ -356,7 +554,13 @@ class _PlanningBoardPageState extends State<PlanningBoardPage> {
       for (final card in report.demand)
         Padding(
           padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-          child: DemandCard(card: card, onPlan: () => _plan(card)),
+          child: DemandCard(
+            card: card,
+            onPlan: () => _plan(card),
+            onPick: wide && _drop == null ? () => _pick(card) : null,
+            picked: identical(_picked, card),
+            onDragEnd: _cancel,
+          ),
         ),
     ],
   );
