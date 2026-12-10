@@ -372,7 +372,7 @@ func TestBoardQueryCountDoesNotGrowWithTheCarers(t *testing.T) {
 	if few < 3 {
 		t.Fatalf("the board used %d queries, the counter misses them", few)
 	}
-	if few != many || many > 5 {
-		t.Errorf("the board used %d queries for 3 carers and %d for 33, want the same and at most 5", few, many)
+	if few != many || many > 7 {
+		t.Errorf("the board used %d queries for 3 carers and %d for 33, want the same and at most 7", few, many)
 	}
 }

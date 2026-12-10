@@ -104,9 +104,19 @@ type BoardResponse struct {
 	Locations           []string     `json:"locations"`
 }
 
-// BoardCard is a card of the open demand on the board.
+// BoardCard is a card of the open demand on the board: a slot of a client that
+// its series do not cover in week A. Draggable cards have a weekly or 14-day
+// rhythm and can be laid into a cell; the others offer to plan the slot instead.
 type BoardCard struct {
-	SlotID string `json:"slotId"`
+	OpenDemand
+	Draggable bool `json:"draggable"`
+}
+
+// draggable says whether a slot can be dropped into a cell: one series of a
+// weekly or 14-day rhythm.
+func draggable(d OpenDemand) bool {
+	weekly := d.Pattern == "" || d.Pattern == patternWeekly
+	return weekly && d.IntervalWeeks != nil && (*d.IntervalWeeks == 1 || *d.IntervalWeeks == 2)
 }
 
 // boardCarer is a row under construction: the stored carer plus the visits by
@@ -170,6 +180,15 @@ func (s *Server) utilizationBoard(w http.ResponseWriter, r *http.Request) {
 	delete(teams, "")
 	delete(locations, "")
 	resp.Teams, resp.Locations = sortedKeys(teams), sortedKeys(locations)
+
+	open, err := s.careCoverage(r, weekA, "", true)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not load the board")
+		return
+	}
+	for _, d := range open {
+		resp.Demand = append(resp.Demand, BoardCard{OpenDemand: d, Draggable: draggable(d)})
+	}
 
 	if len(shown) > 0 {
 		if err := s.boardTours(r, byID, weekA, end); err != nil {
