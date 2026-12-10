@@ -159,16 +159,21 @@ const visitSeconds = `EXTRACT(EPOCH FROM (v.actual_end - v.actual_start))`
 // caller, which cancellations from before it was stored lack.
 const outageVisit = `v.status='cancelled' AND v.short_notice AND v.cancelled_by='client'`
 
-// outageMinutes is what an outage bills, whatever the visit was planned to last.
-// billedMinutes states the same number in SQL.
-const outageMinutes = 60
+// plannedSeconds is the planned duration of visit v.
+const plannedSeconds = `EXTRACT(EPOCH FROM (v.planned_end - v.planned_start))`
+
+// startedQuarterHours is a duration in seconds as whole minutes rounded up to
+// started quarter hours. Any positive duration bills at least one quarter hour.
+func startedQuarterHours(seconds string) string {
+	return `(CASE WHEN ` + seconds + ` > 0 THEN CEIL(GREATEST(1, FLOOR(` + seconds + ` / 60)) / 15.0) * 15 ELSE 0 END)`
+}
 
 // billedMinutes is the duration of visit v in whole minutes, rounded up to
-// started quarter hours, per visit rather than per invoice line. Any positive
-// duration bills at least one quarter hour. Actual times stay untouched. An
-// outage bills one hour, whatever the visit was planned to last.
-const billedMinutes = `(CASE WHEN ` + outageVisit + ` THEN 60 WHEN ` + visitSeconds + ` > 0
-	THEN CEIL(GREATEST(1, FLOOR(` + visitSeconds + ` / 60)) / 15.0) * 15 ELSE 0 END)`
+// started quarter hours, per visit rather than per invoice line. Actual times
+// stay untouched. An outage bills the duration it was planned for, as if the
+// visit had taken place.
+var billedMinutes = `(CASE WHEN ` + outageVisit + ` THEN ` + startedQuarterHours(plannedSeconds) +
+	` ELSE ` + startedQuarterHours(visitSeconds) + ` END)`
 
 // doubleStaffedSuffix names the invoice line of visits two carers served
 // together. It names nobody; the minutes are the sum of both carers' times.
@@ -262,9 +267,9 @@ const (
 	billableVisit  = `((` + billableCompleted + `) OR (` + billableOutage + `))`
 )
 
-// outageLine is the invoice line of one outage.
-func outageLine(day time.Time) string {
-	return "Ausfall am " + deDay(day) + " (1 Stunde)"
+// outageLine is the invoice line of one outage with the minutes it bills.
+func outageLine(day time.Time, minutes int) string {
+	return fmt.Sprintf("Ausfall am %s (%d Minuten)", deDay(day), minutes)
 }
 
 // planInvoice validates the request and collects the billable visits.
@@ -405,7 +410,7 @@ func (e actionEnv) outageLines(plan billingPlan) ([]billableGroup, error) {
 		return nil, nil
 	}
 	rows, err := e.Q.Query(e.Ctx, `
-		SELECT v.service_type_id::text, v.price_cents, (v.planned_start AT TIME ZONE $5)::date
+		SELECT v.service_type_id::text, v.price_cents, (v.planned_start AT TIME ZONE $5)::date, `+billedMinutes+`::int
 		FROM visits v
 		WHERE v.tenant_id=$1 AND v.client_id=$2 AND `+billableOutage+`
 		  AND v.planned_start >= $3 AND v.planned_start < $4
@@ -416,12 +421,12 @@ func (e actionEnv) outageLines(plan billingPlan) ([]billableGroup, error) {
 	defer rows.Close()
 	var out []billableGroup
 	for rows.Next() {
-		g := billableGroup{Minutes: outageMinutes, Count: 1}
+		g := billableGroup{Count: 1}
 		var day time.Time
-		if err := rows.Scan(&g.ServiceID, &g.Price, &day); err != nil {
+		if err := rows.Scan(&g.ServiceID, &g.Price, &day, &g.Minutes); err != nil {
 			return nil, err
 		}
-		g.Name = outageLine(day)
+		g.Name = outageLine(day, g.Minutes)
 		out = append(out, g)
 	}
 	return out, rows.Err()
