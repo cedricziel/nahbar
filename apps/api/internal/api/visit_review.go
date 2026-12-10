@@ -48,6 +48,17 @@ type ReviewItem struct {
 	Highlights     []string   `json:"highlights"`
 	ReviewedAt     *time.Time `json:"reviewedAt"`
 	ReviewedByName string     `json:"reviewedByName"`
+	// Km sums the trips recorded to this visit; null when there are none.
+	Km *float64 `json:"km"`
+	// StaffingPairKey is shared by the two rows of a double-staffed visit.
+	StaffingPairKey string `json:"staffingPairKey"`
+}
+
+// ReviewWorkDay is a carer's work day that started on the reviewed date.
+type ReviewWorkDay struct {
+	EmployeeID string     `json:"employeeId"`
+	StartedAt  time.Time  `json:"startedAt"`
+	EndedAt    *time.Time `json:"endedAt"`
 }
 
 func (i *ReviewItem) setHighlights() {
@@ -72,7 +83,9 @@ func (e actionEnv) reviewItems(where string, extra ...any) ([]ReviewItem, error)
 		SELECT v.id::text, c.id::text, c.first_name || ' ' || c.last_name, e.id::text, e.first_name || ' ' || e.last_name,
 		       st.name, v.status, v.planned_start, v.planned_end, v.actual_start, v.actual_end,
 		       v.status_reason, v.deviation_comment, v.correction_reason, v.signature_data <> '',
-		       v.reviewed_at, COALESCE(u.name, '')
+		       v.reviewed_at, COALESCE(u.name, ''),
+		       (SELECT SUM(t.distance_km)::float8 FROM trips t WHERE t.tenant_id=v.tenant_id AND t.visit_id=v.id),
+		       COALESCE(v.staffing_pair_key::text, '')
 		FROM visits v
 		JOIN clients c ON c.id=v.client_id
 		JOIN employees e ON e.id=v.employee_id
@@ -90,7 +103,7 @@ func (e actionEnv) reviewItems(where string, extra ...any) ([]ReviewItem, error)
 		if err := rows.Scan(&i.ID, &i.ClientID, &i.ClientName, &i.EmployeeID, &i.EmployeeName,
 			&i.ServiceName, &i.Status, &i.PlannedStart, &i.PlannedEnd, &i.ActualStart, &i.ActualEnd,
 			&i.StatusReason, &i.DeviationComment, &i.CorrectionReason, &i.Signed,
-			&i.ReviewedAt, &i.ReviewedByName); err != nil {
+			&i.ReviewedAt, &i.ReviewedByName, &i.Km, &i.StaffingPairKey); err != nil {
 			return nil, err
 		}
 		i.setHighlights()
@@ -115,6 +128,11 @@ func (s *Server) listVisitReview(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not load visits")
 		return
 	}
+	workDays, err := s.env(r).reviewWorkDays(from, from.AddDate(0, 0, 1))
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not load work days")
+		return
+	}
 	unreviewed := 0
 	for _, i := range items {
 		if i.ReviewedAt == nil {
@@ -122,7 +140,32 @@ func (s *Server) listVisitReview(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"date": from.Format(dayLayout), "items": items, "total": len(items), "unreviewed": unreviewed})
+		"date": from.Format(dayLayout), "items": items, "total": len(items), "unreviewed": unreviewed,
+		"workDays": workDays})
+}
+
+// reviewWorkDays lists the work days that started in [from, to) of the
+// carers in the caller's scope.
+func (e actionEnv) reviewWorkDays(from, to time.Time) ([]ReviewWorkDay, error) {
+	args := append([]any{e.Claims.TenantID}, teamScopeParams(e.Claims, reviewPermission)...)
+	rows, err := e.Q.Query(e.Ctx, `
+		SELECT w.employee_id::text, w.started_at, w.ended_at
+		FROM work_days w JOIN employees e ON e.id=w.employee_id
+		WHERE w.tenant_id=$1 AND `+teamScopeCond("e.team", "e.id", 2)+` AND w.started_at >= $5 AND w.started_at < $6
+		ORDER BY w.started_at, w.id`, append(args, from, to)...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []ReviewWorkDay{}
+	for rows.Next() {
+		var d ReviewWorkDay
+		if err := rows.Scan(&d.EmployeeID, &d.StartedAt, &d.EndedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, d)
+	}
+	return out, rows.Err()
 }
 
 func (s *Server) reviewVisit(w http.ResponseWriter, r *http.Request) {
