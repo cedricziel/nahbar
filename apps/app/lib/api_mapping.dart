@@ -311,6 +311,7 @@ EmployeeDocument employeeDocumentFromJson(Json row) => EmployeeDocument(
   dueOn: row.optionalDay('dueOn'),
   current: row['current'] == true,
   hasFile: row['hasFile'] == true,
+  seenOnly: row['seenOnly'] == true,
   filename: row.text('filename'),
   sizeBytes: row.integer('sizeBytes'),
   note: row.text('note'),

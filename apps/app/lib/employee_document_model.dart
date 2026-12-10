@@ -21,9 +21,6 @@ const employeeDocumentKinds = {
   'sonstiges': 'Sonstiges',
 };
 
-/// The only kind that may be filed as "nur eingesehen", without a file.
-const inspectionOnlyKind = 'fuehrungszeugnis';
-
 /// The kinds offered when filing a document for [qualifications]: the
 /// professional certificate only for a person with the basic qualification.
 Map<String, String> documentKindsFor(Iterable<String> qualifications) => {
@@ -44,6 +41,7 @@ class EmployeeDocument {
     this.dueOn,
     this.current = false,
     this.hasFile = false,
+    this.seenOnly = false,
     this.filename = '',
     this.sizeBytes = 0,
     this.note = '',
@@ -61,6 +59,9 @@ class EmployeeDocument {
   /// resubmission.
   final bool current;
   final bool hasFile;
+
+  /// An inspection noted before every document needed a file; it has none.
+  final bool seenOnly;
   final String filename;
   final int sizeBytes;
   final String note;

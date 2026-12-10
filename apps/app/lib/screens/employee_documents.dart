@@ -143,7 +143,7 @@ class _EmployeeDocumentsSectionState extends State<EmployeeDocumentsSection> {
 
   Widget _row(EmployeeDocument document, bool inHistory) {
     final parts = [
-      'geprüft am ${dateDe(document.checkedOn)}',
+      '${document.seenOnly ? 'eingesehen' : 'geprüft'} am ${dateDe(document.checkedOn)}',
       if (document.validUntil != null)
         'gültig bis ${dateDe(document.validUntil!)}',
       if (document.current && document.dueOn != null)
@@ -211,7 +211,6 @@ class _DocumentDialogState extends State<_DocumentDialog>
   String kind = employeeDocumentKinds.keys.first;
   DateTime checkedOn = DateTime.now();
   DateTime? validUntil;
-  bool inspectionOnly = false;
   PickedDocument? file;
 
   @override
@@ -220,26 +219,21 @@ class _DocumentDialogState extends State<_DocumentDialog>
     super.dispose();
   }
 
-  bool get withoutFile => kind == inspectionOnlyKind && inspectionOnly;
-
   Future<void> pick() async {
     final picked = await widget.pickDocument();
     if (picked != null && mounted) setState(() => file = picked);
   }
 
   Future<void> save() => submit(
-    {
-      if (!withoutFile && file == null)
-        'file': 'Wähle eine Datei (PDF, JPEG oder PNG).',
-    },
+    {if (file == null) 'file': 'Wähle eine Datei (PDF, JPEG oder PNG).'},
     () => widget.state.uploadEmployeeDocument(
       widget.employee.id,
       kind: kind,
       checkedOn: checkedOn,
       validUntil: validUntil,
       note: note.text.trim(),
-      filename: withoutFile ? null : file?.name,
-      bytes: withoutFile ? null : file?.bytes,
+      filename: file!.name,
+      bytes: file!.bytes,
     ),
   );
 
@@ -257,11 +251,7 @@ class _DocumentDialogState extends State<_DocumentDialog>
           value: kind,
           options: kinds,
           errorText: fieldError('kind'),
-          onChanged: (v) => setState(() {
-            kind = v ?? kind;
-            // The app suggests "nur eingesehen" for the police certificate.
-            inspectionOnly = kind == inspectionOnlyKind;
-          }),
+          onChanged: (v) => setState(() => kind = v ?? kind),
         ),
         DateField(
           label: 'Geprüft am',
@@ -281,32 +271,24 @@ class _DocumentDialogState extends State<_DocumentDialog>
           lastDate: DateTime(2100),
           initialDate: DateTime.now(),
         ),
-        if (kind == inspectionOnlyKind)
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Nur eingesehen, ohne Datei'),
-            value: inspectionOnly,
-            onChanged: (v) => setState(() => inspectionOnly = v),
-          ),
-        if (!withoutFile)
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              OutlinedButton.icon(
-                onPressed: pick,
-                icon: const Icon(Icons.attach_file, size: AppIconSize.sm),
-                label: Text(file?.name ?? 'Datei auswählen'),
-              ),
-              if (fieldError('file') case final message?)
-                Padding(
-                  padding: const EdgeInsets.only(top: AppSpacing.xs),
-                  child: Text(
-                    message,
-                    style: AppText.small.copyWith(color: NahbarColors.rose),
-                  ),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            OutlinedButton.icon(
+              onPressed: pick,
+              icon: const Icon(Icons.attach_file, size: AppIconSize.sm),
+              label: Text(file?.name ?? 'Datei auswählen'),
+            ),
+            if (fieldError('file') case final message?)
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpacing.xs),
+                child: Text(
+                  message,
+                  style: AppText.small.copyWith(color: NahbarColors.rose),
                 ),
-            ],
-          ),
+              ),
+          ],
+        ),
         textField(note, 'Notiz', errorText: fieldError('note')),
       ],
     );

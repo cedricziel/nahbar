@@ -23,6 +23,7 @@ Map<String, dynamic> _document(
   String checkedOn, {
   String? dueOn,
   bool current = true,
+  bool seenOnly = false,
   String? filename = 'datei.pdf',
 }) => {
   'id': id,
@@ -33,6 +34,7 @@ Map<String, dynamic> _document(
   'dueOn': dueOn,
   'current': current,
   'hasFile': filename != null,
+  'seenOnly': seenOnly,
   'filename': ?filename,
   'sizeBytes': 2048,
   'note': '',
@@ -234,8 +236,8 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    // Story: mitarbeiter-dokumente: Einsicht vermerken
-    testWidgets('a police certificate is noted as seen without a file at $at', (
+    // Story: mitarbeiter-dokumente: Führungszeugnis als Datei ablegen
+    testWidgets('a police certificate is filed as a file at $at', (
       tester,
     ) async {
       final state = await signedIn(tester, 'office');
@@ -246,7 +248,7 @@ void main() {
           'fuehrungszeugnis',
           '2026-01-10',
           dueOn: '2028-01-10',
-          filename: null,
+          filename: 'fuehrungszeugnis.pdf',
         ),
       ];
       await tester.tap(find.text('Ablegen'));
@@ -256,21 +258,110 @@ void main() {
         find.widgetWithText(TextField, 'Art'),
         'Führungszeugnis',
       );
-      // The app suggests "nur eingesehen"; no file is asked for.
-      expect(
-        tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
-        isTrue,
-      );
-      expect(find.text('Datei auswählen'), findsNothing);
+      await tester.tap(find.text('Datei auswählen'));
+      await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilledButton, 'Ablegen'));
       await settle(tester);
 
-      expect(posts.single.data, isA<Map<String, dynamic>>());
-      expect((posts.single.data as Map)['kind'], 'fuehrungszeugnis');
-      expect(find.textContaining('nur eingesehen'), findsOneWidget);
-      expect(find.byIcon(Icons.visibility_outlined), findsOneWidget);
+      expect(posts, hasLength(1));
+      expect(posts.single.data, isA<FormData>());
+      final fields = {
+        for (final f in (posts.single.data as FormData).fields) f.key: f.value,
+      };
+      expect(fields['kind'], 'fuehrungszeugnis');
+      expect(find.text('Führungszeugnis'), findsOneWidget);
+      expect(find.textContaining('Wiedervorlage 10.01.2028'), findsOneWidget);
+      expect(find.textContaining('fuehrungszeugnis.pdf'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
+
+    // Story: mitarbeiter-dokumente: Führungszeugnis ohne Datei
+    testWidgets('the dialog offers no "nur eingesehen" and asks for a file at '
+        '$at', (tester) async {
+      final state = await signedIn(tester, 'office');
+      await pumpSection(tester, state, petra(), size);
+      await tester.tap(find.text('Ablegen'));
+      await tester.pumpAndSettle();
+      await searchAndSelect(
+        tester,
+        find.widgetWithText(TextField, 'Art'),
+        'Führungszeugnis',
+      );
+      expect(find.byType(SwitchListTile), findsNothing);
+      expect(find.textContaining('nur eingesehen'), findsNothing);
+      expect(find.text('Datei auswählen'), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Ablegen'));
+      await tester.pumpAndSettle();
+      expect(find.text('Wähle eine Datei (PDF, JPEG oder PNG).'), findsOne);
+      expect(posts, isEmpty);
+      expect(tester.takeException(), isNull);
+    });
+
+    // Story: mitarbeiter-dokumente: Frühere Einsicht bleibt sichtbar
+    // Story: mitarbeiter-dokumente: Einsicht vermerken
+    // The change vollzeit-und-fuehrungszeugnis removes this scenario; the tag keeps the score until it is archived.
+    testWidgets(
+      'an earlier inspection stays listed beneath the new certificate '
+      'at $at',
+      (tester) async {
+        documents = [
+          _document(
+            'seen',
+            'fuehrungszeugnis',
+            '2026-01-10',
+            dueOn: '2028-01-10',
+            filename: null,
+            seenOnly: true,
+          ),
+        ];
+        final state = await signedIn(tester, 'office');
+        await pumpSection(tester, state, petra(), size);
+        expect(
+          find.text(
+            'eingesehen am 10.01.2026 · Wiedervorlage 10.01.2028 · nur eingesehen',
+          ),
+          findsOneWidget,
+        );
+        expect(find.byIcon(Icons.visibility_outlined), findsOneWidget);
+
+        documents = [
+          _document(
+            'file',
+            'fuehrungszeugnis',
+            '2026-12-01',
+            dueOn: '2028-12-01',
+            filename: 'neu.pdf',
+          ),
+          _document(
+            'seen',
+            'fuehrungszeugnis',
+            '2026-01-10',
+            dueOn: '2028-01-10',
+            current: false,
+            filename: null,
+            seenOnly: true,
+          ),
+        ];
+        await tester.tap(find.text('Ablegen'));
+        await tester.pumpAndSettle();
+        await searchAndSelect(
+          tester,
+          find.widgetWithText(TextField, 'Art'),
+          'Führungszeugnis',
+        );
+        await tester.tap(find.text('Datei auswählen'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(FilledButton, 'Ablegen'));
+        await settle(tester);
+
+        expect(find.textContaining('Wiedervorlage 01.12.2028'), findsOneWidget);
+        expect(find.textContaining('Wiedervorlage 10.01.2028'), findsNothing);
+        expect(find.textContaining('eingesehen am 10.01.2026'), findsOneWidget);
+        expect(find.text('maßgeblich'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
 
     // Story: mitarbeiter-dokumente: Neuer Nachweis ersetzt den alten
     // Story: mitarbeiter-dokumente: Dokument löschen

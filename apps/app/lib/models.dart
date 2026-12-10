@@ -71,7 +71,7 @@ String hours(double h) => '${h.toStringAsFixed(1).replaceAll('.', ',')} h';
 const basicQualification = 'Basisqualifikation (§ 53b oder vergleichbar)';
 
 /// Full-time weekly hours of a tenant that never set its own.
-const defaultFullTimeHours = 40.0;
+const defaultFullTimeHours = 39.5;
 
 /// [value] with at most two decimals and no trailing zeros, German comma.
 String plainNumber(double value) {
