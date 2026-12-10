@@ -1523,6 +1523,13 @@ class ApiClient {
     ),
   )!;
 
+  /// The places of a five-digit postal code, empty when it is unknown. The
+  /// code goes in the body: addresses end up in access logs, bodies do not.
+  Future<List<String>> postcodePlaces(String plz) async {
+    final body = await _request('/postcodes/lookup', data: {'plz': plz});
+    return [for (final place in body['places'] as List? ?? []) '$place'];
+  }
+
   /// Saves [employee]; an update that set or moved the exit date also
   /// reports what that did to the planning.
   Future<({Employee employee, ExitPlanning? exitPlanning})> saveEmployee(

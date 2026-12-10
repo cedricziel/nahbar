@@ -3,9 +3,9 @@
 
 Personas, jobs, stories, acceptance criteria (AK), scenarios and their state
 come from the same sources and the same code as `make score`
-(scripts/story-coverage.py); the start page text from README.md and the
-glossary from docs/glossar.md. Nothing in the output is written by hand, so it
-cannot drift. The score as JSON goes to stand.json on the site. The demo logins in the catalog are left out.
+(scripts/story-coverage.py); the start page text from README.md, the
+glossary from docs/glossar.md and the data sources from docs/datenquellen.md.
+Nothing in the output is written by hand, so it cannot drift. The score as JSON goes to stand.json on the site. The demo logins in the catalog are left out.
 
     python3 scripts/handbook.py [--out DIR]
 
@@ -200,6 +200,7 @@ class Handbook:
             "- [Abläufe](journeys/index.md) verbinden mehrere Stories zu einem Tag, einer Woche oder einem Abschluss.",
             "- Jede Story hat Akzeptanzkriterien (AK). Ein AK sagt, woran sich zeigt, dass die Story funktioniert. Es ist durch OpenSpec-Szenarien beschrieben, mit Ausgangslage (GIVEN), Auslöser (WHEN) und Ergebnis (THEN).",
             "- Das [Glossar](glossar.md) legt die Begriffe der Oberfläche fest.",
+            "- Die [Datenquellen](datenquellen.md) nennen fremde Daten im Produkt mit Lizenz und Stand.",
             "",
             "## Stand",
             "",
@@ -488,12 +489,14 @@ class Handbook:
         out += [f"        * [{j['title']}](journeys/{j['key']}.md)" for j in self.journeys]
         out += [f"    * [{k}: {shorten(s.title, 50)}](stories/{k.lower()}.md)" for k, s in self.stories.items()]
         out.append("* [Glossar](glossar.md)")
+        out.append("* [Datenquellen](datenquellen.md)")
         return "\n".join(out) + "\n"
 
     def pages(self):
         yield "index.md", self.index()
         yield "SUMMARY.md", self.nav()
         yield "glossar.md", (ROOT / "docs/glossar.md").read_text(encoding="utf-8")
+        yield "datenquellen.md", (ROOT / "docs/datenquellen.md").read_text(encoding="utf-8")
         yield "personas/index.md", self.persona_index()
         for name, role in self.personas:
             yield f"personas/{slug(name)}.md", self.persona_page(name, role)
