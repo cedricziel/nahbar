@@ -266,6 +266,7 @@ Employee employeeFromJson(Json row) => Employee(
   plannedHours: row.decimal('plannedHours'),
   actualHours: row.decimal('actualHours'),
   vacationDays: row.decimal('vacationDays'),
+  vacationEntitlement: (row['vacationEntitlement'] as num?)?.toDouble(),
   vacationCarryover: row.decimal('vacationCarryover'),
   vacationUsed: row.decimal('vacationUsed'),
   qualifications: row

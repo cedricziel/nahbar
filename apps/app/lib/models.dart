@@ -379,6 +379,7 @@ class Employee {
     required this.qualifications,
     this.active = true,
     this.vacationCarryover = 0,
+    double? vacationEntitlement,
     this.email = '',
     this.location = '',
     this.qualificationValidUntil = const {},
@@ -388,7 +389,7 @@ class Employee {
     this.personnel,
     this.documentReminders = const [],
     this.missingProofs = const [],
-  });
+  }) : _vacationEntitlement = vacationEntitlement;
 
   final String email;
 
@@ -474,14 +475,20 @@ class Employee {
   double get planPercent =>
       targetHours == 0 ? 0 : plannedHours / targetHours * 100;
   double vacationCarryover;
+  double? _vacationEntitlement;
+
+  /// The days the employee is entitled to in the year shown: [vacationDays],
+  /// the contractual days per year, prorated by the API for an entry or exit
+  /// during the year. Until the API says otherwise it is [vacationDays].
+  double get vacationEntitlement => _vacationEntitlement ?? vacationDays;
 
   /// Days of open requests; they reserve vacation without reducing the balance.
   double vacationPending;
   double get vacationRemaining =>
-      vacationDays + vacationCarryover - vacationUsed;
+      vacationEntitlement + vacationCarryover - vacationUsed;
 
   void applyBalance(VacationBalance balance) {
-    vacationDays = balance.entitlement;
+    _vacationEntitlement = balance.entitlement;
     vacationCarryover = balance.carryover;
     vacationUsed = balance.approved;
     vacationPending = balance.pending;
