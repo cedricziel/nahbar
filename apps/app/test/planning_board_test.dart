@@ -823,7 +823,7 @@ void main() {
         .where((r) => r.path == '/utilization/board' && r.method == 'GET')
         .length;
 
-    // Story: auslastungsplanung: Eine Serie auf einen anderen Tag oder eine andere Kraft ziehen
+    // Story: auslastungsplanung: Ab einem Datum zu einer anderen Kraft
     testWidgets('a weekly series moves from a chosen day on', (tester) async {
       final env = await tester.runAsync(connect) as _Env;
       await _pump(tester, env, 1280);
@@ -868,7 +868,7 @@ void main() {
       expect(boardLoads(env), loads);
     });
 
-    // Story: auslastungsplanung: Eine Serie auf einen anderen Tag oder eine andere Kraft ziehen
+    // Story: auslastungsplanung: 14-tägig in die andere Woche
     testWidgets('a 14-day series keeps its start week from the cell', (
       tester,
     ) async {
@@ -896,7 +896,6 @@ void main() {
       });
     });
 
-    // Story: auslastungsplanung: Eine Serie auf einen anderen Tag oder eine andere Kraft ziehen
     testWidgets('cancelling leaves the series where it is', (tester) async {
       final env = await tester.runAsync(connect) as _Env;
       await _pump(tester, env, 1280);
@@ -935,7 +934,6 @@ void main() {
       expect(find.byKey(const Key('move-bar')), findsNothing);
     });
 
-    // Story: auslastungsplanung: Eine Serie auf einen anderen Tag oder eine andere Kraft ziehen
     testWidgets('a single visit opens the schedule of its day', (tester) async {
       final env = (await tester.runAsync(
         () => connect(
