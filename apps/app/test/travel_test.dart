@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:nahbar/api_client.dart';
 import 'package:nahbar/app_state.dart';
+import 'package:nahbar/filter_bar.dart';
 import 'package:nahbar/models.dart';
 import 'package:nahbar/screens/travel.dart';
 import 'package:nahbar/theme.dart';
@@ -76,7 +77,7 @@ void main() {
         seed([statement('s1', 'submitted')]);
         await pumpTravel(tester, size);
 
-        expect(find.text('8,0 km'), findsOneWidget);
+        expect(find.text('8,0 km'), findsWidgets);
         expect(find.text(euro(240)), findsWidgets);
         expect(find.textContaining('4,2 km'), findsWidgets);
         expect(find.textContaining('3,8 km'), findsWidgets);
@@ -106,6 +107,7 @@ void main() {
     await pumpTravel(tester, const Size(320, 900));
 
     await tester.ensureVisible(find.text('Genehmigen'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Genehmigen'));
     await tester.pumpAndSettle();
 
@@ -120,13 +122,20 @@ void main() {
     await pumpTravel(tester, const Size(320, 900));
 
     await tester.ensureVisible(find.text('Ablehnen'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Ablehnen'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Ablehnen'));
     await tester.pumpAndSettle();
     expect(find.text('Bitte einen Grund angeben.'), findsOneWidget);
 
-    await tester.enterText(find.byType(TextField), 'Fahrt 2 prüfen');
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      ),
+      'Fahrt 2 prüfen',
+    );
     await tester.tap(find.widgetWithText(FilledButton, 'Ablehnen'));
     await tester.pumpAndSettle();
 
@@ -135,11 +144,61 @@ void main() {
     expect(find.text('Einreichen'), findsOneWidget);
   });
 
+  TravelStatement approved(
+    String id,
+    String name,
+    String signature, {
+    String status = 'approved',
+  }) => TravelStatement(
+    id: id,
+    employeeId: id,
+    employeeName: name,
+    period: 'November 2026',
+    month: DateTime(2026, 11),
+    km: 8,
+    status: status,
+    serverAmountCents: 240,
+    signatureState: signature,
+  );
+
+  // Story: fahrtkosten-unterschrift: Offene Unterschriften finden
+  testWidgets('the table shows who signed and filters on open signatures at '
+      '1280 px', (tester) async {
+    seed([
+      approved('s1', 'Petra Peters', 'signed'),
+      approved('s2', 'Peter Probst', 'open'),
+      approved('s3', 'Paula Pohl', 'not_required', status: 'submitted'),
+    ]);
+    await pumpTravel(tester, const Size(1280, 900));
+    await tester.pumpAndSettle();
+
+    expect(find.text('UNTERSCHRIFT'), findsOneWidget);
+    expect(find.text('Unterschrieben'), findsOneWidget);
+    expect(find.text('Unterschrift offen'), findsOneWidget);
+    expect(find.text('3 Abrechnungen'), findsOneWidget);
+
+    await tester.tap(
+      find.byWidgetPredicate(
+        (w) => w is FilterDropdown && w.label == 'Unterschrift',
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Unterschrift offen').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Peter Probst'), findsOneWidget);
+    expect(find.text('Petra Peters'), findsNothing);
+    expect(find.text('Paula Pohl'), findsNothing);
+    expect(find.text('1 Abrechnungen'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a draft statement can be submitted', (tester) async {
     seed([statement('s1', 'draft')]);
     await pumpTravel(tester, const Size(320, 900));
 
     await tester.ensureVisible(find.text('Einreichen'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Einreichen'));
     await tester.pumpAndSettle();
 

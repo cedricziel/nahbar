@@ -5,10 +5,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api_mapping.dart';
 
-enum VisitAction { checkIn, checkOut, attachment }
+enum VisitAction { checkIn, checkOut, attachment, statementSignature }
 
-/// A check-in, check-out or attachment captured on the device and not yet acknowledged by
-/// the server. [key] is the Idempotency-Key: it is minted once, so every retry
+/// A check-in, check-out, attachment or travel statement signature captured on
+/// the device and not yet acknowledged by the server. For a
+/// [VisitAction.statementSignature], [visitId] is the id of the statement,
+/// [clientName] names it and [visitStart] is its month. [key] is the Idempotency-Key: it is minted once, so every retry
 /// of the same capture is recognised by the server as a duplicate.
 class QueuedMutation {
   QueuedMutation({
@@ -43,6 +45,7 @@ class QueuedMutation {
     VisitAction.checkIn => '/visits/$visitId/checkin',
     VisitAction.checkOut => '/visits/$visitId/checkout',
     VisitAction.attachment => '/visits/$visitId/attachments',
+    VisitAction.statementSignature => '/travel-statements/$visitId/sign',
   };
 
   String get actionLabel => switch (action) {
@@ -50,6 +53,7 @@ class QueuedMutation {
     VisitAction.checkOut => 'Einsatz abschließen',
     VisitAction.attachment =>
       payload['kind'] == 'voice' ? 'Sprachmemo senden' : 'Foto senden',
+    VisitAction.statementSignature => 'Unterschrift senden',
   };
 
   Json toJson() => {
@@ -97,6 +101,8 @@ class SyncConflict {
       'Der Einsatz wurde einer Kollegin oder einem Kollegen übergeben.',
     'not_started' => 'Der Einsatz wurde noch nicht gestartet.',
     'locked' => 'Der Monat wurde inzwischen zur Abrechnung freigegeben.',
+    'statement_signed' => 'Die Abrechnung ist schon unterschrieben.',
+    'statement_not_approved' => 'Die Abrechnung ist nicht (mehr) genehmigt und kann nicht unterschrieben werden.',
     'limit' => 'Zu diesem Einsatz sind höchstens 20 Anhänge möglich.',
     _ => message,
   };

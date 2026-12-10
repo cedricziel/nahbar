@@ -1563,6 +1563,9 @@ class TravelStatement {
     required this.status,
     this.note = '',
     this.serverAmountCents,
+    this.month,
+    this.signatureState = 'not_required',
+    this.signedAt,
   });
   final String id;
   final String employeeId;
@@ -1572,6 +1575,20 @@ class TravelStatement {
   String status;
   String note;
   final int? serverAmountCents;
+
+  /// The first day of the month the statement covers.
+  final DateTime? month;
+
+  /// `not_required` until the statement is approved, then `open` until the
+  /// employee signs and `signed` after.
+  String signatureState;
+  DateTime? signedAt;
+  bool get signatureOpen => signatureState == 'open';
+  String get signatureLabel => switch (signatureState) {
+    'open' => 'Unterschrift offen',
+    'signed' => 'Unterschrieben',
+    _ => '—',
+  };
   int get amountCents => serverAmountCents ?? (km * 30).round();
   String get statusLabel => switch (status) {
     'draft' => 'Entwurf',

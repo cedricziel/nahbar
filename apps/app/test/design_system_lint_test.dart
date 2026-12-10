@@ -137,7 +137,7 @@ const _rules = [
     'inline font sizes',
     r'fontSize:',
     'an AppText style from theme.dart',
-    274,
+    273,
     ['lib/theme.dart'],
   ),
   _Rule(
@@ -172,7 +172,7 @@ const _rules = [
         r'\s*size\s*:\s*'
         '$_numericArgument',
     'an AppIconSize token from theme.dart',
-    89,
+    88,
     [],
   ),
 ];

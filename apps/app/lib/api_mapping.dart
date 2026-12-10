@@ -864,6 +864,11 @@ TravelStatement statementFromJson(Json row) => TravelStatement(
   serverAmountCents: row.integer('totalCents'),
   status: row.text('status'),
   note: row.text('note'),
+  month: row.day('periodStart'),
+  signatureState: row.text('signatureState'),
+  signedAt: row['signedAt'] == null
+      ? null
+      : DateTime.parse(row.text('signedAt')).toLocal(),
 );
 
 UtilizationRow utilizationRowFromJson(Json row) => UtilizationRow(

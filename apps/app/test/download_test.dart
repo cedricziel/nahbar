@@ -284,9 +284,11 @@ void main() {
       await pumpTravel(tester, live.state);
 
       await tester.ensureVisible(find.text('PDF'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('PDF'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('CSV'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('CSV'));
       await tester.pumpAndSettle();
 
