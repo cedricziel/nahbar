@@ -2050,6 +2050,43 @@ class AppState extends ChangeNotifier implements ImportService {
     notifyListeners();
   }
 
+  /// Moves the whole open amount of [id] onto the next invoice for the same
+  /// recipient. The invoice is paid and carried afterwards.
+  Future<void> carryOver(String id) async {
+    final today = DateTime.now();
+    if (connected) {
+      return _save(
+        id,
+        () => _api.bookPayment(
+          id,
+          InvoicePayment(
+            id: '',
+            kind: 'carryover',
+            date: today,
+            amountCents: 0,
+          ),
+        ),
+        (updated) {
+          _replace(invoices, (i) => i.id == id, updated);
+          dunning.removeWhere((item) => item.invoiceId == id);
+        },
+      );
+    }
+    final inv = invoices.firstWhere((x) => x.id == id);
+    inv.payments.add(
+      InvoicePayment(
+        id: 'demo-${today.microsecondsSinceEpoch}-carryover',
+        kind: 'carryover',
+        date: today,
+        amountCents: inv.openCents,
+      ),
+    );
+    inv.status = 'paid';
+    inv.paidAt = today;
+    dunning.removeWhere((item) => item.invoiceId == id);
+    notifyListeners();
+  }
+
   /// Moves the payment date of an issued invoice to [dueDate]; the
   /// first date stays on record as the original.
   Future<void> moveDueDate(String id, DateTime dueDate, String note) async {

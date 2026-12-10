@@ -1054,11 +1054,15 @@ class InvoiceLine {
     this.minutes,
     this.unitPriceCents, {
     this.serverAmountCents,
+    this.carryover = false,
   });
   final String description;
   final int minutes;
   final int unitPriceCents;
   final int? serverAmountCents;
+
+  /// A line that carries an open rest of an earlier invoice (Übertrag).
+  final bool carryover;
   int get amountCents =>
       serverAmountCents ?? (unitPriceCents * minutes / 60).round();
   double get quantity => minutes / 60;
@@ -1238,6 +1242,7 @@ class Invoice {
     List<InvoicePayment>? payments,
     this.serverPaidCents,
     this.serverCutCents,
+    this.serverCarriedCents,
     this.splitInvoiceId,
     this.splitInvoiceNumber,
     this.splitFromInvoiceId,
@@ -1267,15 +1272,22 @@ class Invoice {
   final List<InvoicePayment> payments;
   final int? serverPaidCents;
   final int? serverCutCents;
+  final int? serverCarriedCents;
   int get paidCents => serverPaidCents ?? _booked('payment');
   int get cutCents => serverCutCents ?? _booked('cut');
+
+  /// The open rest that was moved onto the next invoice (Übertrag).
+  int get carriedCents => serverCarriedCents ?? _booked('carryover');
+
+  /// The rest of a paid invoice went onto the next invoice.
+  bool get carried => status == 'paid' && carriedCents > 0;
   int _booked(String kind) => payments
       .where((p) => p.kind == kind)
       .fold(0, (sum, p) => sum + p.amountCents);
 
   /// What is still owed; only issued invoices with a positive total owe.
   int get openCents => status == 'issued' && totalCents > 0
-      ? totalCents - paidCents - cutCents
+      ? totalCents - paidCents - cutCents - carriedCents
       : 0;
   bool get partiallyPaid => status == 'issued' && paidCents + cutCents > 0;
 
@@ -1333,6 +1345,7 @@ class Invoice {
     'draft' => 'Entwurf',
     'issued' when partiallyPaid => 'Teilweise bezahlt',
     'issued' => 'Offen',
+    'paid' when carried => 'Übertragen',
     'paid' => 'Bezahlt',
     'cancelled' => 'Storniert',
     _ => status,
@@ -1366,7 +1379,12 @@ class InvoicePayment {
   final String reason;
 
   bool get isCut => kind == 'cut';
-  String get label => isCut ? 'Kürzung' : 'Zahlung';
+  bool get isCarryover => kind == 'carryover';
+  String get label => switch (kind) {
+    'cut' => 'Kürzung',
+    'carryover' => 'Übertrag',
+    _ => 'Zahlung',
+  };
 
   /// Method or reason, then the reference, as one line.
   String get details => [

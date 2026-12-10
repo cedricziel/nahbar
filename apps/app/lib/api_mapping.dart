@@ -511,6 +511,7 @@ InvoiceLine _invoiceLineFromJson(Json line) => InvoiceLine(
   line.integer('quantityMinutes'),
   line.integer('unitPriceCents'),
   serverAmountCents: line.integer('amountCents'),
+  carryover: line['carryover'] == true,
 );
 
 BillablePreview billablePreviewFromJson(Json row) => BillablePreview(
@@ -540,6 +541,7 @@ Invoice invoiceFromJson(Json row) => Invoice(
   payments: row.rows('payments').map(_paymentFromJson).toList(),
   serverPaidCents: row.integer('paidCents'),
   serverCutCents: row.integer('cutCents'),
+  serverCarriedCents: row.integer('carriedCents'),
   splitInvoiceId: row.optionalText('splitInvoiceId'),
   splitInvoiceNumber: row.optionalText('splitInvoiceNumber'),
   splitFromInvoiceId: row.optionalText('splitFromInvoiceId'),
