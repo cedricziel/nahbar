@@ -344,3 +344,16 @@ func TestMonatsblattNotesTheMonthSignature(t *testing.T) {
 		t.Error("unsigned visits pass as signed")
 	}
 }
+
+func TestMonatsblattSplitsBilledTimeByService(t *testing.T) {
+	care := marchVisit(3, "09:00", "10:10", 70, "Petra Sommer")
+	home := marchVisit(4, "09:00", "10:00", 60, "Petra Sommer")
+	home.Service = "Hauswirtschaft"
+	proof, p := march(t, care, home)
+	out, _ := render(t, proof, p)
+
+	want := "abgerechnet je Leistung: Hauswirtschaft 1:00 Std., Unterstützung im Alltag 1:15 Std."
+	if text := pdftest.Text(out); !strings.Contains(text, want) {
+		t.Errorf("no %q\n%s", want, text)
+	}
+}

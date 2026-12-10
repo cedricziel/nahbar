@@ -2,12 +2,14 @@ package api
 
 import (
 	"encoding/base64"
+	"errors"
 	"math"
 	"net/http"
 	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5"
 
 	"matthias/api/internal/pdf"
 )
@@ -42,7 +44,8 @@ func (s *Server) clientProofPDF(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "invalid client id")
 		return
 	}
-	insured, payer, err := s.env(r).clientInsured(id)
+	e := s.env(r)
+	insured, _, err := e.clientInsured(id)
 	if err != nil || (ownOnly(c, "leistungsnachweise.lesen") && c.ClientID != id) {
 		fail(w, http.StatusNotFound, "client not found")
 		return
@@ -65,19 +68,80 @@ func (s *Server) clientProofPDF(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not load provider")
 		return
 	}
-	body, err := pdf.ServiceProofPDF(provider, pdf.ServiceProof{
-		Insured:   insured,
-		PayerName: payer,
-		Period:    deDay(start) + " – " + deDay(end.AddDate(0, 0, -1)),
-		Visits:    visits,
-		From:      start,
-		To:        end.AddDate(0, 0, -1),
-	})
+	proof := pdf.ServiceProof{
+		Insured: insured,
+		Period:  deDay(start) + " – " + deDay(end.AddDate(0, 0, -1)),
+		Visits:  visits,
+		From:    start,
+		To:      end.AddDate(0, 0, -1),
+	}
+	if err := e.completeProof(&proof, id, "", start); err != nil {
+		fail(w, http.StatusInternalServerError, "could not load proof")
+		return
+	}
+	body, err := pdf.ServiceProofPDF(provider, proof)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not render pdf")
 		return
 	}
 	writePDF(w, "Leistungsnachweis_"+month, body)
+}
+
+// completeProof adds what the Monatsblatt names besides the visits: the
+// Kostenträger and how the month was released.
+func (e actionEnv) completeProof(proof *pdf.ServiceProof, clientID, invoicePayerID string, month time.Time) error {
+	payer, err := e.proofPayer(clientID, invoicePayerID, proof.Insured.InsuranceNumber != "")
+	if err != nil {
+		return err
+	}
+	proof.PayerName = payer
+	var signed, paper *time.Time
+	err = e.Q.QueryRow(e.Ctx, `SELECT signed_at, paper_at FROM care_proofs WHERE tenant_id=$1 AND client_id=$2 AND month=$3::date`,
+		e.Claims.TenantID, clientID, monthStart(month).Format("2006-01-02")).Scan(&signed, &paper)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return err
+	}
+	if signed != nil {
+		proof.MonthSignedOn = signed.In(time.Local)
+	}
+	if paper != nil {
+		proof.PaperNoteOn = paper.In(time.Local)
+	}
+	return nil
+}
+
+// proofPayer names the Kostenträger on a Leistungsnachweis: the client's
+// Pflegekasse or private insurer, also when the month is billed privately;
+// otherwise the payer of the invoice. "Selbstzahler" stands only for a client
+// who has no insurer and no insurance number.
+func (e actionEnv) proofPayer(clientID, invoicePayerID string, insured bool) (string, error) {
+	rows, err := e.Q.Query(e.Ctx, `
+		SELECT p.name, p.type FROM payers p
+		WHERE p.tenant_id=$1 AND (p.id=(SELECT payer_id FROM clients WHERE tenant_id=$1 AND id=$2) OR p.id=NULLIF($3,'')::uuid)
+		ORDER BY p.id=NULLIF($3,'')::uuid`, e.Claims.TenantID, clientID, invoicePayerID)
+	if err != nil {
+		return "", err
+	}
+	defer rows.Close()
+	name := ""
+	for rows.Next() {
+		var n, kind string
+		if err := rows.Scan(&n, &kind); err != nil {
+			return "", err
+		}
+		switch kind {
+		case "pflegekasse", "private_insurance":
+			return n, nil
+		case "self_payer":
+			if insured {
+				continue
+			}
+		}
+		if name == "" {
+			name = n
+		}
+	}
+	return name, rows.Err()
 }
 
 // proofVisits loads the completed visits and the outages matching cond, where
@@ -87,7 +151,8 @@ func (e actionEnv) proofVisits(cond string, args ...any) ([]pdf.ProofVisit, erro
 		SELECT COALESCE(v.actual_start, v.planned_start), COALESCE(v.actual_end, v.planned_end), s.name,
 		       e.first_name || ' ' || e.last_name, v.signature_data,
 		       v.manual_entry, v.correction_reason <> '', v.status='cancelled', v.staffing_pair_key IS NOT NULL,
-		       COALESCE(v.staffing_pair_key::text, ''), s.category
+		       COALESCE(v.staffing_pair_key::text, ''), s.category,
+		       COALESCE(v.billed_minutes, `+billedMinutes+`)::int
 		FROM visits v
 		JOIN service_types s ON s.id=v.service_type_id
 		JOIN employees e ON e.id=v.employee_id
@@ -106,7 +171,7 @@ func (e actionEnv) proofVisits(cond string, args ...any) ([]pdf.ProofVisit, erro
 			v          pdf.ProofVisit
 			signature  string
 		)
-		if err := rows.Scan(&start, &end, &v.Service, &v.Employee, &signature, &v.Manual, &v.Corrected, &v.Outage, &v.DoubleStaffed, &v.PairKey, &v.Category); err != nil {
+		if err := rows.Scan(&start, &end, &v.Service, &v.Employee, &signature, &v.Manual, &v.Corrected, &v.Outage, &v.DoubleStaffed, &v.PairKey, &v.Category, &v.BilledMinutes); err != nil {
 			return nil, err
 		}
 		start, end = start.In(time.Local), end.In(time.Local)
