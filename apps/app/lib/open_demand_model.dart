@@ -224,7 +224,24 @@ String? careSeriesEnd(String start, int minutes) {
   return '${(total ~/ 60).toString().padLeft(2, '0')}:${(total % 60).toString().padLeft(2, '0')}';
 }
 
-/// How many weekdays the office may choose for [demand]: one for a 14-day
-/// demand, else as many as visits still miss in the week.
-int careSeriesWeekdayLimit(OpenDemand demand) =>
-    demand.demand.intervalWeeks == 2 ? 1 : demand.missingVisits.floor();
+/// Whether the demand becomes exactly one series with its own pattern (daily
+/// or monthly), so the office is not asked for weekdays.
+bool careSeriesIsSingle(OpenDemand demand) =>
+    demand.demand.pattern == 'daily' || demand.demand.pattern == 'monthly';
+
+/// Whether the series start counting from a start week: every N-th week from
+/// the second.
+bool careSeriesNeedsAnchor(OpenDemand demand) =>
+    demand.demand.pattern.isEmpty && (demand.demand.intervalWeeks ?? 1) >= 2;
+
+/// How many weekdays the office may choose for [demand]: as many as visits
+/// miss per N weeks (a series counts one visit per N weeks); for a daily or
+/// monthly demand one series while nothing of it is planned.
+int careSeriesWeekdayLimit(OpenDemand demand) {
+  final rate = demand.demand.visitsPerWeek ?? 0;
+  if (careSeriesIsSingle(demand)) {
+    return demand.missingVisits + 0.01 >= rate ? 1 : 0;
+  }
+  final weeks = demand.demand.intervalWeeks ?? 1;
+  return ((demand.missingVisits + 0.01) * weeks + 1e-9).floor();
+}
