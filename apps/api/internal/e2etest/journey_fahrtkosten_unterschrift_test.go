@@ -18,7 +18,8 @@ import (
 // the public API: two employees drive to a client, the office submits and
 // approves their travel statements, both are told to sign, the office cannot
 // sign for them, Petra signs and Peter does not, and the PDF, the single CSV
-// and the payroll export of the month carry exactly that difference. It
+// and the payroll export of the month carry exactly that difference (the
+// export holds Petra only). It
 // carries no "Story:" tag: every scenario it touches is tagged on the finer
 // tests of travel_signature_integration_test.go.
 func TestJourneyFahrtkostenUnterschrift(t *testing.T) {
@@ -127,7 +128,7 @@ func TestJourneyFahrtkostenUnterschrift(t *testing.T) {
 		t.Error("the signed pdf carries no signature image")
 	}
 
-	// The payroll export names the day for Petra and nothing for Peter.
+	// The payroll export names the day for Petra and leaves Peter out.
 	payroll := office.must(t, http.StatusOK, "GET", "/api/v1/travel-statements/export.csv?month="+month, nil)
 	header, found := "", map[string]string{}
 	for i, line := range strings.Split(strings.TrimSpace(strings.TrimPrefix(string(payroll.body), "\ufeff")), "\n") {
@@ -150,8 +151,8 @@ func TestJourneyFahrtkostenUnterschrift(t *testing.T) {
 	if got, ok := found[petra.run]; !ok || got != localToday().Format("02.01.2006") {
 		t.Errorf("Petra's signing date = %q (found %v), want today", got, ok)
 	}
-	if got, ok := found[peter.run]; !ok || got != "" {
-		t.Errorf("Peter's signing date = %q (found %v), want empty", got, ok)
+	if got, ok := found[peter.run]; ok {
+		t.Errorf("the payroll export holds Peter's unsigned statement (signing date %q)", got)
 	}
 	single := office.must(t, http.StatusOK, "GET", petraPath+"/export.csv", nil)
 	lines := strings.Split(strings.TrimPrefix(string(single.body), "\ufeff"), "\n")

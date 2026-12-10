@@ -630,8 +630,9 @@ func (s *Server) exportTravelStatementPDF(w http.ResponseWriter, r *http.Request
 	s.audit(r, "export", "travel_statement", st.ID, nil, map[string]any{"format": "pdf"})
 }
 
-// exportPayrollCSV lists the approved statements of a month, one row per
-// employee, for the payroll import.
+// exportPayrollCSV lists the approved and signed statements of a month, one
+// row per employee, for the payroll import. Approved statements the employee
+// has not signed yet stay out; X-Unsigned-Statements counts them.
 func (s *Server) exportPayrollCSV(w http.ResponseWriter, r *http.Request) {
 	c := claimsFrom(r.Context())
 	start, err := time.Parse("2006-01", r.URL.Query().Get("month"))
@@ -640,7 +641,8 @@ func (s *Server) exportPayrollCSV(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rows, err := s.q(r).Query(r.Context(), travelStatementSelect+`
-		WHERE ts.tenant_id=$1 AND ts.status='approved' AND ts.period_start >= $2 AND ts.period_start < $3
+		WHERE ts.tenant_id=$1 AND ts.status='approved' AND ts.signed_at IS NOT NULL
+		  AND ts.period_start >= $2 AND ts.period_start < $3
 		ORDER BY e.last_name, e.first_name`, c.TenantID, start, start.AddDate(0, 1, 0))
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not load travel statements")
@@ -663,7 +665,8 @@ func (s *Server) exportPayrollCSV(w http.ResponseWriter, r *http.Request) {
 	rateRows, err := s.q(r).Query(r.Context(), `
 		SELECT statement_id::text, CASE WHEN MIN(rate_cents)=MAX(rate_cents) THEN MIN(rate_cents) ELSE 0 END
 		FROM trips t JOIN travel_statements ts ON ts.id=t.statement_id
-		WHERE t.tenant_id=$1 AND ts.status='approved' AND ts.period_start >= $2 AND ts.period_start < $3
+		WHERE t.tenant_id=$1 AND ts.status='approved' AND ts.signed_at IS NOT NULL
+		  AND ts.period_start >= $2 AND ts.period_start < $3
 		GROUP BY statement_id`, c.TenantID, start, start.AddDate(0, 1, 0))
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not load rates")
@@ -681,8 +684,18 @@ func (s *Server) exportPayrollCSV(w http.ResponseWriter, r *http.Request) {
 	}
 	rateRows.Close()
 
+	var unsigned int
+	if err := s.q(r).QueryRow(r.Context(), `
+		SELECT count(*) FROM travel_statements
+		WHERE tenant_id=$1 AND status='approved' AND signed_at IS NULL AND period_start >= $2 AND period_start < $3`,
+		c.TenantID, start, start.AddDate(0, 1, 0)).Scan(&unsigned); err != nil {
+		fail(w, http.StatusInternalServerError, "could not count unsigned travel statements")
+		return
+	}
+
 	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
 	w.Header().Set("Content-Disposition", `attachment; filename="fahrtkosten_`+start.Format("2006-01")+`.csv"`)
+	w.Header().Set("X-Unsigned-Statements", strconv.Itoa(unsigned))
 	cw := newCSVWriter(w)
 	cw.write(payrollHeader...)
 	for _, st := range statements {
