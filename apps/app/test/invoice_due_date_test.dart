@@ -120,7 +120,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    // Story: zahlungsziel: Zahltermin verschieben
+    // Story: zahlungsziel: Frau Meier zahlt zum Monatsende
     testWidgets('the office moves a payment date at $w px', (tester) async {
       final calls = <String>[];
       Object? sent;
