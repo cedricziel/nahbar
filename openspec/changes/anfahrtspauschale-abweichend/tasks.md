@@ -22,6 +22,6 @@ Jeder Test entsteht zuerst rot und wird mit dem Verhalten grün. Baut auf `anfah
 
 ## 4. Verifikation und Auslieferung
 
-- [ ] 4.1 Journey-Test `TestJourneyAnfahrtspauschaleAbweichend` in `apps/api/internal/e2etest/journey_anfahrtspauschale_abweichend_test.go`; Verifikation: grün im `verify`-Skill
+- [x] 4.1 Journey-Test `TestJourneyAnfahrtspauschaleAbweichend` in `apps/api/internal/e2etest/journey_anfahrtspauschale_abweichend_test.go`; Verifikation: grün im `verify`-Skill
 - [ ] 4.2 `verify`-Skill, `flutter test`, `openspec validate --all` und `make score-ratchet` bestehen; Verifikation: Ausgaben im PR
 - [ ] 4.3 Deploy nach Hive (Orchestrator) und URL melden; Verifikation: `GET /readyz` auf https://nahbar.58lab.org antwortet `200`, und die Kundenseite des Demomandanten zeigt den Bereich „Abweichende Vereinbarungen“
