@@ -151,6 +151,14 @@ List<NahbarTableColumn<SollIstRow>> _columns() => [
         r.deviation == null ? const SizedBox.shrink() : _Deviation(r),
     compare: (a, b) => (a.deviation ?? 0).compareTo(b.deviation ?? 0),
   ),
+  NahbarTableColumn(
+    id: 'besonderheit',
+    label: 'Besonderheit',
+    flex: 3,
+    cell: (_, r) => _text(r.visit.besonderheitText),
+    compare: (a, b) =>
+        a.visit.besonderheitText.compareTo(b.visit.besonderheitText),
+  ),
 ];
 
 class _Deviation extends StatelessWidget {
@@ -177,12 +185,14 @@ List<String> _summary(List<SollIstRow> rows) {
   final deviation = measured.fold(0, (sum, r) => sum + r.deviation!);
   final km = rows.fold(0.0, (sum, r) => sum + (r.visit.km ?? 0));
   final hasKm = rows.any((r) => r.visit.km != null);
+  final marked = rows.where((r) => r.visit.hasBesonderheit).length;
   return [
     '${rows.length} ${rows.length == 1 ? 'Einsatz' : 'Einsätze'}',
     'Soll ${_duration(planned)}',
     'Ist ${_duration(actual)}',
     if (hasKm) '${_km(km)} km',
     'Abweichung ${_signed(deviation)}',
+    '$marked ${marked == 1 ? 'Einsatz' : 'Einsätze'} mit Besonderheit',
   ];
 }
 
@@ -200,6 +210,7 @@ Download _export(List<SollIstRow> rows, DateTime day) =>
           'Ist Dauer',
           'km',
           'Abweichung (Min.)',
+          'Besonderheit',
         ],
         [
           for (final r in rows)
@@ -214,6 +225,7 @@ Download _export(List<SollIstRow> rows, DateTime day) =>
               _actualDuration(r),
               _kmText(r),
               r.deviation,
+              r.visit.besonderheitText,
             ],
         ],
       ),

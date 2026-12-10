@@ -204,11 +204,11 @@ void main() {
     final lines = csvLines(backend.saved.single);
     expect(
       lines.first,
-      'Betreuungskraft;Kunde;Soll Beginn;Soll Ende;Soll Dauer;Ist Beginn;Ist Ende;Ist Dauer;km;Abweichung (Min.)',
+      'Betreuungskraft;Kunde;Soll Beginn;Soll Ende;Soll Dauer;Ist Beginn;Ist Ende;Ist Dauer;km;Abweichung (Min.);Besonderheit',
     );
     expect(lines.sublist(1), [
-      'Petra Beispiel;Herr Krause;11:00;12:30;1:30;11:00;13:15;2:15;6,0;45',
-      'Petra Beispiel;Frau Meier;09:00;10:00;1:00;09:05;10:10;1:05;4,2;5',
+      'Petra Beispiel;Herr Krause;11:00;12:30;1:30;11:00;13:15;2:15;6,0;45;',
+      'Petra Beispiel;Frau Meier;09:00;10:00;1:00;09:05;10:10;1:05;4,2;5;',
     ]);
     expect(
       backend.saved.single.name,

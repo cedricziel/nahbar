@@ -33,7 +33,10 @@ Map<String, dynamic> visit(
   bool reviewed = false,
   List<String> highlights = const [],
   int day = 12,
+  String notes = '',
+  String teamHint = '',
 }) {
+  final firstName = employeeId == petra ? 'Petra' : 'Sandra';
   final planned = plan.split('-');
   final done = actual?.split('-');
   return {
@@ -58,6 +61,12 @@ Map<String, dynamic> visit(
     'reviewedByName': reviewed ? 'Nicole Neumann' : '',
     'km': km,
     'staffingPairKey': pairKey,
+    'notes': notes,
+    'notesBy': notes.isEmpty ? '' : '$firstName Beispiel',
+    'notesAt': notes.isEmpty ? null : at('10:30', day: day),
+    'teamHint': teamHint,
+    'teamHintBy': teamHint.isEmpty ? '' : 'Nicole Neumann',
+    'teamHintAt': teamHint.isEmpty ? null : at('07:30', day: day),
   };
 }
 
