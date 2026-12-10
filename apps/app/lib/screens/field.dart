@@ -706,8 +706,7 @@ class _FieldVisitCardState extends State<_FieldVisitCard> {
                 ),
               ],
             ),
-            if (visit.careHints.isNotEmpty || visit.teamHint.isNotEmpty)
-              _VisitHints(visit),
+            if (_hasHints(visit)) _VisitHints(visit),
             const SizedBox(height: 10),
             if (visit.status == 'planned' || visit.status == 'in_progress')
               SizedBox(
@@ -1223,34 +1222,60 @@ class _ProfileTab extends StatelessWidget {
   }
 }
 
+/// Whether a visit carries anything to show above "Einsatz starten".
+bool _hasHints(Visit visit) =>
+    visit.careHints.isNotEmpty ||
+    visit.teamHint.isNotEmpty ||
+    !visit.intake.isEmpty;
+
+/// What a carer reads before starting: the notes of the office and what was
+/// agreed at the Erstgespräch (directions, tasks, agreements, health notes).
 class _VisitHints extends StatelessWidget {
   const _VisitHints(this.visit);
   final Visit visit;
 
   @override
-  Widget build(BuildContext context) => Container(
-    margin: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-    padding: const EdgeInsets.all(AppSpacing.md),
-    decoration: BoxDecoration(
-      color: NahbarColors.amber.withValues(alpha: 0.12),
-      borderRadius: AppRadius.md,
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (visit.careHints.isNotEmpty) ...[
-          const Text('Kundenhinweis', style: AppText.label),
-          Text(visit.careHints),
+  Widget build(BuildContext context) {
+    final intake = visit.intake;
+    final notes = <(String, String)>[
+      ('Kundenhinweis', visit.careHints),
+      ('Wegbeschreibung', intake.directions),
+      (
+        'Aufgaben',
+        [
+          intake.tasks.join(', '),
+          intake.tasksNote,
+        ].where((text) => text.isNotEmpty).join('\n'),
+      ),
+      ('Absprachen', intake.agreements),
+      (
+        'Gesundheitliche Besonderheiten',
+        [
+          intake.healthNotes.join(', '),
+          intake.healthNote,
+        ].where((text) => text.isNotEmpty).join('\n'),
+      ),
+      ('Einsatzhinweis', visit.teamHint),
+    ].where((note) => note.$2.isNotEmpty).toList();
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: NahbarColors.amber.withValues(alpha: 0.12),
+        borderRadius: AppRadius.md,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (index, (label, text)) in notes.indexed) ...[
+            if (index > 0) const SizedBox(height: AppSpacing.sm),
+            Text(label, style: AppText.label),
+            Text(text),
+          ],
         ],
-        if (visit.careHints.isNotEmpty && visit.teamHint.isNotEmpty)
-          const SizedBox(height: AppSpacing.sm),
-        if (visit.teamHint.isNotEmpty) ...[
-          const Text('Einsatzhinweis', style: AppText.label),
-          Text(visit.teamHint),
-        ],
-      ],
-    ),
-  );
+      ),
+    );
+  }
 }
 
 class VisitDetailPage extends StatefulWidget {
@@ -1356,8 +1381,7 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
               ),
               const SizedBox(height: AppSpacing.md),
             ],
-            if (visit.careHints.isNotEmpty || visit.teamHint.isNotEmpty)
-              _VisitHints(visit),
+            if (_hasHints(visit)) _VisitHints(visit),
             Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
