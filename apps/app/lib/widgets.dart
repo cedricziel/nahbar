@@ -396,15 +396,13 @@ class StatusChip extends StatelessWidget {
     : selected = false,
       onSelected = null;
 
-  /// Marks a series that runs every second week.
-  const StatusChip.fortnightly({super.key})
-    : label = fortnightlyLabel,
-      color = NahbarColors.blue,
+  /// The short text of a series' pattern, e.g. „wöchentlich Mo, Do“ or
+  /// „alle 14 Tage“.
+  const StatusChip.rhythm(this.label, {super.key})
+    : color = NahbarColors.blue,
       soft = null,
       selected = false,
       onSelected = null;
-
-  static const fortnightlyLabel = 'alle 14 Tage';
 
   /// Marks a series or visit two carers serve together, with the other carer.
   StatusChip.doubleStaffed(String partnerName, {super.key})

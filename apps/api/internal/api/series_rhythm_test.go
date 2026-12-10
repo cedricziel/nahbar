@@ -90,36 +90,3 @@ func TestAssignmentRhythm(t *testing.T) {
 		}
 	}
 }
-
-func TestSeriesShareWeeks(t *testing.T) {
-	cases := []struct {
-		name      string
-		intervalA int
-		anchorA   string
-		intervalB int
-		anchorB   string
-		want      bool
-	}{
-		{"two weekly series", 1, "", 1, "", true},
-		{"weekly and 14-day", 1, "", 2, "2027-01-04", true},
-		{"14-day and weekly", 2, "2027-01-04", 1, "", true},
-		{"same anchor week", 2, "2027-01-04", 2, "2027-01-04", true},
-		{"alternating weeks", 2, "2027-01-04", 2, "2027-01-11", false},
-		{"two weeks apart", 2, "2027-01-04", 2, "2027-01-18", true},
-		{"alternating across the turn of the year", 2, "2026-12-21", 2, "2027-01-04", true},
-		{"alternating from week 53 into the new year", 2, "2026-12-28", 2, "2027-01-04", false},
-		{"later anchor first", 2, "2027-01-11", 2, "2027-01-04", false},
-	}
-	for _, c := range cases {
-		var a, b time.Time
-		if c.anchorA != "" {
-			a = monday(c.anchorA)
-		}
-		if c.anchorB != "" {
-			b = monday(c.anchorB)
-		}
-		if got := seriesShareWeeks(c.intervalA, a, c.intervalB, b); got != c.want {
-			t.Errorf("%s: seriesShareWeeks = %v, want %v", c.name, got, c.want)
-		}
-	}
-}

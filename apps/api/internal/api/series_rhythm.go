@@ -17,28 +17,11 @@ func seriesRunsIn(week time.Time, intervalWeeks int, anchor time.Time) bool {
 	return (weeks%intervalWeeks+intervalWeeks)%intervalWeeks == 0
 }
 
-// seriesShareWeeks reports whether two series can run in the same week: one of
-// them runs weekly, or their start weeks are an even number of weeks apart.
-// It is the Go twin of seriesShareWeeksSQL.
-func seriesShareWeeks(intervalA int, anchorA time.Time, intervalB int, anchorB time.Time) bool {
-	if intervalA <= 1 || intervalB <= 1 || anchorA.IsZero() || anchorB.IsZero() {
-		return true
-	}
-	return daysBetween(anchorA, anchorB)/7%2 == 0
-}
-
 // daysBetween counts the calendar days from a to b; a daylight-saving change
 // between them does not shorten or lengthen the distance.
 func daysBetween(a, b time.Time) int {
 	utc := func(t time.Time) time.Time { return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC) }
 	return int(utc(b).Sub(utc(a)).Hours() / 24)
-}
-
-// seriesRunsSQL holds when the series a runs in the week that starts on the
-// Monday week, an SQL date expression. It is the SQL twin of seriesRunsIn and,
-// with it, the only place that calculates the parity.
-func seriesRunsSQL(a, week string) string {
-	return "(" + a + ".interval_weeks = 1 OR mod((" + week + "::date - " + a + ".anchor_week) / 7, 2) = 0)"
 }
 
 // rhythm resolves the weeks of a weekly request: the number of weeks between
@@ -106,11 +89,4 @@ func anchorOrZero(anchor *time.Time) time.Time {
 		return time.Time{}
 	}
 	return *anchor
-}
-
-// seriesShareWeeksSQL holds when the series a can run in the same week as a
-// series with the rhythm interval (SQL int) and anchor (SQL date or NULL): one
-// of them runs weekly, or their start weeks are an even number of weeks apart.
-func seriesShareWeeksSQL(a, interval, anchor string) string {
-	return "(" + a + ".interval_weeks = 1 OR " + interval + " = 1 OR mod((" + a + ".anchor_week - " + anchor + ") / 7, 2) = 0)"
 }

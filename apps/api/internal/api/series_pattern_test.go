@@ -128,3 +128,27 @@ func TestSeriesRunsOnAcrossDaylightSaving(t *testing.T) {
 		t.Errorf("every 2nd day across the switch to summer time = %q, want %q", got, want)
 	}
 }
+
+// A series from a request (dates parsed as UTC midnights) and a stored one
+// (local midnights) meet on the one day both run, also in a zone east of UTC.
+func TestOneDaySeriesMeetOnTheirDay(t *testing.T) {
+	berlin, err := time.LoadLocation("Europe/Berlin")
+	if err != nil {
+		t.Skip("no time zone database")
+	}
+	old := time.Local
+	time.Local = berlin
+	defer func() { time.Local = old }()
+
+	to := "2027-03-30"
+	req := assignmentRequest{Weekday: 2, ValidFrom: "2027-03-30", ValidTo: &to}
+	fromRequest, problem := req.pattern()
+	if problem != "" {
+		t.Fatal(problem)
+	}
+	stored := patternOf(Assignment{Weekday: 2, ValidFrom: "2027-03-30", ValidTo: "2027-03-30", IntervalWeeks: 1,
+		PatternFields: PatternFields{Pattern: patternWeekly, Weekdays: []int{2}}})
+	if shared, ok := firstSharedDay(fromRequest, stored); !ok || shared.Format("2006-01-02") != "2027-03-30" {
+		t.Errorf("firstSharedDay = %v, %v, want 2027-03-30", shared, ok)
+	}
+}
