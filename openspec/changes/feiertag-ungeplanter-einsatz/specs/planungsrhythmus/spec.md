@@ -47,7 +47,7 @@ Der Serien-Dialog MUST das Muster mit den Arten Wöchentlich, Täglich und Monat
 
 ### Requirement: Ungeplanten Einsatz auflösen
 
-Das Büro, die PDL und die Teamleitung im eigenen Team MUST einen ungeplanten Einsatz auflösen können: „Am Feiertag stattfinden lassen“ macht ihn zu einem normalen Einsatz am Feiertag; „Verschieben“ legt ihn auf einen anderen Tag oder eine andere Uhrzeit und macht ihn zu einem normalen Einsatz; „Absagen“ sagt ihn mit dem Grund „Feiertag“ ab, ohne Ausfallgebühr. Erst danach SHALL er wie jeder Einsatz veröffentlicht, gezählt und abgerechnet werden. Wer keine Einsätze umplanen darf, MUST mit `403` abgewiesen werden. Ein Einsatz, der nicht ungeplant ist, MUST mit `409` und „Dieser Einsatz ist bereits geplant.“ abgewiesen werden. Jede Auflösung MUST im Änderungsverlauf stehen.
+Das Büro, die PDL und die Teamleitung im eigenen Team MUST einen ungeplanten Einsatz auflösen können: „Am Feiertag stattfinden lassen“ macht ihn zu einem normalen Einsatz am Feiertag; „Verschieben“ legt ihn auf einen anderen Tag oder eine andere Uhrzeit und macht ihn zu einem normalen Einsatz; „Absagen“ sagt ihn mit dem Grund „Feiertag“ ab, ohne Ausfallgebühr. Erst danach SHALL er wie jeder Einsatz veröffentlicht, gezählt und abgerechnet werden. Wer keine Einsätze umplanen darf, MUST mit `403` abgewiesen werden. Ein Einsatz, der nicht ungeplant ist, MUST mit `409` und „Dieser Einsatz ist bereits geplant.“ abgewiesen werden. Jede Auflösung MUST im Änderungsverlauf stehen. Die Entscheidung „Am Feiertag stattfinden lassen“ MUST eine spätere Änderung der Serie überstehen: Der Einsatz an diesem Tag bleibt ein normaler Einsatz, so wie ein abgesagter Feiertagseinsatz nicht neu entsteht.
 
 #### Scenario: Feiertagseinsatz findet statt
 
@@ -68,3 +68,8 @@ Das Büro, die PDL und die Teamleitung im eigenen Team MUST einen ungeplanten Ei
 
 - **WHEN** Petra versucht, ihren ungeplanten Einsatz vom 29. März 2027 über die API aufzulösen
 - **THEN** antwortet Nahbar mit `403`, und der Einsatz bleibt ungeplant
+
+#### Scenario: Entscheidung überlebt die Serienänderung
+
+- **WHEN** Nicole den ungeplanten Einsatz vom 29. März 2027 stattfinden lässt und danach die Uhrzeit der Serie von 09:00 auf 10:00 ändert
+- **THEN** steht am 29. März 2027 weiter ein normaler Einsatz, jetzt um 10:00, der Wochenkopf nennt keinen ungeplanten Einsatz, und der Einsatz erscheint nicht erneut als „Ungeplant – Feiertag“

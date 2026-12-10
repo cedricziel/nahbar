@@ -178,6 +178,28 @@ func TestOfficeCancelsAnUnplannedVisitWithoutAFee(t *testing.T) {
 	}
 }
 
+// The office decided that the holiday visit takes place; editing the series
+// later regenerates its visits, but that date stays decided: the visit is a
+// normal one at the new time, not unplanned again.
+// Story: planungsrhythmus: Entscheidung überlebt die Serienänderung
+func TestAKeptHolidayVisitStaysDecidedWhenTheSeriesIsEdited(t *testing.T) {
+	h := newHolidayFixture(t)
+	id := h.unplanned(t)
+	h.e.expect(t, 200, "POST", "/api/v1/visits/"+id+"/resolve-unplanned", h.fx.Tokens["office"], map[string]string{"action": "keep"})
+
+	h.e.expect(t, 200, "PUT", "/api/v1/assignments/"+h.series, h.fx.Tokens["office"],
+		assignmentBody(h.fx, h.fx.EmployeeID, 1, "10:00", "11:00", map[string]any{"validFrom": "2027-03-22", "pattern": "weekly", "weekdays": []int{1}, "skipHolidays": true}))
+
+	got := h.e.scalar(t, `SELECT status || '|' || COALESCE(replan_reason, '-') || '|' || to_char(planned_start, 'HH24:MI') FROM visits
+		WHERE assignment_id=$1 AND planned_start::date=$2::date`, h.series, easterWeek)
+	if got != "planned|-|10:00" {
+		t.Errorf("Ostermontag after the series edit = %q, want a normal planned visit at the new time", got)
+	}
+	if out := h.e.expect(t, 200, "GET", "/api/v1/schedule?weekStart="+easterWeek, h.fx.Tokens["office"], nil); out["unplannedCount"] != 0.0 {
+		t.Errorf("unplannedCount after the edit = %v, want 0", out["unplannedCount"])
+	}
+}
+
 func TestResolvingChecksTheRoleAndTheState(t *testing.T) {
 	h := newHolidayFixture(t)
 	id := h.unplanned(t)
