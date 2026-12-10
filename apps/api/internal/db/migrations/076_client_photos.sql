@@ -9,9 +9,11 @@
 -- consent_confirmed_by is the login that confirmed the client's consent when
 -- the photo was uploaded; created_at is the time of the photo now stored, so a
 -- replacement renews it (the app uses it as the version of the image).
--- id exists for the change history, which keys every entry by a uuid id.
+-- id is the client's id: the change history keys every entry by a uuid id, and
+-- with the client's id the history of the photo is found under the client
+-- (/history/client_photo/{clientId}).
 CREATE TABLE client_photos (
-    id                   UUID        NOT NULL DEFAULT gen_random_uuid(),
+    id                   UUID        GENERATED ALWAYS AS (client_id) STORED,
     tenant_id            UUID        NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
     client_id            UUID        NOT NULL,
     content_type         TEXT        NOT NULL CHECK (content_type IN ('image/jpeg', 'image/png')),
@@ -20,7 +22,6 @@ CREATE TABLE client_photos (
     consent_confirmed_by UUID,
     created_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
     CONSTRAINT client_photos_pkey PRIMARY KEY (tenant_id, client_id),
-    CONSTRAINT client_photos_id_key UNIQUE (id),
     CONSTRAINT client_photos_size_check CHECK (octet_length(data) = size_bytes),
     CONSTRAINT client_photos_client_fk FOREIGN KEY (tenant_id, client_id)
         REFERENCES clients (tenant_id, id) ON DELETE CASCADE,

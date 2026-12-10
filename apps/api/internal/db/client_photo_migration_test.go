@@ -139,6 +139,15 @@ func TestPhotoHistoryNamesWhoAndWhenButNeverTheImage(t *testing.T) {
 	}
 }
 
+// The history of a photo is found under the id of its client.
+func TestPhotoHistoryIsKeyedByTheClient(t *testing.T) {
+	f := newPhotoFixture(t)
+	f.insertPhoto(photoBytes)
+	if got := f.scalar(`SELECT count(*)::text FROM entity_changes WHERE tenant_id=$1 AND entity='client_photo' AND entity_id=$2`, f.tenant, f.client); got != "1" {
+		t.Errorf("%s history entries of the photo under the client id, want 1", got)
+	}
+}
+
 // Replacing a photo with identical content still leaves a trace: the time of
 // the current photo moves.
 func TestReplacingAPhotoWithTheSameImageIsInTheHistory(t *testing.T) {
