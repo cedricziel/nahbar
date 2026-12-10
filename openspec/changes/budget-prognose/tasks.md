@@ -16,5 +16,5 @@ Jede Task beginnt mit einem roten Test; erst danach folgt der Code.
 
 ## 3. Verifikation und Auslieferung
 
-- [ ] 3.1 `verify.sh --unit`, `flutter test`, `flutter analyze --no-fatal-infos` und `openspec validate --all` bestehen; `make score` sinkt nicht
+- [x] 3.1 `verify.sh --unit`, `flutter test`, `flutter analyze --no-fatal-infos` und `openspec validate --all` bestehen; `make score` sinkt nicht
 - [ ] 3.2 Deploy auf Hive durch den Orchestrator und URL melden (https://nahbar.58lab.org)
