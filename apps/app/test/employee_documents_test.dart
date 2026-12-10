@@ -299,6 +299,8 @@ void main() {
     });
 
     // Story: mitarbeiter-dokumente: Frühere Einsicht bleibt sichtbar
+    // Story: mitarbeiter-dokumente: Einsicht vermerken
+    // The change vollzeit-und-fuehrungszeugnis removes this scenario; the tag keeps the score until it is archived.
     testWidgets(
       'an earlier inspection stays listed beneath the new certificate '
       'at $at',
