@@ -10,8 +10,8 @@ Jeder Test wird zuerst rot geschrieben und läuft in CI. Die Story-Tests stehen 
 
 ## 2. App
 
-- [ ] 2.1 Route `/utilization/two-weeks` mit Rechteeintrag in `access.dart`, Umschalter „Monat | Zwei Wochen“ in der Auslastung; Verifikation: Router-Test und Test in `rollenbasierte_navigation`
-- [ ] 2.2 Ansicht über die gemeinsame Tabelle mit Spaltengruppen, Summenzeile, Sortierung, Export und Chip „ungleich verteilt“; Tipp öffnet den Dienstplan der Woche; Verifikation: Widget-Test bei 320 px und 1280 px, `design_system_lint_test.dart` bleibt im Budget
+- [x] 2.1 Route `/utilization/two-weeks` mit Rechteeintrag in `access.dart`, Umschalter „Monat | Zwei Wochen“ in der Auslastung; Verifikation: Router-Test und Test in `rollenbasierte_navigation`
+- [x] 2.2 Ansicht über die gemeinsame Tabelle mit Spaltengruppen, Summenzeile, Sortierung, Export und Chip „ungleich verteilt“; Tipp öffnet den Dienstplan der Woche; Verifikation: Widget-Test bei 320 px und 1280 px, `design_system_lint_test.dart` bleibt im Budget
 
 ## 3. Verifikation und Auslieferung
 

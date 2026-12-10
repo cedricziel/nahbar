@@ -28,6 +28,7 @@ import 'screens/shell.dart';
 import 'screens/sync_conflicts.dart';
 import 'screens/termine.dart';
 import 'screens/travel.dart';
+import 'screens/two_weeks.dart';
 import 'screens/utilization.dart';
 import 'screens/vacation.dart';
 import 'screens/webhooks.dart';
@@ -207,6 +208,17 @@ GoRouter createRouter(String initialLocation) => GoRouter(
           builder: (_, state) => UtilizationPage(
             key: ValueKey(state.uri.query),
             initialMonth: _monthOf(state),
+            initialTeam: state.uri.queryParameters['team'] ?? '',
+            initialLocation: state.uri.queryParameters['location'] ?? '',
+          ),
+        ),
+        GoRoute(
+          path: TwoWeeksPage.path,
+          builder: (_, state) => TwoWeeksPage(
+            key: ValueKey(state.uri.query),
+            initialWeek: DateTime.tryParse(
+              state.uri.queryParameters['week'] ?? '',
+            ),
             initialTeam: state.uri.queryParameters['team'] ?? '',
             initialLocation: state.uri.queryParameters['location'] ?? '',
           ),
