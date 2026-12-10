@@ -76,7 +76,7 @@ func TestJourneyAnfahrtspauschale(t *testing.T) {
 
 	var d *doubleWorld
 	step("Petra besucht Frau Meier allein und mit Sandra gemeinsam", func(t *testing.T) {
-		d = newDoubleWorldFor(t, office, lastMonthDay(t), care, 120, false, 10)
+		d = newDoubleWorldFor(t, office, lastMonthDay(), care, 120, false, 10)
 		single := d.addSingle(t, 14, 60)
 		d.f.publish(t)
 

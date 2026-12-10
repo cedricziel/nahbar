@@ -154,7 +154,7 @@ func newDoubleWorldFor(t *testing.T, office *session, dayAt time.Time, serviceTy
 	sandraID, _ := createStoryEmployee(t, office)
 	d := &doubleWorld{f: f, sandraID: sandraID, petraVisits: map[int]feldVisit{}, sandraVisits: map[int]feldVisit{}}
 	for _, hour := range hours {
-		res := office.must(t, http.StatusCreated, "POST", "/api/v1/assignments", map[string]any{
+		res := f.createAssignment(t, map[string]any{
 			"clientId": f.clientID, "employeeId": f.employeeID, "secondEmployeeId": sandraID, "serviceTypeId": f.serviceTypeID,
 			"weekday": isoWeekday(f.day), "startTime": fmt.Sprintf("%02d:00", hour),
 			"endTime":   fmt.Sprintf("%02d:%02d", hour+minutes/60, minutes%60),
@@ -199,17 +199,13 @@ func (d *doubleWorld) visit(t *testing.T, v feldVisit) map[string]any {
 // the last weekday of the previous month, which may be the month's last day.
 // Invoices for that month need no release because the monthly release applies
 // from the month the tenant was created in, and the instance is seeded after
-// its migration. The API plans an assignment only 14 days back, so the story
-// skips from the 15th of a month on.
-func lastMonthDay(t *testing.T) time.Time {
-	t.Helper()
+// its migration. The fixture plans on that day with the request clock set to
+// the morning after it, see createAssignment.
+func lastMonthDay() time.Time {
 	today := truncateLocalDay(time.Now())
 	day := today.AddDate(0, 0, -today.Day())
 	for isoWeekday(day) > 5 {
 		day = day.AddDate(0, 0, -1)
-	}
-	if today.Sub(day) > 13*24*time.Hour {
-		t.Skipf("%s is out of the 14 days the API plans back; run in the first two weeks of a month", day.Format("2006-01-02"))
 	}
 	return day
 }
@@ -218,7 +214,7 @@ func lastMonthDay(t *testing.T) time.Time {
 func (d *doubleWorld) addSingle(t *testing.T, hour, minutes int) feldVisit {
 	t.Helper()
 	f := d.f
-	res := f.office.must(t, http.StatusCreated, "POST", "/api/v1/assignments", map[string]any{
+	res := f.createAssignment(t, map[string]any{
 		"clientId": f.clientID, "employeeId": f.employeeID, "serviceTypeId": f.serviceTypeID,
 		"weekday": isoWeekday(f.day), "startTime": fmt.Sprintf("%02d:00", hour),
 		"endTime":   fmt.Sprintf("%02d:%02d", hour+minutes/60, minutes%60),
