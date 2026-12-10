@@ -15,6 +15,7 @@ import 'mileage_rate.dart';
 import 'modules.dart';
 import 'personal_data.dart';
 import 'roles.dart';
+import 'document_intervals.dart';
 import 'tenant_profile.dart';
 import 'users.dart';
 import 'webhooks.dart';
@@ -55,13 +56,17 @@ enum SettingsSection {
     webhooks => const SingleChildScrollView(child: WebhooksCard()),
     services => _ServicesTab(),
     payers => _PayersTab(),
-    tenant => const SingleChildScrollView(
+    tenant => SingleChildScrollView(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          TenantProfileCard(),
-          SizedBox(height: 16),
-          FullTimeHoursCard(),
+          const TenantProfileCard(),
+          const SizedBox(height: 16),
+          const FullTimeHoursCard(),
+          if (appState.can('mandant.verwalten')) ...[
+            const SizedBox(height: 16),
+            const DocumentIntervalsCard(),
+          ],
         ],
       ),
     ),

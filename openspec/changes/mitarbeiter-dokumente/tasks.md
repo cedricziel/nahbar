@@ -13,11 +13,11 @@ Setzt `mitarbeiter-erfassung` voraus. Jeder Test wird zuerst rot geschrieben und
 
 ## 2. App
 
-- [ ] 2.1 Abschnitt „Dokumente“ auf der Mitarbeiterseite mit Hochladen, Verlauf je Art, „nur eingesehen“ beim Führungszeugnis und Berufsurkunde nur mit Basisqualifikation; Verifikation: Widget-Test bei 320 px und 1280 px, Szenario „Berufsurkunde nur mit Basisqualifikation“
-- [ ] 2.2 Warnungen und „Nachweis fehlt“ in der Mitarbeiterliste über dieselbe Komponente wie ablaufende Qualifikationen (#517), Filter „Wiedervorlage fällig“; Verifikation: Widget-Test mit fälliger, überfälliger und fehlender Wiedervorlage
-- [ ] 2.3 Einstellung der Prüfabstände je Dokumentart; Verifikation: Widget-Test
+- [x] 2.1 Abschnitt „Dokumente“ auf der Mitarbeiterseite mit Hochladen, Verlauf je Art, „nur eingesehen“ beim Führungszeugnis und Berufsurkunde nur mit Basisqualifikation; Verifikation: Widget-Test bei 320 px und 1280 px, Szenario „Berufsurkunde nur mit Basisqualifikation“
+- [x] 2.2 Warnungen und „Nachweis fehlt“ in der Mitarbeiterliste über dieselbe Komponente wie ablaufende Qualifikationen (#517), Filter „Wiedervorlage fällig“; Verifikation: Widget-Test mit fälliger, überfälliger und fehlender Wiedervorlage
+- [x] 2.3 Einstellung der Prüfabstände je Dokumentart; Verifikation: Widget-Test
 
 ## 3. Verifikation und Auslieferung
 
-- [ ] 3.1 `verify.sh --unit`, `flutter analyze --no-fatal-infos`, `flutter test` und `openspec validate --all` bestehen; `make score` sinkt nicht
+- [x] 3.1 `verify.sh --unit`, `flutter analyze --no-fatal-infos`, `flutter test` und `openspec validate --all` bestehen; `make score` sinkt nicht
 - [ ] 3.2 Deploy auf Hive durch den Orchestrator und URL melden (https://nahbar.58lab.org)
