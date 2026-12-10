@@ -45,7 +45,7 @@ type ProofVisit struct {
 func (v ProofVisit) serviceText() string {
 	switch {
 	case v.Outage:
-		return v.Service + ", Ausfall (1 Stunde)"
+		return fmt.Sprintf("%s, Ausfall (%d Minuten)", v.Service, billedMinutes(v))
 	case v.Manual:
 		return v.Service + " (nachgetragen)"
 	case v.Corrected:

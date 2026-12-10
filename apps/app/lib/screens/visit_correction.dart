@@ -395,8 +395,8 @@ class _CancelDialogState extends State<_CancelDialog>
           else if (_by == 'client' &&
               at != null &&
               DateUtils.isSameDay(at, widget.visit.start))
-            const Text(
-              'Wird als Ausfall (1 Stunde) berechnet.',
+            Text(
+              'Wird als Ausfall (${widget.visit.outageMinutes} Minuten) berechnet.',
               style: AppText.small,
             ),
         ],
@@ -556,7 +556,7 @@ List<Widget> visitCorrectionRows(Visit visit) {
             ? 'Ausgesetzt'
             : visitStatusStyle(visit.status).label,
         value: visit.cancelledBy == 'client' && visit.shortNotice
-            ? '${visit.statusReason} (Ausfall, 1 Stunde)'
+            ? '${visit.statusReason} (Ausfall, ${visit.outageMinutes} Minuten)'
             : visit.statusReason,
         icon: Icons.event_busy_outlined,
       ),

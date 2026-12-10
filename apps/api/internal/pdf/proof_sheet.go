@@ -437,13 +437,11 @@ func dateOnly(t time.Time) time.Time {
 }
 
 // billedMinutes is what the visit bills: the stated minutes, or its duration
-// up to the started quarter hour, an outage one hour.
+// up to the started quarter hour.
 func billedMinutes(v ProofVisit) int {
 	switch {
 	case v.BilledMinutes > 0:
 		return v.BilledMinutes
-	case v.Outage:
-		return 60
 	case v.Minutes <= 0:
 		return 0
 	}

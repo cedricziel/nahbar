@@ -52,7 +52,7 @@ func TestCancelVisit(t *testing.T) {
 		return visit
 	}
 
-	t.Run("a client cancellation on the day is an outage billed with one hour", func(t *testing.T) {
+	t.Run("a client cancellation on the day is an outage billed with its planned duration", func(t *testing.T) {
 		visit := plannedVisit(30)
 		at := yesterdayAt(8, 15)
 		out := e.expect(t, 200, "POST", cancelPath(visit), office, cancelBody("client", "Arzttermin", at))
@@ -64,8 +64,8 @@ func TestCancelVisit(t *testing.T) {
 			WHERE tenant_id=$1 AND action='cancel' AND entity_id=$2`, fx.ID, visit); got != "client/Arzttermin" {
 			t.Fatalf("audit entry: %s", got)
 		}
-		if n, m := previewQuery(t, e, fx, start, "&outagesOnly=true"); n != 1 || m != 60 {
-			t.Fatalf("preview: %v visits, %v minutes, want one outage of 60 minutes", n, m)
+		if n, m := previewQuery(t, e, fx, start, "&outagesOnly=true"); n != 1 || m != 30 {
+			t.Fatalf("preview: %v visits, %v minutes, want one outage of 30 minutes", n, m)
 		}
 		if n, _ := previewMinutes(t, e, fx, start); n != 0 {
 			t.Fatalf("an outage is on the invoice to the payer: %v", n)
@@ -113,10 +113,10 @@ func TestCancelVisit(t *testing.T) {
 		draft := e.expect(t, 201, "POST", "/api/v1/invoices/generate", office,
 			map[string]any{"clientId": client, "periodStart": d, "periodEnd": d, "outagesOnly": true})
 		lines := draft["lines"].([]any)
-		if len(lines) != 1 || lines[0].(map[string]any)["quantityMinutes"] != 60.0 || draft["totalCents"] != 3000.0 {
+		if len(lines) != 1 || lines[0].(map[string]any)["quantityMinutes"] != 30.0 || draft["totalCents"] != 1500.0 {
 			t.Fatalf("draft invoice: %v", draft)
 		}
-		if got := e.scalar(t, `SELECT billed_minutes::text FROM visits WHERE id=$1`, visit); got != "60" {
+		if got := e.scalar(t, `SELECT billed_minutes::text FROM visits WHERE id=$1`, visit); got != "30" {
 			t.Fatalf("billed_minutes: %s", got)
 		}
 		if draft["unsignedVisitCount"] != 0.0 {

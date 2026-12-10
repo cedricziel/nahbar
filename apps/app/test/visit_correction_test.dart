@@ -114,12 +114,13 @@ void main() {
             'statusReason': 'Arzttermin',
             'shortNotice': true,
             'cancelledBy': 'client',
+            'plannedEnd': '2026-12-01T10:30:00Z',
           },
         );
 
         expect(find.byTooltip('Einsatz korrigieren'), findsNothing);
         expect(find.text('Abgesagt'), findsWidgets);
-        expect(find.text('Arzttermin (Ausfall, 1 Stunde)'), findsOneWidget);
+        expect(find.text('Arzttermin (Ausfall, 90 Minuten)'), findsOneWidget);
       });
 
       testWidgets('only a cancellation by the client is called an outage', (
@@ -261,7 +262,7 @@ void main() {
         await tester.pump();
         await pickDayAndTime(tester);
         expect(
-          find.text('Wird als Ausfall (1 Stunde) berechnet.'),
+          find.text('Wird als Ausfall (60 Minuten) berechnet.'),
           findsOneWidget,
         );
         await tester.tap(save);
@@ -274,7 +275,7 @@ void main() {
           'cancelledBy': 'client',
           'cancelledAt': DateTime.utc(2026, 12, 1, 9).toIso8601String(),
         });
-        expect(find.text('Arzttermin (Ausfall, 1 Stunde)'), findsOneWidget);
+        expect(find.text('Arzttermin (Ausfall, 60 Minuten)'), findsOneWidget);
         expect(find.textContaining('Durch den Kunden'), findsOneWidget);
       });
 
@@ -298,7 +299,7 @@ void main() {
           (backend.sent['POST /visits/v1/cancel'] as Map)['cancelledBy'],
           'service',
         );
-        expect(find.text('Krankmeldung (Ausfall, 1 Stunde)'), findsNothing);
+        expect(find.text('Krankmeldung (Ausfall, 60 Minuten)'), findsNothing);
         expect(find.textContaining('Durch den Dienst'), findsOneWidget);
       });
 

@@ -1056,6 +1056,10 @@ class Visit {
   /// Planned length in minutes.
   int get minutes => end.difference(start).inMinutes;
 
+  /// What an outage of this visit bills: the planned length in started
+  /// quarter hours, as the API rounds it.
+  int get outageMinutes => (minutes + 14) ~/ 15 * 15;
+
   /// Why the office cancelled the visit or marked it as not held.
   final String statusReason;
 

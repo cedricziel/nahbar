@@ -190,7 +190,7 @@ func (e actionEnv) proofVisits(cond string, args ...any) ([]pdf.ProofVisit, erro
 		v.Date, v.Start, v.End = deDay(start), start.Format("15:04"), end.Format("15:04")
 		v.Minutes = int(math.Round(end.Sub(start).Minutes()))
 		if v.Outage {
-			v.Start, v.End, v.Minutes = "–", "–", outageMinutes
+			v.Start, v.End, v.Minutes = "–", "–", v.BilledMinutes
 		}
 		v.Signature = signaturePNG(signature)
 		visits = append(visits, v)
