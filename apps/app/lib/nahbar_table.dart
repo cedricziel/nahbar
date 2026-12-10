@@ -68,6 +68,7 @@ class NahbarTable<T> extends StatefulWidget {
     this.error,
     this.initialSort,
     this.initialAscending = true,
+    this.initialFilters = const {},
     this.pageSize = 50,
     this.minTableWidth = 900,
   }) : assert(pageSize > 0);
@@ -99,6 +100,9 @@ class NahbarTable<T> extends StatefulWidget {
   /// Defaults to the first sortable column.
   final String? initialSort;
   final bool initialAscending;
+
+  /// Column filters set when the table appears, by column id and filter value.
+  final Map<String, String> initialFilters;
   final int pageSize;
   final double minTableWidth;
 
@@ -110,7 +114,7 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
   static const _controlWidth = 168.0;
 
   final _scroll = ScrollController();
-  final _filters = <String, String>{};
+  late final _filters = <String, String>{...widget.initialFilters};
   late String? _sortId = widget.initialSort;
   late bool _ascending = widget.initialAscending;
   late int _limit = widget.pageSize;

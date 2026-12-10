@@ -31,6 +31,9 @@ class _TravelPageState extends State<TravelPage> {
       widget.initialMonth ??
       DateTime(DateTime.now().year, DateTime.now().month);
 
+  /// Bumped to rebuild the statement table with the signature filter on.
+  int _filterRequest = 0;
+
   void _step(int months) =>
       setState(() => _month = DateTime(_month.year, _month.month + months));
 
@@ -49,6 +52,17 @@ class _TravelPageState extends State<TravelPage> {
     final openStatements = _state.statements
         .where((s) => s.status == 'submitted')
         .length;
+    final unsigned = _state.can('fahrtkostenabrechnungen.exportieren')
+        ? _state.statements
+              .where(
+                (s) =>
+                    s.status == 'approved' &&
+                    s.signatureOpen &&
+                    s.month?.year == _month.year &&
+                    s.month?.month == _month.month,
+              )
+              .toList()
+        : const <TravelStatement>[];
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
@@ -91,6 +105,21 @@ class _TravelPageState extends State<TravelPage> {
             ],
           ),
           const SizedBox(height: 18),
+          for (final (i, s) in unsigned.indexed) ...[
+            WarningNotice(
+              'Nicht im Lohnexport, weil die Unterschrift fehlt: '
+              '${s.employeeName} (${s.period})',
+              icon: Icons.draw_outlined,
+              action: i == 0
+                  ? TextButton(
+                      onPressed: () => setState(() => _filterRequest++),
+                      child: const Text('Unterschrift offen anzeigen'),
+                    )
+                  : null,
+            ),
+            const SizedBox(height: AppSpacing.sm),
+          ],
+          if (unsigned.isNotEmpty) const SizedBox(height: AppSpacing.sm),
           Wrap(
             spacing: 14,
             runSpacing: 14,
@@ -229,8 +258,12 @@ class _TravelPageState extends State<TravelPage> {
           SizedBox(
             height: math.max(520, MediaQuery.sizeOf(context).height * 0.85),
             child: _StatementTable(
+              key: ValueKey(_filterRequest),
               statements: _state.statements,
               state: _state,
+              initialFilters: _filterRequest == 0
+                  ? const {}
+                  : const {'signature': 'open'},
             ),
           ),
         ],
@@ -425,9 +458,15 @@ String _kmText(double km) => '${km.toStringAsFixed(1).replaceAll('.', ',')} km';
 /// employee, status and signature, with a summary row and an export of what
 /// the filters leave.
 class _StatementTable extends StatelessWidget {
-  const _StatementTable({required this.statements, required this.state});
+  const _StatementTable({
+    super.key,
+    required this.statements,
+    required this.state,
+    this.initialFilters = const {},
+  });
   final List<TravelStatement> statements;
   final AppState state;
+  final Map<String, String> initialFilters;
 
   @override
   Widget build(BuildContext context) => NahbarTable<TravelStatement>(
@@ -437,6 +476,7 @@ class _StatementTable extends StatelessWidget {
     rows: statements,
     initialSort: 'period',
     initialAscending: false,
+    initialFilters: initialFilters,
     columns: [
       NahbarTableColumn(
         id: 'employee',
