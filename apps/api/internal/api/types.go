@@ -357,6 +357,49 @@ type UtilizationResponse struct {
 	CalculatedAt time.Time `json:"calculatedAt"`
 }
 
+// TwoWeeksWeek names one week of the pair by its Monday and ISO calendar week.
+type TwoWeeksWeek struct {
+	Start   string `json:"start"`
+	ISOWeek int    `json:"isoWeek"`
+}
+
+// WeekHours are the target, planned and worked hours of one carer in one week.
+type WeekHours struct {
+	TargetHours  float64 `json:"targetHours"`
+	PlannedHours float64 `json:"plannedHours"`
+	ActualHours  float64 `json:"actualHours"`
+}
+
+// TwoWeeksItem is one carer with week A and week B side by side.
+type TwoWeeksItem struct {
+	EmployeeID        string    `json:"employeeId"`
+	Name              string    `json:"name"`
+	Team              string    `json:"team"`
+	Location          string    `json:"location"`
+	EmploymentType    string    `json:"employmentType"`
+	A                 WeekHours `json:"a"`
+	B                 WeekHours `json:"b"`
+	PlannedDifference float64   `json:"plannedDifference"`
+	Uneven            bool      `json:"uneven"`
+}
+
+// TwoWeeksTotals sum the filtered carers; Uneven counts those flagged as unevenly distributed.
+type TwoWeeksTotals struct {
+	A      WeekHours `json:"a"`
+	B      WeekHours `json:"b"`
+	Uneven int       `json:"uneven"`
+}
+
+type TwoWeeksResponse struct {
+	WeekA  TwoWeeksWeek   `json:"weekA"`
+	WeekB  TwoWeeksWeek   `json:"weekB"`
+	Items  []TwoWeeksItem `json:"items"`
+	Totals TwoWeeksTotals `json:"totals"`
+	// Teams and Locations are the filter options available to the caller.
+	Teams     []string `json:"teams"`
+	Locations []string `json:"locations"`
+}
+
 // UtilizationVisit is one visit behind an employee's monthly numbers.
 type UtilizationVisit struct {
 	ID           string    `json:"id"`

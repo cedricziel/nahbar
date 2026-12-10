@@ -160,6 +160,7 @@ var legacyRoutes = []legacyRoute{
 	{"POST", "/clients/{id}/care-demand/series", officePDLTeamlead, "dienstplan.bearbeiten"},
 	{"GET", "/care-demand/open", officePDLTeamlead, "dienstplan.lesen"},
 	{"GET", "/utilization", officePDLTeamlead, "dienstplan.lesen"},
+	{"GET", "/utilization/two-weeks", officePDLTeamlead, "dienstplan.lesen"},
 	{"GET", "/utilization/{id}", officePDLTeamlead, "dienstplan.lesen"},
 
 	{"GET", "/holidays", nil, ""},

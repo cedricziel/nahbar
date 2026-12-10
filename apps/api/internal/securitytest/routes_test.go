@@ -176,6 +176,7 @@ var routes = []route{
 	{Method: "POST", Pattern: "/api/v1/clients/{id}/care-demand/series", Roles: officePDLTeamlead, Kind: "client"},
 	{Method: "GET", Pattern: "/api/v1/care-demand/open", Roles: officePDLTeamlead},
 	{Method: "GET", Pattern: "/api/v1/utilization", Roles: officePDLTeamlead},
+	{Method: "GET", Pattern: "/api/v1/utilization/two-weeks", Roles: officePDLTeamlead},
 	{Method: "GET", Pattern: "/api/v1/utilization/{id}", Roles: officePDLTeamlead, Kind: "employee"},
 
 	{Method: "GET", Pattern: "/api/v1/holidays"},
