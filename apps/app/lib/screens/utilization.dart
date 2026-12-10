@@ -10,6 +10,7 @@ import '../theme.dart';
 import '../two_weeks_model.dart';
 import '../utilization_model.dart';
 import '../widgets.dart';
+import 'planning_board_page.dart';
 import 'two_weeks.dart';
 
 Color _statusColor(UtilizationRow row) => row.under
@@ -98,14 +99,15 @@ class _UtilizationPageState extends State<UtilizationPage> {
 
   /// The two-week view of the pair that holds the first day of the month.
   void _openTwoWeeks(UtilizationView view) {
-    if (view == UtilizationView.twoWeeks) {
-      GoRouter.maybeOf(context)?.go(
-        TwoWeeksPage.location(
-          weekPairStart(_query.month),
-          team: _query.team,
-          location: _query.location,
-        ),
-      );
+    final week = weekPairStart(_query.month);
+    final location = switch (view) {
+      UtilizationView.twoWeeks => TwoWeeksPage.location,
+      UtilizationView.board => PlanningBoardPage.location,
+      UtilizationView.month => null,
+    };
+    if (location != null) {
+      GoRouter.maybeOf(context)
+          ?.go(location(week, team: _query.team, location: _query.location));
     }
   }
 

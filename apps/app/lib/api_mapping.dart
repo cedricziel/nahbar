@@ -11,6 +11,7 @@ import 'series_pattern.dart';
 import 'open_demand_model.dart';
 import 'dashboard_model.dart';
 import 'employee_document_model.dart';
+import 'planning_board_model.dart';
 import 'two_weeks_model.dart';
 import 'utilization_model.dart';
 import 'work_day_model.dart';
@@ -1033,6 +1034,68 @@ TwoWeeksReport twoWeeksReportFromJson(Json body) => TwoWeeksReport(
         uneven: row['uneven'] == true,
       ),
   ],
+  teams: _strings(body['teams']),
+  locations: _strings(body['locations']),
+);
+
+BoardVisit _boardVisitFromJson(Json row) => BoardVisit(
+  clientId: row.text('clientId'),
+  clientName: row.text('clientName'),
+  start: row.text('start'),
+  end: row.text('end'),
+  hours: row.decimal('hours'),
+  assignmentId: row.optionalText('assignmentId'),
+  visitId: row.optionalText('visitId'),
+  intervalWeeks: row.integer('intervalWeeks'),
+  pairedWith: row.optionalText('pairedWith'),
+);
+
+BoardDay _boardDayFromJson(Json row) => BoardDay(
+  weekday: row.integer('weekday'),
+  blocked: BoardBlock.parse(row['blocked'] as String?),
+  visits: row.rows('visits').map(_boardVisitFromJson).toList(),
+);
+
+BoardWeek _boardWeekFromJson(Json row) => BoardWeek(
+  istHours: row.decimal('istHours'),
+  overMax: row['overMax'] == true,
+);
+
+BoardRow _boardRowFromJson(Json row) {
+  final days = row['days'] as Json? ?? const {};
+  return BoardRow(
+    employeeId: row.text('employeeId'),
+    name: row.text('name'),
+    team: row.text('team'),
+    location: row.text('location'),
+    employmentType: row.text('employmentType'),
+    editable: row['editable'] == true,
+    weeklyHours: row.decimal('weeklyHours'),
+    maxWeeklyHours: (row['maxWeeklyHours'] as num?)?.toDouble(),
+    unavailableWeekdays: _intList(row['unavailableWeekdays']),
+    planningNote: row.text('planningNote'),
+    a: _boardWeekFromJson(row['a'] as Json),
+    b: _boardWeekFromJson(row['b'] as Json),
+    plusMinus: row.decimal('plusMinus'),
+    level: PlusMinusLevel.parse(row['plusMinusLevel'] as String?),
+    uneven: row['uneven'] == true,
+    daysA: jsonRows(days['a']).map(_boardDayFromJson).toList(),
+    daysB: jsonRows(days['b']).map(_boardDayFromJson).toList(),
+  );
+}
+
+BoardReport boardReportFromJson(Json body) => BoardReport(
+  weekA: (body['weekA'] as Json).day('start'),
+  weekB: (body['weekB'] as Json).day('start'),
+  rows: body.rows('rows').map(_boardRowFromJson).toList(),
+  demand: [
+    for (final card in body.rows('demand'))
+      BoardCard(
+        demand: openDemandFromJson(card),
+        draggable: card['draggable'] == true,
+      ),
+  ],
+  hiddenWeekendVisits: body.integer('hiddenWeekendVisits'),
   teams: _strings(body['teams']),
   locations: _strings(body['locations']),
 );

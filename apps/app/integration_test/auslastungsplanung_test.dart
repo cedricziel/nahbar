@@ -10,9 +10,6 @@ void main() {
   // Story: auslastungsplanung: Karte in die vorgeschlagene Zelle ziehen
   pending('Karte in die vorgeschlagene Zelle ziehen', _why);
 
-  // Story: auslastungsplanung: Wochenende einblenden
-  pending('Wochenende einblenden', _why);
-
   // Story: auslastungsplanung: Listenmodus auf schmalem Bildschirm
   pending('Listenmodus auf schmalem Bildschirm', _why);
 }

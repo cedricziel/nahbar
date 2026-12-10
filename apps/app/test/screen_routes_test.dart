@@ -13,6 +13,7 @@ import 'package:nahbar/screens/dunning_fees.dart';
 import 'package:nahbar/screens/mileage_rate.dart';
 import 'package:nahbar/screens/personal_data.dart';
 import 'package:nahbar/screens/tenant_profile.dart';
+import 'package:nahbar/screens/planning_board_page.dart';
 import 'package:nahbar/screens/two_weeks.dart';
 import 'package:nahbar/screens/users.dart';
 import 'package:nahbar/screens/webhooks.dart';
@@ -67,6 +68,11 @@ void main() {
       '/utilization/two-weeks?week=2027-01-04',
       'office',
       find.byType(TwoWeeksPage),
+    ),
+    (
+      '/utilization/board?week=2027-01-04',
+      'office',
+      find.byType(PlanningBoardPage),
     ),
     ('/settings/users', 'office', find.byType(UsersCard)),
     ('/settings/webhooks', 'office', find.byType(WebhooksCard)),
@@ -126,6 +132,7 @@ void main() {
 
   for (final (path, role, fallback) in [
     ('/utilization/two-weeks', 'field', '/field'),
+    ('/utilization/board', 'field', '/field'),
     ('/settings/users', 'field', '/field'),
     ('/settings/webhooks', 'pdl', '/dashboard'),
     ('/settings/accounting', 'teamlead', '/settings'),

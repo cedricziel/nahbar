@@ -11,6 +11,7 @@ import '../nahbar_table.dart';
 import '../theme.dart';
 import '../two_weeks_model.dart';
 import '../widgets.dart';
+import 'planning_board_page.dart';
 import 'utilization.dart' show employmentTypeLabels;
 
 /// Target, planned and worked hours per carer for an odd and the following
@@ -113,18 +114,30 @@ class _TwoWeeksPageState extends State<TwoWeeksPage> {
   }
 
   void _openUtilization(UtilizationView view) {
-    if (view == UtilizationView.month) {
-      GoRouter.maybeOf(context)?.go(
-        Uri(
-          path: '/utilization',
-          queryParameters: {
-            'month': apiDate(DateTime(_weekA.year, _weekA.month))
-                .substring(0, 7),
-            if (_query.team.isNotEmpty) 'team': _query.team,
-            if (_query.location.isNotEmpty) 'location': _query.location,
-          },
-        ).toString(),
-      );
+    final router = GoRouter.maybeOf(context);
+    switch (view) {
+      case UtilizationView.twoWeeks:
+        break;
+      case UtilizationView.board:
+        router?.go(
+          PlanningBoardPage.location(
+            _weekA,
+            team: _query.team,
+            location: _query.location,
+          ),
+        );
+      case UtilizationView.month:
+        router?.go(
+          Uri(
+            path: '/utilization',
+            queryParameters: {
+              'month': apiDate(DateTime(_weekA.year, _weekA.month))
+                  .substring(0, 7),
+              if (_query.team.isNotEmpty) 'team': _query.team,
+              if (_query.location.isNotEmpty) 'location': _query.location,
+            },
+          ).toString(),
+        );
     }
   }
 

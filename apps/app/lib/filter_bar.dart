@@ -199,16 +199,18 @@ class FilterSearchSelect extends StatelessWidget {
   );
 }
 
-/// The two ways to read the utilization.
+/// The ways to read the utilization.
 enum UtilizationView {
   month('Monat'),
-  twoWeeks('Zwei Wochen');
+  twoWeeks('Zwei Wochen'),
+  board('Planungstafel');
 
   const UtilizationView(this.label);
   final String label;
 }
 
-/// Switches the utilization between the month and the two-week view.
+/// Switches the utilization between the month, the two-week view and the
+/// planning board.
 class UtilizationViewSwitch extends StatelessWidget {
   const UtilizationViewSwitch({
     super.key,
@@ -220,15 +222,18 @@ class UtilizationViewSwitch extends StatelessWidget {
   final ValueChanged<UtilizationView> onChanged;
 
   @override
-  Widget build(BuildContext context) => SegmentedButton<UtilizationView>(
-    key: const Key('utilization-view'),
-    showSelectedIcon: false,
-    segments: [
-      for (final v in UtilizationView.values)
-        ButtonSegment(value: v, label: Text(v.label)),
-    ],
-    selected: {view},
-    onSelectionChanged: (selection) => onChanged(selection.single),
+  Widget build(BuildContext context) => SingleChildScrollView(
+    scrollDirection: Axis.horizontal,
+    child: SegmentedButton<UtilizationView>(
+      key: const Key('utilization-view'),
+      showSelectedIcon: false,
+      segments: [
+        for (final v in UtilizationView.values)
+          ButtonSegment(value: v, label: Text(v.label)),
+      ],
+      selected: {view},
+      onSelectionChanged: (selection) => onChanged(selection.single),
+    ),
   );
 }
 

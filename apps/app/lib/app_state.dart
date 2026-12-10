@@ -27,6 +27,7 @@ import 'modules_model.dart';
 import 'roles_model.dart';
 import 'offline_queue.dart';
 import 'dashboard_model.dart';
+import 'planning_board_model.dart';
 import 'two_weeks_model.dart';
 import 'utilization_model.dart';
 import 'visit_deviation.dart';
@@ -970,6 +971,11 @@ class AppState extends ChangeNotifier implements ImportService {
   /// employees in demo mode.
   Future<UtilizationReport> utilizationReport(UtilizationQuery query) async =>
       _staffApi ? _api.utilization(query) : demoUtilization(employees, query);
+
+  /// The planning board of the pair of weeks that holds [BoardQuery.week]:
+  /// from the API when connected, from the local lists in the demo.
+  Future<BoardReport> boardReport(BoardQuery query) async =>
+      _staffApi ? _api.board(query) : demoBoard(employees, assignments, query);
 
   /// Target, planned and worked hours per carer for the pair of weeks around
   /// [TwoWeeksQuery.week]: from the API when connected, from the local lists
