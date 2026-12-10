@@ -196,16 +196,15 @@ func (d *doubleWorld) visit(t *testing.T, v feldVisit) map[string]any {
 }
 
 // lastMonthDay is the fixture day of stories whose invoices need no release:
-// the last weekday of the previous month that lies two days before its end.
-// The double-staffing journey fails on the month's last day for a reason not
-// yet found, so the day keeps clear of it. Invoices for that month need no
-// release because the monthly release applies from the month the tenant was
-// created in, and the instance is seeded after its migration. The API plans an
-// assignment only 14 days back, so the story skips from the 15th of a month on.
+// the last weekday of the previous month, which may be the month's last day.
+// Invoices for that month need no release because the monthly release applies
+// from the month the tenant was created in, and the instance is seeded after
+// its migration. The API plans an assignment only 14 days back, so the story
+// skips from the 15th of a month on.
 func lastMonthDay(t *testing.T) time.Time {
 	t.Helper()
 	today := truncateLocalDay(time.Now())
-	day := today.AddDate(0, 0, -today.Day()-2)
+	day := today.AddDate(0, 0, -today.Day())
 	for isoWeekday(day) > 5 {
 		day = day.AddDate(0, 0, -1)
 	}
