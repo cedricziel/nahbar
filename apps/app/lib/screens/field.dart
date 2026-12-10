@@ -1229,8 +1229,6 @@ class _ProfileTab extends StatelessWidget {
   }
 }
 
-String _firstName(String name) => name.trim().split(RegExp(r'\s+')).first;
-
 /// Longest Besonderheit the API accepts.
 const _maxBesonderheit = 500;
 
@@ -1250,7 +1248,7 @@ class _VisitHints extends StatelessWidget {
   Widget build(BuildContext context) {
     final intake = visit.intake;
     final office = [
-      if (visit.teamHintBy.isNotEmpty) _firstName(visit.teamHintBy),
+      if (visit.teamHintBy.isNotEmpty) firstNameOf(visit.teamHintBy),
       if (visit.teamHintAt != null) dateTimeDe(visit.teamHintAt!),
     ].join(', ');
     final notes = <(String, String, String)>[
@@ -1320,13 +1318,13 @@ class _BesonderheitInput extends StatelessWidget {
     final open = started && !reviewed;
     final carer = visit.employeeName.trim().isEmpty
         ? ''
-        : _firstName(visit.employeeName);
+        : firstNameOf(visit.employeeName);
     final lockedNote = reviewed
-        ? '${visit.reviewedBy.isEmpty ? 'Das Büro' : _firstName(visit.reviewedBy)} '
+        ? '${visit.reviewedBy.isEmpty ? 'Das Büro' : firstNameOf(visit.reviewedBy)} '
               'hat den Einsatz geprüft.'
         : 'Möglich, sobald der Einsatz läuft.';
     final byline = [
-      if (visit.notesBy.isNotEmpty) _firstName(visit.notesBy),
+      if (visit.notesBy.isNotEmpty) firstNameOf(visit.notesBy),
       if (visit.notesAt != null) dateTimeDe(visit.notesAt!),
     ].join(', ');
     void pick(QuickPick pick) {

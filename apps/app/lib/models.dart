@@ -57,6 +57,10 @@ const weekdayNames = [
 String weekdayShort(DateTime d) => _weekdayShort.format(d);
 String timeDe(DateTime d) => _time.format(d);
 String minutesDe(int minutes) => '$minutes Min.';
+
+/// The first word of a full name, e.g. „Petra“ for „Petra Beispiel“.
+String firstNameOf(String name) => name.trim().split(RegExp(r'\s+')).first;
+
 String dateTimeDe(DateTime d) => '${dateDe(d)}, ${timeDe(d)}';
 
 /// The ISO week number of the week that contains [day].

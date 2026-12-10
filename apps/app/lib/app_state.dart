@@ -2446,6 +2446,17 @@ class AppState extends ChangeNotifier implements ImportService {
     notifyListeners();
   }
 
+  /// The visit [id] as the API shows it to this login, or null where it is
+  /// refused or unknown. Without a server it comes from the loaded visits.
+  Future<Visit?> visitDetail(String id) async {
+    if (!connected) return visits.where((v) => v.id == id).firstOrNull;
+    try {
+      return await _api.visit(id);
+    } on ApiError {
+      return null;
+    }
+  }
+
   /// Saves the carer's Besonderheit of [id] on its own: queued like a
   /// check-out, so it survives a missing network. Without a server (demo) it
   /// is only stored on the visit.
