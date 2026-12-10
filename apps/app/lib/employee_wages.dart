@@ -138,7 +138,8 @@ class _EmployeeWagesSectionState extends State<EmployeeWagesSection> {
   }
 }
 
-/// Enters one wage: from when, and an hourly wage, a monthly salary or both.
+/// Enters one wage: from when, a base wage per hour with an optional § 45b
+/// allowance, a monthly salary or both.
 class _WageDialog extends StatefulWidget {
   const _WageDialog({required this.save});
   final Future<void> Function(EmployeeWage) save;
@@ -149,37 +150,59 @@ class _WageDialog extends StatefulWidget {
 
 class _WageDialogState extends State<_WageDialog> with SaveFlow<_WageDialog> {
   final _hourly = TextEditingController();
+  final _allowance = TextEditingController();
   final _monthly = TextEditingController();
-  DateTime _from = DateTime.now();
+  DateTime _from = () {
+    final now = DateTime.now();
+    return DateTime(now.year, now.month, now.day);
+  }();
 
   @override
   void dispose() {
     _hourly.dispose();
+    _allowance.dispose();
     _monthly.dispose();
     super.dispose();
   }
 
+  int? _cents(TextEditingController field) =>
+      field.text.trim().isEmpty ? null : parseCents(field.text);
+
+  bool _unreadable(TextEditingController field) =>
+      field.text.trim().isNotEmpty && _cents(field) == null;
+
+  /// Base wage plus allowance while both are readable, else null.
+  int? get _total {
+    final hourly = _cents(_hourly) ?? 0;
+    if (hourly <= 0 || _unreadable(_allowance)) return null;
+    return hourly + (_cents(_allowance) ?? 0);
+  }
+
   void _save() {
-    final hourly = _hourly.text.trim().isEmpty
-        ? null
-        : parseCents(_hourly.text);
-    final monthly = _monthly.text.trim().isEmpty
-        ? null
-        : parseCents(_monthly.text);
+    final hourly = _cents(_hourly);
+    final allowance = _cents(_allowance);
+    final monthly = _cents(_monthly);
     final unreadable =
-        (_hourly.text.trim().isNotEmpty && hourly == null) ||
-        (_monthly.text.trim().isNotEmpty && monthly == null);
+        _unreadable(_hourly) ||
+        _unreadable(_allowance) ||
+        _unreadable(_monthly);
     submit(
       {
         if (unreadable)
           'amount': 'Gib die Beträge in Euro an, etwa 15,00.'
-        else if ((hourly ?? 0) == 0 && (monthly ?? 0) == 0)
+        else if ((hourly ?? 0) == 0 &&
+            (monthly ?? 0) == 0 &&
+            (allowance ?? 0) == 0)
           'amount': 'Bitte einen Stundenlohn oder ein Monatsgehalt angeben',
+        if (!unreadable && (allowance ?? 0) > 0 && (hourly ?? 0) == 0)
+          'allowance':
+              'Die Zulage § 45b gilt nur zusammen mit einem Stundenlohn',
       },
       () => widget.save(
         EmployeeWage(
           validFrom: _from,
           hourlyCents: (hourly ?? 0) > 0 ? hourly : null,
+          allowance45bCents: (allowance ?? 0) > 0 ? allowance : null,
           monthlyCents: (monthly ?? 0) > 0 ? monthly : null,
         ),
       ),
@@ -209,10 +232,23 @@ class _WageDialogState extends State<_WageDialog> with SaveFlow<_WageDialog> {
         ),
         textField(
           _hourly,
-          'Stundenlohn in €',
+          'Grundlohn in €/Std.',
           errorText: fieldError('amount'),
           keyboard: decimal,
+          onChanged: (_) => setState(() {}),
         ),
+        textField(
+          _allowance,
+          'Zulage § 45b in €/Std.',
+          errorText: fieldError('allowance') ?? fieldError('allowance45bCents'),
+          keyboard: decimal,
+          onChanged: (_) => setState(() {}),
+        ),
+        if (_total case final total?)
+          Text(
+            'Gesamt ${euro(total, precise: true)}/Std.',
+            style: AppText.label,
+          ),
         textField(_monthly, 'Monatsgehalt in €', keyboard: decimal),
       ],
     );

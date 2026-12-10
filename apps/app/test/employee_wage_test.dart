@@ -81,6 +81,18 @@ void main() {
       'monthlyCents': null,
     });
     expect(_plain(wage.label), '15,00 €/Std. seit 01.01.2027');
+    final split = employeeWageFromJson({
+      'id': 'w2',
+      'validFrom': '2025-02-01',
+      'hourlyCents': 1450,
+      'allowance45bCents': 50,
+      'totalHourlyCents': 1500,
+    });
+    expect(split.totalHourlyCents, 1500);
+    expect(
+      _plain(split.label),
+      '14,50 € + 0,50 € Zulage § 45b = 15,00 €/Std. seit 01.02.2025',
+    );
     expect(
       _plain(
         EmployeeWage(
@@ -154,7 +166,7 @@ void main() {
 
       Future<void> save(String hourly) async {
         await tester.enterText(
-          find.widgetWithText(TextField, 'Stundenlohn in €'),
+          find.widgetWithText(TextField, 'Grundlohn in €/Std.'),
           hourly,
         );
         await tester.tap(find.text('Speichern'));
@@ -187,6 +199,63 @@ void main() {
       await tester.tap(find.text('Löschen').last);
       await tester.pumpAndSettle();
       expect(find.text('Kein Lohn gültig oder erfasst.'), findsOneWidget);
+    });
+
+    // Story: lohn-und-befristung: Grundlohn mit Zulage § 45b
+    // Story: lohn-und-befristung: Kraft ohne Zulage
+    // Story: lohn-und-befristung: Zulage nur mit Stundenlohn
+    testWidgets('${width.toInt()} px: the dialog splits base wage and '
+        'allowance and shows the total while typing', (tester) async {
+      signIn('buero');
+      final id = appState.employees.first.id;
+      await _pump(tester, width, EmployeeDetailPage(employeeId: id));
+      await tester.ensureVisible(find.text('Lohn eintragen'));
+      await tester.tap(find.text('Lohn eintragen'));
+      await tester.pumpAndSettle();
+
+      Future<void> enter(String label, String value) =>
+          tester.enterText(find.widgetWithText(TextField, label), value);
+      const hint = 'Die Zulage § 45b gilt nur zusammen mit einem Stundenlohn';
+
+      await enter('Zulage § 45b in €/Std.', '0,50');
+      await tester.tap(find.text('Speichern'));
+      await tester.pumpAndSettle();
+      expect(find.text(hint), findsOneWidget);
+      expect(await appState.employeeWages(id), isEmpty);
+
+      await enter('Grundlohn in €/Std.', '14,50');
+      await tester.pumpAndSettle();
+      expect(_plain('Gesamt 15,00 €/Std.'), 'Gesamt 15,00 €/Std.');
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is Text && _plain(w.data ?? '') == 'Gesamt 15,00 €/Std.',
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Speichern'));
+      await tester.pumpAndSettle();
+      final split = EmployeeWage(
+        validFrom: _today(),
+        hourlyCents: 1450,
+        allowance45bCents: 50,
+      );
+      expect(
+        _plain(split.label),
+        '14,50 € + 0,50 € Zulage § 45b = 15,00 €/Std. seit ${dateDe(_today())}',
+      );
+      expect(find.text(split.label), findsWidgets);
+      expect(tester.takeException(), isNull);
+
+      await tester.ensureVisible(find.text('Lohn eintragen'));
+      await tester.tap(find.text('Lohn eintragen'));
+      await tester.pumpAndSettle();
+      await enter('Grundlohn in €/Std.', '14,50');
+      await tester.tap(find.text('Speichern'));
+      await tester.pumpAndSettle();
+      final plain = EmployeeWage(validFrom: _today(), hourlyCents: 1450);
+      expect(_plain(plain.label), '14,50 €/Std. seit ${dateDe(_today())}');
+      expect(find.text(plain.label), findsWidgets);
+      expect(find.text(split.label), findsNothing);
     });
 
     testWidgets('${width.toInt()} px: only wages valid today count as the '

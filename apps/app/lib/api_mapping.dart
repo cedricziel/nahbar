@@ -392,6 +392,7 @@ EmployeeWage employeeWageFromJson(Json row) => EmployeeWage(
   id: row.text('id'),
   validFrom: row.day('validFrom'),
   hourlyCents: (row['hourlyCents'] as num?)?.toInt(),
+  allowance45bCents: (row['allowance45bCents'] as num?)?.toInt(),
   monthlyCents: (row['monthlyCents'] as num?)?.toInt(),
 );
 
