@@ -61,6 +61,6 @@ Jede Gruppe ist ein PR mit weniger als etwa 500 Zeilen.
 
 ## 8. Verifikation und Auslieferung
 
-- [ ] 8.1 Journey-Test `TestJourneyAuslastungsplanung` in `apps/api/internal/e2etest/journey_auslastungsplanung_test.go` und UI-Story „Karte in die vorgeschlagene Zelle ziehen“; alle Story-Tests ohne `pending`; Verifikation: alle laufen in CI grün
+- [x] 8.1 Journey-Test `TestJourneyAuslastungsplanung` in `apps/api/internal/e2etest/journey_auslastungsplanung_test.go` und UI-Story „Karte in die vorgeschlagene Zelle ziehen“; alle Story-Tests ohne `pending`; Verifikation: alle laufen in CI grün
 - [ ] 8.2 `verify`-Skill, `flutter analyze --no-fatal-infos`, `flutter test`, `openspec validate --all`; Verifikation: alle grün, `make score-ratchet` besteht
 - [ ] 8.3 Deploy nach Hive (Orchestrator) und URL melden; Verifikation: Migration 086 ist gelaufen, `/readyz` der neuen Version antwortet, Nicole öffnet auf Hive die Planungstafel und sieht Karten des offenen Bedarfs
