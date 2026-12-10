@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:nahbar/access.dart';
 import 'package:nahbar/api_client.dart';
+import 'package:nahbar/api_mapping.dart';
 import 'package:nahbar/app_state.dart';
 import 'package:nahbar/planning_board.dart';
 import 'package:nahbar/planning_board_model.dart';
@@ -12,6 +13,7 @@ import 'package:nahbar/screens/planning_board_page.dart';
 import 'package:nahbar/theme.dart';
 import 'package:nahbar/widgets.dart';
 
+import 'support/csv_capture.dart';
 import 'support/me.dart';
 
 Map<String, dynamic> _visit(
@@ -241,6 +243,18 @@ Future<void> _pump(WidgetTester tester, _Env env, double width) async {
   await tester.pumpAndSettle();
 }
 
+/// The cell of a carer on a weekday of week A: a grid cell from 1280 px, a
+/// line of the list card below.
+Key _cell(double width, String id, int weekday) => width >= boardSideBySideWidth
+    ? Key('cell-$id-a-$weekday')
+    : Key('list-$id-$weekday');
+
+Future<void> _openDemandTab(WidgetTester tester, double width) async {
+  if (width >= boardSideBySideWidth) return;
+  await tester.tap(find.text('Offener Bedarf'));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   setUpAll(() => initializeDateFormatting('de_DE'));
 
@@ -279,21 +293,21 @@ void main() {
 
         expect(
           find.descendant(
-            of: find.byKey(const Key('cell-p1-a-2')),
+            of: find.byKey(_cell(width, 'p1', 2)),
             matching: find.text('Frau Meier · 2,0 · 08:00–10:00'),
           ),
           findsOne,
         );
         expect(
           find.descendant(
-            of: find.byKey(const Key('cell-s1-a-3')),
+            of: find.byKey(_cell(width, 's1', 3)),
             matching: find.text('abwesend'),
           ),
           findsOne,
         );
         expect(
           find.descendant(
-            of: find.byKey(const Key('cell-s1-a-5')),
+            of: find.byKey(_cell(width, 's1', 5)),
             matching: find.text('nicht verfügbar'),
           ),
           findsOne,
@@ -308,18 +322,18 @@ void main() {
         await _pump(tester, env, width);
 
         expect(find.text('1 Besuch am Wochenende ausgeblendet'), findsOne);
-        expect(find.byKey(const Key('cell-m1-a-5')), findsOne);
-        expect(find.byKey(const Key('cell-m1-a-6')), findsNothing);
+        expect(find.byKey(_cell(width, 'm1', 5)), findsOne);
+        expect(find.byKey(_cell(width, 'm1', 6)), findsNothing);
 
         await tester.ensureVisible(find.byKey(const Key('weekend-switch')));
         await tester.tap(find.byKey(const Key('weekend-switch')));
         await tester.pumpAndSettle();
 
         expect(find.byKey(const Key('hidden-weekend')), findsNothing);
-        expect(find.byKey(const Key('cell-m1-a-7')), findsOne);
+        expect(find.byKey(_cell(width, 'm1', 7)), findsOne);
         expect(
           find.descendant(
-            of: find.byKey(const Key('cell-m1-a-6')),
+            of: find.byKey(_cell(width, 'm1', 6)),
             matching: find.text('Herr Brandt · 1,0 · 09:00–10:00'),
           ),
           findsOne,
@@ -333,6 +347,7 @@ void main() {
       ) async {
         final env = (await tester.runAsync(_connect))!;
         await _pump(tester, env, width);
+        await _openDemandTab(tester, width);
 
         expect(
           tester.widget<Text>(find.byKey(const Key('card-summary-s1'))).data,
@@ -369,6 +384,53 @@ void main() {
     final env = (await tester.runAsync(() => _connect(withDemand: false)))!;
     await _pump(tester, env, 1280);
     expect(find.text('Kein offener Bedarf in dieser Woche.'), findsOne);
+  });
+
+  // Story: auslastungsplanung: Listenmodus auf schmalem Bildschirm
+  for (final width in [1024.0, 320.0]) {
+    testWidgets('list mode at ${width.toInt()} px has tabs and no drag', (
+      tester,
+    ) async {
+      final env = (await tester.runAsync(_connect))!;
+      await _pump(tester, env, width);
+
+      expect(find.byKey(const Key('list-tabs')), findsOne);
+      expect(find.byType(PlanningBoard), findsNothing);
+      expect(find.byType(Draggable), findsNothing);
+      expect(find.byType(LongPressDraggable), findsNothing);
+      expect(find.byKey(const Key('list-p1')), findsOne);
+      expect(find.byKey(const Key('hours-p1')), findsOne);
+
+      await tester.tap(find.text('Woche B'));
+      await tester.pumpAndSettle();
+      expect(find.text('Frau Meier · 2,0 · 08:00–10:00'), findsNothing);
+
+      await tester.tap(find.text('Offener Bedarf'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('list-p1')), findsNothing);
+      expect(find.byKey(const Key('card-summary-s1')), findsOne);
+      expect(find.byType(Draggable), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  test('the export lists every tour and follows the weekend switch', () {
+    final report = boardReportFromJson({
+      'weekA': {'start': '2027-01-04'},
+      'weekB': {'start': '2027-01-11'},
+      'rows': [_petra, _sandra],
+      'demand': <Map<String, dynamic>>[],
+    });
+    final lines = csvLines(boardCsv(report, showWeekend: false));
+    expect(lines.first, contains('Woche A Mo;Woche A Di'));
+    expect(lines.first, isNot(contains('Woche A Sa')));
+    expect(lines[1], startsWith('Petra Pfeiffer;Team A;20,0;17,0;17,0;-6,0;'));
+    expect(lines[1], contains('Frau Meier · 2,0 · 08:00–10:00'));
+    expect(lines[2], contains('abwesend'));
+    expect(
+      csvLines(boardCsv(report, showWeekend: true)).first,
+      contains('Woche B So'),
+    );
   });
 
   testWidgets('the switch leads to the two-week view of the same pair', (

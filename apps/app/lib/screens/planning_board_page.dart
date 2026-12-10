@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 
 import '../api_mapping.dart' show apiDate;
 import '../app_state.dart';
+import '../csv_export.dart';
+import '../download.dart';
 import '../filter_bar.dart';
 import '../planning_board.dart';
 import '../planning_board_model.dart';
@@ -62,6 +64,8 @@ class _PlanningBoardPageState extends State<PlanningBoardPage> {
   Object? _error;
   bool _loading = true;
   bool _showWeekend = false;
+  bool _listShowsCarers = true;
+  bool _listWeekA = true;
   int _generation = 0;
 
   AppState get _state => widget.state ?? appState;
@@ -174,6 +178,12 @@ class _PlanningBoardPageState extends State<PlanningBoardPage> {
                 view: UtilizationView.board,
                 onChanged: _openView,
               ),
+              ExportButton(
+                file: report == null || report.rows.isEmpty
+                    ? null
+                    : () => boardCsv(report, showWeekend: _showWeekend),
+                save: _state.saveFile,
+              ),
             ],
           ),
           const SizedBox(height: AppSpacing.lg),
@@ -268,26 +278,69 @@ class _PlanningBoardPageState extends State<PlanningBoardPage> {
             weekB: weekB,
             showWeekend: _showWeekend,
           );
-    return LayoutBuilder(
-      builder: (context, box) => box.maxWidth >= boardSideBySideWidth
-          ? Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SizedBox(width: 320, child: demand),
-                const SizedBox(width: AppSpacing.lg),
-                Expanded(child: board),
-              ],
-            )
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                demand,
-                const SizedBox(height: AppSpacing.lg),
-                board,
-              ],
-            ),
-    );
+    return MediaQuery.sizeOf(context).width >= boardSideBySideWidth
+        ? Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(width: 320, child: demand),
+              const SizedBox(width: AppSpacing.lg),
+              Expanded(child: board),
+            ],
+          )
+        : _listMode(report, demand);
   }
+
+  /// Below [boardSideBySideWidth]: the tabs "Kräfte" and "Offener Bedarf", the
+  /// carers of one week at a time, nothing to drag.
+  Widget _listMode(BoardReport report, Widget demand) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Wrap(
+        spacing: AppSpacing.md,
+        runSpacing: AppSpacing.sm,
+        children: [
+          SegmentedButton<bool>(
+            key: const Key('list-tabs'),
+            showSelectedIcon: false,
+            segments: const [
+              ButtonSegment(value: true, label: Text('Kräfte')),
+              ButtonSegment(value: false, label: Text('Offener Bedarf')),
+            ],
+            selected: {_listShowsCarers},
+            onSelectionChanged: (v) =>
+                setState(() => _listShowsCarers = v.single),
+          ),
+          if (_listShowsCarers)
+            SegmentedButton<bool>(
+              key: const Key('list-week'),
+              showSelectedIcon: false,
+              segments: const [
+                ButtonSegment(value: true, label: Text('Woche A')),
+                ButtonSegment(value: false, label: Text('Woche B')),
+              ],
+              selected: {_listWeekA},
+              onSelectionChanged: (v) => setState(() => _listWeekA = v.single),
+            ),
+        ],
+      ),
+      const SizedBox(height: AppSpacing.lg),
+      if (!_listShowsCarers)
+        demand
+      else if (report.rows.isEmpty)
+        const EmptyState(
+          icon: Icons.insights_outlined,
+          title: 'Keine Mitarbeitenden',
+          message:
+              'Wähle ein anderes Wochenpaar oder setze einen Filter zurück.',
+        )
+      else
+        PlanningBoardList(
+          rows: report.rows,
+          weekA: _listWeekA,
+          showWeekend: _showWeekend,
+        ),
+    ],
+  );
 
   Widget _demandColumn(BoardReport report) => Column(
     key: const Key('demand-list'),
@@ -307,4 +360,45 @@ class _PlanningBoardPageState extends State<PlanningBoardPage> {
         ),
     ],
   );
+}
+
+/// The board as a file: one line per carer with Soll, Ist, plus and minus
+/// hours and the tour of every day of both weeks. It follows the filters of
+/// the page and the weekend switch.
+Download boardCsv(BoardReport report, {required bool showWeekend}) {
+  final days = showWeekend ? 7 : 5;
+  const names = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+  List<String> headers(String week) => [
+    for (var i = 0; i < days; i++) '$week ${names[i]}',
+  ];
+  String tour(BoardDay day) => day.blocked != null
+      ? day.blocked!.label
+      : day.visits.map((v) => v.label).join('; ');
+  return csvDownload('planungstafel-${apiDate(report.weekA)}', [
+    CsvTable(
+      [
+        'Mitarbeiter:in',
+        'Team',
+        'Soll (Std.)',
+        'Ist Woche A (Std.)',
+        'Ist Woche B (Std.)',
+        'Plus/Minus (Std.)',
+        ...headers('Woche A'),
+        ...headers('Woche B'),
+      ],
+      [
+        for (final row in report.rows)
+          [
+            row.name,
+            row.team,
+            CsvNumber(row.weeklyHours, 1),
+            CsvNumber(row.a.istHours, 1),
+            CsvNumber(row.b.istHours, 1),
+            CsvNumber(row.plusMinus, 1),
+            for (final day in row.daysA.take(days)) tour(day),
+            for (final day in row.daysB.take(days)) tour(day),
+          ],
+      ],
+    ),
+  ]);
 }

@@ -280,3 +280,96 @@ class _DayCell extends StatelessWidget {
     );
   }
 }
+
+/// Short weekday names, Monday first.
+const _weekdayShort = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+
+/// The list mode for narrow screens: one card per carer with Soll, Ist, the
+/// plus and minus hours and the tour of every day of one week. Nothing can be
+/// dragged.
+class PlanningBoardList extends StatelessWidget {
+  const PlanningBoardList({
+    super.key,
+    required this.rows,
+    required this.weekA,
+    this.showWeekend = false,
+  });
+
+  final List<BoardRow> rows;
+
+  /// Shows the days of week A, else those of week B.
+  final bool weekA;
+  final bool showWeekend;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      for (final row in rows)
+        Container(
+          key: Key('list-${row.employeeId}'),
+          margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+          decoration: BoxDecoration(
+            color: NahbarColors.surface,
+            borderRadius: AppRadius.md,
+            border: Border.all(color: NahbarColors.border),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _RowHead(row: row),
+              for (final day
+                  in row.days(weekA: weekA).take(showWeekend ? 7 : 5))
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.sm,
+                    0,
+                    AppSpacing.sm,
+                    AppSpacing.xs,
+                  ),
+                  child: Row(
+                    key: Key('list-${row.employeeId}-${day.weekday}'),
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(
+                        width: 32,
+                        child: Text(
+                          _weekdayShort[day.weekday - 1],
+                          style: AppText.small.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        child: day.blocked != null
+                            ? Text(
+                                day.blocked!.label,
+                                style: AppText.small.copyWith(
+                                  color: NahbarColors.muted,
+                                ),
+                              )
+                            : day.visits.isEmpty
+                            ? Text(
+                                '–',
+                                style: AppText.small.copyWith(
+                                  color: NahbarColors.muted,
+                                ),
+                              )
+                            : Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  for (final v in day.visits)
+                                    Text(v.label, style: AppText.small),
+                                ],
+                              ),
+                      ),
+                    ],
+                  ),
+                ),
+              const SizedBox(height: AppSpacing.xs),
+            ],
+          ),
+        ),
+    ],
+  );
+}
