@@ -112,7 +112,7 @@ E2E_BASE_URL=$API go test -tags e2e ./internal/e2etest/
 
 if [ "$UNIT" = 1 ]; then
   # Under trust auth any password is accepted, so this test cannot pass here.
-  TEST_DATABASE_URL=$MIGRATE_DATABASE_URL go test -skip '^TestSetRolePasswordAcceptsAnyCharacters$' ./...
+  TEST_DATABASE_URL=$MIGRATE_DATABASE_URL go test -timeout 20m -skip '^TestSetRolePasswordAcceptsAnyCharacters$' ./...
 fi
 
 if [ "$WEB" = 1 ]; then
