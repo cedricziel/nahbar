@@ -172,6 +172,27 @@ class AppText {
     fontWeight: FontWeight.w600,
     color: NahbarColors.muted,
   );
+
+  /// Value labels on the axes of a chart.
+  static const chartAxis = TextStyle(fontSize: 10, color: NahbarColors.muted);
+
+  /// Category labels under the bars of a chart.
+  static const chartAxisLabel = TextStyle(
+    fontSize: 10,
+    fontWeight: FontWeight.w600,
+    color: NahbarColors.muted,
+  );
+
+  /// First line of a chart tooltip, on the dark teal tooltip colour.
+  static const tooltipTitle = TextStyle(
+    fontSize: 12,
+    fontWeight: FontWeight.w700,
+    color: Colors.white,
+  );
+
+  /// Detail lines of a chart tooltip.
+  static const tooltipDetail = TextStyle(fontSize: 11, color: Colors.white70);
+
   static const mono = TextStyle(
     fontSize: 13,
     fontFeatures: [FontFeature.tabularFigures()],
