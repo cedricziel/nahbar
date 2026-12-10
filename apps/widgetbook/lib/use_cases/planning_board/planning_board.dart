@@ -26,6 +26,15 @@ WidgetbookComponent demandCard() => component('DemandCard', [
     (_) => capped(DemandCard(card: fixtureDemandCard(draggable: true))),
   ),
   useCase(
+    'Einplanen im Listenmodus',
+    (context) => capped(
+      DemandCard(
+        card: fixtureDemandCard(draggable: true),
+        onSuggest: tapped(context, 'Einplanen'),
+      ),
+    ),
+  ),
+  useCase(
     'mit Stammkraft',
     (context) => capped(
       DemandCard(
@@ -52,6 +61,24 @@ WidgetbookComponent planningBoard() => component('PlanningBoard', [
       weekA: boardWeekA,
       weekB: boardWeekB,
       showWeekend: true,
+    ),
+  ),
+  useCase(
+    'mit Vorschlägen',
+    (context) => PlanningBoard(
+      rows: fixtureBoardRows,
+      weekA: boardWeekA,
+      weekB: boardWeekB,
+      picked: fixtureDemandCard(draggable: true),
+      suggested: {
+        for (final (index, cell) in fixtureBoardSuggestions.indexed)
+          cell.cellKey: index + 1,
+      },
+      blocked: {
+        boardCellKey(fixtureBoardRows[2].employeeId, true, 4):
+            'Überschneidung 09:00',
+      },
+      onDrop: (_, _, _) => tapped(context, 'Karte abgelegt')(),
     ),
   ),
   useCase(
@@ -138,4 +165,100 @@ WidgetbookComponent dropBar() => component('DropBar', [
     ),
   ),
   useCase('prüft', (context) => _dropBar(context, checking: true)),
+]);
+
+WidgetbookComponent moveBar() => component('MoveBar', [
+  useCase(
+    'Standard',
+    (context) => MoveBar(
+      drop: fixtureMoveDrop(),
+      today: DateTime(2026, 12, 10),
+      saving: false,
+      problems: const [],
+      onFrom: (_) => tapped(context, 'Datum gewählt')(),
+      onConfirm: tapped(context, 'Verschieben'),
+      onCancel: tapped(context, 'Abbrechen'),
+    ),
+  ),
+  useCase(
+    'Konflikt',
+    (context) => MoveBar(
+      drop: fixtureMoveDrop(),
+      today: DateTime(2026, 12, 10),
+      saving: false,
+      problems: const ['Überschneidung mit einem Einsatz um 09:00'],
+      onFrom: (_) => tapped(context, 'Datum gewählt')(),
+      onConfirm: tapped(context, 'Verschieben'),
+      onCancel: tapped(context, 'Abbrechen'),
+    ),
+  ),
+  useCase(
+    'verschiebt',
+    (context) => MoveBar(
+      drop: fixtureMoveDrop(),
+      today: DateTime(2026, 12, 10),
+      saving: true,
+      problems: const [],
+      onFrom: (_) => tapped(context, 'Datum gewählt')(),
+      onConfirm: tapped(context, 'Verschieben'),
+      onCancel: tapped(context, 'Abbrechen'),
+    ),
+  ),
+]);
+
+WidgetbookComponent suggestionBadge() => component('SuggestionBadge', [
+  for (final number in const [1, 5])
+    useCase('Nummer $number', (_) => SuggestionBadge(number)),
+]);
+
+WidgetbookComponent suggestionPanel() => component('SuggestionPanel', [
+  useCase(
+    'Standard',
+    (context) => capped(
+      SuggestionPanel(
+        suggestions: fixtureBoardSuggestions,
+        rows: fixtureBoardRows,
+        loading: false,
+        onChoose: (_) => tapped(context, 'Zelle gewählt')(),
+        onClose: tapped(context, 'Schließen'),
+      ),
+    ),
+  ),
+  useCase(
+    'lädt',
+    (context) => capped(
+      SuggestionPanel(
+        suggestions: const [],
+        rows: fixtureBoardRows,
+        loading: true,
+        onChoose: (_) => tapped(context, 'Zelle gewählt')(),
+        onClose: tapped(context, 'Schließen'),
+      ),
+    ),
+  ),
+  useCase(
+    'leer',
+    (context) => capped(
+      SuggestionPanel(
+        suggestions: const [],
+        rows: fixtureBoardRows,
+        loading: false,
+        onChoose: (_) => tapped(context, 'Zelle gewählt')(),
+        onClose: tapped(context, 'Schließen'),
+      ),
+    ),
+  ),
+  useCase(
+    'Fehler',
+    (context) => capped(
+      SuggestionPanel(
+        suggestions: const [],
+        rows: fixtureBoardRows,
+        loading: false,
+        failed: true,
+        onChoose: (_) => tapped(context, 'Zelle gewählt')(),
+        onClose: tapped(context, 'Schließen'),
+      ),
+    ),
+  ),
 ]);

@@ -1143,6 +1143,37 @@ class AppState extends ChangeNotifier implements ImportService {
     return answer;
   }
 
+  /// Moves the series of a board entry; see [ApiClient.moveBoardSeries].
+  /// Returns null in the demo.
+  Future<({List<String> warnings, BoardChanges? board})?> moveBoardSeries(
+    String assignmentId, {
+    required DateTime from,
+    required String employeeId,
+    required int weekday,
+    required DateTime board,
+    int? intervalWeeks,
+    DateTime? anchorWeek,
+  }) async {
+    if (!_staffApi) return null;
+    final session = currentUser;
+    ({List<String> warnings, BoardChanges? board})? answer;
+    await _save(
+      'schedule',
+      () => _api.moveBoardSeries(
+        assignmentId,
+        from: from,
+        employeeId: employeeId,
+        weekday: weekday,
+        board: board,
+        intervalWeeks: intervalWeeks,
+        anchorWeek: anchorWeek,
+      ),
+      (result) => answer = result,
+    );
+    await _refreshSchedule(session, scheduleWeek);
+    return answer;
+  }
+
   /// Takes back what [dropBoardCard] planned.
   Future<void> undoBoardDrop(List<Assignment> series) async {
     if (!_staffApi) return;

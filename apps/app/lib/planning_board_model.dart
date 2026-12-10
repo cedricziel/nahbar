@@ -208,7 +208,26 @@ class BoardSuggestion {
 
   /// The key of the cell the suggestion is for, as the cells name themselves.
   String get cellKey => boardCellKey(employeeId, weekA, weekday);
+
+  /// "Petra · Di A · 10:15–12:15 · +4 km · 3 Std. bis Soll": the cell and
+  /// what speaks for it, in one line for [name].
+  String line(String name) => [
+    name.split(' ').first,
+    '${weekdayNames[weekday - 1].substring(0, 2)} ${weekA ? 'A' : 'B'}',
+    '$start–$end',
+    detourKm == null ? 'Weg unbekannt' : '+${amountDe(detourKm!)} km',
+    '${amountDe(remainingHours)} Std. bis Soll',
+  ].join(' · ');
 }
+
+/// The best [limit] cells of the answer, in its order: the ones that fit.
+List<BoardSuggestion> bestSuggestions(
+  List<BoardSuggestion> cells, {
+  int limit = 5,
+}) => [
+  for (final cell in cells)
+    if (cell.fits && cell.rank > 0) cell,
+].take(limit).toList();
 
 String boardCellKey(String employeeId, bool weekA, int weekday) =>
     '$employeeId-${weekA ? 'a' : 'b'}-$weekday';
@@ -278,6 +297,70 @@ class BoardDrop {
       weekAStart.isAfter(today) ? weekAStart : today;
 
   /// The Monday of the week the series starts in, for a 14-day rhythm.
+  DateTime anchorWeek(DateTime weekAStart) =>
+      weekA ? weekAStart : _plusDays(weekAStart, 7);
+}
+
+/// An entry of a tour that was picked up to move its series: the cell it
+/// stands in and the entry itself.
+class BoardMove {
+  const BoardMove({
+    required this.visit,
+    required this.row,
+    required this.weekA,
+    required this.weekday,
+  });
+
+  final BoardVisit visit;
+  final BoardRow row;
+  final bool weekA;
+  final int weekday;
+
+  bool get fortnightly => visit.intervalWeeks == 2;
+
+  /// The first day of the series from [from] on that stands in the cell the
+  /// entry was picked up from. [weekAStart] is the Monday of week A.
+  DateTime firstDay(DateTime weekAStart, DateTime from) {
+    final monday = !fortnightly || weekA
+        ? weekAStart
+        : _plusDays(weekAStart, 7);
+    var day = _plusDays(monday, weekday - 1);
+    final step = 7 * visit.intervalWeeks;
+    while (day.isBefore(from)) {
+      day = _plusDays(day, step);
+    }
+    return day;
+  }
+}
+
+/// A [move] let go on a cell: from [from] on the series belongs to the carer
+/// of the cell, on its weekday and, if it runs every second week, in its week.
+class BoardMoveDrop {
+  const BoardMoveDrop({
+    required this.move,
+    required this.row,
+    required this.weekA,
+    required this.weekday,
+    required this.from,
+  });
+
+  final BoardMove move;
+  final BoardRow row;
+  final bool weekA;
+  final int weekday;
+
+  /// The first day the series takes place in its new cell.
+  final DateTime from;
+
+  BoardMoveDrop withFrom(DateTime from) => BoardMoveDrop(
+    move: move,
+    row: row,
+    weekA: weekA,
+    weekday: weekday,
+    from: from,
+  );
+
+  /// The Monday of the week a 14-day series counts from.
   DateTime anchorWeek(DateTime weekAStart) =>
       weekA ? weekAStart : _plusDays(weekAStart, 7);
 }
