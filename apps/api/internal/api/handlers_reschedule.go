@@ -53,16 +53,16 @@ func (e actionEnv) rescheduleVisit(id string, req rescheduleRequest) (visitMoveR
 	var (
 		currentID, clientID, clientName, status, team, currentQuals string
 		occurrence, plannedStart, plannedEnd                        time.Time
-		published                                                   bool
+		published, wasUnplanned                                     bool
 	)
 	err = e.Q.QueryRow(e.Ctx, `
 		SELECT v.employee_id::text, v.client_id::text, cl.first_name || ' ' || cl.last_name, v.status, e.team,
 		       e.qualifications::text, COALESCE(v.rescheduled_from, v.planned_start::date), v.planned_start,
-		       v.planned_end, v.published_at IS NOT NULL
+		       v.planned_end, v.published_at IS NOT NULL, v.replan_reason IS NOT NULL
 		FROM visits v JOIN employees e ON e.id=v.employee_id JOIN clients cl ON cl.id=v.client_id
 		WHERE v.tenant_id=$1 AND v.id=$2 FOR UPDATE OF v`, c.TenantID, id).
 		Scan(&currentID, &clientID, &clientName, &status, &team, &currentQuals, &occurrence, &plannedStart,
-			&plannedEnd, &published)
+			&plannedEnd, &published, &wasUnplanned)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return visitMoveResult{}, refuse(http.StatusNotFound, "visit not found")
 	}
@@ -143,7 +143,7 @@ func (e actionEnv) rescheduleVisit(id string, req rescheduleRequest) (visitMoveR
 		UPDATE visits SET planned_start=$1, planned_end=$2, employee_id=$3,
 		       rescheduled_from=COALESCE(rescheduled_from, planned_start::date),
 		       original_employee_id=NULLIF(COALESCE(original_employee_id, employee_id), $3::uuid),
-		       changed=(published_at IS NOT NULL)
+		       changed=(published_at IS NOT NULL), replan_reason=NULL
 		WHERE tenant_id=$4 AND id=$5`, start, end, target, c.TenantID, id); err != nil {
 		return visitMoveResult{}, refuse(http.StatusInternalServerError, "could not reschedule visit")
 	}
@@ -156,7 +156,8 @@ func (e actionEnv) rescheduleVisit(id string, req rescheduleRequest) (visitMoveR
 		}
 	}
 	e.audit("reschedule", "visit", id, nil, withLockNote(map[string]any{
-		"date": req.Date, "startTime": req.StartTime, "endTime": req.EndTime, "employeeId": target, "warnings": warnings}, lockNote))
+		"date": req.Date, "startTime": req.StartTime, "endTime": req.EndTime, "employeeId": target, "warnings": warnings,
+		"resolvedUnplanned": wasUnplanned}, lockNote))
 	item, refusal := e.loadVisit(id)
 	if refusal != nil {
 		return visitMoveResult{}, refusal

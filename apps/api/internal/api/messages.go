@@ -163,6 +163,7 @@ var userMessages = map[string]userMessage{
 	"only issued invoices can be paid":                                      {"not_issued", "Nur ausgestellte Rechnungen können als bezahlt markiert werden."},
 	"only issued or paid invoices can be cancelled":                         {"not_issued", "Nur ausgestellte oder bezahlte Rechnungen können storniert werden."},
 	"only issued, unpaid invoices can be dunned":                            {"not_issued", "Nur ausgestellte, unbezahlte Rechnungen können gemahnt werden."},
+	"visit is already planned":                                              {"not_unplanned", "Dieser Einsatz ist bereits geplant."},
 	"only planned visits can be reassigned":                                 {"not_planned", "Nur geplante Einsätze können neu zugewiesen werden."},
 	"only planned visits can be rescheduled":                                {"not_planned", "Nur geplante Einsätze können verschoben werden."},
 	"only requested absences can be approved":                               {"not_requested", "Nur beantragte Abwesenheiten können genehmigt werden."},
