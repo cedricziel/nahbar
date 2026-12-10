@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../app_state.dart';
 import '../models.dart';
+import '../series_rhythm_fields.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'form_dialog.dart';
@@ -9,7 +10,8 @@ import 'form_dialog.dart';
 /// Create ([existing] null) or edit an employee: honorary and minijob flags
 /// (the employment type follows from them and the weekly hours), weekly hours
 /// in hours or percent of full time, qualifications, vacation entitlement and
-/// a planned exit. When the
+/// a planned exit, the weekdays she cannot be planned on, a planning note and
+/// optional maximum weekly hours. When the
 /// save set or moved the exit date, a notice reports what that did to the
 /// planning.
 Future<bool> showEmployeeDialog(
@@ -87,6 +89,18 @@ class _EmployeeDialogState extends State<EmployeeDialog>
   late bool active = widget.existing?.active ?? true;
   late DateTime? exitDate = widget.existing?.exitDate;
   late DateTime? contractEnd = widget.existing?.contractEnd;
+  late List<int> unavailableWeekdays = [
+    ...?widget.existing?.unavailableWeekdays,
+  ];
+  late final planningNote = TextEditingController(
+    text: widget.existing?.planningNote,
+  );
+  late final maxHours = TextEditingController(
+    text: switch (widget.existing?.maxWeeklyHours) {
+      final value? => decimalText(value),
+      null => '',
+    },
+  );
 
   bool get editing => widget.existing != null;
 
@@ -134,6 +148,8 @@ class _EmployeeDialogState extends State<EmployeeDialog>
       vacation,
       carryover,
       qualifications,
+      planningNote,
+      maxHours,
     ]) {
       controller.dispose();
     }
@@ -144,6 +160,7 @@ class _EmployeeDialogState extends State<EmployeeDialog>
     final weekly = weeklyHours;
     final days = parseDecimal(vacation.text);
     final carried = parseDecimal(carryover.text);
+    final maximum = parseDecimal(maxHours.text);
     return {
       if (honorary && minijob)
         'employment':
@@ -153,6 +170,11 @@ class _EmployeeDialogState extends State<EmployeeDialog>
       if (weekly == null) 'weeklyHours': 'Gib eine Zahl an.',
       if (days == null) 'vacationDays': 'Gib eine Zahl an.',
       if (carried == null) 'vacationCarryover': 'Gib eine Zahl an.',
+      if (maxHours.text.trim().isNotEmpty)
+        if (maximum == null || maximum <= 0)
+          'maxWeeklyHours': 'Gib eine Zahl über 0 an.'
+        else if (weekly != null && maximum < weekly)
+          'maxWeeklyHours': maxBelowWeeklyHoursMessage,
     };
   }
 
@@ -196,6 +218,9 @@ class _EmployeeDialogState extends State<EmployeeDialog>
       active: active,
       exitDate: exitDate,
       contractEnd: contractEnd,
+      unavailableWeekdays: unavailableWeekdays,
+      planningNote: planningNote.text.trim(),
+      maxWeeklyHours: parseDecimal(maxHours.text),
     );
 
     widget.onExitPlanning?.call(await appState.saveEmployee(employee));
@@ -258,6 +283,26 @@ class _EmployeeDialogState extends State<EmployeeDialog>
             helperText: conversion,
             errorText: fieldError('weeklyHours'),
           ),
+        ),
+        Text('Nicht verfügbar an', style: AppText.small),
+        WeekdayChips(
+          selected: unavailableWeekdays,
+          onChanged: (days) => setState(() => unavailableWeekdays = days),
+        ),
+        TextField(
+          controller: planningNote,
+          maxLength: planningNoteMaxLength,
+          decoration: InputDecoration(
+            labelText: 'Planungshinweis',
+            helperText: 'Zum Beispiel „ganzer Tag“',
+            errorText: fieldError('planningNote'),
+          ),
+        ),
+        textField(
+          maxHours,
+          'Höchststunden pro Woche (optional)',
+          errorText: fieldError('maxWeeklyHours'),
+          keyboard: decimal,
         ),
         textField(team, 'Team', errorText: fieldError('team')),
         textField(location, 'Standort', errorText: fieldError('location')),

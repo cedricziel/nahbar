@@ -282,6 +282,9 @@ Employee employeeFromJson(Json row) => Employee(
   location: row.text('location'),
   exitDate: row.optionalDay('exitDate'),
   contractEnd: row.optionalDay('contractEnd'),
+  unavailableWeekdays: _intList(row['unavailableWeekdays']),
+  planningNote: row.text('planningNote'),
+  maxWeeklyHours: (row['maxWeeklyHours'] as num?)?.toDouble(),
   personnel: row['personnel'] is Map
       ? personnelFromJson(Json.from(row['personnel'] as Map))
       : null,
@@ -411,6 +414,9 @@ Json employeeToJson(Employee employee) => {
   'location': employee.location,
   'exitDate': employee.exitDate == null ? null : apiDate(employee.exitDate!),
   'contractEnd': _optionalDate(employee.contractEnd),
+  'unavailableWeekdays': [...employee.unavailableWeekdays]..sort(),
+  'planningNote': employee.planningNote,
+  'maxWeeklyHours': employee.maxWeeklyHours,
   'active': employee.active,
   'qualifications': [
     for (final name in employee.qualifications)
