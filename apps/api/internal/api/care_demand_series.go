@@ -560,6 +560,35 @@ func (s *Server) createCareSeries(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, answer)
 }
 
+// assignmentAnswer is the answer of a route that changes one series: the series
+// and its warnings, and with ?board= the rows of the carers it touched and the
+// cards of the open demand.
+type assignmentAnswer struct {
+	assignmentResponse
+	Board *boardChanges `json:"board,omitempty"`
+}
+
+type boardChanges struct {
+	Rows                []BoardRow  `json:"rows"`
+	Demand              []BoardCard `json:"demand"`
+	HiddenWeekendVisits int         `json:"hiddenWeekendVisits"`
+}
+
+// answerAssignment writes the changed series; with board set it adds the rows
+// of the carers.
+func (s *Server) answerAssignment(w http.ResponseWriter, r *http.Request, status int, item assignmentResponse, board *time.Time, carers []string) {
+	answer := assignmentAnswer{assignmentResponse: item}
+	if board != nil {
+		resp, err := s.boardOf(r, *board, boardFilter{employees: carers})
+		if err != nil {
+			fail(w, http.StatusInternalServerError, "could not load the board")
+			return
+		}
+		answer.Board = &boardChanges{Rows: resp.Rows, Demand: resp.Demand, HiddenWeekendVisits: resp.HiddenWeekendVisits}
+	}
+	writeJSON(w, status, answer)
+}
+
 // boardParam reads ?board=YYYY-MM-DD, a day of the pair of weeks whose rows a
 // route that changes a plan answers with. It is nil without the parameter; a
 // malformed value is answered with 400 and reported as not ok.
