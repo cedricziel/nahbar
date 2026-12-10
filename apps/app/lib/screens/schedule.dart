@@ -18,6 +18,7 @@ import 'form_dialog.dart';
 import 'history.dart';
 import 'import_wizard.dart';
 import 'open_demand.dart';
+import 'visit_besonderheiten.dart';
 import 'visit_correction.dart';
 import 'visit_attachments.dart';
 
@@ -1797,6 +1798,8 @@ void showSlotActions(BuildContext context, Assignment slot, DateTime monday) {
       slot.visitId != null &&
       appState.canChangeFor('einsaetze.umplanen', slot.employeeId);
   if (!canEditPlan && !canEditHint && !canResolve) return;
+  final showBesonderheiten =
+      slot.visitId != null && (canEditPlan || canEditHint);
   showDialog(
     context: context,
     builder: (dialogContext) => SimpleDialog(
@@ -1823,6 +1826,11 @@ void showSlotActions(BuildContext context, Assignment slot, DateTime monday) {
         ],
       ),
       children: [
+        if (showBesonderheiten)
+          VisitBesonderheiten(
+            visitId: slot.visitId!,
+            officeText: slot.teamHint,
+          ),
         if (canResolve) ...[
           SimpleDialogOption(
             onPressed: () {

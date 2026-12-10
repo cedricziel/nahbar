@@ -57,6 +57,10 @@ const weekdayNames = [
 String weekdayShort(DateTime d) => _weekdayShort.format(d);
 String timeDe(DateTime d) => _time.format(d);
 String minutesDe(int minutes) => '$minutes Min.';
+
+/// The first word of a full name, e.g. „Petra“ for „Petra Beispiel“.
+String firstNameOf(String name) => name.trim().split(RegExp(r'\s+')).first;
+
 String dateTimeDe(DateTime d) => '${dateDe(d)}, ${timeDe(d)}';
 
 /// The ISO week number of the week that contains [day].
@@ -1010,6 +1014,12 @@ class Visit {
     this.clientPhone = '',
     this.careHints = '',
     this.teamHint = '',
+    this.notesBy = '',
+    this.notesAt,
+    this.teamHintBy = '',
+    this.teamHintAt,
+    this.reviewedAt,
+    this.reviewedBy = '',
     this.clientContacts = const [],
     this.clientHasApp = true,
     this.clientInformedAt,
@@ -1026,6 +1036,18 @@ class Visit {
   /// the image cache; the API sets both only for an own published visit.
   final bool clientHasPhoto;
   final String clientPhotoVersion;
+
+  /// Who wrote the carer's Besonderheit ([notes]) and when, and who wrote the
+  /// office's ([teamHint]) and when; empty while the text is.
+  final String notesBy;
+  final DateTime? notesAt;
+  final String teamHintBy;
+  final DateTime? teamHintAt;
+
+  /// When and by whom the day review released the visit; the carer's
+  /// Besonderheit is locked from then on.
+  final DateTime? reviewedAt;
+  final String reviewedBy;
 
   /// Wegbeschreibung, Aufgaben, Absprachen und Besonderheiten of the client;
   /// only an own published visit carries them.
@@ -1131,6 +1153,8 @@ class Visit {
     DateTime? cancelledAt,
     String? correctionReason,
     String? deviationComment,
+    DateTime? notesAt,
+    String? notesBy,
   }) => Visit(
     id: id,
     clientName: clientName,
@@ -1160,6 +1184,12 @@ class Visit {
     clientInformedAt: clientInformedAt,
     careHints: careHints,
     teamHint: teamHint,
+    notesBy: notesBy ?? this.notesBy,
+    notesAt: notesAt ?? this.notesAt,
+    teamHintBy: teamHintBy,
+    teamHintAt: teamHintAt,
+    reviewedAt: reviewedAt,
+    reviewedBy: reviewedBy,
     clientContacts: clientContacts,
     staffingPairKey: staffingPairKey,
     partnerName: partnerName,

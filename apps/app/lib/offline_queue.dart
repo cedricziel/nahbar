@@ -5,7 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api_mapping.dart';
 
-enum VisitAction { checkIn, checkOut, attachment, statementSignature }
+enum VisitAction { checkIn, checkOut, attachment, statementSignature, notes }
 
 /// A check-in, check-out, attachment or travel statement signature captured on
 /// the device and not yet acknowledged by the server. For a
@@ -46,7 +46,16 @@ class QueuedMutation {
     VisitAction.checkOut => '/visits/$visitId/checkout',
     VisitAction.attachment => '/visits/$visitId/attachments',
     VisitAction.statementSignature => '/travel-statements/$visitId/sign',
+    VisitAction.notes => '/visits/$visitId/notes',
   };
+
+  /// The notes are a replacement of one field, so they go out as PUT.
+  String get method => action == VisitAction.notes ? 'PUT' : 'POST';
+
+  /// What goes over the wire. The notes endpoint takes the text alone; the
+  /// timestamp stays on the device for the overlay and the conflict list.
+  Json get body =>
+      action == VisitAction.notes ? {'notes': payload['notes']} : payload;
 
   String get actionLabel => switch (action) {
     VisitAction.checkIn => 'Einsatz starten',
@@ -54,6 +63,7 @@ class QueuedMutation {
     VisitAction.attachment =>
       payload['kind'] == 'voice' ? 'Sprachmemo senden' : 'Foto senden',
     VisitAction.statementSignature => 'Unterschrift senden',
+    VisitAction.notes => 'Besonderheit senden',
   };
 
   Json toJson() => {
@@ -100,6 +110,7 @@ class SyncConflict {
     'reassigned' =>
       'Der Einsatz wurde einer Kollegin oder einem Kollegen übergeben.',
     'not_started' => 'Der Einsatz wurde noch nicht gestartet.',
+    'reviewed' => 'Der Einsatz ist bereits geprüft.',
     'locked' => 'Der Monat wurde inzwischen zur Abrechnung freigegeben.',
     'statement_signed' => 'Die Abrechnung ist schon unterschrieben.',
     'statement_not_approved' => 'Die Abrechnung ist nicht (mehr) genehmigt und kann nicht unterschrieben werden.',

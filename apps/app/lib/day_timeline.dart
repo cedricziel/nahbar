@@ -40,6 +40,7 @@ class TimelineBar {
     this.open = false,
     this.highlighted = false,
     this.reviewed = false,
+    this.besonderheit = '',
     this.onTap,
   });
 
@@ -62,6 +63,9 @@ class TimelineBar {
 
   /// Carries the reviewed mark.
   final bool reviewed;
+
+  /// The texts of the visit's Besonderheit; a mark with this tooltip when set.
+  final String besonderheit;
   final VoidCallback? onTap;
 }
 
@@ -398,6 +402,16 @@ class _BarBox extends StatelessWidget {
                     child: Icon(
                       Icons.check_circle_outline,
                       key: Key('reviewed-${bar.id}'),
+                      size: AppIconSize.sm,
+                      color: text,
+                    ),
+                  ),
+                if (bar.besonderheit.isNotEmpty)
+                  Tooltip(
+                    message: bar.besonderheit,
+                    child: Icon(
+                      Icons.sticky_note_2_outlined,
+                      key: Key('besonderheit-${bar.id}'),
                       size: AppIconSize.sm,
                       color: text,
                     ),

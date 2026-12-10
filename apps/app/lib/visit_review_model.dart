@@ -23,6 +23,10 @@ class ReviewVisit {
     this.highlights = const [],
     this.reviewedAt,
     this.reviewedByName = '',
+    this.notes = '',
+    this.notesBy = '',
+    this.teamHint = '',
+    this.teamHintBy = '',
   });
 
   ReviewVisit.fromJson(Json data)
@@ -47,7 +51,11 @@ class ReviewVisit {
           h as String,
       ],
       reviewedAt = _time(data['reviewedAt']),
-      reviewedByName = data['reviewedByName'] as String? ?? '';
+      reviewedByName = data['reviewedByName'] as String? ?? '',
+      notes = data['notes'] as String? ?? '',
+      notesBy = data['notesBy'] as String? ?? '',
+      teamHint = data['teamHint'] as String? ?? '',
+      teamHintBy = data['teamHintBy'] as String? ?? '';
 
   final String id;
   final String clientName;
@@ -75,7 +83,45 @@ class ReviewVisit {
   final DateTime? reviewedAt;
   final String reviewedByName;
 
+  /// The carer's Besonderheit and the office's, with who wrote them.
+  final String notes;
+  final String notesBy;
+  final String teamHint;
+  final String teamHintBy;
+
   bool get reviewed => reviewedAt != null;
+
+  /// Whether the office or the carer left a Besonderheit.
+  bool get hasBesonderheit => notes.isNotEmpty || teamHint.isNotEmpty;
+
+  String get _carerFirstName =>
+      _first(notesBy.isEmpty ? employeeName : notesBy);
+
+  /// The texts with their labels, office first: „Besonderheit vom Büro
+  /// (Nicole)" and „Besonderheit von Petra".
+  List<({String label, String text})> get besonderheiten => [
+    if (teamHint.isNotEmpty)
+      (
+        label: teamHintBy.isEmpty
+            ? 'Besonderheit vom Büro'
+            : 'Besonderheit vom Büro (${_first(teamHintBy)})',
+        text: teamHint,
+      ),
+    if (notes.isNotEmpty)
+      (label: 'Besonderheit von $_carerFirstName', text: notes),
+  ];
+
+  /// Both texts as the table shows them: the office's first, joined by „ · ".
+  String get besonderheitText =>
+      [teamHint, notes].where((t) => t.isNotEmpty).join(' · ');
+
+  /// One line per text for the tooltip of the timeline mark.
+  String get besonderheitTooltip => [
+    if (teamHint.isNotEmpty) 'Besonderheit vom Büro: $teamHint',
+    if (notes.isNotEmpty) 'Besonderheit von $_carerFirstName: $notes',
+  ].join('\n');
+
+  static String _first(String name) => name.trim().split(RegExp(r'\s+')).first;
 
   /// A visit that is still planned or running cannot be released yet.
   bool get finished => status != 'planned' && status != 'in_progress';
@@ -122,6 +168,13 @@ class ReviewDay {
   final DateTime day;
   final List<ReviewVisit> visits;
   final List<ReviewWorkDay> workDays;
+
+  /// The visits of this day without those that carry no Besonderheit.
+  ReviewDay onlyBesonderheit() => ReviewDay(
+    day,
+    visits.where((v) => v.hasBesonderheit).toList(),
+    workDays: workDays,
+  );
 
   Iterable<ReviewVisit> get releasable => visits.where((v) => v.canRelease);
   int get reviewedCount => visits.where((v) => v.reviewed).length;

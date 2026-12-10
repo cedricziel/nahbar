@@ -370,8 +370,12 @@ class _FieldContent extends StatelessWidget {
                   appState.pendingSync == 0
                       ? 'Keine Verbindung zur API'
                       : appState.online
-                      ? '${appState.pendingSync} Erfassungen warten auf Synchronisation'
-                      : '${appState.pendingSync} Erfassungen warten auf Verbindung',
+                      ? (appState.pendingSync == 1
+                            ? '1 Erfassung wartet auf Synchronisation'
+                            : '${appState.pendingSync} Erfassungen warten auf Synchronisation')
+                      : (appState.pendingSync == 1
+                            ? '1 Erfassung wartet auf Verbindung'
+                            : '${appState.pendingSync} Erfassungen warten auf Verbindung'),
                   icon: appState.online ? Icons.sync : Icons.cloud_off,
                   action: appState.pendingSync == 0
                       ? null
@@ -1225,6 +1229,9 @@ class _ProfileTab extends StatelessWidget {
   }
 }
 
+/// Longest Besonderheit the API accepts.
+const _maxBesonderheit = 500;
+
 /// Whether a visit carries anything to show above "Einsatz starten".
 bool _hasHints(Visit visit) =>
     visit.careHints.isNotEmpty ||
@@ -1240,25 +1247,31 @@ class _VisitHints extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final intake = visit.intake;
-    final notes = <(String, String)>[
-      ('Besonderheiten des Kunden', visit.careHints),
-      ('Wegbeschreibung', intake.directions),
+    final office = [
+      if (visit.teamHintBy.isNotEmpty) firstNameOf(visit.teamHintBy),
+      if (visit.teamHintAt != null) dateTimeDe(visit.teamHintAt!),
+    ].join(', ');
+    final notes = <(String, String, String)>[
+      ('Besonderheiten des Kunden', visit.careHints, ''),
+      ('Wegbeschreibung', intake.directions, ''),
       (
         'Aufgaben',
         [
           intake.tasks.join(', '),
           intake.tasksNote,
         ].where((text) => text.isNotEmpty).join('\n'),
+        '',
       ),
-      ('Absprachen', intake.agreements),
+      ('Absprachen', intake.agreements, ''),
       (
         'Gesundheitliche Besonderheiten',
         [
           intake.healthNotes.join(', '),
           intake.healthNote,
         ].where((text) => text.isNotEmpty).join('\n'),
+        '',
       ),
-      ('Besonderheit vom Büro', visit.teamHint),
+      ('Besonderheit vom Büro', visit.teamHint, office),
     ].where((note) => note.$2.isNotEmpty).toList();
     return Container(
       margin: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
@@ -1270,13 +1283,105 @@ class _VisitHints extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final (index, (label, text)) in notes.indexed) ...[
+          for (final (index, (label, text, byline)) in notes.indexed) ...[
             if (index > 0) const SizedBox(height: AppSpacing.sm),
             Text(label, style: AppText.label),
             Text(text),
+            if (byline.isNotEmpty) Text(byline, style: AppText.small),
           ],
         ],
       ),
+    );
+  }
+}
+
+/// The carer's own Besonderheit of a visit: a field with quick picks and a
+/// save button, open while the visit runs or is done and the office has not
+/// reviewed it yet.
+class _BesonderheitInput extends StatelessWidget {
+  const _BesonderheitInput({
+    required this.visit,
+    required this.controller,
+    required this.busy,
+    required this.onSave,
+  });
+  final Visit visit;
+  final TextEditingController controller;
+  final bool busy;
+  final VoidCallback onSave;
+
+  @override
+  Widget build(BuildContext context) {
+    final reviewed = visit.reviewedAt != null;
+    final started =
+        visit.status == 'in_progress' || visit.status == 'completed';
+    final open = started && !reviewed;
+    final carer = visit.employeeName.trim().isEmpty
+        ? ''
+        : firstNameOf(visit.employeeName);
+    final lockedNote = reviewed
+        ? '${visit.reviewedBy.isEmpty ? 'Das Büro' : firstNameOf(visit.reviewedBy)} '
+              'hat den Einsatz geprüft.'
+        : 'Möglich, sobald der Einsatz läuft.';
+    final byline = [
+      if (visit.notesBy.isNotEmpty) firstNameOf(visit.notesBy),
+      if (visit.notesAt != null) dateTimeDe(visit.notesAt!),
+    ].join(', ');
+    void pick(QuickPick pick) {
+      final next = pick.appendTo(controller.text);
+      final text = next.length > _maxBesonderheit
+          ? next.substring(0, _maxBesonderheit)
+          : next;
+      controller.value = TextEditingValue(
+        text: text,
+        selection: TextSelection.collapsed(offset: text.length),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          carer.isEmpty ? 'Meine Besonderheit' : 'Besonderheit von $carer',
+          style: AppText.label,
+        ),
+        const SizedBox(height: 6),
+        TextField(
+          controller: controller,
+          enabled: open && !busy,
+          maxLines: 3,
+          maxLength: _maxBesonderheit,
+          decoration: const InputDecoration(
+            hintText: 'z. B. Arztfahrt, Einkauf, Begleitung …',
+          ),
+        ),
+        if (byline.isNotEmpty) Text(byline, style: AppText.small),
+        const SizedBox(height: AppSpacing.sm),
+        QuickPickChips(
+          enabled: open && !busy,
+          onPick: pick,
+          picks: [
+            const QuickPick('Arztfahrt'),
+            const QuickPick('Einkauf'),
+            const QuickPick('Begleitung'),
+            if (visit.teamHint.isNotEmpty)
+              QuickPick('Wie vom Büro vermerkt', 'Erledigt: ${visit.teamHint}'),
+          ],
+        ),
+        if (!open) ...[
+          const SizedBox(height: AppSpacing.sm),
+          Text(lockedNote, style: AppText.small),
+        ] else ...[
+          const SizedBox(height: AppSpacing.sm),
+          Align(
+            alignment: Alignment.centerRight,
+            child: OutlinedButton(
+              onPressed: busy ? null : onSave,
+              child: Text(busy ? 'Wird gespeichert …' : 'Speichern'),
+            ),
+          ),
+        ],
+      ],
     );
   }
 }
@@ -1516,14 +1621,11 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Notizen zum Einsatz', style: AppText.label),
-                  const SizedBox(height: 6),
-                  TextField(
+                  _BesonderheitInput(
+                    visit: visit,
                     controller: _notes,
-                    maxLines: 3,
-                    decoration: const InputDecoration(
-                      hintText: 'Beobachtungen, Stimmung, Besonderheiten …',
-                    ),
+                    busy: _noteSaving,
+                    onSave: _saveNotes,
                   ),
                   const SizedBox(height: 10),
                   Row(
@@ -1735,6 +1837,27 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
 
   /// A running visit or a finished one can take files; a planned one cannot,
   /// because the server refuses attachments before the check-in.
+  bool _noteSaving = false;
+
+  Future<void> _saveNotes() async {
+    setState(() => _noteSaving = true);
+    final saved = await runApiAction(
+      context,
+      () => appState.saveVisitNotes(visit.id, _notes.text),
+    );
+    if (!mounted) return;
+    setState(() => _noteSaving = false);
+    if (saved) {
+      showNotice(
+        context,
+        appState.hasPendingCapture(visit.id)
+            ? 'Besonderheit gespeichert und zur Synchronisation vorgemerkt.'
+            : 'Besonderheit gespeichert.',
+        kind: NoticeKind.success,
+      );
+    }
+  }
+
   bool get _canAttach => !appState.connected || visit.status != 'planned';
 
   Future<void> _attachPhoto() async {

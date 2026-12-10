@@ -13,6 +13,8 @@ class AttachmentBackend {
   String? conflictReason;
   final uploads = <RequestOptions>[];
   final checkouts = <RequestOptions>[];
+  final notesPuts = <RequestOptions>[];
+  String notes = '';
   String status = 'in_progress';
   String signatureData = '';
   final stored = <String, Map<String, dynamic>>{};
@@ -27,6 +29,7 @@ class AttachmentBackend {
     'plannedEnd': '2026-12-07T10:00:00Z',
     'status': status,
     'signatureData': signatureData,
+    'notes': notes,
   };
 
   void handle(RequestOptions request, RequestInterceptorHandler handler) {
@@ -88,9 +91,28 @@ class AttachmentBackend {
       );
     } else if (request.path == '/visits/v1/attachments') {
       body = {'items': stored.values.toList(), 'total': stored.length};
+    } else if (request.method == 'PUT' && request.path == '/visits/v1/notes') {
+      notesPuts.add(request);
+      if (conflictReason case final reason?) {
+        return handler.reject(
+          DioException(
+            requestOptions: request,
+            response: Response(
+              requestOptions: request,
+              statusCode: 409,
+              data: {'error': 'visit is already reviewed', 'reason': reason},
+            ),
+            type: DioExceptionType.badResponse,
+          ),
+        );
+      }
+      notes = (request.data as Map<String, dynamic>)['notes'] as String;
+      body = visit();
     } else if (request.path == '/visits/v1/checkout') {
       checkouts.add(request);
       status = 'completed';
+      notes =
+          (request.data as Map<String, dynamic>)['notes'] as String? ?? notes;
       body = visit();
     } else if (request.path == '/visits/v1') {
       body = visit();

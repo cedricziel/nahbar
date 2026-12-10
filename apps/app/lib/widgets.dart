@@ -405,6 +405,52 @@ class KpiCard extends StatelessWidget {
       _ => (label: 'Geplant', color: NahbarColors.blue),
     };
 
+/// One suggestion of [QuickPickChips]: [label] is what the chip shows, [text]
+/// what it adds to the field (the label when omitted).
+class QuickPick {
+  const QuickPick(this.label, [String? text]) : text = text ?? label;
+  final String label;
+  final String text;
+
+  /// [current] with [text] added behind a comma; the text alone for an empty
+  /// field.
+  String appendTo(String current) {
+    final base = current.trim().replaceFirst(RegExp(r',\s*$'), '');
+    return base.isEmpty ? text : '$base, $text';
+  }
+}
+
+/// Tappable suggestions under a text field. A tap only hands the pick to
+/// [onPick]; nothing is saved by the chip itself.
+class QuickPickChips extends StatelessWidget {
+  const QuickPickChips({
+    super.key,
+    required this.picks,
+    required this.onPick,
+    this.enabled = true,
+  });
+  final List<QuickPick> picks;
+  final ValueChanged<QuickPick> onPick;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    spacing: AppSpacing.sm,
+    runSpacing: AppSpacing.xs,
+    children: [
+      for (final pick in picks)
+        ActionChip(
+          label: Text(pick.label),
+          labelStyle: AppText.filterChip.copyWith(color: NahbarColors.ink),
+          onPressed: enabled ? () => onPick(pick) : null,
+          backgroundColor: NahbarColors.surface,
+          side: const BorderSide(color: NahbarColors.border),
+          shape: const RoundedRectangleBorder(borderRadius: AppRadius.sm),
+        ),
+    ],
+  );
+}
+
 class StatusChip extends StatelessWidget {
   const StatusChip(this.label, this.color, {super.key, this.soft})
     : selected = false,
