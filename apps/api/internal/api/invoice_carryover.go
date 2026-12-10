@@ -64,6 +64,16 @@ func (s *Server) listCarryovers(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "invalid client id")
 		return
 	}
+	var known bool
+	if err := s.q(r).QueryRow(r.Context(), `SELECT EXISTS(SELECT 1 FROM clients WHERE tenant_id=$1 AND id=$2)`,
+		claimsFrom(r.Context()).TenantID, id).Scan(&known); err != nil {
+		fail(w, http.StatusInternalServerError, "could not load carry-overs")
+		return
+	}
+	if !known {
+		fail(w, http.StatusNotFound, "client not found")
+		return
+	}
 	items, err := s.env(r).openCarryovers(id)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not load carry-overs")
