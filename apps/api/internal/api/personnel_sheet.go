@@ -377,3 +377,100 @@ func (s *Server) exportPersonnelSheetPDF(w http.ResponseWriter, r *http.Request)
 	w.Header().Set("Cache-Control", "no-store")
 	writePDF(w, "Personalbogen_"+fileNamePart(sh.Employee.LastName)+"_"+fileNamePart(sh.Employee.FirstName)+"_"+sh.AsOf.Format(dayLayout), out)
 }
+
+// maxSheetCSVRows bounds one export; a tenant has a few dozen employees, the
+// limit only keeps a malformed request from reading the whole table twice.
+const maxSheetCSVRows = 2000
+
+// sheetSelection lists the ids of the employees the personnel sheet CSV
+// covers, ordered by name: the filter of the employee list plus the location
+// and the employment type, and optionally only the given ids.
+func (s *Server) sheetSelection(r *http.Request) ([]string, error) {
+	c := claimsFrom(r.Context())
+	where, args := employeeListFilter(r, c.TenantID)
+	q := r.URL.Query()
+	if v := q.Get("location"); v != "" {
+		args = append(args, v)
+		where = append(where, "e.location=$"+itoa(len(args)))
+	}
+	if v := q.Get("employmentType"); v != "" {
+		args = append(args, v)
+		where = append(where, "e.employment_type=$"+itoa(len(args)))
+	}
+	if v := q.Get("ids"); v != "" {
+		var ids []string
+		for _, id := range strings.Split(v, ",") {
+			if mustUUID(id) {
+				ids = append(ids, id)
+			}
+		}
+		args = append(args, ids)
+		where = append(where, "e.id = ANY($"+itoa(len(args))+"::uuid[])")
+	}
+	rows, err := s.q(r).Query(r.Context(), `SELECT e.id::text FROM employees e WHERE `+strings.Join(where, " AND ")+
+		` ORDER BY e.last_name, e.first_name, e.id LIMIT `+itoa(maxSheetCSVRows), args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
+// exportPersonnelSheetsCSV is the sheets of the selected employees as one CSV
+// file with a row for each. The access log names every selected employee, also
+// when the export is refused.
+func (s *Server) exportPersonnelSheetsCSV(w http.ResponseWriter, r *http.Request) {
+	ids, err := s.sheetSelection(r)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not load employees")
+		return
+	}
+	noteAccessIDs(r.Context(), ids)
+	var sheets []personnelSheet
+	if len(ids) > 0 {
+		sheets, err = s.loadPersonnelSheets(r, ids)
+	} else if !can(claimsFrom(r.Context()), "personalakte.lesen") {
+		err = errSheetForbidden
+	}
+	switch {
+	case errors.Is(err, errSheetForbidden):
+		fail(w, http.StatusForbidden, "not allowed for this role")
+		return
+	case err != nil:
+		fail(w, http.StatusInternalServerError, "could not load the personnel sheets")
+		return
+	}
+	now := time.Now()
+	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+	w.Header().Set("Content-Disposition", `attachment; filename="Personalboegen_`+now.Format(dayLayout)+`.csv"`)
+	w.Header().Set("Cache-Control", "no-store")
+	cw := newCSVWriter(w)
+	header := []string{"Stand"}
+	var blank personnelSheet
+	for _, section := range blank.sections(true) {
+		for _, f := range section.fields {
+			header = append(header, f.label)
+		}
+	}
+	cw.write(header...)
+	for _, sh := range sheets {
+		row := []string{deDay(sh.AsOf)}
+		for _, section := range sh.sections(true) {
+			for _, f := range section.fields {
+				row = append(row, f.value)
+			}
+		}
+		cw.write(row...)
+	}
+	if err := cw.finish(); err != nil {
+		fail(w, http.StatusInternalServerError, "could not write csv")
+	}
+}
