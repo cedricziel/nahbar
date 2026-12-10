@@ -44,9 +44,14 @@ class DemandCard extends StatelessWidget {
     this.onPick,
     this.picked = false,
     this.onDragEnd,
+    this.onSuggest,
   });
 
   final BoardCard card;
+
+  /// Shows the best cells for the card; offered where it cannot be dragged
+  /// because the board is a list.
+  final VoidCallback? onSuggest;
 
   /// Opens the planning of the Einsatz; offered on cards that cannot be dragged.
   final VoidCallback? onPlan;
@@ -135,6 +140,14 @@ class DemandCard extends StatelessWidget {
             key: Key('card-coverage-${demand.slotId}'),
             style: AppText.small.copyWith(color: NahbarColors.muted),
           ),
+          if (card.draggable && onPick == null && onSuggest != null) ...[
+            const SizedBox(height: AppSpacing.sm),
+            OutlinedButton(
+              key: Key('suggest-${demand.slotId}'),
+              onPressed: onSuggest,
+              child: const Text('Einplanen'),
+            ),
+          ],
           if (!card.draggable && onPlan != null) ...[
             const SizedBox(height: AppSpacing.sm),
             OutlinedButton(
@@ -161,7 +174,13 @@ class PlanningBoard extends StatelessWidget {
     required this.weekB,
     this.showWeekend = false,
     this.picked,
+    this.moving,
+    this.suggested = const {},
+    this.blocked = const {},
     this.onDrop,
+    this.onPickVisit,
+    this.onOpenVisit,
+    this.onDragEnd,
   });
 
   final List<BoardRow> rows;
@@ -172,7 +191,29 @@ class PlanningBoard extends StatelessWidget {
   /// The card that was picked up; while there is one, the cells of the carers
   /// the caller may plan take it, by drop or by tap.
   final BoardCard? picked;
+
+  /// The entry of a series that was picked up to move it; the cells take it
+  /// like a card.
+  final BoardMove? moving;
+
+  /// The numbers 1 to 5 of the best cells for the picked card, by
+  /// [BoardSuggestion.cellKey].
+  final Map<String, int> suggested;
+
+  /// Why a cell cannot take the picked card, by [BoardSuggestion.cellKey].
+  final Map<String, String> blocked;
   final void Function(BoardRow row, bool weekA, int weekday)? onDrop;
+
+  /// An entry of a series was picked up, by tap or drag; only called for the
+  /// rows the caller may plan.
+  final void Function(BoardMove move)? onPickVisit;
+
+  /// A single visit was tapped; it has no series to move, so the schedule of
+  /// its [day] opens.
+  final void Function(BoardVisit visit, DateTime day)? onOpenVisit;
+
+  /// Something was let go without being dropped on a cell.
+  final VoidCallback? onDragEnd;
 
   int get _days => showWeekend ? 7 : 5;
 
@@ -191,7 +232,14 @@ class PlanningBoard extends StatelessWidget {
               _BoardRowView(
                 row: row,
                 days: _days,
-                onDrop: picked == null ? null : onDrop,
+                weekA: weekA,
+                weekB: weekB,
+                suggested: suggested,
+                blocked: blocked,
+                onDrop: picked == null && moving == null ? null : onDrop,
+                onPickVisit: onPickVisit,
+                onOpenVisit: onOpenVisit,
+                onDragEnd: onDragEnd,
               ),
           ],
         ),
@@ -223,11 +271,29 @@ class PlanningBoard extends StatelessWidget {
 }
 
 class _BoardRowView extends StatelessWidget {
-  const _BoardRowView({required this.row, required this.days, this.onDrop});
+  const _BoardRowView({
+    required this.row,
+    required this.days,
+    required this.weekA,
+    required this.weekB,
+    this.suggested = const {},
+    this.blocked = const {},
+    this.onDrop,
+    this.onPickVisit,
+    this.onOpenVisit,
+    this.onDragEnd,
+  });
 
   final BoardRow row;
   final int days;
+  final DateTime weekA;
+  final DateTime weekB;
+  final Map<String, int> suggested;
+  final Map<String, String> blocked;
   final void Function(BoardRow row, bool weekA, int weekday)? onDrop;
+  final void Function(BoardMove move)? onPickVisit;
+  final void Function(BoardVisit visit, DateTime day)? onOpenVisit;
+  final VoidCallback? onDragEnd;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -256,6 +322,32 @@ class _BoardRowView extends StatelessWidget {
                         day.blocked == BoardBlock.notEmployed
                     ? null
                     : () => onDrop!(row, week, day.weekday),
+                onPick: onPickVisit == null || !row.editable
+                    ? null
+                    : (visit) => onPickVisit!(
+                        BoardMove(
+                          visit: visit,
+                          row: row,
+                          weekA: week,
+                          weekday: day.weekday,
+                        ),
+                      ),
+                onOpen: onOpenVisit == null
+                    ? null
+                    : (visit) => onOpenVisit!(
+                        visit,
+                        DateTime(
+                          (week ? weekA : weekB).year,
+                          (week ? weekA : weekB).month,
+                          (week ? weekA : weekB).day + day.weekday - 1,
+                        ),
+                      ),
+                onDragEnd: onDragEnd,
+                number:
+                    suggested[boardCellKey(row.employeeId, week, day.weekday)],
+                blockedBy:
+                    blocked[boardCellKey(row.employeeId, week, day.weekday)],
+                id: boardCellKey(row.employeeId, week, day.weekday),
                 label:
                     '${row.name}, ${_weekdayLong[day.weekday - 1]}, '
                     'Woche ${week ? 'A' : 'B'}',
@@ -319,12 +411,39 @@ class _RowHead extends StatelessWidget {
 }
 
 class _DayCell extends StatelessWidget {
-  const _DayCell({super.key, required this.day, this.onDrop, this.label = ''});
+  const _DayCell({
+    super.key,
+    required this.day,
+    this.onDrop,
+    this.onPick,
+    this.onOpen,
+    this.onDragEnd,
+    this.number,
+    this.blockedBy,
+    this.id = '',
+    this.label = '',
+  });
 
   final BoardDay day;
 
-  /// Takes the picked card; null while the cell takes none.
+  /// Takes the picked card or entry; null while the cell takes none.
   final VoidCallback? onDrop;
+
+  /// Picks up an entry of a series; null where the carer may not be planned.
+  final void Function(BoardVisit visit)? onPick;
+
+  /// Opens a single visit.
+  final void Function(BoardVisit visit)? onOpen;
+  final VoidCallback? onDragEnd;
+
+  /// Among the best cells for the picked card: 1 is the best.
+  final int? number;
+
+  /// The reason the picked card does not fit this cell.
+  final String? blockedBy;
+
+  /// Names the cell in the keys of its entries, see [boardCellKey].
+  final String id;
   final String label;
 
   @override
@@ -332,7 +451,7 @@ class _DayCell extends StatelessWidget {
     final cell = _cell();
     final onDrop = this.onDrop;
     if (onDrop == null) return cell;
-    return DragTarget<BoardCard>(
+    return DragTarget<Object>(
       onWillAcceptWithDetails: (_) => true,
       onAcceptWithDetails: (_) => onDrop(),
       builder: (context, candidates, _) => Semantics(
@@ -357,12 +476,68 @@ class _DayCell extends StatelessWidget {
     );
   }
 
+  /// A series can be picked up where the carer may be planned; a single visit
+  /// opens the schedule. Anything else is plain text. While something is
+  /// picked up, a tap on an entry is a tap on its cell.
+  Widget _entry(BoardVisit visit) {
+    final text = Text(visit.label, style: AppText.small);
+    final key = '${visit.assignmentId ?? visit.visitId}';
+    final pick = onPick;
+    final open = onOpen;
+    if (visit.assignmentId != null && pick != null) {
+      return Semantics(
+        button: true,
+        label: 'Serie verschieben: ${visit.label}',
+        child: InkWell(
+          key: Key('entry-$id-$key'),
+          onTap: onDrop ?? () => pick(visit),
+          child: Draggable<BoardVisit>(
+            data: visit,
+            onDragStarted: () => pick(visit),
+            onDraggableCanceled: (_, _) => onDragEnd?.call(),
+            feedback: Material(
+              color: Colors.transparent,
+              child: SizedBox(
+                width: 200,
+                child: Container(
+                  padding: const EdgeInsets.all(AppSpacing.xs),
+                  color: NahbarColors.surface,
+                  child: text,
+                ),
+              ),
+            ),
+            childWhenDragging: Opacity(opacity: 0.4, child: text),
+            child: text,
+          ),
+        ),
+      );
+    }
+    if (visit.visitId != null && open != null) {
+      return Semantics(
+        button: true,
+        label: 'Einsatz öffnen: ${visit.label}',
+        child: InkWell(
+          key: Key('entry-$id-$key'),
+          onTap: onDrop ?? () => open(visit),
+          child: text,
+        ),
+      );
+    }
+    return text;
+  }
+
   Widget _cell() {
     final blocked = day.blocked;
+    final number = this.number;
+    final reason = blockedBy;
     return Container(
       constraints: const BoxConstraints(minHeight: 56),
       padding: const EdgeInsets.all(AppSpacing.xs),
-      color: blocked == null ? null : NahbarColors.sand,
+      color: blocked != null || reason != null
+          ? NahbarColors.sand
+          : number != null
+          ? NahbarColors.teal.withValues(alpha: 0.12)
+          : null,
       child: blocked != null
           ? Text(
               blocked.label,
@@ -371,10 +546,18 @@ class _DayCell extends StatelessWidget {
           : Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (number != null)
+                  SuggestionBadge(number, key: Key('suggestion-badge-$id')),
+                if (reason != null)
+                  Text(
+                    reason,
+                    key: Key('blocked-$id'),
+                    style: AppText.small.copyWith(color: NahbarColors.muted),
+                  ),
                 for (final visit in day.visits)
                   Padding(
                     padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-                    child: Text(visit.label, style: AppText.small),
+                    child: _entry(visit),
                   ),
               ],
             ),
@@ -624,4 +807,208 @@ TimeOfDay? _clock(String text) {
   final minute = int.tryParse(parts[1]);
   if (hour == null || minute == null) return null;
   return TimeOfDay(hour: hour, minute: minute);
+}
+
+/// The confirmation of moving a series: from which day on it belongs to the
+/// carer, weekday and week of the cell. A conflict of the server stays on the
+/// bar and nothing moves.
+class MoveBar extends StatelessWidget {
+  const MoveBar({
+    super.key,
+    required this.drop,
+    required this.today,
+    required this.saving,
+    required this.problems,
+    required this.onFrom,
+    required this.onConfirm,
+    required this.onCancel,
+  });
+
+  final BoardMoveDrop drop;
+  final DateTime today;
+  final bool saving;
+  final List<String> problems;
+  final ValueChanged<DateTime> onFrom;
+  final VoidCallback onConfirm;
+  final VoidCallback onCancel;
+
+  @override
+  Widget build(BuildContext context) {
+    final visit = drop.move.visit;
+    String place(BoardRow row, bool weekA, int weekday) =>
+        '${row.name}, ${weekdayNames[weekday - 1]}, '
+        'Woche ${weekA ? 'A' : 'B'}';
+    return SectionCard(
+      key: const Key('move-bar'),
+      title: '${visit.clientName} verschieben',
+      subtitle:
+          'von ${place(drop.move.row, drop.move.weekA, drop.move.weekday)} '
+          'nach ${place(drop.row, drop.weekA, drop.weekday)}',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: AppSpacing.md,
+            runSpacing: AppSpacing.sm,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                visit.intervalWeeks == 2 ? '14-tägig' : 'wöchentlich',
+                style: AppText.small,
+              ),
+              DateField(
+                key: const Key('move-from'),
+                label: 'Ab wann?',
+                valuePrefix: 'Ab',
+                value: drop.from,
+                firstDate: today,
+                lastDate: DateTime(today.year + 2, today.month, today.day),
+                onChanged: saving
+                    ? null
+                    : (date) {
+                        if (date != null) onFrom(date);
+                      },
+              ),
+            ],
+          ),
+          for (final problem in problems) ...[
+            const SizedBox(height: AppSpacing.sm),
+            WarningNotice(problem, icon: Icons.block),
+          ],
+          const SizedBox(height: AppSpacing.md),
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
+            children: [
+              FilledButton(
+                key: const Key('move-confirm'),
+                onPressed: saving ? null : onConfirm,
+                child: Text(saving ? 'Wird verschoben …' : 'Verschieben'),
+              ),
+              OutlinedButton(
+                key: const Key('move-cancel'),
+                onPressed: saving ? null : onCancel,
+                child: const Text('Abbrechen'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The number of a suggested cell, 1 being the best.
+class SuggestionBadge extends StatelessWidget {
+  const SuggestionBadge(this.number, {super.key});
+
+  final int number;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+    child: Semantics(
+      label: 'Vorschlag $number',
+      excludeSemantics: true,
+      child: Container(
+        width: 20,
+        height: 20,
+        alignment: Alignment.center,
+        decoration: const BoxDecoration(
+          color: NahbarColors.teal,
+          shape: BoxShape.circle,
+        ),
+        child: Text(
+          '$number',
+          style: AppText.small.copyWith(
+            color: NahbarColors.surface,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// The best cells for a picked card, numbered like their badges on the board,
+/// each with its reasons and warnings. A tap on one lays the card there.
+class SuggestionPanel extends StatelessWidget {
+  const SuggestionPanel({
+    super.key,
+    required this.suggestions,
+    required this.rows,
+    required this.loading,
+    required this.onChoose,
+    required this.onClose,
+    this.failed = false,
+  });
+
+  final List<BoardSuggestion> suggestions;
+  final List<BoardRow> rows;
+  final bool loading;
+  final bool failed;
+  final ValueChanged<BoardSuggestion> onChoose;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final names = {for (final row in rows) row.employeeId: row.name};
+    final best = bestSuggestions(suggestions);
+    return SectionCard(
+      key: const Key('suggestions'),
+      title: 'Vorschläge',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (loading)
+            const SoftProgress.loading()
+          else if (failed)
+            Text(
+              'Die Vorschläge konnten nicht geladen werden.',
+              key: const Key('suggestions-failed'),
+              style: AppText.small,
+            )
+          else if (best.isEmpty)
+            Text(
+              'Keine Zelle dieser zwei Wochen passt.',
+              key: const Key('no-suggestions'),
+              style: AppText.small,
+            ),
+          for (final (index, cell) in best.indexed)
+            InkWell(
+              key: Key('suggestion-${index + 1}'),
+              onTap: () => onChoose(cell),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SuggestionBadge(index + 1),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: SuggestionDetails(
+                        suggestion: SubstituteSuggestion(
+                          employeeId: cell.employeeId,
+                          employeeName: cell.line(names[cell.employeeId] ?? ''),
+                          reasons: cell.reasons,
+                          warnings: cell.warnings,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              key: const Key('suggestions-close'),
+              onPressed: onClose,
+              child: const Text('Schließen'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

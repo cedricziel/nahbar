@@ -900,6 +900,37 @@ class ApiClient {
     );
   }
 
+  /// Moves the series [assignmentId] from [from] on to [employeeId] and
+  /// [weekday], and answers with the rows and cards of the board for [board].
+  /// A 14-day series starts again in [anchorWeek].
+  Future<({List<String> warnings, BoardChanges? board})> moveBoardSeries(
+    String assignmentId, {
+    required DateTime from,
+    required String employeeId,
+    required int weekday,
+    required DateTime board,
+    int? intervalWeeks,
+    DateTime? anchorWeek,
+  }) async {
+    final data = await _request(
+      '/assignments/$assignmentId/split',
+      query: {'board': apiDate(board)},
+      data: {
+        'from': apiDate(from),
+        'employeeId': employeeId,
+        'weekday': weekday,
+        'intervalWeeks': ?intervalWeeks,
+        if (anchorWeek != null) 'anchorWeek': apiDate(anchorWeek),
+      },
+    );
+    return (
+      warnings: _warningsOf(data),
+      board: data['board'] is Map
+          ? boardChangesFromJson(data['board'] as Json)
+          : null,
+    );
+  }
+
   Future<void> deleteAssignment(String id) async =>
       _request('/assignments/$id', method: 'DELETE', emptyOk: true);
 

@@ -193,3 +193,42 @@ BoardCard fixtureDemandCard({bool draggable = false, String? carer}) =>
         employeeName: carer,
       ),
     );
+
+/// The first entry of the first carer's Monday, moved to Wednesday of week B
+/// of the second carer.
+BoardMoveDrop fixtureMoveDrop() => BoardMoveDrop(
+  move: BoardMove(
+    visit: fixtureBoardRows[0].daysA.first.visits.first,
+    row: fixtureBoardRows[0],
+    weekA: true,
+    weekday: 1,
+  ),
+  row: fixtureBoardRows[1],
+  weekA: false,
+  weekday: 3,
+  from: DateTime(2027, 1, 5),
+);
+
+/// Three cells that fit the card, best first, for the carers of the board.
+List<BoardSuggestion> get fixtureBoardSuggestions {
+  final rows = fixtureBoardRows;
+  BoardSuggestion cell(int index, bool weekA, int weekday, String start) =>
+      BoardSuggestion(
+        employeeId: rows[index].employeeId,
+        weekA: weekA,
+        weekday: weekday,
+        rank: 1,
+        start: start,
+        end: '12:15',
+        fits: true,
+        detourKm: index == 2 ? null : 4.0 + index,
+        remainingHours: 3.0 - index,
+        reasons: ['passt $start–12:15'],
+        warnings: index == 2 ? const ['Über dem Soll der Woche'] : const [],
+      );
+  return [
+    cell(1, true, 2, '10:15'),
+    cell(0, true, 4, '10:00'),
+    cell(2, false, 1, '10:30'),
+  ];
+}
