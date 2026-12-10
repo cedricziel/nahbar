@@ -1184,6 +1184,17 @@ const _pendingStyle = TextStyle(fontSize: 10.5, color: NahbarColors.amber);
 String _pendingLabel(Employee e) =>
     '${e.vacationPending.toStringAsFixed(0)} Tage beantragt';
 
+/// The carried-over days that lapse at the cutoff, or lapsed at it; null
+/// when none do.
+String? carryoverNote(Employee e) {
+  final expires = e.vacationCarryoverExpires;
+  if (expires == null || e.vacationCarryoverLapsing <= 0) return null;
+  final days = '${plainNumber(e.vacationCarryoverLapsing)} Tage Übertrag';
+  return e.vacationCarryoverLapsed
+      ? '$days verfallen am ${dateDe(expires)}'
+      : 'davon $days, verfallen am ${dateDe(expires)}';
+}
+
 /// Remaining vacation plus the days that open requests already reserve.
 class _RemainingDays extends StatelessWidget {
   const _RemainingDays({required this.employee});
@@ -1200,6 +1211,8 @@ class _RemainingDays extends StatelessWidget {
         ),
         if (employee.vacationPending > 0)
           Text(_pendingLabel(employee), style: _pendingStyle),
+        if (carryoverNote(employee) case final note?)
+          Text(note, style: AppText.small),
       ],
     );
   }
@@ -1358,6 +1371,10 @@ class _MobileBalanceList extends StatelessWidget {
                 if (e.vacationPending > 0) ...[
                   const SizedBox(height: 4),
                   Text(_pendingLabel(e), style: _pendingStyle),
+                ],
+                if (carryoverNote(e) case final note?) ...[
+                  const SizedBox(height: 4),
+                  Text(note, style: AppText.small),
                 ],
               ],
             ),

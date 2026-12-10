@@ -267,6 +267,9 @@ Employee employeeFromJson(Json row) => Employee(
   actualHours: row.decimal('actualHours'),
   vacationDays: row.decimal('vacationDays'),
   vacationEntitlement: (row['vacationEntitlement'] as num?)?.toDouble(),
+  vacationCarryoverLapsing: row.decimal('vacationCarryoverLapsing'),
+  vacationCarryoverLapsed: row['vacationCarryoverLapsed'] == true,
+  vacationCarryoverExpires: row.optionalDay('vacationCarryoverExpires'),
   vacationCarryover: row.decimal('vacationCarryover'),
   vacationUsed: row.decimal('vacationUsed'),
   qualifications: row
@@ -640,6 +643,9 @@ VacationBalance vacationBalanceFromJson(Json row) => VacationBalance(
   carryover: row.decimal('carryover'),
   approved: row.decimal('approved'),
   pending: row.decimal('pending'),
+  carryoverLapsing: row.decimal('carryoverLapsing'),
+  carryoverLapsed: row['carryoverLapsed'] == true,
+  carryoverExpires: row.optionalDay('carryoverExpires'),
 );
 
 Map<String, String> holidaysFromJson(Json row) => {
@@ -865,6 +871,9 @@ TenantProfile tenantProfileFromJson(Json row) => TenantProfile(
   email: row.text('email'),
   fullTimeWeeklyHours:
       (row['fullTimeWeeklyHours'] as num?)?.toDouble() ?? defaultFullTimeHours,
+  vacationCarryoverCutoffMonth:
+      row['vacationCarryoverCutoffMonth'] as int? ?? 3,
+  vacationCarryoverCutoffDay: row['vacationCarryoverCutoffDay'] as int? ?? 31,
 );
 
 BillingDetails billingDetailsFromJson(Json row) => BillingDetails(

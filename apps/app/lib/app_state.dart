@@ -1994,24 +1994,32 @@ class AppState extends ChangeNotifier implements ImportService {
   /// Sets the full-time weekly hours of the tenant. The API allows 10 to 48
   /// hours; a refusal is thrown as [ApiError].
   Future<void> saveFullTimeHours(double hours) async {
-    TenantProfile withHours(TenantProfile base) => TenantProfile(
-      name: base.name,
-      slug: base.slug,
-      street: base.street,
-      zip: base.zip,
-      city: base.city,
-      phone: base.phone,
-      email: base.email,
-      fullTimeWeeklyHours: hours,
-    );
     if (!connected) {
-      tenantProfile = withHours(tenantProfile);
+      tenantProfile = tenantProfile.copyWith(fullTimeWeeklyHours: hours);
       notifyListeners();
       return;
     }
     await _save(
       'full-time-hours',
       () => _api.saveFullTimeHours(hours),
+      (saved) => tenantProfile = saved,
+    );
+  }
+
+  /// Sets the day by which carried-over vacation must be taken; a refusal is
+  /// thrown as [ApiError].
+  Future<void> saveVacationCarryoverCutoff(int month, int day) async {
+    if (!connected) {
+      tenantProfile = tenantProfile.copyWith(
+        vacationCarryoverCutoffMonth: month,
+        vacationCarryoverCutoffDay: day,
+      );
+      notifyListeners();
+      return;
+    }
+    await _save(
+      'vacation-carryover-cutoff',
+      () => _api.saveVacationCarryoverCutoff(month, day),
       (saved) => tenantProfile = saved,
     );
   }

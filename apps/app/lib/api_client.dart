@@ -1431,6 +1431,16 @@ class ApiClient {
         ),
       );
 
+  /// Sets the day by which carried-over vacation must be taken.
+  Future<TenantProfile> saveVacationCarryoverCutoff(int month, int day) async =>
+      tenantProfileFromJson(
+        await _request(
+          '/tenant/vacation-carryover-cutoff',
+          method: 'PUT',
+          data: {'month': month, 'day': day},
+        ),
+      );
+
   Future<TenantProfile> saveTenantProfile(TenantProfile profile) async =>
       tenantProfileFromJson(
         await _request(
