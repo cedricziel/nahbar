@@ -413,12 +413,18 @@ func (s *Server) updateAssignment(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "use second-employee to add a second carer")
 		return
 	}
+	board, ok := boardParam(w, r)
+	if !ok {
+		return
+	}
 	if !s.allowTeam(w, r, assignmentTeamSQL, id, "assignment") || !s.allowTeam(w, r, employeeTeamSQL, req.EmployeeID, "employee") ||
 		!s.assignmentInTenant(w, r, req, id) || !s.careSlotOfClient(w, r, req) {
 		return
 	}
+	carers := []string{req.EmployeeID}
 	if stored, err := scanAssignment(s.q(r).QueryRow(r.Context(), assignmentSelect+" WHERE a.tenant_id=$1 AND a.id=$2", c.TenantID, id)); err == nil {
 		req.keepRhythm(stored)
+		carers = append(carers, stored.EmployeeID)
 	}
 	// The shared fields of a double staffing change for both carers; the carer
 	// of this seat changes only here, and must not become the partner.
@@ -477,9 +483,10 @@ func (s *Server) updateAssignment(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		s.audit(r, "update", "assignment", partner.ID, nil, seatReq)
+		carers = append(carers, partner.EmployeeID)
 	}
 	item, _ := scanAssignment(s.q(r).QueryRow(r.Context(), assignmentSelect+" WHERE a.tenant_id=$1 AND a.id=$2", c.TenantID, id))
-	writeJSON(w, http.StatusOK, assignmentResponse{item, warnings})
+	s.answerAssignment(w, r, http.StatusOK, assignmentResponse{item, warnings}, board, carers)
 }
 
 // applyAssignment writes req into the series and plans its visits again, the
@@ -554,6 +561,10 @@ func (s *Server) splitAssignment(w http.ResponseWriter, r *http.Request) {
 	var req splitRequest
 	if err := decode(r, &req); err != nil {
 		fail(w, http.StatusBadRequest, "invalid payload")
+		return
+	}
+	board, ok := boardParam(w, r)
+	if !ok {
 		return
 	}
 	if !mustUUID(id) {
@@ -682,7 +693,11 @@ func (s *Server) splitAssignment(w http.ResponseWriter, r *http.Request) {
 		s.audit(r, "split", "assignment", partner.ID, nil, map[string]any{"from": req.From, "next": partnerNextID})
 	}
 	item, _ := scanAssignment(s.q(r).QueryRow(r.Context(), assignmentSelect+" WHERE a.tenant_id=$1 AND a.id=$2", c.TenantID, nextID))
-	writeJSON(w, http.StatusCreated, assignmentResponse{item, warnings})
+	carers := []string{old.EmployeeID, next.EmployeeID}
+	if partner != nil {
+		carers = append(carers, partner.EmployeeID)
+	}
+	s.answerAssignment(w, r, http.StatusCreated, assignmentResponse{item, warnings}, board, carers)
 }
 
 // continueSeries ends series oldID the day before from and continues it as

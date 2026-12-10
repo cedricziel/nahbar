@@ -26,5 +26,6 @@ func (s *Server) einsatzplanungRoutes(m moduleRouter) {
 	m.get("/utilization", "dienstplan.lesen", s.utilization)
 	m.get("/utilization/two-weeks", "dienstplan.lesen", s.utilizationTwoWeeks)
 	m.get("/utilization/board", "dienstplan.lesen", s.utilizationBoard)
+	m.post("/utilization/board/suggestions", "dienstplan.bearbeiten", s.boardSuggestions)
 	m.get("/utilization/{id}", "dienstplan.lesen", s.utilizationDrilldown)
 }

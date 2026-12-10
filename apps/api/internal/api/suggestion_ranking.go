@@ -15,6 +15,17 @@ type suggestionCandidate struct {
 	known int
 }
 
+const reasonPreferred = "bevorzugt"
+
+// knownReason is the reason for an employee who worked for the client before,
+// "" for one who did not.
+func knownReason(known int) string {
+	if known <= 0 {
+		return ""
+	}
+	return fmt.Sprintf("war %d-mal bei diesem Kunden", known)
+}
+
 func newSuggestionCandidate(id, name string, known int, preferred bool, warnings []string) suggestionCandidate {
 	c := suggestionCandidate{
 		substituteSuggestion: substituteSuggestion{EmployeeID: id, EmployeeName: name, Reasons: []string{}, Warnings: warnings},
@@ -25,10 +36,10 @@ func newSuggestionCandidate(id, name string, known int, preferred bool, warnings
 		c.Warnings = []string{}
 	}
 	if preferred {
-		c.Reasons = append(c.Reasons, "bevorzugt")
+		c.Reasons = append(c.Reasons, reasonPreferred)
 	}
-	if known > 0 {
-		c.Reasons = append(c.Reasons, fmt.Sprintf("war %d-mal bei diesem Kunden", known))
+	if reason := knownReason(known); reason != "" {
+		c.Reasons = append(c.Reasons, reason)
 	}
 	return c
 }

@@ -38,21 +38,21 @@ Jede Gruppe ist ein PR mit weniger als etwa 500 Zeilen.
 
 ## 4. Karte ablegen legt eine Serie an
 
-- [ ] 4.1 `POST /clients/{id}/care-demand/series` nimmt `intervalWeeks` (1 oder 2, nur bei wöchentlichem oder 14-tägigem Bedarf, sonst 422) und `?board=`; Verifikation: Story-Tests „Wöchentlich in Woche A und B“, „14-tägig in der gewählten Woche“, „Wöchentlicher Bedarf nur in einer Woche“
-- [ ] 4.2 Lückensuche: fester Beginn, Zeitfenster, 08:00–18:00; Fahrzeit = km / 30 km/h, auf 5 Minuten aufgerundet; Verifikation: Unit-Tabellentest mit leerem Tag, Lücke zwischen zwei Besuchen, zu kleiner Lücke, Fenster ohne Platz und Fenstergrenze
-- [ ] 4.3 Konflikte sperren, Warnungen brauchen „Trotzdem anlegen“; Verifikation: Story-Tests „Überschneidung verhindert das Anlegen“, „Ausgeschlossene Kraft“, „Befristung und Abwesenheit“, „Teamleitung plant nur ihr Team“, „Matthias plant alle Teams“
+- [x] 4.1 `POST /clients/{id}/care-demand/series` nimmt `intervalWeeks` (1 oder 2, nur bei wöchentlichem oder 14-tägigem Bedarf, sonst 422) und `?board=`; Verifikation: Story-Tests „Wöchentlich in Woche A und B“, „14-tägig in der gewählten Woche“, „Wöchentlicher Bedarf nur in einer Woche“
+- [x] 4.2 Lückensuche: fester Beginn, Zeitfenster, 08:00–18:00; Fahrzeit = km / 30 km/h, auf 5 Minuten aufgerundet; Verifikation: Unit-Tabellentest mit leerem Tag, Lücke zwischen zwei Besuchen, zu kleiner Lücke, Fenster ohne Platz und Fenstergrenze
+- [x] 4.3 Konflikte sperren, Warnungen brauchen „Trotzdem anlegen“; Verifikation: Story-Tests „Überschneidung verhindert das Anlegen“, „Ausgeschlossene Kraft“, „Befristung und Abwesenheit“, „Teamleitung plant nur ihr Team“, „Matthias plant alle Teams“
 - [x] 4.4 App: Ziehen und Ablegen, Bestätigungsleiste mit Beginn, Rhythmus, erstem Datum und Warnungen, „Rückgängig“; Auswahl per Tippen und Tastatur; Zeilen und Karten aus der Antwort ersetzen; Verifikation: Widget-Test für Ziehen, Tippen und Tastatur, Plus/Minus ändert sich ohne Neuladen
 
 ## 5. Eintrag verschieben
 
-- [ ] 5.1 `split` und `PUT /assignments/{id}` liefern mit `?board=` die geänderten Zeilen; Verifikation: Story-Tests „Ab einem Datum zu einer anderen Kraft“, „14-tägig in die andere Woche“, „Datum in der Vergangenheit“
+- [x] 5.1 `split` und `PUT /assignments/{id}` liefern mit `?board=` die geänderten Zeilen; Verifikation: Story-Tests „Ab einem Datum zu einer anderen Kraft“, „14-tägig in die andere Woche“, „Datum in der Vergangenheit“
 - [ ] 5.2 App: Einträge von Serien ziehbar, wenn die Zeile `editable` ist, Bestätigung „Ab wann?“ mit erstem Termin ab heute; Einzeleinsätze öffnen den Dienstplan; Verifikation: Widget-Test für Serie, Einzeleinsatz und fremdes Team
 
 ## 6. Vorschlags-API
 
-- [ ] 6.1 `POST /utilization/board/suggestions` (eingetragen in `securitytest/routes_test.go`): Zellen mit Lücke, Umweg (Luftlinie mal Umwegfaktor), Reststunden, Gründen, Warnungen und Sperrgrund; ausgeschlossene, nicht verfügbare, belegte Zellen fallen weg; Verifikation: Story-Tests „Vorschläge mit Gründen“, „Weg unbekannt“, „Ausgeschlossen, nicht verfügbar oder belegt“
-- [ ] 6.2 Reihenfolge Stammkraft, bevorzugt, übrige; darin ohne Warnung, Umweg, Reststunden, Bekanntheit; nur das eigene Team für Teamleitungen; Gründe-Texte aus `suggestion_ranking.go` wiederverwenden; Verifikation: Unit-Tabellentest der Sortierung, Story-Tests „Stammkraft zuerst“, „Über dem Soll nachrangig“, „Teamleitung bekommt ihr Team vorgeschlagen“
-- [ ] 6.3 OSRM nur für die besten zehn Zellen, parallel, Budget 600 ms, Rest „≈“; Entfernungen je Anfrage zwischengespeichert; Verifikation: `TestBoardSuggestionsUnderOneSecond` mit Router-Stub (50 ms) und Story-Test „Antwortzeit bei voller Tafel“
+- [x] 6.1 `POST /utilization/board/suggestions` (eingetragen in `securitytest/routes_test.go`): Zellen mit Lücke, Umweg (Luftlinie mal Umwegfaktor), Reststunden, Gründen, Warnungen und Sperrgrund; ausgeschlossene, nicht verfügbare, belegte Zellen fallen weg; Verifikation: Story-Tests „Vorschläge mit Gründen“, „Weg unbekannt“, „Ausgeschlossen, nicht verfügbar oder belegt“
+- [x] 6.2 Reihenfolge Stammkraft, bevorzugt, übrige; darin ohne Warnung, Umweg, Reststunden, Bekanntheit; nur das eigene Team für Teamleitungen; Gründe-Texte aus `suggestion_ranking.go` wiederverwenden; Verifikation: Unit-Tabellentest der Sortierung, Story-Tests „Stammkraft zuerst“, „Über dem Soll nachrangig“, „Teamleitung bekommt ihr Team vorgeschlagen“
+- [x] 6.3 OSRM nur für die besten zehn Zellen, parallel, Budget 600 ms, Rest „≈“; Entfernungen je Anfrage zwischengespeichert; Verifikation: `TestBoardSuggestionsUnderOneSecond` mit Router-Stub (50 ms) und Story-Test „Antwortzeit bei voller Tafel“
 
 ## 7. Hervorhebung der Vorschläge (App)
 
@@ -61,6 +61,6 @@ Jede Gruppe ist ein PR mit weniger als etwa 500 Zeilen.
 
 ## 8. Verifikation und Auslieferung
 
-- [ ] 8.1 Journey-Test `TestJourneyAuslastungsplanung` in `apps/api/internal/e2etest/journey_auslastungsplanung_test.go` und UI-Story „Karte in die vorgeschlagene Zelle ziehen“; alle Story-Tests ohne `pending`; Verifikation: alle laufen in CI grün
+- [x] 8.1 Journey-Test `TestJourneyAuslastungsplanung` in `apps/api/internal/e2etest/journey_auslastungsplanung_test.go` und UI-Story „Karte in die vorgeschlagene Zelle ziehen“; alle Story-Tests ohne `pending`; Verifikation: alle laufen in CI grün
 - [ ] 8.2 `verify`-Skill, `flutter analyze --no-fatal-infos`, `flutter test`, `openspec validate --all`; Verifikation: alle grün, `make score-ratchet` besteht
 - [ ] 8.3 Deploy nach Hive (Orchestrator) und URL melden; Verifikation: Migration 086 ist gelaufen, `/readyz` der neuen Version antwortet, Nicole öffnet auf Hive die Planungstafel und sieht Karten des offenen Bedarfs

@@ -169,6 +169,7 @@ var legacyRoutes = []legacyRoute{
 	{"GET", "/utilization", officePDLTeamlead, "dienstplan.lesen"},
 	{"GET", "/utilization/two-weeks", officePDLTeamlead, "dienstplan.lesen"},
 	{"GET", "/utilization/board", officePDLTeamlead, "dienstplan.lesen"},
+	{"POST", "/utilization/board/suggestions", officePDLTeamlead, "dienstplan.bearbeiten"},
 	{"GET", "/utilization/{id}", officePDLTeamlead, "dienstplan.lesen"},
 
 	{"GET", "/holidays", nil, ""},

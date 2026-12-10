@@ -109,6 +109,8 @@ var userMessages = map[string]userMessage{
 	"invalid or expired link":                                               {"", "Der Link ist ungültig, abgelaufen oder wurde schon benutzt. Bitte im Büro einen neuen anfordern."},
 	"message is required":                                                   {"", "Bitte eine Nachricht eingeben."},
 	"week must be YYYY-MM-DD":                                               {"", "Bitte eine gültige Woche angeben."},
+	"board must be YYYY-MM-DD":                                              {"", "Bitte eine gültige Woche für die Tafel angeben."},
+	"start must be HH:MM":                                                   {"", "Bitte eine Uhrzeit im Format HH:MM angeben."},
 	"month must be YYYY-MM":                                                 {"", "Bitte einen gültigen Monat angeben."},
 	"name is required":                                                      {"", "Bitte einen Namen angeben."},
 	"no billable visits in this period":                                     {"", "In diesem Zeitraum gibt es keine abrechenbaren Einsätze."},
