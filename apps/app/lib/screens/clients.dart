@@ -6,15 +6,14 @@ import 'package:go_router/go_router.dart';
 import '../access.dart';
 import '../api_mapping.dart';
 import '../app_state.dart';
+import '../care_slot_list.dart';
 import '../budget_account_view.dart';
 import '../budget_adjustments.dart';
-import '../care_demand_model.dart';
 import '../csv_export.dart';
 import '../download.dart';
 import '../import_model.dart';
 import '../models.dart';
 import '../nahbar_table.dart';
-import 'care_demand_dialog.dart';
 import 'client_absences.dart';
 import 'client_dialog.dart';
 import 'client_intake_card.dart';
@@ -573,26 +572,9 @@ class ClientDetailPage extends StatelessWidget {
                           title: 'Stammdaten',
                           child: Column(
                             children: [
-                              InfoRow(
-                                label: 'Betreuungsbedarf',
-                                value:
-                                    client.careDemand?.label ??
-                                    const CareDemand().label,
-                                icon: Icons.schedule_outlined,
-                                trailing: _canEditCareDemand
-                                    ? IconButton(
-                                        tooltip: 'Betreuungsbedarf bearbeiten',
-                                        visualDensity: VisualDensity.compact,
-                                        onPressed: () => showCareDemandDialog(
-                                          context,
-                                          client,
-                                        ),
-                                        icon: const Icon(
-                                          Icons.edit_outlined,
-                                          size: AppIconSize.sm,
-                                        ),
-                                      )
-                                    : null,
+                              CareSlotList(
+                                client: client,
+                                canEdit: _canEditCareDemand,
                               ),
                               InfoRow(
                                 label: 'Geburtsdatum',

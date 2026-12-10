@@ -18,6 +18,7 @@ class CareDemandPlanPage extends StatefulWidget {
   const CareDemandPlanPage({
     super.key,
     required this.clientId,
+    this.slotId,
     this.initialWeek,
     this.state,
   });
@@ -26,6 +27,9 @@ class CareDemandPlanPage extends StatefulWidget {
 
   final String clientId;
 
+  /// The Einsatz to plan; the first open one of the client while null.
+  final String? slotId;
+
   /// A day of the week whose demand is planned; defaults to the current week.
   final DateTime? initialWeek;
 
@@ -33,10 +37,11 @@ class CareDemandPlanPage extends StatefulWidget {
   final AppState? state;
 
   /// The route of the page for [clientId] in the week of [monday].
-  static String location(String clientId, DateTime monday) => Uri(
-    path: '${OpenDemandPage.path}/$clientId',
-    queryParameters: {'week': apiDate(monday)},
-  ).toString();
+  static String location(String clientId, DateTime monday, {String? slotId}) =>
+      Uri(
+        path: '${OpenDemandPage.path}/$clientId',
+        queryParameters: {'week': apiDate(monday), 'slot': ?slotId},
+      ).toString();
 
   @override
   State<CareDemandPlanPage> createState() => _CareDemandPlanPageState();
@@ -94,7 +99,23 @@ class _CareDemandPlanPageState extends State<CareDemandPlanPage> {
       final rows = await _state.openDemand(_week);
       if (!mounted) return;
       setState(() {
-        _open = rows.where((r) => r.clientId == widget.clientId).firstOrNull;
+        _open = rows
+            .where(
+              (r) =>
+                  r.clientId == widget.clientId &&
+                  (widget.slotId == null || r.slotId == widget.slotId),
+            )
+            .firstOrNull;
+        // An Einsatz with a time starts there unless the office chooses another.
+        if (_start == null) {
+          final from = _open?.timeFrom?.split(':');
+          if (from != null && from.length == 2) {
+            _start = TimeOfDay(
+              hour: int.tryParse(from[0]) ?? 0,
+              minute: int.tryParse(from[1]) ?? 0,
+            );
+          }
+        }
         _service = _state.serviceTypes
             .where((s) => s.active && s.id == _open?.demand.serviceTypeId)
             .firstOrNull;
@@ -108,6 +129,8 @@ class _CareDemandPlanPageState extends State<CareDemandPlanPage> {
         }
         _loading = false;
       });
+      // An Einsatz with a start time can ask for its carers at once.
+      if (_choice != null) await _search();
     } catch (failure) {
       if (!mounted) return;
       setState(() {
@@ -161,6 +184,7 @@ class _CareDemandPlanPageState extends State<CareDemandPlanPage> {
       anchorWeek: _needsAnchor ? _anchorWeek : null,
       employeeId: _employee,
       serviceTypeId: _service?.id,
+      slotId: _open?.slotId,
     );
   }
 
@@ -192,6 +216,8 @@ class _CareDemandPlanPageState extends State<CareDemandPlanPage> {
         if (!answer.items.any((item) => item.employeeId == _employee)) {
           _employee = null;
         }
+        // The regular carer of the Einsatz is chosen unless someone else is.
+        _employee ??= answer.preselectedEmployeeId;
       });
       await _searchSecond();
     } catch (failure) {
@@ -354,7 +380,9 @@ class _CareDemandPlanPageState extends State<CareDemandPlanPage> {
             title: 'Bedarf einplanen',
             subtitle: open == null
                 ? 'Offener Bedarf'
-                : '${open.clientName} · ${open.demand.label}',
+                : '${open.clientName} · ${open.slotLabel.isEmpty ? '' : '${open.slotLabel}, '}'
+                      '${open.timeText.isEmpty ? '' : '${open.timeText}, '}'
+                      '${open.demand.label}',
             actions: [
               OutlinedButton.icon(
                 key: const Key('back-to-open-demand'),
@@ -578,6 +606,15 @@ class _CareDemandPlanPageState extends State<CareDemandPlanPage> {
               style: AppText.small,
             )
           else if (candidates != null) ...[
+            if (candidates.preselectHint.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                child: Text(
+                  candidates.preselectHint,
+                  key: const Key('preselect-hint'),
+                  style: AppText.small,
+                ),
+              ),
             SearchSelect<String>(
               key: const Key('employee'),
               label: _needsTwo ? '1. Kraft' : 'Betreuungskraft',

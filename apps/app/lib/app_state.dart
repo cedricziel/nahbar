@@ -3257,6 +3257,83 @@ class AppState extends ChangeNotifier implements ImportService {
     await updateClient(client.withCareDemand(demand));
   }
 
+  /// Adds the Einsatz [slot] to [client] (when its id is empty) or replaces
+  /// the stored one, and shows the client with the stored Einsätze.
+  Future<void> saveCareSlot(Client client, CareSlot slot) async {
+    final isNew = slot.id.isEmpty;
+    if (!connected) {
+      final stored = isNew
+          ? CareSlot(
+              id: 'slot${client.slots.length + 1}',
+              position: client.slots.length + 1,
+              label: slot.label,
+              demand: slot.demand,
+              timeFrom: slot.timeFrom,
+              timeTo: slot.timeTo,
+              employeeId: slot.employeeId,
+              employeeName: employees
+                  .where((e) => e.id == slot.employeeId)
+                  .firstOrNull
+                  ?.name,
+            )
+          : slot;
+      _replace(
+        clients,
+        (x) => x.id == client.id,
+        client.withCareSlots([
+          for (final s in client.slots)
+            if (s.id != stored.id) s else stored,
+          if (isNew) stored,
+        ]),
+      );
+      notifyListeners();
+      return;
+    }
+    // Without the right to plan, the demand of a client with one Einsatz goes
+    // with the client; label, time and carer need the planning right.
+    if (!can('dienstplan.bearbeiten') && client.slots.length <= 1) {
+      await saveCareDemand(client, slot.demand.isEmpty ? null : slot.demand);
+      return;
+    }
+    await _save(
+      'care-slot-${client.id}',
+      () => isNew
+          ? _api.createCareSlot(client.id, slot)
+          : _api.updateCareSlot(client.id, slot),
+      (saved) => _replace(
+        clients,
+        (x) => x.id == client.id,
+        client.withCareSlots([
+          for (final s in client.slots)
+            if (s.id != saved.id) s else saved,
+          if (isNew) saved,
+        ]),
+      ),
+    );
+  }
+
+  /// Removes the Einsatz [slot] of [client].
+  Future<void> deleteCareSlot(Client client, CareSlot slot) async {
+    List<CareSlot> rest() => [
+      for (final s in client.slots)
+        if (s.id != slot.id) s,
+    ];
+    if (!connected) {
+      _replace(clients, (x) => x.id == client.id, client.withCareSlots(rest()));
+      notifyListeners();
+      return;
+    }
+    await _save(
+      'care-slot-${client.id}',
+      () => _api.deleteCareSlot(client.id, slot.id),
+      (_) => _replace(
+        clients,
+        (x) => x.id == client.id,
+        client.withCareSlots(rest()),
+      ),
+    );
+  }
+
   /// The photos fetched in this session, one per client and photo version, so
   /// every avatar of a client shares one request and a new photo gets a new key.
   final Map<String, Future<Uint8List>> _clientPhotos = {};

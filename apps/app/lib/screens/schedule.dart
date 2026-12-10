@@ -5,6 +5,7 @@ import '../access.dart';
 import '../api_client.dart';
 import '../api_mapping.dart' show apiDate;
 import '../app_state.dart';
+import '../care_demand_model.dart';
 import '../filter_bar.dart';
 import '../import_model.dart';
 import '../models.dart';
@@ -495,6 +496,7 @@ void showAssignmentDialog(
   var employee = staff.first;
   var client = clients.first;
   var service = services.firstOrNull;
+  CareSlot? careSlot;
   Employee? second;
   var start = '09:00';
   var end = '10:30';
@@ -560,9 +562,25 @@ void showAssignmentDialog(
                 options: {for (final c in clients) c: c.name},
                 onChanged: saving
                     ? null
-                    : (v) => setDialogState(() => client = v ?? client),
+                    : (v) => setDialogState(() {
+                        client = v ?? client;
+                        careSlot = null;
+                      }),
               ),
               const SizedBox(height: 10),
+              if (client.slots.length > 1) ...[
+                dropdownField<CareSlot?>(
+                  label: 'Einsatz',
+                  value: careSlot,
+                  options: {
+                    null: 'Automatisch nach Uhrzeit',
+                    for (final slot in client.slots)
+                      slot: [slot.displayLabel, ?slot.timeLabel].join(' · '),
+                  },
+                  onChanged: (value) => setDialogState(() => careSlot = value),
+                ),
+                const SizedBox(height: 10),
+              ],
               if (live) ...[
                 SearchSelect<ServiceType>(
                   label: 'Leistung',
@@ -673,6 +691,7 @@ void showAssignmentDialog(
                           id: 'a${app.assignments.length + 1}',
                           clientId: client.id,
                           clientName: client.name,
+                          careSlotId: careSlot?.id,
                           employeeId: employee.id,
                           weekday: rhythm.weekdayFor(validFrom),
                           start: start,

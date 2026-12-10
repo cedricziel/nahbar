@@ -16,6 +16,16 @@ class OpenDemand {
     required this.neededMinutes,
     required this.plannedMinutes,
     this.incompletePairs = 0,
+    this.slotId,
+    this.slotLabel = '',
+    this.timeFrom,
+    this.timeTo,
+    this.employeeId,
+    this.employeeName,
+    this.employeeActive = true,
+    this.unassignedSeries = 0,
+    this.lat,
+    this.lng,
   });
 
   final String clientId;
@@ -31,6 +41,37 @@ class OpenDemand {
 
   /// Double-staffed series of the week that lost one of their two carers.
   final int incompletePairs;
+
+  /// The Einsatz this entry is about; null in the demo, which has none.
+  final String? slotId;
+  final String slotLabel;
+  final String? timeFrom;
+  final String? timeTo;
+
+  /// The regular carer of the Einsatz.
+  final String? employeeId;
+  final String? employeeName;
+  final bool employeeActive;
+
+  /// Series of the client that belong to none of its Einsätze.
+  final int unassignedSeries;
+
+  /// Where the client lives, for planning by distance.
+  final double? lat;
+  final double? lng;
+
+  /// "morgens", or a dash while the Einsatz has no label of its own.
+  String get slotName => slotLabel.isEmpty ? '–' : slotLabel;
+
+  /// "ab 08:00", "17:30–19:00", or an empty string without a time.
+  String get timeText => timeLabelOf(timeFrom, timeTo) ?? '';
+
+  /// The regular carer, with "(ausgeschieden)" once they left; empty if none.
+  String get regularCarer => employeeName == null
+      ? ''
+      : employeeActive
+      ? employeeName!
+      : '$employeeName (ausgeschieden)';
 
   bool get durationKnown => neededMinutes != null;
 
@@ -92,40 +133,68 @@ List<OpenDemand> demoOpenDemand(
 
   final open = <OpenDemand>[];
   for (final client in clients) {
-    final demand = client.careDemand;
-    final rate = demand?.visitsPerWeek;
-    if (client.status != 'active' || demand == null || rate == null) continue;
-    final mine = series.where((a) => a.clientId == client.id && touches(a));
-    final plannedVisits = round2(
-      mine.fold<double>(0, (sum, a) => sum + a.rhythm.visitsPerWeek),
-    );
-    final plannedMinutes = round2(
-      mine.fold<double>(
-        0,
-        (sum, a) => sum + minutesOf(a) * a.rhythm.visitsPerWeek,
-      ),
-    );
-    final neededVisits = round2(rate);
-    final minutes = demand.minutes;
-    final neededMinutes = minutes == null ? null : round2(rate * minutes);
-    if (plannedVisits < neededVisits ||
-        (neededMinutes != null && plannedMinutes < neededMinutes)) {
-      open.add(
-        OpenDemand(
-          clientId: client.id,
-          clientName: client.name,
-          city: client.city,
-          demand: demand,
-          neededVisits: neededVisits,
-          plannedVisits: plannedVisits,
-          neededMinutes: neededMinutes,
-          plannedMinutes: plannedMinutes,
+    if (client.status != 'active') continue;
+    final slots = client.slots;
+    for (final slot in slots) {
+      final demand = slot.demand;
+      final rate = demand.visitsPerWeek;
+      if (demand.isEmpty || rate == null) continue;
+      // With several Einsätze a series counts for the one whose start time or
+      // window holds its start; a single Einsatz takes them all.
+      bool belongs(Assignment a) =>
+          slots.length == 1 || _startsIn(slot, a.start);
+      final mine = series.where(
+        (a) => a.clientId == client.id && touches(a) && belongs(a),
+      );
+      final plannedVisits = round2(
+        mine.fold<double>(0, (sum, a) => sum + a.rhythm.visitsPerWeek),
+      );
+      final plannedMinutes = round2(
+        mine.fold<double>(
+          0,
+          (sum, a) => sum + minutesOf(a) * a.rhythm.visitsPerWeek,
         ),
       );
+      final neededVisits = round2(rate);
+      final minutes = demand.minutes;
+      final neededMinutes = minutes == null ? null : round2(rate * minutes);
+      if (plannedVisits < neededVisits ||
+          (neededMinutes != null && plannedMinutes < neededMinutes)) {
+        open.add(
+          OpenDemand(
+            clientId: client.id,
+            clientName: client.name,
+            city: client.city,
+            demand: demand,
+            neededVisits: neededVisits,
+            plannedVisits: plannedVisits,
+            neededMinutes: neededMinutes,
+            plannedMinutes: plannedMinutes,
+            slotId: slot.id.isEmpty ? null : slot.id,
+            slotLabel: slots.length == 1 && slot.isPlain
+                ? ''
+                : slot.displayLabel,
+            timeFrom: slot.timeFrom,
+            timeTo: slot.timeTo,
+            employeeId: slot.employeeId,
+            employeeName: slot.employeeName,
+            employeeActive: slot.employeeActive,
+          ),
+        );
+      }
     }
   }
   open.sort((a, b) => a.clientName.compareTo(b.clientName));
   return open;
+}
+
+bool _startsIn(CareSlot slot, String start) {
+  final from = slot.timeFrom;
+  if (from == null) return false;
+  final to = slot.timeTo;
+  return to == null
+      ? from == start
+      : from.compareTo(start) <= 0 && start.compareTo(to) <= 0;
 }
 
 int _clock(String time) {
@@ -147,6 +216,7 @@ class CareSeriesChoice {
     this.serviceTypeId,
     this.secondEmployeeId,
     this.excludeEmployeeId,
+    this.slotId,
   });
 
   final List<int> weekdays;
@@ -164,9 +234,13 @@ class CareSeriesChoice {
   /// suggestions are for the second.
   final String? excludeEmployeeId;
 
+  /// The Einsatz of the client this plans; null for the first one.
+  final String? slotId;
+
   /// The query of the candidates request.
   Map<String, String> toQuery() => {
     'excludeEmployeeId': ?excludeEmployeeId,
+    'slotId': ?slotId,
     'weekdays': (weekdays.toList()..sort()).join(','),
     'start': start,
     'end': ?end,
@@ -176,6 +250,7 @@ class CareSeriesChoice {
 
   /// The body of the request that creates the series.
   Map<String, Object?> toJson() => {
+    'slotId': ?slotId,
     'employeeId': employeeId,
     'secondEmployeeId': ?secondEmployeeId,
     'serviceTypeId': serviceTypeId,
@@ -199,6 +274,7 @@ class CareSeriesChoice {
     employeeId: employee,
     serviceTypeId: service,
     secondEmployeeId: second,
+    slotId: slotId,
   );
 
   /// The same choice, asking for suggestions without [employee].
@@ -209,6 +285,7 @@ class CareSeriesChoice {
     validFrom: validFrom,
     anchorWeek: anchorWeek,
     excludeEmployeeId: employee,
+    slotId: slotId,
   );
 }
 

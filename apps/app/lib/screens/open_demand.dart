@@ -81,7 +81,7 @@ class _OpenDemandPageState extends State<OpenDemandPage> {
     DateTime monday,
   ) async {
     final planned = await context.push<bool>(
-      CareDemandPlanPage.location(row.clientId, monday),
+      CareDemandPlanPage.location(row.clientId, monday, slotId: row.slotId),
     );
     if (planned == true && mounted) _load();
   }
@@ -153,8 +153,12 @@ List<String> _summary(List<OpenDemand> rows) {
       .whereType<double>()
       .fold<double>(0, (sum, value) => sum + value);
   final unknown = rows.where((row) => !row.durationKnown).length;
+  final clients = rows.map((row) => row.clientId).toSet().length;
   return [
-    'Gesamt: ${rows.length} Kunden',
+    if (clients == rows.length)
+      'Gesamt: $clients Kunden'
+    else
+      'Gesamt: $clients Kunden · ${rows.length} Einsätze',
     'Fehlend: ${amountDe(minutes)} Minuten je Woche',
     if (unknown > 0)
       'Dauer fehlt bei $unknown ${unknown == 1 ? 'Kunde' : 'Kunden'}',
@@ -167,6 +171,10 @@ Download _csv(List<OpenDemand> rows, DateTime monday) =>
         [
           'Kunde',
           'Ort',
+          'Einsatz',
+          'Zeit',
+          'Stammkraft',
+          'Serien ohne Einsatz',
           'Rhythmus',
           'Leistungsart',
           'Dauer je Besuch (Min.)',
@@ -183,6 +191,10 @@ Download _csv(List<OpenDemand> rows, DateTime monday) =>
             [
               row.clientName,
               row.city,
+              row.slotLabel,
+              row.timeText,
+              row.regularCarer,
+              row.unassignedSeries,
               row.rhythm,
               row.serviceType,
               row.demand.minutes,
@@ -223,6 +235,42 @@ final _columns = [
     cell: (_, row) => Text(row.city),
     compare: (a, b) => a.city.toLowerCase().compareTo(b.city.toLowerCase()),
     filterValue: (row) => row.city,
+  ),
+  NahbarTableColumn<OpenDemand>(
+    id: 'slot',
+    label: 'Einsatz',
+    flex: 2,
+    cell: (_, row) => Wrap(
+      spacing: AppSpacing.xs,
+      runSpacing: AppSpacing.xs,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Text(row.slotName),
+        if (row.unassignedSeries > 0)
+          StatusChip(
+            '${row.unassignedSeries} '
+            '${row.unassignedSeries == 1 ? 'Serie' : 'Serien'} ohne Einsatz',
+            NahbarColors.amber,
+          ),
+      ],
+    ),
+    compare: (a, b) =>
+        a.slotLabel.toLowerCase().compareTo(b.slotLabel.toLowerCase()),
+  ),
+  NahbarTableColumn<OpenDemand>(
+    id: 'time',
+    label: 'Zeit',
+    cell: (_, row) => Text(row.timeText.isEmpty ? '–' : row.timeText),
+    compare: (a, b) => (a.timeFrom ?? '99:99').compareTo(b.timeFrom ?? '99:99'),
+  ),
+  NahbarTableColumn<OpenDemand>(
+    id: 'carer',
+    label: 'Stammkraft',
+    flex: 2,
+    cell: (_, row) => Text(row.regularCarer.isEmpty ? '–' : row.regularCarer),
+    compare: (a, b) =>
+        a.regularCarer.toLowerCase().compareTo(b.regularCarer.toLowerCase()),
+    filterValue: (row) => row.regularCarer.isEmpty ? 'Keine' : row.regularCarer,
   ),
   NahbarTableColumn<OpenDemand>(
     id: 'rhythm',

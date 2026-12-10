@@ -153,6 +153,7 @@ class Client {
     this.preferredEmployeeIds = const [],
     this.excludedEmployeeIds = const [],
     this.careDemand,
+    this.careSlots = const [],
     this.reliefInUse,
     this.reliefEntitlementCents,
     this.intake = const ClientIntake(),
@@ -255,20 +256,58 @@ class Client {
   /// recorded.
   final CareDemand? careDemand;
 
-  /// This client with another care demand.
-  Client withCareDemand(CareDemand? demand) =>
-      _copy(careDemand: demand, hasPhoto: hasPhoto, photoVersion: photoVersion);
+  /// The Einsätze of the care demand, in order; empty while none is recorded.
+  /// [careDemand] is the demand of the first one.
+  final List<CareSlot> careSlots;
+
+  /// The slots to show: the stored ones, or one without label, time and
+  /// carer made from [careDemand] for a client that has only that.
+  List<CareSlot> get slots => careSlots.isNotEmpty
+      ? careSlots
+      : [if (careDemand != null) CareSlot(id: 'slot1', demand: careDemand!)];
+
+  /// This client with another care demand: it becomes the only Einsatz, with
+  /// the label, time and carer the first one had.
+  Client withCareDemand(CareDemand? demand) {
+    final first = careSlots.firstOrNull;
+    return _copy(
+      careDemand: demand,
+      careSlots: demand == null
+          ? const []
+          : [
+              if (first != null)
+                first.copyWith(demand: demand)
+              else
+                CareSlot(id: 'slot1', demand: demand),
+              ...careSlots.skip(1),
+            ],
+      hasPhoto: hasPhoto,
+      photoVersion: photoVersion,
+    );
+  }
+
+  /// This client with other Einsätze; [careDemand] follows the first one.
+  Client withCareSlots(List<CareSlot> slots) => _copy(
+    careDemand: slots.isEmpty || slots.first.demand.isEmpty
+        ? null
+        : slots.first.demand,
+    careSlots: slots,
+    hasPhoto: hasPhoto,
+    photoVersion: photoVersion,
+  );
 
   /// This client after its photo was stored or removed.
   Client withPhoto({required bool hasPhoto, required String photoVersion}) =>
       _copy(
         careDemand: careDemand,
+        careSlots: careSlots,
         hasPhoto: hasPhoto,
         photoVersion: photoVersion,
       );
 
   Client _copy({
     required CareDemand? careDemand,
+    required List<CareSlot> careSlots,
     required bool hasPhoto,
     required String photoVersion,
   }) => Client(
@@ -302,6 +341,7 @@ class Client {
     preferredEmployeeIds: preferredEmployeeIds,
     excludedEmployeeIds: excludedEmployeeIds,
     careDemand: careDemand,
+    careSlots: careSlots,
     reliefInUse: reliefInUse,
     reliefEntitlementCents: reliefEntitlementCents,
     intake: intake,
@@ -707,10 +747,15 @@ class Assignment {
     this.partnerEmployeeId,
     this.partnerName = '',
     this.partnerMissing = false,
+    this.careSlotId,
   });
   final String id;
   final String clientName;
   String employeeId;
+
+  /// The Einsatz of the client's care demand this series was planned for;
+  /// null while it belongs to none by assignment.
+  final String? careSlotId;
 
   /// Shared by the two series of a double staffing.
   final String? staffingPairId;
@@ -1119,9 +1164,22 @@ class SubstituteSuggestion {
 
 /// The ranked substitutes and the hint that explains an empty list.
 class SubstituteSuggestions {
-  const SubstituteSuggestions({required this.items, this.hint = ''});
+  const SubstituteSuggestions({
+    required this.items,
+    this.hint = '',
+    this.preselectedEmployeeId,
+    this.preselectHint = '',
+    this.warnings = const [],
+  });
   final List<SubstituteSuggestion> items;
   final String hint;
+
+  /// The regular carer of an Einsatz, when free; null otherwise.
+  final String? preselectedEmployeeId;
+
+  /// Why the regular carer is not preselected ("… ist um 08:00 schon eingeplant").
+  final String preselectHint;
+  final List<String> warnings;
   bool get noWishes => hint == 'Kunde wünscht keine Vertretung';
 }
 

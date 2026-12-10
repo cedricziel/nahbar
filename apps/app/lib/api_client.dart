@@ -1581,6 +1581,36 @@ class ApiClient {
     ))['careDemand'],
   );
 
+  /// Adds an Einsatz to the care demand of a client; the answer is what the
+  /// server stored. The fifth one is refused with 422.
+  Future<CareSlot> createCareSlot(String clientId, CareSlot slot) async =>
+      careSlotFromJson(
+        await _request(
+          '/clients/$clientId/care-demand/slots',
+          data: careSlotToJson(slot),
+          method: 'POST',
+        ),
+      );
+
+  /// Replaces an Einsatz; the answer is what the server stored.
+  Future<CareSlot> updateCareSlot(String clientId, CareSlot slot) async =>
+      careSlotFromJson(
+        await _request(
+          '/clients/$clientId/care-demand/slots/${slot.id}',
+          data: careSlotToJson(slot),
+          method: 'PUT',
+        ),
+      );
+
+  /// Removes an Einsatz; its series stay, without a slot.
+  Future<void> deleteCareSlot(String clientId, String slotId) async {
+    await _request(
+      '/clients/$clientId/care-demand/slots/$slotId',
+      method: 'DELETE',
+      emptyOk: true,
+    );
+  }
+
   Future<List<ClientDocument>> clientDocuments(String clientId) =>
       _list('/clients/$clientId/documents', clientDocumentFromJson);
 
