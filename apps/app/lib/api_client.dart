@@ -1083,12 +1083,16 @@ class ApiClient {
       );
 
   /// The visits of [day] in the caller's team, for the day review.
-  Future<ReviewDay> visitReview(DateTime day) async => ReviewDay(day, [
-    for (final v in jsonRows(
-      (await _request('/visit-review', query: {'date': apiDate(day)}))['items'],
-    ))
-      ReviewVisit.fromJson(v),
-  ]);
+  Future<ReviewDay> visitReview(DateTime day) async {
+    final data = await _request('/visit-review', query: {'date': apiDate(day)});
+    return ReviewDay(
+      day,
+      [for (final v in jsonRows(data['items'])) ReviewVisit.fromJson(v)],
+      workDays: [
+        for (final w in jsonRows(data['workDays'])) ReviewWorkDay.fromJson(w),
+      ],
+    );
+  }
 
   /// Releases the visits [ids] to billing, each on its own.
   Future<ReleaseResult> releaseVisits(List<String> ids) async =>
@@ -1587,6 +1591,13 @@ class ApiClient {
       query: {'endDate': apiDate(endDate)},
     ),
   )!;
+
+  /// The places of a five-digit postal code, empty when it is unknown. The
+  /// code goes in the body: addresses end up in access logs, bodies do not.
+  Future<List<String>> postcodePlaces(String plz) async {
+    final body = await _request('/postcodes/lookup', data: {'plz': plz});
+    return [for (final place in body['places'] as List? ?? []) '$place'];
+  }
 
   /// Saves [employee]; an update that set or moved the exit date also
   /// reports what that did to the planning.

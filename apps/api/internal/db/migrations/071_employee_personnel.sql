@@ -99,7 +99,7 @@ REVOKE ALL ON FUNCTION track_tenant_tables() FROM PUBLIC;
 -- Arguments: entity name and the column that holds the record id. The entry
 -- carries the names of the fields that changed and no state: before and after
 -- stay NULL, so no reader of the history can return a value, for any role.
--- A new or deleted row names the fields that hold a value. Request context and
+-- A new or deleted row names the fields that hold a value and every flag. Request context and
 -- channel as in record_entity_change().
 CREATE OR REPLACE FUNCTION record_entity_field_names() RETURNS trigger
 LANGUAGE plpgsql
@@ -123,12 +123,16 @@ BEGIN
         RETURN NULL;
     END IF;
 
-    -- An empty value is a column at its default: '', NULL, false or {}.
+    -- An empty value is a column at its default: '', NULL or {}. A flag is never
+    -- empty: naming it only when it is true would give away its value, and so
+    -- would naming the degree of disability, which exists only for a true flag.
     SELECT array_agg(k ORDER BY k) INTO changed
     FROM jsonb_object_keys(coalesce(new_state, old_state)) k
     WHERE CASE TG_OP
         WHEN 'UPDATE' THEN new_state -> k IS DISTINCT FROM old_state -> k
-        ELSE coalesce(new_state, old_state) -> k NOT IN ('""'::jsonb, 'null'::jsonb, 'false'::jsonb, '{}'::jsonb)
+        ELSE k = 'disability_degree'
+            OR jsonb_typeof(coalesce(new_state, old_state) -> k) = 'boolean'
+            OR coalesce(new_state, old_state) -> k NOT IN ('""'::jsonb, 'null'::jsonb, '{}'::jsonb)
     END;
     IF changed IS NULL THEN
         RETURN NULL;

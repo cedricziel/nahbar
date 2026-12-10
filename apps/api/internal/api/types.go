@@ -198,6 +198,20 @@ type Client struct {
 	CareDemand *CareDemand `json:"careDemand"`
 }
 
+// PatternFields is the pattern of a series as the API shows it: the weekdays
+// of a weekly one, the kind and interval of a daily one, the weekday's
+// position in the month of a monthly one, and whether holidays are skipped.
+// Fields of the other patterns are empty or 0. A daily or monthly series
+// keeps a weekday for readers that only know the old field.
+type PatternFields struct {
+	Pattern      string `json:"pattern"`
+	Weekdays     []int  `json:"weekdays"`
+	DailyKind    string `json:"dailyKind"`
+	IntervalDays int    `json:"intervalDays"`
+	MonthOrdinal int    `json:"monthOrdinal"`
+	SkipHolidays bool   `json:"skipHolidays"`
+}
+
 type Assignment struct {
 	ID            string `json:"id"`
 	ClientID      string `json:"clientId"`
@@ -217,6 +231,7 @@ type Assignment struct {
 	// second week, counted from AnchorWeek (a Monday, empty when weekly).
 	IntervalWeeks int    `json:"intervalWeeks"`
 	AnchorWeek    string `json:"anchorWeek"`
+	PatternFields
 	// StaffingPairID is shared by the two series of a double staffing. The
 	// partner is the other carer; PartnerMissing marks a running series whose
 	// second seat is open.
@@ -251,6 +266,7 @@ type ScheduleAssignment struct {
 	ValidTo       string `json:"validTo"`
 	IntervalWeeks int    `json:"intervalWeeks"`
 	AnchorWeek    string `json:"anchorWeek"`
+	PatternFields
 	// The staffing pair of the series, as on Assignment.
 	StaffingPairID      *string `json:"staffingPairId"`
 	PartnerEmployeeID   *string `json:"partnerEmployeeId"`
@@ -492,6 +508,11 @@ type TravelStatement struct {
 	ApprovedAt   *string `json:"approvedAt,omitempty"`
 	Note         string  `json:"note"`
 	Team         string  `json:"team"`
+	// SignatureState is "not_required" until the statement is approved, then
+	// "open" until the employee signs and "signed" after. The image itself
+	// is never part of the statement, only of its PDF.
+	SignatureState string  `json:"signatureState"`
+	SignedAt       *string `json:"signedAt,omitempty"`
 }
 
 type Dashboard struct {

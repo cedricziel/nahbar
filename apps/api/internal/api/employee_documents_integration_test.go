@@ -52,7 +52,7 @@ func (e *itEnv) documentsOf(t *testing.T, token, employeeID string) []any {
 	return e.expect(t, 200, "GET", "/api/v1/employees/"+employeeID+"/documents", token, nil)["items"].([]any)
 }
 
-func day(d time.Time) string { return d.Format("2006-01-02") }
+func dateText(d time.Time) string { return d.Format("2006-01-02") }
 
 func daysFromNow(n int) time.Time { return truncateDay(time.Now()).AddDate(0, 0, n) }
 
@@ -233,12 +233,12 @@ func TestResubmissionDateAndMonthArithmetic(t *testing.T) {
 		{"2026-03-01", 24, "2028-03-01"}, {"2026-03-01", 18, "2027-09-01"}, {"2026-01-31", 1, "2026-02-28"},
 		{"2024-01-31", 1, "2024-02-29"}, {"2026-12-15", 1, "2027-01-15"}, {"2026-03-31", 120, "2036-03-31"},
 	} {
-		if got := day(addMonths(d(c.from), c.n)); got != c.wantD {
+		if got := dateText(addMonths(d(c.from), c.n)); got != c.wantD {
 			t.Errorf("%s + %d months = %s, want %s", c.from, c.n, got, c.wantD)
 		}
 	}
 	until := d("2027-06-30")
-	if got := resubmissionDate(d("2022-01-05"), &until, months(24)); got == nil || day(*got) != "2027-06-30" {
+	if got := resubmissionDate(d("2022-01-05"), &until, months(24)); got == nil || dateText(*got) != "2027-06-30" {
 		t.Errorf("a valid-until date wins over the interval, got %v", got)
 	}
 	if got := resubmissionDate(d("2022-01-05"), nil, nil); got != nil {
@@ -255,7 +255,7 @@ func TestResubmissionsDueSoonOrOverdueWarnAndFilter(t *testing.T) {
 	office, lead := fx.Tokens["office"], fx.Tokens["teamlead"]
 	other := e.addEmployee(t, fx.ID, "Team A")
 	add := func(employee, kind string, checked time.Time) {
-		status, out := e.uploadDocument(t, office, employee, map[string]string{"kind": kind, "checkedOn": day(checked)}, kind+".pdf", pdfBytes)
+		status, out := e.uploadDocument(t, office, employee, map[string]string{"kind": kind, "checkedOn": dateText(checked)}, kind+".pdf", pdfBytes)
 		if status != 201 {
 			t.Fatalf("upload %s: %d %v", kind, status, out)
 		}
@@ -279,7 +279,7 @@ func TestResubmissionsDueSoonOrOverdueWarnAndFilter(t *testing.T) {
 		t.Fatalf("reminders = %v", got)
 	}
 	// The team lead has no personalakte.lesen and still sees kind and date.
-	if got := reminders(lead, fx.EmployeeID); len(got) != 2 || got["erste_hilfe"]["dueOn"] != day(daysFromNow(-10)) {
+	if got := reminders(lead, fx.EmployeeID); len(got) != 2 || got["erste_hilfe"]["dueOn"] != dateText(daysFromNow(-10)) {
 		t.Errorf("the team lead sees %v", got)
 	}
 
@@ -352,7 +352,7 @@ func TestDocumentsAndFilesNeedThePersonnelFilePermissions(t *testing.T) {
 	fx := e.newTenant(t)
 	office, pdl, lead := fx.Tokens["office"], fx.Tokens["pdl"], fx.Tokens["teamlead"]
 	base := "/api/v1/employees/" + fx.EmployeeID + "/documents"
-	_, doc := e.uploadDocument(t, office, fx.EmployeeID, map[string]string{"kind": "fuehrerschein", "checkedOn": day(daysFromNow(10).AddDate(-2, 0, 0)), "note": "Klasse B"}, "f.pdf", pdfBytes)
+	_, doc := e.uploadDocument(t, office, fx.EmployeeID, map[string]string{"kind": "fuehrerschein", "checkedOn": dateText(daysFromNow(10).AddDate(-2, 0, 0)), "note": "Klasse B"}, "f.pdf", pdfBytes)
 	id := doc["id"].(string)
 
 	// Reading is for personalakte.lesen (office, PDL), changing for personalakte.bearbeiten (office).

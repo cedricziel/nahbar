@@ -5,6 +5,8 @@ import 'package:nahbar/access.dart';
 import 'package:nahbar/api_mapping.dart';
 import 'package:nahbar/app_state.dart';
 import 'package:nahbar/care_demand_model.dart';
+import 'package:nahbar/search_select.dart';
+import 'package:nahbar/series_pattern.dart';
 import 'package:nahbar/screens/care_demand_dialog.dart';
 import 'package:nahbar/screens/client_dialog.dart';
 import 'package:nahbar/screens/clients.dart';
@@ -61,6 +63,117 @@ void main() {
         'Rhythmus fehlt, je 90 Minuten',
       );
       expect(const CareDemand().label, 'Kein Betreuungsbedarf erfasst');
+    });
+  });
+
+  group('CareDemand.label with patterns', () {
+    // Story: betreuungsbedarf: Täglicher Bedarf mit Wunschtagen
+    test('words a daily demand without holidays', () {
+      const demand = CareDemand(
+        pattern: 'daily',
+        dailyKind: 'workdays',
+        skipHolidays: true,
+        minutes: 30,
+      );
+      expect(demand.label, 'werktags, ohne Feiertage, je 30 Minuten');
+    });
+
+    // Story: betreuungsbedarf: Täglicher Bedarf mit Wunschtagen
+    test('words the wish days of a weekly demand', () {
+      const demand = CareDemand(visits: 2, intervalWeeks: 1, weekdays: [4, 1]);
+      expect(demand.label, 'wöchentlich 2x (Mo, Do), Dauer fehlt');
+    });
+
+    // Story: betreuungsbedarf: Betreuung nach Bedarf
+    test('words an on-demand care', () {
+      const demand = CareDemand(pattern: 'on_demand', minutes: 60);
+      expect(demand.label, 'nach Bedarf, je 60 Minuten');
+      expect(demand.isEmpty, isFalse);
+    });
+
+    test('words every N-th week, every N-th day and monthly', () {
+      expect(
+        const CareDemand(visits: 1, intervalWeeks: 3, minutes: 60).label,
+        'jede 3. Woche 1x, je 60 Minuten',
+      );
+      expect(
+        const CareDemand(
+          pattern: 'daily',
+          dailyKind: 'every_n',
+          intervalDays: 3,
+          minutes: 60,
+        ).label,
+        'jeden 3. Tag, je 60 Minuten',
+      );
+      expect(
+        const CareDemand(
+          pattern: 'monthly',
+          monthOrdinal: 1,
+          weekday: 1,
+          minutes: 120,
+        ).label,
+        'monatlich am 1. Mo, je 120 Minuten',
+      );
+    });
+
+    test('converts the rhythm to visits per week', () {
+      double? rate(CareDemand d) => d.visitsPerWeek;
+      expect(rate(const CareDemand(visits: 1, intervalWeeks: 2)), 0.5);
+      expect(rate(const CareDemand(visits: 2, intervalWeeks: 1)), 2);
+      expect(
+        rate(const CareDemand(pattern: 'daily', dailyKind: 'workdays')),
+        5,
+      );
+      expect(
+        rate(
+          const CareDemand(
+            pattern: 'daily',
+            dailyKind: 'every_n',
+            intervalDays: 3,
+          ),
+        ),
+        closeTo(2.33, 0.005),
+      );
+      expect(
+        rate(const CareDemand(pattern: 'monthly', monthOrdinal: 1, weekday: 1)),
+        closeTo(0.23, 0.005),
+      );
+      expect(rate(const CareDemand(pattern: 'on_demand')), isNull);
+    });
+  });
+
+  group('the API shape with patterns', () {
+    test('reads and sends the pattern fields', () {
+      final demand = careDemandFromJson({
+        'visits': null,
+        'intervalWeeks': null,
+        'minutes': 30,
+        'pattern': 'daily',
+        'dailyKind': 'workdays',
+        'skipHolidays': true,
+      });
+      expect(
+        demand,
+        const CareDemand(
+          pattern: 'daily',
+          dailyKind: 'workdays',
+          skipHolidays: true,
+          minutes: 30,
+        ),
+      );
+      expect(careDemandToJson(demand), containsPair('pattern', 'daily'));
+      expect(careDemandToJson(demand), containsPair('dailyKind', 'workdays'));
+      expect(careDemandToJson(demand), containsPair('skipHolidays', true));
+    });
+
+    test('reads the wish days of a weekly demand', () {
+      final demand = careDemandFromJson({
+        'visits': 2,
+        'intervalWeeks': 1,
+        'weekdays': [1, 4],
+      });
+      expect(demand?.weekdays, [1, 4]);
+      expect(careDemandToJson(demand)['weekdays'], [1, 4]);
     });
   });
 
@@ -144,9 +257,44 @@ void main() {
         draft.visits.text = text;
         expect(draft.problems['careDemand.visits'], careVisitsMessage);
       }
-      draft.rhythm = CareRhythm.fortnight;
+      draft.intervalWeeks = 2;
+      draft.visits.text = '1';
       expect(draft.problems, isEmpty);
       expect(draft.demand, const CareDemand(visits: 1, intervalWeeks: 2));
+      draft.dispose();
+    });
+
+    // Story: betreuungsbedarf: Wunschtage passen nicht zur Zahl der Besuche
+    test('wish days must match the visits or be left out', () {
+      final draft = CareDemandDraft(
+        const CareDemand(visits: 2, intervalWeeks: 1),
+      );
+      draft.weekdays = [1, 2, 3];
+      expect(
+        draft.problems['careDemand.weekdays'],
+        'Bitte genau 2 Wunschtage wählen oder keine',
+      );
+      draft.weekdays = [1, 4];
+      expect(draft.problems, isEmpty);
+      expect(draft.demand?.weekdays, [1, 4]);
+      draft.weekdays = [];
+      expect(draft.problems, isEmpty);
+      draft.dispose();
+    });
+
+    test('daily, monthly and on demand carry only their own fields', () {
+      final draft = CareDemandDraft(
+        const CareDemand(visits: 2, intervalWeeks: 1, weekdays: [1, 4]),
+      );
+      draft.rhythm = CareRhythm.daily;
+      draft.series = draft.series.copyWith(dailyKind: dailyWorkdays);
+      expect(draft.problems, isEmpty);
+      expect(draft.demand?.pattern, 'daily');
+      expect(draft.demand?.visits, isNull);
+      expect(draft.demand?.weekdays, isEmpty);
+      draft.rhythm = CareRhythm.onDemand;
+      expect(draft.demand?.pattern, 'on_demand');
+      expect(draft.demand?.dailyKind, '');
       draft.dispose();
     });
 
@@ -250,13 +398,17 @@ void main() {
         }
         expect(appState.clients.first.careDemand?.minutes, 90);
 
-        await tester.tap(find.text('Wöchentlich'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('14-tägig').last);
-        await tester.pumpAndSettle();
-        expect(
-          find.widgetWithText(TextField, 'Besuche je Woche (1–7)'),
-          findsNothing,
+        await searchAndSelect(
+          tester,
+          find.descendant(
+            of: find.widgetWithText(SearchSelect<int>, 'Rhythmus'),
+            matching: find.byType(TextField),
+          ),
+          '14-tägig',
+        );
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Besuche je Intervall (1–7)'),
+          '1',
         );
         await tester.enterText(minutes, '120');
         await tester.tap(find.text('Speichern'));
@@ -271,6 +423,107 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('14-tägig, Dauer fehlt'), findsOneWidget);
+      });
+
+      Future<void> pickRhythm(WidgetTester tester, String label) async {
+        await tester.tap(find.text('Wöchentlich'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(label).last);
+        await tester.pumpAndSettle();
+      }
+
+      // Story: betreuungsbedarf: Wunschtage passen nicht zur Zahl der Besuche
+      testWidgets('wish days that do not match the visits are refused', (
+        tester,
+      ) async {
+        openAs(
+          tester,
+          'buero',
+          demand: const CareDemand(visits: 2, intervalWeeks: 1, minutes: 90),
+        );
+        await pumpPage(tester);
+
+        await tester.tap(editButton);
+        await tester.pumpAndSettle();
+        for (final day in ['Mo', 'Di', 'Mi']) {
+          await tester.tap(find.widgetWithText(FilterChip, day));
+          await tester.pumpAndSettle();
+        }
+        await tester.tap(find.text('Speichern'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('Bitte genau 2 Wunschtage wählen oder keine'),
+          findsOneWidget,
+        );
+        expect(appState.clients.first.careDemand?.weekdays, isEmpty);
+
+        await tester.tap(find.widgetWithText(FilterChip, 'Mi'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(FilterChip, 'Di'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(FilterChip, 'Do'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Speichern'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('wöchentlich 2x (Mo, Do), je 90 Minuten'),
+          findsOneWidget,
+        );
+      });
+
+      // Story: betreuungsbedarf: Täglicher Bedarf mit Wunschtagen
+      testWidgets('saves a daily demand without holidays', (tester) async {
+        openAs(tester, 'buero');
+        await pumpPage(tester);
+
+        await tester.tap(editButton);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Kein Rhythmus'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Täglich').last);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('In festem Abstand'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Jeden Werktag').last);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byType(Switch));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Dauer je Besuch in Minuten (15–600)'),
+          '30',
+        );
+        await tester.tap(find.text('Speichern'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('werktags, ohne Feiertage, je 30 Minuten'),
+          findsOneWidget,
+        );
+      });
+
+      // Story: betreuungsbedarf: Betreuung nach Bedarf
+      testWidgets('saves a demand on demand', (tester) async {
+        openAs(
+          tester,
+          'buero',
+          demand: const CareDemand(visits: 2, intervalWeeks: 1, minutes: 90),
+        );
+        await pumpPage(tester);
+
+        await tester.tap(editButton);
+        await tester.pumpAndSettle();
+        await pickRhythm(tester, 'Nach Bedarf');
+        expect(find.text('Besuche je Intervall (1–7)'), findsNothing);
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Dauer je Besuch in Minuten (15–600)'),
+          '60',
+        );
+        await tester.tap(find.text('Speichern'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('nach Bedarf, je 60 Minuten'), findsOneWidget);
       });
 
       testWidgets('the demand dialog saves and clears the service type', (

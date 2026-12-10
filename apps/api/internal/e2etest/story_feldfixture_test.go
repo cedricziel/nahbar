@@ -98,17 +98,16 @@ func newFeldFixtureIn(t *testing.T, office *session, clientAt, homeAt feldSpot, 
 	return f
 }
 
-// inLastMonth moves the fixture to the Wednesday of the last full week of the
-// previous month. Invoices for such a month need no release: the monthly
-// release applies from the month the tenant was created in, and the instance
-// is seeded after its migration.
-func (f *feldFixture) inLastMonth() {
-	now := time.Now().In(time.Local)
-	sunday := time.Date(now.Year(), now.Month(), 0, 0, 0, 0, 0, time.Local)
-	for sunday.Weekday() != time.Sunday {
-		sunday = sunday.AddDate(0, 0, -1)
-	}
-	f.day = sunday.AddDate(0, 0, -4)
+// inLastMonth moves the fixture to the last weekday of the previous month, see
+// lastMonthDay.
+func (f *feldFixture) inLastMonth(t *testing.T) {
+	t.Helper()
+	f.day = lastMonthDay(t)
+}
+
+func truncateLocalDay(t time.Time) time.Time {
+	t = t.In(time.Local)
+	return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.Local)
 }
 
 // plan creates one one-hour assignment per hour on the fixture's day and

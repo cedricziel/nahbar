@@ -74,11 +74,11 @@ OpenDemand _open(CareDemand demand, {double planned = 0}) => OpenDemand(
   clientName: 'Renate Lange',
   city: 'Essen',
   demand: demand,
-  neededVisits: (demand.visits ?? 0) / (demand.intervalWeeks ?? 1),
+  neededVisits: demand.visitsPerWeek ?? 0,
   plannedVisits: planned,
   neededMinutes: demand.minutes == null
       ? null
-      : (demand.visits ?? 0) / (demand.intervalWeeks ?? 1) * demand.minutes!,
+      : (demand.visitsPerWeek ?? 0) * demand.minutes!,
   plannedMinutes: 0,
 );
 
@@ -488,6 +488,109 @@ void main() {
     await pickStart(tester);
 
     expect(state.asked.last.weekdays, [3]);
+    expect(state.asked.last.anchorWeek, isNotNull);
+  });
+
+  // Story: betreuungsbedarf: Wunschtage sind vorausgewählt
+  testWidgets('preselects the wish days and plans only on confirmation', (
+    tester,
+  ) async {
+    final state = await pump(
+      tester,
+      1280,
+      _open(
+        const CareDemand(
+          visits: 2,
+          intervalWeeks: 1,
+          minutes: 90,
+          weekdays: [1, 4],
+        ),
+      ),
+    );
+
+    bool selected(int day) =>
+        tester.widget<StatusChip>(find.byKey(Key('weekday-$day'))).selected;
+    expect(
+      [for (var d = 1; d <= 7; d++) selected(d)],
+      [true, false, false, true, false, false, false],
+    );
+    await pickStart(tester);
+    expect(state.asked.last.weekdays, [1, 4]);
+    expect(state.planned, isEmpty);
+
+    await pickDay(tester, 4);
+    await pickDay(tester, 5);
+    expect(state.asked.last.weekdays, [1, 5]);
+  });
+
+  // Story: betreuungsbedarf: Täglichen Bedarf einplanen
+  testWidgets('a daily demand asks for no weekdays and plans one series', (
+    tester,
+  ) async {
+    final state = await pump(
+      tester,
+      1280,
+      _open(
+        const CareDemand(
+          pattern: 'daily',
+          dailyKind: 'workdays',
+          skipHolidays: true,
+          minutes: 30,
+        ),
+      ),
+    );
+
+    expect(find.byKey(const Key('weekday-1')), findsNothing);
+    await pickStart(tester);
+    expect(state.asked.last.weekdays, isEmpty);
+    await searchAndSelect(
+      tester,
+      find.descendant(
+        of: find.byKey(const Key('employee')),
+        matching: find.byType(TextField),
+      ),
+      'Anna Bauer',
+    );
+    await tester.ensureVisible(find.byKey(const Key('plan-series')));
+    await tester.tap(find.byKey(const Key('plan-series')));
+    await tester.pumpAndSettle();
+
+    expect(state.planned.single.weekdays, isEmpty);
+    expect(state.planned.single.employeeId, 'e1');
+  });
+
+  testWidgets('a monthly demand asks for no weekdays either', (tester) async {
+    await pump(
+      tester,
+      320,
+      _open(
+        const CareDemand(
+          pattern: 'monthly',
+          monthOrdinal: 1,
+          weekday: 1,
+          minutes: 120,
+        ),
+      ),
+    );
+
+    expect(find.byKey(const Key('weekday-1')), findsNothing);
+    expect(find.byKey(const Key('anchor-week')), findsNothing);
+  });
+
+  testWidgets('every third week offers one weekday and a start week', (
+    tester,
+  ) async {
+    final state = await pump(
+      tester,
+      1280,
+      _open(const CareDemand(visits: 1, intervalWeeks: 3, minutes: 60)),
+    );
+
+    expect(find.byKey(const Key('anchor-week')), findsOneWidget);
+    await pickDay(tester, 2);
+    await pickStart(tester);
+
+    expect(state.asked.last.weekdays, [2]);
     expect(state.asked.last.anchorWeek, isNotNull);
   });
 

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../access.dart';
 import '../api_mapping.dart';
 import '../app_state.dart';
 import '../budget_account_view.dart';
@@ -656,6 +657,19 @@ class ClientDetailPage extends StatelessWidget {
                                 icon: Icons.volunteer_activism_outlined,
                               ),
                               BudgetAccountView(client),
+                              if (mayOpen(appState.access, '/budgets'))
+                                Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: TextButton.icon(
+                                    onPressed: () => context.go(
+                                      '/budgets?client=${client.id}',
+                                    ),
+                                    icon: const Icon(
+                                      Icons.account_balance_wallet_outlined,
+                                    ),
+                                    label: const Text('Budgetsteuerung öffnen'),
+                                  ),
+                                ),
                               if (appState.connected)
                                 BudgetAdjustmentsSection(
                                   state: appState,
@@ -829,22 +843,31 @@ class _VisitHistory extends StatelessWidget {
               style: const TextStyle(fontSize: 12.5),
             ),
           ),
-          Text(
-            '${timeDe(visit.start)}–${timeDe(visit.end)}',
-            style: AppText.small,
-          ),
-          const SizedBox(width: 14),
-          StatusChip(
-            visit.status == 'completed'
-                ? 'Abgeschlossen'
-                : visit.status == 'in_progress'
-                ? 'Läuft'
-                : 'Geplant',
-            visit.status == 'completed'
-                ? NahbarColors.green
-                : visit.status == 'in_progress'
-                ? NahbarColors.amber
-                : NahbarColors.blue,
+          Flexible(
+            child: Wrap(
+              alignment: WrapAlignment.end,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 14,
+              runSpacing: AppSpacing.xs,
+              children: [
+                Text(
+                  '${timeDe(visit.start)}–${timeDe(visit.end)}',
+                  style: AppText.small,
+                ),
+                StatusChip(
+                  visit.status == 'completed'
+                      ? 'Abgeschlossen'
+                      : visit.status == 'in_progress'
+                      ? 'Läuft'
+                      : 'Geplant',
+                  visit.status == 'completed'
+                      ? NahbarColors.green
+                      : visit.status == 'in_progress'
+                      ? NahbarColors.amber
+                      : NahbarColors.blue,
+                ),
+              ],
+            ),
           ),
         ],
       ),

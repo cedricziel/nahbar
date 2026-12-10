@@ -44,12 +44,38 @@ func TestPersonnelHistoryNamesTheChangedFieldAndNoValue(t *testing.T) {
 	}
 }
 
-func TestPersonnelHistoryOfANewRecordNamesOnlyTheFieldsThatHoldAValue(t *testing.T) {
+func TestPersonnelHistoryOfANewRecordNamesTheFieldsThatHoldAValueAndEveryFlag(t *testing.T) {
 	p, tenant, employee := personnelFixture(t)
 	got := p.scalar(`SELECT array_to_string(changed_fields, ',') FROM entity_changes
 		WHERE tenant_id=$1 AND entity='employee_personnel' AND entity_id=$2 AND op='create'`, tenant, employee)
-	if want := "birth_name,disability_degree,iban,severely_disabled,tax_id"; got != want {
+	if want := "birth_name,disability_degree,iban,other_minijob,pension_insurance_waiver,previously_employed,severely_disabled,tax_id"; got != want {
 		t.Errorf("the creation names %q, want %q", got, want)
+	}
+}
+
+// A flag named only when it is true would give its value away to every reader
+// of the history, so a record of false flags names the same flags as one of
+// true flags.
+func TestPersonnelHistoryDoesNotGiveAFlagAwayByItsName(t *testing.T) {
+	p, tenant, employee := personnelFixture(t)
+	other := p.scalar(`INSERT INTO employees (tenant_id, first_name, last_name, employment_type)
+		VALUES ($1, 'Paula', 'Pohl', 'part_time') RETURNING id::text`, tenant)
+	p.exec(`INSERT INTO employee_personnel (tenant_id, employee_id, iban, tax_id, severely_disabled, other_minijob)
+		VALUES ($1, $2, $3, $4, false, true)`, tenant, other, testIBAN, testTaxID)
+
+	flags := func(id string) string {
+		return p.scalar(`SELECT array_to_string(ARRAY(SELECT f FROM unnest(changed_fields) f
+				WHERE f IN ('severely_disabled','previously_employed','other_minijob','pension_insurance_waiver','disability_degree') ORDER BY f), ',')
+			FROM entity_changes WHERE tenant_id=$1 AND entity='employee_personnel' AND entity_id=$2 AND op='create'`, tenant, id)
+	}
+	if a, b := flags(employee), flags(other); a != b {
+		t.Errorf("a record with flags set names %q, one with other flags %q: the names give the values away", a, b)
+	}
+	p.exec(`DELETE FROM employee_personnel WHERE employee_id=$1`, other)
+	if got := p.scalar(`SELECT array_to_string(ARRAY(SELECT f FROM unnest(changed_fields) f
+			WHERE f IN ('severely_disabled','previously_employed','other_minijob','pension_insurance_waiver','disability_degree') ORDER BY f), ',')
+		FROM entity_changes WHERE tenant_id=$1 AND entity='employee_personnel' AND entity_id=$2 AND op='delete'`, tenant, other); got != flags(employee) {
+		t.Errorf("the deletion names the flags %q, want %q", got, flags(employee))
 	}
 }
 

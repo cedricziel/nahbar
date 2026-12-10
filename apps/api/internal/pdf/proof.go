@@ -3,8 +3,10 @@ package pdf
 import (
 	"bytes"
 	"fmt"
+	"image"
 	"image/png"
 	"strings"
+	"time"
 
 	"github.com/go-pdf/fpdf"
 )
@@ -23,6 +25,17 @@ type ProofVisit struct {
 	Outage            bool
 	DoubleStaffed     bool
 	Signature         []byte
+
+	// PairKey is the same for the visits of one double-staffed pair, which the
+	// Monatsblatt shows as one entry. BilledMinutes is what the invoice bills
+	// for the visit, zero when the quarter hour rule decides. Travel counts the
+	// Anfahrtspauschalen billed for the visit.
+	PairKey       string
+	BilledMinutes int
+	Travel        int
+
+	// Category is the service type's category; it decides the Vertragsart.
+	Category string
 }
 
 // serviceText is the service with a note when the office set the times or the
@@ -47,6 +60,14 @@ type ServiceProof struct {
 	Period        string
 	InvoiceNumber string
 	Visits        []ProofVisit
+
+	// From and To are the first and last day of the period. They give the
+	// Monatsblatt its day columns; without them the month of the first visit.
+	From, To time.Time
+
+	// MonthSignedOn and PaperNoteOn are the days the client signed the whole
+	// month or the office noted the signature on paper; zero when neither.
+	MonthSignedOn, PaperNoteOn time.Time
 }
 
 var proofColumns = []struct {
@@ -71,7 +92,16 @@ const (
 )
 
 func ServiceProofPDF(p Provider, proof ServiceProof) ([]byte, error) {
-	doc := newDocument("Leistungsnachweis "+proof.Insured.Name, p.Name, proofBottomMargin)
+	doc := newBlankDocument("Leistungsnachweis "+proof.Insured.Name, p.Name, proofBottomMargin, "L")
+	if sheet, ok := newProofSheet(proof); ok {
+		doc.SetMargins(sheetMargin, sheetMargin, sheetMargin)
+		doc.AddPage()
+		doc.SetAutoPageBreak(false, 0)
+		drawProofSheet(doc, p, proof, sheet)
+		doc.SetAutoPageBreak(true, proofBottomMargin)
+		doc.SetMargins(20, 18, 20)
+	}
+	doc.AddPageFormat("P", fpdf.SizeType{Wd: 210, Ht: 297})
 	const width = 170.0
 	cell := func(w, h float64, s, border string, ln int, align string, fill bool) {
 		doc.CellFormat(w, h, s, border, ln, align, fill, 0, "")
@@ -229,29 +259,42 @@ func signatureCell(doc *fpdf.Fpdf, signature []byte, name string, x, y, width fl
 	if len(signature) == 0 {
 		return "nicht unterschrieben"
 	}
-	// Re-encoding drops what fpdf cannot read, such as interlacing.
+	b, ok := registerSignature(doc, signature, name)
+	if !ok {
+		return "Unterschrift nicht lesbar"
+	}
+	const pad = 1.0
+	drawSignature(doc, name, b, x+pad, y+pad, width-2*pad, proofRowHeight-2*pad)
+	return ""
+}
+
+// registerSignature makes the PNG known to the document under name and
+// returns its size. Re-encoding drops what fpdf cannot read, such as
+// interlacing.
+func registerSignature(doc *fpdf.Fpdf, signature []byte, name string) (image.Rectangle, bool) {
 	img, err := png.Decode(bytes.NewReader(signature))
 	if err != nil {
-		return "Unterschrift nicht lesbar"
+		return image.Rectangle{}, false
 	}
 	var clean bytes.Buffer
 	if err := png.Encode(&clean, img); err != nil {
-		return "Unterschrift nicht lesbar"
+		return image.Rectangle{}, false
 	}
 	doc.RegisterImageOptionsReader(name, fpdf.ImageOptions{ImageType: "PNG"}, &clean)
 	if doc.Err() {
 		doc.ClearError()
-		return "Unterschrift nicht lesbar"
+		return image.Rectangle{}, false
 	}
-	const pad = 1.0
-	boxW, boxH := width-2*pad, proofRowHeight-2*pad
-	b := img.Bounds()
+	return img.Bounds(), true
+}
+
+// drawSignature fits the registered image into a box centred on x, y.
+func drawSignature(doc *fpdf.Fpdf, name string, b image.Rectangle, x, y, boxW, boxH float64) {
 	w, h := boxW, boxW*float64(b.Dy())/float64(b.Dx())
 	if h > boxH {
 		w, h = boxH*float64(b.Dx())/float64(b.Dy()), boxH
 	}
-	doc.ImageOptions(name, x+(width-w)/2, y+(proofRowHeight-h)/2, w, h, false, fpdf.ImageOptions{ImageType: "PNG"}, 0, "")
-	return ""
+	doc.ImageOptions(name, x+(boxW-w)/2, y+(boxH-h)/2, w, h, false, fpdf.ImageOptions{ImageType: "PNG"}, 0, "")
 }
 
 func formatDuration(minutes int) string {

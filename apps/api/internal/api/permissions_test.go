@@ -64,6 +64,7 @@ var legacyRoutes = []legacyRoute{
 
 	{"GET", "/clients", nil, ""},
 	{"POST", "/clients", officePDL, "klienten.bearbeiten"},
+	{"POST", "/postcodes/lookup", officePDL, "klienten.bearbeiten"},
 	{"POST", "/import/clients/preview", officePDL, "klienten.bearbeiten"},
 	{"POST", "/import/clients", officePDL, "klienten.bearbeiten"},
 	{"GET", "/import/presets", nil, ""},
@@ -238,6 +239,7 @@ var legacyRoutes = []legacyRoute{
 	{"GET", "/travel-statements", nil, ""},
 	{"POST", "/travel-statements/generate", officePDL, "fahrtkostenabrechnungen.erstellen"},
 	{"POST", "/travel-statements/{id}/submit", nil, ""},
+	{"POST", "/travel-statements/{id}/sign", nil, ""},
 	{"POST", "/travel-statements/{id}/approve", officePDLTeamlead, "fahrtkostenabrechnungen.freigeben"},
 	{"POST", "/travel-statements/{id}/reject", officePDLTeamlead, "fahrtkostenabrechnungen.freigeben"},
 	{"GET", "/travel-statements/{id}/export.csv", nil, ""},

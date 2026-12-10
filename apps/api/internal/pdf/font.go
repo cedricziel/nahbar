@@ -20,7 +20,15 @@ const fontFamily = "LiberationSans"
 // newDocument starts an A4 portrait document with the embedded fonts and the
 // shared margins.
 func newDocument(title, author string, bottomMargin float64) *fpdf.Fpdf {
-	doc := fpdf.New("P", "mm", "A4", "")
+	doc := newBlankDocument(title, author, bottomMargin, "P")
+	doc.AddPage()
+	return doc
+}
+
+// newBlankDocument is newDocument without the first page, which then takes
+// the page orientation from the caller.
+func newBlankDocument(title, author string, bottomMargin float64, orientation string) *fpdf.Fpdf {
+	doc := fpdf.New(orientation, "mm", "A4", "")
 	doc.AddUTF8FontFromBytes(fontFamily, "", fontRegular)
 	doc.AddUTF8FontFromBytes(fontFamily, "B", fontBold)
 	doc.SetMargins(20, 18, 20)
@@ -28,6 +36,5 @@ func newDocument(title, author string, bottomMargin float64) *fpdf.Fpdf {
 	doc.SetTitle(title, true)
 	doc.SetAuthor(author, true)
 	doc.SetCreator("Matthias API", true)
-	doc.AddPage()
 	return doc
 }

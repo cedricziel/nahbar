@@ -45,15 +45,18 @@ type careClient struct {
 
 func (s *Server) loadCareClient(r *http.Request, id string) (careClient, error) {
 	var c careClient
+	var pattern careDemandRead
 	err := s.q(r).QueryRow(r.Context(), `
 		SELECT c.status, c.care_visits, c.care_interval_weeks, c.care_minutes, c.care_staff, c.care_service_type_id::text, st.active,
 		       ARRAY(SELECT x::text FROM unnest(c.preferred_employee_ids) x),
-		       ARRAY(SELECT x::text FROM unnest(c.excluded_employee_ids) x)
+		       ARRAY(SELECT x::text FROM unnest(c.excluded_employee_ids) x),
+		       c.care_pattern, c.care_weekdays, c.care_daily_kind, c.care_interval_days, c.care_month_ordinal, c.care_weekday, c.care_skip_holidays
 		FROM clients c LEFT JOIN service_types st ON st.tenant_id=c.tenant_id AND st.id=c.care_service_type_id
 		WHERE c.tenant_id=$1 AND c.id=$2 AND c.archived_at IS NULL`,
 		claimsFrom(r.Context()).TenantID, id).
-		Scan(&c.status, &c.demand.Visits, &c.demand.IntervalWeeks, &c.demand.Minutes, &c.demand.Staff,
-			&c.demand.ServiceTypeID, &c.demand.ServiceTypeActive, &c.preferred, &c.exclude)
+		Scan(append([]any{&c.status, &c.demand.Visits, &c.demand.IntervalWeeks, &c.demand.Minutes, &c.demand.Staff,
+			&c.demand.ServiceTypeID, &c.demand.ServiceTypeActive, &c.preferred, &c.exclude}, pattern.targets()...)...)
+	pattern.apply(&c.demand)
 	return c, err
 }
 
@@ -62,24 +65,11 @@ func (s *Server) loadCareClient(r *http.Request, id string) (careClient, error) 
 // the service type are left to the caller.
 func (c careClient) requests(clientID string, in careSeriesRequest) ([]assignmentRequest, string) {
 	d := c.demand
-	if d.Visits == nil || d.IntervalWeeks == nil {
+	switch d.kind() {
+	case "":
 		return nil, "Für diesen Kunden ist kein Betreuungsrhythmus erfasst"
-	}
-	if len(in.Weekdays) == 0 {
-		return nil, "Wähle mindestens einen Wochentag"
-	}
-	if *d.IntervalWeeks == 2 && len(in.Weekdays) != 1 {
-		return nil, "Für einen 14-tägigen Bedarf ist genau ein Wochentag zu wählen"
-	}
-	seen := map[int]bool{}
-	for _, weekday := range in.Weekdays {
-		if weekday < 1 || weekday > 7 {
-			return nil, "Wochentag muss zwischen 1 und 7 liegen"
-		}
-		if seen[weekday] {
-			return nil, "Jeder Wochentag darf nur einmal gewählt werden"
-		}
-		seen[weekday] = true
+	case careOnDemand:
+		return nil, "Dieser Kunde wird nach Bedarf betreut, es gibt nichts einzuplanen"
 	}
 	start, err := time.Parse("15:04", in.StartTime)
 	if err != nil {
@@ -97,14 +87,50 @@ func (c careClient) requests(clientID string, in careSeriesRequest) ([]assignmen
 	} else {
 		end = parsed.Format("15:04")
 	}
+	base := assignmentRequest{
+		ClientID: clientID, EmployeeID: in.EmployeeID, ServiceTypeID: in.ServiceTypeID,
+		StartTime: start.Format("15:04"), EndTime: end, ValidFrom: in.ValidFrom, Active: true,
+		SkipHolidays: d.SkipHolidays,
+	}
+	// A daily or monthly demand becomes one series with its own pattern; the
+	// weekdays are not asked for.
+	if d.kind() != patternWeekly {
+		base.Pattern, base.DailyKind, base.Weekday = d.kind(), d.DailyKind, 1
+		if d.IntervalDays != nil {
+			base.IntervalDays = *d.IntervalDays
+		}
+		if d.MonthOrdinal != nil {
+			base.MonthOrdinal = *d.MonthOrdinal
+		}
+		if d.Weekday != nil {
+			base.Weekday = *d.Weekday
+		}
+		if _, problem := base.pattern(); problem != "" {
+			return nil, problem
+		}
+		return []assignmentRequest{base}, ""
+	}
+	if d.Visits == nil || d.IntervalWeeks == nil {
+		return nil, "Für diesen Kunden ist kein Betreuungsrhythmus erfasst"
+	}
+	if len(in.Weekdays) == 0 {
+		return nil, "Wähle mindestens einen Wochentag"
+	}
+	seen := map[int]bool{}
+	for _, weekday := range in.Weekdays {
+		if weekday < 1 || weekday > 7 {
+			return nil, "Wochentag muss zwischen 1 und 7 liegen"
+		}
+		if seen[weekday] {
+			return nil, "Jeder Wochentag darf nur einmal gewählt werden"
+		}
+		seen[weekday] = true
+	}
 	reqs := make([]assignmentRequest, 0, len(in.Weekdays))
 	for _, weekday := range in.Weekdays {
-		req := assignmentRequest{
-			ClientID: clientID, EmployeeID: in.EmployeeID, ServiceTypeID: in.ServiceTypeID,
-			Weekday: weekday, StartTime: start.Format("15:04"), EndTime: end,
-			ValidFrom: in.ValidFrom, Active: true, IntervalWeeks: *d.IntervalWeeks,
-		}
-		if *d.IntervalWeeks == 2 {
+		req := base
+		req.Weekday, req.IntervalWeeks = weekday, *d.IntervalWeeks
+		if *d.IntervalWeeks > 1 {
 			req.AnchorWeek = in.AnchorWeek
 		}
 		reqs = append(reqs, req)
@@ -226,6 +252,31 @@ func (s *Server) careCandidates(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, substituteSuggestionsAnswer{Items: items, Hint: hint})
 }
 
+// coverageProblem is the German reason when the chosen series would plan more
+// than the demand lacks in the week, or "". A weekly demand takes up to as many
+// weekdays as it lacks visits (each series counts one visit per N weeks); a
+// daily or monthly one takes its one series only while nothing of it is planned.
+func coverageProblem(d CareDemand, c OpenDemand, series int) string {
+	missing := max(c.NeededVisitsPerWeek-c.PlannedVisitsPerWeek, 0)
+	if d.kind() != patternWeekly {
+		if missing+0.01 < d.rate().perWeek() {
+			return "Der Bedarf ist in der gewählten Woche schon teilweise gedeckt. Beende oder ändere zuerst die vorhandene Serie"
+		}
+		return ""
+	}
+	weeks := float64(max(*d.IntervalWeeks, 1))
+	allowed := int(math.Floor((missing+0.01)*weeks + 1e-9))
+	switch {
+	case series <= allowed:
+		return ""
+	case weeks > 1 && allowed == 0:
+		return "Der Bedarf ist in der gewählten Woche bereits gedeckt"
+	case weeks > 1:
+		return fmt.Sprintf("Es fehlen nur noch %d Besuche je %d Wochen", allowed, int(weeks))
+	}
+	return missingVisitsMessage(missing)
+}
+
 // missingVisitsMessage words how many visits per week the demand still lacks.
 func missingVisitsMessage(missing float64) string {
 	switch whole := int(math.Floor(missing + 1e-9)); whole {
@@ -308,14 +359,8 @@ func (s *Server) createCareSeries(w http.ResponseWriter, r *http.Request) {
 		writeCareProblem(w, http.StatusUnprocessableEntity, "Für diesen Kunden besteht in der gewählten Woche kein Bedarf")
 		return
 	}
-	missing := coverage[0].NeededVisitsPerWeek - coverage[0].PlannedVisitsPerWeek
-	if *client.demand.IntervalWeeks == 2 {
-		if missing < 0.5-1e-9 {
-			writeCareProblem(w, http.StatusUnprocessableEntity, "Der Bedarf ist in der gewählten Woche bereits gedeckt")
-			return
-		}
-	} else if float64(len(reqs)) > missing+1e-9 {
-		writeCareProblem(w, http.StatusUnprocessableEntity, missingVisitsMessage(missing))
+	if problem := coverageProblem(client.demand, coverage[0], len(reqs)); problem != "" {
+		writeCareProblem(w, http.StatusUnprocessableEntity, problem)
 		return
 	}
 

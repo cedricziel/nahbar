@@ -3,6 +3,9 @@ import 'package:intl/intl.dart';
 import 'care_demand_model.dart';
 import 'employee_document_model.dart' show DocumentReminder;
 import 'personnel_model.dart';
+import 'series_pattern.dart';
+
+export 'series_pattern.dart' show SeriesRhythm;
 
 final _euro = NumberFormat.currency(
   locale: 'de_DE',
@@ -17,6 +20,7 @@ final _euro2 = NumberFormat.currency(
 final _date = DateFormat('dd.MM.yyyy', 'de_DE');
 final _dateShort = DateFormat('dd.MM.', 'de_DE');
 final _month = DateFormat('MMMM yyyy', 'de_DE');
+final _monthName = DateFormat('MMMM', 'de_DE');
 final _weekday = DateFormat('EEEE', 'de_DE');
 final _weekdayShort = DateFormat('EEE', 'de_DE');
 final _time = DateFormat('HH:mm', 'de_DE');
@@ -32,6 +36,9 @@ String einsaetze(int n) => n == 1 ? '1 Einsatz' : '$n Einsätze';
 String kunden(int n) => n == 1 ? '1 Kunde' : '$n Kunden';
 String dateShort(DateTime d) => _dateShort.format(d);
 String monthDe(DateTime d) => _month.format(d);
+
+/// The month's name alone, "März".
+String monthNameDe(DateTime d) => _monthName.format(d);
 String weekdayDe(DateTime d) => _weekday.format(d);
 
 /// Monday first, to index with `DateTime.weekday - 1`.
@@ -567,27 +574,6 @@ class Payer {
   );
 }
 
-/// How often a series runs: every week, or every second week counted from the
-/// Monday [anchorWeek].
-class SeriesRhythm {
-  const SeriesRhythm(this.intervalWeeks, this.anchorWeek);
-  const SeriesRhythm.weekly() : this(1, null);
-
-  final int intervalWeeks;
-  final DateTime? anchorWeek;
-
-  bool get fortnightly => intervalWeeks == 2;
-
-  @override
-  bool operator ==(Object other) =>
-      other is SeriesRhythm &&
-      other.intervalWeeks == intervalWeeks &&
-      other.anchorWeek == anchorWeek;
-
-  @override
-  int get hashCode => Object.hash(intervalWeeks, anchorWeek);
-}
-
 class Assignment {
   Assignment({
     required this.id,
@@ -608,6 +594,12 @@ class Assignment {
     this.validTo = '',
     this.intervalWeeks = 1,
     this.anchorWeek = '',
+    this.pattern = 'weekly',
+    this.weekdays = const [],
+    this.dailyKind = 'every_n',
+    this.intervalDays = 1,
+    this.monthOrdinal = 1,
+    this.skipHolidays = false,
     this.notes = '',
     this.needsSubstitute = false,
     this.clientPhone = '',
@@ -652,9 +644,30 @@ class Assignment {
   /// from the Monday [anchorWeek] (`yyyy-MM-dd`, empty when weekly).
   final int intervalWeeks;
   final String anchorWeek;
+
+  /// Which days the series runs on, see [SeriesRhythm]. [weekdays] is empty for
+  /// series saved before patterns existed; they run on [weekday] only.
+  final String pattern;
+  final List<int> weekdays;
+  final String dailyKind;
+  final int intervalDays;
+  final int monthOrdinal;
+  final bool skipHolidays;
   final String notes;
 
   bool get fortnightly => intervalWeeks == 2;
+
+  SeriesRhythm get rhythm => SeriesRhythm(
+    intervalWeeks,
+    DateTime.tryParse(anchorWeek),
+    pattern: pattern,
+    weekdays: weekdays.isEmpty ? [weekday] : weekdays,
+    dailyKind: dailyKind,
+    intervalDays: intervalDays,
+    monthOrdinal: monthOrdinal,
+    monthWeekday: weekday,
+    skipHolidays: skipHolidays,
+  );
 
   /// The visit this series produces in the loaded week (live mode only).
   final String? visitId;
@@ -714,6 +727,12 @@ class Assignment {
     validTo: validTo,
     intervalWeeks: intervalWeeks,
     anchorWeek: anchorWeek,
+    pattern: pattern,
+    weekdays: weekdays,
+    dailyKind: dailyKind,
+    intervalDays: intervalDays,
+    monthOrdinal: monthOrdinal,
+    skipHolidays: skipHolidays,
     notes: notes,
     needsSubstitute: needsSubstitute,
     clientPhone: clientPhone,
@@ -749,6 +768,12 @@ class Assignment {
     validTo: validTo,
     intervalWeeks: intervalWeeks,
     anchorWeek: anchorWeek,
+    pattern: pattern,
+    weekdays: weekdays,
+    dailyKind: dailyKind,
+    intervalDays: intervalDays,
+    monthOrdinal: monthOrdinal,
+    skipHolidays: skipHolidays,
     notes: notes,
     needsSubstitute: needsSubstitute,
     clientPhone: clientPhone,

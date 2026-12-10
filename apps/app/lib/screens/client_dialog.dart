@@ -18,6 +18,9 @@ Future<bool> showClientDialog(BuildContext context, {Client? existing}) async {
   return saved ?? false;
 }
 
+const birthDateFutureMessage =
+    'Das Geburtsdatum darf nicht in der Zukunft liegen';
+
 class _ContactDraft {
   _ContactDraft([ClientContact? contact])
     : name = TextEditingController(text: contact?.name),
@@ -53,9 +56,7 @@ class _ClientDialogState extends State<ClientDialog>
   late final last = TextEditingController(text: widget.existing?.lastName);
   late final street = TextEditingController(text: widget.existing?.street);
   late final zip = TextEditingController(text: widget.existing?.zip);
-  late final city = TextEditingController(
-    text: widget.existing?.city ?? 'Düsseldorf',
-  );
+  late final city = TextEditingController(text: widget.existing?.city);
   late final phone = TextEditingController(text: widget.existing?.phone);
   late final careHints = TextEditingController(
     text: widget.existing?.careHints,
@@ -95,6 +96,80 @@ class _ClientDialogState extends State<ClientDialog>
       : appState.payers.where((p) => p.active).firstOrNull?.id;
 
   bool get editing => widget.existing != null;
+
+  /// The places of the postal code last typed, from the API.
+  List<String> places = const [];
+
+  /// The place this dialog wrote into "Ort" itself; typed text is never
+  /// replaced, a place the dialog filled follows the next postal code.
+  String? filledCity;
+
+  Future<void> lookUpPlaces(String text) async {
+    final plz = text.trim();
+    if (!RegExp(r'^\d{5}$').hasMatch(plz)) {
+      if (places.isNotEmpty) setState(() => places = const []);
+      return;
+    }
+    List<String> found;
+    try {
+      found = await appState.postcodePlaces(plz);
+    } on ApiError {
+      found = const [];
+    }
+    if (!mounted || zip.text.trim() != plz) return;
+    setState(() {
+      places = found;
+      final current = city.text.trim();
+      if (found.length == 1 && (current.isEmpty || current == filledCity)) {
+        city.text = filledCity = found.single;
+      }
+    });
+  }
+
+  /// "Ort" with what the postal code says: a choice among several places, or
+  /// the one place when the typed one differs.
+  Widget placeField() {
+    final current = city.text.trim();
+    final fits = places.any((p) => p.toLowerCase() == current.toLowerCase());
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        textField(
+          city,
+          'Ort',
+          errorText: fieldError('city'),
+          onChanged: (_) => setState(() {}),
+        ),
+        if (places.length > 1)
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.sm),
+            child: SearchSelect<String>(
+              key: const Key('postcode-places'),
+              label: 'Ort zur Postleitzahl wählen',
+              value: fits
+                  ? places.firstWhere(
+                      (p) => p.toLowerCase() == current.toLowerCase(),
+                    )
+                  : null,
+              options: {for (final place in places) place: place},
+              onChanged: (place) => setState(() {
+                if (place != null) city.text = filledCity = place;
+              }),
+            ),
+          ),
+        if (places.length == 1 && current.isNotEmpty && !fits)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: () => setState(() {
+                city.text = filledCity = places.single;
+              }),
+              child: Text('Zur Postleitzahl gehört: ${places.single}'),
+            ),
+          ),
+      ],
+    );
+  }
 
   @override
   void dispose() {
@@ -289,13 +364,13 @@ class _ClientDialogState extends State<ClientDialog>
       children: [
         textField(first, 'Vorname', errorText: fieldError('firstName')),
         textField(last, 'Nachname', errorText: fieldError('lastName')),
-        DateField(
+        DateField.typed(
           label: 'Geburtsdatum',
           value: birthDate,
-          emptyText: 'Geburtsdatum auswählen',
-          initialDate: DateTime(1950),
+          initialDate: DateTime(1940),
           firstDate: DateTime(1900),
           lastDate: DateTime.now(),
+          lastDateMessage: birthDateFutureMessage,
           errorText: fieldError('birthDate'),
           onChanged: (date) => setState(() => birthDate = date),
         ),
@@ -316,8 +391,9 @@ class _ClientDialogState extends State<ClientDialog>
           'Postleitzahl',
           errorText: fieldError('zip'),
           keyboard: TextInputType.number,
+          onChanged: lookUpPlaces,
         ),
-        textField(city, 'Ort', errorText: fieldError('city')),
+        placeField(),
         textField(
           phone,
           'Telefon',

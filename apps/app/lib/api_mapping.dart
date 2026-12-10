@@ -5,6 +5,7 @@ import 'client_absence_model.dart';
 import 'models.dart';
 import 'notice_model.dart';
 import 'personnel_model.dart';
+import 'series_pattern.dart';
 import 'open_demand_model.dart';
 import 'dashboard_model.dart';
 import 'employee_document_model.dart';
@@ -94,6 +95,13 @@ CareDemand? careDemandFromJson(Object? value) {
     serviceTypeId: value['serviceTypeId'] as String?,
     serviceTypeName: value['serviceTypeName'] as String?,
     serviceTypeActive: value['serviceTypeActive'] != false,
+    pattern: _patternText(value['pattern']),
+    weekdays: _intList(value['weekdays']),
+    dailyKind: value['dailyKind'] as String? ?? '',
+    intervalDays: (value['intervalDays'] as num?)?.toInt(),
+    monthOrdinal: (value['monthOrdinal'] as num?)?.toInt(),
+    weekday: (value['weekday'] as num?)?.toInt(),
+    skipHolidays: value['skipHolidays'] == true,
   );
   return demand.isEmpty ? null : demand;
 }
@@ -110,6 +118,13 @@ OpenDemand openDemandFromJson(Json row) => OpenDemand(
     staff: row.integer('staff') == 2 ? 2 : 1,
     serviceTypeId: row['serviceTypeId'] as String?,
     serviceTypeName: row['serviceTypeName'] as String?,
+    pattern: _patternText(row['pattern']),
+    weekdays: _intList(row['weekdays']),
+    dailyKind: row['dailyKind'] as String? ?? '',
+    intervalDays: (row['intervalDays'] as num?)?.toInt(),
+    monthOrdinal: (row['monthOrdinal'] as num?)?.toInt(),
+    weekday: (row['weekday'] as num?)?.toInt(),
+    skipHolidays: row['skipHolidays'] == true,
   ),
   incompletePairs: row.integer('incompletePairs'),
   neededVisits: row.decimal('neededVisitsPerWeek'),
@@ -118,12 +133,33 @@ OpenDemand openDemandFromJson(Json row) => OpenDemand(
   plannedMinutes: row.decimal('plannedMinutesPerWeek'),
 );
 
+/// The pattern of a demand answer: empty for weekly, which the API omits.
+String _patternText(Object? value) {
+  final text = value as String? ?? '';
+  return text == 'weekly' ? '' : text;
+}
+
+List<int> _intList(Object? value) => [
+  if (value is List)
+    for (final item in value)
+      if (item is num) item.toInt(),
+];
+
 Json careDemandToJson(CareDemand? demand) => {
   'visits': demand?.visits,
   'intervalWeeks': demand?.intervalWeeks,
   'minutes': demand?.minutes,
   'staff': demand?.staff ?? 1,
   'serviceTypeId': demand?.serviceTypeId,
+  if (demand != null && demand.pattern.isNotEmpty) 'pattern': demand.pattern,
+  if (demand != null && demand.weekdays.isNotEmpty)
+    'weekdays': [...demand.weekdays]..sort(),
+  if (demand != null && demand.dailyKind.isNotEmpty)
+    'dailyKind': demand.dailyKind,
+  if (demand?.intervalDays != null) 'intervalDays': demand!.intervalDays,
+  if (demand?.monthOrdinal != null) 'monthOrdinal': demand!.monthOrdinal,
+  if (demand?.weekday != null) 'weekday': demand!.weekday,
+  if (demand != null && demand.skipHolidays) 'skipHolidays': true,
 };
 
 ClientContact _contactFromJson(Json row) => ClientContact(
@@ -424,8 +460,21 @@ Assignment assignmentFromJson(Json row, {int color = 0xFF0F766E}) => Assignment(
       : row.text('originalEmployeeId'),
   validFrom: row.text('validFrom'),
   validTo: row.text('validTo'),
-  intervalWeeks: row.integer('intervalWeeks') == 2 ? 2 : 1,
+  intervalWeeks: row.integer('intervalWeeks').clamp(1, 12),
   anchorWeek: row.text('anchorWeek'),
+  pattern: row.text('pattern').isEmpty ? 'weekly' : row.text('pattern'),
+  weekdays: [
+    for (final day in row['weekdays'] as List? ?? const [])
+      (day as num).toInt(),
+  ],
+  dailyKind: row.text('dailyKind').isEmpty ? 'every_n' : row.text('dailyKind'),
+  intervalDays: row.integer('intervalDays') == 0
+      ? 1
+      : row.integer('intervalDays'),
+  monthOrdinal: row.integer('monthOrdinal') == 0
+      ? 1
+      : row.integer('monthOrdinal'),
+  skipHolidays: row['skipHolidays'] == true,
   notes: row.text('notes'),
   needsSubstitute: row['needsSubstitute'] == true,
   clientPhone: row.text('clientPhone'),
@@ -507,13 +556,29 @@ Json assignmentToJson(
   'active': true,
   'intervalWeeks': assignment.intervalWeeks,
   'anchorWeek': assignment.anchorWeek.isEmpty ? null : assignment.anchorWeek,
+  ..._patternToJson(assignment.rhythm),
+};
+
+Json _patternToJson(SeriesRhythm rhythm) => {
+  'pattern': rhythm.pattern,
+  'weekdays': rhythm.isWeekly ? ([...rhythm.weekdays]..sort()) : null,
+  'dailyKind': rhythm.isDaily ? rhythm.dailyKind : null,
+  'intervalDays': rhythm.isDaily && rhythm.dailyKind == dailyEveryN
+      ? rhythm.intervalDays
+      : null,
+  'monthOrdinal': rhythm.isMonthly ? rhythm.monthOrdinal : null,
+  'skipHolidays': rhythm.skipHolidays,
 };
 
 /// The rhythm fields of a request. Requests leave them out while the rhythm
 /// stays as it is, and the server keeps the stored one.
 Json seriesRhythmToJson(SeriesRhythm rhythm) => {
-  'intervalWeeks': rhythm.intervalWeeks,
-  'anchorWeek': rhythm.anchorWeek == null ? null : apiDate(rhythm.anchorWeek!),
+  'intervalWeeks': rhythm.isWeekly ? rhythm.intervalWeeks : 1,
+  'anchorWeek':
+      rhythm.isWeekly && rhythm.intervalWeeks > 1 && rhythm.anchorWeek != null
+      ? apiDate(rhythm.anchorWeek!)
+      : null,
+  ..._patternToJson(rhythm),
 };
 
 /// The whole series as the update endpoint expects it. [rhythm] is given when
