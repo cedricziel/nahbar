@@ -690,7 +690,7 @@ class EmployeeDetailPage extends StatelessWidget {
                         );
                       },
                     ),
-                    if (appState.can('verguetung.lesen')) ...[
+                    if (appState.canChangeFor('verguetung.lesen', e.id)) ...[
                       const SizedBox(height: AppSpacing.lg),
                       EmployeeWagesSection(employeeId: e.id),
                     ],

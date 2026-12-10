@@ -78,23 +78,14 @@ func TestStoriesImportLohn45bBefristung(t *testing.T) {
 
 	// Story: lohn-und-befristung: Lohn nur für Berechtigte
 	t.Run("Lohn nur für Berechtigte", func(t *testing.T) {
-		id, _ := createStoryEmployee(t, office)
-		office.must(t, http.StatusCreated, "POST", wagesPath(id), map[string]any{"validFrom": day(localToday()), "hourlyCents": 1500})
-		nicole := storyTeamLead(t, base, office)
-		nicoleEmployee := nicole.must(t, http.StatusOK, "GET", "/api/v1/employees/"+id, nil).object(t)
-		if _, ok := nicoleEmployee["currentWage"]; ok {
-			t.Errorf("the team lead sees a wage: %v", nicoleEmployee)
-		}
-		nicole.must(t, http.StatusForbidden, "GET", wagesPath(id), nil)
-		for _, e := range nicole.must(t, http.StatusOK, "GET", "/api/v1/employees", nil).items(t) {
-			if _, ok := e["currentWage"]; ok {
-				t.Fatalf("the team lead sees a wage in the list: %v", e)
-			}
-		}
 		petra := login(t, base, envOr("E2E_FIELD_EMAIL", "feld@matthias.de"))
-		petra.must(t, http.StatusForbidden, "GET", wagesPath(id), nil)
-		petra.must(t, http.StatusForbidden, "POST", wagesPath(id), map[string]any{"validFrom": day(localToday()), "hourlyCents": 9900})
-		petra.must(t, http.StatusForbidden, "GET", "/api/v1/employees/"+id, nil)
+		own := petra.must(t, http.StatusOK, "GET", "/api/v1/me", nil).object(t)["employeeId"].(string)
+		mine := petra.must(t, http.StatusOK, "GET", "/api/v1/employees/"+own, nil).object(t)
+		if _, ok := mine["currentWage"]; ok {
+			t.Errorf("Petra sees a wage in her own data: %v", mine)
+		}
+		petra.must(t, http.StatusForbidden, "GET", wagesPath(own), nil)
+		petra.must(t, http.StatusForbidden, "POST", wagesPath(own), map[string]any{"validFrom": day(localToday()), "hourlyCents": 9900})
 	})
 
 	// Story: lohn-und-befristung: Befristung erfassen

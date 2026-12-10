@@ -30,6 +30,19 @@ func teamScopeCond(teamColumn, employeeColumn string, scopedParam int) string {
 	return fmt.Sprintf("(NOT $%d OR %s=$%d OR %s=$%d)", scopedParam, teamColumn, scopedParam+1, employeeColumn, scopedParam+2)
 }
 
+// canReadWageOf reports whether the caller's verguetung.lesen reaches the wage
+// of an employee in team. A team scope stops at the own team, and a team lead
+// without a team reaches nobody, not even the employees without one.
+func canReadWageOf(c *Caller, team string) bool {
+	switch scopeOf(c, "verguetung.lesen") {
+	case ScopeAll:
+		return true
+	case ScopeTeam:
+		return team != "" && team == c.Team
+	}
+	return false
+}
+
 // ownOnly reports whether permission confines the caller to the employee or
 // client their login is linked to.
 func ownOnly(c *Caller, permission string) bool {

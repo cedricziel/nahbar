@@ -2,10 +2,12 @@ package api
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5"
 )
 
 // Wage is one entry of an employee's wage history. An amount is in cents.
@@ -34,7 +36,8 @@ func positive(v *int) *int {
 // to null for those without one. Callers without verguetung.lesen leave the
 // employees untouched, so the key stays out of their answer.
 func (s *Server) currentWages(r *http.Request, items []Employee) error {
-	if !can(claimsFrom(r.Context()), "verguetung.lesen") || len(items) == 0 {
+	c := claimsFrom(r.Context())
+	if !can(c, "verguetung.lesen") || len(items) == 0 {
 		return nil
 	}
 	ids := make([]string, len(items))
@@ -69,6 +72,9 @@ func (s *Server) currentWages(r *http.Request, items []Employee) error {
 		return err
 	}
 	for i := range items {
+		if !canReadWageOf(c, items[i].Team) {
+			continue
+		}
 		items[i].CurrentWage = json.RawMessage("null")
 		if raw, ok := byEmployee[items[i].ID]; ok {
 			items[i].CurrentWage = raw
@@ -83,14 +89,18 @@ func (s *Server) listWages(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "employee not found")
 		return
 	}
-	var found bool
-	if err := s.q(r).QueryRow(r.Context(), `SELECT EXISTS(SELECT 1 FROM employees WHERE tenant_id=$1 AND id=$2)`,
-		claimsFrom(r.Context()).TenantID, id).Scan(&found); err != nil {
+	var team string
+	if err := s.q(r).QueryRow(r.Context(), `SELECT team FROM employees WHERE tenant_id=$1 AND id=$2`,
+		claimsFrom(r.Context()).TenantID, id).Scan(&team); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			fail(w, http.StatusNotFound, "employee not found")
+			return
+		}
 		fail(w, http.StatusInternalServerError, "could not load wages")
 		return
 	}
-	if !found {
-		fail(w, http.StatusNotFound, "employee not found")
+	if !canReadWageOf(claimsFrom(r.Context()), team) {
+		fail(w, http.StatusForbidden, "not allowed for this role")
 		return
 	}
 	rows, err := s.q(r).Query(r.Context(), `

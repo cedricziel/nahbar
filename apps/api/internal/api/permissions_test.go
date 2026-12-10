@@ -96,7 +96,7 @@ var legacyRoutes = []legacyRoute{
 	{"GET", "/employees/{id}/documents/{documentId}", officePDL, "personalakte.lesen"},
 	{"PUT", "/employees/{id}/documents/{documentId}", officeOnly, "personalakte.bearbeiten"},
 	{"DELETE", "/employees/{id}/documents/{documentId}", officeOnly, "personalakte.bearbeiten"},
-	{"GET", "/employees/{id}/wages", officeOnly, "verguetung.lesen"},
+	{"GET", "/employees/{id}/wages", officePDLTeamlead, "verguetung.lesen"},
 	{"POST", "/employees/{id}/wages", officeOnly, "verguetung.bearbeiten"},
 	{"DELETE", "/employees/{id}/wages/{wageId}", officeOnly, "verguetung.bearbeiten"},
 	{"GET", "/employees/{id}/export", officePDL, "datenschutz.verwalten"},
@@ -415,6 +415,53 @@ func TestPersonnelPermissionsPerRoleTemplate(t *testing.T) {
 	for _, key := range []string{"personalakte.lesen", "personalakte.bearbeiten"} {
 		if permissionByKey[key].Module != "kern" {
 			t.Errorf("%s belongs to module %q, want kern", key, permissionByKey[key].Module)
+		}
+	}
+}
+
+// Story: lohn-und-befristung: PDL sieht alle Löhne
+// Story: lohn-und-befristung: Teamleitung sieht die Löhne ihres Teams
+func TestWageReadingPerRoleTemplateAndItsScopes(t *testing.T) {
+	for role, want := range map[string]Scope{
+		"buero": ScopeAll, "geschaeftsfuehrung": ScopeAll, "verwaltung": ScopeAll,
+		"pdl": ScopeAll, "teamleitung": ScopeTeam, "betreuungskraft": ScopeNone, "kunde": ScopeNone,
+	} {
+		if got := effectiveGrants(role).scope("verguetung.lesen"); got != want {
+			t.Errorf("%s reads wages at scope %v, want %v", role, got, want)
+		}
+	}
+	if !containsScope(permissionByKey["verguetung.lesen"].Scopes, ScopeTeam) || permissionByKey["verguetung.bearbeiten"].scoped() {
+		t.Error("verguetung.lesen must offer the scope Eigene Teams and verguetung.bearbeiten none")
+	}
+	if _, _, err := parseGrant("verguetung.lesen:team"); err != nil {
+		t.Errorf("verguetung.lesen:team refused: %v", err)
+	}
+	if _, _, err := parseGrant("verguetung.bearbeiten:team"); err == nil {
+		t.Error("verguetung.bearbeiten:team accepted")
+	}
+	if _, scope, err := parseGrant("verguetung.lesen"); err != nil || scope != ScopeAll {
+		t.Errorf("a stored verguetung.lesen reads as %v, %v; want alle", scope, err)
+	}
+}
+
+func TestWageReadableOfAnEmployeeFollowsTheScope(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		grant Scope
+		team  string
+		of    string
+		want  bool
+	}{
+		{"all reaches every team", ScopeAll, "A", "B", true},
+		{"all reaches a team-less employee", ScopeAll, "", "", true},
+		{"team reaches the own team", ScopeTeam, "A", "A", true},
+		{"team stops at another team", ScopeTeam, "A", "B", false},
+		{"team without a team reaches nobody", ScopeTeam, "", "", false},
+		{"nothing reaches nobody", ScopeNone, "A", "A", false},
+	} {
+		c := &Caller{Team: tc.team, Grants: Grants{"verguetung.lesen": tc.grant}}
+		if got := canReadWageOf(c, tc.of); got != tc.want {
+			t.Errorf("%s: %v, want %v", tc.name, got, tc.want)
 		}
 	}
 }

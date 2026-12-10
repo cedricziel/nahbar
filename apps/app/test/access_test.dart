@@ -42,6 +42,30 @@ void main() {
     expect(pdl.canChangeFor('dienstplan.bearbeiten', 'Team Süd'), isTrue);
   });
 
+  test('wages reach every team for the PDL and the own team for a lead', () {
+    Access role(String team, String key) => Access.fromJson({
+      'kind': 'personal',
+      'team': team,
+      'permissions': systemRolePermissions(key),
+      'modules': const ['kern'],
+    });
+    final lead = role('Team Nord', 'teamleitung');
+    final pdl = role('Team Nord', 'pdl');
+
+    expect(lead.canChangeFor('verguetung.lesen', 'Team Nord'), isTrue);
+    expect(lead.canChangeFor('verguetung.lesen', 'Team Süd'), isFalse);
+    expect(
+      role('', 'teamleitung').canChangeFor('verguetung.lesen', ''),
+      isFalse,
+    );
+    expect(pdl.canChangeFor('verguetung.lesen', 'Team Süd'), isTrue);
+    expect(pdl.can('verguetung.bearbeiten'), isFalse);
+    expect(
+      role('Team Nord', 'betreuungskraft').can('verguetung.lesen'),
+      isFalse,
+    );
+  });
+
   test('a lead without a team changes nothing, the demo has no team', () {
     final noTeam = Access.fromJson(const {
       'kind': 'personal',
