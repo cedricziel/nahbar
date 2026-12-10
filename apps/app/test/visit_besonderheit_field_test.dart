@@ -256,6 +256,41 @@ void main() {
       expect(sent.headers['Idempotency-Key'], queued.key);
     });
 
+    // Story: einsatz-besonderheit: Arztfahrt ohne Netz
+    testWidgets('a check-out with Besonderheit without a network waits and '
+        'reaches the server afterwards', (tester) async {
+      final backend = AttachmentBackend();
+      appState = (await tester.runAsync(() => signedIn(backend)))!;
+      backend.up = false;
+      await tester.runAsync(
+        () => appState.completeVisit('v1', notes: 'Arztfahrt'),
+      );
+      expect(appState.pendingSync, 1);
+
+      tester.view.physicalSize = const Size(320, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final router = createRouter('/field');
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        MaterialApp.router(theme: buildNahbarTheme(), routerConfig: router),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('1 Erfassung wartet auf Verbindung'), findsOneWidget);
+
+      backend.up = true;
+      await tester.runAsync(appState.syncNow);
+      await tester.pumpAndSettle();
+
+      expect(appState.pendingSync, 0);
+      expect(
+        (backend.checkouts.single.data as Map<String, dynamic>)['notes'],
+        'Arztfahrt',
+      );
+      expect(backend.notes, 'Arztfahrt');
+      expect(find.textContaining('wartet auf'), findsNothing);
+    });
+
     testWidgets('a refused Besonderheit is listed with its text', (
       tester,
     ) async {

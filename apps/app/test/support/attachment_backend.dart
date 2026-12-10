@@ -111,6 +111,8 @@ class AttachmentBackend {
     } else if (request.path == '/visits/v1/checkout') {
       checkouts.add(request);
       status = 'completed';
+      notes =
+          (request.data as Map<String, dynamic>)['notes'] as String? ?? notes;
       body = visit();
     } else if (request.path == '/visits/v1') {
       body = visit();

@@ -28,3 +28,4 @@ Unter dem Zeitstrahl MUST eine Tabelle je Einsatz die Spalten Betreuungskraft, K
 - **GIVEN** an Petras Einsatz bei Frau Meier steht „Arztfahrt“ vom Büro und „Arzttermin verschoben, nur Apotheke“ von Petra, ihr Einsatz bei Herrn Krause hat keine Besonderheit
 - **WHEN** Nicole die Tabelle ansieht
 - **THEN** zeigt die Zeile Frau Meier in der Spalte Besonderheit „Arztfahrt · Arzttermin verschoben, nur Apotheke“, die Zeile Herr Krause ist dort leer, und die Summenzeile nennt 1 Einsatz mit Besonderheit
+- **Story:** S6 AK1
