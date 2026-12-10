@@ -36,6 +36,10 @@ func (s *Server) clientArchived(r *http.Request, id string) (bool, error) {
 // without being allowed to see wages.
 const wageExportFile = "verguetung.json"
 
+// personnelExportFile holds the personnel record of an employee's data access
+// export, for callers with personalakte.lesen only.
+const personnelExportFile = "personalangaben.json"
+
 // exportSection is one JSON file of a data access export. Its query takes
 // the tenant ($1) and the person ($2) and returns one JSON value.
 type exportSection struct{ file, sql string }
@@ -114,6 +118,8 @@ var exportSections = map[erasure.Kind][]exportSection{
 		{"stammdaten.json", `SELECT to_jsonb(e) FROM employees e WHERE e.tenant_id=$1 AND e.id=$2`},
 		{wageExportFile, `SELECT COALESCE(jsonb_agg(to_jsonb(w) - 'tenant_id' ORDER BY w.valid_from, w.id), '[]')
 			FROM employee_wages w WHERE w.tenant_id=$1 AND w.employee_id=$2`},
+		{personnelExportFile, `SELECT COALESCE(to_jsonb(p) - 'tenant_id', '{}'::jsonb)
+			FROM (SELECT 1) one LEFT JOIN employee_personnel p ON p.tenant_id=$1 AND p.employee_id=$2`},
 		{"zuordnungen.json", `SELECT COALESCE(jsonb_agg(to_jsonb(a) - 'notes' ORDER BY a.valid_from, a.id), '[]')
 			FROM assignments a WHERE a.tenant_id=$1 AND a.employee_id=$2`},
 		{"einsaetze.json", `SELECT COALESCE(jsonb_agg(to_jsonb(v) - 'notes' - 'team_hint' - 'signature_data' - 'photo_urls' - 'voice_note_url' - 'status_reason'
@@ -140,6 +146,7 @@ Person gespeichert hat. Der Abruf steht im Audit-Trail.
 
 *.json          Je Bereich alle gespeicherten Felder (UTF-8, JSON).
 zugaenge.json   Anmeldungen ohne Passwörter und Schlüssel.
+personalangaben.json  Personalangaben einer Kraft (nur für Zugänge mit Recht auf die Personalakte).
 hinweise.json   Hinweise, die an die Anmeldungen der Person zugestellt wurden.
 protokoll.json  Audit-Einträge zur Person und zu ihren Datensätzen.
 dokumente/      Vertragsdokumente.
@@ -179,7 +186,8 @@ func (s *Server) exportPersonalData(kind erasure.Kind) http.HandlerFunc {
 			if err != nil {
 				break
 			}
-			if sec.file == wageExportFile && !can(c, "verguetung.lesen") {
+			if sec.file == wageExportFile && !can(c, "verguetung.lesen") ||
+				sec.file == personnelExportFile && !can(c, "personalakte.lesen") {
 				continue
 			}
 			var doc []byte
