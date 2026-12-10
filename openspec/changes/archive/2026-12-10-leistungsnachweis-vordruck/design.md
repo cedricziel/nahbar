@@ -22,7 +22,7 @@ Keine Migration, keine Konfiguration; der Hive-Compose-Stack bleibt unverändert
 
 Der Nachweis enthält dieselben Daten wie bisher plus das abgeleitete Kürzel. Er wird bei jedem Abruf erzeugt; für festgeschriebene Rechnungen gilt die Aufbewahrung der Änderung `festgeschriebene-rechnungen` (zehn Jahre).
 
-## Offene Fragen an Matthias
+## Antworten von Matthias (10.12.2026)
 
-- Darf die Unterschriftszeile der Einrichtung entfallen, oder verlangt eine Pflegekasse sie?
-- Gibt es Leistungen nach § 45a SGB XI (Umwandlungsanspruch), die als eigene Vertragsart im Kopf stehen müssen?
+- Unterschriftszeile der Einrichtung (A11): Sie bleibt; sie flankiert die Freigabe des Leistungsnachweises bei der Abrechnung.
+- § 45a als eigene Vertragsart (A3): Nein. Die Vertragsgrundlage muss aber auf Leistungsnachweis und Rechnung stehen; das regelt die Change `vertragsgrundlage-auf-rechnung`.
