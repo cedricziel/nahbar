@@ -717,6 +717,7 @@ Invoice invoiceFromJson(Json row) => Invoice(
   splitInvoiceId: row.optionalText('splitInvoiceId'),
   splitInvoiceNumber: row.optionalText('splitInvoiceNumber'),
   splitFromInvoiceId: row.optionalText('splitFromInvoiceId'),
+  contractBasis: _strings(row['contractBasis']),
 );
 
 DunningBlock? _dunningBlockFromJson(Object? raw) {
