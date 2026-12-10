@@ -1,6 +1,7 @@
 package api
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
@@ -196,5 +197,27 @@ func TestInvoiceBeforeTheAddonStaysUnchanged(t *testing.T) {
 	}
 	if got := e.scalar(t, `SELECT COALESCE(addon_cents::text, '-') FROM visits WHERE invoice_id=$1`, before["id"]); got != "-" {
 		t.Fatalf("visit add-on = %s, want none", got)
+	}
+}
+
+// Story: anfahrtspauschale: Pauschale im Rechnungs-PDF
+func TestInvoicePDFShowsTheCountOfAFlatLine(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	flat := e.addFlatService(t, fx, "AP", 500)
+	for i := 0; i < 4; i++ {
+		e.addFlatVisit(t, fx, flat, march.AddDate(0, 0, i), 30+i*20, 500)
+	}
+	invoice := e.billMarch(t, fx)
+
+	text := e.pdfText(t, "/api/v1/invoices/"+invoice["id"].(string)+"/pdf", fx.Tokens["office"])
+
+	for _, want := range []string{"Anfahrtspauschale AP", "4 Einsätze", "5,00 € / Einsatz", "20,00"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("invoice PDF lacks %q\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "Std.") {
+		t.Errorf("invoice PDF shows hours for the flat line\n%s", text)
 	}
 }

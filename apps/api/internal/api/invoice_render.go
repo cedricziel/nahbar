@@ -22,12 +22,16 @@ func (e actionEnv) renderInvoice(inv Invoice) ([]byte, error) {
 	}
 	docLines := make([]pdf.Line, 0, len(lines))
 	for _, l := range lines {
-		docLines = append(docLines, pdf.Line{
+		line := pdf.Line{
 			Description:    l.Description,
 			Hours:          float64(l.QuantityMinutes) / 60.0,
 			UnitPriceCents: l.UnitPriceCents,
 			AmountCents:    l.AmountCents,
-		})
+		}
+		if l.Quantity != nil {
+			line.Flat, line.Visits = true, *l.Quantity
+		}
+		docLines = append(docLines, line)
 	}
 	invDate := ""
 	if inv.IssuedAt != nil {
