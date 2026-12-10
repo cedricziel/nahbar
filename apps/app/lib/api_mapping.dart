@@ -2,6 +2,7 @@ import 'package:intl/intl.dart';
 
 import 'care_demand_model.dart';
 import 'client_absence_model.dart';
+import 'client_addon_price_model.dart';
 import 'client_intake_model.dart';
 import 'contract_decision_model.dart';
 import 'models.dart';
@@ -909,6 +910,30 @@ ClientAbsence clientAbsenceFromJson(Json row) => ClientAbsence(
   end: row.day('endDate'),
   reason: row.text('reason'),
 );
+
+ClientAddonPrice clientAddonPriceFromJson(Json row) => ClientAddonPrice(
+  id: row.text('id'),
+  serviceTypeId: row.text('serviceTypeId'),
+  serviceTypeName: row.text('serviceTypeName'),
+  amountCents: row.integer('amountCents'),
+  validFrom: row.day('validFrom'),
+  validTo: row.optionalDay('validTo'),
+  note: row.text('note'),
+);
+
+Json clientAddonPriceToJson({
+  required String serviceTypeId,
+  required int amountCents,
+  required DateTime validFrom,
+  DateTime? validTo,
+  required String note,
+}) => {
+  'serviceTypeId': serviceTypeId,
+  'amountCents': amountCents,
+  'validFrom': apiDate(validFrom),
+  'validTo': _optionalDate(validTo),
+  'note': note,
+};
 
 ClientAbsenceResult clientAbsenceResultFromJson(Json row) =>
     ClientAbsenceResult(

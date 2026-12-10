@@ -22,6 +22,7 @@ import 'modules_model.dart';
 import 'roles_model.dart';
 import 'billing_run_model.dart';
 import 'client_absence_model.dart';
+import 'client_addon_price_model.dart';
 import 'contract_decision_model.dart';
 import 'notice_model.dart';
 import 'open_demand_model.dart';
@@ -661,6 +662,56 @@ class ApiClient {
   ) async => clientAbsenceResultFromJson(
     await _request('/clients/$clientId/absences/$id', method: 'DELETE'),
   );
+
+  Future<List<ClientAddonPrice>> clientAddonPrices(String clientId) =>
+      _list('/clients/$clientId/addon-prices', clientAddonPriceFromJson);
+
+  /// Agrees an own amount per visit for a flat add-on of the client. An
+  /// overlapping period is refused with an [ApiError] on `validFrom`.
+  Future<ClientAddonPrice> createClientAddonPrice(
+    String clientId, {
+    required String serviceTypeId,
+    required int amountCents,
+    required DateTime validFrom,
+    DateTime? validTo,
+    required String note,
+  }) async => clientAddonPriceFromJson(
+    await _request(
+      '/clients/$clientId/addon-prices',
+      data: clientAddonPriceToJson(
+        serviceTypeId: serviceTypeId,
+        amountCents: amountCents,
+        validFrom: validFrom,
+        validTo: validTo,
+        note: note,
+      ),
+    ),
+  );
+
+  Future<ClientAddonPrice> updateClientAddonPrice(
+    String clientId,
+    String id, {
+    required String serviceTypeId,
+    required int amountCents,
+    required DateTime validFrom,
+    DateTime? validTo,
+    required String note,
+  }) async => clientAddonPriceFromJson(
+    await _request(
+      '/clients/$clientId/addon-prices/$id',
+      method: 'PUT',
+      data: clientAddonPriceToJson(
+        serviceTypeId: serviceTypeId,
+        amountCents: amountCents,
+        validFrom: validFrom,
+        validTo: validTo,
+        note: note,
+      ),
+    ),
+  );
+
+  Future<void> deleteClientAddonPrice(String clientId, String id) =>
+      _delete('/clients/$clientId/addon-prices/$id');
 
   /// The year's vacation figures of one employee (current year by default).
   Future<VacationBalance> vacationBalance(

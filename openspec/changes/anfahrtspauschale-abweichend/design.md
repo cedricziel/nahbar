@@ -30,4 +30,4 @@ Die Vereinbarung ist eine Abrechnungsgrundlage des Kunden und folgt der Aufbewah
 ## Tests
 
 - Journey-Test: `TestJourneyAnfahrtspauschaleAbweichend` in `apps/api/internal/e2etest/journey_anfahrtspauschale_abweichend_test.go`: Matthias legt für Herrn Meier 2,50 € fest, Petra leistet bei beiden Meiers Einsätze, Nicole rechnet ab; die Rechnungen, das PDF, der Leistungsnachweis und das Budgetkonto von Herrn Meier zeigen 2,50 €, die von Frau Meier 5,00 €.
-- Pending-Story-Tests: `apps/api/internal/e2etest/story_anfahrtspauschale_abweichend_test.go` und `apps/app/integration_test/anfahrtspauschale_abweichend_test.dart`.
+- Story-Tests: im Go-Teil in `apps/api/internal/api/client_addon_price_integration_test.go` und `client_addon_price_billing_integration_test.go`, in der App in `apps/app/test/client_addon_prices_test.dart` (Widget-Tests bei 320 px und 1280 px gegen eine Fake-API, ohne die Chrome-Läufe der `integration_test`-Stories).

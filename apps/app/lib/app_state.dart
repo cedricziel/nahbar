@@ -11,6 +11,7 @@ import 'changes_model.dart';
 import 'billing_run_model.dart';
 import 'care_proof_model.dart';
 import 'client_absence_model.dart';
+import 'client_addon_price_model.dart';
 import 'client_intake_model.dart';
 import 'demo_data.dart';
 import 'device_files.dart';
@@ -904,6 +905,139 @@ class AppState extends ChangeNotifier implements ImportService {
     await refresh();
     return result;
   }
+
+  final Map<String, List<ClientAddonPrice>> _clientAddonPrices = {};
+
+  /// The agreed add-on amounts of the client, newest period first, loaded by
+  /// [loadClientAddonPrices].
+  List<ClientAddonPrice> clientAddonPricesOf(String clientId) =>
+      List.unmodifiable(_clientAddonPrices[clientId] ?? const []);
+
+  void _sortAddonPrices(String clientId) => _clientAddonPrices[clientId]?.sort(
+    (a, b) => b.validFrom.compareTo(a.validFrom),
+  );
+
+  Future<void> loadClientAddonPrices(String clientId) async {
+    if (!connected) return;
+    await _save(
+      'client-addon-prices-$clientId',
+      () => _api.clientAddonPrices(clientId),
+      (items) => _clientAddonPrices[clientId] = items,
+    );
+  }
+
+  /// Agrees an own amount per visit of [client] for the flat add-on
+  /// [serviceTypeId]. An overlapping period is refused with an [ApiError].
+  Future<void> addClientAddonPrice(
+    Client client, {
+    required String serviceTypeId,
+    required int amountCents,
+    required DateTime validFrom,
+    DateTime? validTo,
+    required String note,
+  }) async {
+    void add(ClientAddonPrice created) {
+      (_clientAddonPrices[client.id] ??= []).add(created);
+      _sortAddonPrices(client.id);
+    }
+
+    if (!connected) {
+      add(
+        ClientAddonPrice(
+          id: const Uuid().v4(),
+          serviceTypeId: serviceTypeId,
+          serviceTypeName: _serviceName(serviceTypeId),
+          amountCents: amountCents,
+          validFrom: validFrom,
+          validTo: validTo,
+          note: note,
+        ),
+      );
+      notifyListeners();
+      return;
+    }
+    await _save(
+      'client-addon-prices-${client.id}',
+      () => _api.createClientAddonPrice(
+        client.id,
+        serviceTypeId: serviceTypeId,
+        amountCents: amountCents,
+        validFrom: validFrom,
+        validTo: validTo,
+        note: note,
+      ),
+      add,
+    );
+  }
+
+  Future<void> updateClientAddonPrice(
+    Client client,
+    ClientAddonPrice price, {
+    required String serviceTypeId,
+    required int amountCents,
+    required DateTime validFrom,
+    DateTime? validTo,
+    required String note,
+  }) async {
+    void replace(ClientAddonPrice changed) {
+      _replace(
+        _clientAddonPrices[client.id] ??= [],
+        (p) => p.id == price.id,
+        changed,
+      );
+      _sortAddonPrices(client.id);
+    }
+
+    if (!connected) {
+      replace(
+        ClientAddonPrice(
+          id: price.id,
+          serviceTypeId: serviceTypeId,
+          serviceTypeName: _serviceName(serviceTypeId),
+          amountCents: amountCents,
+          validFrom: validFrom,
+          validTo: validTo,
+          note: note,
+        ),
+      );
+      notifyListeners();
+      return;
+    }
+    await _save(
+      'client-addon-prices-${client.id}',
+      () => _api.updateClientAddonPrice(
+        client.id,
+        price.id,
+        serviceTypeId: serviceTypeId,
+        amountCents: amountCents,
+        validFrom: validFrom,
+        validTo: validTo,
+        note: note,
+      ),
+      replace,
+    );
+  }
+
+  Future<void> removeClientAddonPrice(
+    Client client,
+    ClientAddonPrice price,
+  ) async {
+    void remove(void _) =>
+        _clientAddonPrices[client.id]?.removeWhere((p) => p.id == price.id);
+    if (!connected) {
+      remove(null);
+      notifyListeners();
+      return;
+    }
+    await _save(
+      'client-addon-prices-${client.id}',
+      () => _api.deleteClientAddonPrice(client.id, price.id),
+      remove,
+    );
+  }
+
+  String _serviceName(String id) =>
+      serviceTypes.where((s) => s.id == id).firstOrNull?.name ?? '';
 
   late final List<Invoice> invoices = demoInvoices(clients);
   final List<Trip> trips = demoTrips();
