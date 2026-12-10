@@ -22,10 +22,10 @@ Kann bei Bedarf in 2a (`widgets.dart`) und 2b (übrige Heimatdateien) geteilt we
 
 ## 3. Prüfung in CI
 
-- [ ] 3.1 `test/inventory_test.dart`: Inventar aus `.claude/skills/ui-components/SKILL.md` gegen Katalog, Ausnahmeliste für `NahbarTableColumn`, `TimelineRow`, `TimelineBar`, `SollIstRow`, Mindestzahl 20; Verifikation: Szenarien „Neue Komponente ohne Anwendungsfall“, „Komponente nur im Katalog“, „Begleittyp“ und „Inventar nicht lesbar“ als Tests mit präparierten Inventartexten
-- [ ] 3.2 `test/render_test.dart`: jeder Anwendungsfall bei 320 × 640, 800 × 800 und 1280 × 800, Fehler und Überlauf lassen ihn scheitern; Verifikation: ein absichtlich überlaufender Anwendungsfall lässt den Test lokal scheitern (nicht committet), alle echten bestehen
-- [ ] 3.3 Job `widgetbook` in `.github/workflows/ci.yml` (Flutter 3.50.1, analyze, test, `flutter build web --release --no-web-resources-cdn --dart-define=API_URL=https://api.invalid/api/v1 --dart-define=OTEL=false`); Verifikation: der Job läuft im PR grün und scheitert in einem Probe-Commit ohne Anwendungsfall für eine Inventarkomponente
-- [ ] 3.4 Regel im Skill `ui-components`: Jede neue oder geänderte Inventarkomponente braucht im selben PR einen Anwendungsfall je Variante in `apps/widgetbook`; Eintrag in der Review-Checkliste; Verifikation: der Skill nennt Pfad, Startbefehl `cd apps/widgetbook && flutter run -d chrome` und Regel, `openspec validate --all` besteht
+- [x] 3.1 `test/inventory_test.dart`: Inventar aus `.claude/skills/ui-components/SKILL.md` gegen Katalog, Ausnahmeliste für `NahbarTableColumn`, `TimelineRow`, `TimelineBar`, `SollIstRow`, Mindestzahl 20; Verifikation: Szenarien „Neue Komponente ohne Anwendungsfall“, „Komponente nur im Katalog“, „Begleittyp“ und „Inventar nicht lesbar“ als Tests mit präparierten Inventartexten
+- [x] 3.2 `test/render_test.dart`: jeder Anwendungsfall bei 320 × 640, 800 × 800 und 1280 × 800, Fehler und Überlauf lassen ihn scheitern; Verifikation: ein absichtlich überlaufender Anwendungsfall lässt den Test lokal scheitern (nicht committet), alle echten bestehen
+- [x] 3.3 Job `widgetbook` in `.github/workflows/ci.yml` (Flutter 3.50.1, analyze, test, `flutter build web --release --no-web-resources-cdn --dart-define=API_URL=https://api.invalid/api/v1 --dart-define=OTEL=false`); Verifikation: der Job läuft im PR grün und scheitert in einem Probe-Commit ohne Anwendungsfall für eine Inventarkomponente
+- [x] 3.4 Regel im Skill `ui-components`: Jede neue oder geänderte Inventarkomponente braucht im selben PR einen Anwendungsfall je Variante in `apps/widgetbook`; Eintrag in der Review-Checkliste; Verifikation: der Skill nennt Pfad, Startbefehl `cd apps/widgetbook && flutter run -d chrome` und Regel, `openspec validate --all` besteht
 
 ## 4. Veröffentlichung im Handbuch
 

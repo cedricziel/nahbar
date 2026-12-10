@@ -26,6 +26,8 @@ Nahbar is a monorepo: Go API in `apps/api`, Flutter app in `apps/app`, specs in
   dropdowns.
 - Every seamless page needs a real route (see `docs/oberflaeche.md`); dialogs
   stay dialogs only for short, focused decisions.
+- A new or changed inventory component gets a use case per variant in
+  `apps/widgetbook` in the same PR; CI compares the inventory with the catalog.
 - Colours, text styles, breakpoints and date formats come from `theme.dart`,
   `models.dart` and `api_mapping.dart`. The budgets in
   `apps/app/test/design_system_lint_test.dart` may only shrink; add a rule when
