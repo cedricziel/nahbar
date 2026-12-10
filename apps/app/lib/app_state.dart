@@ -282,7 +282,10 @@ class AppState extends ChangeNotifier implements ImportService {
           }),
         ),
       // Settings show the master data; invoices need the bank details.
-      if (!client && (mayOpen(access, '/settings') || readsBankDetails))
+      if (!client &&
+          (mayOpen(access, '/settings') ||
+              readsBankDetails ||
+              can('mitarbeitende.bearbeiten')))
         _api.tenantSettings().then(
           (settings) => updates.add(() {
             tenantProfile = settings.profile;
@@ -1922,6 +1925,31 @@ class AppState extends ChangeNotifier implements ImportService {
       return;
     }
     await _save('tenant-profile', () => _api.saveTenantProfile(profile), apply);
+  }
+
+  /// Sets the full-time weekly hours of the tenant. The API allows 10 to 48
+  /// hours; a refusal is thrown as [ApiError].
+  Future<void> saveFullTimeHours(double hours) async {
+    TenantProfile withHours(TenantProfile base) => TenantProfile(
+      name: base.name,
+      slug: base.slug,
+      street: base.street,
+      zip: base.zip,
+      city: base.city,
+      phone: base.phone,
+      email: base.email,
+      fullTimeWeeklyHours: hours,
+    );
+    if (!connected) {
+      tenantProfile = withHours(tenantProfile);
+      notifyListeners();
+      return;
+    }
+    await _save(
+      'full-time-hours',
+      () => _api.saveFullTimeHours(hours),
+      (saved) => tenantProfile = saved,
+    );
   }
 
   /// Stores the details printed on invoices and dunning letters. The API

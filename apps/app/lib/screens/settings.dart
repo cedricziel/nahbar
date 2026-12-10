@@ -55,7 +55,16 @@ enum SettingsSection {
     webhooks => const SingleChildScrollView(child: WebhooksCard()),
     services => _ServicesTab(),
     payers => _PayersTab(),
-    tenant => const SingleChildScrollView(child: TenantProfileCard()),
+    tenant => const SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TenantProfileCard(),
+          SizedBox(height: 16),
+          FullTimeHoursCard(),
+        ],
+      ),
+    ),
     billing => const SingleChildScrollView(child: BillingDetailsCard()),
     mileage => const SingleChildScrollView(child: MileageRateCard()),
     dunning => const SingleChildScrollView(child: DunningFeesCard()),

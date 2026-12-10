@@ -427,7 +427,7 @@ class EmployeeDetailPage extends StatelessWidget {
                               ),
                             ),
                             Text(
-                              '${e.team} · ${e.employmentLabel} · ${e.weeklyHours.toStringAsFixed(0)} h/Woche',
+                              '${e.team} · ${e.employmentLabel} · ${weeklyHoursWithShare(e.weeklyHours, appState.tenantProfile.fullTimeWeeklyHours)}/Woche',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: AppText.small,

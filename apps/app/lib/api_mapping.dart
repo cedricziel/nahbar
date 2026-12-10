@@ -237,6 +237,8 @@ Json employeeToJson(Employee employee) => {
   'lastName': employee.lastName,
   'email': employee.email,
   'employmentType': employee.employmentType,
+  'honorary': employee.employmentType == 'honorary',
+  'minijob': employee.employmentType == 'minijob',
   'weeklyHours': employee.weeklyHours,
   'vacationDays': employee.vacationDays,
   'vacationCarryover': employee.vacationCarryover,
@@ -649,6 +651,8 @@ TenantProfile tenantProfileFromJson(Json row) => TenantProfile(
   city: row.text('city'),
   phone: row.text('phone'),
   email: row.text('email'),
+  fullTimeWeeklyHours:
+      (row['fullTimeWeeklyHours'] as num?)?.toDouble() ?? defaultFullTimeHours,
 );
 
 BillingDetails billingDetailsFromJson(Json row) => BillingDetails(
