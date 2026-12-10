@@ -127,6 +127,8 @@ var routes = []route{
 	{Method: "GET", Pattern: "/api/v1/employees/{id}", Kind: "employee"},
 	{Method: "PUT", Pattern: "/api/v1/employees/{id}", Roles: officePDL, Kind: "employee"},
 	{Method: "GET", Pattern: "/api/v1/employees/{id}/wages", Roles: officePDLTeamlead, Kind: "employee"},
+	{Method: "POST", Pattern: "/api/v1/employees/{id}/contract-decision", Roles: officePDL, Kind: "employee"},
+	{Method: "GET", Pattern: "/api/v1/contract-decisions/open", Roles: officePDL},
 	{Method: "POST", Pattern: "/api/v1/employees/{id}/wages", Roles: office, Kind: "employee"},
 	{Method: "DELETE", Pattern: "/api/v1/employees/{id}/wages/{wageId}", Roles: office, Kind: "employee"},
 	{Method: "GET", Pattern: "/api/v1/employees/{id}/export", Roles: officePDL, Kind: "employee"},

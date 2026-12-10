@@ -69,6 +69,8 @@ func (s *Server) kernRoutes(m moduleRouter) {
 	m.post("/import/employees", "mitarbeitende.bearbeiten", s.importRunHandler("employees"))
 	m.get("/employees/{id}", "", s.getEmployee)
 	m.put("/employees/{id}", "mitarbeitende.bearbeiten", s.updateEmployee)
+	m.post("/employees/{id}/contract-decision", "mitarbeitende.bearbeiten", s.decideContract)
+	m.get("/contract-decisions/open", "mitarbeitende.bearbeiten", s.listOpenContractDecisions)
 	m.get("/employees/{id}/documents", "personalakte.lesen", s.listEmployeeDocuments)
 	m.post("/employees/{id}/documents", "personalakte.bearbeiten", s.uploadEmployeeDocument)
 	m.get("/employees/{id}/documents/{documentId}", "personalakte.lesen", s.downloadEmployeeDocument)
