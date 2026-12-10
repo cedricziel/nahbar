@@ -21,16 +21,18 @@ Map<String, dynamic> _visit(
   String client,
   String start,
   String end,
-  double hours,
-) => {
-  'assignmentId': 'a-$client',
-  'visitId': null,
+  double hours, {
+  int interval = 1,
+  bool single = false,
+}) => {
+  'assignmentId': single ? null : 'a-$client',
+  'visitId': single ? 'v-$client' : null,
   'clientId': 'c-$client',
   'clientName': client,
   'start': start,
   'end': end,
   'hours': hours,
-  'intervalWeeks': 1,
+  'intervalWeeks': interval,
   'pairedWith': null,
 };
 
@@ -290,6 +292,10 @@ Future<void> _pump(
             now: () => now ?? DateTime(2026, 12, 10),
           ),
         ),
+      ),
+      GoRoute(
+        path: '/schedule',
+        builder: (_, state) => Scaffold(body: Text('ZIEL ${state.uri}')),
       ),
       GoRoute(
         path: '/utilization/two-weeks',
@@ -740,6 +746,222 @@ void main() {
         env.requests.any((r) => r.path == '/utilization/board/suggestions'),
         isFalse,
       );
+    });
+  });
+
+  group('moving a series', () {
+    final petraWithout = _row(
+      'p1',
+      'Petra Pfeiffer',
+      soll: 20,
+      a: 15,
+      b: 15,
+      level: 'under',
+      plusMinus: -10,
+    );
+    final sandraWith = _row(
+      's1',
+      'Sandra Sommer',
+      soll: 20,
+      a: 22.5,
+      b: 22,
+      level: 'over',
+      plusMinus: 4.5,
+      visitsA: {
+        4: [_visit('Frau Meier', '08:00', '10:00', 2)],
+      },
+    );
+
+    Future<_Env> connect({
+      List<Map<String, dynamic>>? rows,
+      bool fortnightly = false,
+    }) async {
+      final petra = fortnightly
+          ? _row(
+              'p1',
+              'Petra Pfeiffer',
+              soll: 20,
+              a: 17,
+              b: 17,
+              level: 'under',
+              plusMinus: -6,
+              visitsA: {
+                2: [_visit('Frau Meier', '08:00', '10:00', 2, interval: 2)],
+              },
+            )
+          : _petra;
+      return _connect(
+        rows: rows ?? [petra, _sandra, _melanie],
+        answer: (request) => switch ((request.method, request.path)) {
+          ('POST', '/assignments/a-Frau Meier/split') => {
+            'warnings': <String>['Sandra hat in dieser Woche schon 22 Std.'],
+            'board': {
+              'rows': [petraWithout, sandraWith],
+              'demand': <Map<String, dynamic>>[],
+              'hiddenWeekendVisits': 0,
+            },
+          },
+          _ => null,
+        },
+      );
+    }
+
+    Future<void> dragEntryOnto(WidgetTester tester, String cell) async {
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byKey(const Key('entry-p1-a-2-a-Frau Meier'))),
+      );
+      await tester.pump();
+      await gesture.moveBy(const Offset(0, 40));
+      await tester.pump();
+      await gesture.moveTo(tester.getCenter(find.byKey(Key(cell))));
+      await tester.pump();
+      await gesture.up();
+      await tester.pumpAndSettle();
+    }
+
+    int boardLoads(_Env env) => env.requests
+        .where((r) => r.path == '/utilization/board' && r.method == 'GET')
+        .length;
+
+    // Story: auslastungsplanung: Eine Serie auf einen anderen Tag oder eine andere Kraft ziehen
+    testWidgets('a weekly series moves from a chosen day on', (tester) async {
+      final env = await tester.runAsync(connect) as _Env;
+      await _pump(tester, env, 1280);
+      final loads = boardLoads(env);
+
+      await dragEntryOnto(tester, 'cell-s1-a-4');
+
+      expect(find.byKey(const Key('move-bar')), findsOne);
+      expect(find.text('Frau Meier verschieben'), findsOne);
+      expect(
+        find.text(
+          'von Petra Pfeiffer, Dienstag, Woche A nach '
+          'Sandra Sommer, Donnerstag, Woche A',
+        ),
+        findsOne,
+      );
+      // The first Tuesday of the series from today on.
+      expect(find.textContaining('05.01.2027'), findsWidgets);
+
+      await tester.tap(find.byKey(const Key('move-confirm')));
+      await tester.pumpAndSettle();
+
+      final move = env.requests.lastWhere(
+        (r) => r.path == '/assignments/a-Frau Meier/split',
+      );
+      expect(move.queryParameters, {'board': '2027-01-04'});
+      expect(move.data, {
+        'from': '2027-01-05',
+        'employeeId': 's1',
+        'weekday': 4,
+      });
+      expect(find.byKey(const Key('move-bar')), findsNothing);
+      expect(
+        tester.widget<Text>(find.byKey(const Key('hours-p1'))).data,
+        'Soll 20,0 h · Ist A 15,0 h · B 15,0 h',
+      );
+      expect(
+        tester.widget<Text>(find.byKey(const Key('hours-s1'))).data,
+        'Soll 20,0 h · Ist A 22,5 h · B 22,0 h',
+      );
+      expect(find.text('⚠ Sandra hat in dieser Woche schon 22 Std.'), findsOne);
+      expect(boardLoads(env), loads);
+    });
+
+    // Story: auslastungsplanung: Eine Serie auf einen anderen Tag oder eine andere Kraft ziehen
+    testWidgets('a 14-day series keeps its start week from the cell', (
+      tester,
+    ) async {
+      final env =
+          await tester.runAsync(() => connect(fortnightly: true)) as _Env;
+      await _pump(tester, env, 1280);
+
+      await tester.tap(find.byKey(const Key('entry-p1-a-2-a-Frau Meier')));
+      await tester.pump();
+      expect(find.byKey(const Key('move-hint')), findsOne);
+      await tester.tap(find.byKey(const Key('cell-s1-a-4')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('move-confirm')));
+      await tester.pumpAndSettle();
+
+      final move = env.requests.lastWhere(
+        (r) => r.path == '/assignments/a-Frau Meier/split',
+      );
+      expect(move.data, {
+        'from': '2027-01-05',
+        'employeeId': 's1',
+        'weekday': 4,
+        'intervalWeeks': 2,
+        'anchorWeek': '2027-01-04',
+      });
+    });
+
+    // Story: auslastungsplanung: Eine Serie auf einen anderen Tag oder eine andere Kraft ziehen
+    testWidgets('cancelling leaves the series where it is', (tester) async {
+      final env = await tester.runAsync(connect) as _Env;
+      await _pump(tester, env, 1280);
+
+      await tester.tap(find.byKey(const Key('entry-p1-a-2-a-Frau Meier')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('cell-s1-a-4')));
+      await tester.pump();
+      expect(find.byKey(const Key('move-bar')), findsOne);
+
+      await tester.tap(find.byKey(const Key('move-cancel')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('move-bar')), findsNothing);
+      expect(env.requests.any((r) => r.path.endsWith('/split')), isFalse);
+    });
+
+    // Story: auslastungsplanung: Teamleitung plant nur ihr Team
+    testWidgets('an entry of another team cannot be picked up', (tester) async {
+      final env = (await tester.runAsync(
+        () => connect(
+          rows: [
+            {..._petra, 'editable': false},
+            _sandra,
+          ],
+        ),
+      ))!;
+      await _pump(tester, env, 1280);
+
+      expect(find.byKey(const Key('entry-p1-a-2-a-Frau Meier')), findsNothing);
+      expect(find.text('Frau Meier · 2,0 · 08:00–10:00'), findsOne);
+      await tester.tap(find.text('Frau Meier · 2,0 · 08:00–10:00'));
+      await tester.pump();
+
+      expect(find.byKey(const Key('move-hint')), findsNothing);
+      expect(find.byKey(const Key('move-bar')), findsNothing);
+    });
+
+    // Story: auslastungsplanung: Eine Serie auf einen anderen Tag oder eine andere Kraft ziehen
+    testWidgets('a single visit opens the schedule of its day', (tester) async {
+      final env = (await tester.runAsync(
+        () => connect(
+          rows: [
+            _row(
+              'p1',
+              'Petra Pfeiffer',
+              soll: 20,
+              a: 17,
+              b: 17,
+              level: 'under',
+              plusMinus: -6,
+              visitsA: {
+                2: [_visit('Frau Meier', '08:00', '10:00', 2, single: true)],
+              },
+            ),
+            _sandra,
+          ],
+        ),
+      ))!;
+      await _pump(tester, env, 1280);
+
+      await tester.tap(find.byKey(const Key('entry-p1-a-2-v-Frau Meier')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('ZIEL /schedule?date=2027-01-05'), findsOne);
     });
   });
 

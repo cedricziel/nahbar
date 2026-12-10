@@ -46,7 +46,7 @@ Jede Gruppe ist ein PR mit weniger als etwa 500 Zeilen.
 ## 5. Eintrag verschieben
 
 - [x] 5.1 `split` und `PUT /assignments/{id}` liefern mit `?board=` die geänderten Zeilen; Verifikation: Story-Tests „Ab einem Datum zu einer anderen Kraft“, „14-tägig in die andere Woche“, „Datum in der Vergangenheit“
-- [ ] 5.2 App: Einträge von Serien ziehbar, wenn die Zeile `editable` ist, Bestätigung „Ab wann?“ mit erstem Termin ab heute; Einzeleinsätze öffnen den Dienstplan; Verifikation: Widget-Test für Serie, Einzeleinsatz und fremdes Team
+- [x] 5.2 App: Einträge von Serien ziehbar, wenn die Zeile `editable` ist, Bestätigung „Ab wann?“ mit erstem Termin ab heute; Einzeleinsätze öffnen den Dienstplan; Verifikation: Widget-Test für Serie, Einzeleinsatz und fremdes Team
 
 ## 6. Vorschlags-API
 

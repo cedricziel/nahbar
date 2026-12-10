@@ -86,6 +86,10 @@ class _PlanningBoardPageState extends State<PlanningBoardPage> {
   List<String> _problems = const [];
   int _checkGeneration = 0;
 
+  /// An entry of a series picked up to move it, and where it was let go.
+  BoardMove? _moving;
+  BoardMoveDrop? _moveDrop;
+
   AppState get _state => widget.state ?? appState;
 
   DateTime get _weekA => weekPairStart(_query.week);
@@ -133,16 +137,57 @@ class _PlanningBoardPageState extends State<PlanningBoardPage> {
   void _pick(BoardCard card) => setState(() {
     _picked = identical(_picked, card) ? null : card;
     _drop = null;
+    _moving = null;
+    _moveDrop = null;
   });
+
+  void _pickVisit(BoardMove move) => setState(() {
+    final same =
+        _moving?.visit.assignmentId == move.visit.assignmentId &&
+        _moving?.row.employeeId == move.row.employeeId &&
+        _moving?.weekA == move.weekA &&
+        _moving?.weekday == move.weekday;
+    _moving = same ? null : move;
+    _moveDrop = null;
+    _problems = const [];
+    _picked = null;
+    _drop = null;
+  });
+
+  void _openVisit(BoardVisit visit, DateTime day) => GoRouter.maybeOf(context)
+      ?.go(
+        Uri(
+          path: '/schedule',
+          queryParameters: {'date': apiDate(day)},
+        ).toString(),
+      );
 
   void _cancel() => setState(() {
     _picked = null;
     _drop = null;
+    _moving = null;
+    _moveDrop = null;
     _check = null;
     _problems = const [];
   });
 
   void _dropOn(BoardRow row, bool weekA, int weekday) {
+    final moving = _moving;
+    final report = _report;
+    if (moving != null && report != null) {
+      setState(() {
+        _moveDrop = BoardMoveDrop(
+          move: moving,
+          row: row,
+          weekA: weekA,
+          weekday: weekday,
+          from: moving.firstDay(report.weekA, _today),
+        );
+        _moving = null;
+        _problems = const [];
+      });
+      return;
+    }
     final card = _picked;
     if (card == null) return;
     setState(() {
@@ -246,6 +291,56 @@ class _PlanningBoardPageState extends State<PlanningBoardPage> {
           warnings: answer.warnings,
           messenger: messenger,
           onAction: () => _undo(answer.series),
+        );
+      }
+    } on ApiError catch (error) {
+      if (!mounted) return;
+      final listed = error.details['conflicts'];
+      setState(() {
+        _saving = false;
+        _problems = listed is List && listed.isNotEmpty
+            ? [for (final conflict in listed) '$conflict']
+            : [error.message];
+      });
+    }
+  }
+
+  Future<void> _confirmMove() async {
+    final drop = _moveDrop;
+    final report = _report;
+    if (drop == null || report == null) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final visit = drop.move.visit;
+    setState(() {
+      _saving = true;
+      _problems = const [];
+    });
+    try {
+      final answer = await _state.moveBoardSeries(
+        visit.assignmentId!,
+        from: drop.from,
+        employeeId: drop.row.employeeId,
+        weekday: drop.weekday,
+        board: report.weekA,
+        intervalWeeks: drop.move.fortnightly ? 2 : null,
+        anchorWeek: drop.move.fortnightly
+            ? drop.anchorWeek(report.weekA)
+            : null,
+      );
+      if (!mounted) return;
+      final changes = answer?.board;
+      setState(() {
+        _saving = false;
+        _moveDrop = null;
+        if (changes != null) _report = report.withChanges(changes);
+      });
+      if (answer != null) {
+        showNotice(
+          context,
+          'Serie verschoben: ${visit.clientName} zu ${drop.row.name}.',
+          kind: NoticeKind.success,
+          warnings: answer.warnings,
+          messenger: messenger,
         );
       }
     } on ApiError catch (error) {
@@ -430,7 +525,29 @@ class _PlanningBoardPageState extends State<PlanningBoardPage> {
                   onCancel: _cancel,
                 ),
                 const SizedBox(height: AppSpacing.lg),
-              ] else if (_picked case final card?)
+              ] else if (_moveDrop case final drop?) ...[
+                MoveBar(
+                  drop: drop,
+                  today: _today,
+                  saving: _saving,
+                  problems: _problems,
+                  onFrom: (date) =>
+                      setState(() => _moveDrop = drop.withFrom(date)),
+                  onConfirm: _confirmMove,
+                  onCancel: _cancel,
+                ),
+                const SizedBox(height: AppSpacing.lg),
+              ] else if (_moving case final move?)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+                  child: Text(
+                    'Serie „${move.visit.clientName}“ aufgenommen: auf eine '
+                    'Zelle ziehen oder eine Zelle antippen. Esc bricht ab.',
+                    key: const Key('move-hint'),
+                    style: AppText.small,
+                  ),
+                )
+              else if (_picked case final card?)
                 Padding(
                   padding: const EdgeInsets.only(bottom: AppSpacing.lg),
                   child: Text(
@@ -474,7 +591,11 @@ class _PlanningBoardPageState extends State<PlanningBoardPage> {
             weekB: weekB,
             showWeekend: _showWeekend,
             picked: _picked,
+            moving: _moving,
             onDrop: _dropOn,
+            onPickVisit: _moveDrop == null && _drop == null ? _pickVisit : null,
+            onOpenVisit: _openVisit,
+            onDragEnd: _cancel,
           );
     return wide
         ? Row(
@@ -557,7 +678,9 @@ class _PlanningBoardPageState extends State<PlanningBoardPage> {
           child: DemandCard(
             card: card,
             onPlan: () => _plan(card),
-            onPick: wide && _drop == null ? () => _pick(card) : null,
+            onPick: wide && _drop == null && _moveDrop == null
+                ? () => _pick(card)
+                : null,
             picked: identical(_picked, card),
             onDragEnd: _cancel,
           ),

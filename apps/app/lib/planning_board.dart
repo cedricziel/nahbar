@@ -161,7 +161,11 @@ class PlanningBoard extends StatelessWidget {
     required this.weekB,
     this.showWeekend = false,
     this.picked,
+    this.moving,
     this.onDrop,
+    this.onPickVisit,
+    this.onOpenVisit,
+    this.onDragEnd,
   });
 
   final List<BoardRow> rows;
@@ -172,7 +176,22 @@ class PlanningBoard extends StatelessWidget {
   /// The card that was picked up; while there is one, the cells of the carers
   /// the caller may plan take it, by drop or by tap.
   final BoardCard? picked;
+
+  /// The entry of a series that was picked up to move it; the cells take it
+  /// like a card.
+  final BoardMove? moving;
   final void Function(BoardRow row, bool weekA, int weekday)? onDrop;
+
+  /// An entry of a series was picked up, by tap or drag; only called for the
+  /// rows the caller may plan.
+  final void Function(BoardMove move)? onPickVisit;
+
+  /// A single visit was tapped; it has no series to move, so the schedule of
+  /// its [day] opens.
+  final void Function(BoardVisit visit, DateTime day)? onOpenVisit;
+
+  /// Something was let go without being dropped on a cell.
+  final VoidCallback? onDragEnd;
 
   int get _days => showWeekend ? 7 : 5;
 
@@ -191,7 +210,12 @@ class PlanningBoard extends StatelessWidget {
               _BoardRowView(
                 row: row,
                 days: _days,
-                onDrop: picked == null ? null : onDrop,
+                weekA: weekA,
+                weekB: weekB,
+                onDrop: picked == null && moving == null ? null : onDrop,
+                onPickVisit: onPickVisit,
+                onOpenVisit: onOpenVisit,
+                onDragEnd: onDragEnd,
               ),
           ],
         ),
@@ -223,11 +247,25 @@ class PlanningBoard extends StatelessWidget {
 }
 
 class _BoardRowView extends StatelessWidget {
-  const _BoardRowView({required this.row, required this.days, this.onDrop});
+  const _BoardRowView({
+    required this.row,
+    required this.days,
+    required this.weekA,
+    required this.weekB,
+    this.onDrop,
+    this.onPickVisit,
+    this.onOpenVisit,
+    this.onDragEnd,
+  });
 
   final BoardRow row;
   final int days;
+  final DateTime weekA;
+  final DateTime weekB;
   final void Function(BoardRow row, bool weekA, int weekday)? onDrop;
+  final void Function(BoardMove move)? onPickVisit;
+  final void Function(BoardVisit visit, DateTime day)? onOpenVisit;
+  final VoidCallback? onDragEnd;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -256,6 +294,28 @@ class _BoardRowView extends StatelessWidget {
                         day.blocked == BoardBlock.notEmployed
                     ? null
                     : () => onDrop!(row, week, day.weekday),
+                onPick: onPickVisit == null || !row.editable
+                    ? null
+                    : (visit) => onPickVisit!(
+                        BoardMove(
+                          visit: visit,
+                          row: row,
+                          weekA: week,
+                          weekday: day.weekday,
+                        ),
+                      ),
+                onOpen: onOpenVisit == null
+                    ? null
+                    : (visit) => onOpenVisit!(
+                        visit,
+                        DateTime(
+                          (week ? weekA : weekB).year,
+                          (week ? weekA : weekB).month,
+                          (week ? weekA : weekB).day + day.weekday - 1,
+                        ),
+                      ),
+                onDragEnd: onDragEnd,
+                id: boardCellKey(row.employeeId, week, day.weekday),
                 label:
                     '${row.name}, ${_weekdayLong[day.weekday - 1]}, '
                     'Woche ${week ? 'A' : 'B'}',
@@ -319,12 +379,31 @@ class _RowHead extends StatelessWidget {
 }
 
 class _DayCell extends StatelessWidget {
-  const _DayCell({super.key, required this.day, this.onDrop, this.label = ''});
+  const _DayCell({
+    super.key,
+    required this.day,
+    this.onDrop,
+    this.onPick,
+    this.onOpen,
+    this.onDragEnd,
+    this.id = '',
+    this.label = '',
+  });
 
   final BoardDay day;
 
-  /// Takes the picked card; null while the cell takes none.
+  /// Takes the picked card or entry; null while the cell takes none.
   final VoidCallback? onDrop;
+
+  /// Picks up an entry of a series; null where the carer may not be planned.
+  final void Function(BoardVisit visit)? onPick;
+
+  /// Opens a single visit.
+  final void Function(BoardVisit visit)? onOpen;
+  final VoidCallback? onDragEnd;
+
+  /// Names the cell in the keys of its entries, see [boardCellKey].
+  final String id;
   final String label;
 
   @override
@@ -332,7 +411,7 @@ class _DayCell extends StatelessWidget {
     final cell = _cell();
     final onDrop = this.onDrop;
     if (onDrop == null) return cell;
-    return DragTarget<BoardCard>(
+    return DragTarget<Object>(
       onWillAcceptWithDetails: (_) => true,
       onAcceptWithDetails: (_) => onDrop(),
       builder: (context, candidates, _) => Semantics(
@@ -357,6 +436,56 @@ class _DayCell extends StatelessWidget {
     );
   }
 
+  /// A series can be picked up where the carer may be planned; a single visit
+  /// opens the schedule. Anything else is plain text. While something is
+  /// picked up, a tap on an entry is a tap on its cell.
+  Widget _entry(BoardVisit visit) {
+    final text = Text(visit.label, style: AppText.small);
+    final key = '${visit.assignmentId ?? visit.visitId}';
+    final pick = onPick;
+    final open = onOpen;
+    if (visit.assignmentId != null && pick != null) {
+      return Semantics(
+        button: true,
+        label: 'Serie verschieben: ${visit.label}',
+        child: InkWell(
+          key: Key('entry-$id-$key'),
+          onTap: onDrop ?? () => pick(visit),
+          child: Draggable<BoardVisit>(
+            data: visit,
+            onDragStarted: () => pick(visit),
+            onDraggableCanceled: (_, _) => onDragEnd?.call(),
+            feedback: Material(
+              color: Colors.transparent,
+              child: SizedBox(
+                width: 200,
+                child: Container(
+                  padding: const EdgeInsets.all(AppSpacing.xs),
+                  color: NahbarColors.surface,
+                  child: text,
+                ),
+              ),
+            ),
+            childWhenDragging: Opacity(opacity: 0.4, child: text),
+            child: text,
+          ),
+        ),
+      );
+    }
+    if (visit.visitId != null && open != null) {
+      return Semantics(
+        button: true,
+        label: 'Einsatz öffnen: ${visit.label}',
+        child: InkWell(
+          key: Key('entry-$id-$key'),
+          onTap: onDrop ?? () => open(visit),
+          child: text,
+        ),
+      );
+    }
+    return text;
+  }
+
   Widget _cell() {
     final blocked = day.blocked;
     return Container(
@@ -374,7 +503,7 @@ class _DayCell extends StatelessWidget {
                 for (final visit in day.visits)
                   Padding(
                     padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-                    child: Text(visit.label, style: AppText.small),
+                    child: _entry(visit),
                   ),
               ],
             ),
@@ -624,4 +753,93 @@ TimeOfDay? _clock(String text) {
   final minute = int.tryParse(parts[1]);
   if (hour == null || minute == null) return null;
   return TimeOfDay(hour: hour, minute: minute);
+}
+
+/// The confirmation of moving a series: from which day on it belongs to the
+/// carer, weekday and week of the cell. A conflict of the server stays on the
+/// bar and nothing moves.
+class MoveBar extends StatelessWidget {
+  const MoveBar({
+    super.key,
+    required this.drop,
+    required this.today,
+    required this.saving,
+    required this.problems,
+    required this.onFrom,
+    required this.onConfirm,
+    required this.onCancel,
+  });
+
+  final BoardMoveDrop drop;
+  final DateTime today;
+  final bool saving;
+  final List<String> problems;
+  final ValueChanged<DateTime> onFrom;
+  final VoidCallback onConfirm;
+  final VoidCallback onCancel;
+
+  @override
+  Widget build(BuildContext context) {
+    final visit = drop.move.visit;
+    String place(BoardRow row, bool weekA, int weekday) =>
+        '${row.name}, ${weekdayNames[weekday - 1]}, '
+        'Woche ${weekA ? 'A' : 'B'}';
+    return SectionCard(
+      key: const Key('move-bar'),
+      title: '${visit.clientName} verschieben',
+      subtitle:
+          'von ${place(drop.move.row, drop.move.weekA, drop.move.weekday)} '
+          'nach ${place(drop.row, drop.weekA, drop.weekday)}',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: AppSpacing.md,
+            runSpacing: AppSpacing.sm,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                visit.intervalWeeks == 2 ? '14-tägig' : 'wöchentlich',
+                style: AppText.small,
+              ),
+              DateField(
+                key: const Key('move-from'),
+                label: 'Ab wann?',
+                valuePrefix: 'Ab',
+                value: drop.from,
+                firstDate: today,
+                lastDate: DateTime(today.year + 2, today.month, today.day),
+                onChanged: saving
+                    ? null
+                    : (date) {
+                        if (date != null) onFrom(date);
+                      },
+              ),
+            ],
+          ),
+          for (final problem in problems) ...[
+            const SizedBox(height: AppSpacing.sm),
+            WarningNotice(problem, icon: Icons.block),
+          ],
+          const SizedBox(height: AppSpacing.md),
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
+            children: [
+              FilledButton(
+                key: const Key('move-confirm'),
+                onPressed: saving ? null : onConfirm,
+                child: Text(saving ? 'Wird verschoben …' : 'Verschieben'),
+              ),
+              OutlinedButton(
+                key: const Key('move-cancel'),
+                onPressed: saving ? null : onCancel,
+                child: const Text('Abbrechen'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 }
