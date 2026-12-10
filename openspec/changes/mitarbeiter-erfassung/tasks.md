@@ -17,7 +17,7 @@ Jeder Test wird zuerst rot geschrieben und läuft in CI.
 
 - [x] 2.1 Mitarbeiterdialog mit Kontrollkästchen Ehrenamt, Minijob und Basisqualifikation sowie der Liste weiterer Qualifikationen; Verifikation: Widget-Test bei 320 px und 1280 px, Szenarien „Basisqualifikation ankreuzen“ und „Basisqualifikation entfernen“
 - [x] 2.2 Umschalter Stunden/Prozent mit Umrechnung; Verifikation: Widget-Tests „Halbe Stelle in Prozent“ und „Krummer Anteil“
-- [ ] 2.3 Abschnitt „Personalangaben“ auf der Mitarbeiterseite, nur mit `personalakte.lesen`, Minijob-Felder nur bei Minijob; Verifikation: Widget-Tests „Personalbogen erfassen“ und „Minijob-Angaben nur bei Minijob“
+- [x] 2.3 Abschnitt „Personalangaben“ auf der Mitarbeiterseite, nur mit `personalakte.lesen`, Minijob-Felder nur bei Minijob; Verifikation: Widget-Tests „Personalbogen erfassen“ und „Minijob-Angaben nur bei Minijob“
 - [x] 2.4 Vollzeit-Wochenstunden in den Betriebsdaten; Verifikation: Widget-Test
 
 ## 3. Verifikation und Auslieferung
