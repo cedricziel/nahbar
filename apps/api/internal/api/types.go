@@ -78,6 +78,11 @@ type ServiceType struct {
 	NextValidFrom  *string `json:"nextValidFrom,omitempty"`
 	Unit           string  `json:"unit"`
 	Active         bool    `json:"active"`
+	// BillingUnit is "minutes" or "per_visit" (a flat amount per visit).
+	BillingUnit string `json:"billingUnit"`
+	// AddonServiceTypeID names the flat service every billed visit triggers.
+	AddonServiceTypeID   *string `json:"addonServiceTypeId,omitempty"`
+	AddonServiceTypeName *string `json:"addonServiceTypeName,omitempty"`
 }
 
 type Qualification struct {
