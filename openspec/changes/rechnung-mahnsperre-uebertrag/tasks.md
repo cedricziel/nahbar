@@ -25,5 +25,5 @@ Jeder Test wird zuerst rot geschrieben und läuft in CI.
 
 ## 4. Verifikation und Auslieferung
 
-- [ ] 4.1 `verify.sh --unit`, `flutter analyze --no-fatal-infos`, `flutter test` und `openspec validate --all` bestehen; `make score` sinkt nicht
+- [x] 4.1 `verify.sh --unit`, `flutter analyze --no-fatal-infos`, `flutter test` und `openspec validate --all` bestehen; `make score` sinkt nicht
 - [ ] 4.2 Deploy auf Hive durch den Orchestrator und URL melden (https://nahbar.58lab.org)
