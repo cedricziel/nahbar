@@ -36,7 +36,7 @@ and consolidate any copy into the shared implementation.
 | `PageHeader`                                       | `widgets.dart`       | Page title, subtitle, actions row; every page starts with it |
 | `SectionCard`                                      | `widgets.dart`       | Titled card with optional action; groups content             |
 | `ResponsiveTable`                                  | `widgets.dart`       | Horizontal scroll below a minimum width                      |
-| `NahbarTable` / `NahbarTableColumn`                 | `nahbar_table.dart`  | Sortable tables with filters, sticky summary, paging and CSV |
+| `NahbarTable` / `NahbarTableColumn`                 | `nahbar_table.dart`  | Sortable tables with filters, sticky summary, paging and CSV; set `group` on neighbouring columns for a heading band over them (narrow layouts prefix the label with it) |
 | `Cell`                                            | `widgets.dart`       | Flexible cell used by legacy layouts                         |
 | `MobileCard`                                       | `widgets.dart`       | List row for narrow layouts                                  |
 | `KpiCard`                                          | `widgets.dart`       | One statistic; `delta`/`footnote` are its variants, `warning` tints it as a warning and `onTap` makes it a link |
@@ -58,6 +58,8 @@ and consolidate any copy into the shared implementation.
 | `MonthStepper`                                    | `filter_bar.dart`    | Month navigation for list pages                              |
 | `WeekStepper`                                     | `filter_bar.dart`    | Week navigation (Mondays) with „Heute“ and an optional label; the schedule and the open demand use it |
 | `SuggestionDetails`                               | `widgets.dart`       | One ranked carer with reasons and soft warnings; the substitute dialog and the care demand planning use it as `SearchSelect.optionBuilder` |
+| `WeekPairStepper`                                 | `filter_bar.dart`    | Navigation by pairs of an odd and the following calendar week with „Heute“; the two-week utilization uses it |
+| `UtilizationViewSwitch`                           | `filter_bar.dart`    | Segmented switch „Monat \| Zwei Wochen“ at the top of both utilization views |
 | `FilterDropdown`                                   | `filter_bar.dart`    | Filter with a few fixed values                               |
 | `FilterSearchSelect`                               | `filter_bar.dart`    | Filter with a long or data-driven list                       |
 | `YearPlanner`                                     | `year_planner.dart`  | One row per employee, one column per day of a year under month headings; weekends and holidays shaded, absences marked U/K/S (open requests only outlined), names pinned while the days scroll, legend included; `absenceKindColor` is the colour of a kind |

@@ -26,6 +26,7 @@ import 'modules_model.dart';
 import 'roles_model.dart';
 import 'offline_queue.dart';
 import 'dashboard_model.dart';
+import 'two_weeks_model.dart';
 import 'utilization_model.dart';
 import 'visit_deviation.dart';
 import 'month_release_model.dart';
@@ -921,6 +922,13 @@ class AppState extends ChangeNotifier implements ImportService {
   /// employees in demo mode.
   Future<UtilizationReport> utilizationReport(UtilizationQuery query) async =>
       _staffApi ? _api.utilization(query) : demoUtilization(employees, query);
+
+  /// Target, planned and worked hours per carer for the pair of weeks around
+  /// [TwoWeeksQuery.week]: from the API when connected, from the local lists
+  /// in demo mode.
+  Future<TwoWeeksReport> twoWeeksReport(TwoWeeksQuery query) async => _staffApi
+      ? _api.twoWeeks(query)
+      : demoTwoWeeks(employees, assignments, query);
 
   /// The clients whose series leave their care demand open in the week of
   /// [monday]: from the API when connected, from the local lists in demo mode.

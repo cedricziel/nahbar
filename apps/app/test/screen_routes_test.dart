@@ -13,6 +13,7 @@ import 'package:nahbar/screens/dunning_fees.dart';
 import 'package:nahbar/screens/mileage_rate.dart';
 import 'package:nahbar/screens/personal_data.dart';
 import 'package:nahbar/screens/tenant_profile.dart';
+import 'package:nahbar/screens/two_weeks.dart';
 import 'package:nahbar/screens/users.dart';
 import 'package:nahbar/screens/webhooks.dart';
 import 'package:nahbar/theme.dart';
@@ -62,6 +63,11 @@ void main() {
     ('/field/week?date=2020-07-14', 'field', find.text('Woche ab 13.07.')),
     ('/field/profile', 'field', find.text('Wochenstunden')),
     ('/field/sync-conflicts', 'field', find.text('Keine Konflikte')),
+    (
+      '/utilization/two-weeks?week=2027-01-04',
+      'office',
+      find.byType(TwoWeeksPage),
+    ),
     ('/settings/users', 'office', find.byType(UsersCard)),
     ('/settings/webhooks', 'office', find.byType(WebhooksCard)),
     ('/settings/services', 'office', find.text('Leistungskatalog')),
@@ -119,6 +125,7 @@ void main() {
   });
 
   for (final (path, role, fallback) in [
+    ('/utilization/two-weeks', 'field', '/field'),
     ('/settings/users', 'field', '/field'),
     ('/settings/webhooks', 'pdl', '/dashboard'),
     ('/settings/accounting', 'teamlead', '/settings'),

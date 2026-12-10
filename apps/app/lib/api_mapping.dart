@@ -10,6 +10,7 @@ import 'series_pattern.dart';
 import 'open_demand_model.dart';
 import 'dashboard_model.dart';
 import 'employee_document_model.dart';
+import 'two_weeks_model.dart';
 import 'utilization_model.dart';
 import 'work_day_model.dart';
 
@@ -938,6 +939,33 @@ UtilizationReport utilizationReportFromJson(Json body) => UtilizationReport(
   teams: _strings(body['teams']),
   locations: _strings(body['locations']),
   calculatedAt: body.timestamp('calculatedAt'),
+);
+
+WeekHours _weekHoursFromJson(Json row) => WeekHours(
+  target: row.decimal('targetHours'),
+  planned: row.decimal('plannedHours'),
+  actual: row.decimal('actualHours'),
+);
+
+TwoWeeksReport twoWeeksReportFromJson(Json body) => TwoWeeksReport(
+  weekA: (body['weekA'] as Json).day('start'),
+  weekB: (body['weekB'] as Json).day('start'),
+  rows: [
+    for (final row in body.rows('items'))
+      TwoWeeksRow(
+        employeeId: row.text('employeeId'),
+        name: row.text('name'),
+        team: row.text('team'),
+        location: row.text('location'),
+        employmentType: row.text('employmentType'),
+        a: _weekHoursFromJson(row['a'] as Json),
+        b: _weekHoursFromJson(row['b'] as Json),
+        plannedDifference: row.decimal('plannedDifference'),
+        uneven: row['uneven'] == true,
+      ),
+  ],
+  teams: _strings(body['teams']),
+  locations: _strings(body['locations']),
 );
 
 UtilizationDetail utilizationDetailFromJson(Json body) => UtilizationDetail(

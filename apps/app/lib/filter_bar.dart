@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'models.dart';
 import 'search_select.dart';
 import 'theme.dart';
+import 'two_weeks_model.dart';
 
 /// Steps through calendar months with previous and next buttons.
 class MonthStepper extends StatelessWidget {
@@ -196,4 +197,94 @@ class FilterSearchSelect extends StatelessWidget {
       onChanged: (v) => onChanged(v ?? ''),
     ),
   );
+}
+
+/// The two ways to read the utilization.
+enum UtilizationView {
+  month('Monat'),
+  twoWeeks('Zwei Wochen');
+
+  const UtilizationView(this.label);
+  final String label;
+}
+
+/// Switches the utilization between the month and the two-week view.
+class UtilizationViewSwitch extends StatelessWidget {
+  const UtilizationViewSwitch({
+    super.key,
+    required this.view,
+    required this.onChanged,
+  });
+
+  final UtilizationView view;
+  final ValueChanged<UtilizationView> onChanged;
+
+  @override
+  Widget build(BuildContext context) => SegmentedButton<UtilizationView>(
+    key: const Key('utilization-view'),
+    showSelectedIcon: false,
+    segments: [
+      for (final v in UtilizationView.values)
+        ButtonSegment(value: v, label: Text(v.label)),
+    ],
+    selected: {view},
+    onSelectionChanged: (selection) => onChanged(selection.single),
+  );
+}
+
+/// Steps through pairs of an odd and the following calendar week with previous
+/// and next buttons and a "Heute" button; [weekA] and the value passed to
+/// [onChanged] are the Mondays of week A. The label names both weeks.
+class WeekPairStepper extends StatelessWidget {
+  const WeekPairStepper({
+    super.key,
+    required this.weekA,
+    required this.onChanged,
+    this.enabled = true,
+  });
+
+  final DateTime weekA;
+  final ValueChanged<DateTime> onChanged;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final weekB = DateTime(weekA.year, weekA.month, weekA.day + 7);
+    final sunday = DateTime(weekB.year, weekB.month, weekB.day + 6);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton(
+          key: const Key('pair-prev'),
+          tooltip: 'Vorheriges Wochenpaar',
+          onPressed: enabled ? () => onChanged(previousWeekPair(weekA)) : null,
+          icon: const Icon(Icons.chevron_left, size: AppIconSize.lg),
+        ),
+        TextButton(
+          key: const Key('pair-today'),
+          onPressed: enabled
+              ? () => onChanged(weekPairStart(DateTime.now()))
+              : null,
+          child: const Text('Heute'),
+        ),
+        IconButton(
+          key: const Key('pair-next'),
+          tooltip: 'Nächstes Wochenpaar',
+          onPressed: enabled ? () => onChanged(nextWeekPair(weekA)) : null,
+          icon: const Icon(Icons.chevron_right, size: AppIconSize.lg),
+        ),
+        Flexible(
+          child: Padding(
+            padding: const EdgeInsets.only(left: AppSpacing.sm),
+            child: Text(
+              '${calendarWeekLabel(weekA)} und ${calendarWeekLabel(weekB)} · '
+              '${dateShort(weekA)} – ${dateShort(sunday)} ${sunday.year}',
+              style: AppText.label,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }
