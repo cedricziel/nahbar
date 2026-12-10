@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -6,7 +8,31 @@ import 'package:nahbar_widgetbook/addons.dart';
 import 'package:nahbar_widgetbook/catalog.dart';
 import 'package:widgetbook/widgetbook.dart';
 
-Future<void> initCatalogTests() => initializeDateFormatting('de_DE', null);
+/// Refuses every attempt to open an HTTP connection and counts them: the
+/// catalog is public and no use case may talk to an API, even when it catches
+/// the error.
+class NetworkGuard extends HttpOverrides {
+  static int attempts = 0;
+
+  @override
+  HttpClient createHttpClient(SecurityContext? context) {
+    attempts++;
+    throw StateError('Ein Anwendungsfall öffnet eine HTTP-Verbindung.');
+  }
+
+  /// The attempts since the last call.
+  static int take() {
+    final taken = attempts;
+    attempts = 0;
+    return taken;
+  }
+}
+
+Future<void> initCatalogTests() async {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  HttpOverrides.global = NetworkGuard();
+  await initializeDateFormatting('de_DE', null);
+}
 
 /// The use case [useCaseName] of the component [componentName].
 WidgetbookUseCase findUseCase(String componentName, String useCaseName) =>
@@ -43,4 +69,9 @@ Future<void> pumpUseCase(
   );
   // Endless animations (a loading bar) never settle: step in time instead.
   await tester.pump(const Duration(milliseconds: 500));
+  expect(
+    NetworkGuard.take(),
+    0,
+    reason: 'Der Anwendungsfall "${useCase.name}" öffnet eine HTTP-Verbindung.',
+  );
 }

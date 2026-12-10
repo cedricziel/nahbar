@@ -1,7 +1,8 @@
 name: Handbook
 # The handbook is generated from the catalog, the specs and the story tests
-# (scripts/handbook.py), so a change to any of them rebuilds it. Pull requests
-# only prove that it builds; main publishes it to GitHub Pages.
+# (scripts/handbook.py), so a change to any of them rebuilds it. The component
+# catalog (apps/widgetbook) is built with it and published under /widgetbook/.
+# Pull requests only prove that both build; main publishes them to GitHub Pages.
 on:
   push:
     branches: [main]
@@ -13,6 +14,8 @@ on:
       - scripts/handbook.py
       - apps/api/internal/e2etest/**
       - apps/app/integration_test/**
+      - apps/app/lib/**
+      - apps/widgetbook/**
       - .github/workflows/pages.yml
   pull_request:
     paths:
@@ -23,6 +26,8 @@ on:
       - scripts/handbook.py
       - apps/api/internal/e2etest/**
       - apps/app/integration_test/**
+      - apps/app/lib/**
+      - apps/widgetbook/**
       - .github/workflows/pages.yml
   workflow_dispatch:
 concurrency:
@@ -34,7 +39,8 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # The Flutter setup and the web build of the catalog add a few minutes.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -47,6 +53,21 @@ jobs:
       - run: python3 -m mkdocs build --strict -f docs/handbook/mkdocs.yml
         env:
           NO_MKDOCS_2_WARNING: "1"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.1"
+          cache: true
+      - name: Build the component catalog
+        working-directory: apps/widgetbook
+        run: |
+          flutter pub get
+          flutter build web --release --no-web-resources-cdn \
+            --base-href /nahbar/widgetbook/ \
+            --dart-define=API_URL=https://api.invalid/api/v1 \
+            --dart-define=OTEL=false
+          tool/check_build.sh build/web
+      - name: Publish the catalog under /widgetbook/
+        run: cp -R apps/widgetbook/build/web .handbook/site/widgetbook
       - if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v5
         with:

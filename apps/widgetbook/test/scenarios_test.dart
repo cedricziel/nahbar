@@ -1,6 +1,9 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nahbar/widgets.dart';
+import 'package:widgetbook/widgetbook.dart';
 import 'package:nahbar_widgetbook/catalog.dart';
 
 import 'harness.dart';
@@ -101,5 +104,29 @@ void main() {
         );
       }
     }
+  });
+
+  testWidgets('Netzwerkzugriff im Anwendungsfall', (tester) async {
+    final probe = WidgetbookUseCase(
+      name: 'Probe',
+      builder: (_) {
+        try {
+          HttpClient();
+        } on StateError {
+          // A use case that swallows the refusal is still caught.
+        }
+        return const Text('Probe');
+      },
+    );
+
+    Object? failure;
+    try {
+      await pumpUseCase(tester, probe);
+    } on TestFailure catch (error) {
+      failure = error;
+    }
+
+    expect(failure.toString(), contains('"Probe" öffnet eine HTTP-Verbindung'));
+    NetworkGuard.take();
   });
 }

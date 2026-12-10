@@ -106,6 +106,8 @@ jobs:
           flutter build web --release --no-web-resources-cdn \
             --dart-define=API_URL=https://api.invalid/api/v1 \
             --dart-define=OTEL=false
+      - name: The build holds no API target and no demo login
+        run: tool/check_build.sh build/web
   stories:
     runs-on: ubuntu-latest
     timeout-minutes: 20
