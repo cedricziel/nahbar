@@ -470,6 +470,20 @@ type Visit struct {
 	employeeFirstName string
 	careHints         string
 	clientContacts    []VisitContact
+	intake            VisitIntake
+}
+
+// VisitIntake is the part of the client's Erstgespräch the field app shows
+// before a visit starts. It goes to the carer of a published visit only, with
+// the same rules as the client hints. The GP, the outpatient service, the
+// referral, the kind of insurance and the invoice e-mail never leave the office.
+type VisitIntake struct {
+	Directions  string   `json:"directions,omitempty"`
+	Tasks       []string `json:"tasks,omitempty"`
+	TasksNote   string   `json:"tasksNote,omitempty"`
+	Agreements  string   `json:"agreements,omitempty"`
+	HealthNotes []string `json:"healthNotes,omitempty"`
+	HealthNote  string   `json:"healthNote,omitempty"`
 }
 
 type Trip struct {

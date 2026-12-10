@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -128,5 +129,90 @@ func TestJourneyErstgespraech(t *testing.T) {
 			t.Fatalf("422 ohne deutsche Meldung am Feld „E-Mail für Rechnungen“: %v", answer)
 		}
 		save(t, http.StatusOK, map[string]any{"billingEmail": "rechnung@beispiel.de"})
+	})
+}
+
+// fieldKeys are the fields of the Erstgespräch the field app gets with a visit;
+// officeKeys stay in the office.
+var (
+	fieldKeys  = []string{"directions", "tasks", "tasksNote", "agreements", "healthNotes", "healthNote"}
+	officeKeys = []string{"billingEmail", "homeCareService", "homeCareServiceName", "gpName", "gpPhone", "referral", "referralNote", "insuranceKind"}
+)
+
+// The visit side of the journey: what Petra sees of the Erstgespräch at her
+// published visit, and nothing of a colleague's.
+func TestJourneyErstgespraechImEinsatz(t *testing.T) {
+	w := newPlanWorld(t)
+	office := w.office
+	body := firstSampleClient(t)
+	client := createStoryClient(t, office, body)
+	clientID := client["id"].(string)
+	directions, task := "Hinterhaus, zweite Klingel von oben", "Saugen"
+	save := func(id string, fields map[string]any, base map[string]any) {
+		t.Helper()
+		next := map[string]any{}
+		for key, value := range base {
+			next[key] = value
+		}
+		for key, value := range fields {
+			next[key] = value
+		}
+		office.must(t, http.StatusOK, "PUT", "/api/v1/clients/"+id, next)
+	}
+	save(clientID, map[string]any{
+		"directions": directions, "tasks": []string{task, "Bad"}, "agreements": "Schlüssel beim Nachbarn",
+		"healthNotes": []string{"insulinpflichtig / Unterzuckerung möglich"}, "careHints": "Hund im Haus",
+		"homeCareService": "yes", "homeCareServiceName": "Pflegedienst Sonnenschein", "gpName": "Dr. Weber", "gpPhone": "02353 123456",
+		"referral": "Pflegeberatung", "insuranceKind": "statutory", "billingEmail": "rechnung@beispiel.de",
+	}, body)
+
+	visitID := w.plan(t, clientID, w.petra.employeeID, "04:00", "04:30")["id"].(string)
+	// A colleague's visit at another client, with an Erstgespräch of its own.
+	otherBody := firstSampleClient(t)
+	otherClient := createStoryClient(t, office, otherBody)["id"].(string)
+	save(otherClient, map[string]any{"directions": "Zweiter Hof links", "tasks": []string{"Küche"}, "gpName": "Dr. Fremd"}, otherBody)
+	foreign := w.plan(t, otherClient, w.employee(t, "Fremdes Team"), "04:00", "04:30")["id"].(string)
+	w.publish(t, w.nicole)
+
+	// Story: erstgespraech: Petra sieht das Erstgespräch im Einsatz
+	t.Run("Petra sieht das Erstgespräch im Einsatz", func(t *testing.T) {
+		check := func(name string, visit map[string]any) {
+			t.Helper()
+			if visit["directions"] != directions || visit["agreements"] != "Schlüssel beim Nachbarn" || visit["careHints"] != "Hund im Haus" ||
+				!reflect.DeepEqual(visit["tasks"], []any{task, "Bad"}) ||
+				!reflect.DeepEqual(visit["healthNotes"], []any{"insulinpflichtig / Unterzuckerung möglich"}) {
+				t.Fatalf("%s: Erstgespräch fehlt: %v", name, visit)
+			}
+			for _, key := range officeKeys {
+				if _, present := visit[key]; present {
+					t.Fatalf("%s: %s ging an die Feld-App", name, key)
+				}
+			}
+		}
+		check("Einsatz", w.petra.must(t, http.StatusOK, "GET", "/api/v1/visits/"+visitID, nil).object(t))
+		check("Tagesplan", planFind(w.visits(t, w.petra), visitID))
+		raw := string(w.petra.must(t, http.StatusOK, "GET", "/api/v1/visits/"+visitID, nil).body)
+		for _, secret := range []string{"Dr. Weber", "02353 123456", "Pflegeberatung", "Sonnenschein", "rechnung@beispiel.de"} {
+			if strings.Contains(raw, secret) {
+				t.Fatalf("die Feld-App bekommt %q", secret)
+			}
+		}
+	})
+
+	// Story: erstgespraech: Kein Erstgespräch für Fremde
+	t.Run("Kein Erstgespräch für Fremde", func(t *testing.T) {
+		res := w.petra.send(t, "GET", "/api/v1/visits/"+foreign, nil, nil)
+		if res.status != http.StatusForbidden {
+			t.Fatalf("fremder Einsatz: Status %d, erwartet 403: %s", res.status, res.body)
+		}
+		for _, leak := range []string{"Zweiter Hof links", "Küche", "Dr. Fremd", "directions", "tasks"} {
+			if strings.Contains(string(res.body), leak) {
+				t.Fatalf("die 403-Antwort enthält %q: %s", leak, res.body)
+			}
+		}
+		if planFind(w.visits(t, w.petra), foreign) != nil {
+			t.Fatal("der fremde Einsatz steht im Tagesplan")
+		}
+		w.petra.must(t, http.StatusForbidden, "GET", "/api/v1/clients/"+otherClient, nil)
 	})
 }

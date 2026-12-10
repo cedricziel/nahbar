@@ -29,6 +29,7 @@ var visitSelect = `
 	       v.signed_at, ` + signatureSourceSQL + `, v.published_at, v.client_informed_at,
 	       EXISTS (SELECT 1 FROM users u WHERE u.tenant_id=v.tenant_id AND u.client_id=v.client_id AND u.active),
  v.team_hint, c.care_hints, c.contacts,
+	       c.directions, c.tasks::text, c.tasks_note, c.agreements, c.health_notes::text, c.health_note,
 	       ` + partnerVisitColumns + `
 	FROM visits v
 	JOIN clients c ON c.id=v.client_id
@@ -422,7 +423,7 @@ func validPosition(lat, lng, accuracy *float64) bool {
 
 func scanVisit(row interface{ Scan(...any) error }) (Visit, error) {
 	var item Visit
-	var photos string
+	var photos, tasks, healthNotes string
 	var partnerID, partnerFirst, partnerLast *string
 	err := row.Scan(&item.ID, &item.ClientID, &item.ClientName, &item.ClientStreet, &item.ClientZip,
 		&item.ClientCity, &item.ClientPhone, &item.EmployeeID, &item.EmployeeName, &item.employeeFirstName,
@@ -433,10 +434,13 @@ func scanVisit(row interface{ Scan(...any) error }) (Visit, error) {
 		&item.StartPositionMissing, &item.EndPositionMissing,
 		&item.StatusReason, &item.ShortNotice, &item.CancelledAt, &item.CancelledBy, &item.CorrectionReason, &item.ManualEntry, &item.DeviationComment,
 		&item.SignedAt, &item.SignatureSource, &item.PublishedAt, &item.ClientInformedAt, &item.ClientHasApp, &item.TeamHint, &item.careHints, &item.clientContacts,
+		&item.intake.Directions, &tasks, &item.intake.TasksNote, &item.intake.Agreements, &healthNotes, &item.intake.HealthNote,
 		&item.StaffingPairKey, &partnerID, &partnerFirst, &partnerLast, &item.PartnerMissing)
 	if err != nil {
 		return item, err
 	}
+	_ = json.Unmarshal([]byte(tasks), &item.intake.Tasks)
+	_ = json.Unmarshal([]byte(healthNotes), &item.intake.HealthNotes)
 	if partnerID != nil {
 		item.Partner = &VisitPartner{EmployeeID: *partnerID, FirstName: derefString(partnerFirst), LastName: derefString(partnerLast)}
 		item.partnerFirstName = item.Partner.FirstName
@@ -486,7 +490,8 @@ func visitFor(c *Caller, v Visit) any {
 				Visit
 				CareHints      string         `json:"careHints,omitempty"`
 				ClientContacts []VisitContact `json:"clientContacts,omitempty"`
-			}{v, v.careHints, v.clientContacts}
+				VisitIntake
+			}{v, v.careHints, v.clientContacts, v.intake}
 		}
 		return v
 	}
