@@ -112,7 +112,19 @@ class AdminShell extends StatelessWidget {
   }
 }
 
-/// A page in the office navigation.
+/// The headed groups of the office navigation.
+enum NavGroup {
+  kunde('Kunde'),
+  abrechnung('Abrechnung'),
+  mitarbeiter('Mitarbeiter');
+
+  const NavGroup(this.label);
+  final String label;
+}
+
+/// A page in the office navigation. [group] is null for the entries that stand
+/// ungrouped at the top and bottom; [parent] is the path of the entry this one
+/// is indented under while that entry is visible.
 class NavEntry {
   const NavEntry(
     this.path,
@@ -122,6 +134,8 @@ class NavEntry {
     String? title,
     this.badge,
     this.highlight = false,
+    this.group,
+    this.parent,
   }) : title = title ?? label;
 
   final String path;
@@ -131,9 +145,11 @@ class NavEntry {
   final String subtitle;
   final int Function()? badge;
   final bool highlight;
+  final NavGroup? group;
+  final String? parent;
 }
 
-final navEntries = [
+const navEntries = <NavEntry>[
   NavEntry(
     '/dashboard',
     'Übersicht',
@@ -141,40 +157,91 @@ final navEntries = [
     'Alles im Blick – heute und diesen Monat',
   ),
   NavEntry(
-    '/termine',
-    'Termine',
-    Icons.event_note_outlined,
-    'Einsätze, Zeiten und offene Nachweise',
-  ),
-  NavEntry(
     '/clients',
     'Kunden',
     Icons.people_outline,
     'Stammdaten, Geburtsdaten, Budgets und Kostenträger',
+    group: NavGroup.kunde,
   ),
   NavEntry(
     '/budgets',
     'Budgetsteuerung',
     Icons.account_balance_wallet_outlined,
     'Entlastungsbetrag, Verbrauch und Freigaben',
+    group: NavGroup.kunde,
+    parent: '/clients',
+  ),
+  NavEntry(
+    '/termine',
+    'Termine',
+    Icons.event_note_outlined,
+    'Einsätze, Zeiten und offene Nachweise',
+    group: NavGroup.kunde,
+  ),
+  NavEntry(
+    '/day-review',
+    'Tagesprüfung',
+    Icons.rate_review_outlined,
+    'Einsätze des Vortags prüfen und freigeben',
+    group: NavGroup.abrechnung,
+  ),
+  NavEntry(
+    '/proofs',
+    'Unterschriften',
+    Icons.draw_outlined,
+    'Wo die Unterschrift der Kunden fehlt',
+    group: NavGroup.abrechnung,
+  ),
+  NavEntry(
+    '/month-release',
+    'Monatsfreigabe',
+    Icons.lock_clock_outlined,
+    'Den Vormonat prüfen und für die Abrechnung freigeben',
+    group: NavGroup.abrechnung,
+  ),
+  NavEntry(
+    '/invoices',
+    'Rechnungen',
+    Icons.receipt_long_outlined,
+    'Abrechnung je Kostenträger',
+    badge: _openInvoices,
+    group: NavGroup.abrechnung,
+  ),
+  NavEntry(
+    '/billing-run',
+    'Monatsabrechnung',
+    Icons.fact_check_outlined,
+    'Alle Kunden eines Monats je Kostenträger',
+    group: NavGroup.abrechnung,
+  ),
+  NavEntry(
+    '/dunning',
+    'Mahnwesen',
+    Icons.gavel_outlined,
+    'Überfällige Rechnungen und Mahnstufen',
+    badge: _overdueInvoices,
+    group: NavGroup.abrechnung,
   ),
   NavEntry(
     '/employees',
     'Mitarbeitende',
     Icons.badge_outlined,
     'Verträge, Qualifikationen und Urlaub',
+    group: NavGroup.mitarbeiter,
   ),
   NavEntry(
     '/schedule',
     'Dienstplan',
     Icons.calendar_month_outlined,
     'Woche planen, Konflikte erkennen, Vertretung sichern',
+    group: NavGroup.mitarbeiter,
   ),
   NavEntry(
     '/utilization',
     'Auslastung',
     Icons.insights_outlined,
     'Soll, Plan und Ist je Mitarbeiter:in',
+    group: NavGroup.mitarbeiter,
   ),
   NavEntry(
     '/vacation',
@@ -182,57 +249,15 @@ final navEntries = [
     Icons.beach_access_outlined,
     'Anträge, Salden und Kalender',
     title: 'Urlaub & Abwesenheit',
-    badge: () => appState.pendingAbsences,
-  ),
-  NavEntry(
-    '/day-review',
-    'Tagesprüfung',
-    Icons.rate_review_outlined,
-    'Einsätze des Vortags prüfen und freigeben',
-  ),
-  NavEntry(
-    '/proofs',
-    'Unterschriften',
-    Icons.draw_outlined,
-    'Wo die Unterschrift der Kunden fehlt',
-  ),
-  NavEntry(
-    '/month-release',
-    'Monatsfreigabe',
-    Icons.lock_clock_outlined,
-    'Den Vormonat prüfen und für die Abrechnung freigeben',
-  ),
-  NavEntry(
-    '/invoices',
-    'Rechnungen',
-    Icons.receipt_long_outlined,
-    'Abrechnung je Kostenträger',
-    badge: () => appState.openInvoices,
-  ),
-  NavEntry(
-    '/billing-run',
-    'Monatsabrechnung',
-    Icons.fact_check_outlined,
-    'Alle Kunden eines Monats je Kostenträger',
-  ),
-  NavEntry(
-    '/dunning',
-    'Mahnwesen',
-    Icons.gavel_outlined,
-    'Überfällige Rechnungen und Mahnstufen',
-    badge: () => appState.invoices.where((i) => i.daysOverdue > 0).length,
+    badge: _pendingAbsences,
+    group: NavGroup.mitarbeiter,
   ),
   NavEntry(
     '/travel',
     'Fahrtkosten',
     Icons.route_outlined,
     'Kilometer, Freigaben und Lohnexport',
-  ),
-  NavEntry(
-    '/settings',
-    'Einstellungen',
-    Icons.tune_outlined,
-    'Leistungen, Preise und Mandant',
+    group: NavGroup.mitarbeiter,
   ),
   NavEntry(
     '/assistant',
@@ -241,11 +266,47 @@ final navEntries = [
     'Rollenbewusster Zugriff auf deine Tools',
     highlight: true,
   ),
+  NavEntry(
+    '/settings',
+    'Einstellungen',
+    Icons.tune_outlined,
+    'Leistungen, Preise und Mandant',
+  ),
 ];
+
+int _openInvoices() => appState.openInvoices;
+int _overdueInvoices() =>
+    appState.invoices.where((i) => i.daysOverdue > 0).length;
+int _pendingAbsences() => appState.pendingAbsences;
 
 /// The entries [access] may open, in menu order.
 List<NavEntry> navEntriesFor(Access access) =>
     navEntries.where((e) => mayOpen(access, e.path)).toList();
+
+/// Neighbouring entries of one [group]; ungrouped entries share a section
+/// whose [group] is null.
+class NavSection {
+  const NavSection(this.group, this.entries);
+  final NavGroup? group;
+  final List<NavEntry> entries;
+
+  /// Whether [entry] is drawn indented under its parent in this section.
+  bool indented(NavEntry entry) =>
+      entry.parent != null && entries.any((e) => e.path == entry.parent);
+}
+
+/// Splits [entries] into runs of the same group, keeping their order.
+List<NavSection> navSectionsOf(List<NavEntry> entries) {
+  final sections = <NavSection>[];
+  for (final entry in entries) {
+    if (sections.isNotEmpty && sections.last.group == entry.group) {
+      sections.last.entries.add(entry);
+    } else {
+      sections.add(NavSection(entry.group, [entry]));
+    }
+  }
+  return sections;
+}
 
 class _Sidebar extends StatelessWidget {
   const _Sidebar({
@@ -268,6 +329,7 @@ class _Sidebar extends StatelessWidget {
   Widget build(BuildContext context) {
     final width = compact ? 84.0 : 252.0;
     return Container(
+      key: const Key('sidebar'),
       width: width,
       color: NahbarColors.tealDark,
       child: Column(
@@ -292,16 +354,45 @@ class _Sidebar extends StatelessWidget {
             child: ListView(
               padding: const EdgeInsets.symmetric(horizontal: 10),
               children: [
-                for (final (i, entry) in entries.indexed)
-                  _NavItem(
-                    icon: entry.icon,
-                    label: entry.label,
-                    selected: index == i,
-                    compact: compact,
-                    highlight: entry.highlight,
-                    badge: entry.badge?.call() ?? 0,
-                    onTap: () => onSelect(i),
-                  ),
+                for (final (s, section) in navSectionsOf(entries).indexed) ...[
+                  if (s > 0 && compact)
+                    Divider(
+                      key: const Key('nav-divider'),
+                      height: AppSpacing.xl,
+                      color: Colors.white.withValues(alpha: 0.12),
+                    ),
+                  if (!compact && section.group != null)
+                    Semantics(
+                      header: true,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          12,
+                          AppSpacing.md,
+                          12,
+                          AppSpacing.xs,
+                        ),
+                        child: Text(
+                          section.group!.label,
+                          style: AppText.navGroup,
+                        ),
+                      ),
+                    ),
+                  if (!compact && s > 0 && section.group == null)
+                    const SizedBox(height: AppSpacing.md),
+                  for (final entry in section.entries)
+                    _NavItem(
+                      path: entry.path,
+                      icon: entry.icon,
+                      label: entry.label,
+                      selected: entries[index] == entry,
+                      open: entries[index].parent == entry.path,
+                      indent: section.indented(entry),
+                      compact: compact,
+                      highlight: entry.highlight,
+                      badge: entry.badge?.call() ?? 0,
+                      onTap: () => onSelect(entries.indexOf(entry)),
+                    ),
+                ],
               ],
             ),
           ),
@@ -431,6 +522,9 @@ class _TenantSwitcher extends StatelessWidget {
 
 class _NavItem extends StatelessWidget {
   const _NavItem({
+    this.path,
+    this.open = false,
+    this.indent = false,
     required this.icon,
     required this.label,
     required this.selected,
@@ -440,9 +534,16 @@ class _NavItem extends StatelessWidget {
     this.highlight = false,
   });
 
+  final String? path;
   final IconData icon;
   final String label;
   final bool selected;
+
+  /// A parent entry whose sub-entry is the open page.
+  final bool open;
+
+  /// Drawn under its parent entry.
+  final bool indent;
   final bool compact;
   final VoidCallback onTap;
   final int badge;
@@ -450,7 +551,7 @@ class _NavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected
+    final color = selected || open
         ? Colors.white
         : highlight
         ? const Color(0xFF9FE3D6)
@@ -460,74 +561,83 @@ class _NavItem extends StatelessWidget {
         : highlight
         ? NahbarColors.teal.withValues(alpha: 0.35)
         : Colors.transparent;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 3),
-      child: Tooltip(
-        message: compact ? label : '',
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(11),
-          child: Container(
-            padding: EdgeInsets.symmetric(
-              horizontal: compact ? 0 : 12,
-              vertical: 10,
-            ),
-            decoration: BoxDecoration(
-              color: bg,
-              borderRadius: BorderRadius.circular(11),
-            ),
-            child: Row(
-              mainAxisAlignment: compact
-                  ? MainAxisAlignment.center
-                  : MainAxisAlignment.start,
-              children: [
-                Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Icon(icon, size: 19, color: color),
-                    if (badge > 0)
-                      Positioned(
-                        right: -7,
-                        top: -6,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.xs,
-                            vertical: 1,
-                          ),
-                          decoration: BoxDecoration(
-                            color: NahbarColors.amber,
-                            borderRadius: AppRadius.sm,
-                          ),
-                          child: Text(
-                            '$badge',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 9,
-                              fontWeight: FontWeight.w700,
+    return Semantics(
+      key: path == null ? null : ValueKey('nav:$path'),
+      container: true,
+      selected: selected,
+      expanded: open ? true : null,
+      child: Padding(
+        padding: EdgeInsets.only(
+          bottom: 3,
+          left: indent && !compact ? AppSpacing.xl : 0,
+        ),
+        child: Tooltip(
+          message: compact ? label : '',
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(11),
+            child: Container(
+              padding: EdgeInsets.symmetric(
+                horizontal: compact ? 0 : 12,
+                vertical: 10,
+              ),
+              decoration: BoxDecoration(
+                color: bg,
+                borderRadius: BorderRadius.circular(11),
+              ),
+              child: Row(
+                mainAxisAlignment: compact
+                    ? MainAxisAlignment.center
+                    : MainAxisAlignment.start,
+                children: [
+                  Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Icon(icon, size: 19, color: color),
+                      if (badge > 0)
+                        Positioned(
+                          right: -7,
+                          top: -6,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.xs,
+                              vertical: 1,
+                            ),
+                            decoration: BoxDecoration(
+                              color: NahbarColors.amber,
+                              borderRadius: AppRadius.sm,
+                            ),
+                            child: Text(
+                              '$badge',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 9,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                  ],
-                ),
-                if (!compact) ...[
-                  const SizedBox(width: 11),
-                  Flexible(
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: color,
-                        fontSize: 13,
-                        fontWeight: selected
-                            ? FontWeight.w700
-                            : FontWeight.w500,
+                    ],
+                  ),
+                  if (!compact) ...[
+                    const SizedBox(width: 11),
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: color,
+                          fontSize: 13,
+                          fontWeight: selected || open
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                        ),
                       ),
                     ),
-                  ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
         ),

@@ -64,6 +64,7 @@ var legacyRoutes = []legacyRoute{
 
 	{"GET", "/clients", nil, ""},
 	{"POST", "/clients", officePDL, "klienten.bearbeiten"},
+	{"POST", "/postcodes/lookup", officePDL, "klienten.bearbeiten"},
 	{"POST", "/import/clients/preview", officePDL, "klienten.bearbeiten"},
 	{"POST", "/import/clients", officePDL, "klienten.bearbeiten"},
 	{"GET", "/import/presets", nil, ""},

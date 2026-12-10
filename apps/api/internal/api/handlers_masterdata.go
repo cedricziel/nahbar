@@ -513,8 +513,10 @@ func validateClient(req clientRequest) fieldErrors {
 	errs.ensure(len(req.LastName) <= 100, "lastName", "invalid")
 	if req.BirthDate == "" {
 		errs.add("birthDate", "required")
-	} else if born, err := parseDate(req.BirthDate); err != nil || isFutureDay(born) {
+	} else if born, err := parseDate(req.BirthDate); err != nil {
 		errs.add("birthDate", "invalid")
+	} else if isFutureDay(born) {
+		errs.add("birthDate", "future")
 	}
 	errs.ensure(req.CareLevel >= 0 && req.CareLevel <= 5, "careLevel", "out_of_range")
 	errs.ensure(req.InsuranceNumber == "" || insuranceNumberPattern.MatchString(req.InsuranceNumber), "insuranceNumber", "invalid")
@@ -559,12 +561,17 @@ func validateClient(req clientRequest) fieldErrors {
 	return errs
 }
 
+const futureBirthDateMessage = "Das Geburtsdatum darf nicht in der Zukunft liegen"
+
 // failClientValidation answers a broken client payload, with the German wording
 // the form shows at the one field whose rule needs explaining.
 func failClientValidation(w http.ResponseWriter, errs fieldErrors) {
 	messages := map[string]string{}
 	if errs["excludedEmployeeIds"] == "duplicate" {
 		messages["excludedEmployeeIds"] = "Diese Betreuungskraft ist zugleich als bevorzugt eingetragen."
+	}
+	if errs["birthDate"] == "future" {
+		messages["birthDate"] = futureBirthDateMessage
 	}
 	if errs["careHints"] == "too_long" {
 		messages["careHints"] = hintLengthMessage
