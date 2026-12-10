@@ -497,6 +497,11 @@ type TravelStatement struct {
 	ApprovedAt   *string `json:"approvedAt,omitempty"`
 	Note         string  `json:"note"`
 	Team         string  `json:"team"`
+	// SignatureState is "not_required" until the statement is approved, then
+	// "open" until the employee signs and "signed" after. The image itself
+	// is never part of the statement, only of its PDF.
+	SignatureState string  `json:"signatureState"`
+	SignedAt       *string `json:"signedAt,omitempty"`
 }
 
 type Dashboard struct {

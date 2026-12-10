@@ -24,7 +24,9 @@ const tripSelect = `
 const travelStatementSelect = `
 	SELECT ts.id::text, ts.employee_id::text, e.first_name || ' ' || e.last_name,
 	       to_char(ts.period_start,'YYYY-MM-DD'), to_char(ts.period_end,'YYYY-MM-DD'),
-	       ts.total_km, ts.total_cents, ts.status, ts.submitted_at, ts.approved_at, ts.note, e.team
+	       ts.total_km, ts.total_cents, ts.status, ts.submitted_at, ts.approved_at, ts.note, e.team,
+	       CASE WHEN ts.status<>'approved' THEN 'not_required' WHEN ts.signed_at IS NULL THEN 'open' ELSE 'signed' END,
+	       ts.signed_at
 	FROM travel_statements ts JOIN employees e ON e.id=ts.employee_id`
 
 type correctTripRequest struct {
@@ -284,9 +286,10 @@ func (s *Server) listTravelStatements(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	filters := newListFilters(r)
-	filters.only("month", "status")
+	filters.only("month", "status", "signature")
 	start, hasMonth := filters.month("month")
 	status := filters.oneOf("status", "all", "draft", "submitted", "approved", "rejected")
+	signature := filters.oneOf("signature", "all", "open", "signed")
 	if filters.refused(w) {
 		return
 	}
@@ -307,6 +310,12 @@ func (s *Server) listTravelStatements(w http.ResponseWriter, r *http.Request) {
 	if status != "" && status != "all" {
 		args = append(args, status)
 		where = append(where, "ts.status=$"+itoa(len(args)))
+	}
+	switch signature {
+	case "open":
+		where = append(where, "ts.status='approved' AND ts.signed_at IS NULL")
+	case "signed":
+		where = append(where, "ts.signed_at IS NOT NULL")
 	}
 	rows, err := s.q(r).Query(r.Context(), travelStatementSelect+" WHERE "+strings.Join(where, " AND ")+
 		" ORDER BY ts.period_start DESC", args...)
@@ -429,6 +438,28 @@ func (s *Server) approveTravelStatement(w http.ResponseWriter, r *http.Request) 
 	writeJSON(w, http.StatusOK, item)
 }
 
+// signStatementRequest carries the signature as a PNG data URL. Timestamp is
+// the time the app took it, which differs from the arrival of the request
+// when it was signed without a connection.
+type signStatementRequest struct {
+	Signature string     `json:"signature"`
+	Timestamp *time.Time `json:"timestamp"`
+}
+
+func (s *Server) signTravelStatement(w http.ResponseWriter, r *http.Request) {
+	var req signStatementRequest
+	if err := decode(r, &req); err != nil && err != io.EOF {
+		fail(w, http.StatusBadRequest, "invalid payload")
+		return
+	}
+	item, aerr := s.env(r).signTravelStatement(chi.URLParam(r, "id"), req.Signature, req.Timestamp)
+	if aerr != nil {
+		aerr.write(w)
+		return
+	}
+	writeJSON(w, http.StatusOK, item)
+}
+
 func (s *Server) rejectTravelStatement(w http.ResponseWriter, r *http.Request) {
 	var req statementDecision
 	if err := decode(r, &req); err != nil && err != io.EOF {
@@ -520,6 +551,16 @@ func approvalDate(st TravelStatement) string {
 	return ""
 }
 
+// signingDate is the day the employee signed, empty before.
+func signingDate(st TravelStatement) string {
+	if st.SignedAt != nil {
+		if t, err := time.Parse(time.RFC3339, *st.SignedAt); err == nil {
+			return t.Format("02.01.2006")
+		}
+	}
+	return ""
+}
+
 func statementPeriod(st TravelStatement) string {
 	return deDate(st.PeriodStart) + "-" + deDate(st.PeriodEnd)
 }
@@ -562,6 +603,16 @@ func (s *Server) exportTravelStatementPDF(w http.ResponseWriter, r *http.Request
 	doc := pdf.TravelStatement{
 		Employee: st.EmployeeName, CostCenter: st.Team, Period: statementPeriod(st), ApprovedAt: approvalDate(st),
 		RateCents: statementRate(trips), TotalKm: st.TotalKm, TotalCents: st.TotalCents,
+		SignedAt: signingDate(st),
+	}
+	if doc.SignedAt != "" {
+		var image string
+		if err := s.q(r).QueryRow(r.Context(), `SELECT signature_data FROM travel_statements WHERE tenant_id=$1 AND id=$2`,
+			c.TenantID, st.ID).Scan(&image); err != nil {
+			fail(w, http.StatusInternalServerError, "could not load signature")
+			return
+		}
+		doc.Signature = signaturePNG(image)
 	}
 	for _, t := range trips {
 		doc.Trips = append(doc.Trips, pdf.TravelTrip{
@@ -643,12 +694,12 @@ func (s *Server) exportPayrollCSV(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-var payrollHeader = []string{"Mitarbeiter", "Kostenstelle", "Zeitraum", "Kilometer", "Kilometersatz", "Betrag", "Freigabedatum"}
+var payrollHeader = []string{"Mitarbeiter", "Kostenstelle", "Zeitraum", "Kilometer", "Kilometersatz", "Betrag", "Freigabedatum", "Unterschrieben am"}
 
 func payrollRow(st TravelStatement, rateCents int) []string {
 	return []string{
 		st.EmployeeName, st.Team, statementPeriod(st), formatDecimal(st.TotalKm),
-		rateEuro(rateCents), formatDecimal2(float64(st.TotalCents)/100) + " EUR", approvalDate(st),
+		rateEuro(rateCents), formatDecimal2(float64(st.TotalCents)/100) + " EUR", approvalDate(st), signingDate(st),
 	}
 }
 
@@ -681,9 +732,10 @@ func scanTrip(row interface{ Scan(...any) error }) (Trip, error) {
 
 func scanTravelStatement(row interface{ Scan(...any) error }) (TravelStatement, error) {
 	var item TravelStatement
-	var submittedAt, approvedAt *time.Time
+	var submittedAt, approvedAt, signedAt *time.Time
 	err := row.Scan(&item.ID, &item.EmployeeID, &item.EmployeeName, &item.PeriodStart, &item.PeriodEnd,
-		&item.TotalKm, &item.TotalCents, &item.Status, &submittedAt, &approvedAt, &item.Note, &item.Team)
+		&item.TotalKm, &item.TotalCents, &item.Status, &submittedAt, &approvedAt, &item.Note, &item.Team,
+		&item.SignatureState, &signedAt)
 	if submittedAt != nil {
 		v := submittedAt.Format(time.RFC3339)
 		item.SubmittedAt = &v
@@ -691,6 +743,10 @@ func scanTravelStatement(row interface{ Scan(...any) error }) (TravelStatement, 
 	if approvedAt != nil {
 		v := approvedAt.Format(time.RFC3339)
 		item.ApprovedAt = &v
+	}
+	if signedAt != nil {
+		v := signedAt.Format(time.RFC3339)
+		item.SignedAt = &v
 	}
 	return item, err
 }
