@@ -33,7 +33,7 @@ void main() {
     expect(
       lines.first,
       'Rechnung;Kunde;Kostenträger;Fällig;Tage überfällig;Betrag (€);'
-      'Mahngebühren (€);Mahnstufe',
+      'Mahngebühren (€);Mahnstufe;Mahnsperre',
     );
     expect(lines, hasLength(overdue.length + 1));
     final first = overdue.first;

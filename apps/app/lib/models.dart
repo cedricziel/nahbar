@@ -1151,6 +1151,7 @@ class DunningItem {
     required this.nextFeeCents,
     this.lastSentAt,
     this.publicPayer = false,
+    this.block,
   });
 
   factory DunningItem.fromInvoice(Invoice invoice) => DunningItem(
@@ -1167,6 +1168,7 @@ class DunningItem {
         ? defaultDunningFees[invoice.dunningLevel]
         : 0,
     lastSentAt: invoice.lastReminderAt,
+    block: invoice.dunningBlock?.active == true ? invoice.dunningBlock : null,
   );
 
   final String invoiceId;
@@ -1182,6 +1184,10 @@ class DunningItem {
   final DateTime? lastSentAt;
   final bool publicPayer;
 
+  /// The Mahnsperre while it holds; the list never carries its reason.
+  final DunningBlock? block;
+  bool get blocked => block != null;
+
   int get openCents => totalCents + feesCents;
   int get nextLevel => level < defaultDunningFees.length ? level + 1 : 0;
   String get levelLabel => dunningLevelLabel(level, publicPayer: publicPayer);
@@ -1191,6 +1197,22 @@ class DunningItem {
       publicPayer ? '$payerName · ohne Gebühren' : payerName;
   String get letterName => publicPayer ? 'Zahlungserinnerung' : 'Mahnung';
   String get actionLabel => publicPayer ? 'Erinnern' : 'Mahnung';
+}
+
+/// A Mahnsperre: while it holds, the invoice is not dunned. The reason can
+/// name health or family circumstances and only reaches staff reading the
+/// invoice, never the dunning list or a letter.
+class DunningBlock {
+  const DunningBlock({this.reason = '', this.until, this.active = true});
+  final String reason;
+  final DateTime? until;
+
+  /// False once the end date has passed.
+  final bool active;
+
+  /// "Mahnsperre bis 31.01.2027", or just "Mahnsperre" without an end date.
+  String get label =>
+      until == null ? 'Mahnsperre' : 'Mahnsperre bis ${dateDe(until!)}';
 }
 
 class Invoice {
@@ -1211,6 +1233,7 @@ class Invoice {
     this.serverTotalCents,
     this.serverDueDate,
     this.originalDueDate,
+    this.dunningBlock,
     this.unsignedVisitCount = 0,
     List<InvoicePayment>? payments,
     this.serverPaidCents,
@@ -1269,6 +1292,12 @@ class Invoice {
   /// The due date the invoice was issued with, when the office moved the
   /// payment date; the frozen PDF still names this one.
   DateTime? originalDueDate;
+
+  /// The Mahnsperre of the invoice, if one was set.
+  DunningBlock? dunningBlock;
+
+  /// Whether the invoice is blocked from dunning today.
+  bool get dunningBlocked => dunningBlock?.active == true;
 
   /// Whether the payment date was agreed to a later day than the invoice says.
   bool get dueDateMoved =>

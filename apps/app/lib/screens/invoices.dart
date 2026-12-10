@@ -9,6 +9,7 @@ import '../budget_overrun.dart';
 import '../csv_export.dart';
 import '../download.dart';
 import '../invoice_due_date.dart';
+import '../invoice_dunning_block.dart';
 import '../invoice_payments.dart';
 import '../filter_bar.dart';
 import '../models.dart';
@@ -520,6 +521,19 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
         label: 'Zahltermin verschieben',
         run: () => moveDueDate(context, _state, inv),
       ),
+    if (inv.dunningBlocked && _state.can('mahnungen.erstellen'))
+      (
+        value: 'unblock',
+        label: 'Mahnsperre aufheben',
+        run: () =>
+            runApiAction(context, () => _state.clearDunningBlock(inv.id)),
+      )
+    else if (canBlockDunning(inv) && _state.can('mahnungen.erstellen'))
+      (
+        value: 'block',
+        label: 'Mahnsperre setzen',
+        run: () => blockDunning(context, _state, inv),
+      ),
   ];
 
   /// The client's contacts marked as authorized, who may receive the invoice.
@@ -747,6 +761,15 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        if (inv.dunningBlocked)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 14),
+                            child: WarningNotice(
+                              '${inv.dunningBlock!.label}'
+                              '${inv.dunningBlock!.reason.isEmpty ? '' : ': ${inv.dunningBlock!.reason}'}',
+                              icon: Icons.block_outlined,
+                            ),
+                          ),
                         if (inv.status == 'draft' && inv.unsignedVisitCount > 0)
                           Padding(
                             padding: const EdgeInsets.only(bottom: 14),

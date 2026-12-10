@@ -2001,12 +2001,16 @@ class AppState extends ChangeNotifier implements ImportService {
     try {
       final ids = [
         for (final item in dunningItems)
-          if (item.level == 0) item.invoiceId,
+          if (item.level == 0 && !item.blocked) item.invoiceId,
       ];
       for (final id in ids) {
         if (!identical(currentUser, session)) break;
         final current = dunningItems.where((i) => i.invoiceId == id);
-        if (current.isEmpty || current.first.level != 0) continue;
+        if (current.isEmpty ||
+            current.first.level != 0 ||
+            current.first.blocked) {
+          continue;
+        }
         if (await escalateDunning(id, fromLevel: 0)) sent++;
       }
     } finally {
@@ -2059,6 +2063,48 @@ class AppState extends ChangeNotifier implements ImportService {
     final inv = invoices.firstWhere((x) => x.id == id);
     inv.originalDueDate ??= inv.dueDate;
     inv.serverDueDate = dueDate;
+    notifyListeners();
+  }
+
+  /// Blocks [id] from dunning until [until], or without an end date.
+  Future<void> setDunningBlock(
+    String id,
+    String reason,
+    DateTime? until,
+  ) async {
+    if (connected) {
+      return _save(
+        id,
+        () async => (
+          await _api.setDunningBlock(id, reason, until),
+          await _api.dunning(),
+        ),
+        (result) {
+          _replace(invoices, (i) => i.id == id, result.$1);
+          _replaceAll(dunning, result.$2.items);
+        },
+      );
+    }
+    invoices.firstWhere((x) => x.id == id).dunningBlock = DunningBlock(
+      reason: reason,
+      until: until,
+    );
+    notifyListeners();
+  }
+
+  /// Lifts the Mahnsperre of [id].
+  Future<void> clearDunningBlock(String id) async {
+    if (connected) {
+      return _save(
+        id,
+        () async => (await _api.clearDunningBlock(id), await _api.dunning()),
+        (result) {
+          _replace(invoices, (i) => i.id == id, result.$1);
+          _replaceAll(dunning, result.$2.items);
+        },
+      );
+    }
+    invoices.firstWhere((x) => x.id == id).dunningBlock = null;
     notifyListeners();
   }
 

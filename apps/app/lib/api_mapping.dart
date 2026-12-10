@@ -533,6 +533,7 @@ Invoice invoiceFromJson(Json row) => Invoice(
   issuedAt: row.timestamp('issuedAt'),
   serverDueDate: row.optionalDay('dueDate'),
   originalDueDate: row.optionalDay('originalDueDate'),
+  dunningBlock: _dunningBlockFromJson(row['dunningBlock']),
   paidAt: row.timestamp('paidAt'),
   lines: row.rows('lines').map(_invoiceLineFromJson).toList(),
   unsignedVisitCount: row.integer('unsignedVisitCount'),
@@ -543,6 +544,16 @@ Invoice invoiceFromJson(Json row) => Invoice(
   splitInvoiceNumber: row.optionalText('splitInvoiceNumber'),
   splitFromInvoiceId: row.optionalText('splitFromInvoiceId'),
 );
+
+DunningBlock? _dunningBlockFromJson(Object? raw) {
+  if (raw is! Map) return null;
+  final row = Json.from(raw);
+  return DunningBlock(
+    reason: row.text('reason'),
+    until: row.optionalDay('until'),
+    active: row['active'] != false,
+  );
+}
 
 InvoicePayment _paymentFromJson(Json row) => InvoicePayment(
   id: row.text('id'),
@@ -574,6 +585,7 @@ DunningItem dunningItemFromJson(Json row) => DunningItem(
   nextFeeCents: row.integer('nextFeeCents'),
   lastSentAt: row.timestamp('lastSentAt'),
   publicPayer: row['publicPayer'] == true,
+  block: _dunningBlockFromJson(row['dunningBlock']),
 );
 
 Visit visitFromJson(Json row) => Visit(

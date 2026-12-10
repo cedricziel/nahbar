@@ -1252,6 +1252,23 @@ class ApiClient {
     ),
   );
 
+  /// Blocks the invoice from dunning, with the reason only staff see.
+  Future<Invoice> setDunningBlock(
+    String invoiceId,
+    String reason,
+    DateTime? until,
+  ) async => invoiceFromJson(
+    await _request(
+      '/invoices/$invoiceId/dunning-block',
+      method: 'PUT',
+      data: {'reason': reason, if (until != null) 'until': apiDate(until)},
+    ),
+  );
+
+  Future<Invoice> clearDunningBlock(String invoiceId) async => invoiceFromJson(
+    await _request('/invoices/$invoiceId/dunning-block', method: 'DELETE'),
+  );
+
   Future<Invoice> deletePayment(String invoiceId, String paymentId) async =>
       invoiceFromJson(
         await _request(
