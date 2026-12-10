@@ -54,6 +54,9 @@ func TestVisitReviewCarriesKilometresAndWorkDays(t *testing.T) {
 	got := days[0].(map[string]any)
 	started, _ := time.Parse(time.RFC3339, got["startedAt"].(string))
 	ended, _ := time.Parse(time.RFC3339, got["endedAt"].(string))
+	if got["employeeName"] != "Erika Muster" {
+		t.Fatalf("work day names %v, want Erika Muster", got["employeeName"])
+	}
 	if got["employeeId"] != fx.EmployeeID || !started.Equal(at(8, 40)) || !ended.Equal(at(13, 30)) {
 		t.Fatalf("work day = %v, want %s 08:40–13:30", got, fx.EmployeeID)
 	}
