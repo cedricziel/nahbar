@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+
+	"matthias/api/internal/holidays"
 )
 
 // publishStateSQL derives the visit's publish state; it expects the visits
@@ -300,11 +302,16 @@ type visitCarry struct {
 	PublishedAt *time.Time
 	ClientID    string
 	TeamHint    string
+	// KeptHoliday marks a visit the office let take place on a holiday its
+	// series skips: a binding visit there can only come from that decision.
+	KeptHoliday bool
 }
 
 func (s *Server) snapshotFutureVisits(r *http.Request, tenantID, assignmentID string, previousEnd *time.Time) []visitCarry {
 	rows, err := s.q(r).Query(r.Context(), `
-		SELECT to_char(planned_start,'YYYY-MM-DD'), published_at, client_id::text, team_hint FROM visits
+		SELECT to_char(planned_start,'YYYY-MM-DD'), published_at, client_id::text, team_hint,
+		       replan_reason IS NULL AND (SELECT a.skip_holidays FROM assignments a WHERE a.tenant_id=visits.tenant_id AND a.id=visits.assignment_id)
+		FROM visits
 		WHERE `+regenerableVisitsSQL+` ORDER BY id FOR UPDATE`, tenantID, assignmentID, previousEnd)
 	if err != nil {
 		return nil
@@ -313,7 +320,14 @@ func (s *Server) snapshotFutureVisits(r *http.Request, tenantID, assignmentID st
 	var out []visitCarry
 	for rows.Next() {
 		var v visitCarry
-		if rows.Scan(&v.Day, &v.PublishedAt, &v.ClientID, &v.TeamHint) == nil && (v.PublishedAt != nil || v.TeamHint != "") {
+		var skipsHolidays bool
+		if rows.Scan(&v.Day, &v.PublishedAt, &v.ClientID, &v.TeamHint, &skipsHolidays) != nil {
+			continue
+		}
+		if day, err := time.ParseInLocation(dayLayout, v.Day, time.Local); err == nil {
+			v.KeptHoliday = skipsHolidays && holidays.IsNRW(day)
+		}
+		if v.PublishedAt != nil || v.TeamHint != "" || v.KeptHoliday {
 			out = append(out, v)
 		}
 	}
@@ -321,9 +335,19 @@ func (s *Server) snapshotFutureVisits(r *http.Request, tenantID, assignmentID st
 }
 
 // A series edit can regenerate a visit on another day of the same week.
-// Its hint follows the visit only if it still concerns the same client.
+// Its hint follows the visit only if it still concerns the same client. The
+// decision to let a holiday visit take place survives on its date, like a
+// cancelled one that is not regenerated.
 func (s *Server) restoreVisitState(r *http.Request, tenantID, assignmentID string, carry []visitCarry) {
 	for _, v := range carry {
+		if v.KeptHoliday {
+			_, _ = s.q(r).Exec(r.Context(), `UPDATE visits SET replan_reason=NULL
+				WHERE tenant_id=$1 AND assignment_id=$2 AND replan_reason IS NOT NULL AND planned_start::date=$3::date`,
+				tenantID, assignmentID, v.Day)
+		}
+		if v.PublishedAt == nil && v.TeamHint == "" {
+			continue
+		}
 		_, _ = s.q(r).Exec(r.Context(), `
 			UPDATE visits SET published_at=$1, changed=($1::timestamptz IS NOT NULL),
 				team_hint=CASE WHEN client_id=$5 THEN $6 ELSE team_hint END
