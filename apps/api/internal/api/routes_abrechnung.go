@@ -14,5 +14,6 @@ func (s *Server) abrechnungRoutes(m moduleRouter) {
 	m.post("/invoices/{id}/pay", "zahlungen.erfassen", s.payInvoice)
 	m.post("/invoices/{id}/payments", "zahlungen.erfassen", s.bookPayment)
 	m.delete("/invoices/{id}/payments/{paymentId}", "zahlungen.erfassen", s.deletePayment)
+	m.put("/invoices/{id}/due-date", "zahlungen.erfassen", s.setDueDate)
 	m.post("/invoices/{id}/cancel", "rechnungen.stornieren", s.cancelInvoice)
 }

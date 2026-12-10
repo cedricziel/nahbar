@@ -343,22 +343,25 @@ type Absence struct {
 }
 
 type Invoice struct {
-	ID            string        `json:"id"`
-	Number        string        `json:"number"`
-	ClientID      string        `json:"clientId"`
-	ClientName    string        `json:"clientName"`
-	PayerID       *string       `json:"payerId,omitempty"`
-	PayerName     string        `json:"payerName"`
-	PeriodStart   string        `json:"periodStart"`
-	PeriodEnd     string        `json:"periodEnd"`
-	Status        string        `json:"status"`
-	SubtotalCents int           `json:"subtotalCents"`
-	TotalCents    int           `json:"totalCents"`
-	IssuedAt      *time.Time    `json:"issuedAt,omitempty"`
-	DueDate       *string       `json:"dueDate,omitempty"`
-	PaidAt        *time.Time    `json:"paidAt,omitempty"`
-	Notes         string        `json:"notes"`
-	Lines         []InvoiceLine `json:"lines,omitempty"`
+	ID            string     `json:"id"`
+	Number        string     `json:"number"`
+	ClientID      string     `json:"clientId"`
+	ClientName    string     `json:"clientName"`
+	PayerID       *string    `json:"payerId,omitempty"`
+	PayerName     string     `json:"payerName"`
+	PeriodStart   string     `json:"periodStart"`
+	PeriodEnd     string     `json:"periodEnd"`
+	Status        string     `json:"status"`
+	SubtotalCents int        `json:"subtotalCents"`
+	TotalCents    int        `json:"totalCents"`
+	IssuedAt      *time.Time `json:"issuedAt,omitempty"`
+	DueDate       *string    `json:"dueDate,omitempty"`
+	// OriginalDueDate is the date the invoice was issued with, set once the
+	// office moved the payment date.
+	OriginalDueDate *string       `json:"originalDueDate,omitempty"`
+	PaidAt          *time.Time    `json:"paidAt,omitempty"`
+	Notes           string        `json:"notes"`
+	Lines           []InvoiceLine `json:"lines,omitempty"`
 	// UnsignedVisitCount counts the billed visits the client did not sign.
 	UnsignedVisitCount int `json:"unsignedVisitCount"`
 	PaidCents          int `json:"paidCents"`

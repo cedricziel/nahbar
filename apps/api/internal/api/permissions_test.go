@@ -175,6 +175,7 @@ var legacyRoutes = []legacyRoute{
 	{"POST", "/invoices/{id}/pay", officePDL, "zahlungen.erfassen"},
 	{"POST", "/invoices/{id}/payments", officePDL, "zahlungen.erfassen"},
 	{"DELETE", "/invoices/{id}/payments/{paymentId}", officePDL, "zahlungen.erfassen"},
+	{"PUT", "/invoices/{id}/due-date", officePDL, "zahlungen.erfassen"},
 	{"POST", "/invoices/{id}/cancel", officePDL, "rechnungen.stornieren"},
 
 	{"GET", "/dunning", officePDL, "mahnungen.lesen"},
