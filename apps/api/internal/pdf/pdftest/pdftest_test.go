@@ -29,3 +29,18 @@ func TestTextReadsStreamsEndingInCarriageReturn(t *testing.T) {
 	}
 	t.Fatal("no stream ending in CR found; widen the search")
 }
+
+func TestPlacedGivesPageAndPosition(t *testing.T) {
+	const content = "BT 28.35 595.28 Td (\x00H\x00i) Tj ET\n"
+	doc := []byte("%PDF-1.4\n1 0 obj\n<</Type /Pages\n/MediaBox [0 0 841.89 595.28]\n>>\nendobj\n" +
+		"3 0 obj\n<</Type /Page\n/Parent 1 0 R>>\nendobj\n" +
+		"4 0 obj\n<<>>\nstream\n" + content + "\nendstream\nendobj\n")
+	items := Placed(doc)
+	if len(items) != 1 {
+		t.Fatalf("%d items, want 1", len(items))
+	}
+	got := items[0]
+	if got.Text != "Hi" || got.Page != 1 || got.PageWidth < 296 || got.PageHeight < 209 || got.X < 9.9 || got.X > 10.1 || got.Y > 0.01 {
+		t.Errorf("item %+v", got)
+	}
+}

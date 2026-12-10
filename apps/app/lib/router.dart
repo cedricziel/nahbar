@@ -211,7 +211,13 @@ GoRouter createRouter(String initialLocation) => GoRouter(
             initialLocation: state.uri.queryParameters['location'] ?? '',
           ),
         ),
-        GoRoute(path: '/vacation', builder: (_, _) => const VacationPage()),
+        GoRoute(
+          path: '/vacation',
+          builder: (_, state) => VacationPage(
+            view: VacationView.parse(state.uri.queryParameters['view']),
+            year: int.tryParse(state.uri.queryParameters['year'] ?? ''),
+          ),
+        ),
         GoRoute(
           path: '/day-review',
           builder: (_, state) => DayReviewPage(

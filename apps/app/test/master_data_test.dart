@@ -64,10 +64,7 @@ void main() {
 
     await tester.enterText(field('Vorname'), 'Erika');
     await tester.enterText(field('Nachname'), 'Musterfrau');
-    await tester.tap(find.text('Geburtsdatum auswählen'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('OK'));
-    await tester.pumpAndSettle();
+    await tester.enterText(field('Geburtsdatum'), '01011940');
     await tester.tap(find.text('Anlegen'));
     await tester.pumpAndSettle();
 
@@ -301,10 +298,7 @@ void main() {
     await pumpHost(tester, (context) => showClientDialog(context));
     await tester.enterText(field('Vorname'), 'Aktiv');
     await tester.enterText(field('Nachname'), 'Kasse');
-    await tester.tap(find.text('Geburtsdatum auswählen'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('OK'));
-    await tester.pumpAndSettle();
+    await tester.enterText(field('Geburtsdatum'), '01011940');
     await tester.tap(find.text('Anlegen'));
     await tester.pumpAndSettle();
 

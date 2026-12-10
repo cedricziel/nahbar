@@ -125,9 +125,10 @@ func loadForecastVisits(ctx context.Context, q Querier, sql string, args []any, 
 // addForecastSeries adds a visit for each day the active series of the
 // clients (args: tenant, client IDs) would still get visits on, from from to last.
 func addForecastSeries(ctx context.Context, q Querier, args []any, from, last time.Time, shares map[string]*forecastShare) error {
-	created := map[string]map[string]bool{}
+	created := map[string]forecastCovered{}
 	rows, err := q.Query(ctx, `
-		SELECT DISTINCT v.assignment_id::text, date_trunc('week', COALESCE(v.rescheduled_from, `+forecastDayExpr+`))::date
+		SELECT DISTINCT v.assignment_id::text, date_trunc('week', COALESCE(v.rescheduled_from, `+forecastDayExpr+`))::date,
+		       COALESCE(v.rescheduled_from, `+forecastDayExpr+`)
 		FROM visits v
 		WHERE v.tenant_id=$1 AND v.client_id::text = ANY($2) AND v.assignment_id IS NOT NULL
 		  AND COALESCE(v.rescheduled_from, `+forecastDayExpr+`) >= $3::date - 6`, args[:3]...)
@@ -136,17 +137,20 @@ func addForecastSeries(ctx context.Context, q Querier, args []any, from, last ti
 	}
 	for rows.Next() {
 		var (
-			id   string
-			week time.Time
+			id        string
+			week, day time.Time
 		)
-		if err := rows.Scan(&id, &week); err != nil {
+		if err := rows.Scan(&id, &week, &day); err != nil {
 			rows.Close()
 			return err
 		}
-		if created[id] == nil {
-			created[id] = map[string]bool{}
+		covered, ok := created[id]
+		if !ok {
+			covered = forecastCovered{weeks: map[string]bool{}, days: map[string]bool{}}
+			created[id] = covered
 		}
-		created[id][week.Format(dayLayout)] = true
+		covered.weeks[week.Format(dayLayout)] = true
+		covered.days[localDate(day).Format(dayLayout)] = true
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
@@ -177,7 +181,8 @@ func addForecastSeries(ctx context.Context, q Querier, args []any, from, last ti
 
 	rows, err = q.Query(ctx, `
 		SELECT a.id::text, a.client_id::text, a.service_type_id::text, a.weekday, to_char(a.start_time,'HH24:MI'),
-		       (EXTRACT(EPOCH FROM (a.end_time - a.start_time)) / 60)::int, a.valid_from, a.valid_to, a.interval_weeks, a.anchor_week
+		       (EXTRACT(EPOCH FROM (a.end_time - a.start_time)) / 60)::int, a.valid_from, a.valid_to, a.interval_weeks, a.anchor_week,
+		       `+patternColumnsSQL+`
 		FROM assignments a JOIN service_types s ON s.id=a.service_type_id
 		WHERE a.tenant_id=$1 AND a.client_id::text = ANY($2) AND a.active AND s.category <> 'verhinderungspflege'
 		  AND a.valid_from <= $4::date AND (a.valid_to IS NULL OR a.valid_to >= $3::date)`, args[:4]...)
@@ -197,18 +202,22 @@ func addForecastSeries(ctx context.Context, q Querier, args []any, from, last ti
 			minutes                 int
 			validFrom               time.Time
 			validTo, anchor         *time.Time
+			fields                  PatternFields
 		)
-		if err := rows.Scan(&id, &client, &serviceType, &s.Weekday, &s.StartClock, &minutes, &validFrom, &validTo, &s.IntervalWeeks, &anchor); err != nil {
+		p := &s.Pattern
+		if err := rows.Scan(append([]any{&id, &client, &serviceType, &p.Weekday, &s.StartClock, &minutes, &validFrom, &validTo, &p.IntervalWeeks, &anchor}, fields.targets()...)...); err != nil {
 			rows.Close()
 			return err
 		}
-		s.ValidFrom = localDate(validFrom)
+		p.Kind, p.Weekdays, p.DailyKind, p.IntervalDays = fields.Pattern, fields.Weekdays, fields.DailyKind, fields.IntervalDays
+		p.MonthOrdinal, p.SkipHolidays = fields.MonthOrdinal, fields.SkipHolidays
+		p.ValidFrom = localDate(validFrom)
 		if validTo != nil {
 			end := localDate(*validTo)
-			s.ValidTo = &end
+			p.ValidTo = &end
 		}
 		if anchor != nil {
-			s.Anchor = localDate(*anchor)
+			p.Anchor = localDate(*anchor)
 		}
 		for _, day := range s.days(from, last, created[id], away[client]) {
 			pending = append(pending, visit{client, serviceType, day, startedQuarters(minutes)})

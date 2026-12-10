@@ -74,7 +74,10 @@ func TestAssignmentRhythm(t *testing.T) {
 		{"14-day with anchor", assignmentRequest{IntervalWeeks: 2, AnchorWeek: "2027-01-11", ValidFrom: "2027-01-04"}, 2, "2027-01-11", false},
 		{"anchor must be a Monday", assignmentRequest{IntervalWeeks: 2, AnchorWeek: "2027-01-05"}, 0, "", true},
 		{"anchor must be a date", assignmentRequest{IntervalWeeks: 2, AnchorWeek: "bald"}, 0, "", true},
-		{"only weekly and 14-day", assignmentRequest{IntervalWeeks: 3}, 0, "", true},
+		{"every third week starts in the week of validFrom", assignmentRequest{IntervalWeeks: 3, ValidFrom: "2027-01-06"}, 3, "2027-01-04", false},
+		{"every twelfth week", assignmentRequest{IntervalWeeks: 12, ValidFrom: "2027-01-06"}, 12, "2027-01-04", false},
+		{"not more than twelve weeks", assignmentRequest{IntervalWeeks: 13}, 0, "", true},
+		{"not a negative interval", assignmentRequest{IntervalWeeks: -1}, 0, "", true},
 	}
 	for _, c := range cases {
 		interval, anchor, problem := c.req.rhythm()
@@ -84,39 +87,6 @@ func TestAssignmentRhythm(t *testing.T) {
 		}
 		if (problem != "") != c.problem || (problem == "" && (interval != c.interval || got != c.anchor)) {
 			t.Errorf("%s: rhythm() = %d, %q, %q; want %d, %q, problem=%v", c.name, interval, got, problem, c.interval, c.anchor, c.problem)
-		}
-	}
-}
-
-func TestSeriesShareWeeks(t *testing.T) {
-	cases := []struct {
-		name      string
-		intervalA int
-		anchorA   string
-		intervalB int
-		anchorB   string
-		want      bool
-	}{
-		{"two weekly series", 1, "", 1, "", true},
-		{"weekly and 14-day", 1, "", 2, "2027-01-04", true},
-		{"14-day and weekly", 2, "2027-01-04", 1, "", true},
-		{"same anchor week", 2, "2027-01-04", 2, "2027-01-04", true},
-		{"alternating weeks", 2, "2027-01-04", 2, "2027-01-11", false},
-		{"two weeks apart", 2, "2027-01-04", 2, "2027-01-18", true},
-		{"alternating across the turn of the year", 2, "2026-12-21", 2, "2027-01-04", true},
-		{"alternating from week 53 into the new year", 2, "2026-12-28", 2, "2027-01-04", false},
-		{"later anchor first", 2, "2027-01-11", 2, "2027-01-04", false},
-	}
-	for _, c := range cases {
-		var a, b time.Time
-		if c.anchorA != "" {
-			a = monday(c.anchorA)
-		}
-		if c.anchorB != "" {
-			b = monday(c.anchorB)
-		}
-		if got := seriesShareWeeks(c.intervalA, a, c.intervalB, b); got != c.want {
-			t.Errorf("%s: seriesShareWeeks = %v, want %v", c.name, got, c.want)
 		}
 	}
 }

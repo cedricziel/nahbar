@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'models.dart';
@@ -22,8 +23,32 @@ class DateField extends StatelessWidget {
     this.icon = Icons.calendar_today_outlined,
     this.errorText,
     this.selectableDayPredicate,
-  });
+  }) : typed = false,
+       lastDateMessage = null;
 
+  /// A date typed as eight digits (`12011936`) or with dots (`12.1.1936`),
+  /// with the calendar one tap away. The text is checked when the field loses
+  /// focus or on Enter, and then shown as `TT.MM.JJJJ`. [lastDateMessage]
+  /// words the refusal of a day after [lastDate].
+  const DateField.typed({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.onChanged,
+    this.firstDate,
+    this.lastDate,
+    this.initialDate,
+    this.icon = Icons.calendar_today_outlined,
+    this.errorText,
+    this.lastDateMessage,
+  }) : typed = true,
+       clearable = false,
+       emptyText = null,
+       valuePrefix = null,
+       selectableDayPredicate = null;
+
+  final bool typed;
+  final String? lastDateMessage;
   final String label;
   final DateTime? value;
   final ValueChanged<DateTime?>? onChanged;
@@ -63,18 +88,154 @@ class DateField extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => _PickerField<DateTime>(
-    label: label,
-    value: value,
-    onChanged: onChanged,
-    pick: _pick,
-    clearable: clearable,
-    emptyText: emptyText ?? '$label festlegen',
-    valueText: value == null ? null : dateDe(value!),
-    valuePrefix: valuePrefix,
-    icon: icon,
-    errorText: errorText,
+  Widget build(BuildContext context) => typed
+      ? _TypedDateField(field: this)
+      : _PickerField<DateTime>(
+          label: label,
+          value: value,
+          onChanged: onChanged,
+          pick: _pick,
+          clearable: clearable,
+          emptyText: emptyText ?? '$label festlegen',
+          valueText: value == null ? null : dateDe(value!),
+          valuePrefix: valuePrefix,
+          icon: icon,
+          errorText: errorText,
+        );
+}
+
+const dateTypedHint = 'Bitte ein gültiges Datum eingeben, z. B. 12011936';
+
+final _digits = RegExp(r'^(\d{2})(\d{2})(\d{4})$');
+final _dotted = RegExp(r'^(\d{1,2})\.(\d{1,2})\.(\d{4})$');
+
+/// The day [text] names, from eight digits (`TTMMJJJJ`) or `T.M.JJJJ` to
+/// `TT.MM.JJJJ`, or null when it is neither or the day does not exist. Years
+/// of two digits are not guessed.
+DateTime? parseTypedDate(String text) {
+  final match =
+      _digits.firstMatch(text.trim()) ?? _dotted.firstMatch(text.trim());
+  if (match == null) return null;
+  final day = int.parse(match.group(1)!);
+  final month = int.parse(match.group(2)!);
+  final year = int.parse(match.group(3)!);
+  final date = DateTime(year, month, day);
+  return date.year == year && date.month == month && date.day == day
+      ? date
+      : null;
+}
+
+/// The text field of [DateField.typed]: the typing is passed on as it becomes
+/// a valid day, a refusal shows when the field loses focus or on Enter.
+class _TypedDateField extends StatefulWidget {
+  const _TypedDateField({required this.field});
+
+  final DateField field;
+
+  @override
+  State<_TypedDateField> createState() => _TypedDateFieldState();
+}
+
+class _TypedDateFieldState extends State<_TypedDateField> {
+  late final controller = TextEditingController(
+    text: _text(widget.field.value),
   );
+  final focus = FocusNode();
+  String? problem;
+
+  @override
+  void initState() {
+    super.initState();
+    focus.addListener(() {
+      if (!focus.hasFocus) _commit();
+    });
+  }
+
+  @override
+  void dispose() {
+    focus.dispose();
+    controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(_TypedDateField old) {
+    super.didUpdateWidget(old);
+    final value = widget.field.value;
+    final typed = _check(controller.text).date;
+    // Typing that names no day (null) matches an empty value; keep it for fixing.
+    if (value != typed && !(value == null && typed == null)) {
+      controller.text = _text(value);
+      problem = null;
+    }
+  }
+
+  static String _text(DateTime? day) => day == null ? '' : dateDe(day);
+
+  ({DateTime? date, String? problem}) _check(String text) {
+    if (text.trim().isEmpty) return (date: null, problem: null);
+    final day = parseTypedDate(text);
+    final first = DateUtils.dateOnly(widget.field.firstDate ?? DateTime(2000));
+    final last = widget.field.lastDate;
+    if (day == null || day.isBefore(first)) {
+      return (date: null, problem: dateTypedHint);
+    }
+    if (last != null && day.isAfter(DateUtils.dateOnly(last))) {
+      return (
+        date: null,
+        problem: widget.field.lastDateMessage ?? dateTypedHint,
+      );
+    }
+    return (date: day, problem: null);
+  }
+
+  void _typed(String text) {
+    final checked = _check(text);
+    if (problem != null) setState(() => problem = null);
+    if (checked.date != widget.field.value)
+      widget.field.onChanged?.call(checked.date);
+  }
+
+  void _commit() {
+    final checked = _check(controller.text);
+    if (checked.date != null) controller.text = _text(checked.date);
+    if (mounted) setState(() => problem = checked.problem);
+  }
+
+  Future<void> _openCalendar() async {
+    final picked = await widget.field._pick(context);
+    if (!mounted || picked == null) return;
+    controller.text = _text(picked);
+    setState(() => problem = null);
+    widget.field.onChanged?.call(picked);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final field = widget.field;
+    return TextField(
+      controller: controller,
+      focusNode: focus,
+      enabled: field.onChanged != null,
+      keyboardType: TextInputType.datetime,
+      inputFormatters: [
+        FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+        LengthLimitingTextInputFormatter(10),
+      ],
+      onChanged: _typed,
+      onSubmitted: (_) => _commit(),
+      decoration: InputDecoration(
+        labelText: field.label,
+        hintText: 'TT.MM.JJJJ',
+        errorText: problem ?? field.errorText,
+        suffixIcon: IconButton(
+          tooltip: 'Kalender öffnen',
+          onPressed: field.onChanged == null ? null : _openCalendar,
+          icon: Icon(field.icon),
+        ),
+      ),
+    );
+  }
 }
 
 /// A controlled 24-hour time field. [initialTime] sets where the picker opens
