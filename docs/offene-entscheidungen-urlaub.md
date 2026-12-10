@@ -1,8 +1,10 @@
-# Offene Entscheidungen zum Urlaub
+# Entscheidungen zum Urlaub
 
-Zwei Szenarien der Spezifikation sind nicht gebaut, weil sie eine Fachregel
-voraussetzen, die Matthias festlegen muss. Beide hängen am Urlaubskonto eines
-Mitarbeiters (`vacation_days`, `vacation_carryover`, genehmigte Tage).
+Zwei Szenarien der Spezifikation waren nicht gebaut, weil sie eine Fachregel
+voraussetzten, die Matthias festlegen musste. Beide hingen am Urlaubskonto eines
+Mitarbeiters (`vacation_days`, `vacation_carryover`, genehmigte Tage). Matthias
+hat beide am 9. Dezember 2026 im Video-Feedback entschieden (A26, A27,
+`docs/feedback/2026-12-09-matthias-video.md`), beide sind gebaut.
 
 ## Urlaubsplanung: Übertrag verfällt
 
@@ -10,27 +12,40 @@ Mitarbeiters (`vacation_days`, `vacation_carryover`, genehmigte Tage).
 > Vorjahr nicht genommen wurde **THEN** markiert das System den verfallenden
 > Übertrag und zeigt ihn getrennt an.
 
-**Stand:** Der Übertrag ist eine einzelne Zahl am Mitarbeiter. Es gibt keinen
-Übertragungszeitraum, kein Verfallsdatum und keine Trennung zwischen übertragenen
-und eigenen Tagen. Der Restanspruch ist Anspruch plus Übertrag minus genehmigte
-Tage.
+**Entschieden (A26, Matthias, Video-Feedback vom 9. Dezember 2026):** Vorschlag
+übernommen.
 
-**Zu entscheiden:**
+- Der Stichtag ist je Mandant einstellbar, Standard 31. März.
+- Übertragene Tage werden zuerst verbraucht.
+- Offene Anträge reservieren Tage wie bisher. Auch ein offener Antrag, der bis zum
+  Stichtag beginnt, hält übertragene Tage fest.
+- Am Stichtag verfällt der ungenutzte Übertrag und mindert den Restanspruch.
+- Das Urlaubskonto zeigt „davon N Tage Übertrag, verfallen am …“, nach dem
+  Stichtag „N Tage Übertrag verfallen am …“.
 
-1. Bis wann kann der Übertrag genommen werden (Stichtag, üblich 31. März)? Gilt
-   derselbe Stichtag für alle Mandanten oder stellt ihn jeder Mandant ein?
-2. Werden übertragene Tage zuerst verbraucht? Davon hängt ab, wie viel am
-   Stichtag verfällt.
-3. Was verfällt, wenn der Mitarbeiter am Stichtag Urlaub beantragt, aber noch
-   nicht genehmigt hat?
-4. Wie zeigt die Oberfläche den Verfall: als eigene Zeile „verfällt am …“ im
-   Urlaubskonto, als Hinweis im Dashboard oder beides?
-5. Mindert der verfallene Übertrag den Restanspruch ab dem Stichtag?
+**Gebaut:**
 
-**Vorschlag:** Stichtag je Mandant einstellbar (Standard 31. März), übertragene
-Tage zuerst verbrauchen, offene Anträge reservieren Tage wie bisher, der Verfall
-mindert den Restanspruch am Stichtag, die Oberfläche zeigt „davon N Tage Übertrag,
-verfallen am …“ im Urlaubskonto.
+- Migration `085_vacation_carryover_cutoff.sql`: `tenants.vacation_carryover_cutoff_month`
+  und `_day` (31. März), ein Mandant ändert sie mit
+  `PUT /api/v1/tenant/vacation-carryover-cutoff` (`mandant.verwalten`). Der Tag
+  muss in jedem Jahr existieren, den 29. Februar gibt es also nicht.
+- `loadVacationBalances` (`apps/api/internal/api/vacation_balance.go`) ist die
+  einzige Stelle der Regel für Urlaubskonto (`carryoverExpires`,
+  `carryoverLapsing`, `carryoverLapsed`), Assistenten-Werkzeug und
+  Mitarbeiterliste (`vacationCarryoverLapsing`, `vacationRemaining`).
+- Die Prüfung eines Antrags und seiner Genehmigung (`availableFor`) lässt
+  übertragene Tage nur für Tage bis zum Stichtag zählen. Wer 5 Tage Übertrag und
+  10 Tage Anspruch hat, kann nach dem Stichtag höchstens 10 Tage buchen, vor dem
+  Stichtag 15.
+- Ob der Stichtag verstrichen ist, entscheidet der Zeitpunkt der Anfrage
+  (`now`, im Test `X-Test-Now`). Ein Antrag wird dem Stichtag nach seinem
+  Beginn zugeordnet, wie dem Jahr.
+- App: Einstellungen › Mandant › „Urlaubsübertrag“ (`VacationCutoffCard`) und die
+  Zeile unter den Resttagen im Urlaubskonto (Tabelle und mobile Liste).
+
+**Zu beachten:** Ein Antrag, der über den Stichtag läuft, zählt ganz zu der Seite,
+auf der er beginnt. Teilt Matthias das anders, ist das eine Änderung an
+`vacation_balance.go`.
 
 ## Mitarbeiterverwaltung: Unterjähriger Eintritt
 
