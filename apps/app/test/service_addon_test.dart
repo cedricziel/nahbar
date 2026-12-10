@@ -60,6 +60,33 @@ Future<void> _openDialog(
   await tester.pumpAndSettle();
 }
 
+Future<void> _openNewDialog(WidgetTester tester, double width) async {
+  await _pump(
+    tester,
+    Builder(
+      builder: (context) => TextButton(
+        onPressed: () => showServiceTypeDialog(context),
+        child: const Text('öffnen'),
+      ),
+    ),
+    width,
+  );
+  await tester.tap(find.text('öffnen'));
+  await tester.pumpAndSettle();
+}
+
+Finder _priceField(String label) => find.widgetWithText(TextField, label);
+
+String _priceText(WidgetTester tester, String label) =>
+    tester.widget<TextField>(_priceField(label)).controller!.text;
+
+Future<void> _chooseFlat(WidgetTester tester) async {
+  await tester.tap(find.text('nach Zeit'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('pauschal je Einsatz').last);
+  await tester.pumpAndSettle();
+}
+
 void main() {
   setUpAll(() => initializeDateFormatting('de_DE'));
   void reset() {
@@ -180,6 +207,54 @@ void main() {
       expect(created.priceCents, 500);
       expect(created.unit, 'Einsatz');
       expect(tester.takeException(), isNull);
+    });
+
+    // Story: anfahrtspauschale: Dialog schlägt 5,00 € vor
+    testWidgets('a new flat service suggests 5,00 € at ${width.toInt()} px', (
+      tester,
+    ) async {
+      await _openNewDialog(tester, width);
+
+      expect(_priceField('Preis pro Stunde in €'), findsOneWidget);
+      expect(_priceText(tester, 'Preis pro Stunde in €'), '35,00');
+      await _chooseFlat(tester);
+
+      expect(_priceText(tester, 'Preis je Einsatz in €'), '5,00');
+      expect(tester.takeException(), isNull);
+    });
+
+    // Story: anfahrtspauschale: Eigener Preis bleibt
+    testWidgets('an own price survives choosing the flat fee at '
+        '${width.toInt()} px', (tester) async {
+      await _openNewDialog(tester, width);
+
+      await tester.enterText(_priceField('Preis pro Stunde in €'), '7,50');
+      await _chooseFlat(tester);
+
+      expect(_priceText(tester, 'Preis je Einsatz in €'), '7,50');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('an existing service keeps its price when its billing mode '
+        'changes at ${width.toInt()} px', (tester) async {
+      await _openDialog(tester, _timed(), width);
+
+      await _chooseFlat(tester);
+
+      expect(_priceText(tester, 'Preis je Einsatz in €'), '30,00');
+    });
+
+    testWidgets('going back to time restores the hourly suggestion at '
+        '${width.toInt()} px', (tester) async {
+      await _openNewDialog(tester, width);
+      await _chooseFlat(tester);
+
+      await tester.tap(find.text('pauschal je Einsatz'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('nach Zeit').last);
+      await tester.pumpAndSettle();
+
+      expect(_priceText(tester, 'Preis pro Stunde in €'), '35,00');
     });
 
     // Story: anfahrtspauschale: Anfahrtspauschale zu jedem Einsatz
