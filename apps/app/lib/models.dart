@@ -156,6 +156,8 @@ class Client {
     this.reliefInUse,
     this.reliefEntitlementCents,
     this.intake = const ClientIntake(),
+    this.hasPhoto = false,
+    this.photoVersion = '',
   });
 
   final String id;
@@ -187,6 +189,11 @@ class Client {
 
   /// The answers of the Erstgespräch; empty for logins that may not read them.
   final ClientIntake intake;
+
+  /// Whether a photo is stored, and its version for the image cache; both stay
+  /// empty for a client's own login, which gets no photo.
+  final bool hasPhoto;
+  final String photoVersion;
 
   /// Whether the client uses the Entlastungsbetrag for this service; null
   /// while it is not recorded.
@@ -281,6 +288,8 @@ class Client {
     excludedEmployeeIds: excludedEmployeeIds,
     careDemand: demand,
     intake: intake,
+    hasPhoto: hasPhoto,
+    photoVersion: photoVersion,
   );
 
   String get address => '$street, $zip $city';
@@ -867,8 +876,15 @@ class Visit {
     this.partnerName = '',
     this.partnerMissing = false,
     this.intake = const VisitIntake(),
+    this.clientHasPhoto = false,
+    this.clientPhotoVersion = '',
   });
   final String publishState;
+
+  /// Whether the client's photo is shown on the visit card, and its version for
+  /// the image cache; the API sets both only for an own published visit.
+  final bool clientHasPhoto;
+  final String clientPhotoVersion;
 
   /// Wegbeschreibung, Aufgaben, Absprachen und Besonderheiten of the client;
   /// only an own published visit carries them.
@@ -1004,6 +1020,8 @@ class Visit {
     partnerName: partnerName,
     partnerMissing: partnerMissing,
     intake: intake,
+    clientHasPhoto: clientHasPhoto,
+    clientPhotoVersion: clientPhotoVersion,
   );
 }
 

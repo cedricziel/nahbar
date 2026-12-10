@@ -423,6 +423,7 @@ class AppState extends ChangeNotifier implements ImportService {
     queue.clear();
     conflicts.clear();
     _attachments.clear();
+    _clientPhotos.clear();
     notices.clear();
     workDay = null;
     _clientAbsences.clear();
@@ -3222,6 +3223,29 @@ class AppState extends ChangeNotifier implements ImportService {
       return;
     }
     await updateClient(client.withCareDemand(demand));
+  }
+
+  /// The photos fetched in this session, one per client and photo version, so
+  /// every avatar of a client shares one request and a new photo gets a new key.
+  final Map<String, Future<Uint8List>> _clientPhotos = {};
+
+  /// The photo of a client for an avatar; null when there is none to show or
+  /// the app is not connected. A failed fetch is not remembered, so the next
+  /// build asks again.
+  Future<Uint8List>? clientPhoto(
+    String clientId, {
+    required bool hasPhoto,
+    required String version,
+  }) {
+    if (!hasPhoto || !connected) return null;
+    final key = '$clientId@$version';
+    return _clientPhotos.putIfAbsent(key, () {
+      final bytes = _api
+          .download('/clients/$clientId/photo')
+          .then((file) => file.bytes);
+      unawaited(bytes.then((_) {}, onError: (_) => _clientPhotos.remove(key)));
+      return bytes;
+    });
   }
 
   /// The client's contract documents; demo mode keeps none.

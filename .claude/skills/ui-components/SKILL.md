@@ -42,7 +42,7 @@ and consolidate any copy into the shared implementation.
 | `KpiCard`                                          | `widgets.dart`       | One statistic; `delta`/`footnote` are its variants, `warning` tints it as a warning and `onTap` makes it a link |
 | `StatusChip`, `CareLevelChip`, `InvoiceStatusChip` | `widgets.dart`       | Status chips; `StatusChip.filter` for selectable filters, `StatusChip.fortnightly` for „alle 14 Tage“, `StatusChip.doubleStaffed(partnerName)` for „2 Kräfte · <Vorname>“, `StatusChip.partnerMissing` for „2. Kraft fehlt“ |
 | `SoftProgress`                                     | `widgets.dart`       | Percentage or indeterminate `SoftProgress.loading`. Set `height: 2` for compact refresh indicators |
-| `Avatar`, `InfoRow`, `EntryCard`                   | `widgets.dart`       | Small repeated blocks; `InfoRow.trailing` holds a row action |
+| `Avatar`, `InfoRow`, `EntryCard`                   | `widgets.dart`       | Small repeated blocks; `InfoRow.trailing` holds a row action; `Avatar.photo` takes the picture's bytes (`AppState.clientPhoto` caches one future per photo version) and keeps the initials while it loads, when it fails and when there is none |
 | `EmptyState`, `LoadError`, `WarningNotice`         | `widgets.dart`       | The three non-happy states                                   |
 | `PullToRefresh`, `SwipeSwitcher`                   | `widgets.dart`       | Gesture wrappers                                             |
 | `ExportButton`                                     | `widgets.dart`       | File export built on tap. Supply `save` when the caller provides the file saver |

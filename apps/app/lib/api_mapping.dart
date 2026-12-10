@@ -84,6 +84,8 @@ Client clientFromJson(Json row) => Client(
   reliefInUse: row['reliefInUse'] as bool?,
   reliefEntitlementCents: (row['reliefEntitlementCents'] as num?)?.toInt(),
   intake: ClientIntake.fromJson(row),
+  hasPhoto: row['hasPhoto'] == true,
+  photoVersion: row.text('photoVersion'),
 );
 
 ChoiceEntry choiceEntryFromJson(Json row) => ChoiceEntry(
@@ -792,6 +794,8 @@ Visit visitFromJson(Json row) => Visit(
   partnerName: _partnerName(row['partner']),
   partnerMissing: row['partnerMissing'] == true,
   intake: VisitIntake.fromJson(row),
+  clientHasPhoto: row['clientHasPhoto'] == true,
+  clientPhotoVersion: row.text('clientPhotoVersion'),
 );
 
 String _partnerName(Object? partner) => partner is Json
