@@ -99,8 +99,8 @@ type plannedEmployee struct {
 
 // plannedWage is the first wage entry an imported employee gets.
 type plannedWage struct {
-	validFrom       string
-	hourly, monthly *int
+	validFrom                  string
+	hourly, allowance, monthly *int
 }
 
 type plannedAssignment struct {
@@ -574,6 +574,7 @@ func (p *importPlan) planEmployee(r *http.Request, row importRow) {
 		"Austrittsdatum":    derefString(req.ExitDate),
 		"Befristet bis":     derefString(req.ContractEnd),
 		"Stundenlohn":       wage.label(func(w *plannedWage) *int { return w.hourly }),
+		"Zulage § 45b":      wage.label(func(w *plannedWage) *int { return w.allowance }),
 		"Monatsgehalt":      wage.label(func(w *plannedWage) *int { return w.monthly }),
 		"Lohn gültig ab":    wage.validFromLabel(),
 	})
@@ -587,7 +588,7 @@ func (p *importPlan) plannedWage(row importRow, startDate string) *plannedWage {
 	for _, field := range []struct {
 		key    string
 		target **int
-	}{{"hourlyWage", &wage.hourly}, {"monthlySalary", &wage.monthly}} {
+	}{{"hourlyWage", &wage.hourly}, {"allowance45b", &wage.allowance}, {"monthlySalary", &wage.monthly}} {
 		raw := row.get(field.key)
 		if raw == "" {
 			continue
@@ -598,6 +599,11 @@ func (p *importPlan) plannedWage(row importRow, startDate string) *plannedWage {
 			continue
 		}
 		*field.target = &cents
+	}
+	wage.allowance = positive(wage.allowance)
+	if wage.allowance != nil && wage.hourly == nil {
+		p.addIssue(row.Number, p.kind.column(p.mapping, "allowance45b"), "Die Zulage § 45b gilt nur zusammen mit einem Stundenlohn")
+		return nil
 	}
 	if wage.hourly == nil && wage.monthly == nil {
 		return nil

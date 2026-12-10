@@ -372,3 +372,87 @@ func TestErasingAnEmployeeDeletesWagesAndContractEnd(t *testing.T) {
 		t.Error("contract_end is still set")
 	}
 }
+
+// Story: lohn-und-befristung: Grundlohn mit Zulage § 45b
+func TestAWageSplitsTheBaseWageFromTheAllowance(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	office := fx.Tokens["office"]
+
+	saved := e.expect(t, 201, "POST", wagesPath(fx.EmployeeID), office,
+		map[string]any{"validFrom": "2025-02-01", "hourlyCents": 1450, "allowance45bCents": 50})
+	if saved["hourlyCents"] != float64(1450) || saved["allowance45bCents"] != float64(50) || saved["totalHourlyCents"] != float64(1500) {
+		t.Errorf("the saved wage = %v, want 1450 + 50 = 1500", saved)
+	}
+	current, _ := e.expect(t, 200, "GET", "/api/v1/employees/"+fx.EmployeeID, office, nil)["currentWage"].(map[string]any)
+	if current["hourlyCents"] != float64(1450) || current["allowance45bCents"] != float64(50) || current["totalHourlyCents"] != float64(1500) {
+		t.Errorf("currentWage = %v, want 1450 + 50 = 1500", current)
+	}
+	entry, _ := wageItems(t, e, office, fx.EmployeeID)[0].(map[string]any)
+	if entry["allowance45bCents"] != float64(50) || entry["totalHourlyCents"] != float64(1500) {
+		t.Errorf("the history entry = %v", entry)
+	}
+
+	t.Run("the same day replaces the allowance", func(t *testing.T) {
+		e.expect(t, 201, "POST", wagesPath(fx.EmployeeID), office,
+			map[string]any{"validFrom": "2025-02-01", "hourlyCents": 1450})
+		entry, _ := wageItems(t, e, office, fx.EmployeeID)[0].(map[string]any)
+		if entry["allowance45bCents"] != nil || entry["totalHourlyCents"] != float64(1450) {
+			t.Errorf("the entry keeps the allowance: %v", entry)
+		}
+	})
+}
+
+// Story: lohn-und-befristung: Kraft ohne Zulage
+func TestAWageWithoutAnAllowanceTotalsTheBaseWage(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	office := fx.Tokens["office"]
+	for name, allowance := range map[string]any{"absent": nil, "zero": 0} {
+		t.Run(name, func(t *testing.T) {
+			body := map[string]any{"validFrom": "2025-02-01", "hourlyCents": 1450}
+			if allowance != nil {
+				body["allowance45bCents"] = allowance
+			}
+			saved := e.expect(t, 201, "POST", wagesPath(fx.EmployeeID), office, body)
+			if saved["allowance45bCents"] != nil || saved["totalHourlyCents"] != float64(1450) {
+				t.Errorf("the saved wage = %v, want no allowance and a total of 1450", saved)
+			}
+			current, _ := e.expect(t, 200, "GET", "/api/v1/employees/"+fx.EmployeeID, office, nil)["currentWage"].(map[string]any)
+			if current["allowance45bCents"] != nil || current["totalHourlyCents"] != float64(1450) {
+				t.Errorf("currentWage = %v", current)
+			}
+		})
+	}
+	t.Run("a monthly salary has no hourly total", func(t *testing.T) {
+		other := e.addEmployee(t, fx.ID, "Team A")
+		saved := e.expect(t, 201, "POST", wagesPath(other), office, map[string]any{"validFrom": "2025-02-01", "monthlyCents": 55600})
+		if saved["totalHourlyCents"] != nil || saved["allowance45bCents"] != nil {
+			t.Errorf("the saved wage = %v", saved)
+		}
+	})
+}
+
+// Story: lohn-und-befristung: Zulage nur mit Stundenlohn
+func TestAnAllowanceNeedsAnHourlyWage(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	office := fx.Tokens["office"]
+	for name, body := range map[string]map[string]any{
+		"monthly salary":       {"validFrom": "2025-02-01", "monthlyCents": 55600, "allowance45bCents": 50},
+		"zero hourly":          {"validFrom": "2025-02-01", "monthlyCents": 55600, "hourlyCents": 0, "allowance45bCents": 50},
+		"allowance on its own": {"validFrom": "2025-02-01", "allowance45bCents": 50},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got, out := e.call(t, "POST", wagesPath(fx.EmployeeID), office, body)
+			fields, _ := out["fields"].(map[string]any)
+			if got != 422 || fields["allowance45bCents"] != "needs_hourly" ||
+				out["message"] != "Die Zulage § 45b gilt nur zusammen mit einem Stundenlohn" {
+				t.Fatalf("status %d: %v", got, out)
+			}
+		})
+	}
+	if n := len(wageItems(t, e, office, fx.EmployeeID)); n != 0 {
+		t.Errorf("%d entries saved", n)
+	}
+}

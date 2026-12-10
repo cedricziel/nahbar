@@ -148,11 +148,11 @@ func TestStoriesImportLohn45bBefristung(t *testing.T) {
 	t.Run("Matthias' Mitarbeiterliste mit Lohn und Befristung", func(t *testing.T) {
 		preview, found := importMatthiasEmployees(t, office)
 		mapping := preview["mapping"].(map[string]any)
-		if mapping["contractEnd"] != "Befristet bis" || mapping["hourlyWage"] != "Gesamtlohn €/Std." {
+		if mapping["contractEnd"] != "Befristet bis" || mapping["hourlyWage"] != "Grundlohn €/Std." || mapping["allowance45b"] != "Zulage §45b €/Std." {
 			t.Errorf("suggested mapping = %v", mapping)
 		}
 		for field, column := range mapping {
-			if strings.Contains(column.(string), "Rechnerischer Monatsbruttolohn") || strings.Contains(column.(string), "Grundlohn") || strings.Contains(column.(string), "Zulage") {
+			if strings.Contains(column.(string), "Rechnerischer Monatsbruttolohn") || strings.Contains(column.(string), "Gesamtlohn") {
 				t.Errorf("%s is mapped to the computed column %v", field, column)
 			}
 		}
@@ -161,8 +161,9 @@ func TestStoriesImportLohn45bBefristung(t *testing.T) {
 			t.Errorf("Sandra's contractEnd = %v", sandra["contractEnd"])
 		}
 		wage, _ := sandra["currentWage"].(map[string]any)
-		if wage["hourlyCents"] != float64(1500) || wage["validFrom"] != "2025-02-01" || wage["monthlyCents"] != nil {
-			t.Errorf("Sandra's wage = %v", wage)
+		if wage["hourlyCents"] != float64(1450) || wage["allowance45bCents"] != float64(50) || wage["totalHourlyCents"] != float64(1500) ||
+			wage["validFrom"] != "2025-02-01" || wage["monthlyCents"] != nil {
+			t.Errorf("Sandra's wage = %v, want 14,50 € + 0,50 € = 15,00 € since 2025-02-01", wage)
 		}
 	})
 

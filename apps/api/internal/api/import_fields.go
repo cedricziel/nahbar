@@ -14,6 +14,9 @@ type importField struct {
 	Label    string
 	Required bool
 	Aliases  []string
+	// Fallbacks name columns that only count when none of the names and aliases
+	// is in the file, so a total never takes the place of a base wage.
+	Fallbacks []string
 }
 
 // importKind describes what an import creates and who may run it.
@@ -69,7 +72,9 @@ var importKinds = map[string]*importKind{
 			{Key: "startDate", Label: "Beginn", Aliases: []string{"Startdatum", "Eintritt", "Eintrittsdatum"}},
 			{Key: "exitDate", Label: "Austrittsdatum", Aliases: []string{"Austritt", "Ende", "Enddatum"}},
 			{Key: "contractEnd", Label: "Befristet bis", Aliases: []string{"Befristung", "Befristet", "Vertragsende"}},
-			{Key: "hourlyWage", Label: "Stundenlohn", Aliases: []string{"Gesamtlohn €/Std.", "Lohn €/Std.", "Stundenlohn €"}},
+			{Key: "hourlyWage", Label: "Stundenlohn", Aliases: []string{"Grundlohn €/Std.", "Grundlohn", "Lohn €/Std.", "Stundenlohn €"},
+				Fallbacks: []string{"Gesamtlohn €/Std."}},
+			{Key: "allowance45b", Label: "Zulage § 45b je Stunde", Aliases: []string{"Zulage §45b €/Std.", "Zulage § 45b €/Std.", "Zulage §45b", "Zulage 45b"}},
 			{Key: "monthlySalary", Label: "Monatsgehalt", Aliases: []string{"Monatslohn", "Gehalt", "Monatsbrutto"}},
 			{Key: "wageValidFrom", Label: "Lohn gültig ab", Aliases: []string{"Lohn ab"}},
 		},
@@ -97,7 +102,7 @@ var importKindOrder = []string{"clients", "employees", "assignments"}
 func importKindByKey(key string) *importKind { return importKinds[key] }
 
 // wageImportFields are the employee columns that write the wage history.
-var wageImportFields = []string{"hourlyWage", "monthlySalary", "wageValidFrom"}
+var wageImportFields = []string{"hourlyWage", "allowance45b", "monthlySalary", "wageValidFrom"}
 
 func isWageImportField(key string) bool { return slices.Contains(wageImportFields, key) }
 
@@ -143,14 +148,19 @@ func (k *importKind) suggestMapping(columns []string) map[string]string {
 	}
 	for _, field := range k.Fields {
 		names := append([]string{field.Key, field.Label}, field.Aliases...)
-		for _, name := range names {
-			i, ok := index[normalizedHeader(name)]
-			if !ok || used[i] {
-				continue
+		for _, group := range [][]string{names, field.Fallbacks} {
+			if mapping[field.Key] != "" {
+				break
 			}
-			mapping[field.Key] = columns[i]
-			used[i] = true
-			break
+			for _, name := range group {
+				i, ok := index[normalizedHeader(name)]
+				if !ok || used[i] {
+					continue
+				}
+				mapping[field.Key] = columns[i]
+				used[i] = true
+				break
+			}
 		}
 	}
 	return mapping

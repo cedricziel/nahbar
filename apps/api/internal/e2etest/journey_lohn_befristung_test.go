@@ -25,7 +25,7 @@ func TestJourneyLohnBefristung(t *testing.T) {
 	// The workbook goes through preview and run; wage and contract end are suggested.
 	preview, found := importMatthiasEmployees(t, office)
 	mapping := preview["mapping"].(map[string]any)
-	if mapping["contractEnd"] != "Befristet bis" || mapping["hourlyWage"] != "Gesamtlohn €/Std." {
+	if mapping["contractEnd"] != "Befristet bis" || mapping["hourlyWage"] != "Grundlohn €/Std." || mapping["allowance45b"] != "Zulage §45b €/Std." {
 		t.Fatalf("suggested = %v", mapping)
 	}
 	rows := sampleRows(t, "mitarbeiterinnen-windows1252.csv")
@@ -38,13 +38,16 @@ func TestJourneyLohnBefristung(t *testing.T) {
 		if end, _ := e["contractEnd"].(string); !strings.HasPrefix(end, isoDay(row["Befristet bis"])) {
 			t.Errorf("%s: contractEnd = %v, want %s", who, e["contractEnd"], isoDay(row["Befristet bis"]))
 		}
-		cents := strings.NewReplacer(",", "", ".", "").Replace(row["Gesamtlohn €/Std."])
+		inCents := strings.NewReplacer(",", "", ".", "")
+		baseCents, total := inCents.Replace(row["Grundlohn €/Std."]), inCents.Replace(row["Gesamtlohn €/Std."])
 		history := office.must(t, http.StatusOK, "GET", wagesPath(id), nil).items(t)
-		if len(history) != 1 || fmt.Sprint(history[0]["hourlyCents"]) != cents || history[0]["validFrom"] != isoDay(row["Eintrittsdatum"]) {
-			t.Errorf("%s: wage history = %v, want %s ct since %s", who, history, cents, row["Eintrittsdatum"])
+		if len(history) != 1 || fmt.Sprint(history[0]["hourlyCents"]) != baseCents || fmt.Sprint(history[0]["totalHourlyCents"]) != total ||
+			history[0]["validFrom"] != isoDay(row["Eintrittsdatum"]) {
+			t.Errorf("%s: wage history = %v, want %s ct (total %s) since %s", who, history, baseCents, total, row["Eintrittsdatum"])
 		}
-		if wage, _ := e["currentWage"].(map[string]any); wage == nil || fmt.Sprint(wage["hourlyCents"]) != cents {
-			t.Errorf("%s: currentWage = %v, want %s ct", who, e["currentWage"], cents)
+		if wage, _ := e["currentWage"].(map[string]any); wage == nil || fmt.Sprint(wage["hourlyCents"]) != baseCents ||
+			fmt.Sprint(wage["totalHourlyCents"]) != total {
+			t.Errorf("%s: currentWage = %v, want %s ct (total %s)", who, e["currentWage"], baseCents, total)
 		}
 	}
 
@@ -85,11 +88,12 @@ func TestJourneyLohnBefristung(t *testing.T) {
 		t.Errorf("warnings = %v, want one with %q", res["warnings"], want)
 	}
 
-	// Nicole sees employees, but no wage.
+	// Nicole sees the wages of her own team only, not those of the imported employees.
+	nicolesTeam := nicole.must(t, http.StatusOK, "GET", "/api/v1/me", nil).object(t)["team"]
 	nicole.must(t, http.StatusForbidden, "GET", wagesPath(id), nil)
 	for _, e := range nicole.must(t, http.StatusOK, "GET", "/api/v1/employees", nil).items(t) {
-		if _, ok := e["currentWage"]; ok {
-			t.Fatalf("the team lead sees a wage in the list: %v", e)
+		if _, ok := e["currentWage"]; ok && e["team"] != nicolesTeam {
+			t.Fatalf("the team lead sees a wage of another team in the list: %v", e)
 		}
 	}
 
