@@ -408,3 +408,96 @@ func TestBoardSuggestionsUnderOneSecond(t *testing.T) {
 		t.Errorf("suggestions for %d cells took %v, want under a second", len(cells), took)
 	}
 }
+
+// dropOn asks how a drop of the card onto one cell is judged.
+func (e *itEnv) dropOn(t *testing.T, fx twoWeeksFx, client, employee, week string, weekday int, extra map[string]any) map[string]any {
+	t.Helper()
+	body := map[string]any{"cell": map[string]any{"employeeId": employee, "week": week, "weekday": weekday}}
+	for key, value := range extra {
+		body[key] = value
+	}
+	cells := e.suggest(t, fx, fx.Tokens["office"], client, body)
+	if len(cells) != 1 {
+		t.Fatalf("%d cells answered, want the one that was asked for", len(cells))
+	}
+	return cells[0]
+}
+
+// Story: auslastungsplanung: Überschneidung verhindert das Anlegen
+func TestDropOnACellThatOverlapsIsBlocked(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTwoWeeksTenant(t)
+	otto := e.boardClient(t, fx.tenantFx, "Otto", "Brandt")
+	e.boardSlot(t, fx.tenantFx, otto, "morgens", "weekly", 60, "09:00", "")
+	other := e.boardClient(t, fx.tenantFx, "Frau", "Meier")
+	e.boardSeries(t, fx.tenantFx, fx.EmployeeID, other, 3, "08:30", "10:00", 1, "")
+
+	cell := e.dropOn(t, fx, otto, fx.EmployeeID, "a", 3, nil)
+
+	if cell["fits"] != false || !slices.Equal(anyStrings(cell["conflicts"]), []string{"Erika ist um 09:00 schon eingeplant"}) {
+		t.Errorf("cell = %v, want it blocked with Erika ist um 09:00 schon eingeplant", cell)
+	}
+}
+
+func anyStrings(raw any) []string {
+	out := []string{}
+	for _, item := range raw.([]any) {
+		out = append(out, item.(string))
+	}
+	return out
+}
+
+// Story: auslastungsplanung: Ausgeschlossene Kraft
+func TestDropOnAnExcludedCarerWarns(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTwoWeeksTenant(t)
+	helga := e.boardClient(t, fx.tenantFx, "Helga", "Schneider")
+	e.boardSlot(t, fx.tenantFx, helga, "vormittags", "weekly", 120, "10:00", "13:00")
+	kathrin := e.boardCarer(t, fx, "Kathrin", "Kurz", "Team A")
+	e.exec(t, `UPDATE clients SET excluded_employee_ids=ARRAY[$2::uuid] WHERE id=$1`, helga, kathrin)
+
+	cell := e.dropOn(t, fx, helga, kathrin, "a", 2, nil)
+
+	if cell["fits"] != true || !slices.Equal(anyStrings(cell["warnings"]), []string{"Der Kunde möchte diese Betreuungskraft nicht"}) {
+		t.Errorf("cell = %v, want it to fit with the warning Der Kunde möchte diese Betreuungskraft nicht", cell)
+	}
+}
+
+// Story: auslastungsplanung: Befristung und Abwesenheit
+func TestDropOnACellWarnsAboutContractEndAndAbsenceInTheOtherWeek(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTwoWeeksTenant(t)
+	helga := e.boardClient(t, fx.tenantFx, "Helga", "Schneider")
+	e.boardSlot(t, fx.tenantFx, helga, "vormittags", "weekly", 120, "10:00", "13:00")
+	e.exec(t, `UPDATE employees SET contract_end='2027-03-31' WHERE id=$1`, fx.sandra)
+	e.exec(t, `INSERT INTO absences (tenant_id, employee_id, type, start_date, end_date, days, status)
+		VALUES ($1,$2,'vacation','2027-01-11','2027-01-15',5,'approved')`, fx.ID, fx.sandra)
+
+	weekly := e.dropOn(t, fx, helga, fx.sandra, "a", 2, nil)
+	single := e.dropOn(t, fx, helga, fx.sandra, "a", 2, map[string]any{"intervalWeeks": 2})
+
+	want := []string{"Die Befristung von Sandra endet am 31.03.2027", "Sandra ist vom 11.01. bis 15.01.2027 abwesend"}
+	got := anyStrings(weekly["warnings"])
+	for _, warning := range want {
+		if !slices.Contains(got, warning) {
+			t.Errorf("warnings = %v, want %q", got, warning)
+		}
+	}
+	if slices.ContainsFunc(anyStrings(single["warnings"]), func(w string) bool { return strings.Contains(w, "abwesend") }) {
+		t.Errorf("warnings of a series for week A only = %v, want no absence of week B", single["warnings"])
+	}
+}
+
+func TestDropOnADayThatIsNotAvailableWarns(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTwoWeeksTenant(t)
+	helga := e.boardClient(t, fx.tenantFx, "Helga", "Schneider")
+	e.boardSlot(t, fx.tenantFx, helga, "vormittags", "weekly", 120, "10:00", "13:00")
+	e.exec(t, `UPDATE employees SET unavailable_weekdays=ARRAY[5] WHERE id=$1`, fx.melanie)
+
+	cell := e.dropOn(t, fx, helga, fx.melanie, "a", 5, nil)
+
+	if cell["fits"] != true || !slices.Equal(anyStrings(cell["warnings"]), []string{"Melanie ist freitags nicht verfügbar"}) {
+		t.Errorf("cell = %v, want it to fit with the warning Melanie ist freitags nicht verfügbar", cell)
+	}
+}

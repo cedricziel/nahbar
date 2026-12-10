@@ -33,6 +33,31 @@ type boardSuggestionRequest struct {
 	Week   string `json:"week"`
 	// Start, if set, is the only time the cells are checked for.
 	Start string `json:"start"`
+	// Cell, if set, is the one cell to judge, the way a drop onto it is
+	// judged: an excluded carer or an unavailable day is no reason to leave it
+	// out but a warning. IntervalWeeks (1 or 2, default the rhythm of the card)
+	// says whether the series runs in the other week too, which is judged then.
+	Cell          *boardCellRef `json:"cell"`
+	IntervalWeeks *int          `json:"intervalWeeks"`
+}
+
+// boardCellRef names a cell of the board: a carer, a week ("a" or "b") and a
+// weekday (1 = Monday).
+type boardCellRef struct {
+	EmployeeID string `json:"employeeId"`
+	Week       string `json:"week"`
+	Weekday    int    `json:"weekday"`
+}
+
+func (c boardCellRef) valid() bool {
+	return mustUUID(c.EmployeeID) && (c.Week == "a" || c.Week == "b") && c.Weekday >= 1 && c.Weekday <= 7
+}
+
+func otherWeek(week string) string {
+	if week == "a" {
+		return "b"
+	}
+	return "a"
 }
 
 // BoardSuggestion is the judgement of one cell of the board for the card that
@@ -164,7 +189,8 @@ func (d *boardDistances) between(a, b travel.Point) (travel.Distance, bool) {
 // are left out.
 func (s *Server) boardSuggestions(w http.ResponseWriter, r *http.Request) {
 	var in boardSuggestionRequest
-	if err := decode(r, &in); err != nil || !mustUUID(in.SlotID) {
+	if err := decode(r, &in); err != nil || !mustUUID(in.SlotID) || in.Cell != nil && !in.Cell.valid() ||
+		in.IntervalWeeks != nil && (*in.IntervalWeeks < 1 || *in.IntervalWeeks > 2) {
 		fail(w, http.StatusBadRequest, "invalid payload")
 		return
 	}
@@ -213,12 +239,22 @@ func (s *Server) boardSuggestions(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not load the board")
 		return
 	}
+	mondays := map[string]time.Time{"a": weekA, "b": weekB}
 	cells := []boardCell{}
 	for _, row := range board.Rows {
-		if !row.Editable || slices.Contains(facts.excluded, row.EmployeeID) {
-			continue
+		switch {
+		case !row.Editable:
+		case in.Cell != nil:
+			if row.EmployeeID == in.Cell.EmployeeID {
+				cells = append(cells, facts.dropCell(row, card, window, in, mondays))
+			}
+		case !slices.Contains(facts.excluded, row.EmployeeID):
+			cells = append(cells, facts.cellsOf(row, card, window, in.Start != "", mondays, nil)...)
 		}
-		cells = append(cells, facts.cellsOf(row, card, window, in.Start != "", map[string]time.Time{"a": weekA, "b": weekB})...)
+	}
+	if in.Cell != nil && len(cells) == 0 {
+		fail(w, http.StatusNotFound, "employee not found")
+		return
 	}
 	orderBoardCells(cells)
 	facts.routeBest(cells)
@@ -369,7 +405,7 @@ func (s *Server) suggestionFacts(r *http.Request, card OpenDemand, rows []BoardR
 
 // cellsOf judges the working days of both weeks of a carer. fixedStart says the
 // time was asked for, so a cell that does not fit names that time as the reason.
-func (f *suggestionFacts) cellsOf(row BoardRow, card OpenDemand, window gapWindow, fixedStart bool, mondays map[string]time.Time) []boardCell {
+func (f *suggestionFacts) cellsOf(row BoardRow, card OpenDemand, window gapWindow, fixedStart bool, mondays map[string]time.Time, only *boardCellRef) []boardCell {
 	var cells []boardCell
 	first := strings.Fields(row.Name)[0]
 	today := truncateDay(time.Now())
@@ -379,10 +415,13 @@ func (f *suggestionFacts) cellsOf(row BoardRow, card OpenDemand, window gapWindo
 		if name == "b" {
 			ist = row.B.IstHours
 		}
-		for i := 0; i < boardSuggestionDays; i++ {
+		for i := 0; i < boardSuggestionDays || only != nil && i < 7; i++ {
+			if only != nil && (only.Week != name || only.Weekday != i+1) {
+				continue
+			}
 			day := mondays[name].AddDate(0, 0, i)
 			tour := row.Days[name][i]
-			if day.Before(today) || tour.Blocked != nil && *tour.Blocked != blockedAbsent {
+			if only == nil && (day.Before(today) || tour.Blocked != nil && *tour.Blocked != blockedAbsent) {
 				continue
 			}
 			cell := boardCell{
@@ -396,6 +435,13 @@ func (f *suggestionFacts) cellsOf(row BoardRow, card OpenDemand, window gapWindo
 			case slices.Contains(f.preferred, row.EmployeeID):
 				cell.group = 1
 			}
+			if only != nil {
+				if problem := dropProblem(first, day, today, tour); problem != "" {
+					cell.Conflicts = append(cell.Conflicts, problem)
+					cells = append(cells, cell)
+					continue
+				}
+			}
 			stops := make([]gapStop, len(tour.Visits))
 			for j, visit := range tour.Visits {
 				stops[j] = gapStop{start: clockMinutes(visit.Start), end: clockMinutes(visit.End), km: -1}
@@ -406,6 +452,8 @@ func (f *suggestionFacts) cellsOf(row BoardRow, card OpenDemand, window gapWindo
 			start, ok := findGap(stops, duration, window)
 			if !ok {
 				switch {
+				case (fixedStart || window.earliest == window.latest) && overlapsStop(stops, window.earliest, duration):
+					cell.Conflicts = append(cell.Conflicts, first+" ist um "+minutesClock(window.earliest)+" schon eingeplant")
 				case fixedStart || window.earliest == window.latest:
 					cell.Conflicts = append(cell.Conflicts, "kein freies Zeitfenster um "+minutesClock(window.earliest))
 				default:
@@ -422,9 +470,58 @@ func (f *suggestionFacts) cellsOf(row BoardRow, card OpenDemand, window gapWindo
 	return cells
 }
 
+// dropProblem is why nothing can be dropped on the day, or "".
+func dropProblem(first string, day, today time.Time, tour BoardDay) string {
+	switch {
+	case day.Before(today):
+		return "Der Tag liegt in der Vergangenheit"
+	case tour.Blocked != nil && *tour.Blocked == blockedNotEmployed:
+		return first + " ist an diesem Tag nicht beschäftigt"
+	}
+	return ""
+}
+
+// overlapsStop reports whether a visit of duration minutes from start overlaps
+// a stop of the tour.
+func overlapsStop(stops []gapStop, start, duration int) bool {
+	return slices.ContainsFunc(stops, func(stop gapStop) bool { return stop.start < start+duration && stop.end > start })
+}
+
+// dropCell judges the one cell a card is dropped on. A series that runs every
+// week is judged in the other week of the pair at the same time too; its
+// conflicts and warnings are those of both weeks.
+func (f *suggestionFacts) dropCell(row BoardRow, card OpenDemand, window gapWindow, in boardSuggestionRequest, mondays map[string]time.Time) boardCell {
+	ref := *in.Cell
+	cells := f.cellsOf(row, card, window, in.Start != "", mondays, &ref)
+	cell := cells[0]
+	if slices.Contains(f.excluded, row.EmployeeID) {
+		cell.Warnings = append(cell.Warnings, "Der Kunde möchte diese Betreuungskraft nicht")
+	}
+	weekly := card.IntervalWeeks != nil && *card.IntervalWeeks == 1
+	if in.IntervalWeeks != nil {
+		weekly = *in.IntervalWeeks == 1
+	}
+	if weekly && cell.Fits {
+		start := clockMinutes(cell.Start)
+		other := f.cellsOf(row, card, gapWindow{earliest: start, latest: start}, true, mondays, &boardCellRef{EmployeeID: ref.EmployeeID, Week: otherWeek(ref.Week), Weekday: ref.Weekday})[0]
+		cell.Warnings = dedupe(append(cell.Warnings, other.Warnings...))
+		if !other.Fits {
+			cell.Fits, cell.Conflicts = false, dedupe(append(cell.Conflicts, other.Conflicts...))
+		}
+	}
+	cell.Warnings = dedupe(cell.Warnings)
+	if cell.Fits {
+		cell.Rank = 1
+	}
+	return cell
+}
+
 // judge fills the detour, the warnings and the reasons of a cell that fits.
 func (f *suggestionFacts) judge(cell *boardCell, row BoardRow, first string, tour BoardDay, start, duration int, day time.Time, ist float64) {
-	if tour.Blocked != nil {
+	if tour.Blocked != nil && *tour.Blocked == blockedUnavailable {
+		cell.Warnings = append(cell.Warnings, first+" ist "+germanWeekdayAdverbs[day.Weekday()%7]+" nicht verfügbar")
+	}
+	if tour.Blocked != nil && *tour.Blocked == blockedAbsent {
 		cell.Warnings = append(cell.Warnings, first+" ist am "+day.Format("02.01.")+" abwesend")
 		for _, p := range f.absences[row.EmployeeID] {
 			if absentOn([]period{p}, day) {

@@ -136,6 +136,8 @@ Alle Routen gelten nur im eigenen Mandanten.
 }
 ```
 
+Mit `cell: {employeeId, week, weekday}` und optional `intervalWeeks` bewertet die Route nur die Zelle, auf die die Karte gelegt wird, wie ein Ablegen sie bewertet: Ein ausgeschlossener Kunde oder ein nicht verfügbarer Wochentag lassen die Zelle nicht weg, sondern werden zur Warnung, und bei wöchentlichem Rhythmus gilt die Prüfung auch für die andere Woche des Paars (Abwesenheit, Überschneidung). Die Antwort enthält dann genau diese Zelle. So zeigt die Bestätigungsleiste Konflikte und Warnungen, bevor `POST …/series` etwas anlegt.
+
 Anlegen über `POST /clients/{id}/care-demand/series` mit `slotId`, `employeeId`, `weekdays: [n]`, `startTime`, `validFrom`, `anchorWeek` und dem neuen optionalen Feld `intervalWeeks` (1 oder 2). Es ist nur bei wöchentlichem oder 14-tägigem Bedarf erlaubt und sonst ein 422. Fehlt es, gilt der Rhythmus des Bedarfseinsatzes wie heute. Die Antwort enthält zusätzlich `board: {rows, demand}` für die betroffene Kraft, wenn der Aufruf `?board=JJJJ-MM-TT` trägt.
 
 Verschieben über `POST /assignments/{id}/split` mit `from`, `employeeId`, `weekday`, `startTime`, `endTime`, `anchorWeek`. Beginnt die Serie erst am gewählten Tag oder später und hat keine vergangenen Einsätze, ändert die App sie über `PUT /assignments/{id}`. Die Meldungen von `split` bleiben, wie sie sind; ein Datum vor heute lehnt die Route schon heute ab („Das Datum muss … nicht in der Vergangenheit liegen.“, `messages.go`). Auch hier liefert `?board=` die geänderten Zeilen.
