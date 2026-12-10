@@ -145,3 +145,51 @@ func TestProofNotesVisitsSignedOneByOne(t *testing.T) {
 		t.Errorf("no note about the signed visits\n%s", text)
 	}
 }
+
+// Story: leistungsnachweis-vordruck: Anfahrt im Raster
+func TestProofShowsTheAnfahrtPerBilledVisit(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	e.withAddon(t, fx, e.addFlatService(t, fx, "AP", 500))
+	for i := 0; i < 3; i++ {
+		e.addVisit(t, fx, fx.ClientID, "completed", march.AddDate(0, 0, i*7), 60)
+	}
+	id := e.billedMarch(t, fx)
+	office := fx.Tokens["office"]
+
+	for name, path := range map[string]string{
+		"invoice": "/api/v1/invoices/" + id + "/proof.pdf",
+		"month":   "/api/v1/clients/" + fx.ClientID + "/proof.pdf?month=2026-03",
+	} {
+		text := strings.Join(strings.Fields(e.pdfText(t, path, office)), " ")
+		if !strings.Contains(text, "Anfahrt 1 1 1 3") {
+			t.Errorf("proof per %s lacks the Anfahrt row with three visits\n%s", name, text)
+		}
+	}
+}
+
+// Story: leistungsnachweis-vordruck: Anfahrt im Raster
+func TestProofShowsTheAnfahrtOfVisitsNotYetBilled(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	e.withAddon(t, fx, e.addFlatService(t, fx, "AP", 500))
+	e.addVisit(t, fx, fx.ClientID, "completed", march, 60)
+
+	text := strings.Join(strings.Fields(e.pdfText(t, "/api/v1/clients/"+fx.ClientID+"/proof.pdf?month=2026-03", fx.Tokens["office"])), " ")
+	if !strings.Contains(text, "Anfahrt 1 1 ") {
+		t.Errorf("proof lacks the Anfahrt of the visit the invoice will bill\n%s", text)
+	}
+}
+
+// Story: leistungsnachweis-vordruck: Ohne Anfahrtspauschale
+func TestProofHasNoAnfahrtWithoutAddon(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	e.addVisit(t, fx, fx.ClientID, "completed", march, 60)
+	id := e.billedMarch(t, fx)
+
+	text := e.pdfText(t, "/api/v1/invoices/"+id+"/proof.pdf", fx.Tokens["office"])
+	if strings.Contains(text, "Anfahrt") {
+		t.Errorf("proof mentions an Anfahrt without a fee\n%s", text)
+	}
+}

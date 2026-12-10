@@ -152,7 +152,8 @@ func (e actionEnv) proofVisits(cond string, args ...any) ([]pdf.ProofVisit, erro
 		       e.first_name || ' ' || e.last_name, v.signature_data,
 		       v.manual_entry, v.correction_reason <> '', v.status='cancelled', v.staffing_pair_key IS NOT NULL,
 		       COALESCE(v.staffing_pair_key::text, ''), s.category,
-		       COALESCE(v.billed_minutes, `+billedMinutes+`)::int
+		       COALESCE(v.billed_minutes, `+billedMinutes+`)::int,
+		       (`+addonCents()+` > 0)::int
 		FROM visits v
 		JOIN service_types s ON s.id=v.service_type_id
 		JOIN employees e ON e.id=v.employee_id
@@ -171,7 +172,7 @@ func (e actionEnv) proofVisits(cond string, args ...any) ([]pdf.ProofVisit, erro
 			v          pdf.ProofVisit
 			signature  string
 		)
-		if err := rows.Scan(&start, &end, &v.Service, &v.Employee, &signature, &v.Manual, &v.Corrected, &v.Outage, &v.DoubleStaffed, &v.PairKey, &v.Category, &v.BilledMinutes); err != nil {
+		if err := rows.Scan(&start, &end, &v.Service, &v.Employee, &signature, &v.Manual, &v.Corrected, &v.Outage, &v.DoubleStaffed, &v.PairKey, &v.Category, &v.BilledMinutes, &v.Travel); err != nil {
 			return nil, err
 		}
 		start, end = start.In(time.Local), end.In(time.Local)
