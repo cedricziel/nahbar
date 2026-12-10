@@ -138,6 +138,8 @@ func TestMonthlyPayrollCSV(t *testing.T) {
 		map[string]any{"employeeId": second, "month": "2030-05"})
 	e.expect(t, 200, "POST", "/api/v1/travel-statements/"+id+"/submit", fx.Tokens["office"], nil)
 	e.expect(t, 200, "POST", "/api/v1/travel-statements/"+id+"/approve", fx.Tokens["office"], nil)
+	// Only signed statements reach payroll.
+	e.expect(t, 200, "POST", "/api/v1/travel-statements/"+id+"/sign", fx.Tokens["field"], map[string]any{"signature": testSignature})
 
 	e.expect(t, 403, "GET", "/api/v1/travel-statements/export.csv?month=2030-05", fx.Tokens["teamlead"], nil)
 	e.expect(t, 403, "GET", "/api/v1/travel-statements/export.csv?month=2030-05", fx.Tokens["field"], nil)

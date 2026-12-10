@@ -282,36 +282,81 @@ func TestPayrollExportNamesTheSigningDate(t *testing.T) {
 
 	rec := e.raw("GET", "/api/v1/travel-statements/export.csv?month=2030-05", fx.Tokens["office"])
 	lines := strings.Split(strings.TrimSpace(strings.TrimPrefix(rec.Body.String(), "\ufeff")), "\n")
-	if rec.Code != 200 || len(lines) != 3 {
-		t.Fatalf("payroll export: %d %q", rec.Code, rec.Body.String())
+	if rec.Code != 200 || len(lines) != 2 {
+		t.Fatalf("payroll export: %d %q, want the header and Erika only", rec.Code, rec.Body.String())
+	}
+	if got := rec.Header().Get("X-Unsigned-Statements"); got != "1" {
+		t.Errorf("X-Unsigned-Statements = %q, want 1 for Peter's open statement", got)
 	}
 	today := time.Now().Format("02.01.2006")
 	if !strings.HasSuffix(lines[0], ";Freigabedatum;Unterschrieben am") {
 		t.Fatalf("header = %q", lines[0])
 	}
-	for _, line := range lines[1:] {
-		cols := strings.Split(strings.TrimSpace(line), ";")
-		if len(cols) != 8 {
-			t.Fatalf("row %q has %d columns, want 8", line, len(cols))
-		}
-		switch {
-		case strings.HasPrefix(line, "Erika Muster"):
-			if cols[7] != today {
-				t.Errorf("Erika's signing date = %q, want %q", cols[7], today)
-			}
-		case strings.HasPrefix(line, "Peter Probe"):
-			if cols[7] != "" {
-				t.Errorf("Peter's signing date = %q, want empty", cols[7])
-			}
-		default:
-			t.Errorf("unexpected row %q", line)
-		}
+	cols := strings.Split(strings.TrimSpace(lines[1]), ";")
+	if len(cols) != 8 || cols[0] != "Erika Muster" || cols[7] != today {
+		t.Errorf("Erika's row = %q, want 8 columns with the signing date %q", lines[1], today)
+	}
+	if strings.Contains(rec.Body.String(), "Peter Probe") {
+		t.Errorf("the export names Peter, whose statement is not signed:\n%s", rec.Body.String())
 	}
 
 	single := e.raw("GET", "/api/v1/travel-statements/"+signedID+"/export.csv", fx.Tokens["office"])
 	head := strings.Split(strings.TrimPrefix(single.Body.String(), "\ufeff"), "\n")
 	if !strings.HasSuffix(head[0], ";Unterschrieben am") || !strings.HasSuffix(strings.TrimSpace(head[1]), ";"+today) {
 		t.Fatalf("single csv: %q", head[:2])
+	}
+}
+
+// Story: fahrtkosten-unterschrift: Nach der Unterschrift im Export
+func TestPayrollExportAfterTheSignature(t *testing.T) {
+	s := newSignatureFixture(t)
+	e, fx := s.e, s.fx
+	peter := e.addEmployee(t, fx.ID, "Team A")
+	email := peter[:8] + "@" + fx.Slug + ".test"
+	e.exec(t, `INSERT INTO users (tenant_id, email, password_hash, name, role, team, employee_id)
+		VALUES ($1,$2,$3,'Peter','field','Team A',$4)`, fx.ID, email, e.hash, peter)
+	token := e.expect(t, 200, "POST", "/api/v1/auth/login", "",
+		map[string]string{"email": email, "password": testPassword})["token"].(string)
+	id := s.statement(t, peter, "approved")
+	const exportPath = "/api/v1/travel-statements/export.csv?month=2030-05"
+
+	before := e.raw("GET", exportPath, fx.Tokens["office"])
+	if got := before.Header().Get("X-Unsigned-Statements"); got != "1" || strings.Contains(before.Body.String(), "Probe") {
+		t.Fatalf("before the signature: X-Unsigned-Statements %q, body %q, want 1 and no row", got, before.Body.String())
+	}
+
+	e.expect(t, 200, "POST", "/api/v1/travel-statements/"+id+"/sign", token, map[string]any{"signature": testSignature})
+
+	after := e.raw("GET", exportPath, fx.Tokens["office"])
+	lines := strings.Split(strings.TrimSpace(strings.TrimPrefix(after.Body.String(), "\ufeff")), "\n")
+	if after.Code != 200 || len(lines) != 2 {
+		t.Fatalf("export after the signature: %d %q, want the header and one row", after.Code, after.Body.String())
+	}
+	if !strings.HasSuffix(strings.TrimSpace(lines[1]), ";"+time.Now().Format("02.01.2006")) {
+		t.Errorf("row = %q, want the signing date as last column", lines[1])
+	}
+	if got := after.Header().Get("X-Unsigned-Statements"); got != "0" {
+		t.Errorf("X-Unsigned-Statements = %q, want 0", got)
+	}
+}
+
+// An export without a single signed statement is not an error: it holds the
+// header, and the header of the response counts what was left out.
+func TestPayrollExportWithoutSignaturesIsEmpty(t *testing.T) {
+	s := newSignatureFixture(t)
+	e, fx := s.e, s.fx
+	s.statement(t, fx.EmployeeID, "approved")
+
+	rec := e.raw("GET", "/api/v1/travel-statements/export.csv?month=2030-05", fx.Tokens["office"])
+	lines := strings.Split(strings.TrimSpace(strings.TrimPrefix(rec.Body.String(), "\ufeff")), "\n")
+	if rec.Code != 200 || len(lines) != 1 || !strings.HasPrefix(lines[0], "Mitarbeiter;") {
+		t.Fatalf("payroll export: %d %q, want 200 with the header only", rec.Code, rec.Body.String())
+	}
+	if got := rec.Header().Get("X-Unsigned-Statements"); got != "1" {
+		t.Errorf("X-Unsigned-Statements = %q, want 1", got)
+	}
+	if n := e.scalar(t, `SELECT count(*)::text FROM audit_log WHERE tenant_id=$1 AND entity='travel_statement' AND action='export'`, fx.ID); n != "0" {
+		t.Errorf("audit entries for an empty payroll export: %s, want 0", n)
 	}
 }
 

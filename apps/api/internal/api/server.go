@@ -190,7 +190,7 @@ func (s *Server) Handler() http.Handler {
 		AllowedOrigins:   origins,
 		AllowedMethods:   []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
 		AllowedHeaders:   []string{"Accept", "Authorization", "Content-Type", "Idempotency-Key", "traceparent", "tracestate"},
-		ExposedHeaders:   []string{"Content-Disposition", "Retry-After"},
+		ExposedHeaders:   []string{"Content-Disposition", "Retry-After", "X-Unsigned-Statements"},
 		AllowCredentials: false,
 		MaxAge:           300,
 	}))
