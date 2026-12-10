@@ -36,6 +36,7 @@ class DayReviewPage extends StatefulWidget {
     this.state,
     this.initialDay,
     this.initialView = DayReviewView.list,
+    this.initialOnlyBesonderheit = false,
   });
 
   /// Defaults to the global app state.
@@ -44,6 +45,9 @@ class DayReviewPage extends StatefulWidget {
   /// Defaults to yesterday.
   final DateTime? initialDay;
   final DayReviewView initialView;
+
+  /// Shows only visits with a Besonderheit; the `besonderheit=1` parameter.
+  final bool initialOnlyBesonderheit;
 
   @override
   State<DayReviewPage> createState() => _DayReviewPageState();
@@ -56,6 +60,7 @@ class _DayReviewPageState extends State<DayReviewPage> {
   late final AppState _app = widget.state ?? appState;
   late DateTime _day = widget.initialDay ?? _yesterday();
   late DayReviewView _view = widget.initialView;
+  late bool _only = widget.initialOnlyBesonderheit;
   ReviewDay? _review;
   Object? _error;
   int _loads = 0;
@@ -94,6 +99,9 @@ class _DayReviewPageState extends State<DayReviewPage> {
     final dayChanged = day != null && day != old.initialDay && day != _day;
     if (dayChanged) _day = DateTime(day.year, day.month, day.day);
     _view = widget.initialView == old.initialView ? _view : widget.initialView;
+    _only = widget.initialOnlyBesonderheit == old.initialOnlyBesonderheit
+        ? _only
+        : widget.initialOnlyBesonderheit;
     if (dayChanged) _load();
   }
 
@@ -108,6 +116,11 @@ class _DayReviewPageState extends State<DayReviewPage> {
     _showInPath();
   }
 
+  void _setOnly(bool only) {
+    setState(() => _only = only);
+    _showInPath();
+  }
+
   /// Puts day and view in the path so a link keeps them.
   void _showInPath() => GoRouter.maybeOf(context)?.go(
     Uri(
@@ -115,6 +128,7 @@ class _DayReviewPageState extends State<DayReviewPage> {
       queryParameters: {
         'date': apiDate(_day),
         if (_view == DayReviewView.timeline) 'view': 'zeitstrahl',
+        if (_only) 'besonderheit': '1',
       },
     ).toString(),
   );
@@ -175,7 +189,8 @@ class _DayReviewPageState extends State<DayReviewPage> {
 
   List<TimelineRow> _timelineRows(ReviewDay review) {
     final carers = <String, String>{
-      for (final w in review.workDays) w.employeeId: w.employeeName,
+      if (!_only)
+        for (final w in review.workDays) w.employeeId: w.employeeName,
       for (final v in review.visits) v.employeeId: v.employeeName,
     };
     final ids = carers.keys.toList()
@@ -241,6 +256,7 @@ class _DayReviewPageState extends State<DayReviewPage> {
                 : v.clientName,
             tooltip:
                 '${v.clientName} · ${_range(v.plannedStart, v.plannedEnd)}',
+            besonderheit: v.actualStart == null ? v.besonderheitTooltip : '',
             muted: v.finished && v.status != 'completed',
             onTap: () => _open(v),
           ),
@@ -261,6 +277,7 @@ class _DayReviewPageState extends State<DayReviewPage> {
                   '${v.clientName} · ${v.actualEnd == null ? 'Ist offen' : _range(start, v.actualEnd!)}',
               highlighted: v.deviates,
               reviewed: v.reviewed,
+              besonderheit: v.besonderheitTooltip,
               onTap: () => _open(v),
             ),
       ],
@@ -283,7 +300,10 @@ class _DayReviewPageState extends State<DayReviewPage> {
 
   @override
   Widget build(BuildContext context) {
-    final review = _review;
+    final review = switch (_review) {
+      final full? when _only => full.onlyBesonderheit(),
+      final full => full,
+    };
     final releasable = review?.releasable.toList() ?? const <ReviewVisit>[];
     final timeline = _view == DayReviewView.timeline;
     final rows = review == null ? const <TimelineRow>[] : _timelineRows(review);
@@ -306,6 +326,13 @@ class _DayReviewPageState extends State<DayReviewPage> {
                 selected: {_view},
                 onSelectionChanged: (v) => _setView(v.single),
               ),
+              StatusChip.filter(
+                'Nur mit Besonderheit',
+                NahbarColors.teal,
+                key: const Key('only-besonderheit'),
+                selected: _only,
+                onSelected: _setOnly,
+              ),
               _DayStepper(day: _day, onChanged: _setDay),
               FilledButton.icon(
                 key: const Key('release-all'),
@@ -327,10 +354,14 @@ class _DayReviewPageState extends State<DayReviewPage> {
           else if (review == null)
             const Center(child: CircularProgressIndicator())
           else if (timeline ? rows.isEmpty : review.visits.isEmpty)
-            const EmptyState(
+            EmptyState(
               icon: Icons.event_available_outlined,
-              title: 'Keine Einsätze',
-              message: 'An diesem Tag gab es im Team keine Einsätze.',
+              title: _only
+                  ? 'Keine Einsätze mit Besonderheit'
+                  : 'Keine Einsätze',
+              message: _only
+                  ? 'An diesem Tag hat kein Einsatz eine Besonderheit.'
+                  : 'An diesem Tag gab es im Team keine Einsätze.',
             )
           else if (timeline) ...[
             SectionCard(
@@ -469,6 +500,8 @@ class _VisitRow extends StatelessWidget {
                       : 'Nicht stattgefunden',
                   NahbarColors.rose,
                 ),
+              if (visit.hasBesonderheit)
+                const StatusChip('Besonderheit', NahbarColors.teal),
               if (visit.reviewed)
                 const StatusChip('Geprüft', NahbarColors.green),
             ],
@@ -502,6 +535,15 @@ class _VisitRow extends StatelessWidget {
                 '„${visit.note}“',
                 key: Key('note-${visit.id}'),
                 style: AppText.body.copyWith(fontStyle: FontStyle.italic),
+              ),
+            ),
+          for (final b in visit.besonderheiten)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                '${b.label}: ${b.text}',
+                key: Key('besonderheit-${visit.id}-${b.label}'),
+                style: AppText.body,
               ),
             ),
           if (visit.correctionReason.isNotEmpty)

@@ -238,6 +238,8 @@ GoRouter createRouter(String initialLocation) => GoRouter(
               state.uri.queryParameters['date'] ?? '',
             ),
             initialView: DayReviewView.parse(state.uri.queryParameters['view']),
+            initialOnlyBesonderheit:
+                state.uri.queryParameters['besonderheit'] == '1',
           ),
         ),
         GoRoute(
