@@ -191,12 +191,22 @@ func (s *Server) removeClientPhoto(w http.ResponseWriter, r *http.Request) {
 }
 
 // mayViewClientPhoto says whether the caller may see the photo of the client:
-// staff who read clients. A client's own login never sees a photo.
+// staff who read clients, and field staff with a published visit of their own
+// at the client. A client's own login never sees a photo.
 func (s *Server) mayViewClientPhoto(r *http.Request, c *Caller, clientID string) bool {
-	if isClientAccount(c) {
+	switch {
+	case isClientAccount(c):
+		return false
+	case can(c, "klienten.lesen") && !ownOnly(c, "klienten.lesen"):
+		return true
+	case c.EmployeeID == "" || !can(c, "einsaetze.lesen"):
 		return false
 	}
-	return can(c, "klienten.lesen") && !ownOnly(c, "klienten.lesen")
+	var own bool
+	err := s.q(r).QueryRow(r.Context(), `SELECT EXISTS (SELECT 1 FROM visits
+		WHERE tenant_id=$1 AND client_id=$2 AND employee_id=$3 AND published_at IS NOT NULL)`,
+		c.TenantID, clientID, c.EmployeeID).Scan(&own)
+	return err == nil && own
 }
 
 // getClientPhoto serves the photo. Everyone who may not see it, and everyone

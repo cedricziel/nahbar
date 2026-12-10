@@ -215,3 +215,81 @@ func TestJourneyKundenfoto(t *testing.T) {
 		}
 	})
 }
+
+// The visit side of the journey: what Petra sees of Frau Meier's photo at her
+// published visit, and nothing of anyone else's.
+func TestJourneyKundenfotoImEinsatz(t *testing.T) {
+	w := newPlanWorld(t)
+	office := w.office
+	clientID := photoClient(t, office)
+	photo := syntheticJPEG(t, 64<<10)
+	if saved := putClientPhoto(t, office, clientID, map[string]string{"consent": "true"}, "frau-meier.jpg", photo); saved.status != http.StatusOK {
+		t.Fatalf("Hochladen: %d %s", saved.status, saved.body)
+	}
+	version := office.must(t, http.StatusOK, "GET", "/api/v1/clients/"+clientID, nil).object(t)["photoVersion"]
+
+	// Petra's visit at Frau Meier stays a draft until the week is published.
+	visitID := w.plan(t, clientID, w.petra.employeeID, "04:00", "04:30")["id"].(string)
+	w.petra.must(t, http.StatusNotFound, "GET", "/api/v1/clients/"+clientID+"/photo", nil)
+
+	// A colleague's visit at another client who has a photo, too.
+	otherClient := photoClient(t, office)
+	putClientPhoto(t, office, otherClient, map[string]string{"consent": "true"}, "fremd.png", syntheticPNG(t))
+	foreign := w.plan(t, otherClient, w.employee(t, "Fremdes Team"), "04:00", "04:30")["id"].(string)
+	w.publish(t, w.nicole)
+
+	// Story: kundenfoto: Petra erkennt Frau Meier
+	t.Run("Petra erkennt Frau Meier", func(t *testing.T) {
+		for name, visit := range map[string]map[string]any{
+			"Einsatz":   w.petra.must(t, http.StatusOK, "GET", "/api/v1/visits/"+visitID, nil).object(t),
+			"Tagesplan": planFind(w.visits(t, w.petra), visitID),
+		} {
+			if visit["clientHasPhoto"] != true || visit["clientPhotoVersion"] != version {
+				t.Fatalf("%s: clientHasPhoto %v, clientPhotoVersion %v, erwartet true und %v", name, visit["clientHasPhoto"], visit["clientPhotoVersion"], version)
+			}
+		}
+		got := w.petra.must(t, http.StatusOK, "GET", "/api/v1/clients/"+clientID+"/photo", nil)
+		if got.header.Get("Content-Type") != "image/jpeg" || !bytes.Equal(got.body, photo) {
+			t.Fatalf("das Foto für Petra: %s, %d Bytes, erwartet das hochgeladene JPEG mit %d Bytes", got.header.Get("Content-Type"), len(got.body), len(photo))
+		}
+	})
+
+	// Story: kundenfoto: Kein Foto für Fremde
+	t.Run("Kein Foto für Fremde", func(t *testing.T) {
+		res := w.petra.send(t, "GET", "/api/v1/clients/"+otherClient+"/photo", nil, nil)
+		if res.status != http.StatusNotFound {
+			t.Fatalf("Foto eines Kunden ohne eigenen Einsatz: Status %d, erwartet 404", res.status)
+		}
+		if planFind(w.visits(t, w.petra), foreign) != nil {
+			t.Fatal("der fremde Einsatz steht im Tagesplan")
+		}
+		// The answer is that of a client without a photo.
+		if none := w.petra.send(t, "GET", "/api/v1/clients/"+w.client(t)["id"].(string)+"/photo", nil, nil); none.status != res.status || !bytes.Equal(none.body, res.body) {
+			t.Fatalf("ein Kunde ohne Foto antwortet %d %s, einer mit Foto %d %s", none.status, none.body, res.status, res.body)
+		}
+
+		// Frau Meier's own login: the demo client behind kunde@ has a photo, too.
+		customer := login(t, baseURL(t), envOr("E2E_CLIENT_EMAIL", "kunde@matthias.de"))
+		visits := customer.must(t, http.StatusOK, "GET", "/api/v1/visits", nil).items(t)
+		if len(visits) == 0 {
+			t.Fatal("Kundenzugang hat keinen veröffentlichten Einsatz")
+		}
+		own := visits[0]["clientId"].(string)
+		if saved := putClientPhoto(t, office, own, map[string]string{"consent": "true"}, "eigenes.jpg", photo); saved.status != http.StatusOK {
+			t.Fatalf("Hochladen für den Kundenzugang: %d %s", saved.status, saved.body)
+		}
+		t.Cleanup(func() { office.send(t, "DELETE", "/api/v1/clients/"+own+"/photo", nil, nil) })
+		customer.must(t, http.StatusNotFound, "GET", "/api/v1/clients/"+own+"/photo", nil)
+		page := customer.must(t, http.StatusOK, "GET", "/api/v1/clients/"+own, nil).object(t)
+		if page["hasPhoto"] == true || page["photoVersion"] != nil {
+			t.Fatalf("die Kundenakte des Kundenzugangs nennt das Foto: %v", page)
+		}
+		for _, v := range customer.must(t, http.StatusOK, "GET", "/api/v1/visits", nil).items(t) {
+			for _, key := range []string{"clientHasPhoto", "clientPhotoVersion"} {
+				if value, present := v[key]; present {
+					t.Fatalf("der Einsatz des Kundenzugangs trägt %s: %v", key, value)
+				}
+			}
+		}
+	})
+}

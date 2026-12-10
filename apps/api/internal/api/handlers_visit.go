@@ -30,12 +30,14 @@ var visitSelect = `
 	       EXISTS (SELECT 1 FROM users u WHERE u.tenant_id=v.tenant_id AND u.client_id=v.client_id AND u.active),
  v.team_hint, c.care_hints, c.contacts,
 	       c.directions, c.tasks::text, c.tasks_note, c.agreements, c.health_notes::text, c.health_note,
+	       ph.client_id IS NOT NULL, COALESCE(` + strings.ReplaceAll(photoVersionSQL, "p.", "ph.") + `, ''),
 	       ` + partnerVisitColumns + `
 	FROM visits v
 	JOIN clients c ON c.id=v.client_id
 	JOIN employees e ON e.id=v.employee_id
 	JOIN service_types s ON s.id=v.service_type_id
-	LEFT JOIN employees oe ON oe.id=v.original_employee_id` + partnerVisitSQL
+	LEFT JOIN employees oe ON oe.id=v.original_employee_id
+	LEFT JOIN client_photos ph ON ph.tenant_id=v.tenant_id AND ph.client_id=v.client_id` + partnerVisitSQL
 
 type checkInRequest struct {
 	Lat       *float64   `json:"lat"`
@@ -435,6 +437,7 @@ func scanVisit(row interface{ Scan(...any) error }) (Visit, error) {
 		&item.StatusReason, &item.ShortNotice, &item.CancelledAt, &item.CancelledBy, &item.CorrectionReason, &item.ManualEntry, &item.DeviationComment,
 		&item.SignedAt, &item.SignatureSource, &item.PublishedAt, &item.ClientInformedAt, &item.ClientHasApp, &item.TeamHint, &item.careHints, &item.clientContacts,
 		&item.intake.Directions, &tasks, &item.intake.TasksNote, &item.intake.Agreements, &healthNotes, &item.intake.HealthNote,
+		&item.ClientHasPhoto, &item.ClientPhotoVersion,
 		&item.StaffingPairKey, &partnerID, &partnerFirst, &partnerLast, &item.PartnerMissing)
 	if err != nil {
 		return item, err
@@ -483,6 +486,7 @@ func visitFor(c *Caller, v Visit) any {
 			if !ownPublished {
 				v.ClientPhone = ""
 				v.TeamHint = ""
+				v.ClientHasPhoto, v.ClientPhotoVersion = false, ""
 			}
 		}
 		if ownPublished {

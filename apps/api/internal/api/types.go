@@ -438,29 +438,34 @@ type InvoiceLine struct {
 }
 
 type Visit struct {
-	ID            string     `json:"id"`
-	ClientID      string     `json:"clientId"`
-	ClientName    string     `json:"clientName"`
-	ClientStreet  string     `json:"clientStreet"`
-	ClientZip     string     `json:"clientZip"`
-	ClientCity    string     `json:"clientCity"`
-	ClientPhone   string     `json:"clientPhone"`
-	EmployeeID    string     `json:"employeeId"`
-	EmployeeName  string     `json:"employeeName"`
-	ServiceTypeID string     `json:"serviceTypeId"`
-	ServiceName   string     `json:"serviceName"`
-	PlannedStart  time.Time  `json:"plannedStart"`
-	PlannedEnd    time.Time  `json:"plannedEnd"`
-	ActualStart   *time.Time `json:"actualStart,omitempty"`
-	ActualEnd     *time.Time `json:"actualEnd,omitempty"`
-	Status        string     `json:"status"`
-	PriceCents    int        `json:"priceCents"`
-	Notes         string     `json:"notes"`
-	SignatureData string     `json:"signatureData,omitempty"`
-	PhotoURLs     []string   `json:"photoUrls"`
-	VoiceNoteURL  string     `json:"voiceNoteUrl"`
-	InvoiceID     *string    `json:"invoiceId,omitempty"`
-	TeamHint      string     `json:"teamHint,omitempty"`
+	ID           string `json:"id"`
+	ClientID     string `json:"clientId"`
+	ClientName   string `json:"clientName"`
+	ClientStreet string `json:"clientStreet"`
+	ClientZip    string `json:"clientZip"`
+	ClientCity   string `json:"clientCity"`
+	ClientPhone  string `json:"clientPhone"`
+	// ClientHasPhoto and ClientPhotoVersion say whether the app may show the
+	// client's photo on the visit card and which one to fetch. Field staff get
+	// them for their own published visits only, a client's own login never.
+	ClientHasPhoto     bool       `json:"clientHasPhoto"`
+	ClientPhotoVersion string     `json:"clientPhotoVersion,omitempty"`
+	EmployeeID         string     `json:"employeeId"`
+	EmployeeName       string     `json:"employeeName"`
+	ServiceTypeID      string     `json:"serviceTypeId"`
+	ServiceName        string     `json:"serviceName"`
+	PlannedStart       time.Time  `json:"plannedStart"`
+	PlannedEnd         time.Time  `json:"plannedEnd"`
+	ActualStart        *time.Time `json:"actualStart,omitempty"`
+	ActualEnd          *time.Time `json:"actualEnd,omitempty"`
+	Status             string     `json:"status"`
+	PriceCents         int        `json:"priceCents"`
+	Notes              string     `json:"notes"`
+	SignatureData      string     `json:"signatureData,omitempty"`
+	PhotoURLs          []string   `json:"photoUrls"`
+	VoiceNoteURL       string     `json:"voiceNoteUrl"`
+	InvoiceID          *string    `json:"invoiceId,omitempty"`
+	TeamHint           string     `json:"teamHint,omitempty"`
 	// PublishState is "draft", "published" or "changed" (edited since publishing).
 	PublishState         string  `json:"publishState"`
 	OriginalEmployeeID   *string `json:"originalEmployeeId,omitempty"`
