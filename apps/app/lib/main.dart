@@ -36,14 +36,19 @@ Stream<bool> _networkReachable() async* {
 final _updates = AppUpdateWatcher(probeServedBuild);
 
 class NahbarApp extends StatelessWidget {
-  const NahbarApp({super.key});
+  const NahbarApp({super.key, this.darkReleased = darkThemeReleased});
+
+  /// Whether the dark theme is offered; tests release it ahead of the app.
+  final bool darkReleased;
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp.router(
       title: 'Nahbar',
       debugShowCheckedModeBanner: false,
-      theme: buildNahbarTheme(),
+      theme: buildNahbarTheme(Brightness.light),
+      darkTheme: buildNahbarTheme(Brightness.dark),
+      themeMode: darkReleased ? ThemeMode.system : ThemeMode.light,
       locale: const Locale('de', 'DE'),
       supportedLocales: const [Locale('de', 'DE')],
       localizationsDelegates: const [

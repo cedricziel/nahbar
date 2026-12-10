@@ -22,12 +22,19 @@ class NahbarColors {
   static const violet = Color(0xFF6D28D9);
 }
 
+/// Whether the dark theme is offered. It stays off until every screen reads its
+/// colours from the palette, so no device in dark mode sees a half-dark app.
+const darkThemeReleased = false;
+
 /// Sidebar text on the dark teal surface, shared by both themes.
 const _onSidebarStrong = Color(0xFFFFFFFF);
 const _onSidebar = Color(0xB3FFFFFF);
 const _onSidebarMuted = Color(0x99FFFFFF);
 const _onSidebarFaint = Color(0x62FFFFFF);
 const _sidebar = Color(0xFF0B3B36);
+const _sidebarAccent = Color(0xFF9FE3D6);
+const _fieldFrameEdge = Color(0xFF082B27);
+const _brandGradient = [_sidebar, Color(0xFF14544D), Color(0xFF0F766E)];
 
 /// Handwriting stays dark ink on light paper in both themes: the stored
 /// signature is embedded in the light proof documents, and a light stroke
@@ -169,10 +176,10 @@ class NahbarPalette extends ThemeExtension<NahbarPalette> {
     onSidebar: _onSidebar,
     onSidebarMuted: _onSidebarMuted,
     onSidebarFaint: _onSidebarFaint,
-    sidebarAccent: Color(0xFF9FE3D6),
+    sidebarAccent: _sidebarAccent,
     fieldFrame: _sidebar,
-    fieldFrameEdge: Color(0xFF082B27),
-    brandGradient: [_sidebar, Color(0xFF14544D), Color(0xFF0F766E)],
+    fieldFrameEdge: _fieldFrameEdge,
+    brandGradient: _brandGradient,
     chatBubble: Color(0xFFF4F2EC),
     amberInk: Color(0xFF6B3A08),
     roseInk: Color(0xFF7A1230),
@@ -214,10 +221,10 @@ class NahbarPalette extends ThemeExtension<NahbarPalette> {
     onSidebar: _onSidebar,
     onSidebarMuted: _onSidebarMuted,
     onSidebarFaint: _onSidebarFaint,
-    sidebarAccent: Color(0xFF9FE3D6),
+    sidebarAccent: _sidebarAccent,
     fieldFrame: _sidebar,
-    fieldFrameEdge: Color(0xFF082B27),
-    brandGradient: [_sidebar, Color(0xFF14544D), Color(0xFF0F766E)],
+    fieldFrameEdge: _fieldFrameEdge,
+    brandGradient: _brandGradient,
     chatBubble: Color(0xFF1F2A27),
     amberInk: Color(0xFFF8C089),
     roseInk: Color(0xFFFDA4B8),
