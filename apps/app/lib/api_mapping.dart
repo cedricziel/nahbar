@@ -4,6 +4,7 @@ import 'care_demand_model.dart';
 import 'client_absence_model.dart';
 import 'models.dart';
 import 'notice_model.dart';
+import 'series_pattern.dart';
 import 'open_demand_model.dart';
 import 'dashboard_model.dart';
 import 'utilization_model.dart';
@@ -320,8 +321,21 @@ Assignment assignmentFromJson(Json row, {int color = 0xFF0F766E}) => Assignment(
       : row.text('originalEmployeeId'),
   validFrom: row.text('validFrom'),
   validTo: row.text('validTo'),
-  intervalWeeks: row.integer('intervalWeeks') == 2 ? 2 : 1,
+  intervalWeeks: row.integer('intervalWeeks').clamp(1, 12),
   anchorWeek: row.text('anchorWeek'),
+  pattern: row.text('pattern').isEmpty ? 'weekly' : row.text('pattern'),
+  weekdays: [
+    for (final day in row['weekdays'] as List? ?? const [])
+      (day as num).toInt(),
+  ],
+  dailyKind: row.text('dailyKind').isEmpty ? 'every_n' : row.text('dailyKind'),
+  intervalDays: row.integer('intervalDays') == 0
+      ? 1
+      : row.integer('intervalDays'),
+  monthOrdinal: row.integer('monthOrdinal') == 0
+      ? 1
+      : row.integer('monthOrdinal'),
+  skipHolidays: row['skipHolidays'] == true,
   notes: row.text('notes'),
   needsSubstitute: row['needsSubstitute'] == true,
   clientPhone: row.text('clientPhone'),
@@ -403,13 +417,29 @@ Json assignmentToJson(
   'active': true,
   'intervalWeeks': assignment.intervalWeeks,
   'anchorWeek': assignment.anchorWeek.isEmpty ? null : assignment.anchorWeek,
+  ..._patternToJson(assignment.rhythm),
+};
+
+Json _patternToJson(SeriesRhythm rhythm) => {
+  'pattern': rhythm.pattern,
+  'weekdays': rhythm.isWeekly ? ([...rhythm.weekdays]..sort()) : null,
+  'dailyKind': rhythm.isDaily ? rhythm.dailyKind : null,
+  'intervalDays': rhythm.isDaily && rhythm.dailyKind == dailyEveryN
+      ? rhythm.intervalDays
+      : null,
+  'monthOrdinal': rhythm.isMonthly ? rhythm.monthOrdinal : null,
+  'skipHolidays': rhythm.skipHolidays,
 };
 
 /// The rhythm fields of a request. Requests leave them out while the rhythm
 /// stays as it is, and the server keeps the stored one.
 Json seriesRhythmToJson(SeriesRhythm rhythm) => {
-  'intervalWeeks': rhythm.intervalWeeks,
-  'anchorWeek': rhythm.anchorWeek == null ? null : apiDate(rhythm.anchorWeek!),
+  'intervalWeeks': rhythm.isWeekly ? rhythm.intervalWeeks : 1,
+  'anchorWeek':
+      rhythm.isWeekly && rhythm.intervalWeeks > 1 && rhythm.anchorWeek != null
+      ? apiDate(rhythm.anchorWeek!)
+      : null,
+  ..._patternToJson(rhythm),
 };
 
 /// The whole series as the update endpoint expects it. [rhythm] is given when
