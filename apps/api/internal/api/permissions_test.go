@@ -98,6 +98,7 @@ var legacyRoutes = []legacyRoute{
 	{"GET", "/employees/{id}/documents/{documentId}", officePDL, "personalakte.lesen"},
 	{"PUT", "/employees/{id}/documents/{documentId}", officeOnly, "personalakte.bearbeiten"},
 	{"DELETE", "/employees/{id}/documents/{documentId}", officeOnly, "personalakte.bearbeiten"},
+	{"GET", "/employees/personnel-sheets.csv", officeOnly, "personalbogen.exportieren"},
 	{"GET", "/employees/{id}/personnel-sheet.pdf", officeOnly, "personalbogen.exportieren"},
 	{"GET", "/employees/{id}/wages", officePDLTeamlead, "verguetung.lesen"},
 	{"POST", "/employees/{id}/wages", officeOnly, "verguetung.bearbeiten"},

@@ -702,17 +702,12 @@ type employeeRequest struct {
 	Personnel json.RawMessage `json:"personnel,omitempty"`
 }
 
-func (s *Server) listEmployees(w http.ResponseWriter, r *http.Request) {
-	c := claimsFrom(r.Context())
-	// Only a tenant-wide grant lists employees; an own-scope caller opens
-	// their own record by id.
-	if scopeOf(c, "mitarbeitende.lesen") != ScopeAll {
-		fail(w, http.StatusForbidden, "not allowed for this role")
-		return
-	}
+// employeeListFilter is the WHERE clause the employee list and the personnel
+// sheet export share: the search text, the team, active or all, and archived.
+func employeeListFilter(r *http.Request, tenantID string) ([]string, []any) {
 	var (
 		where = []string{"e.tenant_id=$1"}
-		args  = []any{c.TenantID}
+		args  = []any{tenantID}
 	)
 	if q := strings.TrimSpace(r.URL.Query().Get("query")); q != "" {
 		args = append(args, "%"+strings.ToLower(q)+"%")
@@ -726,6 +721,18 @@ func (s *Server) listEmployees(w http.ResponseWriter, r *http.Request) {
 		where = append(where, "e.active=true")
 	}
 	where = append(where, archivedFilter(r, "e"))
+	return where, args
+}
+
+func (s *Server) listEmployees(w http.ResponseWriter, r *http.Request) {
+	c := claimsFrom(r.Context())
+	// Only a tenant-wide grant lists employees; an own-scope caller opens
+	// their own record by id.
+	if scopeOf(c, "mitarbeitende.lesen") != ScopeAll {
+		fail(w, http.StatusForbidden, "not allowed for this role")
+		return
+	}
+	where, args := employeeListFilter(r, c.TenantID)
 	rows, err := s.q(r).Query(r.Context(), employeeSelect+" WHERE "+strings.Join(where, " AND ")+" ORDER BY e.last_name, e.first_name", args...)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not load employees")

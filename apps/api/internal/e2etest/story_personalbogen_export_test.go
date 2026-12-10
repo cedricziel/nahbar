@@ -3,7 +3,10 @@
 package e2etest
 
 import (
+	"bytes"
+	"encoding/csv"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -30,6 +33,31 @@ func savePersonnel(t *testing.T, office *session, id string, employee map[string
 	}
 	body["personnel"] = personnel
 	office.must(t, http.StatusOK, "PUT", "/api/v1/employees/"+id, body)
+}
+
+// sheetCSV reads the personnel sheet CSV with the given query: the header and the rows.
+func sheetCSV(t *testing.T, s *session, query string) ([]string, [][]string) {
+	t.Helper()
+	r := s.must(t, http.StatusOK, "GET", "/api/v1/employees/personnel-sheets.csv"+query, nil)
+	if !strings.HasPrefix(r.header.Get("Content-Type"), "text/csv") || r.header.Get("Cache-Control") != "no-store" || !bytes.HasPrefix(r.body, []byte{0xEF, 0xBB, 0xBF}) {
+		t.Errorf("headers %v and body start %q, want an uncached CSV with a byte order mark", r.header, r.body[:min(len(r.body), 4)])
+	}
+	reader := csv.NewReader(bytes.NewReader(r.body[3:]))
+	reader.Comma = ';'
+	records, err := reader.ReadAll()
+	if err != nil || len(records) == 0 {
+		t.Fatalf("CSV %q: %v", r.body, err)
+	}
+	return records[0], records[1:]
+}
+
+func csvColumn(t *testing.T, header []string, name string) int {
+	t.Helper()
+	i := slices.Index(header, name)
+	if i < 0 {
+		t.Fatalf("the CSV has no column %q: %v", name, header)
+	}
+	return i
 }
 
 // pollSheetAccess reads the access log of the personnel sheet exports until done accepts it.
@@ -104,7 +132,37 @@ func TestStoriesPersonalbogenExport(t *testing.T) {
 
 	// Story: personalbogen-export: Team A für die Steuerberatung
 	t.Run("Team A für die Steuerberatung", func(t *testing.T) {
-		pending(t, "there is no personnel sheet CSV yet")
+		petra, _ := newPetra(t)
+		other, employee := createStoryEmployeeIn(t, office, "Team B")
+		savePersonnel(t, office, other, employee, map[string]any{"taxId": "47036892816"})
+		header, rows := sheetCSV(t, office, "?team=Team%20A")
+		var team []string
+		for _, e := range office.must(t, http.StatusOK, "GET", "/api/v1/employees?team=Team%20A", nil).items(t) {
+			team = append(team, e["firstName"].(string)+" "+e["lastName"].(string))
+		}
+		if len(rows) != len(team) || len(rows) == 0 {
+			t.Fatalf("the CSV has %d rows, Team A has %d employees", len(rows), len(team))
+		}
+		var found bool
+		for _, row := range rows {
+			if row[csvColumn(t, header, "Team")] != "Team A" || !slices.Contains(team, row[csvColumn(t, header, "Vorname")]+" "+row[csvColumn(t, header, "Nachname")]) {
+				t.Errorf("row %v is not of Team A", row)
+			}
+			if row[csvColumn(t, header, "Steuer-ID")] == "47036892816" {
+				t.Errorf("the CSV of Team A holds an employee of Team B: %v", row)
+			}
+			if row[csvColumn(t, header, "Steuer-ID")] == "86095742719" {
+				found = true
+				for column, want := range map[string]string{"Sozialversicherungsnummer": "12010190A123", "IBAN": "DE89370400440532013000", "Grundlohn": "15,00", "Gesamtstundenlohn": "15,00", "Beschäftigungsart": "Teilzeit", "Stand": localToday().Format("02.01.2006")} {
+					if got := row[csvColumn(t, header, column)]; got != want {
+						t.Errorf("%s = %q, want %q", column, got, want)
+					}
+				}
+			}
+		}
+		if !found {
+			t.Errorf("Petra %s is not in the CSV of Team A", petra)
+		}
 	})
 
 	// Story: personalbogen-export: PDL und Teamleitung ohne Export
@@ -120,7 +178,22 @@ func TestStoriesPersonalbogenExport(t *testing.T) {
 
 	// Story: personalbogen-export: Export nachvollziehen
 	t.Run("Export nachvollziehen", func(t *testing.T) {
-		pending(t, "there is no personnel sheet export yet")
+		id, _ := newPetra(t)
+		sheetPDF(t, office, id)
+		sheetCSV(t, office, "?team=Team%20A")
+		items := pollSheetAccess(t, office, "status=200", func(items []map[string]any) bool {
+			var pdf, csv bool
+			for _, item := range items {
+				pdf = pdf || (item["route"] == "/api/v1/employees/{id}/personnel-sheet.pdf" && slices.Contains(toStrings(item["entityIds"]), id))
+				csv = csv || (item["route"] == "/api/v1/employees/personnel-sheets.csv" && slices.Contains(toStrings(item["entityIds"]), id))
+			}
+			return pdf && csv
+		})
+		for _, item := range items {
+			if item["userName"] == nil || item["at"] == nil {
+				t.Errorf("entry %v lacks the person or the time", item)
+			}
+		}
 	})
 
 	// Story: personalbogen-export: Abgelehnter Versuch im Protokoll
