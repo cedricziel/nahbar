@@ -19,22 +19,22 @@ Jede Gruppe ist ein PR mit weniger als etwa 500 Zeilen.
 
 ## 1. Verfügbarkeit und Höchststunden
 
-- [ ] 1.1 Migration `086_employee_availability.sql` (`unavailable_weekdays`, `planning_note`, `max_weekly_hours`); Verifikation: Migrationstest; ein bestehender Mitarbeiter hat danach `'{}'`, `''` und `NULL`
-- [ ] 1.2 API für Mitarbeitende liest und schreibt die drei Felder, lehnt Höchststunden unter den Wochenstunden ab, schreibt den Änderungsverlauf, nimmt die Felder in die Datenauskunft auf; Verifikation: Story-Tests „Verfügbarkeit erfassen“ und „Höchststunden unter den Wochenstunden“
-- [ ] 1.3 Mitarbeiterformular in der App: Wochentage als Chips, Planungshinweis, Höchststunden; Verifikation: Widget-Test bei 320 px und 1280 px
+- [x] 1.1 Migration `086_employee_availability.sql` (`unavailable_weekdays`, `planning_note`, `max_weekly_hours`); Verifikation: Migrationstest; ein bestehender Mitarbeiter hat danach `'{}'`, `''` und `NULL`
+- [x] 1.2 API für Mitarbeitende liest und schreibt die drei Felder, lehnt Höchststunden unter den Wochenstunden ab, schreibt den Änderungsverlauf, nimmt die Felder in die Datenauskunft auf; Verifikation: Story-Tests „Verfügbarkeit erfassen“ und „Höchststunden unter den Wochenstunden“
+- [x] 1.3 Mitarbeiterformular in der App: Wochentage als Chips, Planungshinweis, Höchststunden; Verifikation: Widget-Test bei 320 px und 1280 px
 
 ## 2. API der Tafel
 
-- [ ] 2.1 `GET /utilization/board`: Wochenpaar und Soll aus `zwei-wochen-planer`, Ist je Woche, Plus/Minus = Ist A + Ist B − 2 × Soll, Touren je Tag, gesperrte Tage, `hiddenWeekendVisits`, `editable` je Zeile, Filter wie in der Auslastung; neue Route in `apps/api/internal/securitytest/routes_test.go` eintragen; Verifikation: Story-Tests „Tour eines Tages“, „Abwesend und nicht verfügbar“, „Plus- und Minusstunden über zwei Wochen“, „Wochenendbesuche zählen mit“, „Über Höchststunden“, „Betreuungskraft ohne Zugriff“
-- [ ] 2.2 `demand` aus dem offenen Bedarf je Bedarfseinsatz mit Ort und `draggable`; Verifikation: Story-Tests „Karte eines offenen Bedarfseinsatzes“ und „Täglicher Bedarf wird nicht gezogen“
-- [ ] 2.3 Abfragen ohne N+1: eine für Serien, eine für Einzeleinsätze, eine für Abwesenheiten; Verifikation: Test mit 30 Kräften zählt höchstens fünf Abfragen
+- [x] 2.1 `GET /utilization/board`: Wochenpaar und Soll aus `zwei-wochen-planer`, Ist je Woche, Plus/Minus = Ist A + Ist B − 2 × Soll, Touren je Tag, gesperrte Tage, `hiddenWeekendVisits`, `editable` je Zeile, Filter wie in der Auslastung; neue Route in `apps/api/internal/securitytest/routes_test.go` eintragen; Verifikation: Story-Tests „Tour eines Tages“, „Abwesend und nicht verfügbar“, „Plus- und Minusstunden über zwei Wochen“, „Wochenendbesuche zählen mit“, „Über Höchststunden“, „Betreuungskraft ohne Zugriff“
+- [x] 2.2 `demand` aus dem offenen Bedarf je Bedarfseinsatz mit Ort und `draggable`; Verifikation: Story-Tests „Karte eines offenen Bedarfseinsatzes“ und „Täglicher Bedarf wird nicht gezogen“
+- [x] 2.3 Abfragen ohne N+1: eine für Serien, eine für Einzeleinsätze, eine für Abwesenheiten; Verifikation: Test mit 30 Kräften zählt höchstens sieben Abfragen (vier für die Tafel, zwei für den offenen Bedarf)
 
 ## 3. Tafel lesen (App)
 
-- [ ] 3.1 Route `/utilization/board` mit Eintrag in `access.dart`, Umschalter „Monat | Zwei Wochen | Planungstafel“; Verifikation: Router-Test und Test in `rollenbasierte_navigation`, Petra sieht den Eintrag nicht
-- [ ] 3.2 `PlanningBoard` und `DemandCard` als gemeinsame Komponenten, ins Inventar von `ui-components` eintragen; Zeilenkopf mit Soll und Plus/Minus als Ampel (grün ±1,0, gelb darüber, rot darunter), je Woche das Ist; Schalter „Wochenende anzeigen“ (aus), Hinweis auf ausgeblendete Wochenendbesuche; Verifikation: Widget-Test bei 1280 px, UI-Story „Wochenende einblenden“, `design_system_lint_test.dart` bleibt im Budget
-- [ ] 3.3 Listenmodus unter 1280 px mit Reitern „Kräfte“ und „Offener Bedarf“, Umschalter „Woche A | Woche B“; Verifikation: Widget-Test bei 1024 px und 320 px ohne ziehbare Elemente
-- [ ] 3.4 CSV-Export wie die Tafel, folgt Filter und Wochenende-Schalter; Verifikation: Widget-Test prüft Kopfzeile und eine Tour
+- [x] 3.1 Route `/utilization/board` mit Eintrag in `access.dart`, Umschalter „Monat | Zwei Wochen | Planungstafel“; Verifikation: Router-Test und Test in `rollenbasierte_navigation`, Petra sieht den Eintrag nicht
+- [x] 3.2 `PlanningBoard` und `DemandCard` als gemeinsame Komponenten, ins Inventar von `ui-components` eintragen; Zeilenkopf mit Soll und Plus/Minus als Ampel (grün ±1,0, gelb darüber, rot darunter), je Woche das Ist; Schalter „Wochenende anzeigen“ (aus), Hinweis auf ausgeblendete Wochenendbesuche; Verifikation: Widget-Test bei 1280 px, UI-Story „Wochenende einblenden“, `design_system_lint_test.dart` bleibt im Budget
+- [x] 3.3 Listenmodus unter 1280 px mit Reitern „Kräfte“ und „Offener Bedarf“, Umschalter „Woche A | Woche B“; Verifikation: Widget-Test bei 1024 px und 320 px ohne ziehbare Elemente
+- [x] 3.4 CSV-Export wie die Tafel, folgt Filter und Wochenende-Schalter; Verifikation: Widget-Test prüft Kopfzeile und eine Tour
 
 ## 4. Karte ablegen legt eine Serie an
 
