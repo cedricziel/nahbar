@@ -23,14 +23,26 @@ const carriedByInvoice = `EXISTS (
 	SELECT 1 FROM invoice_lines l JOIN invoices j ON j.tenant_id=l.tenant_id AND j.id=l.invoice_id
 	WHERE l.tenant_id=p.tenant_id AND l.carryover_payment_id=p.id AND j.status <> 'cancelled')`
 
+// carryoverSum sums the carry-over lines of invoice i; their amount was used
+// by the invoice they come from and is not revenue of this one.
+const carryoverSum = `(SELECT COALESCE(SUM(cl.amount_cents),0)::int FROM invoice_lines cl
+	WHERE cl.tenant_id=i.tenant_id AND cl.invoice_id=i.id AND cl.carryover)`
+
 // openCarryovers lists a client's carry-overs no invoice carries, oldest first.
 func (e actionEnv) openCarryovers(clientID string) ([]OpenCarryover, error) {
+	return e.carryoversFor(clientID, false, nil)
+}
+
+// carryoversFor lists the open carry-overs the next invoice to this recipient
+// takes: those of the same payer, or the private ones when payerID is nil.
+func (e actionEnv) carryoversFor(clientID string, samePayerOnly bool, payerID *string) ([]OpenCarryover, error) {
 	rows, err := e.Q.Query(e.Ctx, `
 		SELECT p.id::text, p.invoice_id::text, COALESCE(inv.number,''), COALESCE(inv.payer_id::text,''),
 		       p.amount_cents, to_char(p.paid_on,'YYYY-MM-DD')
 		FROM invoice_payments p JOIN invoices inv ON inv.tenant_id=p.tenant_id AND inv.id=p.invoice_id
 		WHERE p.tenant_id=$1 AND inv.client_id=$2 AND p.kind='carryover' AND NOT `+carriedByInvoice+`
-		ORDER BY p.paid_on, p.created_at`, e.Claims.TenantID, clientID)
+		  AND (NOT $3::bool OR inv.payer_id IS NOT DISTINCT FROM $4::uuid)
+		ORDER BY p.paid_on, p.created_at`, e.Claims.TenantID, clientID, samePayerOnly, payerID)
 	if err != nil {
 		return nil, err
 	}

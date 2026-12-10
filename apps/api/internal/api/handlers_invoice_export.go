@@ -18,6 +18,8 @@ type exportedInvoice struct {
 	Issued                                                        time.Time
 	Due, Paid                                                     *time.Time
 	SubtotalCents, TotalCents                                     int
+	// CarryoverCents is the part of the total that carries earlier invoices.
+	CarryoverCents int
 }
 
 // exportInvoices lists every numbered invoice issued in [from, to] for the
@@ -72,7 +74,7 @@ func (s *Server) loadExportInvoices(r *http.Request, tenantID string, from, to t
 		SELECT i.number, (i.issued_at AT TIME ZONE '`+zoneName+`')::date, i.due_date,
 		       (i.paid_at AT TIME ZONE '`+zoneName+`')::date, c.first_name || ' ' || c.last_name,
 		       COALESCE(p.name,''), COALESCE(p.ik_number,''), i.status, i.subtotal_cents, i.total_cents,
-		       COALESCE(o.number,'')
+		       COALESCE(o.number,''), `+carryoverSum+`
 		FROM invoices i
 		JOIN clients c ON c.id=i.client_id
 		LEFT JOIN payers p ON p.id=i.payer_id
@@ -88,7 +90,7 @@ func (s *Server) loadExportInvoices(r *http.Request, tenantID string, from, to t
 	for rows.Next() {
 		var inv exportedInvoice
 		if err := rows.Scan(&inv.Number, &inv.Issued, &inv.Due, &inv.Paid, &inv.ClientName, &inv.PayerName,
-			&inv.PayerIK, &inv.Status, &inv.SubtotalCents, &inv.TotalCents, &inv.CancelsNumber); err != nil {
+			&inv.PayerIK, &inv.Status, &inv.SubtotalCents, &inv.TotalCents, &inv.CancelsNumber, &inv.CarryoverCents); err != nil {
 			return nil, err
 		}
 		out = append(out, inv)
@@ -180,17 +182,18 @@ func datevBatch(d datevSettings, from, to, now time.Time, invoices []exportedInv
 		`"Rechnungsausgang"`, "", "1", "0", "0", `"EUR"`)
 	b.WriteString(datevColumns + "\r\n")
 	for _, inv := range invoices {
-		if inv.TotalCents == 0 {
+		revenue := inv.TotalCents - inv.CarryoverCents
+		if revenue == 0 {
 			continue
 		}
 		side, voucher, ref, text := "S", inv.Number, "", inv.ClientName
-		if inv.TotalCents < 0 {
+		if revenue < 0 {
 			side, ref, text = "H", inv.Number, "Storno "+inv.ClientName
 			if inv.CancelsNumber != "" {
 				voucher = inv.CancelsNumber
 			}
 		}
-		line(125, strings.TrimPrefix(decimalCents(inv.TotalCents), "-"), datevText(side), `"EUR"`, "", "", "",
+		line(125, strings.TrimPrefix(decimalCents(revenue), "-"), datevText(side), `"EUR"`, "", "", "",
 			strconv.Itoa(d.DebtorAccount), strconv.Itoa(d.RevenueAccount), "", inv.Issued.Format("0201"),
 			datevText(voucher), datevText(ref), "", datevText(truncateRunes(text, 60)))
 	}

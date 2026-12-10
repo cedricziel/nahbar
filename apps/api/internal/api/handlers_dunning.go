@@ -262,7 +262,7 @@ func (s *Server) escalateDunning(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not load dunning")
 		return
 	} else if block != nil {
-		fail(w, http.StatusConflict, block.blockMessage())
+		failWith(w, http.StatusConflict, block.blockMessage(), userMessage{reason: "dunning_blocked", text: block.blockMessage()})
 		return
 	}
 	switch {

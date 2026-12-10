@@ -3,6 +3,9 @@ package api
 import (
 	"strings"
 	"testing"
+	"time"
+
+	"golang.org/x/text/encoding/charmap"
 )
 
 func carryoverBooking(date string) map[string]any {
@@ -36,8 +39,8 @@ func (e *itEnv) carryLine(t *testing.T, fx tenantFx, status, paymentID string, c
 	t.Helper()
 	draft := e.scalar(t, `INSERT INTO invoices (tenant_id, client_id, period_start, period_end, status, subtotal_cents, total_cents)
 		VALUES ($1,$2,'2027-01-01','2027-01-31',$3,$4,$4) RETURNING id::text`, fx.ID, fx.ClientID, status, cents)
-	e.exec(t, `INSERT INTO invoice_lines (tenant_id, invoice_id, description, quantity_minutes, unit_price_cents, amount_cents, line_no, carryover_payment_id)
-		VALUES ($1,$2,'Übertrag aus Rechnung X',0,0,$3,1,$4)`, fx.ID, draft, cents, paymentID)
+	e.exec(t, `INSERT INTO invoice_lines (tenant_id, invoice_id, description, quantity_minutes, unit_price_cents, amount_cents, line_no, carryover, carryover_payment_id)
+		VALUES ($1,$2,'Übertrag aus Rechnung X',0,0,$3,1,true,$4)`, fx.ID, draft, cents, paymentID)
 	return draft
 }
 
@@ -168,5 +171,154 @@ func TestInvoiceWithACarryOverCannotBeCancelled(t *testing.T) {
 	}
 	if got := e.scalar(t, `SELECT status FROM invoices WHERE id=$1`, id); got != "paid" {
 		t.Errorf("status %s after the refused cancel, want paid", got)
+	}
+}
+
+func (e *itEnv) datevText(t *testing.T, token string) string {
+	t.Helper()
+	rec := e.raw("GET", marchExport+"datev", token)
+	if rec.Code != 200 {
+		t.Fatalf("DATEV export: status %d: %s", rec.Code, rec.Body.String())
+	}
+	text, err := charmap.Windows1252.NewDecoder().Bytes(rec.Body.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(text)
+}
+
+func carryoverLines(inv map[string]any) []map[string]any {
+	var out []map[string]any
+	for _, raw := range inv["lines"].([]any) {
+		if l := raw.(map[string]any); strings.HasPrefix(l["description"].(string), "Übertrag aus Rechnung") {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
+// privateCarryover carries 62,00 EUR of a private client's invoice over.
+func (e *itEnv) privateCarryover(t *testing.T, fx tenantFx) (number string) {
+	t.Helper()
+	e.setBankDetails(t, fx.ID)
+	e.exec(t, `UPDATE clients SET billing_mode='private', payer_id=NULL WHERE id=$1`, fx.ClientID)
+	id, _ := e.carryOver(t, fx)
+	return e.scalar(t, `SELECT number FROM invoices WHERE id=$1`, id)
+}
+
+// Story: rechnungsuebertrag: Übertrag in der Januarrechnung
+func TestNextInvoiceCarriesTheRestOver(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	office := fx.Tokens["office"]
+	number := e.privateCarryover(t, fx)
+	e.addVisit(t, fx, fx.ClientID, "completed", march, 60)
+
+	preview := e.expect(t, 200, "GET", "/api/v1/invoices/billable?clientId="+fx.ClientID+"&periodStart=2026-03-01&periodEnd=2026-03-31", office, nil)
+	if preview["totalCents"] != 9200.0 {
+		t.Errorf("preview total %v, want the visit plus the carry-over (9200)", preview["totalCents"])
+	}
+	inv := e.expect(t, 201, "POST", "/api/v1/invoices/generate", office, generateMarch(fx.ClientID))
+	lines := carryoverLines(inv)
+	if len(lines) != 1 || lines[0]["description"] != "Übertrag aus Rechnung "+number || lines[0]["amountCents"] != 6200.0 {
+		t.Fatalf("carry-over lines %v, want one over 62,00 EUR from %s", lines, number)
+	}
+	if inv["totalCents"] != 9200.0 {
+		t.Errorf("total %v, want 9200", inv["totalCents"])
+	}
+	if n := len(e.openCarryovers(t, office, fx.ClientID)); n != 0 {
+		t.Errorf("%d carry-overs still open while the draft carries them, want 0", n)
+	}
+	e.expect(t, 200, "POST", "/api/v1/invoices/"+inv["id"].(string)+"/issue", office, nil)
+	text := e.pdfText(t, "/api/v1/invoices/"+inv["id"].(string)+"/pdf", office)
+	if !strings.Contains(text, "Übertrag aus Rechnung "+number) {
+		t.Errorf("invoice PDF lacks the carry-over line\n%s", text)
+	}
+}
+
+// Story: rechnungsuebertrag: Storno der Folgerechnung
+func TestCancellingTheFollowUpGivesTheCarryOverBack(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	office := fx.Tokens["office"]
+	e.privateCarryover(t, fx)
+	e.addVisit(t, fx, fx.ClientID, "completed", march, 60)
+	first := e.expect(t, 201, "POST", "/api/v1/invoices/generate", office, generateMarch(fx.ClientID))["id"].(string)
+	e.expect(t, 200, "POST", "/api/v1/invoices/"+first+"/issue", office, nil)
+
+	e.expect(t, 201, "POST", "/api/v1/invoices/"+first+"/cancel", office, map[string]any{"reason": "falscher Monat"})
+	if n := len(e.openCarryovers(t, office, fx.ClientID)); n != 1 {
+		t.Fatalf("%d open carry-overs after the cancel, want 1", n)
+	}
+	second := e.expect(t, 201, "POST", "/api/v1/invoices/generate", office, generateMarch(fx.ClientID))
+	if lines := carryoverLines(second); len(lines) != 1 || lines[0]["amountCents"] != 6200.0 {
+		t.Errorf("carry-over lines of the new invoice %v, want exactly one over 62,00 EUR", lines)
+	}
+}
+
+// Story: rechnungsuebertrag: Anderer Empfänger
+func TestCarryOverStaysOffTheInvoiceToAnotherRecipient(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	office := fx.Tokens["office"]
+	e.privateCarryover(t, fx)
+	e.exec(t, `UPDATE clients SET billing_mode='assignment', payer_id=$2 WHERE id=$1`, fx.ClientID, fx.PayerID)
+	e.addVisit(t, fx, fx.ClientID, "completed", march, 60)
+
+	inv := e.expect(t, 201, "POST", "/api/v1/invoices/generate", office, generateMarch(fx.ClientID))
+	if lines := carryoverLines(inv); len(lines) != 0 {
+		t.Errorf("the invoice to the Pflegekasse carries %v, want no carry-over", lines)
+	}
+	if inv["totalCents"] != 3000.0 {
+		t.Errorf("total %v, want 3000", inv["totalCents"])
+	}
+	if n := len(e.openCarryovers(t, office, fx.ClientID)); n != 1 {
+		t.Errorf("%d open carry-overs, want the private one to stay open", n)
+	}
+}
+
+// Story: rechnungsuebertrag: Budget bleibt unberührt
+func TestCarryOverLineDoesNotUseTheBudget(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	office := fx.Tokens["office"]
+	e.setBankDetails(t, fx.ID)
+	e.exec(t, `UPDATE clients SET start_date='2026-01-01', budget_cents=NULL WHERE id=$1`, fx.ClientID)
+	id, _ := e.carryOver(t, fx)
+	e.exec(t, `UPDATE invoices SET payer_id=$2 WHERE id=$1`, id, fx.PayerID)
+	e.addVisit(t, fx, fx.ClientID, "completed", time.Date(2026, 1, 5, 9, 0, 0, 0, time.UTC), 60)
+
+	january := e.expect(t, 201, "POST", "/api/v1/invoices/generate", office,
+		map[string]string{"clientId": fx.ClientID, "periodStart": "2026-01-01", "periodEnd": "2026-01-31"})
+	if len(carryoverLines(january)) != 1 || january["totalCents"] != 9200.0 {
+		t.Fatalf("January invoice: %v lines, total %v, want the carry-over and 9200", january["lines"], january["totalCents"])
+	}
+	e.expect(t, 200, "POST", "/api/v1/invoices/"+january["id"].(string)+"/issue", office, nil)
+
+	if jan := month(e.budgetAccount(t, fx, fx.ClientID, 2026), 0); jan["billedCents"] != 3000.0 {
+		t.Errorf("January billed %v, want only the visits (3000)", jan["billedCents"])
+	}
+}
+
+// Story: rechnungsuebertrag: Buchhaltungsexport ohne doppelten Erlös
+func TestAccountingExportBooksRevenueWithoutTheCarryOver(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	office := fx.Tokens["office"]
+	e.privateCarryover(t, fx)
+	e.addVisit(t, fx, fx.ClientID, "completed", march, 60)
+	id := e.expect(t, 201, "POST", "/api/v1/invoices/generate", office, generateMarch(fx.ClientID))["id"].(string)
+	e.expect(t, 200, "POST", "/api/v1/invoices/"+id+"/issue", office, nil)
+	e.exec(t, `UPDATE invoices SET issued_at='2026-03-20 10:00+01' WHERE id=$1`, id)
+	number := e.scalar(t, `SELECT number FROM invoices WHERE id=$1`, id)
+
+	var posting string
+	for _, line := range strings.Split(e.datevText(t, office), "\n") {
+		if strings.Contains(line, `"`+number+`"`) {
+			posting = line
+		}
+	}
+	if !strings.HasPrefix(posting, `30,00;"S"`) {
+		t.Errorf("posting for %s = %q, want revenue 30,00 without the carry-over of 62,00", number, posting)
 	}
 }
