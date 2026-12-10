@@ -11,6 +11,9 @@ class ReviewVisit {
     required this.status,
     required this.plannedStart,
     required this.plannedEnd,
+    this.employeeId = '',
+    this.km,
+    this.staffingPairKey = '',
     this.actualStart,
     this.actualEnd,
     this.statusReason = '',
@@ -25,6 +28,9 @@ class ReviewVisit {
   ReviewVisit.fromJson(Json data)
     : id = data['id'] as String? ?? '',
       clientName = data['clientName'] as String? ?? '',
+      employeeId = data['employeeId'] as String? ?? '',
+      km = (data['km'] as num?)?.toDouble(),
+      staffingPairKey = data['staffingPairKey'] as String? ?? '',
       employeeName = data['employeeName'] as String? ?? '',
       serviceName = data['serviceName'] as String? ?? '',
       status = data['status'] as String? ?? 'planned',
@@ -45,9 +51,16 @@ class ReviewVisit {
 
   final String id;
   final String clientName;
+  final String employeeId;
   final String employeeName;
   final String serviceName;
   final String status;
+
+  /// Kilometres of the trips recorded to this visit; null without a trip.
+  final double? km;
+
+  /// Shared by the two rows of a double-staffed visit, empty otherwise.
+  final String staffingPairKey;
   final DateTime plannedStart;
   final DateTime plannedEnd;
   final DateTime? actualStart;
@@ -79,12 +92,36 @@ class ReviewVisit {
       DateTime.tryParse(value as String? ?? '')?.toLocal();
 }
 
+/// A carer's work day that started on the reviewed day.
+class ReviewWorkDay {
+  ReviewWorkDay({
+    required this.employeeId,
+    required this.employeeName,
+    required this.start,
+    this.end,
+  });
+
+  ReviewWorkDay.fromJson(Json data)
+    : employeeId = data['employeeId'] as String? ?? '',
+      employeeName = data['employeeName'] as String? ?? '',
+      start = ReviewVisit._time(data['startedAt'])!,
+      end = ReviewVisit._time(data['endedAt']);
+
+  final String employeeId;
+  final String employeeName;
+  final DateTime start;
+
+  /// Null while the work day is still running.
+  final DateTime? end;
+}
+
 /// The day review of one day.
 class ReviewDay {
-  ReviewDay(this.day, this.visits);
+  ReviewDay(this.day, this.visits, {this.workDays = const []});
 
   final DateTime day;
   final List<ReviewVisit> visits;
+  final List<ReviewWorkDay> workDays;
 
   Iterable<ReviewVisit> get releasable => visits.where((v) => v.canRelease);
   int get reviewedCount => visits.where((v) => v.reviewed).length;
