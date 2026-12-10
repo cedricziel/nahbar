@@ -142,9 +142,11 @@ func (s *Server) logAccess(next http.Handler) http.Handler {
 			if finished && status == http.StatusOK && ww.BytesWritten() == 0 && errors.Is(r.Context().Err(), context.DeadlineExceeded) {
 				status = http.StatusGatewayTimeout // nothing was written and the Timeout middleware answers 504
 			}
-			e := s.accessEntry(r, caller, status, started)
-			e.Entity, e.EntityIDs = entity, ids
-			s.access.Record(e)
+			if !photoServed(r, status) {
+				e := s.accessEntry(r, caller, status, started)
+				e.Entity, e.EntityIDs = entity, ids
+				s.access.Record(e)
+			}
 			for _, tool := range tools {
 				s.access.Record(tool)
 			}
@@ -152,6 +154,14 @@ func (s *Server) logAccess(next http.Handler) http.Handler {
 		next.ServeHTTP(ww, r)
 		finished = true
 	})
+}
+
+// photoServed is a client photo the app fetched: an avatar in a list is one
+// request per client, and opening the client's page is already in the log. A
+// refused or failed fetch stays on record.
+func photoServed(r *http.Request, status int) bool {
+	return r.Method == http.MethodGet && routePattern(r) == clientPhotoRoute &&
+		(status == http.StatusOK || status == http.StatusNotModified)
 }
 
 // toolUnavailable is findTool's refusal: the tool is not there for this caller.

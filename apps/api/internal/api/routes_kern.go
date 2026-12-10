@@ -54,6 +54,7 @@ func (s *Server) kernRoutes(m moduleRouter) {
 	m.post("/postcodes/lookup", "klienten.bearbeiten", s.lookupPostcode)
 	m.get("/clients/{id}", "", s.getClient)
 	m.put("/clients/{id}", "klienten.bearbeiten", s.updateClient)
+	m.get("/clients/{id}/photo", "", s.getClientPhoto)
 	m.get("/clients/{id}/budget-account", "klienten.lesen", s.getBudgetAccount)
 	m.post("/clients/{id}/budget-adjustments", "klienten.bearbeiten", s.addBudgetAdjustment)
 	m.delete("/clients/{id}/budget-adjustments/{adjustmentId}", "klienten.bearbeiten", s.deleteBudgetAdjustment)

@@ -34,9 +34,11 @@ var clientSelect = `
 	       c.care_visits, c.care_interval_weeks, c.care_minutes, c.care_staff,
 	       c.care_service_type_id::text, cst.name, cst.active,
 	       c.care_pattern, c.care_weekdays, c.care_daily_kind, c.care_interval_days, c.care_month_ordinal, c.care_weekday, c.care_skip_holidays,
+	       ph.client_id IS NOT NULL, COALESCE(` + strings.ReplaceAll(photoVersionSQL, "p.", "ph.") + `, ''),
 	       ` + intakeColumns + `
 	FROM clients c LEFT JOIN payers p ON p.id=c.payer_id
-	LEFT JOIN service_types cst ON cst.tenant_id=c.tenant_id AND cst.id=c.care_service_type_id`
+	LEFT JOIN service_types cst ON cst.tenant_id=c.tenant_id AND cst.id=c.care_service_type_id
+	LEFT JOIN client_photos ph ON ph.tenant_id=c.tenant_id AND ph.client_id=c.id`
 
 type clientRequest struct {
 	FirstName               string    `json:"firstName"`
@@ -453,6 +455,7 @@ func (s *Server) loadClient(r *http.Request, id string) (Client, error) {
 func clientFor(c *Caller, item Client) Client {
 	if ownOnly(c, "klienten.lesen") {
 		item.ClientIntake = nil // health data a client's own login never gets
+		item.HasPhoto, item.PhotoVersion = false, ""
 	}
 	if !can(c, "klienten.bearbeiten") {
 		item.CareHints = ""
@@ -478,7 +481,7 @@ func scanClient(row interface{ Scan(...any) error }) (Client, error) {
 		&item.SubstituteWanted, &item.PreferredEmployeeIDs, &item.ExcludedEmployeeIDs,
 		&demand.Visits, &demand.IntervalWeeks, &demand.Minutes, &demand.Staff,
 		&demand.ServiceTypeID, &demand.ServiceTypeName, &demand.ServiceTypeActive,
-	}, append(pattern.targets(), intake.scanTargets(&tasks, &healthNotes)...)...)...)
+	}, append(append(pattern.targets(), &item.HasPhoto, &item.PhotoVersion), intake.scanTargets(&tasks, &healthNotes)...)...)...)
 	if err != nil {
 		return item, err
 	}
