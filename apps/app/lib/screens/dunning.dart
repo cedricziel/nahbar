@@ -8,12 +8,38 @@ import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
-class DunningPage extends StatelessWidget {
+/// Which of the overdue invoices the list shows: all, only those with a
+/// Mahnsperre, or only those without.
+enum _BlockFilter {
+  all('Alle'),
+  blocked('Gesperrt'),
+  open('Nicht gesperrt');
+
+  const _BlockFilter(this.label);
+  final String label;
+
+  bool matches(DunningItem item) => switch (this) {
+    all => true,
+    blocked => item.blocked,
+    open => !item.blocked,
+  };
+}
+
+class DunningPage extends StatefulWidget {
   const DunningPage({super.key});
+
+  @override
+  State<DunningPage> createState() => _DunningPageState();
+}
+
+class _DunningPageState extends State<DunningPage> {
+  var _filter = _BlockFilter.all;
 
   @override
   Widget build(BuildContext context) {
     final overdue = appState.dunningItems;
+    final shown = overdue.where(_filter.matches).toList();
+    final term = appState.billing.paymentTermDays;
     final total = overdue.fold<int>(0, (s, i) => s + i.totalCents);
     final fees = overdue.fold<int>(0, (s, i) => s + i.feesCents);
     final level1 = overdue.where((i) => i.level == 1).length;
@@ -39,7 +65,7 @@ class DunningPage extends StatelessWidget {
             actions: [
               ExportButton(
                 label: 'Mahnliste',
-                file: overdue.isEmpty ? null : () => _dunningCsv(overdue),
+                file: shown.isEmpty ? null : () => _dunningCsv(shown),
               ),
               FilledButton.icon(
                 onPressed:
@@ -119,7 +145,7 @@ class DunningPage extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'Zahlungsziel 14 Tage. Überfällige Rechnungen lassen sich in drei Stufen mahnen (Erinnerung, 1. und 2. Mahnung), Gebühren: $feeText. Öffentliche Kostenträger wie Pflegekasse und Sozialamt erhalten Zahlungserinnerungen ohne Gebühren. Mahnungen werden im Audit-Trail protokolliert.',
+                    'Zahlungsziel $term Tage. Überfällige Rechnungen lassen sich in drei Stufen mahnen (Erinnerung, 1. und 2. Mahnung), Gebühren: $feeText. Öffentliche Kostenträger wie Pflegekasse und Sozialamt erhalten Zahlungserinnerungen ohne Gebühren. Mahnungen werden im Audit-Trail protokolliert.',
                     style: const TextStyle(
                       fontSize: 12,
                       color: Color(0xFF7A1230),
@@ -131,19 +157,33 @@ class DunningPage extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 16),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final filter in _BlockFilter.values)
+                StatusChip.filter(
+                  filter.label,
+                  NahbarColors.teal,
+                  selected: _filter == filter,
+                  onSelected: (_) => setState(() => _filter = filter),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
           SectionCard(
             title: 'Überfällige Rechnungen',
             table: true,
             tableMinWidth: 1040,
-            mobileChild: _MobileDunningList(invoices: overdue),
+            mobileChild: _MobileDunningList(invoices: shown),
             subtitle: 'Nach Tagen überfällig sortiert',
-            action: Row(
+            action: const Row(
               children: [
-                const StatusChip('Erinnerung', NahbarColors.amber),
-                const SizedBox(width: 6),
-                const StatusChip('1. Mahnung', NahbarColors.rose),
-                const SizedBox(width: 6),
-                const StatusChip('2. Mahnung', NahbarColors.violet),
+                StatusChip('Erinnerung', NahbarColors.amber),
+                SizedBox(width: 6),
+                StatusChip('1. Mahnung', NahbarColors.rose),
+                SizedBox(width: 6),
+                StatusChip('2. Mahnung', NahbarColors.violet),
               ],
             ),
             child: Column(
@@ -170,12 +210,14 @@ class DunningPage extends StatelessWidget {
                     ],
                   ),
                 ),
-                for (final inv in overdue) _DunningRow(invoice: inv),
-                if (overdue.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.all(30),
+                for (final inv in shown) _DunningRow(invoice: inv),
+                if (shown.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.all(30),
                     child: Text(
-                      'Keine überfälligen Rechnungen.',
+                      overdue.isEmpty
+                          ? 'Keine überfälligen Rechnungen.'
+                          : 'Keine Rechnung in dieser Auswahl.',
                       style: AppText.small,
                     ),
                   ),
@@ -214,9 +256,9 @@ class DunningPage extends StatelessWidget {
                 subtitle: 'Mahnwesen je Mandant',
                 child: Column(
                   children: [
-                    const InfoRow(
+                    InfoRow(
                       label: 'Zahlungsziel',
-                      value: '14 Tage nach Rechnungsdatum',
+                      value: '$term Tage nach Rechnungsdatum',
                       icon: Icons.schedule_outlined,
                     ),
                     InfoRow(
@@ -273,6 +315,7 @@ Download _dunningCsv(List<DunningItem> items) => csvDownload('mahnliste', [
       'Betrag (€)',
       'Mahngebühren (€)',
       'Mahnstufe',
+      'Mahnsperre',
     ],
     [
       for (final i in items)
@@ -285,6 +328,7 @@ Download _dunningCsv(List<DunningItem> items) => csvDownload('mahnliste', [
           CsvNumber.cents(i.totalCents),
           CsvNumber.cents(i.feesCents),
           i.levelLabel,
+          i.block?.label ?? '',
         ],
     ],
   ),
@@ -357,6 +401,11 @@ class _DunningRow extends StatelessWidget {
                     color: NahbarColors.muted,
                   ),
                 ),
+                if (invoice.blocked)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 3),
+                    child: StatusChip(invoice.block!.label, NahbarColors.blue),
+                  ),
               ],
             ),
           ),
@@ -458,6 +507,7 @@ class DunningLetterButton extends StatelessWidget {
 bool _canEscalate(DunningItem item) =>
     appState.can('mahnungen.erstellen') &&
     !appState.dunningRunActive &&
+    !item.blocked &&
     item.nextLevel > 0;
 
 void _showReminder(BuildContext context, DunningItem invoice) => showDialog(
@@ -709,6 +759,14 @@ class _MobileDunningList extends StatelessWidget {
                   ),
                 ),
                 Text(inv.payerLine, style: AppText.small),
+                if (inv.blocked)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: StatusChip(inv.block!.label, NahbarColors.blue),
+                    ),
+                  ),
                 const SizedBox(height: 8),
                 Row(
                   children: [
