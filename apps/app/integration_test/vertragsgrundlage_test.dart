@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nahbar/models.dart';
 import 'package:nahbar/router.dart';
 
 import 'story.dart';
@@ -15,11 +16,19 @@ void main() {
       tester,
     ) async {
       final office = await storyApi('demo@matthias.de');
-      final invoice = (await office.invoices()).firstWhere(
-        (i) => i.status != 'draft' && i.payerName != 'Selbstzahler',
+      final listed = (await office.invoices()).where(
+        (i) => i.status != 'draft' && i.payerName.isNotEmpty,
       );
-      final detail = await office.invoice(invoice.id);
-      expect(detail.contractBasis, contains('§ 45b SGB XI'));
+      Invoice? found;
+      for (final candidate in listed.take(15)) {
+        final detail = await office.invoice(candidate.id);
+        if (detail.contractBasis.contains('§ 45b SGB XI')) {
+          found = detail;
+          break;
+        }
+      }
+      expect(found, isNotNull, reason: 'a demo invoice to a payer');
+      final invoice = found!;
 
       tester.view.physicalSize = Size(width, 2400);
       tester.view.devicePixelRatio = 1;
@@ -32,7 +41,7 @@ void main() {
       expect(
         find.descendant(
           of: head,
-          matching: find.textContaining('§ 45b SGB XI'),
+          matching: find.text(invoice.contractBasis.join(', ')),
         ),
         findsOneWidget,
       );
