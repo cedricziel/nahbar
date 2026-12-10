@@ -57,6 +57,7 @@ and consolidate any copy into the shared implementation.
 | `SuggestionDetails`                               | `widgets.dart`       | One ranked carer with reasons and soft warnings; the substitute dialog and the care demand planning use it as `SearchSelect.optionBuilder` |
 | `FilterDropdown`                                   | `filter_bar.dart`    | Filter with a few fixed values                               |
 | `FilterSearchSelect`                               | `filter_bar.dart`    | Filter with a long or data-driven list                       |
+| `YearPlanner`                                     | `year_planner.dart`  | One row per employee, one column per day of a year under month headings; weekends and holidays shaded, absences marked U/K/S (open requests only outlined), names pinned while the days scroll, legend included; `absenceKindColor` is the colour of a kind |
 
 Brand marks (`NahbarMark`, `NahbarGlyph`) and colours/text styles live in
 `theme.dart`. `filter_bar.dart` is the home of filter controls. The local
