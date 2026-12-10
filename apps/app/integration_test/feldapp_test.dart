@@ -84,7 +84,7 @@ void main() {
       await tester.enterText(
         find.widgetWithText(
           TextField,
-          'Beobachtungen, Stimmung, Besonderheiten …',
+          'z. B. Arztfahrt, Einkauf, Begleitung …',
         ),
         notes,
       );
