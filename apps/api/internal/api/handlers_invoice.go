@@ -422,10 +422,14 @@ func (s *Server) billablePreview(w http.ResponseWriter, r *http.Request) {
 	}
 	lines := make([]map[string]any, 0, len(plan.Groups))
 	for _, g := range plan.Groups {
-		lines = append(lines, map[string]any{
+		line := map[string]any{
 			"description": g.Name, "quantityMinutes": g.Minutes, "unitPriceCents": g.Price,
 			"amountCents": g.amountCents(), "visitCount": g.Count,
-		})
+		}
+		if g.Flat {
+			line["quantity"] = g.Quantity
+		}
+		lines = append(lines, line)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"clientId": plan.ClientID, "payerId": plan.PayerID,

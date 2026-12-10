@@ -137,9 +137,19 @@ type doubleWorld struct {
 // when asked.
 func newDoubleWorld(t *testing.T, office *session, dayAt time.Time, minutes int, publish bool, hours ...int) *doubleWorld {
 	t.Helper()
+	return newDoubleWorldFor(t, office, dayAt, "", minutes, publish, hours...)
+}
+
+// newDoubleWorldFor is newDoubleWorld for the given service type, or the
+// fixture's own when serviceTypeID is empty.
+func newDoubleWorldFor(t *testing.T, office *session, dayAt time.Time, serviceTypeID string, minutes int, publish bool, hours ...int) *doubleWorld {
+	t.Helper()
 	f := newFeldFixture(t, office, feldSpot{51.22, 6.78}, feldSpot{51.20, 6.75})
 	if !dayAt.IsZero() {
 		f.day = dayAt
+	}
+	if serviceTypeID != "" {
+		f.serviceTypeID = serviceTypeID
 	}
 	sandraID, _ := createStoryEmployee(t, office)
 	d := &doubleWorld{f: f, sandraID: sandraID, petraVisits: map[int]feldVisit{}, sandraVisits: map[int]feldVisit{}}

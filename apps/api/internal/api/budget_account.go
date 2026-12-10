@@ -17,12 +17,21 @@ import (
 	"matthias/api/internal/zone"
 )
 
-// visitAmount is the unrounded amount of one visit in cents. An invoice's
-// visits count with the minutes frozen at generation; those of invoices from
-// before the quarter-hour clock (no snapshot) keep their exact minutes so they
-// still match their invoice, and visits not yet invoiced count as they will bill.
-const visitAmount = `v.price_cents / 60.0 * COALESCE(v.billed_minutes,
-	CASE WHEN v.invoice_id IS NULL THEN ` + billedMinutes + ` ELSE ` + visitSeconds + ` / 60.0 END)`
+// visitAmount is the unrounded amount of one visit in cents, in a query that
+// joins its service type as s. An invoice's visits count with the minutes
+// frozen at generation; those of invoices from before the quarter-hour clock
+// (no snapshot) keep their exact minutes so they still match their invoice,
+// and visits not yet invoiced count as they will bill. A visit of a flat
+// service counts its price once per visit (a double staffing once), and the
+// add-on of its service is added the same way: the amount frozen at invoicing,
+// or for a visit not yet invoiced the price it will bill.
+func visitAmount() string {
+	return `(CASE WHEN s.billing_unit='per_visit' THEN (CASE WHEN ` + firstOfPair + ` THEN v.price_cents ELSE 0 END)
+		ELSE v.price_cents / 60.0 * COALESCE(v.billed_minutes,
+			CASE WHEN v.invoice_id IS NULL THEN ` + billedMinutes + ` ELSE ` + visitSeconds + ` / 60.0 END) END
+		+ COALESCE(v.addon_cents, CASE WHEN v.invoice_id IS NULL AND v.status='completed'
+			AND s.addon_service_type_id IS NOT NULL AND ` + firstOfPair + ` THEN ` + addonPrice() + ` ELSE 0 END))`
+}
 
 // serviceMonth is the calendar month of a visit in the tenant's time zone.
 func serviceMonth() string {
@@ -120,7 +129,7 @@ func billedUsage(ctx context.Context, q Querier, where string, args []any, add f
 func usageShares(ctx context.Context, q Querier, where string, args []any, visit func(total int, shares []usageShare)) error {
 	rows, err := q.Query(ctx, `
 		SELECT i.id::text, i.total_cents - pay.cut, v.client_id::text, `+serviceMonth()+`, s.category = 'verhinderungspflege',
-		       SUM(`+visitAmount+`)::float8
+		       SUM(`+visitAmount()+`)::float8
 		FROM visits v
 		JOIN invoices i ON i.id = v.invoice_id
 		JOIN service_types s ON s.id = v.service_type_id
@@ -434,7 +443,7 @@ func clientBudgets(ctx context.Context, q Querier, tenantID string, clientIDs []
 	}
 	pending := map[string]int{}
 	rows, err := q.Query(ctx, `
-		SELECT v.client_id::text, ROUND(SUM(`+visitAmount+`))::int
+		SELECT v.client_id::text, ROUND(SUM(`+visitAmount()+`))::int
 		FROM visits v JOIN service_types s ON s.id = v.service_type_id
 		LEFT JOIN invoices i ON i.id = v.invoice_id
 		WHERE v.tenant_id=$1 AND v.status='completed' AND (v.invoice_id IS NULL OR i.status = 'draft')
