@@ -1,6 +1,7 @@
 package pdf
 
 import (
+	"bytes"
 	"fmt"
 	"slices"
 	"strings"
@@ -189,5 +190,157 @@ func TestMonatsblattMarksOutagesAndSumsBilledTime(t *testing.T) {
 		if !strings.Contains(text, want) {
 			t.Errorf("Monatsblatt lacks %q\n%s", want, text)
 		}
+	}
+}
+
+func headerOf(out []byte) string {
+	var lines []string
+	for _, it := range pdftest.Placed(out) {
+		if it.Page == 1 && it.Y < sheetTop {
+			lines = append(lines, it.Text)
+		}
+	}
+	return strings.Join(lines, "\n")
+}
+
+// Story: leistungsnachweis-vordruck: Vertragsart nach § 45b
+func TestMonatsblattHeaderNamesPayerAndContract(t *testing.T) {
+	proof, p := march(t, marchVisit(3, "09:00", "10:30", 90, "Petra Sommer"))
+	proof.PayerName = "AOK Musterland"
+	proof.Insured.InsuranceNumber = "A123456789"
+	out, _ := render(t, proof, p)
+
+	head := headerOf(out)
+	for _, want := range []string{
+		"Lebensnah Betreuung GmbH", "Königsallee 1", "40212 Düsseldorf", "IK-Nummer: 460512345", // Einrichtung
+		"Maria Fischer", "17.05.1938", "A123456789", "Pflegegrad", // versicherte Person
+		"AOK Musterland – § 45b SGB XI", "01.03.2026 – 31.03.2026",
+	} {
+		if !strings.Contains(head, want) {
+			t.Errorf("header lacks %q\n%s", want, head)
+		}
+	}
+	if strings.Contains(head, "Verhinderungspflege") {
+		t.Errorf("header names a contract nobody used:\n%s", head)
+	}
+}
+
+// Story: leistungsnachweis-vordruck: Verhinderungspflege im selben Monat
+func TestMonatsblattNamesBothContractsAndOneRowPerService(t *testing.T) {
+	care := marchVisit(3, "09:00", "10:30", 90, "Petra Sommer")
+	care.Category = "entlastung"
+	respite := marchVisit(10, "09:00", "11:00", 120, "Petra Sommer")
+	respite.Service, respite.Category = "Verhinderungspflege", "verhinderungspflege"
+	proof, p := march(t, care, respite)
+	proof.PayerName = "AOK Musterland"
+	out, sh := render(t, proof, p)
+
+	if head := headerOf(out); !strings.Contains(head, "AOK Musterland – § 45b SGB XI, Verhinderungspflege § 39 SGB XI") {
+		t.Errorf("header lacks both contracts:\n%s", head)
+	}
+	for service, want := range map[string]struct {
+		day     int
+		minutes string
+	}{
+		"Unterstützung im Alltag": {3, "90"},
+		"Verhinderungspflege":     {10, "120"},
+	} {
+		row := sheetRowIndex(sh, service)
+		if row < 0 {
+			t.Fatalf("no row for %s", service)
+		}
+		if got := sheetCell(t, out, sh, row, want.day); !slices.Equal(got, []string{want.minutes}) {
+			t.Errorf("%s on day %d: %q", service, want.day, got)
+		}
+	}
+}
+
+// Story: leistungsnachweis-vordruck: Anfahrt im Raster
+func TestMonatsblattCountsTravelFeesPerDay(t *testing.T) {
+	var visits []ProofVisit
+	for _, day := range []int{3, 10, 17} {
+		v := marchVisit(day, "09:00", "10:30", 90, "Petra Sommer")
+		v.Travel = 1
+		visits = append(visits, v)
+	}
+	proof, p := march(t, visits...)
+	out, sh := render(t, proof, p)
+
+	row := sheetRowIndex(sh, "Anfahrt")
+	if row != 1 {
+		t.Fatalf("Anfahrt is row %d, want the first row below the days", row)
+	}
+	for day := 1; day <= 31; day++ {
+		want := []string(nil)
+		if day == 3 || day == 10 || day == 17 {
+			want = []string{"1"}
+		}
+		if got := sheetCell(t, out, sh, row, day); !slices.Equal(got, want) {
+			t.Errorf("Anfahrt on day %d: %q, want %q", day, got, want)
+		}
+	}
+	sum := pdftest.Placed(out)
+	var found bool
+	for _, it := range sum {
+		if it.Page == 1 && it.X >= sh.sumX() && it.Y > sh.rowTop(row) && it.Y <= sh.rowTop(row)+sh.rowH() && it.Text == "3" {
+			found = true
+		}
+	}
+	if !found {
+		t.Error("the sum column does not show 3 Anfahrten")
+	}
+}
+
+// Story: leistungsnachweis-vordruck: Ohne Anfahrtspauschale
+func TestMonatsblattHasNoTravelRowWithoutFees(t *testing.T) {
+	proof, p := march(t, marchVisit(3, "09:00", "10:30", 90, "Petra Sommer"))
+	out, _ := render(t, proof, p)
+
+	if text := pdftest.Text(out); strings.Contains(text, "Anfahrt") {
+		t.Errorf("the proof mentions an Anfahrt without a fee:\n%s", text)
+	}
+}
+
+// Story: leistungsnachweis-vordruck: Einsätze einzeln unterschrieben
+func TestMonatsblattNotesVisitsSignedOneByOne(t *testing.T) {
+	var visits []ProofVisit
+	for _, day := range []int{3, 10, 17} {
+		v := marchVisit(day, "09:00", "10:30", 90, "Petra Sommer")
+		v.Signature = signaturePNG(t)
+		visits = append(visits, v)
+	}
+	proof, p := march(t, visits...)
+	out, _ := render(t, proof, p)
+
+	if !strings.Contains(pdftest.Text(out), "Alle Einsätze unterschrieben") {
+		t.Error("the Monatsblatt does not say all visits are signed")
+	}
+	if got := strings.Count(pdftest.Text(out), "Unterschrift versicherte Person"); got != 1 {
+		t.Errorf("%d confirmation lines, want the one of the visit list", got)
+	}
+	if !bytes.Contains(out, []byte("/Subtype /Image")) {
+		t.Error("the visit list lost the signatures")
+	}
+
+	visits[1].Signature = nil
+	proof.Visits = visits
+	out, _ = render(t, proof, p)
+	if strings.Contains(pdftest.Text(out), "Alle Einsätze unterschrieben") {
+		t.Error("an unsigned visit passes as signed")
+	}
+}
+
+// Story: leistungsnachweis-vordruck: Monatsunterschrift vermerkt
+func TestMonatsblattNotesTheMonthSignature(t *testing.T) {
+	proof, p := march(t, marchVisit(3, "09:00", "10:30", 90, "Petra Sommer"))
+	proof.MonthSignedOn = time.Date(2026, 4, 1, 0, 0, 0, 0, time.UTC)
+	out, _ := render(t, proof, p)
+
+	text := pdftest.Text(out)
+	if !strings.Contains(text, "Monatsunterschrift vom 01.04.2026") {
+		t.Errorf("no note about the month signature:\n%s", text)
+	}
+	if strings.Contains(text, "Alle Einsätze unterschrieben") {
+		t.Error("unsigned visits pass as signed")
 	}
 }
