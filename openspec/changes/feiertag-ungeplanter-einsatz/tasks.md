@@ -11,8 +11,8 @@ Jeder Test entsteht zuerst rot und wird mit dem Verhalten grün. Die Szenarien �
 
 ## 2. App
 
-- [ ] 2.1 Dienstplan hebt ungeplante Einsätze hervor („Ungeplant – Feiertag“), Hinweis-Chip im Wochenkopf, Auflösen im Einsatz-Menü; Verifikation: der Pending-Test „Ungeplanter Einsatz im Dienstplan“ in `apps/app/integration_test/feiertag_ungeplant_test.dart` wird gebaut, bei 320 px und 1280 px; die Tests mit `Story: planungsrhythmus: Kurztext im Dienstplan` in `apps/app/test/series_pattern_test.dart` (Zeilen 94 und 232) prüfen zusätzlich die Markierung am Ostermontag
-- [ ] 2.2 Vorschau im Serien-Dialog zeigt Feiertage als „wird ungeplant“; Verifikation: die Tests mit `Story: planungsrhythmus: Vorschau der nächsten Termine` in `apps/app/test/series_pattern_test.dart` (Zeilen 103 und 139) erwarten heute fünf Termine ohne Feiertagszeilen und werden auf die Zeilen „Karfreitag – wird ungeplant“ und „Ostermontag – wird ungeplant“ umgestellt
+- [x] 2.1 Dienstplan hebt ungeplante Einsätze hervor („Ungeplant – Feiertag“), Hinweis-Chip im Wochenkopf, Auflösen im Einsatz-Menü; Verifikation: der Pending-Test „Ungeplanter Einsatz im Dienstplan“ in `apps/app/integration_test/feiertag_ungeplant_test.dart` wird gebaut, bei 320 px und 1280 px; die Tests mit `Story: planungsrhythmus: Kurztext im Dienstplan` in `apps/app/test/series_pattern_test.dart` (Zeilen 94 und 232) prüfen zusätzlich die Markierung am Ostermontag
+- [x] 2.2 Vorschau im Serien-Dialog zeigt Feiertage als „wird ungeplant“; Verifikation: die Tests mit `Story: planungsrhythmus: Vorschau der nächsten Termine` in `apps/app/test/series_pattern_test.dart` (Zeilen 103 und 139) erwarten heute fünf Termine ohne Feiertagszeilen und werden auf die Zeilen „Karfreitag – wird ungeplant“ und „Ostermontag – wird ungeplant“ umgestellt
 
 ## 3. Verifikation und Auslieferung
 

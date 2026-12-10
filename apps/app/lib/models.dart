@@ -686,6 +686,7 @@ class Assignment {
     this.visitId,
     this.publishState = 'draft',
     this.teamHint = '',
+    this.replanReason = '',
     this.originalEmployeeId,
     this.validFrom = '',
     this.validTo = '',
@@ -774,6 +775,13 @@ class Assignment {
   String publishState;
   String teamHint;
 
+  /// 'holiday' for a visit on a holiday its series skips: unplanned until the
+  /// office resolves it, empty while the visit is binding.
+  final String replanReason;
+
+  /// An unplanned visit: not published, not counted, waiting for a decision.
+  bool get unplanned => replanReason.isNotEmpty;
+
   /// Set while a substitute covers for the employee in [originalEmployeeId].
   String? originalEmployeeId;
 
@@ -819,6 +827,7 @@ class Assignment {
     visitId: visitId,
     publishState: publishState,
     teamHint: teamHint,
+    replanReason: replanReason,
     originalEmployeeId: originalEmployeeId,
     validFrom: validFrom,
     validTo: validTo,
@@ -860,6 +869,7 @@ class Assignment {
     visitId: visitId,
     publishState: publishState,
     teamHint: teamHint,
+    replanReason: replanReason,
     originalEmployeeId: originalEmployeeId,
     validFrom: validFrom,
     validTo: validTo,

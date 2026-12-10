@@ -64,12 +64,12 @@ List<ScheduleConflict> scheduleConflicts({
           slot,
     ];
     if (slots.isEmpty) continue;
-    slots.sort(_byDayAndTime);
+    slots.sort(byDayAndTime);
     conflicts.add(
       ScheduleConflict(absence: absence, employee: employee, slots: slots),
     );
   }
-  conflicts.sort((a, b) => _byDayAndTime(a.slots.first, b.slots.first));
+  conflicts.sort((a, b) => byDayAndTime(a.slots.first, b.slots.first));
   return conflicts;
 }
 
@@ -94,5 +94,6 @@ bool _inSeries(Assignment slot, DateTime day) {
       (to == null || !day.isAfter(to));
 }
 
-int _byDayAndTime(Assignment a, Assignment b) =>
+/// Orders slots by weekday, then by start time.
+int byDayAndTime(Assignment a, Assignment b) =>
     a.weekday != b.weekday ? a.weekday - b.weekday : a.start.compareTo(b.start);

@@ -844,6 +844,16 @@ class ApiClient {
   Future<Visit> markClientInformed(String visitId) async =>
       visitFromJson(await _request('/visits/$visitId/client-informed'));
 
+  /// Resolves an unplanned holiday visit: [action] is `keep` (let it take
+  /// place on the holiday) or `cancel`.
+  Future<Visit> resolveUnplanned(String visitId, String action) async =>
+      visitFromJson(
+        await _request(
+          '/visits/$visitId/resolve-unplanned',
+          data: {'action': action},
+        ),
+      );
+
   /// Moves one visit; the series stays as it is.
   Future<({Visit visit, List<String> warnings})> rescheduleVisit(
     String visitId, {

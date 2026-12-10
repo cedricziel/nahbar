@@ -19,18 +19,36 @@ DateTime easterSunday(int year) {
   return DateTime(year, month, day);
 }
 
-/// Whether [day] is a statutory public holiday in North Rhine-Westphalia, the
-/// same calendar as the API.
-bool isNrwHoliday(DateTime day) {
+/// The name of the statutory public holiday [day] is in North Rhine-Westphalia,
+/// the same calendar as the API, or null.
+String? nrwHolidayName(DateTime day) {
+  const fixed = {
+    (1, 1): 'Neujahr',
+    (5, 1): 'Tag der Arbeit',
+    (10, 3): 'Tag der Deutschen Einheit',
+    (11, 1): 'Allerheiligen',
+    (12, 25): '1. Weihnachtstag',
+    (12, 26): '2. Weihnachtstag',
+  };
+  final named = fixed[(day.month, day.day)];
+  if (named != null) return named;
   final easter = easterSunday(day.year);
-  final fixed = {(1, 1), (5, 1), (10, 3), (11, 1), (12, 25), (12, 26)};
-  if (fixed.contains((day.month, day.day))) return true;
-  for (final offset in const [-2, 1, 39, 50, 60]) {
+  const moveable = {
+    -2: 'Karfreitag',
+    1: 'Ostermontag',
+    39: 'Christi Himmelfahrt',
+    50: 'Pfingstmontag',
+    60: 'Fronleichnam',
+  };
+  for (final MapEntry(key: offset, value: name) in moveable.entries) {
     final holiday = DateTime(easter.year, easter.month, easter.day + offset);
-    if (holiday.month == day.month && holiday.day == day.day) return true;
+    if (holiday.month == day.month && holiday.day == day.day) return name;
   }
-  return false;
+  return null;
 }
+
+/// Whether [day] is a statutory public holiday in North Rhine-Westphalia.
+bool isNrwHoliday(DateTime day) => nrwHolidayName(day) != null;
 
 /// Two-letter names of the weekdays, Monday first.
 const weekdayAbbreviations = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
@@ -45,7 +63,8 @@ const dailyWeekendHolidays = 'weekend_holidays';
 /// weekly (every [intervalWeeks]-th week from the Monday [anchorWeek], on
 /// [weekdays] 1 = Monday … 7 = Sunday), daily ([dailyKind], with
 /// [intervalDays] for every_n) or monthly ([monthOrdinal] 1 to 4 or -1 for the
-/// last [monthWeekday]). [skipHolidays] drops the holidays of NRW.
+/// last [monthWeekday]). [skipHolidays] makes a visit on a holiday of NRW
+/// unplanned instead of binding: the office decides about it.
 class SeriesRhythm {
   const SeriesRhythm(
     this.intervalWeeks,
@@ -105,9 +124,8 @@ class SeriesRhythm {
   );
 
   /// Whether the series runs on [day]; [validFrom] is where "jeden N. Tag"
-  /// starts counting.
+  /// starts counting. A holiday does not stop it: see [unplannedOn].
   bool runsOn(DateTime day, DateTime validFrom) {
-    if (skipHolidays && isNrwHoliday(day)) return false;
     final date = DateTime.utc(day.year, day.month, day.day);
     if (isDaily) {
       return switch (dailyKind) {
@@ -179,13 +197,29 @@ class SeriesRhythm {
     return weekdays.reduce((a, b) => a < b ? a : b);
   }
 
-  /// The first [count] days from [from] the series runs on.
-  List<DateTime> nextDays(DateTime from, {int count = 5}) {
+  /// Whether the visit of [day] is unplanned: the series runs there and the day
+  /// is a holiday it skips.
+  bool unplannedOn(DateTime day, DateTime validFrom) =>
+      skipHolidays && isNrwHoliday(day) && runsOn(day, validFrom);
+
+  /// The first [count] days from [from] the series has binding visits on.
+  List<DateTime> nextDays(DateTime from, {int count = 5}) => [
+    for (final p in preview(from, count: count))
+      if (!p.unplanned) p.day,
+  ];
+
+  /// The first [count] binding days from [from] with the holidays between
+  /// them, which become unplanned; those do not count towards [count].
+  List<SeriesPreviewDay> preview(DateTime from, {int count = 5}) {
     final start = DateTime(from.year, from.month, from.day);
-    final days = <DateTime>[];
-    for (var i = 0; i < 800 && days.length < count; i++) {
+    final days = <SeriesPreviewDay>[];
+    var binding = 0;
+    for (var i = 0; i < 800 && binding < count; i++) {
       final day = DateTime(start.year, start.month, start.day + i);
-      if (runsOn(day, start)) days.add(day);
+      if (!runsOn(day, start)) continue;
+      final unplanned = skipHolidays && isNrwHoliday(day);
+      days.add(SeriesPreviewDay(day, unplanned: unplanned));
+      if (!unplanned) binding++;
     }
     return days;
   }
@@ -247,4 +281,16 @@ class SeriesRhythm {
     monthWeekday,
     skipHolidays,
   );
+}
+
+/// One line of the preview of a series: a day it has a binding visit on, or a
+/// holiday on which the visit becomes unplanned.
+class SeriesPreviewDay {
+  const SeriesPreviewDay(this.day, {this.unplanned = false});
+
+  final DateTime day;
+  final bool unplanned;
+
+  /// The name of the holiday, null on a day that is none.
+  String? get holidayName => nrwHolidayName(day);
 }

@@ -434,6 +434,17 @@ class StatusChip extends StatelessWidget {
       selected = false,
       onSelected = null;
 
+  /// Marks a visit on a holiday its series skips: unplanned until the office
+  /// decides.
+  const StatusChip.unplanned({super.key})
+    : label = unplannedLabel,
+      color = NahbarColors.amber,
+      soft = NahbarColors.amberSoft,
+      selected = false,
+      onSelected = null;
+
+  static const unplannedLabel = 'Ungeplant – Feiertag';
+
   static const partnerMissingLabel = '2. Kraft fehlt';
 
   const StatusChip.filter(
@@ -1090,4 +1101,53 @@ class SuggestionDetails extends StatelessWidget {
         ),
     ],
   );
+}
+
+/// Draws a dashed outline around [child] while [dashed]; it marks a visit that is
+/// not binding yet. Without [dashed] it adds nothing.
+class DashedBox extends StatelessWidget {
+  const DashedBox({
+    super.key,
+    required this.child,
+    required this.color,
+    this.dashed = true,
+  });
+
+  final Widget child;
+  final Color color;
+  final bool dashed;
+
+  @override
+  Widget build(BuildContext context) => dashed
+      ? CustomPaint(
+          foregroundPainter: _DashedBorderPainter(color),
+          child: child,
+        )
+      : child;
+}
+
+class _DashedBorderPainter extends CustomPainter {
+  _DashedBorderPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2;
+    final outline = Path()
+      ..addRRect(
+        RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(6)),
+      );
+    for (final metric in outline.computeMetrics()) {
+      for (var at = 0.0; at < metric.length; at += 6) {
+        canvas.drawPath(metric.extractPath(at, at + 3), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedBorderPainter old) => old.color != color;
 }

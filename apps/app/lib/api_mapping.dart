@@ -489,6 +489,7 @@ Assignment assignmentFromJson(Json row, {int color = 0xFF0F766E}) => Assignment(
   originalEmployeeId: row.text('originalEmployeeId').isEmpty
       ? null
       : row.text('originalEmployeeId'),
+  replanReason: row.text('replanReason'),
   validFrom: row.text('validFrom'),
   validTo: row.text('validTo'),
   intervalWeeks: row.integer('intervalWeeks').clamp(1, 12),
