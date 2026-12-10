@@ -161,9 +161,12 @@ func (e actionEnv) proofVisits(cond string, args ...any) ([]pdf.ProofVisit, erro
 		       COALESCE(v.staffing_pair_key::text, ''), s.category,
 		       COALESCE(v.billed_minutes, `+billedMinutes+`)::int,
 		       (`+addonCents()+` > 0)::int,
-		       `+visitBilledPrivately+`
+		       `+visitBilledPrivately+`,
+		       CASE WHEN `+agreedAddonPrice()+` = `+addonCents()+` AND `+addonCents()+` > 0 THEN COALESCE(ad.name, '') ELSE '' END,
+		       CASE WHEN `+agreedAddonPrice()+` = `+addonCents()+` THEN `+addonCents()+` ELSE 0 END
 		FROM visits v
 		JOIN service_types s ON s.id=v.service_type_id
+		LEFT JOIN service_types ad ON ad.tenant_id=s.tenant_id AND ad.id=s.addon_service_type_id
 		JOIN employees e ON e.id=v.employee_id
 		JOIN clients c ON c.id=v.client_id
 		LEFT JOIN invoices i ON i.id=v.invoice_id
@@ -183,7 +186,7 @@ func (e actionEnv) proofVisits(cond string, args ...any) ([]pdf.ProofVisit, erro
 			v          pdf.ProofVisit
 			signature  string
 		)
-		if err := rows.Scan(&start, &end, &v.Service, &v.Employee, &signature, &v.Manual, &v.Corrected, &v.Outage, &v.DoubleStaffed, &v.PairKey, &v.Category, &v.BilledMinutes, &v.Travel, &v.Private); err != nil {
+		if err := rows.Scan(&start, &end, &v.Service, &v.Employee, &signature, &v.Manual, &v.Corrected, &v.Outage, &v.DoubleStaffed, &v.PairKey, &v.Category, &v.BilledMinutes, &v.Travel, &v.Private, &v.AgreedService, &v.AgreedCents); err != nil {
 			return nil, err
 		}
 		start, end = start.In(time.Local), end.In(time.Local)

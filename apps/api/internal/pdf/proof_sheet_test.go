@@ -342,6 +342,35 @@ func TestMonatsblattCountsTravelFeesPerDay(t *testing.T) {
 	}
 }
 
+func TestMonatsblattNamesEachAgreedAmountOnceUnderTheGrid(t *testing.T) {
+	var visits []ProofVisit
+	for day, cents := range map[int]int{3: 250, 10: 250, 17: 300, 24: 0} {
+		v := marchVisit(day, "09:00", "10:30", 90, "Petra Sommer")
+		v.Travel = 1
+		if cents > 0 {
+			v.AgreedService, v.AgreedCents = "Anfahrtspauschale", cents
+		}
+		visits = append(visits, v)
+	}
+	unbilled := marchVisit(26, "09:00", "10:30", 90, "Petra Sommer")
+	unbilled.AgreedService, unbilled.AgreedCents = "Anfahrtspauschale", 999
+	proof, p := march(t, append(visits, unbilled)...)
+	out, _ := render(t, proof, p)
+
+	text := strings.Join(strings.Fields(pdftest.Text(out)), " ")
+	for _, want := range []string{
+		"Anfahrtspauschale abweichend vereinbart: 2,50 € je Einsatz",
+		"Anfahrtspauschale abweichend vereinbart: 3,00 € je Einsatz",
+	} {
+		if got := strings.Count(text, want); got != 1 {
+			t.Errorf("%q appears %d times, want once\n%s", want, got, text)
+		}
+	}
+	if strings.Contains(text, "9,99") {
+		t.Errorf("an agreement of a visit without Anfahrt is named\n%s", text)
+	}
+}
+
 // Story: leistungsnachweis-vordruck: Ohne Anfahrtspauschale
 func TestMonatsblattHasNoTravelRowWithoutFees(t *testing.T) {
 	proof, p := march(t, marchVisit(3, "09:00", "10:30", 90, "Petra Sommer"))

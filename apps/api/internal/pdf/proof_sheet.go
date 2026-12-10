@@ -400,10 +400,40 @@ func payerContract(proof ServiceProof) string {
 	return proof.PayerName + " – " + contract
 }
 
-// releaseNotes are the lines under the grid that say how the month was
-// released: the client's signatures, the month's signature, the paper note.
+// agreementNotes name each amount the client agreed on for an add-on that the
+// visits of the proof were billed at, once per service and amount.
+func agreementNotes(proof ServiceProof) []string {
+	type agreement struct {
+		service string
+		cents   int
+	}
+	seen := map[agreement]bool{}
+	var found []agreement
+	for _, v := range proof.Visits {
+		a := agreement{v.AgreedService, v.AgreedCents}
+		if v.Travel > 0 && v.AgreedService != "" && !seen[a] {
+			seen[a] = true
+			found = append(found, a)
+		}
+	}
+	sort.Slice(found, func(i, j int) bool {
+		if found[i].service != found[j].service {
+			return found[i].service < found[j].service
+		}
+		return found[i].cents < found[j].cents
+	})
+	notes := make([]string, 0, len(found))
+	for _, a := range found {
+		notes = append(notes, a.service+" abweichend vereinbart: "+formatMoney(a.cents)+" € je Einsatz")
+	}
+	return notes
+}
+
+// releaseNotes are the lines under the grid: the add-on agreements, then how
+// the month was released: the client's signatures, the month's signature, the
+// paper note.
 func releaseNotes(proof ServiceProof) []string {
-	var notes []string
+	notes := agreementNotes(proof)
 	signed, counted := 0, 0
 	for _, v := range proof.Visits {
 		if v.Outage {

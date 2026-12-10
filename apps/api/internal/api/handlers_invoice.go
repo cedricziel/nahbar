@@ -213,10 +213,25 @@ const firstOfPair = `(v.staffing_pair_key IS NULL OR NOT EXISTS (
 // service: each completed visit and each outage, per carer.
 const addonVisit = `(v.status='completed' OR (` + outageVisit + `))`
 
-// addonPrice is the price of the add-on service s names on the day of visit v.
-func addonPrice() string {
-	return `service_price_at(s.addon_service_type_id, (v.planned_start AT TIME ZONE '` + zone.Name() + `')::date)`
+// visitDay is the day of visit v in the tenant's time zone.
+func visitDay() string {
+	return `(v.planned_start AT TIME ZONE '` + zone.Name() + `')::date`
 }
+
+// agreedAddonPrice is the amount the client of visit v agreed on for the add-on
+// service s names on the day of the visit, or NULL without an agreement.
+func agreedAddonPrice() string {
+	return `client_addon_price_at(v.client_id, s.addon_service_type_id, ` + visitDay() + `)`
+}
+
+// addonPrice is the price of the add-on service s names for visit v: the
+// client's agreement on the day of the visit, else the catalogue price.
+func addonPrice() string {
+	return `COALESCE(` + agreedAddonPrice() + `, service_price_at(s.addon_service_type_id, ` + visitDay() + `))`
+}
+
+// agreedAddonSuffix is added to the name of an add-on line billed at an agreement.
+const agreedAddonSuffix = " (abweichende Vereinbarung)"
 
 // billingPlan is what an invoice for a client and period would contain.
 type billingPlan struct {
@@ -373,7 +388,8 @@ func (e actionEnv) planInvoice(req generateInvoiceRequest) (billingPlan, *action
 // visits of a service billed per visit, then the add-on services of the
 // services by time, each one line per service and price. A flat service of a
 // double staffing counts once, its add-on once per carer. An outage triggers
-// the add-on like a completed visit.
+// the add-on like a completed visit. An add-on billed at the client's agreement
+// is a line of its own, and one at 0,00 € is no line.
 func (e actionEnv) flatLines(plan billingPlan) ([]billableGroup, error) {
 	rows, err := e.Q.Query(e.Ctx, `
 		SELECT g.service_id, g.name, g.price, g.quantity, g.visits, g.unsigned FROM (
@@ -385,14 +401,15 @@ func (e actionEnv) flatLines(plan billingPlan) ([]billableGroup, error) {
 			  AND s.billing_unit='per_visit' AND v.planned_start >= $3 AND v.planned_start < $4
 			GROUP BY v.service_type_id, s.name, v.price_cents
 			UNION ALL
-			SELECT 2, s.addon_service_type_id::text, a.name, `+addonPrice()+`,
-			       COUNT(*)::int, 0, 0
+			SELECT 2, s.addon_service_type_id::text,
+			       a.name || CASE WHEN `+agreedAddonPrice()+` IS NULL THEN '' ELSE '`+agreedAddonSuffix+`' END,
+			       `+addonPrice()+`, COUNT(*)::int, 0, 0
 			FROM visits v JOIN service_types s ON s.id=v.service_type_id
 			JOIN service_types a ON a.id=s.addon_service_type_id
 			WHERE v.tenant_id=$1 AND v.client_id=$2 AND (`+plan.visits+`)
 			  AND s.billing_unit='minutes' AND v.planned_start >= $3 AND v.planned_start < $4
-			GROUP BY s.addon_service_type_id, a.name, `+addonPrice()+`) g
-		WHERE g.quantity > 0
+			GROUP BY s.addon_service_type_id, a.name, `+agreedAddonPrice()+` IS NULL, `+addonPrice()+`) g
+		WHERE g.quantity > 0 AND (g.part = 1 OR g.price > 0)
 		ORDER BY g.part, g.name, g.price`, e.Claims.TenantID, plan.ClientID, plan.Start, plan.End.AddDate(0, 0, 1))
 	if err != nil {
 		return nil, err

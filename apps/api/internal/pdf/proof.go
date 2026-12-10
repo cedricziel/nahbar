@@ -34,6 +34,11 @@ type ProofVisit struct {
 	BilledMinutes int
 	Travel        int
 
+	// AgreedService and AgreedCents name the add-on and the amount the client
+	// agreed on, when the Anfahrtspauschale of the visit was billed at it.
+	AgreedService string
+	AgreedCents   int
+
 	// Category is the service type's category; it decides the Vertragsgrundlage.
 	// Private marks a visit billed to the client herself.
 	Category string
