@@ -246,8 +246,8 @@ func (s *Server) insertImportedEmployee(r *http.Request, planned plannedEmployee
 	}
 	if w := planned.wage; w != nil {
 		if _, err := s.q(r).Exec(r.Context(), `
-			INSERT INTO employee_wages (tenant_id, employee_id, valid_from, hourly_cents, monthly_cents)
-			VALUES ($1,$2,$3,$4,$5)`, c.TenantID, employeeID, w.validFrom, w.hourly, w.monthly); err != nil {
+			INSERT INTO employee_wages (tenant_id, employee_id, valid_from, hourly_cents, allowance_45b_cents, monthly_cents)
+			VALUES ($1,$2,$3,$4,$5,$6)`, c.TenantID, employeeID, w.validFrom, w.hourly, w.allowance, w.monthly); err != nil {
 			return pendingLinkDelivery{}, err
 		}
 	}
