@@ -32,7 +32,7 @@ apps/widgetbook/
   lib/use_cases/<heimat>/   ein File je Komponente, z. B. kpi_card.dart
   lib/fixtures.dart         Zugriff auf demo_data.dart und feste Daten
   test/inventory_test.dart  Inventar gegen Katalog
-  test/render_test.dart     jeder Anwendungsfall bei 320 und 1280 px
+  test/render_test.dart     jeder Anwendungsfall bei 320, 800 und 1280 px
   tool/check_build.sh       Build frei von API-Zielen und Demo-Zugang
 ```
 
@@ -42,12 +42,12 @@ apps/widgetbook/
 
 ## Addons
 
-| Addon | Einstellung |
-| --- | --- |
-| `MaterialThemeAddon` | Themen aus `theme.dart`; heute nur „Hell“ (`buildNahbarTheme()`). Sobald `theme.dart` ein dunkles Thema hat, kommt „Dunkel“ hinzu. |
-| `ViewportAddon` | „Schmal 320 px“ (320 × 640) und „Breit 1280 px“ (1280 × 800), die Breiten der Hausregel für Widget-Tests. |
-| `TextScaleAddon` | 1,0, 1,3 und 2,0. |
-| `LocalizationAddon` | nur `de_DE`, mit `GlobalMaterialLocalizations` usw. wie in `main.dart`. |
+| Addon                | Einstellung                                                                                                                                                                                                                                                                                                                             |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MaterialThemeAddon` | Themen aus `theme.dart`; heute nur „Hell“ (`buildNahbarTheme()`). Sobald `theme.dart` ein dunkles Thema hat, kommt „Dunkel“ hinzu.                                                                                                                                                                                                      |
+| `ViewportAddon`      | „Schmal 320 px“ (320 × 640), „Mittel 800 px“ (800 × 800) und „Breit 1280 px“ (1280 × 800). 320 und 1280 sind die Breiten der Hausregel für Widget-Tests; 800 liegt zwischen den Umschaltpunkten der App bei 720 px (breites Layout) und 1000 px (Tabelle statt Karten) und zeigt den Zwischenzustand, der sonst nirgends getestet wird. |
+| `TextScaleAddon`     | 1,0, 1,3 und 2,0.                                                                                                                                                                                                                                                                                                                       |
+| `LocalizationAddon`  | nur `de_DE`, mit `GlobalMaterialLocalizations` usw. wie in `main.dart`.                                                                                                                                                                                                                                                                 |
 
 Die Breite 600 px (`compactWidth`) und die Umbrüche bei 720 und 1000 px liegen zwischen den beiden Breiten; wer sie prüfen will, stellt im Viewport-Addon eine freie Breite ein.
 
@@ -64,7 +64,7 @@ Die Quelle bleibt die Markdown-Tabelle des Skills: Sie ist das Inventar, das Age
 
 ## Rendertest
 
-`test/render_test.dart` läuft über alle Anwendungsfälle des Baums und pumpt jeden einmal bei 320 × 640 und 1280 × 800 mit dem hellen Thema und `de_DE`. Der Test schlägt fehl bei einer Ausnahme beim Bauen oder Layouten, also auch bei einem Überlauf („A RenderFlex overflowed“). Er vergleicht keine Bilder. Anwendungsfälle mit Endlosanimation (`SoftProgress.loading`) laufen mit `pump(duration)` statt `pumpAndSettle`.
+`test/render_test.dart` läuft über alle Anwendungsfälle des Baums und pumpt jeden einmal bei 320 × 640, 800 × 800 und 1280 × 800 mit dem hellen Thema und `de_DE`. Der Test schlägt fehl bei einer Ausnahme beim Bauen oder Layouten, also auch bei einem Überlauf („A RenderFlex overflowed“). Er vergleicht keine Bilder. Anwendungsfälle mit Endlosanimation (`SoftProgress.loading`) laufen mit `pump(duration)` statt `pumpAndSettle`.
 
 ## CI
 

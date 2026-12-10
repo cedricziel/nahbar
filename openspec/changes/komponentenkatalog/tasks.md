@@ -7,7 +7,7 @@ Abhängigkeit: Die Komponenten aus `auslastungsplanung` (`PlanningBoard`, `Deman
 ## 1. Gerüst, Addons und erste Komponenten
 
 - [ ] 1.1 `apps/widgetbook` mit `widgetbook: 3.25.0`, Pfadabhängigkeit auf `../app`, `analysis_options.yaml` der App und `.gitignore` für `build/`; Eintrag `pub` für `/apps/widgetbook` in `.github/dependabot.yml`; Verifikation: `flutter pub get` und `flutter analyze --no-fatal-infos` in `apps/widgetbook` bestehen, `apps/app/pubspec.yaml` ist unverändert
-- [ ] 1.2 Addons: Thema aus `buildNahbarTheme()`, Breiten „Schmal 320 px“ und „Breit 1280 px“, Textgröße 1,0/1,3/2,0, Sprache `de_DE`; Verifikation: Widget-Test pumpt den Katalog und findet die vier Addons mit diesen Werten
+- [ ] 1.2 Addons: Thema aus `buildNahbarTheme()`, Breiten „Schmal 320 px“, „Mittel 800 px“ und „Breit 1280 px“, Textgröße 1,0/1,3/2,0, Sprache `de_DE`; Verifikation: Widget-Test pumpt den Katalog und findet die vier Addons mit diesen Werten
 - [ ] 1.3 `fixtures.dart` mit festen Daten (Stichtag 07.12.2026) und Zugriff auf `demo_data.dart`; Verifikation: Test prüft, dass kein Fixture-Name außerhalb der Demo-Daten vorkommt
 - [ ] 1.4 Anwendungsfälle für `PageHeader`, `SectionCard`, `KpiCard` (Standard, mit Delta, mit Fußnote, Warnung, als Link), `StatusChip`/`CareLevelChip`/`InvoiceStatusChip` (alle benannten Varianten) und `EmptyState`/`LoadError`/`WarningNotice`; Verifikation: `flutter build web --release --no-web-resources-cdn` in `apps/widgetbook` besteht, lokal geöffnet zeigt der Katalog die Szenarien „Varianten von KpiCard“ und „Große Schrift“
 
@@ -23,7 +23,7 @@ Kann bei Bedarf in 2a (`widgets.dart`) und 2b (übrige Heimatdateien) geteilt we
 ## 3. Prüfung in CI
 
 - [ ] 3.1 `test/inventory_test.dart`: Inventar aus `.claude/skills/ui-components/SKILL.md` gegen Katalog, Ausnahmeliste für `NahbarTableColumn`, `TimelineRow`, `TimelineBar`, `SollIstRow`, Mindestzahl 20; Verifikation: Szenarien „Neue Komponente ohne Anwendungsfall“, „Komponente nur im Katalog“, „Begleittyp“ und „Inventar nicht lesbar“ als Tests mit präparierten Inventartexten
-- [ ] 3.2 `test/render_test.dart`: jeder Anwendungsfall bei 320 × 640 und 1280 × 800, Fehler und Überlauf lassen ihn scheitern; Verifikation: ein absichtlich überlaufender Anwendungsfall lässt den Test lokal scheitern (nicht committet), alle echten bestehen
+- [ ] 3.2 `test/render_test.dart`: jeder Anwendungsfall bei 320 × 640, 800 × 800 und 1280 × 800, Fehler und Überlauf lassen ihn scheitern; Verifikation: ein absichtlich überlaufender Anwendungsfall lässt den Test lokal scheitern (nicht committet), alle echten bestehen
 - [ ] 3.3 Job `widgetbook` in `.github/workflows/ci.yml` (Flutter 3.50.1, analyze, test, `flutter build web --release --no-web-resources-cdn --dart-define=API_URL=https://api.invalid/api/v1 --dart-define=OTEL=false`); Verifikation: der Job läuft im PR grün und scheitert in einem Probe-Commit ohne Anwendungsfall für eine Inventarkomponente
 - [ ] 3.4 Regel im Skill `ui-components`: Jede neue oder geänderte Inventarkomponente braucht im selben PR einen Anwendungsfall je Variante in `apps/widgetbook`; Eintrag in der Review-Checkliste; Verifikation: der Skill nennt Pfad, Startbefehl `cd apps/widgetbook && flutter run -d chrome` und Regel, `openspec validate --all` besteht
 

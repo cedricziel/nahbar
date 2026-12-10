@@ -46,7 +46,7 @@ Der Katalog SHALL für jede Komponente im Inventar des Skills `ui-components` mi
 
 ### Requirement: Darstellung einstellen
 
-Der Katalog SHALL jeden Anwendungsfall mit den Themen aus `theme.dart`, in den Breiten 320 px und 1280 px, mit wählbarer Textgröße von 1,0 bis 2,0 und in der Sprache Deutsch zeigen. Datums- und Zahlformate MUST deutsch sein.
+Der Katalog SHALL jeden Anwendungsfall mit den Themen aus `theme.dart`, in den Breiten 320 px, 800 px und 1280 px, mit wählbarer Textgröße von 1,0 bis 2,0 und in der Sprache Deutsch zeigen. Datums- und Zahlformate MUST deutsch sein.
 
 #### Scenario: Schmale Breite
 
@@ -89,7 +89,7 @@ CI SHALL das Inventar des Skills `ui-components` mit den Komponenten des Katalog
 
 ### Requirement: Jeder Anwendungsfall rendert
 
-CI SHALL jeden Anwendungsfall des Katalogs einmal bei 320 px und einmal bei 1280 px Breite rendern. Wirft ein Anwendungsfall beim Bauen oder Layouten einen Fehler oder läuft sein Inhalt über, MUST CI scheitern und den Anwendungsfall nennen. CI MUST den Katalog außerdem für das Web bauen.
+CI SHALL jeden Anwendungsfall des Katalogs je einmal bei 320 px, 800 px und 1280 px Breite rendern. Wirft ein Anwendungsfall beim Bauen oder Layouten einen Fehler oder läuft sein Inhalt über, MUST CI scheitern und den Anwendungsfall nennen. CI MUST den Katalog außerdem für das Web bauen.
 
 #### Scenario: Überlauf bei 320 px
 
