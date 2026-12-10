@@ -17,6 +17,7 @@ import '../nahbar_table.dart';
 import 'care_demand_dialog.dart';
 import 'client_absences.dart';
 import 'client_dialog.dart';
+import 'client_intake_card.dart';
 import 'client_documents.dart';
 import 'personal_data.dart';
 import '../theme.dart';
@@ -717,6 +718,8 @@ class ClientDetailPage extends StatelessWidget {
                         );
                       },
                     ),
+                    const SizedBox(height: AppSpacing.lg),
+                    ClientIntakeCard(client: client),
                     const SizedBox(height: AppSpacing.lg),
                     SectionCard(
                       title: 'Letzte Einsätze',
