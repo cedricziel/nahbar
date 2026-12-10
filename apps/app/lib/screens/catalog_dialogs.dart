@@ -76,7 +76,9 @@ class _ServiceTypeDialogState extends State<ServiceTypeDialog>
   late final code = TextEditingController(text: widget.existing?.code);
   late final name = TextEditingController(text: widget.existing?.name);
   late final price = TextEditingController(
-    text: decimalText((widget.existing?.priceCents ?? 3500) / 100),
+    text: decimalText(
+      (widget.existing?.priceCents ?? _suggestedHourCents) / 100,
+    ),
   );
   late String category =
       ServiceType.categories.containsKey(widget.existing?.category)
@@ -88,6 +90,30 @@ class _ServiceTypeDialogState extends State<ServiceTypeDialog>
   DateTime validFrom = DateTime.now();
 
   bool get editing => widget.existing != null;
+
+  /// What a new service's price shows until the office types its own; the flat
+  /// suggestion is the travel fee the catalogue ships with.
+  static const _suggestedHourCents = 3500;
+  static const _suggestedVisitCents = 500;
+  late String _suggestedText;
+
+  @override
+  void initState() {
+    super.initState();
+    _suggestedText = price.text;
+  }
+
+  void _chooseBillingMode(bool flat) {
+    if (flat == perVisit) return;
+    setState(() {
+      perVisit = flat;
+      if (editing) return;
+      if (price.text != _suggestedText) return;
+      final cents = flat ? _suggestedVisitCents : _suggestedHourCents;
+      price.text = decimalText(cents / 100);
+      _suggestedText = price.text;
+    });
+  }
 
   /// The flat services another service may name as its add-on.
   Map<String, String> get addonOptions => {
@@ -192,7 +218,7 @@ class _ServiceTypeDialogState extends State<ServiceTypeDialog>
           value: perVisit,
           options: const {false: 'nach Zeit', true: 'pauschal je Einsatz'},
           errorText: fieldError('billingUnit'),
-          onChanged: (v) => setState(() => perVisit = v ?? perVisit),
+          onChanged: (v) => _chooseBillingMode(v ?? perVisit),
         ),
         textField(
           price,
