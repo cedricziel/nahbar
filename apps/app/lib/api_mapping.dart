@@ -2,6 +2,7 @@ import 'package:intl/intl.dart';
 
 import 'care_demand_model.dart';
 import 'client_absence_model.dart';
+import 'client_intake_model.dart';
 import 'models.dart';
 import 'notice_model.dart';
 import 'personnel_model.dart';
@@ -82,6 +83,13 @@ Client clientFromJson(Json row) => Client(
   careDemand: careDemandFromJson(row['careDemand']),
   reliefInUse: row['reliefInUse'] as bool?,
   reliefEntitlementCents: (row['reliefEntitlementCents'] as num?)?.toInt(),
+  intake: ClientIntake.fromJson(row),
+);
+
+ChoiceEntry choiceEntryFromJson(Json row) => ChoiceEntry(
+  id: row.text('id'),
+  label: row.text('label'),
+  active: row['active'] != false,
 );
 
 /// The care demand of a client answer; null while none is recorded.
@@ -232,6 +240,7 @@ Json clientToJson(Client client) => {
   'careDemand': client.careDemand == null
       ? null
       : careDemandToJson(client.careDemand),
+  ...client.intake.toJson(),
   'contacts': [
     for (final contact in client.contacts)
       {
@@ -767,6 +776,7 @@ Visit visitFromJson(Json row) => Visit(
   staffingPairKey: row.optionalText('staffingPairKey'),
   partnerName: _partnerName(row['partner']),
   partnerMissing: row['partnerMissing'] == true,
+  intake: VisitIntake.fromJson(row),
 );
 
 String _partnerName(Object? partner) => partner is Json
