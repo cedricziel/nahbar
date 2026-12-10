@@ -944,7 +944,8 @@ Future<bool> confirmAction(
     ) ??
     false;
 
-/// An amber hint with an optional action.
+/// An amber hint with an optional action, which sits under the text so that
+/// it fits on a narrow screen.
 class WarningNotice extends StatelessWidget {
   const WarningNotice(
     this.text, {
@@ -971,16 +972,21 @@ class WarningNotice extends StatelessWidget {
         Icon(icon, size: AppIconSize.md, color: NahbarColors.amber),
         const SizedBox(width: 10),
         Expanded(
-          child: Text(
-            text,
-            style: const TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w600,
-              color: NahbarColors.amber,
-            ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                text,
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: NahbarColors.amber,
+                ),
+              ),
+              if (action case final button?) button,
+            ],
           ),
         ),
-        if (action case final button?) button,
       ],
     ),
   );

@@ -8,7 +8,7 @@ Jeder Test entsteht zuerst rot und wird mit dem Verhalten grün. Das Szenario �
 
 ## 2. App
 
-- [ ] 2.1 Hinweis „Nicht im Lohnexport, weil die Unterschrift fehlt“ auf der Fahrtkostenseite mit Link auf den Filter „Unterschrift offen“; Verifikation: der Pending-Test „Hinweis auf fehlende Unterschriften“ in `apps/app/integration_test/lohnexport_unterschrift_test.dart` wird gebaut, bei 320 px und 1280 px
+- [x] 2.1 Hinweis „Nicht im Lohnexport, weil die Unterschrift fehlt“ auf der Fahrtkostenseite mit Link auf den Filter „Unterschrift offen“; Verifikation: der Pending-Test „Hinweis auf fehlende Unterschriften“ in `apps/app/integration_test/lohnexport_unterschrift_test.dart` wird gebaut, bei 320 px und 1280 px
 
 ## 3. Verifikation und Auslieferung
 
