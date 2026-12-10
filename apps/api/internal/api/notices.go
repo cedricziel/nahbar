@@ -30,19 +30,22 @@ const (
 const noticeListLimit = 100
 
 type Notice struct {
-	ID        string     `json:"id"`
-	Kind      string     `json:"kind"`
-	Text      string     `json:"text"`
-	VisitID   *string    `json:"visitId,omitempty"`
-	CreatedAt time.Time  `json:"createdAt"`
-	ReadAt    *time.Time `json:"readAt,omitempty"`
+	ID      string  `json:"id"`
+	Kind    string  `json:"kind"`
+	Text    string  `json:"text"`
+	VisitID *string `json:"visitId,omitempty"`
+	// EmployeeID is set on a notice that asks about an employee, such as the
+	// decision on a fixed term.
+	EmployeeID *string    `json:"employeeId,omitempty"`
+	CreatedAt  time.Time  `json:"createdAt"`
+	ReadAt     *time.Time `json:"readAt,omitempty"`
 }
 
-const noticeColumns = `n.id::text, n.kind, n.text, n.visit_id::text, n.created_at, n.read_at`
+const noticeColumns = `n.id::text, n.kind, n.text, n.visit_id::text, n.employee_id::text, n.created_at, n.read_at`
 
 func scanNotice(row interface{ Scan(...any) error }) (Notice, error) {
 	var n Notice
-	err := row.Scan(&n.ID, &n.Kind, &n.Text, &n.VisitID, &n.CreatedAt, &n.ReadAt)
+	err := row.Scan(&n.ID, &n.Kind, &n.Text, &n.VisitID, &n.EmployeeID, &n.CreatedAt, &n.ReadAt)
 	return n, err
 }
 
@@ -54,6 +57,10 @@ func (s *Server) listNotices(w http.ResponseWriter, r *http.Request) {
 	// the coming week.
 	now := s.now(r)
 	if _, err := s.env(r).planPublication(mondayOf(now.In(time.Local)).AddDate(0, 0, 7), now); err != nil {
+		fail(w, http.StatusInternalServerError, "could not load notices")
+		return
+	}
+	if err := s.env(r).contractDecisionNotices(now); err != nil {
 		fail(w, http.StatusInternalServerError, "could not load notices")
 		return
 	}

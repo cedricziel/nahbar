@@ -124,6 +124,8 @@ var exportSections = map[erasure.Kind][]exportSection{
 		{"stammdaten.json", `SELECT to_jsonb(e) FROM employees e WHERE e.tenant_id=$1 AND e.id=$2`},
 		{wageExportFile, `SELECT COALESCE(jsonb_agg(to_jsonb(w) - 'tenant_id' ORDER BY w.valid_from, w.id), '[]')
 			FROM employee_wages w WHERE w.tenant_id=$1 AND w.employee_id=$2`},
+		{"befristungsentscheidungen.json", `SELECT COALESCE(jsonb_agg(to_jsonb(d) - 'tenant_id' ORDER BY d.decided_at, d.id), '[]')
+			FROM employee_contract_decisions d WHERE d.tenant_id=$1 AND d.employee_id=$2`},
 		{personnelExportFile, `SELECT COALESCE(to_jsonb(p) - 'tenant_id', '{}'::jsonb)
 			FROM (SELECT 1) one LEFT JOIN employee_personnel p ON p.tenant_id=$1 AND p.employee_id=$2`},
 		{documentsExportFile, `SELECT COALESCE(jsonb_agg(to_jsonb(d) - 'data' - 'tenant_id' ORDER BY d.kind, d.checked_on, d.id), '[]')
@@ -155,6 +157,7 @@ Person gespeichert hat. Der Abruf steht im Audit-Trail.
 *.json          Je Bereich alle gespeicherten Felder (UTF-8, JSON).
 zugaenge.json   Anmeldungen ohne Passwörter und Schlüssel.
 personalangaben.json  Personalangaben einer Kraft (nur für Zugänge mit Recht auf die Personalakte).
+befristungsentscheidungen.json  Entscheidungen über die Befristung einer Kraft.
 hinweise.json   Hinweise, die an die Anmeldungen der Person zugestellt wurden.
 protokoll.json  Audit-Einträge zur Person und zu ihren Datensätzen.
 dokumente/      Vertragsdokumente.

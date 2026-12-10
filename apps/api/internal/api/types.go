@@ -147,6 +147,9 @@ type Employee struct {
 	CurrentWage json.RawMessage `json:"currentWage,omitempty"`
 	// Personnel is only set for callers with personalakte.lesen.
 	Personnel *Personnel `json:"personnel,omitempty"`
+	// ContractDecisions are the answers to the question about the fixed term,
+	// newest first; only the detail page loads them.
+	ContractDecisions []ContractDecision `json:"contractDecisions,omitempty"`
 	// DocumentReminders are the resubmissions due within 60 days or overdue, with kind
 	// and date only. MissingProofs name the kinds of proof a flag of the employee calls for.
 	DocumentReminders []DocumentReminder `json:"documentReminders,omitempty"`
