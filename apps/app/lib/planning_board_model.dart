@@ -208,7 +208,26 @@ class BoardSuggestion {
 
   /// The key of the cell the suggestion is for, as the cells name themselves.
   String get cellKey => boardCellKey(employeeId, weekA, weekday);
+
+  /// "Petra · Di A · 10:15–12:15 · +4 km · 3 Std. bis Soll": the cell and
+  /// what speaks for it, in one line for [name].
+  String line(String name) => [
+    name.split(' ').first,
+    '${weekdayNames[weekday - 1].substring(0, 2)} ${weekA ? 'A' : 'B'}',
+    '$start–$end',
+    detourKm == null ? 'Weg unbekannt' : '+${amountDe(detourKm!)} km',
+    '${amountDe(remainingHours)} Std. bis Soll',
+  ].join(' · ');
 }
+
+/// The best [limit] cells of the answer, in its order: the ones that fit.
+List<BoardSuggestion> bestSuggestions(
+  List<BoardSuggestion> cells, {
+  int limit = 5,
+}) => [
+  for (final cell in cells)
+    if (cell.fits && cell.rank > 0) cell,
+].take(limit).toList();
 
 String boardCellKey(String employeeId, bool weekA, int weekday) =>
     '$employeeId-${weekA ? 'a' : 'b'}-$weekday';

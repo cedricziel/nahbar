@@ -90,6 +90,13 @@ class _PlanningBoardPageState extends State<PlanningBoardPage> {
   BoardMove? _moving;
   BoardMoveDrop? _moveDrop;
 
+  /// How the cells judge the picked card, for the numbers on the board and the
+  /// list of the best five.
+  List<BoardSuggestion> _suggestions = const [];
+  bool _loadingSuggestions = false;
+  bool _suggestionsFailed = false;
+  int _suggestionGeneration = 0;
+
   AppState get _state => widget.state ?? appState;
 
   DateTime get _weekA => weekPairStart(_query.week);
@@ -134,12 +141,47 @@ class _PlanningBoardPageState extends State<PlanningBoardPage> {
     return DateTime(now.year, now.month, now.day);
   }
 
-  void _pick(BoardCard card) => setState(() {
-    _picked = identical(_picked, card) ? null : card;
-    _drop = null;
-    _moving = null;
-    _moveDrop = null;
-  });
+  void _pick(BoardCard card) {
+    final unpick = identical(_picked, card);
+    setState(() {
+      _picked = unpick ? null : card;
+      _drop = null;
+      _moving = null;
+      _moveDrop = null;
+      _suggestions = const [];
+      _suggestionsFailed = false;
+    });
+    if (!unpick) _loadSuggestions(card);
+  }
+
+  Future<void> _loadSuggestions(BoardCard card) async {
+    final generation = ++_suggestionGeneration;
+    setState(() => _loadingSuggestions = true);
+    try {
+      final cells = await _state.boardSuggestions(
+        slotId: card.demand.slotId ?? '',
+        week: _weekA,
+      );
+      if (!mounted || generation != _suggestionGeneration) return;
+      setState(() {
+        _suggestions = cells;
+        _loadingSuggestions = false;
+      });
+    } on ApiError {
+      if (!mounted || generation != _suggestionGeneration) return;
+      setState(() {
+        _suggestionsFailed = true;
+        _loadingSuggestions = false;
+      });
+    }
+  }
+
+  void _choose(BoardSuggestion cell) {
+    final row = _report?.rows
+        .where((row) => row.employeeId == cell.employeeId)
+        .firstOrNull;
+    if (row != null) _dropOn(row, cell.weekA, cell.weekday);
+  }
 
   void _pickVisit(BoardMove move) => setState(() {
     final same =
@@ -163,6 +205,10 @@ class _PlanningBoardPageState extends State<PlanningBoardPage> {
       );
 
   void _cancel() => setState(() {
+    _suggestionGeneration++;
+    _suggestions = const [];
+    _loadingSuggestions = false;
+    _suggestionsFailed = false;
     _picked = null;
     _drop = null;
     _moving = null;
@@ -199,6 +245,9 @@ class _PlanningBoardPageState extends State<PlanningBoardPage> {
         intervalWeeks: card.demand.demand.intervalWeeks == 2 ? 2 : 1,
       );
       _picked = null;
+      _suggestionGeneration++;
+      _suggestions = const [];
+      _loadingSuggestions = false;
     });
     _recheck();
   }
@@ -592,6 +641,14 @@ class _PlanningBoardPageState extends State<PlanningBoardPage> {
             showWeekend: _showWeekend,
             picked: _picked,
             moving: _moving,
+            suggested: {
+              for (final (index, cell) in bestSuggestions(_suggestions).indexed)
+                cell.cellKey: index + 1,
+            },
+            blocked: {
+              for (final cell in _suggestions)
+                if (!cell.fits) cell.cellKey: cell.conflicts.join(' · '),
+            },
             onDrop: _dropOn,
             onPickVisit: _moveDrop == null && _drop == null ? _pickVisit : null,
             onOpenVisit: _openVisit,
@@ -681,9 +738,21 @@ class _PlanningBoardPageState extends State<PlanningBoardPage> {
             onPick: wide && _drop == null && _moveDrop == null
                 ? () => _pick(card)
                 : null,
+            onSuggest: _drop == null && _moveDrop == null
+                ? () => _pick(card)
+                : null,
             picked: identical(_picked, card),
             onDragEnd: _cancel,
           ),
+        ),
+      if (_picked != null && _drop == null && report.rows.isNotEmpty)
+        SuggestionPanel(
+          suggestions: _suggestions,
+          rows: report.rows,
+          loading: _loadingSuggestions,
+          failed: _suggestionsFailed,
+          onChoose: _choose,
+          onClose: _cancel,
         ),
     ],
   );
