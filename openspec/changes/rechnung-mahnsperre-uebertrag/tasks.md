@@ -5,7 +5,7 @@ Jeder Test wird zuerst rot geschrieben und läuft in CI.
 ## 1. Zahlungsziel
 
 - [x] 1.1 Migration `tenants.payment_term_days`, Fälligkeit beim Ausstellen daraus; Verifikation: Integrationstests „Zahlungsziel 30 Tage“ (mit PDF-Text) und „Unzulässiges Zahlungsziel“
-- [ ] 1.2 `PUT /invoices/{id}/due-date` mit Prüfungen und Änderungsverlauf, PDF unverändert; Verifikation: Integrationstests „Frau Meier zahlt zum Monatsende“, „Zahltermin vor dem Ausstellungstag“ und „Bezahlte Rechnung“, Eintrag in `permissions_test.go`
+- [x] 1.2 `PUT /invoices/{id}/due-date` mit Prüfungen und Änderungsverlauf, PDF unverändert; Verifikation: Integrationstests „Frau Meier zahlt zum Monatsende“, „Zahltermin vor dem Ausstellungstag“ und „Bezahlte Rechnung“, Eintrag in `permissions_test.go`
 - [ ] 1.3 App: Spalte „Fällig am“ in der gemeinsamen Rechnungstabelle, Anzeige des ursprünglichen Datums, Dialog „Zahltermin verschieben“, Einstellung Zahlungsziel; Verifikation: Widget-Test „Nach Fälligkeit sortieren“ bei 320 px und 1280 px
 
 ## 2. Mahnsperre

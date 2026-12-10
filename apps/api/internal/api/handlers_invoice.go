@@ -19,7 +19,7 @@ const invoiceSelect = `
 	       COALESCE(i.payer_id::text,''), COALESCE(p.name,''),
 	       to_char(i.period_start,'YYYY-MM-DD'), to_char(i.period_end,'YYYY-MM-DD'),
 	       i.status, i.subtotal_cents, i.total_cents, i.issued_at, i.due_date, i.paid_at, i.notes, pay.paid, pay.cut,
-	       i.split_from_invoice_id::text, sp.id, sp.number
+	       i.split_from_invoice_id::text, sp.id, sp.number, i.original_due_date
 	FROM invoices i
 	JOIN clients c ON c.id=i.client_id
 	LEFT JOIN payers p ON p.id=i.payer_id
@@ -795,15 +795,19 @@ func (e actionEnv) invoiceLines(invoiceID string) ([]InvoiceLine, error) {
 
 func scanInvoice(row interface{ Scan(...any) error }) (Invoice, error) {
 	var item Invoice
-	var dueDate *time.Time
+	var dueDate, originalDueDate *time.Time
 	err := row.Scan(&item.ID, &item.Number, &item.ClientID, &item.ClientName, &item.PayerID, &item.PayerName,
 		&item.PeriodStart, &item.PeriodEnd, &item.Status, &item.SubtotalCents, &item.TotalCents,
 		&item.IssuedAt, &dueDate, &item.PaidAt, &item.Notes, &item.PaidCents, &item.CutCents,
-		&item.SplitFromInvoiceID, &item.SplitInvoiceID, &item.SplitInvoiceNumber)
+		&item.SplitFromInvoiceID, &item.SplitInvoiceID, &item.SplitInvoiceNumber, &originalDueDate)
 	if err != nil {
 		return item, err
 	}
 	item.settle()
+	if originalDueDate != nil {
+		v := originalDueDate.Format("2006-01-02")
+		item.OriginalDueDate = &v
+	}
 	if dueDate != nil {
 		v := dueDate.Format("2006-01-02")
 		item.DueDate = &v
