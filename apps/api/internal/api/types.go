@@ -212,6 +212,9 @@ type Client struct {
 	// CareDemand is how often and how long the client is cared for; null while
 	// neither is recorded.
 	CareDemand *CareDemand `json:"careDemand"`
+	// CareSlots are the slots ("Einsatz 1" to "Einsatz 4") the care demand
+	// consists of, by position; careDemand is the demand of the first.
+	CareSlots []CareSlot `json:"careSlots"`
 	// HasPhoto says whether the client has a photo; PhotoVersion changes with
 	// every new photo, so the app can cache by it. A client's own login sees
 	// neither.
@@ -263,6 +266,9 @@ type Assignment struct {
 	PartnerEmployeeID   *string `json:"partnerEmployeeId"`
 	PartnerEmployeeName *string `json:"partnerEmployeeName"`
 	PartnerMissing      bool    `json:"partnerMissing"`
+	// CareSlotID is the slot of the client's care demand the series belongs
+	// to; null when it belongs to none.
+	CareSlotID *string `json:"careSlotId"`
 }
 
 type ScheduleEmployee struct {

@@ -124,8 +124,10 @@ func TestStoriesBetreuungsbedarf(t *testing.T) {
 		if got := storedDemand(t, office, id); !reflect.DeepEqual(got, want) {
 			t.Fatalf("care demand = %v, want %v", got, want)
 		}
-		newest, _ := historyOf(t, office, "client", id)
-		detail := versionOf(t, office, "client", id, int(newest[0]["version"].(float64)))
+		// The demand is Einsatz 1 since "bedarf-einsaetze"; its history is the slot's.
+		slot := firstCareSlotID(t, office, id)
+		newest, _ := historyOf(t, office, "client_care_slot", slot)
+		detail := versionOf(t, office, "client_care_slot", slot, int(newest[0]["version"].(float64)))
 		state := detail["state"].(map[string]any)
 		if newest[0]["actorUserId"] != me["id"] || state["care_visits"] != float64(2) ||
 			state["care_interval_weeks"] != float64(1) || state["care_minutes"] != float64(90) {

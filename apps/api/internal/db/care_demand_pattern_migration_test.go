@@ -23,7 +23,7 @@ func TestCareDemandPatternMigrationKeepsExistingDemandWeekly(t *testing.T) {
 	none := insert("Hans", "Becker", nil, nil, 60)
 	history := p.scalar(`SELECT count(*)::text FROM entity_changes WHERE entity_id=$1`, weekly)
 
-	if err := Migrate(ctx, pool); err != nil {
+	if err := migrateBefore(ctx, pool, "083"); err != nil {
 		t.Fatal(err)
 	}
 	read := func(id string) string {

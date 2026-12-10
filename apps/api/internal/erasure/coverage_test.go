@@ -54,7 +54,10 @@ func trackedEntitiesOf(t *testing.T, kind Kind) []string {
 func TestEveryTrackedTableOfAPersonIsCoveredByTheirErasure(t *testing.T) {
 	kept := map[Kind]map[string]string{
 		Client:   {loginEntity: "logins are kept and pseudonymised"},
-		Employee: {loginEntity: "logins are kept and pseudonymised"},
+		Employee: {
+			loginEntity:        "logins are kept and pseudonymised",
+			"client_care_slot": "the regular carer of a slot is a reference by id; deleting the employee clears it, anonymising keeps a pseudonymous id",
+		},
 	}
 	for _, kind := range []Kind{Client, Employee} {
 		for _, entity := range trackedEntitiesOf(t, kind) {

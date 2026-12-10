@@ -207,22 +207,24 @@ func (s *Server) insertImportedClient(r *http.Request, req clientRequest) error 
 	start := parseDateOrToday(req.StartDate)
 	end, _ := parseOptionalDate(req.EndDate)
 	contacts, _ := json.Marshal(defaultContacts(req.Contacts))
-	args := append([]any{
+	var id string
+	err := s.q(r).QueryRow(r.Context(), `
+		INSERT INTO clients (tenant_id, first_name, last_name, birth_date, care_level, street, zip, city, lat, lng,
+			phone, email, payer_id, billing_mode, assignment_signed, budget_cents, verhinderung_budget_cents,
+			status, start_date, end_date, notes, contacts, insurance_number, assignment_valid_from, assignment_valid_until,
+			relief_in_use)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26)
+		RETURNING id::text`,
 		claimsFrom(r.Context()).TenantID, req.FirstName, req.LastName, req.BirthDate, req.CareLevel, req.Street,
 		req.Zip, req.City, req.Lat, req.Lng, req.Phone, req.Email, req.PayerID, req.BillingMode, req.AssignmentSigned,
 		req.BudgetCents, req.VerhinderungBudgetCents, req.Status, start, end, req.Notes, string(contacts),
 		req.InsuranceNumber, nilIfEmpty(derefString(req.AssignmentValidFrom)), nilIfEmpty(derefString(req.AssignmentValidUntil)),
-		req.CareDemand.visits(), req.CareDemand.intervalWeeks(), req.CareDemand.minutes(), req.CareDemand.staff(), req.ReliefInUse, req.CareDemand.serviceTypeID(),
-	}, req.CareDemand.patternArgs()...)
-	_, err := s.q(r).Exec(r.Context(), `
-		INSERT INTO clients (tenant_id, first_name, last_name, birth_date, care_level, street, zip, city, lat, lng,
-			phone, email, payer_id, billing_mode, assignment_signed, budget_cents, verhinderung_budget_cents,
-			status, start_date, end_date, notes, contacts, insurance_number, assignment_valid_from, assignment_valid_until,
-			care_visits, care_interval_weeks, care_minutes, care_staff, relief_in_use, care_service_type_id,
-			`+careDemandPatternColumns+`)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,
-			$32::text,$33::smallint[],$34::text,$35::smallint,$36::smallint,$37::smallint,$38::boolean)`, args...)
-	return err
+		req.ReliefInUse).Scan(&id)
+	if err != nil {
+		return err
+	}
+	// The demand of an imported row is its "Einsatz 1".
+	return s.writeFlatCareDemand(r, id, req.CareDemand)
 }
 
 func (s *Server) insertImportedEmployee(r *http.Request, planned plannedEmployee) (pendingLinkDelivery, error) {

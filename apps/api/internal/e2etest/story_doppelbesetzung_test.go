@@ -51,8 +51,9 @@ func TestStoriesDoppelbesetzung(t *testing.T) {
 		if got := storedDemand(t, office, id); !reflect.DeepEqual(got, wantStaffedDemand(1.0, 1.0, 120.0, 2.0)) {
 			t.Fatalf("care demand = %v, want two carers", got)
 		}
-		newest, _ := historyOf(t, office, "client", id)
-		state := versionOf(t, office, "client", id, int(newest[0]["version"].(float64)))["state"].(map[string]any)
+		slot := firstCareSlotID(t, office, id)
+		newest, _ := historyOf(t, office, "client_care_slot", slot)
+		state := versionOf(t, office, "client_care_slot", slot, int(newest[0]["version"].(float64)))["state"].(map[string]any)
 		if newest[0]["actorUserId"] != me["id"] || state["care_staff"] != 2.0 {
 			t.Fatalf("newest version = %v, state %v, want the editor and care_staff 2", newest[0], state)
 		}

@@ -147,7 +147,8 @@ func (s *Server) createDoubleAssignment(w http.ResponseWriter, r *http.Request, 
 	}
 	second := req.forCarer(req.SecondEmployeeID)
 	if !s.allowTeam(w, r, employeeTeamSQL, req.EmployeeID, "employee") || !s.assignmentInTenant(w, r, req, "") ||
-		!s.allowTeam(w, r, employeeTeamSQL, second.EmployeeID, "employee") || !s.assignmentInTenant(w, r, second, "") {
+		!s.allowTeam(w, r, employeeTeamSQL, second.EmployeeID, "employee") || !s.assignmentInTenant(w, r, second, "") ||
+		!s.careSlotOfClient(w, r, req) {
 		return
 	}
 	conflicts, byEmployee, warnings, err := s.carerConflicts(r, req, []seat{{req.EmployeeID, ""}, {second.EmployeeID, ""}})
@@ -250,7 +251,7 @@ func (s *Server) addSecondEmployee(w http.ResponseWriter, r *http.Request) {
 	req := assignmentRequest{
 		ClientID: own.ClientID, EmployeeID: in.EmployeeID, ServiceTypeID: own.ServiceTypeID, Weekday: own.Weekday,
 		StartTime: own.StartTime, EndTime: own.EndTime, ValidFrom: validFrom.Format(dayLayout), Active: true,
-		Notes: own.Notes, IntervalWeeks: own.IntervalWeeks, AnchorWeek: own.AnchorWeek,
+		Notes: own.Notes, IntervalWeeks: own.IntervalWeeks, AnchorWeek: own.AnchorWeek, CareSlotID: own.CareSlotID,
 	}
 	if own.ValidTo != "" {
 		req.ValidTo = &own.ValidTo

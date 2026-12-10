@@ -335,9 +335,6 @@ func archive(ctx context.Context, db DB, tenantID string, p Plan, now time.Time)
 	if p.Kind == Client {
 		return run(ctx, db, append([]stmt{
 			q(`UPDATE clients SET archived_at=$3, status='ended', phone='', email='', notes='', care_hints='', contacts='[]',
-			        care_visits=NULL, care_interval_weeks=NULL, care_minutes=NULL, care_staff=1, care_service_type_id=NULL,
-			        care_pattern=NULL, care_weekdays=NULL, care_daily_kind=NULL, care_interval_days=NULL, care_month_ordinal=NULL,
-			        care_weekday=NULL, care_skip_holidays=false,
 			        billing_email='', directions='', home_care_service='unknown', home_care_service_name='', gp_name='', gp_phone='',
 			        tasks='[]', tasks_note='', agreements='', health_notes='[]', health_note='', referral='', referral_note='', insurance_kind=''
 			 WHERE tenant_id=$1 AND id=$2`, tenantID, p.ID, now),
@@ -347,15 +344,18 @@ func archive(ctx context.Context, db DB, tenantID string, p Plan, now time.Time)
 			deleteNotices(tenantID, p),
 			scrubAbsenceAudit(p),
 			q(`DELETE FROM client_absences WHERE tenant_id=$1 AND client_id=$2`, tenantID, p.ID),
+			// The care demand is planning data of the client, which no duty keeps.
+			q(`DELETE FROM client_care_slots WHERE tenant_id=$1 AND client_id=$2`, tenantID, p.ID),
 			// The photo rests on the client's consent, which no retention duty outlasts.
 			q(`DELETE FROM client_photos WHERE tenant_id=$1 AND client_id=$2`, tenantID, p.ID),
 			q(`SELECT erase_logins($1::uuid, NULL)`, p.ID),
+			// The demand columns left clients with migration 083; the history before it still holds them.
 			rows.scrub(tenantID, "client", withIntake("phone", "email", "notes", "care_hints", "contacts",
 				"care_visits", "care_interval_weeks", "care_minutes", "care_staff", "care_service_type_id",
 				"care_pattern", "care_weekdays", "care_daily_kind", "care_interval_days", "care_month_ordinal", "care_weekday", "care_skip_holidays")...),
 			rows.scrub(tenantID, "assignment", "notes"),
 			rows.scrub(tenantID, "visit", "team_hint"),
-		}, append(rows.forget(tenantID, "invoice", "invoice_line", "client_absence", "client_photo"), rows.loginsErased(tenantID)...)...)...)
+		}, append(rows.forget(tenantID, "invoice", "invoice_line", "client_absence", "client_photo", "client_care_slot"), rows.loginsErased(tenantID)...)...)...)
 	}
 	return run(ctx, db, append([]stmt{
 		q(`UPDATE employees SET archived_at=$3, active=false, email='', phone='', qualifications='[]', contract_end=NULL

@@ -153,8 +153,9 @@ func TestStoriesBedarfLeistungsart(t *testing.T) {
 			got["serviceTypeActive"] != true || got["visits"] != float64(2) || got["minutes"] != float64(90) {
 			t.Fatalf("care demand = %v, want rhythm, duration and the service type", got)
 		}
-		newest, _ := historyOf(t, office, "client", id)
-		state := versionOf(t, office, "client", id, int(newest[0]["version"].(float64)))["state"].(map[string]any)
+		slot := firstCareSlotID(t, office, id)
+		newest, _ := historyOf(t, office, "client_care_slot", slot)
+		state := versionOf(t, office, "client_care_slot", slot, int(newest[0]["version"].(float64)))["state"].(map[string]any)
 		if newest[0]["actorUserId"] != me["id"] || state["care_service_type_id"] != typeID {
 			t.Fatalf("newest version = %v, state %v, want the editor and the new service type", newest[0], state)
 		}
