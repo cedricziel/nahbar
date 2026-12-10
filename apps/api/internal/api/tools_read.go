@@ -413,13 +413,14 @@ func runAbsenceBalance(tc *ToolContext, args map[string]any) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	b, err := loadVacationBalance(tc.Ctx, tc.Q, tc.TenantID, employee.ID, year)
+	b, err := loadVacationBalance(tc.Ctx, tc.Q, tc.TenantID, employee.ID, year, time.Now())
 	if err != nil {
 		return nil, err
 	}
 	return map[string]any{
 		"employeeId": employee.ID, "employee": employee.Name, "year": year,
 		"entitlement": b.Entitlement, "carryover": b.Carryover, "approved": b.Approved, "pending": b.Pending,
+		"carryoverExpires": b.CarryoverExpires, "carryoverLapsing": b.CarryoverLapsing, "carryoverLapsed": b.CarryoverLapsed,
 		"remaining": b.Remaining(), "available": b.Available(),
 	}, nil
 }

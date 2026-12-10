@@ -150,6 +150,7 @@ var routes = []route{
 	{Method: "PUT", Pattern: "/api/v1/tenant", Roles: []string{"office"}},
 	{Method: "PUT", Pattern: "/api/v1/tenant/retention", Roles: []string{"office"}},
 	{Method: "PUT", Pattern: "/api/v1/tenant/full-time-hours", Roles: []string{"office"}},
+	{Method: "PUT", Pattern: "/api/v1/tenant/vacation-carryover-cutoff", Roles: []string{"office"}},
 	{Method: "GET", Pattern: "/api/v1/tenant/document-intervals", Roles: []string{"office"}},
 	{Method: "PUT", Pattern: "/api/v1/tenant/document-intervals", Roles: []string{"office"}},
 	{Method: "PUT", Pattern: "/api/v1/tenant/profile", Roles: []string{"office"}},

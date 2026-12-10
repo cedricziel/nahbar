@@ -380,6 +380,9 @@ class Employee {
     this.active = true,
     this.vacationCarryover = 0,
     double? vacationEntitlement,
+    this.vacationCarryoverLapsing = 0,
+    this.vacationCarryoverLapsed = false,
+    this.vacationCarryoverExpires,
     this.email = '',
     this.location = '',
     this.qualificationValidUntil = const {},
@@ -482,16 +485,28 @@ class Employee {
   /// during the year. Until the API says otherwise it is [vacationDays].
   double get vacationEntitlement => _vacationEntitlement ?? vacationDays;
 
+  /// The carried-over days not taken or reserved by the cutoff, which is
+  /// [vacationCarryoverExpires]. Once [vacationCarryoverLapsed] they are gone.
+  double vacationCarryoverLapsing;
+  bool vacationCarryoverLapsed;
+  DateTime? vacationCarryoverExpires;
+
   /// Days of open requests; they reserve vacation without reducing the balance.
   double vacationPending;
   double get vacationRemaining =>
-      vacationEntitlement + vacationCarryover - vacationUsed;
+      vacationEntitlement +
+      vacationCarryover -
+      vacationUsed -
+      (vacationCarryoverLapsed ? vacationCarryoverLapsing : 0);
 
   void applyBalance(VacationBalance balance) {
     _vacationEntitlement = balance.entitlement;
     vacationCarryover = balance.carryover;
     vacationUsed = balance.approved;
     vacationPending = balance.pending;
+    vacationCarryoverLapsing = balance.carryoverLapsing;
+    vacationCarryoverLapsed = balance.carryoverLapsed;
+    vacationCarryoverExpires = balance.carryoverExpires;
   }
 
   String get employmentLabel => switch (employmentType) {
@@ -510,12 +525,21 @@ class VacationBalance {
     required this.carryover,
     required this.approved,
     required this.pending,
+    this.carryoverLapsing = 0,
+    this.carryoverLapsed = false,
+    this.carryoverExpires,
   });
 
   final double entitlement;
   final double carryover;
   final double approved;
   final double pending;
+
+  /// Carried-over days neither taken nor reserved by the cutoff, which is
+  /// [carryoverExpires]; they no longer count once [carryoverLapsed].
+  final double carryoverLapsing;
+  final bool carryoverLapsed;
+  final DateTime? carryoverExpires;
 }
 
 class ServiceType {
@@ -1622,10 +1646,35 @@ class TenantProfile {
     this.phone = '',
     this.email = '',
     this.fullTimeWeeklyHours = defaultFullTimeHours,
+    this.vacationCarryoverCutoffMonth = 3,
+    this.vacationCarryoverCutoffDay = 31,
   });
 
   /// Weekly hours from which an employee without a flag counts as full time.
   final double fullTimeWeeklyHours;
+
+  /// The day of the year by which carried-over vacation must be taken.
+  final int vacationCarryoverCutoffMonth;
+  final int vacationCarryoverCutoffDay;
+
+  TenantProfile copyWith({
+    double? fullTimeWeeklyHours,
+    int? vacationCarryoverCutoffMonth,
+    int? vacationCarryoverCutoffDay,
+  }) => TenantProfile(
+    name: name,
+    slug: slug,
+    street: street,
+    zip: zip,
+    city: city,
+    phone: phone,
+    email: email,
+    fullTimeWeeklyHours: fullTimeWeeklyHours ?? this.fullTimeWeeklyHours,
+    vacationCarryoverCutoffMonth:
+        vacationCarryoverCutoffMonth ?? this.vacationCarryoverCutoffMonth,
+    vacationCarryoverCutoffDay:
+        vacationCarryoverCutoffDay ?? this.vacationCarryoverCutoffDay,
+  );
 
   final String name;
   final String slug;

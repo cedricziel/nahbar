@@ -88,12 +88,12 @@ func (e actionEnv) requestAbsence(req absenceRequest) (Absence, *actionError) {
 		return Absence{}, refuse(http.StatusBadRequest, "the period contains no working days")
 	}
 	if req.Type == "vacation" {
-		balance, err := loadVacationBalance(e.Ctx, e.Q, c.TenantID, employeeID, start.Year())
+		balance, err := loadVacationBalance(e.Ctx, e.Q, c.TenantID, employeeID, start.Year(), time.Now())
 		if err != nil {
 			return Absence{}, refuse(http.StatusInternalServerError, "could not check vacation balance")
 		}
-		if days > balance.Available() {
-			return Absence{}, insufficientBalance(days, balance.Available())
+		if available := balance.availableFor(start, true); days > available {
+			return Absence{}, insufficientBalance(days, available)
 		}
 	}
 
@@ -149,12 +149,12 @@ func (e actionEnv) approveAbsence(id string) (Absence, *actionError) {
 		return Absence{}, refuse(http.StatusConflict, "only requested absences can be approved")
 	}
 	if absenceType == "vacation" {
-		balance, err := loadVacationBalance(e.Ctx, e.Q, c.TenantID, employeeID, start.Year())
+		balance, err := loadVacationBalance(e.Ctx, e.Q, c.TenantID, employeeID, start.Year(), time.Now())
 		if err != nil {
 			return Absence{}, refuse(http.StatusInternalServerError, "could not check vacation balance")
 		}
-		if days > balance.Remaining() {
-			return Absence{}, insufficientBalance(days, balance.Remaining())
+		if available := balance.availableFor(start, false); days > available {
+			return Absence{}, insufficientBalance(days, available)
 		}
 	}
 	tag, err := e.Q.Exec(e.Ctx, `

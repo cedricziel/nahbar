@@ -67,6 +67,8 @@ enum SettingsSection {
           const TenantProfileCard(),
           const SizedBox(height: 16),
           const FullTimeHoursCard(),
+          const SizedBox(height: 16),
+          const VacationCutoffCard(),
           if (appState.can('mandant.verwalten')) ...[
             const SizedBox(height: 16),
             const DocumentIntervalsCard(),
