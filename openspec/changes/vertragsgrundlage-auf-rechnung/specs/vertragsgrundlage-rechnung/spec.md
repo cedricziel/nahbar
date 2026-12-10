@@ -1,0 +1,30 @@
+## ADDED Requirements
+
+### Requirement: Vertragsgrundlage auf der Rechnung
+
+Jede Rechnung MUST ihre Vertragsgrundlage im PDF und im Rechnungsdetail der App zeigen, als „Vertragsgrundlage: …“ mit denselben Werten wie der Leistungsnachweis: „§ 45b SGB XI“ und/oder „Verhinderungspflege § 39 SGB XI“ bei Rechnungen an einen Kostenträger, „Privat“ bei Rechnungen an die Kundin selbst. Rechnungen an einen Kostenträger MUST zusätzlich „Abrechnung aufgrund Abtretungserklärung“ tragen. Eine Vertragsart nach § 45a SGB XI MUST NOT erscheinen. Ausgestellte Rechnungen mit gespeichertem PDF MUST unverändert bleiben.
+
+#### Scenario: Kassenrechnung nach § 45b
+
+- **WHEN** Nicole die Märzrechnung von Frau Meier an die AOK Musterland über „Unterstützung im Alltag“ und die Anfahrtspauschale als PDF öffnet
+- **THEN** steht dort „Vertragsgrundlage: § 45b SGB XI“ und „Abrechnung aufgrund Abtretungserklärung“
+
+#### Scenario: Kassenrechnung über Verhinderungspflege
+
+- **WHEN** die Märzrechnung von Frau Meier an die AOK Musterland nur Verhinderungspflege enthält
+- **THEN** steht im PDF „Vertragsgrundlage: Verhinderungspflege § 39 SGB XI“ und nirgends „§ 45b SGB XI“
+
+#### Scenario: Privatrechnung
+
+- **WHEN** Nicole die private Märzrechnung von Frau Meier als PDF öffnet
+- **THEN** steht dort „Vertragsgrundlage: Privat“ und weder „Abtretungserklärung“ noch „§ 45b SGB XI“
+
+#### Scenario: Vertragsgrundlage im Rechnungsdetail
+
+- **WHEN** Matthias in der App die Märzrechnung von Frau Meier an die AOK Musterland öffnet
+- **THEN** zeigt der Kopf des Rechnungsdetails „Vertragsgrundlage“ mit „§ 45b SGB XI“, und die API liefert dafür `contractBasis` mit genau diesem Wert
+
+#### Scenario: Festgeschriebene Rechnung bleibt
+
+- **WHEN** Nicole das PDF einer Rechnung abruft, die vor dieser Änderung ausgestellt und festgeschrieben wurde
+- **THEN** ist das PDF byte-gleich mit dem gespeicherten, auch wenn es keine Zeile „Vertragsgrundlage“ enthält
