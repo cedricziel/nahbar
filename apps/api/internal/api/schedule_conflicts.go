@@ -121,24 +121,31 @@ func (e actionEnv) seriesWeekHoursWarning(employeeID string, monday time.Time, e
 		e.Claims.TenantID, employeeID).Scan(&contracted); err != nil {
 		return "", err
 	}
+	planned, err := e.seriesWeekHours(employeeID, monday, extraHours, excludeID)
+	if err != nil {
+		return "", err
+	}
+	return weeklyHoursWarning(planned, contracted, monday), nil
+}
+
+// seriesWeekHours is the hours the series of the employee run in the week
+// starting on monday, plus extraHours; excludeID is a series left out.
+func (e actionEnv) seriesWeekHours(employeeID string, monday time.Time, extraHours float64, excludeID string) (float64, error) {
 	rows, err := e.Q.Query(e.Ctx, otherSeriesSQL, e.Claims.TenantID, employeeID, nilIfEmpty(excludeID),
 		"00:00", "24:00", monday.Format(dayLayout), monday.AddDate(0, 0, 6).Format(dayLayout))
 	if err != nil {
-		return "", err
+		return 0, err
 	}
 	defer rows.Close()
 	planned := extraHours
 	for rows.Next() {
 		other, hours, err := scanOtherSeries(rows)
 		if err != nil {
-			return "", err
+			return 0, err
 		}
 		planned += hours * float64(seriesDaysInWeek(other, monday))
 	}
-	if err := rows.Err(); err != nil {
-		return "", err
-	}
-	return weeklyHoursWarning(planned, contracted, monday), nil
+	return planned, rows.Err()
 }
 
 // visitWeekHoursSQL sums the live visits planned in the week ($4 is the visit

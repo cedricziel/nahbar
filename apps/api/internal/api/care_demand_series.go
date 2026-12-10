@@ -474,12 +474,21 @@ func (s *Server) createCareSeries(w http.ResponseWriter, r *http.Request) {
 	byEmployee := map[string][]string{}
 	for _, req := range reqs {
 		for _, carer := range carers {
-			found, soft, err := s.validateAssignment(r, req.forCarer(carer), "")
+			var found, soft []string
+			var err error
+			if board != nil {
+				found, soft, err = s.placementChecks(r, req.forCarer(carer), client)
+			} else {
+				found, soft, err = s.validateAssignment(r, req.forCarer(carer), "")
+			}
 			if err != nil {
 				fail(w, http.StatusInternalServerError, "could not check conflicts")
 				return
 			}
 			prefix := germanWeekdays[req.Weekday%7] + ": "
+			if board != nil {
+				prefix = ""
+			}
 			if needsPair {
 				prefix += s.employeeName(r, carer) + ": "
 			}
