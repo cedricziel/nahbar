@@ -34,24 +34,70 @@ class PlusMinusCell extends StatelessWidget {
 
 /// A card of the open demand: client, Einsatz, rhythm, duration, wish time,
 /// regular carer and city, with how much of the need the series cover. A
-/// draggable card is picked up; any other offers [onPlan] ("Einplanen").
+/// draggable card is picked up by dragging it or by tapping it (or Enter on
+/// the keyboard); any other offers [onPlan] ("Einplanen").
 class DemandCard extends StatelessWidget {
-  const DemandCard({super.key, required this.card, this.onPlan});
+  const DemandCard({
+    super.key,
+    required this.card,
+    this.onPlan,
+    this.onPick,
+    this.picked = false,
+    this.onDragEnd,
+  });
 
   final BoardCard card;
 
   /// Opens the planning of the Einsatz; offered on cards that cannot be dragged.
   final VoidCallback? onPlan;
 
+  /// Picks the card up, by tap, key or drag; without it the card is plain.
+  final VoidCallback? onPick;
+  final bool picked;
+
+  /// The card was let go without being dropped on a cell.
+  final VoidCallback? onDragEnd;
+
   @override
   Widget build(BuildContext context) {
+    final content = _content();
+    if (!card.draggable || onPick == null) return content;
+    final id = card.demand.slotId;
+    return Semantics(
+      button: true,
+      selected: picked,
+      label: 'Karte aufnehmen: ${card.summary}',
+      child: InkWell(
+        key: Key('pick-$id'),
+        borderRadius: AppRadius.md,
+        onTap: onPick,
+        child: Draggable<BoardCard>(
+          key: Key('drag-$id'),
+          data: card,
+          onDragStarted: picked ? null : onPick,
+          onDraggableCanceled: (_, _) => onDragEnd?.call(),
+          feedback: Material(
+            color: Colors.transparent,
+            child: SizedBox(width: 280, child: content),
+          ),
+          childWhenDragging: Opacity(opacity: 0.4, child: content),
+          child: content,
+        ),
+      ),
+    );
+  }
+
+  Widget _content() {
     final demand = card.demand;
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
         color: NahbarColors.surface,
         borderRadius: AppRadius.md,
-        border: Border.all(color: NahbarColors.border),
+        border: Border.all(
+          color: picked ? NahbarColors.teal : NahbarColors.border,
+          width: picked ? 2 : 1,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -114,12 +160,19 @@ class PlanningBoard extends StatelessWidget {
     required this.weekA,
     required this.weekB,
     this.showWeekend = false,
+    this.picked,
+    this.onDrop,
   });
 
   final List<BoardRow> rows;
   final DateTime weekA;
   final DateTime weekB;
   final bool showWeekend;
+
+  /// The card that was picked up; while there is one, the cells of the carers
+  /// the caller may plan take it, by drop or by tap.
+  final BoardCard? picked;
+  final void Function(BoardRow row, bool weekA, int weekday)? onDrop;
 
   int get _days => showWeekend ? 7 : 5;
 
@@ -134,7 +187,12 @@ class PlanningBoard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _header(),
-            for (final row in rows) _BoardRowView(row: row, days: _days),
+            for (final row in rows)
+              _BoardRowView(
+                row: row,
+                days: _days,
+                onDrop: picked == null ? null : onDrop,
+              ),
           ],
         ),
       ),
@@ -165,10 +223,11 @@ class PlanningBoard extends StatelessWidget {
 }
 
 class _BoardRowView extends StatelessWidget {
-  const _BoardRowView({required this.row, required this.days});
+  const _BoardRowView({required this.row, required this.days, this.onDrop});
 
   final BoardRow row;
   final int days;
+  final void Function(BoardRow row, bool weekA, int weekday)? onDrop;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -191,6 +250,15 @@ class _BoardRowView extends StatelessWidget {
                   'cell-${row.employeeId}-${week ? 'a' : 'b'}-${day.weekday}',
                 ),
                 day: day,
+                onDrop:
+                    onDrop == null ||
+                        !row.editable ||
+                        day.blocked == BoardBlock.notEmployed
+                    ? null
+                    : () => onDrop!(row, week, day.weekday),
+                label:
+                    '${row.name}, ${_weekdayLong[day.weekday - 1]}, '
+                    'Woche ${week ? 'A' : 'B'}',
               ),
             ),
       ],
@@ -251,12 +319,45 @@ class _RowHead extends StatelessWidget {
 }
 
 class _DayCell extends StatelessWidget {
-  const _DayCell({super.key, required this.day});
+  const _DayCell({super.key, required this.day, this.onDrop, this.label = ''});
 
   final BoardDay day;
 
+  /// Takes the picked card; null while the cell takes none.
+  final VoidCallback? onDrop;
+  final String label;
+
   @override
   Widget build(BuildContext context) {
+    final cell = _cell();
+    final onDrop = this.onDrop;
+    if (onDrop == null) return cell;
+    return DragTarget<BoardCard>(
+      onWillAcceptWithDetails: (_) => true,
+      onAcceptWithDetails: (_) => onDrop(),
+      builder: (context, candidates, _) => Semantics(
+        button: true,
+        label: 'Karte ablegen: $label',
+        child: InkWell(
+          onTap: onDrop,
+          child: DecoratedBox(
+            position: DecorationPosition.foreground,
+            decoration: BoxDecoration(
+              border: Border.all(
+                color: candidates.isEmpty
+                    ? NahbarColors.border
+                    : NahbarColors.teal,
+                width: candidates.isEmpty ? 1 : 2,
+              ),
+            ),
+            child: cell,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _cell() {
     final blocked = day.blocked;
     return Container(
       constraints: const BoxConstraints(minHeight: 56),
@@ -283,6 +384,16 @@ class _DayCell extends StatelessWidget {
 
 /// Short weekday names, Monday first.
 const _weekdayShort = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+
+const _weekdayLong = [
+  'Montag',
+  'Dienstag',
+  'Mittwoch',
+  'Donnerstag',
+  'Freitag',
+  'Samstag',
+  'Sonntag',
+];
 
 /// The list mode for narrow screens: one card per carer with Soll, Ist, the
 /// plus and minus hours and the tour of every day of one week. Nothing can be
@@ -372,4 +483,145 @@ class PlanningBoardList extends StatelessWidget {
         ),
     ],
   );
+}
+
+/// The confirmation of a card dropped on a cell: where it lands, the rhythm
+/// and the start, the first day, and what the check found. A conflict blocks
+/// "Anlegen"; warnings turn it into "Trotzdem anlegen".
+class DropBar extends StatelessWidget {
+  const DropBar({
+    super.key,
+    required this.drop,
+    required this.firstDay,
+    required this.check,
+    required this.onRhythm,
+    required this.onStart,
+    required this.onConfirm,
+    required this.onCancel,
+    this.checking = false,
+    this.saving = false,
+    this.problems = const [],
+  });
+
+  final BoardDrop drop;
+
+  /// The first day the series takes place on.
+  final DateTime firstDay;
+
+  /// The answer of the check, null while it is on its way or failed.
+  final BoardSuggestion? check;
+  final bool checking;
+  final bool saving;
+
+  /// What the server refused the series for.
+  final List<String> problems;
+  final ValueChanged<int> onRhythm;
+  final ValueChanged<TimeOfDay> onStart;
+  final VoidCallback onConfirm;
+  final VoidCallback onCancel;
+
+  @override
+  Widget build(BuildContext context) {
+    final card = drop.card.demand;
+    final conflicts = [...?check?.conflicts, ...problems];
+    final warnings = check?.warnings ?? const <String>[];
+    final blocked = conflicts.isNotEmpty || check == null || !check!.fits;
+    final day = '${weekdayDe(firstDay)}, ${dateDe(firstDay)}';
+    return SectionCard(
+      key: const Key('drop-bar'),
+      title: '${card.clientName} · ${card.slotName}',
+      subtitle:
+          '${drop.row.name} · ${weekdayDe(firstDay)}, '
+          'Woche ${drop.weekA ? 'A' : 'B'}',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: AppSpacing.md,
+            runSpacing: AppSpacing.sm,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (drop.choosesRhythm)
+                SegmentedButton<int>(
+                  key: const Key('drop-rhythm'),
+                  showSelectedIcon: false,
+                  segments: const [
+                    ButtonSegment(value: 1, label: Text('Woche A+B')),
+                    ButtonSegment(value: 2, label: Text('nur diese Woche')),
+                  ],
+                  selected: {drop.intervalWeeks},
+                  onSelectionChanged: (v) => onRhythm(v.single),
+                )
+              else
+                Text('14-tägig', style: AppText.small),
+              TimeField(
+                key: const Key('drop-start'),
+                label: 'Beginn',
+                emptyText: 'Beginn wählen',
+                value: check == null || !check!.fits
+                    ? null
+                    : _clock(check!.start),
+                valuePrefix: 'Beginn',
+                valueSuffix: check == null ? null : '– ${check!.end}',
+                onChanged: checking || saving
+                    ? null
+                    : (time) {
+                        if (time != null) onStart(time);
+                      },
+              ),
+              Text(
+                'Erster Termin $day',
+                key: const Key('drop-first-day'),
+                style: AppText.small,
+              ),
+            ],
+          ),
+          if (checking) ...[
+            const SizedBox(height: AppSpacing.sm),
+            const SoftProgress.loading(),
+          ],
+          for (final conflict in conflicts) ...[
+            const SizedBox(height: AppSpacing.sm),
+            WarningNotice(conflict, icon: Icons.block),
+          ],
+          for (final warning in warnings) ...[
+            const SizedBox(height: AppSpacing.sm),
+            WarningNotice(warning),
+          ],
+          const SizedBox(height: AppSpacing.md),
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
+            children: [
+              FilledButton(
+                key: const Key('drop-confirm'),
+                onPressed: blocked || checking || saving ? null : onConfirm,
+                child: Text(
+                  saving
+                      ? 'Wird angelegt …'
+                      : warnings.isEmpty
+                      ? 'Anlegen'
+                      : 'Trotzdem anlegen',
+                ),
+              ),
+              OutlinedButton(
+                key: const Key('drop-cancel'),
+                onPressed: saving ? null : onCancel,
+                child: const Text('Abbrechen'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+TimeOfDay? _clock(String text) {
+  final parts = text.split(':');
+  if (parts.length != 2) return null;
+  final hour = int.tryParse(parts[0]);
+  final minute = int.tryParse(parts[1]);
+  if (hour == null || minute == null) return null;
+  return TimeOfDay(hour: hour, minute: minute);
 }

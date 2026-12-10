@@ -217,6 +217,7 @@ class CareSeriesChoice {
     this.secondEmployeeId,
     this.excludeEmployeeId,
     this.slotId,
+    this.intervalWeeks,
   });
 
   final List<int> weekdays;
@@ -236,6 +237,10 @@ class CareSeriesChoice {
 
   /// The Einsatz of the client this plans; null for the first one.
   final String? slotId;
+
+  /// 1 or 2 weeks, to override the rhythm of a weekly or 14-day demand; null
+  /// keeps the rhythm of the demand.
+  final int? intervalWeeks;
 
   /// The query of the candidates request.
   Map<String, String> toQuery() => {
@@ -259,6 +264,7 @@ class CareSeriesChoice {
     'endTime': end,
     'validFrom': apiDate(validFrom),
     if (anchorWeek != null) 'anchorWeek': apiDate(anchorWeek!),
+    'intervalWeeks': ?intervalWeeks,
   };
 
   CareSeriesChoice withEmployee(
@@ -275,6 +281,7 @@ class CareSeriesChoice {
     serviceTypeId: service,
     secondEmployeeId: second,
     slotId: slotId,
+    intervalWeeks: intervalWeeks,
   );
 
   /// The same choice, asking for suggestions without [employee].

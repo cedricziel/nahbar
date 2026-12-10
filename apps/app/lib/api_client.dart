@@ -794,6 +794,64 @@ class ApiClient {
     ),
   );
 
+  /// How the cells of the board judge the card of [slotId]: every cell of the
+  /// pair of weeks, ranked; or with [cell] only that cell, the way a drop onto
+  /// it is judged, for a series of [intervalWeeks] weeks. [start] checks that
+  /// start time only.
+  Future<List<BoardSuggestion>> boardSuggestions({
+    required String slotId,
+    required DateTime week,
+    ({String employeeId, bool weekA, int weekday})? cell,
+    int? intervalWeeks,
+    String? start,
+  }) async {
+    final data = await _request(
+      '/utilization/board/suggestions',
+      data: {
+        'slotId': slotId,
+        'week': apiDate(week),
+        'start': ?start,
+        if (cell != null)
+          'cell': {
+            'employeeId': cell.employeeId,
+            'week': cell.weekA ? 'a' : 'b',
+            'weekday': cell.weekday,
+          },
+        'intervalWeeks': ?intervalWeeks,
+      },
+    );
+    return jsonRows(data['cells']).map(boardSuggestionFromJson).toList();
+  }
+
+  /// Lays the card of a client into a series, like [planCareDemand], and
+  /// answers with the rows and cards of the board for [board].
+  Future<
+    ({List<Assignment> series, List<String> warnings, BoardChanges? board})
+  >
+  dropBoardCard(
+    String clientId,
+    CareSeriesChoice choice,
+    DateTime board,
+  ) async {
+    final data = await _request(
+      '/clients/$clientId/care-demand/series',
+      query: {'board': apiDate(board)},
+      data: choice.toJson(),
+    );
+    return (
+      series: [
+        for (final row in jsonRows(data['items'])) assignmentFromJson(row),
+      ],
+      warnings: _warningsOf(data),
+      board: data['board'] is Map
+          ? boardChangesFromJson(data['board'] as Json)
+          : null,
+    );
+  }
+
+  Future<void> deleteAssignment(String id) async =>
+      _request('/assignments/$id', method: 'DELETE', emptyOk: true);
+
   Future<UtilizationDetail> utilizationDetail(
     String id,
     DateTime month,

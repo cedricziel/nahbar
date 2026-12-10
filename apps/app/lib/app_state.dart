@@ -972,6 +972,53 @@ class AppState extends ChangeNotifier implements ImportService {
   Future<UtilizationReport> utilizationReport(UtilizationQuery query) async =>
       _staffApi ? _api.utilization(query) : demoUtilization(employees, query);
 
+  /// How the cells of the board judge the card of [slotId]; see
+  /// [ApiClient.boardSuggestions]. The demo has no open demand.
+  Future<List<BoardSuggestion>> boardSuggestions({
+    required String slotId,
+    required DateTime week,
+    ({String employeeId, bool weekA, int weekday})? cell,
+    int? intervalWeeks,
+    String? start,
+  }) async => _staffApi
+      ? _api.boardSuggestions(
+          slotId: slotId,
+          week: week,
+          cell: cell,
+          intervalWeeks: intervalWeeks,
+          start: start,
+        )
+      : const [];
+
+  /// Lays the card into a series and returns the new series with the changed
+  /// rows of the board, or null in the demo.
+  Future<
+    ({List<Assignment> series, List<String> warnings, BoardChanges? board})?
+  >
+  dropBoardCard(BoardCard card, CareSeriesChoice choice, DateTime board) async {
+    if (!_staffApi) return null;
+    final session = currentUser;
+    ({List<Assignment> series, List<String> warnings, BoardChanges? board})?
+    answer;
+    await _save(
+      'schedule',
+      () => _api.dropBoardCard(card.demand.clientId, choice, board),
+      (result) => answer = result,
+    );
+    await _refreshSchedule(session, scheduleWeek);
+    return answer;
+  }
+
+  /// Takes back what [dropBoardCard] planned.
+  Future<void> undoBoardDrop(List<Assignment> series) async {
+    if (!_staffApi) return;
+    final session = currentUser;
+    for (final one in series) {
+      await _api.deleteAssignment(one.id);
+    }
+    await _refreshSchedule(session, scheduleWeek);
+  }
+
   /// The planning board of the pair of weeks that holds [BoardQuery.week]:
   /// from the API when connected, from the local lists in the demo.
   Future<BoardReport> boardReport(BoardQuery query) async =>
