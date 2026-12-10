@@ -11,7 +11,7 @@ RUN set -eu; \
       CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X matthias/api/internal/api.Commit=${COMMIT}" -o "/out/$out" "./cmd/$cmd"; \
     done
 
-FROM alpine:3.24
+FROM alpine:3.25
 RUN apk add --no-cache ca-certificates tzdata wget
 WORKDIR /app
 COPY --from=build /out/api /out/migrate /out/seed /out/retention /out/tenant /app/
