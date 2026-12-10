@@ -1,6 +1,7 @@
 import 'package:intl/intl.dart';
 
 import 'care_demand_model.dart';
+import 'employee_document_model.dart' show DocumentReminder;
 import 'personnel_model.dart';
 
 final _euro = NumberFormat.currency(
@@ -344,12 +345,21 @@ class Employee {
     this.exitDate,
     this.contractEnd,
     this.personnel,
+    this.documentReminders = const [],
+    this.missingProofs = const [],
   });
 
   final String email;
 
   /// The personnel record; null for callers without `personalakte.lesen`.
   Personnel? personnel;
+
+  /// Documents that come up for resubmission within 60 days or are overdue,
+  /// soonest first. Everyone who sees the employee gets them.
+  final List<DocumentReminder> documentReminders;
+
+  /// Proof kinds the employee's flags call for and no document covers.
+  final List<String> missingProofs;
 
   /// End of a fixed-term contract; null for an open-ended one. Unlike
   /// [exitDate] it does not stop planning.

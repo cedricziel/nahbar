@@ -7,6 +7,7 @@ import 'notice_model.dart';
 import 'personnel_model.dart';
 import 'open_demand_model.dart';
 import 'dashboard_model.dart';
+import 'employee_document_model.dart';
 import 'utilization_model.dart';
 import 'work_day_model.dart';
 
@@ -227,6 +228,38 @@ Employee employeeFromJson(Json row) => Employee(
     for (final q in row.rows('qualifications'))
       if (q.text('validUntil').isNotEmpty) q.text('name'): q.text('validUntil'),
   },
+  documentReminders: [
+    for (final r in row.rows('documentReminders')) documentReminderFromJson(r),
+  ],
+  missingProofs: [
+    for (final p in row['missingProofs'] as List? ?? const []) '$p',
+  ],
+);
+
+DocumentReminder documentReminderFromJson(Json row) => DocumentReminder(
+  kind: row.text('kind'),
+  dueOn: row.day('dueOn'),
+  daysLeft: row.integer('daysLeft'),
+);
+
+EmployeeDocument employeeDocumentFromJson(Json row) => EmployeeDocument(
+  id: row.text('id'),
+  kind: row.text('kind'),
+  checkedOn: row.day('checkedOn'),
+  validUntil: row.optionalDay('validUntil'),
+  dueOn: row.optionalDay('dueOn'),
+  current: row['current'] == true,
+  hasFile: row['hasFile'] == true,
+  filename: row.text('filename'),
+  sizeBytes: row.integer('sizeBytes'),
+  note: row.text('note'),
+);
+
+DocumentInterval documentIntervalFromJson(Json row) => DocumentInterval(
+  kind: row.text('kind'),
+  months: (row['months'] as num?)?.toInt(),
+  defaultMonths: (row['defaultMonths'] as num?)?.toInt(),
+  custom: row['custom'] == true,
 );
 
 Personnel personnelFromJson(Json row) {
