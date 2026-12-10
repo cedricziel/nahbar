@@ -621,6 +621,8 @@ type employeeRequest struct {
 	Email             string          `json:"email"`
 	Phone             string          `json:"phone"`
 	EmploymentType    string          `json:"employmentType"`
+	Honorary          *bool           `json:"honorary,omitempty"`
+	Minijob           *bool           `json:"minijob,omitempty"`
 	WeeklyHours       float64         `json:"weeklyHours"`
 	VacationDays      float64         `json:"vacationDays"`
 	VacationCarryover float64         `json:"vacationCarryover"`
@@ -713,8 +715,13 @@ func (s *Server) createEmployee(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "invalid payload")
 		return
 	}
-	if errs := validateEmployee(req); len(errs) > 0 {
-		failValidation(w, errs)
+	fullTime, err := s.fullTimeHours(r)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not load the full-time hours")
+		return
+	}
+	if errs := req.check(fullTime); len(errs) > 0 {
+		failEmployeeValidation(w, errs)
 		return
 	}
 	start := parseDateOrToday(req.StartDate)
@@ -722,7 +729,7 @@ func (s *Server) createEmployee(w http.ResponseWriter, r *http.Request) {
 	contractEnd, _ := parseOptionalDate(req.ContractEnd)
 	quals, _ := json.Marshal(defaultQualifications(req.Qualifications))
 	var id string
-	err := s.q(r).QueryRow(r.Context(), `
+	err = s.q(r).QueryRow(r.Context(), `
 		INSERT INTO employees (tenant_id, first_name, last_name, email, phone, employment_type, weekly_hours,
 			vacation_days, vacation_carryover, qualifications, team, location, home_address, home_lat, home_lng,
 			start_date, exit_date, contract_end, active)
@@ -769,8 +776,13 @@ func (s *Server) updateEmployee(w http.ResponseWriter, r *http.Request) {
 	if req.Qualifications == nil {
 		req.Qualifications = current.Qualifications
 	}
-	if errs := validateEmployee(req); len(errs) > 0 {
-		failValidation(w, errs)
+	fullTime, err := s.fullTimeHours(r)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not load the full-time hours")
+		return
+	}
+	if errs := req.check(fullTime); len(errs) > 0 {
+		failEmployeeValidation(w, errs)
 		return
 	}
 	start := parseDateOrToday(req.StartDate)
@@ -900,6 +912,7 @@ func scanEmployee(row interface{ Scan(...any) error }) (Employee, error) {
 	if err != nil {
 		return item, err
 	}
+	item.Honorary, item.Minijob = item.EmploymentType == "honorary", item.EmploymentType == "minijob"
 	_ = json.Unmarshal([]byte(quals), &item.Qualifications)
 	if item.Qualifications == nil {
 		item.Qualifications = []Qualification{}
