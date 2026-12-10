@@ -175,7 +175,11 @@ GoRouter createRouter(String initialLocation) => GoRouter(
           ),
         ),
         GoRoute(path: '/clients', builder: (_, _) => const ClientsPage()),
-        GoRoute(path: '/budgets', builder: (_, _) => const BudgetsPage()),
+        GoRoute(
+          path: '/budgets',
+          builder: (_, state) =>
+              BudgetsPage(clientId: state.uri.queryParameters['client']),
+        ),
         GoRoute(path: '/employees', builder: (_, _) => const EmployeesPage()),
         GoRoute(
           path: '/schedule',
