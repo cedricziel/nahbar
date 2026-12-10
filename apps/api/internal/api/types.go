@@ -50,6 +50,9 @@ type Tenant struct {
 	// Retention periods in years for care and billing records (#139).
 	CareRecordRetentionYears    int `json:"careRecordRetentionYears"`
 	BillingRecordRetentionYears int `json:"billingRecordRetentionYears"`
+	// FullTimeWeeklyHours decides whether an employee without the honorary or
+	// minijob flag counts as full time or part time.
+	FullTimeWeeklyHours float64 `json:"fullTimeWeeklyHours"`
 }
 
 type Payer struct {
@@ -107,6 +110,8 @@ type Employee struct {
 	Email             string          `json:"email"`
 	Phone             string          `json:"phone"`
 	EmploymentType    string          `json:"employmentType"`
+	Honorary          bool            `json:"honorary"`
+	Minijob           bool            `json:"minijob"`
 	WeeklyHours       float64         `json:"weeklyHours"`
 	VacationDays      float64         `json:"vacationDays"`
 	VacationCarryover float64         `json:"vacationCarryover"`

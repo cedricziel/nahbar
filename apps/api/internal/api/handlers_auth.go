@@ -109,7 +109,8 @@ const tenantSelect = `
 	SELECT id::text, name, slug, street, zip, city, phone, email, tax_id, ik_number,
 	       logo_url, office_address, office_lat, office_lng,
 	       account_holder, iban, bic, bank_name, invoice_footer,
-	       care_record_retention_years, billing_record_retention_years, device_approval
+	       care_record_retention_years, billing_record_retention_years, device_approval,
+	       full_time_weekly_hours::float8
 	FROM tenants WHERE id = $1`
 
 func (s *Server) loadTenant(r *http.Request, id string) (Tenant, error) {
@@ -118,7 +119,7 @@ func (s *Server) loadTenant(r *http.Request, id string) (Tenant, error) {
 		Scan(&t.ID, &t.Name, &t.Slug, &t.Street, &t.Zip, &t.City, &t.Phone, &t.Email,
 			&t.TaxID, &t.IKNumber, &t.LogoURL, &t.OfficeAddress, &t.OfficeLat, &t.OfficeLng,
 			&t.AccountHolder, &t.IBAN, &t.BIC, &t.BankName, &t.InvoiceFooter,
-			&t.CareRecordRetentionYears, &t.BillingRecordRetentionYears, &t.DeviceApproval)
+			&t.CareRecordRetentionYears, &t.BillingRecordRetentionYears, &t.DeviceApproval, &t.FullTimeWeeklyHours)
 	return t, err
 }
 

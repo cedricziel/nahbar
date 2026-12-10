@@ -142,6 +142,8 @@ type importPlan struct {
 	services    serviceTypeIndex
 	// reliefRate is the monthly Entlastungsbetrag valid on the import day.
 	reliefRate int
+	// fullTime is the tenant's full-time weekly hours, read with the first employee row.
+	fullTime float64
 }
 
 func (p *importPlan) addIssue(row int, column, reason string) {
@@ -541,7 +543,13 @@ func (p *importPlan) planEmployee(r *http.Request, row importRow) {
 	if req.Email == "" {
 		p.addIssue(row.Number, p.kind.column(p.mapping, "email"), "Pflichtfeld")
 	}
-	p.addFieldIssues(row.Number, validateEmployee(req))
+	if p.fullTime == 0 {
+		var err error
+		if p.fullTime, err = s.fullTimeHours(r); err != nil {
+			p.fullTime = defaultFullTimeHours
+		}
+	}
+	p.addFieldIssues(row.Number, req.check(p.fullTime))
 
 	if req.Email != "" && fieldcheck.Email.MatchString(req.Email) {
 		var used bool
