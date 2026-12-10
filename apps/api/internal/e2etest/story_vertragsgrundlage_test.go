@@ -22,6 +22,7 @@ const vertragsgrundlagePending = "change vertragsgrundlage-auf-rechnung is speci
 // whom Petra visits on two days, billed to the Kasse for one and privately for
 // the other.
 type vertragWorld struct {
+	root      *testing.T // the test whose end cancels the invoices, not that of a subtest
 	f         *feldFixture
 	office    *session
 	petra     *session
@@ -34,7 +35,7 @@ func newVertragWorld(t *testing.T) *vertragWorld {
 	office := login(t, baseURL(t), envOr("E2E_OFFICE_EMAIL", "demo@matthias.de"))
 	f := newFeldFixture(t, office, feldSpot{51.22, 6.78}, feldSpot{51.20, 6.75})
 	f.inLastMonth()
-	w := &vertragWorld{f: f, office: office, payerName: e2ePrefix + " AOK Vertrag " + strings.ToLower(rand.Text()[:6])}
+	w := &vertragWorld{root: t, f: f, office: office, payerName: e2ePrefix + " AOK Vertrag " + strings.ToLower(rand.Text()[:6])}
 	w.payerID = office.must(t, http.StatusCreated, "POST", "/api/v1/payers",
 		map[string]any{"name": w.payerName, "type": "pflegekasse"}).object(t)["id"].(string)
 	t.Cleanup(func() { office.send(t, "DELETE", "/api/v1/payers/"+w.payerID, nil, nil) })
@@ -78,8 +79,8 @@ func (w *vertragWorld) invoice(t *testing.T, on time.Time) string {
 		"clientId": w.f.clientID, "periodStart": day(on), "periodEnd": day(on),
 	}).object(t)["id"].(string)
 	w.office.must(t, http.StatusOK, "POST", "/api/v1/invoices/"+id+"/issue", map[string]any{"confirmUnsigned": true})
-	t.Cleanup(func() {
-		w.office.must(t, http.StatusCreated, "POST", "/api/v1/invoices/"+id+"/cancel", map[string]any{"reason": e2ePrefix + " cleanup"})
+	w.root.Cleanup(func() {
+		w.office.must(w.root, http.StatusCreated, "POST", "/api/v1/invoices/"+id+"/cancel", map[string]any{"reason": e2ePrefix + " cleanup"})
 	})
 	return id
 }

@@ -853,6 +853,27 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                                             key: const Key('invoice-due'),
                                             style: AppText.small,
                                           ),
+                                        if (inv.contractBasis.isNotEmpty)
+                                          Column(
+                                            key: const Key(
+                                              'invoice-contract-basis',
+                                            ),
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.end,
+                                            children: [
+                                              const Text(
+                                                'Vertragsgrundlage',
+                                                style: AppText.small,
+                                              ),
+                                              Text(
+                                                inv.contractBasis.join(', '),
+                                                textAlign: TextAlign.end,
+                                                style: AppText.small.copyWith(
+                                                  fontWeight: FontWeight.w700,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
                                       ],
                                     ),
                                   ],

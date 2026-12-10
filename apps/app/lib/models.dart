@@ -1387,10 +1387,15 @@ class Invoice {
     this.splitInvoiceId,
     this.splitInvoiceNumber,
     this.splitFromInvoiceId,
+    this.contractBasis = const [],
   }) : payments = payments ?? [];
 
   /// Billed visits the client did not sign; only the detail view knows it.
   final int unsignedVisitCount;
+
+  /// The Vertragsgrundlage the invoice names ("§ 45b SGB XI", "Privat", …);
+  /// only the detail view knows it.
+  final List<String> contractBasis;
   final String id;
   String number;
   final String clientId;
