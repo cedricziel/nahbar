@@ -86,6 +86,7 @@ var routes = []route{
 
 	{Method: "GET", Pattern: "/api/v1/clients"},
 	{Method: "POST", Pattern: "/api/v1/clients", Roles: officePDL},
+	{Method: "POST", Pattern: "/api/v1/postcodes/lookup", Roles: officePDL},
 	{Method: "POST", Pattern: "/api/v1/import/clients/preview", Roles: officePDL},
 	{Method: "POST", Pattern: "/api/v1/import/clients", Roles: officePDL},
 	{Method: "GET", Pattern: "/api/v1/import/presets"},

@@ -4,9 +4,9 @@ Builders schreiben jeden genannten Test zuerst und sehen ihn rot, bevor sie das 
 
 ## 1. Backend
 
-- [ ] 1.1 Postleitzahlenliste aus GeoNames aufbereiten, mit Quelle und Abrufdatum einbetten, Skript zur Aktualisierung; Verifikation: Unit-Test im neuen Paket `apps/api/internal/postcode` („40210“ → genau ein Ort, eine Postleitzahl mit mehreren Orten → alle Orte, „00000“ → leer)
-- [ ] 1.2 Route `POST /api/v1/postcodes/lookup` (Postleitzahl im Body) mit Berechtigung `klienten.bearbeiten`; Verifikation: API-Integrationstest zu „Eindeutige Postleitzahl“, „Unbekannte Postleitzahl“ und „Ungültige Postleitzahl“, `403` für einen Feld-Zugang und ein Test, dass die aufgezeichnete Zeile des Anfrage-Loggers die Postleitzahl nicht enthält
-- [ ] 1.3 Geburtsdatum nach heute beim Anlegen und Ändern eines Kunden mit `422` ablehnen; Verifikation: API-Integrationstest zu „Geburtsdatum in der Zukunft“, der für Anlegen und Ändern die deutsche Meldung am Feld `birthDate` prüft (heute liefert die API nur `invalid`, der Test ist also zuerst rot)
+- [x] 1.1 Postleitzahlenliste aus GeoNames aufbereiten, mit Quelle und Abrufdatum einbetten, Skript zur Aktualisierung; Verifikation: Unit-Test im neuen Paket `apps/api/internal/postcode` („40210“ → genau ein Ort, eine Postleitzahl mit mehreren Orten → alle Orte, „00000“ → leer)
+- [x] 1.2 Route `POST /api/v1/postcodes/lookup` (Postleitzahl im Body) mit Berechtigung `klienten.bearbeiten`; Verifikation: API-Integrationstest zu „Eindeutige Postleitzahl“, „Unbekannte Postleitzahl“ und „Ungültige Postleitzahl“, `403` für einen Feld-Zugang und ein Test, dass die aufgezeichnete Zeile des Anfrage-Loggers die Postleitzahl nicht enthält
+- [x] 1.3 Geburtsdatum nach heute beim Anlegen und Ändern eines Kunden mit `422` ablehnen; Verifikation: API-Integrationstest zu „Geburtsdatum in der Zukunft“, der für Anlegen und Ändern die deutsche Meldung am Feld `birthDate` prüft (heute liefert die API nur `invalid`, der Test ist also zuerst rot)
 
 ## 2. App
 
