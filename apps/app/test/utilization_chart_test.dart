@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nahbar/theme.dart';
 import 'package:nahbar/utilization_chart.dart';
 import 'package:nahbar/utilization_model.dart';
-import 'package:nahbar/widgets.dart';
 
 UtilizationRow _row(int i, {String status = 'ok', double actual = 80}) =>
     UtilizationRow(
@@ -84,7 +83,7 @@ void main() {
 
       testWidgets('shows an empty state without rows', (tester) async {
         await _pump(tester, width, const UtilizationChart(rows: []));
-        expect(find.byType(EmptyState), findsOneWidget);
+        expect(find.text('Keine Stunden in diesem Zeitraum.'), findsOneWidget);
         expect(find.byType(BarChart), findsNothing);
         expect(tester.takeException(), isNull);
       });

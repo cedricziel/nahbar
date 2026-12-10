@@ -4,13 +4,12 @@ import 'package:flutter/material.dart';
 import 'models.dart';
 import 'theme.dart';
 import 'utilization_model.dart';
-import 'widgets.dart';
 
 /// Plan (light) and Ist (dark) hours of each carer as paired bars on a 0–120
 /// axis. The Ist bar turns amber when the carer is under- and rose when
 /// over-utilized. A tap shows the carer's name and hours; [showPlan] adds the
 /// planned hours to the tooltip. [limit] keeps only the first carers. With no
-/// [rows] it shows an [EmptyState].
+/// [rows] it shows a short note.
 class UtilizationChart extends StatelessWidget {
   const UtilizationChart({
     super.key,
@@ -32,10 +31,8 @@ class UtilizationChart extends StatelessWidget {
   Widget build(BuildContext context) {
     final employees = limit == null ? rows : rows.take(limit!).toList();
     if (employees.isEmpty) {
-      return const EmptyState(
-        icon: Icons.bar_chart_outlined,
-        title: 'Keine Auslastung',
-        message: 'Keine Stunden in diesem Zeitraum.',
+      return const Center(
+        child: Text('Keine Stunden in diesem Zeitraum.', style: AppText.small),
       );
     }
     return BarChart(
