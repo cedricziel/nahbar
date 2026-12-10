@@ -128,14 +128,16 @@ type Employee struct {
 	ContractEnd       *time.Time      `json:"contractEnd"`
 	// CurrentWage is only set for callers with verguetung.lesen: the wage valid
 	// today, or null without one. Everyone else gets no key at all.
-	CurrentWage  json.RawMessage `json:"currentWage,omitempty"`
-	Active       bool            `json:"active"`
-	ArchivedAt   *time.Time      `json:"archivedAt"`
-	AnonymizedAt *time.Time      `json:"anonymizedAt"`
-	TargetHours  float64         `json:"targetHours"`
-	PlannedHours float64         `json:"plannedHours"`
-	ActualHours  float64         `json:"actualHours"`
-	Utilization  float64         `json:"utilization"`
+	CurrentWage json.RawMessage `json:"currentWage,omitempty"`
+	// Personnel is only set for callers with personalakte.lesen.
+	Personnel    *Personnel `json:"personnel,omitempty"`
+	Active       bool       `json:"active"`
+	ArchivedAt   *time.Time `json:"archivedAt"`
+	AnonymizedAt *time.Time `json:"anonymizedAt"`
+	TargetHours  float64    `json:"targetHours"`
+	PlannedHours float64    `json:"plannedHours"`
+	ActualHours  float64    `json:"actualHours"`
+	Utilization  float64    `json:"utilization"`
 }
 
 type Client struct {
