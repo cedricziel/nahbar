@@ -32,7 +32,7 @@ Jede Gruppe ist ein PR mit weniger als etwa 500 Zeilen.
 ## 3. Tafel lesen (App)
 
 - [ ] 3.1 Route `/utilization/board` mit Eintrag in `access.dart`, Umschalter „Monat | Zwei Wochen | Planungstafel“; Verifikation: Router-Test und Test in `rollenbasierte_navigation`, Petra sieht den Eintrag nicht
-- [ ] 3.2 `PlanningBoard` und `DemandCard` als gemeinsame Komponenten, ins Inventar von `ui-components` eintragen; Zeilenkopf mit Soll und Plus/Minus (negativ rot), je Woche das Ist; Schalter „Wochenende anzeigen“ (aus), Hinweis auf ausgeblendete Wochenendbesuche; Verifikation: Widget-Test bei 1280 px, UI-Story „Wochenende einblenden“, `design_system_lint_test.dart` bleibt im Budget
+- [ ] 3.2 `PlanningBoard` und `DemandCard` als gemeinsame Komponenten, ins Inventar von `ui-components` eintragen; Zeilenkopf mit Soll und Plus/Minus als Ampel (grün ±1,0, gelb darüber, rot darunter), je Woche das Ist; Schalter „Wochenende anzeigen“ (aus), Hinweis auf ausgeblendete Wochenendbesuche; Verifikation: Widget-Test bei 1280 px, UI-Story „Wochenende einblenden“, `design_system_lint_test.dart` bleibt im Budget
 - [ ] 3.3 Listenmodus unter 1280 px mit Reitern „Kräfte“ und „Offener Bedarf“, Umschalter „Woche A | Woche B“; Verifikation: Widget-Test bei 1024 px und 320 px ohne ziehbare Elemente
 - [ ] 3.4 CSV-Export wie die Tafel, folgt Filter und Wochenende-Schalter; Verifikation: Widget-Test prüft Kopfzeile und eine Tour
 

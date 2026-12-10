@@ -16,12 +16,12 @@ Die Auslastung SHALL eine Planungstafel für das Wochenpaar A und B aus `zwei-wo
 
 ### Requirement: Soll, Ist und Plus- und Minusstunden je Kraft
 
-Jede Zeile der Tafel MUST das Soll (Wochenstunden der Kraft), das Ist je Woche als Summe der Stunden ihrer nicht abgesagten Einsätze dieser Woche und die Plus- und Minusstunden als (Ist A + Ist B) − 2 × Soll mit Vorzeichen zeigen, negative Werte rot. Besuche am Samstag und Sonntag MUST im Ist und in den Plus- und Minusstunden zählen, auch wenn das Wochenende ausgeblendet ist.
+Jede Zeile der Tafel MUST das Soll (Wochenstunden der Kraft), das Ist je Woche als Summe der Stunden ihrer nicht abgesagten Einsätze dieser Woche und die Plus- und Minusstunden als (Ist A + Ist B) − 2 × Soll mit Vorzeichen zeigen, gefärbt als Ampel: grün von −1,0 bis +1,0 Stunden, gelb über +1,0 Stunden (Überstunden) und rot unter −1,0 Stunden (Minusstunden). Besuche am Samstag und Sonntag MUST im Ist und in den Plus- und Minusstunden zählen, auch wenn das Wochenende ausgeblendet ist.
 
 #### Scenario: Plus- und Minusstunden über zwei Wochen
 
-- **WHEN** Petra 20 Wochenstunden hat und in Woche A 18 und in Woche B 16 Stunden eingeplant sind, und Sandra 10 Wochenstunden mit 11 und 10 eingeplanten Stunden hat
-- **THEN** zeigt die Tafel für Petra Soll 20, Ist A 18, Ist B 16 und „−6,0 Std.“ in Rot, und für Sandra Soll 10, Ist A 11, Ist B 10 und „+1,0 Std.“ ohne Rot
+- **WHEN** Petra 20 Wochenstunden hat und in Woche A 18 und in Woche B 16 Stunden eingeplant sind, Sandra 10 Wochenstunden mit 11 und 10 eingeplanten Stunden hat und Jana 10 Wochenstunden mit 12 und 10 eingeplanten Stunden
+- **THEN** zeigt die Tafel für Petra Soll 20, Ist A 18, Ist B 16 und „−6,0 Std.“ in Rot, und für Sandra Soll 10, Ist A 11, Ist B 10 und „+1,0 Std.“ in Grün, und für Jana „+2,0 Std.“ in Gelb
 
 #### Scenario: Wochenendbesuche zählen mit
 

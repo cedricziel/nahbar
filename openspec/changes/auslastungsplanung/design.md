@@ -8,7 +8,9 @@ Bestätigt (Cedric, 10.12.2026):
 
 - Spalte B ist die Wochenstundenzahl der Kraft (Soll je Woche).
 - Spalte S ist das „Ist“ der Woche: die Summe der Stunden aller Besuche in den Zeilen der Kraft, also das, was für diese Woche eingeplant ist.
-- Spalte C sind die Plus- und Minusstunden nach Planstand. Matthias rechnet immer über den Zwei-Wochen-Zyklus: C = (Ist Woche A + Ist Woche B) − 2 × Soll. Negativ ist rot.
+- Spalte C sind die Plus- und Minusstunden nach Planstand. Matthias rechnet immer über den Zwei-Wochen-Zyklus: C = (Ist Woche A + Ist Woche B) − 2 × Soll.
+- Die Farben in C sind eine Ampel für Über- und Minusstunden: grün ist im Rahmen, gelb sind Überstunden, rot sind Minusstunden.
+- Rechts von S beginnt die zweite Woche (B) im selben Aufbau wie D bis R.
 - Montag bis Freitag reichen als Standard. Samstag und Sonntag blendet ein Schalter ein.
 
 Annahmen, die Matthias noch bestätigen soll:
@@ -16,11 +18,10 @@ Annahmen, die Matthias noch bestätigen soll:
 1. Ein Block je Kraft hat zwei bis drei Zeilen. Jede Zeile ist ein Besuch je Tag, nach Uhrzeit sortiert. Zusammen ergeben die Zeilen die Tour des Tages.
 2. Notizen in Spalte A („ganzer Tag“, „nicht Freitags“) beschreiben die Verfügbarkeit.
 3. D bis R sind Montag bis Freitag mit je drei Unterspalten: Kunde, Stunden, Zeitfenster.
-4. Was rechts von S steht, ist unklar. Auf dem Bild beginnt dort eine Spalte mit Kundennamen. Die Tafel bildet sie nicht nach.
-5. Eine schraffierte Zelle heißt „nicht verfügbar“.
-6. Positive Werte in C sind grün oder gelb. Was gelb bedeutet, ist offen. Die Tafel färbt null und positiv neutral, bis Matthias eine Regel für Gelb nennt.
-7. Der Reiter „ab 09 26“ ist der ab September 2026 gültige Planstand. In Nahbar entspricht das Serien mit `valid_from`; einen eigenen Planstand gibt es nicht.
-8. Woche A und B: Matthias teilt in gerade und ungerade Woche (A24). Die Tafel übernimmt die Zählung aus `zwei-wochen-planer`: A ist die ungerade Kalenderwoche.
+4. Eine schraffierte Zelle heißt „nicht verfügbar“.
+5. Die Schwellen der Ampel nennt Matthias nicht. Die Beispiele im Bild passen zu: grün von −1,0 bis +1,0 Stunden (+0,75 und +1 sind grün), gelb über +1,0 (+1,75 ist gelb), rot unter −1,0 (−1,25 ist rot). Die Schwellen sind Konstanten an einer Stelle, damit sie sich leicht ändern lassen.
+6. Der Reiter „ab 09 26“ ist der ab September 2026 gültige Planstand. In Nahbar entspricht das Serien mit `valid_from`; einen eigenen Planstand gibt es nicht.
+7. Woche A und B: Matthias teilt in gerade und ungerade Woche (A24). Die Tafel übernimmt die Zählung aus `zwei-wochen-planer`: A ist die ungerade Kalenderwoche.
 
 ## Verhältnis zu bestehenden Changes
 
@@ -61,7 +62,7 @@ Die Zeile folgt Matthias' Spalten B, S und C:
 
 - **Soll** (Zeilenkopf): die Wochenstundenzahl der Kraft (`weekly_hours`), ungekürzt wie Spalte B.
 - **Ist** (je Woche A und B): Stunden der nicht abgesagten Einsätze der Kraft in dieser Woche, Samstag und Sonntag eingeschlossen, auch wenn der Schalter aus ist. Das ist dieselbe Zahl, die `zwei-wochen-planer` „geplant“ nennt. Die Tafel heißt sie „Ist“ wie Matthias' Spalte S. Die erbrachten Stunden zeigt weiter die Ansicht „Zwei Wochen“.
-- **Plus/Minus** (Zeilenkopf): (Ist A + Ist B) − 2 × Soll, mit Vorzeichen und einer Nachkommastelle („−2,5 Std.“, „+1,0 Std.“, „0,0 Std.“). Negativ ist rot, null und positiv neutral. Je Woche gibt es keinen eigenen Plus/Minus-Wert.
+- **Plus/Minus** (Zeilenkopf): (Ist A + Ist B) − 2 × Soll, mit Vorzeichen und einer Nachkommastelle („−2,5 Std.“, „+1,0 Std.“, „0,0 Std.“). Gefärbt als Ampel: grün von −1,0 bis +1,0, gelb darüber, rot darunter. Je Woche gibt es keinen eigenen Plus/Minus-Wert.
 - **Abwesenheit** kürzt das Soll der Tafel nicht. Die Tafel ist der wiederkehrende Plan wie Matthias' Reiter; ein Urlaub zeigt sich als schraffierter Tag. Das anteilig gekürzte Soll steht weiter in der Ansicht „Zwei Wochen“.
 - **Höchststunden:** Liegt das Ist einer Woche über den Höchststunden, zeigt die Woche den Hinweis „über Höchststunden“.
 - **Reststunden** für die Vorschläge: Soll minus Ist der Woche, in die die Serie fällt; bei einer wöchentlichen Serie der kleinere Wert aus A und B.
