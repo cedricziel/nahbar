@@ -1,4 +1,6 @@
+import 'package:flutter/material.dart';
 import 'package:nahbar/planning_board.dart';
+import 'package:nahbar/planning_board_model.dart';
 import 'package:widgetbook/widgetbook.dart';
 
 import '../../fixtures.dart';
@@ -75,4 +77,65 @@ WidgetbookComponent planningBoardList() => component('PlanningBoardList', [
       showWeekend: true,
     ),
   ),
+]);
+
+BoardDrop _drop() => BoardDrop(
+  card: fixtureDemandCard(draggable: true),
+  row: fixtureBoardRows.first,
+  weekA: true,
+  weekday: 1,
+  intervalWeeks: 1,
+);
+
+BoardSuggestion _check({
+  bool fits = true,
+  List<String> conflicts = const [],
+  List<String> warnings = const [],
+}) => BoardSuggestion(
+  employeeId: fixtureBoardRows.first.employeeId,
+  weekA: true,
+  weekday: 1,
+  rank: fits ? 1 : 0,
+  start: '08:00',
+  end: '09:30',
+  fits: fits,
+  conflicts: conflicts,
+  warnings: warnings,
+);
+
+Widget _dropBar(
+  BuildContext context, {
+  BoardSuggestion? check,
+  bool checking = false,
+}) => DropBar(
+  drop: _drop(),
+  firstDay: boardWeekA,
+  check: check,
+  checking: checking,
+  onRhythm: (_) => tapped(context, 'Rhythmus')(),
+  onStart: (_) => tapped(context, 'Beginn')(),
+  onConfirm: tapped(context, 'Einplanen'),
+  onCancel: tapped(context, 'Abbrechen'),
+);
+
+WidgetbookComponent dropBar() => component('DropBar', [
+  useCase('passt', (context) => _dropBar(context, check: _check())),
+  useCase(
+    'mit Warnung',
+    (context) => _dropBar(
+      context,
+      check: _check(warnings: const ['Über der Höchststunden-Grenze']),
+    ),
+  ),
+  useCase(
+    'mit Konflikt',
+    (context) => _dropBar(
+      context,
+      check: _check(
+        fits: false,
+        conflicts: const ['Überschneidung mit 08:30–09:30'],
+      ),
+    ),
+  ),
+  useCase('prüft', (context) => _dropBar(context, checking: true)),
 ]);
