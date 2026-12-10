@@ -5,6 +5,7 @@ import (
 	"errors"
 	"math"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -692,6 +693,13 @@ func (s *Server) listEmployees(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not load employees")
 		return
 	}
+	if err := s.attachDocumentInfo(r, items); err != nil {
+		fail(w, http.StatusInternalServerError, "could not load employees")
+		return
+	}
+	if r.URL.Query().Get("reminders") == "due" {
+		items = slices.DeleteFunc(items, func(e Employee) bool { return len(e.DocumentReminders) == 0 })
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": items, "total": len(items)})
 }
 
@@ -920,6 +928,9 @@ func (s *Server) employeeByID(r *http.Request, id string) (Employee, error) {
 	}
 	if err == nil {
 		err = s.attachPersonnel(r, items)
+	}
+	if err == nil {
+		err = s.attachDocumentInfo(r, items)
 	}
 	return items[0], err
 }
