@@ -14,6 +14,7 @@ import 'offline_queue.dart';
 import 'telemetry.dart';
 import 'dashboard_model.dart';
 import 'employee_document_model.dart';
+import 'planning_board_model.dart';
 import 'two_weeks_model.dart';
 import 'utilization_model.dart';
 import 'changes_model.dart';
@@ -779,6 +780,19 @@ class ApiClient {
           },
         ),
       );
+
+  Future<BoardReport> board(BoardQuery query) async => boardReportFromJson(
+    await _request(
+      '/utilization/board',
+      query: {
+        'week': apiDate(query.week),
+        if (query.team.isNotEmpty) 'team': query.team,
+        if (query.employmentType.isNotEmpty)
+          'employmentType': query.employmentType,
+        if (query.location.isNotEmpty) 'location': query.location,
+      },
+    ),
+  );
 
   Future<UtilizationDetail> utilizationDetail(
     String id,

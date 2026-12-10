@@ -262,6 +262,7 @@ const pageAccess = <String, PageAccess>{
   '/employees': PageAccess('mitarbeitende.lesen', scope: Scope.alle),
   '/schedule': PageAccess('dienstplan.lesen'),
   '/utilization': PageAccess('dienstplan.lesen'),
+  '/utilization/board': PageAccess('dienstplan.lesen'),
   '/day-review': PageAccess('leistungen.freigeben', scope: Scope.team),
   '/proofs': PageAccess('leistungen.freigeben', scope: Scope.team),
   '/month-release': PageAccess('leistungen.freigeben', scope: Scope.team),

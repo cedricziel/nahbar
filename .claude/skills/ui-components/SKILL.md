@@ -61,7 +61,8 @@ and consolidate any copy into the shared implementation.
 | `WeekStepper`                                     | `filter_bar.dart`    | Week navigation (Mondays) with „Heute“ and an optional label; the schedule and the open demand use it |
 | `SuggestionDetails`                               | `widgets.dart`       | One ranked carer with reasons and soft warnings; the substitute dialog and the care demand planning use it as `SearchSelect.optionBuilder` |
 | `WeekPairStepper`                                 | `filter_bar.dart`    | Navigation by pairs of an odd and the following calendar week with „Heute“; the two-week utilization uses it |
-| `UtilizationViewSwitch`                           | `filter_bar.dart`    | Segmented switch „Monat \| Zwei Wochen“ at the top of both utilization views |
+| `UtilizationViewSwitch`                           | `filter_bar.dart`    | Segmented switch „Monat \| Zwei Wochen \| Planungstafel“ at the top of the three utilization views |
+| `PlanningBoard` / `DemandCard` / `PlusMinusCell`   | `planning_board.dart` | The planning board: one row per carer with Soll, Ist and the plus and minus hours as a traffic light (`plusMinusColor`; the API decides the level), the tour of every day of week A and B, blocked days named; `DemandCard` shows an open Einsatz and offers „Einplanen“ unless it can be dragged |
 | `FilterDropdown`                                   | `filter_bar.dart`    | Filter with a few fixed values                               |
 | `FilterSearchSelect`                               | `filter_bar.dart`    | Filter with a long or data-driven list                       |
 | `YearPlanner`                                     | `year_planner.dart`  | One row per employee, one column per day of a year under month headings; weekends and holidays shaded, absences marked U/K/S (open requests only outlined), names pinned while the days scroll, legend included; `absenceKindColor` is the colour of a kind |
