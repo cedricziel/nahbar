@@ -190,6 +190,9 @@ type Client struct {
 	// CareDemand is how often and how long the client is cared for; null while
 	// neither is recorded.
 	CareDemand *CareDemand `json:"careDemand"`
+	// ClientIntake is the Erstgespräch. It is nil, and so absent from the JSON,
+	// for the client's own login.
+	*ClientIntake
 }
 
 // PatternFields is the pattern of a series as the API shows it: the weekdays
