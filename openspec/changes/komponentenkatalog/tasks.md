@@ -6,10 +6,10 @@ Abhängigkeit: Die Komponenten aus `auslastungsplanung` (`PlanningBoard`, `Deman
 
 ## 1. Gerüst, Addons und erste Komponenten
 
-- [ ] 1.1 `apps/widgetbook` mit `widgetbook: 3.25.0`, Pfadabhängigkeit auf `../app`, `analysis_options.yaml` der App und `.gitignore` für `build/`; Eintrag `pub` für `/apps/widgetbook` in `.github/dependabot.yml`; Verifikation: `flutter pub get` und `flutter analyze --no-fatal-infos` in `apps/widgetbook` bestehen, `apps/app/pubspec.yaml` ist unverändert
-- [ ] 1.2 Addons: Thema aus `buildNahbarTheme()`, Breiten „Schmal 320 px“, „Mittel 800 px“ und „Breit 1280 px“, Textgröße 1,0/1,3/2,0, Sprache `de_DE`; Verifikation: Widget-Test pumpt den Katalog und findet die vier Addons mit diesen Werten
-- [ ] 1.3 `fixtures.dart` mit festen Daten (Stichtag 07.12.2026) und Zugriff auf `demo_data.dart`; Verifikation: Test prüft, dass kein Fixture-Name außerhalb der Demo-Daten vorkommt
-- [ ] 1.4 Anwendungsfälle für `PageHeader`, `SectionCard`, `KpiCard` (Standard, mit Delta, mit Fußnote, Warnung, als Link), `StatusChip`/`CareLevelChip`/`InvoiceStatusChip` (alle benannten Varianten) und `EmptyState`/`LoadError`/`WarningNotice`; Verifikation: `flutter build web --release --no-web-resources-cdn` in `apps/widgetbook` besteht, lokal geöffnet zeigt der Katalog die Szenarien „Varianten von KpiCard“ und „Große Schrift“
+- [x] 1.1 `apps/widgetbook` mit `widgetbook: 3.25.0`, Pfadabhängigkeit auf `../app`, `analysis_options.yaml` der App und `.gitignore` für `build/`; Eintrag `pub` für `/apps/widgetbook` in `.github/dependabot.yml`; Verifikation: `flutter pub get` und `flutter analyze --no-fatal-infos` in `apps/widgetbook` bestehen, `apps/app/pubspec.yaml` ist unverändert
+- [x] 1.2 Addons: Thema aus `buildNahbarTheme()`, Breiten „Schmal 320 px“, „Mittel 800 px“ und „Breit 1280 px“, Textgröße 1,0/1,3/2,0, Sprache `de_DE`; Verifikation: Widget-Test pumpt den Katalog und findet die vier Addons mit diesen Werten
+- [x] 1.3 `fixtures.dart` mit festen Daten (Stichtag 07.12.2026) und Zugriff auf `demo_data.dart`; Verifikation: Test prüft, dass kein Fixture-Name außerhalb der Demo-Daten vorkommt
+- [x] 1.4 Anwendungsfälle für `PageHeader`, `SectionCard`, `KpiCard` (Standard, mit Delta, mit Fußnote, Warnung, als Link), `StatusChip`/`CareLevelChip`/`InvoiceStatusChip` (alle benannten Varianten) und `EmptyState`/`LoadError`/`WarningNotice`; Verifikation: `flutter build web --release --no-web-resources-cdn` in `apps/widgetbook` besteht, lokal geöffnet zeigt der Katalog die Szenarien „Varianten von KpiCard“ und „Große Schrift“
 
 ## 2. Übriges Inventar
 
