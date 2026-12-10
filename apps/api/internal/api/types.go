@@ -142,6 +142,11 @@ type Employee struct {
 	StartDate                time.Time       `json:"startDate"`
 	ExitDate                 *time.Time      `json:"exitDate"`
 	ContractEnd              *time.Time      `json:"contractEnd"`
+	// UnavailableWeekdays (1 = Monday to 7 = Sunday), PlanningNote and MaxWeeklyHours
+	// tell the planning board when the carer cannot be planned and how much she may work.
+	UnavailableWeekdays []int    `json:"unavailableWeekdays"`
+	PlanningNote        string   `json:"planningNote"`
+	MaxWeeklyHours      *float64 `json:"maxWeeklyHours"`
 	// CurrentWage is only set for callers with verguetung.lesen: the wage valid
 	// today, or null without one. Everyone else gets no key at all.
 	CurrentWage json.RawMessage `json:"currentWage,omitempty"`
