@@ -120,4 +120,27 @@ void main() {
     expect(may('betreuungskraft'), isFalse);
     expect(may('kunde'), isFalse);
   });
+
+  // Story: zwei-wochen-planer: Betreuungskraft ohne Zugriff
+  test('the two-week view follows the access of the utilization', () {
+    for (final role in ['buero', 'pdl', 'geschaeftsfuehrung', 'teamleitung']) {
+      expect(mayOpen(Access.systemRole(role), '/utilization'), isTrue);
+      expect(
+        mayOpen(Access.systemRole(role), '/utilization/two-weeks'),
+        isTrue,
+        reason: role,
+      );
+    }
+    for (final role in ['betreuungskraft', 'kunde']) {
+      expect(
+        mayOpen(Access.systemRole(role), '/utilization/two-weeks'),
+        isFalse,
+        reason: role,
+      );
+      expect(
+        redirectFor(Access.systemRole(role), '/utilization/two-weeks'),
+        isNotNull,
+      );
+    }
+  });
 }

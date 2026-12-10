@@ -1,13 +1,16 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../api_client.dart';
 import '../app_state.dart';
 import '../filter_bar.dart';
 import '../models.dart';
 import '../theme.dart';
+import '../two_weeks_model.dart';
 import '../utilization_model.dart';
 import '../widgets.dart';
+import 'two_weeks.dart';
 
 Color _statusColor(UtilizationRow row) => row.under
     ? NahbarColors.amber
@@ -15,7 +18,8 @@ Color _statusColor(UtilizationRow row) => row.under
     ? NahbarColors.rose
     : NahbarColors.teal;
 
-const _employmentTypes = {
+/// The employment types the utilization can be filtered by.
+const employmentTypeLabels = {
   'full_time': 'Vollzeit',
   'part_time': 'Teilzeit',
   'minijob': 'Minijob',
@@ -92,6 +96,19 @@ class _UtilizationPageState extends State<UtilizationPage> {
     _load();
   }
 
+  /// The two-week view of the pair that holds the first day of the month.
+  void _openTwoWeeks(UtilizationView view) {
+    if (view == UtilizationView.twoWeeks) {
+      GoRouter.maybeOf(context)?.go(
+        TwoWeeksPage.location(
+          weekPairStart(_query.month),
+          team: _query.team,
+          location: _query.location,
+        ),
+      );
+    }
+  }
+
   /// The drilldown shows one month, so a range has none.
   void _openDetail(UtilizationRow row) => _query.to != null
       ? null
@@ -116,6 +133,12 @@ class _UtilizationPageState extends State<UtilizationPage> {
             subtitle:
                 '${_period(_query)} · Soll, Plan und Ist je Mitarbeiter:in'
                 '${stamp == null ? '' : ' · berechnet um ${timeDe(stamp.toLocal())} Uhr'}',
+            actions: [
+              UtilizationViewSwitch(
+                view: UtilizationView.month,
+                onChanged: _openTwoWeeks,
+              ),
+            ],
           ),
           const SizedBox(height: 14),
           Wrap(
@@ -167,7 +190,7 @@ class _UtilizationPageState extends State<UtilizationPage> {
                 key: const Key('type-filter'),
                 label: 'Beschäftigung',
                 value: _query.employmentType,
-                options: _employmentTypes,
+                options: employmentTypeLabels,
                 onChanged: (v) => _filter(_query.copyWith(employmentType: v)),
               ),
               if (report != null && report.locations.isNotEmpty)

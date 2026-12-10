@@ -14,6 +14,7 @@ import 'offline_queue.dart';
 import 'telemetry.dart';
 import 'dashboard_model.dart';
 import 'employee_document_model.dart';
+import 'two_weeks_model.dart';
 import 'utilization_model.dart';
 import 'changes_model.dart';
 import 'modules_model.dart';
@@ -716,6 +717,20 @@ class ApiClient {
           query: {
             'month': apiMonth(query.month),
             if (query.to != null) 'to': apiMonth(query.to!),
+            if (query.team.isNotEmpty) 'team': query.team,
+            if (query.employmentType.isNotEmpty)
+              'employmentType': query.employmentType,
+            if (query.location.isNotEmpty) 'location': query.location,
+          },
+        ),
+      );
+
+  Future<TwoWeeksReport> twoWeeks(TwoWeeksQuery query) async =>
+      twoWeeksReportFromJson(
+        await _request(
+          '/utilization/two-weeks',
+          query: {
+            'week': apiDate(query.week),
             if (query.team.isNotEmpty) 'team': query.team,
             if (query.employmentType.isNotEmpty)
               'employmentType': query.employmentType,
