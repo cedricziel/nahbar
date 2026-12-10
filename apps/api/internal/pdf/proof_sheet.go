@@ -196,6 +196,10 @@ func drawProofSheet(doc *fpdf.Fpdf, p Provider, proof ServiceProof, sh proofShee
 			style = "B"
 		}
 		doc.SetFont(fontFamily, style, size)
+		for doc.GetStringWidth(s) > w && size > 5 {
+			size -= 0.25
+			doc.SetFont(fontFamily, style, size)
+		}
 		doc.SetXY(x, y)
 		doc.CellFormat(w, size*0.45, s, "", 0, align, false, 0, "")
 	}
@@ -211,7 +215,7 @@ func drawProofSheet(doc *fpdf.Fpdf, p Provider, proof ServiceProof, sh proofShee
 		{"Geburtsdatum", in.BirthDate},
 		{"Versichertennummer", in.InsuranceNumber},
 		{"Pflegegrad", careLevelText(in.CareLevel)},
-		{"Kostenträger", proof.PayerName},
+		{"Kostenträger", payerContract(proof)},
 		{"Zeitraum", proof.Period},
 		{"Rechnung", proof.InvoiceNumber},
 	}
@@ -220,8 +224,8 @@ func drawProofSheet(doc *fpdf.Fpdf, p Provider, proof ServiceProof, sh proofShee
 		if m[1] == "" {
 			continue
 		}
-		text(150, y, 36, m[0], false, 8, "L")
-		text(186, y, 100, m[1], true, 8, "L")
+		text(150, y, 32, m[0], false, 8, "L")
+		text(182, y, 105, m[1], true, 8, "L")
 		y += 4.4
 	}
 
@@ -298,6 +302,102 @@ func drawProofSheet(doc *fpdf.Fpdf, p Provider, proof ServiceProof, sh proofShee
 		doc.SetXY(x, base)
 		doc.CellFormat(40, 4, Ausfaelle(outages), "", 0, "L", false, 0, "")
 	}
+	doc.SetFont(fontFamily, "", 8)
+	notes := releaseNotes(proof)
+	if perService := billedPerService(all); perService != "" {
+		notes = append([]string{perService}, notes...)
+	}
+	for i, note := range notes {
+		doc.SetXY(sheetMargin, base+6+float64(i)*4.2)
+		doc.CellFormat(120, 4, note, "", 0, "L", false, 0, "")
+	}
+}
+
+// billedPerService is the billed time of each service when the month has more
+// than one, in the order of the grid rows.
+func billedPerService(all []sheetEntry) string {
+	billed := map[string]int{}
+	for _, e := range all {
+		billed[e.service] += e.billed
+	}
+	if len(billed) < 2 {
+		return ""
+	}
+	names := make([]string, 0, len(billed))
+	for name := range billed {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	parts := make([]string, len(names))
+	for i, name := range names {
+		parts[i] = name + " " + formatDuration(billed[name]) + " Std."
+	}
+	return "abgerechnet je Leistung: " + strings.Join(parts, ", ")
+}
+
+const (
+	contractEntlastung   = "§ 45b SGB XI"
+	contractVerhinderung = "Verhinderungspflege § 39 SGB XI"
+)
+
+// contractKinds names the Vertragsarten of the visits' services: Verhinderungspflege
+// as its own, every other service under § 45b SGB XI; both in one month are both named.
+func contractKinds(visits []ProofVisit) string {
+	entlastung, verhinderung := false, false
+	for _, v := range visits {
+		if v.Category == "verhinderungspflege" {
+			verhinderung = true
+		} else {
+			entlastung = true
+		}
+	}
+	var kinds []string
+	if entlastung {
+		kinds = append(kinds, contractEntlastung)
+	}
+	if verhinderung {
+		kinds = append(kinds, contractVerhinderung)
+	}
+	return strings.Join(kinds, ", ")
+}
+
+// payerContract is the Kostenträger line of the header: the payer with the
+// Vertragsart, or the Vertragsart alone when no payer is known.
+func payerContract(proof ServiceProof) string {
+	contract := contractKinds(proof.Visits)
+	switch {
+	case proof.PayerName == "":
+		return contract
+	case contract == "":
+		return proof.PayerName
+	}
+	return proof.PayerName + " – " + contract
+}
+
+// releaseNotes are the lines under the grid that say how the month was
+// released: the client's signatures, the month's signature, the paper note.
+func releaseNotes(proof ServiceProof) []string {
+	var notes []string
+	signed, counted := 0, 0
+	for _, v := range proof.Visits {
+		if v.Outage {
+			continue
+		}
+		counted++
+		if len(v.Signature) > 0 {
+			signed++
+		}
+	}
+	if counted > 0 && signed == counted {
+		notes = append(notes, "Alle Einsätze unterschrieben")
+	}
+	if !proof.MonthSignedOn.IsZero() {
+		notes = append(notes, "Monatsunterschrift vom "+proof.MonthSignedOn.Format("02.01.2006"))
+	}
+	if !proof.PaperNoteOn.IsZero() {
+		notes = append(notes, "Unterschrift auf Papier vermerkt am "+proof.PaperNoteOn.Format("02.01.2006"))
+	}
+	return notes
 }
 
 // day is the calendar day of the visit, read from its Date.

@@ -32,6 +32,9 @@ type ProofVisit struct {
 	PairKey       string
 	BilledMinutes int
 	Travel        int
+
+	// Category is the service type's category; it decides the Vertragsart.
+	Category string
 }
 
 // serviceText is the service with a note when the office set the times or the
@@ -60,6 +63,10 @@ type ServiceProof struct {
 	// From and To are the first and last day of the period. They give the
 	// Monatsblatt its day columns; without them the month of the first visit.
 	From, To time.Time
+
+	// MonthSignedOn and PaperNoteOn are the days the client signed the whole
+	// month or the office noted the signature on paper; zero when neither.
+	MonthSignedOn, PaperNoteOn time.Time
 }
 
 var proofColumns = []struct {

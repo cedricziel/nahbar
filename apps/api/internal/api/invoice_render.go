@@ -61,15 +61,22 @@ func (e actionEnv) renderProof(inv Invoice) ([]byte, error) {
 	}
 	from, _ := parseDate(inv.PeriodStart)
 	to, _ := parseDate(inv.PeriodEnd)
-	return pdf.ServiceProofPDF(provider, pdf.ServiceProof{
+	proof := pdf.ServiceProof{
 		Insured:       insured,
-		PayerName:     inv.PayerName,
 		Period:        deDate(inv.PeriodStart) + " – " + deDate(inv.PeriodEnd),
 		InvoiceNumber: inv.Number,
 		Visits:        visits,
 		From:          from,
 		To:            to,
-	})
+	}
+	payerID := ""
+	if inv.PayerID != nil {
+		payerID = *inv.PayerID
+	}
+	if err := e.completeProof(&proof, inv.ClientID, payerID, from); err != nil {
+		return nil, err
+	}
+	return pdf.ServiceProofPDF(provider, proof)
 }
 
 // letterParties loads the tenant letterhead and the addressee of an invoice:
