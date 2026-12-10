@@ -59,12 +59,16 @@ func (e actionEnv) renderProof(inv Invoice) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	from, _ := parseDate(inv.PeriodStart)
+	to, _ := parseDate(inv.PeriodEnd)
 	return pdf.ServiceProofPDF(provider, pdf.ServiceProof{
 		Insured:       insured,
 		PayerName:     inv.PayerName,
 		Period:        deDate(inv.PeriodStart) + " – " + deDate(inv.PeriodEnd),
 		InvoiceNumber: inv.Number,
 		Visits:        visits,
+		From:          from,
+		To:            to,
 	})
 }
 
