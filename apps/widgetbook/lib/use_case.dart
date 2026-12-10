@@ -73,3 +73,16 @@ VoidCallback tapped(BuildContext context, [String what = 'Angetippt']) =>
     () =>
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(what)));
+
+/// A button that runs [action] when pressed, for functions that show
+/// something on a trigger: dialogs, notices, API actions.
+Widget trigger(String label, void Function(BuildContext context) action) =>
+    Builder(
+      builder: (context) => Align(
+        alignment: Alignment.topLeft,
+        child: FilledButton(
+          onPressed: () => action(context),
+          child: Text(label),
+        ),
+      ),
+    );

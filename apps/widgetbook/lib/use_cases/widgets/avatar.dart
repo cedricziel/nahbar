@@ -1,0 +1,39 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:nahbar/api_client.dart';
+import 'package:nahbar/theme.dart';
+import 'package:nahbar/widgets.dart';
+import 'package:widgetbook/widgetbook.dart';
+
+import '../../fixtures.dart';
+import '../../use_case.dart';
+
+WidgetbookComponent avatar() => component('Avatar', [
+  useCase('Initialen', (_) => const Avatar(initials: 'AB')),
+  useCase(
+    'Größe und Farbe',
+    (_) => wrapped(const [
+      Avatar(initials: 'HK', size: 28, color: NahbarColors.blue),
+      Avatar(initials: 'HK', size: 56, color: NahbarColors.amber),
+    ]),
+  ),
+  useCase(
+    'Foto',
+    (_) => Avatar(initials: 'AB', size: 56, photo: Future.value(demoPhoto)),
+  ),
+  useCase(
+    'Foto lädt',
+    (_) =>
+        Avatar(initials: 'AB', size: 56, photo: Completer<Uint8List>().future),
+  ),
+  useCase(
+    'Foto scheitert',
+    (_) => Avatar(
+      initials: 'AB',
+      size: 56,
+      photo: Future<Uint8List>.error(const ApiError('Foto nicht gefunden.')),
+    ),
+  ),
+  useCase('ohne Foto', (_) => const Avatar(initials: 'AB', size: 56)),
+]);

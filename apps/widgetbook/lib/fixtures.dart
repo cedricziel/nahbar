@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:nahbar/demo_data.dart';
 import 'package:nahbar/models.dart';
 
@@ -27,3 +30,8 @@ Set<String> get demoPersonNames => {
   for (final client in demoClients()) client.name,
   for (final employee in demoEmployees()) employee.name,
 };
+
+/// A tiny teal picture, the stand-in for a client's photo.
+final Uint8List demoPhoto = base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGPgL8vDihiGlgQApWE8wfekj3cAAAAASUVORK5CYII=',
+);

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nahbar/theme.dart';
-import 'package:nahbar_widgetbook/addons.dart';
 import 'package:nahbar_widgetbook/main.dart';
 import 'package:widgetbook/widgetbook.dart';
 

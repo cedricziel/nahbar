@@ -1,14 +1,32 @@
 import 'package:widgetbook/widgetbook.dart';
 
 import 'use_case.dart';
+
+import 'use_cases/screens/visit_besonderheiten.dart';
+import 'use_cases/widgets/avatar.dart';
 import 'use_cases/widgets/care_level_chip.dart';
+import 'use_cases/widgets/cell.dart';
+import 'use_cases/widgets/confirm_action.dart';
+import 'use_cases/widgets/dashed_box.dart';
 import 'use_cases/widgets/empty_state.dart';
+import 'use_cases/widgets/entry_card.dart';
+import 'use_cases/widgets/export_button.dart';
+import 'use_cases/widgets/info_row.dart';
 import 'use_cases/widgets/invoice_status_chip.dart';
 import 'use_cases/widgets/kpi_card.dart';
 import 'use_cases/widgets/load_error.dart';
+import 'use_cases/widgets/mobile_card.dart';
 import 'use_cases/widgets/page_header.dart';
+import 'use_cases/widgets/pull_to_refresh.dart';
+import 'use_cases/widgets/quick_pick_chips.dart';
+import 'use_cases/widgets/responsive_table.dart';
+import 'use_cases/widgets/run_api_action.dart';
 import 'use_cases/widgets/section_card.dart';
+import 'use_cases/widgets/show_notice.dart';
+import 'use_cases/widgets/soft_progress.dart';
 import 'use_cases/widgets/status_chip.dart';
+import 'use_cases/widgets/suggestion_details.dart';
+import 'use_cases/widgets/swipe_switcher.dart';
 import 'use_cases/widgets/warning_notice.dart';
 
 /// The whole tree: one folder per home file of the inventory, one component
@@ -24,7 +42,24 @@ final List<WidgetbookNode> catalog = [
     emptyState(),
     loadError(),
     warningNotice(),
+    avatar(),
+    cell(),
+    confirmActionComponent(),
+    dashedBox(),
+    entryCard(),
+    exportButton(),
+    infoRow(),
+    mobileCard(),
+    pullToRefresh(),
+    quickPickChips(),
+    responsiveTable(),
+    runApiActionComponent(),
+    showNoticeComponent(),
+    softProgress(),
+    suggestionDetails(),
+    swipeSwitcher(),
   ]),
+  home('screens/visit_besonderheiten.dart', [visitBesonderheiten()]),
 ];
 
 /// Every component of [nodes], however deep the folders nest them.
