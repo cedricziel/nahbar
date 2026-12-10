@@ -89,6 +89,7 @@ final List<WidgetbookNode> catalog = [
     planningBoard(),
     planningBoardList(),
     demandCard(),
+    dropBar(),
     plusMinusCell(),
   ]),
   home('screens/visit_besonderheiten.dart', [visitBesonderheiten()]),
