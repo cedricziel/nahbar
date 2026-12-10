@@ -419,6 +419,8 @@ func anonymize(ctx context.Context, db DB, tenantID string, p Plan, now time.Tim
 		                   end_lat=NULL, end_lng=NULL, end_accuracy=NULL
 		 WHERE tenant_id=$1 AND employee_id=$2`, tenantID, p.ID),
 		q(`UPDATE absences SET note='' WHERE tenant_id=$1 AND employee_id=$2`, tenantID, p.ID),
+		// The retained statement keeps the day it was signed, the handwriting goes.
+		q(`UPDATE travel_statements SET signature_data='' WHERE tenant_id=$1 AND employee_id=$2`, tenantID, p.ID),
 		q(`UPDATE employees e SET first_name='`+anonymousFirstName+`', last_name='M-' || left(e.id::text, 8),
 		        email='', phone='', qualifications='[]', location='', home_address='',
 		        home_lat=t.office_lat, home_lng=t.office_lng, anonymized_at=$3
