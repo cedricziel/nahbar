@@ -31,7 +31,8 @@ const clientSelect = `
 	       ARRAY(SELECT e::text FROM unnest(c.preferred_employee_ids) e),
 	       ARRAY(SELECT e::text FROM unnest(c.excluded_employee_ids) e),
 	       c.care_visits, c.care_interval_weeks, c.care_minutes, c.care_staff,
-	       c.care_service_type_id::text, cst.name, cst.active
+	       c.care_service_type_id::text, cst.name, cst.active,
+	       c.care_pattern, c.care_weekdays, c.care_daily_kind, c.care_interval_days, c.care_month_ordinal, c.care_weekday, c.care_skip_holidays
 	FROM clients c LEFT JOIN payers p ON p.id=c.payer_id
 	LEFT JOIN service_types cst ON cst.tenant_id=c.tenant_id AND cst.id=c.care_service_type_id`
 
@@ -191,21 +192,25 @@ func (s *Server) createClient(w http.ResponseWriter, r *http.Request) {
 
 	var id string
 	wanted := req.SubstituteWanted == nil || *req.SubstituteWanted
-	err := s.q(r).QueryRow(r.Context(), `
-		INSERT INTO clients (tenant_id, first_name, last_name, birth_date, care_level, street, zip, city, lat, lng,
-			phone, email, payer_id, billing_mode, assignment_signed, budget_cents, verhinderung_budget_cents,
-			status, start_date, end_date, notes, contacts, insurance_number, assignment_valid_from, assignment_valid_until,
-			substitute_wanted, preferred_employee_ids, excluded_employee_ids, care_hints,
-			care_visits, care_interval_weeks, care_minutes, care_staff, relief_in_use, care_service_type_id)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,
-			$26,$27::text[]::uuid[],$28::text[]::uuid[],$29,$30,$31,$32,$33,$34,$35)
-		RETURNING id::text`,
+	args := append([]any{
 		c.TenantID, req.FirstName, req.LastName, req.BirthDate, req.CareLevel, req.Street, req.Zip, req.City,
 		req.Lat, req.Lng, req.Phone, req.Email, req.PayerID, req.BillingMode, req.AssignmentSigned,
 		req.BudgetCents, req.VerhinderungBudgetCents, req.Status, start, end, req.Notes, string(contacts), req.InsuranceNumber,
 		nilIfEmpty(derefString(req.AssignmentValidFrom)), nilIfEmpty(derefString(req.AssignmentValidUntil)),
 		wanted, req.PreferredEmployeeIDs, req.ExcludedEmployeeIDs, req.CareHints,
-		req.CareDemand.visits(), req.CareDemand.intervalWeeks(), req.CareDemand.minutes(), req.CareDemand.staff(), req.ReliefInUse, req.CareDemand.serviceTypeID()).Scan(&id)
+		req.CareDemand.visits(), req.CareDemand.intervalWeeks(), req.CareDemand.minutes(), req.CareDemand.staff(), req.ReliefInUse, req.CareDemand.serviceTypeID(),
+	}, req.CareDemand.patternArgs()...)
+	err := s.q(r).QueryRow(r.Context(), `
+		INSERT INTO clients (tenant_id, first_name, last_name, birth_date, care_level, street, zip, city, lat, lng,
+			phone, email, payer_id, billing_mode, assignment_signed, budget_cents, verhinderung_budget_cents,
+			status, start_date, end_date, notes, contacts, insurance_number, assignment_valid_from, assignment_valid_until,
+			substitute_wanted, preferred_employee_ids, excluded_employee_ids, care_hints,
+			care_visits, care_interval_weeks, care_minutes, care_staff, relief_in_use, care_service_type_id,
+			`+careDemandPatternColumns+`)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,
+			$26,$27::text[]::uuid[],$28::text[]::uuid[],$29,$30,$31,$32,$33,$34,$35,
+			$36::text,$37::smallint[],$38::text,$39::smallint,$40::smallint,$41::smallint,$42::boolean)
+		RETURNING id::text`, args...).Scan(&id)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not create client")
 		return
@@ -268,20 +273,23 @@ func (s *Server) updateClient(w http.ResponseWriter, r *http.Request) {
 	start := parseDateOrToday(req.StartDate)
 	end, _ := parseOptionalDate(req.EndDate)
 	contacts, _ := json.Marshal(defaultContacts(req.Contacts))
+	args := append([]any{
+		req.FirstName, req.LastName, req.BirthDate, req.CareLevel, req.Street, req.Zip, req.City,
+		req.Lat, req.Lng, req.Phone, req.Email, req.PayerID, req.BillingMode, req.AssignmentSigned,
+		req.BudgetCents, req.VerhinderungBudgetCents, req.Status, start, end, req.Notes, string(contacts), req.InsuranceNumber,
+		c.TenantID, id, nilIfEmpty(derefString(req.AssignmentValidFrom)), nilIfEmpty(derefString(req.AssignmentValidUntil)),
+		req.SubstituteWanted == nil || *req.SubstituteWanted, req.PreferredEmployeeIDs, req.ExcludedEmployeeIDs, req.CareHints,
+		req.CareDemand.visits(), req.CareDemand.intervalWeeks(), req.CareDemand.minutes(), req.CareDemand.staff(), req.ReliefInUse, req.CareDemand.serviceTypeID(),
+	}, req.CareDemand.patternArgs()...)
 	tag, err := s.q(r).Exec(r.Context(), `
 		UPDATE clients SET first_name=$1, last_name=$2, birth_date=$3, care_level=$4, street=$5, zip=$6, city=$7,
 			lat=$8, lng=$9, phone=$10, email=$11, payer_id=$12, billing_mode=$13, assignment_signed=$14,
 			budget_cents=$15, verhinderung_budget_cents=$16, status=$17, start_date=$18, end_date=$19,
 			notes=$20, contacts=$21, insurance_number=$22, assignment_valid_from=$25, assignment_valid_until=$26,
 			substitute_wanted=$27, preferred_employee_ids=$28::text[]::uuid[], excluded_employee_ids=$29::text[]::uuid[], care_hints=$30,
-			care_visits=$31, care_interval_weeks=$32, care_minutes=$33, care_staff=$34, relief_in_use=$35, care_service_type_id=$36
-		WHERE tenant_id=$23 AND id=$24`,
-		req.FirstName, req.LastName, req.BirthDate, req.CareLevel, req.Street, req.Zip, req.City,
-		req.Lat, req.Lng, req.Phone, req.Email, req.PayerID, req.BillingMode, req.AssignmentSigned,
-		req.BudgetCents, req.VerhinderungBudgetCents, req.Status, start, end, req.Notes, string(contacts), req.InsuranceNumber,
-		c.TenantID, id, nilIfEmpty(derefString(req.AssignmentValidFrom)), nilIfEmpty(derefString(req.AssignmentValidUntil)),
-		req.SubstituteWanted == nil || *req.SubstituteWanted, req.PreferredEmployeeIDs, req.ExcludedEmployeeIDs, req.CareHints,
-		req.CareDemand.visits(), req.CareDemand.intervalWeeks(), req.CareDemand.minutes(), req.CareDemand.staff(), req.ReliefInUse, req.CareDemand.serviceTypeID())
+			care_visits=$31, care_interval_weeks=$32, care_minutes=$33, care_staff=$34, relief_in_use=$35, care_service_type_id=$36,
+			(`+careDemandPatternColumns+`) = ($37::text, $38::smallint[], $39::text, $40::smallint, $41::smallint, $42::smallint, $43::boolean)
+		WHERE tenant_id=$23 AND id=$24`, args...)
 	if err != nil || tag.RowsAffected() == 0 {
 		fail(w, http.StatusInternalServerError, "could not update client")
 		return
@@ -445,7 +453,8 @@ func scanClient(row interface{ Scan(...any) error }) (Client, error) {
 	var item Client
 	var contacts string
 	var demand CareDemand
-	err := row.Scan(
+	var pattern careDemandRead
+	err := row.Scan(append([]any{
 		&item.ID, &item.FirstName, &item.LastName, &item.BirthDate, &item.CareLevel,
 		&item.Street, &item.Zip, &item.City, &item.Lat, &item.Lng, &item.Phone, &item.Email,
 		&item.PayerID, &item.PayerName, &item.BillingMode, &item.AssignmentSigned,
@@ -454,10 +463,11 @@ func scanClient(row interface{ Scan(...any) error }) (Client, error) {
 		&item.SubstituteWanted, &item.PreferredEmployeeIDs, &item.ExcludedEmployeeIDs,
 		&demand.Visits, &demand.IntervalWeeks, &demand.Minutes, &demand.Staff,
 		&demand.ServiceTypeID, &demand.ServiceTypeName, &demand.ServiceTypeActive,
-	)
+	}, pattern.targets()...)...)
 	if err != nil {
 		return item, err
 	}
+	pattern.apply(&demand)
 	item.CareDemand = demand.orNil()
 	if item.PreferredEmployeeIDs == nil {
 		item.PreferredEmployeeIDs = []string{}
