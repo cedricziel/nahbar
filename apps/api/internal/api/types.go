@@ -203,6 +203,11 @@ type Client struct {
 	// CareDemand is how often and how long the client is cared for; null while
 	// neither is recorded.
 	CareDemand *CareDemand `json:"careDemand"`
+	// HasPhoto says whether the client has a photo; PhotoVersion changes with
+	// every new photo, so the app can cache by it. A client's own login sees
+	// neither.
+	HasPhoto     bool   `json:"hasPhoto"`
+	PhotoVersion string `json:"photoVersion,omitempty"`
 	// ClientIntake is the Erstgespräch. It is nil, and so absent from the JSON,
 	// for the client's own login.
 	*ClientIntake
