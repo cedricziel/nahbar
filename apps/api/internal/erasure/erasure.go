@@ -319,6 +319,13 @@ func deleteRecord(ctx context.Context, db DB, tenantID string, p Plan) error {
 	return run(ctx, db, append(stmts, rows.loginsErased(tenantID)...)...)
 }
 
+// intakeFields are the columns of the Erstgespräch (health and referral data
+// included). Archiving and anonymising empty them and their history entries.
+var intakeFields = []string{"billing_email", "directions", "home_care_service", "home_care_service_name", "gp_name", "gp_phone",
+	"tasks", "tasks_note", "agreements", "health_notes", "health_note", "referral", "referral_note", "insurance_kind"}
+
+func withIntake(fields ...string) []string { return append(fields, intakeFields...) }
+
 // archive removes what no retention duty covers.
 func archive(ctx context.Context, db DB, tenantID string, p Plan, now time.Time) error {
 	rows, err := touchedBy(ctx, db, tenantID, p)
@@ -330,7 +337,9 @@ func archive(ctx context.Context, db DB, tenantID string, p Plan, now time.Time)
 			q(`UPDATE clients SET archived_at=$3, status='ended', phone='', email='', notes='', care_hints='', contacts='[]',
 			        care_visits=NULL, care_interval_weeks=NULL, care_minutes=NULL, care_staff=1, care_service_type_id=NULL,
 			        care_pattern=NULL, care_weekdays=NULL, care_daily_kind=NULL, care_interval_days=NULL, care_month_ordinal=NULL,
-			        care_weekday=NULL, care_skip_holidays=false
+			        care_weekday=NULL, care_skip_holidays=false,
+			        billing_email='', directions='', home_care_service='unknown', home_care_service_name='', gp_name='', gp_phone='',
+			        tasks='[]', tasks_note='', agreements='', health_notes='[]', health_note='', referral='', referral_note='', insurance_kind=''
 			 WHERE tenant_id=$1 AND id=$2`, tenantID, p.ID, now),
 			q(`UPDATE assignments SET notes='' WHERE tenant_id=$1 AND client_id=$2`, tenantID, p.ID),
 			q(`UPDATE visits SET team_hint='' WHERE tenant_id=$1 AND client_id=$2`, tenantID, p.ID),
@@ -339,9 +348,9 @@ func archive(ctx context.Context, db DB, tenantID string, p Plan, now time.Time)
 			scrubAbsenceAudit(p),
 			q(`DELETE FROM client_absences WHERE tenant_id=$1 AND client_id=$2`, tenantID, p.ID),
 			q(`SELECT erase_logins($1::uuid, NULL)`, p.ID),
-			rows.scrub(tenantID, "client", "phone", "email", "notes", "care_hints", "contacts",
+			rows.scrub(tenantID, "client", withIntake("phone", "email", "notes", "care_hints", "contacts",
 				"care_visits", "care_interval_weeks", "care_minutes", "care_staff", "care_service_type_id",
-				"care_pattern", "care_weekdays", "care_daily_kind", "care_interval_days", "care_month_ordinal", "care_weekday", "care_skip_holidays"),
+				"care_pattern", "care_weekdays", "care_daily_kind", "care_interval_days", "care_month_ordinal", "care_weekday", "care_skip_holidays")...),
 			rows.scrub(tenantID, "assignment", "notes"),
 			rows.scrub(tenantID, "visit", "team_hint"),
 		}, append(rows.forget(tenantID, "invoice", "invoice_line", "client_absence"), rows.loginsErased(tenantID)...)...)...)
@@ -405,11 +414,13 @@ func anonymize(ctx context.Context, db DB, tenantID string, p Plan, now time.Tim
 			q(`UPDATE clients c SET first_name='`+anonymousFirstName+`', last_name='K-' || left(c.id::text, 8),
 			        birth_date='`+anonymousBirthDate+`', care_level=0, street='', zip='', city='',
 			        lat=t.office_lat, lng=t.office_lng, phone='', email='', notes='', care_hints='', contacts='[]',
-			        insurance_number='', relief_in_use=NULL, anonymized_at=$3
+			        insurance_number='', relief_in_use=NULL, anonymized_at=$3,
+			        billing_email='', directions='', home_care_service='unknown', home_care_service_name='', gp_name='', gp_phone='',
+			        tasks='[]', tasks_note='', agreements='', health_notes='[]', health_note='', referral='', referral_note='', insurance_kind=''
 			 FROM tenants t WHERE t.id=c.tenant_id AND c.tenant_id=$1 AND c.id=$2`, tenantID, p.ID, now),
 		}, append(rows.forget(tenantID, "client_document"),
-			rows.scrub(tenantID, "client", "first_name", "last_name", "birth_date", "care_level",
-				"street", "zip", "city", "lat", "lng", "phone", "email", "notes", "care_hints", "contacts", "insurance_number"))...)...)
+			rows.scrub(tenantID, "client", withIntake("first_name", "last_name", "birth_date", "care_level",
+				"street", "zip", "city", "lat", "lng", "phone", "email", "notes", "care_hints", "contacts", "insurance_number")...))...)...)
 	}
 	return run(ctx, db,
 		q(`UPDATE trips t SET from_label=`+GeneralLabel("t.from_label")+`, to_label=`+GeneralLabel("t.to_label")+`,
