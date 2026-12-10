@@ -1027,7 +1027,8 @@ func scanEmployee(row interface{ Scan(...any) error }) (Employee, error) {
 		item.Qualifications = []Qualification{}
 	}
 	item.VacationUsed = used
-	item.VacationRemaining = item.VacationDays + item.VacationCarryover - used
+	item.VacationEntitlement = proratedVacation(item.VacationDays, time.Now().Year(), item.StartDate, item.ExitDate)
+	item.VacationRemaining = item.VacationEntitlement + item.VacationCarryover - used
 	return item, nil
 }
 
