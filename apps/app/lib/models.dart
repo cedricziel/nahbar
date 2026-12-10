@@ -256,7 +256,22 @@ class Client {
   final CareDemand? careDemand;
 
   /// This client with another care demand.
-  Client withCareDemand(CareDemand? demand) => Client(
+  Client withCareDemand(CareDemand? demand) =>
+      _copy(careDemand: demand, hasPhoto: hasPhoto, photoVersion: photoVersion);
+
+  /// This client after its photo was stored or removed.
+  Client withPhoto({required bool hasPhoto, required String photoVersion}) =>
+      _copy(
+        careDemand: careDemand,
+        hasPhoto: hasPhoto,
+        photoVersion: photoVersion,
+      );
+
+  Client _copy({
+    required CareDemand? careDemand,
+    required bool hasPhoto,
+    required String photoVersion,
+  }) => Client(
     id: id,
     firstName: firstName,
     lastName: lastName,
@@ -286,7 +301,9 @@ class Client {
     substituteWanted: substituteWanted,
     preferredEmployeeIds: preferredEmployeeIds,
     excludedEmployeeIds: excludedEmployeeIds,
-    careDemand: demand,
+    careDemand: careDemand,
+    reliefInUse: reliefInUse,
+    reliefEntitlementCents: reliefEntitlementCents,
     intake: intake,
     hasPhoto: hasPhoto,
     photoVersion: photoVersion,

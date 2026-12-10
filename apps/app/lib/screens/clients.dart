@@ -19,6 +19,7 @@ import 'client_absences.dart';
 import 'client_dialog.dart';
 import 'client_intake_card.dart';
 import 'client_documents.dart';
+import 'client_photo_dialog.dart';
 import 'personal_data.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -258,7 +259,12 @@ final _clientColumns = [
 
 Widget _clientName(Client client) => Row(
   children: [
-    Avatar(initials: initials(client.firstName, client.lastName)),
+    Avatar.client(
+      clientId: client.id,
+      initials: initials(client.firstName, client.lastName),
+      hasPhoto: client.hasPhoto,
+      photoVersion: client.photoVersion,
+    ),
     const SizedBox(width: 10),
     Expanded(
       child: Column(
@@ -393,8 +399,15 @@ bool get _canEditCareDemand =>
     appState.can('klienten.bearbeiten');
 
 class ClientDetailPage extends StatelessWidget {
-  const ClientDetailPage({super.key, required this.clientId});
+  const ClientDetailPage({
+    super.key,
+    required this.clientId,
+    this.pickPhoto = pickPhotoFile,
+  });
   final String clientId;
+
+  /// How the photo dialog asks for a file; tests replace it.
+  final PhotoPicker pickPhoto;
 
   @override
   Widget build(BuildContext context) {
@@ -432,10 +445,8 @@ class ClientDetailPage extends StatelessWidget {
                             : context.go('/clients'),
                         icon: const Icon(Icons.arrow_back),
                       ),
-                      Avatar(
-                        initials: initials(client.firstName, client.lastName),
-                      ),
-                      const SizedBox(width: 10),
+                      ClientPhotoAvatar(client: client, pick: pickPhoto),
+                      const SizedBox(width: AppSpacing.md),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,

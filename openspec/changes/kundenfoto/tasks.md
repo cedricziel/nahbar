@@ -12,10 +12,10 @@ Builders schreiben jeden genannten Test zuerst und sehen ihn rot, bevor sie das 
 ## 2. App
 
 - [x] 2.1 Variante des gemeinsamen `Avatar` mit Bild und Initialen als Rückfall (Skill `ui-components`); Verifikation: Widget-Test zu „Ohne Foto bleiben Initialen“
-- [ ] 2.2 Kundenseite mit Foto im Kopf und Aktionen Hochladen, Ersetzen, Entfernen samt Einwilligungsbestätigung; Kundenliste mit Foto-Avatar; Verifikation: Widget-Test bei 320 px und 1280 px zu „Foto hochladen“ und „Foto entfernen“
-- [ ] 2.3 Einsatzkarte der Feld-App zeigt das Foto; Verifikation: Widget-Test zu „Petra erkennt Frau Meier“
+- [x] 2.2 Kundenseite mit Foto im Kopf und Aktionen Hochladen, Ersetzen, Entfernen samt Einwilligungsbestätigung; Kundenliste mit Foto-Avatar; Verifikation: Widget-Test bei 320 px und 1280 px zu „Foto hochladen“ und „Foto entfernen“
+- [x] 2.3 Einsatzkarte der Feld-App zeigt das Foto; Verifikation: Widget-Test zu „Petra erkennt Frau Meier“
 
 ## 3. Verifikation und Auslieferung
 
-- [ ] 3.1 `flutter analyze --no-fatal-infos`, `flutter test`, Go-Tests, Journey-Tests und `openspec validate --all` bestehen; `make score` sinkt nicht
+- [x] 3.1 `flutter analyze --no-fatal-infos`, `flutter test`, Go-Tests, Journey-Tests und `openspec validate --all` bestehen; `make score` sinkt nicht
 - [ ] 3.2 Deploy auf Hive durch den Orchestrator und URL melden (https://nahbar.58lab.org)

@@ -499,6 +499,28 @@ class Avatar extends StatelessWidget {
     this.size = 38,
     this.photo,
   });
+
+  /// The avatar of a client: the photo when [hasPhoto], fetched once per
+  /// [photoVersion], otherwise the initials.
+  factory Avatar.client({
+    Key? key,
+    required String clientId,
+    required String initials,
+    required bool hasPhoto,
+    required String photoVersion,
+    double size = 38,
+    AppState? state,
+  }) => Avatar(
+    key: key,
+    initials: initials,
+    size: size,
+    photo: (state ?? appState).clientPhoto(
+      clientId,
+      hasPhoto: hasPhoto,
+      version: photoVersion,
+    ),
+  );
+
   final String initials;
   final Color color;
   final double size;

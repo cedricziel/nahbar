@@ -1562,6 +1562,30 @@ class ApiClient {
     ),
   );
 
+  /// Stores [bytes] as the client's photo, replacing any earlier one. The
+  /// office confirms the client's consent with the upload.
+  Future<({bool hasPhoto, String photoVersion})> uploadClientPhoto(
+    String clientId,
+    String filename,
+    Uint8List bytes,
+  ) async {
+    final saved = await _request(
+      '/clients/$clientId/photo',
+      method: 'PUT',
+      data: FormData.fromMap({
+        'consent': 'true',
+        'photo': MultipartFile.fromBytes(bytes, filename: filename),
+      }),
+    );
+    return (
+      hasPhoto: saved['hasPhoto'] == true,
+      photoVersion: saved['photoVersion'] as String? ?? '',
+    );
+  }
+
+  Future<void> removeClientPhoto(String clientId) =>
+      _delete('/clients/$clientId/photo');
+
   Future<List<EmployeeDocument>> employeeDocuments(String employeeId) =>
       _list('/employees/$employeeId/documents', employeeDocumentFromJson);
 

@@ -125,7 +125,9 @@ vergebene Bereich. Datumswerte erwarten `JJJJ-MM-TT`, Monatswerte `JJJJ-MM`.
 Diese Abläufe öffnen sich als Dialog über der Ausgangsseite und behalten dort
 ihren Entwurf oder das ausgewählte Objekt.
 
-- Kunden und Mitarbeitende anlegen oder bearbeiten, Leistungen und Kostenträger
+- Kunden und Mitarbeitende anlegen oder bearbeiten, das Foto eines Kunden
+  hochladen, ersetzen oder entfernen (Auswahl der Datei und Bestätigung der
+  Einwilligung; geöffnet über den Avatar im Kopf der Kundenseite), Leistungen und Kostenträger
   pflegen, Benutzer einladen, Rollen zuweisen und Webhooks einrichten.
 - Den CSV-Import mit Zuordnung, Vorschau und Bestätigung durchführen (S19).
 - Passwortrücksetzung anfordern oder Passwort ändern (S16), MCP-Zugang verwalten.

@@ -654,11 +654,14 @@ class _FieldVisitCardState extends State<_FieldVisitCard> {
             const SizedBox(height: 10),
             Row(
               children: [
-                Avatar(
+                Avatar.client(
+                  clientId: visit.clientId ?? '',
                   initials: initials(
                     visit.clientName.split(' ').first,
                     visit.clientName.split(' ').last,
                   ),
+                  hasPhoto: visit.clientHasPhoto && visit.clientId != null,
+                  photoVersion: visit.clientPhotoVersion,
                   size: 36,
                 ),
                 const SizedBox(width: 9),
