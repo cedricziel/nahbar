@@ -2,18 +2,151 @@
 
 package e2etest
 
-import "testing"
+import (
+	"fmt"
+	"net/http"
+	"testing"
+	"time"
+)
 
 // Story tests of the change feiertag-ungeplanter-einsatz: a series visit on a
 // public holiday under "Nicht an Feiertagen" is created as unplanned instead of
 // being dropped, and the office resolves it.
 
-const feiertagPending = "change feiertag-ungeplanter-einsatz is specified, not built"
+const (
+	ostermontag = "2027-03-29"
+	easterMonth = "2027-03"
+)
+
+// feiertagWorld is Petra's Monday series at an E2E client ("Frau Meier") that
+// skips holidays, planned as of 25 March 2027, so the visits of 22 March,
+// Ostermontag (29 March, unplanned) and 5 April exist.
+type feiertagWorld struct {
+	*planWorld
+	clientID, seriesID string
+	// marchHoursBefore is Petra's planned hours of March 2027 before the series.
+	marchHoursBefore float64
+}
+
+// easterClock is the time the API judges the planning at (X-Test-Now).
+func easterClock() string {
+	return time.Date(2027, 3, 25, 10, 0, 0, 0, time.Local).Format(time.RFC3339)
+}
+
+// newFeiertagWorld plans the series at the given hour (a quiet hour of the
+// night, so no demo series of Petra overlaps) and ends it with the test.
+func newFeiertagWorld(t *testing.T, hour int) *feiertagWorld {
+	t.Helper()
+	w := &feiertagWorld{planWorld: newPlanWorld(t)}
+	client := w.client(t)
+	w.clientID = client["id"].(string)
+	w.marchHoursBefore = w.petraMarchHours(t)
+	res := w.office.send(t, "POST", "/api/v1/assignments", map[string]any{
+		"clientId": w.clientID, "employeeId": w.petra.employeeID, "serviceTypeId": w.serviceID,
+		"pattern": "weekly", "weekdays": []int{1}, "skipHolidays": true, "validFrom": "2027-03-22",
+		"startTime": fmt.Sprintf("%02d:00", hour), "endTime": fmt.Sprintf("%02d:00", hour+1), "active": true, "notes": e2ePrefix,
+	}, map[string]string{"X-Test-Now": easterClock()})
+	if res.status != http.StatusCreated {
+		t.Fatalf("series: status %d: %s", res.status, res.body)
+	}
+	w.seriesID = res.object(t)["id"].(string)
+	t.Cleanup(func() {
+		w.office.must(t, http.StatusNoContent, "DELETE", "/api/v1/assignments/"+w.seriesID, nil)
+		for _, v := range w.clientVisits(t, w.office) {
+			if v["status"] == "planned" || v["status"] == "in_progress" {
+				w.office.must(t, http.StatusOK, "POST", "/api/v1/visits/"+v["id"].(string)+"/cancel",
+					map[string]any{"status": "missed", "reason": e2ePrefix + " cleanup"})
+			}
+		}
+	})
+	return w
+}
+
+// clientVisits lists the visits of the E2E client from 22 March to 6 April 2027.
+func (w *feiertagWorld) clientVisits(t *testing.T, s *session) []map[string]any {
+	t.Helper()
+	return s.must(t, http.StatusOK, "GET", "/api/v1/visits?clientId="+w.clientID+"&from=2027-03-22&to=2027-04-06", nil).items(t)
+}
+
+// visitOn is the visit of the client planned on the day, or nil.
+func (w *feiertagWorld) visitOn(t *testing.T, s *session, date string) map[string]any {
+	t.Helper()
+	for _, v := range w.clientVisits(t, s) {
+		if v["status"] != "cancelled" && v["plannedStart"].(string)[:10] == date {
+			return v
+		}
+	}
+	return nil
+}
+
+// unplanned is the unplanned visit of Ostermontag; the test fails without it.
+func (w *feiertagWorld) unplanned(t *testing.T) map[string]any {
+	t.Helper()
+	v := w.visitOn(t, w.office, ostermontag)
+	if v == nil || v["replanReason"] != "holiday" {
+		t.Fatalf("visit on Ostermontag = %v, want an unplanned visit (replanReason holiday)", v)
+	}
+	return v
+}
+
+func (w *feiertagWorld) resolve(t *testing.T, s *session, want int, id, action string) response {
+	t.Helper()
+	return s.send(t, "POST", "/api/v1/visits/"+id+"/resolve-unplanned", map[string]string{"action": action}, nil).expectStatus(t, want)
+}
+
+func (w *feiertagWorld) publishWeek(t *testing.T) {
+	t.Helper()
+	w.nicole.must(t, http.StatusOK, "POST", "/api/v1/schedule/publish", map[string]string{"weekStart": ostermontag})
+}
+
+// petraSees lists the visits Petra's day plan holds for the day.
+func (w *feiertagWorld) petraSees(t *testing.T, date string) []map[string]any {
+	t.Helper()
+	return w.petra.must(t, http.StatusOK, "GET", "/api/v1/visits?date="+date, nil).items(t)
+}
+
+// petraMarchHours is the planned hours of Petra in March 2027 the utilization shows.
+func (w *feiertagWorld) petraMarchHours(t *testing.T) float64 {
+	t.Helper()
+	for _, item := range w.office.must(t, http.StatusOK, "GET", "/api/v1/utilization?month="+easterMonth, nil).items(t) {
+		if item["employeeId"] == w.petra.employeeID {
+			return item["plannedHours"].(float64)
+		}
+	}
+	t.Fatalf("utilization of %s holds no row for Petra", easterMonth)
+	return 0
+}
+
+// unplannedCount is what the week of Ostermontag names in its head.
+func (w *feiertagWorld) unplannedCount(t *testing.T) float64 {
+	t.Helper()
+	out := w.nicole.must(t, http.StatusOK, "GET", "/api/v1/schedule?weekStart="+ostermontag, nil).object(t)
+	n, _ := out["unplannedCount"].(float64)
+	return n
+}
 
 // Story: planungsrhythmus: Ungeplanter Einsatz bleibt der Kraft verborgen
 func TestStoryUngeplanterEinsatzVerborgen(t *testing.T) {
-	pending(t, feiertagPending)
+	w := newFeiertagWorld(t, 1)
+	v := w.unplanned(t)
+
+	w.publishWeek(t)
+	if seen := w.petraSees(t, ostermontag); len(seen) != 0 {
+		t.Fatalf("Petra's day plan of Ostermontag holds %v, want nothing", seen)
+	}
+	if got := w.office.must(t, http.StatusOK, "GET", "/api/v1/visits/"+v["id"].(string), nil).object(t); got["publishState"] != "draft" {
+		t.Fatalf("unplanned visit is %v after publishing the week, want it left as a draft", got["publishState"])
+	}
+	// The 22nd (one hour) counts for Petra, Ostermontag does not.
+	if got, want := w.petraMarchHours(t), w.marchHoursBefore+1; got != want {
+		t.Fatalf("planned hours of Petra in March = %v, want %v (22 March only)", got, want)
+	}
+	if got := w.unplannedCount(t); got != 1 {
+		t.Fatalf("the week head counts %v unplanned visits, want 1", got)
+	}
 }
+
+const feiertagPending = "resolving an unplanned visit is built in the next change step"
 
 // Story: planungsrhythmus: Feiertagseinsatz findet statt
 func TestStoryFeiertagseinsatzFindetStatt(t *testing.T) {

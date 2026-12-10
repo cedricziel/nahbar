@@ -76,7 +76,7 @@ func (e actionEnv) substituteSuggestions(id string) (substituteSuggestionsAnswer
 		AND e.id <> $3::uuid
 		AND e.id::text <> ALL($4::text[])
 		AND NOT EXISTS (SELECT 1 FROM visits o WHERE o.tenant_id=e.tenant_id AND o.employee_id=e.id
-			AND o.id<>$8::uuid AND o.status IN ('planned','in_progress','completed')
+			AND o.id<>$8::uuid AND o.status IN ('planned','in_progress','completed') AND o.replan_reason IS NULL
 			AND o.planned_start < $7 AND o.planned_end > $6)
 		AND NOT EXISTS (SELECT 1 FROM absences a WHERE a.tenant_id=e.tenant_id AND a.employee_id=e.id
 			AND a.status='approved' AND a.start_date <= $2::date AND a.end_date >= $2::date)`

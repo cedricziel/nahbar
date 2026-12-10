@@ -97,20 +97,59 @@ func TestSeriesRunsOnTheLastFridayOfTheMonth(t *testing.T) {
 	}
 }
 
+// conflictsOf lists the days from..to (inclusive) the pattern runs on that
+// fall on a holiday the series wants to skip: the days that become unplanned.
+func conflictsOf(p seriesPattern, from, to string) string {
+	var out []string
+	for _, d := range seriesDays(p, day(from), day(to)) {
+		if seriesHolidayConflict(p, d) {
+			out = append(out, d.Format("2006-01-02"))
+		}
+	}
+	return strings.Join(out, " ")
+}
+
 // Story: planungsrhythmus: Ostermontag fällt aus
-func TestSeriesSkipsHolidaysOnRequest(t *testing.T) {
+func TestSeriesMarksAHolidayAsUnplannedInsteadOfDroppingIt(t *testing.T) {
 	p := weeklyPattern("2027-03-22", 1, "", 1)
 	p.SkipHolidays = true
-	if got, want := daysOf(p, "2027-03-22", "2027-04-06"), "2027-03-22 2027-04-05"; got != want {
-		t.Errorf("Mondays without holidays = %q, want %q (no Ostermontag, no replacement on 30 March)", got, want)
+	if got, want := daysOf(p, "2027-03-22", "2027-04-06"), "2027-03-22 2027-03-29 2027-04-05"; got != want {
+		t.Errorf("Mondays with Ostermontag = %q, want %q (Ostermontag stays, no replacement on 30 March)", got, want)
+	}
+	if got, want := conflictsOf(p, "2027-03-22", "2027-04-06"), "2027-03-29"; got != want {
+		t.Errorf("unplanned days = %q, want only Ostermontag %q", got, want)
+	}
+	p.SkipHolidays = false
+	if got := conflictsOf(p, "2027-03-22", "2027-04-06"); got != "" {
+		t.Errorf("without the option the holiday is a normal day, got unplanned %q", got)
 	}
 }
 
 // Story: planungsrhythmus: Feiertag im Monatsmuster
-func TestSeriesSkipsAHolidayInAMonthlyPattern(t *testing.T) {
+func TestSeriesMarksAHolidayInAMonthlyPatternAsUnplanned(t *testing.T) {
 	p := seriesPattern{Kind: patternMonthly, Weekday: 5, MonthOrdinal: -1, SkipHolidays: true, ValidFrom: day("2027-01-01")}
-	if got, want := daysOf(p, "2027-02-01", "2027-04-30"), "2027-02-26 2027-04-30"; got != want {
-		t.Errorf("last Friday without holidays = %q, want %q (Karfreitag, 26 March, out)", got, want)
+	if got, want := daysOf(p, "2027-02-01", "2027-04-30"), "2027-02-26 2027-03-26 2027-04-30"; got != want {
+		t.Errorf("last Friday = %q, want %q (Karfreitag, 26 March, stays)", got, want)
+	}
+	if got, want := conflictsOf(p, "2027-02-01", "2027-04-30"), "2027-03-26"; got != want {
+		t.Errorf("unplanned days = %q, want only Karfreitag %q", got, want)
+	}
+}
+
+// An unplanned day takes no weekly hours, and the series does not clash with
+// another one on it: hours and conflicts look at what binds.
+func TestUnplannedHolidayCountsNeitherInHoursNorConflicts(t *testing.T) {
+	p := weeklyPattern("2027-03-22", 1, "", 1)
+	p.SkipHolidays = true
+	if got := seriesDaysInWeek(p, day("2027-03-29")); got != 0 {
+		t.Errorf("hours days in the week of Ostermontag = %d, want 0", got)
+	}
+	if got := seriesDaysInWeek(p, day("2027-04-05")); got != 1 {
+		t.Errorf("hours days in the week after = %d, want 1", got)
+	}
+	other := weeklyPattern("2027-03-22", 1, "", 1)
+	if shared, ok := firstSharedDay(p, other); !ok || shared.Format("2006-01-02") != "2027-03-22" {
+		t.Errorf("first shared day = %v %v, want 22 March, not the unplanned Ostermontag", shared, ok)
 	}
 }
 

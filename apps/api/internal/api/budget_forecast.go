@@ -81,7 +81,7 @@ func budgetForecasts(ctx context.Context, q Querier, tenantID string, inputs map
 		       (CEIL(GREATEST(1, FLOOR(EXTRACT(EPOCH FROM (v.planned_end - v.planned_start)) / 60)) / 15.0) * 15)::int
 		FROM visits v JOIN service_types s ON s.id=v.service_type_id
 		WHERE v.tenant_id=$1 AND v.client_id::text = ANY($2) AND v.status IN ('planned','in_progress')
-		  AND v.invoice_id IS NULL AND s.category <> 'verhinderungspflege'
+		  AND `+boundVisitSQL+` AND v.invoice_id IS NULL AND s.category <> 'verhinderungspflege'
 		  AND `+forecastDayExpr+` BETWEEN $3::date AND $4::date`,
 		args, func(client string, day time.Time, cents int) {
 			shares[client].planned = append(shares[client].planned, budget.Dated{Day: day, Cents: cents})

@@ -107,11 +107,23 @@ func TestJourneyPlanungsrhythmus(t *testing.T) {
 		}
 	})
 
-	step("Ostermontag fällt aus", func(t *testing.T) {
+	step("Ostermontag wird ungeplant", func(t *testing.T) {
 		id := series(t, 11, map[string]any{"pattern": "weekly", "weekdays": []int{1}, "skipHolidays": true, "validFrom": "2027-03-22"})["id"].(string)
-		for monday, want := range map[string][]string{"2027-03-22": {"2027-03-22"}, "2027-03-29": {}, "2027-04-05": {"2027-04-05"}} {
+		for monday, want := range map[string][]string{"2027-03-22": {"2027-03-22"}, "2027-03-29": {"2027-03-29"}, "2027-04-05": {"2027-04-05"}} {
 			if got := shown(t, monday, id); !slices.Equal(got, want) {
-				t.Errorf("week of %s shows %v, want %v: no Ostermontag and no replacement", monday, got, want)
+				t.Errorf("week of %s shows %v, want %v: Ostermontag stays, no replacement on 30 March", monday, got, want)
+			}
+		}
+		for monday, want := range map[string]float64{"2027-03-22": 0, "2027-03-29": 1, "2027-04-05": 0} {
+			out := office.must(t, http.StatusOK, "GET", "/api/v1/schedule?weekStart="+monday, nil).object(t)
+			unplanned := 0.0
+			for _, a := range out["assignments"].([]any) {
+				if slot := a.(map[string]any); slot["id"] == id && slot["replanReason"] == "holiday" {
+					unplanned++
+				}
+			}
+			if count, _ := out["unplannedCount"].(float64); unplanned != want || count < want {
+				t.Errorf("week of %s marks %v of the series unplanned (unplannedCount %v), want %v", monday, unplanned, out["unplannedCount"], want)
 			}
 		}
 	})

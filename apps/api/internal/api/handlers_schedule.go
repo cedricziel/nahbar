@@ -164,7 +164,7 @@ func (s *Server) schedule(w http.ResponseWriter, r *http.Request) {
 		       COALESCE(v.status='planned' AND `+afterExitSQL("v.planned_start", "e.exit_date")+`, false),
 		       c.phone,
 		       EXISTS (SELECT 1 FROM users u WHERE u.tenant_id=c.tenant_id AND u.client_id=c.id AND u.active),
-		       v.client_informed_at IS NOT NULL, COALESCE(v.team_hint, ''), a.interval_weeks,
+		       v.client_informed_at IS NOT NULL, COALESCE(v.team_hint, ''), COALESCE(v.replan_reason, ''), a.interval_weeks,
 		       COALESCE(to_char(a.anchor_week,'YYYY-MM-DD'),''),
 		       `+patternColumnsSQL+`, `+scheduleDaySQL+`,
 		       `+partnerColumnsSQL+`
@@ -183,6 +183,10 @@ func (s *Server) schedule(w http.ResponseWriter, r *http.Request) {
 	}
 	defer rows.Close()
 	assignments := make([]ScheduleAssignment, 0, 128)
+	// The holidays the series shows on without a visit: a visit cancelled
+	// there (the office called the holiday off) takes the entry away again.
+	var virtualHolidays []int
+	var virtualHolidayDays []string
 	for rows.Next() {
 		var (
 			a                        ScheduleAssignment
@@ -192,7 +196,7 @@ func (s *Server) schedule(w http.ResponseWriter, r *http.Request) {
 		targets := append([]any{&a.ID, &a.ClientID, &a.ClientName, &a.EmployeeID, &a.ServiceTypeID,
 			&a.ServiceName, &a.Weekday, &a.StartTime, &a.EndTime, &a.Notes, &a.ValidFrom, &a.ValidTo,
 			&a.VisitID, &a.PublishState, &a.OriginalEmployeeID, &plannedStart, &plannedEnd, &a.NeedsSubstitute,
-			&a.ClientPhone, &a.ClientHasApp, &a.ClientInformed, &a.TeamHint, &a.IntervalWeeks, &a.AnchorWeek}, a.PatternFields.targets()...)
+			&a.ClientPhone, &a.ClientHasApp, &a.ClientInformed, &a.TeamHint, &a.ReplanReason, &a.IntervalWeeks, &a.AnchorWeek}, a.PatternFields.targets()...)
 		if err := rows.Scan(append(targets, &day, &a.StaffingPairID, &a.PartnerEmployeeID, &a.PartnerEmployeeName, &a.PartnerMissing)...); err != nil {
 			fail(w, http.StatusInternalServerError, "could not read schedule")
 			return
@@ -201,10 +205,16 @@ func (s *Server) schedule(w http.ResponseWriter, r *http.Request) {
 			// No visit on this day: the series shows when its pattern runs today.
 			day = truncateDay(time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, time.Local))
 			stored := Assignment{Weekday: a.Weekday, ValidFrom: a.ValidFrom, IntervalWeeks: a.IntervalWeeks, AnchorWeek: a.AnchorWeek, PatternFields: a.PatternFields}
-			if !seriesRunsOn(patternOf(stored), day) {
+			pattern := patternOf(stored)
+			if !seriesRunsOn(pattern, day) {
 				continue
 			}
 			a.Weekday = isoWeekday(day)
+			if seriesHolidayConflict(pattern, day) {
+				a.ReplanReason = replanHoliday
+				virtualHolidays = append(virtualHolidays, len(assignments))
+				virtualHolidayDays = append(virtualHolidayDays, day.Format(dayLayout))
+			}
 		}
 		if plannedStart != nil && plannedEnd != nil {
 			// A moved visit differs from its series; the visit is what happens.
@@ -217,6 +227,17 @@ func (s *Server) schedule(w http.ResponseWriter, r *http.Request) {
 		assignments = append(assignments, a)
 	}
 	rows.Close()
+	assignments, err = s.dropCalledOffHolidays(r, assignments, virtualHolidays, virtualHolidayDays)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not load schedule")
+		return
+	}
+	unplanned := 0
+	for _, a := range assignments {
+		if a.ReplanReason != "" {
+			unplanned++
+		}
+	}
 	publication, err := s.env(r).planPublication(weekStart, s.now(r))
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not load schedule")
@@ -227,7 +248,54 @@ func (s *Server) schedule(w http.ResponseWriter, r *http.Request) {
 		Employees:   employees,
 		Assignments: assignments,
 		Publication: publication,
+
+		UnplannedCount: unplanned,
 	})
+}
+
+// dropCalledOffHolidays removes the virtual unplanned entries (assignments[i]
+// for each i in indexes, on the matching day) of series that already have a
+// cancelled visit on that day.
+func (s *Server) dropCalledOffHolidays(r *http.Request, assignments []ScheduleAssignment, indexes []int, days []string) ([]ScheduleAssignment, error) {
+	if len(indexes) == 0 {
+		return assignments, nil
+	}
+	ids := make([]string, 0, len(indexes))
+	for _, i := range indexes {
+		ids = append(ids, assignments[i].ID)
+	}
+	rows, err := s.q(r).Query(r.Context(), `
+		SELECT v.assignment_id::text, to_char(`+seriesDaySQL+`, 'YYYY-MM-DD')
+		FROM visits v WHERE v.tenant_id=$1 AND v.status='cancelled' AND v.assignment_id = ANY($2::uuid[])`,
+		claimsFrom(r.Context()).TenantID, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	calledOff := map[string]bool{}
+	for rows.Next() {
+		var id, day string
+		if err := rows.Scan(&id, &day); err != nil {
+			return nil, err
+		}
+		calledOff[id+" "+day] = true
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	drop := map[int]bool{}
+	for n, i := range indexes {
+		if calledOff[assignments[i].ID+" "+days[n]] {
+			drop[i] = true
+		}
+	}
+	kept := assignments[:0]
+	for i, a := range assignments {
+		if !drop[i] {
+			kept = append(kept, a)
+		}
+	}
+	return kept, nil
 }
 
 const (
@@ -756,7 +824,7 @@ func (s *Server) absenceInSeries(r *http.Request, req assignmentRequest, pattern
 			return time.Time{}, err
 		}
 		for d := validFrom; !d.After(until); d = d.AddDate(0, 0, 1) {
-			if !d.Before(start) && !d.After(end) && seriesRunsOn(pattern, d) {
+			if !d.Before(start) && !d.After(end) && seriesBindsOn(pattern, d) {
 				return d, nil
 			}
 		}
@@ -867,15 +935,23 @@ func (s *Server) ensureVisits(r *http.Request, tenantID, assignmentID string) {
 		if suspendedByAbsence(absences, start) {
 			status, reason, by = "cancelled", absenceStatusReason, "absence"
 		}
+		// A holiday the series skips gets its visit all the same, unplanned
+		// until the office resolves it; a visit already suspended by an absence
+		// needs no decision.
+		replan := ""
+		if status == "planned" && seriesHolidayConflict(pattern, d) {
+			replan = replanHoliday
+		}
 		_, _ = s.q(r).Exec(r.Context(), `
 			INSERT INTO visits (tenant_id, assignment_id, client_id, employee_id, service_type_id,
 				planned_start, planned_end, status, status_reason, cancelled_by, cancelled_at, reviewed_at, price_cents,
-				staffing_pair_key)
+				staffing_pair_key, replan_reason)
 			VALUES ($1,$2,$3,$4,$5,$6,$7,$9,$10,$11,CASE WHEN $11='' THEN NULL ELSE now() END,
 				CASE WHEN $11='' THEN NULL ELSE now() END,service_price_at($5, $8::date),
-				CASE WHEN $12::text = '' THEN NULL ELSE md5($12::text || ':' || $8::text)::uuid END)`,
+				CASE WHEN $12::text = '' THEN NULL ELSE md5($12::text || ':' || $8::text)::uuid END,
+				NULLIF($13::text, ''))`,
 			tenantID, assignmentID, clientID, employeeID, serviceTypeID, start, end, d.Format("2006-01-02"),
-			status, reason, by, pairID)
+			status, reason, by, pairID, replan)
 	}
 	_ = c
 }

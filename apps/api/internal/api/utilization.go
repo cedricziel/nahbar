@@ -138,7 +138,7 @@ func (s *Server) utilization(w http.ResponseWriter, r *http.Request) {
 	}
 	rows, err := s.q(r).Query(r.Context(), `
 		SELECT e.id::text, e.first_name || ' ' || e.last_name, e.team, e.location, e.employment_type, e.weekly_hours, e.start_date, e.exit_date,
-		       COALESCE(SUM(CASE WHEN v.status IN ('planned','in_progress','completed')
+		       COALESCE(SUM(CASE WHEN v.status IN ('planned','in_progress','completed') AND `+boundVisitSQL+`
 		                    THEN EXTRACT(EPOCH FROM (v.planned_end-v.planned_start))/3600.0 END),0) AS planned,
 		       COALESCE(SUM(CASE WHEN v.status='completed' AND v.actual_end IS NOT NULL
 		                    THEN EXTRACT(EPOCH FROM (v.actual_end-v.actual_start))/3600.0 END),0) AS actual
@@ -275,7 +275,7 @@ func (s *Server) utilizationDrilldown(w http.ResponseWriter, r *http.Request) {
 		SELECT v.id::text, cl.first_name || ' ' || cl.last_name, st.name, v.planned_start, v.planned_end, v.status,
 		       COALESCE(EXTRACT(EPOCH FROM (v.actual_end-v.actual_start))/3600.0, 0)
 		FROM visits v JOIN clients cl ON cl.id=v.client_id JOIN service_types st ON st.id=v.service_type_id
-		WHERE v.tenant_id=$1 AND v.employee_id=$2 AND v.planned_start >= $3 AND v.planned_start < $4 AND v.status <> 'cancelled'
+		WHERE v.tenant_id=$1 AND v.employee_id=$2 AND v.planned_start >= $3 AND v.planned_start < $4 AND v.status <> 'cancelled' AND `+boundVisitSQL+`
 		ORDER BY v.planned_start`, c.TenantID, id, month, monthEnd)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not load visits")

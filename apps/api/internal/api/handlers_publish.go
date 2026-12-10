@@ -46,7 +46,7 @@ func (s *Server) publishSchedule(w http.ResponseWriter, r *http.Request) {
 		WITH target AS (
 			SELECT v.id, v.published_at IS NULL AS was_draft
 			FROM visits v JOIN employees e ON e.id=v.employee_id
-			WHERE v.tenant_id=$1 AND v.status <> 'cancelled'
+			WHERE v.tenant_id=$1 AND v.status <> 'cancelled' AND `+boundVisitSQL+`
 			  AND v.planned_start >= $2::date AND v.planned_start < $2::date + 7
 			  AND (v.published_at IS NULL OR v.changed)`+team+`
 		), upd AS (
@@ -210,6 +210,7 @@ func (e actionEnv) visitMoveConflicts(m mover, employeeID, visitID string, start
 	if err = e.Q.QueryRow(e.Ctx, `
 		SELECT count(*) FROM visits
 		WHERE tenant_id=$1 AND employee_id=$2 AND id<>$3 AND status IN ('planned','in_progress','completed')
+		  AND replan_reason IS NULL
 		  AND planned_start < $5 AND planned_end > $4`, c.TenantID, employeeID, visitID, start, end).Scan(&overlaps); err != nil {
 		return nil, nil, err
 	}
