@@ -457,7 +457,7 @@ func runListClients(tc *ToolContext, args map[string]any) (any, error) {
 		out = append(out, map[string]any{"id": id, "name": name, "careLevel": care})
 	}
 	rows.Close()
-	budgets, err := clientBudgets(tc.Ctx, tc.Q, tc.TenantID, nil)
+	budgets, err := clientBudgets(tc.Ctx, tc.Q, tc.TenantID, nil, budgetToday(), false)
 	if err != nil {
 		return nil, err
 	}
@@ -472,7 +472,7 @@ func runListClients(tc *ToolContext, args map[string]any) (any, error) {
 // unbilled visits reach 80 percent of the available Entlastungsbetrag, the
 // highest share first.
 func budgetWarningList(tc *ToolContext) ([]map[string]any, error) {
-	budgets, err := clientBudgets(tc.Ctx, tc.Q, tc.TenantID, nil)
+	budgets, err := clientBudgets(tc.Ctx, tc.Q, tc.TenantID, nil, budgetToday(), false)
 	if err != nil {
 		return nil, err
 	}
