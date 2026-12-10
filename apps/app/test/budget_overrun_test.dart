@@ -136,7 +136,7 @@ void main() {
     final live = _live(budgetCents: budgetCents);
     addTearDown(live.state.dispose);
     await tester.runAsync(() => live.state.connect('office@matthias.de', 'pw'));
-    tester.view.physicalSize = Size(width, 1600);
+    tester.view.physicalSize = Size(width, 3200);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
@@ -217,7 +217,6 @@ void main() {
           width: width,
         );
 
-        await tester.ensureVisible(find.text('Freigeben').first);
         await tester.tap(find.text('Freigeben').first);
         await tester.pumpAndSettle();
         expect(find.text('Budget überschritten'), findsOneWidget);

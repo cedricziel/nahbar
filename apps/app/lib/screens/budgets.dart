@@ -6,12 +6,17 @@ import '../budget_overrun.dart';
 import '../csv_export.dart';
 import '../download.dart';
 import '../models.dart';
+import '../nahbar_table.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
 class BudgetsPage extends StatefulWidget {
-  const BudgetsPage({super.key, this.state});
+  const BudgetsPage({super.key, this.state, this.clientId});
   final AppState? state;
+
+  /// Narrows the table to one client, as the budget card of the client page
+  /// asks for it.
+  final String? clientId;
 
   @override
   State<BudgetsPage> createState() => _BudgetsPageState();
@@ -19,8 +24,15 @@ class BudgetsPage extends StatefulWidget {
 
 class _BudgetsPageState extends State<BudgetsPage> {
   bool _onlyWarnings = false;
+  late String? _clientId = widget.clientId;
 
   AppState get _state => widget.state ?? appState;
+
+  @override
+  void didUpdateWidget(BudgetsPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.clientId != oldWidget.clientId) _clientId = widget.clientId;
+  }
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -28,11 +40,150 @@ class _BudgetsPageState extends State<BudgetsPage> {
     builder: (context, _) => _build(context),
   );
 
+  List<NahbarTableColumn<Client>> get _columns => [
+    NahbarTableColumn(
+      id: 'client',
+      label: 'Kunde',
+      flex: 3,
+      compare: (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+      cell: (context, c) => Row(
+        children: [
+          Avatar(initials: initials(c.firstName, c.lastName), size: 30),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  c.name,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.label.copyWith(color: NahbarColors.ink),
+                ),
+                Text(
+                  'geb. ${dateDe(c.birthDate)} · ${c.age} Jahre',
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.small,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+    NahbarTableColumn(
+      id: 'careLevel',
+      label: 'Pflegegrad',
+      compare: (a, b) => a.careLevel.compareTo(b.careLevel),
+      cell: (context, c) => CareLevelChip(c.careLevel),
+    ),
+    NahbarTableColumn(
+      id: 'accrued',
+      label: 'Anspruch',
+      compare: (a, b) =>
+          a.account.accruedCents.compareTo(b.account.accruedCents),
+      cell: (context, c) => Text(euro(c.account.accruedCents)),
+    ),
+    NahbarTableColumn(
+      id: 'billed',
+      label: 'Abgerechnet',
+      compare: (a, b) => a.account.billedCents.compareTo(b.account.billedCents),
+      cell: (context, c) => Text(euro(c.account.billedCents)),
+    ),
+    NahbarTableColumn(
+      id: 'carryOver',
+      label: 'Übertrag',
+      compare: (a, b) => a.account.carryOverRemainingCents.compareTo(
+        b.account.carryOverRemainingCents,
+      ),
+      cell: (context, c) => Tooltip(
+        message: c.account.carryOverNotice ?? 'Kein Übertrag',
+        child: Text(euro(c.account.carryOverRemainingCents)),
+      ),
+    ),
+    NahbarTableColumn(
+      id: 'available',
+      label: 'Verfügbar',
+      compare: (a, b) =>
+          a.account.availableCents.compareTo(b.account.availableCents),
+      cell: (context, c) => Text(
+        euro(c.account.availableCents),
+        style: AppText.label.copyWith(color: _budgetColor(c)),
+      ),
+    ),
+    NahbarTableColumn(
+      id: 'used',
+      label: 'Offen',
+      flex: 2,
+      compare: (a, b) => a.budgetPercent.compareTo(b.budgetPercent),
+      cell: (context, c) => Row(
+        children: [
+          SizedBox(
+            width: 70,
+            child: SoftProgress(
+              value: c.budgetPercent,
+              color: _budgetColor(c),
+              height: 6,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Flexible(
+            child: Text(
+              '${euro(c.usedCents)} · ${c.budgetPercent.toStringAsFixed(0)} %',
+              overflow: TextOverflow.ellipsis,
+              style: AppText.label.copyWith(color: _budgetColor(c)),
+            ),
+          ),
+        ],
+      ),
+    ),
+    NahbarTableColumn(
+      id: 'forecast',
+      label: 'Prognose Jahresende',
+      compare: (a, b) => _restOf(a).compareTo(_restOf(b)),
+      filterValue: (c) => switch (c.account.forecast) {
+        null => 'none',
+        final f when f.falls => 'short',
+        _ => 'ok',
+      },
+      filterOptions: const {
+        'short': 'reicht nicht bis Jahresende',
+        'ok': 'reicht bis Jahresende',
+        'none': 'ohne Prognose',
+      },
+      cell: (context, c) => switch (c.account.forecast) {
+        null => const Text('–'),
+        final f => Text(
+          euroSigned(f.restCents),
+          style: AppText.label.copyWith(
+            color: f.falls ? NahbarColors.rose : NahbarColors.ink,
+          ),
+        ),
+      },
+    ),
+    NahbarTableColumn(
+      id: 'exhaustedOn',
+      label: 'ausgeschöpft am',
+      compare: (a, b) => _exhaustedOf(a).compareTo(_exhaustedOf(b)),
+      cell: (context, c) => Text(switch (c.account.forecast?.exhaustedOn) {
+        final day? => dateDe(day),
+        null => '–',
+      }),
+    ),
+    NahbarTableColumn(
+      id: 'status',
+      label: 'Status',
+      cell: (context, c) => StatusChip(c.budgetLabel, _budgetColor(c)),
+    ),
+    NahbarTableColumn(
+      id: 'release',
+      label: '',
+      width: 90,
+      cell: (context, c) => _ReleaseButton(client: c, state: _state),
+    ),
+  ];
+
   Widget _build(BuildContext context) {
     final active = _state.clients.where((c) => c.status == 'active').toList();
-    final visible = _onlyWarnings
-        ? active.where((c) => c.budgetPercent >= 80).toList()
-        : active;
     final year = DateTime.now().year;
     final totalAvailable = active.fold<int>(
       0,
@@ -49,10 +200,43 @@ class _BudgetsPageState extends State<BudgetsPage> {
     final totalUsed = active.fold<int>(0, (s, c) => s + c.usedCents);
     final warnings = active.where((c) => c.budgetPercent >= 80).toList();
     final rates = _rates(active);
+    final selected = active.where((c) => c.id == _clientId).firstOrNull;
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
-      child: Column(
+    return NahbarTable<Client>(
+      columns: _columns,
+      rows: active,
+      title: 'Kundenbudgets',
+      subtitle:
+          'Anspruch ab Leistungsbeginn · Übertrag bis 30.06. des Folgejahres',
+      minTableWidth: 1180,
+      empty: EmptyState(
+        icon: Icons.account_balance_wallet_outlined,
+        title: _onlyWarnings ? 'Keine Warnungen.' : 'Keine Kunden gefunden.',
+        message: _onlyWarnings
+            ? 'Alle Budgets sind im grünen Bereich.'
+            : 'Ändere die Filter oder setze sie zurück.',
+      ),
+      pageFilters: [
+        StatusChip.filter(
+          'Nur Warnungen',
+          NahbarColors.rose,
+          selected: _onlyWarnings,
+          onSelected: (v) => setState(() => _onlyWarnings = v),
+        ),
+        if (selected != null)
+          InputChip(
+            label: Text('Kunde: ${selected.name}'),
+            deleteButtonTooltipMessage: 'Kunde zurücksetzen',
+            onDeleted: () => setState(() => _clientId = null),
+          ),
+      ],
+      pageFilter: (c) =>
+          (!_onlyWarnings || c.budgetPercent >= 80) &&
+          (_clientId == null || c.id == _clientId),
+      export: _budgetsCsv,
+      summary: _summary,
+      onRowTap: (context, c) => context.push('/clients/${c.id}'),
+      headerBuilder: (context, rows, export) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           PageHeader(
@@ -60,10 +244,7 @@ class _BudgetsPageState extends State<BudgetsPage> {
             subtitle:
                 'Jahreskonto $year · Entlastungsbetrag und Verhinderungspflege im Blick',
             actions: [
-              ExportButton(
-                state: _state,
-                file: visible.isEmpty ? null : () => _budgetsCsv(visible),
-              ),
+              ?export,
               FilledButton.icon(
                 onPressed: _state.connected || active.isEmpty
                     ? null
@@ -122,144 +303,99 @@ class _BudgetsPageState extends State<BudgetsPage> {
               ),
             ],
           ),
-          const SizedBox(height: 16),
-          SectionCard(
-            title: 'Kundenbudgets',
-            table: true,
-            tableMinWidth: 1180,
-            mobileChild: _MobileBudgetList(clients: visible, state: _state),
-            subtitle: 'Anspruch ab Leistungsbeginn · Übertrag bis 30.06. des Folgejahres',
-            action: Row(
-              children: [
-                StatusChip.filter(
-                  'Nur Warnungen',
-                  NahbarColors.rose,
-                  selected: _onlyWarnings,
-                  onSelected: (v) => setState(() => _onlyWarnings = v),
-                ),
-                const SizedBox(width: 8),
-                const StatusChip('80 %', NahbarColors.amber),
-                const SizedBox(width: 6),
-                const StatusChip('100 %', NahbarColors.rose),
-              ],
-            ),
-            child: Column(
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 9,
-                  ),
-                  decoration: BoxDecoration(
-                    color: NahbarColors.paper,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Row(
-                    children: [
-                      Cell(Text('KUNDE', style: AppText.label), flex: 3),
-                      Cell(Text('PFLEGEGRAD', style: AppText.label)),
-                      Cell(Text('ANSPRUCH', style: AppText.label)),
-                      Cell(Text('ABGERECHNET', style: AppText.label)),
-                      Cell(Text('ÜBERTRAG', style: AppText.label)),
-                      Cell(Text('VERFÜGBAR', style: AppText.label)),
-                      Cell(Text('OFFEN', style: AppText.label), flex: 2),
-                      Cell(Text('STATUS', style: AppText.label)),
-                      SizedBox(width: 90),
-                    ],
-                  ),
-                ),
-                for (final c in visible) _BudgetRow(client: c, state: _state),
-                if (visible.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.all(30),
-                    child: Text(
-                      'Keine Warnungen – alle Budgets im grünen Bereich.',
-                      style: AppText.small,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final wide = constraints.maxWidth > 1000;
-              final rules = SectionCard(
-                title: 'Budgetregeln',
-                subtitle:
-                    'Beträge mit Gültigkeitsdatum, pro Kunde überschreibbar',
-                child: Column(
-                  children: [
-                    _RuleTile(
-                      icon: Icons.euro_outlined,
-                      title: 'Entlastungsbetrag',
-                      value: '${euro(rates.monthly, precise: true)} / Monat',
-                      detail:
-                          '§ 45b SGB XI · Übertrag bis 30.06. des Folgejahres',
-                      color: NahbarColors.teal,
-                    ),
-                    _RuleTile(
-                      icon: Icons.shield_outlined,
-                      title: 'Verhinderungspflege',
-                      value: rates.respite > 0
-                          ? '${euro(rates.respite, precise: true)} / Jahr'
-                          : 'ab Pflegegrad 2',
-                      detail: '§ 42a SGB XI · Gemeinsamer Jahresbetrag',
-                      color: NahbarColors.violet,
-                    ),
-                    _RuleTile(
-                      icon: Icons.warning_amber_outlined,
-                      title: 'Warnschwellen',
-                      value: '80 % / 100 %',
-                      detail: 'Offenes gegen Verfügbares; darüber nur mit Freigabe durch PDL oder Büro',
-                      color: NahbarColors.amber,
-                    ),
-                  ],
-                ),
-              );
-              final releases = SectionCard(
-                title: 'Letzte Freigaben',
-                subtitle: 'Überschreitungen mit Begründung',
-                child: Column(
-                  children: [
-                    _ReleaseRow(
-                      client: 'Elisabeth Hoffmann',
-                      amount: 15100,
-                      reason: 'Zusätzliche Begleitung',
-                      state: 'Freigegeben',
-                    ),
-                    _ReleaseRow(
-                      client: 'Hannelore Braun',
-                      amount: 12000,
-                      reason: 'Vertretung nach Krankheit',
-                      state: 'Freigegeben',
-                    ),
-                    _ReleaseRow(
-                      client: 'Peter Neumann',
-                      amount: 17400,
-                      reason: 'Verhinderungspflege',
-                      state: 'Prüfung offen',
-                    ),
-                  ],
-                ),
-              );
-              if (!wide)
-                return Column(
-                  children: [rules, const SizedBox(height: 16), releases],
-                );
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(child: rules),
-                  const SizedBox(width: 16),
-                  Expanded(child: releases),
-                ],
-              );
-            },
-          ),
+          const SizedBox(height: AppSpacing.lg),
         ],
       ),
+      footer: _footer(rates),
     );
+  }
+
+  Widget _footer(({int monthly, int respite}) rates) => LayoutBuilder(
+    builder: (context, constraints) {
+      final wide = constraints.maxWidth > 1000;
+      final rules = SectionCard(
+        title: 'Budgetregeln',
+        subtitle: 'Beträge mit Gültigkeitsdatum, pro Kunde überschreibbar',
+        child: Column(
+          children: [
+            _RuleTile(
+              icon: Icons.euro_outlined,
+              title: 'Entlastungsbetrag',
+              value: '${euro(rates.monthly, precise: true)} / Monat',
+              detail: '§ 45b SGB XI · Übertrag bis 30.06. des Folgejahres',
+              color: NahbarColors.teal,
+            ),
+            _RuleTile(
+              icon: Icons.shield_outlined,
+              title: 'Verhinderungspflege',
+              value: rates.respite > 0
+                  ? '${euro(rates.respite, precise: true)} / Jahr'
+                  : 'ab Pflegegrad 2',
+              detail: '§ 42a SGB XI · Gemeinsamer Jahresbetrag',
+              color: NahbarColors.violet,
+            ),
+            _RuleTile(
+              icon: Icons.warning_amber_outlined,
+              title: 'Warnschwellen',
+              value: '80 % / 100 %',
+              detail: 'Offenes gegen Verfügbares; darüber nur mit Freigabe durch PDL oder Büro',
+              color: NahbarColors.amber,
+            ),
+          ],
+        ),
+      );
+      final releases = SectionCard(
+        title: 'Letzte Freigaben',
+        subtitle: 'Überschreitungen mit Begründung',
+        child: Column(
+          children: [
+            _ReleaseRow(
+              client: 'Elisabeth Hoffmann',
+              amount: 15100,
+              reason: 'Zusätzliche Begleitung',
+              state: 'Freigegeben',
+            ),
+            _ReleaseRow(
+              client: 'Hannelore Braun',
+              amount: 12000,
+              reason: 'Vertretung nach Krankheit',
+              state: 'Freigegeben',
+            ),
+            _ReleaseRow(
+              client: 'Peter Neumann',
+              amount: 17400,
+              reason: 'Verhinderungspflege',
+              state: 'Prüfung offen',
+            ),
+          ],
+        ),
+      );
+      if (!wide) {
+        return Column(children: [rules, const SizedBox(height: 16), releases]);
+      }
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: rules),
+          const SizedBox(width: 16),
+          Expanded(child: releases),
+        ],
+      );
+    },
+  );
+
+  List<String> _summary(List<Client> rows) {
+    final forecasts = [
+      for (final c in rows)
+        if (c.account.forecast case final f?) f,
+    ];
+    final short = forecasts.where((f) => f.falls).length;
+    return [
+      kunden(rows.length),
+      'Verfügbar: ${euro(rows.fold<int>(0, (s, c) => s + c.account.availableCents))}',
+      'Prognose Jahresende: ${euroSigned(forecasts.fold<int>(0, (s, f) => s + f.restCents))}',
+      '$short reichen nicht bis Jahresende',
+    ];
   }
 
   void _showRelease(BuildContext context) {
@@ -322,131 +458,6 @@ class _BudgetsPageState extends State<BudgetsPage> {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _BudgetRow extends StatelessWidget {
-  const _BudgetRow({required this.client, required this.state});
-  final Client client;
-  final AppState state;
-
-  @override
-  Widget build(BuildContext context) {
-    final account = client.account;
-    final color = client.budgetPercent >= 100
-        ? NahbarColors.rose
-        : client.budgetPercent >= 80
-        ? NahbarColors.amber
-        : NahbarColors.teal;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: NahbarColors.border)),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            flex: 3,
-            child: Row(
-              children: [
-                Avatar(
-                  initials: initials(client.firstName, client.lastName),
-                  size: 30,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        client.name,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      Text(
-                        'geb. ${dateDe(client.birthDate)} · ${client.age} Jahre',
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 10.5,
-                          color: NahbarColors.muted,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Cell(CareLevelChip(client.careLevel)),
-          Cell(
-            Text(
-              euro(account.accruedCents),
-              style: const TextStyle(fontSize: 12),
-            ),
-          ),
-          Cell(
-            Text(
-              euro(account.billedCents),
-              style: const TextStyle(fontSize: 12),
-            ),
-          ),
-          Cell(
-            Tooltip(
-              message: account.carryOverNotice ?? 'Kein Übertrag',
-              child: Text(
-                euro(account.carryOverRemainingCents),
-                style: const TextStyle(fontSize: 12),
-              ),
-            ),
-          ),
-          Cell(
-            Text(
-              euro(account.availableCents),
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: color,
-              ),
-            ),
-          ),
-          Expanded(
-            flex: 2,
-            child: Row(
-              children: [
-                SizedBox(
-                  width: 70,
-                  child: SoftProgress(
-                    value: client.budgetPercent,
-                    color: color,
-                    height: 6,
-                  ),
-                ),
-                const SizedBox(width: 7),
-                Flexible(
-                  child: Text(
-                    '${euro(client.usedCents)} · ${client.budgetPercent.toStringAsFixed(0)} %',
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w700,
-                      color: color,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Cell(StatusChip(client.budgetLabel, color)),
-          SizedBox(
-            width: 90,
-            child: _ReleaseButton(client: client, state: state),
-          ),
-        ],
       ),
     );
   }
@@ -605,6 +616,8 @@ Download _budgetsCsv(List<Client> clients) => csvDownload('budgets', [
       'Verbraucht (€)',
       'Rest (€)',
       'Auslastung (%)',
+      'Prognose Jahresende (€)',
+      'Ausgeschöpft am',
       'Status',
     ],
     [
@@ -616,105 +629,32 @@ Download _budgetsCsv(List<Client> clients) => csvDownload('budgets', [
           CsvNumber.cents(c.usedCents),
           CsvNumber.cents(c.remainingCents),
           CsvNumber(c.budgetPercent, 0),
+          if (c.account.forecast case final f?)
+            CsvNumber.cents(f.restCents)
+          else
+            '',
+          if (c.account.forecast?.exhaustedOn case final day?)
+            dateDe(day)
+          else
+            '',
           c.budgetLabel,
         ],
     ],
   ),
 ]);
 
-class _MobileBudgetList extends StatelessWidget {
-  const _MobileBudgetList({required this.clients, required this.state});
-  final List<Client> clients;
-  final AppState state;
+Color _budgetColor(Client c) => c.budgetPercent >= 100
+    ? NahbarColors.rose
+    : c.budgetPercent >= 80
+    ? NahbarColors.amber
+    : NahbarColors.teal;
 
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        for (final c in clients)
-          MobileCard(
-            onTap: () => context.push('/clients/${c.id}'),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            c.name,
-                            style: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          Text(
-                            'geb. ${dateDe(c.birthDate)} · ${c.age} Jahre',
-                            style: AppText.small,
-                          ),
-                        ],
-                      ),
-                    ),
-                    CareLevelChip(c.careLevel),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        '${euro(c.usedCents)} offen · ${euro(c.account.availableCents)} verfügbar',
-                        style: const TextStyle(fontSize: 11.5),
-                      ),
-                    ),
-                    const Spacer(),
-                    Text(
-                      '${c.budgetPercent.toStringAsFixed(0)} %',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                        color: c.budgetPercent >= 80
-                            ? NahbarColors.amber
-                            : NahbarColors.teal,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 5),
-                SoftProgress(
-                  value: c.budgetPercent,
-                  color: c.budgetPercent >= 80
-                      ? NahbarColors.amber
-                      : NahbarColors.teal,
-                  height: 5,
-                ),
-                const SizedBox(height: 5),
-                Text(
-                  'Anspruch ${euro(c.account.accruedCents)} · abgerechnet ${euro(c.account.billedCents)}',
-                  style: AppText.small,
-                ),
-                if (c.account.carryOverNotice case final notice?)
-                  Text(
-                    notice,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: NahbarColors.amber,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: _ReleaseButton(client: c, state: state),
-                ),
-              ],
-            ),
-          ),
-      ],
-    );
-  }
-}
+/// Sorts clients without a forecast after those with one.
+int _restOf(Client c) => c.account.forecast?.restCents ?? 1 << 40;
+
+/// Sorts clients that are not exhausted after the earliest day.
+int _exhaustedOf(Client c) =>
+    c.account.forecast?.exhaustedOn?.millisecondsSinceEpoch ?? 1 << 60;
 
 /// Issues the client's draft invoice that exceeds the budget, after the
 /// overrun is confirmed; hidden when there is no such draft.

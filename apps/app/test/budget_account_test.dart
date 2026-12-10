@@ -89,18 +89,10 @@ void main() {
       final state = await _state(tester, 'office');
       await _pump(tester, width, BudgetsPage(state: state));
 
-      expect(find.text('Abgerechnet'), findsOne);
+      expect(find.text('Abgerechnet'), findsWidgets);
       expect(find.textContaining(euro(21800)), findsWidgets);
-      if (width < 760) {
-        expect(find.text(_notice), findsOne);
-        expect(
-          find.text('Anspruch ${euro(39300)} · abgerechnet ${euro(26200)}'),
-          findsOne,
-        );
-      } else {
-        expect(find.text('ÜBERTRAG'), findsOne);
-        expect(find.byTooltip(_notice), findsOne);
-      }
+      expect(find.byTooltip(_notice), findsOne);
+      expect(find.text(width < 760 ? 'Übertrag' : 'ÜBERTRAG'), findsWidgets);
       expect(find.text('${_eur(353900)} / Jahr'), findsOne);
       expect(tester.takeException(), isNull);
     });
