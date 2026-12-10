@@ -19,5 +19,5 @@ Jeder Test entsteht zuerst rot und wird mit dem Verhalten grün.
 
 ## 3. Verifikation und Auslieferung
 
-- [ ] 3.1 `verify`-Skill (Security-, E2E- und Story-Suite), `flutter analyze --no-fatal-infos`, `flutter test` und `openspec validate --all` bestehen; `make score` zeigt keinen Rückgang
+- [x] 3.1 `verify`-Skill (Security-, E2E- und Story-Suite), `flutter analyze --no-fatal-infos`, `flutter test` und `openspec validate --all` bestehen; `make score` zeigt keinen Rückgang
 - [ ] 3.2 Deploy auf Hive durch den Orchestrator und URL melden (https://nahbar.58lab.org)
