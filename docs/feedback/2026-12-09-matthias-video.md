@@ -246,17 +246,31 @@ Leistung nach § 45b vereinbart? (F4.1)
 
 > Antwort: Aktuell 5 €; die Pflegekasse zahlt sie mit.
 
+> Nachtrag (über Cedric): Wohnen zwei Kunden im selben Haushalt, etwa ein
+> Ehepaar, betreut eine Kraft beide nacheinander. Der erste Kunde zahlt die
+> volle Pauschale von 5 €, für den zweiten legt Matthias den Betrag von Hand
+> fest. „Das ist quasi eine abweichende Vereinbarung dann.“ Umgesetzt im
+> Change `anfahrtspauschale-abweichend`.
+
 **A9** Fällt sie bei Doppelbesetzung einmal je Einsatz oder je Kraft an?
 Vorschlag: einmal je Einsatz. Fällt sie bei kurzfristiger Absage an?
 Vorschlag: nein. (F4.2, F4.3)
 
 > Antwort: Rückfrage: „Was meinst du?“ Frage neu stellen.
 
+> Antwort auf R1: Bei Doppelbesetzung zweimal, je Kraft, weil beide anfahren.
+> Bei kurzfristiger Absage wird der Einsatz voll berechnet, und die
+> Anfahrtspauschale kommt dazu. Umgesetzt in den Changes
+> `anfahrtspauschale-abweichend` und `ausfall-volle-berechnung`.
+
 **A10** Eine deaktivierte Leistung, die noch als Anfahrt an einer anderen hängt,
 wird weiter abgerechnet. Soll das so bleiben, oder soll Nahbar die
 Deaktivierung verweigern? Vorschlag: so lassen. (F4.4)
 
 > Antwort: Rückfrage: „?“ Frage neu stellen.
+
+> Antwort auf R2: Kommt bei Matthias nicht vor; Verhalten bleibt (Zusatz wird
+> weiter berechnet).
 
 ### Leistungsnachweis und Rechnungen
 
@@ -272,6 +286,9 @@ Steuerberatung, dass der Übertrag nicht noch einmal als Erlös gebucht wird?
 (F7.1, F7.2)
 
 > Antwort: Rückfrage: „?“ Frage neu stellen.
+
+> Antwort auf R3: Passt so, auch bei Pflegekassen. Die Steuerberatung
+> bestätigt, dass der Übertrag nicht erneut als Erlös gebucht wird.
 
 **A13** Brauchen Sie die Mahnsperre auch für einen ganzen Kunden oder
 Kostenträger, nicht nur je Rechnung? Vorschlag: nur je Rechnung. (F7.3)
@@ -391,6 +408,10 @@ Bedarf trotzdem decken? Vorschlag: ja.
 
 > Antwort: Rückfrage: „hä?“ Frage neu stellen.
 
+> Antwort auf R5: Es gibt praktisch nur eine Zeitleistung, Unterstützung im
+> Alltag. Die Frage stellt sich nicht; das Verhalten bleibt (jede Serie deckt
+> den Bedarf, unabhängig von der Leistung).
+
 **A33** Reicht in der Feld-App die Dauer in Minuten („150 Min.“), oder lieber
 „2 Std. 30 Min.“? Vorschlag: Minuten.
 
@@ -398,25 +419,27 @@ Bedarf trotzdem decken? Vorschlag: ja.
 
 ## Rückfragen, zweite Runde
 
-Fünf Antworten waren Rückfragen. Hier sind die Fragen einfacher gestellt.
+Fünf Antworten waren Rückfragen. Hier sind die Fragen einfacher gestellt. R1, R2, R3 und R5 sind beantwortet.
 
 **R1 (zu A9)** Zwei Kräfte besuchen einen Kunden gemeinsam. Berechnet Nahbar
 die Anfahrt von 5 € einmal oder zweimal? Und: Der Kunde sagt kurzfristig ab,
 die Kraft ist schon unterwegs. Berechnet Nahbar dann die 5 €?
 
-> Antwort:
+> Antwort: Zweimal, je Kraft. Bei kurzfristiger Absage volle Berechnung des
+> Einsatzes plus Anfahrtspauschale. Beantwortet, siehe A9.
 
 **R2 (zu A10)** Sie schalten im Leistungskatalog die Leistung „Anfahrt“ ab.
 Soll sie danach trotzdem automatisch an Einsätzen „Unterstützung im Alltag“
 erscheinen und abgerechnet werden?
 
-> Antwort:
+> Antwort: Kommt bei Matthias nicht vor; Verhalten bleibt. Beantwortet, siehe A10.
 
 **R3 (zu A12)** Eine Rechnung über 100 € wird nur mit 80 € bezahlt. Was soll
 mit den 20 € passieren: auf dieser Rechnung offen lassen und mahnen, oder auf
 die nächste Monatsrechnung übernehmen?
 
-> Antwort:
+> Antwort: Passt so, auch bei Pflegekassen; der Rest geht auf die nächste
+> Rechnung. Beantwortet, siehe A12.
 
 **R4 (zu A31)** In Nahbar lässt sich das Modul Abrechnung pro Betrieb
 abschalten; dann fehlt auch der Menüpunkt „Rechnungen“. Ist das für Sie
@@ -428,4 +451,4 @@ egal, weil Sie das Modul immer nutzen?
 pro Woche“. Das Büro plant einen Einsatz mit einer anderen Leistung, zum
 Beispiel Begleitung. Zählt dieser Einsatz für den Bedarf mit?
 
-> Antwort:
+> Antwort: Stellt sich nicht; das Verhalten bleibt. Beantwortet, siehe A32.
