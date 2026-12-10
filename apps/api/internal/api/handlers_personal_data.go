@@ -108,6 +108,8 @@ var exportSections = map[erasure.Kind][]exportSection{
 			FROM care_proofs p WHERE p.tenant_id=$1 AND p.client_id=$2`},
 		{"dokumente.json", `SELECT COALESCE(jsonb_agg(to_jsonb(d) - 'data' ORDER BY d.created_at, d.id), '[]')
 			FROM client_documents d WHERE d.tenant_id=$1 AND d.client_id=$2`},
+		{"foto.json", `SELECT COALESCE(to_jsonb(f) - 'data' - 'tenant_id', '{}'::jsonb)
+			FROM (SELECT 1) one LEFT JOIN client_photos f ON f.tenant_id=$1 AND f.client_id=$2`},
 		{"anhaenge.json", `SELECT COALESCE(jsonb_agg(to_jsonb(a) - 'data' ORDER BY a.created_at, a.id), '[]')
 			FROM visit_attachments a JOIN visits v ON v.id=a.visit_id WHERE a.tenant_id=$1 AND v.client_id=$2`},
 		{"zugaenge.json", loginsJSON("client_id")},
@@ -156,6 +158,7 @@ personalangaben.json  Personalangaben einer Kraft (nur für Zugänge mit Recht a
 hinweise.json   Hinweise, die an die Anmeldungen der Person zugestellt wurden.
 protokoll.json  Audit-Einträge zur Person und zu ihren Datensätzen.
 dokumente/      Vertragsdokumente.
+foto/           Das Foto der Person, falls eines gespeichert ist.
 anhaenge/       Fotos und Sprachmemos der Einsätze, je Einsatz ein Ordner.
 unterschriften/ Unterschriften auf den Leistungsnachweisen, je Einsatz und je Monat.
 `
@@ -220,12 +223,14 @@ func (s *Server) exportPersonalData(kind erasure.Kind) http.HandlerFunc {
 	}
 }
 
-// exportClientFiles adds the contract documents, visit photos, voice memos
-// and signatures. Stored filenames are reduced to their base name.
+// exportClientFiles adds the contract documents, the client's photo, visit
+// photos, voice memos and signatures. Stored filenames are reduced to their base name.
 func (s *Server) exportClientFiles(r *http.Request, clientID string, add func(string, []byte) error) error {
 	return s.exportQueryFiles(r, clientID, add,
 		`SELECT 'dokumente/' || id::text || '-', filename, data FROM client_documents
 		 WHERE tenant_id=$1 AND client_id=$2 ORDER BY created_at, id`,
+		`SELECT 'foto/' || id::text || '-', 'foto.' || CASE content_type WHEN 'image/png' THEN 'png' ELSE 'jpg' END, data
+		 FROM client_photos WHERE tenant_id=$1 AND client_id=$2`,
 		`SELECT 'anhaenge/' || a.visit_id::text || '/' || a.id::text || '-', a.filename, a.data
 		 FROM visit_attachments a JOIN visits v ON v.id=a.visit_id
 		 WHERE a.tenant_id=$1 AND v.client_id=$2 ORDER BY a.created_at, a.id`,

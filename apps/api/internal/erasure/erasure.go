@@ -347,13 +347,15 @@ func archive(ctx context.Context, db DB, tenantID string, p Plan, now time.Time)
 			deleteNotices(tenantID, p),
 			scrubAbsenceAudit(p),
 			q(`DELETE FROM client_absences WHERE tenant_id=$1 AND client_id=$2`, tenantID, p.ID),
+			// The photo rests on the client's consent, which no retention duty outlasts.
+			q(`DELETE FROM client_photos WHERE tenant_id=$1 AND client_id=$2`, tenantID, p.ID),
 			q(`SELECT erase_logins($1::uuid, NULL)`, p.ID),
 			rows.scrub(tenantID, "client", withIntake("phone", "email", "notes", "care_hints", "contacts",
 				"care_visits", "care_interval_weeks", "care_minutes", "care_staff", "care_service_type_id",
 				"care_pattern", "care_weekdays", "care_daily_kind", "care_interval_days", "care_month_ordinal", "care_weekday", "care_skip_holidays")...),
 			rows.scrub(tenantID, "assignment", "notes"),
 			rows.scrub(tenantID, "visit", "team_hint"),
-		}, append(rows.forget(tenantID, "invoice", "invoice_line", "client_absence"), rows.loginsErased(tenantID)...)...)...)
+		}, append(rows.forget(tenantID, "invoice", "invoice_line", "client_absence", "client_photo"), rows.loginsErased(tenantID)...)...)...)
 	}
 	return run(ctx, db, append([]stmt{
 		q(`UPDATE employees SET archived_at=$3, active=false, email='', phone='', qualifications='[]', contract_end=NULL
