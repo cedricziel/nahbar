@@ -231,7 +231,13 @@ Feiertag ersatzlos aus? Vorschlag: ja. (F2.2, F2.3)
 Preiskategorie, „Leistung berechnen“ oder „Keine Folgeverordnung“? Soll der
 Kundenimport „werktags“, „täglich“ und „monatlich“ verstehen? (F3)
 
-> Antwort: offen.
+> Antwort zum Feld „Einsatz“: „Das Feld Einsatz steuert im Prinzip eine
+> Zuordnung zwischen Mitarbeiter und Klient, damit man sagen kann: morgens
+> Mitarbeiter X, abends Mitarbeiter Y. Das wird dann über diese Einsätze
+> gesteuert.“ Umgesetzt als Spec `bedarf-einsaetze`.
+>
+> Noch offen: Preiskategorie, „Leistung berechnen“, „Keine Folgeverordnung“
+> und die Frage zum Kundenimport.
 
 ### Anfahrtspauschale
 
