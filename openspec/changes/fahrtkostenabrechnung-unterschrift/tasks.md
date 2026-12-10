@@ -13,8 +13,8 @@ Jeder Test wird zuerst rot geschrieben und läuft in CI.
 
 ## 2. App
 
-- [ ] 2.1 Karte „Fahrtkosten unterschreiben“ in der Feld-App mit Fahrten, Summen und dem vorhandenen Unterschriftenfeld, Offline-Warteschlange; Verifikation: Widget-Test bei 320 px, Test der Warteschlange für „Unterschrift ohne Netz“
-- [ ] 2.2 Spalte und Filter „Unterschrift“ in der gemeinsamen Tabelle der Fahrtkostenseite; Verifikation: Widget-Test bei 1280 px
+- [x] 2.1 Karte „Fahrtkosten unterschreiben“ in der Feld-App mit Fahrten, Summen und dem vorhandenen Unterschriftenfeld, Offline-Warteschlange; Verifikation: Widget-Test bei 320 px, Test der Warteschlange für „Unterschrift ohne Netz“
+- [x] 2.2 Spalte und Filter „Unterschrift“ in der gemeinsamen Tabelle der Fahrtkostenseite; Verifikation: Widget-Test bei 1280 px
 
 ## 3. Verifikation und Auslieferung
 

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../models.dart' show monthDe;
 import '../app_state.dart';
 import '../offline_queue.dart';
 import '../theme.dart';
@@ -119,7 +120,9 @@ class _ConflictCardState extends State<_ConflictCard> {
               style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
             ),
             Text(
-              '${mutation.actionLabel} · Einsatz ${day.format(mutation.visitStart)}',
+              mutation.action == VisitAction.statementSignature
+                  ? '${mutation.actionLabel} · Abrechnung ${monthDe(mutation.visitStart)}'
+                  : '${mutation.actionLabel} · Einsatz ${day.format(mutation.visitStart)}',
               style: const TextStyle(fontSize: 11, color: NahbarColors.muted),
             ),
             const SizedBox(height: 8),
@@ -133,7 +136,12 @@ class _ConflictCardState extends State<_ConflictCard> {
                 ),
               if (notes.isNotEmpty)
                 Text(notes, style: const TextStyle(fontSize: 12)),
-              if (mutation.action == VisitAction.attachment)
+              if (mutation.action == VisitAction.statementSignature)
+                const Text(
+                  'Unterschrift erfasst',
+                  style: TextStyle(fontSize: 12),
+                )
+              else if (mutation.action == VisitAction.attachment)
                 Text(
                   payload['filename'] as String? ?? '',
                   style: const TextStyle(fontSize: 12),

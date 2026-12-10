@@ -1408,6 +1408,18 @@ class ApiClient {
         ),
       );
 
+  /// Sends a queued signature of a travel statement. Its key makes a retry
+  /// harmless.
+  Future<TravelStatement> sendStatementSignature(
+    QueuedMutation mutation,
+  ) async => statementFromJson(
+    await _request(
+      mutation.path,
+      data: mutation.payload,
+      headers: {'Idempotency-Key': mutation.key},
+    ),
+  );
+
   /// Sends a queued photo or voice memo as a multipart upload. Like check-in,
   /// its key makes a retry harmless.
   Future<AttachmentInfo> sendAttachment(

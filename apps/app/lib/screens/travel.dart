@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../api_mapping.dart';
@@ -5,6 +7,8 @@ import '../app_state.dart';
 import '../models.dart';
 import '../theme.dart';
 import 'trip_correction.dart';
+import '../csv_export.dart';
+import '../nahbar_table.dart';
 import '../widgets.dart';
 
 class TravelPage extends StatefulWidget {
@@ -222,19 +226,11 @@ class _TravelPageState extends State<TravelPage> {
             ),
           ),
           const SizedBox(height: 16),
-          SectionCard(
-            title: 'Monatsabrechnungen',
-            subtitle: 'Freigabe durch Teamleitung oder PDL',
-            child: Column(
-              children: [
-                for (final s in _state.statements)
-                  _StatementRow(statement: s, state: _state),
-                if (_state.statements.isEmpty)
-                  const Text(
-                    'Noch keine Monatsabrechnungen.',
-                    style: AppText.small,
-                  ),
-              ],
+          SizedBox(
+            height: math.max(520, MediaQuery.sizeOf(context).height * 0.85),
+            child: _StatementTable(
+              statements: _state.statements,
+              state: _state,
             ),
           ),
         ],
@@ -410,118 +406,215 @@ class _TripRow extends StatelessWidget {
   }
 }
 
-class _StatementRow extends StatelessWidget {
-  const _StatementRow({required this.statement, required this.state});
+Color _statusColor(String status) => switch (status) {
+  'approved' => NahbarColors.green,
+  'submitted' => NahbarColors.amber,
+  'rejected' => NahbarColors.rose,
+  _ => NahbarColors.blue,
+};
+
+Color _signatureColor(String state) => switch (state) {
+  'open' => NahbarColors.amber,
+  'signed' => NahbarColors.green,
+  _ => NahbarColors.muted,
+};
+
+String _kmText(double km) => '${km.toStringAsFixed(1).replaceAll('.', ',')} km';
+
+/// The monthly statements in the shared table: sortable, filterable by
+/// employee, status and signature, with a summary row and an export of what
+/// the filters leave.
+class _StatementTable extends StatelessWidget {
+  const _StatementTable({required this.statements, required this.state});
+  final List<TravelStatement> statements;
+  final AppState state;
+
+  @override
+  Widget build(BuildContext context) => NahbarTable<TravelStatement>(
+    title: 'Monatsabrechnungen',
+    subtitle: 'Freigabe durch Teamleitung oder PDL',
+    minTableWidth: 1000,
+    rows: statements,
+    initialSort: 'period',
+    initialAscending: false,
+    columns: [
+      NahbarTableColumn(
+        id: 'employee',
+        label: 'Name',
+        flex: 2,
+        compare: (a, b) => a.employeeName.compareTo(b.employeeName),
+        filterValue: (s) => s.employeeName,
+        cell: (context, s) {
+          final names = s.employeeName.split(' ');
+          return Row(
+            children: [
+              Avatar(
+                initials: initials(names.first, names.last),
+                color: _statusColor(s.status),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Flexible(
+                child: Text(
+                  s.employeeName,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.body.copyWith(fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+      NahbarTableColumn(
+        id: 'period',
+        label: 'Zeitraum',
+        compare: (a, b) =>
+            (a.month ?? DateTime(0)).compareTo(b.month ?? DateTime(0)),
+        cell: (context, s) => Text(s.period, style: AppText.small),
+      ),
+      NahbarTableColumn(
+        id: 'km',
+        label: 'Kilometer',
+        compare: (a, b) => a.km.compareTo(b.km),
+        cell: (context, s) => Text(_kmText(s.km), style: AppText.small),
+      ),
+      NahbarTableColumn(
+        id: 'amount',
+        label: 'Betrag',
+        compare: (a, b) => a.amountCents.compareTo(b.amountCents),
+        cell: (context, s) => Text(
+          euro(s.amountCents),
+          style: AppText.body.copyWith(fontWeight: FontWeight.w700),
+        ),
+      ),
+      NahbarTableColumn(
+        id: 'status',
+        label: 'Status',
+        compare: (a, b) => a.statusLabel.compareTo(b.statusLabel),
+        filterValue: (s) => s.status,
+        filterOptions: const {
+          'draft': 'Entwurf',
+          'submitted': 'Eingereicht',
+          'approved': 'Genehmigt',
+          'rejected': 'Abgelehnt',
+        },
+        cell: (context, s) => StatusChip(s.statusLabel, _statusColor(s.status)),
+      ),
+      NahbarTableColumn(
+        id: 'signature',
+        label: 'Unterschrift',
+        compare: (a, b) => a.signatureLabel.compareTo(b.signatureLabel),
+        filterValue: (s) => s.signatureState,
+        filterOptions: const {
+          'open': 'Unterschrift offen',
+          'signed': 'Unterschrieben',
+        },
+        cell: (context, s) => s.signatureState == 'not_required'
+            ? const Text('—', style: AppText.small)
+            : StatusChip(s.signatureLabel, _signatureColor(s.signatureState)),
+      ),
+      NahbarTableColumn(
+        id: 'actions',
+        label: '',
+        flex: 3,
+        cell: (context, s) => _StatementActions(statement: s, state: state),
+      ),
+    ],
+    summary: (rows) => [
+      '${rows.length} Abrechnungen',
+      _kmText(rows.fold<double>(0, (sum, s) => sum + s.km)),
+      euro(rows.fold<int>(0, (sum, s) => sum + s.amountCents)),
+    ],
+    empty: const EmptyState(
+      icon: Icons.receipt_long_outlined,
+      title: 'Keine Monatsabrechnungen.',
+      message: 'Erzeuge eine Abrechnung oder setze einen Filter zurück.',
+    ),
+    exportLabel: 'Abrechnungen exportieren',
+    export: (rows) => csvDownload('fahrtkostenabrechnungen', [
+      CsvTable(
+        [
+          'Mitarbeiter:in',
+          'Zeitraum',
+          'Kilometer',
+          'Betrag',
+          'Status',
+          'Unterschrift',
+        ],
+        [
+          for (final s in rows)
+            [
+              s.employeeName,
+              s.period,
+              CsvNumber(s.km, 1),
+              CsvNumber(s.amountCents / 100, 2),
+              s.statusLabel,
+              s.signatureLabel,
+            ],
+        ],
+      ),
+    ]),
+  );
+}
+
+class _StatementActions extends StatelessWidget {
+  const _StatementActions({required this.statement, required this.state});
   final TravelStatement statement;
   final AppState state;
 
   @override
   Widget build(BuildContext context) {
-    final color = switch (statement.status) {
-      'approved' => NahbarColors.green,
-      'submitted' => NahbarColors.amber,
-      'rejected' => NahbarColors.rose,
-      _ => NahbarColors.blue,
-    };
     final busy = state.saving(statement.id);
-    final names = statement.employeeName.split(' ');
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: NahbarColors.border)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Avatar(initials: initials(names.first, names.last), color: color),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      statement.employeeName,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    Text(
-                      '${statement.period} · ${statement.km.toStringAsFixed(1).replaceAll('.', ',')} km',
-                      style: AppText.small,
-                    ),
-                  ],
-                ),
-              ),
-              Text(
-                euro(statement.amountCents),
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
+    return Wrap(
+      spacing: 8,
+      runSpacing: 6,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        if (statement.status == 'submitted' &&
+            state.can('fahrtkostenabrechnungen.freigeben')) ...[
+          OutlinedButton(
+            onPressed: busy ? null : () => _reject(context),
+            child: const Text('Ablehnen'),
           ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 6,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              StatusChip(statement.statusLabel, color),
-              if (statement.status == 'submitted' &&
-                  state.can('fahrtkostenabrechnungen.freigeben')) ...[
-                OutlinedButton(
-                  onPressed: busy ? null : () => _reject(context),
-                  child: const Text('Ablehnen'),
-                ),
-                FilledButton(
-                  onPressed: busy
-                      ? null
-                      : () => runApiAction(
-                          context,
-                          () => state.approveStatement(statement.id),
-                        ),
-                  child: const Text('Genehmigen'),
-                ),
-              ],
-              if (statement.status == 'approved')
-                for (final format in const ['pdf', 'csv'])
-                  OutlinedButton.icon(
-                    onPressed: () => runApiAction(
-                      context,
-                      () => state.download(
-                        '/travel-statements/${statement.id}/export.$format',
-                      ),
-                    ),
-                    icon: Icon(
-                      format == 'pdf'
-                          ? Icons.picture_as_pdf_outlined
-                          : Icons.table_chart_outlined,
-                      size: 16,
-                    ),
-                    label: Text(format.toUpperCase()),
+          FilledButton(
+            onPressed: busy
+                ? null
+                : () => runApiAction(
+                    context,
+                    () => state.approveStatement(statement.id),
                   ),
-              if (statement.status == 'draft' || statement.status == 'rejected')
-                FilledButton(
-                  onPressed: busy
-                      ? null
-                      : () => runApiAction(
-                          context,
-                          () => state.submitStatement(statement.id),
-                        ),
-                  child: const Text('Einreichen'),
-                ),
-            ],
+            child: const Text('Genehmigen'),
           ),
-          if (statement.status == 'rejected' && statement.note.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Text('Abgelehnt: ${statement.note}', style: AppText.small),
-          ],
         ],
-      ),
+        if (statement.status == 'approved')
+          for (final format in const ['pdf', 'csv'])
+            OutlinedButton.icon(
+              onPressed: () => runApiAction(
+                context,
+                () => state.download(
+                  '/travel-statements/${statement.id}/export.$format',
+                ),
+              ),
+              icon: Icon(
+                format == 'pdf'
+                    ? Icons.picture_as_pdf_outlined
+                    : Icons.table_chart_outlined,
+                size: AppIconSize.sm,
+              ),
+              label: Text(format.toUpperCase()),
+            ),
+        if (statement.status == 'draft' || statement.status == 'rejected')
+          FilledButton(
+            onPressed: busy
+                ? null
+                : () => runApiAction(
+                    context,
+                    () => state.submitStatement(statement.id),
+                  ),
+            child: const Text('Einreichen'),
+          ),
+        if (statement.status == 'rejected' && statement.note.isNotEmpty)
+          Text('Abgelehnt: ${statement.note}', style: AppText.small),
+      ],
     );
   }
 
