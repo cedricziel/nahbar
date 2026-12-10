@@ -303,10 +303,36 @@ func drawProofSheet(doc *fpdf.Fpdf, p Provider, proof ServiceProof, sh proofShee
 		doc.CellFormat(40, 4, Ausfaelle(outages), "", 0, "L", false, 0, "")
 	}
 	doc.SetFont(fontFamily, "", 8)
-	for i, note := range releaseNotes(proof) {
+	notes := releaseNotes(proof)
+	if perService := billedPerService(all); perService != "" {
+		notes = append([]string{perService}, notes...)
+	}
+	for i, note := range notes {
 		doc.SetXY(sheetMargin, base+6+float64(i)*4.2)
 		doc.CellFormat(120, 4, note, "", 0, "L", false, 0, "")
 	}
+}
+
+// billedPerService is the billed time of each service when the month has more
+// than one, in the order of the grid rows.
+func billedPerService(all []sheetEntry) string {
+	billed := map[string]int{}
+	for _, e := range all {
+		billed[e.service] += e.billed
+	}
+	if len(billed) < 2 {
+		return ""
+	}
+	names := make([]string, 0, len(billed))
+	for name := range billed {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	parts := make([]string, len(names))
+	for i, name := range names {
+		parts[i] = name + " " + formatDuration(billed[name]) + " Std."
+	}
+	return "abgerechnet je Leistung: " + strings.Join(parts, ", ")
 }
 
 const (
