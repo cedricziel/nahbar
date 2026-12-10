@@ -61,6 +61,8 @@ class ApiError implements Exception {
     'before_start' when field == 'contractEnd' =>
       'Die Befristung darf nicht vor dem Eintritt enden.',
     'before_start' => 'Liegt vor dem Eintrittsdatum.',
+    'needs_hourly' =>
+      'Die Zulage § 45b gilt nur zusammen mit einem Stundenlohn',
     _ => 'Ungültige Eingabe',
   };
 
@@ -493,6 +495,7 @@ class ApiClient {
       data: {
         'validFrom': apiDate(wage.validFrom),
         'hourlyCents': wage.hourlyCents,
+        'allowance45bCents': wage.allowance45bCents,
         'monthlyCents': wage.monthlyCents,
       },
     ),

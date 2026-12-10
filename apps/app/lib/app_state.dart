@@ -2290,6 +2290,7 @@ class AppState extends ChangeNotifier implements ImportService {
         id: const Uuid().v4(),
         validFrom: wage.validFrom,
         hourlyCents: wage.hourlyCents,
+        allowance45bCents: wage.allowance45bCents,
         monthlyCents: wage.monthlyCents,
       ),
     );

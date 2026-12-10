@@ -6,7 +6,7 @@ Jeder Test wird zuerst rot geschrieben und läuft in CI. Die Story-Tests stehen 
 
 - [x] 1.1 Migration 081: `allowance_45b_cents` mit Prüfregel „nur mit Stundenlohn“; Verifikation: Migrationstest, dass bestehende Einträge ohne Zulage bleiben (Szenario „Bisheriger Stundenlohn bleibt der Gesamtlohn“)
 - [x] 1.2 Lohnrouten und `currentWage` mit `allowance45bCents` und `totalHourlyCents`, `422` bei Zulage ohne Stundenlohn; Verifikation: Integrationstests „Grundlohn mit Zulage § 45b“, „Kraft ohne Zulage“, „Zulage nur mit Stundenlohn“
-- [ ] 1.3 Lohndialog und Historie mit Grundlohn, Zulage und Summe; Verifikation: Widget-Test neben `apps/app/test/employee_wage_test.dart` bei 320 px und 1280 px
+- [x] 1.3 Lohndialog und Historie mit Grundlohn, Zulage und Summe; Verifikation: Widget-Test neben `apps/app/test/employee_wage_test.dart` bei 320 px und 1280 px
 
 ## 2. Import
 

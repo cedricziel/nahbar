@@ -350,17 +350,36 @@ class EmployeeWage {
     this.id = '',
     required this.validFrom,
     this.hourlyCents,
+    this.allowance45bCents,
     this.monthlyCents,
   });
 
   final String id;
   final DateTime validFrom;
+
+  /// The base wage per hour; the § 45b allowance comes on top of it.
   final int? hourlyCents;
+  final int? allowance45bCents;
   final int? monthlyCents;
 
-  /// "15,00 €/Std. seit 01.01.2027" or "556,00 €/Monat seit 01.01.2027".
-  String get label =>
-      '${[if (hourlyCents != null) '${euro(hourlyCents!, precise: true)}/Std.', if (monthlyCents != null) '${euro(monthlyCents!, precise: true)}/Monat'].join(' · ')} seit ${dateDe(validFrom)}';
+  /// Base wage plus allowance per hour; null without an hourly wage.
+  int? get totalHourlyCents =>
+      hourlyCents == null ? null : hourlyCents! + (allowance45bCents ?? 0);
+
+  /// "15,00 €/Std. seit 01.01.2027", "14,50 € + 0,50 € Zulage § 45b =
+  /// 15,00 €/Std. seit 01.02.2025" or "556,00 €/Monat seit 01.01.2027".
+  String get label {
+    final parts = [
+      if (hourlyCents != null)
+        allowance45bCents == null
+            ? '${euro(hourlyCents!, precise: true)}/Std.'
+            : '${euro(hourlyCents!, precise: true)} + '
+                  '${euro(allowance45bCents!, precise: true)} Zulage § 45b = '
+                  '${euro(totalHourlyCents!, precise: true)}/Std.',
+      if (monthlyCents != null) '${euro(monthlyCents!, precise: true)}/Monat',
+    ];
+    return '${parts.join(' · ')} seit ${dateDe(validFrom)}';
+  }
 }
 
 class Employee {
