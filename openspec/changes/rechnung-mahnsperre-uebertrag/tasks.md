@@ -21,7 +21,7 @@ Jeder Test wird zuerst rot geschrieben und läuft in CI.
 - [x] 3.3 Übertrag in der Rechnungserzeugung je Kunde und Empfänger, Rückfall bei Verwerfen und Storno; Verifikation: Integrationstests „Übertrag in der Januarrechnung“, „Storno der Folgerechnung“ und „Anderer Empfänger“
 - [x] 3.4 Budgetkonto, Budgetprüfung, Aufteilung und Buchhaltungsexport ohne Übertragspositionen; Verifikation: Integrationstests „Budget bleibt unberührt“ und „Buchhaltungsexport ohne doppelten Erlös“
 - [ ] 3.5 App: Aktion „Rest auf Folgerechnung übertragen“ und Zahlungsstand „übertragen“ in der Rechnungsansicht; Verifikation: Widget-Test
-- [ ] 3.6 Journey-Test in `apps/api/internal/e2etest`: Rechnung ausstellen, Teilzahlung, Übertrag, Folgerechnung mit Übertragsposition, Mahnsperre auf einer anderen Rechnung verhindert die Mahnung; Verifikation: Test läuft in CI grün
+- [x] 3.6 Journey-Test in `apps/api/internal/e2etest`: Rechnung ausstellen, Teilzahlung, Übertrag, Folgerechnung mit Übertragsposition, Mahnsperre auf einer anderen Rechnung verhindert die Mahnung; Verifikation: Test läuft in CI grün
 
 ## 4. Verifikation und Auslieferung
 

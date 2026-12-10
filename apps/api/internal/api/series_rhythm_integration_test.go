@@ -227,7 +227,7 @@ func TestSavingASeriesKeepsOrChangesItsRhythm(t *testing.T) {
 	}
 
 	for name, body := range map[string]map[string]any{
-		"every third week":      {"intervalWeeks": 3},
+		"every 13th week":       {"intervalWeeks": 13},
 		"start week not Monday": {"intervalWeeks": 2, "anchorWeek": w.day(1)},
 	} {
 		status, out := e.call(t, "PUT", path, office,

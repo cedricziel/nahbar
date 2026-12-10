@@ -191,6 +191,10 @@ func importReason(field, code string) string {
 		return "Wert außerhalb des erlaubten Bereichs"
 	case "before_start":
 		return "Liegt vor dem Eintrittsdatum"
+	case "future":
+		if field == "birthDate" {
+			return futureBirthDateMessage
+		}
 	case "invalid":
 		switch field {
 		case "email":

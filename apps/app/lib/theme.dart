@@ -139,6 +139,14 @@ class AppText {
     fontWeight: FontWeight.w600,
   );
 
+  /// Heading of a group in the dark sidebar.
+  static const navGroup = TextStyle(
+    fontSize: 11,
+    fontWeight: FontWeight.w600,
+    letterSpacing: 0.6,
+    color: Colors.white38,
+  );
+
   static const h1 = TextStyle(
     fontSize: 26,
     fontWeight: FontWeight.w700,

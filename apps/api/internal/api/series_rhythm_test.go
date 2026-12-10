@@ -74,7 +74,10 @@ func TestAssignmentRhythm(t *testing.T) {
 		{"14-day with anchor", assignmentRequest{IntervalWeeks: 2, AnchorWeek: "2027-01-11", ValidFrom: "2027-01-04"}, 2, "2027-01-11", false},
 		{"anchor must be a Monday", assignmentRequest{IntervalWeeks: 2, AnchorWeek: "2027-01-05"}, 0, "", true},
 		{"anchor must be a date", assignmentRequest{IntervalWeeks: 2, AnchorWeek: "bald"}, 0, "", true},
-		{"only weekly and 14-day", assignmentRequest{IntervalWeeks: 3}, 0, "", true},
+		{"every third week starts in the week of validFrom", assignmentRequest{IntervalWeeks: 3, ValidFrom: "2027-01-06"}, 3, "2027-01-04", false},
+		{"every twelfth week", assignmentRequest{IntervalWeeks: 12, ValidFrom: "2027-01-06"}, 12, "2027-01-04", false},
+		{"not more than twelve weeks", assignmentRequest{IntervalWeeks: 13}, 0, "", true},
+		{"not a negative interval", assignmentRequest{IntervalWeeks: -1}, 0, "", true},
 	}
 	for _, c := range cases {
 		interval, anchor, problem := c.req.rhythm()

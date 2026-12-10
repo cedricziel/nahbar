@@ -86,15 +86,17 @@ func (a Assignment) sharedMatches(req assignmentRequest) bool {
 	if req.ValidTo != nil {
 		validTo = *req.ValidTo
 	}
-	interval, anchor, _ := req.rhythm()
+	p, _ := req.pattern()
 	anchorWeek := ""
-	if !anchor.IsZero() {
-		anchorWeek = anchor.Format(dayLayout)
+	if !p.Anchor.IsZero() {
+		anchorWeek = p.Anchor.Format(dayLayout)
 	}
-	return a.ClientID == req.ClientID && a.ServiceTypeID == req.ServiceTypeID && a.Weekday == req.Weekday &&
-		a.StartTime == req.StartTime && a.EndTime == req.EndTime && a.IntervalWeeks == interval &&
+	return a.ClientID == req.ClientID && a.ServiceTypeID == req.ServiceTypeID && a.Weekday == p.weekdayColumn() &&
+		a.StartTime == req.StartTime && a.EndTime == req.EndTime && a.IntervalWeeks == p.IntervalWeeks &&
 		a.AnchorWeek == anchorWeek && a.ValidFrom == parseDateOrToday(req.ValidFrom).Format(dayLayout) &&
-		a.ValidTo == validTo && a.Active == req.Active && a.Notes == req.Notes
+		a.ValidTo == validTo && a.Active == req.Active && a.Notes == req.Notes &&
+		a.Pattern == p.Kind && slices.Equal(a.Weekdays, p.weekdaysList()) && a.DailyKind == p.DailyKind &&
+		a.IntervalDays == p.IntervalDays && a.MonthOrdinal == p.MonthOrdinal && a.SkipHolidays == p.SkipHolidays
 }
 
 // forCarer is the request of one seat of a pair: the shared fields of req

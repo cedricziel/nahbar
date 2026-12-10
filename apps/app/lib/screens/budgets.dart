@@ -10,8 +10,11 @@ import '../theme.dart';
 import '../widgets.dart';
 
 class BudgetsPage extends StatefulWidget {
-  const BudgetsPage({super.key, this.state});
+  const BudgetsPage({super.key, this.state, this.clientId});
   final AppState? state;
+
+  /// The `client` query parameter: shows only this client when it is known.
+  final String? clientId;
 
   @override
   State<BudgetsPage> createState() => _BudgetsPageState();
@@ -29,7 +32,14 @@ class _BudgetsPageState extends State<BudgetsPage> {
   );
 
   Widget _build(BuildContext context) {
-    final active = _state.clients.where((c) => c.status == 'active').toList();
+    final allActive = _state.clients
+        .where((c) => c.status == 'active')
+        .toList();
+    final focus = widget.clientId == null
+        ? null
+        : allActive.where((c) => c.id == widget.clientId).firstOrNull;
+    final unknownClient = widget.clientId != null && focus == null;
+    final active = focus == null ? allActive : [focus];
     final visible = _onlyWarnings
         ? active.where((c) => c.budgetPercent >= 80).toList()
         : active;
@@ -73,6 +83,29 @@ class _BudgetsPageState extends State<BudgetsPage> {
               ),
             ],
           ),
+          if (focus != null) ...[
+            const SizedBox(height: AppSpacing.md),
+            Wrap(
+              spacing: AppSpacing.sm,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                StatusChip.filter(
+                  focus.name,
+                  NahbarColors.teal,
+                  selected: true,
+                  onSelected: (_) => context.go('/budgets'),
+                ),
+                TextButton(
+                  onPressed: () => context.go('/budgets'),
+                  child: const Text('Alle Kunden'),
+                ),
+              ],
+            ),
+          ],
+          if (unknownClient) ...[
+            const SizedBox(height: AppSpacing.md),
+            const WarningNotice('Kunde nicht gefunden'),
+          ],
           const SizedBox(height: 18),
           Wrap(
             spacing: 14,

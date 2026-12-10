@@ -1,0 +1,193 @@
+/// A fake API behind the day review of a team lead, for the timeline and
+/// table tests.
+import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:nahbar/router.dart';
+import 'package:nahbar/theme.dart';
+import 'package:nahbar/api_client.dart';
+import 'package:nahbar/app_state.dart';
+import 'package:nahbar/download.dart';
+
+import 'me.dart';
+
+const petra = 'e-petra';
+const sandra = 'e-sandra';
+
+/// A local time on the reviewed day, 12 January 2027.
+String at(String hhmm, {int day = 12}) {
+  final [h, m] = hhmm.split(':').map(int.parse).toList();
+  return DateTime(2027, 1, day, h, m).toIso8601String();
+}
+
+Map<String, dynamic> visit(
+  String id,
+  String employeeId,
+  String client,
+  String plan, {
+  String? actual,
+  String status = 'completed',
+  double? km,
+  String pairKey = '',
+  bool reviewed = false,
+  List<String> highlights = const [],
+  int day = 12,
+}) {
+  final planned = plan.split('-');
+  final done = actual?.split('-');
+  return {
+    'id': id,
+    'clientName': client,
+    'employeeId': employeeId,
+    'employeeName': employeeId == petra
+        ? 'Petra Beispiel'
+        : 'Sandra Zweitkraft',
+    'serviceName': 'Einzelbetreuung',
+    'status': status,
+    'plannedStart': at(planned[0], day: day),
+    'plannedEnd': at(planned[1], day: day),
+    'actualStart': done == null ? null : at(done[0], day: day),
+    'actualEnd': done == null || done.length < 2 ? null : at(done[1], day: day),
+    'statusReason': '',
+    'deviationComment': '',
+    'correctionReason': '',
+    'signed': false,
+    'highlights': highlights,
+    'reviewedAt': reviewed ? at('14:00', day: day) : null,
+    'reviewedByName': reviewed ? 'Nicole Neumann' : '',
+    'km': km,
+    'staffingPairKey': pairKey,
+  };
+}
+
+Map<String, dynamic> workDay(String employeeId, String from, String to) => {
+  'employeeId': employeeId,
+  'employeeName': employeeId == petra ? 'Petra Beispiel' : 'Sandra Zweitkraft',
+  'startedAt': at(from),
+  'endedAt': at(to),
+};
+
+/// The day review as the API of a team lead answers it.
+class Backend {
+  Backend({required this.items, this.workDays = const []});
+
+  final List<Map<String, dynamic>> items;
+  final List<Map<String, dynamic>> workDays;
+  final requests = <RequestOptions>[];
+
+  /// The files the exports of the session save.
+  final saved = <Download>[];
+
+  AppState state() {
+    final dio = Dio();
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (request, handler) {
+          Response<dynamic> ok(dynamic data) =>
+              Response(requestOptions: request, data: data);
+          switch ('${request.method} ${request.path}') {
+            case 'POST /auth/login':
+              return handler.resolve(ok({'token': 'token'}));
+            case 'GET /me':
+              return handler.resolve(
+                ok({
+                  'id': 'user',
+                  'name': 'Nicole Neumann',
+                  'email': 'nicole@matthias.de',
+                  ...meAccess('teamleitung'),
+                  'tenantId': 'tenant',
+                  'tenantName': 'Testbetrieb',
+                  'team': 'Nord',
+                }),
+              );
+            case 'GET /visit-review':
+              requests.add(request);
+              final date = request.queryParameters['date'] as String;
+              final day = int.parse(date.substring(8));
+              return handler.resolve(
+                ok({
+                  'date': date,
+                  'items': [
+                    for (final i in items)
+                      if ((i['plannedStart'] as String).substring(8, 10) ==
+                          '$day')
+                        i,
+                  ],
+                  'workDays': [
+                    for (final w in workDays)
+                      if ((w['startedAt'] as String).substring(8, 10) == '$day')
+                        w,
+                  ],
+                }),
+              );
+            case 'POST /visit-review/release':
+              requests.add(request);
+              final ids = (request.data['visitIds'] as List).cast<String>();
+              for (final i in items.where((i) => ids.contains(i['id']))) {
+                i['reviewedAt'] = at('14:00');
+                i['reviewedByName'] = 'Nicole Neumann';
+              }
+              return handler.resolve(ok({'released': ids, 'refused': []}));
+          }
+          handler.resolve(ok({'items': []}));
+        },
+      ),
+    );
+    return AppState(
+      api: ApiClient(dio: dio, baseUrl: 'http://localhost:8080/api/v1'),
+      saver: (file) async => saved.add(file),
+    );
+  }
+}
+
+/// Petra's day of the spec: Frau Meier and Herr Krause.
+Backend petrasDay() => Backend(
+  items: [
+    visit(
+      'v1',
+      petra,
+      'Frau Meier',
+      '09:00-10:00',
+      actual: '09:05-10:10',
+      km: 4.2,
+    ),
+    visit(
+      'v2',
+      petra,
+      'Herr Krause',
+      '11:00-12:30',
+      actual: '11:00-13:15',
+      km: 6.0,
+      highlights: ['deviation'],
+    ),
+  ],
+  workDays: [workDay(petra, '08:40', '13:30')],
+);
+
+/// Opens [location] through the real router with [backend] behind it.
+Future<GoRouter> openDayReview(
+  WidgetTester tester,
+  Backend backend,
+  String location, {
+  double width = 1280,
+}) async {
+  tester.view.physicalSize = Size(width, 2400);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  // The test font is wider than the app's; the pages' own rows then fit.
+  tester.platformDispatcher.textScaleFactorTestValue = 0.6;
+  addTearDown(tester.platformDispatcher.clearAllTestValues);
+  final original = appState;
+  addTearDown(() => appState = original);
+  appState = backend.state();
+  addTearDown(appState.dispose);
+  await tester.runAsync(() => appState.connect('nicole@matthias.de', 'pw'));
+  final router = createRouter(location);
+  addTearDown(router.dispose);
+  await tester.pumpWidget(
+    MaterialApp.router(theme: buildNahbarTheme(), routerConfig: router),
+  );
+  await tester.pumpAndSettle();
+  return router;
+}
