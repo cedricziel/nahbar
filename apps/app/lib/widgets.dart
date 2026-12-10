@@ -882,7 +882,8 @@ Future<bool> runApiAction(
 }
 
 /// Saves an export with [save], or through [state] when [save] is omitted.
-/// A null [file] disables the button.
+/// A null [file] disables the button. [ExportButton.fetch] is for a file the
+/// server builds: the button waits for it and shows a refusal.
 class ExportButton extends StatelessWidget {
   const ExportButton({
     super.key,
@@ -890,9 +891,20 @@ class ExportButton extends StatelessWidget {
     this.label = 'Export',
     this.state,
     this.save,
-  }) : assert(state == null || save == null);
+  }) : fetch = null,
+       assert(state == null || save == null);
+
+  const ExportButton.fetch({
+    super.key,
+    required this.fetch,
+    this.label = 'Export',
+    this.state,
+    this.save,
+  }) : file = null,
+       assert(state == null || save == null);
 
   final Download Function()? file;
+  final Future<Download> Function()? fetch;
   final String label;
 
   /// Defaults to the global app state.
@@ -902,18 +914,31 @@ class ExportButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final make = file;
+    final load = fetch;
+    final saver = save ?? (state ?? appState).saveFile;
     return OutlinedButton.icon(
-      onPressed: make == null
+      onPressed: make == null && load == null
           ? null
           : () => runApiAction(
               context,
-              () => (save ?? (state ?? appState).saveFile)(make()),
+              () async => saver(load == null ? make!() : await load()),
             ),
       icon: const Icon(Icons.file_download_outlined, size: AppIconSize.sm),
       label: Text(label),
     );
   }
 }
+
+/// Fetches a file the server builds and saves it through [state] (default: the
+/// global app state), showing a refusal the way [runApiAction] does.
+Future<void> saveExport(
+  BuildContext context,
+  Future<Download> Function() fetch, {
+  AppState? state,
+}) => runApiAction(
+  context,
+  () async => (state ?? appState).saveFile(await fetch()),
+);
 
 /// Asks a yes/no question; true only when [confirmLabel] is pressed.
 /// Pass [content] instead of [message] for more than a line of text.

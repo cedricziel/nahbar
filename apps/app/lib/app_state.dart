@@ -2485,6 +2485,17 @@ class AppState extends ChangeNotifier implements ImportService {
     );
   }
 
+  /// The personnel sheet of one employee as a PDF for the tax adviser.
+  Future<Download> personnelSheetPdf(String employeeId) =>
+      _api.download('/employees/$employeeId/personnel-sheet.pdf');
+
+  /// The personnel sheets of the given employees as one CSV file, a row each.
+  Future<Download> personnelSheetsCsv(List<String> employeeIds) =>
+      _api.download(
+        '/employees/personnel-sheets.csv',
+        query: {'team': 'all', 'active': 'all', 'ids': employeeIds.join(',')},
+      );
+
   /// Fetches one stored photo or voice memo, to show or play it in the app.
   Future<Download> attachmentFile(String visitId, String attachmentId) =>
       _api.download('/visits/$visitId/attachments/$attachmentId');

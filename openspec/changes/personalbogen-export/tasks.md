@@ -12,8 +12,8 @@ Jeder Test wird zuerst rot geschrieben und läuft in CI. Die Story-Tests stehen 
 
 ## 2. App
 
-- [ ] 2.1 Schaltfläche „Personalbogen exportieren“ auf der Mitarbeiterseite und „Personalbögen (CSV)“ im Export der gemeinsamen Tabelle der Mitarbeiterliste, beide nur mit `personalbogen.exportieren`; Verifikation: Widget-Test mit und ohne Berechtigung bei 320 px und 1280 px
-- [ ] 2.2 Link von der Mitarbeiterseite auf das nach dieser Kraft gefilterte Zugriffsprotokoll; Verifikation: Widget-Test
+- [x] 2.1 Schaltfläche „Personalbogen exportieren“ auf der Mitarbeiterseite und „Personalbögen (CSV)“ im Export der gemeinsamen Tabelle der Mitarbeiterliste, beide nur mit `personalbogen.exportieren`; Verifikation: Widget-Test mit und ohne Berechtigung bei 320 px und 1280 px
+- [x] 2.2 Link von der Mitarbeiterseite auf das nach dieser Kraft gefilterte Zugriffsprotokoll; Verifikation: Widget-Test
 
 ## 3. Verifikation und Auslieferung
 

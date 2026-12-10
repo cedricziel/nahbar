@@ -635,6 +635,7 @@ class AccessFilter {
     this.status = '',
     this.route = '',
     this.entityId = '',
+    this.entity = '',
   });
 
   final DateTime? from;
@@ -644,6 +645,10 @@ class AccessFilter {
   final String route;
   final String entityId;
 
+  /// What the entries are filed under, such as `personnel_sheet` for the
+  /// exports of personnel sheets; set by links, not by the filter bar.
+  final String entity;
+
   AccessFilter copyWith({
     DateTime? Function()? from,
     DateTime? Function()? to,
@@ -651,6 +656,7 @@ class AccessFilter {
     String? status,
     String? route,
     String? entityId,
+    String? entity,
   }) => AccessFilter(
     from: from != null ? from() : this.from,
     to: to != null ? to() : this.to,
@@ -658,6 +664,7 @@ class AccessFilter {
     status: status ?? this.status,
     route: route ?? this.route,
     entityId: entityId ?? this.entityId,
+    entity: entity ?? this.entity,
   );
 
   bool get isEmpty =>
@@ -666,7 +673,8 @@ class AccessFilter {
       userId.isEmpty &&
       status.isEmpty &&
       route.isEmpty &&
-      entityId.isEmpty;
+      entityId.isEmpty &&
+      entity.isEmpty;
 
   Json toQuery() => {
     if (from != null) 'from': apiDate(from!),
@@ -675,5 +683,6 @@ class AccessFilter {
     if (status.isNotEmpty) 'status': status,
     if (route.isNotEmpty) 'route': route,
     if (entityId.isNotEmpty) 'entityId': entityId,
+    if (entity.isNotEmpty) 'entity': entity,
   };
 }
