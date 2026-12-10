@@ -11,39 +11,39 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 const officeMenu = [
   'Übersicht',
-  'Termine',
   'Kunden',
   'Budgetsteuerung',
-  'Mitarbeitende',
-  'Dienstplan',
-  'Auslastung',
-  'Urlaub',
+  'Termine',
   'Tagesprüfung',
   'Unterschriften',
   'Monatsfreigabe',
   'Rechnungen',
   'Monatsabrechnung',
   'Mahnwesen',
-  'Fahrtkosten',
-  'Einstellungen',
-  'Assistent',
-];
-
-const teamleadMenu = [
-  'Übersicht',
-  'Termine',
-  'Kunden',
-  'Budgetsteuerung',
   'Mitarbeitende',
   'Dienstplan',
   'Auslastung',
   'Urlaub',
+  'Fahrtkosten',
+  'Assistent',
+  'Einstellungen',
+];
+
+const teamleadMenu = [
+  'Übersicht',
+  'Kunden',
+  'Budgetsteuerung',
+  'Termine',
   'Tagesprüfung',
   'Unterschriften',
   'Monatsfreigabe',
+  'Mitarbeitende',
+  'Dienstplan',
+  'Auslastung',
+  'Urlaub',
   'Fahrtkosten',
-  'Einstellungen',
   'Assistent',
+  'Einstellungen',
 ];
 
 void play(Access access) =>
@@ -122,7 +122,7 @@ void main() {
     });
 
     Future<void> showShell(WidgetTester tester, double width) async {
-      tester.view.physicalSize = Size(width, 1000);
+      tester.view.physicalSize = Size(width, 1800);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
