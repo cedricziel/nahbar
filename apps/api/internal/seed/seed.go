@@ -5,6 +5,7 @@ package seed
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"strings"
@@ -119,6 +120,9 @@ func Run(ctx context.Context, pool *pgxpool.Pool) (seeded bool, err error) {
 			if err := backfillInsuranceNumbers(ctx, tx); err != nil {
 				return err
 			}
+			if err := backfillTravelFlat(ctx, tx); err != nil {
+				return err
+			}
 			return backfillClientUsers(ctx, tx)
 		}
 
@@ -202,6 +206,49 @@ func kvnrCheckDigit(letter byte, digits string) int {
 type querier interface {
 	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
 	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
+}
+
+// demoSlugs are the slugs of the demo tenants.
+func demoSlugs() []string {
+	slugs := make([]string, len(specs))
+	for i, spec := range specs {
+		slugs[i] = spec.Slug
+	}
+	return slugs
+}
+
+// hangTravelFlat gives the tenant the default Anfahrtspauschale and makes it
+// the add-on of the service, so the demo bills it with every visit.
+func hangTravelFlat(ctx context.Context, q db.Executor, tenantID, serviceID string) error {
+	flat, err := db.EnsureDefaultTravelFlat(ctx, q, tenantID)
+	if err != nil {
+		return err
+	}
+	_, err = q.Exec(ctx, `UPDATE service_types SET addon_service_type_id=$3 WHERE tenant_id=$1 AND id=$2`, tenantID, serviceID, flat)
+	return err
+}
+
+// backfillTravelFlat hangs the Anfahrtspauschale on "Einzelbetreuung" of demo
+// tenants seeded before it existed, unless the service already has an add-on.
+func backfillTravelFlat(ctx context.Context, q db.Executor) error {
+	for _, spec := range specs {
+		var tenantID, serviceID string
+		var addon *string
+		err := q.QueryRow(ctx, `
+			SELECT t.id::text, s.id::text, s.addon_service_type_id::text FROM tenants t
+			JOIN service_types s ON s.tenant_id=t.id AND s.code=$2
+			WHERE t.slug=$1`, spec.Slug, services[0].Code).Scan(&tenantID, &serviceID, &addon)
+		if errors.Is(err, pgx.ErrNoRows) || (err == nil && addon != nil) {
+			continue
+		}
+		if err != nil {
+			return fmt.Errorf("backfill travel flat %s: %w", spec.Slug, err)
+		}
+		if err := hangTravelFlat(ctx, q, tenantID, serviceID); err != nil {
+			return fmt.Errorf("backfill travel flat %s: %w", spec.Slug, err)
+		}
+	}
+	return nil
 }
 
 // backfillClientUsers adds the client portal user to demo tenants seeded
@@ -291,6 +338,9 @@ func seedTenant(ctx context.Context, tx pgx.Tx, spec tenantSpec, index int, hash
 			return err
 		}
 		serviceIDs = append(serviceIDs, id)
+	}
+	if err := hangTravelFlat(ctx, tx, tenantID, serviceIDs[0]); err != nil {
+		return err
 	}
 
 	// Employees.

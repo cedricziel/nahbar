@@ -109,3 +109,79 @@ func TestBackfillGivesAssignmentClientsAnInsuranceNumber(t *testing.T) {
 		t.Fatalf("%d assignment clients without and %d private clients with an insurance number", missing, private)
 	}
 }
+
+// seededCodes are the codes of the demo catalogue; a tenant may hold services
+// that other tests added.
+func seededCodes() []string {
+	codes := make([]string, len(services))
+	for i, s := range services {
+		codes[i] = s.Code
+	}
+	return codes
+}
+
+// Story: anfahrtspauschale: Demorechnung an die Pflegekasse mit Anfahrt
+// The invoice itself is billed in e2etest; here every demo tenant hangs the
+// 5,00 € flat on Einzelbetreuung and on nothing else.
+func TestDemoTenantsHangTheTravelFlatOnEinzelbetreuungOnly(t *testing.T) {
+	url := os.Getenv("TEST_DATABASE_URL")
+	if url == "" {
+		t.Skip("TEST_DATABASE_URL is unset")
+	}
+	ctx := context.Background()
+	pool, err := db.Open(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	if _, err := Run(ctx, pool); err != nil {
+		t.Fatal(err)
+	}
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	check := func(when string) {
+		t.Helper()
+		rows, err := tx.Query(ctx, `
+			SELECT t.slug, s.code, COALESCE(a.code, ''), COALESCE(a.price_cents, 0), COALESCE(a.billing_unit, '')
+			FROM tenants t JOIN service_types s ON s.tenant_id=t.id
+			LEFT JOIN service_types a ON a.id=s.addon_service_type_id
+			WHERE t.slug = ANY($1) AND s.code = ANY($2)`, demoSlugs(), seededCodes())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer rows.Close()
+		seen := 0
+		for rows.Next() {
+			var slug, code, addon, unit string
+			var cents int
+			if err := rows.Scan(&slug, &code, &addon, &cents, &unit); err != nil {
+				t.Fatal(err)
+			}
+			want := ""
+			if code == "EB" {
+				want, seen = "AF", seen+1
+			}
+			if addon != want || (want != "" && (cents != 500 || unit != "per_visit")) {
+				t.Errorf("%s: service %s has the add-on %q at %d (%s) %s, want %q at 500 per visit", slug, code, addon, cents, unit, when, want)
+			}
+		}
+		if seen != len(specs) {
+			t.Errorf("%d demo tenants have an Einzelbetreuung, want %d", seen, len(specs))
+		}
+	}
+	check("after seeding")
+
+	if _, err := tx.Exec(ctx, `UPDATE service_types SET addon_service_type_id=NULL WHERE code='EB'`); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if err := backfillTravelFlat(ctx, tx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check("after the backfill of a tenant seeded before the flat existed")
+}
