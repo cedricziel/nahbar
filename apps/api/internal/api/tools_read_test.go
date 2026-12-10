@@ -321,7 +321,7 @@ func TestListAbsencesTool(t *testing.T) {
 func TestAbsenceBalanceTool(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTeamScopeTenant(t)
-	e.exec(t, `UPDATE employees SET vacation_days=30, vacation_carryover=2 WHERE id=$1`, fx.EmployeeID)
+	e.exec(t, `UPDATE employees SET vacation_days=30, vacation_carryover=2, start_date='2020-01-01' WHERE id=$1`, fx.EmployeeID)
 	e.exec(t, `UPDATE absences SET status='approved', days=4 WHERE id=$1`, fx.absenceA)
 	e.exec(t, `INSERT INTO absences (tenant_id, employee_id, type, start_date, end_date, days)
 		VALUES ($1,$2,'vacation','2030-07-01','2030-07-02',2)`, fx.ID, fx.EmployeeID)

@@ -582,7 +582,7 @@ class EmployeeDetailPage extends StatelessWidget {
                               InfoRow(
                                 label: 'Resturlaub',
                                 value:
-                                    '${e.vacationRemaining.toStringAsFixed(0)} von ${e.vacationDays.toStringAsFixed(0)} Tagen',
+                                    '${e.vacationRemaining.toStringAsFixed(0)} von ${e.vacationEntitlement.toStringAsFixed(0)} Tagen',
                                 icon: Icons.beach_access_outlined,
                               ),
                               InfoRow(

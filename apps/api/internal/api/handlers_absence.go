@@ -140,6 +140,7 @@ func (s *Server) rejectAbsence(w http.ResponseWriter, r *http.Request) {
 
 // vacationBalance holds one employee's vacation figures for a calendar year.
 type vacationBalance struct {
+	// Entitlement is the annual vacation, prorated for an entry or exit during the year.
 	Entitlement float64 `json:"entitlement"`
 	Carryover   float64 `json:"carryover"`
 	Approved    float64 `json:"approved"`
@@ -157,16 +158,22 @@ func (s *Server) vacationBalance(r *http.Request, tenantID, employeeID string, y
 }
 
 func loadVacationBalance(ctx context.Context, q Querier, tenantID, employeeID string, year int) (vacationBalance, error) {
-	var b vacationBalance
+	var (
+		b      vacationBalance
+		annual float64
+		start  time.Time
+		exit   *time.Time
+	)
 	err := q.QueryRow(ctx, `
-		SELECT e.vacation_days, e.vacation_carryover,
+		SELECT e.vacation_days, e.vacation_carryover, e.start_date, e.exit_date,
 		       COALESCE(SUM(a.days) FILTER (WHERE a.status='approved'),0),
 		       COALESCE(SUM(a.days) FILTER (WHERE a.status='requested'),0)
 		FROM employees e
 		LEFT JOIN absences a ON a.tenant_id=e.tenant_id AND a.employee_id=e.id AND a.type='vacation'
 		     AND a.start_date >= make_date($3::int,1,1) AND a.start_date < make_date($3::int+1,1,1)
 		WHERE e.tenant_id=$1 AND e.id=$2
-		GROUP BY e.id`, tenantID, employeeID, year).Scan(&b.Entitlement, &b.Carryover, &b.Approved, &b.Pending)
+		GROUP BY e.id`, tenantID, employeeID, year).Scan(&annual, &b.Carryover, &start, &exit, &b.Approved, &b.Pending)
+	b.Entitlement = proratedVacation(annual, year, start, exit)
 	return b, err
 }
 

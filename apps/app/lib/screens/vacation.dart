@@ -1107,9 +1107,9 @@ class _BalanceRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final usedPercent = employee.vacationDays == 0
+    final usedPercent = employee.vacationEntitlement == 0
         ? 0.0
-        : employee.vacationUsed / employee.vacationDays * 100;
+        : employee.vacationUsed / employee.vacationEntitlement * 100;
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 9),
       decoration: const BoxDecoration(
@@ -1158,7 +1158,7 @@ class _BalanceRow extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 Text(
-                  '${employee.vacationUsed.toStringAsFixed(0)} von ${employee.vacationDays.toStringAsFixed(0)} Tagen',
+                  '${employee.vacationUsed.toStringAsFixed(0)} von ${employee.vacationEntitlement.toStringAsFixed(0)} Tagen',
                   style: const TextStyle(
                     fontSize: 11,
                     color: NahbarColors.muted,
@@ -1350,9 +1350,9 @@ class _MobileBalanceList extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 SoftProgress(
-                  value: e.vacationDays == 0
+                  value: e.vacationEntitlement == 0
                       ? 0
-                      : e.vacationUsed / e.vacationDays * 100,
+                      : e.vacationUsed / e.vacationEntitlement * 100,
                   height: 5,
                 ),
                 if (e.vacationPending > 0) ...[

@@ -111,28 +111,29 @@ type VisitContact struct {
 }
 
 type Employee struct {
-	ID                string          `json:"id"`
-	FirstName         string          `json:"firstName"`
-	LastName          string          `json:"lastName"`
-	Email             string          `json:"email"`
-	Phone             string          `json:"phone"`
-	EmploymentType    string          `json:"employmentType"`
-	Honorary          bool            `json:"honorary"`
-	Minijob           bool            `json:"minijob"`
-	WeeklyHours       float64         `json:"weeklyHours"`
-	VacationDays      float64         `json:"vacationDays"`
-	VacationCarryover float64         `json:"vacationCarryover"`
-	VacationUsed      float64         `json:"vacationUsed"`
-	VacationRemaining float64         `json:"vacationRemaining"`
-	Qualifications    []Qualification `json:"qualifications"`
-	Team              string          `json:"team"`
-	Location          string          `json:"location"`
-	HomeAddress       string          `json:"homeAddress"`
-	HomeLat           float64         `json:"homeLat"`
-	HomeLng           float64         `json:"homeLng"`
-	StartDate         time.Time       `json:"startDate"`
-	ExitDate          *time.Time      `json:"exitDate"`
-	ContractEnd       *time.Time      `json:"contractEnd"`
+	ID                  string          `json:"id"`
+	FirstName           string          `json:"firstName"`
+	LastName            string          `json:"lastName"`
+	Email               string          `json:"email"`
+	Phone               string          `json:"phone"`
+	EmploymentType      string          `json:"employmentType"`
+	Honorary            bool            `json:"honorary"`
+	Minijob             bool            `json:"minijob"`
+	WeeklyHours         float64         `json:"weeklyHours"`
+	VacationDays        float64         `json:"vacationDays"`
+	VacationEntitlement float64         `json:"vacationEntitlement"`
+	VacationCarryover   float64         `json:"vacationCarryover"`
+	VacationUsed        float64         `json:"vacationUsed"`
+	VacationRemaining   float64         `json:"vacationRemaining"`
+	Qualifications      []Qualification `json:"qualifications"`
+	Team                string          `json:"team"`
+	Location            string          `json:"location"`
+	HomeAddress         string          `json:"homeAddress"`
+	HomeLat             float64         `json:"homeLat"`
+	HomeLng             float64         `json:"homeLng"`
+	StartDate           time.Time       `json:"startDate"`
+	ExitDate            *time.Time      `json:"exitDate"`
+	ContractEnd         *time.Time      `json:"contractEnd"`
 	// CurrentWage is only set for callers with verguetung.lesen: the wage valid
 	// today, or null without one. Everyone else gets no key at all.
 	CurrentWage json.RawMessage `json:"currentWage,omitempty"`

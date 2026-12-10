@@ -37,22 +37,36 @@ verfallen am …“ im Urlaubskonto.
 > **WHEN** ein Mitarbeiter am 1. Juli eintritt **THEN** wird der Jahresanspruch
 > anteilig für die verbleibenden Monate berechnet.
 
-**Stand:** Nur die Soll-Stunden werden anteilig nach Arbeitstagen berechnet. Der
-Urlaubsanspruch ist der volle Jahreswert, egal wann der Mitarbeiter eintritt. Der
-Anspruch steht außerdem an mehreren Stellen (Urlaubskonto, Prüfung eines Antrags
-auf genügend Resttage, Mitarbeiterliste), die alle dieselbe Regel brauchen.
+**Entschieden (A27, Matthias, Video-Feedback vom 9. Dezember 2026):** Vorschlag
+übernommen, Teilmonate zählen nicht.
 
-**Zu entscheiden:**
+- Ein Zwölftel je voll beschäftigtem Monat. Ein Eintritt am 1. zählt den Monat
+  voll, sonst beginnt die Zählung mit dem Folgemonat.
+- Der Austritt ist das Spiegelbild: Ein Austritt am Monatsletzten zählt den Monat
+  voll, sonst endet die Zählung mit dem Vormonat.
+- Rundung nach § 5 BUrlG: Ein Bruchteil ab einem halben Tag wird auf einen ganzen
+  Tag aufgerundet, ein kleinerer bleibt stehen (auf zwei Stellen). 30 Tage ab
+  1. August sind 12,5 und damit 13 Tage, 25 Tage ab 1. Dezember sind 2,08 Tage.
+- Dieselbe Regel für gesetzlichen Urlaub und Mehrurlaub. Eintritt am 1. Juli bei
+  30 Tagen ergibt 15 Tage.
 
-1. Wie wird der Anteil gerundet? Das Bundesurlaubsgesetz (§ 5) rundet Bruchteile
-   ab einem halben Tag auf, kleinere bleiben stehen; viele Verträge runden
-   immer auf halbe Tage.
-2. Wie zählt ein Eintritt mitten im Monat: ab dem Folgemonat, ab dem Eintrittstag
-   nach Tagen oder der Eintrittsmonat voll?
-3. Gilt dasselbe für den Austritt im Laufe des Jahres?
-4. Gilt die Regel für den vertraglichen Mehrurlaub oder nur für den gesetzlichen?
+**Gebaut:** `proratedVacation` (`apps/api/internal/api/vacation_proration.go`) ist
+die einzige Stelle der Regel. Sie speist
 
-**Vorschlag:** ein Zwölftel je voll beschäftigtem Monat (Eintritt am 1. zählt voll,
-sonst ab dem Folgemonat), Rundung nach § 5 BUrlG auf ganze Tage ab 0,5, Austritt
-spiegelbildlich, dieselbe Regel für Gesetzes- und Mehrurlaub. Für den 1. Juli
-ergibt das sechs Zwölftel, bei 30 Tagen also 15 Tage.
+- das Urlaubskonto (`GET /api/v1/absences/balance`, Feld `entitlement`) und damit
+  die Prüfung eines Antrags und seiner Genehmigung auf genügend Resttage, auch im
+  Werkzeug des Assistenten,
+- die Mitarbeiterliste und den Mitarbeiter (`vacationEntitlement`,
+  `vacationRemaining`),
+- in der App die Urlaubskonten der Urlaubsübersicht (Tabelle und mobile Liste),
+  die Resttage der Mitarbeiterliste und den Durchschnitt „Ø Resturlaub“
+  (`Employee.vacationEntitlement`). Der Jahresplaner zeigt nur Abwesenheiten,
+  keine Anspruchszahlen, und braucht die Regel deshalb nicht.
+
+`vacationDays` bleibt der Vertragswert je Jahr und damit das, was der
+Mitarbeiterdialog bearbeitet. Der anteilige Anspruch wird nie gespeichert.
+
+**Zu beachten:** Maßgeblich sind Eintritts- und Austrittsdatum des Mitarbeiters
+(`startDate`, `exitDate`). Wer mit dem Anlagedatum als Eintritt erfasst wurde,
+erhält im Anlagejahr nur den anteiligen Anspruch; das Datum ist dann zu
+korrigieren.
