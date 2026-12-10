@@ -1268,6 +1268,36 @@ class ApiClient {
         ),
       );
 
+  /// Moves the due date of an issued invoice to an agreed payment date.
+  Future<Invoice> moveDueDate(
+    String invoiceId,
+    DateTime dueDate,
+    String note,
+  ) async => invoiceFromJson(
+    await _request(
+      '/invoices/$invoiceId/due-date',
+      method: 'PUT',
+      data: {'dueDate': apiDate(dueDate), if (note.isNotEmpty) 'note': note},
+    ),
+  );
+
+  /// Blocks the invoice from dunning, with the reason only staff see.
+  Future<Invoice> setDunningBlock(
+    String invoiceId,
+    String reason,
+    DateTime? until,
+  ) async => invoiceFromJson(
+    await _request(
+      '/invoices/$invoiceId/dunning-block',
+      method: 'PUT',
+      data: {'reason': reason, if (until != null) 'until': apiDate(until)},
+    ),
+  );
+
+  Future<Invoice> clearDunningBlock(String invoiceId) async => invoiceFromJson(
+    await _request('/invoices/$invoiceId/dunning-block', method: 'DELETE'),
+  );
+
   Future<Invoice> deletePayment(String invoiceId, String paymentId) async =>
       invoiceFromJson(
         await _request(
@@ -1430,6 +1460,7 @@ class ApiClient {
             'bic': details.bic,
             'bankName': details.bankName,
             'invoiceFooter': details.invoiceFooter,
+            'paymentTermDays': details.paymentTermDays,
           },
         ),
       );
