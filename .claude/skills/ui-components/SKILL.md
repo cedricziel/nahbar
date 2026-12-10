@@ -18,7 +18,8 @@ Before writing UI code, in this order:
    visual difference is a variant, not a fork.
 3. **Only then add a component** — in `apps/app/lib/widgets.dart` (general) or a
    focused file such as `search_select.dart` — and add it to the inventory in
-   this skill in the same PR.
+   this skill in the same PR, together with its use cases in the component
+   catalog (see below).
 4. **Never copy a component into a screen.** If a screen needs something the
    shared widget cannot express, change the shared widget.
 
@@ -76,6 +77,27 @@ filter widgets. Never hand-roll a colour, font size, breakpoint or date format:
 `apps/app/test/design_system_lint_test.dart` counts those and its budgets may
 only shrink. When a new hand-rolled pattern appears more than once, add a lint
 rule there instead of relying on review.
+
+## Component catalog
+
+`apps/widgetbook` shows every component of the inventory with its variants and
+states. A new or changed inventory component needs **a use case per variant
+(and per empty, error and loading state) in the same PR**.
+
+- Start it: `cd apps/widgetbook && flutter run -d chrome`.
+- Use cases live in `apps/widgetbook/lib/use_cases/<home file>/<component>.dart`
+  and are registered in `lib/catalog.dart`. The component's name is the
+  identifier from the first column of the inventory table, use case names are
+  German (`Standard`, `mit Delta`, `leer`, `Fehler`, `lädt`).
+- Data comes from `demo_data.dart` or `fixtures.dart`: invented people only, no
+  API call. The catalog is public on GitHub Pages.
+- CI job `widgetbook` fails when the inventory and the catalog disagree (a new
+  component without a use case, a catalog entry without an inventory row), when
+  a use case throws or overflows at 320, 800 or 1280 px, and when the web build
+  breaks. A companion type that has no picture of its own (`NahbarTableColumn`,
+  `TimelineRow`, `TimelineBar`, `SollIstRow`, `QuickPick`, `CareSlotDraft`) is
+  listed in `shownBy` in `apps/widgetbook/test/support/inventory.dart` with the
+  component that shows it.
 
 ## Layout tokens
 
@@ -159,6 +181,7 @@ specialised calendar control. Details are in `docs/oberflaeche.md`.
 
 - [ ] Did I extend an existing component instead of copying it?
 - [ ] Is the new component in the inventory with its variants?
+- [ ] Does `apps/widgetbook` have a use case per variant and state of it?
 - [ ] Does the table sort, summarise, page, filter and export the filtered set?
 - [ ] Did I use `KpiCard`/`SearchSelect` instead of local variants?
 - [ ] Are loading, empty and error states covered?

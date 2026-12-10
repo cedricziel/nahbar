@@ -1,0 +1,43 @@
+name: nahbar_widgetbook
+description: "Komponentenkatalog der Nahbar-App (Widgetbook)."
+publish_to: "none"
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  intl: ^0.20.3
+  nahbar:
+    path: ../app
+  widgetbook: 3.25.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+
+  # The app declares these fonts in its own package; a path dependency's fonts
+  # carry a `packages/nahbar/` prefix, so the catalog registers them under the
+  # plain family names the theme asks for.
+  fonts:
+    - family: Roboto
+      fonts:
+        - asset: ../app/assets/fonts/Roboto-Regular.ttf
+        - asset: ../app/assets/fonts/Roboto-Medium.ttf
+          weight: 500
+        - asset: ../app/assets/fonts/Roboto-Bold.ttf
+          weight: 700
+    - family: NotoSansMath
+      fonts:
+        - asset: ../app/assets/fonts/NotoSansMath-Arrows.ttf
+    - family: NotoSansSymbols2
+      fonts:
+        - asset: ../app/assets/fonts/NotoSansSymbols2-Keys.ttf

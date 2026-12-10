@@ -1,0 +1,11 @@
+# Same rules as the app, so a use case meets the lints of the code it shows.
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  exclude:
+    - build/**
+    - web/**
+
+plugins:
+  nahbar_lints:
+    path: ../../tools/nahbar_lints

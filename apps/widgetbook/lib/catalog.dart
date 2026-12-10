@@ -1,0 +1,106 @@
+import 'package:widgetbook/widgetbook.dart';
+
+import 'use_case.dart';
+import 'use_cases/care_slot_list/care_slot_list.dart';
+import 'use_cases/date_time_fields/date_field.dart';
+import 'use_cases/date_time_fields/time_field.dart';
+import 'use_cases/day_review_table/soll_ist_table.dart';
+import 'use_cases/day_timeline/day_timeline.dart';
+import 'use_cases/filter_bar/filter_bar.dart';
+import 'use_cases/nahbar_table/nahbar_table.dart';
+import 'use_cases/planning_board/planning_board.dart';
+import 'use_cases/screens/visit_besonderheiten.dart';
+import 'use_cases/search_select/search_select.dart';
+import 'use_cases/series_rhythm_fields/series_rhythm_fields.dart';
+import 'use_cases/widgets/avatar.dart';
+import 'use_cases/widgets/care_level_chip.dart';
+import 'use_cases/widgets/cell.dart';
+import 'use_cases/widgets/confirm_action.dart';
+import 'use_cases/widgets/dashed_box.dart';
+import 'use_cases/widgets/empty_state.dart';
+import 'use_cases/widgets/entry_card.dart';
+import 'use_cases/widgets/export_button.dart';
+import 'use_cases/widgets/info_row.dart';
+import 'use_cases/widgets/invoice_status_chip.dart';
+import 'use_cases/widgets/kpi_card.dart';
+import 'use_cases/widgets/load_error.dart';
+import 'use_cases/widgets/mobile_card.dart';
+import 'use_cases/widgets/page_header.dart';
+import 'use_cases/widgets/pull_to_refresh.dart';
+import 'use_cases/widgets/quick_pick_chips.dart';
+import 'use_cases/widgets/responsive_table.dart';
+import 'use_cases/widgets/run_api_action.dart';
+import 'use_cases/widgets/section_card.dart';
+import 'use_cases/widgets/show_notice.dart';
+import 'use_cases/widgets/soft_progress.dart';
+import 'use_cases/widgets/status_chip.dart';
+import 'use_cases/widgets/suggestion_details.dart';
+import 'use_cases/widgets/swipe_switcher.dart';
+import 'use_cases/widgets/warning_notice.dart';
+import 'use_cases/year_planner/year_planner.dart';
+
+/// The whole tree: one folder per home file of the inventory, one component
+/// per inventory name, one use case per variant and state.
+final List<WidgetbookNode> catalog = [
+  home('widgets.dart', [
+    pageHeader(),
+    sectionCard(),
+    kpiCard(),
+    statusChip(),
+    careLevelChip(),
+    invoiceStatusChip(),
+    emptyState(),
+    loadError(),
+    warningNotice(),
+    avatar(),
+    cell(),
+    confirmActionComponent(),
+    dashedBox(),
+    entryCard(),
+    exportButton(),
+    infoRow(),
+    mobileCard(),
+    pullToRefresh(),
+    quickPickChips(),
+    responsiveTable(),
+    runApiActionComponent(),
+    showNoticeComponent(),
+    softProgress(),
+    suggestionDetails(),
+    swipeSwitcher(),
+  ]),
+  home('nahbar_table.dart', [nahbarTable()]),
+  home('search_select.dart', [searchSelect(), multiSearchSelect()]),
+  home('date_time_fields.dart', [dateField(), timeField()]),
+  home('series_rhythm_fields.dart', [seriesRhythmFields()]),
+  home('filter_bar.dart', [
+    monthStepper(),
+    weekStepper(),
+    weekPairStepper(),
+    utilizationViewSwitch(),
+    filterDropdown(),
+    filterSearchSelect(),
+  ]),
+  home('care_slot_list.dart', [careSlotList()]),
+  home('day_timeline.dart', [dayTimeline()]),
+  home('day_review_table.dart', [sollIstTable()]),
+  home('year_planner.dart', [yearPlanner()]),
+  home('planning_board.dart', [
+    planningBoard(),
+    planningBoardList(),
+    demandCard(),
+    plusMinusCell(),
+  ]),
+  home('screens/visit_besonderheiten.dart', [visitBesonderheiten()]),
+];
+
+/// Every component of [nodes], however deep the folders nest them.
+Iterable<WidgetbookComponent> componentsOf(List<WidgetbookNode> nodes) sync* {
+  for (final node in nodes) {
+    if (node is WidgetbookComponent) {
+      yield node;
+    } else {
+      yield* componentsOf(node.children ?? const []);
+    }
+  }
+}

@@ -86,6 +86,28 @@ jobs:
           path: apps/app/build/web
           retention-days: 1
           if-no-files-found: error
+  widgetbook:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/widgetbook
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.1"
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos
+      - run: flutter test
+      - name: Build the catalog for the web
+        run: |
+          flutter build web --release --no-web-resources-cdn \
+            --dart-define=API_URL=https://api.invalid/api/v1 \
+            --dart-define=OTEL=false
+      - name: The build holds no API target and no demo login
+        run: tool/check_build.sh build/web
   stories:
     runs-on: ubuntu-latest
     timeout-minutes: 20
