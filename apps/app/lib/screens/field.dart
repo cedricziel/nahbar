@@ -1241,7 +1241,7 @@ class _VisitHints extends StatelessWidget {
   Widget build(BuildContext context) {
     final intake = visit.intake;
     final notes = <(String, String)>[
-      ('Kundenhinweis', visit.careHints),
+      ('Besonderheiten des Kunden', visit.careHints),
       ('Wegbeschreibung', intake.directions),
       (
         'Aufgaben',
@@ -1258,7 +1258,7 @@ class _VisitHints extends StatelessWidget {
           intake.healthNote,
         ].where((text) => text.isNotEmpty).join('\n'),
       ),
-      ('Einsatzhinweis', visit.teamHint),
+      ('Besonderheit vom Büro', visit.teamHint),
     ].where((note) => note.$2.isNotEmpty).toList();
     return Container(
       margin: const EdgeInsets.symmetric(vertical: AppSpacing.sm),

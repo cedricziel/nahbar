@@ -13,14 +13,14 @@ void main() {
   tearDown(() => appState.openDemo());
 
   for (final width in [320.0, 1280.0]) {
-    testWidgets('Kundenhinweis speichern bei ${width.toInt()} px', (
+    testWidgets('Besonderheiten des Kunden speichern bei ${width.toInt()} px', (
       tester,
     ) async {
       await openDialog(tester, width, (context) {
         showClientDialog(context, existing: appState.clients.first);
       });
 
-      final field = find.widgetWithText(TextField, 'Kundenhinweis');
+      final field = find.widgetWithText(TextField, 'Besonderheiten des Kunden');
       await tester.ensureVisible(field);
       await tester.enterText(field, 'Schlüssel beim Nachbarn');
       await tester.tap(find.text('Speichern'));
@@ -33,7 +33,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Einsatzhinweis speichern bei ${width.toInt()} px', (
+    testWidgets('Besonderheit vom Büro speichern bei ${width.toInt()} px', (
       tester,
     ) async {
       final slot = assignmentFromJson({
@@ -46,13 +46,10 @@ void main() {
       await openDialog(tester, width, (context) {
         showSlotActions(context, slot, AppState.currentMonday());
       });
-      await tester.tap(find.text('Einsatzhinweis bearbeiten'));
+      await tester.tap(find.text('Besonderheit bearbeiten'));
       await tester.pumpAndSettle();
 
-      final field = find.widgetWithText(
-        TextField,
-        'Hinweis für die Betreuungskraft',
-      );
+      final field = find.widgetWithText(TextField, 'Besonderheit vom Büro');
       expect(tester.widget<TextField>(field).controller!.text, 'Ausflug');
       await tester.enterText(field, 'Einkauf');
       await tester.tap(find.text('Speichern'));

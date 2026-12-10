@@ -20,7 +20,7 @@
 - [ ] 3.1 Einsatzdetail mit beiden Besonderheiten, Autor und Zeitpunkt; Verifikation: Widget-Test
 - [ ] 3.2 Tagesprüfung: Kennzeichen „Besonderheit“ in der Liste, Symbol mit Tooltip im Zeitstrahl, Schalter „Nur mit Besonderheit“ mit `besonderheit=1`; Verifikation: Widget-Tests in `day_review_timeline_test.dart`
 - [ ] 3.3 Spalte „Besonderheit“ und Zähler in der Summenzeile der `NahbarTable`; Verifikation: `day_review_table_test.dart`. Die CSV-Kopfzeile im bestehenden Test „Gefilterter Export“ ändert sich
-- [ ] 3.4 Umbenennung „Besonderheiten des Kunden“ (Kundenmaske, Kundenakte als Lesefeld, Feld-App), „Besonderheit bearbeiten“ und „Besonderheit vom Büro“ im Dienstplan, Labels in `changes_model.dart` (`care_hints`, `team_hint`, `notes`, `update_visit_hint`, `update_visit_notes`); Verifikation: `apps/app/test/visit_hint_forms_test.dart` auf die neuen Beschriftungen umstellen („Kundenhinweis“, „Einsatzhinweis bearbeiten“, „Hinweis für die Betreuungskraft“); `grep -rn "Kundenhinweis\|Einsatzhinweis" apps/app/lib` findet nichts mehr
+- [x] 3.4 Umbenennung „Besonderheiten des Kunden“ (Kundenmaske, Kundenakte als Lesefeld, Feld-App), „Besonderheit bearbeiten“ und „Besonderheit vom Büro“ im Dienstplan, Labels in `changes_model.dart` (`care_hints`, `team_hint`, `notes`, `update_visit_hint`, `update_visit_notes`); Verifikation: `apps/app/test/visit_hint_forms_test.dart` auf die neuen Beschriftungen umstellen („Kundenhinweis“, „Einsatzhinweis bearbeiten“, „Hinweis für die Betreuungskraft“); `grep -rn "Kundenhinweis\|Einsatzhinweis" apps/app/lib` findet nichts mehr
 
 ## 4. Story-Tests
 

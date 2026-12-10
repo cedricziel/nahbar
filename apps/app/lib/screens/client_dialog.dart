@@ -528,7 +528,7 @@ class _ClientDialogState extends State<ClientDialog>
           maxLines: 4,
           maxLength: hintMaxLength,
           decoration: InputDecoration(
-            labelText: 'Kundenhinweis',
+            labelText: 'Besonderheiten des Kunden',
             helperText: 'Für Betreuungskräfte am Einsatz sichtbar.',
             helperMaxLines: 2,
             errorText: fieldError('careHints'),
