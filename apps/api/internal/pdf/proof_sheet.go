@@ -338,33 +338,59 @@ func billedPerService(all []sheetEntry) string {
 const (
 	contractEntlastung   = "§ 45b SGB XI"
 	contractVerhinderung = "Verhinderungspflege § 39 SGB XI"
+	contractPrivate      = "Privat"
 )
 
-// contractKinds names the Vertragsarten of the visits' services: Verhinderungspflege
-// as its own, every other service under § 45b SGB XI; both in one month are both named.
-func contractKinds(visits []ProofVisit) string {
+// ContractBasis names the Vertragsgrundlage of a document: "Privat" when the
+// recipient is the client herself; otherwise Verhinderungspflege as its own
+// and every other service category under § 45b SGB XI, in that order. The
+// result is empty for a payer without any service.
+func ContractBasis(recipientPrivate bool, categories []string) []string {
+	if recipientPrivate {
+		return []string{contractPrivate}
+	}
 	entlastung, verhinderung := false, false
-	for _, v := range visits {
-		if v.Category == "verhinderungspflege" {
+	for _, c := range categories {
+		if c == "verhinderungspflege" {
 			verhinderung = true
 		} else {
 			entlastung = true
 		}
 	}
-	var kinds []string
+	var basis []string
 	if entlastung {
-		kinds = append(kinds, contractEntlastung)
+		basis = append(basis, contractEntlastung)
 	}
 	if verhinderung {
-		kinds = append(kinds, contractVerhinderung)
+		basis = append(basis, contractVerhinderung)
 	}
-	return strings.Join(kinds, ", ")
+	return basis
+}
+
+// contractBasisOf is the Vertragsgrundlage of all visits of a proof: the
+// grounds of the visits billed to a payer, then "Privat" when any visit is
+// billed to the client.
+func contractBasisOf(visits []ProofVisit) string {
+	var payerCategories []string
+	private := false
+	for _, v := range visits {
+		if v.Private {
+			private = true
+		} else {
+			payerCategories = append(payerCategories, v.Category)
+		}
+	}
+	basis := ContractBasis(false, payerCategories)
+	if private {
+		basis = append(basis, contractPrivate)
+	}
+	return strings.Join(basis, ", ")
 }
 
 // payerContract is the Kostenträger line of the header: the payer with the
-// Vertragsart, or the Vertragsart alone when no payer is known.
+// Vertragsgrundlage, or the Vertragsgrundlage alone when no payer is known.
 func payerContract(proof ServiceProof) string {
-	contract := contractKinds(proof.Visits)
+	contract := contractBasisOf(proof.Visits)
 	switch {
 	case proof.PayerName == "":
 		return contract

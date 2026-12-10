@@ -144,6 +144,13 @@ func (e actionEnv) proofPayer(clientID, invoicePayerID string, insured bool) (st
 	return name, rows.Err()
 }
 
+// visitBilledPrivately says whether the recipient of a visit is the client
+// herself: the invoice that bills it, else the billing mode of the client.
+// Used where the visits are joined with their client (c), invoice (i) and the
+// invoice's payer (ip).
+const visitBilledPrivately = `CASE WHEN v.invoice_id IS NOT NULL THEN (i.payer_id IS NULL OR ip.type='self_payer')
+		                 ELSE c.billing_mode='private' END`
+
 // proofVisits loads the completed visits and the outages matching cond, where
 // $1 is the tenant. An outage stands on the day it was planned for.
 func (e actionEnv) proofVisits(cond string, args ...any) ([]pdf.ProofVisit, error) {
@@ -153,10 +160,14 @@ func (e actionEnv) proofVisits(cond string, args ...any) ([]pdf.ProofVisit, erro
 		       v.manual_entry, v.correction_reason <> '', v.status='cancelled', v.staffing_pair_key IS NOT NULL,
 		       COALESCE(v.staffing_pair_key::text, ''), s.category,
 		       COALESCE(v.billed_minutes, `+billedMinutes+`)::int,
-		       (`+addonCents()+` > 0)::int
+		       (`+addonCents()+` > 0)::int,
+		       `+visitBilledPrivately+`
 		FROM visits v
 		JOIN service_types s ON s.id=v.service_type_id
 		JOIN employees e ON e.id=v.employee_id
+		JOIN clients c ON c.id=v.client_id
+		LEFT JOIN invoices i ON i.id=v.invoice_id
+		LEFT JOIN payers ip ON ip.id=i.payer_id
 		WHERE v.tenant_id=$1 AND ((v.status='completed' AND v.actual_start IS NOT NULL AND v.actual_end IS NOT NULL)
 		                          OR (`+outageVisit+`))
 		  AND `+cond+`
@@ -172,7 +183,7 @@ func (e actionEnv) proofVisits(cond string, args ...any) ([]pdf.ProofVisit, erro
 			v          pdf.ProofVisit
 			signature  string
 		)
-		if err := rows.Scan(&start, &end, &v.Service, &v.Employee, &signature, &v.Manual, &v.Corrected, &v.Outage, &v.DoubleStaffed, &v.PairKey, &v.Category, &v.BilledMinutes, &v.Travel); err != nil {
+		if err := rows.Scan(&start, &end, &v.Service, &v.Employee, &signature, &v.Manual, &v.Corrected, &v.Outage, &v.DoubleStaffed, &v.PairKey, &v.Category, &v.BilledMinutes, &v.Travel, &v.Private); err != nil {
 			return nil, err
 		}
 		start, end = start.In(time.Local), end.In(time.Local)

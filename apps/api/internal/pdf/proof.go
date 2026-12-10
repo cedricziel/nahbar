@@ -34,8 +34,10 @@ type ProofVisit struct {
 	BilledMinutes int
 	Travel        int
 
-	// Category is the service type's category; it decides the Vertragsart.
+	// Category is the service type's category; it decides the Vertragsgrundlage.
+	// Private marks a visit billed to the client herself.
 	Category string
+	Private  bool
 }
 
 // serviceText is the service with a note when the office set the times or the
