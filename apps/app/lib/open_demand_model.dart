@@ -49,13 +49,17 @@ class OpenDemand {
   String get rhythm => demand.rhythmLabel ?? 'Rhythmus fehlt';
 }
 
-/// A count of visits or minutes as the list shows it: whole numbers without
-/// decimals, halves with a comma ("0,5").
+/// Rounds to two decimals, as open demand compares and shows its figures.
+double round2(double value) => (value * 100).roundToDouble() / 100;
+
+/// A count of visits or minutes as the list shows it: rounded to two
+/// decimals, without trailing zeros ("2,33", "0,5", "140").
 String amountDe(double value) {
-  final text = value == value.roundToDouble()
-      ? value.toStringAsFixed(0)
-      : value.toStringAsFixed(1);
-  return text.replaceAll('.', ',');
+  final text = round2(value).toStringAsFixed(2);
+  final trimmed = text.contains('.')
+      ? text.replaceFirst(RegExp(r'\.?0+$'), '')
+      : text;
+  return trimmed.replaceAll('.', ',');
 }
 
 /// "1 von 2 Besuchen je Woche" as the spec words it.
@@ -89,26 +93,21 @@ List<OpenDemand> demoOpenDemand(
   final open = <OpenDemand>[];
   for (final client in clients) {
     final demand = client.careDemand;
-    final visits = demand?.visits;
-    final interval = demand?.intervalWeeks;
-    if (client.status != 'active' ||
-        demand == null ||
-        visits == null ||
-        interval == null) {
-      continue;
-    }
+    final rate = demand?.visitsPerWeek;
+    if (client.status != 'active' || demand == null || rate == null) continue;
     final mine = series.where((a) => a.clientId == client.id && touches(a));
-    final plannedVisits = mine.fold<double>(
-      0,
-      (sum, a) => sum + 1 / a.intervalWeeks,
+    final plannedVisits = round2(
+      mine.fold<double>(0, (sum, a) => sum + a.rhythm.visitsPerWeek),
     );
-    final plannedMinutes = mine.fold<double>(
-      0,
-      (sum, a) => sum + minutesOf(a) / a.intervalWeeks,
+    final plannedMinutes = round2(
+      mine.fold<double>(
+        0,
+        (sum, a) => sum + minutesOf(a) * a.rhythm.visitsPerWeek,
+      ),
     );
-    final neededVisits = visits / interval;
+    final neededVisits = round2(rate);
     final minutes = demand.minutes;
-    final neededMinutes = minutes == null ? null : neededVisits * minutes;
+    final neededMinutes = minutes == null ? null : round2(rate * minutes);
     if (plannedVisits < neededVisits ||
         (neededMinutes != null && plannedMinutes < neededMinutes)) {
       open.add(
@@ -225,7 +224,24 @@ String? careSeriesEnd(String start, int minutes) {
   return '${(total ~/ 60).toString().padLeft(2, '0')}:${(total % 60).toString().padLeft(2, '0')}';
 }
 
-/// How many weekdays the office may choose for [demand]: one for a 14-day
-/// demand, else as many as visits still miss in the week.
-int careSeriesWeekdayLimit(OpenDemand demand) =>
-    demand.demand.intervalWeeks == 2 ? 1 : demand.missingVisits.floor();
+/// Whether the demand becomes exactly one series with its own pattern (daily
+/// or monthly), so the office is not asked for weekdays.
+bool careSeriesIsSingle(OpenDemand demand) =>
+    demand.demand.pattern == 'daily' || demand.demand.pattern == 'monthly';
+
+/// Whether the series start counting from a start week: every N-th week from
+/// the second.
+bool careSeriesNeedsAnchor(OpenDemand demand) =>
+    demand.demand.pattern.isEmpty && (demand.demand.intervalWeeks ?? 1) >= 2;
+
+/// How many weekdays the office may choose for [demand]: as many as visits
+/// miss per N weeks (a series counts one visit per N weeks); for a daily or
+/// monthly demand one series while nothing of it is planned.
+int careSeriesWeekdayLimit(OpenDemand demand) {
+  final rate = demand.demand.visitsPerWeek ?? 0;
+  if (careSeriesIsSingle(demand)) {
+    return demand.missingVisits + 0.01 >= rate ? 1 : 0;
+  }
+  final weeks = demand.demand.intervalWeeks ?? 1;
+  return ((demand.missingVisits + 0.01) * weeks + 1e-9).floor();
+}

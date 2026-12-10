@@ -101,6 +101,11 @@ class _CareDemandPlanPageState extends State<CareDemandPlanPage> {
         _client = _state.clients
             .where((c) => c.id == widget.clientId)
             .firstOrNull;
+        final open = _open;
+        if (open != null && _weekdays.isEmpty && !careSeriesIsSingle(open)) {
+          final limit = careSeriesWeekdayLimit(open);
+          _weekdays.addAll(open.demand.weekdays.take(limit < 0 ? 0 : limit));
+        }
         _loading = false;
       });
     } catch (failure) {
@@ -112,7 +117,16 @@ class _CareDemandPlanPageState extends State<CareDemandPlanPage> {
     }
   }
 
-  bool get _fortnightly => _open?.demand.intervalWeeks == 2;
+  bool get _needsAnchor {
+    final open = _open;
+    return open != null && careSeriesNeedsAnchor(open);
+  }
+
+  /// A daily or monthly demand becomes one series: no weekdays to choose.
+  bool get _single {
+    final open = _open;
+    return open != null && careSeriesIsSingle(open);
+  }
 
   /// The client needs two carers at every visit.
   bool get _needsTwo => _open?.demand.needsTwo ?? false;
@@ -136,13 +150,15 @@ class _CareDemandPlanPageState extends State<CareDemandPlanPage> {
   CareSeriesChoice? get _choice {
     final start = _start;
     final end = _endText;
-    if (start == null || end == null || _weekdays.isEmpty) return null;
+    if (start == null || end == null || (!_single && _weekdays.isEmpty)) {
+      return null;
+    }
     return CareSeriesChoice(
-      weekdays: _weekdays.toList()..sort(),
+      weekdays: _single ? const [] : (_weekdays.toList()..sort()),
       start: _clock(start),
       end: _open?.demand.minutes == null ? end : null,
       validFrom: _validFrom,
-      anchorWeek: _fortnightly ? _anchorWeek : null,
+      anchorWeek: _needsAnchor ? _anchorWeek : null,
       employeeId: _employee,
       serviceTypeId: _service?.id,
     );
@@ -255,7 +271,9 @@ class _CareDemandPlanPageState extends State<CareDemandPlanPage> {
       });
     } else if (_weekdays.length >= limit) {
       setState(
-        () => _limitHint = 'Es fehlen nur noch $limit Besuche je Woche.',
+        () => _limitHint = open.demand.intervalWeeks != 1
+            ? 'Es fehlen nur noch $limit Besuche je ${open.demand.intervalWeeks} Wochen.'
+            : 'Es fehlen nur noch $limit Besuche je Woche.',
       );
     } else {
       _change(() {
@@ -283,7 +301,7 @@ class _CareDemandPlanPageState extends State<CareDemandPlanPage> {
       if (!mounted) return;
       showNotice(
         context,
-        _weekdays.length == 1
+        _single || _weekdays.length == 1
             ? 'Eine Serie angelegt.'
             : '${_weekdays.length} Serien angelegt.',
         kind: NoticeKind.success,
@@ -429,7 +447,9 @@ class _CareDemandPlanPageState extends State<CareDemandPlanPage> {
       title: 'Serien anlegen',
       subtitle: limit <= 0
           ? 'In dieser Woche fehlt kein ganzer Besuch.'
-          : _fortnightly
+          : _single
+          ? 'Der Bedarf wird als eine Serie mit seinem Rhythmus angelegt.'
+          : _needsAnchor && limit == 1
           ? 'Wähle einen Wochentag und die Startwoche.'
           : limit == 1
           ? 'Es fehlt noch 1 Besuch je Woche: wähle einen Wochentag.'
@@ -437,25 +457,34 @@ class _CareDemandPlanPageState extends State<CareDemandPlanPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Wrap(
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.sm,
-            children: [
-              for (var day = 1; day <= 7; day++)
-                StatusChip.filter(
-                  weekdayNames[day - 1].substring(0, 2),
-                  NahbarColors.teal,
-                  key: Key('weekday-$day'),
-                  selected: _weekdays.contains(day),
-                  onSelected: (selected) => _toggle(day, selected),
-                ),
+          if (!_single) ...[
+            Wrap(
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
+              children: [
+                for (var day = 1; day <= 7; day++)
+                  StatusChip.filter(
+                    weekdayNames[day - 1].substring(0, 2),
+                    NahbarColors.teal,
+                    key: Key('weekday-$day'),
+                    selected: _weekdays.contains(day),
+                    onSelected: (selected) => _toggle(day, selected),
+                  ),
+              ],
+            ),
+            if (open.demand.weekdays.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.sm),
+              const Text(
+                'Die Wunschtage sind vorausgewählt; du kannst sie ändern.',
+                style: AppText.small,
+              ),
             ],
-          ),
-          if (_limitHint != null) ...[
-            const SizedBox(height: AppSpacing.sm),
-            Text(_limitHint!, style: AppText.small),
+            if (_limitHint != null) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Text(_limitHint!, style: AppText.small),
+            ],
+            const SizedBox(height: AppSpacing.lg),
           ],
-          const SizedBox(height: AppSpacing.lg),
           Wrap(
             spacing: AppSpacing.md,
             runSpacing: AppSpacing.md,
@@ -501,7 +530,7 @@ class _CareDemandPlanPageState extends State<CareDemandPlanPage> {
                   }),
                 ),
               ),
-              if (_fortnightly)
+              if (_needsAnchor)
                 SizedBox(
                   width: 220,
                   child: DateField(
@@ -531,8 +560,8 @@ class _CareDemandPlanPageState extends State<CareDemandPlanPage> {
           ],
           const SizedBox(height: AppSpacing.lg),
           if (_choice == null)
-            const Text(
-              'Wähle Wochentage und Beginn, dann erscheinen die Vorschläge.',
+            Text(
+              _single ? 'Wähle den Beginn, dann erscheinen die Vorschläge.' : 'Wähle Wochentage und Beginn, dann erscheinen die Vorschläge.',
               style: AppText.small,
             )
           else if (_searching)

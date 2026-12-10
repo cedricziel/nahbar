@@ -153,6 +153,23 @@ class SeriesRhythm {
     return weeks % intervalWeeks == 0;
   }
 
+  /// Visits per week on average, as the open demand counts them: a weekly
+  /// pattern one per weekday every N-th week, "jeden N. Tag" 7/N, workdays 5,
+  /// Sundays and holidays 1, weekend and holidays 2, monthly 12/52. Holidays
+  /// and [skipHolidays] do not change it.
+  double get visitsPerWeek {
+    if (isDaily) {
+      return switch (dailyKind) {
+        dailyEveryN => 7 / (intervalDays < 1 ? 1 : intervalDays),
+        dailyWorkdays => 5,
+        dailySundaysHolidays => 1,
+        _ => 2,
+      };
+    }
+    if (isMonthly) return 12 / 52;
+    return (weekdays.isEmpty ? 1 : weekdays.length) / intervalWeeks;
+  }
+
   /// The weekday the API keeps with the series: the first one of a weekly
   /// pattern, the one of a monthly pattern and the one of the first day of a
   /// daily pattern.

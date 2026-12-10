@@ -199,6 +199,152 @@ void main() {
     expect(amountDe(row.plannedVisits), '0,5');
   });
 
+  group('demoOpenDemand with patterns', () {
+    final monday = DateTime(2026, 12, 7);
+    const workdaysNoHolidays = CareDemand(
+      pattern: 'daily',
+      dailyKind: 'workdays',
+      skipHolidays: true,
+      minutes: 30,
+    );
+
+    Assignment series(String clientId, {String pattern = 'weekly'}) =>
+        Assignment(
+          id: 'a-$clientId',
+          clientId: clientId,
+          clientName: '',
+          employeeId: 'e1',
+          weekday: 1,
+          start: '08:00',
+          end: '08:30',
+          serviceName: 'Betreuung',
+          color: 0,
+          validFrom: '2026-11-02',
+          pattern: pattern,
+          dailyKind: 'workdays',
+        );
+
+    // Story: betreuungsbedarf: Jeden dritten Tag und monatlich umgerechnet
+    test('converts every third day and monthly with two decimals', () {
+      final open = demoOpenDemand(
+        [
+          _client(
+            'c1',
+            'Frau',
+            const CareDemand(
+              pattern: 'daily',
+              dailyKind: 'every_n',
+              intervalDays: 3,
+              minutes: 60,
+            ),
+          ),
+          _client(
+            'c2',
+            'Hans',
+            const CareDemand(
+              pattern: 'monthly',
+              monthOrdinal: 1,
+              weekday: 1,
+              minutes: 120,
+            ),
+          ),
+        ],
+        [],
+        monday,
+      );
+
+      expect(open.map(visitsCoverage), [
+        '0 von 2,33 Besuchen je Woche',
+        '0 von 0,23 Besuchen je Woche',
+      ]);
+      expect(open.map(minutesCoverage), [
+        '0 von 140 Minuten je Woche',
+        '0 von 27,69 Minuten je Woche',
+      ]);
+    });
+
+    // Story: betreuungsbedarf: Werktage decken keinen täglichen Bedarf
+    test('workdays do not cover a daily demand', () {
+      final open = demoOpenDemand(
+        [
+          _client(
+            'c1',
+            'Werner',
+            const CareDemand(
+              pattern: 'daily',
+              dailyKind: 'every_n',
+              intervalDays: 1,
+              minutes: 30,
+            ),
+          ),
+        ],
+        [series('c1', pattern: 'daily')],
+        monday,
+      );
+
+      expect(visitsCoverage(open.single), '5 von 7 Besuchen je Woche');
+      expect(minutesCoverage(open.single), '150 von 210 Minuten je Woche');
+    });
+
+    // Story: betreuungsbedarf: Gleiches Muster deckt den Bedarf
+    test('the same pattern covers the demand, holidays or not', () {
+      final open = demoOpenDemand(
+        [_client('c1', 'Werner', workdaysNoHolidays)],
+        [series('c1', pattern: 'daily')],
+        DateTime(2027, 3, 29),
+      );
+
+      expect(open, isEmpty);
+    });
+
+    // Story: betreuungsbedarf: Betreuung nach Bedarf
+    test('an on-demand client is never open', () {
+      expect(
+        demoOpenDemand(
+          [
+            _client(
+              'c1',
+              'Hans',
+              const CareDemand(pattern: 'on_demand', minutes: 60),
+            ),
+          ],
+          [],
+          monday,
+        ),
+        isEmpty,
+      );
+    });
+
+    test('amountDe rounds to two decimals and drops trailing zeros', () {
+      expect(amountDe(2.3333), '2,33');
+      expect(amountDe(27.6923), '27,69');
+      expect(amountDe(0.5), '0,5');
+      expect(amountDe(140), '140');
+    });
+
+    test('openDemandFromJson reads the pattern and its fractions', () {
+      final row = openDemandFromJson({
+        'clientId': 'c1',
+        'clientName': 'Frau Meier',
+        'city': 'Düsseldorf',
+        'visits': null,
+        'intervalWeeks': null,
+        'pattern': 'daily',
+        'dailyKind': 'every_n',
+        'intervalDays': 3,
+        'minutes': 60,
+        'staff': 1,
+        'neededVisitsPerWeek': 2.33,
+        'plannedVisitsPerWeek': 0,
+        'neededMinutesPerWeek': 140.0,
+        'plannedMinutesPerWeek': 0,
+        'incompletePairs': 0,
+      });
+      expect(row.rhythm, 'jeden 3. Tag');
+      expect(visitsCoverage(row), '0 von 2,33 Besuchen je Woche');
+    });
+  });
+
   group('OpenDemandPage', () {
     final renate = _open(
       'Renate Lange',
