@@ -48,7 +48,7 @@ func TestPayerInvoiceNeedsAndNamesTheInsuredPerson(t *testing.T) {
 	e.expect(t, 200, "POST", "/api/v1/invoices/"+id+"/issue", office, nil)
 	text := e.pdfText(t, "/api/v1/invoices/"+id+"/pdf", office)
 	for _, want := range []string{"Kasse", "Versicherte Person", "Karl Kunde", "01.01.1940", "K987654321",
-		"Pflegegrad 3", "Abrechnung nach § 45b SGB XI aufgrund Abtretungserklärung"} {
+		"Pflegegrad 3", "Vertragsgrundlage: § 45b SGB XI", "Abrechnung aufgrund Abtretungserklärung"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("PDF text is missing %q\n%s", want, text)
 		}

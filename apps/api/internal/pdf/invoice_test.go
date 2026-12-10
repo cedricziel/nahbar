@@ -76,6 +76,7 @@ func TestInvoicePDFDraftKeepsTitleAndLongDescriptionsIntact(t *testing.T) {
 func TestInvoicePDFNamesTheInsuredPersonForPayers(t *testing.T) {
 	p, r, inv := invoiceFixture()
 	inv.Insured = &Insured{Name: "Maria Fischer", BirthDate: "17.05.1938", InsuranceNumber: "M123456789", CareLevel: 3}
+	inv.ContractBasis = []string{"§ 45b SGB XI"}
 	out, err := InvoicePDF(p, r, inv)
 	if err != nil {
 		t.Fatal(err)
@@ -83,11 +84,51 @@ func TestInvoicePDFNamesTheInsuredPersonForPayers(t *testing.T) {
 	text := pdftest.Text(out)
 	for _, want := range []string{
 		"Versicherte Person", "Maria Fischer", "17.05.1938", "M123456789", "Pflegegrad 3",
-		"Abrechnung nach § 45b SGB XI aufgrund Abtretungserklärung",
+		"Vertragsgrundlage: § 45b SGB XI", "Abrechnung aufgrund Abtretungserklärung",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("PDF text is missing %q\n%s", want, text)
 		}
+	}
+	if strings.Contains(text, "Abrechnung nach § 45b") {
+		t.Errorf("PDF carries the fixed § 45b sentence\n%s", text)
+	}
+}
+
+func TestInvoicePDFNamesEveryContractBasisOfAPayerInvoice(t *testing.T) {
+	p, r, inv := invoiceFixture()
+	inv.Insured = &Insured{Name: "Maria Fischer", BirthDate: "17.05.1938", InsuranceNumber: "M123456789", CareLevel: 3}
+	inv.ContractBasis = []string{"§ 45b SGB XI", "Verhinderungspflege § 39 SGB XI"}
+	out, err := InvoicePDF(p, r, inv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text := pdftest.Text(out); !strings.Contains(text, "Vertragsgrundlage: § 45b SGB XI, Verhinderungspflege § 39 SGB XI") {
+		t.Errorf("PDF lacks both bases\n%s", text)
+	}
+}
+
+func TestInvoicePDFNamesPrivateUnderTheAddress(t *testing.T) {
+	p, r, inv := invoiceFixture()
+	inv.ContractBasis = []string{"Privat"}
+	out, err := InvoicePDF(p, r, inv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := pdftest.Text(out)
+	if !strings.Contains(text, "Vertragsgrundlage: Privat") || strings.Contains(text, "Abtretungserklärung") || strings.Contains(text, "§ 45b") {
+		t.Errorf("private invoice\n%s", text)
+	}
+}
+
+func TestInvoicePDFWithoutContractBasisHasNoLine(t *testing.T) {
+	p, r, inv := invoiceFixture()
+	out, err := InvoicePDF(p, r, inv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text := pdftest.Text(out); strings.Contains(text, "Vertragsgrundlage") {
+		t.Errorf("an invoice without a basis names one\n%s", text)
 	}
 }
 

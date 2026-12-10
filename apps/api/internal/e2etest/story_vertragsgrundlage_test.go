@@ -113,22 +113,83 @@ func TestStoryKasseUndPrivatImSelbenMonat(t *testing.T) {
 	}
 }
 
+// service creates an E2E service of the category and has it removed again.
+func (w *vertragWorld) service(t *testing.T, name, category string, extra map[string]any) string {
+	t.Helper()
+	body := map[string]any{
+		"code": "VG" + strings.ToUpper(rand.Text()[:5]), "name": e2ePrefix + " " + name + " " + w.f.run, "category": category, "unit": "hour",
+		"priceCents": 3000, "billingUnit": "minutes", "validFrom": "2000-01-01", "active": true,
+	}
+	for k, v := range extra {
+		body[k] = v
+	}
+	id := w.office.must(t, http.StatusCreated, "POST", "/api/v1/service-types", body).object(t)["id"].(string)
+	t.Cleanup(func() {
+		body["active"] = false
+		w.office.must(t, http.StatusOK, "PUT", "/api/v1/service-types/"+id, body)
+	})
+	return id
+}
+
+// billed has Petra do one visit of the service on the last month's last
+// workday and bills it to the Kasse (mode "assignment") or to the client
+// ("private"). It returns the invoice.
+func (w *vertragWorld) billed(t *testing.T, mode, serviceTypeID string) string {
+	t.Helper()
+	on := lastMonthDay()
+	w.bill(t, mode)
+	w.serve(t, on, serviceTypeID)
+	return w.invoice(t, on)
+}
+
 // Story: vertragsgrundlage-rechnung: Kassenrechnung nach § 45b
 func TestStoryKassenrechnungNach45b(t *testing.T) {
-	pending(t, vertragsgrundlagePending)
+	w := newVertragWorld(t)
+	flat := w.service(t, "Anfahrtspauschale", "begleitung", map[string]any{"unit": "Einsatz", "priceCents": 500, "billingUnit": "per_visit"})
+	care := w.service(t, "Unterstützung im Alltag", "begleitung", map[string]any{"addonServiceTypeId": flat})
+	id := w.billed(t, "assignment", care)
+
+	text := w.text(t, "/api/v1/invoices/"+id+"/pdf")
+	for _, want := range []string{"Vertragsgrundlage: § 45b SGB XI", "Abrechnung aufgrund Abtretungserklärung", "Anfahrtspauschale"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the Kassenrechnung lacks %q:\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "Abrechnung nach § 45b") {
+		t.Errorf("the Kassenrechnung still carries the fixed § 45b sentence:\n%s", text)
+	}
 }
 
 // Story: vertragsgrundlage-rechnung: Kassenrechnung über Verhinderungspflege
 func TestStoryKassenrechnungVerhinderungspflege(t *testing.T) {
-	pending(t, vertragsgrundlagePending)
+	w := newVertragWorld(t)
+	id := w.billed(t, "assignment", w.service(t, "Verhinderungspflege", "verhinderungspflege", nil))
+
+	text := w.text(t, "/api/v1/invoices/"+id+"/pdf")
+	if !strings.Contains(text, "Vertragsgrundlage: Verhinderungspflege § 39 SGB XI") || strings.Contains(text, "§ 45b SGB XI") {
+		t.Errorf("the Verhinderungspflege invoice names the wrong Vertragsgrundlage:\n%s", text)
+	}
 }
 
 // Story: vertragsgrundlage-rechnung: Privatrechnung
 func TestStoryPrivatrechnungVertragsgrundlage(t *testing.T) {
-	pending(t, vertragsgrundlagePending)
+	w := newVertragWorld(t)
+	id := w.billed(t, "private", w.f.serviceTypeID)
+
+	text := w.text(t, "/api/v1/invoices/"+id+"/pdf")
+	if !strings.Contains(text, "Vertragsgrundlage: Privat") || strings.Contains(text, "Abtretungserklärung") || strings.Contains(text, "§ 45b SGB XI") {
+		t.Errorf("the private invoice names the wrong Vertragsgrundlage:\n%s", text)
+	}
 }
 
-// Story: vertragsgrundlage-rechnung: Festgeschriebene Rechnung bleibt
-func TestStoryFestgeschriebeneRechnungOhneVertragsgrundlage(t *testing.T) {
-	pending(t, vertragsgrundlagePending)
+// Story: vertragsgrundlage-rechnung: Vertragsgrundlage im Rechnungsdetail
+// The API half; the app half is in integration_test/vertragsgrundlage_test.dart.
+func TestStoryRechnungsdetailLiefertContractBasis(t *testing.T) {
+	w := newVertragWorld(t)
+	id := w.billed(t, "assignment", w.f.serviceTypeID)
+
+	detail := w.office.must(t, http.StatusOK, "GET", "/api/v1/invoices/"+id, nil).object(t)
+	if basis, _ := detail["contractBasis"].([]any); len(basis) != 1 || basis[0] != "§ 45b SGB XI" {
+		t.Errorf("contractBasis = %v, want exactly [§ 45b SGB XI]", detail["contractBasis"])
+	}
 }

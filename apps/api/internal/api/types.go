@@ -422,6 +422,9 @@ type Invoice struct {
 	SplitInvoiceNumber *string `json:"splitInvoiceNumber,omitempty"`
 	// Documents are the PDFs frozen at issue time, with their checksums.
 	Documents []InvoiceDocument `json:"documents,omitempty"`
+	// ContractBasis is the Vertragsgrundlage the invoice names, set on the
+	// detail only.
+	ContractBasis []string `json:"contractBasis,omitempty"`
 }
 
 type InvoiceLine struct {
