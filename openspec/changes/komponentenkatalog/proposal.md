@@ -9,7 +9,7 @@
 - Neue Flutter-App `apps/widgetbook` mit dem Paket `widgetbook`. Sie bindet `apps/app` als Pfadabhängigkeit ein; das Produkt enthält keinen Katalogcode.
 - Jede Komponente des Inventars bekommt mindestens einen Anwendungsfall je dokumentierter Variante, dazu Leer-, Fehler- und Ladezustand, wo die Komponente sie hat. Alle Daten sind synthetisch und stammen aus `demo_data.dart` oder Testdaten der App.
 - Der Katalog stellt das Thema aus `theme.dart`, die Breiten 320 px, 800 px und 1280 px, die Textgröße und die Sprache Deutsch ein.
-- Ein Test in CI schlägt fehl, wenn eine Inventar-Komponente keinen Anwendungsfall hat. Ein zweiter Test rendert jeden Anwendungsfall einmal bei 320 px und 1280 px. Der Skill `ui-components` verlangt künftig einen Anwendungsfall im selben PR wie die neue oder geänderte Komponente.
+- Ein Test in CI schlägt fehl, wenn eine Inventar-Komponente keinen Anwendungsfall hat. Ein zweiter Test rendert jeden Anwendungsfall je einmal bei 320 px, 800 px und 1280 px. Der Skill `ui-components` verlangt künftig einen Anwendungsfall im selben PR wie die neue oder geänderte Komponente.
 - CI baut den Katalog für das Web. Der Handbuch-Workflow veröffentlicht ihn als Teil des Handbuchs auf GitHub Pages unter `/widgetbook/`, mit dem Navigationseintrag „Komponentenkatalog“ (Entscheidung von Cedric).
 - Weil die Seite öffentlich ist, nutzt der Katalog nur erfundene Daten, ruft keine API auf und enthält keine Geheimnisse; eine Prüfung des Builds schlägt fehl, wenn er ein API-Ziel oder den Demo-Zugang enthält.
 
