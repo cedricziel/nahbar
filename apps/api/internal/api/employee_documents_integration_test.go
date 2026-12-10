@@ -96,32 +96,80 @@ func TestADocumentOfAnotherFileTypeIsRefused(t *testing.T) {
 	}
 }
 
-// Story: mitarbeiter-dokumente: Einsicht vermerken
+// Story: mitarbeiter-dokumente: Führungszeugnis als Datei ablegen
+func TestAPoliceCertificateIsFiledAsAFile(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	office := fx.Tokens["office"]
+
+	status, doc := e.uploadDocument(t, office, fx.EmployeeID, map[string]string{"kind": "fuehrungszeugnis", "checkedOn": "2026-01-10"}, "Führungszeugnis Petra.pdf", pdfBytes)
+	if status != 201 || doc["hasFile"] != true || doc["seenOnly"] != false {
+		t.Fatalf("upload: %d %v", status, doc)
+	}
+	items := e.documentsOf(t, office, fx.EmployeeID)
+	if len(items) != 1 {
+		t.Fatalf("list: %v", items)
+	}
+	if got := items[0].(map[string]any); got["hasFile"] != true || got["dueOn"] != "2028-01-10" || got["filename"] != "Führungszeugnis Petra.pdf" {
+		t.Errorf("the certificate is listed as %v, want a file and a resubmission on 2028-01-10", got)
+	}
+	rec := e.getRaw(t, "/api/v1/employees/"+fx.EmployeeID+"/documents/"+doc["id"].(string), office)
+	if rec.Code != 200 || !bytes.Equal(rec.Body.Bytes(), pdfBytes) {
+		t.Errorf("download: %d", rec.Code)
+	}
+}
+
+// Story: mitarbeiter-dokumente: Führungszeugnis ohne Datei
 // Story: mitarbeiter-dokumente: Ohne Datei bei anderer Art
-func TestOnlyAPoliceCertificateMayBeRecordedWithoutAFile(t *testing.T) {
+func TestNoDocumentOfAnyKindIsStoredWithoutAFile(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
 	office, base := fx.Tokens["office"], "/api/v1/employees/"+fx.EmployeeID+"/documents"
 
-	doc := e.expect(t, 201, "POST", base, office, map[string]any{"kind": "fuehrungszeugnis", "checkedOn": "2026-01-10"})
-	if doc["hasFile"] != false {
-		t.Fatalf("inspection: %v", doc)
+	for _, kind := range []string{"fuehrungszeugnis", "erste_hilfe"} {
+		out := e.expect(t, 422, "POST", base, office, map[string]any{"kind": kind, "checkedOn": "2026-01-10"})
+		if out["fields"].(map[string]any)["file"] != "required" {
+			t.Errorf("%s as JSON without file answered %v", kind, out)
+		}
+		status, out := e.uploadDocument(t, office, fx.EmployeeID, map[string]string{"kind": kind, "checkedOn": "2026-01-10"}, "", nil)
+		if status != 422 || out["fields"].(map[string]any)["file"] != "required" {
+			t.Errorf("%s as form without file: %d %v", kind, status, out)
+		}
 	}
-	if got := e.documentsOf(t, office, fx.EmployeeID)[0].(map[string]any); got["dueOn"] != "2028-01-10" || got["hasFile"] != false {
-		t.Errorf("inspection listed as %v, want a resubmission on 2028-01-10 without file", got)
+	if n := e.scalar(t, `SELECT count(*)::text FROM employee_documents WHERE tenant_id=$1`, fx.ID); n != "0" {
+		t.Errorf("%s documents stored, want none", n)
 	}
-	e.expect(t, 404, "GET", base+"/"+doc["id"].(string), office, nil)
+}
 
-	out := e.expect(t, 422, "POST", base, office, map[string]any{"kind": "erste_hilfe", "checkedOn": "2026-01-10"})
-	if out["fields"].(map[string]any)["file"] != "required" {
-		t.Errorf("first aid without file answered %v", out)
+// Story: mitarbeiter-dokumente: Frühere Einsicht bleibt sichtbar
+func TestAnEarlierInspectionStaysVisibleUntilACertificateWithFileReplacesIt(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	office, base := fx.Tokens["office"], "/api/v1/employees/"+fx.EmployeeID+"/documents"
+	// Stored before the change: the application can no longer write such a row, so the owner does.
+	seen := e.scalar(t, `INSERT INTO employee_documents (tenant_id, employee_id, kind, checked_on, seen_only)
+		VALUES ($1, $2, 'fuehrungszeugnis', '2026-01-10', true) RETURNING id::text`, fx.ID, fx.EmployeeID)
+
+	items := e.documentsOf(t, office, fx.EmployeeID)
+	if len(items) != 1 {
+		t.Fatalf("list before: %v", items)
 	}
-	status, out := e.uploadDocument(t, office, fx.EmployeeID, map[string]string{"kind": "erste_hilfe", "checkedOn": "2026-01-10"}, "", nil)
-	if status != 422 || out["fields"].(map[string]any)["file"] != "required" {
-		t.Errorf("first aid form without file: %d %v", status, out)
+	if got := items[0].(map[string]any); got["seenOnly"] != true || got["hasFile"] != false || got["checkedOn"] != "2026-01-10" || got["dueOn"] != "2028-01-10" || got["current"] != true {
+		t.Errorf("the earlier inspection is listed as %v, want seenOnly with a resubmission on 2028-01-10", got)
 	}
-	if n := e.scalar(t, `SELECT count(*)::text FROM employee_documents WHERE tenant_id=$1`, fx.ID); n != "1" {
-		t.Errorf("%s documents stored, want the inspection only", n)
+	e.expect(t, 404, "GET", base+"/"+seen, office, nil)
+
+	status, fresh := e.uploadDocument(t, office, fx.EmployeeID, map[string]string{"kind": "fuehrungszeugnis", "checkedOn": "2026-12-01"}, "fz.pdf", pdfBytes)
+	if status != 201 {
+		t.Fatalf("upload: %d %v", status, fresh)
+	}
+	byID := map[string]map[string]any{}
+	for _, item := range e.documentsOf(t, office, fx.EmployeeID) {
+		byID[item.(map[string]any)["id"].(string)] = item.(map[string]any)
+	}
+	if len(byID) != 2 || byID[fresh["id"].(string)]["dueOn"] != "2028-12-01" || byID[fresh["id"].(string)]["current"] != true ||
+		byID[seen]["current"] != false || byID[seen]["seenOnly"] != true {
+		t.Errorf("after the upload: %v", byID)
 	}
 }
 

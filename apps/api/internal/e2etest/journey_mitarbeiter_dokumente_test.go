@@ -15,8 +15,8 @@ import (
 
 // The journey of the deploy milestone of the change mitarbeiter-dokumente
 // (task 1.6), walked as one story through the public API: Matthias files the
-// driving licence of Andrea Schulte from his workbook as a PDF and notes that
-// he only looked at her police certificate. Nothing is due yet. He shortens the
+// driving licence and the police certificate of Andrea Schulte from his
+// workbook as PDF files; a police certificate without a file is refused. Nothing is due yet. He shortens the
 // review interval of the licence to twelve months, the licence comes up in a few
 // weeks, and the employee shows in the filter "Wiedervorlage fällig". Nicole,
 // the team lead, sees the warning but neither the list of documents nor a file.
@@ -54,12 +54,13 @@ func TestJourneyMitarbeiterDokumente(t *testing.T) {
 	licenceID := licence.object(t)["id"].(string)
 	office.mustDocument(t, documents+"/"+licenceID, "application/pdf", "%PDF")
 
-	// The police certificate is only noted as seen: no file, and no file to fetch.
-	seen := office.must(t, http.StatusCreated, "POST", documents, map[string]any{"kind": "fuehrungszeugnis", "checkedOn": day(localToday())}).object(t)
-	if seen["hasFile"] != false {
-		t.Errorf("the inspection = %v, want no file", seen)
+	// A police certificate without a file is refused; with a file it is stored.
+	office.must(t, http.StatusUnprocessableEntity, "POST", documents, map[string]any{"kind": "fuehrungszeugnis", "checkedOn": day(localToday())})
+	certificate := uploadDocument(t, office, id, map[string]string{"kind": "fuehrungszeugnis", "checkedOn": day(localToday())}, "Führungszeugnis "+sample["Nachname"]+".pdf", pdf)
+	if certificate.status != http.StatusCreated || certificate.object(t)["hasFile"] != true {
+		t.Fatalf("filing the police certificate: %d %s", certificate.status, certificate.body)
 	}
-	office.must(t, http.StatusNotFound, "GET", documents+"/"+seen["id"].(string), nil)
+	office.mustDocument(t, documents+"/"+certificate.object(t)["id"].(string), "application/pdf", "%PDF")
 
 	listed := office.must(t, http.StatusOK, "GET", documents, nil).items(t)
 	if len(listed) != 2 {

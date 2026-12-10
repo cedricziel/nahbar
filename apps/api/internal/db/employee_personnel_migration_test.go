@@ -104,10 +104,10 @@ func TestPersonnelTableKeepsItsFieldNameTriggerAfterAlterTable(t *testing.T) {
 	}
 }
 
-func TestFullTimeWeeklyHoursDefaultsTo40AndStaysInRange(t *testing.T) {
+func TestFullTimeWeeklyHoursDefaultsTo39AndAHalfAndStaysInRange(t *testing.T) {
 	p, tenant := migrated(t)
-	if got := p.scalar(`SELECT full_time_weekly_hours::text FROM tenants WHERE id=$1`, tenant); got != "40.00" {
-		t.Errorf("default %s, want 40.00", got)
+	if got := p.scalar(`SELECT full_time_weekly_hours::text FROM tenants WHERE id=$1`, tenant); got != "39.50" {
+		t.Errorf("default %s, want 39.50", got)
 	}
 	for _, bad := range []string{"9.99", "48.01", "60"} {
 		if _, err := p.pool.Exec(t.Context(), `UPDATE tenants SET full_time_weekly_hours=`+bad+` WHERE id=$1`, tenant); err == nil {

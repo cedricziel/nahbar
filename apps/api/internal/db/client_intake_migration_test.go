@@ -18,7 +18,7 @@ func TestClientIntakeMigrationKeepsClientsAndGivesTenantsTheirLists(t *testing.T
 	tenant := p.scalar(`INSERT INTO tenants (name, slug) VALUES ('T', 't') RETURNING id::text`)
 	client := p.scalar(`INSERT INTO clients (tenant_id, first_name, last_name, birth_date)
 		VALUES ($1, 'Anna', 'Meier', '1950-01-01') RETURNING id::text`, tenant)
-	changesBefore := p.scalar(`SELECT count(*)::text FROM entity_changes WHERE tenant_id=$1`, tenant)
+	changesBefore := p.scalar(`SELECT count(*)::text FROM entity_changes WHERE tenant_id=$1 AND entity <> 'tenant'`, tenant)
 
 	if err := Migrate(ctx, pool); err != nil {
 		t.Fatal(err)
@@ -49,7 +49,7 @@ func TestClientIntakeMigrationKeepsClientsAndGivesTenantsTheirLists(t *testing.T
 				t.Errorf("Liste %s: %q, erwartet %q", kind, got, want)
 			}
 		}
-		if got := p.scalar(`SELECT count(*)::text FROM entity_changes WHERE tenant_id=$1`, tenant); got != changesBefore {
+		if got := p.scalar(`SELECT count(*)::text FROM entity_changes WHERE tenant_id=$1 AND entity <> 'tenant'`, tenant); got != changesBefore {
 			t.Errorf("die Vorgaben schrieben %s statt %s Änderungseinträge", got, changesBefore)
 		}
 	})

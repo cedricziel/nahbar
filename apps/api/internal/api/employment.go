@@ -5,7 +5,7 @@ import (
 )
 
 // defaultFullTimeHours is what a tenant that never set its own full-time hours uses.
-const defaultFullTimeHours = 40.0
+const defaultFullTimeHours = 39.5
 
 const (
 	minFullTimeHours = 10.0
