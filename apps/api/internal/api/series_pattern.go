@@ -57,7 +57,7 @@ func seriesRunsOn(p seriesPattern, day time.Time) bool {
 	case patternDaily:
 		return dailyRunsOn(p, day)
 	case patternMonthly:
-		return isoWeekday(day) == p.Weekday && monthOrdinalOf(day) == p.MonthOrdinal
+		return isoWeekday(day) == p.Weekday && isMonthOrdinal(day, p.MonthOrdinal)
 	default:
 		for _, weekday := range p.Weekdays {
 			if weekday == isoWeekday(day) {
@@ -83,13 +83,14 @@ func dailyRunsOn(p seriesPattern, day time.Time) bool {
 	return false
 }
 
-// monthOrdinalOf says which of its weekday in the month the day is: 1 to 4,
-// and -1 for the last one, which can also be the fourth or the fifth.
-func monthOrdinalOf(day time.Time) int {
-	if day.AddDate(0, 0, 7).Month() != day.Month() {
-		return -1
+// isMonthOrdinal says whether the day is the ordinal-th of its weekday in the
+// month (1 to 4) or, for -1, the last one. The last one can also be the fourth
+// or the fifth.
+func isMonthOrdinal(day time.Time, ordinal int) bool {
+	if ordinal == -1 {
+		return day.AddDate(0, 0, 7).Month() != day.Month()
 	}
-	return (day.Day()-1)/7 + 1
+	return (day.Day()-1)/7+1 == ordinal
 }
 
 // seriesDays lists the days from..to (inclusive, local midnights) the series

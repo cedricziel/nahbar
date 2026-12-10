@@ -152,3 +152,11 @@ func TestOneDaySeriesMeetOnTheirDay(t *testing.T) {
 		t.Errorf("firstSharedDay = %v, %v, want 2027-03-30", shared, ok)
 	}
 }
+
+// The fourth weekday of a month stays the fourth when it is also the last one.
+func TestMonthlyFourthWeekdayIsAlsoTheLastOne(t *testing.T) {
+	p := seriesPattern{Kind: patternMonthly, Weekday: 1, MonthOrdinal: 4, ValidFrom: day("2027-01-01")}
+	if got, want := daysOf(p, "2027-02-01", "2027-03-31"), "2027-02-22 2027-03-22"; got != want {
+		t.Errorf("4th Monday = %q, want %q (22 February is also the last Monday)", got, want)
+	}
+}
