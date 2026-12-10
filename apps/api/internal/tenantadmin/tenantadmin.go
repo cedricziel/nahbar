@@ -165,6 +165,9 @@ func Create(ctx context.Context, pool *pgxpool.Pool, values Values, admin Admin,
 			return err
 		}
 		t.OfficeLogins = 1
+		if _, err := db.EnsureDefaultTravelFlat(ctx, tx, t.ID); err != nil {
+			return err
+		}
 		link, err = issueLink(ctx, tx, t.ID, userID, "invite", baseURL)
 		return err
 	})
