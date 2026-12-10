@@ -1358,6 +1358,16 @@ class ApiClient {
     );
   }
 
+  /// Sets the weekly hours from which an employee counts as full time.
+  Future<TenantProfile> saveFullTimeHours(double hours) async =>
+      tenantProfileFromJson(
+        await _request(
+          '/tenant/full-time-hours',
+          method: 'PUT',
+          data: {'fullTimeWeeklyHours': hours},
+        ),
+      );
+
   Future<TenantProfile> saveTenantProfile(TenantProfile profile) async =>
       tenantProfileFromJson(
         await _request(
