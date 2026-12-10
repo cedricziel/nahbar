@@ -37,7 +37,7 @@ Capability `betreuungsbedarf` (neue Anforderung „Leistungsart am Betreuungsbed
 
 ## Offene Fragen
 
-- Soll eine Serie mit anderer Leistung als der des Bedarfs den Bedarf decken? Die Spec sagt ja, weil der Bedarf Besuche zählt und die Leistung im Einzelfall wechseln darf.
+- ~~Soll eine Serie mit anderer Leistung als der des Bedarfs den Bedarf decken? Die Spec sagt ja, weil der Bedarf Besuche zählt und die Leistung im Einzelfall wechseln darf.~~ Beantwortet am 10.12.2026 (A32/R5): Es gibt praktisch nur eine Zeitleistung, „Unterstützung im Alltag“. Das Verhalten bleibt.
 
 ## Auswirkungen
 

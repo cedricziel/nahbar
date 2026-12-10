@@ -21,7 +21,7 @@ Neue Buchungsart `carryover` in `invoice_payments.kind`. Sie schließt den gesam
 Ein Übertrag ist „offen“, solange keine Rechnung ihn trägt. Die nächste Rechnung, die das System für denselben Kunden und denselben Empfänger erzeugt (derselbe Kostenträger, oder beide privat), übernimmt alle offenen Überträge als Positionen „Übertrag aus Rechnung <Nr>“ ohne Einsätze und ohne Leistungsart. `invoice_lines.carryover_payment_id` verweist auf die Buchung.
 
 - Budgetkonto, Budgetprüfung beim Ausstellen und Aufteilung bei Überschreitung zählen Übertragspositionen nicht; sie wurden mit der alten Rechnung schon verbraucht.
-- Buchhaltungsexport: Die Erlösbuchung einer Rechnung ist ihre Summe ohne Übertragspositionen. Die Forderung bleibt auf demselben Debitorenkonto; eine eigene Umbuchung ist nicht nötig. Die Steuerberatung soll das bestätigen (offene Entscheidung).
+- Buchhaltungsexport: Die Erlösbuchung einer Rechnung ist ihre Summe ohne Übertragspositionen. Die Forderung bleibt auf demselben Debitorenkonto; eine eigene Umbuchung ist nicht nötig. Die Steuerberatung hat bestätigt, dass der Übertrag nicht erneut als Erlös gebucht wird (A12/R3, beantwortet am 10.12.2026).
 - Wird der Entwurf mit dem Übertrag verworfen oder die neue Rechnung storniert, ist der Übertrag wieder offen und geht in die nächste Rechnung.
 - Die Übertragsbuchung lässt sich löschen, solange keine ausgestellte Rechnung sie trägt; eine Position in einem Entwurf verschwindet dabei mit. Danach ist der Rest auf der alten Rechnung wieder offen und mahnbar.
 - Eine Rechnung mit Übertragsbuchung lässt sich erst stornieren, wenn der Übertrag gelöscht ist.

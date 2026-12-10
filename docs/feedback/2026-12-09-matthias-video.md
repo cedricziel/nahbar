@@ -287,6 +287,9 @@ Steuerberatung, dass der Übertrag nicht noch einmal als Erlös gebucht wird?
 
 > Antwort: Rückfrage: „?“ Frage neu stellen.
 
+> Antwort auf R3: Passt so, auch bei Pflegekassen. Die Steuerberatung
+> bestätigt, dass der Übertrag nicht erneut als Erlös gebucht wird.
+
 **A13** Brauchen Sie die Mahnsperre auch für einen ganzen Kunden oder
 Kostenträger, nicht nur je Rechnung? Vorschlag: nur je Rechnung. (F7.3)
 
@@ -405,6 +408,10 @@ Bedarf trotzdem decken? Vorschlag: ja.
 
 > Antwort: Rückfrage: „hä?“ Frage neu stellen.
 
+> Antwort auf R5: Es gibt praktisch nur eine Zeitleistung, Unterstützung im
+> Alltag. Die Frage stellt sich nicht; das Verhalten bleibt (jede Serie deckt
+> den Bedarf, unabhängig von der Leistung).
+
 **A33** Reicht in der Feld-App die Dauer in Minuten („150 Min.“), oder lieber
 „2 Std. 30 Min.“? Vorschlag: Minuten.
 
@@ -412,7 +419,7 @@ Bedarf trotzdem decken? Vorschlag: ja.
 
 ## Rückfragen, zweite Runde
 
-Fünf Antworten waren Rückfragen. Hier sind die Fragen einfacher gestellt. R1 und R2 sind beantwortet.
+Fünf Antworten waren Rückfragen. Hier sind die Fragen einfacher gestellt. R1, R2, R3 und R5 sind beantwortet.
 
 **R1 (zu A9)** Zwei Kräfte besuchen einen Kunden gemeinsam. Berechnet Nahbar
 die Anfahrt von 5 € einmal oder zweimal? Und: Der Kunde sagt kurzfristig ab,
@@ -431,7 +438,8 @@ erscheinen und abgerechnet werden?
 mit den 20 € passieren: auf dieser Rechnung offen lassen und mahnen, oder auf
 die nächste Monatsrechnung übernehmen?
 
-> Antwort:
+> Antwort: Passt so, auch bei Pflegekassen; der Rest geht auf die nächste
+> Rechnung. Beantwortet, siehe A12.
 
 **R4 (zu A31)** In Nahbar lässt sich das Modul Abrechnung pro Betrieb
 abschalten; dann fehlt auch der Menüpunkt „Rechnungen“. Ist das für Sie
@@ -443,4 +451,4 @@ egal, weil Sie das Modul immer nutzen?
 pro Woche“. Das Büro plant einen Einsatz mit einer anderen Leistung, zum
 Beispiel Begleitung. Zählt dieser Einsatz für den Bedarf mit?
 
-> Antwort:
+> Antwort: Stellt sich nicht; das Verhalten bleibt. Beantwortet, siehe A32.

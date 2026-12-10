@@ -23,5 +23,6 @@ Heute rechnet Nahbar die Zusatzleistung für jeden abgerechneten Einsatz der Hau
 - Keine Haushaltsverknüpfung zwischen zwei Kunden und keine automatische Haushaltserkennung; die Notiz nennt den Grund (Begründung in `design.md`).
 - Keine abweichenden Stundensätze und keine abweichenden Preise für Hauptleistungen; nur die pauschale Zusatzleistung.
 - Keine Änderung ausgestellter Rechnungen und keine automatische Gutschrift.
-- Keine Antwort auf die Rückfragen R1 und R2 (Doppelbesetzung, Ausfall, deaktivierte Zusatzleistung); das gebaute Verhalten bleibt.
+- Die Ausfalldauer (volle Berechnung statt einer Stunde) regelt der Change `ausfall-volle-berechnung`.
+- R2 (deaktivierte Zusatzleistung) kommt bei Matthias nicht vor; das gebaute Verhalten bleibt.
 - Die Vorgabe von 5,00 € im Katalog (Change `anfahrtspauschale-vorgabe`) bleibt unberührt.
