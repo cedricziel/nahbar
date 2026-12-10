@@ -49,13 +49,17 @@ class OpenDemand {
   String get rhythm => demand.rhythmLabel ?? 'Rhythmus fehlt';
 }
 
-/// A count of visits or minutes as the list shows it: whole numbers without
-/// decimals, halves with a comma ("0,5").
+/// Rounds to two decimals, as open demand compares and shows its figures.
+double round2(double value) => (value * 100).roundToDouble() / 100;
+
+/// A count of visits or minutes as the list shows it: rounded to two
+/// decimals, without trailing zeros ("2,33", "0,5", "140").
 String amountDe(double value) {
-  final text = value == value.roundToDouble()
-      ? value.toStringAsFixed(0)
-      : value.toStringAsFixed(1);
-  return text.replaceAll('.', ',');
+  final text = round2(value).toStringAsFixed(2);
+  final trimmed = text.contains('.')
+      ? text.replaceFirst(RegExp(r'\.?0+$'), '')
+      : text;
+  return trimmed.replaceAll('.', ',');
 }
 
 /// "1 von 2 Besuchen je Woche" as the spec words it.
@@ -89,26 +93,21 @@ List<OpenDemand> demoOpenDemand(
   final open = <OpenDemand>[];
   for (final client in clients) {
     final demand = client.careDemand;
-    final visits = demand?.visits;
-    final interval = demand?.intervalWeeks;
-    if (client.status != 'active' ||
-        demand == null ||
-        visits == null ||
-        interval == null) {
-      continue;
-    }
+    final rate = demand?.visitsPerWeek;
+    if (client.status != 'active' || demand == null || rate == null) continue;
     final mine = series.where((a) => a.clientId == client.id && touches(a));
-    final plannedVisits = mine.fold<double>(
-      0,
-      (sum, a) => sum + 1 / a.intervalWeeks,
+    final plannedVisits = round2(
+      mine.fold<double>(0, (sum, a) => sum + a.rhythm.visitsPerWeek),
     );
-    final plannedMinutes = mine.fold<double>(
-      0,
-      (sum, a) => sum + minutesOf(a) / a.intervalWeeks,
+    final plannedMinutes = round2(
+      mine.fold<double>(
+        0,
+        (sum, a) => sum + minutesOf(a) * a.rhythm.visitsPerWeek,
+      ),
     );
-    final neededVisits = visits / interval;
+    final neededVisits = round2(rate);
     final minutes = demand.minutes;
-    final neededMinutes = minutes == null ? null : neededVisits * minutes;
+    final neededMinutes = minutes == null ? null : round2(rate * minutes);
     if (plannedVisits < neededVisits ||
         (neededMinutes != null && plannedMinutes < neededMinutes)) {
       open.add(

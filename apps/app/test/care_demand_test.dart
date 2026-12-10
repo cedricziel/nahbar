@@ -64,6 +64,117 @@ void main() {
     });
   });
 
+  group('CareDemand.label with patterns', () {
+    // Story: betreuungsbedarf: Täglicher Bedarf mit Wunschtagen
+    test('words a daily demand without holidays', () {
+      const demand = CareDemand(
+        pattern: 'daily',
+        dailyKind: 'workdays',
+        skipHolidays: true,
+        minutes: 30,
+      );
+      expect(demand.label, 'werktags, ohne Feiertage, je 30 Minuten');
+    });
+
+    // Story: betreuungsbedarf: Täglicher Bedarf mit Wunschtagen
+    test('words the wish days of a weekly demand', () {
+      const demand = CareDemand(visits: 2, intervalWeeks: 1, weekdays: [4, 1]);
+      expect(demand.label, 'wöchentlich 2x (Mo, Do), Dauer fehlt');
+    });
+
+    // Story: betreuungsbedarf: Betreuung nach Bedarf
+    test('words an on-demand care', () {
+      const demand = CareDemand(pattern: 'on_demand', minutes: 60);
+      expect(demand.label, 'nach Bedarf, je 60 Minuten');
+      expect(demand.isEmpty, isFalse);
+    });
+
+    test('words every N-th week, every N-th day and monthly', () {
+      expect(
+        const CareDemand(visits: 1, intervalWeeks: 3, minutes: 60).label,
+        'jede 3. Woche 1x, je 60 Minuten',
+      );
+      expect(
+        const CareDemand(
+          pattern: 'daily',
+          dailyKind: 'every_n',
+          intervalDays: 3,
+          minutes: 60,
+        ).label,
+        'jeden 3. Tag, je 60 Minuten',
+      );
+      expect(
+        const CareDemand(
+          pattern: 'monthly',
+          monthOrdinal: 1,
+          weekday: 1,
+          minutes: 120,
+        ).label,
+        'monatlich am 1. Mo, je 120 Minuten',
+      );
+    });
+
+    test('converts the rhythm to visits per week', () {
+      double? rate(CareDemand d) => d.visitsPerWeek;
+      expect(rate(const CareDemand(visits: 1, intervalWeeks: 2)), 0.5);
+      expect(rate(const CareDemand(visits: 2, intervalWeeks: 1)), 2);
+      expect(
+        rate(const CareDemand(pattern: 'daily', dailyKind: 'workdays')),
+        5,
+      );
+      expect(
+        rate(
+          const CareDemand(
+            pattern: 'daily',
+            dailyKind: 'every_n',
+            intervalDays: 3,
+          ),
+        ),
+        closeTo(2.33, 0.005),
+      );
+      expect(
+        rate(const CareDemand(pattern: 'monthly', monthOrdinal: 1, weekday: 1)),
+        closeTo(0.23, 0.005),
+      );
+      expect(rate(const CareDemand(pattern: 'on_demand')), isNull);
+    });
+  });
+
+  group('the API shape with patterns', () {
+    test('reads and sends the pattern fields', () {
+      final demand = careDemandFromJson({
+        'visits': null,
+        'intervalWeeks': null,
+        'minutes': 30,
+        'pattern': 'daily',
+        'dailyKind': 'workdays',
+        'skipHolidays': true,
+      });
+      expect(
+        demand,
+        const CareDemand(
+          pattern: 'daily',
+          dailyKind: 'workdays',
+          skipHolidays: true,
+          minutes: 30,
+        ),
+      );
+      expect(careDemandToJson(demand), containsPair('pattern', 'daily'));
+      expect(careDemandToJson(demand), containsPair('dailyKind', 'workdays'));
+      expect(careDemandToJson(demand), containsPair('skipHolidays', true));
+    });
+
+    test('reads the wish days of a weekly demand', () {
+      final demand = careDemandFromJson({
+        'visits': 2,
+        'intervalWeeks': 1,
+        'weekdays': [1, 4],
+      });
+      expect(demand?.weekdays, [1, 4]);
+      expect(careDemandToJson(demand)['weekdays'], [1, 4]);
+    });
+  });
+
   group('the API shape', () {
     test('a client answer without demand maps to null', () {
       expect(careDemandFromJson(null), isNull);

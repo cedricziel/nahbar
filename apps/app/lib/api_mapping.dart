@@ -93,6 +93,13 @@ CareDemand? careDemandFromJson(Object? value) {
     serviceTypeId: value['serviceTypeId'] as String?,
     serviceTypeName: value['serviceTypeName'] as String?,
     serviceTypeActive: value['serviceTypeActive'] != false,
+    pattern: _patternText(value['pattern']),
+    weekdays: _intList(value['weekdays']),
+    dailyKind: value['dailyKind'] as String? ?? '',
+    intervalDays: (value['intervalDays'] as num?)?.toInt(),
+    monthOrdinal: (value['monthOrdinal'] as num?)?.toInt(),
+    weekday: (value['weekday'] as num?)?.toInt(),
+    skipHolidays: value['skipHolidays'] == true,
   );
   return demand.isEmpty ? null : demand;
 }
@@ -109,6 +116,13 @@ OpenDemand openDemandFromJson(Json row) => OpenDemand(
     staff: row.integer('staff') == 2 ? 2 : 1,
     serviceTypeId: row['serviceTypeId'] as String?,
     serviceTypeName: row['serviceTypeName'] as String?,
+    pattern: _patternText(row['pattern']),
+    weekdays: _intList(row['weekdays']),
+    dailyKind: row['dailyKind'] as String? ?? '',
+    intervalDays: (row['intervalDays'] as num?)?.toInt(),
+    monthOrdinal: (row['monthOrdinal'] as num?)?.toInt(),
+    weekday: (row['weekday'] as num?)?.toInt(),
+    skipHolidays: row['skipHolidays'] == true,
   ),
   incompletePairs: row.integer('incompletePairs'),
   neededVisits: row.decimal('neededVisitsPerWeek'),
@@ -117,12 +131,33 @@ OpenDemand openDemandFromJson(Json row) => OpenDemand(
   plannedMinutes: row.decimal('plannedMinutesPerWeek'),
 );
 
+/// The pattern of a demand answer: empty for weekly, which the API omits.
+String _patternText(Object? value) {
+  final text = value as String? ?? '';
+  return text == 'weekly' ? '' : text;
+}
+
+List<int> _intList(Object? value) => [
+  if (value is List)
+    for (final item in value)
+      if (item is num) item.toInt(),
+];
+
 Json careDemandToJson(CareDemand? demand) => {
   'visits': demand?.visits,
   'intervalWeeks': demand?.intervalWeeks,
   'minutes': demand?.minutes,
   'staff': demand?.staff ?? 1,
   'serviceTypeId': demand?.serviceTypeId,
+  if (demand != null && demand.pattern.isNotEmpty) 'pattern': demand.pattern,
+  if (demand != null && demand.weekdays.isNotEmpty)
+    'weekdays': [...demand.weekdays]..sort(),
+  if (demand != null && demand.dailyKind.isNotEmpty)
+    'dailyKind': demand.dailyKind,
+  if (demand?.intervalDays != null) 'intervalDays': demand!.intervalDays,
+  if (demand?.monthOrdinal != null) 'monthOrdinal': demand!.monthOrdinal,
+  if (demand?.weekday != null) 'weekday': demand!.weekday,
+  if (demand != null && demand.skipHolidays) 'skipHolidays': true,
 };
 
 ClientContact _contactFromJson(Json row) => ClientContact(
