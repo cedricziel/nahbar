@@ -330,7 +330,6 @@ class _InvoicesPageState extends State<InvoicesPage> {
             ),
       // Drafts have no due date and stay at the end.
       compare: (a, b) => _dueOrder(a).compareTo(_dueOrder(b)),
-      filterValue: (i) => i.dueDate == null ? 'ohne' : dateDe(i.dueDate!),
     ),
     NahbarTableColumn<Invoice>(
       id: 'amount',

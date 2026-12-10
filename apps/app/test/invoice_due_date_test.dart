@@ -109,7 +109,7 @@ void main() {
       size(tester, width);
       await show(tester, InvoicesPage(state: state));
 
-      expect(find.text('Fällig am'), findsWidgets);
+      expect(find.byKey(const ValueKey('sort-due')), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('sort-due')));
       await tester.pumpAndSettle();
 
