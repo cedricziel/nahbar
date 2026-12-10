@@ -137,7 +137,7 @@ const _rules = [
     'inline font sizes',
     r'fontSize:',
     'an AppText style from theme.dart',
-    285,
+    274,
     ['lib/theme.dart'],
   ),
   _Rule(
@@ -152,7 +152,7 @@ const _rules = [
     r'\bEdgeInsets\s*\.\s*all\s*\(\s*'
         '$_numericArgument',
     'an AppSpacing token from theme.dart',
-    82,
+    80,
     [],
   ),
   _Rule(
@@ -160,7 +160,7 @@ const _rules = [
     r'\bBorderRadius\s*\.\s*circular\s*\(\s*'
         '$_numericArgument',
     'an AppRadius token from theme.dart',
-    75,
+    74,
     [],
   ),
   _Rule(

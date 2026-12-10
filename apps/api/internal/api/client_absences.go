@@ -552,9 +552,11 @@ func (e actionEnv) absenceSpans(clientID string, from, to time.Time) ([]absenceS
 // suspendedByAbsence reports whether a visit starting at start falls into one
 // of the spans after the end of today.
 func suspendedByAbsence(spans []absenceSpan, start time.Time) bool {
-	if start.Before(startOfTomorrow()) {
-		return false
-	}
+	return !start.Before(startOfTomorrow()) && spanHolds(spans, start)
+}
+
+// spanHolds reports whether start falls into one of the spans.
+func spanHolds(spans []absenceSpan, start time.Time) bool {
 	for _, s := range spans {
 		if !start.Before(s.from) && start.Before(s.until) {
 			return true
