@@ -130,6 +130,26 @@ func TestJourneyErstgespraech(t *testing.T) {
 		}
 		save(t, http.StatusOK, map[string]any{"billingEmail": "rechnung@beispiel.de"})
 	})
+
+	// Story: erstgespraech: Änderungsverlauf
+	step("Änderungsverlauf", func(t *testing.T) {
+		me := office.must(t, http.StatusOK, "GET", "/api/v1/me", nil).object(t)
+		save(t, http.StatusOK, map[string]any{"agreements": "Schlüssel beim Nachbarn"})
+		save(t, http.StatusOK, map[string]any{"agreements": "Schlüsselkasten am Eingang"})
+
+		versions, _ := historyOf(t, office, "client", clientID)
+		newest := versions[0]
+		if newest["op"] != "update" || newest["actorUserId"] != me["id"] || !reflect.DeepEqual(fieldsOf(newest), []string{"agreements"}) {
+			t.Fatalf("neueste Version = %v, erwartet eine Änderung von Matthias, die nur die Absprachen betrifft", newest)
+		}
+		if name, _ := newest["actorName"].(string); name == "" {
+			t.Fatalf("der Änderungsverlauf nennt Matthias nicht: %v", newest)
+		}
+		detail := versionOf(t, office, "client", clientID, int(newest["version"].(float64)))
+		if old, now := detail["previousState"].(map[string]any)["agreements"], detail["state"].(map[string]any)["agreements"]; old != "Schlüssel beim Nachbarn" || now != "Schlüsselkasten am Eingang" {
+			t.Fatalf("alter und neuer Wert = %v / %v", old, now)
+		}
+	})
 }
 
 // fieldKeys are the fields of the Erstgespräch the field app gets with a visit;
