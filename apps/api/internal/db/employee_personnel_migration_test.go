@@ -97,3 +97,22 @@ func TestPersonnelRecordIsIsolatedByTenant(t *testing.T) {
 		t.Errorf("a record of tenant %s points at an employee of tenant %s", other, tenant)
 	}
 }
+
+func TestApplicationRoleMayChangeTheFullTimeHours(t *testing.T) {
+	p, tenant := migrated(t)
+	ctx := t.Context()
+	tx, err := p.pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback(ctx)
+	if _, err := tx.Exec(ctx, `SET LOCAL ROLE matthias_app`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tx.Exec(ctx, `SELECT set_config('app.tenant_id', $1, true), set_config('app.channel', 'app', true)`, tenant); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tx.Exec(ctx, `UPDATE tenants SET full_time_weekly_hours = 39 WHERE id=$1`, tenant); err != nil {
+		t.Errorf("the application role may not set the full-time hours: %v", err)
+	}
+}

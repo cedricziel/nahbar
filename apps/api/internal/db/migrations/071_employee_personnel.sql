@@ -16,6 +16,8 @@ ALTER TABLE tenants
     ADD COLUMN full_time_weekly_hours NUMERIC(4,2) NOT NULL DEFAULT 40
         CONSTRAINT tenants_full_time_weekly_hours_check CHECK (full_time_weekly_hours BETWEEN 10 AND 48);
 
+GRANT UPDATE (full_time_weekly_hours) ON tenants TO matthias_app;
+
 -- Tables whose history names the changed fields and never their values.
 CREATE TABLE IF NOT EXISTS history_field_only_tables (
     table_name TEXT PRIMARY KEY,
