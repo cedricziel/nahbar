@@ -4,7 +4,7 @@ Jede Verifikation beginnt als roter Test, bevor das Verhalten gebaut wird.
 
 ## 1. Backend
 
-- [ ] 1.1 Prüfen, ob `GET /api/v1/absences` die Abwesenheiten eines Jahres im Umfang der Person liefert, einschließlich solcher, die über den Jahreswechsel reichen; sonst einen Jahresfilter ergänzen; Verifikation: API-Integrationstest mit Urlaub 28.12.2026–08.01.2027, einem abgelehnten Antrag und einer Teamleitung, die nur ihr Team erhält
+- [x] 1.1 Prüfen, ob `GET /api/v1/absences` die Abwesenheiten eines Jahres im Umfang der Person liefert, einschließlich solcher, die über den Jahreswechsel reichen; sonst einen Jahresfilter ergänzen; Verifikation: API-Integrationstest mit Urlaub 28.12.2026–08.01.2027, einem abgelehnten Antrag und einer Teamleitung, die nur ihr Team erhält
 
 ## 2. App
 
