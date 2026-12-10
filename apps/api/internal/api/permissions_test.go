@@ -91,6 +91,8 @@ var legacyRoutes = []legacyRoute{
 	{"POST", "/import/employees", officePDL, "mitarbeitende.bearbeiten"},
 	{"GET", "/employees/{id}", nil, ""},
 	{"PUT", "/employees/{id}", officePDL, "mitarbeitende.bearbeiten"},
+	{"POST", "/employees/{id}/contract-decision", officePDL, "mitarbeitende.bearbeiten"},
+	{"GET", "/contract-decisions/open", officePDL, "mitarbeitende.bearbeiten"},
 	{"GET", "/employees/{id}/documents", officePDL, "personalakte.lesen"},
 	{"POST", "/employees/{id}/documents", officeOnly, "personalakte.bearbeiten"},
 	{"GET", "/employees/{id}/documents/{documentId}", officePDL, "personalakte.lesen"},
