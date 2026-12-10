@@ -37,7 +37,7 @@ func TestFourteenDaySeriesOverlapOnlyInTheSameWeeks(t *testing.T) {
 		"weekly series":              nil,
 	} {
 		status, out := seriesFor(t, e, fx, w, third, fx.EmployeeID, "09:00", "11:00", extra)
-		if status != 409 || out["error"] != overlapConflict {
+		if status != 409 || !strings.HasPrefix(out["error"].(string), overlapConflict) {
 			t.Errorf("%s: status %d, %v, want the conflict %q", name, status, out, overlapConflict)
 		}
 	}

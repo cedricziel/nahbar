@@ -57,12 +57,89 @@ func (e actionEnv) weekHoursWarning(employeeID string, week time.Time, extraHour
 	return weeklyHoursWarning(planned+extraHours, contracted, week), nil
 }
 
-// seriesWeekHoursSQL sums the other active series that run in the week ($4 is
-// the series being edited, if any).
-var seriesWeekHoursSQL = `(SELECT SUM(EXTRACT(EPOCH FROM (a.end_time-a.start_time))/3600.0) FROM assignments a
-	WHERE a.tenant_id=e.tenant_id AND a.employee_id=e.id AND a.active AND a.id IS DISTINCT FROM $4::uuid
-	  AND a.valid_from <= $3::date + 6 AND (a.valid_to IS NULL OR a.valid_to >= $3::date)
-	  AND ` + seriesRunsSQL("a", "$3") + `)`
+// otherSeriesSQL lists the active series of an employee ($2) that overlap a
+// time of day ($4 to $5) and a validity ($6 to $7, open-ended when NULL), with
+// the fields their pattern needs. $3 is the series being edited, if any.
+const otherSeriesSQL = `
+	SELECT a.weekday, to_char(a.valid_from,'YYYY-MM-DD'), COALESCE(to_char(a.valid_to,'YYYY-MM-DD'),''), a.interval_weeks,
+	       COALESCE(to_char(a.anchor_week,'YYYY-MM-DD'),''), ` + patternColumnsSQL + `,
+	       EXTRACT(EPOCH FROM (a.end_time-a.start_time))/3600.0
+	FROM assignments a
+	WHERE a.tenant_id=$1 AND a.employee_id=$2 AND a.active AND a.id IS DISTINCT FROM $3::uuid
+	  AND a.start_time < $5::time AND a.end_time > $4::time
+	  AND a.valid_from <= COALESCE($7::date, 'infinity'::date) AND COALESCE(a.valid_to, 'infinity'::date) >= $6::date`
+
+// overlappingSeries finds the first day on which another series of the
+// employee, at an overlapping time of day, runs together with the new one.
+func (s *Server) overlappingSeries(r *http.Request, req assignmentRequest, pattern seriesPattern, excludeID string) (time.Time, bool, error) {
+	var validTo any
+	if pattern.ValidTo != nil {
+		validTo = pattern.ValidTo.Format(dayLayout)
+	}
+	rows, err := s.q(r).Query(r.Context(), otherSeriesSQL, claimsFrom(r.Context()).TenantID, req.EmployeeID, nilIfEmpty(excludeID),
+		req.StartTime, req.EndTime, pattern.ValidFrom.Format(dayLayout), validTo)
+	if err != nil {
+		return time.Time{}, false, err
+	}
+	defer rows.Close()
+	var (
+		first time.Time
+		found bool
+	)
+	for rows.Next() {
+		other, _, err := scanOtherSeries(rows)
+		if err != nil {
+			return time.Time{}, false, err
+		}
+		if day, ok := firstSharedDay(pattern, other); ok && (!found || day.Before(first)) {
+			first, found = day, true
+		}
+	}
+	return first, found, rows.Err()
+}
+
+// scanOtherSeries reads a row of otherSeriesSQL: the pattern and the hours of
+// the series.
+func scanOtherSeries(row interface{ Scan(...any) error }) (seriesPattern, float64, error) {
+	var (
+		a     Assignment
+		hours float64
+	)
+	targets := append([]any{&a.Weekday, &a.ValidFrom, &a.ValidTo, &a.IntervalWeeks, &a.AnchorWeek}, a.PatternFields.targets()...)
+	if err := row.Scan(append(targets, &hours)...); err != nil {
+		return seriesPattern{}, 0, err
+	}
+	return patternOf(a), hours, nil
+}
+
+// seriesWeekHoursWarning compares the contracted hours of an employee with the
+// hours their series run in the week starting on monday, plus extraHours for
+// the series being checked; excludeID is the series being edited, if any.
+func (e actionEnv) seriesWeekHoursWarning(employeeID string, monday time.Time, extraHours float64, excludeID string) (string, error) {
+	var contracted float64
+	if err := e.Q.QueryRow(e.Ctx, `SELECT weekly_hours FROM employees WHERE tenant_id=$1 AND id=$2`,
+		e.Claims.TenantID, employeeID).Scan(&contracted); err != nil {
+		return "", err
+	}
+	rows, err := e.Q.Query(e.Ctx, otherSeriesSQL, e.Claims.TenantID, employeeID, nilIfEmpty(excludeID),
+		"00:00", "24:00", monday.Format(dayLayout), monday.AddDate(0, 0, 6).Format(dayLayout))
+	if err != nil {
+		return "", err
+	}
+	defer rows.Close()
+	planned := extraHours
+	for rows.Next() {
+		other, hours, err := scanOtherSeries(rows)
+		if err != nil {
+			return "", err
+		}
+		planned += hours * float64(seriesDaysInWeek(other, monday))
+	}
+	if err := rows.Err(); err != nil {
+		return "", err
+	}
+	return weeklyHoursWarning(planned, contracted, monday), nil
+}
 
 // visitWeekHoursSQL sums the live visits planned in the week ($4 is the visit
 // being moved, whose hours the caller adds itself).
