@@ -26,7 +26,7 @@ func TestJourneyDoppelbesetzung(t *testing.T) {
 	office := w.office
 	// The billing half of the journey: Frau Meier, whom Petra and Sandra served
 	// together last month, and the two carers' logins.
-	d := newDoubleWorld(t, office, lastMonthDay(), 120, true, 10)
+	d := newDoubleWorld(t, office, lastMonthDay(t), 120, true, 10)
 	petra, sandra := d.f.employeeID, d.sandraID
 	claudia := w.employee(t, "E2E Team")
 	krause := w.staffedClient(t, 1, 1, 120, 1)
