@@ -51,6 +51,7 @@ class _VacationPageState extends State<VacationPage> {
 
   late VacationView _view = widget.view;
   late int _year = widget.year ?? _today.year;
+  String? _team = appState.teamFilter.isEmpty ? null : appState.teamFilter;
 
   DateTime get _today => DateUtils.dateOnly(widget.today ?? DateTime.now());
 
@@ -96,6 +97,107 @@ class _VacationPageState extends State<VacationPage> {
     onSelectionChanged: (v) => _show(v.single, _year),
   );
 
+  /// Opens an absence of the planner with the actions the page offers for it:
+  /// decide an open request, withdraw or cancel it. A sick note shows neither
+  /// reason nor note.
+  Future<void> _openAbsence(Absence a) {
+    final decide =
+        a.status == 'requested' &&
+        appState.canChangeFor('abwesenheiten.freigeben', a.employeeId);
+    final cancel = a.canCancel(DateUtils.dateOnly(DateTime.now()));
+    return showDialog<void>(
+      context: context,
+      builder: (dialog) {
+        void run(Future<void> Function() action) {
+          Navigator.pop(dialog);
+          runApiAction(context, action);
+        }
+
+        return AlertDialog(
+          key: const Key('planner-absence'),
+          title: Text(a.employeeName),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: AppSpacing.sm,
+            children: [
+              Wrap(
+                spacing: AppSpacing.sm,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [Text(a.typeLabel), _absenceStatusChip(a)],
+              ),
+              Text('${dateDe(a.start)} – ${dateDe(a.end)}'),
+              Text('${a.days.toStringAsFixed(0)} Tage', style: AppText.small),
+            ],
+          ),
+          actions: [
+            if (decide) ...[
+              OutlinedButton(
+                key: const Key('planner-reject'),
+                onPressed: () => run(() => appState.rejectAbsence(a.id)),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: NahbarColors.rose,
+                ),
+                child: const Text('Ablehnen'),
+              ),
+              FilledButton(
+                key: const Key('planner-approve'),
+                onPressed: () => run(() => appState.approveAbsence(a.id)),
+                child: const Text('Genehmigen'),
+              ),
+            ],
+            if (cancel)
+              TextButton(
+                key: ValueKey('cancel-${a.id}'),
+                onPressed: () => run(() => appState.cancelAbsence(a.id)),
+                style: TextButton.styleFrom(foregroundColor: NahbarColors.rose),
+                child: Text(
+                  a.status == 'requested' ? 'Zurückziehen' : 'Stornieren',
+                ),
+              ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialog),
+              child: const Text('Schließen'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  /// Whoever reads the absences of others sees every employee of the team
+  /// filter; a carer sees only the own row, as in the month calendar.
+  bool get _readsOthers =>
+      appState.can('abwesenheiten.lesen', scope: Scope.team);
+
+  List<Employee> _plannerEmployees() {
+    final own = appState.currentUser?.employeeId;
+    return [
+      for (final e in appState.employees)
+        if ((_readsOthers || e.id == own) && (_team == null || e.team == _team))
+          e,
+    ];
+  }
+
+  List<Widget> _teamFilter() {
+    final teams = {for (final e in appState.employees) e.team}.toList()..sort();
+    if (!_readsOthers || teams.length < 2) return const [];
+    return [
+      SearchSelect<String>(
+        label: 'Team',
+        key: const Key('planner-team'),
+        value: _team,
+        options: {for (final team in teams) team: team},
+        clearLabel: 'Alle Teams',
+        onChanged: (value) {
+          appState.rememberTeamFilter(value ?? '');
+          setState(() => _team = value);
+        },
+      ),
+      const SizedBox(height: AppSpacing.md),
+    ];
+  }
+
   Widget _yearView() => SingleChildScrollView(
     padding: const EdgeInsets.all(AppSpacing.xl),
     child: Column(
@@ -132,12 +234,19 @@ class _VacationPageState extends State<VacationPage> {
               ),
             ],
           ),
-          child: YearPlanner(
-            year: _year,
-            employees: appState.employees,
-            absences: appState.absences,
-            holiday: appState.holidayName,
-            today: _today,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ..._teamFilter(),
+              YearPlanner(
+                year: _year,
+                employees: _plannerEmployees(),
+                absences: appState.absences,
+                holiday: appState.holidayName,
+                today: _today,
+                onOpen: _openAbsence,
+              ),
+            ],
           ),
         ),
       ],

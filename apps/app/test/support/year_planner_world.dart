@@ -3,10 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nahbar/access.dart';
+import 'package:nahbar/api_client.dart';
 import 'package:nahbar/app_state.dart';
 import 'package:nahbar/models.dart';
 import 'package:nahbar/screens/vacation.dart';
 import 'package:nahbar/theme.dart';
+
+import 'me.dart';
 
 Employee employee(String id, String first, String last, String team) =>
     Employee(
@@ -103,4 +106,20 @@ Future<GoRouter> openVacation(
   );
   await tester.pumpAndSettle();
   return router;
+}
+
+/// Signs the session in as [role] without a server: the access of the role,
+/// the own [team] and, for a carer, the own [employeeId].
+void signInAs(String role, {String team = '', String? employeeId}) {
+  appState.currentUser = ApiUser.fromJson({
+    'id': 'user-$role',
+    'name': 'Test Person',
+    'email': '$role@matthias.de',
+    ...meAccess(role),
+    'tenantId': 'tenant',
+    'tenantName': 'Testbetrieb',
+    'team': team,
+    'employeeId': employeeId,
+  });
+  addTearDown(() => appState.currentUser = null);
 }
