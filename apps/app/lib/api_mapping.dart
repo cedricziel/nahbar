@@ -306,6 +306,9 @@ ServiceType serviceTypeFromJson(Json row) => ServiceType(
   unit: row.text('unit'),
   nextPriceCents: (row['nextPriceCents'] as num?)?.toInt(),
   nextValidFrom: row.optionalDay('nextValidFrom'),
+  perVisit: row['billingUnit'] == 'per_visit',
+  addonServiceTypeId: row['addonServiceTypeId'] as String?,
+  addonServiceTypeName: row['addonServiceTypeName'] as String?,
 );
 
 /// A price change takes effect on [validFrom] (today when omitted).
@@ -316,6 +319,8 @@ Json serviceTypeToJson(ServiceType service, DateTime? validFrom) => {
   'unit': service.unit,
   'priceCents': service.priceCents,
   'active': service.active,
+  'billingUnit': service.perVisit ? 'per_visit' : 'minutes',
+  'addonServiceTypeId': service.addonServiceTypeId,
   if (validFrom != null) 'validFrom': apiDate(validFrom),
 };
 
@@ -555,6 +560,7 @@ InvoiceLine _invoiceLineFromJson(Json line) => InvoiceLine(
   line.integer('quantityMinutes'),
   line.integer('unitPriceCents'),
   serverAmountCents: line.integer('amountCents'),
+  visits: (line['quantity'] as num?)?.toInt(),
 );
 
 BillablePreview billablePreviewFromJson(Json row) => BillablePreview(

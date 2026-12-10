@@ -1866,6 +1866,7 @@ class AppState extends ChangeNotifier implements ImportService {
               'Storno: ${l.description}',
               -l.minutes,
               l.unitPriceCents,
+              visits: l.visits == null ? null : -l.visits!,
             ),
         ],
       ),
@@ -3095,6 +3096,14 @@ class AppState extends ChangeNotifier implements ImportService {
           unit: s.unit,
           nextPriceCents: scheduled ? s.priceCents : current.nextPriceCents,
           nextValidFrom: scheduled ? from : current.nextValidFrom,
+          perVisit: s.perVisit,
+          addonServiceTypeId: s.addonServiceTypeId,
+          addonServiceTypeName: s.addonServiceTypeId == null
+              ? null
+              : serviceTypes
+                    .where((x) => x.id == s.addonServiceTypeId)
+                    .map((x) => x.name)
+                    .firstOrNull,
         ),
       );
     }
