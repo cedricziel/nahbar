@@ -6,7 +6,7 @@ Setzt `planungsrhythmus-serien` voraus. Jeder Test entsteht zuerst rot und wird 
 
 - [x] 1.1 Migration für die Musterfelder des Bedarfs mit Bestandsübernahme; Verifikation: Migrationstest „Bedarf nach dem Einspielen“ mit einem wöchentlichen und einem 14-tägigen Bedarf
 - [x] 1.2 Validierung und Kurztext des Bedarfs mit Mustern, Wunschtagen und „nach Bedarf“; Verifikation: Unit-Tests in `care_demand_test.go` für „Unzulässiger Rhythmus“, „Täglicher Bedarf mit Wunschtagen“ und „Betreuung nach Bedarf“; die bestehenden Tests in `journey_betreuungsbedarf_test.go` bleiben grün
-- [ ] 1.3 Umrechnung `weeklyVisits` und offener Bedarf nach Muster, ohne „nach Bedarf“; Verifikation: tabellengetriebener Unit-Test der Umrechnung und Integrationstests „Werktage decken keinen täglichen Bedarf“, „Jeden dritten Tag und monatlich umgerechnet“, „Gleiches Muster deckt den Bedarf“; `journey_doppelbesetzung_test.go` bleibt grün
+- [x] 1.3 Umrechnung `weeklyVisits` und offener Bedarf nach Muster, ohne „nach Bedarf“; Verifikation: tabellengetriebener Unit-Test der Umrechnung und Integrationstests „Werktage decken keinen täglichen Bedarf“, „Jeden dritten Tag und monatlich umgerechnet“, „Gleiches Muster deckt den Bedarf“; `journey_doppelbesetzung_test.go` bleibt grün
 - [ ] 1.4 Einplanen nach Muster mit vorausgewählten Wunschtagen; Verifikation: Journey-Test `apps/api/internal/e2etest/journey_planungsrhythmus_bedarf_test.go` mit „Täglichen Bedarf einplanen“ und „Wunschtage sind vorausgewählt“ (Vorauswahl in der Antwort, nichts angelegt ohne Bestätigung)
 - [x] 1.5 Import schreibt das wöchentliche Muster; Verifikation: Integrationstest „Import bildet auf das neue Muster ab“; `journey_bedarf_leistungsart_test.go` und `journey_serienimport_14_taegig_test.go` bleiben grün
 
