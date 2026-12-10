@@ -95,6 +95,14 @@ void main() {
       test('"$text"', () {
         expect(rhythm.shortText, text);
         expect(monday.weekday, 1);
+        // Ostermontag is an unplanned visit exactly where the series skips
+        // holidays and runs on the day: it is no longer dropped.
+        final easterMonday = DateTime(2027, 3, 29);
+        expect(
+          rhythm.unplannedOn(easterMonday, monday),
+          rhythm.skipHolidays,
+          reason: 'Ostermontag of "$text"',
+        );
       });
     });
   });
@@ -107,6 +115,35 @@ void main() {
         _days(rhythm.nextDays(DateTime(2027, 1, 4), count: 3)),
         '04.01.2027, 18.01.2027, 01.02.2027',
       );
+    });
+
+    test('holidays between the next days are listed as unplanned', () {
+      const rhythm = SeriesRhythm(
+        1,
+        null,
+        pattern: 'daily',
+        dailyKind: dailyWorkdays,
+        skipHolidays: true,
+      );
+      final preview = rhythm.preview(DateTime(2027, 3, 25));
+      expect(
+        preview.where((p) => !p.unplanned).map((p) => dateDe(p.day)).join(', '),
+        '25.03.2027, 30.03.2027, 31.03.2027, 01.04.2027, 02.04.2027',
+        reason: 'the five days do not count the holidays',
+      );
+      expect(
+        preview
+            .where((p) => p.unplanned)
+            .map((p) => '${dateDe(p.day)} ${p.holidayName}')
+            .toList(),
+        ['26.03.2027 Karfreitag', '29.03.2027 Ostermontag'],
+      );
+      expect(preview.map((p) => dateDe(p.day)).toList().take(4).toList(), [
+        '25.03.2027',
+        '26.03.2027',
+        '29.03.2027',
+        '30.03.2027',
+      ], reason: 'holidays sit in date order between the days');
     });
 
     test('the last Friday of the month', () {
@@ -185,8 +222,19 @@ void main() {
         ]) {
           expect(find.text(line), findsOneWidget, reason: line);
         }
-        expect(find.text('Fr 26.03.2027'), findsNothing, reason: 'Karfreitag');
-        expect(find.text('Mo 29.03.2027'), findsNothing, reason: 'Ostermontag');
+        expect(
+          find.text('26.03.2027 Karfreitag – wird ungeplant'),
+          findsOneWidget,
+        );
+        expect(
+          find.text('29.03.2027 Ostermontag – wird ungeplant'),
+          findsOneWidget,
+        );
+        expect(
+          find.text('Fr 26.03.2027'),
+          findsNothing,
+          reason: 'a holiday is no sixth day',
+        );
         expect(tester.takeException(), isNull);
       });
     }
@@ -279,8 +327,10 @@ void main() {
                       'weekdays': [1],
                       'intervalWeeks': 1,
                       'skipHolidays': true,
+                      'replanReason': 'holiday',
                     },
                   ],
+                  'unplannedCount': 1,
                 };
               default:
                 return {'items': []};
@@ -319,6 +369,8 @@ void main() {
           find.textContaining('wöchentlich Mo, ohne Feiertage'),
           findsWidgets,
         );
+        expect(find.textContaining('Ungeplant – Feiertag'), findsWidgets);
+        expect(find.text('1 ungeplanter Einsatz'), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
     }

@@ -33,7 +33,7 @@ class SeriesRhythmFields extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final anchor = value.anchorWeek ?? defaultStartWeek;
-    final upcoming = value.nextDays(previewFrom);
+    final upcoming = value.preview(previewFrom);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -109,8 +109,9 @@ class SeriesRhythmFields extends StatelessWidget {
     );
   }
 
-  static String _previewLine(DateTime day) =>
-      '${weekdayAbbreviations[day.weekday - 1]} ${dateDe(day)}';
+  static String _previewLine(SeriesPreviewDay entry) => entry.unplanned
+      ? '${dateDe(entry.day)} ${entry.holidayName} – wird ungeplant'
+      : '${weekdayAbbreviations[entry.day.weekday - 1]} ${dateDe(entry.day)}';
 }
 
 String weeksLabel(int weeks) => switch (weeks) {

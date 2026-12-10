@@ -41,6 +41,38 @@ class _SchedulePageState extends State<SchedulePage> {
   /// The day asked for with `?date=`, shown in its week and marked.
   DateTime? _focus;
 
+  /// Marks the first unplanned visit of the week for the hint to jump to.
+  final _firstUnplanned = GlobalKey();
+
+  /// The earliest unplanned visit of the loaded week.
+  Assignment? get _firstUnplannedSlot {
+    Assignment? first;
+    for (final a in appState.assignments) {
+      if (a.unplanned && (first == null || byDayAndTime(a, first) < 0)) {
+        first = a;
+      }
+    }
+    return first;
+  }
+
+  /// Brings the first unplanned visit into view; on a narrow screen its day
+  /// opens first.
+  void _jumpToUnplanned() {
+    final first = _firstUnplannedSlot;
+    if (first == null) return;
+    setState(() => _mobileDay = first.weekday);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final target = _firstUnplanned.currentContext;
+      if (target != null) {
+        Scrollable.ensureVisible(
+          target,
+          duration: const Duration(milliseconds: 250),
+          alignment: 0.3,
+        );
+      }
+    });
+  }
+
   @override
   void initState() {
     super.initState();
@@ -123,6 +155,7 @@ class _SchedulePageState extends State<SchedulePage> {
 
   @override
   Widget build(BuildContext context) {
+    final firstUnplannedId = _firstUnplannedSlot?.id;
     final monday = _monday;
     final days = List.generate(
       7,
@@ -218,6 +251,7 @@ class _SchedulePageState extends State<SchedulePage> {
           _OpenDemandCard(monday: monday),
           _PublishBanner(),
           _SubstituteBanner(monday: monday),
+          _UnplannedHint(onTap: _jumpToUnplanned),
           _FilterBar(filter: _filter, staff: staff, onChanged: _setFilter),
           if (saving) const SoftProgress.loading(),
           if (conflicts.isNotEmpty)
@@ -257,6 +291,8 @@ class _SchedulePageState extends State<SchedulePage> {
                     slots: slots,
                     selectedDay: _mobileDay,
                     onDay: (day) => setState(() => _mobileDay = day),
+                    firstUnplanned: firstUnplannedId,
+                    anchor: _firstUnplanned,
                   );
                 }
                 return ResponsiveTable(
@@ -372,6 +408,8 @@ class _SchedulePageState extends State<SchedulePage> {
                                   child: _DayCell(
                                     employee: e,
                                     date: d,
+                                    firstUnplanned: firstUnplannedId,
+                                    anchor: _firstUnplanned,
                                     assignments: slots
                                         .where(
                                           (a) =>
@@ -698,6 +736,8 @@ class _MobileSchedule extends StatelessWidget {
     required this.slots,
     required this.selectedDay,
     required this.onDay,
+    required this.firstUnplanned,
+    required this.anchor,
   });
 
   final List<DateTime> days;
@@ -705,6 +745,11 @@ class _MobileSchedule extends StatelessWidget {
   final List<Assignment> slots;
   final int selectedDay;
   final ValueChanged<int> onDay;
+
+  /// The unplanned visit the hint at the top of the week jumps to, and the key
+  /// that marks it.
+  final String? firstUnplanned;
+  final GlobalKey anchor;
 
   @override
   Widget build(BuildContext context) {
@@ -765,7 +810,9 @@ class _MobileSchedule extends StatelessWidget {
               const SizedBox(height: AppSpacing.sm),
               for (final a in items)
                 InkWell(
-                  key: ValueKey('slot-${a.id}'),
+                  key: a.id == firstUnplanned
+                      ? anchor
+                      : ValueKey('slot-${a.id}'),
                   onTap: () => showSlotActions(context, a, days.first),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
@@ -811,6 +858,7 @@ class _MobileSchedule extends StatelessWidget {
                                 ),
                               ),
                               StatusChip.rhythm(a.rhythm.shortText),
+                              if (a.unplanned) const StatusChip.unplanned(),
                               if (a.partnerMissing)
                                 const StatusChip.partnerMissing()
                               else if (a.doubleStaffed)
@@ -920,10 +968,17 @@ class _DayCell extends StatelessWidget {
     required this.employee,
     required this.date,
     required this.assignments,
+    required this.firstUnplanned,
+    required this.anchor,
   });
   final Employee employee;
   final DateTime date;
   final List<Assignment> assignments;
+
+  /// The unplanned visit the hint at the top of the week jumps to, and the key
+  /// that marks it.
+  final String? firstUnplanned;
+  final GlobalKey anchor;
 
   @override
   Widget build(BuildContext context) {
@@ -977,60 +1032,74 @@ class _DayCell extends StatelessWidget {
               _Draggable(
                 slot: a,
                 child: InkWell(
-                  key: ValueKey('slot-${a.id}'),
+                  key: a.id == firstUnplanned
+                      ? anchor
+                      : ValueKey('slot-${a.id}'),
                   onTap: () => showSlotActions(context, a, _mondayOf(date)),
-                  child: Container(
-                    width: double.infinity,
-                    margin: const EdgeInsets.only(bottom: 3),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 5,
-                      vertical: AppSpacing.xs,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Color(a.color).withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border(
-                        left: BorderSide(color: Color(a.color), width: 3),
+                  child: DashedBox(
+                    dashed: a.unplanned,
+                    color: NahbarColors.amber,
+                    child: Container(
+                      width: double.infinity,
+                      margin: const EdgeInsets.only(bottom: 3),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 5,
+                        vertical: AppSpacing.xs,
                       ),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                '${a.start} ${a.clientName.split(' ').last}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 9.5,
-                                  fontWeight: FontWeight.w700,
+                      decoration: BoxDecoration(
+                        color: a.unplanned
+                            ? NahbarColors.amberSoft
+                            : Color(a.color).withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(6),
+                        border: a.unplanned
+                            ? null
+                            : Border(
+                                left: BorderSide(
                                   color: Color(a.color),
+                                  width: 3,
                                 ),
                               ),
-                            ),
-                            _StateDot(a.publishState),
-                          ],
-                        ),
-                        Text(
-                          [
-                            if (a.originalEmployeeId != null) 'Vertretung',
-                            a.serviceName,
-                            a.rhythm.shortText,
-                            if (a.partnerMissing)
-                              StatusChip.partnerMissingLabel
-                            else if (a.doubleStaffed)
-                              '2 Kräfte · ${a.partnerFirstName}',
-                          ].join(' · '),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 8.5,
-                            color: NahbarColors.muted,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  '${a.start} ${a.clientName.split(' ').last}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(a.color),
+                                  ),
+                                ),
+                              ),
+                              _StateDot(a.publishState),
+                            ],
                           ),
-                        ),
-                      ],
+                          Text(
+                            [
+                              if (a.unplanned) StatusChip.unplannedLabel,
+                              if (a.originalEmployeeId != null) 'Vertretung',
+                              a.serviceName,
+                              a.rhythm.shortText,
+                              if (a.partnerMissing)
+                                StatusChip.partnerMissingLabel
+                              else if (a.doubleStaffed)
+                                '2 Kräfte · ${a.partnerFirstName}',
+                            ].join(' · '),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 8.5,
+                              color: NahbarColors.muted,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -1584,6 +1653,43 @@ class _SubstituteBanner extends StatelessWidget {
   }
 }
 
+/// The week head's hint at unplanned visits on holidays: how many, and a tap
+/// jumps to the first.
+class _UnplannedHint extends StatelessWidget {
+  // Not const: it reads appState, so every page rebuild must rebuild it too.
+  // ignore: prefer_const_constructors_in_immutables
+  _UnplannedHint({required this.onTap});
+  final VoidCallback onTap;
+
+  static String label(int n) =>
+      n == 1 ? '1 ungeplanter Einsatz' : '$n ungeplante Einsätze';
+
+  @override
+  Widget build(BuildContext context) {
+    final count = appState.assignments.where((a) => a.unplanned).length;
+    if (count == 0) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Tooltip(
+          message: 'Zum ersten ungeplanten Einsatz springen',
+          child: InkWell(
+            key: const Key('unplanned-hint'),
+            borderRadius: AppRadius.xl,
+            onTap: onTap,
+            child: StatusChip(
+              label(count),
+              NahbarColors.amber,
+              soft: NahbarColors.amberSoft,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Summarises the publish state of the loaded week.
 class _PublishBanner extends StatelessWidget {
   // Not const: it reads appState, so every page rebuild must rebuild it too.
@@ -1667,7 +1773,11 @@ void showSlotActions(BuildContext context, Assignment slot, DateTime monday) {
   final canEditHint =
       slot.visitId != null &&
       appState.canChangeFor('einsaetze.hinweisen', slot.employeeId);
-  if (!canEditPlan && !canEditHint) return;
+  final canResolve =
+      slot.unplanned &&
+      slot.visitId != null &&
+      appState.canChangeFor('einsaetze.umplanen', slot.employeeId);
+  if (!canEditPlan && !canEditHint && !canResolve) return;
   showDialog(
     context: context,
     builder: (dialogContext) => SimpleDialog(
@@ -1680,6 +1790,10 @@ void showSlotActions(BuildContext context, Assignment slot, DateTime monday) {
           ),
           const SizedBox(height: AppSpacing.xs),
           StatusChip.rhythm(slot.rhythm.shortText),
+          if (slot.unplanned) ...[
+            const SizedBox(height: AppSpacing.xs),
+            const StatusChip.unplanned(),
+          ],
           if (slot.doubleStaffed) ...[
             const SizedBox(height: AppSpacing.xs),
             if (slot.partnerMissing)
@@ -1690,6 +1804,45 @@ void showSlotActions(BuildContext context, Assignment slot, DateTime monday) {
         ],
       ),
       children: [
+        if (canResolve) ...[
+          SimpleDialogOption(
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              runApiAction(
+                context,
+                () => appState.resolveUnplanned(slot, 'keep'),
+              );
+            },
+            child: const Text('Am Feiertag stattfinden lassen'),
+          ),
+          SimpleDialogOption(
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              showMoveDialog(context, slot, monday);
+            },
+            child: const Text('Verschieben'),
+          ),
+          SimpleDialogOption(
+            onPressed: () async {
+              Navigator.pop(dialogContext);
+              final ok = await confirmAction(
+                context,
+                title: 'Einsatz absagen?',
+                message:
+                    '${slot.clientName} wird für den Feiertag abgesagt, ohne Ausfallgebühr.',
+                confirmLabel: 'Absagen',
+              );
+              if (ok && context.mounted) {
+                await runApiAction(
+                  context,
+                  () => appState.resolveUnplanned(slot, 'cancel'),
+                );
+              }
+            },
+            child: const Text('Absagen'),
+          ),
+          const Divider(),
+        ],
         if (canEditPlan && slot.clientNeedsCall)
           ListTile(
             leading: const Icon(

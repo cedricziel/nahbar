@@ -2991,6 +2991,21 @@ class AppState extends ChangeNotifier implements ImportService {
     await _refreshSchedule(session, scheduleWeek);
   }
 
+  /// Decides an unplanned holiday visit: `keep` lets it take place, `cancel`
+  /// calls it off without a fee. Moving goes through [moveAssignment].
+  Future<void> resolveUnplanned(Assignment slot, String action) async {
+    if (!connected || slot.visitId == null) return;
+    final session = currentUser;
+    await _save(
+      'schedule',
+      () => _api.resolveUnplanned(slot.visitId!, action),
+      (_) {
+        // The schedule reloaded below carries the decision.
+      },
+    );
+    await _refreshSchedule(session, scheduleWeek);
+  }
+
   /// Moves [slot] to [date], [start]-[end] and [employeeId]: this visit only or
   /// the whole series from now on. A series keeps its rhythm unless [rhythm]
   /// is given. Returns the soft-conflict warnings; hard
