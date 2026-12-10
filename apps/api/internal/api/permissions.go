@@ -120,6 +120,7 @@ var permissions = []Permission{
 	{Key: "fahrtkostenabrechnungen.freigeben", Name: "Fahrtkostenabrechnungen freigeben", Module: "fahrtkosten", Scopes: allTeam},
 	{Key: "fahrtkostenabrechnungen.exportieren", Name: "Fahrtkostenabrechnungen exportieren", Module: "fahrtkosten"},
 
+	{Key: "kundenpreise.festlegen", Name: "Abweichende Zusatzleistungspreise je Kunde festlegen", Module: "abrechnung"},
 	{Key: "rechnungen.lesen", Name: "Rechnungen ansehen", Module: "abrechnung", Scopes: allOwn},
 	{Key: "rechnungen.erstellen", Name: "Rechnungen erstellen", Module: "abrechnung"},
 	{Key: "rechnungen.ausstellen", Name: "Rechnungen ausstellen", Module: "abrechnung"},
@@ -252,7 +253,7 @@ var (
 	adminOnlyPermissions = []string{"module.verwalten", "rollen.verwalten", "webhooks.verwalten"}
 	executivePermissions = []string{
 		"mandant.verwalten", "kilometersaetze.festlegen", "buchhaltung.einstellen",
-		"mahnwesen.einstellen", "datenschutz.verwalten",
+		"mahnwesen.einstellen", "datenschutz.verwalten", "kundenpreise.festlegen",
 	}
 )
 

@@ -196,6 +196,10 @@ var legacyRoutes = []legacyRoute{
 	{"POST", "/invoices/{id}/issue", officePDL, "rechnungen.ausstellen"},
 	{"POST", "/invoices/{id}/pay", officePDL, "zahlungen.erfassen"},
 	{"GET", "/clients/{id}/carryovers", officePDL, "zahlungen.erfassen"},
+	{"GET", "/clients/{id}/addon-prices", officePDLClient, "rechnungen.lesen"},
+	{"POST", "/clients/{id}/addon-prices", officeOnly, "kundenpreise.festlegen"},
+	{"PUT", "/clients/{id}/addon-prices/{priceId}", officeOnly, "kundenpreise.festlegen"},
+	{"DELETE", "/clients/{id}/addon-prices/{priceId}", officeOnly, "kundenpreise.festlegen"},
 	{"POST", "/invoices/{id}/payments", officePDL, "zahlungen.erfassen"},
 	{"DELETE", "/invoices/{id}/payments/{paymentId}", officePDL, "zahlungen.erfassen"},
 	{"PUT", "/invoices/{id}/due-date", officePDL, "zahlungen.erfassen"},
@@ -315,7 +319,7 @@ func TestManagementSystemRoleGrants(t *testing.T) {
 	adminOnly := []string{"module.verwalten", "rollen.verwalten", "webhooks.verwalten"}
 	executiveOnly := []string{
 		"mandant.verwalten", "kilometersaetze.festlegen", "buchhaltung.einstellen",
-		"mahnwesen.einstellen", "datenschutz.verwalten",
+		"mahnwesen.einstellen", "datenschutz.verwalten", "kundenpreise.festlegen",
 	}
 	for _, role := range []string{"verwaltung", "geschaeftsfuehrung"} {
 		t.Run(role, func(t *testing.T) {

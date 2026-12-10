@@ -4,9 +4,9 @@ Jeder Test entsteht zuerst rot und wird mit dem Verhalten grün. Baut auf `anfah
 
 ## 1. Backend: Vereinbarung
 
-- [ ] 1.1 Migration `088_client_addon_prices.sql` mit Tabelle `client_addon_prices` und Funktion `client_addon_price_at`; Verifikation: Migrationstest, der Prüfbedingungen (Betrag ≥ 0, „Gültig bis“ ≥ „Gültig ab“) und die automatische Protokollierung als `client_addon_price` zeigt
-- [ ] 1.2 Berechtigung `kundenpreise.festlegen` in `executivePermissions`; Routen `GET/POST /clients/{id}/addon-prices`, `PUT/DELETE /clients/{id}/addon-prices/{priceId}` mit Überschneidungsprüfung unter Zeilensperre; Verifikation: Pending-Tests „Überschneidende Vereinbarung“, „Teamleitung darf keine Vereinbarung festlegen“ und „Änderung steht in der Historie“ in `apps/api/internal/e2etest/story_anfahrtspauschale_abweichend_test.go` gebaut
-- [ ] 1.3 Anonymisierung leert die Notiz der Vereinbarungen; Verifikation: Test im Löschpfad der Kundendaten
+- [x] 1.1 Migration `088_client_addon_prices.sql` mit Tabelle `client_addon_prices` und Funktion `client_addon_price_at`; Verifikation: Migrationstest, der Prüfbedingungen (Betrag ≥ 0, „Gültig bis“ ≥ „Gültig ab“) und die automatische Protokollierung als `client_addon_price` zeigt
+- [x] 1.2 Berechtigung `kundenpreise.festlegen` in `executivePermissions`; Routen `GET/POST /clients/{id}/addon-prices`, `PUT/DELETE /clients/{id}/addon-prices/{priceId}` mit Überschneidungsprüfung unter Zeilensperre; Verifikation: Pending-Tests „Überschneidende Vereinbarung“, „Teamleitung darf keine Vereinbarung festlegen“ und „Änderung steht in der Historie“ in `apps/api/internal/e2etest/story_anfahrtspauschale_abweichend_test.go` gebaut
+- [x] 1.3 Anonymisierung leert die Notiz der Vereinbarungen; Verifikation: Test im Löschpfad der Kundendaten
 
 ## 2. Backend: Abrechnung
 
