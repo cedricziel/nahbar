@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bytes"
 	"slices"
 	"testing"
 	"time"
@@ -223,6 +224,7 @@ const householdNote = "gleicher Haushalt wie Frau Meier"
 
 // Anonymising a client empties the note of her agreements in the table and in
 // their history; the amount and the period stay for the invoices.
+// Story: anfahrtspauschale: Anonymisierung leert die Notiz
 func TestAnonymisingAClientEmptiesTheNoteOfHerAgreements(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -251,6 +253,7 @@ func TestAnonymisingAClientEmptiesTheNoteOfHerAgreements(t *testing.T) {
 }
 
 // Deleting a client without evidence takes the agreements and their history along.
+// Story: anfahrtspauschale: Löschen nimmt die Vereinbarungen mit
 func TestErasingAClientDeletesHerAgreementsAndTheirHistory(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
@@ -265,5 +268,39 @@ func TestErasingAClientDeletesHerAgreementsAndTheirHistory(t *testing.T) {
 	if got := e.scalar(t, `SELECT (SELECT count(*) FROM client_addon_prices WHERE tenant_id=$1)::text || '/' ||
 		(SELECT count(*) FROM entity_changes WHERE tenant_id=$1 AND entity='client_addon_price')::text`, fx.ID); got != "0/0" {
 		t.Errorf("rows/history entries left = %s, want none", got)
+	}
+}
+
+// The agreements are data about the client: the access (Art. 15 GDPR) lists
+// them with their note, and the audit entries of a deleted agreement too.
+// Story: anfahrtspauschale: Datenauskunft nennt die Vereinbarungen
+func TestTheClientExportListsTheAgreementsAndTheirAudit(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	flat := e.addFlatService(t, fx, "AP", 500)
+	office := fx.Tokens["office"]
+	e.expect(t, 201, "POST", addonPricePath(fx.ClientID), office, addonPriceBody(flat, 250, "2027-03-01", "2027-03-31", householdNote))
+	dropped := e.expect(t, 201, "POST", addonPricePath(fx.ClientID), office, addonPriceBody(flat, 0, "2027-04-01", "", ""))
+	e.expect(t, 204, "DELETE", addonPricePath(fx.ClientID)+"/"+dropped["id"].(string), office, nil)
+
+	rec := e.getRaw(t, "/api/v1/clients/"+fx.ClientID+"/export", office)
+	if rec.Code != 200 {
+		t.Fatalf("export: status %d: %s", rec.Code, rec.Body.Bytes())
+	}
+	files := unzip(t, rec.Body.Bytes())
+
+	for _, want := range []string{`"amount_cents": 250`, "2027-03-01", householdNote, `"service_type_name": "Anfahrtspauschale AP"`} {
+		if !bytes.Contains(files["vereinbarungen.json"], []byte(want)) {
+			t.Errorf("vereinbarungen.json lacks %q: %s", want, files["vereinbarungen.json"])
+		}
+	}
+	if bytes.Contains(files["vereinbarungen.json"], []byte(`"tenant_id"`)) {
+		t.Error("vereinbarungen.json carries the tenant id")
+	}
+	if got := bytes.Count(files["protokoll.json"], []byte(`"client_addon_price"`)); got != 3 {
+		t.Errorf("protokoll.json names the agreements %d times, want the create, create and delete entries (3): %s", got, files["protokoll.json"])
+	}
+	if !bytes.Contains(files["protokoll.json"], []byte(`"amountCents": 0`)) {
+		t.Error("protokoll.json lacks the data copy of the deleted agreement")
 	}
 }
