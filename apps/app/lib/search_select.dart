@@ -191,3 +191,77 @@ class _SearchSelectState<T extends Object> extends FormFieldState<T> {
     );
   }
 }
+
+/// Picks several values from a long list: a [SearchSelect] adds a value, the
+/// chosen ones stand below as chips that remove themselves. A chosen value
+/// that [options] no longer offers (a deactivated list entry) stays chosen,
+/// labelled by [labelOf], until the user removes it.
+class MultiSearchSelect<T extends Object> extends StatelessWidget {
+  const MultiSearchSelect({
+    super.key,
+    required this.label,
+    required this.options,
+    required this.selected,
+    required this.onChanged,
+    this.labelOf,
+    this.errorText,
+  });
+
+  final String label;
+
+  /// The values on offer, keyed by value and labelled for display.
+  final Map<T, String> options;
+  final List<T> selected;
+  final ValueChanged<List<T>> onChanged;
+
+  /// Label of a chosen value that is not in [options]; defaults to its text.
+  final String Function(T)? labelOf;
+  final String? errorText;
+
+  String _chipLabel(T value) =>
+      options[value] ?? labelOf?.call(value) ?? '$value';
+
+  @override
+  Widget build(BuildContext context) {
+    final open = {
+      for (final option in options.entries)
+        if (!selected.contains(option.key)) option.key: option.value,
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SearchSelect<T>(
+          label: label,
+          value: null,
+          options: open,
+          errorText: errorText,
+          onChanged: open.isEmpty
+              ? null
+              : (value) {
+                  if (value != null) onChanged([...selected, value]);
+                },
+        ),
+        if (selected.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              children: [
+                for (final value in selected)
+                  InputChip(
+                    label: Text(_chipLabel(value)),
+                    onDeleted: () => onChanged([
+                      for (final other in selected)
+                        if (other != value) other,
+                    ]),
+                    deleteButtonTooltipMessage:
+                        '${_chipLabel(value)} entfernen',
+                  ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}

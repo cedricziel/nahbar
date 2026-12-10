@@ -805,11 +805,14 @@ func (s *Server) ensureVisits(r *http.Request, tenantID, assignmentID string) {
 		end, _ := time.ParseInLocation(dayLayout, a.ValidTo, time.Local)
 		validTo = &end
 	}
-	from := truncateDay(time.Now()).AddDate(0, 0, -14)
+	// The window of days is counted from the time the request is judged at: the
+	// wall clock, or under TEST_CLOCK the time in X-Test-Now.
+	today := truncateDay(s.now(r))
+	from := today.AddDate(0, 0, -14)
 	if validFrom.After(from) {
 		from = validFrom
 	}
-	to := truncateDay(time.Now()).AddDate(0, 0, 28)
+	to := today.AddDate(0, 0, 28)
 	if validTo != nil && validTo.Before(to) {
 		to = *validTo
 	}

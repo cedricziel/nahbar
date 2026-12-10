@@ -546,7 +546,7 @@ func TestStoriesDoppelbesetzung(t *testing.T) {
 	// Story: doppelbesetzung: Doppelte Zeit auf der Rechnung
 	t.Run("Doppelte Zeit auf der Rechnung", func(t *testing.T) {
 		office := login(t, baseURL(t), envOr("E2E_OFFICE_EMAIL", "demo@matthias.de"))
-		d := newDoubleWorld(t, office, lastMonthDay(t), 120, true, 10)
+		d := newDoubleWorld(t, office, lastMonthDay(), 120, true, 10)
 		single := d.addSingle(t, 14, 120)
 		d.f.publish(t)
 		d.work(t, d.petra, d.petraVisits[10], 120)
@@ -579,7 +579,7 @@ func TestStoriesDoppelbesetzung(t *testing.T) {
 	// Story: doppelbesetzung: Leistungsnachweis mit zwei Kräften
 	t.Run("Leistungsnachweis mit zwei Kräften", func(t *testing.T) {
 		office := login(t, baseURL(t), envOr("E2E_OFFICE_EMAIL", "demo@matthias.de"))
-		d := newDoubleWorld(t, office, lastMonthDay(t), 120, true, 10)
+		d := newDoubleWorld(t, office, lastMonthDay(), 120, true, 10)
 		d.work(t, d.petra, d.petraVisits[10], 120)
 		d.work(t, d.sandra, d.sandraVisits[10], 120)
 		invoice := office.must(t, http.StatusCreated, "POST", "/api/v1/invoices/generate", map[string]any{
@@ -607,7 +607,7 @@ func TestStoriesDoppelbesetzung(t *testing.T) {
 	// Story: doppelbesetzung: Fahrten beider Kräfte
 	t.Run("Fahrten beider Kräfte", func(t *testing.T) {
 		office := login(t, baseURL(t), envOr("E2E_OFFICE_EMAIL", "demo@matthias.de"))
-		d := newDoubleWorld(t, office, lastMonthDay(t), 120, true, 10)
+		d := newDoubleWorld(t, office, lastMonthDay(), 120, true, 10)
 		d.work(t, d.petra, d.petraVisits[10], 120)
 		d.work(t, d.sandra, d.sandraVisits[10], 120)
 

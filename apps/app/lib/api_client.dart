@@ -508,6 +508,33 @@ class ApiClient {
   Future<List<ServiceType>> serviceTypes() =>
       _list('/service-types', serviceTypeFromJson);
   Future<List<Payer>> payers() => _list('/payers', payerFromJson);
+
+  /// The entries of one of the tenant's Erstgespräch lists, deactivated ones
+  /// included, in their order.
+  Future<List<ChoiceEntry>> clientChoices(ChoiceKind kind) =>
+      _list('/settings/client-choices/${kind.key}', choiceEntryFromJson);
+
+  /// Replaces a list: every entry in its new order; one with an id is renamed,
+  /// moved or (de)activated, one without is added, one left out is removed.
+  Future<List<ChoiceEntry>> saveClientChoices(
+    ChoiceKind kind,
+    List<ChoiceEntry> entries,
+  ) async => jsonRows(
+    (await _request(
+      '/settings/client-choices/${kind.key}',
+      method: 'PUT',
+      data: {
+        'items': [
+          for (final entry in entries)
+            {
+              if (entry.id.isNotEmpty) 'id': entry.id,
+              'label': entry.label,
+              'active': entry.active,
+            },
+        ],
+      },
+    ))['items'],
+  ).map(choiceEntryFromJson).toList();
   Future<List<Absence>> absences() => _list('/absences', absenceFromJson);
   Future<List<Notice>> notices() => _list('/notices', noticeFromJson);
 
@@ -1241,6 +1268,36 @@ class ApiClient {
         ),
       );
 
+  /// Moves the due date of an issued invoice to an agreed payment date.
+  Future<Invoice> moveDueDate(
+    String invoiceId,
+    DateTime dueDate,
+    String note,
+  ) async => invoiceFromJson(
+    await _request(
+      '/invoices/$invoiceId/due-date',
+      method: 'PUT',
+      data: {'dueDate': apiDate(dueDate), if (note.isNotEmpty) 'note': note},
+    ),
+  );
+
+  /// Blocks the invoice from dunning, with the reason only staff see.
+  Future<Invoice> setDunningBlock(
+    String invoiceId,
+    String reason,
+    DateTime? until,
+  ) async => invoiceFromJson(
+    await _request(
+      '/invoices/$invoiceId/dunning-block',
+      method: 'PUT',
+      data: {'reason': reason, if (until != null) 'until': apiDate(until)},
+    ),
+  );
+
+  Future<Invoice> clearDunningBlock(String invoiceId) async => invoiceFromJson(
+    await _request('/invoices/$invoiceId/dunning-block', method: 'DELETE'),
+  );
+
   Future<Invoice> deletePayment(String invoiceId, String paymentId) async =>
       invoiceFromJson(
         await _request(
@@ -1403,6 +1460,7 @@ class ApiClient {
             'bic': details.bic,
             'bankName': details.bankName,
             'invoiceFooter': details.invoiceFooter,
+            'paymentTermDays': details.paymentTermDays,
           },
         ),
       );

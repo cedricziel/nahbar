@@ -2,6 +2,7 @@ import 'package:intl/intl.dart';
 
 import 'care_demand_model.dart';
 import 'client_absence_model.dart';
+import 'client_intake_model.dart';
 import 'models.dart';
 import 'notice_model.dart';
 import 'personnel_model.dart';
@@ -82,6 +83,13 @@ Client clientFromJson(Json row) => Client(
   careDemand: careDemandFromJson(row['careDemand']),
   reliefInUse: row['reliefInUse'] as bool?,
   reliefEntitlementCents: (row['reliefEntitlementCents'] as num?)?.toInt(),
+  intake: ClientIntake.fromJson(row),
+);
+
+ChoiceEntry choiceEntryFromJson(Json row) => ChoiceEntry(
+  id: row.text('id'),
+  label: row.text('label'),
+  active: row['active'] != false,
 );
 
 /// The care demand of a client answer; null while none is recorded.
@@ -232,6 +240,7 @@ Json clientToJson(Client client) => {
   'careDemand': client.careDemand == null
       ? null
       : careDemandToJson(client.careDemand),
+  ...client.intake.toJson(),
   'contacts': [
     for (final contact in client.contacts)
       {
@@ -664,6 +673,7 @@ InvoiceLine _invoiceLineFromJson(Json line) => InvoiceLine(
   line.integer('quantityMinutes'),
   line.integer('unitPriceCents'),
   serverAmountCents: line.integer('amountCents'),
+  carryover: line['carryover'] == true,
   visits: (line['quantity'] as num?)?.toInt(),
 );
 
@@ -686,16 +696,29 @@ Invoice invoiceFromJson(Json row) => Invoice(
   serverTotalCents: row.integer('totalCents'),
   issuedAt: row.timestamp('issuedAt'),
   serverDueDate: row.optionalDay('dueDate'),
+  originalDueDate: row.optionalDay('originalDueDate'),
+  dunningBlock: _dunningBlockFromJson(row['dunningBlock']),
   paidAt: row.timestamp('paidAt'),
   lines: row.rows('lines').map(_invoiceLineFromJson).toList(),
   unsignedVisitCount: row.integer('unsignedVisitCount'),
   payments: row.rows('payments').map(_paymentFromJson).toList(),
   serverPaidCents: row.integer('paidCents'),
   serverCutCents: row.integer('cutCents'),
+  serverCarriedCents: row.integer('carriedCents'),
   splitInvoiceId: row.optionalText('splitInvoiceId'),
   splitInvoiceNumber: row.optionalText('splitInvoiceNumber'),
   splitFromInvoiceId: row.optionalText('splitFromInvoiceId'),
 );
+
+DunningBlock? _dunningBlockFromJson(Object? raw) {
+  if (raw is! Map) return null;
+  final row = Json.from(raw);
+  return DunningBlock(
+    reason: row.text('reason'),
+    until: row.optionalDay('until'),
+    active: row['active'] != false,
+  );
+}
 
 InvoicePayment _paymentFromJson(Json row) => InvoicePayment(
   id: row.text('id'),
@@ -727,6 +750,7 @@ DunningItem dunningItemFromJson(Json row) => DunningItem(
   nextFeeCents: row.integer('nextFeeCents'),
   lastSentAt: row.timestamp('lastSentAt'),
   publicPayer: row['publicPayer'] == true,
+  block: _dunningBlockFromJson(row['dunningBlock']),
 );
 
 Visit visitFromJson(Json row) => Visit(
@@ -767,6 +791,7 @@ Visit visitFromJson(Json row) => Visit(
   staffingPairKey: row.optionalText('staffingPairKey'),
   partnerName: _partnerName(row['partner']),
   partnerMissing: row['partnerMissing'] == true,
+  intake: VisitIntake.fromJson(row),
 );
 
 String _partnerName(Object? partner) => partner is Json
@@ -845,6 +870,9 @@ BillingDetails billingDetailsFromJson(Json row) => BillingDetails(
   bic: row.text('bic'),
   bankName: row.text('bankName'),
   invoiceFooter: row.text('invoiceFooter'),
+  paymentTermDays: row.containsKey('paymentTermDays')
+      ? row.integer('paymentTermDays')
+      : 14,
 );
 
 TripCorrection tripCorrectionFromJson(Json row) => TripCorrection(

@@ -8,6 +8,8 @@ import '../app_state.dart';
 import '../budget_overrun.dart';
 import '../csv_export.dart';
 import '../download.dart';
+import '../invoice_due_date.dart';
+import '../invoice_dunning_block.dart';
 import '../invoice_payments.dart';
 import '../filter_bar.dart';
 import '../models.dart';
@@ -287,13 +289,7 @@ class _InvoicesPageState extends State<InvoicesPage> {
       id: 'client',
       label: 'Kunde',
       flex: 2,
-      cell: (_, i) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(i.clientName, style: AppText.label),
-          const Text('fällig 14 Tage nach Ausstellung', style: AppText.small),
-        ],
-      ),
+      cell: (_, i) => Text(i.clientName, style: AppText.label),
       compare: (a, b) =>
           a.clientName.toLowerCase().compareTo(b.clientName.toLowerCase()),
       filterValue: (i) => i.clientName,
@@ -314,6 +310,26 @@ class _InvoicesPageState extends State<InvoicesPage> {
       cell: (_, i) =>
           Text('${dateShort(i.periodStart)} – ${dateShort(i.periodEnd)}'),
       compare: (a, b) => a.periodStart.compareTo(b.periodStart),
+    ),
+    NahbarTableColumn<Invoice>(
+      id: 'due',
+      label: 'Fällig am',
+      flex: 2,
+      cell: (_, i) => i.dueDate == null
+          ? const Text('—', style: AppText.small)
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(dateDe(i.dueDate!)),
+                if (i.dueDateMoved)
+                  Text(
+                    'ursprünglich ${dateDe(i.originalDueDate!)}',
+                    style: AppText.small,
+                  ),
+              ],
+            ),
+      // Drafts have no due date and stay at the end.
+      compare: (a, b) => _dueOrder(a).compareTo(_dueOrder(b)),
     ),
     NahbarTableColumn<Invoice>(
       id: 'amount',
@@ -362,6 +378,11 @@ class _InvoicesPageState extends State<InvoicesPage> {
     ),
   ];
 }
+
+/// Sort key of the due date: drafts, which have none, come after every date.
+int _dueOrder(Invoice i) => i.status == 'draft' || i.dueDate == null
+    ? 1 << 62
+    : i.dueDate!.millisecondsSinceEpoch;
 
 void _openInvoice(BuildContext context, Invoice invoice) =>
     context.push('/invoices/${invoice.id}');
@@ -426,6 +447,7 @@ Download _invoicesCsv(List<Invoice> invoices) => csvDownload('rechnungsliste', [
       'Kostenträger',
       'Zeitraum von',
       'Zeitraum bis',
+      'Fällig am',
       'Betrag (€)',
       'Status',
     ],
@@ -437,6 +459,7 @@ Download _invoicesCsv(List<Invoice> invoices) => csvDownload('rechnungsliste', [
           i.payerName,
           i.periodStart,
           i.periodEnd,
+          i.dueDate,
           CsvNumber.cents(i.totalCents),
           i.statusLabel,
         ],
@@ -487,6 +510,37 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
     await runApiAction(context, () => _state.cancelInvoice(inv.id, reason));
   }
 
+  /// The less frequent actions of the invoice, offered in a menu of their own.
+  List<({String value, String label, VoidCallback run})> _moreActions(
+    Invoice inv,
+  ) => [
+    if (canMoveDueDate(inv) && _state.can('zahlungen.erfassen'))
+      (
+        value: 'due',
+        label: 'Zahltermin verschieben',
+        run: () => moveDueDate(context, _state, inv),
+      ),
+    if (canCarryOver(inv) && _state.can('zahlungen.erfassen'))
+      (
+        value: 'carryover',
+        label: 'Rest auf Folgerechnung übertragen',
+        run: () => carryOverRest(context, _state, inv),
+      ),
+    if (inv.dunningBlocked && _state.can('mahnungen.erstellen'))
+      (
+        value: 'unblock',
+        label: 'Mahnsperre aufheben',
+        run: () =>
+            runApiAction(context, () => _state.clearDunningBlock(inv.id)),
+      )
+    else if (canBlockDunning(inv) && _state.can('mahnungen.erstellen'))
+      (
+        value: 'block',
+        label: 'Mahnsperre setzen',
+        run: () => blockDunning(context, _state, inv),
+      ),
+  ];
+
   /// The client's contacts marked as authorized, who may receive the invoice.
   Iterable<ClientContact> _authorizedContacts(Invoice inv) => _state.clients
       .where(
@@ -522,6 +576,7 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                 final canIssue = idle && _state.can('rechnungen.ausstellen');
                 final canPay = idle && _state.can('zahlungen.erfassen');
                 final canCancel = idle && _state.can('rechnungen.stornieren');
+                final more = idle ? _moreActions(inv) : const [];
                 return SizedBox(
                   height: 70,
                   child: Row(
@@ -612,6 +667,20 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                             child: const Text('Stornieren'),
                           ),
                         ],
+                        if (more.isNotEmpty)
+                          PopupMenuButton<String>(
+                            tooltip: 'Weitere Aktionen',
+                            icon: const Icon(Icons.more_horiz),
+                            onSelected: (value) =>
+                                more.firstWhere((a) => a.value == value).run(),
+                            itemBuilder: (_) => [
+                              for (final a in more)
+                                PopupMenuItem(
+                                  value: a.value,
+                                  child: Text(a.label),
+                                ),
+                            ],
+                          ),
                       ] else
                         PopupMenuButton<String>(
                           icon: const Icon(Icons.more_vert),
@@ -635,6 +704,10 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                               _cancel(inv);
                             } else if (value == 'pay' && canPay) {
                               recordPayment(context, _state, inv);
+                            } else {
+                              for (final a in more) {
+                                if (a.value == value) a.run();
+                              }
                             }
                           },
                           itemBuilder: (_) => [
@@ -660,6 +733,11 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                               const PopupMenuItem(
                                 value: 'cancel',
                                 child: Text('Stornieren'),
+                              ),
+                            for (final a in more)
+                              PopupMenuItem(
+                                value: a.value,
+                                child: Text(a.label),
                               ),
                           ],
                         ),
@@ -688,6 +766,15 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        if (inv.dunningBlocked)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 14),
+                            child: WarningNotice(
+                              '${inv.dunningBlock!.label}'
+                              '${inv.dunningBlock!.reason.isEmpty ? '' : ': ${inv.dunningBlock!.reason}'}',
+                              icon: Icons.block_outlined,
+                            ),
+                          ),
                         if (inv.status == 'draft' && inv.unsignedVisitCount > 0)
                           Padding(
                             padding: const EdgeInsets.only(bottom: 14),
@@ -760,6 +847,12 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                                           'Leistungszeitraum: ${dateDe(inv.periodStart)} – ${dateDe(inv.periodEnd)}',
                                           style: AppText.small,
                                         ),
+                                        if (inv.dueDate != null)
+                                          Text(
+                                            'Fällig am ${inv.dueLabel}',
+                                            key: const Key('invoice-due'),
+                                            style: AppText.small,
+                                          ),
                                       ],
                                     ),
                                   ],
@@ -890,7 +983,7 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                                         SizedBox(
                                           width: 80,
                                           child: Text(
-                                            l.quantityLabel,
+                                            l.carryover ? '' : l.quantityLabel,
                                             style: const TextStyle(
                                               fontSize: 12,
                                             ),
@@ -899,7 +992,9 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                                         SizedBox(
                                           width: 100,
                                           child: Text(
-                                            '${(l.unitPriceCents / 100).toStringAsFixed(2)} €',
+                                            l.carryover
+                                                ? ''
+                                                : '${(l.unitPriceCents / 100).toStringAsFixed(2)} €',
                                             style: const TextStyle(
                                               fontSize: 12,
                                             ),
@@ -987,8 +1082,9 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                                   ],
                                 ),
                                 const SizedBox(height: 20),
-                                const Text(
-                                  'Die Leistungen sind nach § 4 Nr. 16g UStG von der Umsatzsteuer befreit. Zahlungsziel: 14 Tage nach Rechnungsdatum.',
+                                Text(
+                                  'Die Leistungen sind nach § 4 Nr. 16g UStG von der Umsatzsteuer befreit.'
+                                  '${(inv.originalDueDate ?? inv.dueDate) == null ? '' : ' Zahlungsziel: ${dateDe((inv.originalDueDate ?? inv.dueDate)!)}.'}',
                                   style: TextStyle(
                                     fontSize: 10.5,
                                     color: NahbarColors.muted,
@@ -1015,7 +1111,7 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                                 active: inv.status == 'issued',
                               ),
                               _TimelineStep(
-                                label: 'Bezahlt',
+                                label: inv.carried ? 'Übertragen' : 'Bezahlt',
                                 done: inv.status == 'paid',
                                 active: inv.status == 'paid',
                               ),

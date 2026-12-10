@@ -20,7 +20,7 @@ import (
 // pdf/proof_sheet_test.go and api/proof_sheet_integration_test.go.
 func TestJourneyLeistungsnachweisVordruck(t *testing.T) {
 	office := login(t, baseURL(t), envOr("E2E_OFFICE_EMAIL", "demo@matthias.de"))
-	d := newDoubleWorld(t, office, lastMonthDay(t), 120, true, 9, 13)
+	d := newDoubleWorld(t, office, lastMonthDay(), 120, true, 9, 13)
 	petra, sandra := d.f.employeeID, d.sandraID
 	d.addSingle(t, 16, 60)
 	d.f.publish(t)

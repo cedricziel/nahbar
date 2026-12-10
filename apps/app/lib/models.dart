@@ -1,10 +1,13 @@
 import 'package:intl/intl.dart';
 
 import 'care_demand_model.dart';
+import 'client_intake_model.dart';
 import 'employee_document_model.dart' show DocumentReminder;
 import 'personnel_model.dart';
 import 'series_pattern.dart';
 
+export 'client_intake_model.dart'
+    show ChoiceEntry, ChoiceKind, ClientIntake, VisitIntake;
 export 'series_pattern.dart' show SeriesRhythm;
 
 final _euro = NumberFormat.currency(
@@ -152,6 +155,7 @@ class Client {
     this.careDemand,
     this.reliefInUse,
     this.reliefEntitlementCents,
+    this.intake = const ClientIntake(),
   });
 
   final String id;
@@ -180,6 +184,9 @@ class Client {
   final double actualHours;
   final String notes;
   final String careHints;
+
+  /// The answers of the Erstgespräch; empty for logins that may not read them.
+  final ClientIntake intake;
 
   /// Whether the client uses the Entlastungsbetrag for this service; null
   /// while it is not recorded.
@@ -273,6 +280,7 @@ class Client {
     preferredEmployeeIds: preferredEmployeeIds,
     excludedEmployeeIds: excludedEmployeeIds,
     careDemand: demand,
+    intake: intake,
   );
 
   String get address => '$street, $zip $city';
@@ -858,8 +866,13 @@ class Visit {
     this.staffingPairKey,
     this.partnerName = '',
     this.partnerMissing = false,
+    this.intake = const VisitIntake(),
   });
   final String publishState;
+
+  /// Wegbeschreibung, Aufgaben, Absprachen und Besonderheiten of the client;
+  /// only an own published visit carries them.
+  final VisitIntake intake;
 
   /// Shared by the visits of a double staffing, one per carer.
   final String? staffingPairKey;
@@ -990,6 +1003,7 @@ class Visit {
     staffingPairKey: staffingPairKey,
     partnerName: partnerName,
     partnerMissing: partnerMissing,
+    intake: intake,
   );
 }
 
@@ -1126,12 +1140,16 @@ class InvoiceLine {
     this.minutes,
     this.unitPriceCents, {
     this.serverAmountCents,
+    this.carryover = false,
     this.visits,
   });
   final String description;
   final int minutes;
   final int unitPriceCents;
   final int? serverAmountCents;
+
+  /// A line that carries an open rest of an earlier invoice (Übertrag).
+  final bool carryover;
 
   /// The number of visits of a flat line, such as an Anfahrtspauschale; null
   /// on a line by time.
@@ -1236,6 +1254,7 @@ class DunningItem {
     required this.nextFeeCents,
     this.lastSentAt,
     this.publicPayer = false,
+    this.block,
   });
 
   factory DunningItem.fromInvoice(Invoice invoice) => DunningItem(
@@ -1252,6 +1271,7 @@ class DunningItem {
         ? defaultDunningFees[invoice.dunningLevel]
         : 0,
     lastSentAt: invoice.lastReminderAt,
+    block: invoice.dunningBlock?.active == true ? invoice.dunningBlock : null,
   );
 
   final String invoiceId;
@@ -1267,6 +1287,10 @@ class DunningItem {
   final DateTime? lastSentAt;
   final bool publicPayer;
 
+  /// The Mahnsperre while it holds; the list never carries its reason.
+  final DunningBlock? block;
+  bool get blocked => block != null;
+
   int get openCents => totalCents + feesCents;
   int get nextLevel => level < defaultDunningFees.length ? level + 1 : 0;
   String get levelLabel => dunningLevelLabel(level, publicPayer: publicPayer);
@@ -1276,6 +1300,22 @@ class DunningItem {
       publicPayer ? '$payerName · ohne Gebühren' : payerName;
   String get letterName => publicPayer ? 'Zahlungserinnerung' : 'Mahnung';
   String get actionLabel => publicPayer ? 'Erinnern' : 'Mahnung';
+}
+
+/// A Mahnsperre: while it holds, the invoice is not dunned. The reason can
+/// name health or family circumstances and only reaches staff reading the
+/// invoice, never the dunning list or a letter.
+class DunningBlock {
+  const DunningBlock({this.reason = '', this.until, this.active = true});
+  final String reason;
+  final DateTime? until;
+
+  /// False once the end date has passed.
+  final bool active;
+
+  /// "Mahnsperre bis 31.01.2027", or just "Mahnsperre" without an end date.
+  String get label =>
+      until == null ? 'Mahnsperre' : 'Mahnsperre bis ${dateDe(until!)}';
 }
 
 class Invoice {
@@ -1295,10 +1335,13 @@ class Invoice {
     this.lastReminderAt,
     this.serverTotalCents,
     this.serverDueDate,
+    this.originalDueDate,
+    this.dunningBlock,
     this.unsignedVisitCount = 0,
     List<InvoicePayment>? payments,
     this.serverPaidCents,
     this.serverCutCents,
+    this.serverCarriedCents,
     this.splitInvoiceId,
     this.splitInvoiceNumber,
     this.splitFromInvoiceId,
@@ -1328,15 +1371,22 @@ class Invoice {
   final List<InvoicePayment> payments;
   final int? serverPaidCents;
   final int? serverCutCents;
+  final int? serverCarriedCents;
   int get paidCents => serverPaidCents ?? _booked('payment');
   int get cutCents => serverCutCents ?? _booked('cut');
+
+  /// The open rest that was moved onto the next invoice (Übertrag).
+  int get carriedCents => serverCarriedCents ?? _booked('carryover');
+
+  /// The rest of a paid invoice went onto the next invoice.
+  bool get carried => status == 'paid' && carriedCents > 0;
   int _booked(String kind) => payments
       .where((p) => p.kind == kind)
       .fold(0, (sum, p) => sum + p.amountCents);
 
   /// What is still owed; only issued invoices with a positive total owe.
   int get openCents => status == 'issued' && totalCents > 0
-      ? totalCents - paidCents - cutCents
+      ? totalCents - paidCents - cutCents - carriedCents
       : 0;
   bool get partiallyPaid => status == 'issued' && paidCents + cutCents > 0;
 
@@ -1346,9 +1396,33 @@ class Invoice {
   final String? splitInvoiceNumber;
   final String? splitFromInvoiceId;
 
-  final DateTime? serverDueDate;
+  DateTime? serverDueDate;
   DateTime? get dueDate =>
       serverDueDate ?? issuedAt?.add(const Duration(days: 14));
+
+  /// The due date the invoice was issued with, when the office moved the
+  /// payment date; the frozen PDF still names this one.
+  DateTime? originalDueDate;
+
+  /// The Mahnsperre of the invoice, if one was set.
+  DunningBlock? dunningBlock;
+
+  /// Whether the invoice is blocked from dunning today.
+  bool get dunningBlocked => dunningBlock?.active == true;
+
+  /// Whether the payment date was agreed to a later day than the invoice says.
+  bool get dueDateMoved =>
+      originalDueDate != null && dueDate != null && originalDueDate != dueDate;
+
+  /// "31.01.2027", with "(ursprünglich 15.12.2026)" for a moved payment date;
+  /// empty for a draft.
+  String get dueLabel {
+    final due = dueDate;
+    if (due == null) return '';
+    return dueDateMoved
+        ? '${dateDe(due)} (ursprünglich ${dateDe(originalDueDate!)})'
+        : dateDe(due);
+  }
 
   int get daysOverdue {
     final due = dueDate;
@@ -1370,6 +1444,7 @@ class Invoice {
     'draft' => 'Entwurf',
     'issued' when partiallyPaid => 'Teilweise bezahlt',
     'issued' => 'Offen',
+    'paid' when carried => 'Übertragen',
     'paid' => 'Bezahlt',
     'cancelled' => 'Storniert',
     _ => status,
@@ -1403,7 +1478,12 @@ class InvoicePayment {
   final String reason;
 
   bool get isCut => kind == 'cut';
-  String get label => isCut ? 'Kürzung' : 'Zahlung';
+  bool get isCarryover => kind == 'carryover';
+  String get label => switch (kind) {
+    'cut' => 'Kürzung',
+    'carryover' => 'Übertrag',
+    _ => 'Zahlung',
+  };
 
   /// Method or reason, then the reference, as one line.
   String get details => [
@@ -1525,6 +1605,7 @@ class BillingDetails {
     this.bic = '',
     this.bankName = '',
     this.invoiceFooter = '',
+    this.paymentTermDays = 14,
   });
 
   final String taxId;
@@ -1534,6 +1615,9 @@ class BillingDetails {
   final String bic;
   final String bankName;
   final String invoiceFooter;
+
+  /// Days from the issue date to the due date of new invoices.
+  final int paymentTermDays;
 
   bool get hasBankDetails => accountHolder.isNotEmpty && iban.isNotEmpty;
 }

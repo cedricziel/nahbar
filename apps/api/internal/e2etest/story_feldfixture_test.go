@@ -100,14 +100,23 @@ func newFeldFixtureIn(t *testing.T, office *session, clientAt, homeAt feldSpot, 
 
 // inLastMonth moves the fixture to the last weekday of the previous month, see
 // lastMonthDay.
-func (f *feldFixture) inLastMonth(t *testing.T) {
-	t.Helper()
-	f.day = lastMonthDay(t)
+func (f *feldFixture) inLastMonth() {
+	f.day = lastMonthDay()
 }
 
 func truncateLocalDay(t time.Time) time.Time {
 	t = t.In(time.Local)
 	return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.Local)
+}
+
+// createAssignment posts an assignment on the fixture's day as the office sees
+// that day: with the request clock on the morning after it. The API plans an
+// assignment only 14 days back from the time it judges the request at, so the
+// fixture day does not depend on today's date.
+func (f *feldFixture) createAssignment(t *testing.T, body map[string]any) response {
+	t.Helper()
+	at := f.day.AddDate(0, 0, 1).Add(12 * time.Hour).Format(time.RFC3339)
+	return f.office.send(t, "POST", "/api/v1/assignments", body, map[string]string{"X-Test-Now": at}).expectStatus(t, http.StatusCreated)
 }
 
 // plan creates one one-hour assignment per hour on the fixture's day and
@@ -122,7 +131,7 @@ func (f *feldFixture) planFor(t *testing.T, minutes int, hours ...int) {
 	t.Helper()
 	f.visits = map[int]feldVisit{}
 	for _, hour := range hours {
-		res := f.office.must(t, http.StatusCreated, "POST", "/api/v1/assignments", map[string]any{
+		res := f.createAssignment(t, map[string]any{
 			"clientId": f.clientID, "employeeId": f.employeeID, "serviceTypeId": f.serviceTypeID,
 			"weekday": isoWeekday(f.day), "startTime": fmt.Sprintf("%02d:00", hour), "endTime": fmt.Sprintf("%02d:%02d", hour+minutes/60, minutes%60),
 			"validFrom": day(f.day), "validTo": day(f.day), "active": true, "notes": e2ePrefix + " " + f.run,
