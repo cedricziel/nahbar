@@ -17,6 +17,7 @@ const officeMenu = [
   'Tagesprüfung',
   'Unterschriften',
   'Monatsfreigabe',
+  'Fahrtkosten',
   'Rechnungen',
   'Monatsabrechnung',
   'Mahnwesen',
@@ -24,7 +25,6 @@ const officeMenu = [
   'Dienstplan',
   'Auslastung',
   'Urlaub',
-  'Fahrtkosten',
   'Assistent',
   'Einstellungen',
 ];
@@ -37,11 +37,11 @@ const teamleadMenu = [
   'Tagesprüfung',
   'Unterschriften',
   'Monatsfreigabe',
+  'Fahrtkosten',
   'Mitarbeitende',
   'Dienstplan',
   'Auslastung',
   'Urlaub',
-  'Fahrtkosten',
   'Assistent',
   'Einstellungen',
 ];

@@ -44,6 +44,7 @@ const _officeSidebar = [
   'Tagesprüfung',
   'Unterschriften',
   'Monatsfreigabe',
+  'Fahrtkosten',
   'Rechnungen',
   'Monatsabrechnung',
   'Mahnwesen',
@@ -52,7 +53,6 @@ const _officeSidebar = [
   'Dienstplan',
   'Auslastung',
   'Urlaub',
-  'Fahrtkosten',
   'Assistent',
   'Einstellungen',
   'Feld-App',
@@ -139,6 +139,38 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    // Story: navigation-gruppen: Fahrtkosten bei der Freigabe
+    testWidgets('Fahrtkosten sits in Abrechnung between Monatsfreigabe and '
+        'Rechnungen and opens /travel', (tester) async {
+      final handle = tester.ensureSemantics();
+      playRole('buero');
+      final router = await showRouter(tester, 1280, '/dashboard');
+      final travel = tester.getTopLeft(inSidebar('Fahrtkosten')).dy;
+      expect(
+        tester.getTopLeft(inSidebar('Monatsfreigabe')).dy,
+        lessThan(travel),
+      );
+      expect(
+        tester.getTopLeft(inSidebar('Rechnungen')).dy,
+        greaterThan(travel),
+      );
+      final mitarbeiter = navSectionsOf(navEntries)
+          .singleWhere((s) => s.group == NavGroup.mitarbeiter);
+      expect(
+        [for (final e in mitarbeiter.entries) e.label],
+        ['Mitarbeitende', 'Dienstplan', 'Auslastung', 'Urlaub'],
+      );
+
+      await tester.tap(navItem('/travel'));
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, '/travel');
+      expect(
+        tester.getSemantics(navItem('/travel')),
+        containsSemantics(isSelected: true),
+      );
+      handle.dispose();
+    });
+
     // Story: navigation-gruppen: Budgetsteuerung als Unterpunkt
     testWidgets('Budgetsteuerung sits indented under Kunden', (tester) async {
       playRole('buero');
@@ -200,6 +232,7 @@ void main() {
             'Tagesprüfung',
             'Unterschriften',
             'Monatsfreigabe',
+            'Fahrtkosten',
             'Rechnungen',
             'Monatsabrechnung',
             'Mahnwesen',
@@ -210,6 +243,7 @@ void main() {
             'Tagesprüfung',
             'Unterschriften',
             'Monatsfreigabe',
+            'Fahrtkosten',
             'Mitarbeiter',
           ],
         );
@@ -260,6 +294,25 @@ void main() {
         expect(inSidebar(label), findsOne, reason: label);
       }
     });
+
+    // Story: navigation-gruppen: Fahrtkosten ohne Modul Abrechnung
+    testWidgets(
+      'Fahrtkosten stays in Abrechnung without the module abrechnung',
+      (tester) async {
+        play(officeWithout(module: 'abrechnung'));
+        await showShell(tester, 1280);
+        expect(inSidebar('Fahrtkosten'), findsOne);
+        expect(inSidebar('Abrechnung'), findsOne);
+        expect(
+          tester.getTopLeft(inSidebar('Abrechnung')).dy,
+          lessThan(tester.getTopLeft(inSidebar('Fahrtkosten')).dy),
+        );
+        expect(
+          tester.getTopLeft(inSidebar('Fahrtkosten')).dy,
+          lessThan(tester.getTopLeft(inSidebar('Mitarbeiter')).dy),
+        );
+      },
+    );
 
     test('Budgetsteuerung is a plain entry of Kunde when Kunden is hidden', () {
       final sections = navSectionsOf([

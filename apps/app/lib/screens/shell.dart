@@ -200,6 +200,13 @@ const navEntries = <NavEntry>[
     group: NavGroup.abrechnung,
   ),
   NavEntry(
+    '/travel',
+    'Fahrtkosten',
+    Icons.route_outlined,
+    'Kilometer, Freigaben und Lohnexport',
+    group: NavGroup.abrechnung,
+  ),
+  NavEntry(
     '/invoices',
     'Rechnungen',
     Icons.receipt_long_outlined,
@@ -250,13 +257,6 @@ const navEntries = <NavEntry>[
     'Anträge, Salden und Kalender',
     title: 'Urlaub & Abwesenheit',
     badge: _pendingAbsences,
-    group: NavGroup.mitarbeiter,
-  ),
-  NavEntry(
-    '/travel',
-    'Fahrtkosten',
-    Icons.route_outlined,
-    'Kilometer, Freigaben und Lohnexport',
     group: NavGroup.mitarbeiter,
   ),
   NavEntry(

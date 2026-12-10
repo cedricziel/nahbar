@@ -40,4 +40,37 @@ void main() {
     await pumpUntil(tester, () => location() == '/dashboard', 'redirect');
     expect(location(), '/dashboard');
   });
+
+  // Journey of the change fahrtkosten-bei-freigabe: office and team lead find
+  // Fahrtkosten right after Monatsfreigabe in the phone menu and open /travel.
+  for (final (who, email) in [
+    ('Büro', 'demo@matthias.de'),
+    ('Teamleitung', 'team@matthias.de'),
+  ]) {
+    testWidgets('fahrtkosten bei der Freigabe: $who', (tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await signIn(tester, email);
+      await pumpUntilFound(tester, find.byTooltip('Navigation'));
+      await tester.tap(find.byTooltip('Navigation'));
+      await tester.pumpAndSettle();
+
+      Finder inMenu(String label) =>
+          find.descendant(of: find.byType(Drawer), matching: find.text(label));
+      expect(
+        tester.getTopLeft(inMenu('Monatsfreigabe')).dy,
+        lessThan(tester.getTopLeft(inMenu('Fahrtkosten')).dy),
+      );
+      final next = who == 'Büro' ? 'Rechnungen' : 'Mitarbeitende';
+      expect(
+        tester.getTopLeft(inMenu('Fahrtkosten')).dy,
+        lessThan(tester.getTopLeft(inMenu(next)).dy),
+      );
+
+      await tester.tap(inMenu('Fahrtkosten'));
+      await pumpUntil(tester, () => location() == '/travel', '/travel');
+      expect(location(), '/travel');
+    });
+  }
 }
