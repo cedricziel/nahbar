@@ -10,15 +10,16 @@ UtilizationRow _row(
   double planned,
   double actual, [
   String status = 'ok',
+  double target = 80,
 ]) => UtilizationRow(
   employeeId: name,
   name: name,
   team: 'Team A',
   employmentType: 'Teilzeit',
-  targetHours: 80,
+  targetHours: target,
   plannedHours: planned,
   actualHours: actual,
-  utilization: actual / 80 * 100,
+  utilization: actual / target * 100,
   status: status,
 );
 
@@ -35,20 +36,32 @@ final _rows = [
   _row('Tim Vogel', 88, 91),
 ];
 
-Widget _chart(Widget chart) => SizedBox(height: 250, child: chart);
+final _over120 = [
+  _row('Anna Berger', 150, 148, 'ueberausgelastet', 140),
+  _row('Thomas Klein', 150, 96, 'unterausgelastet', 150),
+  _row('Mia Sommer', 140, 142, 'ok', 140),
+  _row('Jan Roth', 130, 126, 'ok', 130),
+  _row('Lea Fuchs', 120, 40, 'unterausgelastet', 120),
+];
 
 WidgetbookComponent utilizationChart() => component('UtilizationChart', [
+  useCase('Standard', (_) => UtilizationChart(rows: _rows.sublist(0, 6))),
+  useCase('Stunden über 120', (_) => UtilizationChart(rows: _over120)),
   useCase(
-    'Standard',
-    (_) => _chart(UtilizationChart(rows: _rows.sublist(0, 6))),
+    'Prozent',
+    (_) => UtilizationChart(
+      rows: _rows.sublist(0, 8),
+      mode: UtilizationMode.percent,
+    ),
   ),
   useCase(
-    'mit Plan im Tooltip',
-    (_) => _chart(UtilizationChart(rows: _rows.sublist(0, 6), showPlan: true)),
+    'abgeschnitten',
+    (_) => UtilizationChart(
+      rows: _rows,
+      mode: UtilizationMode.percent,
+      limit: 8,
+      onShowAll: () {},
+    ),
   ),
-  useCase(
-    'begrenzt auf acht',
-    (_) => _chart(UtilizationChart(rows: _rows, showPlan: true, limit: 8)),
-  ),
-  useCase('leer', (_) => _chart(const UtilizationChart(rows: []))),
+  useCase('leer', (_) => const UtilizationChart(rows: [])),
 ]);
