@@ -145,10 +145,11 @@ func (s *Server) schedule(w http.ResponseWriter, r *http.Request) {
 	}
 
 	args := []any{c.TenantID, weekStart, weekEnd, weekStart.Format("2006-01-02")}
-	// A visit kept after its series ended or was removed, e.g. at an employee's
-	// exit, still shows.
-	where := "a.tenant_id=$1 AND (a.active OR v.id IS NOT NULL) AND a.valid_from <= $3 AND (a.valid_to IS NULL OR a.valid_to >= $2 OR v.id IS NOT NULL)" +
-		" AND (v.id IS NOT NULL OR " + seriesRunsSQL("a", "$4") + ")"
+	// Each series is looked at on each of the seven days. A visit kept after its
+	// series ended or was removed, e.g. at an employee's exit, still shows; a
+	// series without a visit on a day shows when its pattern runs on that day.
+	where := "a.tenant_id=$1 AND (a.active OR v.id IS NOT NULL) AND (v.id IS NOT NULL OR (a.valid_from <= " + scheduleDaySQL +
+		" AND (a.valid_to IS NULL OR a.valid_to >= " + scheduleDaySQL + ")))"
 	if scopeOf(c, "dienstplan.lesen") == ScopeTeam {
 		where += " AND " + teamScopeCond("e.team", "e.id", len(args)+1)
 		args = append(args, teamScopeParams(c, "dienstplan.lesen")...)
@@ -165,15 +166,17 @@ func (s *Server) schedule(w http.ResponseWriter, r *http.Request) {
 		       EXISTS (SELECT 1 FROM users u WHERE u.tenant_id=c.tenant_id AND u.client_id=c.id AND u.active),
 		       v.client_informed_at IS NOT NULL, COALESCE(v.team_hint, ''), a.interval_weeks,
 		       COALESCE(to_char(a.anchor_week,'YYYY-MM-DD'),''),
+		       `+patternColumnsSQL+`, `+scheduleDaySQL+`,
 		       `+partnerColumnsSQL+`
 		FROM assignments a
+		CROSS JOIN generate_series(0, 6) AS days(n)
 		JOIN clients c ON c.id=a.client_id
 		JOIN service_types s ON s.id=a.service_type_id`+partnerLateralSQL("$2::date", "$3::date")+`
 		LEFT JOIN visits v ON v.tenant_id=a.tenant_id AND v.assignment_id=a.id AND v.status <> 'cancelled'
 		     AND v.planned_start >= $4::date - 1 AND v.planned_start < $4::date + 8
-		     AND `+seriesDaySQL+` BETWEEN $4::date AND $4::date + 6
+		     AND `+seriesDaySQL+` = `+scheduleDaySQL+`
 		JOIN employees e ON e.id=COALESCE(v.employee_id, a.employee_id)
-		WHERE `+where+` ORDER BY a.weekday, a.start_time`, args...)
+		WHERE `+where+` ORDER BY `+scheduleDaySQL+`, a.start_time`, args...)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not load schedule")
 		return
@@ -184,14 +187,24 @@ func (s *Server) schedule(w http.ResponseWriter, r *http.Request) {
 		var (
 			a                        ScheduleAssignment
 			plannedStart, plannedEnd *time.Time
+			day                      time.Time
 		)
-		if err := rows.Scan(&a.ID, &a.ClientID, &a.ClientName, &a.EmployeeID, &a.ServiceTypeID,
+		targets := append([]any{&a.ID, &a.ClientID, &a.ClientName, &a.EmployeeID, &a.ServiceTypeID,
 			&a.ServiceName, &a.Weekday, &a.StartTime, &a.EndTime, &a.Notes, &a.ValidFrom, &a.ValidTo,
 			&a.VisitID, &a.PublishState, &a.OriginalEmployeeID, &plannedStart, &plannedEnd, &a.NeedsSubstitute,
-			&a.ClientPhone, &a.ClientHasApp, &a.ClientInformed, &a.TeamHint, &a.IntervalWeeks, &a.AnchorWeek,
-			&a.StaffingPairID, &a.PartnerEmployeeID, &a.PartnerEmployeeName, &a.PartnerMissing); err != nil {
+			&a.ClientPhone, &a.ClientHasApp, &a.ClientInformed, &a.TeamHint, &a.IntervalWeeks, &a.AnchorWeek}, a.PatternFields.targets()...)
+		if err := rows.Scan(append(targets, &day, &a.StaffingPairID, &a.PartnerEmployeeID, &a.PartnerEmployeeName, &a.PartnerMissing)...); err != nil {
 			fail(w, http.StatusInternalServerError, "could not read schedule")
 			return
+		}
+		if a.VisitID == "" {
+			// No visit on this day: the series shows when its pattern runs today.
+			day = truncateDay(time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, time.Local))
+			stored := Assignment{Weekday: a.Weekday, ValidFrom: a.ValidFrom, IntervalWeeks: a.IntervalWeeks, AnchorWeek: a.AnchorWeek, PatternFields: a.PatternFields}
+			if !seriesRunsOn(patternOf(stored), day) {
+				continue
+			}
+			a.Weekday = isoWeekday(day)
 		}
 		if plannedStart != nil && plannedEnd != nil {
 			// A moved visit differs from its series; the visit is what happens.
@@ -777,6 +790,10 @@ func (s *Server) absenceInSeries(r *http.Request, req assignmentRequest, pattern
 const regenerableVisitsSQL = `tenant_id=$1 AND assignment_id=$2 AND status='planned' AND planned_start > now()
 	AND rescheduled_from IS NULL AND original_employee_id IS NULL AND actual_start IS NULL AND invoice_id IS NULL
 	AND ($3::date IS NULL OR planned_start::date <= $3::date)`
+
+// scheduleDaySQL is the day of the week view a row looks at: the weekStart
+// ($4) plus the day number of the generate_series in the week view query.
+const scheduleDaySQL = "($4::date + days.n)"
 
 // seriesDaySQL is the day of the series a visit v stands for: the day it was
 // moved away from, or else the day it is planned on.
