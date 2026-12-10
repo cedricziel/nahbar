@@ -2,12 +2,12 @@
 
 ## 1. Backend
 
-- [ ] 1.1 Migration `089_visit_besonderheit.sql`: `notes_by`, `notes_at`, `team_hint_by`, `team_hint_at` an `visits`; Verifikation: Migrationstest und `TestEveryTenantTableIsTrackedOrExempt` bestehen
-- [ ] 1.2 `PUT /visits/{id}/notes` (Berechtigung `einsaetze.durchfuehren`, nur eigener Einsatz, `409` mit `reason` `not_started`, `cancelled`, `reviewed`, `locked`, `invoiced`; `422` über 500 Zeichen), Audit `update_visit_notes`; Verifikation: Integrationstest je Fall, Büro erhält `403`
-- [ ] 1.3 Check-out prüft `notes` auf 500 Zeichen und setzt `notes_by` und `notes_at`; `PUT /visits/{id}/hint` setzt `team_hint_by` und `team_hint_at`; Verifikation: Integrationstest „Besonderheit vom Büro ergänzen“ zeigt beide Texte mit Autor
-- [ ] 1.4 Einsatzantwort für Mitarbeiterzugänge mit `notesBy`, `notesAt`, `teamHintBy`, `teamHintAt`; `clientVisit` und Leistungsnachweis-PDF ohne Besonderheit; Verifikation: Integrationstest mit `kunde@` und Text-Suche im PDF
-- [ ] 1.5 Löschung der Betreuungsdokumentation leert auch `notes_by` und `notes_at`; Verifikation: `internal/erasure`-Test
-- [ ] 1.6 Deutsche Meldungen für `notes` und die `409`-Gründe; Verifikation: `TestUserFacingErrorsHaveGermanMessages`
+- [x] 1.1 Migration `089_visit_besonderheit.sql`: `notes_by`, `notes_at`, `team_hint_by`, `team_hint_at` an `visits`; Verifikation: Migrationstest und `TestEveryTenantTableIsTrackedOrExempt` bestehen
+- [x] 1.2 `PUT /visits/{id}/notes` (Berechtigung `einsaetze.durchfuehren`, nur eigener Einsatz, `409` mit `reason` `not_started`, `cancelled`, `reviewed`, `locked`, `invoiced`; `422` über 500 Zeichen), Audit `update_visit_notes`; Verifikation: Integrationstest je Fall, Büro erhält `403`
+- [x] 1.3 Check-out prüft `notes` auf 500 Zeichen und setzt `notes_by` und `notes_at`; `PUT /visits/{id}/hint` setzt `team_hint_by` und `team_hint_at`; Verifikation: Integrationstest „Besonderheit vom Büro ergänzen“ zeigt beide Texte mit Autor
+- [x] 1.4 Einsatzantwort für Mitarbeiterzugänge mit `notesBy`, `notesAt`, `teamHintBy`, `teamHintAt`; `clientVisit` und Leistungsnachweis-PDF ohne Besonderheit; Verifikation: Integrationstest mit `kunde@` und Text-Suche im PDF
+- [x] 1.5 Löschung der Betreuungsdokumentation leert auch `notes_by` und `notes_at`; Verifikation: `internal/erasure`-Test
+- [x] 1.6 Deutsche Meldungen für `notes` und die `409`-Gründe; Verifikation: `TestUserFacingErrorsHaveGermanMessages`
 
 ## 2. Feld-App
 

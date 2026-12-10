@@ -138,7 +138,7 @@ var exportSections = map[erasure.Kind][]exportSection{
 			FROM employee_documents d WHERE d.tenant_id=$1 AND d.employee_id=$2`},
 		{"zuordnungen.json", `SELECT COALESCE(jsonb_agg(to_jsonb(a) - 'notes' ORDER BY a.valid_from, a.id), '[]')
 			FROM assignments a WHERE a.tenant_id=$1 AND a.employee_id=$2`},
-		{"einsaetze.json", `SELECT COALESCE(jsonb_agg(to_jsonb(v) - 'notes' - 'team_hint' - 'signature_data' - 'photo_urls' - 'voice_note_url' - 'status_reason'
+		{"einsaetze.json", `SELECT COALESCE(jsonb_agg(to_jsonb(v) - 'notes' - 'notes_by' - 'notes_at' - 'team_hint' - 'team_hint_by' - 'team_hint_at' - 'signature_data' - 'photo_urls' - 'voice_note_url' - 'status_reason'
 			ORDER BY v.planned_start, v.id), '[]')
 			FROM visits v WHERE v.tenant_id=$1 AND v.employee_id=$2`},
 		{"abwesenheiten.json", `SELECT COALESCE(jsonb_agg(to_jsonb(a) ORDER BY a.start_date, a.id), '[]')

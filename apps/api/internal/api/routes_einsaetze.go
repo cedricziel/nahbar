@@ -15,6 +15,7 @@ func (s *Server) einsaetzeRoutes(m moduleRouter) {
 	m.post("/visits/{id}/second-employee", "einsaetze.umplanen", s.addSecondEmployeeToVisit)
 	m.post("/visits/{id}/checkin", "", s.idempotent(s.checkIn))
 	m.post("/visits/{id}/checkout", "", s.idempotent(s.checkOut))
+	m.put("/visits/{id}/notes", "einsaetze.durchfuehren", s.idempotent(s.updateVisitNotes))
 	m.get("/visits/{id}/attachments", "anhaenge.lesen", s.listAttachments)
 	m.post("/visits/{id}/attachments", "anhaenge.hochladen", s.idempotent(s.uploadAttachment))
 	m.get("/visits/{id}/attachments/{attachmentId}", "anhaenge.lesen", s.downloadAttachment)

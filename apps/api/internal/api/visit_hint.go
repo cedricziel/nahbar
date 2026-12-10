@@ -65,8 +65,10 @@ func (s *Server) updateVisitHint(w http.ResponseWriter, r *http.Request) {
 	}
 	if hint := strings.TrimSpace(*req.Hint); hint != before {
 		if _, err := s.q(r).Exec(r.Context(), `
-			UPDATE visits SET team_hint=$3, changed=(changed OR published_at IS NOT NULL)
-			WHERE tenant_id=$1 AND id=$2`, c.TenantID, id, hint); err != nil {
+			UPDATE visits SET team_hint=$3, changed=(changed OR published_at IS NOT NULL),
+			       team_hint_by=CASE WHEN $3 <> '' THEN $4::uuid END,
+			       team_hint_at=CASE WHEN $3 <> '' THEN now() END
+			WHERE tenant_id=$1 AND id=$2`, c.TenantID, id, hint, nilIfEmpty(c.UserID)); err != nil {
 			failWith(w, http.StatusInternalServerError, "could not save visit hint",
 				userMessage{text: "Der Einsatzhinweis konnte nicht gespeichert werden."})
 			return

@@ -52,6 +52,14 @@ type ReviewItem struct {
 	Km *float64 `json:"km"`
 	// StaffingPairKey is shared by the two rows of a double-staffed visit.
 	StaffingPairKey string `json:"staffingPairKey"`
+	// The Besonderheit of the carer (Notes) and of the office (TeamHint) with
+	// author and time, as on Visit; empty when none is written.
+	Notes      string     `json:"notes"`
+	NotesBy    string     `json:"notesBy"`
+	NotesAt    *time.Time `json:"notesAt"`
+	TeamHint   string     `json:"teamHint"`
+	TeamHintBy string     `json:"teamHintBy"`
+	TeamHintAt *time.Time `json:"teamHintAt"`
 }
 
 // ReviewWorkDay is a carer's work day that started on the reviewed date.
@@ -86,12 +94,15 @@ func (e actionEnv) reviewItems(where string, extra ...any) ([]ReviewItem, error)
 		       v.status_reason, v.deviation_comment, v.correction_reason, v.signature_data <> '',
 		       v.reviewed_at, COALESCE(u.name, ''),
 		       (SELECT SUM(t.distance_km)::float8 FROM trips t WHERE t.tenant_id=v.tenant_id AND t.visit_id=v.id),
-		       COALESCE(v.staffing_pair_key::text, '')
+		       COALESCE(v.staffing_pair_key::text, ''),
+		       v.notes, COALESCE(nu.name, ''), v.notes_at, v.team_hint, COALESCE(hu.name, ''), v.team_hint_at
 		FROM visits v
 		JOIN clients c ON c.id=v.client_id
 		JOIN employees e ON e.id=v.employee_id
 		JOIN service_types st ON st.id=v.service_type_id
 		LEFT JOIN users u ON u.tenant_id=v.tenant_id AND u.id=v.reviewed_by
+		LEFT JOIN users nu ON nu.tenant_id=v.tenant_id AND nu.id=v.notes_by
+		LEFT JOIN users hu ON hu.tenant_id=v.tenant_id AND hu.id=v.team_hint_by
 		WHERE v.tenant_id=$1 AND `+teamScopeCond("e.team", "e.id", 2)+` AND `+where+`
 		ORDER BY v.planned_start, c.last_name, c.first_name, v.id`, args...)
 	if err != nil {
@@ -104,7 +115,8 @@ func (e actionEnv) reviewItems(where string, extra ...any) ([]ReviewItem, error)
 		if err := rows.Scan(&i.ID, &i.ClientID, &i.ClientName, &i.EmployeeID, &i.EmployeeName,
 			&i.ServiceName, &i.Status, &i.PlannedStart, &i.PlannedEnd, &i.ActualStart, &i.ActualEnd,
 			&i.StatusReason, &i.DeviationComment, &i.CorrectionReason, &i.Signed,
-			&i.ReviewedAt, &i.ReviewedByName, &i.Km, &i.StaffingPairKey); err != nil {
+			&i.ReviewedAt, &i.ReviewedByName, &i.Km, &i.StaffingPairKey,
+			&i.Notes, &i.NotesBy, &i.NotesAt, &i.TeamHint, &i.TeamHintBy, &i.TeamHintAt); err != nil {
 			return nil, err
 		}
 		i.setHighlights()

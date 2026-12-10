@@ -31,13 +31,16 @@ var visitSelect = `
  v.team_hint, COALESCE(v.replan_reason, ''), c.care_hints, c.contacts,
 	       c.directions, c.tasks::text, c.tasks_note, c.agreements, c.health_notes::text, c.health_note,
 	       ph.client_id IS NOT NULL, COALESCE(` + strings.ReplaceAll(photoVersionSQL, "p.", "ph.") + `, ''),
+	       COALESCE(nu.name, ''), v.notes_at, COALESCE(hu.name, ''), v.team_hint_at, e.team,
 	       ` + partnerVisitColumns + `
 	FROM visits v
 	JOIN clients c ON c.id=v.client_id
 	JOIN employees e ON e.id=v.employee_id
 	JOIN service_types s ON s.id=v.service_type_id
 	LEFT JOIN employees oe ON oe.id=v.original_employee_id
-	LEFT JOIN client_photos ph ON ph.tenant_id=v.tenant_id AND ph.client_id=v.client_id` + partnerVisitSQL
+	LEFT JOIN client_photos ph ON ph.tenant_id=v.tenant_id AND ph.client_id=v.client_id
+	LEFT JOIN users nu ON nu.tenant_id=v.tenant_id AND nu.id=v.notes_by
+	LEFT JOIN users hu ON hu.tenant_id=v.tenant_id AND hu.id=v.team_hint_by` + partnerVisitSQL
 
 type checkInRequest struct {
 	Lat       *float64   `json:"lat"`
@@ -260,6 +263,11 @@ func (s *Server) checkOut(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "invalid payload")
 		return
 	}
+	req.Notes = strings.TrimSpace(req.Notes)
+	if tooLongBesonderheit(req.Notes) {
+		failBesonderheitTooLong(w)
+		return
+	}
 
 	var (
 		employeeID, clientID, status, invoiceID, originalID string
@@ -323,6 +331,8 @@ func (s *Server) checkOut(w http.ResponseWriter, r *http.Request) {
 	_, err = s.q(r).Exec(r.Context(), `
 		UPDATE visits SET status='completed', actual_end=$1, end_lat=$2, end_lng=$3, end_accuracy=$4,
 		       notes=CASE WHEN $5 <> '' THEN $5 ELSE notes END,
+		       notes_by=CASE WHEN $5 <> '' THEN $13::uuid ELSE notes_by END,
+		       notes_at=CASE WHEN $5 <> '' THEN $1 ELSE notes_at END,
 		       signature_data=CASE WHEN $6 <> '' THEN $6 ELSE signature_data END,
 		       signed_at=CASE WHEN $6 <> '' THEN $1 ELSE signed_at END,
 		       signature_source=CASE WHEN $6 <> '' THEN 'carer_device' ELSE signature_source END,
@@ -334,7 +344,7 @@ func (s *Server) checkOut(w http.ResponseWriter, r *http.Request) {
 		           ELSE price_cents END
 		WHERE tenant_id=$9 AND id=$10 AND status='in_progress'`,
 		end, req.Lat, req.Lng, req.Accuracy, req.Notes, req.SignatureData, string(photos), req.VoiceNoteURL,
-		c.TenantID, id, plannedStart.In(time.Local).Format(dayLayout), deviationComment)
+		c.TenantID, id, plannedStart.In(time.Local).Format(dayLayout), deviationComment, nilIfEmpty(c.UserID))
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not check out")
 		return
@@ -402,6 +412,7 @@ var syncConflictTexts = map[string]string{
 	"not_started": "Der Einsatz wurde noch nicht gestartet.",
 	"locked":      "Der Monat wurde inzwischen zur Abrechnung freigegeben.",
 	"limit":       fmt.Sprintf("Zu diesem Einsatz sind höchstens %d Anhänge möglich.", maxAttachmentsPerVisit),
+	"reviewed":    "Der Einsatz ist bereits geprüft.",
 }
 
 // rejectForeignVisit answers 403, except for an employee whose own visit was
@@ -438,6 +449,7 @@ func scanVisit(row interface{ Scan(...any) error }) (Visit, error) {
 		&item.SignedAt, &item.SignatureSource, &item.PublishedAt, &item.ClientInformedAt, &item.ClientHasApp, &item.TeamHint, &item.ReplanReason, &item.careHints, &item.clientContacts,
 		&item.intake.Directions, &tasks, &item.intake.TasksNote, &item.intake.Agreements, &healthNotes, &item.intake.HealthNote,
 		&item.ClientHasPhoto, &item.ClientPhotoVersion,
+		&item.NotesBy, &item.NotesAt, &item.TeamHintBy, &item.TeamHintAt, &item.employeeTeam,
 		&item.StaffingPairKey, &partnerID, &partnerFirst, &partnerLast, &item.PartnerMissing)
 	if err != nil {
 		return item, err
@@ -480,12 +492,15 @@ type clientVisit struct {
 // visitFor returns the view of v the caller may see.
 func visitFor(c *Caller, v Visit) any {
 	if !isClientAccount(c) {
+		if !canManageTeam(c, "einsaetze.hinweisen", v.employeeTeam, v.EmployeeID) {
+			v.hideBesonderheiten()
+		}
 		ownPublished := c.EmployeeID != "" && v.EmployeeID == c.EmployeeID && v.PublishedAt != nil
 		if ownOnly(c, "einsaetze.lesen") {
 			v.StatusReason = "" // may be a health datum a carer has no need to know
 			if !ownPublished {
 				v.ClientPhone = ""
-				v.TeamHint = ""
+				v.TeamHint, v.TeamHintBy, v.TeamHintAt = "", "", nil
 				v.ClientHasPhoto, v.ClientPhotoVersion = false, ""
 			}
 		}

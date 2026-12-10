@@ -240,6 +240,7 @@ var routes = []route{
 	{Method: "POST", Pattern: "/api/v1/work-days/{id}/end", Roles: staff, Kind: "workDay"},
 	{Method: "PUT", Pattern: "/api/v1/work-days/{id}", Roles: officePDLTeamlead, Kind: "workDay"},
 	{Method: "POST", Pattern: "/api/v1/visits/{id}/checkout", Kind: "visit"},
+	{Method: "PUT", Pattern: "/api/v1/visits/{id}/notes", Roles: staff, Kind: "visit"},
 	{Method: "GET", Pattern: "/api/v1/visits/{id}/attachments", Roles: staff, Kind: "visit"},
 	{Method: "POST", Pattern: "/api/v1/visits/{id}/attachments", Roles: staff, Kind: "visit"},
 	{Method: "GET", Pattern: "/api/v1/visits/{id}/attachments/{attachmentId}", Roles: staff, Kind: "visit"},

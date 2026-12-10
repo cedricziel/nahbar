@@ -154,3 +154,32 @@ func TestEraseDropsTheSignatureImageOfAnonymisedEmployees(t *testing.T) {
 		t.Errorf("signature after anonymisation: %q, want no image and the signing date kept", got)
 	}
 }
+
+// Story: einsatz-besonderheit: Löschung mit der Betreuungsdokumentation
+func TestEraseClearsTheBesonderheitenWithAuthorAndTime(t *testing.T) {
+	e := newEnv(t)
+	tn := e.newTenant(t)
+	author := e.scalar(t, `INSERT INTO users (tenant_id, name, email, password_hash, role)
+		VALUES ($1,'Petra','petra@'||$1||'.test','x','field') RETURNING id::text`, tn.id)
+	_, visit, _ := e.archivedClient(t, tn, 5)
+	e.scalar(t, `UPDATE visits SET notes='Arztfahrt', notes_by=$2, notes_at=now(),
+			team_hint='Arztfahrt', team_hint_by=$2, team_hint_at=now() WHERE id=$1 RETURNING id::text`, visit, author)
+	withAuthorInHistory := `SELECT count(*) FROM entity_changes WHERE entity='visit' AND entity_id=$1
+		AND (after ->> 'notes_by' IS NOT NULL OR after ->> 'team_hint_by' IS NOT NULL)`
+	if got := e.count(t, withAuthorInHistory, visit); got == "0" {
+		t.Fatal("the history of the visit does not show the author before the erasure")
+	}
+
+	if _, err := Erase(context.Background(), e.app, now); err != nil {
+		t.Fatal(err)
+	}
+
+	got := e.count(t, `SELECT notes || coalesce(notes_by::text, '') || coalesce(notes_at::text, '')
+		|| team_hint || coalesce(team_hint_by::text, '') || coalesce(team_hint_at::text, '') FROM visits WHERE id=$1`, visit)
+	if got != "" {
+		t.Errorf("Besonderheiten of the visit after the erasure: %q", got)
+	}
+	if got := e.count(t, withAuthorInHistory, visit); got != "0" {
+		t.Errorf("%s history entries of the visit still name the author", got)
+	}
+}
