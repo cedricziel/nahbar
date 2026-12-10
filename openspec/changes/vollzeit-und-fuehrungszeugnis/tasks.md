@@ -17,5 +17,5 @@ Jeder Test wird zuerst rot geschrieben und läuft in CI. Die Story-Tests stehen 
 ## 3. Verifikation und Auslieferung
 
 - [x] 3.1 Journey-Test `TestJourneyVollzeitUndFuehrungszeugnis` in `apps/api/internal/e2etest/journey_vollzeit_fuehrungszeugnis_test.go`; Story-Tests ohne `pending`; Verifikation: beide laufen in CI grün
-- [ ] 3.2 `verify`-Skill, `flutter analyze --no-fatal-infos`, `flutter test`, `openspec validate --all`; `make score-ratchet` besteht
+- [x] 3.2 `verify`-Skill, `flutter analyze --no-fatal-infos`, `flutter test`, `openspec validate --all`; `make score-ratchet` besteht
 - [ ] 3.3 Deploy nach Hive (Orchestrator) und URL melden; Verifikation: `/readyz` der neuen Version antwortet, die Betriebsdaten von Matthias zeigen 39,5
