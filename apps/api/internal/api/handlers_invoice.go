@@ -145,6 +145,7 @@ func (s *Server) getInvoice(w http.ResponseWriter, r *http.Request) {
 	item.Lines, _ = s.env(r).invoiceLines(id)
 	item.Payments, _ = s.env(r).invoicePayments(id)
 	item.Documents, _ = s.env(r).invoiceDocuments(id)
+	item.ContractBasis, _ = s.env(r).invoiceContractBasis(item)
 	_ = s.q(r).QueryRow(r.Context(), `SELECT count(*) FROM visits WHERE tenant_id=$1 AND invoice_id=$2 AND status='completed' AND signature_data=''`,
 		c.TenantID, id).Scan(&item.UnsignedVisitCount)
 	writeJSON(w, http.StatusOK, item)

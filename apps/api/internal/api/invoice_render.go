@@ -20,6 +20,10 @@ func (e actionEnv) renderInvoice(inv Invoice) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	basis, err := e.invoiceContractBasis(inv)
+	if err != nil {
+		return nil, err
+	}
 	docLines := make([]pdf.Line, 0, len(lines))
 	for _, l := range lines {
 		line := pdf.Line{
@@ -44,7 +48,7 @@ func (e actionEnv) renderInvoice(inv Invoice) ([]byte, error) {
 	return pdf.InvoicePDF(provider, rec, pdf.Invoice{
 		Number: inv.Number, Status: inv.Status, Date: invDate, DueDate: due,
 		PeriodStart: deDate(inv.PeriodStart), PeriodEnd: deDate(inv.PeriodEnd),
-		Lines: docLines, TotalCents: inv.TotalCents, Note: inv.Notes, Insured: insured,
+		Lines: docLines, TotalCents: inv.TotalCents, Note: inv.Notes, Insured: insured, ContractBasis: basis,
 	})
 }
 
@@ -118,11 +122,55 @@ func (e actionEnv) letterhead() (pdf.Provider, error) {
 	return p, err
 }
 
+// billedPrivately says whether the invoice goes to the client herself: it has
+// no payer, or its payer is the self-payer entry.
+func (e actionEnv) billedPrivately(inv Invoice) (bool, error) {
+	if inv.PayerID == nil || *inv.PayerID == "" {
+		return true, nil
+	}
+	var kind string
+	err := e.Q.QueryRow(e.Ctx, `SELECT type FROM payers WHERE tenant_id=$1 AND id=$2`, e.Claims.TenantID, *inv.PayerID).Scan(&kind)
+	return kind == "self_payer", err
+}
+
+// invoiceContractBasis is the Vertragsgrundlage of an invoice, derived from
+// its recipient and the services of the visits it bills. An invoice to a
+// payer without visits (a credit note, whose visits were released) counts as
+// § 45b.
+func (e actionEnv) invoiceContractBasis(inv Invoice) ([]string, error) {
+	private, err := e.billedPrivately(inv)
+	if err != nil || private {
+		return pdf.ContractBasis(private, nil), err
+	}
+	rows, err := e.Q.Query(e.Ctx, `
+		SELECT DISTINCT s.category FROM visits v JOIN service_types s ON s.id=v.service_type_id
+		WHERE v.tenant_id=$1 AND v.invoice_id=$2`, e.Claims.TenantID, inv.ID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var categories []string
+	for rows.Next() {
+		var c string
+		if err := rows.Scan(&c); err != nil {
+			return nil, err
+		}
+		categories = append(categories, c)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if len(categories) == 0 {
+		categories = []string{"entlastung"}
+	}
+	return pdf.ContractBasis(false, categories), nil
+}
+
 // insuredPerson identifies the client on an invoice to a payer, which bills
 // on the client's behalf; private invoices have none.
 func (e actionEnv) insuredPerson(inv Invoice) (*pdf.Insured, error) {
-	if inv.PayerID == nil || *inv.PayerID == "" {
-		return nil, nil
+	if private, err := e.billedPrivately(inv); err != nil || private {
+		return nil, err
 	}
 	p, _, err := e.clientInsured(inv.ClientID)
 	if err != nil {

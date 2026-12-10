@@ -62,6 +62,9 @@ type Invoice struct {
 	TotalCents  int
 	Note        string
 	Insured     *Insured // nil on private invoices
+	// ContractBasis is the Vertragsgrundlage, see ContractBasis; the invoice
+	// shows it when it is set.
+	ContractBasis []string
 }
 
 func InvoicePDF(p Provider, r Recipient, inv Invoice) ([]byte, error) {
@@ -90,6 +93,11 @@ func InvoicePDF(p Provider, r Recipient, inv Invoice) ([]byte, error) {
 	text(width, 5, r.Name, "L", 1)
 	text(width, 5, r.Street, "L", 1)
 	text(width, 5, strings.TrimSpace(r.Zip+" "+r.City), "L", 1)
+	basis := strings.Join(inv.ContractBasis, ", ")
+	if inv.Insured == nil && basis != "" {
+		set("", 9)
+		text(width, 5, "Vertragsgrundlage: "+basis, "L", 1)
+	}
 	doc.Ln(9)
 
 	if in := inv.Insured; in != nil {
@@ -100,7 +108,10 @@ func InvoicePDF(p Provider, r Recipient, inv Invoice) ([]byte, error) {
 		text(width, 5, "Versichertennummer: "+in.InsuranceNumber, "L", 1)
 		text(width, 5, fmt.Sprintf("Pflegegrad %d", in.CareLevel), "L", 1)
 		set("", 9)
-		text(width, 5, "Abrechnung nach § 45b SGB XI aufgrund Abtretungserklärung", "L", 1)
+		if basis != "" {
+			text(width, 5, "Vertragsgrundlage: "+basis, "L", 1)
+		}
+		text(width, 5, "Abrechnung aufgrund Abtretungserklärung", "L", 1)
 		doc.Ln(6)
 	}
 
