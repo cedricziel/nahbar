@@ -19,6 +19,7 @@ const permissionModules = {
   'mitarbeitende.bearbeiten': 'kern',
   'personalakte.lesen': 'kern',
   'personalakte.bearbeiten': 'kern',
+  'personalbogen.exportieren': 'kern',
   'verguetung.lesen': 'kern',
   'verguetung.bearbeiten': 'kern',
   'kataloge.bearbeiten': 'kern',

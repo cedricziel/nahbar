@@ -76,6 +76,7 @@ func (s *Server) kernRoutes(m moduleRouter) {
 	m.get("/employees/{id}/documents/{documentId}", "personalakte.lesen", s.downloadEmployeeDocument)
 	m.put("/employees/{id}/documents/{documentId}", "personalakte.bearbeiten", s.updateEmployeeDocument)
 	m.delete("/employees/{id}/documents/{documentId}", "personalakte.bearbeiten", s.deleteEmployeeDocument)
+	m.export("GET", "/employees/{id}/personnel-sheet.pdf", "personalbogen.exportieren", personnelSheetEntity, s.exportPersonnelSheetPDF)
 	m.get("/employees/{id}/wages", "verguetung.lesen", s.listWages)
 	m.post("/employees/{id}/wages", "verguetung.bearbeiten", s.saveWage)
 	m.delete("/employees/{id}/wages/{wageId}", "verguetung.bearbeiten", s.deleteWage)

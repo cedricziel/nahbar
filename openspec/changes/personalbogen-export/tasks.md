@@ -4,9 +4,9 @@ Jeder Test wird zuerst rot geschrieben und läuft in CI. Die Story-Tests stehen 
 
 ## 1. Backend
 
-- [ ] 1.1 Berechtigung `personalbogen.exportieren` im Katalog und in den Vorlagen Büro, Geschäftsführung, Verwaltung; Verifikation: Einträge in `permissions_test.go`
-- [ ] 1.2 Gemeinsamer Aufbau der Personalbogendaten (Stammdaten, Vertrag, Personalangaben, Lohn) mit Prüfung von `personalakte.lesen` und `verguetung.lesen` je Kraft; Verifikation: Unit-Test mit Minijob- und Teilzeitkraft
-- [ ] 1.3 `GET /employees/{id}/personnel-sheet.pdf` mit dem vorhandenen PDF-Paket, `Cache-Control: no-store`; Verifikation: Integrationstests „Petras Personalbogen“ und „Minijob-Angaben im Personalbogen“ prüfen den extrahierten Text
+- [x] 1.1 Berechtigung `personalbogen.exportieren` im Katalog und in den Vorlagen Büro, Geschäftsführung, Verwaltung; Verifikation: Einträge in `permissions_test.go`
+- [x] 1.2 Gemeinsamer Aufbau der Personalbogendaten (Stammdaten, Vertrag, Personalangaben, Lohn) mit Prüfung von `personalakte.lesen` und `verguetung.lesen` je Kraft; Verifikation: Unit-Test mit Minijob- und Teilzeitkraft
+- [x] 1.3 `GET /employees/{id}/personnel-sheet.pdf` mit dem vorhandenen PDF-Paket, `Cache-Control: no-store`; Verifikation: Integrationstests „Petras Personalbogen“ und „Minijob-Angaben im Personalbogen“ prüfen den extrahierten Text
 - [ ] 1.4 `GET /employees/personnel-sheets.csv` mit den Filtern der Mitarbeiterliste; Verifikation: Integrationstest „Team A für die Steuerberatung“
 - [ ] 1.5 Zugriffsprotokoll mit `Entity = "personnel_sheet"` und `EntityIDs`, auch bei `403`; Verifikation: Integrationstests „Export nachvollziehen“, „Abgelehnter Versuch im Protokoll“, „PDL und Teamleitung ohne Export“
 
