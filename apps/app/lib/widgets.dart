@@ -304,6 +304,8 @@ class KpiCard extends StatelessWidget {
     required this.color,
     this.delta,
     this.footnote,
+    this.warning = false,
+    this.onTap,
   });
   final String label;
   final String value;
@@ -312,14 +314,22 @@ class KpiCard extends StatelessWidget {
   final String? delta;
   final String? footnote;
 
+  /// Tints the card as a warning, e.g. a forecast that does not reach year end.
+  final bool warning;
+
+  /// Makes the card a link.
+  final VoidCallback? onTap;
+
   @override
   Widget build(BuildContext context) {
-    return Container(
+    final card = Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: NahbarColors.surface,
+        color: warning ? NahbarColors.roseSoft : NahbarColors.surface,
         borderRadius: AppRadius.xl,
-        border: Border.all(color: NahbarColors.border),
+        border: Border.all(
+          color: warning ? NahbarColors.rose : NahbarColors.border,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -378,6 +388,8 @@ class KpiCard extends StatelessWidget {
         ],
       ),
     );
+    if (onTap == null) return card;
+    return InkWell(onTap: onTap, borderRadius: AppRadius.xl, child: card);
   }
 }
 

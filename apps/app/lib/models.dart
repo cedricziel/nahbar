@@ -1,6 +1,8 @@
 import 'package:intl/intl.dart';
 
 import 'care_demand_model.dart';
+import 'employee_document_model.dart' show DocumentReminder;
+import 'personnel_model.dart';
 import 'series_pattern.dart';
 
 export 'series_pattern.dart' show SeriesRhythm;
@@ -61,6 +63,46 @@ int isoWeekNumber(DateTime day) {
 }
 
 String hours(double h) => '${h.toStringAsFixed(1).replaceAll('.', ',')} h';
+
+/// Name of the qualification the employee dialog ticks as one checkbox.
+const basicQualification = 'Basisqualifikation (§ 53b oder vergleichbar)';
+
+/// Full-time weekly hours of a tenant that never set its own.
+const defaultFullTimeHours = 40.0;
+
+/// [value] with at most two decimals and no trailing zeros, German comma.
+String plainNumber(double value) {
+  final text = value.toStringAsFixed(2);
+  final trimmed = text.contains('.')
+      ? text.replaceFirst(RegExp(r'\.?0+$'), '')
+      : text;
+  return trimmed.replaceAll('.', ',');
+}
+
+/// Weekly hours as stored: [percent] of [fullTime], two decimals at most.
+double hoursFromPercent(double percent, double fullTime) =>
+    (percent * fullTime).round() / 100;
+
+/// The share of [fullTime] that [weekly] hours are, in percent.
+double percentOfFullTime(double weekly, double fullTime) =>
+    fullTime <= 0 ? 0 : weekly / fullTime * 100;
+
+/// „20 h (50 %)“: weekly hours with their share of the full-time hours.
+String weeklyHoursWithShare(double weekly, double fullTime) =>
+    '${plainNumber(weekly)} h (${plainNumber(percentOfFullTime(weekly, fullTime))} %)';
+
+/// The employment type the API derives: the flags win, otherwise the hours
+/// decide between full and part time.
+String employmentTypeFor({
+  required bool honorary,
+  required bool minijob,
+  required double weeklyHours,
+  required double fullTimeHours,
+}) {
+  if (honorary) return 'honorary';
+  if (minijob) return 'minijob';
+  return weeklyHours >= fullTimeHours ? 'full_time' : 'part_time';
+}
 
 /// [h] with its sign, for a difference between two hour counts.
 String signedHours(double h) => '${h < 0 ? '−' : '+'}${hours(h.abs())}';
@@ -309,9 +351,22 @@ class Employee {
     this.vacationPending = 0,
     this.exitDate,
     this.contractEnd,
+    this.personnel,
+    this.documentReminders = const [],
+    this.missingProofs = const [],
   });
 
   final String email;
+
+  /// The personnel record; null for callers without `personalakte.lesen`.
+  Personnel? personnel;
+
+  /// Documents that come up for resubmission within 60 days or are overdue,
+  /// soonest first. Everyone who sees the employee gets them.
+  final List<DocumentReminder> documentReminders;
+
+  /// Proof kinds the employee's flags call for and no document covers.
+  final List<String> missingProofs;
 
   /// End of a fixed-term contract; null for an open-ended one. Unlike
   /// [exitDate] it does not stop planning.
@@ -433,6 +488,9 @@ class ServiceType {
     this.unit = 'hour',
     this.nextPriceCents,
     this.nextValidFrom,
+    this.perVisit = false,
+    this.addonServiceTypeId,
+    this.addonServiceTypeName,
   });
   final String id;
   final String name;
@@ -441,6 +499,13 @@ class ServiceType {
   final bool active;
   final String code;
   final String unit;
+
+  /// Billed as a flat amount per visit instead of by time.
+  final bool perVisit;
+
+  /// The flat service every billed visit of this service adds, if any.
+  final String? addonServiceTypeId;
+  final String? addonServiceTypeName;
 
   /// Scheduled price change, if one is already recorded.
   final int? nextPriceCents;
@@ -468,6 +533,9 @@ class ServiceType {
     unit: unit,
     nextPriceCents: nextPriceCents,
     nextValidFrom: nextValidFrom,
+    perVisit: perVisit,
+    addonServiceTypeId: addonServiceTypeId,
+    addonServiceTypeName: addonServiceTypeName,
   );
 }
 
@@ -1058,14 +1126,27 @@ class InvoiceLine {
     this.minutes,
     this.unitPriceCents, {
     this.serverAmountCents,
+    this.visits,
   });
   final String description;
   final int minutes;
   final int unitPriceCents;
   final int? serverAmountCents;
+
+  /// The number of visits of a flat line, such as an Anfahrtspauschale; null
+  /// on a line by time.
+  final int? visits;
   int get amountCents =>
-      serverAmountCents ?? (unitPriceCents * minutes / 60).round();
+      serverAmountCents ??
+      (visits != null
+          ? unitPriceCents * visits!
+          : (unitPriceCents * minutes / 60).round());
   double get quantity => minutes / 60;
+
+  /// „Anzahl 4“ for a flat line, the hours otherwise.
+  String get quantityLabel => visits != null
+      ? 'Anzahl $visits'
+      : '${quantity.toStringAsFixed(1).replaceAll('.', ',')} h';
 }
 
 /// What an invoice for one client and period would bill, before any draft exists.
@@ -1418,7 +1499,11 @@ class TenantProfile {
     this.city = '',
     this.phone = '',
     this.email = '',
+    this.fullTimeWeeklyHours = defaultFullTimeHours,
   });
+
+  /// Weekly hours from which an employee without a flag counts as full time.
+  final double fullTimeWeeklyHours;
 
   final String name;
   final String slug;
@@ -1478,6 +1563,9 @@ class TravelStatement {
     required this.status,
     this.note = '',
     this.serverAmountCents,
+    this.month,
+    this.signatureState = 'not_required',
+    this.signedAt,
   });
   final String id;
   final String employeeId;
@@ -1487,6 +1575,20 @@ class TravelStatement {
   String status;
   String note;
   final int? serverAmountCents;
+
+  /// The first day of the month the statement covers.
+  final DateTime? month;
+
+  /// `not_required` until the statement is approved, then `open` until the
+  /// employee signs and `signed` after.
+  String signatureState;
+  DateTime? signedAt;
+  bool get signatureOpen => signatureState == 'open';
+  String get signatureLabel => switch (signatureState) {
+    'open' => 'Unterschrift offen',
+    'signed' => 'Unterschrieben',
+    _ => '—',
+  };
   int get amountCents => serverAmountCents ?? (km * 30).round();
   String get statusLabel => switch (status) {
     'draft' => 'Entwurf',
@@ -1546,6 +1648,7 @@ class BudgetSummary {
     this.carryOverExpiresOn,
     this.verhinderungYearlyCents = 0,
     this.verhinderungAvailableCents = 0,
+    this.forecast,
   });
 
   /// Accrual up to [today] for the offline demo, with the earlier months
@@ -1571,6 +1674,10 @@ class BudgetSummary {
   final int verhinderungYearlyCents;
   final int verhinderungAvailableCents;
 
+  /// Outlook to 31 December; null for those who may not see it, for private
+  /// clients and offline.
+  final BudgetForecast? forecast;
+
   /// „87,00 € Übertrag aus 2025 verfallen am 30.06.2026“, or null without one.
   String? get carryOverNotice =>
       carryOverRemainingCents > 0 && carryOverExpiresOn != null
@@ -1578,6 +1685,27 @@ class BudgetSummary {
             'verfallen am ${dateDe(carryOverExpiresOn!)}'
       : null;
 }
+
+/// The Entlastungsbetrag to the end of the year: what the planned visits use
+/// and the day the amount runs out, if it does.
+class BudgetForecast {
+  const BudgetForecast({
+    required this.plannedCents,
+    required this.restCents,
+    this.exhaustedOn,
+  });
+  final int plannedCents;
+
+  /// What is left on 31 December; negative when the plan overdraws the year.
+  final int restCents;
+  final DateTime? exhaustedOn;
+
+  bool get falls => restCents < 0;
+}
+
+/// [euro] with the minus sign of German typography.
+String euroSigned(int cents, {bool precise = false}) =>
+    euro(cents, precise: precise).replaceFirst('-', '−');
 
 /// German names of the budget funds an adjustment books against.
 const budgetFundLabels = {

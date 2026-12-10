@@ -179,9 +179,12 @@ func TestStoriesBetreuungsbedarf(t *testing.T) {
 		office.must(t, http.StatusOK, "PUT", careDemandPath(id), demand(2, 1, 90))
 		kept := storedDemand(t, office, id)
 
-		for _, rhythm := range [][2]any{{2, 2}, {8, 1}, {0, 1}, {1, 3}, {1, nil}, {nil, 1}} {
+		for _, rhythm := range [][2]any{{8, 1}, {0, 1}, {1, 13}, {1, 0}, {1, nil}, {nil, 1}} {
 			wantRefused(t, office.send(t, "PUT", careDemandPath(id), demand(rhythm[0], rhythm[1], 90), nil), "careDemand.rhythm")
 		}
+		threeWishDays := demand(2, 1, 90)
+		threeWishDays["weekdays"] = []int{1, 3, 4}
+		wantRefused(t, office.send(t, "PUT", careDemandPath(id), threeWishDays, nil), "careDemand.rhythm")
 		if got := storedDemand(t, office, id); !reflect.DeepEqual(got, kept) {
 			t.Fatalf("care demand = %v after the refusals, want %v", got, kept)
 		}

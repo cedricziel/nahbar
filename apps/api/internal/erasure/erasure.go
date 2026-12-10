@@ -328,7 +328,9 @@ func archive(ctx context.Context, db DB, tenantID string, p Plan, now time.Time)
 	if p.Kind == Client {
 		return run(ctx, db, append([]stmt{
 			q(`UPDATE clients SET archived_at=$3, status='ended', phone='', email='', notes='', care_hints='', contacts='[]',
-			        care_visits=NULL, care_interval_weeks=NULL, care_minutes=NULL, care_staff=1, care_service_type_id=NULL
+			        care_visits=NULL, care_interval_weeks=NULL, care_minutes=NULL, care_staff=1, care_service_type_id=NULL,
+			        care_pattern=NULL, care_weekdays=NULL, care_daily_kind=NULL, care_interval_days=NULL, care_month_ordinal=NULL,
+			        care_weekday=NULL, care_skip_holidays=false
 			 WHERE tenant_id=$1 AND id=$2`, tenantID, p.ID, now),
 			q(`UPDATE assignments SET notes='' WHERE tenant_id=$1 AND client_id=$2`, tenantID, p.ID),
 			q(`UPDATE visits SET team_hint='' WHERE tenant_id=$1 AND client_id=$2`, tenantID, p.ID),
@@ -338,7 +340,8 @@ func archive(ctx context.Context, db DB, tenantID string, p Plan, now time.Time)
 			q(`DELETE FROM client_absences WHERE tenant_id=$1 AND client_id=$2`, tenantID, p.ID),
 			q(`SELECT erase_logins($1::uuid, NULL)`, p.ID),
 			rows.scrub(tenantID, "client", "phone", "email", "notes", "care_hints", "contacts",
-				"care_visits", "care_interval_weeks", "care_minutes", "care_staff", "care_service_type_id"),
+				"care_visits", "care_interval_weeks", "care_minutes", "care_staff", "care_service_type_id",
+				"care_pattern", "care_weekdays", "care_daily_kind", "care_interval_days", "care_month_ordinal", "care_weekday", "care_skip_holidays"),
 			rows.scrub(tenantID, "assignment", "notes"),
 			rows.scrub(tenantID, "visit", "team_hint"),
 		}, append(rows.forget(tenantID, "invoice", "invoice_line", "client_absence"), rows.loginsErased(tenantID)...)...)...)
@@ -349,11 +352,15 @@ func archive(ctx context.Context, db DB, tenantID string, p Plan, now time.Time)
 		q(`UPDATE absences SET note='' WHERE tenant_id=$1 AND employee_id=$2`, tenantID, p.ID),
 		// Payroll keeps the wage records, not Nahbar.
 		q(`DELETE FROM employee_wages WHERE tenant_id=$1 AND employee_id=$2`, tenantID, p.ID),
+		// Nor does it keep the personnel record: social security number, tax id and bank account.
+		q(`DELETE FROM employee_personnel WHERE tenant_id=$1 AND employee_id=$2`, tenantID, p.ID),
+		// Nor do the documents: driving licence, police certificate, identity card and proofs of disability.
+		q(`DELETE FROM employee_documents WHERE tenant_id=$1 AND employee_id=$2`, tenantID, p.ID),
 		deleteNotices(tenantID, p),
 		q(`SELECT erase_logins(NULL, $1::uuid)`, p.ID),
 		rows.scrub(tenantID, "employee", "email", "phone", "qualifications", "contract_end"),
 		rows.scrub(tenantID, "absence", "note"),
-	}, append(rows.forget(tenantID, "employee_wage"), rows.loginsErased(tenantID)...)...)...)
+	}, append(rows.forget(tenantID, "employee_wage", "employee_personnel", "employee_document"), rows.loginsErased(tenantID)...)...)...)
 }
 
 func eraseCareRecords(ctx context.Context, db DB, tenantID string, p Plan, now time.Time) error {
@@ -416,6 +423,8 @@ func anonymize(ctx context.Context, db DB, tenantID string, p Plan, now time.Tim
 		                   end_lat=NULL, end_lng=NULL, end_accuracy=NULL
 		 WHERE tenant_id=$1 AND employee_id=$2`, tenantID, p.ID),
 		q(`UPDATE absences SET note='' WHERE tenant_id=$1 AND employee_id=$2`, tenantID, p.ID),
+		// The retained statement keeps the day it was signed, the handwriting goes.
+		q(`UPDATE travel_statements SET signature_data='' WHERE tenant_id=$1 AND employee_id=$2`, tenantID, p.ID),
 		q(`UPDATE employees e SET first_name='`+anonymousFirstName+`', last_name='M-' || left(e.id::text, 8),
 		        email='', phone='', qualifications='[]', location='', home_address='',
 		        home_lat=t.office_lat, home_lng=t.office_lng, anonymized_at=$3

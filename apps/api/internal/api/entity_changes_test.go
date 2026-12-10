@@ -191,7 +191,9 @@ func TestEntityChangesKeepSecretsAndFileContentsOut(t *testing.T) {
 }
 
 // Every table that holds tenant data records its changes, or is listed in
-// history_exempt_tables with the reason it does not. The event trigger
+// history_exempt_tables with the reason it does not, or is listed in
+// history_field_only_tables and records the names of the changed fields without
+// their values. The event trigger
 // auto_track_entities does the tracking when a table is created or altered; this
 // test is the safety net that finds a table the trigger did not cover.
 func TestEveryTenantTableIsTrackedOrExempt(t *testing.T) {
@@ -201,7 +203,10 @@ func TestEveryTenantTableIsTrackedOrExempt(t *testing.T) {
 		SELECT c.relname,
 		       EXISTS (SELECT 1 FROM pg_trigger g
 		               WHERE g.tgrelid = c.oid AND g.tgfoid = 'record_entity_change'::regproc AND g.tgenabled = 'O'),
-		       EXISTS (SELECT 1 FROM history_exempt_tables x WHERE x.table_name = c.relname)
+		       EXISTS (SELECT 1 FROM history_exempt_tables x WHERE x.table_name = c.relname),
+		       EXISTS (SELECT 1 FROM history_field_only_tables f WHERE f.table_name = c.relname),
+		       EXISTS (SELECT 1 FROM pg_trigger g
+		               WHERE g.tgrelid = c.oid AND g.tgfoid = 'record_entity_field_names'::regproc AND g.tgenabled = 'O')
 		FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
 		WHERE n.nspname='public' AND c.relkind IN ('r','p') AND NOT c.relispartition
 		  AND (c.relname = 'tenants' OR EXISTS (SELECT 1 FROM pg_attribute a
@@ -214,12 +219,19 @@ func TestEveryTenantTableIsTrackedOrExempt(t *testing.T) {
 	seen := map[string]bool{}
 	for rows.Next() {
 		var table string
-		var tracked, exempt bool
-		if err := rows.Scan(&table, &tracked, &exempt); err != nil {
+		var tracked, exempt, fieldsOnly, fieldTrigger bool
+		if err := rows.Scan(&table, &tracked, &exempt, &fieldsOnly, &fieldTrigger); err != nil {
 			t.Fatal(err)
 		}
 		seen[table] = true
 		switch {
+		case fieldsOnly && (tracked || exempt):
+			t.Errorf("%s is listed in history_field_only_tables and also records values or is exempt", table)
+		case fieldsOnly && !fieldTrigger:
+			t.Errorf("%s is listed in history_field_only_tables but has no record_entity_field_names trigger", table)
+		case fieldsOnly:
+		case fieldTrigger:
+			t.Errorf("%s records field names only but is not listed in history_field_only_tables, so automatic tracking would replace its trigger", table)
 		case tracked && exempt:
 			t.Errorf("%s is tracked but listed in history_exempt_tables", table)
 		case !tracked && !exempt:
@@ -230,7 +242,7 @@ func TestEveryTenantTableIsTrackedOrExempt(t *testing.T) {
 		t.Fatal(err)
 	}
 	rows.Close()
-	listed, err := e.owner.Query(ctx, `SELECT table_name FROM history_exempt_tables ORDER BY 1`)
+	listed, err := e.owner.Query(ctx, `SELECT table_name FROM history_exempt_tables UNION SELECT table_name FROM history_field_only_tables ORDER BY 1`)
 	if err != nil {
 		t.Fatal(err)
 	}

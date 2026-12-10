@@ -22,6 +22,7 @@ import 'notices.dart';
 import 'password.dart';
 import 'shell.dart' show NotificationsButton;
 import 'sync_conflicts.dart';
+import 'travel_signature.dart';
 import 'visit_correction.dart';
 import 'visit_contacts.dart';
 import 'history.dart';
@@ -540,6 +541,7 @@ class _TodayTab extends StatelessWidget {
           const SizedBox(height: 10),
         ],
         const NoticeList(),
+        const TravelSignatureCards(),
         if (visits.isEmpty)
           const Text(
             'Für heute sind keine Einsätze geplant.',

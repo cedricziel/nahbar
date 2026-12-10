@@ -13,5 +13,5 @@ Jede Verifikation beginnt als roter Test, bevor das Verhalten gebaut wird.
 
 ## 2. Verifikation und Auslieferung
 
-- [ ] 2.1 `flutter analyze --no-fatal-infos`, `flutter test` und `openspec validate --all` bestehen; `make score` sinkt nicht
+- [x] 2.1 `flutter analyze --no-fatal-infos`, `flutter test` und `openspec validate --all` bestehen; `make score` sinkt nicht
 - [ ] 2.2 Deploy auf Hive durch den Orchestrator und URL melden (https://nahbar.58lab.org)

@@ -3,6 +3,7 @@ package pdf
 import (
 	"bytes"
 	"fmt"
+	"image"
 	"image/png"
 	"strings"
 	"time"
@@ -258,29 +259,42 @@ func signatureCell(doc *fpdf.Fpdf, signature []byte, name string, x, y, width fl
 	if len(signature) == 0 {
 		return "nicht unterschrieben"
 	}
-	// Re-encoding drops what fpdf cannot read, such as interlacing.
+	b, ok := registerSignature(doc, signature, name)
+	if !ok {
+		return "Unterschrift nicht lesbar"
+	}
+	const pad = 1.0
+	drawSignature(doc, name, b, x+pad, y+pad, width-2*pad, proofRowHeight-2*pad)
+	return ""
+}
+
+// registerSignature makes the PNG known to the document under name and
+// returns its size. Re-encoding drops what fpdf cannot read, such as
+// interlacing.
+func registerSignature(doc *fpdf.Fpdf, signature []byte, name string) (image.Rectangle, bool) {
 	img, err := png.Decode(bytes.NewReader(signature))
 	if err != nil {
-		return "Unterschrift nicht lesbar"
+		return image.Rectangle{}, false
 	}
 	var clean bytes.Buffer
 	if err := png.Encode(&clean, img); err != nil {
-		return "Unterschrift nicht lesbar"
+		return image.Rectangle{}, false
 	}
 	doc.RegisterImageOptionsReader(name, fpdf.ImageOptions{ImageType: "PNG"}, &clean)
 	if doc.Err() {
 		doc.ClearError()
-		return "Unterschrift nicht lesbar"
+		return image.Rectangle{}, false
 	}
-	const pad = 1.0
-	boxW, boxH := width-2*pad, proofRowHeight-2*pad
-	b := img.Bounds()
+	return img.Bounds(), true
+}
+
+// drawSignature fits the registered image into a box centred on x, y.
+func drawSignature(doc *fpdf.Fpdf, name string, b image.Rectangle, x, y, boxW, boxH float64) {
 	w, h := boxW, boxW*float64(b.Dy())/float64(b.Dx())
 	if h > boxH {
 		w, h = boxH*float64(b.Dx())/float64(b.Dy()), boxH
 	}
-	doc.ImageOptions(name, x+(width-w)/2, y+(proofRowHeight-h)/2, w, h, false, fpdf.ImageOptions{ImageType: "PNG"}, 0, "")
-	return ""
+	doc.ImageOptions(name, x+(boxW-w)/2, y+(boxH-h)/2, w, h, false, fpdf.ImageOptions{ImageType: "PNG"}, 0, "")
 }
 
 func formatDuration(minutes int) string {

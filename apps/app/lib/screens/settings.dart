@@ -15,6 +15,7 @@ import 'mileage_rate.dart';
 import 'modules.dart';
 import 'personal_data.dart';
 import 'roles.dart';
+import 'document_intervals.dart';
 import 'tenant_profile.dart';
 import 'users.dart';
 import 'webhooks.dart';
@@ -55,7 +56,20 @@ enum SettingsSection {
     webhooks => const SingleChildScrollView(child: WebhooksCard()),
     services => _ServicesTab(),
     payers => _PayersTab(),
-    tenant => const SingleChildScrollView(child: TenantProfileCard()),
+    tenant => SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const TenantProfileCard(),
+          const SizedBox(height: 16),
+          const FullTimeHoursCard(),
+          if (appState.can('mandant.verwalten')) ...[
+            const SizedBox(height: 16),
+            const DocumentIntervalsCard(),
+          ],
+        ],
+      ),
+    ),
     billing => const SingleChildScrollView(child: BillingDetailsCard()),
     mileage => const SingleChildScrollView(child: MileageRateCard()),
     dunning => const SingleChildScrollView(child: DunningFeesCard()),
@@ -236,11 +250,20 @@ class _ServicesTab extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(width: 9),
-                            Text(
-                              s.name,
-                              style: const TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w600,
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    s.name,
+                                    style: const TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  if (_addonHint(s) case final hint?)
+                                    Text(hint, style: AppText.small),
+                                ],
                               ),
                             ),
                           ],
@@ -253,8 +276,11 @@ class _ServicesTab extends StatelessWidget {
                           style: const TextStyle(fontSize: 12),
                         ),
                       ),
-                      const Cell(
-                        Text('Stunde', style: TextStyle(fontSize: 12)),
+                      Cell(
+                        Text(
+                          s.perVisit ? 'Einsatz' : 'Stunde',
+                          style: const TextStyle(fontSize: 12),
+                        ),
                       ),
                       Cell(_PriceText(s)),
                       Cell(
@@ -402,11 +428,15 @@ class _MobileServiceList extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        s.active
-                            ? s.categoryLabel
-                            : '${s.categoryLabel} · inaktiv',
+                        [
+                          s.categoryLabel,
+                          if (s.perVisit) 'je Einsatz',
+                          if (!s.active) 'inaktiv',
+                        ].join(' · '),
                         style: AppText.small,
                       ),
+                      if (_addonHint(s) case final hint?)
+                        Text(hint, style: AppText.small),
                     ],
                   ),
                 ),
@@ -463,6 +493,11 @@ void _removePayer(BuildContext context, Payer payer) => confirmRemoval(
   label: payer.name,
   remove: () => appState.deletePayer(payer),
 );
+
+/// „+ Anfahrtspauschale je Einsatz“ under a service that names an add-on.
+String? _addonHint(ServiceType s) => s.addonServiceTypeName == null
+    ? null
+    : '+ ${s.addonServiceTypeName} je Einsatz';
 
 class _PriceText extends StatelessWidget {
   const _PriceText(this.service);

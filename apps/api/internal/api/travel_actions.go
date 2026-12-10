@@ -1,8 +1,13 @@
 package api
 
 import (
+	"bytes"
+	"encoding/base64"
+	"fmt"
+	"image/png"
 	"net/http"
 	"strings"
+	"time"
 )
 
 // Shared core of the travel statement actions, see actor.
@@ -58,10 +63,11 @@ func (e actionEnv) approveTravelStatement(id string) (TravelStatement, *actionEr
 		return TravelStatement{}, refuse(http.StatusBadRequest, "invalid travel statement id")
 	}
 	var employeeID, status, team string
+	var periodStart time.Time
 	if err := e.Q.QueryRow(e.Ctx, `
-		SELECT ts.employee_id::text, ts.status, e.team FROM travel_statements ts
+		SELECT ts.employee_id::text, ts.status, e.team, ts.period_start FROM travel_statements ts
 		JOIN employees e ON e.id=ts.employee_id
-		WHERE ts.tenant_id=$1 AND ts.id=$2`, c.TenantID, id).Scan(&employeeID, &status, &team); err != nil {
+		WHERE ts.tenant_id=$1 AND ts.id=$2`, c.TenantID, id).Scan(&employeeID, &status, &team, &periodStart); err != nil {
 		return TravelStatement{}, refuse(http.StatusNotFound, "travel statement not found")
 	}
 	if !canManageTeam(c, "fahrtkostenabrechnungen.freigeben", team, employeeID) {
@@ -76,6 +82,10 @@ func (e actionEnv) approveTravelStatement(id string) (TravelStatement, *actionEr
 		return TravelStatement{}, refuse(http.StatusInternalServerError, "could not approve travel statement")
 	}
 	e.audit("approve", "travel_statement", id, map[string]any{"status": "submitted"}, map[string]any{"status": "approved"})
+	text := fmt.Sprintf("Deine Fahrtkostenabrechnung %s ist genehmigt und wartet auf deine Unterschrift.", germanMonth(periodStart))
+	if err := e.notifyEmployee(employeeID, noticeTravelStatementApproved, text, ""); err != nil {
+		return TravelStatement{}, refuse(http.StatusInternalServerError, "could not notify the employee")
+	}
 	item, _ := e.loadTravelStatement(id)
 	return item, nil
 }
@@ -111,4 +121,62 @@ func (e actionEnv) rejectTravelStatement(id, reason string) (TravelStatement, *a
 	e.audit("reject", "travel_statement", id, map[string]any{"status": "submitted"}, map[string]any{"status": "rejected", "reason": reason})
 	item, _ := e.loadTravelStatement(id)
 	return item, nil
+}
+
+// signTravelStatement lets the employee a statement belongs to confirm it once
+// it is approved. Nobody else signs for her, not even the office.
+func (e actionEnv) signTravelStatement(id, signature string, claimed *time.Time) (TravelStatement, *actionError) {
+	c := e.Claims
+	if !mustUUID(id) {
+		return TravelStatement{}, refuse(http.StatusNotFound, "travel statement not found")
+	}
+	var employeeID, status string
+	var signed bool
+	var approvedAt *time.Time
+	if err := e.Q.QueryRow(e.Ctx, `
+		SELECT employee_id::text, status, signed_at IS NOT NULL, approved_at FROM travel_statements
+		WHERE tenant_id=$1 AND id=$2 FOR UPDATE`, c.TenantID, id).Scan(&employeeID, &status, &signed, &approvedAt); err != nil {
+		return TravelStatement{}, refuse(http.StatusNotFound, "travel statement not found")
+	}
+	if c.EmployeeID == "" || c.EmployeeID != employeeID {
+		return TravelStatement{}, refuse(http.StatusForbidden, "only the employee signs the statement")
+	}
+	if status != "approved" {
+		return TravelStatement{}, refuse(http.StatusConflict, "only approved statements can be signed")
+	}
+	if signed {
+		return TravelStatement{}, refuse(http.StatusConflict, "the statement is already signed")
+	}
+	if !validSignatureImage(signature) {
+		return TravelStatement{}, refuse(http.StatusUnprocessableEntity, "a signature is required")
+	}
+	// A signature taken without a connection keeps the day it was signed, as
+	// long as that lies between the approval and now.
+	at := time.Now()
+	if claimed != nil && !claimed.After(at) && approvedAt != nil && claimed.After(*approvedAt) {
+		at = *claimed
+	}
+	if _, err := e.Q.Exec(e.Ctx, `
+		UPDATE travel_statements SET signed_at=$1, signed_by=$2, signature_data=$3
+		WHERE tenant_id=$4 AND id=$5`, at, nilIfEmpty(c.UserID), signature, c.TenantID, id); err != nil {
+		return TravelStatement{}, refuse(http.StatusInternalServerError, "could not sign travel statement")
+	}
+	// The image is not repeated in the audit log.
+	e.audit("sign", "travel_statement", id, map[string]any{"signed": false}, map[string]any{"signed": true})
+	item, _ := e.loadTravelStatement(id)
+	return item, nil
+}
+
+// validSignatureImage tells whether s is a PNG data URL the PDF can draw.
+func validSignatureImage(s string) bool {
+	header, payload, ok := strings.Cut(strings.TrimSpace(s), ",")
+	if !ok || header != "data:image/png;base64" {
+		return false
+	}
+	raw, err := base64.StdEncoding.DecodeString(payload)
+	if err != nil {
+		return false
+	}
+	_, err = png.DecodeConfig(bytes.NewReader(raw))
+	return err == nil
 }

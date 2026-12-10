@@ -41,8 +41,12 @@ type Insured struct {
 }
 
 type Line struct {
-	Description    string
-	Hours          float64
+	Description string
+	Hours       float64
+	// Visits is the count of a flat line, billed per visit; the line shows it
+	// instead of hours. Flat marks such a line.
+	Visits         int
+	Flat           bool
 	UnitPriceCents int
 	AmountCents    int
 }
@@ -142,8 +146,12 @@ func InvoicePDF(p Provider, r Recipient, inv Invoice) ([]byte, error) {
 		desc := truncate(l.Description, 46)
 		doc.CellFormat(12, 7, fmt.Sprintf("%d", i+1), "LR", 0, "C", false, 0, "")
 		doc.CellFormat(84, 7, desc, "LR", 0, "L", false, 0, "")
-		doc.CellFormat(24, 7, formatHours(l.Hours), "LR", 0, "R", false, 0, "")
-		doc.CellFormat(25, 7, formatMoney(l.UnitPriceCents)+" € / Std.", "LR", 0, "R", false, 0, "")
+		quantity, unit := formatHours(l.Hours), " € / Std."
+		if l.Flat {
+			quantity, unit = Einsaetze(l.Visits), " € / Einsatz"
+		}
+		doc.CellFormat(24, 7, quantity, "LR", 0, "R", false, 0, "")
+		doc.CellFormat(25, 7, formatMoney(l.UnitPriceCents)+unit, "LR", 0, "R", false, 0, "")
 		doc.CellFormat(25, 7, formatMoney(l.AmountCents), "LR", 1, "R", false, 0, "")
 	}
 	set("B", 10)

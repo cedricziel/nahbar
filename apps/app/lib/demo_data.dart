@@ -725,6 +725,7 @@ List<TravelStatement> demoStatements() => [
     period: monthDe(DateTime.now().subtract(const Duration(days: 32))),
     km: 198.3,
     status: 'approved',
+    signatureState: 'open',
   ),
   TravelStatement(
     id: 'ts3',

@@ -102,6 +102,17 @@ Future<GoRouter> showRouter(
   return router;
 }
 
+/// The table builds its rows lazily: scrolls [text] in when it is below the fold.
+Future<void> showsRow(WidgetTester tester, String text) async {
+  if (find.text(text).evaluate().isEmpty) {
+    await tester.scrollUntilVisible(
+      find.text(text),
+      400,
+      scrollable: find.byType(Scrollable).last,
+    );
+  }
+}
+
 /// The sidebar texts among [labels], from top to bottom.
 List<String> sidebarOrder(WidgetTester tester, Iterable<String> labels) {
   final found = <(String, double)>[
@@ -401,8 +412,9 @@ void main() {
 
           await tester.tap(find.text('Alle Kunden'));
           await tester.pumpAndSettle();
-          expect(find.text('Helmut Krause'), findsWidgets);
           expect(find.text('Anna Berger'), findsWidgets);
+          await showsRow(tester, 'Helmut Krause');
+          expect(find.text('Helmut Krause'), findsWidgets);
           expect(tester.takeException(), isNull);
         },
       );
@@ -427,6 +439,7 @@ void main() {
         await showRouter(tester, width, '/budgets?client=unbekannt');
         expect(find.text('Kunde nicht gefunden'), findsOne);
         expect(find.text('Anna Berger'), findsWidgets);
+        await showsRow(tester, 'Helmut Krause');
         expect(find.text('Helmut Krause'), findsWidgets);
         expect(tester.takeException(), isNull);
       });

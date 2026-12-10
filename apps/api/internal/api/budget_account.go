@@ -17,12 +17,21 @@ import (
 	"matthias/api/internal/zone"
 )
 
-// visitAmount is the unrounded amount of one visit in cents. An invoice's
-// visits count with the minutes frozen at generation; those of invoices from
-// before the quarter-hour clock (no snapshot) keep their exact minutes so they
-// still match their invoice, and visits not yet invoiced count as they will bill.
-const visitAmount = `v.price_cents / 60.0 * COALESCE(v.billed_minutes,
-	CASE WHEN v.invoice_id IS NULL THEN ` + billedMinutes + ` ELSE ` + visitSeconds + ` / 60.0 END)`
+// visitAmount is the unrounded amount of one visit in cents, in a query that
+// joins its service type as s. An invoice's visits count with the minutes
+// frozen at generation; those of invoices from before the quarter-hour clock
+// (no snapshot) keep their exact minutes so they still match their invoice,
+// and visits not yet invoiced count as they will bill. A visit of a flat
+// service counts its price once per visit (a double staffing once), and the
+// add-on of its service is added the same way: the amount frozen at invoicing,
+// or for a visit not yet invoiced the price it will bill.
+func visitAmount() string {
+	return `(CASE WHEN s.billing_unit='per_visit' THEN (CASE WHEN ` + firstOfPair + ` THEN v.price_cents ELSE 0 END)
+		ELSE v.price_cents / 60.0 * COALESCE(v.billed_minutes,
+			CASE WHEN v.invoice_id IS NULL THEN ` + billedMinutes + ` ELSE ` + visitSeconds + ` / 60.0 END) END
+		+ COALESCE(v.addon_cents, CASE WHEN v.invoice_id IS NULL AND v.status='completed'
+			AND s.addon_service_type_id IS NOT NULL AND ` + firstOfPair + ` THEN ` + addonPrice() + ` ELSE 0 END))`
+}
 
 // serviceMonth is the calendar month of a visit in the tenant's time zone.
 func serviceMonth() string {
@@ -120,7 +129,7 @@ func billedUsage(ctx context.Context, q Querier, where string, args []any, add f
 func usageShares(ctx context.Context, q Querier, where string, args []any, visit func(total int, shares []usageShare)) error {
 	rows, err := q.Query(ctx, `
 		SELECT i.id::text, i.total_cents - pay.cut - `+carryoverSum+`, v.client_id::text, `+serviceMonth()+`, s.category = 'verhinderungspflege',
-		       SUM(`+visitAmount+`)::float8
+		       SUM(`+visitAmount()+`)::float8
 		FROM visits v
 		JOIN invoices i ON i.id = v.invoice_id
 		JOIN service_types s ON s.id = v.service_type_id
@@ -252,8 +261,10 @@ func coverable(before budget.Input, shares []usageShare, total int) int {
 
 // budgetToday is the calendar day in the tenant's time zone, as UTC midnight
 // like parsed dates.
-func budgetToday() time.Time {
-	now := time.Now()
+func budgetToday() time.Time { return budgetDay(time.Now()) }
+
+// budgetDay is the calendar day of now, as UTC midnight like parsed dates.
+func budgetDay(now time.Time) time.Time {
 	return time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
 }
 
@@ -262,6 +273,9 @@ type BudgetAccount struct {
 	AsOf        string             `json:"asOf"`
 	Adjustments []BudgetAdjustment `json:"adjustments"`
 	budget.Account
+	// Forecast is the outlook to year end; only for the current year and
+	// only for those who may read other clients' accounts.
+	Forecast *budget.Forecast `json:"forecast,omitempty"`
 }
 
 func (s *Server) getBudgetAccount(w http.ResponseWriter, r *http.Request) {
@@ -275,7 +289,7 @@ func (s *Server) getBudgetAccount(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusForbidden, "not allowed for this role")
 		return
 	}
-	today := budgetToday()
+	today := budgetDay(s.now(r))
 	year := today.Year()
 	if v := r.URL.Query().Get("year"); v != "" {
 		y, err := strconv.Atoi(v)
@@ -305,9 +319,18 @@ func (s *Server) writeBudgetAccount(w http.ResponseWriter, r *http.Request, clie
 		fail(w, http.StatusInternalServerError, "could not load budget account")
 		return
 	}
-	today := budgetToday()
-	writeJSON(w, status, BudgetAccount{ClientID: clientID, AsOf: today.Format(dayLayout), Adjustments: adjustments,
-		Account: budget.Compute(*in, year, today)})
+	today := budgetDay(s.now(r))
+	account := BudgetAccount{ClientID: clientID, AsOf: today.Format(dayLayout), Adjustments: adjustments,
+		Account: budget.Compute(*in, year, today)}
+	if year == today.Year() && !ownOnly(claimsFrom(r.Context()), "klienten.lesen") {
+		forecasts, err := budgetForecasts(r.Context(), s.q(r), claimsFrom(r.Context()).TenantID, inputs, today)
+		if err != nil {
+			fail(w, http.StatusInternalServerError, "could not load budget account")
+			return
+		}
+		account.Forecast = forecasts[clientID]
+	}
+	writeJSON(w, status, account)
 }
 
 type BudgetRate struct {
@@ -401,6 +424,8 @@ type ClientBudget struct {
 	Percent                    float64 `json:"percent"`
 	VerhinderungYearlyCents    int     `json:"verhinderungYearlyCents"`
 	VerhinderungAvailableCents int     `json:"verhinderungAvailableCents"`
+	// Forecast is set where the caller may see it; see BudgetAccount.
+	Forecast *budget.Forecast `json:"forecast,omitempty"`
 }
 
 // budgetWarnPercent is the share of the available amount that completed,
@@ -411,14 +436,14 @@ func (b ClientBudget) warns() bool { return b.Percent >= budgetWarnPercent }
 
 // clientBudgets computes the current account of the given clients, or of all
 // clients of the tenant when clientIDs is nil.
-func clientBudgets(ctx context.Context, q Querier, tenantID string, clientIDs []string) (map[string]ClientBudget, error) {
+func clientBudgets(ctx context.Context, q Querier, tenantID string, clientIDs []string, today time.Time, withForecast bool) (map[string]ClientBudget, error) {
 	inputs, err := budgetInputs(ctx, q, tenantID, clientIDs)
 	if err != nil {
 		return nil, err
 	}
 	pending := map[string]int{}
 	rows, err := q.Query(ctx, `
-		SELECT v.client_id::text, ROUND(SUM(`+visitAmount+`))::int
+		SELECT v.client_id::text, ROUND(SUM(`+visitAmount()+`))::int
 		FROM visits v JOIN service_types s ON s.id = v.service_type_id
 		LEFT JOIN invoices i ON i.id = v.invoice_id
 		WHERE v.tenant_id=$1 AND v.status='completed' AND (v.invoice_id IS NULL OR i.status = 'draft')
@@ -442,7 +467,12 @@ func clientBudgets(ctx context.Context, q Querier, tenantID string, clientIDs []
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	today := budgetToday()
+	var forecasts map[string]*budget.Forecast
+	if withForecast {
+		if forecasts, err = budgetForecasts(ctx, q, tenantID, inputs, today); err != nil {
+			return nil, err
+		}
+	}
 	out := make(map[string]ClientBudget, len(inputs))
 	for id, in := range inputs {
 		a := budget.Compute(*in, today.Year(), today)
@@ -451,6 +481,7 @@ func clientBudgets(ctx context.Context, q Querier, tenantID string, clientIDs []
 			CarryOverRemainingCents: a.CarryOverRemainingCents, CarryOverExpiresOn: a.CarryOverExpiresOn,
 			AvailableCents: a.AvailableCents, PendingCents: pending[id],
 			VerhinderungYearlyCents: a.Verhinderung.YearlyCents, VerhinderungAvailableCents: a.Verhinderung.AvailableCents,
+			Forecast: forecasts[id],
 		}
 		switch {
 		case b.AvailableCents > 0:
@@ -472,7 +503,8 @@ func (s *Server) attachBudgets(r *http.Request, items []Client) error {
 	for i, item := range items {
 		ids[i] = item.ID
 	}
-	budgets, err := clientBudgets(r.Context(), s.q(r), claimsFrom(r.Context()).TenantID, ids)
+	c := claimsFrom(r.Context())
+	budgets, err := clientBudgets(r.Context(), s.q(r), c.TenantID, ids, budgetDay(s.now(r)), !ownOnly(c, "klienten.lesen"))
 	if err != nil {
 		return err
 	}

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import 'models.dart';
 import 'theme.dart';
@@ -30,6 +31,10 @@ class BudgetAccountView extends StatelessWidget {
           '${euro(client.usedCents, precise: true)} erbracht, noch nicht abgerechnet',
           style: AppText.small,
         ),
+        if (account.forecast case final forecast?) ...[
+          const SizedBox(height: 10),
+          _ForecastCard(client: client, forecast: forecast),
+        ],
         if (account.carryOverNotice case final notice?) ...[
           const SizedBox(height: 10),
           WarningNotice(notice, icon: Icons.hourglass_bottom),
@@ -56,6 +61,31 @@ class BudgetAccountView extends StatelessWidget {
               : 'kein Anspruch (ab Pflegegrad 2)',
         ),
       ],
+    );
+  }
+}
+
+/// The outlook to year end; a warning card when the plan overdraws the year.
+/// It leads to the client's row in the budget control.
+class _ForecastCard extends StatelessWidget {
+  const _ForecastCard({required this.client, required this.forecast});
+  final Client client;
+  final BudgetForecast forecast;
+
+  @override
+  Widget build(BuildContext context) {
+    final exhaustedOn = forecast.exhaustedOn;
+    return KpiCard(
+      label: forecast.falls && exhaustedOn != null
+          ? 'Achtung: Budget voraussichtlich am ${dateDe(exhaustedOn)} ausgeschöpft'
+          : 'Prognose Jahresende: ${euro(forecast.restCents, precise: true)} übrig',
+      value: euroSigned(forecast.restCents, precise: true),
+      icon: forecast.falls ? Icons.warning_amber_rounded : Icons.trending_up,
+      color: forecast.falls ? NahbarColors.rose : NahbarColors.green,
+      warning: forecast.falls,
+      footnote:
+          'Geplant bis 31.12.: ${euro(forecast.plannedCents, precise: true)}',
+      onTap: () => context.go('/budgets?client=${client.id}'),
     );
   }
 }

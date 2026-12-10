@@ -11,7 +11,7 @@ import (
 
 func (s *Server) changeReader(r *http.Request) changeReader {
 	c := claimsFrom(r.Context())
-	return changeReader{ctx: r.Context(), q: s.q(r), tenantID: c.TenantID, wages: can(c, "verguetung.lesen")}
+	return changeReader{ctx: r.Context(), q: s.q(r), tenantID: c.TenantID, wages: can(c, "verguetung.lesen"), documents: can(c, "personalakte.lesen")}
 }
 
 // listChanges is the tenant-wide change log: business events with the data

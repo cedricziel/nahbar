@@ -4,9 +4,11 @@ import 'care_demand_model.dart';
 import 'client_absence_model.dart';
 import 'models.dart';
 import 'notice_model.dart';
+import 'personnel_model.dart';
 import 'series_pattern.dart';
 import 'open_demand_model.dart';
 import 'dashboard_model.dart';
+import 'employee_document_model.dart';
 import 'utilization_model.dart';
 import 'work_day_model.dart';
 
@@ -93,6 +95,13 @@ CareDemand? careDemandFromJson(Object? value) {
     serviceTypeId: value['serviceTypeId'] as String?,
     serviceTypeName: value['serviceTypeName'] as String?,
     serviceTypeActive: value['serviceTypeActive'] != false,
+    pattern: _patternText(value['pattern']),
+    weekdays: _intList(value['weekdays']),
+    dailyKind: value['dailyKind'] as String? ?? '',
+    intervalDays: (value['intervalDays'] as num?)?.toInt(),
+    monthOrdinal: (value['monthOrdinal'] as num?)?.toInt(),
+    weekday: (value['weekday'] as num?)?.toInt(),
+    skipHolidays: value['skipHolidays'] == true,
   );
   return demand.isEmpty ? null : demand;
 }
@@ -109,6 +118,13 @@ OpenDemand openDemandFromJson(Json row) => OpenDemand(
     staff: row.integer('staff') == 2 ? 2 : 1,
     serviceTypeId: row['serviceTypeId'] as String?,
     serviceTypeName: row['serviceTypeName'] as String?,
+    pattern: _patternText(row['pattern']),
+    weekdays: _intList(row['weekdays']),
+    dailyKind: row['dailyKind'] as String? ?? '',
+    intervalDays: (row['intervalDays'] as num?)?.toInt(),
+    monthOrdinal: (row['monthOrdinal'] as num?)?.toInt(),
+    weekday: (row['weekday'] as num?)?.toInt(),
+    skipHolidays: row['skipHolidays'] == true,
   ),
   incompletePairs: row.integer('incompletePairs'),
   neededVisits: row.decimal('neededVisitsPerWeek'),
@@ -117,12 +133,33 @@ OpenDemand openDemandFromJson(Json row) => OpenDemand(
   plannedMinutes: row.decimal('plannedMinutesPerWeek'),
 );
 
+/// The pattern of a demand answer: empty for weekly, which the API omits.
+String _patternText(Object? value) {
+  final text = value as String? ?? '';
+  return text == 'weekly' ? '' : text;
+}
+
+List<int> _intList(Object? value) => [
+  if (value is List)
+    for (final item in value)
+      if (item is num) item.toInt(),
+];
+
 Json careDemandToJson(CareDemand? demand) => {
   'visits': demand?.visits,
   'intervalWeeks': demand?.intervalWeeks,
   'minutes': demand?.minutes,
   'staff': demand?.staff ?? 1,
   'serviceTypeId': demand?.serviceTypeId,
+  if (demand != null && demand.pattern.isNotEmpty) 'pattern': demand.pattern,
+  if (demand != null && demand.weekdays.isNotEmpty)
+    'weekdays': [...demand.weekdays]..sort(),
+  if (demand != null && demand.dailyKind.isNotEmpty)
+    'dailyKind': demand.dailyKind,
+  if (demand?.intervalDays != null) 'intervalDays': demand!.intervalDays,
+  if (demand?.monthOrdinal != null) 'monthOrdinal': demand!.monthOrdinal,
+  if (demand?.weekday != null) 'weekday': demand!.weekday,
+  if (demand != null && demand.skipHolidays) 'skipHolidays': true,
 };
 
 ClientContact _contactFromJson(Json row) => ClientContact(
@@ -143,6 +180,15 @@ BudgetSummary budgetSummaryFromJson(Json row) => BudgetSummary(
   carryOverExpiresOn: row.optionalDay('carryOverExpiresOn'),
   verhinderungYearlyCents: row.integer('verhinderungYearlyCents'),
   verhinderungAvailableCents: row.integer('verhinderungAvailableCents'),
+  forecast: row['forecast'] is Json
+      ? _budgetForecastFromJson(row['forecast'] as Json)
+      : null,
+);
+
+BudgetForecast _budgetForecastFromJson(Json row) => BudgetForecast(
+  plannedCents: row.integer('plannedCents'),
+  restCents: row.integer('restCents'),
+  exhaustedOn: row.optionalDay('exhaustedOn'),
 );
 
 BudgetAdjustment _budgetAdjustmentFromJson(Json row) => BudgetAdjustment(
@@ -220,11 +266,111 @@ Employee employeeFromJson(Json row) => Employee(
   location: row.text('location'),
   exitDate: row.optionalDay('exitDate'),
   contractEnd: row.optionalDay('contractEnd'),
+  personnel: row['personnel'] is Map
+      ? personnelFromJson(Json.from(row['personnel'] as Map))
+      : null,
   qualificationValidUntil: {
     for (final q in row.rows('qualifications'))
       if (q.text('validUntil').isNotEmpty) q.text('name'): q.text('validUntil'),
   },
+  documentReminders: [
+    for (final r in row.rows('documentReminders')) documentReminderFromJson(r),
+  ],
+  missingProofs: [
+    for (final p in row['missingProofs'] as List? ?? const []) '$p',
+  ],
 );
+
+DocumentReminder documentReminderFromJson(Json row) => DocumentReminder(
+  kind: row.text('kind'),
+  dueOn: row.day('dueOn'),
+  daysLeft: row.integer('daysLeft'),
+);
+
+EmployeeDocument employeeDocumentFromJson(Json row) => EmployeeDocument(
+  id: row.text('id'),
+  kind: row.text('kind'),
+  checkedOn: row.day('checkedOn'),
+  validUntil: row.optionalDay('validUntil'),
+  dueOn: row.optionalDay('dueOn'),
+  current: row['current'] == true,
+  hasFile: row['hasFile'] == true,
+  filename: row.text('filename'),
+  sizeBytes: row.integer('sizeBytes'),
+  note: row.text('note'),
+);
+
+DocumentInterval documentIntervalFromJson(Json row) => DocumentInterval(
+  kind: row.text('kind'),
+  months: (row['months'] as num?)?.toInt(),
+  defaultMonths: (row['defaultMonths'] as num?)?.toInt(),
+  custom: row['custom'] == true,
+);
+
+Personnel personnelFromJson(Json row) {
+  final emergency =
+      row['emergencyContact'] as Map<String, dynamic>? ?? const {};
+  final degree = (row['disabilityDegree'] as num?)?.toInt();
+  return Personnel(
+    birthName: row.text('birthName'),
+    gender: row.text('gender'),
+    maritalStatus: row.text('maritalStatus'),
+    birthDate: row.optionalDay('birthDate'),
+    birthPlace: row.text('birthPlace'),
+    nationality: row.text('nationality'),
+    street: row.text('street'),
+    zip: row.text('zip'),
+    city: row.text('city'),
+    privatePhone: row.text('privatePhone'),
+    privateEmail: row.text('privateEmail'),
+    emergencyName: emergency.text('name'),
+    emergencyRelation: emergency.text('relation'),
+    emergencyPhone: emergency.text('phone'),
+    severelyDisabled: row['severelyDisabled'] == true,
+    disabilityDegree: degree,
+    previouslyEmployed: row['previouslyEmployed'] == true,
+    previousEmploymentUntil: row.optionalDay('previousEmploymentUntil'),
+    healthInsurance: row.text('healthInsurance'),
+    socialSecurityNumber: row.text('socialSecurityNumber'),
+    taxId: row.text('taxId'),
+    iban: row.text('iban'),
+    accountHolder: row.text('accountHolder'),
+    otherMinijob: row['otherMinijob'] == true,
+    pensionInsuranceWaiver: row['pensionInsuranceWaiver'] == true,
+  );
+}
+
+Json personnelToJson(Personnel p) => {
+  'birthName': p.birthName,
+  'gender': p.gender,
+  'maritalStatus': p.maritalStatus,
+  'birthDate': _optionalDate(p.birthDate) ?? '',
+  'birthPlace': p.birthPlace,
+  'nationality': p.nationality,
+  'street': p.street,
+  'zip': p.zip,
+  'city': p.city,
+  'privatePhone': p.privatePhone,
+  'privateEmail': p.privateEmail,
+  'emergencyContact': {
+    'name': p.emergencyName,
+    'relation': p.emergencyRelation,
+    'phone': p.emergencyPhone,
+  },
+  'severelyDisabled': p.severelyDisabled,
+  'disabilityDegree': p.severelyDisabled ? p.disabilityDegree : null,
+  'previouslyEmployed': p.previouslyEmployed,
+  'previousEmploymentUntil': p.previouslyEmployed
+      ? _optionalDate(p.previousEmploymentUntil) ?? ''
+      : '',
+  'healthInsurance': p.healthInsurance,
+  'socialSecurityNumber': p.socialSecurityNumber,
+  'taxId': p.taxId,
+  'iban': p.iban,
+  'accountHolder': p.accountHolder,
+  'otherMinijob': p.otherMinijob,
+  'pensionInsuranceWaiver': p.pensionInsuranceWaiver,
+};
 
 EmployeeWage employeeWageFromJson(Json row) => EmployeeWage(
   id: row.text('id'),
@@ -238,6 +384,8 @@ Json employeeToJson(Employee employee) => {
   'lastName': employee.lastName,
   'email': employee.email,
   'employmentType': employee.employmentType,
+  'honorary': employee.employmentType == 'honorary',
+  'minijob': employee.employmentType == 'minijob',
   'weeklyHours': employee.weeklyHours,
   'vacationDays': employee.vacationDays,
   'vacationCarryover': employee.vacationCarryover,
@@ -262,6 +410,9 @@ ServiceType serviceTypeFromJson(Json row) => ServiceType(
   unit: row.text('unit'),
   nextPriceCents: (row['nextPriceCents'] as num?)?.toInt(),
   nextValidFrom: row.optionalDay('nextValidFrom'),
+  perVisit: row['billingUnit'] == 'per_visit',
+  addonServiceTypeId: row['addonServiceTypeId'] as String?,
+  addonServiceTypeName: row['addonServiceTypeName'] as String?,
 );
 
 /// A price change takes effect on [validFrom] (today when omitted).
@@ -272,6 +423,8 @@ Json serviceTypeToJson(ServiceType service, DateTime? validFrom) => {
   'unit': service.unit,
   'priceCents': service.priceCents,
   'active': service.active,
+  'billingUnit': service.perVisit ? 'per_visit' : 'minutes',
+  'addonServiceTypeId': service.addonServiceTypeId,
   if (validFrom != null) 'validFrom': apiDate(validFrom),
 };
 
@@ -511,6 +664,7 @@ InvoiceLine _invoiceLineFromJson(Json line) => InvoiceLine(
   line.integer('quantityMinutes'),
   line.integer('unitPriceCents'),
   serverAmountCents: line.integer('amountCents'),
+  visits: (line['quantity'] as num?)?.toInt(),
 );
 
 BillablePreview billablePreviewFromJson(Json row) => BillablePreview(
@@ -679,6 +833,8 @@ TenantProfile tenantProfileFromJson(Json row) => TenantProfile(
   city: row.text('city'),
   phone: row.text('phone'),
   email: row.text('email'),
+  fullTimeWeeklyHours:
+      (row['fullTimeWeeklyHours'] as num?)?.toDouble() ?? defaultFullTimeHours,
 );
 
 BillingDetails billingDetailsFromJson(Json row) => BillingDetails(
@@ -708,6 +864,11 @@ TravelStatement statementFromJson(Json row) => TravelStatement(
   serverAmountCents: row.integer('totalCents'),
   status: row.text('status'),
   note: row.text('note'),
+  month: row.day('periodStart'),
+  signatureState: row.text('signatureState'),
+  signedAt: row['signedAt'] == null
+      ? null
+      : DateTime.parse(row.text('signedAt')).toLocal(),
 );
 
 UtilizationRow utilizationRowFromJson(Json row) => UtilizationRow(

@@ -4,10 +4,10 @@ Builders schreiben jeden genannten Test zuerst und sehen ihn rot, bevor sie das 
 
 ## 1. Backend
 
-- [ ] 1.1 Migration: neue Spalten an `clients`, Tabelle `client_choice_lists` mit RLS und Vorgaben je Mandant; Verifikation: Migrationstest, `TestEveryTenantTableIsTrackedOrExempt` besteht
-- [ ] 1.2 Kunden-API liest und schreibt die Felder mit Grenzen und Abhängigkeit ambulanter Dienst; Verifikation: Journey-Test `apps/api/internal/e2etest/journey_erstgespraech_test.go` zu „Erstgespräch erfassen“ und „Ambulanter Dienst ohne Namen“, API-Integrationstest zu „Ungültige Rechnungs-E-Mail“
-- [ ] 1.3 Routen für die Auswahllisten mit `kataloge.bearbeiten`; Verifikation: API-Integrationstest zu „Aufgabenliste erweitern“ und „Eintrag deaktivieren“; Test der Mandanten-Einrichtung zu „Vorgaben für neue Mandanten“
-- [ ] 1.4 Einsatzantwort der Feld-App um Wegbeschreibung, Aufgaben, Absprachen und Besonderheiten erweitern; Verifikation: Journey-Test zu „Petra sieht das Erstgespräch im Einsatz“ und „Kein Erstgespräch für Fremde“
+- [x] 1.1 Migration: neue Spalten an `clients`, Tabelle `client_choice_lists` mit RLS und Vorgaben je Mandant; Verifikation: Migrationstest, `TestEveryTenantTableIsTrackedOrExempt` besteht
+- [x] 1.2 Kunden-API liest und schreibt die Felder mit Grenzen und Abhängigkeit ambulanter Dienst; Verifikation: Journey-Test `apps/api/internal/e2etest/journey_erstgespraech_test.go` zu „Erstgespräch erfassen“ und „Ambulanter Dienst ohne Namen“, API-Integrationstest zu „Ungültige Rechnungs-E-Mail“
+- [x] 1.3 Routen für die Auswahllisten mit `kataloge.bearbeiten`; Verifikation: API-Integrationstest zu „Aufgabenliste erweitern“ und „Eintrag deaktivieren“; Test der Mandanten-Einrichtung zu „Vorgaben für neue Mandanten“
+- [x] 1.4 Einsatzantwort der Feld-App um Wegbeschreibung, Aufgaben, Absprachen und Besonderheiten erweitern; Verifikation: Journey-Test zu „Petra sieht das Erstgespräch im Einsatz“ und „Kein Erstgespräch für Fremde“
 - [ ] 1.5 Änderungsverlauf, Auskunft und Anonymisierung; Verifikation: Journey-Test zu „Änderungsverlauf“, Test der Anonymisierung zu „Löschung leert das Erstgespräch“
 
 ## 2. App

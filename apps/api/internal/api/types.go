@@ -52,6 +52,9 @@ type Tenant struct {
 	// Retention periods in years for care and billing records (#139).
 	CareRecordRetentionYears    int `json:"careRecordRetentionYears"`
 	BillingRecordRetentionYears int `json:"billingRecordRetentionYears"`
+	// FullTimeWeeklyHours decides whether an employee without the honorary or
+	// minijob flag counts as full time or part time.
+	FullTimeWeeklyHours float64 `json:"fullTimeWeeklyHours"`
 }
 
 type Payer struct {
@@ -80,6 +83,11 @@ type ServiceType struct {
 	NextValidFrom  *string `json:"nextValidFrom,omitempty"`
 	Unit           string  `json:"unit"`
 	Active         bool    `json:"active"`
+	// BillingUnit is "minutes" or "per_visit" (a flat amount per visit).
+	BillingUnit string `json:"billingUnit"`
+	// AddonServiceTypeID names the flat service every billed visit triggers.
+	AddonServiceTypeID   *string `json:"addonServiceTypeId,omitempty"`
+	AddonServiceTypeName *string `json:"addonServiceTypeName,omitempty"`
 }
 
 type Qualification struct {
@@ -109,6 +117,8 @@ type Employee struct {
 	Email             string          `json:"email"`
 	Phone             string          `json:"phone"`
 	EmploymentType    string          `json:"employmentType"`
+	Honorary          bool            `json:"honorary"`
+	Minijob           bool            `json:"minijob"`
 	WeeklyHours       float64         `json:"weeklyHours"`
 	VacationDays      float64         `json:"vacationDays"`
 	VacationCarryover float64         `json:"vacationCarryover"`
@@ -125,14 +135,20 @@ type Employee struct {
 	ContractEnd       *time.Time      `json:"contractEnd"`
 	// CurrentWage is only set for callers with verguetung.lesen: the wage valid
 	// today, or null without one. Everyone else gets no key at all.
-	CurrentWage  json.RawMessage `json:"currentWage,omitempty"`
-	Active       bool            `json:"active"`
-	ArchivedAt   *time.Time      `json:"archivedAt"`
-	AnonymizedAt *time.Time      `json:"anonymizedAt"`
-	TargetHours  float64         `json:"targetHours"`
-	PlannedHours float64         `json:"plannedHours"`
-	ActualHours  float64         `json:"actualHours"`
-	Utilization  float64         `json:"utilization"`
+	CurrentWage json.RawMessage `json:"currentWage,omitempty"`
+	// Personnel is only set for callers with personalakte.lesen.
+	Personnel *Personnel `json:"personnel,omitempty"`
+	// DocumentReminders are the resubmissions due within 60 days or overdue, with kind
+	// and date only. MissingProofs name the kinds of proof a flag of the employee calls for.
+	DocumentReminders []DocumentReminder `json:"documentReminders,omitempty"`
+	MissingProofs     []string           `json:"missingProofs,omitempty"`
+	Active            bool               `json:"active"`
+	ArchivedAt        *time.Time         `json:"archivedAt"`
+	AnonymizedAt      *time.Time         `json:"anonymizedAt"`
+	TargetHours       float64            `json:"targetHours"`
+	PlannedHours      float64            `json:"plannedHours"`
+	ActualHours       float64            `json:"actualHours"`
+	Utilization       float64            `json:"utilization"`
 }
 
 type Client struct {
@@ -187,6 +203,9 @@ type Client struct {
 	// CareDemand is how often and how long the client is cared for; null while
 	// neither is recorded.
 	CareDemand *CareDemand `json:"careDemand"`
+	// ClientIntake is the Erstgespräch. It is nil, and so absent from the JSON,
+	// for the client's own login.
+	*ClientIntake
 }
 
 // PatternFields is the pattern of a series as the API shows it: the weekdays
@@ -403,9 +422,12 @@ type InvoiceLine struct {
 	ID              string `json:"id"`
 	Description     string `json:"description"`
 	QuantityMinutes int    `json:"quantityMinutes"`
-	UnitPriceCents  int    `json:"unitPriceCents"`
-	AmountCents     int    `json:"amountCents"`
-	LineNo          int    `json:"lineNo"`
+	// Quantity is the count of a flat line, such as visits billed with an
+	// Anfahrtspauschale; absent on lines by time.
+	Quantity       *int `json:"quantity,omitempty"`
+	UnitPriceCents int  `json:"unitPriceCents"`
+	AmountCents    int  `json:"amountCents"`
+	LineNo         int  `json:"lineNo"`
 	// Carryover marks a line that carries the rest of an earlier invoice.
 	Carryover bool `json:"carryover,omitempty"`
 }
@@ -478,6 +500,20 @@ type Visit struct {
 	employeeFirstName string
 	careHints         string
 	clientContacts    []VisitContact
+	intake            VisitIntake
+}
+
+// VisitIntake is the part of the client's Erstgespräch the field app shows
+// before a visit starts. It goes to the carer of a published visit only, with
+// the same rules as the client hints. The GP, the outpatient service, the
+// referral, the kind of insurance and the invoice e-mail never leave the office.
+type VisitIntake struct {
+	Directions  string   `json:"directions,omitempty"`
+	Tasks       []string `json:"tasks,omitempty"`
+	TasksNote   string   `json:"tasksNote,omitempty"`
+	Agreements  string   `json:"agreements,omitempty"`
+	HealthNotes []string `json:"healthNotes,omitempty"`
+	HealthNote  string   `json:"healthNote,omitempty"`
 }
 
 type Trip struct {
@@ -508,6 +544,11 @@ type TravelStatement struct {
 	ApprovedAt   *string `json:"approvedAt,omitempty"`
 	Note         string  `json:"note"`
 	Team         string  `json:"team"`
+	// SignatureState is "not_required" until the statement is approved, then
+	// "open" until the employee signs and "signed" after. The image itself
+	// is never part of the statement, only of its PDF.
+	SignatureState string  `json:"signatureState"`
+	SignedAt       *string `json:"signedAt,omitempty"`
 }
 
 type Dashboard struct {
