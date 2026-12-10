@@ -125,7 +125,8 @@ func purgeTenantDeliveries(ctx context.Context, pool *pgxpool.Pool, tenantID str
 
 // PurgeNotices deletes the notices read more than NoticeReadDays before now and
 // the unread ones created more than NoticeUnreadDays before now. It returns how
-// many it deleted.
+// many it deleted. The notice of a fixed-term question that is still open stays:
+// the question is created for a login once, and a purged notice would bring it back.
 func PurgeNotices(ctx context.Context, pool *pgxpool.Pool, now time.Time) (int, error) {
 	ids, err := TenantIDs(ctx, pool)
 	if err != nil {
@@ -134,7 +135,13 @@ func PurgeNotices(ctx context.Context, pool *pgxpool.Pool, now time.Time) (int, 
 	total := 0
 	for _, id := range ids {
 		err := InTenant(ctx, pool, id, jobRetention, func(tx pgx.Tx) error {
-			n, err := exec(ctx, tx, `DELETE FROM notices WHERE tenant_id=$1 AND (read_at < $2 OR created_at < $3)`,
+			n, err := exec(ctx, tx, `
+				DELETE FROM notices n WHERE n.tenant_id=$1 AND (n.read_at < $2 OR n.created_at < $3)
+				AND NOT (n.kind='contract_decision_due' AND EXISTS (
+					SELECT 1 FROM employees e WHERE e.tenant_id=n.tenant_id AND e.id=n.employee_id AND e.contract_end=n.contract_end
+					AND e.active AND e.archived_at IS NULL AND (e.exit_date IS NULL OR e.exit_date > e.contract_end)
+					AND NOT EXISTS (SELECT 1 FROM employee_contract_decisions d
+					                WHERE d.tenant_id=e.tenant_id AND d.employee_id=e.id AND d.contract_end=e.contract_end)))`,
 				id, now.AddDate(0, 0, -NoticeReadDays), now.AddDate(0, 0, -NoticeUnreadDays))
 			total += n
 			return err

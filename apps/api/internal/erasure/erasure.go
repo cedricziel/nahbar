@@ -287,8 +287,9 @@ func deleteNotices(tenantID string, p Plan) stmt {
 			AND (n.visit_id IN (SELECT id FROM visits WHERE tenant_id=$1 AND client_id=$2)
 			  OR n.user_id IN (SELECT id FROM users WHERE tenant_id=$1 AND client_id=$2))`, tenantID, p.ID)
 	}
+	// The reminder to decide on a fixed term names the employee for the office logins.
 	return q(`DELETE FROM notices n WHERE n.tenant_id=$1
-		AND n.user_id IN (SELECT id FROM users WHERE tenant_id=$1 AND employee_id=$2)`, tenantID, p.ID)
+		AND (n.employee_id=$2 OR n.user_id IN (SELECT id FROM users WHERE tenant_id=$1 AND employee_id=$2))`, tenantID, p.ID)
 }
 
 // scrubAbsenceAudit empties the data copies of the audit entries of the
@@ -367,11 +368,13 @@ func archive(ctx context.Context, db DB, tenantID string, p Plan, now time.Time)
 		q(`DELETE FROM employee_personnel WHERE tenant_id=$1 AND employee_id=$2`, tenantID, p.ID),
 		// Nor do the documents: driving licence, police certificate, identity card and proofs of disability.
 		q(`DELETE FROM employee_documents WHERE tenant_id=$1 AND employee_id=$2`, tenantID, p.ID),
+		// Nor the decisions on the fixed term, which name the contract end.
+		q(`DELETE FROM employee_contract_decisions WHERE tenant_id=$1 AND employee_id=$2`, tenantID, p.ID),
 		deleteNotices(tenantID, p),
 		q(`SELECT erase_logins(NULL, $1::uuid)`, p.ID),
 		rows.scrub(tenantID, "employee", "email", "phone", "qualifications", "contract_end"),
 		rows.scrub(tenantID, "absence", "note"),
-	}, append(rows.forget(tenantID, "employee_wage", "employee_personnel", "employee_document"), rows.loginsErased(tenantID)...)...)...)
+	}, append(rows.forget(tenantID, "employee_wage", "employee_personnel", "employee_document", "employee_contract_decision"), rows.loginsErased(tenantID)...)...)...)
 }
 
 func eraseCareRecords(ctx context.Context, db DB, tenantID string, p Plan, now time.Time) error {
