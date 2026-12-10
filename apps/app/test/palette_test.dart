@@ -86,7 +86,7 @@ void main() {
     await press(tester, LogicalKeyboardKey.enter);
 
     expect(find.byType(PalettePanel), findsNothing);
-    expect(locationOf(router), '/termine');
+    expect(locationOf(router), '/clients');
   });
 
   testWidgets('Home and End jump to the first and last entry', (tester) async {
@@ -104,7 +104,7 @@ void main() {
     await press(tester, LogicalKeyboardKey.end);
     await press(tester, LogicalKeyboardKey.enter);
 
-    expect(locationOf(router), '/assistant');
+    expect(locationOf(router), '/settings');
 
     await openPaletteIn(tester);
     await press(tester, LogicalKeyboardKey.end);
@@ -112,7 +112,7 @@ void main() {
     await press(tester, LogicalKeyboardKey.enter);
 
     // The page opened first now heads the recents.
-    expect(locationOf(router), '/assistant');
+    expect(locationOf(router), '/settings');
     expect(find.byType(PalettePanel), findsNothing);
   });
 

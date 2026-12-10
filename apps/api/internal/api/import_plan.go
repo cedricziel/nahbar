@@ -115,12 +115,9 @@ type plannedAssignment struct {
 // the file are caught before anything is written.
 type plannedSlot struct {
 	employeeID string
-	weekday    int
 	start, end string
-	from, to   *time.Time
+	pattern    seriesPattern
 	row        int
-	interval   int
-	anchor     time.Time
 }
 
 type importPlan struct {
@@ -191,6 +188,10 @@ func importReason(field, code string) string {
 		return "Wert außerhalb des erlaubten Bereichs"
 	case "before_start":
 		return "Liegt vor dem Eintrittsdatum"
+	case "future":
+		if field == "birthDate" {
+			return futureBirthDateMessage
+		}
 	case "invalid":
 		switch field {
 		case "email":
@@ -722,13 +723,12 @@ func (p *importPlan) planAssignment(r *http.Request, row importRow) {
 	if clientID == "" || employeeID == "" || serviceID == "" || req.Weekday == 0 || req.StartTime == "" || req.EndTime == "" || req.ValidFrom == "" {
 		return
 	}
-	interval, anchor, _ := req.rhythm()
-	if p.slotOverlaps(req, interval, anchor) {
+	pattern, _ := req.pattern()
+	if p.slotOverlaps(req, pattern) {
 		p.addIssue(row.Number, p.kind.column(p.mapping, "employee"), "Mitarbeiter:in hat bereits einen überschneidenden Einsatz in der Datei")
 	}
-	p.slots = append(p.slots, plannedSlot{employeeID: employeeID, weekday: req.Weekday, start: req.StartTime,
-		end: req.EndTime, from: parseDatePtr(req.ValidFrom), to: parseDatePtr(derefString(req.ValidTo)), row: row.Number,
-		interval: interval, anchor: anchor})
+	p.slots = append(p.slots, plannedSlot{employeeID: employeeID, start: req.StartTime, end: req.EndTime,
+		pattern: pattern, row: row.Number})
 	conflicts, _, err := s.validateAssignment(r, req, "")
 	if err != nil {
 		p.addIssue(row.Number, p.kind.column(p.mapping, "employee"), "Konfliktprüfung fehlgeschlagen")
@@ -790,37 +790,16 @@ func conflictColumn(conflict string) string {
 	return "employee"
 }
 
-func (p *importPlan) slotOverlaps(req assignmentRequest, interval int, anchor time.Time) bool {
-	from, to := parseDatePtr(req.ValidFrom), parseDatePtr(derefString(req.ValidTo))
+func (p *importPlan) slotOverlaps(req assignmentRequest, pattern seriesPattern) bool {
 	for _, slot := range p.slots {
-		if slot.employeeID != req.EmployeeID || slot.weekday != req.Weekday {
+		if slot.employeeID != req.EmployeeID || slot.start >= req.EndTime || slot.end <= req.StartTime {
 			continue
 		}
-		if slot.start >= req.EndTime || slot.end <= req.StartTime {
-			continue
+		if _, shared := firstSharedDay(pattern, slot.pattern); shared {
+			return true
 		}
-		if !rangesOverlap(from, to, slot.from, slot.to) {
-			continue
-		}
-		if !seriesShareWeeks(interval, anchor, slot.interval, slot.anchor) {
-			continue
-		}
-		return true
 	}
 	return false
-}
-
-func rangesOverlap(aFrom, aTo, bFrom, bTo *time.Time) bool {
-	if aFrom == nil || bFrom == nil {
-		return true
-	}
-	if aTo != nil && aTo.Before(*bFrom) {
-		return false
-	}
-	if bTo != nil && bTo.Before(*aFrom) {
-		return false
-	}
-	return true
 }
 
 func parseDatePtr(value string) *time.Time {

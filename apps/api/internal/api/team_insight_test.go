@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"testing"
+	"time"
 )
 
 // Spec: teamuebergreifende-einsicht. A team lead reads every team and changes
@@ -68,7 +69,11 @@ func TestTeamLeadReadsVisitsOfAllTeams(t *testing.T) {
 	}
 	e.expect(t, 200, "GET", "/api/v1/visits/"+ownVisit, lead, nil)
 
-	e.exec(t, `INSERT INTO work_days (tenant_id, employee_id, started_at, ended_at, start_place) VALUES ($1,$2,now() - interval '2 hours', now() - interval '1 hour', 'home')`, fx.ID, fx.teamBEmployee)
+	// The list covers today: start in its first minutes so the test also holds
+	// shortly after midnight.
+	today := time.Now().In(time.Local)
+	dayStart := time.Date(today.Year(), today.Month(), today.Day(), 0, 1, 0, 0, time.Local)
+	e.exec(t, `INSERT INTO work_days (tenant_id, employee_id, started_at, ended_at, start_place) VALUES ($1,$2,$3,$3::timestamptz + interval '1 minute','home')`, fx.ID, fx.teamBEmployee, dayStart)
 	if got := idsOf(t, e.expect(t, 200, "GET", "/api/v1/work-days", lead, nil), "items", "employeeId"); !slices.Contains(got, fx.teamBEmployee) {
 		t.Fatalf("work days %v lack Team B", got)
 	}
