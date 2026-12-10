@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'api_client.dart';
 import 'app_state.dart';
+import 'buttons.dart';
 import 'download.dart';
 import 'models.dart';
 import 'theme.dart';
@@ -938,7 +939,7 @@ class LoadError extends StatelessWidget {
         Text(message, textAlign: TextAlign.center, style: context.smallText),
       ],
       const SizedBox(height: 10),
-      OutlinedButton(onPressed: onRetry, child: const Text('Erneut versuchen')),
+      AppButton.secondary(label: 'Erneut versuchen', onPressed: onRetry),
     ],
   );
 }
@@ -1069,15 +1070,15 @@ class ExportButton extends StatelessWidget {
     final make = file;
     final load = fetch;
     final saver = save ?? (state ?? appState).saveFile;
-    return OutlinedButton.icon(
+    return AppButton.secondary(
       onPressed: make == null && load == null
           ? null
           : () => runApiAction(
               context,
               () async => saver(load == null ? make!() : await load()),
             ),
-      icon: const Icon(Icons.file_download_outlined, size: AppIconSize.sm),
-      label: Text(label),
+      icon: Icons.file_download_outlined,
+      label: label,
     );
   }
 }
@@ -1120,13 +1121,13 @@ Future<bool> confirmAction(
           child: content ?? Text(message ?? ''),
         ),
         actions: [
-          TextButton(
+          AppButton.tertiary(
+            label: cancelLabel,
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: Text(cancelLabel),
           ),
-          FilledButton(
+          AppButton.primary(
+            label: confirmLabel,
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(confirmLabel),
           ),
         ],
       ),

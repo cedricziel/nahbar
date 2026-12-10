@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'buttons.dart';
 import 'models.dart';
 import 'planning_board_model.dart';
 import 'theme.dart';
@@ -150,10 +151,11 @@ class DemandCard extends StatelessWidget {
           ],
           if (!card.draggable && onPlan != null) ...[
             const SizedBox(height: AppSpacing.sm),
-            OutlinedButton(
+            AppButton.secondary(
               key: Key('plan-${demand.slotId}'),
+              label: 'Einplanen',
               onPressed: onPlan,
-              child: const Text('Einplanen'),
+              size: ButtonSize.small,
             ),
           ],
         ],
@@ -776,21 +778,20 @@ class DropBar extends StatelessWidget {
             spacing: AppSpacing.sm,
             runSpacing: AppSpacing.sm,
             children: [
-              FilledButton(
+              AppButton.primary(
                 key: const Key('drop-confirm'),
-                onPressed: blocked || checking || saving ? null : onConfirm,
-                child: Text(
-                  saving
-                      ? 'Wird angelegt …'
-                      : warnings.isEmpty
-                      ? 'Anlegen'
-                      : 'Trotzdem anlegen',
-                ),
+                label: saving
+                    ? 'Wird angelegt …'
+                    : warnings.isEmpty
+                    ? 'Anlegen'
+                    : 'Trotzdem anlegen',
+                onPressed: blocked || checking ? null : onConfirm,
+                busy: saving,
               ),
-              OutlinedButton(
+              AppButton.secondary(
                 key: const Key('drop-cancel'),
+                label: 'Abbrechen',
                 onPressed: saving ? null : onCancel,
-                child: const Text('Abbrechen'),
               ),
             ],
           ),

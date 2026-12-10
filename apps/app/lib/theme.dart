@@ -475,8 +475,9 @@ abstract final class AppControlHeight {
 }
 
 /// Measurements of one button size: the height floor, the side padding of a
-/// filled or outlined button and of a text button, the label size and the
-/// glyph size. [AppButton] and [AppIconButton] pick one by `ButtonSize`.
+/// filled or outlined button and of a text button, the label size, the icon
+/// beside a label and the glyph of an icon-only button. [AppButton] and
+/// [AppIconButton] pick one by `ButtonSize`.
 class AppButtonMetrics {
   const AppButtonMetrics({
     required this.minHeight,
@@ -484,6 +485,7 @@ class AppButtonMetrics {
     required this.textPadding,
     required this.fontSize,
     required this.iconSize,
+    required this.glyphSize,
   });
 
   final double minHeight;
@@ -491,6 +493,7 @@ class AppButtonMetrics {
   final double textPadding;
   final double fontSize;
   final double iconSize;
+  final double glyphSize;
 
   /// A button never gets narrower than this, whatever its label.
   static const minWidth = 64.0;
@@ -508,6 +511,7 @@ abstract final class AppButtonSize {
     textPadding: AppSpacing.sm,
     fontSize: 13,
     iconSize: AppIconSize.sm,
+    glyphSize: AppIconSize.lg,
   );
   static const medium = AppButtonMetrics(
     minHeight: 40,
@@ -515,6 +519,7 @@ abstract final class AppButtonSize {
     textPadding: AppSpacing.md,
     fontSize: 14,
     iconSize: AppIconSize.md,
+    glyphSize: AppIconSize.xl,
   );
   static const large = AppButtonMetrics(
     minHeight: 48,
@@ -522,6 +527,7 @@ abstract final class AppButtonSize {
     textPadding: AppSpacing.lg,
     fontSize: 15,
     iconSize: AppIconSize.lg,
+    glyphSize: AppIconSize.xl,
   );
 }
 

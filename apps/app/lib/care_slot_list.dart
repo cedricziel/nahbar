@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'app_state.dart';
+import 'buttons.dart';
 import 'care_demand_model.dart';
 import 'models.dart';
 import 'screens/care_demand_dialog.dart';
@@ -29,11 +30,11 @@ class CareSlotList extends StatelessWidget {
             value: client.careDemand?.label ?? const CareDemand().label,
             icon: Icons.schedule_outlined,
             trailing: canEdit
-                ? IconButton(
+                ? AppIconButton(
                     tooltip: 'Betreuungsbedarf bearbeiten',
-                    visualDensity: VisualDensity.compact,
+                    size: ButtonSize.small,
                     onPressed: () => showCareDemandDialog(context, client),
-                    icon: const Icon(Icons.edit_outlined, size: AppIconSize.sm),
+                    icon: Icons.edit_outlined,
                   )
                 : null,
           ),
@@ -72,10 +73,11 @@ class CareSlotList extends StatelessWidget {
 
   Widget _addButton(BuildContext context) => Align(
     alignment: Alignment.centerLeft,
-    child: TextButton.icon(
+    child: AppButton.tertiary(
       onPressed: () => showCareDemandDialog(context, client, add: true),
-      icon: const Icon(Icons.add, size: AppIconSize.sm),
-      label: const Text('Einsatz hinzufügen'),
+      icon: Icons.add,
+      label: 'Einsatz hinzufügen',
+      size: ButtonSize.small,
     ),
   );
 

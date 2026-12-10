@@ -349,7 +349,7 @@ void main() {
         );
         expect(
           tester.widget<Icon>(find.byIcon(Icons.delete)).size,
-          AppButtonSize.medium.iconSize,
+          AppButtonSize.medium.glyphSize,
         );
         final colour = IconTheme.of(tester.element(find.byIcon(Icons.delete)))
             .color;
