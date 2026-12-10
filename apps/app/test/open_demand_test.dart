@@ -488,7 +488,7 @@ void main() {
       expect(lines.first, contains('Leistungsart'));
       expect(
         lines[1],
-        startsWith('Renate Lange;Essen;wöchentlich 2x;Alltagsbegleitung;'),
+        startsWith('Renate Lange;Essen;;;;0;wöchentlich 2x;Alltagsbegleitung;'),
       );
     });
 
@@ -510,6 +510,95 @@ void main() {
 
         expect(find.text('Alltagsbegleitung'), findsOneWidget);
       });
+    }
+
+    OpenDemand slot(
+      String client,
+      String label, {
+      String? from,
+      String? to,
+      String? carer,
+      int unassigned = 0,
+    }) => OpenDemand(
+      clientId: 'c-$client',
+      clientName: client,
+      city: 'Essen',
+      demand: const CareDemand(
+        pattern: 'daily',
+        dailyKind: 'every_n',
+        intervalDays: 1,
+        minutes: 45,
+      ),
+      neededVisits: 7,
+      plannedVisits: 0,
+      neededMinutes: 315,
+      plannedMinutes: 0,
+      slotId: 's-$client-$label',
+      slotLabel: label,
+      timeFrom: from,
+      timeTo: to,
+      employeeId: carer == null ? null : 'e-$carer',
+      employeeName: carer,
+      unassignedSeries: unassigned,
+    );
+
+    // Story: betreuungsbedarf: Nach Stammkraft filtern und exportieren
+    for (final width in [320.0, 1280.0]) {
+      testWidgets(
+        '${width.toInt()} px filters by regular carer and exports the '
+        'filtered Einsätze',
+        (tester) async {
+          final saved = <Download>[];
+          await pump(tester, width, [
+            slot(
+              'Werner Müller',
+              'morgens',
+              from: '08:00',
+              carer: 'Petra Kaiser',
+            ),
+            slot(
+              'Werner Müller',
+              'abends',
+              from: '17:30',
+              to: '19:00',
+              unassigned: 1,
+            ),
+            slot(
+              'Renate Lange',
+              'morgens',
+              from: '09:00',
+              carer: 'Kathrin Voss',
+            ),
+          ], saved: saved);
+
+          expect(find.text('morgens'), findsNWidgets(2));
+          expect(find.text('ab 08:00'), findsOneWidget);
+          expect(find.text('17:30–19:00'), findsOneWidget);
+          expect(find.text('1 Serie ohne Einsatz'), findsOneWidget);
+          expect(find.text('Gesamt: 2 Kunden · 3 Einsätze'), findsOneWidget);
+
+          await searchAndSelect(
+            tester,
+            find.descendant(
+              of: find.byKey(const ValueKey('carer')),
+              matching: find.byType(TextField),
+            ),
+            'Petra Kaiser',
+          );
+
+          expect(find.text('Renate Lange'), findsNothing);
+          expect(find.text('abends'), findsNothing);
+          expect(find.text('Gesamt: 1 Kunden'), findsOneWidget);
+          await tester.tap(find.text('Export'));
+          await tester.pumpAndSettle();
+          final lines = csvLines(saved.single);
+          expect(lines, hasLength(2));
+          expect(
+            lines[1],
+            startsWith('Werner Müller;Essen;morgens;ab 08:00;Petra Kaiser;0;'),
+          );
+        },
+      );
     }
 
     testWidgets('shows the empty state', (tester) async {
@@ -546,16 +635,20 @@ void main() {
       final lines = csvLines(file);
       expect(
         lines.first,
-        startsWith('Kunde;Ort;Rhythmus;Leistungsart;Dauer je Besuch (Min.)'),
+        startsWith(
+          'Kunde;Ort;Einsatz;Zeit;Stammkraft;Serien ohne Einsatz;Rhythmus;Leistungsart;Dauer je Besuch (Min.)',
+        ),
       );
       expect(lines, hasLength(4));
       expect(
         lines[1],
-        startsWith('Hans Becker;Düsseldorf;14-tägig;Nicht erfasst;;1;0,0;0,5;'),
+        startsWith(
+          'Hans Becker;Düsseldorf;;;;0;14-tägig;Nicht erfasst;;1;0,0;0,5;',
+        ),
       );
       expect(
         lines[3],
-        'Renate Lange;Essen;wöchentlich 2x;Nicht erfasst;90;1;1,0;2,0;90,0;180,0;1,0;90,0',
+        'Renate Lange;Essen;;;;0;wöchentlich 2x;Nicht erfasst;90;1;1,0;2,0;90,0;180,0;1,0;90,0',
       );
     });
   });

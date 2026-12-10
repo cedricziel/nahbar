@@ -200,6 +200,7 @@ GoRouter createRouter(String initialLocation) => GoRouter(
           builder: (_, state) => CareDemandPlanPage(
             key: ValueKey(state.uri.query),
             clientId: state.pathParameters['clientId']!,
+            slotId: state.uri.queryParameters['slot'],
             initialWeek: _weekOf(state.uri.queryParameters['week']),
           ),
         ),

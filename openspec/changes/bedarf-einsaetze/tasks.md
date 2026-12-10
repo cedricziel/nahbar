@@ -25,13 +25,13 @@ Unverändert grün bleiben müssen die Story-Tests der Anforderung „Bedarf in 
 
 ## 3. App
 
-- [ ] 3.1 Kundenseite: Einsatzliste mit Hinzufügen, Bearbeiten und Entfernen; ein Einsatz ohne Bezeichnung, Zeit und Stammkraft wird wie bisher angezeigt; Verifikation: Widget-Test für beide Darstellungen
-- [ ] 3.2 Bedarf-Dialog je Einsatz mit Bezeichnung, Zeit und Stammkraft über `SearchSelect<T>`; Verifikation: Widget-Test bei 320 px und 1280 px, `design_system_lint_test.dart` bleibt im Budget
-- [ ] 3.3 Offener Bedarf: Spalten „Einsatz“, „Zeit“, „Stammkraft“, Hinweis „Serien ohne Einsatz“, Stammkraft-Filter, Export; Einplanen mit Vorauswahl; Verifikation: Widget-Test der Tabelle und des Exports
-- [ ] 3.4 Serien-Dialog: Auswahl „Einsatz“ bei Kunden mit mehreren Einsätzen; Verifikation: Widget-Test
+- [x] 3.1 Kundenseite: Einsatzliste mit Hinzufügen, Bearbeiten und Entfernen; ein Einsatz ohne Bezeichnung, Zeit und Stammkraft wird wie bisher angezeigt; Verifikation: Widget-Test für beide Darstellungen
+- [x] 3.2 Bedarf-Dialog je Einsatz mit Bezeichnung, Zeit und Stammkraft über `SearchSelect<T>`; Verifikation: Widget-Test bei 320 px und 1280 px, `design_system_lint_test.dart` bleibt im Budget
+- [x] 3.3 Offener Bedarf: Spalten „Einsatz“, „Zeit“, „Stammkraft“, Hinweis „Serien ohne Einsatz“, Stammkraft-Filter, Export; Einplanen mit Vorauswahl; Verifikation: Widget-Test der Tabelle und des Exports
+- [x] 3.4 Serien-Dialog: Auswahl „Einsatz“ bei Kunden mit mehreren Einsätzen; Verifikation: Widget-Test
 
 ## 4. Verifikation und Auslieferung
 
 - [x] 4.1 Journey-Test `TestJourneyBedarfEinsaetze` in `apps/api/internal/e2etest/journey_bedarf_einsaetze_test.go`; Story-Tests ohne `pending`; Verifikation: beide laufen in CI grün
-- [ ] 4.2 `verify`-Skill, `flutter analyze --no-fatal-infos`, `flutter test`, `openspec validate --all`; Verifikation: alle grün, `make score-ratchet` besteht
+- [x] 4.2 `verify`-Skill, `flutter analyze --no-fatal-infos`, `flutter test`, `openspec validate --all`; Verifikation: alle grün, `make score-ratchet` besteht
 - [ ] 4.3 Deploy nach Hive (Orchestrator) und URL melden; Verifikation: nächtliche Sicherung vor dem Deploy vorhanden, `/readyz` der neuen Version antwortet, ein Bestandskunde zeigt auf Hive seinen Bedarf als „Einsatz 1“ unverändert

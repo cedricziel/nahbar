@@ -179,3 +179,124 @@ class CareDemand {
     skipHolidays,
   );
 }
+
+/// Most slots ("Einsätze") a client can have.
+const maxCareSlots = 4;
+
+/// One Einsatz of a client's care demand: a demand of its own with a label,
+/// an optional start time or time window and a regular carer (Stammkraft).
+/// A client with one slot without label, time and carer looks as before.
+class CareSlot {
+  const CareSlot({
+    this.id = '',
+    this.position = 1,
+    this.label = '',
+    this.demand = const CareDemand(),
+    this.timeFrom,
+    this.timeTo,
+    this.employeeId,
+    this.employeeName,
+    this.employeeActive = true,
+  });
+
+  /// Empty for a slot that is not stored yet.
+  final String id;
+  final int position;
+  final String label;
+  final CareDemand demand;
+
+  /// `HH:MM`; with [timeTo] a window, alone the start time. Null for none.
+  final String? timeFrom;
+  final String? timeTo;
+  final String? employeeId;
+  final String? employeeName;
+  final bool employeeActive;
+
+  /// The label, or "Einsatz 2" while none is set.
+  String get displayLabel => label.isEmpty ? 'Einsatz $position' : label;
+
+  /// "ab 08:00", "17:30–19:00", or null without a time.
+  String? get timeLabel => timeLabelOf(timeFrom, timeTo);
+
+  /// "Petra Kaiser", with "(ausgeschieden)" once the carer left.
+  String? get employeeLabel => employeeName == null
+      ? null
+      : employeeActive
+      ? employeeName
+      : '$employeeName (ausgeschieden)';
+
+  /// Whether the slot says nothing beyond its demand: no label of its own, no
+  /// time, no regular carer. The client page then shows it like a plain demand.
+  bool get isPlain =>
+      (label.isEmpty || label == 'Einsatz $position') &&
+      timeFrom == null &&
+      timeTo == null &&
+      employeeId == null;
+
+  /// What the client page shows: the demand plus time and regular carer.
+  String get summary {
+    final extras = [
+      ?timeLabel,
+      if (employeeLabel != null) 'Stammkraft $employeeLabel',
+    ];
+    return [demand.label, ...extras].join(', ');
+  }
+
+  CareSlot copyWith({
+    String? label,
+    CareDemand? demand,
+    Object? timeFrom = _keep,
+    Object? timeTo = _keep,
+    Object? employeeId = _keep,
+    Object? employeeName = _keep,
+  }) => CareSlot(
+    id: id,
+    position: position,
+    label: label ?? this.label,
+    demand: demand ?? this.demand,
+    timeFrom: identical(timeFrom, _keep) ? this.timeFrom : timeFrom as String?,
+    timeTo: identical(timeTo, _keep) ? this.timeTo : timeTo as String?,
+    employeeId: identical(employeeId, _keep)
+        ? this.employeeId
+        : employeeId as String?,
+    employeeName: identical(employeeName, _keep)
+        ? this.employeeName
+        : employeeName as String?,
+    employeeActive: employeeActive,
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      other is CareSlot &&
+      other.id == id &&
+      other.position == position &&
+      other.label == label &&
+      other.demand == demand &&
+      other.timeFrom == timeFrom &&
+      other.timeTo == timeTo &&
+      other.employeeId == employeeId &&
+      other.employeeName == employeeName &&
+      other.employeeActive == employeeActive;
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    position,
+    label,
+    demand,
+    timeFrom,
+    timeTo,
+    employeeId,
+    employeeName,
+    employeeActive,
+  );
+}
+
+const Object _keep = Object();
+
+/// "ab 08:00" for a start time, "17:30–19:00" for a window, else null.
+String? timeLabelOf(String? from, String? to) => from == null
+    ? null
+    : to == null
+    ? 'ab $from'
+    : '$from–$to';

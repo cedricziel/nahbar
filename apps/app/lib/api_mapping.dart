@@ -83,6 +83,7 @@ Client clientFromJson(Json row) => Client(
   excludedEmployeeIds: _stringList(row['excludedEmployeeIds']),
   contacts: row.rows('contacts').map(_contactFromJson).toList(),
   careDemand: careDemandFromJson(row['careDemand']),
+  careSlots: row.rows('careSlots').map(careSlotFromJson).toList(),
   reliefInUse: row['reliefInUse'] as bool?,
   reliefEntitlementCents: (row['reliefEntitlementCents'] as num?)?.toInt(),
   intake: ClientIntake.fromJson(row),
@@ -118,6 +119,29 @@ CareDemand? careDemandFromJson(Object? value) {
   return demand.isEmpty ? null : demand;
 }
 
+/// One Einsatz of a client answer: the demand fields plus label, time and
+/// regular carer.
+CareSlot careSlotFromJson(Json row) => CareSlot(
+  id: row.text('id'),
+  position: row.integer('position') == 0 ? 1 : row.integer('position'),
+  label: row.text('label'),
+  demand: careDemandFromJson(row) ?? const CareDemand(),
+  timeFrom: row.optionalText('timeFrom'),
+  timeTo: row.optionalText('timeTo'),
+  employeeId: row.optionalText('employeeId'),
+  employeeName: row.optionalText('employeeName'),
+  employeeActive: row['employeeActive'] != false,
+);
+
+/// The body that creates or changes an Einsatz.
+Json careSlotToJson(CareSlot slot) => {
+  ...careDemandToJson(slot.demand),
+  'label': slot.label,
+  'timeFrom': slot.timeFrom,
+  'timeTo': slot.timeTo,
+  'employeeId': slot.employeeId,
+};
+
 /// One row of the open care demand answer.
 OpenDemand openDemandFromJson(Json row) => OpenDemand(
   clientId: row.text('clientId'),
@@ -139,6 +163,16 @@ OpenDemand openDemandFromJson(Json row) => OpenDemand(
     skipHolidays: row['skipHolidays'] == true,
   ),
   incompletePairs: row.integer('incompletePairs'),
+  slotId: row.optionalText('slotId'),
+  slotLabel: row.text('slotLabel'),
+  timeFrom: row.optionalText('timeFrom'),
+  timeTo: row.optionalText('timeTo'),
+  employeeId: row.optionalText('employeeId'),
+  employeeName: row.optionalText('employeeName'),
+  employeeActive: row['employeeActive'] != false,
+  unassignedSeries: row.integer('unassignedSeries'),
+  lat: (row['lat'] as num?)?.toDouble(),
+  lng: (row['lng'] as num?)?.toDouble(),
   neededVisits: row.decimal('neededVisitsPerWeek'),
   plannedVisits: row.decimal('plannedVisitsPerWeek'),
   neededMinutes: (row['neededMinutesPerWeek'] as num?)?.toDouble(),
@@ -474,6 +508,7 @@ Json payerToJson(Payer payer) => {
 
 Assignment assignmentFromJson(Json row, {int color = 0xFF0F766E}) => Assignment(
   id: row.text('id'),
+  careSlotId: row.optionalText('careSlotId'),
   clientId: row.text('clientId'),
   clientName: row.text('clientName'),
   employeeId: row.text('employeeId'),
@@ -533,6 +568,9 @@ SubstituteSuggestions substituteSuggestionsFromJson(Json row) =>
           ),
       ],
       hint: row.text('hint'),
+      preselectedEmployeeId: row.optionalText('preselectedEmployeeId'),
+      preselectHint: row.text('preselectHint'),
+      warnings: _stringList(row['warnings']),
     );
 
 List<String> _stringList(Object? raw) => raw is List
@@ -582,6 +620,7 @@ Json assignmentToJson(
   'clientId': assignment.clientId,
   'employeeId': assignment.employeeId,
   'secondEmployeeId': ?secondEmployeeId,
+  'careSlotId': ?assignment.careSlotId,
   'serviceTypeId': assignment.serviceTypeId,
   'weekday': assignment.weekday,
   'startTime': assignment.start,

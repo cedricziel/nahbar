@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../app_state.dart';
 import '../care_demand_model.dart';
+import '../date_time_fields.dart';
 import '../models.dart';
 import '../search_select.dart';
 import '../series_pattern.dart';
@@ -266,19 +267,172 @@ class CareDemandDraft {
   ];
 }
 
-/// Edit the care demand of [client] on its own, which a team lead may do
-/// without editing the other client data.
-Future<bool> showCareDemandDialog(BuildContext context, Client client) async {
+const careSlotLabelMessage =
+    'Die Bezeichnung darf höchstens $maxCareSlotLabel Zeichen lang sein.';
+const careSlotWindowMessage = 'Das Zeitfenster muss vor seinem Ende beginnen';
+const maxCareSlotLabel = 40;
+
+String _clock(TimeOfDay time) =>
+    timeDe(DateTime(0, 1, 1, time.hour, time.minute));
+
+TimeOfDay? _parseClock(String? text) {
+  final parts = text?.split(':');
+  if (parts == null || parts.length != 2) return null;
+  final hour = int.tryParse(parts[0]);
+  final minute = int.tryParse(parts[1]);
+  return hour == null || minute == null
+      ? null
+      : TimeOfDay(hour: hour, minute: minute);
+}
+
+/// The fields of one Einsatz: its label, the demand ([demand] is the
+/// [CareDemandDraft] it owns), a start time or time window and the regular
+/// carer (Stammkraft). A widget owns an instance and calls [dispose].
+class CareSlotDraft {
+  CareSlotDraft(this.slot)
+    : demand = CareDemandDraft(slot.demand.isEmpty ? null : slot.demand),
+      label = TextEditingController(text: slot.label),
+      timeFrom = _parseClock(slot.timeFrom),
+      timeTo = _parseClock(slot.timeTo),
+      employeeId = slot.employeeId;
+
+  final CareSlot slot;
+  final CareDemandDraft demand;
+  final TextEditingController label;
+  TimeOfDay? timeFrom;
+  TimeOfDay? timeTo;
+  String? employeeId;
+
+  void dispose() {
+    demand.dispose();
+    label.dispose();
+  }
+
+  Map<String, String> get problems => {
+    ...demand.problems,
+    if (label.text.trim().length > maxCareSlotLabel)
+      'careSlot.label': careSlotLabelMessage,
+    if (timeFrom != null &&
+        timeTo != null &&
+        _clock(timeFrom!).compareTo(_clock(timeTo!)) >= 0)
+      'careSlot.time': careSlotWindowMessage,
+  };
+
+  /// What the fields say, with the id and position of the slot being edited.
+  CareSlot get result {
+    final carer = appState.employees
+        .where((e) => e.id == employeeId)
+        .firstOrNull;
+    return CareSlot(
+      id: slot.id,
+      position: slot.position,
+      label: label.text.trim(),
+      demand: demand.demand ?? const CareDemand(),
+      timeFrom: timeFrom == null ? null : _clock(timeFrom!),
+      timeTo: timeFrom == null || timeTo == null ? null : _clock(timeTo!),
+      employeeId: employeeId,
+      employeeName: carer?.name ?? slot.employeeName,
+      employeeActive: carer?.active ?? slot.employeeActive,
+    );
+  }
+
+  /// The carers to choose from: the active ones and the one the Einsatz
+  /// already has, who may have left since.
+  List<Employee> get _carers => [
+    for (final e in appState.employees)
+      if (e.active || e.id == employeeId) e,
+  ];
+
+  List<Widget> fields(
+    VoidCallback changed,
+    String? Function(String field) errorFor,
+  ) => [
+    textField(
+      label,
+      'Bezeichnung (optional, z. B. „morgens“)',
+      errorText: errorFor('careSlot.label'),
+    ),
+    ...demand.fields(changed, errorFor),
+    const SizedBox(height: AppSpacing.md),
+    TimeField(
+      key: const Key('care-slot-from'),
+      label: 'Beginn (optional)',
+      value: timeFrom,
+      clearable: true,
+      emptyText: 'Keine feste Zeit',
+      onChanged: (value) {
+        timeFrom = value;
+        if (value == null) timeTo = null;
+        changed();
+      },
+    ),
+    if (timeFrom != null) ...[
+      const SizedBox(height: AppSpacing.md),
+      TimeField(
+        key: const Key('care-slot-to'),
+        label: 'Zeitfenster bis (optional)',
+        value: timeTo,
+        clearable: true,
+        emptyText: 'Nur Beginn, kein Fenster',
+        errorText: errorFor('careSlot.time'),
+        onChanged: (value) {
+          timeTo = value;
+          changed();
+        },
+      ),
+    ],
+    const SizedBox(height: AppSpacing.md),
+    SearchSelect<Employee>(
+      key: const Key('care-slot-carer'),
+      label: 'Stammkraft',
+      value: _carers.where((e) => e.id == employeeId).firstOrNull,
+      options: {
+        for (final e in _carers)
+          e: e.active ? e.name : '${e.name} (ausgeschieden)',
+      },
+      clearLabel: 'Keine Stammkraft',
+      errorText: errorFor('careSlot.employeeId'),
+      onChanged: (value) {
+        employeeId = value?.id;
+        changed();
+      },
+    ),
+  ];
+}
+
+/// Edit an Einsatz of the care demand of [client] on its own, which a team
+/// lead may do without editing the other client data. Without [slot] it adds
+/// one, or edits the only one a client with a single Einsatz has.
+Future<bool> showCareDemandDialog(
+  BuildContext context,
+  Client client, {
+  CareSlot? slot,
+  bool add = false,
+}) async {
+  final slots = client.slots;
+  final editing = add
+      ? CareSlot(position: slots.length + 1)
+      : slot ?? (slots.isEmpty ? const CareSlot() : slots.first);
   final saved = await showDialog<bool>(
     context: context,
-    builder: (_) => _CareDemandDialog(client),
+    builder: (_) => _CareDemandDialog(
+      client,
+      editing,
+      title: add
+          ? 'Einsatz hinzufügen'
+          : slots.length > 1
+          ? 'Einsatz bearbeiten'
+          : 'Betreuungsbedarf',
+    ),
   );
   return saved ?? false;
 }
 
 class _CareDemandDialog extends StatefulWidget {
-  const _CareDemandDialog(this.client);
+  const _CareDemandDialog(this.client, this.slot, {required this.title});
   final Client client;
+  final CareSlot slot;
+  final String title;
 
   @override
   State<_CareDemandDialog> createState() => _CareDemandDialogState();
@@ -286,7 +440,7 @@ class _CareDemandDialog extends StatefulWidget {
 
 class _CareDemandDialogState extends State<_CareDemandDialog>
     with SaveFlow<_CareDemandDialog> {
-  late final draft = CareDemandDraft(widget.client.careDemand);
+  late final draft = CareSlotDraft(widget.slot);
 
   @override
   void dispose() {
@@ -296,12 +450,12 @@ class _CareDemandDialogState extends State<_CareDemandDialog>
 
   Future<void> save() => submit(
     draft.problems,
-    () => appState.saveCareDemand(widget.client, draft.demand),
+    () => appState.saveCareSlot(widget.client, draft.result),
   );
 
   @override
   Widget build(BuildContext context) => FormDialog(
-    title: 'Betreuungsbedarf',
+    title: widget.title,
     saveLabel: 'Speichern',
     saving: saving,
     onSave: save,
