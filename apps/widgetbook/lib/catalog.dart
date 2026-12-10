@@ -16,6 +16,7 @@ import 'use_cases/widgets/avatar.dart';
 import 'use_cases/widgets/care_level_chip.dart';
 import 'use_cases/widgets/cell.dart';
 import 'use_cases/widgets/confirm_action.dart';
+import 'use_cases/legend/legend.dart';
 import 'use_cases/widgets/dashed_box.dart';
 import 'use_cases/widgets/empty_state.dart';
 import 'use_cases/widgets/entry_card.dart';
@@ -56,6 +57,7 @@ final List<WidgetbookNode> catalog = [
     cell(),
     confirmActionComponent(),
     dashedBox(),
+    legend(),
     entryCard(),
     exportButton(),
     infoRow(),

@@ -13,6 +13,7 @@ const shownBy = {
   'SollIstRow': 'SollIstTable',
   'QuickPick': 'QuickPickChips',
   'CareSlotDraft': 'CareSlotList',
+  'LegendEntry': 'Legend',
 };
 
 /// Fewer identifiers than this mean the table format was not recognised.
