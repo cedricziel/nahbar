@@ -172,6 +172,11 @@ void main() {
             builder: (_, state) =>
                 Text('Einsatz ${state.pathParameters['id']}'),
           ),
+          GoRoute(
+            path: '/employees/:id',
+            builder: (_, state) =>
+                Text('Mitarbeiter ${state.pathParameters['id']}'),
+          ),
           ShellRoute(
             builder: (_, state, child) =>
                 AdminShell(location: state.uri.path, child: child),
@@ -203,6 +208,26 @@ void main() {
       await tester.pumpAndSettle();
       expect(backend.sent.containsKey('POST /notices/n1/read'), isTrue);
       expect(find.text('Einsatz v1'), findsOne);
+      expect(appState.unreadNotices, isEmpty);
+    });
+
+    testWidgets('opens the employee of a fixed-term question on tap', (
+      tester,
+    ) async {
+      const text =
+          'Befristung von Sandra Hoffmeister endet am 31.01.2027: übernehmen, verlängern oder auslaufen lassen?';
+      final backend = await openShell(tester, [
+        notice('n5', text, kind: 'contract_decision_due', employeeId: 'e1'),
+      ]);
+
+      await tester.tap(find.byTooltip('Benachrichtigungen'));
+      await tester.pumpAndSettle();
+      expect(find.text('Tippen, um die Mitarbeiterseite zu öffnen'), findsOne);
+
+      await tester.tap(find.text(text));
+      await tester.pumpAndSettle();
+      expect(backend.sent.containsKey('POST /notices/n5/read'), isTrue);
+      expect(find.text('Mitarbeiter e1'), findsOne);
       expect(appState.unreadNotices, isEmpty);
     });
   });

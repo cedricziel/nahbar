@@ -423,3 +423,35 @@ func TestPurgeNoticesKeepsReadOnesThirtyDaysAndUnreadOnesNinety(t *testing.T) {
 		t.Error("a notice within its retention was deleted")
 	}
 }
+
+// A login gets the question about a fixed term once. While the question is
+// open, a purged notice would be created again, so it stays until the decision.
+func TestPurgeNoticesKeepsTheNoticeOfAnOpenContractQuestion(t *testing.T) {
+	e := newEnv(t)
+	tn := e.newTenant(t)
+	user := e.scalar(t, `INSERT INTO users (tenant_id, email, password_hash, name, role)
+		VALUES ($1,'buero@ret.test','x','Büro','office') RETURNING id::text`, tn.id)
+	e.scalar(t, `UPDATE employees SET start_date='2026-01-01', contract_end='2027-01-31' WHERE id=$1 RETURNING id::text`, tn.employee)
+	notice := e.scalar(t, `INSERT INTO notices (tenant_id, user_id, kind, text, employee_id, contract_end, created_at, read_at)
+		VALUES ($1,$2,'contract_decision_due','Befristung endet',$3,'2027-01-31',$4,$5) RETURNING id::text`,
+		tn.id, user, tn.employee, days(100), days(40))
+	exists := func() bool {
+		return e.scalar(t, `SELECT EXISTS(SELECT 1 FROM notices WHERE id=$1)::text`, notice) == "true"
+	}
+
+	if _, err := PurgeNotices(context.Background(), e.app, now); err != nil {
+		t.Fatal(err)
+	}
+	if !exists() {
+		t.Fatal("the notice of an open question was purged, so the next read would create it again")
+	}
+
+	e.scalar(t, `INSERT INTO employee_contract_decisions (tenant_id, employee_id, contract_end, decision)
+		VALUES ($1,$2,'2027-01-31','uebernehmen') RETURNING id::text`, tn.id, tn.employee)
+	if _, err := PurgeNotices(context.Background(), e.app, now); err != nil {
+		t.Fatal(err)
+	}
+	if exists() {
+		t.Error("the notice of a decided question is still there after its retention")
+	}
+}

@@ -73,6 +73,7 @@ const employeeRows = `
 	UNION ALL SELECT 'employee_wage', id::text FROM employee_wages WHERE tenant_id=$1 AND employee_id=$2
 	UNION ALL SELECT 'employee_personnel', employee_id::text FROM employee_personnel WHERE tenant_id=$1 AND employee_id=$2
 	UNION ALL SELECT 'employee_document', id::text FROM employee_documents WHERE tenant_id=$1 AND employee_id=$2
+	UNION ALL SELECT 'employee_contract_decision', id::text FROM employee_contract_decisions WHERE tenant_id=$1 AND employee_id=$2
 	UNION ALL SELECT 'user', id::text FROM users WHERE tenant_id=$1 AND employee_id=$2`
 
 // ids returns the ids of the entity, never nil so the database sees an empty array.
@@ -120,5 +121,5 @@ func (t touched) redactTripLabels(tenantID string) stmt {
 // record, whose history goes with them.
 var deletedWithRecord = map[Kind][]string{
 	Client:   {"client", "assignment", "visit", "visit_attachment", "client_document", "client_photo", "client_absence", "client_care_slot", "care_proof", "budget_adjustment", "invoice", "invoice_line"},
-	Employee: {"employee", "assignment", "visit", "visit_attachment", "absence", "trip", "travel_statement", "work_day", "employee_wage", "employee_personnel", "employee_document"},
+	Employee: {"employee", "assignment", "visit", "visit_attachment", "absence", "trip", "travel_statement", "work_day", "employee_wage", "employee_personnel", "employee_document", "employee_contract_decision"},
 }

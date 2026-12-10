@@ -16,6 +16,7 @@ type userMessage struct {
 var userMessages = map[string]userMessage{
 	"a wage needs an hourly wage or a monthly salary":                       {"", "Bitte einen Stundenlohn oder ein Monatsgehalt angeben"},
 	"not allowed to import wages":                                           {"", "Keine Berechtigung für Lohnangaben"},
+	"the contract has no open question":                                     {"no_open_question", "Zu dieser Befristung gibt es keine offene Frage."},
 	"unknown filter":                                                        {"", "Dieser Filter wird nicht unterstützt."},
 	"invalid filter value":                                                  {"", "Der Filterwert ist ungültig."},
 	"a required module is not active":                                       {"module_prerequisite_inactive", "Erst die vorausgesetzten Module einschalten."},

@@ -996,6 +996,9 @@ func (s *Server) employeeByID(r *http.Request, id string) (Employee, error) {
 	if err == nil {
 		err = s.attachDocumentInfo(r, items)
 	}
+	if err == nil {
+		err = s.attachContractDecisions(r, items)
+	}
 	return items[0], err
 }
 

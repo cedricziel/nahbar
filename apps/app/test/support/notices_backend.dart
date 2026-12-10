@@ -89,11 +89,12 @@ Map<String, dynamic> notice(
   String text, {
   bool read = false,
   String kind = 'visit_cancelled',
+  String? employeeId,
 }) => {
   'id': id,
   'kind': kind,
   'text': text,
-  'visitId': 'v1',
+  if (employeeId == null) 'visitId': 'v1' else 'employeeId': employeeId,
   'createdAt': '2026-12-01T08:00:00Z',
   if (read) 'readAt': '2026-12-01T09:00:00Z',
 };
