@@ -18,6 +18,7 @@ final _euro2 = NumberFormat.currency(
 final _date = DateFormat('dd.MM.yyyy', 'de_DE');
 final _dateShort = DateFormat('dd.MM.', 'de_DE');
 final _month = DateFormat('MMMM yyyy', 'de_DE');
+final _monthName = DateFormat('MMMM', 'de_DE');
 final _weekday = DateFormat('EEEE', 'de_DE');
 final _weekdayShort = DateFormat('EEE', 'de_DE');
 final _time = DateFormat('HH:mm', 'de_DE');
@@ -33,6 +34,9 @@ String einsaetze(int n) => n == 1 ? '1 Einsatz' : '$n Einsätze';
 String kunden(int n) => n == 1 ? '1 Kunde' : '$n Kunden';
 String dateShort(DateTime d) => _dateShort.format(d);
 String monthDe(DateTime d) => _month.format(d);
+
+/// The month's name alone, "März".
+String monthNameDe(DateTime d) => _monthName.format(d);
 String weekdayDe(DateTime d) => _weekday.format(d);
 
 /// Monday first, to index with `DateTime.weekday - 1`.
