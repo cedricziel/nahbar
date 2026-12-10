@@ -662,7 +662,7 @@ const employeeSelect = `
 	SELECT e.id::text, e.first_name, e.last_name, e.email, e.phone, e.employment_type,
 	       e.weekly_hours, e.vacation_days, e.vacation_carryover, e.qualifications::text,
 	       e.team, e.location, e.home_address, e.home_lat, e.home_lng, e.start_date, e.exit_date, e.contract_end, e.active,
-	       e.archived_at, e.anonymized_at,
+	       e.archived_at, e.anonymized_at, e.unavailable_weekdays::int[], e.planning_note, e.max_weekly_hours::float8,
 	       COALESCE((SELECT ROUND(SUM(EXTRACT(EPOCH FROM (v.planned_end-v.planned_start))/3600.0))
 	                 FROM visits v WHERE v.employee_id=e.id AND v.tenant_id=e.tenant_id
 	                 AND v.status IN ('planned','in_progress','completed')
@@ -694,6 +694,10 @@ type employeeRequest struct {
 	ExitDate          *string         `json:"exitDate"`
 	ContractEnd       *string         `json:"contractEnd"`
 	Active            bool            `json:"active"`
+	// UnavailableWeekdays, PlanningNote and MaxWeeklyHours steer the planning board.
+	UnavailableWeekdays []int    `json:"unavailableWeekdays"`
+	PlanningNote        string   `json:"planningNote"`
+	MaxWeeklyHours      *float64 `json:"maxWeeklyHours"`
 	// Personnel is applied on the stored personnel record. It never enters the audit log.
 	Personnel json.RawMessage `json:"personnel,omitempty"`
 }
@@ -819,11 +823,12 @@ func (s *Server) createEmployee(w http.ResponseWriter, r *http.Request) {
 	err = s.q(r).QueryRow(r.Context(), `
 		INSERT INTO employees (tenant_id, first_name, last_name, email, phone, employment_type, weekly_hours,
 			vacation_days, vacation_carryover, qualifications, team, location, home_address, home_lat, home_lng,
-			start_date, exit_date, contract_end, active)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19) RETURNING id::text`,
+			start_date, exit_date, contract_end, active, unavailable_weekdays, planning_note, max_weekly_hours)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22) RETURNING id::text`,
 		c.TenantID, req.FirstName, req.LastName, req.Email, req.Phone, req.EmploymentType, req.WeeklyHours,
 		req.VacationDays, req.VacationCarryover, string(quals), req.Team, req.Location, req.HomeAddress,
-		req.HomeLat, req.HomeLng, start, exit, contractEnd, req.Active).Scan(&id)
+		req.HomeLat, req.HomeLng, start, exit, contractEnd, req.Active,
+		weekdayList(req.UnavailableWeekdays), req.PlanningNote, req.MaxWeeklyHours).Scan(&id)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not create employee")
 		return
@@ -906,11 +911,13 @@ func (s *Server) updateEmployee(w http.ResponseWriter, r *http.Request) {
 	tag, err := s.q(r).Exec(r.Context(), `
 		UPDATE employees SET first_name=$1, last_name=$2, email=$3, phone=$4, employment_type=$5,
 			weekly_hours=$6, vacation_days=$7, vacation_carryover=$8, qualifications=$9, team=$10,
-			location=$11, home_address=$12, home_lat=$13, home_lng=$14, start_date=$15, exit_date=$16, contract_end=$17, active=$18
-		WHERE tenant_id=$19 AND id=$20`,
+			location=$11, home_address=$12, home_lat=$13, home_lng=$14, start_date=$15, exit_date=$16, contract_end=$17, active=$18,
+			unavailable_weekdays=$19, planning_note=$20, max_weekly_hours=$21
+		WHERE tenant_id=$22 AND id=$23`,
 		req.FirstName, req.LastName, req.Email, req.Phone, req.EmploymentType, req.WeeklyHours,
 		req.VacationDays, req.VacationCarryover, string(quals), req.Team, req.Location, req.HomeAddress,
-		req.HomeLat, req.HomeLng, start, exit, contractEnd, req.Active, c.TenantID, id)
+		req.HomeLat, req.HomeLng, start, exit, contractEnd, req.Active,
+		weekdayList(req.UnavailableWeekdays), req.PlanningNote, req.MaxWeeklyHours, c.TenantID, id)
 	if err != nil || tag.RowsAffected() == 0 {
 		fail(w, http.StatusInternalServerError, "could not update employee")
 		return
@@ -972,6 +979,7 @@ func (e Employee) request() employeeRequest {
 		VacationCarryover: e.VacationCarryover, Qualifications: e.Qualifications, Team: e.Team,
 		Location: e.Location, HomeAddress: e.HomeAddress, HomeLat: e.HomeLat, HomeLng: e.HomeLng,
 		StartDate: e.StartDate.Format(dayLayout), ExitDate: formatOptionalDate(e.ExitDate), ContractEnd: formatOptionalDate(e.ContractEnd), Active: e.Active,
+		UnavailableWeekdays: e.UnavailableWeekdays, PlanningNote: e.PlanningNote, MaxWeeklyHours: e.MaxWeeklyHours,
 	}
 }
 
@@ -1039,7 +1047,7 @@ func scanEmployee(row interface{ Scan(...any) error }) (Employee, error) {
 	err := row.Scan(&item.ID, &item.FirstName, &item.LastName, &item.Email, &item.Phone, &item.EmploymentType,
 		&item.WeeklyHours, &item.VacationDays, &item.VacationCarryover, &quals, &item.Team, &item.Location,
 		&item.HomeAddress, &item.HomeLat, &item.HomeLng, &item.StartDate, &item.ExitDate, &item.ContractEnd, &item.Active,
-		&item.ArchivedAt, &item.AnonymizedAt,
+		&item.ArchivedAt, &item.AnonymizedAt, &item.UnavailableWeekdays, &item.PlanningNote, &item.MaxWeeklyHours,
 		&item.PlannedHours, &item.ActualHours)
 	if err != nil {
 		return item, err
@@ -1048,6 +1056,9 @@ func scanEmployee(row interface{ Scan(...any) error }) (Employee, error) {
 	_ = json.Unmarshal([]byte(quals), &item.Qualifications)
 	if item.Qualifications == nil {
 		item.Qualifications = []Qualification{}
+	}
+	if item.UnavailableWeekdays == nil {
+		item.UnavailableWeekdays = []int{}
 	}
 	return item, nil
 }
@@ -1082,6 +1093,7 @@ func validateEmployee(req employeeRequest) fieldErrors {
 		errs.ensure(err == nil, "contractEnd", "invalid")
 		errs.ensure(err != nil || !end.Before(parseDateOrToday(req.StartDate)), "contractEnd", "before_start")
 	}
+	validateAvailability(errs, req)
 	for i, q := range req.Qualifications {
 		prefix := "qualifications[" + itoa(i) + "]."
 		errs.require(prefix+"name", q.Name)

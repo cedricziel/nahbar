@@ -67,6 +67,9 @@ func failEmployeeValidation(w http.ResponseWriter, errs fieldErrors) {
 	if errs["employment"] == "both_flags" {
 		body["message"] = bothFlagsMessage
 	}
+	if errs["maxWeeklyHours"] == "below_weekly_hours" {
+		body["message"] = maxBelowWeeklyHoursMessage
+	}
 	writeJSON(w, http.StatusUnprocessableEntity, body)
 }
 

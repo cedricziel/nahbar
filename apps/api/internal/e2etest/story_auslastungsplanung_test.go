@@ -33,11 +33,6 @@ func TestStoriesAuslastungsplanung(t *testing.T) {
 		pending(t, "the planning board does not exist yet")
 	})
 
-	// Story: auslastungsplanung: Höchststunden unter den Wochenstunden
-	t.Run("Höchststunden unter den Wochenstunden", func(t *testing.T) {
-		pending(t, "the planning board does not exist yet")
-	})
-
 	// Story: auslastungsplanung: Über Höchststunden
 	t.Run("Über Höchststunden", func(t *testing.T) {
 		pending(t, "the planning board does not exist yet")
