@@ -76,8 +76,8 @@ func auditJSON(col string, related ...string) string {
 		about += ` OR a.entity_id IN (SELECT id FROM ` + table + ` WHERE tenant_id=$1 AND ` + col + `=$2)`
 	}
 	if col == "client_id" {
-		// A lifted absence is gone from its table; its entries still name the client.
-		about += ` OR (a.entity='client_absence' AND COALESCE(a.after, a.before) ->> 'clientId' = $2::text)`
+		// A lifted absence or deleted agreement is gone from its table; its entries still name the client.
+		about += ` OR (a.entity IN ('client_absence', 'client_addon_price') AND COALESCE(a.after, a.before) ->> 'clientId' = $2::text)`
 	}
 	return `SELECT COALESCE(jsonb_agg(CASE WHEN ` + about + ` THEN to_jsonb(a) ELSE to_jsonb(a) - 'before' - 'after' END
 			ORDER BY a.created_at, a.id), '[]')
@@ -121,8 +121,15 @@ var exportSections = map[erasure.Kind][]exportSection{
 		{"zugaenge.json", loginsJSON("client_id")},
 		{"abwesenheiten.json", `SELECT COALESCE(jsonb_agg(to_jsonb(a) - 'tenant_id' ORDER BY a.start_date, a.id), '[]')
 			FROM client_absences a WHERE a.tenant_id=$1 AND a.client_id=$2`},
+		// The agreements are listed with their note: it is stored about the
+		// client like the notes in stammdaten.json.
+		{"vereinbarungen.json", `SELECT COALESCE(jsonb_agg((to_jsonb(p) - 'tenant_id') || jsonb_build_object('service_type_name', st.name)
+			ORDER BY p.valid_from, p.id), '[]')
+			FROM client_addon_prices p
+			LEFT JOIN service_types st ON st.tenant_id=p.tenant_id AND st.id=p.service_type_id
+			WHERE p.tenant_id=$1 AND p.client_id=$2`},
 		{"hinweise.json", noticesJSON("client_id")},
-		{"protokoll.json", auditJSON("client_id", "visits", "assignments", "invoices", "client_absences")},
+		{"protokoll.json", auditJSON("client_id", "visits", "assignments", "invoices", "client_absences", "client_addon_prices")},
 	},
 	// Visits leave out notes, signatures and files: they are the clients'
 	// health data (Art. 15 (4) DSGVO).
@@ -164,6 +171,7 @@ Person gespeichert hat. Der Abruf steht im Audit-Trail.
 zugaenge.json   Anmeldungen ohne Passwörter und Schlüssel.
 personalangaben.json  Personalangaben einer Kraft (nur für Zugänge mit Recht auf die Personalakte).
 befristungsentscheidungen.json  Entscheidungen über die Befristung einer Kraft.
+vereinbarungen.json  Abweichende Beträge für Zusatzleistungen, die mit dem Kunden vereinbart sind, mit Notiz.
 hinweise.json   Hinweise, die an die Anmeldungen der Person zugestellt wurden.
 protokoll.json  Audit-Einträge zur Person und zu ihren Datensätzen.
 dokumente/      Vertragsdokumente.

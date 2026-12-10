@@ -121,3 +121,25 @@ Die Kundenseite SHALL im Bereich „Abrechnung“ die Vereinbarungen des Kunden 
 
 - **WHEN** ein Zugang mit der Rolle Verwaltung die Kundenseite von Herrn Meier öffnet
 - **THEN** sieht er die Vereinbarung, aber keine Schaltflächen zum Anlegen, Ändern oder Löschen
+
+### Requirement: Vereinbarungen folgen den Betroffenenrechten
+
+Das System MUST die Vereinbarungen eines Kunden mit ihrer Notiz in seine Datenauskunft aufnehmen (`vereinbarungen.json`; die Audit-Einträge der Vereinbarungen, auch der gelöschten, in `protokoll.json`). Beim Anonymisieren des Kunden MUST das System die Notiz seiner Vereinbarungen in der Tabelle und in deren Änderungsverlauf leeren; Betrag und Zeitraum MUST für die Rechnungen bleiben. Beim Löschen des Kunden MUST das System seine Vereinbarungen und deren Änderungsverlauf löschen.
+
+#### Scenario: Datenauskunft nennt die Vereinbarungen
+
+- **GIVEN** Herr Meier hat eine Vereinbarung über 2,50 € mit der Notiz „gleicher Haushalt wie Frau Meier“ und hatte eine gelöschte
+- **WHEN** das Büro die Datenauskunft für Herrn Meier abruft
+- **THEN** enthält sie `vereinbarungen.json` mit der Vereinbarung samt Notiz und in `protokoll.json` die Audit-Einträge der Vereinbarungen, auch der gelöschten
+
+#### Scenario: Anonymisierung leert die Notiz
+
+- **GIVEN** Herr Meier hat eine Vereinbarung über 3,00 € mit einer Notiz und eine Rechnung, die aufbewahrt werden muss
+- **WHEN** er anonymisiert wird
+- **THEN** ist die Notiz der Vereinbarung und ihres Änderungsverlaufs leer, und Betrag und Zeitraum bleiben
+
+#### Scenario: Löschen nimmt die Vereinbarungen mit
+
+- **GIVEN** Herr Meier hat eine Vereinbarung und keine aufbewahrungspflichtigen Belege
+- **WHEN** er gelöscht wird
+- **THEN** sind seine Vereinbarungen und deren Änderungsverlauf gelöscht
