@@ -298,8 +298,12 @@ type ScheduleAssignment struct {
 	PartnerMissing      bool    `json:"partnerMissing"`
 	// VisitID and PublishState describe the visit this series produces in the
 	// requested week; the employee is the effective one after a substitution.
-	VisitID            string  `json:"visitId"`
-	TeamHint           string  `json:"teamHint,omitempty"`
+	VisitID  string `json:"visitId"`
+	TeamHint string `json:"teamHint,omitempty"`
+	// ReplanReason is "holiday" for an unplanned visit on a holiday the
+	// series skips; the office has to resolve it. Absent while the visit
+	// is binding.
+	ReplanReason       string  `json:"replanReason,omitempty"`
 	PublishState       string  `json:"publishState"`
 	OriginalEmployeeID *string `json:"originalEmployeeId,omitempty"`
 	// NeedsSubstitute marks a planned visit on a day after its employee's exit.
@@ -325,6 +329,8 @@ type ScheduleResponse struct {
 	Assignments []ScheduleAssignment `json:"assignments"`
 	// Publication is there for a caller who may publish the week.
 	Publication *SchedulePublication `json:"publication,omitempty"`
+	// UnplannedCount is the number of unplanned visits in the week.
+	UnplannedCount int `json:"unplannedCount"`
 }
 
 type UtilizationItem struct {
@@ -521,6 +527,9 @@ type Visit struct {
 	VoiceNoteURL       string     `json:"voiceNoteUrl"`
 	InvoiceID          *string    `json:"invoiceId,omitempty"`
 	TeamHint           string     `json:"teamHint,omitempty"`
+	// ReplanReason is "holiday" while the visit is unplanned: a series visit on a
+	// holiday the office has not resolved yet. Field staff and clients never get it.
+	ReplanReason string `json:"replanReason,omitempty"`
 	// PublishState is "draft", "published" or "changed" (edited since publishing).
 	PublishState         string  `json:"publishState"`
 	OriginalEmployeeID   *string `json:"originalEmployeeId,omitempty"`

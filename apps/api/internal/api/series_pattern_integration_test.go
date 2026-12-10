@@ -203,10 +203,15 @@ func TestWeekViewCarriesThePatternForItsShortText(t *testing.T) {
 
 	id := patternSeries(t, e, fx, w, 201, map[string]any{"pattern": "weekly", "weekdays": []int{1}, "skipHolidays": true, "validFrom": "2027-03-22"})["id"].(string)
 	easter := e.expect(t, 200, "GET", "/api/v1/schedule?weekStart=2027-03-29", fx.Tokens["office"], nil)
-	if got := weekDays(t, e, fx.Tokens["office"], "2027-03-29", id); len(got) != 0 {
-		t.Fatalf("the week of Ostermontag shows the Monday series on %v, want no visit on the holiday", got)
+	var holiday map[string]any
+	for _, a := range easter["assignments"].([]any) {
+		if s := a.(map[string]any); s["id"] == id {
+			holiday = s
+		}
 	}
-	_ = easter
+	if holiday == nil || holiday["weekday"] != 1.0 || holiday["replanReason"] != "holiday" || easter["unplannedCount"] != 1.0 {
+		t.Fatalf("the week of Ostermontag shows %v with unplannedCount %v, want the Monday series on 29 March marked replanReason holiday and one unplanned visit", holiday, easter["unplannedCount"])
+	}
 	out := e.expect(t, 200, "GET", "/api/v1/schedule?weekStart=2027-04-05", fx.Tokens["office"], nil)
 	var slot map[string]any
 	for _, a := range out["assignments"].([]any) {
@@ -216,6 +221,9 @@ func TestWeekViewCarriesThePatternForItsShortText(t *testing.T) {
 	}
 	if slot == nil || slot["pattern"] != "weekly" || slot["skipHolidays"] != true || !sameList(stringsOfInts(intsOf(slot["weekdays"])), []string{"1"}) {
 		t.Fatalf("week after Ostermontag = %v, want the Monday series with pattern weekly and skipHolidays", slot)
+	}
+	if slot["replanReason"] != nil || out["unplannedCount"] != 0.0 {
+		t.Fatalf("week after Ostermontag = replanReason %v, unplannedCount %v, want a normal visit and none unplanned", slot["replanReason"], out["unplannedCount"])
 	}
 	if got := weekDays(t, e, fx.Tokens["office"], "2027-03-22", id); !sameList(stringsOfInts(got), []string{"1"}) {
 		t.Fatalf("week before Ostermontag shows %v, want Monday", got)

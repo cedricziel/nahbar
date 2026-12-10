@@ -145,7 +145,7 @@ func (e actionEnv) seriesWeekHoursWarning(employeeID string, monday time.Time, e
 // being moved, whose hours the caller adds itself).
 const visitWeekHoursSQL = `(SELECT SUM(EXTRACT(EPOCH FROM (v.planned_end-v.planned_start))/3600.0) FROM visits v
 	WHERE v.tenant_id=e.tenant_id AND v.employee_id=e.id AND v.status IN ('planned','in_progress','completed')
-	  AND v.id <> $4::uuid
+	  AND ` + boundVisitSQL + ` AND v.id <> $4::uuid
 	  AND v.planned_start >= $3::date AND v.planned_start < $3::date + 7)`
 
 // clientConflicts blocks series for clients that are not active or whose care

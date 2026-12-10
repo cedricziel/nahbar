@@ -28,7 +28,7 @@ var visitSelect = `
 	       v.status_reason, v.short_notice, v.cancelled_at, v.cancelled_by, v.correction_reason, v.manual_entry, v.deviation_comment,
 	       v.signed_at, ` + signatureSourceSQL + `, v.published_at, v.client_informed_at,
 	       EXISTS (SELECT 1 FROM users u WHERE u.tenant_id=v.tenant_id AND u.client_id=v.client_id AND u.active),
- v.team_hint, c.care_hints, c.contacts,
+ v.team_hint, COALESCE(v.replan_reason, ''), c.care_hints, c.contacts,
 	       c.directions, c.tasks::text, c.tasks_note, c.agreements, c.health_notes::text, c.health_note,
 	       ph.client_id IS NOT NULL, COALESCE(` + strings.ReplaceAll(photoVersionSQL, "p.", "ph.") + `, ''),
 	       ` + partnerVisitColumns + `
@@ -81,11 +81,11 @@ func (s *Server) listVisits(w http.ResponseWriter, r *http.Request) {
 	args := []any{c.TenantID}
 	if ownClient {
 		args = append(args, c.ClientID)
-		where = append(where, "v.client_id=$"+itoa(len(args)), "v.published_at IS NOT NULL")
+		where = append(where, "v.client_id=$"+itoa(len(args)), "v.published_at IS NOT NULL", boundVisitSQL)
 	}
 	if ownStaff {
 		args = append(args, ownEmployeeID(c))
-		where = append(where, "v.employee_id=$"+itoa(len(args)), "v.published_at IS NOT NULL")
+		where = append(where, "v.employee_id=$"+itoa(len(args)), "v.published_at IS NOT NULL", boundVisitSQL)
 	}
 	if scopeOf(c, "einsaetze.lesen") == ScopeTeam {
 		where = append(where, teamScopeCond("e.team", "e.id", len(args)+1))
@@ -160,7 +160,7 @@ func (s *Server) getVisit(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusForbidden, "visit is not yours")
 		return
 	}
-	if ownOnly(c, "einsaetze.lesen") && item.PublishState == "draft" {
+	if ownOnly(c, "einsaetze.lesen") && (item.PublishState == "draft" || item.ReplanReason != "") {
 		fail(w, http.StatusNotFound, "visit not found")
 		return
 	}
@@ -435,7 +435,7 @@ func scanVisit(row interface{ Scan(...any) error }) (Visit, error) {
 		&item.PublishState, &item.OriginalEmployeeID, &item.OriginalEmployeeName,
 		&item.StartPositionMissing, &item.EndPositionMissing,
 		&item.StatusReason, &item.ShortNotice, &item.CancelledAt, &item.CancelledBy, &item.CorrectionReason, &item.ManualEntry, &item.DeviationComment,
-		&item.SignedAt, &item.SignatureSource, &item.PublishedAt, &item.ClientInformedAt, &item.ClientHasApp, &item.TeamHint, &item.careHints, &item.clientContacts,
+		&item.SignedAt, &item.SignatureSource, &item.PublishedAt, &item.ClientInformedAt, &item.ClientHasApp, &item.TeamHint, &item.ReplanReason, &item.careHints, &item.clientContacts,
 		&item.intake.Directions, &tasks, &item.intake.TasksNote, &item.intake.Agreements, &healthNotes, &item.intake.HealthNote,
 		&item.ClientHasPhoto, &item.ClientPhotoVersion,
 		&item.StaffingPairKey, &partnerID, &partnerFirst, &partnerLast, &item.PartnerMissing)

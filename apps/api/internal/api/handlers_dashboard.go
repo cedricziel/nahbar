@@ -72,7 +72,7 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request) {
 		  COALESCE(SUM(CASE WHEN v.status='completed' AND v.actual_end IS NOT NULL
 		               THEN EXTRACT(EPOCH FROM (v.actual_end-v.actual_start))/3600.0 END),0)
 		FROM visits v JOIN employees e ON e.id=v.employee_id
-		WHERE v.tenant_id=$1 AND v.planned_start >= $2 AND v.planned_start < $3
+		WHERE v.tenant_id=$1 AND v.planned_start >= $2 AND v.planned_start < $3 AND `+boundVisitSQL+`
 		  AND `+employeeFilterCond("e.", "v.employee_id", 4), withScope(c.TenantID, month, monthEnd)...).
 		Scan(&resp.PlannedHours, &resp.ActualHours)
 	resp.PlannedHours = round1(resp.PlannedHours)
@@ -162,7 +162,7 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request) {
 	_ = s.q(r).QueryRow(r.Context(), `
 		SELECT count(*) FROM visits v JOIN employees e ON e.id=v.employee_id
 		WHERE v.tenant_id=$1 AND v.planned_start >= $2 AND v.planned_start < $3
-		  AND v.status <> 'cancelled'
+		  AND v.status <> 'cancelled' AND `+boundVisitSQL+`
 		  AND `+employeeFilterCond("e.", "v.employee_id", 4), withScope(c.TenantID, today, tomorrow)...).
 		Scan(&resp.TodayVisits)
 	_ = s.q(r).QueryRow(r.Context(), `

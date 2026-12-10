@@ -24,7 +24,7 @@ func (s forecastSeries) days(from, to time.Time, covered forecastCovered, away [
 	p := s.Pattern
 	coversWeek := p.Kind == patternWeekly && len(p.Weekdays) == 1
 	var out []time.Time
-	for _, d := range seriesDays(p, from, to) {
+	for _, d := range seriesBindingDays(p, from, to) {
 		if d.Before(p.ValidFrom) || p.ValidTo != nil && d.After(*p.ValidTo) {
 			continue
 		}

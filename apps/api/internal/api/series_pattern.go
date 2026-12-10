@@ -46,13 +46,11 @@ type seriesPattern struct {
 	ValidTo   *time.Time
 }
 
-// seriesRunsOn reports whether a series with the pattern runs on the day. It
-// is the one rule behind visit generation, the week view, conflict checks,
-// absences and weekly hours; the validity of the series is the caller's.
+// seriesRunsOn reports whether a series with the pattern runs on the day: the
+// rule behind visit generation and the week view; the validity of the series
+// is the caller's. A holiday does not stop it, whatever SkipHolidays says: see
+// seriesHolidayConflict.
 func seriesRunsOn(p seriesPattern, day time.Time) bool {
-	if p.SkipHolidays && holidays.IsNRW(day) {
-		return false
-	}
 	switch p.Kind {
 	case patternDaily:
 		return dailyRunsOn(p, day)
@@ -66,6 +64,21 @@ func seriesRunsOn(p seriesPattern, day time.Time) bool {
 		}
 		return false
 	}
+}
+
+// seriesHolidayConflict reports whether the day is a holiday the series wants
+// to skip. A visit on such a day is created as unplanned (replan_reason
+// 'holiday') instead of being dropped. Only meaningful on a day the series
+// runs on.
+func seriesHolidayConflict(p seriesPattern, day time.Time) bool {
+	return p.SkipHolidays && holidays.IsNRW(day)
+}
+
+// seriesBindsOn reports whether the series has a binding visit on the day: it
+// runs there and the day is no unplanned holiday. Hours, conflicts, absences
+// and the budget forecast count only such days.
+func seriesBindsOn(p seriesPattern, day time.Time) bool {
+	return seriesRunsOn(p, day) && !seriesHolidayConflict(p, day)
 }
 
 func dailyRunsOn(p seriesPattern, day time.Time) bool {
@@ -91,6 +104,12 @@ func isMonthOrdinal(day time.Time, ordinal int) bool {
 		return day.AddDate(0, 0, 7).Month() != day.Month()
 	}
 	return (day.Day()-1)/7+1 == ordinal
+}
+
+// seriesBindingDays lists the days from..to (inclusive, local midnights) the
+// series has binding visits on: seriesDays without the unplanned holidays.
+func seriesBindingDays(p seriesPattern, from, to time.Time) []time.Time {
+	return slices.DeleteFunc(seriesDays(p, from, to), func(d time.Time) bool { return seriesHolidayConflict(p, d) })
 }
 
 // seriesDays lists the days from..to (inclusive, local midnights) the series
@@ -262,7 +281,7 @@ func firstSharedDay(a, b seriesPattern) (time.Time, bool) {
 		}
 	}
 	for d := truncateDay(from); !d.After(to); d = d.AddDate(0, 0, 1) {
-		if seriesRunsOn(a, d) && seriesRunsOn(b, d) {
+		if seriesBindsOn(a, d) && seriesBindsOn(b, d) {
 			return d, true
 		}
 	}
@@ -301,7 +320,7 @@ func firstWeekRunning(p seriesPattern, today time.Time) (monday time.Time, days 
 // that starts on a Thursday still counts its Monday of that week; the caller
 // picks weeks the series is valid in.
 func seriesDaysInWeek(p seriesPattern, monday time.Time) int {
-	return len(seriesDays(p, monday, monday.AddDate(0, 0, 6)))
+	return len(seriesBindingDays(p, monday, monday.AddDate(0, 0, 6)))
 }
 
 // localDay is the calendar day of t as a midnight in the service's zone, the
