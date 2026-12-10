@@ -340,7 +340,7 @@ func archive(ctx context.Context, db DB, tenantID string, p Plan, now time.Time)
 			        tasks='[]', tasks_note='', agreements='', health_notes='[]', health_note='', referral='', referral_note='', insurance_kind=''
 			 WHERE tenant_id=$1 AND id=$2`, tenantID, p.ID, now),
 			q(`UPDATE assignments SET notes='' WHERE tenant_id=$1 AND client_id=$2`, tenantID, p.ID),
-			q(`UPDATE visits SET team_hint='' WHERE tenant_id=$1 AND client_id=$2`, tenantID, p.ID),
+			q(`UPDATE visits SET team_hint='', team_hint_by=NULL, team_hint_at=NULL WHERE tenant_id=$1 AND client_id=$2`, tenantID, p.ID),
 			q(`DELETE FROM invoices WHERE tenant_id=$1 AND client_id=$2 AND status='draft'`, tenantID, p.ID),
 			deleteNotices(tenantID, p),
 			scrubAbsenceAudit(p),
@@ -355,7 +355,7 @@ func archive(ctx context.Context, db DB, tenantID string, p Plan, now time.Time)
 				"care_visits", "care_interval_weeks", "care_minutes", "care_staff", "care_service_type_id",
 				"care_pattern", "care_weekdays", "care_daily_kind", "care_interval_days", "care_month_ordinal", "care_weekday", "care_skip_holidays")...),
 			rows.scrub(tenantID, "assignment", "notes"),
-			rows.scrub(tenantID, "visit", "team_hint"),
+			rows.scrub(tenantID, "visit", "team_hint", "team_hint_by", "team_hint_at"),
 		}, append(rows.forget(tenantID, "invoice", "invoice_line", "client_absence", "client_photo", "client_care_slot"), rows.loginsErased(tenantID)...)...)...)
 	}
 	return run(ctx, db, append([]stmt{
@@ -384,12 +384,12 @@ func eraseCareRecords(ctx context.Context, db DB, tenantID string, p Plan, now t
 	}
 	return run(ctx, db, append([]stmt{
 		q(`SELECT erase_visit_attachments($1::uuid)`, p.ID),
-		q(`UPDATE visits SET notes='', team_hint='', signature_data='', photo_urls='[]', voice_note_url='', status_reason=''
+		q(`UPDATE visits SET notes='', notes_by=NULL, notes_at=NULL, team_hint='', team_hint_by=NULL, team_hint_at=NULL, signature_data='', photo_urls='[]', voice_note_url='', status_reason=''
 		 WHERE tenant_id=$1 AND client_id=$2`, tenantID, p.ID),
 		q(`UPDATE care_proofs SET signature_data='' WHERE tenant_id=$1 AND client_id=$2`, tenantID, p.ID),
 		q(`UPDATE clients SET care_records_erased_at=$3 WHERE tenant_id=$1 AND id=$2`, tenantID, p.ID, now),
 	}, append(rows.forget(tenantID, "visit_attachment"),
-		rows.scrub(tenantID, "visit", "notes", "team_hint", "signature_data", "photo_urls", "voice_note_url", "status_reason"))...)...)
+		rows.scrub(tenantID, "visit", "notes", "notes_by", "notes_at", "team_hint", "team_hint_by", "team_hint_at", "signature_data", "photo_urls", "voice_note_url", "status_reason"))...)...)
 }
 
 // GeneralLabel maps a stored trip label (column col of trips, joined with

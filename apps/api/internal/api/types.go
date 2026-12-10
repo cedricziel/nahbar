@@ -541,6 +541,18 @@ type Visit struct {
 	VoiceNoteURL       string     `json:"voiceNoteUrl"`
 	InvoiceID          *string    `json:"invoiceId,omitempty"`
 	TeamHint           string     `json:"teamHint,omitempty"`
+	// NotesBy and NotesAt say who wrote the Besonderheit of the carer (Notes)
+	// and when; TeamHintBy and TeamHintAt the same for the Besonderheit of the
+	// office (TeamHint). Rows from before the change carry the text only.
+	NotesBy    string     `json:"notesBy,omitempty"`
+	NotesAt    *time.Time `json:"notesAt,omitempty"`
+	TeamHintBy string     `json:"teamHintBy,omitempty"`
+	TeamHintAt *time.Time `json:"teamHintAt,omitempty"`
+	// ReviewedAt and ReviewedBy say when and by whom the team lead reviewed the
+	// visit in the day review; until then the carer may still change the
+	// Besonderheit.
+	ReviewedAt *time.Time `json:"reviewedAt,omitempty"`
+	ReviewedBy string     `json:"reviewedBy,omitempty"`
 	// ReplanReason is "holiday" while the visit is unplanned: a series visit on a
 	// holiday the office has not resolved yet. Field staff and clients never get it.
 	ReplanReason string `json:"replanReason,omitempty"`
@@ -586,6 +598,7 @@ type Visit struct {
 	PartnerMissing    bool          `json:"partnerMissing"`
 	partnerFirstName  string
 	employeeFirstName string
+	employeeTeam      string
 	careHints         string
 	clientContacts    []VisitContact
 	intake            VisitIntake
