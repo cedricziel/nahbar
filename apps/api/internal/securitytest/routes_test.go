@@ -126,6 +126,11 @@ var routes = []route{
 	{Method: "POST", Pattern: "/api/v1/employees/{id}/wages", Roles: office, Kind: "employee"},
 	{Method: "DELETE", Pattern: "/api/v1/employees/{id}/wages/{wageId}", Roles: office, Kind: "employee"},
 	{Method: "GET", Pattern: "/api/v1/employees/{id}/export", Roles: officePDL, Kind: "employee"},
+	{Method: "GET", Pattern: "/api/v1/employees/{id}/documents", Roles: officePDL, Kind: "employee"},
+	{Method: "POST", Pattern: "/api/v1/employees/{id}/documents", Roles: office, Kind: "employee"},
+	{Method: "GET", Pattern: "/api/v1/employees/{id}/documents/{documentId}", Roles: officePDL, Kind: "employee"},
+	{Method: "PUT", Pattern: "/api/v1/employees/{id}/documents/{documentId}", Roles: office, Kind: "employee"},
+	{Method: "DELETE", Pattern: "/api/v1/employees/{id}/documents/{documentId}", Roles: office, Kind: "employee"},
 	{Method: "GET", Pattern: "/api/v1/employees/{id}/erasure", Roles: officePDL, Kind: "employee"},
 	{Method: "POST", Pattern: "/api/v1/employees/{id}/erasure", Roles: officePDL, Kind: "employee"},
 
@@ -140,6 +145,9 @@ var routes = []route{
 	{Method: "GET", Pattern: "/api/v1/tenant"},
 	{Method: "PUT", Pattern: "/api/v1/tenant", Roles: []string{"office"}},
 	{Method: "PUT", Pattern: "/api/v1/tenant/retention", Roles: []string{"office"}},
+	{Method: "PUT", Pattern: "/api/v1/tenant/full-time-hours", Roles: []string{"office"}},
+	{Method: "GET", Pattern: "/api/v1/tenant/document-intervals", Roles: []string{"office"}},
+	{Method: "PUT", Pattern: "/api/v1/tenant/document-intervals", Roles: []string{"office"}},
 	{Method: "PUT", Pattern: "/api/v1/tenant/profile", Roles: []string{"office"}},
 	{Method: "PUT", Pattern: "/api/v1/tenant/device-approval", Roles: []string{"office"}},
 
