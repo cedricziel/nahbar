@@ -12,9 +12,9 @@ Setzt `planungsrhythmus-serien` voraus. Jeder Test entsteht zuerst rot und wird 
 
 ## 2. App
 
-- [ ] 2.1 Bedarf-Dialog mit Musterarten, „Nach Bedarf“ und Wunschtagen; Verifikation: Widget-Test „Wunschtage passen nicht zur Zahl der Besuche“ bei 320 px und 1280 px in `apps/app/test/care_demand_test.dart`
-- [ ] 2.2 Kundenseite und offener Bedarf mit Kurztexten und Dezimalwerten; Verifikation: Widget-Tests in `care_demand_test.dart` und `open_demand_test.dart` mit den Texten aus „Täglicher Bedarf mit Wunschtagen“ und „Jeden dritten Tag und monatlich umgerechnet“
-- [ ] 2.3 Planungsdialog: Wunschtage vorausgewählt, keine Wochentagswahl bei täglichem oder monatlichem Bedarf; Verifikation: Widget-Test in `care_demand_plan_test.dart`
+- [x] 2.1 Bedarf-Dialog mit Musterarten, „Nach Bedarf“ und Wunschtagen; Verifikation: Widget-Test „Wunschtage passen nicht zur Zahl der Besuche“ bei 320 px und 1280 px in `apps/app/test/care_demand_test.dart`
+- [x] 2.2 Kundenseite und offener Bedarf mit Kurztexten und Dezimalwerten; Verifikation: Widget-Tests in `care_demand_test.dart` und `open_demand_test.dart` mit den Texten aus „Täglicher Bedarf mit Wunschtagen“ und „Jeden dritten Tag und monatlich umgerechnet“
+- [x] 2.3 Planungsdialog: Wunschtage vorausgewählt, keine Wochentagswahl bei täglichem oder monatlichem Bedarf; Verifikation: Widget-Test in `care_demand_plan_test.dart`
 
 ## 3. Verifikation und Auslieferung
 
