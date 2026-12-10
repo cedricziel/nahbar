@@ -3248,6 +3248,41 @@ class AppState extends ChangeNotifier implements ImportService {
     });
   }
 
+  /// Stores the photo of a client; the office has confirmed the consent.
+  Future<void> uploadClientPhoto(
+    String clientId,
+    String filename,
+    Uint8List bytes,
+  ) async {
+    if (!connected) {
+      throw const ApiError(
+        'Fotos lassen sich nur mit verbundener API speichern.',
+      );
+    }
+    final saved = await _api.uploadClientPhoto(clientId, filename, bytes);
+    _setClientPhoto(clientId, saved.hasPhoto, saved.photoVersion);
+  }
+
+  Future<void> removeClientPhoto(String clientId) async {
+    if (!connected) {
+      throw const ApiError(
+        'Fotos lassen sich nur mit verbundener API entfernen.',
+      );
+    }
+    await _api.removeClientPhoto(clientId);
+    _setClientPhoto(clientId, false, '');
+  }
+
+  void _setClientPhoto(String clientId, bool hasPhoto, String version) {
+    final index = clients.indexWhere((c) => c.id == clientId);
+    if (index < 0) return;
+    clients[index] = clients[index].withPhoto(
+      hasPhoto: hasPhoto,
+      photoVersion: version,
+    );
+    notifyListeners();
+  }
+
   /// The client's contract documents; demo mode keeps none.
   Future<List<ClientDocument>> clientDocuments(String clientId) async =>
       connected ? _api.clientDocuments(clientId) : const [];
