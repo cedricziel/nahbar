@@ -4,7 +4,7 @@ Jeder Test wird zuerst rot geschrieben und läuft in CI.
 
 ## 1. Zahlungsziel
 
-- [ ] 1.1 Migration `tenants.payment_term_days`, Fälligkeit beim Ausstellen daraus; Verifikation: Integrationstests „Zahlungsziel 30 Tage“ (mit PDF-Text) und „Unzulässiges Zahlungsziel“
+- [x] 1.1 Migration `tenants.payment_term_days`, Fälligkeit beim Ausstellen daraus; Verifikation: Integrationstests „Zahlungsziel 30 Tage“ (mit PDF-Text) und „Unzulässiges Zahlungsziel“
 - [ ] 1.2 `PUT /invoices/{id}/due-date` mit Prüfungen und Änderungsverlauf, PDF unverändert; Verifikation: Integrationstests „Frau Meier zahlt zum Monatsende“, „Zahltermin vor dem Ausstellungstag“ und „Bezahlte Rechnung“, Eintrag in `permissions_test.go`
 - [ ] 1.3 App: Spalte „Fällig am“ in der gemeinsamen Rechnungstabelle, Anzeige des ursprünglichen Datums, Dialog „Zahltermin verschieben“, Einstellung Zahlungsziel; Verifikation: Widget-Test „Nach Fälligkeit sortieren“ bei 320 px und 1280 px
 
@@ -16,7 +16,7 @@ Jeder Test wird zuerst rot geschrieben und läuft in CI.
 
 ## 3. Übertrag
 
-- [ ] 3.1 Migration: Buchungsart `carryover`, `invoice_lines.carryover_payment_id`; Verifikation: Migrationstest, bestehende Buchungen unverändert
+- [x] 3.1 Migration: Buchungsart `carryover`, `invoice_lines.carryover_payment_id`; Verifikation: Migrationstest, bestehende Buchungen unverändert
 - [ ] 3.2 Übertrag buchen und löschen, Zahlungsstand „übertragen“, Storno-Sperre; Verifikation: Integrationstests „Teilzahlung und Übertrag“, „Bezahlte Rechnung übertragen“, „Übertrag vor dem Ausstellen zurücknehmen“, „Übertrag nach dem Ausstellen“ und „Storno der alten Rechnung“
 - [ ] 3.3 Übertrag in der Rechnungserzeugung je Kunde und Empfänger, Rückfall bei Verwerfen und Storno; Verifikation: Integrationstests „Übertrag in der Januarrechnung“, „Storno der Folgerechnung“ und „Anderer Empfänger“
 - [ ] 3.4 Budgetkonto, Budgetprüfung, Aufteilung und Buchhaltungsexport ohne Übertragspositionen; Verifikation: Integrationstests „Budget bleibt unberührt“ und „Buchhaltungsexport ohne doppelten Erlös“

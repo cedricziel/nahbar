@@ -108,7 +108,7 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) {
 const tenantSelect = `
 	SELECT id::text, name, slug, street, zip, city, phone, email, tax_id, ik_number,
 	       logo_url, office_address, office_lat, office_lng,
-	       account_holder, iban, bic, bank_name, invoice_footer,
+	       account_holder, iban, bic, bank_name, invoice_footer, payment_term_days,
 	       care_record_retention_years, billing_record_retention_years, device_approval
 	FROM tenants WHERE id = $1`
 
@@ -117,7 +117,7 @@ func (s *Server) loadTenant(r *http.Request, id string) (Tenant, error) {
 	err := s.q(r).QueryRow(r.Context(), tenantSelect, id).
 		Scan(&t.ID, &t.Name, &t.Slug, &t.Street, &t.Zip, &t.City, &t.Phone, &t.Email,
 			&t.TaxID, &t.IKNumber, &t.LogoURL, &t.OfficeAddress, &t.OfficeLat, &t.OfficeLng,
-			&t.AccountHolder, &t.IBAN, &t.BIC, &t.BankName, &t.InvoiceFooter,
+			&t.AccountHolder, &t.IBAN, &t.BIC, &t.BankName, &t.InvoiceFooter, &t.PaymentTermDays,
 			&t.CareRecordRetentionYears, &t.BillingRecordRetentionYears, &t.DeviceApproval)
 	return t, err
 }
@@ -155,9 +155,9 @@ func (s *Server) updateTenant(w http.ResponseWriter, r *http.Request) {
 	}
 	if _, err := s.q(r).Exec(r.Context(), `
 		UPDATE tenants SET tax_id=$1, ik_number=$2, account_holder=$3, iban=$4, bic=$5,
-		       bank_name=$6, invoice_footer=$7
-		WHERE id=$8`,
-		req.TaxID, req.IKNumber, req.AccountHolder, req.IBAN, req.BIC, req.BankName, req.InvoiceFooter, c.TenantID); err != nil {
+		       bank_name=$6, invoice_footer=$7, payment_term_days=COALESCE($8, payment_term_days)
+		WHERE id=$9`,
+		req.TaxID, req.IKNumber, req.AccountHolder, req.IBAN, req.BIC, req.BankName, req.InvoiceFooter, req.PaymentTermDays, c.TenantID); err != nil {
 		fail(w, http.StatusInternalServerError, "could not update tenant")
 		return
 	}

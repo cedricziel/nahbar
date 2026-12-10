@@ -35,7 +35,7 @@ func (e actionEnv) splitOverrun(id, number string, uncovered int) (map[string]an
 		WITH inv AS (
 			INSERT INTO invoices (tenant_id, number, client_id, period_start, period_end, status, subtotal_cents, total_cents,
 				issued_at, due_date, notes, split_from_invoice_id)
-			VALUES ($1,$2,$3,$4,$5,'issued',$6,$6,now(),CURRENT_DATE + 14,$7,$8) RETURNING id)
+			VALUES ($1,$2,$3,$4,$5,'issued',$6,$6,now(),CURRENT_DATE + (SELECT payment_term_days FROM tenants WHERE id=$1)::int,$7,$8) RETURNING id)
 		INSERT INTO invoice_lines (tenant_id, invoice_id, description, quantity_minutes, unit_price_cents, amount_cents, line_no)
 		SELECT $1, inv.id, $7, 0, 0, $6, 1 FROM inv RETURNING invoice_id::text`,
 		c.TenantID, privateNumber, clientID, start, end, uncovered, description, id).Scan(&privateID)

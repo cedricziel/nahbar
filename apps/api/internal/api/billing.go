@@ -54,6 +54,9 @@ const (
 	maxTaxIDRunes  = 30
 )
 
+// maxPaymentTermDays is the longest payment term a tenant can set.
+const maxPaymentTermDays = 90
+
 // tenantBillingRequest is the editable part of the tenant: what appears in the
 // invoice and dunning letter footer. Name and address are operator-managed.
 type tenantBillingRequest struct {
@@ -64,6 +67,8 @@ type tenantBillingRequest struct {
 	BIC           string `json:"bic"`
 	BankName      string `json:"bankName"`
 	InvoiceFooter string `json:"invoiceFooter"`
+	// PaymentTermDays is left alone when omitted.
+	PaymentTermDays *int `json:"paymentTermDays"`
 }
 
 func (req *tenantBillingRequest) normalize() {
@@ -88,17 +93,19 @@ func validateBilling(req tenantBillingRequest) fieldErrors {
 	errs.ensure(utf8.RuneCountInString(req.AccountHolder) <= maxNameRunes, "accountHolder", "out_of_range")
 	errs.ensure(utf8.RuneCountInString(req.BankName) <= maxNameRunes, "bankName", "out_of_range")
 	errs.ensure(utf8.RuneCountInString(req.InvoiceFooter) <= maxFooterRunes, "invoiceFooter", "out_of_range")
+	errs.ensure(req.PaymentTermDays == nil || (*req.PaymentTermDays >= 0 && *req.PaymentTermDays <= maxPaymentTermDays), "paymentTermDays", "out_of_range")
 	return errs
 }
 
 var billingMessages = map[string]map[string]string{
-	"iban":          {"invalid": "Die IBAN ist ungültig: Format oder Prüfsumme stimmt nicht."},
-	"bic":           {"invalid": "Die BIC ist ungültig (8 oder 11 Zeichen, z. B. COBADEFFXXX)."},
-	"ikNumber":      {"invalid": "Die IK-Nummer besteht aus genau 9 Ziffern."},
-	"accountHolder": {"required": "Bitte den Kontoinhaber angeben.", "out_of_range": "Der Kontoinhaber darf höchstens 100 Zeichen lang sein."},
-	"bankName":      {"out_of_range": "Der Bankname darf höchstens 100 Zeichen lang sein."},
-	"taxId":         {"out_of_range": "Die Steuernummer darf höchstens 30 Zeichen lang sein."},
-	"invoiceFooter": {"out_of_range": "Der Fußtext darf höchstens 500 Zeichen lang sein."},
+	"iban":            {"invalid": "Die IBAN ist ungültig: Format oder Prüfsumme stimmt nicht."},
+	"bic":             {"invalid": "Die BIC ist ungültig (8 oder 11 Zeichen, z. B. COBADEFFXXX)."},
+	"ikNumber":        {"invalid": "Die IK-Nummer besteht aus genau 9 Ziffern."},
+	"accountHolder":   {"required": "Bitte den Kontoinhaber angeben.", "out_of_range": "Der Kontoinhaber darf höchstens 100 Zeichen lang sein."},
+	"bankName":        {"out_of_range": "Der Bankname darf höchstens 100 Zeichen lang sein."},
+	"paymentTermDays": {"out_of_range": "Das Zahlungsziel liegt zwischen 0 und 90 Tagen."},
+	"taxId":           {"out_of_range": "Die Steuernummer darf höchstens 30 Zeichen lang sein."},
+	"invoiceFooter":   {"out_of_range": "Der Fußtext darf höchstens 500 Zeichen lang sein."},
 }
 
 // failBillingValidation answers 422 with machine-readable codes per field and a
