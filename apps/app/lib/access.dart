@@ -51,6 +51,7 @@ const permissionModules = {
   'fahrtkostenabrechnungen.einreichen': 'fahrtkosten',
   'fahrtkostenabrechnungen.freigeben': 'fahrtkosten',
   'fahrtkostenabrechnungen.exportieren': 'fahrtkosten',
+  'kundenpreise.festlegen': 'abrechnung',
   'rechnungen.lesen': 'abrechnung',
   'rechnungen.erstellen': 'abrechnung',
   'rechnungen.ausstellen': 'abrechnung',
@@ -345,6 +346,7 @@ const _adminOnlyPermissions = {
 const _executivePermissions = {
   'mandant.verwalten',
   'kilometersaetze.festlegen',
+  'kundenpreise.festlegen',
   'buchhaltung.einstellen',
   'mahnwesen.einstellen',
   'datenschutz.verwalten',
