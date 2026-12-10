@@ -69,6 +69,9 @@ solange Matthias nichts anderes sagt. Punkte ohne Spec warten auf die Antwort.
 2. In welcher Reihenfolge werden diese Töpfe verbraucht, und soll die
    Budgetprognose sie alle einbeziehen? Heute rechnet sie nur mit dem
    Entlastungsbetrag nach § 45b.
+3. Welche Budgets dürfen Sie 2027 nach dem PNOG abrechnen? Matthias will das
+   im Video „nächste oder übernächste Woche“ wissen; danach richten wir die
+   Budgetsteuerung aus.
 
 ### F2 Planungsrhythmus
 
@@ -93,6 +96,9 @@ solange Matthias nichts anderes sagt. Punkte ohne Spec warten auf die Antwort.
    Vorschlag: einmal je Einsatz.
 3. Fällt sie bei einem Ausfall (kurzfristige Absage) an, obwohl die Kraft
    angefahren ist? Vorschlag: nein.
+4. Wird eine Leistung deaktiviert, die noch als Zusatz (Anfahrt) an einer
+   anderen hängt, rechnet Nahbar den Zusatz heute weiter ab. Soll das so
+   bleiben, oder soll die Deaktivierung dann verweigert werden?
 
 ### F5 Dokumente aus dem Kunden erzeugen
 
@@ -154,8 +160,10 @@ solange Matthias nichts anderes sagt. Punkte ohne Spec warten auf die Antwort.
 
 ### F13 Fahrtkosten an die Buchhaltung
 
-1. In welche Software (Lexware oder andere) und in welchem Format sollen
-   genehmigte Fahrtkostenabrechnungen gehen?
+1. Die Buchhaltung läuft über ADDISON, die Zahlungsfreigabe über ADDISON
+   Connect. Welches Importformat nimmt Ihre ADDISON-Installation an (zum
+   Beispiel ein Buchungsstapel als CSV), und gehen dort auch die
+   Kundenrechnungen hin?
 2. Darf das Büro Fahrtkosten erst exportieren oder auszahlen, wenn die Kraft
    unterschrieben hat?
 
@@ -168,3 +176,5 @@ solange Matthias nichts anderes sagt. Punkte ohne Spec warten auf die Antwort.
    der geplante Arbeitstag vom ersten bis zum letzten Einsatz?
 4. Passt die Menüzuordnung „Tagesprüfung unter Abrechnung“ und „Fahrtkosten
    unter Mitarbeiter“ zu Ihrem Ablauf im Büro?
+5. Wenn das Modul Abrechnung abgeschaltet ist, verschwindet heute auch
+   „Rechnungen“ aus dem Menü. Passt das?
