@@ -1915,7 +1915,7 @@ void showSlotActions(BuildContext context, Assignment slot, DateTime monday) {
                 builder: (_) => _VisitHintDialog(slot),
               );
             },
-            child: const Text('Einsatzhinweis bearbeiten'),
+            child: const Text('Besonderheit bearbeiten'),
           ),
         if (appState.canViewChangeLog)
           SimpleDialogOption(
@@ -2029,7 +2029,7 @@ class _VisitHintDialogState extends State<_VisitHintDialog>
 
   @override
   Widget build(BuildContext context) => FormDialog(
-    title: 'Einsatzhinweis bearbeiten',
+    title: 'Besonderheit bearbeiten',
     saveLabel: 'Speichern',
     saving: saving,
     error: error,
@@ -2044,7 +2044,7 @@ class _VisitHintDialogState extends State<_VisitHintDialog>
         maxLines: 5,
         maxLength: hintMaxLength,
         decoration: InputDecoration(
-          labelText: 'Hinweis für die Betreuungskraft',
+          labelText: 'Besonderheit vom Büro',
           errorText: fieldError('hint'),
         ),
       ),

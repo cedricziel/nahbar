@@ -622,6 +622,12 @@ class ClientDetailPage extends StatelessWidget {
                                       .join(' · '),
                                   icon: Icons.contact_phone_outlined,
                                 ),
+                              if (client.careHints.isNotEmpty)
+                                InfoRow(
+                                  label: 'Besonderheiten des Kunden',
+                                  value: client.careHints,
+                                  icon: Icons.priority_high_outlined,
+                                ),
                               const Divider(height: 24),
                               Text(
                                 client.notes.isEmpty

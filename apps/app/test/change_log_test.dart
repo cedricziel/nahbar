@@ -432,6 +432,13 @@ void main() {
   group('model', () {
     test('labels and fallbacks', () {
       expect(fieldLabel('first_name'), 'Vorname');
+      expect(fieldLabel('notes'), 'Notizen');
+      expect(
+        fieldLabel('notes', entity: 'visit'),
+        'Besonderheit der Betreuungskraft',
+      );
+      expect(fieldLabel('team_hint'), 'Besonderheit vom Büro');
+      expect(fieldLabel('care_hints'), 'Besonderheiten des Kunden');
       expect(fieldLabel('some_new_column'), 'some_new_column');
       expect(entityLabel('service_type'), 'Leistungsart');
       expect(entityLabel('thing'), 'thing');

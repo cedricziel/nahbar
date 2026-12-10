@@ -85,7 +85,8 @@ const _eventTitles = {
   'dunning': 'Mahnung erstellt',
   'checkin': 'Einsatz eingecheckt',
   'checkout': 'Einsatz ausgecheckt',
-  'update_visit_hint': 'Einsatzhinweis bearbeitet',
+  'update_visit_hint': 'Besonderheit vom Büro bearbeitet',
+  'update_visit_notes': 'Besonderheit der Betreuungskraft bearbeitet',
   'approve/absence': 'Abwesenheit genehmigt',
   'approve/travel_statement': 'Fahrtkostenabrechnung genehmigt',
   'reject/absence': 'Abwesenheit abgelehnt',
@@ -139,7 +140,7 @@ const _fieldLabels = {
   'birth_date': 'Geburtsdatum',
   'budget_cents': 'Budget',
   'cancels_invoice_id': 'Storniert Rechnung',
-  'care_hints': 'Kundenhinweis',
+  'care_hints': 'Besonderheiten des Kunden',
   'care_level': 'Pflegegrad',
   'care_record_retention_years': 'Aufbewahrung Pflegedokumentation (Jahre)',
   'category': 'Kategorie',
@@ -206,7 +207,9 @@ const _fieldLabels = {
   'subtotal_cents': 'Zwischensumme',
   'tax_id': 'Steuernummer',
   'team': 'Team',
-  'team_hint': 'Einsatzhinweis',
+  'team_hint': 'Besonderheit vom Büro',
+  'team_hint_at': 'Besonderheit vom Büro, Zeitpunkt',
+  'team_hint_by': 'Besonderheit vom Büro, Autor',
   'total_cents': 'Gesamtbetrag',
   'type': 'Art',
   'unit': 'Einheit',
@@ -223,7 +226,19 @@ const _fieldLabels = {
   'zip': 'Postleitzahl',
 };
 
-String fieldLabel(String field) => _fieldLabels[field] ?? field;
+/// Fields that read differently on one kind of record: the generic `notes` of
+/// clients and series are plain notes, on a visit they are the Besonderheit of
+/// the carer.
+const _entityFieldLabels = {
+  'visit': {
+    'notes': 'Besonderheit der Betreuungskraft',
+    'notes_at': 'Besonderheit der Betreuungskraft, Zeitpunkt',
+    'notes_by': 'Besonderheit der Betreuungskraft, Autor',
+  },
+};
+
+String fieldLabel(String field, {String entity = ''}) =>
+    _entityFieldLabels[entity]?[field] ?? _fieldLabels[field] ?? field;
 
 DateTime _time(Object? value) => DateTime.parse(value as String).toLocal();
 
@@ -442,12 +457,18 @@ class EntityHistory {
 
 /// One field that a version changed.
 class FieldDifference {
-  const FieldDifference(this.field, this.before, this.after);
+  const FieldDifference(
+    this.field,
+    this.before,
+    this.after, {
+    this.entity = '',
+  });
   final String field;
+  final String entity;
   final Object? before;
   final Object? after;
 
-  String get label => fieldLabel(field);
+  String get label => fieldLabel(field, entity: entity);
 }
 
 /// Columns that identify the row and never say anything about a change.
@@ -476,7 +497,12 @@ class VersionDetail {
     return [
       for (final field in fields)
         if (!_technicalFields.contains(field))
-          FieldDifference(field, _previousState?[field], _state?[field]),
+          FieldDifference(
+            field,
+            _previousState?[field],
+            _state?[field],
+            entity: entry.entity,
+          ),
     ];
   }
 }
