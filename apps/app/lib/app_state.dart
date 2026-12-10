@@ -3007,6 +3007,11 @@ class AppState extends ChangeNotifier implements ImportService {
   Future<ContractEnd?> contractEndPreview(Client client, DateTime endDate) =>
       connected ? _api.contractEndPreview(client.id, endDate) : Future.value();
 
+  /// The places of the postal code [plz]; empty when it is unknown and in
+  /// demo mode, which carries no postal code list.
+  Future<List<String>> postcodePlaces(String plz) =>
+      connected ? _api.postcodePlaces(plz) : Future.value(const []);
+
   /// Creates [e] when no employee with its id exists, otherwise updates it.
   /// Returns what a set or moved exit date did to the planning, if anything.
   Future<ExitPlanning?> saveEmployee(Employee e) async {

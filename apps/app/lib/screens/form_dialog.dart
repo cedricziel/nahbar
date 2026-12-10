@@ -141,10 +141,12 @@ Widget textField(
   String? errorText,
   TextInputType? keyboard,
   bool enabled = true,
+  ValueChanged<String>? onChanged,
 }) => TextField(
   controller: controller,
   enabled: enabled,
   keyboardType: keyboard,
+  onChanged: onChanged,
   decoration: InputDecoration(labelText: label, errorText: errorText),
 );
 
