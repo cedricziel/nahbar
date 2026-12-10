@@ -126,4 +126,44 @@ func TestJourneyPlanungsrhythmus(t *testing.T) {
 			}
 		}
 	})
+
+	// refused saves a series that must be refused and returns the message.
+	refused := func(t *testing.T, hour int, fields map[string]any) string {
+		t.Helper()
+		body := map[string]any{
+			"clientId": clientID, "employeeId": employeeID, "serviceTypeId": w.serviceID,
+			"startTime": time.Date(2000, 1, 1, hour, 0, 0, 0, time.UTC).Format("15:04"),
+			"endTime":   time.Date(2000, 1, 1, hour, 45, 0, 0, time.UTC).Format("15:04"),
+			"active":    true, "notes": e2ePrefix,
+		}
+		for k, v := range fields {
+			body[k] = v
+		}
+		res := office.send(t, "POST", "/api/v1/assignments", body, nil)
+		if res.status != http.StatusConflict {
+			t.Fatalf("series %v: status %d, want a conflict: %s", fields, res.status, res.body)
+		}
+		return res.object(t)["error"].(string)
+	}
+
+	step("Konflikt am gemeinsamen Tag", func(t *testing.T) {
+		series(t, 13, map[string]any{"pattern": "weekly", "weekdays": []int{1}, "validFrom": "2027-01-04"})
+		message := refused(t, 13, map[string]any{"pattern": "daily", "dailyKind": "every_n", "intervalDays": 3, "validFrom": "2027-01-04"})
+		if want := "Mitarbeiter:in hat bereits einen überschneidenden Einsatz am Montag, 4. Januar 2027"; message != want {
+			t.Errorf("message = %q, want %q", message, want)
+		}
+	})
+
+	step("Abwechselnde Wochen ohne Konflikt", func(t *testing.T) {
+		series(t, 14, map[string]any{"pattern": "weekly", "weekdays": []int{3}, "intervalWeeks": 2, "anchorWeek": "2027-01-04", "validFrom": "2027-01-04"})
+		series(t, 14, map[string]any{"pattern": "weekly", "weekdays": []int{3}, "intervalWeeks": 4, "anchorWeek": "2027-01-11", "validFrom": "2027-01-04"})
+		refused(t, 14, map[string]any{"pattern": "weekly", "weekdays": []int{3}, "intervalWeeks": 4, "anchorWeek": "2027-01-18", "validFrom": "2027-01-04"})
+	})
+
+	step("Feiertagsmuster ohne die Option", func(t *testing.T) {
+		message := refused(t, 15, map[string]any{"pattern": "daily", "dailyKind": "sundays_holidays", "skipHolidays": true, "validFrom": "2027-03-22"})
+		if message != "Dieses Muster schließt Feiertage ein" {
+			t.Errorf("message = %q", message)
+		}
+	})
 }

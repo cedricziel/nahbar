@@ -670,7 +670,6 @@ func override[T any](dst *T, src *T) {
 // validateAssignment returns hard conflicts, which refuse the save, and soft
 // warnings, which are reported next to the saved series.
 func (s *Server) validateAssignment(r *http.Request, req assignmentRequest, excludeID string) (conflicts, warnings []string, err error) {
-	c := claimsFrom(r.Context())
 	pattern, problem := req.pattern()
 	if problem != "" {
 		return []string{problem}, nil, nil
@@ -679,21 +678,13 @@ func (s *Server) validateAssignment(r *http.Request, req assignmentRequest, excl
 		return []string{"Das Ende muss nach dem Beginn liegen"}, nil, nil
 	}
 	req.Weekday = pattern.weekdayColumn()
-	interval, anchor := pattern.IntervalWeeks, pattern.Anchor
 	conflicts, warnings = []string{}, []string{}
-	var overlaps int
-	err = s.q(r).QueryRow(r.Context(), `
-		SELECT count(*) FROM assignments
-		WHERE tenant_id=$1 AND employee_id=$2 AND weekday=$3 AND active=true AND id IS DISTINCT FROM $4::uuid
-		  AND start_time < $6::time AND end_time > $5::time
-		  AND `+seriesShareWeeksSQL("assignments", "$7::int", "$8::date"),
-		c.TenantID, req.EmployeeID, req.Weekday, nilIfEmpty(excludeID), req.StartTime, req.EndTime,
-		interval, nilIfZeroDate(anchor)).Scan(&overlaps)
+	shared, overlaps, err := s.overlappingSeries(r, req, pattern, excludeID)
 	if err != nil {
 		return nil, nil, err
 	}
-	if overlaps > 0 {
-		conflicts = append(conflicts, "Mitarbeiter:in hat bereits einen überschneidenden Einsatz")
+	if overlaps {
+		conflicts = append(conflicts, "Mitarbeiter:in hat bereits einen überschneidenden Einsatz am "+germanWeekdayDate(shared))
 	}
 
 	validFrom := parseDateOrToday(req.ValidFrom)
@@ -729,20 +720,10 @@ func (s *Server) validateAssignment(r *http.Request, req assignmentRequest, excl
 	}
 
 	// The series is judged in the first week it runs: today or later.
-	week := truncateDay(time.Now())
-	if validFrom.After(week) {
-		week = validFrom
-	}
-	if validTo != nil && week.After(*validTo) {
-		week = validFrom
-	}
-	week = mondayOf(week)
-	if !seriesRunsIn(week, interval, anchor) {
-		week = week.AddDate(0, 0, 7)
-	}
+	week, daysInWeek := firstWeekRunning(pattern, truncateDay(time.Now()))
 	start, _ := time.Parse("15:04", req.StartTime)
 	end, _ := time.Parse("15:04", req.EndTime)
-	w, err := s.env(r).weekHoursWarning(req.EmployeeID, week, end.Sub(start).Hours(), seriesWeekHoursSQL, nilIfEmpty(excludeID))
+	w, err := s.env(r).seriesWeekHoursWarning(req.EmployeeID, week, end.Sub(start).Hours()*float64(daysInWeek), excludeID)
 	if err != nil {
 		return nil, nil, err
 	}

@@ -1,6 +1,7 @@
 package api
 
 import (
+	"fmt"
 	"slices"
 	"time"
 
@@ -40,7 +41,9 @@ type seriesPattern struct {
 	MonthOrdinal int
 	// SkipHolidays drops the statutory holidays of North Rhine-Westphalia.
 	SkipHolidays bool
-	ValidFrom    time.Time
+	// ValidFrom and ValidTo (nil while open-ended) bound the series.
+	ValidFrom time.Time
+	ValidTo   *time.Time
 }
 
 // seriesRunsOn reports whether a series with the pattern runs on the day. It
@@ -105,7 +108,11 @@ func seriesDays(p seriesPattern, from, to time.Time) []time.Time {
 // pattern is weekly on weekday (or weekdays) every week. The problem is a
 // German message when the request cannot be saved.
 func (req assignmentRequest) pattern() (p seriesPattern, problem string) {
-	p = seriesPattern{Kind: req.Pattern, SkipHolidays: req.SkipHolidays, ValidFrom: parseDateOrToday(req.ValidFrom)}
+	p = seriesPattern{Kind: req.Pattern, SkipHolidays: req.SkipHolidays, ValidFrom: localDay(parseDateOrToday(req.ValidFrom))}
+	if end, _ := parseOptionalDate(req.ValidTo); end != nil {
+		last := localDay(*end)
+		p.ValidTo = &last
+	}
 	if p.Kind == "" {
 		p.Kind = patternWeekly
 	}
@@ -216,7 +223,12 @@ func (f *PatternFields) targets() []any {
 func patternOf(a Assignment) seriesPattern {
 	validFrom, _ := time.ParseInLocation(dayLayout, a.ValidFrom, time.Local)
 	anchor, _ := time.ParseInLocation(dayLayout, a.AnchorWeek, time.Local)
-	return seriesPattern{Kind: a.Pattern, Weekdays: a.Weekdays, IntervalWeeks: a.IntervalWeeks, Anchor: anchor,
+	var validTo *time.Time
+	if a.ValidTo != "" {
+		end, _ := time.ParseInLocation(dayLayout, a.ValidTo, time.Local)
+		validTo = &end
+	}
+	return seriesPattern{ValidTo: validTo, Kind: a.Pattern, Weekdays: a.Weekdays, IntervalWeeks: a.IntervalWeeks, Anchor: anchor,
 		DailyKind: a.DailyKind, IntervalDays: a.IntervalDays, Weekday: a.Weekday, MonthOrdinal: a.MonthOrdinal,
 		SkipHolidays: a.SkipHolidays, ValidFrom: validFrom}
 }
@@ -228,4 +240,71 @@ func (p seriesPattern) weekdaysList() []int {
 		return []int{}
 	}
 	return p.Weekdays
+}
+
+// sharedDayHorizon is how far past the later start two series are compared: a
+// year holds every repetition of the weekly and daily intervals (up to 12
+// weeks and 31 days), every monthly pattern and every holiday.
+const sharedDayHorizon = 366
+
+// firstSharedDay returns the first day on which both series run, within both
+// validities and at most a year after the later start.
+func firstSharedDay(a, b seriesPattern) (time.Time, bool) {
+	from := a.ValidFrom
+	if b.ValidFrom.After(from) {
+		from = b.ValidFrom
+	}
+	to := from.AddDate(0, 0, sharedDayHorizon)
+	for _, end := range []*time.Time{a.ValidTo, b.ValidTo} {
+		if end != nil && end.Before(to) {
+			to = *end
+		}
+	}
+	for d := truncateDay(from); !d.After(to); d = d.AddDate(0, 0, 1) {
+		if seriesRunsOn(a, d) && seriesRunsOn(b, d) {
+			return d, true
+		}
+	}
+	return time.Time{}, false
+}
+
+// germanWeekdayDate writes a day as "Montag, 4. Januar 2027".
+func germanWeekdayDate(d time.Time) string {
+	names := [...]string{"Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"}
+	return fmt.Sprintf("%s, %d. %s %d", names[isoWeekday(d)-1], d.Day(), germanMonths[d.Month()-1], d.Year())
+}
+
+// firstWeekRunning finds the week that judges a new series: the first week
+// from today (or the start of the series, when later) in which it runs, and
+// how many days it runs in that week.
+func firstWeekRunning(p seriesPattern, today time.Time) (monday time.Time, days int) {
+	start := today
+	if p.ValidFrom.After(start) {
+		start = p.ValidFrom
+	}
+	if p.ValidTo != nil && start.After(*p.ValidTo) {
+		start = p.ValidFrom
+	}
+	first := mondayOf(start)
+	for week := 0; week < 60; week++ {
+		monday = first.AddDate(0, 0, 7*week)
+		if days = seriesDaysInWeek(p, monday); days > 0 {
+			return monday, days
+		}
+	}
+	return first, 0
+}
+
+// seriesDaysInWeek counts the days of the week starting on monday the pattern
+// runs on. The weekly hours judge a typical week of the series, so a series
+// that starts on a Thursday still counts its Monday of that week; the caller
+// picks weeks the series is valid in.
+func seriesDaysInWeek(p seriesPattern, monday time.Time) int {
+	return len(seriesDays(p, monday, monday.AddDate(0, 0, 6)))
+}
+
+// localDay is the calendar day of t as a midnight in the service's zone, the
+// form all days of a pattern have; parseDate yields UTC midnights.
+func localDay(t time.Time) time.Time {
+	return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.Local)
 }
