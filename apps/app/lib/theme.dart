@@ -1,24 +1,386 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 class NahbarColors {
   static const teal = Color(0xFF0F766E);
   static const tealDark = Color(0xFF0B3B36);
   static const tealSoft = Color(0xFFE3F1EE);
-  static const amber = Color(0xFFB45309);
+  static const amber = Color(0xFFA14A06);
   static const amberSoft = Color(0xFFFBEBD7);
   static const rose = Color(0xFFBE123C);
   static const roseSoft = Color(0xFFFCE7EC);
   static const blue = Color(0xFF1D4ED8);
   static const blueSoft = Color(0xFFE6EDFC);
-  static const green = Color(0xFF15803D);
+  static const green = Color(0xFF137238);
   static const greenSoft = Color(0xFFE5F4EA);
   static const sand = Color(0xFFF7F5F0);
   static const paper = Color(0xFFFBFAF7);
   static const surface = Colors.white;
   static const ink = Color(0xFF17211F);
-  static const muted = Color(0xFF68766F);
+  static const muted = Color(0xFF5F6C66);
   static const border = Color(0xFFE4E0D7);
   static const violet = Color(0xFF6D28D9);
+}
+
+/// Sidebar text on the dark teal surface, shared by both themes.
+const _onSidebarStrong = Color(0xFFFFFFFF);
+const _onSidebar = Color(0xB3FFFFFF);
+const _onSidebarMuted = Color(0x99FFFFFF);
+const _onSidebarFaint = Color(0x62FFFFFF);
+const _sidebar = Color(0xFF0B3B36);
+
+/// Handwriting stays dark ink on light paper in both themes: the stored
+/// signature is embedded in the light proof documents, and a light stroke
+/// would vanish there.
+abstract final class SignaturePalette {
+  static const ink = Color(0xFF17211F);
+  static const paper = Color(0xFFFBFAF7);
+}
+
+/// The colour roles of the app, one instance per theme. A role means the same
+/// in both themes; read them with `context.colors`.
+@immutable
+class NahbarPalette extends ThemeExtension<NahbarPalette> {
+  const NahbarPalette({
+    required this.sand,
+    required this.paper,
+    required this.surface,
+    required this.border,
+    required this.ink,
+    required this.muted,
+    required this.teal,
+    required this.tealSoft,
+    required this.amber,
+    required this.amberSoft,
+    required this.rose,
+    required this.roseSoft,
+    required this.blue,
+    required this.blueSoft,
+    required this.green,
+    required this.greenSoft,
+    required this.violet,
+    required this.violetSoft,
+    required this.onAccent,
+    required this.sidebar,
+    required this.onSidebarStrong,
+    required this.onSidebar,
+    required this.onSidebarMuted,
+    required this.onSidebarFaint,
+    required this.sidebarAccent,
+    required this.fieldFrame,
+    required this.fieldFrameEdge,
+    required this.brandGradient,
+    required this.chatBubble,
+    required this.amberInk,
+    required this.roseInk,
+    required this.tealInk,
+    required this.scrim,
+    required this.shadow,
+    required this.chartSeries,
+    required this.tableStripe,
+    required this.tableSummary,
+  });
+
+  /// Page background.
+  final Color sand;
+
+  /// Slightly off the surface: table stripes, quiet panels.
+  final Color paper;
+
+  /// Cards, tables and inputs.
+  final Color surface;
+  final Color border;
+  final Color ink;
+  final Color muted;
+
+  /// Accent, with the soft variant for tinted backgrounds. The same pattern
+  /// holds for the status roles: [green] success, [amber] warning, [rose]
+  /// error, [blue] information, [violet] highlight.
+  final Color teal;
+  final Color tealSoft;
+  final Color amber;
+  final Color amberSoft;
+  final Color rose;
+  final Color roseSoft;
+  final Color blue;
+  final Color blueSoft;
+  final Color green;
+  final Color greenSoft;
+  final Color violet;
+  final Color violetSoft;
+
+  /// Label on a [teal] fill.
+  final Color onAccent;
+
+  /// The admin sidebar stays dark in both themes.
+  final Color sidebar;
+  final Color onSidebarStrong;
+  final Color onSidebar;
+  final Color onSidebarMuted;
+  final Color onSidebarFaint;
+  final Color sidebarAccent;
+
+  /// Frame of the field app on wide screens; dark in both themes.
+  final Color fieldFrame;
+  final Color fieldFrameEdge;
+
+  /// Gradient of the login page and the branded headers.
+  final List<Color> brandGradient;
+  final Color chatBubble;
+
+  /// Text on the soft surface of its status role.
+  final Color amberInk;
+  final Color roseInk;
+  final Color tealInk;
+
+  /// Barrier behind dialogs and sheets.
+  final Color scrim;
+
+  /// Drop shadows.
+  final Color shadow;
+
+  /// Series of a bar or line chart, in order of use.
+  final List<Color> chartSeries;
+  final Color tableStripe;
+  final Color tableSummary;
+
+  static const light = NahbarPalette(
+    sand: NahbarColors.sand,
+    paper: NahbarColors.paper,
+    surface: NahbarColors.surface,
+    border: NahbarColors.border,
+    ink: NahbarColors.ink,
+    muted: NahbarColors.muted,
+    teal: NahbarColors.teal,
+    tealSoft: NahbarColors.tealSoft,
+    amber: NahbarColors.amber,
+    amberSoft: NahbarColors.amberSoft,
+    rose: NahbarColors.rose,
+    roseSoft: NahbarColors.roseSoft,
+    blue: NahbarColors.blue,
+    blueSoft: NahbarColors.blueSoft,
+    green: NahbarColors.green,
+    greenSoft: NahbarColors.greenSoft,
+    violet: NahbarColors.violet,
+    violetSoft: Color(0xFFEEE8FB),
+    onAccent: Colors.white,
+    sidebar: _sidebar,
+    onSidebarStrong: _onSidebarStrong,
+    onSidebar: _onSidebar,
+    onSidebarMuted: _onSidebarMuted,
+    onSidebarFaint: _onSidebarFaint,
+    sidebarAccent: Color(0xFF9FE3D6),
+    fieldFrame: _sidebar,
+    fieldFrameEdge: Color(0xFF082B27),
+    brandGradient: [_sidebar, Color(0xFF14544D), Color(0xFF0F766E)],
+    chatBubble: Color(0xFFF4F2EC),
+    amberInk: Color(0xFF6B3A08),
+    roseInk: Color(0xFF7A1230),
+    tealInk: Color(0xFF0B4F49),
+    scrim: Color(0x61000000),
+    shadow: Color(0x42000000),
+    chartSeries: [
+      NahbarColors.teal,
+      NahbarColors.blue,
+      NahbarColors.violet,
+      NahbarColors.amber,
+    ],
+    tableStripe: NahbarColors.paper,
+    tableSummary: NahbarColors.surface,
+  );
+
+  static const dark = NahbarPalette(
+    sand: Color(0xFF111816),
+    paper: Color(0xFF151D1B),
+    surface: Color(0xFF1A2321),
+    border: Color(0xFF2E3B37),
+    ink: Color(0xFFE6ECE9),
+    muted: Color(0xFF9AA8A1),
+    teal: Color(0xFF5EC4B6),
+    tealSoft: Color(0xFF153A35),
+    amber: Color(0xFFF5A35B),
+    amberSoft: Color(0xFF3F2A12),
+    rose: Color(0xFFFB7190),
+    roseSoft: Color(0xFF45182A),
+    blue: Color(0xFF82A8F8),
+    blueSoft: Color(0xFF1B2A4F),
+    green: Color(0xFF5CCB86),
+    greenSoft: Color(0xFF163A24),
+    violet: Color(0xFFB79CF7),
+    violetSoft: Color(0xFF2A2145),
+    onAccent: Color(0xFF0B1F1C),
+    sidebar: _sidebar,
+    onSidebarStrong: _onSidebarStrong,
+    onSidebar: _onSidebar,
+    onSidebarMuted: _onSidebarMuted,
+    onSidebarFaint: _onSidebarFaint,
+    sidebarAccent: Color(0xFF9FE3D6),
+    fieldFrame: _sidebar,
+    fieldFrameEdge: Color(0xFF082B27),
+    brandGradient: [_sidebar, Color(0xFF14544D), Color(0xFF0F766E)],
+    chatBubble: Color(0xFF1F2A27),
+    amberInk: Color(0xFFF8C089),
+    roseInk: Color(0xFFFDA4B8),
+    tealInk: Color(0xFF9FE3D6),
+    scrim: Color(0x80000000),
+    shadow: Color(0x99000000),
+    chartSeries: [
+      Color(0xFF5EC4B6),
+      Color(0xFF82A8F8),
+      Color(0xFFB79CF7),
+      Color(0xFFF5A35B),
+    ],
+    tableStripe: Color(0xFF1D2725),
+    tableSummary: Color(0xFF232E2B),
+  );
+
+  List<Object> get _values => [
+    sand, paper, surface, border, ink, muted, teal, tealSoft, amber, //
+    amberSoft, rose, roseSoft, blue, blueSoft, green, greenSoft, violet,
+    violetSoft, onAccent, sidebar, onSidebarStrong, onSidebar,
+    onSidebarMuted, onSidebarFaint, sidebarAccent, fieldFrame, fieldFrameEdge,
+    ...brandGradient, chatBubble, amberInk, roseInk, tealInk, scrim, shadow,
+    ...chartSeries, tableStripe, tableSummary,
+  ];
+
+  @override
+  bool operator ==(Object other) =>
+      other is NahbarPalette && listEquals(other._values, _values);
+
+  @override
+  int get hashCode => Object.hashAll(_values);
+
+  @override
+  NahbarPalette copyWith({
+    Color? sand,
+    Color? paper,
+    Color? surface,
+    Color? border,
+    Color? ink,
+    Color? muted,
+    Color? teal,
+    Color? tealSoft,
+    Color? amber,
+    Color? amberSoft,
+    Color? rose,
+    Color? roseSoft,
+    Color? blue,
+    Color? blueSoft,
+    Color? green,
+    Color? greenSoft,
+    Color? violet,
+    Color? violetSoft,
+    Color? onAccent,
+    Color? sidebar,
+    Color? onSidebarStrong,
+    Color? onSidebar,
+    Color? onSidebarMuted,
+    Color? onSidebarFaint,
+    Color? sidebarAccent,
+    Color? fieldFrame,
+    Color? fieldFrameEdge,
+    List<Color>? brandGradient,
+    Color? chatBubble,
+    Color? amberInk,
+    Color? roseInk,
+    Color? tealInk,
+    Color? scrim,
+    Color? shadow,
+    List<Color>? chartSeries,
+    Color? tableStripe,
+    Color? tableSummary,
+  }) => NahbarPalette(
+    sand: sand ?? this.sand,
+    paper: paper ?? this.paper,
+    surface: surface ?? this.surface,
+    border: border ?? this.border,
+    ink: ink ?? this.ink,
+    muted: muted ?? this.muted,
+    teal: teal ?? this.teal,
+    tealSoft: tealSoft ?? this.tealSoft,
+    amber: amber ?? this.amber,
+    amberSoft: amberSoft ?? this.amberSoft,
+    rose: rose ?? this.rose,
+    roseSoft: roseSoft ?? this.roseSoft,
+    blue: blue ?? this.blue,
+    blueSoft: blueSoft ?? this.blueSoft,
+    green: green ?? this.green,
+    greenSoft: greenSoft ?? this.greenSoft,
+    violet: violet ?? this.violet,
+    violetSoft: violetSoft ?? this.violetSoft,
+    onAccent: onAccent ?? this.onAccent,
+    sidebar: sidebar ?? this.sidebar,
+    onSidebarStrong: onSidebarStrong ?? this.onSidebarStrong,
+    onSidebar: onSidebar ?? this.onSidebar,
+    onSidebarMuted: onSidebarMuted ?? this.onSidebarMuted,
+    onSidebarFaint: onSidebarFaint ?? this.onSidebarFaint,
+    sidebarAccent: sidebarAccent ?? this.sidebarAccent,
+    fieldFrame: fieldFrame ?? this.fieldFrame,
+    fieldFrameEdge: fieldFrameEdge ?? this.fieldFrameEdge,
+    brandGradient: brandGradient ?? this.brandGradient,
+    chatBubble: chatBubble ?? this.chatBubble,
+    amberInk: amberInk ?? this.amberInk,
+    roseInk: roseInk ?? this.roseInk,
+    tealInk: tealInk ?? this.tealInk,
+    scrim: scrim ?? this.scrim,
+    shadow: shadow ?? this.shadow,
+    chartSeries: chartSeries ?? this.chartSeries,
+    tableStripe: tableStripe ?? this.tableStripe,
+    tableSummary: tableSummary ?? this.tableSummary,
+  );
+
+  @override
+  NahbarPalette lerp(NahbarPalette? other, double t) {
+    if (other == null) return this;
+    Color mix(Color a, Color b) => Color.lerp(a, b, t)!;
+    List<Color> mixAll(List<Color> a, List<Color> b) => [
+      for (var i = 0; i < a.length; i++) mix(a[i], b[i]),
+    ];
+    return NahbarPalette(
+      sand: mix(sand, other.sand),
+      paper: mix(paper, other.paper),
+      surface: mix(surface, other.surface),
+      border: mix(border, other.border),
+      ink: mix(ink, other.ink),
+      muted: mix(muted, other.muted),
+      teal: mix(teal, other.teal),
+      tealSoft: mix(tealSoft, other.tealSoft),
+      amber: mix(amber, other.amber),
+      amberSoft: mix(amberSoft, other.amberSoft),
+      rose: mix(rose, other.rose),
+      roseSoft: mix(roseSoft, other.roseSoft),
+      blue: mix(blue, other.blue),
+      blueSoft: mix(blueSoft, other.blueSoft),
+      green: mix(green, other.green),
+      greenSoft: mix(greenSoft, other.greenSoft),
+      violet: mix(violet, other.violet),
+      violetSoft: mix(violetSoft, other.violetSoft),
+      onAccent: mix(onAccent, other.onAccent),
+      sidebar: mix(sidebar, other.sidebar),
+      onSidebarStrong: mix(onSidebarStrong, other.onSidebarStrong),
+      onSidebar: mix(onSidebar, other.onSidebar),
+      onSidebarMuted: mix(onSidebarMuted, other.onSidebarMuted),
+      onSidebarFaint: mix(onSidebarFaint, other.onSidebarFaint),
+      sidebarAccent: mix(sidebarAccent, other.sidebarAccent),
+      fieldFrame: mix(fieldFrame, other.fieldFrame),
+      fieldFrameEdge: mix(fieldFrameEdge, other.fieldFrameEdge),
+      brandGradient: mixAll(brandGradient, other.brandGradient),
+      chatBubble: mix(chatBubble, other.chatBubble),
+      amberInk: mix(amberInk, other.amberInk),
+      roseInk: mix(roseInk, other.roseInk),
+      tealInk: mix(tealInk, other.tealInk),
+      scrim: mix(scrim, other.scrim),
+      shadow: mix(shadow, other.shadow),
+      chartSeries: mixAll(chartSeries, other.chartSeries),
+      tableStripe: mix(tableStripe, other.tableStripe),
+      tableSummary: mix(tableSummary, other.tableSummary),
+    );
+  }
+}
+
+extension NahbarPaletteContext on BuildContext {
+  /// The colour roles of the active theme.
+  NahbarPalette get colors => Theme.of(this).extension<NahbarPalette>()!;
 }
 
 /// Padding and gaps in logical pixels.
@@ -54,57 +416,76 @@ abstract final class AppIconSize {
 /// loads no fonts from a CDN, so without them these characters render as boxes.
 const symbolFallbackFonts = ['NotoSansMath', 'NotoSansSymbols2'];
 
-ThemeData buildNahbarTheme() {
-  final scheme =
+ThemeData buildNahbarTheme([Brightness brightness = Brightness.light]) {
+  final dark = brightness == Brightness.dark;
+  final palette = dark ? NahbarPalette.dark : NahbarPalette.light;
+  var scheme =
       ColorScheme.fromSeed(
         seedColor: NahbarColors.teal,
-        brightness: Brightness.light,
+        brightness: brightness,
       ).copyWith(
-        primary: NahbarColors.teal,
-        secondary: NahbarColors.amber,
-        surface: NahbarColors.surface,
-        error: NahbarColors.rose,
+        primary: palette.teal,
+        onPrimary: palette.onAccent,
+        secondary: palette.amber,
+        surface: palette.surface,
+        error: palette.rose,
       );
+  if (dark) {
+    scheme = scheme.copyWith(
+      onSurface: palette.ink,
+      onSurfaceVariant: palette.muted,
+      outline: palette.muted,
+      outlineVariant: palette.border,
+      surfaceContainerLowest: palette.sand,
+      surfaceContainerLow: palette.paper,
+      surfaceContainer: palette.surface,
+      surfaceContainerHigh: palette.tableStripe,
+      surfaceContainerHighest: palette.tableSummary,
+    );
+  }
+  final typography = Typography.material2021();
 
   return ThemeData(
     useMaterial3: true,
+    brightness: brightness,
     fontFamily: 'Roboto',
     fontFamilyFallback: symbolFallbackFonts,
     colorScheme: scheme,
-    scaffoldBackgroundColor: NahbarColors.sand,
+    scaffoldBackgroundColor: palette.sand,
     visualDensity: VisualDensity.standard,
-    textTheme: Typography.material2021().black.apply(
+    extensions: [palette],
+    textTheme: (dark ? typography.white : typography.black).apply(
       fontFamily: 'Roboto',
       fontFamilyFallback: symbolFallbackFonts,
-      bodyColor: NahbarColors.ink,
-      displayColor: NahbarColors.ink,
+      bodyColor: palette.ink,
+      displayColor: palette.ink,
     ),
-    dividerColor: NahbarColors.border,
+    dividerColor: palette.border,
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: Colors.white,
+      fillColor: palette.surface,
       contentPadding: const EdgeInsets.symmetric(
         horizontal: 14,
         vertical: AppSpacing.md,
       ),
-      hintStyle: const TextStyle(color: NahbarColors.muted, fontSize: 14),
+      hintStyle: TextStyle(color: palette.muted, fontSize: 14),
       border: OutlineInputBorder(
         borderRadius: AppRadius.lg,
-        borderSide: const BorderSide(color: NahbarColors.border),
+        borderSide: BorderSide(color: palette.border),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: AppRadius.lg,
-        borderSide: const BorderSide(color: NahbarColors.border),
+        borderSide: BorderSide(color: palette.border),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: AppRadius.lg,
-        borderSide: const BorderSide(color: NahbarColors.teal, width: 1.4),
+        borderSide: BorderSide(color: palette.teal, width: 1.4),
       ),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        backgroundColor: NahbarColors.teal,
-        foregroundColor: Colors.white,
+        backgroundColor: palette.teal,
+        foregroundColor: palette.onAccent,
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
         shape: RoundedRectangleBorder(borderRadius: AppRadius.lg),
         textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
@@ -112,25 +493,26 @@ ThemeData buildNahbarTheme() {
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        foregroundColor: NahbarColors.ink,
+        foregroundColor: palette.ink,
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.lg,
           vertical: 13,
         ),
-        side: const BorderSide(color: NahbarColors.border),
+        side: BorderSide(color: palette.border),
         shape: RoundedRectangleBorder(borderRadius: AppRadius.lg),
         textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
-        foregroundColor: NahbarColors.teal,
+        foregroundColor: palette.teal,
         textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
       ),
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      backgroundColor: NahbarColors.tealDark,
+      backgroundColor: palette.sidebar,
+      contentTextStyle: TextStyle(color: palette.onSidebarStrong),
       shape: RoundedRectangleBorder(borderRadius: AppRadius.lg),
     ),
   );
@@ -147,7 +529,7 @@ class AppText {
     fontSize: 11,
     fontWeight: FontWeight.w600,
     letterSpacing: 0.6,
-    color: Colors.white38,
+    color: _onSidebarFaint,
   );
 
   static const h1 = TextStyle(
