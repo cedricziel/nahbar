@@ -40,18 +40,18 @@ type accessEntryView struct {
 
 // accessFilter holds the validated parameters of the access log feed.
 type accessFilter struct {
-	from, to, userID, entityID, route string
-	status                            int
-	cursorAt                          time.Time
-	cursorID                          string
-	limit                             int
+	from, to, userID, entityID, entity, route string
+	status                                    int
+	cursorAt                                  time.Time
+	cursorID                                  string
+	limit                                     int
 }
 
 // parseAccessFilter validates the parameters; get returns a parameter's text or
 // "" when it is absent.
 func parseAccessFilter(get func(string) string) (accessFilter, string) {
 	f := accessFilter{from: get("from"), to: get("to"), userID: get("userId"), entityID: get("entityId"),
-		route: get("route"), limit: changeFeedDefaultLimit}
+		entity: get("entity"), route: get("route"), limit: changeFeedDefaultLimit}
 	for name, day := range map[string]string{"from": f.from, "to": f.to} {
 		if _, err := parseDate(day); day != "" && err != nil {
 			return f, name + " must be a date like 2006-01-02"
@@ -62,6 +62,8 @@ func parseAccessFilter(get func(string) string) (accessFilter, string) {
 		return f, "userId must be a UUID"
 	case f.entityID != "" && !uuidPattern.MatchString(f.entityID):
 		return f, "entityId must be a UUID"
+	case len(f.entity) > 50:
+		return f, "entity is too long"
 	case len(f.route) > 200:
 		return f, "route is too long"
 	}
@@ -119,6 +121,9 @@ func (f accessFilter) query() (string, []any) {
 	}
 	if f.entityID != "" {
 		where = append(where, "a.entity_ids @> ARRAY["+arg(f.entityID)+"]::uuid[]")
+	}
+	if f.entity != "" {
+		where = append(where, "a.entity = "+arg(f.entity))
 	}
 	if f.route != "" {
 		where = append(where, "a.route = "+arg(f.route))

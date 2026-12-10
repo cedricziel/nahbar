@@ -15,6 +15,9 @@ type routeSpec struct {
 	// Dispatch marks a route that runs tools; each tool call records its own
 	// action, so the route adds no default action.
 	Dispatch bool
+	// Entity is what the access log names a request of the route after; the
+	// module when empty.
+	Entity string
 }
 
 // moduleRouter registers the routes of one module.
@@ -63,6 +66,12 @@ func (m moduleRouter) dispatch(method, pattern string, h http.HandlerFunc) {
 	m.register(routeSpec{Method: method, Pattern: pattern, Dispatch: true}, h)
 }
 
+// export registers a route whose requests the access log files under entity
+// instead of the module, so the exports of one kind are found together.
+func (m moduleRouter) export(method, pattern, permission, entity string, h http.HandlerFunc) {
+	m.register(routeSpec{Method: method, Pattern: pattern, Permission: permission, Entity: entity}, h)
+}
+
 func (m moduleRouter) register(spec routeSpec, h http.HandlerFunc) {
 	method, pattern, permission := spec.Method, spec.Pattern, spec.Permission
 	if permission != "" {
@@ -75,7 +84,11 @@ func (m moduleRouter) register(spec routeSpec, h http.HandlerFunc) {
 	if m.wrap != nil {
 		h = m.wrap(h)
 	}
-	r := m.r.With(noteRoute(m.module), moduleOn(m.module))
+	entity := m.module
+	if spec.Entity != "" {
+		entity = spec.Entity
+	}
+	r := m.r.With(noteRoute(entity), moduleOn(m.module))
 	if permission != "" {
 		r = r.With(m.s.need(permission))
 	}

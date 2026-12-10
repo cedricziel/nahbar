@@ -84,6 +84,7 @@ var permissions = []Permission{
 	{Key: "verguetung.bearbeiten", Name: "Löhne pflegen", Module: "kern"},
 	{Key: "personalakte.lesen", Name: "Personalangaben ansehen", Module: "kern"},
 	{Key: "personalakte.bearbeiten", Name: "Personalangaben pflegen", Module: "kern"},
+	{Key: "personalbogen.exportieren", Name: "Personalbögen exportieren", Module: "kern"},
 	{Key: "kataloge.bearbeiten", Name: "Leistungen, Kostenträger und Budgetsätze pflegen", Module: "kern"},
 	{Key: "mandant.verwalten", Name: "Mandant verwalten", Module: "kern"},
 	{Key: "module.verwalten", Name: "Module schalten", Module: "kern"},

@@ -59,6 +59,16 @@ func noteCaller(ctx context.Context, c *Caller) {
 	}
 }
 
+// noteAccessIDs replaces the ids the access log names for the request, for a
+// route whose handler learns what it touched only from the request's filter.
+func noteAccessIDs(ctx context.Context, ids []string) {
+	if a := accessRecordFrom(ctx); a != nil {
+		a.mu.Lock()
+		a.ids = ids
+		a.mu.Unlock()
+	}
+}
+
 // noteRoute names the module a route belongs to and the ids in its path. It runs
 // before the module and permission checks, so a refused request keeps them.
 func noteRoute(module string) func(http.Handler) http.Handler {
