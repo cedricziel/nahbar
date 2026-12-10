@@ -1210,6 +1210,7 @@ class Invoice {
     this.lastReminderAt,
     this.serverTotalCents,
     this.serverDueDate,
+    this.originalDueDate,
     this.unsignedVisitCount = 0,
     List<InvoicePayment>? payments,
     this.serverPaidCents,
@@ -1261,9 +1262,27 @@ class Invoice {
   final String? splitInvoiceNumber;
   final String? splitFromInvoiceId;
 
-  final DateTime? serverDueDate;
+  DateTime? serverDueDate;
   DateTime? get dueDate =>
       serverDueDate ?? issuedAt?.add(const Duration(days: 14));
+
+  /// The due date the invoice was issued with, when the office moved the
+  /// payment date; the frozen PDF still names this one.
+  DateTime? originalDueDate;
+
+  /// Whether the payment date was agreed to a later day than the invoice says.
+  bool get dueDateMoved =>
+      originalDueDate != null && dueDate != null && originalDueDate != dueDate;
+
+  /// "31.01.2027", with "(ursprünglich 15.12.2026)" for a moved payment date;
+  /// empty for a draft.
+  String get dueLabel {
+    final due = dueDate;
+    if (due == null) return '';
+    return dueDateMoved
+        ? '${dateDe(due)} (ursprünglich ${dateDe(originalDueDate!)})'
+        : dateDe(due);
+  }
 
   int get daysOverdue {
     final due = dueDate;
@@ -1436,6 +1455,7 @@ class BillingDetails {
     this.bic = '',
     this.bankName = '',
     this.invoiceFooter = '',
+    this.paymentTermDays = 14,
   });
 
   final String taxId;
@@ -1445,6 +1465,9 @@ class BillingDetails {
   final String bic;
   final String bankName;
   final String invoiceFooter;
+
+  /// Days from the issue date to the due date of new invoices.
+  final int paymentTermDays;
 
   bool get hasBankDetails => accountHolder.isNotEmpty && iban.isNotEmpty;
 }

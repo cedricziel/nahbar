@@ -2046,6 +2046,22 @@ class AppState extends ChangeNotifier implements ImportService {
     notifyListeners();
   }
 
+  /// Moves the payment date of an issued invoice to [dueDate]; the
+  /// first date stays on record as the original.
+  Future<void> moveDueDate(String id, DateTime dueDate, String note) async {
+    if (connected) {
+      return _save(
+        id,
+        () => _api.moveDueDate(id, dueDate, note),
+        (updated) => _replace(invoices, (i) => i.id == id, updated),
+      );
+    }
+    final inv = invoices.firstWhere((x) => x.id == id);
+    inv.originalDueDate ??= inv.dueDate;
+    inv.serverDueDate = dueDate;
+    notifyListeners();
+  }
+
   /// Deletes a wrong booking; a paid invoice reopens.
   Future<void> deletePayment(String id, String paymentId) async {
     if (connected) {

@@ -532,6 +532,7 @@ Invoice invoiceFromJson(Json row) => Invoice(
   serverTotalCents: row.integer('totalCents'),
   issuedAt: row.timestamp('issuedAt'),
   serverDueDate: row.optionalDay('dueDate'),
+  originalDueDate: row.optionalDay('originalDueDate'),
   paidAt: row.timestamp('paidAt'),
   lines: row.rows('lines').map(_invoiceLineFromJson).toList(),
   unsignedVisitCount: row.integer('unsignedVisitCount'),
@@ -689,6 +690,9 @@ BillingDetails billingDetailsFromJson(Json row) => BillingDetails(
   bic: row.text('bic'),
   bankName: row.text('bankName'),
   invoiceFooter: row.text('invoiceFooter'),
+  paymentTermDays: row.containsKey('paymentTermDays')
+      ? row.integer('paymentTermDays')
+      : 14,
 );
 
 TripCorrection tripCorrectionFromJson(Json row) => TripCorrection(
