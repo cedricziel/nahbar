@@ -97,7 +97,7 @@ vergebene Bereich. Datumswerte erwarten `JJJJ-MM-TT`, Monatswerte `JJJJ-MM`.
 | `/schedule/open-demand/:clientId` | Bedarf einplanen: Wochentage, Beginn, Datum und Startwoche wählen, dann eine Betreuungskraft aus den Vorschlägen; legt je Wochentag eine Serie an. Query `week`. | `dienstplan.bearbeiten` |
 | `/utilization` | Auslastung. Query `month`, `team`, `location`. | `dienstplan.lesen` |
 | `/vacation` | Urlaub und Abwesenheit | `abwesenheiten.lesen:team` |
-| `/day-review?date=` | Tagesprüfung | `leistungen.freigeben:team` |
+| `/day-review?date=&view=` | Tagesprüfung. `view=zeitstrahl` zeigt Soll und Ist je Betreuungskraft als Zeitstrahl, ohne `view` die Liste. | `leistungen.freigeben:team` |
 | `/proofs?month=` | Fehlende Unterschriften | `leistungen.freigeben:team` |
 | `/month-release?month=` | Monatsfreigabe | `leistungen.freigeben:team` |
 | `/invoices` | Rechnungen. Query `status`, `client`, `team`, `location`. | `rechnungen.lesen:alle` |

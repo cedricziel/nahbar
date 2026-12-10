@@ -1341,6 +1341,9 @@ class AppState extends ChangeNotifier implements ImportService {
     return ReviewVisit(
       id: v.id,
       clientName: v.clientName,
+      // The demo visits carry no carer ID; the name tells carers apart.
+      employeeId: v.employeeName,
+      staffingPairKey: v.staffingPairKey ?? '',
       employeeName: v.employeeName,
       serviceName: v.serviceName,
       status: v.status,

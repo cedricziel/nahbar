@@ -1081,12 +1081,16 @@ class ApiClient {
       );
 
   /// The visits of [day] in the caller's team, for the day review.
-  Future<ReviewDay> visitReview(DateTime day) async => ReviewDay(day, [
-    for (final v in jsonRows(
-      (await _request('/visit-review', query: {'date': apiDate(day)}))['items'],
-    ))
-      ReviewVisit.fromJson(v),
-  ]);
+  Future<ReviewDay> visitReview(DateTime day) async {
+    final data = await _request('/visit-review', query: {'date': apiDate(day)});
+    return ReviewDay(
+      day,
+      [for (final v in jsonRows(data['items'])) ReviewVisit.fromJson(v)],
+      workDays: [
+        for (final w in jsonRows(data['workDays'])) ReviewWorkDay.fromJson(w),
+      ],
+    );
+  }
 
   /// Releases the visits [ids] to billing, each on its own.
   Future<ReleaseResult> releaseVisits(List<String> ids) async =>

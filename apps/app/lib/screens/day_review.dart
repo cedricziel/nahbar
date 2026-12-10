@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../api_client.dart';
+import '../api_mapping.dart';
 import '../app_state.dart';
+import '../day_timeline.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../visit_deviation.dart';
@@ -9,17 +12,37 @@ import '../visit_review_model.dart';
 import '../widgets.dart';
 import 'visit_correction.dart';
 
+/// How the day review lays out the visits.
+enum DayReviewView {
+  list('Liste'),
+  timeline('Zeitstrahl');
+
+  const DayReviewView(this.label);
+  final String label;
+
+  /// The `view` query parameter; the list is the default and needs none.
+  static DayReviewView parse(String? value) =>
+      value == 'zeitstrahl' ? timeline : list;
+}
+
 /// The day review (Tagesprüfung): the team's visits of a day with plan and
 /// actual times, deviations and comments highlighted, released one by one or
-/// all at once, with the times correctable in place.
+/// all at once, with the times correctable in place. The timeline view shows
+/// the same visits per carer against the plan.
 class DayReviewPage extends StatefulWidget {
-  const DayReviewPage({super.key, this.state, this.initialDay});
+  const DayReviewPage({
+    super.key,
+    this.state,
+    this.initialDay,
+    this.initialView = DayReviewView.list,
+  });
 
   /// Defaults to the global app state.
   final AppState? state;
 
   /// Defaults to yesterday.
   final DateTime? initialDay;
+  final DayReviewView initialView;
 
   @override
   State<DayReviewPage> createState() => _DayReviewPageState();
@@ -28,6 +51,7 @@ class DayReviewPage extends StatefulWidget {
 class _DayReviewPageState extends State<DayReviewPage> {
   late final AppState _app = widget.state ?? appState;
   late DateTime _day = widget.initialDay ?? _yesterday();
+  late DayReviewView _view = widget.initialView;
   ReviewDay? _review;
   Object? _error;
   int _loads = 0;
@@ -58,10 +82,38 @@ class _DayReviewPageState extends State<DayReviewPage> {
     }
   }
 
+  /// A link or the back button changes day or view from outside.
+  @override
+  void didUpdateWidget(DayReviewPage old) {
+    super.didUpdateWidget(old);
+    final day = widget.initialDay;
+    final dayChanged = day != null && day != old.initialDay && day != _day;
+    if (dayChanged) _day = DateTime(day.year, day.month, day.day);
+    _view = widget.initialView == old.initialView ? _view : widget.initialView;
+    if (dayChanged) _load();
+  }
+
   void _setDay(DateTime day) {
     _day = DateTime(day.year, day.month, day.day);
+    _showInPath();
     _load();
   }
+
+  void _setView(DayReviewView view) {
+    setState(() => _view = view);
+    _showInPath();
+  }
+
+  /// Puts day and view in the path so a link keeps them.
+  void _showInPath() => GoRouter.maybeOf(context)?.go(
+    Uri(
+      path: '/day-review',
+      queryParameters: {
+        'date': apiDate(_day),
+        if (_view == DayReviewView.timeline) 'view': 'zeitstrahl',
+      },
+    ).toString(),
+  );
 
   Future<void> _release(List<ReviewVisit> visits) async {
     ReleaseResult? result;
@@ -88,10 +140,146 @@ class _DayReviewPageState extends State<DayReviewPage> {
     if (mounted) await _load();
   }
 
+  /// Opens the visit of a bar with its plan, actual times and actions.
+  Future<void> _open(ReviewVisit visit) => showDialog<void>(
+    context: context,
+    builder: (dialog) => AlertDialog(
+      content: SizedBox(
+        width: 480,
+        child: SingleChildScrollView(
+          child: _VisitRow(
+            visit: visit,
+            onRelease: () {
+              Navigator.pop(dialog);
+              _release([visit]);
+            },
+            onCorrect: () {
+              Navigator.pop(dialog);
+              _correct(visit);
+            },
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialog),
+          child: const Text('Schließen'),
+        ),
+      ],
+    ),
+  );
+
+  List<TimelineRow> _timelineRows(ReviewDay review) {
+    final carers = <String, String>{
+      for (final w in review.workDays) w.employeeId: w.employeeName,
+      for (final v in review.visits) v.employeeId: v.employeeName,
+    };
+    final ids = carers.keys.toList()
+      ..sort((a, b) => _sortName(carers[a]!).compareTo(_sortName(carers[b]!)));
+    return [for (final id in ids) _timelineRow(review, id, carers[id]!)];
+  }
+
+  TimelineRow _timelineRow(ReviewDay review, String id, String name) {
+    final visits = review.visits.where((v) => v.employeeId == id).toList();
+    final kept = visits.where(
+      (v) => v.status != 'cancelled' && v.status != 'missed',
+    );
+    DateTime? planFrom, planTo;
+    for (final v in kept) {
+      if (planFrom == null || v.plannedStart.isBefore(planFrom)) {
+        planFrom = v.plannedStart;
+      }
+      if (planTo == null || v.plannedEnd.isAfter(planTo)) planTo = v.plannedEnd;
+    }
+    return TimelineRow(
+      id: id,
+      title: name,
+      marks: [
+        for (final v in visits)
+          if (v.staffingPairKey.isNotEmpty) _pairMark(review, v),
+      ],
+      workPlan: [
+        if (planFrom != null && planTo != null)
+          TimelineBar(
+            id: id,
+            kind: TimelineBarKind.workPlan,
+            start: planFrom,
+            end: planTo,
+            label: _range(planFrom, planTo),
+          ),
+      ],
+      workActual: [
+        for (final (i, w)
+            in review.workDays.where((w) => w.employeeId == id).indexed)
+          TimelineBar(
+            id: '$id-$i',
+            kind: TimelineBarKind.workActual,
+            start: w.start,
+            end: w.end ?? w.start,
+            open: w.end == null,
+            label: w.end == null
+                ? '${timeDe(w.start)}–offen'
+                : _range(w.start, w.end!),
+          ),
+      ],
+      plan: [
+        for (final v in visits)
+          TimelineBar(
+            id: v.id,
+            kind: TimelineBarKind.plan,
+            start: v.plannedStart,
+            end: v.plannedEnd,
+            label: v.finished && v.status != 'completed'
+                ? _calledOff(v)
+                : v.clientName,
+            tooltip:
+                '${v.clientName} · ${_range(v.plannedStart, v.plannedEnd)}',
+            muted: v.finished && v.status != 'completed',
+            onTap: () => _open(v),
+          ),
+      ],
+      actual: [
+        for (final v in visits)
+          if (v.actualStart case final start?)
+            TimelineBar(
+              id: v.id,
+              kind: TimelineBarKind.actual,
+              start: start,
+              end: v.actualEnd ?? v.plannedEnd,
+              open: v.actualEnd == null,
+              label: v.actualEnd == null
+                  ? 'Ist offen'
+                  : _range(start, v.actualEnd!),
+              tooltip:
+                  '${v.clientName} · ${v.actualEnd == null ? 'Ist offen' : _range(start, v.actualEnd!)}',
+              highlighted: v.deviates,
+              reviewed: v.reviewed,
+              onTap: () => _open(v),
+            ),
+      ],
+    );
+  }
+
+  /// "2 Kräfte · Sandra" for a double-staffed visit, with the other carer's
+  /// first name when the review holds their row too.
+  Widget _pairMark(ReviewDay review, ReviewVisit visit) {
+    final partner = review.visits
+        .where(
+          (v) => v.staffingPairKey == visit.staffingPairKey && v.id != visit.id,
+        )
+        .firstOrNull;
+    return StatusChip.doubleStaffed(
+      partner == null ? '' : partner.employeeName.split(' ').first,
+      key: Key('pair-${visit.id}'),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final review = _review;
     final releasable = review?.releasable.toList() ?? const <ReviewVisit>[];
+    final timeline = _view == DayReviewView.timeline;
+    final rows = review == null ? const <TimelineRow>[] : _timelineRows(review);
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -101,6 +289,16 @@ class _DayReviewPageState extends State<DayReviewPage> {
             title: 'Tagesprüfung',
             subtitle: 'Plan- und Ist-Zeit prüfen und die Einsätze freigeben',
             actions: [
+              SegmentedButton<DayReviewView>(
+                key: const Key('review-view'),
+                showSelectedIcon: false,
+                segments: [
+                  for (final v in DayReviewView.values)
+                    ButtonSegment(value: v, label: Text(v.label)),
+                ],
+                selected: {_view},
+                onSelectionChanged: (v) => _setView(v.single),
+              ),
               _DayStepper(day: _day, onChanged: _setDay),
               FilledButton.icon(
                 key: const Key('release-all'),
@@ -121,11 +319,17 @@ class _DayReviewPageState extends State<DayReviewPage> {
             )
           else if (review == null)
             const Center(child: CircularProgressIndicator())
-          else if (review.visits.isEmpty)
+          else if (timeline ? rows.isEmpty : review.visits.isEmpty)
             const EmptyState(
               icon: Icons.event_available_outlined,
               title: 'Keine Einsätze',
               message: 'An diesem Tag gab es im Team keine Einsätze.',
+            )
+          else if (timeline)
+            SectionCard(
+              title: '${weekdayDe(_day)}, ${dateDe(_day)}',
+              subtitle: 'Soll und Ist je Betreuungskraft',
+              child: DayTimeline(day: _day, rows: rows),
             )
           else
             SectionCard(
@@ -180,6 +384,16 @@ String _range(DateTime start, DateTime end) =>
     '${timeDe(start)}–${timeDe(end)}';
 
 String _minutes(Duration d) => '${d.inMinutes} Min.';
+
+String _calledOff(ReviewVisit v) =>
+    v.status == 'cancelled' ? 'Abgesagt' : 'Nicht stattgefunden';
+
+/// "Nachname Vorname" so a list of carers sorts by last name.
+String _sortName(String name) {
+  final parts = name.split(' ');
+  return '${parts.last} ${parts.take(parts.length - 1).join(' ')}'
+      .toLowerCase();
+}
 
 class _VisitRow extends StatelessWidget {
   const _VisitRow({
