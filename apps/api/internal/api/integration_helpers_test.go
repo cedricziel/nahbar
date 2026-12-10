@@ -34,6 +34,8 @@ type itEnv struct {
 	srv        *Server
 	handler    http.Handler
 	hash       string
+	// now is the time requests are judged at, set by at.
+	now string
 }
 
 type tenantFx struct {
@@ -106,6 +108,9 @@ func (e *itEnv) call(t *testing.T, method, path, token string, body any) (int, m
 		}
 	}
 	req := httptest.NewRequest(method, path, &buf)
+	if e.now != "" {
+		req.Header.Set(testNowHeader, e.now)
+	}
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
@@ -207,4 +212,10 @@ func employeeBody() map[string]any {
 		"firstName": "Neu", "lastName": "Kraft", "employmentType": "part_time",
 		"weeklyHours": 20, "vacationDays": 30, "active": true,
 	}
+}
+
+// at fixes the time the server judges later requests at (RFC 3339).
+func (e *itEnv) at(rfc3339 string) {
+	e.srv.cfg.TestClock = true
+	e.now = rfc3339
 }
