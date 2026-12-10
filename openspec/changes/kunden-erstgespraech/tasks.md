@@ -14,7 +14,7 @@ Builders schreiben jeden genannten Test zuerst und sehen ihn rot, bevor sie das 
 
 - [x] 2.1 Abschnitt „Erstgespräch“ im Kundendialog (Mehrfachauswahl aus Listen, Freitexte, ja/nein/unbekannt); Verifikation: Widget-Test bei 320 px und 1280 px zu „Erstgespräch erfassen“ und „Ambulanter Dienst ohne Namen“
 - [x] 2.2 Karte „Erstgespräch“ auf der Kundenseite; Verifikation: Widget-Test zu „Erstgespräch auf der Kundenseite“
-- [ ] 2.3 Einstellungsseite für die drei Listen mit eigener Route; Verifikation: Widget-Test zu „Aufgabenliste erweitern“
+- [x] 2.3 Einstellungsseite für die drei Listen mit eigener Route; Verifikation: Widget-Test zu „Aufgabenliste erweitern“
 - [x] 2.4 Feld-App zeigt die Angaben vor „Einsatz starten“; Verifikation: Widget-Test zu „Petra sieht das Erstgespräch im Einsatz“
 
 ## 3. Verifikation und Auslieferung

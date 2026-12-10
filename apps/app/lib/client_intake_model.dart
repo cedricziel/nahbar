@@ -15,7 +15,7 @@ const referralOther = 'Sonstiges';
 /// The three lists of a tenant the Erstgespräch chooses from.
 enum ChoiceKind {
   task('task', 'Aufgaben'),
-  health('health', 'Besonderheiten'),
+  health('health', 'Gesundheitliche Besonderheiten'),
   referral('referral', 'Herkunft');
 
   const ChoiceKind(this.key, this.label);
