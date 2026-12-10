@@ -362,6 +362,8 @@ type Invoice struct {
 	PaidAt          *time.Time    `json:"paidAt,omitempty"`
 	Notes           string        `json:"notes"`
 	Lines           []InvoiceLine `json:"lines,omitempty"`
+	// DunningBlock is the Mahnsperre, with its reason only for staff.
+	DunningBlock *DunningBlock `json:"dunningBlock,omitempty"`
 	// UnsignedVisitCount counts the billed visits the client did not sign.
 	UnsignedVisitCount int `json:"unsignedVisitCount"`
 	PaidCents          int `json:"paidCents"`

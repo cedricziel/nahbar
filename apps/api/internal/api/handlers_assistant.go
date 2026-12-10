@@ -232,6 +232,9 @@ func summarize(name string, result any) string {
 			}
 			row, _ := it.(map[string]any)
 			fmt.Fprintf(&b, " %v über %v.", row["number"], euroFromCents(row["amountCents"]))
+			if blocked, _ := row["dunningBlocked"].(bool); blocked {
+				b.WriteString(" Gesperrt für die Mahnung.")
+			}
 		}
 		return b.String()
 	case "list_my_invoices":
