@@ -1,10 +1,14 @@
 import 'package:widgetbook/widgetbook.dart';
 
 import 'use_case.dart';
+import 'use_cases/care_slot_list/care_slot_list.dart';
 import 'use_cases/date_time_fields/date_field.dart';
 import 'use_cases/date_time_fields/time_field.dart';
+import 'use_cases/day_review_table/soll_ist_table.dart';
+import 'use_cases/day_timeline/day_timeline.dart';
 import 'use_cases/filter_bar/filter_bar.dart';
 import 'use_cases/nahbar_table/nahbar_table.dart';
+import 'use_cases/planning_board/planning_board.dart';
 import 'use_cases/screens/visit_besonderheiten.dart';
 import 'use_cases/search_select/search_select.dart';
 import 'use_cases/series_rhythm_fields/series_rhythm_fields.dart';
@@ -33,6 +37,7 @@ import 'use_cases/widgets/status_chip.dart';
 import 'use_cases/widgets/suggestion_details.dart';
 import 'use_cases/widgets/swipe_switcher.dart';
 import 'use_cases/widgets/warning_notice.dart';
+import 'use_cases/year_planner/year_planner.dart';
 
 /// The whole tree: one folder per home file of the inventory, one component
 /// per inventory name, one use case per variant and state.
@@ -75,6 +80,16 @@ final List<WidgetbookNode> catalog = [
     utilizationViewSwitch(),
     filterDropdown(),
     filterSearchSelect(),
+  ]),
+  home('care_slot_list.dart', [careSlotList()]),
+  home('day_timeline.dart', [dayTimeline()]),
+  home('day_review_table.dart', [sollIstTable()]),
+  home('year_planner.dart', [yearPlanner()]),
+  home('planning_board.dart', [
+    planningBoard(),
+    planningBoardList(),
+    demandCard(),
+    plusMinusCell(),
   ]),
   home('screens/visit_besonderheiten.dart', [visitBesonderheiten()]),
 ];
