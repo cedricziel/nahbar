@@ -17,6 +17,8 @@ import 'download.dart';
 import 'file_saver.dart';
 import 'import_model.dart';
 import 'models.dart';
+import 'employee_document_model.dart';
+import 'personnel_model.dart';
 import 'notice_model.dart';
 import 'open_demand_model.dart';
 import 'modules_model.dart';
@@ -282,7 +284,10 @@ class AppState extends ChangeNotifier implements ImportService {
           }),
         ),
       // Settings show the master data; invoices need the bank details.
-      if (!client && (mayOpen(access, '/settings') || readsBankDetails))
+      if (!client &&
+          (mayOpen(access, '/settings') ||
+              readsBankDetails ||
+              can('mitarbeitende.bearbeiten')))
         _api.tenantSettings().then(
           (settings) => updates.add(() {
             tenantProfile = settings.profile;
@@ -1938,6 +1943,31 @@ class AppState extends ChangeNotifier implements ImportService {
     await _save('tenant-profile', () => _api.saveTenantProfile(profile), apply);
   }
 
+  /// Sets the full-time weekly hours of the tenant. The API allows 10 to 48
+  /// hours; a refusal is thrown as [ApiError].
+  Future<void> saveFullTimeHours(double hours) async {
+    TenantProfile withHours(TenantProfile base) => TenantProfile(
+      name: base.name,
+      slug: base.slug,
+      street: base.street,
+      zip: base.zip,
+      city: base.city,
+      phone: base.phone,
+      email: base.email,
+      fullTimeWeeklyHours: hours,
+    );
+    if (!connected) {
+      tenantProfile = withHours(tenantProfile);
+      notifyListeners();
+      return;
+    }
+    await _save(
+      'full-time-hours',
+      () => _api.saveFullTimeHours(hours),
+      (saved) => tenantProfile = saved,
+    );
+  }
+
   /// Stores the details printed on invoices and dunning letters. The API
   /// validates them; a refusal is thrown as [ApiError].
   Future<void> saveBillingDetails(BillingDetails details) async {
@@ -2972,6 +3002,84 @@ class AppState extends ChangeNotifier implements ImportService {
   Future<void> downloadClientDocument(String clientId, String documentId) =>
       download('/clients/$clientId/documents/$documentId');
 
+  /// The documents of an employee; demo mode keeps none.
+  Future<List<EmployeeDocument>> employeeDocuments(String employeeId) async =>
+      connected ? _api.employeeDocuments(employeeId) : const [];
+
+  /// Files a document and refreshes the employee, whose reminders change with it.
+  Future<void> uploadEmployeeDocument(
+    String employeeId, {
+    required String kind,
+    required DateTime checkedOn,
+    DateTime? validUntil,
+    String note = '',
+    String? filename,
+    Uint8List? bytes,
+  }) async {
+    if (!connected) {
+      throw const ApiError(
+        'Dokumente lassen sich nur mit verbundener API ablegen.',
+      );
+    }
+    await _api.uploadEmployeeDocument(
+      employeeId,
+      kind: kind,
+      checkedOn: checkedOn,
+      validUntil: validUntil,
+      note: note,
+      filename: filename,
+      bytes: bytes,
+    );
+    await refresh();
+  }
+
+  Future<void> downloadEmployeeDocument(String employeeId, String id) =>
+      download('/employees/$employeeId/documents/$id');
+
+  Future<void> deleteEmployeeDocument(String employeeId, String id) async {
+    if (!connected) {
+      throw const ApiError('Dokumente lassen sich nur mit API löschen.');
+    }
+    await _api.deleteEmployeeDocument(employeeId, id);
+    await refresh();
+  }
+
+  /// The review intervals per kind; demo mode shows the defaults.
+  Future<List<DocumentInterval>> documentIntervals() async => connected
+      ? _api.documentIntervals()
+      : [
+          for (final kind in employeeDocumentKinds.keys)
+            DocumentInterval(
+              kind: kind,
+              months:
+                  kind == 'fuehrerschein' ||
+                      kind == 'fuehrungszeugnis' ||
+                      kind == 'erste_hilfe'
+                  ? 24
+                  : null,
+              defaultMonths:
+                  kind == 'fuehrerschein' ||
+                      kind == 'fuehrungszeugnis' ||
+                      kind == 'erste_hilfe'
+                  ? 24
+                  : null,
+            ),
+        ];
+
+  Future<void> setDocumentInterval(
+    String kind, {
+    int? months,
+    bool reset = false,
+  }) async {
+    if (!connected) {
+      throw const ApiError(
+        'Prüfabstände lassen sich nur mit verbundener API ändern.',
+      );
+    }
+    await _api.setDocumentInterval(kind, months: months, reset: reset);
+    await refresh();
+  }
+
   /// Saves everything stored about the person as a ZIP (Art. 15 DSGVO).
   Future<void> downloadPersonalData(PersonKind kind, String id) =>
       download('/${kind.path}/$id/export');
@@ -3056,6 +3164,26 @@ class AppState extends ChangeNotifier implements ImportService {
     apply(e);
     notifyListeners();
     return null;
+  }
+
+  /// Stores the personnel record of the employee [employeeId]. The API
+  /// validates it; a refusal is thrown as [ApiError].
+  Future<void> saveEmployeePersonnel(
+    String employeeId,
+    Personnel personnel,
+  ) async {
+    void apply(Employee saved) =>
+        _replace(employees, (x) => x.id == employeeId, saved);
+    if (!connected) {
+      employees.firstWhere((x) => x.id == employeeId).personnel = personnel;
+      notifyListeners();
+      return;
+    }
+    await _save(
+      'employee-personnel-$employeeId',
+      () => _api.saveEmployeePersonnel(employeeId, personnel),
+      apply,
+    );
   }
 
   /// Creates [s] when no service type with its id exists, otherwise updates

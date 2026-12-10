@@ -1,6 +1,8 @@
 import 'package:intl/intl.dart';
 
 import 'care_demand_model.dart';
+import 'employee_document_model.dart' show DocumentReminder;
+import 'personnel_model.dart';
 import 'series_pattern.dart';
 
 export 'series_pattern.dart' show SeriesRhythm;
@@ -61,6 +63,46 @@ int isoWeekNumber(DateTime day) {
 }
 
 String hours(double h) => '${h.toStringAsFixed(1).replaceAll('.', ',')} h';
+
+/// Name of the qualification the employee dialog ticks as one checkbox.
+const basicQualification = 'Basisqualifikation (§ 53b oder vergleichbar)';
+
+/// Full-time weekly hours of a tenant that never set its own.
+const defaultFullTimeHours = 40.0;
+
+/// [value] with at most two decimals and no trailing zeros, German comma.
+String plainNumber(double value) {
+  final text = value.toStringAsFixed(2);
+  final trimmed = text.contains('.')
+      ? text.replaceFirst(RegExp(r'\.?0+$'), '')
+      : text;
+  return trimmed.replaceAll('.', ',');
+}
+
+/// Weekly hours as stored: [percent] of [fullTime], two decimals at most.
+double hoursFromPercent(double percent, double fullTime) =>
+    (percent * fullTime).round() / 100;
+
+/// The share of [fullTime] that [weekly] hours are, in percent.
+double percentOfFullTime(double weekly, double fullTime) =>
+    fullTime <= 0 ? 0 : weekly / fullTime * 100;
+
+/// „20 h (50 %)“: weekly hours with their share of the full-time hours.
+String weeklyHoursWithShare(double weekly, double fullTime) =>
+    '${plainNumber(weekly)} h (${plainNumber(percentOfFullTime(weekly, fullTime))} %)';
+
+/// The employment type the API derives: the flags win, otherwise the hours
+/// decide between full and part time.
+String employmentTypeFor({
+  required bool honorary,
+  required bool minijob,
+  required double weeklyHours,
+  required double fullTimeHours,
+}) {
+  if (honorary) return 'honorary';
+  if (minijob) return 'minijob';
+  return weeklyHours >= fullTimeHours ? 'full_time' : 'part_time';
+}
 
 /// [h] with its sign, for a difference between two hour counts.
 String signedHours(double h) => '${h < 0 ? '−' : '+'}${hours(h.abs())}';
@@ -309,9 +351,22 @@ class Employee {
     this.vacationPending = 0,
     this.exitDate,
     this.contractEnd,
+    this.personnel,
+    this.documentReminders = const [],
+    this.missingProofs = const [],
   });
 
   final String email;
+
+  /// The personnel record; null for callers without `personalakte.lesen`.
+  Personnel? personnel;
+
+  /// Documents that come up for resubmission within 60 days or are overdue,
+  /// soonest first. Everyone who sees the employee gets them.
+  final List<DocumentReminder> documentReminders;
+
+  /// Proof kinds the employee's flags call for and no document covers.
+  final List<String> missingProofs;
 
   /// End of a fixed-term contract; null for an open-ended one. Unlike
   /// [exitDate] it does not stop planning.
@@ -1444,7 +1499,11 @@ class TenantProfile {
     this.city = '',
     this.phone = '',
     this.email = '',
+    this.fullTimeWeeklyHours = defaultFullTimeHours,
   });
+
+  /// Weekly hours from which an employee without a flag counts as full time.
+  final double fullTimeWeeklyHours;
 
   final String name;
   final String slug;

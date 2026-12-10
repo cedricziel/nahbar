@@ -2,11 +2,14 @@ import 'package:flutter/material.dart';
 
 import '../app_state.dart';
 import '../models.dart';
+import '../theme.dart';
 import '../widgets.dart';
 import 'form_dialog.dart';
 
-/// Create ([existing] null) or edit an employee: employment type, weekly
-/// hours, qualifications, vacation entitlement and a planned exit. When the
+/// Create ([existing] null) or edit an employee: honorary and minijob flags
+/// (the employment type follows from them and the weekly hours), weekly hours
+/// in hours or percent of full time, qualifications, vacation entitlement and
+/// a planned exit. When the
 /// save set or moved the exit date, a notice reports what that did to the
 /// planning.
 Future<bool> showEmployeeDialog(
@@ -72,14 +75,52 @@ class _EmployeeDialogState extends State<EmployeeDialog>
     text: decimalText(widget.existing?.vacationCarryover ?? 0),
   );
   late final qualifications = TextEditingController(
-    text: widget.existing?.qualifications.join(', '),
+    text: widget.existing?.qualifications
+        .where((name) => name != basicQualification)
+        .join(', '),
   );
-  late String type = widget.existing?.employmentType ?? 'part_time';
+  late bool basic =
+      widget.existing?.qualifications.contains(basicQualification) ?? false;
+  late bool honorary = widget.existing?.employmentType == 'honorary';
+  late bool minijob = widget.existing?.employmentType == 'minijob';
+  bool inPercent = false;
   late bool active = widget.existing?.active ?? true;
   late DateTime? exitDate = widget.existing?.exitDate;
   late DateTime? contractEnd = widget.existing?.contractEnd;
 
   bool get editing => widget.existing != null;
+
+  double get fullTime => appState.tenantProfile.fullTimeWeeklyHours;
+
+  /// The weekly hours the field holds, whichever unit it is in.
+  double? get weeklyHours {
+    final entered = parseDecimal(hours.text);
+    if (entered == null || !inPercent) return entered;
+    return hoursFromPercent(entered, fullTime);
+  }
+
+  void switchUnit(bool percent) {
+    final weekly = weeklyHours;
+    setState(() {
+      inPercent = percent;
+      if (weekly != null) {
+        hours.text = percent
+            ? plainNumber(percentOfFullTime(weekly, fullTime))
+            : plainNumber(weekly);
+      }
+    });
+  }
+
+  /// „50 % = 20 h“ or „20 h = 50 %“: the value in the other unit.
+  String? get conversion {
+    final entered = parseDecimal(hours.text);
+    final weekly = weeklyHours;
+    if (entered == null || weekly == null) return null;
+    return inPercent
+        ? '${plainNumber(entered)} % = ${plainNumber(weekly)} h'
+        : '${plainNumber(entered)} h = '
+              '${plainNumber(percentOfFullTime(entered, fullTime))} %';
+  }
 
   @override
   void dispose() {
@@ -100,10 +141,13 @@ class _EmployeeDialogState extends State<EmployeeDialog>
   }
 
   Map<String, String> validate() {
-    final weekly = parseDecimal(hours.text);
+    final weekly = weeklyHours;
     final days = parseDecimal(vacation.text);
     final carried = parseDecimal(carryover.text);
     return {
+      if (honorary && minijob)
+        'employment':
+            'Eine Kraft ist entweder ehrenamtlich oder im Minijob tätig',
       if (first.text.trim().isEmpty) 'firstName': 'Pflichtfeld',
       if (last.text.trim().isEmpty) 'lastName': 'Pflichtfeld',
       if (weekly == null) 'weeklyHours': 'Gib eine Zahl an.',
@@ -113,10 +157,18 @@ class _EmployeeDialogState extends State<EmployeeDialog>
   }
 
   Future<void> save() => submit(validate(), () async {
-    final weekly = parseDecimal(hours.text)!;
+    final weekly = weeklyHours!;
+    final type = employmentTypeFor(
+      honorary: honorary,
+      minijob: minijob,
+      weeklyHours: weekly,
+      fullTimeHours: fullTime,
+    );
     final names = [
+      if (basic) basicQualification,
       for (final name in qualifications.text.split(','))
-        if (name.trim().isNotEmpty) name.trim(),
+        if (name.trim().isNotEmpty && name.trim() != basicQualification)
+          name.trim(),
     ];
     final existing = widget.existing;
     final employee = Employee(
@@ -167,23 +219,45 @@ class _EmployeeDialogState extends State<EmployeeDialog>
           errorText: fieldError('email'),
           keyboard: TextInputType.emailAddress,
         ),
-        dropdownField<String>(
-          label: 'Beschäftigungsart',
-          value: type,
-          options: const {
-            'full_time': 'Vollzeit',
-            'part_time': 'Teilzeit',
-            'minijob': 'Minijob',
-            'honorary': 'Ehrenamt',
-          },
-          errorText: fieldError('employmentType'),
-          onChanged: (v) => setState(() => type = v ?? type),
+        CheckboxListTile(
+          contentPadding: EdgeInsets.zero,
+          controlAffinity: ListTileControlAffinity.leading,
+          title: const Text('Ehrenamt'),
+          value: honorary,
+          onChanged: (value) => setState(() => honorary = value ?? false),
         ),
-        textField(
-          hours,
-          'Wochenstunden',
-          errorText: fieldError('weeklyHours'),
-          keyboard: decimal,
+        CheckboxListTile(
+          contentPadding: EdgeInsets.zero,
+          controlAffinity: ListTileControlAffinity.leading,
+          title: const Text('Minijob'),
+          value: minijob,
+          onChanged: (value) => setState(() => minijob = value ?? false),
+        ),
+        if (fieldError('employment') case final problem?)
+          Text(
+            problem,
+            style: AppText.small.copyWith(color: NahbarColors.rose),
+          ),
+        SegmentedButton<bool>(
+          showSelectedIcon: false,
+          segments: const [
+            ButtonSegment(value: false, label: Text('Stunden')),
+            ButtonSegment(value: true, label: Text('Prozent')),
+          ],
+          selected: {inPercent},
+          onSelectionChanged: (selection) => switchUnit(selection.single),
+        ),
+        TextField(
+          controller: hours,
+          keyboardType: decimal,
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(
+            labelText: inPercent
+                ? 'Anteil der Vollzeit in Prozent'
+                : 'Wochenstunden',
+            helperText: conversion,
+            errorText: fieldError('weeklyHours'),
+          ),
         ),
         textField(team, 'Team', errorText: fieldError('team')),
         textField(location, 'Standort', errorText: fieldError('location')),
@@ -199,9 +273,16 @@ class _EmployeeDialogState extends State<EmployeeDialog>
           errorText: fieldError('vacationCarryover'),
           keyboard: decimal,
         ),
+        CheckboxListTile(
+          contentPadding: EdgeInsets.zero,
+          controlAffinity: ListTileControlAffinity.leading,
+          title: const Text('Basisqualifikation (§ 53b oder vergleichbar)'),
+          value: basic,
+          onChanged: (value) => setState(() => basic = value ?? false),
+        ),
         textField(
           qualifications,
-          'Qualifikationen (durch Komma getrennt)',
+          'Weitere Qualifikationen (durch Komma getrennt)',
           errorText: fieldError('qualifications'),
         ),
         DateField(

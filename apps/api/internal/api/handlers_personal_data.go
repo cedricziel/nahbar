@@ -36,6 +36,14 @@ func (s *Server) clientArchived(r *http.Request, id string) (bool, error) {
 // without being allowed to see wages.
 const wageExportFile = "verguetung.json"
 
+// personnelExportFile holds the personnel record of an employee's data access
+// export, for callers with personalakte.lesen only.
+const personnelExportFile = "personalangaben.json"
+
+// documentsExportFile lists the documents of an employee's data access; the
+// files themselves go to dokumente/. Both are only for callers with personalakte.lesen.
+const documentsExportFile = "dokumente.json"
+
 // exportSection is one JSON file of a data access export. Its query takes
 // the tenant ($1) and the person ($2) and returns one JSON value.
 type exportSection struct{ file, sql string }
@@ -114,6 +122,10 @@ var exportSections = map[erasure.Kind][]exportSection{
 		{"stammdaten.json", `SELECT to_jsonb(e) FROM employees e WHERE e.tenant_id=$1 AND e.id=$2`},
 		{wageExportFile, `SELECT COALESCE(jsonb_agg(to_jsonb(w) - 'tenant_id' ORDER BY w.valid_from, w.id), '[]')
 			FROM employee_wages w WHERE w.tenant_id=$1 AND w.employee_id=$2`},
+		{personnelExportFile, `SELECT COALESCE(to_jsonb(p) - 'tenant_id', '{}'::jsonb)
+			FROM (SELECT 1) one LEFT JOIN employee_personnel p ON p.tenant_id=$1 AND p.employee_id=$2`},
+		{documentsExportFile, `SELECT COALESCE(jsonb_agg(to_jsonb(d) - 'data' - 'tenant_id' ORDER BY d.kind, d.checked_on, d.id), '[]')
+			FROM employee_documents d WHERE d.tenant_id=$1 AND d.employee_id=$2`},
 		{"zuordnungen.json", `SELECT COALESCE(jsonb_agg(to_jsonb(a) - 'notes' ORDER BY a.valid_from, a.id), '[]')
 			FROM assignments a WHERE a.tenant_id=$1 AND a.employee_id=$2`},
 		{"einsaetze.json", `SELECT COALESCE(jsonb_agg(to_jsonb(v) - 'notes' - 'team_hint' - 'signature_data' - 'photo_urls' - 'voice_note_url' - 'status_reason'
@@ -140,6 +152,7 @@ Person gespeichert hat. Der Abruf steht im Audit-Trail.
 
 *.json          Je Bereich alle gespeicherten Felder (UTF-8, JSON).
 zugaenge.json   Anmeldungen ohne Passwörter und Schlüssel.
+personalangaben.json  Personalangaben einer Kraft (nur für Zugänge mit Recht auf die Personalakte).
 hinweise.json   Hinweise, die an die Anmeldungen der Person zugestellt wurden.
 protokoll.json  Audit-Einträge zur Person und zu ihren Datensätzen.
 dokumente/      Vertragsdokumente.
@@ -179,7 +192,8 @@ func (s *Server) exportPersonalData(kind erasure.Kind) http.HandlerFunc {
 			if err != nil {
 				break
 			}
-			if sec.file == wageExportFile && !can(c, "verguetung.lesen") {
+			if sec.file == wageExportFile && !can(c, "verguetung.lesen") ||
+				(sec.file == personnelExportFile || sec.file == documentsExportFile) && !can(c, "personalakte.lesen") {
 				continue
 			}
 			var doc []byte
@@ -189,6 +203,10 @@ func (s *Server) exportPersonalData(kind erasure.Kind) http.HandlerFunc {
 		}
 		if err == nil && kind == erasure.Client {
 			err = s.exportClientFiles(r, id, add)
+		}
+		if err == nil && kind == erasure.Employee && can(c, "personalakte.lesen") {
+			err = s.exportQueryFiles(r, id, add, `SELECT 'dokumente/' || id::text || '-', filename, data FROM employee_documents
+				WHERE tenant_id=$1 AND employee_id=$2 AND data IS NOT NULL ORDER BY checked_on, id`)
 		}
 		if err == nil {
 			err = zw.Close()
@@ -205,8 +223,7 @@ func (s *Server) exportPersonalData(kind erasure.Kind) http.HandlerFunc {
 // exportClientFiles adds the contract documents, visit photos, voice memos
 // and signatures. Stored filenames are reduced to their base name.
 func (s *Server) exportClientFiles(r *http.Request, clientID string, add func(string, []byte) error) error {
-	tenantID := claimsFrom(r.Context()).TenantID
-	queries := []string{
+	return s.exportQueryFiles(r, clientID, add,
 		`SELECT 'dokumente/' || id::text || '-', filename, data FROM client_documents
 		 WHERE tenant_id=$1 AND client_id=$2 ORDER BY created_at, id`,
 		`SELECT 'anhaenge/' || a.visit_id::text || '/' || a.id::text || '-', a.filename, a.data
@@ -215,10 +232,15 @@ func (s *Server) exportClientFiles(r *http.Request, clientID string, add func(st
 		`SELECT 'unterschriften/' || id::text, '', convert_to(signature_data, 'UTF8') FROM visits
 		 WHERE tenant_id=$1 AND client_id=$2 AND signature_data <> '' ORDER BY planned_start, id`,
 		`SELECT 'unterschriften/monat-' || to_char(month, 'YYYY-MM'), '', convert_to(signature_data, 'UTF8') FROM care_proofs
-		 WHERE tenant_id=$1 AND client_id=$2 AND signature_data <> '' ORDER BY month`,
-	}
+		 WHERE tenant_id=$1 AND client_id=$2 AND signature_data <> '' ORDER BY month`)
+}
+
+// exportQueryFiles adds the files the queries select as (name prefix, file name, content)
+// for the person id; an empty file name marks a signature.
+func (s *Server) exportQueryFiles(r *http.Request, id string, add func(string, []byte) error, queries ...string) error {
+	tenantID := claimsFrom(r.Context()).TenantID
 	for _, sql := range queries {
-		rows, err := s.q(r).Query(r.Context(), sql, tenantID, clientID)
+		rows, err := s.q(r).Query(r.Context(), sql, tenantID, id)
 		if err != nil {
 			return err
 		}

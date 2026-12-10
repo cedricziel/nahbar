@@ -5,6 +5,7 @@ import (
 	"errors"
 	"math"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -661,6 +662,8 @@ type employeeRequest struct {
 	Email             string          `json:"email"`
 	Phone             string          `json:"phone"`
 	EmploymentType    string          `json:"employmentType"`
+	Honorary          *bool           `json:"honorary,omitempty"`
+	Minijob           *bool           `json:"minijob,omitempty"`
 	WeeklyHours       float64         `json:"weeklyHours"`
 	VacationDays      float64         `json:"vacationDays"`
 	VacationCarryover float64         `json:"vacationCarryover"`
@@ -674,6 +677,8 @@ type employeeRequest struct {
 	ExitDate          *string         `json:"exitDate"`
 	ContractEnd       *string         `json:"contractEnd"`
 	Active            bool            `json:"active"`
+	// Personnel is applied on the stored personnel record. It never enters the audit log.
+	Personnel json.RawMessage `json:"personnel,omitempty"`
 }
 
 func (s *Server) listEmployees(w http.ResponseWriter, r *http.Request) {
@@ -724,6 +729,17 @@ func (s *Server) listEmployees(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not load employees")
 		return
 	}
+	if err := s.attachPersonnel(r, items); err != nil {
+		fail(w, http.StatusInternalServerError, "could not load employees")
+		return
+	}
+	if err := s.attachDocumentInfo(r, items); err != nil {
+		fail(w, http.StatusInternalServerError, "could not load employees")
+		return
+	}
+	if r.URL.Query().Get("reminders") == "due" {
+		items = slices.DeleteFunc(items, func(e Employee) bool { return len(e.DocumentReminders) == 0 })
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": items, "total": len(items)})
 }
 
@@ -753,8 +769,25 @@ func (s *Server) createEmployee(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "invalid payload")
 		return
 	}
-	if errs := validateEmployee(req); len(errs) > 0 {
-		failValidation(w, errs)
+	if refusePersonnelWrite(w, r, req.Personnel) {
+		return
+	}
+	fullTime, err := s.fullTimeHours(r)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not load the full-time hours")
+		return
+	}
+	errs := req.check(fullTime)
+	personnel, personnelErrs, perr := preparePersonnel(req.Personnel, Personnel{})
+	if perr != nil {
+		fail(w, http.StatusBadRequest, "invalid payload")
+		return
+	}
+	for field, code := range personnelErrs {
+		errs.add(field, code)
+	}
+	if len(errs) > 0 {
+		failEmployeeValidation(w, errs)
 		return
 	}
 	start := parseDateOrToday(req.StartDate)
@@ -762,7 +795,7 @@ func (s *Server) createEmployee(w http.ResponseWriter, r *http.Request) {
 	contractEnd, _ := parseOptionalDate(req.ContractEnd)
 	quals, _ := json.Marshal(defaultQualifications(req.Qualifications))
 	var id string
-	err := s.q(r).QueryRow(r.Context(), `
+	err = s.q(r).QueryRow(r.Context(), `
 		INSERT INTO employees (tenant_id, first_name, last_name, email, phone, employment_type, weekly_hours,
 			vacation_days, vacation_carryover, qualifications, team, location, home_address, home_lat, home_lng,
 			start_date, exit_date, contract_end, active)
@@ -774,6 +807,13 @@ func (s *Server) createEmployee(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not create employee")
 		return
 	}
+	if personnel != nil {
+		if err := s.savePersonnel(r, id, req.EmploymentType == "minijob", personnel.before, personnel.after); err != nil {
+			fail(w, http.StatusInternalServerError, "could not save the personnel record")
+			return
+		}
+	}
+	req.Personnel = nil
 	s.audit(r, "create", "employee", id, nil, req)
 	item, _ := s.employeeByID(r, id)
 	writeJSON(w, http.StatusCreated, item)
@@ -806,11 +846,36 @@ func (s *Server) updateEmployee(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "invalid payload")
 		return
 	}
+	if refusePersonnelWrite(w, r, req.Personnel) {
+		return
+	}
 	if req.Qualifications == nil {
 		req.Qualifications = current.Qualifications
 	}
-	if errs := validateEmployee(req); len(errs) > 0 {
-		failValidation(w, errs)
+	fullTime, err := s.fullTimeHours(r)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not load the full-time hours")
+		return
+	}
+	errs := req.check(fullTime)
+	var personnel *preparedPersonnel
+	if hasPersonnelBlock(req.Personnel) {
+		stored, err := readPersonnel(r.Context(), s.q(r), c.TenantID, []string{id})
+		if err != nil {
+			fail(w, http.StatusInternalServerError, "could not load the personnel record")
+			return
+		}
+		var personnelErrs fieldErrors
+		if personnel, personnelErrs, err = preparePersonnel(req.Personnel, *stored[id]); err != nil {
+			fail(w, http.StatusBadRequest, "invalid payload")
+			return
+		}
+		for field, code := range personnelErrs {
+			errs.add(field, code)
+		}
+	}
+	if len(errs) > 0 {
+		failEmployeeValidation(w, errs)
 		return
 	}
 	start := parseDateOrToday(req.StartDate)
@@ -829,6 +894,13 @@ func (s *Server) updateEmployee(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not update employee")
 		return
 	}
+	if personnel != nil {
+		if err := s.savePersonnel(r, id, req.EmploymentType == "minijob", personnel.before, personnel.after); err != nil {
+			fail(w, http.StatusInternalServerError, "could not save the personnel record")
+			return
+		}
+	}
+	req.Personnel = nil
 	s.audit(r, "update", "employee", id, before, req)
 	resp := employeeResponse{}
 	if exit != nil && (current.ExitDate == nil || !current.ExitDate.Equal(*exit)) {
@@ -894,6 +966,12 @@ func (s *Server) employeeByID(r *http.Request, id string) (Employee, error) {
 	if err = s.setMonthTargets(r, items); err == nil {
 		err = s.currentWages(r, items)
 	}
+	if err == nil {
+		err = s.attachPersonnel(r, items)
+	}
+	if err == nil {
+		err = s.attachDocumentInfo(r, items)
+	}
 	return items[0], err
 }
 
@@ -940,6 +1018,7 @@ func scanEmployee(row interface{ Scan(...any) error }) (Employee, error) {
 	if err != nil {
 		return item, err
 	}
+	item.Honorary, item.Minijob = item.EmploymentType == "honorary", item.EmploymentType == "minijob"
 	_ = json.Unmarshal([]byte(quals), &item.Qualifications)
 	if item.Qualifications == nil {
 		item.Qualifications = []Qualification{}

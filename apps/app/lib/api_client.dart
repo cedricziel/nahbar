@@ -9,9 +9,11 @@ import 'device_identity.dart';
 import 'api_mapping.dart';
 import 'download.dart';
 import 'models.dart';
+import 'personnel_model.dart';
 import 'offline_queue.dart';
 import 'telemetry.dart';
 import 'dashboard_model.dart';
+import 'employee_document_model.dart';
 import 'utilization_model.dart';
 import 'changes_model.dart';
 import 'modules_model.dart';
@@ -1362,6 +1364,16 @@ class ApiClient {
     );
   }
 
+  /// Sets the weekly hours from which an employee counts as full time.
+  Future<TenantProfile> saveFullTimeHours(double hours) async =>
+      tenantProfileFromJson(
+        await _request(
+          '/tenant/full-time-hours',
+          method: 'PUT',
+          data: {'fullTimeWeeklyHours': hours},
+        ),
+      );
+
   Future<TenantProfile> saveTenantProfile(TenantProfile profile) async =>
       tenantProfileFromJson(
         await _request(
@@ -1480,6 +1492,63 @@ class ApiClient {
     ),
   );
 
+  Future<List<EmployeeDocument>> employeeDocuments(String employeeId) =>
+      _list('/employees/$employeeId/documents', employeeDocumentFromJson);
+
+  /// Files a document of [kind]. Without [bytes] it is only noted as seen,
+  /// which the API accepts for the police certificate alone.
+  Future<EmployeeDocument> uploadEmployeeDocument(
+    String employeeId, {
+    required String kind,
+    required DateTime checkedOn,
+    DateTime? validUntil,
+    String note = '',
+    String? filename,
+    Uint8List? bytes,
+  }) async {
+    final fields = {
+      'kind': kind,
+      'checkedOn': apiDate(checkedOn),
+      if (validUntil != null) 'validUntil': apiDate(validUntil),
+      'note': note,
+    };
+    return employeeDocumentFromJson(
+      await _request(
+        '/employees/$employeeId/documents',
+        data: bytes == null
+            ? fields
+            : FormData.fromMap({
+                ...fields,
+                'file': MultipartFile.fromBytes(bytes, filename: filename),
+              }),
+      ),
+    );
+  }
+
+  Future<void> deleteEmployeeDocument(String employeeId, String documentId) =>
+      _request(
+        '/employees/$employeeId/documents/$documentId',
+        method: 'DELETE',
+        emptyOk: true,
+      );
+
+  Future<List<DocumentInterval>> documentIntervals() =>
+      _list('/tenant/document-intervals', documentIntervalFromJson);
+
+  /// Sets the review interval of [kind]: [months], none when null, or the
+  /// default again with [reset].
+  Future<DocumentInterval> setDocumentInterval(
+    String kind, {
+    int? months,
+    bool reset = false,
+  }) async => documentIntervalFromJson(
+    await _request(
+      '/tenant/document-intervals',
+      method: 'PUT',
+      data: {'kind': kind, if (reset) 'reset': true else 'months': months},
+    ),
+  );
+
   /// What erasing the person would do, without changing anything.
   Future<ErasurePlan> erasurePlan(PersonKind kind, String id) async =>
       erasurePlanFromJson(await _request('/${kind.path}/$id/erasure'));
@@ -1532,6 +1601,21 @@ class ApiClient {
 
   /// Saves [employee]; an update that set or moved the exit date also
   /// reports what that did to the planning.
+  /// Saves only the personnel record of [employeeId] and returns the employee
+  /// as the API now holds it. The API refuses it with 403 without
+  /// `personalakte.bearbeiten`.
+  Future<Employee> saveEmployeePersonnel(
+    String employeeId,
+    Personnel personnel,
+  ) async {
+    await _request(
+      '/employees/$employeeId',
+      method: 'PUT',
+      data: {'personnel': personnelToJson(personnel)},
+    );
+    return employeeFromJson(await _request('/employees/$employeeId'));
+  }
+
   Future<({Employee employee, ExitPlanning? exitPlanning})> saveEmployee(
     Employee employee, {
     required bool create,

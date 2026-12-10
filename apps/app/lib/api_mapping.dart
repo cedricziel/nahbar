@@ -4,9 +4,11 @@ import 'care_demand_model.dart';
 import 'client_absence_model.dart';
 import 'models.dart';
 import 'notice_model.dart';
+import 'personnel_model.dart';
 import 'series_pattern.dart';
 import 'open_demand_model.dart';
 import 'dashboard_model.dart';
+import 'employee_document_model.dart';
 import 'utilization_model.dart';
 import 'work_day_model.dart';
 
@@ -264,11 +266,111 @@ Employee employeeFromJson(Json row) => Employee(
   location: row.text('location'),
   exitDate: row.optionalDay('exitDate'),
   contractEnd: row.optionalDay('contractEnd'),
+  personnel: row['personnel'] is Map
+      ? personnelFromJson(Json.from(row['personnel'] as Map))
+      : null,
   qualificationValidUntil: {
     for (final q in row.rows('qualifications'))
       if (q.text('validUntil').isNotEmpty) q.text('name'): q.text('validUntil'),
   },
+  documentReminders: [
+    for (final r in row.rows('documentReminders')) documentReminderFromJson(r),
+  ],
+  missingProofs: [
+    for (final p in row['missingProofs'] as List? ?? const []) '$p',
+  ],
 );
+
+DocumentReminder documentReminderFromJson(Json row) => DocumentReminder(
+  kind: row.text('kind'),
+  dueOn: row.day('dueOn'),
+  daysLeft: row.integer('daysLeft'),
+);
+
+EmployeeDocument employeeDocumentFromJson(Json row) => EmployeeDocument(
+  id: row.text('id'),
+  kind: row.text('kind'),
+  checkedOn: row.day('checkedOn'),
+  validUntil: row.optionalDay('validUntil'),
+  dueOn: row.optionalDay('dueOn'),
+  current: row['current'] == true,
+  hasFile: row['hasFile'] == true,
+  filename: row.text('filename'),
+  sizeBytes: row.integer('sizeBytes'),
+  note: row.text('note'),
+);
+
+DocumentInterval documentIntervalFromJson(Json row) => DocumentInterval(
+  kind: row.text('kind'),
+  months: (row['months'] as num?)?.toInt(),
+  defaultMonths: (row['defaultMonths'] as num?)?.toInt(),
+  custom: row['custom'] == true,
+);
+
+Personnel personnelFromJson(Json row) {
+  final emergency =
+      row['emergencyContact'] as Map<String, dynamic>? ?? const {};
+  final degree = (row['disabilityDegree'] as num?)?.toInt();
+  return Personnel(
+    birthName: row.text('birthName'),
+    gender: row.text('gender'),
+    maritalStatus: row.text('maritalStatus'),
+    birthDate: row.optionalDay('birthDate'),
+    birthPlace: row.text('birthPlace'),
+    nationality: row.text('nationality'),
+    street: row.text('street'),
+    zip: row.text('zip'),
+    city: row.text('city'),
+    privatePhone: row.text('privatePhone'),
+    privateEmail: row.text('privateEmail'),
+    emergencyName: emergency.text('name'),
+    emergencyRelation: emergency.text('relation'),
+    emergencyPhone: emergency.text('phone'),
+    severelyDisabled: row['severelyDisabled'] == true,
+    disabilityDegree: degree,
+    previouslyEmployed: row['previouslyEmployed'] == true,
+    previousEmploymentUntil: row.optionalDay('previousEmploymentUntil'),
+    healthInsurance: row.text('healthInsurance'),
+    socialSecurityNumber: row.text('socialSecurityNumber'),
+    taxId: row.text('taxId'),
+    iban: row.text('iban'),
+    accountHolder: row.text('accountHolder'),
+    otherMinijob: row['otherMinijob'] == true,
+    pensionInsuranceWaiver: row['pensionInsuranceWaiver'] == true,
+  );
+}
+
+Json personnelToJson(Personnel p) => {
+  'birthName': p.birthName,
+  'gender': p.gender,
+  'maritalStatus': p.maritalStatus,
+  'birthDate': _optionalDate(p.birthDate) ?? '',
+  'birthPlace': p.birthPlace,
+  'nationality': p.nationality,
+  'street': p.street,
+  'zip': p.zip,
+  'city': p.city,
+  'privatePhone': p.privatePhone,
+  'privateEmail': p.privateEmail,
+  'emergencyContact': {
+    'name': p.emergencyName,
+    'relation': p.emergencyRelation,
+    'phone': p.emergencyPhone,
+  },
+  'severelyDisabled': p.severelyDisabled,
+  'disabilityDegree': p.severelyDisabled ? p.disabilityDegree : null,
+  'previouslyEmployed': p.previouslyEmployed,
+  'previousEmploymentUntil': p.previouslyEmployed
+      ? _optionalDate(p.previousEmploymentUntil) ?? ''
+      : '',
+  'healthInsurance': p.healthInsurance,
+  'socialSecurityNumber': p.socialSecurityNumber,
+  'taxId': p.taxId,
+  'iban': p.iban,
+  'accountHolder': p.accountHolder,
+  'otherMinijob': p.otherMinijob,
+  'pensionInsuranceWaiver': p.pensionInsuranceWaiver,
+};
 
 EmployeeWage employeeWageFromJson(Json row) => EmployeeWage(
   id: row.text('id'),
@@ -282,6 +384,8 @@ Json employeeToJson(Employee employee) => {
   'lastName': employee.lastName,
   'email': employee.email,
   'employmentType': employee.employmentType,
+  'honorary': employee.employmentType == 'honorary',
+  'minijob': employee.employmentType == 'minijob',
   'weeklyHours': employee.weeklyHours,
   'vacationDays': employee.vacationDays,
   'vacationCarryover': employee.vacationCarryover,
@@ -729,6 +833,8 @@ TenantProfile tenantProfileFromJson(Json row) => TenantProfile(
   city: row.text('city'),
   phone: row.text('phone'),
   email: row.text('email'),
+  fullTimeWeeklyHours:
+      (row['fullTimeWeeklyHours'] as num?)?.toDouble() ?? defaultFullTimeHours,
 );
 
 BillingDetails billingDetailsFromJson(Json row) => BillingDetails(

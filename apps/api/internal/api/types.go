@@ -50,6 +50,9 @@ type Tenant struct {
 	// Retention periods in years for care and billing records (#139).
 	CareRecordRetentionYears    int `json:"careRecordRetentionYears"`
 	BillingRecordRetentionYears int `json:"billingRecordRetentionYears"`
+	// FullTimeWeeklyHours decides whether an employee without the honorary or
+	// minijob flag counts as full time or part time.
+	FullTimeWeeklyHours float64 `json:"fullTimeWeeklyHours"`
 }
 
 type Payer struct {
@@ -112,6 +115,8 @@ type Employee struct {
 	Email             string          `json:"email"`
 	Phone             string          `json:"phone"`
 	EmploymentType    string          `json:"employmentType"`
+	Honorary          bool            `json:"honorary"`
+	Minijob           bool            `json:"minijob"`
 	WeeklyHours       float64         `json:"weeklyHours"`
 	VacationDays      float64         `json:"vacationDays"`
 	VacationCarryover float64         `json:"vacationCarryover"`
@@ -128,14 +133,20 @@ type Employee struct {
 	ContractEnd       *time.Time      `json:"contractEnd"`
 	// CurrentWage is only set for callers with verguetung.lesen: the wage valid
 	// today, or null without one. Everyone else gets no key at all.
-	CurrentWage  json.RawMessage `json:"currentWage,omitempty"`
-	Active       bool            `json:"active"`
-	ArchivedAt   *time.Time      `json:"archivedAt"`
-	AnonymizedAt *time.Time      `json:"anonymizedAt"`
-	TargetHours  float64         `json:"targetHours"`
-	PlannedHours float64         `json:"plannedHours"`
-	ActualHours  float64         `json:"actualHours"`
-	Utilization  float64         `json:"utilization"`
+	CurrentWage json.RawMessage `json:"currentWage,omitempty"`
+	// Personnel is only set for callers with personalakte.lesen.
+	Personnel *Personnel `json:"personnel,omitempty"`
+	// DocumentReminders are the resubmissions due within 60 days or overdue, with kind
+	// and date only. MissingProofs name the kinds of proof a flag of the employee calls for.
+	DocumentReminders []DocumentReminder `json:"documentReminders,omitempty"`
+	MissingProofs     []string           `json:"missingProofs,omitempty"`
+	Active            bool               `json:"active"`
+	ArchivedAt        *time.Time         `json:"archivedAt"`
+	AnonymizedAt      *time.Time         `json:"anonymizedAt"`
+	TargetHours       float64            `json:"targetHours"`
+	PlannedHours      float64            `json:"plannedHours"`
+	ActualHours       float64            `json:"actualHours"`
+	Utilization       float64            `json:"utilization"`
 }
 
 type Client struct {
