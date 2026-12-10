@@ -367,3 +367,33 @@ func TestEffectiveGrantsTakeTheWidestScope(t *testing.T) {
 		t.Errorf("unknown role changed the grants: %v", got)
 	}
 }
+
+// The personnel record is a health datum and bank data: only the office
+// templates may change it, the PDL may read it, nobody else sees it.
+func TestPersonnelPermissionsPerRoleTemplate(t *testing.T) {
+	for _, tc := range []struct {
+		role        string
+		read, write bool
+	}{
+		{"buero", true, true},
+		{"geschaeftsfuehrung", true, true},
+		{"verwaltung", true, true},
+		{"pdl", true, false},
+		{"teamleitung", false, false},
+		{"betreuungskraft", false, false},
+		{"kunde", false, false},
+	} {
+		g := effectiveGrants(tc.role)
+		if got := g.has("personalakte.lesen"); got != tc.read {
+			t.Errorf("%s: personalakte.lesen = %v, want %v", tc.role, got, tc.read)
+		}
+		if got := g.has("personalakte.bearbeiten"); got != tc.write {
+			t.Errorf("%s: personalakte.bearbeiten = %v, want %v", tc.role, got, tc.write)
+		}
+	}
+	for _, key := range []string{"personalakte.lesen", "personalakte.bearbeiten"} {
+		if permissionByKey[key].Module != "kern" {
+			t.Errorf("%s belongs to module %q, want kern", key, permissionByKey[key].Module)
+		}
+	}
+}
