@@ -23,7 +23,7 @@ func (s forecastSeries) days(from, to time.Time, createdWeeks map[string]bool, a
 		if d.Before(s.ValidFrom) || s.ValidTo != nil && d.After(*s.ValidTo) {
 			continue
 		}
-		if !seriesRunsOn(d, s.Weekday, s.IntervalWeeks, s.Anchor) || createdWeeks[mondayOf(d).Format(dayLayout)] {
+		if !weeklySeriesRunsOn(d, s.Weekday, s.IntervalWeeks, s.Anchor) || createdWeeks[mondayOf(d).Format(dayLayout)] {
 			continue
 		}
 		start, err := localClock(d.Format(dayLayout), s.StartClock)

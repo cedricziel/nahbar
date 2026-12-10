@@ -19,10 +19,10 @@ func seriesRunsIn(week time.Time, intervalWeeks int, anchor time.Time) bool {
 // seriesShareWeeks reports whether two series can run in the same week: one of
 // them runs weekly, or their start weeks are an even number of weeks apart.
 // It is the Go twin of seriesShareWeeksSQL.
-// seriesRunsOn reports whether the series with the weekday (1 Monday to 7 Sunday)
+// weeklySeriesRunsOn reports whether the series with the weekday (1 Monday to 7 Sunday)
 // and rhythm has a visit on the day d. Planting visits and the budget forecast
 // decide the days of a series by it.
-func seriesRunsOn(d time.Time, weekday, intervalWeeks int, anchor time.Time) bool {
+func weeklySeriesRunsOn(d time.Time, weekday, intervalWeeks int, anchor time.Time) bool {
 	return int(d.Weekday()) == weekday%7 && seriesRunsIn(mondayOf(d), intervalWeeks, anchor)
 }
 
