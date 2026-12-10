@@ -134,7 +134,7 @@ func parseChangeFilter(get func(string) string) (changeFilter, string) {
 // entries. Those are business events and data changes that belong to no event.
 // With filters, an event is listed when it matches itself or one of its data
 // changes does, so filtering for invoice lines finds the event that caused them.
-func (f changeFilter) feedQuery(tenantID string, wages bool) (string, []any) {
+func (f changeFilter) feedQuery(tenantID string, hidden []string) (string, []any) {
 	args := []any{tenantID}
 	arg := func(v any) string {
 		args = append(args, v)
@@ -187,8 +187,8 @@ func (f changeFilter) feedQuery(tenantID string, wages bool) (string, []any) {
 	}
 	changeWhere, eventWhere := "", "true"
 	hideWages := ""
-	if !wages {
-		hideWages = " AND {c}.entity <> '" + wageEntity + "'"
+	for _, entity := range hidden {
+		hideWages += " AND {c}.entity <> '" + entity + "'"
 	}
 	if len(change) > 0 {
 		conds := strings.Join(change, " AND ") + hideWages
@@ -198,8 +198,8 @@ func (f changeFilter) feedQuery(tenantID string, wages bool) (string, []any) {
 	} else {
 		changeWhere = strings.ReplaceAll(hideWages, "{c}", "c")
 	}
-	if !wages {
-		eventWhere = "a.entity <> '" + wageEntity + "' AND " + eventWhere
+	for _, entity := range hidden {
+		eventWhere = "a.entity <> '" + entity + "' AND " + eventWhere
 	}
 	return `
 		SELECT kind, seq FROM (
@@ -220,14 +220,32 @@ type changeReader struct {
 	// wages lets the reader show the history of wage entries. They hold pay data
 	// that only verguetung.lesen may see, so every other reader hides them.
 	wages bool
+	// documents does the same for the documents of an employee, which only
+	// personalakte.lesen may see.
+	documents bool
 }
 
 // wageEntity is the history entity of the wage entries.
 const wageEntity = "employee_wage"
 
+// documentEntity is the history entity of the documents of an employee.
+const documentEntity = "employee_document"
+
+// hidden lists the entities this reader may not see in any history.
+func (cr changeReader) hidden() []string {
+	var out []string
+	if !cr.wages {
+		out = append(out, wageEntity)
+	}
+	if !cr.documents {
+		out = append(out, documentEntity)
+	}
+	return out
+}
+
 // feed returns one page of the change log and the cursor of the next page.
 func (cr changeReader) feed(f changeFilter) ([]any, *string, error) {
-	query, args := f.feedQuery(cr.tenantID, cr.wages)
+	query, args := f.feedQuery(cr.tenantID, cr.hidden())
 	rows, err := cr.q.Query(cr.ctx, query, args...)
 	if err != nil {
 		return nil, nil, err
@@ -321,8 +339,8 @@ func (cr changeReader) events(seqs []int64) (map[int64]*feedEvent, error) {
 		CROSS JOIN LATERAL (SELECT min(a.seq) AS seq FROM audit_log a WHERE a.tenant_id = $1 AND a.tx_id = c.tx_id) first
 		WHERE c.tenant_id = $1 AND first.seq = ANY($2)
 		  AND c.tx_id IN (SELECT tx_id FROM audit_log WHERE tenant_id = $1 AND seq = ANY($2))
-		  AND ($3 OR c.entity <> $4)
-		ORDER BY c.seq`, cr.tenantID, seqs, cr.wages, wageEntity)
+		  AND c.entity <> ALL($3::text[])
+		ORDER BY c.seq`, cr.tenantID, seqs, append([]string{}, cr.hidden()...))
 	if err != nil {
 		return nil, err
 	}
@@ -370,7 +388,7 @@ func (cr changeReader) changes(seqs []int64) (map[int64]changeEntry, error) {
 // from when it is complete. viewedBy lists who opened the record. It is empty
 // when nothing was recorded.
 func (cr changeReader) history(entity, id string) (map[string]any, error) {
-	if entity == wageEntity && !cr.wages {
+	if slices.Contains(cr.hidden(), entity) {
 		return nil, pgx.ErrNoRows
 	}
 	rows, err := cr.q.Query(cr.ctx, `SELECT `+changeColumns+` FROM entity_changes c
@@ -414,7 +432,7 @@ type versionDetail struct {
 
 func (cr changeReader) version(entity, id string, version int) (versionDetail, error) {
 	var d versionDetail
-	if entity == wageEntity && !cr.wages {
+	if slices.Contains(cr.hidden(), entity) {
 		return d, pgx.ErrNoRows
 	}
 	var before, after []byte

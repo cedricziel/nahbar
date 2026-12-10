@@ -351,11 +351,13 @@ func archive(ctx context.Context, db DB, tenantID string, p Plan, now time.Time)
 		q(`DELETE FROM employee_wages WHERE tenant_id=$1 AND employee_id=$2`, tenantID, p.ID),
 		// Nor does it keep the personnel record: social security number, tax id and bank account.
 		q(`DELETE FROM employee_personnel WHERE tenant_id=$1 AND employee_id=$2`, tenantID, p.ID),
+		// Nor do the documents: driving licence, police certificate, identity card and proofs of disability.
+		q(`DELETE FROM employee_documents WHERE tenant_id=$1 AND employee_id=$2`, tenantID, p.ID),
 		deleteNotices(tenantID, p),
 		q(`SELECT erase_logins(NULL, $1::uuid)`, p.ID),
 		rows.scrub(tenantID, "employee", "email", "phone", "qualifications", "contract_end"),
 		rows.scrub(tenantID, "absence", "note"),
-	}, append(rows.forget(tenantID, "employee_wage", "employee_personnel"), rows.loginsErased(tenantID)...)...)...)
+	}, append(rows.forget(tenantID, "employee_wage", "employee_personnel", "employee_document"), rows.loginsErased(tenantID)...)...)...)
 }
 
 func eraseCareRecords(ctx context.Context, db DB, tenantID string, p Plan, now time.Time) error {
