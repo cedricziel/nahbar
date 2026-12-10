@@ -255,7 +255,7 @@ class SectionCard extends StatelessWidget {
                   ],
                 );
                 if (action == null) return heading;
-                if (constraints.maxWidth < 720) {
+                if (constraints.maxWidth < 480) {
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
