@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 
 import 'api_client.dart';
@@ -486,26 +488,35 @@ class StatusChip extends StatelessWidget {
   }
 }
 
+/// A person's initials in a tinted tile. With a [photo] the tile shows the
+/// picture instead; the initials stay while it loads, when it fails and when
+/// there is none, so a name never goes without its avatar.
 class Avatar extends StatelessWidget {
   const Avatar({
     super.key,
     required this.initials,
     this.color = NahbarColors.teal,
     this.size = 38,
+    this.photo,
   });
   final String initials;
   final Color color;
   final double size;
 
+  /// The picture's bytes; [AppState.clientPhoto] hands out one cached future
+  /// per photo version, so a rebuild does not fetch it again.
+  final Future<Uint8List>? photo;
+
   @override
   Widget build(BuildContext context) {
-    return Container(
+    final radius = BorderRadius.circular(size / 2.6);
+    final letters = Container(
       width: size,
       height: size,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(size / 2.6),
+        borderRadius: radius,
       ),
       child: Text(
         initials,
@@ -515,6 +526,26 @@ class Avatar extends StatelessWidget {
           fontSize: size * 0.34,
         ),
       ),
+    );
+    final loading = photo;
+    if (loading == null) return letters;
+    return FutureBuilder<Uint8List>(
+      future: loading,
+      builder: (context, snapshot) => switch (snapshot.data) {
+        final bytes? => ClipRRect(
+          borderRadius: radius,
+          child: Image.memory(
+            bytes,
+            width: size,
+            height: size,
+            fit: BoxFit.cover,
+            gaplessPlayback: true,
+            excludeFromSemantics: true,
+            errorBuilder: (_, _, _) => letters,
+          ),
+        ),
+        null => letters,
+      },
     );
   }
 }
