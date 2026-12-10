@@ -3,7 +3,10 @@
 -- visit of the main service triggers once, such as the "Anfahrtspauschale".
 ALTER TABLE service_types
     ADD COLUMN billing_unit TEXT NOT NULL DEFAULT 'minutes' CHECK (billing_unit IN ('minutes', 'per_visit')),
-    ADD COLUMN addon_service_type_id UUID REFERENCES service_types(id) ON DELETE SET NULL,
+    ADD COLUMN addon_service_type_id UUID,
+    ADD CONSTRAINT service_types_addon_fk
+        FOREIGN KEY (tenant_id, addon_service_type_id)
+        REFERENCES service_types (tenant_id, id) ON DELETE SET NULL (addon_service_type_id),
     ADD CONSTRAINT service_types_addon_not_self CHECK (addon_service_type_id IS NULL OR addon_service_type_id <> id),
     ADD CONSTRAINT service_types_addon_only_timed CHECK (addon_service_type_id IS NULL OR billing_unit = 'minutes');
 
