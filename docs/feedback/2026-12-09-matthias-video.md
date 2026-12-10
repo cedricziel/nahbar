@@ -452,3 +452,12 @@ pro Woche“. Das Büro plant einen Einsatz mit einer anderen Leistung, zum
 Beispiel Begleitung. Zählt dieser Einsatz für den Bedarf mit?
 
 > Antwort: Stellt sich nicht; das Verhalten bleibt. Beantwortet, siehe A32.
+
+## Nachtrag 10. Dezember 2026: Besonderheiten am Einsatz
+
+Cedric (Produktverantwortung) zu F14: „Am Einsatz sollen Besonderheiten
+(z. B. ‚heute Arztfahrt‘) festgehalten werden können … oder halt das Büro
+vorher.“ Das Büro vermerkt eine Besonderheit vorab, die Betreuungskraft meldet
+nach dem Einsatz, was anders war. Der Kundenhinweis heißt künftig
+„Besonderheiten des Kunden“ (Grundbotschaft). Spezifiziert im Change
+`einsatz-besonderheit` (Boardstory S6).
