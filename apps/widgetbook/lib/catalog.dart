@@ -1,6 +1,7 @@
 import 'package:widgetbook/widgetbook.dart';
 
 import 'use_case.dart';
+import 'use_cases/buttons/app_button.dart';
 import 'use_cases/care_slot_list/care_slot_list.dart';
 import 'use_cases/date_time_fields/date_field.dart';
 import 'use_cases/date_time_fields/time_field.dart';
@@ -74,6 +75,7 @@ final List<WidgetbookNode> catalog = [
     suggestionDetails(),
     swipeSwitcher(),
   ]),
+  home('buttons.dart', [appButton(), appIconButton()]),
   home('nahbar_table.dart', [nahbarTable()]),
   home('search_select.dart', [searchSelect(), multiSearchSelect()]),
   home('date_time_fields.dart', [dateField(), timeField()]),
