@@ -17,6 +17,7 @@ import 'download.dart';
 import 'file_saver.dart';
 import 'import_model.dart';
 import 'models.dart';
+import 'personnel_model.dart';
 import 'notice_model.dart';
 import 'open_demand_model.dart';
 import 'modules_model.dart';
@@ -3065,6 +3066,26 @@ class AppState extends ChangeNotifier implements ImportService {
     apply(e);
     notifyListeners();
     return null;
+  }
+
+  /// Stores the personnel record of the employee [employeeId]. The API
+  /// validates it; a refusal is thrown as [ApiError].
+  Future<void> saveEmployeePersonnel(
+    String employeeId,
+    Personnel personnel,
+  ) async {
+    void apply(Employee saved) =>
+        _replace(employees, (x) => x.id == employeeId, saved);
+    if (!connected) {
+      employees.firstWhere((x) => x.id == employeeId).personnel = personnel;
+      notifyListeners();
+      return;
+    }
+    await _save(
+      'employee-personnel-$employeeId',
+      () => _api.saveEmployeePersonnel(employeeId, personnel),
+      apply,
+    );
   }
 
   /// Creates [s] when no service type with its id exists, otherwise updates

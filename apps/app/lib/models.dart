@@ -1,6 +1,7 @@
 import 'package:intl/intl.dart';
 
 import 'care_demand_model.dart';
+import 'personnel_model.dart';
 
 final _euro = NumberFormat.currency(
   locale: 'de_DE',
@@ -342,9 +343,13 @@ class Employee {
     this.vacationPending = 0,
     this.exitDate,
     this.contractEnd,
+    this.personnel,
   });
 
   final String email;
+
+  /// The personnel record; null for callers without `personalakte.lesen`.
+  Personnel? personnel;
 
   /// End of a fixed-term contract; null for an open-ended one. Unlike
   /// [exitDate] it does not stop planning.

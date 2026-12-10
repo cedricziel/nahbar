@@ -4,6 +4,7 @@ import 'care_demand_model.dart';
 import 'client_absence_model.dart';
 import 'models.dart';
 import 'notice_model.dart';
+import 'personnel_model.dart';
 import 'open_demand_model.dart';
 import 'dashboard_model.dart';
 import 'utilization_model.dart';
@@ -219,11 +220,79 @@ Employee employeeFromJson(Json row) => Employee(
   location: row.text('location'),
   exitDate: row.optionalDay('exitDate'),
   contractEnd: row.optionalDay('contractEnd'),
+  personnel: row['personnel'] is Map
+      ? personnelFromJson(Json.from(row['personnel'] as Map))
+      : null,
   qualificationValidUntil: {
     for (final q in row.rows('qualifications'))
       if (q.text('validUntil').isNotEmpty) q.text('name'): q.text('validUntil'),
   },
 );
+
+Personnel personnelFromJson(Json row) {
+  final emergency =
+      row['emergencyContact'] as Map<String, dynamic>? ?? const {};
+  final degree = (row['disabilityDegree'] as num?)?.toInt();
+  return Personnel(
+    birthName: row.text('birthName'),
+    gender: row.text('gender'),
+    maritalStatus: row.text('maritalStatus'),
+    birthDate: row.optionalDay('birthDate'),
+    birthPlace: row.text('birthPlace'),
+    nationality: row.text('nationality'),
+    street: row.text('street'),
+    zip: row.text('zip'),
+    city: row.text('city'),
+    privatePhone: row.text('privatePhone'),
+    privateEmail: row.text('privateEmail'),
+    emergencyName: emergency.text('name'),
+    emergencyRelation: emergency.text('relation'),
+    emergencyPhone: emergency.text('phone'),
+    severelyDisabled: row['severelyDisabled'] == true,
+    disabilityDegree: degree,
+    previouslyEmployed: row['previouslyEmployed'] == true,
+    previousEmploymentUntil: row.optionalDay('previousEmploymentUntil'),
+    healthInsurance: row.text('healthInsurance'),
+    socialSecurityNumber: row.text('socialSecurityNumber'),
+    taxId: row.text('taxId'),
+    iban: row.text('iban'),
+    accountHolder: row.text('accountHolder'),
+    otherMinijob: row['otherMinijob'] == true,
+    pensionInsuranceWaiver: row['pensionInsuranceWaiver'] == true,
+  );
+}
+
+Json personnelToJson(Personnel p) => {
+  'birthName': p.birthName,
+  'gender': p.gender,
+  'maritalStatus': p.maritalStatus,
+  'birthDate': _optionalDate(p.birthDate) ?? '',
+  'birthPlace': p.birthPlace,
+  'nationality': p.nationality,
+  'street': p.street,
+  'zip': p.zip,
+  'city': p.city,
+  'privatePhone': p.privatePhone,
+  'privateEmail': p.privateEmail,
+  'emergencyContact': {
+    'name': p.emergencyName,
+    'relation': p.emergencyRelation,
+    'phone': p.emergencyPhone,
+  },
+  'severelyDisabled': p.severelyDisabled,
+  'disabilityDegree': p.severelyDisabled ? p.disabilityDegree : null,
+  'previouslyEmployed': p.previouslyEmployed,
+  'previousEmploymentUntil': p.previouslyEmployed
+      ? _optionalDate(p.previousEmploymentUntil) ?? ''
+      : '',
+  'healthInsurance': p.healthInsurance,
+  'socialSecurityNumber': p.socialSecurityNumber,
+  'taxId': p.taxId,
+  'iban': p.iban,
+  'accountHolder': p.accountHolder,
+  'otherMinijob': p.otherMinijob,
+  'pensionInsuranceWaiver': p.pensionInsuranceWaiver,
+};
 
 EmployeeWage employeeWageFromJson(Json row) => EmployeeWage(
   id: row.text('id'),

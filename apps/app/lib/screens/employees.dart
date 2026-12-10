@@ -14,6 +14,7 @@ import '../nahbar_table.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'employee_dialog.dart';
+import 'employee_personnel.dart';
 import 'import_wizard.dart';
 import 'personal_data.dart';
 import 'history.dart';
@@ -661,6 +662,10 @@ class EmployeeDetailPage extends StatelessWidget {
                     if (appState.can('verguetung.lesen')) ...[
                       const SizedBox(height: AppSpacing.lg),
                       EmployeeWagesSection(employeeId: e.id),
+                    ],
+                    if (showsPersonnel(e)) ...[
+                      const SizedBox(height: AppSpacing.lg),
+                      EmployeePersonnelSection(employee: e),
                     ],
                     const SizedBox(height: AppSpacing.lg),
                     SectionCard(

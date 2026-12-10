@@ -9,6 +9,7 @@ import 'device_identity.dart';
 import 'api_mapping.dart';
 import 'download.dart';
 import 'models.dart';
+import 'personnel_model.dart';
 import 'offline_queue.dart';
 import 'telemetry.dart';
 import 'dashboard_model.dart';
@@ -1531,6 +1532,21 @@ class ApiClient {
 
   /// Saves [employee]; an update that set or moved the exit date also
   /// reports what that did to the planning.
+  /// Saves only the personnel record of [employeeId] and returns the employee
+  /// as the API now holds it. The API refuses it with 403 without
+  /// `personalakte.bearbeiten`.
+  Future<Employee> saveEmployeePersonnel(
+    String employeeId,
+    Personnel personnel,
+  ) async {
+    await _request(
+      '/employees/$employeeId',
+      method: 'PUT',
+      data: {'personnel': personnelToJson(personnel)},
+    );
+    return employeeFromJson(await _request('/employees/$employeeId'));
+  }
+
   Future<({Employee employee, ExitPlanning? exitPlanning})> saveEmployee(
     Employee employee, {
     required bool create,
