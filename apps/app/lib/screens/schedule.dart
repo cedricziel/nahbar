@@ -8,6 +8,7 @@ import '../app_state.dart';
 import '../care_demand_model.dart';
 import '../filter_bar.dart';
 import '../import_model.dart';
+import '../legend.dart';
 import '../models.dart';
 import '../schedule_conflicts.dart';
 import '../schedule_filter.dart';
@@ -266,15 +267,15 @@ class _SchedulePageState extends State<SchedulePage> {
             action: Row(
               children: [
                 if (MediaQuery.sizeOf(context).width > 600) ...[
-                  _Legend(color: NahbarColors.teal, label: 'Betreuung'),
-                  const SizedBox(width: AppSpacing.md),
-                  _Legend(color: NahbarColors.amber, label: 'Hauswirtschaft'),
-                  const SizedBox(width: AppSpacing.md),
-                  _Legend(color: NahbarColors.rose, label: 'Abwesend'),
-                  const SizedBox(width: AppSpacing.md),
-                  _Legend(color: NahbarColors.amber, label: 'Entwurf'),
-                  const SizedBox(width: AppSpacing.md),
-                  _Legend(color: NahbarColors.blue, label: 'Geändert'),
+                  const Legend(
+                    entries: [
+                      LegendEntry.dot(NahbarColors.teal, 'Betreuung'),
+                      LegendEntry.dot(NahbarColors.amber, 'Hauswirtschaft'),
+                      LegendEntry.dot(NahbarColors.rose, 'Abwesend'),
+                      LegendEntry.dot(NahbarColors.amber, 'Entwurf'),
+                      LegendEntry.dot(NahbarColors.blue, 'Geändert'),
+                    ],
+                  ),
                   const SizedBox(width: AppSpacing.sm),
                 ],
                 WeekStepper(
@@ -1232,30 +1233,6 @@ Future<void> dropSlot(
       'Der Termin konnte nicht verschoben werden.',
       kind: NoticeKind.error,
       messenger: messenger,
-    );
-  }
-}
-
-class _Legend extends StatelessWidget {
-  const _Legend({required this.color, required this.label});
-  final Color color;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Container(
-          width: 7,
-          height: 7,
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-        ),
-        const SizedBox(width: 5),
-        Text(
-          label,
-          style: const TextStyle(fontSize: 10.5, color: NahbarColors.muted),
-        ),
-      ],
     );
   }
 }
