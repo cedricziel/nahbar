@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'api_mapping.dart';
+import 'legend.dart';
 import 'models.dart';
 import 'theme.dart';
 
@@ -167,7 +168,7 @@ class _YearPlannerState extends State<YearPlanner> {
               ],
             ),
             const SizedBox(height: AppSpacing.md),
-            const _Legend(),
+            _plannerLegend(),
           ],
         );
       },
@@ -319,66 +320,24 @@ class _YearPlannerState extends State<YearPlanner> {
   }
 }
 
-class _Legend extends StatelessWidget {
-  const _Legend();
-
-  @override
-  Widget build(BuildContext context) {
-    Widget entry(Widget mark, String text) => Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        mark,
-        const SizedBox(width: AppSpacing.xs),
-        Text(text, style: AppText.small),
-      ],
-    );
-    Widget filled(String letter, Color color) => Container(
-      width: 18,
-      height: 18,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(color: color, borderRadius: AppRadius.sm),
-      child: Text(letter, style: AppText.label.copyWith(color: Colors.white)),
-    );
-    return Wrap(
-      key: const Key('planner-legend'),
-      spacing: AppSpacing.lg,
-      runSpacing: AppSpacing.xs,
-      children: [
-        entry(filled('U', absenceKindColor('vacation')), 'Urlaub'),
-        entry(filled('K', absenceKindColor('sick')), 'Krank'),
-        entry(filled('S', absenceKindColor('other')), 'Sonstiges'),
-        entry(
-          Container(
-            width: 18,
-            height: 18,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              borderRadius: AppRadius.sm,
-              border: Border.all(
-                color: absenceKindColor('pending'),
-                width: 1.5,
-              ),
-            ),
-            child: Text(
-              'U',
-              style: AppText.label.copyWith(color: absenceKindColor('pending')),
-            ),
-          ),
-          'Beantragt',
-        ),
-        entry(
-          Container(
-            width: 18,
-            height: 18,
-            color: NahbarColors.border.withValues(alpha: 0.55),
-          ),
-          'Wochenende',
-        ),
-        entry(
-          Container(width: 18, height: 18, color: NahbarColors.amberSoft),
-          'Feiertag',
-        ),
-      ],
-    );
-  }
-}
+/// Legend of the planner's marks; `Legend` itself lives in `legend.dart`.
+Widget _plannerLegend() => Legend(
+  key: const Key('planner-legend'),
+  entries: [
+    LegendEntry.badge('U', absenceKindColor('vacation'), 'Urlaub'),
+    LegendEntry.badge('K', absenceKindColor('sick'), 'Krank'),
+    LegendEntry.badge('S', absenceKindColor('other'), 'Sonstiges'),
+    LegendEntry.badge(
+      'U',
+      absenceKindColor('pending'),
+      'Beantragt',
+      outlined: true,
+    ),
+    LegendEntry.swatch(
+      NahbarColors.border.withValues(alpha: 0.55),
+      'Wochenende',
+      large: true,
+    ),
+    const LegendEntry.swatch(NahbarColors.amberSoft, 'Feiertag', large: true),
+  ],
+);

@@ -127,12 +127,13 @@ class KpiCard extends StatelessWidget {
         _labelRow(),
       ],
     );
+    final colors = context.colors;
     return Material(
-      color: warning ? NahbarColors.roseSoft : NahbarColors.surface,
+      color: warning ? colors.roseSoft : colors.surface,
       shape: RoundedRectangleBorder(
         borderRadius: AppRadius.xl,
         side: BorderSide(
-          color: warning ? NahbarColors.rose : NahbarColors.border,
+          color: warning ? colors.rose : colors.border,
         ),
       ),
       child: InkWell(
@@ -229,10 +230,11 @@ class _DeltaBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
     final (color, background) = switch (delta.isGood) {
-      true => (NahbarColors.green, NahbarColors.greenSoft),
-      false => (NahbarColors.rose, NahbarColors.roseSoft),
-      null => (NahbarColors.muted, NahbarColors.border),
+      true => (colors.green, colors.greenSoft),
+      false => (colors.rose, colors.roseSoft),
+      null => (colors.muted, colors.border),
     };
     final chip = Container(
       padding: const EdgeInsets.symmetric(

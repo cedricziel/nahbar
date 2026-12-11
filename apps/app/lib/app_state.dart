@@ -1,11 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart' show ThemeMode;
 import 'package:uuid/uuid.dart';
 
 import 'access.dart';
 import 'api_client.dart';
 import 'api_mapping.dart';
+import 'appearance.dart';
 import 'care_demand_model.dart';
 import 'changes_model.dart';
 import 'billing_run_model.dart';
@@ -47,17 +49,33 @@ class AppState extends ChangeNotifier implements ImportService {
     FileSaver? saver,
     OfflineStore? store,
     DeviceFiles? files,
+    AppearanceStore? appearances,
   }) : _api = api ?? ApiClient(),
        _saver = saver ?? saveDownload,
        _store = store ?? OfflineStore(),
-       _files = files ?? deviceFiles;
+       _files = files ?? deviceFiles,
+       _appearances = appearances ?? AppearanceStore();
 
   final ApiClient _api;
   final FileSaver _saver;
   final OfflineStore _store;
   final DeviceFiles _files;
+  final AppearanceStore _appearances;
   Future<void> _fileWipe = Future.value();
   ApiUser? currentUser;
+
+  /// How the app looks: the system's light or dark mode, or one fixed. A
+  /// person's choice lives on this device; before sign-in it is the system's.
+  ThemeMode appearance = ThemeMode.system;
+
+  /// Changes the appearance now and remembers it for the signed-in person.
+  Future<void> setAppearance(ThemeMode mode) async {
+    final user = currentUser;
+    appearance = mode;
+    notifyListeners();
+    if (user != null) await _appearances.save(user.id, mode);
+  }
+
   bool get connected => currentUser != null;
   String? get token => connected ? _api.token : null;
   bool loading = false;
@@ -215,6 +233,7 @@ class AppState extends ChangeNotifier implements ImportService {
       final monday = currentMonday();
       final updates = await _fetchAll(user, monday);
       final stored = await _store.load(user.id);
+      final chosen = await _appearances.load(user.id);
       for (final update in updates) {
         update();
       }
@@ -226,6 +245,7 @@ class AppState extends ChangeNotifier implements ImportService {
         ..addAll(stored.conflicts);
 
       currentUser = user;
+      appearance = chosen;
       scheduleWeek = monday;
       userName = user.name;
       tenant = user.tenantName;
@@ -433,6 +453,7 @@ class AppState extends ChangeNotifier implements ImportService {
     _clientAbsences.clear();
     _demoWages.clear();
     currentUser = null;
+    appearance = ThemeMode.system;
     _teamChosen = false;
     _teamChoice = '';
     scheduleWeek = null;

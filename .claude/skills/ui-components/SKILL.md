@@ -47,8 +47,9 @@ and consolidate any copy into the shared implementation.
 | `VisitBesonderheiten`                              | `screens/visit_besonderheiten.dart` | Read-only block with the office's and the carer's Besonderheit of a visit, each with author and time; the schedule's visit dialog uses it |
 | `DashedBox`                                        | `widgets.dart`       | Dashed outline around a child while `dashed`; marks a visit that is not binding yet (unplanned) |
 | `SoftProgress`                                     | `widgets.dart`       | Percentage or indeterminate `SoftProgress.loading`. Set `height: 2` for compact refresh indicators |
+| `AppearanceSwitch`                                 | `widgets.dart`       | System, Hell or Dunkel for the signed-in person; applies at once and is kept on this device only. Hidden until `darkThemeReleased`. Lives in the account menu, the field profile and the menu of the client view |
 | `Avatar`, `InfoRow`, `EntryCard`                   | `widgets.dart`       | Small repeated blocks; `InfoRow.trailing` holds a row action; `Avatar.photo` takes the picture's bytes (`AppState.clientPhoto` caches one future per photo version) and keeps the initials while it loads, when it fails and when there is none |
-| `EmptyState`, `LoadError`, `WarningNotice`         | `widgets.dart`       | The three non-happy states                                   |
+| `EmptyState`, `LoadError`, `WarningNotice`         | `widgets.dart`       | The three non-happy states; `WarningNotice` is the tinted hint box: `tone` (`NoticeTone.warning`, `danger`, `info`, `success`) sets the colours, `title`, `child` (extra content) and `action`/`actions` (under the text) are its variants. Schedule banners and other tinted boxes use it |
 | `PullToRefresh`, `SwipeSwitcher`                   | `widgets.dart`       | Gesture wrappers                                             |
 | `ExportButton`                                     | `widgets.dart`       | File export built on tap. Supply `save` when the caller provides the file saver; `ExportButton.fetch` takes a file the server builds (PDF, CSV) and `saveExport` does the same from a menu entry |
 | `confirmAction`, `runApiAction`                    | `widgets.dart`       | Confirmation and async action with error handling            |
@@ -67,6 +68,7 @@ and consolidate any copy into the shared implementation.
 | `WeekPairStepper`                                 | `filter_bar.dart`    | Navigation by pairs of an odd and the following calendar week with „Heute“; the two-week utilization uses it |
 | `UtilizationViewSwitch`                           | `filter_bar.dart`    | Segmented switch „Monat \| Zwei Wochen \| Planungstafel“ at the top of the three utilization views |
 | `PlanningBoard` / `PlanningBoardList` / `DemandCard` / `DropBar` / `MoveBar` / `SuggestionPanel` / `SuggestionBadge` / `PlusMinusCell` | `planning_board.dart` | The planning board: one row per carer with Soll, Ist and the plus and minus hours as a traffic light (`plusMinusColor`; the API decides the level), the tour of every day of week A and B, blocked days named; `PlanningBoardList` is its list mode below 1280 px, one card per carer and week; `DemandCard` shows an open Einsatz and offers „Einplanen“ unless it can be dragged (drag, tap or Enter picks it up, a cell takes it); `DropBar` confirms a drop with rhythm, start (`TimeField`), first day and the warnings or conflicts of the probe, and refuses a conflict; `SuggestionPanel` lists the best five cells of a picked card (numbered like the `SuggestionBadge` on the board, reasons through `SuggestionDetails`) and offers „Einplanen“ on the card in list mode; `MoveBar` asks „Ab wann?“ before an entry of a series moves to another cell (a single visit opens the schedule instead) |
+| `Legend` / `LegendEntry`                          | `legend.dart`        | Wrap of small marks with a muted label under or beside a chart or calendar; the entry's constructor names the mark: `dot` (category), `bar` and `outline` (calendar day, outline for an open request), `swatch` (shaded background, `large` for a planner cell) and `badge` (lettered planner cell, `outlined` for a request). The week schedule, the vacation calendar and `YearPlanner` use it |
 | `FilterDropdown`                                   | `filter_bar.dart`    | Filter with a few fixed values                               |
 | `FilterSearchSelect`                               | `filter_bar.dart`    | Filter with a long or data-driven list                       |
 | `UtilizationChart`                                | `utilization_chart.dart` | Plan (light) and Ist (dark) hours per carer as paired bars on a 0–120 axis, Ist amber when under- and rose when over-utilized; `showPlan` adds the plan to the tooltip, `limit` keeps the first carers, no rows shows a short note. The dashboard and the monthly utilization use it |
@@ -103,7 +105,7 @@ states. A new or changed inventory component needs **a use case per variant
   component without a use case, a catalog entry without an inventory row), when
   a use case throws or overflows at 320, 800 or 1280 px, and when the web build
   breaks. A companion type that has no picture of its own (`NahbarTableColumn`,
-  `TimelineRow`, `TimelineBar`, `SollIstRow`, `QuickPick`, `CareSlotDraft`) is
+  `TimelineRow`, `TimelineBar`, `SollIstRow`, `QuickPick`, `CareSlotDraft`, `LegendEntry`) is
   listed in `shownBy` in `apps/widgetbook/test/support/inventory.dart` with the
   component that shows it.
 

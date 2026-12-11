@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../access.dart';
 import '../api_mapping.dart';
 import '../app_state.dart';
+import '../legend.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -777,7 +778,14 @@ class _CalendarCardState extends State<_CalendarCard> {
             onSelect: (day) => setState(() => _selected = day),
           ),
           const SizedBox(height: 10),
-          const _CalendarLegend(),
+          const Legend(
+            entries: [
+              LegendEntry.bar(NahbarColors.blue, 'Urlaub'),
+              LegendEntry.outline(NahbarColors.amber, 'Antrag offen'),
+              LegendEntry.bar(NahbarColors.rose, 'Krank'),
+              LegendEntry.swatch(NahbarColors.amberSoft, 'Feiertag'),
+            ],
+          ),
           if (_selected case final day?) ...[
             const SizedBox(height: 12),
             _DayDetail(day: day, absences: _absencesOn(day)),
@@ -961,50 +969,6 @@ class _AbsenceMark extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _CalendarLegend extends StatelessWidget {
-  const _CalendarLegend();
-
-  @override
-  Widget build(BuildContext context) {
-    Widget entry(Widget mark, String text) => Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        mark,
-        const SizedBox(width: 4),
-        Text(text, style: AppText.small),
-      ],
-    );
-    return Wrap(
-      spacing: 12,
-      runSpacing: 4,
-      children: [
-        entry(
-          Container(width: 7, height: 5, color: NahbarColors.blue),
-          'Urlaub',
-        ),
-        entry(
-          Container(
-            width: 7,
-            height: 5,
-            decoration: BoxDecoration(
-              border: Border.all(color: NahbarColors.amber, width: 1.2),
-            ),
-          ),
-          'Antrag offen',
-        ),
-        entry(
-          Container(width: 7, height: 5, color: NahbarColors.rose),
-          'Krank',
-        ),
-        entry(
-          Container(width: 7, height: 7, color: NahbarColors.amberSoft),
-          'Feiertag',
-        ),
-      ],
     );
   }
 }

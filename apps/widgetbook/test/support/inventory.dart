@@ -13,6 +13,7 @@ const shownBy = {
   'SollIstRow': 'SollIstTable',
   'QuickPick': 'QuickPickChips',
   'CareSlotDraft': 'CareSlotList',
+  'LegendEntry': 'Legend',
   'DropBar': 'PlanningBoard',
   'KpiDelta': 'KpiCard',
   'KpiLayout': 'KpiCard',
