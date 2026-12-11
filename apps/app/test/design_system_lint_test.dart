@@ -129,7 +129,7 @@ const _rules = [
     'raw circular progress indicators',
     r'\bCircularProgressIndicator\s*\(',
     'LoadingState from widgets.dart (busy buttons: AppButton)',
-    2,
+    1,
     ['lib/widgets.dart', 'lib/buttons.dart'],
   ),
   _Rule(
@@ -200,7 +200,7 @@ const _rules = [
     r'\b(FilledButton|OutlinedButton|TextButton|IconButton)'
         r'(\.(icon|filled|filledTonal|tonal|outlined))?\s*\(',
     'AppButton or AppIconButton from buttons.dart',
-    246,
+    189,
     ['lib/buttons.dart'],
   ),
   _Rule(
@@ -214,7 +214,7 @@ const _rules = [
     'static colour tokens',
     r'\bNahbarColors\.',
     'a role from context.colors (NahbarPalette in theme.dart)',
-    349,
+    348,
     ['lib/theme.dart'],
   ),
   _Rule(
@@ -285,7 +285,7 @@ const _rules = [
         r'\s*size\s*:\s*'
         '$_numericArgument',
     'an AppIconSize token from theme.dart',
-    78,
+    58,
     [],
   ),
 ];
