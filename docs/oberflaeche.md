@@ -77,6 +77,11 @@ für Kunde, Pflegegrad, Kostenträger, Budget und Status.
   schmale Anzeige beim Aktualisieren setze `height: 2`.
 - Verwende `StatusChip.filter` für einen umschaltbaren Filter. Übergib den
   Auswahlzustand als `selected` und aktualisiere ihn in `onSelected`.
+- Filter über einer Tabelle (`FilterDropdown`, `FilterSearchSelect`,
+  `StatusChip.filter`, `ExportButton(compact: true)`) sind gleich hoch
+  (`AppControlHeight.filter`) und haben dieselbe Schrift.
+- Zeige einen Zeitraum mit `dateRangeDe`, zum Beispiel „01.–30.11.2026“. Das
+  Jahr steht immer dabei.
 - Verwende `ExportButton` für dateibasierte Listenexporte. Der Button erstellt
   die Datei beim Antippen. Direkte Downloads von Anhängen laufen über
   `AppState.download`.
