@@ -419,6 +419,12 @@ abstract final class AppIconSize {
   static const xl = 24.0;
 }
 
+/// Heights of controls that sit in a row beside each other.
+abstract final class AppControlHeight {
+  /// A segmented switch between views of one page.
+  static const viewSwitch = 40.0;
+}
+
 /// Bundled subsets for the arrows and key symbols Roboto lacks; the web build
 /// loads no fonts from a CDN, so without them these characters render as boxes.
 const symbolFallbackFonts = ['NotoSansMath', 'NotoSansSymbols2'];
