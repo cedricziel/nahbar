@@ -13,7 +13,7 @@ import '../api_mapping.dart' show apiDate;
 import '../app_state.dart';
 import '../buttons.dart';
 import '../capture.dart';
-import '../filter_bar.dart' show WeekStepper;
+import '../filter_bar.dart';
 import '../models.dart';
 import '../navigation.dart';
 import '../sign_out.dart';
@@ -89,7 +89,6 @@ enum FieldPage {
 /// Below this width the field app fills the screen; from here on it is shown
 /// in a handset frame next to a short pitch, as a desktop preview.
 const _fieldPreviewWidth = 760.0;
-
 
 class FieldShell extends StatelessWidget {
   const FieldShell({super.key, this.page = FieldPage.today, this.week});

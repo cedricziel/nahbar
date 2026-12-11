@@ -69,7 +69,6 @@ class MonthStepper extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
             ),
           ),
-        ),
         AppIconButton(
           key: Key('$keyPrefix-next'),
           tooltip: 'Nächster Monat',
