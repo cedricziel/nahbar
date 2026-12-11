@@ -42,8 +42,8 @@ class _DunningPageState extends State<DunningPage> {
   Widget build(BuildContext context) {
     final overdue = appState.dunningItems;
     final term = appState.billing.paymentTermDays;
-    final total = overdue.fold<int>(0, (s, i) => s + i.totalCents);
-    final fees = overdue.fold<int>(0, (s, i) => s + i.feesCents);
+    final total = _totalCents(overdue);
+    final fees = _feesCents(overdue);
     final level1 = overdue.where((i) => i.level == 1).length;
     final level2 = overdue.where((i) => i.level == 2).length;
     final level3 = overdue.where((i) => i.level == 3).length;
