@@ -167,6 +167,7 @@ void main() {
             (ButtonTone.destructive, colors.rose, colors.onAccent),
             (ButtonTone.warning, colors.amber, colors.onAccent),
             (ButtonTone.onDark, colors.onSidebarStrong, colors.sidebar),
+            (ButtonTone.onAccent, colors.onAccent, colors.teal),
           ]) {
             await _pump(
               tester,
@@ -197,6 +198,7 @@ void main() {
             for (final (tone, colour) in [
               (ButtonTone.destructive, colors.rose),
               (ButtonTone.onDark, colors.onSidebarStrong),
+              (ButtonTone.onAccent, colors.onAccent),
             ]) {
               await _pump(
                 tester,

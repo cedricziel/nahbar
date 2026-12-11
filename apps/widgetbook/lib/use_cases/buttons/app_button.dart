@@ -10,6 +10,7 @@ const _toneLabels = {
   ButtonTone.destructive: 'Löschen',
   ButtonTone.warning: 'Beenden',
   ButtonTone.onDark: 'Öffnen',
+  ButtonTone.onAccent: 'Neu laden',
 };
 
 typedef _Make = Widget Function({
@@ -36,7 +37,7 @@ VoidCallback? _handler(BuildContext context, {required bool enabled}) =>
 Widget _tones(BuildContext context, _Make make) => wrapped([
   for (final tone in ButtonTone.values)
     _Surface(
-      dark: tone == ButtonTone.onDark,
+      tone: tone,
       child: make(
         label: _toneLabels[tone]!,
         onPressed: tapped(context),
@@ -91,7 +92,7 @@ WidgetbookComponent appButton() => component('AppButton', [
   useCase(
     'auf dunklem Grund',
     (context) => _Surface(
-      dark: true,
+      tone: ButtonTone.onDark,
       child: wrapped([
         for (final (_, make) in _kinds)
           make(
@@ -110,7 +111,7 @@ WidgetbookComponent appIconButton() => component('AppIconButton', [
     (context) => wrapped([
       for (final tone in ButtonTone.values)
         _Surface(
-          dark: tone == ButtonTone.onDark,
+          tone: tone,
           child: AppIconButton(
             icon: Icons.edit_outlined,
             tooltip: 'Bearbeiten',
@@ -162,7 +163,7 @@ WidgetbookComponent appIconButton() => component('AppIconButton', [
   useCase(
     'auf dunklem Grund',
     (context) => _Surface(
-      dark: true,
+      tone: ButtonTone.onDark,
       child: wrapped([
         AppIconButton(
           icon: Icons.close,
@@ -181,25 +182,29 @@ WidgetbookComponent appIconButton() => component('AppIconButton', [
   ),
 ]);
 
-/// A teal panel for a button of tone `onDark`; [dark] false leaves the child
-/// on the page.
+/// The surface a button of [tone] is made for: dark teal for `onDark`, the
+/// accent fill for `onAccent`, the page for the others.
 class _Surface extends StatelessWidget {
-  const _Surface({required this.dark, required this.child});
+  const _Surface({required this.tone, required this.child});
 
-  final bool dark;
+  final ButtonTone tone;
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => dark
-      ? DecoratedBox(
-          decoration: BoxDecoration(
-            color: context.colors.sidebar,
-            borderRadius: AppRadius.lg,
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            child: child,
-          ),
-        )
-      : child;
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final fill = switch (tone) {
+      ButtonTone.onDark => colors.sidebar,
+      ButtonTone.onAccent => colors.teal,
+      _ => null,
+    };
+    if (fill == null) return child;
+    return DecoratedBox(
+      decoration: BoxDecoration(color: fill, borderRadius: AppRadius.lg),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: child,
+      ),
+    );
+  }
 }

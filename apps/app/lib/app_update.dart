@@ -114,7 +114,7 @@ class _AppUpdateScopeState extends State<AppUpdateScope>
                   AppButton.tertiary(
                     label: 'Neu laden',
                     onPressed: widget.onReload,
-                    tone: ButtonTone.onDark,
+                    tone: ButtonTone.onAccent,
                   ),
                 ],
               ),

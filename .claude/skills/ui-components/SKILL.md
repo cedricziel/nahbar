@@ -198,6 +198,7 @@ that is not plain text, or another shape, is a new variant of `AppButton`.
   as ending a visit.
 - `ButtonTone.onDark` on a dark teal surface, such as the field app's header and
   the login panel.
+- `ButtonTone.onAccent` on a teal fill, such as the update banner.
 - `ButtonTone.normal` otherwise. Colours come from `NahbarColors`, never from a
   `styleFrom`.
 

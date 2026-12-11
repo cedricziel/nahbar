@@ -17,8 +17,9 @@ enum ButtonSize {
 
 /// What a button means beyond its kind: [normal], [destructive] for deleting,
 /// rejecting or withdrawing, [warning] for an action that ends something
-/// running, [onDark] on a dark teal surface.
-enum ButtonTone { normal, destructive, warning, onDark }
+/// running, [onDark] on a dark teal surface such as the sidebar and the field
+/// app's header, [onAccent] on a teal fill such as a banner.
+enum ButtonTone { normal, destructive, warning, onDark, onAccent }
 
 enum _Kind { primary, secondary, tertiary }
 
@@ -35,6 +36,7 @@ Color _toneColor(NahbarPalette colors, ButtonTone tone, Color normal) =>
       ButtonTone.destructive => colors.rose,
       ButtonTone.warning => colors.amber,
       ButtonTone.onDark => colors.onSidebarStrong,
+      ButtonTone.onAccent => colors.onAccent,
     };
 
 /// A text button in one of three kinds: [AppButton.primary] (filled) for the
@@ -125,6 +127,12 @@ class AppButton extends StatelessWidget {
             colors,
             background: colors.onSidebarStrong,
             foreground: colors.sidebar,
+          ),
+          ButtonTone.onAccent => AppButtonStyles.filled(
+            metrics,
+            colors,
+            background: colors.onAccent,
+            foreground: colors.teal,
           ),
         },
         child: content,
@@ -253,6 +261,7 @@ class AppIconButton extends StatelessWidget {
       ButtonTone.destructive => (colors.rose, colors.onAccent),
       ButtonTone.warning => (colors.amber, colors.onAccent),
       ButtonTone.onDark => (colors.onSidebarStrong, colors.sidebar),
+      ButtonTone.onAccent => (colors.onAccent, colors.teal),
     };
     return IconButton.filled(
       key: _buttonKey,
