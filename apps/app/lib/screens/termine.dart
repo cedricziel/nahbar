@@ -152,8 +152,7 @@ class _TerminePageState extends State<TerminePage> {
           const SizedBox(height: AppSpacing.lg),
           SectionCard(
             title: 'Woche',
-            subtitle:
-                '${dateShort(days.first)} – ${dateShort(days.last)} ${days.last.year}',
+            subtitle: dateRangeDe(days.first, days.last),
             action: StatusChip('KW 48', context.colors.teal),
             child: Row(
               children: [

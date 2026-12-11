@@ -164,7 +164,7 @@ void main() {
       await pumpPage(tester, const SchedulePage(query: {'date': '2027-03-17'}));
 
       // Wednesday 17 March 2027 is in the week of Monday 15 March.
-      expect(find.textContaining('15.03. – 21.03. 2027'), findsOneWidget);
+      expect(find.textContaining('15.–21.03.2027'), findsOneWidget);
     });
 
     testWidgets('the schedule ignores a malformed date', (tester) async {

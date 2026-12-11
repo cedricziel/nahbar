@@ -194,8 +194,7 @@ class _SchedulePageState extends State<SchedulePage> {
         children: [
           PageHeader(
             title: 'Dienstplan',
-            subtitle:
-                'KW $weekNumber · ${dateShort(days.first)} – ${dateShort(days.last)} ${days.last.year}',
+            subtitle: 'KW $weekNumber · ${dateRangeDe(days.first, days.last)}',
             actions: [
               IconButton.outlined(
                 key: const Key('open-demand-action'),

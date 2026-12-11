@@ -122,7 +122,8 @@ void main() {
     final (state, api) = await connect(tester);
     await pump(tester, state);
     expect(find.text('2 Belege · Abrechnung je Kostenträger'), findsOneWidget);
-    expect(find.text(euro(40000)), findsOneWidget);
+    // the KPI card and the amount column's summary row
+    expect(find.text(euro(40000)), findsNWidgets(2));
 
     await choose(tester, 'team-filter', 'Team B');
     expect(api.calls, contains('GET /api/v1/invoices?team=Team B'));

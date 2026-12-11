@@ -177,6 +177,7 @@ final _employeeColumns = [
     label: 'Name',
     flex: 3,
     emphasis: true,
+    summary: (rows) => '${rows.length} Personen',
     cell: (_, e) => Row(
       children: [
         Avatar(initials: initials(e.firstName, e.lastName)),

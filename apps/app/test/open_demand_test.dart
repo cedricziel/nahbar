@@ -13,6 +13,7 @@ import 'package:nahbar/theme.dart';
 
 import 'support/csv_capture.dart';
 import 'support/search_select.dart';
+import 'support/table_summary.dart';
 
 OpenDemand _open(
   String name,
@@ -401,9 +402,20 @@ void main() {
         expect(find.text('Renate Lange'), findsOneWidget);
         expect(find.text('Hans Becker'), findsOneWidget);
         expect(find.text('Dauer fehlt'), findsOneWidget);
-        expect(find.text('Gesamt: 3 Kunden'), findsOneWidget);
-        expect(find.text('Fehlend: 120 Minuten je Woche'), findsOneWidget);
-        expect(find.text('Dauer fehlt bei 1 Kunde'), findsOneWidget);
+        expectSummaryRow(
+          tester,
+          wide: width > 900,
+          flat: [
+            'Gesamt: 3 Kunden',
+            'Fehlend: 120 Minuten je Woche',
+            'Dauer fehlt bei 1 Kunde',
+          ],
+          columns: {
+            'name': '3 Kunden',
+            'missing': '120 Min.',
+            'duration': '1 ohne Dauer',
+          },
+        );
       });
     }
 
@@ -433,8 +445,8 @@ void main() {
       );
 
       expect(find.text('Renate Lange'), findsNothing);
-      expect(find.text('Gesamt: 2 Kunden'), findsOneWidget);
-      expect(find.text('Fehlend: 30 Minuten je Woche'), findsOneWidget);
+      expectSummary(tester, 'name', '2 Kunden');
+      expectSummary(tester, 'missing', '30 Min.');
       await tester.tap(find.text('Export'));
       await tester.pumpAndSettle();
       expect(csvLines(saved.single), hasLength(3));
@@ -480,7 +492,7 @@ void main() {
 
       expect(find.text('Helga Schneider'), findsNothing);
       expect(find.text('Hans Becker'), findsNothing);
-      expect(find.text('Gesamt: 1 Kunden'), findsOneWidget);
+      expectSummary(tester, 'name', '1 Kunden');
       await tester.tap(find.text('Export'));
       await tester.pumpAndSettle();
       final lines = csvLines(saved.single);
@@ -575,7 +587,12 @@ void main() {
           expect(find.text('ab 08:00'), findsOneWidget);
           expect(find.text('17:30–19:00'), findsOneWidget);
           expect(find.text('1 Serie ohne Einsatz'), findsOneWidget);
-          expect(find.text('Gesamt: 2 Kunden · 3 Einsätze'), findsOneWidget);
+          expectSummaryRow(
+            tester,
+            wide: width > 900,
+            flat: ['Gesamt: 2 Kunden · 3 Einsätze'],
+            columns: {'name': '2 Kunden · 3 Einsätze'},
+          );
 
           await searchAndSelect(
             tester,
@@ -588,7 +605,12 @@ void main() {
 
           expect(find.text('Renate Lange'), findsNothing);
           expect(find.text('abends'), findsNothing);
-          expect(find.text('Gesamt: 1 Kunden'), findsOneWidget);
+          expectSummaryRow(
+            tester,
+            wide: width > 900,
+            flat: ['Gesamt: 1 Kunden'],
+            columns: {'name': '1 Kunden'},
+          );
           await tester.tap(find.text('Export'));
           await tester.pumpAndSettle();
           final lines = csvLines(saved.single);
@@ -608,7 +630,7 @@ void main() {
         find.text('Alle Kunden mit Bedarf sind eingeplant.'),
         findsOneWidget,
       );
-      expect(find.text('Gesamt: 0 Kunden'), findsOneWidget);
+      expect(find.text('0 Kunden'), findsOneWidget);
     });
 
     testWidgets('the week stepper loads the next week', (tester) async {

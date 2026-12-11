@@ -208,7 +208,12 @@ void main() {
         );
       }
       expect(cell('Schlüssel beim Nachbarn'), findsOne);
-      expect(find.text('2 Einsätze mit Besonderheit'), findsOne);
+      expect(
+        find.text(
+          width < 600 ? '2 Einsätze mit Besonderheit' : '2 mit Besonderheit',
+        ),
+        findsOne,
+      );
       expect(tester.takeException(), isNull);
     });
   }

@@ -145,18 +145,20 @@ Widget _clientStats() {
   );
 }
 
-List<String> _clientSummary(List<Client> clients) {
+String _clientBudgetTotal(List<Client> clients) {
   var used = 0;
   var available = 0;
   for (final client in clients) {
     used += client.usedCents;
     available += client.account.availableCents;
   }
-  return [
-    'Gesamt: ${clients.length} Kunden',
-    '${euro(used)} offen / ${euro(available)} verfügbar',
-  ];
+  return '${euro(used)} offen / ${euro(available)} verfügbar';
 }
+
+List<String> _clientSummary(List<Client> clients) => [
+  'Gesamt: ${clients.length} Kunden',
+  _clientBudgetTotal(clients),
+];
 
 final _clientColumns = [
   NahbarTableColumn<Client>(
@@ -164,6 +166,7 @@ final _clientColumns = [
     label: 'Kunde',
     flex: 3,
     emphasis: true,
+    summary: (clients) => kunden(clients.length),
     cell: (_, client) => _clientName(client),
     compare: (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
     filterValue: (client) => client.name,
@@ -194,6 +197,7 @@ final _clientColumns = [
     id: 'budget',
     label: 'Budget',
     flex: 2,
+    summary: _clientBudgetTotal,
     cell: (_, client) => _clientBudget(client),
     compare: (a, b) => a.budgetPercent.compareTo(b.budgetPercent),
     filterValue: _clientBudgetAmounts,

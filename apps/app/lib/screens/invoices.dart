@@ -289,6 +289,7 @@ class _InvoicesPageState extends State<InvoicesPage> {
       label: 'Kunde',
       flex: 3,
       emphasis: true,
+      summary: (rows) => '${rows.length} Belege',
       cell: (_, i) => EllipsisText(i.clientName),
       compare: (a, b) =>
           a.clientName.toLowerCase().compareTo(b.clientName.toLowerCase()),
@@ -307,9 +308,7 @@ class _InvoicesPageState extends State<InvoicesPage> {
       id: 'period',
       label: 'Zeitraum',
       width: 112,
-      cell: (_, i) => EllipsisText(
-        '${dateShort(i.periodStart)} – ${dateShort(i.periodEnd)}',
-      ),
+      cell: (_, i) => EllipsisText(dateRangeDe(i.periodStart, i.periodEnd)),
       compare: (a, b) => a.periodStart.compareTo(b.periodStart),
     ),
     NahbarTableColumn<Invoice>(
@@ -337,6 +336,7 @@ class _InvoicesPageState extends State<InvoicesPage> {
       label: 'Betrag',
       width: 72,
       numeric: true,
+      summary: (rows) => euro(_invoiceTotal(rows)),
       cell: (_, i) => EllipsisText(euro(i.totalCents)),
       compare: (a, b) => a.totalCents.compareTo(b.totalCents),
     ),
@@ -834,7 +834,7 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                                           style: AppText.small,
                                         ),
                                         Text(
-                                          'Leistungszeitraum: ${dateDe(inv.periodStart)} – ${dateDe(inv.periodEnd)}',
+                                          'Leistungszeitraum: ${dateRangeDe(inv.periodStart, inv.periodEnd)}',
                                           style: AppText.small,
                                         ),
                                         if (inv.dueDate != null)
