@@ -73,7 +73,7 @@ and consolidate any copy into the shared implementation.
 | `UtilizationViewSwitch`                           | `filter_bar.dart`    | `ViewSwitch` „Monat \| Zwei Wochen \| Planungstafel“ at the top of the three utilization views |
 | `PlanningBoard` / `PlanningBoardList` / `DemandCard` / `DropBar` / `MoveBar` / `SuggestionPanel` / `SuggestionBadge` / `PlusMinusCell` | `planning_board.dart` | The planning board: one row per carer with Soll, Ist and the plus and minus hours as a traffic light (`plusMinusColor`; the API decides the level), the tour of every day of week A and B, blocked days named; `PlanningBoardList` is its list mode below 1280 px, one card per carer and week; `DemandCard` shows an open Einsatz and offers „Einplanen“ unless it can be dragged (drag, tap or Enter picks it up, a cell takes it); `DropBar` confirms a drop with rhythm, start (`TimeField`), first day and the warnings or conflicts of the probe, and refuses a conflict; `SuggestionPanel` lists the best five cells of a picked card (numbered like the `SuggestionBadge` on the board, reasons through `SuggestionDetails`) and offers „Einplanen“ on the card in list mode; `MoveBar` asks „Ab wann?“ before an entry of a series moves to another cell (a single visit opens the schedule instead) |
 | `Legend` / `LegendEntry`                          | `legend.dart`        | Wrap of small marks with a muted label under or beside a chart or calendar; the entry's constructor names the mark: `dot` (category), `bar` and `outline` (calendar day, outline for an open request), `swatch` (shaded background, `large` for a planner cell) and `badge` (lettered planner cell, `outlined` for a request). The week schedule, the vacation calendar and `YearPlanner` use it |
-| `FilterDropdown`                                   | `filter_bar.dart`    | Filter with a few fixed values                               |
+| `FilterDropdown`                                   | `filter_bar.dart`    | Filter with a few fixed values, `AppControlHeight.filter` tall |
 | `FilterSearchSelect`                               | `filter_bar.dart`    | Filter with a long or data-driven list                       |
 | `UtilizationChart`                                | `utilization_chart.dart` | Plan (light) and Ist (dark) hours per carer as paired bars on a 0–120 axis, Ist amber when under- and rose when over-utilized; `showPlan` adds the plan to the tooltip, `limit` keeps the first carers, no rows shows a short note. The dashboard and the monthly utilization use it |
 | `YearPlanner`                                     | `year_planner.dart`  | One row per employee, one column per day of a year under month headings; weekends and holidays shaded, absences marked U/K/S (open requests only outlined), names pinned while the days scroll, legend included; `absenceKindColor` is the colour of a kind |
@@ -149,6 +149,13 @@ A table is done when it has the following features.
   heading, not sortable, a fixed width, the actions aligned at the start so
   they begin at the same x in every row. An action that is only an icon needs
   a tooltip (an `IconButton` brings its own `tooltip`).
+- **One control height.** The controls above a table (`FilterDropdown`,
+  `FilterSearchSelect`, `StatusChip.filter`, the compact `ExportButton` in the
+  controls row) are `AppControlHeight.filter` tall and share
+  `AppText.filterControl`. A `SearchSelect` used as a filter is `dense`.
+- **Date ranges.** One range, one format: `dateRangeDe(start, end)` gives
+  „01.–30.11.2026“ (the year always appears). Do not build a range from two
+  `DateFormat`s.
 - **Headings on one line.** A heading ellipsizes with a tooltip. Where a long
   label does not fit its column, set `shortLabel`.
 - **Sortable columns.** A sensible default (date descending, name ascending),
@@ -159,8 +166,8 @@ A table is done when it has the following features.
   card: same width and edges as the card, the cells' inset, the card's bottom
   border and corners. With endless scrolling it stays pinned at the bottom of
   the card instead of scrolling away. Give columns a `summary` to put each
-  total under its column; the table-level `summary` list stays for narrow
-  layouts. `footer` content goes below the card, never between rows and
+  total under its column (the count under the name, the sum under the amount);
+  the table-level `summary` list stays for narrow layouts. `footer` content goes below the card, never between rows and
   summary.
 - **Endless scrolling or paging for long lists.** Load the next page near the
   bottom, keep filters and sort stable, and never render hundreds of rows at
