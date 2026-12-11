@@ -264,6 +264,7 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
       key: key,
       width: _controlWidth,
       child: SearchSelect<String>(
+        dense: true,
         label: column.label,
         value: value,
         options: options,
