@@ -3,8 +3,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 const _prefix = 'appearance.';
 
-String _name(ThemeMode mode) => mode.name;
-
 ThemeMode _parse(String? name) => ThemeMode.values.firstWhere(
   (mode) => mode.name == name,
   orElse: () => ThemeMode.system,
@@ -27,7 +25,7 @@ class AppearanceStore {
   Future<void> save(String userId, ThemeMode mode) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('$_prefix$userId', _name(mode));
+      await prefs.setString('$_prefix$userId', mode.name);
     } on Object {
       // The choice still holds for this session when storage is unavailable.
     }
