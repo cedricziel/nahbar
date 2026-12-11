@@ -126,36 +126,33 @@ class _LoginPageState extends State<LoginPage> {
                                 Icons.lock_outline,
                                 size: AppIconSize.md,
                               ),
-                              suffixIcon: IconButton(
+                              suffixIcon: AppIconButton(
+                                icon: _showPassword
+                                    ? Icons.visibility_off_outlined
+                                    : Icons.visibility_outlined,
                                 tooltip: _showPassword
                                     ? 'Passwort verbergen'
                                     : 'Passwort anzeigen',
                                 onPressed: () => setState(
                                   () => _showPassword = !_showPassword,
                                 ),
-                                icon: Icon(
-                                  _showPassword
-                                      ? Icons.visibility_off_outlined
-                                      : Icons.visibility_outlined,
-                                  size: AppIconSize.md,
-                                ),
+                                size: ButtonSize.small,
                               ),
                             ),
                           ),
                           const SizedBox(height: AppSpacing.md),
-                          FilledButton(
+                          AppButton.primary(
+                            label: appState.loading
+                                ? 'Anmeldung läuft …'
+                                : 'Anmelden',
                             onPressed: appState.loading ? null : _signIn,
-                            child: Text(
-                              appState.loading
-                                  ? 'Anmeldung läuft …'
-                                  : 'Anmelden',
-                            ),
+                            size: ButtonSize.large,
                           ),
-                          TextButton(
+                          AppButton.tertiary(
+                            label: 'Passwort vergessen?',
                             onPressed: appState.loading
                                 ? null
                                 : _forgotPassword,
-                            child: const Text('Passwort vergessen?'),
                           ),
                           if (appState.error case final error?) ...[
                             const SizedBox(height: 10),
@@ -166,9 +163,9 @@ class _LoginPageState extends State<LoginPage> {
                                 style: TextStyle(color: context.colors.rose),
                               ),
                             ),
-                            TextButton(
+                            AppButton.tertiary(
+                              label: 'Demo öffnen',
                               onPressed: _enterDemo,
-                              child: const Text('Demo öffnen'),
                             ),
                           ],
                           const SizedBox(height: 26),
@@ -309,9 +306,9 @@ class _PasswordResetRequestState extends State<_PasswordResetRequest> {
         content: Semantics(liveRegion: true, child: Text(message)),
         scrollable: true,
         actions: [
-          TextButton(
+          AppButton.tertiary(
+            label: 'Zur Anmeldung',
             onPressed: () => Navigator.pop(context),
-            child: const Text('Zur Anmeldung'),
           ),
         ],
       );

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../api_client.dart';
 import '../app_state.dart';
+import '../buttons.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../voice_memo_player.dart';
@@ -26,9 +27,9 @@ void showVisitAttachments(
         child: VisitAttachmentList(visitId: visitId, state: state ?? appState),
       ),
       actions: [
-        TextButton(
+        AppButton.tertiary(
+          label: 'Schließen',
           onPressed: () => Navigator.pop(dialogContext),
-          child: const Text('Schließen'),
         ),
       ],
     ),
@@ -123,15 +124,16 @@ class _VisitAttachmentListState extends State<VisitAttachmentList> {
           ),
           onTap: isPhoto && live ? () => _preview(context, a) : null,
           trailing: live
-              ? IconButton(
+              ? AppIconButton(
+                  icon: Icons.download_outlined,
                   tooltip: 'Herunterladen',
-                  icon: const Icon(Icons.download_outlined),
                   onPressed: () => runApiAction(
                     context,
                     () => widget.state.download(
                       '/visits/${widget.visitId}/attachments/${a.id}',
                     ),
                   ),
+                  size: ButtonSize.small,
                 )
               : null,
         ),
@@ -168,9 +170,9 @@ class _VisitAttachmentListState extends State<VisitAttachmentList> {
                 },
               ),
             ),
-            TextButton(
+            AppButton.tertiary(
+              label: 'Schließen',
               onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Schließen'),
             ),
           ],
         ),

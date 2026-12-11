@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
+import '../buttons.dart';
 import '../models.dart';
 import '../series_rhythm_fields.dart';
 import '../theme.dart';
@@ -38,9 +39,9 @@ Future<bool> showEmployeeDialog(
           ),
         ),
         actions: [
-          FilledButton(
+          AppButton.primary(
+            label: 'Schließen',
             onPressed: () => Navigator.pop(context),
-            child: const Text('Schließen'),
           ),
         ],
       ),

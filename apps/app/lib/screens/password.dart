@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../api_client.dart';
 import '../app_state.dart';
+import '../buttons.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
@@ -119,9 +120,9 @@ class _SetPasswordPageState extends State<SetPasswordPage> {
                         'mit deiner E-Mail-Adresse anmelden.',
                       ),
                       const SizedBox(height: 16),
-                      FilledButton(
+                      AppButton.primary(
+                        label: 'Zur Anmeldung',
                         onPressed: () => context.go('/login'),
-                        child: const Text('Zur Anmeldung'),
                       ),
                     ] else if (widget.token.isEmpty)
                       const Text(
@@ -147,9 +148,9 @@ class _SetPasswordPageState extends State<SetPasswordPage> {
                         ),
                       ],
                       const SizedBox(height: 16),
-                      FilledButton(
+                      AppButton.primary(
+                        label: 'Passwort speichern',
                         onPressed: _saving ? null : _submit,
-                        child: const Text('Passwort speichern'),
                       ),
                     ],
                   ],
@@ -249,14 +250,11 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
       ),
     ),
     actions: [
-      TextButton(
+      AppButton.tertiary(
+        label: 'Abbrechen',
         onPressed: () => Navigator.pop(context),
-        child: const Text('Abbrechen'),
       ),
-      FilledButton(
-        onPressed: _saving ? null : _submit,
-        child: const Text('Ändern'),
-      ),
+      AppButton.primary(label: 'Ändern', onPressed: _saving ? null : _submit),
     ],
   );
 }

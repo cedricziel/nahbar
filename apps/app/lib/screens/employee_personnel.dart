@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
+import '../buttons.dart';
 import '../models.dart';
 import '../personnel_model.dart';
 import '../theme.dart';
@@ -76,9 +77,9 @@ class EmployeePersonnelSection extends StatelessWidget {
       title: 'Personalangaben',
       subtitle: 'Nur mit Recht zur Personalakte sichtbar.',
       action: appState.can('personalakte.bearbeiten')
-          ? TextButton(
+          ? AppButton.tertiary(
+              label: 'Bearbeiten',
               onPressed: () => showPersonnelDialog(context, employee),
-              child: const Text('Bearbeiten'),
             )
           : null,
       child: Column(

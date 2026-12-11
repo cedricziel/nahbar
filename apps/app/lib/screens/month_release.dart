@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../api_client.dart';
 import '../app_state.dart';
+import '../buttons.dart';
 import '../care_proof_model.dart';
 import '../filter_bar.dart';
 import '../month_release_model.dart';
@@ -116,13 +117,13 @@ class _MonthReleasePageState extends State<MonthReleasePage> {
             subtitle: 'Den Monat prüfen und für die Abrechnung freigeben',
             actions: [
               MonthStepper(month: _month, onChanged: _setMonth),
-              FilledButton.icon(
+              AppButton.primary(
                 key: const Key('release-month'),
+                label: 'Monat freigeben',
                 onPressed: overview != null && overview.releasable
                     ? _release
                     : null,
-                icon: const Icon(Icons.lock_outline, size: 18),
-                label: const Text('Monat freigeben'),
+                icon: Icons.lock_outline,
               ),
             ],
           ),
@@ -193,9 +194,9 @@ class _MonthReleasePageState extends State<MonthReleasePage> {
         SectionCard(
           title: 'Einsätze offen',
           subtitle: '${einsaetze(open.length)} noch nicht geprüft',
-          action: TextButton(
+          action: AppButton.tertiary(
+            label: 'Zur Tagesprüfung',
             onPressed: () => context.go('/day-review'),
-            child: const Text('Zur Tagesprüfung'),
           ),
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
           child: Column(

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../buttons.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -111,10 +112,11 @@ class _ContactNumberState extends State<_ContactNumber> {
       message: uri == null
           ? 'Nummer kopieren'
           : 'Mit unterdrückter Nummer anrufen',
-      child: TextButton.icon(
+      child: AppButton.tertiary(
+        label: widget.phone,
         onPressed: () => _callOrCopy(uri),
-        icon: Icon(uri == null ? Icons.copy : Icons.phone_outlined, size: 16),
-        label: Text(widget.phone),
+        icon: uri == null ? Icons.copy : Icons.phone_outlined,
+        size: ButtonSize.small,
       ),
     );
   }

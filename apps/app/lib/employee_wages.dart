@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'api_client.dart';
 import 'app_state.dart';
+import 'buttons.dart';
 import 'models.dart';
 import 'screens/form_dialog.dart';
 import 'theme.dart';
@@ -89,10 +90,10 @@ class _EmployeeWagesSectionState extends State<EmployeeWagesSection> {
       title: 'Vergütung',
       subtitle: 'Gültig ist der Eintrag mit dem spätesten Datum bis heute',
       action: canEdit
-          ? TextButton.icon(
+          ? AppButton.tertiary(
+              label: 'Lohn eintragen',
               onPressed: _enter,
-              icon: const Icon(Icons.add, size: AppIconSize.sm),
-              label: const Text('Lohn eintragen'),
+              icon: Icons.add,
             )
           : null,
       child: Column(
@@ -118,13 +119,12 @@ class _EmployeeWagesSectionState extends State<EmployeeWagesSection> {
                       children: [
                         Expanded(child: Text(wage.label, style: AppText.body)),
                         if (canEdit)
-                          IconButton(
+                          AppIconButton(
+                            icon: Icons.delete_outline,
                             tooltip: 'Lohneintrag löschen',
                             onPressed: () => _delete(wage),
-                            icon: const Icon(
-                              Icons.delete_outline,
-                              size: AppIconSize.md,
-                            ),
+                            size: ButtonSize.small,
+                            tone: ButtonTone.destructive,
                           ),
                       ],
                     ),
