@@ -151,14 +151,14 @@ const _rules = [
     'colour literals',
     r'Color\(0x',
     'a role from context.colors (NahbarPalette in theme.dart)',
-    11,
+    10,
     ['lib/theme.dart'],
   ),
   _Rule(
     'static colour tokens',
     r'\bNahbarColors\.',
     'a role from context.colors (NahbarPalette in theme.dart)',
-    604,
+    589,
     ['lib/theme.dart'],
   ),
   _Rule(
