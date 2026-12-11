@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -6,6 +8,7 @@ import '../buttons.dart';
 import '../csv_export.dart';
 import '../download.dart';
 import '../models.dart';
+import '../nahbar_table.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'schedule.dart' show showAssignmentDialog;
@@ -62,11 +65,12 @@ class _TerminePageState extends State<TerminePage> {
     final selectedAssignments = slots
         .where((a) => a.weekday == _weekday)
         .toList();
-    final Download Function()? export = showVisits
-        ? (selectedVisits.isEmpty ? null : () => _visitsCsv(selectedVisits))
-        : (selectedAssignments.isEmpty
-              ? null
-              : () => _assignmentsCsv(selectedAssignments, selectedDate));
+    final appointments = showVisits
+        ? [for (final v in selectedVisits) _Appointment.visit(v)]
+        : [
+            for (final a in selectedAssignments)
+              _Appointment.slot(a, selectedDate),
+          ];
 
     return SingleChildScrollView(
       padding: context.pagePadding,
@@ -78,7 +82,10 @@ class _TerminePageState extends State<TerminePage> {
             subtitle:
                 '${dateDe(DateTime.now())} · Einsätze, Zeiten und offene Nachweise',
             actions: [
-              ExportButton(file: export),
+              AppButton.secondary(
+                label: 'Dienstplan öffnen',
+                onPressed: () => context.go('/schedule'),
+              ),
               AppButton.primary(
                 label: 'Termin anlegen',
                 onPressed:
@@ -227,73 +234,35 @@ class _TerminePageState extends State<TerminePage> {
             ),
           ),
           const SizedBox(height: AppSpacing.lg),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final wide = constraints.maxWidth > 1000;
-              final dayCard = SectionCard(
-                title: _weekday == DateTime.now().weekday
-                    ? 'Heute, ${dateDe(DateTime.now())}'
-                    : '${weekdayDe(_monday.add(Duration(days: _weekday - 1)))}, ${dateDe(_monday.add(Duration(days: _weekday - 1)))}',
-                subtitle: showVisits
-                    ? '${selectedVisits.length} Einsätze · Check-in und Unterschrift'
-                    : '${selectedAssignments.length} wiederkehrende Termine',
-                action: AppButton.tertiary(
-                  label: 'Dienstplan öffnen',
-                  onPressed: () => context.go('/schedule'),
-                ),
-                child: Column(
-                  children: [
-                    if (showVisits)
-                      for (final v in selectedVisits) _AppointmentRow(visit: v)
-                    else
-                      for (final a in selectedAssignments)
-                        _AssignmentRow(assignment: a),
-                    if (showVisits
-                        ? selectedVisits.isEmpty
-                        : selectedAssignments.isEmpty)
-                      Padding(
-                        padding: EdgeInsets.all(AppSpacing.xl),
-                        child: Text(
-                          'Keine Termine an diesem Tag.',
-                          style: context.smallText,
-                        ),
+          SizedBox(
+            height: math.max(520, MediaQuery.sizeOf(context).height * 0.85),
+            child: _AppointmentTable(
+              key: ValueKey(_weekday),
+              title: _weekday == DateTime.now().weekday
+                  ? 'Heute, ${dateDe(DateTime.now())}'
+                  : '${weekdayDe(selectedDate)}, ${dateDe(selectedDate)}',
+              subtitle: showVisits
+                  ? 'Einsätze · Check-in und Unterschrift'
+                  : 'Wiederkehrende Termine',
+              appointments: appointments,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          SectionCard(
+            title: 'Nächste Termine',
+            subtitle: 'Aus dem veröffentlichten Plan',
+            child: Column(
+              children: [
+                if (slots.isNotEmpty)
+                  for (var i = 0; i < 5; i++)
+                    _NextRow(
+                      assignment: slots[i % slots.length],
+                      date: _monday.add(
+                        Duration(days: slots[i % slots.length].weekday - 1),
                       ),
-                  ],
-                ),
-              );
-              final next = SectionCard(
-                title: 'Nächste Termine',
-                subtitle: 'Aus dem veröffentlichten Plan',
-                child: Column(
-                  children: [
-                    if (slots.isNotEmpty)
-                      for (var i = 0; i < 5; i++)
-                        _NextRow(
-                          assignment: slots[i % slots.length],
-                          date: _monday.add(
-                            Duration(days: slots[i % slots.length].weekday - 1),
-                          ),
-                        ),
-                  ],
-                ),
-              );
-              if (!wide)
-                return Column(
-                  children: [
-                    dayCard,
-                    const SizedBox(height: AppSpacing.lg),
-                    next,
-                  ],
-                );
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(flex: 3, child: dayCard),
-                  const SizedBox(width: AppSpacing.lg),
-                  Expanded(flex: 2, child: next),
-                ],
-              );
-            },
+                    ),
+              ],
+            ),
           ),
         ],
       ),
@@ -389,244 +358,207 @@ const _appointmentHeaders = [
   'Status',
 ];
 
-Download _visitsCsv(List<Visit> visits) => csvDownload('termine', [
+/// One line of the day's list: a visit, or a recurring appointment of the
+/// weekday, which has no address or status of its own yet.
+class _Appointment {
+  _Appointment.visit(Visit this.visit)
+    : date = visit.start,
+      start = timeDe(visit.start),
+      end = timeDe(visit.end),
+      minutes = visit.end.difference(visit.start).inMinutes,
+      client = visit.clientName,
+      service = visit.serviceName,
+      employee = visit.employeeName,
+      address = visit.address,
+      status = visit.status;
+
+  _Appointment.slot(Assignment slot, this.date)
+    : visit = null,
+      start = slot.start,
+      end = slot.end,
+      minutes = _minutesOfDay(slot.end) - _minutesOfDay(slot.start),
+      client = slot.clientName,
+      service = slot.serviceName,
+      employee =
+          appState.employees
+              .where((e) => e.id == slot.employeeId)
+              .firstOrNull
+              ?.name ??
+          '',
+      address = '',
+      status = 'planned';
+
+  final Visit? visit;
+  final DateTime date;
+  final String start;
+  final String end;
+  final int minutes;
+  final String client;
+  final String service;
+  final String employee;
+  final String address;
+  final String status;
+
+  String get time => '$start – $end';
+  String get statusLabel => visitStatusLabel(status);
+}
+
+int _minutesOfDay(String time) {
+  final parts = time.split(':');
+  return int.parse(parts[0]) * 60 + int.parse(parts[1]);
+}
+
+String _countText(List<_Appointment> rows) =>
+    rows.length == 1 ? '1 Termin' : '${rows.length} Termine';
+
+String _durationTotal(List<_Appointment> rows) =>
+    hours(rows.fold<int>(0, (sum, a) => sum + a.minutes) / 60);
+
+Download _appointmentsCsv(List<_Appointment> rows) => csvDownload('termine', [
   CsvTable(_appointmentHeaders, [
-    for (final v in visits)
+    for (final a in rows)
       [
-        v.start,
-        timeDe(v.start),
-        timeDe(v.end),
-        v.clientName,
-        v.serviceName,
-        v.employeeName,
-        v.address,
-        visitStatusLabel(v.status),
+        a.date,
+        a.start,
+        a.end,
+        a.client,
+        a.service,
+        a.employee,
+        a.address,
+        a.statusLabel,
       ],
   ]),
 ]);
 
-/// The recurring appointments of a weekday, which have no address or status
-/// of their own yet.
-Download _assignmentsCsv(List<Assignment> slots, DateTime day) =>
-    csvDownload('termine', [
-      CsvTable(_appointmentHeaders, [
-        for (final a in slots)
-          [
-            day,
-            a.start,
-            a.end,
-            a.clientName,
-            a.serviceName,
-            appState.employees
-                    .where((e) => e.id == a.employeeId)
-                    .firstOrNull
-                    ?.name ??
-                '',
-            '',
-            'Geplant',
-          ],
-      ]),
-    ]);
-
-class _AppointmentRow extends StatelessWidget {
-  const _AppointmentRow({required this.visit});
-  final Visit visit;
+/// The appointments of the chosen day on the shared table: sortable, with
+/// filters for client, service, carer and status, the hours in the summary
+/// and an export of what the filters leave.
+class _AppointmentTable extends StatelessWidget {
+  const _AppointmentTable({
+    super.key,
+    required this.title,
+    required this.subtitle,
+    required this.appointments,
+  });
+  final String title;
+  final String subtitle;
+  final List<_Appointment> appointments;
 
   @override
-  Widget build(BuildContext context) {
-    final (:label, :color) = visitStatusStyle(context, visit.status);
-    final time =
-        '${timeDe(visit.start)} – '
-        '${timeDe(visit.end)}';
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: context.colors.border)),
+  Widget build(BuildContext context) => NahbarTable<_Appointment>(
+    title: title,
+    subtitle: subtitle,
+    minTableWidth: 900,
+    rows: appointments,
+    initialSort: 'time',
+    columns: [
+      NahbarTableColumn(
+        id: 'time',
+        label: 'Zeit',
+        width: 130,
+        summary: _countText,
+        compare: (a, b) => a.start.compareTo(b.start),
+        cell: (context, a) => Text(
+          a.time,
+          style: AppText.small.copyWith(fontWeight: FontWeight.w700),
+        ),
       ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          if (constraints.maxWidth < 560) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Text(
-                      time,
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const Spacer(),
-                    StatusChip(label, color),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    Avatar(
-                      initials: initials(
-                        visit.clientName.split(' ').first,
-                        visit.clientName.split(' ').last,
-                      ),
-                      size: 32,
-                    ),
-                    const SizedBox(width: 9),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            visit.clientName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          Text(
-                            '${visit.serviceName} · ${visit.employeeName}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: context.smallText,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  visit.address,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: context.smallText,
-                ),
-              ],
-            );
-          }
-          return Row(
-            children: [
-              SizedBox(
-                width: 92,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      time,
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    Text(
-                      hours(visit.end.difference(visit.start).inMinutes / 60),
-                      style: TextStyle(
-                        fontSize: 10,
-                        color: context.colors.muted,
-                      ),
-                    ),
-                  ],
-                ),
+      NahbarTableColumn(
+        id: 'duration',
+        label: 'Dauer',
+        width: 80,
+        summary: _durationTotal,
+        compare: (a, b) => a.minutes.compareTo(b.minutes),
+        cell: (context, a) =>
+            Text(hours(a.minutes / 60), style: context.smallText),
+      ),
+      NahbarTableColumn(
+        id: 'client',
+        label: 'Kunde',
+        flex: 2,
+        compare: (a, b) => a.client.compareTo(b.client),
+        filterValue: (a) => a.client,
+        cell: (context, a) => Row(
+          children: [
+            Avatar(
+              initials: initials(
+                a.client.split(' ').first,
+                a.client.split(' ').last,
               ),
-              Avatar(
-                initials: initials(
-                  visit.clientName.split(' ').first,
-                  visit.clientName.split(' ').last,
-                ),
-                size: 32,
+              size: 32,
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Flexible(
+              child: Text(
+                a.client,
+                overflow: TextOverflow.ellipsis,
+                style: AppText.small.copyWith(fontWeight: FontWeight.w600),
               ),
-              const SizedBox(width: 9),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      visit.clientName,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    Text(
-                      '${visit.serviceName} · ${visit.employeeName} · ${visit.address}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: context.smallText,
-                    ),
-                  ],
-                ),
-              ),
-              StatusChip(label, color),
-              const SizedBox(width: AppSpacing.sm),
-              AppIconButton(
-                tooltip: 'Einsatz öffnen',
-                onPressed: () => context.push('/visits/${visit.id}'),
-                icon: Icons.chevron_right,
-                size: ButtonSize.small,
-              ),
-            ],
-          );
+            ),
+          ],
+        ),
+      ),
+      NahbarTableColumn(
+        id: 'service',
+        label: 'Leistung',
+        flex: 2,
+        compare: (a, b) => a.service.compareTo(b.service),
+        filterValue: (a) => a.service,
+        cell: (context, a) => Text(a.service, style: AppText.small),
+      ),
+      NahbarTableColumn(
+        id: 'employee',
+        label: 'Mitarbeiter:in',
+        flex: 2,
+        compare: (a, b) => a.employee.compareTo(b.employee),
+        filterValue: (a) => a.employee,
+        cell: (context, a) => Text(a.employee, style: AppText.small),
+      ),
+      NahbarTableColumn(
+        id: 'address',
+        label: 'Adresse',
+        flex: 3,
+        compare: (a, b) => a.address.compareTo(b.address),
+        cell: (context, a) => Text(
+          a.address,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: context.smallText,
+        ),
+      ),
+      NahbarTableColumn(
+        id: 'status',
+        label: 'Status',
+        width: 150,
+        compare: (a, b) => a.statusLabel.compareTo(b.statusLabel),
+        filterValue: (a) => a.statusLabel,
+        cell: (context, a) {
+          final (:label, :color) = visitStatusStyle(context, a.status);
+          return StatusChip(label, color);
         },
       ),
-    );
-  }
-}
-
-class _AssignmentRow extends StatelessWidget {
-  const _AssignmentRow({required this.assignment});
-  final Assignment assignment;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: context.colors.border)),
-      ),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 92,
-            child: Text(
-              '${assignment.start} – ${assignment.end}',
-              style: const TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w700,
+      NahbarTableColumn(
+        id: 'open',
+        label: '',
+        width: 56,
+        cell: (context, a) => a.visit == null
+            ? const SizedBox.shrink()
+            : AppIconButton(
+                tooltip: 'Einsatz öffnen',
+                icon: Icons.chevron_right,
+                size: ButtonSize.small,
+                onPressed: () => context.push('/visits/${a.visit!.id}'),
               ),
-            ),
-          ),
-          Container(
-            width: 3,
-            height: 32,
-            decoration: BoxDecoration(
-              color: Color(assignment.color),
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-          const SizedBox(width: 9),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  assignment.clientName,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                Text(assignment.serviceName, style: context.smallText),
-              ],
-            ),
-          ),
-          StatusChip('Geplant', context.colors.blue),
-        ],
       ),
-    );
-  }
+    ],
+    summary: (rows) => [_countText(rows), _durationTotal(rows)],
+    empty: const EmptyState(
+      icon: Icons.event_busy_outlined,
+      title: 'Keine Termine an diesem Tag.',
+      message: 'Wähle einen anderen Tag oder setze einen Filter zurück.',
+    ),
+    export: _appointmentsCsv,
+  );
 }
 
 class _NextRow extends StatelessWidget {

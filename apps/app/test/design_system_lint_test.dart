@@ -257,7 +257,7 @@ const _rules = [
     'breakpoint literals',
     r'(maxWidth|\.width) *[<>]=? *\d{3,}',
     'one shared breakpoint per layout change',
-    22,
+    20,
     [],
   ),
   _Rule(
