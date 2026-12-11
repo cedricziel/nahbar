@@ -181,22 +181,7 @@ void main() {
         800,
         UtilizationChart(rows: [_row(1, actual: 150, target: 140)]),
       );
-      final title = _data(tester).titlesData.leftTitles.sideTitles
-          .getTitlesWidget(
-            150,
-            TitleMeta(
-              min: 0,
-              max: 150,
-              parentAxisSize: 200,
-              axisPosition: 0,
-              appliedInterval: 30,
-              sideTitles: const SideTitles(),
-              formattedValue: '150',
-              axisSide: AxisSide.left,
-              rotationQuarterTurns: 0,
-            ),
-          );
-      expect((title as Text).data, '150 h');
+      expect(find.text('150 h'), findsOneWidget);
     });
   });
 

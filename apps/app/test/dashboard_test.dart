@@ -10,6 +10,7 @@ import 'package:nahbar/download.dart';
 import 'package:nahbar/models.dart';
 import 'package:nahbar/screens/dashboard.dart';
 import 'package:nahbar/theme.dart';
+import 'package:nahbar/utilization_model.dart';
 import 'package:nahbar/widgets.dart';
 
 import 'support/csv_capture.dart';
@@ -66,11 +67,7 @@ Map<String, dynamic> _carer(
     'plannedHours': target,
     'actualHours': actual,
     'utilization': percent,
-    'status': percent < 70
-        ? 'unterausgelastet'
-        : percent > 100
-        ? 'ueberausgelastet'
-        : 'ok',
+    'status': utilizationStatus(actual, target),
   };
 }
 

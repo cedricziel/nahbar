@@ -91,15 +91,11 @@ class UtilizationChart extends StatelessWidget {
 
   double _attention(UtilizationRow r) {
     if (!_percent) return (r.actualHours - r.targetHours).abs();
-    final p = _share(r);
+    final p = r.utilization;
     if (p < underUtilizedBelow) return underUtilizedBelow - p;
     if (p > overUtilizedAbove) return p - overUtilizedAbove;
     return 0;
   }
-
-  /// Ist as a percentage of Soll; 0 for a carer without Soll.
-  static double _share(UtilizationRow r) =>
-      r.targetHours > 0 ? r.actualHours / r.targetHours * 100 : 0;
 
   static Color _statusColor(NahbarPalette colors, UtilizationRow r) => r.over
       ? colors.rose
@@ -155,7 +151,7 @@ class UtilizationChart extends StatelessWidget {
         _percent ? _percentAxisMin : 0,
         (top, e) => math.max(
           top,
-          _percent ? _share(e) : math.max(e.targetHours, e.actualHours),
+          _percent ? e.utilization : math.max(e.targetHours, e.actualHours),
         ),
       ),
       maxIntervals: _percent ? 6 : 5,
@@ -255,7 +251,7 @@ class UtilizationChart extends StatelessWidget {
                   barRods: _percent
                       ? [
                           BarChartRodData(
-                            toY: _share(employees[i]),
+                            toY: employees[i].utilization,
                             width: _percentBarWidth,
                             color: _statusColor(colors, employees[i]),
                             borderRadius: _barRadius,
@@ -286,15 +282,13 @@ class UtilizationChart extends StatelessWidget {
   BarTooltipItem _tooltip(NahbarPalette colors, UtilizationRow e) {
     final hoursLine =
         '${hours(e.actualHours)} Ist · ${hours(e.targetHours)} Soll';
+    final title = AppText.tooltipTitle.copyWith(color: colors.onTooltip);
     return BarTooltipItem(
       '${e.name}\n',
-      AppText.tooltipTitle.copyWith(color: colors.onTooltip),
+      title,
       children: [
         if (_percent)
-          TextSpan(
-            text: '${percent(_share(e))}\n',
-            style: AppText.tooltipTitle.copyWith(color: colors.onTooltip),
-          ),
+          TextSpan(text: '${percent(e.utilization)}\n', style: title),
         TextSpan(
           text: hoursLine,
           style: AppText.tooltipDetail.copyWith(color: colors.onTooltipMuted),
