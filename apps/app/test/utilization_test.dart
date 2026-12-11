@@ -5,6 +5,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:nahbar/api_client.dart';
 import 'package:nahbar/app_state.dart';
 import 'package:nahbar/screens/utilization.dart';
+import 'package:nahbar/theme.dart';
 import 'package:nahbar/utilization_model.dart';
 
 import 'support/me.dart';
@@ -116,6 +117,7 @@ Future<void> _pump(WidgetTester tester, AppState state, double width) async {
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     MaterialApp(
+      theme: buildNahbarTheme(),
       home: Scaffold(
         body: UtilizationPage(state: state, initialMonth: DateTime(2027, 2)),
       ),

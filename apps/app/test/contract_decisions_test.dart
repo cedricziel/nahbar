@@ -217,7 +217,9 @@ void main() {
     );
     addTearDown(router.dispose);
     appState = state;
-    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+    await tester.pumpWidget(
+      MaterialApp.router(theme: buildNahbarTheme(), routerConfig: router),
+    );
     await tester.pumpAndSettle();
     return router;
   }
