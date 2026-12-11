@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
+import '../buttons.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -37,11 +38,13 @@ class WorkDayCard extends StatelessWidget {
                       '(${day.startOrtLabel})',
                       style: AppText.small,
                     ),
-                    OutlinedButton(
+                    AppButton.secondary(
+                      label: 'Arbeitstag beenden',
                       onPressed: busy
                           ? null
                           : () => runApiAction(context, appState.endWorkDay),
-                      child: const Text('Arbeitstag beenden'),
+                      size: ButtonSize.large,
+                      tone: ButtonTone.warning,
                     ),
                   ],
                 )
@@ -64,14 +67,15 @@ class WorkDayCard extends StatelessWidget {
                           ('home', 'Von zu Hause starten'),
                           ('office', 'Vom Büro starten'),
                         ])
-                          FilledButton(
+                          AppButton.primary(
+                            label: label,
                             onPressed: busy
                                 ? null
                                 : () => runApiAction(
                                     context,
                                     () => appState.startWorkDay(place),
                                   ),
-                            child: Text(label),
+                            size: ButtonSize.large,
                           ),
                       ],
                     ),

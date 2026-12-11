@@ -119,9 +119,7 @@ class _OpenDemandPageState extends State<OpenDemandPage> {
         WeekStepper(
           week: monday,
           onChanged: _setWeek,
-          label:
-              'KW ${isoWeekNumber(monday)} · ${dateShort(monday)} – '
-              '${dateShort(sunday)} ${sunday.year}',
+          label: 'KW ${isoWeekNumber(monday)} · ${dateRangeDe(monday, sunday)}',
         ),
       ],
       summary: _summary,
@@ -147,19 +145,28 @@ class _OpenDemandPageState extends State<OpenDemandPage> {
   }
 }
 
-List<String> _summary(List<OpenDemand> rows) {
-  final minutes = rows
-      .map((row) => row.missingMinutes)
-      .whereType<double>()
-      .fold<double>(0, (sum, value) => sum + value);
-  final unknown = rows.where((row) => !row.durationKnown).length;
+double _missingMinutes(List<OpenDemand> rows) => rows
+    .map((row) => row.missingMinutes)
+    .whereType<double>()
+    .fold<double>(0, (sum, value) => sum + value);
+
+int _unknownDurations(List<OpenDemand> rows) =>
+    rows.where((row) => !row.durationKnown).length;
+
+/// The clients behind [rows], with the number of Einsätze when a client has
+/// more than one.
+String _clientCount(List<OpenDemand> rows) {
   final clients = rows.map((row) => row.clientId).toSet().length;
+  return clients == rows.length
+      ? '$clients Kunden'
+      : '$clients Kunden · ${rows.length} Einsätze';
+}
+
+List<String> _summary(List<OpenDemand> rows) {
+  final unknown = _unknownDurations(rows);
   return [
-    if (clients == rows.length)
-      'Gesamt: $clients Kunden'
-    else
-      'Gesamt: $clients Kunden · ${rows.length} Einsätze',
-    'Fehlend: ${amountDe(minutes)} Minuten je Woche',
+    'Gesamt: ${_clientCount(rows)}',
+    'Fehlend: ${amountDe(_missingMinutes(rows))} Minuten je Woche',
     if (unknown > 0)
       'Dauer fehlt bei $unknown ${unknown == 1 ? 'Kunde' : 'Kunden'}',
   ];
@@ -221,10 +228,9 @@ final _columns = [
     id: 'name',
     label: 'Kunde',
     flex: 3,
-    cell: (_, row) => Text(
-      row.clientName,
-      style: AppText.body.copyWith(fontWeight: FontWeight.w600),
-    ),
+    emphasis: true,
+    summary: _clientCount,
+    cell: (_, row) => EllipsisText(row.clientName),
     compare: (a, b) =>
         a.clientName.toLowerCase().compareTo(b.clientName.toLowerCase()),
   ),
@@ -232,7 +238,7 @@ final _columns = [
     id: 'city',
     label: 'Ort',
     flex: 2,
-    cell: (_, row) => Text(row.city),
+    cell: (_, row) => EllipsisText(row.city),
     compare: (a, b) => a.city.toLowerCase().compareTo(b.city.toLowerCase()),
     filterValue: (row) => row.city,
   ),
@@ -245,7 +251,7 @@ final _columns = [
       runSpacing: AppSpacing.xs,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        Text(row.slotName),
+        EllipsisText(row.slotName),
         if (row.unassignedSeries > 0)
           StatusChip(
             '${row.unassignedSeries} '
@@ -260,14 +266,15 @@ final _columns = [
   NahbarTableColumn<OpenDemand>(
     id: 'time',
     label: 'Zeit',
-    cell: (_, row) => Text(row.timeText.isEmpty ? '–' : row.timeText),
+    cell: (_, row) => EllipsisText(row.timeText.isEmpty ? '–' : row.timeText),
     compare: (a, b) => (a.timeFrom ?? '99:99').compareTo(b.timeFrom ?? '99:99'),
   ),
   NahbarTableColumn<OpenDemand>(
     id: 'carer',
     label: 'Stammkraft',
     flex: 2,
-    cell: (_, row) => Text(row.regularCarer.isEmpty ? '–' : row.regularCarer),
+    cell: (_, row) =>
+        EllipsisText(row.regularCarer.isEmpty ? '–' : row.regularCarer),
     compare: (a, b) =>
         a.regularCarer.toLowerCase().compareTo(b.regularCarer.toLowerCase()),
     filterValue: (row) => row.regularCarer.isEmpty ? 'Keine' : row.regularCarer,
@@ -276,7 +283,7 @@ final _columns = [
     id: 'rhythm',
     label: 'Rhythmus',
     flex: 2,
-    cell: (_, row) => Text(row.rhythm),
+    cell: (_, row) => EllipsisText(row.rhythm),
     compare: (a, b) => a.neededVisits.compareTo(b.neededVisits),
     filterValue: (row) => row.rhythm,
   ),
@@ -284,7 +291,7 @@ final _columns = [
     id: 'serviceType',
     label: 'Leistungsart',
     flex: 2,
-    cell: (_, row) => Text(row.serviceType),
+    cell: (_, row) => EllipsisText(row.serviceType),
     compare: (a, b) =>
         a.serviceType.toLowerCase().compareTo(b.serviceType.toLowerCase()),
     filterValue: (row) => row.serviceType,
@@ -292,9 +299,14 @@ final _columns = [
   NahbarTableColumn<OpenDemand>(
     id: 'duration',
     label: 'Dauer',
+    numeric: true,
+    summary: (rows) {
+      final unknown = _unknownDurations(rows);
+      return unknown == 0 ? null : '$unknown ohne Dauer';
+    },
     cell: (context, row) => row.demand.minutes == null
         ? StatusChip('Dauer fehlt', context.colors.amber)
-        : Text('${row.demand.minutes} Min.'),
+        : EllipsisText('${row.demand.minutes} Min.'),
     compare: (a, b) => (a.demand.minutes ?? 0).compareTo(b.demand.minutes ?? 0),
   ),
   NahbarTableColumn<OpenDemand>(
@@ -306,7 +318,7 @@ final _columns = [
       runSpacing: AppSpacing.xs,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        Text('${row.demand.staff}'),
+        EllipsisText('${row.demand.staff}'),
         if (row.incompletePairs > 0) const StatusChip.partnerMissing(),
       ],
     ),
@@ -316,16 +328,21 @@ final _columns = [
   NahbarTableColumn<OpenDemand>(
     id: 'visits',
     label: 'Besuche (geplant/benötigt)',
+    shortLabel: 'Besuche',
     flex: 2,
-    cell: (_, row) =>
-        Text('${amountDe(row.plannedVisits)} / ${amountDe(row.neededVisits)}'),
+    numeric: true,
+    cell: (_, row) => EllipsisText(
+      '${amountDe(row.plannedVisits)} / ${amountDe(row.neededVisits)}',
+    ),
     compare: (a, b) => a.missingVisits.compareTo(b.missingVisits),
   ),
   NahbarTableColumn<OpenDemand>(
     id: 'minutes',
     label: 'Minuten (geplant/benötigt)',
+    shortLabel: 'Minuten',
     flex: 2,
-    cell: (_, row) => Text(
+    numeric: true,
+    cell: (_, row) => EllipsisText(
       row.neededMinutes == null
           ? '${amountDe(row.plannedMinutes)} / –'
           : '${amountDe(row.plannedMinutes)} / ${amountDe(row.neededMinutes!)}',
@@ -336,7 +353,9 @@ final _columns = [
     id: 'missing',
     label: 'Fehlend',
     flex: 2,
-    cell: (context, row) => Text(_missing(row), style: context.labelText),
+    numeric: true,
+    summary: (rows) => '${amountDe(_missingMinutes(rows))} Min.',
+    cell: (_, row) => EllipsisText(_missing(row)),
     compare: (a, b) => (a.missingMinutes ?? 0).compareTo(b.missingMinutes ?? 0),
   ),
 ];

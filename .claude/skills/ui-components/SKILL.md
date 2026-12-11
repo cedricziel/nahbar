@@ -37,7 +37,8 @@ and consolidate any copy into the shared implementation.
 | `PageHeader`                                       | `widgets.dart`       | Page title, subtitle, actions row; every page starts with it. `PageHeader.detail(back:, avatar:, title:, meta:, chips:, actions:, compactActions:)` is the header of a detail page (client, employee, invoice): the actions wrap below the title when they do not fit beside it, meta lines ellipsize with a tooltip, and below `detailHeaderWideWidth` the `compactActions` menu replaces the actions The top bar never repeats the title |
 | `SectionCard`                                      | `widgets.dart`       | Titled card with optional action; groups content. The action sits beside the heading and wraps below it only under 480 px |
 | `ResponsiveTable`                                  | `widgets.dart`       | Horizontal scroll below a minimum width                      |
-| `NahbarTable` / `NahbarTableColumn`                 | `nahbar_table.dart`  | Sortable tables with filters, paging and CSV; the summary closes the card (bottom border and corners, pinned while rows scroll under it, below the last row of a short list; with a `footer` it ends the card in the scrolling content and the footer follows below the card); a `NahbarTableColumn.summary` puts a total under its column on wide layouts; set `group` on neighbouring columns for a heading band over them (narrow layouts prefix the label with it) |
+| `NahbarTable` / `NahbarTableColumn`                 | `nahbar_table.dart`  | Sortable tables with filters, paging and CSV; the summary closes the card (bottom border and corners, pinned while rows scroll under it, below the last row of a short list; with a `footer` it ends the card in the scrolling content and the footer follows below the card); a `NahbarTableColumn.summary` puts a total under its column on wide layouts; set `group` on neighbouring columns for a heading band over them (narrow layouts prefix the label with it). Cells sit a fixed `AppTable.columnGap` apart and read one default text style: `emphasis` marks the one primary column, `numeric` right-aligns heading, cells and summary with tabular figures, `shortLabel` stands in for a heading that does not fit, and `NahbarTableColumn.actions` is the header-less column of row actions |
+| `EllipsisText`                                     | `widgets.dart`       | One line of text that ends in an ellipsis and shows the full text in a tooltip when it does not fit; the text of table cells and the label of `StatusChip` |
 | `Cell`                                            | `widgets.dart`       | Flexible cell used by legacy layouts                         |
 | `MobileCard`                                       | `widgets.dart`       | List row for narrow layouts                                  |
 | `KpiCard` / `KpiDelta` / `KpiLayout` / `KpiDirection` | `kpi.dart`          | One statistic. `icon` and `color` are optional (no icon, no tile); `KpiLayout.stacked` puts the tile above the value, `KpiLayout.compact` beside it with a smaller number (the grid picks it below the compact width); `info` adds an info icon with a tooltip behind the label; `delta` is a typed `KpiDelta` (text, `KpiDirection` up/down/flat, `goodWhenUp`, optional `comparison` as tooltip; green when good, rose when bad, muted when flat); `footnote`, `warning` tints it as a warning and `onTap` makes it a link |
@@ -77,7 +78,7 @@ and consolidate any copy into the shared implementation.
 | `PlanningBoard` / `PlanningBoardList` / `DemandCard` / `DropBar` / `MoveBar` / `SuggestionPanel` / `SuggestionBadge` / `PlusMinusCell` | `planning_board.dart` | The planning board: one row per carer with Soll, Ist and the plus and minus hours as a traffic light (`plusMinusColor`; the API decides the level), the tour of every day of week A and B, blocked days named; `PlanningBoardList` is its list mode below 1280 px, one card per carer and week; `DemandCard` shows an open Einsatz and offers „Einplanen“ unless it can be dragged (drag, tap or Enter picks it up, a cell takes it); `DropBar` confirms a drop with rhythm, start (`TimeField`), first day and the warnings or conflicts of the probe, and refuses a conflict; `SuggestionPanel` lists the best five cells of a picked card (numbered like the `SuggestionBadge` on the board, reasons through `SuggestionDetails`) and offers „Einplanen“ on the card in list mode; `MoveBar` asks „Ab wann?“ before an entry of a series moves to another cell (a single visit opens the schedule instead) |
 | `Legend` / `LegendEntry`                          | `legend.dart`        | Wrap of small marks with a muted label under or beside a chart or calendar; the entry's constructor names the mark: `dot` (category), `bar` and `outline` (calendar day, outline for an open request), `swatch` (shaded background, `large` for a planner cell) and `badge` (lettered planner cell, `outlined` for a request). The week schedule, the vacation calendar and `YearPlanner` use it |
 | `FilterPanel`                                      | `filter_bar.dart`    | Collapsible „Filter“ card with „N aktiv“ and „Zurücksetzen“ around its filter controls, open while one is set; the week schedule uses it |
-| `FilterDropdown`                                   | `filter_bar.dart`    | Filter with a few fixed values; `width` overrides the default 168 px |
+| `FilterDropdown`                                   | `filter_bar.dart`    | Filter with a few fixed values, `AppControlHeight.filter` tall; `width` overrides the default 168 px |
 | `FilterSearchSelect`                               | `filter_bar.dart`    | Filter with a long or data-driven list; `width` overrides the default 168 px |
 | `UtilizationChart`                                | `utilization_chart.dart` | Utilization per carer as bars, the most noteworthy first (by distance from Soll, in percent from the 70–100 % corridor). `mode: UtilizationMode.hours` (default) pairs a Soll bar (`colors.tealMuted`, ≥ 3:1 on the surface in both themes) with an Ist bar; `UtilizationMode.percent` draws Ist ÷ Soll as one bar with a 100 % line and the shaded corridor and puts the hours into the tooltip. Ist is amber below and rose above Soll. The axis ends at a round step above the highest bar, ticks carry their unit, the chart is clipped, a `Legend` names the colours and the widget sizes itself (`height` is the plot). `limit` keeps the first carers and adds „8 von N“, with `onShowAll` also „Alle anzeigen“; no rows shows a short note. The dashboard (percent) and the monthly utilization (hours) use it |
 | `YearPlanner`                                     | `year_planner.dart`  | One row per employee, one column per day of a year under month headings; weekends and holidays shaded, absences marked U/K/S (open requests only outlined), names pinned while the days scroll, legend included; `absenceKindColor` is the colour of a kind |
@@ -156,6 +157,30 @@ is zero outside `nahbar_table.dart`.
 
 A table is done when it has the following features.
 
+- **Cells that hold together.** Neighbouring cells sit `AppTable.columnGap`
+  apart in the headings, the rows and the summary. Text goes through
+  `EllipsisText` (one line, ellipsis, tooltip with the full text) instead of
+  wrapping into the next cell. Cells take the default style (`AppText.cell`
+  over the ink colour); do not restyle a cell where it only repeats that. One
+  column per table is the primary one: `emphasis: true` (ink, semibold).
+- **Numbers.** Amounts, kilometres, hours and counts are `numeric: true`:
+  heading, cells and summary are right-aligned with tabular figures
+  (`AppText.numeric`), so the digits line up. A colour that carries meaning
+  (an amount in warning red) stays a `TextStyle(color: …)` over the cell style.
+- **Row actions.** Put them in `NahbarTableColumn.actions(width: …)`: no
+  heading, not sortable, a fixed width, the actions aligned at the start so
+  they begin at the same x in every row. An action that is only an icon needs
+  a tooltip (an `IconButton` brings its own `tooltip`).
+- **One control height.** The controls above a table (`FilterDropdown`,
+  `FilterSearchSelect`, `StatusChip.filter`, the medium `AppButton` of the
+  export) are `AppControlHeight.filter` (40) tall; the filters share
+  `AppText.filterControl` (`context.filterControlStyle`). A `SearchSelect` used
+  as a filter is `dense`.
+- **Date ranges.** One range, one format: `dateRangeDe(start, end)` gives
+  „01.–30.11.2026“ (the year always appears). Do not build a range from two
+  `DateFormat`s.
+- **Headings on one line.** A heading ellipsizes with a tooltip. Where a long
+  label does not fit its column, set `shortLabel`.
 - **Sortable columns.** A sensible default (date descending, name ascending),
   a visible indicator, stable sort, and sorting applied to the filtered set.
   Action columns are not sortable.
@@ -164,8 +189,8 @@ A table is done when it has the following features.
   card: same width and edges as the card, the cells' inset, the card's bottom
   border and corners. With endless scrolling it stays pinned at the bottom of
   the card instead of scrolling away. Give columns a `summary` to put each
-  total under its column; the table-level `summary` list stays for narrow
-  layouts. `footer` content goes below the card, never between rows and
+  total under its column (the count under the name, the sum under the amount);
+  the table-level `summary` list stays for narrow layouts. `footer` content goes below the card, never between rows and
   summary.
 - **Endless scrolling or paging for long lists.** Load the next page near the
   bottom, keep filters and sort stable, and never render hundreds of rows at

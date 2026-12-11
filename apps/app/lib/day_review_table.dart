@@ -78,13 +78,15 @@ int _byTime(DateTime? a, DateTime? b) => a == null || b == null
     ? (a == null ? (b == null ? 0 : 1) : -1)
     : a.compareTo(b);
 
-Widget _text(String text) => Text(text, style: AppText.body);
+Widget _text(String text) => EllipsisText(text);
 
 List<NahbarTableColumn<SollIstRow>> _columns() => [
   NahbarTableColumn(
     id: 'carer',
     label: 'Betreuungskraft',
     flex: 2,
+    emphasis: true,
+    summary: _visitCount,
     cell: (_, r) => _text(r.carer),
     compare: (a, b) {
       final byCarer = carerSortName(a.carer).compareTo(carerSortName(b.carer));
@@ -104,36 +106,44 @@ List<NahbarTableColumn<SollIstRow>> _columns() => [
   NahbarTableColumn(
     id: 'plan-start',
     label: 'Soll Beginn',
+    numeric: true,
     cell: (_, r) => _text(timeDe(r.visit.plannedStart)),
     compare: (a, b) => a.visit.plannedStart.compareTo(b.visit.plannedStart),
   ),
   NahbarTableColumn(
     id: 'plan-end',
     label: 'Soll Ende',
+    numeric: true,
     cell: (_, r) => _text(timeDe(r.visit.plannedEnd)),
     compare: (a, b) => a.visit.plannedEnd.compareTo(b.visit.plannedEnd),
   ),
   NahbarTableColumn(
     id: 'plan-duration',
     label: 'Soll Dauer',
+    numeric: true,
+    summary: (rows) => _duration(_planned(rows)),
     cell: (_, r) => _text(_duration(r.planned)),
     compare: (a, b) => a.planned.compareTo(b.planned),
   ),
   NahbarTableColumn(
     id: 'actual-start',
     label: 'Ist Beginn',
+    numeric: true,
     cell: (_, r) => _text(_actualStart(r)),
     compare: (a, b) => _byTime(a.visit.actualStart, b.visit.actualStart),
   ),
   NahbarTableColumn(
     id: 'actual-end',
     label: 'Ist Ende',
+    numeric: true,
     cell: (_, r) => _text(_actualEnd(r)),
     compare: (a, b) => _byTime(a.visit.actualEnd, b.visit.actualEnd),
   ),
   NahbarTableColumn(
     id: 'actual-duration',
     label: 'Ist Dauer',
+    numeric: true,
+    summary: (rows) => _duration(_actualTotal(rows)),
     cell: (_, r) => _text(_actualDuration(r)),
     compare: (a, b) =>
         (a.actual ?? Duration.zero).compareTo(b.actual ?? Duration.zero),
@@ -141,12 +151,19 @@ List<NahbarTableColumn<SollIstRow>> _columns() => [
   NahbarTableColumn(
     id: 'km',
     label: 'km',
+    numeric: true,
+    summary: (rows) => rows.any((r) => r.visit.km != null)
+        ? _km(rows.fold(0.0, (sum, r) => sum + (r.visit.km ?? 0)))
+        : null,
     cell: (_, r) => _text(_kmText(r)),
     compare: (a, b) => (a.visit.km ?? 0).compareTo(b.visit.km ?? 0),
   ),
   NahbarTableColumn(
     id: 'deviation',
     label: 'Abweichung',
+    numeric: true,
+    summary: (rows) =>
+        _signed(_measured(rows).fold(0, (sum, r) => sum + r.deviation!)),
     cell: (_, r) =>
         r.deviation == null ? const SizedBox.shrink() : _Deviation(r),
     compare: (a, b) => (a.deviation ?? 0).compareTo(b.deviation ?? 0),
@@ -155,6 +172,7 @@ List<NahbarTableColumn<SollIstRow>> _columns() => [
     id: 'besonderheit',
     label: 'Besonderheit',
     flex: 3,
+    summary: (rows) => '${_marked(rows)} mit Besonderheit',
     cell: (_, r) => _text(r.visit.besonderheitText),
     compare: (a, b) =>
         a.visit.besonderheitText.compareTo(b.visit.besonderheitText),
@@ -166,33 +184,43 @@ class _Deviation extends StatelessWidget {
   final SollIstRow row;
 
   @override
-  Widget build(BuildContext context) => Text(
+  Widget build(BuildContext context) => EllipsisText(
     _deviationText(row),
     key: row.notable ? Key('deviation-cell-${row.visit.id}') : null,
     style: row.notable
-        ? AppText.body.copyWith(
-            color: context.colors.amber,
-            fontWeight: FontWeight.w700,
-          )
-        : AppText.body,
+        ? TextStyle(color: context.colors.amber, fontWeight: FontWeight.w700)
+        : null,
   );
 }
 
+Duration _planned(List<SollIstRow> rows) =>
+    rows.fold(Duration.zero, (sum, r) => sum + r.planned);
+
+Duration _actualTotal(List<SollIstRow> rows) =>
+    _measured(rows).fold(Duration.zero, (sum, r) => sum + r.actual!);
+
+/// The rows that have an actual duration.
+Iterable<SollIstRow> _measured(List<SollIstRow> rows) =>
+    rows.where((r) => r.actual != null);
+
+int _marked(List<SollIstRow> rows) =>
+    rows.where((r) => r.visit.hasBesonderheit).length;
+
+String _visitCount(List<SollIstRow> rows) => einsaetze(rows.length);
+
 List<String> _summary(List<SollIstRow> rows) {
-  final planned = rows.fold(Duration.zero, (sum, r) => sum + r.planned);
-  final measured = rows.where((r) => r.actual != null);
-  final actual = measured.fold(Duration.zero, (sum, r) => sum + r.actual!);
+  final measured = _measured(rows);
   final deviation = measured.fold(0, (sum, r) => sum + r.deviation!);
   final km = rows.fold(0.0, (sum, r) => sum + (r.visit.km ?? 0));
   final hasKm = rows.any((r) => r.visit.km != null);
-  final marked = rows.where((r) => r.visit.hasBesonderheit).length;
+  final marked = _marked(rows);
   return [
-    '${rows.length} ${rows.length == 1 ? 'Einsatz' : 'Einsätze'}',
-    'Soll ${_duration(planned)}',
-    'Ist ${_duration(actual)}',
+    _visitCount(rows),
+    'Soll ${_duration(_planned(rows))}',
+    'Ist ${_duration(_actualTotal(rows))}',
     if (hasKm) '${_km(km)} km',
     'Abweichung ${_signed(deviation)}',
-    '$marked ${marked == 1 ? 'Einsatz' : 'Einsätze'} mit Besonderheit',
+    '${einsaetze(marked)} mit Besonderheit',
   ];
 }
 

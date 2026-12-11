@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../api_client.dart';
 import '../app_state.dart';
+import '../buttons.dart';
 import '../filter_bar.dart';
 import '../models.dart';
 import '../theme.dart';
@@ -214,9 +215,9 @@ class _UtilizationPageState extends State<UtilizationPage> {
             SectionCard(
               title: 'Auslastung nicht verfügbar',
               subtitle: _error!,
-              action: TextButton(
+              action: AppButton.tertiary(
+                label: 'Erneut laden',
                 onPressed: _load,
-                child: const Text('Erneut laden'),
               ),
               child: const SizedBox.shrink(),
             ),
@@ -401,9 +402,9 @@ class _DrilldownDialog extends StatelessWidget {
                     Flexible(child: _DetailLists(detail: detail)),
                   Align(
                     alignment: Alignment.centerRight,
-                    child: TextButton(
+                    child: AppButton.tertiary(
+                      label: 'Schließen',
                       onPressed: () => Navigator.of(context).pop(),
-                      child: const Text('Schließen'),
                     ),
                   ),
                 ],

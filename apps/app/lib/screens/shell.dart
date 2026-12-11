@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../access.dart';
 import '../app_state.dart';
+import '../buttons.dart';
 import '../models.dart';
 import '../sign_out.dart';
 import '../theme.dart';
@@ -414,24 +415,18 @@ class _Sidebar extends StatelessWidget {
                   const SizedBox(height: 6),
                 ],
                 if (compact && appState.connected)
-                  IconButton(
+                  AppIconButton(
                     onPressed: () => showChangePassword(context),
                     tooltip: 'Passwort ändern',
-                    icon: Icon(
-                      Icons.key_outlined,
-                      color: context.colors.onSidebarMuted,
-                      size: AppIconSize.lg,
-                    ),
+                    icon: Icons.key_outlined,
+                    tone: ButtonTone.onDark,
                   ),
                 if (compact)
-                  IconButton(
+                  AppIconButton(
                     onPressed: onLogout,
                     tooltip: 'Abmelden',
-                    icon: Icon(
-                      Icons.logout,
-                      color: context.colors.onSidebarMuted,
-                      size: AppIconSize.lg,
-                    ),
+                    icon: Icons.logout,
+                    tone: ButtonTone.onDark,
                   )
                 else
                   _UserCard(onLogout: onLogout),
@@ -703,25 +698,19 @@ class _UserCard extends StatelessWidget {
             ),
           ),
           if (appState.connected)
-            IconButton(
+            AppIconButton(
               onPressed: () => showChangePassword(context),
               tooltip: 'Passwort ändern',
-              icon: Icon(
-                Icons.key_outlined,
-                size: AppIconSize.sm,
-                color: context.colors.onSidebarFaint,
-              ),
-              visualDensity: VisualDensity.compact,
+              icon: Icons.key_outlined,
+              size: ButtonSize.small,
+              tone: ButtonTone.onDark,
             ),
-          IconButton(
+          AppIconButton(
             onPressed: onLogout,
             tooltip: 'Abmelden',
-            icon: Icon(
-              Icons.logout,
-              size: AppIconSize.sm,
-              color: context.colors.onSidebarFaint,
-            ),
-            visualDensity: VisualDensity.compact,
+            icon: Icons.logout,
+            size: ButtonSize.small,
+            tone: ButtonTone.onDark,
           ),
         ],
       ),
@@ -753,10 +742,10 @@ class _TopBar extends StatelessWidget {
       child: Row(
         children: [
           if (onMenu != null)
-            IconButton(
-              onPressed: onMenu,
+            AppIconButton(
+              icon: Icons.menu,
               tooltip: 'Navigation',
-              icon: const Icon(Icons.menu, size: 22),
+              onPressed: onMenu,
             ),
           Expanded(
             child: Text(

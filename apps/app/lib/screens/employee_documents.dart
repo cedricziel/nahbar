@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
+import '../buttons.dart';
 import '../employee_document_model.dart';
 import '../models.dart';
 import '../theme.dart';
@@ -78,13 +79,10 @@ class _EmployeeDocumentsSectionState extends State<EmployeeDocumentsSection> {
       title: 'Dokumente',
       subtitle: 'Nachweise und Wiedervorlagen. Nur mit Recht zur Personalakte.',
       action: widget.state.can('personalakte.bearbeiten')
-          ? TextButton.icon(
+          ? AppButton.tertiary(
+              label: 'Ablegen',
               onPressed: _file,
-              icon: const Icon(
-                Icons.upload_file_outlined,
-                size: AppIconSize.sm,
-              ),
-              label: const Text('Ablegen'),
+              icon: Icons.upload_file_outlined,
             )
           : null,
       child: Column(
@@ -177,10 +175,12 @@ class _EmployeeDocumentsSectionState extends State<EmployeeDocumentsSection> {
             )
           : null,
       trailing: widget.state.can('personalakte.bearbeiten')
-          ? IconButton(
+          ? AppIconButton(
+              icon: Icons.delete_outline,
               tooltip: 'Löschen',
-              icon: const Icon(Icons.delete_outline, size: AppIconSize.md),
               onPressed: () => _delete(document),
+              size: ButtonSize.small,
+              tone: ButtonTone.destructive,
             )
           : document.hasFile
           ? const Icon(Icons.download_outlined, size: AppIconSize.md)
@@ -274,10 +274,10 @@ class _DocumentDialogState extends State<_DocumentDialog>
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            OutlinedButton.icon(
+            AppButton.secondary(
+              label: file?.name ?? 'Datei auswählen',
               onPressed: pick,
-              icon: const Icon(Icons.attach_file, size: AppIconSize.sm),
-              label: Text(file?.name ?? 'Datei auswählen'),
+              icon: Icons.attach_file,
             ),
             if (fieldError('file') case final message?)
               Padding(

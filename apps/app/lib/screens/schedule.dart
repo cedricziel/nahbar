@@ -5,6 +5,7 @@ import '../access.dart';
 import '../api_client.dart';
 import '../api_mapping.dart' show apiDate;
 import '../app_state.dart';
+import '../buttons.dart';
 import '../care_demand_model.dart';
 import '../filter_bar.dart';
 import '../import_model.dart';
@@ -194,30 +195,24 @@ class _SchedulePageState extends State<SchedulePage> {
         children: [
           PageHeader(
             title: 'Dienstplan',
-            subtitle:
-                'KW $weekNumber · ${dateShort(days.first)} – ${dateShort(days.last)} ${days.last.year}',
+            subtitle: 'KW $weekNumber · ${dateRangeDe(days.first, days.last)}',
             actions: [
-              IconButton.outlined(
+              AppIconButton(
                 key: const Key('open-demand-action'),
+                icon: Icons.assignment_late_outlined,
                 tooltip: 'Offener Bedarf',
                 onPressed: () => context.go(OpenDemandPage.location(monday)),
-                icon: const Icon(
-                  Icons.assignment_late_outlined,
-                  size: AppIconSize.md,
-                ),
               ),
               if (appState.connected &&
                   appState.can('dienstplan.bearbeiten', scope: Scope.alle))
-                OutlinedButton.icon(
+                AppButton.secondary(
+                  label: 'Import',
                   onPressed: () =>
                       showImportWizard(context, ImportKind.assignments),
-                  icon: const Icon(
-                    Icons.upload_file_outlined,
-                    size: AppIconSize.sm,
-                  ),
-                  label: const Text('Import'),
+                  icon: Icons.upload_file_outlined,
                 ),
-              OutlinedButton.icon(
+              AppButton.secondary(
+                label: 'Einsatz',
                 onPressed:
                     appState.can('dienstplan.bearbeiten') &&
                         !saving &&
@@ -226,27 +221,20 @@ class _SchedulePageState extends State<SchedulePage> {
                         (!appState.connected || services.isNotEmpty)
                     ? () => showAssignmentDialog(context, monday: monday)
                     : null,
-                icon: const Icon(Icons.add, size: AppIconSize.sm),
-                label: const Text('Einsatz'),
+                icon: Icons.add,
               ),
               if (appState.canCorrectVisits)
-                OutlinedButton.icon(
+                AppButton.secondary(
+                  label: 'Einsatz nachtragen',
                   onPressed: () => showManualVisitDialog(context),
-                  icon: const Icon(
-                    Icons.history_edu_outlined,
-                    size: AppIconSize.sm,
-                  ),
-                  label: const Text('Einsatz nachtragen'),
+                  icon: Icons.history_edu_outlined,
                 ),
-              FilledButton.icon(
+              AppButton.primary(
+                label: 'Woche veröffentlichen',
                 onPressed: appState.can('dienstplan.bearbeiten') && !saving
                     ? () => _publish(context, monday)
                     : null,
-                icon: const Icon(
-                  Icons.check_circle_outline,
-                  size: AppIconSize.md,
-                ),
-                label: const Text('Woche veröffentlichen'),
+                icon: Icons.check_circle_outline,
               ),
             ],
           ),
@@ -667,11 +655,12 @@ void showAssignmentDialog(
           ),
         ),
         actions: [
-          TextButton(
+          AppButton.tertiary(
+            label: 'Abbrechen',
             onPressed: saving ? null : () => Navigator.pop(dialogContext),
-            child: const Text('Abbrechen'),
           ),
-          FilledButton(
+          AppButton.primary(
+            label: saving ? 'Wird gespeichert …' : 'Einsatz speichern',
             onPressed: saving
                 ? null
                 : () async {
@@ -745,7 +734,6 @@ void showAssignmentDialog(
                       setDialogState(() => saving = false);
                     }
                   },
-            child: Text(saving ? 'Wird gespeichert …' : 'Einsatz speichern'),
           ),
         ],
       ),
@@ -1259,9 +1247,10 @@ class _ConflictBanner extends StatelessWidget {
       '${count == 1 ? '1 Konflikt' : '$count Konflikte'} in dieser Woche: '
       '${conflicts.map((c) => c.title).join(', ')}. Vertretungen prüfen.',
       icon: Icons.warning_amber_rounded,
-      action: TextButton(
+      action: AppButton.tertiary(
+        label: 'Konflikte ansehen',
         onPressed: () => _showConflicts(context, conflicts, monday),
-        child: const Text('Konflikte ansehen'),
+        size: ButtonSize.small,
       ),
     );
   }
@@ -1298,9 +1287,9 @@ void _showConflicts(
         ),
       ),
       actions: [
-        TextButton(
+        AppButton.tertiary(
+          label: 'Schließen',
           onPressed: () => Navigator.pop(dialogContext),
-          child: const Text('Schließen'),
         ),
       ],
     ),
@@ -1344,9 +1333,10 @@ class _ConflictRow extends StatelessWidget {
                 ),
                 Text(conflict.detail, style: context.smallText),
                 if (conflict.needsReview)
-                  TextButton(
+                  AppButton.tertiary(
+                    label: 'Antrag prüfen',
                     onPressed: onReview,
-                    child: const Text('Antrag prüfen'),
+                    size: ButtonSize.small,
                   ),
                 for (final slot in conflict.slots)
                   Wrap(
@@ -1357,7 +1347,8 @@ class _ConflictRow extends StatelessWidget {
                         '${_weekdayShort[slot.weekday - 1]} ${slot.start} · ${slot.clientName}',
                         style: const TextStyle(fontSize: 12),
                       ),
-                      TextButton(
+                      AppButton.tertiary(
+                        label: 'Vertretung vorschlagen',
                         onPressed:
                             appState.canChangeFor(
                               'dienstplan.bearbeiten',
@@ -1365,7 +1356,7 @@ class _ConflictRow extends StatelessWidget {
                             )
                             ? () => onSubstitute(slot)
                             : null,
-                        child: const Text('Vertretung vorschlagen'),
+                        size: ButtonSize.small,
                       ),
                     ],
                   ),
@@ -1523,10 +1514,11 @@ class _SubstituteBanner extends StatelessWidget {
                     'dienstplan.bearbeiten',
                     slot.employeeId,
                   ))
-                    TextButton(
+                    AppButton.tertiary(
+                      label: 'Vertretung zuweisen',
                       onPressed: () =>
                           showSubstituteDialog(context, slot, monday),
-                      child: const Text('Vertretung zuweisen'),
+                      size: ButtonSize.small,
                     ),
                 ],
               ),
@@ -1719,12 +1711,13 @@ void showSlotActions(BuildContext context, Assignment slot, DateTime monday) {
               style: context.smallText,
             ),
             subtitle: const Text('Kein App-Zugang für diesen Kunden.'),
-            trailing: TextButton(
+            trailing: AppButton.tertiary(
+              label: 'Kunde informiert',
               onPressed: () => runApiAction(
                 context,
                 () => appState.markClientInformed(slot),
               ),
-              child: const Text('Kunde informiert'),
+              size: ButtonSize.small,
             ),
             onTap: () => showClientCallDialog(context, slot),
           ),
@@ -2088,11 +2081,12 @@ void showMoveDialog(
           ),
         ),
         actions: [
-          TextButton(
+          AppButton.tertiary(
+            label: 'Abbrechen',
             onPressed: saving ? null : () => Navigator.pop(dialogContext),
-            child: const Text('Abbrechen'),
           ),
-          FilledButton(
+          AppButton.primary(
+            label: saving ? 'Wird gespeichert …' : 'Speichern',
             onPressed: saving
                 ? null
                 : () async {
@@ -2151,7 +2145,6 @@ void showMoveDialog(
                       });
                     }
                   },
-            child: Text(saving ? 'Wird gespeichert …' : 'Speichern'),
           ),
         ],
       ),
@@ -2340,15 +2333,15 @@ class _SubstituteDialogState extends State<_SubstituteDialog> {
         ),
       ),
       actions: [
-        TextButton(
+        AppButton.tertiary(
+          label: 'Abbrechen',
           onPressed: _saving ? null : () => Navigator.pop(context),
-          child: const Text('Abbrechen'),
         ),
-        FilledButton(
+        AppButton.primary(
+          label: _saving ? 'Wird gespeichert …' : 'Zuweisen',
           onPressed: _saving || !_hasVisit || _selected == null
               ? null
               : _assign,
-          child: Text(_saving ? 'Wird gespeichert …' : 'Zuweisen'),
         ),
       ],
     );
@@ -2375,11 +2368,12 @@ void showClientCallDialog(
               : 'Kunde bitte telefonisch informieren: $number',
         ),
         actions: [
-          TextButton(
+          AppButton.tertiary(
+            label: 'Später',
             onPressed: saving ? null : () => Navigator.pop(dialogContext),
-            child: const Text('Später'),
           ),
-          FilledButton(
+          AppButton.primary(
+            label: saving ? 'Wird gespeichert …' : 'Kunde informiert',
             onPressed: saving
                 ? null
                 : () async {
@@ -2398,7 +2392,6 @@ void showClientCallDialog(
                       );
                     }
                   },
-            child: Text(saving ? 'Wird gespeichert …' : 'Kunde informiert'),
           ),
         ],
       ),

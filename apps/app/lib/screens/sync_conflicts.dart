@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../buttons.dart';
 import '../models.dart' show monthDe;
 import '../app_state.dart';
 import '../offline_queue.dart';
@@ -28,9 +29,10 @@ class SyncConflictBanner extends StatelessWidget {
               style: TextStyle(fontSize: 11, color: context.colors.rose),
             ),
           ),
-          TextButton(
+          AppButton.tertiary(
+            label: 'Ansehen',
             onPressed: () => context.push(SyncConflictsPage.path),
-            child: const Text('Ansehen', style: TextStyle(fontSize: 11)),
+            size: ButtonSize.small,
           ),
         ],
       ),
@@ -166,13 +168,16 @@ class _ConflictCardState extends State<_ConflictCard> {
             Wrap(
               spacing: 8,
               children: [
-                TextButton(
+                AppButton.tertiary(
+                  label: 'Details',
                   onPressed: () => setState(() => _open = !_open),
-                  child: const Text('Details'),
+                  size: ButtonSize.small,
                 ),
-                TextButton(
+                AppButton.tertiary(
+                  label: 'Verwerfen',
                   onPressed: () => appState.discardConflict(conflict),
-                  child: const Text('Verwerfen'),
+                  size: ButtonSize.small,
+                  tone: ButtonTone.destructive,
                 ),
               ],
             ),

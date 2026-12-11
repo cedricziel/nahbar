@@ -34,6 +34,13 @@ WidgetbookComponent statusChip() => component('StatusChip', [
       for (final status in ProofStatus.values) StatusChip.proof(status),
     ]),
   ),
+  useCase(
+    'lang',
+    (_) => capped(
+      const StatusChip('Befristung endet 31.12.2027', NahbarColors.amber),
+      maxWidth: 120,
+    ),
+  ),
   useCase('Filter', (_) => const _FilterChips()),
 ]);
 

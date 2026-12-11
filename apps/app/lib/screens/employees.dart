@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../access.dart';
 import '../app_state.dart';
+import '../buttons.dart';
 import '../csv_export.dart';
 import '../employee_wages.dart';
 import '../download.dart';
@@ -94,26 +95,20 @@ class _EmployeesPageState extends State<EmployeesPage> {
             actions: [
               if (appState.connected &&
                   appState.can('mitarbeitende.bearbeiten'))
-                OutlinedButton.icon(
+                AppButton.secondary(
+                  label: 'Archiv',
                   onPressed: () =>
                       showArchiveDialog(context, PersonKind.employee),
-                  icon: const Icon(
-                    Icons.inventory_2_outlined,
-                    size: AppIconSize.sm,
-                  ),
-                  label: const Text('Archiv'),
+                  icon: Icons.inventory_2_outlined,
                 ),
               if (appState.connected &&
                   appState.can('mitarbeitende.bearbeiten') &&
                   appState.can('zugaenge.verwalten'))
-                OutlinedButton.icon(
+                AppButton.secondary(
+                  label: 'Import',
                   onPressed: () =>
                       showImportWizard(context, ImportKind.employees),
-                  icon: const Icon(
-                    Icons.upload_file_outlined,
-                    size: AppIconSize.sm,
-                  ),
-                  label: const Text('Import'),
+                  icon: Icons.upload_file_outlined,
                 ),
               if (export != null) export,
               if (canExportPersonnelSheets)
@@ -125,15 +120,12 @@ class _EmployeesPageState extends State<EmployeesPage> {
                           for (final employee in rows) employee.id,
                         ]),
                 ),
-              FilledButton.icon(
+              AppButton.primary(
+                label: 'Neue Kraft',
                 onPressed: appState.can('mitarbeitende.bearbeiten')
                     ? () => showEmployeeDialog(context)
                     : null,
-                icon: const Icon(
-                  Icons.person_add_alt_1_outlined,
-                  size: AppIconSize.md,
-                ),
-                label: const Text('Neue Kraft'),
+                icon: Icons.person_add_alt_1_outlined,
               ),
             ],
           ),
@@ -176,6 +168,8 @@ final _employeeColumns = [
     id: 'name',
     label: 'Name',
     flex: 3,
+    emphasis: true,
+    summary: (rows) => '${rows.length} Personen',
     cell: (_, e) => Row(
       children: [
         Avatar(initials: initials(e.firstName, e.lastName)),
@@ -184,7 +178,7 @@ final _employeeColumns = [
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(e.name, style: AppText.h3),
+              EllipsisText(e.name),
               if (e.contractEndsSoon(DateTime.now()))
                 Padding(
                   padding: const EdgeInsets.only(top: AppSpacing.xs),
@@ -204,29 +198,34 @@ final _employeeColumns = [
     id: 'team',
     label: 'Team',
     flex: 2,
-    cell: (_, e) => Text(e.team),
+    cell: (_, e) => EllipsisText(e.team),
     compare: (a, b) => a.team.compareTo(b.team),
   ),
   NahbarTableColumn<Employee>(
     id: 'employment',
     label: 'Beschäftigung',
+    shortLabel: 'Beschäft.',
     flex: 2,
-    cell: (_, e) => Text(e.employmentLabel),
+    cell: (_, e) => EllipsisText(e.employmentLabel),
     compare: (a, b) => a.employmentLabel.compareTo(b.employmentLabel),
     filterValue: (e) => e.employmentLabel,
   ),
   NahbarTableColumn<Employee>(
     id: 'weekly',
     label: 'Wochenstunden',
+    shortLabel: 'Std./Woche',
     flex: 2,
-    cell: (_, e) => Text(e.weeklyHours > 0 ? hours(e.weeklyHours) : '–'),
+    numeric: true,
+    cell: (_, e) =>
+        EllipsisText(e.weeklyHours > 0 ? hours(e.weeklyHours) : '–'),
     compare: (a, b) => a.weeklyHours.compareTo(b.weeklyHours),
   ),
   NahbarTableColumn<Employee>(
     id: 'contractEnd',
     label: 'Befristet bis',
     flex: 2,
-    cell: (_, e) => Text(e.contractEnd == null ? '–' : dateDe(e.contractEnd!)),
+    cell: (_, e) =>
+        EllipsisText(e.contractEnd == null ? '–' : dateDe(e.contractEnd!)),
     compare: (a, b) => (a.contractEnd ?? DateTime(9999)).compareTo(
       b.contractEnd ?? DateTime(9999),
     ),
@@ -242,8 +241,9 @@ final _employeeColumns = [
     id: 'vacation',
     label: 'Urlaub',
     flex: 2,
+    numeric: true,
     cell: (_, e) =>
-        Text('${e.vacationRemaining.toStringAsFixed(0)} Tage übrig'),
+        EllipsisText('${e.vacationRemaining.toStringAsFixed(0)} Tage übrig'),
     compare: (a, b) => a.vacationRemaining.compareTo(b.vacationRemaining),
   ),
   NahbarTableColumn<Employee>(
@@ -285,13 +285,7 @@ final _employeeColumns = [
     compare: (a, b) =>
         a.qualifications.join(', ').compareTo(b.qualifications.join(', ')),
   ),
-  NahbarTableColumn<Employee>(
-    id: 'actions',
-    label: '',
-    width: 48,
-    alignment: Alignment.centerRight,
-    cell: _employeeActions,
-  ),
+  NahbarTableColumn<Employee>.actions(width: 48, cell: _employeeActions),
 ];
 
 Widget _employeeUtilization(Employee employee) {
@@ -435,14 +429,16 @@ class EmployeeDetailPage extends StatelessWidget {
               '${e.team} · ${e.employmentLabel} · ${weeklyHoursWithShare(e.weeklyHours, appState.tenantProfile.fullTimeWeeklyHours)}/Woche',
             ],
             actions: [
-              OutlinedButton.icon(
+              AppButton.secondary(
+                label: 'Bearbeiten',
+                icon: Icons.edit_outlined,
                 onPressed: appState.can('mitarbeitende.bearbeiten')
                     ? () => showEmployeeDialog(context, existing: e)
                     : null,
-                icon: const Icon(Icons.edit_outlined, size: AppIconSize.sm),
-                label: const Text('Bearbeiten'),
               ),
-              FilledButton.icon(
+              AppButton.primary(
+                label: 'Einsatz zuweisen',
+                icon: Icons.add,
                 onPressed: appState.can('dienstplan.bearbeiten')
                     ? () => context.go(
                         Uri(
@@ -451,8 +447,6 @@ class EmployeeDetailPage extends StatelessWidget {
                         ).toString(),
                       )
                     : null,
-                icon: const Icon(Icons.add, size: AppIconSize.md),
-                label: const Text('Einsatz zuweisen'),
               ),
               if (canExportPersonnelSheets)
                 ExportButton.fetch(
@@ -608,10 +602,10 @@ class EmployeeDetailPage extends StatelessWidget {
                         );
                         final absencesCard = SectionCard(
                           title: 'Abwesenheiten',
-                          action: TextButton(
+                          action: AppButton.tertiary(
+                            label: 'Urlaub eintragen',
                             onPressed: () =>
                                 showAbsenceDialog(context, employee: e),
-                            child: const Text('Urlaub eintragen'),
                           ),
                           child: Column(
                             children: [

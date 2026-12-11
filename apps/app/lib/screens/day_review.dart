@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../api_client.dart';
 import '../api_mapping.dart';
 import '../app_state.dart';
+import '../buttons.dart';
 import '../day_review_table.dart';
 import '../day_timeline.dart';
 import '../filter_bar.dart';
@@ -180,9 +181,9 @@ class _DayReviewPageState extends State<DayReviewPage> {
         ),
       ),
       actions: [
-        TextButton(
+        AppButton.tertiary(
+          label: 'Schließen',
           onPressed: () => Navigator.pop(dialog),
-          child: const Text('Schließen'),
         ),
       ],
     ),
@@ -333,13 +334,13 @@ class _DayReviewPageState extends State<DayReviewPage> {
                 onSelected: _setOnly,
               ),
               DayStepper(day: _day, onChanged: _setDay),
-              FilledButton.icon(
+              AppButton.primary(
                 key: const Key('release-all'),
+                label: 'Alle freigeben (${releasable.length})',
                 onPressed: releasable.isEmpty
                     ? null
                     : () => _release(releasable),
-                icon: const Icon(Icons.done_all, size: 18),
-                label: Text('Alle freigeben (${releasable.length})'),
+                icon: Icons.done_all,
               ),
             ],
           ),
@@ -532,16 +533,18 @@ class _VisitRow extends StatelessWidget {
             spacing: 8,
             children: [
               if (visit.canRelease)
-                TextButton(
+                AppButton.tertiary(
                   key: Key('release-${visit.id}'),
+                  label: 'Freigeben',
                   onPressed: onRelease,
-                  child: const Text('Freigeben'),
+                  size: ButtonSize.small,
                 ),
               if (corrects)
-                TextButton(
+                AppButton.tertiary(
                   key: Key('correct-${visit.id}'),
+                  label: 'Zeiten korrigieren',
                   onPressed: onCorrect,
-                  child: const Text('Zeiten korrigieren'),
+                  size: ButtonSize.small,
                 ),
             ],
           ),

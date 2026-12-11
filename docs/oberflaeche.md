@@ -72,6 +72,17 @@ für Kunde, Pflegegrad, Kostenträger, Budget und Status.
   Mit `NahbarTableColumn.summary` steht jede Summe unter ihrer Spalte; die
   Liste `summary` gilt für schmale Bildschirme. Inhalt unter der Tabelle
   (`footer`) folgt unterhalb der Karte und trennt Zeilen und Summe nie.
+- Zwischen den Zellen liegt in Überschriften, Zeilen und Summe derselbe
+  Abstand (`AppTable.columnGap`). Text steht in `EllipsisText`: eine Zeile,
+  bei Platzmangel mit Auslassungspunkten und dem vollen Text als Tooltip.
+  Zellen nutzen die gemeinsame Schrift; `emphasis` hebt die eine Hauptspalte
+  hervor.
+- Beträge, Kilometer, Stunden und Anzahlen sind `numeric: true`:
+  Überschrift, Zellen und Summe stehen rechtsbündig mit gleich breiten Ziffern.
+- Aktionen einer Zeile stehen in `NahbarTableColumn.actions(width: …)`. Die
+  Spalte hat keine Überschrift, und die Aktionen beginnen in jeder Zeile an
+  derselben Stelle. Eine Aktion nur mit Symbol braucht einen Tooltip.
+- Passt eine Überschrift nicht in ihre Spalte, erscheint `shortLabel`.
 - Setze die Tabelle in einen Bereich mit begrenzter Höhe. Auf schmalen
   Bildschirmen zeigt sie die Spalten als Karten. Übergib den
   `ExportButton` aus `headerBuilder` an den `PageHeader`.
@@ -83,6 +94,11 @@ für Kunde, Pflegegrad, Kostenträger, Budget und Status.
   schmale Anzeige beim Aktualisieren setze `height: 2`.
 - Verwende `StatusChip.filter` für einen umschaltbaren Filter. Übergib den
   Auswahlzustand als `selected` und aktualisiere ihn in `onSelected`.
+- Filter über einer Tabelle (`FilterDropdown`, `FilterSearchSelect`,
+  `StatusChip.filter`) sind gleich hoch wie der Export-Button
+  (`AppControlHeight.filter`) und haben dieselbe Schrift.
+- Zeige einen Zeitraum mit `dateRangeDe`, zum Beispiel „01.–30.11.2026“. Das
+  Jahr steht immer dabei.
 - Verwende `ExportButton` für dateibasierte Listenexporte. Der Button erstellt
   die Datei beim Antippen. Direkte Downloads von Anhängen laufen über
   `AppState.download`.

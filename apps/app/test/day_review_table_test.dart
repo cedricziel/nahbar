@@ -5,6 +5,7 @@ import 'package:nahbar/search_select.dart';
 
 import 'support/csv_capture.dart';
 import 'support/day_review_backend.dart';
+import 'support/table_summary.dart';
 
 void main() {
   setUpAll(() => initializeDateFormatting('de_DE'));
@@ -68,15 +69,24 @@ void main() {
         expect(cell(text), findsWidgets, reason: text);
       }
       expect(find.byKey(const Key('deviation-cell-v2')), findsOne);
-      for (final text in [
-        '2 Einsätze',
-        'Soll 2:30',
-        'Ist 3:20',
-        '10,2 km',
-        'Abweichung +50',
-      ]) {
-        expect(find.text(text), findsOne, reason: text);
-      }
+      expectSummaryRow(
+        tester,
+        wide: width > 900,
+        flat: [
+          '2 Einsätze',
+          'Soll 2:30',
+          'Ist 3:20',
+          '10,2 km',
+          'Abweichung +50',
+        ],
+        columns: {
+          'carer': '2 Einsätze',
+          'plan-duration': '2:30',
+          'actual-duration': '3:20',
+          'km': '10,2',
+          'deviation': '+50',
+        },
+      );
       expect(tester.takeException(), isNull);
     });
   }
@@ -103,10 +113,10 @@ void main() {
 
     expect(cell('offen'), findsOne);
     expect(cell('–'), findsWidgets);
-    expect(find.text('3 Einsätze'), findsOne);
-    expect(find.text('Soll 3:00'), findsOne);
-    expect(find.text('Ist 1:05'), findsOne);
-    expect(find.text('Abweichung +5'), findsOne);
+    expectSummary(tester, 'carer', '3 Einsätze');
+    expectSummary(tester, 'plan-duration', '3:00');
+    expectSummary(tester, 'actual-duration', '1:05');
+    expectSummary(tester, 'deviation', '+5');
     expect(find.textContaining('km'), findsNothing);
   });
 

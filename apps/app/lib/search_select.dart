@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'theme.dart';
+
 /// A searchable form field. [options] maps submitted values to visible labels.
 /// Set [clearLabel] to offer an explicit choice that submits null.
 class SearchSelect<T extends Object> extends FormField<T> {
@@ -13,6 +15,7 @@ class SearchSelect<T extends Object> extends FormField<T> {
     this.clearLabel,
     this.helperText,
     this.optionBuilder,
+    this.dense = false,
     String? errorText,
     super.validator,
     super.onSaved,
@@ -30,6 +33,10 @@ class SearchSelect<T extends Object> extends FormField<T> {
   final String? clearLabel;
   final String? helperText;
   final Widget Function(T)? optionBuilder;
+
+  /// The control of a filter row: [AppControlHeight.filter] high, in the
+  /// [AppText.filterControl] style, like the other filter controls.
+  final bool dense;
 
   @override
   FormFieldState<T> createState() => _SearchSelectState<T>();
@@ -125,9 +132,12 @@ class _SearchSelectState<T extends Object> extends FormFieldState<T> {
 
   Widget _buildField() {
     final select = _select;
+    final theme = Theme.of(context);
     return SizedBox(
       width: double.infinity,
+      height: select.dense ? AppControlHeight.filter : null,
       child: DropdownMenu<({T? value})>(
+        textStyle: select.dense ? context.filterControlStyle : null,
         controller: _controller,
         focusNode: _focus,
         menuController: _menu,
@@ -137,7 +147,15 @@ class _SearchSelectState<T extends Object> extends FormFieldState<T> {
         menuHeight: 280,
         scrollPadding: EdgeInsets.zero,
         textInputAction: TextInputAction.done,
-        inputDecorationTheme: Theme.of(context).inputDecorationTheme,
+        inputDecorationTheme: select.dense
+            ? theme.inputDecorationTheme.copyWith(
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                  vertical: AppSpacing.sm,
+                ),
+              )
+            : theme.inputDecorationTheme,
         decorationBuilder: (_, _) => InputDecoration(
           labelText: select.label,
           helperText: select.helperText,

@@ -124,10 +124,19 @@ void main() {
       expect(find.textContaining('Nagel'), findsNothing);
       expect(top('Zorn'), lessThan(top('Meier')));
       expect(
-        find.text('Prognose Jahresende: ${euroSigned(-29500)}'),
+        find.text(
+          width < 600
+              ? 'Prognose Jahresende: ${euroSigned(-29500)}'
+              : euroSigned(-29500),
+        ),
         findsOneWidget,
       );
-      expect(find.text('2 reichen nicht bis Jahresende'), findsOneWidget);
+      expect(
+        find.text(
+          width < 600 ? '2 reichen nicht bis Jahresende' : '2 reichen nicht',
+        ),
+        findsOneWidget,
+      );
 
       await tester.tap(find.text('Export'));
       await tester.pumpAndSettle();

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../api_client.dart';
 import '../api_mapping.dart';
 import '../app_state.dart';
+import '../buttons.dart';
 import '../contract_decision_model.dart';
 import '../csv_export.dart';
 import '../dashboard_model.dart';
@@ -245,12 +246,12 @@ class _DashboardPageState extends State<DashboardPage> {
                 state: _state,
                 file: _loading || _error != null ? null : _report,
               ),
-              FilledButton.icon(
+              AppButton.primary(
+                label: 'Neuer Einsatz',
                 onPressed: _state.can('dienstplan.bearbeiten')
                     ? () => context.go('/schedule')
                     : null,
-                icon: const Icon(Icons.add, size: AppIconSize.md),
-                label: const Text('Neuer Einsatz'),
+                icon: Icons.add,
               ),
             ],
           ),
@@ -291,9 +292,9 @@ class _DashboardPageState extends State<DashboardPage> {
             SectionCard(
               title: 'Dashboard nicht verfügbar',
               subtitle: _error!,
-              action: TextButton(
+              action: AppButton.tertiary(
+                label: 'Erneut laden',
                 onPressed: _load,
-                child: const Text('Erneut laden'),
               ),
               child: const SizedBox.shrink(),
             ),
@@ -313,14 +314,14 @@ class _DashboardPageState extends State<DashboardPage> {
                 runSpacing: AppSpacing.sm,
                 children: [
                   if (_state.can('klienten.bearbeiten'))
-                    FilledButton(
+                    AppButton.primary(
+                      label: 'Ersten Kunden anlegen',
                       onPressed: () => context.go('/clients'),
-                      child: const Text('Ersten Kunden anlegen'),
                     ),
                   if (_state.can('mitarbeitende.bearbeiten'))
-                    OutlinedButton(
+                    AppButton.secondary(
+                      label: 'Ersten Mitarbeitenden anlegen',
                       onPressed: () => context.go('/employees'),
-                      child: const Text('Ersten Mitarbeitenden anlegen'),
                     ),
                 ],
               ),
@@ -417,9 +418,9 @@ class _DashboardPageState extends State<DashboardPage> {
               final warnings = SectionCard(
                 title: 'Budget-Warnungen',
                 subtitle: 'Kunden ab 80 % Verbrauch',
-                action: TextButton(
+                action: AppButton.tertiary(
+                  label: 'Alle',
                   onPressed: () => context.go('/budgets'),
-                  child: const Text('Alle'),
                 ),
                 child: Column(
                   children: [
@@ -462,9 +463,9 @@ class _DashboardPageState extends State<DashboardPage> {
               final todayCard = SectionCard(
                 title: 'Heute im Einsatz',
                 subtitle: '${visits.length} Einsätze · $running in Arbeit',
-                action: TextButton(
+                action: AppButton.tertiary(
+                  label: 'Dienstplan',
                   onPressed: () => context.go('/schedule'),
-                  child: const Text('Dienstplan'),
                 ),
                 child: Column(
                   children: [
@@ -484,9 +485,9 @@ class _DashboardPageState extends State<DashboardPage> {
                       title: 'Heute abwesend',
                       subtitle:
                           '${summary.absentEmployees.length} Mitarbeitende',
-                      action: TextButton(
+                      action: AppButton.tertiary(
+                        label: 'Urlaubsplanung',
                         onPressed: () => context.go('/vacation'),
-                        child: const Text('Urlaubsplanung'),
                       ),
                       child: Column(
                         children: [
@@ -510,9 +511,9 @@ class _DashboardPageState extends State<DashboardPage> {
                       title: 'Offene Rechnungen',
                       subtitle:
                           '${summary.openInvoices} Belege · ${euro(summary.openInvoiceCents)}',
-                      action: TextButton(
+                      action: AppButton.tertiary(
+                        label: 'Alle',
                         onPressed: () => context.go(_invoiceRoute),
-                        child: const Text('Alle'),
                       ),
                       child: Column(
                         children: [

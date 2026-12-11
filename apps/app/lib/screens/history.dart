@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
+import '../buttons.dart';
 import '../changes_model.dart';
 import '../models.dart';
 import '../theme.dart';
@@ -89,9 +90,9 @@ Future<void> showHistoryDialog(
       child: EntityHistoryView(entity: entity, entityId: entityId),
     ),
     actions: [
-      TextButton(
+      AppButton.tertiary(
+        label: 'Schließen',
         onPressed: () => Navigator.pop(dialogContext),
-        child: const Text('Schließen'),
       ),
     ],
   ),
