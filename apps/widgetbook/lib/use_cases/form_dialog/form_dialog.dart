@@ -16,11 +16,14 @@ Widget _fields({String? nameError, String? rateError}) => Column(
       errorText: nameError,
     ),
     const SizedBox(height: AppSpacing.md),
-    dropdownField<int>(
-      label: 'Pflegegrad',
-      value: 2,
-      options: _careLevels,
-      onChanged: (_) {},
+    Interactive<int>(
+      initial: 2,
+      builder: (context, value, set) => dropdownField<int>(
+        label: 'Pflegegrad',
+        value: value,
+        options: _careLevels,
+        onChanged: (level) => set(level ?? value),
+      ),
     ),
     const SizedBox(height: AppSpacing.md),
     textField(
