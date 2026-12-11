@@ -10,6 +10,10 @@ import '../widgets.dart';
 import 'invoices.dart';
 import 'signature_dialog.dart';
 
+List<PopupMenuEntry<void>> _appearanceItems(BuildContext context) => const [
+  PopupMenuItem(enabled: false, child: AppearanceSwitch()),
+];
+
 /// „Meine Betreuung“: the home of a client login with its visits, the
 /// Entlastungsbetrag of this month, the service proofs to sign and its
 /// invoices.
@@ -28,6 +32,12 @@ class ClientHomePage extends StatelessWidget {
         titleSpacing: 16,
         title: const Text('Meine Betreuung'),
         actions: [
+          if (DarkThemeScope.of(context))
+            const PopupMenuButton<void>(
+              tooltip: 'Darstellung',
+              icon: Icon(Icons.brightness_6_outlined),
+              itemBuilder: _appearanceItems,
+            ),
           IconButton(
             tooltip: 'Abmelden',
             icon: const Icon(Icons.logout),
