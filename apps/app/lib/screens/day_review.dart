@@ -317,15 +317,13 @@ class _DayReviewPageState extends State<DayReviewPage> {
             title: 'Tagesprüfung',
             subtitle: 'Plan- und Ist-Zeit prüfen und die Einsätze freigeben',
             actions: [
-              SegmentedButton<DayReviewView>(
+              ViewSwitch<DayReviewView>(
                 key: const Key('review-view'),
-                showSelectedIcon: false,
                 segments: [
-                  for (final v in DayReviewView.values)
-                    ButtonSegment(value: v, label: Text(v.label)),
+                  for (final v in DayReviewView.values) ViewSegment(v, v.label),
                 ],
-                selected: {_view},
-                onSelectionChanged: (v) => _setView(v.single),
+                selected: _view,
+                onChanged: _setView,
               ),
               StatusChip.filter(
                 'Nur mit Besonderheit',

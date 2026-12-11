@@ -66,7 +66,8 @@ and consolidate any copy into the shared implementation.
 | `DayStepper`                                      | `filter_bar.dart`    | Day navigation with „Heute“, the date as its label; the day review uses it. `WeekStepper`, `WeekPairStepper` and `DayStepper` share one private button bar |
 | `SuggestionDetails`                               | `widgets.dart`       | One ranked carer with reasons and soft warnings; the substitute dialog and the care demand planning use it as `SearchSelect.optionBuilder` |
 | `WeekPairStepper`                                 | `filter_bar.dart`    | Navigation by pairs of an odd and the following calendar week with „Heute“; the two-week utilization uses it |
-| `UtilizationViewSwitch`                           | `filter_bar.dart`    | Segmented switch „Monat \| Zwei Wochen \| Planungstafel“ at the top of the three utilization views |
+| `ViewSwitch<T>` / `ViewSegment`                    | `filter_bar.dart`    | Segmented switch between views of one page (`ViewSegment(value, label, icon:)`; scales down instead of overflowing at 320 px, 40 px high from `AppControlHeight`); the change log, vacation and day review use it. A `SegmentedButton` that is a form input (a choice inside a dialog or form) stays one and is counted by the lint |
+| `UtilizationViewSwitch`                           | `filter_bar.dart`    | `ViewSwitch` „Monat \| Zwei Wochen \| Planungstafel“ at the top of the three utilization views |
 | `PlanningBoard` / `PlanningBoardList` / `DemandCard` / `DropBar` / `MoveBar` / `SuggestionPanel` / `SuggestionBadge` / `PlusMinusCell` | `planning_board.dart` | The planning board: one row per carer with Soll, Ist and the plus and minus hours as a traffic light (`plusMinusColor`; the API decides the level), the tour of every day of week A and B, blocked days named; `PlanningBoardList` is its list mode below 1280 px, one card per carer and week; `DemandCard` shows an open Einsatz and offers „Einplanen“ unless it can be dragged (drag, tap or Enter picks it up, a cell takes it); `DropBar` confirms a drop with rhythm, start (`TimeField`), first day and the warnings or conflicts of the probe, and refuses a conflict; `SuggestionPanel` lists the best five cells of a picked card (numbered like the `SuggestionBadge` on the board, reasons through `SuggestionDetails`) and offers „Einplanen“ on the card in list mode; `MoveBar` asks „Ab wann?“ before an entry of a series moves to another cell (a single visit opens the schedule instead) |
 | `Legend` / `LegendEntry`                          | `legend.dart`        | Wrap of small marks with a muted label under or beside a chart or calendar; the entry's constructor names the mark: `dot` (category), `bar` and `outline` (calendar day, outline for an open request), `swatch` (shaded background, `large` for a planner cell) and `badge` (lettered planner cell, `outlined` for a request). The week schedule, the vacation calendar and `YearPlanner` use it |
 | `FilterDropdown`                                   | `filter_bar.dart`    | Filter with a few fixed values                               |
@@ -105,7 +106,7 @@ states. A new or changed inventory component needs **a use case per variant
   component without a use case, a catalog entry without an inventory row), when
   a use case throws or overflows at 320, 800 or 1280 px, and when the web build
   breaks. A companion type that has no picture of its own (`NahbarTableColumn`,
-  `TimelineRow`, `TimelineBar`, `SollIstRow`, `QuickPick`, `CareSlotDraft`, `LegendEntry`) is
+  `TimelineRow`, `TimelineBar`, `SollIstRow`, `QuickPick`, `CareSlotDraft`, `ViewSegment`, `LegendEntry`) is
   listed in `shownBy` in `apps/widgetbook/test/support/inventory.dart` with the
   component that shows it.
 
