@@ -229,7 +229,7 @@ class _EditableListState extends State<EditableList> {
           if (_items.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-              child: Text(widget.emptyText, style: AppText.small),
+              child: Text(widget.emptyText, style: context.smallText),
             ),
           if (widget.editable)
             ReorderableListView(
@@ -466,7 +466,7 @@ class _EntryRow extends StatelessWidget {
               ),
               child: Text(
                 message,
-                style: AppText.small.copyWith(color: context.colors.rose),
+                style: context.smallText.copyWith(color: context.colors.rose),
               ),
             ),
         ],

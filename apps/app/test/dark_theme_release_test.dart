@@ -10,12 +10,12 @@ void main() {
   setUpAll(() => initializeDateFormatting('de_DE'));
 
   testWidgets(
-    'an unreleased dark theme leaves a dark device on the light theme',
+    'a switched-off dark theme leaves a dark device on the light theme',
     (tester) async {
       tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
       addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
 
-      await tester.pumpWidget(const NahbarApp());
+      await tester.pumpWidget(const NahbarApp(darkReleased: false));
 
       expect(_shownBrightness(tester), Brightness.light);
     },

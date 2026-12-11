@@ -305,7 +305,7 @@ void main() {
       expect(key('bar-actual-v3'), findsNothing);
       expectSpan(tester, key('bar-work-plan-$petra'), '09:00', '12:30');
       final grey = tester.widget<Material>(key('bar-plan-v3')).color;
-      expect(grey, NahbarColors.border);
+      expect(grey, NahbarPalette.light.border);
       expect(tester.widget<Material>(key('bar-plan-v1')).color, isNot(grey));
     });
 

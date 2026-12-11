@@ -108,7 +108,7 @@ class _EmployeeWagesSectionState extends State<EmployeeWagesSection> {
           ),
           if (_wages.isNotEmpty) ...[
             const Divider(height: 24),
-            const Text('Historie', style: AppText.label),
+            Text('Historie', style: context.labelText),
             const SizedBox(height: AppSpacing.sm),
             for (final wage in _wages)
               Padding(
@@ -219,9 +219,9 @@ class _WageDialogState extends State<_WageDialog> with SaveFlow<_WageDialog> {
       error: error,
       onSave: _save,
       children: [
-        const Text(
+        Text(
           'Ein Eintrag am selben Datum ersetzt den bisherigen.',
-          style: AppText.small,
+          style: context.smallText,
         ),
         DateField(
           value: _from,
@@ -247,7 +247,7 @@ class _WageDialogState extends State<_WageDialog> with SaveFlow<_WageDialog> {
         if (_total case final total?)
           Text(
             'Gesamt ${euro(total, precise: true)}/Std.',
-            style: AppText.label,
+            style: context.labelText,
           ),
         textField(_monthly, 'Monatsgehalt in €', keyboard: decimal),
       ],

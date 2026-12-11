@@ -158,17 +158,17 @@ class _BudgetOverrunDialogState extends State<_BudgetOverrunDialog> {
               ),
               if (canSplit) ...[
                 const SizedBox(height: 8),
-                const Text(
+                Text(
                   'Aufteilen stellt den gedeckten Teil an die Pflegekasse aus '
                   'und den Rest als zweite, verknüpfte Rechnung an die '
                   'versicherte Person.',
-                  style: AppText.small,
+                  style: context.smallText,
                 ),
               ],
               const SizedBox(height: 8),
-              const Text(
+              Text(
                 'Oder gib die ganze Rechnung mit Begründung frei.',
-                style: AppText.small,
+                style: context.smallText,
               ),
               const SizedBox(height: 12),
               TextField(
@@ -182,9 +182,9 @@ class _BudgetOverrunDialogState extends State<_BudgetOverrunDialog> {
                 ),
               ),
               const SizedBox(height: 10),
-              const Text(
+              Text(
                 'Die Freigabe wird mit deinem Namen und der Begründung im Audit-Trail protokolliert.',
-                style: AppText.small,
+                style: context.smallText,
               ),
             ],
           ),

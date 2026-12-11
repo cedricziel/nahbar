@@ -233,9 +233,9 @@ void main() {
       expect(find.text('nicole@example.test'), findsOneWidget);
     });
 
-    testWidgets('an unreleased app ignores the choice', (tester) async {
+    testWidgets('a switched-off dark theme ignores the choice', (tester) async {
       await appState.setAppearance(ThemeMode.dark);
-      await tester.pumpWidget(const NahbarApp());
+      await tester.pumpWidget(const NahbarApp(darkReleased: false));
 
       expect(shown(tester), Brightness.light);
     });

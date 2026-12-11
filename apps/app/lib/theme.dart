@@ -4,30 +4,9 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-class NahbarColors {
-  static const teal = Color(0xFF0F766E);
-  static const tealDark = Color(0xFF0B3B36);
-  static const tealSoft = Color(0xFFE3F1EE);
-  static const amber = Color(0xFFA14A06);
-  static const amberSoft = Color(0xFFFBEBD7);
-  static const rose = Color(0xFFBE123C);
-  static const roseSoft = Color(0xFFFCE7EC);
-  static const blue = Color(0xFF1D4ED8);
-  static const blueSoft = Color(0xFFE6EDFC);
-  static const green = Color(0xFF137238);
-  static const greenSoft = Color(0xFFE5F4EA);
-  static const sand = Color(0xFFF7F5F0);
-  static const paper = Color(0xFFFBFAF7);
-  static const surface = Colors.white;
-  static const ink = Color(0xFF17211F);
-  static const muted = Color(0xFF5F6C66);
-  static const border = Color(0xFFE4E0D7);
-  static const violet = Color(0xFF6D28D9);
-}
-
-/// Whether the dark theme is offered. It stays off until every screen reads its
-/// colours from the palette, so no device in dark mode sees a half-dark app.
-const darkThemeReleased = false;
+/// Whether the dark theme is offered: every screen reads its colours from the
+/// palette.
+const darkThemeReleased = true;
 
 /// Tells the tree whether the dark theme is offered, so the switch for it can
 /// stay hidden. Tests release it ahead of [darkThemeReleased].
@@ -194,23 +173,23 @@ class NahbarPalette extends ThemeExtension<NahbarPalette> {
   final Color onTooltipMuted;
 
   static const light = NahbarPalette(
-    sand: NahbarColors.sand,
-    paper: NahbarColors.paper,
-    surface: NahbarColors.surface,
-    border: NahbarColors.border,
-    ink: NahbarColors.ink,
-    muted: NahbarColors.muted,
-    teal: NahbarColors.teal,
-    tealSoft: NahbarColors.tealSoft,
-    amber: NahbarColors.amber,
-    amberSoft: NahbarColors.amberSoft,
-    rose: NahbarColors.rose,
-    roseSoft: NahbarColors.roseSoft,
-    blue: NahbarColors.blue,
-    blueSoft: NahbarColors.blueSoft,
-    green: NahbarColors.green,
-    greenSoft: NahbarColors.greenSoft,
-    violet: NahbarColors.violet,
+    sand: Color(0xFFF7F5F0),
+    paper: Color(0xFFFBFAF7),
+    surface: Color(0xFFFFFFFF),
+    border: Color(0xFFE4E0D7),
+    ink: Color(0xFF17211F),
+    muted: Color(0xFF5F6C66),
+    teal: Color(0xFF0F766E),
+    tealSoft: Color(0xFFE3F1EE),
+    amber: Color(0xFFA14A06),
+    amberSoft: Color(0xFFFBEBD7),
+    rose: Color(0xFFBE123C),
+    roseSoft: Color(0xFFFCE7EC),
+    blue: Color(0xFF1D4ED8),
+    blueSoft: Color(0xFFE6EDFC),
+    green: Color(0xFF137238),
+    greenSoft: Color(0xFFE5F4EA),
+    violet: Color(0xFF6D28D9),
     violetSoft: Color(0xFFEEE8FB),
     onAccent: Colors.white,
     sidebar: _sidebar,
@@ -230,13 +209,13 @@ class NahbarPalette extends ThemeExtension<NahbarPalette> {
     scrim: Color(0x61000000),
     shadow: Color(0x42000000),
     chartSeries: [
-      NahbarColors.teal,
-      NahbarColors.blue,
-      NahbarColors.violet,
-      NahbarColors.amber,
+      Color(0xFF0F766E),
+      Color(0xFF1D4ED8),
+      Color(0xFF6D28D9),
+      Color(0xFFA14A06),
     ],
-    tableStripe: NahbarColors.paper,
-    tableSummary: NahbarColors.surface,
+    tableStripe: Color(0xFFFBFAF7),
+    tableSummary: Color(0xFFFFFFFF),
     tealMuted: Color(0xFF509C94),
     tooltip: Color(0xFF0B3B36),
     onTooltip: Color(0xFFFFFFFF),
@@ -710,7 +689,7 @@ ThemeData buildNahbarTheme([Brightness brightness = Brightness.light]) {
   final palette = dark ? NahbarPalette.dark : NahbarPalette.light;
   var scheme =
       ColorScheme.fromSeed(
-        seedColor: NahbarColors.teal,
+        seedColor: Color(0xFF0F766E),
         brightness: brightness,
       ).copyWith(
         primary: palette.teal,
@@ -848,16 +827,11 @@ class AppText {
   static const numeric = TextStyle(
     fontFeatures: [FontFeature.tabularFigures()],
   );
-  static const small = TextStyle(
-    fontSize: 12.5,
-    color: NahbarColors.muted,
-    height: 1.4,
-  );
-  static const label = TextStyle(
-    fontSize: 12.5,
-    fontWeight: FontWeight.w600,
-    color: NahbarColors.muted,
-  );
+
+  /// Size and weight of secondary text. The colour comes from
+  /// `context.smallText` and `context.labelText`.
+  static const small = TextStyle(fontSize: 12.5, height: 1.4);
+  static const label = TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600);
 
   /// Value labels on the axes of a chart.
   static const chartAxis = TextStyle(fontSize: 10);

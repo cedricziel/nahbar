@@ -256,7 +256,7 @@ class _DeltaBadge extends StatelessWidget {
             color: color,
           ),
           const SizedBox(width: AppSpacing.xs),
-          Text(delta.text, style: AppText.label.copyWith(color: color)),
+          Text(delta.text, style: context.labelText.copyWith(color: color)),
         ],
       ),
     );

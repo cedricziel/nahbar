@@ -42,7 +42,7 @@ Future<void> _pump(WidgetTester tester, double width) async {
           pageFilters: [
             StatusChip.filter(
               'Alle',
-              NahbarColors.teal,
+              NahbarPalette.light.teal,
               selected: true,
               onSelected: (_) {},
             ),

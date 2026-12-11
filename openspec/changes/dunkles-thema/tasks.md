@@ -11,7 +11,7 @@ Abhängigkeiten:
 
 - [x] 1.1 `NahbarPalette` als `ThemeExtension` mit allen Rollen aus `design.md`, Instanzen `light` und `dark`, `context.colors`; `buildNahbarTheme(Brightness)` setzt `ColorScheme`, Eingabefelder, Knöpfe und Snackbar aus der Palette statt aus `Colors.white`; Verifikation: Widget-Test baut beide Themen und findet die Erweiterung mit den Startwerten aus `design.md`
 - [x] 1.2 `test/theme_contrast_test.dart` mit WCAG-2.1-Rechnung; die drei Korrekturen im hellen Thema (`amber` `#A14A06`, `green` `#137238`, `muted` `#5F6C66`); Verifikation: Szenarien „Warnung auf weichem Grund im hellen Thema“, „Gedämpfter Text im dunklen Thema“ und „Zu schwache neue Farbe“ (lokale Probe mit 3,8 : 1, nicht committet) verhalten sich wie beschrieben
-- [ ] 1.3 `AppText` ohne feste Farben (`navGroup` ist erledigt; `small` und `label` behalten `muted` bis zu 4.3, weil sie an 395 Stellen stehen: jeder Slice stellt seine Dateien auf `context.smallText` und `context.labelText` um, 4.3 löscht die festen Stile); Verifikation: bestehende Widget-Tests bleiben grün, `grep -n NahbarColors lib/theme.dart` zeigt keine Verwendung in `AppText`
+- [x] 1.3 `AppText` ohne feste Farben (`navGroup` ist erledigt; `small` und `label` behalten `muted` bis zu 4.3, weil sie an 395 Stellen stehen: jeder Slice stellt seine Dateien auf `context.smallText` und `context.labelText` um, 4.3 löscht die festen Stile); Verifikation: bestehende Widget-Tests bleiben grün, `grep -n NahbarColors lib/theme.dart` zeigt keine Verwendung in `AppText`
 - [x] 1.4 Lint-Regeln `static colour tokens` (682) und `material colour constants` (104) in `test/design_system_lint_test.dart`, `colour literals` (12) verweist auf `context.colors`; Skill `ui-components` nennt die Farbrollen; Verifikation: Szenario „Neue feste Farbe“ als lokale Probe (nicht committet) scheitert, der echte Stand besteht
 - [x] 1.5 `darkThemeReleased = false`; `MaterialApp` bekommt `darkTheme`, erzwingt aber `ThemeMode.light`; Verifikation: Widget-Test mit Plattformhelligkeit dunkel zeigt weiterhin das helle Thema
 
@@ -36,7 +36,7 @@ Jeder Slice ersetzt die festen Farben seiner Dateien durch `context.colors`, sen
 
 - [x] 4.1 `field.dart` umstellen (94 Stellen); Hauptknöpfe mit `onAccent` auf `teal`; Rahmen der Desktop-Ansicht mit `fieldFrame`; Verifikation: Kontrasttest prüft `onAccent` auf `teal` im dunklen Thema ≥ 7 : 1, Rendertest für Heute, Woche und Profil bei 320 × 640
 - [x] 4.2 Szenarien „Check-in abends“ und „Offline im dunklen Thema“ als Widget-Tests; Verifikation: beide grün
-- [ ] 4.3 Liste `migrated` entfernen, alle drei Budgets 0, `NahbarColors` aus `theme.dart` löschen, `darkThemeReleased = true`; Verifikation: Lint-Test und Rendertest über alle Kernbildschirme grün
+- [x] 4.3 Liste `migrated` entfernen, alle drei Budgets 0, `NahbarColors` aus `theme.dart` löschen, `darkThemeReleased = true`; Verifikation: Lint-Test und Rendertest über alle Kernbildschirme grün
 - [ ] 4.4 Manuelle Prüfung auf einem Telefon im Freien bei Tageslicht und abends, in beiden Themen: Heute, Einsatz starten, Unterschrift, Einsatz beenden, offline auschecken; Verifikation: Befund mit Gerät, Uhrzeit und Auffälligkeiten im PR
 - [ ] 4.5 Nach dem Deploy durch den Orchestrator URL melden; Verifikation: die Web-App auf Hive zeigt im Kontomenü „Darstellung“, „Dunkel“ färbt Dashboard und Feld-App dunkel, die Rechnung als PDF bleibt hell
 

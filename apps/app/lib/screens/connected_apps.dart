@@ -76,9 +76,9 @@ class _ConnectedAppsState extends State<ConnectedApps> {
       }
       final apps = snapshot.data ?? const [];
       if (apps.isEmpty) {
-        return const Text(
+        return Text(
           'Keine App verbunden. Trage die Adresse oben in ChatGPT oder Claude als Connector ein.',
-          style: AppText.small,
+          style: context.smallText,
         );
       }
       return Column(
