@@ -6,6 +6,7 @@ import '../api_mapping.dart';
 import '../app_state.dart';
 import '../day_review_table.dart';
 import '../day_timeline.dart';
+import '../filter_bar.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../visit_deviation.dart';
@@ -333,7 +334,7 @@ class _DayReviewPageState extends State<DayReviewPage> {
                 selected: _only,
                 onSelected: _setOnly,
               ),
-              _DayStepper(day: _day, onChanged: _setDay),
+              DayStepper(day: _day, onChanged: _setDay),
               FilledButton.icon(
                 key: const Key('release-all'),
                 onPressed: releasable.isEmpty
@@ -403,32 +404,6 @@ class _DayReviewPageState extends State<DayReviewPage> {
       ),
     );
   }
-}
-
-class _DayStepper extends StatelessWidget {
-  const _DayStepper({required this.day, required this.onChanged});
-  final DateTime day;
-  final ValueChanged<DateTime> onChanged;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      IconButton(
-        key: const Key('day-prev'),
-        tooltip: 'Vorheriger Tag',
-        icon: const Icon(Icons.chevron_left),
-        onPressed: () => onChanged(DateTime(day.year, day.month, day.day - 1)),
-      ),
-      Text(dateDe(day), style: AppText.h3),
-      IconButton(
-        key: const Key('day-next'),
-        tooltip: 'Nächster Tag',
-        icon: const Icon(Icons.chevron_right),
-        onPressed: () => onChanged(DateTime(day.year, day.month, day.day + 1)),
-      ),
-    ],
-  );
 }
 
 String _range(DateTime start, DateTime end) =>
