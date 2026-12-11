@@ -1427,6 +1427,10 @@ Widget _filterPanel({
     return {...options, current: 'Nicht verfügbar'};
   }
 
+  // The shared filter widgets report „Alle“ as an empty value.
+  void setValue(String key, String value) =>
+      onChanged(filter.set(key, value.isEmpty ? null : value));
+
   Widget searchSelect(
     String key,
     String label,
@@ -1438,8 +1442,7 @@ Widget _filterPanel({
     value: filter[key] ?? '',
     options: optionsFor(key, options),
     clearLabel: clearLabel,
-    onChanged: (value) =>
-        onChanged(filter.set(key, value.isEmpty ? null : value)),
+    onChanged: (value) => setValue(key, value),
   );
 
   return Padding(
@@ -1467,8 +1470,7 @@ Widget _filterPanel({
             'published': 'Veröffentlicht',
             'changed': 'Geändert',
           }),
-          onChanged: (value) =>
-              onChanged(filter.set('status', value.isEmpty ? null : value)),
+          onChanged: (value) => setValue('status', value),
         ),
       ],
     ),
