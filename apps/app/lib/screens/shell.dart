@@ -17,11 +17,17 @@ class AdminShell extends StatelessWidget {
   final String location;
   final Widget child;
 
+  /// The entry with the longest path that contains [location], so
+  /// `/utilization/board` highlights its own entry, not `/utilization`.
   int _indexIn(List<NavEntry> entries) {
-    final i = entries.indexWhere(
-      (e) => location == e.path || location.startsWith('${e.path}/'),
-    );
-    return i < 0 ? 0 : i;
+    var best = -1;
+    for (final (i, e) in entries.indexed) {
+      final hit = location == e.path || location.startsWith('${e.path}/');
+      if (hit && (best < 0 || e.path.length > entries[best].path.length)) {
+        best = i;
+      }
+    }
+    return best < 0 ? 0 : best;
   }
 
   void _openField(BuildContext context) => context.push('/field');
@@ -243,6 +249,13 @@ const navEntries = <NavEntry>[
     'Dienstplan',
     Icons.calendar_month_outlined,
     'Woche planen, Konflikte erkennen, Vertretung sichern',
+    group: NavGroup.mitarbeiter,
+  ),
+  NavEntry(
+    '/utilization/board',
+    'Planungstafel',
+    Icons.view_week_outlined,
+    'Offenen Bedarf auf die Touren der Kräfte ziehen',
     group: NavGroup.mitarbeiter,
   ),
   NavEntry(
