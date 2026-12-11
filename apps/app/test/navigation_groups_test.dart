@@ -51,6 +51,7 @@ const _officeSidebar = [
   'Mitarbeiter',
   'Mitarbeitende',
   'Dienstplan',
+  'Planungstafel',
   'Auslastung',
   'Urlaub',
   'Assistent',
@@ -158,7 +159,13 @@ void main() {
           .singleWhere((s) => s.group == NavGroup.mitarbeiter);
       expect(
         [for (final e in mitarbeiter.entries) e.label],
-        ['Mitarbeitende', 'Dienstplan', 'Auslastung', 'Urlaub'],
+        [
+          'Mitarbeitende',
+          'Dienstplan',
+          'Planungstafel',
+          'Auslastung',
+          'Urlaub',
+        ],
       );
 
       await tester.tap(navItem('/travel'));
@@ -167,6 +174,30 @@ void main() {
       expect(
         tester.getSemantics(navItem('/travel')),
         containsSemantics(isSelected: true),
+      );
+      handle.dispose();
+    });
+
+    // Story: navigation-gruppen: Planungstafel in der Navigation
+    testWidgets('Planungstafel sits between Dienstplan and Auslastung and '
+        'stays highlighted on /utilization/board', (tester) async {
+      final handle = tester.ensureSemantics();
+      playRole('buero');
+      final router = await showRouter(tester, 1280, '/dashboard');
+      final board = tester.getTopLeft(inSidebar('Planungstafel')).dy;
+      expect(tester.getTopLeft(inSidebar('Dienstplan')).dy, lessThan(board));
+      expect(tester.getTopLeft(inSidebar('Auslastung')).dy, greaterThan(board));
+
+      await tester.tap(navItem('/utilization/board'));
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, '/utilization/board');
+      expect(
+        tester.getSemantics(navItem('/utilization/board')),
+        containsSemantics(isSelected: true),
+      );
+      expect(
+        tester.getSemantics(navItem('/utilization')),
+        isNot(containsSemantics(isSelected: true)),
       );
       handle.dispose();
     });
@@ -218,7 +249,11 @@ void main() {
           byPath['/budgets']!.subtitle,
           'Entlastungsbetrag, Verbrauch und Freigaben',
         );
-        expect(navEntries.map((e) => e.path).toSet(), hasLength(17));
+        expect(
+          byPath['/utilization/board']!.breadcrumb,
+          'Mitarbeiter › Planungstafel',
+        );
+        expect(navEntries.map((e) => e.path).toSet(), hasLength(18));
       },
     );
   });
