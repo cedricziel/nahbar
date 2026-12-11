@@ -326,7 +326,7 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
             vertical: 11,
           ),
           decoration: BoxDecoration(
-            border: Border(bottom: last ? BorderSide.none : _edge),
+            border: Border(bottom: last ? BorderSide.none : _edge(context)),
           ),
           child: Row(
             children: [
@@ -420,9 +420,7 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
     final label = Container(
       key: ValueKey('group-$group'),
       padding: const EdgeInsets.only(top: AppSpacing.sm),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: NahbarColors.border)),
-      ),
+      decoration: BoxDecoration(border: Border(bottom: _edge(context))),
       child: Text(group, style: AppText.label),
     );
     final width = run.first.width;
@@ -515,10 +513,10 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Flexible(
-              fit: FlexFit.tight,
+              fit: pinned ? FlexFit.loose : FlexFit.tight,
               child: CustomScrollView(
                 controller: _scroll,
-                shrinkWrap: false,
+                shrinkWrap: pinned,
                 slivers: [
                   SliverPadding(
                     padding: EdgeInsets.fromLTRB(
@@ -531,6 +529,7 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
                       slivers: [
                         if (header != null) SliverToBoxAdapter(child: header),
                         _dataTableShell(
+                          context,
                           controls,
                           rows.isEmpty
                               ? null
@@ -579,26 +578,28 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
 
 const _rowInset = AppSpacing.lg;
 const _cardInset = AppSpacing.lg;
-const _edge = BorderSide(color: NahbarColors.border);
+BorderSide _edge(BuildContext context) =>
+    BorderSide(color: context.colors.border);
 final _topRadius = BorderRadius.vertical(top: AppRadius.xl.topLeft);
 final _bottomRadius = BorderRadius.vertical(bottom: AppRadius.xl.bottomLeft);
 
 /// The table card. With [closed] the summary row continues it below, so the
 /// shell leaves out its bottom edge, corners and padding.
 Widget _dataTableShell(
+  BuildContext context,
   Widget controls,
   Widget? header,
   Widget rows, {
   required bool closed,
 }) => DecoratedSliver(
   decoration: BoxDecoration(
-    color: NahbarColors.surface,
+    color: context.colors.surface,
     borderRadius: closed ? _topRadius : AppRadius.xl,
     border: Border(
-      top: _edge,
-      left: _edge,
-      right: _edge,
-      bottom: closed ? BorderSide.none : _edge,
+      top: _edge(context),
+      left: _edge(context),
+      right: _edge(context),
+      bottom: closed ? BorderSide.none : _edge(context),
     ),
   ),
   sliver: SliverPadding(
@@ -615,7 +616,7 @@ Widget _dataTableShell(
         if (header != null)
           SliverToBoxAdapter(
             child: Material(
-              color: NahbarColors.paper,
+              color: context.colors.paper,
               borderRadius: AppRadius.md,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: _rowInset),
@@ -639,9 +640,9 @@ class _SummaryRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(
-      color: NahbarColors.paper,
+      color: context.colors.paper,
       borderRadius: _bottomRadius,
-      border: const Border.fromBorderSide(_edge),
+      border: Border.fromBorderSide(_edge(context)),
     ),
     child: Padding(
       padding: const EdgeInsets.symmetric(
