@@ -230,6 +230,14 @@ func nilIfZero(n int) any {
 	return n
 }
 
+// seriesRunsBetweenSQL holds when series alias runs on a day of lo..hi, both
+// SQL date expressions. A series that ends before it starts, as an exit leaves
+// it, runs never, so its end is compared with the later of lo and its start.
+func seriesRunsBetweenSQL(alias, lo, hi string) string {
+	return alias + ".valid_from <= " + hi +
+		" AND COALESCE(" + alias + ".valid_to, 'infinity'::date) >= GREATEST(" + lo + ", " + alias + ".valid_from)"
+}
+
 // patternColumnsSQL selects the PatternFields of the assignment alias a.
 const patternColumnsSQL = `a.pattern, COALESCE(a.weekdays, '{}'::smallint[]), COALESCE(a.daily_kind, ''),
 	COALESCE(a.interval_days, 0), COALESCE(a.month_ordinal, 0), a.skip_holidays`

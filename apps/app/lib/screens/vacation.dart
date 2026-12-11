@@ -291,49 +291,35 @@ class _VacationPageState extends State<VacationPage> {
             ],
           ),
           const SizedBox(height: 18),
-          Wrap(
-            spacing: 14,
-            runSpacing: 14,
-            children: [
-              SizedBox(
-                width: 250,
-                child: KpiCard(
-                  label: 'Offene Anträge',
-                  value: '${pending.length}',
-                  icon: Icons.pending_actions_outlined,
-                  color: NahbarColors.amber,
-                  footnote: 'Warten auf Freigabe',
-                ),
+          KpiGrid(
+            cards: [
+              KpiCard(
+                label: 'Offene Anträge',
+                value: '${pending.length}',
+                icon: Icons.pending_actions_outlined,
+                color: NahbarColors.amber,
+                footnote: 'Warten auf Freigabe',
               ),
-              SizedBox(
-                width: 250,
-                child: KpiCard(
-                  label: 'Genehmigt',
-                  value: '${approved.length}',
-                  icon: Icons.check_circle_outline,
-                  color: NahbarColors.green,
-                  footnote: 'Im laufenden Monat',
-                ),
+              KpiCard(
+                label: 'Genehmigt',
+                value: '${approved.length}',
+                icon: Icons.check_circle_outline,
+                color: NahbarColors.green,
+                footnote: 'Im laufenden Monat',
               ),
-              SizedBox(
-                width: 250,
-                child: KpiCard(
-                  label: 'Krankmeldungen',
-                  value:
-                      '${appState.absences.where((a) => a.type == 'sick').length}',
-                  icon: Icons.sick_outlined,
-                  color: NahbarColors.rose,
-                ),
+              KpiCard(
+                label: 'Krankmeldungen',
+                value:
+                    '${appState.absences.where((a) => a.type == 'sick').length}',
+                icon: Icons.sick_outlined,
+                color: NahbarColors.rose,
               ),
-              SizedBox(
-                width: 250,
-                child: KpiCard(
-                  label: 'Ø Resturlaub',
-                  value:
-                      '${(appState.employees.fold<double>(0, (s, e) => s + e.vacationRemaining) / (appState.employees.isEmpty ? 1 : appState.employees.length)).toStringAsFixed(0)} Tage',
-                  icon: Icons.beach_access_outlined,
-                  color: NahbarColors.teal,
-                ),
+              KpiCard(
+                label: 'Ø Resturlaub',
+                value:
+                    '${(appState.employees.fold<double>(0, (s, e) => s + e.vacationRemaining) / (appState.employees.isEmpty ? 1 : appState.employees.length)).toStringAsFixed(0)} Tage',
+                icon: Icons.beach_access_outlined,
+                color: NahbarColors.teal,
               ),
             ],
           ),
@@ -954,8 +940,6 @@ class _DayCell extends StatelessWidget {
   }
 }
 
-Color _kindColor(String kind) => absenceKindColor(kind);
-
 /// Open requests are hollow so they read as "not decided yet".
 class _AbsenceMark extends StatelessWidget {
   const _AbsenceMark(this.kind);
@@ -963,7 +947,7 @@ class _AbsenceMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = _kindColor(kind);
+    final color = absenceKindColor(context, kind);
     final pending = kind == 'pending';
     // 7 px wide plus margins, shrinking so four markers fit the narrowest cell.
     return Flexible(
@@ -1024,10 +1008,11 @@ class _DayDetail extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: a.status == 'requested'
                           ? Colors.transparent
-                          : _kindColor(a.type),
+                          : absenceKindColor(context, a.type),
                       shape: BoxShape.circle,
                       border: Border.all(
-                        color: _kindColor(
+                        color: absenceKindColor(
+                          context,
                           a.status == 'requested' ? 'pending' : a.type,
                         ),
                         width: 1.2,

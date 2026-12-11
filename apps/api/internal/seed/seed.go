@@ -42,6 +42,10 @@ type assignment struct {
 	ID, ClientID, EmployeeID, ServiceID, StartTime, EndTime string
 	Weekday                                                 int
 	Price                                                   int
+	// IntervalWeeks is 1 for a weekly series; every second week it runs in the
+	// weeks of Anchor, a Monday, and every other one after it.
+	IntervalWeeks int
+	Anchor        time.Time
 }
 
 var specs = []tenantSpec{
@@ -103,7 +107,7 @@ var services = []serviceType{
 
 // Run seeds three demo tenants with 40 clients and 12 employees each. It
 // returns false when the demo data already exists; it then backfills bank
-// details and client portal users that older seeds lack.
+// details, client portal users and the planning demo that older seeds lack.
 func Run(ctx context.Context, pool *pgxpool.Pool) (seeded bool, err error) {
 	err = pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
 		if err := db.WithActor(ctx, tx, db.Actor{Channel: "system", Job: "Demodaten"}); err != nil {
@@ -123,7 +127,10 @@ func Run(ctx context.Context, pool *pgxpool.Pool) (seeded bool, err error) {
 			if err := backfillTravelFlat(ctx, tx); err != nil {
 				return err
 			}
-			return backfillClientUsers(ctx, tx)
+			if err := backfillClientUsers(ctx, tx); err != nil {
+				return err
+			}
+			return backfillPlanningDemo(ctx, tx)
 		}
 
 		hash, err := auth.HashPassword("demo1234")
@@ -206,6 +213,7 @@ func kvnrCheckDigit(letter byte, digits string) int {
 type querier interface {
 	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
 	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
 }
 
 // demoSlugs are the slugs of the demo tenants.
@@ -279,6 +287,11 @@ func backfillClientUsers(ctx context.Context, q querier) error {
 	return nil
 }
 
+// employeeName is the name of the i-th demo employee of the index-th tenant.
+func employeeName(index, i int) (first, last string) {
+	return firstNames[(i*3+index)%len(firstNames)], lastNames[(i*5+index*2)%len(lastNames)]
+}
+
 // clientName is the name of the i-th demo client of every tenant.
 func clientName(i int) (first, last string) {
 	return firstNames[(i*7+1)%len(firstNames)], lastNames[(i*11+3)%len(lastNames)]
@@ -346,8 +359,7 @@ func seedTenant(ctx context.Context, tx pgx.Tx, spec tenantSpec, index int, hash
 	// Employees.
 	employees := make([]employee, 0, 12)
 	for i := 0; i < 12; i++ {
-		first := firstNames[(i*3+index)%len(firstNames)]
-		last := lastNames[(i*5+index*2)%len(lastNames)]
+		first, last := employeeName(index, i)
 		team := "Team A"
 		if i%2 == 1 {
 			team = "Team B"
@@ -479,10 +491,7 @@ func seedTenant(ctx context.Context, tx pgx.Tx, spec tenantSpec, index int, hash
 
 	// Assignments: each employee works three consecutive weekdays.
 	today := truncateDay(time.Now())
-	todayWeekday := int(time.Now().Weekday())
-	if todayWeekday == 0 {
-		todayWeekday = 7
-	}
+	todayWeekday := isoWeekday(time.Now())
 	slots := [][2]string{{"08:00", "10:00"}, {"10:30", "12:30"}, {"14:00", "16:00"}}
 	assignments := make([]assignment, 0, 36)
 	for ei, emp := range employees {
@@ -507,59 +516,21 @@ func seedTenant(ctx context.Context, tx pgx.Tx, spec tenantSpec, index int, hash
 		}
 	}
 
+	// Tours that fill the Soll of every carer, on top of the three series each has.
+	office, err := officeUser(ctx, tx, tenantID)
+	if err != nil {
+		return err
+	}
+	plan := roster{tenantID: tenantID, employees: employees, clients: clients, serviceIDs: serviceIDs, officeID: office}
+	tours, err := planTours(ctx, tx, plan, today)
+	if err != nil {
+		return fmt.Errorf("plan tours: %w", err)
+	}
+	assignments = append(assignments, tours...)
+
 	// Visits for six past weeks and two future weeks. Everything up to the end
 	// of next week is published; the rest stays a draft for the publish demo.
-	draftFrom := today.AddDate(0, 0, 14-(todayWeekday-1))
-	clientByID := make(map[string]client, len(clients))
-	for _, cl := range clients {
-		clientByID[cl.ID] = cl
-	}
-	for _, a := range assignments {
-		for d := today.AddDate(0, 0, -42); !d.After(today.AddDate(0, 0, 14)); d = d.AddDate(0, 0, 1) {
-			wd := int(d.Weekday())
-			if wd == 0 {
-				wd = 7
-			}
-			if wd != a.Weekday {
-				continue
-			}
-			start, err := time.ParseInLocation("2006-01-02 15:04", d.Format("2006-01-02")+" "+a.StartTime, time.Local)
-			if err != nil {
-				continue
-			}
-			end, err := time.ParseInLocation("2006-01-02 15:04", d.Format("2006-01-02")+" "+a.EndTime, time.Local)
-			if err != nil {
-				continue
-			}
-			status := "planned"
-			var actualStart, actualEnd any
-			notes := ""
-			if end.Before(time.Now()) {
-				status = "completed"
-				as := start.Add(2 * time.Minute)
-				ae := end.Add(time.Duration(2+len(a.ID)%6) * time.Minute)
-				actualStart, actualEnd = as, ae
-				notes = "Leistung erbracht, Kunde war anwesend."
-			}
-			if _, err := tx.Exec(ctx, `
-				INSERT INTO visits (tenant_id, assignment_id, client_id, employee_id, service_type_id,
-					planned_start, planned_end, actual_start, actual_end, status, price_cents, notes, photo_urls,
-					published_at)
-				VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'[]',CASE WHEN $13 THEN now() END)`,
-				tenantID, a.ID, a.ClientID, a.EmployeeID, a.ServiceID, start, end,
-				actualStart, actualEnd, status, a.Price, notes, d.Before(draftFrom)); err != nil {
-				return err
-			}
-		}
-	}
-
-	// Everything before yesterday counts as reviewed, so the demo can walk the
-	// day review on yesterday's visits and release a month by noting the
-	// signatures of its clients.
-	if _, err := tx.Exec(ctx, `
-		UPDATE visits SET reviewed_at=actual_end
-		WHERE tenant_id=$1 AND status='completed' AND planned_start < $2`,
-		tenantID, today.AddDate(0, 0, -1)); err != nil {
+	if err := insertSeriesVisits(ctx, tx, tenantID, assignments, today.AddDate(0, 0, -42), today); err != nil {
 		return err
 	}
 
@@ -571,6 +542,11 @@ func seedTenant(ctx context.Context, tx pgx.Tx, spec tenantSpec, index int, hash
 			WHERE tenant_id=$1 AND employee_id=$2 AND planned_start >= $3 AND planned_start < $4
 			ORDER BY planned_start LIMIT 1
 		)`, tenantID, employees[0].ID, today, today.AddDate(0, 0, 1))
+
+	// Open demand, a household with a deviating Anfahrtspauschale and particulars.
+	if err := seedPlanningExtras(ctx, tx, plan, today); err != nil {
+		return fmt.Errorf("planning demo: %w", err)
+	}
 
 	// Absences: approved vacation, sick today and one pending request.
 	nextMonday := today.AddDate(0, 0, -(todayWeekday-1)).AddDate(0, 0, 7)
@@ -600,7 +576,7 @@ func seedTenant(ctx context.Context, tx pgx.Tx, spec tenantSpec, index int, hash
 	}
 
 	// Invoices for the previous month from completed visits.
-	prevStart := time.Date(today.Year(), today.Month(), 1, 0, 0, 0, 0, time.Local).AddDate(0, -1, 0)
+	prevStart := monthStart(today).AddDate(0, -1, 0)
 	prevEnd := prevStart.AddDate(0, 1, 0)
 	issueDate := prevEnd.Add(9 * time.Hour)
 	seq := 0
@@ -811,6 +787,73 @@ func coord(base float64, i int, salt float64) float64 {
 
 func truncateDay(t time.Time) time.Time {
 	return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.Local)
+}
+
+// insertSeriesVisits creates the visits of the series from from to two weeks
+// after today: completed when they are over, published up to the end of next
+// week and a draft after it.
+func insertSeriesVisits(ctx context.Context, c querier, tenantID string, series []assignment, from, today time.Time) error {
+	// Everything before yesterday counts as reviewed, so the demo can walk the
+	// day review on yesterday's visits and release a month by noting the
+	// signatures of its clients.
+	reviewedBefore := today.AddDate(0, 0, -1)
+	draftFrom := today.AddDate(0, 0, 14-(isoWeekday(today)-1))
+	for _, a := range series {
+		for d := from; !d.After(today.AddDate(0, 0, 14)); d = d.AddDate(0, 0, 1) {
+			if !a.runsOn(d) {
+				continue
+			}
+			start, err := time.ParseInLocation("2006-01-02 15:04", d.Format("2006-01-02")+" "+a.StartTime, time.Local)
+			if err != nil {
+				continue
+			}
+			end, err := time.ParseInLocation("2006-01-02 15:04", d.Format("2006-01-02")+" "+a.EndTime, time.Local)
+			if err != nil {
+				continue
+			}
+			status := "planned"
+			var actualStart, actualEnd, reviewedAt any
+			notes := ""
+			if end.Before(time.Now()) {
+				status = "completed"
+				as := start.Add(2 * time.Minute)
+				ae := end.Add(time.Duration(2+len(a.ID)%6) * time.Minute)
+				actualStart, actualEnd = as, ae
+				notes = "Leistung erbracht, Kunde war anwesend."
+				if start.Before(reviewedBefore) {
+					reviewedAt = ae
+				}
+			}
+			if _, err := c.Exec(ctx, `
+				INSERT INTO visits (tenant_id, assignment_id, client_id, employee_id, service_type_id,
+					planned_start, planned_end, actual_start, actual_end, status, price_cents, notes, photo_urls,
+					published_at, reviewed_at)
+				VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'[]',CASE WHEN $13 THEN now() END,$14)`,
+				tenantID, a.ID, a.ClientID, a.EmployeeID, a.ServiceID, start, end,
+				actualStart, actualEnd, status, a.Price, notes, d.Before(draftFrom), reviewedAt); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// runsOn says whether the series has a visit on the day.
+func (a assignment) runsOn(day time.Time) bool {
+	if isoWeekday(day) != a.Weekday {
+		return false
+	}
+	if a.IntervalWeeks < 2 {
+		return true
+	}
+	utc := func(t time.Time) time.Time { return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC) }
+	monday := utc(day).AddDate(0, 0, -(isoWeekday(day) - 1))
+	weeks := int(monday.Sub(utc(a.Anchor)).Hours() / 24 / 7)
+	return ((weeks%a.IntervalWeeks)+a.IntervalWeeks)%a.IntervalWeeks == 0
+}
+
+func monthStart(t time.Time) time.Time {
+	return time.Date(t.Year(), t.Month(), 1, 0, 0, 0, 0, time.Local)
 }
 
 func sameDay(a, b time.Time) bool {

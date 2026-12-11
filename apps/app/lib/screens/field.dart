@@ -604,7 +604,7 @@ class _FieldVisitCardState extends State<_FieldVisitCard> {
 
   @override
   Widget build(BuildContext context) {
-    final (:label, :color) = visitStatusStyle(visit.status);
+    final (:label, :color) = visitStatusStyle(context, visit.status);
     return InkWell(
       onTap: () => context.push('/visits/${visit.id}'),
       borderRadius: BorderRadius.circular(16),
@@ -1451,7 +1451,7 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
                 ))
         : _elapsed;
     final running = visit.status == 'in_progress';
-    final status = visitStatusStyle(visit.status);
+    final status = visitStatusStyle(context, visit.status);
     return Scaffold(
       backgroundColor: NahbarColors.sand,
       appBar: AppBar(

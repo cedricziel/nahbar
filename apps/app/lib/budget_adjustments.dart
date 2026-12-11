@@ -85,14 +85,14 @@ class _BudgetAdjustmentsSectionState extends State<BudgetAdjustmentsSection> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const Divider(height: 24),
-        const Text('Übertrag und Fremdnutzung', style: AppText.label),
+        Text('Übertrag und Fremdnutzung', style: context.labelText),
         const SizedBox(height: 4),
         if (_loadError case final message?)
-          Text(message, style: AppText.small)
+          Text(message, style: context.smallText)
         else if (_adjustments.isEmpty)
-          const Text(
+          Text(
             'Kein Übertrag und keine Nutzung bei anderen Anbietern erfasst.',
-            style: AppText.small,
+            style: context.smallText,
           ),
         for (final a in _adjustments)
           Row(
@@ -103,12 +103,14 @@ class _BudgetAdjustmentsSectionState extends State<BudgetAdjustmentsSection> {
                   children: [
                     Text(
                       a.label,
-                      style: AppText.label.copyWith(color: NahbarColors.ink),
+                      style: context.labelText.copyWith(
+                        color: context.colors.ink,
+                      ),
                     ),
                     if (a.note.isNotEmpty)
                       Text(
                         a.note,
-                        style: AppText.small,
+                        style: context.smallText,
                         overflow: TextOverflow.ellipsis,
                       ),
                   ],
@@ -116,7 +118,7 @@ class _BudgetAdjustmentsSectionState extends State<BudgetAdjustmentsSection> {
               ),
               Text(
                 euro(a.amountCents, precise: true),
-                style: AppText.label.copyWith(color: NahbarColors.ink),
+                style: context.labelText.copyWith(color: context.colors.ink),
               ),
               if (canEdit)
                 IconButton(
@@ -232,7 +234,7 @@ class _AdjustmentDialogState extends State<_AdjustmentDialog>
                     'Übertrag.'
               : 'Budget, das bei einem anderen Anbieter abgerechnet wurde. '
                     'Es mindert das verfügbare Budget.',
-          style: AppText.small,
+          style: context.smallText,
         ),
         if (!_carryOver) ...[
           dropdownField<String>(
@@ -256,9 +258,9 @@ class _AdjustmentDialogState extends State<_AdjustmentDialog>
           keyboard: const TextInputType.numberWithOptions(decimal: true),
         ),
         textField(_note, 'Anbieter oder Notiz'),
-        const Text(
+        Text(
           'Bitte keine Gesundheitsdaten eintragen.',
-          style: AppText.small,
+          style: context.smallText,
         ),
       ],
     );

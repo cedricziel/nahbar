@@ -206,7 +206,10 @@ class _Axis extends StatelessWidget {
             width: hourWidth,
             child: SizedBox(
               key: Key('axis-$h'),
-              child: Text(h.toString().padLeft(2, '0'), style: AppText.small),
+              child: Text(
+                h.toString().padLeft(2, '0'),
+                style: context.smallText,
+              ),
             ),
           ),
       ],
@@ -248,8 +251,8 @@ class _Row extends StatelessWidget {
       key: Key('timeline-row-${row.id}'),
       margin: const EdgeInsets.only(top: AppSpacing.md),
       padding: const EdgeInsets.only(top: AppSpacing.sm),
-      decoration: const BoxDecoration(
-        border: Border(top: BorderSide(color: NahbarColors.border)),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: context.colors.border)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -273,15 +276,23 @@ class _Row extends StatelessWidget {
             ),
           ),
           const SizedBox(height: AppSpacing.xs),
-          _track('Arbeitstag', [...row.workPlan, ...row.workActual], slots: 2),
-          _track('Soll', row.plan),
-          _track('Ist', row.actual),
+          _track(context, 'Arbeitstag', [
+            ...row.workPlan,
+            ...row.workActual,
+          ], slots: 2),
+          _track(context, 'Soll', row.plan),
+          _track(context, 'Ist', row.actual),
         ],
       ),
     );
   }
 
-  Widget _track(String label, List<TimelineBar> bars, {int slots = 1}) {
+  Widget _track(
+    BuildContext context,
+    String label,
+    List<TimelineBar> bars, {
+    int slots = 1,
+  }) {
     final height = slots == 1 ? _trackHeight : _trackHeight * 0.9;
     final slotHeight = (height - 2) / slots;
     return SizedBox(
@@ -295,9 +306,9 @@ class _Row extends StatelessWidget {
                 for (var h = 0; h < hours; h++)
                   Container(
                     width: hourWidth,
-                    decoration: const BoxDecoration(
+                    decoration: BoxDecoration(
                       border: Border(
-                        left: BorderSide(color: NahbarColors.border),
+                        left: BorderSide(color: context.colors.border),
                       ),
                     ),
                   ),
@@ -323,9 +334,9 @@ class _Row extends StatelessWidget {
             width: _labelWidth,
             child: _pinned(
               Container(
-                color: NahbarColors.surface,
+                color: context.colors.surface,
                 alignment: Alignment.centerLeft,
-                child: Text(label, style: AppText.small),
+                child: Text(label, style: context.smallText),
               ),
             ),
           ),
@@ -345,22 +356,22 @@ class _BarBox extends StatelessWidget {
         bar.kind == TimelineBarKind.workPlan ||
         bar.kind == TimelineBarKind.workActual;
     final color = bar.muted
-        ? NahbarColors.border
+        ? context.colors.border
         : bar.highlighted
-        ? NahbarColors.amber
+        ? context.colors.amber
         : switch (bar.kind) {
-            TimelineBarKind.workPlan => NahbarColors.tealSoft,
-            TimelineBarKind.workActual => NahbarColors.green,
-            TimelineBarKind.plan => NahbarColors.blueSoft,
-            TimelineBarKind.actual => NahbarColors.teal,
+            TimelineBarKind.workPlan => context.colors.tealSoft,
+            TimelineBarKind.workActual => context.colors.green,
+            TimelineBarKind.plan => context.colors.blueSoft,
+            TimelineBarKind.actual => context.colors.teal,
           };
     final onColor =
         bar.muted ||
             bar.kind == TimelineBarKind.plan ||
             bar.kind == TimelineBarKind.workPlan
-        ? NahbarColors.ink
-        : Colors.white;
-    final text = bar.open ? NahbarColors.ink : onColor;
+        ? context.colors.ink
+        : context.colors.onAccent;
+    final text = bar.open ? context.colors.ink : onColor;
     return Tooltip(
       message: bar.tooltip.isEmpty ? bar.label : bar.tooltip,
       child: Material(
@@ -371,14 +382,14 @@ class _BarBox extends StatelessWidget {
               ? 'work-actual'
               : bar.kind.name}-${bar.id}',
         ),
-        color: bar.open ? NahbarColors.surface : color,
+        color: bar.open ? context.colors.surface : color,
         shape: RoundedRectangleBorder(
           borderRadius: AppRadius.sm,
           side: bar.open || work
               ? BorderSide(
                   color: bar.highlighted
-                      ? NahbarColors.amber
-                      : NahbarColors.teal,
+                      ? context.colors.amber
+                      : context.colors.teal,
                 )
               : BorderSide.none,
         ),
@@ -394,7 +405,7 @@ class _BarBox extends StatelessWidget {
                     Icons.warning_amber_rounded,
                     key: Key('deviation-${bar.id}'),
                     size: AppIconSize.sm,
-                    color: bar.open ? NahbarColors.amber : Colors.white,
+                    color: bar.open ? context.colors.amber : Colors.white,
                   ),
                 if (bar.reviewed)
                   Tooltip(
@@ -422,7 +433,7 @@ class _BarBox extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.clip,
                     softWrap: false,
-                    style: AppText.small.copyWith(color: text),
+                    style: context.smallText.copyWith(color: text),
                   ),
                 ),
               ],

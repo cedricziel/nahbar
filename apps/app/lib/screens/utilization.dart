@@ -222,45 +222,31 @@ class _UtilizationPageState extends State<UtilizationPage> {
             ),
           ],
           const SizedBox(height: 18),
-          Wrap(
-            spacing: 14,
-            runSpacing: 14,
-            children: [
-              SizedBox(
-                width: 250,
-                child: KpiCard(
-                  label: 'Soll-Stunden',
-                  value: hours(report?.totalTarget ?? 0),
-                  icon: Icons.flag_outlined,
-                  color: NahbarColors.muted,
-                ),
+          KpiGrid(
+            cards: [
+              KpiCard(
+                label: 'Soll-Stunden',
+                value: hours(report?.totalTarget ?? 0),
+                icon: Icons.flag_outlined,
+                color: NahbarColors.muted,
               ),
-              SizedBox(
-                width: 250,
-                child: KpiCard(
-                  label: 'Plan-Stunden',
-                  value: hours(report?.totalPlanned ?? 0),
-                  icon: Icons.event_available_outlined,
-                  color: NahbarColors.blue,
-                ),
+              KpiCard(
+                label: 'Plan-Stunden',
+                value: hours(report?.totalPlanned ?? 0),
+                icon: Icons.event_available_outlined,
+                color: NahbarColors.blue,
               ),
-              SizedBox(
-                width: 250,
-                child: KpiCard(
-                  label: 'Ist-Stunden',
-                  value: hours(report?.totalActual ?? 0),
-                  icon: Icons.timer_outlined,
-                  color: NahbarColors.teal,
-                ),
+              KpiCard(
+                label: 'Ist-Stunden',
+                value: hours(report?.totalActual ?? 0),
+                icon: Icons.timer_outlined,
+                color: NahbarColors.teal,
               ),
-              SizedBox(
-                width: 250,
-                child: KpiCard(
-                  label: 'Ø Auslastung',
-                  value: percent(report?.average ?? 0),
-                  icon: Icons.donut_large_outlined,
-                  color: NahbarColors.violet,
-                ),
+              KpiCard(
+                label: 'Ø Auslastung',
+                value: percent(report?.average ?? 0),
+                icon: Icons.donut_large_outlined,
+                color: NahbarColors.violet,
               ),
             ],
           ),

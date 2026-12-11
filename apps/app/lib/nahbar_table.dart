@@ -242,7 +242,7 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
 
   Widget _heading(NahbarTableColumn<T> column, {required bool compact}) {
     final label = compact ? column.fullLabel : column.label.toUpperCase();
-    final text = Text(label, style: AppText.label);
+    final text = Text(label, style: context.labelText);
     if (column.compare == null) return text;
     final active = _sortColumn == column;
     final direction = _ascending ? 'aufsteigend' : 'absteigend';
@@ -305,7 +305,7 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   if (column.label.isNotEmpty)
-                    Text(column.fullLabel, style: AppText.label),
+                    Text(column.fullLabel, style: context.labelText),
                   Align(
                     alignment: column.alignment,
                     child: column.cell(context, row),
@@ -355,7 +355,7 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
       children: [
         Text(widget.title, style: AppText.h3),
         if (widget.subtitle case final subtitle?)
-          Text(subtitle, style: AppText.small),
+          Text(subtitle, style: context.smallText),
         if (controls.isNotEmpty) ...[
           const SizedBox(height: AppSpacing.md),
           Wrap(
@@ -421,7 +421,7 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
       key: ValueKey('group-$group'),
       padding: const EdgeInsets.only(top: AppSpacing.sm),
       decoration: BoxDecoration(border: Border(bottom: _edge(context))),
-      child: Text(group, style: AppText.label),
+      child: Text(group, style: context.labelText),
     );
     final width = run.first.width;
     return width == null
@@ -463,7 +463,7 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
           for (final column in widget.columns)
             _cell(
               column,
-              Text(column.summary?.call(rows) ?? '', style: AppText.label),
+              Text(column.summary?.call(rows) ?? '', style: context.labelText),
             ),
         ],
       );
@@ -473,7 +473,7 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
       runSpacing: AppSpacing.xs,
       children: [
         for (final text in widget.summary(rows))
-          Text(text, style: AppText.label),
+          Text(text, style: context.labelText),
       ],
     );
   }

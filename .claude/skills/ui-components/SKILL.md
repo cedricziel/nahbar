@@ -40,7 +40,8 @@ and consolidate any copy into the shared implementation.
 | `NahbarTable` / `NahbarTableColumn`                 | `nahbar_table.dart`  | Sortable tables with filters, paging and CSV; the summary closes the card (bottom border and corners, pinned while rows scroll under it, below the last row of a short list; with a `footer` it ends the card in the scrolling content and the footer follows below the card); a `NahbarTableColumn.summary` puts a total under its column on wide layouts; set `group` on neighbouring columns for a heading band over them (narrow layouts prefix the label with it) |
 | `Cell`                                            | `widgets.dart`       | Flexible cell used by legacy layouts                         |
 | `MobileCard`                                       | `widgets.dart`       | List row for narrow layouts                                  |
-| `KpiCard`                                          | `widgets.dart`       | One statistic; `delta`/`footnote` are its variants, `warning` tints it as a warning and `onTap` makes it a link |
+| `KpiCard` / `KpiDelta` / `KpiLayout` / `KpiDirection` | `kpi.dart`          | One statistic. `icon` and `color` are optional (no icon, no tile); `KpiLayout.stacked` puts the tile above the value, `KpiLayout.compact` beside it with a smaller number (the grid picks it below the compact width); `info` adds an info icon with a tooltip behind the label; `delta` is a typed `KpiDelta` (text, `KpiDirection` up/down/flat, `goodWhenUp`, optional `comparison` as tooltip; green when good, rose when bad, muted when flat); `footnote`, `warning` tints it as a warning and `onTap` makes it a link |
+| `KpiGrid`                                          | `kpi.dart`           | Statistics in rows of equal height: four columns from `wideWidth`, three from `compactWidth`, else two (fewer when a card would get narrower than `KpiGrid.minCardWidth`); compact cards below `compactWidth`; a short last row keeps the column width |
 | `StatusChip`, `CareLevelChip`, `InvoiceStatusChip` | `widgets.dart`       | Status chips; `StatusChip.filter` for selectable filters, `StatusChip.fortnightly` for „alle 14 Tage“, `StatusChip.doubleStaffed(partnerName)` for „2 Kräfte · <Vorname>“, `StatusChip.partnerMissing` for „2. Kraft fehlt“, `StatusChip.unplanned` for „Ungeplant – Feiertag“ |
 | `QuickPickChips` / `QuickPick`                    | `widgets.dart`       | Tappable suggestions under a text field; a tap hands the pick to `onPick`, `QuickPick.appendTo(current)` adds its text behind a comma. The field of the carer's Besonderheit uses it |
 | `VisitBesonderheiten`                              | `screens/visit_besonderheiten.dart` | Read-only block with the office's and the carer's Besonderheit of a visit, each with author and time; the schedule's visit dialog uses it |
@@ -161,10 +162,20 @@ A table is done when it has the following features.
 
 ## Statistics
 
-Use `KpiCard` for every statistic. A new need (trend, progress, comparison) is a
-variant of `KpiCard` or a composition with `SoftProgress`, not a new card class
-and not a local `Container`. Keep grid gaps and card padding from the shared
-layout tokens so dashboards stay aligned.
+Use `KpiCard` for every statistic and lay several out with `KpiGrid`, never in
+a `Wrap` or a row of `SizedBox(width: …)`. The grid gives every card of a row
+the height of the tallest, picks the column count from the width it gets and
+renders compact cards below the compact width. A new need (trend, progress,
+comparison) is a variant of `KpiCard` or a composition with `SoftProgress`, not
+a new card class and not a local `Container`.
+
+- Pass `delta` only with a real comparison from the API; set `goodWhenUp:
+  false` where a falling number is good news (open invoices) and name the
+  comparison („ggü. Vormonat“) in `comparison`.
+- Put a definition in `info` (what „Auslastung“ counts), not something the
+  reader needs to understand the number.
+- A card that stands alone, such as a link above a schedule, may sit outside
+  a grid; `design_system_lint_test.dart` budgets those.
 
 ## Selects
 

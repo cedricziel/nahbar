@@ -9,12 +9,15 @@ import 'theme.dart';
 
 /// The colour of an absence kind in the calendars: `vacation`, `sick`,
 /// `other`, or `pending` for an open request.
-Color absenceKindColor(String kind) => switch (kind) {
-  'vacation' => NahbarColors.blue,
-  'pending' => NahbarColors.amber,
-  'sick' => NahbarColors.rose,
-  _ => NahbarColors.muted,
-};
+Color absenceKindColor(BuildContext context, String kind) {
+  final colors = context.colors;
+  return switch (kind) {
+    'vacation' => colors.blue,
+    'pending' => colors.amber,
+    'sick' => colors.rose,
+    _ => colors.muted,
+  };
+}
 
 const _dayWidth = 26.0;
 const _rowHeight = 30.0;
@@ -168,7 +171,7 @@ class _YearPlannerState extends State<YearPlanner> {
               ],
             ),
             const SizedBox(height: AppSpacing.md),
-            _plannerLegend(),
+            _plannerLegend(context),
           ],
         );
       },
@@ -180,9 +183,9 @@ class _YearPlannerState extends State<YearPlanner> {
     for (var i = 0; i < days; i++) {
       final day = DateTime(first.year, 1, 1 + i);
       if (widget.holiday(day) != null) {
-        yield (i, day, NahbarColors.amberSoft);
+        yield (i, day, context.colors.amberSoft);
       } else if (_isWeekend(day)) {
-        yield (i, day, NahbarColors.border.withValues(alpha: 0.55));
+        yield (i, day, context.colors.border.withValues(alpha: 0.55));
       }
     }
   }
@@ -192,14 +195,14 @@ class _YearPlannerState extends State<YearPlanner> {
     height: _rowHeight,
     alignment: Alignment.centerLeft,
     padding: const EdgeInsets.only(right: AppSpacing.sm),
-    decoration: const BoxDecoration(
-      border: Border(bottom: BorderSide(color: NahbarColors.border)),
+    decoration: BoxDecoration(
+      border: Border(bottom: BorderSide(color: context.colors.border)),
     ),
     child: Text(
       '${e.lastName}, ${e.firstName}',
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: AppText.small.copyWith(color: NahbarColors.ink),
+      style: context.smallText.copyWith(color: context.colors.ink),
     ),
   );
 
@@ -212,13 +215,13 @@ class _YearPlannerState extends State<YearPlanner> {
             width: DateTime(widget.year, month + 1, 0).day * _dayWidth,
             alignment: Alignment.centerLeft,
             padding: const EdgeInsets.only(left: AppSpacing.sm),
-            decoration: const BoxDecoration(
-              border: Border(left: BorderSide(color: NahbarColors.border)),
+            decoration: BoxDecoration(
+              border: Border(left: BorderSide(color: context.colors.border)),
             ),
             child: Text(
               monthNameDe(DateTime(widget.year, month)),
               maxLines: 1,
-              style: AppText.label,
+              style: context.labelText,
             ),
           ),
       ],
@@ -242,14 +245,16 @@ class _YearPlannerState extends State<YearPlanner> {
       width: _dayWidth,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        border: today ? Border.all(color: NahbarColors.teal, width: 1.5) : null,
+        border: today
+            ? Border.all(color: context.colors.teal, width: 1.5)
+            : null,
         borderRadius: today ? AppRadius.sm : null,
       ),
       child: Text(
         '${day.day}',
-        style: AppText.small.copyWith(
+        style: context.smallText.copyWith(
           fontWeight: today || holiday != null ? FontWeight.w800 : null,
-          color: holiday != null ? NahbarColors.amber : NahbarColors.muted,
+          color: holiday != null ? context.colors.amber : context.colors.muted,
         ),
       ),
     );
@@ -276,8 +281,8 @@ class _YearPlannerState extends State<YearPlanner> {
     return Container(
       key: ValueKey('planner-row-${e.id}'),
       height: _rowHeight,
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: NahbarColors.border)),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: context.colors.border)),
       ),
       child: Stack(children: marks),
     );
@@ -285,7 +290,7 @@ class _YearPlannerState extends State<YearPlanner> {
 
   Widget _mark(Employee e, Absence a, DateTime day, int index) {
     final pending = a.status == 'requested';
-    final color = absenceKindColor(a.type);
+    final color = absenceKindColor(context, a.type);
     final mark = Container(
       key: ValueKey('planner-mark-${e.id}-${apiDate(day)}'),
       margin: const EdgeInsets.symmetric(horizontal: 1.5, vertical: 1.5),
@@ -297,7 +302,9 @@ class _YearPlannerState extends State<YearPlanner> {
       ),
       child: Text(
         _letter(a.type),
-        style: AppText.label.copyWith(color: pending ? color : Colors.white),
+        style: context.labelText.copyWith(
+          color: pending ? color : context.colors.onAccent,
+        ),
       ),
     );
     final tap = widget.onOpen;
@@ -321,23 +328,23 @@ class _YearPlannerState extends State<YearPlanner> {
 }
 
 /// Legend of the planner's marks; `Legend` itself lives in `legend.dart`.
-Widget _plannerLegend() => Legend(
+Widget _plannerLegend(BuildContext context) => Legend(
   key: const Key('planner-legend'),
   entries: [
-    LegendEntry.badge('U', absenceKindColor('vacation'), 'Urlaub'),
-    LegendEntry.badge('K', absenceKindColor('sick'), 'Krank'),
-    LegendEntry.badge('S', absenceKindColor('other'), 'Sonstiges'),
+    LegendEntry.badge('U', absenceKindColor(context, 'vacation'), 'Urlaub'),
+    LegendEntry.badge('K', absenceKindColor(context, 'sick'), 'Krank'),
+    LegendEntry.badge('S', absenceKindColor(context, 'other'), 'Sonstiges'),
     LegendEntry.badge(
       'U',
-      absenceKindColor('pending'),
+      absenceKindColor(context, 'pending'),
       'Beantragt',
       outlined: true,
     ),
     LegendEntry.swatch(
-      NahbarColors.border.withValues(alpha: 0.55),
+      context.colors.border.withValues(alpha: 0.55),
       'Wochenende',
       large: true,
     ),
-    const LegendEntry.swatch(NahbarColors.amberSoft, 'Feiertag', large: true),
+    LegendEntry.swatch(context.colors.amberSoft, 'Feiertag', large: true),
   ],
 );
