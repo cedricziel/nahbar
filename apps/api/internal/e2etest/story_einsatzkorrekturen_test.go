@@ -264,9 +264,9 @@ func TestStoriesEinsatzkorrekturen(t *testing.T) {
 
 	// Story: einsatzkorrekturen: Gestrichener Einsatz bleibt sichtbar
 	t.Run("Gestrichener Einsatz bleibt sichtbar", func(t *testing.T) {
-		// 11:00, because the demo carer already has a series on the planning
-		// day at 09:00.
-		planned := w.plan(t, w.client(t)["id"].(string), w.petra.employeeID, "11:00", "12:00")
+		// 06:00, because the demo carer is a full-timer whose tours fill the
+		// planning day from 08:00 on.
+		planned := w.plan(t, w.client(t)["id"].(string), w.petra.employeeID, "06:00", "07:00")
 		w.publish(t, w.nicole)
 
 		w.office.must(t, http.StatusOK, "POST", "/api/v1/visits/"+planned["id"].(string)+"/cancel",
