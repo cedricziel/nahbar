@@ -24,12 +24,19 @@ List<String> _summary(List<Client> rows) => [
   'Ist ${hours(rows.fold(0.0, (sum, c) => sum + c.actualHours))}',
 ];
 
-List<NahbarTableColumn<Client>> _columns({bool grouped = false}) => [
+String _hoursTotal(List<Client> rows, double Function(Client) pick) =>
+    hours(rows.fold(0.0, (sum, c) => sum + pick(c)));
+
+List<NahbarTableColumn<Client>> _columns({
+  bool grouped = false,
+  bool totals = false,
+}) => [
   NahbarTableColumn(
     id: 'name',
     label: 'Name',
     compare: (a, b) => a.lastName.compareTo(b.lastName),
     cell: (_, client) => Text(client.name),
+    summary: totals ? (rows) => '${rows.length} Klienten' : null,
     flex: 2,
   ),
   NahbarTableColumn(
@@ -53,6 +60,7 @@ List<NahbarTableColumn<Client>> _columns({bool grouped = false}) => [
     group: grouped ? 'Stunden' : null,
     alignment: Alignment.centerRight,
     compare: (a, b) => a.plannedHours.compareTo(b.plannedHours),
+    summary: totals ? (rows) => _hoursTotal(rows, (c) => c.plannedHours) : null,
     cell: (_, client) => Text(hours(client.plannedHours)),
   ),
   NahbarTableColumn(
@@ -61,9 +69,16 @@ List<NahbarTableColumn<Client>> _columns({bool grouped = false}) => [
     group: grouped ? 'Stunden' : null,
     alignment: Alignment.centerRight,
     compare: (a, b) => a.actualHours.compareTo(b.actualHours),
+    summary: totals ? (rows) => _hoursTotal(rows, (c) => c.actualHours) : null,
     cell: (_, client) => Text(hours(client.actualHours)),
   ),
 ];
+
+/// Enough rows to scroll: the summary row stays at the bottom of the card.
+List<Client> _longList() {
+  final clients = demoClients();
+  return [for (var i = 0; i < 40; i++) clients[i % clients.length]];
+}
 
 Download _csv(List<Client> rows) => Download(
   name: 'klienten.csv',
@@ -79,6 +94,7 @@ Widget _table(
   BuildContext context, {
   List<Client>? rows,
   bool grouped = false,
+  bool totals = false,
   bool loading = false,
   LoadError? error,
   Map<String, String> initialFilters = const {},
@@ -87,7 +103,7 @@ Widget _table(
 }) => NahbarTable<Client>(
   title: 'Klienten',
   subtitle: 'Stand 07.12.2026',
-  columns: _columns(grouped: grouped),
+  columns: _columns(grouped: grouped, totals: totals),
   rows: rows ?? demoClients(),
   summary: _summary,
   empty: _empty,
@@ -107,6 +123,16 @@ WidgetbookComponent nahbarTable() => component('NahbarTable', [
     'absteigend sortiert',
     (context) =>
         _table(context, initialSort: 'planned', initialAscending: false),
+    scroll: false,
+  ),
+  useCase(
+    'Summen unter den Spalten',
+    (context) => _table(context, totals: true),
+    scroll: false,
+  ),
+  useCase(
+    'lange Liste',
+    (context) => _table(context, rows: _longList(), totals: true),
     scroll: false,
   ),
   useCase(

@@ -50,7 +50,11 @@ für Kunde, Pflegegrad, Kostenträger, Budget und Status.
   `pageFilter` kombiniert die Seitensuche mit den Spaltenfiltern.
 - `summary` und `export` erhalten alle gefilterten und sortierten Zeilen.
   Beim Scrollen gibt die Tabelle jeweils weitere 50 Zeilen frei. Die
-  Zusammenfassung bleibt am unteren Rand sichtbar.
+  Die Zusammenfassung schließt die Tabellenkarte ab (gleiche Kanten und
+  Einrückung wie die Zeilen) und bleibt am unteren Rand der Karte sichtbar.
+  Mit `NahbarTableColumn.summary` steht jede Summe unter ihrer Spalte; die
+  Liste `summary` gilt für schmale Bildschirme. Inhalt unter der Tabelle
+  (`footer`) folgt unterhalb der Karte und trennt Zeilen und Summe nie.
 - Setze die Tabelle in einen Bereich mit begrenzter Höhe. Auf schmalen
   Bildschirmen zeigt sie die Spalten als Karten. Übergib den
   `ExportButton` aus `headerBuilder` an den `PageHeader`.
