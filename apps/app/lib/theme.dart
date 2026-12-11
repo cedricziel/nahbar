@@ -1,4 +1,7 @@
 import 'package:flutter/foundation.dart';
+
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 class NahbarColors {
@@ -437,6 +440,22 @@ extension NahbarPaletteContext on BuildContext {
 
   /// Field and column labels in the muted colour of the active theme.
   TextStyle get labelText => AppText.label.copyWith(color: colors.muted);
+
+  /// A colour a person picked, such as an employee's colour, as text on the
+  /// surface of the active theme: unchanged when it reads there, otherwise
+  /// moved towards the ink until it reaches [minContrast].
+  Color legible(Color picked, {double minContrast = 4.5}) {
+    final palette = colors;
+    final surface = palette.surface.computeLuminance();
+    for (var step = 0; step <= 10; step++) {
+      final candidate = Color.lerp(picked, palette.ink, step / 10)!;
+      final text = candidate.computeLuminance();
+      final ratio =
+          (math.max(text, surface) + 0.05) / (math.min(text, surface) + 0.05);
+      if (ratio >= minContrast) return candidate;
+    }
+    return palette.ink;
+  }
 }
 
 /// Padding and gaps in logical pixels.
