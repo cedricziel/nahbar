@@ -15,6 +15,7 @@ const shownBy = {
   'SollIstRow': 'SollIstTable',
   'QuickPick': 'QuickPickChips',
   'CareSlotDraft': 'CareSlotList',
+  'EditableListItem': 'EditableList',
   'LegendEntry': 'Legend',
   'DropBar': 'PlanningBoard',
   'KpiDelta': 'KpiCard',

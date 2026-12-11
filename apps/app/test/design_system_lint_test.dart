@@ -149,6 +149,13 @@ const _rules = [
     ['lib/models.dart', 'lib/api_mapping.dart'],
   ),
   _Rule(
+    'hand-built move arrows (the sort indicator and the send button remain; KpiCard draws its delta arrow)',
+    r'Icons\.arrow_upward',
+    'EditableList from editable_list.dart for lists of named entries',
+    2,
+    ['lib/editable_list.dart', 'lib/kpi.dart'],
+  ),
+  _Rule(
     'tinted notice boxes',
     r'BoxDecoration\(\s*color: (?:NahbarColors|context\.colors)\.(amber|rose|teal|blue)Soft,\s*borderRadius',
     'WarningNotice with a NoticeTone from widgets.dart',
@@ -167,7 +174,7 @@ const _rules = [
     r'\b(FilledButton|OutlinedButton|TextButton|IconButton)'
         r'(\.(icon|filled|filledTonal|tonal|outlined))?\s*\(',
     'AppButton or AppIconButton from buttons.dart',
-    260,
+    255,
     ['lib/buttons.dart'],
   ),
   _Rule(
@@ -181,7 +188,7 @@ const _rules = [
     'static colour tokens',
     r'\bNahbarColors\.',
     'a role from context.colors (NahbarPalette in theme.dart)',
-    355,
+    354,
     ['lib/theme.dart'],
   ),
   _Rule(
@@ -243,6 +250,7 @@ const _componentHomes = [
   'lib/search_select.dart',
   'lib/date_time_fields.dart',
   'lib/filter_bar.dart',
+  'lib/editable_list.dart',
 ];
 
 int _count(_Rule rule) {

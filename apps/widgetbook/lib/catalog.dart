@@ -7,6 +7,7 @@ import 'use_cases/date_time_fields/date_field.dart';
 import 'use_cases/date_time_fields/time_field.dart';
 import 'use_cases/day_review_table/soll_ist_table.dart';
 import 'use_cases/day_timeline/day_timeline.dart';
+import 'use_cases/editable_list/editable_list.dart';
 import 'use_cases/filter_bar/filter_bar.dart';
 import 'use_cases/kpi/kpi_card.dart';
 import 'use_cases/kpi/kpi_grid.dart';
@@ -92,6 +93,7 @@ final List<WidgetbookNode> catalog = [
     filterSearchSelect(),
   ]),
   home('care_slot_list.dart', [careSlotList()]),
+  home('editable_list.dart', [editableList()]),
   home('day_timeline.dart', [dayTimeline()]),
   home('day_review_table.dart', [sollIstTable()]),
   home('utilization_chart.dart', [utilizationChart()]),
