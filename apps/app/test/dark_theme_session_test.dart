@@ -7,7 +7,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:nahbar/access.dart';
 import 'package:nahbar/app_state.dart';
 import 'package:nahbar/screens/shell.dart';
-import 'package:nahbar/screens/signature_dialog.dart';
+import 'package:nahbar/signature_dialog.dart';
 import 'package:nahbar/theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:signature/signature.dart';
