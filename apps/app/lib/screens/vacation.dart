@@ -11,6 +11,7 @@ import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import '../year_planner.dart';
+import 'form_dialog.dart';
 
 /// The two views of the vacation page.
 enum VacationView {
@@ -1344,17 +1345,10 @@ void showAbsenceDialog(BuildContext context, {Employee? employee}) {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                DropdownButtonFormField<String>(
-                  initialValue: type,
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Art'),
-                  items: [
-                    for (final entry in _absenceTypes.entries)
-                      DropdownMenuItem(
-                        value: entry.key,
-                        child: Text(entry.value),
-                      ),
-                  ],
+                dropdownField<String>(
+                  label: 'Art',
+                  value: type,
+                  options: _absenceTypes,
                   onChanged: saving
                       ? null
                       : (v) => setDialogState(() => type = v ?? type),

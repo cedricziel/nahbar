@@ -7,6 +7,7 @@ import '../app_state.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'form_dialog.dart';
 
 /// A file the user picked to upload.
 typedef PickedDocument = ({String name, Uint8List bytes});
@@ -144,14 +145,10 @@ class _KindDialogState extends State<_KindDialog> {
   @override
   Widget build(BuildContext context) => AlertDialog(
     title: const Text('Dokument hochladen'),
-    content: DropdownButtonFormField<String>(
-      initialValue: kind,
-      isExpanded: true,
-      decoration: const InputDecoration(labelText: 'Art'),
-      items: [
-        for (final entry in documentKinds.entries)
-          DropdownMenuItem(value: entry.key, child: Text(entry.value)),
-      ],
+    content: dropdownField<String>(
+      label: 'Art',
+      value: kind,
+      options: documentKinds,
       onChanged: (value) => setState(() => kind = value ?? kind),
     ),
     actions: [

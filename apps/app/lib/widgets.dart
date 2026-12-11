@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'api_client.dart';
 import 'app_state.dart';
 import 'buttons.dart';
+import 'care_proof_model.dart';
 import 'download.dart';
 import 'models.dart';
 import 'theme.dart';
@@ -567,6 +568,24 @@ class StatusChip extends StatelessWidget {
       selected = false,
       onSelected = null;
 
+  /// The state of a service proof: open, signed or released.
+  StatusChip.proof(ProofStatus status, {super.key})
+    : label = status.label,
+      color = null,
+      _role = switch (status) {
+        ProofStatus.open => _amber,
+        ProofStatus.signed => _green,
+        ProofStatus.locked => _blue,
+      },
+      soft = null,
+      _softRole = switch (status) {
+        ProofStatus.open => _amberSoft,
+        ProofStatus.signed => _greenSoft,
+        ProofStatus.locked => _blueSoft,
+      },
+      selected = false,
+      onSelected = null;
+
   static const unplannedLabel = 'Ungeplant – Feiertag';
 
   static const partnerMissingLabel = '2. Kraft fehlt';
@@ -583,7 +602,10 @@ class StatusChip extends StatelessWidget {
 
   static Color _blue(NahbarPalette colors) => colors.blue;
   static Color _amber(NahbarPalette colors) => colors.amber;
+  static Color _green(NahbarPalette colors) => colors.green;
   static Color _amberSoft(NahbarPalette colors) => colors.amberSoft;
+  static Color _greenSoft(NahbarPalette colors) => colors.greenSoft;
+  static Color _blueSoft(NahbarPalette colors) => colors.blueSoft;
 
   final String label;
 

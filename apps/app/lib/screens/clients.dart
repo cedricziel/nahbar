@@ -345,14 +345,10 @@ Future<void> downloadClientServiceProof(
     builder: (dialogContext) => StatefulBuilder(
       builder: (dialogContext, setState) => AlertDialog(
         title: const Text('Leistungsnachweis'),
-        content: DropdownButtonFormField<DateTime>(
-          initialValue: selected,
-          isExpanded: true,
-          decoration: const InputDecoration(labelText: 'Monat'),
-          items: [
-            for (final m in months)
-              DropdownMenuItem(value: m, child: Text(monthDe(m))),
-          ],
+        content: SearchSelect<DateTime>(
+          label: 'Monat',
+          value: selected,
+          options: {for (final m in months) m: monthDe(m)},
           onChanged: (m) => setState(() => selected = m ?? selected),
         ),
         actions: [
