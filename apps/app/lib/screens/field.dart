@@ -12,6 +12,7 @@ import '../api_client.dart' show ApiError;
 import '../api_mapping.dart' show apiDate;
 import '../app_state.dart';
 import '../capture.dart';
+import '../filter_bar.dart' show WeekStepper;
 import '../models.dart';
 import '../navigation.dart';
 import '../sign_out.dart';
@@ -84,6 +85,13 @@ enum FieldPage {
   final String path;
 }
 
+/// Below this width the field app fills the screen; from here on it is shown
+/// in a handset frame next to a short pitch, as a desktop preview.
+const _fieldPreviewWidth = 760.0;
+
+/// Smallest touch target a field action may have.
+const _minTapTarget = 48.0;
+
 class FieldShell extends StatelessWidget {
   const FieldShell({super.key, this.page = FieldPage.today, this.week});
 
@@ -104,43 +112,51 @@ class FieldShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFF0B3B36),
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final phone = Container(
-            width: constraints.maxWidth < 430 ? constraints.maxWidth : 430,
-            constraints: BoxConstraints(
-              maxHeight: constraints.maxHeight > 32
-                  ? constraints.maxHeight - 32
-                  : constraints.maxHeight,
-            ),
-            decoration: BoxDecoration(
-              color: NahbarColors.sand,
-              borderRadius: BorderRadius.circular(30),
-              border: Border.all(color: const Color(0xFF082B27), width: 8),
-              boxShadow: const [
-                BoxShadow(
-                  color: Colors.black26,
-                  blurRadius: 30,
-                  offset: Offset(0, 16),
-                ),
-              ],
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: _FieldContent(
-              index: page.index,
-              onIndex: (i) {
-                if (i != page.index) _open(context, FieldPage.values[i]);
-              },
-              week: week,
-              onWeek: (week) => _open(context, FieldPage.week, week: week),
-            ),
+    final colors = context.colors;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final content = _FieldContent(
+          index: page.index,
+          onIndex: (i) {
+            if (i != page.index) _open(context, FieldPage.values[i]);
+          },
+          week: week,
+          onWeek: (week) => _open(context, FieldPage.week, week: week),
+        );
+        // A phone gets the app itself, full-bleed; only a wide window shows
+        // the handset frame as a preview.
+        if (constraints.maxWidth < _fieldPreviewWidth) {
+          return Scaffold(
+            backgroundColor: colors.surface,
+            body: SafeArea(child: content),
           );
-          if (constraints.maxWidth < 760) {
-            return phone;
-          }
-          return Center(
+        }
+        final phone = Container(
+          key: const Key('field-preview-frame'),
+          width: 430,
+          constraints: BoxConstraints(
+            maxHeight: constraints.maxHeight > 32
+                ? constraints.maxHeight - 32
+                : constraints.maxHeight,
+          ),
+          decoration: BoxDecoration(
+            color: colors.sand,
+            borderRadius: BorderRadius.circular(30),
+            border: Border.all(color: colors.fieldFrameEdge, width: 8),
+            boxShadow: [
+              BoxShadow(
+                color: colors.shadow,
+                blurRadius: 30,
+                offset: const Offset(0, 16),
+              ),
+            ],
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: content,
+        );
+        return Scaffold(
+          backgroundColor: colors.fieldFrame,
+          body: Center(
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -185,7 +201,7 @@ class FieldShell extends StatelessWidget {
                             children: [
                               Icon(
                                 item.$2,
-                                color: const Color(0xFF9FE3D6),
+                                color: colors.tealSoft,
                                 size: AppIconSize.md,
                               ),
                               const SizedBox(width: 10),
@@ -221,9 +237,9 @@ class FieldShell extends StatelessWidget {
                 ),
               ],
             ),
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
   }
 }
@@ -642,15 +658,18 @@ class _FieldVisitCardState extends State<_FieldVisitCard> {
                 ),
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
-                  child: Wrap(
-                    alignment: WrapAlignment.end,
-                    spacing: 6,
-                    runSpacing: AppSpacing.xs,
-                    children: [
-                      if (visit.publishState == 'changed')
-                        const StatusChip('Geändert', NahbarColors.amber),
-                      StatusChip(label, color),
-                    ],
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: Wrap(
+                      alignment: WrapAlignment.end,
+                      spacing: AppSpacing.sm,
+                      runSpacing: AppSpacing.xs,
+                      children: [
+                        if (visit.publishState == 'changed')
+                          const StatusChip('Geändert', NahbarColors.amber),
+                        StatusChip(label, color),
+                      ],
+                    ),
                   ),
                 ),
               ],
@@ -714,7 +733,7 @@ class _FieldVisitCardState extends State<_FieldVisitCard> {
               ],
             ),
             if (_hasHints(visit)) _VisitHints(visit),
-            const SizedBox(height: 10),
+            const SizedBox(height: AppSpacing.sm),
             if (visit.status == 'planned' || visit.status == 'in_progress')
               SizedBox(
                 width: double.infinity,
@@ -764,6 +783,10 @@ class _FieldVisitCardState extends State<_FieldVisitCard> {
                   ),
                   TextButton(
                     onPressed: () => context.push('/visits/${visit.id}'),
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(_minTapTarget, _minTapTarget),
+                      tapTargetSize: MaterialTapTargetSize.padded,
+                    ),
                     child: const Text(
                       'Details',
                       style: TextStyle(fontSize: 10.5),
@@ -791,10 +814,6 @@ class _WeekTab extends StatefulWidget {
 class _WeekTabState extends State<_WeekTab> {
   late final _monday = widget.monday ?? AppState.currentMonday();
   bool _stale = false;
-
-  void _move(int weeks) => widget.onWeek(
-    DateTime(_monday.year, _monday.month, _monday.day + 7 * weeks),
-  );
 
   String get _title {
     final weeks = (_monday.difference(AppState.currentMonday()).inHours / 168)
@@ -871,16 +890,7 @@ class _WeekTabState extends State<_WeekTab> {
                   ),
                 ),
               ),
-              IconButton(
-                tooltip: 'Vorige Woche',
-                onPressed: () => _move(-1),
-                icon: const Icon(Icons.chevron_left),
-              ),
-              IconButton(
-                tooltip: 'Nächste Woche',
-                onPressed: () => _move(1),
-                icon: const Icon(Icons.chevron_right),
-              ),
+              WeekStepper(week: _monday, onChanged: widget.onWeek),
             ],
           ),
           const SizedBox(height: 2),
@@ -1550,27 +1560,31 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
                           ),
                         ),
                       ),
-                      const SizedBox(width: AppSpacing.sm),
-                      Expanded(
-                        child: FilledButton.icon(
-                          onPressed: _saving || visit.status != 'planned'
-                              ? null
-                              : () async {
-                                  setState(() => _saving = true);
-                                  await _checkIn(context, visit.id);
-                                  if (mounted) setState(() => _saving = false);
-                                },
-                          icon: Icon(
-                            running ? Icons.pause : Icons.play_arrow,
-                            size: AppIconSize.md,
-                          ),
-                          label: Text(running ? 'Läuft' : 'Einsatz starten'),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: Colors.white,
-                            foregroundColor: NahbarColors.teal,
+                      if (visit.status == 'planned') ...[
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: FilledButton.icon(
+                            onPressed: _saving
+                                ? null
+                                : () async {
+                                    setState(() => _saving = true);
+                                    await _checkIn(context, visit.id);
+                                    if (mounted) {
+                                      setState(() => _saving = false);
+                                    }
+                                  },
+                            icon: const Icon(
+                              Icons.play_arrow,
+                              size: AppIconSize.md,
+                            ),
+                            label: const Text('Einsatz starten'),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: Colors.white,
+                              foregroundColor: NahbarColors.teal,
+                            ),
                           ),
                         ),
-                      ),
+                      ],
                     ],
                   ),
                 ],

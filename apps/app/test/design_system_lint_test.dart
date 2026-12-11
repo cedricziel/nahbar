@@ -159,21 +159,21 @@ const _rules = [
     'colour literals',
     r'Color\(0x',
     'a role from context.colors (NahbarPalette in theme.dart)',
-    11,
+    8,
     ['lib/theme.dart'],
   ),
   _Rule(
     'static colour tokens',
     r'\bNahbarColors\.',
     'a role from context.colors (NahbarPalette in theme.dart)',
-    698,
+    697,
     ['lib/theme.dart'],
   ),
   _Rule(
     'material colour constants',
     r'(?<![A-Za-z_])Colors\.(?!transparent\b)',
     'a role from context.colors (NahbarPalette in theme.dart)',
-    101,
+    100,
     ['lib/theme.dart'],
   ),
   _Rule(
@@ -187,7 +187,7 @@ const _rules = [
     'breakpoint literals',
     r'(maxWidth|\.width) *[<>]=? *\d{3,}',
     'one shared breakpoint per layout change',
-    27,
+    25,
     [],
   ),
   _Rule(
