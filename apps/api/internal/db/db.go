@@ -32,6 +32,8 @@ func Open(ctx context.Context, url string) (*pgxpool.Pool, error) {
 	// CURRENT_DATE, ::date and date_trunc follow the session zone, so it is the
 	// service's zone and not the server's setting.
 	cfg.ConnConfig.RuntimeParams["timezone"] = zone.Name()
+	// A time.Time argument keeps its local day in a DATE column.
+	cfg.AfterConnect = registerLocalTimeArguments
 	cfg.MaxConns = 12
 	cfg.MinConns = 1
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
