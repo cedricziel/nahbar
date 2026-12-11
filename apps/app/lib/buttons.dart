@@ -27,6 +27,16 @@ enum _Kind { primary, secondary, tertiary }
 NahbarPalette _paletteOf(BuildContext context) =>
     Theme.of(context).extension<NahbarPalette>() ?? NahbarPalette.light;
 
+/// The colour of a label or glyph in [tone]; [normal] is the colour of the
+/// normal tone, which differs by kind.
+Color _toneColor(NahbarPalette colors, ButtonTone tone, Color normal) =>
+    switch (tone) {
+      ButtonTone.normal => normal,
+      ButtonTone.destructive => colors.rose,
+      ButtonTone.warning => colors.amber,
+      ButtonTone.onDark => colors.onSidebarStrong,
+    };
+
 /// A text button in one of three kinds: [AppButton.primary] (filled) for the
 /// one main action of a view or dialog, [AppButton.secondary] (outlined) for
 /// alternatives, [AppButton.tertiary] (text) for low emphasis and a dialog's
@@ -122,25 +132,12 @@ class AppButton extends StatelessWidget {
       _Kind.secondary => OutlinedButton(
         key: _buttonKey,
         onPressed: callback,
-        style: switch (tone) {
-          ButtonTone.normal => AppButtonStyles.outlined(metrics, colors),
-          ButtonTone.destructive => AppButtonStyles.outlined(
-            metrics,
-            colors,
-            foreground: colors.rose,
-          ),
-          ButtonTone.warning => AppButtonStyles.outlined(
-            metrics,
-            colors,
-            foreground: colors.amber,
-          ),
-          ButtonTone.onDark => AppButtonStyles.outlined(
-            metrics,
-            colors,
-            foreground: colors.onSidebarStrong,
-            line: colors.onSidebarFaint,
-          ),
-        },
+        style: AppButtonStyles.outlined(
+          metrics,
+          colors,
+          foreground: _toneColor(colors, tone, colors.ink),
+          line: tone == ButtonTone.onDark ? colors.onSidebarFaint : null,
+        ),
         child: content,
       ),
       _Kind.tertiary => TextButton(
@@ -149,12 +146,7 @@ class AppButton extends StatelessWidget {
         style: AppButtonStyles.text(
           metrics,
           colors,
-          foreground: switch (tone) {
-            ButtonTone.normal => colors.teal,
-            ButtonTone.destructive => colors.rose,
-            ButtonTone.warning => colors.amber,
-            ButtonTone.onDark => colors.onSidebarStrong,
-          },
+          foreground: _toneColor(colors, tone, colors.teal),
         ),
         child: content,
       ),
@@ -247,12 +239,9 @@ class AppIconButton extends StatelessWidget {
         onPressed: onPressed,
         icon: glyph,
         style: IconButton.styleFrom(
-          foregroundColor: switch (tone) {
-            ButtonTone.normal => null,
-            ButtonTone.destructive => colors.rose,
-            ButtonTone.warning => colors.amber,
-            ButtonTone.onDark => colors.onSidebarStrong,
-          },
+          foregroundColor: tone == ButtonTone.normal
+              ? null
+              : _toneColor(colors, tone, colors.ink),
           minimumSize: box,
           fixedSize: box,
           padding: EdgeInsets.zero,
