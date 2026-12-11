@@ -17,6 +17,10 @@ import 'widgets.dart';
 /// Columns of one group must all have a [width] or all use [flex].
 /// A [summary] puts a total under the column in the closing row of a wide
 /// table; a narrow layout keeps the flat list of [NahbarTable.summary].
+/// Cells read one default text style; [emphasis] marks the one primary column
+/// of a table (ink, semibold). A [numeric] column right-aligns its heading,
+/// cells and summary and sets figures of equal width, for amounts, kilometres,
+/// hours and counts. A cell that must not wrap uses [EllipsisText].
 class NahbarTableColumn<T> {
   const NahbarTableColumn({
     required this.id,
@@ -25,12 +29,24 @@ class NahbarTableColumn<T> {
     this.compare,
     this.filterValue,
     this.filterOptions,
-    this.alignment = Alignment.centerLeft,
+    this.alignment,
     this.width,
     this.flex = 1,
     this.group,
     this.summary,
+    this.numeric = false,
+    this.emphasis = false,
+    this.shortLabel,
   });
+
+  /// The trailing column of row actions: no heading, not sortable, and a fixed
+  /// [width] with the actions aligned at the start, so they begin at the same
+  /// x in every row. An action that is only an icon needs a tooltip.
+  factory NahbarTableColumn.actions({
+    String id = 'actions',
+    required double width,
+    required Widget Function(BuildContext, T) cell,
+  }) => NahbarTableColumn(id: id, label: '', width: width, cell: cell);
 
   final String id;
   final String label;
@@ -38,11 +54,28 @@ class NahbarTableColumn<T> {
   final Comparator<T>? compare;
   final String Function(T)? filterValue;
   final Map<String, String>? filterOptions;
-  final AlignmentGeometry alignment;
+
+  /// Defaults to the start, or to the end for a [numeric] column.
+  final AlignmentGeometry? alignment;
   final double? width;
   final int flex;
   final String? group;
   final String? Function(List<T> rows)? summary;
+  final bool numeric;
+  final bool emphasis;
+
+  /// Heading of a column too narrow for its [label], which the tooltip then
+  /// spells out.
+  final String? shortLabel;
+
+  AlignmentGeometry get cellAlignment =>
+      alignment ?? (numeric ? Alignment.centerRight : Alignment.centerLeft);
+
+  /// Text style of the cells, over the ink colour of the theme.
+  TextStyle textStyle(BuildContext context) =>
+      (emphasis ? AppText.cellEmphasis : AppText.cell)
+          .merge(numeric ? AppText.numeric : null)
+          .copyWith(color: context.colors.ink);
 
   /// The label with its group in front, for layouts without a heading band.
   String get fullLabel => group == null ? label : '$group · $label';
@@ -242,7 +275,12 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
 
   Widget _heading(NahbarTableColumn<T> column, {required bool compact}) {
     final label = compact ? column.fullLabel : column.label.toUpperCase();
-    final text = Text(label, style: context.labelText);
+    final text = EllipsisText(
+      label,
+      style: context.labelText,
+      shortText: compact ? null : column.shortLabel?.toUpperCase(),
+      tooltip: column.fullLabel,
+    );
     if (column.compare == null) return text;
     final active = _sortColumn == column;
     final direction = _ascending ? 'aufsteigend' : 'absteigend';
@@ -276,13 +314,34 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
     );
   }
 
+  bool _isLast(NahbarTableColumn<T> column) =>
+      identical(column, widget.columns.last);
+
+  /// One cell of a row. The gap to the next cell lies inside the cell, so a
+  /// heading band over several columns spans exactly their cells.
   Widget _cell(NahbarTableColumn<T> column, Widget child) {
-    final content = Align(alignment: column.alignment, child: child);
+    final gap = _isLast(column) ? 0.0 : AppTable.columnGap;
+    final content = Padding(
+      padding: EdgeInsetsDirectional.only(end: gap),
+      child: Align(alignment: column.cellAlignment, child: child),
+    );
     final width = column.width;
     return width == null
         ? Expanded(flex: column.flex, child: content)
-        : SizedBox(width: width, child: content);
+        : SizedBox(width: width + gap, child: content);
   }
+
+  Widget _cellContent(
+    NahbarTableColumn<T> column,
+    BuildContext context,
+    T row,
+  ) => DefaultTextStyle.merge(
+    style: column.textStyle(context),
+    maxLines: 1,
+    overflow: TextOverflow.ellipsis,
+    textAlign: column.numeric ? TextAlign.end : null,
+    child: column.cell(context, row),
+  );
 
   /// With [last], the divider under the row is left to the summary row.
   Widget _row(
@@ -307,8 +366,11 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
                   if (column.label.isNotEmpty)
                     Text(column.fullLabel, style: context.labelText),
                   Align(
-                    alignment: column.alignment,
-                    child: column.cell(context, row),
+                    alignment: Alignment.centerLeft,
+                    child: DefaultTextStyle.merge(
+                      style: column.textStyle(context),
+                      child: column.cell(context, row),
+                    ),
                   ),
                 ],
               ),
@@ -331,7 +393,7 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
           child: Row(
             children: [
               for (final column in widget.columns)
-                _cell(column, column.cell(context, row)),
+                _cell(column, _cellContent(column, context, row)),
             ],
           ),
         ),
@@ -403,25 +465,33 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
       children: [
         for (final run in runs)
           if (run.first.group case final group?)
-            _groupCell(run, group)
+            _groupCell(run, group, last: _isLast(run.last))
           else
             for (final column in run) _cell(column, const SizedBox.shrink()),
       ],
     );
   }
 
-  Widget _groupCell(List<NahbarTableColumn<T>> run, String group) {
+  Widget _groupCell(
+    List<NahbarTableColumn<T>> run,
+    String group, {
+    required bool last,
+  }) {
     assert(
       run.every(
         (column) => (column.width == null) == (run.first.width == null),
       ),
       'Columns of group "$group" mix a fixed width with flex',
     );
-    final label = Container(
-      key: ValueKey('group-$group'),
-      padding: const EdgeInsets.only(top: AppSpacing.sm),
-      decoration: BoxDecoration(border: Border(bottom: _edge(context))),
-      child: Text(group, style: context.labelText),
+    final gap = last ? 0.0 : AppTable.columnGap;
+    final label = Padding(
+      padding: EdgeInsetsDirectional.only(end: gap),
+      child: Container(
+        key: ValueKey('group-$group'),
+        padding: const EdgeInsets.only(top: AppSpacing.sm),
+        decoration: BoxDecoration(border: Border(bottom: _edge(context))),
+        child: EllipsisText(group, style: context.labelText),
+      ),
     );
     final width = run.first.width;
     return width == null
@@ -430,7 +500,10 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
             child: label,
           )
         : SizedBox(
-            width: run.fold<double>(0, (sum, column) => sum + column.width!),
+            width:
+                run.fold<double>(0, (sum, column) => sum + column.width!) +
+                AppTable.columnGap * (run.length - 1) +
+                gap,
             child: label,
           );
   }
@@ -463,7 +536,12 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
           for (final column in widget.columns)
             _cell(
               column,
-              Text(column.summary?.call(rows) ?? '', style: context.labelText),
+              EllipsisText(
+                column.summary?.call(rows) ?? '',
+                style: context.labelText.merge(
+                  column.numeric ? AppText.numeric : null,
+                ),
+              ),
             ),
         ],
       );

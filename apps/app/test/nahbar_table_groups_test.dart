@@ -72,7 +72,11 @@ void main() {
     expect(find.text('Woche A'), findsOne);
     expect(find.text('Woche B'), findsOne);
     expect(a.left, lessThanOrEqualTo(soll.left), reason: 'band starts at Soll');
-    expect(a.right, closeTo(b.left, 0.01), reason: 'bands abut');
+    expect(
+      b.left - a.right,
+      closeTo(AppTable.columnGap, 0.01),
+      reason: 'bands are a column gap apart',
+    );
     expect(b.left, lessThanOrEqualTo(sollB.left));
     expect(a.width, greaterThan(b.width), reason: 'two columns span wider');
     expect(find.text('SOLL'), findsNWidgets(2));
