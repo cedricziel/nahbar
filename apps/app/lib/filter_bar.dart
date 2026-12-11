@@ -248,17 +248,14 @@ class FilterDropdown extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       width: width,
+      height: AppControlHeight.filter,
       child: InputDecorator(
         decoration: InputDecoration(
           labelText: label,
           isDense: true,
           contentPadding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.md,
-            vertical: 6,
-          ),
-          border: OutlineInputBorder(
-            borderRadius: AppRadius.md,
-            borderSide: BorderSide(color: context.colors.border),
+            vertical: AppSpacing.sm,
           ),
         ),
         child: DropdownButtonHideUnderline(
@@ -266,7 +263,7 @@ class FilterDropdown extends StatelessWidget {
             isExpanded: true,
             isDense: true,
             value: options.containsKey(value) ? value : '',
-            style: TextStyle(fontSize: 13, color: context.colors.ink),
+            style: context.filterControlStyle,
             items: [
               const DropdownMenuItem(value: '', child: Text('Alle')),
               for (final entry in options.entries)
@@ -307,6 +304,7 @@ class FilterSearchSelect extends StatelessWidget {
   Widget build(BuildContext context) => SizedBox(
     width: width,
     child: SearchSelect<String>(
+      dense: true,
       label: label,
       value: options.containsKey(value) ? value : null,
       options: options,
@@ -490,7 +488,7 @@ class WeekPairStepper extends StatelessWidget {
       onNext: enabled ? () => onChanged(nextWeekPair(weekA)) : null,
       label:
           '${calendarWeekLabel(weekA)} und ${calendarWeekLabel(weekB)} · '
-          '${dateShort(weekA)} – ${dateShort(sunday)} ${sunday.year}',
+          '${dateRangeDe(weekA, sunday)}',
     );
   }
 }

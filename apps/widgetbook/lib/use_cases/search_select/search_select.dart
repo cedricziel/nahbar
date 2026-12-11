@@ -16,6 +16,7 @@ Widget _select({
   String? helperText,
   String? errorText,
   bool disabled = false,
+  bool dense = false,
   Widget Function(String)? optionBuilder,
 }) => Interactive<String?>(
   initial: initial,
@@ -28,6 +29,7 @@ Widget _select({
       clearLabel: clearLabel,
       helperText: helperText,
       errorText: errorText,
+      dense: dense,
       optionBuilder: optionBuilder,
     ),
   ),
@@ -43,6 +45,10 @@ WidgetbookComponent searchSelect() => component('SearchSelect', [
   useCase('mit Hinweis', (_) => _select(helperText: 'Tippen, um zu suchen')),
   useCase('mit Fehler', (_) => _select(errorText: 'Pflichtfeld')),
   useCase('gesperrt', (_) => _select(initial: annaBerger.id, disabled: true)),
+  useCase(
+    'dicht als Filter',
+    (_) => _select(initial: annaBerger.id, dense: true),
+  ),
   useCase(
     'eigene Optionsdarstellung',
     (_) => _select(

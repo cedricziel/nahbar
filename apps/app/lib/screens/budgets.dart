@@ -37,6 +37,8 @@ class _BudgetsPageState extends State<BudgetsPage> {
       id: 'client',
       label: 'Kunde',
       flex: 3,
+      emphasis: true,
+      summary: (rows) => kunden(rows.length),
       compare: (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
       cell: (context, c) => Row(
         children: [
@@ -46,14 +48,9 @@ class _BudgetsPageState extends State<BudgetsPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  c.name,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppText.label.copyWith(color: NahbarColors.ink),
-                ),
-                Text(
+                EllipsisText(c.name),
+                EllipsisText(
                   'geb. ${dateDe(c.birthDate)} · ${c.age} Jahre',
-                  overflow: TextOverflow.ellipsis,
                   style: AppText.small,
                 ),
               ],
@@ -71,35 +68,41 @@ class _BudgetsPageState extends State<BudgetsPage> {
     NahbarTableColumn(
       id: 'accrued',
       label: 'Anspruch',
+      numeric: true,
       compare: (a, b) =>
           a.account.accruedCents.compareTo(b.account.accruedCents),
-      cell: (context, c) => Text(euro(c.account.accruedCents)),
+      cell: (context, c) => EllipsisText(euro(c.account.accruedCents)),
     ),
     NahbarTableColumn(
       id: 'billed',
       label: 'Abgerechnet',
+      numeric: true,
       compare: (a, b) => a.account.billedCents.compareTo(b.account.billedCents),
-      cell: (context, c) => Text(euro(c.account.billedCents)),
+      cell: (context, c) => EllipsisText(euro(c.account.billedCents)),
     ),
     NahbarTableColumn(
       id: 'carryOver',
       label: 'Übertrag',
+      numeric: true,
       compare: (a, b) => a.account.carryOverRemainingCents.compareTo(
         b.account.carryOverRemainingCents,
       ),
       cell: (context, c) => Tooltip(
         message: c.account.carryOverNotice ?? 'Kein Übertrag',
-        child: Text(euro(c.account.carryOverRemainingCents)),
+        child: EllipsisText(euro(c.account.carryOverRemainingCents)),
       ),
     ),
     NahbarTableColumn(
       id: 'available',
       label: 'Verfügbar',
+      numeric: true,
+      summary: (rows) =>
+          euro(rows.fold(0, (sum, c) => sum + c.account.availableCents)),
       compare: (a, b) =>
           a.account.availableCents.compareTo(b.account.availableCents),
-      cell: (context, c) => Text(
+      cell: (context, c) => EllipsisText(
         euro(c.account.availableCents),
-        style: AppText.label.copyWith(color: _budgetColor(c)),
+        style: TextStyle(color: _budgetColor(c)),
       ),
     ),
     NahbarTableColumn(
@@ -119,10 +122,9 @@ class _BudgetsPageState extends State<BudgetsPage> {
           ),
           const SizedBox(width: AppSpacing.sm),
           Flexible(
-            child: Text(
+            child: EllipsisText(
               '${euro(c.usedCents)} · ${c.budgetPercent.toStringAsFixed(0)} %',
-              overflow: TextOverflow.ellipsis,
-              style: AppText.label.copyWith(color: _budgetColor(c)),
+              style: TextStyle(color: _budgetColor(c)),
             ),
           ),
         ],
@@ -131,6 +133,9 @@ class _BudgetsPageState extends State<BudgetsPage> {
     NahbarTableColumn(
       id: 'forecast',
       label: 'Prognose Jahresende',
+      shortLabel: 'Prognose',
+      numeric: true,
+      summary: (rows) => euroSigned(_forecastRest(rows)),
       compare: (a, b) => _restOf(a).compareTo(_restOf(b)),
       filterValue: (c) => switch (c.account.forecast) {
         null => 'none',
@@ -143,32 +148,31 @@ class _BudgetsPageState extends State<BudgetsPage> {
         'none': 'ohne Prognose',
       },
       cell: (context, c) => switch (c.account.forecast) {
-        null => const Text('–'),
-        final f => Text(
+        null => const EllipsisText('–'),
+        final f => EllipsisText(
           euroSigned(f.restCents),
-          style: AppText.label.copyWith(
-            color: f.falls ? NahbarColors.rose : NahbarColors.ink,
-          ),
+          style: f.falls ? TextStyle(color: context.colors.rose) : null,
         ),
       },
     ),
     NahbarTableColumn(
       id: 'exhaustedOn',
       label: 'ausgeschöpft am',
+      summary: (rows) => '${_shortForecasts(rows)} reichen nicht',
       compare: (a, b) => _exhaustedOf(a).compareTo(_exhaustedOf(b)),
-      cell: (context, c) => Text(switch (c.account.forecast?.exhaustedOn) {
-        final day? => dateDe(day),
-        null => '–',
-      }),
+      cell: (context, c) =>
+          EllipsisText(switch (c.account.forecast?.exhaustedOn) {
+            final day? => dateDe(day),
+            null => '–',
+          }),
     ),
     NahbarTableColumn(
       id: 'status',
       label: 'Status',
       cell: (context, c) => StatusChip(c.budgetLabel, _budgetColor(c)),
     ),
-    NahbarTableColumn(
+    NahbarTableColumn.actions(
       id: 'release',
-      label: '',
       width: 90,
       cell: (context, c) => _ReleaseButton(client: c, state: _state),
     ),
@@ -383,19 +387,23 @@ class _BudgetsPageState extends State<BudgetsPage> {
     },
   );
 
-  List<String> _summary(List<Client> rows) {
-    final forecasts = [
-      for (final c in rows)
-        if (c.account.forecast case final f?) f,
-    ];
-    final short = forecasts.where((f) => f.falls).length;
-    return [
-      kunden(rows.length),
-      'Verfügbar: ${euro(rows.fold<int>(0, (s, c) => s + c.account.availableCents))}',
-      'Prognose Jahresende: ${euroSigned(forecasts.fold<int>(0, (s, f) => s + f.restCents))}',
-      '$short reichen nicht bis Jahresende',
-    ];
-  }
+  static Iterable<BudgetForecast> _forecasts(List<Client> rows) => [
+    for (final c in rows)
+      if (c.account.forecast case final f?) f,
+  ];
+
+  static int _forecastRest(List<Client> rows) =>
+      _forecasts(rows).fold(0, (sum, f) => sum + f.restCents);
+
+  static int _shortForecasts(List<Client> rows) =>
+      _forecasts(rows).where((f) => f.falls).length;
+
+  List<String> _summary(List<Client> rows) => [
+    kunden(rows.length),
+    'Verfügbar: ${euro(rows.fold<int>(0, (s, c) => s + c.account.availableCents))}',
+    'Prognose Jahresende: ${euroSigned(_forecastRest(rows))}',
+    '${_shortForecasts(rows)} reichen nicht bis Jahresende',
+  ];
 
   void _showRelease(BuildContext context) {
     final clients = _state.clients.where((c) => c.status == 'active').toList();

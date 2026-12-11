@@ -458,7 +458,8 @@ class _StatementTable extends StatelessWidget {
       NahbarTableColumn(
         id: 'employee',
         label: 'Name',
-        flex: 2,
+        flex: 6,
+        emphasis: true,
         summary: _countText,
         compare: (a, b) => a.employeeName.compareTo(b.employeeName),
         filterValue: (s) => s.employeeName,
@@ -471,13 +472,7 @@ class _StatementTable extends StatelessWidget {
                 color: _statusColor(s.status),
               ),
               const SizedBox(width: AppSpacing.sm),
-              Flexible(
-                child: Text(
-                  s.employeeName,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppText.body.copyWith(fontWeight: FontWeight.w600),
-                ),
-              ),
+              Flexible(child: EllipsisText(s.employeeName)),
             ],
           );
         },
@@ -485,30 +480,33 @@ class _StatementTable extends StatelessWidget {
       NahbarTableColumn(
         id: 'period',
         label: 'Zeitraum',
+        flex: 4,
         compare: (a, b) =>
             (a.month ?? DateTime(0)).compareTo(b.month ?? DateTime(0)),
-        cell: (context, s) => Text(s.period, style: AppText.small),
+        cell: (context, s) => EllipsisText(s.period),
       ),
       NahbarTableColumn(
         id: 'km',
         label: 'Kilometer',
+        flex: 3,
+        numeric: true,
         summary: _kmTotal,
         compare: (a, b) => a.km.compareTo(b.km),
-        cell: (context, s) => Text(_kmText(s.km), style: AppText.small),
+        cell: (context, s) => EllipsisText(_kmText(s.km)),
       ),
       NahbarTableColumn(
         id: 'amount',
         label: 'Betrag',
+        flex: 3,
+        numeric: true,
         summary: _amountTotal,
         compare: (a, b) => a.amountCents.compareTo(b.amountCents),
-        cell: (context, s) => Text(
-          euro(s.amountCents),
-          style: AppText.body.copyWith(fontWeight: FontWeight.w700),
-        ),
+        cell: (context, s) => EllipsisText(euro(s.amountCents)),
       ),
       NahbarTableColumn(
         id: 'status',
         label: 'Status',
+        width: 100,
         compare: (a, b) => a.statusLabel.compareTo(b.statusLabel),
         filterValue: (s) => s.status,
         filterOptions: const {
@@ -522,6 +520,7 @@ class _StatementTable extends StatelessWidget {
       NahbarTableColumn(
         id: 'signature',
         label: 'Unterschrift',
+        width: 132,
         compare: (a, b) => a.signatureLabel.compareTo(b.signatureLabel),
         filterValue: (s) => s.signatureState,
         filterOptions: const {
@@ -532,10 +531,8 @@ class _StatementTable extends StatelessWidget {
             ? const Text('—', style: AppText.small)
             : StatusChip(s.signatureLabel, _signatureColor(s.signatureState)),
       ),
-      NahbarTableColumn(
-        id: 'actions',
-        label: '',
-        flex: 3,
+      NahbarTableColumn.actions(
+        width: 216,
         cell: (context, s) => _StatementActions(statement: s, state: state),
       ),
     ],

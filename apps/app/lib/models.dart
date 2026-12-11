@@ -22,6 +22,7 @@ final _euro2 = NumberFormat.currency(
 );
 final _date = DateFormat('dd.MM.yyyy', 'de_DE');
 final _dateShort = DateFormat('dd.MM.', 'de_DE');
+final _day = DateFormat('dd.', 'de_DE');
 final _month = DateFormat('MMMM yyyy', 'de_DE');
 final _monthName = DateFormat('MMMM', 'de_DE');
 final _weekday = DateFormat('EEEE', 'de_DE');
@@ -38,6 +39,19 @@ String einsaetze(int n) => n == 1 ? '1 Einsatz' : '$n Einsätze';
 /// Counts clients in German: "1 Kunde", "2 Kunden".
 String kunden(int n) => n == 1 ? '1 Kunde' : '$n Kunden';
 String dateShort(DateTime d) => _dateShort.format(d);
+
+/// A span of days with the year once: "01.–30.11.2026" within a month,
+/// "30.11.–06.12.2026" within a year, "30.12.2026 – 05.01.2027" across years.
+String dateRangeDe(DateTime start, DateTime end) {
+  if (start.year != end.year) return '${dateDe(start)} – ${dateDe(end)}';
+  if (start.month != end.month) {
+    return '${dateShort(start)}–${dateDe(end)}';
+  }
+  return start.day == end.day
+      ? dateDe(end)
+      : '${_day.format(start)}–${dateDe(end)}';
+}
+
 String monthDe(DateTime d) => _month.format(d);
 
 /// The month's name alone, "März".

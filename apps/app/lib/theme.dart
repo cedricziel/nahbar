@@ -503,6 +503,12 @@ extension PageInsets on BuildContext {
   EdgeInsets get pagePadding => EdgeInsets.all(pageGutter);
 }
 
+extension FilterControlStyle on BuildContext {
+  /// The theme's body text in the one label style of a filter row's controls.
+  TextStyle get filterControlStyle =>
+      Theme.of(this).textTheme.bodyMedium!.merge(AppText.filterControl);
+}
+
 /// Padding and gaps in logical pixels.
 abstract final class AppSpacing {
   static const xs = 4.0;
@@ -511,6 +517,12 @@ abstract final class AppSpacing {
   static const lg = 16.0;
   static const xl = 24.0;
   static const xxl = 32.0;
+}
+
+/// Layout of the cells of a table.
+abstract final class AppTable {
+  /// Space between neighbouring cells in the headings, the rows and the summary.
+  static const columnGap = AppSpacing.md;
 }
 
 /// Viewport width below which a layout folds away its secondary sections.
@@ -560,6 +572,9 @@ abstract final class AppIconSize {
 abstract final class AppControlHeight {
   /// A segmented switch between views of one page.
   static const viewSwitch = 40.0;
+
+  /// Filter selects, filter chips and the export button of a filter row.
+  static const filter = 40.0;
 }
 
 /// Measurements of one button size: the height floor, the side padding of a
@@ -812,6 +827,26 @@ class AppText {
   static const infoValue = TextStyle(
     fontSize: 13.5,
     fontWeight: FontWeight.w600,
+  );
+
+  /// The one label style of the controls in a filter row.
+  static const filterControl = TextStyle(
+    fontSize: 13,
+    fontWeight: FontWeight.w500,
+  );
+
+  /// Default text of a table cell; the column's [emphasis] makes it semibold.
+  static const cell = body;
+  static const cellEmphasis = TextStyle(
+    fontSize: 14,
+    fontWeight: FontWeight.w600,
+    height: 1.45,
+  );
+
+  /// Digits of equal width, so figures in a column line up. Merge it into the
+  /// style of numbers.
+  static const numeric = TextStyle(
+    fontFeatures: [FontFeature.tabularFigures()],
   );
   static const small = TextStyle(
     fontSize: 12.5,
