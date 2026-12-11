@@ -284,20 +284,10 @@ class _TravelPageState extends State<TravelPage> {
                       setDialogState(() => employee = v ?? employee),
                 ),
                 const SizedBox(height: 10),
-                DropdownButtonFormField<DateTime>(
-                  isExpanded: true,
-                  initialValue: month,
-                  decoration: const InputDecoration(labelText: 'Monat'),
-                  items: [
-                    for (final m in months)
-                      DropdownMenuItem(
-                        value: m,
-                        child: Text(
-                          monthDe(m),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                  ],
+                SearchSelect<DateTime>(
+                  label: 'Monat',
+                  value: month,
+                  options: {for (final m in months) m: monthDe(m)},
                   onChanged: (v) => setDialogState(() => month = v ?? month),
                 ),
               ],
