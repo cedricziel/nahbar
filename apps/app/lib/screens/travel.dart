@@ -286,7 +286,8 @@ void _correct(BuildContext context, Trip trip, AppState state) =>
       builder: (_) => TripCorrectionDialog(trip: trip, state: state),
     );
 
-String _tripCount(List<Trip> rows) => '${rows.length} Fahrten';
+String _tripCount(List<Trip> rows) =>
+    rows.length == 1 ? '1 Fahrt' : '${rows.length} Fahrten';
 
 String _tripKmTotal(List<Trip> rows) =>
     _kmText(rows.fold<double>(0, (sum, t) => sum + t.km));
@@ -406,10 +407,10 @@ class _TripTable extends StatelessWidget {
           id: 'trip-actions',
           label: '',
           width: 120,
-          cell: (context, t) => TextButton(
+          cell: (context, t) => AppButton.tertiary(
+            label: 'Korrigieren',
+            size: ButtonSize.small,
             onPressed: () => _correct(context, t, state),
-            style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
-            child: const Text('Korrigieren'),
           ),
         ),
     ],

@@ -143,7 +143,7 @@ void main() {
 
         await pickFilter(tester, 'Quelle', 'Routing');
         expect(kilometres(tester), ['4,2 km', '4,2 km']);
-        expect(inTable(find.text('1 Fahrten')), findsOneWidget);
+        expect(inTable(find.text('1 Fahrt')), findsOneWidget);
         expect(inTable(find.text('Quelle: Routing')), findsOneWidget);
 
         await pickFilter(tester, 'Status', 'Prüfen');
