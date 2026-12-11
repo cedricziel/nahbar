@@ -143,7 +143,9 @@ void main() {
         await tester.pumpAndSettle();
 
         for (final (label, option) in scenario.choices()) {
-          final field = find.widgetWithText(TextField, label);
+          // The dialog is the topmost route; a page behind it may carry a
+          // filter of the same name.
+          final field = find.widgetWithText(TextField, label).last;
           await searchAndSelect(
             tester,
             field,
