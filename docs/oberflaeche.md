@@ -78,7 +78,7 @@ für Kunde, Pflegegrad, Kostenträger, Budget und Status.
 - Verwende `StatusChip.filter` für einen umschaltbaren Filter. Übergib den
   Auswahlzustand als `selected` und aktualisiere ihn in `onSelected`.
 - Filter über einer Tabelle (`FilterDropdown`, `FilterSearchSelect`,
-  `StatusChip.filter`, `ExportButton(compact: true)`) sind gleich hoch
+  `StatusChip.filter`) sind gleich hoch wie der Export-Button
   (`AppControlHeight.filter`) und haben dieselbe Schrift.
 - Zeige einen Zeitraum mit `dateRangeDe`, zum Beispiel „01.–30.11.2026“. Das
   Jahr steht immer dabei.

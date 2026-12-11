@@ -94,7 +94,14 @@ void main() {
         'search select': find.byType(FilterSearchSelect),
         'column search select': find.byType(SearchSelect<String>).last,
         'dropdown': find.byType(FilterDropdown),
-        'export': find.byType(ExportButton),
+        // The button's tap target is padded to 48 on touch platforms; its
+        // painted surface is the Material inside.
+        'export': find
+            .descendant(
+              of: find.byType(ExportButton),
+              matching: find.byType(Material),
+            )
+            .first,
       };
       for (final MapEntry(key: name, value: finder) in controls.entries) {
         expect(finder, findsWidgets, reason: name);
