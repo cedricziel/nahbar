@@ -22,6 +22,11 @@ enum ButtonTone { normal, destructive, warning, onDark }
 
 enum _Kind { primary, secondary, tertiary }
 
+/// The roles of the active theme. A button under a plain `MaterialApp`, which
+/// has no palette extension, takes the light roles instead of failing.
+NahbarPalette _paletteOf(BuildContext context) =>
+    Theme.of(context).extension<NahbarPalette>() ?? NahbarPalette.light;
+
 /// A text button in one of three kinds: [AppButton.primary] (filled) for the
 /// one main action of a view or dialog, [AppButton.secondary] (outlined) for
 /// alternatives, [AppButton.tertiary] (text) for low emphasis and a dialog's
@@ -86,7 +91,7 @@ class AppButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final metrics = size.metrics;
-    final colors = context.colors;
+    final colors = _paletteOf(context);
     final callback = busy ? null : onPressed;
     final content = _content(metrics);
     final button = switch (_kind) {
@@ -232,7 +237,7 @@ class AppIconButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final metrics = size.metrics;
-    final colors = context.colors;
+    final colors = _paletteOf(context);
     final glyph = Icon(icon, size: metrics.glyphSize);
     final box = Size.square(metrics.minHeight);
     if (!filled) {

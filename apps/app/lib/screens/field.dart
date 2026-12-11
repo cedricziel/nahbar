@@ -1535,7 +1535,7 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
                       const SizedBox(width: AppSpacing.sm),
                       Expanded(
                         child: AppButton.primary(
-                          onPressed: visit.status != 'planned'
+                          onPressed: _saving || visit.status != 'planned'
                               ? null
                               : () async {
                                   setState(() => _saving = true);
@@ -1545,7 +1545,6 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
                           icon: running ? Icons.pause : Icons.play_arrow,
                           label: running ? 'Läuft' : 'Einsatz starten',
                           tone: ButtonTone.onDark,
-                          busy: _saving,
                         ),
                       ),
                     ],
@@ -1714,7 +1713,8 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
             const SizedBox(height: AppSpacing.lg),
             AppButton.primary(
               onPressed:
-                  _busy ||
+                  _saving ||
+                      _busy ||
                       _busy ||
                       _recording ||
                       (appState.connected
@@ -1782,7 +1782,6 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
                   ? 'Bereits abgeschlossen'
                   : 'Einsatz abschließen',
               size: ButtonSize.large,
-              busy: _saving,
               expand: true,
             ),
             const SizedBox(height: AppSpacing.sm),
