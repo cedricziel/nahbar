@@ -4,6 +4,7 @@ import '../api_client.dart';
 import '../app_state.dart';
 import '../models.dart';
 import '../search_select.dart';
+import '../buttons.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'care_demand_dialog.dart';
@@ -170,11 +171,12 @@ class _ClientDialogState extends State<ClientDialog>
         if (places.length == 1 && current.isNotEmpty && !fits)
           Align(
             alignment: Alignment.centerLeft,
-            child: TextButton(
+            child: AppButton.tertiary(
               onPressed: () => setState(() {
                 city.text = filledCity = places.single;
               }),
-              child: Text('Zur Postleitzahl gehört: ${places.single}'),
+              label: 'Zur Postleitzahl gehört: ${places.single}',
+              size: ButtonSize.small,
             ),
           ),
       ],
@@ -517,10 +519,10 @@ class _ClientDialogState extends State<ClientDialog>
           ),
         Align(
           alignment: Alignment.centerLeft,
-          child: TextButton.icon(
+          child: AppButton.tertiary(
             onPressed: () => setState(() => contacts.add(_ContactDraft())),
-            icon: const Icon(Icons.add, size: 16),
-            label: const Text('Kontakt hinzufügen'),
+            icon: Icons.add,
+            label: 'Kontakt hinzufügen',
           ),
         ),
         TextField(
@@ -599,10 +601,12 @@ class _ContactForm extends StatelessWidget {
             ),
             Align(
               alignment: Alignment.centerRight,
-              child: TextButton.icon(
+              child: AppButton.tertiary(
                 onPressed: onRemove,
-                icon: const Icon(Icons.delete_outline, size: 16),
-                label: const Text('Entfernen'),
+                icon: Icons.delete_outline,
+                label: 'Entfernen',
+                size: ButtonSize.small,
+                tone: ButtonTone.destructive,
               ),
             ),
           ],

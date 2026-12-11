@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../app_state.dart';
 import '../models.dart';
+import '../buttons.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
@@ -202,10 +203,10 @@ class _ClientPhotoDialogState extends State<_ClientPhotoDialog> {
               style: AppText.small,
             ),
             const SizedBox(height: AppSpacing.md),
-            OutlinedButton.icon(
+            AppButton.secondary(
               onPressed: _busy ? null : _choose,
-              icon: const Icon(Icons.image_outlined, size: AppIconSize.sm),
-              label: Text(file == null ? 'Foto auswählen' : 'Anderes Foto'),
+              icon: Icons.image_outlined,
+              label: file == null ? 'Foto auswählen' : 'Anderes Foto',
             ),
             if (file != null) ...[
               const SizedBox(height: AppSpacing.sm),
@@ -229,15 +230,16 @@ class _ClientPhotoDialogState extends State<_ClientPhotoDialog> {
       ),
       actions: [
         if (_client.hasPhoto)
-          TextButton(
+          AppButton.tertiary(
             onPressed: _busy ? null : _remove,
-            child: const Text('Foto entfernen'),
+            label: 'Foto entfernen',
+            tone: ButtonTone.destructive,
           ),
-        TextButton(
+        AppButton.tertiary(
           onPressed: _busy ? null : () => Navigator.pop(context),
-          child: const Text('Abbrechen'),
+          label: 'Abbrechen',
         ),
-        FilledButton(
+        AppButton.primary(
           onPressed: file == null || !_consent || _busy
               ? null
               : () => _run(
@@ -248,7 +250,7 @@ class _ClientPhotoDialogState extends State<_ClientPhotoDialog> {
                   ),
                   'Foto gespeichert.',
                 ),
-          child: const Text('Speichern'),
+          label: 'Speichern',
         ),
       ],
     );
