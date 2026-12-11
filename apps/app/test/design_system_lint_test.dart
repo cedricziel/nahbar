@@ -174,7 +174,7 @@ const _rules = [
     r'\b(FilledButton|OutlinedButton|TextButton|IconButton)'
         r'(\.(icon|filled|filledTonal|tonal|outlined))?\s*\(',
     'AppButton or AppIconButton from buttons.dart',
-    255,
+    239,
     ['lib/buttons.dart'],
   ),
   _Rule(
@@ -237,7 +237,7 @@ const _rules = [
         r'\s*size\s*:\s*'
         '$_numericArgument',
     'an AppIconSize token from theme.dart',
-    80,
+    77,
     [],
   ),
 ];

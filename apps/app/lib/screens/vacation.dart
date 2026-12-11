@@ -140,10 +140,10 @@ class _VacationPageState extends State<VacationPage> {
                 onPressed: () => run(() => appState.rejectAbsence(a.id)),
                 tone: ButtonTone.destructive,
               ),
-              FilledButton(
+              AppButton.primary(
                 key: const Key('planner-approve'),
+                label: 'Genehmigen',
                 onPressed: () => run(() => appState.approveAbsence(a.id)),
-                child: const Text('Genehmigen'),
               ),
             ],
             if (cancel)
@@ -153,9 +153,9 @@ class _VacationPageState extends State<VacationPage> {
                 onPressed: () => run(() => appState.cancelAbsence(a.id)),
                 tone: ButtonTone.destructive,
               ),
-            TextButton(
+            AppButton.tertiary(
+              label: 'Schließen',
               onPressed: () => Navigator.pop(dialog),
-              child: const Text('Schließen'),
             ),
           ],
         );
@@ -213,22 +213,25 @@ class _VacationPageState extends State<VacationPage> {
           action: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              IconButton(
+              AppIconButton(
                 key: const Key('year-prev'),
+                icon: Icons.chevron_left,
                 tooltip: 'Vorheriges Jahr',
                 onPressed: () => _show(_view, _year - 1),
-                icon: const Icon(Icons.chevron_left, size: AppIconSize.md),
+                size: ButtonSize.small,
               ),
-              TextButton(
+              AppButton.tertiary(
                 key: const Key('year-today'),
+                label: 'Dieses Jahr',
                 onPressed: () => _show(_view, _today.year),
-                child: const Text('Dieses Jahr'),
+                size: ButtonSize.small,
               ),
-              IconButton(
+              AppIconButton(
                 key: const Key('year-next'),
+                icon: Icons.chevron_right,
                 tooltip: 'Nächstes Jahr',
                 onPressed: () => _show(_view, _year + 1),
-                icon: const Icon(Icons.chevron_right, size: AppIconSize.md),
+                size: ButtonSize.small,
               ),
             ],
           ),
@@ -275,18 +278,18 @@ class _VacationPageState extends State<VacationPage> {
                 '${pending.length} offene Anträge · ${approved.length} genehmigte Abwesenheiten',
             actions: [
               _viewSwitch(),
-              OutlinedButton.icon(
+              AppButton.secondary(
+                label: 'Kalender',
                 onPressed: () => Scrollable.ensureVisible(
                   _calendarKey.currentContext!,
                   duration: const Duration(milliseconds: 300),
                 ),
-                icon: const Icon(Icons.event_note_outlined, size: 16),
-                label: const Text('Kalender'),
+                icon: Icons.event_note_outlined,
               ),
-              FilledButton.icon(
+              AppButton.primary(
+                label: 'Abwesenheit erfassen',
                 onPressed: () => showAbsenceDialog(context),
-                icon: const Icon(Icons.add, size: 18),
-                label: const Text('Abwesenheit erfassen'),
+                icon: Icons.add,
               ),
             ],
           ),
@@ -552,10 +555,11 @@ class _ConflictPanelState extends State<_ConflictPanel> {
     if (visits == null) {
       return Align(
         alignment: Alignment.centerLeft,
-        child: TextButton(
+        child: AppButton.tertiary(
           key: ValueKey('check-${absence.id}'),
+          label: 'Betroffene Einsätze prüfen',
           onPressed: () => setState(_load),
-          child: const Text('Betroffene Einsätze prüfen'),
+          size: ButtonSize.small,
         ),
       );
     }
@@ -583,10 +587,11 @@ class _ConflictPanelState extends State<_ConflictPanel> {
                     style: context.smallText,
                   ),
                 ),
-                TextButton(
+                AppButton.tertiary(
                   key: ValueKey('retry-${absence.id}'),
+                  label: 'Erneut versuchen',
                   onPressed: () => setState(_load),
-                  child: const Text('Erneut versuchen'),
+                  size: ButtonSize.small,
                 ),
               ],
             );
@@ -632,10 +637,11 @@ class _ConflictPanelState extends State<_ConflictPanel> {
                 style: context.smallText,
               ),
               const SizedBox(height: 6),
-              OutlinedButton(
+              AppButton.secondary(
                 key: ValueKey('substitute-${absence.id}'),
+                label: 'Vertretung zuweisen',
                 onPressed: () => _openSchedule(items.first.start),
-                child: const Text('Vertretung zuweisen'),
+                size: ButtonSize.small,
               ),
             ],
           );
@@ -1410,11 +1416,12 @@ void showAbsenceDialog(BuildContext context, {Employee? employee}) {
             ),
           ),
           actions: [
-            TextButton(
+            AppButton.tertiary(
+              label: 'Abbrechen',
               onPressed: saving ? null : () => Navigator.pop(dialogContext),
-              child: const Text('Abbrechen'),
             ),
-            FilledButton(
+            AppButton.primary(
+              label: type == 'sick' ? 'Krank melden' : 'Speichern',
               onPressed: saving
                   ? null
                   : () async {
@@ -1436,7 +1443,6 @@ void showAbsenceDialog(BuildContext context, {Employee? employee}) {
                         setDialogState(() => saving = false);
                       }
                     },
-              child: Text(type == 'sick' ? 'Krank melden' : 'Speichern'),
             ),
           ],
         );
