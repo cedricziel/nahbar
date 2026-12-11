@@ -383,6 +383,59 @@ class QuickPickChips extends StatelessWidget {
   );
 }
 
+/// One line of text that ends in an ellipsis where it does not fit and then
+/// shows the full text in a tooltip. Table cells use it. Where the
+/// text does not fit, [shortText] takes its place when there is one.
+class EllipsisText extends StatelessWidget {
+  const EllipsisText(
+    this.text, {
+    super.key,
+    this.style,
+    this.shortText,
+    this.tooltip,
+  });
+
+  final String text;
+
+  /// Merged into the ambient text style.
+  final TextStyle? style;
+  final String? shortText;
+
+  /// What the tooltip says when the text is cut; defaults to [text].
+  final String? tooltip;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final base = DefaultTextStyle.of(context).style.merge(style);
+      final direction = Directionality.of(context);
+      final scaler = MediaQuery.textScalerOf(context);
+      bool cuts(String value) {
+        final painter = TextPainter(
+          text: TextSpan(text: value, style: base),
+          maxLines: 1,
+          textDirection: direction,
+          textScaler: scaler,
+        )..layout(maxWidth: constraints.maxWidth);
+        final exceeded = painter.didExceedMaxLines;
+        painter.dispose();
+        return exceeded;
+      }
+
+      final cut = cuts(text);
+      final shown = cut ? shortText ?? text : text;
+      final label = Text(
+        shown,
+        style: style,
+        maxLines: 1,
+        softWrap: false,
+        overflow: TextOverflow.ellipsis,
+      );
+      return cut ? Tooltip(message: tooltip ?? text, child: label) : label;
+    },
+  );
+}
+
 class StatusChip extends StatelessWidget {
   const StatusChip(this.label, Color this.color, {super.key, this.soft})
     : _role = null,
@@ -488,12 +541,18 @@ class StatusChip extends StatelessWidget {
         color: soft ?? color.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(20),
       ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 11.5,
-          fontWeight: FontWeight.w700,
-          color: color,
+      child: Tooltip(
+        message: label,
+        child: Text(
+          label,
+          maxLines: 1,
+          softWrap: false,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w700,
+            color: color,
+          ),
         ),
       ),
     );

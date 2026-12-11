@@ -468,6 +468,12 @@ abstract final class AppSpacing {
   static const xxl = 32.0;
 }
 
+/// Layout of the cells of a table.
+abstract final class AppTable {
+  /// Space between neighbouring cells in the headings, the rows and the summary.
+  static const columnGap = AppSpacing.md;
+}
+
 /// Viewport width below which a layout folds away its secondary sections.
 const compactWidth = 600.0;
 
@@ -735,6 +741,20 @@ class AppText {
   );
   static const h3 = TextStyle(fontSize: 15, fontWeight: FontWeight.w700);
   static const body = TextStyle(fontSize: 14, height: 1.45);
+
+  /// Default text of a table cell; the column's [emphasis] makes it semibold.
+  static const cell = body;
+  static const cellEmphasis = TextStyle(
+    fontSize: 14,
+    fontWeight: FontWeight.w600,
+    height: 1.45,
+  );
+
+  /// Digits of equal width, so figures in a column line up. Merge it into the
+  /// style of numbers.
+  static const numeric = TextStyle(
+    fontFeatures: [FontFeature.tabularFigures()],
+  );
   static const small = TextStyle(
     fontSize: 12.5,
     color: NahbarColors.muted,
