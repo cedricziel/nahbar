@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../api_client.dart';
 import '../app_state.dart';
+import '../buttons.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -244,9 +245,10 @@ class _BillingDetailsCardState extends State<BillingDetailsCard> {
                   const SizedBox(height: 14),
                   Align(
                     alignment: Alignment.centerLeft,
-                    child: FilledButton(
-                      onPressed: _saving ? null : _save,
-                      child: const Text('Speichern'),
+                    child: AppButton.primary(
+                      onPressed: _save,
+                      label: 'Speichern',
+                      busy: _saving,
                     ),
                   ),
                 ],

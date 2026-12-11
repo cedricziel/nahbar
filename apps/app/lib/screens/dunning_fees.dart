@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../api_client.dart';
 import '../app_state.dart';
+import '../buttons.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
@@ -133,9 +134,10 @@ class _DunningFeesCardState extends State<DunningFeesCard> {
             const SizedBox(height: 14),
             Align(
               alignment: Alignment.centerLeft,
-              child: FilledButton(
-                onPressed: _saving ? null : _save,
-                child: const Text('Speichern'),
+              child: AppButton.primary(
+                onPressed: _save,
+                label: 'Speichern',
+                busy: _saving,
               ),
             ),
           ],

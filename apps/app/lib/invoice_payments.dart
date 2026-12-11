@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'app_state.dart';
+import 'buttons.dart';
 import 'models.dart';
 import 'form_dialog.dart';
 import 'theme.dart';
@@ -256,10 +257,12 @@ class InvoicePaymentsCard extends StatelessWidget {
                     ),
                   ),
                   if (canDelete)
-                    IconButton(
+                    AppIconButton(
                       tooltip: '${p.label} löschen',
+                      size: ButtonSize.small,
+                      tone: ButtonTone.destructive,
                       onPressed: () => _delete(context, p),
-                      icon: const Icon(Icons.delete_outline, size: 18),
+                      icon: Icons.delete_outline,
                     ),
                 ],
               ),

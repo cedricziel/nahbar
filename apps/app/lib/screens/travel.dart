@@ -79,7 +79,7 @@ class _TravelPageState extends State<TravelPage> {
                 showLabel: false,
               ),
               if (_state.can('fahrtkostenabrechnungen.exportieren'))
-                OutlinedButton.icon(
+                AppButton.secondary(
                   onPressed: () => runApiAction(
                     context,
                     () => _state.download(
@@ -87,14 +87,14 @@ class _TravelPageState extends State<TravelPage> {
                       query: {'month': apiMonth(_month)},
                     ),
                   ),
-                  icon: const Icon(Icons.file_download_outlined, size: 16),
-                  label: const Text('Lohnexport'),
+                  icon: Icons.file_download_outlined,
+                  label: 'Lohnexport',
                 ),
               if (_state.can('fahrtkostenabrechnungen.erstellen'))
-                FilledButton.icon(
+                AppButton.primary(
                   onPressed: () => _generate(context),
-                  icon: const Icon(Icons.add, size: 18),
-                  label: const Text('Abrechnung erzeugen'),
+                  icon: Icons.add,
+                  label: 'Abrechnung erzeugen',
                 ),
             ],
           ),
@@ -105,9 +105,10 @@ class _TravelPageState extends State<TravelPage> {
               '${s.employeeName} (${s.period})',
               icon: Icons.draw_outlined,
               action: i == 0
-                  ? TextButton(
+                  ? AppButton.tertiary(
                       onPressed: () => setState(() => _filterRequest++),
-                      child: const Text('Unterschrift offen anzeigen'),
+                      label: 'Unterschrift offen anzeigen',
+                      size: ButtonSize.small,
                     )
                   : null,
             ),
@@ -235,11 +236,11 @@ class _TravelPageState extends State<TravelPage> {
             ),
           ),
           actions: [
-            TextButton(
+            AppButton.tertiary(
               onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Abbrechen'),
+              label: 'Abbrechen',
             ),
-            FilledButton(
+            AppButton.primary(
               onPressed: () async {
                 final ok = await runApiAction(
                   context,
@@ -247,7 +248,7 @@ class _TravelPageState extends State<TravelPage> {
                 );
                 if (ok && dialogContext.mounted) Navigator.pop(dialogContext);
               },
-              child: const Text('Erzeugen'),
+              label: 'Erzeugen',
             ),
           ],
         ),
@@ -736,11 +737,15 @@ class _RejectDialogState extends State<_RejectDialog> {
         ),
       ),
       actions: [
-        TextButton(
+        AppButton.tertiary(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Abbrechen'),
+          label: 'Abbrechen',
         ),
-        FilledButton(onPressed: _submit, child: const Text('Ablehnen')),
+        AppButton.primary(
+          onPressed: _submit,
+          label: 'Ablehnen',
+          tone: ButtonTone.destructive,
+        ),
       ],
     );
   }

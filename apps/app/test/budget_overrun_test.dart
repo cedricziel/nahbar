@@ -250,7 +250,7 @@ void main() {
       }
       await tester.tap(find.text('Ausstellen').last);
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, 'Aufteilen'));
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Aufteilen'));
       await tester.pumpAndSettle();
 
       expect(live.issued, [
@@ -281,6 +281,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Budget überschritten'), findsOneWidget);
-    expect(find.widgetWithText(FilledButton, 'Aufteilen'), findsNothing);
+    expect(find.widgetWithText(OutlinedButton, 'Aufteilen'), findsNothing);
   });
 }

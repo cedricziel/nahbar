@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../api_client.dart';
 import '../app_state.dart';
 import '../budget_overrun.dart';
+import '../buttons.dart';
 import '../csv_export.dart';
 import '../download.dart';
 import '../invoice_due_date.dart';
@@ -248,23 +249,20 @@ class _InvoicesPageState extends State<InvoicesPage> {
             title: 'Rechnungen',
             subtitle: '${scoped.length} Belege · Abrechnung je Kostenträger',
             actions: [
-              OutlinedButton.icon(
+              AppButton.secondary(
                 onPressed: canExport
                     ? () => showInvoiceExportDialog(context, _state)
                     : null,
-                icon: const Icon(
-                  Icons.file_download_outlined,
-                  size: AppIconSize.sm,
-                ),
-                label: const Text('Export'),
+                icon: Icons.file_download_outlined,
+                label: 'Export',
               ),
               if (export != null) export,
-              FilledButton.icon(
+              AppButton.primary(
                 onPressed: _state.can('rechnungen.erstellen')
                     ? () => showInvoiceCreateDialog(context, state: _state)
                     : null,
-                icon: const Icon(Icons.add, size: AppIconSize.md),
-                label: const Text('Rechnung erstellen'),
+                icon: Icons.add,
+                label: 'Rechnung erstellen',
               ),
             ],
           ),
@@ -352,26 +350,18 @@ class _InvoicesPageState extends State<InvoicesPage> {
       cell: (context, invoice) => Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          IconButton(
+          AppIconButton(
             tooltip: 'Rechnung als PDF laden',
+            size: ButtonSize.small,
             onPressed: () =>
                 downloadInvoicePdf(context, invoice.id, state: _state),
-            icon: Icon(
-              Icons.picture_as_pdf_outlined,
-              size: 17,
-              color: context.colors.muted,
-            ),
-            visualDensity: VisualDensity.compact,
+            icon: Icons.picture_as_pdf_outlined,
           ),
-          IconButton(
+          AppIconButton(
             tooltip: 'Rechnung öffnen',
+            size: ButtonSize.small,
             onPressed: () => _openInvoice(context, invoice),
-            icon: Icon(
-              Icons.chevron_right,
-              size: AppIconSize.md,
-              color: context.colors.muted,
-            ),
-            visualDensity: VisualDensity.compact,
+            icon: Icons.chevron_right,
           ),
         ],
       ),
@@ -593,43 +583,40 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
             meta: ['${inv.clientName} · ${inv.payerName}'],
             chips: [InvoiceStatusChip.of(inv)],
             actions: [
-              OutlinedButton.icon(
+              AppButton.secondary(
                 onPressed: () =>
                     downloadInvoicePdf(context, inv.id, state: _state),
-                icon: const Icon(
-                  Icons.picture_as_pdf_outlined,
-                  size: AppIconSize.sm,
-                ),
-                label: const Text('PDF'),
+                icon: Icons.picture_as_pdf_outlined,
+                label: 'PDF',
               ),
-              OutlinedButton.icon(
+              AppButton.secondary(
                 onPressed: () => downloadInvoicePdf(
                   context,
                   inv.id,
                   file: 'proof.pdf',
                   state: _state,
                 ),
-                icon: const Icon(Icons.draw_outlined, size: AppIconSize.sm),
-                label: const Text('Leistungsnachweis'),
+                icon: Icons.draw_outlined,
+                label: 'Leistungsnachweis',
               ),
               if (inv.status == 'draft')
-                FilledButton(
+                AppButton.primary(
                   onPressed: canIssue
                       ? () => issueInvoiceConfirming(context, _state, inv.id)
                       : null,
-                  child: const Text('Ausstellen'),
+                  label: 'Ausstellen',
                 )
               else if (inv.status == 'issued')
-                FilledButton(
+                AppButton.primary(
                   onPressed: canPay
                       ? () => recordPayment(context, _state, inv)
                       : null,
-                  child: const Text('Zahlung erfassen'),
+                  label: 'Zahlung erfassen',
                 ),
               if (inv.canCancel)
-                OutlinedButton(
+                AppButton.secondary(
                   onPressed: canCancel ? () => _cancel(inv) : null,
-                  child: const Text('Stornieren'),
+                  label: 'Stornieren',
                 ),
               if (more.isNotEmpty)
                 PopupMenuButton<String>(
@@ -697,9 +684,9 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
           ),
           if (_state.saving(inv.id)) const SoftProgress.loading(),
           if (_state.connected && inv.lines.isEmpty && !_state.saving(inv.id))
-            TextButton(
+            AppButton.tertiary(
               onPressed: _loadDetails,
-              child: const Text('Positionen laden'),
+              label: 'Positionen laden',
             ),
           Expanded(
             child: HistoryTabs(
@@ -1141,13 +1128,14 @@ class _CancelInvoiceDialogState extends State<_CancelInvoiceDialog> {
       ],
     ),
     actions: [
-      TextButton(
+      AppButton.tertiary(
         onPressed: () => Navigator.pop(context),
-        child: const Text('Abbrechen'),
+        label: 'Abbrechen',
       ),
-      FilledButton(
+      AppButton.primary(
         onPressed: () => Navigator.pop(context, _reason.text.trim()),
-        child: const Text('Stornieren'),
+        label: 'Stornieren',
+        tone: ButtonTone.destructive,
       ),
     ],
   );
