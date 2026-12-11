@@ -174,7 +174,7 @@ const _rules = [
     r'\b(FilledButton|OutlinedButton|TextButton|IconButton)'
         r'(\.(icon|filled|filledTonal|tonal|outlined))?\s*\(',
     'AppButton or AppIconButton from buttons.dart',
-    255,
+    199,
     ['lib/buttons.dart'],
   ),
   _Rule(
@@ -188,7 +188,7 @@ const _rules = [
     'static colour tokens',
     r'\bNahbarColors\.',
     'a role from context.colors (NahbarPalette in theme.dart)',
-    354,
+    352,
     ['lib/theme.dart'],
   ),
   _Rule(
@@ -202,7 +202,7 @@ const _rules = [
     'inline font sizes',
     r'fontSize:',
     'an AppText style from theme.dart',
-    256,
+    255,
     ['lib/theme.dart'],
   ),
   _Rule(
@@ -237,7 +237,7 @@ const _rules = [
         r'\s*size\s*:\s*'
         '$_numericArgument',
     'an AppIconSize token from theme.dart',
-    80,
+    70,
     [],
   ),
 ];
