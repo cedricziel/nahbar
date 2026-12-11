@@ -78,6 +78,14 @@ const _rules = [
     ['lib/utilization_chart.dart'],
   ),
   _Rule(
+    'segmented buttons',
+    r'\bSegmentedButton<',
+    'ViewSwitch from filter_bar.dart for views of a page; the budget is the '
+        'form inputs (a choice inside a dialog or form)',
+    11,
+    ['lib/filter_bar.dart'],
+  ),
+  _Rule(
     'direct date pickers',
     r'\bshowDatePicker\s*\(',
     'DateField from date_time_fields.dart',

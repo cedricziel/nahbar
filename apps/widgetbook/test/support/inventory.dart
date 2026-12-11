@@ -15,6 +15,7 @@ const shownBy = {
   'CareSlotDraft': 'CareSlotList',
   'LegendEntry': 'Legend',
   'DropBar': 'PlanningBoard',
+  'ViewSegment': 'ViewSwitch',
 };
 
 /// Fewer identifiers than this mean the table format was not recognised.
