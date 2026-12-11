@@ -64,6 +64,13 @@ const _rules = [
     ['lib/filter_bar.dart', 'lib/widgets.dart'],
   ),
   _Rule(
+    'screen-local legend widgets',
+    r'^class _?\w*Legend\w* extends (StatelessWidget|StatefulWidget)',
+    'Legend and LegendEntry from legend.dart',
+    0,
+    ['lib/legend.dart'],
+  ),
+  _Rule(
     'screen-local bar charts',
     r'\bBarChart\s*\(',
     'UtilizationChart from utilization_chart.dart',
@@ -144,7 +151,7 @@ const _rules = [
     'static colour tokens',
     r'\bNahbarColors\.',
     'a role from context.colors (NahbarPalette in theme.dart)',
-    716,
+    715,
     ['lib/theme.dart'],
   ),
   _Rule(
@@ -158,7 +165,7 @@ const _rules = [
     'inline font sizes',
     r'fontSize:',
     'an AppText style from theme.dart',
-    266,
+    265,
     ['lib/theme.dart'],
   ),
   _Rule(
