@@ -8,7 +8,7 @@ Matthias sieht früh, ob der geplante Betreuungsumfang einer Kundin mit dem Entl
 
 ### Requirement: Prognose des Entlastungsbetrags bis Jahresende
 
-Das System SHALL je Kunde für das laufende Jahr eine Prognose des Entlastungsbetrags berechnen. Sie MUST bestehen aus dem Verbrauch laut Budgetkonto, dem Betrag erbrachter, noch nicht an einen Kostenträger abgerechneter Einsätze und dem Betrag geplanter Einsätze von morgen bis 31.12. Gegenübergestellt MUST der Anspruch bis 31.12. einschließlich des noch nicht verfallenen Übertrags. Nur Einsätze, die an den Kostenträger gehen würden, MUST zählen; Privatrechnungen, abgesagte und ausgesetzte Einsätze MUST NOT zählen. Bewertet MUST jeder Einsatz wie bei der Abrechnung: angefangene Viertelstunde, Preis am Einsatztag und eine Zusatzleistung wie die Anfahrtspauschale. Ergebnis MUST der prognostizierte Rest am 31.12. sein und, falls er negativ wird, der Tag des Einsatzes, mit dem die Summe der Einsätze den Anspruch bis 31.12. übersteigt.
+Das System SHALL je Kunde für das laufende Jahr eine Prognose des Entlastungsbetrags berechnen. Sie MUST bestehen aus dem Verbrauch laut Budgetkonto, dem Betrag erbrachter, noch nicht an einen Kostenträger abgerechneter Einsätze und dem Betrag geplanter Einsätze von morgen bis 31.12. Gegenübergestellt MUST der Anspruch bis 31.12. einschließlich des noch nicht verfallenen Übertrags. Nur Einsätze, die an den Kostenträger gehen würden, MUST zählen; Privatrechnungen, abgesagte und ausgesetzte Einsätze MUST NOT zählen. Bewertet MUST jeder Einsatz wie bei der Abrechnung: angefangene Viertelstunde, Preis am Einsatztag und eine Zusatzleistung wie die Anfahrtspauschale, bei einer abweichenden Vereinbarung des Kunden mit deren Betrag und bei einer Doppelbesetzung je Kraft. Erbrachte wie geplante Einsätze MUST mit der Zusatzleistung genau so viel zählen, wie das Budgetkonto sie nach der Abrechnung zählt. Ergebnis MUST der prognostizierte Rest am 31.12. sein und, falls er negativ wird, der Tag des Einsatzes, mit dem die Summe der Einsätze den Anspruch bis 31.12. übersteigt.
 
 #### Scenario: Plan reicht bis Jahresende
 
@@ -24,6 +24,11 @@ Das System SHALL je Kunde für das laufende Jahr eine Prognose des Entlastungsbe
 
 - **WHEN** Frau Meier im November drei abgeschlossene Einsätze zu je 45,00 € hat, die noch nicht abgerechnet sind
 - **THEN** zählt die Prognose diese 135,00 € zum Verbrauch, auch wenn das Budgetkonto sie noch nicht als Verbrauch führt
+
+#### Scenario: Zusatzleistung zählt in der Prognose
+
+- **WHEN** Frau Meier im November einen abgeschlossenen Einsatz und eine abgeschlossene Doppelbesetzung zu je 45,00 € mit 5,00 € Anfahrtspauschale je Kraft hat, einen geplanten Einsatz im November und einen im Dezember, ab 1. Dezember gilt für sie eine abweichende Vereinbarung von 2,50 €, und ihre Serie sieht weitere Einsätze zu je 45,00 € vor
+- **THEN** zählt die Prognose die erbrachten Einsätze mit 150,00 €, wie das Budgetkonto sie führt, den geplanten Einsatz im November mit 50,00 €, den im Dezember mit 47,50 € und jeden Serieneinsatz mit seiner Zusatzleistung am Einsatztag
 
 #### Scenario: Privat abgerechnete und abgesagte Einsätze
 

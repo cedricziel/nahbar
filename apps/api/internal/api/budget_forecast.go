@@ -65,7 +65,8 @@ func budgetForecasts(ctx context.Context, q Querier, tenantID string, inputs map
 	args := []any{tenantID, eligible, from.Format(dayLayout), last.Format(dayLayout)}
 
 	if err := loadForecastVisits(ctx, q, `
-		SELECT v.client_id::text, `+forecastDayExpr+`, v.price_cents, COALESCE(v.billed_minutes, `+billedMinutes+`)::int
+		SELECT v.client_id::text, `+forecastDayExpr+`, v.price_cents, COALESCE(v.billed_minutes, `+billedMinutes+`)::int,
+		       `+addonCents()+`::int
 		FROM visits v JOIN service_types s ON s.id=v.service_type_id LEFT JOIN invoices i ON i.id=v.invoice_id
 		WHERE v.tenant_id=$1 AND v.client_id::text = ANY($2) AND v.status='completed'
 		  AND (v.invoice_id IS NULL OR i.status='draft') AND v.actual_end > v.actual_start
@@ -78,7 +79,8 @@ func budgetForecasts(ctx context.Context, q Querier, tenantID string, inputs map
 	}
 	if err := loadForecastVisits(ctx, q, `
 		SELECT v.client_id::text, `+forecastDayExpr+`, v.price_cents,
-		       (CEIL(GREATEST(1, FLOOR(EXTRACT(EPOCH FROM (v.planned_end - v.planned_start)) / 60)) / 15.0) * 15)::int
+		       (CEIL(GREATEST(1, FLOOR(EXTRACT(EPOCH FROM (v.planned_end - v.planned_start)) / 60)) / 15.0) * 15)::int,
+		       `+addonCentsWhen("TRUE")+`::int
 		FROM visits v JOIN service_types s ON s.id=v.service_type_id
 		WHERE v.tenant_id=$1 AND v.client_id::text = ANY($2) AND v.status IN ('planned','in_progress')
 		  AND `+boundVisitSQL+` AND v.invoice_id IS NULL AND s.category <> 'verhinderungspflege'
@@ -100,8 +102,8 @@ func budgetForecasts(ctx context.Context, q Querier, tenantID string, inputs map
 	return out, nil
 }
 
-// loadForecastVisits reads visits as client, day, price and minutes and adds
-// each with its amount.
+// loadForecastVisits reads visits as client, day, price, minutes and add-on
+// and adds each with its amount.
 func loadForecastVisits(ctx context.Context, q Querier, sql string, args []any, add func(client string, day time.Time, cents int)) error {
 	rows, err := q.Query(ctx, sql, args...)
 	if err != nil {
@@ -113,11 +115,12 @@ func loadForecastVisits(ctx context.Context, q Querier, sql string, args []any, 
 			client         string
 			day            time.Time
 			price, minutes int
+			addon          int
 		)
-		if err := rows.Scan(&client, &day, &price, &minutes); err != nil {
+		if err := rows.Scan(&client, &day, &price, &minutes, &addon); err != nil {
 			return err
 		}
-		add(client, localDate(day), visitCents(price, minutes))
+		add(client, localDate(day), visitCents(price, minutes)+addon)
 	}
 	return rows.Err()
 }
@@ -231,22 +234,26 @@ func addForecastSeries(ctx context.Context, q Querier, args []any, from, last ti
 		return nil
 	}
 
-	types, days := make([]string, len(pending)), make([]string, len(pending))
+	clients, types, days := make([]string, len(pending)), make([]string, len(pending)), make([]string, len(pending))
 	for i, v := range pending {
-		types[i], days[i] = v.serviceType, v.day.Format(dayLayout)
+		clients[i], types[i], days[i] = v.client, v.serviceType, v.day.Format(dayLayout)
 	}
-	rows, err = q.Query(ctx, `SELECT service_price_at(t::uuid, d::date) FROM unnest($1::text[], $2::text[]) WITH ORDINALITY AS u(t, d, n) ORDER BY n`, types, days)
+	rows, err = q.Query(ctx, `
+		SELECT service_price_at(s.id, u.d::date), COALESCE(`+addonPriceOn("u.c::uuid", "u.d::date")+`, 0)
+		FROM unnest($1::text[], $2::text[], $3::text[]) WITH ORDINALITY AS u(t, d, c, n)
+		JOIN service_types s ON s.id = u.t::uuid
+		ORDER BY u.n`, types, days, clients)
 	if err != nil {
 		return err
 	}
 	defer rows.Close()
 	for i := 0; rows.Next(); i++ {
-		var price int
-		if err := rows.Scan(&price); err != nil {
+		var price, addon int
+		if err := rows.Scan(&price, &addon); err != nil {
 			return err
 		}
 		v := pending[i]
-		shares[v.client].planned = append(shares[v.client].planned, budget.Dated{Day: v.day, Cents: visitCents(price, v.minutes)})
+		shares[v.client].planned = append(shares[v.client].planned, budget.Dated{Day: v.day, Cents: visitCents(price, v.minutes) + addon})
 	}
 	return rows.Err()
 }
