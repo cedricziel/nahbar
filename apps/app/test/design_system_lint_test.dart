@@ -214,7 +214,7 @@ const _rules = [
     'static colour tokens',
     r'\bNahbarColors\.',
     'a role from context.colors (NahbarPalette in theme.dart)',
-    188,
+    187,
     ['lib/theme.dart'],
   ),
   _Rule(
