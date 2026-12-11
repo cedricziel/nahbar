@@ -346,7 +346,7 @@ class _InvoicesPageState extends State<InvoicesPage> {
       compare: (a, b) => a.statusLabel.compareTo(b.statusLabel),
     ),
     NahbarTableColumn<Invoice>.actions(
-      width: 80,
+      width: 100,
       cell: (context, invoice) => Row(
         mainAxisSize: MainAxisSize.min,
         children: [
