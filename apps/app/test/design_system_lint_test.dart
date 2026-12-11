@@ -134,6 +134,13 @@ const _rules = [
     ['lib/models.dart', 'lib/api_mapping.dart'],
   ),
   _Rule(
+    'hand-built move arrows (the sort indicator and the send button remain)',
+    r'Icons\.arrow_upward',
+    'EditableList from editable_list.dart for lists of named entries',
+    2,
+    ['lib/editable_list.dart'],
+  ),
+  _Rule(
     'colour literals',
     r'Color\(0x',
     'a role from context.colors (NahbarPalette in theme.dart)',
@@ -204,6 +211,7 @@ const _componentHomes = [
   'lib/search_select.dart',
   'lib/date_time_fields.dart',
   'lib/filter_bar.dart',
+  'lib/editable_list.dart',
 ];
 
 int _count(_Rule rule) {

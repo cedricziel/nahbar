@@ -57,6 +57,7 @@ and consolidate any copy into the shared implementation.
 | `DateField`                                        | `date_time_fields.dart` | Bounded date selection with calendar and keyboard entry. Set `clearable` for an optional value; `DateField.typed` takes the date as typed text (`12011936`, `3.7.1941`) with the calendar one tap away, for dates far in the past such as a birth date |
 | `TimeField`                                        | `date_time_fields.dart` | 24-hour time selection with dial and keyboard entry. Set `clearable` for an optional value |
 | `CareSlotList` / `CareSlotDraft`                    | `care_slot_list.dart`, `screens/care_demand_dialog.dart` | Einsätze (1–4) of a client's care demand: one plain row for a single Einsatz without label, time and carer, else one row each with a menu to edit or remove and „Einsatz hinzufügen“; the draft holds label, demand, start or window (`TimeField`) and the regular carer (`SearchSelect<Employee>`) |
+| `EditableList` / `EditableListItem`                | `editable_list.dart` | Settings list of named entries to sort, rename, deactivate and remove: one compact row per entry (drag handle, inline field, switch, ⋮ menu with „Nach oben“, „Nach unten“, „Entfernen“), an add row, remove with „Rückgängig“ instead of a confirm, and a save footer that waits for a change (`saved` vs `items`, `onSave`, `onDiscard`); `errors` stand under their row, `editable: false` is a plain list. Check a list with `EditableList.problems` before sending it. The customer lists in the settings use it |
 | `SeriesRhythmFields`                               | `series_rhythm_fields.dart` | Rhythm of a series: weekly or 14-day with a Monday start week |
 | `DayTimeline` / `TimelineRow` / `TimelineBar`      | `day_timeline.dart`  | Soll and Ist of one day per carer on a shared hour axis (working day, planned visits, visits as they happened); bars carry marks (open, called off, deviating, reviewed, Besonderheit with its texts as tooltip) and a tap callback |
 | `SollIstTable` / `SollIstRow`                      | `day_review_table.dart` | The visits of a day as plan against actual on `NahbarTable`: carer filter, deviation highlighted past 30 minutes, Besonderheit column, summary of Soll, Ist, km, deviation and visits with Besonderheit, CSV export of the filtered rows |
@@ -163,6 +164,14 @@ More than five possible options → `SearchSelect<T>`, with a label, a clear
 entry where optional, keyboard support, and a 320 px layout. Five or fewer fixed
 values (status, weekday, month, channel, scope) keep the existing dropdown or
 specialised calendar control. Details are in `docs/oberflaeche.md`.
+
+## Settings lists
+
+A list of named entries that the office sorts, renames, deactivates and removes
+(task lists, choices, catalogs of labels) is an `EditableList`, not a column of
+text fields with arrow buttons. The screen holds `items` and `saved`, maps its
+model to `EditableListItem` and back, and keeps its own API call and error
+mapping. A remove is undone through the notice, never confirmed in a dialog.
 
 ## Dialogs and actions
 
