@@ -171,7 +171,7 @@ class _Deviation extends StatelessWidget {
     key: row.notable ? Key('deviation-cell-${row.visit.id}') : null,
     style: row.notable
         ? AppText.body.copyWith(
-            color: NahbarColors.amber,
+            color: context.colors.amber,
             fontWeight: FontWeight.w700,
           )
         : AppText.body,

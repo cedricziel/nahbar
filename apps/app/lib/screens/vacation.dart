@@ -940,8 +940,6 @@ class _DayCell extends StatelessWidget {
   }
 }
 
-Color _kindColor(String kind) => absenceKindColor(kind);
-
 /// Open requests are hollow so they read as "not decided yet".
 class _AbsenceMark extends StatelessWidget {
   const _AbsenceMark(this.kind);
@@ -949,7 +947,7 @@ class _AbsenceMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = _kindColor(kind);
+    final color = absenceKindColor(context, kind);
     final pending = kind == 'pending';
     // 7 px wide plus margins, shrinking so four markers fit the narrowest cell.
     return Flexible(
@@ -1010,10 +1008,11 @@ class _DayDetail extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: a.status == 'requested'
                           ? Colors.transparent
-                          : _kindColor(a.type),
+                          : absenceKindColor(context, a.type),
                       shape: BoxShape.circle,
                       border: Border.all(
-                        color: _kindColor(
+                        color: absenceKindColor(
+                          context,
                           a.status == 'requested' ? 'pending' : a.type,
                         ),
                         width: 1.2,

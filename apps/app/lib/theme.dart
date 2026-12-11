@@ -53,6 +53,7 @@ const _onSidebarMuted = Color(0x99FFFFFF);
 const _onSidebarFaint = Color(0x62FFFFFF);
 const _sidebar = Color(0xFF0B3B36);
 const _sidebarAccent = Color(0xFF9FE3D6);
+const _brandWarm = Color(0xFFFBBF77);
 const _fieldFrameEdge = Color(0xFF082B27);
 const _brandGradient = [_sidebar, Color(0xFF14544D), Color(0xFF0F766E)];
 
@@ -94,6 +95,7 @@ class NahbarPalette extends ThemeExtension<NahbarPalette> {
     required this.onSidebarMuted,
     required this.onSidebarFaint,
     required this.sidebarAccent,
+    required this.brandWarm,
     required this.fieldFrame,
     required this.fieldFrameEdge,
     required this.brandGradient,
@@ -147,6 +149,9 @@ class NahbarPalette extends ThemeExtension<NahbarPalette> {
   final Color onSidebarFaint;
   final Color sidebarAccent;
 
+  /// The warm half of the logo glyph, which reads on light and dark.
+  final Color brandWarm;
+
   /// Frame of the field app on wide screens; dark in both themes.
   final Color fieldFrame;
   final Color fieldFrameEdge;
@@ -197,6 +202,7 @@ class NahbarPalette extends ThemeExtension<NahbarPalette> {
     onSidebarMuted: _onSidebarMuted,
     onSidebarFaint: _onSidebarFaint,
     sidebarAccent: _sidebarAccent,
+    brandWarm: _brandWarm,
     fieldFrame: _sidebar,
     fieldFrameEdge: _fieldFrameEdge,
     brandGradient: _brandGradient,
@@ -242,6 +248,7 @@ class NahbarPalette extends ThemeExtension<NahbarPalette> {
     onSidebarMuted: _onSidebarMuted,
     onSidebarFaint: _onSidebarFaint,
     sidebarAccent: _sidebarAccent,
+    brandWarm: _brandWarm,
     fieldFrame: _sidebar,
     fieldFrameEdge: _fieldFrameEdge,
     brandGradient: _brandGradient,
@@ -265,7 +272,12 @@ class NahbarPalette extends ThemeExtension<NahbarPalette> {
     sand, paper, surface, border, ink, muted, teal, tealSoft, amber, //
     amberSoft, rose, roseSoft, blue, blueSoft, green, greenSoft, violet,
     violetSoft, onAccent, sidebar, onSidebarStrong, onSidebar,
-    onSidebarMuted, onSidebarFaint, sidebarAccent, fieldFrame, fieldFrameEdge,
+    onSidebarMuted,
+    onSidebarFaint,
+    sidebarAccent,
+    brandWarm,
+    fieldFrame,
+    fieldFrameEdge,
     ...brandGradient, chatBubble, amberInk, roseInk, tealInk, scrim, shadow,
     ...chartSeries, tableStripe, tableSummary,
   ];
@@ -304,6 +316,7 @@ class NahbarPalette extends ThemeExtension<NahbarPalette> {
     Color? onSidebarMuted,
     Color? onSidebarFaint,
     Color? sidebarAccent,
+    Color? brandWarm,
     Color? fieldFrame,
     Color? fieldFrameEdge,
     List<Color>? brandGradient,
@@ -342,6 +355,7 @@ class NahbarPalette extends ThemeExtension<NahbarPalette> {
     onSidebarMuted: onSidebarMuted ?? this.onSidebarMuted,
     onSidebarFaint: onSidebarFaint ?? this.onSidebarFaint,
     sidebarAccent: sidebarAccent ?? this.sidebarAccent,
+    brandWarm: brandWarm ?? this.brandWarm,
     fieldFrame: fieldFrame ?? this.fieldFrame,
     fieldFrameEdge: fieldFrameEdge ?? this.fieldFrameEdge,
     brandGradient: brandGradient ?? this.brandGradient,
@@ -389,6 +403,7 @@ class NahbarPalette extends ThemeExtension<NahbarPalette> {
       onSidebarMuted: mix(onSidebarMuted, other.onSidebarMuted),
       onSidebarFaint: mix(onSidebarFaint, other.onSidebarFaint),
       sidebarAccent: mix(sidebarAccent, other.sidebarAccent),
+      brandWarm: mix(brandWarm, other.brandWarm),
       fieldFrame: mix(fieldFrame, other.fieldFrame),
       fieldFrameEdge: mix(fieldFrameEdge, other.fieldFrameEdge),
       brandGradient: mixAll(brandGradient, other.brandGradient),
@@ -406,9 +421,9 @@ class NahbarPalette extends ThemeExtension<NahbarPalette> {
 }
 
 extension NahbarPaletteContext on BuildContext {
-  /// The colour roles of the active theme.
-  /// The palette of the theme; a theme without the extension (a bare
-  /// `MaterialApp` in a test) falls back to the palette of its brightness.
+  /// The colour roles of the active theme. A plain `ThemeData` without the
+  /// extension, as a test or a preview may build, gets the palette of its
+  /// brightness.
   NahbarPalette get colors {
     final theme = Theme.of(this);
     return theme.extension<NahbarPalette>() ??
@@ -416,6 +431,12 @@ extension NahbarPaletteContext on BuildContext {
             ? NahbarPalette.dark
             : NahbarPalette.light);
   }
+
+  /// Secondary text in the muted colour of the active theme.
+  TextStyle get smallText => AppText.small.copyWith(color: colors.muted);
+
+  /// Field and column labels in the muted colour of the active theme.
+  TextStyle get labelText => AppText.label.copyWith(color: colors.muted);
 }
 
 /// Padding and gaps in logical pixels.

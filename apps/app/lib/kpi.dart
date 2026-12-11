@@ -124,7 +124,7 @@ class KpiCard extends StatelessWidget {
         else
           number,
         const SizedBox(height: AppSpacing.xs),
-        _labelRow(),
+        _labelRow(context),
       ],
     );
     final colors = context.colors;
@@ -169,7 +169,7 @@ class KpiCard extends StatelessWidget {
               ],
               if (footnote != null) ...[
                 const SizedBox(height: AppSpacing.sm),
-                Text(footnote!, style: AppText.small),
+                Text(footnote!, style: context.smallText),
               ],
             ],
           ),
@@ -185,9 +185,9 @@ class KpiCard extends StatelessWidget {
     child: Text(value, style: style),
   );
 
-  Widget _labelRow() => Row(
+  Widget _labelRow(BuildContext context) => Row(
     children: [
-      Flexible(child: Text(label, style: AppText.small)),
+      Flexible(child: Text(label, style: context.smallText)),
       if (info != null) ...[
         const SizedBox(width: AppSpacing.xs),
         Tooltip(
@@ -198,7 +198,7 @@ class KpiCard extends StatelessWidget {
             child: Icon(
               Icons.info_outline,
               size: AppIconSize.sm,
-              color: AppText.small.color,
+              color: context.colors.muted,
             ),
           ),
         ),

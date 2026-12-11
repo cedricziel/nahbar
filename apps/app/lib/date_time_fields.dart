@@ -394,7 +394,7 @@ class _PickerField<T> extends StatelessWidget {
             liveRegion: true,
             child: Text(
               message,
-              style: AppText.small.copyWith(color: NahbarColors.rose),
+              style: context.smallText.copyWith(color: context.colors.rose),
             ),
           ),
         ),

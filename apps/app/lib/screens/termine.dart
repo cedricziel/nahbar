@@ -396,7 +396,7 @@ Download _visitsCsv(List<Visit> visits) => csvDownload('termine', [
         v.serviceName,
         v.employeeName,
         v.address,
-        visitStatusStyle(v.status).label,
+        visitStatusLabel(v.status),
       ],
   ]),
 ]);
@@ -430,7 +430,7 @@ class _AppointmentRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (:label, :color) = visitStatusStyle(visit.status);
+    final (:label, :color) = visitStatusStyle(context, visit.status);
     final time =
         '${timeDe(visit.start)} – '
         '${timeDe(visit.end)}';

@@ -143,7 +143,7 @@ class WeekdayChips extends StatelessWidget {
       for (var day = 1; day <= 7; day++)
         StatusChip.filter(
           weekdayAbbreviations[day - 1],
-          NahbarColors.blue,
+          context.colors.blue,
           selected: selected.contains(day),
           onSelected: (on) {
             if (onChanged == null) return;
