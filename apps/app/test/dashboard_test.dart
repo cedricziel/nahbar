@@ -8,6 +8,7 @@ import 'package:nahbar/app_state.dart';
 import 'package:nahbar/download.dart';
 import 'package:nahbar/models.dart';
 import 'package:nahbar/screens/dashboard.dart';
+import 'package:nahbar/theme.dart';
 
 import 'support/csv_capture.dart';
 import 'support/me.dart';
@@ -150,8 +151,8 @@ void main() {
       );
       final glyph = find.descendant(of: icon, matching: find.byType(RichText));
 
-      void expectDashboardGeometry() {
-        expect(tester.getTopLeft(tile).dx, 24);
+      void expectDashboardGeometry(double inset) {
+        expect(tester.getTopLeft(tile).dx, inset);
         expect(
           tester.widget<InkWell>(tile).borderRadius,
           BorderRadius.circular(18),
@@ -160,12 +161,12 @@ void main() {
         expect(tester.takeException(), isNull);
       }
 
-      expectDashboardGeometry();
+      expectDashboardGeometry(AppSpacing.lg);
 
       tester.view.physicalSize = const Size(1280, 2600);
       await tester.pumpAndSettle();
 
-      expectDashboardGeometry();
+      expectDashboardGeometry(AppSpacing.xl);
     },
   );
 
