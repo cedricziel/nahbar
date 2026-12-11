@@ -138,8 +138,12 @@ class _ChangeLogPageState extends State<ChangeLogPage> {
           ),
           const SizedBox(height: 18),
           if (_app.canViewChangeLog) ...[
-            _ViewSwitch(
-              showAccess: _showAccess,
+            ViewSwitch<bool>(
+              segments: const [
+                ViewSegment(false, 'Änderungen'),
+                ViewSegment(true, 'Zugriffe'),
+              ],
+              selected: _showAccess,
               onChanged:
                   widget.onViewChanged ??
                   (value) => setState(() => _wantsAccess = value),
@@ -204,28 +208,6 @@ class _ChangeLogPageState extends State<ChangeLogPage> {
         ),
     ];
   }
-}
-
-/// Switches between what changed and what was requested.
-class _ViewSwitch extends StatelessWidget {
-  const _ViewSwitch({required this.showAccess, required this.onChanged});
-
-  final bool showAccess;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) => Align(
-    alignment: Alignment.centerLeft,
-    child: SegmentedButton<bool>(
-      showSelectedIcon: false,
-      segments: const [
-        ButtonSegment(value: false, label: Text('Änderungen')),
-        ButtonSegment(value: true, label: Text('Zugriffe')),
-      ],
-      selected: {showAccess},
-      onSelectionChanged: (selection) => onChanged(selection.single),
-    ),
-  );
 }
 
 class _Filters extends StatelessWidget {
