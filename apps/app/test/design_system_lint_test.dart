@@ -53,7 +53,7 @@ const _rules = [
     'screen-local stat or chip classes',
     r'^class _?\w*(Chip|Stat|Kpi|Empty)\b',
     'a shared component from widgets.dart',
-    3,
+    2,
     ['lib/widgets.dart', 'lib/theme.dart'],
   ),
   _Rule(
@@ -166,7 +166,7 @@ const _rules = [
     'static colour tokens',
     r'\bNahbarColors\.',
     'a role from context.colors (NahbarPalette in theme.dart)',
-    362,
+    359,
     ['lib/theme.dart'],
   ),
   _Rule(
@@ -180,7 +180,7 @@ const _rules = [
     'inline font sizes',
     r'fontSize:',
     'an AppText style from theme.dart',
-    259,
+    258,
     ['lib/theme.dart'],
   ),
   _Rule(

@@ -584,22 +584,25 @@ class EmployeeDetailPage extends StatelessWidget {
                           title: 'Monat im Überblick',
                           child: Column(
                             children: [
-                              Row(
-                                children: [
-                                  _BigStat(
+                              KpiGrid(
+                                cards: [
+                                  KpiCard(
                                     label: 'Soll',
                                     value: hours(e.targetHours),
-                                    color: NahbarColors.muted,
+                                    icon: Icons.flag_outlined,
+                                    color: context.colors.muted,
                                   ),
-                                  _BigStat(
+                                  KpiCard(
                                     label: 'Plan',
                                     value: hours(e.plannedHours),
-                                    color: NahbarColors.blue,
+                                    icon: Icons.event_available_outlined,
+                                    color: context.colors.blue,
                                   ),
-                                  _BigStat(
+                                  KpiCard(
                                     label: 'Ist',
                                     value: hours(e.actualHours),
-                                    color: NahbarColors.teal,
+                                    icon: Icons.timer_outlined,
+                                    color: context.colors.teal,
                                   ),
                                 ],
                               ),
@@ -814,38 +817,6 @@ class EmployeeDetailPage extends StatelessWidget {
                   ],
                 ),
               ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _BigStat extends StatelessWidget {
-  const _BigStat({
-    required this.label,
-    required this.value,
-    required this.color,
-  });
-  final String label;
-  final String value;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: AppText.label),
-          const SizedBox(height: 3),
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.w700,
-              color: color,
             ),
           ),
         ],
