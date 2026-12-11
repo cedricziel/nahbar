@@ -26,6 +26,26 @@ class NahbarColors {
 /// colours from the palette, so no device in dark mode sees a half-dark app.
 const darkThemeReleased = false;
 
+/// Tells the tree whether the dark theme is offered, so the switch for it can
+/// stay hidden. Tests release it ahead of [darkThemeReleased].
+class DarkThemeScope extends InheritedWidget {
+  const DarkThemeScope({
+    super.key,
+    required this.released,
+    required super.child,
+  });
+
+  final bool released;
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<DarkThemeScope>()?.released ??
+      darkThemeReleased;
+
+  @override
+  bool updateShouldNotify(DarkThemeScope oldWidget) =>
+      released != oldWidget.released;
+}
+
 /// Sidebar text on the dark teal surface, shared by both themes.
 const _onSidebarStrong = Color(0xFFFFFFFF);
 const _onSidebar = Color(0xB3FFFFFF);

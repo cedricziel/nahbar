@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -282,8 +283,10 @@ func TestStoriesDoppelbesetzung(t *testing.T) {
 		w := newPlanWorld(t)
 		id := w.staffedClient(t, 1, 1, 120, 2)
 		petra, sandra, claudia := w.employee(t, "E2E Team"), w.employee(t, "E2E Team"), w.employee(t, "E2E Team")
+		// The conflict below is planned on w.day, so the series runs on its weekday.
+		weekday := isoWeekday(w.day)
 		body := func(first, second string) map[string]any {
-			b := w.careSeriesBody(first, "10:00", 1)
+			b := w.careSeriesBody(first, "10:00", weekday)
 			if second != "" {
 				b["secondEmployeeId"] = second
 			}
@@ -309,7 +312,7 @@ func TestStoriesDoppelbesetzung(t *testing.T) {
 		}
 		noSeries("conflict")
 		// The suggestions for the second seat leave out the first carer.
-		suggestions := w.office.must(t, http.StatusOK, "GET", careDemandPath(id)+"/candidates?weekdays=1&start=10:00&validFrom="+
+		suggestions := w.office.must(t, http.StatusOK, "GET", careDemandPath(id)+"/candidates?weekdays="+strconv.Itoa(weekday)+"&start=10:00&validFrom="+
 			day(w.demandWeek())+"&excludeEmployeeId="+claudia, nil).items(t)
 		if ids := candidateIDs(suggestions); contains(ids, claudia) || !contains(ids, petra) {
 			t.Fatalf("suggestions %v, want the others but not Claudia", ids)
@@ -323,8 +326,8 @@ func TestStoriesDoppelbesetzung(t *testing.T) {
 			t.Fatalf("series %v, want one pair of Petra and Claudia", items)
 		}
 		for _, item := range items {
-			if item["weekday"] != 1.0 || item["startTime"] != "10:00" || item["endTime"] != "12:00" || item["partnerMissing"] != false {
-				t.Fatalf("series %v, want Monday 10:00-12:00 with both seats filled", item)
+			if item["weekday"] != float64(weekday) || item["startTime"] != "10:00" || item["endTime"] != "12:00" || item["partnerMissing"] != false {
+				t.Fatalf("series %v, want weekday %d 10:00-12:00 with both seats filled", item, weekday)
 			}
 		}
 		if entry := openEntry(t, w.office, w.demandWeek(), id); entry != nil {
@@ -679,7 +682,8 @@ func TestDoppelbesetzungAustritt(t *testing.T) {
 	sandra, sandraBody := createStoryEmployee(t, w.office)
 	pair := w.planDouble(t, clientID, petra, sandra, "10:00", "12:00")
 
-	sandraBody["exitDate"] = day(w.day.AddDate(0, 0, -1))
+	// Sandra leaves before the week of the visit starts, whatever weekday w.day is.
+	sandraBody["exitDate"] = day(mondayOf(w.day).AddDate(0, 0, -1))
 	w.office.must(t, http.StatusOK, "PUT", "/api/v1/employees/"+sandra, sandraBody)
 
 	wantPartner(t, w.seriesOf(t, clientID, pair[0]["id"].(string)), pair[0]["staffingPairId"], nil, nil, true)
