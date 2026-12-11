@@ -1958,7 +1958,8 @@ class _AttachButton extends StatelessWidget {
           horizontal: 10,
           vertical: AppSpacing.sm,
         ),
-        textStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+        textStyle: Theme.of(context).textTheme.labelLarge
+            ?.copyWith(fontSize: 11, fontWeight: FontWeight.w600),
       ),
     );
   }

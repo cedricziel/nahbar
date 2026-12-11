@@ -477,6 +477,18 @@ ThemeData buildNahbarTheme([Brightness brightness = Brightness.light]) {
     );
   }
   final typography = Typography.material2021();
+  final textTheme = (dark ? typography.white : typography.black).apply(
+    fontFamily: 'Roboto',
+    fontFamilyFallback: symbolFallbackFonts,
+    bodyColor: palette.ink,
+    displayColor: palette.ink,
+  );
+  // A button's textStyle replaces the default instead of merging into it, so a
+  // bare TextStyle would lose the family and render in the platform font.
+  final buttonLabel = textTheme.labelLarge!.copyWith(
+    fontWeight: FontWeight.w600,
+    fontSize: 14,
+  );
 
   return ThemeData(
     useMaterial3: true,
@@ -487,12 +499,7 @@ ThemeData buildNahbarTheme([Brightness brightness = Brightness.light]) {
     scaffoldBackgroundColor: palette.sand,
     visualDensity: VisualDensity.standard,
     extensions: [palette],
-    textTheme: (dark ? typography.white : typography.black).apply(
-      fontFamily: 'Roboto',
-      fontFamilyFallback: symbolFallbackFonts,
-      bodyColor: palette.ink,
-      displayColor: palette.ink,
-    ),
+    textTheme: textTheme,
     dividerColor: palette.border,
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
@@ -521,7 +528,7 @@ ThemeData buildNahbarTheme([Brightness brightness = Brightness.light]) {
         foregroundColor: palette.onAccent,
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
         shape: RoundedRectangleBorder(borderRadius: AppRadius.lg),
-        textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+        textStyle: buttonLabel,
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
@@ -533,13 +540,13 @@ ThemeData buildNahbarTheme([Brightness brightness = Brightness.light]) {
         ),
         side: BorderSide(color: palette.border),
         shape: RoundedRectangleBorder(borderRadius: AppRadius.lg),
-        textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+        textStyle: buttonLabel,
       ),
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
         foregroundColor: palette.teal,
-        textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+        textStyle: buttonLabel,
       ),
     ),
     snackBarTheme: SnackBarThemeData(
