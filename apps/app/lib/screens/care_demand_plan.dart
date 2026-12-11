@@ -402,13 +402,13 @@ class _CareDemandPlanPageState extends State<CareDemandPlanPage> {
               onRetry: _load,
             )
           else if (open == null || client == null)
-            const EmptyState(
+            EmptyState(
               icon: Icons.task_alt_outlined,
               title: 'Für diesen Kunden ist nichts mehr einzuplanen.',
               message: 'Der Bedarf ist in dieser Woche gedeckt.',
             )
           else if (!_state.can('dienstplan.bearbeiten'))
-            const EmptyState(
+            EmptyState(
               icon: Icons.lock_outline,
               title: 'Du darfst den Dienstplan nicht bearbeiten.',
               message: 'Den offenen Bedarf kannst du trotzdem ansehen.',
@@ -433,8 +433,7 @@ class _CareDemandPlanPageState extends State<CareDemandPlanPage> {
       children: [
         Text(visitsCoverage(open)),
         if (minutesCoverage(open) case final minutes?) Text(minutes),
-        if (!open.durationKnown)
-          const Text('Dauer fehlt', style: AppText.small),
+        if (!open.durationKnown) Text('Dauer fehlt', style: context.smallText),
       ],
     ),
   );
@@ -493,7 +492,7 @@ class _CareDemandPlanPageState extends State<CareDemandPlanPage> {
                 for (var day = 1; day <= 7; day++)
                   StatusChip.filter(
                     weekdayNames[day - 1].substring(0, 2),
-                    NahbarColors.teal,
+                    context.colors.teal,
                     key: Key('weekday-$day'),
                     selected: _weekdays.contains(day),
                     onSelected: (selected) => _toggle(day, selected),
@@ -502,14 +501,14 @@ class _CareDemandPlanPageState extends State<CareDemandPlanPage> {
             ),
             if (open.demand.weekdays.isNotEmpty) ...[
               const SizedBox(height: AppSpacing.sm),
-              const Text(
+              Text(
                 'Die Wunschtage sind vorausgewählt; du kannst sie ändern.',
-                style: AppText.small,
+                style: context.smallText,
               ),
             ],
             if (_limitHint != null) ...[
               const SizedBox(height: AppSpacing.sm),
-              Text(_limitHint!, style: AppText.small),
+              Text(_limitHint!, style: context.smallText),
             ],
             const SizedBox(height: AppSpacing.lg),
           ],
@@ -545,7 +544,7 @@ class _CareDemandPlanPageState extends State<CareDemandPlanPage> {
                       : 'Ende: $_endText Uhr '
                             '(${open.demand.minutes} Min. je Besuch)',
                   key: const Key('end-time'),
-                  style: AppText.label,
+                  style: context.labelText,
                 ),
               SizedBox(
                 width: 220,
@@ -590,20 +589,17 @@ class _CareDemandPlanPageState extends State<CareDemandPlanPage> {
           if (_choice == null)
             Text(
               _single ? 'Wähle den Beginn, dann erscheinen die Vorschläge.' : 'Wähle Wochentage und Beginn, dann erscheinen die Vorschläge.',
-              style: AppText.small,
+              style: context.smallText,
             )
           else if (_searching)
-            const Text(
-              'Betreuungskräfte werden gesucht …',
-              style: AppText.small,
-            )
+            Text('Betreuungskräfte werden gesucht …', style: context.smallText)
           else if (candidates != null && candidates.items.isEmpty)
             Text(
               candidates.hint.isEmpty
                   ? 'Keine Betreuungskraft verfügbar'
                   : candidates.hint,
               key: const Key('no-candidates'),
-              style: AppText.small,
+              style: context.smallText,
             )
           else if (candidates != null) ...[
             if (candidates.preselectHint.isNotEmpty)
@@ -612,7 +608,7 @@ class _CareDemandPlanPageState extends State<CareDemandPlanPage> {
                 child: Text(
                   candidates.preselectHint,
                   key: const Key('preselect-hint'),
-                  style: AppText.small,
+                  style: context.smallText,
                 ),
               ),
             SearchSelect<String>(
@@ -640,9 +636,9 @@ class _CareDemandPlanPageState extends State<CareDemandPlanPage> {
             if (_needsTwo && _employee != null) ...[
               const SizedBox(height: AppSpacing.lg),
               if (secondCandidates == null)
-                const Text(
+                Text(
                   'Betreuungskräfte werden gesucht …',
-                  style: AppText.small,
+                  style: context.smallText,
                 )
               else if (secondCandidates.items.isEmpty)
                 Text(
@@ -650,7 +646,7 @@ class _CareDemandPlanPageState extends State<CareDemandPlanPage> {
                       ? 'Keine zweite Betreuungskraft verfügbar'
                       : secondCandidates.hint,
                   key: const Key('no-second-candidates'),
-                  style: AppText.small,
+                  style: context.smallText,
                 )
               else ...[
                 SearchSelect<String>(

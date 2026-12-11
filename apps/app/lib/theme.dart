@@ -627,26 +627,26 @@ class AppText {
     color: NahbarColors.muted,
   );
 
-  /// Value labels on the axes of a chart.
-  static const chartAxis = TextStyle(fontSize: 10, color: NahbarColors.muted);
+  /// Value labels on the axes of a chart; the caller sets the colour from the
+  /// palette (`muted`).
+  static const chartAxis = TextStyle(fontSize: 10);
 
-  /// Category labels under the bars of a chart.
+  /// Category labels under the bars of a chart; the caller sets the colour
+  /// from the palette (`muted`).
   static const chartAxisLabel = TextStyle(
     fontSize: 10,
     fontWeight: FontWeight.w600,
-    color: NahbarColors.muted,
   );
 
-  /// First line of a chart tooltip, on the dark teal tooltip colour.
+  /// First line of a chart tooltip; the caller sets `onSidebarStrong`, the
+  /// tooltip sits on the `sidebar` colour in both themes.
   static const tooltipTitle = TextStyle(
     fontSize: 12,
     fontWeight: FontWeight.w700,
-    color: Colors.white,
   );
 
-  /// Detail lines of a chart tooltip.
-  static const tooltipDetail = TextStyle(fontSize: 11, color: Colors.white70);
-
+  /// Detail lines of a chart tooltip; the caller sets `onSidebar`.
+  static const tooltipDetail = TextStyle(fontSize: 11);
 
   /// The number of a [KpiCard].
   static const kpiValue = TextStyle(
