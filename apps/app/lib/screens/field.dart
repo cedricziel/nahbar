@@ -12,6 +12,7 @@ import '../api_client.dart' show ApiError;
 import '../api_mapping.dart' show apiDate;
 import '../app_state.dart';
 import '../capture.dart';
+import '../filter_bar.dart';
 import '../models.dart';
 import '../navigation.dart';
 import '../sign_out.dart';
@@ -792,10 +793,6 @@ class _WeekTabState extends State<_WeekTab> {
   late final _monday = widget.monday ?? AppState.currentMonday();
   bool _stale = false;
 
-  void _move(int weeks) => widget.onWeek(
-    DateTime(_monday.year, _monday.month, _monday.day + 7 * weeks),
-  );
-
   String get _title {
     final weeks = (_monday.difference(AppState.currentMonday()).inHours / 168)
         .round();
@@ -871,16 +868,7 @@ class _WeekTabState extends State<_WeekTab> {
                   ),
                 ),
               ),
-              IconButton(
-                tooltip: 'Vorige Woche',
-                onPressed: () => _move(-1),
-                icon: const Icon(Icons.chevron_left),
-              ),
-              IconButton(
-                tooltip: 'Nächste Woche',
-                onPressed: () => _move(1),
-                icon: const Icon(Icons.chevron_right),
-              ),
+              WeekStepper(week: _monday, onChanged: widget.onWeek),
             ],
           ),
           const SizedBox(height: 2),
