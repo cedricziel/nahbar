@@ -79,49 +79,35 @@ class _DunningPageState extends State<DunningPage> {
             ],
           ),
           const SizedBox(height: 18),
-          Wrap(
-            spacing: 14,
-            runSpacing: 14,
-            children: [
-              SizedBox(
-                width: 250,
-                child: KpiCard(
-                  label: 'Überfällig',
-                  value: euro(total),
-                  icon: Icons.gavel_outlined,
-                  color: NahbarColors.rose,
-                  footnote: '${overdue.length} Rechnungen',
-                ),
+          KpiGrid(
+            cards: [
+              KpiCard(
+                label: 'Überfällig',
+                value: euro(total),
+                icon: Icons.gavel_outlined,
+                color: NahbarColors.rose,
+                footnote: '${overdue.length} Rechnungen',
               ),
-              SizedBox(
-                width: 250,
-                child: KpiCard(
-                  label: 'Mahngebühren',
-                  value: euro(fees),
-                  icon: Icons.receipt_outlined,
-                  color: NahbarColors.amber,
-                  footnote: '$feeText je Stufe',
-                ),
+              KpiCard(
+                label: 'Mahngebühren',
+                value: euro(fees),
+                icon: Icons.receipt_outlined,
+                color: NahbarColors.amber,
+                footnote: '$feeText je Stufe',
               ),
-              SizedBox(
-                width: 250,
-                child: KpiCard(
-                  label: 'Stufe 1 + 2',
-                  value: '${level1 + level2}',
-                  icon: Icons.mark_email_unread_outlined,
-                  color: NahbarColors.blue,
-                  footnote: 'Erinnerung und 1. Mahnung',
-                ),
+              KpiCard(
+                label: 'Stufe 1 + 2',
+                value: '${level1 + level2}',
+                icon: Icons.mark_email_unread_outlined,
+                color: NahbarColors.blue,
+                footnote: 'Erinnerung und 1. Mahnung',
               ),
-              SizedBox(
-                width: 250,
-                child: KpiCard(
-                  label: 'Stufe 3',
-                  value: '$level3',
-                  icon: Icons.report_gmailerrorred_outlined,
-                  color: NahbarColors.violet,
-                  footnote: 'Letzte Mahnung vor Übergabe',
-                ),
+              KpiCard(
+                label: 'Stufe 3',
+                value: '$level3',
+                icon: Icons.report_gmailerrorred_outlined,
+                color: NahbarColors.violet,
+                footnote: 'Letzte Mahnung vor Übergabe',
               ),
             ],
           ),

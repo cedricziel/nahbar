@@ -106,7 +106,7 @@ class KpiCard extends StatelessWidget {
     final tile = icon == null
         ? null
         : _IconTile(icon!, color ?? NahbarColors.teal);
-    final chip = delta == null ? null : _DeltaChip(delta!);
+    final chip = delta == null ? null : _DeltaBadge(delta!);
     final inlineChip = chip != null && (compact || tile == null);
     final number = _number(
       compact ? AppText.kpiValueCompact : AppText.kpiValue,
@@ -218,8 +218,8 @@ class _IconTile extends StatelessWidget {
   );
 }
 
-class _DeltaChip extends StatelessWidget {
-  const _DeltaChip(this.delta);
+class _DeltaBadge extends StatelessWidget {
+  const _DeltaBadge(this.delta);
   final KpiDelta delta;
 
   @override

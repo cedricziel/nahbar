@@ -158,7 +158,7 @@ const _rules = [
     'inline font sizes',
     r'fontSize:',
     'an AppText style from theme.dart',
-    266,
+    263,
     ['lib/theme.dart'],
   ),
   _Rule(
@@ -173,7 +173,7 @@ const _rules = [
     r'\bEdgeInsets\s*\.\s*all\s*\(\s*'
         '$_numericArgument',
     'an AppSpacing token from theme.dart',
-    80,
+    79,
     [],
   ),
   _Rule(
@@ -181,7 +181,7 @@ const _rules = [
     r'\bBorderRadius\s*\.\s*circular\s*\(\s*'
         '$_numericArgument',
     'an AppRadius token from theme.dart',
-    74,
+    72,
     [],
   ),
   _Rule(
@@ -200,6 +200,7 @@ const _rules = [
 
 const _componentHomes = [
   'lib/widgets.dart',
+  'lib/kpi.dart',
   'lib/nahbar_table.dart',
   'lib/search_select.dart',
   'lib/date_time_fields.dart',
@@ -213,7 +214,60 @@ int _count(_Rule rule) {
       .fold(0, (sum, entry) => sum + pattern.allMatches(entry.value).length);
 }
 
+/// The part of [source] outside the argument lists of `KpiGrid(`.
+String _withoutKpiGrids(String source) {
+  var rest = source;
+  for (var start = rest.indexOf('KpiGrid('); start >= 0;) {
+    var depth = 0;
+    String? quote;
+    var end = start + 'KpiGrid'.length;
+    for (; end < rest.length; end++) {
+      final char = rest[end];
+      if (quote != null) {
+        if (char == '\\') {
+          end++;
+        } else if (char == quote) {
+          quote = null;
+        }
+      } else if (char == "'" || char == '"') {
+        quote = char;
+      } else if (char == '(') {
+        depth++;
+      } else if (char == ')' && --depth == 0) {
+        break;
+      }
+    }
+    rest = rest.replaceRange(start, end + 1, '');
+    start = rest.indexOf('KpiGrid(');
+  }
+  return rest;
+}
+
+/// Statistics that are laid out singly, outside a `KpiGrid`: the open-demand
+/// link above the schedule and the forecast card of a client's budget account.
+const _kpiCardsOutsideGridBudget = 2;
+
 void main() {
+  test('KpiCards are laid out by KpiGrid', () {
+    final count = _sources.entries
+        .where((entry) => entry.key != 'lib/kpi.dart')
+        .fold(
+          0,
+          (sum, entry) =>
+              sum +
+              RegExp(r'\bKpiCard\(')
+                  .allMatches(_withoutKpiGrids(entry.value))
+                  .length,
+        );
+    expect(
+      count,
+      _kpiCardsOutsideGridBudget,
+      reason:
+          'KpiCard( outside KpiGrid( (budget $_kpiCardsOutsideGridBudget): '
+          'lay statistics out with KpiGrid from kpi.dart.',
+    );
+  });
+
   test('shared components are listed in the UI skill inventory', () {
     final skill = File('../../.claude/skills/ui-components/SKILL.md')
         .readAsStringSync();

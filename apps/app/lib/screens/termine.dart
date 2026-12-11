@@ -113,53 +113,39 @@ class _TerminePageState extends State<TerminePage> {
             ),
           ],
           const SizedBox(height: 18),
-          Wrap(
-            spacing: 14,
-            runSpacing: 14,
-            children: [
-              SizedBox(
-                width: 250,
-                child: KpiCard(
-                  label: 'Heute',
-                  value: '${todayVisits.length}',
-                  icon: Icons.today_outlined,
-                  color: NahbarColors.teal,
-                  footnote:
-                      '${todayVisits.where((v) => v.status == 'completed').length} abgeschlossen',
-                ),
+          KpiGrid(
+            cards: [
+              KpiCard(
+                label: 'Heute',
+                value: '${todayVisits.length}',
+                icon: Icons.today_outlined,
+                color: NahbarColors.teal,
+                footnote:
+                    '${todayVisits.where((v) => v.status == 'completed').length} abgeschlossen',
               ),
-              SizedBox(
-                width: 250,
-                child: KpiCard(
-                  label: 'Diese Woche',
-                  value: '${live ? weekVisits.length : slots.length}',
-                  icon: Icons.event_note_outlined,
-                  color: NahbarColors.blue,
-                  footnote:
-                      '${live ? weekVisits.where((v) => v.start.weekday <= 5).length : slots.where((a) => a.weekday <= 5).length} Termine von Montag bis Freitag',
-                ),
+              KpiCard(
+                label: 'Diese Woche',
+                value: '${live ? weekVisits.length : slots.length}',
+                icon: Icons.event_note_outlined,
+                color: NahbarColors.blue,
+                footnote:
+                    '${live ? weekVisits.where((v) => v.start.weekday <= 5).length : slots.where((a) => a.weekday <= 5).length} Termine von Montag bis Freitag',
               ),
-              SizedBox(
-                width: 250,
-                child: KpiCard(
-                  label: 'Läuft gerade',
-                  value:
-                      '${todayVisits.where((v) => v.status == 'in_progress').length}',
-                  icon: Icons.play_circle_outline,
-                  color: NahbarColors.amber,
-                  footnote: 'Check-in erfasst',
-                ),
+              KpiCard(
+                label: 'Läuft gerade',
+                value:
+                    '${todayVisits.where((v) => v.status == 'in_progress').length}',
+                icon: Icons.play_circle_outline,
+                color: NahbarColors.amber,
+                footnote: 'Check-in erfasst',
               ),
-              SizedBox(
-                width: 250,
-                child: KpiCard(
-                  label: 'Offene Nachweise',
-                  value:
-                      '${todayVisits.where((v) => v.status != 'completed').length}',
-                  icon: Icons.draw_outlined,
-                  color: NahbarColors.rose,
-                  footnote: 'Unterschrift ausstehend',
-                ),
+              KpiCard(
+                label: 'Offene Nachweise',
+                value:
+                    '${todayVisits.where((v) => v.status != 'completed').length}',
+                icon: Icons.draw_outlined,
+                color: NahbarColors.rose,
+                footnote: 'Unterschrift ausstehend',
               ),
             ],
           ),
