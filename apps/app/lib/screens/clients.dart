@@ -413,134 +413,85 @@ class ClientDetailPage extends StatelessWidget {
       backgroundColor: NahbarColors.sand,
       body: Column(
         children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-            color: Colors.white,
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final wide = constraints.maxWidth >= 760;
-                return SizedBox(
-                  height: 70,
-                  child: Row(
-                    children: [
-                      IconButton(
-                        tooltip: 'Zurück',
-                        onPressed: () => context.canPop()
-                            ? context.pop()
-                            : context.go('/clients'),
-                        icon: const Icon(Icons.arrow_back),
-                      ),
-                      ClientPhotoAvatar(client: client, pick: pickPhoto),
-                      const SizedBox(width: AppSpacing.md),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              client.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 17,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            Text(
-                              '${client.address} · ${client.phone}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppText.small,
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (wide) ...[
-                        CareLevelChip(client.careLevel),
-                        const SizedBox(width: AppSpacing.sm),
-                        StatusChip(
-                          client.statusLabel,
-                          client.status == 'active'
-                              ? NahbarColors.green
-                              : NahbarColors.amber,
-                        ),
-                        const SizedBox(width: AppSpacing.md),
-                        OutlinedButton.icon(
-                          onPressed: appState.can('klienten.bearbeiten')
-                              ? () =>
-                                    showClientDialog(context, existing: client)
-                              : null,
-                          icon: const Icon(
-                            Icons.edit_outlined,
-                            size: AppIconSize.sm,
-                          ),
-                          label: const Text('Bearbeiten'),
-                        ),
-                        const SizedBox(width: AppSpacing.sm),
-                        OutlinedButton.icon(
-                          onPressed: () =>
-                              downloadClientServiceProof(context, client.id),
-                          icon: const Icon(
-                            Icons.draw_outlined,
-                            size: AppIconSize.sm,
-                          ),
-                          label: const Text('Leistungsnachweis'),
-                        ),
-                        const SizedBox(width: AppSpacing.sm),
-                        FilledButton.icon(
-                          onPressed: appState.can('dienstplan.bearbeiten')
-                              ? () => context.go(
-                                  Uri(
-                                    path: '/schedule',
-                                    queryParameters: {'client': client.id},
-                                  ).toString(),
-                                )
-                              : null,
-                          icon: const Icon(Icons.add, size: AppIconSize.md),
-                          label: const Text('Einsatz planen'),
-                        ),
-                        if (appState.can('datenschutz.verwalten'))
-                          PopupMenuButton<String>(
-                            icon: const Icon(Icons.more_vert),
-                            tooltip: 'Datenschutz',
-                            onSelected: personData,
-                            itemBuilder: (_) => personDataMenuItems,
-                          ),
-                      ] else
-                        PopupMenuButton<String>(
-                          icon: const Icon(Icons.more_vert),
-                          onSelected: (value) {
-                            if (value == 'edit') {
-                              showClientDialog(context, existing: client);
-                            } else if (value == 'proof') {
-                              downloadClientServiceProof(context, client.id);
-                            } else if (value != 'plan') {
-                              personData(value);
-                            }
-                          },
-                          itemBuilder: (_) => [
-                            PopupMenuItem(
-                              value: 'edit',
-                              enabled: appState.can('klienten.bearbeiten'),
-                              child: const Text('Bearbeiten'),
-                            ),
-                            const PopupMenuItem(
-                              value: 'proof',
-                              child: Text('Leistungsnachweis'),
-                            ),
-                            const PopupMenuItem(
-                              value: 'plan',
-                              child: Text('Einsatz planen'),
-                            ),
-                            if (appState.can('datenschutz.verwalten'))
-                              ...personDataMenuItems,
-                          ],
-                        ),
-                    ],
+          PageHeader.detail(
+            back: () =>
+                context.canPop() ? context.pop() : context.go('/clients'),
+            avatar: ClientPhotoAvatar(client: client, pick: pickPhoto),
+            title: client.name,
+            meta: ['${client.address} · ${client.phone}'],
+            chips: [
+              CareLevelChip(client.careLevel),
+              StatusChip(
+                client.statusLabel,
+                client.status == 'active'
+                    ? NahbarColors.green
+                    : NahbarColors.amber,
+              ),
+            ],
+            actions: [
+              OutlinedButton.icon(
+                onPressed: appState.can('klienten.bearbeiten')
+                    ? () => showClientDialog(context, existing: client)
+                    : null,
+                icon: const Icon(Icons.edit_outlined, size: AppIconSize.sm),
+                label: const Text('Bearbeiten'),
+              ),
+              OutlinedButton.icon(
+                onPressed: () => downloadClientServiceProof(context, client.id),
+                icon: const Icon(Icons.draw_outlined, size: AppIconSize.sm),
+                label: const Text('Leistungsnachweis'),
+              ),
+              FilledButton.icon(
+                onPressed: appState.can('dienstplan.bearbeiten')
+                    ? () => context.go(
+                        Uri(
+                          path: '/schedule',
+                          queryParameters: {'client': client.id},
+                        ).toString(),
+                      )
+                    : null,
+                icon: const Icon(Icons.add, size: AppIconSize.md),
+                label: const Text('Einsatz planen'),
+              ),
+              if (appState.can('datenschutz.verwalten'))
+                PopupMenuButton<String>(
+                  icon: const Icon(Icons.more_vert),
+                  tooltip: 'Datenschutz',
+                  onSelected: personData,
+                  itemBuilder: (_) => personDataMenuItems,
+                ),
+            ],
+            compactActions: [
+              PopupMenuButton<String>(
+                icon: const Icon(Icons.more_vert),
+                onSelected: (value) {
+                  if (value == 'edit') {
+                    showClientDialog(context, existing: client);
+                  } else if (value == 'proof') {
+                    downloadClientServiceProof(context, client.id);
+                  } else if (value != 'plan') {
+                    personData(value);
+                  }
+                },
+                itemBuilder: (_) => [
+                  PopupMenuItem(
+                    value: 'edit',
+                    enabled: appState.can('klienten.bearbeiten'),
+                    child: const Text('Bearbeiten'),
                   ),
-                );
-              },
-            ),
+                  const PopupMenuItem(
+                    value: 'proof',
+                    child: Text('Leistungsnachweis'),
+                  ),
+                  const PopupMenuItem(
+                    value: 'plan',
+                    child: Text('Einsatz planen'),
+                  ),
+                  if (appState.can('datenschutz.verwalten'))
+                    ...personDataMenuItems,
+                ],
+              ),
+            ],
           ),
           Expanded(
             child: HistoryTabs(
@@ -615,11 +566,14 @@ class ClientDetailPage extends StatelessWidget {
                                   icon: Icons.priority_high_outlined,
                                 ),
                               const Divider(height: 24),
-                              Text(
-                                client.notes.isEmpty
-                                    ? 'Keine besonderen Hinweise hinterlegt.'
-                                    : client.notes,
-                                style: AppText.body,
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  client.notes.isEmpty
+                                      ? 'Keine besonderen Hinweise hinterlegt.'
+                                      : client.notes,
+                                  style: AppText.body,
+                                ),
                               ),
                             ],
                           ),

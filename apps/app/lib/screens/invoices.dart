@@ -550,190 +550,123 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
 
   Widget _buildDetail(BuildContext context) {
     final inv = _state.invoices.firstWhere((i) => i.id == widget.invoiceId);
+    final idle = !_state.saving(inv.id);
+    final canIssue = idle && _state.can('rechnungen.ausstellen');
+    final canPay = idle && _state.can('zahlungen.erfassen');
+    final canCancel = idle && _state.can('rechnungen.stornieren');
+    final more = idle ? _moreActions(inv) : const [];
     return Scaffold(
       backgroundColor: NahbarColors.sand,
       body: Column(
         children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-            color: Colors.white,
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final wide = constraints.maxWidth >= 760;
-                final idle = !_state.saving(inv.id);
-                final canIssue = idle && _state.can('rechnungen.ausstellen');
-                final canPay = idle && _state.can('zahlungen.erfassen');
-                final canCancel = idle && _state.can('rechnungen.stornieren');
-                final more = idle ? _moreActions(inv) : const [];
-                return SizedBox(
-                  height: 70,
-                  child: Row(
-                    children: [
-                      IconButton(
-                        tooltip: 'Zurück',
-                        onPressed: () => context.canPop()
-                            ? context.pop()
-                            : context.go('/invoices'),
-                        icon: const Icon(Icons.arrow_back),
-                      ),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              inv.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 17,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            Text(
-                              '${inv.clientName} · ${inv.payerName}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppText.small,
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (wide) ...[
-                        const SizedBox(width: AppSpacing.md),
-                        InvoiceStatusChip.of(inv),
-                        const SizedBox(width: AppSpacing.md),
-                        OutlinedButton.icon(
-                          onPressed: () => downloadInvoicePdf(
-                            context,
-                            inv.id,
-                            state: _state,
-                          ),
-                          icon: const Icon(
-                            Icons.picture_as_pdf_outlined,
-                            size: AppIconSize.sm,
-                          ),
-                          label: const Text('PDF'),
-                        ),
-                        const SizedBox(width: AppSpacing.sm),
-                        OutlinedButton.icon(
-                          onPressed: () => downloadInvoicePdf(
-                            context,
-                            inv.id,
-                            file: 'proof.pdf',
-                            state: _state,
-                          ),
-                          icon: const Icon(
-                            Icons.draw_outlined,
-                            size: AppIconSize.sm,
-                          ),
-                          label: const Text('Leistungsnachweis'),
-                        ),
-                        const SizedBox(width: AppSpacing.sm),
-                        if (inv.status == 'draft')
-                          FilledButton(
-                            onPressed: canIssue
-                                ? () => issueInvoiceConfirming(
-                                    context,
-                                    _state,
-                                    inv.id,
-                                  )
-                                : null,
-                            child: const Text('Ausstellen'),
-                          )
-                        else if (inv.status == 'issued')
-                          FilledButton(
-                            onPressed: canPay
-                                ? () => recordPayment(context, _state, inv)
-                                : null,
-                            child: const Text('Zahlung erfassen'),
-                          ),
-                        if (inv.canCancel) ...[
-                          const SizedBox(width: AppSpacing.sm),
-                          OutlinedButton(
-                            onPressed: canCancel ? () => _cancel(inv) : null,
-                            child: const Text('Stornieren'),
-                          ),
-                        ],
-                        if (more.isNotEmpty)
-                          PopupMenuButton<String>(
-                            tooltip: 'Weitere Aktionen',
-                            icon: const Icon(Icons.more_horiz),
-                            onSelected: (value) =>
-                                more.firstWhere((a) => a.value == value).run(),
-                            itemBuilder: (_) => [
-                              for (final a in more)
-                                PopupMenuItem(
-                                  value: a.value,
-                                  child: Text(a.label),
-                                ),
-                            ],
-                          ),
-                      ] else
-                        PopupMenuButton<String>(
-                          icon: const Icon(Icons.more_vert),
-                          onSelected: (value) {
-                            if (value == 'pdf') {
-                              downloadInvoicePdf(
-                                context,
-                                inv.id,
-                                state: _state,
-                              );
-                            } else if (value == 'proof') {
-                              downloadInvoicePdf(
-                                context,
-                                inv.id,
-                                file: 'proof.pdf',
-                                state: _state,
-                              );
-                            } else if (value == 'issue' && canIssue) {
-                              issueInvoiceConfirming(context, _state, inv.id);
-                            } else if (value == 'cancel' && canCancel) {
-                              _cancel(inv);
-                            } else if (value == 'pay' && canPay) {
-                              recordPayment(context, _state, inv);
-                            } else {
-                              for (final a in more) {
-                                if (a.value == value) a.run();
-                              }
-                            }
-                          },
-                          itemBuilder: (_) => [
-                            const PopupMenuItem(
-                              value: 'pdf',
-                              child: Text('PDF'),
-                            ),
-                            const PopupMenuItem(
-                              value: 'proof',
-                              child: Text('Leistungsnachweis'),
-                            ),
-                            if (inv.status == 'draft')
-                              const PopupMenuItem(
-                                value: 'issue',
-                                child: Text('Ausstellen'),
-                              ),
-                            if (inv.status == 'issued')
-                              const PopupMenuItem(
-                                value: 'pay',
-                                child: Text('Zahlung erfassen'),
-                              ),
-                            if (inv.canCancel)
-                              const PopupMenuItem(
-                                value: 'cancel',
-                                child: Text('Stornieren'),
-                              ),
-                            for (final a in more)
-                              PopupMenuItem(
-                                value: a.value,
-                                child: Text(a.label),
-                              ),
-                          ],
-                        ),
-                    ],
+          PageHeader.detail(
+            back: () =>
+                context.canPop() ? context.pop() : context.go('/invoices'),
+            title: inv.title,
+            meta: ['${inv.clientName} · ${inv.payerName}'],
+            chips: [InvoiceStatusChip.of(inv)],
+            actions: [
+              OutlinedButton.icon(
+                onPressed: () =>
+                    downloadInvoicePdf(context, inv.id, state: _state),
+                icon: const Icon(
+                  Icons.picture_as_pdf_outlined,
+                  size: AppIconSize.sm,
+                ),
+                label: const Text('PDF'),
+              ),
+              OutlinedButton.icon(
+                onPressed: () => downloadInvoicePdf(
+                  context,
+                  inv.id,
+                  file: 'proof.pdf',
+                  state: _state,
+                ),
+                icon: const Icon(Icons.draw_outlined, size: AppIconSize.sm),
+                label: const Text('Leistungsnachweis'),
+              ),
+              if (inv.status == 'draft')
+                FilledButton(
+                  onPressed: canIssue
+                      ? () => issueInvoiceConfirming(context, _state, inv.id)
+                      : null,
+                  child: const Text('Ausstellen'),
+                )
+              else if (inv.status == 'issued')
+                FilledButton(
+                  onPressed: canPay
+                      ? () => recordPayment(context, _state, inv)
+                      : null,
+                  child: const Text('Zahlung erfassen'),
+                ),
+              if (inv.canCancel)
+                OutlinedButton(
+                  onPressed: canCancel ? () => _cancel(inv) : null,
+                  child: const Text('Stornieren'),
+                ),
+              if (more.isNotEmpty)
+                PopupMenuButton<String>(
+                  tooltip: 'Weitere Aktionen',
+                  icon: const Icon(Icons.more_horiz),
+                  onSelected: (value) =>
+                      more.firstWhere((a) => a.value == value).run(),
+                  itemBuilder: (_) => [
+                    for (final a in more)
+                      PopupMenuItem(value: a.value, child: Text(a.label)),
+                  ],
+                ),
+            ],
+            compactActions: [
+              PopupMenuButton<String>(
+                icon: const Icon(Icons.more_vert),
+                onSelected: (value) {
+                  if (value == 'pdf') {
+                    downloadInvoicePdf(context, inv.id, state: _state);
+                  } else if (value == 'proof') {
+                    downloadInvoicePdf(
+                      context,
+                      inv.id,
+                      file: 'proof.pdf',
+                      state: _state,
+                    );
+                  } else if (value == 'issue' && canIssue) {
+                    issueInvoiceConfirming(context, _state, inv.id);
+                  } else if (value == 'cancel' && canCancel) {
+                    _cancel(inv);
+                  } else if (value == 'pay' && canPay) {
+                    recordPayment(context, _state, inv);
+                  } else {
+                    for (final a in more) {
+                      if (a.value == value) a.run();
+                    }
+                  }
+                },
+                itemBuilder: (_) => [
+                  const PopupMenuItem(value: 'pdf', child: Text('PDF')),
+                  const PopupMenuItem(
+                    value: 'proof',
+                    child: Text('Leistungsnachweis'),
                   ),
-                );
-              },
-            ),
+                  if (inv.status == 'draft')
+                    const PopupMenuItem(
+                      value: 'issue',
+                      child: Text('Ausstellen'),
+                    ),
+                  if (inv.status == 'issued')
+                    const PopupMenuItem(
+                      value: 'pay',
+                      child: Text('Zahlung erfassen'),
+                    ),
+                  if (inv.canCancel)
+                    const PopupMenuItem(
+                      value: 'cancel',
+                      child: Text('Stornieren'),
+                    ),
+                  for (final a in more)
+                    PopupMenuItem(value: a.value, child: Text(a.label)),
+                ],
+              ),
+            ],
           ),
           if (_state.saving(inv.id)) const SoftProgress.loading(),
           if (_state.connected && inv.lines.isEmpty && !_state.saving(inv.id))
