@@ -503,6 +503,124 @@ abstract final class AppControlHeight {
   static const viewSwitch = 40.0;
 }
 
+/// Measurements of one button size: the height floor, the side padding of a
+/// filled or outlined button and of a text button, the label size, the icon
+/// beside a label and the glyph of an icon-only button. [AppButton] and
+/// [AppIconButton] pick one by `ButtonSize`.
+class AppButtonMetrics {
+  const AppButtonMetrics({
+    required this.minHeight,
+    required this.padding,
+    required this.textPadding,
+    required this.fontSize,
+    required this.iconSize,
+    required this.glyphSize,
+  });
+
+  final double minHeight;
+  final double padding;
+  final double textPadding;
+  final double fontSize;
+  final double iconSize;
+  final double glyphSize;
+
+  /// Floor of a compact text button, which fits a fixed-height dialog row.
+  static const compactMinWidth = 48.0;
+
+  /// A button never gets narrower than this, whatever its label.
+  static const minWidth = 64.0;
+
+  /// Gap between the glyph and the label.
+  static const gap = AppSpacing.sm;
+}
+
+/// The button scale. Small is for dense toolbars and table rows, medium for
+/// pages and dialogs, large for touch-first flows such as the field app.
+abstract final class AppButtonSize {
+  static const small = AppButtonMetrics(
+    minHeight: 32,
+    padding: AppSpacing.md,
+    textPadding: AppSpacing.sm,
+    fontSize: 13,
+    iconSize: AppIconSize.sm,
+    glyphSize: AppIconSize.lg,
+  );
+  static const medium = AppButtonMetrics(
+    minHeight: 40,
+    padding: AppSpacing.lg,
+    textPadding: AppSpacing.md,
+    fontSize: 14,
+    iconSize: AppIconSize.md,
+    glyphSize: AppIconSize.xl,
+  );
+  static const large = AppButtonMetrics(
+    minHeight: 48,
+    padding: AppSpacing.xl,
+    textPadding: AppSpacing.lg,
+    fontSize: 15,
+    iconSize: AppIconSize.lg,
+    glyphSize: AppIconSize.xl,
+  );
+}
+
+/// The three button looks for one [AppButtonMetrics] in the colours of one
+/// palette, shared by the theme and by `AppButton`, so a raw Material button
+/// looks like `AppButton.medium`. The colours default to the normal tone.
+abstract final class AppButtonStyles {
+  static TextStyle _label(AppButtonMetrics m) =>
+      TextStyle(fontWeight: FontWeight.w600, fontSize: m.fontSize);
+
+  static EdgeInsets _padding(double horizontal) =>
+      EdgeInsets.symmetric(horizontal: horizontal, vertical: AppSpacing.xs);
+
+  static Size _minimum(AppButtonMetrics m) =>
+      Size(AppButtonMetrics.minWidth, m.minHeight);
+
+  static ButtonStyle filled(
+    AppButtonMetrics m,
+    NahbarPalette colors, {
+    Color? background,
+    Color? foreground,
+  }) => FilledButton.styleFrom(
+    backgroundColor: background ?? colors.teal,
+    foregroundColor: foreground ?? colors.onAccent,
+    padding: _padding(m.padding),
+    minimumSize: _minimum(m),
+    shape: RoundedRectangleBorder(borderRadius: AppRadius.lg),
+    textStyle: _label(m),
+  );
+
+  static ButtonStyle outlined(
+    AppButtonMetrics m,
+    NahbarPalette colors, {
+    Color? foreground,
+    Color? line,
+  }) => OutlinedButton.styleFrom(
+    foregroundColor: foreground ?? colors.ink,
+    padding: _padding(m.padding),
+    minimumSize: _minimum(m),
+    side: BorderSide(color: line ?? colors.border),
+    shape: RoundedRectangleBorder(borderRadius: AppRadius.lg),
+    textStyle: _label(m),
+  );
+
+  /// [compact] narrows the padding and the width floor, for the actions of a
+  /// dialog that has a fixed height such as the time picker.
+  static ButtonStyle text(
+    AppButtonMetrics m,
+    NahbarPalette colors, {
+    Color? foreground,
+    bool compact = false,
+  }) => TextButton.styleFrom(
+    foregroundColor: foreground ?? colors.teal,
+    padding: _padding(compact ? AppSpacing.sm : m.textPadding),
+    minimumSize: compact
+        ? Size(AppButtonMetrics.compactMinWidth, m.minHeight)
+        : _minimum(m),
+    textStyle: _label(m),
+  );
+}
+
 /// Bundled subsets for the arrows and key symbols Roboto lacks; the web build
 /// loads no fonts from a CDN, so without them these characters render as boxes.
 const symbolFallbackFonts = ['NotoSansMath', 'NotoSansSymbols2'];
@@ -574,31 +692,13 @@ ThemeData buildNahbarTheme([Brightness brightness = Brightness.light]) {
       ),
     ),
     filledButtonTheme: FilledButtonThemeData(
-      style: FilledButton.styleFrom(
-        backgroundColor: palette.teal,
-        foregroundColor: palette.onAccent,
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-        shape: RoundedRectangleBorder(borderRadius: AppRadius.lg),
-        textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-      ),
+      style: AppButtonStyles.filled(AppButtonSize.medium, palette),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
-      style: OutlinedButton.styleFrom(
-        foregroundColor: palette.ink,
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.lg,
-          vertical: 13,
-        ),
-        side: BorderSide(color: palette.border),
-        shape: RoundedRectangleBorder(borderRadius: AppRadius.lg),
-        textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-      ),
+      style: AppButtonStyles.outlined(AppButtonSize.medium, palette),
     ),
     textButtonTheme: TextButtonThemeData(
-      style: TextButton.styleFrom(
-        foregroundColor: palette.teal,
-        textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-      ),
+      style: AppButtonStyles.text(AppButtonSize.medium, palette),
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,

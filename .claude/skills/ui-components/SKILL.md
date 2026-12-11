@@ -52,6 +52,7 @@ and consolidate any copy into the shared implementation.
 | `EmptyState`, `LoadError`, `WarningNotice`         | `widgets.dart`       | The three non-happy states; `WarningNotice` is the tinted hint box: `tone` (`NoticeTone.warning`, `danger`, `info`, `success`) sets the colours, `title`, `child` (extra content) and `action`/`actions` (under the text) are its variants. Schedule banners and other tinted boxes use it |
 | `PullToRefresh`, `SwipeSwitcher`                   | `widgets.dart`       | Gesture wrappers                                             |
 | `ExportButton`                                     | `widgets.dart`       | File export built on tap. Supply `save` when the caller provides the file saver; `ExportButton.fetch` takes a file the server builds (PDF, CSV) and `saveExport` does the same from a menu entry |
+| `AppButton` / `AppIconButton` / `ButtonSize` / `ButtonTone` | `buttons.dart` | Every button: `AppButton.primary` (filled), `.secondary` (outlined), `.tertiary` (text) with `label`, `onPressed`, optional `icon`, `size`, `tone`, `busy` (spinner, disabled) and `expand` (full width); `AppIconButton` (`.filled`) with a required `tooltip`. See *Buttons* below |
 | `confirmAction`, `runApiAction`                    | `widgets.dart`       | Confirmation and async action with error handling            |
 | `showNotice`                                       | `widgets.dart`       | Success, error or info feedback, with optional undo, custom action or warnings |
 | `SearchSelect<T>`                                  | `search_select.dart` | Searchable select for more than five options                 |
@@ -183,6 +184,58 @@ More than five possible options → `SearchSelect<T>`, with a label, a clear
 entry where optional, keyboard support, and a 320 px layout. Five or fewer fixed
 values (status, weekday, month, channel, scope) keep the existing dropdown or
 specialised calendar control. Details are in `docs/oberflaeche.md`.
+
+## Buttons
+
+Never write `FilledButton`, `OutlinedButton`, `TextButton`, `IconButton` or a
+`styleFrom(...)` in a screen. Use `AppButton` or `AppIconButton` from
+`buttons.dart`; the theme gives a raw button the look of `AppButton` in medium,
+but the shared component is the one place that knows sizes and tones. A label
+that is not plain text, or another shape, is a new variant of `AppButton`.
+
+**Kind: how much weight an action has.**
+
+- `AppButton.primary` (filled): the one main action of a view or dialog. At
+  most one per view or dialog.
+- `AppButton.secondary` (outlined): an alternative or a further action next to
+  the primary.
+- `AppButton.tertiary` (text): low emphasis, a dialog's cancel, an action inside
+  a toolbar or a row.
+- `AppIconButton`: an action without a label. The `tooltip` is required; it is
+  also the label for screen readers. `.filled` is for the one main action beside
+  a field, such as sending a message.
+
+**Tone: what the action means.**
+
+- `ButtonTone.destructive` for deleting, rejecting, withdrawing and cancelling a
+  booking. A destructive action is confirmed with `confirmAction`, the button
+  itself only opens that dialog or runs it with `runApiAction`.
+- `ButtonTone.warning` for an action that ends something that is running, such
+  as ending a visit.
+- `ButtonTone.onDark` on a dark teal surface, such as the field app's header and
+  the login panel.
+- `ButtonTone.onAccent` on a teal fill, such as the update banner.
+- `ButtonTone.normal` otherwise. Colours come from `NahbarColors`, never from a
+  `styleFrom`.
+
+**Size: where the button sits.**
+
+- `ButtonSize.small` (min height 32): tables, toolbars, dense rows, next to
+  chips. Every action inside a `NahbarTable` row or a `MobileCard` entry is
+  small, so rows stay even. Use a small `AppIconButton` with a tooltip where a
+  label is not needed, and an overflow menu when a row has more than two
+  actions.
+- `ButtonSize.medium` (min height 40, the default): pages and dialogs.
+- `ButtonSize.large` (min height 48): the primary action of the field app and
+  other touch-first flows, often with `expand: true`.
+- On a phone every button keeps a touch target of at least 48 px; the Material
+  tap target pads a smaller button, so do not shrink it with `visualDensity` or
+  `tapTargetSize`.
+
+Pass `busy: true` while the action runs instead of building a disabled button
+with a hand-made spinner. The `key` of an `AppButton` goes to the Material
+button underneath, so `find.byKey` and `find.widgetWithText(FilledButton, …)`
+in tests keep working.
 
 ## Dialogs and actions
 

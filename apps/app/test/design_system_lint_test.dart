@@ -156,6 +156,21 @@ const _rules = [
     ['lib/widgets.dart'],
   ),
   _Rule(
+    'hand-styled buttons',
+    r'\b(Filled|Outlined|Text|Icon)Button\.styleFrom\s*\(',
+    'AppButton or AppIconButton from buttons.dart with a size and tone',
+    0,
+    ['lib/theme.dart', 'lib/buttons.dart'],
+  ),
+  _Rule(
+    'raw Material buttons',
+    r'\b(FilledButton|OutlinedButton|TextButton|IconButton)'
+        r'(\.(icon|filled|filledTonal|tonal|outlined))?\s*\(',
+    'AppButton or AppIconButton from buttons.dart',
+    260,
+    ['lib/buttons.dart'],
+  ),
+  _Rule(
     'colour literals',
     r'Color\(0x',
     'a role from context.colors (NahbarPalette in theme.dart)',
@@ -166,21 +181,21 @@ const _rules = [
     'static colour tokens',
     r'\bNahbarColors\.',
     'a role from context.colors (NahbarPalette in theme.dart)',
-    362,
+    355,
     ['lib/theme.dart'],
   ),
   _Rule(
     'material colour constants',
     r'(?<![A-Za-z_])Colors\.(?!transparent\b)',
     'a role from context.colors (NahbarPalette in theme.dart)',
-    47,
+    40,
     ['lib/theme.dart'],
   ),
   _Rule(
     'inline font sizes',
     r'fontSize:',
     'an AppText style from theme.dart',
-    259,
+    256,
     ['lib/theme.dart'],
   ),
   _Rule(
@@ -215,13 +230,14 @@ const _rules = [
         r'\s*size\s*:\s*'
         '$_numericArgument',
     'an AppIconSize token from theme.dart',
-    87,
+    80,
     [],
   ),
 ];
 
 const _componentHomes = [
   'lib/widgets.dart',
+  'lib/buttons.dart',
   'lib/kpi.dart',
   'lib/nahbar_table.dart',
   'lib/search_select.dart',

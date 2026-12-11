@@ -7,6 +7,7 @@ import '../access.dart';
 import '../api_client.dart';
 import '../api_mapping.dart';
 import '../app_state.dart';
+import '../buttons.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -677,14 +678,10 @@ class _Composer extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          IconButton.filled(
+          AppIconButton.filled(
             tooltip: 'Senden',
             onPressed: onSend,
-            icon: const Icon(Icons.arrow_upward, size: 18),
-            style: IconButton.styleFrom(
-              backgroundColor: NahbarColors.teal,
-              foregroundColor: Colors.white,
-            ),
+            icon: Icons.arrow_upward,
           ),
         ],
       ),

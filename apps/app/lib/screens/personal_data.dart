@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../api_client.dart';
 import '../app_state.dart';
+import '../buttons.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -108,22 +109,20 @@ class _ErasureDialogState extends State<ErasureDialog> {
             ),
           ),
           actions: [
-            TextButton(
+            AppButton.tertiary(
+              label: 'Abbrechen',
               onPressed: _busy ? null : () => Navigator.pop(context, false),
-              child: const Text('Abbrechen'),
             ),
-            FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: NahbarColors.rose),
+            AppButton.primary(
+              label: plan?.archive ?? false
+                  ? 'Archivieren'
+                  : 'Endgültig löschen',
               onPressed:
-                  plan != null &&
-                      plan.blockers.isEmpty &&
-                      _confirmed(plan) &&
-                      !_busy
+                  plan != null && plan.blockers.isEmpty && _confirmed(plan)
                   ? _run
                   : null,
-              child: Text(
-                plan?.archive ?? false ? 'Archivieren' : 'Endgültig löschen',
-              ),
+              tone: ButtonTone.destructive,
+              busy: _busy,
             ),
           ],
         );

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../api_client.dart';
 import '../app_state.dart';
+import '../buttons.dart';
 import '../theme.dart';
 import 'history.dart';
 
@@ -106,25 +107,25 @@ class _FormDialogState extends State<FormDialog> {
         ),
         actions: history
             ? [
-                TextButton(
+                AppButton.tertiary(
+                  label: 'Schließen',
                   onPressed: () => Navigator.pop(context, false),
-                  child: const Text('Schließen'),
                 ),
               ]
             : [
-                TextButton(
+                AppButton.tertiary(
+                  label: 'Abbrechen',
                   onPressed: widget.saving
                       ? null
                       : () => Navigator.pop(context, false),
-                  child: const Text('Abbrechen'),
                 ),
-                FilledButton(
+                AppButton.primary(
+                  label: widget.saving
+                      ? 'Wird gespeichert …'
+                      : widget.saveLabel,
                   onPressed: widget.saving || !widget.canSave
                       ? null
                       : widget.onSave,
-                  child: Text(
-                    widget.saving ? 'Wird gespeichert …' : widget.saveLabel,
-                  ),
                 ),
               ],
       ),

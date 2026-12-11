@@ -11,6 +11,7 @@ import 'package:signature/signature.dart';
 import '../api_client.dart' show ApiError;
 import '../api_mapping.dart' show apiDate;
 import '../app_state.dart';
+import '../buttons.dart';
 import '../capture.dart';
 import '../models.dart';
 import '../navigation.dart';
@@ -202,19 +203,13 @@ class FieldShell extends StatelessWidget {
                           ),
                         ),
                       const SizedBox(height: AppSpacing.xl),
-                      OutlinedButton.icon(
+                      AppButton.secondary(
                         onPressed: () => _leaveField(context),
-                        icon: const Icon(
-                          Icons.arrow_back,
-                          size: AppIconSize.sm,
-                        ),
-                        label: Text(
-                          context.canPop() ? 'Zurück zum Büro' : 'Abmelden',
-                        ),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.white,
-                          side: const BorderSide(color: Colors.white24),
-                        ),
+                        icon: Icons.arrow_back,
+                        label: context.canPop()
+                            ? 'Zurück zum Büro'
+                            : 'Abmelden',
+                        tone: ButtonTone.onDark,
                       ),
                     ],
                   ),
@@ -379,9 +374,10 @@ class _FieldContent extends StatelessWidget {
                   icon: appState.online ? Icons.sync : Icons.cloud_off,
                   action: appState.pendingSync == 0
                       ? null
-                      : TextButton(
+                      : AppButton.tertiary(
+                          label: 'Sync',
                           onPressed: appState.syncNow,
-                          child: const Text('Sync'),
+                          size: ButtonSize.small,
                         ),
                 ),
               ),
@@ -716,32 +712,25 @@ class _FieldVisitCardState extends State<_FieldVisitCard> {
             if (_hasHints(visit)) _VisitHints(visit),
             const SizedBox(height: 10),
             if (visit.status == 'planned' || visit.status == 'in_progress')
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  onPressed: _checkingIn || appState.saving(visit.id)
-                      ? null
-                      : () async {
-                          if (visit.status == 'planned') {
-                            setState(() => _checkingIn = true);
-                            await _checkIn(context, visit.id);
-                            if (mounted) setState(() => _checkingIn = false);
-                          } else {
-                            context.push('/visits/${visit.id}');
-                          }
-                        },
-                  style: FilledButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 11),
-                    backgroundColor: visit.status == 'in_progress'
-                        ? NahbarColors.amber
-                        : NahbarColors.teal,
-                  ),
-                  child: Text(
-                    visit.status == 'in_progress'
-                        ? 'Einsatz beenden'
-                        : 'Einsatz starten',
-                  ),
-                ),
+              AppButton.primary(
+                label: visit.status == 'in_progress'
+                    ? 'Einsatz beenden'
+                    : 'Einsatz starten',
+                onPressed: () async {
+                  if (visit.status == 'planned') {
+                    setState(() => _checkingIn = true);
+                    await _checkIn(context, visit.id);
+                    if (mounted) setState(() => _checkingIn = false);
+                  } else {
+                    context.push('/visits/${visit.id}');
+                  }
+                },
+                size: ButtonSize.large,
+                tone: visit.status == 'in_progress'
+                    ? ButtonTone.warning
+                    : ButtonTone.normal,
+                busy: _checkingIn || appState.saving(visit.id),
+                expand: true,
               )
             else
               Row(
@@ -762,12 +751,10 @@ class _FieldVisitCardState extends State<_FieldVisitCard> {
                       _ => label,
                     }, style: TextStyle(fontSize: 10.5, color: color)),
                   ),
-                  TextButton(
+                  AppButton.tertiary(
+                    label: 'Details',
                     onPressed: () => context.push('/visits/${visit.id}'),
-                    child: const Text(
-                      'Details',
-                      style: TextStyle(fontSize: 10.5),
-                    ),
+                    size: ButtonSize.small,
                   ),
                 ],
               ),
@@ -871,15 +858,15 @@ class _WeekTabState extends State<_WeekTab> {
                   ),
                 ),
               ),
-              IconButton(
+              AppIconButton(
                 tooltip: 'Vorige Woche',
                 onPressed: () => _move(-1),
-                icon: const Icon(Icons.chevron_left),
+                icon: Icons.chevron_left,
               ),
-              IconButton(
+              AppIconButton(
                 tooltip: 'Nächste Woche',
                 onPressed: () => _move(1),
-                icon: const Icon(Icons.chevron_right),
+                icon: Icons.chevron_right,
               ),
             ],
           ),
@@ -1216,17 +1203,17 @@ class _ProfileTab extends StatelessWidget {
           const SizedBox(height: AppSpacing.md),
         ],
         if (appState.connected) ...[
-          OutlinedButton.icon(
+          AppButton.secondary(
             onPressed: () => showChangePassword(context),
-            icon: const Icon(Icons.key_outlined, size: AppIconSize.sm),
-            label: const Text('Passwort ändern'),
+            icon: Icons.key_outlined,
+            label: 'Passwort ändern',
           ),
           const SizedBox(height: AppSpacing.sm),
         ],
-        OutlinedButton.icon(
+        AppButton.secondary(
           onPressed: () => _leaveField(context),
-          icon: const Icon(Icons.arrow_back, size: AppIconSize.sm),
-          label: Text(context.canPop() ? 'Zurück zum Büro' : 'Abmelden'),
+          icon: Icons.arrow_back,
+          label: context.canPop() ? 'Zurück zum Büro' : 'Abmelden',
         ),
       ],
     );
@@ -1379,9 +1366,10 @@ class _BesonderheitInput extends StatelessWidget {
           const SizedBox(height: AppSpacing.sm),
           Align(
             alignment: Alignment.centerRight,
-            child: OutlinedButton(
-              onPressed: busy ? null : onSave,
-              child: Text(busy ? 'Wird gespeichert …' : 'Speichern'),
+            child: AppButton.secondary(
+              label: busy ? 'Wird gespeichert …' : 'Speichern',
+              onPressed: onSave,
+              busy: busy,
             ),
           ),
         ],
@@ -1457,11 +1445,11 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
-        leading: IconButton(
+        leading: AppIconButton(
           tooltip: 'Zurück',
           onPressed: () =>
               context.canPop() ? context.pop() : context.go('/field'),
-          icon: const Icon(Icons.arrow_back),
+          icon: Icons.arrow_back,
         ),
         title: Text(
           visit.clientName,
@@ -1537,22 +1525,16 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
                   Row(
                     children: [
                       Expanded(
-                        child: OutlinedButton.icon(
+                        child: AppButton.secondary(
                           onPressed: _navigate,
-                          icon: const Icon(
-                            Icons.map_outlined,
-                            size: AppIconSize.sm,
-                          ),
-                          label: const Text('Navigation'),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: Colors.white,
-                            side: const BorderSide(color: Colors.white30),
-                          ),
+                          icon: Icons.map_outlined,
+                          label: 'Navigation',
+                          tone: ButtonTone.onDark,
                         ),
                       ),
                       const SizedBox(width: AppSpacing.sm),
                       Expanded(
-                        child: FilledButton.icon(
+                        child: AppButton.primary(
                           onPressed: _saving || visit.status != 'planned'
                               ? null
                               : () async {
@@ -1560,15 +1542,9 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
                                   await _checkIn(context, visit.id);
                                   if (mounted) setState(() => _saving = false);
                                 },
-                          icon: Icon(
-                            running ? Icons.pause : Icons.play_arrow,
-                            size: AppIconSize.md,
-                          ),
-                          label: Text(running ? 'Läuft' : 'Einsatz starten'),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: Colors.white,
-                            foregroundColor: NahbarColors.teal,
-                          ),
+                          icon: running ? Icons.pause : Icons.play_arrow,
+                          label: running ? 'Läuft' : 'Einsatz starten',
+                          tone: ButtonTone.onDark,
                         ),
                       ),
                     ],
@@ -1712,13 +1688,11 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
                     const SizedBox(height: 6),
                     Row(
                       children: [
-                        TextButton.icon(
+                        AppButton.tertiary(
                           onPressed: () => _signature.clear(),
-                          icon: const Icon(Icons.refresh, size: 14),
-                          label: const Text(
-                            'Löschen',
-                            style: TextStyle(fontSize: 11),
-                          ),
+                          icon: Icons.refresh,
+                          label: 'Löschen',
+                          size: ButtonSize.small,
                         ),
                         const Expanded(
                           child: Text(
@@ -1737,9 +1711,10 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
               ),
             ),
             const SizedBox(height: AppSpacing.lg),
-            FilledButton.icon(
+            AppButton.primary(
               onPressed:
                   _saving ||
+                      _busy ||
                       _busy ||
                       _recording ||
                       (appState.connected
@@ -1800,17 +1775,14 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
                         context.canPop() ? context.pop() : context.go('/field');
                       }
                     },
-              icon: const Icon(Icons.check_circle_outline, size: 19),
-              label: Text(
-                _saving
-                    ? 'Wird gespeichert …'
-                    : visit.status == 'completed'
-                    ? 'Bereits abgeschlossen'
-                    : 'Einsatz abschließen',
-              ),
-              style: FilledButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 15),
-              ),
+              icon: Icons.check_circle_outline,
+              label: _saving
+                  ? 'Wird gespeichert …'
+                  : visit.status == 'completed'
+                  ? 'Bereits abgeschlossen'
+                  : 'Einsatz abschließen',
+              size: ButtonSize.large,
+              expand: true,
             ),
             const SizedBox(height: AppSpacing.sm),
             const Text(
@@ -1948,18 +1920,12 @@ class _AttachButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return OutlinedButton.icon(
+    return AppButton.secondary(
       onPressed: onTap,
-      icon: Icon(icon, size: 15),
-      label: Text(label, overflow: TextOverflow.ellipsis),
-      style: OutlinedButton.styleFrom(
-        foregroundColor: highlight ? Colors.red.shade700 : null,
-        padding: const EdgeInsets.symmetric(
-          horizontal: 10,
-          vertical: AppSpacing.sm,
-        ),
-        textStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
-      ),
+      icon: icon,
+      label: label,
+      size: ButtonSize.small,
+      tone: highlight ? ButtonTone.destructive : ButtonTone.normal,
     );
   }
 }
