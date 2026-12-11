@@ -92,17 +92,17 @@ class _EmployeeDocumentsSectionState extends State<EmployeeDocumentsSection> {
             future: _documents,
             builder: (context, snapshot) {
               if (snapshot.hasError) {
-                return const Text(
+                return Text(
                   'Die Dokumente konnten nicht geladen werden.',
-                  style: AppText.small,
+                  style: context.smallText,
                 );
               }
               final documents = snapshot.data;
               if (documents == null) return const SoftProgress.loading();
               if (documents.isEmpty) {
-                return const Text(
+                return Text(
                   'Noch keine Dokumente abgelegt.',
-                  style: AppText.small,
+                  style: context.smallText,
                 );
               }
               return Material(
@@ -163,7 +163,7 @@ class _EmployeeDocumentsSectionState extends State<EmployeeDocumentsSection> {
         overflow: TextOverflow.ellipsis,
       ),
       subtitle: inHistory && document.current
-          ? const Text('maßgeblich', style: AppText.small)
+          ? Text('maßgeblich', style: context.smallText)
           : null,
       onTap: document.hasFile
           ? () => runApiAction(
@@ -284,7 +284,7 @@ class _DocumentDialogState extends State<_DocumentDialog>
                 padding: const EdgeInsets.only(top: AppSpacing.xs),
                 child: Text(
                   message,
-                  style: AppText.small.copyWith(color: NahbarColors.rose),
+                  style: context.smallText.copyWith(color: context.colors.rose),
                 ),
               ),
           ],
@@ -310,13 +310,13 @@ class DocumentWarningChips extends StatelessWidget {
       for (final reminder in employee.documentReminders)
         StatusChip(
           reminder.label,
-          NahbarColors.amber,
+          context.colors.amber,
           key: Key('reminder-${employee.id}-${reminder.kind}'),
         ),
       for (final kind in employee.missingProofs)
         StatusChip(
           missingProofLabel(kind),
-          NahbarColors.amber,
+          context.colors.amber,
           key: Key('missing-proof-${employee.id}-$kind'),
         ),
     ],

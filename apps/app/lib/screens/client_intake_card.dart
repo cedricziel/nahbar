@@ -29,7 +29,7 @@ class ClientIntakeCard extends StatelessWidget {
             )
           : null,
       child: intake.isEmpty
-          ? const Text('Noch nichts erfasst', style: AppText.small)
+          ? Text('Noch nichts erfasst', style: context.smallText)
           : Column(children: _rows(intake)),
     );
   }

@@ -120,7 +120,7 @@ class _RolesCardState extends State<RolesCard> {
     child: Column(
       children: [
         for (final (i, role) in data.roles.indexed) ...[
-          if (i > 0) const Divider(height: 1, color: NahbarColors.border),
+          if (i > 0) Divider(height: 1, color: context.colors.border),
           _RoleTile(
             role: role,
             catalog: data.catalog,
@@ -168,11 +168,11 @@ class _RoleTile extends StatelessWidget {
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             role.system
-                ? const StatusChip('Systemrolle', NahbarColors.muted)
-                : const StatusChip('Eigene Rolle', NahbarColors.teal),
+                ? StatusChip('Systemrolle', context.colors.muted)
+                : StatusChip('Eigene Rolle', context.colors.teal),
             Text(
               '${roleKindLabels[role.kind] ?? role.kind} · $users',
-              style: AppText.small,
+              style: context.smallText,
             ),
           ],
         ),
@@ -183,14 +183,14 @@ class _RoleTile extends StatelessWidget {
               case final held when held.isNotEmpty) ...[
             Padding(
               padding: const EdgeInsets.only(top: 8, bottom: 2),
-              child: Text(module.name, style: AppText.label),
+              child: Text(module.name, style: context.labelText),
             ),
             for (final p in held)
               Text(
                 p.scopes.isEmpty
                     ? p.name
                     : '${p.name} · ${catalog.scopeLabel(grants[p.key]!)}',
-                style: AppText.small,
+                style: context.smallText,
               ),
           ],
         const SizedBox(height: 10),
@@ -375,7 +375,7 @@ class _RoleDialogState extends State<RoleDialog> {
             ),
             onChanged: (_) => _keyTouched = true,
           ),
-          Text('Für welche Zugänge?', style: AppText.label),
+          Text('Für welche Zugänge?', style: context.labelText),
           SegmentedButton<String>(
             showSelectedIcon: false,
             segments: [
@@ -386,10 +386,13 @@ class _RoleDialogState extends State<RoleDialog> {
             onSelectionChanged: (kind) => setState(() => _kind = kind.single),
           ),
           if (_error?.fieldMessage('kind') case final text?)
-            Text(text, style: const TextStyle(color: NahbarColors.rose)),
+            Text(text, style: TextStyle(color: context.colors.rose)),
         ] else
-          Text('Für ${roleKindLabels[_kind] ?? _kind}', style: AppText.small),
-        Text('Berechtigungen', style: AppText.label),
+          Text(
+            'Für ${roleKindLabels[_kind] ?? _kind}',
+            style: context.smallText,
+          ),
+        Text('Berechtigungen', style: context.labelText),
         for (final module in widget.catalog.modules) _module(module),
       ],
     );
@@ -408,7 +411,7 @@ class _RoleDialogState extends State<RoleDialog> {
         title: Text(module.name, style: AppText.h3),
         subtitle: Text(
           '$count von ${module.permissions.length} gewählt',
-          style: AppText.small,
+          style: context.smallText,
         ),
         children: [for (final p in module.permissions) _permission(p)],
       ),
@@ -441,7 +444,7 @@ class _RoleDialogState extends State<RoleDialog> {
             }),
       title: Text(p.name),
       subtitle: switch ((held, chosen)) {
-        (null, _) => const Text('Hast du selbst nicht', style: AppText.small),
+        (null, _) => Text('Hast du selbst nicht', style: context.smallText),
         (_, final scope?) when p.scopes.isNotEmpty => DropdownButton<Scope>(
           key: ValueKey('scope-${p.key}'),
           value: scopes.contains(scope) ? scope : null,

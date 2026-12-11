@@ -418,7 +418,7 @@ class _ClientDialogState extends State<ClientDialog>
                 ? const Text('Ohne Abtretung wird privat abgerechnet.')
                 : Text(
                     'Für die Abtretung ist die Erklärung Pflicht.',
-                    style: const TextStyle(color: NahbarColors.rose),
+                    style: TextStyle(color: context.colors.rose),
                   ),
             value: signed,
             onChanged: (value) => setState(() => signed = value ?? false),
@@ -568,7 +568,7 @@ class _ContactForm extends StatelessWidget {
   Widget build(BuildContext context) {
     return DecoratedBox(
       decoration: BoxDecoration(
-        border: Border.all(color: NahbarColors.border),
+        border: Border.all(color: context.colors.border),
         borderRadius: BorderRadius.circular(10),
       ),
       child: Padding(

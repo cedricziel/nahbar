@@ -73,7 +73,7 @@ class _EmployeesPageState extends State<EmployeesPage> {
         ),
         StatusChip.filter(
           'Wiedervorlage fällig',
-          NahbarColors.amber,
+          context.colors.amber,
           selected: _reminderDue,
           onSelected: (value) => setState(() => _reminderDue = value),
         ),
@@ -140,9 +140,9 @@ class _EmployeesPageState extends State<EmployeesPage> {
 
 Widget _employeeStats(List<Employee> employees) {
   final stats = [
-    ('full_time', 'Vollzeit', Icons.work_outline, NahbarColors.teal),
-    ('part_time', 'Teilzeit', Icons.schedule, NahbarColors.blue),
-    ('minijob', 'Minijob', Icons.work_outline, NahbarColors.amber),
+    ('full_time', 'Vollzeit', Icons.work_outline, context.colors.teal),
+    ('part_time', 'Teilzeit', Icons.schedule, context.colors.blue),
+    ('minijob', 'Minijob', Icons.work_outline, context.colors.amber),
   ];
   return KpiGrid(
     cards: [
@@ -157,7 +157,7 @@ Widget _employeeStats(List<Employee> employees) {
         label: 'Urlaubsanträge',
         value: '${appState.pendingAbsences}',
         icon: Icons.beach_access_outlined,
-        color: NahbarColors.rose,
+        color: context.colors.rose,
       ),
     ],
   );
@@ -184,7 +184,7 @@ final _employeeColumns = [
                   padding: const EdgeInsets.only(top: AppSpacing.xs),
                   child: StatusChip(
                     'Befristung endet ${dateDe(e.contractEnd!)}',
-                    NahbarColors.amber,
+                    context.colors.amber,
                   ),
                 ),
             ],
@@ -262,21 +262,21 @@ final _employeeColumns = [
             if (expiring[q] case final warning?)
               StatusChip(
                 warning.label,
-                NahbarColors.amber,
+                context.colors.amber,
                 key: Key('expiring-${e.id}-$q'),
               )
             else
-              StatusChip(q, NahbarColors.violet),
+              StatusChip(q, context.colors.violet),
           for (final reminder in e.documentReminders)
             StatusChip(
               reminder.label,
-              NahbarColors.amber,
+              context.colors.amber,
               key: Key('reminder-${e.id}-${reminder.kind}'),
             ),
           for (final kind in e.missingProofs)
             StatusChip(
               missingProofLabel(kind),
-              NahbarColors.amber,
+              context.colors.amber,
               key: Key('missing-proof-${e.id}-$kind'),
             ),
         ],
@@ -291,17 +291,17 @@ final _employeeColumns = [
 Widget _employeeUtilization(Employee employee) {
   final utilization = employee.utilization;
   final color = utilization < 70
-      ? NahbarColors.amber
+      ? context.colors.amber
       : utilization > 100
-      ? NahbarColors.rose
-      : NahbarColors.teal;
+      ? context.colors.rose
+      : context.colors.teal;
   return Padding(
     padding: const EdgeInsets.only(right: AppSpacing.sm),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(percent(utilization), style: AppText.h3.copyWith(color: color)),
-        Text('von ${hours(employee.targetHours)}', style: AppText.small),
+        Text('von ${hours(employee.targetHours)}', style: context.smallText),
         const SizedBox(height: AppSpacing.xs),
         SoftProgress(value: utilization, color: color, height: 7),
       ],
@@ -312,10 +312,10 @@ Widget _employeeUtilization(Employee employee) {
 Widget _employeeActions(BuildContext context, Employee employee) =>
     PopupMenuButton<String>(
       tooltip: 'Aktionen',
-      icon: const Icon(
+      icon: Icon(
         Icons.more_horiz,
         size: AppIconSize.md,
-        color: NahbarColors.muted,
+        color: context.colors.muted,
       ),
       itemBuilder: (_) => [
         PopupMenuItem(
@@ -402,7 +402,7 @@ class EmployeeDetailPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final e = appState.employees.where((x) => x.id == employeeId).firstOrNull;
     // Gone after an erasure; the erasure action returns to the list.
-    if (e == null) return const Scaffold(backgroundColor: NahbarColors.sand);
+    if (e == null) return Scaffold(backgroundColor: context.colors.sand);
     void personData(String action) => runPersonDataAction(
       context,
       action,
@@ -417,7 +417,7 @@ class EmployeeDetailPage extends StatelessWidget {
         .where((a) => a.employeeName == e.name)
         .toList();
     return Scaffold(
-      backgroundColor: NahbarColors.sand,
+      backgroundColor: context.colors.sand,
       body: Column(
         children: [
           PageHeader.detail(
@@ -567,7 +567,7 @@ class EmployeeDetailPage extends StatelessWidget {
                                     ),
                                   ),
                                   const Spacer(),
-                                  Text('Ziel 80–95 %', style: AppText.small),
+                                  Text('Ziel 80–95 %', style: context.smallText),
                                 ],
                               ),
                               const Divider(height: 28),
@@ -622,8 +622,8 @@ class EmployeeDetailPage extends StatelessWidget {
                                             : Icons.beach_access_outlined,
                                         size: 17,
                                         color: a.type == 'sick'
-                                            ? NahbarColors.rose
-                                            : NahbarColors.amber,
+                                            ? context.colors.rose
+                                            : context.colors.amber,
                                       ),
                                       const SizedBox(width: 9),
                                       Expanded(
@@ -640,7 +640,7 @@ class EmployeeDetailPage extends StatelessWidget {
                                             ),
                                             Text(
                                               '${dateDe(a.start)} – ${dateDe(a.end)} · ${a.days.toStringAsFixed(0)} Tage',
-                                              style: AppText.small,
+                                              style: context.smallText,
                                             ),
                                           ],
                                         ),
@@ -652,20 +652,20 @@ class EmployeeDetailPage extends StatelessWidget {
                                             ? 'Offen'
                                             : 'Abgelehnt',
                                         a.status == 'approved'
-                                            ? NahbarColors.green
+                                            ? context.colors.green
                                             : a.status == 'requested'
-                                            ? NahbarColors.amber
-                                            : NahbarColors.rose,
+                                            ? context.colors.amber
+                                            : context.colors.rose,
                                       ),
                                     ],
                                   ),
                                 ),
                               if (absences.isEmpty)
-                                const Padding(
+                                Padding(
                                   padding: EdgeInsets.all(AppSpacing.lg),
                                   child: Text(
                                     'Keine Abwesenheiten.',
-                                    style: AppText.small,
+                                    style: context.smallText,
                                   ),
                                 ),
                             ],
@@ -719,7 +719,7 @@ class EmployeeDetailPage extends StatelessWidget {
                                     ),
                                     alignment: Alignment.center,
                                     decoration: BoxDecoration(
-                                      color: NahbarColors.tealSoft,
+                                      color: context.colors.tealSoft,
                                       borderRadius: AppRadius.sm,
                                     ),
                                     child: Text(
@@ -732,10 +732,10 @@ class EmployeeDetailPage extends StatelessWidget {
                                         'Sa',
                                         'So',
                                       ][a.weekday - 1],
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 11,
                                         fontWeight: FontWeight.w700,
-                                        color: NahbarColors.teal,
+                                        color: context.colors.teal,
                                       ),
                                     ),
                                   ),

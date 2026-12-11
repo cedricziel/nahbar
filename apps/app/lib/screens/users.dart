@@ -168,7 +168,7 @@ class _UsersCardState extends State<UsersCard> {
           child: switch (snapshot) {
             _ when snapshot.hasError => Text(
               '${snapshot.error}',
-              style: const TextStyle(color: NahbarColors.rose),
+              style: TextStyle(color: context.colors.rose),
             ),
             _ when !snapshot.hasData => const SoftProgress.loading(),
             _ => Column(
@@ -214,8 +214,8 @@ class _UserRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 10),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: NahbarColors.border)),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: context.colors.border)),
       ),
       child: Row(
         children: [
@@ -230,16 +230,16 @@ class _UserRow extends StatelessWidget {
                 Text(
                   user.email,
                   overflow: TextOverflow.ellipsis,
-                  style: AppText.small,
+                  style: context.smallText,
                 ),
-                Text(_status, style: AppText.small),
+                Text(_status, style: context.smallText),
                 const SizedBox(height: 4),
                 Wrap(
                   spacing: 4,
                   runSpacing: 4,
                   children: [
                     for (final role in user.roles)
-                      StatusChip(role.name, NahbarColors.teal),
+                      StatusChip(role.name, context.colors.teal),
                   ],
                 ),
               ],
@@ -551,7 +551,7 @@ class _CreateUserDialogState extends State<_CreateUserDialog> {
                 const SizedBox(height: 12),
                 Text(
                   userRolesErrorText(error),
-                  style: const TextStyle(color: NahbarColors.rose),
+                  style: TextStyle(color: context.colors.rose),
                 ),
               ],
             ],
@@ -614,9 +614,9 @@ Future<void> _showAccessResult(
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: NahbarColors.paper,
+                  color: context.colors.paper,
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: NahbarColors.border),
+                  border: Border.all(color: context.colors.border),
                 ),
                 child: SelectableText(url, key: const Key('password-link')),
               ),

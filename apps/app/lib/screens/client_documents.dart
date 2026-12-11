@@ -86,17 +86,17 @@ class _ClientDocumentsCardState extends State<ClientDocumentsCard> {
         future: _documents,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
-            return const Text(
+            return Text(
               'Die Dokumente konnten nicht geladen werden.',
-              style: AppText.small,
+              style: context.smallText,
             );
           }
           final documents = snapshot.data;
           if (documents == null) return const SoftProgress.loading();
           if (documents.isEmpty) {
-            return const Text(
+            return Text(
               'Noch keine Dokumente hinterlegt.',
-              style: AppText.small,
+              style: context.smallText,
             );
           }
           // ListTile paints its ink on the nearest Material.

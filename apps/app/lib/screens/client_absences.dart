@@ -173,7 +173,7 @@ class _ClientAbsencesCardState extends State<ClientAbsencesCard> {
                   _failed
                       ? 'Die Abwesenheiten konnten nicht geladen werden.'
                       : 'Keine Abwesenheiten erfasst.',
-                  style: AppText.small,
+                  style: context.smallText,
                 )
               : Column(
                   children: [
@@ -206,17 +206,17 @@ class _AbsenceRow extends StatelessWidget {
     padding: const EdgeInsets.only(top: 4, bottom: 4),
     child: Row(
       children: [
-        const Icon(
+        Icon(
           Icons.flight_takeoff_outlined,
           size: 16,
-          color: NahbarColors.muted,
+          color: context.colors.muted,
         ),
         const SizedBox(width: 8),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(absence.reasonLabel, style: AppText.small),
+              Text(absence.reasonLabel, style: context.smallText),
               Text(
                 '${dateDe(absence.start)} – ${dateDe(absence.end)}',
                 style: AppText.body.copyWith(fontWeight: FontWeight.w600),
@@ -302,7 +302,7 @@ class _AbsenceDialogState extends State<_AbsenceDialog>
       ),
       error: error,
       children: [
-        Text(widget.client.name, style: AppText.small),
+        Text(widget.client.name, style: context.smallText),
         Row(
           children: [
             Expanded(child: _day('Von', _start, (d) => _start = d)),
@@ -313,7 +313,7 @@ class _AbsenceDialogState extends State<_AbsenceDialog>
         if (problem != null)
           Text(
             problem,
-            style: AppText.small.copyWith(color: NahbarColors.rose),
+            style: context.smallText.copyWith(color: context.colors.rose),
           ),
         dropdownField<String>(
           label: 'Grund',
