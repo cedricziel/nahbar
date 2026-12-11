@@ -458,6 +458,12 @@ extension NahbarPaletteContext on BuildContext {
   }
 }
 
+extension FilterControlStyle on BuildContext {
+  /// The theme's body text in the one label style of a filter row's controls.
+  TextStyle get filterControlStyle =>
+      Theme.of(this).textTheme.bodyMedium!.merge(AppText.filterControl);
+}
+
 /// Padding and gaps in logical pixels.
 abstract final class AppSpacing {
   static const xs = 4.0;
@@ -507,6 +513,9 @@ abstract final class AppIconSize {
 abstract final class AppControlHeight {
   /// A segmented switch between views of one page.
   static const viewSwitch = 40.0;
+
+  /// Filter selects, filter chips and the export button of a filter row.
+  static const filter = 40.0;
 }
 
 /// Measurements of one button size: the height floor, the side padding of a
@@ -741,6 +750,12 @@ class AppText {
   );
   static const h3 = TextStyle(fontSize: 15, fontWeight: FontWeight.w700);
   static const body = TextStyle(fontSize: 14, height: 1.45);
+
+  /// The one label style of the controls in a filter row.
+  static const filterControl = TextStyle(
+    fontSize: 13,
+    fontWeight: FontWeight.w500,
+  );
 
   /// Default text of a table cell; the column's [emphasis] makes it semibold.
   static const cell = body;

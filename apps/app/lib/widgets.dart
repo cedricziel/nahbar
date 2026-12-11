@@ -518,17 +518,21 @@ class StatusChip extends StatelessWidget {
     final color = this.color ?? _role!(context.colors);
     final soft = this.soft ?? _softRole?.call(context.colors);
     if (onSelected != null) {
-      return FilterChip(
-        label: Text(label),
-        selected: selected,
-        onSelected: onSelected,
-        labelStyle: AppText.filterChip.copyWith(
-          color: selected ? context.colors.surface : context.colors.ink,
+      return SizedBox(
+        height: AppControlHeight.filter,
+        child: FilterChip(
+          label: Text(label),
+          selected: selected,
+          onSelected: onSelected,
+          labelStyle: AppText.filterControl.copyWith(
+            color: selected ? context.colors.surface : context.colors.ink,
+          ),
+          selectedColor: color,
+          backgroundColor: context.colors.surface,
+          side: BorderSide(color: context.colors.border),
+          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          shape: RoundedRectangleBorder(borderRadius: AppRadius.md),
         ),
-        selectedColor: color,
-        backgroundColor: context.colors.surface,
-        side: BorderSide(color: context.colors.border),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
       );
     }
 
