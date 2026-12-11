@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../api_client.dart' show ApiError;
 import '../app_state.dart';
+import '../buttons.dart';
 import '../csv_export.dart';
 import '../download.dart';
 import '../import_model.dart';
@@ -248,13 +249,13 @@ class _ImportWizardState extends State<ImportWizard> {
           onSubmitted: (value) => Navigator.pop(dialogContext, value),
         ),
         actions: [
-          TextButton(
+          AppButton.tertiary(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Abbrechen'),
+            label: 'Abbrechen',
           ),
-          FilledButton(
+          AppButton.primary(
             onPressed: () => Navigator.pop(dialogContext, controller.text),
-            child: const Text('Speichern'),
+            label: 'Speichern',
           ),
         ],
       );
@@ -299,10 +300,10 @@ class _ImportWizardState extends State<ImportWizard> {
                 style: AppText.h2,
               ),
             ),
-            IconButton(
+            AppIconButton(
               tooltip: 'Schließen',
               onPressed: _busy ? null : () => Navigator.pop(context),
-              icon: const Icon(Icons.close),
+              icon: Icons.close,
             ),
           ],
         ),
@@ -359,10 +360,10 @@ class _ImportWizardState extends State<ImportWizard> {
         ),
       ),
       const SizedBox(width: 10),
-      OutlinedButton.icon(
+      AppButton.secondary(
         onPressed: _busy ? null : _pick,
-        icon: const Icon(Icons.upload_file_outlined, size: 16),
-        label: Text(_file == null ? 'Datei auswählen' : 'Andere Datei'),
+        icon: Icons.upload_file_outlined,
+        label: _file == null ? 'Datei auswählen' : 'Andere Datei',
       ),
     ],
   );
@@ -395,9 +396,9 @@ class _ImportWizardState extends State<ImportWizard> {
         ),
         Align(
           alignment: Alignment.centerRight,
-          child: TextButton(
+          child: AppButton.tertiary(
             onPressed: _busy || _chosenMapping.isEmpty ? null : _savePreset,
-            child: const Text('Als Preset speichern'),
+            label: 'Als Preset speichern',
           ),
         ),
       ],
@@ -586,9 +587,9 @@ class _ImportWizardState extends State<ImportWizard> {
     if (_result != null) {
       return Align(
         alignment: Alignment.centerRight,
-        child: FilledButton(
+        child: AppButton.primary(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Fertig'),
+          label: 'Fertig',
         ),
       );
     }
@@ -600,23 +601,18 @@ class _ImportWizardState extends State<ImportWizard> {
       spacing: 8,
       runSpacing: 8,
       children: [
-        if (_busy)
-          const SizedBox(
-            width: 16,
-            height: 16,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          ),
-        TextButton(
+        AppButton.tertiary(
           onPressed: _busy ? null : () => Navigator.pop(context),
-          child: const Text('Abbrechen'),
+          label: 'Abbrechen',
         ),
-        TextButton(
+        AppButton.tertiary(
           onPressed: _busy || _file == null ? null : () => _refresh(),
-          child: const Text('Vorschau'),
+          label: 'Vorschau',
         ),
-        FilledButton(
-          onPressed: _busy || blocked ? null : _run,
-          child: const Text('Importieren'),
+        AppButton.primary(
+          onPressed: blocked ? null : _run,
+          label: 'Importieren',
+          busy: _busy,
         ),
       ],
     );

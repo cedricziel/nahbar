@@ -4,6 +4,7 @@ import '../api_client.dart';
 import '../app_state.dart';
 import '../models.dart';
 import '../search_select.dart';
+import '../buttons.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import '../form_dialog.dart' show parseDecimal;
@@ -203,9 +204,10 @@ class _TenantProfileCardState extends State<TenantProfileCard> {
                   const SizedBox(height: 14),
                   Align(
                     alignment: Alignment.centerLeft,
-                    child: FilledButton(
-                      onPressed: _saving ? null : _save,
-                      child: const Text('Speichern'),
+                    child: AppButton.primary(
+                      onPressed: _save,
+                      label: 'Speichern',
+                      busy: _saving,
                     ),
                   ),
                 ],
@@ -325,9 +327,10 @@ class _FullTimeHoursCardState extends State<FullTimeHoursCard> {
               const SizedBox(height: 14),
               Align(
                 alignment: Alignment.centerLeft,
-                child: FilledButton(
-                  onPressed: _saving ? null : _save,
-                  child: const Text('Speichern'),
+                child: AppButton.primary(
+                  onPressed: _save,
+                  label: 'Speichern',
+                  busy: _saving,
                 ),
               ),
             ],
@@ -458,9 +461,10 @@ class _VacationCutoffCardState extends State<VacationCutoffCard> {
               const SizedBox(height: 14),
               Align(
                 alignment: Alignment.centerLeft,
-                child: FilledButton(
-                  onPressed: _saving ? null : _save,
-                  child: const Text('Speichern'),
+                child: AppButton.primary(
+                  onPressed: _save,
+                  label: 'Speichern',
+                  busy: _saving,
                 ),
               ),
             ],
