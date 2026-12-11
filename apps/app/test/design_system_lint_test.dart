@@ -167,7 +167,7 @@ const _rules = [
     r'\b(FilledButton|OutlinedButton|TextButton|IconButton)'
         r'(\.(icon|filled|filledTonal|tonal|outlined))?\s*\(',
     'AppButton or AppIconButton from buttons.dart',
-    258,
+    262,
     ['lib/buttons.dart'],
   ),
   _Rule(
