@@ -278,6 +278,56 @@ enum UtilizationView {
   final String label;
 }
 
+/// One choice of a [ViewSwitch]: the [value] it selects, its [label] and an
+/// optional [icon].
+class ViewSegment<T> {
+  const ViewSegment(this.value, this.label, {this.icon});
+
+  final T value;
+  final String label;
+  final IconData? icon;
+}
+
+/// Switches between views of one page: one segment per [segments] entry, the
+/// one whose value equals [selected] highlighted, [onChanged] told the value
+/// of a tapped segment. On a screen too narrow for the labels the switch
+/// scales down instead of overflowing. Not for form inputs; they stay a
+/// `SegmentedButton` inside their form.
+class ViewSwitch<T> extends StatelessWidget {
+  const ViewSwitch({
+    super.key,
+    required this.segments,
+    required this.selected,
+    required this.onChanged,
+  });
+
+  final List<ViewSegment<T>> segments;
+  final T selected;
+  final ValueChanged<T> onChanged;
+
+  @override
+  Widget build(BuildContext context) => FittedBox(
+    fit: BoxFit.scaleDown,
+    alignment: Alignment.centerLeft,
+    child: SegmentedButton<T>(
+      showSelectedIcon: false,
+      style: SegmentedButton.styleFrom(
+        minimumSize: const Size(0, AppControlHeight.viewSwitch),
+      ),
+      segments: [
+        for (final segment in segments)
+          ButtonSegment(
+            value: segment.value,
+            label: Text(segment.label),
+            icon: segment.icon == null ? null : Icon(segment.icon),
+          ),
+      ],
+      selected: {selected},
+      onSelectionChanged: (selection) => onChanged(selection.single),
+    ),
+  );
+}
+
 /// Switches the utilization between the month, the two-week view and the
 /// planning board.
 class UtilizationViewSwitch extends StatelessWidget {
@@ -291,18 +341,11 @@ class UtilizationViewSwitch extends StatelessWidget {
   final ValueChanged<UtilizationView> onChanged;
 
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-    scrollDirection: Axis.horizontal,
-    child: SegmentedButton<UtilizationView>(
-      key: const Key('utilization-view'),
-      showSelectedIcon: false,
-      segments: [
-        for (final v in UtilizationView.values)
-          ButtonSegment(value: v, label: Text(v.label)),
-      ],
-      selected: {view},
-      onSelectionChanged: (selection) => onChanged(selection.single),
-    ),
+  Widget build(BuildContext context) => ViewSwitch<UtilizationView>(
+    key: const Key('utilization-view'),
+    segments: [for (final v in UtilizationView.values) ViewSegment(v, v.label)],
+    selected: view,
+    onChanged: onChanged,
   );
 }
 

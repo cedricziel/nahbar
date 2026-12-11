@@ -18,6 +18,7 @@ const shownBy = {
   'KpiDelta': 'KpiCard',
   'KpiLayout': 'KpiCard',
   'KpiDirection': 'KpiCard',
+  'ViewSegment': 'ViewSwitch',
 };
 
 /// Fewer identifiers than this mean the table format was not recognised.

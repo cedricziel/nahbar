@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:nahbar/demo_data.dart';
 import 'package:nahbar/filter_bar.dart';
 import 'package:widgetbook/widgetbook.dart';
@@ -73,6 +74,52 @@ WidgetbookComponent weekPairStepper() => component('WeekPairStepper', [
       weekA: DateTime(2026, 11, 30),
       onChanged: (_) => tapped(context)(),
       enabled: false,
+    ),
+  ),
+]);
+
+WidgetbookComponent viewSwitch() => component('ViewSwitch', [
+  useCase(
+    'Standard',
+    (_) => Interactive<bool>(
+      initial: false,
+      builder: (_, showAccess, set) => ViewSwitch<bool>(
+        segments: const [
+          ViewSegment(false, 'Änderungen'),
+          ViewSegment(true, 'Zugriffe'),
+        ],
+        selected: showAccess,
+        onChanged: set,
+      ),
+    ),
+  ),
+  useCase(
+    'mit Symbolen',
+    (_) => Interactive<String>(
+      initial: 'list',
+      builder: (_, view, set) => ViewSwitch<String>(
+        segments: const [
+          ViewSegment('list', 'Liste', icon: Icons.view_list_outlined),
+          ViewSegment('timeline', 'Zeitstrahl', icon: Icons.timeline),
+        ],
+        selected: view,
+        onChanged: set,
+      ),
+    ),
+  ),
+  useCase(
+    'drei Ansichten',
+    (_) => Interactive<String>(
+      initial: 'a',
+      builder: (_, view, set) => ViewSwitch<String>(
+        segments: const [
+          ViewSegment('a', 'Monat'),
+          ViewSegment('b', 'Zwei Wochen'),
+          ViewSegment('c', 'Planungstafel'),
+        ],
+        selected: view,
+        onChanged: set,
+      ),
     ),
   ),
 ]);

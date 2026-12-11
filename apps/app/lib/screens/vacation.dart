@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../access.dart';
 import '../api_mapping.dart';
 import '../app_state.dart';
+import '../filter_bar.dart';
 import '../legend.dart';
 import '../models.dart';
 import '../theme.dart';
@@ -87,15 +88,11 @@ class _VacationPageState extends State<VacationPage> {
     );
   }
 
-  Widget _viewSwitch() => SegmentedButton<VacationView>(
+  Widget _viewSwitch() => ViewSwitch<VacationView>(
     key: const Key('vacation-view'),
-    showSelectedIcon: false,
-    segments: [
-      for (final v in VacationView.values)
-        ButtonSegment(value: v, label: Text(v.label)),
-    ],
-    selected: {_view},
-    onSelectionChanged: (v) => _show(v.single, _year),
+    segments: [for (final v in VacationView.values) ViewSegment(v, v.label)],
+    selected: _view,
+    onChanged: (v) => _show(v, _year),
   );
 
   /// Opens an absence of the planner with the actions the page offers for it:
