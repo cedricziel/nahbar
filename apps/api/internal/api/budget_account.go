@@ -37,7 +37,14 @@ func visitAmount() string {
 // yet invoiced the price it will bill. Each carer of a double staffing
 // triggers it.
 func addonCents() string {
-	return `COALESCE(v.addon_cents, CASE WHEN v.invoice_id IS NULL AND ` + addonVisit + `
+	return addonCentsWhen(addonVisit)
+}
+
+// addonCentsWhen is addonCents for a visit not yet invoiced that triggers the
+// add-on when the SQL condition triggers holds. The forecast passes TRUE for a
+// planned visit, which will trigger it once it is completed.
+func addonCentsWhen(triggers string) string {
+	return `COALESCE(v.addon_cents, CASE WHEN v.invoice_id IS NULL AND ` + triggers + `
 			AND s.addon_service_type_id IS NOT NULL THEN ` + addonPrice() + ` ELSE 0 END)`
 }
 

@@ -13,10 +13,12 @@ import 'use_cases/screens/visit_besonderheiten.dart';
 import 'use_cases/search_select/search_select.dart';
 import 'use_cases/series_rhythm_fields/series_rhythm_fields.dart';
 import 'use_cases/utilization_chart/utilization_chart.dart';
+import 'use_cases/widgets/appearance_switch.dart';
 import 'use_cases/widgets/avatar.dart';
 import 'use_cases/widgets/care_level_chip.dart';
 import 'use_cases/widgets/cell.dart';
 import 'use_cases/widgets/confirm_action.dart';
+import 'use_cases/legend/legend.dart';
 import 'use_cases/widgets/dashed_box.dart';
 import 'use_cases/widgets/empty_state.dart';
 import 'use_cases/widgets/entry_card.dart';
@@ -53,10 +55,12 @@ final List<WidgetbookNode> catalog = [
     emptyState(),
     loadError(),
     warningNotice(),
+    appearanceSwitch(),
     avatar(),
     cell(),
     confirmActionComponent(),
     dashedBox(),
+    legend(),
     entryCard(),
     exportButton(),
     infoRow(),

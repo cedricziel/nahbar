@@ -1211,6 +1211,10 @@ class _ProfileTab extends StatelessWidget {
           ),
         ),
         const SizedBox(height: AppSpacing.md),
+        if (DarkThemeScope.of(context)) ...[
+          const AppearanceSwitch(),
+          const SizedBox(height: AppSpacing.md),
+        ],
         if (appState.connected) ...[
           OutlinedButton.icon(
             onPressed: () => showChangePassword(context),

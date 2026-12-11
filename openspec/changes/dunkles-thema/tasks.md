@@ -17,10 +17,10 @@ Abhängigkeiten:
 
 ## 2. Wahl der Darstellung
 
-- [ ] 2.1 `AppState.appearance` mit Speicherung unter `appearance.<userId>` in `SharedPreferences`, Rückfall auf `system` beim Abmelden und bei unbekanntem Wert; Verifikation: Unit-Tests für „Wahl bleibt nach dem Abmelden“, „Anmeldeseite folgt dem System“ und „Geteiltes Tablet“
-- [ ] 2.2 `AppearanceSwitch` in `widgets.dart` (System, Hell, Dunkel) mit Eintrag im Inventar des Skills; eingebaut im Kontomenü der Shell (breit und schmal), im Profil der Feld-App und im Menü der Betreuungsansicht; sichtbar nur bei `darkThemeReleased`; Verifikation: Widget-Tests „Wahl wirkt sofort“ (Filter und Scrollposition bleiben) und „Darstellung im Profil“ mit Freigabe über Testparameter
-- [ ] 2.3 `themeMode` folgt `appState.appearance`, wenn freigegeben; Verifikation: Widget-Tests „Voreinstellung folgt dem System“ und „Systemwechsel bei offener App“ (Plattformhelligkeit im Test umschalten, laufender Check-in bleibt)
-- [ ] 2.4 Kein Modus an die API; Verifikation: Test mit Mock-Client zeichnet alle Anfragen nach einem Wechsel auf und findet keinen Darstellungswert (Szenario „Anderes Gerät“)
+- [x] 2.1 `AppState.appearance` mit Speicherung unter `appearance.<userId>` in `SharedPreferences`, Rückfall auf `system` beim Abmelden und bei unbekanntem Wert; Verifikation: Unit-Tests für „Wahl bleibt nach dem Abmelden“, „Anmeldeseite folgt dem System“ und „Geteiltes Tablet“
+- [x] 2.2 `AppearanceSwitch` in `widgets.dart` (System, Hell, Dunkel) mit Eintrag im Inventar des Skills; eingebaut im Kontomenü der Shell (breit und schmal), im Profil der Feld-App und im Menü der Betreuungsansicht; sichtbar nur bei `darkThemeReleased`; Verifikation: Widget-Tests „Wahl wirkt sofort“ (Filter und Scrollposition bleiben) und „Darstellung im Profil“ mit Freigabe über Testparameter
+- [x] 2.3 `themeMode` folgt `appState.appearance`, wenn freigegeben; Verifikation: Widget-Tests „Voreinstellung folgt dem System“ und „Systemwechsel bei offener App“ (Plattformhelligkeit im Test umschalten, laufender Check-in bleibt)
+- [x] 2.4 Kein Modus an die API; Verifikation: Test mit Mock-Client zeichnet alle Anfragen nach einem Wechsel auf und findet keinen Darstellungswert (Szenario „Anderes Gerät“)
 
 ## 3. Umstellung der festen Farben
 

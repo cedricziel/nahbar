@@ -43,12 +43,19 @@ class NahbarApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: appState,
+      builder: (context, _) => _app(),
+    );
+  }
+
+  Widget _app() {
     return MaterialApp.router(
       title: 'Nahbar',
       debugShowCheckedModeBanner: false,
       theme: buildNahbarTheme(Brightness.light),
       darkTheme: buildNahbarTheme(Brightness.dark),
-      themeMode: darkReleased ? ThemeMode.system : ThemeMode.light,
+      themeMode: darkReleased ? appState.appearance : ThemeMode.light,
       locale: const Locale('de', 'DE'),
       supportedLocales: const [Locale('de', 'DE')],
       localizationsDelegates: const [
@@ -57,14 +64,17 @@ class NahbarApp extends StatelessWidget {
         GlobalCupertinoLocalizations.delegate,
       ],
       routerConfig: appRouter,
-      builder: (context, child) => AppUpdateScope(
-        watcher: _updates,
-        onReload: reloadApp,
-        child: SessionLockScope(
-          onExpired: () => appRouter.go('/login'),
-          child: PaletteHost(
-            router: appRouter,
-            child: child ?? const SizedBox.shrink(),
+      builder: (context, child) => DarkThemeScope(
+        released: darkReleased,
+        child: AppUpdateScope(
+          watcher: _updates,
+          onReload: reloadApp,
+          child: SessionLockScope(
+            onExpired: () => appRouter.go('/login'),
+            child: PaletteHost(
+              router: appRouter,
+              child: child ?? const SizedBox.shrink(),
+            ),
           ),
         ),
       ),

@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:nahbar/main.dart';
 
 Brightness _shownBrightness(WidgetTester tester) =>
     Theme.of(tester.element(find.text('Willkommen zurück'))).brightness;
 
 void main() {
+  setUpAll(() => initializeDateFormatting('de_DE'));
+
   testWidgets(
     'an unreleased dark theme leaves a dark device on the light theme',
     (tester) async {
