@@ -4,6 +4,7 @@ import '../api_client.dart';
 import '../access.dart' show Scope, systemRoleNames;
 import '../app_state.dart';
 import '../models.dart';
+import '../buttons.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'users.dart' show roleLabels;
@@ -70,7 +71,7 @@ class _ConnectedAppsState extends State<ConnectedApps> {
             const Expanded(
               child: Text('Verbundene Apps konnten nicht geladen werden.'),
             ),
-            TextButton(onPressed: _reload, child: const Text('Erneut laden')),
+            AppButton.tertiary(onPressed: _reload, label: 'Erneut laden'),
           ],
         );
       }
@@ -89,10 +90,12 @@ class _ConnectedAppsState extends State<ConnectedApps> {
               dense: true,
               title: Text(app.clientName),
               subtitle: Text(_subtitle(app)),
-              trailing: IconButton(
+              trailing: AppIconButton(
                 onPressed: _busy ? null : () => _disconnect(app),
                 tooltip: 'App trennen',
-                icon: const Icon(Icons.link_off),
+                icon: Icons.link_off,
+                size: ButtonSize.small,
+                tone: ButtonTone.destructive,
               ),
             ),
         ],
