@@ -405,7 +405,7 @@ class _BarBox extends StatelessWidget {
                     Icons.warning_amber_rounded,
                     key: Key('deviation-${bar.id}'),
                     size: AppIconSize.sm,
-                    color: bar.open ? context.colors.amber : Colors.white,
+                    color: bar.open ? context.colors.amber : context.colors.surface,
                   ),
                 if (bar.reviewed)
                   Tooltip(
