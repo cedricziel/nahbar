@@ -218,7 +218,7 @@ const _rules = [
     r'\bBorderRadius\s*\.\s*circular\s*\(\s*'
         '$_numericArgument',
     'an AppRadius token from theme.dart',
-    72,
+    71,
     [],
   ),
   _Rule(
