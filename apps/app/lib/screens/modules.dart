@@ -106,7 +106,7 @@ class _ModulesCardState extends State<ModulesCard> {
       child: Column(
         children: [
           for (final (i, m) in modules.indexed) ...[
-            if (i > 0) const Divider(height: 1, color: NahbarColors.border),
+            if (i > 0) Divider(height: 1, color: context.colors.border),
             _ModuleTile(
               module: m,
               prerequisites: names(m.requires.where((r) => r != 'kern')),
@@ -175,13 +175,13 @@ class _ModuleTile extends StatelessWidget {
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(module.description, style: AppText.small),
+          Text(module.description, style: context.smallText),
           if (prerequisites.isNotEmpty)
-            Text('Setzt voraus: $prerequisites', style: AppText.small),
+            Text('Setzt voraus: $prerequisites', style: context.smallText),
           if (hint case (:final text, locked: _)?)
             Text(
               text,
-              style: AppText.small.copyWith(color: NahbarColors.amber),
+              style: context.smallText.copyWith(color: context.colors.amber),
             ),
         ],
       ),

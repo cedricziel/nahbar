@@ -292,7 +292,7 @@ class _EventCard extends StatelessWidget {
     children: [
       Text(event.title, style: AppText.h3),
       const SizedBox(height: 2),
-      Text(event.byline, style: AppText.small),
+      Text(event.byline, style: context.smallText),
       if (event.reason case final reason?) ...[
         const SizedBox(height: 6),
         Text('Begründung: $reason', style: AppText.body),
@@ -301,9 +301,9 @@ class _EventCard extends StatelessWidget {
         const SizedBox(height: 10),
         Container(
           padding: const EdgeInsets.only(left: 12),
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             border: Border(
-              left: BorderSide(color: NahbarColors.border, width: 2),
+              left: BorderSide(color: context.colors.border, width: 2),
             ),
           ),
           child: Column(
@@ -313,7 +313,7 @@ class _EventCard extends StatelessWidget {
               if (event.hiddenChanges > 0)
                 Text(
                   '… und ${event.hiddenChanges} weitere Änderungen',
-                  style: AppText.small,
+                  style: context.smallText,
                 ),
             ],
           ),
@@ -339,7 +339,7 @@ class _NestedChange extends StatelessWidget {
           style: AppText.body.copyWith(fontWeight: FontWeight.w600),
         ),
         if (change.fieldsLabel case final fields?)
-          Text(fields, style: AppText.small),
+          Text(fields, style: context.smallText),
       ],
     ),
   );
@@ -355,7 +355,7 @@ class _ChangeCard extends StatelessWidget {
     children: [
       Text(change.title, style: AppText.h3),
       const SizedBox(height: 2),
-      Text(change.byline, style: AppText.small),
+      Text(change.byline, style: context.smallText),
       if (change.fieldsLabel case final fields?) ...[
         const SizedBox(height: 6),
         Text(fields, style: AppText.body),

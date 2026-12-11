@@ -335,7 +335,7 @@ class _DashboardPageState extends State<DashboardPage> {
                 label: 'Aktive Kunden',
                 value: '${summary.activeClients}',
                 icon: Icons.people_outline,
-                color: NahbarColors.teal,
+                color: context.colors.teal,
                 onTap: () => context.go('/clients'),
               ),
               KpiCard(
@@ -343,7 +343,7 @@ class _DashboardPageState extends State<DashboardPage> {
                 label: 'Mitarbeitende',
                 value: '${summary.activeEmployees}',
                 icon: Icons.badge_outlined,
-                color: NahbarColors.blue,
+                color: context.colors.blue,
                 onTap: () => context.go('/employees'),
               ),
               KpiCard(
@@ -351,7 +351,7 @@ class _DashboardPageState extends State<DashboardPage> {
                 label: 'Stunden im Monat',
                 value: hours(summary.actualHours),
                 icon: Icons.timer_outlined,
-                color: NahbarColors.teal,
+                color: context.colors.teal,
                 footnote: '${hours(summary.plannedHours)} geplant',
                 onTap: () => context.go(_utilizationRoute),
               ),
@@ -360,7 +360,7 @@ class _DashboardPageState extends State<DashboardPage> {
                 label: 'Auslastung im Monat',
                 value: percent(summary.averageUtilization),
                 icon: Icons.insights_outlined,
-                color: NahbarColors.violet,
+                color: context.colors.violet,
                 footnote: 'Zielkorridor 70–100 %',
                 onTap: () => context.go(_utilizationRoute),
               ),
@@ -370,7 +370,7 @@ class _DashboardPageState extends State<DashboardPage> {
                   label: 'Offene Rechnungen',
                   value: euro(summary.openInvoiceCents),
                   icon: Icons.receipt_long_outlined,
-                  color: NahbarColors.amber,
+                  color: context.colors.amber,
                   footnote: '${summary.openInvoices} Rechnungen offen',
                   onTap: () => context.go(_invoiceRoute),
                 ),
@@ -379,7 +379,7 @@ class _DashboardPageState extends State<DashboardPage> {
                 label: 'Offene Urlaubsanträge',
                 value: '${summary.pendingAbsences}',
                 icon: Icons.beach_access_outlined,
-                color: NahbarColors.blue,
+                color: context.colors.blue,
                 onTap: () => context.go('/vacation'),
               ),
               KpiCard(
@@ -387,7 +387,7 @@ class _DashboardPageState extends State<DashboardPage> {
                 label: 'Budgetwarnungen',
                 value: '${summary.budgetWarnings.length}',
                 icon: Icons.account_balance_wallet_outlined,
-                color: NahbarColors.rose,
+                color: context.colors.rose,
                 footnote: 'Kunden ab 80 % Verbrauch',
                 onTap: () => context.go('/budgets'),
               ),
@@ -407,7 +407,7 @@ class _DashboardPageState extends State<DashboardPage> {
               final chart = SectionCard(
                 title: 'Auslastung im Team',
                 subtitle: 'Ist-Stunden im Verhältnis zum Monats-Soll',
-                action: StatusChip(monthDe(_query.month), NahbarColors.teal),
+                action: StatusChip(monthDe(_query.month), context.colors.teal),
                 child: UtilizationChart(
                   rows: _rows,
                   mode: UtilizationMode.percent,
@@ -427,11 +427,11 @@ class _DashboardPageState extends State<DashboardPage> {
                     for (final w in summary.budgetWarnings.take(4))
                       _BudgetWarningRow(w),
                     if (summary.budgetWarnings.isEmpty)
-                      const Padding(
+                      Padding(
                         padding: EdgeInsets.all(20),
                         child: Text(
                           'Keine Warnungen – alle Budgets im grünen Bereich.',
-                          style: AppText.small,
+                          style: context.smallText,
                         ),
                       ),
                   ],
@@ -470,9 +470,9 @@ class _DashboardPageState extends State<DashboardPage> {
                 child: Column(
                   children: [
                     if (visits.isEmpty)
-                      const Text(
+                      Text(
                         'Für heute sind keine Einsätze geplant.',
-                        style: AppText.small,
+                        style: context.smallText,
                       ),
                     for (final v in visits.take(5)) _VisitRow(v),
                   ],
@@ -545,7 +545,7 @@ class _DashboardPageState extends State<DashboardPage> {
           const SizedBox(height: AppSpacing.xl),
           Text(
             'Nahbar · Betreuung, Planung und Abrechnung für anerkannte Betreuungsdienste',
-            style: AppText.small,
+            style: context.smallText,
             textAlign: TextAlign.center,
           ),
         ],
@@ -561,8 +561,8 @@ class _BudgetWarningRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = warning.percent >= 100
-        ? NahbarColors.rose
-        : NahbarColors.amber;
+        ? context.colors.rose
+        : context.colors.amber;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
       child: Column(
@@ -594,7 +594,7 @@ class _BudgetWarningRow extends StatelessWidget {
           const SizedBox(height: AppSpacing.xs),
           Text(
             '${euro(warning.usedCents)} offen · ${euro(warning.budgetCents)} verfügbar',
-            style: const TextStyle(fontSize: 11, color: NahbarColors.muted),
+            style: TextStyle(fontSize: 11, color: context.colors.muted),
           ),
         ],
       ),
@@ -610,8 +610,8 @@ class _AbsentRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 9),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: NahbarColors.border)),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: context.colors.border)),
       ),
       child: Row(
         children: [
@@ -624,7 +624,7 @@ class _AbsentRow extends StatelessWidget {
           ),
           StatusChip(
             absent.typeLabel,
-            absent.type == 'sick' ? NahbarColors.rose : NahbarColors.blue,
+            absent.type == 'sick' ? context.colors.rose : context.colors.blue,
           ),
         ],
       ),
@@ -639,9 +639,9 @@ class _VisitRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = switch (visit.status) {
-      'completed' => NahbarColors.green,
-      'in_progress' => NahbarColors.amber,
-      _ => NahbarColors.blue,
+      'completed' => context.colors.green,
+      'in_progress' => context.colors.amber,
+      _ => context.colors.blue,
     };
     final label = switch (visit.status) {
       'completed' => 'Abgeschlossen',
@@ -650,8 +650,8 @@ class _VisitRow extends StatelessWidget {
     };
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 9),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: NahbarColors.border)),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: context.colors.border)),
       ),
       child: Row(
         children: [
@@ -669,10 +669,7 @@ class _VisitRow extends StatelessWidget {
                 ),
                 Text(
                   '${timeDe(visit.end)}',
-                  style: const TextStyle(
-                    fontSize: 10.5,
-                    color: NahbarColors.muted,
-                  ),
+                  style: TextStyle(fontSize: 10.5, color: context.colors.muted),
                 ),
               ],
             ),
@@ -698,7 +695,7 @@ class _VisitRow extends StatelessWidget {
                 ),
                 Text(
                   '${visit.serviceName} · ${visit.employeeName}',
-                  style: AppText.small,
+                  style: context.smallText,
                 ),
               ],
             ),
@@ -718,8 +715,8 @@ class _InvoiceRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 11),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: NahbarColors.border)),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: context.colors.border)),
       ),
       child: Row(
         children: [
@@ -734,7 +731,7 @@ class _InvoiceRow extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                Text(invoice.clientName, style: AppText.small),
+                Text(invoice.clientName, style: context.smallText),
               ],
             ),
           ),

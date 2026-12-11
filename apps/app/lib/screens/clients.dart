@@ -107,14 +107,14 @@ class _ClientsPageState extends State<ClientsPage> {
           ],
         ),
         const SizedBox(height: 18),
-        _clientStats(),
+        _clientStats(context),
         const SizedBox(height: AppSpacing.lg),
       ],
     ),
   );
 }
 
-Widget _clientStats() {
+Widget _clientStats(BuildContext context) {
   final clients = appState.clients;
   final average = clients.isEmpty
       ? 0.0
@@ -122,19 +122,19 @@ Widget _clientStats() {
   final active = clients.where((client) => client.status == 'active').length;
   final paused = clients.where((client) => client.status == 'paused').length;
   final stats = [
-    ('Aktiv', '$active', Icons.people_outline, NahbarColors.teal),
-    ('Pausiert', '$paused', Icons.pause, NahbarColors.amber),
+    ('Aktiv', '$active', Icons.people_outline, context.colors.teal),
+    ('Pausiert', '$paused', Icons.pause, context.colors.amber),
     (
       'Budget-Warnungen',
       '${appState.budgetWarnings.length}',
       Icons.warning_amber,
-      NahbarColors.rose,
+      context.colors.rose,
     ),
     (
       'Ø Pflegegrad',
       average.toStringAsFixed(1),
       Icons.favorite_border,
-      NahbarColors.violet,
+      context.colors.violet,
     ),
   ];
   return KpiGrid(
@@ -167,14 +167,14 @@ final _clientColumns = [
     flex: 3,
     emphasis: true,
     summary: (clients) => kunden(clients.length),
-    cell: (_, client) => _clientName(client),
+    cell: (context, client) => _clientName(context, client),
     compare: (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
     filterValue: (client) => client.name,
   ),
   NahbarTableColumn<Client>(
     id: 'care',
     label: 'Pflegegrad',
-    cell: (_, client) => CareLevelChip(client.careLevel),
+    cell: (context, client) => CareLevelChip(client.careLevel),
     compare: (a, b) => a.careLevel.compareTo(b.careLevel),
     filterValue: (client) => '${client.careLevel}',
     filterOptions: {for (var i = 0; i <= 5; i++) '$i': 'Pflegegrad $i'},
@@ -183,11 +183,11 @@ final _clientColumns = [
     id: 'payer',
     label: 'Kostenträger',
     flex: 2,
-    cell: (_, client) => Column(
+    cell: (context, client) => Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         EllipsisText(client.payer),
-        EllipsisText(client.billingMode, style: AppText.small),
+        EllipsisText(client.billingMode, style: context.smallText),
       ],
     ),
     compare: (a, b) => a.payer.toLowerCase().compareTo(b.payer.toLowerCase()),
@@ -198,7 +198,7 @@ final _clientColumns = [
     label: 'Budget',
     flex: 2,
     summary: _clientBudgetTotal,
-    cell: (_, client) => _clientBudget(client),
+    cell: (context, client) => _clientBudget(context, client),
     compare: (a, b) => a.budgetPercent.compareTo(b.budgetPercent),
     filterValue: _clientBudgetAmounts,
   ),
@@ -206,7 +206,7 @@ final _clientColumns = [
     id: 'relief',
     label: 'Entlastungsbetrag',
     flex: 2,
-    cell: (_, client) => EllipsisText(client.reliefUseLabel),
+    cell: (context, client) => EllipsisText(client.reliefUseLabel),
     compare: (a, b) => a.reliefUseLabel.compareTo(b.reliefUseLabel),
     filterValue: (client) => client.reliefKey,
     filterOptions: {
@@ -217,11 +217,12 @@ final _clientColumns = [
   NahbarTableColumn<Client>(
     id: 'status',
     label: 'Status',
-    cell: (_, client) => StatusChip(client.statusLabel, switch (client.status) {
-      'active' => NahbarColors.green,
-      'paused' => NahbarColors.amber,
-      _ => NahbarColors.muted,
-    }),
+    cell: (context, client) =>
+        StatusChip(client.statusLabel, switch (client.status) {
+          'active' => context.colors.green,
+          'paused' => context.colors.amber,
+          _ => context.colors.muted,
+        }),
     compare: (a, b) => a.statusLabel.compareTo(b.statusLabel),
     filterValue: (client) => client.status,
     filterOptions: const {
@@ -233,16 +234,16 @@ final _clientColumns = [
   NahbarTableColumn<Client>.actions(
     id: 'details',
     width: 32,
-    cell: (_, _) => const Icon(
+    cell: (context, _) => Icon(
       Icons.chevron_right,
       size: AppIconSize.md,
-      color: NahbarColors.muted,
+      color: context.colors.muted,
       semanticLabel: 'Kunde öffnen',
     ),
   ),
 ];
 
-Widget _clientName(Client client) => Row(
+Widget _clientName(BuildContext context, Client client) => Row(
   children: [
     Avatar.client(
       clientId: client.id,
@@ -258,7 +259,7 @@ Widget _clientName(Client client) => Row(
           EllipsisText(client.name),
           EllipsisText(
             '${client.city} · geb. ${dateDe(client.birthDate)} · ${client.age} Jahre',
-            style: AppText.small,
+            style: context.smallText,
           ),
         ],
       ),
@@ -269,7 +270,7 @@ Widget _clientName(Client client) => Row(
 String _clientBudgetAmounts(Client client) =>
     '${euro(client.usedCents)} / ${euro(client.account.availableCents)}';
 
-Widget _clientBudget(Client client) {
+Widget _clientBudget(BuildContext context, Client client) {
   final percent = client.budgetPercent;
   return Column(
     crossAxisAlignment: CrossAxisAlignment.start,
@@ -281,10 +282,10 @@ Widget _clientBudget(Client client) {
         child: SoftProgress(
           value: percent,
           color: percent >= 100
-              ? NahbarColors.rose
+              ? context.colors.rose
               : percent >= 80
-              ? NahbarColors.amber
-              : NahbarColors.teal,
+              ? context.colors.amber
+              : context.colors.teal,
           height: 5,
         ),
       ),
@@ -392,7 +393,7 @@ class ClientDetailPage extends StatelessWidget {
     final client = appState.clients.where((c) => c.id == clientId).firstOrNull;
     // Gone after an erasure; the erasure action returns to the list.
     if (client == null) {
-      return const Scaffold(backgroundColor: NahbarColors.sand);
+      return Scaffold(backgroundColor: context.colors.sand);
     }
     void personData(String action) => runPersonDataAction(
       context,
@@ -403,7 +404,7 @@ class ClientDetailPage extends StatelessWidget {
     );
     final clientVisits = appState.visits.where((v) => v.belongsTo(client));
     return Scaffold(
-      backgroundColor: NahbarColors.sand,
+      backgroundColor: context.colors.sand,
       body: Column(
         children: [
           PageHeader.detail(
@@ -417,8 +418,8 @@ class ClientDetailPage extends StatelessWidget {
               StatusChip(
                 client.statusLabel,
                 client.status == 'active'
-                    ? NahbarColors.green
-                    : NahbarColors.amber,
+                    ? context.colors.green
+                    : context.colors.amber,
               ),
             ],
             actions: [
@@ -578,8 +579,8 @@ class ClientDetailPage extends StatelessWidget {
                           action: StatusChip(
                             '${client.budgetPercent.toStringAsFixed(0)} %',
                             client.budgetPercent >= 80
-                                ? NahbarColors.amber
-                                : NahbarColors.teal,
+                                ? context.colors.amber
+                                : context.colors.teal,
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -610,9 +611,9 @@ class ClientDetailPage extends StatelessWidget {
                                   year: client.account.year,
                                 ),
                               const SizedBox(height: 22),
-                              const Text(
+                              Text(
                                 'Geplante Leistungen',
-                                style: AppText.label,
+                                style: context.labelText,
                               ),
                               const SizedBox(height: AppSpacing.sm),
                               PlanActualLine(client),
@@ -670,11 +671,11 @@ class ClientDetailPage extends StatelessWidget {
                           for (final v in clientVisits.take(4))
                             _VisitHistory(v),
                           if (clientVisits.isEmpty)
-                            const Padding(
+                            Padding(
                               padding: EdgeInsets.all(18),
                               child: Text(
                                 'Noch keine Einsätze erfasst.',
-                                style: AppText.small,
+                                style: context.smallText,
                               ),
                             ),
                         ],
@@ -725,13 +726,13 @@ class _ServiceLine extends StatelessWidget {
             width: 34,
             height: 34,
             decoration: BoxDecoration(
-              color: NahbarColors.tealSoft,
+              color: context.colors.tealSoft,
               borderRadius: BorderRadius.circular(9),
             ),
-            child: const Icon(
+            child: Icon(
               Icons.volunteer_activism_outlined,
               size: 17,
-              color: NahbarColors.teal,
+              color: context.colors.teal,
             ),
           ),
           const SizedBox(width: 10),
@@ -746,7 +747,7 @@ class _ServiceLine extends StatelessWidget {
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                Text(detail, style: AppText.small),
+                Text(detail, style: context.smallText),
               ],
             ),
           ),
@@ -792,7 +793,7 @@ class _VisitHistory extends StatelessWidget {
               children: [
                 Text(
                   '${timeDe(visit.start)}–${timeDe(visit.end)}',
-                  style: AppText.small,
+                  style: context.smallText,
                 ),
                 StatusChip(
                   visit.status == 'completed'
@@ -801,10 +802,10 @@ class _VisitHistory extends StatelessWidget {
                       ? 'Läuft'
                       : 'Geplant',
                   visit.status == 'completed'
-                      ? NahbarColors.green
+                      ? context.colors.green
                       : visit.status == 'in_progress'
-                      ? NahbarColors.amber
-                      : NahbarColors.blue,
+                      ? context.colors.amber
+                      : context.colors.blue,
                 ),
               ],
             ),

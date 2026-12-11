@@ -37,12 +37,12 @@ class HistoryTabs extends StatelessWidget {
       child: Column(
         children: [
           Container(
-            color: Colors.white,
-            child: const TabBar(
-              labelColor: NahbarColors.teal,
-              unselectedLabelColor: NahbarColors.muted,
-              indicatorColor: NahbarColors.teal,
-              dividerColor: NahbarColors.border,
+            color: context.colors.surface,
+            child: TabBar(
+              labelColor: context.colors.teal,
+              unselectedLabelColor: context.colors.muted,
+              indicatorColor: context.colors.teal,
+              dividerColor: context.colors.border,
               tabs: [
                 Tab(text: 'Übersicht'),
                 Tab(text: 'Verlauf'),
@@ -179,7 +179,7 @@ class _EntityHistoryViewState extends State<EntityHistoryView> {
               padding: const EdgeInsets.only(bottom: 10),
               child: Text(
                 'Verlauf beginnt am ${dateDe(history.since!)}',
-                style: AppText.small,
+                style: context.smallText,
               ),
             ),
           for (final version in history.versions) ...[
@@ -211,9 +211,9 @@ class _ViewedBy extends StatelessWidget {
       const Text('Eingesehen von', style: AppText.h3),
       const SizedBox(height: 8),
       if (viewers.isEmpty)
-        const Text(
+        Text(
           'Noch niemand hat diesen Datensatz eingesehen.',
-          style: AppText.small,
+          style: context.smallText,
         ),
       for (final viewer in viewers)
         Padding(
@@ -225,7 +225,7 @@ class _ViewedBy extends StatelessWidget {
                 viewer.name,
                 style: AppText.body.copyWith(fontWeight: FontWeight.w600),
               ),
-              Text(viewer.summary, style: AppText.small),
+              Text(viewer.summary, style: context.smallText),
             ],
           ),
         ),
@@ -249,9 +249,11 @@ class _VersionTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     decoration: BoxDecoration(
-      color: NahbarColors.surface,
+      color: context.colors.surface,
       borderRadius: BorderRadius.circular(14),
-      border: Border.all(color: open ? NahbarColors.teal : NahbarColors.border),
+      border: Border.all(
+        color: open ? context.colors.teal : context.colors.border,
+      ),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -272,7 +274,7 @@ class _VersionTile extends StatelessWidget {
                         style: AppText.h3,
                       ),
                       const SizedBox(height: 2),
-                      Text(entry.byline, style: AppText.small),
+                      Text(entry.byline, style: context.smallText),
                       if (entry.fieldsLabel case final fields?) ...[
                         const SizedBox(height: 4),
                         Text(fields, style: AppText.body),
@@ -306,14 +308,14 @@ class _Differences extends StatelessWidget {
       if (snapshot.hasError) {
         return Text(
           'Die Änderungen konnten nicht geladen werden.',
-          style: AppText.small.copyWith(color: NahbarColors.rose),
+          style: context.smallText.copyWith(color: context.colors.rose),
         );
       }
       final data = snapshot.data;
       if (data == null) return const SoftProgress.loading();
       final differences = data.differences;
       if (differences.isEmpty) {
-        return const Text('Keine Feldänderungen.', style: AppText.small);
+        return Text('Keine Feldänderungen.', style: context.smallText);
       }
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -338,7 +340,7 @@ class _DifferenceRow extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(caption, style: AppText.small),
+          Text(caption, style: context.smallText),
           Text(formatChangeValue(difference.field, value), style: AppText.body),
         ],
       ),

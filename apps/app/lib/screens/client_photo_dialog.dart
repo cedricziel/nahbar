@@ -68,15 +68,15 @@ class ClientPhotoAvatar extends StatelessWidget {
             clipBehavior: Clip.none,
             children: [
               avatar,
-              const Positioned(
+              Positioned(
                 right: -AppSpacing.xs,
                 bottom: -AppSpacing.xs,
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: context.colors.surface,
                     shape: BoxShape.circle,
                     border: Border.fromBorderSide(
-                      BorderSide(color: NahbarColors.border),
+                      BorderSide(color: context.colors.border),
                     ),
                   ),
                   child: Padding(
@@ -84,7 +84,7 @@ class ClientPhotoAvatar extends StatelessWidget {
                     child: Icon(
                       Icons.photo_camera_outlined,
                       size: AppIconSize.sm,
-                      color: NahbarColors.muted,
+                      color: context.colors.muted,
                     ),
                   ),
                 ),
@@ -196,10 +196,10 @@ class _ClientPhotoDialogState extends State<_ClientPhotoDialog> {
                     ),
             ),
             const SizedBox(height: AppSpacing.md),
-            const Text(
+            Text(
               'JPEG oder PNG, höchstens 5 MB. Das Foto sehen das Büro und '
               'Einsatzkräfte mit eigenem Einsatz bei diesem Kunden.',
-              style: AppText.small,
+              style: context.smallText,
             ),
             const SizedBox(height: AppSpacing.md),
             OutlinedButton.icon(
@@ -209,7 +209,7 @@ class _ClientPhotoDialogState extends State<_ClientPhotoDialog> {
             ),
             if (file != null) ...[
               const SizedBox(height: AppSpacing.sm),
-              Text(file.name, style: AppText.small),
+              Text(file.name, style: context.smallText),
               CheckboxListTile(
                 value: _consent,
                 onChanged: _busy

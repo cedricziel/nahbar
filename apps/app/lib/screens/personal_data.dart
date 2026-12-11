@@ -170,10 +170,10 @@ class _PlanDetails extends StatelessWidget {
               value: dateDe(billing),
               icon: Icons.receipt_long_outlined,
             ),
-          const Text(
+          Text(
             'Nach Ablauf aller Fristen wird der Datensatz automatisch '
             'anonymisiert.',
-            style: AppText.small,
+            style: context.smallText,
           ),
         ] else
           Text(
@@ -407,8 +407,8 @@ class _RetentionCardState extends State<RetentionCard> {
                 ),
                 if (_saved) ...[
                   const SizedBox(width: 12),
-                  const Flexible(
-                    child: Text('Gespeichert.', style: AppText.small),
+                  Flexible(
+                    child: Text('Gespeichert.', style: context.smallText),
                   ),
                 ],
               ],

@@ -86,7 +86,7 @@ class _ClientAddonPricesCardState extends State<ClientAddonPricesCard> {
           child: prices.isEmpty
               ? Text(
                   _failed ? 'Die Vereinbarungen konnten nicht geladen werden.' : 'Keine abweichende Vereinbarung. Es gilt der Preis aus dem Katalog.',
-                  style: AppText.small,
+                  style: context.smallText,
                 )
               : Column(
                   children: [
@@ -115,10 +115,10 @@ class _PriceRow extends StatelessWidget {
     padding: const EdgeInsets.symmetric(vertical: 4),
     child: Row(
       children: [
-        const Icon(
+        Icon(
           Icons.handshake_outlined,
           size: AppIconSize.sm,
-          color: NahbarColors.muted,
+          color: context.colors.muted,
         ),
         const SizedBox(width: 8),
         Expanded(child: Text(price.summary, style: AppText.body)),
@@ -255,11 +255,11 @@ class _AddonPriceDialogState extends State<_AddonPriceDialog>
           ? null
           : (entity: 'client_addon_price', id: existing.id),
       children: [
-        Text(widget.client.name, style: AppText.small),
+        Text(widget.client.name, style: context.smallText),
         if (options.isEmpty)
-          const Text(
+          Text(
             'Lege zuerst im Katalog eine Leistung mit der Abrechnungsart „pauschal je Einsatz“ an.',
-            style: AppText.small,
+            style: context.smallText,
           )
         else
           _serviceField(options),
@@ -297,10 +297,10 @@ class _AddonPriceDialogState extends State<_AddonPriceDialog>
           errorText: fieldError('note'),
           enabled: !saving,
         ),
-        const Text(
+        Text(
           'Nenne nur den Grund, z. B. „gleicher Haushalt“. Die Notiz sehen nur '
           'Mitarbeitende, nie der Kunde.',
-          style: AppText.small,
+          style: context.smallText,
         ),
       ],
     );

@@ -86,9 +86,9 @@ class EmployeePersonnelSection extends StatelessWidget {
         children: [
           for (final row in filled) InfoRow(label: row.$1, value: row.$2),
           if (p.isEmpty)
-            const Padding(
+            Padding(
               padding: EdgeInsets.all(AppSpacing.lg),
-              child: Text('Noch keine Angaben.', style: AppText.small),
+              child: Text('Noch keine Angaben.', style: context.smallText),
             ),
         ],
       ),

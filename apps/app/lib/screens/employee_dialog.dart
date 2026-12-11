@@ -262,7 +262,7 @@ class _EmployeeDialogState extends State<EmployeeDialog>
         if (fieldError('employment') case final problem?)
           Text(
             problem,
-            style: AppText.small.copyWith(color: NahbarColors.rose),
+            style: context.smallText.copyWith(color: context.colors.rose),
           ),
         SegmentedButton<bool>(
           showSelectedIcon: false,
@@ -285,7 +285,7 @@ class _EmployeeDialogState extends State<EmployeeDialog>
             errorText: fieldError('weeklyHours'),
           ),
         ),
-        Text('Nicht verfügbar an', style: AppText.small),
+        Text('Nicht verfügbar an', style: context.smallText),
         WeekdayChips(
           selected: unavailableWeekdays,
           onChanged: (days) => setState(() => unavailableWeekdays = days),

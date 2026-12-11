@@ -311,7 +311,7 @@ class _ImportWizardState extends State<ImportWizard> {
           'CSV (Semikolon oder Komma, UTF-8 oder Windows-1252) oder Excel (.xlsx) '
           'mit Kopfzeile, höchstens 5 MB und 5.000 Zeilen. '
           'Die Datei wird nicht gespeichert.',
-          style: AppText.small,
+          style: context.smallText,
         ),
         const SizedBox(height: 14),
         Flexible(
@@ -453,7 +453,7 @@ class _ImportWizardState extends State<ImportWizard> {
         const SizedBox(height: 4),
         Text(
           '${preview.totalRows} Zeilen · ${preview.errorRows} fehlerhaft',
-          style: AppText.small,
+          style: context.smallText,
         ),
         if (preview.message.isNotEmpty) ...[
           const SizedBox(height: 6),
@@ -495,7 +495,7 @@ class _ImportWizardState extends State<ImportWizard> {
               padding: const EdgeInsets.only(bottom: 6),
               child: Text(
                 'Zeile ${issue.row} · ${issue.column}: ${issue.reason}',
-                style: AppText.small,
+                style: context.smallText,
               ),
             ),
         ],
@@ -522,7 +522,7 @@ class _ImportWizardState extends State<ImportWizard> {
           Text(
             '$fallbackCount Einladungen konnten nicht '
             'zugestellt werden. Die Linkliste gibt es nur jetzt.',
-            style: AppText.small,
+            style: context.smallText,
           ),
           const SizedBox(height: 6),
           Align(
@@ -575,11 +575,11 @@ class _ImportWizardState extends State<ImportWizard> {
   Widget _errorBox(String message) => Container(
     padding: const EdgeInsets.all(10),
     decoration: BoxDecoration(
-      color: NahbarColors.rose.withValues(alpha: 0.08),
+      color: context.colors.rose.withValues(alpha: 0.08),
       borderRadius: BorderRadius.circular(10),
-      border: Border.all(color: NahbarColors.rose.withValues(alpha: 0.4)),
+      border: Border.all(color: context.colors.rose.withValues(alpha: 0.4)),
     ),
-    child: Text(message, style: AppText.small),
+    child: Text(message, style: context.smallText),
   );
 
   Widget _actions() {

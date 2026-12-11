@@ -302,7 +302,7 @@ class _AccessCard extends StatelessWidget {
               '${entry.status}',
               style: AppText.body.copyWith(
                 fontWeight: FontWeight.w700,
-                color: entry.failed ? NahbarColors.rose : NahbarColors.ink,
+                color: entry.failed ? context.colors.rose : context.colors.ink,
               ),
             ),
           ],
@@ -310,7 +310,7 @@ class _AccessCard extends StatelessWidget {
         const SizedBox(height: 2),
         Text(entry.request, style: AppText.body),
         const SizedBox(height: 2),
-        Text(details, style: AppText.small),
+        Text(details, style: context.smallText),
       ],
     );
   }

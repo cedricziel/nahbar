@@ -51,7 +51,7 @@ class _BudgetsPageState extends State<BudgetsPage> {
                 EllipsisText(c.name),
                 EllipsisText(
                   'geb. ${dateDe(c.birthDate)} · ${c.age} Jahre',
-                  style: AppText.small,
+                  style: context.smallText,
                 ),
               ],
             ),
@@ -102,7 +102,7 @@ class _BudgetsPageState extends State<BudgetsPage> {
           a.account.availableCents.compareTo(b.account.availableCents),
       cell: (context, c) => EllipsisText(
         euro(c.account.availableCents),
-        style: TextStyle(color: _budgetColor(c)),
+        style: TextStyle(color: _budgetColor(context, c)),
       ),
     ),
     NahbarTableColumn(
@@ -116,7 +116,7 @@ class _BudgetsPageState extends State<BudgetsPage> {
             width: 70,
             child: SoftProgress(
               value: c.budgetPercent,
-              color: _budgetColor(c),
+              color: _budgetColor(context, c),
               height: 6,
             ),
           ),
@@ -124,7 +124,7 @@ class _BudgetsPageState extends State<BudgetsPage> {
           Flexible(
             child: EllipsisText(
               '${euro(c.usedCents)} · ${c.budgetPercent.toStringAsFixed(0)} %',
-              style: TextStyle(color: _budgetColor(c)),
+              style: TextStyle(color: _budgetColor(context, c)),
             ),
           ),
         ],
@@ -169,7 +169,7 @@ class _BudgetsPageState extends State<BudgetsPage> {
     NahbarTableColumn(
       id: 'status',
       label: 'Status',
-      cell: (context, c) => StatusChip(c.budgetLabel, _budgetColor(c)),
+      cell: (context, c) => StatusChip(c.budgetLabel, _budgetColor(context, c)),
     ),
     NahbarTableColumn.actions(
       id: 'release',
@@ -221,7 +221,7 @@ class _BudgetsPageState extends State<BudgetsPage> {
       pageFilters: [
         StatusChip.filter(
           'Nur Warnungen',
-          NahbarColors.rose,
+          context.colors.rose,
           selected: _onlyWarnings,
           onSelected: (v) => setState(() => _onlyWarnings = v),
         ),
@@ -256,7 +256,7 @@ class _BudgetsPageState extends State<BudgetsPage> {
               children: [
                 StatusChip.filter(
                   focus.name,
-                  NahbarColors.teal,
+                  context.colors.teal,
                   selected: true,
                   onSelected: (_) => context.go('/budgets'),
                 ),
@@ -278,7 +278,7 @@ class _BudgetsPageState extends State<BudgetsPage> {
                 label: 'Verfügbar',
                 value: euro(totalAvailable),
                 icon: Icons.account_balance_wallet_outlined,
-                color: NahbarColors.teal,
+                color: context.colors.teal,
                 footnote: totalCarryOver > 0
                     ? 'davon ${euro(totalCarryOver)} Übertrag bis 30.06.'
                     : '${active.length} aktive Kunden',
@@ -287,21 +287,21 @@ class _BudgetsPageState extends State<BudgetsPage> {
                 label: 'Abgerechnet',
                 value: euro(totalBilled),
                 icon: Icons.trending_up,
-                color: NahbarColors.amber,
+                color: context.colors.amber,
                 footnote: 'an Pflegekassen im Jahr $year',
               ),
               KpiCard(
                 label: 'Offen',
                 value: euro(totalUsed),
                 icon: Icons.savings_outlined,
-                color: NahbarColors.green,
+                color: context.colors.green,
                 footnote: 'erbracht, noch nicht abgerechnet',
               ),
               KpiCard(
                 label: 'Warnungen',
                 value: '${warnings.length}',
                 icon: Icons.warning_amber_rounded,
-                color: NahbarColors.rose,
+                color: context.colors.rose,
                 footnote: 'Offenes ab 80 % des Verfügbaren',
               ),
             ],
@@ -326,7 +326,7 @@ class _BudgetsPageState extends State<BudgetsPage> {
               title: 'Entlastungsbetrag',
               value: '${euro(rates.monthly, precise: true)} / Monat',
               detail: '§ 45b SGB XI · Übertrag bis 30.06. des Folgejahres',
-              color: NahbarColors.teal,
+              color: context.colors.teal,
             ),
             _RuleTile(
               icon: Icons.shield_outlined,
@@ -335,14 +335,14 @@ class _BudgetsPageState extends State<BudgetsPage> {
                   ? '${euro(rates.respite, precise: true)} / Jahr'
                   : 'ab Pflegegrad 2',
               detail: '§ 42a SGB XI · Gemeinsamer Jahresbetrag',
-              color: NahbarColors.violet,
+              color: context.colors.violet,
             ),
             _RuleTile(
               icon: Icons.warning_amber_outlined,
               title: 'Warnschwellen',
               value: '80 % / 100 %',
               detail: 'Offenes gegen Verfügbares; darüber nur mit Freigabe durch PDL oder Büro',
-              color: NahbarColors.amber,
+              color: context.colors.amber,
             ),
           ],
         ),
@@ -438,9 +438,9 @@ class _BudgetsPageState extends State<BudgetsPage> {
                   ),
                 ),
                 const SizedBox(height: 10),
-                const Text(
+                Text(
                   'Die Freigabe wird im Audit-Trail mit Benutzer und Zeitpunkt protokolliert.',
-                  style: AppText.small,
+                  style: context.smallText,
                 ),
               ],
             ),
@@ -513,10 +513,7 @@ class _RuleTile extends StatelessWidget {
                 ),
                 Text(
                   detail,
-                  style: const TextStyle(
-                    fontSize: 10.5,
-                    color: NahbarColors.muted,
-                  ),
+                  style: TextStyle(fontSize: 10.5, color: context.colors.muted),
                 ),
               ],
             ),
@@ -557,10 +554,10 @@ class _ReleaseRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
         children: [
-          const Icon(
+          Icon(
             Icons.check_circle_outline,
             size: 17,
-            color: NahbarColors.green,
+            color: context.colors.green,
           ),
           const SizedBox(width: 9),
           Expanded(
@@ -576,10 +573,7 @@ class _ReleaseRow extends StatelessWidget {
                 ),
                 Text(
                   reason,
-                  style: const TextStyle(
-                    fontSize: 10.5,
-                    color: NahbarColors.muted,
-                  ),
+                  style: TextStyle(fontSize: 10.5, color: context.colors.muted),
                 ),
               ],
             ),
@@ -602,8 +596,8 @@ class _ReleaseRow extends StatelessWidget {
                 StatusChip(
                   state,
                   state == 'Freigegeben'
-                      ? NahbarColors.green
-                      : NahbarColors.amber,
+                      ? context.colors.green
+                      : context.colors.amber,
                 ),
               ],
             ),
@@ -650,11 +644,11 @@ Download _budgetsCsv(List<Client> clients) => csvDownload('budgets', [
   ),
 ]);
 
-Color _budgetColor(Client c) => c.budgetPercent >= 100
-    ? NahbarColors.rose
+Color _budgetColor(BuildContext context, Client c) => c.budgetPercent >= 100
+    ? context.colors.rose
     : c.budgetPercent >= 80
-    ? NahbarColors.amber
-    : NahbarColors.teal;
+    ? context.colors.amber
+    : context.colors.teal;
 
 /// Sorts clients without a forecast after those with one.
 int _restOf(Client c) => c.account.forecast?.restCents ?? 1 << 40;
