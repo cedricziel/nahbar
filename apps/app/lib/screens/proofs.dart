@@ -105,7 +105,7 @@ class _ProofsPageState extends State<ProofsPage> {
               onRetry: _load,
             )
           else if (proofs == null)
-            const Center(child: CircularProgressIndicator())
+            const LoadingState()
           else if (proofs.isEmpty)
             const EmptyState(
               icon: Icons.task_alt,

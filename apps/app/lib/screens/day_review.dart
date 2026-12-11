@@ -351,7 +351,7 @@ class _DayReviewPageState extends State<DayReviewPage> {
               onRetry: _load,
             )
           else if (review == null)
-            const Center(child: CircularProgressIndicator())
+            const LoadingState()
           else if (timeline ? rows.isEmpty : review.visits.isEmpty)
             EmptyState(
               icon: Icons.event_available_outlined,

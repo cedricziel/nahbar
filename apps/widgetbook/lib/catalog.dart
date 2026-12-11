@@ -42,6 +42,7 @@ import 'use_cases/widgets/soft_progress.dart';
 import 'use_cases/widgets/status_chip.dart';
 import 'use_cases/widgets/suggestion_details.dart';
 import 'use_cases/widgets/swipe_switcher.dart';
+import 'use_cases/widgets/loading_state.dart';
 import 'use_cases/widgets/warning_notice.dart';
 import 'use_cases/year_planner/year_planner.dart';
 
@@ -55,6 +56,7 @@ final List<WidgetbookNode> catalog = [
     careLevelChip(),
     invoiceStatusChip(),
     emptyState(),
+    loadingState(),
     loadError(),
     warningNotice(),
     appearanceSwitch(),

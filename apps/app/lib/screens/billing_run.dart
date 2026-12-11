@@ -140,7 +140,7 @@ class _BillingRunPageState extends State<BillingRunPage> {
               onRetry: _load,
             )
           else if (groups == null)
-            const Center(child: CircularProgressIndicator())
+            const LoadingState()
           else if (groups.isEmpty)
             const EmptyState(
               icon: Icons.task_alt,
