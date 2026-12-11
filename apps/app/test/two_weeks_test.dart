@@ -9,6 +9,7 @@ import 'package:nahbar/download.dart';
 import 'package:nahbar/screens/two_weeks.dart';
 import 'package:nahbar/theme.dart';
 import 'package:nahbar/two_weeks_model.dart';
+import 'package:nahbar/widgets.dart';
 
 import 'support/csv_capture.dart';
 import 'support/me.dart';
@@ -240,15 +241,21 @@ void main() {
         expect(text('7,0 h'), findsWidgets);
         expect(text('4,0 h'), findsWidgets);
         expect(
-          tester.widget<Text>(find.byKey(const Key('difference-p1'))).data,
+          tester
+              .widget<EllipsisText>(find.byKey(const Key('difference-p1')))
+              .text,
           '+3,0 Std.',
         );
         expect(
-          tester.widget<Text>(find.byKey(const Key('difference-s1'))).data,
+          tester
+              .widget<EllipsisText>(find.byKey(const Key('difference-s1')))
+              .text,
           '0,0 Std.',
         );
         expect(
-          tester.widget<Text>(find.byKey(const Key('difference-m1'))).data,
+          tester
+              .widget<EllipsisText>(find.byKey(const Key('difference-m1')))
+              .text,
           '+2,0 Std.',
         );
         expect(find.byKey(const Key('uneven-p1')), findsOne);

@@ -163,6 +163,7 @@ final _clientColumns = [
     id: 'name',
     label: 'Kunde',
     flex: 3,
+    emphasis: true,
     cell: (_, client) => _clientName(client),
     compare: (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
     filterValue: (client) => client.name,
@@ -182,12 +183,8 @@ final _clientColumns = [
     cell: (_, client) => Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          client.payer,
-          style: AppText.label,
-          overflow: TextOverflow.ellipsis,
-        ),
-        Text(client.billingMode, style: AppText.small),
+        EllipsisText(client.payer),
+        EllipsisText(client.billingMode, style: AppText.small),
       ],
     ),
     compare: (a, b) => a.payer.toLowerCase().compareTo(b.payer.toLowerCase()),
@@ -205,7 +202,7 @@ final _clientColumns = [
     id: 'relief',
     label: 'Entlastungsbetrag',
     flex: 2,
-    cell: (_, client) => Text(client.reliefUseLabel),
+    cell: (_, client) => EllipsisText(client.reliefUseLabel),
     compare: (a, b) => a.reliefUseLabel.compareTo(b.reliefUseLabel),
     filterValue: (client) => client.reliefKey,
     filterOptions: {
@@ -229,15 +226,14 @@ final _clientColumns = [
       'ended': 'Beendet',
     },
   ),
-  NahbarTableColumn<Client>(
+  NahbarTableColumn<Client>.actions(
     id: 'details',
-    label: '',
     width: 32,
-    alignment: Alignment.centerRight,
     cell: (_, _) => const Icon(
       Icons.chevron_right,
       size: AppIconSize.md,
       color: NahbarColors.muted,
+      semanticLabel: 'Kunde öffnen',
     ),
   ),
 ];
@@ -255,11 +251,8 @@ Widget _clientName(Client client) => Row(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            client.name,
-            style: AppText.body.copyWith(fontWeight: FontWeight.w600),
-          ),
-          Text(
+          EllipsisText(client.name),
+          EllipsisText(
             '${client.city} · geb. ${dateDe(client.birthDate)} · ${client.age} Jahre',
             style: AppText.small,
           ),
@@ -277,7 +270,7 @@ Widget _clientBudget(Client client) {
   return Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Text(_clientBudgetAmounts(client), style: AppText.label),
+      EllipsisText(_clientBudgetAmounts(client)),
       const SizedBox(height: 5),
       SizedBox(
         width: 120,

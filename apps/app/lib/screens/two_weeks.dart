@@ -266,6 +266,7 @@ List<NahbarTableColumn<TwoWeeksRow>> _columns(
       id: '$id-$suffix',
       label: label,
       group: group,
+      numeric: true,
       cell: (context, row) => _WeekCell(
         key: Key('$id-$suffix-${row.employeeId}'),
         text: hours(pick(of(row))),
@@ -285,17 +286,15 @@ List<NahbarTableColumn<TwoWeeksRow>> _columns(
       id: 'name',
       label: 'Mitarbeiter:in',
       flex: 3,
-      cell: (_, row) => Text(
-        row.name,
-        style: AppText.body.copyWith(fontWeight: FontWeight.w600),
-      ),
+      emphasis: true,
+      cell: (_, row) => EllipsisText(row.name),
       compare: (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
     ),
     NahbarTableColumn(
       id: 'team',
       label: 'Team',
       flex: 2,
-      cell: (_, row) => Text(row.team),
+      cell: (_, row) => EllipsisText(row.team),
       compare: (a, b) => a.team.toLowerCase().compareTo(b.team.toLowerCase()),
       filterValue: (row) => row.team,
     ),
@@ -304,7 +303,8 @@ List<NahbarTableColumn<TwoWeeksRow>> _columns(
     NahbarTableColumn(
       id: 'difference',
       label: 'Unterschied',
-      cell: (_, row) => Text(
+      numeric: true,
+      cell: (_, row) => EllipsisText(
         differenceHours(row.plannedDifference),
         key: Key('difference-${row.employeeId}'),
       ),
@@ -341,7 +341,7 @@ class _WeekCell extends StatelessWidget {
     onTap: onTap,
     child: Padding(
       padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-      child: Text(text),
+      child: EllipsisText(text),
     ),
   );
 }
