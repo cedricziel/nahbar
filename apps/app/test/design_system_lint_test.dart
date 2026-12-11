@@ -64,6 +64,13 @@ const _rules = [
     ['lib/filter_bar.dart', 'lib/widgets.dart'],
   ),
   _Rule(
+    'screen-local legend widgets',
+    r'^class _?\w*Legend\w* extends (StatelessWidget|StatefulWidget)',
+    'Legend and LegendEntry from legend.dart',
+    0,
+    ['lib/legend.dart'],
+  ),
+  _Rule(
     'screen-local bar charts',
     r'\bBarChart\s*\(',
     'UtilizationChart from utilization_chart.dart',
@@ -75,7 +82,7 @@ const _rules = [
     r'\bSegmentedButton<',
     'ViewSwitch from filter_bar.dart for views of a page; the budget is the '
         'form inputs (a choice inside a dialog or form)',
-    10,
+    11,
     ['lib/filter_bar.dart'],
   ),
   _Rule(
@@ -142,17 +149,24 @@ const _rules = [
     ['lib/models.dart', 'lib/api_mapping.dart'],
   ),
   _Rule(
+    'tinted notice boxes',
+    r'BoxDecoration\(\s*color: (?:NahbarColors|context\.colors)\.(amber|rose|teal|blue)Soft,\s*borderRadius',
+    'WarningNotice with a NoticeTone from widgets.dart',
+    14,
+    ['lib/widgets.dart'],
+  ),
+  _Rule(
     'colour literals',
     r'Color\(0x',
     'a role from context.colors (NahbarPalette in theme.dart)',
-    12,
+    11,
     ['lib/theme.dart'],
   ),
   _Rule(
     'static colour tokens',
     r'\bNahbarColors\.',
     'a role from context.colors (NahbarPalette in theme.dart)',
-    716,
+    698,
     ['lib/theme.dart'],
   ),
   _Rule(
@@ -166,14 +180,14 @@ const _rules = [
     'inline font sizes',
     r'fontSize:',
     'an AppText style from theme.dart',
-    266,
+    262,
     ['lib/theme.dart'],
   ),
   _Rule(
     'breakpoint literals',
     r'(maxWidth|\.width) *[<>]=? *\d{3,}',
     'one shared breakpoint per layout change',
-    28,
+    27,
     [],
   ),
   _Rule(
@@ -201,7 +215,7 @@ const _rules = [
         r'\s*size\s*:\s*'
         '$_numericArgument',
     'an AppIconSize token from theme.dart',
-    88,
+    87,
     [],
   ),
 ];

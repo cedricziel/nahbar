@@ -978,6 +978,8 @@ class _AccountButton extends StatelessWidget {
               title: Text('Passwort ändern'),
             ),
           ),
+        if (DarkThemeScope.of(context))
+          const PopupMenuItem(enabled: false, child: AppearanceSwitch()),
         PopupMenuItem(
           value: onLogout,
           child: const ListTile(
