@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../api_client.dart';
 import '../app_state.dart';
+import '../buttons.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -147,10 +148,10 @@ class _InvoiceCreateDialogState extends State<_InvoiceCreateDialog> {
               const SizedBox(height: 12),
               Row(
                 children: [
-                  IconButton(
+                  AppIconButton(
                     tooltip: 'Vormonat',
                     onPressed: () => _shiftMonth(-1),
-                    icon: const Icon(Icons.chevron_left),
+                    icon: Icons.chevron_left,
                   ),
                   Expanded(
                     child: Text(
@@ -162,10 +163,10 @@ class _InvoiceCreateDialogState extends State<_InvoiceCreateDialog> {
                       ),
                     ),
                   ),
-                  IconButton(
+                  AppIconButton(
                     tooltip: 'Folgemonat',
                     onPressed: () => _shiftMonth(1),
-                    icon: const Icon(Icons.chevron_right),
+                    icon: Icons.chevron_right,
                   ),
                 ],
               ),
@@ -187,13 +188,13 @@ class _InvoiceCreateDialogState extends State<_InvoiceCreateDialog> {
         ),
       ),
       actions: [
-        TextButton(
+        AppButton.tertiary(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Abbrechen'),
+          label: 'Abbrechen',
         ),
-        FilledButton(
+        AppButton.primary(
           onPressed: canCreate ? _create : null,
-          child: const Text('Entwurf anlegen'),
+          label: 'Entwurf anlegen',
         ),
       ],
     );
