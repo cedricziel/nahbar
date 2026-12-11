@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../app_state.dart';
 import '../csv_export.dart';
 import '../download.dart';
+import '../buttons.dart';
 import '../models.dart';
 import '../nahbar_table.dart';
 import '../theme.dart';
@@ -81,9 +82,9 @@ class _TerminePageState extends State<TerminePage> {
             subtitle:
                 '${dateDe(DateTime.now())} · Einsätze, Zeiten und offene Nachweise',
             actions: [
-              OutlinedButton(
+              AppButton.secondary(
+                label: 'Dienstplan öffnen',
                 onPressed: () => context.go('/schedule'),
-                child: const Text('Dienstplan öffnen'),
               ),
               FilledButton.icon(
                 onPressed:
@@ -543,15 +544,11 @@ class _AppointmentTable extends StatelessWidget {
         width: 56,
         cell: (context, a) => a.visit == null
             ? const SizedBox.shrink()
-            : IconButton(
+            : AppIconButton(
                 tooltip: 'Einsatz öffnen',
+                icon: Icons.chevron_right,
+                size: ButtonSize.small,
                 onPressed: () => context.push('/visits/${a.visit!.id}'),
-                icon: Icon(
-                  Icons.chevron_right,
-                  size: AppIconSize.md,
-                  color: context.colors.muted,
-                ),
-                visualDensity: VisualDensity.compact,
               ),
       ),
     ],
