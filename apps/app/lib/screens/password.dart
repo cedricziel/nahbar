@@ -98,7 +98,7 @@ class _SetPasswordPageState extends State<SetPasswordPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: NahbarColors.sand,
+      backgroundColor: context.colors.sand,
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
@@ -129,10 +129,10 @@ class _SetPasswordPageState extends State<SetPasswordPage> {
                         'wie du ihn erhalten hast.',
                       )
                     else ...[
-                      const Text(
+                      Text(
                         'Lege ein eigenes Passwort für deinen Zugang fest. Der '
                         'Link funktioniert nur einmal.',
-                        style: AppText.small,
+                        style: context.smallText,
                       ),
                       const SizedBox(height: 12),
                       _NewPasswordFields(
@@ -143,7 +143,7 @@ class _SetPasswordPageState extends State<SetPasswordPage> {
                         const SizedBox(height: 12),
                         Text(
                           _problem!,
-                          style: const TextStyle(color: NahbarColors.rose),
+                          style: TextStyle(color: context.colors.rose),
                         ),
                       ],
                       const SizedBox(height: 16),
@@ -242,7 +242,7 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
             _NewPasswordFields(password: _password, repeated: _repeated),
             if (_problem != null) ...[
               const SizedBox(height: 12),
-              Text(_problem!, style: const TextStyle(color: NahbarColors.rose)),
+              Text(_problem!, style: TextStyle(color: context.colors.rose)),
             ],
           ],
         ),

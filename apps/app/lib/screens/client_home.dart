@@ -25,10 +25,10 @@ class ClientHomePage extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = state ?? appState;
     return Scaffold(
-      backgroundColor: NahbarColors.sand,
+      backgroundColor: context.colors.sand,
       appBar: AppBar(
-        backgroundColor: NahbarColors.tealDark,
-        foregroundColor: Colors.white,
+        backgroundColor: context.colors.sidebar,
+        foregroundColor: context.colors.onSidebarStrong,
         titleSpacing: 16,
         title: const Text('Meine Betreuung'),
         actions: [
@@ -75,7 +75,7 @@ class ClientHomePage extends StatelessWidget {
                   children: [
                     Text('Hallo ${client.firstName}', style: AppText.h1),
                     const SizedBox(height: 4),
-                    Text(app.tenant, style: AppText.small),
+                    Text(app.tenant, style: context.smallText),
                     const SizedBox(height: 16),
                     _Budget(client),
                     const SizedBox(height: 16),
@@ -142,7 +142,7 @@ class _VisitList extends StatelessWidget {
       child: visits.isEmpty
           ? Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Text(empty, style: AppText.small),
+              child: Text(empty, style: context.smallText),
             )
           : Column(children: [for (final v in visits) _VisitRow(v, app)]),
     );
@@ -160,8 +160,8 @@ class _VisitRow extends StatelessWidget {
     final cancelled = visit.status == 'cancelled';
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 10),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: NahbarColors.border)),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: context.colors.border)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -173,11 +173,11 @@ class _VisitRow extends StatelessWidget {
               children: [
                 Text(
                   '${weekdayShort(visit.start)}, ${dateShort(visit.start)}',
-                  style: AppText.label,
+                  style: context.labelText,
                 ),
                 Text(
                   '${timeDe(visit.start)}–${timeDe(visit.end)}',
-                  style: AppText.small,
+                  style: context.smallText,
                 ),
               ],
             ),
@@ -196,16 +196,16 @@ class _VisitRow extends StatelessWidget {
                 ),
                 Text(
                   carer.isEmpty ? 'Betreuungskraft folgt' : 'mit $carer',
-                  style: AppText.small,
+                  style: context.smallText,
                 ),
                 if (visit.status == 'completed')
                   visit.signature
-                      ? const Padding(
+                      ? Padding(
                           padding: EdgeInsets.only(top: 4),
                           child: StatusChip(
                             'Unterschrieben',
-                            NahbarColors.green,
-                            soft: NahbarColors.greenSoft,
+                            context.colors.green,
+                            soft: context.colors.greenSoft,
                           ),
                         )
                       : TextButton(
@@ -215,7 +215,7 @@ class _VisitRow extends StatelessWidget {
               ],
             ),
           ),
-          if (cancelled) const StatusChip('Abgesagt', NahbarColors.muted),
+          if (cancelled) StatusChip('Abgesagt', context.colors.muted),
         ],
       ),
     );
@@ -304,15 +304,15 @@ class _ProofsState extends State<_Proofs> {
                       _ProofChip(proof.status),
                       Text(
                         '${proof.signedVisits} von ${proof.visitCount} Einsätzen unterschrieben',
-                        style: AppText.small,
+                        style: context.smallText,
                       ),
                     ],
                   ),
                   if (proof.paperAt != null) ...[
                     const SizedBox(height: 6),
-                    const Text(
+                    Text(
                       'Deine Unterschrift liegt in Papierform vor.',
-                      style: AppText.small,
+                      style: context.smallText,
                     ),
                   ],
                   if (proof.canSignMonth) ...[
@@ -341,18 +341,18 @@ class _ProofChip extends StatelessWidget {
   Widget build(BuildContext context) => switch (status) {
     ProofStatus.open => StatusChip(
       status.label,
-      NahbarColors.amber,
-      soft: NahbarColors.amberSoft,
+      context.colors.amber,
+      soft: context.colors.amberSoft,
     ),
     ProofStatus.signed => StatusChip(
       status.label,
-      NahbarColors.green,
-      soft: NahbarColors.greenSoft,
+      context.colors.green,
+      soft: context.colors.greenSoft,
     ),
     ProofStatus.locked => StatusChip(
       status.label,
-      NahbarColors.blue,
-      soft: NahbarColors.blueSoft,
+      context.colors.blue,
+      soft: context.colors.blueSoft,
     ),
   };
 }
@@ -371,16 +371,16 @@ class _Invoices extends StatelessWidget {
       child: invoices.isEmpty
           ? Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Text('Noch keine Rechnungen.', style: AppText.small),
+              child: Text('Noch keine Rechnungen.', style: context.smallText),
             )
           : Column(
               children: [
                 for (final invoice in invoices)
                   Container(
                     padding: const EdgeInsets.symmetric(vertical: 8),
-                    decoration: const BoxDecoration(
+                    decoration: BoxDecoration(
                       border: Border(
-                        bottom: BorderSide(color: NahbarColors.border),
+                        bottom: BorderSide(color: context.colors.border),
                       ),
                     ),
                     child: Row(
@@ -397,7 +397,7 @@ class _Invoices extends StatelessWidget {
                               ),
                               Text(
                                 '${monthDe(invoice.periodStart)} · ${euro(invoice.totalCents, precise: true)}',
-                                style: AppText.small,
+                                style: context.smallText,
                               ),
                             ],
                           ),

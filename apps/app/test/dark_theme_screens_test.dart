@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:nahbar/access.dart';
+import 'package:nahbar/app_state.dart';
 import 'package:nahbar/kpi.dart';
 import 'package:nahbar/nahbar_table.dart';
+import 'package:nahbar/screens/client_home.dart';
+import 'package:nahbar/screens/login.dart';
 import 'package:nahbar/theme.dart';
 import 'package:nahbar/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -11,9 +15,12 @@ import 'support/text_contrast.dart';
 
 /// A screen the dark theme must render without overflow and readable.
 class _Screen {
-  const _Screen(this.name, this.build);
+  const _Screen(this.name, this.build, {this.page = false});
   final String name;
   final Widget Function() build;
+
+  /// A whole page with its own Scaffold rather than a piece of one.
+  final bool page;
 }
 
 /// The shared components with every colour variant they offer.
@@ -123,11 +130,22 @@ Widget _components() => Builder(
   },
 );
 
-final _screens = [_Screen('Gemeinsame Komponenten', _components)];
+final _screens = [
+  _Screen('Gemeinsame Komponenten', _components),
+  _Screen('Anmeldung', () => const LoginPage(demo: true), page: true),
+  _Screen('Betreuungsansicht', () {
+    appState.openDemo(
+      name: 'Anna Berger',
+      demoRole: 'Kunde',
+      access: Access.systemRole('kunde'),
+    );
+    return const ClientHomePage();
+  }, page: true),
+];
 
 /// The screens already read their colours from the palette. Each slice adds
 /// its own; the last one removes this list.
-const migrated = {'Gemeinsame Komponenten'};
+const migrated = {'Gemeinsame Komponenten', 'Anmeldung', 'Betreuungsansicht'};
 
 const _sizes = [Size(320, 640), Size(1280, 800)];
 
@@ -137,8 +155,9 @@ String _report(String screen, double width, List<LowContrastText> findings) =>
 Future<List<LowContrastText>> _pumpDark(
   WidgetTester tester,
   Widget screen,
-  Size size,
-) async {
+  Size size, {
+  bool page = false,
+}) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -148,7 +167,9 @@ Future<List<LowContrastText>> _pumpDark(
       theme: buildNahbarTheme(),
       darkTheme: dark,
       themeMode: ThemeMode.dark,
-      home: Scaffold(body: SingleChildScrollView(child: screen)),
+      home: page
+          ? screen
+          : Scaffold(body: SingleChildScrollView(child: screen)),
     ),
   );
   await tester.pump();
@@ -159,12 +180,24 @@ void main() {
   setUpAll(() => initializeDateFormatting('de_DE'));
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
+  late AppState original;
+  setUp(() {
+    original = appState;
+    appState = AppState();
+  });
+  tearDown(() => appState = original);
+
   for (final screen in _screens.where((s) => migrated.contains(s.name))) {
     for (final size in _sizes) {
       testWidgets(
         '${screen.name} im dunklen Thema bei ${size.width.toInt()} px',
         (tester) async {
-          final findings = await _pumpDark(tester, screen.build(), size);
+          final findings = await _pumpDark(
+            tester,
+            screen.build(),
+            size,
+            page: screen.page,
+          );
 
           expect(tester.takeException(), isNull);
           expect(
