@@ -53,14 +53,14 @@ const _rules = [
     'screen-local stat or chip classes',
     r'^class _?\w*(Chip|Stat|Kpi|Empty)\b',
     'a shared component from widgets.dart',
-    3,
+    2,
     ['lib/widgets.dart', 'lib/theme.dart'],
   ),
   _Rule(
     'screen-local filter widgets',
     r'^class _?\w*Filter\w* extends (StatelessWidget|StatefulWidget)',
     'MonthStepper, FilterDropdown or FilterSearchSelect from filter_bar.dart',
-    3,
+    2,
     ['lib/filter_bar.dart', 'lib/widgets.dart'],
   ),
   _Rule(
@@ -76,6 +76,16 @@ const _rules = [
     'UtilizationChart from utilization_chart.dart',
     0,
     ['lib/utilization_chart.dart'],
+  ),
+  _Rule(
+    'raw dropdowns',
+    r'\bDropdownButton(?:FormField)?<',
+    'dropdownField() from screens/form_dialog.dart for up to five fixed '
+        'options, SearchSelect for more or data-driven ones, FilterDropdown for '
+        'a filter; the budget is the compact scope picker in a role\'s '
+        'permission list',
+    1,
+    ['lib/filter_bar.dart', 'lib/screens/form_dialog.dart'],
   ),
   _Rule(
     'segmented buttons',
