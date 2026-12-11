@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../app_state.dart';
 import '../client_absence_model.dart';
 import '../models.dart';
+import '../buttons.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import '../form_dialog.dart';
@@ -163,10 +164,10 @@ class _ClientAbsencesCardState extends State<ClientAbsencesCard> {
         return SectionCard(
           title: 'Abwesenheiten',
           subtitle: 'Einsätze in dieser Zeit werden ausgesetzt',
-          action: TextButton.icon(
+          action: AppButton.tertiary(
             onPressed: _edit,
-            icon: const Icon(Icons.add, size: 16),
-            label: const Text('Erfassen'),
+            icon: Icons.add,
+            label: 'Erfassen',
           ),
           child: absences.isEmpty
               ? Text(

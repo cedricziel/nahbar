@@ -5,6 +5,7 @@ import '../budget_account_view.dart';
 import '../care_proof_model.dart';
 import '../models.dart';
 import '../sign_out.dart';
+import '../buttons.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'invoices.dart';
@@ -38,9 +39,10 @@ class ClientHomePage extends StatelessWidget {
               icon: Icon(Icons.brightness_6_outlined),
               itemBuilder: _appearanceItems,
             ),
-          IconButton(
+          AppIconButton(
             tooltip: 'Abmelden',
-            icon: const Icon(Icons.logout),
+            icon: Icons.logout,
+            tone: ButtonTone.onDark,
             onPressed: () => signOutAndLeave(context, state: app),
           ),
         ],
@@ -208,9 +210,10 @@ class _VisitRow extends StatelessWidget {
                             soft: context.colors.greenSoft,
                           ),
                         )
-                      : TextButton(
+                      : AppButton.tertiary(
                           onPressed: () => _signVisit(context, app, visit),
-                          child: const Text('Unterschreiben'),
+                          label: 'Unterschreiben',
+                          size: ButtonSize.large,
                         ),
               ],
             ),
@@ -317,9 +320,10 @@ class _ProofsState extends State<_Proofs> {
                   ],
                   if (proof.canSignMonth) ...[
                     const SizedBox(height: 10),
-                    FilledButton(
+                    AppButton.primary(
                       onPressed: () => _signMonth(proof),
-                      child: const Text('Monat unterschreiben'),
+                      label: 'Monat unterschreiben',
+                      size: ButtonSize.large,
                     ),
                   ],
                 ],
@@ -379,9 +383,10 @@ class _Invoices extends StatelessWidget {
                           ),
                         ),
                         InvoiceStatusChip.of(invoice),
-                        IconButton(
+                        AppIconButton(
                           tooltip: 'PDF herunterladen',
-                          icon: const Icon(Icons.picture_as_pdf_outlined),
+                          icon: Icons.picture_as_pdf_outlined,
+                          size: ButtonSize.large,
                           onPressed: () => downloadInvoicePdf(
                             context,
                             invoice.id,

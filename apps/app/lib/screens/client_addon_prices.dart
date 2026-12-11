@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../app_state.dart';
 import '../client_addon_price_model.dart';
 import '../models.dart';
+import '../buttons.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import '../form_dialog.dart';
@@ -77,10 +78,10 @@ class _ClientAddonPricesCardState extends State<ClientAddonPricesCard> {
           title: 'Abrechnung',
           subtitle: 'Abweichende Vereinbarungen für Zusatzleistungen',
           action: _mayAgree
-              ? TextButton.icon(
+              ? AppButton.tertiary(
                   onPressed: _edit,
-                  icon: const Icon(Icons.add, size: AppIconSize.sm),
-                  label: const Text('Vereinbarung'),
+                  icon: Icons.add,
+                  label: 'Vereinbarung',
                 )
               : null,
           child: prices.isEmpty
