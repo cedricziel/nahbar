@@ -200,7 +200,7 @@ const _rules = [
     r'\b(FilledButton|OutlinedButton|TextButton|IconButton)'
         r'(\.(icon|filled|filledTonal|tonal|outlined))?\s*\(',
     'AppButton or AppIconButton from buttons.dart',
-    146,
+    7,
     ['lib/buttons.dart'],
   ),
   _Rule(
@@ -250,7 +250,7 @@ const _rules = [
     'inline font sizes',
     r'fontSize:',
     'an AppText style from theme.dart',
-    245,
+    212,
     ['lib/theme.dart'],
   ),
   _Rule(
@@ -265,7 +265,7 @@ const _rules = [
     r'\bEdgeInsets\s*\.\s*all\s*\(\s*'
         '$_numericArgument',
     'an AppSpacing token from theme.dart',
-    64,
+    63,
     [],
   ),
   _Rule(
@@ -273,7 +273,7 @@ const _rules = [
     r'\bBorderRadius\s*\.\s*circular\s*\(\s*'
         '$_numericArgument',
     'an AppRadius token from theme.dart',
-    71,
+    68,
     [],
   ),
   _Rule(
@@ -285,7 +285,7 @@ const _rules = [
         r'\s*size\s*:\s*'
         '$_numericArgument',
     'an AppIconSize token from theme.dart',
-    70,
+    35,
     [],
   ),
 ];

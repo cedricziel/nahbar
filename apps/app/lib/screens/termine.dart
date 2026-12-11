@@ -460,7 +460,7 @@ class _AppointmentTable extends StatelessWidget {
         compare: (a, b) => a.start.compareTo(b.start),
         cell: (context, a) => Text(
           a.time,
-          style: AppText.small.copyWith(fontWeight: FontWeight.w700),
+          style: context.smallText.copyWith(fontWeight: FontWeight.w700),
         ),
       ),
       NahbarTableColumn(
@@ -492,7 +492,7 @@ class _AppointmentTable extends StatelessWidget {
               child: Text(
                 a.client,
                 overflow: TextOverflow.ellipsis,
-                style: AppText.small.copyWith(fontWeight: FontWeight.w600),
+                style: context.smallText.copyWith(fontWeight: FontWeight.w600),
               ),
             ),
           ],
@@ -504,7 +504,7 @@ class _AppointmentTable extends StatelessWidget {
         flex: 2,
         compare: (a, b) => a.service.compareTo(b.service),
         filterValue: (a) => a.service,
-        cell: (context, a) => Text(a.service, style: AppText.small),
+        cell: (context, a) => Text(a.service, style: context.smallText),
       ),
       NahbarTableColumn(
         id: 'employee',
@@ -512,7 +512,7 @@ class _AppointmentTable extends StatelessWidget {
         flex: 2,
         compare: (a, b) => a.employee.compareTo(b.employee),
         filterValue: (a) => a.employee,
-        cell: (context, a) => Text(a.employee, style: AppText.small),
+        cell: (context, a) => Text(a.employee, style: context.smallText),
       ),
       NahbarTableColumn(
         id: 'address',
