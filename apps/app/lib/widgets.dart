@@ -1028,14 +1028,26 @@ Future<bool> confirmAction(
 
 /// How serious a [WarningNotice] is; it picks the colours.
 enum NoticeTone {
-  warning(NahbarColors.amber, NahbarColors.amberSoft),
-  danger(NahbarColors.rose, NahbarColors.roseSoft),
-  info(NahbarColors.blue, NahbarColors.blueSoft),
-  success(NahbarColors.green, NahbarColors.greenSoft);
+  warning,
+  danger,
+  info,
+  success;
 
-  const NoticeTone(this.color, this.soft);
-  final Color color;
-  final Color soft;
+  /// Icon and text colour in [palette].
+  Color color(NahbarPalette palette) => switch (this) {
+    warning => palette.amber,
+    danger => palette.rose,
+    info => palette.blue,
+    success => palette.green,
+  };
+
+  /// Background in [palette].
+  Color soft(NahbarPalette palette) => switch (this) {
+    warning => palette.amberSoft,
+    danger => palette.roseSoft,
+    info => palette.blueSoft,
+    success => palette.greenSoft,
+  };
 }
 
 /// A tinted hint with an icon. [tone] sets the colours (amber by default),
@@ -1062,10 +1074,12 @@ class WarningNotice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.colors;
+    final color = tone.color(palette);
     final style = TextStyle(
       fontSize: 12.5,
       fontWeight: FontWeight.w600,
-      color: tone.color,
+      color: color,
     );
     final buttons = [?action, ...actions];
     return Container(
@@ -1073,11 +1087,14 @@ class WarningNotice extends StatelessWidget {
         horizontal: AppSpacing.md,
         vertical: 10,
       ),
-      decoration: BoxDecoration(color: tone.soft, borderRadius: AppRadius.md),
+      decoration: BoxDecoration(
+        color: tone.soft(palette),
+        borderRadius: AppRadius.md,
+      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: AppIconSize.md, color: tone.color),
+          Icon(icon, size: AppIconSize.md, color: color),
           const SizedBox(width: 10),
           Expanded(
             child: Column(

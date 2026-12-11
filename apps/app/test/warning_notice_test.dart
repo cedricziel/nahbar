@@ -9,6 +9,7 @@ Future<void> _pump(WidgetTester tester, double width, Widget notice) async {
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     MaterialApp(
+      theme: buildNahbarTheme(),
       home: Scaffold(body: SingleChildScrollView(child: notice)),
     ),
   );
@@ -25,15 +26,18 @@ void main() {
       testWidgets('takes colours and icon from every tone', (tester) async {
         for (final tone in NoticeTone.values) {
           await _pump(tester, width, WarningNotice('Hinweis', tone: tone));
-          expect(_background(tester), tone.soft);
-          expect(tester.widget<Icon>(find.byType(Icon)).color, tone.color);
+          expect(_background(tester), tone.soft(NahbarPalette.light));
+          expect(
+            tester.widget<Icon>(find.byType(Icon)).color,
+            tone.color(NahbarPalette.light),
+          );
           expect(tester.takeException(), isNull);
         }
       });
 
       testWidgets('is amber without a tone', (tester) async {
         await _pump(tester, width, const WarningNotice('Hinweis'));
-        expect(_background(tester), NahbarColors.amberSoft);
+        expect(_background(tester), NahbarPalette.light.amberSoft);
       });
 
       testWidgets('shows title, child and actions', (tester) async {
