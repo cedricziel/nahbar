@@ -7,6 +7,7 @@ import 'package:nahbar/models.dart';
 import 'package:nahbar/screens/client_choices.dart';
 import 'package:nahbar/screens/client_dialog.dart';
 import 'package:nahbar/screens/settings.dart';
+import 'package:nahbar/theme.dart';
 
 import 'master_data_test.dart' show pumpHost;
 import 'support/fake_api.dart';
@@ -19,8 +20,12 @@ Future<void> _openCard(WidgetTester tester, double width) async {
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
-    const MaterialApp(
-      home: Scaffold(body: SingleChildScrollView(child: ClientChoicesCard())),
+    MaterialApp(
+      theme: buildNahbarTheme(),
+      themeAnimationDuration: Duration.zero,
+      home: const Scaffold(
+        body: SingleChildScrollView(child: ClientChoicesCard()),
+      ),
     ),
   );
   await tester.pumpAndSettle();
@@ -100,6 +105,8 @@ void main() {
           contains('Einkaufen'),
         );
 
+        // pumpHost swaps in an unthemed app; clear the themed one first.
+        await tester.pumpWidget(const SizedBox.shrink());
         await pumpHost(
           tester,
           (context) => showClientDialog(context),
@@ -234,8 +241,9 @@ void main() {
     expect(SettingsSection.clientChoices.available, isTrue);
 
     await tester.pumpWidget(
-      const MaterialApp(
-        home: Scaffold(
+      MaterialApp(
+        theme: buildNahbarTheme(),
+        home: const Scaffold(
           body: SettingsPage(section: SettingsSection.clientChoices),
         ),
       ),

@@ -13,6 +13,7 @@ const shownBy = {
   'SollIstRow': 'SollIstTable',
   'QuickPick': 'QuickPickChips',
   'CareSlotDraft': 'CareSlotList',
+  'EditableListItem': 'EditableList',
   'DropBar': 'PlanningBoard',
 };
 

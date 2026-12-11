@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nahbar/editable_list.dart';
+import 'package:nahbar/theme.dart';
 
 List<EditableListItem> _items() => [
   EditableListItem(id: 'a', label: 'Saugen'),
@@ -49,7 +50,7 @@ Future<void> _pump(WidgetTester tester, double width, Widget host) async {
   tester.view.physicalSize = Size(width, 1200);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(MaterialApp(home: host));
+  await tester.pumpWidget(MaterialApp(theme: buildNahbarTheme(), home: host));
   await tester.pumpAndSettle();
 }
 

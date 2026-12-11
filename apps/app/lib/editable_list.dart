@@ -110,10 +110,9 @@ class _EditableListState extends State<EditableList> {
 
   bool get _dirty {
     final saved = widget.saved;
-    if (saved == null) return false;
-    return saved.length != _items.length ||
-        [for (final (i, item) in _items.indexed) item.sameAs(saved[i])]
-            .contains(false);
+    return saved != null &&
+        (saved.length != _items.length ||
+            _items.indexed.any((e) => !e.$2.sameAs(saved[e.$1])));
   }
 
   @override
@@ -156,8 +155,7 @@ class _EditableListState extends State<EditableList> {
   }
 
   void _collapseWhenIdle() {
-    if (_newEntryFocus.hasFocus || _newEntry.text.isNotEmpty) return;
-    if (_adding) {
+    if (_adding && !_newEntryFocus.hasFocus && _newEntry.text.isEmpty) {
       setState(() {
         _adding = false;
         _newEntryError = null;
@@ -204,24 +202,18 @@ class _EditableListState extends State<EditableList> {
 
   void _add() {
     final text = _newEntry.text.trim();
-    final String? problem;
-    if (text.isEmpty) {
-      problem = EditableList.requiredMessage;
-    } else if (_items.any(
-      (item) => item.label.trim().toLowerCase() == text.toLowerCase(),
-    )) {
-      problem = EditableList.duplicateMessage;
-    } else {
-      problem = null;
-    }
+    final candidate = EditableListItem(label: text);
+    final problem = EditableList.problems([
+      ..._items,
+      candidate,
+    ])[_items.length];
     if (problem != null) {
       setState(() => _newEntryError = problem);
-      _newEntryFocus.requestFocus();
-      return;
+    } else {
+      _newEntry.clear();
+      setState(() => _newEntryError = null);
+      widget.onChanged([..._items, candidate]);
     }
-    _newEntry.clear();
-    setState(() => _newEntryError = null);
-    widget.onChanged([..._items, EditableListItem(label: text)]);
     _newEntryFocus.requestFocus();
   }
 
@@ -302,7 +294,7 @@ class _EditableListState extends State<EditableList> {
               padding: const EdgeInsets.only(bottom: AppSpacing.sm),
               child: Text(
                 message,
-                style: const TextStyle(color: NahbarColors.rose),
+                style: TextStyle(color: context.colors.rose),
               ),
             ),
           Wrap(
@@ -392,7 +384,7 @@ class _EntryRow extends StatelessWidget {
             children: [
               ReorderableDragStartListener(
                 index: index,
-                child: const SizedBox(
+                child: SizedBox(
                   width: _handleWidth,
                   height: _handleWidth,
                   child: Tooltip(
@@ -400,7 +392,7 @@ class _EntryRow extends StatelessWidget {
                     child: Icon(
                       Icons.drag_indicator,
                       size: AppIconSize.lg,
-                      color: NahbarColors.muted,
+                      color: context.colors.muted,
                     ),
                   ),
                 ),
@@ -412,7 +404,7 @@ class _EntryRow extends StatelessWidget {
                     controller: controller,
                     onChanged: onLabel,
                     style: TextStyle(
-                      color: item.active ? null : NahbarColors.muted,
+                      color: item.active ? null : context.colors.muted,
                     ),
                     decoration: InputDecoration(
                       hintText: hint,
@@ -427,7 +419,7 @@ class _EntryRow extends StatelessWidget {
               ),
               if (!item.active && roomForChip) ...[
                 const SizedBox(width: AppSpacing.sm),
-                const StatusChip('Deaktiviert', NahbarColors.muted),
+                StatusChip('Deaktiviert', context.colors.muted),
               ],
               Semantics(
                 label: '$position aktiv',
@@ -473,7 +465,7 @@ class _EntryRow extends StatelessWidget {
               ),
               child: Text(
                 message,
-                style: AppText.small.copyWith(color: NahbarColors.rose),
+                style: AppText.small.copyWith(color: context.colors.rose),
               ),
             ),
         ],
@@ -494,12 +486,12 @@ class _ReadOnlyRow extends StatelessWidget {
         Flexible(
           child: Text(
             item.label,
-            style: TextStyle(color: item.active ? null : NahbarColors.muted),
+            style: TextStyle(color: item.active ? null : context.colors.muted),
           ),
         ),
         if (!item.active) ...[
           const SizedBox(width: AppSpacing.sm),
-          const StatusChip('Deaktiviert', NahbarColors.muted),
+          StatusChip('Deaktiviert', context.colors.muted),
         ],
       ],
     ),
