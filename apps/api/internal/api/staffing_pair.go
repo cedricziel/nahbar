@@ -27,7 +27,7 @@ func partnerLateralSQL(lo, hi string) string {
 		FROM assignments p JOIN employees pe ON pe.id=p.employee_id
 		WHERE a.staffing_pair_id IS NOT NULL AND p.tenant_id=a.tenant_id AND p.staffing_pair_id=a.staffing_pair_id
 		  AND p.id<>a.id AND p.active
-		  AND p.valid_from <= ` + hi + ` AND COALESCE(p.valid_to, 'infinity'::date) >= ` + lo + `
+		  AND ` + seriesRunsBetweenSQL("p", lo, hi) + `
 		ORDER BY COALESCE(p.valid_to, 'infinity'::date) DESC LIMIT 1
 	) partner ON true`
 }
@@ -35,9 +35,9 @@ func partnerLateralSQL(lo, hi string) string {
 // partnerColumnsSQL are the staffing columns appended to a select that joins
 // partnerLateralSQL: the pair, the partner's carer and name, and whether the
 // second seat of a running series is open.
-const partnerColumnsSQL = `a.staffing_pair_id::text, partner.employee_id::text, partner.name,
+var partnerColumnsSQL = `a.staffing_pair_id::text, partner.employee_id::text, partner.name,
 	(a.staffing_pair_id IS NOT NULL AND partner.id IS NULL AND a.active
-	 AND COALESCE(a.valid_to, 'infinity'::date) >= current_date)`
+	 AND ` + seriesRunsBetweenSQL("a", "current_date", "'infinity'::date") + `)`
 
 // partnerOf returns the active partner of series id, or nil while the seat is
 // open or the series has no pair. It locks the rows of the pair, so two
@@ -48,7 +48,7 @@ func (s *Server) partnerOf(r *http.Request, id string) (*Assignment, error) {
 	err := s.q(r).QueryRow(r.Context(), `
 		SELECT p.id::text FROM assignments a
 		JOIN assignments p ON p.tenant_id=a.tenant_id AND p.staffing_pair_id=a.staffing_pair_id AND p.id<>a.id AND p.active
-		     AND COALESCE(p.valid_to, 'infinity'::date) >= GREATEST(a.valid_from, current_date)
+		     AND `+seriesRunsBetweenSQL("p", "GREATEST(a.valid_from, current_date)", "'infinity'::date")+`
 		WHERE a.tenant_id=$1 AND a.id=$2
 		ORDER BY COALESCE(p.valid_to, 'infinity'::date) DESC LIMIT 1 FOR UPDATE OF p`, c.TenantID, id).Scan(&partnerID)
 	if errors.Is(err, pgx.ErrNoRows) {
