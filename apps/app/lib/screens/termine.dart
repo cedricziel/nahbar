@@ -361,9 +361,8 @@ const _appointmentHeaders = [
 /// One line of the day's list: a visit, or a recurring appointment of the
 /// weekday, which has no address or status of its own yet.
 class _Appointment {
-  _Appointment.visit(Visit visit)
-    : visit = visit,
-      date = visit.start,
+  _Appointment.visit(Visit this.visit)
+    : date = visit.start,
       start = timeDe(visit.start),
       end = timeDe(visit.end),
       minutes = visit.end.difference(visit.start).inMinutes,
