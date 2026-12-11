@@ -257,7 +257,7 @@ func planAndPublish(t *testing.T, w *world) {
 		break
 	}
 	if w.day.IsZero() {
-		t.Fatal("no past weekday without demo visits of the field user and unpublished demo visits in its week")
+		t.Fatal("no past weekday whose week has no unpublished demo visits and a free hour for the field user")
 	}
 
 	res := w.office.must(t, http.StatusOK, "POST", "/api/v1/schedule/publish",
@@ -274,18 +274,13 @@ func planAndPublish(t *testing.T, w *world) {
 	}
 }
 
-// dayIsFree reports whether the field user has only E2E visits on d and the
-// week of d has no unpublished demo visit, so publishing it touches nothing else.
+// dayIsFree reports whether the week of d has no unpublished demo visit, so
+// publishing it touches nothing else. The field user's tours fill every
+// weekday, so the day may hold demo visits; plan finds the free hour.
 func (w *world) dayIsFree(t *testing.T, d time.Time) bool {
 	t.Helper()
-	path := fmt.Sprintf("/api/v1/visits?employeeId=%s&date=%s", w.field.employeeID, day(d))
-	for _, v := range w.office.must(t, http.StatusOK, "GET", path, nil).items(t) {
-		if !isE2E(v) {
-			return false
-		}
-	}
 	monday := mondayOf(d)
-	path = fmt.Sprintf("/api/v1/visits?from=%s&to=%s&limit=%d", day(monday), day(monday.AddDate(0, 0, 6)), weekLimit)
+	path := fmt.Sprintf("/api/v1/visits?from=%s&to=%s&limit=%d", day(monday), day(monday.AddDate(0, 0, 6)), weekLimit)
 	visits := w.office.must(t, http.StatusOK, "GET", path, nil).items(t)
 	// The list has no total; a full page may hide drafts beyond it, and
 	// publishing the week would publish them too.

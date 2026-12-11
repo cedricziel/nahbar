@@ -60,14 +60,14 @@ func (e actionEnv) weekHoursWarning(employeeID string, week time.Time, extraHour
 // otherSeriesSQL lists the active series of an employee ($2) that overlap a
 // time of day ($4 to $5) and a validity ($6 to $7, open-ended when NULL), with
 // the fields their pattern needs. $3 is the series being edited, if any.
-const otherSeriesSQL = `
+var otherSeriesSQL = `
 	SELECT a.weekday, to_char(a.valid_from,'YYYY-MM-DD'), COALESCE(to_char(a.valid_to,'YYYY-MM-DD'),''), a.interval_weeks,
 	       COALESCE(to_char(a.anchor_week,'YYYY-MM-DD'),''), ` + patternColumnsSQL + `,
 	       EXTRACT(EPOCH FROM (a.end_time-a.start_time))/3600.0
 	FROM assignments a
 	WHERE a.tenant_id=$1 AND a.employee_id=$2 AND a.active AND a.id IS DISTINCT FROM $3::uuid
 	  AND a.start_time < $5::time AND a.end_time > $4::time
-	  AND a.valid_from <= COALESCE($7::date, 'infinity'::date) AND COALESCE(a.valid_to, 'infinity'::date) >= $6::date`
+	  AND ` + seriesRunsBetweenSQL("a", "$6::date", "COALESCE($7::date, 'infinity'::date)")
 
 // overlappingSeries finds the first day on which another series of the
 // employee, at an overlapping time of day, runs together with the new one.

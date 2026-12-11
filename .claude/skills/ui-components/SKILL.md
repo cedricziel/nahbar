@@ -37,17 +37,19 @@ and consolidate any copy into the shared implementation.
 | `PageHeader`                                       | `widgets.dart`       | Page title, subtitle, actions row; every page starts with it |
 | `SectionCard`                                      | `widgets.dart`       | Titled card with optional action; groups content             |
 | `ResponsiveTable`                                  | `widgets.dart`       | Horizontal scroll below a minimum width                      |
-| `NahbarTable` / `NahbarTableColumn`                 | `nahbar_table.dart`  | Sortable tables with filters, sticky summary, paging and CSV; set `group` on neighbouring columns for a heading band over them (narrow layouts prefix the label with it) |
+| `NahbarTable` / `NahbarTableColumn`                 | `nahbar_table.dart`  | Sortable tables with filters, paging and CSV; the summary closes the card (bottom border and corners, pinned while rows scroll under it, below the last row of a short list; with a `footer` it ends the card in the scrolling content and the footer follows below the card); a `NahbarTableColumn.summary` puts a total under its column on wide layouts; set `group` on neighbouring columns for a heading band over them (narrow layouts prefix the label with it) |
 | `Cell`                                            | `widgets.dart`       | Flexible cell used by legacy layouts                         |
 | `MobileCard`                                       | `widgets.dart`       | List row for narrow layouts                                  |
-| `KpiCard`                                          | `widgets.dart`       | One statistic; `delta`/`footnote` are its variants, `warning` tints it as a warning and `onTap` makes it a link |
+| `KpiCard` / `KpiDelta` / `KpiLayout` / `KpiDirection` | `kpi.dart`          | One statistic. `icon` and `color` are optional (no icon, no tile); `KpiLayout.stacked` puts the tile above the value, `KpiLayout.compact` beside it with a smaller number (the grid picks it below the compact width); `info` adds an info icon with a tooltip behind the label; `delta` is a typed `KpiDelta` (text, `KpiDirection` up/down/flat, `goodWhenUp`, optional `comparison` as tooltip; green when good, rose when bad, muted when flat); `footnote`, `warning` tints it as a warning and `onTap` makes it a link |
+| `KpiGrid`                                          | `kpi.dart`           | Statistics in rows of equal height: four columns from `wideWidth`, three from `compactWidth`, else two (fewer when a card would get narrower than `KpiGrid.minCardWidth`); compact cards below `compactWidth`; a short last row keeps the column width |
 | `StatusChip`, `CareLevelChip`, `InvoiceStatusChip` | `widgets.dart`       | Status chips; `StatusChip.filter` for selectable filters, `StatusChip.fortnightly` for „alle 14 Tage“, `StatusChip.doubleStaffed(partnerName)` for „2 Kräfte · <Vorname>“, `StatusChip.partnerMissing` for „2. Kraft fehlt“, `StatusChip.unplanned` for „Ungeplant – Feiertag“ |
 | `QuickPickChips` / `QuickPick`                    | `widgets.dart`       | Tappable suggestions under a text field; a tap hands the pick to `onPick`, `QuickPick.appendTo(current)` adds its text behind a comma. The field of the carer's Besonderheit uses it |
 | `VisitBesonderheiten`                              | `screens/visit_besonderheiten.dart` | Read-only block with the office's and the carer's Besonderheit of a visit, each with author and time; the schedule's visit dialog uses it |
 | `DashedBox`                                        | `widgets.dart`       | Dashed outline around a child while `dashed`; marks a visit that is not binding yet (unplanned) |
 | `SoftProgress`                                     | `widgets.dart`       | Percentage or indeterminate `SoftProgress.loading`. Set `height: 2` for compact refresh indicators |
+| `AppearanceSwitch`                                 | `widgets.dart`       | System, Hell or Dunkel for the signed-in person; applies at once and is kept on this device only. Hidden until `darkThemeReleased`. Lives in the account menu, the field profile and the menu of the client view |
 | `Avatar`, `InfoRow`, `EntryCard`                   | `widgets.dart`       | Small repeated blocks; `InfoRow.trailing` holds a row action; `Avatar.photo` takes the picture's bytes (`AppState.clientPhoto` caches one future per photo version) and keeps the initials while it loads, when it fails and when there is none |
-| `EmptyState`, `LoadError`, `WarningNotice`         | `widgets.dart`       | The three non-happy states                                   |
+| `EmptyState`, `LoadError`, `WarningNotice`         | `widgets.dart`       | The three non-happy states; `WarningNotice` is the tinted hint box: `tone` (`NoticeTone.warning`, `danger`, `info`, `success`) sets the colours, `title`, `child` (extra content) and `action`/`actions` (under the text) are its variants. Schedule banners and other tinted boxes use it |
 | `PullToRefresh`, `SwipeSwitcher`                   | `widgets.dart`       | Gesture wrappers                                             |
 | `ExportButton`                                     | `widgets.dart`       | File export built on tap. Supply `save` when the caller provides the file saver; `ExportButton.fetch` takes a file the server builds (PDF, CSV) and `saveExport` does the same from a menu entry |
 | `confirmAction`, `runApiAction`                    | `widgets.dart`       | Confirmation and async action with error handling            |
@@ -63,10 +65,13 @@ and consolidate any copy into the shared implementation.
 | `SollIstTable` / `SollIstRow`                      | `day_review_table.dart` | The visits of a day as plan against actual on `NahbarTable`: carer filter, deviation highlighted past 30 minutes, Besonderheit column, summary of Soll, Ist, km, deviation and visits with Besonderheit, CSV export of the filtered rows |
 | `MonthStepper`                                    | `filter_bar.dart`    | Month navigation for list pages                              |
 | `WeekStepper`                                     | `filter_bar.dart`    | Week navigation (Mondays) with „Heute“ and an optional label; the schedule and the open demand use it |
+| `DayStepper`                                      | `filter_bar.dart`    | Day navigation with „Heute“, the date as its label; the day review uses it. `WeekStepper`, `WeekPairStepper` and `DayStepper` share one private button bar |
 | `SuggestionDetails`                               | `widgets.dart`       | One ranked carer with reasons and soft warnings; the substitute dialog and the care demand planning use it as `SearchSelect.optionBuilder` |
 | `WeekPairStepper`                                 | `filter_bar.dart`    | Navigation by pairs of an odd and the following calendar week with „Heute“; the two-week utilization uses it |
-| `UtilizationViewSwitch`                           | `filter_bar.dart`    | Segmented switch „Monat \| Zwei Wochen \| Planungstafel“ at the top of the three utilization views |
+| `ViewSwitch<T>` / `ViewSegment`                    | `filter_bar.dart`    | Segmented switch between views of one page (`ViewSegment(value, label, icon:)`; scales down instead of overflowing at 320 px, 40 px high from `AppControlHeight`); the change log, vacation and day review use it. A `SegmentedButton` that is a form input (a choice inside a dialog or form) stays one and is counted by the lint |
+| `UtilizationViewSwitch`                           | `filter_bar.dart`    | `ViewSwitch` „Monat \| Zwei Wochen \| Planungstafel“ at the top of the three utilization views |
 | `PlanningBoard` / `PlanningBoardList` / `DemandCard` / `DropBar` / `MoveBar` / `SuggestionPanel` / `SuggestionBadge` / `PlusMinusCell` | `planning_board.dart` | The planning board: one row per carer with Soll, Ist and the plus and minus hours as a traffic light (`plusMinusColor`; the API decides the level), the tour of every day of week A and B, blocked days named; `PlanningBoardList` is its list mode below 1280 px, one card per carer and week; `DemandCard` shows an open Einsatz and offers „Einplanen“ unless it can be dragged (drag, tap or Enter picks it up, a cell takes it); `DropBar` confirms a drop with rhythm, start (`TimeField`), first day and the warnings or conflicts of the probe, and refuses a conflict; `SuggestionPanel` lists the best five cells of a picked card (numbered like the `SuggestionBadge` on the board, reasons through `SuggestionDetails`) and offers „Einplanen“ on the card in list mode; `MoveBar` asks „Ab wann?“ before an entry of a series moves to another cell (a single visit opens the schedule instead) |
+| `Legend` / `LegendEntry`                          | `legend.dart`        | Wrap of small marks with a muted label under or beside a chart or calendar; the entry's constructor names the mark: `dot` (category), `bar` and `outline` (calendar day, outline for an open request), `swatch` (shaded background, `large` for a planner cell) and `badge` (lettered planner cell, `outlined` for a request). The week schedule, the vacation calendar and `YearPlanner` use it |
 | `FilterDropdown`                                   | `filter_bar.dart`    | Filter with a few fixed values                               |
 | `FilterSearchSelect`                               | `filter_bar.dart`    | Filter with a long or data-driven list                       |
 | `UtilizationChart`                                | `utilization_chart.dart` | Plan (light) and Ist (dark) hours per carer as paired bars on a 0–120 axis, Ist amber when under- and rose when over-utilized; `showPlan` adds the plan to the tooltip, `limit` keeps the first carers, no rows shows a short note. The dashboard and the monthly utilization use it |
@@ -103,7 +108,7 @@ states. A new or changed inventory component needs **a use case per variant
   component without a use case, a catalog entry without an inventory row), when
   a use case throws or overflows at 320, 800 or 1280 px, and when the web build
   breaks. A companion type that has no picture of its own (`NahbarTableColumn`,
-  `TimelineRow`, `TimelineBar`, `SollIstRow`, `QuickPick`, `CareSlotDraft`) is
+  `TimelineRow`, `TimelineBar`, `SollIstRow`, `QuickPick`, `CareSlotDraft`, `ViewSegment`, `LegendEntry`) is
   listed in `shownBy` in `apps/widgetbook/test/support/inventory.dart` with the
   component that shows it.
 
@@ -133,8 +138,13 @@ A table is done when it has the following features.
   a visible indicator, stable sort, and sorting applied to the filtered set.
   Action columns are not sortable.
 - **A summary row at the bottom.** Counts and sums over the _currently filtered_
-  rows, labelled (e.g. „Summe“, „Gesamt“). With endless scrolling it stays
-  visible as a footer instead of scrolling away.
+  rows, labelled (e.g. „Summe“, „Gesamt“). It is the closing row of the table
+  card: same width and edges as the card, the cells' inset, the card's bottom
+  border and corners. With endless scrolling it stays pinned at the bottom of
+  the card instead of scrolling away. Give columns a `summary` to put each
+  total under its column; the table-level `summary` list stays for narrow
+  layouts. `footer` content goes below the card, never between rows and
+  summary.
 - **Endless scrolling or paging for long lists.** Load the next page near the
   bottom, keep filters and sort stable, and never render hundreds of rows at
   once. A page size around 50 is a good default. If the API supports it, page
@@ -153,10 +163,20 @@ A table is done when it has the following features.
 
 ## Statistics
 
-Use `KpiCard` for every statistic. A new need (trend, progress, comparison) is a
-variant of `KpiCard` or a composition with `SoftProgress`, not a new card class
-and not a local `Container`. Keep grid gaps and card padding from the shared
-layout tokens so dashboards stay aligned.
+Use `KpiCard` for every statistic and lay several out with `KpiGrid`, never in
+a `Wrap` or a row of `SizedBox(width: …)`. The grid gives every card of a row
+the height of the tallest, picks the column count from the width it gets and
+renders compact cards below the compact width. A new need (trend, progress,
+comparison) is a variant of `KpiCard` or a composition with `SoftProgress`, not
+a new card class and not a local `Container`.
+
+- Pass `delta` only with a real comparison from the API; set `goodWhenUp:
+  false` where a falling number is good news (open invoices) and name the
+  comparison („ggü. Vormonat“) in `comparison`.
+- Put a definition in `info` (what „Auslastung“ counts), not something the
+  reader needs to understand the number.
+- A card that stands alone, such as a link above a schedule, may sit outside
+  a grid; `design_system_lint_test.dart` budgets those.
 
 ## Selects
 

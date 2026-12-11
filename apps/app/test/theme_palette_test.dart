@@ -124,6 +124,32 @@ void main() {
       });
     }
 
+    for (final brightness in Brightness.values) {
+      testWidgets(
+        'falls back to the ${brightness.name} palette on a plain theme',
+        (tester) async {
+          late NahbarPalette seen;
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: ThemeData(brightness: brightness),
+              home: Builder(
+                builder: (context) {
+                  seen = context.colors;
+                  return const SizedBox();
+                },
+              ),
+            ),
+          );
+          expect(
+            seen,
+            brightness == Brightness.light
+                ? NahbarPalette.light
+                : NahbarPalette.dark,
+          );
+        },
+      );
+    }
+
     testWidgets('lerps between the palettes without losing a role', (
       tester,
     ) async {

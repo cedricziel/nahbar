@@ -9,15 +9,19 @@ import 'models.dart';
 import 'theme.dart';
 
 export 'date_time_fields.dart';
+export 'kpi.dart';
 export 'search_select.dart';
 
 class NahbarMark extends StatelessWidget {
-  const NahbarMark({super.key, this.color = Colors.white, this.size = 22});
-  final Color color;
+  const NahbarMark({super.key, this.color, this.size = 22});
+
+  /// The mark's colour; light on the dark sidebar unless given.
+  final Color? color;
   final double size;
 
   @override
   Widget build(BuildContext context) {
+    final color = this.color ?? context.colors.onSidebarStrong;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -53,22 +57,25 @@ class NahbarMark extends StatelessWidget {
 /// The app icon's motif: two people whose bodies form a heart. The left one
 /// takes [color], the right one a warm accent that reads on light and dark.
 class NahbarGlyph extends StatelessWidget {
-  const NahbarGlyph({super.key, this.color = Colors.white, this.size});
-  final Color color;
+  const NahbarGlyph({super.key, this.color, this.size});
+  final Color? color;
   final double? size;
 
   @override
-  Widget build(BuildContext context) => SizedBox.square(
-    dimension: size,
-    child: CustomPaint(
-      painter: _GlyphPainter(
-        color,
-        color.computeLuminance() > 0.5
-            ? const Color(0xFFFBBF77)
-            : NahbarColors.amber,
+  Widget build(BuildContext context) {
+    final left = color ?? context.colors.onSidebarStrong;
+    return SizedBox.square(
+      dimension: size,
+      child: CustomPaint(
+        painter: _GlyphPainter(
+          left,
+          left.computeLuminance() > 0.5
+              ? context.colors.brandWarm
+              : context.colors.amber,
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _GlyphPainter extends CustomPainter {
@@ -124,7 +131,7 @@ class PageHeader extends StatelessWidget {
           children: [
             Text(title, style: AppText.h1),
             const SizedBox(height: 5),
-            Text(subtitle, style: AppText.small),
+            Text(subtitle, style: context.smallText),
           ],
         );
         final actionRow = Wrap(spacing: 10, runSpacing: 10, children: actions);
@@ -146,7 +153,12 @@ class PageHeader extends StatelessWidget {
             Expanded(child: heading),
             if (actions.isNotEmpty) ...[
               const SizedBox(width: AppSpacing.lg),
-              actionRow,
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: constraints.maxWidth * 2 / 3,
+                ),
+                child: actionRow,
+              ),
             ],
           ],
         );
@@ -167,9 +179,9 @@ class MobileCard extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
-        color: NahbarColors.paper,
+        color: context.colors.paper,
         borderRadius: AppRadius.lg,
-        border: Border.all(color: NahbarColors.border),
+        border: Border.all(color: context.colors.border),
       ),
       child: Material(
         color: Colors.transparent,
@@ -233,9 +245,9 @@ class SectionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: NahbarColors.surface,
+        color: context.colors.surface,
         borderRadius: AppRadius.xl,
-        border: Border.all(color: NahbarColors.border),
+        border: Border.all(color: context.colors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -250,7 +262,7 @@ class SectionCard extends StatelessWidget {
                     Text(title, style: AppText.h3),
                     if (subtitle != null) ...[
                       const SizedBox(height: 2),
-                      Text(subtitle!, style: AppText.small),
+                      Text(subtitle!, style: context.smallText),
                     ],
                   ],
                 );
@@ -297,113 +309,32 @@ class SectionCard extends StatelessWidget {
   }
 }
 
-class KpiCard extends StatelessWidget {
-  const KpiCard({
-    super.key,
-    required this.label,
-    required this.value,
-    required this.icon,
-    required this.color,
-    this.delta,
-    this.footnote,
-    this.warning = false,
-    this.onTap,
-  });
-  final String label;
-  final String value;
-  final IconData icon;
-  final Color color;
-  final String? delta;
-  final String? footnote;
-
-  /// Tints the card as a warning, e.g. a forecast that does not reach year end.
-  final bool warning;
-
-  /// Makes the card a link.
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final card = Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: warning ? NahbarColors.roseSoft : NahbarColors.surface,
-        borderRadius: AppRadius.xl,
-        border: Border.all(
-          color: warning ? NahbarColors.rose : NahbarColors.border,
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(11),
-                ),
-                child: Icon(icon, size: AppIconSize.lg, color: color),
-              ),
-              const Spacer(),
-              if (delta != null)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.sm,
-                    vertical: AppSpacing.xs,
-                  ),
-                  decoration: BoxDecoration(
-                    color: NahbarColors.greenSoft,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    delta!,
-                    style: const TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w700,
-                      color: NahbarColors.green,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          Text(
-            value,
-            style: const TextStyle(
-              fontSize: 27,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.8,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(label, style: AppText.small),
-          if (footnote != null) ...[
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              footnote!,
-              style: const TextStyle(fontSize: 11.5, color: NahbarColors.muted),
-            ),
-          ],
-        ],
-      ),
-    );
-    if (onTap == null) return card;
-    return InkWell(onTap: onTap, borderRadius: AppRadius.xl, child: card);
-  }
-}
+/// The chip label of a visit's [status].
+String visitStatusLabel(String status) => switch (status) {
+  'completed' => 'Abgeschlossen',
+  'in_progress' => 'Läuft',
+  'cancelled' => 'Abgesagt',
+  'missed' => 'Nicht stattgefunden',
+  _ => 'Geplant',
+};
 
 /// The chip label and colour of a visit's [status].
-({String label, Color color}) visitStatusStyle(String status) =>
-    switch (status) {
-      'completed' => (label: 'Abgeschlossen', color: NahbarColors.green),
-      'in_progress' => (label: 'Läuft', color: NahbarColors.amber),
-      'cancelled' => (label: 'Abgesagt', color: NahbarColors.muted),
-      'missed' => (label: 'Nicht stattgefunden', color: NahbarColors.rose),
-      _ => (label: 'Geplant', color: NahbarColors.blue),
-    };
+({String label, Color color}) visitStatusStyle(
+  BuildContext context,
+  String status,
+) {
+  final colors = context.colors;
+  return (
+    label: visitStatusLabel(status),
+    color: switch (status) {
+      'completed' => colors.green,
+      'in_progress' => colors.amber,
+      'cancelled' => colors.muted,
+      'missed' => colors.rose,
+      _ => colors.blue,
+    },
+  );
+}
 
 /// One suggestion of [QuickPickChips]: [label] is what the chip shows, [text]
 /// what it adds to the field (the label when omitted).
@@ -441,10 +372,10 @@ class QuickPickChips extends StatelessWidget {
       for (final pick in picks)
         ActionChip(
           label: Text(pick.label),
-          labelStyle: AppText.filterChip.copyWith(color: NahbarColors.ink),
+          labelStyle: AppText.filterChip.copyWith(color: context.colors.ink),
           onPressed: enabled ? () => onPick(pick) : null,
-          backgroundColor: NahbarColors.surface,
-          side: const BorderSide(color: NahbarColors.border),
+          backgroundColor: context.colors.surface,
+          side: BorderSide(color: context.colors.border),
           shape: const RoundedRectangleBorder(borderRadius: AppRadius.sm),
         ),
     ],
@@ -452,31 +383,39 @@ class QuickPickChips extends StatelessWidget {
 }
 
 class StatusChip extends StatelessWidget {
-  const StatusChip(this.label, this.color, {super.key, this.soft})
-    : selected = false,
+  const StatusChip(this.label, Color this.color, {super.key, this.soft})
+    : _role = null,
+      _softRole = null,
+      selected = false,
       onSelected = null;
 
   /// The short text of a series' pattern, e.g. „wöchentlich Mo, Do“ or
   /// „alle 14 Tage“.
   const StatusChip.rhythm(this.label, {super.key})
-    : color = NahbarColors.blue,
+    : color = null,
+      _role = _blue,
       soft = null,
+      _softRole = null,
       selected = false,
       onSelected = null;
 
   /// Marks a series or visit two carers serve together, with the other carer.
   StatusChip.doubleStaffed(String partnerName, {super.key})
     : label = '2 Kräfte · $partnerName',
-      color = NahbarColors.blue,
+      color = null,
+      _role = _blue,
       soft = null,
+      _softRole = null,
       selected = false,
       onSelected = null;
 
   /// Marks a double staffing whose second seat is open.
   const StatusChip.partnerMissing({super.key})
     : label = partnerMissingLabel,
-      color = NahbarColors.amber,
+      color = null,
+      _role = _amber,
       soft = null,
+      _softRole = null,
       selected = false,
       onSelected = null;
 
@@ -484,8 +423,10 @@ class StatusChip extends StatelessWidget {
   /// decides.
   const StatusChip.unplanned({super.key})
     : label = unplannedLabel,
-      color = NahbarColors.amber,
-      soft = NahbarColors.amberSoft,
+      color = null,
+      _role = _amber,
+      soft = null,
+      _softRole = _amberSoft,
       selected = false,
       onSelected = null;
 
@@ -495,31 +436,44 @@ class StatusChip extends StatelessWidget {
 
   const StatusChip.filter(
     this.label,
-    this.color, {
+    Color this.color, {
     super.key,
     required this.selected,
     required ValueChanged<bool> this.onSelected,
-  }) : soft = null;
+  }) : soft = null,
+       _role = null,
+       _softRole = null;
+
+  static Color _blue(NahbarPalette colors) => colors.blue;
+  static Color _amber(NahbarPalette colors) => colors.amber;
+  static Color _amberSoft(NahbarPalette colors) => colors.amberSoft;
 
   final String label;
-  final Color color;
+
+  /// The chip's colour; null for the named variants, which take theirs from
+  /// the palette of the theme they appear in.
+  final Color? color;
   final Color? soft;
+  final Color Function(NahbarPalette)? _role;
+  final Color Function(NahbarPalette)? _softRole;
   final bool selected;
   final ValueChanged<bool>? onSelected;
 
   @override
   Widget build(BuildContext context) {
+    final color = this.color ?? _role!(context.colors);
+    final soft = this.soft ?? _softRole?.call(context.colors);
     if (onSelected != null) {
       return FilterChip(
         label: Text(label),
         selected: selected,
         onSelected: onSelected,
         labelStyle: AppText.filterChip.copyWith(
-          color: selected ? NahbarColors.surface : NahbarColors.ink,
+          color: selected ? context.colors.surface : context.colors.ink,
         ),
         selectedColor: color,
-        backgroundColor: NahbarColors.surface,
-        side: const BorderSide(color: NahbarColors.border),
+        backgroundColor: context.colors.surface,
+        side: BorderSide(color: context.colors.border),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
       );
     }
@@ -552,7 +506,7 @@ class Avatar extends StatelessWidget {
   const Avatar({
     super.key,
     required this.initials,
-    this.color = NahbarColors.teal,
+    this.color,
     this.size = 38,
     this.photo,
   });
@@ -579,7 +533,9 @@ class Avatar extends StatelessWidget {
   );
 
   final String initials;
-  final Color color;
+
+  /// The tile's tint; the accent of the theme when omitted.
+  final Color? color;
   final double size;
 
   /// The picture's bytes; [AppState.clientPhoto] hands out one cached future
@@ -588,6 +544,7 @@ class Avatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final color = this.color ?? context.colors.teal;
     final radius = BorderRadius.circular(size / 2.6);
     final letters = Container(
       width: size,
@@ -633,7 +590,7 @@ class SoftProgress extends StatelessWidget {
   const SoftProgress({
     super.key,
     required double this.value,
-    Color this.color = NahbarColors.teal,
+    this.color,
     double this.height = 8,
   });
 
@@ -642,12 +599,16 @@ class SoftProgress extends StatelessWidget {
       color = null;
 
   final double? value;
+
+  /// The bar's colour; the accent of the theme when omitted. A loading bar
+  /// takes the theme's progress colours.
   final Color? color;
   final double? height;
 
   @override
   Widget build(BuildContext context) {
     final percent = value;
+    final color = percent == null ? null : this.color ?? context.colors.teal;
     final indicator = LinearProgressIndicator(
       value: percent == null ? null : (percent / 100).clamp(0, 1),
       minHeight: height,
@@ -684,31 +645,76 @@ void showNotice(
   target.showSnackBar(
     SnackBar(
       backgroundColor: switch (kind) {
-        NoticeKind.success => NahbarColors.tealDark,
-        NoticeKind.error => NahbarColors.rose,
+        NoticeKind.success => context.colors.sidebar,
+        NoticeKind.error => context.colors.rose,
         NoticeKind.info => null,
       },
       duration: Duration(seconds: warnings.isEmpty ? 4 : 12),
       showCloseIcon: warnings.isNotEmpty,
-      content: warnings.isEmpty
-          ? Text(message)
-          : Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(message),
-                for (final warning in warnings) Text('⚠ $warning'),
-              ],
-            ),
+      content: DefaultTextStyle.merge(
+        // The error fill is a status colour, so its text takes the role made
+        // for labels on a fill; the other kinds sit on the dark sidebar tone.
+        style: kind == NoticeKind.error
+            ? TextStyle(color: context.colors.onAccent)
+            : null,
+        child: warnings.isEmpty
+            ? Text(message)
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(message),
+                  for (final warning in warnings) Text('⚠ $warning'),
+                ],
+              ),
+      ),
       action: onAction == null
           ? null
           : SnackBarAction(
               label: actionLabel,
               onPressed: onAction,
-              textColor: kind == NoticeKind.error ? NahbarColors.surface : null,
+              textColor: kind == NoticeKind.error
+                  ? context.colors.onAccent
+                  : null,
             ),
     ),
   );
+}
+
+/// Chooses how the app looks: the system's mode, light or dark. The choice
+/// applies at once; hidden until the dark theme is released.
+class AppearanceSwitch extends StatelessWidget {
+  const AppearanceSwitch({super.key, this.state});
+
+  /// The state to change; the app's own unless a test passes another.
+  final AppState? state;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!DarkThemeScope.of(context)) return const SizedBox.shrink();
+    final app = state ?? appState;
+    return ListenableBuilder(
+      listenable: app,
+      builder: (context, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text('Darstellung', style: context.labelText),
+          const SizedBox(height: AppSpacing.sm),
+          SegmentedButton<ThemeMode>(
+            showSelectedIcon: false,
+            segments: const [
+              ButtonSegment(value: ThemeMode.system, label: Text('System')),
+              ButtonSegment(value: ThemeMode.light, label: Text('Hell')),
+              ButtonSegment(value: ThemeMode.dark, label: Text('Dunkel')),
+            ],
+            selected: {app.appearance},
+            onSelectionChanged: (choice) => app.setAppearance(choice.first),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class InfoRow extends StatelessWidget {
@@ -734,10 +740,10 @@ class InfoRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (icon != null) ...[
-            Icon(icon, size: AppIconSize.sm, color: NahbarColors.muted),
+            Icon(icon, size: AppIconSize.sm, color: context.colors.muted),
             const SizedBox(width: AppSpacing.sm),
           ],
-          SizedBox(width: 150, child: Text(label, style: AppText.small)),
+          SizedBox(width: 150, child: Text(label, style: context.smallText)),
           Expanded(
             child: Text(
               value,
@@ -763,9 +769,9 @@ class EntryCard extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(14),
     decoration: BoxDecoration(
-      color: NahbarColors.surface,
+      color: context.colors.surface,
       borderRadius: BorderRadius.circular(14),
-      border: Border.all(color: NahbarColors.border),
+      border: Border.all(color: context.colors.border),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -793,11 +799,15 @@ class EmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 42, color: NahbarColors.muted),
+            Icon(icon, size: 42, color: context.colors.muted),
             const SizedBox(height: AppSpacing.md),
             Text(title, style: AppText.h2),
             const SizedBox(height: 6),
-            Text(message, style: AppText.small, textAlign: TextAlign.center),
+            Text(
+              message,
+              style: context.smallText,
+              textAlign: TextAlign.center,
+            ),
           ],
         ),
       ),
@@ -824,11 +834,11 @@ class LoadError extends StatelessWidget {
       Text(
         title,
         textAlign: TextAlign.center,
-        style: const TextStyle(color: NahbarColors.rose),
+        style: TextStyle(color: context.colors.rose),
       ),
       if (error case ApiError(:final message)) ...[
         const SizedBox(height: AppSpacing.xs),
-        Text(message, textAlign: TextAlign.center, style: AppText.small),
+        Text(message, textAlign: TextAlign.center, style: context.smallText),
       ],
       const SizedBox(height: 10),
       OutlinedButton(onPressed: onRetry, child: const Text('Erneut versuchen')),
@@ -843,12 +853,12 @@ class CareLevelChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = level >= 4
-        ? NahbarColors.rose
+        ? context.colors.rose
         : level >= 3
-        ? NahbarColors.amber
+        ? context.colors.amber
         : level >= 1
-        ? NahbarColors.teal
-        : NahbarColors.muted;
+        ? context.colors.teal
+        : context.colors.muted;
     return StatusChip('PG $level', color);
   }
 }
@@ -879,15 +889,15 @@ class InvoiceStatusChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return switch (status) {
-      'paid' when carried => const StatusChip('Übertragen', NahbarColors.teal),
-      'paid' => const StatusChip('Bezahlt', NahbarColors.green),
-      'issued' when partiallyPaid => const StatusChip(
+      'paid' when carried => StatusChip('Übertragen', context.colors.teal),
+      'paid' => StatusChip('Bezahlt', context.colors.green),
+      'issued' when partiallyPaid => StatusChip(
         'Teilweise bezahlt',
-        NahbarColors.amber,
+        context.colors.amber,
       ),
-      'issued' => const StatusChip('Offen', NahbarColors.amber),
-      'cancelled' => const StatusChip('Storniert', NahbarColors.muted),
-      _ => const StatusChip('Entwurf', NahbarColors.blue),
+      'issued' => StatusChip('Offen', context.colors.amber),
+      'cancelled' => StatusChip('Storniert', context.colors.muted),
+      _ => StatusChip('Entwurf', context.colors.blue),
     };
   }
 }
@@ -1026,52 +1036,100 @@ Future<bool> confirmAction(
     ) ??
     false;
 
-/// An amber hint with an optional action, which sits under the text so that
-/// it fits on a narrow screen.
+/// How serious a [WarningNotice] is; it picks the colours.
+enum NoticeTone {
+  warning,
+  danger,
+  info,
+  success;
+
+  /// Icon and text colour in [palette].
+  Color color(NahbarPalette palette) => switch (this) {
+    warning => palette.amber,
+    danger => palette.rose,
+    info => palette.blue,
+    success => palette.green,
+  };
+
+  /// Background in [palette].
+  Color soft(NahbarPalette palette) => switch (this) {
+    warning => palette.amberSoft,
+    danger => palette.roseSoft,
+    info => palette.blueSoft,
+    success => palette.greenSoft,
+  };
+}
+
+/// A tinted hint with an icon. [tone] sets the colours (amber by default),
+/// [title] a bold line above [text], [child] extra content below it. [action]
+/// and [actions] sit under the text so that they fit on a narrow screen.
 class WarningNotice extends StatelessWidget {
   const WarningNotice(
     this.text, {
     super.key,
     this.icon = Icons.warning_amber_outlined,
+    this.tone = NoticeTone.warning,
+    this.title,
+    this.child,
     this.action,
+    this.actions = const [],
   });
   final String text;
   final IconData icon;
+  final NoticeTone tone;
+  final String? title;
+  final Widget? child;
   final Widget? action;
+  final List<Widget> actions;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(
-      horizontal: AppSpacing.md,
-      vertical: 10,
-    ),
-    decoration: BoxDecoration(
-      color: NahbarColors.amberSoft,
-      borderRadius: AppRadius.md,
-    ),
-    child: Row(
-      children: [
-        Icon(icon, size: AppIconSize.md, color: NahbarColors.amber),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                text,
-                style: const TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                  color: NahbarColors.amber,
-                ),
-              ),
-              if (action case final button?) button,
-            ],
+  Widget build(BuildContext context) {
+    final palette = context.colors;
+    final color = tone.color(palette);
+    final style = TextStyle(
+      fontSize: 12.5,
+      fontWeight: FontWeight.w600,
+      color: color,
+    );
+    final buttons = [?action, ...actions];
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: 10,
+      ),
+      decoration: BoxDecoration(
+        color: tone.soft(palette),
+        borderRadius: AppRadius.md,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: AppIconSize.md, color: color),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (title case final title?)
+                  Text(
+                    title,
+                    style: style.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                Text(text, style: style),
+                ?child,
+                if (buttons.isNotEmpty)
+                  Wrap(
+                    spacing: AppSpacing.sm,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: buttons,
+                  ),
+              ],
+            ),
           ),
-        ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 }
 
 /// Reloads through [onRefresh] when a vertical scroll view in [child] is
@@ -1095,7 +1153,7 @@ class PullToRefresh extends StatelessWidget {
   Widget build(BuildContext context) {
     final inherited = ScrollConfiguration.of(context);
     return RefreshIndicator(
-      color: NahbarColors.teal,
+      color: context.colors.teal,
       notificationPredicate: (notification) =>
           enabled && notification.metrics.axis == Axis.vertical,
       onRefresh: () => runApiAction(context, onRefresh),
@@ -1164,11 +1222,11 @@ class SuggestionDetails extends StatelessWidget {
         style: const TextStyle(fontWeight: FontWeight.w600),
       ),
       if (suggestion.reasons.isNotEmpty)
-        Text(suggestion.reasons.join(' · '), style: AppText.small),
+        Text(suggestion.reasons.join(' · '), style: context.smallText),
       for (final warning in suggestion.warnings)
         Text(
           '⚠ $warning',
-          style: AppText.small.copyWith(color: NahbarColors.amber),
+          style: context.smallText.copyWith(color: context.colors.amber),
         ),
     ],
   );

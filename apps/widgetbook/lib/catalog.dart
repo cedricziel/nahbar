@@ -8,23 +8,26 @@ import 'use_cases/day_review_table/soll_ist_table.dart';
 import 'use_cases/day_timeline/day_timeline.dart';
 import 'use_cases/editable_list/editable_list.dart';
 import 'use_cases/filter_bar/filter_bar.dart';
+import 'use_cases/kpi/kpi_card.dart';
+import 'use_cases/kpi/kpi_grid.dart';
 import 'use_cases/nahbar_table/nahbar_table.dart';
 import 'use_cases/planning_board/planning_board.dart';
 import 'use_cases/screens/visit_besonderheiten.dart';
 import 'use_cases/search_select/search_select.dart';
 import 'use_cases/series_rhythm_fields/series_rhythm_fields.dart';
 import 'use_cases/utilization_chart/utilization_chart.dart';
+import 'use_cases/widgets/appearance_switch.dart';
 import 'use_cases/widgets/avatar.dart';
 import 'use_cases/widgets/care_level_chip.dart';
 import 'use_cases/widgets/cell.dart';
 import 'use_cases/widgets/confirm_action.dart';
+import 'use_cases/legend/legend.dart';
 import 'use_cases/widgets/dashed_box.dart';
 import 'use_cases/widgets/empty_state.dart';
 import 'use_cases/widgets/entry_card.dart';
 import 'use_cases/widgets/export_button.dart';
 import 'use_cases/widgets/info_row.dart';
 import 'use_cases/widgets/invoice_status_chip.dart';
-import 'use_cases/widgets/kpi_card.dart';
 import 'use_cases/widgets/load_error.dart';
 import 'use_cases/widgets/mobile_card.dart';
 import 'use_cases/widgets/page_header.dart';
@@ -47,17 +50,18 @@ final List<WidgetbookNode> catalog = [
   home('widgets.dart', [
     pageHeader(),
     sectionCard(),
-    kpiCard(),
     statusChip(),
     careLevelChip(),
     invoiceStatusChip(),
     emptyState(),
     loadError(),
     warningNotice(),
+    appearanceSwitch(),
     avatar(),
     cell(),
     confirmActionComponent(),
     dashedBox(),
+    legend(),
     entryCard(),
     exportButton(),
     infoRow(),
@@ -71,6 +75,7 @@ final List<WidgetbookNode> catalog = [
     suggestionDetails(),
     swipeSwitcher(),
   ]),
+  home('kpi.dart', [kpiCard(), kpiGrid()]),
   home('nahbar_table.dart', [nahbarTable()]),
   home('search_select.dart', [searchSelect(), multiSearchSelect()]),
   home('date_time_fields.dart', [dateField(), timeField()]),
@@ -78,7 +83,9 @@ final List<WidgetbookNode> catalog = [
   home('filter_bar.dart', [
     monthStepper(),
     weekStepper(),
+    dayStepper(),
     weekPairStepper(),
+    viewSwitch(),
     utilizationViewSwitch(),
     filterDropdown(),
     filterSearchSelect(),

@@ -15,6 +15,8 @@ import 'widgets.dart';
 /// Neighbouring columns with the same [group] share a heading band above the
 /// column headings; a narrow layout prefixes each label with its group.
 /// Columns of one group must all have a [width] or all use [flex].
+/// A [summary] puts a total under the column in the closing row of a wide
+/// table; a narrow layout keeps the flat list of [NahbarTable.summary].
 class NahbarTableColumn<T> {
   const NahbarTableColumn({
     required this.id,
@@ -27,6 +29,7 @@ class NahbarTableColumn<T> {
     this.width,
     this.flex = 1,
     this.group,
+    this.summary,
   });
 
   final String id;
@@ -39,6 +42,7 @@ class NahbarTableColumn<T> {
   final double? width;
   final int flex;
   final String? group;
+  final String? Function(List<T> rows)? summary;
 
   /// The label with its group in front, for layouts without a heading band.
   String get fullLabel => group == null ? label : '$group · $label';
@@ -46,7 +50,9 @@ class NahbarTableColumn<T> {
 
 /// A scrollable table for a bounded viewport. [pageFilter] combines with the
 /// column filters. [summary] and [export] receive all matching rows in display
-/// order, including rows that have yet to scroll into view.
+/// order, including rows that have yet to scroll into view. A wide layout puts
+/// the totals of [NahbarTableColumn.summary] under their columns when any
+/// column has one, else it lists [summary]; a narrow layout always lists it.
 class NahbarTable<T> extends StatefulWidget {
   const NahbarTable({
     super.key,
@@ -84,7 +90,10 @@ class NahbarTable<T> extends StatefulWidget {
   /// button appears with the table controls.
   final Widget Function(BuildContext, List<T>, ExportButton?)? headerBuilder;
 
-  /// Content below the table that scrolls with it, such as a note or a card.
+  /// Content below the table card that scrolls with the page, such as a note or
+  /// a card. With a footer the summary closes the card in the scrolling content
+  /// (the page continues below the table); without one it stays pinned to the
+  /// bottom of the viewport or, on a short list, directly below the rows.
   final Widget? footer;
   final List<Widget> pageFilters;
   final bool Function(T)? pageFilter;
@@ -233,7 +242,7 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
 
   Widget _heading(NahbarTableColumn<T> column, {required bool compact}) {
     final label = compact ? column.fullLabel : column.label.toUpperCase();
-    final text = Text(label, style: AppText.label);
+    final text = Text(label, style: context.labelText);
     if (column.compare == null) return text;
     final active = _sortColumn == column;
     final direction = _ascending ? 'aufsteigend' : 'absteigend';
@@ -275,7 +284,13 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
         : SizedBox(width: width, child: content);
   }
 
-  Widget _row(BuildContext context, T row, {required bool compact}) {
+  /// With [last], the divider under the row is left to the summary row.
+  Widget _row(
+    BuildContext context,
+    T row, {
+    required bool compact,
+    required bool last,
+  }) {
     final onTap = widget.onRowTap;
     final tap = onTap == null ? null : () => onTap(context, row);
     if (compact) {
@@ -290,7 +305,7 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   if (column.label.isNotEmpty)
-                    Text(column.fullLabel, style: AppText.label),
+                    Text(column.fullLabel, style: context.labelText),
                   Align(
                     alignment: column.alignment,
                     child: column.cell(context, row),
@@ -310,8 +325,8 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
             horizontal: _rowInset,
             vertical: 11,
           ),
-          decoration: const BoxDecoration(
-            border: Border(bottom: BorderSide(color: NahbarColors.border)),
+          decoration: BoxDecoration(
+            border: Border(bottom: last ? BorderSide.none : _edge(context)),
           ),
           child: Row(
             children: [
@@ -340,7 +355,7 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
       children: [
         Text(widget.title, style: AppText.h3),
         if (widget.subtitle case final subtitle?)
-          Text(subtitle, style: AppText.small),
+          Text(subtitle, style: context.smallText),
         if (controls.isNotEmpty) ...[
           const SizedBox(height: AppSpacing.md),
           Wrap(
@@ -405,10 +420,8 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
     final label = Container(
       key: ValueKey('group-$group'),
       padding: const EdgeInsets.only(top: AppSpacing.sm),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: NahbarColors.border)),
-      ),
-      child: Text(group, style: AppText.label),
+      decoration: BoxDecoration(border: Border(bottom: _edge(context))),
+      child: Text(group, style: context.labelText),
     );
     final width = run.first.width;
     return width == null
@@ -443,6 +456,28 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
         : headings;
   }
 
+  Widget _summaryContent(List<T> rows, {required bool compact}) {
+    if (!compact && widget.columns.any((column) => column.summary != null)) {
+      return Row(
+        children: [
+          for (final column in widget.columns)
+            _cell(
+              column,
+              Text(column.summary?.call(rows) ?? '', style: context.labelText),
+            ),
+        ],
+      );
+    }
+    return Wrap(
+      spacing: AppSpacing.lg,
+      runSpacing: AppSpacing.xs,
+      children: [
+        for (final text in widget.summary(rows))
+          Text(text, style: context.labelText),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final ready = !widget.loading && widget.error == null;
@@ -469,19 +504,32 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
       builder: (context, constraints) {
         final compact = constraints.maxWidth < widget.minTableWidth;
         final padding = compact ? AppSpacing.lg : AppSpacing.xl;
+        final summary = ready
+            ? _SummaryRow(child: _summaryContent(rows, compact: compact))
+            : null;
+        final pinned = summary != null && widget.footer == null;
+        final inScroll = summary != null && widget.footer != null;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(
+            Flexible(
+              fit: pinned ? FlexFit.loose : FlexFit.tight,
               child: CustomScrollView(
                 controller: _scroll,
+                shrinkWrap: pinned,
                 slivers: [
                   SliverPadding(
-                    padding: EdgeInsets.all(padding),
+                    padding: EdgeInsets.fromLTRB(
+                      padding,
+                      padding,
+                      padding,
+                      pinned ? 0 : padding,
+                    ),
                     sliver: SliverMainAxisGroup(
                       slivers: [
                         if (header != null) SliverToBoxAdapter(child: header),
                         _dataTableShell(
+                          context,
                           controls,
                           rows.isEmpty
                               ? null
@@ -494,9 +542,14 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
                                     context,
                                     rows[index],
                                     compact: compact,
+                                    last:
+                                        summary != null &&
+                                        index == rows.length - 1,
                                   ),
                                 ),
+                          closed: summary != null,
                         ),
+                        if (inScroll) SliverToBoxAdapter(child: summary),
                         if (widget.footer case final footer?)
                           SliverPadding(
                             padding: const EdgeInsets.only(top: AppSpacing.lg),
@@ -508,25 +561,12 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
                 ],
               ),
             ),
-            if (ready)
-              Material(
-                color: NahbarColors.surface,
-                child: SafeArea(
-                  top: false,
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: padding,
-                      vertical: AppSpacing.md,
-                    ),
-                    child: Wrap(
-                      spacing: AppSpacing.lg,
-                      runSpacing: AppSpacing.xs,
-                      children: [
-                        for (final text in widget.summary(rows))
-                          Text(text, style: AppText.label),
-                      ],
-                    ),
-                  ),
+            if (pinned)
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(padding, 0, padding, padding),
+                  child: summary,
                 ),
               ),
           ],
@@ -537,33 +577,79 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
 }
 
 const _rowInset = AppSpacing.lg;
+const _cardInset = AppSpacing.lg;
+BorderSide _edge(BuildContext context) =>
+    BorderSide(color: context.colors.border);
+final _topRadius = BorderRadius.vertical(top: AppRadius.xl.topLeft);
+final _bottomRadius = BorderRadius.vertical(bottom: AppRadius.xl.bottomLeft);
 
-Widget _dataTableShell(Widget controls, Widget? header, Widget rows) =>
-    DecoratedSliver(
-      decoration: BoxDecoration(
-        color: NahbarColors.surface,
-        borderRadius: AppRadius.xl,
-        border: Border.all(color: NahbarColors.border),
-      ),
-      sliver: SliverPadding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        sliver: SliverMainAxisGroup(
-          slivers: [
-            SliverToBoxAdapter(child: controls),
-            const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.md)),
-            if (header != null)
-              SliverToBoxAdapter(
-                child: Material(
-                  color: NahbarColors.paper,
-                  borderRadius: AppRadius.md,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: _rowInset),
-                    child: header,
-                  ),
-                ),
+/// The table card. With [closed] the summary row continues it below, so the
+/// shell leaves out its bottom edge, corners and padding.
+Widget _dataTableShell(
+  BuildContext context,
+  Widget controls,
+  Widget? header,
+  Widget rows, {
+  required bool closed,
+}) => DecoratedSliver(
+  decoration: BoxDecoration(
+    color: context.colors.surface,
+    borderRadius: closed ? _topRadius : AppRadius.xl,
+    border: Border(
+      top: _edge(context),
+      left: _edge(context),
+      right: _edge(context),
+      bottom: closed ? BorderSide.none : _edge(context),
+    ),
+  ),
+  sliver: SliverPadding(
+    padding: EdgeInsets.fromLTRB(
+      _cardInset,
+      _cardInset,
+      _cardInset,
+      closed ? 0 : _cardInset,
+    ),
+    sliver: SliverMainAxisGroup(
+      slivers: [
+        SliverToBoxAdapter(child: controls),
+        const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.md)),
+        if (header != null)
+          SliverToBoxAdapter(
+            child: Material(
+              color: context.colors.paper,
+              borderRadius: AppRadius.md,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: _rowInset),
+                child: header,
               ),
-            rows,
-          ],
-        ),
+            ),
+          ),
+        rows,
+      ],
+    ),
+  ),
+);
+
+/// The last line of the card: sums over the filtered rows on the paper colour
+/// of the column headings, under a divider, with the card's bottom corners.
+class _SummaryRow extends StatelessWidget {
+  const _SummaryRow({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: context.colors.paper,
+      borderRadius: _bottomRadius,
+      border: Border.fromBorderSide(_edge(context)),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: _cardInset + _rowInset,
+        vertical: AppSpacing.md,
       ),
-    );
+      child: child,
+    ),
+  );
+}

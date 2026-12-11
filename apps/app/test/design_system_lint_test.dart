@@ -64,11 +64,26 @@ const _rules = [
     ['lib/filter_bar.dart', 'lib/widgets.dart'],
   ),
   _Rule(
+    'screen-local legend widgets',
+    r'^class _?\w*Legend\w* extends (StatelessWidget|StatefulWidget)',
+    'Legend and LegendEntry from legend.dart',
+    0,
+    ['lib/legend.dart'],
+  ),
+  _Rule(
     'screen-local bar charts',
     r'\bBarChart\s*\(',
     'UtilizationChart from utilization_chart.dart',
     0,
     ['lib/utilization_chart.dart'],
+  ),
+  _Rule(
+    'segmented buttons',
+    r'\bSegmentedButton<',
+    'ViewSwitch from filter_bar.dart for views of a page; the budget is the '
+        'form inputs (a choice inside a dialog or form)',
+    11,
+    ['lib/filter_bar.dart'],
   ),
   _Rule(
     'direct date pickers',
@@ -134,45 +149,52 @@ const _rules = [
     ['lib/models.dart', 'lib/api_mapping.dart'],
   ),
   _Rule(
-    'hand-built move arrows (the sort indicator and the send button remain)',
+    'hand-built move arrows (the sort indicator and the send button remain; KpiCard draws its delta arrow)',
     r'Icons\.arrow_upward',
     'EditableList from editable_list.dart for lists of named entries',
     2,
-    ['lib/editable_list.dart'],
+    ['lib/editable_list.dart', 'lib/kpi.dart'],
+  ),
+  _Rule(
+    'tinted notice boxes',
+    r'BoxDecoration\(\s*color: (?:NahbarColors|context\.colors)\.(amber|rose|teal|blue)Soft,\s*borderRadius',
+    'WarningNotice with a NoticeTone from widgets.dart',
+    14,
+    ['lib/widgets.dart'],
   ),
   _Rule(
     'colour literals',
     r'Color\(0x',
     'a role from context.colors (NahbarPalette in theme.dart)',
-    12,
+    7,
     ['lib/theme.dart'],
   ),
   _Rule(
     'static colour tokens',
     r'\bNahbarColors\.',
     'a role from context.colors (NahbarPalette in theme.dart)',
-    715,
+    408,
     ['lib/theme.dart'],
   ),
   _Rule(
     'material colour constants',
     r'(?<![A-Za-z_])Colors\.(?!transparent\b)',
     'a role from context.colors (NahbarPalette in theme.dart)',
-    101,
+    52,
     ['lib/theme.dart'],
   ),
   _Rule(
     'inline font sizes',
     r'fontSize:',
     'an AppText style from theme.dart',
-    266,
+    259,
     ['lib/theme.dart'],
   ),
   _Rule(
     'breakpoint literals',
     r'(maxWidth|\.width) *[<>]=? *\d{3,}',
     'one shared breakpoint per layout change',
-    28,
+    27,
     [],
   ),
   _Rule(
@@ -180,7 +202,7 @@ const _rules = [
     r'\bEdgeInsets\s*\.\s*all\s*\(\s*'
         '$_numericArgument',
     'an AppSpacing token from theme.dart',
-    80,
+    79,
     [],
   ),
   _Rule(
@@ -188,7 +210,7 @@ const _rules = [
     r'\bBorderRadius\s*\.\s*circular\s*\(\s*'
         '$_numericArgument',
     'an AppRadius token from theme.dart',
-    74,
+    72,
     [],
   ),
   _Rule(
@@ -200,13 +222,14 @@ const _rules = [
         r'\s*size\s*:\s*'
         '$_numericArgument',
     'an AppIconSize token from theme.dart',
-    88,
+    87,
     [],
   ),
 ];
 
 const _componentHomes = [
   'lib/widgets.dart',
+  'lib/kpi.dart',
   'lib/nahbar_table.dart',
   'lib/search_select.dart',
   'lib/date_time_fields.dart',
@@ -221,7 +244,61 @@ int _count(_Rule rule) {
       .fold(0, (sum, entry) => sum + pattern.allMatches(entry.value).length);
 }
 
+/// The part of [source] outside the argument lists of `KpiGrid(`.
+String _withoutKpiGrids(String source) {
+  var rest = source.replaceAll(RegExp(r'//.*'), '');
+  final grid = RegExp(r'(?<![A-Za-z_])KpiGrid\(');
+  for (var start = rest.indexOf(grid); start >= 0;) {
+    var depth = 0;
+    String? quote;
+    var end = start + 'KpiGrid'.length;
+    for (; end < rest.length; end++) {
+      final char = rest[end];
+      if (quote != null) {
+        if (char == '\\') {
+          end++;
+        } else if (char == quote) {
+          quote = null;
+        }
+      } else if (char == "'" || char == '"') {
+        quote = char;
+      } else if (char == '(') {
+        depth++;
+      } else if (char == ')' && --depth == 0) {
+        break;
+      }
+    }
+    rest = rest.replaceRange(start, end + 1, '');
+    start = rest.indexOf(grid);
+  }
+  return rest;
+}
+
+/// Statistics that are laid out singly, outside a `KpiGrid`: the open-demand
+/// link above the schedule and the forecast card of a client's budget account.
+const _kpiCardsOutsideGridBudget = 2;
+
 void main() {
+  test('KpiCards are laid out by KpiGrid', () {
+    final count = _sources.entries
+        .where((entry) => entry.key != 'lib/kpi.dart')
+        .fold(
+          0,
+          (sum, entry) =>
+              sum +
+              RegExp(r'\bKpiCard\(')
+                  .allMatches(_withoutKpiGrids(entry.value))
+                  .length,
+        );
+    expect(
+      count,
+      _kpiCardsOutsideGridBudget,
+      reason:
+          'KpiCard( outside KpiGrid( (budget $_kpiCardsOutsideGridBudget): '
+          'lay statistics out with KpiGrid from kpi.dart.',
+    );
+  });
+
   test('shared components are listed in the UI skill inventory', () {
     final skill = File('../../.claude/skills/ui-components/SKILL.md')
         .readAsStringSync();

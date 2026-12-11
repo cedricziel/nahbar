@@ -14,7 +14,12 @@ const shownBy = {
   'QuickPick': 'QuickPickChips',
   'CareSlotDraft': 'CareSlotList',
   'EditableListItem': 'EditableList',
+  'LegendEntry': 'Legend',
   'DropBar': 'PlanningBoard',
+  'KpiDelta': 'KpiCard',
+  'KpiLayout': 'KpiCard',
+  'KpiDirection': 'KpiCard',
+  'ViewSegment': 'ViewSwitch',
 };
 
 /// Fewer identifiers than this mean the table format was not recognised.

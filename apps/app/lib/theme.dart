@@ -26,6 +26,26 @@ class NahbarColors {
 /// colours from the palette, so no device in dark mode sees a half-dark app.
 const darkThemeReleased = false;
 
+/// Tells the tree whether the dark theme is offered, so the switch for it can
+/// stay hidden. Tests release it ahead of [darkThemeReleased].
+class DarkThemeScope extends InheritedWidget {
+  const DarkThemeScope({
+    super.key,
+    required this.released,
+    required super.child,
+  });
+
+  final bool released;
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<DarkThemeScope>()?.released ??
+      darkThemeReleased;
+
+  @override
+  bool updateShouldNotify(DarkThemeScope oldWidget) =>
+      released != oldWidget.released;
+}
+
 /// Sidebar text on the dark teal surface, shared by both themes.
 const _onSidebarStrong = Color(0xFFFFFFFF);
 const _onSidebar = Color(0xB3FFFFFF);
@@ -33,6 +53,7 @@ const _onSidebarMuted = Color(0x99FFFFFF);
 const _onSidebarFaint = Color(0x62FFFFFF);
 const _sidebar = Color(0xFF0B3B36);
 const _sidebarAccent = Color(0xFF9FE3D6);
+const _brandWarm = Color(0xFFFBBF77);
 const _fieldFrameEdge = Color(0xFF082B27);
 const _brandGradient = [_sidebar, Color(0xFF14544D), Color(0xFF0F766E)];
 
@@ -74,6 +95,7 @@ class NahbarPalette extends ThemeExtension<NahbarPalette> {
     required this.onSidebarMuted,
     required this.onSidebarFaint,
     required this.sidebarAccent,
+    required this.brandWarm,
     required this.fieldFrame,
     required this.fieldFrameEdge,
     required this.brandGradient,
@@ -127,6 +149,9 @@ class NahbarPalette extends ThemeExtension<NahbarPalette> {
   final Color onSidebarFaint;
   final Color sidebarAccent;
 
+  /// The warm half of the logo glyph, which reads on light and dark.
+  final Color brandWarm;
+
   /// Frame of the field app on wide screens; dark in both themes.
   final Color fieldFrame;
   final Color fieldFrameEdge;
@@ -177,6 +202,7 @@ class NahbarPalette extends ThemeExtension<NahbarPalette> {
     onSidebarMuted: _onSidebarMuted,
     onSidebarFaint: _onSidebarFaint,
     sidebarAccent: _sidebarAccent,
+    brandWarm: _brandWarm,
     fieldFrame: _sidebar,
     fieldFrameEdge: _fieldFrameEdge,
     brandGradient: _brandGradient,
@@ -222,6 +248,7 @@ class NahbarPalette extends ThemeExtension<NahbarPalette> {
     onSidebarMuted: _onSidebarMuted,
     onSidebarFaint: _onSidebarFaint,
     sidebarAccent: _sidebarAccent,
+    brandWarm: _brandWarm,
     fieldFrame: _sidebar,
     fieldFrameEdge: _fieldFrameEdge,
     brandGradient: _brandGradient,
@@ -245,7 +272,12 @@ class NahbarPalette extends ThemeExtension<NahbarPalette> {
     sand, paper, surface, border, ink, muted, teal, tealSoft, amber, //
     amberSoft, rose, roseSoft, blue, blueSoft, green, greenSoft, violet,
     violetSoft, onAccent, sidebar, onSidebarStrong, onSidebar,
-    onSidebarMuted, onSidebarFaint, sidebarAccent, fieldFrame, fieldFrameEdge,
+    onSidebarMuted,
+    onSidebarFaint,
+    sidebarAccent,
+    brandWarm,
+    fieldFrame,
+    fieldFrameEdge,
     ...brandGradient, chatBubble, amberInk, roseInk, tealInk, scrim, shadow,
     ...chartSeries, tableStripe, tableSummary,
   ];
@@ -284,6 +316,7 @@ class NahbarPalette extends ThemeExtension<NahbarPalette> {
     Color? onSidebarMuted,
     Color? onSidebarFaint,
     Color? sidebarAccent,
+    Color? brandWarm,
     Color? fieldFrame,
     Color? fieldFrameEdge,
     List<Color>? brandGradient,
@@ -322,6 +355,7 @@ class NahbarPalette extends ThemeExtension<NahbarPalette> {
     onSidebarMuted: onSidebarMuted ?? this.onSidebarMuted,
     onSidebarFaint: onSidebarFaint ?? this.onSidebarFaint,
     sidebarAccent: sidebarAccent ?? this.sidebarAccent,
+    brandWarm: brandWarm ?? this.brandWarm,
     fieldFrame: fieldFrame ?? this.fieldFrame,
     fieldFrameEdge: fieldFrameEdge ?? this.fieldFrameEdge,
     brandGradient: brandGradient ?? this.brandGradient,
@@ -369,6 +403,7 @@ class NahbarPalette extends ThemeExtension<NahbarPalette> {
       onSidebarMuted: mix(onSidebarMuted, other.onSidebarMuted),
       onSidebarFaint: mix(onSidebarFaint, other.onSidebarFaint),
       sidebarAccent: mix(sidebarAccent, other.sidebarAccent),
+      brandWarm: mix(brandWarm, other.brandWarm),
       fieldFrame: mix(fieldFrame, other.fieldFrame),
       fieldFrameEdge: mix(fieldFrameEdge, other.fieldFrameEdge),
       brandGradient: mixAll(brandGradient, other.brandGradient),
@@ -386,8 +421,22 @@ class NahbarPalette extends ThemeExtension<NahbarPalette> {
 }
 
 extension NahbarPaletteContext on BuildContext {
-  /// The colour roles of the active theme.
-  NahbarPalette get colors => Theme.of(this).extension<NahbarPalette>()!;
+  /// The colour roles of the active theme. A plain `ThemeData` without the
+  /// extension, as a test or a preview may build, gets the palette of its
+  /// brightness.
+  NahbarPalette get colors {
+    final theme = Theme.of(this);
+    return theme.extension<NahbarPalette>() ??
+        (theme.brightness == Brightness.dark
+            ? NahbarPalette.dark
+            : NahbarPalette.light);
+  }
+
+  /// Secondary text in the muted colour of the active theme.
+  TextStyle get smallText => AppText.small.copyWith(color: colors.muted);
+
+  /// Field and column labels in the muted colour of the active theme.
+  TextStyle get labelText => AppText.label.copyWith(color: colors.muted);
 }
 
 /// Padding and gaps in logical pixels.
@@ -403,12 +452,19 @@ abstract final class AppSpacing {
 /// Viewport width below which a layout folds away its secondary sections.
 const compactWidth = 600.0;
 
+/// Width of the available area from which a layout shows its wide variant,
+/// e.g. four statistics per row instead of three.
+const wideWidth = 900.0;
+
 /// Uniform corner radii for shapes, surfaces and their ink responses.
 abstract final class AppRadius {
   static const sm = BorderRadius.all(Radius.circular(8));
   static const md = BorderRadius.all(Radius.circular(10));
   static const lg = BorderRadius.all(Radius.circular(12));
   static const xl = BorderRadius.all(Radius.circular(18));
+
+  /// Fully rounded ends for badges and pills.
+  static const pill = BorderRadius.all(Radius.circular(999));
 }
 
 /// Explicit glyph sizes in logical pixels. Omit the size to inherit the theme.
@@ -417,6 +473,15 @@ abstract final class AppIconSize {
   static const md = 18.0;
   static const lg = 20.0;
   static const xl = 24.0;
+
+  /// Side of the square tile that frames a glyph.
+  static const tile = 38.0;
+}
+
+/// Heights of controls that sit in a row beside each other.
+abstract final class AppControlHeight {
+  /// A segmented switch between views of one page.
+  static const viewSwitch = 40.0;
 }
 
 /// Bundled subsets for the arrows and key symbols Roboto lacks; the web build
@@ -562,26 +627,40 @@ class AppText {
     color: NahbarColors.muted,
   );
 
-  /// Value labels on the axes of a chart.
-  static const chartAxis = TextStyle(fontSize: 10, color: NahbarColors.muted);
+  /// Value labels on the axes of a chart; the caller sets the colour from the
+  /// palette (`muted`).
+  static const chartAxis = TextStyle(fontSize: 10);
 
-  /// Category labels under the bars of a chart.
+  /// Category labels under the bars of a chart; the caller sets the colour
+  /// from the palette (`muted`).
   static const chartAxisLabel = TextStyle(
     fontSize: 10,
     fontWeight: FontWeight.w600,
-    color: NahbarColors.muted,
   );
 
-  /// First line of a chart tooltip, on the dark teal tooltip colour.
+  /// First line of a chart tooltip; the caller sets `onSidebarStrong`, the
+  /// tooltip sits on the `sidebar` colour in both themes.
   static const tooltipTitle = TextStyle(
     fontSize: 12,
     fontWeight: FontWeight.w700,
-    color: Colors.white,
   );
 
-  /// Detail lines of a chart tooltip.
-  static const tooltipDetail = TextStyle(fontSize: 11, color: Colors.white70);
+  /// Detail lines of a chart tooltip; the caller sets `onSidebar`.
+  static const tooltipDetail = TextStyle(fontSize: 11);
 
+  /// The number of a [KpiCard].
+  static const kpiValue = TextStyle(
+    fontSize: 27,
+    fontWeight: FontWeight.w700,
+    letterSpacing: -0.8,
+  );
+
+  /// The number of a compact [KpiCard].
+  static const kpiValueCompact = TextStyle(
+    fontSize: 20,
+    fontWeight: FontWeight.w700,
+    letterSpacing: -0.4,
+  );
   static const mono = TextStyle(
     fontSize: 13,
     fontFeatures: [FontFeature.tabularFigures()],

@@ -88,7 +88,7 @@ func TestAnAgreementNeedsAFlatActiveServiceAnAmountAndASaneRange(t *testing.T) {
 			t.Errorf("%s: answer = %v, want the field %s refused", name, refused, c.field)
 		}
 	}
-	if got := e.scalar(t, `SELECT count(*)::text FROM client_addon_prices`); got != "0" {
+	if got := e.scalar(t, `SELECT count(*)::text FROM client_addon_prices WHERE client_id='`+fx.ClientID+`'`); got != "0" {
 		t.Fatalf("%s agreements saved from refused requests", got)
 	}
 	e.expect(t, 201, "POST", addonPricePath(fx.ClientID), office, addonPriceBody(flat, 0, "2027-03-01", "", ""))

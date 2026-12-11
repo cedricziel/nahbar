@@ -179,7 +179,7 @@ class _TwoWeeksPageState extends State<TwoWeeksPage> {
               error: _error,
               onRetry: _load,
             ),
-      empty: const EmptyState(
+      empty: EmptyState(
         icon: Icons.insights_outlined,
         title: 'Keine Mitarbeitenden',
         message: 'Wähle ein anderes Wochenpaar oder setze einen Filter zurück.',
@@ -314,10 +314,10 @@ List<NahbarTableColumn<TwoWeeksRow>> _columns(
       id: 'distribution',
       label: 'Verteilung',
       flex: 2,
-      cell: (_, row) => row.uneven
+      cell: (context, row) => row.uneven
           ? StatusChip(
               'Ungleich verteilt',
-              NahbarColors.amber,
+              context.colors.amber,
               key: Key('uneven-${row.employeeId}'),
             )
           : const SizedBox.shrink(),

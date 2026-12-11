@@ -120,51 +120,36 @@ class _TravelPageState extends State<TravelPage> {
             const SizedBox(height: AppSpacing.sm),
           ],
           if (unsigned.isNotEmpty) const SizedBox(height: AppSpacing.sm),
-          Wrap(
-            spacing: 14,
-            runSpacing: 14,
-            children: [
-              SizedBox(
-                width: 250,
-                child: KpiCard(
-                  label: 'Gefahrene Kilometer',
-                  value:
-                      '${totalKm.toStringAsFixed(1).replaceAll('.', ',')} km',
-                  icon: Icons.route_outlined,
-                  color: NahbarColors.teal,
-                  footnote: '${trips.length} Fahrten im Monat',
-                ),
+          KpiGrid(
+            cards: [
+              KpiCard(
+                label: 'Gefahrene Kilometer',
+                value: '${totalKm.toStringAsFixed(1).replaceAll('.', ',')} km',
+                icon: Icons.route_outlined,
+                color: NahbarColors.teal,
+                footnote: '${trips.length} Fahrten im Monat',
               ),
-              SizedBox(
-                width: 250,
-                child: KpiCard(
-                  label: 'Erstattungsbetrag',
-                  value: euro(totalCents),
-                  icon: Icons.euro_outlined,
-                  color: NahbarColors.green,
-                  footnote: '$_rate je Kilometer',
-                ),
+              KpiCard(
+                label: 'Erstattungsbetrag',
+                value: euro(totalCents),
+                icon: Icons.euro_outlined,
+                color: NahbarColors.green,
+                footnote: '$_rate je Kilometer',
               ),
-              SizedBox(
-                width: 250,
-                child: KpiCard(
-                  label: 'Offene Freigaben',
-                  value: '$openStatements',
-                  icon: Icons.pending_actions_outlined,
-                  color: NahbarColors.amber,
-                  footnote: 'Monatsabrechnungen',
-                ),
+              KpiCard(
+                label: 'Offene Freigaben',
+                value: '$openStatements',
+                icon: Icons.pending_actions_outlined,
+                color: NahbarColors.amber,
+                footnote: 'Monatsabrechnungen',
               ),
-              SizedBox(
-                width: 250,
-                child: KpiCard(
-                  label: 'Ø je Fahrt',
-                  value: trips.isEmpty
-                      ? '—'
-                      : '${(totalKm / trips.length).toStringAsFixed(1).replaceAll('.', ',')} km',
-                  icon: Icons.straighten_outlined,
-                  color: NahbarColors.violet,
-                ),
+              KpiCard(
+                label: 'Ø je Fahrt',
+                value: trips.isEmpty
+                    ? '—'
+                    : '${(totalKm / trips.length).toStringAsFixed(1).replaceAll('.', ',')} km',
+                icon: Icons.straighten_outlined,
+                color: NahbarColors.violet,
               ),
             ],
           ),
@@ -454,6 +439,14 @@ Color _signatureColor(String state) => switch (state) {
 
 String _kmText(double km) => '${km.toStringAsFixed(1).replaceAll('.', ',')} km';
 
+String _countText(List<TravelStatement> rows) => '${rows.length} Abrechnungen';
+
+String _kmTotal(List<TravelStatement> rows) =>
+    _kmText(rows.fold<double>(0, (sum, s) => sum + s.km));
+
+String _amountTotal(List<TravelStatement> rows) =>
+    euro(rows.fold<int>(0, (sum, s) => sum + s.amountCents));
+
 /// The monthly statements in the shared table: sortable, filterable by
 /// employee, status and signature, with a summary row and an export of what
 /// the filters leave.
@@ -482,6 +475,7 @@ class _StatementTable extends StatelessWidget {
         id: 'employee',
         label: 'Name',
         flex: 2,
+        summary: _countText,
         compare: (a, b) => a.employeeName.compareTo(b.employeeName),
         filterValue: (s) => s.employeeName,
         cell: (context, s) {
@@ -514,12 +508,14 @@ class _StatementTable extends StatelessWidget {
       NahbarTableColumn(
         id: 'km',
         label: 'Kilometer',
+        summary: _kmTotal,
         compare: (a, b) => a.km.compareTo(b.km),
         cell: (context, s) => Text(_kmText(s.km), style: AppText.small),
       ),
       NahbarTableColumn(
         id: 'amount',
         label: 'Betrag',
+        summary: _amountTotal,
         compare: (a, b) => a.amountCents.compareTo(b.amountCents),
         cell: (context, s) => Text(
           euro(s.amountCents),
@@ -559,11 +555,7 @@ class _StatementTable extends StatelessWidget {
         cell: (context, s) => _StatementActions(statement: s, state: state),
       ),
     ],
-    summary: (rows) => [
-      '${rows.length} Abrechnungen',
-      _kmText(rows.fold<double>(0, (sum, s) => sum + s.km)),
-      euro(rows.fold<int>(0, (sum, s) => sum + s.amountCents)),
-    ],
+    summary: (rows) => [_countText(rows), _kmTotal(rows), _amountTotal(rows)],
     empty: const EmptyState(
       icon: Icons.receipt_long_outlined,
       title: 'Keine Monatsabrechnungen.',

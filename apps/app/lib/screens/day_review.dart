@@ -6,6 +6,7 @@ import '../api_mapping.dart';
 import '../app_state.dart';
 import '../day_review_table.dart';
 import '../day_timeline.dart';
+import '../filter_bar.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../visit_deviation.dart';
@@ -316,24 +317,22 @@ class _DayReviewPageState extends State<DayReviewPage> {
             title: 'Tagesprüfung',
             subtitle: 'Plan- und Ist-Zeit prüfen und die Einsätze freigeben',
             actions: [
-              SegmentedButton<DayReviewView>(
+              ViewSwitch<DayReviewView>(
                 key: const Key('review-view'),
-                showSelectedIcon: false,
                 segments: [
-                  for (final v in DayReviewView.values)
-                    ButtonSegment(value: v, label: Text(v.label)),
+                  for (final v in DayReviewView.values) ViewSegment(v, v.label),
                 ],
-                selected: {_view},
-                onSelectionChanged: (v) => _setView(v.single),
+                selected: _view,
+                onChanged: _setView,
               ),
               StatusChip.filter(
                 'Nur mit Besonderheit',
-                NahbarColors.teal,
+                context.colors.teal,
                 key: const Key('only-besonderheit'),
                 selected: _only,
                 onSelected: _setOnly,
               ),
-              _DayStepper(day: _day, onChanged: _setDay),
+              DayStepper(day: _day, onChanged: _setDay),
               FilledButton.icon(
                 key: const Key('release-all'),
                 onPressed: releasable.isEmpty
@@ -405,32 +404,6 @@ class _DayReviewPageState extends State<DayReviewPage> {
   }
 }
 
-class _DayStepper extends StatelessWidget {
-  const _DayStepper({required this.day, required this.onChanged});
-  final DateTime day;
-  final ValueChanged<DateTime> onChanged;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      IconButton(
-        key: const Key('day-prev'),
-        tooltip: 'Vorheriger Tag',
-        icon: const Icon(Icons.chevron_left),
-        onPressed: () => onChanged(DateTime(day.year, day.month, day.day - 1)),
-      ),
-      Text(dateDe(day), style: AppText.h3),
-      IconButton(
-        key: const Key('day-next'),
-        tooltip: 'Nächster Tag',
-        icon: const Icon(Icons.chevron_right),
-        onPressed: () => onChanged(DateTime(day.year, day.month, day.day + 1)),
-      ),
-    ],
-  );
-}
-
 String _range(DateTime start, DateTime end) =>
     '${timeDe(start)}–${timeDe(end)}';
 
@@ -470,9 +443,9 @@ class _VisitRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 12),
       decoration: BoxDecoration(
         color: highlighted
-            ? NahbarColors.amberSoft.withValues(alpha: 0.5)
+            ? context.colors.amberSoft.withValues(alpha: 0.5)
             : null,
-        border: const Border(bottom: BorderSide(color: NahbarColors.border)),
+        border: Border(bottom: BorderSide(color: context.colors.border)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -486,29 +459,28 @@ class _VisitRow extends StatelessWidget {
               if (visit.deviates)
                 StatusChip(
                   'Abweichung ${deviation > 0 ? '+' : '−'}${deviation.abs()} Min.',
-                  NahbarColors.amber,
+                  context.colors.amber,
                 ),
               if (!visit.finished) ...[
                 StatusChip(
                   visit.status == 'planned' ? 'Geplant' : 'Läuft',
-                  NahbarColors.blue,
+                  context.colors.blue,
                 ),
               ] else if (visit.status != 'completed')
                 StatusChip(
                   visit.status == 'cancelled'
                       ? 'Abgesagt'
                       : 'Nicht stattgefunden',
-                  NahbarColors.rose,
+                  context.colors.rose,
                 ),
               if (visit.hasBesonderheit)
-                const StatusChip('Besonderheit', NahbarColors.teal),
-              if (visit.reviewed)
-                const StatusChip('Geprüft', NahbarColors.green),
+                StatusChip('Besonderheit', context.colors.teal),
+              if (visit.reviewed) StatusChip('Geprüft', context.colors.green),
             ],
           ),
           Text(
             '${visit.serviceName} · ${visit.employeeName}',
-            style: AppText.small,
+            style: context.smallText,
           ),
           const SizedBox(height: 6),
           Wrap(
@@ -547,11 +519,14 @@ class _VisitRow extends StatelessWidget {
               ),
             ),
           if (visit.correctionReason.isNotEmpty)
-            Text('Korrigiert: ${visit.correctionReason}', style: AppText.small),
+            Text(
+              'Korrigiert: ${visit.correctionReason}',
+              style: context.smallText,
+            ),
           if (visit.reviewed && visit.reviewedByName.isNotEmpty)
             Text(
               'Freigegeben von ${visit.reviewedByName}',
-              style: AppText.small,
+              style: context.smallText,
             ),
           Wrap(
             spacing: 8,

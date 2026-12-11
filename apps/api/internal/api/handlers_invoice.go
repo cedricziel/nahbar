@@ -221,13 +221,25 @@ func visitDay() string {
 // agreedAddonPrice is the amount the client of visit v agreed on for the add-on
 // service s names on the day of the visit, or NULL without an agreement.
 func agreedAddonPrice() string {
-	return `client_addon_price_at(v.client_id, s.addon_service_type_id, ` + visitDay() + `)`
+	return agreedAddonPriceOn(`v.client_id`, visitDay())
+}
+
+// agreedAddonPriceOn is the amount the client agreed on for the add-on service
+// s names on a day, or NULL without an agreement. Both arguments are SQL.
+func agreedAddonPriceOn(client, day string) string {
+	return `client_addon_price_at(` + client + `, s.addon_service_type_id, ` + day + `)`
 }
 
 // addonPrice is the price of the add-on service s names for visit v: the
 // client's agreement on the day of the visit, else the catalogue price.
 func addonPrice() string {
-	return `COALESCE(` + agreedAddonPrice() + `, service_price_at(s.addon_service_type_id, ` + visitDay() + `))`
+	return addonPriceOn(`v.client_id`, visitDay())
+}
+
+// addonPriceOn is the price of the add-on service s names for a client on a
+// day: the client's agreement, else the catalogue price. Both arguments are SQL.
+func addonPriceOn(client, day string) string {
+	return `COALESCE(` + agreedAddonPriceOn(client, day) + `, service_price_at(s.addon_service_type_id, ` + day + `))`
 }
 
 // agreedAddonSuffix is added to the name of an add-on line billed at an agreement.

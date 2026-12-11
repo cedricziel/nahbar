@@ -12,11 +12,12 @@ const boardDayWidth = 124.0;
 
 /// The colour of a traffic light level: green within the limits, amber for
 /// overtime, rose for minus hours.
-Color plusMinusColor(PlusMinusLevel level) => switch (level) {
-  PlusMinusLevel.ok => NahbarColors.green,
-  PlusMinusLevel.over => NahbarColors.amber,
-  PlusMinusLevel.under => NahbarColors.rose,
-};
+Color plusMinusColor(NahbarPalette colors, PlusMinusLevel level) =>
+    switch (level) {
+      PlusMinusLevel.ok => colors.green,
+      PlusMinusLevel.over => colors.amber,
+      PlusMinusLevel.under => colors.rose,
+    };
 
 /// The plus and minus hours of a carer as a traffic light, "−2,0 Std.".
 class PlusMinusCell extends StatelessWidget {
@@ -27,7 +28,7 @@ class PlusMinusCell extends StatelessWidget {
   @override
   Widget build(BuildContext context) => StatusChip(
     differenceHours(row.plusMinus),
-    plusMinusColor(row.level),
+    plusMinusColor(context.colors, row.level),
     key: Key('plusminus-${row.employeeId}'),
   );
 }
@@ -65,7 +66,7 @@ class DemandCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final content = _content();
+    final content = _content(context);
     if (!card.draggable || onPick == null) return content;
     final id = card.demand.slotId;
     return Semantics(
@@ -92,15 +93,15 @@ class DemandCard extends StatelessWidget {
     );
   }
 
-  Widget _content() {
+  Widget _content(BuildContext context) {
     final demand = card.demand;
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: NahbarColors.surface,
+        color: context.colors.surface,
         borderRadius: AppRadius.md,
         border: Border.all(
-          color: picked ? NahbarColors.teal : NahbarColors.border,
+          color: picked ? context.colors.teal : context.colors.border,
           width: picked ? 2 : 1,
         ),
       ),
@@ -110,12 +111,12 @@ class DemandCard extends StatelessWidget {
           Row(
             children: [
               if (card.draggable)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(right: AppSpacing.sm),
                   child: Icon(
                     Icons.drag_indicator,
                     size: AppIconSize.md,
-                    color: NahbarColors.muted,
+                    color: context.colors.muted,
                   ),
                 ),
               Expanded(
@@ -130,15 +131,15 @@ class DemandCard extends StatelessWidget {
           Text(
             card.summary,
             key: Key('card-summary-${demand.slotId}'),
-            style: AppText.small,
+            style: context.smallText,
           ),
           if (demand.regularCarer.isNotEmpty)
-            Text('Stammkraft ${demand.regularCarer}', style: AppText.small),
+            Text('Stammkraft ${demand.regularCarer}', style: context.smallText),
           const SizedBox(height: AppSpacing.xs),
           Text(
             card.coverage,
             key: Key('card-coverage-${demand.slotId}'),
-            style: AppText.small.copyWith(color: NahbarColors.muted),
+            style: context.smallText.copyWith(color: context.colors.muted),
           ),
           if (card.draggable && onPick == null && onSuggest != null) ...[
             const SizedBox(height: AppSpacing.sm),
@@ -227,7 +228,7 @@ class PlanningBoard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _header(),
+            _header(context),
             for (final row in rows)
               _BoardRowView(
                 row: row,
@@ -247,14 +248,14 @@ class PlanningBoard extends StatelessWidget {
     );
   }
 
-  Widget _header() {
+  Widget _header(BuildContext context) {
     Widget week(String text) => SizedBox(
       width: _days * boardDayWidth,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
         child: Text(
           text,
-          style: AppText.small.copyWith(fontWeight: FontWeight.w600),
+          style: context.smallText.copyWith(fontWeight: FontWeight.w600),
         ),
       ),
     );
@@ -297,8 +298,8 @@ class _BoardRowView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    decoration: const BoxDecoration(
-      border: Border(top: BorderSide(color: NahbarColors.border)),
+    decoration: BoxDecoration(
+      border: Border(top: BorderSide(color: context.colors.border)),
     ),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -376,14 +377,14 @@ class _RowHead extends StatelessWidget {
         if (row.team.isNotEmpty || row.planningNote.isNotEmpty)
           Text(
             [row.team, row.planningNote].where((t) => t.isNotEmpty).join(' · '),
-            style: AppText.small.copyWith(color: NahbarColors.muted),
+            style: context.smallText.copyWith(color: context.colors.muted),
           ),
         const SizedBox(height: AppSpacing.xs),
         Text(
           'Soll ${hours(row.weeklyHours)} · '
           'Ist A ${hours(row.a.istHours)} · B ${hours(row.b.istHours)}',
           key: Key('hours-${row.employeeId}'),
-          style: AppText.small,
+          style: context.smallText,
         ),
         const SizedBox(height: AppSpacing.xs),
         Wrap(
@@ -394,13 +395,13 @@ class _RowHead extends StatelessWidget {
             if (row.a.overMax)
               StatusChip(
                 'Woche A über Höchststunden',
-                NahbarColors.rose,
+                context.colors.rose,
                 key: Key('over-max-a-${row.employeeId}'),
               ),
             if (row.b.overMax)
               StatusChip(
                 'Woche B über Höchststunden',
-                NahbarColors.rose,
+                context.colors.rose,
                 key: Key('over-max-b-${row.employeeId}'),
               ),
           ],
@@ -448,7 +449,7 @@ class _DayCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cell = _cell();
+    final cell = _cell(context);
     final onDrop = this.onDrop;
     if (onDrop == null) return cell;
     return DragTarget<Object>(
@@ -464,8 +465,8 @@ class _DayCell extends StatelessWidget {
             decoration: BoxDecoration(
               border: Border.all(
                 color: candidates.isEmpty
-                    ? NahbarColors.border
-                    : NahbarColors.teal,
+                    ? context.colors.border
+                    : context.colors.teal,
                 width: candidates.isEmpty ? 1 : 2,
               ),
             ),
@@ -479,8 +480,8 @@ class _DayCell extends StatelessWidget {
   /// A series can be picked up where the carer may be planned; a single visit
   /// opens the schedule. Anything else is plain text. While something is
   /// picked up, a tap on an entry is a tap on its cell.
-  Widget _entry(BoardVisit visit) {
-    final text = Text(visit.label, style: AppText.small);
+  Widget _entry(BuildContext context, BoardVisit visit) {
+    final text = Text(visit.label, style: context.smallText);
     final key = '${visit.assignmentId ?? visit.visitId}';
     final pick = onPick;
     final open = onOpen;
@@ -501,7 +502,7 @@ class _DayCell extends StatelessWidget {
                 width: 200,
                 child: Container(
                   padding: const EdgeInsets.all(AppSpacing.xs),
-                  color: NahbarColors.surface,
+                  color: context.colors.surface,
                   child: text,
                 ),
               ),
@@ -526,7 +527,7 @@ class _DayCell extends StatelessWidget {
     return text;
   }
 
-  Widget _cell() {
+  Widget _cell(BuildContext context) {
     final blocked = day.blocked;
     final number = this.number;
     final reason = blockedBy;
@@ -534,14 +535,14 @@ class _DayCell extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: 56),
       padding: const EdgeInsets.all(AppSpacing.xs),
       color: blocked != null || reason != null
-          ? NahbarColors.sand
+          ? context.colors.sand
           : number != null
-          ? NahbarColors.teal.withValues(alpha: 0.12)
+          ? context.colors.teal.withValues(alpha: 0.12)
           : null,
       child: blocked != null
           ? Text(
               blocked.label,
-              style: AppText.small.copyWith(color: NahbarColors.muted),
+              style: context.smallText.copyWith(color: context.colors.muted),
             )
           : Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -552,12 +553,14 @@ class _DayCell extends StatelessWidget {
                   Text(
                     reason,
                     key: Key('blocked-$id'),
-                    style: AppText.small.copyWith(color: NahbarColors.muted),
+                    style: context.smallText.copyWith(
+                      color: context.colors.muted,
+                    ),
                   ),
                 for (final visit in day.visits)
                   Padding(
                     padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-                    child: _entry(visit),
+                    child: _entry(context, visit),
                   ),
               ],
             ),
@@ -604,9 +607,9 @@ class PlanningBoardList extends StatelessWidget {
           key: Key('list-${row.employeeId}'),
           margin: const EdgeInsets.only(bottom: AppSpacing.sm),
           decoration: BoxDecoration(
-            color: NahbarColors.surface,
+            color: context.colors.surface,
             borderRadius: AppRadius.md,
-            border: Border.all(color: NahbarColors.border),
+            border: Border.all(color: context.colors.border),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -629,7 +632,7 @@ class PlanningBoardList extends StatelessWidget {
                         width: 32,
                         child: Text(
                           _weekdayShort[day.weekday - 1],
-                          style: AppText.small.copyWith(
+                          style: context.smallText.copyWith(
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -638,22 +641,22 @@ class PlanningBoardList extends StatelessWidget {
                         child: day.blocked != null
                             ? Text(
                                 day.blocked!.label,
-                                style: AppText.small.copyWith(
-                                  color: NahbarColors.muted,
+                                style: context.smallText.copyWith(
+                                  color: context.colors.muted,
                                 ),
                               )
                             : day.visits.isEmpty
                             ? Text(
                                 '–',
-                                style: AppText.small.copyWith(
-                                  color: NahbarColors.muted,
+                                style: context.smallText.copyWith(
+                                  color: context.colors.muted,
                                 ),
                               )
                             : Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   for (final v in day.visits)
-                                    Text(v.label, style: AppText.small),
+                                    Text(v.label, style: context.smallText),
                                 ],
                               ),
                       ),
@@ -728,7 +731,7 @@ class DropBar extends StatelessWidget {
                 SegmentedButton<int>(
                   key: const Key('drop-rhythm'),
                   showSelectedIcon: false,
-                  segments: const [
+                  segments: [
                     ButtonSegment(value: 1, label: Text('Woche A+B')),
                     ButtonSegment(value: 2, label: Text('nur diese Woche')),
                   ],
@@ -736,7 +739,7 @@ class DropBar extends StatelessWidget {
                   onSelectionChanged: (v) => onRhythm(v.single),
                 )
               else
-                Text('14-tägig', style: AppText.small),
+                Text('14-tägig', style: context.smallText),
               TimeField(
                 key: const Key('drop-start'),
                 label: 'Beginn',
@@ -755,7 +758,7 @@ class DropBar extends StatelessWidget {
               Text(
                 'Erster Termin $day',
                 key: const Key('drop-first-day'),
-                style: AppText.small,
+                style: context.smallText,
               ),
             ],
           ),
@@ -854,7 +857,7 @@ class MoveBar extends StatelessWidget {
             children: [
               Text(
                 visit.intervalWeeks == 2 ? '14-tägig' : 'wöchentlich',
-                style: AppText.small,
+                style: context.smallText,
               ),
               DateField(
                 key: const Key('move-from'),
@@ -914,14 +917,14 @@ class SuggestionBadge extends StatelessWidget {
         width: 20,
         height: 20,
         alignment: Alignment.center,
-        decoration: const BoxDecoration(
-          color: NahbarColors.teal,
+        decoration: BoxDecoration(
+          color: context.colors.teal,
           shape: BoxShape.circle,
         ),
         child: Text(
           '$number',
-          style: AppText.small.copyWith(
-            color: NahbarColors.surface,
+          style: context.smallText.copyWith(
+            color: context.colors.surface,
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -966,13 +969,13 @@ class SuggestionPanel extends StatelessWidget {
             Text(
               'Die Vorschläge konnten nicht geladen werden.',
               key: const Key('suggestions-failed'),
-              style: AppText.small,
+              style: context.smallText,
             )
           else if (best.isEmpty)
             Text(
               'Keine Zelle dieser zwei Wochen passt.',
               key: const Key('no-suggestions'),
-              style: AppText.small,
+              style: context.smallText,
             ),
           for (final (index, cell) in best.indexed)
             InkWell(
