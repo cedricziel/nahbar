@@ -683,8 +683,9 @@ class StatusChip extends StatelessWidget {
           selected: selected,
           onSelected: onSelected,
           labelStyle: AppText.filterControl.copyWith(
-            color: selected ? context.colors.surface : context.colors.ink,
+            color: selected ? context.colors.onAccent : context.colors.ink,
           ),
+          checkmarkColor: context.colors.onAccent,
           selectedColor: color,
           backgroundColor: context.colors.surface,
           side: BorderSide(color: context.colors.border),
@@ -1104,7 +1105,7 @@ class LoadingState extends StatelessWidget {
                       spinner,
                       if (text != null) ...[
                         const SizedBox(height: AppSpacing.md),
-                        Text(text, style: AppText.small),
+                        Text(text, style: context.smallText),
                       ],
                     ],
                   ),

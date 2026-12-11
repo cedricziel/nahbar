@@ -84,12 +84,12 @@ class _WebhooksCardState extends State<WebhooksCard> {
             child: switch (snapshot) {
               _ when snapshot.hasError => Text(
                 '${snapshot.error}',
-                style: const TextStyle(color: NahbarColors.rose),
+                style: TextStyle(color: context.colors.rose),
               ),
               _ when !snapshot.hasData => const SoftProgress.loading(),
-              _ when hooks.isEmpty => const Text(
+              _ when hooks.isEmpty => Text(
                 'Noch keine Webhooks angelegt.',
-                style: AppText.small,
+                style: context.smallText,
               ),
               _ => Column(
                 children: [
@@ -120,8 +120,8 @@ class _WebhookRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    decoration: const BoxDecoration(
-      border: Border(bottom: BorderSide(color: NahbarColors.border)),
+    decoration: BoxDecoration(
+      border: Border(bottom: BorderSide(color: context.colors.border)),
     ),
     child: Row(
       children: [
@@ -141,7 +141,7 @@ class _WebhookRow extends StatelessWidget {
                   Text(
                     '${_eventCount(hook.eventTypes.length)} · '
                     '${hook.active ? 'Aktiv' : 'Pausiert'}',
-                    style: AppText.small,
+                    style: context.smallText,
                   ),
                 ],
               ),
@@ -253,12 +253,9 @@ class _WebhookFormDialogState extends State<WebhookFormDialog> {
                 ),
               ),
               const SizedBox(height: 16),
-              const Text('EREIGNISSE', style: AppText.label),
+              Text('EREIGNISSE', style: context.labelText),
               if (typesError != null)
-                Text(
-                  typesError,
-                  style: const TextStyle(color: NahbarColors.rose),
-                ),
+                Text(typesError, style: TextStyle(color: context.colors.rose)),
               _Loaded(
                 future: _groups,
                 builder: (groups) => Column(
@@ -279,7 +276,7 @@ class _WebhookFormDialogState extends State<WebhookFormDialog> {
                 const SizedBox(height: 12),
                 Text(
                   _error!.message,
-                  style: const TextStyle(color: NahbarColors.rose),
+                  style: TextStyle(color: context.colors.rose),
                 ),
               ],
             ],
@@ -384,7 +381,7 @@ class _Loaded<T> extends StatelessWidget {
     builder: (context, snapshot) => switch (snapshot) {
       _ when snapshot.hasError => Text(
         '${snapshot.error}',
-        style: const TextStyle(color: NahbarColors.rose),
+        style: TextStyle(color: context.colors.rose),
       ),
       _ when !snapshot.hasData => const SoftProgress.loading(),
       _ => builder(snapshot.data as T),
@@ -420,9 +417,9 @@ Future<void> showWebhookSecret(
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: NahbarColors.paper,
+                color: context.colors.paper,
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: NahbarColors.border),
+                border: Border.all(color: context.colors.border),
               ),
               child: SelectableText(secret, key: const Key('webhook-secret')),
             ),
@@ -553,14 +550,14 @@ class _WebhookDetailPageState extends State<WebhookDetailPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: NahbarColors.sand,
+    backgroundColor: context.colors.sand,
     body: SafeArea(
       child: Column(
         children: [
           Container(
             height: 64,
             padding: const EdgeInsets.symmetric(horizontal: 4),
-            color: Colors.white,
+            color: context.colors.surface,
             child: Row(
               children: [
                 IconButton(
@@ -652,7 +649,7 @@ class _SettingsCard extends StatelessWidget {
           runSpacing: 4,
           children: [
             for (final type in hook.eventTypes)
-              StatusChip(type, NahbarColors.muted),
+              StatusChip(type, context.colors.muted),
           ],
         ),
         const SizedBox(height: 14),
@@ -711,7 +708,7 @@ class _DeliveryLog extends StatelessWidget {
     child: _Loaded(
       future: deliveries,
       builder: (items) => items.isEmpty
-          ? const Text('Noch keine Zustellungen.', style: AppText.small)
+          ? Text('Noch keine Zustellungen.', style: context.smallText)
           : Column(
               children: [
                 for (final d in items)
@@ -738,8 +735,8 @@ class _DeliveryRow extends StatelessWidget {
     ];
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 10),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: NahbarColors.border)),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: context.colors.border)),
       ),
       child: Row(
         children: [
@@ -757,21 +754,21 @@ class _DeliveryRow extends StatelessWidget {
                       style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
                     switch (d.status) {
-                      'succeeded' => const StatusChip(
+                      'succeeded' => StatusChip(
                         'Zugestellt',
-                        NahbarColors.green,
+                        context.colors.green,
                       ),
-                      'failed' => const StatusChip(
+                      'failed' => StatusChip(
                         'Fehlgeschlagen',
-                        NahbarColors.rose,
+                        context.colors.rose,
                       ),
-                      _ => const StatusChip('Ausstehend', NahbarColors.amber),
+                      _ => StatusChip('Ausstehend', context.colors.amber),
                     },
                   ],
                 ),
-                Text(facts.join(' · '), style: AppText.small),
+                Text(facts.join(' · '), style: context.smallText),
                 if (d.lastError.isNotEmpty)
-                  Text(d.lastError, style: AppText.small),
+                  Text(d.lastError, style: context.smallText),
               ],
             ),
           ),

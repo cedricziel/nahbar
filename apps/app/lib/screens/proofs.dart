@@ -139,8 +139,8 @@ class ProofRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(vertical: 10),
-    decoration: const BoxDecoration(
-      border: Border(bottom: BorderSide(color: NahbarColors.border)),
+    decoration: BoxDecoration(
+      border: Border(bottom: BorderSide(color: context.colors.border)),
     ),
     child: Wrap(
       spacing: 12,
@@ -153,7 +153,7 @@ class ProofRow extends StatelessWidget {
             Text(proof.clientName, style: AppText.h3),
             Text(
               '${proof.unsignedVisitIds.length} von ${proof.visitCount} Einsätzen ohne Unterschrift',
-              style: AppText.small,
+              style: context.smallText,
             ),
           ],
         ),

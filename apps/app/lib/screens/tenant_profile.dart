@@ -183,21 +183,21 @@ class _TenantProfileCardState extends State<TenantProfileCard> {
                 Text(
                   'Kürzel: ${_app.tenantProfile.slug} · ändert nur der '
                   'Betrieb.',
-                  style: AppText.small,
+                  style: context.smallText,
                 ),
                 if (failure != null && failure.fields.isEmpty) ...[
                   const SizedBox(height: 10),
                   Text(
                     failure.message,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12.5,
-                      color: NahbarColors.rose,
+                      color: context.colors.rose,
                     ),
                   ),
                 ],
                 if (_saved) ...[
                   const SizedBox(height: 10),
-                  const Text('Stammdaten gespeichert.', style: AppText.small),
+                  Text('Stammdaten gespeichert.', style: context.smallText),
                 ],
                 if (_canEdit) ...[
                   const SizedBox(height: 14),
@@ -314,12 +314,12 @@ class _FullTimeHoursCardState extends State<FullTimeHoursCard> {
               const SizedBox(height: 10),
               Text(
                 failure.message,
-                style: AppText.small.copyWith(color: NahbarColors.rose),
+                style: context.smallText.copyWith(color: context.colors.rose),
               ),
             ],
             if (_saved) ...[
               const SizedBox(height: 10),
-              const Text('Vollzeit gespeichert.', style: AppText.small),
+              Text('Vollzeit gespeichert.', style: context.smallText),
             ],
             if (_canEdit) ...[
               const SizedBox(height: 14),
@@ -447,12 +447,12 @@ class _VacationCutoffCardState extends State<VacationCutoffCard> {
               const SizedBox(height: 10),
               Text(
                 failure.message,
-                style: AppText.small.copyWith(color: NahbarColors.rose),
+                style: context.smallText.copyWith(color: context.colors.rose),
               ),
             ],
             if (_saved) ...[
               const SizedBox(height: 10),
-              const Text('Stichtag gespeichert.', style: AppText.small),
+              Text('Stichtag gespeichert.', style: context.smallText),
             ],
             if (_canEdit) ...[
               const SizedBox(height: 14),

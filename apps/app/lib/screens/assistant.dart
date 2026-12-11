@@ -178,9 +178,9 @@ class _AssistantPageState extends State<AssistantPage> {
           final wide = constraints.maxWidth > 1050;
           final chat = Container(
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: context.colors.surface,
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: NahbarColors.border),
+              border: Border.all(color: context.colors.border),
             ),
             child: Column(
               children: [
@@ -280,14 +280,14 @@ class _ChatHeader extends StatelessWidget {
             width: 44,
             height: 44,
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [NahbarColors.tealDark, NahbarColors.teal],
+              gradient: LinearGradient(
+                colors: [context.colors.sidebar, context.colors.teal],
               ),
               borderRadius: BorderRadius.circular(13),
             ),
-            child: const Icon(
+            child: Icon(
               Icons.auto_awesome,
-              color: Colors.white,
+              color: context.colors.onSidebarStrong,
               size: 21,
             ),
           ),
@@ -310,13 +310,13 @@ class _ChatHeader extends StatelessWidget {
                     ),
                     if (MediaQuery.sizeOf(context).width > 500) ...[
                       const SizedBox(width: 8),
-                      StatusChip(status, NahbarColors.teal),
+                      StatusChip(status, context.colors.teal),
                     ],
                   ],
                 ),
                 Text(
                   '${appState.role} · $allowed von ${assistantTools.length} Tools freigegeben',
-                  style: AppText.small,
+                  style: context.smallText,
                 ),
               ],
             ),
@@ -324,11 +324,7 @@ class _ChatHeader extends StatelessWidget {
           IconButton(
             tooltip: 'Neue Unterhaltung',
             onPressed: onReset,
-            icon: const Icon(
-              Icons.refresh,
-              size: 18,
-              color: NahbarColors.muted,
-            ),
+            icon: Icon(Icons.refresh, size: 18, color: context.colors.muted),
           ),
         ],
       ),
@@ -363,14 +359,14 @@ class AssistantStatusNotice extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: NahbarColors.tealSoft,
+        color: context.colors.tealSoft,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Wrap(
         crossAxisAlignment: WrapCrossAlignment.center,
         spacing: 8,
         children: [
-          Text(text, style: AppText.small),
+          Text(text, style: context.smallText),
           if (error != null && onRetry != null)
             TextButton(
               onPressed: onRetry,
@@ -413,10 +409,10 @@ class _MessageBubble extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.auto_awesome,
                       size: 13,
-                      color: NahbarColors.teal,
+                      color: context.colors.teal,
                     ),
                     const SizedBox(width: 5),
                     Text(
@@ -424,7 +420,7 @@ class _MessageBubble extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 10.5,
                         fontWeight: FontWeight.w700,
-                        color: NahbarColors.teal,
+                        color: context.colors.teal,
                       ),
                     ),
                   ],
@@ -433,7 +429,7 @@ class _MessageBubble extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
               decoration: BoxDecoration(
-                color: isUser ? NahbarColors.teal : const Color(0xFFF4F2EC),
+                color: isUser ? context.colors.teal : context.colors.chatBubble,
                 borderRadius: BorderRadius.only(
                   topLeft: const Radius.circular(14),
                   topRight: const Radius.circular(14),
@@ -446,7 +442,7 @@ class _MessageBubble extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 13,
                   height: 1.5,
-                  color: isUser ? Colors.white : NahbarColors.ink,
+                  color: isUser ? context.colors.onAccent : context.colors.ink,
                 ),
               ),
             ),
@@ -486,7 +482,7 @@ class PendingActionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const color = NahbarColors.amber;
+    final color = context.colors.amber;
     final expired = action.expired;
     return Container(
       constraints: const BoxConstraints(maxWidth: 560),
@@ -506,7 +502,7 @@ class PendingActionCard extends StatelessWidget {
             children: [
               Text(
                 action.label,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w700,
                   color: color,
@@ -522,9 +518,9 @@ class PendingActionCard extends StatelessWidget {
           for (final line in action.details)
             Text(
               line,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11.5,
-                color: NahbarColors.muted,
+                color: context.colors.muted,
                 height: 1.4,
               ),
             ),
@@ -556,7 +552,7 @@ class _ToolCallCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ok = call.error == null;
-    final color = ok ? NahbarColors.teal : NahbarColors.rose;
+    final color = ok ? context.colors.teal : context.colors.rose;
     return Container(
       constraints: const BoxConstraints(maxWidth: 560),
       padding: const EdgeInsets.all(12),
@@ -602,9 +598,9 @@ class _ToolCallCard extends StatelessWidget {
           const SizedBox(height: 7),
           Text(
             ok ? call.summary : call.error!,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11.5,
-              color: NahbarColors.muted,
+              color: context.colors.muted,
               height: 1.4,
             ),
           ),
@@ -622,8 +618,8 @@ class _Suggestions extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-      decoration: const BoxDecoration(
-        border: Border(top: BorderSide(color: NahbarColors.border)),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: context.colors.border)),
       ),
       child: _chipLayout(context, [
         for (final s in [...assistantExamples(), 'Was kannst du?'])
@@ -634,8 +630,8 @@ class _Suggestions extends StatelessWidget {
               fontSize: 10.5,
               fontWeight: FontWeight.w600,
             ),
-            backgroundColor: Colors.white,
-            side: const BorderSide(color: NahbarColors.border),
+            backgroundColor: context.colors.surface,
+            side: BorderSide(color: context.colors.border),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(8),
             ),
@@ -716,8 +712,8 @@ class _AssistantAside extends StatelessWidget {
                               : Icons.lock_outline,
                           size: 15,
                           color: allowed.contains(t.name)
-                              ? NahbarColors.green
-                              : NahbarColors.muted,
+                              ? context.colors.green
+                              : context.colors.muted,
                         ),
                         const SizedBox(width: 8),
                         Expanded(
@@ -735,9 +731,9 @@ class _AssistantAside extends StatelessWidget {
                                 t.description,
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 10,
-                                  color: NahbarColors.muted,
+                                  color: context.colors.muted,
                                   height: 1.35,
                                 ),
                               ),
@@ -754,24 +750,24 @@ class _AssistantAside extends StatelessWidget {
           SectionCard(
             title: 'MCP-Zugang',
             subtitle: 'Für Claude, ChatGPT oder eigene Assistenten',
-            action: const StatusChip('OAuth', NahbarColors.violet),
+            action: StatusChip('OAuth', context.colors.violet),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Endpunkt', style: AppText.label),
+                Text('Endpunkt', style: context.labelText),
                 const SizedBox(height: 5),
                 const _CodeBox(_mcpEndpoint),
                 const SizedBox(height: 10),
-                const Text('Verbundene Apps', style: AppText.label),
+                Text('Verbundene Apps', style: context.labelText),
                 const SizedBox(height: 5),
                 if (appState.connected)
                   const ConnectedApps()
                 else
                   const Text('Nach der Anmeldung sichtbar.'),
                 const SizedBox(height: 10),
-                const Text(
+                Text(
                   'Authentifizierung per Schlüssel',
-                  style: AppText.label,
+                  style: context.labelText,
                 ),
                 const SizedBox(height: 5),
                 _CodeBox('Authorization: Bearer nk_…'),
@@ -789,11 +785,11 @@ class _AssistantAside extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                 ],
-                const Text(
+                Text(
                   'Der Schlüssel erbt die Rolle des Benutzers. Werkzeuge werden im MCP-Server nach denselben Rechten gefiltert.',
                   style: TextStyle(
                     fontSize: 10.5,
-                    color: NahbarColors.muted,
+                    color: context.colors.muted,
                     height: 1.4,
                   ),
                 ),
@@ -804,19 +800,19 @@ class _AssistantAside extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: NahbarColors.tealSoft,
+              color: context.colors.tealSoft,
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
-                color: NahbarColors.teal.withValues(alpha: 0.18),
+                color: context.colors.teal.withValues(alpha: 0.18),
               ),
             ),
-            child: const Row(
+            child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Icon(
                   Icons.verified_user_outlined,
                   size: 18,
-                  color: NahbarColors.teal,
+                  color: context.colors.teal,
                 ),
                 SizedBox(width: 9),
                 Expanded(
@@ -824,7 +820,7 @@ class _AssistantAside extends StatelessWidget {
                     'Jeder Tool-Aufruf wird mit Benutzer, Rolle und Argumenten im Audit-Trail protokolliert.',
                     style: TextStyle(
                       fontSize: 11,
-                      color: Color(0xFF0B4F49),
+                      color: context.colors.tealInk,
                       height: 1.45,
                     ),
                   ),
@@ -939,7 +935,7 @@ class _McpKeysDialogState extends State<_McpKeysDialog> {
                 label: const Text('Schlüssel kopieren'),
               ),
             ],
-            const Text('API-Schlüssel', style: AppText.label),
+            Text('API-Schlüssel', style: context.labelText),
             FutureBuilder<List<ApiKey>>(
               future: _keys,
               builder: (context, snapshot) {
@@ -1033,16 +1029,16 @@ class _CodeBox extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
       decoration: BoxDecoration(
-        color: NahbarColors.paper,
+        color: context.colors.paper,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: NahbarColors.border),
+        border: Border.all(color: context.colors.border),
       ),
       child: SelectableText(
         value,
-        style: const TextStyle(
+        style: TextStyle(
           fontFamily: 'monospace',
           fontSize: 10.5,
-          color: NahbarColors.ink,
+          color: context.colors.ink,
         ),
       ),
     );

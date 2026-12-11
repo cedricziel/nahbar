@@ -93,7 +93,7 @@ class _TimeRangeFields extends StatelessWidget {
             padding: const EdgeInsets.only(top: 6),
             child: Text(
               problem,
-              style: AppText.small.copyWith(color: NahbarColors.rose),
+              style: context.smallText.copyWith(color: context.colors.rose),
             ),
           ),
       ],
@@ -244,7 +244,7 @@ class _TimesDialogState extends State<_TimesDialog>
     ),
     error: error,
     children: [
-      Text(widget.label, style: AppText.small),
+      Text(widget.label, style: context.smallText),
       _TimeRangeFields(
         range: _range,
         enabled: !saving,
@@ -341,10 +341,10 @@ class _CancelDialogState extends State<_CancelDialog>
       children: [
         Text(
           '${widget.visit.clientName} · ${dateTimeDe(widget.visit.start)}',
-          style: AppText.small,
+          style: context.smallText,
         ),
         if (!widget.missed) ...[
-          Text('Abgesagt von', style: AppText.label),
+          Text('Abgesagt von', style: context.labelText),
           SegmentedButton<String>(
             showSelectedIcon: false,
             segments: const [
@@ -390,14 +390,14 @@ class _CancelDialogState extends State<_CancelDialog>
           if (problem != null)
             Text(
               problem,
-              style: AppText.small.copyWith(color: NahbarColors.rose),
+              style: context.smallText.copyWith(color: context.colors.rose),
             )
           else if (_by == 'client' &&
               at != null &&
               DateUtils.isSameDay(at, widget.visit.start))
             Text(
               'Wird als Ausfall (${widget.visit.outageMinutes} Minuten) berechnet.',
-              style: AppText.small,
+              style: context.smallText,
             ),
         ],
         _reasonField(_reason, () => setState(() {}), enabled: !saving),

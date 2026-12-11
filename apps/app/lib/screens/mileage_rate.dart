@@ -45,7 +45,7 @@ class MileageRateCard extends StatelessWidget {
             if (app.mileageRates.isEmpty)
               Text(
                 'Noch kein eigener Satz – es gilt ${_rateLabel(defaultMileageRateCents)} je Kilometer.',
-                style: AppText.small,
+                style: context.smallText,
               ),
             for (final rate in app.mileageRates)
               Padding(
@@ -148,10 +148,10 @@ class _RateDialogState extends State<_RateDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
+            Text(
               'Der Satz gilt nur für Fahrten ab dem Datum. Bereits abgerechnete '
               'Fahrten bleiben unverändert, offene Fahrten werden neu bewertet.',
-              style: AppText.small,
+              style: context.smallText,
             ),
             const SizedBox(height: 12),
             TextField(
@@ -180,10 +180,7 @@ class _RateDialogState extends State<_RateDialog> {
               const SizedBox(height: 10),
               Text(
                 _failure!,
-                style: const TextStyle(
-                  fontSize: 12.5,
-                  color: NahbarColors.rose,
-                ),
+                style: TextStyle(fontSize: 12.5, color: context.colors.rose),
               ),
             ],
           ],

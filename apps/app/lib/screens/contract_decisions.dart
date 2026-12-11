@@ -34,8 +34,10 @@ class ContractQuestionsCard extends StatelessWidget {
             Container(
               key: Key('contract-question-${q.employeeId}'),
               padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-              decoration: const BoxDecoration(
-                border: Border(bottom: BorderSide(color: NahbarColors.border)),
+              decoration: BoxDecoration(
+                border: Border(
+                  bottom: BorderSide(color: context.colors.border),
+                ),
               ),
               child: Row(
                 children: [
@@ -55,7 +57,7 @@ class ContractQuestionsCard extends StatelessWidget {
                             if (q.team.isNotEmpty) q.team,
                             'befristet bis ${dateDe(q.contractEnd)}',
                           ].join(' · '),
-                          style: AppText.small,
+                          style: context.smallText,
                         ),
                       ],
                     ),
@@ -160,7 +162,7 @@ class _EmployeeContractSectionState extends State<EmployeeContractSection> {
                     )
                   : null,
             ),
-          if (_loadError != null) Text(_loadError!, style: AppText.small),
+          if (_loadError != null) Text(_loadError!, style: context.smallText),
           for (final d in _decisions)
             Padding(
               padding: const EdgeInsets.only(top: AppSpacing.sm),
@@ -173,7 +175,7 @@ class _EmployeeContractSectionState extends State<EmployeeContractSection> {
                   ),
                   Text(
                     '${d.decidedBy.isEmpty ? 'Unbekannt' : d.decidedBy} · ${dateDe(d.decidedAt)}',
-                    style: AppText.small,
+                    style: context.smallText,
                   ),
                   if (d.note.isNotEmpty) Text(d.note, style: AppText.body),
                 ],
@@ -285,7 +287,7 @@ class _ContractDecisionDialogState extends State<_ContractDecisionDialog>
           ),
         ),
         if (fieldError('answer') case final problem?)
-          Text(problem, style: const TextStyle(color: NahbarColors.rose)),
+          Text(problem, style: TextStyle(color: context.colors.rose)),
         if (_answer == ContractAnswer.extend)
           DateField(
             key: const Key('new-contract-end'),

@@ -85,28 +85,28 @@ class _DunningPageState extends State<DunningPage> {
                 label: 'Überfällig',
                 value: euro(total),
                 icon: Icons.gavel_outlined,
-                color: NahbarColors.rose,
+                color: context.colors.rose,
                 footnote: '${overdue.length} Rechnungen',
               ),
               KpiCard(
                 label: 'Mahngebühren',
                 value: euro(fees),
                 icon: Icons.receipt_outlined,
-                color: NahbarColors.amber,
+                color: context.colors.amber,
                 footnote: '$feeText je Stufe',
               ),
               KpiCard(
                 label: 'Stufe 1 + 2',
                 value: '${level1 + level2}',
                 icon: Icons.mark_email_unread_outlined,
-                color: NahbarColors.blue,
+                color: context.colors.blue,
                 footnote: 'Erinnerung und 1. Mahnung',
               ),
               KpiCard(
                 label: 'Stufe 3',
                 value: '$level3',
                 icon: Icons.report_gmailerrorred_outlined,
-                color: NahbarColors.violet,
+                color: context.colors.violet,
                 footnote: 'Letzte Mahnung vor Übergabe',
               ),
             ],
@@ -115,26 +115,22 @@ class _DunningPageState extends State<DunningPage> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: BoxDecoration(
-              color: NahbarColors.roseSoft,
+              color: context.colors.roseSoft,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color: NahbarColors.rose.withValues(alpha: 0.2),
+                color: context.colors.rose.withValues(alpha: 0.2),
               ),
             ),
             child: Row(
               children: [
-                const Icon(
-                  Icons.info_outline,
-                  size: 18,
-                  color: NahbarColors.rose,
-                ),
+                Icon(Icons.info_outline, size: 18, color: context.colors.rose),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     'Zahlungsziel $term Tage. Überfällige Rechnungen lassen sich in drei Stufen mahnen (Erinnerung, 1. und 2. Mahnung), Gebühren: $feeText. Öffentliche Kostenträger wie Pflegekasse und Sozialamt erhalten Zahlungserinnerungen ohne Gebühren. Mahnungen werden im Audit-Trail protokolliert.',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
-                      color: Color(0xFF7A1230),
+                      color: context.colors.roseInk,
                       height: 1.4,
                     ),
                   ),
@@ -150,7 +146,7 @@ class _DunningPageState extends State<DunningPage> {
               for (final filter in _BlockFilter.values)
                 StatusChip.filter(
                   filter.label,
-                  NahbarColors.teal,
+                  context.colors.teal,
                   selected: _filter == filter,
                   onSelected: (_) => setState(() => _filter = filter),
                 ),
@@ -163,13 +159,13 @@ class _DunningPageState extends State<DunningPage> {
             tableMinWidth: 1040,
             mobileChild: _MobileDunningList(invoices: shown),
             subtitle: 'Nach Tagen überfällig sortiert',
-            action: const Row(
+            action: Row(
               children: [
-                StatusChip('Erinnerung', NahbarColors.amber),
+                StatusChip('Erinnerung', context.colors.amber),
                 SizedBox(width: 6),
-                StatusChip('1. Mahnung', NahbarColors.rose),
+                StatusChip('1. Mahnung', context.colors.rose),
                 SizedBox(width: 6),
-                StatusChip('2. Mahnung', NahbarColors.violet),
+                StatusChip('2. Mahnung', context.colors.violet),
               ],
             ),
             child: Column(
@@ -180,18 +176,21 @@ class _DunningPageState extends State<DunningPage> {
                     vertical: 9,
                   ),
                   decoration: BoxDecoration(
-                    color: NahbarColors.paper,
+                    color: context.colors.paper,
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Row(
+                  child: Row(
                     children: [
-                      Cell(Text('RECHNUNG', style: AppText.label)),
-                      Cell(Text('KUNDE', style: AppText.label), flex: 2),
-                      Cell(Text('KOSTENTRÄGER', style: AppText.label), flex: 2),
-                      Cell(Text('FÄLLIG', style: AppText.label)),
-                      Cell(Text('TAGE', style: AppText.label)),
-                      Cell(Text('BETRAG', style: AppText.label)),
-                      Cell(Text('MAHNSTUFE', style: AppText.label)),
+                      Cell(Text('RECHNUNG', style: context.labelText)),
+                      Cell(Text('KUNDE', style: context.labelText), flex: 2),
+                      Cell(
+                        Text('KOSTENTRÄGER', style: context.labelText),
+                        flex: 2,
+                      ),
+                      Cell(Text('FÄLLIG', style: context.labelText)),
+                      Cell(Text('TAGE', style: context.labelText)),
+                      Cell(Text('BETRAG', style: context.labelText)),
+                      Cell(Text('MAHNSTUFE', style: context.labelText)),
                       SizedBox(width: 130),
                     ],
                   ),
@@ -204,7 +203,7 @@ class _DunningPageState extends State<DunningPage> {
                       overdue.isEmpty
                           ? 'Keine überfälligen Rechnungen.'
                           : 'Keine Rechnung in dieser Auswahl.',
-                      style: AppText.small,
+                      style: context.smallText,
                     ),
                   ),
               ],
@@ -224,14 +223,14 @@ class _DunningPageState extends State<DunningPage> {
                         date: dateDe(item.lastSentAt!),
                         title: '${item.levelLabel} erfasst',
                         detail: '${item.clientName} · ${euro(item.openCents)}',
-                        color: _levelColor(item.level),
+                        color: _levelColor(context, item.level),
                       ),
                     if (history.isEmpty)
-                      const Padding(
+                      Padding(
                         padding: EdgeInsets.all(12),
                         child: Text(
                           'Noch keine Mahnungen erfasst.',
-                          style: AppText.small,
+                          style: context.smallText,
                         ),
                       ),
                   ],
@@ -263,9 +262,9 @@ class _DunningPageState extends State<DunningPage> {
                       icon: Icons.report_gmailerrorred_outlined,
                     ),
                     const Divider(height: 24),
-                    const Text(
+                    Text(
                       'Jede Mahnung wird mit Zeitpunkt und Gebühr am Rechnungsverlauf gespeichert. Mit der Zahlung endet das Mahnwesen.',
-                      style: AppText.small,
+                      style: context.smallText,
                     ),
                   ],
                 ),
@@ -320,11 +319,11 @@ Download _dunningCsv(List<DunningItem> items) => csvDownload('mahnliste', [
   ),
 ]);
 
-Color _levelColor(int level) => level >= 3
-    ? NahbarColors.violet
+Color _levelColor(BuildContext context, int level) => level >= 3
+    ? context.colors.violet
     : level >= 2
-    ? NahbarColors.rose
-    : NahbarColors.amber;
+    ? context.colors.rose
+    : context.colors.amber;
 
 Future<void> _startRun(BuildContext context) async {
   final messenger = ScaffoldMessenger.of(context);
@@ -354,11 +353,11 @@ class _DunningRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = _levelColor(invoice.level);
+    final color = _levelColor(context, invoice.level);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: NahbarColors.border)),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: context.colors.border)),
       ),
       child: Row(
         children: [
@@ -382,15 +381,15 @@ class _DunningRow extends StatelessWidget {
                 ),
                 Text(
                   'Fällig ${dateDe(invoice.dueDate)}',
-                  style: const TextStyle(
-                    fontSize: 10.5,
-                    color: NahbarColors.muted,
-                  ),
+                  style: TextStyle(fontSize: 10.5, color: context.colors.muted),
                 ),
                 if (invoice.blocked)
                   Padding(
                     padding: const EdgeInsets.only(top: 3),
-                    child: StatusChip(invoice.block!.label, NahbarColors.blue),
+                    child: StatusChip(
+                      invoice.block!.label,
+                      context.colors.blue,
+                    ),
                   ),
               ],
             ),
@@ -431,9 +430,9 @@ class _DunningRow extends StatelessWidget {
                 if (invoice.feesCents > 0)
                   Text(
                     '+ ${euro(invoice.feesCents)} Gebühr',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 9.5,
-                      color: NahbarColors.muted,
+                      color: context.colors.muted,
                     ),
                   ),
               ],
@@ -581,7 +580,7 @@ class _ReminderDialogState extends State<ReminderDialog> {
               const SizedBox(height: 4),
               Text(
                 'Offen: ${euro(invoice.openCents)} · ${invoice.daysOverdue} Tage überfällig',
-                style: AppText.small,
+                style: context.smallText,
               ),
               const SizedBox(height: 14),
               Text(
@@ -604,7 +603,7 @@ class _ReminderDialogState extends State<ReminderDialog> {
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: NahbarColors.sand,
+                  color: context.colors.sand,
                   borderRadius: BorderRadius.circular(9),
                 ),
                 child: Text(
@@ -620,7 +619,7 @@ class _ReminderDialogState extends State<ReminderDialog> {
                 invoice.publicPayer
                     ? 'Öffentliche Kostenträger erhalten Zahlungserinnerungen ohne Gebühren. Sie wird am Rechnungsverlauf und im Audit-Trail gespeichert.'
                     : 'Die Mahnung wird am Rechnungsverlauf und im Audit-Trail gespeichert.',
-                style: AppText.small,
+                style: context.smallText,
               ),
             ],
           ),
@@ -683,17 +682,14 @@ class _DunningEvent extends StatelessWidget {
                 ),
                 Text(
                   detail,
-                  style: const TextStyle(
-                    fontSize: 10.5,
-                    color: NahbarColors.muted,
-                  ),
+                  style: TextStyle(fontSize: 10.5, color: context.colors.muted),
                 ),
               ],
             ),
           ),
           Text(
             date,
-            style: const TextStyle(fontSize: 10, color: NahbarColors.muted),
+            style: TextStyle(fontSize: 10, color: context.colors.muted),
           ),
         ],
       ),
@@ -728,10 +724,10 @@ class _MobileDunningList extends StatelessWidget {
                     ),
                     Text(
                       '${inv.daysOverdue} Tage',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w800,
-                        color: NahbarColors.rose,
+                        color: context.colors.rose,
                       ),
                     ),
                   ],
@@ -744,13 +740,13 @@ class _MobileDunningList extends StatelessWidget {
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                Text(inv.payerLine, style: AppText.small),
+                Text(inv.payerLine, style: context.smallText),
                 if (inv.blocked)
                   Align(
                     alignment: Alignment.centerLeft,
                     child: Padding(
                       padding: const EdgeInsets.only(top: 4),
-                      child: StatusChip(inv.block!.label, NahbarColors.blue),
+                      child: StatusChip(inv.block!.label, context.colors.blue),
                     ),
                   ),
                 const SizedBox(height: 8),
@@ -768,10 +764,10 @@ class _MobileDunningList extends StatelessWidget {
                             if (inv.feesCents > 0)
                               TextSpan(
                                 text: ' + ${euro(inv.feesCents)}',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 10.5,
                                   fontWeight: FontWeight.w400,
-                                  color: NahbarColors.muted,
+                                  color: context.colors.muted,
                                 ),
                               ),
                           ],

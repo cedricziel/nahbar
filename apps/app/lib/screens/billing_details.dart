@@ -160,13 +160,16 @@ class _BillingDetailsCardState extends State<BillingDetailsCard> {
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: NahbarColors.amberSoft,
+                      color: context.colors.amberSoft,
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: const Text(
+                    child: Text(
                       'Ohne Bankverbindung können keine Rechnungen '
                       'ausgestellt werden.',
-                      style: TextStyle(fontSize: 13, color: NahbarColors.amber),
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: context.colors.amber,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 14),
@@ -227,18 +230,15 @@ class _BillingDetailsCardState extends State<BillingDetailsCard> {
                   const SizedBox(height: 10),
                   Text(
                     _failure!.message,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12.5,
-                      color: NahbarColors.rose,
+                      color: context.colors.rose,
                     ),
                   ),
                 ],
                 if (_saved) ...[
                   const SizedBox(height: 10),
-                  const Text(
-                    'Rechnungsdaten gespeichert.',
-                    style: AppText.small,
-                  ),
+                  Text('Rechnungsdaten gespeichert.', style: context.smallText),
                 ],
                 if (_canEdit) ...[
                   const SizedBox(height: 14),

@@ -21,9 +21,9 @@ class WorkDayCard extends StatelessWidget {
         return Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: context.colors.surface,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: NahbarColors.border),
+            border: Border.all(color: context.colors.border),
           ),
           child: day != null && day.open
               ? Wrap(
@@ -31,12 +31,12 @@ class WorkDayCard extends StatelessWidget {
                   runSpacing: 8,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    const Icon(Icons.timer_outlined, color: NahbarColors.teal),
+                    Icon(Icons.timer_outlined, color: context.colors.teal),
                     Text(
                       'Arbeitszeit läuft seit '
                       '${timeDe(day.startedAt)} Uhr '
                       '(${day.startOrtLabel})',
-                      style: AppText.small,
+                      style: context.smallText,
                     ),
                     AppButton.secondary(
                       label: 'Arbeitstag beenden',
@@ -56,7 +56,7 @@ class WorkDayCard extends StatelessWidget {
                           ? 'Arbeitszeit starten'
                           : 'Arbeitstag beendet um '
                                 '${timeDe(day.endedAt!)} Uhr',
-                      style: AppText.small,
+                      style: context.smallText,
                     ),
                     const SizedBox(height: 8),
                     Wrap(

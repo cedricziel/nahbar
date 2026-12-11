@@ -76,6 +76,19 @@ Color surfaceBehind(RenderObject paragraph, Color page) {
   return surface;
 }
 
+/// The fill of the chip [element] sits in. A chip paints its own background
+/// in a private render object the layer walk cannot see.
+Color? _chipFill(Element element) {
+  Color? fill;
+  element.visitAncestorElements((ancestor) {
+    final widget = ancestor.widget;
+    if (widget is! RawChip) return true;
+    fill = widget.selected ? widget.selectedColor : widget.backgroundColor;
+    return false;
+  });
+  return fill;
+}
+
 /// Icon fonts draw their glyphs from the private use area.
 bool _isIcon(String text) =>
     text.runes.every((rune) => rune >= 0xE000 && rune <= 0xF8FF);
@@ -107,7 +120,10 @@ List<LowContrastText> lowContrastTexts(
   for (final element in find.byType(RichText).evaluate()) {
     final paragraph = element.renderObject;
     if (paragraph is! RenderParagraph || !paragraph.hasSize) continue;
-    final surface = surfaceBehind(paragraph, page);
+    final chipFill = _chipFill(element);
+    final surface = chipFill != null && chipFill.a == 1
+        ? chipFill
+        : surfaceBehind(paragraph, page);
     _collect(paragraph.text, const TextStyle(), (text, color) {
       if (color == null) return;
       final shown = Color.alphaBlend(color, surface);

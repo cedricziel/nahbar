@@ -120,21 +120,21 @@ class _TravelPageState extends State<TravelPage> {
                 label: 'Gefahrene Kilometer',
                 value: '${totalKm.toStringAsFixed(1).replaceAll('.', ',')} km',
                 icon: Icons.route_outlined,
-                color: NahbarColors.teal,
+                color: context.colors.teal,
                 footnote: '${trips.length} Fahrten im Monat',
               ),
               KpiCard(
                 label: 'Erstattungsbetrag',
                 value: euro(totalCents),
                 icon: Icons.euro_outlined,
-                color: NahbarColors.green,
+                color: context.colors.green,
                 footnote: '$_rate je Kilometer',
               ),
               KpiCard(
                 label: 'Offene Freigaben',
                 value: '$openStatements',
                 icon: Icons.pending_actions_outlined,
-                color: NahbarColors.amber,
+                color: context.colors.amber,
                 footnote: 'Monatsabrechnungen',
               ),
               KpiCard(
@@ -143,7 +143,7 @@ class _TravelPageState extends State<TravelPage> {
                     ? '—'
                     : '${(totalKm / trips.length).toStringAsFixed(1).replaceAll('.', ',')} km',
                 icon: Icons.straighten_outlined,
-                color: NahbarColors.violet,
+                color: context.colors.violet,
               ),
             ],
           ),
@@ -151,27 +151,27 @@ class _TravelPageState extends State<TravelPage> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: BoxDecoration(
-              color: NahbarColors.tealSoft,
+              color: context.colors.tealSoft,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color: NahbarColors.teal.withValues(alpha: 0.2),
+                color: context.colors.teal.withValues(alpha: 0.2),
               ),
             ),
-            child: const Row(
+            child: Row(
               children: [
-                Icon(Icons.lock_outline, size: 18, color: NahbarColors.teal),
+                Icon(Icons.lock_outline, size: 18, color: context.colors.teal),
                 SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     'Geotagging nur bei Check-in und Check-out. Rohkoordinaten werden 90 Tage nach Freigabe gelöscht; Fahrtkosten erscheinen nicht auf Kundenrechnungen.',
                     style: TextStyle(
                       fontSize: 12,
-                      color: Color(0xFF0B4F49),
+                      color: context.colors.tealInk,
                       height: 1.4,
                     ),
                   ),
                 ),
-                StatusChip('DSGVO', NahbarColors.teal),
+                StatusChip('DSGVO', context.colors.teal),
               ],
             ),
           ),
@@ -185,11 +185,11 @@ class _TravelPageState extends State<TravelPage> {
                 'Automatisch aus Check-in/Check-out und Routing ermittelt',
             action: Row(
               children: [
-                const StatusChip('Routing', NahbarColors.teal),
+                StatusChip('Routing', context.colors.teal),
                 const SizedBox(width: 6),
-                const StatusChip('Schätzung', NahbarColors.amber),
+                StatusChip('Schätzung', context.colors.amber),
                 const SizedBox(width: 6),
-                const StatusChip('Unvollständig', NahbarColors.rose),
+                StatusChip('Unvollständig', context.colors.rose),
               ],
             ),
             child: Column(
@@ -200,22 +200,22 @@ class _TravelPageState extends State<TravelPage> {
                     vertical: 9,
                   ),
                   decoration: BoxDecoration(
-                    color: NahbarColors.paper,
+                    color: context.colors.paper,
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Row(
                     children: [
-                      const Cell(
-                        Text('MITARBEITER', style: AppText.label),
+                      Cell(
+                        Text('MITARBEITER', style: context.labelText),
                         flex: 2,
                       ),
-                      const Cell(Text('DATUM', style: AppText.label)),
-                      const Cell(Text('VON', style: AppText.label), flex: 2),
-                      const Cell(Text('NACH', style: AppText.label), flex: 2),
-                      const Cell(Text('KM', style: AppText.label)),
-                      const Cell(Text('BETRAG', style: AppText.label)),
-                      const Cell(Text('QUELLE', style: AppText.label)),
-                      const Cell(Text('STATUS', style: AppText.label)),
+                      Cell(Text('DATUM', style: context.labelText)),
+                      Cell(Text('VON', style: context.labelText), flex: 2),
+                      Cell(Text('NACH', style: context.labelText), flex: 2),
+                      Cell(Text('KM', style: context.labelText)),
+                      Cell(Text('BETRAG', style: context.labelText)),
+                      Cell(Text('QUELLE', style: context.labelText)),
+                      Cell(Text('STATUS', style: context.labelText)),
                       if (_state.can('fahrten.korrigieren'))
                         const SizedBox(width: _correctWidth),
                     ],
@@ -223,11 +223,11 @@ class _TravelPageState extends State<TravelPage> {
                 ),
                 for (final t in trips) _TripRow(trip: t, state: _state),
                 if (trips.isEmpty)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.all(20),
                     child: Text(
                       'Keine Fahrten in diesem Monat.',
-                      style: AppText.small,
+                      style: context.smallText,
                     ),
                   ),
               ],
@@ -331,14 +331,14 @@ class _TripRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final sourceColor = trip.source == 'routing'
-        ? NahbarColors.teal
+        ? context.colors.teal
         : trip.status == 'incomplete'
-        ? NahbarColors.rose
-        : NahbarColors.amber;
+        ? context.colors.rose
+        : context.colors.amber;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: NahbarColors.border)),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: context.colors.border)),
       ),
       child: Row(
         children: [
@@ -390,8 +390,8 @@ class _TripRow extends StatelessWidget {
             StatusChip(
               trip.status == 'complete' ? 'Vollständig' : 'Prüfen',
               trip.status == 'complete'
-                  ? NahbarColors.green
-                  : NahbarColors.rose,
+                  ? context.colors.green
+                  : context.colors.rose,
             ),
           ),
           if (state.can('fahrten.korrigieren'))
@@ -408,17 +408,17 @@ class _TripRow extends StatelessWidget {
   }
 }
 
-Color _statusColor(String status) => switch (status) {
-  'approved' => NahbarColors.green,
-  'submitted' => NahbarColors.amber,
-  'rejected' => NahbarColors.rose,
-  _ => NahbarColors.blue,
+Color _statusColor(BuildContext context, String status) => switch (status) {
+  'approved' => context.colors.green,
+  'submitted' => context.colors.amber,
+  'rejected' => context.colors.rose,
+  _ => context.colors.blue,
 };
 
-Color _signatureColor(String state) => switch (state) {
-  'open' => NahbarColors.amber,
-  'signed' => NahbarColors.green,
-  _ => NahbarColors.muted,
+Color _signatureColor(BuildContext context, String state) => switch (state) {
+  'open' => context.colors.amber,
+  'signed' => context.colors.green,
+  _ => context.colors.muted,
 };
 
 String _kmText(double km) => '${km.toStringAsFixed(1).replaceAll('.', ',')} km';
@@ -469,7 +469,7 @@ class _StatementTable extends StatelessWidget {
             children: [
               Avatar(
                 initials: initials(names.first, names.last),
-                color: _statusColor(s.status),
+                color: _statusColor(context, s.status),
               ),
               const SizedBox(width: AppSpacing.sm),
               Flexible(child: EllipsisText(s.employeeName)),
@@ -515,7 +515,8 @@ class _StatementTable extends StatelessWidget {
           'approved': 'Genehmigt',
           'rejected': 'Abgelehnt',
         },
-        cell: (context, s) => StatusChip(s.statusLabel, _statusColor(s.status)),
+        cell: (context, s) =>
+            StatusChip(s.statusLabel, _statusColor(context, s.status)),
       ),
       NahbarTableColumn(
         id: 'signature',
@@ -528,8 +529,11 @@ class _StatementTable extends StatelessWidget {
           'signed': 'Unterschrieben',
         },
         cell: (context, s) => s.signatureState == 'not_required'
-            ? const Text('—', style: AppText.small)
-            : StatusChip(s.signatureLabel, _signatureColor(s.signatureState)),
+            ? Text('—', style: context.smallText)
+            : StatusChip(
+                s.signatureLabel,
+                _signatureColor(context, s.signatureState),
+              ),
       ),
       NahbarTableColumn.actions(
         width: 216,
@@ -627,7 +631,7 @@ class _StatementActions extends StatelessWidget {
             busy: busy,
           ),
         if (statement.status == 'rejected' && statement.note.isNotEmpty)
-          Text('Abgelehnt: ${statement.note}', style: AppText.small),
+          Text('Abgelehnt: ${statement.note}', style: context.smallText),
       ],
     );
   }
@@ -722,7 +726,7 @@ class _MobileTripList extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    Text(dateShort(t.date), style: AppText.small),
+                    Text(dateShort(t.date), style: context.smallText),
                   ],
                 ),
                 const SizedBox(height: 6),
@@ -755,8 +759,8 @@ class _MobileTripList extends StatelessWidget {
                     StatusChip(
                       _sourceLabel(t),
                       t.source == 'routing'
-                          ? NahbarColors.teal
-                          : NahbarColors.amber,
+                          ? context.colors.teal
+                          : context.colors.amber,
                     ),
                     if (state.can('fahrten.korrigieren'))
                       AppButton.tertiary(

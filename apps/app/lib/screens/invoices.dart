@@ -221,7 +221,7 @@ class _InvoicesPageState extends State<InvoicesPage> {
             ])
               StatusChip.filter(
                 label,
-                NahbarColors.teal,
+                context.colors.teal,
                 selected: _filter == value,
                 onSelected: (_) => setState(() => _filter = value),
               ),
@@ -269,7 +269,7 @@ class _InvoicesPageState extends State<InvoicesPage> {
             ],
           ),
           const SizedBox(height: 18),
-          _invoiceStats(scoped),
+          _invoiceStats(context, scoped),
           const SizedBox(height: AppSpacing.lg),
         ],
       ),
@@ -316,7 +316,7 @@ class _InvoicesPageState extends State<InvoicesPage> {
       label: 'Fällig am',
       width: 116,
       cell: (_, i) => i.dueDate == null
-          ? const Text('—', style: AppText.small)
+          ? Text('—', style: context.smallText)
           : Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -324,7 +324,7 @@ class _InvoicesPageState extends State<InvoicesPage> {
                 if (i.dueDateMoved)
                   EllipsisText(
                     'ursprünglich ${dateDe(i.originalDueDate!)}',
-                    style: AppText.small,
+                    style: context.smallText,
                   ),
               ],
             ),
@@ -356,20 +356,20 @@ class _InvoicesPageState extends State<InvoicesPage> {
             tooltip: 'Rechnung als PDF laden',
             onPressed: () =>
                 downloadInvoicePdf(context, invoice.id, state: _state),
-            icon: const Icon(
+            icon: Icon(
               Icons.picture_as_pdf_outlined,
               size: 17,
-              color: NahbarColors.muted,
+              color: context.colors.muted,
             ),
             visualDensity: VisualDensity.compact,
           ),
           IconButton(
             tooltip: 'Rechnung öffnen',
             onPressed: () => _openInvoice(context, invoice),
-            icon: const Icon(
+            icon: Icon(
               Icons.chevron_right,
               size: AppIconSize.md,
-              color: NahbarColors.muted,
+              color: context.colors.muted,
             ),
             visualDensity: VisualDensity.compact,
           ),
@@ -390,7 +390,7 @@ void _openInvoice(BuildContext context, Invoice invoice) =>
 int _invoiceTotal(Iterable<Invoice> invoices) =>
     invoices.fold(0, (total, invoice) => total + invoice.totalCents);
 
-Widget _invoiceStats(List<Invoice> scoped) {
+Widget _invoiceStats(BuildContext context, List<Invoice> scoped) {
   final open = scoped.where((i) => i.status == 'issued');
   final paid = scoped.where((i) => i.status == 'paid');
   final drafts = scoped.where((i) => i.status == 'draft').length;
@@ -400,21 +400,21 @@ Widget _invoiceStats(List<Invoice> scoped) {
         label: 'Offen',
         value: euro(_invoiceTotal(open)),
         icon: Icons.pending_outlined,
-        color: NahbarColors.amber,
+        color: context.colors.amber,
         footnote: '${open.length} Rechnungen',
       ),
       KpiCard(
         label: 'Bezahlt',
         value: euro(_invoiceTotal(paid)),
         icon: Icons.check_circle_outline,
-        color: NahbarColors.green,
+        color: context.colors.green,
         footnote: 'Im laufenden Monat',
       ),
       KpiCard(
         label: 'Entwürfe',
         value: '$drafts',
         icon: Icons.edit_note_outlined,
-        color: NahbarColors.blue,
+        color: context.colors.blue,
         footnote: 'Noch nicht ausgestellt',
       ),
       KpiCard(
@@ -423,7 +423,7 @@ Widget _invoiceStats(List<Invoice> scoped) {
           scoped.isEmpty ? 0 : _invoiceTotal(scoped) ~/ scoped.length,
         ),
         icon: Icons.calculate_outlined,
-        color: NahbarColors.violet,
+        color: context.colors.violet,
       ),
     ],
   );
@@ -468,6 +468,31 @@ Future<bool> downloadInvoicePdf(
   context,
   () => (state ?? appState).download('/invoices/$invoiceId/$file'),
 );
+
+final _paperTheme = buildNahbarTheme();
+
+/// The invoice preview: paper in both themes, like the PDF it previews.
+class _PaperSheet extends StatelessWidget {
+  const _PaperSheet({required this.builder});
+
+  final WidgetBuilder builder;
+
+  @override
+  Widget build(BuildContext context) => Theme(
+    data: _paperTheme,
+    child: Builder(
+      builder: (context) => Container(
+        padding: const EdgeInsets.all(28),
+        decoration: BoxDecoration(
+          color: SignaturePalette.paper,
+          borderRadius: AppRadius.xl,
+          border: Border.all(color: context.colors.border),
+        ),
+        child: builder(context),
+      ),
+    ),
+  );
+}
 
 class InvoiceDetailPage extends StatefulWidget {
   const InvoiceDetailPage({super.key, required this.invoiceId, this.state});
@@ -558,7 +583,7 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
     final canCancel = idle && _state.can('rechnungen.stornieren');
     final more = idle ? _moreActions(inv) : const [];
     return Scaffold(
-      backgroundColor: NahbarColors.sand,
+      backgroundColor: context.colors.sand,
       body: Column(
         children: [
           PageHeader.detail(
@@ -709,14 +734,8 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                           ),
                         ResponsiveTable(
                           minWidth: 720,
-                          child: Container(
-                            padding: const EdgeInsets.all(28),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: AppRadius.xl,
-                              border: Border.all(color: NahbarColors.border),
-                            ),
-                            child: Column(
+                          child: _PaperSheet(
+                            builder: (context) => Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Row(
@@ -727,8 +746,8 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                                         crossAxisAlignment:
                                             CrossAxisAlignment.start,
                                         children: [
-                                          const NahbarMark(
-                                            color: NahbarColors.teal,
+                                          NahbarMark(
+                                            color: context.colors.teal,
                                           ),
                                           const SizedBox(height: AppSpacing.md),
                                           Text(
@@ -739,14 +758,14 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                                             ),
                                           ),
                                           if (!_state.connected)
-                                            const Text(
+                                            Text(
                                               'Aachener Straße 12 · 40223 Düsseldorf',
-                                              style: AppText.small,
+                                              style: context.smallText,
                                             ),
                                           if (!_state.connected)
-                                            const Text(
+                                            Text(
                                               'Steuernummer 123/456/789 · IK 123456789',
-                                              style: AppText.small,
+                                              style: context.smallText,
                                             ),
                                         ],
                                       ),
@@ -764,17 +783,17 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                                         ),
                                         Text(
                                           'Datum: ${dateDe(inv.issuedAt ?? DateTime.now())}',
-                                          style: AppText.small,
+                                          style: context.smallText,
                                         ),
                                         Text(
                                           'Leistungszeitraum: ${dateRangeDe(inv.periodStart, inv.periodEnd)}',
-                                          style: AppText.small,
+                                          style: context.smallText,
                                         ),
                                         if (inv.dueDate != null)
                                           Text(
                                             'Fällig am ${inv.dueLabel}',
                                             key: const Key('invoice-due'),
-                                            style: AppText.small,
+                                            style: context.smallText,
                                           ),
                                         if (inv.contractBasis.isNotEmpty)
                                           Column(
@@ -784,16 +803,18 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                                             crossAxisAlignment:
                                                 CrossAxisAlignment.end,
                                             children: [
-                                              const Text(
+                                              Text(
                                                 'Vertragsgrundlage',
-                                                style: AppText.small,
+                                                style: context.smallText,
                                               ),
                                               Text(
                                                 inv.contractBasis.join(', '),
                                                 textAlign: TextAlign.end,
-                                                style: AppText.small.copyWith(
-                                                  fontWeight: FontWeight.w700,
-                                                ),
+                                                style: context.smallText
+                                                    .copyWith(
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                    ),
                                               ),
                                             ],
                                           ),
@@ -805,16 +826,16 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                                 Container(
                                   padding: const EdgeInsets.all(14),
                                   decoration: BoxDecoration(
-                                    color: NahbarColors.paper,
+                                    color: context.colors.paper,
                                     borderRadius: AppRadius.md,
                                   ),
                                   child: Column(
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                      const Text(
+                                      Text(
                                         'Rechnungsempfänger',
-                                        style: AppText.label,
+                                        style: context.labelText,
                                       ),
                                       const SizedBox(height: AppSpacing.xs),
                                       Text(
@@ -826,7 +847,7 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                                       ),
                                       Text(
                                         '${inv.clientName} · Abtretungserklärung liegt vor',
-                                        style: AppText.small,
+                                        style: context.smallText,
                                       ),
                                       for (final contact in _authorizedContacts(
                                         inv,
@@ -835,7 +856,7 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                                           'Empfangsberechtigt: ${contact.name}'
                                           '${contact.relation.isEmpty ? '' : ' (${contact.relation})'}',
                                           key: Key('recipient-${contact.name}'),
-                                          style: AppText.small,
+                                          style: context.smallText,
                                         ),
                                     ],
                                   ),
@@ -847,17 +868,17 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                                     vertical: AppSpacing.sm,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: NahbarColors.tealDark,
+                                    color: context.colors.sidebar,
                                     borderRadius: AppRadius.sm,
                                   ),
-                                  child: const Row(
+                                  child: Row(
                                     children: [
                                       Expanded(
                                         flex: 4,
                                         child: Text(
                                           'LEISTUNG',
                                           style: TextStyle(
-                                            color: Colors.white70,
+                                            color: context.colors.onSidebar,
                                             fontSize: 10,
                                             fontWeight: FontWeight.w700,
                                           ),
@@ -868,7 +889,7 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                                         child: Text(
                                           'MENGE',
                                           style: TextStyle(
-                                            color: Colors.white70,
+                                            color: context.colors.onSidebar,
                                             fontSize: 10,
                                             fontWeight: FontWeight.w700,
                                           ),
@@ -879,7 +900,7 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                                         child: Text(
                                           'EINZELPREIS',
                                           style: TextStyle(
-                                            color: Colors.white70,
+                                            color: context.colors.onSidebar,
                                             fontSize: 10,
                                             fontWeight: FontWeight.w700,
                                           ),
@@ -891,7 +912,7 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                                           'BETRAG',
                                           textAlign: TextAlign.right,
                                           style: TextStyle(
-                                            color: Colors.white70,
+                                            color: context.colors.onSidebar,
                                             fontSize: 10,
                                             fontWeight: FontWeight.w700,
                                           ),
@@ -906,10 +927,10 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                                       horizontal: AppSpacing.md,
                                       vertical: 11,
                                     ),
-                                    decoration: const BoxDecoration(
+                                    decoration: BoxDecoration(
                                       border: Border(
                                         bottom: BorderSide(
-                                          color: NahbarColors.border,
+                                          color: context.colors.border,
                                         ),
                                       ),
                                     ),
@@ -968,9 +989,9 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                                         children: [
                                           Row(
                                             children: [
-                                              const Text(
+                                              Text(
                                                 'Nettobetrag',
-                                                style: AppText.small,
+                                                style: context.smallText,
                                               ),
                                               const Spacer(),
                                               Text(
@@ -985,9 +1006,9 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                                           const SizedBox(height: 6),
                                           Row(
                                             children: [
-                                              const Text(
+                                              Text(
                                                 'Umsatzsteuer',
-                                                style: AppText.small,
+                                                style: context.smallText,
                                               ),
                                               const Spacer(),
                                               Text(
@@ -1012,10 +1033,10 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                                               const Spacer(),
                                               Text(
                                                 euro(inv.totalCents),
-                                                style: const TextStyle(
+                                                style: TextStyle(
                                                   fontSize: 17,
                                                   fontWeight: FontWeight.w800,
-                                                  color: NahbarColors.teal,
+                                                  color: context.colors.teal,
                                                 ),
                                               ),
                                             ],
@@ -1031,7 +1052,7 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                                   '${(inv.originalDueDate ?? inv.dueDate) == null ? '' : ' Zahlungsziel: ${dateDe((inv.originalDueDate ?? inv.dueDate)!)}.'}',
                                   style: TextStyle(
                                     fontSize: 10.5,
-                                    color: NahbarColors.muted,
+                                    color: context.colors.muted,
                                     height: 1.45,
                                   ),
                                 ),
@@ -1107,10 +1128,10 @@ class _CancelInvoiceDialogState extends State<_CancelInvoiceDialog> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        Text(
           'Die Rechnung bleibt erhalten; es entsteht eine Stornorechnung '
           'mit negativem Betrag. Die Einsätze werden wieder abrechenbar.',
-          style: AppText.small,
+          style: context.smallText,
         ),
         const SizedBox(height: AppSpacing.md),
         TextField(
@@ -1144,7 +1165,7 @@ class _TimelineStep extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = done ? NahbarColors.teal : NahbarColors.border;
+    final color = done ? context.colors.teal : context.colors.border;
     return Expanded(
       child: Row(
         children: [
@@ -1152,12 +1173,12 @@ class _TimelineStep extends StatelessWidget {
             width: 24,
             height: 24,
             decoration: BoxDecoration(
-              color: done ? color : Colors.white,
+              color: done ? color : context.colors.surface,
               shape: BoxShape.circle,
               border: Border.all(color: color, width: 2),
             ),
             child: done
-                ? const Icon(Icons.check, size: 14, color: Colors.white)
+                ? Icon(Icons.check, size: 14, color: context.colors.onAccent)
                 : null,
           ),
           const SizedBox(width: AppSpacing.sm),
@@ -1169,7 +1190,7 @@ class _TimelineStep extends StatelessWidget {
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-                color: done ? NahbarColors.ink : NahbarColors.muted,
+                color: done ? context.colors.ink : context.colors.muted,
               ),
             ),
           ),
@@ -1178,8 +1199,8 @@ class _TimelineStep extends StatelessWidget {
             child: Container(
               height: 2,
               color: done
-                  ? NahbarColors.teal.withValues(alpha: 0.25)
-                  : NahbarColors.border,
+                  ? context.colors.teal.withValues(alpha: 0.25)
+                  : context.colors.border,
             ),
           ),
         ],

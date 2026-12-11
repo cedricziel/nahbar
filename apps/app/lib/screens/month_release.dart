@@ -157,9 +157,9 @@ class _MonthReleasePageState extends State<MonthReleasePage> {
         title: 'Stand',
         subtitle: monthDe(_month),
         action: overview.locked
-            ? const StatusChip(
+            ? StatusChip(
                 'Freigegeben',
-                NahbarColors.green,
+                context.colors.green,
                 key: Key('month-locked'),
               )
             : null,
@@ -181,9 +181,9 @@ class _MonthReleasePageState extends State<MonthReleasePage> {
             ),
             if (overview.locked) ...[
               const SizedBox(height: 8),
-              const Text(
+              Text(
                 'Der Monat ist gesperrt. Änderungen sind nur mit Begründung möglich und stehen im Änderungsprotokoll.',
-                style: AppText.small,
+                style: context.smallText,
               ),
             ],
           ],
@@ -207,7 +207,7 @@ class _MonthReleasePageState extends State<MonthReleasePage> {
                   padding: const EdgeInsets.only(top: 10),
                   child: Text(
                     'und ${open.length - _listed} weitere',
-                    style: AppText.small,
+                    style: context.smallText,
                   ),
                 ),
             ],
@@ -240,8 +240,8 @@ class _OpenVisitRow extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     key: Key('open-${visit.visitId}'),
     padding: const EdgeInsets.symmetric(vertical: 10),
-    decoration: const BoxDecoration(
-      border: Border(bottom: BorderSide(color: NahbarColors.border)),
+    decoration: BoxDecoration(
+      border: Border(bottom: BorderSide(color: context.colors.border)),
     ),
     child: Wrap(
       spacing: 12,
@@ -251,11 +251,11 @@ class _OpenVisitRow extends StatelessWidget {
         Text(visit.clientName, style: AppText.h3),
         Text(
           '${dateDe(visit.plannedStart)} · ${timeDe(visit.plannedStart)}',
-          style: AppText.small,
+          style: context.smallText,
         ),
         StatusChip(
           visit.notCompleted ? 'Nicht abgeschlossen' : 'Nicht geprüft',
-          visit.notCompleted ? NahbarColors.blue : NahbarColors.amber,
+          visit.notCompleted ? context.colors.blue : context.colors.amber,
         ),
       ],
     ),
