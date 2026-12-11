@@ -83,9 +83,7 @@ Color? _chipFill(Element element) {
   element.visitAncestorElements((ancestor) {
     final widget = ancestor.widget;
     if (widget is! RawChip) return true;
-    fill = (widget.selected ?? false)
-        ? widget.selectedColor
-        : widget.backgroundColor;
+    fill = widget.selected ? widget.selectedColor : widget.backgroundColor;
     return false;
   });
   return fill;
