@@ -130,6 +130,9 @@ func Run(ctx context.Context, pool *pgxpool.Pool) (seeded bool, err error) {
 			if err := backfillClientUsers(ctx, tx); err != nil {
 				return err
 			}
+			if err := backfillMonthStarts(ctx, tx); err != nil {
+				return err
+			}
 			return backfillPlanningDemo(ctx, tx)
 		}
 
@@ -874,4 +877,32 @@ func round1(v float64) float64 {
 func ascii(s string) string {
 	replacer := strings.NewReplacer("ä", "ae", "ö", "oe", "ü", "ue", "Ä", "Ae", "Ö", "Oe", "Ü", "Ue", "ß", "ss")
 	return replacer.Replace(s)
+}
+
+// backfillMonthStarts moves the demo periods of an earlier seed one day
+// forward. That seed passed local midnight of the first day to a DATE column
+// as UTC, so the November invoices ran from 31 October and the household
+// agreement started on 31 October. A row counts as shifted when the day after
+// its start is the first of a month and its start is not.
+func backfillMonthStarts(ctx context.Context, q querier) error {
+	for _, stmt := range []string{
+		`UPDATE invoices SET period_start=period_start+1, period_end=period_end+1
+		 WHERE tenant_id IN (SELECT id FROM tenants WHERE slug = ANY($1))
+		   AND period_start+1 = date_trunc('month', period_start+1)::date
+		   AND period_start <> date_trunc('month', period_start)::date`,
+		`UPDATE travel_statements SET period_start=period_start+1, period_end=period_end+1
+		 WHERE tenant_id IN (SELECT id FROM tenants WHERE slug = ANY($1))
+		   AND period_start+1 = date_trunc('month', period_start+1)::date
+		   AND period_start <> date_trunc('month', period_start)::date`,
+		`UPDATE client_addon_prices SET valid_from=valid_from+1
+		 WHERE tenant_id IN (SELECT id FROM tenants WHERE slug = ANY($1))
+		   AND note LIKE 'Gleicher Haushalt wie%'
+		   AND valid_from+1 = date_trunc('month', valid_from+1)::date
+		   AND valid_from <> date_trunc('month', valid_from)::date`,
+	} {
+		if _, err := q.Exec(ctx, stmt, demoSlugs()); err != nil {
+			return fmt.Errorf("backfill month starts: %w", err)
+		}
+	}
+	return nil
 }
