@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:nahbar/app_state.dart';
 import 'package:nahbar/download.dart';
-import 'package:nahbar/models.dart';
 import 'package:nahbar/nahbar_table.dart';
 import 'package:nahbar/screens/termine.dart';
 import 'package:nahbar/theme.dart';
