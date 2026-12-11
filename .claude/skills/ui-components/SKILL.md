@@ -37,7 +37,7 @@ and consolidate any copy into the shared implementation.
 | `PageHeader`                                       | `widgets.dart`       | Page title, subtitle, actions row; every page starts with it |
 | `SectionCard`                                      | `widgets.dart`       | Titled card with optional action; groups content             |
 | `ResponsiveTable`                                  | `widgets.dart`       | Horizontal scroll below a minimum width                      |
-| `NahbarTable` / `NahbarTableColumn`                 | `nahbar_table.dart`  | Sortable tables with filters, sticky summary, paging and CSV; set `group` on neighbouring columns for a heading band over them (narrow layouts prefix the label with it) |
+| `NahbarTable` / `NahbarTableColumn`                 | `nahbar_table.dart`  | Sortable tables with filters, paging and CSV; the summary closes the card (bottom border and corners, pinned while rows scroll under it, below the last row of a short list; with a `footer` it ends the card in the scrolling content and the footer follows below the card); a `NahbarTableColumn.summary` puts a total under its column on wide layouts; set `group` on neighbouring columns for a heading band over them (narrow layouts prefix the label with it) |
 | `Cell`                                            | `widgets.dart`       | Flexible cell used by legacy layouts                         |
 | `MobileCard`                                       | `widgets.dart`       | List row for narrow layouts                                  |
 | `KpiCard` / `KpiDelta` / `KpiLayout` / `KpiDirection` | `kpi.dart`          | One statistic. `icon` and `color` are optional (no icon, no tile); `KpiLayout.stacked` puts the tile above the value, `KpiLayout.compact` beside it with a smaller number (the grid picks it below the compact width); `info` adds an info icon with a tooltip behind the label; `delta` is a typed `KpiDelta` (text, `KpiDirection` up/down/flat, `goodWhenUp`, optional `comparison` as tooltip; green when good, rose when bad, muted when flat); `footnote`, `warning` tints it as a warning and `onTap` makes it a link |
@@ -138,8 +138,13 @@ A table is done when it has the following features.
   a visible indicator, stable sort, and sorting applied to the filtered set.
   Action columns are not sortable.
 - **A summary row at the bottom.** Counts and sums over the _currently filtered_
-  rows, labelled (e.g. „Summe“, „Gesamt“). With endless scrolling it stays
-  visible as a footer instead of scrolling away.
+  rows, labelled (e.g. „Summe“, „Gesamt“). It is the closing row of the table
+  card: same width and edges as the card, the cells' inset, the card's bottom
+  border and corners. With endless scrolling it stays pinned at the bottom of
+  the card instead of scrolling away. Give columns a `summary` to put each
+  total under its column; the table-level `summary` list stays for narrow
+  layouts. `footer` content goes below the card, never between rows and
+  summary.
 - **Endless scrolling or paging for long lists.** Load the next page near the
   bottom, keep filters and sort stable, and never render hundreds of rows at
   once. A page size around 50 is a good default. If the API supports it, page
