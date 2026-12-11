@@ -197,7 +197,7 @@ class _VacationPageState extends State<VacationPage> {
   }
 
   Widget _yearView() => SingleChildScrollView(
-    padding: const EdgeInsets.all(AppSpacing.xl),
+    padding: context.pagePadding,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -265,7 +265,7 @@ class _VacationPageState extends State<VacationPage> {
       ..sort((a, b) => a.start.compareTo(b.start));
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
+      padding: context.pagePadding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

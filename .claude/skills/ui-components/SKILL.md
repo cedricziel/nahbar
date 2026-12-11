@@ -34,7 +34,7 @@ and consolidate any copy into the shared implementation.
 
 | Component                                          | Home                 | What it is for                                               |
 | -------------------------------------------------- | -------------------- | ------------------------------------------------------------ |
-| `PageHeader`                                       | `widgets.dart`       | Page title, subtitle, actions row; every page starts with it |
+| `PageHeader`                                       | `widgets.dart`       | The page's one title, subtitle and actions row; every page starts with it. The top bar never repeats the title |
 | `SectionCard`                                      | `widgets.dart`       | Titled card with optional action; groups content             |
 | `ResponsiveTable`                                  | `widgets.dart`       | Horizontal scroll below a minimum width                      |
 | `NahbarTable` / `NahbarTableColumn`                 | `nahbar_table.dart`  | Sortable tables with filters, sticky summary, paging and CSV; set `group` on neighbouring columns for a heading band over them (narrow layouts prefix the label with it) |
@@ -118,6 +118,24 @@ inherit their size where the theme already sets it. When touching a widget,
 replace its matching literals with tokens of the same value. Keep existing
 off-scale values until a visual change calls for adjusting them.
 
+**Page gutter.** Every office page insets its content by `context.pagePadding`
+(`PageInsets` in `theme.dart`): 24 px, 16 px below `compactWidth` (600). Hand it
+to the page's outer `SingleChildScrollView`/`ListView`, never write `24`, `16` or
+`AppSpacing.xl` there. `NahbarTable` reads the same `context.pageGutter`, so a
+table page lines up with every other page. The lint rule „hand-set page
+gutters“ fails on the literal form.
+
+**One title.** `PageHeader` is the only place a page's title appears. The top bar
+(`AdminShell`) carries global controls and a muted breadcrumb
+(`NavEntry.breadcrumb`, „Abrechnung › Rechnungen“); do not add the page title,
+a subtitle or a page-local heading row to it. A page that has no `PageHeader`
+(the assistant, detail pages) brings its own heading.
+
+**Button text.** A button's `textStyle` replaces the default instead of merging
+into it, so derive it from the theme (`textTheme.labelLarge?.copyWith(…)`), never
+a bare `TextStyle(…)`; it would render in the platform font. The lint rule „bare
+button text styles“ has a budget of zero.
+
 The design-system lint counts numeric literals in `EdgeInsets.all`,
 `BorderRadius.circular`, and the `size` argument of `Icon` across `lib/`.
 Lower the corresponding budget when you remove a literal.
@@ -198,3 +216,4 @@ specialised calendar control. Details are in `docs/oberflaeche.md`.
 - [ ] Are loading, empty and error states covered?
 - [ ] 320 px and 1280 px tests exist and pass?
 - [ ] Did the design-system budgets stay the same or shrink?
+- [ ] Does the page pad with `context.pagePadding` and show its title only in `PageHeader`?

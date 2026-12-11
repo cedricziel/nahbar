@@ -410,6 +410,16 @@ extension NahbarPaletteContext on BuildContext {
   NahbarPalette get colors => Theme.of(this).extension<NahbarPalette>()!;
 }
 
+extension PageInsets on BuildContext {
+  /// The gutter every office page shares: [AppSpacing.xl] from [compactWidth]
+  /// up, [AppSpacing.lg] below it, so the left edge never jumps between pages.
+  double get pageGutter =>
+      MediaQuery.widthOf(this) < compactWidth ? AppSpacing.lg : AppSpacing.xl;
+
+  /// [pageGutter] on all four sides, the padding of a page's scroll view.
+  EdgeInsets get pagePadding => EdgeInsets.all(pageGutter);
+}
+
 /// Padding and gaps in logical pixels.
 abstract final class AppSpacing {
   static const xs = 4.0;

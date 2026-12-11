@@ -177,10 +177,32 @@ const _rules = [
     ['lib/theme.dart'],
   ),
   _Rule(
+    'bare button text styles',
+    r'\btextStyle:\s*(?:const\s+)?TextStyle\(',
+    'textTheme.labelLarge?.copyWith(...): a button replaces its text style, so '
+        'a bare TextStyle drops the family and renders in the platform font',
+    0,
+    [],
+  ),
+  _Rule(
+    'hand-set page gutters',
+    r'\b(?:SingleChildScrollView|ListView)\(\s*padding:\s*(?:const\s+)?'
+        r'EdgeInsets\.all\(\s*(?:24|16|AppSpacing\.(?:xl|lg))\s*\)',
+    'context.pagePadding from theme.dart, so every office page shares one '
+        'gutter (the field app, sign-in and customer views have their own)',
+    0,
+    [
+      'lib/screens/field.dart',
+      'lib/screens/sync_conflicts.dart',
+      'lib/screens/password.dart',
+      'lib/screens/client_home.dart',
+    ],
+  ),
+  _Rule(
     'inline font sizes',
     r'fontSize:',
     'an AppText style from theme.dart',
-    262,
+    261,
     ['lib/theme.dart'],
   ),
   _Rule(
@@ -195,7 +217,7 @@ const _rules = [
     r'\bEdgeInsets\s*\.\s*all\s*\(\s*'
         '$_numericArgument',
     'an AppSpacing token from theme.dart',
-    80,
+    67,
     [],
   ),
   _Rule(

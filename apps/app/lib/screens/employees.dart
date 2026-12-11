@@ -586,7 +586,7 @@ class EmployeeDetailPage extends StatelessWidget {
               entity: 'employee',
               entityId: e.id,
               overview: SingleChildScrollView(
-                padding: const EdgeInsets.all(AppSpacing.xl),
+                padding: context.pagePadding,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [

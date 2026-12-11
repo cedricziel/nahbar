@@ -111,7 +111,7 @@ class _BillingRunPageState extends State<BillingRunPage> {
   Widget build(BuildContext context) {
     final groups = _groups;
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
+      padding: context.pagePadding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

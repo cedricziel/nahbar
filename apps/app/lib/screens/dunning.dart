@@ -54,7 +54,7 @@ class _DunningPageState extends State<DunningPage> {
             .toList();
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
+      padding: context.pagePadding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

@@ -55,7 +55,7 @@ class HistoryTabs extends StatelessWidget {
               children: [
                 overview,
                 SingleChildScrollView(
-                  padding: const EdgeInsets.all(24),
+                  padding: context.pagePadding,
                   child: EntityHistoryView(
                     entity: entity,
                     entityId: entityId,

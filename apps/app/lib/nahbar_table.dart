@@ -468,7 +468,7 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final compact = constraints.maxWidth < widget.minTableWidth;
-        final padding = compact ? AppSpacing.lg : AppSpacing.xl;
+        final padding = context.pageGutter;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
