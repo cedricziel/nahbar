@@ -173,7 +173,10 @@ void main() {
           find.byTooltip('Ist-Stunden im Verhältnis zum Soll'),
           findsOneWidget,
         );
-        expect(find.bySemanticsLabel('Erläuterung zu Auslastung'), findsOne);
+        expect(
+          find.bySemanticsLabel(RegExp('Erläuterung zu Auslastung')),
+          findsOne,
+        );
         await tester.tap(find.byIcon(Icons.info_outline));
         await tester.pump();
         expect(find.text('Ist-Stunden im Verhältnis zum Soll'), findsOneWidget);

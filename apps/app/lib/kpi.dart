@@ -105,7 +105,7 @@ class KpiCard extends StatelessWidget {
         KpiLayout.compact;
     final tile = icon == null
         ? null
-        : _IconTile(icon!, color ?? NahbarColors.teal);
+        : _IconTile(icon!, color ?? Theme.of(context).colorScheme.primary);
     final chip = delta == null ? null : _DeltaBadge(delta!);
     final inlineChip = chip != null && (compact || tile == null);
     final number = _number(
@@ -127,49 +127,54 @@ class KpiCard extends StatelessWidget {
         _labelRow(),
       ],
     );
-    final card = Container(
-      padding: EdgeInsets.all(compact ? AppSpacing.md : AppSpacing.lg),
-      decoration: BoxDecoration(
-        color: warning ? NahbarColors.roseSoft : NahbarColors.surface,
+    return Material(
+      color: warning ? NahbarColors.roseSoft : NahbarColors.surface,
+      shape: RoundedRectangleBorder(
         borderRadius: AppRadius.xl,
-        border: Border.all(
+        side: BorderSide(
           color: warning ? NahbarColors.rose : NahbarColors.border,
         ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (compact)
-            Row(
-              children: [
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: AppRadius.xl,
+        child: Padding(
+          padding: EdgeInsets.all(compact ? AppSpacing.md : AppSpacing.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (compact)
+                Row(
+                  children: [
+                    if (tile != null) ...[
+                      tile,
+                      const SizedBox(width: AppSpacing.md),
+                    ],
+                    Expanded(child: text),
+                  ],
+                )
+              else ...[
                 if (tile != null) ...[
-                  tile,
-                  const SizedBox(width: AppSpacing.md),
+                  Row(
+                    children: [
+                      tile,
+                      const Spacer(),
+                      if (!inlineChip && chip != null) chip,
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
                 ],
-                Expanded(child: text),
+                text,
               ],
-            )
-          else ...[
-            if (tile != null)
-              Row(
-                children: [
-                  tile,
-                  const Spacer(),
-                  if (!inlineChip && chip != null) chip,
-                ],
-              ),
-            if (tile != null) const SizedBox(height: AppSpacing.lg),
-            text,
-          ],
-          if (footnote != null) ...[
-            const SizedBox(height: AppSpacing.sm),
-            Text(footnote!, style: AppText.small),
-          ],
-        ],
+              if (footnote != null) ...[
+                const SizedBox(height: AppSpacing.sm),
+                Text(footnote!, style: AppText.small),
+              ],
+            ],
+          ),
+        ),
       ),
     );
-    if (onTap == null) return card;
-    return InkWell(onTap: onTap, borderRadius: AppRadius.xl, child: card);
   }
 
   /// The value, scaled down rather than clipped when a column is very narrow.
@@ -189,10 +194,10 @@ class KpiCard extends StatelessWidget {
           triggerMode: TooltipTriggerMode.tap,
           child: Semantics(
             label: 'Erläuterung zu $label',
-            child: const Icon(
+            child: Icon(
               Icons.info_outline,
               size: AppIconSize.sm,
-              color: NahbarColors.muted,
+              color: AppText.small.color,
             ),
           ),
         ),
@@ -304,30 +309,29 @@ class KpiGrid extends StatelessWidget {
         final width = constraints.maxWidth;
         final gap = _gapFor(width);
         final columns = columnsFor(width);
-        final rows = <Widget>[];
-        for (var start = 0; start < cards.length; start += columns) {
-          if (rows.isNotEmpty) rows.add(SizedBox(height: gap));
-          rows.add(
-            IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (var i = 0; i < columns; i++) ...[
-                    if (i > 0) SizedBox(width: gap),
-                    Expanded(
-                      child: start + i < cards.length
-                          ? cards[start + i]
-                          : const SizedBox.shrink(),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          );
-        }
         return _KpiLayoutScope(
           layout: width < compactWidth ? KpiLayout.compact : KpiLayout.stacked,
-          child: Column(mainAxisSize: MainAxisSize.min, children: rows),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            spacing: gap,
+            children: [
+              for (var start = 0; start < cards.length; start += columns)
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: gap,
+                    children: [
+                      for (var i = start; i < start + columns; i++)
+                        Expanded(
+                          child: i < cards.length
+                              ? cards[i]
+                              : const SizedBox.shrink(),
+                        ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
         );
       },
     );

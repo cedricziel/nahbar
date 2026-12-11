@@ -151,7 +151,7 @@ const _rules = [
     'material colour constants',
     r'(?<![A-Za-z_])Colors\.(?!transparent\b)',
     'a role from context.colors (NahbarPalette in theme.dart)',
-    104,
+    101,
     ['lib/theme.dart'],
   ),
   _Rule(
@@ -216,8 +216,9 @@ int _count(_Rule rule) {
 
 /// The part of [source] outside the argument lists of `KpiGrid(`.
 String _withoutKpiGrids(String source) {
-  var rest = source;
-  for (var start = rest.indexOf('KpiGrid('); start >= 0;) {
+  var rest = source.replaceAll(RegExp(r'//.*'), '');
+  final grid = RegExp(r'(?<![A-Za-z_])KpiGrid\(');
+  for (var start = rest.indexOf(grid); start >= 0;) {
     var depth = 0;
     String? quote;
     var end = start + 'KpiGrid'.length;
@@ -238,7 +239,7 @@ String _withoutKpiGrids(String source) {
       }
     }
     rest = rest.replaceRange(start, end + 1, '');
-    start = rest.indexOf('KpiGrid(');
+    start = rest.indexOf(grid);
   }
   return rest;
 }
