@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'api_client.dart';
 import 'app_state.dart';
+import 'buttons.dart';
 import 'models.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -191,20 +192,20 @@ class _BudgetOverrunDialogState extends State<_BudgetOverrunDialog> {
         ),
       ),
       actions: [
-        TextButton(
+        AppButton.tertiary(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Abbrechen'),
+          label: 'Abbrechen',
         ),
         if (canSplit)
-          FilledButton.tonal(
+          AppButton.secondary(
             onPressed: () => Navigator.pop(context, (split: true, reason: '')),
-            child: const Text('Aufteilen'),
+            label: 'Aufteilen',
           ),
-        FilledButton(
+        AppButton.primary(
           onPressed: reason.isEmpty
               ? null
               : () => Navigator.pop(context, (split: false, reason: reason)),
-          child: const Text('Trotzdem ausstellen'),
+          label: 'Trotzdem ausstellen',
         ),
       ],
     );

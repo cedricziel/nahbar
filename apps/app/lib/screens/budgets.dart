@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../app_state.dart';
 import '../budget_overrun.dart';
+import '../buttons.dart';
 import '../csv_export.dart';
 import '../download.dart';
 import '../models.dart';
@@ -235,12 +236,12 @@ class _BudgetsPageState extends State<BudgetsPage> {
                 'Jahreskonto $year · Entlastungsbetrag und Verhinderungspflege im Blick',
             actions: [
               ?export,
-              FilledButton.icon(
+              AppButton.primary(
                 onPressed: _state.connected || active.isEmpty
                     ? null
                     : () => _showRelease(context),
-                icon: const Icon(Icons.verified_outlined, size: 18),
-                label: const Text('Freigabe erteilen'),
+                icon: Icons.verified_outlined,
+                label: 'Freigabe erteilen',
               ),
             ],
           ),
@@ -256,9 +257,10 @@ class _BudgetsPageState extends State<BudgetsPage> {
                   selected: true,
                   onSelected: (_) => context.go('/budgets'),
                 ),
-                TextButton(
+                AppButton.tertiary(
                   onPressed: () => context.go('/budgets'),
-                  child: const Text('Alle Kunden'),
+                  label: 'Alle Kunden',
+                  size: ButtonSize.small,
                 ),
               ],
             ),
@@ -438,11 +440,11 @@ class _BudgetsPageState extends State<BudgetsPage> {
             ),
           ),
           actions: [
-            TextButton(
+            AppButton.tertiary(
               onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Abbrechen'),
+              label: 'Abbrechen',
             ),
-            FilledButton(
+            AppButton.primary(
               onPressed: () {
                 final messenger = ScaffoldMessenger.maybeOf(context);
                 Navigator.pop(dialogContext);
@@ -453,7 +455,7 @@ class _BudgetsPageState extends State<BudgetsPage> {
                   messenger: messenger,
                 );
               },
-              child: const Text('Freigeben'),
+              label: 'Freigeben',
             ),
           ],
         ),
@@ -673,9 +675,10 @@ class _ReleaseButton extends StatelessWidget {
         )
         .firstOrNull;
     if (draft == null) return const SizedBox.shrink();
-    return TextButton(
+    return AppButton.tertiary(
       onPressed: () => issueInvoiceConfirming(context, state, draft.id),
-      child: const Text('Freigeben', style: TextStyle(fontSize: 11)),
+      label: 'Freigeben',
+      size: ButtonSize.small,
     );
   }
 }

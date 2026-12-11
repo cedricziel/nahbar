@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'api_client.dart';
 import 'app_state.dart';
+import 'buttons.dart';
 import 'models.dart';
 import 'screens/form_dialog.dart';
 import 'theme.dart';
@@ -121,10 +122,12 @@ class _BudgetAdjustmentsSectionState extends State<BudgetAdjustmentsSection> {
                 style: context.labelText.copyWith(color: context.colors.ink),
               ),
               if (canEdit)
-                IconButton(
+                AppIconButton(
                   tooltip: 'Eintrag löschen',
+                  size: ButtonSize.small,
+                  tone: ButtonTone.destructive,
                   onPressed: () => _delete(a),
-                  icon: const Icon(Icons.delete_outline, size: 18),
+                  icon: Icons.delete_outline,
                 ),
             ],
           ),
@@ -134,7 +137,7 @@ class _BudgetAdjustmentsSectionState extends State<BudgetAdjustmentsSection> {
             spacing: 8,
             runSpacing: 8,
             children: [
-              OutlinedButton.icon(
+              AppButton.secondary(
                 onPressed: () => _edit(
                   _carryOver ??
                       BudgetAdjustment(
@@ -143,10 +146,10 @@ class _BudgetAdjustmentsSectionState extends State<BudgetAdjustmentsSection> {
                         amountCents: 0,
                       ),
                 ),
-                icon: const Icon(Icons.redo, size: 18),
-                label: const Text('Übertrag festlegen'),
+                icon: Icons.redo,
+                label: 'Übertrag festlegen',
               ),
-              OutlinedButton.icon(
+              AppButton.secondary(
                 onPressed: () => _edit(
                   BudgetAdjustment(
                     kind: 'external_use',
@@ -155,8 +158,8 @@ class _BudgetAdjustmentsSectionState extends State<BudgetAdjustmentsSection> {
                     amountCents: 0,
                   ),
                 ),
-                icon: const Icon(Icons.storefront_outlined, size: 18),
-                label: const Text('Fremdnutzung erfassen'),
+                icon: Icons.storefront_outlined,
+                label: 'Fremdnutzung erfassen',
               ),
             ],
           ),
