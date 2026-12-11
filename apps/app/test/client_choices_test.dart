@@ -26,29 +26,41 @@ Future<void> _openCard(WidgetTester tester, double width) async {
   await tester.pumpAndSettle();
 }
 
-/// Types [text] as a new entry of the list [title] and saves that list.
-Future<void> _addAndSave(WidgetTester tester, String title, String text) async {
-  final card = find.ancestor(
-    of: find.text(title),
-    matching: find.byType(Container),
+/// The card of the list [title].
+Finder _card(String title) =>
+    find.ancestor(of: find.text(title), matching: find.byType(Container)).first;
+
+/// Adds [text] as a new entry of the list [title] with Enter; no save.
+Future<void> _add(WidgetTester tester, String title, String text) async {
+  final open = find.descendant(
+    of: _card(title),
+    matching: find.text('Eintrag hinzufügen'),
   );
-  final input = find.descendant(
-    of: card.first,
-    matching: find.widgetWithText(TextField, 'Neuer Eintrag'),
-  );
-  await tester.ensureVisible(input);
-  await tester.enterText(input, text);
-  await tester.tap(
-    find.descendant(of: card.first, matching: find.byTooltip('Hinzufügen')),
-  );
+  await tester.ensureVisible(open);
+  await tester.tap(open);
   await tester.pumpAndSettle();
+  await tester.enterText(
+    find.descendant(of: _card(title), matching: find.byType(TextField)).last,
+    text,
+  );
+  await tester.testTextInput.receiveAction(TextInputAction.done);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _save(WidgetTester tester, String title) async {
   final save = find.descendant(
-    of: card.first,
-    matching: find.text('Speichern'),
+    of: _card(title),
+    matching: find.widgetWithText(FilledButton, 'Speichern'),
   );
   await tester.ensureVisible(save);
   await tester.tap(save);
   await tester.pumpAndSettle();
+}
+
+/// Adds [text] to the list [title] and saves that list.
+Future<void> _addAndSave(WidgetTester tester, String title, String text) async {
+  await _add(tester, title, text);
+  await _save(tester, title);
 }
 
 void main() {
@@ -110,7 +122,7 @@ void main() {
         await tester.pumpAndSettle();
 
         await _openCard(tester, width);
-        await _addAndSave(tester, 'Aufgaben', 'einkaufen');
+        await _add(tester, 'Aufgaben', 'einkaufen');
         expect(find.text(_duplicate), findsOneWidget);
         expect(
           appState.choiceLists[ChoiceKind.task]!.where(
@@ -173,31 +185,21 @@ void main() {
         tester,
       ) async {
         await _openCard(tester, width);
-        final card = find.ancestor(
-          of: find.text('Aufgaben'),
-          matching: find.byType(Container),
+        final card = _card('Aufgaben');
+        final menus = find.descendant(
+          of: card,
+          matching: find.byTooltip('Weitere Aktionen'),
         );
-        final down = find.descendant(
-          of: card.first,
-          matching: find.byTooltip('Nach unten'),
-        );
-        await tester.ensureVisible(down.first);
-        await tester.tap(down.first);
+        await tester.ensureVisible(menus.first);
+        await tester.tap(menus.first);
         await tester.pumpAndSettle();
-        final off = find.descendant(
-          of: card.first,
-          matching: find.byType(Switch),
-        );
+        await tester.tap(find.text('Nach unten').last);
+        await tester.pumpAndSettle();
+        final off = find.descendant(of: card, matching: find.byType(Switch));
         await tester.ensureVisible(off.at(3));
         await tester.tap(off.at(3));
         await tester.pumpAndSettle();
-        final save = find.descendant(
-          of: card.first,
-          matching: find.text('Speichern'),
-        );
-        await tester.ensureVisible(save);
-        await tester.tap(save);
-        await tester.pumpAndSettle();
+        await _save(tester, 'Aufgaben');
 
         final tasks = appState.choiceLists[ChoiceKind.task]!;
         expect(tasks.map((e) => e.label).take(2), ['Wischen', 'Saugen']);
@@ -206,6 +208,18 @@ void main() {
           appState.activeChoices(ChoiceKind.task).map((e) => e.label),
           isNot(contains('Fenster')),
         );
+      });
+
+      testWidgets('saving waits for a change', (tester) async {
+        await _openCard(tester, width);
+        final save = find.descendant(
+          of: _card('Aufgaben'),
+          matching: find.widgetWithText(FilledButton, 'Speichern'),
+        );
+        expect(tester.widget<FilledButton>(save).onPressed, isNull);
+        await _add(tester, 'Aufgaben', 'Einkaufen');
+        expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
+        expect(find.text('Ungespeicherte Änderungen'), findsOneWidget);
       });
     });
   }
