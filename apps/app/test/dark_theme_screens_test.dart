@@ -76,6 +76,18 @@ Widget _components() => Builder(
             StatusChip.rhythm('wöchentlich Mo, Do'),
             StatusChip.partnerMissing(),
             StatusChip.unplanned(),
+            StatusChip.filter(
+              'Alle',
+              colors.teal,
+              selected: true,
+              onSelected: (_) {},
+            ),
+            StatusChip.filter(
+              'Offen',
+              colors.teal,
+              selected: false,
+              onSelected: (_) {},
+            ),
             CareLevelChip(3),
             InvoiceStatusChip('paid'),
             InvoiceStatusChip('issued'),

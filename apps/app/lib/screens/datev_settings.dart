@@ -143,15 +143,12 @@ class _DatevSettingsCardState extends State<DatevSettingsCard> {
             const SizedBox(height: 10),
             Text(
               _failure!,
-              style: AppText.small.copyWith(color: NahbarColors.rose),
+              style: context.smallText.copyWith(color: context.colors.rose),
             ),
           ],
           if (_saved) ...[
             const SizedBox(height: 10),
-            const Text(
-              'DATEV-Einstellungen gespeichert.',
-              style: AppText.small,
-            ),
+            Text('DATEV-Einstellungen gespeichert.', style: context.smallText),
           ],
           if (_canEdit) ...[
             const SizedBox(height: 14),

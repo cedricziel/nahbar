@@ -122,12 +122,12 @@ class _DunningFeesCardState extends State<DunningFeesCard> {
             const SizedBox(height: 10),
             Text(
               _failure!,
-              style: const TextStyle(fontSize: 12.5, color: NahbarColors.rose),
+              style: TextStyle(fontSize: 12.5, color: context.colors.rose),
             ),
           ],
           if (_saved) ...[
             const SizedBox(height: 10),
-            const Text('Mahngebühren gespeichert.', style: AppText.small),
+            Text('Mahngebühren gespeichert.', style: context.smallText),
           ],
           if (_canEdit) ...[
             const SizedBox(height: 14),

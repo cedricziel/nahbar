@@ -67,10 +67,10 @@ class _VisitBesonderheitenState extends State<VisitBesonderheiten> {
           children: [
             for (final (index, entry) in entries.indexed) ...[
               if (index > 0) const SizedBox(height: AppSpacing.sm),
-              Text(entry.label, style: AppText.label),
+              Text(entry.label, style: context.labelText),
               Text(entry.text, style: AppText.body),
               if (entry.byline.isNotEmpty)
-                Text(entry.byline, style: AppText.small),
+                Text(entry.byline, style: context.smallText),
             ],
           ],
         ),

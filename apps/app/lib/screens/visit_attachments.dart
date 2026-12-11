@@ -75,14 +75,14 @@ class _VisitAttachmentListState extends State<VisitAttachmentList> {
           error is ApiError
               ? error.message
               : 'Die Anhänge konnten nicht geladen werden.',
-          style: const TextStyle(color: NahbarColors.rose),
+          style: TextStyle(color: context.colors.rose),
         );
       }
       final items = widget.state.attachmentsOf(widget.visitId);
       if (items.isEmpty) {
-        return const Text(
+        return Text(
           'Zu diesem Einsatz gibt es keine Fotos oder Sprachmemos.',
-          style: AppText.small,
+          style: context.smallText,
         );
       }
       return Column(
@@ -107,7 +107,7 @@ class _VisitAttachmentListState extends State<VisitAttachmentList> {
                   dimension: 48,
                   child: Icon(
                     isPhoto ? Icons.photo_outlined : Icons.mic_none,
-                    color: NahbarColors.muted,
+                    color: context.colors.muted,
                   ),
                 ),
           title: Text(a.filename, overflow: TextOverflow.ellipsis),
@@ -117,7 +117,7 @@ class _VisitAttachmentListState extends State<VisitAttachmentList> {
               fileSize(a.sizeBytes),
               if (a.createdAt case final at?) '${dateShort(at)} ${timeDe(at)}',
             ].join(' · '),
-            style: AppText.small,
+            style: context.smallText,
           ),
           onTap: isPhoto && live ? () => _preview(context, a) : null,
           trailing: live
@@ -199,7 +199,7 @@ class _Thumbnail extends StatelessWidget {
           null when snapshot.hasError => const Icon(
             Icons.broken_image_outlined,
           ),
-          null => const ColoredBox(color: NahbarColors.border),
+          null => ColoredBox(color: context.colors.border),
         },
       ),
     ),

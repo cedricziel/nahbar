@@ -87,7 +87,7 @@ class _TripCorrectionDialogState extends State<TripCorrectionDialog> {
           children: [
             Text(
               '${dateDe(trip.date)} · ${trip.employeeName}\n${trip.from} → ${trip.to}',
-              style: AppText.small,
+              style: context.smallText,
             ),
             const SizedBox(height: 12),
             TextField(
@@ -119,30 +119,27 @@ class _TripCorrectionDialogState extends State<TripCorrectionDialog> {
               const SizedBox(height: 10),
               Text(
                 _failure!,
-                style: const TextStyle(
-                  fontSize: 12.5,
-                  color: NahbarColors.rose,
-                ),
+                style: TextStyle(fontSize: 12.5, color: context.colors.rose),
               ),
             ],
             const SizedBox(height: 16),
-            const Text('Bisherige Korrekturen', style: AppText.label),
+            Text('Bisherige Korrekturen', style: context.labelText),
             const SizedBox(height: 6),
             FutureBuilder<List<TripCorrection>>(
               future: _history,
               builder: (context, snapshot) {
                 final items = snapshot.data;
                 if (snapshot.hasError) {
-                  return const Text(
+                  return Text(
                     'Der Verlauf konnte nicht geladen werden.',
-                    style: AppText.small,
+                    style: context.smallText,
                   );
                 }
                 if (items == null) return const SoftProgress.loading();
                 if (items.isEmpty) {
-                  return const Text(
+                  return Text(
                     'Noch keine Korrekturen.',
-                    style: AppText.small,
+                    style: context.smallText,
                   );
                 }
                 return Column(
@@ -180,7 +177,7 @@ class _HistoryEntry extends StatelessWidget {
       children: [
         Text(
           '${dateDe(item.at)} ${timeDe(item.at)} · ${item.userName}',
-          style: AppText.small,
+          style: context.smallText,
         ),
         Text(
           '${_km(item.oldKm)} → ${_km(item.newKm)} · ${item.reason}',

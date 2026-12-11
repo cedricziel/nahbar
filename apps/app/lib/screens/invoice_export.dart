@@ -87,7 +87,7 @@ class _InvoiceExportDialogState extends State<_InvoiceExportDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text('Rechnungsdatum', style: AppText.small),
+              Text('Rechnungsdatum', style: context.smallText),
               const SizedBox(height: 4),
               OutlinedButton.icon(
                 onPressed: _busy ? null : _pickRange,
@@ -114,23 +114,20 @@ class _InvoiceExportDialogState extends State<_InvoiceExportDialog> {
                 _format == 'csv'
                     ? 'Tabelle mit allen ausgestellten Rechnungen und Stornos.'
                     : 'Buchungsstapel für die Steuerberatung.',
-                style: AppText.small,
+                style: context.smallText,
               ),
               if (_crossesYear) ...[
                 const SizedBox(height: 8),
-                const Text(
+                Text(
                   'Ein DATEV-Export muss innerhalb eines Kalenderjahres liegen.',
-                  style: TextStyle(fontSize: 12, color: NahbarColors.rose),
+                  style: TextStyle(fontSize: 12, color: context.colors.rose),
                 ),
               ],
               if (_error case final message?) ...[
                 const SizedBox(height: 8),
                 Text(
                   message,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: NahbarColors.rose,
-                  ),
+                  style: TextStyle(fontSize: 12, color: context.colors.rose),
                 ),
               ],
             ],

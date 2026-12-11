@@ -131,17 +131,17 @@ class SettingsPage extends StatelessWidget {
             const SizedBox(height: 18),
             Container(
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: context.colors.surface,
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: NahbarColors.border),
+                border: Border.all(color: context.colors.border),
               ),
               child: TabBar(
                 isScrollable: true,
                 tabAlignment: TabAlignment.start,
-                labelColor: NahbarColors.teal,
-                unselectedLabelColor: NahbarColors.muted,
-                indicatorColor: NahbarColors.teal,
-                dividerColor: NahbarColors.border,
+                labelColor: context.colors.teal,
+                unselectedLabelColor: context.colors.muted,
+                indicatorColor: context.colors.teal,
+                dividerColor: context.colors.border,
                 onTap: (i) {
                   if (i != selected) onSectionChanged?.call(tabs[i]);
                 },
@@ -207,16 +207,16 @@ class _ServicesTab extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
               decoration: BoxDecoration(
-                color: NahbarColors.paper,
+                color: context.colors.paper,
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: const Row(
+              child: Row(
                 children: [
-                  Cell(Text('LEISTUNG', style: AppText.label), flex: 3),
-                  Cell(Text('KATEGORIE', style: AppText.label), flex: 2),
-                  Cell(Text('EINHEIT', style: AppText.label)),
-                  Cell(Text('PREIS', style: AppText.label)),
-                  Cell(Text('AKTIV', style: AppText.label)),
+                  Cell(Text('LEISTUNG', style: context.labelText), flex: 3),
+                  Cell(Text('KATEGORIE', style: context.labelText), flex: 2),
+                  Cell(Text('EINHEIT', style: context.labelText)),
+                  Cell(Text('PREIS', style: context.labelText)),
+                  Cell(Text('AKTIV', style: context.labelText)),
                   SizedBox(width: 40),
                 ],
               ),
@@ -231,9 +231,9 @@ class _ServicesTab extends StatelessWidget {
                     horizontal: 12,
                     vertical: 10,
                   ),
-                  decoration: const BoxDecoration(
+                  decoration: BoxDecoration(
                     border: Border(
-                      bottom: BorderSide(color: NahbarColors.border),
+                      bottom: BorderSide(color: context.colors.border),
                     ),
                   ),
                   child: Row(
@@ -246,13 +246,13 @@ class _ServicesTab extends StatelessWidget {
                               width: 30,
                               height: 30,
                               decoration: BoxDecoration(
-                                color: NahbarColors.tealSoft,
+                                color: context.colors.tealSoft,
                                 borderRadius: BorderRadius.circular(8),
                               ),
-                              child: const Icon(
+                              child: Icon(
                                 Icons.volunteer_activism_outlined,
                                 size: 16,
-                                color: NahbarColors.teal,
+                                color: context.colors.teal,
                               ),
                             ),
                             const SizedBox(width: 9),
@@ -268,7 +268,7 @@ class _ServicesTab extends StatelessWidget {
                                     ),
                                   ),
                                   if (_addonHint(s) case final hint?)
-                                    Text(hint, style: AppText.small),
+                                    Text(hint, style: context.smallText),
                                 ],
                               ),
                             ),
@@ -291,8 +291,8 @@ class _ServicesTab extends StatelessWidget {
                       Cell(_PriceText(s)),
                       Cell(
                         s.active
-                            ? const StatusChip('Aktiv', NahbarColors.green)
-                            : const StatusChip('Inaktiv', NahbarColors.muted),
+                            ? StatusChip('Aktiv', context.colors.green)
+                            : StatusChip('Inaktiv', context.colors.muted),
                       ),
                       SizedBox(
                         width: 40,
@@ -335,9 +335,9 @@ class _PayersTab extends StatelessWidget {
                     : null,
                 child: Container(
                   padding: const EdgeInsets.symmetric(vertical: 11),
-                  decoration: const BoxDecoration(
+                  decoration: BoxDecoration(
                     border: Border(
-                      bottom: BorderSide(color: NahbarColors.border),
+                      bottom: BorderSide(color: context.colors.border),
                     ),
                   ),
                   child: Row(
@@ -346,13 +346,13 @@ class _PayersTab extends StatelessWidget {
                         width: 36,
                         height: 36,
                         decoration: BoxDecoration(
-                          color: NahbarColors.blueSoft,
+                          color: context.colors.blueSoft,
                           borderRadius: BorderRadius.circular(9),
                         ),
-                        child: const Icon(
+                        child: Icon(
                           Icons.account_balance_outlined,
                           size: 18,
-                          color: NahbarColors.blue,
+                          color: context.colors.blue,
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -369,14 +369,14 @@ class _PayersTab extends StatelessWidget {
                             ),
                             Text(
                               '${p.typeLabel}${p.ik.isEmpty ? '' : ' · IK ${p.ik}'}',
-                              style: AppText.small,
+                              style: context.smallText,
                             ),
                           ],
                         ),
                       ),
                       p.active
-                          ? const StatusChip('Aktiv', NahbarColors.green)
-                          : const StatusChip('Inaktiv', NahbarColors.muted),
+                          ? StatusChip('Aktiv', context.colors.green)
+                          : StatusChip('Inaktiv', context.colors.muted),
                       const SizedBox(width: 8),
                       _RowMenu(
                         onEdit: () => _editPayer(context, p),
@@ -412,13 +412,13 @@ class _MobileServiceList extends StatelessWidget {
                   width: 32,
                   height: 32,
                   decoration: BoxDecoration(
-                    color: NahbarColors.tealSoft,
+                    color: context.colors.tealSoft,
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.volunteer_activism_outlined,
                     size: 16,
-                    color: NahbarColors.teal,
+                    color: context.colors.teal,
                   ),
                 ),
                 const SizedBox(width: 9),
@@ -439,10 +439,10 @@ class _MobileServiceList extends StatelessWidget {
                           if (s.perVisit) 'je Einsatz',
                           if (!s.active) 'inaktiv',
                         ].join(' · '),
-                        style: AppText.small,
+                        style: context.smallText,
                       ),
                       if (_addonHint(s) case final hint?)
-                        Text(hint, style: AppText.small),
+                        Text(hint, style: context.smallText),
                     ],
                   ),
                 ),
@@ -471,7 +471,7 @@ class _RowMenu extends StatelessWidget {
     if (!appState.can('kataloge.bearbeiten')) return const SizedBox(width: 40);
     return PopupMenuButton<String>(
       tooltip: 'Aktionen',
-      icon: const Icon(Icons.more_horiz, size: 18, color: NahbarColors.muted),
+      icon: Icon(Icons.more_horiz, size: 18, color: context.colors.muted),
       onSelected: (value) => value == 'edit' ? onEdit() : onRemove(),
       itemBuilder: (_) => const [
         PopupMenuItem(value: 'edit', child: Text('Bearbeiten')),
@@ -524,7 +524,7 @@ class _PriceText extends StatelessWidget {
         if (next != null && from != null)
           Text(
             '${euro(next, precise: true)} ab ${dateDe(from)}',
-            style: AppText.small,
+            style: context.smallText,
           ),
       ],
     );

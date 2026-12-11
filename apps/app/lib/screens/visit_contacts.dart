@@ -32,7 +32,7 @@ class VisitContacts extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Kontakte', style: AppText.label),
+            Text('Kontakte', style: context.labelText),
             for (final (index, contact) in contacts.indexed) ...[
               if (index > 0) const Divider(),
               Padding(
@@ -43,9 +43,9 @@ class VisitContacts extends StatelessWidget {
                 spacing: 8,
                 children: [
                   if (contact.relation.isNotEmpty)
-                    Text(contact.relation, style: AppText.small),
+                    Text(contact.relation, style: context.smallText),
                   if (contact.authorized)
-                    const Text('Bevollmächtigt', style: AppText.small),
+                    Text('Bevollmächtigt', style: context.smallText),
                 ],
               ),
               if (contact.phone.trim().isNotEmpty)

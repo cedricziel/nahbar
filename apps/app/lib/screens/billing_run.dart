@@ -255,7 +255,7 @@ class _ClientRow extends StatelessWidget {
                     Text(client.clientName, style: AppText.h3),
                     Text(
                       '${einsaetze(client.visitCount)} · ${euro(client.totalCents, precise: true)}',
-                      style: AppText.small,
+                      style: context.smallText,
                     ),
                   ],
                 ),
@@ -264,7 +264,9 @@ class _ClientRow extends StatelessWidget {
                     padding: const EdgeInsets.only(top: 4),
                     child: Text(
                       b.message,
-                      style: AppText.small.copyWith(color: NahbarColors.rose),
+                      style: context.smallText.copyWith(
+                        color: context.colors.rose,
+                      ),
                     ),
                   ),
               ],
@@ -281,49 +283,53 @@ class _ResultCard extends StatelessWidget {
 
   final BillingRunResult result;
 
-  static const _labels = {
-    'issued': ('Ausgestellt', NahbarColors.green),
-    'draft': ('Entwurf', NahbarColors.amber),
-    'failed': ('Fehlgeschlagen', NahbarColors.rose),
-  };
-
   @override
-  Widget build(BuildContext context) => SectionCard(
-    title: 'Ergebnis des Laufs',
-    subtitle:
-        '${result.issued} ausgestellt · '
-        '${result.drafts} ${result.drafts == 1 ? 'Entwurf' : 'Entwürfe'} · '
-        '${result.failed} fehlgeschlagen',
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final item in result.items)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Wrap(
-                  spacing: 8,
-                  crossAxisAlignment: WrapCrossAlignment.center,
+  Widget build(BuildContext context) {
+    final labels = {
+      'issued': ('Ausgestellt', context.colors.green),
+      'draft': ('Entwurf', context.colors.amber),
+      'failed': ('Fehlgeschlagen', context.colors.rose),
+    };
+    return _card(context, labels);
+  }
+
+  Widget _card(BuildContext context, Map<String, (String, Color)> labels) =>
+      SectionCard(
+        title: 'Ergebnis des Laufs',
+        subtitle:
+            '${result.issued} ausgestellt · '
+            '${result.drafts} ${result.drafts == 1 ? 'Entwurf' : 'Entwürfe'} · '
+            '${result.failed} fehlgeschlagen',
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final item in result.items)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(item.clientName, style: AppText.h3),
-                    if (_labels[item.outcome] ??
-                            (item.outcome, NahbarColors.muted)
-                        case (final label, final color))
-                      StatusChip(label, color),
-                    if (item.number.isNotEmpty)
-                      Text(item.number, style: AppText.small),
+                    Wrap(
+                      spacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(item.clientName, style: AppText.h3),
+                        if (labels[item.outcome] ??
+                                (item.outcome, context.colors.muted)
+                            case (final label, final color))
+                          StatusChip(label, color),
+                        if (item.number.isNotEmpty)
+                          Text(item.number, style: context.smallText),
+                      ],
+                    ),
+                    if (item.message.isNotEmpty)
+                      Text(item.message, style: context.smallText),
                   ],
                 ),
-                if (item.message.isNotEmpty)
-                  Text(item.message, style: AppText.small),
-              ],
-            ),
-          ),
-      ],
-    ),
-  );
+              ),
+          ],
+        ),
+      );
 }
 
 class _BundleCard extends StatelessWidget {

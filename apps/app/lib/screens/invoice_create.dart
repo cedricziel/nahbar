@@ -159,7 +159,7 @@ class _InvoiceCreateDialogState extends State<_InvoiceCreateDialog> {
                 const SizedBox(height: 10),
                 Text(
                   _error!,
-                  style: const TextStyle(fontSize: 12, color: Colors.red),
+                  style: TextStyle(fontSize: 12, color: context.colors.rose),
                 ),
               ],
             ],
@@ -195,18 +195,18 @@ class _PreviewBox extends StatelessWidget {
     final preview = this.preview;
     final Widget body;
     if (client == null) {
-      body = const Text(
+      body = Text(
         'Kunde wählen, um die abrechenbaren Einsätze zu sehen.',
-        style: AppText.small,
+        style: context.smallText,
       );
     } else if (loading) {
       body = const SoftProgress.loading();
     } else if (preview == null) {
       body = const SizedBox.shrink();
     } else if (preview.lines.isEmpty) {
-      body = const Text(
+      body = Text(
         'Keine abrechenbaren Einsätze in diesem Zeitraum.',
-        style: AppText.small,
+        style: context.smallText,
       );
     } else {
       body = Column(
@@ -226,10 +226,7 @@ class _PreviewBox extends StatelessWidget {
                     l.visits != null
                         ? l.quantityLabel
                         : '${l.quantity.toStringAsFixed(2).replaceAll('.', ',')} h',
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: NahbarColors.muted,
-                    ),
+                    style: TextStyle(fontSize: 11, color: context.colors.muted),
                   ),
                   const SizedBox(width: 12),
                   Text(
@@ -264,7 +261,7 @@ class _PreviewBox extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: Text(
               'Aus ${preview.visitCount} abgeschlossenen Einsätzen · noch nicht abgerechnet',
-              style: const TextStyle(fontSize: 11, color: NahbarColors.muted),
+              style: TextStyle(fontSize: 11, color: context.colors.muted),
             ),
           ),
           if (preview.unsignedVisitCount > 0) ...[
@@ -281,7 +278,7 @@ class _PreviewBox extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: NahbarColors.paper,
+        color: context.colors.paper,
         borderRadius: BorderRadius.circular(10),
       ),
       child: body,
