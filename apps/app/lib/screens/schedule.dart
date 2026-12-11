@@ -267,13 +267,13 @@ class _SchedulePageState extends State<SchedulePage> {
             action: Row(
               children: [
                 if (MediaQuery.sizeOf(context).width > 600) ...[
-                  const Legend(
+                  Legend(
                     entries: [
-                      LegendEntry.dot(NahbarColors.teal, 'Betreuung'),
-                      LegendEntry.dot(NahbarColors.amber, 'Hauswirtschaft'),
-                      LegendEntry.dot(NahbarColors.rose, 'Abwesend'),
-                      LegendEntry.dot(NahbarColors.amber, 'Entwurf'),
-                      LegendEntry.dot(NahbarColors.blue, 'Geändert'),
+                      LegendEntry.dot(context.colors.teal, 'Betreuung'),
+                      LegendEntry.dot(context.colors.amber, 'Hauswirtschaft'),
+                      LegendEntry.dot(context.colors.rose, 'Abwesend'),
+                      LegendEntry.dot(context.colors.amber, 'Entwurf'),
+                      LegendEntry.dot(context.colors.blue, 'Geändert'),
                     ],
                   ),
                   const SizedBox(width: AppSpacing.sm),
@@ -304,9 +304,12 @@ class _SchedulePageState extends State<SchedulePage> {
                     children: [
                       Row(
                         children: [
-                          const SizedBox(
+                          SizedBox(
                             width: 166,
-                            child: Text('MITARBEITENDE', style: AppText.label),
+                            child: Text(
+                              'MITARBEITENDE',
+                              style: context.labelText,
+                            ),
                           ),
                           for (final d in days)
                             Expanded(
@@ -316,8 +319,8 @@ class _SchedulePageState extends State<SchedulePage> {
                                 ),
                                 decoration: BoxDecoration(
                                   color: _marked(d)
-                                      ? NahbarColors.tealSoft
-                                      : NahbarColors.paper,
+                                      ? context.colors.tealSoft
+                                      : context.colors.paper,
                                   borderRadius: AppRadius.sm,
                                 ),
                                 child: Column(
@@ -336,8 +339,8 @@ class _SchedulePageState extends State<SchedulePage> {
                                         fontSize: 10,
                                         fontWeight: FontWeight.w700,
                                         color: _marked(d)
-                                            ? NahbarColors.teal
-                                            : NahbarColors.muted,
+                                            ? context.colors.teal
+                                            : context.colors.muted,
                                       ),
                                     ),
                                     Text(
@@ -346,8 +349,8 @@ class _SchedulePageState extends State<SchedulePage> {
                                         fontSize: 13,
                                         fontWeight: FontWeight.w700,
                                         color: _marked(d)
-                                            ? NahbarColors.teal
-                                            : NahbarColors.ink,
+                                            ? context.colors.teal
+                                            : context.colors.ink,
                                       ),
                                     ),
                                   ],
@@ -360,9 +363,9 @@ class _SchedulePageState extends State<SchedulePage> {
                       for (final e in rows)
                         Container(
                           height: 114,
-                          decoration: const BoxDecoration(
+                          decoration: BoxDecoration(
                             border: Border(
-                              bottom: BorderSide(color: NahbarColors.border),
+                              bottom: BorderSide(color: context.colors.border),
                             ),
                           ),
                           child: Row(
@@ -395,9 +398,9 @@ class _SchedulePageState extends State<SchedulePage> {
                                           ),
                                           Text(
                                             '${e.weeklyHours.toStringAsFixed(0)} h · ${e.team}',
-                                            style: const TextStyle(
+                                            style: TextStyle(
                                               fontSize: 10,
-                                              color: NahbarColors.muted,
+                                              color: context.colors.muted,
                                             ),
                                           ),
                                         ],
@@ -637,15 +640,15 @@ void showAssignmentDialog(
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: NahbarColors.greenSoft,
+                    color: context.colors.greenSoft,
                     borderRadius: AppRadius.md,
                   ),
-                  child: const Row(
+                  child: Row(
                     children: [
                       Icon(
                         Icons.check_circle_outline,
                         size: AppIconSize.sm,
-                        color: NahbarColors.green,
+                        color: context.colors.green,
                       ),
                       SizedBox(width: AppSpacing.sm),
                       Expanded(
@@ -653,7 +656,7 @@ void showAssignmentDialog(
                           'Keine Überschneidung, Qualifikation vorhanden, Budget im Rahmen.',
                           style: TextStyle(
                             fontSize: 11.5,
-                            color: NahbarColors.green,
+                            color: context.colors.green,
                           ),
                         ),
                       ),
@@ -786,9 +789,9 @@ class _MobileSchedule extends StatelessWidget {
           margin: const EdgeInsets.only(bottom: 10),
           padding: const EdgeInsets.all(AppSpacing.md),
           decoration: BoxDecoration(
-            color: NahbarColors.paper,
+            color: context.colors.paper,
             borderRadius: AppRadius.lg,
-            border: Border.all(color: NahbarColors.border),
+            border: Border.all(color: context.colors.border),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -813,14 +816,14 @@ class _MobileSchedule extends StatelessWidget {
                         ),
                         Text(
                           '${employee.team} · ${employee.weeklyHours.toStringAsFixed(0)} h',
-                          style: AppText.small,
+                          style: context.smallText,
                         ),
                         Text(
                           '${items.length} Termine',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.w600,
-                            color: NahbarColors.teal,
+                            color: context.colors.teal,
                           ),
                         ),
                       ],
@@ -873,9 +876,9 @@ class _MobileSchedule extends StatelessWidget {
                               ),
                               Text(
                                 a.serviceName,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 10,
-                                  color: NahbarColors.muted,
+                                  color: context.colors.muted,
                                 ),
                               ),
                               StatusChip.rhythm(a.rhythm.shortText),
@@ -887,10 +890,10 @@ class _MobileSchedule extends StatelessWidget {
                               if (a.originalEmployeeId != null)
                                 Text(
                                   'Vertretung für ${_employeeName(a.originalEmployeeId)}',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 10,
                                     fontWeight: FontWeight.w600,
-                                    color: NahbarColors.blue,
+                                    color: context.colors.blue,
                                   ),
                                 ),
                             ],
@@ -928,13 +931,13 @@ class _MobileSchedule extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(vertical: 7),
                         decoration: BoxDecoration(
                           color: selectedDay == d.weekday
-                              ? NahbarColors.teal
-                              : NahbarColors.paper,
+                              ? context.colors.teal
+                              : context.colors.paper,
                           borderRadius: BorderRadius.circular(9),
                           border: Border.all(
                             color: selectedDay == d.weekday
-                                ? NahbarColors.teal
-                                : NahbarColors.border,
+                                ? context.colors.teal
+                                : context.colors.border,
                           ),
                         ),
                         child: Column(
@@ -945,8 +948,10 @@ class _MobileSchedule extends StatelessWidget {
                                 fontSize: 9,
                                 fontWeight: FontWeight.w700,
                                 color: selectedDay == d.weekday
-                                    ? Colors.white70
-                                    : NahbarColors.muted,
+                                    ? context.colors.onAccent.withValues(
+                                        alpha: 0.7,
+                                      )
+                                    : context.colors.muted,
                               ),
                             ),
                             Text(
@@ -955,8 +960,8 @@ class _MobileSchedule extends StatelessWidget {
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
                                 color: selectedDay == d.weekday
-                                    ? Colors.white
-                                    : NahbarColors.ink,
+                                    ? context.colors.onAccent
+                                    : context.colors.ink,
                               ),
                             ),
                           ],
@@ -969,11 +974,11 @@ class _MobileSchedule extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.md),
           if (rows.isEmpty)
-            const Padding(
+            Padding(
               padding: EdgeInsets.all(20),
               child: Text(
                 'Keine Einsätze an diesem Tag.',
-                style: AppText.small,
+                style: context.smallText,
               ),
             )
           else
@@ -1026,11 +1031,11 @@ class _DayCell extends StatelessWidget {
         margin: const EdgeInsets.all(3),
         padding: const EdgeInsets.all(3),
         decoration: BoxDecoration(
-          color: absent ? NahbarColors.roseSoft.withValues(alpha: 0.5) : null,
+          color: absent ? context.colors.roseSoft.withValues(alpha: 0.5) : null,
           borderRadius: AppRadius.sm,
           border: candidates.isEmpty
               ? null
-              : Border.all(color: NahbarColors.teal, width: 2),
+              : Border.all(color: context.colors.teal, width: 2),
         ),
         child: Column(
           children: [
@@ -1039,15 +1044,15 @@ class _DayCell extends StatelessWidget {
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
                 decoration: BoxDecoration(
-                  color: NahbarColors.rose,
+                  color: context.colors.rose,
                   borderRadius: BorderRadius.circular(5),
                 ),
-                child: const Text(
+                child: Text(
                   'ABWESEND',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 8,
-                    color: Colors.white,
+                    color: context.colors.onAccent,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
@@ -1062,7 +1067,7 @@ class _DayCell extends StatelessWidget {
                   onTap: () => showSlotActions(context, a, _mondayOf(date)),
                   child: DashedBox(
                     dashed: a.unplanned,
-                    color: NahbarColors.amber,
+                    color: context.colors.amber,
                     child: Container(
                       width: double.infinity,
                       margin: const EdgeInsets.only(bottom: 3),
@@ -1072,7 +1077,7 @@ class _DayCell extends StatelessWidget {
                       ),
                       decoration: BoxDecoration(
                         color: a.unplanned
-                            ? NahbarColors.amberSoft
+                            ? context.colors.amberSoft
                             : Color(a.color).withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(6),
                         border: a.unplanned
@@ -1097,7 +1102,7 @@ class _DayCell extends StatelessWidget {
                                   style: TextStyle(
                                     fontSize: 9.5,
                                     fontWeight: FontWeight.w700,
-                                    color: Color(a.color),
+                                    color: context.legible(Color(a.color)),
                                   ),
                                 ),
                               ),
@@ -1117,9 +1122,9 @@ class _DayCell extends StatelessWidget {
                             ].join(' · '),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 8.5,
-                              color: NahbarColors.muted,
+                              color: context.colors.muted,
                             ),
                           ),
                         ],
@@ -1131,7 +1136,7 @@ class _DayCell extends StatelessWidget {
             if (assignments.length > shown)
               Text(
                 '+${assignments.length - shown}',
-                style: const TextStyle(fontSize: 9, color: NahbarColors.muted),
+                style: TextStyle(fontSize: 9, color: context.colors.muted),
               ),
           ],
         ),
@@ -1157,10 +1162,10 @@ class _Draggable extends StatelessWidget {
         width: 130,
         padding: const EdgeInsets.all(6),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: context.colors.surface,
           borderRadius: BorderRadius.circular(6),
           border: Border.all(color: Color(slot.color)),
-          boxShadow: const [BoxShadow(blurRadius: 8, color: Colors.black26)],
+          boxShadow: [BoxShadow(blurRadius: 8, color: context.colors.shadow)],
         ),
         child: Text(
           '${slot.start} ${slot.clientName}',
@@ -1324,7 +1329,7 @@ class _ConflictRow extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: AppIconSize.lg, color: NahbarColors.amber),
+          Icon(icon, size: AppIconSize.lg, color: context.colors.amber),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -1337,7 +1342,7 @@ class _ConflictRow extends StatelessWidget {
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                Text(conflict.detail, style: AppText.small),
+                Text(conflict.detail, style: context.smallText),
                 if (conflict.needsReview)
                   TextButton(
                     onPressed: onReview,
@@ -1383,8 +1388,8 @@ class _StateDot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = switch (state) {
-      'draft' => NahbarColors.amber,
-      'changed' => NahbarColors.blue,
+      'draft' => context.colors.amber,
+      'changed' => context.colors.blue,
       _ => null,
     };
     if (color == null) return const SizedBox.shrink();
@@ -1469,9 +1474,9 @@ class _FilterBar extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 14),
       child: Container(
         decoration: BoxDecoration(
-          color: NahbarColors.paper,
+          color: context.colors.paper,
           borderRadius: AppRadius.lg,
-          border: Border.all(color: NahbarColors.border),
+          border: Border.all(color: context.colors.border),
         ),
         child: ExpansionTile(
           shape: const Border(),
@@ -1481,10 +1486,10 @@ class _FilterBar extends StatelessWidget {
           subtitle: filter.isActive
               ? Text(
                   '${filter.count} aktiv',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
-                    color: NahbarColors.teal,
+                    color: context.colors.teal,
                   ),
                 )
               : null,
@@ -1611,8 +1616,8 @@ class _UnplannedHint extends StatelessWidget {
             onTap: onTap,
             child: StatusChip(
               label(count),
-              NahbarColors.amber,
-              soft: NahbarColors.amberSoft,
+              context.colors.amber,
+              soft: context.colors.amberSoft,
             ),
           ),
         ),
@@ -1760,13 +1765,10 @@ void showSlotActions(BuildContext context, Assignment slot, DateTime monday) {
         ],
         if (canEditPlan && slot.clientNeedsCall)
           ListTile(
-            leading: const Icon(
-              Icons.phone_outlined,
-              color: NahbarColors.amber,
-            ),
+            leading: Icon(Icons.phone_outlined, color: context.colors.amber),
             title: Text(
               'Kunde bitte telefonisch informieren: ${slot.clientPhone}',
-              style: AppText.small,
+              style: context.smallText,
             ),
             subtitle: const Text('Kein App-Zugang für diesen Kunden.'),
             trailing: TextButton(
@@ -1888,7 +1890,10 @@ class _SecondEmployeeDialogState extends State<_SecondEmployeeDialog>
           '${slot.start}–${slot.end}',
           style: const TextStyle(fontWeight: FontWeight.w600),
         ),
-        Text('Bisher: ${_employeeName(slot.employeeId)}', style: AppText.small),
+        Text(
+          'Bisher: ${_employeeName(slot.employeeId)}',
+          style: context.smallText,
+        ),
         SearchSelect<Employee>(
           key: const Key('second-employee'),
           label: '2. Kraft',
@@ -2130,10 +2135,10 @@ void showMoveDialog(
                 const SizedBox(height: 10),
                 Text(
                   problem!,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: NahbarColors.rose,
+                    color: context.colors.rose,
                   ),
                 ),
               ],
@@ -2308,35 +2313,35 @@ class _SubstituteDialogState extends State<_SubstituteDialog> {
             const SizedBox(height: AppSpacing.xs),
             Text(
               'Bisher: ${_employeeName(slot.employeeId)}',
-              style: AppText.small,
+              style: context.smallText,
             ),
             const SizedBox(height: AppSpacing.md),
             if (!_hasVisit)
-              const Text(
+              Text(
                 'Für diesen Einsatz gibt es in dieser Woche noch keinen Termin.',
-                style: AppText.small,
+                style: context.smallText,
               )
             else
               FutureBuilder<SubstituteSuggestions>(
                 future: _suggestions,
                 builder: (context, snapshot) {
                   if (snapshot.connectionState != ConnectionState.done) {
-                    return const Text(
+                    return Text(
                       'Vertretungen werden gesucht …',
-                      style: AppText.small,
+                      style: context.smallText,
                     );
                   }
                   if (snapshot.hasError) {
-                    return const Text(
+                    return Text(
                       'Vertretungen konnten nicht geladen werden.',
-                      style: AppText.small,
+                      style: context.smallText,
                     );
                   }
                   final answer = snapshot.data!;
                   if (answer.noWishes) {
-                    return const Text(
+                    return Text(
                       'Kunde wünscht keine Vertretung',
-                      style: AppText.small,
+                      style: context.smallText,
                     );
                   }
                   if (answer.items.isEmpty) {
@@ -2344,7 +2349,7 @@ class _SubstituteDialogState extends State<_SubstituteDialog> {
                       answer.hint.isEmpty
                           ? 'Keine Vertretung verfügbar'
                           : answer.hint,
-                      style: AppText.small,
+                      style: context.smallText,
                     );
                   }
                   final suggestions = {
@@ -2382,10 +2387,10 @@ class _SubstituteDialogState extends State<_SubstituteDialog> {
               const SizedBox(height: 10),
               Text(
                 _problem!,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
-                  color: NahbarColors.rose,
+                  color: context.colors.rose,
                 ),
               ),
             ],
@@ -2534,7 +2539,7 @@ class _OpenDemandCardState extends State<_OpenDemandCard> {
               label: 'Offener Bedarf',
               value: count == 1 ? '1 Kunde' : '$count Kunden',
               icon: Icons.assignment_late_outlined,
-              color: count == 0 ? NahbarColors.teal : NahbarColors.amber,
+              color: count == 0 ? context.colors.teal : context.colors.amber,
               footnote: 'Serien decken den Bedarf nicht',
             ),
           ),
