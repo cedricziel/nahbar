@@ -4,7 +4,7 @@ import '../app_state.dart';
 import '../employee_document_model.dart';
 import '../theme.dart';
 import '../widgets.dart';
-import 'form_dialog.dart';
+import '../form_dialog.dart';
 
 /// The review interval per kind of employee document, in months. Without an
 /// own setting the default applies: 24 months for licence, police certificate

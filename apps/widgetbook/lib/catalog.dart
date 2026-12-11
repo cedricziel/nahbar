@@ -11,9 +11,11 @@ import 'use_cases/editable_list/editable_list.dart';
 import 'use_cases/filter_bar/filter_bar.dart';
 import 'use_cases/kpi/kpi_card.dart';
 import 'use_cases/kpi/kpi_grid.dart';
+import 'use_cases/form_dialog/form_dialog.dart';
 import 'use_cases/nahbar_table/nahbar_table.dart';
 import 'use_cases/planning_board/planning_board.dart';
 import 'use_cases/screens/visit_besonderheiten.dart';
+import 'use_cases/signature_dialog/signature_dialog.dart';
 import 'use_cases/search_select/search_select.dart';
 import 'use_cases/series_rhythm_fields/series_rhythm_fields.dart';
 import 'use_cases/utilization_chart/utilization_chart.dart';
@@ -94,6 +96,8 @@ final List<WidgetbookNode> catalog = [
     filterDropdown(),
     filterSearchSelect(),
   ]),
+  home('form_dialog.dart', [formDialog()]),
+  home('signature_dialog.dart', [showSignatureDialogComponent()]),
   home('care_slot_list.dart', [careSlotList()]),
   home('editable_list.dart', [editableList()]),
   home('day_timeline.dart', [dayTimeline()]),

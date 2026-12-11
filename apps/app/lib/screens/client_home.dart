@@ -8,7 +8,7 @@ import '../sign_out.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'invoices.dart';
-import 'signature_dialog.dart';
+import '../signature_dialog.dart';
 
 List<PopupMenuEntry<void>> _appearanceItems(BuildContext context) => const [
   PopupMenuItem(enabled: false, child: AppearanceSwitch()),

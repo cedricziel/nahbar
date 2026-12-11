@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'api_client.dart';
 import 'app_state.dart';
 import 'models.dart';
-import 'screens/form_dialog.dart';
+import 'form_dialog.dart';
 import 'theme.dart';
 import 'widgets.dart';
 

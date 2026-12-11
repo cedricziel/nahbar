@@ -15,7 +15,7 @@ import '../schedule_filter.dart';
 import '../series_rhythm_fields.dart';
 import '../theme.dart';
 import '../widgets.dart';
-import 'form_dialog.dart';
+import '../form_dialog.dart';
 import 'history.dart';
 import 'import_wizard.dart';
 import 'open_demand.dart';

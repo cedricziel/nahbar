@@ -1,0 +1,50 @@
+import 'package:flutter/material.dart';
+import 'package:nahbar/signature_dialog.dart';
+import 'package:widgetbook/widgetbook.dart';
+
+import '../../use_case.dart';
+
+const _title = 'Fahrtenbuch unterschreiben';
+const _message = 'Mit Ihrer Unterschrift bestätigen Sie die Fahrten im Mai.';
+
+WidgetbookComponent showSignatureDialogComponent() =>
+    component('showSignatureDialog', [
+      useCase(
+        'Leer',
+        (_) => capped(
+          const SignatureDialog(title: _title, message: _message),
+          maxWidth: 520,
+        ),
+      ),
+      useCase(
+        'Unterschrieben',
+        (_) => capped(
+          SignatureDialog(
+            title: _title,
+            message: _message,
+            initialStroke: [
+              for (var i = 0; i <= 20; i++)
+                Offset(20 + i * 8, i.isEven ? 60 : 100),
+            ],
+          ),
+          maxWidth: 520,
+        ),
+      ),
+      useCase(
+        'Aufruf',
+        (_) => trigger('Unterschreiben', (context) async {
+          final data = await showSignatureDialog(
+            context,
+            title: _title,
+            message: _message,
+          );
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(data == null ? 'Abgebrochen' : 'Unterschrieben'),
+              ),
+            );
+          }
+        }),
+      ),
+    ]);

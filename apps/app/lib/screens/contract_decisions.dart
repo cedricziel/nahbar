@@ -6,7 +6,7 @@ import '../contract_decision_model.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
-import 'form_dialog.dart';
+import '../form_dialog.dart';
 
 /// "Befristungen entscheiden" of the overview: the employees whose fixed term
 /// ends within four months and awaits an answer. Empty when there is none, and

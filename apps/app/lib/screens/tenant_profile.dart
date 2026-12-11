@@ -6,7 +6,7 @@ import '../models.dart';
 import '../search_select.dart';
 import '../theme.dart';
 import '../widgets.dart';
-import 'form_dialog.dart' show parseDecimal;
+import '../form_dialog.dart' show parseDecimal;
 
 const _wideBreakpoint = 560.0;
 

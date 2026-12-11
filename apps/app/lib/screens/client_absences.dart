@@ -5,7 +5,7 @@ import '../client_absence_model.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
-import 'form_dialog.dart';
+import '../form_dialog.dart';
 
 /// The longest an absence may last, in months. The API refuses more.
 const maxAbsenceMonths = 6;
