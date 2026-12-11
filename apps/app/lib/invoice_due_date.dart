@@ -78,7 +78,7 @@ class _MoveDueDateDialogState extends State<MoveDueDateDialog>
       children: [
         Text(
           '${invoice.title} · fällig am ${invoice.dueLabel}',
-          style: AppText.small,
+          style: context.smallText,
         ),
         DateField(
           value: _date,
@@ -91,10 +91,10 @@ class _MoveDueDateDialogState extends State<MoveDueDateDialog>
           onChanged: (d) => setState(() => _date = d ?? _date),
         ),
         textField(_note, 'Notiz (optional)', errorText: fieldError('note')),
-        const Text(
+        Text(
           'Bitte keine Gesundheitsdaten eintragen. Das PDF der Rechnung '
           'bleibt unverändert.',
-          style: AppText.small,
+          style: context.smallText,
         ),
       ],
     );

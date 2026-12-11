@@ -89,6 +89,9 @@ void main() {
       'Abrechnung › Rechnungen',
       reason: 'a breadcrumb, not a second title',
     );
-    expect(tester.widget<Text>(section).style, AppText.small);
+    expect(
+      tester.widget<Text>(section).style,
+      tester.element(section).smallText,
+    );
   });
 }

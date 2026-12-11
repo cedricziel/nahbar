@@ -270,7 +270,7 @@ that is not plain text, or another shape, is a new variant of `AppButton`.
 - `ButtonTone.onDark` on a dark teal surface, such as the field app's header and
   the login panel.
 - `ButtonTone.onAccent` on a teal fill, such as the update banner.
-- `ButtonTone.normal` otherwise. Colours come from `NahbarColors`, never from a
+- `ButtonTone.normal` otherwise. Colours come from `context.colors`, never from a
   `styleFrom`.
 
 **Size: where the button sits.**

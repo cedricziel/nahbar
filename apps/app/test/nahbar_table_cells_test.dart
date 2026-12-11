@@ -202,11 +202,11 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: buildNahbarTheme(),
-        home: const Scaffold(
+        home: Scaffold(
           body: Center(
             child: SizedBox(
               width: 90,
-              child: StatusChip(label, NahbarColors.amber),
+              child: StatusChip(label, NahbarPalette.light.amber),
             ),
           ),
         ),

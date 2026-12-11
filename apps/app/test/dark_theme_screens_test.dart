@@ -152,10 +152,6 @@ final _screens = [
   }, page: true),
 ];
 
-/// The screens already read their colours from the palette. Each slice adds
-/// its own; the last one removes this list.
-const migrated = {'Gemeinsame Komponenten', 'Anmeldung', 'Betreuungsansicht'};
-
 const _sizes = [Size(320, 640), Size(1280, 800)];
 
 String _report(String screen, double width, List<LowContrastText> findings) =>
@@ -196,7 +192,7 @@ void main() {
   });
   tearDown(() => appState = original);
 
-  for (final screen in _screens.where((s) => migrated.contains(s.name))) {
+  for (final screen in _screens) {
     for (final size in _sizes) {
       testWidgets(
         '${screen.name} im dunklen Thema bei ${size.width.toInt()} px',
@@ -259,14 +255,5 @@ void main() {
     );
 
     expect(findings, isEmpty);
-  });
-
-  testWidgets('every screen of the list is either migrated or still pending', (
-    tester,
-  ) async {
-    expect(
-      migrated.difference({for (final screen in _screens) screen.name}),
-      isEmpty,
-    );
   });
 }

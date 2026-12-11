@@ -3,15 +3,24 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nahbar/legend.dart';
 import 'package:nahbar/theme.dart';
 
-const _all = Legend(
+final _all = Legend(
   entries: [
-    LegendEntry.dot(NahbarColors.teal, 'Betreuung'),
-    LegendEntry.bar(NahbarColors.blue, 'Urlaub'),
-    LegendEntry.outline(NahbarColors.amber, 'Antrag offen'),
-    LegendEntry.swatch(NahbarColors.amberSoft, 'Feiertag'),
-    LegendEntry.swatch(NahbarColors.amberSoft, 'Feiertag groß', large: true),
-    LegendEntry.badge('U', NahbarColors.blue, 'Urlaub Zelle'),
-    LegendEntry.badge('U', NahbarColors.amber, 'Beantragt', outlined: true),
+    LegendEntry.dot(NahbarPalette.light.teal, 'Betreuung'),
+    LegendEntry.bar(NahbarPalette.light.blue, 'Urlaub'),
+    LegendEntry.outline(NahbarPalette.light.amber, 'Antrag offen'),
+    LegendEntry.swatch(NahbarPalette.light.amberSoft, 'Feiertag'),
+    LegendEntry.swatch(
+      NahbarPalette.light.amberSoft,
+      'Feiertag groß',
+      large: true,
+    ),
+    LegendEntry.badge('U', NahbarPalette.light.blue, 'Urlaub Zelle'),
+    LegendEntry.badge(
+      'U',
+      NahbarPalette.light.amber,
+      'Beantragt',
+      outlined: true,
+    ),
   ],
 );
 
@@ -67,7 +76,7 @@ void main() {
     await _pump(
       tester,
       320,
-      const Legend(entries: [LegendEntry.dot(NahbarColors.teal, 'Betreuung')]),
+      Legend(entries: [LegendEntry.dot(NahbarPalette.light.teal, 'Betreuung')]),
     );
     final mark = tester.widget<Container>(
       find.descendant(
@@ -77,6 +86,6 @@ void main() {
     );
     final decoration = mark.decoration! as BoxDecoration;
     expect(decoration.shape, BoxShape.circle);
-    expect(decoration.color, NahbarColors.teal);
+    expect(decoration.color, NahbarPalette.light.teal);
   });
 }

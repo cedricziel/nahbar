@@ -766,7 +766,7 @@ class _TopBar extends StatelessWidget {
               key: const Key('top-bar-section'),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: AppText.small,
+              style: context.smallText,
             ),
           ),
           const SizedBox(width: AppSpacing.sm),

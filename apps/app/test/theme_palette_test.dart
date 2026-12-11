@@ -47,7 +47,7 @@ void main() {
       'light palette keeps the colours of the app, sharpened where weak',
       () {
         const light = NahbarPalette.light;
-        expect(light.sand, NahbarColors.sand);
+        expect(light.sand, const Color(0xFFF7F5F0));
         expect(light.surface, Colors.white);
         expect(light.onAccent, Colors.white);
         expect(light.amber, const Color(0xFFA14A06));

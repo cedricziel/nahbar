@@ -75,7 +75,10 @@ class _DunningBlockDialogState extends State<DunningBlockDialog>
       error: error,
       onSave: _save,
       children: [
-        Text('${invoice.title} · ${invoice.clientName}', style: AppText.small),
+        Text(
+          '${invoice.title} · ${invoice.clientName}',
+          style: context.smallText,
+        ),
         textField(
           _reason,
           'Grund der Mahnsperre',
@@ -93,10 +96,10 @@ class _DunningBlockDialogState extends State<DunningBlockDialog>
           errorText: fieldError('until'),
           onChanged: (d) => setState(() => _until = d),
         ),
-        const Text(
+        Text(
           'Der Grund ist nur im Rechnungsverlauf sichtbar, nicht im '
           'Mahnschreiben. Bitte keine Gesundheitsdaten eintragen.',
-          style: AppText.small,
+          style: context.smallText,
         ),
       ],
     );

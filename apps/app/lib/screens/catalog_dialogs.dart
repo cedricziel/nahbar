@@ -162,9 +162,9 @@ class _ServiceTypeDialogState extends State<ServiceTypeDialog>
   Widget _addonField() {
     final options = addonOptions;
     if (options.isEmpty) {
-      return const Text(
+      return Text(
         'Lege zuerst eine Leistung mit der Abrechnungsart „pauschal je Einsatz“ an, um sie hier als Zusatzleistung zu wählen.',
-        style: AppText.small,
+        style: context.smallText,
       );
     }
     const label = 'Zusatzleistung je Einsatz';
@@ -240,11 +240,11 @@ class _ServiceTypeDialogState extends State<ServiceTypeDialog>
         if (upcoming != null && upcomingFrom != null)
           Text(
             'Bereits geplant: ${euro(upcoming, precise: true)} ab ${dateDe(upcomingFrom)}',
-            style: AppText.small,
+            style: context.smallText,
           ),
-        const Text(
+        Text(
           'Eine Preisänderung gilt nur für Einsätze ab diesem Datum. Bereits erfasste Einsätze behalten ihren Preis.',
-          style: AppText.small,
+          style: context.smallText,
         ),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,

@@ -183,7 +183,7 @@ const _rules = [
   ),
   _Rule(
     'tinted notice boxes',
-    r'BoxDecoration\(\s*color: (?:NahbarColors|context\.colors)\.(amber|rose|teal|blue)Soft,\s*borderRadius',
+    r'BoxDecoration\(\s*color: context\.colors\.(amber|rose|teal|blue)Soft,\s*borderRadius',
     'WarningNotice with a NoticeTone from widgets.dart',
     14,
     ['lib/widgets.dart'],
@@ -211,9 +211,9 @@ const _rules = [
     ['lib/theme.dart'],
   ),
   _Rule(
-    'static colour tokens',
-    r'\bNahbarColors\.',
-    'a role from context.colors (NahbarPalette in theme.dart)',
+    'secondary text styles without a colour',
+    r'AppText\.(?:small|label)\b',
+    'context.smallText or context.labelText from theme.dart',
     0,
     ['lib/theme.dart'],
   ),

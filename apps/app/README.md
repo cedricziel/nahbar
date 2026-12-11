@@ -12,11 +12,12 @@ Run the tests from `apps/app` with `flutter test`.
 
 ### `lib/theme.dart`
 
-- `NahbarColors`: every colour. Brand and status hues (`teal`, `amber`,
+- `NahbarPalette` (a `ThemeExtension`, read as `context.colors`): every colour, in a light and a dark instance. Brand and status hues (`teal`, `amber`,
   `rose`, `blue`, `green`, `violet`) with `*Soft` backgrounds, plus `sand`,
   `paper` (card and table header fill), `surface`, `ink`, `muted`, `border`.
 - `AppText`: text styles `h1`, `h2`, `h3`, `body`, `small`, `label`, `mono`
-  (tabular figures, for numbers).
+  (tabular figures, for numbers). `small` and `label` carry size and weight only;
+  read them as `context.smallText` and `context.labelText` for the colour.
 
 ### `lib/widgets.dart`
 

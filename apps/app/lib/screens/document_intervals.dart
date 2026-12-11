@@ -47,9 +47,9 @@ class _DocumentIntervalsCardState extends State<DocumentIntervalsCard> {
       future: _intervals,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
-          return const Text(
+          return Text(
             'Die Prüfabstände konnten nicht geladen werden.',
-            style: AppText.small,
+            style: context.smallText,
           );
         }
         final intervals = snapshot.data;

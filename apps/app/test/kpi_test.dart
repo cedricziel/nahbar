@@ -12,7 +12,7 @@ List<KpiCard> _cards(int count) => [
       label: 'Karte $i',
       value: '${i + 1}',
       icon: _icon,
-      color: NahbarColors.teal,
+      color: NahbarPalette.light.teal,
       // Every other card has a footnote, so the natural heights differ.
       footnote: i.isEven ? 'Fußnote $i' : null,
     ),
@@ -196,40 +196,40 @@ void main() {
     testWidgets('colours the delta by direction and goodWhenUp', (
       tester,
     ) async {
-      const deltas = [
+      final deltas = [
         (
           'up good',
           KpiDelta(text: '+1', direction: KpiDirection.up),
-          NahbarColors.green,
-          NahbarColors.greenSoft,
+          NahbarPalette.light.green,
+          NahbarPalette.light.greenSoft,
           Icons.arrow_upward,
         ),
         (
           'up bad',
           KpiDelta(text: '+2', direction: KpiDirection.up, goodWhenUp: false),
-          NahbarColors.rose,
-          NahbarColors.roseSoft,
+          NahbarPalette.light.rose,
+          NahbarPalette.light.roseSoft,
           Icons.arrow_upward,
         ),
         (
           'down good',
           KpiDelta(text: '-3', direction: KpiDirection.down, goodWhenUp: false),
-          NahbarColors.green,
-          NahbarColors.greenSoft,
+          NahbarPalette.light.green,
+          NahbarPalette.light.greenSoft,
           Icons.arrow_downward,
         ),
         (
           'down bad',
           KpiDelta(text: '-4', direction: KpiDirection.down),
-          NahbarColors.rose,
-          NahbarColors.roseSoft,
+          NahbarPalette.light.rose,
+          NahbarPalette.light.roseSoft,
           Icons.arrow_downward,
         ),
         (
           'flat',
           KpiDelta(text: '±0', direction: KpiDirection.flat),
-          NahbarColors.muted,
-          NahbarColors.border,
+          NahbarPalette.light.muted,
+          NahbarPalette.light.border,
           Icons.remove,
         ),
       ];

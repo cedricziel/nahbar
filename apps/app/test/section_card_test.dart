@@ -14,7 +14,7 @@ Future<void> _pump(WidgetTester tester, double width) async {
         body: SectionCard(
           title: 'Auslastung im Team',
           subtitle: 'Ist-Stunden im Verhältnis zum Monats-Soll',
-          action: const StatusChip('Februar 2027', NahbarColors.teal),
+          action: StatusChip('Februar 2027', NahbarPalette.light.teal),
           child: const SizedBox(height: 40),
         ),
       ),
