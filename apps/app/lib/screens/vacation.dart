@@ -717,9 +717,9 @@ class _CalendarCardState extends State<_CalendarCard> {
     appState.loadHolidays(_month.year);
   }
 
-  void _move(int months) {
+  void _setMonth(DateTime month) {
     setState(() {
-      _month = DateTime(_month.year, _month.month + months);
+      _month = month;
       _selected = null;
     });
     appState.loadHolidays(_month.year);
@@ -749,21 +749,11 @@ class _CalendarCardState extends State<_CalendarCard> {
     return SectionCard(
       title: 'Abwesenheitskalender',
       subtitle: monthDe(_month),
-      action: Row(
-        children: [
-          IconButton(
-            key: const ValueKey('cal-prev'),
-            tooltip: 'Vorheriger Monat',
-            onPressed: () => _move(-1),
-            icon: const Icon(Icons.chevron_left, size: 18),
-          ),
-          IconButton(
-            key: const ValueKey('cal-next'),
-            tooltip: 'Nächster Monat',
-            onPressed: () => _move(1),
-            icon: const Icon(Icons.chevron_right, size: 18),
-          ),
-        ],
+      action: MonthStepper(
+        keyPrefix: 'cal',
+        month: _month,
+        onChanged: _setMonth,
+        showLabel: false,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

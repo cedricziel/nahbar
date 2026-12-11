@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../api_mapping.dart';
 import '../app_state.dart';
+import '../filter_bar.dart';
 import '../models.dart';
 import '../theme.dart';
 import 'trip_correction.dart';
@@ -33,9 +34,6 @@ class _TravelPageState extends State<TravelPage> {
 
   /// Bumped to rebuild the statement table with the signature filter on.
   int _filterRequest = 0;
-
-  void _step(int months) =>
-      setState(() => _month = DateTime(_month.year, _month.month + months));
 
   @override
   Widget build(BuildContext context) =>
@@ -74,15 +72,10 @@ class _TravelPageState extends State<TravelPage> {
             subtitle:
                 '${monthDe(_month)} · Kilometerpauschale $_rate · nur interne Erstattung',
             actions: [
-              IconButton.outlined(
-                tooltip: 'Vorheriger Monat',
-                onPressed: () => _step(-1),
-                icon: const Icon(Icons.chevron_left),
-              ),
-              IconButton.outlined(
-                tooltip: 'Nächster Monat',
-                onPressed: () => _step(1),
-                icon: const Icon(Icons.chevron_right),
+              MonthStepper(
+                month: _month,
+                onChanged: (month) => setState(() => _month = month),
+                showLabel: false,
               ),
               if (_state.can('fahrtkostenabrechnungen.exportieren'))
                 OutlinedButton.icon(
