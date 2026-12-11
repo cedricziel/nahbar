@@ -10,30 +10,31 @@ import '../../fixtures.dart';
 import '../../use_case.dart';
 
 WidgetbookComponent avatar() => component('Avatar', [
-  useCase('Initialen', (_) => const Avatar(initials: 'AB')),
+  useCase('Initialen', (context) => const Avatar(initials: 'AB')),
   useCase(
     'Größe und Farbe',
-    (_) => wrapped(const [
-      Avatar(initials: 'HK', size: 28, color: NahbarColors.blue),
-      Avatar(initials: 'HK', size: 56, color: NahbarColors.amber),
+    (context) => wrapped([
+      Avatar(initials: 'HK', size: 28, color: context.colors.blue),
+      Avatar(initials: 'HK', size: 56, color: context.colors.amber),
     ]),
   ),
   useCase(
     'Foto',
-    (_) => Avatar(initials: 'AB', size: 56, photo: Future.value(demoPhoto)),
+    (context) =>
+        Avatar(initials: 'AB', size: 56, photo: Future.value(demoPhoto)),
   ),
   useCase(
     'Foto lädt',
-    (_) =>
+    (context) =>
         Avatar(initials: 'AB', size: 56, photo: Completer<Uint8List>().future),
   ),
   useCase(
     'Foto scheitert',
-    (_) => Avatar(
+    (context) => Avatar(
       initials: 'AB',
       size: 56,
       photo: Future<Uint8List>.error(const ApiError('Foto nicht gefunden.')),
     ),
   ),
-  useCase('ohne Foto', (_) => const Avatar(initials: 'AB', size: 56)),
+  useCase('ohne Foto', (context) => const Avatar(initials: 'AB', size: 56)),
 ]);

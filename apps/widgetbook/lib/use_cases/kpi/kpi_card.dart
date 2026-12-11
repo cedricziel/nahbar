@@ -8,28 +8,28 @@ import '../../use_case.dart';
 WidgetbookComponent kpiCard() => component('KpiCard', [
   useCase(
     'Standard',
-    (_) => capped(
-      const KpiCard(
+    (context) => capped(
+      KpiCard(
         label: 'Aktive Klienten',
         value: '15',
         icon: Icons.groups_outlined,
-        color: NahbarColors.teal,
+        color: context.colors.teal,
         footnote: 'Stand 07.12.2026',
       ),
     ),
   ),
   useCase(
     'ohne Icon',
-    (_) => capped(const KpiCard(label: 'Aktive Klienten', value: '15')),
+    (context) => capped(const KpiCard(label: 'Aktive Klienten', value: '15')),
   ),
   useCase(
     'kompakt',
-    (_) => capped(
-      const KpiCard(
+    (context) => capped(
+      KpiCard(
         label: 'Aktive Klienten',
         value: '15',
         icon: Icons.groups_outlined,
-        color: NahbarColors.teal,
+        color: context.colors.teal,
         footnote: 'Stand 07.12.2026',
         layout: KpiLayout.compact,
       ),
@@ -37,24 +37,24 @@ WidgetbookComponent kpiCard() => component('KpiCard', [
   ),
   useCase(
     'mit Info',
-    (_) => capped(
-      const KpiCard(
+    (context) => capped(
+      KpiCard(
         label: 'Auslastung',
         value: '86 %',
         icon: Icons.insights_outlined,
-        color: NahbarColors.violet,
+        color: context.colors.violet,
         info: 'Ist-Stunden im Verhältnis zum Monats-Soll aller Mitarbeitenden.',
       ),
     ),
   ),
   useCase(
     'Delta gut',
-    (_) => capped(
-      const KpiCard(
+    (context) => capped(
+      KpiCard(
         label: 'Geleistete Stunden',
         value: '151,5 h',
         icon: Icons.schedule_outlined,
-        color: NahbarColors.blue,
+        color: context.colors.blue,
         delta: KpiDelta(
           text: '+4,5 h',
           direction: KpiDirection.up,
@@ -65,12 +65,12 @@ WidgetbookComponent kpiCard() => component('KpiCard', [
   ),
   useCase(
     'Delta schlecht',
-    (_) => capped(
-      const KpiCard(
+    (context) => capped(
+      KpiCard(
         label: 'Offene Rechnungen',
         value: '12.480,00 €',
         icon: Icons.receipt_long_outlined,
-        color: NahbarColors.amber,
+        color: context.colors.amber,
         delta: KpiDelta(
           text: '+1.320,00 €',
           direction: KpiDirection.up,
@@ -82,12 +82,12 @@ WidgetbookComponent kpiCard() => component('KpiCard', [
   ),
   useCase(
     'Delta gleich',
-    (_) => capped(
-      const KpiCard(
+    (context) => capped(
+      KpiCard(
         label: 'Aktive Klienten',
         value: '15',
         icon: Icons.groups_outlined,
-        color: NahbarColors.teal,
+        color: context.colors.teal,
         delta: KpiDelta(
           text: '±0',
           direction: KpiDirection.flat,
@@ -98,12 +98,12 @@ WidgetbookComponent kpiCard() => component('KpiCard', [
   ),
   useCase(
     'Warnung',
-    (_) => capped(
-      const KpiCard(
+    (context) => capped(
+      KpiCard(
         label: 'Prognose bis Jahresende',
         value: '−312,00 €',
         icon: Icons.warning_amber_outlined,
-        color: NahbarColors.rose,
+        color: context.colors.rose,
         footnote: 'Das Budget reicht nicht bis Dezember.',
         warning: true,
       ),
@@ -116,7 +116,7 @@ WidgetbookComponent kpiCard() => component('KpiCard', [
         label: 'Offene Rechnungen',
         value: '7',
         icon: Icons.receipt_long_outlined,
-        color: NahbarColors.amber,
+        color: context.colors.amber,
         onTap: tapped(context, 'Offene Rechnungen geöffnet'),
       ),
     ),
