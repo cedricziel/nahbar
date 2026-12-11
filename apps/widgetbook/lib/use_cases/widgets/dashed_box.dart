@@ -13,12 +13,13 @@ Widget _visit() => const Padding(
 WidgetbookComponent dashedBox() => component('DashedBox', [
   useCase(
     'gestrichelt',
-    (_) => capped(DashedBox(color: NahbarColors.amber, child: _visit())),
+    (context) =>
+        capped(DashedBox(color: context.colors.amber, child: _visit())),
   ),
   useCase(
     'verbindlich',
-    (_) => capped(
-      DashedBox(color: NahbarColors.amber, dashed: false, child: _visit()),
+    (context) => capped(
+      DashedBox(color: context.colors.amber, dashed: false, child: _visit()),
     ),
   ),
 ]);

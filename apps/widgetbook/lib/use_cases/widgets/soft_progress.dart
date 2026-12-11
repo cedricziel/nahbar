@@ -5,12 +5,12 @@ import 'package:widgetbook/widgetbook.dart';
 import '../../use_case.dart';
 
 WidgetbookComponent softProgress() => component('SoftProgress', [
-  useCase('Prozent', (_) => const SoftProgress(value: 65)),
+  useCase('Prozent', (context) => const SoftProgress(value: 65)),
   useCase(
     'Farbe',
-    (_) => const SoftProgress(value: 30, color: NahbarColors.amber),
+    (context) => SoftProgress(value: 30, color: context.colors.amber),
   ),
-  useCase('voll', (_) => const SoftProgress(value: 100)),
-  useCase('lädt', (_) => const SoftProgress.loading()),
-  useCase('lädt, Höhe 2', (_) => const SoftProgress.loading(height: 2)),
+  useCase('voll', (context) => const SoftProgress(value: 100)),
+  useCase('lädt', (context) => const SoftProgress.loading()),
+  useCase('lädt, Höhe 2', (context) => const SoftProgress.loading(height: 2)),
 ]);

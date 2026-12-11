@@ -41,13 +41,14 @@ WidgetbookUseCase findUseCase(String componentName, String useCaseName) =>
         .useCases
         .firstWhere((useCase) => useCase.name == useCaseName);
 
-/// Opens [useCase] the way the catalog does: the app's theme and German locale
-/// around it, in a view of the given size.
+/// Opens [useCase] the way the catalog does: the app's theme (light or dark
+/// by [brightness]) and German locale around it, in a view of the given size.
 Future<void> pumpUseCase(
   WidgetTester tester,
   WidgetbookUseCase useCase, {
   Size size = const Size(1280, 800),
   double textScale = 1,
+  Brightness brightness = Brightness.light,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -55,7 +56,7 @@ Future<void> pumpUseCase(
 
   await tester.pumpWidget(
     MaterialApp(
-      theme: buildNahbarTheme(),
+      theme: buildNahbarTheme(brightness),
       locale: catalogLocale,
       supportedLocales: const [catalogLocale],
       localizationsDelegates: catalogLocalizationsDelegates,

@@ -37,9 +37,10 @@ const catalogViewports = <ViewportData>[
   ),
 ];
 
-/// Themes of `theme.dart`; a dark theme joins the list once the app has one.
+/// Both themes of `theme.dart`.
 final catalogThemes = <WidgetbookTheme<ThemeData>>[
   WidgetbookTheme(name: 'Hell', data: buildNahbarTheme()),
+  WidgetbookTheme(name: 'Dunkel', data: buildNahbarTheme(Brightness.dark)),
 ];
 
 List<WidgetbookAddon> catalogAddons() => [

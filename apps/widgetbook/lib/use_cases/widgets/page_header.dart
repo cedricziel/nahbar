@@ -8,7 +8,7 @@ import '../../use_case.dart';
 WidgetbookComponent pageHeader() => component('PageHeader', [
   useCase(
     'Standard',
-    (_) => const PageHeader(
+    (context) => const PageHeader(
       title: 'Klienten',
       subtitle: '15 aktive Klienten in Düsseldorf und Essen',
     ),
@@ -32,7 +32,7 @@ WidgetbookComponent pageHeader() => component('PageHeader', [
   ),
   useCase(
     'langer Titel',
-    (_) => const PageHeader(
+    (context) => const PageHeader(
       title: 'Abrechnung der Entlastungsleistungen nach § 45b SGB XI',
       subtitle: 'Alle Rechnungen eines Monats, nach Kostenträger gruppiert',
     ),
@@ -49,7 +49,7 @@ Widget _detail(BuildContext context) => PageHeader.detail(
   avatar: const Avatar(initials: 'AB'),
   title: 'Anna Berger',
   meta: const ['Aachener Straße 18, 40223 Düsseldorf · 0211 334 8821'],
-  chips: const [StatusChip('Aktiv', NahbarColors.green)],
+  chips: [StatusChip('Aktiv', context.colors.green)],
   actions: [
     OutlinedButton(
       onPressed: tapped(context, 'Bearbeiten'),

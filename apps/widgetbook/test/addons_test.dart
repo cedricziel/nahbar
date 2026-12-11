@@ -18,11 +18,18 @@ void main() {
     final addons = tester.widget<Widgetbook>(find.byType(Widgetbook)).addons!;
 
     final theme = addons.whereType<MaterialThemeAddon>().single;
-    expect(theme.themes.map((t) => t.name), ['Hell']);
+    expect(theme.themes.map((t) => t.name), ['Hell', 'Dunkel']);
     expect(
-      theme.themes.single.data.colorScheme.primary,
+      theme.themes.first.data.colorScheme.primary,
       buildNahbarTheme().colorScheme.primary,
     );
+    final dark = theme.themes.last.data;
+    expect(dark.brightness, Brightness.dark);
+    expect(
+      dark.colorScheme.primary,
+      buildNahbarTheme(Brightness.dark).colorScheme.primary,
+    );
+    expect(dark.extension<NahbarPalette>(), NahbarPalette.dark);
 
     final viewport = addons.whereType<ViewportAddon>().single;
     expect(viewport.viewports.map((v) => (v.name, v.width)), [

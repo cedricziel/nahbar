@@ -42,4 +42,4 @@ Jeder Slice ersetzt die festen Farben seiner Dateien durch `context.colors`, sen
 
 ## 5. Komponentenkatalog
 
-- [ ] 5.1 Sobald `apps/widgetbook` existiert: „Dunkel“ im Thema-Addon aus `buildNahbarTheme(Brightness.dark)`, Rendertest des Katalogs in beiden Themen; Verifikation: Widget-Test findet „Hell“ und „Dunkel“ im Addon, der Rendertest läuft je Anwendungsfall in beiden Themen, `https://cedricziel.github.io/nahbar/widgetbook/` zeigt „Dunkel“
+- [x] 5.1 Sobald `apps/widgetbook` existiert: „Dunkel“ im Thema-Addon aus `buildNahbarTheme(Brightness.dark)`, Rendertest des Katalogs in beiden Themen; Verifikation: Widget-Test findet „Hell“ und „Dunkel“ im Addon, der Rendertest läuft je Anwendungsfall in beiden Themen, `https://cedricziel.github.io/nahbar/widgetbook/` zeigt „Dunkel“

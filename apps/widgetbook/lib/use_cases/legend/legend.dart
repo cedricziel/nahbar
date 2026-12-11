@@ -7,47 +7,47 @@ import '../../use_case.dart';
 WidgetbookComponent legend() => component('Legend', [
   useCase(
     'Punkte',
-    (_) => capped(
-      const Legend(
+    (context) => capped(
+      Legend(
         entries: [
-          LegendEntry.dot(NahbarColors.teal, 'Betreuung'),
-          LegendEntry.dot(NahbarColors.amber, 'Hauswirtschaft'),
-          LegendEntry.dot(NahbarColors.rose, 'Abwesend'),
-          LegendEntry.dot(NahbarColors.blue, 'Geändert'),
+          LegendEntry.dot(context.colors.teal, 'Betreuung'),
+          LegendEntry.dot(context.colors.amber, 'Hauswirtschaft'),
+          LegendEntry.dot(context.colors.rose, 'Abwesend'),
+          LegendEntry.dot(context.colors.blue, 'Geändert'),
         ],
       ),
     ),
   ),
   useCase(
     'Balken',
-    (_) => capped(
-      const Legend(
+    (context) => capped(
+      Legend(
         entries: [
-          LegendEntry.bar(NahbarColors.blue, 'Urlaub'),
-          LegendEntry.outline(NahbarColors.amber, 'Antrag offen'),
-          LegendEntry.bar(NahbarColors.rose, 'Krank'),
-          LegendEntry.swatch(NahbarColors.amberSoft, 'Feiertag'),
+          LegendEntry.bar(context.colors.blue, 'Urlaub'),
+          LegendEntry.outline(context.colors.amber, 'Antrag offen'),
+          LegendEntry.bar(context.colors.rose, 'Krank'),
+          LegendEntry.swatch(context.colors.amberSoft, 'Feiertag'),
         ],
       ),
     ),
   ),
   useCase(
     'Planerzellen',
-    (_) => capped(
-      const Legend(
+    (context) => capped(
+      Legend(
         entries: [
-          LegendEntry.badge('U', NahbarColors.blue, 'Urlaub'),
-          LegendEntry.badge('K', NahbarColors.rose, 'Krank'),
+          LegendEntry.badge('U', context.colors.blue, 'Urlaub'),
+          LegendEntry.badge('K', context.colors.rose, 'Krank'),
           LegendEntry.badge(
             'U',
-            NahbarColors.amber,
+            context.colors.amber,
             'Beantragt',
             outlined: true,
           ),
-          LegendEntry.swatch(NahbarColors.amberSoft, 'Feiertag', large: true),
+          LegendEntry.swatch(context.colors.amberSoft, 'Feiertag', large: true),
         ],
       ),
     ),
   ),
-  useCase('leer', (_) => capped(const Legend(entries: []))),
+  useCase('leer', (context) => capped(const Legend(entries: []))),
 ]);
