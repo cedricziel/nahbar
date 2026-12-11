@@ -669,10 +669,7 @@ class _VisitRow extends StatelessWidget {
                 ),
                 Text(
                   '${timeDe(visit.end)}',
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    color: context.colors.muted,
-                  ),
+                  style: TextStyle(fontSize: 10.5, color: context.colors.muted),
                 ),
               ],
             ),

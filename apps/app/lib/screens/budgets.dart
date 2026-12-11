@@ -102,7 +102,7 @@ class _BudgetsPageState extends State<BudgetsPage> {
           a.account.availableCents.compareTo(b.account.availableCents),
       cell: (context, c) => EllipsisText(
         euro(c.account.availableCents),
-        style: TextStyle(color: _budgetColor(c)),
+        style: TextStyle(color: _budgetColor(context, c)),
       ),
     ),
     NahbarTableColumn(
@@ -116,7 +116,7 @@ class _BudgetsPageState extends State<BudgetsPage> {
             width: 70,
             child: SoftProgress(
               value: c.budgetPercent,
-              color: _budgetColor(c),
+              color: _budgetColor(context, c),
               height: 6,
             ),
           ),
@@ -124,7 +124,7 @@ class _BudgetsPageState extends State<BudgetsPage> {
           Flexible(
             child: EllipsisText(
               '${euro(c.usedCents)} · ${c.budgetPercent.toStringAsFixed(0)} %',
-              style: TextStyle(color: _budgetColor(c)),
+              style: TextStyle(color: _budgetColor(context, c)),
             ),
           ),
         ],
@@ -169,7 +169,7 @@ class _BudgetsPageState extends State<BudgetsPage> {
     NahbarTableColumn(
       id: 'status',
       label: 'Status',
-      cell: (context, c) => StatusChip(c.budgetLabel, _budgetColor(c)),
+      cell: (context, c) => StatusChip(c.budgetLabel, _budgetColor(context, c)),
     ),
     NahbarTableColumn.actions(
       id: 'release',
@@ -513,10 +513,7 @@ class _RuleTile extends StatelessWidget {
                 ),
                 Text(
                   detail,
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    color: context.colors.muted,
-                  ),
+                  style: TextStyle(fontSize: 10.5, color: context.colors.muted),
                 ),
               ],
             ),
@@ -576,10 +573,7 @@ class _ReleaseRow extends StatelessWidget {
                 ),
                 Text(
                   reason,
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    color: context.colors.muted,
-                  ),
+                  style: TextStyle(fontSize: 10.5, color: context.colors.muted),
                 ),
               ],
             ),
@@ -650,7 +644,7 @@ Download _budgetsCsv(List<Client> clients) => csvDownload('budgets', [
   ),
 ]);
 
-Color _budgetColor(Client c) => c.budgetPercent >= 100
+Color _budgetColor(BuildContext context, Client c) => c.budgetPercent >= 100
     ? context.colors.rose
     : c.budgetPercent >= 80
     ? context.colors.amber

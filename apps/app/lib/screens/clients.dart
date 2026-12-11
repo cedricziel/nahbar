@@ -107,14 +107,14 @@ class _ClientsPageState extends State<ClientsPage> {
           ],
         ),
         const SizedBox(height: 18),
-        _clientStats(),
+        _clientStats(context),
         const SizedBox(height: AppSpacing.lg),
       ],
     ),
   );
 }
 
-Widget _clientStats() {
+Widget _clientStats(BuildContext context) {
   final clients = appState.clients;
   final average = clients.isEmpty
       ? 0.0
@@ -167,14 +167,14 @@ final _clientColumns = [
     flex: 3,
     emphasis: true,
     summary: (clients) => kunden(clients.length),
-    cell: (_, client) => _clientName(client),
+    cell: (context, client) => _clientName(context, client),
     compare: (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
     filterValue: (client) => client.name,
   ),
   NahbarTableColumn<Client>(
     id: 'care',
     label: 'Pflegegrad',
-    cell: (_, client) => CareLevelChip(client.careLevel),
+    cell: (context, client) => CareLevelChip(client.careLevel),
     compare: (a, b) => a.careLevel.compareTo(b.careLevel),
     filterValue: (client) => '${client.careLevel}',
     filterOptions: {for (var i = 0; i <= 5; i++) '$i': 'Pflegegrad $i'},
@@ -183,7 +183,7 @@ final _clientColumns = [
     id: 'payer',
     label: 'Kostenträger',
     flex: 2,
-    cell: (_, client) => Column(
+    cell: (context, client) => Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         EllipsisText(client.payer),
@@ -198,7 +198,7 @@ final _clientColumns = [
     label: 'Budget',
     flex: 2,
     summary: _clientBudgetTotal,
-    cell: (_, client) => _clientBudget(client),
+    cell: (context, client) => _clientBudget(context, client),
     compare: (a, b) => a.budgetPercent.compareTo(b.budgetPercent),
     filterValue: _clientBudgetAmounts,
   ),
@@ -206,7 +206,7 @@ final _clientColumns = [
     id: 'relief',
     label: 'Entlastungsbetrag',
     flex: 2,
-    cell: (_, client) => EllipsisText(client.reliefUseLabel),
+    cell: (context, client) => EllipsisText(client.reliefUseLabel),
     compare: (a, b) => a.reliefUseLabel.compareTo(b.reliefUseLabel),
     filterValue: (client) => client.reliefKey,
     filterOptions: {
@@ -217,11 +217,12 @@ final _clientColumns = [
   NahbarTableColumn<Client>(
     id: 'status',
     label: 'Status',
-    cell: (_, client) => StatusChip(client.statusLabel, switch (client.status) {
-      'active' => context.colors.green,
-      'paused' => context.colors.amber,
-      _ => context.colors.muted,
-    }),
+    cell: (context, client) =>
+        StatusChip(client.statusLabel, switch (client.status) {
+          'active' => context.colors.green,
+          'paused' => context.colors.amber,
+          _ => context.colors.muted,
+        }),
     compare: (a, b) => a.statusLabel.compareTo(b.statusLabel),
     filterValue: (client) => client.status,
     filterOptions: const {
@@ -233,7 +234,7 @@ final _clientColumns = [
   NahbarTableColumn<Client>.actions(
     id: 'details',
     width: 32,
-    cell: (_, _) => Icon(
+    cell: (context, _) => Icon(
       Icons.chevron_right,
       size: AppIconSize.md,
       color: context.colors.muted,
@@ -242,7 +243,7 @@ final _clientColumns = [
   ),
 ];
 
-Widget _clientName(Client client) => Row(
+Widget _clientName(BuildContext context, Client client) => Row(
   children: [
     Avatar.client(
       clientId: client.id,
@@ -269,7 +270,7 @@ Widget _clientName(Client client) => Row(
 String _clientBudgetAmounts(Client client) =>
     '${euro(client.usedCents)} / ${euro(client.account.availableCents)}';
 
-Widget _clientBudget(Client client) {
+Widget _clientBudget(BuildContext context, Client client) {
   final percent = client.budgetPercent;
   return Column(
     crossAxisAlignment: CrossAxisAlignment.start,
