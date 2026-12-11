@@ -15,6 +15,9 @@ const shownBy = {
   'CareSlotDraft': 'CareSlotList',
   'LegendEntry': 'Legend',
   'DropBar': 'PlanningBoard',
+  'KpiDelta': 'KpiCard',
+  'KpiLayout': 'KpiCard',
+  'KpiDirection': 'KpiCard',
   'ViewSegment': 'ViewSwitch',
 };
 

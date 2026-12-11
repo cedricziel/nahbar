@@ -452,12 +452,19 @@ abstract final class AppSpacing {
 /// Viewport width below which a layout folds away its secondary sections.
 const compactWidth = 600.0;
 
+/// Width of the available area from which a layout shows its wide variant,
+/// e.g. four statistics per row instead of three.
+const wideWidth = 900.0;
+
 /// Uniform corner radii for shapes, surfaces and their ink responses.
 abstract final class AppRadius {
   static const sm = BorderRadius.all(Radius.circular(8));
   static const md = BorderRadius.all(Radius.circular(10));
   static const lg = BorderRadius.all(Radius.circular(12));
   static const xl = BorderRadius.all(Radius.circular(18));
+
+  /// Fully rounded ends for badges and pills.
+  static const pill = BorderRadius.all(Radius.circular(999));
 }
 
 /// Explicit glyph sizes in logical pixels. Omit the size to inherit the theme.
@@ -466,6 +473,9 @@ abstract final class AppIconSize {
   static const md = 18.0;
   static const lg = 20.0;
   static const xl = 24.0;
+
+  /// Side of the square tile that frames a glyph.
+  static const tile = 38.0;
 }
 
 /// Heights of controls that sit in a row beside each other.
@@ -637,6 +647,20 @@ class AppText {
   /// Detail lines of a chart tooltip.
   static const tooltipDetail = TextStyle(fontSize: 11, color: Colors.white70);
 
+
+  /// The number of a [KpiCard].
+  static const kpiValue = TextStyle(
+    fontSize: 27,
+    fontWeight: FontWeight.w700,
+    letterSpacing: -0.8,
+  );
+
+  /// The number of a compact [KpiCard].
+  static const kpiValueCompact = TextStyle(
+    fontSize: 20,
+    fontWeight: FontWeight.w700,
+    letterSpacing: -0.4,
+  );
   static const mono = TextStyle(
     fontSize: 13,
     fontFeatures: [FontFeature.tabularFigures()],

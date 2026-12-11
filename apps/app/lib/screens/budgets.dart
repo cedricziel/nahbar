@@ -268,51 +268,37 @@ class _BudgetsPageState extends State<BudgetsPage> {
             const WarningNotice('Kunde nicht gefunden'),
           ],
           const SizedBox(height: 18),
-          Wrap(
-            spacing: 14,
-            runSpacing: 14,
-            children: [
-              SizedBox(
-                width: 250,
-                child: KpiCard(
-                  label: 'Verfügbar',
-                  value: euro(totalAvailable),
-                  icon: Icons.account_balance_wallet_outlined,
-                  color: NahbarColors.teal,
-                  footnote: totalCarryOver > 0
-                      ? 'davon ${euro(totalCarryOver)} Übertrag bis 30.06.'
-                      : '${active.length} aktive Kunden',
-                ),
+          KpiGrid(
+            cards: [
+              KpiCard(
+                label: 'Verfügbar',
+                value: euro(totalAvailable),
+                icon: Icons.account_balance_wallet_outlined,
+                color: NahbarColors.teal,
+                footnote: totalCarryOver > 0
+                    ? 'davon ${euro(totalCarryOver)} Übertrag bis 30.06.'
+                    : '${active.length} aktive Kunden',
               ),
-              SizedBox(
-                width: 250,
-                child: KpiCard(
-                  label: 'Abgerechnet',
-                  value: euro(totalBilled),
-                  icon: Icons.trending_up,
-                  color: NahbarColors.amber,
-                  footnote: 'an Pflegekassen im Jahr $year',
-                ),
+              KpiCard(
+                label: 'Abgerechnet',
+                value: euro(totalBilled),
+                icon: Icons.trending_up,
+                color: NahbarColors.amber,
+                footnote: 'an Pflegekassen im Jahr $year',
               ),
-              SizedBox(
-                width: 250,
-                child: KpiCard(
-                  label: 'Offen',
-                  value: euro(totalUsed),
-                  icon: Icons.savings_outlined,
-                  color: NahbarColors.green,
-                  footnote: 'erbracht, noch nicht abgerechnet',
-                ),
+              KpiCard(
+                label: 'Offen',
+                value: euro(totalUsed),
+                icon: Icons.savings_outlined,
+                color: NahbarColors.green,
+                footnote: 'erbracht, noch nicht abgerechnet',
               ),
-              SizedBox(
-                width: 250,
-                child: KpiCard(
-                  label: 'Warnungen',
-                  value: '${warnings.length}',
-                  icon: Icons.warning_amber_rounded,
-                  color: NahbarColors.rose,
-                  footnote: 'Offenes ab 80 % des Verfügbaren',
-                ),
+              KpiCard(
+                label: 'Warnungen',
+                value: '${warnings.length}',
+                icon: Icons.warning_amber_rounded,
+                color: NahbarColors.rose,
+                footnote: 'Offenes ab 80 % des Verfügbaren',
               ),
             ],
           ),

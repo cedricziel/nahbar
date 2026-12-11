@@ -103,16 +103,6 @@ class _DashboardPageState extends State<DashboardPage> {
       _route('/utilization', {'month': apiMonth(_query.month)});
   String get _invoiceRoute => _route('/invoices', {'status': 'issued'});
 
-  Widget _tile(String key, String path, KpiCard card) => SizedBox(
-    width: 255,
-    child: InkWell(
-      key: Key('tile-$key'),
-      borderRadius: AppRadius.xl,
-      onTap: () => context.go(path),
-      child: card,
-    ),
-  );
-
   /// Today's visits of the team and location the dashboard is scoped to, plus
   /// visits still under way that began before midnight.
   List<Visit> get _todayVisits {
@@ -337,84 +327,68 @@ class _DashboardPageState extends State<DashboardPage> {
             ),
           ],
           const SizedBox(height: 18),
-          Wrap(
-            spacing: 14,
-            runSpacing: 14,
-            children: [
-              _tile(
-                'clients',
-                '/clients',
-                KpiCard(
-                  label: 'Aktive Kunden',
-                  value: '${summary.activeClients}',
-                  icon: Icons.people_outline,
-                  color: NahbarColors.teal,
-                ),
+          KpiGrid(
+            cards: [
+              KpiCard(
+                key: const Key('tile-clients'),
+                label: 'Aktive Kunden',
+                value: '${summary.activeClients}',
+                icon: Icons.people_outline,
+                color: NahbarColors.teal,
+                onTap: () => context.go('/clients'),
               ),
-              _tile(
-                'employees',
-                '/employees',
-                KpiCard(
-                  label: 'Mitarbeitende',
-                  value: '${summary.activeEmployees}',
-                  icon: Icons.badge_outlined,
-                  color: NahbarColors.blue,
-                ),
+              KpiCard(
+                key: const Key('tile-employees'),
+                label: 'Mitarbeitende',
+                value: '${summary.activeEmployees}',
+                icon: Icons.badge_outlined,
+                color: NahbarColors.blue,
+                onTap: () => context.go('/employees'),
               ),
-              _tile(
-                'hours',
-                _utilizationRoute,
-                KpiCard(
-                  label: 'Stunden im Monat',
-                  value: hours(summary.actualHours),
-                  icon: Icons.timer_outlined,
-                  color: NahbarColors.teal,
-                  footnote: '${hours(summary.plannedHours)} geplant',
-                ),
+              KpiCard(
+                key: const Key('tile-hours'),
+                label: 'Stunden im Monat',
+                value: hours(summary.actualHours),
+                icon: Icons.timer_outlined,
+                color: NahbarColors.teal,
+                footnote: '${hours(summary.plannedHours)} geplant',
+                onTap: () => context.go(_utilizationRoute),
               ),
-              _tile(
-                'utilization',
-                _utilizationRoute,
-                KpiCard(
-                  label: 'Auslastung im Monat',
-                  value: percent(summary.averageUtilization),
-                  icon: Icons.insights_outlined,
-                  color: NahbarColors.violet,
-                  footnote: 'Zielkorridor 70–100 %',
-                ),
+              KpiCard(
+                key: const Key('tile-utilization'),
+                label: 'Auslastung im Monat',
+                value: percent(summary.averageUtilization),
+                icon: Icons.insights_outlined,
+                color: NahbarColors.violet,
+                footnote: 'Zielkorridor 70–100 %',
+                onTap: () => context.go(_utilizationRoute),
               ),
               if (_state.readsAllInvoices)
-                _tile(
-                  'invoices',
-                  _invoiceRoute,
-                  KpiCard(
-                    label: 'Offene Rechnungen',
-                    value: euro(summary.openInvoiceCents),
-                    icon: Icons.receipt_long_outlined,
-                    color: NahbarColors.amber,
-                    footnote: '${summary.openInvoices} Rechnungen offen',
-                  ),
-                ),
-              _tile(
-                'absences',
-                '/vacation',
                 KpiCard(
-                  label: 'Offene Urlaubsanträge',
-                  value: '${summary.pendingAbsences}',
-                  icon: Icons.beach_access_outlined,
-                  color: NahbarColors.blue,
+                  key: const Key('tile-invoices'),
+                  label: 'Offene Rechnungen',
+                  value: euro(summary.openInvoiceCents),
+                  icon: Icons.receipt_long_outlined,
+                  color: NahbarColors.amber,
+                  footnote: '${summary.openInvoices} Rechnungen offen',
+                  onTap: () => context.go(_invoiceRoute),
                 ),
+              KpiCard(
+                key: const Key('tile-absences'),
+                label: 'Offene Urlaubsanträge',
+                value: '${summary.pendingAbsences}',
+                icon: Icons.beach_access_outlined,
+                color: NahbarColors.blue,
+                onTap: () => context.go('/vacation'),
               ),
-              _tile(
-                'budgets',
-                '/budgets',
-                KpiCard(
-                  label: 'Budgetwarnungen',
-                  value: '${summary.budgetWarnings.length}',
-                  icon: Icons.account_balance_wallet_outlined,
-                  color: NahbarColors.rose,
-                  footnote: 'Kunden ab 80 % Verbrauch',
-                ),
+              KpiCard(
+                key: const Key('tile-budgets'),
+                label: 'Budgetwarnungen',
+                value: '${summary.budgetWarnings.length}',
+                icon: Icons.account_balance_wallet_outlined,
+                color: NahbarColors.rose,
+                footnote: 'Kunden ab 80 % Verbrauch',
+                onTap: () => context.go('/budgets'),
               ),
             ],
           ),
