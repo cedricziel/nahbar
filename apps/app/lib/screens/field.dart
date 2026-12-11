@@ -168,20 +168,20 @@ class FieldShell extends StatelessWidget {
                     children: [
                       const NahbarMark(),
                       const SizedBox(height: 20),
-                      const Text(
+                      Text(
                         'Die Feld-App für unterwegs.',
                         style: TextStyle(
-                          color: Colors.white,
+                          color: context.colors.onSidebarStrong,
                           fontSize: 26,
                           fontWeight: FontWeight.w700,
                           height: 1.15,
                         ),
                       ),
                       const SizedBox(height: AppSpacing.md),
-                      const Text(
+                      Text(
                         'Tagesplan, Check-in per GPS, Unterschrift, Fotos und Sprachmemo – auch ohne Netz. Beim nächsten Funkloch-Ende synchronisiert die App automatisch.',
                         style: TextStyle(
-                          color: Colors.white60,
+                          color: context.colors.onSidebarMuted,
                           fontSize: 13,
                           height: 1.55,
                         ),
@@ -206,8 +206,8 @@ class FieldShell extends StatelessWidget {
                               Expanded(
                                 child: Text(
                                   item.$1,
-                                  style: const TextStyle(
-                                    color: Colors.white70,
+                                  style: TextStyle(
+                                    color: context.colors.onSidebar,
                                     fontSize: 13,
                                   ),
                                 ),
@@ -262,7 +262,7 @@ class _FieldContent extends StatelessWidget {
                 18,
                 AppSpacing.md,
               ),
-              color: Colors.white,
+              color: context.colors.surface,
               child: Column(
                 children: [
                   Row(
@@ -282,9 +282,9 @@ class _FieldContent extends StatelessWidget {
                             ),
                             Text(
                               appState.role,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 11,
-                                color: NahbarColors.muted,
+                                color: context.colors.muted,
                               ),
                             ),
                           ],
@@ -304,8 +304,8 @@ class _FieldContent extends StatelessWidget {
                           ),
                           decoration: BoxDecoration(
                             color: appState.online
-                                ? NahbarColors.greenSoft
-                                : NahbarColors.amberSoft,
+                                ? context.colors.greenSoft
+                                : context.colors.amberSoft,
                             borderRadius: BorderRadius.circular(9),
                           ),
                           child: Row(
@@ -314,8 +314,8 @@ class _FieldContent extends StatelessWidget {
                                 appState.online ? Icons.wifi : Icons.wifi_off,
                                 size: 13,
                                 color: appState.online
-                                    ? NahbarColors.green
-                                    : NahbarColors.amber,
+                                    ? context.colors.green
+                                    : context.colors.amber,
                               ),
                               const SizedBox(width: 5),
                               Text(
@@ -324,8 +324,8 @@ class _FieldContent extends StatelessWidget {
                                   fontSize: 10,
                                   fontWeight: FontWeight.w700,
                                   color: appState.online
-                                      ? NahbarColors.green
-                                      : NahbarColors.amber,
+                                      ? context.colors.green
+                                      : context.colors.amber,
                                 ),
                               ),
                             ],
@@ -336,10 +336,10 @@ class _FieldContent extends StatelessWidget {
                       Stack(
                         clipBehavior: Clip.none,
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.sync,
                             size: AppIconSize.lg,
-                            color: NahbarColors.muted,
+                            color: context.colors.muted,
                           ),
                           if (appState.pendingSync > 0)
                             Positioned(
@@ -347,14 +347,14 @@ class _FieldContent extends StatelessWidget {
                               top: -5,
                               child: Container(
                                 padding: const EdgeInsets.all(3),
-                                decoration: const BoxDecoration(
-                                  color: NahbarColors.amber,
+                                decoration: BoxDecoration(
+                                  color: context.colors.amber,
                                   shape: BoxShape.circle,
                                 ),
                                 child: Text(
                                   '${appState.pendingSync}',
-                                  style: const TextStyle(
-                                    color: Colors.white,
+                                  style: TextStyle(
+                                    color: context.colors.onAccent,
                                     fontSize: 8,
                                     fontWeight: FontWeight.w700,
                                   ),
@@ -414,7 +414,7 @@ class _FieldContent extends StatelessWidget {
               ),
             ),
             Container(
-              color: Colors.white,
+              color: context.colors.surface,
               padding: const EdgeInsets.symmetric(
                 vertical: AppSpacing.sm,
                 horizontal: 18,
@@ -463,7 +463,7 @@ class _BottomNavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? NahbarColors.teal : NahbarColors.muted;
+    final color = selected ? context.colors.teal : context.colors.muted;
     return Expanded(
       child: InkWell(
         onTap: onTap,
@@ -510,7 +510,7 @@ class _TodayTab extends StatelessWidget {
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Expanded(
+            Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -525,7 +525,7 @@ class _TodayTab extends StatelessWidget {
                   SizedBox(height: 2),
                   Text(
                     '6 Einsätze · 8,5 Stunden',
-                    style: TextStyle(fontSize: 12, color: NahbarColors.muted),
+                    style: TextStyle(fontSize: 12, color: context.colors.muted),
                   ),
                 ],
               ),
@@ -533,15 +533,15 @@ class _TodayTab extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
-                color: NahbarColors.tealSoft,
+                color: context.colors.tealSoft,
                 borderRadius: AppRadius.md,
               ),
               child: Text(
                 '$done / ${visits.length} erledigt',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
-                  color: NahbarColors.teal,
+                  color: context.colors.teal,
                 ),
               ),
             ),
@@ -556,9 +556,9 @@ class _TodayTab extends StatelessWidget {
         const NoticeList(),
         const TravelSignatureCards(),
         if (visits.isEmpty)
-          const Text(
+          Text(
             'Für heute sind keine Einsätze geplant.',
-            style: AppText.small,
+            style: context.smallText,
           ),
         for (final v in visits) ...[
           _FieldVisitCard(key: ValueKey(v.id), visit: v),
@@ -568,28 +568,31 @@ class _TodayTab extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: context.colors.surface,
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: NahbarColors.border),
+              border: Border.all(color: context.colors.border),
             ),
-            child: const Row(
+            child: Row(
               children: [
                 Icon(
                   Icons.route_outlined,
                   size: AppIconSize.md,
-                  color: NahbarColors.teal,
+                  color: context.colors.teal,
                 ),
                 SizedBox(width: 9),
                 Expanded(
                   child: Text(
                     'Nächster Weg: 3,8 km · ca. 9 Minuten mit dem Rad',
-                    style: TextStyle(fontSize: 11.5, color: NahbarColors.muted),
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: context.colors.muted,
+                    ),
                   ),
                 ),
                 Icon(
                   Icons.chevron_right,
                   size: AppIconSize.md,
-                  color: NahbarColors.muted,
+                  color: context.colors.muted,
                 ),
               ],
             ),
@@ -620,9 +623,9 @@ class _FieldVisitCardState extends State<_FieldVisitCard> {
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: context.colors.surface,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: NahbarColors.border),
+          border: Border.all(color: context.colors.border),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -659,7 +662,7 @@ class _FieldVisitCardState extends State<_FieldVisitCard> {
                       runSpacing: AppSpacing.xs,
                       children: [
                         if (visit.publishState == 'changed')
-                          const StatusChip('Geändert', NahbarColors.amber),
+                          StatusChip('Geändert', context.colors.amber),
                         StatusChip(label, color),
                       ],
                     ),
@@ -694,9 +697,9 @@ class _FieldVisitCardState extends State<_FieldVisitCard> {
                       ),
                       Text(
                         visit.serviceName,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11,
-                          color: NahbarColors.muted,
+                          color: context.colors.muted,
                         ),
                       ),
                       _PartnerNote(visit),
@@ -708,18 +711,18 @@ class _FieldVisitCardState extends State<_FieldVisitCard> {
             const SizedBox(height: AppSpacing.sm),
             Row(
               children: [
-                const Icon(
+                Icon(
                   Icons.location_on_outlined,
                   size: 14,
-                  color: NahbarColors.muted,
+                  color: context.colors.muted,
                 ),
                 const SizedBox(width: AppSpacing.xs),
                 Expanded(
                   child: Text(
                     visit.address,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 10.5,
-                      color: NahbarColors.muted,
+                      color: context.colors.muted,
                     ),
                   ),
                 ),
@@ -876,15 +879,15 @@ class _WeekTabState extends State<_WeekTab> {
           const SizedBox(height: 2),
           Text(
             '$_range · ${_summary(weekVisits)}',
-            style: const TextStyle(fontSize: 12, color: NahbarColors.muted),
+            style: TextStyle(fontSize: 12, color: context.colors.muted),
           ),
           const SizedBox(height: 14),
           if (_stale)
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(bottom: 10),
               child: Text(
                 'Aktualisierung fehlgeschlagen – letzter Stand wird angezeigt.',
-                style: TextStyle(fontSize: 11, color: NahbarColors.amber),
+                style: TextStyle(fontSize: 11, color: context.colors.amber),
               ),
             ),
           _PlanState(weekVisits),
@@ -909,16 +912,19 @@ class _PlanState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (visits.isEmpty) {
-      return const Row(
+      return Row(
         children: [
           Icon(
             Icons.hourglass_empty,
             size: AppIconSize.sm,
-            color: NahbarColors.muted,
+            color: context.colors.muted,
           ),
           SizedBox(width: 6),
           Expanded(
-            child: Text('Plan noch nicht veröffentlicht', style: AppText.small),
+            child: Text(
+              'Plan noch nicht veröffentlicht',
+              style: context.smallText,
+            ),
           ),
         ],
       );
@@ -929,10 +935,10 @@ class _PlanState extends StatelessWidget {
         .fold<DateTime?>(null, (a, b) => a == null || b.isAfter(a) ? b : a);
     return Row(
       children: [
-        const Icon(
+        Icon(
           Icons.verified_outlined,
           size: AppIconSize.sm,
-          color: NahbarColors.teal,
+          color: context.colors.teal,
         ),
         const SizedBox(width: 6),
         Expanded(
@@ -940,7 +946,7 @@ class _PlanState extends StatelessWidget {
             published == null
                 ? 'Verbindlicher Plan'
                 : 'Verbindlicher Plan, veröffentlicht am ${weekdayDe(published)}, ${timeDe(published)} Uhr',
-            style: AppText.label.copyWith(color: NahbarColors.teal),
+            style: context.labelText.copyWith(color: context.colors.teal),
           ),
         ),
       ],
@@ -969,9 +975,9 @@ class _WeekDayCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(AppSpacing.md),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: context.colors.surface,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: NahbarColors.border),
+          border: Border.all(color: context.colors.border),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -983,15 +989,15 @@ class _WeekDayCard extends StatelessWidget {
                   height: 44,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: NahbarColors.tealSoft,
+                    color: context.colors.tealSoft,
                     borderRadius: AppRadius.md,
                   ),
                   child: Text(
                     name.substring(0, 2).toUpperCase(),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w800,
-                      color: NahbarColors.teal,
+                      color: context.colors.teal,
                     ),
                   ),
                 ),
@@ -1009,9 +1015,9 @@ class _WeekDayCard extends StatelessWidget {
                       ),
                       Text(
                         '${dateShort(date)} · ${_summary(visits)}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 10.5,
-                          color: NahbarColors.muted,
+                          color: context.colors.muted,
                         ),
                       ),
                     ],
@@ -1038,8 +1044,10 @@ class _PartnerNote extends StatelessWidget {
     if (visit.partnerNote.isEmpty) return const SizedBox.shrink();
     return Text(
       visit.partnerNote,
-      style: AppText.small.copyWith(
-        color: visit.partnerMissing ? NahbarColors.amber : NahbarColors.muted,
+      style: context.smallText.copyWith(
+        color: visit.partnerMissing
+            ? context.colors.amber
+            : context.colors.muted,
         fontWeight: visit.partnerMissing ? FontWeight.w700 : null,
       ),
     );
@@ -1067,13 +1075,13 @@ class _WeekVisitRow extends StatelessWidget {
                 children: [
                   Text(
                     '${timeDe(visit.start)} – ${timeDe(visit.end)}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
-                      color: NahbarColors.teal,
+                      color: context.colors.teal,
                     ),
                   ),
-                  Text(minutesDe(visit.minutes), style: AppText.small),
+                  Text(minutesDe(visit.minutes), style: context.smallText),
                 ],
               ),
             ),
@@ -1090,32 +1098,32 @@ class _WeekVisitRow extends StatelessWidget {
                   ),
                   Text(
                     visit.serviceName,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 10.5,
-                      color: NahbarColors.muted,
+                      color: context.colors.muted,
                     ),
                   ),
                   if (visit.address.isNotEmpty)
-                    Text(visit.address, style: AppText.small),
+                    Text(visit.address, style: context.smallText),
                   _PartnerNote(visit),
                   if (visit.teamHint.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: AppSpacing.xs),
-                      child: Text(visit.teamHint, style: AppText.small),
+                      child: Text(visit.teamHint, style: context.smallText),
                     ),
                   if (visit.publishState == 'changed')
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.only(top: AppSpacing.xs),
-                      child: StatusChip('Geändert', NahbarColors.amber),
+                      child: StatusChip('Geändert', context.colors.amber),
                     ),
                 ],
               ),
             ),
             if (visit.status == 'completed')
-              const Icon(
+              Icon(
                 Icons.check_circle,
                 size: AppIconSize.sm,
-                color: NahbarColors.green,
+                color: context.colors.green,
               ),
           ],
         ),
@@ -1133,9 +1141,9 @@ class _ProfileTab extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: context.colors.surface,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: NahbarColors.border),
+            border: Border.all(color: context.colors.border),
           ),
           child: Column(
             children: [
@@ -1148,9 +1156,9 @@ class _ProfileTab extends StatelessWidget {
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              const Text(
+              Text(
                 'Betreuungskraft · Team Düsseldorf',
-                style: TextStyle(fontSize: 11, color: NahbarColors.muted),
+                style: TextStyle(fontSize: 11, color: context.colors.muted),
               ),
               const Divider(height: 24),
               const InfoRow(
@@ -1175,24 +1183,24 @@ class _ProfileTab extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: context.colors.surface,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: NahbarColors.border),
+            border: Border.all(color: context.colors.border),
           ),
           child: Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.security_outlined,
                 size: AppIconSize.md,
-                color: NahbarColors.teal,
+                color: context.colors.teal,
               ),
               const SizedBox(width: 9),
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Standort nur bei Check-in und Check-out. Keine Hintergrundverfolgung.',
                   style: TextStyle(
                     fontSize: 11,
-                    color: NahbarColors.muted,
+                    color: context.colors.muted,
                     height: 1.4,
                   ),
                 ),
@@ -1271,7 +1279,7 @@ class _VisitHints extends StatelessWidget {
       margin: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: NahbarColors.amber.withValues(alpha: 0.12),
+        color: context.colors.amber.withValues(alpha: 0.12),
         borderRadius: AppRadius.md,
       ),
       child: Column(
@@ -1279,9 +1287,9 @@ class _VisitHints extends StatelessWidget {
         children: [
           for (final (index, (label, text, byline)) in notes.indexed) ...[
             if (index > 0) const SizedBox(height: AppSpacing.sm),
-            Text(label, style: AppText.label),
+            Text(label, style: context.labelText),
             Text(text),
-            if (byline.isNotEmpty) Text(byline, style: AppText.small),
+            if (byline.isNotEmpty) Text(byline, style: context.smallText),
           ],
         ],
       ),
@@ -1337,7 +1345,7 @@ class _BesonderheitInput extends StatelessWidget {
       children: [
         Text(
           carer.isEmpty ? 'Meine Besonderheit' : 'Besonderheit von $carer',
-          style: AppText.label,
+          style: context.labelText,
         ),
         const SizedBox(height: 6),
         TextField(
@@ -1349,7 +1357,7 @@ class _BesonderheitInput extends StatelessWidget {
             hintText: 'z. B. Arztfahrt, Einkauf, Begleitung …',
           ),
         ),
-        if (byline.isNotEmpty) Text(byline, style: AppText.small),
+        if (byline.isNotEmpty) Text(byline, style: context.smallText),
         const SizedBox(height: AppSpacing.sm),
         QuickPickChips(
           enabled: open && !busy,
@@ -1364,7 +1372,7 @@ class _BesonderheitInput extends StatelessWidget {
         ),
         if (!open) ...[
           const SizedBox(height: AppSpacing.sm),
-          Text(lockedNote, style: AppText.small),
+          Text(lockedNote, style: context.smallText),
         ] else ...[
           const SizedBox(height: AppSpacing.sm),
           Align(
@@ -1395,7 +1403,7 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
   final _notes = TextEditingController();
   final _signature = SignatureController(
     penStrokeWidth: 3,
-    penColor: NahbarColors.ink,
+    penColor: SignaturePalette.ink,
   );
   Timer? _timer;
   Duration _elapsed = const Duration(minutes: 42, seconds: 18);
@@ -1444,9 +1452,9 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
     final running = visit.status == 'in_progress';
     final status = visitStatusStyle(context, visit.status);
     return Scaffold(
-      backgroundColor: NahbarColors.sand,
+      backgroundColor: context.colors.sand,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: context.colors.surface,
         elevation: 0,
         leading: AppIconButton(
           tooltip: 'Zurück',
@@ -1488,9 +1496,7 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
             Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [NahbarColors.tealDark, NahbarColors.teal],
-                ),
+                gradient: LinearGradient(colors: context.colors.brandGradient),
                 borderRadius: AppRadius.xl,
               ),
               child: Column(
@@ -1503,8 +1509,8 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
                       'missed' => 'Einsatz nicht stattgefunden',
                       _ => 'Bereit zum Start',
                     },
-                    style: const TextStyle(
-                      color: Colors.white70,
+                    style: TextStyle(
+                      color: context.colors.onSidebar,
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
                     ),
@@ -1512,8 +1518,8 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
                   const SizedBox(height: 6),
                   Text(
                     _formatDuration(elapsed),
-                    style: const TextStyle(
-                      color: Colors.white,
+                    style: TextStyle(
+                      color: context.colors.onSidebarStrong,
                       fontSize: 38,
                       fontWeight: FontWeight.w700,
                       letterSpacing: 1,
@@ -1522,7 +1528,10 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
                   const SizedBox(height: AppSpacing.xs),
                   Text(
                     '${visit.serviceName} · Check-in 10:30 Uhr',
-                    style: const TextStyle(color: Colors.white60, fontSize: 11),
+                    style: TextStyle(
+                      color: context.colors.onSidebarMuted,
+                      fontSize: 11,
+                    ),
                   ),
                   const SizedBox(height: 14),
                   Row(
@@ -1564,9 +1573,9 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: context.colors.surface,
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: NahbarColors.border),
+                border: Border.all(color: context.colors.border),
               ),
               child: Column(
                 children: [
@@ -1602,9 +1611,9 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: context.colors.surface,
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: NahbarColors.border),
+                border: Border.all(color: context.colors.border),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1643,10 +1652,7 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
                   const SizedBox(height: AppSpacing.sm),
                   Text(
                     _attachmentSummary(),
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: NahbarColors.muted,
-                    ),
+                    style: TextStyle(fontSize: 11, color: context.colors.muted),
                   ),
                 ],
               ),
@@ -1655,24 +1661,24 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: context.colors.surface,
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: NahbarColors.border),
+                border: Border.all(color: context.colors.border),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Wrap(
+                  Wrap(
                     alignment: WrapAlignment.spaceBetween,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     spacing: AppSpacing.sm,
                     children: [
-                      Text('Unterschrift', style: AppText.label),
+                      Text('Unterschrift', style: context.labelText),
                       Text(
                         'Kunde oder bevollmächtigte Person',
                         style: TextStyle(
                           fontSize: 10,
-                          color: NahbarColors.muted,
+                          color: context.colors.muted,
                         ),
                       ),
                     ],
@@ -1684,9 +1690,9 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
                     Container(
                       height: 150,
                       decoration: BoxDecoration(
-                        color: NahbarColors.paper,
+                        color: SignaturePalette.paper,
                         borderRadius: AppRadius.md,
-                        border: Border.all(color: NahbarColors.border),
+                        border: Border.all(color: context.colors.border),
                       ),
                       child: Signature(
                         controller: _signature,
@@ -1702,13 +1708,13 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
                           label: 'Löschen',
                           size: ButtonSize.small,
                         ),
-                        const Expanded(
+                        Expanded(
                           child: Text(
                             'Mit dem Finger unterschreiben',
                             textAlign: TextAlign.end,
                             style: TextStyle(
                               fontSize: 10,
-                              color: NahbarColors.muted,
+                              color: context.colors.muted,
                             ),
                           ),
                         ),
@@ -1793,11 +1799,11 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
               expand: true,
             ),
             const SizedBox(height: AppSpacing.sm),
-            const Text(
+            Text(
               'Beim Abschluss werden Zeitstempel und – falls verfügbar – der aktuelle Standort gespeichert. Es findet keine dauerhafte Standortverfolgung statt.',
               style: TextStyle(
                 fontSize: 10,
-                color: NahbarColors.muted,
+                color: context.colors.muted,
                 height: 1.4,
               ),
               textAlign: TextAlign.center,
@@ -1965,7 +1971,7 @@ class _CapturedSignatureState extends State<CapturedSignature> {
         widget.dataUrl.isEmpty
             ? 'Nicht unterschrieben'
             : 'Unterschrift nicht lesbar',
-        style: const TextStyle(fontSize: 12, color: NahbarColors.muted),
+        style: TextStyle(fontSize: 12, color: context.colors.muted),
       );
     }
     return Container(
@@ -1973,19 +1979,19 @@ class _CapturedSignatureState extends State<CapturedSignature> {
       width: double.infinity,
       padding: const EdgeInsets.all(AppSpacing.sm),
       decoration: BoxDecoration(
-        color: NahbarColors.paper,
+        color: SignaturePalette.paper,
         borderRadius: AppRadius.md,
-        border: Border.all(color: NahbarColors.border),
+        border: Border.all(color: context.colors.border),
       ),
       child: Image.memory(
         bytes,
         key: const ValueKey('visit-signature'),
         fit: BoxFit.contain,
         semanticLabel: 'Unterschrift',
-        errorBuilder: (_, _, _) => const Center(
+        errorBuilder: (_, _, _) => Center(
           child: Text(
             'Unterschrift nicht lesbar',
-            style: TextStyle(fontSize: 12, color: NahbarColors.muted),
+            style: TextStyle(fontSize: 12, color: context.colors.muted),
           ),
         ),
       ),

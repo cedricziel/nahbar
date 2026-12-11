@@ -34,8 +34,8 @@ Jeder Slice ersetzt die festen Farben seiner Dateien durch `context.colors`, sen
 
 ## 4. Feld-App und Freigabe
 
-- [ ] 4.1 `field.dart` umstellen (94 Stellen); Hauptknöpfe mit `onAccent` auf `teal`; Rahmen der Desktop-Ansicht mit `fieldFrame`; Verifikation: Kontrasttest prüft `onAccent` auf `teal` im dunklen Thema ≥ 7 : 1, Rendertest für Heute, Woche und Profil bei 320 × 640
-- [ ] 4.2 Szenarien „Check-in abends“ und „Offline im dunklen Thema“ als Widget-Tests; Verifikation: beide grün
+- [x] 4.1 `field.dart` umstellen (94 Stellen); Hauptknöpfe mit `onAccent` auf `teal`; Rahmen der Desktop-Ansicht mit `fieldFrame`; Verifikation: Kontrasttest prüft `onAccent` auf `teal` im dunklen Thema ≥ 7 : 1, Rendertest für Heute, Woche und Profil bei 320 × 640
+- [x] 4.2 Szenarien „Check-in abends“ und „Offline im dunklen Thema“ als Widget-Tests; Verifikation: beide grün
 - [ ] 4.3 Liste `migrated` entfernen, alle drei Budgets 0, `NahbarColors` aus `theme.dart` löschen, `darkThemeReleased = true`; Verifikation: Lint-Test und Rendertest über alle Kernbildschirme grün
 - [ ] 4.4 Manuelle Prüfung auf einem Telefon im Freien bei Tageslicht und abends, in beiden Themen: Heute, Einsatz starten, Unterschrift, Einsatz beenden, offline auschecken; Verifikation: Befund mit Gerät, Uhrzeit und Auffälligkeiten im PR
 - [ ] 4.5 Nach dem Deploy durch den Orchestrator URL melden; Verifikation: die Web-App auf Hive zeigt im Kontomenü „Darstellung“, „Dunkel“ färbt Dashboard und Feld-App dunkel, die Rechnung als PDF bleibt hell
